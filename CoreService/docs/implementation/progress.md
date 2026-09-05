@@ -34,3 +34,15 @@
 - 本轮只运行受影响 API 测试及修复集合，未重复兼容测试或全量套件。已知依赖警告为 Starlette 对 AnyIO 旧别名的弃用提示，未影响当前结果。
 - 限制：尚无业务迁移、资源写入、运行队列或模型执行；能力数组据实保持为空。HTTP 请求体当前只开放 JSON，文件上传随产物接口接入。单数据目录实例锁和业务事务随 I03 实现。
 - 提交标题：`feat(core): add local FastAPI service and transport boundaries`。
+
+## 2026-09-06 · I03 持久化基础与迁移
+
+- I02 提交：`fae3377`。
+- 增加应用独有的 Alembic `0001_foundation` 迁移及 `zeek_schema_version`，不手工建框架表。迁移放在 Python 包内，确保 wheel 安装后可定位；这是对原顶层 migrations 目录规划的打包调整。
+- 增加 `filelock 3.32.5` 作为原生跨进程锁的薄集成；同数据目录仅一个服务实例，关闭后释放。未自行编写平台锁实现。依据：[filelock](https://py-filelock.readthedocs.io/en/latest/)、[Alembic 连接共享](https://alembic.sqlalchemy.org/en/latest/cookbook.html#sharing-a-connection-across-one-or-more-programmatic-migration-commands)。
+- 应用/框架升级前使用 SQLite backup API 生成包含 WAL 内容的一致备份与 SHA-256 清单；成功初始化后保留最近配置数量的自有备份，不清理无关文件。不自动降级数据库，不将备份生成等同完整恢复接口。
+- 业务写事务使用 `BEGIN IMMEDIATE`；提供资源版本 CAS、按方法/路径/幂等键去重、请求体与语义头摘要、事务内事件及提交后通知。事件 sequence 删除后不复用，epoch 跨普通重启保持。
+- 增加独立的分页快照缓存表；首次查询固定有序内容和页大小，游标绑定查询摘要，默认 900 秒到期，返回 410 后重新查询。事务中清理过期缓存，原始业务记录不随快照过期删除。
+- 验证：19 项持久化测试通过；因共享连接/启动路径与跨模块改动，在本次提交准备阶段仅运行一次完整套件，49 项通过。ruff/mypy、wheel 构建通过；将 wheel 独立安装到临时目录后，从安装包实际运行迁移及框架存储初始化，验证通过，临时目录已清理。
+- 限制：具体工作区/会话仓储由 I04 接入；事件订阅、运行恢复和完整备份恢复接口由后续任务承接。本轮没有新增公共业务操作数量。
+- 提交标题：`feat(core): add transactional storage and safe database upgrades`。

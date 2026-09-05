@@ -1,14 +1,23 @@
 """Own separate SQLAlchemy, checkpointer, and Store connections to one database."""
 
+import asyncio
 from contextlib import AsyncExitStack
 from pathlib import Path
+from typing import Any
 
+from filelock import FileLock, Timeout
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 from langgraph.store.sqlite import AsyncSqliteStore
-from sqlalchemy import URL, text
+from sqlalchemy import URL, event, text
+from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 from zeekagent.config import AppSettings
+from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.serialization import new_id
+from zeekagent.persistence.tables import service_meta
+from zeekagent.persistence.transactions import Database
+from zeekagent.persistence.upgrades import framework_versions, migrate, prune_upgrade_backups
 
 
 class Connections:
@@ -18,20 +27,42 @@ class Connections:
         self.engine: AsyncEngine | None = None
         self.saver: AsyncSqliteSaver | None = None
         self.store: AsyncSqliteStore | None = None
+        self.business: Database | None = None
         self._stack = AsyncExitStack()
+        self._lock = FileLock(
+            str(settings.data_dir / "service.lock"),
+            timeout=0,
+            thread_local=False,
+            is_singleton=False,
+        )
 
     async def open(self) -> None:
         self.settings.data_dir.mkdir(parents=True, exist_ok=True)
-        self.engine = create_async_engine(
-            URL.create("sqlite+aiosqlite", database=str(self.database)),
-            connect_args={"timeout": self.settings.sqlite_busy_timeout_ms / 1000},
-        )
-        self._stack.push_async_callback(self.engine.dispose)
         try:
+            self._lock.acquire()
+        except Timeout as exc:
+            raise ServiceError(
+                ErrorCode.DEPENDENCY_CONFLICT, "Another service owns this data directory.", 409
+            ) from exc
+        self._stack.callback(self._lock.release)
+        try:
+            self.engine = create_async_engine(
+                URL.create("sqlite+aiosqlite", database=str(self.database)),
+                connect_args={"timeout": self.settings.sqlite_busy_timeout_ms / 1000},
+            )
+            self._stack.push_async_callback(self.engine.dispose)
+
+            @event.listens_for(self.engine.sync_engine, "connect")
+            def configure_connection(connection: Any, record: Any) -> None:
+                cursor = connection.cursor()
+                cursor.execute("PRAGMA foreign_keys=ON")
+                cursor.execute(f"PRAGMA busy_timeout={self.settings.sqlite_busy_timeout_ms}")
+                cursor.close()
+
             async with self.engine.connect() as connection:
                 await connection.execute(text("PRAGMA journal_mode=WAL"))
-                await connection.execute(text("PRAGMA foreign_keys=ON"))
                 await connection.commit()
+            await migrate(self.engine, self.database)
             self.saver = await self._stack.enter_async_context(
                 AsyncSqliteSaver.from_conn_string(str(self.database))
             )
@@ -40,6 +71,24 @@ class Connections:
             )
             await self.saver.setup()
             await self.store.setup()
+            self.business = Database(self.engine)
+            async with self.business.transaction() as transaction:
+                await transaction.connection.execute(
+                    insert(service_meta)
+                    .values(key="event_epoch", value_json=new_id("epoch"))
+                    .on_conflict_do_nothing(index_elements=[service_meta.c.key])
+                )
+                await transaction.connection.execute(
+                    insert(service_meta)
+                    .values(key="framework_versions", value_json=framework_versions())
+                    .on_conflict_do_update(
+                        index_elements=[service_meta.c.key],
+                        set_={"value_json": framework_versions()},
+                    )
+                )
+            await asyncio.to_thread(
+                prune_upgrade_backups, self.database, self.settings.limits.upgrade_backups
+            )
         except BaseException:
             await self.close()
             raise
@@ -59,3 +108,4 @@ class Connections:
         self.engine = None
         self.saver = None
         self.store = None
+        self.business = None

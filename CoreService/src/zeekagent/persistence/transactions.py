@@ -1,0 +1,179 @@
+"""Short business transactions with CAS, idempotency, and a committed event log."""
+
+import asyncio
+import re
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
+from typing import Any
+
+from pydantic import Field, JsonValue
+from sqlalchemy import Table, insert, select, update
+from sqlalchemy.exc import OperationalError
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
+
+from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.events import EventDraft, StoredEvent
+from zeekagent.domain.models import StrictModel
+from zeekagent.domain.serialization import content_digest, new_id, utc_now
+from zeekagent.persistence import tables
+
+
+class MutationResult(StrictModel):
+    status_code: int = Field(ge=200, lt=300)
+    body: dict[str, JsonValue] = Field(default_factory=dict)
+    headers: dict[str, str] = Field(default_factory=dict)
+
+
+def expected_version(if_match: str | None) -> int:
+    if if_match is None:
+        raise ServiceError(ErrorCode.VERSION_REQUIRED, "If-Match is required.", 428)
+    if not re.fullmatch(r'"[1-9][0-9]*"', if_match):
+        raise ServiceError(ErrorCode.INVALID_REQUEST, "If-Match must be a strong resource ETag.")
+    return int(if_match[1:-1])
+
+
+class Transaction:
+    def __init__(self, connection: AsyncConnection) -> None:
+        self.connection = connection
+        self.has_events = False
+
+    async def update_versioned(
+        self,
+        table: Table,
+        resource_id: str,
+        version: int,
+        values: dict[str, Any],
+        *,
+        key_column: str = "id",
+    ) -> int:
+        statement = (
+            update(table)
+            .where(table.c[key_column] == resource_id, table.c.version == version)
+            .values(**values, version=table.c.version + 1)
+            .returning(table.c.version)
+        )
+        updated = (await self.connection.execute(statement)).scalar_one_or_none()
+        if updated is not None:
+            return int(updated)
+        current = await self.connection.scalar(
+            select(table.c.version).where(table.c[key_column] == resource_id)
+        )
+        if current is None:
+            raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Resource not found.", 404)
+        raise ServiceError(
+            ErrorCode.VERSION_CONFLICT,
+            "The resource version changed.",
+            412,
+            details={"expected_version": version, "current_version": int(current)},
+        )
+
+    async def append_event(self, draft: EventDraft) -> StoredEvent:
+        epoch = await self.connection.scalar(
+            select(tables.service_meta.c.value_json).where(
+                tables.service_meta.c.key == "event_epoch"
+            )
+        )
+        if not isinstance(epoch, str):
+            raise RuntimeError("The event epoch has not been initialized.")
+        timestamp = utc_now()
+        event_id = new_id("evt")
+        values = draft.model_dump(mode="json", exclude={"payload"})
+        result = await self.connection.execute(
+            insert(tables.events)
+            .values(
+                **values,
+                event_id=event_id,
+                epoch=epoch,
+                payload_json=draft.payload,
+                committed_at=timestamp.isoformat(),
+            )
+            .returning(tables.events.c.sequence)
+        )
+        self.has_events = True
+        return StoredEvent(
+            **draft.model_dump(),
+            sequence=int(result.scalar_one()),
+            event_id=event_id,
+            timestamp=timestamp,
+        )
+
+
+Mutation = Callable[[Transaction], Awaitable[MutationResult]]
+
+
+class Database:
+    def __init__(self, engine: AsyncEngine) -> None:
+        self.engine = engine
+        self.changed = asyncio.Event()
+
+    @asynccontextmanager
+    async def transaction(self) -> AsyncIterator[Transaction]:
+        async with self.engine.connect() as connection:
+            transaction = Transaction(connection)
+            try:
+                await connection.exec_driver_sql("BEGIN IMMEDIATE")
+                yield transaction
+                await connection.commit()
+            except OperationalError as exc:
+                await connection.rollback()
+                raise ServiceError(
+                    ErrorCode.DEPENDENCY_UNAVAILABLE,
+                    "Storage could not complete the transaction.",
+                    503,
+                    retryable=True,
+                ) from exc
+            except BaseException:
+                await connection.rollback()
+                raise
+            if transaction.has_events:
+                self.changed.set()
+
+    async def mutate(
+        self,
+        method: str,
+        path: str,
+        key: str | None,
+        request: dict[str, JsonValue],
+        handler: Mutation,
+        *,
+        semantic_headers: dict[str, str] | None = None,
+    ) -> MutationResult:
+        if key is None or not key.strip() or len(key) > 200:
+            raise ServiceError(ErrorCode.INVALID_REQUEST, "A valid Idempotency-Key is required.")
+        method = method.upper()
+        path = path.rstrip("/")
+        normalized_headers: dict[str, JsonValue] = {
+            name.lower(): value.strip() for name, value in (semantic_headers or {}).items()
+        }
+        request_hash = content_digest({"body": request, "headers": normalized_headers})
+        identity = (
+            (tables.idempotency.c.method == method)
+            & (tables.idempotency.c.normalized_path == path)
+            & (tables.idempotency.c.key == key)
+        )
+        async with self.transaction() as transaction:
+            existing = (
+                (await transaction.connection.execute(select(tables.idempotency).where(identity)))
+                .mappings()
+                .one_or_none()
+            )
+            if existing is not None:
+                if existing["request_hash"] != request_hash:
+                    raise ServiceError(
+                        ErrorCode.IDEMPOTENCY_CONFLICT,
+                        "This idempotency key was already used for a different request.",
+                        409,
+                    )
+                return MutationResult.model_validate(existing["response_json"])
+            result = await handler(transaction)
+            await transaction.connection.execute(
+                insert(tables.idempotency).values(
+                    method=method,
+                    normalized_path=path,
+                    key=key,
+                    request_hash=request_hash,
+                    response_json=result.model_dump(mode="json"),
+                    created_at=utc_now().isoformat(),
+                )
+            )
+            return result
