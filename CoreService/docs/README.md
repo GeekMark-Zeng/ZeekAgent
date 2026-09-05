@@ -39,6 +39,7 @@ CoreService/docs/
 |---|---|
 | [实现任务清单](implementation/task-list.md) | 重要改动、依赖顺序、验收标准、任务状态与需求追踪分配 |
 | [实施记录](implementation/progress.md) | 每项重要改动的实现内容、验证证据、限制和关联提交 |
+| [依赖锁定与兼容验证](implementation/dependency-validation.md) | 实际安装版本、公开接口运行验证、构建结果及尚未验证的平台/外部依赖 |
 
 ### 2.1 需求：`requirements/`
 

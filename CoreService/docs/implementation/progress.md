@@ -14,3 +14,12 @@
 - 提交标题：`docs(core): record implementation plan and authorization`。
 
 后续状态以任务勾选和实际验证结果为准，不能由“接口已设计”推断“服务已实现”。
+
+## 2026-09-06 · I01 工程与框架依赖
+
+- I00 提交：`c0897ff`。
+- 建立 Python 3.12、uv/setuptools 包、精确依赖锁、类型标记和 ruff/mypy/pytest 配置；本地辅助工具与缓存留在被忽略的 CoreService 目录内。
+- 核对两个 LangChain MCP 来源，并以实际包验证嵌套图 v3 流、Saver/Store 同库重开、interrupt 恢复、新 MCPAdapter 工具调用及受限 JSONLogic；没有引入 Deep Agents。
+- 验证：`pytest tests/compatibility -q` 4 项通过，ruff/mypy/锁一致性/构建通过。只运行新增的兼容测试集合，没有额外运行全量套件。
+- 限制：当前是工程基础，尚无业务 HTTP 接口；外部服务、其他操作系统和 OAuth 等验证未完成，详见 [依赖验证记录](dependency-validation.md)。
+- 提交标题：`build(core): establish pinned Python and LangGraph foundation`。

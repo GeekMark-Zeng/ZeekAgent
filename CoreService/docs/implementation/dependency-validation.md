@@ -1,0 +1,37 @@
+# 依赖锁定与兼容性验证
+
+[返回文档总索引](../README.md) · [实施记录](progress.md)
+
+## I01 · 2026-09-06
+
+实际环境：Windows x64，项目内安装的 CPython 3.12.14。Python 与 uv 的本机辅助文件位于被忽略的 `.tools/`，包环境为 `.venv/`，没有修改系统 PATH 或要求使用全局 Python 3.14。
+
+| 组件 | 实际锁定版本 |
+|---|---|
+| LangChain / langchain-core | 1.4.0 / 1.6.2 |
+| LangGraph | 1.2.11 |
+| langgraph-checkpoint / sqlite 包 | 4.2.0 / 3.1.1 |
+| FastAPI / Uvicorn | 0.141.1 / 0.52.4 |
+| Pydantic / SQLAlchemy / Alembic | 2.13.5 / 2.0.52 / 1.19.2 |
+| FastMCP / MCP | 4.0.3 / 2.1.1 |
+| langchain-openai / langchain-anthropic | 1.6.0 / 1.7.1 |
+| langchain-tavily / python-jsonlogic | 0.2.18 / 0.2.0 |
+| aiosqlite / sqlite-vec | 0.22.1 / 0.1.9 |
+
+完整依赖以 [uv.lock](../../uv.lock) 为准；解析得到 145 个包记录，含可选依赖及平台条件。已检查锁中不含 `deepagents`。锁文件为 uv 生成的数据，不手工裁剪或拆分；源代码继续遵守单文件 1,500 行限制。
+
+通过 `docs-langchain` 和 `reference-langchain` 核对了 [v3 事件流](https://docs.langchain.com/oss/python/langgraph/event-streaming) 与 [新 MCPAdapter](https://reference.langchain.com/python/langchain/mcp/adapter/MCPAdapter)，随后以已安装包的公开接口完成以下可重复测试：
+
+| 验证行为 | 结果 |
+|---|---|
+| 外层 StateGraph、内层 create_agent、异步 v3 消息与子图 namespace | 通过；图异步流结果使用 `await stream.output()` |
+| AsyncSqliteSaver 与 AsyncSqliteStore 同库、关闭连接后读回 | 通过；消息 checkpoint 与 namespace 中的事实均保留 |
+| 原生 interrupt、关闭连接、Command 恢复 | 通过；恢复后消息符合预期并到达结束节点 |
+| FastMCP 进程内服务 → MCPAdapter 工具发现与调用 | 通过；工具真实返回计算结果 |
+| JSONLogic 独立注册表允许比较/变量、拒绝未注册操作符 | 通过 |
+
+执行 `pytest tests/compatibility -q`：4 个测试通过。模型使用确定性测试适配器，没有向外部模型服务发送请求。v3 和新 MCPAdapter 会发出预期的 beta 警告，保留该事实，不将它们描述为稳定 API。
+
+`ruff check`、`ruff format`、`mypy`、`uv lock --check` 和 `uv build` 通过；已检查 wheel 包含实际 Python 包及类型标记。构建工具提示项目内缓存可能进入分发包，已检查本次构建产物文件清单，缓存与辅助运行环境未进入包。
+
+未完成的验证：macOS/Linux 实际安装和运行、stdio/HTTP/legacy SSE、OAuth/PKCE、真实 Provider、容器与出口限制、embedding、业务数据库迁移和并发故障恢复。上述事项分别由后续任务承接，不能从本次兼容测试推定已通过。
