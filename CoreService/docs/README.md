@@ -2,12 +2,13 @@
 
 本目录包含 ZeekAgent 核心服务的需求、架构设计、API 规范与框架能力核验记录，不包含 UI 客户端。
 
-当前处于设计审阅阶段：D01–D35 技术与产品决策已确认，架构及 API 文档已形成设计候选；待整体确认后开始服务实现。OpenAPI 是设计规范，尚不是从运行中的服务导出的结果。
+用户已于 2026-09-06 明确授权开始服务实现。D01–D35 及配套契约作为实现基线，进度见 [实现任务清单](implementation/task-list.md) 和 [实施记录](implementation/progress.md)。现有 OpenAPI 仍为完整设计规范，实际已实现范围以实施记录为准。
 
 ## 1. 快速入口与阅读顺序
 
 | 阅读目的 | 建议顺序 |
 |---|---|
+| 查看实现任务与提交进度 | [任务清单](implementation/task-list.md) → [实施记录](implementation/progress.md) |
 | 审阅完整方案 | [架构总览](architecture/architecture-design.md) → [已确认决策](architecture/architecture-decisions.md) → [需求覆盖矩阵](requirements/requirements-coverage.md) |
 | 了解原始需求及范围变化 | [功能设计蓝图](requirements/pre-design.md) → [已确认决策](architecture/architecture-decisions.md) → [需求覆盖矩阵](requirements/requirements-coverage.md) |
 | 准备实现核心服务 | [技术栈](architecture/technical-stack.md) → [架构总览](architecture/architecture-design.md) → [运行契约](architecture/api-runtime-contract.md) → [存储与工作流契约](architecture/storage-workflow-contract.md) |
@@ -20,6 +21,7 @@
 ```text
 CoreService/docs/
 ├── README.md                    文档总索引
+├── implementation/             实现任务清单与提交记录
 ├── requirements/               原始需求与覆盖追踪
 ├── architecture/               架构、决策、技术栈与内部契约
 ├── api/                        公共 API、数据模型与 SSE
@@ -30,6 +32,13 @@ CoreService/docs/
 │       └── schemas/             按数据领域拆分的模型定义
 └── references/                 官方框架能力与集成依据
 ```
+
+### 2.0 实施：`implementation/`
+
+| 文档 | 内容与用途 |
+|---|---|
+| [实现任务清单](implementation/task-list.md) | 重要改动、依赖顺序、验收标准、任务状态与需求追踪分配 |
+| [实施记录](implementation/progress.md) | 每项重要改动的实现内容、验证证据、限制和关联提交 |
 
 ### 2.1 需求：`requirements/`
 
