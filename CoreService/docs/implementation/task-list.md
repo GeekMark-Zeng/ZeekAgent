@@ -22,7 +22,7 @@
 ## M1：工程与首条对话执行链
 
 - [x] I01 建立 Python 3.12 / uv / setuptools 工程、精确锁定依赖；验证 StateGraph、create_agent、v3 流、AsyncSqliteSaver/Store、新 MCPAdapter 和受限 JSONLogic 的公开接口；增加 ruff、mypy、pytest 及构建入口。实际环境和边界见 [依赖验证](dependency-validation.md)。
-- [ ] I02 实现配置模型、用户数据目录、FastAPI lifespan、CLI、回环监听与 Host/Origin 限制、错误协议、健康/就绪与真实能力报告。
+- [x] I02 实现配置模型、用户数据目录、FastAPI lifespan、CLI、回环监听与 Host/Origin 限制、错误协议、健康/就绪与真实能力报告。
 - [ ] I03 实现 SQLAlchemy async 业务仓储、Alembic 迁移、SQLite WAL/超时、备份、CAS 版本、请求幂等、分页快照及事务事件基础。
 - [ ] I04 实现工作区注册、会话/轮次/消息持久化、历史与中文/英文搜索、资源读回及会话配置。
 - [ ] I05 实现服务拥有的运行队列、同会话串行、跨会话并行、取消/引导/排队、代次、持久 SSE 补发、游标过期和慢客户端处理。
@@ -87,4 +87,4 @@
 | R18 V2 | 保留规划：Sim、市场/更新、C 记忆、二层委托、增量 checkpoint、压缩可视化、云同步；D29 代码节点亦属 V2 |
 | A19 补充工程约束 | I02–I06、I08–I09、I11、I25–I27 |
 
-当前进度：I00、I01 完成；I02 开始实现，其余任务尚未标记为完成。
+当前进度：I00–I02 完成；下一项为 I03，其余任务尚未标记为完成。

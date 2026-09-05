@@ -1,0 +1,87 @@
+"""Validated startup configuration and local transport boundaries."""
+
+import ipaddress
+import json
+import os
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from pydantic import Field, field_validator
+
+from zeekagent.domain.models import Limits, MemorySettings, SearchSettings, StrictModel
+
+
+def is_loopback_host(host: str) -> bool:
+    if host.lower() == "localhost":
+        return True
+    if "%" in host:
+        return False
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
+def validate_origin(value: str) -> str:
+    try:
+        origin = urlsplit(value)
+        port = origin.port
+    except ValueError as exc:
+        raise ValueError("An origin must be an exact local HTTP or HTTPS origin.") from exc
+    if (
+        origin.scheme not in {"http", "https"}
+        or not origin.hostname
+        or not is_loopback_host(origin.hostname)
+        or origin.username is not None
+        or origin.password is not None
+        or origin.path
+        or origin.query
+        or origin.fragment
+        or (port is not None and not 1 <= port <= 65535)
+        or any(character.isspace() for character in value)
+    ):
+        raise ValueError("An origin must be an exact local HTTP or HTTPS origin.")
+    return value
+
+
+class AppSettings(StrictModel):
+    data_dir: Path = Field(default_factory=lambda: Path.home() / ".zeek")
+    host: str = "127.0.0.1"
+    port: int = Field(default=8765, ge=1, le=65535)
+    allowed_origins: list[str] = Field(default_factory=list)
+    max_request_bytes: int = Field(default=16 * 1024 * 1024, ge=1)
+    sqlite_busy_timeout_ms: int = Field(default=5000, ge=1)
+    limits: Limits = Field(default_factory=Limits)
+    search: SearchSettings = Field(default_factory=SearchSettings)
+    memory: MemorySettings = Field(default_factory=MemorySettings)
+
+    @field_validator("host")
+    @classmethod
+    def local_binding_only(cls, value: str) -> str:
+        if not is_loopback_host(value):
+            raise ValueError("The service can only bind to a loopback address.")
+        return "127.0.0.1" if value.lower() == "localhost" else value
+
+    @field_validator("data_dir")
+    @classmethod
+    def absolute_data_directory(cls, value: Path) -> Path:
+        return value.expanduser().resolve()
+
+    @field_validator("allowed_origins")
+    @classmethod
+    def local_origins_only(cls, values: list[str]) -> list[str]:
+        return list(dict.fromkeys(validate_origin(value) for value in values))
+
+    @classmethod
+    def from_environment(cls) -> "AppSettings":
+        values: dict[str, object] = {}
+        for field, variable in (
+            ("data_dir", "ZEEK_DATA_DIR"),
+            ("host", "ZEEK_HOST"),
+            ("port", "ZEEK_PORT"),
+        ):
+            if variable in os.environ:
+                values[field] = os.environ[variable]
+        if "ZEEK_ALLOWED_ORIGINS" in os.environ:
+            values["allowed_origins"] = json.loads(os.environ["ZEEK_ALLOWED_ORIGINS"])
+        return cls.model_validate(values)

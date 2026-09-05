@@ -1,0 +1,141 @@
+"""FastAPI application factory and process-owned resource lifecycle."""
+
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException
+
+from zeekagent import __version__
+from zeekagent.api.middleware import (
+    JSONBodyMiddleware,
+    LocalAccessMiddleware,
+    apply_transport_headers,
+)
+from zeekagent.config import AppSettings
+from zeekagent.domain.errors import ErrorCode, ErrorResponse, ServiceError
+from zeekagent.domain.models import Capabilities, Diagnostic, Health
+from zeekagent.persistence.connections import Connections
+
+IMPLEMENTED_OPERATIONS = ["getHealth", "getCapabilities"]
+
+
+def create_app(settings: AppSettings | None = None) -> FastAPI:
+    settings = settings or AppSettings.from_environment()
+    connections = Connections(settings)
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        await connections.open()
+        try:
+            yield
+        finally:
+            await connections.close()
+
+    app = FastAPI(
+        title="ZeekAgent CoreService",
+        version=__version__,
+        description="Implemented core service endpoints. See the design documents for V1 scope.",
+        lifespan=lifespan,
+        docs_url=None,
+        redoc_url=None,
+        responses={
+            code: {"model": ErrorResponse}
+            for code in (400, 403, 404, 409, 410, 412, 413, 415, 422, 428, 429, 500, 503)
+        },
+    )
+    app.state.settings = settings
+    app.state.connections = connections
+    app.add_middleware(JSONBodyMiddleware, max_bytes=settings.max_request_bytes)
+    app.add_middleware(LocalAccessMiddleware, settings=settings)
+
+    @app.exception_handler(ServiceError)
+    async def service_error(request: Request, exc: ServiceError) -> JSONResponse:
+        return JSONResponse(
+            exc.response(request.state.request_id).model_dump(mode="json"),
+            status_code=exc.status_code,
+            headers={"X-Request-ID": request.state.request_id},
+        )
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
+        error = ServiceError(
+            ErrorCode.INVALID_REQUEST,
+            "Request validation failed.",
+            422,
+            details={
+                "fields": [
+                    {"location": [str(part) for part in item["loc"]], "type": item["type"]}
+                    for item in exc.errors()
+                ]
+            },
+        )
+        return await service_error(request, error)
+
+    @app.exception_handler(HTTPException)
+    async def http_error(request: Request, exc: HTTPException) -> JSONResponse:
+        return await service_error(
+            request,
+            ServiceError(
+                ErrorCode.RESOURCE_NOT_FOUND
+                if exc.status_code == 404
+                else ErrorCode.INVALID_REQUEST,
+                "Resource not found."
+                if exc.status_code == 404
+                else "The request is not supported.",
+                exc.status_code,
+            ),
+        )
+
+    @app.exception_handler(Exception)
+    async def unexpected_error(request: Request, exc: Exception) -> JSONResponse:
+        response = await service_error(
+            request,
+            ServiceError(ErrorCode.INTERNAL_ERROR, "An internal service error occurred.", 500),
+        )
+        apply_transport_headers(
+            response.headers, request.headers, request.state.request_id, settings
+        )
+        return response
+
+    @app.get("/api/v1/health", operation_id="getHealth", tags=["Service"])
+    async def health() -> Health:
+        ready = await connections.ready()
+        return Health(
+            status="ok" if ready else "unavailable",
+            service_version=__version__,
+            storage="ready" if ready else "unavailable",
+            diagnostics=[]
+            if ready
+            else [
+                Diagnostic(
+                    code="storage_unavailable", message="Storage is unavailable.", severity="error"
+                )
+            ],
+        )
+
+    @app.get("/api/v1/capabilities", operation_id="getCapabilities", tags=["Service"])
+    async def capabilities() -> Capabilities:
+        return Capabilities(
+            limits=settings.limits,
+            implemented_operations=IMPLEMENTED_OPERATIONS,
+            diagnostics=[
+                Diagnostic(
+                    code="implementation_in_progress",
+                    message="Only the listed operations are implemented in this release.",
+                    severity="info",
+                )
+            ],
+        )
+
+    @app.get("/readyz", include_in_schema=False)
+    async def ready() -> dict[str, str]:
+        if not await connections.ready():
+            raise ServiceError(
+                ErrorCode.DEPENDENCY_UNAVAILABLE, "Storage is not ready.", 503, retryable=True
+            )
+        return {"status": "ready"}
+
+    return app
