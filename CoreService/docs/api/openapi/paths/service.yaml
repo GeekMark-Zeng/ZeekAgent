@@ -1,0 +1,227 @@
+/api/v1/health:
+  get:
+    tags:
+    - Service
+    operationId: getHealth
+    summary: Read service health
+    description: Read service health.
+    responses:
+      '200':
+        description: Successful response.
+        headers:
+          X-Request-ID:
+            $ref: ../openapi.yaml#/components/headers/RequestId
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/Health
+            example:
+              status: ok
+              service_version: example
+              storage: ready
+              diagnostics: []
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error400
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error403
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error404
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Error409
+      '410':
+        $ref: ../openapi.yaml#/components/responses/Error410
+      '422':
+        $ref: ../openapi.yaml#/components/responses/Error422
+      '429':
+        $ref: ../openapi.yaml#/components/responses/Error429
+      '500':
+        $ref: ../openapi.yaml#/components/responses/Error500
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error503
+    security: []
+/api/v1/capabilities:
+  get:
+    tags:
+    - Service
+    operationId: getCapabilities
+    summary: Read protocol and execution capabilities
+    description: Read protocol and execution capabilities.
+    responses:
+      '200':
+        description: Successful response.
+        headers:
+          X-Request-ID:
+            $ref: ../openapi.yaml#/components/headers/RequestId
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/Capabilities
+            example:
+              api_version: v1
+              workflow_node_types: []
+              execution_backends: []
+              pty: false
+              client_authentication: none
+              limits:
+                subagents_per_run: 5
+                concurrent_model_requests: 10
+                tool_timeout_seconds: 120
+                run_active_seconds: 3600
+                event_retention_days: 7
+                checkpoints_per_thread: 100
+                upgrade_backups: 5
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error400
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error403
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error404
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Error409
+      '410':
+        $ref: ../openapi.yaml#/components/responses/Error410
+      '422':
+        $ref: ../openapi.yaml#/components/responses/Error422
+      '429':
+        $ref: ../openapi.yaml#/components/responses/Error429
+      '500':
+        $ref: ../openapi.yaml#/components/responses/Error500
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error503
+    security: []
+/api/v1/service/settings:
+  get:
+    tags:
+    - Service
+    operationId: getServiceSettings
+    summary: Read effective service settings
+    description: Read effective service settings.
+    responses:
+      '200':
+        description: Successful response.
+        headers:
+          X-Request-ID:
+            $ref: ../openapi.yaml#/components/headers/RequestId
+          ETag:
+            $ref: ../openapi.yaml#/components/headers/ETag
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/ServiceSettings
+            example:
+              id: resource_01
+              version: 1
+              created_at: '2026-09-06T00:00:00Z'
+              updated_at: '2026-09-06T00:00:00Z'
+              limits:
+                subagents_per_run: 5
+                concurrent_model_requests: 10
+                tool_timeout_seconds: 120
+                run_active_seconds: 3600
+                event_retention_days: 7
+                checkpoints_per_thread: 100
+                upgrade_backups: 5
+              search:
+                provider: tavily
+                enabled: true
+              memory:
+                automatic_extraction: false
+                top_k: 5
+              allowed_origins: []
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error400
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error403
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error404
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Error409
+      '410':
+        $ref: ../openapi.yaml#/components/responses/Error410
+      '422':
+        $ref: ../openapi.yaml#/components/responses/Error422
+      '429':
+        $ref: ../openapi.yaml#/components/responses/Error429
+      '500':
+        $ref: ../openapi.yaml#/components/responses/Error500
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error503
+    security: []
+  patch:
+    tags:
+    - Service
+    operationId: patchServiceSettings
+    summary: Update service settings
+    description: Update service settings. If-Match must match the resource version; expected_version in the body
+      must agree unless this is an approval request_version check, which is independent. The version target is the
+      resource named by this operation, not automatically the parent session.
+    responses:
+      '200':
+        description: Successful response.
+        headers:
+          X-Request-ID:
+            $ref: ../openapi.yaml#/components/headers/RequestId
+          ETag:
+            $ref: ../openapi.yaml#/components/headers/ETag
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/ServiceSettings
+            example:
+              id: resource_01
+              version: 1
+              created_at: '2026-09-06T00:00:00Z'
+              updated_at: '2026-09-06T00:00:00Z'
+              limits:
+                subagents_per_run: 5
+                concurrent_model_requests: 10
+                tool_timeout_seconds: 120
+                run_active_seconds: 3600
+                event_retention_days: 7
+                checkpoints_per_thread: 100
+                upgrade_backups: 5
+              search:
+                provider: tavily
+                enabled: true
+              memory:
+                automatic_extraction: false
+                top_k: 5
+              allowed_origins: []
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error400
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error403
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error404
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Error409
+      '410':
+        $ref: ../openapi.yaml#/components/responses/Error410
+      '412':
+        $ref: ../openapi.yaml#/components/responses/Error412
+      '413':
+        $ref: ../openapi.yaml#/components/responses/Error413
+      '415':
+        $ref: ../openapi.yaml#/components/responses/Error415
+      '422':
+        $ref: ../openapi.yaml#/components/responses/Error422
+      '428':
+        $ref: ../openapi.yaml#/components/responses/Error428
+      '429':
+        $ref: ../openapi.yaml#/components/responses/Error429
+      '500':
+        $ref: ../openapi.yaml#/components/responses/Error500
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error503
+    security: []
+    parameters:
+    - $ref: ../openapi.yaml#/components/parameters/IfMatch
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/SettingsPatch
+          example:
+            limits:
+              tool_timeout_seconds: 120

@@ -1,0 +1,33 @@
+# OpenAPI 规范目录
+
+[返回文档总索引](../../README.md)
+
+规范版本：OpenAPI 3.1.0；API 版本：1.0.0-rc.1。当前为完整的 V1 设计规范，尚不是从运行中的 FastAPI 服务导出的结果。
+
+| 文件 | 用途 |
+|---|---|
+| [openapi.yaml](openapi.yaml) | 主入口，按模块引用路径与 schema |
+| [openapi.json](openapi.json) | 引用已内聚的单文件，便于导入工具或分发 |
+| [paths/](paths/) | 按业务模块拆分的 Path Item 定义 |
+| [schemas/](schemas/) | 按数据领域拆分的 schema；较大模块按完整模型边界分片 |
+| [API 参考](../api-reference.md) | 人工阅读的 API 参考、参数、响应与调用规则 |
+| [数据模型](../api-models.md) | 完整字段、联合类型及条件约束 |
+| [SSE 事件](../api-events.md) | SSE wire format、事件和重连语义 |
+| [validation-report.md](validation-report.md) | 本次验证结果与限制 |
+
+需要上传单个文件时使用 `openapi.json`；支持相对 `$ref` 的工具可以直接加载 `openapi.yaml` 及本目录。不能只上传根 YAML 而遗漏引用文件。
+
+模块化 YAML 是便于维护的源规范，JSON 是同版本分发副本；两者本次已逐项比较一致。修改接口后应同步机器规范、字段/事件文档与运行契约，并重新验证引用和示例。没有把一次性文档生成/验证脚本留在仓库中。
+
+SSE 的媒体类型是 `text/event-stream`。OpenAPI 3.1 用 string 描述整段 wire stream，通过 `x-json-event-schema` 指向单个 JSON data 事件的 schema；这个扩展不是 OpenAPI 的原生流式 item 校验能力。
+
+本机 API 不配置 security scheme。外部 Provider/MCP/GitHub 的凭据及 OAuth 配置体不能被导入工具误当成本机 API 的全局 Bearer token。
+
+可在独立验证环境安装 `openapi-spec-validator`，从仓库根目录复现标准校验：
+
+```text
+python -m openapi_spec_validator CoreService/docs/api/openapi/openapi.yaml
+python -m openapi_spec_validator CoreService/docs/api/openapi/openapi.json
+```
+
+本规范采用的多文件引用、Schema Object、联合/条件类型与 SSE 字符串表示遵循 [OpenAPI 3.1.0](https://spec.openapis.org/oas/v3.1.0.html)。实际使用的验证器见 [openapi-spec-validator](https://openapi-spec-validator.readthedocs.io/en/latest/)。

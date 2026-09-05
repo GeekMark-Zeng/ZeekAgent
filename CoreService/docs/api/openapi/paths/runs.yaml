@@ -1,0 +1,959 @@
+/api/v1/sessions/{session_id}/turns:
+  get:
+    tags:
+    - Runs
+    operationId: listTurns
+    summary: List session turns
+    description: List session turns.
+    responses:
+      '200':
+        description: Successful response.
+        headers:
+          X-Request-ID:
+            $ref: ../openapi.yaml#/components/headers/RequestId
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/TurnPage
+            example:
+              items: []
+              next_cursor: null
+              snapshot_cursor: resource_01
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error400
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error403
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error404
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Error409
+      '410':
+        $ref: ../openapi.yaml#/components/responses/Error410
+      '422':
+        $ref: ../openapi.yaml#/components/responses/Error422
+      '429':
+        $ref: ../openapi.yaml#/components/responses/Error429
+      '500':
+        $ref: ../openapi.yaml#/components/responses/Error500
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error503
+    security: []
+    parameters:
+    - name: session_id
+      in: path
+      required: true
+      description: Opaque session id.
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Id
+      example: session_01
+    - name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 200
+        default: 50
+      description: Filter by limit.
+    - name: cursor
+      in: query
+      required: false
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Cursor
+      description: Filter by cursor.
+    - name: snapshot_cursor
+      in: query
+      required: false
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Cursor
+      description: Filter by snapshot cursor.
+  post:
+    tags:
+    - Runs
+    operationId: createTurn
+    summary: Submit a new user turn
+    description: Creates a turn and queued run. busy_action=queue queues behind the run holding the session slot;
+      reject returns 409. This operation never acts as steering. Mentioned agents are mandatory unless permission
+      validation rejects the request. Idempotency-Key is required. Same key and different semantic input returns
+      409.
+    responses:
+      '202':
+        description: Accepted for background processing.
+        headers:
+          X-Request-ID:
+            $ref: ../openapi.yaml#/components/headers/RequestId
+          Location:
+            $ref: ../openapi.yaml#/components/headers/Location
+          ETag:
+            $ref: ../openapi.yaml#/components/headers/ETag
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/RunAccepted
+            example:
+              turn_id: resource_01
+              run_id: resource_01
+              status: queued
+              generation: 1
+              version: 1
+              links: {}
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error400
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error403
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error404
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Error409
+      '410':
+        $ref: ../openapi.yaml#/components/responses/Error410
+      '413':
+        $ref: ../openapi.yaml#/components/responses/Error413
+      '415':
+        $ref: ../openapi.yaml#/components/responses/Error415
+      '422':
+        $ref: ../openapi.yaml#/components/responses/Error422
+      '429':
+        $ref: ../openapi.yaml#/components/responses/Error429
+      '500':
+        $ref: ../openapi.yaml#/components/responses/Error500
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error503
+    security: []
+    parameters:
+    - name: session_id
+      in: path
+      required: true
+      description: Opaque session id.
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Id
+      example: session_01
+    - $ref: ../openapi.yaml#/components/parameters/IdempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/TurnCreate
+          example:
+            input:
+              content_blocks:
+              - type: text
+                text: Review this module.
+              mentioned_agents:
+              - code-reviewer
+            mode: plan
+            busy_action: queue
+/api/v1/turns/{turn_id}:
+  get:
+    tags:
+    - Runs
+    operationId: getTurn
+    summary: Read a turn
+    description: Read a turn.
+    responses:
+      '200':
+        description: Successful response.
+        headers:
+          X-Request-ID:
+            $ref: ../openapi.yaml#/components/headers/RequestId
+          ETag:
+            $ref: ../openapi.yaml#/components/headers/ETag
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/Turn
+            example:
+              id: resource_01
+              version: 1
+              created_at: '2026-09-06T00:00:00Z'
+              updated_at: '2026-09-06T00:00:00Z'
+              session_id: resource_01
+              ordinal: 1
+              status: queued
+              input:
+                content_blocks:
+                - type: text
+                  text: example
+                attachments: []
+                mentioned_agents: []
+              effective_run_id: null
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error400
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error403
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error404
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Error409
+      '410':
+        $ref: ../openapi.yaml#/components/responses/Error410
+      '422':
+        $ref: ../openapi.yaml#/components/responses/Error422
+      '429':
+        $ref: ../openapi.yaml#/components/responses/Error429
+      '500':
+        $ref: ../openapi.yaml#/components/responses/Error500
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error503
+    security: []
+    parameters:
+    - name: turn_id
+      in: path
+      required: true
+      description: Opaque turn id.
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Id
+      example: turn_01
+/api/v1/turns/{turn_id}/runs:
+  get:
+    tags:
+    - Runs
+    operationId: listTurnRuns
+    summary: List executions of a turn
+    description: List executions of a turn.
+    responses:
+      '200':
+        description: Successful response.
+        headers:
+          X-Request-ID:
+            $ref: ../openapi.yaml#/components/headers/RequestId
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/RunPage
+            example:
+              items: []
+              next_cursor: null
+              snapshot_cursor: resource_01
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error400
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error403
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error404
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Error409
+      '410':
+        $ref: ../openapi.yaml#/components/responses/Error410
+      '422':
+        $ref: ../openapi.yaml#/components/responses/Error422
+      '429':
+        $ref: ../openapi.yaml#/components/responses/Error429
+      '500':
+        $ref: ../openapi.yaml#/components/responses/Error500
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error503
+    security: []
+    parameters:
+    - name: turn_id
+      in: path
+      required: true
+      description: Opaque turn id.
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Id
+      example: turn_01
+    - name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 200
+        default: 50
+      description: Filter by limit.
+    - name: cursor
+      in: query
+      required: false
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Cursor
+      description: Filter by cursor.
+    - name: snapshot_cursor
+      in: query
+      required: false
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Cursor
+      description: Filter by snapshot cursor.
+  post:
+    tags:
+    - Runs
+    operationId: retryTurn
+    summary: Explicitly retry a terminal execution
+    description: Creates a new run linked to retry_of_run_id. Requires the referenced run to be terminal. Does not
+      clone graph execution state or automatically repeat uncertain external effects. Idempotency-Key is required.
+      Same key and different semantic input returns 409.
+    responses:
+      '202':
+        description: Accepted for background processing.
+        headers:
+          X-Request-ID:
+            $ref: ../openapi.yaml#/components/headers/RequestId
+          Location:
+            $ref: ../openapi.yaml#/components/headers/Location
+          ETag:
+            $ref: ../openapi.yaml#/components/headers/ETag
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/RunAccepted
+            example:
+              turn_id: resource_01
+              run_id: resource_01
+              status: queued
+              generation: 1
+              version: 1
+              links: {}
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error400
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error403
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error404
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Error409
+      '410':
+        $ref: ../openapi.yaml#/components/responses/Error410
+      '413':
+        $ref: ../openapi.yaml#/components/responses/Error413
+      '415':
+        $ref: ../openapi.yaml#/components/responses/Error415
+      '422':
+        $ref: ../openapi.yaml#/components/responses/Error422
+      '429':
+        $ref: ../openapi.yaml#/components/responses/Error429
+      '500':
+        $ref: ../openapi.yaml#/components/responses/Error500
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error503
+    security: []
+    parameters:
+    - name: turn_id
+      in: path
+      required: true
+      description: Opaque turn id.
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Id
+      example: turn_01
+    - $ref: ../openapi.yaml#/components/parameters/IdempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/TurnRetry
+          example:
+            retry_of_run_id: resource_01
+/api/v1/runs/{run_id}:
+  get:
+    tags:
+    - Runs
+    operationId: getRun
+    summary: Read a run
+    description: Read a run.
+    responses:
+      '200':
+        description: Successful response.
+        headers:
+          X-Request-ID:
+            $ref: ../openapi.yaml#/components/headers/RequestId
+          ETag:
+            $ref: ../openapi.yaml#/components/headers/ETag
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/Run
+            example:
+              id: resource_01
+              version: 1
+              created_at: '2026-09-06T00:00:00Z'
+              updated_at: '2026-09-06T00:00:00Z'
+              turn_id: resource_01
+              session_id: resource_01
+              status: queued
+              generation: 1
+              thread_id: resource_01
+              config_digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+              graph_version: example
+              elapsed_ms: 1
+              checkpoint_sync: unverified
+              pending_input_ids: []
+              pending_approval_ids: []
+              usage:
+                estimated: false
+                source: provider
+              phases: []
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error400
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error403
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error404
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Error409
+      '410':
+        $ref: ../openapi.yaml#/components/responses/Error410
+      '422':
+        $ref: ../openapi.yaml#/components/responses/Error422
+      '429':
+        $ref: ../openapi.yaml#/components/responses/Error429
+      '500':
+        $ref: ../openapi.yaml#/components/responses/Error500
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error503
+    security: []
+    parameters:
+    - name: run_id
+      in: path
+      required: true
+      description: Opaque run id.
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Id
+      example: run_01
+/api/v1/runs/{run_id}/attempts:
+  get:
+    tags:
+    - Runs
+    operationId: listAttempts
+    summary: List actual execution attempts
+    description: List actual execution attempts.
+    responses:
+      '200':
+        description: Successful response.
+        headers:
+          X-Request-ID:
+            $ref: ../openapi.yaml#/components/headers/RequestId
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/AttemptPage
+            example:
+              items: []
+              next_cursor: null
+              snapshot_cursor: resource_01
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error400
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error403
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error404
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Error409
+      '410':
+        $ref: ../openapi.yaml#/components/responses/Error410
+      '422':
+        $ref: ../openapi.yaml#/components/responses/Error422
+      '429':
+        $ref: ../openapi.yaml#/components/responses/Error429
+      '500':
+        $ref: ../openapi.yaml#/components/responses/Error500
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error503
+    security: []
+    parameters:
+    - name: run_id
+      in: path
+      required: true
+      description: Opaque run id.
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Id
+      example: run_01
+    - name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 200
+        default: 50
+      description: Filter by limit.
+    - name: cursor
+      in: query
+      required: false
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Cursor
+      description: Filter by cursor.
+    - name: snapshot_cursor
+      in: query
+      required: false
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Cursor
+      description: Filter by snapshot cursor.
+/api/v1/runs/{run_id}/inputs:
+  post:
+    tags:
+    - Runs
+    operationId: submitRunInput
+    summary: Submit steering or requested input
+    description: Persists a pending input. Steering becomes effective only at a safe boundary and then advances
+      generation. answer requires question_id. Late work from an older generation remains auditable but cannot drive
+      new dispatch. If-Match must match the resource version; expected_version in the body must agree unless this
+      is an approval request_version check, which is independent. The version target is the resource named by this
+      operation, not automatically the parent session. Idempotency-Key is required. Same key and different semantic
+      input returns 409.
+    responses:
+      '202':
+        description: Accepted for background processing.
+        headers:
+          X-Request-ID:
+            $ref: ../openapi.yaml#/components/headers/RequestId
+          Location:
+            $ref: ../openapi.yaml#/components/headers/Location
+          ETag:
+            $ref: ../openapi.yaml#/components/headers/ETag
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/RunInput
+            example:
+              id: resource_01
+              version: 1
+              created_at: '2026-09-06T00:00:00Z'
+              updated_at: '2026-09-06T00:00:00Z'
+              run_id: resource_01
+              kind: steer
+              status: pending
+              expected_generation: 1
+              applied_generation: null
+              input:
+                content_blocks:
+                - type: text
+                  text: example
+                attachments: []
+                mentioned_agents: []
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error400
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error403
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error404
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Error409
+      '410':
+        $ref: ../openapi.yaml#/components/responses/Error410
+      '412':
+        $ref: ../openapi.yaml#/components/responses/Error412
+      '413':
+        $ref: ../openapi.yaml#/components/responses/Error413
+      '415':
+        $ref: ../openapi.yaml#/components/responses/Error415
+      '422':
+        $ref: ../openapi.yaml#/components/responses/Error422
+      '428':
+        $ref: ../openapi.yaml#/components/responses/Error428
+      '429':
+        $ref: ../openapi.yaml#/components/responses/Error429
+      '500':
+        $ref: ../openapi.yaml#/components/responses/Error500
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error503
+    security: []
+    parameters:
+    - name: run_id
+      in: path
+      required: true
+      description: Opaque run id.
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Id
+      example: run_01
+    - $ref: ../openapi.yaml#/components/parameters/IfMatch
+    - $ref: ../openapi.yaml#/components/parameters/IdempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/RunInputCreate
+          example:
+            kind: steer
+            input:
+              content_blocks:
+              - type: text
+                text: example
+              attachments: []
+              mentioned_agents: []
+            expected_generation: 1
+/api/v1/runs/{run_id}/cancel:
+  post:
+    tags:
+    - Runs
+    operationId: cancelRun
+    summary: Cancel a run
+    description: Enters cancelling and stops dispatch before process-tree cleanup. Unknown external results enter
+      recovery_required. Cancellation cannot roll back remote writes. If-Match must match the resource version;
+      expected_version in the body must agree unless this is an approval request_version check, which is independent.
+      The version target is the resource named by this operation, not automatically the parent session. Idempotency-Key
+      is required. Same key and different semantic input returns 409.
+    responses:
+      '202':
+        description: Accepted for background processing.
+        headers:
+          X-Request-ID:
+            $ref: ../openapi.yaml#/components/headers/RequestId
+          Location:
+            $ref: ../openapi.yaml#/components/headers/Location
+          ETag:
+            $ref: ../openapi.yaml#/components/headers/ETag
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/RunAccepted
+            example:
+              turn_id: resource_01
+              run_id: resource_01
+              status: queued
+              generation: 1
+              version: 1
+              links: {}
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error400
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error403
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error404
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Error409
+      '410':
+        $ref: ../openapi.yaml#/components/responses/Error410
+      '412':
+        $ref: ../openapi.yaml#/components/responses/Error412
+      '413':
+        $ref: ../openapi.yaml#/components/responses/Error413
+      '415':
+        $ref: ../openapi.yaml#/components/responses/Error415
+      '422':
+        $ref: ../openapi.yaml#/components/responses/Error422
+      '428':
+        $ref: ../openapi.yaml#/components/responses/Error428
+      '429':
+        $ref: ../openapi.yaml#/components/responses/Error429
+      '500':
+        $ref: ../openapi.yaml#/components/responses/Error500
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error503
+    security: []
+    parameters:
+    - name: run_id
+      in: path
+      required: true
+      description: Opaque run id.
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Id
+      example: run_01
+    - $ref: ../openapi.yaml#/components/parameters/IfMatch
+    - $ref: ../openapi.yaml#/components/parameters/IdempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/RunCancel
+          example:
+            expected_version: 1
+            expected_generation: 1
+/api/v1/runs/{run_id}/resume-previews:
+  post:
+    tags:
+    - Runs
+    operationId: previewResume
+    summary: Preview historical checkpoint replay
+    description: Preview historical checkpoint replay. If-Match must match the resource version; expected_version
+      in the body must agree unless this is an approval request_version check, which is independent. The version
+      target is the resource named by this operation, not automatically the parent session. Idempotency-Key is required.
+      Same key and different semantic input returns 409.
+    responses:
+      '201':
+        description: Resource created.
+        headers:
+          X-Request-ID:
+            $ref: ../openapi.yaml#/components/headers/RequestId
+          Location:
+            $ref: ../openapi.yaml#/components/headers/Location
+          ETag:
+            $ref: ../openapi.yaml#/components/headers/ETag
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/ResumePreview
+            example:
+              id: resource_01
+              version: 1
+              created_at: '2026-09-06T00:00:00Z'
+              updated_at: '2026-09-06T00:00:00Z'
+              preview_id: resource_01
+              checkpoint_ref:
+                thread_id: resource_01
+                checkpoint_ns: example
+                checkpoint_id: resource_01
+                graph_version: example
+                config_digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+              impact_digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+              side_effects: []
+              file_differences: []
+              expires_at: '2026-09-06T00:00:00Z'
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error400
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error403
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error404
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Error409
+      '410':
+        $ref: ../openapi.yaml#/components/responses/Error410
+      '412':
+        $ref: ../openapi.yaml#/components/responses/Error412
+      '413':
+        $ref: ../openapi.yaml#/components/responses/Error413
+      '415':
+        $ref: ../openapi.yaml#/components/responses/Error415
+      '422':
+        $ref: ../openapi.yaml#/components/responses/Error422
+      '428':
+        $ref: ../openapi.yaml#/components/responses/Error428
+      '429':
+        $ref: ../openapi.yaml#/components/responses/Error429
+      '500':
+        $ref: ../openapi.yaml#/components/responses/Error500
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error503
+    security: []
+    parameters:
+    - name: run_id
+      in: path
+      required: true
+      description: Opaque run id.
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Id
+      example: run_01
+    - $ref: ../openapi.yaml#/components/parameters/IfMatch
+    - $ref: ../openapi.yaml#/components/parameters/IdempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/ResumePreviewCreate
+          example:
+            checkpoint_ref:
+              thread_id: resource_01
+              checkpoint_ns: example
+              checkpoint_id: resource_01
+              graph_version: example
+              config_digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+            expected_generation: 1
+/api/v1/runs/{run_id}/resume:
+  post:
+    tags:
+    - Runs
+    operationId: resumeRun
+    summary: Continue or replay a retained checkpoint
+    description: continue keeps a nonterminal run ID and starts a new attempt. replay creates a linked run on the
+      original thread and requires preview_id plus impact_digest. Only retained compatible checkpoints from that
+      execution line are accepted; unknown effects must be reconciled first. If-Match must match the resource version;
+      expected_version in the body must agree unless this is an approval request_version check, which is independent.
+      The version target is the resource named by this operation, not automatically the parent session. Idempotency-Key
+      is required. Same key and different semantic input returns 409.
+    responses:
+      '202':
+        description: Accepted for background processing.
+        headers:
+          X-Request-ID:
+            $ref: ../openapi.yaml#/components/headers/RequestId
+          Location:
+            $ref: ../openapi.yaml#/components/headers/Location
+          ETag:
+            $ref: ../openapi.yaml#/components/headers/ETag
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/RunAccepted
+            example:
+              turn_id: resource_01
+              run_id: resource_01
+              status: queued
+              generation: 1
+              version: 1
+              links: {}
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error400
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error403
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error404
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Error409
+      '410':
+        $ref: ../openapi.yaml#/components/responses/Error410
+      '412':
+        $ref: ../openapi.yaml#/components/responses/Error412
+      '413':
+        $ref: ../openapi.yaml#/components/responses/Error413
+      '415':
+        $ref: ../openapi.yaml#/components/responses/Error415
+      '422':
+        $ref: ../openapi.yaml#/components/responses/Error422
+      '428':
+        $ref: ../openapi.yaml#/components/responses/Error428
+      '429':
+        $ref: ../openapi.yaml#/components/responses/Error429
+      '500':
+        $ref: ../openapi.yaml#/components/responses/Error500
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error503
+    security: []
+    parameters:
+    - name: run_id
+      in: path
+      required: true
+      description: Opaque run id.
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Id
+      example: run_01
+    - $ref: ../openapi.yaml#/components/parameters/IfMatch
+    - $ref: ../openapi.yaml#/components/parameters/IdempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/RunResume
+          example:
+            expected_version: 1
+            expected_generation: 1
+            action: continue
+            checkpoint_ref:
+              thread_id: resource_01
+              checkpoint_ns: example
+              checkpoint_id: resource_01
+              graph_version: example
+              config_digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+/api/v1/runs/{run_id}/invocations:
+  get:
+    tags:
+    - Runs
+    operationId: listInvocations
+    summary: List agent and workflow invocations
+    description: List agent and workflow invocations.
+    responses:
+      '200':
+        description: Successful response.
+        headers:
+          X-Request-ID:
+            $ref: ../openapi.yaml#/components/headers/RequestId
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/InvocationPage
+            example:
+              items: []
+              next_cursor: null
+              snapshot_cursor: resource_01
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error400
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error403
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error404
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Error409
+      '410':
+        $ref: ../openapi.yaml#/components/responses/Error410
+      '422':
+        $ref: ../openapi.yaml#/components/responses/Error422
+      '429':
+        $ref: ../openapi.yaml#/components/responses/Error429
+      '500':
+        $ref: ../openapi.yaml#/components/responses/Error500
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error503
+    security: []
+    parameters:
+    - name: run_id
+      in: path
+      required: true
+      description: Opaque run id.
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Id
+      example: run_01
+    - name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 200
+        default: 50
+      description: Filter by limit.
+    - name: cursor
+      in: query
+      required: false
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Cursor
+      description: Filter by cursor.
+    - name: snapshot_cursor
+      in: query
+      required: false
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Cursor
+      description: Filter by snapshot cursor.
+/api/v1/invocations/{invocation_id}:
+  get:
+    tags:
+    - Runs
+    operationId: getInvocation
+    summary: Read an invocation
+    description: Read an invocation.
+    responses:
+      '200':
+        description: Successful response.
+        headers:
+          X-Request-ID:
+            $ref: ../openapi.yaml#/components/headers/RequestId
+          ETag:
+            $ref: ../openapi.yaml#/components/headers/ETag
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/Invocation
+            example:
+              id: resource_01
+              version: 1
+              created_at: '2026-09-06T00:00:00Z'
+              updated_at: '2026-09-06T00:00:00Z'
+              run_id: resource_01
+              parent_id: null
+              kind: main_agent
+              depth: 1
+              generation: 1
+              status: queued
+              usage:
+                estimated: false
+                source: provider
+              debug_capabilities: []
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error400
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error403
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error404
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Error409
+      '410':
+        $ref: ../openapi.yaml#/components/responses/Error410
+      '422':
+        $ref: ../openapi.yaml#/components/responses/Error422
+      '429':
+        $ref: ../openapi.yaml#/components/responses/Error429
+      '500':
+        $ref: ../openapi.yaml#/components/responses/Error500
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error503
+    security: []
+    parameters:
+    - name: invocation_id
+      in: path
+      required: true
+      description: Opaque invocation id.
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Id
+      example: invocation_01

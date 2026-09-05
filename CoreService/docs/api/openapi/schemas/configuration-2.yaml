@@ -1,0 +1,933 @@
+Memory:
+  type: object
+  properties:
+    id:
+      type: string
+      description: Opaque resource identifier.
+      minLength: 1
+    version:
+      type: integer
+      minimum: 1
+    created_at:
+      type: string
+      format: date-time
+    updated_at:
+      type: string
+      format: date-time
+    scope:
+      type: string
+      enum:
+      - user
+      - workspace
+    scope_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    content:
+      type: string
+    category:
+      type: string
+      enum:
+      - preference
+      - structure
+      - decision
+      - constraint
+    confidence:
+      type: number
+      minimum: 0
+      maximum: 1
+    source_ids:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/Id
+    source_digest:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Digest
+      - type: 'null'
+    never_forget:
+      type: boolean
+    status:
+      type: string
+      enum:
+      - active
+      - superseded
+      - expired
+    supersedes:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+  required:
+  - id
+  - version
+  - created_at
+  - updated_at
+  - scope
+  - scope_id
+  - content
+  - category
+  - confidence
+  - source_ids
+  - never_forget
+  - status
+  additionalProperties: true
+MemoryCreate:
+  type: object
+  properties:
+    scope:
+      type: string
+      enum:
+      - user
+      - workspace
+    workspace_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    session_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    content:
+      type: string
+      minLength: 1
+    category:
+      type: string
+      enum:
+      - preference
+      - structure
+      - decision
+      - constraint
+    never_forget:
+      type: boolean
+      default: false
+  required:
+  - content
+  - category
+  additionalProperties: false
+  allOf:
+  - if:
+      properties:
+        scope:
+          const: workspace
+      required:
+      - scope
+    then:
+      required:
+      - workspace_id
+      properties:
+        workspace_id:
+          $ref: ../openapi.yaml#/components/schemas/Id
+MemoryPatch:
+  type: object
+  properties:
+    content:
+      type: string
+      minLength: 1
+    category:
+      type: string
+      enum:
+      - preference
+      - structure
+      - decision
+      - constraint
+    never_forget:
+      type: boolean
+    status:
+      type: string
+      enum:
+      - active
+      - superseded
+      - expired
+  additionalProperties: false
+  minProperties: 1
+MemorySearch:
+  type: object
+  properties:
+    query:
+      type: string
+      minLength: 1
+    scope:
+      type: string
+      enum:
+      - user
+      - workspace
+    workspace_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    mode:
+      type: string
+      enum:
+      - auto
+      - keyword
+      - semantic
+      default: auto
+    limit:
+      type: integer
+      minimum: 1
+      maximum: 100
+      default: 5
+  required:
+  - query
+  - scope
+  additionalProperties: false
+  allOf:
+  - if:
+      properties:
+        scope:
+          const: workspace
+      required:
+      - scope
+    then:
+      required:
+      - workspace_id
+      properties:
+        workspace_id:
+          $ref: ../openapi.yaml#/components/schemas/Id
+MemorySearchResult:
+  type: object
+  properties:
+    mode:
+      type: string
+      enum:
+      - keyword
+      - semantic
+    items:
+      type: array
+      items:
+        type: object
+        properties:
+          memory:
+            $ref: ../openapi.yaml#/components/schemas/Memory
+          score:
+            anyOf:
+            - type: number
+            - type: 'null'
+        required:
+        - memory
+        - score
+        additionalProperties: true
+    diagnostics:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/Diagnostic
+  required:
+  - mode
+  - items
+  - diagnostics
+  additionalProperties: true
+Context:
+  type: object
+  properties:
+    id:
+      type: string
+      description: Opaque resource identifier.
+      minLength: 1
+    version:
+      type: integer
+      minimum: 1
+    created_at:
+      type: string
+      format: date-time
+    updated_at:
+      type: string
+      format: date-time
+    session_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    invocation_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    context_epoch:
+      type: integer
+      minimum: 0
+    model_ref:
+      anyOf:
+      - type: string
+      - type: 'null'
+    message_ids:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/Id
+    pinned_message_ids:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/Id
+    memory_ids:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/Id
+    skill_names:
+      type: array
+      items:
+        type: string
+    usage:
+      $ref: ../openapi.yaml#/components/schemas/Usage
+    max_input_tokens:
+      anyOf:
+      - type: integer
+        minimum: 1
+      - type: 'null'
+    diagnostics:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/Diagnostic
+  required:
+  - id
+  - version
+  - created_at
+  - updated_at
+  - session_id
+  - context_epoch
+  - message_ids
+  - pinned_message_ids
+  - memory_ids
+  - skill_names
+  - usage
+  - max_input_tokens
+  - diagnostics
+  additionalProperties: true
+ContextPins:
+  type: object
+  properties:
+    version:
+      type: integer
+      minimum: 1
+    message_ids:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/Id
+      uniqueItems: true
+    estimated_tokens:
+      type: integer
+      minimum: 0
+  required:
+  - version
+  - message_ids
+  - estimated_tokens
+  additionalProperties: true
+ContextPinsUpdate:
+  type: object
+  properties:
+    message_ids:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/Id
+      uniqueItems: true
+  required:
+  - message_ids
+  additionalProperties: false
+CompressionPreview:
+  type: object
+  properties:
+    id:
+      type: string
+      description: Opaque resource identifier.
+      minLength: 1
+    version:
+      type: integer
+      minimum: 1
+    created_at:
+      type: string
+      format: date-time
+    updated_at:
+      type: string
+      format: date-time
+    preview_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    context_version:
+      type: integer
+      minimum: 1
+    source_message_ids:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/Id
+    summary:
+      type: string
+    tokens_before:
+      type: integer
+      minimum: 0
+    tokens_after:
+      type: integer
+      minimum: 0
+    expires_at:
+      type: string
+      format: date-time
+  required:
+  - id
+  - version
+  - created_at
+  - updated_at
+  - preview_id
+  - context_version
+  - source_message_ids
+  - summary
+  - tokens_before
+  - tokens_after
+  - expires_at
+  additionalProperties: true
+ContextCompression:
+  type: object
+  properties:
+    action:
+      type: string
+      enum:
+      - preview
+      - apply
+    expected_context_version:
+      type: integer
+      minimum: 1
+    preview_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+  required:
+  - action
+  - expected_context_version
+  additionalProperties: false
+  allOf:
+  - if:
+      properties:
+        action:
+          const: apply
+      required:
+      - action
+    then:
+      required:
+      - preview_id
+  examples:
+  - action: preview
+    expected_context_version: 3
+CompressionResult:
+  oneOf:
+  - type: object
+    properties:
+      action:
+        const: preview
+      preview:
+        $ref: ../openapi.yaml#/components/schemas/CompressionPreview
+    required:
+    - action
+    - preview
+    additionalProperties: true
+  - type: object
+    properties:
+      action:
+        const: apply
+      context:
+        $ref: ../openapi.yaml#/components/schemas/Context
+    required:
+    - action
+    - context
+    additionalProperties: true
+ContextClear:
+  type: object
+  properties:
+    expected_context_version:
+      type: integer
+      minimum: 1
+  required:
+  - expected_context_version
+  additionalProperties: false
+ContextClearResult:
+  type: object
+  properties:
+    context:
+      $ref: ../openapi.yaml#/components/schemas/Context
+    effective_at:
+      type: string
+      enum:
+      - now
+      - next_turn
+  required:
+  - context
+  - effective_at
+  additionalProperties: true
+Command:
+  type: object
+  properties:
+    name:
+      type: string
+    description:
+      type: string
+    argument_schema:
+      $ref: ../openapi.yaml#/components/schemas/JsonSchemaDocument
+    available:
+      type: boolean
+  required:
+  - name
+  - description
+  - argument_schema
+  - available
+  additionalProperties: true
+CommandExecute:
+  type: object
+  properties:
+    name:
+      type: string
+      enum:
+      - plan
+      - build
+      - model
+      - tree
+      - fork
+      - export
+      - clear
+      - help
+      - agents
+      - skills
+      - mcp
+      - permissions
+    args:
+      $ref: ../openapi.yaml#/components/schemas/JsonObject
+    session_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    expected_version:
+      type: integer
+      minimum: 1
+  required:
+  - name
+  - args
+  additionalProperties: false
+  allOf:
+  - if:
+      properties:
+        name:
+          const: plan
+      required:
+      - name
+    then:
+      properties:
+        args:
+          type: object
+          properties: {}
+          additionalProperties: false
+        session_id:
+          $ref: ../openapi.yaml#/components/schemas/Id
+      required:
+      - session_id
+      - expected_version
+  - if:
+      properties:
+        name:
+          const: build
+      required:
+      - name
+    then:
+      properties:
+        args:
+          type: object
+          properties: {}
+          additionalProperties: false
+        session_id:
+          $ref: ../openapi.yaml#/components/schemas/Id
+      required:
+      - session_id
+      - expected_version
+  - if:
+      properties:
+        name:
+          const: model
+      required:
+      - name
+    then:
+      properties:
+        args:
+          type: object
+          properties:
+            model_ref:
+              type: string
+              minLength: 1
+          required:
+          - model_ref
+          additionalProperties: false
+        session_id:
+          $ref: ../openapi.yaml#/components/schemas/Id
+      required:
+      - session_id
+      - expected_version
+  - if:
+      properties:
+        name:
+          const: tree
+      required:
+      - name
+    then:
+      properties:
+        args:
+          type: object
+          properties: {}
+          additionalProperties: false
+        session_id:
+          $ref: ../openapi.yaml#/components/schemas/Id
+      required:
+      - session_id
+  - if:
+      properties:
+        name:
+          const: fork
+      required:
+      - name
+    then:
+      properties:
+        args:
+          type: object
+          properties:
+            message_id:
+              $ref: ../openapi.yaml#/components/schemas/Id
+          additionalProperties: false
+        session_id:
+          $ref: ../openapi.yaml#/components/schemas/Id
+      required:
+      - session_id
+  - if:
+      properties:
+        name:
+          const: export
+      required:
+      - name
+    then:
+      properties:
+        args:
+          type: object
+          properties:
+            format:
+              $ref: ../openapi.yaml#/components/schemas/FormatSelection
+            include_subagent_details:
+              type: boolean
+              default: false
+            include_artifacts:
+              type: boolean
+              default: false
+            include_images:
+              type: boolean
+              default: false
+          additionalProperties: false
+        session_id:
+          $ref: ../openapi.yaml#/components/schemas/Id
+      required:
+      - session_id
+  - if:
+      properties:
+        name:
+          const: clear
+      required:
+      - name
+    then:
+      properties:
+        args:
+          type: object
+          properties: {}
+          additionalProperties: false
+        session_id:
+          $ref: ../openapi.yaml#/components/schemas/Id
+      required:
+      - session_id
+      - expected_version
+  - if:
+      properties:
+        name:
+          const: help
+      required:
+      - name
+    then:
+      properties:
+        args:
+          type: object
+          properties:
+            command:
+              type: string
+          additionalProperties: false
+  - if:
+      properties:
+        name:
+          const: agents
+      required:
+      - name
+    then:
+      properties:
+        args:
+          type: object
+          properties: {}
+          additionalProperties: false
+  - if:
+      properties:
+        name:
+          const: skills
+      required:
+      - name
+    then:
+      properties:
+        args:
+          type: object
+          properties: {}
+          additionalProperties: false
+  - if:
+      properties:
+        name:
+          const: mcp
+      required:
+      - name
+    then:
+      properties:
+        args:
+          type: object
+          properties: {}
+          additionalProperties: false
+  - if:
+      properties:
+        name:
+          const: permissions
+      required:
+      - name
+    then:
+      properties:
+        args:
+          type: object
+          properties: {}
+          additionalProperties: false
+  examples:
+  - name: help
+    args: {}
+CommandResult:
+  type: object
+  properties:
+    kind:
+      type: string
+      enum:
+      - data
+      - run
+      - job
+      - preview
+    data:
+      $ref: ../openapi.yaml#/components/schemas/JsonValue
+    resource_url:
+      anyOf:
+      - type: string
+        format: uri-reference
+      - type: 'null'
+  required:
+  - kind
+  - data
+  - resource_url
+  additionalProperties: true
+CatalogItem:
+  type: object
+  properties:
+    id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    name:
+      type: string
+    description:
+      type: string
+    qualified_name:
+      type: string
+    available:
+      type: boolean
+    source:
+      $ref: ../openapi.yaml#/components/schemas/ResourceSource
+  required:
+  - id
+  - name
+  - description
+  - available
+  additionalProperties: true
+AgentPage:
+  type: object
+  properties:
+    items:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/Agent
+    next_cursor:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Cursor
+      - type: 'null'
+    snapshot_cursor:
+      $ref: ../openapi.yaml#/components/schemas/Cursor
+  required:
+  - items
+  - next_cursor
+  - snapshot_cursor
+  additionalProperties: true
+ProviderPage:
+  type: object
+  properties:
+    items:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/Provider
+    next_cursor:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Cursor
+      - type: 'null'
+    snapshot_cursor:
+      $ref: ../openapi.yaml#/components/schemas/Cursor
+  required:
+  - items
+  - next_cursor
+  - snapshot_cursor
+  additionalProperties: true
+ModelPage:
+  type: object
+  properties:
+    items:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/ModelProfile
+    next_cursor:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Cursor
+      - type: 'null'
+    snapshot_cursor:
+      $ref: ../openapi.yaml#/components/schemas/Cursor
+  required:
+  - items
+  - next_cursor
+  - snapshot_cursor
+  additionalProperties: true
+SkillPage:
+  type: object
+  properties:
+    items:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/Skill
+    next_cursor:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Cursor
+      - type: 'null'
+    snapshot_cursor:
+      $ref: ../openapi.yaml#/components/schemas/Cursor
+  required:
+  - items
+  - next_cursor
+  - snapshot_cursor
+  additionalProperties: true
+PluginPage:
+  type: object
+  properties:
+    items:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/Plugin
+    next_cursor:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Cursor
+      - type: 'null'
+    snapshot_cursor:
+      $ref: ../openapi.yaml#/components/schemas/Cursor
+  required:
+  - items
+  - next_cursor
+  - snapshot_cursor
+  additionalProperties: true
+McpServerPage:
+  type: object
+  properties:
+    items:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/McpServer
+    next_cursor:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Cursor
+      - type: 'null'
+    snapshot_cursor:
+      $ref: ../openapi.yaml#/components/schemas/Cursor
+  required:
+  - items
+  - next_cursor
+  - snapshot_cursor
+  additionalProperties: true
+McpConnectionPage:
+  type: object
+  properties:
+    items:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/McpConnection
+    next_cursor:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Cursor
+      - type: 'null'
+    snapshot_cursor:
+      $ref: ../openapi.yaml#/components/schemas/Cursor
+  required:
+  - items
+  - next_cursor
+  - snapshot_cursor
+  additionalProperties: true
+McpToolPage:
+  type: object
+  properties:
+    items:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/McpTool
+    next_cursor:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Cursor
+      - type: 'null'
+    snapshot_cursor:
+      $ref: ../openapi.yaml#/components/schemas/Cursor
+  required:
+  - items
+  - next_cursor
+  - snapshot_cursor
+  additionalProperties: true
+MemoryPage:
+  type: object
+  properties:
+    items:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/Memory
+    next_cursor:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Cursor
+      - type: 'null'
+    snapshot_cursor:
+      $ref: ../openapi.yaml#/components/schemas/Cursor
+  required:
+  - items
+  - next_cursor
+  - snapshot_cursor
+  additionalProperties: true
+CommandPage:
+  type: object
+  properties:
+    items:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/Command
+    next_cursor:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Cursor
+      - type: 'null'
+    snapshot_cursor:
+      $ref: ../openapi.yaml#/components/schemas/Cursor
+  required:
+  - items
+  - next_cursor
+  - snapshot_cursor
+  additionalProperties: true
+CatalogPage:
+  type: object
+  properties:
+    items:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/CatalogItem
+    next_cursor:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Cursor
+      - type: 'null'
+    snapshot_cursor:
+      $ref: ../openapi.yaml#/components/schemas/Cursor
+  required:
+  - items
+  - next_cursor
+  - snapshot_cursor
+  additionalProperties: true
+ModelDiscover:
+  type: object
+  properties: {}
+  additionalProperties: false

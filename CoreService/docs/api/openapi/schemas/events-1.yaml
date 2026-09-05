@@ -1,0 +1,1057 @@
+RunEventPayload:
+  type: object
+  properties:
+    status:
+      $ref: ../openapi.yaml#/components/schemas/RunStatus
+    reason:
+      anyOf:
+      - type: string
+      - type: 'null'
+    version:
+      type: integer
+      minimum: 1
+  required:
+  - status
+  - version
+  additionalProperties: true
+RunEvent:
+  type: object
+  properties:
+    schema_version:
+      const: '1.0'
+    event_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    sequence:
+      type: integer
+      minimum: 1
+    session_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    turn_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    run_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    job_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    generation:
+      type: integer
+      minimum: 1
+    invocation_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    attempt_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    timestamp:
+      type: string
+      format: date-time
+    type:
+      type: string
+      enum:
+      - run.created
+      - run.status
+      - run.finished
+    payload:
+      $ref: ../openapi.yaml#/components/schemas/RunEventPayload
+  required:
+  - schema_version
+  - event_id
+  - sequence
+  - session_id
+  - turn_id
+  - run_id
+  - job_id
+  - generation
+  - invocation_id
+  - attempt_id
+  - timestamp
+  - type
+  - payload
+  additionalProperties: true
+AttemptEventPayload:
+  type: object
+  properties:
+    attempt_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    kind:
+      type: string
+      enum:
+      - graph
+      - model
+      - tool
+    attempt_number:
+      type: integer
+      minimum: 1
+    status:
+      type: string
+      enum:
+      - running
+      - succeeded
+      - failed
+      - cancelled
+    supersedes_attempt_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+  required:
+  - attempt_id
+  - kind
+  - attempt_number
+  - status
+  additionalProperties: true
+AttemptEvent:
+  type: object
+  properties:
+    schema_version:
+      const: '1.0'
+    event_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    sequence:
+      type: integer
+      minimum: 1
+    session_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    turn_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    run_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    job_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    generation:
+      type: integer
+      minimum: 1
+    invocation_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    attempt_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    timestamp:
+      type: string
+      format: date-time
+    type:
+      type: string
+      enum:
+      - attempt.started
+      - attempt.finished
+    payload:
+      $ref: ../openapi.yaml#/components/schemas/AttemptEventPayload
+  required:
+  - schema_version
+  - event_id
+  - sequence
+  - session_id
+  - turn_id
+  - run_id
+  - job_id
+  - generation
+  - invocation_id
+  - attempt_id
+  - timestamp
+  - type
+  - payload
+  additionalProperties: true
+MessageDeltaEventPayload:
+  type: object
+  properties:
+    message_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    block_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    delta_index:
+      type: integer
+      minimum: 0
+    text:
+      type: string
+  required:
+  - message_id
+  - block_id
+  - delta_index
+  - text
+  additionalProperties: true
+MessageDeltaEvent:
+  type: object
+  properties:
+    schema_version:
+      const: '1.0'
+    event_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    sequence:
+      type: integer
+      minimum: 1
+    session_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    turn_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    run_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    job_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    generation:
+      type: integer
+      minimum: 1
+    invocation_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    attempt_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    timestamp:
+      type: string
+      format: date-time
+    type:
+      type: string
+      enum:
+      - message.delta
+      - reasoning.delta
+    payload:
+      $ref: ../openapi.yaml#/components/schemas/MessageDeltaEventPayload
+  required:
+  - schema_version
+  - event_id
+  - sequence
+  - session_id
+  - turn_id
+  - run_id
+  - job_id
+  - generation
+  - invocation_id
+  - attempt_id
+  - timestamp
+  - type
+  - payload
+  additionalProperties: true
+MessageCompletedEventPayload:
+  type: object
+  properties:
+    message_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    block_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    content_digest:
+      $ref: ../openapi.yaml#/components/schemas/Digest
+    message_url:
+      type: string
+      format: uri-reference
+  required:
+  - message_id
+  - content_digest
+  - message_url
+  additionalProperties: true
+MessageCompletedEvent:
+  type: object
+  properties:
+    schema_version:
+      const: '1.0'
+    event_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    sequence:
+      type: integer
+      minimum: 1
+    session_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    turn_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    run_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    job_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    generation:
+      type: integer
+      minimum: 1
+    invocation_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    attempt_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    timestamp:
+      type: string
+      format: date-time
+    type:
+      type: string
+      enum:
+      - message.completed
+    payload:
+      $ref: ../openapi.yaml#/components/schemas/MessageCompletedEventPayload
+  required:
+  - schema_version
+  - event_id
+  - sequence
+  - session_id
+  - turn_id
+  - run_id
+  - job_id
+  - generation
+  - invocation_id
+  - attempt_id
+  - timestamp
+  - type
+  - payload
+  additionalProperties: true
+MessageFailedEventPayload:
+  type: object
+  properties:
+    message_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    error:
+      $ref: ../openapi.yaml#/components/schemas/Diagnostic
+    effective_attempt_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+  required:
+  - message_id
+  - error
+  additionalProperties: true
+MessageFailedEvent:
+  type: object
+  properties:
+    schema_version:
+      const: '1.0'
+    event_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    sequence:
+      type: integer
+      minimum: 1
+    session_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    turn_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    run_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    job_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    generation:
+      type: integer
+      minimum: 1
+    invocation_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    attempt_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    timestamp:
+      type: string
+      format: date-time
+    type:
+      type: string
+      enum:
+      - message.failed
+    payload:
+      $ref: ../openapi.yaml#/components/schemas/MessageFailedEventPayload
+  required:
+  - schema_version
+  - event_id
+  - sequence
+  - session_id
+  - turn_id
+  - run_id
+  - job_id
+  - generation
+  - invocation_id
+  - attempt_id
+  - timestamp
+  - type
+  - payload
+  additionalProperties: true
+ToolCallDeltaEventPayload:
+  type: object
+  properties:
+    tool_call_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    operation_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    tool_name:
+      type: string
+    delta_index:
+      type: integer
+      minimum: 0
+    arguments_delta:
+      type: string
+  required:
+  - tool_call_id
+  - tool_name
+  - delta_index
+  - arguments_delta
+  additionalProperties: true
+ToolCallDeltaEvent:
+  type: object
+  properties:
+    schema_version:
+      const: '1.0'
+    event_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    sequence:
+      type: integer
+      minimum: 1
+    session_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    turn_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    run_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    job_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    generation:
+      type: integer
+      minimum: 1
+    invocation_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    attempt_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    timestamp:
+      type: string
+      format: date-time
+    type:
+      type: string
+      enum:
+      - tool_call.delta
+    payload:
+      $ref: ../openapi.yaml#/components/schemas/ToolCallDeltaEventPayload
+  required:
+  - schema_version
+  - event_id
+  - sequence
+  - session_id
+  - turn_id
+  - run_id
+  - job_id
+  - generation
+  - invocation_id
+  - attempt_id
+  - timestamp
+  - type
+  - payload
+  additionalProperties: true
+ToolExecutionEventPayload:
+  type: object
+  properties:
+    tool_call_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    operation_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    tool_name:
+      type: string
+    status:
+      type: string
+      enum:
+      - not_started
+      - running
+      - succeeded
+      - failed
+      - unknown
+    input:
+      $ref: ../openapi.yaml#/components/schemas/JsonObject
+    output:
+      $ref: ../openapi.yaml#/components/schemas/JsonValue
+    output_artifact_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    error:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Diagnostic
+      - type: 'null'
+  required:
+  - tool_call_id
+  - operation_id
+  - tool_name
+  - status
+  additionalProperties: true
+ToolExecutionEvent:
+  type: object
+  properties:
+    schema_version:
+      const: '1.0'
+    event_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    sequence:
+      type: integer
+      minimum: 1
+    session_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    turn_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    run_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    job_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    generation:
+      type: integer
+      minimum: 1
+    invocation_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    attempt_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    timestamp:
+      type: string
+      format: date-time
+    type:
+      type: string
+      enum:
+      - tool.execution
+    payload:
+      $ref: ../openapi.yaml#/components/schemas/ToolExecutionEventPayload
+  required:
+  - schema_version
+  - event_id
+  - sequence
+  - session_id
+  - turn_id
+  - run_id
+  - job_id
+  - generation
+  - invocation_id
+  - attempt_id
+  - timestamp
+  - type
+  - payload
+  additionalProperties: true
+SubagentEventPayload:
+  type: object
+  properties:
+    invocation_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    parent_invocation_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    agent_name:
+      type: string
+    status:
+      $ref: ../openapi.yaml#/components/schemas/RunStatus
+    summary:
+      anyOf:
+      - type: string
+      - type: 'null'
+    context_url:
+      type: string
+      format: uri-reference
+  required:
+  - invocation_id
+  - parent_invocation_id
+  - agent_name
+  - status
+  additionalProperties: true
+SubagentEvent:
+  type: object
+  properties:
+    schema_version:
+      const: '1.0'
+    event_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    sequence:
+      type: integer
+      minimum: 1
+    session_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    turn_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    run_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    job_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    generation:
+      type: integer
+      minimum: 1
+    invocation_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    attempt_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    timestamp:
+      type: string
+      format: date-time
+    type:
+      type: string
+      enum:
+      - subagent.event
+    payload:
+      $ref: ../openapi.yaml#/components/schemas/SubagentEventPayload
+  required:
+  - schema_version
+  - event_id
+  - sequence
+  - session_id
+  - turn_id
+  - run_id
+  - job_id
+  - generation
+  - invocation_id
+  - attempt_id
+  - timestamp
+  - type
+  - payload
+  additionalProperties: true
+PhaseEventPayload:
+  type: object
+  properties:
+    phase:
+      type: string
+      enum:
+      - context
+      - intent
+      - plan
+      - execute
+      - verify
+      - fix
+      - response
+    iteration:
+      type: integer
+      minimum: 0
+    status:
+      type: string
+      enum:
+      - started
+      - completed
+      - skipped
+      - failed
+    reason:
+      anyOf:
+      - type: string
+      - type: 'null'
+  required:
+  - phase
+  - iteration
+  - status
+  additionalProperties: true
+PhaseEvent:
+  type: object
+  properties:
+    schema_version:
+      const: '1.0'
+    event_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    sequence:
+      type: integer
+      minimum: 1
+    session_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    turn_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    run_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    job_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    generation:
+      type: integer
+      minimum: 1
+    invocation_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    attempt_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    timestamp:
+      type: string
+      format: date-time
+    type:
+      type: string
+      enum:
+      - phase.change
+    payload:
+      $ref: ../openapi.yaml#/components/schemas/PhaseEventPayload
+  required:
+  - schema_version
+  - event_id
+  - sequence
+  - session_id
+  - turn_id
+  - run_id
+  - job_id
+  - generation
+  - invocation_id
+  - attempt_id
+  - timestamp
+  - type
+  - payload
+  additionalProperties: true
+ApprovalEventPayload:
+  type: object
+  properties:
+    approval_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    request_version:
+      type: integer
+      minimum: 1
+    operation_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    action_digest:
+      $ref: ../openapi.yaml#/components/schemas/Digest
+    status:
+      type: string
+      enum:
+      - pending
+      - approved
+      - rejected
+      - superseded
+      - expired
+  required:
+  - approval_id
+  - request_version
+  - operation_id
+  - action_digest
+  - status
+  additionalProperties: true
+ApprovalEvent:
+  type: object
+  properties:
+    schema_version:
+      const: '1.0'
+    event_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    sequence:
+      type: integer
+      minimum: 1
+    session_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    turn_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    run_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    job_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    generation:
+      type: integer
+      minimum: 1
+    invocation_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    attempt_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    timestamp:
+      type: string
+      format: date-time
+    type:
+      type: string
+      enum:
+      - approval.request
+      - approval.resolved
+    payload:
+      $ref: ../openapi.yaml#/components/schemas/ApprovalEventPayload
+  required:
+  - schema_version
+  - event_id
+  - sequence
+  - session_id
+  - turn_id
+  - run_id
+  - job_id
+  - generation
+  - invocation_id
+  - attempt_id
+  - timestamp
+  - type
+  - payload
+  additionalProperties: true
+InputRequestEventPayload:
+  type: object
+  properties:
+    question_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    prompt:
+      type: string
+    input_schema:
+      $ref: ../openapi.yaml#/components/schemas/JsonSchemaDocument
+    reason:
+      type: string
+  required:
+  - question_id
+  - prompt
+  - input_schema
+  - reason
+  additionalProperties: true
+InputRequestEvent:
+  type: object
+  properties:
+    schema_version:
+      const: '1.0'
+    event_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    sequence:
+      type: integer
+      minimum: 1
+    session_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    turn_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    run_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    job_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    generation:
+      type: integer
+      minimum: 1
+    invocation_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    attempt_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    timestamp:
+      type: string
+      format: date-time
+    type:
+      type: string
+      enum:
+      - input.request
+    payload:
+      $ref: ../openapi.yaml#/components/schemas/InputRequestEventPayload
+  required:
+  - schema_version
+  - event_id
+  - sequence
+  - session_id
+  - turn_id
+  - run_id
+  - job_id
+  - generation
+  - invocation_id
+  - attempt_id
+  - timestamp
+  - type
+  - payload
+  additionalProperties: true
+InputProgressEventPayload:
+  type: object
+  properties:
+    input_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    status:
+      type: string
+      enum:
+      - pending
+      - applied
+      - rejected
+      - superseded
+    applied_generation:
+      anyOf:
+      - type: integer
+        minimum: 1
+      - type: 'null'
+  required:
+  - input_id
+  - status
+  - applied_generation
+  additionalProperties: true
+InputProgressEvent:
+  type: object
+  properties:
+    schema_version:
+      const: '1.0'
+    event_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    sequence:
+      type: integer
+      minimum: 1
+    session_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    turn_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    run_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    job_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    generation:
+      type: integer
+      minimum: 1
+    invocation_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    attempt_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    timestamp:
+      type: string
+      format: date-time
+    type:
+      type: string
+      enum:
+      - input.accepted
+      - input.applied
+    payload:
+      $ref: ../openapi.yaml#/components/schemas/InputProgressEventPayload
+  required:
+  - schema_version
+  - event_id
+  - sequence
+  - session_id
+  - turn_id
+  - run_id
+  - job_id
+  - generation
+  - invocation_id
+  - attempt_id
+  - timestamp
+  - type
+  - payload
+  additionalProperties: true
+CheckpointEventPayload:
+  type: object
+  properties:
+    checkpoint_ref:
+      $ref: ../openapi.yaml#/components/schemas/CheckpointRef
+    superstep:
+      type: integer
+      minimum: 0
+  required:
+  - checkpoint_ref
+  - superstep
+  additionalProperties: true
+CheckpointEvent:
+  type: object
+  properties:
+    schema_version:
+      const: '1.0'
+    event_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    sequence:
+      type: integer
+      minimum: 1
+    session_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    turn_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    run_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    job_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    generation:
+      type: integer
+      minimum: 1
+    invocation_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    attempt_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    timestamp:
+      type: string
+      format: date-time
+    type:
+      type: string
+      enum:
+      - checkpoint.confirmed
+    payload:
+      $ref: ../openapi.yaml#/components/schemas/CheckpointEventPayload
+  required:
+  - schema_version
+  - event_id
+  - sequence
+  - session_id
+  - turn_id
+  - run_id
+  - job_id
+  - generation
+  - invocation_id
+  - attempt_id
+  - timestamp
+  - type
+  - payload
+  additionalProperties: true
+RecoveryEventPayload:
+  type: object
+  properties:
+    operation_ids:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/Id
+    reason:
+      type: string
+    available_actions:
+      type: array
+      items:
+        type: string
+        enum:
+        - reconcile
+        - resume
+        - abort
+  required:
+  - operation_ids
+  - reason
+  - available_actions
+  additionalProperties: true

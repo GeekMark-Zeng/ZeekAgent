@@ -1,0 +1,358 @@
+/api/v1/runs/{run_id}/debug/state:
+  get:
+    tags:
+    - Debug
+    operationId: getDebugState
+    summary: Inspect public workflow state
+    description: Inspect public workflow state.
+    responses:
+      '200':
+        description: Successful response.
+        headers:
+          X-Request-ID:
+            $ref: ../openapi.yaml#/components/headers/RequestId
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/DebugState
+            example:
+              checkpoint_ref:
+                thread_id: resource_01
+                checkpoint_ns: example
+                checkpoint_id: resource_01
+                graph_version: example
+                config_digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+              superstep: 1
+              next_nodes: []
+              values: {}
+              editable_fields: []
+              debug_capabilities: []
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error400
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error403
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error404
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Error409
+      '410':
+        $ref: ../openapi.yaml#/components/responses/Error410
+      '422':
+        $ref: ../openapi.yaml#/components/responses/Error422
+      '429':
+        $ref: ../openapi.yaml#/components/responses/Error429
+      '500':
+        $ref: ../openapi.yaml#/components/responses/Error500
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error503
+    security: []
+    parameters:
+    - name: run_id
+      in: path
+      required: true
+      description: Opaque run id.
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Id
+      example: run_01
+    - name: graph_path
+      in: query
+      required: false
+      schema:
+        type: array
+        items:
+          type: string
+      description: Filter by graph path.
+    - name: checkpoint_id
+      in: query
+      required: false
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Id
+      description: Filter by checkpoint id.
+/api/v1/runs/{run_id}/debug/breakpoints:
+  get:
+    tags:
+    - Debug
+    operationId: getBreakpoints
+    summary: Read workflow breakpoints
+    description: Read workflow breakpoints.
+    responses:
+      '200':
+        description: Successful response.
+        headers:
+          X-Request-ID:
+            $ref: ../openapi.yaml#/components/headers/RequestId
+          ETag:
+            $ref: ../openapi.yaml#/components/headers/ETag
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/BreakpointSet
+            example:
+              version: 1
+              breakpoints: []
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error400
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error403
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error404
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Error409
+      '410':
+        $ref: ../openapi.yaml#/components/responses/Error410
+      '422':
+        $ref: ../openapi.yaml#/components/responses/Error422
+      '429':
+        $ref: ../openapi.yaml#/components/responses/Error429
+      '500':
+        $ref: ../openapi.yaml#/components/responses/Error500
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error503
+    security: []
+    parameters:
+    - name: run_id
+      in: path
+      required: true
+      description: Opaque run id.
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Id
+      example: run_01
+  put:
+    tags:
+    - Debug
+    operationId: setBreakpoints
+    summary: Replace workflow breakpoints
+    description: Replace workflow breakpoints. If-Match must match the resource version; expected_version in the
+      body must agree unless this is an approval request_version check, which is independent. The version target
+      is the resource named by this operation, not automatically the parent session.
+    responses:
+      '200':
+        description: Successful response.
+        headers:
+          X-Request-ID:
+            $ref: ../openapi.yaml#/components/headers/RequestId
+          ETag:
+            $ref: ../openapi.yaml#/components/headers/ETag
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/BreakpointSet
+            example:
+              version: 1
+              breakpoints: []
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error400
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error403
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error404
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Error409
+      '410':
+        $ref: ../openapi.yaml#/components/responses/Error410
+      '412':
+        $ref: ../openapi.yaml#/components/responses/Error412
+      '413':
+        $ref: ../openapi.yaml#/components/responses/Error413
+      '415':
+        $ref: ../openapi.yaml#/components/responses/Error415
+      '422':
+        $ref: ../openapi.yaml#/components/responses/Error422
+      '428':
+        $ref: ../openapi.yaml#/components/responses/Error428
+      '429':
+        $ref: ../openapi.yaml#/components/responses/Error429
+      '500':
+        $ref: ../openapi.yaml#/components/responses/Error500
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error503
+    security: []
+    parameters:
+    - name: run_id
+      in: path
+      required: true
+      description: Opaque run id.
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Id
+      example: run_01
+    - $ref: ../openapi.yaml#/components/parameters/IfMatch
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/BreakpointsUpdate
+          example:
+            breakpoints: []
+/api/v1/runs/{run_id}/debug/step:
+  post:
+    tags:
+    - Debug
+    operationId: stepWorkflow
+    summary: Advance one graph super-step
+    description: Requires paused state and a confirmed checkpoint. Parallel nodes advance together in a super-step;
+      this is not Python line stepping. Internal breakpoints are available only for declared debuggable subgraphs.
+      If-Match must match the resource version; expected_version in the body must agree unless this is an approval
+      request_version check, which is independent. The version target is the resource named by this operation, not
+      automatically the parent session. Idempotency-Key is required. Same key and different semantic input returns
+      409.
+    responses:
+      '202':
+        description: Accepted for background processing.
+        headers:
+          X-Request-ID:
+            $ref: ../openapi.yaml#/components/headers/RequestId
+          Location:
+            $ref: ../openapi.yaml#/components/headers/Location
+          ETag:
+            $ref: ../openapi.yaml#/components/headers/ETag
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/RunAccepted
+            example:
+              turn_id: resource_01
+              run_id: resource_01
+              status: queued
+              generation: 1
+              version: 1
+              links: {}
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error400
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error403
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error404
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Error409
+      '410':
+        $ref: ../openapi.yaml#/components/responses/Error410
+      '412':
+        $ref: ../openapi.yaml#/components/responses/Error412
+      '413':
+        $ref: ../openapi.yaml#/components/responses/Error413
+      '415':
+        $ref: ../openapi.yaml#/components/responses/Error415
+      '422':
+        $ref: ../openapi.yaml#/components/responses/Error422
+      '428':
+        $ref: ../openapi.yaml#/components/responses/Error428
+      '429':
+        $ref: ../openapi.yaml#/components/responses/Error429
+      '500':
+        $ref: ../openapi.yaml#/components/responses/Error500
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error503
+    security: []
+    parameters:
+    - name: run_id
+      in: path
+      required: true
+      description: Opaque run id.
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Id
+      example: run_01
+    - $ref: ../openapi.yaml#/components/parameters/IfMatch
+    - $ref: ../openapi.yaml#/components/parameters/IdempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/DebugStep
+          example:
+            expected_version: 1
+            expected_generation: 1
+            checkpoint_ref:
+              thread_id: resource_01
+              checkpoint_ns: example
+              checkpoint_id: resource_01
+              graph_version: example
+              config_digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+/api/v1/runs/{run_id}/debug/updates:
+  post:
+    tags:
+    - Debug
+    operationId: updateDebugState
+    summary: Apply a typed state edit or failed-node replacement
+    description: Only declared editable fields may change. skip requires a replacement satisfying the target output
+      schema. update_state creates a graph branch; it does not roll back files or clone threads. If-Match must match
+      the resource version; expected_version in the body must agree unless this is an approval request_version check,
+      which is independent. The version target is the resource named by this operation, not automatically the parent
+      session. Idempotency-Key is required. Same key and different semantic input returns 409.
+    responses:
+      '200':
+        description: Successful response.
+        headers:
+          X-Request-ID:
+            $ref: ../openapi.yaml#/components/headers/RequestId
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/DebugState
+            example:
+              checkpoint_ref:
+                thread_id: resource_01
+                checkpoint_ns: example
+                checkpoint_id: resource_01
+                graph_version: example
+                config_digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+              superstep: 1
+              next_nodes: []
+              values: {}
+              editable_fields: []
+              debug_capabilities: []
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error400
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error403
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error404
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Error409
+      '410':
+        $ref: ../openapi.yaml#/components/responses/Error410
+      '412':
+        $ref: ../openapi.yaml#/components/responses/Error412
+      '413':
+        $ref: ../openapi.yaml#/components/responses/Error413
+      '415':
+        $ref: ../openapi.yaml#/components/responses/Error415
+      '422':
+        $ref: ../openapi.yaml#/components/responses/Error422
+      '428':
+        $ref: ../openapi.yaml#/components/responses/Error428
+      '429':
+        $ref: ../openapi.yaml#/components/responses/Error429
+      '500':
+        $ref: ../openapi.yaml#/components/responses/Error500
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error503
+    security: []
+    parameters:
+    - name: run_id
+      in: path
+      required: true
+      description: Opaque run id.
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Id
+      example: run_01
+    - $ref: ../openapi.yaml#/components/parameters/IfMatch
+    - $ref: ../openapi.yaml#/components/parameters/IdempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/DebugUpdate
+          example:
+            expected_version: 1
+            expected_generation: 1
+            checkpoint_ref:
+              thread_id: resource_01
+              checkpoint_ns: example
+              checkpoint_id: resource_01
+              graph_version: example
+              config_digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+            mode: update
+            values: {}

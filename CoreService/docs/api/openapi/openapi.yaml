@@ -1,0 +1,1007 @@
+openapi: 3.1.0
+info:
+  title: ZeekAgent CoreService API
+  version: 1.0.0-rc.1
+  description: Design contract for the local single-user ZeekAgent core service. No service implementation is included.
+    Client authentication is not used; loopback, Host and browser Origin restrictions still apply. Python/JS workflow
+    code nodes, PTY, master-password unlock, marketplaces and cloud synchronization are not V1 endpoints.
+jsonSchemaDialect: https://spec.openapis.org/oas/3.1/dialect/base
+servers:
+- url: http://127.0.0.1:{port}
+  description: Illustrative loopback listener. Use the actual configured port.
+  variables:
+    port:
+      default: '8765'
+tags:
+- name: Service
+  description: Service resources.
+- name: Workspaces
+  description: Workspaces resources.
+- name: Sessions
+  description: Sessions resources.
+- name: Messages
+  description: Messages resources.
+- name: Runs
+  description: Runs resources.
+- name: Exports
+  description: Exports resources.
+- name: Artifacts
+  description: Artifacts resources.
+- name: Operations
+  description: Operations resources.
+- name: Processes
+  description: Processes resources.
+- name: Events
+  description: Events resources.
+- name: Approvals
+  description: Approvals resources.
+- name: Changes
+  description: Changes resources.
+- name: Agents
+  description: Agents resources.
+- name: Providers
+  description: Providers resources.
+- name: Skills
+  description: Skills resources.
+- name: MCP
+  description: MCP resources.
+- name: Workflows
+  description: Workflows resources.
+- name: Memories
+  description: Memories resources.
+- name: Credentials
+  description: Credentials resources.
+- name: Plugins
+  description: Plugins resources.
+- name: Debug
+  description: Debug resources.
+- name: Context
+  description: Context resources.
+- name: Commands
+  description: Commands resources.
+- name: Jobs
+  description: Jobs resources.
+security: []
+paths:
+  /api/v1/health:
+    $ref: ./paths/service.yaml#/~1api~1v1~1health
+  /api/v1/capabilities:
+    $ref: ./paths/service.yaml#/~1api~1v1~1capabilities
+  /api/v1/service/settings:
+    $ref: ./paths/service.yaml#/~1api~1v1~1service~1settings
+  /api/v1/workspaces:
+    $ref: ./paths/workspaces.yaml#/~1api~1v1~1workspaces
+  /api/v1/workspaces/{workspace_id}:
+    $ref: ./paths/workspaces.yaml#/~1api~1v1~1workspaces~1{workspace_id}
+  /api/v1/workspaces/{workspace_id}/configuration:
+    $ref: ./paths/workspaces.yaml#/~1api~1v1~1workspaces~1{workspace_id}~1configuration
+  /api/v1/workspaces/{workspace_id}/imports:
+    $ref: ./paths/workspaces.yaml#/~1api~1v1~1workspaces~1{workspace_id}~1imports
+  /api/v1/workspaces/{workspace_id}/exports:
+    $ref: ./paths/workspaces.yaml#/~1api~1v1~1workspaces~1{workspace_id}~1exports
+  /api/v1/sessions:
+    $ref: ./paths/sessions.yaml#/~1api~1v1~1sessions
+  /api/v1/sessions/{session_id}:
+    $ref: ./paths/sessions.yaml#/~1api~1v1~1sessions~1{session_id}
+  /api/v1/sessions/{session_id}/tree:
+    $ref: ./paths/sessions.yaml#/~1api~1v1~1sessions~1{session_id}~1tree
+  /api/v1/sessions/{session_id}/fork-previews:
+    $ref: ./paths/sessions.yaml#/~1api~1v1~1sessions~1{session_id}~1fork-previews
+  /api/v1/sessions/{session_id}/forks:
+    $ref: ./paths/sessions.yaml#/~1api~1v1~1sessions~1{session_id}~1forks
+  /api/v1/sessions/{session_id}/checkpoints:
+    $ref: ./paths/sessions.yaml#/~1api~1v1~1sessions~1{session_id}~1checkpoints
+  /api/v1/sessions/{session_id}/messages:
+    $ref: ./paths/messages.yaml#/~1api~1v1~1sessions~1{session_id}~1messages
+  /api/v1/messages/{message_id}:
+    $ref: ./paths/messages.yaml#/~1api~1v1~1messages~1{message_id}
+  /api/v1/messages/search:
+    $ref: ./paths/messages.yaml#/~1api~1v1~1messages~1search
+  /api/v1/sessions/{session_id}/turns:
+    $ref: ./paths/runs.yaml#/~1api~1v1~1sessions~1{session_id}~1turns
+  /api/v1/turns/{turn_id}:
+    $ref: ./paths/runs.yaml#/~1api~1v1~1turns~1{turn_id}
+  /api/v1/turns/{turn_id}/runs:
+    $ref: ./paths/runs.yaml#/~1api~1v1~1turns~1{turn_id}~1runs
+  /api/v1/runs/{run_id}:
+    $ref: ./paths/runs.yaml#/~1api~1v1~1runs~1{run_id}
+  /api/v1/runs/{run_id}/attempts:
+    $ref: ./paths/runs.yaml#/~1api~1v1~1runs~1{run_id}~1attempts
+  /api/v1/runs/{run_id}/inputs:
+    $ref: ./paths/runs.yaml#/~1api~1v1~1runs~1{run_id}~1inputs
+  /api/v1/runs/{run_id}/cancel:
+    $ref: ./paths/runs.yaml#/~1api~1v1~1runs~1{run_id}~1cancel
+  /api/v1/runs/{run_id}/resume-previews:
+    $ref: ./paths/runs.yaml#/~1api~1v1~1runs~1{run_id}~1resume-previews
+  /api/v1/runs/{run_id}/resume:
+    $ref: ./paths/runs.yaml#/~1api~1v1~1runs~1{run_id}~1resume
+  /api/v1/runs/{run_id}/invocations:
+    $ref: ./paths/runs.yaml#/~1api~1v1~1runs~1{run_id}~1invocations
+  /api/v1/invocations/{invocation_id}:
+    $ref: ./paths/runs.yaml#/~1api~1v1~1invocations~1{invocation_id}
+  /api/v1/sessions/{session_id}/exports:
+    $ref: ./paths/exports.yaml#/~1api~1v1~1sessions~1{session_id}~1exports
+  /api/v1/sessions/{session_id}/share-previews:
+    $ref: ./paths/exports.yaml#/~1api~1v1~1sessions~1{session_id}~1share-previews
+  /api/v1/sessions/{session_id}/shares:
+    $ref: ./paths/exports.yaml#/~1api~1v1~1sessions~1{session_id}~1shares
+  /api/v1/runs/{run_id}/artifacts:
+    $ref: ./paths/artifacts.yaml#/~1api~1v1~1runs~1{run_id}~1artifacts
+  /api/v1/artifacts:
+    $ref: ./paths/artifacts.yaml#/~1api~1v1~1artifacts
+  /api/v1/artifacts/{artifact_id}:
+    $ref: ./paths/artifacts.yaml#/~1api~1v1~1artifacts~1{artifact_id}
+  /api/v1/artifacts/{artifact_id}/content:
+    $ref: ./paths/artifacts.yaml#/~1api~1v1~1artifacts~1{artifact_id}~1content
+  /api/v1/runs/{run_id}/operations:
+    $ref: ./paths/operations.yaml#/~1api~1v1~1runs~1{run_id}~1operations
+  /api/v1/operations/{operation_id}:
+    $ref: ./paths/operations.yaml#/~1api~1v1~1operations~1{operation_id}
+  /api/v1/operations/{operation_id}/resolutions:
+    $ref: ./paths/operations.yaml#/~1api~1v1~1operations~1{operation_id}~1resolutions
+  /api/v1/runs/{run_id}/processes:
+    $ref: ./paths/processes.yaml#/~1api~1v1~1runs~1{run_id}~1processes
+  /api/v1/processes/{process_id}:
+    $ref: ./paths/processes.yaml#/~1api~1v1~1processes~1{process_id}
+  /api/v1/processes/{process_id}/stop:
+    $ref: ./paths/processes.yaml#/~1api~1v1~1processes~1{process_id}~1stop
+  /api/v1/runs/{run_id}/snapshot:
+    $ref: ./paths/events.yaml#/~1api~1v1~1runs~1{run_id}~1snapshot
+  /api/v1/events:
+    $ref: ./paths/events.yaml#/~1api~1v1~1events
+  /api/v1/approvals:
+    $ref: ./paths/approvals.yaml#/~1api~1v1~1approvals
+  /api/v1/approvals/{approval_id}:
+    $ref: ./paths/approvals.yaml#/~1api~1v1~1approvals~1{approval_id}
+  /api/v1/approvals/{approval_id}/decisions:
+    $ref: ./paths/approvals.yaml#/~1api~1v1~1approvals~1{approval_id}~1decisions
+  /api/v1/grants:
+    $ref: ./paths/approvals.yaml#/~1api~1v1~1grants
+  /api/v1/grants/{grant_id}:
+    $ref: ./paths/approvals.yaml#/~1api~1v1~1grants~1{grant_id}
+  /api/v1/working-copies/{copy_id}:
+    $ref: ./paths/changes.yaml#/~1api~1v1~1working-copies~1{copy_id}
+  /api/v1/working-copies/{copy_id}/changesets:
+    $ref: ./paths/changes.yaml#/~1api~1v1~1working-copies~1{copy_id}~1changesets
+  /api/v1/changesets/{changeset_id}:
+    $ref: ./paths/changes.yaml#/~1api~1v1~1changesets~1{changeset_id}
+  /api/v1/changesets/{changeset_id}/files:
+    $ref: ./paths/changes.yaml#/~1api~1v1~1changesets~1{changeset_id}~1files
+  /api/v1/changesets/{changeset_id}/decisions:
+    $ref: ./paths/changes.yaml#/~1api~1v1~1changesets~1{changeset_id}~1decisions
+  /api/v1/changesets/{changeset_id}/apply:
+    $ref: ./paths/changes.yaml#/~1api~1v1~1changesets~1{changeset_id}~1apply
+  /api/v1/workspaces/{workspace_id}/git-operations:
+    $ref: ./paths/changes.yaml#/~1api~1v1~1workspaces~1{workspace_id}~1git-operations
+  /api/v1/agents:
+    $ref: ./paths/agents.yaml#/~1api~1v1~1agents
+  /api/v1/agents/{agent_id}:
+    $ref: ./paths/agents.yaml#/~1api~1v1~1agents~1{agent_id}
+  /api/v1/providers:
+    $ref: ./paths/providers.yaml#/~1api~1v1~1providers
+  /api/v1/providers/{provider_id}:
+    $ref: ./paths/providers.yaml#/~1api~1v1~1providers~1{provider_id}
+  /api/v1/providers/{provider_id}/models:
+    $ref: ./paths/providers.yaml#/~1api~1v1~1providers~1{provider_id}~1models
+  /api/v1/providers/{provider_id}/models/discover:
+    $ref: ./paths/providers.yaml#/~1api~1v1~1providers~1{provider_id}~1models~1discover
+  /api/v1/providers/{provider_id}/tests:
+    $ref: ./paths/providers.yaml#/~1api~1v1~1providers~1{provider_id}~1tests
+  /api/v1/skills:
+    $ref: ./paths/skills.yaml#/~1api~1v1~1skills
+  /api/v1/skills/{skill_id}:
+    $ref: ./paths/skills.yaml#/~1api~1v1~1skills~1{skill_id}
+  /api/v1/skills/validations:
+    $ref: ./paths/skills.yaml#/~1api~1v1~1skills~1validations
+  /api/v1/skills/import-plans:
+    $ref: ./paths/skills.yaml#/~1api~1v1~1skills~1import-plans
+  /api/v1/mcp-servers:
+    $ref: ./paths/mcp.yaml#/~1api~1v1~1mcp-servers
+  /api/v1/mcp-servers/{server_id}:
+    $ref: ./paths/mcp.yaml#/~1api~1v1~1mcp-servers~1{server_id}
+  /api/v1/mcp-servers/{server_id}/connections:
+    $ref: ./paths/mcp.yaml#/~1api~1v1~1mcp-servers~1{server_id}~1connections
+  /api/v1/mcp-servers/{server_id}/tools:
+    $ref: ./paths/mcp.yaml#/~1api~1v1~1mcp-servers~1{server_id}~1tools
+  /api/v1/mcp-tools/{tool_id}:
+    $ref: ./paths/mcp.yaml#/~1api~1v1~1mcp-tools~1{tool_id}
+  /api/v1/mcp-servers/{server_id}/authorizations:
+    $ref: ./paths/mcp.yaml#/~1api~1v1~1mcp-servers~1{server_id}~1authorizations
+  /api/v1/authorizations/{authorization_id}:
+    $ref: ./paths/mcp.yaml#/~1api~1v1~1authorizations~1{authorization_id}
+  /api/v1/authorizations/{authorization_id}/callback:
+    $ref: ./paths/mcp.yaml#/~1api~1v1~1authorizations~1{authorization_id}~1callback
+  /api/v1/workflows:
+    $ref: ./paths/workflows-1.yaml#/~1api~1v1~1workflows
+  /api/v1/workflows/{workflow_id}:
+    $ref: ./paths/workflows-1.yaml#/~1api~1v1~1workflows~1{workflow_id}
+  /api/v1/workflows/{workflow_id}/versions:
+    $ref: ./paths/workflows-1.yaml#/~1api~1v1~1workflows~1{workflow_id}~1versions
+  /api/v1/workflows/{workflow_id}/versions/{version_id}:
+    $ref: ./paths/workflows-2.yaml#/~1api~1v1~1workflows~1{workflow_id}~1versions~1{version_id}
+  /api/v1/workflow-validations:
+    $ref: ./paths/workflows-2.yaml#/~1api~1v1~1workflow-validations
+  /api/v1/workflow-conversions:
+    $ref: ./paths/workflows-2.yaml#/~1api~1v1~1workflow-conversions
+  /api/v1/workflows/{workflow_id}/runs:
+    $ref: ./paths/workflows-2.yaml#/~1api~1v1~1workflows~1{workflow_id}~1runs
+  /api/v1/memories:
+    $ref: ./paths/memories.yaml#/~1api~1v1~1memories
+  /api/v1/memories/{memory_id}:
+    $ref: ./paths/memories.yaml#/~1api~1v1~1memories~1{memory_id}
+  /api/v1/memory-search:
+    $ref: ./paths/memories.yaml#/~1api~1v1~1memory-search
+  /api/v1/memory-extraction-jobs:
+    $ref: ./paths/memories.yaml#/~1api~1v1~1memory-extraction-jobs
+  /api/v1/credentials:
+    $ref: ./paths/credentials.yaml#/~1api~1v1~1credentials
+  /api/v1/credentials/{credential_id}:
+    $ref: ./paths/credentials.yaml#/~1api~1v1~1credentials~1{credential_id}
+  /api/v1/plugins:
+    $ref: ./paths/plugins.yaml#/~1api~1v1~1plugins
+  /api/v1/plugins/{plugin_id}:
+    $ref: ./paths/plugins.yaml#/~1api~1v1~1plugins~1{plugin_id}
+  /api/v1/plugins/import-plans:
+    $ref: ./paths/plugins.yaml#/~1api~1v1~1plugins~1import-plans
+  /api/v1/installation-plans/{plan_id}:
+    $ref: ./paths/plugins.yaml#/~1api~1v1~1installation-plans~1{plan_id}
+  /api/v1/installation-plans/{plan_id}/execute:
+    $ref: ./paths/plugins.yaml#/~1api~1v1~1installation-plans~1{plan_id}~1execute
+  /api/v1/runs/{run_id}/debug/state:
+    $ref: ./paths/debug.yaml#/~1api~1v1~1runs~1{run_id}~1debug~1state
+  /api/v1/runs/{run_id}/debug/breakpoints:
+    $ref: ./paths/debug.yaml#/~1api~1v1~1runs~1{run_id}~1debug~1breakpoints
+  /api/v1/runs/{run_id}/debug/step:
+    $ref: ./paths/debug.yaml#/~1api~1v1~1runs~1{run_id}~1debug~1step
+  /api/v1/runs/{run_id}/debug/updates:
+    $ref: ./paths/debug.yaml#/~1api~1v1~1runs~1{run_id}~1debug~1updates
+  /api/v1/sessions/{session_id}/context:
+    $ref: ./paths/context.yaml#/~1api~1v1~1sessions~1{session_id}~1context
+  /api/v1/invocations/{invocation_id}/context:
+    $ref: ./paths/context.yaml#/~1api~1v1~1invocations~1{invocation_id}~1context
+  /api/v1/sessions/{session_id}/context/pins:
+    $ref: ./paths/context.yaml#/~1api~1v1~1sessions~1{session_id}~1context~1pins
+  /api/v1/sessions/{session_id}/context/compressions:
+    $ref: ./paths/context.yaml#/~1api~1v1~1sessions~1{session_id}~1context~1compressions
+  /api/v1/sessions/{session_id}/context/clear:
+    $ref: ./paths/context.yaml#/~1api~1v1~1sessions~1{session_id}~1context~1clear
+  /api/v1/commands:
+    $ref: ./paths/commands.yaml#/~1api~1v1~1commands
+  /api/v1/commands/execute:
+    $ref: ./paths/commands.yaml#/~1api~1v1~1commands~1execute
+  /api/v1/catalogs/{kind}:
+    $ref: ./paths/commands.yaml#/~1api~1v1~1catalogs~1{kind}
+  /api/v1/jobs/{job_id}:
+    $ref: ./paths/jobs.yaml#/~1api~1v1~1jobs~1{job_id}
+components:
+  schemas:
+    Id:
+      $ref: ./schemas/common.yaml#/Id
+    Cursor:
+      $ref: ./schemas/common.yaml#/Cursor
+    Digest:
+      $ref: ./schemas/common.yaml#/Digest
+    JsonValue:
+      $ref: ./schemas/common.yaml#/JsonValue
+    JsonObject:
+      $ref: ./schemas/common.yaml#/JsonObject
+    JsonSchemaDocument:
+      $ref: ./schemas/common.yaml#/JsonSchemaDocument
+    Scope:
+      $ref: ./schemas/common.yaml#/Scope
+    Permission:
+      $ref: ./schemas/common.yaml#/Permission
+    ExecutionMode:
+      $ref: ./schemas/common.yaml#/ExecutionMode
+    ResourceSource:
+      $ref: ./schemas/common.yaml#/ResourceSource
+    WriteScope:
+      $ref: ./schemas/common.yaml#/WriteScope
+    Diagnostic:
+      $ref: ./schemas/common.yaml#/Diagnostic
+    ErrorCode:
+      $ref: ./schemas/common.yaml#/ErrorCode
+    ErrorResponse:
+      $ref: ./schemas/common.yaml#/ErrorResponse
+    JobAccepted:
+      $ref: ./schemas/common.yaml#/JobAccepted
+    RunAccepted:
+      $ref: ./schemas/common.yaml#/RunAccepted
+    ArtifactRef:
+      $ref: ./schemas/common.yaml#/ArtifactRef
+    ValidationResult:
+      $ref: ./schemas/common.yaml#/ValidationResult
+    CheckpointRef:
+      $ref: ./schemas/common.yaml#/CheckpointRef
+    InputTextBlock:
+      $ref: ./schemas/common.yaml#/InputTextBlock
+    InputImageBlock:
+      $ref: ./schemas/common.yaml#/InputImageBlock
+    InputBlock:
+      $ref: ./schemas/common.yaml#/InputBlock
+    UserInput:
+      $ref: ./schemas/common.yaml#/UserInput
+    ContentBlock:
+      $ref: ./schemas/common.yaml#/ContentBlock
+    FileSelection:
+      $ref: ./schemas/common.yaml#/FileSelection
+    FormatSelection:
+      $ref: ./schemas/common.yaml#/FormatSelection
+    ExportOptions:
+      $ref: ./schemas/common.yaml#/ExportOptions
+    SourceReference:
+      $ref: ./schemas/common.yaml#/SourceReference
+    ExecutionContext:
+      $ref: ./schemas/common.yaml#/ExecutionContext
+    Usage:
+      $ref: ./schemas/common.yaml#/Usage
+    RunStatus:
+      $ref: ./schemas/runtime-1.yaml#/RunStatus
+    JobStatus:
+      $ref: ./schemas/runtime-1.yaml#/JobStatus
+    Limits:
+      $ref: ./schemas/runtime-1.yaml#/Limits
+    SearchSettings:
+      $ref: ./schemas/runtime-1.yaml#/SearchSettings
+    MemorySettings:
+      $ref: ./schemas/runtime-1.yaml#/MemorySettings
+    ServiceSettings:
+      $ref: ./schemas/runtime-1.yaml#/ServiceSettings
+    SettingsPatch:
+      $ref: ./schemas/runtime-1.yaml#/SettingsPatch
+    Health:
+      $ref: ./schemas/runtime-1.yaml#/Health
+    Capabilities:
+      $ref: ./schemas/runtime-1.yaml#/Capabilities
+    Workspace:
+      $ref: ./schemas/runtime-1.yaml#/Workspace
+    WorkspaceCreate:
+      $ref: ./schemas/runtime-1.yaml#/WorkspaceCreate
+    WorkspacePatch:
+      $ref: ./schemas/runtime-1.yaml#/WorkspacePatch
+    EffectiveConfiguration:
+      $ref: ./schemas/runtime-1.yaml#/EffectiveConfiguration
+    WorkspaceConfigurationPatch:
+      $ref: ./schemas/runtime-1.yaml#/WorkspaceConfigurationPatch
+    WorkspaceImport:
+      $ref: ./schemas/runtime-1.yaml#/WorkspaceImport
+    WorkspaceExport:
+      $ref: ./schemas/runtime-1.yaml#/WorkspaceExport
+    Session:
+      $ref: ./schemas/runtime-1.yaml#/Session
+    SessionCreate:
+      $ref: ./schemas/runtime-1.yaml#/SessionCreate
+    SessionPatch:
+      $ref: ./schemas/runtime-1.yaml#/SessionPatch
+    SessionTree:
+      $ref: ./schemas/runtime-1.yaml#/SessionTree
+    Message:
+      $ref: ./schemas/runtime-1.yaml#/Message
+    MessageHit:
+      $ref: ./schemas/runtime-1.yaml#/MessageHit
+    Turn:
+      $ref: ./schemas/runtime-1.yaml#/Turn
+    TurnCreate:
+      $ref: ./schemas/runtime-1.yaml#/TurnCreate
+    TurnRetry:
+      $ref: ./schemas/runtime-1.yaml#/TurnRetry
+    Run:
+      $ref: ./schemas/runtime-1.yaml#/Run
+    Invocation:
+      $ref: ./schemas/runtime-1.yaml#/Invocation
+    Attempt:
+      $ref: ./schemas/runtime-1.yaml#/Attempt
+    RunInput:
+      $ref: ./schemas/runtime-1.yaml#/RunInput
+    RunInputCreate:
+      $ref: ./schemas/runtime-1.yaml#/RunInputCreate
+    RunCancel:
+      $ref: ./schemas/runtime-1.yaml#/RunCancel
+    ResumePreviewCreate:
+      $ref: ./schemas/runtime-1.yaml#/ResumePreviewCreate
+    ResumePreview:
+      $ref: ./schemas/runtime-1.yaml#/ResumePreview
+    RunResume:
+      $ref: ./schemas/runtime-1.yaml#/RunResume
+    Checkpoint:
+      $ref: ./schemas/runtime-2.yaml#/Checkpoint
+    ForkPreviewCreate:
+      $ref: ./schemas/runtime-2.yaml#/ForkPreviewCreate
+    ForkPreview:
+      $ref: ./schemas/runtime-2.yaml#/ForkPreview
+    ForkCreate:
+      $ref: ./schemas/runtime-2.yaml#/ForkCreate
+    Job:
+      $ref: ./schemas/runtime-2.yaml#/Job
+    Artifact:
+      $ref: ./schemas/runtime-2.yaml#/Artifact
+    ArtifactUpload:
+      $ref: ./schemas/runtime-2.yaml#/ArtifactUpload
+    SharePreview:
+      $ref: ./schemas/runtime-2.yaml#/SharePreview
+    SharePreviewCreate:
+      $ref: ./schemas/runtime-2.yaml#/SharePreviewCreate
+    ShareCreate:
+      $ref: ./schemas/runtime-2.yaml#/ShareCreate
+    RunSnapshot:
+      $ref: ./schemas/runtime-2.yaml#/RunSnapshot
+    WorkspacePage:
+      $ref: ./schemas/runtime-2.yaml#/WorkspacePage
+    SessionPage:
+      $ref: ./schemas/runtime-2.yaml#/SessionPage
+    MessagePage:
+      $ref: ./schemas/runtime-2.yaml#/MessagePage
+    MessageHitPage:
+      $ref: ./schemas/runtime-2.yaml#/MessageHitPage
+    TurnPage:
+      $ref: ./schemas/runtime-2.yaml#/TurnPage
+    RunPage:
+      $ref: ./schemas/runtime-2.yaml#/RunPage
+    AttemptPage:
+      $ref: ./schemas/runtime-2.yaml#/AttemptPage
+    InvocationPage:
+      $ref: ./schemas/runtime-2.yaml#/InvocationPage
+    CheckpointPage:
+      $ref: ./schemas/runtime-2.yaml#/CheckpointPage
+    ArtifactPage:
+      $ref: ./schemas/runtime-2.yaml#/ArtifactPage
+    JobPage:
+      $ref: ./schemas/runtime-2.yaml#/JobPage
+    PhaseSummary:
+      $ref: ./schemas/runtime-2.yaml#/PhaseSummary
+    Operation:
+      $ref: ./schemas/execution.yaml#/Operation
+    OperationResolution:
+      $ref: ./schemas/execution.yaml#/OperationResolution
+    Approval:
+      $ref: ./schemas/execution.yaml#/Approval
+    ApprovalDecision:
+      $ref: ./schemas/execution.yaml#/ApprovalDecision
+    ApprovalDecisionResult:
+      $ref: ./schemas/execution.yaml#/ApprovalDecisionResult
+    Grant:
+      $ref: ./schemas/execution.yaml#/Grant
+    Process:
+      $ref: ./schemas/execution.yaml#/Process
+    ProcessStop:
+      $ref: ./schemas/execution.yaml#/ProcessStop
+    WorkingCopy:
+      $ref: ./schemas/execution.yaml#/WorkingCopy
+    ChangeFile:
+      $ref: ./schemas/execution.yaml#/ChangeFile
+    ChangeSet:
+      $ref: ./schemas/execution.yaml#/ChangeSet
+    ChangeSetCreate:
+      $ref: ./schemas/execution.yaml#/ChangeSetCreate
+    ChangeSetDecision:
+      $ref: ./schemas/execution.yaml#/ChangeSetDecision
+    ChangeSetApply:
+      $ref: ./schemas/execution.yaml#/ChangeSetApply
+    GitOperationCreate:
+      $ref: ./schemas/execution.yaml#/GitOperationCreate
+    OperationPage:
+      $ref: ./schemas/execution.yaml#/OperationPage
+    ApprovalPage:
+      $ref: ./schemas/execution.yaml#/ApprovalPage
+    GrantPage:
+      $ref: ./schemas/execution.yaml#/GrantPage
+    ProcessPage:
+      $ref: ./schemas/execution.yaml#/ProcessPage
+    ChangeSetPage:
+      $ref: ./schemas/execution.yaml#/ChangeSetPage
+    ChangeFilePage:
+      $ref: ./schemas/execution.yaml#/ChangeFilePage
+    AgentDefinition:
+      $ref: ./schemas/configuration-1.yaml#/AgentDefinition
+    Agent:
+      $ref: ./schemas/configuration-1.yaml#/Agent
+    AgentCreate:
+      $ref: ./schemas/configuration-1.yaml#/AgentCreate
+    AgentPatch:
+      $ref: ./schemas/configuration-1.yaml#/AgentPatch
+    ModelProfile:
+      $ref: ./schemas/configuration-1.yaml#/ModelProfile
+    EmbeddingProfile:
+      $ref: ./schemas/configuration-1.yaml#/EmbeddingProfile
+    ProviderDefinition:
+      $ref: ./schemas/configuration-1.yaml#/ProviderDefinition
+    Provider:
+      $ref: ./schemas/configuration-1.yaml#/Provider
+    ProviderCreate:
+      $ref: ./schemas/configuration-1.yaml#/ProviderCreate
+    ProviderPatch:
+      $ref: ./schemas/configuration-1.yaml#/ProviderPatch
+    ProviderTest:
+      $ref: ./schemas/configuration-1.yaml#/ProviderTest
+    OAuthTokenValue:
+      $ref: ./schemas/configuration-1.yaml#/OAuthTokenValue
+    CredentialKind:
+      $ref: ./schemas/configuration-1.yaml#/CredentialKind
+    KeyringCredentialCreate:
+      $ref: ./schemas/configuration-1.yaml#/KeyringCredentialCreate
+    EnvironmentCredentialCreate:
+      $ref: ./schemas/configuration-1.yaml#/EnvironmentCredentialCreate
+    CredentialCreate:
+      $ref: ./schemas/configuration-1.yaml#/CredentialCreate
+    Credential:
+      $ref: ./schemas/configuration-1.yaml#/Credential
+    SkillDefinition:
+      $ref: ./schemas/configuration-1.yaml#/SkillDefinition
+    Skill:
+      $ref: ./schemas/configuration-1.yaml#/Skill
+    SkillCreate:
+      $ref: ./schemas/configuration-1.yaml#/SkillCreate
+    SkillPatch:
+      $ref: ./schemas/configuration-1.yaml#/SkillPatch
+    SkillValidation:
+      $ref: ./schemas/configuration-1.yaml#/SkillValidation
+    ImportPlanCreate:
+      $ref: ./schemas/configuration-1.yaml#/ImportPlanCreate
+    InstallationPlan:
+      $ref: ./schemas/configuration-1.yaml#/InstallationPlan
+    InstallationExecute:
+      $ref: ./schemas/configuration-1.yaml#/InstallationExecute
+    Plugin:
+      $ref: ./schemas/configuration-1.yaml#/Plugin
+    PluginPatch:
+      $ref: ./schemas/configuration-1.yaml#/PluginPatch
+    McpAuthConfig:
+      $ref: ./schemas/configuration-1.yaml#/McpAuthConfig
+    StdioConnectionConfig:
+      $ref: ./schemas/configuration-1.yaml#/StdioConnectionConfig
+    HttpConnectionConfig:
+      $ref: ./schemas/configuration-1.yaml#/HttpConnectionConfig
+    McpConnectionConfig:
+      $ref: ./schemas/configuration-1.yaml#/McpConnectionConfig
+    McpServer:
+      $ref: ./schemas/configuration-1.yaml#/McpServer
+    McpServerCreate:
+      $ref: ./schemas/configuration-1.yaml#/McpServerCreate
+    McpServerPatch:
+      $ref: ./schemas/configuration-1.yaml#/McpServerPatch
+    McpConnection:
+      $ref: ./schemas/configuration-1.yaml#/McpConnection
+    McpConnectionCreate:
+      $ref: ./schemas/configuration-1.yaml#/McpConnectionCreate
+    McpTool:
+      $ref: ./schemas/configuration-1.yaml#/McpTool
+    McpToolPatch:
+      $ref: ./schemas/configuration-1.yaml#/McpToolPatch
+    AuthorizationCreate:
+      $ref: ./schemas/configuration-1.yaml#/AuthorizationCreate
+    Authorization:
+      $ref: ./schemas/configuration-1.yaml#/Authorization
+    OAuthCallbackResult:
+      $ref: ./schemas/configuration-1.yaml#/OAuthCallbackResult
+    Memory:
+      $ref: ./schemas/configuration-2.yaml#/Memory
+    MemoryCreate:
+      $ref: ./schemas/configuration-2.yaml#/MemoryCreate
+    MemoryPatch:
+      $ref: ./schemas/configuration-2.yaml#/MemoryPatch
+    MemorySearch:
+      $ref: ./schemas/configuration-2.yaml#/MemorySearch
+    MemorySearchResult:
+      $ref: ./schemas/configuration-2.yaml#/MemorySearchResult
+    Context:
+      $ref: ./schemas/configuration-2.yaml#/Context
+    ContextPins:
+      $ref: ./schemas/configuration-2.yaml#/ContextPins
+    ContextPinsUpdate:
+      $ref: ./schemas/configuration-2.yaml#/ContextPinsUpdate
+    CompressionPreview:
+      $ref: ./schemas/configuration-2.yaml#/CompressionPreview
+    ContextCompression:
+      $ref: ./schemas/configuration-2.yaml#/ContextCompression
+    CompressionResult:
+      $ref: ./schemas/configuration-2.yaml#/CompressionResult
+    ContextClear:
+      $ref: ./schemas/configuration-2.yaml#/ContextClear
+    ContextClearResult:
+      $ref: ./schemas/configuration-2.yaml#/ContextClearResult
+    Command:
+      $ref: ./schemas/configuration-2.yaml#/Command
+    CommandExecute:
+      $ref: ./schemas/configuration-2.yaml#/CommandExecute
+    CommandResult:
+      $ref: ./schemas/configuration-2.yaml#/CommandResult
+    CatalogItem:
+      $ref: ./schemas/configuration-2.yaml#/CatalogItem
+    AgentPage:
+      $ref: ./schemas/configuration-2.yaml#/AgentPage
+    ProviderPage:
+      $ref: ./schemas/configuration-2.yaml#/ProviderPage
+    ModelPage:
+      $ref: ./schemas/configuration-2.yaml#/ModelPage
+    SkillPage:
+      $ref: ./schemas/configuration-2.yaml#/SkillPage
+    PluginPage:
+      $ref: ./schemas/configuration-2.yaml#/PluginPage
+    McpServerPage:
+      $ref: ./schemas/configuration-2.yaml#/McpServerPage
+    McpConnectionPage:
+      $ref: ./schemas/configuration-2.yaml#/McpConnectionPage
+    McpToolPage:
+      $ref: ./schemas/configuration-2.yaml#/McpToolPage
+    MemoryPage:
+      $ref: ./schemas/configuration-2.yaml#/MemoryPage
+    CommandPage:
+      $ref: ./schemas/configuration-2.yaml#/CommandPage
+    CatalogPage:
+      $ref: ./schemas/configuration-2.yaml#/CatalogPage
+    ModelDiscover:
+      $ref: ./schemas/configuration-2.yaml#/ModelDiscover
+    Binding:
+      $ref: ./schemas/workflows-1.yaml#/Binding
+    ErrorPolicy:
+      $ref: ./schemas/workflows-1.yaml#/ErrorPolicy
+    AgentNode:
+      $ref: ./schemas/workflows-1.yaml#/AgentNode
+    BranchNode:
+      $ref: ./schemas/workflows-1.yaml#/BranchNode
+    ApprovalNode:
+      $ref: ./schemas/workflows-1.yaml#/ApprovalNode
+    McpToolNode:
+      $ref: ./schemas/workflows-1.yaml#/McpToolNode
+    SubgraphNode:
+      $ref: ./schemas/workflows-1.yaml#/SubgraphNode
+    WorkflowNode:
+      $ref: ./schemas/workflows-1.yaml#/WorkflowNode
+    Edge:
+      $ref: ./schemas/workflows-1.yaml#/Edge
+    Loop:
+      $ref: ./schemas/workflows-1.yaml#/Loop
+    Reducer:
+      $ref: ./schemas/workflows-1.yaml#/Reducer
+    WorkflowDocument:
+      $ref: ./schemas/workflows-1.yaml#/WorkflowDocument
+    Workflow:
+      $ref: ./schemas/workflows-1.yaml#/Workflow
+    WorkflowVersion:
+      $ref: ./schemas/workflows-1.yaml#/WorkflowVersion
+    WorkflowCreate:
+      $ref: ./schemas/workflows-1.yaml#/WorkflowCreate
+    WorkflowPatch:
+      $ref: ./schemas/workflows-1.yaml#/WorkflowPatch
+    WorkflowSource:
+      $ref: ./schemas/workflows-1.yaml#/WorkflowSource
+    WorkflowVersionCreate:
+      $ref: ./schemas/workflows-1.yaml#/WorkflowVersionCreate
+    WorkflowValidation:
+      $ref: ./schemas/workflows-1.yaml#/WorkflowValidation
+    WorkflowConversion:
+      $ref: ./schemas/workflows-1.yaml#/WorkflowConversion
+    WorkflowConversionResult:
+      $ref: ./schemas/workflows-1.yaml#/WorkflowConversionResult
+    WorkflowRunCreate:
+      $ref: ./schemas/workflows-1.yaml#/WorkflowRunCreate
+    Breakpoint:
+      $ref: ./schemas/workflows-1.yaml#/Breakpoint
+    BreakpointSet:
+      $ref: ./schemas/workflows-1.yaml#/BreakpointSet
+    BreakpointsUpdate:
+      $ref: ./schemas/workflows-1.yaml#/BreakpointsUpdate
+    DebugState:
+      $ref: ./schemas/workflows-1.yaml#/DebugState
+    DebugStep:
+      $ref: ./schemas/workflows-1.yaml#/DebugStep
+    DebugUpdate:
+      $ref: ./schemas/workflows-2.yaml#/DebugUpdate
+    WorkflowPage:
+      $ref: ./schemas/workflows-2.yaml#/WorkflowPage
+    WorkflowVersionPage:
+      $ref: ./schemas/workflows-2.yaml#/WorkflowVersionPage
+    RunEventPayload:
+      $ref: ./schemas/events-1.yaml#/RunEventPayload
+    RunEvent:
+      $ref: ./schemas/events-1.yaml#/RunEvent
+    AttemptEventPayload:
+      $ref: ./schemas/events-1.yaml#/AttemptEventPayload
+    AttemptEvent:
+      $ref: ./schemas/events-1.yaml#/AttemptEvent
+    MessageDeltaEventPayload:
+      $ref: ./schemas/events-1.yaml#/MessageDeltaEventPayload
+    MessageDeltaEvent:
+      $ref: ./schemas/events-1.yaml#/MessageDeltaEvent
+    MessageCompletedEventPayload:
+      $ref: ./schemas/events-1.yaml#/MessageCompletedEventPayload
+    MessageCompletedEvent:
+      $ref: ./schemas/events-1.yaml#/MessageCompletedEvent
+    MessageFailedEventPayload:
+      $ref: ./schemas/events-1.yaml#/MessageFailedEventPayload
+    MessageFailedEvent:
+      $ref: ./schemas/events-1.yaml#/MessageFailedEvent
+    ToolCallDeltaEventPayload:
+      $ref: ./schemas/events-1.yaml#/ToolCallDeltaEventPayload
+    ToolCallDeltaEvent:
+      $ref: ./schemas/events-1.yaml#/ToolCallDeltaEvent
+    ToolExecutionEventPayload:
+      $ref: ./schemas/events-1.yaml#/ToolExecutionEventPayload
+    ToolExecutionEvent:
+      $ref: ./schemas/events-1.yaml#/ToolExecutionEvent
+    SubagentEventPayload:
+      $ref: ./schemas/events-1.yaml#/SubagentEventPayload
+    SubagentEvent:
+      $ref: ./schemas/events-1.yaml#/SubagentEvent
+    PhaseEventPayload:
+      $ref: ./schemas/events-1.yaml#/PhaseEventPayload
+    PhaseEvent:
+      $ref: ./schemas/events-1.yaml#/PhaseEvent
+    ApprovalEventPayload:
+      $ref: ./schemas/events-1.yaml#/ApprovalEventPayload
+    ApprovalEvent:
+      $ref: ./schemas/events-1.yaml#/ApprovalEvent
+    InputRequestEventPayload:
+      $ref: ./schemas/events-1.yaml#/InputRequestEventPayload
+    InputRequestEvent:
+      $ref: ./schemas/events-1.yaml#/InputRequestEvent
+    InputProgressEventPayload:
+      $ref: ./schemas/events-1.yaml#/InputProgressEventPayload
+    InputProgressEvent:
+      $ref: ./schemas/events-1.yaml#/InputProgressEvent
+    CheckpointEventPayload:
+      $ref: ./schemas/events-1.yaml#/CheckpointEventPayload
+    CheckpointEvent:
+      $ref: ./schemas/events-1.yaml#/CheckpointEvent
+    RecoveryEventPayload:
+      $ref: ./schemas/events-1.yaml#/RecoveryEventPayload
+    RecoveryEvent:
+      $ref: ./schemas/events-2.yaml#/RecoveryEvent
+    UsageEventPayload:
+      $ref: ./schemas/events-2.yaml#/UsageEventPayload
+    UsageEvent:
+      $ref: ./schemas/events-2.yaml#/UsageEvent
+    ContextEventPayload:
+      $ref: ./schemas/events-2.yaml#/ContextEventPayload
+    ContextEvent:
+      $ref: ./schemas/events-2.yaml#/ContextEvent
+    MemoryEventPayload:
+      $ref: ./schemas/events-2.yaml#/MemoryEventPayload
+    MemoryEvent:
+      $ref: ./schemas/events-2.yaml#/MemoryEvent
+    ChangeSetEventPayload:
+      $ref: ./schemas/events-2.yaml#/ChangeSetEventPayload
+    ChangeSetEvent:
+      $ref: ./schemas/events-2.yaml#/ChangeSetEvent
+    ArtifactEventPayload:
+      $ref: ./schemas/events-2.yaml#/ArtifactEventPayload
+    ArtifactEvent:
+      $ref: ./schemas/events-2.yaml#/ArtifactEvent
+    JobEventPayload:
+      $ref: ./schemas/events-2.yaml#/JobEventPayload
+    JobEvent:
+      $ref: ./schemas/events-2.yaml#/JobEvent
+    ProcessStatusEventPayload:
+      $ref: ./schemas/events-2.yaml#/ProcessStatusEventPayload
+    ProcessStatusEvent:
+      $ref: ./schemas/events-2.yaml#/ProcessStatusEvent
+    ProcessOutputEventPayload:
+      $ref: ./schemas/events-2.yaml#/ProcessOutputEventPayload
+    ProcessOutputEvent:
+      $ref: ./schemas/events-2.yaml#/ProcessOutputEvent
+    McpStatusEventPayload:
+      $ref: ./schemas/events-2.yaml#/McpStatusEventPayload
+    McpStatusEvent:
+      $ref: ./schemas/events-2.yaml#/McpStatusEvent
+    ConfigurationEventPayload:
+      $ref: ./schemas/events-2.yaml#/ConfigurationEventPayload
+    ConfigurationEvent:
+      $ref: ./schemas/events-2.yaml#/ConfigurationEvent
+    ServerEvent:
+      $ref: ./schemas/events-2.yaml#/ServerEvent
+    WorkspaceImportJobResult:
+      $ref: ./schemas/jobs.yaml#/WorkspaceImportJobResult
+    WorkspaceExportJobResult:
+      $ref: ./schemas/jobs.yaml#/WorkspaceExportJobResult
+    ForkJobResult:
+      $ref: ./schemas/jobs.yaml#/ForkJobResult
+    ExportJobResult:
+      $ref: ./schemas/jobs.yaml#/ExportJobResult
+    ShareJobResult:
+      $ref: ./schemas/jobs.yaml#/ShareJobResult
+    InstallationJobResult:
+      $ref: ./schemas/jobs.yaml#/InstallationJobResult
+    GitJobResult:
+      $ref: ./schemas/jobs.yaml#/GitJobResult
+    ApplyJobResult:
+      $ref: ./schemas/jobs.yaml#/ApplyJobResult
+    MemoryExtractionJobResult:
+      $ref: ./schemas/jobs.yaml#/MemoryExtractionJobResult
+    IndexRebuildJobResult:
+      $ref: ./schemas/jobs.yaml#/IndexRebuildJobResult
+    ProviderTestJobResult:
+      $ref: ./schemas/jobs.yaml#/ProviderTestJobResult
+    ModelDiscoveryJobResult:
+      $ref: ./schemas/jobs.yaml#/ModelDiscoveryJobResult
+    WorkflowConversionJobResult:
+      $ref: ./schemas/jobs.yaml#/WorkflowConversionJobResult
+    JobResult:
+      $ref: ./schemas/jobs.yaml#/JobResult
+  parameters:
+    IfMatch:
+      name: If-Match
+      in: header
+      required: true
+      description: Strong resource ETag, for example "3". The target resource is documented on each operation.
+      schema:
+        type: string
+        pattern: ^"[1-9][0-9]*"$
+      example: '"3"'
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: Stable key for one logical action. Reuse on retry with identical semantic input.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 128
+      example: request-01
+    LastEventId:
+      name: Last-Event-ID
+      in: header
+      required: false
+      description: Opaque event cursor from the last received SSE id.
+      schema:
+        $ref: '#/components/schemas/Cursor'
+    Range:
+      name: Range
+      in: header
+      required: false
+      description: One bytes range; multiple ranges are not supported.
+      schema:
+        type: string
+        pattern: ^bytes=(?:[0-9]+-[0-9]*|-[0-9]+)$
+      example: bytes=0-1023
+  headers:
+    ETag:
+      description: Strong ETag matching the resource version.
+      schema:
+        type: string
+      example: '"3"'
+    RequestId:
+      description: Request correlation ID.
+      schema:
+        $ref: '#/components/schemas/Id'
+    Location:
+      description: Relative URL of the accepted or created resource.
+      schema:
+        type: string
+        format: uri-reference
+  responses:
+    Error400:
+      description: Error 400. See ErrorResponse.code and operation semantics.
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Error403:
+      description: Error 403. See ErrorResponse.code and operation semantics.
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Error404:
+      description: Error 404. See ErrorResponse.code and operation semantics.
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Error409:
+      description: Error 409. See ErrorResponse.code and operation semantics.
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Error410:
+      description: Error 410. See ErrorResponse.code and operation semantics.
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Error412:
+      description: Error 412. See ErrorResponse.code and operation semantics.
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Error413:
+      description: Error 413. See ErrorResponse.code and operation semantics.
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Error415:
+      description: Error 415. See ErrorResponse.code and operation semantics.
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Error416:
+      description: Error 416. See ErrorResponse.code and operation semantics.
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Error422:
+      description: Error 422. See ErrorResponse.code and operation semantics.
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Error428:
+      description: Error 428. See ErrorResponse.code and operation semantics.
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Error429:
+      description: Error 429. See ErrorResponse.code and operation semantics.
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestId'
+        Retry-After:
+          description: Optional retry delay in seconds.
+          schema:
+            type: string
+            pattern: ^[0-9]+$
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Error500:
+      description: Error 500. See ErrorResponse.code and operation semantics.
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestId'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Error503:
+      description: Error 503. See ErrorResponse.code and operation semantics.
+      headers:
+        X-Request-ID:
+          $ref: '#/components/headers/RequestId'
+        Retry-After:
+          description: Optional retry delay in seconds.
+          schema:
+            type: string
+            pattern: ^[0-9]+$
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'

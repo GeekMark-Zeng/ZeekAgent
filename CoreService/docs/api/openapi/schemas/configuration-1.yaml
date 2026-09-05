@@ -1,0 +1,1098 @@
+AgentDefinition:
+  type: object
+  properties:
+    name:
+      type: string
+      minLength: 1
+    type:
+      type: string
+      enum:
+      - main
+      - sub
+    description:
+      type: string
+    extends:
+      type: string
+      enum:
+      - builtin
+    system_prompt:
+      type: string
+    model_ref:
+      anyOf:
+      - type: string
+      - type: 'null'
+    tools:
+      type: array
+      items:
+        type: string
+      uniqueItems: true
+    skills:
+      type: array
+      items:
+        type: string
+      uniqueItems: true
+    sub_agents:
+      type: array
+      items:
+        type: string
+      uniqueItems: true
+    permission:
+      $ref: ../openapi.yaml#/components/schemas/Permission
+  required:
+  - name
+  - type
+  additionalProperties: false
+  allOf:
+  - if:
+      not:
+        required:
+        - extends
+    then:
+      required:
+      - description
+      - system_prompt
+Agent:
+  type: object
+  properties:
+    id:
+      type: string
+      description: Opaque resource identifier.
+      minLength: 1
+    version:
+      type: integer
+      minimum: 1
+    created_at:
+      type: string
+      format: date-time
+    updated_at:
+      type: string
+      format: date-time
+    definition:
+      $ref: ../openapi.yaml#/components/schemas/AgentDefinition
+    source:
+      $ref: ../openapi.yaml#/components/schemas/ResourceSource
+    enabled:
+      type: boolean
+    effective_tools:
+      type: array
+      items:
+        type: string
+    diagnostics:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/Diagnostic
+  required:
+  - id
+  - version
+  - created_at
+  - updated_at
+  - definition
+  - source
+  - enabled
+  - effective_tools
+  - diagnostics
+  additionalProperties: true
+AgentCreate:
+  type: object
+  properties:
+    definition:
+      $ref: ../openapi.yaml#/components/schemas/AgentDefinition
+    write_scope:
+      $ref: ../openapi.yaml#/components/schemas/WriteScope
+    enabled:
+      type: boolean
+      default: true
+  required:
+  - definition
+  - write_scope
+  additionalProperties: false
+AgentPatch:
+  type: object
+  properties:
+    definition:
+      $ref: ../openapi.yaml#/components/schemas/AgentDefinition
+    enabled:
+      type: boolean
+  additionalProperties: false
+  minProperties: 1
+ModelProfile:
+  type: object
+  properties:
+    name:
+      type: string
+      minLength: 1
+    max_input_tokens:
+      type: integer
+      minimum: 1
+    max_output_tokens:
+      type: integer
+      minimum: 1
+    vision:
+      type: boolean
+    tool_calling:
+      type: boolean
+    structured_output:
+      type: boolean
+    reasoning:
+      type: boolean
+    image_media_types:
+      type: array
+      items:
+        type: string
+    capability_source:
+      type: string
+      enum:
+      - declared
+      - discovered
+      - tested
+  required:
+  - name
+  - max_input_tokens
+  - max_output_tokens
+  - vision
+  - tool_calling
+  - structured_output
+  additionalProperties: false
+EmbeddingProfile:
+  type: object
+  properties:
+    base_url:
+      type: string
+      format: uri
+    model:
+      type: string
+      minLength: 1
+    dimensions:
+      type: integer
+      minimum: 1
+    credential_ref:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+  required:
+  - base_url
+  - model
+  - dimensions
+  additionalProperties: false
+ProviderDefinition:
+  type: object
+  properties:
+    name:
+      type: string
+      minLength: 1
+    protocol:
+      type: string
+      enum:
+      - openai_chat
+      - openai_responses
+      - anthropic_messages
+    base_url:
+      type: string
+      format: uri
+    credential_ref:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    model_profiles:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/ModelProfile
+    embedding_profile:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/EmbeddingProfile
+      - type: 'null'
+    fallback_model_refs:
+      type: array
+      items:
+        type: string
+  required:
+  - name
+  - protocol
+  - base_url
+  - model_profiles
+  additionalProperties: false
+Provider:
+  type: object
+  properties:
+    id:
+      type: string
+      description: Opaque resource identifier.
+      minLength: 1
+    version:
+      type: integer
+      minimum: 1
+    created_at:
+      type: string
+      format: date-time
+    updated_at:
+      type: string
+      format: date-time
+    definition:
+      $ref: ../openapi.yaml#/components/schemas/ProviderDefinition
+    source:
+      $ref: ../openapi.yaml#/components/schemas/ResourceSource
+    enabled:
+      type: boolean
+    diagnostics:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/Diagnostic
+  required:
+  - id
+  - version
+  - created_at
+  - updated_at
+  - definition
+  - source
+  - enabled
+  - diagnostics
+  additionalProperties: true
+ProviderCreate:
+  type: object
+  properties:
+    definition:
+      $ref: ../openapi.yaml#/components/schemas/ProviderDefinition
+    write_scope:
+      $ref: ../openapi.yaml#/components/schemas/WriteScope
+    enabled:
+      type: boolean
+      default: false
+  required:
+  - definition
+  - write_scope
+  additionalProperties: false
+ProviderPatch:
+  type: object
+  properties:
+    definition:
+      $ref: ../openapi.yaml#/components/schemas/ProviderDefinition
+    enabled:
+      type: boolean
+  additionalProperties: false
+  minProperties: 1
+ProviderTest:
+  type: object
+  properties:
+    model_ref:
+      type: string
+    test_kind:
+      type: string
+      enum:
+      - chat
+      - embedding
+      default: chat
+  additionalProperties: false
+OAuthTokenValue:
+  type: object
+  properties:
+    access_token:
+      type: string
+      minLength: 1
+      writeOnly: true
+    refresh_token:
+      type: string
+      minLength: 1
+      writeOnly: true
+    expires_at:
+      type: string
+      format: date-time
+    scopes:
+      type: array
+      items:
+        type: string
+  required:
+  - access_token
+  additionalProperties: false
+CredentialKind:
+  type: string
+  enum:
+  - provider_api_key
+  - mcp_token
+  - mcp_oauth
+  - search_api_key
+  - github_token
+KeyringCredentialCreate:
+  type: object
+  properties:
+    source:
+      const: system_keyring
+    kind:
+      $ref: ../openapi.yaml#/components/schemas/CredentialKind
+    write_scope:
+      $ref: ../openapi.yaml#/components/schemas/WriteScope
+    label:
+      type: string
+    secret:
+      oneOf:
+      - type: string
+        minLength: 1
+      - $ref: ../openapi.yaml#/components/schemas/OAuthTokenValue
+      writeOnly: true
+  required:
+  - source
+  - kind
+  - write_scope
+  - secret
+  additionalProperties: false
+EnvironmentCredentialCreate:
+  type: object
+  properties:
+    source:
+      const: env
+    kind:
+      $ref: ../openapi.yaml#/components/schemas/CredentialKind
+    write_scope:
+      $ref: ../openapi.yaml#/components/schemas/WriteScope
+    label:
+      type: string
+    env_var:
+      type: string
+      pattern: ^[A-Za-z_][A-Za-z0-9_]*$
+  required:
+  - source
+  - kind
+  - write_scope
+  - env_var
+  additionalProperties: false
+CredentialCreate:
+  oneOf:
+  - $ref: ../openapi.yaml#/components/schemas/KeyringCredentialCreate
+  - $ref: ../openapi.yaml#/components/schemas/EnvironmentCredentialCreate
+  discriminator:
+    propertyName: source
+  examples:
+  - source: env
+    kind: provider_api_key
+    write_scope:
+      scope: user
+    env_var: OPENAI_API_KEY
+Credential:
+  type: object
+  properties:
+    id:
+      type: string
+      description: Opaque resource identifier.
+      minLength: 1
+    version:
+      type: integer
+      minimum: 1
+    created_at:
+      type: string
+      format: date-time
+    updated_at:
+      type: string
+      format: date-time
+    source:
+      type: string
+      enum:
+      - system_keyring
+      - env
+    kind:
+      $ref: ../openapi.yaml#/components/schemas/CredentialKind
+    label:
+      type: string
+    env_var:
+      anyOf:
+      - type: string
+      - type: 'null'
+    status:
+      type: string
+      enum:
+      - available
+      - system_keyring_unavailable
+      - env_missing
+      - unavailable
+      - revoked
+    diagnostics:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/Diagnostic
+  required:
+  - id
+  - version
+  - created_at
+  - updated_at
+  - source
+  - kind
+  - status
+  - diagnostics
+  additionalProperties: false
+SkillDefinition:
+  type: object
+  properties:
+    name:
+      type: string
+      pattern: ^[a-z0-9]+(?:-[a-z0-9]+)*$
+      minLength: 1
+      maxLength: 64
+    description:
+      type: string
+      minLength: 1
+      maxLength: 1024
+    body:
+      type: string
+    license:
+      type: string
+    compatibility:
+      type: string
+      minLength: 1
+      maxLength: 500
+    metadata:
+      type: object
+      additionalProperties:
+        type: string
+    allowed_tools:
+      type: array
+      items:
+        type: string
+    when_to_use:
+      type: string
+  required:
+  - name
+  - description
+  - body
+  additionalProperties: false
+Skill:
+  type: object
+  properties:
+    id:
+      type: string
+      description: Opaque resource identifier.
+      minLength: 1
+    version:
+      type: integer
+      minimum: 1
+    created_at:
+      type: string
+      format: date-time
+    updated_at:
+      type: string
+      format: date-time
+    definition:
+      $ref: ../openapi.yaml#/components/schemas/SkillDefinition
+    source:
+      $ref: ../openapi.yaml#/components/schemas/ResourceSource
+    enabled:
+      type: boolean
+    resource_paths:
+      type: array
+      items:
+        type: string
+    overridden_sources:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/ResourceSource
+    diagnostics:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/Diagnostic
+  required:
+  - id
+  - version
+  - created_at
+  - updated_at
+  - definition
+  - source
+  - enabled
+  - resource_paths
+  - diagnostics
+  additionalProperties: true
+SkillCreate:
+  type: object
+  properties:
+    definition:
+      $ref: ../openapi.yaml#/components/schemas/SkillDefinition
+    write_scope:
+      $ref: ../openapi.yaml#/components/schemas/WriteScope
+    enabled:
+      type: boolean
+      default: true
+  required:
+  - definition
+  - write_scope
+  additionalProperties: false
+SkillPatch:
+  type: object
+  properties:
+    definition:
+      $ref: ../openapi.yaml#/components/schemas/SkillDefinition
+    enabled:
+      type: boolean
+  additionalProperties: false
+  minProperties: 1
+SkillValidation:
+  type: object
+  properties:
+    definition:
+      $ref: ../openapi.yaml#/components/schemas/SkillDefinition
+    directory_name:
+      type: string
+  required:
+  - definition
+  additionalProperties: false
+ImportPlanCreate:
+  type: object
+  properties:
+    source_ref:
+      $ref: ../openapi.yaml#/components/schemas/SourceReference
+    write_scope:
+      $ref: ../openapi.yaml#/components/schemas/WriteScope
+    conflict_policy:
+      type: string
+      enum:
+      - reject
+      - rename
+      default: reject
+  required:
+  - source_ref
+  - write_scope
+  additionalProperties: false
+InstallationPlan:
+  type: object
+  properties:
+    id:
+      type: string
+      description: Opaque resource identifier.
+      minLength: 1
+    version:
+      type: integer
+      minimum: 1
+    created_at:
+      type: string
+      format: date-time
+    updated_at:
+      type: string
+      format: date-time
+    kind:
+      type: string
+      enum:
+      - skill
+      - plugin
+    source_ref:
+      $ref: ../openapi.yaml#/components/schemas/SourceReference
+    digest:
+      $ref: ../openapi.yaml#/components/schemas/Digest
+    write_scope:
+      $ref: ../openapi.yaml#/components/schemas/WriteScope
+    components:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/ResourceSource
+    dependencies:
+      type: array
+      items:
+        type: string
+    permissions:
+      type: array
+      items:
+        type: string
+    approval_ids:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/Id
+    diagnostics:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/Diagnostic
+    expires_at:
+      type: string
+      format: date-time
+    status:
+      type: string
+      enum:
+      - ready
+      - awaiting_approval
+      - approved
+      - executing
+      - completed
+      - failed
+      - expired
+  required:
+  - id
+  - version
+  - created_at
+  - updated_at
+  - kind
+  - source_ref
+  - digest
+  - write_scope
+  - components
+  - dependencies
+  - permissions
+  - approval_ids
+  - diagnostics
+  - expires_at
+  - status
+  additionalProperties: true
+InstallationExecute:
+  type: object
+  properties:
+    plan_digest:
+      $ref: ../openapi.yaml#/components/schemas/Digest
+    expected_version:
+      type: integer
+      minimum: 1
+  required:
+  - plan_digest
+  - expected_version
+  additionalProperties: false
+Plugin:
+  type: object
+  properties:
+    id:
+      type: string
+      description: Opaque resource identifier.
+      minLength: 1
+    version:
+      type: integer
+      minimum: 1
+    created_at:
+      type: string
+      format: date-time
+    updated_at:
+      type: string
+      format: date-time
+    name:
+      type: string
+    package_version:
+      type: string
+    package_digest:
+      $ref: ../openapi.yaml#/components/schemas/Digest
+    source:
+      $ref: ../openapi.yaml#/components/schemas/ResourceSource
+    enabled:
+      type: boolean
+    environment_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    components:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/ResourceSource
+    status:
+      type: string
+      enum:
+      - installed
+      - disabled
+      - unavailable
+    diagnostics:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/Diagnostic
+  required:
+  - id
+  - version
+  - created_at
+  - updated_at
+  - name
+  - package_version
+  - package_digest
+  - source
+  - enabled
+  - components
+  - status
+  - diagnostics
+  additionalProperties: true
+PluginPatch:
+  type: object
+  properties:
+    enabled:
+      type: boolean
+  required:
+  - enabled
+  additionalProperties: false
+McpAuthConfig:
+  oneOf:
+  - type: object
+    properties:
+      type:
+        const: none
+    required:
+    - type
+    additionalProperties: false
+  - type: object
+    properties:
+      type:
+        const: bearer
+      credential_ref:
+        $ref: ../openapi.yaml#/components/schemas/Id
+    required:
+    - type
+    - credential_ref
+    additionalProperties: false
+  - type: object
+    properties:
+      type:
+        const: oauth2
+      credential_ref:
+        anyOf:
+        - $ref: ../openapi.yaml#/components/schemas/Id
+        - type: 'null'
+      scopes:
+        type: array
+        items:
+          type: string
+      client_id:
+        type: string
+      authorization_url:
+        type: string
+        format: uri
+      token_url:
+        type: string
+        format: uri
+      pkce:
+        const: true
+        default: true
+    required:
+    - type
+    additionalProperties: false
+  discriminator:
+    propertyName: type
+StdioConnectionConfig:
+  type: object
+  properties:
+    transport:
+      const: stdio
+    command:
+      type: string
+      minLength: 1
+    args:
+      type: array
+      items:
+        type: string
+    env:
+      type: object
+      additionalProperties:
+        type: string
+        description: Environment reference, not a persisted secret value.
+    cwd:
+      type: string
+    execution_mode:
+      $ref: ../openapi.yaml#/components/schemas/ExecutionMode
+    trusted_host:
+      type: boolean
+      default: false
+  required:
+  - transport
+  - command
+  - execution_mode
+  additionalProperties: false
+HttpConnectionConfig:
+  type: object
+  properties:
+    transport:
+      type: string
+      enum:
+      - streamable_http
+      - sse
+    url:
+      type: string
+      format: uri
+    headers:
+      type: object
+      additionalProperties:
+        type: string
+    auth:
+      $ref: ../openapi.yaml#/components/schemas/McpAuthConfig
+  required:
+  - transport
+  - url
+  - auth
+  additionalProperties: false
+McpConnectionConfig:
+  oneOf:
+  - $ref: ../openapi.yaml#/components/schemas/StdioConnectionConfig
+  - $ref: ../openapi.yaml#/components/schemas/HttpConnectionConfig
+  discriminator:
+    propertyName: transport
+McpServer:
+  type: object
+  properties:
+    id:
+      type: string
+      description: Opaque resource identifier.
+      minLength: 1
+    version:
+      type: integer
+      minimum: 1
+    created_at:
+      type: string
+      format: date-time
+    updated_at:
+      type: string
+      format: date-time
+    name:
+      type: string
+    description:
+      type: string
+    connection:
+      $ref: ../openapi.yaml#/components/schemas/McpConnectionConfig
+    source:
+      $ref: ../openapi.yaml#/components/schemas/ResourceSource
+    enabled:
+      type: boolean
+    authorization_status:
+      type: string
+      enum:
+      - not_required
+      - required
+      - pending
+      - authorized
+      - failed
+    diagnostics:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/Diagnostic
+  required:
+  - id
+  - version
+  - created_at
+  - updated_at
+  - name
+  - connection
+  - source
+  - enabled
+  - authorization_status
+  - diagnostics
+  additionalProperties: true
+McpServerCreate:
+  type: object
+  properties:
+    name:
+      type: string
+      minLength: 1
+    description:
+      type: string
+    connection:
+      $ref: ../openapi.yaml#/components/schemas/McpConnectionConfig
+    write_scope:
+      $ref: ../openapi.yaml#/components/schemas/WriteScope
+    enabled:
+      type: boolean
+      default: false
+  required:
+  - name
+  - connection
+  - write_scope
+  additionalProperties: false
+McpServerPatch:
+  type: object
+  properties:
+    name:
+      type: string
+      minLength: 1
+    description:
+      type: string
+    connection:
+      $ref: ../openapi.yaml#/components/schemas/McpConnectionConfig
+    enabled:
+      type: boolean
+  additionalProperties: false
+  minProperties: 1
+McpConnection:
+  type: object
+  properties:
+    id:
+      type: string
+      description: Opaque resource identifier.
+      minLength: 1
+    version:
+      type: integer
+      minimum: 1
+    created_at:
+      type: string
+      format: date-time
+    updated_at:
+      type: string
+      format: date-time
+    server_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    session_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    execution_context:
+      $ref: ../openapi.yaml#/components/schemas/ExecutionContext
+    status:
+      type: string
+      enum:
+      - disconnected
+      - connecting
+      - ready
+      - idle
+      - failed
+      - closing
+    protocol_version:
+      anyOf:
+      - type: string
+      - type: 'null'
+    last_error:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Diagnostic
+      - type: 'null'
+  required:
+  - id
+  - version
+  - created_at
+  - updated_at
+  - server_id
+  - session_id
+  - execution_context
+  - status
+  additionalProperties: true
+McpConnectionCreate:
+  type: object
+  properties:
+    session_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    execution_context:
+      $ref: ../openapi.yaml#/components/schemas/ExecutionContext
+  required:
+  - session_id
+  - execution_context
+  additionalProperties: false
+McpTool:
+  type: object
+  properties:
+    id:
+      type: string
+      description: Opaque resource identifier.
+      minLength: 1
+    version:
+      type: integer
+      minimum: 1
+    created_at:
+      type: string
+      format: date-time
+    updated_at:
+      type: string
+      format: date-time
+    server_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    name:
+      type: string
+    qualified_name:
+      type: string
+    description:
+      type: string
+    input_schema:
+      $ref: ../openapi.yaml#/components/schemas/JsonSchemaDocument
+    output_schema:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/JsonSchemaDocument
+      - type: 'null'
+    enabled:
+      type: boolean
+    catalog_digest:
+      $ref: ../openapi.yaml#/components/schemas/Digest
+    catalog_approved:
+      type: boolean
+    annotations:
+      $ref: ../openapi.yaml#/components/schemas/JsonObject
+  required:
+  - id
+  - version
+  - created_at
+  - updated_at
+  - server_id
+  - name
+  - qualified_name
+  - input_schema
+  - enabled
+  - catalog_digest
+  - catalog_approved
+  additionalProperties: true
+McpToolPatch:
+  type: object
+  properties:
+    enabled:
+      type: boolean
+    catalog_digest:
+      $ref: ../openapi.yaml#/components/schemas/Digest
+  required:
+  - enabled
+  - catalog_digest
+  additionalProperties: false
+AuthorizationCreate:
+  type: object
+  properties:
+    scopes:
+      type: array
+      items:
+        type: string
+    session_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+  additionalProperties: false
+Authorization:
+  type: object
+  properties:
+    id:
+      type: string
+      description: Opaque resource identifier.
+      minLength: 1
+    version:
+      type: integer
+      minimum: 1
+    created_at:
+      type: string
+      format: date-time
+    updated_at:
+      type: string
+      format: date-time
+    server_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    status:
+      type: string
+      enum:
+      - pending
+      - authorized
+      - denied
+      - failed
+      - expired
+    authorization_url:
+      anyOf:
+      - type: string
+        format: uri
+      - type: 'null'
+    expires_at:
+      type: string
+      format: date-time
+    credential_ref:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    diagnostics:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/Diagnostic
+  required:
+  - id
+  - version
+  - created_at
+  - updated_at
+  - server_id
+  - status
+  - authorization_url
+  - expires_at
+  - credential_ref
+  - diagnostics
+  additionalProperties: true
+OAuthCallbackResult:
+  type: object
+  properties:
+    authorization_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    status:
+      type: string
+      enum:
+      - authorized
+      - denied
+      - failed
+    message:
+      type: string
+  required:
+  - authorization_id
+  - status
+  - message
+  additionalProperties: true

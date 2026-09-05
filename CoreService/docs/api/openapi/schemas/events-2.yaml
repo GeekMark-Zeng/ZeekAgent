@@ -1,0 +1,895 @@
+RecoveryEvent:
+  type: object
+  properties:
+    schema_version:
+      const: '1.0'
+    event_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    sequence:
+      type: integer
+      minimum: 1
+    session_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    turn_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    run_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    job_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    generation:
+      type: integer
+      minimum: 1
+    invocation_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    attempt_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    timestamp:
+      type: string
+      format: date-time
+    type:
+      type: string
+      enum:
+      - recovery.required
+    payload:
+      $ref: ../openapi.yaml#/components/schemas/RecoveryEventPayload
+  required:
+  - schema_version
+  - event_id
+  - sequence
+  - session_id
+  - turn_id
+  - run_id
+  - job_id
+  - generation
+  - invocation_id
+  - attempt_id
+  - timestamp
+  - type
+  - payload
+  additionalProperties: true
+UsageEventPayload:
+  type: object
+  properties:
+    usage_record_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    usage:
+      $ref: ../openapi.yaml#/components/schemas/Usage
+    cumulative:
+      type: boolean
+  required:
+  - usage_record_id
+  - usage
+  - cumulative
+  additionalProperties: true
+UsageEvent:
+  type: object
+  properties:
+    schema_version:
+      const: '1.0'
+    event_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    sequence:
+      type: integer
+      minimum: 1
+    session_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    turn_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    run_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    job_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    generation:
+      type: integer
+      minimum: 1
+    invocation_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    attempt_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    timestamp:
+      type: string
+      format: date-time
+    type:
+      type: string
+      enum:
+      - token.usage
+    payload:
+      $ref: ../openapi.yaml#/components/schemas/UsageEventPayload
+  required:
+  - schema_version
+  - event_id
+  - sequence
+  - session_id
+  - turn_id
+  - run_id
+  - job_id
+  - generation
+  - invocation_id
+  - attempt_id
+  - timestamp
+  - type
+  - payload
+  additionalProperties: true
+ContextEventPayload:
+  type: object
+  properties:
+    context_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    version:
+      type: integer
+      minimum: 1
+    source_message_ids:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/Id
+    tokens_before:
+      anyOf:
+      - type: integer
+        minimum: 0
+      - type: 'null'
+    tokens_after:
+      anyOf:
+      - type: integer
+        minimum: 0
+      - type: 'null'
+  required:
+  - context_id
+  - version
+  additionalProperties: true
+ContextEvent:
+  type: object
+  properties:
+    schema_version:
+      const: '1.0'
+    event_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    sequence:
+      type: integer
+      minimum: 1
+    session_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    turn_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    run_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    job_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    generation:
+      type: integer
+      minimum: 1
+    invocation_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    attempt_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    timestamp:
+      type: string
+      format: date-time
+    type:
+      type: string
+      enum:
+      - context.changed
+      - context.compressed
+    payload:
+      $ref: ../openapi.yaml#/components/schemas/ContextEventPayload
+  required:
+  - schema_version
+  - event_id
+  - sequence
+  - session_id
+  - turn_id
+  - run_id
+  - job_id
+  - generation
+  - invocation_id
+  - attempt_id
+  - timestamp
+  - type
+  - payload
+  additionalProperties: true
+MemoryEventPayload:
+  type: object
+  properties:
+    memory_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    version:
+      type: integer
+      minimum: 1
+    action:
+      type: string
+      enum:
+      - created
+      - updated
+      - deleted
+  required:
+  - memory_id
+  - version
+  - action
+  additionalProperties: true
+MemoryEvent:
+  type: object
+  properties:
+    schema_version:
+      const: '1.0'
+    event_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    sequence:
+      type: integer
+      minimum: 1
+    session_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    turn_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    run_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    job_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    generation:
+      anyOf:
+      - type: integer
+        minimum: 1
+      - type: 'null'
+    invocation_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    attempt_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    timestamp:
+      type: string
+      format: date-time
+    type:
+      type: string
+      enum:
+      - memory.changed
+    payload:
+      $ref: ../openapi.yaml#/components/schemas/MemoryEventPayload
+  required:
+  - schema_version
+  - event_id
+  - sequence
+  - session_id
+  - turn_id
+  - run_id
+  - job_id
+  - generation
+  - invocation_id
+  - attempt_id
+  - timestamp
+  - type
+  - payload
+  additionalProperties: true
+ChangeSetEventPayload:
+  type: object
+  properties:
+    changeset_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    version:
+      type: integer
+      minimum: 1
+    digest:
+      $ref: ../openapi.yaml#/components/schemas/Digest
+    status:
+      type: string
+  required:
+  - changeset_id
+  - version
+  - digest
+  - status
+  additionalProperties: true
+ChangeSetEvent:
+  type: object
+  properties:
+    schema_version:
+      const: '1.0'
+    event_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    sequence:
+      type: integer
+      minimum: 1
+    session_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    turn_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    run_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    job_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    generation:
+      type: integer
+      minimum: 1
+    invocation_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    attempt_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    timestamp:
+      type: string
+      format: date-time
+    type:
+      type: string
+      enum:
+      - changeset.changed
+    payload:
+      $ref: ../openapi.yaml#/components/schemas/ChangeSetEventPayload
+  required:
+  - schema_version
+  - event_id
+  - sequence
+  - session_id
+  - turn_id
+  - run_id
+  - job_id
+  - generation
+  - invocation_id
+  - attempt_id
+  - timestamp
+  - type
+  - payload
+  additionalProperties: true
+ArtifactEventPayload:
+  type: object
+  properties:
+    artifact_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    digest:
+      $ref: ../openapi.yaml#/components/schemas/Digest
+    media_type:
+      type: string
+    byte_length:
+      type: integer
+      minimum: 0
+  required:
+  - artifact_id
+  - digest
+  - media_type
+  - byte_length
+  additionalProperties: true
+ArtifactEvent:
+  type: object
+  properties:
+    schema_version:
+      const: '1.0'
+    event_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    sequence:
+      type: integer
+      minimum: 1
+    session_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    turn_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    run_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    job_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    generation:
+      anyOf:
+      - type: integer
+        minimum: 1
+      - type: 'null'
+    invocation_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    attempt_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    timestamp:
+      type: string
+      format: date-time
+    type:
+      type: string
+      enum:
+      - artifact.created
+    payload:
+      $ref: ../openapi.yaml#/components/schemas/ArtifactEventPayload
+  required:
+  - schema_version
+  - event_id
+  - sequence
+  - session_id
+  - turn_id
+  - run_id
+  - job_id
+  - generation
+  - invocation_id
+  - attempt_id
+  - timestamp
+  - type
+  - payload
+  additionalProperties: true
+JobEventPayload:
+  type: object
+  properties:
+    job_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    version:
+      type: integer
+      minimum: 1
+    status:
+      $ref: ../openapi.yaml#/components/schemas/JobStatus
+    result_url:
+      anyOf:
+      - type: string
+        format: uri-reference
+      - type: 'null'
+  required:
+  - job_id
+  - version
+  - status
+  additionalProperties: true
+JobEvent:
+  type: object
+  properties:
+    schema_version:
+      const: '1.0'
+    event_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    sequence:
+      type: integer
+      minimum: 1
+    session_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    turn_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    run_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    job_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    generation:
+      anyOf:
+      - type: integer
+        minimum: 1
+      - type: 'null'
+    invocation_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    attempt_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    timestamp:
+      type: string
+      format: date-time
+    type:
+      type: string
+      enum:
+      - job.status
+    payload:
+      $ref: ../openapi.yaml#/components/schemas/JobEventPayload
+  required:
+  - schema_version
+  - event_id
+  - sequence
+  - session_id
+  - turn_id
+  - run_id
+  - job_id
+  - generation
+  - invocation_id
+  - attempt_id
+  - timestamp
+  - type
+  - payload
+  additionalProperties: true
+ProcessStatusEventPayload:
+  type: object
+  properties:
+    process_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    version:
+      type: integer
+      minimum: 1
+    status:
+      type: string
+      enum:
+      - starting
+      - running
+      - stopping
+      - exited
+      - failed
+      - recovery_required
+    exit_code:
+      anyOf:
+      - type: integer
+      - type: 'null'
+    termination_reason:
+      anyOf:
+      - type: string
+      - type: 'null'
+  required:
+  - process_id
+  - version
+  - status
+  - exit_code
+  additionalProperties: true
+ProcessStatusEvent:
+  type: object
+  properties:
+    schema_version:
+      const: '1.0'
+    event_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    sequence:
+      type: integer
+      minimum: 1
+    session_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    turn_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    run_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    job_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    generation:
+      type: integer
+      minimum: 1
+    invocation_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    attempt_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    timestamp:
+      type: string
+      format: date-time
+    type:
+      type: string
+      enum:
+      - process.status
+    payload:
+      $ref: ../openapi.yaml#/components/schemas/ProcessStatusEventPayload
+  required:
+  - schema_version
+  - event_id
+  - sequence
+  - session_id
+  - turn_id
+  - run_id
+  - job_id
+  - generation
+  - invocation_id
+  - attempt_id
+  - timestamp
+  - type
+  - payload
+  additionalProperties: true
+ProcessOutputEventPayload:
+  type: object
+  properties:
+    process_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    stream:
+      type: string
+      enum:
+      - stdout
+      - stderr
+    output_offset:
+      type: integer
+      minimum: 0
+    text:
+      type: string
+    artifact_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+  required:
+  - process_id
+  - stream
+  - output_offset
+  - text
+  - artifact_id
+  additionalProperties: true
+ProcessOutputEvent:
+  type: object
+  properties:
+    schema_version:
+      const: '1.0'
+    event_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    sequence:
+      type: integer
+      minimum: 1
+    session_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    turn_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    run_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    job_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    generation:
+      type: integer
+      minimum: 1
+    invocation_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    attempt_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    timestamp:
+      type: string
+      format: date-time
+    type:
+      type: string
+      enum:
+      - process.output
+    payload:
+      $ref: ../openapi.yaml#/components/schemas/ProcessOutputEventPayload
+  required:
+  - schema_version
+  - event_id
+  - sequence
+  - session_id
+  - turn_id
+  - run_id
+  - job_id
+  - generation
+  - invocation_id
+  - attempt_id
+  - timestamp
+  - type
+  - payload
+  additionalProperties: true
+McpStatusEventPayload:
+  type: object
+  properties:
+    server_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    connection_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    version:
+      type: integer
+      minimum: 1
+    status:
+      type: string
+    diagnostics:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/Diagnostic
+  required:
+  - server_id
+  - version
+  - status
+  - diagnostics
+  additionalProperties: true
+McpStatusEvent:
+  type: object
+  properties:
+    schema_version:
+      const: '1.0'
+    event_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    sequence:
+      type: integer
+      minimum: 1
+    session_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    turn_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    run_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    job_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    generation:
+      anyOf:
+      - type: integer
+        minimum: 1
+      - type: 'null'
+    invocation_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    attempt_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    timestamp:
+      type: string
+      format: date-time
+    type:
+      type: string
+      enum:
+      - mcp.status
+    payload:
+      $ref: ../openapi.yaml#/components/schemas/McpStatusEventPayload
+  required:
+  - schema_version
+  - event_id
+  - sequence
+  - session_id
+  - turn_id
+  - run_id
+  - job_id
+  - generation
+  - invocation_id
+  - attempt_id
+  - timestamp
+  - type
+  - payload
+  additionalProperties: true
+ConfigurationEventPayload:
+  type: object
+  properties:
+    resource_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    resource_kind:
+      type: string
+    version:
+      type: integer
+      minimum: 1
+    config_digest:
+      $ref: ../openapi.yaml#/components/schemas/Digest
+  required:
+  - resource_id
+  - resource_kind
+  - version
+  - config_digest
+  additionalProperties: true
+ConfigurationEvent:
+  type: object
+  properties:
+    schema_version:
+      const: '1.0'
+    event_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    sequence:
+      type: integer
+      minimum: 1
+    session_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    turn_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    run_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    job_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    generation:
+      anyOf:
+      - type: integer
+        minimum: 1
+      - type: 'null'
+    invocation_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    attempt_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    timestamp:
+      type: string
+      format: date-time
+    type:
+      type: string
+      enum:
+      - configuration.changed
+    payload:
+      $ref: ../openapi.yaml#/components/schemas/ConfigurationEventPayload
+  required:
+  - schema_version
+  - event_id
+  - sequence
+  - session_id
+  - turn_id
+  - run_id
+  - job_id
+  - generation
+  - invocation_id
+  - attempt_id
+  - timestamp
+  - type
+  - payload
+  additionalProperties: true
+ServerEvent:
+  oneOf:
+  - $ref: ../openapi.yaml#/components/schemas/RunEvent
+  - $ref: ../openapi.yaml#/components/schemas/AttemptEvent
+  - $ref: ../openapi.yaml#/components/schemas/MessageDeltaEvent
+  - $ref: ../openapi.yaml#/components/schemas/MessageCompletedEvent
+  - $ref: ../openapi.yaml#/components/schemas/MessageFailedEvent
+  - $ref: ../openapi.yaml#/components/schemas/ToolCallDeltaEvent
+  - $ref: ../openapi.yaml#/components/schemas/ToolExecutionEvent
+  - $ref: ../openapi.yaml#/components/schemas/SubagentEvent
+  - $ref: ../openapi.yaml#/components/schemas/PhaseEvent
+  - $ref: ../openapi.yaml#/components/schemas/ApprovalEvent
+  - $ref: ../openapi.yaml#/components/schemas/InputRequestEvent
+  - $ref: ../openapi.yaml#/components/schemas/InputProgressEvent
+  - $ref: ../openapi.yaml#/components/schemas/CheckpointEvent
+  - $ref: ../openapi.yaml#/components/schemas/RecoveryEvent
+  - $ref: ../openapi.yaml#/components/schemas/UsageEvent
+  - $ref: ../openapi.yaml#/components/schemas/ContextEvent
+  - $ref: ../openapi.yaml#/components/schemas/MemoryEvent
+  - $ref: ../openapi.yaml#/components/schemas/ChangeSetEvent
+  - $ref: ../openapi.yaml#/components/schemas/ArtifactEvent
+  - $ref: ../openapi.yaml#/components/schemas/JobEvent
+  - $ref: ../openapi.yaml#/components/schemas/ProcessStatusEvent
+  - $ref: ../openapi.yaml#/components/schemas/ProcessOutputEvent
+  - $ref: ../openapi.yaml#/components/schemas/McpStatusEvent
+  - $ref: ../openapi.yaml#/components/schemas/ConfigurationEvent
+  description: One JSON data object inside an SSE frame. The transport remains text/event-stream, not a JSON array.

@@ -1,0 +1,512 @@
+/api/v1/workspaces:
+  get:
+    tags:
+    - Workspaces
+    operationId: listWorkspaces
+    summary: List registered workspaces
+    description: List registered workspaces.
+    responses:
+      '200':
+        description: Successful response.
+        headers:
+          X-Request-ID:
+            $ref: ../openapi.yaml#/components/headers/RequestId
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/WorkspacePage
+            example:
+              items: []
+              next_cursor: null
+              snapshot_cursor: resource_01
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error400
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error403
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error404
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Error409
+      '410':
+        $ref: ../openapi.yaml#/components/responses/Error410
+      '422':
+        $ref: ../openapi.yaml#/components/responses/Error422
+      '429':
+        $ref: ../openapi.yaml#/components/responses/Error429
+      '500':
+        $ref: ../openapi.yaml#/components/responses/Error500
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error503
+    security: []
+    parameters:
+    - name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 200
+        default: 50
+      description: Filter by limit.
+    - name: cursor
+      in: query
+      required: false
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Cursor
+      description: Filter by cursor.
+    - name: snapshot_cursor
+      in: query
+      required: false
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Cursor
+      description: Filter by snapshot cursor.
+  post:
+    tags:
+    - Workspaces
+    operationId: createWorkspace
+    summary: Register a workspace
+    description: Registers an existing local directory. Does not initialize Git or modify project files. Canonical
+      aliases return a conflict with the existing workspace ID. Idempotency-Key is required. Same key and different
+      semantic input returns 409.
+    responses:
+      '201':
+        description: Resource created.
+        headers:
+          X-Request-ID:
+            $ref: ../openapi.yaml#/components/headers/RequestId
+          Location:
+            $ref: ../openapi.yaml#/components/headers/Location
+          ETag:
+            $ref: ../openapi.yaml#/components/headers/ETag
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/Workspace
+            example:
+              id: resource_01
+              version: 1
+              created_at: '2026-09-06T00:00:00Z'
+              updated_at: '2026-09-06T00:00:00Z'
+              root_path: example
+              name: example
+              vcs_kind: git
+              configuration_version: 1
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error400
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error403
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error404
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Error409
+      '410':
+        $ref: ../openapi.yaml#/components/responses/Error410
+      '413':
+        $ref: ../openapi.yaml#/components/responses/Error413
+      '415':
+        $ref: ../openapi.yaml#/components/responses/Error415
+      '422':
+        $ref: ../openapi.yaml#/components/responses/Error422
+      '429':
+        $ref: ../openapi.yaml#/components/responses/Error429
+      '500':
+        $ref: ../openapi.yaml#/components/responses/Error500
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error503
+    security: []
+    parameters:
+    - $ref: ../openapi.yaml#/components/parameters/IdempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/WorkspaceCreate
+          example:
+            root_path: example
+/api/v1/workspaces/{workspace_id}:
+  get:
+    tags:
+    - Workspaces
+    operationId: getWorkspace
+    summary: Read a workspace
+    description: Read a workspace.
+    responses:
+      '200':
+        description: Successful response.
+        headers:
+          X-Request-ID:
+            $ref: ../openapi.yaml#/components/headers/RequestId
+          ETag:
+            $ref: ../openapi.yaml#/components/headers/ETag
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/Workspace
+            example:
+              id: resource_01
+              version: 1
+              created_at: '2026-09-06T00:00:00Z'
+              updated_at: '2026-09-06T00:00:00Z'
+              root_path: example
+              name: example
+              vcs_kind: git
+              configuration_version: 1
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error400
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error403
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error404
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Error409
+      '410':
+        $ref: ../openapi.yaml#/components/responses/Error410
+      '422':
+        $ref: ../openapi.yaml#/components/responses/Error422
+      '429':
+        $ref: ../openapi.yaml#/components/responses/Error429
+      '500':
+        $ref: ../openapi.yaml#/components/responses/Error500
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error503
+    security: []
+    parameters:
+    - name: workspace_id
+      in: path
+      required: true
+      description: Opaque workspace id.
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Id
+      example: workspace_01
+  patch:
+    tags:
+    - Workspaces
+    operationId: patchWorkspace
+    summary: Update workspace metadata
+    description: Update workspace metadata. If-Match must match the resource version; expected_version in the body
+      must agree unless this is an approval request_version check, which is independent. The version target is the
+      resource named by this operation, not automatically the parent session.
+    responses:
+      '200':
+        description: Successful response.
+        headers:
+          X-Request-ID:
+            $ref: ../openapi.yaml#/components/headers/RequestId
+          ETag:
+            $ref: ../openapi.yaml#/components/headers/ETag
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/Workspace
+            example:
+              id: resource_01
+              version: 1
+              created_at: '2026-09-06T00:00:00Z'
+              updated_at: '2026-09-06T00:00:00Z'
+              root_path: example
+              name: example
+              vcs_kind: git
+              configuration_version: 1
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error400
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error403
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error404
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Error409
+      '410':
+        $ref: ../openapi.yaml#/components/responses/Error410
+      '412':
+        $ref: ../openapi.yaml#/components/responses/Error412
+      '413':
+        $ref: ../openapi.yaml#/components/responses/Error413
+      '415':
+        $ref: ../openapi.yaml#/components/responses/Error415
+      '422':
+        $ref: ../openapi.yaml#/components/responses/Error422
+      '428':
+        $ref: ../openapi.yaml#/components/responses/Error428
+      '429':
+        $ref: ../openapi.yaml#/components/responses/Error429
+      '500':
+        $ref: ../openapi.yaml#/components/responses/Error500
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error503
+    security: []
+    parameters:
+    - name: workspace_id
+      in: path
+      required: true
+      description: Opaque workspace id.
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Id
+      example: workspace_01
+    - $ref: ../openapi.yaml#/components/parameters/IfMatch
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/WorkspacePatch
+          example:
+            name: example
+/api/v1/workspaces/{workspace_id}/configuration:
+  get:
+    tags:
+    - Workspaces
+    operationId: getWorkspaceConfiguration
+    summary: Read resolved workspace configuration
+    description: Read resolved workspace configuration.
+    responses:
+      '200':
+        description: Successful response.
+        headers:
+          X-Request-ID:
+            $ref: ../openapi.yaml#/components/headers/RequestId
+          ETag:
+            $ref: ../openapi.yaml#/components/headers/ETag
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/EffectiveConfiguration
+            example:
+              version: 1
+              config_digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+              effective: {}
+              source_layers: []
+              diagnostics: []
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error400
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error403
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error404
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Error409
+      '410':
+        $ref: ../openapi.yaml#/components/responses/Error410
+      '422':
+        $ref: ../openapi.yaml#/components/responses/Error422
+      '429':
+        $ref: ../openapi.yaml#/components/responses/Error429
+      '500':
+        $ref: ../openapi.yaml#/components/responses/Error500
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error503
+    security: []
+    parameters:
+    - name: workspace_id
+      in: path
+      required: true
+      description: Opaque workspace id.
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Id
+      example: workspace_01
+  patch:
+    tags:
+    - Workspaces
+    operationId: patchWorkspaceConfiguration
+    summary: Update workspace configuration
+    description: Writes the workspace configuration layer. Missing fields inherit; nullable fields clear; lists
+      replace. Authorization revocation remains effective immediately. If-Match must match the resource version;
+      expected_version in the body must agree unless this is an approval request_version check, which is independent.
+      The version target is the resource named by this operation, not automatically the parent session.
+    responses:
+      '200':
+        description: Successful response.
+        headers:
+          X-Request-ID:
+            $ref: ../openapi.yaml#/components/headers/RequestId
+          ETag:
+            $ref: ../openapi.yaml#/components/headers/ETag
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/EffectiveConfiguration
+            example:
+              version: 1
+              config_digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+              effective: {}
+              source_layers: []
+              diagnostics: []
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error400
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error403
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error404
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Error409
+      '410':
+        $ref: ../openapi.yaml#/components/responses/Error410
+      '412':
+        $ref: ../openapi.yaml#/components/responses/Error412
+      '413':
+        $ref: ../openapi.yaml#/components/responses/Error413
+      '415':
+        $ref: ../openapi.yaml#/components/responses/Error415
+      '422':
+        $ref: ../openapi.yaml#/components/responses/Error422
+      '428':
+        $ref: ../openapi.yaml#/components/responses/Error428
+      '429':
+        $ref: ../openapi.yaml#/components/responses/Error429
+      '500':
+        $ref: ../openapi.yaml#/components/responses/Error500
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error503
+    security: []
+    parameters:
+    - name: workspace_id
+      in: path
+      required: true
+      description: Opaque workspace id.
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Id
+      example: workspace_01
+    - $ref: ../openapi.yaml#/components/parameters/IfMatch
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/WorkspaceConfigurationPatch
+          example:
+            default_agent: example
+/api/v1/workspaces/{workspace_id}/imports:
+  post:
+    tags:
+    - Workspaces
+    operationId: importWorkspace
+    summary: Import portable workspace data
+    description: Import portable workspace data. Idempotency-Key is required. Same key and different semantic input
+      returns 409.
+    responses:
+      '202':
+        description: Accepted for background processing.
+        headers:
+          X-Request-ID:
+            $ref: ../openapi.yaml#/components/headers/RequestId
+          Location:
+            $ref: ../openapi.yaml#/components/headers/Location
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/JobAccepted
+            example:
+              job_id: resource_01
+              status: queued
+              links: {}
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error400
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error403
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error404
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Error409
+      '410':
+        $ref: ../openapi.yaml#/components/responses/Error410
+      '413':
+        $ref: ../openapi.yaml#/components/responses/Error413
+      '415':
+        $ref: ../openapi.yaml#/components/responses/Error415
+      '422':
+        $ref: ../openapi.yaml#/components/responses/Error422
+      '429':
+        $ref: ../openapi.yaml#/components/responses/Error429
+      '500':
+        $ref: ../openapi.yaml#/components/responses/Error500
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error503
+    security: []
+    parameters:
+    - name: workspace_id
+      in: path
+      required: true
+      description: Opaque workspace id.
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Id
+      example: workspace_01
+    - $ref: ../openapi.yaml#/components/parameters/IdempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/WorkspaceImport
+          example:
+            source_ref:
+              kind: local
+              path: example
+            selection:
+            - configuration
+            conflict_policy: reject
+/api/v1/workspaces/{workspace_id}/exports:
+  post:
+    tags:
+    - Workspaces
+    operationId: exportWorkspace
+    summary: Export portable workspace data
+    description: Exports selected business data and configuration. Excludes credentials, provider secret values,
+      checkpoint internals and raw working-copy files unless represented by selected artifacts. Idempotency-Key
+      is required. Same key and different semantic input returns 409.
+    responses:
+      '202':
+        description: Accepted for background processing.
+        headers:
+          X-Request-ID:
+            $ref: ../openapi.yaml#/components/headers/RequestId
+          Location:
+            $ref: ../openapi.yaml#/components/headers/Location
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/JobAccepted
+            example:
+              job_id: resource_01
+              status: queued
+              links: {}
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error400
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error403
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error404
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Error409
+      '410':
+        $ref: ../openapi.yaml#/components/responses/Error410
+      '413':
+        $ref: ../openapi.yaml#/components/responses/Error413
+      '415':
+        $ref: ../openapi.yaml#/components/responses/Error415
+      '422':
+        $ref: ../openapi.yaml#/components/responses/Error422
+      '429':
+        $ref: ../openapi.yaml#/components/responses/Error429
+      '500':
+        $ref: ../openapi.yaml#/components/responses/Error500
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error503
+    security: []
+    parameters:
+    - name: workspace_id
+      in: path
+      required: true
+      description: Opaque workspace id.
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Id
+      example: workspace_01
+    - $ref: ../openapi.yaml#/components/parameters/IdempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/WorkspaceExport
+          example:
+            selection:
+            - configuration

@@ -1,0 +1,85 @@
+DebugUpdate:
+  type: object
+  properties:
+    expected_version:
+      type: integer
+      minimum: 1
+    expected_generation:
+      type: integer
+      minimum: 1
+    checkpoint_ref:
+      $ref: ../openapi.yaml#/components/schemas/CheckpointRef
+    mode:
+      type: string
+      enum:
+      - update
+      - skip
+    values:
+      $ref: ../openapi.yaml#/components/schemas/JsonObject
+    node_id:
+      type: string
+      minLength: 1
+    replacement_output:
+      $ref: ../openapi.yaml#/components/schemas/JsonValue
+  required:
+  - expected_version
+  - expected_generation
+  - checkpoint_ref
+  - mode
+  additionalProperties: false
+  allOf:
+  - if:
+      properties:
+        mode:
+          const: update
+      required:
+      - mode
+    then:
+      required:
+      - values
+  - if:
+      properties:
+        mode:
+          const: skip
+      required:
+      - mode
+    then:
+      required:
+      - node_id
+      - replacement_output
+WorkflowPage:
+  type: object
+  properties:
+    items:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/Workflow
+    next_cursor:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Cursor
+      - type: 'null'
+    snapshot_cursor:
+      $ref: ../openapi.yaml#/components/schemas/Cursor
+  required:
+  - items
+  - next_cursor
+  - snapshot_cursor
+  additionalProperties: true
+WorkflowVersionPage:
+  type: object
+  properties:
+    items:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/WorkflowVersion
+    next_cursor:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Cursor
+      - type: 'null'
+    snapshot_cursor:
+      $ref: ../openapi.yaml#/components/schemas/Cursor
+  required:
+  - items
+  - next_cursor
+  - snapshot_cursor
+  additionalProperties: true

@@ -1,0 +1,3903 @@
+# CoreService API 数据模型
+
+[返回文档总索引](../README.md)
+
+本文列出 OpenAPI 中所有请求、响应和事件模型。字段名及规范说明保留英文，便于与机器规范逐项对照。关联行为与调用流程见 [API 参考](api-reference.md)，事件传输见 [SSE 参考](api-events.md)。联合类型的分支互斥性与 if/then 条件以 OpenAPI 为准；单张字段表不能替代这些约束。
+
+| Model | Group |
+|---|---|
+| [Id](#id) | common |
+| [Cursor](#cursor) | common |
+| [Digest](#digest) | common |
+| [JsonValue](#jsonvalue) | common |
+| [JsonObject](#jsonobject) | common |
+| [JsonSchemaDocument](#jsonschemadocument) | common |
+| [Scope](#scope) | common |
+| [Permission](#permission) | common |
+| [ExecutionMode](#executionmode) | common |
+| [ResourceSource](#resourcesource) | common |
+| [WriteScope](#writescope) | common |
+| [Diagnostic](#diagnostic) | common |
+| [ErrorCode](#errorcode) | common |
+| [ErrorResponse](#errorresponse) | common |
+| [JobAccepted](#jobaccepted) | common |
+| [RunAccepted](#runaccepted) | common |
+| [ArtifactRef](#artifactref) | common |
+| [ValidationResult](#validationresult) | common |
+| [CheckpointRef](#checkpointref) | common |
+| [InputTextBlock](#inputtextblock) | common |
+| [InputImageBlock](#inputimageblock) | common |
+| [InputBlock](#inputblock) | common |
+| [UserInput](#userinput) | common |
+| [ContentBlock](#contentblock) | common |
+| [FileSelection](#fileselection) | common |
+| [FormatSelection](#formatselection) | common |
+| [ExportOptions](#exportoptions) | common |
+| [SourceReference](#sourcereference) | common |
+| [ExecutionContext](#executioncontext) | common |
+| [Usage](#usage) | common |
+| [RunStatus](#runstatus) | runtime |
+| [JobStatus](#jobstatus) | runtime |
+| [Limits](#limits) | runtime |
+| [SearchSettings](#searchsettings) | runtime |
+| [MemorySettings](#memorysettings) | runtime |
+| [ServiceSettings](#servicesettings) | runtime |
+| [SettingsPatch](#settingspatch) | runtime |
+| [Health](#health) | runtime |
+| [Capabilities](#capabilities) | runtime |
+| [Workspace](#workspace) | runtime |
+| [WorkspaceCreate](#workspacecreate) | runtime |
+| [WorkspacePatch](#workspacepatch) | runtime |
+| [EffectiveConfiguration](#effectiveconfiguration) | runtime |
+| [WorkspaceConfigurationPatch](#workspaceconfigurationpatch) | runtime |
+| [WorkspaceImport](#workspaceimport) | runtime |
+| [WorkspaceExport](#workspaceexport) | runtime |
+| [Session](#session) | runtime |
+| [SessionCreate](#sessioncreate) | runtime |
+| [SessionPatch](#sessionpatch) | runtime |
+| [SessionTree](#sessiontree) | runtime |
+| [Message](#message) | runtime |
+| [MessageHit](#messagehit) | runtime |
+| [Turn](#turn) | runtime |
+| [TurnCreate](#turncreate) | runtime |
+| [TurnRetry](#turnretry) | runtime |
+| [Run](#run) | runtime |
+| [Invocation](#invocation) | runtime |
+| [Attempt](#attempt) | runtime |
+| [RunInput](#runinput) | runtime |
+| [RunInputCreate](#runinputcreate) | runtime |
+| [RunCancel](#runcancel) | runtime |
+| [ResumePreviewCreate](#resumepreviewcreate) | runtime |
+| [ResumePreview](#resumepreview) | runtime |
+| [RunResume](#runresume) | runtime |
+| [Checkpoint](#checkpoint) | runtime |
+| [ForkPreviewCreate](#forkpreviewcreate) | runtime |
+| [ForkPreview](#forkpreview) | runtime |
+| [ForkCreate](#forkcreate) | runtime |
+| [Job](#job) | runtime |
+| [Artifact](#artifact) | runtime |
+| [ArtifactUpload](#artifactupload) | runtime |
+| [SharePreview](#sharepreview) | runtime |
+| [SharePreviewCreate](#sharepreviewcreate) | runtime |
+| [ShareCreate](#sharecreate) | runtime |
+| [RunSnapshot](#runsnapshot) | runtime |
+| [WorkspacePage](#workspacepage) | runtime |
+| [SessionPage](#sessionpage) | runtime |
+| [MessagePage](#messagepage) | runtime |
+| [MessageHitPage](#messagehitpage) | runtime |
+| [TurnPage](#turnpage) | runtime |
+| [RunPage](#runpage) | runtime |
+| [AttemptPage](#attemptpage) | runtime |
+| [InvocationPage](#invocationpage) | runtime |
+| [CheckpointPage](#checkpointpage) | runtime |
+| [ArtifactPage](#artifactpage) | runtime |
+| [JobPage](#jobpage) | runtime |
+| [Operation](#operation) | execution |
+| [OperationResolution](#operationresolution) | execution |
+| [Approval](#approval) | execution |
+| [ApprovalDecision](#approvaldecision) | execution |
+| [ApprovalDecisionResult](#approvaldecisionresult) | execution |
+| [Grant](#grant) | execution |
+| [Process](#process) | execution |
+| [ProcessStop](#processstop) | execution |
+| [WorkingCopy](#workingcopy) | execution |
+| [ChangeFile](#changefile) | execution |
+| [ChangeSet](#changeset) | execution |
+| [ChangeSetCreate](#changesetcreate) | execution |
+| [ChangeSetDecision](#changesetdecision) | execution |
+| [ChangeSetApply](#changesetapply) | execution |
+| [GitOperationCreate](#gitoperationcreate) | execution |
+| [OperationPage](#operationpage) | execution |
+| [ApprovalPage](#approvalpage) | execution |
+| [GrantPage](#grantpage) | execution |
+| [ProcessPage](#processpage) | execution |
+| [ChangeSetPage](#changesetpage) | execution |
+| [ChangeFilePage](#changefilepage) | execution |
+| [AgentDefinition](#agentdefinition) | configuration |
+| [Agent](#agent) | configuration |
+| [AgentCreate](#agentcreate) | configuration |
+| [AgentPatch](#agentpatch) | configuration |
+| [ModelProfile](#modelprofile) | configuration |
+| [EmbeddingProfile](#embeddingprofile) | configuration |
+| [ProviderDefinition](#providerdefinition) | configuration |
+| [Provider](#provider) | configuration |
+| [ProviderCreate](#providercreate) | configuration |
+| [ProviderPatch](#providerpatch) | configuration |
+| [ProviderTest](#providertest) | configuration |
+| [OAuthTokenValue](#oauthtokenvalue) | configuration |
+| [CredentialKind](#credentialkind) | configuration |
+| [KeyringCredentialCreate](#keyringcredentialcreate) | configuration |
+| [EnvironmentCredentialCreate](#environmentcredentialcreate) | configuration |
+| [CredentialCreate](#credentialcreate) | configuration |
+| [Credential](#credential) | configuration |
+| [SkillDefinition](#skilldefinition) | configuration |
+| [Skill](#skill) | configuration |
+| [SkillCreate](#skillcreate) | configuration |
+| [SkillPatch](#skillpatch) | configuration |
+| [SkillValidation](#skillvalidation) | configuration |
+| [ImportPlanCreate](#importplancreate) | configuration |
+| [InstallationPlan](#installationplan) | configuration |
+| [InstallationExecute](#installationexecute) | configuration |
+| [Plugin](#plugin) | configuration |
+| [PluginPatch](#pluginpatch) | configuration |
+| [McpAuthConfig](#mcpauthconfig) | configuration |
+| [StdioConnectionConfig](#stdioconnectionconfig) | configuration |
+| [HttpConnectionConfig](#httpconnectionconfig) | configuration |
+| [McpConnectionConfig](#mcpconnectionconfig) | configuration |
+| [McpServer](#mcpserver) | configuration |
+| [McpServerCreate](#mcpservercreate) | configuration |
+| [McpServerPatch](#mcpserverpatch) | configuration |
+| [McpConnection](#mcpconnection) | configuration |
+| [McpConnectionCreate](#mcpconnectioncreate) | configuration |
+| [McpTool](#mcptool) | configuration |
+| [McpToolPatch](#mcptoolpatch) | configuration |
+| [AuthorizationCreate](#authorizationcreate) | configuration |
+| [Authorization](#authorization) | configuration |
+| [OAuthCallbackResult](#oauthcallbackresult) | configuration |
+| [Memory](#memory) | configuration |
+| [MemoryCreate](#memorycreate) | configuration |
+| [MemoryPatch](#memorypatch) | configuration |
+| [MemorySearch](#memorysearch) | configuration |
+| [MemorySearchResult](#memorysearchresult) | configuration |
+| [Context](#context) | configuration |
+| [ContextPins](#contextpins) | configuration |
+| [ContextPinsUpdate](#contextpinsupdate) | configuration |
+| [CompressionPreview](#compressionpreview) | configuration |
+| [ContextCompression](#contextcompression) | configuration |
+| [CompressionResult](#compressionresult) | configuration |
+| [ContextClear](#contextclear) | configuration |
+| [ContextClearResult](#contextclearresult) | configuration |
+| [Command](#command) | configuration |
+| [CommandExecute](#commandexecute) | configuration |
+| [CommandResult](#commandresult) | configuration |
+| [CatalogItem](#catalogitem) | configuration |
+| [AgentPage](#agentpage) | configuration |
+| [ProviderPage](#providerpage) | configuration |
+| [ModelPage](#modelpage) | configuration |
+| [SkillPage](#skillpage) | configuration |
+| [PluginPage](#pluginpage) | configuration |
+| [McpServerPage](#mcpserverpage) | configuration |
+| [McpConnectionPage](#mcpconnectionpage) | configuration |
+| [McpToolPage](#mcptoolpage) | configuration |
+| [MemoryPage](#memorypage) | configuration |
+| [CommandPage](#commandpage) | configuration |
+| [CatalogPage](#catalogpage) | configuration |
+| [Binding](#binding) | workflows |
+| [ErrorPolicy](#errorpolicy) | workflows |
+| [AgentNode](#agentnode) | workflows |
+| [BranchNode](#branchnode) | workflows |
+| [ApprovalNode](#approvalnode) | workflows |
+| [McpToolNode](#mcptoolnode) | workflows |
+| [SubgraphNode](#subgraphnode) | workflows |
+| [WorkflowNode](#workflownode) | workflows |
+| [Edge](#edge) | workflows |
+| [Loop](#loop) | workflows |
+| [Reducer](#reducer) | workflows |
+| [WorkflowDocument](#workflowdocument) | workflows |
+| [Workflow](#workflow) | workflows |
+| [WorkflowVersion](#workflowversion) | workflows |
+| [WorkflowCreate](#workflowcreate) | workflows |
+| [WorkflowPatch](#workflowpatch) | workflows |
+| [WorkflowSource](#workflowsource) | workflows |
+| [WorkflowVersionCreate](#workflowversioncreate) | workflows |
+| [WorkflowValidation](#workflowvalidation) | workflows |
+| [WorkflowConversion](#workflowconversion) | workflows |
+| [WorkflowConversionResult](#workflowconversionresult) | workflows |
+| [WorkflowRunCreate](#workflowruncreate) | workflows |
+| [Breakpoint](#breakpoint) | workflows |
+| [BreakpointSet](#breakpointset) | workflows |
+| [BreakpointsUpdate](#breakpointsupdate) | workflows |
+| [DebugState](#debugstate) | workflows |
+| [DebugStep](#debugstep) | workflows |
+| [DebugUpdate](#debugupdate) | workflows |
+| [WorkflowPage](#workflowpage) | workflows |
+| [WorkflowVersionPage](#workflowversionpage) | workflows |
+| [RunEventPayload](#runeventpayload) | events |
+| [RunEvent](#runevent) | events |
+| [AttemptEventPayload](#attempteventpayload) | events |
+| [AttemptEvent](#attemptevent) | events |
+| [MessageDeltaEventPayload](#messagedeltaeventpayload) | events |
+| [MessageDeltaEvent](#messagedeltaevent) | events |
+| [MessageCompletedEventPayload](#messagecompletedeventpayload) | events |
+| [MessageCompletedEvent](#messagecompletedevent) | events |
+| [MessageFailedEventPayload](#messagefailedeventpayload) | events |
+| [MessageFailedEvent](#messagefailedevent) | events |
+| [ToolCallDeltaEventPayload](#toolcalldeltaeventpayload) | events |
+| [ToolCallDeltaEvent](#toolcalldeltaevent) | events |
+| [ToolExecutionEventPayload](#toolexecutioneventpayload) | events |
+| [ToolExecutionEvent](#toolexecutionevent) | events |
+| [SubagentEventPayload](#subagenteventpayload) | events |
+| [SubagentEvent](#subagentevent) | events |
+| [PhaseEventPayload](#phaseeventpayload) | events |
+| [PhaseEvent](#phaseevent) | events |
+| [ApprovalEventPayload](#approvaleventpayload) | events |
+| [ApprovalEvent](#approvalevent) | events |
+| [InputRequestEventPayload](#inputrequesteventpayload) | events |
+| [InputRequestEvent](#inputrequestevent) | events |
+| [InputProgressEventPayload](#inputprogresseventpayload) | events |
+| [InputProgressEvent](#inputprogressevent) | events |
+| [CheckpointEventPayload](#checkpointeventpayload) | events |
+| [CheckpointEvent](#checkpointevent) | events |
+| [RecoveryEventPayload](#recoveryeventpayload) | events |
+| [RecoveryEvent](#recoveryevent) | events |
+| [UsageEventPayload](#usageeventpayload) | events |
+| [UsageEvent](#usageevent) | events |
+| [ContextEventPayload](#contexteventpayload) | events |
+| [ContextEvent](#contextevent) | events |
+| [MemoryEventPayload](#memoryeventpayload) | events |
+| [MemoryEvent](#memoryevent) | events |
+| [ChangeSetEventPayload](#changeseteventpayload) | events |
+| [ChangeSetEvent](#changesetevent) | events |
+| [ArtifactEventPayload](#artifacteventpayload) | events |
+| [ArtifactEvent](#artifactevent) | events |
+| [JobEventPayload](#jobeventpayload) | events |
+| [JobEvent](#jobevent) | events |
+| [ProcessStatusEventPayload](#processstatuseventpayload) | events |
+| [ProcessStatusEvent](#processstatusevent) | events |
+| [ProcessOutputEventPayload](#processoutputeventpayload) | events |
+| [ProcessOutputEvent](#processoutputevent) | events |
+| [McpStatusEventPayload](#mcpstatuseventpayload) | events |
+| [McpStatusEvent](#mcpstatusevent) | events |
+| [ConfigurationEventPayload](#configurationeventpayload) | events |
+| [ConfigurationEvent](#configurationevent) | events |
+| [ServerEvent](#serverevent) | events |
+| [ModelDiscover](#modeldiscover) | configuration |
+| [PhaseSummary](#phasesummary) | runtime |
+| [WorkspaceImportJobResult](#workspaceimportjobresult) | jobs |
+| [WorkspaceExportJobResult](#workspaceexportjobresult) | jobs |
+| [ForkJobResult](#forkjobresult) | jobs |
+| [ExportJobResult](#exportjobresult) | jobs |
+| [ShareJobResult](#sharejobresult) | jobs |
+| [InstallationJobResult](#installationjobresult) | jobs |
+| [GitJobResult](#gitjobresult) | jobs |
+| [ApplyJobResult](#applyjobresult) | jobs |
+| [MemoryExtractionJobResult](#memoryextractionjobresult) | jobs |
+| [IndexRebuildJobResult](#indexrebuildjobresult) | jobs |
+| [ProviderTestJobResult](#providertestjobresult) | jobs |
+| [ModelDiscoveryJobResult](#modeldiscoveryjobresult) | jobs |
+| [WorkflowConversionJobResult](#workflowconversionjobresult) | jobs |
+| [JobResult](#jobresult) | jobs |
+
+### `Id`
+
+Opaque identifier. Clients must not derive filesystem paths from it.
+
+string
+
+### `Cursor`
+
+Opaque cursor bound to the event epoch or pagination snapshot and query.
+
+string
+
+### `Digest`
+
+SHA-256 of canonical content.
+
+string
+
+```json
+"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+```
+
+### `JsonValue`
+
+Application-defined finite JSON value. Unknown tool fields are allowed only inside explicitly dynamic values.
+
+JSON
+
+### `JsonObject`
+
+Application-defined JSON object; not an escape from the enclosing request schema.
+
+object
+
+**动态字段值类型**: [JsonValue](api-models.md#jsonvalue)
+
+### `JsonSchemaDocument`
+
+Restricted JSON Schema 2020-12. Only local $ref is permitted; the service validates the allowed vocabulary.
+
+object
+
+**动态字段值类型**: [JsonValue](api-models.md#jsonvalue)
+
+```json
+{"type":"object","additionalProperties":false}
+```
+
+### `Scope`
+
+`user / workspace / session`
+
+### `Permission`
+
+`workspace_readonly / workspace_full / full`
+
+### `ExecutionMode`
+
+`trusted_local / isolated`
+
+### `ResourceSource`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `scope` | `builtin / legacy / user_common / user_zeek / workspace_common / workspace_zeek / plugin` | 是 | - |  |
+| `scope_id` | [Id](api-models.md#id) / null | 否 | - |  |
+| `path` | string / null | 否 | - |  |
+| `qualified_name` | string | 是 | - |  |
+| `writable` | boolean | 是 | - |  |
+| `digest` | [Digest](api-models.md#digest) / null | 否 | - |  |
+
+允许额外字段
+
+### `WriteScope`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `scope` | `user / workspace` | 是 | - |  |
+| `workspace_id` | [Id](api-models.md#id) / null | 否 | - |  |
+
+拒绝未声明字段
+
+**附加约束**
+
+```json
+{"allOf":[{"if":{"properties":{"scope":{"const":"workspace"}},"required":["scope"]},"then":{"required":["workspace_id"],"properties":{"workspace_id":{"$ref":"#/components/schemas/Id"}}}}]}
+```
+
+### `Diagnostic`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `code` | string | 是 | - |  |
+| `message` | string | 是 | - |  |
+| `path` | string / null | 否 | - |  |
+| `severity` | `error / warning / info` | 是 | - |  |
+| `details` | [JsonObject](api-models.md#jsonobject) | 否 | - |  |
+
+允许额外字段
+
+### `ErrorCode`
+
+`invalid_request / invalid_workflow / invalid_tool_group / node_type_not_supported / local_access_required / permission_denied / origin_rejected / host_rejected / resource_not_found / session_busy / approval_resolved / run_generation_conflict / merge_conflict / idempotency_conflict / event_cursor_expired / snapshot_expired / checkpoint_expired / preview_expired / version_conflict / version_required / capacity_exceeded / dependency_unavailable / system_keyring_unavailable / env_missing / model_capability_unsupported / credential_unavailable / unsupported_media_type / payload_too_large / range_not_satisfiable / operation_result_unknown / dependency_conflict / internal_error`
+
+### `ErrorResponse`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `error` | object | 是 | - |  |
+
+允许额外字段
+
+**`ErrorResponse.error`**
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `code` | [ErrorCode](api-models.md#errorcode) | 是 | - |  |
+| `message` | string | 是 | - |  |
+| `retryable` | boolean | 是 | - |  |
+| `request_id` | [Id](api-models.md#id) | 是 | - |  |
+| `details` | [JsonObject](api-models.md#jsonobject) | 否 | - |  |
+
+### `JobAccepted`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `job_id` | [Id](api-models.md#id) | 是 | - |  |
+| `status` | `queued / running / waiting_approval` | 是 | - |  |
+| `operation_id` | [Id](api-models.md#id) / null | 否 | - |  |
+| `links` | object | 是 | - |  |
+
+允许额外字段
+
+### `RunAccepted`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `turn_id` | [Id](api-models.md#id) | 是 | - |  |
+| `run_id` | [Id](api-models.md#id) | 是 | - |  |
+| `status` | [RunStatus](api-models.md#runstatus) | 是 | - |  |
+| `generation` | integer | 是 | - |  minimum=1 |
+| `version` | integer | 是 | - |  minimum=1 |
+| `links` | object | 是 | - |  |
+
+允许额外字段
+
+### `ArtifactRef`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `artifact_id` | [Id](api-models.md#id) | 是 | - |  |
+| `digest` | [Digest](api-models.md#digest) / null | 否 | - |  |
+| `media_type` | string | 否 | - |  |
+| `byte_length` | integer | 否 | - |  minimum=0 |
+
+允许额外字段
+
+### `ValidationResult`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `valid` | boolean | 是 | - |  |
+| `diagnostics` | array<[Diagnostic](api-models.md#diagnostic)> | 是 | - |  |
+| `compiled_graph_digest` | [Digest](api-models.md#digest) / null | 否 | - |  |
+| `capabilities` | [JsonObject](api-models.md#jsonobject) | 否 | - |  |
+
+允许额外字段
+
+### `CheckpointRef`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `thread_id` | [Id](api-models.md#id) | 是 | - |  |
+| `checkpoint_ns` | string | 是 | - |  |
+| `checkpoint_id` | [Id](api-models.md#id) | 是 | - |  |
+| `graph_version` | string | 是 | - |  |
+| `config_digest` | [Digest](api-models.md#digest) | 是 | - |  |
+
+拒绝未声明字段
+
+### `InputTextBlock`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `type` | `"text"` | 是 | - |  |
+| `text` | string | 是 | - |  minLength=1 |
+
+拒绝未声明字段
+
+### `InputImageBlock`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `type` | `"image"` | 是 | - |  |
+| `artifact_id` | [Id](api-models.md#id) | 是 | - |  |
+| `detail` | `auto / low / high` | 否 | "auto" |  |
+
+拒绝未声明字段
+
+### `InputBlock`
+
+**联合类型分支**: oneOf([InputTextBlock](api-models.md#inputtextblock), [InputImageBlock](api-models.md#inputimageblock))
+
+### `UserInput`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `content_blocks` | array<[InputBlock](api-models.md#inputblock)> | 是 | - |  minItems=1 |
+| `attachments` | array<[Id](api-models.md#id)> | 否 | [] |  |
+| `mentioned_agents` | array<string> | 否 | [] |  |
+
+拒绝未声明字段
+
+### `ContentBlock`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `type` | `text / image / reasoning / tool_call / tool_result / artifact` | 是 | - |  |
+| `block_id` | [Id](api-models.md#id) | 否 | - |  |
+| `text` | string / null | 否 | - |  |
+| `artifact_id` | [Id](api-models.md#id) / null | 否 | - |  |
+| `tool_call_id` | [Id](api-models.md#id) / null | 否 | - |  |
+| `tool_name` | string / null | 否 | - |  |
+| `data` | [JsonValue](api-models.md#jsonvalue) | 否 | - |  |
+
+允许额外字段
+
+### `FileSelection`
+
+**联合类型分支**: oneOf(object, object)
+
+**`FileSelection oneOf[1]`**
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `all` | `true` | 是 | - |  |
+
+**`FileSelection oneOf[2]`**
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `file_ids` | array<[Id](api-models.md#id)> | 是 | - |  minItems=1 |
+
+### `FormatSelection`
+
+`html / markdown / json`
+
+### `ExportOptions`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `format` | [FormatSelection](api-models.md#formatselection) | 是 | - |  |
+| `include_subagent_details` | boolean | 否 | false |  |
+| `include_artifacts` | boolean | 否 | false |  |
+| `include_images` | boolean | 否 | false |  |
+
+拒绝未声明字段
+
+### `SourceReference`
+
+**联合类型分支**: oneOf(object, object, object)
+
+**`SourceReference oneOf[1]`**
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `kind` | `"local"` | 是 | - |  |
+| `path` | string | 是 | - |  minLength=1 |
+
+**`SourceReference oneOf[2]`**
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `kind` | `"git"` | 是 | - |  |
+| `url` | string (uri) | 是 | - |  |
+| `ref` | string / null | 否 | - |  |
+
+**`SourceReference oneOf[3]`**
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `kind` | `"artifact"` | 是 | - |  |
+| `artifact_id` | [Id](api-models.md#id) | 是 | - |  |
+
+### `ExecutionContext`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `mode` | [ExecutionMode](api-models.md#executionmode) | 是 | - |  |
+| `environment_id` | [Id](api-models.md#id) / null | 否 | - |  |
+| `working_copy_id` | [Id](api-models.md#id) / null | 否 | - |  |
+| `trusted_host_mcp` | boolean | 否 | false |  |
+
+允许额外字段
+
+### `Usage`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `input_tokens` | integer / null | 否 | - |  |
+| `output_tokens` | integer / null | 否 | - |  |
+| `total_tokens` | integer / null | 否 | - |  |
+| `cost_amount` | number / null | 否 | - |  |
+| `currency` | string / null | 否 | - |  |
+| `estimated` | boolean | 是 | - |  |
+| `source` | `provider / local_estimate / unavailable` | 是 | - |  |
+
+允许额外字段
+
+### `RunStatus`
+
+`queued / running / waiting_approval / waiting_input / paused / cancelling / cancelled / failed / succeeded / recovery_required`
+
+### `JobStatus`
+
+`queued / running / waiting_approval / succeeded / failed / cancelled / recovery_required`
+
+### `Limits`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `subagents_per_run` | integer | 否 | 5 |  minimum=1 |
+| `concurrent_model_requests` | integer | 否 | 10 |  minimum=1 |
+| `tool_timeout_seconds` | integer | 否 | 120 |  minimum=1 |
+| `run_active_seconds` | integer | 否 | 3600 |  minimum=1 |
+| `event_retention_days` | integer | 否 | 7 |  minimum=1 |
+| `checkpoints_per_thread` | integer | 否 | 100 |  minimum=1 |
+| `upgrade_backups` | integer | 否 | 5 |  minimum=1 |
+| `token_budget` | integer / null | 否 | - |  |
+| `cost_budget` | number / null | 否 | - |  |
+
+拒绝未声明字段
+
+### `SearchSettings`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `provider` | `tavily / brave` | 否 | "tavily" |  |
+| `credential_ref` | [Id](api-models.md#id) / null | 否 | - |  |
+| `enabled` | boolean | 否 | true |  |
+
+拒绝未声明字段
+
+### `MemorySettings`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `automatic_extraction` | boolean | 否 | false |  |
+| `extraction_model_ref` | string / null | 否 | - |  |
+| `top_k` | integer | 否 | 5 |  minimum=1 |
+
+拒绝未声明字段
+
+### `ServiceSettings`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `id` | string | 是 | - | Opaque resource identifier. minLength=1 |
+| `version` | integer | 是 | - |  minimum=1 |
+| `created_at` | string (date-time) | 是 | - |  |
+| `updated_at` | string (date-time) | 是 | - |  |
+| `limits` | [Limits](api-models.md#limits) | 是 | - |  |
+| `search` | [SearchSettings](api-models.md#searchsettings) | 是 | - |  |
+| `memory` | [MemorySettings](api-models.md#memorysettings) | 是 | - |  |
+| `allowed_origins` | array<string (uri)> | 是 | - |  |
+| `diagnostics` | array<[Diagnostic](api-models.md#diagnostic)> | 否 | - |  |
+
+允许额外字段
+
+### `SettingsPatch`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `limits` | [Limits](api-models.md#limits) | 否 | - |  |
+| `search` | [SearchSettings](api-models.md#searchsettings) | 否 | - |  |
+| `memory` | [MemorySettings](api-models.md#memorysettings) | 否 | - |  |
+| `allowed_origins` | array<string (uri)> | 否 | - |  |
+
+拒绝未声明字段
+
+```json
+{"limits":{"tool_timeout_seconds":120}}
+```
+
+### `Health`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `status` | `ok / degraded / unavailable` | 是 | - |  |
+| `service_version` | string | 是 | - |  |
+| `storage` | `ready / unavailable` | 是 | - |  |
+| `diagnostics` | array<[Diagnostic](api-models.md#diagnostic)> | 是 | - |  |
+
+允许额外字段
+
+### `Capabilities`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `api_version` | `"v1"` | 是 | - |  |
+| `openapi_version` | `"3.1.0"` | 否 | - |  |
+| `workflow_node_types` | array<`agent / branch / approval / mcp_tool / subgraph`> | 是 | - |  |
+| `execution_backends` | array<[ExecutionMode](api-models.md#executionmode)> | 是 | - |  |
+| `pty` | `false` | 是 | - |  |
+| `client_authentication` | `"none"` | 是 | - |  |
+| `limits` | [Limits](api-models.md#limits) | 是 | - |  |
+| `diagnostics` | array<[Diagnostic](api-models.md#diagnostic)> | 否 | - |  |
+
+允许额外字段
+
+### `Workspace`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `id` | string | 是 | - | Opaque resource identifier. minLength=1 |
+| `version` | integer | 是 | - |  minimum=1 |
+| `created_at` | string (date-time) | 是 | - |  |
+| `updated_at` | string (date-time) | 是 | - |  |
+| `root_path` | string | 是 | - |  |
+| `name` | string | 是 | - |  |
+| `vcs_kind` | `git / none` | 是 | - |  |
+| `configuration_version` | integer | 是 | - |  minimum=1 |
+| `execution_backends` | array<[ExecutionMode](api-models.md#executionmode)> | 否 | - |  |
+| `diagnostics` | array<[Diagnostic](api-models.md#diagnostic)> | 否 | - |  |
+
+允许额外字段
+
+### `WorkspaceCreate`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `root_path` | string | 是 | - |  minLength=1 |
+| `name` | string | 否 | - |  minLength=1 |
+
+拒绝未声明字段
+
+### `WorkspacePatch`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `name` | string | 是 | - |  minLength=1 |
+
+拒绝未声明字段
+
+### `EffectiveConfiguration`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `version` | integer | 是 | - |  minimum=1 |
+| `config_digest` | [Digest](api-models.md#digest) | 是 | - |  |
+| `effective` | [JsonObject](api-models.md#jsonobject) | 是 | - |  |
+| `source_layers` | array<[ResourceSource](api-models.md#resourcesource)> | 是 | - |  |
+| `diagnostics` | array<[Diagnostic](api-models.md#diagnostic)> | 是 | - |  |
+
+允许额外字段
+
+### `WorkspaceConfigurationPatch`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `default_agent` | string | 否 | - |  |
+| `model_ref` | string / null | 否 | - |  |
+| `execution_mode` | [ExecutionMode](api-models.md#executionmode) | 否 | - |  |
+| `memory` | [MemorySettings](api-models.md#memorysettings) | 否 | - |  |
+| `search` | [SearchSettings](api-models.md#searchsettings) | 否 | - |  |
+
+拒绝未声明字段
+
+### `WorkspaceImport`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `source_ref` | [SourceReference](api-models.md#sourcereference) | 是 | - |  |
+| `selection` | array<`configuration / sessions / memories / workflows / skills / agents`> | 是 | - |  minItems=1 |
+| `conflict_policy` | `reject / rename` | 否 | "reject" |  |
+
+拒绝未声明字段
+
+### `WorkspaceExport`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `selection` | array<`configuration / sessions / memories / workflows / skills / agents`> | 是 | - |  minItems=1 |
+
+拒绝未声明字段
+
+### `Session`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `id` | string | 是 | - | Opaque resource identifier. minLength=1 |
+| `version` | integer | 是 | - |  minimum=1 |
+| `created_at` | string (date-time) | 是 | - |  |
+| `updated_at` | string (date-time) | 是 | - |  |
+| `workspace_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `title` | string | 是 | - |  |
+| `mode` | string | 是 | "build" | Main agent name. |
+| `model_ref` | string / null | 否 | - |  |
+| `execution_mode` | [ExecutionMode](api-models.md#executionmode) | 是 | - |  |
+| `parent_session_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `working_copy_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `active_run_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `archived` | boolean | 是 | - |  |
+| `context_epoch` | integer | 是 | - |  minimum=0 |
+
+允许额外字段
+
+### `SessionCreate`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `workspace_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `title` | string | 否 | "New session" |  |
+| `mode` | string | 否 | "build" |  |
+| `model_ref` | string / null | 否 | - |  |
+| `execution_mode` | [ExecutionMode](api-models.md#executionmode) | 是 | - |  |
+
+拒绝未声明字段
+
+### `SessionPatch`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `title` | string | 否 | - |  |
+| `mode` | string | 否 | - |  |
+| `model_ref` | string / null | 否 | - |  |
+| `archived` | boolean | 否 | - |  |
+
+拒绝未声明字段
+
+### `SessionTree`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `root_session_id` | [Id](api-models.md#id) | 是 | - |  |
+| `sessions` | array<[Session](api-models.md#session)> | 是 | - |  |
+| `snapshot_cursor` | [Cursor](api-models.md#cursor) | 是 | - |  |
+
+允许额外字段
+
+### `Message`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `id` | string | 是 | - | Opaque resource identifier. minLength=1 |
+| `version` | integer | 是 | - |  minimum=1 |
+| `created_at` | string (date-time) | 是 | - |  |
+| `updated_at` | string (date-time) | 是 | - |  |
+| `session_id` | [Id](api-models.md#id) | 是 | - |  |
+| `turn_id` | [Id](api-models.md#id) / null | 否 | - |  |
+| `invocation_id` | [Id](api-models.md#id) / null | 否 | - |  |
+| `attempt_id` | [Id](api-models.md#id) / null | 否 | - |  |
+| `role` | `user / assistant / tool / system` | 是 | - |  |
+| `agent_name` | string / null | 否 | - |  |
+| `content_blocks` | array<[ContentBlock](api-models.md#contentblock)> | 是 | - |  |
+| `status` | `streaming / completed / failed / superseded` | 是 | - |  |
+| `source_ids` | array<[Id](api-models.md#id)> | 否 | - |  |
+| `content_digest` | [Digest](api-models.md#digest) | 是 | - |  |
+
+允许额外字段
+
+### `MessageHit`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `message` | [Message](api-models.md#message) | 是 | - |  |
+| `snippet` | string | 是 | - |  |
+| `score` | number / null | 否 | - |  |
+
+允许额外字段
+
+### `Turn`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `id` | string | 是 | - | Opaque resource identifier. minLength=1 |
+| `version` | integer | 是 | - |  minimum=1 |
+| `created_at` | string (date-time) | 是 | - |  |
+| `updated_at` | string (date-time) | 是 | - |  |
+| `session_id` | [Id](api-models.md#id) | 是 | - |  |
+| `ordinal` | integer | 是 | - |  minimum=1 |
+| `status` | `queued / active / completed / failed / cancelled` | 是 | - |  |
+| `input` | [UserInput](api-models.md#userinput) | 是 | - |  |
+| `effective_run_id` | [Id](api-models.md#id) / null | 是 | - |  |
+
+允许额外字段
+
+### `TurnCreate`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `input` | [UserInput](api-models.md#userinput) | 是 | - |  |
+| `mode` | string | 否 | - |  |
+| `model_ref` | string / null | 否 | - |  |
+| `busy_action` | `reject / queue` | 否 | "queue" |  |
+
+拒绝未声明字段
+
+```json
+{"input":{"content_blocks":[{"type":"text","text":"Review this module."}],"mentioned_agents":["code-reviewer"]},"mode":"plan","busy_action":"queue"}
+```
+
+### `TurnRetry`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `retry_of_run_id` | [Id](api-models.md#id) | 是 | - |  |
+| `mode` | string | 否 | - |  |
+| `model_ref` | string / null | 否 | - |  |
+
+拒绝未声明字段
+
+### `Run`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `id` | string | 是 | - | Opaque resource identifier. minLength=1 |
+| `version` | integer | 是 | - |  minimum=1 |
+| `created_at` | string (date-time) | 是 | - |  |
+| `updated_at` | string (date-time) | 是 | - |  |
+| `turn_id` | [Id](api-models.md#id) | 是 | - |  |
+| `session_id` | [Id](api-models.md#id) | 是 | - |  |
+| `status` | [RunStatus](api-models.md#runstatus) | 是 | - |  |
+| `generation` | integer | 是 | - |  minimum=1 |
+| `thread_id` | [Id](api-models.md#id) | 是 | - |  |
+| `workflow_version_id` | [Id](api-models.md#id) / null | 否 | - |  |
+| `config_digest` | [Digest](api-models.md#digest) | 是 | - |  |
+| `graph_version` | string | 是 | - |  |
+| `elapsed_ms` | integer | 是 | - |  minimum=0 |
+| `checkpoint_ref` | [CheckpointRef](api-models.md#checkpointref) / null | 否 | - |  |
+| `checkpoint_sync` | `unverified / confirmed / mismatch` | 是 | - |  |
+| `pending_input_ids` | array<[Id](api-models.md#id)> | 是 | - |  |
+| `pending_approval_ids` | array<[Id](api-models.md#id)> | 是 | - |  |
+| `usage` | [Usage](api-models.md#usage) | 是 | - |  |
+| `origin_run_id` | [Id](api-models.md#id) / null | 否 | - |  |
+| `retry_of_run_id` | [Id](api-models.md#id) / null | 否 | - |  |
+| `phases` | array<[PhaseSummary](api-models.md#phasesummary)> | 是 | - |  |
+
+允许额外字段
+
+### `Invocation`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `id` | string | 是 | - | Opaque resource identifier. minLength=1 |
+| `version` | integer | 是 | - |  minimum=1 |
+| `created_at` | string (date-time) | 是 | - |  |
+| `updated_at` | string (date-time) | 是 | - |  |
+| `run_id` | [Id](api-models.md#id) | 是 | - |  |
+| `parent_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `kind` | `main_agent / subagent / workflow` | 是 | - |  |
+| `agent_ref` | string / null | 否 | - |  |
+| `depth` | integer | 是 | - |  minimum=0 |
+| `generation` | integer | 是 | - |  minimum=1 |
+| `status` | [RunStatus](api-models.md#runstatus) | 是 | - |  |
+| `model_ref` | string / null | 否 | - |  |
+| `summary` | string / null | 否 | - |  |
+| `artifact_ids` | array<[Id](api-models.md#id)> | 否 | - |  |
+| `usage` | [Usage](api-models.md#usage) | 是 | - |  |
+| `debug_capabilities` | array<`events / context / state / node_breakpoints`> | 是 | - |  |
+
+允许额外字段
+
+### `Attempt`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `id` | string | 是 | - | Opaque resource identifier. minLength=1 |
+| `version` | integer | 是 | - |  minimum=1 |
+| `created_at` | string (date-time) | 是 | - |  |
+| `updated_at` | string (date-time) | 是 | - |  |
+| `run_id` | [Id](api-models.md#id) | 是 | - |  |
+| `invocation_id` | [Id](api-models.md#id) / null | 否 | - |  |
+| `parent_attempt_id` | [Id](api-models.md#id) / null | 否 | - |  |
+| `kind` | `graph / model / tool` | 是 | - |  |
+| `attempt_number` | integer | 是 | - |  minimum=1 |
+| `status` | `running / succeeded / failed / cancelled` | 是 | - |  |
+| `error` | [Diagnostic](api-models.md#diagnostic) / null | 否 | - |  |
+
+允许额外字段
+
+### `RunInput`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `id` | string | 是 | - | Opaque resource identifier. minLength=1 |
+| `version` | integer | 是 | - |  minimum=1 |
+| `created_at` | string (date-time) | 是 | - |  |
+| `updated_at` | string (date-time) | 是 | - |  |
+| `run_id` | [Id](api-models.md#id) | 是 | - |  |
+| `kind` | `steer / answer` | 是 | - |  |
+| `status` | `pending / applied / rejected / superseded` | 是 | - |  |
+| `expected_generation` | integer | 是 | - |  minimum=1 |
+| `applied_generation` | integer / null | 是 | - |  |
+| `input` | [UserInput](api-models.md#userinput) | 是 | - |  |
+| `question_id` | [Id](api-models.md#id) / null | 否 | - |  |
+
+允许额外字段
+
+### `RunInputCreate`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `kind` | `steer / answer` | 是 | - |  |
+| `input` | [UserInput](api-models.md#userinput) | 是 | - |  |
+| `expected_generation` | integer | 是 | - |  minimum=1 |
+| `question_id` | [Id](api-models.md#id) | 否 | - |  |
+
+拒绝未声明字段
+
+**附加约束**
+
+```json
+{"allOf":[{"if":{"properties":{"kind":{"const":"answer"}},"required":["kind"]},"then":{"required":["question_id"]}}]}
+```
+
+### `RunCancel`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `expected_version` | integer | 是 | - |  minimum=1 |
+| `expected_generation` | integer | 是 | - |  minimum=1 |
+| `reason` | string | 否 | - |  |
+
+拒绝未声明字段
+
+### `ResumePreviewCreate`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `checkpoint_ref` | [CheckpointRef](api-models.md#checkpointref) | 是 | - |  |
+| `expected_generation` | integer | 是 | - |  minimum=1 |
+
+拒绝未声明字段
+
+### `ResumePreview`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `id` | string | 是 | - | Opaque resource identifier. minLength=1 |
+| `version` | integer | 是 | - |  minimum=1 |
+| `created_at` | string (date-time) | 是 | - |  |
+| `updated_at` | string (date-time) | 是 | - |  |
+| `preview_id` | [Id](api-models.md#id) | 是 | - |  |
+| `checkpoint_ref` | [CheckpointRef](api-models.md#checkpointref) | 是 | - |  |
+| `impact_digest` | [Digest](api-models.md#digest) | 是 | - |  |
+| `side_effects` | array<[Operation](api-models.md#operation)> | 是 | - |  |
+| `file_differences` | array<[ChangeFile](api-models.md#changefile)> | 是 | - |  |
+| `expires_at` | string (date-time) | 是 | - |  |
+
+允许额外字段
+
+### `RunResume`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `expected_version` | integer | 是 | - |  minimum=1 |
+| `expected_generation` | integer | 是 | - |  minimum=1 |
+| `action` | `continue / replay` | 是 | - |  |
+| `checkpoint_ref` | [CheckpointRef](api-models.md#checkpointref) | 是 | - |  |
+| `resume_values` | [JsonObject](api-models.md#jsonobject) | 否 | - |  |
+| `preview_id` | [Id](api-models.md#id) | 否 | - |  |
+| `impact_digest` | [Digest](api-models.md#digest) | 否 | - |  |
+
+拒绝未声明字段
+
+**附加约束**
+
+```json
+{"allOf":[{"if":{"properties":{"action":{"const":"replay"}},"required":["action"]},"then":{"required":["preview_id","impact_digest"]}}]}
+```
+
+### `Checkpoint`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `checkpoint_ref` | [CheckpointRef](api-models.md#checkpointref) | 是 | - |  |
+| `recoverable` | boolean | 是 | - |  |
+| `reason` | string / null | 否 | - |  |
+| `superstep` | integer | 是 | - |  minimum=0 |
+| `protected_by` | array<[Id](api-models.md#id)> | 是 | - |  |
+
+允许额外字段
+
+### `ForkPreviewCreate`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `message_id` | [Id](api-models.md#id) | 是 | - |  |
+| `expected_message_version` | integer | 是 | - |  minimum=1 |
+
+拒绝未声明字段
+
+### `ForkPreview`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `id` | string | 是 | - | Opaque resource identifier. minLength=1 |
+| `version` | integer | 是 | - |  minimum=1 |
+| `created_at` | string (date-time) | 是 | - |  |
+| `updated_at` | string (date-time) | 是 | - |  |
+| `preview_id` | [Id](api-models.md#id) | 是 | - |  |
+| `history_prefix_hash` | [Digest](api-models.md#digest) | 是 | - |  |
+| `requested_message_id` | [Id](api-models.md#id) | 是 | - |  |
+| `projection_boundary` | [Id](api-models.md#id) | 是 | - |  |
+| `omitted_open_group_ids` | array<[Id](api-models.md#id)> | 是 | - |  |
+| `file_snapshot_ref` | [Id](api-models.md#id) / null | 是 | - |  |
+| `available_snapshot_ids` | array<[Id](api-models.md#id)> | 是 | - |  |
+| `diagnostics` | array<[Diagnostic](api-models.md#diagnostic)> | 是 | - |  |
+| `expires_at` | string (date-time) | 是 | - |  |
+
+允许额外字段
+
+### `ForkCreate`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `preview_id` | [Id](api-models.md#id) | 是 | - |  |
+| `history_prefix_hash` | [Digest](api-models.md#digest) | 是 | - |  |
+| `file_snapshot_ref` | [Id](api-models.md#id) | 是 | - |  |
+| `title` | string | 否 | - |  |
+
+拒绝未声明字段
+
+### `Job`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `id` | string | 是 | - | Opaque resource identifier. minLength=1 |
+| `version` | integer | 是 | - |  minimum=1 |
+| `created_at` | string (date-time) | 是 | - |  |
+| `updated_at` | string (date-time) | 是 | - |  |
+| `kind` | `workspace_import / workspace_export / fork / export / share / installation / git / apply / memory_extraction / index_rebuild / provider_test / model_discovery / workflow_conversion` | 是 | - |  |
+| `status` | [JobStatus](api-models.md#jobstatus) | 是 | - |  |
+| `run_id` | [Id](api-models.md#id) / null | 否 | - |  |
+| `attempts` | integer | 是 | - |  minimum=0 |
+| `result` | [JobResult](api-models.md#jobresult) / null | 是 | - |  |
+| `artifact_ids` | array<[Id](api-models.md#id)> | 是 | - |  |
+| `approval_ids` | array<[Id](api-models.md#id)> | 是 | - |  |
+| `diagnostics` | array<[Diagnostic](api-models.md#diagnostic)> | 是 | - |  |
+
+允许额外字段
+
+**附加约束**
+
+```json
+{"allOf":[{"if":{"properties":{"status":{"const":"succeeded"}},"required":["status"]},"then":{"properties":{"result":{"$ref":"#/components/schemas/JobResult"}}}},{"if":{"properties":{"kind":{"const":"workspace_import"}},"required":["kind"]},"then":{"properties":{"result":{"anyOf":[{"$ref":"#/components/schemas/WorkspaceImportJobResult"},{"type":"null"}]}}}},{"if":{"properties":{"kind":{"const":"workspace_export"}},"required":["kind"]},"then":{"properties":{"result":{"anyOf":[{"$ref":"#/components/schemas/WorkspaceExportJobResult"},{"type":"null"}]}}}},{"if":{"properties":{"kind":{"const":"fork"}},"required":["kind"]},"then":{"properties":{"result":{"anyOf":[{"$ref":"#/components/schemas/ForkJobResult"},{"type":"null"}]}}}},{"if":{"properties":{"kind":{"const":"export"}},"required":["kind"]},"then":{"properties":{"result":{"anyOf":[{"$ref":"#/components/schemas/ExportJobResult"},{"type":"null"}]}}}},{"if":{"properties":{"kind":{"const":"share"}},"required":["kind"]},"then":{"properties":{"result":{"anyOf":[{"$ref":"#/components/schemas/ShareJobResult"},{"type":"null"}]}}}},{"if":{"properties":{"kind":{"const":"installation"}},"required":["kind"]},"then":{"properties":{"result":{"anyOf":[{"$ref":"#/components/schemas/InstallationJobResult"},{"type":"null"}]}}}},{"if":{"properties":{"kind":{"const":"git"}},"required":["kind"]},"then":{"properties":{"result":{"anyOf":[{"$ref":"#/components/schemas/GitJobResult"},{"type":"null"}]}}}},{"if":{"properties":{"kind":{"const":"apply"}},"required":["kind"]},"then":{"properties":{"result":{"anyOf":[{"$ref":"#/components/schemas/ApplyJobResult"},{"type":"null"}]}}}},{"if":{"properties":{"kind":{"const":"memory_extraction"}},"required":["kind"]},"then":{"properties":{"result":{"anyOf":[{"$ref":"#/components/schemas/MemoryExtractionJobResult"},{"type":"null"}]}}}},{"if":{"properties":{"kind":{"const":"index_rebuild"}},"required":["kind"]},"then":{"properties":{"result":{"anyOf":[{"$ref":"#/components/schemas/IndexRebuildJobResult"},{"type":"null"}]}}}},{"if":{"properties":{"kind":{"const":"provider_test"}},"required":["kind"]},"then":{"properties":{"result":{"anyOf":[{"$ref":"#/components/schemas/ProviderTestJobResult"},{"type":"null"}]}}}},{"if":{"properties":{"kind":{"const":"model_discovery"}},"required":["kind"]},"then":{"properties":{"result":{"anyOf":[{"$ref":"#/components/schemas/ModelDiscoveryJobResult"},{"type":"null"}]}}}},{"if":{"properties":{"kind":{"const":"workflow_conversion"}},"required":["kind"]},"then":{"properties":{"result":{"anyOf":[{"$ref":"#/components/schemas/WorkflowConversionJobResult"},{"type":"null"}]}}}}]}
+```
+
+### `Artifact`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `id` | string | 是 | - | Opaque resource identifier. minLength=1 |
+| `version` | integer | 是 | - |  minimum=1 |
+| `created_at` | string (date-time) | 是 | - |  |
+| `updated_at` | string (date-time) | 是 | - |  |
+| `digest` | [Digest](api-models.md#digest) | 是 | - |  |
+| `media_type` | string | 是 | - |  |
+| `byte_length` | integer | 是 | - |  minimum=0 |
+| `filename` | string / null | 否 | - |  |
+| `status` | `preparing / ready / unavailable` | 是 | - |  |
+| `content_url` | string (uri-reference) | 是 | - |  |
+| `origin` | [JsonObject](api-models.md#jsonobject) | 是 | - |  |
+
+允许额外字段
+
+### `ArtifactUpload`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `file` | string (binary) | 是 | - |  |
+| `purpose` | `message / import / evidence` | 否 | "message" |  |
+| `session_id` | [Id](api-models.md#id) | 否 | - |  |
+| `filename` | string | 否 | - |  |
+
+拒绝未声明字段
+
+### `SharePreview`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `id` | string | 是 | - | Opaque resource identifier. minLength=1 |
+| `version` | integer | 是 | - |  minimum=1 |
+| `created_at` | string (date-time) | 是 | - |  |
+| `updated_at` | string (date-time) | 是 | - |  |
+| `preview_id` | [Id](api-models.md#id) | 是 | - |  |
+| `visibility` | `public / secret` | 是 | "public" |  |
+| `content_digest` | [Digest](api-models.md#digest) | 是 | - |  |
+| `files` | array<object> | 是 | - |  |
+| `excluded_artifact_ids` | array<[Id](api-models.md#id)> | 是 | - |  |
+| `expires_at` | string (date-time) | 是 | - |  |
+
+允许额外字段
+
+**`SharePreview.files[]`**
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `name` | string | 是 | - |  |
+| `content` | string | 是 | - |  |
+
+### `SharePreviewCreate`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `visibility` | `public / secret` | 否 | "public" |  |
+| `description` | string | 否 | - |  |
+| `options` | [ExportOptions](api-models.md#exportoptions) | 是 | - |  |
+
+拒绝未声明字段
+
+### `ShareCreate`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `preview_id` | [Id](api-models.md#id) | 是 | - |  |
+| `content_digest` | [Digest](api-models.md#digest) | 是 | - |  |
+| `visibility` | `public / secret` | 否 | "public" |  |
+| `credential_ref` | [Id](api-models.md#id) | 是 | - |  |
+
+拒绝未声明字段
+
+### `RunSnapshot`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `snapshot_version` | integer | 是 | - |  minimum=1 |
+| `snapshot_cursor` | [Cursor](api-models.md#cursor) | 是 | - |  |
+| `run` | [Run](api-models.md#run) | 是 | - |  |
+| `messages` | array<[Message](api-models.md#message)> | 是 | - |  |
+| `approvals` | array<[Approval](api-models.md#approval)> | 是 | - |  |
+| `invocations` | array<[Invocation](api-models.md#invocation)> | 是 | - |  |
+| `checkpoint_sync` | `unverified / confirmed / mismatch` | 是 | - |  |
+| `page_links` | object | 是 | - |  |
+
+允许额外字段
+
+### `WorkspacePage`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `items` | array<[Workspace](api-models.md#workspace)> | 是 | - |  |
+| `next_cursor` | [Cursor](api-models.md#cursor) / null | 是 | - |  |
+| `snapshot_cursor` | [Cursor](api-models.md#cursor) | 是 | - |  |
+
+允许额外字段
+
+### `SessionPage`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `items` | array<[Session](api-models.md#session)> | 是 | - |  |
+| `next_cursor` | [Cursor](api-models.md#cursor) / null | 是 | - |  |
+| `snapshot_cursor` | [Cursor](api-models.md#cursor) | 是 | - |  |
+
+允许额外字段
+
+### `MessagePage`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `items` | array<[Message](api-models.md#message)> | 是 | - |  |
+| `next_cursor` | [Cursor](api-models.md#cursor) / null | 是 | - |  |
+| `snapshot_cursor` | [Cursor](api-models.md#cursor) | 是 | - |  |
+
+允许额外字段
+
+### `MessageHitPage`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `items` | array<[MessageHit](api-models.md#messagehit)> | 是 | - |  |
+| `next_cursor` | [Cursor](api-models.md#cursor) / null | 是 | - |  |
+| `snapshot_cursor` | [Cursor](api-models.md#cursor) | 是 | - |  |
+
+允许额外字段
+
+### `TurnPage`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `items` | array<[Turn](api-models.md#turn)> | 是 | - |  |
+| `next_cursor` | [Cursor](api-models.md#cursor) / null | 是 | - |  |
+| `snapshot_cursor` | [Cursor](api-models.md#cursor) | 是 | - |  |
+
+允许额外字段
+
+### `RunPage`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `items` | array<[Run](api-models.md#run)> | 是 | - |  |
+| `next_cursor` | [Cursor](api-models.md#cursor) / null | 是 | - |  |
+| `snapshot_cursor` | [Cursor](api-models.md#cursor) | 是 | - |  |
+
+允许额外字段
+
+### `AttemptPage`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `items` | array<[Attempt](api-models.md#attempt)> | 是 | - |  |
+| `next_cursor` | [Cursor](api-models.md#cursor) / null | 是 | - |  |
+| `snapshot_cursor` | [Cursor](api-models.md#cursor) | 是 | - |  |
+
+允许额外字段
+
+### `InvocationPage`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `items` | array<[Invocation](api-models.md#invocation)> | 是 | - |  |
+| `next_cursor` | [Cursor](api-models.md#cursor) / null | 是 | - |  |
+| `snapshot_cursor` | [Cursor](api-models.md#cursor) | 是 | - |  |
+
+允许额外字段
+
+### `CheckpointPage`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `items` | array<[Checkpoint](api-models.md#checkpoint)> | 是 | - |  |
+| `next_cursor` | [Cursor](api-models.md#cursor) / null | 是 | - |  |
+| `snapshot_cursor` | [Cursor](api-models.md#cursor) | 是 | - |  |
+
+允许额外字段
+
+### `ArtifactPage`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `items` | array<[Artifact](api-models.md#artifact)> | 是 | - |  |
+| `next_cursor` | [Cursor](api-models.md#cursor) / null | 是 | - |  |
+| `snapshot_cursor` | [Cursor](api-models.md#cursor) | 是 | - |  |
+
+允许额外字段
+
+### `JobPage`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `items` | array<[Job](api-models.md#job)> | 是 | - |  |
+| `next_cursor` | [Cursor](api-models.md#cursor) / null | 是 | - |  |
+| `snapshot_cursor` | [Cursor](api-models.md#cursor) | 是 | - |  |
+
+允许额外字段
+
+### `Operation`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `id` | string | 是 | - | Opaque resource identifier. minLength=1 |
+| `version` | integer | 是 | - |  minimum=1 |
+| `created_at` | string (date-time) | 是 | - |  |
+| `updated_at` | string (date-time) | 是 | - |  |
+| `run_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `job_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `invocation_id` | [Id](api-models.md#id) / null | 否 | - |  |
+| `generation` | integer / null | 否 | - |  |
+| `action_digest` | [Digest](api-models.md#digest) | 是 | - |  |
+| `normalized_action` | [JsonObject](api-models.md#jsonobject) | 是 | - |  |
+| `target` | [JsonObject](api-models.md#jsonobject) | 是 | - |  |
+| `execution_context` | [ExecutionContext](api-models.md#executioncontext) | 是 | - |  |
+| `status` | `not_started / running / succeeded / failed / unknown` | 是 | - |  |
+| `result` | [JsonValue](api-models.md#jsonvalue) | 否 | - |  |
+
+允许额外字段
+
+**附加约束**
+
+```json
+{"oneOf":[{"properties":{"run_id":{"$ref":"#/components/schemas/Id"},"job_id":{"type":"null"}}},{"properties":{"run_id":{"type":"null"},"job_id":{"$ref":"#/components/schemas/Id"}}}]}
+```
+
+**`Operation oneOf[1]`**
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `run_id` | [Id](api-models.md#id) | 否 | - |  |
+| `job_id` | null | 否 | - |  |
+
+**`Operation oneOf[2]`**
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `run_id` | null | 否 | - |  |
+| `job_id` | [Id](api-models.md#id) | 否 | - |  |
+
+### `OperationResolution`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `expected_version` | integer | 是 | - |  minimum=1 |
+| `action_digest` | [Digest](api-models.md#digest) | 是 | - |  |
+| `outcome` | `confirmed_succeeded / confirmed_not_executed / abort` | 是 | - |  |
+| `evidence_artifact_ids` | array<[Id](api-models.md#id)> | 是 | - |  minItems=1 |
+| `result` | [JsonValue](api-models.md#jsonvalue) | 否 | - |  |
+| `note` | string | 是 | - |  minLength=1 |
+
+拒绝未声明字段
+
+### `Approval`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `id` | string | 是 | - | Opaque resource identifier. minLength=1 |
+| `version` | integer | 是 | - |  minimum=1 |
+| `created_at` | string (date-time) | 是 | - |  |
+| `updated_at` | string (date-time) | 是 | - |  |
+| `operation_id` | [Id](api-models.md#id) | 是 | - |  |
+| `run_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `job_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `generation` | integer / null | 否 | - |  |
+| `interrupt_ref` | string / null | 否 | - |  |
+| `request_version` | integer | 是 | - |  minimum=1 |
+| `action_digest` | [Digest](api-models.md#digest) | 是 | - |  |
+| `normalized_action` | [JsonObject](api-models.md#jsonobject) | 是 | - |  |
+| `target` | [JsonObject](api-models.md#jsonobject) | 是 | - |  |
+| `high_risk` | boolean | 是 | - |  |
+| `allowed_decisions` | array<`approve / reject / edit`> | 是 | - |  |
+| `allowed_grant_scopes` | array<`none / session / workspace / user`> | 是 | - |  |
+| `status` | `pending / approved / rejected / superseded / expired` | 是 | - |  |
+| `expires_at` | string (date-time) / null | 是 | - |  |
+
+允许额外字段
+
+**附加约束**
+
+```json
+{"oneOf":[{"properties":{"run_id":{"$ref":"#/components/schemas/Id"},"job_id":{"type":"null"}}},{"properties":{"run_id":{"type":"null"},"job_id":{"$ref":"#/components/schemas/Id"}}}]}
+```
+
+**`Approval oneOf[1]`**
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `run_id` | [Id](api-models.md#id) | 否 | - |  |
+| `job_id` | null | 否 | - |  |
+
+**`Approval oneOf[2]`**
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `run_id` | null | 否 | - |  |
+| `job_id` | [Id](api-models.md#id) | 否 | - |  |
+
+### `ApprovalDecision`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `expected_version` | integer | 是 | - |  minimum=1 |
+| `decision` | `approve / reject / edit` | 是 | - |  |
+| `action_digest` | [Digest](api-models.md#digest) | 是 | - |  |
+| `edited_args` | [JsonObject](api-models.md#jsonobject) / null | 否 | - |  |
+| `grant_scope` | `none / session / workspace / user` | 否 | "none" |  |
+
+拒绝未声明字段
+
+**附加约束**
+
+```json
+{"allOf":[{"if":{"properties":{"decision":{"const":"edit"}},"required":["decision"]},"then":{"required":["edited_args"],"properties":{"edited_args":{"$ref":"#/components/schemas/JsonObject"}}}},{"if":{"properties":{"decision":{"enum":["reject","edit"]}},"required":["decision"]},"then":{"properties":{"grant_scope":{"const":"none"}}}}]}
+```
+
+### `ApprovalDecisionResult`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `approval` | [Approval](api-models.md#approval) | 是 | - |  |
+| `grant_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `new_approval_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `resume_queued` | boolean | 是 | - |  |
+
+允许额外字段
+
+### `Grant`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `id` | string | 是 | - | Opaque resource identifier. minLength=1 |
+| `version` | integer | 是 | - |  minimum=1 |
+| `created_at` | string (date-time) | 是 | - |  |
+| `updated_at` | string (date-time) | 是 | - |  |
+| `scope` | [Scope](api-models.md#scope) | 是 | - |  |
+| `scope_id` | [Id](api-models.md#id) | 是 | - |  |
+| `fingerprint` | [Digest](api-models.md#digest) | 是 | - |  |
+| `target` | [JsonObject](api-models.md#jsonobject) | 是 | - |  |
+| `execution_context` | [ExecutionContext](api-models.md#executioncontext) | 是 | - |  |
+| `source_grant_id` | [Id](api-models.md#id) / null | 否 | - |  |
+| `revoked_at` | string (date-time) / null | 是 | - |  |
+| `expires_at` | string (date-time) / null | 是 | - |  |
+
+允许额外字段
+
+### `Process`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `id` | string | 是 | - | Opaque resource identifier. minLength=1 |
+| `version` | integer | 是 | - |  minimum=1 |
+| `created_at` | string (date-time) | 是 | - |  |
+| `updated_at` | string (date-time) | 是 | - |  |
+| `run_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `job_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `invocation_id` | [Id](api-models.md#id) / null | 否 | - |  |
+| `operation_id` | [Id](api-models.md#id) | 是 | - |  |
+| `generation` | integer / null | 是 | - |  |
+| `execution_context` | [ExecutionContext](api-models.md#executioncontext) | 是 | - |  |
+| `command_digest` | [Digest](api-models.md#digest) | 是 | - |  |
+| `status` | `starting / running / stopping / exited / failed / recovery_required` | 是 | - |  |
+| `started_at` | string (date-time) / null | 否 | - |  |
+| `finished_at` | string (date-time) / null | 否 | - |  |
+| `exit_code` | integer / null | 是 | - |  |
+| `termination_reason` | `completed / cancelled / timeout / budget / error / unknown` / null | 是 | - |  |
+| `stdout_artifact_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `stderr_artifact_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `output_cursor` | [Cursor](api-models.md#cursor) / null | 是 | - |  |
+
+允许额外字段
+
+### `ProcessStop`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `expected_version` | integer | 是 | - |  minimum=1 |
+| `expected_generation` | integer / null | 是 | - |  |
+| `reason` | string | 否 | - |  |
+
+拒绝未声明字段
+
+### `WorkingCopy`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `id` | string | 是 | - | Opaque resource identifier. minLength=1 |
+| `version` | integer | 是 | - |  minimum=1 |
+| `created_at` | string (date-time) | 是 | - |  |
+| `updated_at` | string (date-time) | 是 | - |  |
+| `workspace_id` | [Id](api-models.md#id) | 是 | - |  |
+| `session_id` | [Id](api-models.md#id) | 是 | - |  |
+| `root_path` | string | 是 | - |  |
+| `kind` | `worktree / snapshot` | 是 | - |  |
+| `base_snapshot_id` | [Id](api-models.md#id) | 是 | - |  |
+| `base_head` | string / null | 否 | - |  |
+| `status` | `preparing / ready / failed / unavailable` | 是 | - |  |
+
+允许额外字段
+
+### `ChangeFile`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `id` | [Id](api-models.md#id) | 是 | - |  |
+| `path` | string | 是 | - |  |
+| `old_path` | string / null | 是 | - |  |
+| `kind` | `add / modify / delete / rename / binary` | 是 | - |  |
+| `before_hash` | [Digest](api-models.md#digest) / null | 是 | - |  |
+| `after_hash` | [Digest](api-models.md#digest) / null | 是 | - |  |
+| `binary` | boolean | 是 | - |  |
+| `decision` | `pending / accepted / rejected` | 是 | - |  |
+| `diff_artifact_id` | [Id](api-models.md#id) / null | 否 | - |  |
+
+允许额外字段
+
+### `ChangeSet`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `id` | string | 是 | - | Opaque resource identifier. minLength=1 |
+| `version` | integer | 是 | - |  minimum=1 |
+| `created_at` | string (date-time) | 是 | - |  |
+| `updated_at` | string (date-time) | 是 | - |  |
+| `working_copy_id` | [Id](api-models.md#id) | 是 | - |  |
+| `base_snapshot_id` | [Id](api-models.md#id) | 是 | - |  |
+| `proposal_snapshot_id` | [Id](api-models.md#id) | 是 | - |  |
+| `digest` | [Digest](api-models.md#digest) | 是 | - |  |
+| `status` | `ready / reviewed / applying / applied / partially_applied / conflict / rejected / recovery_required` | 是 | - |  |
+| `file_count` | integer | 是 | - |  minimum=0 |
+
+允许额外字段
+
+### `ChangeSetCreate`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `base_snapshot_id` | [Id](api-models.md#id) | 否 | - |  |
+
+拒绝未声明字段
+
+### `ChangeSetDecision`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `expected_version` | integer | 是 | - |  minimum=1 |
+| `changeset_digest` | [Digest](api-models.md#digest) | 是 | - |  |
+| `decision` | `accept / reject` | 是 | - |  |
+| `selection` | [FileSelection](api-models.md#fileselection) | 是 | - |  |
+
+拒绝未声明字段
+
+### `ChangeSetApply`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `expected_version` | integer | 是 | - |  minimum=1 |
+| `changeset_digest` | [Digest](api-models.md#digest) | 是 | - |  |
+| `selection` | [FileSelection](api-models.md#fileselection) | 是 | - |  |
+| `expected_target_hashes` | object | 是 | - | Expected original content by file ID. Null means absent. |
+
+拒绝未声明字段
+
+### `GitOperationCreate`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `action` | `commit / push / pull` | 是 | - |  |
+| `target` | string | 是 | - | Registered workspace repository or working-copy ID. |
+| `branch` | string | 是 | - |  minLength=1 |
+| `expected_head` | string | 是 | - |  minLength=1 |
+| `message` | string | 否 | - |  minLength=1 |
+| `remote` | string | 否 | - |  |
+| `force` | boolean | 否 | false |  |
+
+拒绝未声明字段
+
+**附加约束**
+
+```json
+{"allOf":[{"if":{"properties":{"action":{"const":"commit"}},"required":["action"]},"then":{"required":["message"]}},{"if":{"properties":{"action":{"enum":["push","pull"]}},"required":["action"]},"then":{"required":["remote"]}}]}
+```
+
+### `OperationPage`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `items` | array<[Operation](api-models.md#operation)> | 是 | - |  |
+| `next_cursor` | [Cursor](api-models.md#cursor) / null | 是 | - |  |
+| `snapshot_cursor` | [Cursor](api-models.md#cursor) | 是 | - |  |
+
+允许额外字段
+
+### `ApprovalPage`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `items` | array<[Approval](api-models.md#approval)> | 是 | - |  |
+| `next_cursor` | [Cursor](api-models.md#cursor) / null | 是 | - |  |
+| `snapshot_cursor` | [Cursor](api-models.md#cursor) | 是 | - |  |
+
+允许额外字段
+
+### `GrantPage`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `items` | array<[Grant](api-models.md#grant)> | 是 | - |  |
+| `next_cursor` | [Cursor](api-models.md#cursor) / null | 是 | - |  |
+| `snapshot_cursor` | [Cursor](api-models.md#cursor) | 是 | - |  |
+
+允许额外字段
+
+### `ProcessPage`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `items` | array<[Process](api-models.md#process)> | 是 | - |  |
+| `next_cursor` | [Cursor](api-models.md#cursor) / null | 是 | - |  |
+| `snapshot_cursor` | [Cursor](api-models.md#cursor) | 是 | - |  |
+
+允许额外字段
+
+### `ChangeSetPage`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `items` | array<[ChangeSet](api-models.md#changeset)> | 是 | - |  |
+| `next_cursor` | [Cursor](api-models.md#cursor) / null | 是 | - |  |
+| `snapshot_cursor` | [Cursor](api-models.md#cursor) | 是 | - |  |
+
+允许额外字段
+
+### `ChangeFilePage`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `items` | array<[ChangeFile](api-models.md#changefile)> | 是 | - |  |
+| `next_cursor` | [Cursor](api-models.md#cursor) / null | 是 | - |  |
+| `snapshot_cursor` | [Cursor](api-models.md#cursor) | 是 | - |  |
+
+允许额外字段
+
+### `AgentDefinition`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `name` | string | 是 | - |  minLength=1 |
+| `type` | `main / sub` | 是 | - |  |
+| `description` | string | 否 | - |  |
+| `extends` | `builtin` | 否 | - |  |
+| `system_prompt` | string | 否 | - |  |
+| `model_ref` | string / null | 否 | - |  |
+| `tools` | array<string> | 否 | - |  |
+| `skills` | array<string> | 否 | - |  |
+| `sub_agents` | array<string> | 否 | - |  |
+| `permission` | [Permission](api-models.md#permission) | 否 | - |  |
+
+拒绝未声明字段
+
+**附加约束**
+
+```json
+{"allOf":[{"if":{"not":{"required":["extends"]}},"then":{"required":["description","system_prompt"]}}]}
+```
+
+### `Agent`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `id` | string | 是 | - | Opaque resource identifier. minLength=1 |
+| `version` | integer | 是 | - |  minimum=1 |
+| `created_at` | string (date-time) | 是 | - |  |
+| `updated_at` | string (date-time) | 是 | - |  |
+| `definition` | [AgentDefinition](api-models.md#agentdefinition) | 是 | - |  |
+| `source` | [ResourceSource](api-models.md#resourcesource) | 是 | - |  |
+| `enabled` | boolean | 是 | - |  |
+| `effective_tools` | array<string> | 是 | - |  |
+| `diagnostics` | array<[Diagnostic](api-models.md#diagnostic)> | 是 | - |  |
+
+允许额外字段
+
+### `AgentCreate`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `definition` | [AgentDefinition](api-models.md#agentdefinition) | 是 | - |  |
+| `write_scope` | [WriteScope](api-models.md#writescope) | 是 | - |  |
+| `enabled` | boolean | 否 | true |  |
+
+拒绝未声明字段
+
+### `AgentPatch`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `definition` | [AgentDefinition](api-models.md#agentdefinition) | 否 | - |  |
+| `enabled` | boolean | 否 | - |  |
+
+拒绝未声明字段
+
+### `ModelProfile`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `name` | string | 是 | - |  minLength=1 |
+| `max_input_tokens` | integer | 是 | - |  minimum=1 |
+| `max_output_tokens` | integer | 是 | - |  minimum=1 |
+| `vision` | boolean | 是 | - |  |
+| `tool_calling` | boolean | 是 | - |  |
+| `structured_output` | boolean | 是 | - |  |
+| `reasoning` | boolean | 否 | - |  |
+| `image_media_types` | array<string> | 否 | - |  |
+| `capability_source` | `declared / discovered / tested` | 否 | - |  |
+
+拒绝未声明字段
+
+### `EmbeddingProfile`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `base_url` | string (uri) | 是 | - |  |
+| `model` | string | 是 | - |  minLength=1 |
+| `dimensions` | integer | 是 | - |  minimum=1 |
+| `credential_ref` | [Id](api-models.md#id) / null | 否 | - |  |
+
+拒绝未声明字段
+
+### `ProviderDefinition`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `name` | string | 是 | - |  minLength=1 |
+| `protocol` | `openai_chat / openai_responses / anthropic_messages` | 是 | - |  |
+| `base_url` | string (uri) | 是 | - |  |
+| `credential_ref` | [Id](api-models.md#id) / null | 否 | - |  |
+| `model_profiles` | array<[ModelProfile](api-models.md#modelprofile)> | 是 | - |  |
+| `embedding_profile` | [EmbeddingProfile](api-models.md#embeddingprofile) / null | 否 | - |  |
+| `fallback_model_refs` | array<string> | 否 | - |  |
+
+拒绝未声明字段
+
+### `Provider`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `id` | string | 是 | - | Opaque resource identifier. minLength=1 |
+| `version` | integer | 是 | - |  minimum=1 |
+| `created_at` | string (date-time) | 是 | - |  |
+| `updated_at` | string (date-time) | 是 | - |  |
+| `definition` | [ProviderDefinition](api-models.md#providerdefinition) | 是 | - |  |
+| `source` | [ResourceSource](api-models.md#resourcesource) | 是 | - |  |
+| `enabled` | boolean | 是 | - |  |
+| `diagnostics` | array<[Diagnostic](api-models.md#diagnostic)> | 是 | - |  |
+
+允许额外字段
+
+### `ProviderCreate`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `definition` | [ProviderDefinition](api-models.md#providerdefinition) | 是 | - |  |
+| `write_scope` | [WriteScope](api-models.md#writescope) | 是 | - |  |
+| `enabled` | boolean | 否 | false |  |
+
+拒绝未声明字段
+
+### `ProviderPatch`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `definition` | [ProviderDefinition](api-models.md#providerdefinition) | 否 | - |  |
+| `enabled` | boolean | 否 | - |  |
+
+拒绝未声明字段
+
+### `ProviderTest`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `model_ref` | string | 否 | - |  |
+| `test_kind` | `chat / embedding` | 否 | "chat" |  |
+
+拒绝未声明字段
+
+### `OAuthTokenValue`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `access_token` | string | 是 | - |  minLength=1, writeOnly=true |
+| `refresh_token` | string | 否 | - |  minLength=1, writeOnly=true |
+| `expires_at` | string (date-time) | 否 | - |  |
+| `scopes` | array<string> | 否 | - |  |
+
+拒绝未声明字段
+
+### `CredentialKind`
+
+`provider_api_key / mcp_token / mcp_oauth / search_api_key / github_token`
+
+### `KeyringCredentialCreate`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `source` | `"system_keyring"` | 是 | - |  |
+| `kind` | [CredentialKind](api-models.md#credentialkind) | 是 | - |  |
+| `write_scope` | [WriteScope](api-models.md#writescope) | 是 | - |  |
+| `label` | string | 否 | - |  |
+| `secret` | oneOf(string, [OAuthTokenValue](api-models.md#oauthtokenvalue)) | 是 | - |  writeOnly=true |
+
+拒绝未声明字段
+
+### `EnvironmentCredentialCreate`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `source` | `"env"` | 是 | - |  |
+| `kind` | [CredentialKind](api-models.md#credentialkind) | 是 | - |  |
+| `write_scope` | [WriteScope](api-models.md#writescope) | 是 | - |  |
+| `label` | string | 否 | - |  |
+| `env_var` | string | 是 | - |  pattern="^[A-Za-z_][A-Za-z0-9_]*$" |
+
+拒绝未声明字段
+
+### `CredentialCreate`
+
+**联合类型分支**: oneOf([KeyringCredentialCreate](api-models.md#keyringcredentialcreate), [EnvironmentCredentialCreate](api-models.md#environmentcredentialcreate))
+
+```json
+{"source":"env","kind":"provider_api_key","write_scope":{"scope":"user"},"env_var":"OPENAI_API_KEY"}
+```
+
+### `Credential`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `id` | string | 是 | - | Opaque resource identifier. minLength=1 |
+| `version` | integer | 是 | - |  minimum=1 |
+| `created_at` | string (date-time) | 是 | - |  |
+| `updated_at` | string (date-time) | 是 | - |  |
+| `source` | `system_keyring / env` | 是 | - |  |
+| `kind` | [CredentialKind](api-models.md#credentialkind) | 是 | - |  |
+| `label` | string | 否 | - |  |
+| `env_var` | string / null | 否 | - |  |
+| `status` | `available / system_keyring_unavailable / env_missing / unavailable / revoked` | 是 | - |  |
+| `diagnostics` | array<[Diagnostic](api-models.md#diagnostic)> | 是 | - |  |
+
+拒绝未声明字段
+
+### `SkillDefinition`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `name` | string | 是 | - |  minLength=1, maxLength=64, pattern="^[a-z0-9]+(?:-[a-z0-9]+)*$" |
+| `description` | string | 是 | - |  minLength=1, maxLength=1024 |
+| `body` | string | 是 | - |  |
+| `license` | string | 否 | - |  |
+| `compatibility` | string | 否 | - |  minLength=1, maxLength=500 |
+| `metadata` | object | 否 | - |  |
+| `allowed_tools` | array<string> | 否 | - |  |
+| `when_to_use` | string | 否 | - |  |
+
+拒绝未声明字段
+
+### `Skill`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `id` | string | 是 | - | Opaque resource identifier. minLength=1 |
+| `version` | integer | 是 | - |  minimum=1 |
+| `created_at` | string (date-time) | 是 | - |  |
+| `updated_at` | string (date-time) | 是 | - |  |
+| `definition` | [SkillDefinition](api-models.md#skilldefinition) | 是 | - |  |
+| `source` | [ResourceSource](api-models.md#resourcesource) | 是 | - |  |
+| `enabled` | boolean | 是 | - |  |
+| `resource_paths` | array<string> | 是 | - |  |
+| `overridden_sources` | array<[ResourceSource](api-models.md#resourcesource)> | 否 | - |  |
+| `diagnostics` | array<[Diagnostic](api-models.md#diagnostic)> | 是 | - |  |
+
+允许额外字段
+
+### `SkillCreate`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `definition` | [SkillDefinition](api-models.md#skilldefinition) | 是 | - |  |
+| `write_scope` | [WriteScope](api-models.md#writescope) | 是 | - |  |
+| `enabled` | boolean | 否 | true |  |
+
+拒绝未声明字段
+
+### `SkillPatch`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `definition` | [SkillDefinition](api-models.md#skilldefinition) | 否 | - |  |
+| `enabled` | boolean | 否 | - |  |
+
+拒绝未声明字段
+
+### `SkillValidation`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `definition` | [SkillDefinition](api-models.md#skilldefinition) | 是 | - |  |
+| `directory_name` | string | 否 | - |  |
+
+拒绝未声明字段
+
+### `ImportPlanCreate`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `source_ref` | [SourceReference](api-models.md#sourcereference) | 是 | - |  |
+| `write_scope` | [WriteScope](api-models.md#writescope) | 是 | - |  |
+| `conflict_policy` | `reject / rename` | 否 | "reject" |  |
+
+拒绝未声明字段
+
+### `InstallationPlan`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `id` | string | 是 | - | Opaque resource identifier. minLength=1 |
+| `version` | integer | 是 | - |  minimum=1 |
+| `created_at` | string (date-time) | 是 | - |  |
+| `updated_at` | string (date-time) | 是 | - |  |
+| `kind` | `skill / plugin` | 是 | - |  |
+| `source_ref` | [SourceReference](api-models.md#sourcereference) | 是 | - |  |
+| `digest` | [Digest](api-models.md#digest) | 是 | - |  |
+| `write_scope` | [WriteScope](api-models.md#writescope) | 是 | - |  |
+| `components` | array<[ResourceSource](api-models.md#resourcesource)> | 是 | - |  |
+| `dependencies` | array<string> | 是 | - |  |
+| `permissions` | array<string> | 是 | - |  |
+| `approval_ids` | array<[Id](api-models.md#id)> | 是 | - |  |
+| `diagnostics` | array<[Diagnostic](api-models.md#diagnostic)> | 是 | - |  |
+| `expires_at` | string (date-time) | 是 | - |  |
+| `status` | `ready / awaiting_approval / approved / executing / completed / failed / expired` | 是 | - |  |
+
+允许额外字段
+
+### `InstallationExecute`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `plan_digest` | [Digest](api-models.md#digest) | 是 | - |  |
+| `expected_version` | integer | 是 | - |  minimum=1 |
+
+拒绝未声明字段
+
+### `Plugin`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `id` | string | 是 | - | Opaque resource identifier. minLength=1 |
+| `version` | integer | 是 | - |  minimum=1 |
+| `created_at` | string (date-time) | 是 | - |  |
+| `updated_at` | string (date-time) | 是 | - |  |
+| `name` | string | 是 | - |  |
+| `package_version` | string | 是 | - |  |
+| `package_digest` | [Digest](api-models.md#digest) | 是 | - |  |
+| `source` | [ResourceSource](api-models.md#resourcesource) | 是 | - |  |
+| `enabled` | boolean | 是 | - |  |
+| `environment_id` | [Id](api-models.md#id) / null | 否 | - |  |
+| `components` | array<[ResourceSource](api-models.md#resourcesource)> | 是 | - |  |
+| `status` | `installed / disabled / unavailable` | 是 | - |  |
+| `diagnostics` | array<[Diagnostic](api-models.md#diagnostic)> | 是 | - |  |
+
+允许额外字段
+
+### `PluginPatch`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `enabled` | boolean | 是 | - |  |
+
+拒绝未声明字段
+
+### `McpAuthConfig`
+
+**联合类型分支**: oneOf(object, object, object)
+
+**`McpAuthConfig oneOf[1]`**
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `type` | `"none"` | 是 | - |  |
+
+**`McpAuthConfig oneOf[2]`**
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `type` | `"bearer"` | 是 | - |  |
+| `credential_ref` | [Id](api-models.md#id) | 是 | - |  |
+
+**`McpAuthConfig oneOf[3]`**
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `type` | `"oauth2"` | 是 | - |  |
+| `credential_ref` | [Id](api-models.md#id) / null | 否 | - |  |
+| `scopes` | array<string> | 否 | - |  |
+| `client_id` | string | 否 | - |  |
+| `authorization_url` | string (uri) | 否 | - |  |
+| `token_url` | string (uri) | 否 | - |  |
+| `pkce` | `true` | 否 | true |  |
+
+### `StdioConnectionConfig`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `transport` | `"stdio"` | 是 | - |  |
+| `command` | string | 是 | - |  minLength=1 |
+| `args` | array<string> | 否 | - |  |
+| `env` | object | 否 | - |  |
+| `cwd` | string | 否 | - |  |
+| `execution_mode` | [ExecutionMode](api-models.md#executionmode) | 是 | - |  |
+| `trusted_host` | boolean | 否 | false |  |
+
+拒绝未声明字段
+
+### `HttpConnectionConfig`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `transport` | `streamable_http / sse` | 是 | - |  |
+| `url` | string (uri) | 是 | - |  |
+| `headers` | object | 否 | - |  |
+| `auth` | [McpAuthConfig](api-models.md#mcpauthconfig) | 是 | - |  |
+
+拒绝未声明字段
+
+### `McpConnectionConfig`
+
+**联合类型分支**: oneOf([StdioConnectionConfig](api-models.md#stdioconnectionconfig), [HttpConnectionConfig](api-models.md#httpconnectionconfig))
+
+### `McpServer`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `id` | string | 是 | - | Opaque resource identifier. minLength=1 |
+| `version` | integer | 是 | - |  minimum=1 |
+| `created_at` | string (date-time) | 是 | - |  |
+| `updated_at` | string (date-time) | 是 | - |  |
+| `name` | string | 是 | - |  |
+| `description` | string | 否 | - |  |
+| `connection` | [McpConnectionConfig](api-models.md#mcpconnectionconfig) | 是 | - |  |
+| `source` | [ResourceSource](api-models.md#resourcesource) | 是 | - |  |
+| `enabled` | boolean | 是 | - |  |
+| `authorization_status` | `not_required / required / pending / authorized / failed` | 是 | - |  |
+| `diagnostics` | array<[Diagnostic](api-models.md#diagnostic)> | 是 | - |  |
+
+允许额外字段
+
+### `McpServerCreate`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `name` | string | 是 | - |  minLength=1 |
+| `description` | string | 否 | - |  |
+| `connection` | [McpConnectionConfig](api-models.md#mcpconnectionconfig) | 是 | - |  |
+| `write_scope` | [WriteScope](api-models.md#writescope) | 是 | - |  |
+| `enabled` | boolean | 否 | false |  |
+
+拒绝未声明字段
+
+### `McpServerPatch`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `name` | string | 否 | - |  minLength=1 |
+| `description` | string | 否 | - |  |
+| `connection` | [McpConnectionConfig](api-models.md#mcpconnectionconfig) | 否 | - |  |
+| `enabled` | boolean | 否 | - |  |
+
+拒绝未声明字段
+
+### `McpConnection`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `id` | string | 是 | - | Opaque resource identifier. minLength=1 |
+| `version` | integer | 是 | - |  minimum=1 |
+| `created_at` | string (date-time) | 是 | - |  |
+| `updated_at` | string (date-time) | 是 | - |  |
+| `server_id` | [Id](api-models.md#id) | 是 | - |  |
+| `session_id` | [Id](api-models.md#id) | 是 | - |  |
+| `execution_context` | [ExecutionContext](api-models.md#executioncontext) | 是 | - |  |
+| `status` | `disconnected / connecting / ready / idle / failed / closing` | 是 | - |  |
+| `protocol_version` | string / null | 否 | - |  |
+| `last_error` | [Diagnostic](api-models.md#diagnostic) / null | 否 | - |  |
+
+允许额外字段
+
+### `McpConnectionCreate`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `session_id` | [Id](api-models.md#id) | 是 | - |  |
+| `execution_context` | [ExecutionContext](api-models.md#executioncontext) | 是 | - |  |
+
+拒绝未声明字段
+
+### `McpTool`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `id` | string | 是 | - | Opaque resource identifier. minLength=1 |
+| `version` | integer | 是 | - |  minimum=1 |
+| `created_at` | string (date-time) | 是 | - |  |
+| `updated_at` | string (date-time) | 是 | - |  |
+| `server_id` | [Id](api-models.md#id) | 是 | - |  |
+| `name` | string | 是 | - |  |
+| `qualified_name` | string | 是 | - |  |
+| `description` | string | 否 | - |  |
+| `input_schema` | [JsonSchemaDocument](api-models.md#jsonschemadocument) | 是 | - |  |
+| `output_schema` | [JsonSchemaDocument](api-models.md#jsonschemadocument) / null | 否 | - |  |
+| `enabled` | boolean | 是 | - |  |
+| `catalog_digest` | [Digest](api-models.md#digest) | 是 | - |  |
+| `catalog_approved` | boolean | 是 | - |  |
+| `annotations` | [JsonObject](api-models.md#jsonobject) | 否 | - |  |
+
+允许额外字段
+
+### `McpToolPatch`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `enabled` | boolean | 是 | - |  |
+| `catalog_digest` | [Digest](api-models.md#digest) | 是 | - |  |
+
+拒绝未声明字段
+
+### `AuthorizationCreate`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `scopes` | array<string> | 否 | - |  |
+| `session_id` | [Id](api-models.md#id) / null | 否 | - |  |
+
+拒绝未声明字段
+
+### `Authorization`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `id` | string | 是 | - | Opaque resource identifier. minLength=1 |
+| `version` | integer | 是 | - |  minimum=1 |
+| `created_at` | string (date-time) | 是 | - |  |
+| `updated_at` | string (date-time) | 是 | - |  |
+| `server_id` | [Id](api-models.md#id) | 是 | - |  |
+| `status` | `pending / authorized / denied / failed / expired` | 是 | - |  |
+| `authorization_url` | string (uri) / null | 是 | - |  |
+| `expires_at` | string (date-time) | 是 | - |  |
+| `credential_ref` | [Id](api-models.md#id) / null | 是 | - |  |
+| `diagnostics` | array<[Diagnostic](api-models.md#diagnostic)> | 是 | - |  |
+
+允许额外字段
+
+### `OAuthCallbackResult`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `authorization_id` | [Id](api-models.md#id) | 是 | - |  |
+| `status` | `authorized / denied / failed` | 是 | - |  |
+| `message` | string | 是 | - |  |
+
+允许额外字段
+
+### `Memory`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `id` | string | 是 | - | Opaque resource identifier. minLength=1 |
+| `version` | integer | 是 | - |  minimum=1 |
+| `created_at` | string (date-time) | 是 | - |  |
+| `updated_at` | string (date-time) | 是 | - |  |
+| `scope` | `user / workspace` | 是 | - |  |
+| `scope_id` | [Id](api-models.md#id) | 是 | - |  |
+| `content` | string | 是 | - |  |
+| `category` | `preference / structure / decision / constraint` | 是 | - |  |
+| `confidence` | number | 是 | - |  minimum=0, maximum=1 |
+| `source_ids` | array<[Id](api-models.md#id)> | 是 | - |  |
+| `source_digest` | [Digest](api-models.md#digest) / null | 否 | - |  |
+| `never_forget` | boolean | 是 | - |  |
+| `status` | `active / superseded / expired` | 是 | - |  |
+| `supersedes` | [Id](api-models.md#id) / null | 否 | - |  |
+
+允许额外字段
+
+### `MemoryCreate`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `scope` | `user / workspace` | 否 | - |  |
+| `workspace_id` | [Id](api-models.md#id) / null | 否 | - |  |
+| `session_id` | [Id](api-models.md#id) / null | 否 | - |  |
+| `content` | string | 是 | - |  minLength=1 |
+| `category` | `preference / structure / decision / constraint` | 是 | - |  |
+| `never_forget` | boolean | 否 | false |  |
+
+拒绝未声明字段
+
+**附加约束**
+
+```json
+{"allOf":[{"if":{"properties":{"scope":{"const":"workspace"}},"required":["scope"]},"then":{"required":["workspace_id"],"properties":{"workspace_id":{"$ref":"#/components/schemas/Id"}}}}]}
+```
+
+### `MemoryPatch`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `content` | string | 否 | - |  minLength=1 |
+| `category` | `preference / structure / decision / constraint` | 否 | - |  |
+| `never_forget` | boolean | 否 | - |  |
+| `status` | `active / superseded / expired` | 否 | - |  |
+
+拒绝未声明字段
+
+### `MemorySearch`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `query` | string | 是 | - |  minLength=1 |
+| `scope` | `user / workspace` | 是 | - |  |
+| `workspace_id` | [Id](api-models.md#id) / null | 否 | - |  |
+| `mode` | `auto / keyword / semantic` | 否 | "auto" |  |
+| `limit` | integer | 否 | 5 |  minimum=1, maximum=100 |
+
+拒绝未声明字段
+
+**附加约束**
+
+```json
+{"allOf":[{"if":{"properties":{"scope":{"const":"workspace"}},"required":["scope"]},"then":{"required":["workspace_id"],"properties":{"workspace_id":{"$ref":"#/components/schemas/Id"}}}}]}
+```
+
+### `MemorySearchResult`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `mode` | `keyword / semantic` | 是 | - |  |
+| `items` | array<object> | 是 | - |  |
+| `diagnostics` | array<[Diagnostic](api-models.md#diagnostic)> | 是 | - |  |
+
+允许额外字段
+
+**`MemorySearchResult.items[]`**
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `memory` | [Memory](api-models.md#memory) | 是 | - |  |
+| `score` | number / null | 是 | - |  |
+
+### `Context`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `id` | string | 是 | - | Opaque resource identifier. minLength=1 |
+| `version` | integer | 是 | - |  minimum=1 |
+| `created_at` | string (date-time) | 是 | - |  |
+| `updated_at` | string (date-time) | 是 | - |  |
+| `session_id` | [Id](api-models.md#id) | 是 | - |  |
+| `invocation_id` | [Id](api-models.md#id) / null | 否 | - |  |
+| `context_epoch` | integer | 是 | - |  minimum=0 |
+| `model_ref` | string / null | 否 | - |  |
+| `message_ids` | array<[Id](api-models.md#id)> | 是 | - |  |
+| `pinned_message_ids` | array<[Id](api-models.md#id)> | 是 | - |  |
+| `memory_ids` | array<[Id](api-models.md#id)> | 是 | - |  |
+| `skill_names` | array<string> | 是 | - |  |
+| `usage` | [Usage](api-models.md#usage) | 是 | - |  |
+| `max_input_tokens` | integer / null | 是 | - |  |
+| `diagnostics` | array<[Diagnostic](api-models.md#diagnostic)> | 是 | - |  |
+
+允许额外字段
+
+### `ContextPins`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `version` | integer | 是 | - |  minimum=1 |
+| `message_ids` | array<[Id](api-models.md#id)> | 是 | - |  |
+| `estimated_tokens` | integer | 是 | - |  minimum=0 |
+
+允许额外字段
+
+### `ContextPinsUpdate`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `message_ids` | array<[Id](api-models.md#id)> | 是 | - |  |
+
+拒绝未声明字段
+
+### `CompressionPreview`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `id` | string | 是 | - | Opaque resource identifier. minLength=1 |
+| `version` | integer | 是 | - |  minimum=1 |
+| `created_at` | string (date-time) | 是 | - |  |
+| `updated_at` | string (date-time) | 是 | - |  |
+| `preview_id` | [Id](api-models.md#id) | 是 | - |  |
+| `context_version` | integer | 是 | - |  minimum=1 |
+| `source_message_ids` | array<[Id](api-models.md#id)> | 是 | - |  |
+| `summary` | string | 是 | - |  |
+| `tokens_before` | integer | 是 | - |  minimum=0 |
+| `tokens_after` | integer | 是 | - |  minimum=0 |
+| `expires_at` | string (date-time) | 是 | - |  |
+
+允许额外字段
+
+### `ContextCompression`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `action` | `preview / apply` | 是 | - |  |
+| `expected_context_version` | integer | 是 | - |  minimum=1 |
+| `preview_id` | [Id](api-models.md#id) | 否 | - |  |
+
+拒绝未声明字段
+
+**附加约束**
+
+```json
+{"allOf":[{"if":{"properties":{"action":{"const":"apply"}},"required":["action"]},"then":{"required":["preview_id"]}}]}
+```
+
+```json
+{"action":"preview","expected_context_version":3}
+```
+
+### `CompressionResult`
+
+**联合类型分支**: oneOf(object, object)
+
+**`CompressionResult oneOf[1]`**
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `action` | `"preview"` | 是 | - |  |
+| `preview` | [CompressionPreview](api-models.md#compressionpreview) | 是 | - |  |
+
+**`CompressionResult oneOf[2]`**
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `action` | `"apply"` | 是 | - |  |
+| `context` | [Context](api-models.md#context) | 是 | - |  |
+
+### `ContextClear`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `expected_context_version` | integer | 是 | - |  minimum=1 |
+
+拒绝未声明字段
+
+### `ContextClearResult`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `context` | [Context](api-models.md#context) | 是 | - |  |
+| `effective_at` | `now / next_turn` | 是 | - |  |
+
+允许额外字段
+
+### `Command`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `name` | string | 是 | - |  |
+| `description` | string | 是 | - |  |
+| `argument_schema` | [JsonSchemaDocument](api-models.md#jsonschemadocument) | 是 | - |  |
+| `available` | boolean | 是 | - |  |
+
+允许额外字段
+
+### `CommandExecute`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `name` | `plan / build / model / tree / fork / export / clear / help / agents / skills / mcp / permissions` | 是 | - |  |
+| `args` | [JsonObject](api-models.md#jsonobject) | 是 | - |  |
+| `session_id` | [Id](api-models.md#id) / null | 否 | - |  |
+| `expected_version` | integer | 否 | - |  minimum=1 |
+
+拒绝未声明字段
+
+**附加约束**
+
+```json
+{"allOf":[{"if":{"properties":{"name":{"const":"plan"}},"required":["name"]},"then":{"properties":{"args":{"type":"object","properties":{},"additionalProperties":false},"session_id":{"$ref":"#/components/schemas/Id"}},"required":["session_id","expected_version"]}},{"if":{"properties":{"name":{"const":"build"}},"required":["name"]},"then":{"properties":{"args":{"type":"object","properties":{},"additionalProperties":false},"session_id":{"$ref":"#/components/schemas/Id"}},"required":["session_id","expected_version"]}},{"if":{"properties":{"name":{"const":"model"}},"required":["name"]},"then":{"properties":{"args":{"type":"object","properties":{"model_ref":{"type":"string","minLength":1}},"required":["model_ref"],"additionalProperties":false},"session_id":{"$ref":"#/components/schemas/Id"}},"required":["session_id","expected_version"]}},{"if":{"properties":{"name":{"const":"tree"}},"required":["name"]},"then":{"properties":{"args":{"type":"object","properties":{},"additionalProperties":false},"session_id":{"$ref":"#/components/schemas/Id"}},"required":["session_id"]}},{"if":{"properties":{"name":{"const":"fork"}},"required":["name"]},"then":{"properties":{"args":{"type":"object","properties":{"message_id":{"$ref":"#/components/schemas/Id"}},"additionalProperties":false},"session_id":{"$ref":"#/components/schemas/Id"}},"required":["session_id"]}},{"if":{"properties":{"name":{"const":"export"}},"required":["name"]},"then":{"properties":{"args":{"type":"object","properties":{"format":{"$ref":"#/components/schemas/FormatSelection"},"include_subagent_details":{"type":"boolean","default":false},"include_artifacts":{"type":"boolean","default":false},"include_images":{"type":"boolean","default":false}},"additionalProperties":false},"session_id":{"$ref":"#/components/schemas/Id"}},"required":["session_id"]}},{"if":{"properties":{"name":{"const":"clear"}},"required":["name"]},"then":{"properties":{"args":{"type":"object","properties":{},"additionalProperties":false},"session_id":{"$ref":"#/components/schemas/Id"}},"required":["session_id","expected_version"]}},{"if":{"properties":{"name":{"const":"help"}},"required":["name"]},"then":{"properties":{"args":{"type":"object","properties":{"command":{"type":"string"}},"additionalProperties":false}}}},{"if":{"properties":{"name":{"const":"agents"}},"required":["name"]},"then":{"properties":{"args":{"type":"object","properties":{},"additionalProperties":false}}}},{"if":{"properties":{"name":{"const":"skills"}},"required":["name"]},"then":{"properties":{"args":{"type":"object","properties":{},"additionalProperties":false}}}},{"if":{"properties":{"name":{"const":"mcp"}},"required":["name"]},"then":{"properties":{"args":{"type":"object","properties":{},"additionalProperties":false}}}},{"if":{"properties":{"name":{"const":"permissions"}},"required":["name"]},"then":{"properties":{"args":{"type":"object","properties":{},"additionalProperties":false}}}}]}
+```
+
+```json
+{"name":"help","args":{}}
+```
+
+### `CommandResult`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `kind` | `data / run / job / preview` | 是 | - |  |
+| `data` | [JsonValue](api-models.md#jsonvalue) | 是 | - |  |
+| `resource_url` | string (uri-reference) / null | 是 | - |  |
+
+允许额外字段
+
+### `CatalogItem`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `id` | [Id](api-models.md#id) | 是 | - |  |
+| `name` | string | 是 | - |  |
+| `description` | string | 是 | - |  |
+| `qualified_name` | string | 否 | - |  |
+| `available` | boolean | 是 | - |  |
+| `source` | [ResourceSource](api-models.md#resourcesource) | 否 | - |  |
+
+允许额外字段
+
+### `AgentPage`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `items` | array<[Agent](api-models.md#agent)> | 是 | - |  |
+| `next_cursor` | [Cursor](api-models.md#cursor) / null | 是 | - |  |
+| `snapshot_cursor` | [Cursor](api-models.md#cursor) | 是 | - |  |
+
+允许额外字段
+
+### `ProviderPage`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `items` | array<[Provider](api-models.md#provider)> | 是 | - |  |
+| `next_cursor` | [Cursor](api-models.md#cursor) / null | 是 | - |  |
+| `snapshot_cursor` | [Cursor](api-models.md#cursor) | 是 | - |  |
+
+允许额外字段
+
+### `ModelPage`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `items` | array<[ModelProfile](api-models.md#modelprofile)> | 是 | - |  |
+| `next_cursor` | [Cursor](api-models.md#cursor) / null | 是 | - |  |
+| `snapshot_cursor` | [Cursor](api-models.md#cursor) | 是 | - |  |
+
+允许额外字段
+
+### `SkillPage`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `items` | array<[Skill](api-models.md#skill)> | 是 | - |  |
+| `next_cursor` | [Cursor](api-models.md#cursor) / null | 是 | - |  |
+| `snapshot_cursor` | [Cursor](api-models.md#cursor) | 是 | - |  |
+
+允许额外字段
+
+### `PluginPage`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `items` | array<[Plugin](api-models.md#plugin)> | 是 | - |  |
+| `next_cursor` | [Cursor](api-models.md#cursor) / null | 是 | - |  |
+| `snapshot_cursor` | [Cursor](api-models.md#cursor) | 是 | - |  |
+
+允许额外字段
+
+### `McpServerPage`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `items` | array<[McpServer](api-models.md#mcpserver)> | 是 | - |  |
+| `next_cursor` | [Cursor](api-models.md#cursor) / null | 是 | - |  |
+| `snapshot_cursor` | [Cursor](api-models.md#cursor) | 是 | - |  |
+
+允许额外字段
+
+### `McpConnectionPage`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `items` | array<[McpConnection](api-models.md#mcpconnection)> | 是 | - |  |
+| `next_cursor` | [Cursor](api-models.md#cursor) / null | 是 | - |  |
+| `snapshot_cursor` | [Cursor](api-models.md#cursor) | 是 | - |  |
+
+允许额外字段
+
+### `McpToolPage`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `items` | array<[McpTool](api-models.md#mcptool)> | 是 | - |  |
+| `next_cursor` | [Cursor](api-models.md#cursor) / null | 是 | - |  |
+| `snapshot_cursor` | [Cursor](api-models.md#cursor) | 是 | - |  |
+
+允许额外字段
+
+### `MemoryPage`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `items` | array<[Memory](api-models.md#memory)> | 是 | - |  |
+| `next_cursor` | [Cursor](api-models.md#cursor) / null | 是 | - |  |
+| `snapshot_cursor` | [Cursor](api-models.md#cursor) | 是 | - |  |
+
+允许额外字段
+
+### `CommandPage`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `items` | array<[Command](api-models.md#command)> | 是 | - |  |
+| `next_cursor` | [Cursor](api-models.md#cursor) / null | 是 | - |  |
+| `snapshot_cursor` | [Cursor](api-models.md#cursor) | 是 | - |  |
+
+允许额外字段
+
+### `CatalogPage`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `items` | array<[CatalogItem](api-models.md#catalogitem)> | 是 | - |  |
+| `next_cursor` | [Cursor](api-models.md#cursor) / null | 是 | - |  |
+| `snapshot_cursor` | [Cursor](api-models.md#cursor) | 是 | - |  |
+
+允许额外字段
+
+### `Binding`
+
+**联合类型分支**: oneOf(object, object)
+
+**`Binding oneOf[1]`**
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `from` | string | 是 | - |  pattern="^/(input\|state\|nodes\|output)(/.*)?$" |
+
+**`Binding oneOf[2]`**
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `value` | [JsonValue](api-models.md#jsonvalue) | 是 | - |  |
+
+### `ErrorPolicy`
+
+**联合类型分支**: oneOf(object, object)
+
+**`ErrorPolicy oneOf[1]`**
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `mode` | `pause / terminate` | 是 | - |  |
+
+**`ErrorPolicy oneOf[2]`**
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `mode` | `"skip"` | 是 | - |  |
+| `replacement_output` | [JsonValue](api-models.md#jsonvalue) | 是 | - |  |
+
+### `AgentNode`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `type` | `"agent"` | 是 | - |  |
+| `input_schema` | [JsonSchemaDocument](api-models.md#jsonschemadocument) | 是 | - |  |
+| `output_schema` | [JsonSchemaDocument](api-models.md#jsonschemadocument) | 是 | - |  |
+| `bindings` | object | 是 | - |  |
+| `permission` | [Permission](api-models.md#permission) | 否 | - |  |
+| `timeout_seconds` | integer | 否 | - |  minimum=1 |
+| `on_error` | [ErrorPolicy](api-models.md#errorpolicy) | 否 | - |  |
+| `state_writes` | [JsonObject](api-models.md#jsonobject) | 否 | - |  |
+| `agent_ref` | string | 是 | - |  minLength=1 |
+| `model_ref` | string / null | 是 | - |  |
+| `tools` | array<string> | 是 | - |  |
+| `prompt` | string | 否 | - |  |
+
+拒绝未声明字段
+
+### `BranchNode`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `type` | `"branch"` | 是 | - |  |
+| `input_schema` | [JsonSchemaDocument](api-models.md#jsonschemadocument) | 是 | - |  |
+| `output_schema` | [JsonSchemaDocument](api-models.md#jsonschemadocument) | 否 | - |  |
+| `bindings` | object | 是 | - |  |
+| `permission` | [Permission](api-models.md#permission) | 否 | - |  |
+| `timeout_seconds` | integer | 否 | - |  minimum=1 |
+| `on_error` | [ErrorPolicy](api-models.md#errorpolicy) | 否 | - |  |
+| `state_writes` | [JsonObject](api-models.md#jsonobject) | 否 | - |  |
+| `rules` | array<object> | 是 | - |  minItems=1 |
+| `default_to` | string | 是 | - |  minLength=1 |
+
+拒绝未声明字段
+
+**`BranchNode.rules[]`**
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `when` | [JsonObject](api-models.md#jsonobject) | 是 | - |  |
+| `to` | string | 是 | - |  minLength=1 |
+
+### `ApprovalNode`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `type` | `"approval"` | 是 | - |  |
+| `input_schema` | [JsonSchemaDocument](api-models.md#jsonschemadocument) | 是 | - |  |
+| `output_schema` | [JsonSchemaDocument](api-models.md#jsonschemadocument) | 是 | - |  |
+| `bindings` | object | 是 | - |  |
+| `permission` | [Permission](api-models.md#permission) | 否 | - |  |
+| `timeout_seconds` | integer | 否 | - |  minimum=1 |
+| `on_error` | [ErrorPolicy](api-models.md#errorpolicy) | 否 | - |  |
+| `state_writes` | [JsonObject](api-models.md#jsonobject) | 否 | - |  |
+| `prompt` | string | 是 | - |  minLength=1 |
+| `decision_field` | string | 是 | - |  minLength=1 |
+| `on_reject` | `terminate / pause` | 否 | "terminate" |  |
+
+拒绝未声明字段
+
+### `McpToolNode`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `type` | `"mcp_tool"` | 是 | - |  |
+| `input_schema` | [JsonSchemaDocument](api-models.md#jsonschemadocument) | 是 | - |  |
+| `output_schema` | [JsonSchemaDocument](api-models.md#jsonschemadocument) | 是 | - |  |
+| `bindings` | object | 是 | - |  |
+| `permission` | [Permission](api-models.md#permission) | 否 | - |  |
+| `timeout_seconds` | integer | 否 | - |  minimum=1 |
+| `on_error` | [ErrorPolicy](api-models.md#errorpolicy) | 否 | - |  |
+| `state_writes` | [JsonObject](api-models.md#jsonobject) | 否 | - |  |
+| `server_ref` | string | 是 | - |  minLength=1 |
+| `tool_name` | string | 是 | - |  minLength=1 |
+
+拒绝未声明字段
+
+### `SubgraphNode`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `type` | `"subgraph"` | 是 | - |  |
+| `input_schema` | [JsonSchemaDocument](api-models.md#jsonschemadocument) | 是 | - |  |
+| `output_schema` | [JsonSchemaDocument](api-models.md#jsonschemadocument) | 是 | - |  |
+| `bindings` | object | 是 | - |  |
+| `permission` | [Permission](api-models.md#permission) | 否 | - |  |
+| `timeout_seconds` | integer | 否 | - |  minimum=1 |
+| `on_error` | [ErrorPolicy](api-models.md#errorpolicy) | 否 | - |  |
+| `state_writes` | [JsonObject](api-models.md#jsonobject) | 否 | - |  |
+| `workflow_ref` | string | 是 | - |  minLength=1 |
+| `workflow_digest` | [Digest](api-models.md#digest) | 是 | - |  |
+
+拒绝未声明字段
+
+### `WorkflowNode`
+
+**联合类型分支**: oneOf([AgentNode](api-models.md#agentnode), [BranchNode](api-models.md#branchnode), [ApprovalNode](api-models.md#approvalnode), [McpToolNode](api-models.md#mcptoolnode), [SubgraphNode](api-models.md#subgraphnode))
+
+### `Edge`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `from` | string | 是 | - |  minLength=1 |
+| `to` | string | 是 | - |  minLength=1 |
+
+拒绝未声明字段
+
+### `Loop`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `id` | [Id](api-models.md#id) | 是 | - |  |
+| `counter` | string | 是 | - |  minLength=1 |
+| `entry` | string | 是 | - |  minLength=1 |
+| `back_edge` | [Edge](api-models.md#edge) | 是 | - |  |
+| `initial` | `0` | 否 | 0 |  |
+| `max_iterations` | integer | 是 | - |  minimum=1 |
+| `on_exhausted` | `"pause"` | 否 | "pause" |  |
+
+拒绝未声明字段
+
+### `Reducer`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `kind` | `replace / merge_disjoint / unique_by_id` | 是 | - |  |
+| `id_field` | string | 否 | "id" |  |
+
+拒绝未声明字段
+
+### `WorkflowDocument`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `schema_version` | `"zeek.workflow/1"` | 是 | - |  |
+| `id` | [Id](api-models.md#id) | 是 | - |  |
+| `version` | string | 是 | - |  minLength=1 |
+| `$defs` | object | 否 | - |  |
+| `input_schema` | [JsonSchemaDocument](api-models.md#jsonschemadocument) | 是 | - |  |
+| `output_schema` | [JsonSchemaDocument](api-models.md#jsonschemadocument) | 是 | - |  |
+| `state_schema` | [JsonSchemaDocument](api-models.md#jsonschemadocument) | 是 | - |  |
+| `reducers` | object | 否 | - |  |
+| `nodes` | object | 是 | - |  |
+| `edges` | array<[Edge](api-models.md#edge)> | 是 | - |  |
+| `loops` | array<[Loop](api-models.md#loop)> | 否 | - |  |
+| `entry` | string | 是 | - |  minLength=1 |
+| `output_bindings` | object | 是 | - |  |
+| `display` | [JsonObject](api-models.md#jsonobject) | 否 | - |  |
+
+拒绝未声明字段
+
+```json
+{"schema_version":"zeek.workflow/1","id":"reviewed-note","version":"1.0.0","$defs":{"Topic":{"type":"object","required":["topic"],"properties":{"topic":{"type":"string","minLength":1}},"additionalProperties":false},"Draft":{"type":"object","required":["text"],"properties":{"text":{"type":"string"}},"additionalProperties":false},"Score":{"type":"object","required":["accepted"],"properties":{"accepted":{"type":"boolean"}},"additionalProperties":false},"Decision":{"type":"object","required":["approved"],"properties":{"approved":{"type":"boolean"}},"additionalProperties":false}},"input_schema":{"$ref":"#/$defs/Topic"},"output_schema":{"$ref":"#/$defs/Draft"},"state_schema":{"type":"object","properties":{"reports":{"type":"object","additionalProperties":{"type":"string"}}},"additionalProperties":false},"reducers":{"reports":{"kind":"merge_disjoint"}},"entry":"draft","nodes":{"draft":{"type":"agent","agent_ref":"builtin:build","model_ref":"provider:default","permission":"workspace_readonly","tools":[],"input_schema":{"$ref":"#/$defs/Topic"},"output_schema":{"$ref":"#/$defs/Draft"},"bindings":{"topic":{"from":"/input/topic"}},"prompt":"Write a short note for the supplied topic."},"score":{"type":"agent","agent_ref":"builtin:code-reviewer","model_ref":"provider:default","permission":"workspace_readonly","tools":[],"input_schema":{"$ref":"#/$defs/Draft"},"output_schema":{"$ref":"#/$defs/Score"},"bindings":{"text":{"from":"/nodes/draft/output/text"}},"prompt":"Review the note and return whether it is clear and complete.","on_error":{"mode":"skip","replacement_output":{"accepted":false}}},"route":{"type":"branch","input_schema":{"$ref":"#/$defs/Score"},"bindings":{"accepted":{"from":"/nodes/score/output/accepted"}},"rules":[{"when":{"var":"/input/accepted"},"to":"approve"}],"default_to":"draft"},"approve":{"type":"approval","input_schema":{"$ref":"#/$defs/Draft"},"output_schema":{"$ref":"#/$defs/Decision"},"bindings":{"text":{"from":"/nodes/draft/output/text"}},"prompt":"Approve this note for formatting.","decision_field":"approved","on_reject":"terminate"},"format":{"type":"mcp_tool","server_ref":"local-format","tool_name":"format_note","input_schema":{"$ref":"#/$defs/Draft"},"output_schema":{"$ref":"#/$defs/Draft"},"bindings":{"text":{"from":"/nodes/draft/output/text"}}},"summarize":{"type":"subgraph","workflow_ref":"builtin/text-summary@1.0.0","workflow_digest":"sha256:2222222222222222222222222222222222222222222222222222222222222222","input_schema":{"$ref":"#/$defs/Draft"},"output_schema":{"$ref":"#/$defs/Draft"},"bindings":{"text":{"from":"/nodes/format/output/text"}},"state_writes":{"reports":{"summary":{"from":"/output/text"}}}}},"edges":[{"from":"draft","to":"score"},{"from":"score","to":"route"},{"from":"approve","to":"format"},{"from":"format","to":"summarize"},{"from":"summarize","to":"END"}],"loops":[{"id":"improve","counter":"improve_iteration","entry":"draft","back_edge":{"from":"route","to":"draft"},"initial":0,"max_iterations":3,"on_exhausted":"pause"}],"output_bindings":{"text":{"from":"/nodes/summarize/output/text"}}}
+```
+
+### `Workflow`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `id` | string | 是 | - | Opaque resource identifier. minLength=1 |
+| `version` | integer | 是 | - |  minimum=1 |
+| `created_at` | string (date-time) | 是 | - |  |
+| `updated_at` | string (date-time) | 是 | - |  |
+| `name` | string | 是 | - |  |
+| `description` | string | 是 | - |  |
+| `source` | [ResourceSource](api-models.md#resourcesource) | 是 | - |  |
+| `enabled` | boolean | 是 | - |  |
+| `current_version_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `node_types` | array<`agent / branch / approval / mcp_tool / subgraph`> | 是 | - |  |
+
+允许额外字段
+
+### `WorkflowVersion`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `id` | string | 是 | - | Opaque resource identifier. minLength=1 |
+| `version` | integer | 是 | - |  minimum=1 |
+| `created_at` | string (date-time) | 是 | - |  |
+| `updated_at` | string (date-time) | 是 | - |  |
+| `workflow_id` | [Id](api-models.md#id) | 是 | - |  |
+| `document` | [WorkflowDocument](api-models.md#workflowdocument) | 是 | - |  |
+| `document_digest` | [Digest](api-models.md#digest) | 是 | - |  |
+| `compiled_graph_digest` | [Digest](api-models.md#digest) | 是 | - |  |
+| `resource_digests` | object | 是 | - |  |
+| `compiler_version` | string | 是 | - |  |
+
+允许额外字段
+
+### `WorkflowCreate`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `name` | string | 是 | - |  minLength=1 |
+| `description` | string | 否 | - |  |
+| `write_scope` | [WriteScope](api-models.md#writescope) | 是 | - |  |
+| `document` | [WorkflowDocument](api-models.md#workflowdocument) | 是 | - |  |
+| `enabled` | boolean | 否 | false |  |
+
+拒绝未声明字段
+
+### `WorkflowPatch`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `name` | string | 否 | - |  minLength=1 |
+| `description` | string | 否 | - |  |
+| `enabled` | boolean | 否 | - |  |
+
+拒绝未声明字段
+
+### `WorkflowSource`
+
+**联合类型分支**: oneOf(object, object)
+
+**`WorkflowSource oneOf[1]`**
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `format` | `"json"` | 是 | - |  |
+| `document` | [WorkflowDocument](api-models.md#workflowdocument) | 是 | - |  |
+
+**`WorkflowSource oneOf[2]`**
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `format` | `"yaml"` | 是 | - |  |
+| `yaml` | string | 是 | - |  minLength=1 |
+
+```json
+{"format":"json","document":{"schema_version":"zeek.workflow/1","id":"reviewed-note","version":"1.0.0","$defs":{"Topic":{"type":"object","required":["topic"],"properties":{"topic":{"type":"string","minLength":1}},"additionalProperties":false},"Draft":{"type":"object","required":["text"],"properties":{"text":{"type":"string"}},"additionalProperties":false},"Score":{"type":"object","required":["accepted"],"properties":{"accepted":{"type":"boolean"}},"additionalProperties":false},"Decision":{"type":"object","required":["approved"],"properties":{"approved":{"type":"boolean"}},"additionalProperties":false}},"input_schema":{"$ref":"#/$defs/Topic"},"output_schema":{"$ref":"#/$defs/Draft"},"state_schema":{"type":"object","properties":{"reports":{"type":"object","additionalProperties":{"type":"string"}}},"additionalProperties":false},"reducers":{"reports":{"kind":"merge_disjoint"}},"entry":"draft","nodes":{"draft":{"type":"agent","agent_ref":"builtin:build","model_ref":"provider:default","permission":"workspace_readonly","tools":[],"input_schema":{"$ref":"#/$defs/Topic"},"output_schema":{"$ref":"#/$defs/Draft"},"bindings":{"topic":{"from":"/input/topic"}},"prompt":"Write a short note for the supplied topic."},"score":{"type":"agent","agent_ref":"builtin:code-reviewer","model_ref":"provider:default","permission":"workspace_readonly","tools":[],"input_schema":{"$ref":"#/$defs/Draft"},"output_schema":{"$ref":"#/$defs/Score"},"bindings":{"text":{"from":"/nodes/draft/output/text"}},"prompt":"Review the note and return whether it is clear and complete.","on_error":{"mode":"skip","replacement_output":{"accepted":false}}},"route":{"type":"branch","input_schema":{"$ref":"#/$defs/Score"},"bindings":{"accepted":{"from":"/nodes/score/output/accepted"}},"rules":[{"when":{"var":"/input/accepted"},"to":"approve"}],"default_to":"draft"},"approve":{"type":"approval","input_schema":{"$ref":"#/$defs/Draft"},"output_schema":{"$ref":"#/$defs/Decision"},"bindings":{"text":{"from":"/nodes/draft/output/text"}},"prompt":"Approve this note for formatting.","decision_field":"approved","on_reject":"terminate"},"format":{"type":"mcp_tool","server_ref":"local-format","tool_name":"format_note","input_schema":{"$ref":"#/$defs/Draft"},"output_schema":{"$ref":"#/$defs/Draft"},"bindings":{"text":{"from":"/nodes/draft/output/text"}}},"summarize":{"type":"subgraph","workflow_ref":"builtin/text-summary@1.0.0","workflow_digest":"sha256:2222222222222222222222222222222222222222222222222222222222222222","input_schema":{"$ref":"#/$defs/Draft"},"output_schema":{"$ref":"#/$defs/Draft"},"bindings":{"text":{"from":"/nodes/format/output/text"}},"state_writes":{"reports":{"summary":{"from":"/output/text"}}}}},"edges":[{"from":"draft","to":"score"},{"from":"score","to":"route"},{"from":"approve","to":"format"},{"from":"format","to":"summarize"},{"from":"summarize","to":"END"}],"loops":[{"id":"improve","counter":"improve_iteration","entry":"draft","back_edge":{"from":"route","to":"draft"},"initial":0,"max_iterations":3,"on_exhausted":"pause"}],"output_bindings":{"text":{"from":"/nodes/summarize/output/text"}}}}
+```
+
+### `WorkflowVersionCreate`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `source` | [WorkflowSource](api-models.md#workflowsource) | 是 | - |  |
+
+拒绝未声明字段
+
+### `WorkflowValidation`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `source` | [WorkflowSource](api-models.md#workflowsource) | 是 | - |  |
+| `workspace_id` | [Id](api-models.md#id) / null | 否 | - |  |
+
+拒绝未声明字段
+
+### `WorkflowConversion`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `source` | `conversation / yaml / graph` | 是 | - |  |
+| `target` | `yaml / graph` | 是 | - |  |
+| `session_id` | [Id](api-models.md#id) | 否 | - |  |
+| `through_message_id` | [Id](api-models.md#id) | 否 | - |  |
+| `yaml` | string | 否 | - |  minLength=1 |
+| `document` | [WorkflowDocument](api-models.md#workflowdocument) | 否 | - |  |
+
+拒绝未声明字段
+
+**附加约束**
+
+```json
+{"allOf":[{"if":{"properties":{"source":{"const":"conversation"}},"required":["source"]},"then":{"required":["session_id"]}},{"if":{"properties":{"source":{"const":"yaml"}},"required":["source"]},"then":{"required":["yaml"]}},{"if":{"properties":{"source":{"const":"graph"}},"required":["source"]},"then":{"required":["document"]}}]}
+```
+
+### `WorkflowConversionResult`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `document` | [WorkflowDocument](api-models.md#workflowdocument) / null | 是 | - |  |
+| `yaml` | string / null | 是 | - |  |
+| `diagnostics` | array<[Diagnostic](api-models.md#diagnostic)> | 是 | - |  |
+| `inferred_dependencies` | array<string> | 是 | - |  |
+| `requires_confirmation` | `true` | 是 | - |  |
+
+允许额外字段
+
+### `WorkflowRunCreate`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `version_id` | [Id](api-models.md#id) | 是 | - |  |
+| `session_id` | [Id](api-models.md#id) | 是 | - |  |
+| `input` | [JsonObject](api-models.md#jsonobject) | 是 | - |  |
+| `debug` | boolean | 否 | false |  |
+| `busy_action` | `reject / queue` | 否 | "queue" |  |
+
+拒绝未声明字段
+
+### `Breakpoint`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `graph_path` | array<string> | 是 | - |  |
+| `node_id` | string | 是 | - |  minLength=1 |
+| `when` | `before / after` | 是 | - |  |
+
+拒绝未声明字段
+
+### `BreakpointSet`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `version` | integer | 是 | - |  minimum=1 |
+| `breakpoints` | array<[Breakpoint](api-models.md#breakpoint)> | 是 | - |  |
+
+允许额外字段
+
+### `BreakpointsUpdate`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `breakpoints` | array<[Breakpoint](api-models.md#breakpoint)> | 是 | - |  |
+
+拒绝未声明字段
+
+### `DebugState`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `checkpoint_ref` | [CheckpointRef](api-models.md#checkpointref) | 是 | - |  |
+| `superstep` | integer | 是 | - |  minimum=0 |
+| `next_nodes` | array<string> | 是 | - |  |
+| `values` | [JsonObject](api-models.md#jsonobject) | 是 | - |  |
+| `editable_fields` | array<string> | 是 | - |  |
+| `debug_capabilities` | array<`state / step / node_breakpoints / update`> | 是 | - |  |
+
+允许额外字段
+
+### `DebugStep`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `expected_version` | integer | 是 | - |  minimum=1 |
+| `expected_generation` | integer | 是 | - |  minimum=1 |
+| `checkpoint_ref` | [CheckpointRef](api-models.md#checkpointref) | 是 | - |  |
+
+拒绝未声明字段
+
+### `DebugUpdate`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `expected_version` | integer | 是 | - |  minimum=1 |
+| `expected_generation` | integer | 是 | - |  minimum=1 |
+| `checkpoint_ref` | [CheckpointRef](api-models.md#checkpointref) | 是 | - |  |
+| `mode` | `update / skip` | 是 | - |  |
+| `values` | [JsonObject](api-models.md#jsonobject) | 否 | - |  |
+| `node_id` | string | 否 | - |  minLength=1 |
+| `replacement_output` | [JsonValue](api-models.md#jsonvalue) | 否 | - |  |
+
+拒绝未声明字段
+
+**附加约束**
+
+```json
+{"allOf":[{"if":{"properties":{"mode":{"const":"update"}},"required":["mode"]},"then":{"required":["values"]}},{"if":{"properties":{"mode":{"const":"skip"}},"required":["mode"]},"then":{"required":["node_id","replacement_output"]}}]}
+```
+
+### `WorkflowPage`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `items` | array<[Workflow](api-models.md#workflow)> | 是 | - |  |
+| `next_cursor` | [Cursor](api-models.md#cursor) / null | 是 | - |  |
+| `snapshot_cursor` | [Cursor](api-models.md#cursor) | 是 | - |  |
+
+允许额外字段
+
+### `WorkflowVersionPage`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `items` | array<[WorkflowVersion](api-models.md#workflowversion)> | 是 | - |  |
+| `next_cursor` | [Cursor](api-models.md#cursor) / null | 是 | - |  |
+| `snapshot_cursor` | [Cursor](api-models.md#cursor) | 是 | - |  |
+
+允许额外字段
+
+### `RunEventPayload`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `status` | [RunStatus](api-models.md#runstatus) | 是 | - |  |
+| `reason` | string / null | 否 | - |  |
+| `version` | integer | 是 | - |  minimum=1 |
+
+允许额外字段
+
+### `RunEvent`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `schema_version` | `"1.0"` | 是 | - |  |
+| `event_id` | [Id](api-models.md#id) | 是 | - |  |
+| `sequence` | integer | 是 | - |  minimum=1 |
+| `session_id` | [Id](api-models.md#id) | 是 | - |  |
+| `turn_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `run_id` | [Id](api-models.md#id) | 是 | - |  |
+| `job_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `generation` | integer | 是 | - |  minimum=1 |
+| `invocation_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `attempt_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `timestamp` | string (date-time) | 是 | - |  |
+| `type` | `run.created / run.status / run.finished` | 是 | - |  |
+| `payload` | [RunEventPayload](api-models.md#runeventpayload) | 是 | - |  |
+
+允许额外字段
+
+### `AttemptEventPayload`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `attempt_id` | [Id](api-models.md#id) | 是 | - |  |
+| `kind` | `graph / model / tool` | 是 | - |  |
+| `attempt_number` | integer | 是 | - |  minimum=1 |
+| `status` | `running / succeeded / failed / cancelled` | 是 | - |  |
+| `supersedes_attempt_id` | [Id](api-models.md#id) / null | 否 | - |  |
+
+允许额外字段
+
+### `AttemptEvent`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `schema_version` | `"1.0"` | 是 | - |  |
+| `event_id` | [Id](api-models.md#id) | 是 | - |  |
+| `sequence` | integer | 是 | - |  minimum=1 |
+| `session_id` | [Id](api-models.md#id) | 是 | - |  |
+| `turn_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `run_id` | [Id](api-models.md#id) | 是 | - |  |
+| `job_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `generation` | integer | 是 | - |  minimum=1 |
+| `invocation_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `attempt_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `timestamp` | string (date-time) | 是 | - |  |
+| `type` | `attempt.started / attempt.finished` | 是 | - |  |
+| `payload` | [AttemptEventPayload](api-models.md#attempteventpayload) | 是 | - |  |
+
+允许额外字段
+
+### `MessageDeltaEventPayload`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `message_id` | [Id](api-models.md#id) | 是 | - |  |
+| `block_id` | [Id](api-models.md#id) | 是 | - |  |
+| `delta_index` | integer | 是 | - |  minimum=0 |
+| `text` | string | 是 | - |  |
+
+允许额外字段
+
+### `MessageDeltaEvent`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `schema_version` | `"1.0"` | 是 | - |  |
+| `event_id` | [Id](api-models.md#id) | 是 | - |  |
+| `sequence` | integer | 是 | - |  minimum=1 |
+| `session_id` | [Id](api-models.md#id) | 是 | - |  |
+| `turn_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `run_id` | [Id](api-models.md#id) | 是 | - |  |
+| `job_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `generation` | integer | 是 | - |  minimum=1 |
+| `invocation_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `attempt_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `timestamp` | string (date-time) | 是 | - |  |
+| `type` | `message.delta / reasoning.delta` | 是 | - |  |
+| `payload` | [MessageDeltaEventPayload](api-models.md#messagedeltaeventpayload) | 是 | - |  |
+
+允许额外字段
+
+### `MessageCompletedEventPayload`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `message_id` | [Id](api-models.md#id) | 是 | - |  |
+| `block_id` | [Id](api-models.md#id) | 否 | - |  |
+| `content_digest` | [Digest](api-models.md#digest) | 是 | - |  |
+| `message_url` | string (uri-reference) | 是 | - |  |
+
+允许额外字段
+
+### `MessageCompletedEvent`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `schema_version` | `"1.0"` | 是 | - |  |
+| `event_id` | [Id](api-models.md#id) | 是 | - |  |
+| `sequence` | integer | 是 | - |  minimum=1 |
+| `session_id` | [Id](api-models.md#id) | 是 | - |  |
+| `turn_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `run_id` | [Id](api-models.md#id) | 是 | - |  |
+| `job_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `generation` | integer | 是 | - |  minimum=1 |
+| `invocation_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `attempt_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `timestamp` | string (date-time) | 是 | - |  |
+| `type` | `message.completed` | 是 | - |  |
+| `payload` | [MessageCompletedEventPayload](api-models.md#messagecompletedeventpayload) | 是 | - |  |
+
+允许额外字段
+
+### `MessageFailedEventPayload`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `message_id` | [Id](api-models.md#id) | 是 | - |  |
+| `error` | [Diagnostic](api-models.md#diagnostic) | 是 | - |  |
+| `effective_attempt_id` | [Id](api-models.md#id) / null | 否 | - |  |
+
+允许额外字段
+
+### `MessageFailedEvent`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `schema_version` | `"1.0"` | 是 | - |  |
+| `event_id` | [Id](api-models.md#id) | 是 | - |  |
+| `sequence` | integer | 是 | - |  minimum=1 |
+| `session_id` | [Id](api-models.md#id) | 是 | - |  |
+| `turn_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `run_id` | [Id](api-models.md#id) | 是 | - |  |
+| `job_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `generation` | integer | 是 | - |  minimum=1 |
+| `invocation_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `attempt_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `timestamp` | string (date-time) | 是 | - |  |
+| `type` | `message.failed` | 是 | - |  |
+| `payload` | [MessageFailedEventPayload](api-models.md#messagefailedeventpayload) | 是 | - |  |
+
+允许额外字段
+
+### `ToolCallDeltaEventPayload`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `tool_call_id` | [Id](api-models.md#id) | 是 | - |  |
+| `operation_id` | [Id](api-models.md#id) / null | 否 | - |  |
+| `tool_name` | string | 是 | - |  |
+| `delta_index` | integer | 是 | - |  minimum=0 |
+| `arguments_delta` | string | 是 | - |  |
+
+允许额外字段
+
+### `ToolCallDeltaEvent`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `schema_version` | `"1.0"` | 是 | - |  |
+| `event_id` | [Id](api-models.md#id) | 是 | - |  |
+| `sequence` | integer | 是 | - |  minimum=1 |
+| `session_id` | [Id](api-models.md#id) | 是 | - |  |
+| `turn_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `run_id` | [Id](api-models.md#id) | 是 | - |  |
+| `job_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `generation` | integer | 是 | - |  minimum=1 |
+| `invocation_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `attempt_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `timestamp` | string (date-time) | 是 | - |  |
+| `type` | `tool_call.delta` | 是 | - |  |
+| `payload` | [ToolCallDeltaEventPayload](api-models.md#toolcalldeltaeventpayload) | 是 | - |  |
+
+允许额外字段
+
+### `ToolExecutionEventPayload`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `tool_call_id` | [Id](api-models.md#id) | 是 | - |  |
+| `operation_id` | [Id](api-models.md#id) | 是 | - |  |
+| `tool_name` | string | 是 | - |  |
+| `status` | `not_started / running / succeeded / failed / unknown` | 是 | - |  |
+| `input` | [JsonObject](api-models.md#jsonobject) | 否 | - |  |
+| `output` | [JsonValue](api-models.md#jsonvalue) | 否 | - |  |
+| `output_artifact_id` | [Id](api-models.md#id) / null | 否 | - |  |
+| `error` | [Diagnostic](api-models.md#diagnostic) / null | 否 | - |  |
+
+允许额外字段
+
+### `ToolExecutionEvent`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `schema_version` | `"1.0"` | 是 | - |  |
+| `event_id` | [Id](api-models.md#id) | 是 | - |  |
+| `sequence` | integer | 是 | - |  minimum=1 |
+| `session_id` | [Id](api-models.md#id) | 是 | - |  |
+| `turn_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `run_id` | [Id](api-models.md#id) | 是 | - |  |
+| `job_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `generation` | integer | 是 | - |  minimum=1 |
+| `invocation_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `attempt_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `timestamp` | string (date-time) | 是 | - |  |
+| `type` | `tool.execution` | 是 | - |  |
+| `payload` | [ToolExecutionEventPayload](api-models.md#toolexecutioneventpayload) | 是 | - |  |
+
+允许额外字段
+
+### `SubagentEventPayload`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `invocation_id` | [Id](api-models.md#id) | 是 | - |  |
+| `parent_invocation_id` | [Id](api-models.md#id) | 是 | - |  |
+| `agent_name` | string | 是 | - |  |
+| `status` | [RunStatus](api-models.md#runstatus) | 是 | - |  |
+| `summary` | string / null | 否 | - |  |
+| `context_url` | string (uri-reference) | 否 | - |  |
+
+允许额外字段
+
+### `SubagentEvent`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `schema_version` | `"1.0"` | 是 | - |  |
+| `event_id` | [Id](api-models.md#id) | 是 | - |  |
+| `sequence` | integer | 是 | - |  minimum=1 |
+| `session_id` | [Id](api-models.md#id) | 是 | - |  |
+| `turn_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `run_id` | [Id](api-models.md#id) | 是 | - |  |
+| `job_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `generation` | integer | 是 | - |  minimum=1 |
+| `invocation_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `attempt_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `timestamp` | string (date-time) | 是 | - |  |
+| `type` | `subagent.event` | 是 | - |  |
+| `payload` | [SubagentEventPayload](api-models.md#subagenteventpayload) | 是 | - |  |
+
+允许额外字段
+
+### `PhaseEventPayload`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `phase` | `context / intent / plan / execute / verify / fix / response` | 是 | - |  |
+| `iteration` | integer | 是 | - |  minimum=0 |
+| `status` | `started / completed / skipped / failed` | 是 | - |  |
+| `reason` | string / null | 否 | - |  |
+
+允许额外字段
+
+### `PhaseEvent`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `schema_version` | `"1.0"` | 是 | - |  |
+| `event_id` | [Id](api-models.md#id) | 是 | - |  |
+| `sequence` | integer | 是 | - |  minimum=1 |
+| `session_id` | [Id](api-models.md#id) | 是 | - |  |
+| `turn_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `run_id` | [Id](api-models.md#id) | 是 | - |  |
+| `job_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `generation` | integer | 是 | - |  minimum=1 |
+| `invocation_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `attempt_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `timestamp` | string (date-time) | 是 | - |  |
+| `type` | `phase.change` | 是 | - |  |
+| `payload` | [PhaseEventPayload](api-models.md#phaseeventpayload) | 是 | - |  |
+
+允许额外字段
+
+### `ApprovalEventPayload`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `approval_id` | [Id](api-models.md#id) | 是 | - |  |
+| `request_version` | integer | 是 | - |  minimum=1 |
+| `operation_id` | [Id](api-models.md#id) | 是 | - |  |
+| `action_digest` | [Digest](api-models.md#digest) | 是 | - |  |
+| `status` | `pending / approved / rejected / superseded / expired` | 是 | - |  |
+
+允许额外字段
+
+### `ApprovalEvent`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `schema_version` | `"1.0"` | 是 | - |  |
+| `event_id` | [Id](api-models.md#id) | 是 | - |  |
+| `sequence` | integer | 是 | - |  minimum=1 |
+| `session_id` | [Id](api-models.md#id) | 是 | - |  |
+| `turn_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `run_id` | [Id](api-models.md#id) | 是 | - |  |
+| `job_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `generation` | integer | 是 | - |  minimum=1 |
+| `invocation_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `attempt_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `timestamp` | string (date-time) | 是 | - |  |
+| `type` | `approval.request / approval.resolved` | 是 | - |  |
+| `payload` | [ApprovalEventPayload](api-models.md#approvaleventpayload) | 是 | - |  |
+
+允许额外字段
+
+### `InputRequestEventPayload`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `question_id` | [Id](api-models.md#id) | 是 | - |  |
+| `prompt` | string | 是 | - |  |
+| `input_schema` | [JsonSchemaDocument](api-models.md#jsonschemadocument) | 是 | - |  |
+| `reason` | string | 是 | - |  |
+
+允许额外字段
+
+### `InputRequestEvent`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `schema_version` | `"1.0"` | 是 | - |  |
+| `event_id` | [Id](api-models.md#id) | 是 | - |  |
+| `sequence` | integer | 是 | - |  minimum=1 |
+| `session_id` | [Id](api-models.md#id) | 是 | - |  |
+| `turn_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `run_id` | [Id](api-models.md#id) | 是 | - |  |
+| `job_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `generation` | integer | 是 | - |  minimum=1 |
+| `invocation_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `attempt_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `timestamp` | string (date-time) | 是 | - |  |
+| `type` | `input.request` | 是 | - |  |
+| `payload` | [InputRequestEventPayload](api-models.md#inputrequesteventpayload) | 是 | - |  |
+
+允许额外字段
+
+### `InputProgressEventPayload`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `input_id` | [Id](api-models.md#id) | 是 | - |  |
+| `status` | `pending / applied / rejected / superseded` | 是 | - |  |
+| `applied_generation` | integer / null | 是 | - |  |
+
+允许额外字段
+
+### `InputProgressEvent`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `schema_version` | `"1.0"` | 是 | - |  |
+| `event_id` | [Id](api-models.md#id) | 是 | - |  |
+| `sequence` | integer | 是 | - |  minimum=1 |
+| `session_id` | [Id](api-models.md#id) | 是 | - |  |
+| `turn_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `run_id` | [Id](api-models.md#id) | 是 | - |  |
+| `job_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `generation` | integer | 是 | - |  minimum=1 |
+| `invocation_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `attempt_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `timestamp` | string (date-time) | 是 | - |  |
+| `type` | `input.accepted / input.applied` | 是 | - |  |
+| `payload` | [InputProgressEventPayload](api-models.md#inputprogresseventpayload) | 是 | - |  |
+
+允许额外字段
+
+### `CheckpointEventPayload`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `checkpoint_ref` | [CheckpointRef](api-models.md#checkpointref) | 是 | - |  |
+| `superstep` | integer | 是 | - |  minimum=0 |
+
+允许额外字段
+
+### `CheckpointEvent`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `schema_version` | `"1.0"` | 是 | - |  |
+| `event_id` | [Id](api-models.md#id) | 是 | - |  |
+| `sequence` | integer | 是 | - |  minimum=1 |
+| `session_id` | [Id](api-models.md#id) | 是 | - |  |
+| `turn_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `run_id` | [Id](api-models.md#id) | 是 | - |  |
+| `job_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `generation` | integer | 是 | - |  minimum=1 |
+| `invocation_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `attempt_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `timestamp` | string (date-time) | 是 | - |  |
+| `type` | `checkpoint.confirmed` | 是 | - |  |
+| `payload` | [CheckpointEventPayload](api-models.md#checkpointeventpayload) | 是 | - |  |
+
+允许额外字段
+
+### `RecoveryEventPayload`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `operation_ids` | array<[Id](api-models.md#id)> | 是 | - |  |
+| `reason` | string | 是 | - |  |
+| `available_actions` | array<`reconcile / resume / abort`> | 是 | - |  |
+
+允许额外字段
+
+### `RecoveryEvent`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `schema_version` | `"1.0"` | 是 | - |  |
+| `event_id` | [Id](api-models.md#id) | 是 | - |  |
+| `sequence` | integer | 是 | - |  minimum=1 |
+| `session_id` | [Id](api-models.md#id) | 是 | - |  |
+| `turn_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `run_id` | [Id](api-models.md#id) | 是 | - |  |
+| `job_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `generation` | integer | 是 | - |  minimum=1 |
+| `invocation_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `attempt_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `timestamp` | string (date-time) | 是 | - |  |
+| `type` | `recovery.required` | 是 | - |  |
+| `payload` | [RecoveryEventPayload](api-models.md#recoveryeventpayload) | 是 | - |  |
+
+允许额外字段
+
+### `UsageEventPayload`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `usage_record_id` | [Id](api-models.md#id) | 是 | - |  |
+| `usage` | [Usage](api-models.md#usage) | 是 | - |  |
+| `cumulative` | boolean | 是 | - |  |
+
+允许额外字段
+
+### `UsageEvent`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `schema_version` | `"1.0"` | 是 | - |  |
+| `event_id` | [Id](api-models.md#id) | 是 | - |  |
+| `sequence` | integer | 是 | - |  minimum=1 |
+| `session_id` | [Id](api-models.md#id) | 是 | - |  |
+| `turn_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `run_id` | [Id](api-models.md#id) | 是 | - |  |
+| `job_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `generation` | integer | 是 | - |  minimum=1 |
+| `invocation_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `attempt_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `timestamp` | string (date-time) | 是 | - |  |
+| `type` | `token.usage` | 是 | - |  |
+| `payload` | [UsageEventPayload](api-models.md#usageeventpayload) | 是 | - |  |
+
+允许额外字段
+
+### `ContextEventPayload`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `context_id` | [Id](api-models.md#id) | 是 | - |  |
+| `version` | integer | 是 | - |  minimum=1 |
+| `source_message_ids` | array<[Id](api-models.md#id)> | 否 | - |  |
+| `tokens_before` | integer / null | 否 | - |  |
+| `tokens_after` | integer / null | 否 | - |  |
+
+允许额外字段
+
+### `ContextEvent`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `schema_version` | `"1.0"` | 是 | - |  |
+| `event_id` | [Id](api-models.md#id) | 是 | - |  |
+| `sequence` | integer | 是 | - |  minimum=1 |
+| `session_id` | [Id](api-models.md#id) | 是 | - |  |
+| `turn_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `run_id` | [Id](api-models.md#id) | 是 | - |  |
+| `job_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `generation` | integer | 是 | - |  minimum=1 |
+| `invocation_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `attempt_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `timestamp` | string (date-time) | 是 | - |  |
+| `type` | `context.changed / context.compressed` | 是 | - |  |
+| `payload` | [ContextEventPayload](api-models.md#contexteventpayload) | 是 | - |  |
+
+允许额外字段
+
+### `MemoryEventPayload`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `memory_id` | [Id](api-models.md#id) | 是 | - |  |
+| `version` | integer | 是 | - |  minimum=1 |
+| `action` | `created / updated / deleted` | 是 | - |  |
+
+允许额外字段
+
+### `MemoryEvent`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `schema_version` | `"1.0"` | 是 | - |  |
+| `event_id` | [Id](api-models.md#id) | 是 | - |  |
+| `sequence` | integer | 是 | - |  minimum=1 |
+| `session_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `turn_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `run_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `job_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `generation` | integer / null | 是 | - |  |
+| `invocation_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `attempt_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `timestamp` | string (date-time) | 是 | - |  |
+| `type` | `memory.changed` | 是 | - |  |
+| `payload` | [MemoryEventPayload](api-models.md#memoryeventpayload) | 是 | - |  |
+
+允许额外字段
+
+### `ChangeSetEventPayload`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `changeset_id` | [Id](api-models.md#id) | 是 | - |  |
+| `version` | integer | 是 | - |  minimum=1 |
+| `digest` | [Digest](api-models.md#digest) | 是 | - |  |
+| `status` | string | 是 | - |  |
+
+允许额外字段
+
+### `ChangeSetEvent`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `schema_version` | `"1.0"` | 是 | - |  |
+| `event_id` | [Id](api-models.md#id) | 是 | - |  |
+| `sequence` | integer | 是 | - |  minimum=1 |
+| `session_id` | [Id](api-models.md#id) | 是 | - |  |
+| `turn_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `run_id` | [Id](api-models.md#id) | 是 | - |  |
+| `job_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `generation` | integer | 是 | - |  minimum=1 |
+| `invocation_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `attempt_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `timestamp` | string (date-time) | 是 | - |  |
+| `type` | `changeset.changed` | 是 | - |  |
+| `payload` | [ChangeSetEventPayload](api-models.md#changeseteventpayload) | 是 | - |  |
+
+允许额外字段
+
+### `ArtifactEventPayload`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `artifact_id` | [Id](api-models.md#id) | 是 | - |  |
+| `digest` | [Digest](api-models.md#digest) | 是 | - |  |
+| `media_type` | string | 是 | - |  |
+| `byte_length` | integer | 是 | - |  minimum=0 |
+
+允许额外字段
+
+### `ArtifactEvent`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `schema_version` | `"1.0"` | 是 | - |  |
+| `event_id` | [Id](api-models.md#id) | 是 | - |  |
+| `sequence` | integer | 是 | - |  minimum=1 |
+| `session_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `turn_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `run_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `job_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `generation` | integer / null | 是 | - |  |
+| `invocation_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `attempt_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `timestamp` | string (date-time) | 是 | - |  |
+| `type` | `artifact.created` | 是 | - |  |
+| `payload` | [ArtifactEventPayload](api-models.md#artifacteventpayload) | 是 | - |  |
+
+允许额外字段
+
+### `JobEventPayload`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `job_id` | [Id](api-models.md#id) | 是 | - |  |
+| `version` | integer | 是 | - |  minimum=1 |
+| `status` | [JobStatus](api-models.md#jobstatus) | 是 | - |  |
+| `result_url` | string (uri-reference) / null | 否 | - |  |
+
+允许额外字段
+
+### `JobEvent`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `schema_version` | `"1.0"` | 是 | - |  |
+| `event_id` | [Id](api-models.md#id) | 是 | - |  |
+| `sequence` | integer | 是 | - |  minimum=1 |
+| `session_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `turn_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `run_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `job_id` | [Id](api-models.md#id) | 是 | - |  |
+| `generation` | integer / null | 是 | - |  |
+| `invocation_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `attempt_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `timestamp` | string (date-time) | 是 | - |  |
+| `type` | `job.status` | 是 | - |  |
+| `payload` | [JobEventPayload](api-models.md#jobeventpayload) | 是 | - |  |
+
+允许额外字段
+
+### `ProcessStatusEventPayload`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `process_id` | [Id](api-models.md#id) | 是 | - |  |
+| `version` | integer | 是 | - |  minimum=1 |
+| `status` | `starting / running / stopping / exited / failed / recovery_required` | 是 | - |  |
+| `exit_code` | integer / null | 是 | - |  |
+| `termination_reason` | string / null | 否 | - |  |
+
+允许额外字段
+
+### `ProcessStatusEvent`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `schema_version` | `"1.0"` | 是 | - |  |
+| `event_id` | [Id](api-models.md#id) | 是 | - |  |
+| `sequence` | integer | 是 | - |  minimum=1 |
+| `session_id` | [Id](api-models.md#id) | 是 | - |  |
+| `turn_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `run_id` | [Id](api-models.md#id) | 是 | - |  |
+| `job_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `generation` | integer | 是 | - |  minimum=1 |
+| `invocation_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `attempt_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `timestamp` | string (date-time) | 是 | - |  |
+| `type` | `process.status` | 是 | - |  |
+| `payload` | [ProcessStatusEventPayload](api-models.md#processstatuseventpayload) | 是 | - |  |
+
+允许额外字段
+
+### `ProcessOutputEventPayload`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `process_id` | [Id](api-models.md#id) | 是 | - |  |
+| `stream` | `stdout / stderr` | 是 | - |  |
+| `output_offset` | integer | 是 | - |  minimum=0 |
+| `text` | string | 是 | - |  |
+| `artifact_id` | [Id](api-models.md#id) | 是 | - |  |
+
+允许额外字段
+
+### `ProcessOutputEvent`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `schema_version` | `"1.0"` | 是 | - |  |
+| `event_id` | [Id](api-models.md#id) | 是 | - |  |
+| `sequence` | integer | 是 | - |  minimum=1 |
+| `session_id` | [Id](api-models.md#id) | 是 | - |  |
+| `turn_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `run_id` | [Id](api-models.md#id) | 是 | - |  |
+| `job_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `generation` | integer | 是 | - |  minimum=1 |
+| `invocation_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `attempt_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `timestamp` | string (date-time) | 是 | - |  |
+| `type` | `process.output` | 是 | - |  |
+| `payload` | [ProcessOutputEventPayload](api-models.md#processoutputeventpayload) | 是 | - |  |
+
+允许额外字段
+
+### `McpStatusEventPayload`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `server_id` | [Id](api-models.md#id) | 是 | - |  |
+| `connection_id` | [Id](api-models.md#id) / null | 否 | - |  |
+| `version` | integer | 是 | - |  minimum=1 |
+| `status` | string | 是 | - |  |
+| `diagnostics` | array<[Diagnostic](api-models.md#diagnostic)> | 是 | - |  |
+
+允许额外字段
+
+### `McpStatusEvent`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `schema_version` | `"1.0"` | 是 | - |  |
+| `event_id` | [Id](api-models.md#id) | 是 | - |  |
+| `sequence` | integer | 是 | - |  minimum=1 |
+| `session_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `turn_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `run_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `job_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `generation` | integer / null | 是 | - |  |
+| `invocation_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `attempt_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `timestamp` | string (date-time) | 是 | - |  |
+| `type` | `mcp.status` | 是 | - |  |
+| `payload` | [McpStatusEventPayload](api-models.md#mcpstatuseventpayload) | 是 | - |  |
+
+允许额外字段
+
+### `ConfigurationEventPayload`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `resource_id` | [Id](api-models.md#id) | 是 | - |  |
+| `resource_kind` | string | 是 | - |  |
+| `version` | integer | 是 | - |  minimum=1 |
+| `config_digest` | [Digest](api-models.md#digest) | 是 | - |  |
+
+允许额外字段
+
+### `ConfigurationEvent`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `schema_version` | `"1.0"` | 是 | - |  |
+| `event_id` | [Id](api-models.md#id) | 是 | - |  |
+| `sequence` | integer | 是 | - |  minimum=1 |
+| `session_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `turn_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `run_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `job_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `generation` | integer / null | 是 | - |  |
+| `invocation_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `attempt_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `timestamp` | string (date-time) | 是 | - |  |
+| `type` | `configuration.changed` | 是 | - |  |
+| `payload` | [ConfigurationEventPayload](api-models.md#configurationeventpayload) | 是 | - |  |
+
+允许额外字段
+
+### `ServerEvent`
+
+One JSON data object inside an SSE frame. The transport remains text/event-stream, not a JSON array.
+
+**联合类型分支**: oneOf([RunEvent](api-models.md#runevent), [AttemptEvent](api-models.md#attemptevent), [MessageDeltaEvent](api-models.md#messagedeltaevent), [MessageCompletedEvent](api-models.md#messagecompletedevent), [MessageFailedEvent](api-models.md#messagefailedevent), [ToolCallDeltaEvent](api-models.md#toolcalldeltaevent), [ToolExecutionEvent](api-models.md#toolexecutionevent), [SubagentEvent](api-models.md#subagentevent), [PhaseEvent](api-models.md#phaseevent), [ApprovalEvent](api-models.md#approvalevent), [InputRequestEvent](api-models.md#inputrequestevent), [InputProgressEvent](api-models.md#inputprogressevent), [CheckpointEvent](api-models.md#checkpointevent), [RecoveryEvent](api-models.md#recoveryevent), [UsageEvent](api-models.md#usageevent), [ContextEvent](api-models.md#contextevent), [MemoryEvent](api-models.md#memoryevent), [ChangeSetEvent](api-models.md#changesetevent), [ArtifactEvent](api-models.md#artifactevent), [JobEvent](api-models.md#jobevent), [ProcessStatusEvent](api-models.md#processstatusevent), [ProcessOutputEvent](api-models.md#processoutputevent), [McpStatusEvent](api-models.md#mcpstatusevent), [ConfigurationEvent](api-models.md#configurationevent))
+
+### `ModelDiscover`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+
+拒绝未声明字段
+
+### `PhaseSummary`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `phase` | `context / intent / plan / execute / verify / fix / response` | 是 | - |  |
+| `iteration` | integer | 是 | - |  minimum=0 |
+| `status` | `started / completed / skipped / failed` | 是 | - |  |
+| `reason` | string / null | 否 | - |  |
+| `usage` | [Usage](api-models.md#usage) | 是 | - |  |
+
+允许额外字段
+
+### `WorkspaceImportJobResult`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `kind` | `"workspace_import"` | 是 | - |  |
+| `workspace_id` | [Id](api-models.md#id) | 是 | - |  |
+| `imported_counts` | object | 是 | - |  |
+| `diagnostics` | array<[Diagnostic](api-models.md#diagnostic)> | 是 | - |  |
+
+允许额外字段
+
+### `WorkspaceExportJobResult`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `kind` | `"workspace_export"` | 是 | - |  |
+| `artifact_id` | [Id](api-models.md#id) | 是 | - |  |
+
+允许额外字段
+
+### `ForkJobResult`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `kind` | `"fork"` | 是 | - |  |
+| `session_id` | [Id](api-models.md#id) | 是 | - |  |
+| `working_copy_id` | [Id](api-models.md#id) / null | 是 | - |  |
+| `projection_boundary` | [Id](api-models.md#id) | 是 | - |  |
+
+允许额外字段
+
+### `ExportJobResult`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `kind` | `"export"` | 是 | - |  |
+| `artifact_id` | [Id](api-models.md#id) | 是 | - |  |
+| `format` | [FormatSelection](api-models.md#formatselection) | 是 | - |  |
+
+允许额外字段
+
+### `ShareJobResult`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `kind` | `"share"` | 是 | - |  |
+| `gist_id` | string | 是 | - |  |
+| `gist_url` | string (uri) | 是 | - |  |
+| `visibility` | `public / secret` | 是 | - |  |
+
+允许额外字段
+
+### `InstallationJobResult`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `kind` | `"installation"` | 是 | - |  |
+| `resource_kind` | `skill / plugin` | 是 | - |  |
+| `installed_resource_id` | [Id](api-models.md#id) | 是 | - |  |
+| `environment_id` | [Id](api-models.md#id) / null | 是 | - |  |
+
+允许额外字段
+
+### `GitJobResult`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `kind` | `"git"` | 是 | - |  |
+| `operation_id` | [Id](api-models.md#id) | 是 | - |  |
+| `head` | string | 是 | - |  |
+| `branch` | string | 是 | - |  |
+
+允许额外字段
+
+### `ApplyJobResult`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `kind` | `"apply"` | 是 | - |  |
+| `changeset_id` | [Id](api-models.md#id) | 是 | - |  |
+| `status` | `applied / partially_applied / conflict` | 是 | - |  |
+| `files` | array<object> | 是 | - |  |
+
+允许额外字段
+
+**`ApplyJobResult.files[]`**
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `file_id` | [Id](api-models.md#id) | 是 | - |  |
+| `status` | `applied / conflict / unknown` | 是 | - |  |
+| `observed_hash` | [Digest](api-models.md#digest) / null | 是 | - |  |
+
+### `MemoryExtractionJobResult`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `kind` | `"memory_extraction"` | 是 | - |  |
+| `memory_ids` | array<[Id](api-models.md#id)> | 是 | - |  |
+| `source_digest` | [Digest](api-models.md#digest) | 是 | - |  |
+
+允许额外字段
+
+### `IndexRebuildJobResult`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `kind` | `"index_rebuild"` | 是 | - |  |
+| `index_name` | string | 是 | - |  |
+| `items_indexed` | integer | 是 | - |  minimum=0 |
+
+允许额外字段
+
+### `ProviderTestJobResult`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `kind` | `"provider_test"` | 是 | - |  |
+| `provider_id` | [Id](api-models.md#id) | 是 | - |  |
+| `test_kind` | `chat / embedding` | 是 | - |  |
+| `valid` | boolean | 是 | - |  |
+| `diagnostics` | array<[Diagnostic](api-models.md#diagnostic)> | 是 | - |  |
+| `usage` | [Usage](api-models.md#usage) | 是 | - |  |
+
+允许额外字段
+
+### `ModelDiscoveryJobResult`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `kind` | `"model_discovery"` | 是 | - |  |
+| `provider_id` | [Id](api-models.md#id) | 是 | - |  |
+| `models` | array<[ModelProfile](api-models.md#modelprofile)> | 是 | - |  |
+| `diagnostics` | array<[Diagnostic](api-models.md#diagnostic)> | 是 | - |  |
+
+允许额外字段
+
+### `WorkflowConversionJobResult`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `kind` | `"workflow_conversion"` | 是 | - |  |
+| `draft` | [WorkflowConversionResult](api-models.md#workflowconversionresult) | 是 | - |  |
+
+允许额外字段
+
+### `JobResult`
+
+**联合类型分支**: oneOf([WorkspaceImportJobResult](api-models.md#workspaceimportjobresult), [WorkspaceExportJobResult](api-models.md#workspaceexportjobresult), [ForkJobResult](api-models.md#forkjobresult), [ExportJobResult](api-models.md#exportjobresult), [ShareJobResult](api-models.md#sharejobresult), [InstallationJobResult](api-models.md#installationjobresult), [GitJobResult](api-models.md#gitjobresult), [ApplyJobResult](api-models.md#applyjobresult), [MemoryExtractionJobResult](api-models.md#memoryextractionjobresult), [IndexRebuildJobResult](api-models.md#indexrebuildjobresult), [ProviderTestJobResult](api-models.md#providertestjobresult), [ModelDiscoveryJobResult](api-models.md#modeldiscoveryjobresult), [WorkflowConversionJobResult](api-models.md#workflowconversionjobresult))
+

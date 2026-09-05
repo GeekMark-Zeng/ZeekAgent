@@ -1,0 +1,422 @@
+/api/v1/approvals:
+  get:
+    tags:
+    - Approvals
+    operationId: listApprovals
+    summary: List action approvals
+    description: List action approvals.
+    responses:
+      '200':
+        description: Successful response.
+        headers:
+          X-Request-ID:
+            $ref: ../openapi.yaml#/components/headers/RequestId
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/ApprovalPage
+            example:
+              items: []
+              next_cursor: null
+              snapshot_cursor: resource_01
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error400
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error403
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error404
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Error409
+      '410':
+        $ref: ../openapi.yaml#/components/responses/Error410
+      '422':
+        $ref: ../openapi.yaml#/components/responses/Error422
+      '429':
+        $ref: ../openapi.yaml#/components/responses/Error429
+      '500':
+        $ref: ../openapi.yaml#/components/responses/Error500
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error503
+    security: []
+    parameters:
+    - name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 200
+        default: 50
+      description: Filter by limit.
+    - name: cursor
+      in: query
+      required: false
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Cursor
+      description: Filter by cursor.
+    - name: snapshot_cursor
+      in: query
+      required: false
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Cursor
+      description: Filter by snapshot cursor.
+    - name: run_id
+      in: query
+      required: false
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Id
+      description: Filter by run id.
+    - name: job_id
+      in: query
+      required: false
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Id
+      description: Filter by job id.
+    - name: status
+      in: query
+      required: false
+      schema:
+        type: string
+        enum:
+        - pending
+        - approved
+        - rejected
+        - superseded
+        - expired
+      description: Filter by status.
+/api/v1/approvals/{approval_id}:
+  get:
+    tags:
+    - Approvals
+    operationId: getApproval
+    summary: Read an approval
+    description: Read an approval.
+    responses:
+      '200':
+        description: Successful response.
+        headers:
+          X-Request-ID:
+            $ref: ../openapi.yaml#/components/headers/RequestId
+          ETag:
+            $ref: ../openapi.yaml#/components/headers/ETag
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/Approval
+            example:
+              id: resource_01
+              version: 1
+              created_at: '2026-09-06T00:00:00Z'
+              updated_at: '2026-09-06T00:00:00Z'
+              operation_id: resource_01
+              run_id: run_01
+              job_id: null
+              request_version: 1
+              action_digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+              normalized_action: {}
+              target: {}
+              high_risk: false
+              allowed_decisions: []
+              allowed_grant_scopes: []
+              status: pending
+              expires_at: null
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error400
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error403
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error404
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Error409
+      '410':
+        $ref: ../openapi.yaml#/components/responses/Error410
+      '422':
+        $ref: ../openapi.yaml#/components/responses/Error422
+      '429':
+        $ref: ../openapi.yaml#/components/responses/Error429
+      '500':
+        $ref: ../openapi.yaml#/components/responses/Error500
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error503
+    security: []
+    parameters:
+    - name: approval_id
+      in: path
+      required: true
+      description: Opaque approval id.
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Id
+      example: approval_01
+/api/v1/approvals/{approval_id}/decisions:
+  post:
+    tags:
+    - Approvals
+    operationId: decideApproval
+    summary: Approve reject or edit an action
+    description: The first valid compare-and-set decision wins. High-risk actions require grant_scope=none. An edit
+      creates a new digest and reevaluates permission; it never silently authorizes changed arguments. Body expected_version
+      targets Approval.request_version, while If-Match independently checks Approval.version. These versions need
+      not be equal. If-Match must match the resource version; expected_version in the body must agree unless this
+      is an approval request_version check, which is independent. The version target is the resource named by this
+      operation, not automatically the parent session. Idempotency-Key is required. Same key and different semantic
+      input returns 409.
+    responses:
+      '200':
+        description: Successful response.
+        headers:
+          X-Request-ID:
+            $ref: ../openapi.yaml#/components/headers/RequestId
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/ApprovalDecisionResult
+            example:
+              approval:
+                id: resource_01
+                version: 1
+                created_at: '2026-09-06T00:00:00Z'
+                updated_at: '2026-09-06T00:00:00Z'
+                operation_id: resource_01
+                run_id: run_01
+                job_id: null
+                request_version: 1
+                action_digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+                normalized_action: {}
+                target: {}
+                high_risk: false
+                allowed_decisions: []
+                allowed_grant_scopes: []
+                status: pending
+                expires_at: null
+              grant_id: null
+              new_approval_id: null
+              resume_queued: false
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error400
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error403
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error404
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Error409
+      '410':
+        $ref: ../openapi.yaml#/components/responses/Error410
+      '412':
+        $ref: ../openapi.yaml#/components/responses/Error412
+      '413':
+        $ref: ../openapi.yaml#/components/responses/Error413
+      '415':
+        $ref: ../openapi.yaml#/components/responses/Error415
+      '422':
+        $ref: ../openapi.yaml#/components/responses/Error422
+      '428':
+        $ref: ../openapi.yaml#/components/responses/Error428
+      '429':
+        $ref: ../openapi.yaml#/components/responses/Error429
+      '500':
+        $ref: ../openapi.yaml#/components/responses/Error500
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error503
+    security: []
+    parameters:
+    - name: approval_id
+      in: path
+      required: true
+      description: Opaque approval id.
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Id
+      example: approval_01
+    - $ref: ../openapi.yaml#/components/parameters/IfMatch
+    - $ref: ../openapi.yaml#/components/parameters/IdempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/ApprovalDecision
+          example:
+            expected_version: 1
+            decision: approve
+            action_digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+            grant_scope: none
+/api/v1/grants:
+  get:
+    tags:
+    - Approvals
+    operationId: listGrants
+    summary: List reusable grants
+    description: List reusable grants.
+    responses:
+      '200':
+        description: Successful response.
+        headers:
+          X-Request-ID:
+            $ref: ../openapi.yaml#/components/headers/RequestId
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/GrantPage
+            example:
+              items: []
+              next_cursor: null
+              snapshot_cursor: resource_01
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error400
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error403
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error404
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Error409
+      '410':
+        $ref: ../openapi.yaml#/components/responses/Error410
+      '422':
+        $ref: ../openapi.yaml#/components/responses/Error422
+      '429':
+        $ref: ../openapi.yaml#/components/responses/Error429
+      '500':
+        $ref: ../openapi.yaml#/components/responses/Error500
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error503
+    security: []
+    parameters:
+    - name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 200
+        default: 50
+      description: Filter by limit.
+    - name: cursor
+      in: query
+      required: false
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Cursor
+      description: Filter by cursor.
+    - name: snapshot_cursor
+      in: query
+      required: false
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Cursor
+      description: Filter by snapshot cursor.
+    - name: scope
+      in: query
+      required: false
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Scope
+      description: Filter by scope.
+    - name: scope_id
+      in: query
+      required: false
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Id
+      description: Filter by scope id.
+/api/v1/grants/{grant_id}:
+  get:
+    tags:
+    - Approvals
+    operationId: getGrant
+    summary: Read a reusable grant
+    description: Read a reusable grant.
+    responses:
+      '200':
+        description: Successful response.
+        headers:
+          X-Request-ID:
+            $ref: ../openapi.yaml#/components/headers/RequestId
+          ETag:
+            $ref: ../openapi.yaml#/components/headers/ETag
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/Grant
+            example:
+              id: resource_01
+              version: 1
+              created_at: '2026-09-06T00:00:00Z'
+              updated_at: '2026-09-06T00:00:00Z'
+              scope: user
+              scope_id: resource_01
+              fingerprint: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+              target: {}
+              execution_context:
+                mode: trusted_local
+                trusted_host_mcp: false
+              revoked_at: null
+              expires_at: null
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error400
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error403
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error404
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Error409
+      '410':
+        $ref: ../openapi.yaml#/components/responses/Error410
+      '422':
+        $ref: ../openapi.yaml#/components/responses/Error422
+      '429':
+        $ref: ../openapi.yaml#/components/responses/Error429
+      '500':
+        $ref: ../openapi.yaml#/components/responses/Error500
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error503
+    security: []
+    parameters:
+    - name: grant_id
+      in: path
+      required: true
+      description: Opaque grant id.
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Id
+      example: grant_01
+  delete:
+    tags:
+    - Approvals
+    operationId: revokeGrant
+    summary: Revoke a reusable grant
+    description: Records revocation and retains audit history. Revocation affects future tool dispatch, including
+      descendants that inherited the grant. If-Match must match the resource version; expected_version in the body
+      must agree unless this is an approval request_version check, which is independent. The version target is the
+      resource named by this operation, not automatically the parent session.
+    responses:
+      '204':
+        description: Completed; no response body.
+        headers:
+          X-Request-ID:
+            $ref: ../openapi.yaml#/components/headers/RequestId
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error400
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error403
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error404
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Error409
+      '410':
+        $ref: ../openapi.yaml#/components/responses/Error410
+      '412':
+        $ref: ../openapi.yaml#/components/responses/Error412
+      '422':
+        $ref: ../openapi.yaml#/components/responses/Error422
+      '428':
+        $ref: ../openapi.yaml#/components/responses/Error428
+      '429':
+        $ref: ../openapi.yaml#/components/responses/Error429
+      '500':
+        $ref: ../openapi.yaml#/components/responses/Error500
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error503
+    security: []
+    parameters:
+    - name: grant_id
+      in: path
+      required: true
+      description: Opaque grant id.
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Id
+      example: grant_01
+    - $ref: ../openapi.yaml#/components/parameters/IfMatch

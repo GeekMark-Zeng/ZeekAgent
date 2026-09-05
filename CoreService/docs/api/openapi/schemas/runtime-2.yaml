@@ -1,0 +1,787 @@
+Checkpoint:
+  type: object
+  properties:
+    checkpoint_ref:
+      $ref: ../openapi.yaml#/components/schemas/CheckpointRef
+    recoverable:
+      type: boolean
+    reason:
+      anyOf:
+      - type: string
+      - type: 'null'
+    superstep:
+      type: integer
+      minimum: 0
+    protected_by:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/Id
+  required:
+  - checkpoint_ref
+  - recoverable
+  - superstep
+  - protected_by
+  additionalProperties: true
+ForkPreviewCreate:
+  type: object
+  properties:
+    message_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    expected_message_version:
+      type: integer
+      minimum: 1
+  required:
+  - message_id
+  - expected_message_version
+  additionalProperties: false
+ForkPreview:
+  type: object
+  properties:
+    id:
+      type: string
+      description: Opaque resource identifier.
+      minLength: 1
+    version:
+      type: integer
+      minimum: 1
+    created_at:
+      type: string
+      format: date-time
+    updated_at:
+      type: string
+      format: date-time
+    preview_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    history_prefix_hash:
+      $ref: ../openapi.yaml#/components/schemas/Digest
+    requested_message_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    projection_boundary:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    omitted_open_group_ids:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/Id
+    file_snapshot_ref:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    available_snapshot_ids:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/Id
+    diagnostics:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/Diagnostic
+    expires_at:
+      type: string
+      format: date-time
+  required:
+  - id
+  - version
+  - created_at
+  - updated_at
+  - preview_id
+  - history_prefix_hash
+  - requested_message_id
+  - projection_boundary
+  - omitted_open_group_ids
+  - file_snapshot_ref
+  - available_snapshot_ids
+  - diagnostics
+  - expires_at
+  additionalProperties: true
+ForkCreate:
+  type: object
+  properties:
+    preview_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    history_prefix_hash:
+      $ref: ../openapi.yaml#/components/schemas/Digest
+    file_snapshot_ref:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    title:
+      type: string
+  required:
+  - preview_id
+  - history_prefix_hash
+  - file_snapshot_ref
+  additionalProperties: false
+Job:
+  type: object
+  properties:
+    id:
+      type: string
+      description: Opaque resource identifier.
+      minLength: 1
+    version:
+      type: integer
+      minimum: 1
+    created_at:
+      type: string
+      format: date-time
+    updated_at:
+      type: string
+      format: date-time
+    kind:
+      type: string
+      enum:
+      - workspace_import
+      - workspace_export
+      - fork
+      - export
+      - share
+      - installation
+      - git
+      - apply
+      - memory_extraction
+      - index_rebuild
+      - provider_test
+      - model_discovery
+      - workflow_conversion
+    status:
+      $ref: ../openapi.yaml#/components/schemas/JobStatus
+    run_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    attempts:
+      type: integer
+      minimum: 0
+    result:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/JobResult
+      - type: 'null'
+    artifact_ids:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/Id
+    approval_ids:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/Id
+    diagnostics:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/Diagnostic
+  required:
+  - id
+  - version
+  - created_at
+  - updated_at
+  - kind
+  - status
+  - attempts
+  - result
+  - artifact_ids
+  - approval_ids
+  - diagnostics
+  additionalProperties: true
+  allOf:
+  - if:
+      properties:
+        status:
+          const: succeeded
+      required:
+      - status
+    then:
+      properties:
+        result:
+          $ref: ../openapi.yaml#/components/schemas/JobResult
+  - if:
+      properties:
+        kind:
+          const: workspace_import
+      required:
+      - kind
+    then:
+      properties:
+        result:
+          anyOf:
+          - $ref: ../openapi.yaml#/components/schemas/WorkspaceImportJobResult
+          - type: 'null'
+  - if:
+      properties:
+        kind:
+          const: workspace_export
+      required:
+      - kind
+    then:
+      properties:
+        result:
+          anyOf:
+          - $ref: ../openapi.yaml#/components/schemas/WorkspaceExportJobResult
+          - type: 'null'
+  - if:
+      properties:
+        kind:
+          const: fork
+      required:
+      - kind
+    then:
+      properties:
+        result:
+          anyOf:
+          - $ref: ../openapi.yaml#/components/schemas/ForkJobResult
+          - type: 'null'
+  - if:
+      properties:
+        kind:
+          const: export
+      required:
+      - kind
+    then:
+      properties:
+        result:
+          anyOf:
+          - $ref: ../openapi.yaml#/components/schemas/ExportJobResult
+          - type: 'null'
+  - if:
+      properties:
+        kind:
+          const: share
+      required:
+      - kind
+    then:
+      properties:
+        result:
+          anyOf:
+          - $ref: ../openapi.yaml#/components/schemas/ShareJobResult
+          - type: 'null'
+  - if:
+      properties:
+        kind:
+          const: installation
+      required:
+      - kind
+    then:
+      properties:
+        result:
+          anyOf:
+          - $ref: ../openapi.yaml#/components/schemas/InstallationJobResult
+          - type: 'null'
+  - if:
+      properties:
+        kind:
+          const: git
+      required:
+      - kind
+    then:
+      properties:
+        result:
+          anyOf:
+          - $ref: ../openapi.yaml#/components/schemas/GitJobResult
+          - type: 'null'
+  - if:
+      properties:
+        kind:
+          const: apply
+      required:
+      - kind
+    then:
+      properties:
+        result:
+          anyOf:
+          - $ref: ../openapi.yaml#/components/schemas/ApplyJobResult
+          - type: 'null'
+  - if:
+      properties:
+        kind:
+          const: memory_extraction
+      required:
+      - kind
+    then:
+      properties:
+        result:
+          anyOf:
+          - $ref: ../openapi.yaml#/components/schemas/MemoryExtractionJobResult
+          - type: 'null'
+  - if:
+      properties:
+        kind:
+          const: index_rebuild
+      required:
+      - kind
+    then:
+      properties:
+        result:
+          anyOf:
+          - $ref: ../openapi.yaml#/components/schemas/IndexRebuildJobResult
+          - type: 'null'
+  - if:
+      properties:
+        kind:
+          const: provider_test
+      required:
+      - kind
+    then:
+      properties:
+        result:
+          anyOf:
+          - $ref: ../openapi.yaml#/components/schemas/ProviderTestJobResult
+          - type: 'null'
+  - if:
+      properties:
+        kind:
+          const: model_discovery
+      required:
+      - kind
+    then:
+      properties:
+        result:
+          anyOf:
+          - $ref: ../openapi.yaml#/components/schemas/ModelDiscoveryJobResult
+          - type: 'null'
+  - if:
+      properties:
+        kind:
+          const: workflow_conversion
+      required:
+      - kind
+    then:
+      properties:
+        result:
+          anyOf:
+          - $ref: ../openapi.yaml#/components/schemas/WorkflowConversionJobResult
+          - type: 'null'
+Artifact:
+  type: object
+  properties:
+    id:
+      type: string
+      description: Opaque resource identifier.
+      minLength: 1
+    version:
+      type: integer
+      minimum: 1
+    created_at:
+      type: string
+      format: date-time
+    updated_at:
+      type: string
+      format: date-time
+    digest:
+      $ref: ../openapi.yaml#/components/schemas/Digest
+    media_type:
+      type: string
+    byte_length:
+      type: integer
+      minimum: 0
+    filename:
+      anyOf:
+      - type: string
+      - type: 'null'
+    status:
+      type: string
+      enum:
+      - preparing
+      - ready
+      - unavailable
+    content_url:
+      type: string
+      format: uri-reference
+    origin:
+      $ref: ../openapi.yaml#/components/schemas/JsonObject
+  required:
+  - id
+  - version
+  - created_at
+  - updated_at
+  - digest
+  - media_type
+  - byte_length
+  - status
+  - content_url
+  - origin
+  additionalProperties: true
+ArtifactUpload:
+  type: object
+  properties:
+    file:
+      type: string
+      format: binary
+    purpose:
+      type: string
+      enum:
+      - message
+      - import
+      - evidence
+      default: message
+    session_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    filename:
+      type: string
+  required:
+  - file
+  additionalProperties: false
+SharePreview:
+  type: object
+  properties:
+    id:
+      type: string
+      description: Opaque resource identifier.
+      minLength: 1
+    version:
+      type: integer
+      minimum: 1
+    created_at:
+      type: string
+      format: date-time
+    updated_at:
+      type: string
+      format: date-time
+    preview_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    visibility:
+      type: string
+      enum:
+      - public
+      - secret
+      default: public
+    content_digest:
+      $ref: ../openapi.yaml#/components/schemas/Digest
+    files:
+      type: array
+      items:
+        type: object
+        properties:
+          name:
+            type: string
+          content:
+            type: string
+        required:
+        - name
+        - content
+        additionalProperties: true
+    excluded_artifact_ids:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/Id
+    expires_at:
+      type: string
+      format: date-time
+  required:
+  - id
+  - version
+  - created_at
+  - updated_at
+  - preview_id
+  - visibility
+  - content_digest
+  - files
+  - excluded_artifact_ids
+  - expires_at
+  additionalProperties: true
+SharePreviewCreate:
+  type: object
+  properties:
+    visibility:
+      type: string
+      enum:
+      - public
+      - secret
+      default: public
+    description:
+      type: string
+    options:
+      $ref: ../openapi.yaml#/components/schemas/ExportOptions
+  required:
+  - options
+  additionalProperties: false
+ShareCreate:
+  type: object
+  properties:
+    preview_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    content_digest:
+      $ref: ../openapi.yaml#/components/schemas/Digest
+    visibility:
+      type: string
+      enum:
+      - public
+      - secret
+      default: public
+    credential_ref:
+      $ref: ../openapi.yaml#/components/schemas/Id
+  required:
+  - preview_id
+  - content_digest
+  - credential_ref
+  additionalProperties: false
+RunSnapshot:
+  type: object
+  properties:
+    snapshot_version:
+      type: integer
+      minimum: 1
+    snapshot_cursor:
+      $ref: ../openapi.yaml#/components/schemas/Cursor
+    run:
+      $ref: ../openapi.yaml#/components/schemas/Run
+    messages:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/Message
+    approvals:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/Approval
+    invocations:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/Invocation
+    checkpoint_sync:
+      type: string
+      enum:
+      - unverified
+      - confirmed
+      - mismatch
+    page_links:
+      type: object
+      additionalProperties:
+        type: string
+        format: uri-reference
+  required:
+  - snapshot_version
+  - snapshot_cursor
+  - run
+  - messages
+  - approvals
+  - invocations
+  - checkpoint_sync
+  - page_links
+  additionalProperties: true
+WorkspacePage:
+  type: object
+  properties:
+    items:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/Workspace
+    next_cursor:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Cursor
+      - type: 'null'
+    snapshot_cursor:
+      $ref: ../openapi.yaml#/components/schemas/Cursor
+  required:
+  - items
+  - next_cursor
+  - snapshot_cursor
+  additionalProperties: true
+SessionPage:
+  type: object
+  properties:
+    items:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/Session
+    next_cursor:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Cursor
+      - type: 'null'
+    snapshot_cursor:
+      $ref: ../openapi.yaml#/components/schemas/Cursor
+  required:
+  - items
+  - next_cursor
+  - snapshot_cursor
+  additionalProperties: true
+MessagePage:
+  type: object
+  properties:
+    items:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/Message
+    next_cursor:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Cursor
+      - type: 'null'
+    snapshot_cursor:
+      $ref: ../openapi.yaml#/components/schemas/Cursor
+  required:
+  - items
+  - next_cursor
+  - snapshot_cursor
+  additionalProperties: true
+MessageHitPage:
+  type: object
+  properties:
+    items:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/MessageHit
+    next_cursor:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Cursor
+      - type: 'null'
+    snapshot_cursor:
+      $ref: ../openapi.yaml#/components/schemas/Cursor
+  required:
+  - items
+  - next_cursor
+  - snapshot_cursor
+  additionalProperties: true
+TurnPage:
+  type: object
+  properties:
+    items:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/Turn
+    next_cursor:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Cursor
+      - type: 'null'
+    snapshot_cursor:
+      $ref: ../openapi.yaml#/components/schemas/Cursor
+  required:
+  - items
+  - next_cursor
+  - snapshot_cursor
+  additionalProperties: true
+RunPage:
+  type: object
+  properties:
+    items:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/Run
+    next_cursor:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Cursor
+      - type: 'null'
+    snapshot_cursor:
+      $ref: ../openapi.yaml#/components/schemas/Cursor
+  required:
+  - items
+  - next_cursor
+  - snapshot_cursor
+  additionalProperties: true
+AttemptPage:
+  type: object
+  properties:
+    items:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/Attempt
+    next_cursor:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Cursor
+      - type: 'null'
+    snapshot_cursor:
+      $ref: ../openapi.yaml#/components/schemas/Cursor
+  required:
+  - items
+  - next_cursor
+  - snapshot_cursor
+  additionalProperties: true
+InvocationPage:
+  type: object
+  properties:
+    items:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/Invocation
+    next_cursor:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Cursor
+      - type: 'null'
+    snapshot_cursor:
+      $ref: ../openapi.yaml#/components/schemas/Cursor
+  required:
+  - items
+  - next_cursor
+  - snapshot_cursor
+  additionalProperties: true
+CheckpointPage:
+  type: object
+  properties:
+    items:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/Checkpoint
+    next_cursor:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Cursor
+      - type: 'null'
+    snapshot_cursor:
+      $ref: ../openapi.yaml#/components/schemas/Cursor
+  required:
+  - items
+  - next_cursor
+  - snapshot_cursor
+  additionalProperties: true
+ArtifactPage:
+  type: object
+  properties:
+    items:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/Artifact
+    next_cursor:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Cursor
+      - type: 'null'
+    snapshot_cursor:
+      $ref: ../openapi.yaml#/components/schemas/Cursor
+  required:
+  - items
+  - next_cursor
+  - snapshot_cursor
+  additionalProperties: true
+JobPage:
+  type: object
+  properties:
+    items:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/Job
+    next_cursor:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Cursor
+      - type: 'null'
+    snapshot_cursor:
+      $ref: ../openapi.yaml#/components/schemas/Cursor
+  required:
+  - items
+  - next_cursor
+  - snapshot_cursor
+  additionalProperties: true
+PhaseSummary:
+  type: object
+  properties:
+    phase:
+      type: string
+      enum:
+      - context
+      - intent
+      - plan
+      - execute
+      - verify
+      - fix
+      - response
+    iteration:
+      type: integer
+      minimum: 0
+    status:
+      type: string
+      enum:
+      - started
+      - completed
+      - skipped
+      - failed
+    reason:
+      anyOf:
+      - type: string
+      - type: 'null'
+    usage:
+      $ref: ../openapi.yaml#/components/schemas/Usage
+  required:
+  - phase
+  - iteration
+  - status
+  - usage
+  additionalProperties: true

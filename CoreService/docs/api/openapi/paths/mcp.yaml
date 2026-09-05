@@ -1,0 +1,913 @@
+/api/v1/mcp-servers:
+  get:
+    tags:
+    - MCP
+    operationId: listMcpServers
+    summary: List mcp servers
+    description: List mcp servers.
+    responses:
+      '200':
+        description: Successful response.
+        headers:
+          X-Request-ID:
+            $ref: ../openapi.yaml#/components/headers/RequestId
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/McpServerPage
+            example:
+              items: []
+              next_cursor: null
+              snapshot_cursor: resource_01
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error400
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error403
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error404
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Error409
+      '410':
+        $ref: ../openapi.yaml#/components/responses/Error410
+      '422':
+        $ref: ../openapi.yaml#/components/responses/Error422
+      '429':
+        $ref: ../openapi.yaml#/components/responses/Error429
+      '500':
+        $ref: ../openapi.yaml#/components/responses/Error500
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error503
+    security: []
+    parameters:
+    - name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 200
+        default: 50
+      description: Filter by limit.
+    - name: cursor
+      in: query
+      required: false
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Cursor
+      description: Filter by cursor.
+    - name: snapshot_cursor
+      in: query
+      required: false
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Cursor
+      description: Filter by snapshot cursor.
+    - name: workspace_id
+      in: query
+      required: false
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Id
+      description: Filter by workspace id.
+  post:
+    tags:
+    - MCP
+    operationId: createMcpServer
+    summary: Create McpServer
+    description: Creating or enabling external endpoints authorizes only their declared target and purpose; missing
+      prerequisites are reported. Only writable source layers can be changed. Source fields are canonical API fields,
+      not raw vendor constructor arguments. Idempotency-Key is required. Same key and different semantic input returns
+      409.
+    responses:
+      '201':
+        description: Resource created.
+        headers:
+          X-Request-ID:
+            $ref: ../openapi.yaml#/components/headers/RequestId
+          Location:
+            $ref: ../openapi.yaml#/components/headers/Location
+          ETag:
+            $ref: ../openapi.yaml#/components/headers/ETag
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/McpServer
+            example:
+              id: resource_01
+              version: 1
+              created_at: '2026-09-06T00:00:00Z'
+              updated_at: '2026-09-06T00:00:00Z'
+              name: example
+              connection:
+                transport: stdio
+                command: example
+                execution_mode: trusted_local
+                trusted_host: false
+              source:
+                scope: builtin
+                qualified_name: example
+                writable: false
+              enabled: false
+              authorization_status: not_required
+              diagnostics: []
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error400
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error403
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error404
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Error409
+      '410':
+        $ref: ../openapi.yaml#/components/responses/Error410
+      '413':
+        $ref: ../openapi.yaml#/components/responses/Error413
+      '415':
+        $ref: ../openapi.yaml#/components/responses/Error415
+      '422':
+        $ref: ../openapi.yaml#/components/responses/Error422
+      '429':
+        $ref: ../openapi.yaml#/components/responses/Error429
+      '500':
+        $ref: ../openapi.yaml#/components/responses/Error500
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error503
+    security: []
+    parameters:
+    - $ref: ../openapi.yaml#/components/parameters/IdempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/McpServerCreate
+          example:
+            name: example
+            connection:
+              transport: stdio
+              command: example
+              execution_mode: trusted_local
+              trusted_host: false
+            write_scope:
+              scope: user
+            enabled: false
+/api/v1/mcp-servers/{server_id}:
+  get:
+    tags:
+    - MCP
+    operationId: getMcpServer
+    summary: Read McpServer
+    description: Read McpServer.
+    responses:
+      '200':
+        description: Successful response.
+        headers:
+          X-Request-ID:
+            $ref: ../openapi.yaml#/components/headers/RequestId
+          ETag:
+            $ref: ../openapi.yaml#/components/headers/ETag
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/McpServer
+            example:
+              id: resource_01
+              version: 1
+              created_at: '2026-09-06T00:00:00Z'
+              updated_at: '2026-09-06T00:00:00Z'
+              name: example
+              connection:
+                transport: stdio
+                command: example
+                execution_mode: trusted_local
+                trusted_host: false
+              source:
+                scope: builtin
+                qualified_name: example
+                writable: false
+              enabled: false
+              authorization_status: not_required
+              diagnostics: []
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error400
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error403
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error404
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Error409
+      '410':
+        $ref: ../openapi.yaml#/components/responses/Error410
+      '422':
+        $ref: ../openapi.yaml#/components/responses/Error422
+      '429':
+        $ref: ../openapi.yaml#/components/responses/Error429
+      '500':
+        $ref: ../openapi.yaml#/components/responses/Error500
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error503
+    security: []
+    parameters:
+    - name: server_id
+      in: path
+      required: true
+      description: Opaque server id.
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Id
+      example: server_01
+  patch:
+    tags:
+    - MCP
+    operationId: patchMcpServer
+    summary: Update McpServer
+    description: Omitted fields are unchanged. A supplied definition replaces that stored definition; lists replace
+      rather than append. Active runs keep their configuration snapshot except immediate revocation and tool disable
+      checks. If-Match must match the resource version; expected_version in the body must agree unless this is an
+      approval request_version check, which is independent. The version target is the resource named by this operation,
+      not automatically the parent session.
+    responses:
+      '200':
+        description: Successful response.
+        headers:
+          X-Request-ID:
+            $ref: ../openapi.yaml#/components/headers/RequestId
+          ETag:
+            $ref: ../openapi.yaml#/components/headers/ETag
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/McpServer
+            example:
+              id: resource_01
+              version: 1
+              created_at: '2026-09-06T00:00:00Z'
+              updated_at: '2026-09-06T00:00:00Z'
+              name: example
+              connection:
+                transport: stdio
+                command: example
+                execution_mode: trusted_local
+                trusted_host: false
+              source:
+                scope: builtin
+                qualified_name: example
+                writable: false
+              enabled: false
+              authorization_status: not_required
+              diagnostics: []
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error400
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error403
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error404
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Error409
+      '410':
+        $ref: ../openapi.yaml#/components/responses/Error410
+      '412':
+        $ref: ../openapi.yaml#/components/responses/Error412
+      '413':
+        $ref: ../openapi.yaml#/components/responses/Error413
+      '415':
+        $ref: ../openapi.yaml#/components/responses/Error415
+      '422':
+        $ref: ../openapi.yaml#/components/responses/Error422
+      '428':
+        $ref: ../openapi.yaml#/components/responses/Error428
+      '429':
+        $ref: ../openapi.yaml#/components/responses/Error429
+      '500':
+        $ref: ../openapi.yaml#/components/responses/Error500
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error503
+    security: []
+    parameters:
+    - name: server_id
+      in: path
+      required: true
+      description: Opaque server id.
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Id
+      example: server_01
+    - $ref: ../openapi.yaml#/components/parameters/IfMatch
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/McpServerPatch
+          example:
+            name: example
+  delete:
+    tags:
+    - MCP
+    operationId: deleteMcpServer
+    summary: Remove McpServer
+    description: Removes only the writable source definition. Referenced or built-in resources return a dependency
+      or permission error; audit and immutable referenced versions remain. If-Match must match the resource version;
+      expected_version in the body must agree unless this is an approval request_version check, which is independent.
+      The version target is the resource named by this operation, not automatically the parent session.
+    responses:
+      '204':
+        description: Completed; no response body.
+        headers:
+          X-Request-ID:
+            $ref: ../openapi.yaml#/components/headers/RequestId
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error400
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error403
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error404
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Error409
+      '410':
+        $ref: ../openapi.yaml#/components/responses/Error410
+      '412':
+        $ref: ../openapi.yaml#/components/responses/Error412
+      '422':
+        $ref: ../openapi.yaml#/components/responses/Error422
+      '428':
+        $ref: ../openapi.yaml#/components/responses/Error428
+      '429':
+        $ref: ../openapi.yaml#/components/responses/Error429
+      '500':
+        $ref: ../openapi.yaml#/components/responses/Error500
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error503
+    security: []
+    parameters:
+    - name: server_id
+      in: path
+      required: true
+      description: Opaque server id.
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Id
+      example: server_01
+    - $ref: ../openapi.yaml#/components/parameters/IfMatch
+/api/v1/mcp-servers/{server_id}/connections:
+  get:
+    tags:
+    - MCP
+    operationId: listMcpConnections
+    summary: List session-owned MCP connections
+    description: List session-owned MCP connections.
+    responses:
+      '200':
+        description: Successful response.
+        headers:
+          X-Request-ID:
+            $ref: ../openapi.yaml#/components/headers/RequestId
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/McpConnectionPage
+            example:
+              items: []
+              next_cursor: null
+              snapshot_cursor: resource_01
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error400
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error403
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error404
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Error409
+      '410':
+        $ref: ../openapi.yaml#/components/responses/Error410
+      '422':
+        $ref: ../openapi.yaml#/components/responses/Error422
+      '429':
+        $ref: ../openapi.yaml#/components/responses/Error429
+      '500':
+        $ref: ../openapi.yaml#/components/responses/Error500
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error503
+    security: []
+    parameters:
+    - name: server_id
+      in: path
+      required: true
+      description: Opaque server id.
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Id
+      example: server_01
+    - name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 200
+        default: 50
+      description: Filter by limit.
+    - name: cursor
+      in: query
+      required: false
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Cursor
+      description: Filter by cursor.
+    - name: snapshot_cursor
+      in: query
+      required: false
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Cursor
+      description: Filter by snapshot cursor.
+    - name: session_id
+      in: query
+      required: false
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Id
+      description: Filter by session id.
+  post:
+    tags:
+    - MCP
+    operationId: createMcpConnection
+    summary: Connect a server for a session
+    description: Creates a managed connection resource before asynchronous discovery. stdio startup and network
+      access must pass configured purpose and execution policy. Newly discovered tools remain unusable until catalog
+      confirmation and per-tool enablement. Idempotency-Key is required. Same key and different semantic input returns
+      409.
+    responses:
+      '201':
+        description: Resource created.
+        headers:
+          X-Request-ID:
+            $ref: ../openapi.yaml#/components/headers/RequestId
+          Location:
+            $ref: ../openapi.yaml#/components/headers/Location
+          ETag:
+            $ref: ../openapi.yaml#/components/headers/ETag
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/McpConnection
+            example:
+              id: resource_01
+              version: 1
+              created_at: '2026-09-06T00:00:00Z'
+              updated_at: '2026-09-06T00:00:00Z'
+              server_id: resource_01
+              session_id: resource_01
+              execution_context:
+                mode: trusted_local
+                trusted_host_mcp: false
+              status: disconnected
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error400
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error403
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error404
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Error409
+      '410':
+        $ref: ../openapi.yaml#/components/responses/Error410
+      '413':
+        $ref: ../openapi.yaml#/components/responses/Error413
+      '415':
+        $ref: ../openapi.yaml#/components/responses/Error415
+      '422':
+        $ref: ../openapi.yaml#/components/responses/Error422
+      '429':
+        $ref: ../openapi.yaml#/components/responses/Error429
+      '500':
+        $ref: ../openapi.yaml#/components/responses/Error500
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error503
+    security: []
+    parameters:
+    - name: server_id
+      in: path
+      required: true
+      description: Opaque server id.
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Id
+      example: server_01
+    - $ref: ../openapi.yaml#/components/parameters/IdempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/McpConnectionCreate
+          example:
+            session_id: resource_01
+            execution_context:
+              mode: trusted_local
+              trusted_host_mcp: false
+  delete:
+    tags:
+    - MCP
+    operationId: closeMcpConnection
+    summary: Close a session-owned MCP connection
+    description: If-Match refers to the connection selected by server_id and session_id. Closes its process/client
+      context only; no global or other-session connection is closed. If-Match must match the resource version; expected_version
+      in the body must agree unless this is an approval request_version check, which is independent. The version
+      target is the resource named by this operation, not automatically the parent session.
+    responses:
+      '204':
+        description: Completed; no response body.
+        headers:
+          X-Request-ID:
+            $ref: ../openapi.yaml#/components/headers/RequestId
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error400
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error403
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error404
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Error409
+      '410':
+        $ref: ../openapi.yaml#/components/responses/Error410
+      '412':
+        $ref: ../openapi.yaml#/components/responses/Error412
+      '422':
+        $ref: ../openapi.yaml#/components/responses/Error422
+      '428':
+        $ref: ../openapi.yaml#/components/responses/Error428
+      '429':
+        $ref: ../openapi.yaml#/components/responses/Error429
+      '500':
+        $ref: ../openapi.yaml#/components/responses/Error500
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error503
+    security: []
+    parameters:
+    - name: server_id
+      in: path
+      required: true
+      description: Opaque server id.
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Id
+      example: server_01
+    - $ref: ../openapi.yaml#/components/parameters/IfMatch
+    - name: session_id
+      in: query
+      required: true
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Id
+      description: Filter by session id.
+/api/v1/mcp-servers/{server_id}/tools:
+  get:
+    tags:
+    - MCP
+    operationId: listMcpTools
+    summary: List discovered MCP tools
+    description: List discovered MCP tools.
+    responses:
+      '200':
+        description: Successful response.
+        headers:
+          X-Request-ID:
+            $ref: ../openapi.yaml#/components/headers/RequestId
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/McpToolPage
+            example:
+              items: []
+              next_cursor: null
+              snapshot_cursor: resource_01
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error400
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error403
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error404
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Error409
+      '410':
+        $ref: ../openapi.yaml#/components/responses/Error410
+      '422':
+        $ref: ../openapi.yaml#/components/responses/Error422
+      '429':
+        $ref: ../openapi.yaml#/components/responses/Error429
+      '500':
+        $ref: ../openapi.yaml#/components/responses/Error500
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error503
+    security: []
+    parameters:
+    - name: server_id
+      in: path
+      required: true
+      description: Opaque server id.
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Id
+      example: server_01
+    - name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 200
+        default: 50
+      description: Filter by limit.
+    - name: cursor
+      in: query
+      required: false
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Cursor
+      description: Filter by cursor.
+    - name: snapshot_cursor
+      in: query
+      required: false
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Cursor
+      description: Filter by snapshot cursor.
+    - name: session_id
+      in: query
+      required: false
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Id
+      description: Filter by session id.
+/api/v1/mcp-tools/{tool_id}:
+  patch:
+    tags:
+    - MCP
+    operationId: patchMcpTool
+    summary: Update tool enablement for an exact catalog version
+    description: Enablement does not grant high-risk action permission. The exact catalog digest must be confirmed
+      through its approval before first execution; changed schemas invalidate the prior catalog confirmation. If-Match
+      must match the resource version; expected_version in the body must agree unless this is an approval request_version
+      check, which is independent. The version target is the resource named by this operation, not automatically
+      the parent session.
+    responses:
+      '200':
+        description: Successful response.
+        headers:
+          X-Request-ID:
+            $ref: ../openapi.yaml#/components/headers/RequestId
+          ETag:
+            $ref: ../openapi.yaml#/components/headers/ETag
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/McpTool
+            example:
+              id: resource_01
+              version: 1
+              created_at: '2026-09-06T00:00:00Z'
+              updated_at: '2026-09-06T00:00:00Z'
+              server_id: resource_01
+              name: example
+              qualified_name: example
+              input_schema:
+                type: object
+                additionalProperties: false
+              enabled: false
+              catalog_digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+              catalog_approved: false
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error400
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error403
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error404
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Error409
+      '410':
+        $ref: ../openapi.yaml#/components/responses/Error410
+      '412':
+        $ref: ../openapi.yaml#/components/responses/Error412
+      '413':
+        $ref: ../openapi.yaml#/components/responses/Error413
+      '415':
+        $ref: ../openapi.yaml#/components/responses/Error415
+      '422':
+        $ref: ../openapi.yaml#/components/responses/Error422
+      '428':
+        $ref: ../openapi.yaml#/components/responses/Error428
+      '429':
+        $ref: ../openapi.yaml#/components/responses/Error429
+      '500':
+        $ref: ../openapi.yaml#/components/responses/Error500
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error503
+    security: []
+    parameters:
+    - name: tool_id
+      in: path
+      required: true
+      description: Opaque tool id.
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Id
+      example: tool_01
+    - $ref: ../openapi.yaml#/components/parameters/IfMatch
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/McpToolPatch
+          example:
+            enabled: false
+            catalog_digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+/api/v1/mcp-servers/{server_id}/authorizations:
+  post:
+    tags:
+    - MCP
+    operationId: createMcpAuthorization
+    summary: Start an outbound MCP OAuth transaction
+    description: Uses the configured OAuth library for discovery and PKCE. Returns a local transaction and browser
+      authorization URL when available. This is outbound provider authorization, not CoreService client login. Idempotency-Key
+      is required. Same key and different semantic input returns 409.
+    responses:
+      '201':
+        description: Resource created.
+        headers:
+          X-Request-ID:
+            $ref: ../openapi.yaml#/components/headers/RequestId
+          Location:
+            $ref: ../openapi.yaml#/components/headers/Location
+          ETag:
+            $ref: ../openapi.yaml#/components/headers/ETag
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/Authorization
+            example:
+              id: resource_01
+              version: 1
+              created_at: '2026-09-06T00:00:00Z'
+              updated_at: '2026-09-06T00:00:00Z'
+              server_id: resource_01
+              status: pending
+              authorization_url: null
+              expires_at: '2026-09-06T00:00:00Z'
+              credential_ref: null
+              diagnostics: []
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error400
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error403
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error404
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Error409
+      '410':
+        $ref: ../openapi.yaml#/components/responses/Error410
+      '413':
+        $ref: ../openapi.yaml#/components/responses/Error413
+      '415':
+        $ref: ../openapi.yaml#/components/responses/Error415
+      '422':
+        $ref: ../openapi.yaml#/components/responses/Error422
+      '429':
+        $ref: ../openapi.yaml#/components/responses/Error429
+      '500':
+        $ref: ../openapi.yaml#/components/responses/Error500
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error503
+    security: []
+    parameters:
+    - name: server_id
+      in: path
+      required: true
+      description: Opaque server id.
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Id
+      example: server_01
+    - $ref: ../openapi.yaml#/components/parameters/IdempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/AuthorizationCreate
+          example: {}
+/api/v1/authorizations/{authorization_id}:
+  get:
+    tags:
+    - MCP
+    operationId: getAuthorization
+    summary: Read an outbound OAuth transaction
+    description: Read an outbound OAuth transaction.
+    responses:
+      '200':
+        description: Successful response.
+        headers:
+          X-Request-ID:
+            $ref: ../openapi.yaml#/components/headers/RequestId
+          ETag:
+            $ref: ../openapi.yaml#/components/headers/ETag
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/Authorization
+            example:
+              id: resource_01
+              version: 1
+              created_at: '2026-09-06T00:00:00Z'
+              updated_at: '2026-09-06T00:00:00Z'
+              server_id: resource_01
+              status: pending
+              authorization_url: null
+              expires_at: '2026-09-06T00:00:00Z'
+              credential_ref: null
+              diagnostics: []
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error400
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error403
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error404
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Error409
+      '410':
+        $ref: ../openapi.yaml#/components/responses/Error410
+      '422':
+        $ref: ../openapi.yaml#/components/responses/Error422
+      '429':
+        $ref: ../openapi.yaml#/components/responses/Error429
+      '500':
+        $ref: ../openapi.yaml#/components/responses/Error500
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error503
+    security: []
+    parameters:
+    - name: authorization_id
+      in: path
+      required: true
+      description: Opaque authorization id.
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Id
+      example: authorization_01
+/api/v1/authorizations/{authorization_id}/callback:
+  get:
+    tags:
+    - MCP
+    operationId: completeAuthorizationCallback
+    summary: Complete a validated outbound OAuth callback
+    description: Protocol callback exception to read-only GET semantics. Requires the exact single-use state and
+      matching pending transaction; exactly one of code or error is required. Exchanges tokens server-side, never
+      returns them or follows an arbitrary redirect. It is not a general client authentication endpoint.
+    responses:
+      '200':
+        description: Successful response.
+        headers:
+          X-Request-ID:
+            $ref: ../openapi.yaml#/components/headers/RequestId
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/OAuthCallbackResult
+            example:
+              authorization_id: resource_01
+              status: authorized
+              message: example
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error400
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error403
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error404
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Error409
+      '410':
+        $ref: ../openapi.yaml#/components/responses/Error410
+      '422':
+        $ref: ../openapi.yaml#/components/responses/Error422
+      '429':
+        $ref: ../openapi.yaml#/components/responses/Error429
+      '500':
+        $ref: ../openapi.yaml#/components/responses/Error500
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error503
+    security: []
+    parameters:
+    - name: authorization_id
+      in: path
+      required: true
+      description: Opaque authorization id.
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Id
+      example: authorization_01
+    - name: state
+      in: query
+      required: true
+      schema:
+        type: string
+        minLength: 1
+      description: Filter by state.
+    - name: code
+      in: query
+      required: false
+      schema:
+        type: string
+        minLength: 1
+      description: Filter by code.
+    - name: error
+      in: query
+      required: false
+      schema:
+        type: string
+      description: Filter by error.
+    - name: error_description
+      in: query
+      required: false
+      schema:
+        type: string
+      description: Filter by error description.

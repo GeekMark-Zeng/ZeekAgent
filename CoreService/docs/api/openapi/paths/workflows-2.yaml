@@ -1,0 +1,585 @@
+/api/v1/workflows/{workflow_id}/versions/{version_id}:
+  get:
+    tags:
+    - Workflows
+    operationId: getWorkflowVersion
+    summary: Read an immutable workflow version
+    description: Read an immutable workflow version.
+    responses:
+      '200':
+        description: Successful response.
+        headers:
+          X-Request-ID:
+            $ref: ../openapi.yaml#/components/headers/RequestId
+          ETag:
+            $ref: ../openapi.yaml#/components/headers/ETag
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/WorkflowVersion
+            example:
+              id: resource_01
+              version: 1
+              created_at: '2026-09-06T00:00:00Z'
+              updated_at: '2026-09-06T00:00:00Z'
+              workflow_id: resource_01
+              document:
+                schema_version: zeek.workflow/1
+                id: reviewed-note
+                version: 1.0.0
+                $defs:
+                  Topic:
+                    type: object
+                    required:
+                    - topic
+                    properties:
+                      topic:
+                        type: string
+                        minLength: 1
+                    additionalProperties: false
+                  Draft:
+                    type: object
+                    required:
+                    - text
+                    properties:
+                      text:
+                        type: string
+                    additionalProperties: false
+                  Score:
+                    type: object
+                    required:
+                    - accepted
+                    properties:
+                      accepted:
+                        type: boolean
+                    additionalProperties: false
+                  Decision:
+                    type: object
+                    required:
+                    - approved
+                    properties:
+                      approved:
+                        type: boolean
+                    additionalProperties: false
+                input_schema:
+                  $ref: '#/$defs/Topic'
+                output_schema:
+                  $ref: '#/$defs/Draft'
+                state_schema:
+                  type: object
+                  properties:
+                    reports:
+                      type: object
+                      additionalProperties:
+                        type: string
+                  additionalProperties: false
+                reducers:
+                  reports:
+                    kind: merge_disjoint
+                entry: draft
+                nodes:
+                  draft:
+                    type: agent
+                    agent_ref: builtin:build
+                    model_ref: provider:default
+                    permission: workspace_readonly
+                    tools: []
+                    input_schema:
+                      $ref: '#/$defs/Topic'
+                    output_schema:
+                      $ref: '#/$defs/Draft'
+                    bindings:
+                      topic:
+                        from: /input/topic
+                    prompt: Write a short note for the supplied topic.
+                  score:
+                    type: agent
+                    agent_ref: builtin:code-reviewer
+                    model_ref: provider:default
+                    permission: workspace_readonly
+                    tools: []
+                    input_schema:
+                      $ref: '#/$defs/Draft'
+                    output_schema:
+                      $ref: '#/$defs/Score'
+                    bindings:
+                      text:
+                        from: /nodes/draft/output/text
+                    prompt: Review the note and return whether it is clear and complete.
+                    on_error:
+                      mode: skip
+                      replacement_output:
+                        accepted: false
+                  route:
+                    type: branch
+                    input_schema:
+                      $ref: '#/$defs/Score'
+                    bindings:
+                      accepted:
+                        from: /nodes/score/output/accepted
+                    rules:
+                    - when:
+                        var: /input/accepted
+                      to: approve
+                    default_to: draft
+                  approve:
+                    type: approval
+                    input_schema:
+                      $ref: '#/$defs/Draft'
+                    output_schema:
+                      $ref: '#/$defs/Decision'
+                    bindings:
+                      text:
+                        from: /nodes/draft/output/text
+                    prompt: Approve this note for formatting.
+                    decision_field: approved
+                    on_reject: terminate
+                  format:
+                    type: mcp_tool
+                    server_ref: local-format
+                    tool_name: format_note
+                    input_schema:
+                      $ref: '#/$defs/Draft'
+                    output_schema:
+                      $ref: '#/$defs/Draft'
+                    bindings:
+                      text:
+                        from: /nodes/draft/output/text
+                  summarize:
+                    type: subgraph
+                    workflow_ref: builtin/text-summary@1.0.0
+                    workflow_digest: sha256:2222222222222222222222222222222222222222222222222222222222222222
+                    input_schema:
+                      $ref: '#/$defs/Draft'
+                    output_schema:
+                      $ref: '#/$defs/Draft'
+                    bindings:
+                      text:
+                        from: /nodes/format/output/text
+                    state_writes:
+                      reports:
+                        summary:
+                          from: /output/text
+                edges:
+                - from: draft
+                  to: score
+                - from: score
+                  to: route
+                - from: approve
+                  to: format
+                - from: format
+                  to: summarize
+                - from: summarize
+                  to: END
+                loops:
+                - id: improve
+                  counter: improve_iteration
+                  entry: draft
+                  back_edge:
+                    from: route
+                    to: draft
+                  initial: 0
+                  max_iterations: 3
+                  on_exhausted: pause
+                output_bindings:
+                  text:
+                    from: /nodes/summarize/output/text
+              document_digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+              compiled_graph_digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+              resource_digests: {}
+              compiler_version: example
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error400
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error403
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error404
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Error409
+      '410':
+        $ref: ../openapi.yaml#/components/responses/Error410
+      '422':
+        $ref: ../openapi.yaml#/components/responses/Error422
+      '429':
+        $ref: ../openapi.yaml#/components/responses/Error429
+      '500':
+        $ref: ../openapi.yaml#/components/responses/Error500
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error503
+    security: []
+    parameters:
+    - name: workflow_id
+      in: path
+      required: true
+      description: Opaque workflow id.
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Id
+      example: workflow_01
+    - name: version_id
+      in: path
+      required: true
+      description: Opaque version id.
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Id
+      example: version_01
+/api/v1/workflow-validations:
+  post:
+    tags:
+    - Workflows
+    operationId: validateWorkflow
+    summary: Validate a workflow source
+    description: Valid input returns a validation result. Invalid definitions return 422 with diagnostics. V1 types
+      are agent, branch, approval, mcp_tool and subgraph. type=code always returns node_type_not_supported; YAML
+      is never treated as executable host code.
+    responses:
+      '200':
+        description: Successful response.
+        headers:
+          X-Request-ID:
+            $ref: ../openapi.yaml#/components/headers/RequestId
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/ValidationResult
+            example:
+              valid: false
+              diagnostics: []
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error400
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error403
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error404
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Error409
+      '410':
+        $ref: ../openapi.yaml#/components/responses/Error410
+      '413':
+        $ref: ../openapi.yaml#/components/responses/Error413
+      '415':
+        $ref: ../openapi.yaml#/components/responses/Error415
+      '422':
+        $ref: ../openapi.yaml#/components/responses/Error422
+      '429':
+        $ref: ../openapi.yaml#/components/responses/Error429
+      '500':
+        $ref: ../openapi.yaml#/components/responses/Error500
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error503
+    security: []
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/WorkflowValidation
+          example:
+            source:
+              format: json
+              document:
+                schema_version: zeek.workflow/1
+                id: reviewed-note
+                version: 1.0.0
+                $defs:
+                  Topic:
+                    type: object
+                    required:
+                    - topic
+                    properties:
+                      topic:
+                        type: string
+                        minLength: 1
+                    additionalProperties: false
+                  Draft:
+                    type: object
+                    required:
+                    - text
+                    properties:
+                      text:
+                        type: string
+                    additionalProperties: false
+                  Score:
+                    type: object
+                    required:
+                    - accepted
+                    properties:
+                      accepted:
+                        type: boolean
+                    additionalProperties: false
+                  Decision:
+                    type: object
+                    required:
+                    - approved
+                    properties:
+                      approved:
+                        type: boolean
+                    additionalProperties: false
+                input_schema:
+                  $ref: '#/$defs/Topic'
+                output_schema:
+                  $ref: '#/$defs/Draft'
+                state_schema:
+                  type: object
+                  properties:
+                    reports:
+                      type: object
+                      additionalProperties:
+                        type: string
+                  additionalProperties: false
+                reducers:
+                  reports:
+                    kind: merge_disjoint
+                entry: draft
+                nodes:
+                  draft:
+                    type: agent
+                    agent_ref: builtin:build
+                    model_ref: provider:default
+                    permission: workspace_readonly
+                    tools: []
+                    input_schema:
+                      $ref: '#/$defs/Topic'
+                    output_schema:
+                      $ref: '#/$defs/Draft'
+                    bindings:
+                      topic:
+                        from: /input/topic
+                    prompt: Write a short note for the supplied topic.
+                  score:
+                    type: agent
+                    agent_ref: builtin:code-reviewer
+                    model_ref: provider:default
+                    permission: workspace_readonly
+                    tools: []
+                    input_schema:
+                      $ref: '#/$defs/Draft'
+                    output_schema:
+                      $ref: '#/$defs/Score'
+                    bindings:
+                      text:
+                        from: /nodes/draft/output/text
+                    prompt: Review the note and return whether it is clear and complete.
+                    on_error:
+                      mode: skip
+                      replacement_output:
+                        accepted: false
+                  route:
+                    type: branch
+                    input_schema:
+                      $ref: '#/$defs/Score'
+                    bindings:
+                      accepted:
+                        from: /nodes/score/output/accepted
+                    rules:
+                    - when:
+                        var: /input/accepted
+                      to: approve
+                    default_to: draft
+                  approve:
+                    type: approval
+                    input_schema:
+                      $ref: '#/$defs/Draft'
+                    output_schema:
+                      $ref: '#/$defs/Decision'
+                    bindings:
+                      text:
+                        from: /nodes/draft/output/text
+                    prompt: Approve this note for formatting.
+                    decision_field: approved
+                    on_reject: terminate
+                  format:
+                    type: mcp_tool
+                    server_ref: local-format
+                    tool_name: format_note
+                    input_schema:
+                      $ref: '#/$defs/Draft'
+                    output_schema:
+                      $ref: '#/$defs/Draft'
+                    bindings:
+                      text:
+                        from: /nodes/draft/output/text
+                  summarize:
+                    type: subgraph
+                    workflow_ref: builtin/text-summary@1.0.0
+                    workflow_digest: sha256:2222222222222222222222222222222222222222222222222222222222222222
+                    input_schema:
+                      $ref: '#/$defs/Draft'
+                    output_schema:
+                      $ref: '#/$defs/Draft'
+                    bindings:
+                      text:
+                        from: /nodes/format/output/text
+                    state_writes:
+                      reports:
+                        summary:
+                          from: /output/text
+                edges:
+                - from: draft
+                  to: score
+                - from: score
+                  to: route
+                - from: approve
+                  to: format
+                - from: format
+                  to: summarize
+                - from: summarize
+                  to: END
+                loops:
+                - id: improve
+                  counter: improve_iteration
+                  entry: draft
+                  back_edge:
+                    from: route
+                    to: draft
+                  initial: 0
+                  max_iterations: 3
+                  on_exhausted: pause
+                output_bindings:
+                  text:
+                    from: /nodes/summarize/output/text
+/api/v1/workflow-conversions:
+  post:
+    tags:
+    - Workflows
+    operationId: convertWorkflow
+    summary: Convert a conversation YAML or graph into a draft
+    description: YAML/graph format conversion returns 200. Conversation inference may return 202 with a persistent
+      job and must not save or run the draft automatically. Idempotency-Key is required. Same key and different
+      semantic input returns 409.
+    responses:
+      '200':
+        description: Successful response.
+        headers:
+          X-Request-ID:
+            $ref: ../openapi.yaml#/components/headers/RequestId
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/WorkflowConversionResult
+            example:
+              document: null
+              yaml: null
+              diagnostics: []
+              inferred_dependencies: []
+              requires_confirmation: true
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error400
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error403
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error404
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Error409
+      '410':
+        $ref: ../openapi.yaml#/components/responses/Error410
+      '413':
+        $ref: ../openapi.yaml#/components/responses/Error413
+      '415':
+        $ref: ../openapi.yaml#/components/responses/Error415
+      '422':
+        $ref: ../openapi.yaml#/components/responses/Error422
+      '429':
+        $ref: ../openapi.yaml#/components/responses/Error429
+      '500':
+        $ref: ../openapi.yaml#/components/responses/Error500
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error503
+      '202':
+        description: Conversation inference accepted. Read Job.result for the draft.
+        headers:
+          Location:
+            $ref: ../openapi.yaml#/components/headers/Location
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/JobAccepted
+            example:
+              job_id: resource_01
+              status: queued
+              links: {}
+    security: []
+    parameters:
+    - $ref: ../openapi.yaml#/components/parameters/IdempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/WorkflowConversion
+          example:
+            source: conversation
+            target: yaml
+            session_id: resource_01
+/api/v1/workflows/{workflow_id}/runs:
+  post:
+    tags:
+    - Workflows
+    operationId: runWorkflow
+    summary: Run an exact workflow version
+    description: Run an exact workflow version. Idempotency-Key is required. Same key and different semantic input
+      returns 409.
+    responses:
+      '202':
+        description: Accepted for background processing.
+        headers:
+          X-Request-ID:
+            $ref: ../openapi.yaml#/components/headers/RequestId
+          Location:
+            $ref: ../openapi.yaml#/components/headers/Location
+          ETag:
+            $ref: ../openapi.yaml#/components/headers/ETag
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/RunAccepted
+            example:
+              turn_id: resource_01
+              run_id: resource_01
+              status: queued
+              generation: 1
+              version: 1
+              links: {}
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error400
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error403
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error404
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Error409
+      '410':
+        $ref: ../openapi.yaml#/components/responses/Error410
+      '413':
+        $ref: ../openapi.yaml#/components/responses/Error413
+      '415':
+        $ref: ../openapi.yaml#/components/responses/Error415
+      '422':
+        $ref: ../openapi.yaml#/components/responses/Error422
+      '429':
+        $ref: ../openapi.yaml#/components/responses/Error429
+      '500':
+        $ref: ../openapi.yaml#/components/responses/Error500
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error503
+    security: []
+    parameters:
+    - name: workflow_id
+      in: path
+      required: true
+      description: Opaque workflow id.
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Id
+      example: workflow_01
+    - $ref: ../openapi.yaml#/components/parameters/IdempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/WorkflowRunCreate
+          example:
+            version_id: resource_01
+            session_id: resource_01
+            input: {}
+            debug: false
+            busy_action: queue

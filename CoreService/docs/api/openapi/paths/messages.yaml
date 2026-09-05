@@ -1,0 +1,240 @@
+/api/v1/sessions/{session_id}/messages:
+  get:
+    tags:
+    - Messages
+    operationId: listMessages
+    summary: List session messages
+    description: List session messages.
+    responses:
+      '200':
+        description: Successful response.
+        headers:
+          X-Request-ID:
+            $ref: ../openapi.yaml#/components/headers/RequestId
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/MessagePage
+            example:
+              items: []
+              next_cursor: null
+              snapshot_cursor: resource_01
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error400
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error403
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error404
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Error409
+      '410':
+        $ref: ../openapi.yaml#/components/responses/Error410
+      '422':
+        $ref: ../openapi.yaml#/components/responses/Error422
+      '429':
+        $ref: ../openapi.yaml#/components/responses/Error429
+      '500':
+        $ref: ../openapi.yaml#/components/responses/Error500
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error503
+    security: []
+    parameters:
+    - name: session_id
+      in: path
+      required: true
+      description: Opaque session id.
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Id
+      example: session_01
+    - name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 200
+        default: 50
+      description: Filter by limit.
+    - name: cursor
+      in: query
+      required: false
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Cursor
+      description: Filter by cursor.
+    - name: snapshot_cursor
+      in: query
+      required: false
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Cursor
+      description: Filter by snapshot cursor.
+    - name: role
+      in: query
+      required: false
+      schema:
+        type: string
+        enum:
+        - user
+        - assistant
+        - tool
+        - system
+      description: Filter by role.
+    - name: invocation_id
+      in: query
+      required: false
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Id
+      description: Filter by invocation id.
+/api/v1/messages/{message_id}:
+  get:
+    tags:
+    - Messages
+    operationId: getMessage
+    summary: Read one stored message
+    description: Read one stored message.
+    responses:
+      '200':
+        description: Successful response.
+        headers:
+          X-Request-ID:
+            $ref: ../openapi.yaml#/components/headers/RequestId
+          ETag:
+            $ref: ../openapi.yaml#/components/headers/ETag
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/Message
+            example:
+              id: resource_01
+              version: 1
+              created_at: '2026-09-06T00:00:00Z'
+              updated_at: '2026-09-06T00:00:00Z'
+              session_id: resource_01
+              role: user
+              content_blocks: []
+              status: streaming
+              content_digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error400
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error403
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error404
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Error409
+      '410':
+        $ref: ../openapi.yaml#/components/responses/Error410
+      '422':
+        $ref: ../openapi.yaml#/components/responses/Error422
+      '429':
+        $ref: ../openapi.yaml#/components/responses/Error429
+      '500':
+        $ref: ../openapi.yaml#/components/responses/Error500
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error503
+    security: []
+    parameters:
+    - name: message_id
+      in: path
+      required: true
+      description: Opaque message id.
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Id
+      example: message_01
+/api/v1/messages/search:
+  get:
+    tags:
+    - Messages
+    operationId: searchMessages
+    summary: Search persisted messages
+    description: Search persisted messages.
+    responses:
+      '200':
+        description: Successful response.
+        headers:
+          X-Request-ID:
+            $ref: ../openapi.yaml#/components/headers/RequestId
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/MessageHitPage
+            example:
+              items: []
+              next_cursor: null
+              snapshot_cursor: resource_01
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error400
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error403
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error404
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Error409
+      '410':
+        $ref: ../openapi.yaml#/components/responses/Error410
+      '422':
+        $ref: ../openapi.yaml#/components/responses/Error422
+      '429':
+        $ref: ../openapi.yaml#/components/responses/Error429
+      '500':
+        $ref: ../openapi.yaml#/components/responses/Error500
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error503
+    security: []
+    parameters:
+    - name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 200
+        default: 50
+      description: Filter by limit.
+    - name: cursor
+      in: query
+      required: false
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Cursor
+      description: Filter by cursor.
+    - name: snapshot_cursor
+      in: query
+      required: false
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Cursor
+      description: Filter by snapshot cursor.
+    - name: query
+      in: query
+      required: true
+      schema:
+        type: string
+        minLength: 1
+      description: Filter by query.
+    - name: workspace_id
+      in: query
+      required: false
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Id
+      description: Filter by workspace id.
+    - name: session_id
+      in: query
+      required: false
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Id
+      description: Filter by session id.
+    - name: role
+      in: query
+      required: false
+      schema:
+        type: string
+        enum:
+        - user
+        - assistant
+        - tool
+        - system
+      description: Filter by role.
+    - name: agent_name
+      in: query
+      required: false
+      schema:
+        type: string
+      description: Filter by agent name.

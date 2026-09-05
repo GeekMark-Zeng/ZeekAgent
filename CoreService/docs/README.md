@@ -1,0 +1,79 @@
+# CoreService 文档索引
+
+本目录包含 ZeekAgent 核心服务的需求、架构设计、API 规范与框架能力核验记录，不包含 UI 客户端。
+
+当前处于设计审阅阶段：D01–D35 技术与产品决策已确认，架构及 API 文档已形成设计候选；待整体确认后开始服务实现。OpenAPI 是设计规范，尚不是从运行中的服务导出的结果。
+
+## 1. 快速入口与阅读顺序
+
+| 阅读目的 | 建议顺序 |
+|---|---|
+| 审阅完整方案 | [架构总览](architecture/architecture-design.md) → [已确认决策](architecture/architecture-decisions.md) → [需求覆盖矩阵](requirements/requirements-coverage.md) |
+| 了解原始需求及范围变化 | [功能设计蓝图](requirements/pre-design.md) → [已确认决策](architecture/architecture-decisions.md) → [需求覆盖矩阵](requirements/requirements-coverage.md) |
+| 准备实现核心服务 | [技术栈](architecture/technical-stack.md) → [架构总览](architecture/architecture-design.md) → [运行契约](architecture/api-runtime-contract.md) → [存储与工作流契约](architecture/storage-workflow-contract.md) |
+| 对接 HTTP 与 SSE 接口 | [API 参考](api/api-reference.md) → [数据模型](api/api-models.md) → [SSE 事件](api/api-events.md) → [OpenAPI 使用说明](api/openapi/README.md) |
+| 导入接口工具或分发规范 | 使用 [OpenAPI 单文件 JSON](api/openapi/openapi.json)；维护时从 [OpenAPI YAML](api/openapi/openapi.yaml) 及其分片开始 |
+| 核查框架支持与验证边界 | [LangGraph 能力核验](references/langgraph-capability-audit.md) → [LangChain 集成核验](references/langchain-integrations-audit.md) → [API 规范验证记录](api/openapi/validation-report.md) |
+
+## 2. 目录分类
+
+```text
+CoreService/docs/
+├── README.md                    文档总索引
+├── requirements/               原始需求与覆盖追踪
+├── architecture/               架构、决策、技术栈与内部契约
+├── api/                        公共 API、数据模型与 SSE
+│   └── openapi/                 机器规范、使用说明与验证记录
+│       ├── openapi.yaml         模块化规范主入口
+│       ├── openapi.json         可独立分发的单文件规范
+│       ├── paths/               按业务模块拆分的路径定义
+│       └── schemas/             按数据领域拆分的模型定义
+└── references/                 官方框架能力与集成依据
+```
+
+### 2.1 需求：`requirements/`
+
+| 文档 | 内容与用途 |
+|---|---|
+| [功能设计蓝图](requirements/pre-design.md) | 原始需求来源，包含功能、交付与后续规划；本次归类仅移动文件，保留原文 |
+| [需求覆盖矩阵](requirements/requirements-coverage.md) | 追踪 122 项稳定需求 ID、交付阶段、验收观察点及关联决策，检查功能是否遗漏 |
+
+### 2.2 架构：`architecture/`
+
+| 文档 | 内容与用途 |
+|---|---|
+| [架构设计](architecture/architecture-design.md) | 核心服务边界、模块划分、LangGraph 运行方案、部署与实施顺序 |
+| [架构决策记录](architecture/architecture-decisions.md) | D01–D35 已确认决策及取舍；查阅用户对原蓝图的修订 |
+| [技术栈与依赖边界](architecture/technical-stack.md) | 已选技术、包职责、排除项及实现阶段的版本锁定与验证要求 |
+| [REST、SSE 与运行契约](architecture/api-runtime-contract.md) | 资源语义、状态转换、并发控制、审批、事件补发与恢复边界 |
+| [存储、配置与工作流契约](architecture/storage-workflow-contract.md) | 数据表、目录、配置覆盖规则、工作流模型与编译约束 |
+
+### 2.3 API：`api/`
+
+| 文档 | 内容与用途 |
+|---|---|
+| [完整 API 参考](api/api-reference.md) | 141 个操作、105 条路径的请求、响应、参数、错误与调用规则 |
+| [API 数据模型](api/api-models.md) | 271 个模型的字段、联合类型、条件约束与示例 |
+| [SSE 事件参考](api/api-events.md) | 事件格式、载荷、关联字段、订阅与断线重连行为 |
+| [OpenAPI 使用说明](api/openapi/README.md) | 模块化规范与单文件规范的使用、维护和校验方式 |
+| [OpenAPI YAML 主入口](api/openapi/openapi.yaml) | OpenAPI 3.1.0 / API 1.0.0-rc.1 的模块化源规范，依赖同目录下的 `paths/` 与 `schemas/` |
+| [OpenAPI JSON 单文件](api/openapi/openapi.json) | 与模块化规范等价的分发副本，可单独导入支持 OpenAPI 3.1 的工具 |
+| [规范验证记录](api/openapi/validation-report.md) | 规范、引用、示例及目录迁移检查结果，以及实现阶段仍需验证的事项 |
+
+### 2.4 框架能力核验：`references/`
+
+| 文档 | 内容与用途 |
+|---|---|
+| [LangGraph 能力核验](references/langgraph-capability-audit.md) | 图编排、流、中断、恢复与中间件的官方支持依据和边界 |
+| [LangChain 集成能力核验](references/langchain-integrations-audit.md) | Provider、Store、SQLite、MCP、OAuth、Skill 与摘要等集成依据和边界 |
+
+## 3. 文档关系与维护规则
+
+- 原始蓝图提供需求来源；后续已确认的修订查阅架构决策记录，覆盖矩阵负责追踪承接情况。
+- 架构设计说明整体实现方式，运行契约说明执行语义，存储与工作流契约说明持久化和编译约束。
+- 精确的公共请求与响应结构按对应版本 OpenAPI 定义；修改接口时同步 API 参考、数据模型、SSE 事件和相关契约，保持 YAML 与 JSON 一致。
+- 框架核验记录提供核验时的官方证据，不代表依赖组合已在本项目中运行验证；最新产品决定以架构决策记录为准。
+- 新文档放入对应分类目录，并更新本索引。跨文档链接使用相对路径；移动 OpenAPI 文件时同步检查 `$ref` 与 discriminator mapping。
+- 文档和规范检查不能替代服务实现后的功能、兼容性与故障恢复测试。本次整理没有新增服务实现或改变已确认的功能范围。
+
+整理日期：2026-09-06。

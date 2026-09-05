@@ -1,0 +1,289 @@
+WorkspaceImportJobResult:
+  type: object
+  properties:
+    kind:
+      const: workspace_import
+    workspace_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    imported_counts:
+      type: object
+      additionalProperties:
+        type: integer
+        minimum: 0
+    diagnostics:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/Diagnostic
+  required:
+  - kind
+  - workspace_id
+  - imported_counts
+  - diagnostics
+  additionalProperties: true
+WorkspaceExportJobResult:
+  type: object
+  properties:
+    kind:
+      const: workspace_export
+    artifact_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+  required:
+  - kind
+  - artifact_id
+  additionalProperties: true
+ForkJobResult:
+  type: object
+  properties:
+    kind:
+      const: fork
+    session_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    working_copy_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    projection_boundary:
+      $ref: ../openapi.yaml#/components/schemas/Id
+  required:
+  - kind
+  - session_id
+  - working_copy_id
+  - projection_boundary
+  additionalProperties: true
+ExportJobResult:
+  type: object
+  properties:
+    kind:
+      const: export
+    artifact_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    format:
+      $ref: ../openapi.yaml#/components/schemas/FormatSelection
+  required:
+  - kind
+  - artifact_id
+  - format
+  additionalProperties: true
+ShareJobResult:
+  type: object
+  properties:
+    kind:
+      const: share
+    gist_id:
+      type: string
+    gist_url:
+      type: string
+      format: uri
+    visibility:
+      type: string
+      enum:
+      - public
+      - secret
+  required:
+  - kind
+  - gist_id
+  - gist_url
+  - visibility
+  additionalProperties: true
+InstallationJobResult:
+  type: object
+  properties:
+    kind:
+      const: installation
+    resource_kind:
+      type: string
+      enum:
+      - skill
+      - plugin
+    installed_resource_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    environment_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+  required:
+  - kind
+  - resource_kind
+  - installed_resource_id
+  - environment_id
+  additionalProperties: true
+GitJobResult:
+  type: object
+  properties:
+    kind:
+      const: git
+    operation_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    head:
+      type: string
+    branch:
+      type: string
+  required:
+  - kind
+  - operation_id
+  - head
+  - branch
+  additionalProperties: true
+ApplyJobResult:
+  type: object
+  properties:
+    kind:
+      const: apply
+    changeset_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    status:
+      type: string
+      enum:
+      - applied
+      - partially_applied
+      - conflict
+    files:
+      type: array
+      items:
+        type: object
+        properties:
+          file_id:
+            $ref: ../openapi.yaml#/components/schemas/Id
+          status:
+            type: string
+            enum:
+            - applied
+            - conflict
+            - unknown
+          observed_hash:
+            anyOf:
+            - $ref: ../openapi.yaml#/components/schemas/Digest
+            - type: 'null'
+        required:
+        - file_id
+        - status
+        - observed_hash
+        additionalProperties: true
+  required:
+  - kind
+  - changeset_id
+  - status
+  - files
+  additionalProperties: true
+MemoryExtractionJobResult:
+  type: object
+  properties:
+    kind:
+      const: memory_extraction
+    memory_ids:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/Id
+    source_digest:
+      $ref: ../openapi.yaml#/components/schemas/Digest
+  required:
+  - kind
+  - memory_ids
+  - source_digest
+  additionalProperties: true
+IndexRebuildJobResult:
+  type: object
+  properties:
+    kind:
+      const: index_rebuild
+    index_name:
+      type: string
+    items_indexed:
+      type: integer
+      minimum: 0
+  required:
+  - kind
+  - index_name
+  - items_indexed
+  additionalProperties: true
+ProviderTestJobResult:
+  type: object
+  properties:
+    kind:
+      const: provider_test
+    provider_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    test_kind:
+      type: string
+      enum:
+      - chat
+      - embedding
+    valid:
+      type: boolean
+    diagnostics:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/Diagnostic
+    usage:
+      $ref: ../openapi.yaml#/components/schemas/Usage
+  required:
+  - kind
+  - provider_id
+  - test_kind
+  - valid
+  - diagnostics
+  - usage
+  additionalProperties: true
+ModelDiscoveryJobResult:
+  type: object
+  properties:
+    kind:
+      const: model_discovery
+    provider_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    models:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/ModelProfile
+    diagnostics:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/Diagnostic
+  required:
+  - kind
+  - provider_id
+  - models
+  - diagnostics
+  additionalProperties: true
+WorkflowConversionJobResult:
+  type: object
+  properties:
+    kind:
+      const: workflow_conversion
+    draft:
+      $ref: ../openapi.yaml#/components/schemas/WorkflowConversionResult
+  required:
+  - kind
+  - draft
+  additionalProperties: true
+JobResult:
+  oneOf:
+  - $ref: ../openapi.yaml#/components/schemas/WorkspaceImportJobResult
+  - $ref: ../openapi.yaml#/components/schemas/WorkspaceExportJobResult
+  - $ref: ../openapi.yaml#/components/schemas/ForkJobResult
+  - $ref: ../openapi.yaml#/components/schemas/ExportJobResult
+  - $ref: ../openapi.yaml#/components/schemas/ShareJobResult
+  - $ref: ../openapi.yaml#/components/schemas/InstallationJobResult
+  - $ref: ../openapi.yaml#/components/schemas/GitJobResult
+  - $ref: ../openapi.yaml#/components/schemas/ApplyJobResult
+  - $ref: ../openapi.yaml#/components/schemas/MemoryExtractionJobResult
+  - $ref: ../openapi.yaml#/components/schemas/IndexRebuildJobResult
+  - $ref: ../openapi.yaml#/components/schemas/ProviderTestJobResult
+  - $ref: ../openapi.yaml#/components/schemas/ModelDiscoveryJobResult
+  - $ref: ../openapi.yaml#/components/schemas/WorkflowConversionJobResult
+  discriminator:
+    propertyName: kind
+    mapping:
+      workspace_import: ../openapi.yaml#/components/schemas/WorkspaceImportJobResult
+      workspace_export: ../openapi.yaml#/components/schemas/WorkspaceExportJobResult
+      fork: ../openapi.yaml#/components/schemas/ForkJobResult
+      export: ../openapi.yaml#/components/schemas/ExportJobResult
+      share: ../openapi.yaml#/components/schemas/ShareJobResult
+      installation: ../openapi.yaml#/components/schemas/InstallationJobResult
+      git: ../openapi.yaml#/components/schemas/GitJobResult
+      apply: ../openapi.yaml#/components/schemas/ApplyJobResult
+      memory_extraction: ../openapi.yaml#/components/schemas/MemoryExtractionJobResult
+      index_rebuild: ../openapi.yaml#/components/schemas/IndexRebuildJobResult
+      provider_test: ../openapi.yaml#/components/schemas/ProviderTestJobResult
+      model_discovery: ../openapi.yaml#/components/schemas/ModelDiscoveryJobResult
+      workflow_conversion: ../openapi.yaml#/components/schemas/WorkflowConversionJobResult

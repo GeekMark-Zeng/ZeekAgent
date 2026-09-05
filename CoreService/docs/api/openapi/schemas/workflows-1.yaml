@@ -1,0 +1,1067 @@
+Binding:
+  oneOf:
+  - type: object
+    properties:
+      from:
+        type: string
+        pattern: ^/(input|state|nodes|output)(/.*)?$
+    required:
+    - from
+    additionalProperties: false
+  - type: object
+    properties:
+      value:
+        $ref: ../openapi.yaml#/components/schemas/JsonValue
+    required:
+    - value
+    additionalProperties: false
+ErrorPolicy:
+  oneOf:
+  - type: object
+    properties:
+      mode:
+        type: string
+        enum:
+        - pause
+        - terminate
+    required:
+    - mode
+    additionalProperties: false
+  - type: object
+    properties:
+      mode:
+        const: skip
+      replacement_output:
+        $ref: ../openapi.yaml#/components/schemas/JsonValue
+    required:
+    - mode
+    - replacement_output
+    additionalProperties: false
+AgentNode:
+  type: object
+  properties:
+    type:
+      const: agent
+    input_schema:
+      $ref: ../openapi.yaml#/components/schemas/JsonSchemaDocument
+    output_schema:
+      $ref: ../openapi.yaml#/components/schemas/JsonSchemaDocument
+    bindings:
+      type: object
+      additionalProperties:
+        $ref: ../openapi.yaml#/components/schemas/Binding
+    permission:
+      $ref: ../openapi.yaml#/components/schemas/Permission
+    timeout_seconds:
+      type: integer
+      minimum: 1
+    on_error:
+      $ref: ../openapi.yaml#/components/schemas/ErrorPolicy
+    state_writes:
+      $ref: ../openapi.yaml#/components/schemas/JsonObject
+    agent_ref:
+      type: string
+      minLength: 1
+    model_ref:
+      anyOf:
+      - type: string
+      - type: 'null'
+    tools:
+      type: array
+      items:
+        type: string
+    prompt:
+      type: string
+  required:
+  - type
+  - input_schema
+  - bindings
+  - agent_ref
+  - model_ref
+  - tools
+  - output_schema
+  additionalProperties: false
+BranchNode:
+  type: object
+  properties:
+    type:
+      const: branch
+    input_schema:
+      $ref: ../openapi.yaml#/components/schemas/JsonSchemaDocument
+    output_schema:
+      $ref: ../openapi.yaml#/components/schemas/JsonSchemaDocument
+    bindings:
+      type: object
+      additionalProperties:
+        $ref: ../openapi.yaml#/components/schemas/Binding
+    permission:
+      $ref: ../openapi.yaml#/components/schemas/Permission
+    timeout_seconds:
+      type: integer
+      minimum: 1
+    on_error:
+      $ref: ../openapi.yaml#/components/schemas/ErrorPolicy
+    state_writes:
+      $ref: ../openapi.yaml#/components/schemas/JsonObject
+    rules:
+      type: array
+      items:
+        type: object
+        properties:
+          when:
+            $ref: ../openapi.yaml#/components/schemas/JsonObject
+          to:
+            type: string
+            minLength: 1
+        required:
+        - when
+        - to
+        additionalProperties: false
+      minItems: 1
+    default_to:
+      type: string
+      minLength: 1
+  required:
+  - type
+  - input_schema
+  - bindings
+  - rules
+  - default_to
+  additionalProperties: false
+ApprovalNode:
+  type: object
+  properties:
+    type:
+      const: approval
+    input_schema:
+      $ref: ../openapi.yaml#/components/schemas/JsonSchemaDocument
+    output_schema:
+      $ref: ../openapi.yaml#/components/schemas/JsonSchemaDocument
+    bindings:
+      type: object
+      additionalProperties:
+        $ref: ../openapi.yaml#/components/schemas/Binding
+    permission:
+      $ref: ../openapi.yaml#/components/schemas/Permission
+    timeout_seconds:
+      type: integer
+      minimum: 1
+    on_error:
+      $ref: ../openapi.yaml#/components/schemas/ErrorPolicy
+    state_writes:
+      $ref: ../openapi.yaml#/components/schemas/JsonObject
+    prompt:
+      type: string
+      minLength: 1
+    decision_field:
+      type: string
+      minLength: 1
+    on_reject:
+      type: string
+      enum:
+      - terminate
+      - pause
+      default: terminate
+  required:
+  - type
+  - input_schema
+  - bindings
+  - prompt
+  - decision_field
+  - output_schema
+  additionalProperties: false
+McpToolNode:
+  type: object
+  properties:
+    type:
+      const: mcp_tool
+    input_schema:
+      $ref: ../openapi.yaml#/components/schemas/JsonSchemaDocument
+    output_schema:
+      $ref: ../openapi.yaml#/components/schemas/JsonSchemaDocument
+    bindings:
+      type: object
+      additionalProperties:
+        $ref: ../openapi.yaml#/components/schemas/Binding
+    permission:
+      $ref: ../openapi.yaml#/components/schemas/Permission
+    timeout_seconds:
+      type: integer
+      minimum: 1
+    on_error:
+      $ref: ../openapi.yaml#/components/schemas/ErrorPolicy
+    state_writes:
+      $ref: ../openapi.yaml#/components/schemas/JsonObject
+    server_ref:
+      type: string
+      minLength: 1
+    tool_name:
+      type: string
+      minLength: 1
+  required:
+  - type
+  - input_schema
+  - bindings
+  - server_ref
+  - tool_name
+  - output_schema
+  additionalProperties: false
+SubgraphNode:
+  type: object
+  properties:
+    type:
+      const: subgraph
+    input_schema:
+      $ref: ../openapi.yaml#/components/schemas/JsonSchemaDocument
+    output_schema:
+      $ref: ../openapi.yaml#/components/schemas/JsonSchemaDocument
+    bindings:
+      type: object
+      additionalProperties:
+        $ref: ../openapi.yaml#/components/schemas/Binding
+    permission:
+      $ref: ../openapi.yaml#/components/schemas/Permission
+    timeout_seconds:
+      type: integer
+      minimum: 1
+    on_error:
+      $ref: ../openapi.yaml#/components/schemas/ErrorPolicy
+    state_writes:
+      $ref: ../openapi.yaml#/components/schemas/JsonObject
+    workflow_ref:
+      type: string
+      minLength: 1
+    workflow_digest:
+      $ref: ../openapi.yaml#/components/schemas/Digest
+  required:
+  - type
+  - input_schema
+  - bindings
+  - workflow_ref
+  - workflow_digest
+  - output_schema
+  additionalProperties: false
+WorkflowNode:
+  oneOf:
+  - $ref: ../openapi.yaml#/components/schemas/AgentNode
+  - $ref: ../openapi.yaml#/components/schemas/BranchNode
+  - $ref: ../openapi.yaml#/components/schemas/ApprovalNode
+  - $ref: ../openapi.yaml#/components/schemas/McpToolNode
+  - $ref: ../openapi.yaml#/components/schemas/SubgraphNode
+  discriminator:
+    propertyName: type
+    mapping:
+      agent: ../openapi.yaml#/components/schemas/AgentNode
+      branch: ../openapi.yaml#/components/schemas/BranchNode
+      approval: ../openapi.yaml#/components/schemas/ApprovalNode
+      mcp_tool: ../openapi.yaml#/components/schemas/McpToolNode
+      subgraph: ../openapi.yaml#/components/schemas/SubgraphNode
+Edge:
+  type: object
+  properties:
+    from:
+      type: string
+      minLength: 1
+    to:
+      type: string
+      minLength: 1
+  required:
+  - from
+  - to
+  additionalProperties: false
+Loop:
+  type: object
+  properties:
+    id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    counter:
+      type: string
+      minLength: 1
+    entry:
+      type: string
+      minLength: 1
+    back_edge:
+      $ref: ../openapi.yaml#/components/schemas/Edge
+    initial:
+      const: 0
+      default: 0
+    max_iterations:
+      type: integer
+      minimum: 1
+    on_exhausted:
+      const: pause
+      default: pause
+  required:
+  - id
+  - counter
+  - entry
+  - back_edge
+  - max_iterations
+  additionalProperties: false
+Reducer:
+  type: object
+  properties:
+    kind:
+      type: string
+      enum:
+      - replace
+      - merge_disjoint
+      - unique_by_id
+    id_field:
+      type: string
+      default: id
+  required:
+  - kind
+  additionalProperties: false
+WorkflowDocument:
+  type: object
+  properties:
+    schema_version:
+      const: zeek.workflow/1
+    id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    version:
+      type: string
+      minLength: 1
+    $defs:
+      type: object
+      additionalProperties:
+        $ref: ../openapi.yaml#/components/schemas/JsonSchemaDocument
+    input_schema:
+      $ref: ../openapi.yaml#/components/schemas/JsonSchemaDocument
+    output_schema:
+      $ref: ../openapi.yaml#/components/schemas/JsonSchemaDocument
+    state_schema:
+      $ref: ../openapi.yaml#/components/schemas/JsonSchemaDocument
+    reducers:
+      type: object
+      additionalProperties:
+        $ref: ../openapi.yaml#/components/schemas/Reducer
+    nodes:
+      type: object
+      minProperties: 1
+      additionalProperties:
+        $ref: ../openapi.yaml#/components/schemas/WorkflowNode
+    edges:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/Edge
+    loops:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/Loop
+    entry:
+      type: string
+      minLength: 1
+    output_bindings:
+      type: object
+      additionalProperties:
+        $ref: ../openapi.yaml#/components/schemas/Binding
+    display:
+      $ref: ../openapi.yaml#/components/schemas/JsonObject
+  required:
+  - schema_version
+  - id
+  - version
+  - input_schema
+  - output_schema
+  - state_schema
+  - nodes
+  - edges
+  - entry
+  - output_bindings
+  additionalProperties: false
+  examples:
+  - schema_version: zeek.workflow/1
+    id: reviewed-note
+    version: 1.0.0
+    $defs:
+      Topic:
+        type: object
+        required:
+        - topic
+        properties:
+          topic:
+            type: string
+            minLength: 1
+        additionalProperties: false
+      Draft:
+        type: object
+        required:
+        - text
+        properties:
+          text:
+            type: string
+        additionalProperties: false
+      Score:
+        type: object
+        required:
+        - accepted
+        properties:
+          accepted:
+            type: boolean
+        additionalProperties: false
+      Decision:
+        type: object
+        required:
+        - approved
+        properties:
+          approved:
+            type: boolean
+        additionalProperties: false
+    input_schema:
+      $ref: '#/$defs/Topic'
+    output_schema:
+      $ref: '#/$defs/Draft'
+    state_schema:
+      type: object
+      properties:
+        reports:
+          type: object
+          additionalProperties:
+            type: string
+      additionalProperties: false
+    reducers:
+      reports:
+        kind: merge_disjoint
+    entry: draft
+    nodes:
+      draft:
+        type: agent
+        agent_ref: builtin:build
+        model_ref: provider:default
+        permission: workspace_readonly
+        tools: []
+        input_schema:
+          $ref: '#/$defs/Topic'
+        output_schema:
+          $ref: '#/$defs/Draft'
+        bindings:
+          topic:
+            from: /input/topic
+        prompt: Write a short note for the supplied topic.
+      score:
+        type: agent
+        agent_ref: builtin:code-reviewer
+        model_ref: provider:default
+        permission: workspace_readonly
+        tools: []
+        input_schema:
+          $ref: '#/$defs/Draft'
+        output_schema:
+          $ref: '#/$defs/Score'
+        bindings:
+          text:
+            from: /nodes/draft/output/text
+        prompt: Review the note and return whether it is clear and complete.
+        on_error:
+          mode: skip
+          replacement_output:
+            accepted: false
+      route:
+        type: branch
+        input_schema:
+          $ref: '#/$defs/Score'
+        bindings:
+          accepted:
+            from: /nodes/score/output/accepted
+        rules:
+        - when:
+            var: /input/accepted
+          to: approve
+        default_to: draft
+      approve:
+        type: approval
+        input_schema:
+          $ref: '#/$defs/Draft'
+        output_schema:
+          $ref: '#/$defs/Decision'
+        bindings:
+          text:
+            from: /nodes/draft/output/text
+        prompt: Approve this note for formatting.
+        decision_field: approved
+        on_reject: terminate
+      format:
+        type: mcp_tool
+        server_ref: local-format
+        tool_name: format_note
+        input_schema:
+          $ref: '#/$defs/Draft'
+        output_schema:
+          $ref: '#/$defs/Draft'
+        bindings:
+          text:
+            from: /nodes/draft/output/text
+      summarize:
+        type: subgraph
+        workflow_ref: builtin/text-summary@1.0.0
+        workflow_digest: sha256:2222222222222222222222222222222222222222222222222222222222222222
+        input_schema:
+          $ref: '#/$defs/Draft'
+        output_schema:
+          $ref: '#/$defs/Draft'
+        bindings:
+          text:
+            from: /nodes/format/output/text
+        state_writes:
+          reports:
+            summary:
+              from: /output/text
+    edges:
+    - from: draft
+      to: score
+    - from: score
+      to: route
+    - from: approve
+      to: format
+    - from: format
+      to: summarize
+    - from: summarize
+      to: END
+    loops:
+    - id: improve
+      counter: improve_iteration
+      entry: draft
+      back_edge:
+        from: route
+        to: draft
+      initial: 0
+      max_iterations: 3
+      on_exhausted: pause
+    output_bindings:
+      text:
+        from: /nodes/summarize/output/text
+Workflow:
+  type: object
+  properties:
+    id:
+      type: string
+      description: Opaque resource identifier.
+      minLength: 1
+    version:
+      type: integer
+      minimum: 1
+    created_at:
+      type: string
+      format: date-time
+    updated_at:
+      type: string
+      format: date-time
+    name:
+      type: string
+    description:
+      type: string
+    source:
+      $ref: ../openapi.yaml#/components/schemas/ResourceSource
+    enabled:
+      type: boolean
+    current_version_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    node_types:
+      type: array
+      items:
+        type: string
+        enum:
+        - agent
+        - branch
+        - approval
+        - mcp_tool
+        - subgraph
+  required:
+  - id
+  - version
+  - created_at
+  - updated_at
+  - name
+  - description
+  - source
+  - enabled
+  - current_version_id
+  - node_types
+  additionalProperties: true
+WorkflowVersion:
+  type: object
+  properties:
+    id:
+      type: string
+      description: Opaque resource identifier.
+      minLength: 1
+    version:
+      type: integer
+      minimum: 1
+    created_at:
+      type: string
+      format: date-time
+    updated_at:
+      type: string
+      format: date-time
+    workflow_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    document:
+      $ref: ../openapi.yaml#/components/schemas/WorkflowDocument
+    document_digest:
+      $ref: ../openapi.yaml#/components/schemas/Digest
+    compiled_graph_digest:
+      $ref: ../openapi.yaml#/components/schemas/Digest
+    resource_digests:
+      type: object
+      additionalProperties:
+        $ref: ../openapi.yaml#/components/schemas/Digest
+    compiler_version:
+      type: string
+  required:
+  - id
+  - version
+  - created_at
+  - updated_at
+  - workflow_id
+  - document
+  - document_digest
+  - compiled_graph_digest
+  - resource_digests
+  - compiler_version
+  additionalProperties: true
+WorkflowCreate:
+  type: object
+  properties:
+    name:
+      type: string
+      minLength: 1
+    description:
+      type: string
+    write_scope:
+      $ref: ../openapi.yaml#/components/schemas/WriteScope
+    document:
+      $ref: ../openapi.yaml#/components/schemas/WorkflowDocument
+    enabled:
+      type: boolean
+      default: false
+  required:
+  - name
+  - write_scope
+  - document
+  additionalProperties: false
+WorkflowPatch:
+  type: object
+  properties:
+    name:
+      type: string
+      minLength: 1
+    description:
+      type: string
+    enabled:
+      type: boolean
+  additionalProperties: false
+  minProperties: 1
+WorkflowSource:
+  oneOf:
+  - type: object
+    properties:
+      format:
+        const: json
+      document:
+        $ref: ../openapi.yaml#/components/schemas/WorkflowDocument
+    required:
+    - format
+    - document
+    additionalProperties: false
+  - type: object
+    properties:
+      format:
+        const: yaml
+      yaml:
+        type: string
+        minLength: 1
+    required:
+    - format
+    - yaml
+    additionalProperties: false
+  discriminator:
+    propertyName: format
+  examples:
+  - format: json
+    document:
+      schema_version: zeek.workflow/1
+      id: reviewed-note
+      version: 1.0.0
+      $defs:
+        Topic:
+          type: object
+          required:
+          - topic
+          properties:
+            topic:
+              type: string
+              minLength: 1
+          additionalProperties: false
+        Draft:
+          type: object
+          required:
+          - text
+          properties:
+            text:
+              type: string
+          additionalProperties: false
+        Score:
+          type: object
+          required:
+          - accepted
+          properties:
+            accepted:
+              type: boolean
+          additionalProperties: false
+        Decision:
+          type: object
+          required:
+          - approved
+          properties:
+            approved:
+              type: boolean
+          additionalProperties: false
+      input_schema:
+        $ref: '#/$defs/Topic'
+      output_schema:
+        $ref: '#/$defs/Draft'
+      state_schema:
+        type: object
+        properties:
+          reports:
+            type: object
+            additionalProperties:
+              type: string
+        additionalProperties: false
+      reducers:
+        reports:
+          kind: merge_disjoint
+      entry: draft
+      nodes:
+        draft:
+          type: agent
+          agent_ref: builtin:build
+          model_ref: provider:default
+          permission: workspace_readonly
+          tools: []
+          input_schema:
+            $ref: '#/$defs/Topic'
+          output_schema:
+            $ref: '#/$defs/Draft'
+          bindings:
+            topic:
+              from: /input/topic
+          prompt: Write a short note for the supplied topic.
+        score:
+          type: agent
+          agent_ref: builtin:code-reviewer
+          model_ref: provider:default
+          permission: workspace_readonly
+          tools: []
+          input_schema:
+            $ref: '#/$defs/Draft'
+          output_schema:
+            $ref: '#/$defs/Score'
+          bindings:
+            text:
+              from: /nodes/draft/output/text
+          prompt: Review the note and return whether it is clear and complete.
+          on_error:
+            mode: skip
+            replacement_output:
+              accepted: false
+        route:
+          type: branch
+          input_schema:
+            $ref: '#/$defs/Score'
+          bindings:
+            accepted:
+              from: /nodes/score/output/accepted
+          rules:
+          - when:
+              var: /input/accepted
+            to: approve
+          default_to: draft
+        approve:
+          type: approval
+          input_schema:
+            $ref: '#/$defs/Draft'
+          output_schema:
+            $ref: '#/$defs/Decision'
+          bindings:
+            text:
+              from: /nodes/draft/output/text
+          prompt: Approve this note for formatting.
+          decision_field: approved
+          on_reject: terminate
+        format:
+          type: mcp_tool
+          server_ref: local-format
+          tool_name: format_note
+          input_schema:
+            $ref: '#/$defs/Draft'
+          output_schema:
+            $ref: '#/$defs/Draft'
+          bindings:
+            text:
+              from: /nodes/draft/output/text
+        summarize:
+          type: subgraph
+          workflow_ref: builtin/text-summary@1.0.0
+          workflow_digest: sha256:2222222222222222222222222222222222222222222222222222222222222222
+          input_schema:
+            $ref: '#/$defs/Draft'
+          output_schema:
+            $ref: '#/$defs/Draft'
+          bindings:
+            text:
+              from: /nodes/format/output/text
+          state_writes:
+            reports:
+              summary:
+                from: /output/text
+      edges:
+      - from: draft
+        to: score
+      - from: score
+        to: route
+      - from: approve
+        to: format
+      - from: format
+        to: summarize
+      - from: summarize
+        to: END
+      loops:
+      - id: improve
+        counter: improve_iteration
+        entry: draft
+        back_edge:
+          from: route
+          to: draft
+        initial: 0
+        max_iterations: 3
+        on_exhausted: pause
+      output_bindings:
+        text:
+          from: /nodes/summarize/output/text
+WorkflowVersionCreate:
+  type: object
+  properties:
+    source:
+      $ref: ../openapi.yaml#/components/schemas/WorkflowSource
+  required:
+  - source
+  additionalProperties: false
+WorkflowValidation:
+  type: object
+  properties:
+    source:
+      $ref: ../openapi.yaml#/components/schemas/WorkflowSource
+    workspace_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+  required:
+  - source
+  additionalProperties: false
+WorkflowConversion:
+  type: object
+  properties:
+    source:
+      type: string
+      enum:
+      - conversation
+      - yaml
+      - graph
+    target:
+      type: string
+      enum:
+      - yaml
+      - graph
+    session_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    through_message_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    yaml:
+      type: string
+      minLength: 1
+    document:
+      $ref: ../openapi.yaml#/components/schemas/WorkflowDocument
+  required:
+  - source
+  - target
+  additionalProperties: false
+  allOf:
+  - if:
+      properties:
+        source:
+          const: conversation
+      required:
+      - source
+    then:
+      required:
+      - session_id
+  - if:
+      properties:
+        source:
+          const: yaml
+      required:
+      - source
+    then:
+      required:
+      - yaml
+  - if:
+      properties:
+        source:
+          const: graph
+      required:
+      - source
+    then:
+      required:
+      - document
+WorkflowConversionResult:
+  type: object
+  properties:
+    document:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/WorkflowDocument
+      - type: 'null'
+    yaml:
+      anyOf:
+      - type: string
+      - type: 'null'
+    diagnostics:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/Diagnostic
+    inferred_dependencies:
+      type: array
+      items:
+        type: string
+    requires_confirmation:
+      const: true
+  required:
+  - document
+  - yaml
+  - diagnostics
+  - inferred_dependencies
+  - requires_confirmation
+  additionalProperties: true
+WorkflowRunCreate:
+  type: object
+  properties:
+    version_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    session_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    input:
+      $ref: ../openapi.yaml#/components/schemas/JsonObject
+    debug:
+      type: boolean
+      default: false
+    busy_action:
+      type: string
+      enum:
+      - reject
+      - queue
+      default: queue
+  required:
+  - version_id
+  - session_id
+  - input
+  additionalProperties: false
+Breakpoint:
+  type: object
+  properties:
+    graph_path:
+      type: array
+      items:
+        type: string
+    node_id:
+      type: string
+      minLength: 1
+    when:
+      type: string
+      enum:
+      - before
+      - after
+  required:
+  - graph_path
+  - node_id
+  - when
+  additionalProperties: false
+BreakpointSet:
+  type: object
+  properties:
+    version:
+      type: integer
+      minimum: 1
+    breakpoints:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/Breakpoint
+  required:
+  - version
+  - breakpoints
+  additionalProperties: true
+BreakpointsUpdate:
+  type: object
+  properties:
+    breakpoints:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/Breakpoint
+  required:
+  - breakpoints
+  additionalProperties: false
+DebugState:
+  type: object
+  properties:
+    checkpoint_ref:
+      $ref: ../openapi.yaml#/components/schemas/CheckpointRef
+    superstep:
+      type: integer
+      minimum: 0
+    next_nodes:
+      type: array
+      items:
+        type: string
+    values:
+      $ref: ../openapi.yaml#/components/schemas/JsonObject
+    editable_fields:
+      type: array
+      items:
+        type: string
+    debug_capabilities:
+      type: array
+      items:
+        type: string
+        enum:
+        - state
+        - step
+        - node_breakpoints
+        - update
+  required:
+  - checkpoint_ref
+  - superstep
+  - next_nodes
+  - values
+  - editable_fields
+  - debug_capabilities
+  additionalProperties: true
+DebugStep:
+  type: object
+  properties:
+    expected_version:
+      type: integer
+      minimum: 1
+    expected_generation:
+      type: integer
+      minimum: 1
+    checkpoint_ref:
+      $ref: ../openapi.yaml#/components/schemas/CheckpointRef
+  required:
+  - expected_version
+  - expected_generation
+  - checkpoint_ref
+  additionalProperties: false

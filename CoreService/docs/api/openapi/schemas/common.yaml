@@ -1,0 +1,541 @@
+Id:
+  type: string
+  description: Opaque identifier. Clients must not derive filesystem paths from it.
+  minLength: 1
+  maxLength: 256
+Cursor:
+  type: string
+  description: Opaque cursor bound to the event epoch or pagination snapshot and query.
+  minLength: 1
+  maxLength: 4096
+Digest:
+  type: string
+  description: SHA-256 of canonical content.
+  pattern: ^sha256:[a-f0-9]{64}$
+  examples:
+  - sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+JsonValue:
+  description: Application-defined finite JSON value. Unknown tool fields are allowed only inside explicitly dynamic
+    values.
+JsonObject:
+  type: object
+  additionalProperties:
+    $ref: ../openapi.yaml#/components/schemas/JsonValue
+  description: Application-defined JSON object; not an escape from the enclosing request schema.
+JsonSchemaDocument:
+  type: object
+  additionalProperties:
+    $ref: ../openapi.yaml#/components/schemas/JsonValue
+  description: Restricted JSON Schema 2020-12. Only local $ref is permitted; the service validates the allowed vocabulary.
+  examples:
+  - type: object
+    additionalProperties: false
+Scope:
+  type: string
+  enum:
+  - user
+  - workspace
+  - session
+Permission:
+  type: string
+  enum:
+  - workspace_readonly
+  - workspace_full
+  - full
+ExecutionMode:
+  type: string
+  enum:
+  - trusted_local
+  - isolated
+ResourceSource:
+  type: object
+  properties:
+    scope:
+      type: string
+      enum:
+      - builtin
+      - legacy
+      - user_common
+      - user_zeek
+      - workspace_common
+      - workspace_zeek
+      - plugin
+    scope_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    path:
+      anyOf:
+      - type: string
+      - type: 'null'
+    qualified_name:
+      type: string
+    writable:
+      type: boolean
+    digest:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Digest
+      - type: 'null'
+  required:
+  - scope
+  - qualified_name
+  - writable
+  additionalProperties: true
+WriteScope:
+  type: object
+  properties:
+    scope:
+      type: string
+      enum:
+      - user
+      - workspace
+    workspace_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+  required:
+  - scope
+  additionalProperties: false
+  allOf:
+  - if:
+      properties:
+        scope:
+          const: workspace
+      required:
+      - scope
+    then:
+      required:
+      - workspace_id
+      properties:
+        workspace_id:
+          $ref: ../openapi.yaml#/components/schemas/Id
+Diagnostic:
+  type: object
+  properties:
+    code:
+      type: string
+    message:
+      type: string
+    path:
+      anyOf:
+      - type: string
+      - type: 'null'
+    severity:
+      type: string
+      enum:
+      - error
+      - warning
+      - info
+    details:
+      $ref: ../openapi.yaml#/components/schemas/JsonObject
+  required:
+  - code
+  - message
+  - severity
+  additionalProperties: true
+ErrorCode:
+  type: string
+  enum:
+  - invalid_request
+  - invalid_workflow
+  - invalid_tool_group
+  - node_type_not_supported
+  - local_access_required
+  - permission_denied
+  - origin_rejected
+  - host_rejected
+  - resource_not_found
+  - session_busy
+  - approval_resolved
+  - run_generation_conflict
+  - merge_conflict
+  - idempotency_conflict
+  - event_cursor_expired
+  - snapshot_expired
+  - checkpoint_expired
+  - preview_expired
+  - version_conflict
+  - version_required
+  - capacity_exceeded
+  - dependency_unavailable
+  - system_keyring_unavailable
+  - env_missing
+  - model_capability_unsupported
+  - credential_unavailable
+  - unsupported_media_type
+  - payload_too_large
+  - range_not_satisfiable
+  - operation_result_unknown
+  - dependency_conflict
+  - internal_error
+ErrorResponse:
+  type: object
+  properties:
+    error:
+      type: object
+      properties:
+        code:
+          $ref: ../openapi.yaml#/components/schemas/ErrorCode
+        message:
+          type: string
+        retryable:
+          type: boolean
+        request_id:
+          $ref: ../openapi.yaml#/components/schemas/Id
+        details:
+          $ref: ../openapi.yaml#/components/schemas/JsonObject
+      required:
+      - code
+      - message
+      - retryable
+      - request_id
+      additionalProperties: true
+  required:
+  - error
+  additionalProperties: true
+JobAccepted:
+  type: object
+  properties:
+    job_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    status:
+      type: string
+      enum:
+      - queued
+      - running
+      - waiting_approval
+    operation_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    links:
+      type: object
+      additionalProperties:
+        type: string
+        format: uri-reference
+  required:
+  - job_id
+  - status
+  - links
+  additionalProperties: true
+RunAccepted:
+  type: object
+  properties:
+    turn_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    run_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    status:
+      $ref: ../openapi.yaml#/components/schemas/RunStatus
+    generation:
+      type: integer
+      minimum: 1
+    version:
+      type: integer
+      minimum: 1
+    links:
+      type: object
+      additionalProperties:
+        type: string
+        format: uri-reference
+  required:
+  - turn_id
+  - run_id
+  - status
+  - generation
+  - version
+  - links
+  additionalProperties: true
+ArtifactRef:
+  type: object
+  properties:
+    artifact_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    digest:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Digest
+      - type: 'null'
+    media_type:
+      type: string
+    byte_length:
+      type: integer
+      minimum: 0
+  required:
+  - artifact_id
+  additionalProperties: true
+ValidationResult:
+  type: object
+  properties:
+    valid:
+      type: boolean
+    diagnostics:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/Diagnostic
+    compiled_graph_digest:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Digest
+      - type: 'null'
+    capabilities:
+      $ref: ../openapi.yaml#/components/schemas/JsonObject
+  required:
+  - valid
+  - diagnostics
+  additionalProperties: true
+CheckpointRef:
+  type: object
+  properties:
+    thread_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    checkpoint_ns:
+      type: string
+    checkpoint_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    graph_version:
+      type: string
+    config_digest:
+      $ref: ../openapi.yaml#/components/schemas/Digest
+  required:
+  - thread_id
+  - checkpoint_ns
+  - checkpoint_id
+  - graph_version
+  - config_digest
+  additionalProperties: false
+InputTextBlock:
+  type: object
+  properties:
+    type:
+      const: text
+    text:
+      type: string
+      minLength: 1
+  required:
+  - type
+  - text
+  additionalProperties: false
+InputImageBlock:
+  type: object
+  properties:
+    type:
+      const: image
+    artifact_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    detail:
+      type: string
+      enum:
+      - auto
+      - low
+      - high
+      default: auto
+  required:
+  - type
+  - artifact_id
+  additionalProperties: false
+InputBlock:
+  oneOf:
+  - $ref: ../openapi.yaml#/components/schemas/InputTextBlock
+  - $ref: ../openapi.yaml#/components/schemas/InputImageBlock
+  discriminator:
+    propertyName: type
+UserInput:
+  type: object
+  properties:
+    content_blocks:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/InputBlock
+      minItems: 1
+    attachments:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/Id
+      uniqueItems: true
+      default: []
+    mentioned_agents:
+      type: array
+      items:
+        type: string
+        minLength: 1
+      uniqueItems: true
+      default: []
+  required:
+  - content_blocks
+  additionalProperties: false
+ContentBlock:
+  type: object
+  properties:
+    type:
+      type: string
+      enum:
+      - text
+      - image
+      - reasoning
+      - tool_call
+      - tool_result
+      - artifact
+    block_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    text:
+      anyOf:
+      - type: string
+      - type: 'null'
+    artifact_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    tool_call_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    tool_name:
+      anyOf:
+      - type: string
+      - type: 'null'
+    data:
+      $ref: ../openapi.yaml#/components/schemas/JsonValue
+  required:
+  - type
+  additionalProperties: true
+FileSelection:
+  oneOf:
+  - type: object
+    properties:
+      all:
+        const: true
+    required:
+    - all
+    additionalProperties: false
+  - type: object
+    properties:
+      file_ids:
+        type: array
+        items:
+          $ref: ../openapi.yaml#/components/schemas/Id
+        minItems: 1
+        uniqueItems: true
+    required:
+    - file_ids
+    additionalProperties: false
+FormatSelection:
+  type: string
+  enum:
+  - html
+  - markdown
+  - json
+  default: markdown
+ExportOptions:
+  type: object
+  properties:
+    format:
+      $ref: ../openapi.yaml#/components/schemas/FormatSelection
+    include_subagent_details:
+      type: boolean
+      default: false
+    include_artifacts:
+      type: boolean
+      default: false
+    include_images:
+      type: boolean
+      default: false
+  required:
+  - format
+  additionalProperties: false
+SourceReference:
+  oneOf:
+  - type: object
+    properties:
+      kind:
+        const: local
+      path:
+        type: string
+        minLength: 1
+    required:
+    - kind
+    - path
+    additionalProperties: false
+  - type: object
+    properties:
+      kind:
+        const: git
+      url:
+        type: string
+        format: uri
+      ref:
+        anyOf:
+        - type: string
+        - type: 'null'
+    required:
+    - kind
+    - url
+    additionalProperties: false
+  - type: object
+    properties:
+      kind:
+        const: artifact
+      artifact_id:
+        $ref: ../openapi.yaml#/components/schemas/Id
+    required:
+    - kind
+    - artifact_id
+    additionalProperties: false
+  discriminator:
+    propertyName: kind
+ExecutionContext:
+  type: object
+  properties:
+    mode:
+      $ref: ../openapi.yaml#/components/schemas/ExecutionMode
+    environment_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    working_copy_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    trusted_host_mcp:
+      type: boolean
+      default: false
+  required:
+  - mode
+  additionalProperties: true
+Usage:
+  type: object
+  properties:
+    input_tokens:
+      anyOf:
+      - type: integer
+        minimum: 0
+      - type: 'null'
+    output_tokens:
+      anyOf:
+      - type: integer
+        minimum: 0
+      - type: 'null'
+    total_tokens:
+      anyOf:
+      - type: integer
+        minimum: 0
+      - type: 'null'
+    cost_amount:
+      anyOf:
+      - type: number
+        minimum: 0
+      - type: 'null'
+    currency:
+      anyOf:
+      - type: string
+      - type: 'null'
+    estimated:
+      type: boolean
+    source:
+      type: string
+      enum:
+      - provider
+      - local_estimate
+      - unavailable
+  required:
+  - estimated
+  - source
+  additionalProperties: true
