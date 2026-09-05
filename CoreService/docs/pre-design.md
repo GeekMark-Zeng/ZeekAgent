@@ -45,8 +45,9 @@
 | Agent 引擎 | LangGraph + LangChain |
 | 模型抽象 | LangChain `BaseChatModel` |
 | 事件流 | LangChain `stream_events(version="v3")` |
+| 短期记忆 / 压缩 | Checkpoint（`SqliteSaver`）+ `SummarizationMiddleware` |
+| 长期记忆 | LangGraph `SqliteStore`（B 层，embedding 可选） |
 | 本地服务 | Python + FastAPI（HTTP REST + SSE） |
-| Checkpoint | LangGraph `SqliteSaver` |
 | 存储 | SQLite（单文件 `zeek.db`） |
 | 前端 | 客户端形态待定（TUI / Electron / Web），通过 HTTP/SSE 与本地服务通信 |
 
@@ -652,6 +653,7 @@ LangChain 已原生支持 70+ Provider，包括：
 - API Key（或环境变量引用如 `$OPENAI_API_KEY`）
 - 模型列表（自动探测 `/v1/models` 或手动输入）
 - 模型能力声明（最大上下文、Vision、Tool Calling、Structured Output 支持）
+- **Embedding 模型（可选）**：为 B 层记忆的语义检索提供向量化能力，支持任意 OpenAI 兼容 embedding 端点；未配置时记忆检索退化为关键词过滤
 
 **自动探测**：填写 Base URL 后自动探测 `/v1/models` 获取模型列表，探测失败时允许手动输入。
 
@@ -715,15 +717,62 @@ LangChain 已原生支持 70+ Provider，包括：
 | 层级 | 内容 | 存储 |
 |------|------|------|
 | **A 层** | 全量对话记录（原始消息） | `messages` 表 |
-| **B 层** | 结构化知识（用户偏好、项目结构、技术决策、约束条件） | `memories` 表 |
+| **B 层** | 结构化知识（用户偏好、项目结构、技术决策、约束条件） | LangGraph `SqliteStore` |
 | **C 层** | 项目级知识图谱 | V2 保留 |
 
 V1 实现 A 层和 B 层。
 
-### 6.2 B 层记忆提取
+**分层依据**：
+
+- **A 层**服务于应用层查询（会话列表、树形渲染、分叉、全文搜索）。LangGraph checkpoint 虽然持久化了完整 State（含消息），但那是图恢复格式，不适合应用层查询——两者有意分工
+- **B 层**直接采用 LangGraph 的长期记忆原语 **Store**，不再手写记忆表和 RAG 检索管线
+
+### 6.2 B 层存储：LangGraph Store
+
+B 层使用 LangGraph 的跨线程长期记忆 **Store**（`SqliteStore`，与 `zeek.db` 同库，表由 Store 自动创建管理）。Store 以 JSON 文档组织记忆，通过 namespace（类似目录）+ key（类似文件名）定位。
+
+**命名空间设计**（对应三级作用域）：
+
+| 作用域 | namespace |
+|--------|-----------|
+| 项目级 | `("projects", project_id, "memories")` |
+| 用户级 | `("users", user_id, "memories")` |
+
+**读写 API**：
+
+```python
+# 写入（提取 Agent 产出后 / 用户明确要求记住时）
+store.put(
+    ("projects", project_id, "memories"),
+    key="decision-database",
+    value={"content": "数据库选型 PostgreSQL 16", "category": "decision"},
+    metadata={"confidence": 0.95, "source_session": session_id},
+)
+
+# 检索（Phase 0 Context Prepare 注入，Top-K 条）
+results = store.search(("projects", project_id, "memories"), query="数据库", limit=5)
+```
+
+**知识元数据**：category（preference / structure / decision / constraint）与 confidence 存放在 Store item 的 value / metadata 字段；旧知识标记过期但保留、过期清理等更新策略为应用层逻辑。
+
+**会话内实时写入**：用户明确说"记住……"时，主 Agent 通过工具内的 `runtime.store.put(...)` 实时写入（Store 经 `ToolRuntime` 注入工具）。
+
+### 6.3 检索策略：语义检索为可选增强
+
+| 用户配置 | 检索方式 |
+|----------|---------|
+| 配置了 embedding 模型 | 构造 Store 时传入 `IndexConfig(embed=..., dims=...)`，`search(query=...)` 返回按向量相似度排序的结果（语义检索） |
+| 未配置 embedding 模型 | 退化为内容过滤检索（`search(filter=...)` 关键词/元数据匹配），零额外配置，功能可用 |
+
+- **embedding 模型为可选项**，在 Provider 设置中单独配置，支持任意 OpenAI 兼容 embedding 端点（如 OpenAI `text-embedding-3-small`、硅基流动）
+- 未配置时不阻塞记忆功能——关键词过滤检索在记忆条目量不大时效果足够
+- 上下文面板的"记忆注入视图"标注当前检索模式（语义 / 关键词），方便用户理解检索质量差异
+- 检索结果注入 Phase 0 的 State，每会话 Top-K 条
+
+### 6.4 B 层记忆提取
 
 - **功能开关**：默认关闭，用户手动开启
-- **提取 Agent**：专用记忆提取 Agent，默认使用主对话模型
+- **提取 Agent**：专用记忆提取 Agent（自定义实现——Store 只负责存取，"如何从会话摘要提炼知识"仍需自行构建），默认使用主对话模型
 - 开启时弹出配置面板，**强烈推荐**用户选择便宜模型（如 DeepSeek-V3、GPT-4o-mini），展示成本对比
 - **提取时机**：会话结束自动触发（异步），应用关闭时排队到下次启动
 - **提取范围**：使用会话摘要（由上下文压缩模块产出），而非全量对话
@@ -733,13 +782,12 @@ V1 实现 A 层和 B 层。
   - 技术决策（"数据库选型 PostgreSQL"）
   - 约束条件（"必须兼容 Python 3.10+"）
 - **知识更新**：旧知识标记为过期但保留，新知识生效；每条知识附带时间戳和置信度
-- **提取结果**：不展示给用户（静默写入记忆库）
-- **注入策略**：RAG 语义检索，每会话注入 Top-K 条相关知识到系统提示
+- **提取结果**：不展示给用户（静默写入 Store）
 - **降级策略**：提取失败静默跳过，下次重试；连续失败 3 次通知用户
 
-### 6.3 记忆管理
+### 6.5 记忆管理
 
-- 用户可在记忆面板中查看、编辑、删除记忆条目
+- 用户可在记忆面板中查看、编辑、删除记忆条目（映射到 `store.get` / `store.put` / `store.delete`）
 - 支持手动标记"永不遗忘"
 
 ---
@@ -748,16 +796,19 @@ V1 实现 A 层和 B 层。
 
 ### 7.1 压缩策略（分层式）
 
+压缩以 LangChain 内置的 **`SummarizationMiddleware`** 为底座（消息裁剪、摘要生成、裁剪后历史合法性保障均由框架完成），分层策略通过自定义 `@before_model` 中间件叠加实现：
+
 | 消息范围 | 处理方式 |
 |----------|---------|
 | 近 20 轮 | 保留原文 |
 | 20-50 轮 | LLM 摘要（保留关键决策和结论） |
 | 50 轮以上 | 结构化事实（做了什么、结果如何） |
 
-- **触发时机**：上下文窗口达到最大窗口的 **85%** 时自动触发
+- **触发时机**：上下文窗口达到最大窗口的 **85%** 时自动触发（`SummarizationMiddleware` 的 `trigger` 按 token 阈值配置）
 - 用户可手动触发压缩并预览结果
 - 工具调用结果：保留前 2000 字符 + 智能截断标记
-- 用户可 pin 住重要消息（永不压缩）
+- 用户可 pin 住重要消息（自定义中间件在裁剪时保留 pinned 消息）
+- 消息删除使用 LangChain `RemoveMessage` 原生 API——裁剪后历史必须保持合法（如 tool-call 消息必须跟随其 tool 结果、历史须以 user 消息开头等约束由框架保障）
 
 ### 7.2 上下文可视化
 
@@ -767,7 +818,7 @@ V1 实现 A 层和 B 层。
 |------|------|---------|
 | **Token 消耗图** | 上下文窗口使用率、各分区占比 | `message.output` 的 usage metadata |
 | **上下文依赖图** | 当前回复引用了哪些历史消息 | `stream.values` 的 State 快照 |
-| **记忆注入面板** | 当前会话注入了哪些记忆条目 | B 层记忆 RAG 检索结果 |
+| **记忆注入面板** | 当前会话注入了哪些记忆条目、检索模式（语义/关键词） | B 层记忆 `store.search` 结果 |
 | **压缩过程面板** | 哪些消息被压缩/摘要、前后对比 | V2 功能 |
 
 - 上下文面板作为侧边栏，用户可切换视图
@@ -1699,18 +1750,9 @@ CREATE TABLE messages (
     created_at TEXT DEFAULT (datetime('now'))
 );
 
--- B 层结构化记忆
-CREATE TABLE memories (
-    id TEXT PRIMARY KEY,
-    project_id TEXT NOT NULL REFERENCES projects(id),
-    category TEXT NOT NULL,  -- preference | structure | decision | constraint
-    content_json TEXT NOT NULL,  -- JSON: {key, value, evidence, ...}
-    confidence REAL DEFAULT 0.5,
-    source_session_id TEXT REFERENCES sessions(id),
-    is_active INTEGER DEFAULT 1,  -- 1=有效, 0=过期
-    created_at TEXT DEFAULT (datetime('now')),
-    expired_at TEXT
-);
+-- B 层结构化记忆：由 LangGraph SqliteStore 自动创建和管理自己的表
+-- （store 表 + 可选的向量索引表），应用不手写记忆表 Schema。
+-- 记忆以 namespace ("projects", <id>, "memories") / ("users", <id>, "memories") 组织。
 
 -- 批准记录
 CREATE TABLE approvals (
@@ -1783,7 +1825,7 @@ CREATE TABLE checkpoints (
 - ✅ 用户自定义 Agent（主 + 子）
 - ✅ 多 Provider 接入（OpenAI Chat / Response + Anthropic Message）
 - ✅ 会话树（分叉、恢复、导出）
-- ✅ B 层持久化记忆（SQLite）
+- ✅ B 层持久化记忆（LangGraph SqliteStore，embedding 语义检索可选）
 - ✅ 上下文压缩（分层式、85% 触发）
 - ✅ 上下文可视化（Token 消耗、记忆注入）
 - ✅ 结构化输出（LangChain 原生支持）
@@ -1983,7 +2025,7 @@ CREATE TABLE checkpoints (
 
 - **同步内容**：
   - 会话历史（`sessions` + `messages` 表）
-  - B 层记忆（`memories` 表）
+  - B 层记忆（LangGraph Store 中的记忆条目，含元数据）
   - Agent 配置（`.zeek/agents/` 目录）
   - Skill 配置（`.zeek/skills/` 目录）
   - 批准记录（`approvals` 表）
@@ -1991,6 +2033,7 @@ CREATE TABLE checkpoints (
 
 - **不同步的内容**：
   - LangGraph checkpoint（运行时状态，仅本地）
+  - Store 的向量索引（云端同步记忆条目后由各端本地重建）
   - 工作区文件（由 Git 管理）
   - API Key（仅本地加密存储，不同步）
 
