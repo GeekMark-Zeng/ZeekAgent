@@ -44,6 +44,7 @@ CoreService/docs/
 | [附件与图片输入](implementation/artifacts.md) | 上传/下载、完整性和三协议图片投影的已交付边界 |
 | [记忆存储与恢复](implementation/memories.md) | 官方 Store、可重放写入、删除抑制和中英文关键词索引 |
 | [操作身份与核对](implementation/operations.md) | 副作用台账、尝试身份、未知结果阻止重试及证据核对 |
+| [工作流草案转换](implementation/workflow-conversion.md) | 五类结构模型、安全解析及未编译草案的 JSON/YAML 互转 |
 
 ### 2.1 需求：`requirements/`
 

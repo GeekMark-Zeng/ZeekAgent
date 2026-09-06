@@ -114,6 +114,25 @@
 
 规范依据：[WHATWG Server-sent events](https://html.spec.whatwg.org/multipage/server-sent-events.html)。
 
+### 待确认的实施语义（Q44–Q53）
+
+以下是已向用户提出、尚未收到答复的建议，不能当作已确认决定或默认选项实施。依赖这些语义的部分等待确认；已定的独立基础继续交付。
+
+| 问题 | 建议（未确认） | 影响范围 |
+|---|---|---|
+| Q44 | 服务 memory.embedding_provider_ref 显式引用一个用户级 Provider；用户/项目记忆统一索引，未配置使用关键词 | I16 语义索引与模型变更 |
+| Q45 | GET memories 默认只列用户级，传 workspace_id 只列该项目；上下文检索另合并用户和当前项目 | I16 列表 HTTP 与相关注入 |
+| Q46 | 默认免确认级别与强制限制分开；默认 workspace_full、会话可覆盖，服务/Agent/父调用硬限制不能由普通批准突破 | I08 权限配置与实际工具入口 |
+| Q47 | 递归目录删除、根目录删除或一次至少 10 个文件为高危，数量阈值可配置 | I08–I11 删除风险分类 |
+| Q48 | V1 仅原生 var/比较/if，条件严格布尔、禁止布尔/数字隐式混用，不承诺 JS JSONLogic 全兼容 | I22–I23 条件 profile |
+| Q49 | 多个前向前驱时显式 join=all/any，登记回边单独处理 | I22–I23 并行汇合 |
+| Q50 | 增加 initial_state，默认空对象；按 state_schema 验证，不自动填 schema.default | I22–I23 State 初始化 |
+| Q51 | State 全 Run 累计；合并 reducer 同键/ID 同值幂等、异值冲突，更新用 replace 且同一步单写 | I23 循环与 reducer |
+| Q52 | state_writes 为递归字段映射树，叶子必须 from/value Binding；普通对象放 value 中转义 | I22–I23 State 写入语法 |
+| Q53 | 明确受限 Draft2020-12 子集：基本/可空类型、对象/数组、required、枚举/常量、界限和非递归本地引用 | I22 静态类型检查与 Schema profile |
+
+按用户指定的 grilling 流程，原规则为 “Then wait for the user's answers before the next round.”。本表保留待答语义，不将提问后的等待时间当作确认。
+
 ## 9. 决策闭合与整体审阅（设计阶段历史）
 
 35 项产品与技术选择已全部记录，当前没有等待回答的 V1 选择题。下一步是整组文档的整体确认；剩余工程字段与算法按配套规格落实，精确依赖版本与兼容结果在获准实现后验证，V2 细节留在 V2 设计阶段。

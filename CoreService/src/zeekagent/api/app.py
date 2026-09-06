@@ -26,6 +26,7 @@ from zeekagent.api.middleware import (
 from zeekagent.api.operations import router as operations_router
 from zeekagent.api.providers import router as providers_router
 from zeekagent.api.runs import router as runs_router
+from zeekagent.api.workflow_conversion import router as workflow_conversion_router
 from zeekagent.application.artifacts import ArtifactService
 from zeekagent.application.credentials import CredentialService
 from zeekagent.application.embedding_tests import EmbeddingTests
@@ -37,6 +38,7 @@ from zeekagent.application.operations import OperationService
 from zeekagent.application.provider_tests import ProviderTests
 from zeekagent.application.providers import ProviderService
 from zeekagent.application.runs import RunService
+from zeekagent.application.workflow_conversion import WorkflowConversionService
 from zeekagent.config import AppSettings
 from zeekagent.configuration.runtime import RunConfigurationResolver, apply_startup_limits
 from zeekagent.domain.errors import ErrorCode, ErrorResponse, ServiceError
@@ -81,6 +83,12 @@ def create_app(
             app.state.jobs = JobService(connections.business)
             app.state.operations = OperationService(connections.business, app.state.artifacts)
             await app.state.operations.recover()
+            app.state.workflow_conversion = WorkflowConversionService(
+                connections.business,
+                settings.max_request_bytes,
+                settings.max_document_depth,
+                settings.max_document_items,
+            )
             capacity = asyncio.Semaphore(settings.limits.concurrent_model_requests)
             app.state.runs = RunService(
                 connections.business,
@@ -190,6 +198,7 @@ def create_app(
     app.include_router(artifacts_router)
     app.include_router(memories_router)
     app.include_router(operations_router)
+    app.include_router(workflow_conversion_router)
 
     @app.exception_handler(ServiceError)
     async def service_error(request: Request, exc: ServiceError) -> JSONResponse:

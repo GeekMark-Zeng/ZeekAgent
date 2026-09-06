@@ -58,6 +58,8 @@ class AppSettings(StrictModel):
     allowed_origins: list[str] = Field(default_factory=list)
     default_model_ref: str | None = Field(default=None, min_length=1)
     max_request_bytes: int = Field(default=16 * 1024 * 1024, ge=1)
+    max_document_depth: int = Field(default=64, ge=1)
+    max_document_items: int = Field(default=100000, ge=1)
     sqlite_busy_timeout_ms: int = Field(default=5000, ge=1)
     limits: Limits = Field(default_factory=Limits)
     search: SearchSettings = Field(default_factory=SearchSettings)
@@ -89,6 +91,8 @@ class AppSettings(StrictModel):
             ("host", "ZEEK_HOST"),
             ("port", "ZEEK_PORT"),
             ("default_model_ref", "ZEEK_DEFAULT_MODEL"),
+            ("max_document_depth", "ZEEK_MAX_DOCUMENT_DEPTH"),
+            ("max_document_items", "ZEEK_MAX_DOCUMENT_ITEMS"),
         ):
             if variable in os.environ:
                 values[field] = os.environ[variable]

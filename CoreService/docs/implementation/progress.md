@@ -303,3 +303,14 @@
 - 验证：新增 11 项操作身份、结果幂等、证据核对、旧尝试和 Run/Job 恢复场景。因共享 lifespan、迁移和调度恢复，本批完整回归一次，361 项通过，4 项已知依赖警告；ruff/格式/mypy、两种设计规范一致性/275 schema、运行时 OpenAPI 校验通过。运行时为 51 个操作、39 条路径。
 - 清单勾选 I08a，增加[台账边界说明](operations.md)，I08 整项仍未完成。
 - 提交标题：`feat(core): journal operations and reconcile unknown effects`。
+
+## 2026-09-06 · I22a 工作流草案解析与格式转换
+
+- 上一提交：`192d616`。新增五类 V1 节点、Binding、错误策略、循环和 WorkflowDocument 严格结构模型；JSON/YAML 中 code 节点返回专门的 V1/V2 诊断。
+- 接入 graph/JSON 与 YAML 草案互转，保留 display、用户 schema、声明字段和依赖。结果明确 requires_confirmation，不创建 Run/Job/WorkflowVersion，也不生成占位 compiled digest；conversation 推断返回明确依赖未就绪。
+- YAML 拒绝重复键、别名、构造标签、日期对象与非有限数。工作线程解析前扫描深度与结构预算，两个限制可用环境变量配置；转换响应同时受字节上限保护。未使用来源字段给出可见诊断。
+- 先复现并修复布尔 false 被 Literal[0] 当循环初值 0 接受的问题。JSON Schema 检查仅为元语法，图语义/资源/权限尚未完整校验，不能称为可执行版本。
+- 根据 docs-langchain/reference-langchain 与已安装库核验，已提出 Q48–Q53：条件语言、join、初始 State、循环 reducer、state_writes 和 Schema 子集，均待用户答复；Q44–Q47 也仍待答复，统一记录在[决策文档](../architecture/architecture-decisions.md#待确认的实施语义q44q53)。
+- 验证：新增 22 项转换、五类节点、危险 YAML、幂等、结构限额、错误诊断和解析期间健康响应场景。因共享 AppSettings/lifespan 与新增复杂公开结构，本批完整回归一次，383 项通过，4 项已知依赖警告；ruff/格式/mypy、两种规范一致性/275 schema、运行时 OpenAPI 校验通过。运行时为 52 个操作、40 条路径。
+- 清单勾选 I22a，增加[草案转换说明](workflow-conversion.md)，I22–I24 完整验证/编译/执行仍未完成。
+- 提交标题：`feat(core): parse and convert declarative workflow drafts`。
