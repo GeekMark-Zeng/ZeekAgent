@@ -52,16 +52,6 @@ Limits:
       type: integer
       minimum: 1
       default: 5
-    token_budget:
-      anyOf:
-      - type: integer
-        minimum: 1
-      - type: 'null'
-    cost_budget:
-      anyOf:
-      - type: number
-        exclusiveMinimum: 0
-      - type: 'null'
   additionalProperties: false
 SearchSettings:
   type: object

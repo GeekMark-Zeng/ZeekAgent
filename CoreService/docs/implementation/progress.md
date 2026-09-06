@@ -165,3 +165,12 @@
 - 验证：三种真实 SDK 协议格式经过外层图、原生 Agent、SQLite Saver 与业务投影的 3 项测试通过；重试、失败部分输出、在途 HTTP 取消、停止后禁止派发及公开 reasoning 共 5 项通过。开发中的失败仅定向复测，ruff/mypy 通过。本批仅运行这 8 项相关组合测试，未重复 I06a 的完整套件。
 - 限制：协议响应由本地 MockTransport 提供，未访问外部 Provider；本批仍未开放后台发起运行入口。任务清单中 I06b 保持未完成，继续接入服务队列、上下文、预算和 checkpoint 核对。
 - 提交标题：`feat(core): bridge native graph streams with durable model lifecycle`。
+
+## 2026-09-06 · D40 硬预算范围调整
+
+- 上一提交：`59fd78f`。
+- 用户选择 V1 只保留用量展示，token／费用硬预算移到 V2。删除 V1 Limits 的 token_budget/cost_budget；配置遇到这些字段明确拒绝，避免接受后却不执行限制。
+- 保留用量/费用事实与估算/未知状态、运行时长、并发、工具超时和模型上下文窗口保护。冻结配置测试改用运行时长验证，历史记录不改写为当时已采用 D40。
+- 同步架构决定、需求矩阵、任务清单、字段文档和两种 OpenAPI，完整设计升级为 `1.0.0-rc.4`，仍为 143/106/274；运行时仍为 27/22。
+- 验证：2 项 V2 字段拒绝、能力读回及 7 项冻结配置场景共 10 项通过；ruff/mypy、两种设计规范一致性/OpenAPI 标准、274 个 schema 及受影响示例检查通过。范围调整仅运行相关集合，未重复完整套件。
+- 提交标题：`refactor(core): defer token and cost hard budgets to v2`。

@@ -606,8 +606,6 @@ object
 | `event_retention_days` | integer | 否 | 7 |  minimum=1 |
 | `checkpoints_per_thread` | integer | 否 | 100 |  minimum=1 |
 | `upgrade_backups` | integer | 否 | 5 |  minimum=1 |
-| `token_budget` | integer / null | 否 | - |  |
-| `cost_budget` | number / null | 否 | - |  |
 
 拒绝未声明字段
 

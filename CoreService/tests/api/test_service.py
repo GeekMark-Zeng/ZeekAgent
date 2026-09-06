@@ -39,6 +39,14 @@ def test_capabilities_and_runtime_openapi_report_only_implemented_routes(client:
     assert client.get("/docs").status_code == 404
 
 
+@pytest.mark.parametrize("field", ["token_budget", "cost_budget"])
+def test_v1_configuration_rejects_hard_budgets_reserved_for_v2(field):
+    with pytest.raises(ValidationError) as error:
+        AppSettings(limits={field: 100})
+    assert error.value.errors()[0]["type"] == "extra_forbidden"
+    assert error.value.errors()[0]["loc"] == ("limits", field)
+
+
 @pytest.mark.parametrize(
     "host", ["attacker.example:8765", "127.0.0.1.attacker.example", "127.0.0.1:7"]
 )

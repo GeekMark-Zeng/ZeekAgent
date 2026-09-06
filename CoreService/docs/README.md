@@ -2,7 +2,7 @@
 
 本目录包含 ZeekAgent 核心服务的需求、架构设计、API 规范与框架能力核验记录，不包含 UI 客户端。
 
-用户已于 2026-09-06 明确授权开始服务实现。D01–D39 及配套契约作为实现基线，进度见 [实现任务清单](implementation/task-list.md) 和 [实施记录](implementation/progress.md)。现有 OpenAPI 仍为完整设计规范，实际已实现范围以实施记录为准。
+用户已于 2026-09-06 明确授权开始服务实现。D01–D40 及配套契约作为实现基线，进度见 [实现任务清单](implementation/task-list.md) 和 [实施记录](implementation/progress.md)。现有 OpenAPI 仍为完整设计规范，实际已实现范围以实施记录为准。
 
 ## 1. 快速入口与阅读顺序
 
@@ -54,7 +54,7 @@ CoreService/docs/
 | 文档 | 内容与用途 |
 |---|---|
 | [架构设计](architecture/architecture-design.md) | 核心服务边界、模块划分、LangGraph 运行方案、部署与实施顺序 |
-| [架构决策记录](architecture/architecture-decisions.md) | D01–D39 已确认决策及取舍；查阅用户对原蓝图的修订 |
+| [架构决策记录](architecture/architecture-decisions.md) | D01–D40 已确认决策及取舍；查阅用户对原蓝图的修订 |
 | [技术栈与依赖边界](architecture/technical-stack.md) | 已选技术、包职责、排除项及实现阶段的版本锁定与验证要求 |
 | [REST、SSE 与运行契约](architecture/api-runtime-contract.md) | 资源语义、状态转换、并发控制、审批、事件补发与恢复边界 |
 | [存储、配置与工作流契约](architecture/storage-workflow-contract.md) | 数据表、目录、配置覆盖规则、工作流模型与编译约束 |
@@ -67,7 +67,7 @@ CoreService/docs/
 | [API 数据模型](api/api-models.md) | 274 个模型的字段、联合类型、条件约束与示例 |
 | [SSE 事件参考](api/api-events.md) | 事件格式、载荷、关联字段、订阅与断线重连行为 |
 | [OpenAPI 使用说明](api/openapi/README.md) | 模块化规范与单文件规范的使用、维护和校验方式 |
-| [OpenAPI YAML 主入口](api/openapi/openapi.yaml) | OpenAPI 3.1.0 / API 1.0.0-rc.3 的模块化源规范，依赖同目录下的 `paths/` 与 `schemas/` |
+| [OpenAPI YAML 主入口](api/openapi/openapi.yaml) | OpenAPI 3.1.0 / API 1.0.0-rc.4 的模块化源规范，依赖同目录下的 `paths/` 与 `schemas/` |
 | [OpenAPI JSON 单文件](api/openapi/openapi.json) | 与模块化规范等价的分发副本，可单独导入支持 OpenAPI 3.1 的工具 |
 | [规范验证记录](api/openapi/validation-report.md) | 规范、引用、示例及目录迁移检查结果，以及实现阶段仍需验证的事项 |
 

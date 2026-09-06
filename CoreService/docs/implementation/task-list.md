@@ -4,7 +4,7 @@
 
 用户于 2026-09-06 明确授权开始实现，要求先列任务清单，每完成重要改动记录并提交。所有实现、测试、依赖、构建配置和实施文档均放在 `CoreService/`；Git 操作从 ZeekAgent 仓库根目录执行。
 
-设计基线为 [架构](../architecture/architecture-design.md)、D01–D35、[122 项需求](../requirements/requirements-coverage.md)、[运行契约](../architecture/api-runtime-contract.md)、[存储与工作流契约](../architecture/storage-workflow-contract.md) 和 [OpenAPI](../api/openapi/README.md)。历史文档中“待授权实现”的文字描述设计阶段，本次明确授权已满足该门槛。
+设计基线为 [架构](../architecture/architecture-design.md)、D01–D40、[122 项需求](../requirements/requirements-coverage.md)、[运行契约](../architecture/api-runtime-contract.md)、[存储与工作流契约](../architecture/storage-workflow-contract.md) 和 [OpenAPI](../api/openapi/README.md)。历史文档中“待授权实现”的文字描述设计阶段，本次明确授权已满足该门槛。
 
 ## 完成标准
 
@@ -69,6 +69,8 @@
 - [ ] I25 完成进程重启、未知副作用核对、持久任务恢复、实时权限撤销、保留依赖保护、数据库升级和备份恢复的跨模块验收。
 - [ ] I26 对齐全部 143 个 API 操作、274 个模型及 SSE 载荷；完成实现 OpenAPI 与设计规范差异检查、真实 Provider/MCP 联调及需求逐项验收。
 - [ ] I27 完成 ripgrep 固定版本与许可证/来源、vendor→PATH→回退、wheel 构建、Windows/macOS/Linux 安装验证、运行/运维文档和最终交付记录。
+
+D40 范围更新：V1 保留 token／费用展示及估算/未知标记，token／费用硬预算移到 V2；运行时长、并发、工具超时及上下文窗口保护继续实现。历史实施记录中的预算字段为当时版本，本次代码/规范已移除这些 V1 配置入口。
 
 ## 需求追踪分配
 

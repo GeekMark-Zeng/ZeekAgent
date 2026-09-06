@@ -19,8 +19,6 @@ class Limits(StrictModel):
     event_retention_days: PositiveInt = 7
     checkpoints_per_thread: PositiveInt = 100
     upgrade_backups: PositiveInt = 5
-    token_budget: PositiveInt | None = None
-    cost_budget: Annotated[float, Field(gt=0)] | None = None
 
 
 class SearchSettings(StrictModel):
