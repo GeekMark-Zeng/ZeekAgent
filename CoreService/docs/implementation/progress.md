@@ -143,3 +143,14 @@
 - 验证：新增 7 项接受/冻结场景；模型选择及运行队列受影响回归 35 项。首次定向运行修正测试方法名后只复测两个失败项，合计 42 项通过。ruff/mypy 通过。使用 `python -m pytest` 保证定向运行可导入共享测试契约；本批未重复完整套件。
 - 本批提供调度器可注入的配置准备器，实际 HTTP 发起运行仍随图执行器接入，不增加占位 API。
 - 提交标题：`feat(core): freeze effective model and limits at turn admission`。
+
+## 2026-09-06 · I06a 调用、尝试与输出持久化
+
+- I05e 提交：`15fda7c`。
+- 增加 `0006_execution` 迁移与 Invocation/Attempt 资源：同一执行标识重复记账返回原记录，重试建立独立 Attempt。事务内 ordinal 固定派发顺序，避免系统时钟回拨颠倒历史。
+- 流文本与 Provider 公开 reasoning 按块分别保存；一批更新生成一版消息，与对应 SSE 增量事件同事务提交。片段标识去重，冲突批次整体回滚；最终版本封存摘要，失败/取消的部分输出保留，旧代次输出标为 superseded。
+- 每个实际模型尝试独立保存用量，重复完成不再次累计；未知用量不当作零，未知或混合币种不推定可相加费用。调用状态和 Run 用量投影保持独立，不因迟到输出重启任务。
+- 增加 listAttempts/listInvocations/getInvocation，RunSnapshot 包含真实调用及冻结续页。运行时共 27 个操作、22 条路径；设计规范已有这些操作，无需新增协议范围。
+- 验证：新增 16 项执行/输出/分页/费用场景。时钟顺序和未知币种费用先确认失败再修复；因迁移、共享消息版本和快照读回均有变化，提交前运行一次完整套件，182 项通过。随后补充费用边界并只复测相关两项，不重复完整套件。ruff/mypy 与运行时 OpenAPI 校验通过。
+- 任务清单已勾选 I06a，I06b、I05/I06/I07 整项继续保留未完成；真实后台模型执行、工具及恢复继续接入，不把本批读写基础标为完整 Agent 交付。
+- 提交标题：`feat(core): persist execution attempts and streamed message history`。

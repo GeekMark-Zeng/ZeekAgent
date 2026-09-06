@@ -3,9 +3,26 @@
 from typing import Any
 
 from sqlalchemy import Select, func, select
+from sqlalchemy.ext.asyncio import AsyncConnection
 
-from zeekagent.domain.resources import MessageRole
+from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.resources import Message, MessageRole
 from zeekagent.persistence import conversation_tables as tables
+
+
+async def latest_message(connection: AsyncConnection, message_id: str) -> Message:
+    value = await connection.scalar(
+        select(tables.message_versions.c.snapshot_json)
+        .join(
+            tables.messages,
+            (tables.messages.c.id == tables.message_versions.c.message_id)
+            & (tables.messages.c.version == tables.message_versions.c.version),
+        )
+        .where(tables.messages.c.id == message_id)
+    )
+    if value is None:
+        raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Message not found.", 404)
+    return Message.model_validate(value)
 
 
 def message_view(

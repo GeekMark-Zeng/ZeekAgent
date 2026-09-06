@@ -13,6 +13,7 @@ from zeekagent import __version__
 from zeekagent.api.conversations import router as conversations_router
 from zeekagent.api.credentials import router as credentials_router
 from zeekagent.api.events import router as events_router
+from zeekagent.api.execution import router as execution_router
 from zeekagent.api.middleware import (
     JSONBodyMiddleware,
     LocalAccessMiddleware,
@@ -71,6 +72,7 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
     app.include_router(credentials_router)
     app.include_router(events_router)
     app.include_router(runs_router)
+    app.include_router(execution_router)
 
     @app.exception_handler(ServiceError)
     async def service_error(request: Request, exc: ServiceError) -> JSONResponse:

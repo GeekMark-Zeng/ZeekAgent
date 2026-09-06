@@ -2,6 +2,7 @@
 
 from pydantic import JsonValue
 
+from zeekagent.application.execution_reads import execution_query, read_execution_collection
 from zeekagent.application.run_collections import collection_query, read_run_collection
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.resources import Message
@@ -63,8 +64,22 @@ class RunSnapshotService:
                 inputs,
                 limit=self.page_size,
             )
+
+            async def invocations(reader: Transaction) -> list[dict[str, JsonValue]]:
+                return await read_execution_collection(reader, run_id, "invocations")
+
+            invocation_page = await self.paginator.page_in_transaction(
+                transaction,
+                execution_query(run_id, "invocations"),
+                invocations,
+                limit=self.page_size,
+            )
             links = {}
-            for collection, captured in (("questions", question_page), ("inputs", input_page)):
+            for collection, captured in (
+                ("questions", question_page),
+                ("inputs", input_page),
+                ("invocations", invocation_page),
+            ):
                 if captured.next_cursor is not None:
                     links[collection] = (
                         f"/api/v1/runs/{run_id}/{collection}?cursor={captured.next_cursor}"
@@ -81,6 +96,7 @@ class RunSnapshotService:
                 messages=[Message.model_validate(item) for item in page.items],
                 questions=[RunQuestion.model_validate(item) for item in question_page.items],
                 inputs=[RunInput.model_validate(item) for item in input_page.items],
+                invocations=invocation_page.items,
                 checkpoint_sync=run.checkpoint_sync,
                 page_links=links,
             )

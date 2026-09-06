@@ -1,0 +1,44 @@
+"""Public invocation and execution-attempt resources."""
+
+from typing import Literal
+
+from pydantic import Field
+
+from zeekagent.domain.models import Diagnostic, PositiveInt
+from zeekagent.domain.resources import NonemptyString, Page, Resource
+from zeekagent.domain.runs import NonnegativeInt, RunStatus, Usage
+
+
+class Invocation(Resource):
+    run_id: NonemptyString
+    parent_id: NonemptyString | None = None
+    kind: Literal["main_agent", "subagent", "workflow"]
+    agent_ref: str | None = None
+    depth: NonnegativeInt = 0
+    generation: PositiveInt
+    status: RunStatus = "running"
+    model_ref: str | None = None
+    summary: str | None = None
+    artifact_ids: list[str] = Field(default_factory=list)
+    usage: Usage = Field(default_factory=Usage)
+    debug_capabilities: list[Literal["events", "context", "state", "node_breakpoints"]] = Field(
+        default_factory=list
+    )
+
+
+class Attempt(Resource):
+    run_id: NonemptyString
+    invocation_id: NonemptyString | None = None
+    parent_attempt_id: NonemptyString | None = None
+    kind: Literal["graph", "model", "tool"]
+    attempt_number: PositiveInt
+    status: Literal["running", "succeeded", "failed", "cancelled"] = "running"
+    error: Diagnostic | None = None
+
+
+class InvocationPage(Page[Invocation]):
+    pass
+
+
+class AttemptPage(Page[Attempt]):
+    pass

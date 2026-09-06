@@ -197,6 +197,53 @@ class HistoryService:
             },
         )
 
+    async def update_message(
+        self,
+        transaction: Transaction,
+        message_id: str,
+        blocks: list[ContentBlock],
+        status: Literal["streaming", "completed", "failed", "superseded"],
+    ) -> Message:
+        value = await transaction.connection.scalar(
+            select(tables.message_versions.c.snapshot_json)
+            .join(
+                tables.messages,
+                (tables.messages.c.id == tables.message_versions.c.message_id)
+                & (tables.messages.c.version == tables.message_versions.c.version),
+            )
+            .where(tables.messages.c.id == message_id)
+        )
+        if value is None:
+            raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Message not found.", 404)
+        current = Message.model_validate(value)
+        if current.status == status and current.content_blocks == blocks:
+            return current
+        if current.status != "streaming":
+            raise ServiceError(ErrorCode.DEPENDENCY_CONFLICT, "The message is already sealed.", 409)
+        content: list[JsonValue] = [block.model_dump(mode="json") for block in blocks]
+        updated = current.model_copy(
+            update={
+                "version": current.version + 1,
+                "updated_at": utc_now(),
+                "content_blocks": blocks,
+                "status": status,
+                "content_digest": content_digest(content),
+            }
+        )
+        await transaction.update_versioned(
+            tables.messages,
+            current.id,
+            current.version,
+            {
+                "updated_at": updated.updated_at.isoformat(),
+                "content_json": content,
+                "content_digest": updated.content_digest,
+                "status": status,
+            },
+        )
+        await self._save_version(transaction, updated)
+        return updated
+
     async def get_message(self, message_id: str) -> Message:
         async with self.database.engine.connect() as connection:
             value = await connection.scalar(
