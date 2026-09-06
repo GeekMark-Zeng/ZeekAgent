@@ -22,5 +22,9 @@ def canonical_json(value: JsonValue) -> str:
     )
 
 
-def content_digest(value: JsonValue) -> str:
+def sha256_hex(value: JsonValue) -> str:
     return hashlib.sha256(canonical_json(value).encode("utf-8")).hexdigest()
+
+
+def content_digest(value: JsonValue) -> str:
+    return "sha256:" + sha256_hex(value)

@@ -8,13 +8,14 @@ from typing import Any
 
 from pydantic import Field, JsonValue
 from sqlalchemy import Table, insert, select, update
+from sqlalchemy.engine import RowMapping
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.events import EventDraft, StoredEvent
 from zeekagent.domain.models import StrictModel
-from zeekagent.domain.serialization import content_digest, new_id, utc_now
+from zeekagent.domain.serialization import new_id, sha256_hex, utc_now
 from zeekagent.persistence import tables
 
 
@@ -99,6 +100,19 @@ class Transaction:
 
 
 Mutation = Callable[[Transaction], Awaitable[MutationResult]]
+Preparation = Callable[[], Awaitable[None]]
+
+
+def _replay_result(existing: RowMapping | None, request_hash: str) -> MutationResult | None:
+    if existing is None:
+        return None
+    if existing["request_hash"] != request_hash:
+        raise ServiceError(
+            ErrorCode.IDEMPOTENCY_CONFLICT,
+            "This idempotency key was already used for a different request.",
+            409,
+        )
+    return MutationResult.model_validate(existing["response_json"])
 
 
 class Database:
@@ -137,6 +151,7 @@ class Database:
         handler: Mutation,
         *,
         semantic_headers: dict[str, str] | None = None,
+        prepare: Preparation | None = None,
     ) -> MutationResult:
         if key is None or not key.strip() or len(key) > 200:
             raise ServiceError(ErrorCode.INVALID_REQUEST, "A valid Idempotency-Key is required.")
@@ -145,12 +160,24 @@ class Database:
         normalized_headers: dict[str, JsonValue] = {
             name.lower(): value.strip() for name, value in (semantic_headers or {}).items()
         }
-        request_hash = content_digest({"body": request, "headers": normalized_headers})
+        request_hash = sha256_hex({"body": request, "headers": normalized_headers})
         identity = (
             (tables.idempotency.c.method == method)
             & (tables.idempotency.c.normalized_path == path)
             & (tables.idempotency.c.key == key)
         )
+        if prepare is not None:
+            async with self.engine.connect() as connection:
+                cached = _replay_result(
+                    (await connection.execute(select(tables.idempotency).where(identity)))
+                    .mappings()
+                    .one_or_none(),
+                    request_hash,
+                )
+                if cached is not None:
+                    return cached
+            # Preparation is read-only and must never perform an external side effect.
+            await prepare()
         async with self.transaction() as transaction:
             existing = (
                 (await transaction.connection.execute(select(tables.idempotency).where(identity)))
@@ -158,13 +185,9 @@ class Database:
                 .one_or_none()
             )
             if existing is not None:
-                if existing["request_hash"] != request_hash:
-                    raise ServiceError(
-                        ErrorCode.IDEMPOTENCY_CONFLICT,
-                        "This idempotency key was already used for a different request.",
-                        409,
-                    )
-                return MutationResult.model_validate(existing["response_json"])
+                cached = _replay_result(existing, request_hash)
+                assert cached is not None
+                return cached
             result = await handler(transaction)
             await transaction.connection.execute(
                 insert(tables.idempotency).values(

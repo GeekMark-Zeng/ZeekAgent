@@ -1,45 +1,12 @@
 """Public service behavior, transport restrictions, and documented response contracts."""
 
-import json
-from collections.abc import Iterator
-from pathlib import Path
-
 import pytest
 from fastapi.testclient import TestClient
-from jsonschema import Draft202012Validator
 from pydantic import ValidationError
-from referencing import Registry, Resource
-from referencing.jsonschema import DRAFT202012
 
+from tests.api.contracts import assert_design_schema
 from zeekagent.api.app import create_app
 from zeekagent.config import AppSettings
-
-
-@pytest.fixture
-def settings(tmp_path: Path) -> AppSettings:
-    return AppSettings(data_dir=tmp_path / "data", allowed_origins=["http://localhost:3000"])
-
-
-@pytest.fixture
-def client(settings: AppSettings) -> Iterator[TestClient]:
-    with TestClient(
-        create_app(settings),
-        base_url="http://127.0.0.1:8765",
-        client=("127.0.0.1", 50000),
-        raise_server_exceptions=False,
-    ) as instance:
-        yield instance
-
-
-def assert_design_schema(name: str, value: object) -> None:
-    spec = json.loads(
-        (Path(__file__).parents[2] / "docs/api/openapi/openapi.json").read_text(encoding="utf-8")
-    )
-    resource = Resource.from_contents(spec, default_specification=DRAFT202012)
-    registry = Registry().with_resource("urn:zeek:design", resource)
-    Draft202012Validator(
-        {"$ref": f"urn:zeek:design#/components/schemas/{name}"}, registry=registry
-    ).validate(value)
 
 
 def test_health_checks_initialized_storage_and_matches_the_design(client: TestClient, settings):
@@ -63,6 +30,7 @@ def test_capabilities_and_runtime_openapi_report_only_implemented_routes(client:
     assert capabilities["pty"] is False
     assert_design_schema("Capabilities", capabilities)
     spec = client.get("/openapi.json").json()
+    assert spec["openapi"] == capabilities["openapi_version"]
     operations = {
         operation["operationId"] for item in spec["paths"].values() for operation in item.values()
     }

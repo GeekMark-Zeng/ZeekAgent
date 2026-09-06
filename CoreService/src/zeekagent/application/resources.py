@@ -1,0 +1,349 @@
+"""Workspace and session management with versioned, idempotent persistence."""
+
+import asyncio
+import os
+import shutil
+import subprocess
+from pathlib import Path
+from typing import Literal
+
+from pydantic import JsonValue
+from sqlalchemy import insert, select
+from sqlalchemy.engine import RowMapping
+from sqlalchemy.exc import IntegrityError
+
+from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.events import EventDraft, SnapshotPage
+from zeekagent.domain.resources import (
+    Session,
+    SessionCreate,
+    SessionPatch,
+    Workspace,
+    WorkspaceCreate,
+)
+from zeekagent.domain.serialization import content_digest, new_id, utc_now
+from zeekagent.persistence import conversation_tables as tables
+from zeekagent.persistence.pagination import Paginator
+from zeekagent.persistence.transactions import Database, MutationResult, Transaction
+
+
+def workspace_record(row: RowMapping) -> Workspace:
+    return Workspace(
+        id=row["id"],
+        version=row["version"],
+        created_at=row["created_at"],
+        updated_at=row["updated_at"],
+        root_path=row["canonical_root"],
+        name=row["display_name"],
+        vcs_kind=row["vcs_kind"],
+        configuration_version=row["configuration_version"],
+    )
+
+
+def session_record(row: RowMapping) -> Session:
+    return Session(
+        id=row["id"],
+        version=row["version"],
+        created_at=row["created_at"],
+        updated_at=row["updated_at"],
+        workspace_id=row["workspace_id"],
+        title=row["title"],
+        mode=row["default_agent"],
+        model_ref=row["model_ref"],
+        execution_mode=row["execution_mode"],
+        parent_session_id=row["parent_session_id"],
+        working_copy_id=row["working_copy_id"],
+        archived=row["archived_at"] is not None,
+        context_epoch=row["context_epoch"],
+    )
+
+
+def inspect_workspace(root: str) -> tuple[Path, Literal["git", "none"], dict[str, JsonValue]]:
+    try:
+        path = Path(root).expanduser().resolve(strict=True)
+        if not path.is_dir():
+            raise ValueError("The workspace root is not a directory.")
+        stat = path.stat()
+    except (OSError, ValueError, RuntimeError) as exc:
+        raise ServiceError(
+            ErrorCode.INVALID_REQUEST, "The workspace directory is not accessible.", 422
+        ) from exc
+    vcs: Literal["git", "none"] = "none"
+    git = shutil.which("git")
+    if git is not None:
+        try:
+            result = subprocess.run(
+                [git, "-C", str(path), "rev-parse", "--is-inside-work-tree"],
+                capture_output=True,
+                timeout=5,
+                check=False,
+                creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
+            )
+            if result.returncode == 0 and result.stdout.strip() == b"true":
+                vcs = "git"
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+    return path, vcs, {"device": stat.st_dev, "inode": stat.st_ino}
+
+
+async def configuration_event(
+    transaction: Transaction, kind: str, resource: Workspace | Session
+) -> None:
+    await transaction.append_event(
+        EventDraft(
+            type="configuration.changed",
+            session_id=resource.id if kind == "session" else None,
+            payload={
+                "resource_kind": kind,
+                "resource_id": resource.id,
+                "version": resource.version,
+                "config_digest": content_digest(resource.model_dump(mode="json")),
+            },
+        )
+    )
+
+
+class ResourceService:
+    def __init__(self, database: Database) -> None:
+        self.database = database
+        self.paginator = Paginator(database)
+
+    async def get_workspace(self, resource_id: str) -> Workspace:
+        async with self.database.engine.connect() as connection:
+            row = (
+                (
+                    await connection.execute(
+                        select(tables.workspaces).where(tables.workspaces.c.id == resource_id)
+                    )
+                )
+                .mappings()
+                .one_or_none()
+            )
+        if row is None:
+            raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Workspace not found.", 404)
+        return workspace_record(row)
+
+    async def create_workspace(self, request: WorkspaceCreate, key: str | None) -> MutationResult:
+        prepared: tuple[Path, Literal["git", "none"], dict[str, JsonValue]] | None = None
+
+        async def prepare() -> None:
+            nonlocal prepared
+            prepared = await asyncio.to_thread(inspect_workspace, request.root_path)
+
+        async def create(transaction: Transaction) -> MutationResult:
+            assert prepared is not None
+            path, vcs, identity = prepared
+            now = utc_now()
+            resource = Workspace(
+                id=new_id("workspace"),
+                created_at=now,
+                updated_at=now,
+                root_path=str(path),
+                name=request.name or path.name or str(path),
+                vcs_kind=vcs,
+            )
+            try:
+                await transaction.connection.execute(
+                    insert(tables.workspaces).values(
+                        id=resource.id,
+                        version=1,
+                        created_at=now.isoformat(),
+                        updated_at=now.isoformat(),
+                        canonical_root=str(path),
+                        display_name=resource.name,
+                        vcs_kind=vcs,
+                        root_identity=identity,
+                        configuration_version=1,
+                    )
+                )
+            except IntegrityError as exc:
+                raise ServiceError(
+                    ErrorCode.DEPENDENCY_CONFLICT, "This workspace is already registered.", 409
+                ) from exc
+            await configuration_event(transaction, "workspace", resource)
+            return MutationResult(
+                status_code=201,
+                body=resource.model_dump(mode="json"),
+                headers={"Location": f"/api/v1/workspaces/{resource.id}", "ETag": '"1"'},
+            )
+
+        return await self.database.mutate(
+            "POST",
+            "/api/v1/workspaces",
+            key,
+            request.model_dump(mode="json"),
+            create,
+            prepare=prepare,
+        )
+
+    async def rename_workspace(self, resource_id: str, name: str, version: int) -> Workspace:
+        async with self.database.transaction() as transaction:
+            await transaction.update_versioned(
+                tables.workspaces,
+                resource_id,
+                version,
+                {"display_name": name, "updated_at": utc_now().isoformat()},
+            )
+            row = (
+                (
+                    await transaction.connection.execute(
+                        select(tables.workspaces).where(tables.workspaces.c.id == resource_id)
+                    )
+                )
+                .mappings()
+                .one()
+            )
+            resource = workspace_record(row)
+            await configuration_event(transaction, "workspace", resource)
+        return resource
+
+    async def list_workspaces(
+        self, limit: int, cursor: str | None, snapshot_cursor: str | None
+    ) -> SnapshotPage:
+        async def reader(transaction: Transaction) -> list[dict[str, JsonValue]]:
+            rows = (
+                await transaction.connection.execute(
+                    select(tables.workspaces).order_by(
+                        tables.workspaces.c.created_at, tables.workspaces.c.id
+                    )
+                )
+            ).mappings()
+            return [workspace_record(row).model_dump(mode="json") for row in rows]
+
+        return await self.paginator.page(
+            {"resource": "workspaces"},
+            reader,
+            limit=limit,
+            cursor=cursor,
+            snapshot_cursor=snapshot_cursor,
+        )
+
+    async def get_session(self, resource_id: str) -> Session:
+        async with self.database.engine.connect() as connection:
+            row = (
+                (
+                    await connection.execute(
+                        select(tables.sessions).where(tables.sessions.c.id == resource_id)
+                    )
+                )
+                .mappings()
+                .one_or_none()
+            )
+        if row is None:
+            raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Session not found.", 404)
+        return session_record(row)
+
+    async def create_session(self, request: SessionCreate, key: str | None) -> MutationResult:
+        async def create(transaction: Transaction) -> MutationResult:
+            if request.mode not in {"build", "plan"}:
+                raise ServiceError(
+                    ErrorCode.RESOURCE_NOT_FOUND, "The main agent is not available.", 404
+                )
+            if (
+                request.workspace_id is not None
+                and await transaction.connection.scalar(
+                    select(tables.workspaces.c.id).where(
+                        tables.workspaces.c.id == request.workspace_id
+                    )
+                )
+                is None
+            ):
+                raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Workspace not found.", 404)
+            now = utc_now()
+            resource = Session(
+                id=new_id("session"), created_at=now, updated_at=now, **request.model_dump()
+            )
+            await transaction.connection.execute(
+                insert(tables.sessions).values(
+                    id=resource.id,
+                    version=1,
+                    created_at=now.isoformat(),
+                    updated_at=now.isoformat(),
+                    workspace_id=request.workspace_id,
+                    title=request.title,
+                    default_agent=request.mode,
+                    model_ref=request.model_ref,
+                    execution_mode=request.execution_mode,
+                    context_epoch=0,
+                )
+            )
+            await configuration_event(transaction, "session", resource)
+            return MutationResult(
+                status_code=201,
+                body=resource.model_dump(mode="json"),
+                headers={"Location": f"/api/v1/sessions/{resource.id}", "ETag": '"1"'},
+            )
+
+        return await self.database.mutate(
+            "POST", "/api/v1/sessions", key, request.model_dump(mode="json"), create
+        )
+
+    async def update_session(
+        self, resource_id: str, request: SessionPatch, version: int
+    ) -> Session:
+        values = request.model_dump(exclude_unset=True)
+        if "mode" in values:
+            if values["mode"] not in {"build", "plan"}:
+                raise ServiceError(
+                    ErrorCode.RESOURCE_NOT_FOUND, "The main agent is not available.", 404
+                )
+            values["default_agent"] = values.pop("mode")
+        if "archived" in values:
+            values["archived_at"] = utc_now().isoformat() if values.pop("archived") else None
+        values["updated_at"] = utc_now().isoformat()
+        async with self.database.transaction() as transaction:
+            await transaction.update_versioned(tables.sessions, resource_id, version, values)
+            row = (
+                (
+                    await transaction.connection.execute(
+                        select(tables.sessions).where(tables.sessions.c.id == resource_id)
+                    )
+                )
+                .mappings()
+                .one()
+            )
+            resource = session_record(row)
+            await configuration_event(transaction, "session", resource)
+        return resource
+
+    async def list_sessions(
+        self,
+        *,
+        limit: int,
+        cursor: str | None,
+        snapshot_cursor: str | None,
+        workspace_id: str | None,
+        archived: bool | None,
+        parent_session_id: str | None,
+    ) -> SnapshotPage:
+        query: dict[str, JsonValue] = {
+            "resource": "sessions",
+            "workspace_id": workspace_id,
+            "archived": archived,
+            "parent_session_id": parent_session_id,
+        }
+
+        async def reader(transaction: Transaction) -> list[dict[str, JsonValue]]:
+            statement = select(tables.sessions)
+            if workspace_id is not None:
+                statement = statement.where(tables.sessions.c.workspace_id == workspace_id)
+            if parent_session_id is not None:
+                statement = statement.where(
+                    tables.sessions.c.parent_session_id == parent_session_id
+                )
+            if archived is not None:
+                statement = statement.where(
+                    tables.sessions.c.archived_at.is_not(None)
+                    if archived
+                    else tables.sessions.c.archived_at.is_(None)
+                )
+            rows = (
+                await transaction.connection.execute(
+                    statement.order_by(tables.sessions.c.created_at, tables.sessions.c.id)
+                )
+            ).mappings()
+            return [session_record(row).model_dump(mode="json") for row in rows]
+
+        return await self.paginator.page(
+            query, reader, limit=limit, cursor=cursor, snapshot_cursor=snapshot_cursor
+        )

@@ -1,0 +1,200 @@
+"""Workspace, session, and history HTTP routes."""
+
+from typing import Annotated
+
+from fastapi import APIRouter, Query, Response
+from fastapi.responses import JSONResponse
+
+from zeekagent.api.dependencies import (
+    IDEMPOTENT,
+    VERSIONED,
+    History,
+    IdempotencyKey,
+    Paging,
+    Resources,
+    ResourceVersion,
+    mutation_response,
+)
+from zeekagent.domain.resources import (
+    Message,
+    MessageHitPage,
+    MessagePage,
+    MessageRole,
+    Session,
+    SessionCreate,
+    SessionPage,
+    SessionPatch,
+    Turn,
+    TurnPage,
+    Workspace,
+    WorkspaceCreate,
+    WorkspacePage,
+    WorkspacePatch,
+)
+
+router = APIRouter(prefix="/api/v1")
+
+
+@router.get("/workspaces", operation_id="listWorkspaces", tags=["Workspaces"])
+async def list_workspaces(service: Resources, page: Paging) -> WorkspacePage:
+    result = await service.list_workspaces(page.limit, page.cursor, page.snapshot_cursor)
+    return WorkspacePage.model_validate(result.model_dump())
+
+
+@router.post(
+    "/workspaces",
+    operation_id="createWorkspace",
+    response_model=Workspace,
+    status_code=201,
+    tags=["Workspaces"],
+    openapi_extra=IDEMPOTENT,
+)
+async def create_workspace(
+    body: WorkspaceCreate, service: Resources, key: IdempotencyKey
+) -> JSONResponse:
+    return mutation_response(await service.create_workspace(body, key))
+
+
+@router.get("/workspaces/{workspace_id}", operation_id="getWorkspace", tags=["Workspaces"])
+async def get_workspace(workspace_id: str, service: Resources, response: Response) -> Workspace:
+    resource = await service.get_workspace(workspace_id)
+    response.headers["ETag"] = f'"{resource.version}"'
+    return resource
+
+
+@router.patch(
+    "/workspaces/{workspace_id}",
+    operation_id="patchWorkspace",
+    tags=["Workspaces"],
+    openapi_extra=VERSIONED,
+)
+async def patch_workspace(
+    workspace_id: str,
+    body: WorkspacePatch,
+    service: Resources,
+    version: ResourceVersion,
+    response: Response,
+) -> Workspace:
+    resource = await service.rename_workspace(workspace_id, body.name, version)
+    response.headers["ETag"] = f'"{resource.version}"'
+    return resource
+
+
+@router.get("/sessions", operation_id="listSessions", tags=["Sessions"])
+async def list_sessions(
+    service: Resources,
+    page: Paging,
+    workspace_id: str | None = None,
+    archived: bool | None = None,
+    parent_session_id: str | None = None,
+) -> SessionPage:
+    result = await service.list_sessions(
+        limit=page.limit,
+        cursor=page.cursor,
+        snapshot_cursor=page.snapshot_cursor,
+        workspace_id=workspace_id,
+        archived=archived,
+        parent_session_id=parent_session_id,
+    )
+    return SessionPage.model_validate(result.model_dump())
+
+
+@router.post(
+    "/sessions",
+    operation_id="createSession",
+    response_model=Session,
+    status_code=201,
+    tags=["Sessions"],
+    openapi_extra=IDEMPOTENT,
+)
+async def create_session(
+    body: SessionCreate, service: Resources, key: IdempotencyKey
+) -> JSONResponse:
+    return mutation_response(await service.create_session(body, key))
+
+
+@router.get("/sessions/{session_id}", operation_id="getSession", tags=["Sessions"])
+async def get_session(session_id: str, service: Resources, response: Response) -> Session:
+    resource = await service.get_session(session_id)
+    response.headers["ETag"] = f'"{resource.version}"'
+    return resource
+
+
+@router.patch(
+    "/sessions/{session_id}",
+    operation_id="patchSession",
+    tags=["Sessions"],
+    openapi_extra=VERSIONED,
+)
+async def patch_session(
+    session_id: str,
+    body: SessionPatch,
+    service: Resources,
+    version: ResourceVersion,
+    response: Response,
+) -> Session:
+    resource = await service.update_session(session_id, body, version)
+    response.headers["ETag"] = f'"{resource.version}"'
+    return resource
+
+
+@router.get("/sessions/{session_id}/messages", operation_id="listMessages", tags=["Messages"])
+async def list_messages(
+    session_id: str,
+    service: History,
+    page: Paging,
+    role: MessageRole | None = None,
+    invocation_id: str | None = None,
+) -> MessagePage:
+    result = await service.list_messages(
+        session_id,
+        limit=page.limit,
+        cursor=page.cursor,
+        snapshot_cursor=page.snapshot_cursor,
+        role=role,
+        invocation_id=invocation_id,
+    )
+    return MessagePage.model_validate(result.model_dump())
+
+
+@router.get("/messages/search", operation_id="searchMessages", tags=["Messages"])
+async def search_messages(
+    query: Annotated[str, Query(min_length=1)],
+    service: History,
+    page: Paging,
+    workspace_id: str | None = None,
+    session_id: str | None = None,
+    role: MessageRole | None = None,
+    agent_name: str | None = None,
+) -> MessageHitPage:
+    result = await service.search(
+        query,
+        limit=page.limit,
+        cursor=page.cursor,
+        snapshot_cursor=page.snapshot_cursor,
+        workspace_id=workspace_id,
+        session_id=session_id,
+        role=role,
+        agent_name=agent_name,
+    )
+    return MessageHitPage.model_validate(result.model_dump())
+
+
+@router.get("/messages/{message_id}", operation_id="getMessage", tags=["Messages"])
+async def get_message(message_id: str, service: History, response: Response) -> Message:
+    resource = await service.get_message(message_id)
+    response.headers["ETag"] = f'"{resource.version}"'
+    return resource
+
+
+@router.get("/sessions/{session_id}/turns", operation_id="listTurns", tags=["Messages"])
+async def list_turns(session_id: str, service: History, page: Paging) -> TurnPage:
+    result = await service.list_turns(session_id, page.limit, page.cursor, page.snapshot_cursor)
+    return TurnPage.model_validate(result.model_dump())
+
+
+@router.get("/turns/{turn_id}", operation_id="getTurn", tags=["Messages"])
+async def get_turn(turn_id: str, service: History, response: Response) -> Turn:
+    resource = await service.get_turn(turn_id)
+    response.headers["ETag"] = f'"{resource.version}"'
+    return resource

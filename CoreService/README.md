@@ -34,6 +34,11 @@ uv run --locked python -m zeekagent --host 127.0.0.1 --port 8765
 |---|---|
 | `GET /api/v1/health` | 实际存储连接与服务版本 |
 | `GET /api/v1/capabilities` | 已实现操作及真实能力范围 |
+| `/api/v1/workspaces`、`/api/v1/workspaces/{id}` | 注册、稳定分页、读回与版本化重命名 |
+| `/api/v1/sessions`、`/api/v1/sessions/{id}` | 会话创建、稳定分页、配置与归档 |
+| `GET /api/v1/sessions/{id}/messages`、`GET /api/v1/messages/{id}` | 原始消息历史及单条读回 |
+| `GET /api/v1/sessions/{id}/turns`、`GET /api/v1/turns/{id}` | 轮次历史及单条读回 |
+| `GET /api/v1/messages/search` | 中文/英文关键词检索及范围过滤 |
 | `GET /openapi.json` | 根据当前实现生成的 OpenAPI，区别于 docs 下完整设计规范 |
 | `GET /readyz` | 运维就绪检查；依赖不可用时返回 503 |
 
@@ -43,6 +48,8 @@ curl.exe http://127.0.0.1:8765/api/v1/health
 
 原生本机客户端无需登录。浏览器客户端必须通过 `--allowed-origin http://localhost:3000` 显式配置准确来源；可重复指定。对应环境变量 `ZEEK_ALLOWED_ORIGINS` 接受 JSON 字符串数组，默认空列表；不支持 `*` 或远程来源。不会启动 Swagger/ReDoc 界面。
 
-服务使用单 Uvicorn worker、数据目录实例锁、独立业务/框架连接和 SQLite WAL。启动时自动执行包内应用迁移；升级现有数据库前生成一致备份，备份位于数据目录的 `backups/`。当前尚未实现会话、运行队列及工具执行，能力接口将其报告为空；后续按清单增量开放。
+创建资源需携带 `Idempotency-Key`；修改资源使用读取响应中的 `ETag` 作为 `If-Match`。缺少版本返回 428，旧版本返回 412。会话 PATCH 中省略字段表示保持原值，`model_ref: null` 可明确清空，其他非 nullable 字段不能传 null。
+
+服务使用单 Uvicorn worker、数据目录实例锁、独立业务/框架连接和 SQLite WAL。启动时自动执行包内应用迁移；升级现有数据库前生成一致备份，备份位于数据目录的 `backups/`。当前尚未接入运行队列、SSE 订阅或工具执行；能力接口的执行后端与工作流节点数组保持为空。轮次/消息写入方法已供运行层使用，HTTP 发起任务入口在后续步骤开放。
 
 验证命令应按当前改动范围选择；跨平台分发、真实 Provider/MCP 联调及服务功能验收分别记录。仓库提交从 ZeekAgent 根目录执行，提交路径限定为 `CoreService`。

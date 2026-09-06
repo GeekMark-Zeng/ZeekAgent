@@ -9,6 +9,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 
 from zeekagent import __version__
+from zeekagent.api.conversations import router as conversations_router
 from zeekagent.api.middleware import (
     JSONBodyMiddleware,
     LocalAccessMiddleware,
@@ -18,8 +19,6 @@ from zeekagent.config import AppSettings
 from zeekagent.domain.errors import ErrorCode, ErrorResponse, ServiceError
 from zeekagent.domain.models import Capabilities, Diagnostic, Health
 from zeekagent.persistence.connections import Connections
-
-IMPLEMENTED_OPERATIONS = ["getHealth", "getCapabilities"]
 
 
 def create_app(settings: AppSettings | None = None) -> FastAPI:
@@ -50,6 +49,7 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
     app.state.connections = connections
     app.add_middleware(JSONBodyMiddleware, max_bytes=settings.max_request_bytes)
     app.add_middleware(LocalAccessMiddleware, settings=settings)
+    app.include_router(conversations_router)
 
     @app.exception_handler(ServiceError)
     async def service_error(request: Request, exc: ServiceError) -> JSONResponse:
@@ -120,7 +120,13 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
     async def capabilities() -> Capabilities:
         return Capabilities(
             limits=settings.limits,
-            implemented_operations=IMPLEMENTED_OPERATIONS,
+            implemented_operations=sorted(
+                operation["operationId"]
+                for path in app.openapi()["paths"].values()
+                for method, operation in path.items()
+                if method in {"get", "post", "patch", "put", "delete", "head", "options"}
+                and "operationId" in operation
+            ),
             diagnostics=[
                 Diagnostic(
                     code="implementation_in_progress",

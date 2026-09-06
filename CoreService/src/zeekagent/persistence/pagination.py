@@ -8,7 +8,7 @@ from sqlalchemy import delete, insert, select
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.events import SnapshotPage
-from zeekagent.domain.serialization import content_digest, new_id, utc_now
+from zeekagent.domain.serialization import new_id, sha256_hex, utc_now
 from zeekagent.persistence import tables
 from zeekagent.persistence.transactions import Database, Transaction
 
@@ -41,7 +41,7 @@ class Paginator:
             raise ServiceError(
                 ErrorCode.INVALID_REQUEST, "The page limit must be between 1 and 200."
             )
-        digest = content_digest(query)
+        digest = sha256_hex(query)
         async with self.database.transaction() as transaction:
             connection = transaction.connection
             expired = select(tables.list_snapshots.c.id).where(
