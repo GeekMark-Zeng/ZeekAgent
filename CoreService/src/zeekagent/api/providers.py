@@ -13,11 +13,13 @@ from zeekagent.api.dependencies import (
     ResourceVersion,
     mutation_response,
 )
+from zeekagent.application.model_discovery import ModelDiscovery
 from zeekagent.application.provider_tests import ProviderTests
 from zeekagent.application.providers import ProviderService
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.jobs import JobAccepted
 from zeekagent.domain.providers import (
+    ModelDiscover,
     ModelPage,
     Provider,
     ProviderCreate,
@@ -35,6 +37,27 @@ def provider_service(request: Request) -> ProviderService:
 
 
 Providers = Annotated[ProviderService, Depends(provider_service)]
+
+
+@router.post(
+    "/providers/{provider_id}/models/discover",
+    operation_id="discoverProviderModels",
+    status_code=202,
+    response_model=JobAccepted,
+    openapi_extra=IDEMPOTENT,
+)
+async def discover_models(
+    provider_id: str, body: ModelDiscover, request: Request, key: IdempotencyKey
+) -> JSONResponse:
+    dispatcher = request.app.state.job_dispatcher
+    if dispatcher is None or dispatcher.stopping:
+        raise ServiceError(
+            ErrorCode.DEPENDENCY_UNAVAILABLE, "The background job executor is not running.", 503
+        )
+    service: ModelDiscovery = request.app.state.model_discovery
+    result = await service.accept(provider_id, body, key)
+    dispatcher.notify()
+    return mutation_response(result)
 
 
 @router.post(

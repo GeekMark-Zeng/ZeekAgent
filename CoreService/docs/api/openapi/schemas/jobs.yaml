@@ -234,7 +234,7 @@ ModelDiscoveryJobResult:
     models:
       type: array
       items:
-        $ref: ../openapi.yaml#/components/schemas/ModelProfile
+        $ref: ../openapi.yaml#/components/schemas/DiscoveredModel
     diagnostics:
       type: array
       items:

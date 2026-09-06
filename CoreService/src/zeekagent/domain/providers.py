@@ -116,7 +116,26 @@ class ProviderPage(Page[Provider]):
     pass
 
 
-class ModelPage(Page[ModelProfile]):
+class DiscoveredModel(StrictModel):
+    kind: Literal["discovered"]
+    name: NonemptyString
+    display_name: str | None = None
+    max_input_tokens: PositiveInt | None = None
+    max_output_tokens: PositiveInt | None = None
+    vision: StrictBool | None = None
+    tool_calling: StrictBool | None = None
+    structured_output: StrictBool | None = None
+    reasoning: StrictBool | None = None
+    image_media_types: list[str] | None = None
+    capability_source: Literal["discovered"] = "discovered"
+    source: Literal["provider"] = "provider"
+
+
+class ModelDiscover(StrictModel):
+    pass
+
+
+class ModelPage(Page[ModelProfile | DiscoveredModel]):
     pass
 
 

@@ -118,6 +118,7 @@
 | [AgentCreate](#agentcreate) | configuration |
 | [AgentPatch](#agentpatch) | configuration |
 | [ModelProfile](#modelprofile) | configuration |
+| [DiscoveredModel](#discoveredmodel) | configuration |
 | [EmbeddingProfile](#embeddingprofile) | configuration |
 | [ProviderDefinition](#providerdefinition) | configuration |
 | [Provider](#provider) | configuration |
@@ -1764,6 +1765,23 @@ D38 的持久问题资源，不随 SSE 保留清理删除。
 
 拒绝未声明字段
 
+### `DiscoveredModel`
+
+D41：发现条目不是执行配置。未知能力使用 null，不能补成 false 或虚构上下文上限；用户明确补齐并保存 ModelProfile 后才可用于执行。
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `kind` | `"discovered"` | 是 | - | 与 ModelProfile 区分 |
+| `name` | string | 是 | - | Provider 的模型调用标识 |
+| `display_name` | string / null | 否 | null | Provider 提供的显示名 |
+| `max_input_tokens` / `max_output_tokens` | integer / null | 否 | null | 已知时大于 0 |
+| `vision` / `tool_calling` / `structured_output` / `reasoning` | boolean / null | 否 | null | 明确 false 与未知值区分 |
+| `image_media_types` | array<string> / null | 否 | null | 未报告时为 null |
+| `capability_source` | `"discovered"` | 否 | discovered | 发现所得 |
+| `source` | `"provider"` | 否 | provider | 端点声明，不代表实测或静态资料 |
+
+拒绝未声明字段。GET 模型列表可混合已声明 ModelProfile 与此结构；发现 Job 只返回此结构，保存执行配置仍使用严格 ModelProfile。
+
 ### `ModelProfile`
 
 | 字段 | 类型 | 必填 | 默认值 | 说明 |
@@ -2510,7 +2528,7 @@ D38 的持久问题资源，不随 SSE 保留清理删除。
 
 | 字段 | 类型 | 必填 | 默认值 | 说明 |
 |---|---|---|---|---|
-| `items` | array<[ModelProfile](api-models.md#modelprofile)> | 是 | - |  |
+| `items` | array<[ModelProfile](api-models.md#modelprofile) / [DiscoveredModel](api-models.md#discoveredmodel)> | 是 | - |  |
 | `next_cursor` | [Cursor](api-models.md#cursor) / null | 是 | - |  |
 | `snapshot_cursor` | [Cursor](api-models.md#cursor) | 是 | - |  |
 
@@ -3921,7 +3939,7 @@ One JSON data object inside an SSE frame. The transport remains text/event-strea
 |---|---|---|---|---|
 | `kind` | `"model_discovery"` | 是 | - |  |
 | `provider_id` | [Id](api-models.md#id) | 是 | - |  |
-| `models` | array<[ModelProfile](api-models.md#modelprofile)> | 是 | - |  |
+| `models` | array<[DiscoveredModel](api-models.md#discoveredmodel)> | 是 | - |  |
 | `diagnostics` | array<[Diagnostic](api-models.md#diagnostic)> | 是 | - |  |
 
 允许额外字段

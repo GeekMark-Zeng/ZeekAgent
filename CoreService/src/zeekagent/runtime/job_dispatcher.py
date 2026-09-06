@@ -7,7 +7,7 @@ from dataclasses import dataclass
 
 from langsmith import tracing_context
 
-from zeekagent.application.jobs import JobLease, JobService
+from zeekagent.application.jobs import JobLease, JobPublisher, JobService
 from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.jobs import JobKind, JobResult
 from zeekagent.domain.models import Diagnostic
@@ -19,6 +19,7 @@ logger = logging.getLogger(__name__)
 class JobHandler:
     execute: Callable[[JobLease], Awaitable[JobResult]]
     timeout_seconds: float = 120
+    publish: JobPublisher | None = None
 
     def __post_init__(self) -> None:
         if self.timeout_seconds <= 0:
@@ -54,7 +55,7 @@ class JobDispatcher:
             with tracing_context(enabled=False):
                 async with asyncio.timeout(handler.timeout_seconds):
                     result = await handler.execute(lease)
-            await self.jobs.finish(lease, "succeeded", result=result)
+            await self.jobs.finish(lease, "succeeded", result=result, publish=handler.publish)
         except asyncio.CancelledError:
             await self.jobs.finish(
                 lease,

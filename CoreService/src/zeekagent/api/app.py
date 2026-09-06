@@ -26,6 +26,7 @@ from zeekagent.api.runs import router as runs_router
 from zeekagent.application.credentials import CredentialService
 from zeekagent.application.jobs import JobService
 from zeekagent.application.maintenance import retain_events
+from zeekagent.application.model_discovery import ModelDiscovery
 from zeekagent.application.provider_tests import ProviderTests
 from zeekagent.application.providers import ProviderService
 from zeekagent.application.runs import RunService
@@ -78,6 +79,9 @@ def create_app(
             app.state.events = EventLog(connections.business, batch_size=settings.events.batch_size)
             maintenance = asyncio.create_task(retain_events(app.state.events, settings))
             if start_executor:
+                app.state.model_discovery = ModelDiscovery(
+                    app.state.providers, app.state.jobs, settings, transport=model_transport
+                )
                 app.state.provider_tests = ProviderTests(
                     app.state.providers,
                     app.state.jobs,
@@ -90,9 +94,14 @@ def create_app(
                 job_dispatcher = JobDispatcher(
                     app.state.jobs,
                     {
+                        "model_discovery": JobHandler(
+                            app.state.model_discovery.execute,
+                            settings.limits.tool_timeout_seconds,
+                            app.state.model_discovery.publish,
+                        ),
                         "provider_test": JobHandler(
                             app.state.provider_tests.execute, settings.limits.tool_timeout_seconds
-                        )
+                        ),
                     },
                 )
                 await job_dispatcher.start()

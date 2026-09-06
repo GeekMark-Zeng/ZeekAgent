@@ -2,7 +2,7 @@
 
 [返回文档总索引](../README.md) · [实施记录](progress.md)
 
-本页记录 Provider 管理、聊天连接测试、配置读取、模型工厂、备用模型和已接入的后台对话。远端发现、embedding 测试、工具及完整配置覆盖仍在实施。
+本页记录 Provider 管理、模型发现、聊天连接测试、配置读取、模型工厂、备用模型和已接入的后台对话。embedding 测试、工具及完整配置覆盖仍在实施。
 
 ## 模型选择
 
@@ -43,12 +43,22 @@ providers:
 - `POST /providers` 使用 `Idempotency-Key`；`write_scope` 明确为 user 或 workspace，workspace 必须给出已注册的 `workspace_id`。创建、重复请求和恢复后的请求返回同一结果。
 - `GET /providers` 返回用户有效目录；带 `workspace_id` 时按项目同名覆盖返回有效目录。已知稳定 ID 仍可读回被覆盖的用户资源；名称和 ID 都可用于模型引用。
 - `PATCH /providers/{id}` 和 DELETE 使用 `If-Match`；definition 和列表整项替换。外部文件编辑会更新资源版本，保存前再核对具体定义及原始文件摘要，防止覆盖并发编辑。
-- `GET /providers/{id}/models` 只返回已声明模型的冻结分页，不访问远端或猜测能力。发现动作继续接入。
+- `GET /providers/{id}/models` 返回已声明模型与缓存的发现条目，使用冻结分页；同名时显式声明优先，不因读列表访问远端。
 - 删除只移除可写来源，保留历史版本。当前会话、非终态 Run、默认模型或 fallback 仍引用它时返回依赖诊断。
 
 稳定资源 ID 与来源作用域绑定，不依赖文件遍历顺序。读取发现不会改写配置；显式保存采用规范 YAML，保留其他 Provider 和 settings 的值。保存过程有持久变更意图：文件原子替换后才发布资源与启用记录；数据库发布失败可恢复，外部编辑冲突不会被覆盖。尚未完成的写入暂时阻止该来源的目录发布和模型派发，健康/能力接口报告恢复诊断。
 
 凭据不存在、环境变量缺失或系统钥匙环不可用时返回诊断，配置文件始终只保存凭据引用。启用 Provider 只授权其声明用途，不触发连接测试或模型费用。
+
+## 模型发现与未知能力
+
+`POST /providers/{id}/models/discover` 显式创建发现 Job，支持 OpenAI Chat/Responses 的模型列表与 Anthropic 分页列表。调用官方 SDK，不实现另一套协议解析。发现不要求预先配置 model_profiles，也不发聊天请求。
+
+D41 的 `DiscoveredModel` 以 `kind: discovered` 区分执行配置，保留模型调用标识和 Provider 返回的已知信息。OpenAI 列表中的上下文/能力缺失值保持 null；Anthropic 明确返回的 false 与字段缺失区分。tool_calling 等未提供能力仍是未知。source=provider 表示端点声明，不能当作连接测试证明；LangChain 静态资料不自动填入发现字段。
+
+缓存和 Job 结果在同一业务事务发布；失败保留上次成功缓存，较早接受的 Job 迟到时不覆盖新缓存。缓存绑定端点与凭据作用域，目标变化后不再显示旧目标的缓存。发现不改写 config.yaml，不自动填入执行用 ModelProfile；用户须显式补齐并保存执行配置。
+
+请求前重新检查启用状态、目标和凭据；发现仅允许 GET 模型列表端点，不跟随重定向。累计响应受配置的字节限制，拒绝编码响应以避免解压绕过限制；重复分页会停止并报错。GET 模型列表始终只读本机声明/缓存。
 
 ## 显式连接测试
 

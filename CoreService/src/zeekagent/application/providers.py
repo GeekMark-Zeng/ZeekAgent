@@ -15,6 +15,7 @@ from zeekagent.configuration.mutations import ConfigurationMutations
 from zeekagent.configuration.provider_catalog import ProviderCatalog, provider_row, publish_provider
 from zeekagent.configuration.provider_identity import activation_digest, provider_id
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.jobs import ModelDiscoveryJobResult
 from zeekagent.domain.models import Diagnostic, StrictModel
 from zeekagent.domain.providers import (
     ModelPage,
@@ -25,6 +26,7 @@ from zeekagent.domain.providers import (
     ProviderPatch,
 )
 from zeekagent.domain.serialization import content_digest, new_id, sha256_hex, utc_now
+from zeekagent.persistence.discovery_tables import discoveries
 from zeekagent.persistence.pagination import Paginator
 from zeekagent.persistence.provider_tables import providers
 from zeekagent.persistence.tables import idempotency
@@ -383,6 +385,21 @@ class ProviderService:
         if cursor is None and snapshot_cursor is None:
             resource = await self.get(resource_id)
             values = [item.model_dump(mode="json") for item in resource.definition.model_profiles]
+            async with self.database.engine.connect() as connection:
+                cached = await connection.scalar(
+                    select(discoveries.c.result_json).where(
+                        discoveries.c.provider_id == resource_id,
+                        discoveries.c.target_digest
+                        == activation_digest(resource.definition, resource.source.scope_id),
+                    )
+                )
+            if cached is not None:
+                declared = {item.name for item in resource.definition.model_profiles}
+                values.extend(
+                    item.model_dump(mode="json")
+                    for item in ModelDiscoveryJobResult.model_validate(cached).models
+                    if item.name not in declared
+                )
 
         async def reader(transaction: Transaction) -> list[dict[str, JsonValue]]:
             return values

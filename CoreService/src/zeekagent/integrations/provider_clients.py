@@ -1,0 +1,207 @@
+"""Own native SDK clients behind scoped credentials and bounded discovery responses."""
+
+import os
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
+from dataclasses import dataclass
+from typing import Any
+
+import anthropic
+import httpx2
+import openai
+from anyio import CancelScope
+
+from zeekagent.application.credentials import CredentialService
+from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.providers import ProviderDefinition
+
+
+class RejectSynchronousTransport(httpx2.BaseTransport):
+    def handle_request(self, request: httpx2.Request) -> httpx2.Response:
+        raise ServiceError(
+            ErrorCode.DEPENDENCY_UNAVAILABLE,
+            "Provider execution requires the managed asynchronous path.",
+            503,
+        )
+
+
+class ResponseBudget:
+    def __init__(self, max_bytes: int) -> None:
+        self.remaining = max_bytes
+
+
+class LimitedStream(httpx2.AsyncByteStream):
+    def __init__(self, stream: httpx2.AsyncByteStream, budget: ResponseBudget) -> None:
+        self.stream = stream
+        self.budget = budget
+
+    async def __aiter__(self) -> AsyncIterator[bytes]:
+        async for chunk in self.stream:
+            self.budget.remaining -= len(chunk)
+            if self.budget.remaining < 0:
+                raise ServiceError(
+                    ErrorCode.PAYLOAD_TOO_LARGE,
+                    "Provider discovery exceeded the response size limit.",
+                    413,
+                )
+            yield chunk
+
+    async def aclose(self) -> None:
+        await self.stream.aclose()
+
+
+class BoundedTransport(httpx2.AsyncBaseTransport):
+    def __init__(self, transport: httpx2.AsyncBaseTransport, max_bytes: int) -> None:
+        self.transport = transport
+        self.budget = ResponseBudget(max_bytes)
+
+    async def handle_async_request(self, request: httpx2.Request) -> httpx2.Response:
+        response = await self.transport.handle_async_request(request)
+        if response.headers.get("Content-Encoding", "identity").lower() not in {"", "identity"}:
+            await response.aclose()
+            raise ServiceError(
+                ErrorCode.DEPENDENCY_UNAVAILABLE,
+                "Discovery requires an unencoded response for bounded parsing.",
+                503,
+            )
+        if not isinstance(response.stream, httpx2.AsyncByteStream):
+            raise ServiceError(
+                ErrorCode.DEPENDENCY_UNAVAILABLE, "The provider returned a synchronous stream.", 503
+            )
+        return httpx2.Response(
+            response.status_code,
+            headers=response.headers,
+            extensions=response.extensions,
+            stream=LimitedStream(response.stream, self.budget),
+        )
+
+    async def aclose(self) -> None:
+        await self.transport.aclose()
+
+
+@dataclass(frozen=True)
+class SDKClients:
+    sync: Any
+    async_: Any
+
+
+@asynccontextmanager
+async def provider_clients(
+    definition: ProviderDefinition,
+    workspace_id: str | None,
+    credentials: CredentialService,
+    authorize: Callable[[], Awaitable[None]],
+    *,
+    transport: httpx2.AsyncBaseTransport | None = None,
+    timeout_seconds: float = 120,
+    max_response_bytes: int | None = None,
+    discovery: bool = False,
+) -> AsyncIterator[SDKClients]:
+    endpoint = httpx2.URL(definition.base_url)
+    ambient_names = (
+        {
+            line.partition(":")[0].strip()
+            for line in os.environ.get("ANTHROPIC_CUSTOM_HEADERS", "").splitlines()
+            if ":" in line
+        }
+        if definition.protocol == "anthropic_messages"
+        else set()
+    )
+
+    async def before_request(request: httpx2.Request) -> None:
+        path_prefix = endpoint.path.rstrip("/")
+        if (request.url.scheme, request.url.host, request.url.port) != (
+            endpoint.scheme,
+            endpoint.host,
+            endpoint.port,
+        ) or not request.url.path.startswith(path_prefix + "/"):
+            raise ServiceError(
+                ErrorCode.PERMISSION_DENIED,
+                "The provider request is outside its configured endpoint.",
+                403,
+            )
+        if discovery and (
+            request.method != "GET"
+            or request.url.path
+            != path_prefix
+            + ("/v1/models" if definition.protocol == "anthropic_messages" else "/models")
+        ):
+            raise ServiceError(
+                ErrorCode.PERMISSION_DENIED,
+                "Discovery is restricted to the model listing endpoint.",
+                403,
+            )
+        if discovery:
+            request.headers["Accept-Encoding"] = "identity"
+        await authorize()
+        for name in ambient_names | {
+            "Authorization",
+            "X-Api-Key",
+            "OpenAI-Organization",
+            "OpenAI-Project",
+        }:
+            request.headers.pop(name, None)
+        if definition.credential_ref is not None:
+            value = await credentials.resolve(
+                definition.credential_ref, kind="provider_api_key", workspace_id=workspace_id
+            )
+            if not isinstance(value, str):
+                raise ServiceError(
+                    ErrorCode.CREDENTIAL_UNAVAILABLE,
+                    "This provider requires a string API key credential.",
+                    503,
+                )
+            request.headers[
+                "X-Api-Key" if definition.protocol == "anthropic_messages" else "Authorization"
+            ] = value if definition.protocol == "anthropic_messages" else "Bearer " + value
+
+    if max_response_bytes is not None:
+        transport = BoundedTransport(
+            transport or httpx2.AsyncHTTPTransport(trust_env=False), max_response_bytes
+        )
+    sync_http = httpx2.Client(
+        follow_redirects=False,
+        trust_env=False,
+        timeout=timeout_seconds,
+        transport=RejectSynchronousTransport(),
+    )
+    async_http = httpx2.AsyncClient(
+        follow_redirects=False,
+        trust_env=False,
+        timeout=timeout_seconds,
+        transport=transport,
+        event_hooks={"request": [before_request]},
+    )
+    try:
+        arguments: dict[str, Any] = {
+            "api_key": "zeek-managed-credential",
+            "base_url": definition.base_url,
+            "max_retries": 0,
+            "timeout": timeout_seconds,
+        }
+        if definition.protocol == "anthropic_messages":
+            headers: dict[str, Any] = {name: anthropic.Omit() for name in ambient_names}
+            headers.update({"Authorization": anthropic.Omit(), "X-Api-Key": anthropic.Omit()})
+            arguments.update(auth_token="", webhook_key="", default_headers=headers)
+            yield SDKClients(
+                anthropic.Anthropic(**arguments, http_client=sync_http),
+                anthropic.AsyncAnthropic(**arguments, http_client=async_http),
+            )
+        else:
+            arguments.update(
+                admin_api_key="",
+                organization="",
+                project="",
+                webhook_secret="",
+                default_headers={
+                    name: openai.Omit() for name in ("OpenAI-Organization", "OpenAI-Project")
+                },
+            )
+            yield SDKClients(
+                openai.OpenAI(**arguments, http_client=sync_http),
+                openai.AsyncOpenAI(**arguments, http_client=async_http),
+            )
+    finally:
+        with CancelScope(shield=True):
+            sync_http.close()
+            await async_http.aclose()

@@ -1,0 +1,192 @@
+"""Discover native SDK model listings without inventing execution capabilities."""
+
+from typing import Any
+
+import httpx2
+from sqlalchemy import select
+from sqlalchemy.dialects.sqlite import insert
+
+from zeekagent.application.jobs import JobLease, JobService
+from zeekagent.application.providers import ProviderService
+from zeekagent.config import AppSettings
+from zeekagent.configuration.provider_identity import activation_digest
+from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.jobs import JobResult, ModelDiscoveryJobResult
+from zeekagent.domain.models import Diagnostic, StrictModel
+from zeekagent.domain.providers import DiscoveredModel, ModelDiscover, Provider
+from zeekagent.integrations.provider_clients import provider_clients
+from zeekagent.persistence.discovery_tables import discoveries
+from zeekagent.persistence.job_tables import jobs
+from zeekagent.persistence.transactions import MutationResult, Transaction
+from zeekagent.runtime.policy import ModelTargetPolicy
+
+
+class DiscoveryPayload(StrictModel):
+    provider_id: str
+    provider: Provider
+
+
+def observed_model(value: Any, protocol: str) -> DiscoveredModel:
+    name = getattr(value, "id", None)
+    if not isinstance(name, str) or not name:
+        raise ServiceError(
+            ErrorCode.DEPENDENCY_UNAVAILABLE,
+            "The provider returned an invalid model identifier.",
+            503,
+        )
+    fields: dict[str, Any] = {"kind": "discovered", "name": name}
+    if protocol == "anthropic_messages":
+        fields["display_name"] = getattr(value, "display_name", None)
+        for target, source in [
+            ("max_input_tokens", "max_input_tokens"),
+            ("max_output_tokens", "max_tokens"),
+        ]:
+            number = getattr(value, source, None)
+            if isinstance(number, int) and not isinstance(number, bool) and number > 0:
+                fields[target] = number
+        capabilities = getattr(value, "capabilities", None)
+        for target, source in [
+            ("vision", "image_input"),
+            ("structured_output", "structured_outputs"),
+            ("reasoning", "thinking"),
+        ]:
+            supported = getattr(getattr(capabilities, source, None), "supported", None)
+            if isinstance(supported, bool):
+                fields[target] = supported
+    return DiscoveredModel.model_validate(fields)
+
+
+class ModelDiscovery:
+    def __init__(
+        self,
+        providers: ProviderService,
+        jobs_service: JobService,
+        settings: AppSettings,
+        *,
+        transport: httpx2.AsyncBaseTransport | None = None,
+    ) -> None:
+        self.providers = providers
+        self.jobs = jobs_service
+        self.settings = settings
+        self.transport = transport
+        self.policy = ModelTargetPolicy(jobs_service.database, settings)
+
+    async def accept(self, provider_id: str, request: ModelDiscover, key: str) -> MutationResult:
+        path = f"/api/v1/providers/{provider_id}/models/discover"
+        semantics = request.model_dump(mode="json")
+        replay = await self.jobs.database.replay("POST", path, key, semantics)
+        if replay is not None:
+            return replay
+        provider = await self.providers.get(provider_id)
+        if not provider.enabled:
+            raise ServiceError(
+                ErrorCode.PERMISSION_DENIED,
+                "Enable this provider before discovering its models.",
+                403,
+            )
+        payload = DiscoveryPayload(provider_id=provider_id, provider=provider)
+        return await self.jobs.enqueue(
+            "model_discovery",
+            path,
+            key,
+            semantics,
+            payload.model_dump(mode="json"),
+            recovery_policy="restart",
+        )
+
+    async def execute(self, lease: JobLease) -> ModelDiscoveryJobResult:
+        payload = DiscoveryPayload.model_validate(lease.payload)
+        provider = payload.provider
+
+        async def authorize() -> None:
+            await self.policy.authorize_provider(provider)
+
+        models = {}
+        cursors = set()
+        async with provider_clients(
+            provider.definition,
+            provider.source.scope_id,
+            self.providers.credentials,
+            authorize,
+            transport=self.transport,
+            timeout_seconds=self.settings.limits.tool_timeout_seconds,
+            max_response_bytes=self.settings.max_request_bytes,
+            discovery=True,
+        ) as clients:
+            page = await clients.async_.models.list()
+            while True:
+                for value in page.data:
+                    observed = observed_model(value, provider.definition.protocol)
+                    models[observed.name] = observed
+                if not page.has_next_page():
+                    break
+                marker = tuple(getattr(value, "id", None) for value in page.data)
+                if marker in cursors:
+                    raise ServiceError(
+                        ErrorCode.DEPENDENCY_CONFLICT,
+                        "Provider discovery repeated a pagination cursor.",
+                        409,
+                    )
+                cursors.add(marker)
+                page = await page.get_next_page()
+        unknown = sum(
+            any(
+                getattr(model, field) is None
+                for field in (
+                    "max_input_tokens",
+                    "max_output_tokens",
+                    "vision",
+                    "tool_calling",
+                    "structured_output",
+                )
+            )
+            for model in models.values()
+        )
+        diagnostics = (
+            [
+                Diagnostic(
+                    code="model_capabilities_incomplete",
+                    message=(
+                        "Discovered models with unknown capabilities require explicit "
+                        "execution profiles."
+                    ),
+                    severity="info",
+                    details={"model_count": unknown},
+                )
+            ]
+            if unknown
+            else []
+        )
+        return ModelDiscoveryJobResult(
+            provider_id=provider.id,
+            models=[models[name] for name in sorted(models)],
+            diagnostics=diagnostics,
+        )
+
+    async def publish(self, transaction: Transaction, lease: JobLease, result: JobResult) -> None:
+        if not isinstance(result, ModelDiscoveryJobResult):
+            raise ServiceError(
+                ErrorCode.INTERNAL_ERROR, "Discovery returned a different job result kind.", 500
+            )
+        payload = DiscoveryPayload.model_validate(lease.payload)
+        ordinal = await transaction.connection.scalar(
+            select(jobs.c.ordinal).where(jobs.c.id == lease.job.id)
+        )
+        statement = insert(discoveries).values(
+            provider_id=result.provider_id,
+            target_digest=activation_digest(
+                payload.provider.definition, payload.provider.source.scope_id
+            ),
+            job_ordinal=ordinal,
+            result_json=result.model_dump(mode="json"),
+        )
+        await transaction.connection.execute(
+            statement.on_conflict_do_update(
+                index_elements=[discoveries.c.provider_id],
+                set_={
+                    name: getattr(statement.excluded, name)
+                    for name in ("target_digest", "job_ordinal", "result_json")
+                },
+                where=discoveries.c.job_ordinal < statement.excluded.job_ordinal,
+            )
+        )

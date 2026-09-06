@@ -1,5 +1,6 @@
 """Idempotent job acceptance, exclusive dispatch, and result publication."""
 
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Literal
 
@@ -23,6 +24,9 @@ class JobLease:
     payload: dict[str, JsonValue]
     token: str
     recovery_policy: Literal["restart", "reconcile"]
+
+
+JobPublisher = Callable[[Transaction, JobLease, JobResult], Awaitable[None]]
 
 
 async def job_row(transaction: Transaction, job_id: str) -> RowMapping:
@@ -170,6 +174,7 @@ class JobService:
         *,
         result: JobResult | None = None,
         diagnostics: list[Diagnostic] | None = None,
+        publish: JobPublisher | None = None,
     ) -> Job:
         async with self.database.transaction() as transaction:
             row = await job_row(transaction, lease.job.id)
@@ -195,6 +200,12 @@ class JobService:
                 diagnostics=diagnostics or [],
             )
             completed = Job.model_validate(value)
+            if (
+                publish is not None
+                and completed.status == "succeeded"
+                and completed.result is not None
+            ):
+                await publish(transaction, lease, completed.result)
             await transaction.update_versioned(
                 jobs,
                 current.id,

@@ -771,7 +771,9 @@ ModelPage:
     items:
       type: array
       items:
-        $ref: ../openapi.yaml#/components/schemas/ModelProfile
+        oneOf:
+        - $ref: ../openapi.yaml#/components/schemas/ModelProfile
+        - $ref: ../openapi.yaml#/components/schemas/DiscoveredModel
     next_cursor:
       anyOf:
       - $ref: ../openapi.yaml#/components/schemas/Cursor
@@ -931,3 +933,69 @@ ModelDiscover:
   type: object
   properties: {}
   additionalProperties: false
+
+DiscoveredModel:
+  additionalProperties: false
+  properties:
+    kind:
+      const: discovered
+      type: string
+    name:
+      minLength: 1
+      type: string
+    display_name:
+      anyOf:
+      - type: string
+      - type: 'null'
+      default: null
+    max_input_tokens:
+      anyOf:
+      - minimum: 1
+        type: integer
+      - type: 'null'
+      default: null
+    max_output_tokens:
+      anyOf:
+      - minimum: 1
+        type: integer
+      - type: 'null'
+      default: null
+    vision:
+      anyOf:
+      - type: boolean
+      - type: 'null'
+      default: null
+    tool_calling:
+      anyOf:
+      - type: boolean
+      - type: 'null'
+      default: null
+    structured_output:
+      anyOf:
+      - type: boolean
+      - type: 'null'
+      default: null
+    reasoning:
+      anyOf:
+      - type: boolean
+      - type: 'null'
+      default: null
+    image_media_types:
+      anyOf:
+      - items:
+          type: string
+        type: array
+      - type: 'null'
+      default: null
+    capability_source:
+      const: discovered
+      default: discovered
+      type: string
+    source:
+      const: provider
+      default: provider
+      type: string
+  required:
+  - kind
+  - name
+  type: object

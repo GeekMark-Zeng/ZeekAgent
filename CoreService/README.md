@@ -44,6 +44,7 @@ uv run --locked python -m zeekagent --host 127.0.0.1 --port 8765
 | `/api/v1/providers`、`/api/v1/providers/{id}` | Provider 创建、有效目录、版本化修改与删除 |
 | `GET /api/v1/providers/{id}/models` | 已声明模型的稳定分页，不触发远端发现 |
 | `POST /api/v1/providers/{id}/tests`、`GET /api/v1/jobs/{id}` | 显式聊天协议连接测试、持久结果与用量 |
+| `POST /api/v1/providers/{id}/models/discover` | 官方 SDK 模型发现，未知能力保持未知，结果单独缓存 |
 | `GET /api/v1/runs/{id}`、`GET /api/v1/turns/{id}/runs` | 持久 Run 与轮次运行历史 |
 | `GET /api/v1/runs/{id}/snapshot` | 一致业务快照、固定消息分页与续订游标 |
 | `GET /api/v1/runs/{id}/questions`、`GET /api/v1/runs/{id}/inputs` | 持久问题、答案和引导状态的固定分页 |

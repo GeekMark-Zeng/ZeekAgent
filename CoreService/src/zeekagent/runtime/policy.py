@@ -2,7 +2,7 @@
 
 import asyncio
 from collections.abc import Awaitable, Callable
-from typing import Any
+from typing import Any, Literal
 
 from langchain.agents.middleware import AgentMiddleware, AgentState, ModelRequest, ModelResponse
 from sqlalchemy import select
@@ -14,7 +14,7 @@ from zeekagent.configuration.model_selection import ModelResolver, select_provid
 from zeekagent.configuration.provider_catalog import ProviderCatalog
 from zeekagent.configuration.provider_identity import activation_digest, provider_id
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.domain.providers import ModelBinding
+from zeekagent.domain.providers import ModelBinding, Provider, ProviderDefinition
 from zeekagent.persistence.configuration_tables import configuration_mutations
 from zeekagent.persistence.provider_tables import providers
 from zeekagent.persistence.transactions import Database
@@ -36,26 +36,48 @@ class ModelTargetPolicy:
         self.catalog = ProviderCatalog(database, settings)
 
     async def authorize(self, binding: ModelBinding) -> None:
-        user, workspace = await self.resolver.documents(binding.workspace_id)
+        await self._authorize(
+            binding.provider_resource_id or binding.model_ref.partition("/")[0],
+            binding.provider,
+            binding.workspace_id,
+            binding.provider_scope,
+        )
+
+    async def authorize_provider(self, provider: Provider) -> None:
+        await self._authorize(
+            provider.id,
+            provider.definition,
+            provider.source.scope_id,
+            "workspace" if provider.source.scope_id else "user",
+        )
+
+    async def _authorize(
+        self,
+        reference: str,
+        definition: ProviderDefinition,
+        workspace_id: str | None,
+        expected_scope: Literal["user", "workspace"],
+    ) -> None:
+        user, workspace = await self.resolver.documents(workspace_id)
         entry, scope = select_provider(
             user,
             workspace,
-            binding.workspace_id,
-            binding.provider_resource_id or binding.model_ref.partition("/")[0],
+            workspace_id,
+            reference,
         )
         current = entry.definition
         if (current.protocol, current.base_url, current.credential_ref, scope) != (
-            binding.provider.protocol,
-            binding.provider.base_url,
-            binding.provider.credential_ref,
-            binding.provider_scope,
+            definition.protocol,
+            definition.base_url,
+            definition.credential_ref,
+            expected_scope,
         ):
             raise ServiceError(
                 ErrorCode.PERMISSION_DENIED,
                 "The configured provider target changed after this run was accepted.",
                 403,
             )
-        scope_id = binding.workspace_id if scope == "workspace" else None
+        scope_id = workspace_id if scope == "workspace" else None
         root = await self.catalog.root(scope_id)
         async with self.database.engine.connect() as connection:
             pending = await connection.scalar(

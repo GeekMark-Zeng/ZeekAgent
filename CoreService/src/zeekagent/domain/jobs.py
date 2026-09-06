@@ -5,7 +5,7 @@ from typing import Annotated, Literal, Self
 from pydantic import Field, model_validator
 
 from zeekagent.domain.models import Diagnostic, StrictModel
-from zeekagent.domain.providers import ModelProfile
+from zeekagent.domain.providers import DiscoveredModel
 from zeekagent.domain.resources import NonemptyString, Resource
 from zeekagent.domain.runs import NonnegativeInt, Usage
 
@@ -27,7 +27,7 @@ class ProviderTestJobResult(StrictModel):
 class ModelDiscoveryJobResult(StrictModel):
     kind: Literal["model_discovery"] = "model_discovery"
     provider_id: NonemptyString
-    models: list[ModelProfile] = Field(default_factory=list)
+    models: list[DiscoveredModel] = Field(default_factory=list)
     diagnostics: list[Diagnostic] = Field(default_factory=list)
 
 
