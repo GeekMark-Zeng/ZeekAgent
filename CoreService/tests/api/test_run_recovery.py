@@ -126,3 +126,63 @@ async def test_unknown_run_collections_are_not_reported_as_empty_success(app, co
     start, body = await request(app, path=f"/api/v1/runs/missing/{collection}")
     assert start["status"] == 404
     assert json.loads(body)["error"]["code"] == "resource_not_found"
+
+
+async def test_applied_image_input_preserves_requested_detail_in_raw_history(app):
+    run = await seed_run(app)
+    await app.state.runs.claim("worker")
+    inputs = RunInputService(app.state.connections.business)
+    current = await app.state.runs.get(run.id)
+    accepted = await inputs.submit(
+        run.id,
+        RunInputCreate(
+            kind="steer",
+            expected_generation=1,
+            input={
+                "content_blocks": [
+                    {"type": "image", "artifact_id": "image-reference", "detail": "high"}
+                ]
+            },
+        ),
+        current.version,
+        "image",
+    )
+    await inputs.boundary(run.id, 1)
+    snapshot = await RunSnapshotService(app.state.connections.business).capture(run.id)
+    message = next(item for item in snapshot.messages if accepted.body["id"] in item.source_ids)
+    assert message.content_blocks[0].data == {"detail": "high"}
+
+
+async def test_steering_uses_acceptance_order_after_clock_reversal_and_event_expiry(
+    app, monkeypatch
+):
+    run = await seed_run(app)
+    await app.state.runs.claim("worker")
+    inputs = RunInputService(app.state.connections.business)
+    accepted_ids = []
+    now = utc_now()
+    for index, text in enumerate(["First instruction", "Second instruction"]):
+        instant = now - timedelta(hours=index)
+        monkeypatch.setattr(
+            "zeekagent.application.run_inputs.utc_now", lambda instant=instant: instant
+        )
+        current = await app.state.runs.get(run.id)
+        item = await inputs.submit(
+            run.id,
+            RunInputCreate(
+                kind="steer",
+                expected_generation=1,
+                input=input_text(text),
+            ),
+            current.version,
+            f"ordered-{index}",
+        )
+        accepted_ids.append(item.body["id"])
+    await app.state.events.prune(now + timedelta(seconds=1))
+    applied = await inputs.boundary(run.id, 1)
+    assert [item.id for item in applied.applied_inputs] == accepted_ids
+    snapshot = await RunSnapshotService(app.state.connections.business).capture(run.id)
+    assert [item.content_blocks[0].text for item in snapshot.messages[-2:]] == [
+        "First instruction",
+        "Second instruction",
+    ]

@@ -221,8 +221,16 @@ class RunInputService:
                 .scalars()
                 .all()
             ]
+            order = {input_id: index for index, input_id in enumerate(run.pending_input_ids)}
+            if set(order) != {item.id for item in pending}:
+                raise ServiceError(
+                    ErrorCode.DEPENDENCY_CONFLICT,
+                    "Pending input records require reconciliation before execution.",
+                    409,
+                )
             if not pending:
                 return Boundary(run, ())
+            pending.sort(key=lambda item: order[item.id])
             applicable = [item for item in pending if item.expected_generation == generation]
             next_generation = generation + int(any(item.kind == "steer" for item in applicable))
             now = utc_now()
@@ -251,7 +259,11 @@ class RunInputService:
                     blocks = [
                         ContentBlock(type="text", text=block.text)
                         if isinstance(block, InputTextBlock)
-                        else ContentBlock(type="image", artifact_id=block.artifact_id)
+                        else ContentBlock(
+                            type="image",
+                            artifact_id=block.artifact_id,
+                            data={"detail": block.detail},
+                        )
                         for block in item.input.content_blocks
                         if isinstance(block, InputTextBlock | InputImageBlock)
                     ]

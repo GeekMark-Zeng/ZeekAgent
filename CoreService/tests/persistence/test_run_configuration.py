@@ -124,9 +124,7 @@ async def test_concurrent_session_change_rejects_prepared_turn_without_partial_h
 
 
 @pytest.mark.parametrize("limits", [None, [], {"run_active_seconds": -1}])
-async def test_invalid_runtime_limits_cannot_silently_fall_back_to_defaults(
-    environment, limits
-):
+async def test_invalid_runtime_limits_cannot_silently_fall_back_to_defaults(environment, limits):
     database, _, session_id, runs, _, path, document = environment
     document["settings"]["limits"] = limits
     path.write_text(json.dumps(document), encoding="utf-8")
