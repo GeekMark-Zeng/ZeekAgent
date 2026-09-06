@@ -80,3 +80,14 @@
 - 验证：新增 12 项运行场景；取消后遗留 pending 输入先用测试复现，再修复为同事务拒绝并清空。提交准备阶段因共享历史表和迁移改动运行一次完整套件，96 项通过；ruff/mypy 通过。
 - 限制：本次为业务运行控制，后台实际执行器与 HTTP 接口继续接入；自动恢复可确认安全任务需要 I06/I08 的 checkpoint/Operation 核对，当前中断活动 worker 保守进入 recovery_required，待审状态保持待审。
 - 提交标题：`feat(core): persist run scheduling and safe-boundary inputs`。
+
+## 2026-09-06 · I07a 凭据与模型执行前置
+
+- I05b 提交：`f8d8bac`。为接通真实模型执行，先实现 I07 的凭据依赖，再组合队列与内层 Agent；这不减少 I05/I06 的待办范围。
+- 增加 `0004_credentials`，提供凭据创建、读取元数据、版本化撤销三个 API，当前运行时 OpenAPI 共 18 个操作、13 条路径。
+- 只支持环境引用或系统钥匙环：钥匙环使用明确的系统后端，Fernet 认证加密 DB payload 并绑定凭据 ID、用途和工作区；OAuth payload 同样加密。原主密钥不可读时拒绝创建替代密钥。
+- 环境变量实时解析，不把值保存进 DB、幂等响应或事件；撤销只撤销服务引用，不删除宿主变量。秘密输入使用 SecretStr/writeOnly，公开读取和错误不回显秘密。
+- 增加只读幂等重放查询，确保重复凭据导入可直接返回原接受结果，不再次依赖系统钥匙环；新导入的秘密摘要参与请求一致性检查，实际值不进入幂等记录。
+- 验证：新增 12 项凭据/API 场景通过；受影响事务、迁移及基础 API 的 45 项回归通过。ruff/mypy、运行时 OpenAPI 标准验证通过。本批只运行相关集合，没有再次运行完整套件。
+- 限制：系统钥匙环行为通过注入的测试 Vault 验证协议及失败边界，尚未写入真实系统钥匙环或完成三平台集成验收；没有引入明文/口令备选。Provider 配置、发现/测试、模型流和 OAuth 授权流程继续实现。
+- 提交标题：`feat(core): add scoped encrypted credentials and environment references`。

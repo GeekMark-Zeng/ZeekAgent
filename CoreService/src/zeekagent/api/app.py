@@ -10,11 +10,13 @@ from starlette.exceptions import HTTPException
 
 from zeekagent import __version__
 from zeekagent.api.conversations import router as conversations_router
+from zeekagent.api.credentials import router as credentials_router
 from zeekagent.api.middleware import (
     JSONBodyMiddleware,
     LocalAccessMiddleware,
     apply_transport_headers,
 )
+from zeekagent.application.credentials import CredentialService
 from zeekagent.config import AppSettings
 from zeekagent.domain.errors import ErrorCode, ErrorResponse, ServiceError
 from zeekagent.domain.models import Capabilities, Diagnostic, Health
@@ -29,6 +31,8 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await connections.open()
         try:
+            assert connections.business is not None
+            app.state.credentials = CredentialService(connections.business)
             yield
         finally:
             await connections.close()
@@ -50,6 +54,7 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
     app.add_middleware(JSONBodyMiddleware, max_bytes=settings.max_request_bytes)
     app.add_middleware(LocalAccessMiddleware, settings=settings)
     app.include_router(conversations_router)
+    app.include_router(credentials_router)
 
     @app.exception_handler(ServiceError)
     async def service_error(request: Request, exc: ServiceError) -> JSONResponse:

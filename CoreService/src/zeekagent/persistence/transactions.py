@@ -115,6 +115,15 @@ def _replay_result(existing: RowMapping | None, request_hash: str) -> MutationRe
     return MutationResult.model_validate(existing["response_json"])
 
 
+def request_fingerprint(
+    request: dict[str, JsonValue], semantic_headers: dict[str, str] | None = None
+) -> str:
+    normalized_headers: dict[str, JsonValue] = {
+        name.lower(): value.strip() for name, value in (semantic_headers or {}).items()
+    }
+    return sha256_hex({"body": request, "headers": normalized_headers})
+
+
 class Database:
     def __init__(self, engine: AsyncEngine) -> None:
         self.engine = engine
@@ -161,10 +170,7 @@ class Database:
             raise ServiceError(ErrorCode.INVALID_REQUEST, "A valid Idempotency-Key is required.")
         method = method.upper()
         path = path.rstrip("/")
-        normalized_headers: dict[str, JsonValue] = {
-            name.lower(): value.strip() for name, value in (semantic_headers or {}).items()
-        }
-        request_hash = sha256_hex({"body": request, "headers": normalized_headers})
+        request_hash = request_fingerprint(request, semantic_headers)
         identity = (
             (tables.idempotency.c.method == method)
             & (tables.idempotency.c.normalized_path == path)
@@ -204,3 +210,30 @@ class Database:
                 )
             )
             return result
+
+    async def replay(
+        self,
+        method: str,
+        path: str,
+        key: str,
+        request: dict[str, JsonValue],
+        *,
+        semantic_headers: dict[str, str] | None = None,
+    ) -> MutationResult | None:
+        if not key.strip() or len(key) > 200:
+            raise ServiceError(ErrorCode.INVALID_REQUEST, "A valid Idempotency-Key is required.")
+        async with self.engine.connect() as connection:
+            row = (
+                (
+                    await connection.execute(
+                        select(tables.idempotency).where(
+                            tables.idempotency.c.method == method.upper(),
+                            tables.idempotency.c.normalized_path == path.rstrip("/"),
+                            tables.idempotency.c.key == key,
+                        )
+                    )
+                )
+                .mappings()
+                .one_or_none()
+            )
+            return _replay_result(row, request_fingerprint(request, semantic_headers))
