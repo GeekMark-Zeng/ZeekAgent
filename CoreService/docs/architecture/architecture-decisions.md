@@ -97,7 +97,18 @@
 | D34 / Q34 | web_search 搜索服务 | 默认 Tavily，Brave 可配置替代；独立 API key 和费用；未配置明确诊断，web_fetch 独立按权限可用 | 两者有无需 Deep Agents 的现成 LangChain 集成；不硬编码价格 |
 | D35 / Q35 | 辅助库和构建基线 | Python3.12、FastAPI/Uvicorn、Pydantic2、SQLAlchemy2 async/aiosqlite/Alembic、HTTPX、PyYAML、jsonschema、python-jsonlogic受限profile、uv/setuptools、ruff/mypy、pytest | 已定框架路线不变；精确锁版和运行验证在允许实现后进行，见技术栈文档 |
 
-## 9. 决策闭合与整体审阅
+## 实施期间补充决定
+
+用户已于 2026-09-06 明确授权实施，见[任务清单](../implementation/task-list.md)。本节补充实现中发现的协议边界，不改写下文设计阶段的历史审阅记录。
+
+| ID | 问题 | 用户决定 | 影响 |
+|---|---|---|---|
+| D36 / Q36 | SSE 无游标首次订阅 | Run 回放保留事件；服务/会话从当前时刻开始 | 服务/会话客户端先建流再读资源；活动 Run 快照用于补齐状态 |
+| D37 / Q37 | 原生 EventSource 重连游标 | 非空 Last-Event-ID 优先，否则使用 after；选中游标无效不回退 | 替代原先两值必须相等的要求，兼容浏览器保留初始 URL 的重连行为 |
+
+规范依据：[WHATWG Server-sent events](https://html.spec.whatwg.org/multipage/server-sent-events.html)。
+
+## 9. 决策闭合与整体审阅（设计阶段历史）
 
 35 项产品与技术选择已全部记录，当前没有等待回答的 V1 选择题。下一步是整组文档的整体确认；剩余工程字段与算法按配套规格落实，精确依赖版本与兼容结果在获准实现后验证，V2 细节留在 V2 设计阶段。
 

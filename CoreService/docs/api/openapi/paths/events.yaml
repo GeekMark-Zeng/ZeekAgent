@@ -78,7 +78,7 @@
     operationId: streamEvents
     summary: Subscribe to durable SSE events
     description: At most one of session_id and run_id may be supplied. With neither, subscribe to all local-service
-      events. after and Last-Event-ID must agree if both supplied. An expired or mismatched-epoch cursor returns
+      events. A nonempty Last-Event-ID takes precedence over after; an invalid selected cursor is rejected without fallback. Without a cursor, run subscriptions replay retained events; service and session subscriptions start at the current position. For service and session scope, establish the event stream before loading resources and history. An expired or mismatched-epoch cursor returns
       410 before stream headers. After headers, transport failure closes the stream; reconnect using the last cursor.
       The wire is SSE text, one ServerEvent JSON object per data field.
     responses:

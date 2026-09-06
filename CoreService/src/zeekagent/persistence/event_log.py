@@ -6,12 +6,14 @@ import binascii
 import hashlib
 import hmac
 import json
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, AsyncIterator
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Literal
 from urllib.parse import quote
 
+from anyio import CancelScope
 from sqlalchemy import delete, func, select, text
 from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.ext.asyncio import AsyncConnection
@@ -156,11 +158,19 @@ class EventLog:
         self.database = database
         self.batch_size = batch_size
 
+    @asynccontextmanager
+    async def _snapshot(self) -> AsyncIterator[AsyncConnection]:
+        # Finish this bounded read and its cleanup before honoring ASGI level cancellation.
+        # No network send or subscriber wait occurs while this scope is shielded.
+        with CancelScope(shield=True):
+            async with self.database.engine.connect() as connection:
+                await connection.exec_driver_sql("BEGIN")
+                yield connection
+
     async def start(
         self, scope: EventScope, *, cursor: str | None, initial: Literal["tail", "replay"]
     ) -> str:
-        async with self.database.engine.connect() as connection:
-            await connection.exec_driver_sql("BEGIN")
+        async with self._snapshot() as connection:
             window = await event_window(connection)
             if cursor is not None:
                 window.position(scope, cursor)
@@ -168,8 +178,7 @@ class EventLog:
             return window.cursor(scope, window.head if initial == "tail" else window.floor)
 
     async def read(self, scope: EventScope, cursor: str) -> EventBatch:
-        async with self.database.engine.connect() as connection:
-            await connection.exec_driver_sql("BEGIN")
+        async with self._snapshot() as connection:
             window = await event_window(connection)
             position = window.position(scope, cursor)
             query = select(tables.events).where(tables.events.c.sequence > position)

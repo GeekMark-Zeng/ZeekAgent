@@ -18,6 +18,7 @@ from zeekagent.domain.resources import (
 )
 from zeekagent.domain.serialization import content_digest, new_id, utc_now
 from zeekagent.persistence import conversation_tables as tables
+from zeekagent.persistence.history_queries import message_view
 from zeekagent.persistence.pagination import Paginator
 from zeekagent.persistence.search import match_expression, search_tokens
 from zeekagent.persistence.transactions import Database, Transaction
@@ -272,33 +273,8 @@ class HistoryService:
     ) -> SnapshotPage:
         async def reader(transaction: Transaction) -> list[dict[str, JsonValue]]:
             await self._require_session(transaction, session_id)
-            statement = (
-                select(tables.message_versions.c.snapshot_json)
-                .select_from(
-                    tables.session_messages.join(
-                        tables.messages,
-                        tables.messages.c.id == tables.session_messages.c.message_id,
-                    ).join(
-                        tables.message_versions,
-                        (tables.message_versions.c.message_id == tables.messages.c.id)
-                        & (
-                            tables.message_versions.c.version
-                            == func.coalesce(
-                                tables.session_messages.c.frozen_version, tables.messages.c.version
-                            )
-                        ),
-                    )
-                )
-                .where(tables.session_messages.c.session_id == session_id)
-            )
-            if role is not None:
-                statement = statement.where(tables.messages.c.role == role)
-            if invocation_id is not None:
-                statement = statement.where(tables.messages.c.invocation_id == invocation_id)
             values = (
-                await transaction.connection.execute(
-                    statement.order_by(tables.session_messages.c.ordinal)
-                )
+                await transaction.connection.execute(message_view(session_id, role, invocation_id))
             ).scalars()
             return [Message.model_validate(value).model_dump(mode="json") for value in values]
 

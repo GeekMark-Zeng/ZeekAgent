@@ -44,6 +44,13 @@ def validate_origin(value: str) -> str:
     return value
 
 
+class EventSettings(StrictModel):
+    batch_size: int = Field(default=128, ge=1, le=1000)
+    heartbeat_seconds: float = Field(default=15, gt=0, le=600)
+    send_timeout_seconds: float = Field(default=15, gt=0, le=600)
+    retention_check_seconds: float = Field(default=60, ge=1, le=3600)
+
+
 class AppSettings(StrictModel):
     data_dir: Path = Field(default_factory=lambda: Path.home() / ".zeek")
     host: str = "127.0.0.1"
@@ -54,6 +61,7 @@ class AppSettings(StrictModel):
     limits: Limits = Field(default_factory=Limits)
     search: SearchSettings = Field(default_factory=SearchSettings)
     memory: MemorySettings = Field(default_factory=MemorySettings)
+    events: EventSettings = Field(default_factory=EventSettings)
 
     @field_validator("host")
     @classmethod

@@ -1826,7 +1826,7 @@ Returns one consistent business read snapshot and an event cursor. Oversized col
 
 `GET /api/v1/events` — Subscribe to durable SSE events
 
-At most one of session_id and run_id may be supplied. With neither, subscribe to all local-service events. after and Last-Event-ID must agree if both supplied. An expired or mismatched-epoch cursor returns 410 before stream headers. After headers, transport failure closes the stream; reconnect using the last cursor. The wire is SSE text, one ServerEvent JSON object per data field.
+At most one of session_id and run_id may be supplied. With neither, subscribe to all local-service events. A nonempty Last-Event-ID takes precedence over after; an invalid selected cursor is rejected without fallback. Without a cursor, run subscriptions replay retained events; service and session subscriptions start at the current position. For service and session scope, establish the event stream before loading resources and history. An expired or mismatched-epoch cursor returns 410 before stream headers. After headers, transport failure closes the stream; reconnect using the last cursor. The wire is SSE text, one ServerEvent JSON object per data field.
 
 **参数**
 

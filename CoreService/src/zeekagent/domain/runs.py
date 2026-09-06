@@ -6,6 +6,7 @@ from pydantic import Field, JsonValue, model_validator
 
 from zeekagent.domain.models import PositiveInt, StrictModel
 from zeekagent.domain.resources import (
+    Message,
     NonemptyString,
     Page,
     Resource,
@@ -152,3 +153,14 @@ class RunConfiguration(StrictModel):
 
 class RunPage(Page[Run]):
     pass
+
+
+class RunSnapshot(StrictModel):
+    snapshot_version: PositiveInt
+    snapshot_cursor: str
+    run: Run
+    messages: list[Message]
+    approvals: list[dict[str, JsonValue]] = Field(default_factory=list)
+    invocations: list[dict[str, JsonValue]] = Field(default_factory=list)
+    checkpoint_sync: Literal["unverified", "confirmed", "mismatch"]
+    page_links: dict[str, str] = Field(default_factory=dict)

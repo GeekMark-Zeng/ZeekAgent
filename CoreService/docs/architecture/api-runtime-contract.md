@@ -196,7 +196,7 @@ sequence 为应用事件表全局提交顺序，允许过滤后不连续；时�
 
 客户端首先按event_id或sequence去重；消息增量再按 `(message_id,attempt_id,block_id,delta_index)` 去重。attempt变化必须创建独立输出尝试，不能把失败前缀和新尝试拼成一个回答；最终消息标明有效attempt，失败输出保留审计状态。重放迟到事件不会重复累计token或重复执行工具。
 
-重连使用 `Last-Event-ID`，首次可用 `after`；两者同时存在且不同返回400。保留窗口内提供至少一次补发；不承诺网络端到端exactly-once。SSE默认保留7天，慢消费者通过断流重连续订，不能无限占内存或阻塞Run。
+重连使用 `Last-Event-ID`，首次可用 `after`。D37 已确认非空请求头优先，空/缺省头才使用 `after`；两值不同不构成错误，选中游标无效仍报错且不回退。此规则兼容原生 EventSource 保留 URL 并更新重连头的行为。D36 已确认：无游标时 Run 回放仍保留的全部事件，服务/会话从当前时刻开始；后两者应先建立事件流再读取业务资源。保留窗口内提供至少一次补发；不承诺网络端到端exactly-once。SSE默认保留7天，慢消费者通过断流重连续订，不能无限占内存或阻塞Run。
 
 `GET /runs/{id}/snapshot` 在同一数据库读快照中取得Run、消息状态、审批、调用及业务游标，返回 `{snapshot_version,snapshot_cursor,run,messages,approvals,invocations,checkpoint_sync}`；大型数组只返回固定快照分页引用。客户端加载快照后仅消费cursor之后事件，避免快照／订阅空隙。
 

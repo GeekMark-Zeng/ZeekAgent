@@ -1,7 +1,8 @@
 """FastAPI application factory and process-owned resource lifecycle."""
 
+import asyncio
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -11,16 +12,21 @@ from starlette.exceptions import HTTPException
 from zeekagent import __version__
 from zeekagent.api.conversations import router as conversations_router
 from zeekagent.api.credentials import router as credentials_router
+from zeekagent.api.events import router as events_router
 from zeekagent.api.middleware import (
     JSONBodyMiddleware,
     LocalAccessMiddleware,
     apply_transport_headers,
 )
+from zeekagent.api.runs import router as runs_router
 from zeekagent.application.credentials import CredentialService
+from zeekagent.application.maintenance import retain_events
+from zeekagent.application.runs import RunService
 from zeekagent.config import AppSettings
 from zeekagent.domain.errors import ErrorCode, ErrorResponse, ServiceError
 from zeekagent.domain.models import Capabilities, Diagnostic, Health
 from zeekagent.persistence.connections import Connections
+from zeekagent.persistence.event_log import EventLog
 
 
 def create_app(settings: AppSettings | None = None) -> FastAPI:
@@ -30,11 +36,19 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         await connections.open()
+        maintenance: asyncio.Task[None] | None = None
         try:
             assert connections.business is not None
             app.state.credentials = CredentialService(connections.business)
+            app.state.runs = RunService(connections.business, settings)
+            app.state.events = EventLog(connections.business, batch_size=settings.events.batch_size)
+            maintenance = asyncio.create_task(retain_events(app.state.events, settings))
             yield
         finally:
+            if maintenance is not None:
+                maintenance.cancel()
+                with suppress(asyncio.CancelledError):
+                    await maintenance
             await connections.close()
 
     app = FastAPI(
@@ -55,6 +69,8 @@ def create_app(settings: AppSettings | None = None) -> FastAPI:
     app.add_middleware(LocalAccessMiddleware, settings=settings)
     app.include_router(conversations_router)
     app.include_router(credentials_router)
+    app.include_router(events_router)
+    app.include_router(runs_router)
 
     @app.exception_handler(ServiceError)
     async def service_error(request: Request, exc: ServiceError) -> JSONResponse:

@@ -39,6 +39,10 @@ uv run --locked python -m zeekagent --host 127.0.0.1 --port 8765
 | `GET /api/v1/sessions/{id}/messages`、`GET /api/v1/messages/{id}` | 原始消息历史及单条读回 |
 | `GET /api/v1/sessions/{id}/turns`、`GET /api/v1/turns/{id}` | 轮次历史及单条读回 |
 | `GET /api/v1/messages/search` | 中文/英文关键词检索及范围过滤 |
+| `/api/v1/credentials`、`/api/v1/credentials/{id}` | 凭据创建、元数据读回与撤销 |
+| `GET /api/v1/runs/{id}`、`GET /api/v1/turns/{id}/runs` | 持久 Run 与轮次运行历史 |
+| `GET /api/v1/runs/{id}/snapshot` | 一致业务快照、固定消息分页与续订游标 |
+| `GET /api/v1/events` | 服务、会话或 Run 事件流与断线补发 |
 | `GET /openapi.json` | 根据当前实现生成的 OpenAPI，区别于 docs 下完整设计规范 |
 | `GET /readyz` | 运维就绪检查；依赖不可用时返回 503 |
 
@@ -50,6 +54,8 @@ curl.exe http://127.0.0.1:8765/api/v1/health
 
 创建资源需携带 `Idempotency-Key`；修改资源使用读取响应中的 `ETag` 作为 `If-Match`。缺少版本返回 428，旧版本返回 412。会话 PATCH 中省略字段表示保持原值，`model_ref: null` 可明确清空，其他非 nullable 字段不能传 null。
 
-服务使用单 Uvicorn worker、数据目录实例锁、独立业务/框架连接和 SQLite WAL。启动时自动执行包内应用迁移；升级现有数据库前生成一致备份，备份位于数据目录的 `backups/`。当前尚未接入运行队列、SSE 订阅或工具执行；能力接口的执行后端与工作流节点数组保持为空。轮次/消息写入方法已供运行层使用，HTTP 发起任务入口在后续步骤开放。
+服务使用单 Uvicorn worker、数据目录实例锁、独立业务/框架连接和 SQLite WAL。启动时自动执行包内应用迁移；升级现有数据库前生成一致备份，备份位于数据目录的 `backups/`。运行队列和输入控制已有持久业务层，实际模型/工具执行器及 HTTP 发起任务入口继续接入；执行后端与工作流节点数组据实保持为空。
+
+SSE 无游标首次订阅时，Run 回放仍保留的事件，服务/会话从当前时刻开始；后两者先建立流再读取业务资源。重连优先使用非空 `Last-Event-ID`，否则使用 `after`，选中的游标无效时不回退。过期返回 410 和恢复地址，慢客户端超时断开后可补发。凭据只支持系统钥匙环支撑的密文或环境变量引用，不提供主口令和明文备选。
 
 验证命令应按当前改动范围选择；跨平台分发、真实 Provider/MCP 联调及服务功能验收分别记录。仓库提交从 ZeekAgent 根目录执行，提交路径限定为 `CoreService`。

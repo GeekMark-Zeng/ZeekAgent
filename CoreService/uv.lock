@@ -2172,6 +2172,7 @@ source = { editable = "." }
 dependencies = [
     { name = "aiosqlite" },
     { name = "alembic" },
+    { name = "anyio" },
     { name = "cryptography" },
     { name = "fastapi" },
     { name = "fastmcp" },
@@ -2213,6 +2214,7 @@ dev = [
 requires-dist = [
     { name = "aiosqlite", specifier = ">=0.20,<1" },
     { name = "alembic", specifier = ">=1.16,<2" },
+    { name = "anyio", specifier = ">=4,<6" },
     { name = "cryptography", specifier = ">=45" },
     { name = "fastapi", specifier = "==0.141.1" },
     { name = "fastmcp", specifier = ">=4.0.3,<5" },
