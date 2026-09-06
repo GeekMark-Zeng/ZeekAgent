@@ -86,6 +86,7 @@
 | `/runs/{id}/processes`、`/processes/{id}` | GET | 受控Shell进程列表与状态、退出码、超时、输出产物和所属Run／代次 |
 | `/processes/{id}/stop` | POST | `expected_version,expected_generation,reason`；返回202并停止进程树，不支持交互式终端输入 |
 | `/runs/{id}/snapshot`、`/events` | GET | 原子业务快照与SSE；`session_id,run_id,after`过滤，见第5节 |
+| `/runs/{id}/questions`、`/runs/{id}/inputs` | GET | D38：持久问题与输入状态的只读分页；不依赖事件保留期 |
 | `/approvals`、`/approvals/{id}` | GET | `status,operation_id,request_version,action_digest,scope_options,expires_at` |
 | `/approvals/{id}/decisions` | POST | `decision,expected_version,action_digest,edited_args,grant_scope`；详见第6节 |
 | `/grants`、`/grants/{id}` | GET、DELETE | 授权范围、指纹、有效期、来源与撤销；高危逐次批准不生成Grant |
@@ -198,7 +199,9 @@ sequence 为应用事件表全局提交顺序，允许过滤后不连续；时�
 
 重连使用 `Last-Event-ID`，首次可用 `after`。D37 已确认非空请求头优先，空/缺省头才使用 `after`；两值不同不构成错误，选中游标无效仍报错且不回退。此规则兼容原生 EventSource 保留 URL 并更新重连头的行为。D36 已确认：无游标时 Run 回放仍保留的全部事件，服务/会话从当前时刻开始；后两者应先建立事件流再读取业务资源。保留窗口内提供至少一次补发；不承诺网络端到端exactly-once。SSE默认保留7天，慢消费者通过断流重连续订，不能无限占内存或阻塞Run。
 
-`GET /runs/{id}/snapshot` 在同一数据库读快照中取得Run、消息状态、审批、调用及业务游标，返回 `{snapshot_version,snapshot_cursor,run,messages,approvals,invocations,checkpoint_sync}`；大型数组只返回固定快照分页引用。客户端加载快照后仅消费cursor之后事件，避免快照／订阅空隙。
+`GET /runs/{id}/snapshot` 在同一数据库读快照中取得Run、会话原始消息视图、审批、调用、问题、输入及业务游标，返回 `{snapshot_version,snapshot_cursor,run,messages,approvals,invocations,questions,inputs,checkpoint_sync,page_links}`；大型数组只返回首批及固定快照分页引用。客户端加载快照后仅消费cursor之后事件，避免快照／订阅空隙。
+
+D38 已确认：`RunQuestion` 保存 `id,version,created_at,updated_at,run_id,generation,status,prompt,input_schema,reason,input_id`。状态为 `pending/answer_received/answered/superseded/cancelled`；`answer_received` 表示答案已接受、尚未在执行边界应用。`RunInput` 保留全部状态及原始输入，SSE 清理不会删除它们。`GET /runs/{id}/questions` 与 `GET /runs/{id}/inputs` 支持现有分页参数，快照 `page_links` 直接引用捕获时的固定视图。
 
 过期游标在发送SSE头之前返回 `410 event_cursor_expired`，附 `snapshot_url,earliest_cursor`；不得静默从最新开始。数据库恢复／重建导致游标不属于当前event epoch同样返回410。分页快照引用过期也返回410。框架checkpoint只能作为最近核对引用附带，不宣称与业务快照跨连接原子一致。
 

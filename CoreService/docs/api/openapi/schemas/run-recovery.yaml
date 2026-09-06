@@ -1,0 +1,87 @@
+RunQuestion:
+  type: object
+  properties:
+    id:
+      type: string
+      description: Opaque resource identifier.
+      minLength: 1
+    version:
+      type: integer
+      minimum: 1
+    created_at:
+      type: string
+      format: date-time
+    updated_at:
+      type: string
+      format: date-time
+    run_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    generation:
+      type: integer
+      minimum: 1
+    status:
+      type: string
+      enum:
+      - pending
+      - answer_received
+      - answered
+      - superseded
+      - cancelled
+    prompt:
+      type: string
+    input_schema:
+      $ref: ../openapi.yaml#/components/schemas/JsonSchemaDocument
+    reason:
+      type: string
+    input_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+  additionalProperties: true
+  required:
+  - id
+  - version
+  - created_at
+  - updated_at
+  - run_id
+  - generation
+  - status
+  - prompt
+  - input_schema
+  - reason
+RunQuestionPage:
+  type: object
+  properties:
+    items:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/RunQuestion
+    next_cursor:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Cursor
+      - type: 'null'
+    snapshot_cursor:
+      $ref: ../openapi.yaml#/components/schemas/Cursor
+  required:
+  - items
+  - next_cursor
+  - snapshot_cursor
+  additionalProperties: true
+RunInputPage:
+  type: object
+  properties:
+    items:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/RunInput
+    next_cursor:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Cursor
+      - type: 'null'
+    snapshot_cursor:
+      $ref: ../openapi.yaml#/components/schemas/Cursor
+  required:
+  - items
+  - next_cursor
+  - snapshot_cursor
+  additionalProperties: true

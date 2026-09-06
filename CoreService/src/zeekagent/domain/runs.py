@@ -155,11 +155,31 @@ class RunPage(Page[Run]):
     pass
 
 
+class RunQuestion(Resource):
+    run_id: NonemptyString
+    generation: PositiveInt
+    status: Literal["pending", "answer_received", "answered", "superseded", "cancelled"]
+    prompt: str
+    input_schema: dict[str, JsonValue]
+    reason: str
+    input_id: NonemptyString | None = None
+
+
+class RunQuestionPage(Page[RunQuestion]):
+    pass
+
+
+class RunInputPage(Page[RunInput]):
+    pass
+
+
 class RunSnapshot(StrictModel):
     snapshot_version: PositiveInt
     snapshot_cursor: str
     run: Run
     messages: list[Message]
+    questions: list[RunQuestion]
+    inputs: list[RunInput]
     approvals: list[dict[str, JsonValue]] = Field(default_factory=list)
     invocations: list[dict[str, JsonValue]] = Field(default_factory=list)
     checkpoint_sync: Literal["unverified", "confirmed", "mismatch"]

@@ -2,9 +2,10 @@
 
 from pydantic import JsonValue
 
+from zeekagent.application.run_collections import collection_query, read_run_collection
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.resources import Message
-from zeekagent.domain.runs import RunSnapshot
+from zeekagent.domain.runs import RunInput, RunQuestion, RunSnapshot
 from zeekagent.persistence.event_log import EventScope, event_window
 from zeekagent.persistence.history_queries import message_view
 from zeekagent.persistence.pagination import Paginator
@@ -43,18 +44,43 @@ class RunSnapshotService:
                 messages,
                 limit=self.page_size,
             )
+
+            async def questions(reader: Transaction) -> list[dict[str, JsonValue]]:
+                return await read_run_collection(reader, run_id, "questions")
+
+            async def inputs(reader: Transaction) -> list[dict[str, JsonValue]]:
+                return await read_run_collection(reader, run_id, "inputs")
+
+            question_page = await self.paginator.page_in_transaction(
+                transaction,
+                collection_query(run_id, "questions"),
+                questions,
+                limit=self.page_size,
+            )
+            input_page = await self.paginator.page_in_transaction(
+                transaction,
+                collection_query(run_id, "inputs"),
+                inputs,
+                limit=self.page_size,
+            )
+            links = {}
+            for collection, captured in (("questions", question_page), ("inputs", input_page)):
+                if captured.next_cursor is not None:
+                    links[collection] = (
+                        f"/api/v1/runs/{run_id}/{collection}?cursor={captured.next_cursor}"
+                    )
+            if page.next_cursor is not None:
+                links["messages"] = (
+                    f"/api/v1/sessions/{run.session_id}/messages?cursor={page.next_cursor}"
+                )
             window = await event_window(transaction.connection)
             return RunSnapshot(
                 snapshot_version=max(1, window.head),
                 snapshot_cursor=window.cursor(EventScope(run_id=run.id), window.head),
                 run=run,
                 messages=[Message.model_validate(item) for item in page.items],
+                questions=[RunQuestion.model_validate(item) for item in question_page.items],
+                inputs=[RunInput.model_validate(item) for item in input_page.items],
                 checkpoint_sync=run.checkpoint_sync,
-                page_links={
-                    "messages": (
-                        f"/api/v1/sessions/{run.session_id}/messages?cursor={page.next_cursor}"
-                    )
-                }
-                if page.next_cursor is not None
-                else {},
+                page_links=links,
             )

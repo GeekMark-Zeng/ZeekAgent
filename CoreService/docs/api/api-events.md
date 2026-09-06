@@ -76,6 +76,8 @@ D36 已确认：首次未提供任何游标时，Run 订阅回放该 Run 仍保�
 
 已有 Run 的快照来自 `GET /api/v1/runs/{run_id}/snapshot`。服务/会话级订阅过期时，重新建立该范围的实时订阅，再读取相应资源列表及当前活跃 Run 快照；错误中的快照链接说明需恢复的范围。快照分页链接与游标绑定同一读视图。
 
+D38 已确认：Run 快照还包含 `questions` 与 `inputs`。问题保留提示、输入 schema、代次和状态；输入保留原文及 pending/applied/rejected/superseded 状态。两者不随 SSE 过期删除，大集合通过 `/runs/{id}/questions`、`/runs/{id}/inputs` 的固定分页读回，回答不依赖重新收到旧的 input.request 事件。
+
 心跳采用 SSE 注释帧，不消耗业务 sequence。慢消费者达到队列上限时断开后补发，不能令 Agent 执行被一个慢客户端无限阻塞。SSE 响应头发送后，不能再把 HTTP 410/500 塞入正文冒充普通响应。
 
 ## 去重、尝试与代次

@@ -5,7 +5,7 @@
 > 接口规范版本：1.0.0-rc.1；日期：2026-09-06。状态：设计文档，尚无已实现服务可供调用。  
 > 本文依据已确认的 D01–D35 和运行/存储契约展开；不代表业务实现或端到端验收已完成。
 
-本规范定义 **141 个操作、105 个路径、271 个数据模型**。OpenAPI 采用 3.1.0，以便使用 JSON Schema 2020-12 的联合类型和条件约束，并兼顾工具兼容性。
+本规范定义 **143 个操作、106 个路径、274 个数据模型**。OpenAPI 采用 3.1.0，以便使用 JSON Schema 2020-12 的联合类型和条件约束，并兼顾工具兼容性。
 
 - [OpenAPI 主入口](openapi/openapi.yaml)：可维护的 YAML，引用按模块拆分的路径与模型。
 - [OpenAPI 单文件](openapi/openapi.json)：所有规范引用已内聚，可直接导入支持 OpenAPI 3.1 的工具。
@@ -1067,6 +1067,36 @@ Creates a new run linked to retry_of_run_id. Requires the referenced run to be t
 | 500 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID` |
 | 503 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID`, `Retry-After` |
 
+### `listRunQuestions`
+
+`GET /api/v1/runs/{run_id}/questions` — 读取持久问题及状态（D38）
+
+返回所有问题状态，包括 pending、answer_received、answered、superseded、cancelled。事件过期不影响读取；answer_received 表示答案已接受，尚未在执行边界应用。
+
+| 参数 | 位置 | 必填 | 说明 |
+|---|---|---|---|
+| `run_id` | path | 是 | 所属 Run |
+| `limit` | query | 否 | 1–200，默认 50；固定视图后沿用首批页大小 |
+| `cursor` | query | 否 | 下一页游标 |
+| `snapshot_cursor` | query | 否 | 已捕获列表快照 |
+
+200 返回 [RunQuestionPage](api-models.md#runquestionpage)。Run 不存在返回 404；过滤范围不符返回 400；列表快照过期返回 410。RunSnapshot 的 questions 续页链接绑定捕获时的视图，不能改为实时查询后拼接。
+
+### `listRunInputs`
+
+`GET /api/v1/runs/{run_id}/inputs` — 读取已接受输入及应用状态（D38）
+
+返回 pending、applied、rejected、superseded 的完整 RunInput；只读查询不再次应用输入。原 POST 提交行为保持不变。
+
+| 参数 | 位置 | 必填 | 说明 |
+|---|---|---|---|
+| `run_id` | path | 是 | 所属 Run |
+| `limit` | query | 否 | 1–200，默认 50；固定视图后沿用首批页大小 |
+| `cursor` | query | 否 | 下一页游标 |
+| `snapshot_cursor` | query | 否 | 已捕获列表快照 |
+
+200 返回 [RunInputPage](api-models.md#runinputpage)。Run 不存在返回 404；过滤范围不符返回 400；列表快照过期返回 410。RunSnapshot 的 inputs 首批、续页与业务事件游标属于同一视图。
+
 ### `getRun`
 
 `GET /api/v1/runs/{run_id}` — Read a run
@@ -1799,7 +1829,7 @@ Stops the verified executor identity, not an unverified reused PID. expected_gen
 
 `GET /api/v1/runs/{run_id}/snapshot` — Read an atomic business snapshot
 
-Returns one consistent business read snapshot and an event cursor. Oversized collections have snapshot-bound page links. Checkpoint state is separately confirmed, not part of the same database transaction.
+Returns one consistent business read snapshot, including durable questions and accepted inputs, and an event cursor. Oversized collections have snapshot-bound page links. Checkpoint state is separately confirmed, not part of the same database transaction.
 
 **参数**
 
@@ -4923,4 +4953,3 @@ Read background job status and result.
 | 429 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID`, `Retry-After` |
 | 500 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID` |
 | 503 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID`, `Retry-After` |
-

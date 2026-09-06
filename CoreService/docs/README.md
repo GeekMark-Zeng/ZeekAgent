@@ -62,8 +62,8 @@ CoreService/docs/
 
 | 文档 | 内容与用途 |
 |---|---|
-| [完整 API 参考](api/api-reference.md) | 141 个操作、105 条路径的请求、响应、参数、错误与调用规则 |
-| [API 数据模型](api/api-models.md) | 271 个模型的字段、联合类型、条件约束与示例 |
+| [完整 API 参考](api/api-reference.md) | 143 个操作、106 条路径的请求、响应、参数、错误与调用规则 |
+| [API 数据模型](api/api-models.md) | 274 个模型的字段、联合类型、条件约束与示例 |
 | [SSE 事件参考](api/api-events.md) | 事件格式、载荷、关联字段、订阅与断线重连行为 |
 | [OpenAPI 使用说明](api/openapi/README.md) | 模块化规范与单文件规范的使用、维护和校验方式 |
 | [OpenAPI YAML 主入口](api/openapi/openapi.yaml) | OpenAPI 3.1.0 / API 1.0.0-rc.1 的模块化源规范，依赖同目录下的 `paths/` 与 `schemas/` |

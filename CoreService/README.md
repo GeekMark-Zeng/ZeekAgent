@@ -42,6 +42,7 @@ uv run --locked python -m zeekagent --host 127.0.0.1 --port 8765
 | `/api/v1/credentials`、`/api/v1/credentials/{id}` | 凭据创建、元数据读回与撤销 |
 | `GET /api/v1/runs/{id}`、`GET /api/v1/turns/{id}/runs` | 持久 Run 与轮次运行历史 |
 | `GET /api/v1/runs/{id}/snapshot` | 一致业务快照、固定消息分页与续订游标 |
+| `GET /api/v1/runs/{id}/questions`、`GET /api/v1/runs/{id}/inputs` | 持久问题、答案和引导状态的固定分页 |
 | `GET /api/v1/events` | 服务、会话或 Run 事件流与断线补发 |
 | `GET /openapi.json` | 根据当前实现生成的 OpenAPI，区别于 docs 下完整设计规范 |
 | `GET /readyz` | 运维就绪检查；依赖不可用时返回 503 |

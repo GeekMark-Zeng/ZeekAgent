@@ -542,6 +542,14 @@ RunSnapshot:
       additionalProperties:
         type: string
         format: uri-reference
+    questions:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/RunQuestion
+    inputs:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/RunInput
   required:
   - snapshot_version
   - snapshot_cursor
@@ -551,6 +559,8 @@ RunSnapshot:
   - invocations
   - checkpoint_sync
   - page_links
+  - questions
+  - inputs
   additionalProperties: true
 WorkspacePage:
   type: object

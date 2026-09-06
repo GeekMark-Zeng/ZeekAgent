@@ -1211,10 +1211,45 @@ object
 | `messages` | array<[Message](api-models.md#message)> | 是 | - |  |
 | `approvals` | array<[Approval](api-models.md#approval)> | 是 | - |  |
 | `invocations` | array<[Invocation](api-models.md#invocation)> | 是 | - |  |
+| `questions` | array<[RunQuestion](api-models.md#runquestion)> | 是 | - | D38：持久问题及状态 |
+| `inputs` | array<[RunInput](api-models.md#runinput)> | 是 | - | D38：已接受输入及应用状态 |
 | `checkpoint_sync` | `unverified / confirmed / mismatch` | 是 | - |  |
 | `page_links` | object | 是 | - |  |
 
 允许额外字段
+
+### `RunQuestion`
+
+D38 的持久问题资源，不随 SSE 保留清理删除。
+
+| 字段 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| `id` | [Id](api-models.md#id) | 是 | 问题 ID，答复时作为 question_id |
+| `version` | integer，minimum=1 | 是 | 资源版本 |
+| `created_at` / `updated_at` | date-time | 是 | UTC 时间 |
+| `run_id` | [Id](api-models.md#id) | 是 | 所属 Run |
+| `generation` | integer，minimum=1 | 是 | 发起问题的目标代次 |
+| `status` | pending / answer_received / answered / superseded / cancelled | 是 | 已收到答案与已应用答案分别记录 |
+| `prompt` | string | 是 | 用户可见问题 |
+| `input_schema` | [JsonSchemaDocument](api-models.md#jsonschemadocument) | 是 | 答复 UserInput 的 schema |
+| `reason` | string | 是 | 需要输入的原因 |
+| `input_id` | [Id](api-models.md#id) / null | 否 | 已接受答案对应的 RunInput |
+
+### `RunQuestionPage`
+
+| 字段 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| `items` | array<[RunQuestion](api-models.md#runquestion)> | 是 | 固定视图的问题页 |
+| `next_cursor` | [Cursor](api-models.md#cursor) / null | 是 | 续页游标 |
+| `snapshot_cursor` | [Cursor](api-models.md#cursor) | 是 | 列表快照身份 |
+
+### `RunInputPage`
+
+| 字段 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| `items` | array<[RunInput](api-models.md#runinput)> | 是 | 包括所有输入状态的固定视图 |
+| `next_cursor` | [Cursor](api-models.md#cursor) / null | 是 | 续页游标 |
+| `snapshot_cursor` | [Cursor](api-models.md#cursor) | 是 | 列表快照身份 |
 
 ### `WorkspacePage`
 

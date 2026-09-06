@@ -103,3 +103,13 @@
 - 验证：新增 15 项 HTTP/SSE/快照场景；修复后按失败项复测。因本批涉及 lifespan、取消、共享历史读取及分页，提交前运行一次完整套件，123 项通过，无连接回收警告；ruff/mypy、设计两种 OpenAPI 与运行时规范校验通过。当前实际提供 22 个操作、17 条路径。
 - 限制：Run 主动发起与实际模型/工具执行继续接入；问题/输入恢复扩展 D38 已获确认，将在下一独立变更加入快照和只读分页。审批与调用快照随其真实业务写入模块接入，不宣称本批已实现这些执行能力。
 - 提交标题：`feat(core): expose reconnectable event streams and run snapshots`。
+
+## 2026-09-06 · I05d 问题与输入恢复
+
+- I05c 提交：`5f897c5`。
+- 用户确认 D38，补充 RunQuestion、RunQuestionPage、RunInputPage；RunSnapshot 包含持久问题和完整输入状态，增加两个只读分页操作。它们不依赖 SSE 保留期。
+- 明确区分问题 pending、answer_received、answered、superseded、cancelled；输入继续使用原有状态，读回不会再次应用。快照首批与 questions/inputs/message 续页、业务事件游标在同一事务视图捕获。
+- 完整设计升级至 `1.0.0-rc.2`：143 个操作、106 条路径、274 个模型。更新模块化 YAML、分发 JSON、字段文档、接口参考、架构决定和总索引；保持既有 122 项需求 ID。
+- 验证：新增 5 项恢复场景及受影响的 2 项快照场景，共 7 项通过；ruff/mypy 通过。两种设计规范完全一致，OpenAPI 标准、274 个 schema 和 3 个受影响示例校验通过。运行时规范验证通过，实际提供 24 个操作、19 条路径。
+- 本次只运行输入恢复与快照集合，没有重复 I05c 已通过的完整套件。下一步继续 Provider、模型默认值和实际图执行；Q39 已提出，尚未将建议当作已确认选择。
+- 提交标题：`feat(core): recover durable run questions and inputs from snapshots`。
