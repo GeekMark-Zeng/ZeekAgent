@@ -207,6 +207,17 @@ manifest 草案字段：`schema_version,name,version,description,components,requ
 
 ## 9. 工作流文档模型与节点契约
 
+D48–D53 已确认，以下实施 profile 替代本节早期“建议子集”的未定表述：
+
+- 条件只注册 python-jsonlogic 原生 var、==、!=、>、>=、<、<=、if。if 条件及最终结果严格为 boolean；比较使用已知标量类型，拒绝布尔/数字混用、集合比较和隐式格式转换。变量仅可使用 input/state 下的静态 RFC 6901 路径，不开放 URI 编码、@scope、负数/非规范数组索引或动态 var。
+- 节点增加可选 join=all/any，多前向前驱时必填；循环登记回边不计为前向前驱。移除登记回边后必须无环，每条回边必须闭合从其 entry 到来源节点的前向路径。
+- 文档增加 initial_state，默认空对象；必须通过 state_schema，不填充 schema.default。
+- State 全 Run 保留。replace 使用原生单值通道，每个 super-step 只允许一个写入；merge_disjoint 按字段对象的一级键合并，unique_by_id 按指定稳定 ID 累计并排序。同键/ID 的重复值按规范 JSON 比对，相同幂等、不同冲突，不按到达顺序覆盖。
+- state_writes 是递归字段映射树；叶子必须为 from 或 value Binding，普通字面对象放 value 中转义；不能写宿主管理的循环计数器。
+- Schema profile 支持 type（含可空列表）、properties、required、additionalProperties、items、minItems/maxItems/uniqueItems、minLength/maxLength、minimum/maximum/exclusiveMinimum/exclusiveMaximum、enum、const、$defs 和非递归本地 $ref。title/description/default/examples 是注释；$schema 仅接受 Draft2020-12。其余关键词明确拒绝；$ref 不能附加约束兄弟字段进行隐含组合推导。引用展开有深度/数量限额，不读取远程或文件引用。
+
+这些静态检查不代替跨节点绑定类型证明、资源解析、互斥分支汇合证明及真实执行编译；尚未完成的校验不得通过占位执行器标成可执行版本。
+
 顶层字段为 `schema_version,id,version,input_schema,output_schema,$defs,state_schema,reducers,nodes,edges,loops,entry,output_bindings`。保存为不可变 ResourceVersion；修改生成新 digest，Run 固定该版本及全部子图/资源 digest。D29 明确 V1 仅支持以下五种节点类型，原蓝图 code 节点保留为 V2。
 
 JSON Schema 建议使用 Draft 2020-12 的受限子集：object/array/string/number/integer/boolean/null、required、properties、additionalProperties、enum、边界及本地 `$ref`。禁止远程 `$ref`；每个节点 schema 解析时共享本文档 `$defs`。不声称 JSON Schema 能静态证明任意代码或模型输出。

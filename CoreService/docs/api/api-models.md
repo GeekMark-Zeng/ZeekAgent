@@ -2652,6 +2652,8 @@ D43：test_kind=embedding 时禁止 model_ref，使用 Provider 的 embedding_pr
 
 ### `AgentNode`
 
+D49：可选 join=`all/any`，存在多个前向前驱时必须显式指定，登记的循环回边另行处理。
+
 | 字段 | 类型 | 必填 | 默认值 | 说明 |
 |---|---|---|---|---|
 | `type` | `"agent"` | 是 | - |  |
@@ -2670,6 +2672,8 @@ D43：test_kind=embedding 时禁止 model_ref，使用 Provider 的 embedding_pr
 拒绝未声明字段
 
 ### `BranchNode`
+
+D49：可选 join=`all/any`，存在多个前向前驱时必须显式指定，登记的循环回边另行处理。
 
 | 字段 | 类型 | 必填 | 默认值 | 说明 |
 |---|---|---|---|---|
@@ -2695,6 +2699,8 @@ D43：test_kind=embedding 时禁止 model_ref，使用 Provider 的 embedding_pr
 
 ### `ApprovalNode`
 
+D49：可选 join=`all/any`，存在多个前向前驱时必须显式指定，登记的循环回边另行处理。
+
 | 字段 | 类型 | 必填 | 默认值 | 说明 |
 |---|---|---|---|---|
 | `type` | `"approval"` | 是 | - |  |
@@ -2713,6 +2719,8 @@ D43：test_kind=embedding 时禁止 model_ref，使用 Provider 的 embedding_pr
 
 ### `McpToolNode`
 
+D49：可选 join=`all/any`，存在多个前向前驱时必须显式指定，登记的循环回边另行处理。
+
 | 字段 | 类型 | 必填 | 默认值 | 说明 |
 |---|---|---|---|---|
 | `type` | `"mcp_tool"` | 是 | - |  |
@@ -2729,6 +2737,8 @@ D43：test_kind=embedding 时禁止 model_ref，使用 Provider 的 embedding_pr
 拒绝未声明字段
 
 ### `SubgraphNode`
+
+D49：可选 join=`all/any`，存在多个前向前驱时必须显式指定，登记的循环回边另行处理。
 
 | 字段 | 类型 | 必填 | 默认值 | 说明 |
 |---|---|---|---|---|
@@ -2782,6 +2792,8 @@ D43：test_kind=embedding 时禁止 model_ref，使用 Provider 的 embedding_pr
 拒绝未声明字段
 
 ### `WorkflowDocument`
+
+D50：可选 initial_state 为 JSON 对象，默认 `{}`；必须满足 state_schema，不填充 schema.default。
 
 | 字段 | 类型 | 必填 | 默认值 | 说明 |
 |---|---|---|---|---|

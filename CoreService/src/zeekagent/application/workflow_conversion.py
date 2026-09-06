@@ -10,6 +10,7 @@ from jsonschema import Draft202012Validator, SchemaError
 from pydantic import ValidationError
 from yaml.events import AliasEvent, CollectionEndEvent, CollectionStartEvent, ScalarEvent
 
+from zeekagent.application.workflow_structure import check_workflow_structure
 from zeekagent.configuration.files import UniqueSafeLoader
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.models import Diagnostic
@@ -165,6 +166,7 @@ class WorkflowConversionService:
         value = document.model_dump(mode="json", by_alias=True, exclude_unset=True)
         check_tree_budget(value, self.max_depth, self.max_items)
         check_schema_syntax(document)
+        check_workflow_structure(document, self.max_depth, self.max_items)
         rendered = (
             yaml.safe_dump(value, allow_unicode=True, sort_keys=False)
             if request.target == "yaml"

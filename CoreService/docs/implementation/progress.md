@@ -322,3 +322,13 @@
 - 验证：受影响记忆 API 16 项通过，覆盖列表用户/项目隔离、无效工作区及设计响应 schema；ruff/mypy 通过。改动只新增路由委托，沿用已验证服务逻辑，因此未重复完整套件。
 - D44 的语义索引、D46/D47 权限入口及 D48–D53 工作流静态语义继续按未完成清单推进，不把决策确认记作功能完成。
 - 提交标题：`feat(core): apply confirmed decisions and expose scoped memory lists`。
+
+## 2026-09-06 · I22b/I23a 已确认工作流语义
+
+- 上一提交：`06dc121`。D49/D50 的 join、initial_state 已加入模型与两种 OpenAPI，设计升级至 `1.0.0-rc.8`，操作/路径/schema 数仍为 143/106/275；运行时维持 53 操作/40 路径。
+- D53 受限 Schema profile 验证本地非递归引用、类型/界限和允许关键词，展开受预算保护，不加载远程/文件。初始 State 不依赖 schema.default；D52 写入叶子只接受 from/value，skip 的静态替代输出必须符合输出 schema。
+- D49 图结构校验多前驱 join、边和目标、循环身份/回边；移除回边后为 DAG，回边须确实闭合前向路径。尚未完成跨节点绑定类型、交叉循环与互斥汇合证明，不对外伪装完整可执行验证。
+- D48 复用 python-jsonlogic 的原生注册表、类型检查和求值；严格 boolean 条件与标量比较、拒绝布尔/数字混用，限制变量为静态 input/state 路径。未实现完整 JS 操作符或自定义解释器。
+- D51 reducer 提供确定性合并/稳定 ID 排序；replace 沿用 LangGraph 原生通道。真实 StateGraph 验证多分支数据保留和同一步多写拒绝，尚未接入完整工作流编译器。
+- 验证：工作流受影响集合累计 64 项通过（55 项条件/结构/转换、8 项 reducer、1 项新增回边检查），ruff/格式/mypy 与 OpenAPI 校验通过。本批集中于工作流模块且未修改共享 lifespan/数据库，未重复完整套件；上轮完整回归为 383 项。
+- 清单勾选 I22b/I23a，完整 I22–I24 仍未完成。提交标题：`feat(core): enforce confirmed workflow state and condition rules`。

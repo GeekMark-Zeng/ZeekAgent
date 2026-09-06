@@ -72,6 +72,12 @@ AgentNode:
         type: string
     prompt:
       type: string
+    join:
+      type: string
+      enum:
+      - all
+      - any
+      description: Required for multiple forward predecessors. Declared loop back edges are handled separately.
   required:
   - type
   - input_schema
@@ -121,6 +127,12 @@ BranchNode:
     default_to:
       type: string
       minLength: 1
+    join:
+      type: string
+      enum:
+      - all
+      - any
+      description: Required for multiple forward predecessors. Declared loop back edges are handled separately.
   required:
   - type
   - input_schema
@@ -162,6 +174,12 @@ ApprovalNode:
       - terminate
       - pause
       default: terminate
+    join:
+      type: string
+      enum:
+      - all
+      - any
+      description: Required for multiple forward predecessors. Declared loop back edges are handled separately.
   required:
   - type
   - input_schema
@@ -198,6 +216,12 @@ McpToolNode:
     tool_name:
       type: string
       minLength: 1
+    join:
+      type: string
+      enum:
+      - all
+      - any
+      description: Required for multiple forward predecessors. Declared loop back edges are handled separately.
   required:
   - type
   - input_schema
@@ -233,6 +257,12 @@ SubgraphNode:
       minLength: 1
     workflow_digest:
       $ref: ../openapi.yaml#/components/schemas/Digest
+    join:
+      type: string
+      enum:
+      - all
+      - any
+      description: Required for multiple forward predecessors. Declared loop back edges are handled separately.
   required:
   - type
   - input_schema
@@ -359,6 +389,11 @@ WorkflowDocument:
         $ref: ../openapi.yaml#/components/schemas/Binding
     display:
       $ref: ../openapi.yaml#/components/schemas/JsonObject
+    initial_state:
+      type: object
+      additionalProperties: true
+      default: {}
+      description: Explicit initial user State. Must satisfy state_schema; schema defaults are not applied.
   required:
   - schema_version
   - id

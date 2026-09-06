@@ -37,6 +37,7 @@ ErrorPolicy = Annotated[StopPolicy | SkipPolicy, Field(discriminator="mode")]
 
 
 class NodeFields(StrictModel):
+    join: Literal["all", "any"] | None = Field(default=None, json_schema_extra=_nonnullable_schema)
     input_schema: JsonObject
     bindings: dict[str, Binding]
     permission: Permission | None = Field(default=None, json_schema_extra=_nonnullable_schema)
@@ -49,7 +50,7 @@ class NodeFields(StrictModel):
     def optional_fields_are_not_null(cls, value: object) -> object:
         if isinstance(value, dict) and any(
             name in value and value[name] is None
-            for name in ("permission", "timeout_seconds", "on_error", "output_schema")
+            for name in ("permission", "timeout_seconds", "on_error", "output_schema", "join")
         ):
             raise ValueError("Optional node configuration cannot be explicitly null.")
         return value
@@ -138,6 +139,7 @@ class WorkflowDocument(StrictModel):
     input_schema: JsonObject
     output_schema: JsonObject
     state_schema: JsonObject
+    initial_state: JsonObject = Field(default_factory=dict)
     reducers: dict[str, Reducer] = Field(default_factory=dict)
     nodes: Annotated[dict[NonemptyString, WorkflowNode], Field(min_length=1)]
     edges: list[Edge]
