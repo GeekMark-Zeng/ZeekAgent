@@ -282,3 +282,14 @@
 - 验证：新增 15 项 embedding 测试，覆盖三个父聊天协议、维度参数、非法向量、未知用量、独立实时凭据、目标变更、响应限额、失败无重试和模型选择拒绝。因修改共享客户端/策略/Provider schema/lifespan，提交前完整回归一次，334 项通过，4 项已知依赖警告；ruff/格式/mypy、两种 OpenAPI 一致性与 schema 校验通过。未调用真实供应商。
 - 清单勾选 I07i，I16 的记忆事实/索引、自动提取和上下文注入继续实施。Q44 已向用户提出记忆 embedding Provider 选择规则，CRUD/关键词不依赖该答复，可继续推进。
 - 提交标题：`feat(core): execute independent native embedding probes`。
+
+## 2026-09-06 · I16a 官方 Store 记忆与关键词恢复
+
+- 上一提交：`5ac8e42`。新增 `0012_memories`，通过官方 Store 公共异步方法保存唯一事实；稳定 user_id 与用户/项目 namespace 持久化，API 时间/版本存在 value，避免原生替换写入重置创建时间。
+- 接入手动创建、读取、CAS 修改、删除和关键词搜索五个 HTTP 操作。作用域按已定规则推导，原生 Store 值、永久保留标记、来源与置信度可读回；不以自动提取开关限制手工写入。
+- 业务意图 → Store → 索引/事件/幂等完成，跨连接不持业务写锁。失败意图按同 key 重放，启动可恢复；删除先写 suppression，Store 删除失败也立即排除旧事实。先复现并修复空来源摘要误匹配无关记忆的问题。
+- FTS5 复用中英文规范化分词，仅召回 key，结果重新读取 Store 并检查 active/未完成意图/抑制。关键词投影可以重建；缺失 Store 事实不伪装成索引命中。内部冻结分页仍尊重后续显式删除。
+- Q44 语义索引 Provider 和 Q45 列表 HTTP 默认范围仍待答复，没有擅自采用默认选项。自动提取、语义索引、列表 HTTP 及上下文注入继续保留未完成，见[记忆交付边界](memories.md)。
+- 验证：新增 16 项记忆行为/故障场景，包括真实 Store 写入前后中断、重启恢复、删除失败抑制、CAS 竞态、中文检索和索引重建。因共享 lifespan 与数据库迁移，本批完整回归一次，350 项通过，4 项已知依赖警告；ruff/格式/mypy、设计一致性/275 schema、运行时 OpenAPI 校验通过。运行时为 48 操作/36 路径。
+- 清单勾选 I16a，I16 整项继续保留未完成；未进行外部 embedding 调用。
+- 提交标题：`feat(core): persist native memories with recoverable keyword indexing`。

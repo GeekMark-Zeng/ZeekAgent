@@ -17,6 +17,7 @@ from zeekagent.api.credentials import router as credentials_router
 from zeekagent.api.events import router as events_router
 from zeekagent.api.execution import router as execution_router
 from zeekagent.api.jobs import router as jobs_router
+from zeekagent.api.memories import router as memories_router
 from zeekagent.api.middleware import (
     JSONBodyMiddleware,
     LocalAccessMiddleware,
@@ -29,6 +30,7 @@ from zeekagent.application.credentials import CredentialService
 from zeekagent.application.embedding_tests import EmbeddingTests
 from zeekagent.application.jobs import JobService
 from zeekagent.application.maintenance import retain_events
+from zeekagent.application.memories import MemoryService
 from zeekagent.application.model_discovery import ModelDiscovery
 from zeekagent.application.provider_tests import ProviderTests
 from zeekagent.application.providers import ProviderService
@@ -66,6 +68,9 @@ def create_app(
         try:
             assert connections.business is not None
             app.state.artifacts = ArtifactService(connections.business, settings)
+            assert connections.store is not None
+            app.state.memories = MemoryService(connections.business, connections.store)
+            await app.state.memories.initialize()
             app.state.credentials = CredentialService(connections.business)
             app.state.providers = ProviderService(
                 connections.business, settings, app.state.credentials
@@ -179,6 +184,7 @@ def create_app(
     app.include_router(providers_router)
     app.include_router(jobs_router)
     app.include_router(artifacts_router)
+    app.include_router(memories_router)
 
     @app.exception_handler(ServiceError)
     async def service_error(request: Request, exc: ServiceError) -> JSONResponse:

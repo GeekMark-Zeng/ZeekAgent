@@ -1,0 +1,75 @@
+"""Explicit memory mutations and scoped search over the authoritative native Store."""
+
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Request, Response
+from fastapi.responses import JSONResponse
+
+from zeekagent.api.dependencies import (
+    IDEMPOTENT,
+    VERSIONED,
+    IdempotencyKey,
+    ResourceVersion,
+    mutation_response,
+)
+from zeekagent.application.memories import MemoryService
+from zeekagent.domain.memories import (
+    Memory,
+    MemoryCreate,
+    MemoryPatch,
+    MemorySearch,
+    MemorySearchResult,
+)
+
+router = APIRouter(prefix="/api/v1", tags=["Memories"])
+
+
+def memory_service(request: Request) -> MemoryService:
+    service: MemoryService = request.app.state.memories
+    return service
+
+
+Memories = Annotated[MemoryService, Depends(memory_service)]
+
+
+@router.post(
+    "/memories",
+    operation_id="createMemory",
+    response_model=Memory,
+    status_code=201,
+    openapi_extra=IDEMPOTENT,
+)
+async def create_memory(body: MemoryCreate, service: Memories, key: IdempotencyKey) -> JSONResponse:
+    return mutation_response(await service.create(body, key))
+
+
+@router.get("/memories/{memory_id}", operation_id="getMemory")
+async def get_memory(memory_id: str, service: Memories, response: Response) -> Memory:
+    memory = await service.get(memory_id)
+    response.headers["ETag"] = f'"{memory.version}"'
+    return memory
+
+
+@router.patch(
+    "/memories/{memory_id}",
+    operation_id="patchMemory",
+    response_model=Memory,
+    openapi_extra=VERSIONED,
+)
+async def patch_memory(
+    memory_id: str, body: MemoryPatch, service: Memories, version: ResourceVersion
+) -> JSONResponse:
+    return mutation_response(await service.change(memory_id, version, body))
+
+
+@router.delete(
+    "/memories/{memory_id}", operation_id="deleteMemory", status_code=204, openapi_extra=VERSIONED
+)
+async def delete_memory(memory_id: str, service: Memories, version: ResourceVersion) -> Response:
+    await service.change(memory_id, version, None)
+    return Response(status_code=204)
+
+
+@router.post("/memory-search", operation_id="searchMemories")
+async def search_memories(body: MemorySearch, service: Memories) -> MemorySearchResult:
+    return await service.search(body)

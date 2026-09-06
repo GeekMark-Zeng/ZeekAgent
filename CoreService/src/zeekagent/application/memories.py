@@ -1,0 +1,410 @@
+"""Read authoritative Store facts and coordinate explicitly requested memory mutations."""
+
+import asyncio
+
+from langgraph.store.base import BaseStore
+from pydantic import JsonValue
+from sqlalchemy import false, insert, or_, select, text
+
+from zeekagent.application.memory_journal import MemoryJournal, fingerprint, namespace
+from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.memories import (
+    Memory,
+    MemoryCreate,
+    MemoryPage,
+    MemoryPatch,
+    MemoryScope,
+    MemorySearch,
+    MemorySearchItem,
+    MemorySearchResult,
+)
+from zeekagent.domain.serialization import content_digest, new_id, utc_now
+from zeekagent.persistence.conversation_tables import sessions, workspaces
+from zeekagent.persistence.memory_tables import (
+    memory_catalog,
+    memory_mutations,
+    memory_suppressions,
+)
+from zeekagent.persistence.pagination import Paginator
+from zeekagent.persistence.search import match_expression, search_tokens
+from zeekagent.persistence.tables import service_meta
+from zeekagent.persistence.transactions import Database, MutationResult, Transaction
+
+
+class MemoryService:
+    def __init__(self, database: Database, store: BaseStore) -> None:
+        self.database = database
+        self.store = store
+        self.journal = MemoryJournal(database, store)
+        self.paginator = Paginator(database)
+        self.lock = asyncio.Lock()
+
+    async def initialize(self) -> None:
+        async with self.lock:
+            async with self.database.transaction() as transaction:
+                value = await transaction.connection.scalar(
+                    select(service_meta.c.value_json).where(service_meta.c.key == "user_id")
+                )
+                if value is None:
+                    await transaction.connection.execute(
+                        insert(service_meta).values(key="user_id", value_json=new_id("user"))
+                    )
+            await self._recover()
+
+    async def _recover(self) -> None:
+        try:
+            await self.journal.recover()
+        except ServiceError:
+            raise
+        except Exception as error:
+            raise ServiceError(
+                ErrorCode.DEPENDENCY_UNAVAILABLE, "Memory writes require Store reconciliation.", 503
+            ) from error
+
+    async def _scope(
+        self,
+        transaction: Transaction,
+        scope: MemoryScope | None,
+        workspace_id: str | None,
+        session_id: str | None = None,
+    ) -> tuple[MemoryScope, str]:
+        if session_id is not None:
+            session = (
+                (
+                    await transaction.connection.execute(
+                        select(sessions).where(sessions.c.id == session_id)
+                    )
+                )
+                .mappings()
+                .one_or_none()
+            )
+            if session is None:
+                raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Session not found.", 404)
+            if workspace_id is not None and workspace_id != session["workspace_id"]:
+                raise ServiceError(
+                    ErrorCode.INVALID_REQUEST, "The session belongs to a different workspace.", 422
+                )
+            workspace_id = session["workspace_id"]
+        if (
+            workspace_id is not None
+            and await transaction.connection.scalar(
+                select(workspaces.c.id).where(workspaces.c.id == workspace_id)
+            )
+            is None
+        ):
+            raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Workspace not found.", 404)
+        scope = scope or ("workspace" if workspace_id is not None else "user")
+        if scope == "workspace":
+            if workspace_id is None:
+                raise ServiceError(
+                    ErrorCode.INVALID_REQUEST, "Workspace scope requires a workspace.", 422
+                )
+            return scope, workspace_id
+        identifier = await transaction.connection.scalar(
+            select(service_meta.c.value_json).where(service_meta.c.key == "user_id")
+        )
+        if not isinstance(identifier, str):
+            raise ServiceError(
+                ErrorCode.DEPENDENCY_UNAVAILABLE, "The local user identity is not ready.", 503
+            )
+        return scope, identifier
+
+    async def _visible(self, identifier: str) -> Memory:
+        async with self.database.engine.connect() as connection:
+            row = (
+                (
+                    await connection.execute(
+                        select(memory_catalog).where(
+                            memory_catalog.c.id == identifier, memory_catalog.c.deleted.is_(False)
+                        )
+                    )
+                )
+                .mappings()
+                .one_or_none()
+            )
+            pending = await connection.scalar(
+                select(memory_mutations.c.mutation_kind).where(
+                    memory_mutations.c.memory_id == identifier,
+                    memory_mutations.c.status == "prepared",
+                )
+            )
+        if row is None or pending == "delete":
+            raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Memory not found.", 404)
+        if pending is not None:
+            raise ServiceError(
+                ErrorCode.DEPENDENCY_UNAVAILABLE,
+                "The memory has an unfinished Store mutation.",
+                503,
+                details={"pending_memory_mutation": True},
+            )
+        item = await self.store.aget(namespace(row["scope"], row["scope_id"]), identifier)
+        if item is None:
+            raise ServiceError(
+                ErrorCode.DEPENDENCY_UNAVAILABLE,
+                "The authoritative Store item is unavailable.",
+                503,
+            )
+        value = dict(item.value)
+        value["never_forget"] = value.pop("retain_forever", False)
+        memory = Memory.model_validate(value)
+        if (memory.id, memory.scope, memory.scope_id, memory.version) != (
+            identifier,
+            row["scope"],
+            row["scope_id"],
+            row["version"],
+        ):
+            raise ServiceError(
+                ErrorCode.DEPENDENCY_CONFLICT, "Memory identity requires Store reconciliation.", 409
+            )
+        async with self.database.engine.connect() as connection:
+            suppression = await connection.scalar(
+                select(memory_suppressions.c.id).where(
+                    memory_suppressions.c.scope == memory.scope,
+                    memory_suppressions.c.scope_id == memory.scope_id,
+                    or_(
+                        memory_suppressions.c.content_fingerprint == fingerprint(memory.content),
+                        memory_suppressions.c.source_digest == memory.source_digest
+                        if memory.source_digest is not None
+                        else false(),
+                    ),
+                )
+            )
+        if suppression is not None:
+            raise ServiceError(
+                ErrorCode.RESOURCE_NOT_FOUND, "Memory is suppressed by an explicit deletion.", 404
+            )
+        return memory
+
+    async def get(self, identifier: str) -> Memory:
+        async with self.lock:
+            return await self._visible(identifier)
+
+    async def create(self, request: MemoryCreate, key: str) -> MutationResult:
+        semantics = request.model_dump(mode="json")
+        async with self.lock:
+            await self._recover()
+            replay = await self.database.replay("POST", "/api/v1/memories", key, semantics)
+            if replay is not None:
+                return replay
+            async with self.database.transaction() as transaction:
+                scope, scope_id = await self._scope(
+                    transaction, request.scope, request.workspace_id, request.session_id
+                )
+                now = utc_now()
+                identifier = new_id("memory")
+                memory = Memory(
+                    id=identifier,
+                    created_at=now,
+                    updated_at=now,
+                    scope=scope,
+                    scope_id=scope_id,
+                    content=request.content,
+                    category=request.category,
+                    confidence=1,
+                    source_ids=[request.session_id] if request.session_id else [],
+                    source_digest=content_digest({"manual_write": new_id("source")}),
+                    never_forget=request.never_forget,
+                    status="active",
+                )
+                result = MutationResult(
+                    status_code=201,
+                    body=memory.model_dump(mode="json"),
+                    headers={
+                        "Location": f"/api/v1/memories/{identifier}",
+                        "ETag": '"1"',
+                    },
+                )
+                mutation = await self.journal.prepare(
+                    transaction,
+                    memory,
+                    semantics,
+                    result,
+                    method="POST",
+                    path="/api/v1/memories",
+                    key=key,
+                )
+            return await self._apply(mutation)
+
+    async def _apply(self, identifier: str) -> MutationResult:
+        try:
+            return await self.journal.apply(identifier)
+        except ServiceError:
+            raise
+        except Exception as error:
+            raise ServiceError(
+                ErrorCode.DEPENDENCY_UNAVAILABLE,
+                "The memory mutation is saved and awaits Store reconciliation.",
+                503,
+            ) from error
+
+    async def change(
+        self, identifier: str, version: int, request: MemoryPatch | None
+    ) -> MutationResult:
+        async with self.lock:
+            await self._recover()
+            current = await self._visible(identifier)
+            if current.version != version:
+                raise ServiceError(ErrorCode.VERSION_CONFLICT, "The memory version changed.", 412)
+            memory = current.model_copy(
+                update={
+                    **(request.model_dump(exclude_unset=True) if request is not None else {}),
+                    "version": version + 1,
+                    "updated_at": utc_now(),
+                    "source_digest": content_digest({"manual_write": new_id("source")})
+                    if request is not None
+                    else current.source_digest,
+                }
+            )
+            result = MutationResult(
+                status_code=200 if request is not None else 204,
+                body=memory.model_dump(mode="json") if request is not None else {},
+                headers={"ETag": f'"{memory.version}"'} if request is not None else {},
+            )
+            async with self.database.transaction() as transaction:
+                mutation = await self.journal.prepare(
+                    transaction,
+                    memory,
+                    request.model_dump(mode="json", exclude_unset=True)
+                    if request is not None
+                    else {},
+                    result,
+                    method="PATCH" if request is not None else "DELETE",
+                    path=f"/api/v1/memories/{identifier}",
+                    base_version=version,
+                    deleting=request is None,
+                )
+            return await self._apply(mutation)
+
+    async def search(self, request: MemorySearch) -> MemorySearchResult:
+        if request.mode == "semantic":
+            raise ServiceError(
+                ErrorCode.DEPENDENCY_UNAVAILABLE, "No semantic memory index is configured.", 503
+            )
+        try:
+            expression = match_expression(request.query)
+        except ValueError as error:
+            raise ServiceError(
+                ErrorCode.INVALID_REQUEST, "The memory query contains no searchable terms.", 422
+            ) from error
+        async with self.lock:
+            async with self.database.transaction() as transaction:
+                scope, scope_id = await self._scope(
+                    transaction, request.scope, request.workspace_id
+                )
+                candidates = (
+                    await transaction.connection.execute(
+                        text(
+                            "SELECT search.memory_id, bm25(zeek_memory_search) AS rank "
+                            "FROM zeek_memory_search AS search JOIN zeek_memory_catalog AS catalog "
+                            "ON search.memory_id = catalog.id "
+                            "WHERE zeek_memory_search MATCH :query AND catalog.scope = :scope "
+                            "AND catalog.scope_id = :scope_id AND catalog.deleted = 0 "
+                            "ORDER BY rank, search.memory_id"
+                        ),
+                        {"query": expression, "scope": scope, "scope_id": scope_id},
+                    )
+                ).all()
+            items = []
+            for identifier, score in candidates:
+                try:
+                    memory = await self._visible(identifier)
+                except ServiceError as error:
+                    if error.code == ErrorCode.RESOURCE_NOT_FOUND or error.details.get(
+                        "pending_memory_mutation"
+                    ):
+                        continue
+                    raise
+                if memory.status == "active":
+                    items.append(MemorySearchItem(memory=memory, score=-score))
+                if len(items) == request.limit:
+                    break
+            return MemorySearchResult(mode="keyword", items=items)
+
+    async def list_scope(
+        self,
+        scope: MemoryScope,
+        workspace_id: str | None,
+        *,
+        limit: int = 50,
+        cursor: str | None = None,
+        snapshot_cursor: str | None = None,
+    ) -> MemoryPage:
+        async with self.lock:
+            async with self.database.transaction() as transaction:
+                resolved_scope, scope_id = await self._scope(transaction, scope, workspace_id)
+            async with self.database.engine.connect() as connection:
+                identifiers = (
+                    (
+                        await connection.execute(
+                            select(memory_catalog.c.id)
+                            .where(
+                                memory_catalog.c.scope == resolved_scope,
+                                memory_catalog.c.scope_id == scope_id,
+                                memory_catalog.c.deleted.is_(False),
+                            )
+                            .order_by(memory_catalog.c.id)
+                        )
+                    )
+                    .scalars()
+                    .all()
+                )
+            values: list[dict[str, JsonValue]] = []
+            visible: set[str] = set()
+            for identifier in identifiers:
+                try:
+                    memory = await self._visible(identifier)
+                except ServiceError as error:
+                    if error.code == ErrorCode.RESOURCE_NOT_FOUND or error.details.get(
+                        "pending_memory_mutation"
+                    ):
+                        continue
+                    raise
+                visible.add(identifier)
+                values.append(memory.model_dump(mode="json"))
+
+            async def read(transaction: Transaction) -> list[dict[str, JsonValue]]:
+                return values
+
+            page = await self.paginator.page(
+                {"resource": "memories", "scope": scope, "scope_id": scope_id},
+                read,
+                limit=limit,
+                cursor=cursor,
+                snapshot_cursor=snapshot_cursor,
+            )
+            # Explicit deletion applies even to a previously frozen management page.
+            page.items = [item for item in page.items if item.get("id") in visible]
+            return MemoryPage.model_validate(page.model_dump())
+
+    async def rebuild_keywords(self) -> int:
+        async with self.lock:
+            await self._recover()
+            async with self.database.engine.connect() as connection:
+                identifiers = (
+                    (
+                        await connection.execute(
+                            select(memory_catalog.c.id).where(memory_catalog.c.deleted.is_(False))
+                        )
+                    )
+                    .scalars()
+                    .all()
+                )
+            values = []
+            for identifier in identifiers:
+                try:
+                    memory = await self._visible(identifier)
+                except ServiceError as error:
+                    if error.code == ErrorCode.RESOURCE_NOT_FOUND:
+                        continue
+                    raise
+                values.append({"id": identifier, "tokens": " ".join(search_tokens(memory.content))})
+            async with self.database.transaction() as transaction:
+                await transaction.connection.execute(text("DELETE FROM zeek_memory_search"))
+                if values:
+                    await transaction.connection.execute(
+                        text(
+                            "INSERT INTO zeek_memory_search(memory_id,tokens) VALUES (:id,:tokens)"
+                        ),
+                        values,
+                    )
+            return len(values)

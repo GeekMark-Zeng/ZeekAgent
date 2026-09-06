@@ -1,0 +1,180 @@
+"""Coordinate Store writes without holding a business transaction across native Store I/O."""
+
+import unicodedata
+from typing import Any
+
+from langgraph.store.base import BaseStore
+from sqlalchemy import delete, false, insert, or_, select, text, update
+
+from zeekagent.domain.events import EventDraft
+from zeekagent.domain.memories import Memory
+from zeekagent.domain.serialization import content_digest, new_id
+from zeekagent.persistence.memory_tables import (
+    memory_catalog,
+    memory_mutations,
+    memory_suppressions,
+)
+from zeekagent.persistence.search import search_tokens
+from zeekagent.persistence.transactions import Database, MutationResult, Transaction
+
+
+def namespace(scope: str, scope_id: str) -> tuple[str, str, str]:
+    return ("users" if scope == "user" else "projects", scope_id, "memories")
+
+
+def fingerprint(content: str) -> str:
+    normalized = " ".join(unicodedata.normalize("NFKC", content).casefold().split())
+    return content_digest(normalized)
+
+
+class MemoryJournal:
+    def __init__(self, database: Database, store: BaseStore) -> None:
+        self.database = database
+        self.store = store
+
+    async def prepare(
+        self,
+        transaction: Transaction,
+        memory: Memory,
+        request: dict[str, Any],
+        response: MutationResult,
+        *,
+        method: str,
+        path: str,
+        key: str | None = None,
+        base_version: int | None = None,
+        deleting: bool = False,
+    ) -> str:
+        identifier = new_id("memory_mutation")
+        await transaction.connection.execute(
+            insert(memory_mutations).values(
+                id=identifier,
+                memory_id=memory.id,
+                namespace_json=namespace(memory.scope, memory.scope_id),
+                mutation_kind="delete" if deleting else "put",
+                payload_json=memory.model_dump(mode="json"),
+                status="prepared",
+                base_version=base_version,
+                response_json=response.model_dump(mode="json"),
+                request_json=request,
+                method=method,
+                path=path,
+                idempotency_key=key,
+            )
+        )
+        if deleting:
+            await transaction.connection.execute(
+                insert(memory_suppressions).values(
+                    id=new_id("suppression"),
+                    scope=memory.scope,
+                    scope_id=memory.scope_id,
+                    source_digest=memory.source_digest,
+                    content_fingerprint=fingerprint(memory.content),
+                )
+            )
+        return identifier
+
+    async def recover(self) -> None:
+        async with self.database.engine.connect() as connection:
+            rows = (
+                (
+                    await connection.execute(
+                        select(memory_mutations.c.id).where(memory_mutations.c.status == "prepared")
+                    )
+                )
+                .scalars()
+                .all()
+            )
+        for identifier in rows:
+            await self.apply(identifier)
+
+    async def apply(self, identifier: str) -> MutationResult:
+        async with self.database.engine.connect() as connection:
+            row = (
+                (
+                    await connection.execute(
+                        select(memory_mutations).where(memory_mutations.c.id == identifier)
+                    )
+                )
+                .mappings()
+                .one()
+            )
+        result = MutationResult.model_validate(row["response_json"])
+        if row["status"] == "completed":
+            return result
+        memory = Memory.model_validate(row["payload_json"])
+        deleting = row["mutation_kind"] == "delete"
+        if deleting:
+            await self.store.adelete(tuple(row["namespace_json"]), memory.id)
+        else:
+            value = memory.model_dump(mode="json", exclude={"never_forget"})
+            value["retain_forever"] = memory.never_forget
+            await self.store.aput(tuple(row["namespace_json"]), memory.id, value, index=False)
+
+        async def finish(transaction: Transaction) -> MutationResult:
+            state = await transaction.connection.scalar(
+                select(memory_mutations.c.status).where(memory_mutations.c.id == identifier)
+            )
+            if state == "completed":
+                return result
+            if row["base_version"] is None:
+                await transaction.connection.execute(
+                    insert(memory_catalog).values(
+                        id=memory.id,
+                        scope=memory.scope,
+                        scope_id=memory.scope_id,
+                        version=memory.version,
+                        deleted=False,
+                    )
+                )
+            else:
+                await transaction.update_versioned(
+                    memory_catalog, memory.id, row["base_version"], {"deleted": deleting}
+                )
+            await transaction.connection.execute(
+                text("DELETE FROM zeek_memory_search WHERE memory_id = :id"), {"id": memory.id}
+            )
+            if not deleting:
+                await transaction.connection.execute(
+                    text("INSERT INTO zeek_memory_search(memory_id,tokens) VALUES (:id,:tokens)"),
+                    {"id": memory.id, "tokens": " ".join(search_tokens(memory.content))},
+                )
+                # A new explicit write may intentionally restore a previously deleted fact.
+                await transaction.connection.execute(
+                    delete(memory_suppressions).where(
+                        memory_suppressions.c.scope == memory.scope,
+                        memory_suppressions.c.scope_id == memory.scope_id,
+                        or_(
+                            memory_suppressions.c.content_fingerprint
+                            == fingerprint(memory.content),
+                            memory_suppressions.c.source_digest == memory.source_digest
+                            if memory.source_digest is not None
+                            else false(),
+                        ),
+                    )
+                )
+            await transaction.connection.execute(
+                update(memory_mutations)
+                .where(memory_mutations.c.id == identifier)
+                .values(status="completed", payload_json=None)
+            )
+            await transaction.append_event(
+                EventDraft(
+                    type="memory.changed",
+                    payload={
+                        "memory_id": memory.id,
+                        "version": memory.version,
+                        "action": "deleted"
+                        if deleting
+                        else ("created" if row["base_version"] is None else "updated"),
+                    },
+                )
+            )
+            return result
+
+        if row["idempotency_key"] is not None:
+            return await self.database.mutate(
+                row["method"], row["path"], row["idempotency_key"], row["request_json"], finish
+            )
+        async with self.database.transaction() as transaction:
+            return await finish(transaction)
