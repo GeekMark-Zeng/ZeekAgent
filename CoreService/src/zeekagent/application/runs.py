@@ -1,6 +1,6 @@
 """Accept and claim persistent runs independently of HTTP client lifetimes."""
 
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from time import monotonic_ns
 from typing import Literal
 
@@ -9,9 +9,11 @@ from sqlalchemy import insert, select, update
 from sqlalchemy.engine import RowMapping
 
 from zeekagent.application.history import HistoryService
+from zeekagent.application.resources import ResourceService
 from zeekagent.config import AppSettings
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.events import SnapshotPage
+from zeekagent.domain.resources import Session
 from zeekagent.domain.runs import (
     TERMINAL_STATUSES,
     Run,
@@ -36,6 +38,7 @@ from zeekagent.persistence.run_repository import (
 from zeekagent.persistence.transactions import Database, MutationResult, Transaction
 
 GRAPH_VERSION = "zeek-main-v1"
+RunPreparer = Callable[[Session, TurnCreate], Awaitable[RunConfiguration]]
 
 
 class RunService:
@@ -45,6 +48,7 @@ class RunService:
         settings: AppSettings,
         *,
         clock_ns: Callable[[], int] = monotonic_ns,
+        prepare_configuration: RunPreparer | None = None,
     ) -> None:
         self.database = database
         self.settings = settings
@@ -52,6 +56,7 @@ class RunService:
         self.paginator = Paginator(database)
         self.clock_ns = clock_ns
         self.clock_epoch = new_id("clock")
+        self.prepare_configuration = prepare_configuration
 
     def _elapsed_delta(self, row: RowMapping, now_ns: int) -> int:
         if (
@@ -131,6 +136,16 @@ class RunService:
         return RunConfiguration.model_validate(value)
 
     async def create_turn(self, session_id: str, request: TurnCreate, key: str) -> MutationResult:
+        prepared: RunConfiguration | None = None
+        prepared_version: int | None = None
+
+        async def prepare() -> None:
+            nonlocal prepared, prepared_version
+            if self.prepare_configuration is not None:
+                session = await ResourceService(self.database).get_session(session_id)
+                prepared_version = session.version
+                prepared = await self.prepare_configuration(session, request)
+
         async def create(transaction: Transaction) -> MutationResult:
             session = (
                 (
@@ -143,6 +158,13 @@ class RunService:
             )
             if session is None:
                 raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Session not found.", 404)
+            if prepared_version is not None and session["version"] != prepared_version:
+                raise ServiceError(
+                    ErrorCode.DEPENDENCY_CONFLICT,
+                    "Session defaults changed while preparing the turn. Retry the request.",
+                    409,
+                    retryable=True,
+                )
             if request.busy_action == "reject" and session["active_run_id"] is not None:
                 raise ServiceError(
                     ErrorCode.SESSION_BUSY,
@@ -160,7 +182,7 @@ class RunService:
                 if "model_ref" in request.model_fields_set
                 else session["model_ref"]
             )
-            configuration = RunConfiguration(
+            configuration = prepared or RunConfiguration(
                 mode=mode,
                 model_ref=model_ref,
                 execution_mode=session["execution_mode"],
@@ -229,6 +251,7 @@ class RunService:
             key,
             request.model_dump(mode="json", exclude_unset=True),
             create,
+            prepare=prepare if self.prepare_configuration is not None else None,
         )
 
     async def claim(self, worker_owner: str) -> Run | None:

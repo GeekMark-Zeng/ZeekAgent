@@ -64,15 +64,9 @@ class ModelResolver:
         self.database = database
         self.settings = settings
 
-    async def resolve(
-        self,
-        *,
-        workspace_id: str | None,
-        turn_model: str | None,
-        turn_model_present: bool,
-        session_model: str | None,
-        agent_model: str | None = None,
-    ) -> ModelBinding:
+    async def documents(
+        self, workspace_id: str | None
+    ) -> tuple[ConfigurationDocument, ConfigurationDocument]:
         user = await load_document(self.settings.data_dir, workspace=False)
         workspace = ConfigurationDocument()
         if workspace_id is not None:
@@ -83,6 +77,39 @@ class ModelResolver:
             if root is None:
                 raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Workspace not found.", 404)
             workspace = await load_document(Path(root), workspace=True)
+        return user, workspace
+
+    async def resolve(
+        self,
+        *,
+        workspace_id: str | None,
+        turn_model: str | None,
+        turn_model_present: bool,
+        session_model: str | None,
+        agent_model: str | None = None,
+    ) -> ModelBinding:
+        user, workspace = await self.documents(workspace_id)
+        return self.resolve_documents(
+            user,
+            workspace,
+            workspace_id=workspace_id,
+            turn_model=turn_model,
+            turn_model_present=turn_model_present,
+            session_model=session_model,
+            agent_model=agent_model,
+        )
+
+    def resolve_documents(
+        self,
+        user: ConfigurationDocument,
+        workspace: ConfigurationDocument,
+        *,
+        workspace_id: str | None,
+        turn_model: str | None,
+        turn_model_present: bool,
+        session_model: str | None,
+        agent_model: str | None = None,
+    ) -> ModelBinding:
         preference = ModelPreference(
             turn_model,
             turn_model_present,

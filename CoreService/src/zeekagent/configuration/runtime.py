@@ -1,0 +1,74 @@
+"""Prepare immutable run configuration from one bounded read of each source."""
+
+from pydantic import BaseModel, JsonValue, ValidationError
+
+from zeekagent.config import AppSettings
+from zeekagent.configuration.files import document_digest
+from zeekagent.configuration.model_selection import ModelResolver
+from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.models import Limits, MemorySettings, SearchSettings
+from zeekagent.domain.resources import Session
+from zeekagent.domain.runs import RunConfiguration, TurnCreate
+from zeekagent.persistence.transactions import Database
+
+
+def overlay(base: BaseModel, *patches: JsonValue) -> dict[str, JsonValue]:
+    value = base.model_dump(mode="json")
+    for patch in patches:
+        if not isinstance(patch, dict):
+            raise ServiceError(
+                ErrorCode.INVALID_REQUEST, "Configuration sections must be objects.", 422
+            )
+        value.update(patch)
+    return value
+
+
+class RunConfigurationResolver:
+    def __init__(self, database: Database, settings: AppSettings) -> None:
+        self.models = ModelResolver(database, settings)
+        self.settings = settings
+
+    async def prepare(self, session: Session, request: TurnCreate) -> RunConfiguration:
+        user, workspace = await self.models.documents(session.workspace_id)
+        binding = self.models.resolve_documents(
+            user,
+            workspace,
+            workspace_id=session.workspace_id,
+            turn_model=request.model_ref,
+            turn_model_present="model_ref" in request.model_fields_set,
+            session_model=session.model_ref,
+        )
+        try:
+            limits = Limits.model_validate(
+                overlay(self.settings.limits, user.settings.get("limits", {}))
+            )
+            search = SearchSettings.model_validate(
+                overlay(
+                    self.settings.search,
+                    user.settings.get("search", {}),
+                    workspace.settings.get("search", {}),
+                )
+            )
+            memory = MemorySettings.model_validate(
+                overlay(
+                    self.settings.memory,
+                    user.settings.get("memory", {}),
+                    workspace.settings.get("memory", {}),
+                )
+            )
+        except ValidationError:
+            raise ServiceError(
+                ErrorCode.INVALID_REQUEST, "The effective run settings are invalid.", 422
+            ) from None
+        return RunConfiguration(
+            mode=request.mode or session.mode,
+            model_ref=binding.model_ref,
+            model_binding=binding,
+            workspace_id=session.workspace_id,
+            execution_mode=session.execution_mode,
+            context_epoch=session.context_epoch,
+            limits=limits.model_dump(mode="json"),
+            search=search.model_dump(mode="json"),
+            memory=memory.model_dump(mode="json"),
+            source_digests={"user": document_digest(user), "workspace": document_digest(workspace)},
+        )

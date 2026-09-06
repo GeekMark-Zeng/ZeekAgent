@@ -5,6 +5,7 @@ from typing import Annotated, Any, Literal, Self
 from pydantic import Field, JsonValue, model_validator
 
 from zeekagent.domain.models import PositiveInt, StrictModel
+from zeekagent.domain.providers import ModelBinding
 from zeekagent.domain.resources import (
     Message,
     NonemptyString,
@@ -149,6 +150,10 @@ class RunConfiguration(StrictModel):
     workspace_id: str | None
     context_epoch: NonnegativeInt
     limits: dict[str, JsonValue]
+    model_binding: ModelBinding | None = None
+    source_digests: dict[str, str] = Field(default_factory=dict)
+    search: dict[str, JsonValue] = Field(default_factory=dict)
+    memory: dict[str, JsonValue] = Field(default_factory=dict)
 
 
 class RunPage(Page[Run]):
