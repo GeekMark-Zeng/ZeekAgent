@@ -1,0 +1,38 @@
+"""Side-effect state, stable action keys, and protected reconciliation evidence."""
+
+from sqlalchemy import JSON, Column, ForeignKey, Integer, String, Table, UniqueConstraint
+
+from zeekagent.persistence.tables import metadata
+
+operations = Table(
+    "zeek_operations",
+    metadata,
+    Column("id", String, primary_key=True),
+    Column("version", Integer, nullable=False),
+    Column("owner_key", String, nullable=False),
+    Column("logical_key", String, nullable=False),
+    Column("run_id", String, ForeignKey("zeek_runs.id")),
+    Column("job_id", String, ForeignKey("zeek_jobs.id")),
+    Column("status", String, nullable=False),
+    Column("claim_token", String),
+    Column("snapshot_json", JSON, nullable=False),
+    UniqueConstraint("owner_key", "logical_key", name="uq_zeek_operation_identity"),
+)
+
+operation_resolutions = Table(
+    "zeek_operation_resolutions",
+    metadata,
+    Column("id", String, primary_key=True),
+    Column("operation_id", String, ForeignKey("zeek_operations.id"), nullable=False),
+    Column("request_json", JSON, nullable=False),
+)
+
+retention_pins = Table(
+    "zeek_retention_pins",
+    metadata,
+    Column("target_kind", String, primary_key=True),
+    Column("target_id", String, primary_key=True),
+    Column("owner_kind", String, primary_key=True),
+    Column("owner_id", String, primary_key=True),
+    Column("reason", String, nullable=False),
+)

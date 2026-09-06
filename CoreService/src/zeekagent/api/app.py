@@ -23,6 +23,7 @@ from zeekagent.api.middleware import (
     LocalAccessMiddleware,
     apply_transport_headers,
 )
+from zeekagent.api.operations import router as operations_router
 from zeekagent.api.providers import router as providers_router
 from zeekagent.api.runs import router as runs_router
 from zeekagent.application.artifacts import ArtifactService
@@ -32,6 +33,7 @@ from zeekagent.application.jobs import JobService
 from zeekagent.application.maintenance import retain_events
 from zeekagent.application.memories import MemoryService
 from zeekagent.application.model_discovery import ModelDiscovery
+from zeekagent.application.operations import OperationService
 from zeekagent.application.provider_tests import ProviderTests
 from zeekagent.application.providers import ProviderService
 from zeekagent.application.runs import RunService
@@ -77,6 +79,8 @@ def create_app(
             )
             await app.state.providers.recover()
             app.state.jobs = JobService(connections.business)
+            app.state.operations = OperationService(connections.business, app.state.artifacts)
+            await app.state.operations.recover()
             capacity = asyncio.Semaphore(settings.limits.concurrent_model_requests)
             app.state.runs = RunService(
                 connections.business,
@@ -185,6 +189,7 @@ def create_app(
     app.include_router(jobs_router)
     app.include_router(artifacts_router)
     app.include_router(memories_router)
+    app.include_router(operations_router)
 
     @app.exception_handler(ServiceError)
     async def service_error(request: Request, exc: ServiceError) -> JSONResponse:

@@ -43,6 +43,7 @@ CoreService/docs/
 | [模型配置与原生适配](implementation/model-integration.md) | D39 模型优先级、当前配置读取格式、三种协议的薄适配及测试边界 |
 | [附件与图片输入](implementation/artifacts.md) | 上传/下载、完整性和三协议图片投影的已交付边界 |
 | [记忆存储与恢复](implementation/memories.md) | 官方 Store、可重放写入、删除抑制和中英文关键词索引 |
+| [操作身份与核对](implementation/operations.md) | 副作用台账、尝试身份、未知结果阻止重试及证据核对 |
 
 ### 2.1 需求：`requirements/`
 

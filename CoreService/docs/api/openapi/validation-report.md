@@ -1,6 +1,6 @@
 # OpenAPI 文档验证记录
 
-最新实施校验（2026-09-06）：D42/D43 纳入 `1.0.0-rc.7`，EmbeddingProfile 增加可选 request_dimensions，ProviderTest 拒绝 embedding 与 model_ref 同时出现；维度相等约束由应用校验并在 schema 说明。143 个设计操作、106 条路径、275 个 schema；模块化 YAML/单文件 JSON 一致且标准校验通过。运行时已实现 43 个操作、33 条路径，亦通过 OpenAPI 校验。以下保留各历史批次记录。
+最新实施校验（2026-09-06）：D42/D43 纳入 `1.0.0-rc.7`，EmbeddingProfile 增加可选 request_dimensions，ProviderTest 拒绝 embedding 与 model_ref 同时出现；维度相等约束由应用校验并在 schema 说明。143 个设计操作、106 条路径、275 个 schema；模块化 YAML/单文件 JSON 一致且标准校验通过。运行时已实现 51 个操作、39 条路径，亦通过 OpenAPI 校验。以下保留各历史批次记录。
 
 [返回文档总索引](../../README.md)
 

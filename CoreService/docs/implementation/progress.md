@@ -293,3 +293,13 @@
 - 验证：新增 16 项记忆行为/故障场景，包括真实 Store 写入前后中断、重启恢复、删除失败抑制、CAS 竞态、中文检索和索引重建。因共享 lifespan 与数据库迁移，本批完整回归一次，350 项通过，4 项已知依赖警告；ruff/格式/mypy、设计一致性/275 schema、运行时 OpenAPI 校验通过。运行时为 48 操作/36 路径。
 - 清单勾选 I16a，I16 整项继续保留未完成；未进行外部 embedding 调用。
 - 提交标题：`feat(core): persist native memories with recoverable keyword indexing`。
+
+## 2026-09-06 · I08a 操作台账与未知结果核对
+
+- 上一提交：`5c56080`。新增 `0013_operations`、强类型 Operation/ExecutionContext、稳定所有者/逻辑键、规范化参数摘要及执行尝试身份。同身份变更参数拒绝，已确认结果幂等重读，unknown 不允许直接重复派发。
+- 接入运行操作分页、单操作读取、结果核对三个 HTTP 操作。核对同时验证 ETag/正文版本、摘要和真实证据 Artifact，保存不可变核对记录与 retention pins；核对不自动执行、恢复任务或授予权限。
+- 启动先检查 running 与已有 unknown 操作，再启动 Run/Job 调度器。未知副作用的任务进入 recovery_required，覆盖 Job 的普通 restart 策略；先复现并修复“已经记录 unknown 的 Job 在重启时被重新排队”的漏洞。
+- 该台账仅供受控执行器记录状态，不是权限服务。审批/Grant、真实工具执行、原生 interrupt 恢复继续承接；Q46 权限配置与 Q47 大范围删除标准待答复。审计还确认 ApprovalEvent 的 Job 所有者空值契约需在审批批次修正，不需用户再次决定。
+- 验证：新增 11 项操作身份、结果幂等、证据核对、旧尝试和 Run/Job 恢复场景。因共享 lifespan、迁移和调度恢复，本批完整回归一次，361 项通过，4 项已知依赖警告；ruff/格式/mypy、两种设计规范一致性/275 schema、运行时 OpenAPI 校验通过。运行时为 51 个操作、39 条路径。
+- 清单勾选 I08a，增加[台账边界说明](operations.md)，I08 整项仍未完成。
+- 提交标题：`feat(core): journal operations and reconcile unknown effects`。

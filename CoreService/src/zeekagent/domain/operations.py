@@ -1,0 +1,51 @@
+"""Durable operation identities and explicit evidence-backed reconciliation contracts."""
+
+from typing import Annotated, Literal, Self
+
+from pydantic import Field, JsonValue, StrictBool, model_validator
+
+from zeekagent.domain.models import PositiveInt, StrictModel
+from zeekagent.domain.resources import ExecutionMode, NonemptyString, Page, Resource
+
+Digest = Annotated[str, Field(pattern=r"^sha256:[a-f0-9]{64}$")]
+OperationStatus = Literal["not_started", "running", "succeeded", "failed", "unknown"]
+
+
+class ExecutionContext(StrictModel):
+    mode: ExecutionMode
+    environment_id: str | None = None
+    working_copy_id: str | None = None
+    trusted_host_mcp: StrictBool = False
+
+
+class Operation(Resource):
+    run_id: str | None
+    job_id: str | None
+    invocation_id: str | None = None
+    generation: PositiveInt | None = None
+    action_digest: Digest
+    normalized_action: dict[str, JsonValue]
+    target: dict[str, JsonValue]
+    execution_context: ExecutionContext
+    status: OperationStatus = "not_started"
+    result: JsonValue = None
+
+    @model_validator(mode="after")
+    def owner_is_unambiguous(self) -> Self:
+        if (self.run_id is None) == (self.job_id is None):
+            raise ValueError("An operation must have exactly one run or job owner.")
+        if self.run_id is not None and self.generation is None:
+            raise ValueError("A run operation must specify its generation.")
+        return self
+
+
+class OperationResolution(StrictModel):
+    expected_version: PositiveInt
+    action_digest: Digest
+    outcome: Literal["confirmed_succeeded", "confirmed_not_executed", "abort"]
+    evidence_artifact_ids: Annotated[list[NonemptyString], Field(min_length=1)]
+    result: JsonValue = None
+    note: NonemptyString
+
+
+OperationPage = Page[Operation]
