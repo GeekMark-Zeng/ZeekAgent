@@ -14,6 +14,8 @@
 - [验证记录](openapi/validation-report.md)：本次实际执行的规范、引用、示例和负例检查。
 - 设计依据：[架构](../architecture/architecture-design.md)、[决策](../architecture/architecture-decisions.md)、[运行契约](../architecture/api-runtime-contract.md)、[存储与工作流](../architecture/storage-workflow-contract.md)。
 
+D47 明确覆盖工作区文件操作：已授予 workspace_full 时，边界内文件读写、批量/递归删除不触发额外高危确认；权限配置文件的内容修改同样适用，但不自动改变强制权限或激活外部目标。真实越界目标及工作副本审核合入按各自既定规则处理。
+
 ## 1. 范围与接入
 
 统一前缀 `/api/v1`。示例地址 `http://127.0.0.1:8765` 中的端口仅用于文档，客户端应使用实际配置的本机监听端口。
@@ -3872,7 +3874,7 @@ Run an exact workflow version. Idempotency-Key is required. Same key and differe
 
 `GET /api/v1/memories` — List memories
 
-List memories.
+List user memories when workspace_id is omitted; when provided, list only that workspace. User and workspace memory retrieval for context is handled separately.
 
 **参数**
 

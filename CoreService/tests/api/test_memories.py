@@ -81,6 +81,15 @@ async def test_memory_scope_derives_from_session_and_search_is_isolated(app, cli
     ] == "user"
     assert len((await search(client)).json()["items"]) == 1
 
+    user_page = await client.get("/api/v1/memories")
+    assert_design_schema("MemoryPage", user_page.json())
+    assert [item["scope"] for item in user_page.json()["items"]] == ["user"]
+    workspace_page = await client.get("/api/v1/memories", params={"workspace_id": workspace["id"]})
+    assert [item["id"] for item in workspace_page.json()["items"]] == [value["id"]]
+    assert (
+        await client.get("/api/v1/memories", params={"workspace_id": "missing"})
+    ).status_code == 404
+
 
 @pytest.mark.parametrize(
     "content,query",

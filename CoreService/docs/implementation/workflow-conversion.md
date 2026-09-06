@@ -12,6 +12,6 @@ YAML 使用受控 SafeLoader，拒绝构造标签、重复键、别名和日期�
 
 JSON Schema 的元语法通过 Draft202012Validator 检查；这不等于字段引用、类型兼容性或可执行性证明。完整验证仍需限制引用/关键词、检查节点/边/循环、JSONLogic 类型、资源能力和权限。source=conversation 暂返回明确依赖未就绪，不假造模型推断草案。
 
-Q48–Q53 分别涉及条件 profile、并行汇合、State 初值、循环合并、state_writes 语法和 JSON Schema 子集，尚待用户答复。相关字段及执行规则未擅自加入。官方核验确认 python-jsonlogic 的原生 registry 不含 and/or/!，LangGraph 的独立边与等待全部前驱的边也不等价；后续会按确认规则复用原生组件。
+D48–D53 已确认条件 profile、并行汇合、State 初值、循环合并、state_writes 语法和 JSON Schema 子集，进入结构与静态校验实现。官方核验确认 python-jsonlogic 的原生 registry 不含 and/or/!，LangGraph 的独立边与等待全部前驱的边也不等价；后续会按确认规则复用原生组件。
 
 I22 的完整静态验证/不可变版本、I23 编译执行及 I24 调试恢复均未在本批完成。

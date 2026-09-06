@@ -4,7 +4,7 @@
     - Memories
     operationId: listMemories
     summary: List memories
-    description: List memories.
+    description: List user memories when workspace_id is omitted; when provided, list only that workspace. User and workspace memory retrieval for context is handled separately.
     responses:
       '200':
         description: Successful response.

@@ -4,7 +4,7 @@
 
 用户于 2026-09-06 明确授权开始实现，要求先列任务清单，每完成重要改动记录并提交。所有实现、测试、依赖、构建配置和实施文档均放在 `CoreService/`；Git 操作从 ZeekAgent 仓库根目录执行。
 
-设计基线为 [架构](../architecture/architecture-design.md)、D01–D43、[122 项需求](../requirements/requirements-coverage.md)、[运行契约](../architecture/api-runtime-contract.md)、[存储与工作流契约](../architecture/storage-workflow-contract.md) 和 [OpenAPI](../api/openapi/README.md)。历史文档中“待授权实现”的文字描述设计阶段，本次明确授权已满足该门槛。
+设计基线为 [架构](../architecture/architecture-design.md)、D01–D53、[122 项需求](../requirements/requirements-coverage.md)、[运行契约](../architecture/api-runtime-contract.md)、[存储与工作流契约](../architecture/storage-workflow-contract.md) 和 [OpenAPI](../api/openapi/README.md)。历史文档中“待授权实现”的文字描述设计阶段，本次明确授权已满足该门槛。
 
 ## 完成标准
 
@@ -52,7 +52,7 @@
   - [x] I07h 落实 D41：独立 DiscoveredModel、官方 SDK 分页发现、响应大小/端点限制、缓存与 Job 原子发布、失败保留旧缓存、较旧结果不覆盖新结果；执行 Profile 不自动生成。
   - [x] I07i 落实 D42/D43：原生 OpenAIEmbeddings、独立端点和实时凭据、请求维度与返回宽度分离、向量/数量/索引校验、原始 usage 观测及持久 embedding 连接测试。官方 Store 记忆与索引接入仍归 I16。
 - [ ] I08 实现三层权限与交集、Plan 写目录例外、操作指纹/副作用台账、高危逐次审批、普通 Grant、撤销、多客户端首个有效决定与恢复核对。
-  - [x] I08a 操作稳定身份、参数摘要、执行尝试、结果幂等、未知状态与证据核对；三个读回/核对 API、证据保留引用、启动时阻止未知副作用所属 Run/Job 自动重试。台账不授予执行权限，审批/Grant 与实际工具派发仍待后续；Q46/Q47 待答复。
+  - [x] I08a 操作稳定身份、参数摘要、执行尝试、结果幂等、未知状态与证据核对；三个读回/核对 API、证据保留引用、启动时阻止未知副作用所属 Run/Job 自动重试。台账不授予执行权限，审批/Grant 与实际工具派发仍待后续；D46/D47 已确认，权限实现采用工作区文件免高危确认规则。
 - [ ] I09 实现 Git worktree/非 Git 受控副本、有效未提交内容、快照、逐文件/整批审核、增删改/重命名/二进制冲突检测与应用。
 - [ ] I10 实现文件/搜索/Git 工具、受控网络抓取、Tavily/Brave；验证真实路径、gitignore、重定向与目标授权。
 - [ ] I11 实现本机与 Linux 容器执行器、非交互 Shell 流、超时与进程树取消、后台进程身份/查询/停止及隔离依赖诊断。
@@ -65,7 +65,8 @@
 - [ ] I15 实现产物存储/下载、HTML/Markdown/JSON 导出、精确内容预览与默认公开 Gist 发布、分享凭据及发布结果核对。
   - [x] I15a 不可变附件存储、严格有界 multipart 上传、元数据/单区间下载、运行引用分页与创建事件；图片接入三种原生模型协议，主模型及备用模型检查 MIME 能力。导出、Gist、生成产物登记与保留依赖仍待后续子任务。
 - [ ] I16 实现官方 Store 记忆 CRUD、namespace、关键词索引、可选 embedding、相关注入、永不遗忘、删除抑制、异步提取/去重/三次失败通知。
-  - [x] I16a 官方 Store 手动 CRUD、稳定用户/项目 namespace、CAS/幂等、可重放写入日志、删除抑制与中英文关键词投影/重建；接入五个 HTTP 操作。Q44 语义索引 Provider 与 Q45 列表默认范围待答复，相关注入及自动提取尚未接入。
+  - [x] I16b 按 D45 接入记忆列表 HTTP：默认用户级、指定工作区仅该项目；复用冻结分页和删除抑制，不混入其他作用域。
+  - [x] I16a 官方 Store 手动 CRUD、稳定用户/项目 namespace、CAS/幂等、可重放写入日志、删除抑制与中英文关键词投影/重建；接入五个 HTTP 操作。D44/D45 已确认，列表 HTTP 已接入；语义索引、相关注入及自动提取继续实施。
 - [ ] I17 实现 SummarizationMiddleware 适配、轮次分层与 token 预算、pin 超限、工具消息成组合法性、压缩预览/应用/clear、上下文及子运行来源图。
 - [ ] I18 实现配置来源覆盖、作用域 AGENTS、Skill frontmatter/资源校验、发现/导入/启禁、渐进激活与 use_skill 兼容工具。
 - [ ] I19 实现新 MCPAdapter 的 stdio/Streamable HTTP/legacy SSE、工具发现/开关、按会话生命周期、首次确认、健康、静态认证及 OAuth/PKCE/刷新/elicitation。
@@ -75,7 +76,7 @@
 ## M4：五类 V1 工作流
 
 - [ ] I22 实现工作流 YAML/JSON 双向转换、类型化 I/O、引用与节点校验、受限 JSONLogic、有界循环、版本不可变及 code 节点明确拒绝。
-  - [x] I22a 五类节点严格结构模型、可配置结构预算、安全 YAML/JSON 解析与草案格式转换 API；拒绝 code，不生成虚构编译版本。完整静态验证、资源解析、版本与执行继续承接，Q48–Q53 的语义取舍待答复。
+  - [x] I22a 五类节点严格结构模型、可配置结构预算、安全 YAML/JSON 解析与草案格式转换 API；拒绝 code，不生成虚构编译版本。完整静态验证、资源解析、版本与执行继续承接，D48–D53 已确认，继续落实结构字段和静态校验。
 - [ ] I23 将 Agent/条件/人工审批/MCP/子图编译为原生 StateGraph，支持权限/预算继承、fan-out/reducer、失败暂停/跳过/终止和合法替代输出。
 - [ ] I24 实现运行/断点/super-step/脱敏 State/显式子图调试、持久恢复、run_workflow 及对话转工作流草案确认。
 
@@ -113,4 +114,4 @@ D40 范围更新：V1 保留 token／费用展示及估算/未知标记，token�
 | R18 V2 | 保留规划：Sim、市场/更新、C 记忆、二层委托、增量 checkpoint、压缩可视化、云同步；D29 代码节点亦属 V2 |
 | A19 补充工程约束 | I02–I06、I08–I09、I11、I25–I27 |
 
-当前进度：I00–I04、I06a/I06b、I07c–I07i、I08a、I15a、I16a、I22a 完成；I05 已交付后台对话调度、运行控制、事件/快照恢复和有效配置冻结；I07 已交付凭据、Provider 管理、三协议模型适配、备用模型、发现和聊天连接测试。运行时提供 52 个操作、40 条路径。D42/D43 的 embedding 适配与机器契约已落实。I05–I07、I15–I16 整项仍未完成，后续权限、工具、记忆和工作流继续按清单承接。
+当前进度：I00–I04、I06a/I06b、I07c–I07i、I08a、I15a、I16a、I22a 完成；I05 已交付后台对话调度、运行控制、事件/快照恢复和有效配置冻结；I07 已交付凭据、Provider 管理、三协议模型适配、备用模型、发现和聊天连接测试。运行时提供 53 个操作、40 条路径。D42/D43 的 embedding 适配与机器契约已落实。I05–I07、I15–I16 整项仍未完成，后续权限、工具、记忆和工作流继续按清单承接。

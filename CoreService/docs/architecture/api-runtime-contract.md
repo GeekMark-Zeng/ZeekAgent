@@ -223,6 +223,8 @@ ApprovalRequest包含 `id,operation_id,run_id?,job_id?,generation?,interrupt_ref
 
 通过事务CAS保证第一个合法决定生效；相同幂等键返回原决定，不同决定或过期版本返回409／412及当前决定。批准结果与 `approval.resolved` 同事务，随后恢复任务入队；图执行仅向指定interrupt提交对应答复，不能按列表顺序猜测多审批；没有图interrupt的安装等Job通过其持久状态继续，不创建虚构的Agent Run。
 
+D47 明确覆盖工作区文件操作：已授予 workspace_full 时，边界内文件读写、批量/递归删除不触发额外高危确认；权限配置文件的内容修改同样适用，但不自动改变强制权限或激活外部目标。真实越界目标及工作副本审核合入按各自既定规则处理。
+
 允许edit时重新校验参数、权限和digest，形成新请求版本并重新判断是否需要审批，旧批准不会授权变更后的危险操作。高危动作逐次确认且 `grant_scope=none`；普通越界／网络可选择服务提供的session/workspace/user范围。批准不保证操作执行成功。
 
 Run恢复前重新检查实时撤销、配置禁用和权限上限；快照不能冻结旧授权。分叉只重新验证可继承Grant，不复制未决ApprovalRequest。D28已确认回环监听和Origin／Host检查，不增加配对凭证。

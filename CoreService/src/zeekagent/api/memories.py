@@ -9,6 +9,7 @@ from zeekagent.api.dependencies import (
     IDEMPOTENT,
     VERSIONED,
     IdempotencyKey,
+    Paging,
     ResourceVersion,
     mutation_response,
 )
@@ -16,6 +17,7 @@ from zeekagent.application.memories import MemoryService
 from zeekagent.domain.memories import (
     Memory,
     MemoryCreate,
+    MemoryPage,
     MemoryPatch,
     MemorySearch,
     MemorySearchResult,
@@ -30,6 +32,19 @@ def memory_service(request: Request) -> MemoryService:
 
 
 Memories = Annotated[MemoryService, Depends(memory_service)]
+
+
+@router.get("/memories", operation_id="listMemories")
+async def list_memories(
+    service: Memories, page: Paging, workspace_id: str | None = None
+) -> MemoryPage:
+    return await service.list_scope(
+        "workspace" if workspace_id is not None else "user",
+        workspace_id,
+        limit=page.limit,
+        cursor=page.cursor,
+        snapshot_cursor=page.snapshot_cursor,
+    )
 
 
 @router.post(

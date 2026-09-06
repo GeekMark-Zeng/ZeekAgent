@@ -12,8 +12,8 @@
 
 删除先提交来源摘要/规范内容指纹抑制，再调用 Store。即便 Store 暂时不能删除，读取/搜索仍立即排除旧事实及同内容副本。没有来源摘要只表示未知，不会被 SQL 的 NULL 比较扩大成整个作用域。明确重新记住可以解除相关抑制，已删除的旧资源 ID 仍不可读。自动提取路径后续也必须检查这些记录，不能换 key 复活知识。
 
-never_forget 禁止自动过期，不表示始终注入上下文。手工设置 superseded/expired 仍生效；关键词搜索只返回 active。列表内部支持明确作用域与冻结分页，显式删除会从旧分页中继续排除。Q45 的 HTTP 默认范围尚待答复，因此本批没有发布 listMemories HTTP 操作。
+never_forget 禁止自动过期，不表示始终注入上下文。手工设置 superseded/expired 仍生效；关键词搜索只返回 active。列表内部支持明确作用域与冻结分页，显式删除会从旧分页中继续排除。D45 已确认并接入 listMemories：默认只列用户级，指定 workspace_id 只列该项目。
 
-未选定语义索引时 auto 使用 keyword，显式 semantic 返回 dependency_unavailable。Q44 的记忆 embedding Provider 选择仍待答复，本批不按“第一个 Provider”猜测。后续 Store 索引必须用公共 `aput(index=["content"])` 限定嵌入字段：已安装 SQLite Store 版本对通用 fields 配置存在兼容差异，不能意外把来源等元数据发到远端。本批使用 index=False，未发送 embedding 请求。
+未选定语义索引时 auto 使用 keyword，显式 semantic 返回 dependency_unavailable。D44 已确认由服务级 memory.embedding_provider_ref 显式选择用户级 Provider，语义索引实现继续接入。后续 Store 索引必须用公共 `aput(index=["content"])` 限定嵌入字段：已安装 SQLite Store 版本对通用 fields 配置存在兼容差异，不能意外把来源等元数据发到远端。本批使用 index=False，未发送 embedding 请求。
 
-本批尚未交付：语义索引及重建 Job、自动提取/去重/失败通知、相关记忆注入、记忆工具/命令、列表 HTTP 默认范围及全量目录灾难重建。I16 整项继续保留未完成。
+本批尚未交付：语义索引及重建 Job、自动提取/去重/失败通知、相关记忆注入、记忆工具/命令、全量目录灾难重建。I16 整项继续保留未完成。

@@ -12,4 +12,4 @@ not_started → running 在派发前记录，产生持久尝试标识；结果�
 
 核对需要强 ETag、相同 expected_version、action_digest、非空 note 和至少一个真实 Artifact。证据下载执行摘要/长度校验，事务保存核对记录及保留引用。confirmed_succeeded 记录结果；confirmed_not_executed 只恢复操作的可派发状态；abort 终止该操作。三者都不会自动执行、恢复主任务或授予新权限，后续恢复仍要检查当前边界。客户端重试相同核对请求只重放既有结果。
 
-本批新增 `0013_operations` 与证据 retention pins。审批/Grant、原生 interrupt 恢复、真实路径/容器验证、风险分类和工具事件由 I08–I11 后续部分完成。Q46/Q47 的权限配置和大范围删除标准仍待用户答复，本批没有替用户选择默认值。
+本批新增 `0013_operations` 与证据 retention pins。审批/Grant、原生 interrupt 恢复、真实路径/容器验证、风险分类和工具事件由 I08–I11 后续部分完成。D46/D47 已确认：免确认级别与强制限制分开，workspace_full 内文件操作免高危确认；实际权限判定器继续实现。

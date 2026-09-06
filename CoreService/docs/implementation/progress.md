@@ -314,3 +314,11 @@
 - 验证：新增 22 项转换、五类节点、危险 YAML、幂等、结构限额、错误诊断和解析期间健康响应场景。因共享 AppSettings/lifespan 与新增复杂公开结构，本批完整回归一次，383 项通过，4 项已知依赖警告；ruff/格式/mypy、两种规范一致性/275 schema、运行时 OpenAPI 校验通过。运行时为 52 个操作、40 条路径。
 - 清单勾选 I22a，增加[草案转换说明](workflow-conversion.md)，I22–I24 完整验证/编译/执行仍未完成。
 - 提交标题：`feat(core): parse and convert declarative workflow drafts`。
+
+## 2026-09-06 · D44–D53 确认与 I16b 记忆列表
+
+- 上一提交：`ce63adb`。记录本轮全部决定，取消 Q44–Q53 待答标记。D47 按用户修改覆盖 D10：workspace_full 内文件操作免高危确认，包括批量/递归删除及权限配置文件内容修改；不采用原 10 文件阈值建议。强制权限和配置激活、真实路径范围、工作副本审核合入按分别已定的规则生效。
+- D45 记忆列表已接入 HTTP：省略 workspace_id 只列用户级，指定时只列该项目；复用既有冻结分页和显式删除抑制。API 说明及两种 OpenAPI 同步，运行时达到 53 操作/40 路径。
+- 验证：受影响记忆 API 16 项通过，覆盖列表用户/项目隔离、无效工作区及设计响应 schema；ruff/mypy 通过。改动只新增路由委托，沿用已验证服务逻辑，因此未重复完整套件。
+- D44 的语义索引、D46/D47 权限入口及 D48–D53 工作流静态语义继续按未完成清单推进，不把决策确认记作功能完成。
+- 提交标题：`feat(core): apply confirmed decisions and expose scoped memory lists`。

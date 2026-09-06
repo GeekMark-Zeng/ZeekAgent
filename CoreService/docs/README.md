@@ -2,7 +2,7 @@
 
 本目录包含 ZeekAgent 核心服务的需求、架构设计、API 规范与框架能力核验记录，不包含 UI 客户端。
 
-用户已于 2026-09-06 明确授权开始服务实现。D01–D43 及配套契约作为实现基线，进度见 [实现任务清单](implementation/task-list.md) 和 [实施记录](implementation/progress.md)。附件交付边界见[附件与图片输入](implementation/artifacts.md)。现有 OpenAPI 仍为完整设计规范，实际已实现范围以实施记录为准。
+用户已于 2026-09-06 明确授权开始服务实现。D01–D53 及配套契约作为实现基线，进度见 [实现任务清单](implementation/task-list.md) 和 [实施记录](implementation/progress.md)。附件交付边界见[附件与图片输入](implementation/artifacts.md)。现有 OpenAPI 仍为完整设计规范，实际已实现范围以实施记录为准。
 
 ## 1. 快速入口与阅读顺序
 
