@@ -97,6 +97,7 @@ class HistoryService:
         attempt_id: str | None = None,
         agent_name: str | None = None,
         status: Literal["streaming", "completed", "failed", "superseded"] = "completed",
+        source_ids: list[str] | None = None,
     ) -> Message:
         session = (
             (
@@ -133,6 +134,7 @@ class HistoryService:
             attempt_id=attempt_id,
             agent_name=agent_name,
             content_digest=content_digest([block.model_dump(mode="json") for block in blocks]),
+            source_ids=source_ids or [],
         )
         await transaction.connection.execute(
             insert(tables.messages).values(
@@ -149,7 +151,7 @@ class HistoryService:
                 content_json=[block.model_dump(mode="json") for block in blocks],
                 content_digest=message.content_digest,
                 status=status,
-                source_ids=[],
+                source_ids=message.source_ids,
             )
         )
         ordinal = 1 + int(

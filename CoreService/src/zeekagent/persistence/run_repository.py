@@ -1,0 +1,238 @@
+"""Transactional run projections and lifecycle invariants."""
+
+from datetime import datetime
+from typing import Any
+
+from pydantic import JsonValue
+from sqlalchemy import select, update
+from sqlalchemy.engine import RowMapping
+from sqlalchemy.ext.asyncio import AsyncConnection
+
+from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.events import EventDraft, EventName
+from zeekagent.domain.runs import TERMINAL_STATUSES, Run, RunAccepted, RunInput, RunStatus
+from zeekagent.domain.serialization import utc_now
+from zeekagent.persistence import conversation_tables as history
+from zeekagent.persistence import run_tables as tables
+from zeekagent.persistence.transactions import MutationResult, Transaction
+
+TRANSITIONS: dict[RunStatus, frozenset[str]] = {
+    "queued": frozenset({"running", "cancelling"}),
+    "running": frozenset(
+        {
+            "waiting_approval",
+            "waiting_input",
+            "paused",
+            "cancelling",
+            "succeeded",
+            "failed",
+            "recovery_required",
+        }
+    ),
+    "waiting_approval": frozenset({"running", "cancelling", "recovery_required"}),
+    "waiting_input": frozenset({"running", "cancelling", "recovery_required"}),
+    "paused": frozenset({"running", "cancelling", "recovery_required"}),
+    "cancelling": frozenset({"cancelled", "recovery_required"}),
+    "recovery_required": frozenset({"running", "paused", "cancelling"}),
+    "cancelled": frozenset(),
+    "failed": frozenset(),
+    "succeeded": frozenset(),
+}
+
+
+async def run_row(connection: AsyncConnection, run_id: str) -> RowMapping:
+    row = await connection.execute(select(tables.runs).where(tables.runs.c.id == run_id))
+    value = row.mappings().one_or_none()
+    if value is None:
+        raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Run not found.", 404)
+    return value
+
+
+def run_record(row: RowMapping) -> Run:
+    return Run.model_validate(row["snapshot_json"])
+
+
+def check_identity(run: Run, *, version: int | None = None, generation: int | None = None) -> None:
+    if version is not None and run.version != version:
+        raise ServiceError(
+            ErrorCode.VERSION_CONFLICT,
+            "The run version changed.",
+            412,
+            details={"expected_version": version, "current_version": run.version},
+        )
+    if generation is not None and run.generation != generation:
+        raise ServiceError(
+            ErrorCode.RUN_GENERATION_CONFLICT,
+            "The run generation changed.",
+            409,
+            details={"expected_generation": generation, "current_generation": run.generation},
+        )
+
+
+async def save_run(transaction: Transaction, run: Run, **columns: Any) -> Run:
+    updated = run.model_copy(update={"version": run.version + 1, "updated_at": utc_now()})
+    await transaction.update_versioned(
+        tables.runs,
+        run.id,
+        run.version,
+        {
+            **columns,
+            "status": updated.status,
+            "generation": updated.generation,
+            "snapshot_json": updated.model_dump(mode="json"),
+            "updated_at": updated.updated_at.isoformat(),
+        },
+    )
+    return updated
+
+
+async def run_event(
+    transaction: Transaction, run: Run, event_type: EventName, payload: dict[str, JsonValue]
+) -> None:
+    await transaction.append_event(
+        EventDraft(
+            type=event_type,
+            session_id=run.session_id,
+            turn_id=run.turn_id,
+            run_id=run.id,
+            generation=run.generation,
+            payload=payload,
+        )
+    )
+
+
+def accepted(run: Run) -> MutationResult:
+    body = RunAccepted(
+        turn_id=run.turn_id,
+        run_id=run.id,
+        status=run.status,
+        generation=run.generation,
+        version=run.version,
+        links={"run": f"/api/v1/runs/{run.id}", "events": f"/api/v1/events?run_id={run.id}"},
+    )
+    return MutationResult(
+        status_code=202,
+        body=body.model_dump(mode="json"),
+        headers={"Location": body.links["run"], "ETag": f'"{run.version}"'},
+    )
+
+
+async def transition(
+    transaction: Transaction,
+    row: RowMapping,
+    status: RunStatus,
+    reason: str | None = None,
+    *,
+    worker_owner: str | None = None,
+) -> Run:
+    run = run_record(row)
+    if status not in TRANSITIONS[run.status]:
+        raise ServiceError(
+            ErrorCode.DEPENDENCY_CONFLICT,
+            f"Cannot transition a run from {run.status} to {status}.",
+            409,
+        )
+    now = utc_now()
+    elapsed = run.elapsed_ms
+    if row["active_since"] is not None:
+        elapsed += max(
+            0, int((now - datetime.fromisoformat(row["active_since"])).total_seconds() * 1000)
+        )
+    terminal = status in TERMINAL_STATUSES
+    if terminal:
+        await reject_pending_inputs(transaction, run)
+        run = run.model_copy(update={"pending_input_ids": []})
+    owns_slot = row["slot_session_id"] is not None or status == "running"
+    updated = await save_run(
+        transaction,
+        run.model_copy(update={"status": status, "elapsed_ms": elapsed}),
+        active_since=now.isoformat() if status == "running" else None,
+        worker_owner=worker_owner,
+        slot_session_id=run.session_id if owns_slot and not terminal else None,
+    )
+    if (status == "running" and row["slot_session_id"] is None) or (terminal and owns_slot):
+        await transaction.connection.execute(
+            update(history.sessions)
+            .where(history.sessions.c.id == run.session_id)
+            .values(
+                active_run_id=None if terminal else run.id,
+                version=history.sessions.c.version + 1,
+                updated_at=now.isoformat(),
+            )
+        )
+    turn_status = {"succeeded": "completed", "failed": "failed", "cancelled": "cancelled"}.get(
+        status, "active" if owns_slot else "queued"
+    )
+    await transaction.connection.execute(
+        update(history.turns)
+        .where(history.turns.c.id == run.turn_id)
+        .values(status=turn_status, version=history.turns.c.version + 1, updated_at=now.isoformat())
+    )
+    await transaction.connection.execute(
+        update(tables.graph_threads)
+        .where(tables.graph_threads.c.thread_id == run.thread_id)
+        .values(status=status)
+    )
+    await run_event(
+        transaction,
+        updated,
+        "run.finished" if terminal else "run.status",
+        {"status": status, "version": updated.version, "reason": reason},
+    )
+    return updated
+
+
+async def reject_pending_inputs(transaction: Transaction, run: Run) -> None:
+    values = (
+        (
+            await transaction.connection.execute(
+                select(tables.run_inputs.c.snapshot_json).where(
+                    tables.run_inputs.c.run_id == run.id, tables.run_inputs.c.status == "pending"
+                )
+            )
+        )
+        .scalars()
+        .all()
+    )
+    now = utc_now()
+    for value in values:
+        item = RunInput.model_validate(value)
+        updated = item.model_copy(
+            update={
+                "status": "rejected",
+                "version": item.version + 1,
+                "updated_at": now,
+            }
+        )
+        await transaction.update_versioned(
+            tables.run_inputs,
+            item.id,
+            item.version,
+            {
+                "status": "rejected",
+                "updated_at": now.isoformat(),
+                "snapshot_json": updated.model_dump(mode="json"),
+            },
+        )
+        await run_event(
+            transaction,
+            run,
+            "input.applied",
+            {
+                "input_id": item.id,
+                "status": "rejected",
+                "applied_generation": None,
+            },
+        )
+    await transaction.connection.execute(
+        update(tables.run_questions)
+        .where(
+            tables.run_questions.c.run_id == run.id,
+            tables.run_questions.c.status.in_(["pending", "answer_received"]),
+        )
+        .values(
+            status="cancelled",
+            version=tables.run_questions.c.version + 1,
+            updated_at=now.isoformat(),
+        )
+    )

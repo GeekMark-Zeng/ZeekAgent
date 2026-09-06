@@ -69,3 +69,14 @@
 - 验证：事件日志及受影响事务测试 28 项通过；3 项 SSE 传输场景通过，首次发现 Starlette 将发送超时转换为 `ClientDisconnect` 后修正断言，仅重跑失败项。ruff/mypy 通过。本次仅运行相关集合，未重复完整套件。
 - 限制：本次为 I05 的可独立提交部分，未增加 HTTP 操作；首次订阅和自动重连优先级已通过 grilling 提出 Q36/Q37，等待确认后接入路由，运行队列继续实现。
 - 提交标题：`feat(core): add durable event replay and bounded SSE transport`。
+
+## 2026-09-06 · I05b 持久运行队列与输入控制
+
+- I05a 提交：`ab45cff`。
+- 增加 `0003_runs` 迁移，保存独立 Graph Thread、不可变 Run 配置、运行队列、输入和问题；数据库唯一槽保证同会话串行，不同会话可同时领取。
+- Turn、原始用户消息、queued Run 和创建事件同事务接受，幂等重放不重复产生历史；配置在接受时冻结，会话之后修改默认模式/模型不改变已接受 Run。
+- 实现取消、终态防迟到回调、等待期间保留槽、未领取取消不夺取其他 Run 的槽，以及中断 worker 的保守恢复标记。已保存队列可在普通重启后领取。
+- 引导先保存 pending，在执行边界一次应用并递增代次；答案须匹配同代次未解决问题及输入 schema，不单独递增目标代次。重复请求重放原接受结果；原始历史保留输入来源。
+- 验证：新增 12 项运行场景；取消后遗留 pending 输入先用测试复现，再修复为同事务拒绝并清空。提交准备阶段因共享历史表和迁移改动运行一次完整套件，96 项通过；ruff/mypy 通过。
+- 限制：本次为业务运行控制，后台实际执行器与 HTTP 接口继续接入；自动恢复可确认安全任务需要 I06/I08 的 checkpoint/Operation 核对，当前中断活动 worker 保守进入 recovery_required，待审状态保持待审。
+- 提交标题：`feat(core): persist run scheduling and safe-boundary inputs`。

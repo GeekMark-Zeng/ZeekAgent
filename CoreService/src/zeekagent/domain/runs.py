@@ -1,0 +1,154 @@
+"""Run identity, lifecycle, usage, and safe-boundary input contracts."""
+
+from typing import Annotated, Any, Literal, Self
+
+from pydantic import Field, JsonValue, model_validator
+
+from zeekagent.domain.models import PositiveInt, StrictModel
+from zeekagent.domain.resources import (
+    NonemptyString,
+    Page,
+    Resource,
+    UserInput,
+    _nonnullable_schema,
+)
+
+RunStatus = Literal[
+    "queued",
+    "running",
+    "waiting_approval",
+    "waiting_input",
+    "paused",
+    "cancelling",
+    "cancelled",
+    "failed",
+    "succeeded",
+    "recovery_required",
+]
+TERMINAL_STATUSES = frozenset({"cancelled", "failed", "succeeded"})
+PhaseName = Literal["context", "intent", "plan", "execute", "verify", "fix", "response"]
+NonnegativeInt = Annotated[int, Field(strict=True, ge=0)]
+
+
+class Usage(StrictModel):
+    input_tokens: NonnegativeInt | None = None
+    output_tokens: NonnegativeInt | None = None
+    total_tokens: NonnegativeInt | None = None
+    cost_amount: float | None = Field(default=None, ge=0)
+    currency: str | None = None
+    estimated: bool = False
+    source: Literal["provider", "local_estimate", "unavailable"] = "unavailable"
+
+
+class PhaseSummary(StrictModel):
+    phase: PhaseName
+    iteration: NonnegativeInt = 0
+    status: Literal["started", "completed", "skipped", "failed"]
+    reason: str | None = None
+    usage: Usage = Field(default_factory=Usage)
+
+
+class CheckpointRef(StrictModel):
+    thread_id: NonemptyString
+    checkpoint_ns: str
+    checkpoint_id: NonemptyString
+    graph_version: str
+    config_digest: str
+
+
+class TurnCreate(StrictModel):
+    input: UserInput
+    mode: NonemptyString | None = Field(
+        default=None, exclude_if=lambda value: value is None, json_schema_extra=_nonnullable_schema
+    )
+    model_ref: str | None = None
+    busy_action: Literal["reject", "queue"] = "queue"
+
+    @model_validator(mode="before")
+    @classmethod
+    def mode_is_not_null(cls, value: Any) -> Any:
+        if isinstance(value, dict) and value.get("mode", "build") is None:
+            raise ValueError("The mode field cannot be null.")
+        return value
+
+
+class Run(Resource):
+    turn_id: NonemptyString
+    session_id: NonemptyString
+    status: RunStatus
+    generation: PositiveInt = 1
+    thread_id: NonemptyString
+    workflow_version_id: NonemptyString | None = None
+    config_digest: str
+    graph_version: str
+    elapsed_ms: NonnegativeInt = 0
+    checkpoint_ref: CheckpointRef | None = None
+    checkpoint_sync: Literal["unverified", "confirmed", "mismatch"] = "unverified"
+    pending_input_ids: list[str] = Field(default_factory=list)
+    pending_approval_ids: list[str] = Field(default_factory=list)
+    usage: Usage = Field(default_factory=Usage)
+    origin_run_id: NonemptyString | None = None
+    retry_of_run_id: NonemptyString | None = None
+    phases: list[PhaseSummary] = Field(default_factory=list)
+
+
+class RunAccepted(StrictModel):
+    turn_id: NonemptyString
+    run_id: NonemptyString
+    status: RunStatus
+    generation: PositiveInt
+    version: PositiveInt
+    links: dict[str, str]
+
+
+class RunCancel(StrictModel):
+    expected_version: PositiveInt
+    expected_generation: PositiveInt
+    reason: str = "Cancelled by the user."
+
+
+class RunInputCreate(StrictModel):
+    kind: Literal["steer", "answer"]
+    input: UserInput
+    expected_generation: PositiveInt
+    question_id: NonemptyString | None = Field(
+        default=None, exclude_if=lambda value: value is None, json_schema_extra=_nonnullable_schema
+    )
+
+    @model_validator(mode="before")
+    @classmethod
+    def question_is_not_null(cls, value: Any) -> Any:
+        if isinstance(value, dict) and "question_id" in value and value["question_id"] is None:
+            raise ValueError("The question_id field cannot be null.")
+        return value
+
+    @model_validator(mode="after")
+    def answer_has_a_question(self) -> Self:
+        if self.kind == "answer" and self.question_id is None:
+            raise ValueError("An answer requires question_id.")
+        if self.kind == "steer" and self.question_id is not None:
+            raise ValueError("Steering cannot answer a question.")
+        return self
+
+
+class RunInput(Resource):
+    run_id: NonemptyString
+    kind: Literal["steer", "answer"]
+    status: Literal["pending", "applied", "rejected", "superseded"] = "pending"
+    expected_generation: PositiveInt
+    applied_generation: PositiveInt | None = None
+    input: UserInput
+    question_id: NonemptyString | None = None
+
+
+class RunConfiguration(StrictModel):
+    mode: str
+    model_ref: str | None
+    execution_mode: Literal["trusted_local", "isolated"]
+    workspace_id: str | None
+    context_epoch: NonnegativeInt
+    limits: dict[str, JsonValue]
+
+
+class RunPage(Page[Run]):
+    pass

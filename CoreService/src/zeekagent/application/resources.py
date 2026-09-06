@@ -53,6 +53,7 @@ def session_record(row: RowMapping) -> Session:
         execution_mode=row["execution_mode"],
         parent_session_id=row["parent_session_id"],
         working_copy_id=row["working_copy_id"],
+        active_run_id=row["active_run_id"],
         archived=row["archived_at"] is not None,
         context_epoch=row["context_epoch"],
     )

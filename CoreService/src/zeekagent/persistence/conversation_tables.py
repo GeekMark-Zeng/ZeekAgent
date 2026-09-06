@@ -38,6 +38,7 @@ sessions = Table(
     Column("execution_mode", String, nullable=False),
     Column("parent_session_id", String, ForeignKey("zeek_sessions.id")),
     Column("working_copy_id", String),
+    Column("active_run_id", String),
     Column("archived_at", String),
     Column("context_epoch", Integer, nullable=False, server_default="0"),
 )
