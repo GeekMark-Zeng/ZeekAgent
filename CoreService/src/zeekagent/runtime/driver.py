@@ -12,6 +12,7 @@ from langgraph.graph.state import CompiledStateGraph
 from langgraph.stream.run_stream import AsyncGraphRunStream
 from langsmith import tracing_context
 
+from zeekagent.application.artifacts import ArtifactService
 from zeekagent.application.credentials import CredentialService
 from zeekagent.application.execution import ExecutionJournal
 from zeekagent.application.run_inputs import RunInputService
@@ -178,7 +179,11 @@ class RunDriver:
                         self.journal,
                         observer,
                         ContextAssembler(
-                            self.runs.database, max_projection_bytes=self.settings.max_request_bytes
+                            self.runs.database,
+                            image_loader=ArtifactService(
+                                self.runs.database, self.settings
+                            ).image_input,
+                            max_projection_bytes=self.settings.max_request_bytes,
                         ),
                         self.connections.saver,
                         self.connections.store,

@@ -11,6 +11,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 
 from zeekagent import __version__
+from zeekagent.api.artifacts import router as artifacts_router
 from zeekagent.api.conversations import router as conversations_router
 from zeekagent.api.credentials import router as credentials_router
 from zeekagent.api.events import router as events_router
@@ -23,6 +24,7 @@ from zeekagent.api.middleware import (
 )
 from zeekagent.api.providers import router as providers_router
 from zeekagent.api.runs import router as runs_router
+from zeekagent.application.artifacts import ArtifactService
 from zeekagent.application.credentials import CredentialService
 from zeekagent.application.jobs import JobService
 from zeekagent.application.maintenance import retain_events
@@ -60,6 +62,7 @@ def create_app(
         job_dispatcher: JobDispatcher | None = None
         try:
             assert connections.business is not None
+            app.state.artifacts = ArtifactService(connections.business, settings)
             app.state.credentials = CredentialService(connections.business)
             app.state.providers = ProviderService(
                 connections.business, settings, app.state.credentials
@@ -162,6 +165,7 @@ def create_app(
     app.include_router(execution_router)
     app.include_router(providers_router)
     app.include_router(jobs_router)
+    app.include_router(artifacts_router)
 
     @app.exception_handler(ServiceError)
     async def service_error(request: Request, exc: ServiceError) -> JSONResponse:

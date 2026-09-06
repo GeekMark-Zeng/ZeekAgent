@@ -148,7 +148,12 @@ class JSONBodyMiddleware:
             return
         headers = Headers(scope=scope)
         media_type = headers.get("content-type", "").split(";", 1)[0].strip().lower()
-        if media_type != "application/json":
+        multipart = (
+            scope["method"] == "POST"
+            and scope["path"] == "/api/v1/artifacts"
+            and media_type == "multipart/form-data"
+        )
+        if media_type != "application/json" and not multipart:
             raise ServiceError(
                 ErrorCode.UNSUPPORTED_MEDIA_TYPE, "A JSON request body is required.", 415
             )
@@ -167,12 +172,13 @@ class JSONBodyMiddleware:
                 break
         body = b"".join(chunks)
         try:
-            json.loads(
-                body.decode("utf-8"),
-                object_pairs_hook=_unique_object,
-                parse_constant=_reject_constant,
-                parse_float=_finite_float,
-            )
+            if not multipart:
+                json.loads(
+                    body.decode("utf-8"),
+                    object_pairs_hook=_unique_object,
+                    parse_constant=_reject_constant,
+                    parse_float=_finite_float,
+                )
         except (ValueError, UnicodeDecodeError, RecursionError) as exc:
             raise ServiceError(
                 ErrorCode.INVALID_REQUEST, "The request body is not valid JSON."

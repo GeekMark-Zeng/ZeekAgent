@@ -18,6 +18,7 @@ from langchain_core.messages import AIMessage
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.runs import RunConfiguration
+from zeekagent.integrations.image_content import image_media_type
 from zeekagent.integrations.models import ModelFactory, transient_model_error
 
 
@@ -30,7 +31,7 @@ class FallbackInputUnsupported(ServiceError):
         )
 
 
-def input_supported(request: ModelRequest[Any]) -> bool:
+def input_supported(request: ModelRequest[Any], image_types: list[str]) -> bool:
     profile = request.model.profile or {}
     if request.tools and profile.get("tool_calling") is not True:
         return False
@@ -48,20 +49,30 @@ def input_supported(request: ModelRequest[Any]) -> bool:
         profile.get("structured_output") is True or profile.get("tool_calling") is True
     ):
         return False
-    if profile.get("image_inputs") is not True:
-        for message in request.messages:
-            if isinstance(message.content, list) and any(
-                isinstance(block, dict)
-                and block.get("type") in {"image", "image_url", "input_image"}
-                for block in message.content
-            ):
-                return False
+    for message in request.messages:
+        if isinstance(message.content, list):
+            for block in message.content:
+                if isinstance(block, dict) and block.get("type") in {
+                    "image",
+                    "image_url",
+                    "input_image",
+                }:
+                    if profile.get("image_inputs") is not True or (
+                        image_types and image_media_type(block) not in image_types
+                    ):
+                        return False
     return True
 
 
 class SafeModelFallback(AgentMiddleware[AgentState[Any], Any]):
-    def __init__(self, first: BaseChatModel, *additional: BaseChatModel) -> None:
+    def __init__(
+        self,
+        first: BaseChatModel,
+        *additional: BaseChatModel,
+        image_types: dict[int, list[str]] | None = None,
+    ) -> None:
         self.native = ModelFallbackMiddleware(first, *additional)
+        self.image_types = image_types or {}
 
     async def awrap_model_call(
         self,
@@ -74,7 +85,9 @@ class SafeModelFallback(AgentMiddleware[AgentState[Any], Any]):
             nonlocal blocked
             if blocked is not None:
                 raise blocked
-            if candidate.model is not request.model and not input_supported(candidate):
+            if candidate.model is not request.model and not input_supported(
+                candidate, self.image_types.get(id(candidate.model), [])
+            ):
                 raise FallbackInputUnsupported()
             try:
                 return await handler(candidate)
@@ -100,5 +113,17 @@ async def open_run_models(
         ]
         middleware: list[AgentMiddleware[Any, Any, Any]] = []
         if len(models) > 1:
-            middleware.append(SafeModelFallback(*models[1:]))
+            middleware.append(
+                SafeModelFallback(
+                    *models[1:],
+                    image_types={
+                        id(model): binding.profile.image_media_types
+                        for model, binding in zip(
+                            models,
+                            [configuration.model_binding, *configuration.fallback_bindings],
+                            strict=True,
+                        )
+                    },
+                )
+            )
         yield models[0], middleware

@@ -262,3 +262,13 @@
 - 验证：新增 11 项发现、未知值、分页、边界与缓存事务场景。因提取共享 SDK 客户端并修改 Job 结果发布和公开结构，提交前运行一次完整套件，299 项通过；ruff/mypy、模块化与单文件 OpenAPI 一致性、标准及 275 schema 校验通过。供应商响应由 MockTransport 提供，未进行真实账户联调。
 - 任务清单勾选 I07h。I07 整项仍保留未完成，embedding 等剩余执行适配继续承接，后续权限、工具、记忆及工作流任务继续按清单推进。
 - 提交标题：`feat(core): discover provider models without guessing capabilities`。
+
+## 2026-09-06 · I15a 附件存储与原生图片输入
+
+- 上一提交：`f043099`。新增 `0011_artifacts`、按 SHA-256 存储的原子 blob 与不可变元数据，发布事务同时记录幂等响应和 artifact.created。上传严格检查 multipart 字段与请求总大小，识别图片签名/UTF-8 文本；不透明导入包不解析执行。
+- 新增上传、元数据、单区间下载和运行引用分页四个接口，运行时达到 43 个操作、33 条路径。下载与模型读取校验摘要/长度，文件名不参与存储路径；缺失/损坏返回明确错误。
+- 图片加载接入真实后台图与三协议原生适配，投影总大小、视觉/MIME 能力和备用模型兼容性在请求前执行。测试发现标准图片转换丢失 detail，采用原生支持的 image_url 形式保留 OpenAI 参数，Anthropic 由原生集成转换。
+- 用户已确认 Q42/Q43，记录 D42/D43：embedding 期望维度与可选请求参数分开，embedding 测试使用独立配置且禁止 model_ref。适配器与对应机器契约在下一批实现。
+- 验证：新增 20 项附件/协议/兼容性场景；受影响集合 32 项通过。因改动共享请求中间件、运行上下文和迁移，提交前完整回归一次，319 项通过，4 项已知依赖警告。ruff/格式/mypy、275 schema 与两种设计 OpenAPI 一致性、运行时 OpenAPI 标准校验通过。模型响应为 MockTransport，未宣称真实供应商联调。
+- 清单勾选 I15a，增加[附件交付说明](artifacts.md)。I15 整项继续保留未完成，导出/Gist、生成产物和保留依赖后续承接。
+- 提交标题：`feat(core): persist artifacts and execute native image inputs`。

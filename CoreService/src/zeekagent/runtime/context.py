@@ -13,6 +13,7 @@ from zeekagent.domain.providers import ModelProfile
 from zeekagent.domain.resources import Message
 from zeekagent.domain.runs import RunConfiguration
 from zeekagent.domain.serialization import canonical_json
+from zeekagent.integrations.image_content import image_media_type
 from zeekagent.persistence import conversation_tables as history
 from zeekagent.persistence import execution_tables as execution
 from zeekagent.persistence import run_tables
@@ -242,6 +243,19 @@ class ContextAssembler:
                     "high" if requested == "high" else ("low" if requested == "low" else "auto")
                 )
                 part = await self.image_loader(block.artifact_id, detail)
+                if (
+                    profile.image_media_types
+                    and image_media_type(part) not in profile.image_media_types
+                ):
+                    raise ServiceError(
+                        ErrorCode.MODEL_CAPABILITY_UNSUPPORTED,
+                        "The model does not accept this image MIME type.",
+                        422,
+                        details={
+                            "artifact_id": block.artifact_id,
+                            "media_type": image_media_type(part),
+                        },
+                    )
             if part is not None:
                 size += len(canonical_json(part).encode("utf-8"))
                 self._check_size(size)

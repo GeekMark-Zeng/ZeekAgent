@@ -109,6 +109,8 @@
 | D39 / Q39 | 默认主模型及完整优先级 | 增加服务 default_model_ref；本轮显式模型 → 会话模型 → 主 Agent 显式模型 → 工作区模型 → 服务默认模型；本轮显式 null 跳过会话选择，返回后三级 | 无配置时明确诊断，不猜 Provider；接受 Turn 时冻结选择及来源，模型/模式变更影响下一 Turn |
 | D40 / Q40 | token／费用硬预算 | V1 只保留用量展示，硬预算移到 V2 | V1 不接受 token_budget/cost_budget 配置；保留用量事实、估算/未知标记、运行时长/并发/超时保护和模型上下文窗口约束 |
 | D41 / Q41 | 发现模型缺少能力信息 | 独立发现结构允许未知能力为 null，并记录信息来源；执行用 ModelProfile 继续严格校验 | 不将未知补成 false 或虚构容量；能力未补齐不自动启用；LangChain 静态资料仅作可见建议，不视作当前端点实测能力 |
+| D42 / Q42 | Embedding 维度含义 | dimensions 为期望返回的向量/索引宽度；可选 request_dimensions 仅显式配置时发送，且须与 dimensions 一致 | 兼容不接受维度调整参数的固定维度服务；适配器必须校验实际向量宽度 |
+| D43 / Q43 | Embedding 连接测试模型 | 使用 Provider 独立 embedding_profile；embedding 测试禁止同时传 model_ref | 聊天测试维持既有选择规则，不将聊天模型引用隐式用于 embedding |
 
 规范依据：[WHATWG Server-sent events](https://html.spec.whatwg.org/multipage/server-sent-events.html)。
 

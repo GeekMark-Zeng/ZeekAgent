@@ -160,13 +160,17 @@ class Answer(BaseModel):
 
 
 @pytest.mark.parametrize(
-    "requirement", ["image", "tools", "provider_output", "tool_output", "auto_output"]
+    "requirement", ["image", "image_mime", "tools", "provider_output", "tool_output", "auto_output"]
 )
 async def test_incompatible_fallbacks_are_skipped_before_dispatch(requirement):
     primary = FakeListChatModel(responses=["unused"])
     incompatible = FakeListChatModel(
         responses=["unused"],
-        profile={"image_inputs": False, "tool_calling": False, "structured_output": False},
+        profile={
+            "image_inputs": requirement == "image_mime",
+            "tool_calling": False,
+            "structured_output": False,
+        },
     )
     compatible = FakeListChatModel(
         responses=["unused"],
@@ -174,7 +178,7 @@ async def test_incompatible_fallbacks_are_skipped_before_dispatch(requirement):
     )
     options = {}
     messages = [HumanMessage(content="Hello")]
-    if requirement == "image":
+    if requirement in {"image", "image_mime"}:
         messages = [
             HumanMessage(
                 content=[{"type": "image_url", "image_url": {"url": "data:image/png;base64,AA=="}}]
@@ -197,7 +201,11 @@ async def test_incompatible_fallbacks_are_skipped_before_dispatch(requirement):
             raise ModelAPIError("Unavailable")
         return ModelResponse(result=[AIMessage(content="Okay")])
 
-    result = await SafeModelFallback(incompatible, compatible).awrap_model_call(request, handler)
+    result = await SafeModelFallback(
+        incompatible,
+        compatible,
+        image_types={id(incompatible): ["image/jpeg"], id(compatible): ["image/png"]},
+    ).awrap_model_call(request, handler)
     assert called == [primary, compatible]
     assert result.result[0].content == "Okay"
 
