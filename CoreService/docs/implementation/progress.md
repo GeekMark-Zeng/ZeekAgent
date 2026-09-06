@@ -372,3 +372,11 @@
 - 验证：第一批新增记忆/上下文/三协议/fallback 定向 15 项通过；引导修复及既有上下文/Driver/记忆回归 34 项通过。因共享模型调用链与迁移，全量仅运行一次，518 项通过、2 项符号链接权限跳过、4 项已知依赖警告。随后补充取消期间捕获的复现/修复，最终相关运行链 18 项通过，按测试政策未重复全量。Ruff/格式/mypy（154 源文件）、两种 OpenAPI 标准/语义一致性及语言/行数检查通过。
 - 未验证真实 Provider 或其他宿主平台；独立记忆估算不替代完整输入窗口保护。I16/I17 整项继续承接语义索引、自动提取、pin/摘要/clear 与其他上下文来源。
 - 提交标题：`feat(core): inject scoped memories and record model input provenance`。
+
+## 2026-09-07 · I09a 不可变文件清单与共享内容存储
+
+- 上一提交：`e5cc062`。推进 I09 前通过 grilling 核对既有契约并提出 Q63–Q68，尚待用户答复；独立完成不依赖这些选择的内容存取底座，没有擅自确定采集或安装策略。
+- 新增冻结的 FileManifest/SnapshotFile/SnapshotBlob 内部模型和 SnapshotContentStore，复用附件 BlobStore。规范排序、SHA-256、原始字节/执行位/空目录、内容去重、冲突路径及完整性检查均有实际实现。
+- 通过两项 LangChain MCP 核对原生图状态与宿主文件版本的职责边界；原生 Saver 保持不变。当前不执行工作区遍历/恢复，不登记公共 Snapshot 或 Artifact 元数据，不将仅有内容 blob 描述为完整可恢复文件锚点。
+- 验证：文件快照定向 32 项通过；Ruff/格式/mypy（156 源文件）通过。此批仅新增未接线的内部模块，无共享运行链、配置或迁移变化，因此未运行完整套件。清单仅勾选 I09a，I09 整项保持未完成，API 规范与实际操作数均不变。
+- 提交标题：`feat(core): add immutable file snapshot content manifests`。
