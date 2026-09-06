@@ -113,3 +113,4 @@ class ModelBinding(StrictModel):
     profile: ModelProfile
     provider_scope: Literal["user", "workspace"]
     workspace_id: str | None = None
+    provider_resource_id: NonemptyString | None = None

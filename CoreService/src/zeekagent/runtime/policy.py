@@ -5,13 +5,18 @@ from collections.abc import Awaitable, Callable
 from typing import Any
 
 from langchain.agents.middleware import AgentMiddleware, AgentState, ModelRequest, ModelResponse
+from sqlalchemy import select
 
 from zeekagent.application.execution import require_running
 from zeekagent.application.runs import RunService
 from zeekagent.config import AppSettings
-from zeekagent.configuration.model_selection import ModelResolver
+from zeekagent.configuration.model_selection import ModelResolver, select_provider
+from zeekagent.configuration.provider_catalog import ProviderCatalog
+from zeekagent.configuration.provider_identity import activation_digest, provider_id
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.providers import ModelBinding
+from zeekagent.persistence.configuration_tables import configuration_mutations
+from zeekagent.persistence.provider_tables import providers
 from zeekagent.persistence.transactions import Database
 
 
@@ -27,23 +32,22 @@ class SteeringBoundary(ServiceError):
 class ModelTargetPolicy:
     def __init__(self, database: Database, settings: AppSettings) -> None:
         self.resolver = ModelResolver(database, settings)
+        self.database = database
+        self.catalog = ProviderCatalog(database, settings)
 
     async def authorize(self, binding: ModelBinding) -> None:
-        if binding.provider_scope == "workspace":
-            raise ServiceError(
-                ErrorCode.DEPENDENCY_UNAVAILABLE,
-                "Workspace provider execution requires the resource activation service.",
-                503,
-            )
-        current = await self.resolver.resolve(
-            workspace_id=binding.workspace_id,
-            turn_model=binding.model_ref,
-            turn_model_present=True,
-            session_model=None,
+        user, workspace = await self.resolver.documents(binding.workspace_id)
+        entry, scope = select_provider(
+            user,
+            workspace,
+            binding.workspace_id,
+            binding.provider_resource_id or binding.model_ref.partition("/")[0],
         )
-        if (current.provider.protocol, current.provider.base_url, current.provider_scope) != (
+        current = entry.definition
+        if (current.protocol, current.base_url, current.credential_ref, scope) != (
             binding.provider.protocol,
             binding.provider.base_url,
+            binding.provider.credential_ref,
             binding.provider_scope,
         ):
             raise ServiceError(
@@ -51,6 +55,35 @@ class ModelTargetPolicy:
                 "The configured provider target changed after this run was accepted.",
                 403,
             )
+        scope_id = binding.workspace_id if scope == "workspace" else None
+        root = await self.catalog.root(scope_id)
+        async with self.database.engine.connect() as connection:
+            pending = await connection.scalar(
+                select(configuration_mutations.c.id).where(
+                    configuration_mutations.c.root == str(root),
+                    configuration_mutations.c.workspace == (scope == "workspace"),
+                    configuration_mutations.c.state == "prepared",
+                )
+            )
+            if pending is not None:
+                raise ServiceError(
+                    ErrorCode.DEPENDENCY_UNAVAILABLE,
+                    "Provider configuration requires write reconciliation.",
+                    503,
+                )
+            if scope == "workspace":
+                activation = await connection.scalar(
+                    select(providers.c.activation_digest).where(
+                        providers.c.id == provider_id(entry, scope_id),
+                        providers.c.deleted.is_(False),
+                    )
+                )
+                if activation != activation_digest(current, scope_id):
+                    raise ServiceError(
+                        ErrorCode.PERMISSION_DENIED,
+                        "Enable the workspace provider explicitly for this target and credential.",
+                        403,
+                    )
 
 
 class ModelDispatchGate(AgentMiddleware[AgentState[Any], Any]):

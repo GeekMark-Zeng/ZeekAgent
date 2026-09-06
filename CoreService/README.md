@@ -41,6 +41,8 @@ uv run --locked python -m zeekagent --host 127.0.0.1 --port 8765
 | `POST /api/v1/sessions/{id}/turns` | 接受对话任务并由服务在后台执行 |
 | `GET /api/v1/messages/search` | 中文/英文关键词检索及范围过滤 |
 | `/api/v1/credentials`、`/api/v1/credentials/{id}` | 凭据创建、元数据读回与撤销 |
+| `/api/v1/providers`、`/api/v1/providers/{id}` | Provider 创建、有效目录、版本化修改与删除 |
+| `GET /api/v1/providers/{id}/models` | 已声明模型的稳定分页，不触发远端发现 |
 | `GET /api/v1/runs/{id}`、`GET /api/v1/turns/{id}/runs` | 持久 Run 与轮次运行历史 |
 | `GET /api/v1/runs/{id}/snapshot` | 一致业务快照、固定消息分页与续订游标 |
 | `GET /api/v1/runs/{id}/questions`、`GET /api/v1/runs/{id}/inputs` | 持久问题、答案和引导状态的固定分页 |

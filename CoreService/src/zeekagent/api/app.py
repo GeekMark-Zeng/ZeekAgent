@@ -20,9 +20,11 @@ from zeekagent.api.middleware import (
     LocalAccessMiddleware,
     apply_transport_headers,
 )
+from zeekagent.api.providers import router as providers_router
 from zeekagent.api.runs import router as runs_router
 from zeekagent.application.credentials import CredentialService
 from zeekagent.application.maintenance import retain_events
+from zeekagent.application.providers import ProviderService
 from zeekagent.application.runs import RunService
 from zeekagent.config import AppSettings
 from zeekagent.configuration.runtime import RunConfigurationResolver, apply_startup_limits
@@ -53,6 +55,10 @@ def create_app(
         try:
             assert connections.business is not None
             app.state.credentials = CredentialService(connections.business)
+            app.state.providers = ProviderService(
+                connections.business, settings, app.state.credentials
+            )
+            await app.state.providers.recover()
             app.state.runs = RunService(
                 connections.business,
                 settings,
@@ -114,6 +120,7 @@ def create_app(
     app.include_router(events_router)
     app.include_router(runs_router)
     app.include_router(execution_router)
+    app.include_router(providers_router)
 
     @app.exception_handler(ServiceError)
     async def service_error(request: Request, exc: ServiceError) -> JSONResponse:
@@ -167,17 +174,25 @@ def create_app(
     @app.get("/api/v1/health", operation_id="getHealth", tags=["Service"])
     async def health() -> Health:
         ready = await connections.ready()
+        configuration_diagnostics = getattr(
+            getattr(app.state, "providers", None), "diagnostics", []
+        )
         return Health(
-            status="ok" if ready else "unavailable",
+            status=("degraded" if configuration_diagnostics else "ok") if ready else "unavailable",
             service_version=__version__,
             storage="ready" if ready else "unavailable",
-            diagnostics=[]
-            if ready
-            else [
-                Diagnostic(
-                    code="storage_unavailable", message="Storage is unavailable.", severity="error"
-                )
-            ],
+            diagnostics=(
+                []
+                if ready
+                else [
+                    Diagnostic(
+                        code="storage_unavailable",
+                        message="Storage is unavailable.",
+                        severity="error",
+                    ),
+                ]
+            )
+            + configuration_diagnostics,
         )
 
     @app.get("/api/v1/capabilities", operation_id="getCapabilities", tags=["Service"])
@@ -196,7 +211,8 @@ def create_app(
                     code="implementation_in_progress",
                     message="Only the listed operations are implemented in this release.",
                     severity="info",
-                )
+                ),
+                *getattr(getattr(app.state, "providers", None), "diagnostics", []),
             ],
         )
 

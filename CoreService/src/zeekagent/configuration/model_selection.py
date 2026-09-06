@@ -9,8 +9,9 @@ from sqlalchemy import select
 
 from zeekagent.config import AppSettings
 from zeekagent.configuration.files import ConfigurationDocument, load_document
+from zeekagent.configuration.provider_identity import provider_id
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.domain.providers import ModelBinding, ModelSource
+from zeekagent.domain.providers import ModelBinding, ModelSource, ProviderFileEntry
 from zeekagent.persistence.conversation_tables import workspaces
 from zeekagent.persistence.transactions import Database
 
@@ -57,6 +58,44 @@ def configured_model(document: ConfigurationDocument, key: str) -> str | None:
             ErrorCode.INVALID_REQUEST, "A configured model reference must be a string or null.", 422
         )
     return value
+
+
+def select_provider(
+    user: ConfigurationDocument,
+    workspace: ConfigurationDocument,
+    workspace_id: str | None,
+    provider_key: str,
+) -> tuple[ProviderFileEntry, Literal["user", "workspace"]]:
+    provider_key = unquote(provider_key)
+    selected = None
+    scope: Literal["user", "workspace"] = "user"
+    for current_scope, document in [("user", user), ("workspace", workspace)]:
+        matches = [
+            entry
+            for name, entry in document.providers.items()
+            if provider_key
+            in {
+                name,
+                entry.id,
+                provider_id(entry, workspace_id if current_scope == "workspace" else None),
+            }
+        ]
+        if len(matches) > 1:
+            raise ServiceError(
+                ErrorCode.DEPENDENCY_CONFLICT, "The provider reference is ambiguous.", 409
+            )
+        if matches:
+            selected = matches[0]
+            scope = "workspace" if current_scope == "workspace" else "user"
+    if selected is None:
+        raise ServiceError(
+            ErrorCode.RESOURCE_NOT_FOUND, "The selected provider is not configured.", 404
+        )
+    if not selected.enabled:
+        raise ServiceError(
+            ErrorCode.DEPENDENCY_UNAVAILABLE, "The selected provider is disabled.", 503
+        )
+    return selected, scope
 
 
 class ModelResolver:
@@ -126,30 +165,7 @@ class ModelResolver:
             raise ServiceError(
                 ErrorCode.INVALID_REQUEST, "Use provider/model for a model reference.", 422
             )
-        provider_key = unquote(provider_key)
-        selected = None
-        scope: Literal["user", "workspace"] = "user"
-        for current_scope, document in [("user", user), ("workspace", workspace)]:
-            matches = [
-                entry
-                for name, entry in document.providers.items()
-                if name == provider_key or entry.id == provider_key
-            ]
-            if len(matches) > 1:
-                raise ServiceError(
-                    ErrorCode.DEPENDENCY_CONFLICT, "The provider reference is ambiguous.", 409
-                )
-            if matches:
-                selected = matches[0]
-                scope = "workspace" if current_scope == "workspace" else "user"
-        if selected is None:
-            raise ServiceError(
-                ErrorCode.RESOURCE_NOT_FOUND, "The selected provider is not configured.", 404
-            )
-        if not selected.enabled:
-            raise ServiceError(
-                ErrorCode.DEPENDENCY_UNAVAILABLE, "The selected provider is disabled.", 503
-            )
+        selected, scope = select_provider(user, workspace, workspace_id, provider_key)
         profile = next(
             (item for item in selected.definition.model_profiles if item.name == model_name), None
         )
@@ -166,4 +182,7 @@ class ModelResolver:
             profile=profile,
             provider_scope=scope,
             workspace_id=workspace_id,
+            provider_resource_id=provider_id(
+                selected, workspace_id if scope == "workspace" else None
+            ),
         )

@@ -1,0 +1,94 @@
+"""Provider source management and read-only model catalog endpoints."""
+
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Request, Response
+from fastapi.responses import JSONResponse
+
+from zeekagent.api.dependencies import (
+    IDEMPOTENT,
+    VERSIONED,
+    IdempotencyKey,
+    Paging,
+    ResourceVersion,
+    mutation_response,
+)
+from zeekagent.application.providers import ProviderService
+from zeekagent.domain.providers import (
+    ModelPage,
+    Provider,
+    ProviderCreate,
+    ProviderPage,
+    ProviderPatch,
+)
+
+router = APIRouter(prefix="/api/v1", tags=["Providers"])
+
+
+def provider_service(request: Request) -> ProviderService:
+    service: ProviderService = request.app.state.providers
+    return service
+
+
+Providers = Annotated[ProviderService, Depends(provider_service)]
+
+
+@router.get("/providers", operation_id="listProviders")
+async def list_providers(
+    service: Providers, page: Paging, workspace_id: str | None = None
+) -> ProviderPage:
+    return await service.list(
+        workspace_id, limit=page.limit, cursor=page.cursor, snapshot_cursor=page.snapshot_cursor
+    )
+
+
+@router.post(
+    "/providers",
+    operation_id="createProvider",
+    response_model=Provider,
+    status_code=201,
+    openapi_extra=IDEMPOTENT,
+)
+async def create_provider(
+    body: ProviderCreate, service: Providers, key: IdempotencyKey
+) -> JSONResponse:
+    return mutation_response(await service.create(body, key))
+
+
+@router.get("/providers/{provider_id}", operation_id="getProvider")
+async def get_provider(provider_id: str, service: Providers, response: Response) -> Provider:
+    resource = await service.get(provider_id)
+    response.headers["ETag"] = f'"{resource.version}"'
+    return resource
+
+
+@router.patch(
+    "/providers/{provider_id}",
+    operation_id="patchProvider",
+    response_model=Provider,
+    openapi_extra=VERSIONED,
+)
+async def patch_provider(
+    provider_id: str, body: ProviderPatch, service: Providers, version: ResourceVersion
+) -> JSONResponse:
+    return mutation_response(await service.patch(provider_id, body, version))
+
+
+@router.delete(
+    "/providers/{provider_id}",
+    operation_id="deleteProvider",
+    status_code=204,
+    openapi_extra=VERSIONED,
+)
+async def delete_provider(
+    provider_id: str, service: Providers, version: ResourceVersion
+) -> Response:
+    await service.delete(provider_id, version)
+    return Response(status_code=204)
+
+
+@router.get("/providers/{provider_id}/models", operation_id="listProviderModels")
+async def list_models(provider_id: str, service: Providers, page: Paging) -> ModelPage:
+    return await service.models(
+        provider_id, limit=page.limit, cursor=page.cursor, snapshot_cursor=page.snapshot_cursor
+    )
