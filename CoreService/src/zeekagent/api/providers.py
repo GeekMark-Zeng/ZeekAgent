@@ -13,13 +13,17 @@ from zeekagent.api.dependencies import (
     ResourceVersion,
     mutation_response,
 )
+from zeekagent.application.provider_tests import ProviderTests
 from zeekagent.application.providers import ProviderService
+from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.jobs import JobAccepted
 from zeekagent.domain.providers import (
     ModelPage,
     Provider,
     ProviderCreate,
     ProviderPage,
     ProviderPatch,
+    ProviderTest,
 )
 
 router = APIRouter(prefix="/api/v1", tags=["Providers"])
@@ -31,6 +35,27 @@ def provider_service(request: Request) -> ProviderService:
 
 
 Providers = Annotated[ProviderService, Depends(provider_service)]
+
+
+@router.post(
+    "/providers/{provider_id}/tests",
+    operation_id="testProvider",
+    status_code=202,
+    response_model=JobAccepted,
+    openapi_extra=IDEMPOTENT,
+)
+async def test_provider(
+    provider_id: str, body: ProviderTest, request: Request, key: IdempotencyKey
+) -> JSONResponse:
+    dispatcher = request.app.state.job_dispatcher
+    if dispatcher is None or dispatcher.stopping:
+        raise ServiceError(
+            ErrorCode.DEPENDENCY_UNAVAILABLE, "The background job executor is not running.", 503
+        )
+    service: ProviderTests = request.app.state.provider_tests
+    result = await service.accept(provider_id, body, key)
+    dispatcher.notify()
+    return mutation_response(result)
 
 
 @router.get("/providers", operation_id="listProviders")

@@ -7,7 +7,13 @@ from pydantic import Field, StrictBool, field_validator, model_validator
 
 from zeekagent.domain.configuration import ResourceSource, WriteScope
 from zeekagent.domain.models import Diagnostic, PositiveInt, StrictModel
-from zeekagent.domain.resources import NonemptyString, Page, PatchModel, Resource
+from zeekagent.domain.resources import (
+    NonemptyString,
+    Page,
+    PatchModel,
+    Resource,
+    _nonnullable_schema,
+)
 
 ProviderProtocol = Literal["openai_chat", "openai_responses", "anthropic_messages"]
 ModelSource = Literal["turn", "session", "agent", "workspace", "service"]
@@ -83,6 +89,20 @@ class ProviderPatch(PatchModel):
     nullable_fields: ClassVar[frozenset[str]] = frozenset()
     definition: ProviderDefinition | None = None
     enabled: StrictBool | None = None
+
+
+class ProviderTest(StrictModel):
+    model_ref: NonemptyString | None = Field(
+        default=None, exclude_if=lambda value: value is None, json_schema_extra=_nonnullable_schema
+    )
+    test_kind: Literal["chat", "embedding"] = "chat"
+
+    @model_validator(mode="before")
+    @classmethod
+    def explicit_model_is_not_null(cls, value: object) -> object:
+        if isinstance(value, dict) and "model_ref" in value and value["model_ref"] is None:
+            raise ValueError("An explicit probe model cannot be null.")
+        return value
 
 
 class Provider(Resource):

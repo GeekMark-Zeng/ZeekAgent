@@ -9,6 +9,7 @@ from zeekagent.configuration.provider_catalog import ProviderCatalog
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.providers import Provider, ProviderFileEntry
 from zeekagent.persistence.conversation_tables import sessions, workspaces
+from zeekagent.persistence.job_tables import jobs
 from zeekagent.persistence.run_tables import config_snapshots, runs
 
 
@@ -24,6 +25,19 @@ async def check_provider_dependencies(
 
     dependencies: list[JsonValue] = []
     async with catalog.database.engine.connect() as connection:
+        pending_jobs = (
+            (
+                await connection.execute(
+                    select(jobs.c.id).where(
+                        jobs.c.status.not_in(["succeeded", "failed", "cancelled"]),
+                        jobs.c.payload_json["provider_id"].as_string() == resource.id,
+                    )
+                )
+            )
+            .scalars()
+            .all()
+        )
+        dependencies.extend("job:" + job_id for job_id in pending_jobs)
         scope_ids = list((await connection.scalars(select(workspaces.c.id))).all())
         session_rows = (
             (

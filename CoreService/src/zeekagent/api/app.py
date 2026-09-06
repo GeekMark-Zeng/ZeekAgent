@@ -15,6 +15,7 @@ from zeekagent.api.conversations import router as conversations_router
 from zeekagent.api.credentials import router as credentials_router
 from zeekagent.api.events import router as events_router
 from zeekagent.api.execution import router as execution_router
+from zeekagent.api.jobs import router as jobs_router
 from zeekagent.api.middleware import (
     JSONBodyMiddleware,
     LocalAccessMiddleware,
@@ -23,7 +24,9 @@ from zeekagent.api.middleware import (
 from zeekagent.api.providers import router as providers_router
 from zeekagent.api.runs import router as runs_router
 from zeekagent.application.credentials import CredentialService
+from zeekagent.application.jobs import JobService
 from zeekagent.application.maintenance import retain_events
+from zeekagent.application.provider_tests import ProviderTests
 from zeekagent.application.providers import ProviderService
 from zeekagent.application.runs import RunService
 from zeekagent.config import AppSettings
@@ -35,6 +38,7 @@ from zeekagent.persistence.connections import Connections
 from zeekagent.persistence.event_log import EventLog
 from zeekagent.runtime.dispatcher import RunDispatcher
 from zeekagent.runtime.driver import RunDriver
+from zeekagent.runtime.job_dispatcher import JobDispatcher, JobHandler
 
 
 def create_app(
@@ -52,6 +56,7 @@ def create_app(
         await connections.open()
         maintenance: asyncio.Task[None] | None = None
         dispatcher: RunDispatcher | None = None
+        job_dispatcher: JobDispatcher | None = None
         try:
             assert connections.business is not None
             app.state.credentials = CredentialService(connections.business)
@@ -59,6 +64,8 @@ def create_app(
                 connections.business, settings, app.state.credentials
             )
             await app.state.providers.recover()
+            app.state.jobs = JobService(connections.business)
+            capacity = asyncio.Semaphore(settings.limits.concurrent_model_requests)
             app.state.runs = RunService(
                 connections.business,
                 settings,
@@ -71,11 +78,30 @@ def create_app(
             app.state.events = EventLog(connections.business, batch_size=settings.events.batch_size)
             maintenance = asyncio.create_task(retain_events(app.state.events, settings))
             if start_executor:
+                app.state.provider_tests = ProviderTests(
+                    app.state.providers,
+                    app.state.jobs,
+                    settings,
+                    lambda authorize: ModelFactory(
+                        app.state.credentials, authorize, transport=model_transport
+                    ),
+                    capacity,
+                )
+                job_dispatcher = JobDispatcher(
+                    app.state.jobs,
+                    {
+                        "provider_test": JobHandler(
+                            app.state.provider_tests.execute, settings.limits.tool_timeout_seconds
+                        )
+                    },
+                )
+                await job_dispatcher.start()
                 driver = RunDriver(
                     app.state.runs,
                     connections,
                     settings,
                     app.state.credentials,
+                    capacity=capacity,
                     factory_builder=lambda authorize: ModelFactory(
                         app.state.credentials, authorize, transport=model_transport
                     ),
@@ -85,6 +111,7 @@ def create_app(
                 )
                 await dispatcher.start()
             app.state.dispatcher = dispatcher
+            app.state.job_dispatcher = job_dispatcher
             yield
         finally:
             try:
@@ -92,12 +119,16 @@ def create_app(
                     await dispatcher.stop()
             finally:
                 try:
-                    if maintenance is not None:
-                        maintenance.cancel()
-                        with suppress(asyncio.CancelledError):
-                            await maintenance
+                    if job_dispatcher is not None:
+                        await job_dispatcher.stop()
                 finally:
-                    await connections.close()
+                    try:
+                        if maintenance is not None:
+                            maintenance.cancel()
+                            with suppress(asyncio.CancelledError):
+                                await maintenance
+                    finally:
+                        await connections.close()
 
     app = FastAPI(
         title="ZeekAgent CoreService",
@@ -121,6 +152,7 @@ def create_app(
     app.include_router(runs_router)
     app.include_router(execution_router)
     app.include_router(providers_router)
+    app.include_router(jobs_router)
 
     @app.exception_handler(ServiceError)
     async def service_error(request: Request, exc: ServiceError) -> JSONResponse:

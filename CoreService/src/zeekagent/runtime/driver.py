@@ -62,6 +62,7 @@ class RunDriver:
         credentials: CredentialService,
         *,
         factory_builder: Callable[[Callable[..., Awaitable[None]]], ModelFactory] | None = None,
+        capacity: asyncio.Semaphore | None = None,
     ) -> None:
         self.runs = runs
         self.connections = connections
@@ -72,7 +73,11 @@ class RunDriver:
         self.factory_builder = factory_builder or (
             lambda authorize: ModelFactory(credentials, authorize)
         )
-        self.capacity = asyncio.Semaphore(settings.limits.concurrent_model_requests)
+        self.capacity = (
+            capacity
+            if capacity is not None
+            else asyncio.Semaphore(settings.limits.concurrent_model_requests)
+        )
         self.controls: dict[str, ExecutionControl] = {}
         self.stopping = False
 

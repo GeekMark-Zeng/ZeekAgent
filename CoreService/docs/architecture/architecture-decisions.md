@@ -108,6 +108,7 @@
 | D38 / Q38 | 问题与输入的重连恢复 | 增加 RunQuestion；RunSnapshot 加入 questions/inputs；两个集合增加只读分页 | SSE 过期不丢失待答问题或输入状态，续页绑定同一业务快照 |
 | D39 / Q39 | 默认主模型及完整优先级 | 增加服务 default_model_ref；本轮显式模型 → 会话模型 → 主 Agent 显式模型 → 工作区模型 → 服务默认模型；本轮显式 null 跳过会话选择，返回后三级 | 无配置时明确诊断，不猜 Provider；接受 Turn 时冻结选择及来源，模型/模式变更影响下一 Turn |
 | D40 / Q40 | token／费用硬预算 | V1 只保留用量展示，硬预算移到 V2 | V1 不接受 token_budget/cost_budget 配置；保留用量事实、估算/未知标记、运行时长/并发/超时保护和模型上下文窗口约束 |
+| D41 / Q41 | 发现模型缺少能力信息 | 独立发现结构允许未知能力为 null，并记录信息来源；执行用 ModelProfile 继续严格校验 | 不将未知补成 false 或虚构容量；能力未补齐不自动启用；LangChain 静态资料仅作可见建议，不视作当前端点实测能力 |
 
 规范依据：[WHATWG Server-sent events](https://html.spec.whatwg.org/multipage/server-sent-events.html)。
 

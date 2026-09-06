@@ -1,0 +1,220 @@
+"""Explicit provider probes are durable, scoped, and independent of HTTP clients."""
+
+import asyncio
+import json
+
+import httpx
+import httpx2
+import pytest
+
+from tests.api.contracts import assert_design_schema
+from tests.api.test_run_execution import create_turn, wait_status
+from tests.integrations.test_models import anthropic_stream, binding, chat_stream, responses_stream
+from zeekagent.api.app import create_app
+from zeekagent.config import AppSettings
+
+
+class Probe:
+    def __init__(self, protocol):
+        self.protocol = protocol
+        self.calls = []
+        self.started = asyncio.Event()
+        self.release = asyncio.Event()
+        self.release.set()
+        self.status = 200
+        self.cleaned = False
+
+    async def respond(self, request):
+        self.calls.append(json.loads(request.content))
+        self.started.set()
+        try:
+            await self.release.wait()
+            if self.status != 200:
+                return httpx2.Response(
+                    self.status,
+                    json={"error": {"message": "Invalid key", "type": "authentication_error"}},
+                )
+            stream = {
+                "openai_chat": chat_stream,
+                "openai_responses": responses_stream,
+                "anthropic_messages": anthropic_stream,
+            }[self.protocol]
+            return httpx2.Response(
+                200, headers={"Content-Type": "text/event-stream"}, content=stream()
+            )
+        finally:
+            self.cleaned = True
+
+
+@pytest.fixture
+async def service(tmp_path, request):
+    protocol = getattr(request, "param", "openai_chat")
+    probe = Probe(protocol)
+    app = create_app(
+        AppSettings(data_dir=tmp_path, limits={"concurrent_model_requests": 1}),
+        model_transport=httpx2.MockTransport(probe.respond),
+    )
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app), base_url="http://127.0.0.1:8765"
+        ) as client:
+            response = await client.post(
+                "/api/v1/providers",
+                headers={"Idempotency-Key": "provider"},
+                json={
+                    "write_scope": {"scope": "user"},
+                    "enabled": True,
+                    "definition": binding(protocol).provider.model_dump(mode="json"),
+                },
+            )
+            assert response.status_code == 201
+            yield app, client, probe, response.json()
+
+
+async def submit(client, provider, key="probe", body=None):
+    return await client.post(
+        f"/api/v1/providers/{provider['id']}/tests",
+        headers={"Idempotency-Key": key},
+        json=body or {},
+    )
+
+
+async def wait_job(client, job_id, states=None):
+    states = states or {"succeeded", "failed", "recovery_required"}
+    async with asyncio.timeout(5):
+        while True:
+            response = await client.get("/api/v1/jobs/" + job_id)
+            assert response.status_code == 200
+            value = response.json()
+            if value["status"] in states:
+                return value
+            await asyncio.sleep(0.01)
+
+
+@pytest.mark.parametrize(
+    "service", ["openai_chat", "openai_responses", "anthropic_messages"], indirect=True
+)
+async def test_native_protocol_probe_returns_durable_usage_and_replays_once(service):
+    _, client, probe, provider = service
+    accepted = await submit(client, provider)
+    assert accepted.status_code == 202
+    assert_design_schema("JobAccepted", accepted.json())
+    job = await wait_job(client, accepted.json()["job_id"])
+    assert_design_schema("Job", job)
+    assert job["status"] == "succeeded"
+    assert job["result"]["valid"] is True
+    assert job["result"]["usage"]["total_tokens"] == 5
+    assert (await submit(client, provider)).json() == accepted.json()
+    assert len(probe.calls) == 1
+    assert any(
+        probe.calls[0].get(key) == 32
+        for key in ["max_tokens", "max_output_tokens", "max_completion_tokens"]
+    )
+
+
+async def test_failed_probe_reports_invalid_without_retries_or_raw_provider_errors(service):
+    _, client, probe, provider = service
+    probe.status = 401
+    accepted = await submit(client, provider)
+    job = await wait_job(client, accepted.json()["job_id"])
+    assert job["status"] == "succeeded"
+    assert job["result"]["valid"] is False
+    assert job["result"]["diagnostics"][0]["code"] == "provider_test_failed"
+    assert "Invalid key" not in json.dumps(job)
+    assert len(probe.calls) == 1
+
+
+async def test_probe_continues_when_its_client_disconnects(service):
+    app, client, probe, provider = service
+    probe.release.clear()
+    accepted = await submit(client, provider)
+    await client.aclose()
+    probe.release.set()
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app), base_url="http://127.0.0.1:8765"
+    ) as other:
+        job = await wait_job(other, accepted.json()["job_id"])
+    assert job["result"]["valid"] is True
+
+
+async def test_shutdown_cancels_probe_io_and_preserves_unknown_completion(service):
+    app, client, probe, provider = service
+    probe.release.clear()
+    accepted = await submit(client, provider)
+    async with asyncio.timeout(5):
+        await probe.started.wait()
+        await app.state.job_dispatcher.stop()
+    job = await wait_job(client, accepted.json()["job_id"])
+    assert job["status"] == "recovery_required"
+    assert probe.cleaned
+    assert (await submit(client, provider, "after-stop")).status_code == 503
+
+
+async def test_conversation_and_probe_share_one_model_request_limit(service):
+    _, client, probe, provider = service
+    probe.release.clear()
+    session = (
+        await client.post(
+            "/api/v1/sessions",
+            headers={"Idempotency-Key": "session"},
+            json={
+                "workspace_id": None,
+                "execution_mode": "trusted_local",
+                "model_ref": "test/test-model",
+            },
+        )
+    ).json()
+    run = (await create_turn(client, session["id"], "turn")).json()
+    async with asyncio.timeout(5):
+        await probe.started.wait()
+    accepted = await submit(client, provider)
+    await wait_job(client, accepted.json()["job_id"], {"running"})
+    assert len(probe.calls) == 1
+    probe.release.set()
+    assert (await wait_status(client, run["run_id"], {"succeeded", "failed"}))[
+        "status"
+    ] == "succeeded"
+    assert (await wait_job(client, accepted.json()["job_id"]))["result"]["valid"] is True
+    assert len(probe.calls) == 2
+
+
+async def test_pending_probe_prevents_provider_deletion(service):
+    _, client, probe, provider = service
+    probe.release.clear()
+    accepted = await submit(client, provider)
+    try:
+        response = await client.delete(
+            "/api/v1/providers/" + provider["id"], headers={"If-Match": f'"{provider["version"]}"'}
+        )
+        assert response.status_code == 409
+        assert (
+            "job:" + accepted.json()["job_id"]
+            in response.json()["error"]["details"]["dependencies"]
+        )
+    finally:
+        probe.release.set()
+
+
+async def test_probe_does_not_guess_between_multiple_models(service):
+    _, client, probe, provider = service
+    definition = provider["definition"]
+    definition["model_profiles"].append({**definition["model_profiles"][0], "name": "second"})
+    await client.patch(
+        "/api/v1/providers/" + provider["id"],
+        headers={"If-Match": f'"{provider["version"]}"'},
+        json={"definition": definition},
+    )
+    assert (await submit(client, provider)).status_code == 422
+    assert probe.calls == []
+
+
+async def test_embedding_probe_is_not_silently_executed_as_chat(service):
+    _, client, probe, provider = service
+    assert (await submit(client, provider, body={"test_kind": "embedding"})).status_code == 503
+    assert probe.calls == []
+
+
+async def test_explicit_null_probe_model_is_rejected(service):
+    _, client, probe, provider = service
+    assert (await submit(client, provider, body={"model_ref": None})).status_code == 422
+    assert probe.calls == []
