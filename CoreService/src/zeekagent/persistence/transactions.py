@@ -119,6 +119,7 @@ class Database:
     def __init__(self, engine: AsyncEngine) -> None:
         self.engine = engine
         self.changed = asyncio.Event()
+        self.events_committed = asyncio.Event()
 
     @asynccontextmanager
     async def transaction(self) -> AsyncIterator[Transaction]:
@@ -141,6 +142,9 @@ class Database:
                 raise
             if transaction.has_events:
                 self.changed.set()
+                notification = self.events_committed
+                self.events_committed = asyncio.Event()
+                notification.set()
 
     async def mutate(
         self,

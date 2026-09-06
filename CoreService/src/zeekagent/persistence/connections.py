@@ -1,6 +1,7 @@
 """Own separate SQLAlchemy, checkpointer, and Store connections to one database."""
 
 import asyncio
+import secrets
 from contextlib import AsyncExitStack
 from pathlib import Path
 from typing import Any
@@ -73,6 +74,11 @@ class Connections:
             await self.store.setup()
             self.business = Database(self.engine)
             async with self.business.transaction() as transaction:
+                await transaction.connection.execute(
+                    insert(service_meta)
+                    .values(key="event_signing_key", value_json=secrets.token_urlsafe(32))
+                    .on_conflict_do_nothing(index_elements=[service_meta.c.key])
+                )
                 await transaction.connection.execute(
                     insert(service_meta)
                     .values(key="event_epoch", value_json=new_id("epoch"))
