@@ -56,6 +56,7 @@ class AppSettings(StrictModel):
     host: str = "127.0.0.1"
     port: int = Field(default=8765, ge=1, le=65535)
     allowed_origins: list[str] = Field(default_factory=list)
+    default_model_ref: str | None = Field(default=None, min_length=1)
     max_request_bytes: int = Field(default=16 * 1024 * 1024, ge=1)
     sqlite_busy_timeout_ms: int = Field(default=5000, ge=1)
     limits: Limits = Field(default_factory=Limits)
@@ -87,6 +88,7 @@ class AppSettings(StrictModel):
             ("data_dir", "ZEEK_DATA_DIR"),
             ("host", "ZEEK_HOST"),
             ("port", "ZEEK_PORT"),
+            ("default_model_ref", "ZEEK_DEFAULT_MODEL"),
         ):
             if variable in os.environ:
                 values[field] = os.environ[variable]

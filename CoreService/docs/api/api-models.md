@@ -642,6 +642,7 @@ object
 | `limits` | [Limits](api-models.md#limits) | 是 | - |  |
 | `search` | [SearchSettings](api-models.md#searchsettings) | 是 | - |  |
 | `memory` | [MemorySettings](api-models.md#memorysettings) | 是 | - |  |
+| `default_model_ref` | string / null | 否 | null | D39 服务默认主模型；排在本轮、会话、主 Agent、工作区选择之后；字符串不能为空 |
 | `allowed_origins` | array<string (uri)> | 是 | - |  |
 | `diagnostics` | array<[Diagnostic](api-models.md#diagnostic)> | 否 | - |  |
 
@@ -654,6 +655,7 @@ object
 | `limits` | [Limits](api-models.md#limits) | 否 | - |  |
 | `search` | [SearchSettings](api-models.md#searchsettings) | 否 | - |  |
 | `memory` | [MemorySettings](api-models.md#memorysettings) | 否 | - |  |
+| `default_model_ref` | string / null | 否 | - | 省略保持，null 清除服务默认值；影响后续 Turn |
 | `allowed_origins` | array<string (uri)> | 否 | - |  |
 
 拒绝未声明字段

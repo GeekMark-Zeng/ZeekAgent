@@ -117,6 +117,13 @@ ServiceSettings:
       $ref: ../openapi.yaml#/components/schemas/SearchSettings
     memory:
       $ref: ../openapi.yaml#/components/schemas/MemorySettings
+    default_model_ref:
+      anyOf:
+      - type: string
+        minLength: 1
+      - type: 'null'
+      default: null
+      description: Service default used after turn, session, agent, and workspace model preferences.
     allowed_origins:
       type: array
       items:
@@ -145,6 +152,12 @@ SettingsPatch:
       $ref: ../openapi.yaml#/components/schemas/SearchSettings
     memory:
       $ref: ../openapi.yaml#/components/schemas/MemorySettings
+    default_model_ref:
+      anyOf:
+      - type: string
+        minLength: 1
+      - type: 'null'
+      description: Omit to keep the current default; null clears it for subsequent turns.
     allowed_origins:
       type: array
       items:

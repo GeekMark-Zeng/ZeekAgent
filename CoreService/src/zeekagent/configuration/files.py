@@ -1,0 +1,109 @@
+"""Bounded YAML configuration reading without executing constructors or following links."""
+
+import asyncio
+import json
+from pathlib import Path
+from typing import Any, Literal, Self
+
+import yaml
+from pydantic import Field, JsonValue, ValidationError, model_validator
+from yaml.events import AliasEvent
+from yaml.nodes import MappingNode, Node
+
+from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.models import StrictModel
+from zeekagent.domain.providers import ProviderFileEntry
+from zeekagent.domain.serialization import content_digest
+
+
+class UniqueSafeLoader(yaml.SafeLoader):
+    def compose_node(self, parent: Any, index: Any) -> Node | None:
+        if self.check_event(AliasEvent):
+            raise ServiceError(
+                ErrorCode.INVALID_REQUEST,
+                "YAML aliases are not supported in managed configuration.",
+                422,
+            )
+        return super().compose_node(parent, index)
+
+    def construct_mapping(self, node: MappingNode, deep: bool = False) -> dict[Any, Any]:
+        self.flatten_mapping(node)
+        result = {}
+        for key_node, value_node in node.value:
+            key = self.construct_object(key_node, deep=deep)
+            if not isinstance(key, str) or key in result:
+                raise ValueError("Configuration keys must be unique strings.")
+            result[key] = self.construct_object(value_node, deep=deep)
+        return result
+
+
+class ConfigurationDocument(StrictModel):
+    schema_version: Literal["1.0"] = "1.0"
+    settings: dict[str, JsonValue] = Field(default_factory=dict)
+    providers: dict[str, ProviderFileEntry] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def provider_keys_match_names(self) -> Self:
+        for name, entry in self.providers.items():
+            if name != entry.definition.name:
+                raise ValueError("Each provider key must match its definition name.")
+        ids = [entry.id for entry in self.providers.values() if entry.id is not None]
+        if len(ids) != len(set(ids)):
+            raise ValueError("Provider resource IDs must be unique within one source.")
+        return self
+
+
+def configuration_path(root: Path, *, workspace: bool) -> Path:
+    base = root / ".zeek" if workspace else root
+    path = base / "config.yaml"
+    if base.is_symlink() or base.is_junction() or path.is_symlink() or path.is_junction():
+        raise ServiceError(
+            ErrorCode.PERMISSION_DENIED, "Managed configuration paths cannot traverse links.", 403
+        )
+    if not path.resolve().is_relative_to(root.resolve()):
+        raise ServiceError(
+            ErrorCode.PERMISSION_DENIED,
+            "The configuration path is outside its declared scope.",
+            403,
+        )
+    return path
+
+
+def read_document(path: Path, max_bytes: int = 4 * 1024 * 1024) -> ConfigurationDocument:
+    try:
+        with path.open("rb") as stream:
+            raw = stream.read(max_bytes + 1)
+        if len(raw) > max_bytes:
+            raise ServiceError(ErrorCode.PAYLOAD_TOO_LARGE, "The configuration is too large.", 413)
+        data = yaml.load(raw.decode("utf-8"), Loader=UniqueSafeLoader)
+        if data is None:
+            data = {}
+        # Timestamps and non-finite values must not enter the JSON configuration model.
+        json.dumps(data, allow_nan=False)
+        return ConfigurationDocument.model_validate(data)
+    except FileNotFoundError:
+        return ConfigurationDocument()
+    except (
+        OSError,
+        UnicodeError,
+        yaml.YAMLError,
+        ValueError,
+        TypeError,
+        RecursionError,
+        ValidationError,
+    ):
+        raise ServiceError(
+            ErrorCode.INVALID_REQUEST,
+            "The configuration file is invalid or cannot be read.",
+            422,
+            details={"path": str(path)},
+        ) from None
+
+
+async def load_document(root: Path, *, workspace: bool) -> ConfigurationDocument:
+    path = configuration_path(root, workspace=workspace)
+    return await asyncio.to_thread(read_document, path)
+
+
+def document_digest(document: ConfigurationDocument) -> str:
+    return content_digest(document.model_dump(mode="json"))

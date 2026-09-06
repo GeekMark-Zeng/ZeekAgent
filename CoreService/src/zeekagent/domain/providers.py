@@ -1,0 +1,115 @@
+"""Provider definitions and explicitly declared model capabilities."""
+
+from typing import ClassVar, Literal, Self
+from urllib.parse import urlsplit
+
+from pydantic import Field, StrictBool, field_validator, model_validator
+
+from zeekagent.domain.configuration import ResourceSource, WriteScope
+from zeekagent.domain.models import Diagnostic, PositiveInt, StrictModel
+from zeekagent.domain.resources import NonemptyString, Page, PatchModel, Resource
+
+ProviderProtocol = Literal["openai_chat", "openai_responses", "anthropic_messages"]
+ModelSource = Literal["turn", "session", "agent", "workspace", "service"]
+
+
+def http_api_url(value: str) -> str:
+    try:
+        url = urlsplit(value)
+        port = url.port
+    except ValueError as exc:
+        raise ValueError("Invalid provider HTTP endpoint.") from exc
+    if (
+        url.scheme not in {"http", "https"}
+        or not url.hostname
+        or url.username is not None
+        or url.password is not None
+        or url.query
+        or url.fragment
+        or any(character.isspace() for character in value)
+        or (port is not None and not 1 <= port <= 65535)
+    ):
+        raise ValueError("Use an HTTP endpoint without credentials, query, or fragment.")
+    return value.rstrip("/")
+
+
+class ModelProfile(StrictModel):
+    name: NonemptyString
+    max_input_tokens: PositiveInt
+    max_output_tokens: PositiveInt
+    vision: StrictBool
+    tool_calling: StrictBool
+    structured_output: StrictBool
+    reasoning: StrictBool = False
+    image_media_types: list[str] = Field(default_factory=list)
+    capability_source: Literal["declared", "discovered", "tested"] = "declared"
+
+
+class EmbeddingProfile(StrictModel):
+    base_url: str = Field(json_schema_extra={"format": "uri"})
+    model: NonemptyString
+    dimensions: PositiveInt
+    credential_ref: NonemptyString | None = None
+
+    _validate_url = field_validator("base_url")(http_api_url)
+
+
+class ProviderDefinition(StrictModel):
+    name: NonemptyString
+    protocol: ProviderProtocol
+    base_url: str = Field(json_schema_extra={"format": "uri"})
+    credential_ref: NonemptyString | None = None
+    model_profiles: list[ModelProfile]
+    embedding_profile: EmbeddingProfile | None = None
+    fallback_model_refs: list[str] = Field(default_factory=list)
+
+    _validate_url = field_validator("base_url")(http_api_url)
+
+    @model_validator(mode="after")
+    def model_names_are_unique(self) -> Self:
+        names = [profile.name for profile in self.model_profiles]
+        if len(names) != len(set(names)):
+            raise ValueError("Model names must be unique within a provider.")
+        return self
+
+
+class ProviderCreate(StrictModel):
+    definition: ProviderDefinition
+    write_scope: WriteScope
+    enabled: StrictBool = False
+
+
+class ProviderPatch(PatchModel):
+    nullable_fields: ClassVar[frozenset[str]] = frozenset()
+    definition: ProviderDefinition | None = None
+    enabled: StrictBool | None = None
+
+
+class Provider(Resource):
+    definition: ProviderDefinition
+    source: ResourceSource
+    enabled: StrictBool
+    diagnostics: list[Diagnostic] = Field(default_factory=list)
+
+
+class ProviderPage(Page[Provider]):
+    pass
+
+
+class ModelPage(Page[ModelProfile]):
+    pass
+
+
+class ProviderFileEntry(StrictModel):
+    id: NonemptyString | None = None
+    enabled: StrictBool = False
+    definition: ProviderDefinition
+
+
+class ModelBinding(StrictModel):
+    model_ref: NonemptyString
+    selection_source: ModelSource
+    provider: ProviderDefinition
+    profile: ModelProfile
+    provider_scope: Literal["user", "workspace"]
+    workspace_id: str | None = None

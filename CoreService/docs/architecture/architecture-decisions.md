@@ -106,6 +106,7 @@
 | D36 / Q36 | SSE 无游标首次订阅 | Run 回放保留事件；服务/会话从当前时刻开始 | 服务/会话客户端先建流再读资源；活动 Run 快照用于补齐状态 |
 | D37 / Q37 | 原生 EventSource 重连游标 | 非空 Last-Event-ID 优先，否则使用 after；选中游标无效不回退 | 替代原先两值必须相等的要求，兼容浏览器保留初始 URL 的重连行为 |
 | D38 / Q38 | 问题与输入的重连恢复 | 增加 RunQuestion；RunSnapshot 加入 questions/inputs；两个集合增加只读分页 | SSE 过期不丢失待答问题或输入状态，续页绑定同一业务快照 |
+| D39 / Q39 | 默认主模型及完整优先级 | 增加服务 default_model_ref；本轮显式模型 → 会话模型 → 主 Agent 显式模型 → 工作区模型 → 服务默认模型；本轮显式 null 跳过会话选择，返回后三级 | 无配置时明确诊断，不猜 Provider；接受 Turn 时冻结选择及来源，模型/模式变更影响下一 Turn |
 
 规范依据：[WHATWG Server-sent events](https://html.spec.whatwg.org/multipage/server-sent-events.html)。
 
