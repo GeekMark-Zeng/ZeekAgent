@@ -1,0 +1,313 @@
+"""Project a bounded conversation view into legal, source-linked native model messages."""
+
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass, field
+from typing import Any, Literal
+
+from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
+from sqlalchemy import or_, select
+
+from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.models import Diagnostic
+from zeekagent.domain.providers import ModelProfile
+from zeekagent.domain.resources import Message
+from zeekagent.domain.runs import RunConfiguration
+from zeekagent.domain.serialization import canonical_json
+from zeekagent.persistence import conversation_tables as history
+from zeekagent.persistence import execution_tables as execution
+from zeekagent.persistence import run_tables
+from zeekagent.persistence.history_queries import message_view
+from zeekagent.persistence.run_repository import run_record, run_row
+from zeekagent.persistence.transactions import Database
+
+ImageLoader = Callable[[str, Literal["auto", "low", "high"]], Awaitable[dict[str, Any]]]
+
+
+@dataclass
+class PreparedContext:
+    messages: list[BaseMessage] = field(default_factory=list)
+    source_ids: list[str] = field(default_factory=list)
+    omitted_message_ids: list[str] = field(default_factory=list)
+    diagnostics: list[Diagnostic] = field(default_factory=list)
+    projected_bytes: int = 0
+
+
+class ContextAssembler:
+    def __init__(
+        self,
+        database: Database,
+        *,
+        image_loader: ImageLoader | None = None,
+        max_projection_bytes: int = 16 * 1024 * 1024,
+    ) -> None:
+        self.database = database
+        self.image_loader = image_loader
+        if max_projection_bytes < 1:
+            raise ValueError("The context projection limit must be positive.")
+        self.max_projection_bytes = max_projection_bytes
+
+    async def for_run(self, run_id: str, profile: ModelProfile) -> PreparedContext:
+        async with self.database.engine.connect() as connection:
+            await connection.exec_driver_sql("BEGIN")
+            row = await run_row(connection, run_id)
+            run = run_record(row)
+            config = RunConfiguration.model_validate(
+                await connection.scalar(
+                    select(run_tables.config_snapshots.c.snapshot_json).where(
+                        run_tables.config_snapshots.c.id == row["config_snapshot_id"]
+                    )
+                )
+            )
+            ordinal = await connection.scalar(
+                select(history.turns.c.ordinal).where(history.turns.c.id == run.turn_id)
+            )
+            future_turns = select(history.turns.c.id).where(
+                history.turns.c.session_id == run.session_id, history.turns.c.ordinal > ordinal
+            )
+            nested_invocations = select(execution.invocations.c.id).where(
+                execution.invocations.c.snapshot_json["kind"].as_string() != "main_agent"
+            )
+            query = message_view(run.session_id).where(
+                history.session_messages.c.context_epoch == config.context_epoch,
+                or_(
+                    history.messages.c.turn_id.is_(None),
+                    history.messages.c.turn_id.not_in(future_turns),
+                ),
+                or_(
+                    history.messages.c.invocation_id.is_(None),
+                    history.messages.c.invocation_id.not_in(nested_invocations),
+                ),
+            )
+            records = []
+            total = 0
+            async with connection.stream(query.execution_options(yield_per=1)) as result:
+                async for value in result.scalars():
+                    total += len(canonical_json(value).encode("utf-8"))
+                    if total > self.max_projection_bytes:
+                        raise ServiceError(
+                            ErrorCode.PAYLOAD_TOO_LARGE,
+                            "Conversation context requires compression before projection.",
+                            413,
+                            details={"limit_bytes": self.max_projection_bytes},
+                        )
+                    records.append(Message.model_validate(value))
+        return await self.project(records, profile)
+
+    async def project(self, records: list[Message], profile: ModelProfile) -> PreparedContext:
+        context = PreparedContext()
+        index = 0
+        has_user = False
+        while index < len(records):
+            message = records[index]
+            index += 1
+            if message.status != "completed" or message.role == "system":
+                self._omit(
+                    context, [message], "inactive_message", "The message is not active model input."
+                )
+                continue
+            if message.role == "user":
+                content = await self._content(message, profile)
+                if content:
+                    self._append(
+                        context, [HumanMessage(content=content, id=message.id)], [message.id]
+                    )
+                    has_user = True
+                continue
+            if not has_user:
+                self._omit(
+                    context,
+                    [message],
+                    "missing_user_prefix",
+                    "The context must begin with a user message.",
+                )
+                continue
+            if message.role == "tool":
+                self._omit(
+                    context,
+                    [message],
+                    "orphan_tool_result",
+                    "The tool result has no preceding call group.",
+                )
+                continue
+            calls = [block for block in message.content_blocks if block.type == "tool_call"]
+            if calls:
+                group = [message]
+                while index < len(records) and records[index].role == "tool":
+                    group.append(records[index])
+                    index += 1
+                native_group = await self._tool_group(group, profile)
+                if native_group is None:
+                    self._omit(
+                        context,
+                        group,
+                        "incomplete_tool_group",
+                        "The incomplete or incompatible tool group was omitted.",
+                    )
+                    continue
+                self._append(context, native_group, [item.id for item in group])
+            else:
+                content = await self._content(message, profile)
+                if content:
+                    self._append(context, [AIMessage(content=content, id=message.id)], [message.id])
+                else:
+                    self._omit(
+                        context,
+                        [message],
+                        "empty_input_projection",
+                        "The message has no compatible conversational content.",
+                    )
+        included = set(context.source_ids)
+        for message in records:
+            if message.id in included:
+                omitted = [
+                    block.block_id
+                    for block in message.content_blocks
+                    if block.type in {"reasoning", "artifact"}
+                ]
+                if omitted:
+                    context.diagnostics.append(
+                        Diagnostic(
+                            code="provider_specific_content_omitted",
+                            severity="info",
+                            message="Provider-specific blocks are omitted from model input.",
+                            details={
+                                "message_id": message.id,
+                                "block_ids": [key for key in omitted],
+                            },
+                        )
+                    )
+        return context
+
+    def _append(
+        self, context: PreparedContext, messages: list[BaseMessage], source_ids: list[str]
+    ) -> None:
+        size = sum(
+            len(canonical_json(message.model_dump(mode="json")).encode("utf-8"))
+            for message in messages
+        )
+        self._check_size(context.projected_bytes + size)
+        context.projected_bytes += size
+        context.messages.extend(messages)
+        context.source_ids.extend(source_ids)
+
+    def _check_size(self, size: int) -> None:
+        if size > self.max_projection_bytes:
+            raise ServiceError(
+                ErrorCode.PAYLOAD_TOO_LARGE,
+                "The resolved model input exceeds its projection limit.",
+                413,
+                details={"limit_bytes": self.max_projection_bytes},
+            )
+
+    def _omit(
+        self, context: PreparedContext, messages: list[Message], code: str, reason: str
+    ) -> None:
+        ids = [message.id for message in messages]
+        context.omitted_message_ids.extend(ids)
+        context.diagnostics.append(
+            Diagnostic(
+                code=code,
+                message=reason,
+                severity="info",
+                details={"message_ids": [identifier for identifier in ids]},
+            )
+        )
+
+    async def _content(self, message: Message, profile: ModelProfile) -> list[str | dict[str, Any]]:
+        content: list[str | dict[str, Any]] = []
+        size = 0
+        for block in message.content_blocks:
+            part: dict[str, Any] | None = None
+            if block.type == "text" and block.text:
+                part = {"type": "text", "text": block.text}
+            elif block.type == "image":
+                if not profile.vision:
+                    raise ServiceError(
+                        ErrorCode.MODEL_CAPABILITY_UNSUPPORTED,
+                        "The selected model does not accept images.",
+                        422,
+                        details={"message_id": message.id, "artifact_id": block.artifact_id},
+                    )
+                if self.image_loader is None or block.artifact_id is None:
+                    raise ServiceError(
+                        ErrorCode.DEPENDENCY_UNAVAILABLE,
+                        "The image artifact cannot be resolved for model input.",
+                        503,
+                        details={"message_id": message.id, "artifact_id": block.artifact_id},
+                    )
+                requested = (
+                    block.data.get("detail", "auto") if isinstance(block.data, dict) else "auto"
+                )
+                detail: Literal["auto", "low", "high"] = (
+                    "high" if requested == "high" else ("low" if requested == "low" else "auto")
+                )
+                part = await self.image_loader(block.artifact_id, detail)
+            if part is not None:
+                size += len(canonical_json(part).encode("utf-8"))
+                self._check_size(size)
+                content.append(part)
+        return content
+
+    async def _tool_group(
+        self, group: list[Message], profile: ModelProfile
+    ) -> list[BaseMessage] | None:
+        if not profile.tool_calling:
+            return None
+        assistant = group[0]
+        calls = []
+        for block in assistant.content_blocks:
+            if block.type != "tool_call":
+                continue
+            if (
+                block.tool_call_id is None
+                or block.tool_name is None
+                or not isinstance(block.data, dict)
+            ):
+                return None
+            calls.append(
+                {
+                    "id": block.tool_call_id,
+                    "name": block.tool_name,
+                    "args": block.data,
+                    "type": "tool_call",
+                }
+            )
+        expected = {call["id"] for call in calls}
+        if len(expected) != len(calls):
+            return None
+        results: list[BaseMessage] = []
+        seen = set()
+        for message in group[1:]:
+            if message.status != "completed":
+                return None
+            for block in message.content_blocks:
+                if (
+                    block.type != "tool_result"
+                    or block.tool_call_id not in expected
+                    or block.tool_call_id in seen
+                ):
+                    return None
+                seen.add(block.tool_call_id)
+                status: Literal["success", "error"] = (
+                    "error"
+                    if isinstance(block.data, dict) and block.data.get("status") == "error"
+                    else "success"
+                )
+                results.append(
+                    ToolMessage(
+                        content=block.text
+                        if block.text is not None
+                        else canonical_json(block.data),
+                        tool_call_id=block.tool_call_id,
+                        id=message.id + ":" + block.block_id,
+                        status=status,
+                    )
+                )
+        if seen != expected:
+            return None
+        return [
+            AIMessage(
+                content=await self._content(assistant, profile), id=assistant.id, tool_calls=calls
+            ),
+            *results,
+        ]
