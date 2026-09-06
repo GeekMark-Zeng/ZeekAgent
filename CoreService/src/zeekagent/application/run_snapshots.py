@@ -2,11 +2,12 @@
 
 from pydantic import JsonValue
 
+from zeekagent.application.approvals import expire_approvals
 from zeekagent.application.execution_reads import execution_query, read_execution_collection
 from zeekagent.application.run_collections import collection_query, read_run_collection
-from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.resources import Message
 from zeekagent.domain.runs import RunInput, RunQuestion, RunSnapshot
+from zeekagent.persistence.approval_repository import approval_query, read_approvals
 from zeekagent.persistence.event_log import EventScope, event_window
 from zeekagent.persistence.history_queries import message_view
 from zeekagent.persistence.pagination import Paginator
@@ -22,13 +23,18 @@ class RunSnapshotService:
 
     async def capture(self, run_id: str) -> RunSnapshot:
         async with self.database.transaction() as transaction:
+            await expire_approvals(transaction)
             run = run_record(await run_row(transaction.connection, run_id))
-            if run.pending_approval_ids:
-                raise ServiceError(
-                    ErrorCode.DEPENDENCY_UNAVAILABLE,
-                    "The approval projection is not available for this run.",
-                    503,
-                )
+
+            async def approvals(reader: Transaction) -> list[dict[str, JsonValue]]:
+                return await read_approvals(reader, run_id=run_id)
+
+            approval_page = await self.paginator.page_in_transaction(
+                transaction,
+                approval_query(run_id=run_id),
+                approvals,
+                limit=self.page_size,
+            )
 
             async def messages(reader: Transaction) -> list[dict[str, JsonValue]]:
                 values = (await reader.connection.execute(message_view(run.session_id))).scalars()
@@ -75,6 +81,10 @@ class RunSnapshotService:
                 limit=self.page_size,
             )
             links = {}
+            if approval_page.next_cursor is not None:
+                links["approvals"] = (
+                    f"/api/v1/approvals?run_id={run_id}&cursor={approval_page.next_cursor}"
+                )
             for collection, captured in (
                 ("questions", question_page),
                 ("inputs", input_page),
@@ -96,6 +106,7 @@ class RunSnapshotService:
                 messages=[Message.model_validate(item) for item in page.items],
                 questions=[RunQuestion.model_validate(item) for item in question_page.items],
                 inputs=[RunInput.model_validate(item) for item in input_page.items],
+                approvals=approval_page.items,
                 invocations=invocation_page.items,
                 checkpoint_sync=run.checkpoint_sync,
                 page_links=links,

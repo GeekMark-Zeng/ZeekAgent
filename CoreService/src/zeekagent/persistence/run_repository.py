@@ -13,6 +13,7 @@ from zeekagent.domain.runs import TERMINAL_STATUSES, Run, RunAccepted, RunInput,
 from zeekagent.domain.serialization import utc_now
 from zeekagent.persistence import conversation_tables as history
 from zeekagent.persistence import run_tables as tables
+from zeekagent.persistence.approval_repository import supersede_approvals
 from zeekagent.persistence.transactions import MutationResult, Transaction
 
 TRANSITIONS: dict[RunStatus, frozenset[str]] = {
@@ -139,7 +140,8 @@ async def transition(
     terminal = status in TERMINAL_STATUSES
     if terminal:
         await reject_pending_inputs(transaction, run)
-        run = run.model_copy(update={"pending_input_ids": []})
+        await supersede_approvals(transaction, run_id=run.id)
+        run = run.model_copy(update={"pending_input_ids": [], "pending_approval_ids": []})
     owns_slot = row["slot_session_id"] is not None or status == "running"
     updated = await save_run(
         transaction,

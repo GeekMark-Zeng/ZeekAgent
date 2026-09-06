@@ -375,10 +375,10 @@ class RunService:
             check_identity(run, generation=generation)
             if run.status in TERMINAL_STATUSES:
                 return run
-            if status == "succeeded" and run.pending_input_ids:
+            if status == "succeeded" and (run.pending_input_ids or run.pending_approval_ids):
                 raise ServiceError(
                     ErrorCode.DEPENDENCY_CONFLICT,
-                    "Pending input must be processed before completing the run.",
+                    "Pending input and approvals must be processed before completing the run.",
                     409,
                 )
             return await self._transition(transaction, row, status, reason)

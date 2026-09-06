@@ -1,0 +1,110 @@
+"""Transactional approval projections shared by owner lifecycle transitions."""
+
+from pydantic import JsonValue
+from sqlalchemy import select
+
+from zeekagent.domain.approvals import Approval, ApprovalStatus
+from zeekagent.domain.events import EventDraft
+from zeekagent.domain.serialization import utc_now
+from zeekagent.persistence.approval_tables import approvals
+from zeekagent.persistence.run_tables import runs
+from zeekagent.persistence.transactions import Transaction
+
+
+async def approval_event(transaction: Transaction, approval: Approval) -> None:
+    owner = None
+    if approval.run_id is not None:
+        owner = await transaction.connection.scalar(
+            select(runs.c.snapshot_json).where(runs.c.id == approval.run_id)
+        )
+    await transaction.append_event(
+        EventDraft(
+            type="approval.request" if approval.status == "pending" else "approval.resolved",
+            run_id=approval.run_id,
+            job_id=approval.job_id,
+            generation=approval.generation,
+            session_id=owner["session_id"] if owner else None,
+            turn_id=owner["turn_id"] if owner else None,
+            payload={
+                "approval_id": approval.id,
+                "request_version": approval.request_version,
+                "operation_id": approval.operation_id,
+                "action_digest": approval.action_digest,
+                "status": approval.status,
+            },
+        )
+    )
+
+
+async def finish_approval(
+    transaction: Transaction,
+    current: Approval,
+    status: ApprovalStatus,
+    decision: dict[str, JsonValue] | None = None,
+) -> Approval:
+    updated = current.model_copy(
+        update={
+            "status": status,
+            "version": current.version + 1,
+            "updated_at": utc_now(),
+        }
+    )
+    await transaction.update_versioned(
+        approvals,
+        current.id,
+        current.version,
+        {
+            "status": status,
+            "snapshot_json": updated.model_dump(mode="json"),
+            "decision_json": decision,
+        },
+    )
+    await approval_event(transaction, updated)
+    return updated
+
+
+async def supersede_approvals(
+    transaction: Transaction,
+    *,
+    run_id: str | None = None,
+    job_id: str | None = None,
+) -> None:
+    if (run_id is None) == (job_id is None):
+        raise ValueError("Select exactly one approval owner.")
+    owner = approvals.c.run_id == run_id if run_id is not None else approvals.c.job_id == job_id
+    values = (
+        (
+            await transaction.connection.execute(
+                select(approvals.c.snapshot_json).where(owner, approvals.c.status == "pending")
+            )
+        )
+        .scalars()
+        .all()
+    )
+    for value in values:
+        await finish_approval(transaction, Approval.model_validate(value), "superseded")
+
+
+def approval_query(
+    run_id: str | None = None,
+    job_id: str | None = None,
+    status: ApprovalStatus | None = None,
+) -> dict[str, JsonValue]:
+    return {"resource": "approvals", "run_id": run_id, "job_id": job_id, "status": status}
+
+
+async def read_approvals(
+    transaction: Transaction,
+    run_id: str | None = None,
+    job_id: str | None = None,
+    status: ApprovalStatus | None = None,
+) -> list[dict[str, JsonValue]]:
+    query = select(approvals.c.snapshot_json).order_by(approvals.c.id)
+    for column, value in (
+        (approvals.c.run_id, run_id),
+        (approvals.c.job_id, job_id),
+        (approvals.c.status, status),
+    ):
+        if value is not None:
+            query = query.where(column == value)
+    return list((await transaction.connection.execute(query)).scalars())

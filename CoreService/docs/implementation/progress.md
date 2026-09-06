@@ -332,3 +332,13 @@
 - D51 reducer 提供确定性合并/稳定 ID 排序；replace 沿用 LangGraph 原生通道。真实 StateGraph 验证多分支数据保留和同一步多写拒绝，尚未接入完整工作流编译器。
 - 验证：工作流受影响集合累计 64 项通过（55 项条件/结构/转换、8 项 reducer、1 项新增回边检查），ruff/格式/mypy 与 OpenAPI 校验通过。本批集中于工作流模块且未修改共享 lifespan/数据库，未重复完整套件；上轮完整回归为 383 项。
 - 清单勾选 I22b/I23a，完整 I22–I24 仍未完成。提交标题：`feat(core): enforce confirmed workflow state and condition rules`。
+
+## 2026-09-06 · I08b 审批资源、精确 Grant 与运行快照
+
+- 上一提交：`154299a`。增加迁移 0014、严格审批/Grant 模型和六个 API；审批从已有 Operation 构造，首个有效决定通过 CAS 生效，正文 request_version 与资源 ETag 分别校验。相同幂等请求重放，未提供的编辑/授权范围拒绝。
+- 普通请求可生成服务提供范围内的精确 Grant，撤销保留审计；匹配核对当前作用域、目标、执行上下文和来源链。高危请求不生成可复用 Grant。当前仅提供 approve/reject，恢复响应如实为 resume_queued=false。
+- Run 快照与审批列表共享固定分页视图；审批过期、引导换代、Run/Job 结束同步失效并移除 pending 引用。先复现并修复未决审批仍能成功结束 Run，以及 Job 审批事件错误要求非空 Run 字段的问题。
+- rc.9 修正 ApprovalEvent 所有者分支；完整设计仍为 143 操作/106 路径/275 schema，运行时达到 59 操作/45 路径。
+- 验证：审批定向 12 项通过，新增终止保护回归后，本批因迁移与共享生命周期执行一次完整套件，438 项通过、4 项已知依赖警告。Ruff/格式/mypy、源文件语言/行数检查、模块化 YAML/单文件 JSON 一致性及两种 OpenAPI 标准校验通过。
+- 清单新增 I08b，边界见[审批记录与授权](approvals.md)。权限策略、实际工具派发、编辑重审、Grant 派生和原生 checkpoint 恢复继续实施；不把审批记录当作已执行授权。
+- 提交标题：`feat(core): persist approvals and revocable exact grants`。

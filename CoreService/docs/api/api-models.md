@@ -3351,11 +3351,11 @@ D50：可选 initial_state 为 JSON 对象，默认 `{}`；必须满足 state_sc
 | `schema_version` | `"1.0"` | 是 | - |  |
 | `event_id` | [Id](api-models.md#id) | 是 | - |  |
 | `sequence` | integer | 是 | - |  minimum=1 |
-| `session_id` | [Id](api-models.md#id) | 是 | - |  |
+| `session_id` | anyOf([Id](api-models.md#id), null) | 是 | - |  |
 | `turn_id` | [Id](api-models.md#id) / null | 是 | - |  |
-| `run_id` | [Id](api-models.md#id) | 是 | - |  |
+| `run_id` | anyOf([Id](api-models.md#id), null) | 是 | - |  |
 | `job_id` | [Id](api-models.md#id) / null | 是 | - |  |
-| `generation` | integer | 是 | - |  minimum=1 |
+| `generation` | integer 或 null | 是 | - |  minimum=1 |
 | `invocation_id` | [Id](api-models.md#id) / null | 是 | - |  |
 | `attempt_id` | [Id](api-models.md#id) / null | 是 | - |  |
 | `timestamp` | string (date-time) | 是 | - |  |
@@ -3363,6 +3363,8 @@ D50：可选 initial_state 为 JSON 对象，默认 `{}`；必须满足 state_sc
 | `payload` | [ApprovalEventPayload](api-models.md#approvaleventpayload) | 是 | - |  |
 
 允许额外字段
+
+Run/Job 所有者互斥：Run 分支要求 session_id/run_id/generation 且 job_id 为 null；Job 分支要求 job_id，前三者为 null。
 
 ### `InputRequestEventPayload`
 

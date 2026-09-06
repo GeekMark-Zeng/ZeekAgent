@@ -43,6 +43,7 @@ CoreService/docs/
 | [模型配置与原生适配](implementation/model-integration.md) | D39 模型优先级、当前配置读取格式、三种协议的薄适配及测试边界 |
 | [附件与图片输入](implementation/artifacts.md) | 上传/下载、完整性和三协议图片投影的已交付边界 |
 | [记忆存储与恢复](implementation/memories.md) | 官方 Store、可重放写入、删除抑制和中英文关键词索引 |
+| [审批记录与授权](implementation/approvals.md) | 六个审批/Grant API、首个有效决定、撤销、快照与尚未接入的执行边界 |
 | [操作身份与核对](implementation/operations.md) | 副作用台账、尝试身份、未知结果阻止重试及证据核对 |
 | [工作流草案转换](implementation/workflow-conversion.md) | 五类结构模型、安全解析及未编译草案的 JSON/YAML 互转 |
 
@@ -71,7 +72,7 @@ CoreService/docs/
 | [API 数据模型](api/api-models.md) | 275 个模型的字段、联合类型、条件约束与示例 |
 | [SSE 事件参考](api/api-events.md) | 事件格式、载荷、关联字段、订阅与断线重连行为 |
 | [OpenAPI 使用说明](api/openapi/README.md) | 模块化规范与单文件规范的使用、维护和校验方式 |
-| [OpenAPI YAML 主入口](api/openapi/openapi.yaml) | OpenAPI 3.1.0 / API 1.0.0-rc.8 的模块化源规范，依赖同目录下的 `paths/` 与 `schemas/` |
+| [OpenAPI YAML 主入口](api/openapi/openapi.yaml) | OpenAPI 3.1.0 / API 1.0.0-rc.9 的模块化源规范，依赖同目录下的 `paths/` 与 `schemas/` |
 | [OpenAPI JSON 单文件](api/openapi/openapi.json) | 与模块化规范等价的分发副本，可单独导入支持 OpenAPI 3.1 的工具 |
 | [规范验证记录](api/openapi/validation-report.md) | 规范、引用、示例及目录迁移检查结果，以及实现阶段仍需验证的事项 |
 

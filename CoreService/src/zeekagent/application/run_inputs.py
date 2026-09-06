@@ -12,6 +12,7 @@ from zeekagent.domain.resources import ContentBlock, InputImageBlock, InputTextB
 from zeekagent.domain.runs import Run, RunInput, RunInputCreate
 from zeekagent.domain.serialization import new_id, utc_now
 from zeekagent.persistence import run_tables as tables
+from zeekagent.persistence.approval_repository import supersede_approvals
 from zeekagent.persistence.run_repository import (
     check_identity,
     run_event,
@@ -297,6 +298,8 @@ class RunInputService:
                     },
                 )
             if next_generation != generation:
+                await supersede_approvals(transaction, run_id=run_id)
+                run = run.model_copy(update={"pending_approval_ids": []})
                 await transaction.connection.execute(
                     update(tables.run_questions)
                     .where(

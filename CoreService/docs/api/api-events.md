@@ -10,6 +10,8 @@ event: message.delta
 data: {"schema_version":"1.0","event_id":"evt_01","sequence":1042,"session_id":"session_01","turn_id":"turn_01","run_id":"run_01","job_id":null,"generation":1,"invocation_id":"inv_01","attempt_id":"attempt_01","timestamp":"2026-09-06T00:00:00Z","type":"message.delta","payload":{"message_id":"msg_01","block_id":"block_01","delta_index":0,"text":"Hello"}}
 ```
 
+`ApprovalEvent` 的 Run/Job 所有者互斥：Run 审批携带 session_id/run_id/generation，job_id 为 null；Job 审批携带 job_id，其余三个字段为 null。
+
 | Event | Payload | Envelope |
 |---|---|---|
 | `run.created` | [RunEventPayload](api-models.md#runeventpayload) | [RunEvent](api-models.md#runevent) |

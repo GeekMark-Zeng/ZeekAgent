@@ -13,6 +13,7 @@ from zeekagent.domain.events import EventDraft
 from zeekagent.domain.jobs import Job, JobAccepted, JobKind, JobResult, JobStatus
 from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.serialization import new_id, utc_now
+from zeekagent.persistence.approval_repository import supersede_approvals
 from zeekagent.persistence.job_tables import jobs
 from zeekagent.persistence.run_tables import runs
 from zeekagent.persistence.transactions import Database, MutationResult, Transaction
@@ -217,6 +218,7 @@ class JobService:
                 },
             )
             await job_event(transaction, completed)
+            await supersede_approvals(transaction, job_id=current.id)
             return completed
 
     async def recover_interrupted(self) -> list[Job]:

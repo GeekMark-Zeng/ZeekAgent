@@ -11,6 +11,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 
 from zeekagent import __version__
+from zeekagent.api.approvals import router as approvals_router
 from zeekagent.api.artifacts import router as artifacts_router
 from zeekagent.api.conversations import router as conversations_router
 from zeekagent.api.credentials import router as credentials_router
@@ -27,9 +28,11 @@ from zeekagent.api.operations import router as operations_router
 from zeekagent.api.providers import router as providers_router
 from zeekagent.api.runs import router as runs_router
 from zeekagent.api.workflow_conversion import router as workflow_conversion_router
+from zeekagent.application.approvals import ApprovalService
 from zeekagent.application.artifacts import ArtifactService
 from zeekagent.application.credentials import CredentialService
 from zeekagent.application.embedding_tests import EmbeddingTests
+from zeekagent.application.grants import GrantService
 from zeekagent.application.jobs import JobService
 from zeekagent.application.maintenance import retain_events
 from zeekagent.application.memories import MemoryService
@@ -83,6 +86,9 @@ def create_app(
             app.state.jobs = JobService(connections.business)
             app.state.operations = OperationService(connections.business, app.state.artifacts)
             await app.state.operations.recover()
+            app.state.approvals = ApprovalService(connections.business)
+            app.state.grants = GrantService(connections.business)
+            await app.state.approvals.expire()
             app.state.workflow_conversion = WorkflowConversionService(
                 connections.business,
                 settings.max_request_bytes,
@@ -198,6 +204,7 @@ def create_app(
     app.include_router(artifacts_router)
     app.include_router(memories_router)
     app.include_router(operations_router)
+    app.include_router(approvals_router)
     app.include_router(workflow_conversion_router)
 
     @app.exception_handler(ServiceError)
