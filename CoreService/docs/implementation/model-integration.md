@@ -2,7 +2,7 @@
 
 [返回文档总索引](../README.md) · [实施记录](progress.md)
 
-本页记录 Provider 管理、模型发现、聊天连接测试、配置读取、模型工厂、备用模型和已接入的后台对话。embedding 测试、工具及完整配置覆盖仍在实施。
+本页记录 Provider 管理、模型发现、聊天/embedding 连接测试、配置读取、模型工厂、备用模型和已接入的后台对话。工具及完整配置覆盖仍在实施。
 
 ## 模型选择
 
@@ -66,7 +66,17 @@ D41 的 `DiscoveredModel` 以 `kind: discovered` 区分执行配置，保留模�
 
 客户端断开后测试继续；与正常对话共享模型并发限制。Job 成功完成只表示测试流程完成，`result.valid` 表示端点测试是否通过；失败诊断不回显供应商原始错误或秘密，无法获得的用量保持未知。运行中或待核对的测试会阻止删除其 Provider。
 
-停机取消在途 I/O，尚未确认的测试结果进入 `recovery_required`，不自动重复可能产生费用的请求。用户可查看结果后显式发起新的测试。embedding 测试等待 embedding 执行适配器，当前明确返回依赖未就绪，不转成聊天测试。
+停机取消在途 I/O，尚未确认的测试结果进入 `recovery_required`，不自动重复可能产生费用的请求。用户可查看结果后显式发起新的测试。
+
+## 独立 embedding 与连接测试
+
+Provider 可配置 `embedding_profile`，其中 base_url、model、credential_ref 独立于聊天模型；协议固定为 OpenAI 兼容 embedding，即使父 Provider 使用 Anthropic 聊天也不改变。启用 Provider 表示授权其明确声明的 embedding 目标；每次派发重新检查当前目标、凭据、启用状态及项目显式激活指纹。
+
+D42：dimensions 是期望向量/Store 索引宽度；新增可空 request_dimensions，仅显式设置时发送给端点，并要求等于 dimensions。不自动把必填的向量宽度作为远端请求参数，兼容固定维度服务。响应必须包含匹配输入数量、顺序索引、预期宽度和有限数值，拒绝布尔值、缺项或错误维度。
+
+D43：向现有 Provider tests 接口提交 `{"test_kind":"embedding"}`，使用该 Provider 的独立配置；model_ref 不允许同时出现。无需配置聊天 Profile。任务共享模型并发限制、持久 Job、幂等和停机核对规则，不自动重试/fallback，不跟随重定向；缺配置返回 503，不改成聊天探测。
+
+适配器复用 [OpenAIEmbeddings](https://reference.langchain.com/python/langchain-openai/embeddings/base/OpenAIEmbeddings)，注入服务拥有的原生 SDK 客户端，设置 `check_embedding_ctx_length=False` 和 float 编码，直接发送文本，避免假定兼容服务采用 OpenAI tokenizer。SDK 的 raw response 入口用于在类型转换前校验向量并记录真实 usage，随后仍交回原生解析与 LangChain。缺失 input/total 用量为 null，费用不猜测。累计响应字节有上限，不接受压缩编码响应。该实例可供官方 Store 接受的 Embeddings 接口使用；记忆 CRUD、索引选择和检索尚在 I16 实施。
 
 ## 发起后台对话
 

@@ -272,3 +272,13 @@
 - 验证：新增 20 项附件/协议/兼容性场景；受影响集合 32 项通过。因改动共享请求中间件、运行上下文和迁移，提交前完整回归一次，319 项通过，4 项已知依赖警告。ruff/格式/mypy、275 schema 与两种设计 OpenAPI 一致性、运行时 OpenAPI 标准校验通过。模型响应为 MockTransport，未宣称真实供应商联调。
 - 清单勾选 I15a，增加[附件交付说明](artifacts.md)。I15 整项继续保留未完成，导出/Gist、生成产物和保留依赖后续承接。
 - 提交标题：`feat(core): persist artifacts and execute native image inputs`。
+
+## 2026-09-06 · I07i 独立 embedding 与 D42/D43
+
+- 上一提交：`c8ea6e6`。复用 OpenAIEmbeddings 与官方 SDK raw response，独立配置端点/模型/凭据，原始文本与 float 编码；不引入 Deep Agents、第三方 tokenizer 或自建向量算法。
+- D42 的 request_dimensions 仅显式配置时发送，必须等于 dimensions；响应在 SDK 类型转换前校验输入数量、顺序索引、向量宽度和有限数值，拒绝布尔坐标。SDK 返回的 input/total usage 旁路记录，缺失保持未知，不猜费用。
+- D43 embedding 测试无需聊天 Profile，禁止 model_ref；接入现有持久 Job/共享并发、幂等和停机核对。实时复核 embedding 目标与独立凭据，仅允许指定 POST /embeddings，不跟随重定向或自动重试；响应有累计字节上限。
+- 设计升级至 `1.0.0-rc.7`，143 操作/106 路径/275 schema 数量不变；模块化与单文件规范、数据模型说明、模型接入文档、索引和任务清单同步。运行时仍为 43 操作/33 路径。
+- 验证：新增 15 项 embedding 测试，覆盖三个父聊天协议、维度参数、非法向量、未知用量、独立实时凭据、目标变更、响应限额、失败无重试和模型选择拒绝。因修改共享客户端/策略/Provider schema/lifespan，提交前完整回归一次，334 项通过，4 项已知依赖警告；ruff/格式/mypy、两种 OpenAPI 一致性与 schema 校验通过。未调用真实供应商。
+- 清单勾选 I07i，I16 的记忆事实/索引、自动提取和上下文注入继续实施。Q44 已向用户提出记忆 embedding Provider 选择规则，CRUD/关键词不依赖该答复，可继续推进。
+- 提交标题：`feat(core): execute independent native embedding probes`。

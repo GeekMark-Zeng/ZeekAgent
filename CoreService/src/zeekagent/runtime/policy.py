@@ -51,13 +51,34 @@ class ModelTargetPolicy:
             "workspace" if provider.source.scope_id else "user",
         )
 
+    async def authorize_embedding(self, provider: Provider) -> None:
+        current = await self._authorize(
+            provider.id,
+            provider.definition,
+            provider.source.scope_id,
+            "workspace" if provider.source.scope_id else "user",
+        )
+        expected = provider.definition.embedding_profile
+        actual = current.embedding_profile
+        if (
+            expected is None
+            or actual is None
+            or (expected.base_url, expected.credential_ref)
+            != (actual.base_url, actual.credential_ref)
+        ):
+            raise ServiceError(
+                ErrorCode.PERMISSION_DENIED,
+                "The embedding target changed after this operation was accepted.",
+                403,
+            )
+
     async def _authorize(
         self,
         reference: str,
         definition: ProviderDefinition,
         workspace_id: str | None,
         expected_scope: Literal["user", "workspace"],
-    ) -> None:
+    ) -> ProviderDefinition:
         user, workspace = await self.resolver.documents(workspace_id)
         entry, scope = select_provider(
             user,
@@ -106,6 +127,7 @@ class ModelTargetPolicy:
                         "Enable the workspace provider explicitly for this target and credential.",
                         403,
                     )
+        return current
 
 
 class ModelDispatchGate(AgentMiddleware[AgentState[Any], Any]):

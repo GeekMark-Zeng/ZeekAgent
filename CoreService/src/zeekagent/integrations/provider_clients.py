@@ -41,7 +41,7 @@ class LimitedStream(httpx2.AsyncByteStream):
             if self.budget.remaining < 0:
                 raise ServiceError(
                     ErrorCode.PAYLOAD_TOO_LARGE,
-                    "Provider discovery exceeded the response size limit.",
+                    "The provider exceeded the response size limit.",
                     413,
                 )
             yield chunk
@@ -61,7 +61,7 @@ class BoundedTransport(httpx2.AsyncBaseTransport):
             await response.aclose()
             raise ServiceError(
                 ErrorCode.DEPENDENCY_UNAVAILABLE,
-                "Discovery requires an unencoded response for bounded parsing.",
+                "Bounded provider parsing requires an unencoded response.",
                 503,
             )
         if not isinstance(response.stream, httpx2.AsyncByteStream):
@@ -96,6 +96,7 @@ async def provider_clients(
     timeout_seconds: float = 120,
     max_response_bytes: int | None = None,
     discovery: bool = False,
+    embedding: bool = False,
 ) -> AsyncIterator[SDKClients]:
     endpoint = httpx2.URL(definition.base_url)
     ambient_names = (
@@ -131,7 +132,15 @@ async def provider_clients(
                 "Discovery is restricted to the model listing endpoint.",
                 403,
             )
-        if discovery:
+        if embedding and (
+            request.method != "POST" or request.url.path != path_prefix + "/embeddings"
+        ):
+            raise ServiceError(
+                ErrorCode.PERMISSION_DENIED,
+                "Embedding requests must use the configured embedding endpoint.",
+                403,
+            )
+        if max_response_bytes is not None:
             request.headers["Accept-Encoding"] = "identity"
         await authorize()
         for name in ambient_names | {

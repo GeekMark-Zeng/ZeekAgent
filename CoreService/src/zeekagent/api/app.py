@@ -26,6 +26,7 @@ from zeekagent.api.providers import router as providers_router
 from zeekagent.api.runs import router as runs_router
 from zeekagent.application.artifacts import ArtifactService
 from zeekagent.application.credentials import CredentialService
+from zeekagent.application.embedding_tests import EmbeddingTests
 from zeekagent.application.jobs import JobService
 from zeekagent.application.maintenance import retain_events
 from zeekagent.application.model_discovery import ModelDiscovery
@@ -36,12 +37,14 @@ from zeekagent.config import AppSettings
 from zeekagent.configuration.runtime import RunConfigurationResolver, apply_startup_limits
 from zeekagent.domain.errors import ErrorCode, ErrorResponse, ServiceError
 from zeekagent.domain.models import Capabilities, Diagnostic, Health
+from zeekagent.integrations.embeddings import EmbeddingFactory
 from zeekagent.integrations.models import ModelFactory
 from zeekagent.persistence.connections import Connections
 from zeekagent.persistence.event_log import EventLog
 from zeekagent.runtime.dispatcher import RunDispatcher
 from zeekagent.runtime.driver import RunDriver
 from zeekagent.runtime.job_dispatcher import JobDispatcher, JobHandler
+from zeekagent.runtime.policy import ModelTargetPolicy
 
 
 def create_app(
@@ -93,6 +96,16 @@ def create_app(
                         app.state.credentials, authorize, transport=model_transport
                     ),
                     capacity,
+                    EmbeddingTests(
+                        app.state.jobs,
+                        EmbeddingFactory(
+                            app.state.credentials,
+                            ModelTargetPolicy(connections.business, settings).authorize_embedding,
+                            max_response_bytes=settings.max_request_bytes,
+                            transport=model_transport,
+                        ),
+                        capacity,
+                    ),
                 )
                 job_dispatcher = JobDispatcher(
                     app.state.jobs,

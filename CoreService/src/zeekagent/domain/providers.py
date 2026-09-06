@@ -3,7 +3,7 @@
 from typing import ClassVar, Literal, Self
 from urllib.parse import urlsplit
 
-from pydantic import Field, StrictBool, field_validator, model_validator
+from pydantic import ConfigDict, Field, StrictBool, field_validator, model_validator
 
 from zeekagent.domain.configuration import ResourceSource, WriteScope
 from zeekagent.domain.models import Diagnostic, PositiveInt, StrictModel
@@ -55,9 +55,19 @@ class EmbeddingProfile(StrictModel):
     base_url: str = Field(json_schema_extra={"format": "uri"})
     model: NonemptyString
     dimensions: PositiveInt
+    request_dimensions: PositiveInt | None = Field(
+        default=None,
+        description="Optional API dimensions parameter; when set, must equal dimensions.",
+    )
     credential_ref: NonemptyString | None = None
 
     _validate_url = field_validator("base_url")(http_api_url)
+
+    @model_validator(mode="after")
+    def requested_dimensions_match_output(self) -> Self:
+        if self.request_dimensions is not None and self.request_dimensions != self.dimensions:
+            raise ValueError("Requested embedding dimensions must match the expected vector width.")
+        return self
 
 
 class ProviderDefinition(StrictModel):
@@ -92,6 +102,14 @@ class ProviderPatch(PatchModel):
 
 
 class ProviderTest(StrictModel):
+    model_config = ConfigDict(
+        json_schema_extra={
+            "not": {
+                "required": ["test_kind", "model_ref"],
+                "properties": {"test_kind": {"const": "embedding"}},
+            }
+        }
+    )
     model_ref: NonemptyString | None = Field(
         default=None, exclude_if=lambda value: value is None, json_schema_extra=_nonnullable_schema
     )
@@ -102,6 +120,12 @@ class ProviderTest(StrictModel):
     def explicit_model_is_not_null(cls, value: object) -> object:
         if isinstance(value, dict) and "model_ref" in value and value["model_ref"] is None:
             raise ValueError("An explicit probe model cannot be null.")
+        if (
+            isinstance(value, dict)
+            and value.get("test_kind") == "embedding"
+            and "model_ref" in value
+        ):
+            raise ValueError("Embedding probes use embedding_profile and cannot specify model_ref.")
         return value
 
 

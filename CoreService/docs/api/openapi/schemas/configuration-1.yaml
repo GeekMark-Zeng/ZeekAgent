@@ -165,6 +165,13 @@ EmbeddingProfile:
     dimensions:
       type: integer
       minimum: 1
+      description: Expected vector and Store index width, validated against the response.
+    request_dimensions:
+      anyOf:
+      - type: integer
+        minimum: 1
+      - type: 'null'
+      description: Optional API dimensions parameter. When set, must equal dimensions; omitted or null sends no parameter.
     credential_ref:
       anyOf:
       - $ref: ../openapi.yaml#/components/schemas/Id
@@ -272,6 +279,11 @@ ProviderPatch:
   minProperties: 1
 ProviderTest:
   type: object
+  not:
+    required: [test_kind, model_ref]
+    properties:
+      test_kind:
+        const: embedding
   properties:
     model_ref:
       type: string

@@ -5,6 +5,7 @@ from collections.abc import Callable
 
 from langchain_core.messages import AIMessage, HumanMessage
 
+from zeekagent.application.embedding_tests import EmbeddingTests
 from zeekagent.application.jobs import JobLease, JobService
 from zeekagent.application.providers import ProviderService
 from zeekagent.config import AppSettings
@@ -33,12 +34,14 @@ class ProviderTests:
         settings: AppSettings,
         factory_builder: Callable[[ModelAuthorizer], ModelFactory],
         capacity: asyncio.Semaphore,
+        embedding_tests: EmbeddingTests | None = None,
     ) -> None:
         self.providers = providers
         self.jobs = jobs
         self.settings = settings
         self.factory_builder = factory_builder
         self.capacity = capacity
+        self.embedding_tests = embedding_tests
         self.resolver = ModelResolver(jobs.database, settings)
         self.policy = ModelTargetPolicy(jobs.database, settings)
 
@@ -48,18 +51,20 @@ class ProviderTests:
         replay = await self.jobs.database.replay("POST", path, key, semantics)
         if replay is not None:
             return replay
-        if request.test_kind != "chat":
-            raise ServiceError(
-                ErrorCode.DEPENDENCY_UNAVAILABLE,
-                "Embedding probes require the embedding execution adapter.",
-                503,
-            )
         provider = await self.providers.get(provider_id)
         if not provider.enabled:
             raise ServiceError(
                 ErrorCode.PERMISSION_DENIED,
                 "Enable this provider before testing its endpoint.",
                 403,
+            )
+        if request.test_kind == "embedding":
+            if self.embedding_tests is None:
+                raise ServiceError(
+                    ErrorCode.DEPENDENCY_UNAVAILABLE, "Embedding probes are not configured.", 503
+                )
+            return await self.embedding_tests.accept(
+                provider, key, self.settings.limits.tool_timeout_seconds
             )
         reference = request.model_ref
         if reference is None:
@@ -97,6 +102,12 @@ class ProviderTests:
         )
 
     async def execute(self, lease: JobLease) -> ProviderTestJobResult:
+        if lease.payload.get("test_kind") == "embedding":
+            if self.embedding_tests is None:
+                raise ServiceError(
+                    ErrorCode.DEPENDENCY_UNAVAILABLE, "Embedding probes are not configured.", 503
+                )
+            return await self.embedding_tests.execute(lease)
         payload = ProviderProbePayload.model_validate(lease.payload)
         binding = payload.binding.model_copy(
             update={

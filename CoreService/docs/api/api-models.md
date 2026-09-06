@@ -1804,7 +1804,8 @@ D41：发现条目不是执行配置。未知能力使用 null，不能补成 fa
 |---|---|---|---|---|
 | `base_url` | string (uri) | 是 | - |  |
 | `model` | string | 是 | - |  minLength=1 |
-| `dimensions` | integer | 是 | - |  minimum=1 |
+| `dimensions` | integer | 是 | - | 期望返回的向量/Store 索引宽度，minimum=1 |
+| `request_dimensions` | integer / null | 否 | - | D42：仅非空配置时发送 API 参数，必须等于 dimensions |
 | `credential_ref` | [Id](api-models.md#id) / null | 否 | - |  |
 
 拒绝未声明字段
@@ -1858,6 +1859,8 @@ D41：发现条目不是执行配置。未知能力使用 null，不能补成 fa
 拒绝未声明字段
 
 ### `ProviderTest`
+
+D43：test_kind=embedding 时禁止 model_ref，使用 Provider 的 embedding_profile；chat 维持模型选择规则。
 
 | 字段 | 类型 | 必填 | 默认值 | 说明 |
 |---|---|---|---|---|
