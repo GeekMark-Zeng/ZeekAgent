@@ -16,7 +16,7 @@
 
 ## 执行边界
 
-审批记录本身不代表权限检查已完成，也不执行 Operation。当前 `resume_queued=false`，不修改 Run 为 running 或 queued，不伪造图恢复任务。高危请求只提供 `grant_scope=none`。D46/D47 的强制权限与 workspace_full 文件例外将由可信权限评估入口决定是否创建请求，不能由模型传入 high_risk 绕过。
+审批记录本身不代表权限检查已完成，也不执行 Operation。当前 `resume_queued=false`，不修改 Run 为 running 或 queued，不伪造图恢复任务。高危请求只提供 `grant_scope=none`。D46/D47 已在[独立权限核心](permissions.md)实现规则判定；真实工具接入后由可信评估入口决定是否创建请求，不能由模型传入 high_risk 绕过。
 
 已通过 docs-langchain/reference-langchain 核对 [LangChain HITL](https://docs.langchain.com/oss/python/langchain/human-in-the-loop) 与原生 interrupt/Command 恢复契约。完整接入仍需已保存 interrupt ID、同执行线 checkpoint、持久恢复任务和恢复前实时权限核验；本批不替代这些原生机制，也不引入 Deep Agents。
 

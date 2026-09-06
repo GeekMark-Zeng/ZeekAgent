@@ -43,6 +43,7 @@ CoreService/docs/
 | [模型配置与原生适配](implementation/model-integration.md) | D39 模型优先级、当前配置读取格式、三种协议的薄适配及测试边界 |
 | [附件与图片输入](implementation/artifacts.md) | 上传/下载、完整性和三协议图片投影的已交付边界 |
 | [记忆存储与恢复](implementation/memories.md) | 官方 Store、可重放写入、删除抑制和中英文关键词索引 |
+| [权限判定核心](implementation/permissions.md) | D46/D47、强制限制交集、Plan 写目录和真实路径判定的已交付边界 |
 | [审批记录与授权](implementation/approvals.md) | 六个审批/Grant API、首个有效决定、撤销、快照与尚未接入的执行边界 |
 | [操作身份与核对](implementation/operations.md) | 副作用台账、尝试身份、未知结果阻止重试及证据核对 |
 | [工作流草案转换](implementation/workflow-conversion.md) | 五类结构模型、安全解析及未编译草案的 JSON/YAML 互转 |
