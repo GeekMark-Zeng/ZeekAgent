@@ -1,0 +1,123 @@
+"""Project native v3 message events into the service's durable output protocol."""
+
+from time import monotonic
+from typing import Any, Literal
+
+from langchain_core.messages import AIMessage
+
+from zeekagent.application.message_streams import StreamFragment
+from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.runtime.model_observer import ModelObserver, public_blocks
+
+
+class GraphEventProjection:
+    def __init__(
+        self, observer: ModelObserver, *, batch_size: int = 32, flush_seconds: float = 0.05
+    ) -> None:
+        self.observer = observer
+        self.batch_size = batch_size
+        self.flush_seconds = flush_seconds
+        self.pending: dict[str, list[StreamFragment]] = {}
+        self.last_flush: dict[str, float] = {}
+
+    async def consume(self, event: dict[str, Any]) -> None:
+        if event.get("method") != "messages":
+            return
+        data = event["params"]["data"]
+        if not isinstance(data, (list, tuple)) or len(data) != 2:
+            raise ServiceError(
+                ErrorCode.INTERNAL_ERROR, "Unsupported native message event shape.", 500
+            )
+        payload, metadata = data
+        if isinstance(payload, AIMessage):
+            await self._complete_message(payload, event["seq"])
+            return
+        if not isinstance(payload, dict) or not isinstance(metadata, dict):
+            return
+        native_id = metadata.get("run_id")
+        if not isinstance(native_id, str):
+            return
+        call = self.observer.calls.get(native_id)
+        if call is None:
+            # Historical graph values are not new model attempts or newly generated output.
+            return
+        event_type = payload.get("event")
+        if event_type in {"content-block-delta", "content-block-start"}:
+            delta = payload.get("delta", payload.get("content", {}))
+            if not isinstance(delta, dict):
+                raise ServiceError(
+                    ErrorCode.INTERNAL_ERROR, "Unsupported native content block.", 500
+                )
+            kind: Literal["text", "reasoning"]
+            if delta.get("type") in {"text", "text-delta"}:
+                kind, text = "text", delta.get("text", "")
+            elif delta.get("type") in {"reasoning", "reasoning-delta"}:
+                kind, text = "reasoning", delta.get("reasoning", "")
+            else:
+                return
+            if not text:
+                return
+            parts = self.pending.setdefault(native_id, [])
+            parts.append(
+                StreamFragment(
+                    event_key="v3:" + str(event["seq"]),
+                    block_index=payload["index"],
+                    kind=kind,
+                    text=text,
+                )
+            )
+            if (
+                len(parts) >= self.batch_size
+                or monotonic() - self.last_flush.get(native_id, 0) >= self.flush_seconds
+            ):
+                await self.flush(native_id)
+        elif event_type == "message-finish":
+            await self.flush(native_id)
+            if call.completed.is_set() and not call.sealed:
+                await self.observer.streams.seal(
+                    call.attempt_id,
+                    public_blocks(call.output) if call.output is not None else None,
+                )
+                call.sealed = True
+
+    async def _complete_message(self, message: AIMessage, sequence: int) -> None:
+        native_id = next(
+            (
+                key
+                for key, call in self.observer.calls.items()
+                if call.output is not None and call.output.id == message.id
+            ),
+            None,
+        )
+        if native_id is None:
+            return
+        call = self.observer.calls[native_id]
+        if call.sealed:
+            return
+        blocks = public_blocks(message)
+        parts = [
+            StreamFragment(
+                event_key=f"v3:{sequence}:{index}",
+                block_index=index,
+                kind="text" if block.type == "text" else "reasoning",
+                text=block.text,
+            )
+            for index, block in enumerate(blocks)
+            if block.type in {"text", "reasoning"} and block.text
+        ]
+        if parts:
+            await self.observer.streams.append(call.attempt_id, parts)
+        if call.completed.is_set() and not call.sealed:
+            await self.observer.streams.seal(call.attempt_id, blocks)
+            call.sealed = True
+
+    async def flush(self, native_id: str | None = None) -> None:
+        for key in [native_id] if native_id is not None else list(self.pending):
+            if parts := self.pending.get(key):
+                await self.observer.streams.append(self.observer.calls[key].attempt_id, parts)
+                self.pending[key] = []
+                self.last_flush[key] = monotonic()
+
+    async def finalize(self, *, cancelled: bool = False) -> None:
+        await self.flush()
+        await self.observer.finalize(cancelled=cancelled)

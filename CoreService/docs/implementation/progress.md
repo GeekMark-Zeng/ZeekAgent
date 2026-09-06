@@ -154,3 +154,14 @@
 - 验证：新增 16 项执行/输出/分页/费用场景。时钟顺序和未知币种费用先确认失败再修复；因迁移、共享消息版本和快照读回均有变化，提交前运行一次完整套件，182 项通过。随后补充费用边界并只复测相关两项，不重复完整套件。ruff/mypy 与运行时 OpenAPI 校验通过。
 - 任务清单已勾选 I06a，I06b、I05/I06/I07 整项继续保留未完成；真实后台模型执行、工具及恢复继续接入，不把本批读写基础标为完整 Agent 交付。
 - 提交标题：`feat(core): persist execution attempts and streamed message history`。
+
+## 2026-09-06 · I06b 原生图流与模型生命周期适配
+
+- I06a 提交：`ca524d8`。
+- 将外层 StateGraph/内层 create_agent 的原生 v3 模型输出映射到已实现的消息与尝试记录；正常协议块按批写入，非流式模型返回的原生 AIMessage 也能投影公开文本/reasoning。只解释框架事件，不重写供应商协议解析器。
+- 原生回调负责实际模型尝试与用量，v3 消费负责展示输出。完成回调与最终清理串行，避免取消期间互相封存同一尝试；重复历史投影不当作新的输出。
+- 通过原生 awrap_model_call 扩展点管理在途模型 handler；取消先停止并等待这些请求，再关闭图流与业务投影。受控 HTTP 响应测试验证连接释放和部分输出保留，不依赖睡眠长度猜测模型是否已完成。
+- 核对 docs-langchain 的 v3/自定义中间件文档及 reference-langchain 的 AsyncGraphRunStream/awrap_model_call，并以已安装版本确认：非流式回退仍可能产生 AIMessage；节点主动抛 CancelledError 会转换为 NodeCancelledError。关闭后的新派发使用明确的服务错误，不能误报成功。
+- 验证：三种真实 SDK 协议格式经过外层图、原生 Agent、SQLite Saver 与业务投影的 3 项测试通过；重试、失败部分输出、在途 HTTP 取消、停止后禁止派发及公开 reasoning 共 5 项通过。开发中的失败仅定向复测，ruff/mypy 通过。本批仅运行这 8 项相关组合测试，未重复 I06a 的完整套件。
+- 限制：协议响应由本地 MockTransport 提供，未访问外部 Provider；本批仍未开放后台发起运行入口。任务清单中 I06b 保持未完成，继续接入服务队列、上下文、预算和 checkpoint 核对。
+- 提交标题：`feat(core): bridge native graph streams with durable model lifecycle`。
