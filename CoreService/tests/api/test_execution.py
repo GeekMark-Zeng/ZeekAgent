@@ -38,6 +38,16 @@ def fragment(key, text, *, index=0, kind="text"):
     return StreamFragment(event_key=key, block_index=index, kind=kind, text=text)
 
 
+@pytest.mark.parametrize("kind", ["graph", "tool"])
+async def test_non_model_attempt_cannot_claim_a_model_identity(app, execution, kind):
+    run, journal, invocation, _ = execution
+    with pytest.raises(ServiceError) as error:
+        await journal.begin_attempt(invocation.id, "invalid", kind=kind, model_ref="other/model")
+    assert error.value.code == ErrorCode.INVALID_REQUEST
+    _, body = await request(app, path=f"/api/v1/runs/{run.id}/attempts")
+    assert json.loads(body)["items"] == []
+
+
 async def events(app, run_id):
     scope = EventScope(run_id=run_id)
     cursor = await app.state.events.start(scope, cursor=None, initial="replay")

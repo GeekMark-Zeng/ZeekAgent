@@ -151,6 +151,7 @@ class RunConfiguration(StrictModel):
     context_epoch: NonnegativeInt
     limits: dict[str, JsonValue]
     model_binding: ModelBinding | None = None
+    fallback_bindings: list[ModelBinding] = Field(default_factory=list)
     source_digests: dict[str, str] = Field(default_factory=dict)
     search: dict[str, JsonValue] = Field(default_factory=dict)
     memory: dict[str, JsonValue] = Field(default_factory=dict)

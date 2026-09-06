@@ -113,7 +113,8 @@ def transient_model_error(error: Exception) -> bool:
     while cause is not None and id(cause) not in visited:
         visited.add(id(cause))
         if isinstance(cause, ServiceError):
-            return cause.retryable
+            # A retryable local transaction is not permission to repeat model I/O.
+            return False
         cause = cause.__cause__ or cause.__context__
     return isinstance(error, ModelError) and bool(error.is_retryable)
 
@@ -219,6 +220,7 @@ class ModelFactory:
                 "max_tokens": binding.profile.max_output_tokens,
                 "streaming": True,
                 "callbacks": callbacks,
+                "metadata": {"zeek_model_ref": binding.model_ref},
                 "cache": False,
                 "output_version": "v1",
                 "profile": {

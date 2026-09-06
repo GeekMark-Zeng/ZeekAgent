@@ -945,6 +945,7 @@ object
 
 | 字段 | 类型 | 必填 | 默认值 | 说明 |
 |---|---|---|---|---|
+| `model_ref` | string / null | 否 | - | 本次实际派发的模型引用；非模型尝试或旧记录未知时为 null |
 | `id` | string | 是 | - | Opaque resource identifier. minLength=1 |
 | `version` | integer | 是 | - |  minimum=1 |
 | `created_at` | string (date-time) | 是 | - |  |
@@ -3046,6 +3047,7 @@ D38 的持久问题资源，不随 SSE 保留清理删除。
 
 | 字段 | 类型 | 必填 | 默认值 | 说明 |
 |---|---|---|---|---|
+| `model_ref` | string / null | 否 | - | 本次实际派发的模型引用；非模型尝试或旧记录未知时为 null |
 | `attempt_id` | [Id](api-models.md#id) | 是 | - |  |
 | `kind` | `graph / model / tool` | 是 | - |  |
 | `attempt_number` | integer | 是 | - |  minimum=1 |
@@ -3453,6 +3455,7 @@ D38 的持久问题资源，不随 SSE 保留清理删除。
 
 | 字段 | 类型 | 必填 | 默认值 | 说明 |
 |---|---|---|---|---|
+| `model_ref` | string / null | 否 | - | 本次实际派发的模型引用；非模型尝试或旧记录未知时为 null |
 | `usage_record_id` | [Id](api-models.md#id) | 是 | - |  |
 | `usage` | [Usage](api-models.md#usage) | 是 | - |  |
 | `cumulative` | boolean | 是 | - |  |

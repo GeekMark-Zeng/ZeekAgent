@@ -47,3 +47,7 @@
 ## I06b 后台执行 · 2026-09-06
 
 将已锁定的 LangSmith 0.12.2 列为直接依赖，用官方 `tracing_context(enabled=False)` 明确关闭主运行的外部 tracing。锁仍为 146 个包；本机业务事件和执行用量继续持久化。
+
+## I07f 备用模型 · 2026-09-06
+
+通过 docs-langchain 与 reference-langchain 核对 [ModelFallbackMiddleware](https://reference.langchain.com/python/langchain/agents/middleware/model_fallback/ModelFallbackMiddleware) 及[原生说明](https://docs.langchain.com/oss/python/langchain/middleware/built-in#model-fallback)，再读取当前安装版本的异步实现。原生组件负责顺序替换模型及跨协议缓存标记处理，但没有错误谓词参数；服务在传给它的 handler 入口阻止非模型错误继续派发，并检查实际图片/工具/输出能力。没有复制原生回退循环，也没有引入 Deep Agents。

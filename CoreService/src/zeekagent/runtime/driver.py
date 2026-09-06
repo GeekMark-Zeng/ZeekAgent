@@ -21,11 +21,16 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.models import Diagnostic, Limits
 from zeekagent.domain.runs import CheckpointRef, PhaseSummary, Run, RunConfiguration
 from zeekagent.domain.serialization import new_id
-from zeekagent.integrations.models import ModelFactory, model_retry_middleware
+from zeekagent.integrations.models import (
+    ModelFactory,
+    model_retry_middleware,
+    transient_model_error,
+)
 from zeekagent.persistence.connections import Connections
 from zeekagent.runtime.context import ContextAssembler
 from zeekagent.runtime.event_projection import GraphEventProjection
 from zeekagent.runtime.main_graph import build_main_graph
+from zeekagent.runtime.model_fallback import open_run_models
 from zeekagent.runtime.model_observer import ModelObserver
 from zeekagent.runtime.model_scope import ModelCallScope
 from zeekagent.runtime.policy import ModelDispatchGate, ModelTargetPolicy, SteeringBoundary
@@ -158,9 +163,9 @@ class RunDriver:
         try:
             assert self.connections.saver is not None and self.connections.store is not None
             with tracing_context(enabled=False):
-                async with self.factory_builder(authorize).open(
-                    configuration.model_binding, callbacks=[observer]
-                ) as model:
+                async with open_run_models(
+                    self.factory_builder(authorize), configuration, [observer]
+                ) as (model, fallback_middleware):
                     graph = build_main_graph(
                         model,
                         run,
@@ -173,6 +178,7 @@ class RunDriver:
                         self.connections.saver,
                         self.connections.store,
                         [
+                            *fallback_middleware,
                             model_retry_middleware(),
                             control.scope,
                             ModelDispatchGate(self.runs, run.id, run.generation, self.capacity),
@@ -341,11 +347,14 @@ class RunDriver:
                     isinstance(error, ServiceError)
                     and error.details.get("recovery_required") is True
                 )
-                await self.runs.finish(
-                    run.id,
-                    current.generation,
-                    "recovery_required" if recovery else "failed",
-                    reason,
-                )
+                if not recovery and transient_model_error(error):
+                    await self.runs.set_waiting(run.id, current.generation, "paused", reason)
+                else:
+                    await self.runs.finish(
+                        run.id,
+                        current.generation,
+                        "recovery_required" if recovery else "failed",
+                        reason,
+                    )
         finally:
             self.controls.pop(run.id, None)

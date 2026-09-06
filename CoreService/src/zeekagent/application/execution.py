@@ -113,9 +113,15 @@ class ExecutionJournal:
         *,
         kind: Literal["graph", "model", "tool"],
         parent_attempt_id: str | None = None,
+        model_ref: str | None = None,
     ) -> Attempt:
         async with self.database.transaction() as transaction:
             invocation = await get_invocation(transaction.connection, invocation_id)
+            actual_model = model_ref or invocation.model_ref if kind == "model" else None
+            if kind != "model" and model_ref is not None:
+                raise ServiceError(
+                    ErrorCode.INVALID_REQUEST, "Only model attempts name a model.", 422
+                )
             run = run_record(await run_row(transaction.connection, invocation.run_id))
             value = await transaction.connection.scalar(
                 select(tables.attempts.c.snapshot_json).where(
@@ -125,10 +131,16 @@ class ExecutionJournal:
             )
             if value is not None:
                 existing = Attempt.model_validate(value)
-                if (existing.invocation_id, existing.kind, existing.parent_attempt_id) != (
+                if (
+                    existing.invocation_id,
+                    existing.kind,
+                    existing.parent_attempt_id,
+                    existing.model_ref,
+                ) != (
                     invocation_id,
                     kind,
                     parent_attempt_id,
+                    actual_model,
                 ):
                     raise ServiceError(
                         ErrorCode.DEPENDENCY_CONFLICT, "Attempt identity was reused.", 409
@@ -164,6 +176,7 @@ class ExecutionJournal:
                 kind=kind,
                 attempt_number=number,
                 parent_attempt_id=parent_attempt_id,
+                model_ref=actual_model,
             )
             await transaction.connection.execute(
                 insert(tables.attempts).values(
@@ -192,6 +205,7 @@ class ExecutionJournal:
                     "kind": kind,
                     "attempt_number": number,
                     "status": "running",
+                    "model_ref": actual_model,
                 },
                 attempt.id,
             )
@@ -253,7 +267,7 @@ class ExecutionJournal:
                         attempt_id=attempt_id,
                         run_id=run.id,
                         invocation_id=invocation.id,
-                        model_ref=invocation.model_ref,
+                        model_ref=attempt.model_ref,
                         usage_json=actual.model_dump(mode="json"),
                     )
                 )
@@ -285,6 +299,7 @@ class ExecutionJournal:
                         "usage_record_id": usage_id,
                         "usage": actual.model_dump(mode="json"),
                         "cumulative": False,
+                        "model_ref": attempt.model_ref,
                     },
                     attempt_id,
                 )

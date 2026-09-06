@@ -95,6 +95,7 @@ class ModelObserver(AsyncCallbackHandler):
             "model:" + str(run_id),
             kind="model",
             parent_attempt_id=self.parent_attempt_id,
+            model_ref=(kwargs.get("metadata") or {}).get("zeek_model_ref"),
         )
         message = await self.streams.open(attempt.id, source_ids=self.source_ids)
         self.calls[str(run_id)] = ObservedModelCall(attempt.id, message.id)

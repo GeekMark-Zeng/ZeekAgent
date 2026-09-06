@@ -1,0 +1,104 @@
+"""Reuse native fallback conversion while preserving service stop and permission errors."""
+
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import AsyncExitStack, asynccontextmanager
+from typing import Any
+
+from langchain.agents.middleware import (
+    AgentMiddleware,
+    AgentState,
+    ModelFallbackMiddleware,
+    ModelRequest,
+    ModelResponse,
+)
+from langchain.agents.structured_output import AutoStrategy, ProviderStrategy, ToolStrategy
+from langchain_core.callbacks import BaseCallbackHandler
+from langchain_core.language_models import BaseChatModel
+from langchain_core.messages import AIMessage
+
+from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.runs import RunConfiguration
+from zeekagent.integrations.models import ModelFactory, transient_model_error
+
+
+class FallbackInputUnsupported(ServiceError):
+    def __init__(self) -> None:
+        super().__init__(
+            ErrorCode.DEPENDENCY_UNAVAILABLE,
+            "This fallback model cannot accept the current input or requested tools.",
+            503,
+        )
+
+
+def input_supported(request: ModelRequest[Any]) -> bool:
+    profile = request.model.profile or {}
+    if request.tools and profile.get("tool_calling") is not True:
+        return False
+    if (
+        isinstance(request.response_format, ProviderStrategy)
+        and profile.get("structured_output") is not True
+    ):
+        return False
+    if (
+        isinstance(request.response_format, ToolStrategy)
+        and profile.get("tool_calling") is not True
+    ):
+        return False
+    if isinstance(request.response_format, AutoStrategy) and not (
+        profile.get("structured_output") is True or profile.get("tool_calling") is True
+    ):
+        return False
+    if profile.get("image_inputs") is not True:
+        for message in request.messages:
+            if isinstance(message.content, list) and any(
+                isinstance(block, dict)
+                and block.get("type") in {"image", "image_url", "input_image"}
+                for block in message.content
+            ):
+                return False
+    return True
+
+
+class SafeModelFallback(AgentMiddleware[AgentState[Any], Any]):
+    def __init__(self, first: BaseChatModel, *additional: BaseChatModel) -> None:
+        self.native = ModelFallbackMiddleware(first, *additional)
+
+    async def awrap_model_call(
+        self,
+        request: ModelRequest[Any],
+        handler: Callable[[ModelRequest[Any]], Awaitable[ModelResponse[Any]]],
+    ) -> ModelResponse[Any] | AIMessage:
+        blocked: Exception | None = None
+
+        async def guarded(candidate: ModelRequest[Any]) -> ModelResponse[Any]:
+            nonlocal blocked
+            if blocked is not None:
+                raise blocked
+            if candidate.model is not request.model and not input_supported(candidate):
+                raise FallbackInputUnsupported()
+            try:
+                return await handler(candidate)
+            except Exception as error:
+                if not transient_model_error(error):
+                    blocked = error
+                raise
+
+        # Native middleware handles model substitution and cross-provider cache markers.
+        # Once a service/permission error occurs, the guard performs no further I/O.
+        return await self.native.awrap_model_call(request, guarded)
+
+
+@asynccontextmanager
+async def open_run_models(
+    factory: ModelFactory, configuration: RunConfiguration, callbacks: list[BaseCallbackHandler]
+) -> AsyncIterator[tuple[BaseChatModel, list[AgentMiddleware[Any, Any, Any]]]]:
+    assert configuration.model_binding is not None
+    async with AsyncExitStack() as stack:
+        models = [
+            await stack.enter_async_context(factory.open(binding, callbacks=callbacks))
+            for binding in [configuration.model_binding, *configuration.fallback_bindings]
+        ]
+        middleware: list[AgentMiddleware[Any, Any, Any]] = []
+        if len(models) > 1:
+            middleware.append(SafeModelFallback(*models[1:]))
+        yield models[0], middleware

@@ -58,6 +58,11 @@ RecoveryEvent:
 UsageEventPayload:
   type: object
   properties:
+    model_ref:
+      anyOf:
+      - type: string
+      - type: 'null'
+      description: Configured model used by this attempt; null for non-model attempts or unavailable legacy records.
     usage_record_id:
       $ref: ../openapi.yaml#/components/schemas/Id
     usage:

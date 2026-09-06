@@ -32,6 +32,7 @@ class Attempt(Resource):
     parent_attempt_id: NonemptyString | None = None
     kind: Literal["graph", "model", "tool"]
     attempt_number: PositiveInt
+    model_ref: str | None = None
     status: Literal["running", "succeeded", "failed", "cancelled"] = "running"
     error: Diagnostic | None = None
 

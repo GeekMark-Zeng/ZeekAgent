@@ -50,6 +50,22 @@ class RunConfigurationResolver:
             turn_model_present="model_ref" in request.model_fields_set,
             session_model=session.model_ref,
         )
+        fallback_bindings = []
+        seen = {(binding.provider_resource_id, binding.profile.name)}
+        for reference in binding.provider.fallback_model_refs:
+            candidate = self.models.resolve_documents(
+                user,
+                workspace,
+                workspace_id=session.workspace_id,
+                turn_model=reference,
+                turn_model_present=True,
+                session_model=None,
+            )
+            identity = (candidate.provider_resource_id, candidate.profile.name)
+            if identity in seen:
+                continue
+            seen.add(identity)
+            fallback_bindings.append(candidate)
         try:
             limits = Limits.model_validate(
                 overlay(self.settings.limits, user.settings.get("limits", {}))
@@ -76,6 +92,7 @@ class RunConfigurationResolver:
             mode=request.mode or session.mode,
             model_ref=binding.model_ref,
             model_binding=binding,
+            fallback_bindings=fallback_bindings,
             workspace_id=session.workspace_id,
             execution_mode=session.execution_mode,
             context_epoch=session.context_epoch,
