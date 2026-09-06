@@ -224,3 +224,12 @@
 - 验证：新增 18 项 Provider 场景，涵盖 HTTP/CAS、分页、并发创建、故障恢复、作用域激活、引用保护和外部修改。因本批接入 lifespan、共享模型选择与派发权限，提交前运行一次完整套件，254 项通过，仅有 4 项已知依赖警告。ruff/格式/mypy 与两种设计规范一致性、OpenAPI/274 schema 校验均通过。
 - 任务清单已勾选 I07d，README 与模型接入文档同步当前接口。I07 整项仍待远端发现、连接测试与 fallback；真实供应商网络、账户及平台联调未进行。
 - 提交标题：`feat(core): manage provider sources and explicit workspace activation`。
+
+## 2026-09-06 · I07e 后台 Job 持久基础
+
+- Provider 管理提交：`099ad62`。新增 `0009_jobs`、Job 服务和受限后台派发器；接受记录与事件同事务，按接受 ordinal 领取，每次领取有新的 worker token，迟到完成不能覆盖新尝试。
+- 完成前严格校验结果种类及必填结果；重复完成不重复发布状态事件。超时先等待 handler 清理再记录失败，服务关闭等待在途 handler 结束；可重试的安全读取重新排队，结果不确定的动作保留 recovery_required。
+- 此基础为模型发现和显式连接测试准备；发现结果的未知能力结构已提出 Q41，尚待用户确认。独立审计通过 docs-langchain/reference-langchain 与已安装 SDK 核实：OpenAI 列表不提供完整能力，Anthropic 能力也可能缺失；不能把未知填为 false 或虚构容量。
+- 验证：9 项 Job 场景与 4 项迁移/备份回归通过，Job/JobAccepted/JobEvent 通过设计 schema 校验；ruff/mypy 通过。本批新增独立模块，尚未接入共享应用 lifespan，因此只运行相关集合，未重复上一批 254 项完整套件。
+- 任务清单已勾选 I07e；当前实际 API 数量保持 36/26，未开放没有真实处理器的后台执行接口。
+- 提交标题：`feat(core): persist background jobs with exclusive dispatch and recovery`。

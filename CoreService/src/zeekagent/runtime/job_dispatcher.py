@@ -1,0 +1,123 @@
+"""Own bounded background job handlers and persist their interruption boundaries."""
+
+import asyncio
+import logging
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+
+from langsmith import tracing_context
+
+from zeekagent.application.jobs import JobLease, JobService
+from zeekagent.domain.errors import ServiceError
+from zeekagent.domain.jobs import JobKind, JobResult
+from zeekagent.domain.models import Diagnostic
+
+logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class JobHandler:
+    execute: Callable[[JobLease], Awaitable[JobResult]]
+    timeout_seconds: float = 120
+
+    def __post_init__(self) -> None:
+        if self.timeout_seconds <= 0:
+            raise ValueError("A job handler timeout must be positive.")
+
+
+class JobDispatcher:
+    def __init__(
+        self, jobs: JobService, handlers: dict[JobKind, JobHandler], *, max_workers: int = 2
+    ) -> None:
+        if max_workers < 1:
+            raise ValueError("At least one background job worker is required.")
+        self.jobs = jobs
+        self.handlers = dict(handlers)
+        self.max_workers = max_workers
+        self.wake = asyncio.Event()
+        self.stopping = False
+        self.loop_task: asyncio.Task[None] | None = None
+        self.workers: dict[str, asyncio.Task[None]] = {}
+
+    async def start(self) -> None:
+        if self.loop_task is not None:
+            raise RuntimeError("Background job dispatch is already started.")
+        await self.jobs.recover_interrupted()
+        self.loop_task = asyncio.create_task(self._loop())
+
+    def notify(self) -> None:
+        self.wake.set()
+
+    async def _execute(self, lease: JobLease) -> None:
+        handler = self.handlers[lease.job.kind]
+        try:
+            with tracing_context(enabled=False):
+                async with asyncio.timeout(handler.timeout_seconds):
+                    result = await handler.execute(lease)
+            await self.jobs.finish(lease, "succeeded", result=result)
+        except asyncio.CancelledError:
+            await self.jobs.finish(
+                lease,
+                "queued" if lease.recovery_policy == "restart" else "recovery_required",
+                diagnostics=[
+                    Diagnostic(
+                        code="job_interrupted",
+                        message="The service stopped during the job.",
+                        severity="warning",
+                    )
+                ],
+            )
+            raise
+        except Exception as error:
+            diagnostic = Diagnostic(
+                code=error.code.value
+                if isinstance(error, ServiceError)
+                else ("job_timeout" if isinstance(error, TimeoutError) else "job_failed"),
+                message=error.message
+                if isinstance(error, ServiceError)
+                else (
+                    "The job exceeded its execution timeout."
+                    if isinstance(error, TimeoutError)
+                    else "The background operation failed."
+                ),
+                severity="error",
+            )
+            await self.jobs.finish(lease, "failed", diagnostics=[diagnostic])
+
+    async def _loop(self) -> None:
+        while not self.stopping:
+            self.wake.clear()
+            try:
+                for job_id, task in list(self.workers.items()):
+                    if task.done():
+                        self.workers.pop(job_id)
+                        if not task.cancelled() and task.exception() is not None:
+                            logger.error(
+                                "A job worker requires reconciliation.", extra={"job_id": job_id}
+                            )
+                while not self.stopping and len(self.workers) < self.max_workers:
+                    lease = await self.jobs.claim_next(set(self.handlers))
+                    if lease is None:
+                        break
+                    worker = asyncio.create_task(self._execute(lease))
+                    self.workers[lease.job.id] = worker
+                    worker.add_done_callback(lambda _: self.notify())
+            except Exception:
+                logger.error("Background job scheduling temporarily failed.")
+            try:
+                await asyncio.wait_for(self.wake.wait(), timeout=1)
+            except TimeoutError:
+                pass
+
+    async def stop(self) -> None:
+        self.stopping = True
+        self.notify()
+        if self.loop_task is not None:
+            await self.loop_task
+        for task in self.workers.values():
+            if not task.done():
+                task.cancel()
+        if self.workers:
+            await asyncio.gather(*self.workers.values(), return_exceptions=True)
+        self.workers.clear()
+        await self.jobs.recover_interrupted()

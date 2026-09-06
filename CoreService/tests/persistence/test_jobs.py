@@ -1,0 +1,187 @@
+"""Persistent jobs enforce claim ownership and never manufacture successful results."""
+
+import asyncio
+
+import pytest
+from pydantic import ValidationError
+
+from tests.api.contracts import assert_design_schema
+from tests.persistence import test_transactions as fixtures
+from zeekagent.application.jobs import JobService
+from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.jobs import ModelDiscoveryJobResult, ProviderTestJobResult
+from zeekagent.persistence.event_log import EventLog, EventScope
+from zeekagent.runtime.job_dispatcher import JobDispatcher, JobHandler
+
+connections = fixtures.connections
+database = fixtures.database
+
+
+@pytest.fixture
+def jobs(database):
+    return JobService(database)
+
+
+async def enqueue(jobs, key="one", *, policy="restart", kind="model_discovery"):
+    result = await jobs.enqueue(
+        kind, "/probe", key, {"key": key}, {"provider_id": "example"}, recovery_policy=policy
+    )
+    assert_design_schema("JobAccepted", result.body)
+    return result.body["job_id"]
+
+
+async def wait_job(jobs, job_id, status):
+    async with asyncio.timeout(5):
+        while True:
+            job = await jobs.get(job_id)
+            if job.status == status:
+                return job
+            await asyncio.sleep(0.01)
+
+
+async def test_idempotent_job_acceptance_and_concurrent_claim_have_one_owner(jobs):
+    job_ids = await asyncio.gather(*(enqueue(jobs) for _ in range(5)))
+    assert len(set(job_ids)) == 1
+    leases = await asyncio.gather(*(jobs.claim_next({"model_discovery"}) for _ in range(5)))
+    claimed = [lease for lease in leases if lease is not None]
+    assert len(claimed) == 1
+    assert claimed[0].job.attempts == 1
+    assert claimed[0].payload == {"provider_id": "example"}
+
+
+async def test_completed_job_result_is_validated_and_published_once(jobs):
+    job_id = await enqueue(jobs)
+    lease = await jobs.claim_next({"model_discovery"})
+    result = ModelDiscoveryJobResult(provider_id="example")
+    completed = await jobs.finish(lease, "succeeded", result=result)
+    assert_design_schema("Job", completed.model_dump(mode="json"))
+    assert await jobs.finish(lease, "succeeded", result=result) == completed
+    assert (await jobs.get(job_id)).result == result
+    log = EventLog(jobs.database)
+    scope = EventScope()
+    cursor = await log.start(scope, cursor=None, initial="replay")
+    events = (await log.read(scope, cursor)).events
+    assert [event.payload["status"] for event in events] == ["queued", "running", "succeeded"]
+    for event in events:
+        assert_design_schema("JobEvent", event.model_dump(mode="json"))
+
+
+async def test_missing_or_wrong_result_cannot_mark_a_job_successful(jobs):
+    job_id = await enqueue(jobs)
+    lease = await jobs.claim_next({"model_discovery"})
+    with pytest.raises(ValidationError):
+        await jobs.finish(lease, "succeeded")
+    with pytest.raises(ValidationError):
+        await jobs.finish(
+            lease,
+            "succeeded",
+            result=ProviderTestJobResult(provider_id="example", test_kind="chat", valid=True),
+        )
+    assert (await jobs.get(job_id)).status == "running"
+
+
+async def test_restart_requeues_safe_reads_and_rejects_the_previous_worker(jobs):
+    job_id = await enqueue(jobs)
+    original = await jobs.claim_next({"model_discovery"})
+    recovered = await jobs.recover_interrupted()
+    assert recovered[0].status == "queued"
+    next_attempt = await jobs.claim_next({"model_discovery"})
+    assert next_attempt.job.id == job_id
+    assert next_attempt.job.attempts == 2
+    with pytest.raises(ServiceError) as error:
+        await jobs.finish(
+            original, "succeeded", result=ModelDiscoveryJobResult(provider_id="example")
+        )
+    assert error.value.code == ErrorCode.DEPENDENCY_CONFLICT
+
+
+async def test_unknown_completion_is_not_retried_after_worker_loss(jobs):
+    job_id = await enqueue(jobs, policy="reconcile", kind="provider_test")
+    await jobs.claim_next({"provider_test"})
+    await jobs.recover_interrupted()
+    assert (await jobs.get(job_id)).status == "recovery_required"
+    assert await jobs.claim_next({"provider_test"}) is None
+
+
+async def test_dispatcher_publishes_handler_result_and_leaves_unregistered_kinds_queued(jobs):
+    async def discover(lease):
+        return ModelDiscoveryJobResult(provider_id=lease.payload["provider_id"])
+
+    job_id = await enqueue(jobs)
+    pending_id = await enqueue(jobs, "unregistered", kind="provider_test")
+    dispatcher = JobDispatcher(jobs, {"model_discovery": JobHandler(discover)})
+    await dispatcher.start()
+    try:
+        completed = await wait_job(jobs, job_id, "succeeded")
+        assert completed.result.provider_id == "example"
+        assert (await jobs.get(pending_id)).status == "queued"
+    finally:
+        await dispatcher.stop()
+
+
+async def test_handler_timeout_cleans_up_and_records_failure(jobs):
+    cleaned = asyncio.Event()
+
+    async def wait_forever(lease):
+        try:
+            await asyncio.Event().wait()
+        finally:
+            cleaned.set()
+
+    job_id = await enqueue(jobs)
+    dispatcher = JobDispatcher(jobs, {"model_discovery": JobHandler(wait_forever, 0.05)})
+    await dispatcher.start()
+    try:
+        failed = await wait_job(jobs, job_id, "failed")
+        assert cleaned.is_set()
+        assert failed.result is None
+        assert failed.diagnostics[0].code == "job_timeout"
+    finally:
+        await dispatcher.stop()
+
+
+async def test_shutdown_waits_for_handler_cleanup_and_preserves_recovery_policy(jobs):
+    started = asyncio.Event()
+    cleaned = asyncio.Event()
+
+    async def probe(lease):
+        started.set()
+        try:
+            await asyncio.Event().wait()
+        finally:
+            cleaned.set()
+
+    job_id = await enqueue(jobs, policy="reconcile", kind="provider_test")
+    dispatcher = JobDispatcher(jobs, {"provider_test": JobHandler(probe)})
+    await dispatcher.start()
+    async with asyncio.timeout(5):
+        await started.wait()
+        await dispatcher.stop()
+    assert cleaned.is_set()
+    assert (await jobs.get(job_id)).status == "recovery_required"
+
+
+async def test_background_worker_limit_keeps_later_jobs_queued(jobs):
+    started = asyncio.Queue()
+    release = asyncio.Event()
+
+    async def discover(lease):
+        await started.put(lease.job.id)
+        await release.wait()
+        return ModelDiscoveryJobResult(provider_id="example")
+
+    first = await enqueue(jobs)
+    second = await enqueue(jobs, "second")
+    dispatcher = JobDispatcher(jobs, {"model_discovery": JobHandler(discover)}, max_workers=1)
+    await dispatcher.start()
+    try:
+        async with asyncio.timeout(5):
+            assert await started.get() == first
+        assert (await jobs.get(second)).status == "queued"
+        assert started.empty()
+        release.set()
+        assert (await wait_job(jobs, first, "succeeded")).attempts == 1
+        assert (await wait_job(jobs, second, "succeeded")).attempts == 1
+    finally:
+        release.set()
+        await dispatcher.stop()

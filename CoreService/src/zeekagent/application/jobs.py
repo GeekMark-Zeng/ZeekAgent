@@ -1,0 +1,255 @@
+"""Idempotent job acceptance, exclusive dispatch, and result publication."""
+
+from dataclasses import dataclass
+from typing import Literal
+
+from pydantic import JsonValue
+from sqlalchemy import func, insert, select
+from sqlalchemy.engine import RowMapping
+
+from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.events import EventDraft
+from zeekagent.domain.jobs import Job, JobAccepted, JobKind, JobResult, JobStatus
+from zeekagent.domain.models import Diagnostic
+from zeekagent.domain.serialization import new_id, utc_now
+from zeekagent.persistence.job_tables import jobs
+from zeekagent.persistence.run_tables import runs
+from zeekagent.persistence.transactions import Database, MutationResult, Transaction
+
+
+@dataclass(frozen=True)
+class JobLease:
+    job: Job
+    payload: dict[str, JsonValue]
+    token: str
+    recovery_policy: Literal["restart", "reconcile"]
+
+
+async def job_row(transaction: Transaction, job_id: str) -> RowMapping:
+    row = (
+        (await transaction.connection.execute(select(jobs).where(jobs.c.id == job_id)))
+        .mappings()
+        .one_or_none()
+    )
+    if row is None:
+        raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Job not found.", 404)
+    return row
+
+
+async def job_event(transaction: Transaction, job: Job) -> None:
+    await transaction.append_event(
+        EventDraft(
+            type="job.status",
+            job_id=job.id,
+            run_id=job.run_id,
+            payload={
+                "job_id": job.id,
+                "version": job.version,
+                "status": job.status,
+                "result_url": f"/api/v1/jobs/{job.id}" if job.result is not None else None,
+            },
+        )
+    )
+
+
+class JobService:
+    def __init__(self, database: Database) -> None:
+        self.database = database
+
+    async def get(self, job_id: str) -> Job:
+        async with self.database.engine.connect() as connection:
+            value = await connection.scalar(select(jobs.c.snapshot_json).where(jobs.c.id == job_id))
+        if value is None:
+            raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Job not found.", 404)
+        return Job.model_validate(value)
+
+    async def enqueue(
+        self,
+        kind: JobKind,
+        path: str,
+        key: str,
+        request: dict[str, JsonValue],
+        payload: dict[str, JsonValue],
+        *,
+        recovery_policy: Literal["restart", "reconcile"],
+        run_id: str | None = None,
+    ) -> MutationResult:
+        async def create(transaction: Transaction) -> MutationResult:
+            if (
+                run_id is not None
+                and await transaction.connection.scalar(
+                    select(runs.c.id).where(runs.c.id == run_id)
+                )
+                is None
+            ):
+                raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Run not found.", 404)
+            now = utc_now()
+            job = Job(id=new_id("job"), kind=kind, run_id=run_id, created_at=now, updated_at=now)
+            ordinal = (
+                int(
+                    await transaction.connection.scalar(
+                        select(func.coalesce(func.max(jobs.c.ordinal), 0))
+                    )
+                    or 0
+                )
+                + 1
+            )
+            await transaction.connection.execute(
+                insert(jobs).values(
+                    id=job.id,
+                    version=1,
+                    created_at=now.isoformat(),
+                    updated_at=now.isoformat(),
+                    ordinal=ordinal,
+                    kind=kind,
+                    status="queued",
+                    run_id=run_id,
+                    attempts=0,
+                    recovery_policy=recovery_policy,
+                    payload_json=payload,
+                    snapshot_json=job.model_dump(mode="json"),
+                )
+            )
+            await job_event(transaction, job)
+            location = "/api/v1/jobs/" + job.id
+            return MutationResult(
+                status_code=202,
+                body=JobAccepted(
+                    job_id=job.id, status="queued", links={"job": location}
+                ).model_dump(mode="json"),
+                headers={"Location": location},
+            )
+
+        return await self.database.mutate("POST", path, key, request, create)
+
+    async def claim_next(self, supported: set[JobKind]) -> JobLease | None:
+        async with self.database.transaction() as transaction:
+            row = (
+                (
+                    await transaction.connection.execute(
+                        select(jobs)
+                        .where(jobs.c.status == "queued", jobs.c.kind.in_(supported))
+                        .order_by(jobs.c.ordinal)
+                        .limit(1)
+                    )
+                )
+                .mappings()
+                .one_or_none()
+            )
+            if row is None:
+                return None
+            job = Job.model_validate(row["snapshot_json"])
+            token = new_id("job-worker")
+            job = job.model_copy(
+                update={
+                    "version": job.version + 1,
+                    "updated_at": utc_now(),
+                    "status": "running",
+                    "attempts": job.attempts + 1,
+                }
+            )
+            await transaction.update_versioned(
+                jobs,
+                job.id,
+                row["version"],
+                {
+                    "status": job.status,
+                    "updated_at": job.updated_at.isoformat(),
+                    "attempts": job.attempts,
+                    "worker_token": token,
+                    "snapshot_json": job.model_dump(mode="json"),
+                },
+            )
+            await job_event(transaction, job)
+            return JobLease(job, row["payload_json"], token, row["recovery_policy"])
+
+    async def finish(
+        self,
+        lease: JobLease,
+        status: Literal["queued", "succeeded", "failed", "cancelled", "recovery_required"],
+        *,
+        result: JobResult | None = None,
+        diagnostics: list[Diagnostic] | None = None,
+    ) -> Job:
+        async with self.database.transaction() as transaction:
+            row = await job_row(transaction, lease.job.id)
+            current = Job.model_validate(row["snapshot_json"])
+            if row["worker_token"] != lease.token:
+                raise ServiceError(
+                    ErrorCode.DEPENDENCY_CONFLICT,
+                    "This worker no longer owns the job attempt.",
+                    409,
+                )
+            if current.status == status and current.result == result:
+                return current
+            if current.status != "running":
+                raise ServiceError(
+                    ErrorCode.DEPENDENCY_CONFLICT, "The job is no longer running.", 409
+                )
+            value = current.model_dump(mode="json")
+            value.update(
+                version=current.version + 1,
+                updated_at=utc_now(),
+                status=status,
+                result=result,
+                diagnostics=diagnostics or [],
+            )
+            completed = Job.model_validate(value)
+            await transaction.update_versioned(
+                jobs,
+                current.id,
+                current.version,
+                {
+                    "status": status,
+                    "updated_at": completed.updated_at.isoformat(),
+                    "snapshot_json": completed.model_dump(mode="json"),
+                },
+            )
+            await job_event(transaction, completed)
+            return completed
+
+    async def recover_interrupted(self) -> list[Job]:
+        recovered = []
+        async with self.database.transaction() as transaction:
+            rows = (
+                (
+                    await transaction.connection.execute(
+                        select(jobs).where(jobs.c.status == "running").order_by(jobs.c.ordinal)
+                    )
+                )
+                .mappings()
+                .all()
+            )
+            for row in rows:
+                job = Job.model_validate(row["snapshot_json"])
+                status: JobStatus = (
+                    "queued" if row["recovery_policy"] == "restart" else "recovery_required"
+                )
+                job = job.model_copy(
+                    update={
+                        "version": job.version + 1,
+                        "updated_at": utc_now(),
+                        "status": status,
+                        "diagnostics": [
+                            Diagnostic(
+                                code="job_interrupted",
+                                message="The previous worker stopped before confirming its result.",
+                                severity="warning",
+                            )
+                        ],
+                    }
+                )
+                await transaction.update_versioned(
+                    jobs,
+                    job.id,
+                    row["version"],
+                    {
+                        "status": status,
+                        "worker_token": None,
+                        "updated_at": job.updated_at.isoformat(),
+                        "snapshot_json": job.model_dump(mode="json"),
+                    },
+                )
+                await job_event(transaction, job)
+                recovered.append(job)
+        return recovered
