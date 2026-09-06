@@ -1,0 +1,178 @@
+"""Read actual input provenance without triggering retrieval or constructing hypothetical input."""
+
+from sqlalchemy import insert, select
+
+from zeekagent.domain.contexts import Context, ContextSource
+from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.models import Diagnostic
+from zeekagent.domain.runs import RunConfiguration, Usage
+from zeekagent.domain.serialization import new_id, utc_now
+from zeekagent.persistence.context_tables import contexts
+from zeekagent.persistence.conversation_tables import sessions
+from zeekagent.persistence.execution_repository import execution_event, get_attempt, get_invocation
+from zeekagent.persistence.run_repository import run_record, run_row
+from zeekagent.persistence.run_tables import config_snapshots
+from zeekagent.persistence.transactions import Database
+
+
+class ContextService:
+    def __init__(self, database: Database) -> None:
+        self.database = database
+
+    async def capture(
+        self,
+        attempt_id: str,
+        *,
+        model_ref: str | None,
+        message_sources: list[ContextSource],
+        memory_sources: list[ContextSource],
+        input_digest: str,
+        estimated_tokens: int,
+        diagnostics: list[Diagnostic],
+    ) -> Context:
+        async with self.database.transaction() as transaction:
+            existing = await transaction.connection.scalar(
+                select(contexts.c.snapshot_json).where(contexts.c.attempt_id == attempt_id)
+            )
+            if existing is not None:
+                current = Context.model_validate(existing)
+                if current.input_digest != input_digest:
+                    raise ServiceError(
+                        ErrorCode.DEPENDENCY_CONFLICT,
+                        "The observed model input changed for this attempt.",
+                        409,
+                    )
+                return current
+            attempt = await get_attempt(transaction.connection, attempt_id)
+            if attempt.invocation_id is None or attempt.kind != "model":
+                raise ServiceError(
+                    ErrorCode.INVALID_REQUEST, "Context must belong to a model attempt.", 422
+                )
+            invocation = await get_invocation(transaction.connection, attempt.invocation_id)
+            row = await run_row(transaction.connection, invocation.run_id)
+            run = run_record(row)
+            configuration = RunConfiguration.model_validate(
+                await transaction.connection.scalar(
+                    select(config_snapshots.c.snapshot_json).where(
+                        config_snapshots.c.id == row["config_snapshot_id"]
+                    )
+                )
+            )
+            bindings = [configuration.model_binding, *configuration.fallback_bindings]
+            profile = next(
+                (
+                    item.profile
+                    for item in bindings
+                    if item is not None and item.model_ref == model_ref
+                ),
+                None,
+            )
+            now = utc_now()
+            context = Context(
+                id=new_id("context"),
+                created_at=now,
+                updated_at=now,
+                session_id=run.session_id,
+                invocation_id=invocation.id,
+                attempt_id=attempt_id,
+                context_epoch=configuration.context_epoch,
+                model_ref=model_ref,
+                message_ids=[item.id for item in message_sources],
+                memory_ids=[item.id for item in memory_sources],
+                message_sources=message_sources,
+                memory_sources=memory_sources,
+                input_digest=input_digest,
+                estimated_input_tokens=estimated_tokens,
+                max_input_tokens=profile.max_input_tokens if profile is not None else None,
+                diagnostics=diagnostics,
+            )
+            await transaction.connection.execute(
+                insert(contexts).values(
+                    id=context.id,
+                    version=1,
+                    session_id=run.session_id,
+                    invocation_id=invocation.id,
+                    attempt_id=attempt_id,
+                    context_epoch=configuration.context_epoch,
+                    snapshot_json=context.model_dump(mode="json"),
+                )
+            )
+            await execution_event(
+                transaction,
+                run,
+                invocation,
+                "context.changed",
+                {
+                    "context_id": context.id,
+                    "version": 1,
+                    "source_message_ids": [source.id for source in message_sources],
+                    "memory_ids": [source.id for source in memory_sources],
+                    "reason": "model_input_observed",
+                },
+                attempt_id,
+            )
+            return context
+
+    async def usage(self, attempt_id: str, usage: Usage) -> None:
+        async with self.database.transaction() as transaction:
+            value = await transaction.connection.scalar(
+                select(contexts.c.snapshot_json).where(contexts.c.attempt_id == attempt_id)
+            )
+            if value is None:
+                return
+            context = Context.model_validate(value)
+            if context.usage == usage:
+                return
+            updated = context.model_copy(
+                update={"usage": usage, "version": context.version + 1, "updated_at": utc_now()}
+            )
+            await transaction.update_versioned(
+                contexts,
+                context.id,
+                context.version,
+                {"snapshot_json": updated.model_dump(mode="json")},
+            )
+            assert updated.invocation_id is not None
+            invocation = await get_invocation(transaction.connection, updated.invocation_id)
+            run = run_record(await run_row(transaction.connection, invocation.run_id))
+            await execution_event(
+                transaction,
+                run,
+                invocation,
+                "context.changed",
+                {
+                    "context_id": updated.id,
+                    "version": updated.version,
+                    "tokens_after": usage.input_tokens,
+                    "reason": "usage_observed",
+                },
+                attempt_id,
+            )
+
+    async def get(
+        self, *, session_id: str | None = None, invocation_id: str | None = None
+    ) -> Context:
+        if (session_id is None) == (invocation_id is None):
+            raise ValueError("Select exactly one context owner.")
+        async with self.database.engine.connect() as connection:
+            query = select(contexts.c.snapshot_json).order_by(contexts.c.ordinal.desc()).limit(1)
+            if invocation_id is not None:
+                await get_invocation(connection, invocation_id)
+                query = query.where(contexts.c.invocation_id == invocation_id)
+            else:
+                epoch = await connection.scalar(
+                    select(sessions.c.context_epoch).where(sessions.c.id == session_id)
+                )
+                if epoch is None:
+                    raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Session not found.", 404)
+                query = query.where(
+                    contexts.c.session_id == session_id, contexts.c.context_epoch == epoch
+                )
+            value = await connection.scalar(query)
+        if value is None:
+            raise ServiceError(
+                ErrorCode.RESOURCE_NOT_FOUND,
+                "No model input context has been captured for this owner.",
+                404,
+            )
+        return Context.model_validate(value)

@@ -14,6 +14,7 @@ from starlette.exceptions import HTTPException
 from zeekagent import __version__
 from zeekagent.api.approvals import router as approvals_router
 from zeekagent.api.artifacts import router as artifacts_router
+from zeekagent.api.contexts import router as contexts_router
 from zeekagent.api.conversations import router as conversations_router
 from zeekagent.api.credentials import router as credentials_router
 from zeekagent.api.events import router as events_router
@@ -174,6 +175,7 @@ def create_app(
                     settings,
                     app.state.credentials,
                     capacity=capacity,
+                    memories=app.state.memories,
                     factory_builder=lambda authorize: ModelFactory(
                         app.state.credentials, authorize, transport=model_transport
                     ),
@@ -230,6 +232,7 @@ def create_app(
     app.include_router(operations_router)
     app.include_router(approvals_router)
     app.include_router(exports_router)
+    app.include_router(contexts_router)
     app.include_router(workflow_conversion_router)
 
     @app.exception_handler(ServiceError)

@@ -84,6 +84,13 @@ MemorySettings:
       type: integer
       minimum: 1
       default: 5
+    retrieval_enabled:
+      type: boolean
+      default: true
+    max_injected_tokens:
+      type: integer
+      minimum: 1
+      default: 2048
   additionalProperties: false
 ServiceSettings:
   type: object

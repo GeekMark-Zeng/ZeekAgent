@@ -309,3 +309,9 @@ D28–D35于2026-09-06收到用户答复，实施边界如下；文档进入定�
 导出在接受时冻结历史和附件引用；有附件选项时返回 ZIP、清单及相对引用，无附件为单文件。图片与非图片独立选择，所选附件缺失/校验失败报错。Gist 仅附选中 UTF-8 文本，二进制明确排除；预览冻结内容和可见性，一份预览仅接受一次发布任务。有效期内接受后，排队期间到期不取消已接受发布。
 
 新增 GET `/jobs/{id}/operations`，分页语义与 Run 操作列表一致；POST `/jobs/{id}/resume` 需要 Idempotency-Key、Job If-Match 和一致的 expected_version，仅恢复 failed/recovery_required。未知、在途或已 abort 的副作用阻止恢复；确认成功者复用结果，仅确认未执行者重新派发。原载荷和目标不变，网络执行重新读取当前凭据。完整默认额度和边界见[交付说明](../implementation/exports.md)。
+
+## 12. D59–D62 相关记忆与上下文读回
+
+自动检索在每次模型调用前依据本轮原文及已生效引导/回答执行，用户和当前工作区合并后最多 top_k。retrieval_enabled 默认 true；max_injected_tokens 默认 2048，两者可由用户/项目配置覆盖。记忆是不能授权的不可信事实，永久保存不等于始终注入。故障可诊断降级，但显式 Store 读取/搜索不使用索引正文代替事实。
+
+Context 在原生模型输入边界按 attempt 捕获，session/invocation 查询只返回最后已提交记录，尚无记录时 404。来源保存 ID、版本与摘要，不在 Context 重复保存记忆正文；estimated_input_tokens 与 provider usage 独立。完整 token 窗口和压缩继续由 I17 实施。

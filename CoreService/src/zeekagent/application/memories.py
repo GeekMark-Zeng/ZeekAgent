@@ -137,7 +137,12 @@ class MemoryService:
                 503,
                 details={"pending_memory_mutation": True},
             )
-        item = await self.store.aget(namespace(row["scope"], row["scope_id"]), identifier)
+        try:
+            item = await self.store.aget(namespace(row["scope"], row["scope_id"]), identifier)
+        except Exception as error:
+            raise ServiceError(
+                ErrorCode.DEPENDENCY_UNAVAILABLE, "The authoritative Store is unavailable.", 503
+            ) from error
         if item is None:
             raise ServiceError(
                 ErrorCode.DEPENDENCY_UNAVAILABLE,
@@ -319,6 +324,52 @@ class MemoryService:
                 if len(items) == request.limit:
                     break
             return MemorySearchResult(mode="keyword", items=items)
+
+    async def relevant(self, query: str, workspace_id: str | None, limit: int) -> list[Memory]:
+        """Recall across authorized scopes and reread Store facts before returning any content."""
+        if limit < 1:
+            raise ValueError("The memory retrieval limit must be positive.")
+        tokens = search_tokens(query)
+        if not tokens:
+            return []
+        # Bound FTS expression size without turning model or user text into FTS syntax.
+        expression = " OR ".join('"' + token.replace('"', '""') + '"' for token in tokens[-128:])
+        async with self.lock:
+            async with self.database.transaction() as transaction:
+                _, user_id = await self._scope(transaction, "user", workspace_id)
+                candidates = (
+                    await transaction.connection.execute(
+                        text(
+                            "SELECT search.memory_id, bm25(zeek_memory_search) AS rank "
+                            "FROM zeek_memory_search AS search JOIN zeek_memory_catalog AS catalog "
+                            "ON search.memory_id = catalog.id "
+                            "WHERE zeek_memory_search MATCH :query AND catalog.deleted = 0 "
+                            "AND ((catalog.scope = 'user' AND catalog.scope_id = :user_id) "
+                            "OR (catalog.scope = 'workspace' "
+                            "AND catalog.scope_id = :workspace_id)) "
+                            "ORDER BY rank, search.memory_id"
+                        ),
+                        {"query": expression, "user_id": user_id, "workspace_id": workspace_id},
+                    )
+                ).all()
+            result = []
+            seen = set()
+            for identifier, _ in candidates:
+                try:
+                    memory = await self._visible(identifier)
+                except ServiceError as error:
+                    if error.code == ErrorCode.RESOURCE_NOT_FOUND or error.details.get(
+                        "pending_memory_mutation"
+                    ):
+                        continue
+                    raise
+                if memory.status != "active" or memory.content in seen:
+                    continue
+                result.append(memory)
+                seen.add(memory.content)
+                if len(result) == limit:
+                    break
+            return result
 
     async def list_scope(
         self,

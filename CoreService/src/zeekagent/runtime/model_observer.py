@@ -7,14 +7,19 @@ from uuid import UUID
 
 from langchain_core.callbacks import AsyncCallbackHandler
 from langchain_core.messages import AIMessage, BaseMessage
+from langchain_core.messages.utils import count_tokens_approximately
 from langchain_core.outputs import ChatGeneration, LLMResult
 
+from zeekagent.application.contexts import ContextService
 from zeekagent.application.execution import ExecutionJournal
 from zeekagent.application.message_streams import MessageStreams
+from zeekagent.domain.contexts import ContextSource
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.resources import ContentBlock
 from zeekagent.domain.runs import Usage
+from zeekagent.domain.serialization import content_digest
+from zeekagent.runtime.memory_context import current_memory
 
 
 def public_blocks(message: AIMessage) -> list[ContentBlock]:
@@ -55,7 +60,7 @@ def reported_usage(message: AIMessage) -> Usage:
 @dataclass
 class ObservedModelCall:
     attempt_id: str
-    message_id: str
+    message_id: str | None = None
     output: AIMessage | None = None
     completed: asyncio.Event = field(default_factory=asyncio.Event)
     completion_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
@@ -79,6 +84,9 @@ class ModelObserver(AsyncCallbackHandler):
         self.invocation_id = invocation_id
         self.parent_attempt_id = parent_attempt_id
         self.source_ids = source_ids
+        self.message_sources: list[ContextSource] = []
+        self.context_diagnostics: list[Diagnostic] = []
+        self.contexts = ContextService(journal.database)
         self.calls: dict[str, ObservedModelCall] = {}
 
     async def on_chat_model_start(
@@ -97,8 +105,33 @@ class ModelObserver(AsyncCallbackHandler):
             parent_attempt_id=self.parent_attempt_id,
             model_ref=(kwargs.get("metadata") or {}).get("zeek_model_ref"),
         )
-        message = await self.streams.open(attempt.id, source_ids=self.source_ids)
-        self.calls[str(run_id)] = ObservedModelCall(attempt.id, message.id)
+        call = ObservedModelCall(attempt.id)
+        self.calls[str(run_id)] = call
+        injection = current_memory.get()
+        memory_sources = injection.sources if injection is not None else []
+        native_ids = {
+            message.id for group in messages for message in group if message.id is not None
+        }
+        message_sources = [source for source in self.message_sources if source.id in native_ids]
+        await self.contexts.capture(
+            attempt.id,
+            model_ref=(kwargs.get("metadata") or {}).get("zeek_model_ref"),
+            message_sources=message_sources,
+            memory_sources=memory_sources,
+            input_digest=content_digest(
+                [[message.model_dump(mode="json") for message in group] for group in messages]
+            ),
+            estimated_tokens=sum(count_tokens_approximately(group) for group in messages),
+            diagnostics=[
+                *self.context_diagnostics,
+                *(injection.diagnostics if injection is not None else []),
+            ],
+        )
+        source_ids = list(
+            dict.fromkeys([*(self.source_ids or []), *(source.id for source in memory_sources)])
+        )
+        message = await self.streams.open(attempt.id, source_ids=source_ids)
+        call.message_id = message.id
 
     async def on_llm_end(
         self,
@@ -127,6 +160,7 @@ class ModelObserver(AsyncCallbackHandler):
             await self.journal.finish_attempt(
                 call.attempt_id, "succeeded", usage=reported_usage(call.output)
             )
+            await self.contexts.usage(call.attempt_id, reported_usage(call.output))
             call.completed.set()
 
     async def on_llm_error(
@@ -170,8 +204,12 @@ class ModelObserver(AsyncCallbackHandler):
                     )
                     call.completed.set()
             if not call.sealed:
-                await self.streams.seal(
-                    call.attempt_id,
-                    public_blocks(call.output) if call.output is not None else None,
-                )
+                try:
+                    await self.streams.seal(
+                        call.attempt_id,
+                        public_blocks(call.output) if call.output is not None else None,
+                    )
+                except ServiceError as error:
+                    if call.message_id is not None or error.code != ErrorCode.RESOURCE_NOT_FOUND:
+                        raise
                 call.sealed = True

@@ -31,6 +31,8 @@ class MemorySettings(StrictModel):
     automatic_extraction: bool = False
     extraction_model_ref: str | None = None
     top_k: PositiveInt = 5
+    retrieval_enabled: bool = True
+    max_injected_tokens: PositiveInt = 2048
 
 
 class Diagnostic(StrictModel):

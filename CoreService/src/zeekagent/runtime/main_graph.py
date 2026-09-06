@@ -77,6 +77,8 @@ def build_main_graph(
         assert configuration.model_binding is not None
         prepared = await assembler.for_run(run.id, configuration.model_binding.profile)
         observer.source_ids = prepared.source_ids
+        observer.message_sources = prepared.message_sources
+        observer.context_diagnostics = prepared.diagnostics
         await phase("context", "completed")
         return {
             "messages": prepared.messages,

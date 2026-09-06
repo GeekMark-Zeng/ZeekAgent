@@ -7,6 +7,7 @@ from typing import Any, Literal
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
 from sqlalchemy import or_, select
 
+from zeekagent.domain.contexts import ContextSource
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.providers import ModelProfile
@@ -31,6 +32,7 @@ class PreparedContext:
     omitted_message_ids: list[str] = field(default_factory=list)
     diagnostics: list[Diagnostic] = field(default_factory=list)
     projected_bytes: int = 0
+    message_sources: list[ContextSource] = field(default_factory=list)
 
 
 class ContextAssembler:
@@ -158,6 +160,11 @@ class ContextAssembler:
                         "The message has no compatible conversational content.",
                     )
         included = set(context.source_ids)
+        context.message_sources = [
+            ContextSource(id=message.id, version=message.version, digest=message.content_digest)
+            for message in records
+            if message.id in included
+        ]
         for message in records:
             if message.id in included:
                 omitted = [

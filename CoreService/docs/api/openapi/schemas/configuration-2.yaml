@@ -269,6 +269,26 @@ Context:
       type: array
       items:
         $ref: ../openapi.yaml#/components/schemas/Diagnostic
+    attempt_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    input_digest:
+      $ref: ../openapi.yaml#/components/schemas/Digest
+    message_sources:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/ContextSource
+    memory_sources:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/ContextSource
+    estimated_input_tokens:
+      anyOf:
+      - type: integer
+        minimum: 0
+      - type: 'null'
+      description: Native message token estimate, separate from provider-reported usage.
   required:
   - id
   - version
@@ -933,7 +953,6 @@ ModelDiscover:
   type: object
   properties: {}
   additionalProperties: false
-
 DiscoveredModel:
   additionalProperties: false
   properties:
@@ -999,3 +1018,18 @@ DiscoveredModel:
   - kind
   - name
   type: object
+ContextSource:
+  type: object
+  properties:
+    id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    version:
+      type: integer
+      minimum: 1
+    digest:
+      $ref: ../openapi.yaml#/components/schemas/Digest
+  required:
+  - id
+  - version
+  - digest
+  additionalProperties: false

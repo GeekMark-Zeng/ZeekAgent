@@ -15,6 +15,7 @@ from langsmith import tracing_context
 from zeekagent.application.artifacts import ArtifactService
 from zeekagent.application.credentials import CredentialService
 from zeekagent.application.execution import ExecutionJournal
+from zeekagent.application.memories import MemoryService
 from zeekagent.application.run_inputs import RunInputService
 from zeekagent.application.runs import RunService
 from zeekagent.config import AppSettings
@@ -31,6 +32,7 @@ from zeekagent.persistence.connections import Connections
 from zeekagent.runtime.context import ContextAssembler
 from zeekagent.runtime.event_projection import GraphEventProjection
 from zeekagent.runtime.main_graph import build_main_graph
+from zeekagent.runtime.memory_context import MemoryContextMiddleware
 from zeekagent.runtime.model_fallback import open_run_models
 from zeekagent.runtime.model_observer import ModelObserver
 from zeekagent.runtime.model_scope import ModelCallScope
@@ -64,6 +66,7 @@ class RunDriver:
         *,
         factory_builder: Callable[[Callable[..., Awaitable[None]]], ModelFactory] | None = None,
         capacity: asyncio.Semaphore | None = None,
+        memories: MemoryService | None = None,
     ) -> None:
         self.runs = runs
         self.connections = connections
@@ -80,6 +83,7 @@ class RunDriver:
             else asyncio.Semaphore(settings.limits.concurrent_model_requests)
         )
         self.controls: dict[str, ExecutionControl] = {}
+        self.memories = memories
         self.stopping = False
 
     async def _monitor(
@@ -192,6 +196,19 @@ class RunDriver:
                             model_retry_middleware(),
                             control.scope,
                             ModelDispatchGate(self.runs, run.id, run.generation, self.capacity),
+                            *(
+                                [
+                                    MemoryContextMiddleware(
+                                        self.memories,
+                                        run.id,
+                                        configuration,
+                                        self.settings.max_request_bytes,
+                                        run.generation,
+                                    )
+                                ]
+                                if self.memories is not None
+                                else []
+                            ),
                         ],
                     )
                     async with await graph.astream_events(

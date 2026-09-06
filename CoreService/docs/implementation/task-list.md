@@ -4,7 +4,7 @@
 
 用户于 2026-09-06 明确授权开始实现，要求先列任务清单，每完成重要改动记录并提交。所有实现、测试、依赖、构建配置和实施文档均放在 `CoreService/`；Git 操作从 ZeekAgent 仓库根目录执行。
 
-设计基线为 [架构](../architecture/architecture-design.md)、D01–D58、[122 项需求](../requirements/requirements-coverage.md)、[运行契约](../architecture/api-runtime-contract.md)、[存储与工作流契约](../architecture/storage-workflow-contract.md) 和 [OpenAPI](../api/openapi/README.md)。历史文档中“待授权实现”的文字描述设计阶段，本次明确授权已满足该门槛。
+设计基线为 [架构](../architecture/architecture-design.md)、D01–D62、[122 项需求](../requirements/requirements-coverage.md)、[运行契约](../architecture/api-runtime-contract.md)、[存储与工作流契约](../architecture/storage-workflow-contract.md) 和 [OpenAPI](../api/openapi/README.md)。历史文档中“待授权实现”的文字描述设计阶段，本次明确授权已满足该门槛。
 
 ## 完成标准
 
@@ -71,7 +71,9 @@
 - [ ] I16 实现官方 Store 记忆 CRUD、namespace、关键词索引、可选 embedding、相关注入、永不遗忘、删除抑制、异步提取/去重/三次失败通知。
   - [x] I16b 按 D45 接入记忆列表 HTTP：默认用户级、指定工作区仅该项目；复用冻结分页和删除抑制，不混入其他作用域。
   - [x] I16a 官方 Store 手动 CRUD、稳定用户/项目 namespace、CAS/幂等、可重放写入日志、删除抑制与中英文关键词投影/重建；接入五个 HTTP 操作。D44/D45 已确认，列表 HTTP 已接入；语义索引、相关注入及自动提取继续实施。
+  - [x] I16c D59–D61 相关记忆注入：每次模型请求前从 Store 重读用户/当前项目共享 Top-K，去重/删除抑制、独立开关、整条 token 估算预算、可见故障降级；三协议、重试/备用模型和检索期间引导均已接入。
 - [ ] I17 实现 SummarizationMiddleware 适配、轮次分层与 token 预算、pin 超限、工具消息成组合法性、压缩预览/应用/clear、上下文及子运行来源图。
+  - [x] I17a D62 实际上下文读回：每个原生模型 attempt 保存消息/记忆来源版本及摘要、模型标识、估算与真实 usage；两个 GET 不触发模型调用，首次调用前 404，后续记忆修改保留历史审计。
 - [ ] I18 实现配置来源覆盖、作用域 AGENTS、Skill frontmatter/资源校验、发现/导入/启禁、渐进激活与 use_skill 兼容工具。
 - [ ] I19 实现新 MCPAdapter 的 stdio/Streamable HTTP/legacy SSE、工具发现/开关、按会话生命周期、首次确认、健康、静态认证及 OAuth/PKCE/刷新/elicitation。
 - [ ] I20 实现 Plugin 本地/Git 导入、组合包严格校验、命名空间与歧义诊断、安装计划审批、独立依赖环境及失败不激活。
@@ -90,7 +92,7 @@
 
 - [ ] I25 完成进程重启、未知副作用核对、持久任务恢复、实时权限撤销、保留依赖保护、数据库升级和备份恢复的跨模块验收。
   - [x] I25a D58 Job 操作列表与版本化显式恢复；核对成功者复用结果，确认未执行者允许重新派发，未知/在途/已 abort 的操作阻止恢复。原生 Agent checkpoint 恢复继续实施。
-- [ ] I26 对齐全部 145 个 API 操作、277 个模型及 SSE 载荷；完成实现 OpenAPI 与设计规范差异检查、真实 Provider/MCP 联调及需求逐项验收。
+- [ ] I26 对齐全部 145 个 API 操作、278 个模型及 SSE 载荷；完成实现 OpenAPI 与设计规范差异检查、真实 Provider/MCP 联调及需求逐项验收。
 - [ ] I27 完成 ripgrep 固定版本与许可证/来源、vendor→PATH→回退、wheel 构建、Windows/macOS/Linux 安装验证、运行/运维文档和最终交付记录。
 
 D40 范围更新：V1 保留 token／费用展示及估算/未知标记，token／费用硬预算移到 V2；运行时长、并发、工具超时及上下文窗口保护继续实现。历史实施记录中的预算字段为当时版本，本次代码/规范已移除这些 V1 配置入口。
@@ -121,4 +123,4 @@ D40 范围更新：V1 保留 token／费用展示及估算/未知标记，token�
 | R18 V2 | 保留规划：Sim、市场/更新、C 记忆、二层委托、增量 checkpoint、压缩可视化、云同步；D29 代码节点亦属 V2 |
 | A19 补充工程约束 | I02–I06、I08–I09、I11、I25–I27 |
 
-当前进度：I00–I04、I06a/I06b、I07c–I07i、I08a/I08b/I08c、I15a/I15b/I15c、I25a、I16a/I16b、I22a/I22b、I23a 完成；I05 已交付后台对话调度、运行控制、事件/快照恢复和有效配置冻结；I07 已交付凭据、Provider 管理、三协议模型适配、备用模型、发现和聊天连接测试。运行时提供 64 个操作、50 条路径。D42/D43 的 embedding 适配与机器契约已落实。I05–I07、I15–I16 整项仍未完成，后续权限、工具、记忆和工作流继续按清单承接。
+当前进度：I00–I04、I06a/I06b、I07c–I07i、I08a/I08b/I08c、I15a/I15b/I15c、I25a、I16a/I16b/I16c、I17a、I22a/I22b、I23a 完成；I05 已交付后台对话调度、运行控制、事件/快照恢复和有效配置冻结；I07 已交付凭据、Provider 管理、三协议模型适配、备用模型、发现和聊天连接测试。运行时提供 66 个操作、52 条路径。D42/D43 的 embedding 适配与机器契约已落实。I05–I07、I15–I16 整项仍未完成，后续权限、工具、记忆和工作流继续按清单承接。

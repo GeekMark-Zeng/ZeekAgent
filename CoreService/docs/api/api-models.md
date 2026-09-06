@@ -160,6 +160,7 @@
 | [MemoryPatch](#memorypatch) | configuration |
 | [MemorySearch](#memorysearch) | configuration |
 | [MemorySearchResult](#memorysearchresult) | configuration |
+| [ContextSource](#contextsource) | context |
 | [Context](#context) | configuration |
 | [ContextPins](#contextpins) | configuration |
 | [ContextPinsUpdate](#contextpinsupdate) | configuration |
@@ -628,6 +629,8 @@ object
 |---|---|---|---|---|
 | `automatic_extraction` | boolean | 否 | false |  |
 | `extraction_model_ref` | string / null | 否 | - |  |
+| `retrieval_enabled` | boolean | 否 | true | 自动相关检索，与提取独立 |
+| `max_injected_tokens` | integer | 否 | 2048 | 完整记忆块的 token 估算预算，minimum=1 |
 | `top_k` | integer | 否 | 5 |  minimum=1 |
 
 拒绝未声明字段
@@ -2363,6 +2366,11 @@ D43：test_kind=embedding 时禁止 model_ref，使用 Provider 的 embedding_pr
 | `usage` | [Usage](api-models.md#usage) | 是 | - |  |
 | `max_input_tokens` | integer / null | 是 | - |  |
 | `diagnostics` | array<[Diagnostic](api-models.md#diagnostic)> | 是 | - |  |
+| `attempt_id` | Id / null | 否 | null | 本次原生模型尝试 |
+| `input_digest` | [Digest](#digest) | 否 | - | 观察到的原生输入摘要 |
+| `message_sources` | array<[ContextSource](#contextsource)> | 否 | [] | 原始消息版本及摘要 |
+| `memory_sources` | array<[ContextSource](#contextsource)> | 否 | [] | 实际使用的记忆版本及正文摘要 |
+| `estimated_input_tokens` | integer / null | 否 | null | 独立于 provider usage 的原生输入估算 |
 
 允许额外字段
 
@@ -3999,3 +4007,13 @@ One JSON data object inside an SSE frame. The transport remains text/event-strea
 | preview_ttl_seconds | 正整数 | 1800 | 接受发布前的预览有效期 |
 
 字段均可省略以使用默认值，拒绝未声明字段。这是服务额度，不是 GitHub 创建上限。
+
+### `ContextSource`
+
+| 字段 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| id | Id | 是 | 消息或记忆 ID，由所在集合区分类型 |
+| version | integer，minimum=1 | 是 | 本次采用的来源版本 |
+| digest | Digest | 是 | 来源摘要，不包含正文副本 |
+
+拒绝未声明字段。

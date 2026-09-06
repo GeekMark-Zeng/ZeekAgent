@@ -4,7 +4,9 @@
     - Context
     operationId: getSessionContext
     summary: Read the effective session input context
-    description: Read the effective session input context.
+    description: Returns the most recent observed native model-input context for this owner. No model or embedding
+      requests are made by this read. Returns 404 before an input has been captured. Input source versions and digests
+      remain historical facts after memories change or are deleted; provider usage and local estimates are separate.
     responses:
       '200':
         description: Successful response.
@@ -66,7 +68,9 @@
     - Context
     operationId: getInvocationContext
     summary: Read an invocation context projection
-    description: Read an invocation context projection.
+    description: Returns the most recent observed native model-input context for this owner. No model or embedding
+      requests are made by this read. Returns 404 before an input has been captured. Input source versions and digests
+      remain historical facts after memories change or are deleted; provider usage and local estimates are separate.
     responses:
       '200':
         description: Successful response.

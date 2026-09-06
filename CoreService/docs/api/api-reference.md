@@ -2,10 +2,10 @@
 
 [返回文档总索引](../README.md)
 
-> 接口规范版本：1.0.0-rc.10；日期：2026-09-06。状态：完整设计规范；实际已实现范围见实施记录，运行时另行导出 OpenAPI。
-> 本文依据已确认的 D01–D58 和运行/存储契约展开；不代表业务实现或端到端验收已完成。
+> 接口规范版本：1.0.0-rc.11；日期：2026-09-06。状态：完整设计规范；实际已实现范围见实施记录，运行时另行导出 OpenAPI。
+> 本文依据已确认的 D01–D62 和运行/存储契约展开；不代表业务实现或端到端验收已完成。
 
-本规范定义 **145 个操作、108 个路径、277 个数据模型**。OpenAPI 采用 3.1.0，以便使用 JSON Schema 2020-12 的联合类型和条件约束，并兼顾工具兼容性。
+本规范定义 **145 个操作、108 个路径、278 个数据模型**。OpenAPI 采用 3.1.0，以便使用 JSON Schema 2020-12 的联合类型和条件约束，并兼顾工具兼容性。
 
 - [OpenAPI 主入口](openapi/openapi.yaml)：可维护的 YAML，引用按模块拆分的路径与模型。
 - [OpenAPI 单文件](openapi/openapi.json)：所有规范引用已内聚，可直接导入支持 OpenAPI 3.1 的工具。
@@ -4625,7 +4625,7 @@ Only declared editable fields may change. skip requires a replacement satisfying
 
 `GET /api/v1/sessions/{session_id}/context` — Read the effective session input context
 
-Read the effective session input context.
+读取当前 epoch 最近捕获的原生模型输入上下文；首次调用前返回 404，GET 不触发模型或 embedding。
 
 **参数**
 
@@ -4971,3 +4971,5 @@ Read background job status and result.
 需要 Idempotency-Key、当前 Job 的 If-Match，正文 [JobResume](api-models.md#jobresume) 的 expected_version 与 ETag 一致。202 返回 [JobAccepted](api-models.md#jobaccepted) 和 Location；未知、在途、已 abort 的副作用或不可恢复 Job 状态返回 409；旧版本 412、缺少 ETag 428、正文版本不一致 422。原 Job/载荷保持不变，相同幂等请求重放。
 
 D54–D58：导出/分享冻结接受时历史；附件选项返回 ZIP，Gist 只带选中 UTF-8 文本且明确排除二进制。预览默认 30 分钟、一份预览一个发布任务；接受后的排队到期不阻止执行。发布未知结果先通过 Operation resolutions 核对，再显式 resume；成功结果复用，仅确认未执行者可重发。详见[导出、分享与恢复](../implementation/exports.md)。
+
+D59–D62：自动记忆检索在每次模型调用前更新，用户/当前项目共享 Top-K；retrieval_enabled 与自动提取独立，max_injected_tokens 默认 2048。预算按完整记忆块估算，超限整条跳过；检索故障自动路径诊断降级、显式读取仍返回错误。Context 返回实际调用的来源版本和摘要，估算与提供方用量分开，历史记录不随记忆删除重写。详见[实现边界](../implementation/context-memory.md)。
