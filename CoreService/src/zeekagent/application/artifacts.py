@@ -16,6 +16,8 @@ from zeekagent.domain.serialization import new_id, utc_now
 from zeekagent.persistence.artifact_tables import artifacts
 from zeekagent.persistence.blobs import BlobStore, content_digest
 from zeekagent.persistence.conversation_tables import messages, sessions, turns
+from zeekagent.persistence.job_tables import jobs
+from zeekagent.persistence.operation_tables import retention_pins
 from zeekagent.persistence.pagination import Paginator
 from zeekagent.persistence.run_tables import runs
 from zeekagent.persistence.transactions import Database, MutationResult, Transaction
@@ -63,7 +65,9 @@ def display_filename(value: str | None) -> str | None:
 class ArtifactService:
     def __init__(self, database: Database, settings: AppSettings) -> None:
         self.database = database
-        self.blobs = BlobStore(settings.data_dir, settings.max_request_bytes)
+        self.blobs = BlobStore(
+            settings.data_dir, max(settings.max_request_bytes, settings.exports.max_bytes)
+        )
         self.paginator = Paginator(database)
 
     async def upload(
@@ -141,6 +145,86 @@ class ArtifactService:
         if value is None:
             raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Artifact not found.", 404)
         return Artifact.model_validate(value)
+
+    async def publish_generated(
+        self,
+        identifier: str,
+        job_id: str,
+        session_id: str,
+        data: bytes,
+        media_type: str,
+        filename: str,
+    ) -> Artifact:
+        digest = content_digest(data)
+        semantics: dict[str, JsonValue] = {
+            "job_id": job_id,
+            "session_id": session_id,
+            "digest": digest,
+            "byte_length": len(data),
+            "media_type": media_type,
+            "filename": display_filename(filename),
+        }
+
+        async def prepare() -> None:
+            await asyncio.to_thread(self.blobs.put, data)
+
+        async def publish(transaction: Transaction) -> MutationResult:
+            for table, owner_id in ((jobs, job_id), (sessions, session_id)):
+                if (
+                    await transaction.connection.scalar(
+                        select(table.c.id).where(table.c.id == owner_id)
+                    )
+                    is None
+                ):
+                    raise ServiceError(
+                        ErrorCode.RESOURCE_NOT_FOUND, "The artifact owner is missing.", 404
+                    )
+            now = utc_now()
+            artifact = Artifact(
+                id=identifier,
+                created_at=now,
+                updated_at=now,
+                digest=digest,
+                media_type=media_type,
+                byte_length=len(data),
+                filename=display_filename(filename),
+                status="ready",
+                content_url=f"/api/v1/artifacts/{identifier}/content",
+                origin={"kind": "generated", "job_id": job_id, "session_id": session_id},
+            )
+            await transaction.connection.execute(
+                insert(artifacts).values(
+                    id=identifier, snapshot_json=artifact.model_dump(mode="json")
+                )
+            )
+            await transaction.connection.execute(
+                insert(retention_pins).values(
+                    target_kind="artifact",
+                    target_id=identifier,
+                    owner_kind="job",
+                    owner_id=job_id,
+                    reason="Generated job result",
+                )
+            )
+            await transaction.append_event(
+                EventDraft(
+                    type="artifact.created",
+                    session_id=session_id,
+                    job_id=job_id,
+                    payload={
+                        "artifact_id": identifier,
+                        "digest": digest,
+                        "media_type": media_type,
+                        "byte_length": len(data),
+                    },
+                )
+            )
+            return MutationResult(status_code=201, body=artifact.model_dump(mode="json"))
+
+        result = await self.database.mutate(
+            "POST", "/internal/generated-artifacts", identifier, semantics, publish, prepare=prepare
+        )
+        return Artifact.model_validate(result.body)
 
     async def content(self, artifact_id: str) -> tuple[Artifact, bytes]:
         resource = await self.get(artifact_id)

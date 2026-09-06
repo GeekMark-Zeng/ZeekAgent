@@ -287,3 +287,12 @@ JobResult:
       provider_test: ../openapi.yaml#/components/schemas/ProviderTestJobResult
       model_discovery: ../openapi.yaml#/components/schemas/ModelDiscoveryJobResult
       workflow_conversion: ../openapi.yaml#/components/schemas/WorkflowConversionJobResult
+JobResume:
+  type: object
+  properties:
+    expected_version:
+      type: integer
+      minimum: 1
+  required:
+  - expected_version
+  additionalProperties: false

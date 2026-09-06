@@ -1,11 +1,11 @@
 openapi: 3.1.0
 info:
   title: ZeekAgent CoreService API
-  version: 1.0.0-rc.9
-  description: Design contract for the local single-user ZeekAgent core service. The running service exports
-    its implemented subset separately at /openapi.json. Client authentication is not used; loopback, Host and
-    browser Origin restrictions still apply. Python/JS workflow code nodes, PTY, master-password unlock, marketplaces
-    and cloud synchronization are not V1 endpoints.
+  version: 1.0.0-rc.10
+  description: Design contract for the local single-user ZeekAgent core service. The running service exports its
+    implemented subset separately at /openapi.json. Client authentication is not used; loopback, Host and browser
+    Origin restrictions still apply. Python/JS workflow code nodes, PTY, master-password unlock, marketplaces and
+    cloud synchronization are not V1 endpoints.
 jsonSchemaDialect: https://spec.openapis.org/oas/3.1/dialect/base
 servers:
 - url: http://127.0.0.1:{port}
@@ -276,6 +276,10 @@ paths:
     $ref: ./paths/jobs.yaml#/~1api~1v1~1jobs~1{job_id}
   /api/v1/runs/{run_id}/questions:
     $ref: ./paths/runs.yaml#/~1api~1v1~1runs~1{run_id}~1questions
+  /api/v1/jobs/{job_id}/operations:
+    $ref: ./paths/jobs.yaml#/~1api~1v1~1jobs~1{job_id}~1operations
+  /api/v1/jobs/{job_id}/resume:
+    $ref: ./paths/jobs.yaml#/~1api~1v1~1jobs~1{job_id}~1resume
 components:
   schemas:
     Id:
@@ -828,6 +832,10 @@ components:
       $ref: ./schemas/run-recovery.yaml#/RunQuestionPage
     RunInputPage:
       $ref: ./schemas/run-recovery.yaml#/RunInputPage
+    JobResume:
+      $ref: ./schemas/jobs.yaml#/JobResume
+    ExportSettings:
+      $ref: ./schemas/runtime-1.yaml#/ExportSettings
   parameters:
     IfMatch:
       name: If-Match

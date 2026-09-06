@@ -4,8 +4,10 @@
     - Exports
     operationId: exportSession
     summary: Export a conversation
-    description: Export a conversation. Idempotency-Key is required. Same key and different semantic input returns
-      409.
+    description: Freezes persisted history and artifact references when accepted. Without attachment options the
+      result is a single document; include_images selects images and include_artifacts selects other artifacts,
+      returned in a ZIP with a manifest and relative links. Missing or corrupt selected bytes fail the export. Idempotency-Key
+      is required.
     responses:
       '202':
         description: Accepted for background processing.
@@ -71,8 +73,10 @@
     - Exports
     operationId: previewShare
     summary: Preview a Gist publication
-    description: Creates a local publication preview. Default visibility is public. No network publication occurs
-      until createShare. Idempotency-Key is required. Same key and different semantic input returns 409.
+    description: Creates a local frozen publication preview, public by default, with a configurable 30-minute lifetime.
+      Only selected UTF-8 text artifacts are attached; images and binary artifacts are listed as excluded. Configured
+      file/count/total limits reject oversized content rather than truncate it. No publication occurs until createShare.
+      Idempotency-Key is required.
     responses:
       '201':
         description: Resource created.
@@ -149,9 +153,10 @@
     - Exports
     operationId: createShare
     summary: Publish the approved Gist preview
-    description: Publishes the exact preview digest and visibility using the selected GitHub credential. A changed
-      or expired preview is rejected. Job.result includes the actual Gist URL and visibility. Idempotency-Key is
-      required. Same key and different semantic input returns 409.
+    description: Accepts the exact unexpired preview digest and visibility using the selected GitHub credential.
+      Once accepted, later preview expiration and new conversation messages do not change the frozen publication.
+      One preview owns one publication job; repeated identical requests return that job. Unknown outcomes require
+      reconciliation and explicit job resume; creation is not blindly retried.
     responses:
       '202':
         description: Accepted for background processing.

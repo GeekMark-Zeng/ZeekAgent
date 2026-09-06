@@ -14,4 +14,4 @@
 
 通过 docs-langchain 与 reference-langchain 核对了[图片内容块](https://docs.langchain.com/oss/python/langchain/messages#content-block-reference)及 [ImageContentBlock](https://reference.langchain.com/python/langchain-core/messages/content/ImageContentBlock)。锁定版本的标准图片转换丢弃 extras.detail，因此采用三种已安装原生模型集成都接受的 image_url/data URI 表示；OpenAI Chat/Responses 保留 detail，Anthropic 使用原生转换为图片 source。三协议测试通过真实 LangChain/SDK 和 MockTransport 完成，无真实外部请求。
 
-导出、Gist、文本附件自动注入、文件解析、生成产物登记及 GC 依赖保护尚未交付，本页不表示 I15 整项完成。
+会话导出、Gist 和 Job 生成产物已交付，见[导出与分享](exports.md)。文本附件自动注入、文件解析、工具生成来源和完整 GC 依赖清理继续实施，本页不表示 I15 整项完成。

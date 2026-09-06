@@ -397,3 +397,32 @@ class OperationService:
             snapshot_cursor=snapshot_cursor,
         )
         return OperationPage.model_validate(page.model_dump())
+
+    async def list_job(
+        self,
+        job_id: str,
+        *,
+        limit: int = 50,
+        cursor: str | None = None,
+        snapshot_cursor: str | None = None,
+    ) -> OperationPage:
+        async def read(transaction: Transaction) -> list[dict[str, JsonValue]]:
+            await job_row(transaction, job_id)
+            return list(
+                (
+                    await transaction.connection.execute(
+                        select(operations.c.snapshot_json)
+                        .where(operations.c.job_id == job_id)
+                        .order_by(operations.c.id)
+                    )
+                ).scalars()
+            )
+
+        page = await self.paginator.page(
+            {"resource": "operations", "job_id": job_id},
+            read,
+            limit=limit,
+            cursor=cursor,
+            snapshot_cursor=snapshot_cursor,
+        )
+        return OperationPage.model_validate(page.model_dump())

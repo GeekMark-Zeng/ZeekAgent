@@ -123,6 +123,8 @@ ServiceSettings:
       type: array
       items:
         $ref: ../openapi.yaml#/components/schemas/Diagnostic
+    exports:
+      $ref: ../openapi.yaml#/components/schemas/ExportSettings
   required:
   - id
   - version
@@ -153,6 +155,8 @@ SettingsPatch:
       items:
         type: string
         format: uri
+    exports:
+      $ref: ../openapi.yaml#/components/schemas/ExportSettings
   additionalProperties: false
   minProperties: 1
   examples:
@@ -1094,3 +1098,27 @@ RunResume:
       required:
       - preview_id
       - impact_digest
+ExportSettings:
+  type: object
+  properties:
+    max_bytes:
+      type: integer
+      minimum: 1
+      default: 67108864
+    gist_file_bytes:
+      type: integer
+      minimum: 1
+      default: 1048576
+    gist_total_bytes:
+      type: integer
+      minimum: 1
+      default: 5242880
+    gist_max_files:
+      type: integer
+      minimum: 1
+      default: 20
+    preview_ttl_seconds:
+      type: integer
+      minimum: 1
+      default: 1800
+  additionalProperties: false

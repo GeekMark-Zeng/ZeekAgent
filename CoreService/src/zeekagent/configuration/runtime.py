@@ -6,6 +6,7 @@ from zeekagent.config import AppSettings
 from zeekagent.configuration.files import document_digest, load_document
 from zeekagent.configuration.model_selection import ModelResolver
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.exports import ExportSettings
 from zeekagent.domain.models import Limits, MemorySettings, SearchSettings
 from zeekagent.domain.resources import Session
 from zeekagent.domain.runs import RunConfiguration, TurnCreate
@@ -28,6 +29,9 @@ async def apply_startup_limits(settings: AppSettings) -> None:
     try:
         settings.limits = Limits.model_validate(
             overlay(settings.limits, document.settings.get("limits", {}))
+        )
+        settings.exports = ExportSettings.model_validate(
+            overlay(settings.exports, document.settings.get("exports", {}))
         )
     except ValidationError:
         raise ServiceError(

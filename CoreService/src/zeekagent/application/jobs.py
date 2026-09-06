@@ -10,11 +10,20 @@ from sqlalchemy.engine import RowMapping
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.events import EventDraft
-from zeekagent.domain.jobs import Job, JobAccepted, JobKind, JobResult, JobStatus
+from zeekagent.domain.jobs import (
+    ExportJobResult,
+    Job,
+    JobAccepted,
+    JobKind,
+    JobResult,
+    JobResume,
+    JobStatus,
+)
 from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.serialization import new_id, utc_now
 from zeekagent.persistence.approval_repository import supersede_approvals
 from zeekagent.persistence.job_tables import jobs
+from zeekagent.persistence.operation_tables import operations
 from zeekagent.persistence.run_tables import runs
 from zeekagent.persistence.transactions import Database, MutationResult, Transaction
 
@@ -68,6 +77,77 @@ class JobService:
             raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Job not found.", 404)
         return Job.model_validate(value)
 
+    async def resume(
+        self, job_id: str, request: JobResume, version: int, key: str
+    ) -> MutationResult:
+        if request.expected_version != version:
+            raise ServiceError(
+                ErrorCode.INVALID_REQUEST, "If-Match and expected_version must agree.", 422
+            )
+
+        async def queue(transaction: Transaction) -> MutationResult:
+            row = await job_row(transaction, job_id)
+            job = Job.model_validate(row["snapshot_json"])
+            if job.version != version:
+                raise ServiceError(ErrorCode.VERSION_CONFLICT, "The job version changed.", 412)
+            if job.status not in {"recovery_required", "failed"}:
+                raise ServiceError(
+                    ErrorCode.DEPENDENCY_CONFLICT,
+                    "Only interrupted or failed jobs can be resumed.",
+                    409,
+                )
+            states = (
+                (
+                    await transaction.connection.execute(
+                        select(operations.c.status).where(operations.c.job_id == job_id)
+                    )
+                )
+                .scalars()
+                .all()
+            )
+            if any(state not in {"succeeded", "not_started"} for state in states):
+                raise ServiceError(
+                    ErrorCode.OPERATION_RESULT_UNKNOWN,
+                    "Reconcile unknown operations and do not resume aborted effects.",
+                    409,
+                )
+            updated = job.model_copy(
+                update={
+                    "status": "queued",
+                    "version": version + 1,
+                    "updated_at": utc_now(),
+                    "diagnostics": [],
+                }
+            )
+            await transaction.update_versioned(
+                jobs,
+                job_id,
+                version,
+                {
+                    "status": "queued",
+                    "worker_token": None,
+                    "updated_at": updated.updated_at.isoformat(),
+                    "snapshot_json": updated.model_dump(mode="json"),
+                },
+            )
+            await job_event(transaction, updated)
+            return MutationResult(
+                status_code=202,
+                body=JobAccepted(
+                    job_id=job.id, status="queued", links={"job": f"/api/v1/jobs/{job.id}"}
+                ).model_dump(mode="json"),
+                headers={"Location": f"/api/v1/jobs/{job.id}"},
+            )
+
+        return await self.database.mutate(
+            "POST",
+            f"/api/v1/jobs/{job_id}/resume",
+            key,
+            request.model_dump(mode="json"),
+            queue,
+            semantic_headers={"If-Match": f'"{version}"'},
+        )
+
     async def enqueue(
         self,
         kind: JobKind,
@@ -80,52 +160,63 @@ class JobService:
         run_id: str | None = None,
     ) -> MutationResult:
         async def create(transaction: Transaction) -> MutationResult:
-            if (
-                run_id is not None
-                and await transaction.connection.scalar(
-                    select(runs.c.id).where(runs.c.id == run_id)
-                )
-                is None
-            ):
-                raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Run not found.", 404)
-            now = utc_now()
-            job = Job(id=new_id("job"), kind=kind, run_id=run_id, created_at=now, updated_at=now)
-            ordinal = (
-                int(
-                    await transaction.connection.scalar(
-                        select(func.coalesce(func.max(jobs.c.ordinal), 0))
-                    )
-                    or 0
-                )
-                + 1
-            )
-            await transaction.connection.execute(
-                insert(jobs).values(
-                    id=job.id,
-                    version=1,
-                    created_at=now.isoformat(),
-                    updated_at=now.isoformat(),
-                    ordinal=ordinal,
-                    kind=kind,
-                    status="queued",
-                    run_id=run_id,
-                    attempts=0,
-                    recovery_policy=recovery_policy,
-                    payload_json=payload,
-                    snapshot_json=job.model_dump(mode="json"),
-                )
-            )
-            await job_event(transaction, job)
-            location = "/api/v1/jobs/" + job.id
-            return MutationResult(
-                status_code=202,
-                body=JobAccepted(
-                    job_id=job.id, status="queued", links={"job": location}
-                ).model_dump(mode="json"),
-                headers={"Location": location},
+            return await self.enqueue_in_transaction(
+                transaction, kind, payload, recovery_policy=recovery_policy, run_id=run_id
             )
 
         return await self.database.mutate("POST", path, key, request, create)
+
+    async def enqueue_in_transaction(
+        self,
+        transaction: Transaction,
+        kind: JobKind,
+        payload: dict[str, JsonValue],
+        *,
+        recovery_policy: Literal["restart", "reconcile"],
+        run_id: str | None = None,
+    ) -> MutationResult:
+        if (
+            run_id is not None
+            and await transaction.connection.scalar(select(runs.c.id).where(runs.c.id == run_id))
+            is None
+        ):
+            raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Run not found.", 404)
+        now = utc_now()
+        job = Job(id=new_id("job"), kind=kind, run_id=run_id, created_at=now, updated_at=now)
+        ordinal = (
+            int(
+                await transaction.connection.scalar(
+                    select(func.coalesce(func.max(jobs.c.ordinal), 0))
+                )
+                or 0
+            )
+            + 1
+        )
+        await transaction.connection.execute(
+            insert(jobs).values(
+                id=job.id,
+                version=1,
+                created_at=now.isoformat(),
+                updated_at=now.isoformat(),
+                ordinal=ordinal,
+                kind=kind,
+                status="queued",
+                run_id=run_id,
+                attempts=0,
+                recovery_policy=recovery_policy,
+                payload_json=payload,
+                snapshot_json=job.model_dump(mode="json"),
+            )
+        )
+        await job_event(transaction, job)
+        location = "/api/v1/jobs/" + job.id
+        return MutationResult(
+            status_code=202,
+            body=JobAccepted(job_id=job.id, status="queued", links={"job": location}).model_dump(
+                mode="json"
+            ),
+            headers={"Location": location},
+        )
 
     async def claim_next(self, supported: set[JobKind]) -> JobLease | None:
         async with self.database.transaction() as transaction:
@@ -201,6 +292,8 @@ class JobService:
                 diagnostics=diagnostics or [],
             )
             completed = Job.model_validate(value)
+            if isinstance(result, ExportJobResult):
+                completed.artifact_ids = [result.artifact_id]
             if (
                 publish is not None
                 and completed.status == "succeeded"

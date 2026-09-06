@@ -8,6 +8,7 @@ from urllib.parse import urlsplit
 
 from pydantic import Field, field_validator
 
+from zeekagent.domain.exports import ExportSettings
 from zeekagent.domain.models import Limits, MemorySettings, SearchSettings, StrictModel
 
 
@@ -65,6 +66,7 @@ class AppSettings(StrictModel):
     search: SearchSettings = Field(default_factory=SearchSettings)
     memory: MemorySettings = Field(default_factory=MemorySettings)
     events: EventSettings = Field(default_factory=EventSettings)
+    exports: ExportSettings = Field(default_factory=ExportSettings)
 
     @field_validator("host")
     @classmethod

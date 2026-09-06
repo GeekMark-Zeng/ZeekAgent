@@ -278,6 +278,8 @@
 | [ModelDiscoveryJobResult](#modeldiscoveryjobresult) | jobs |
 | [WorkflowConversionJobResult](#workflowconversionjobresult) | jobs |
 | [JobResult](#jobresult) | jobs |
+| [JobResume](#jobresume) | jobs |
+| [ExportSettings](#exportsettings) | configuration |
 
 ### `Id`
 
@@ -640,6 +642,7 @@ object
 | `updated_at` | string (date-time) | 是 | - |  |
 | `limits` | [Limits](api-models.md#limits) | 是 | - |  |
 | `search` | [SearchSettings](api-models.md#searchsettings) | 是 | - |  |
+| `exports` | [ExportSettings](#exportsettings) | 否 | - | 导出与 Gist 服务额度 |
 | `memory` | [MemorySettings](api-models.md#memorysettings) | 是 | - |  |
 | `default_model_ref` | string / null | 否 | null | D39 服务默认主模型；排在本轮、会话、主 Agent、工作区选择之后；字符串不能为空 |
 | `allowed_origins` | array<string (uri)> | 是 | - |  |
@@ -653,6 +656,7 @@ object
 |---|---|---|---|---|
 | `limits` | [Limits](api-models.md#limits) | 否 | - |  |
 | `search` | [SearchSettings](api-models.md#searchsettings) | 否 | - |  |
+| `exports` | [ExportSettings](#exportsettings) | 否 | - | 导出与 Gist 服务额度 |
 | `memory` | [MemorySettings](api-models.md#memorysettings) | 否 | - |  |
 | `default_model_ref` | string / null | 否 | - | 省略保持，null 清除服务默认值；影响后续 Turn |
 | `allowed_origins` | array<string (uri)> | 否 | - |  |
@@ -1168,6 +1172,7 @@ object
 | `updated_at` | string (date-time) | 是 | - |  |
 | `preview_id` | [Id](api-models.md#id) | 是 | - |  |
 | `visibility` | `public / secret` | 是 | "public" |  |
+| `description` | string | 否 | 空字符串 | 纳入发布摘要的说明 |
 | `content_digest` | [Digest](api-models.md#digest) | 是 | - |  |
 | `files` | array<object> | 是 | - |  |
 | `excluded_artifact_ids` | array<[Id](api-models.md#id)> | 是 | - |  |
@@ -3974,3 +3979,23 @@ One JSON data object inside an SSE frame. The transport remains text/event-strea
 
 **联合类型分支**: oneOf([WorkspaceImportJobResult](api-models.md#workspaceimportjobresult), [WorkspaceExportJobResult](api-models.md#workspaceexportjobresult), [ForkJobResult](api-models.md#forkjobresult), [ExportJobResult](api-models.md#exportjobresult), [ShareJobResult](api-models.md#sharejobresult), [InstallationJobResult](api-models.md#installationjobresult), [GitJobResult](api-models.md#gitjobresult), [ApplyJobResult](api-models.md#applyjobresult), [MemoryExtractionJobResult](api-models.md#memoryextractionjobresult), [IndexRebuildJobResult](api-models.md#indexrebuildjobresult), [ProviderTestJobResult](api-models.md#providertestjobresult), [ModelDiscoveryJobResult](api-models.md#modeldiscoveryjobresult), [WorkflowConversionJobResult](api-models.md#workflowconversionjobresult))
 
+
+### `JobResume`
+
+| 字段 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| expected_version | integer，minimum=1 | 是 | 当前 Job 资源版本，须与 If-Match 一致 |
+
+拒绝未声明字段。
+
+### `ExportSettings`
+
+| 字段 | 类型 | 默认值 | 说明 |
+|---|---|---|---|
+| max_bytes | 正整数 | 67108864 | 导出源/集合/结果的服务总量限制 |
+| gist_file_bytes | 正整数 | 1048576 | 单个 Gist 文本文件限制 |
+| gist_total_bytes | 正整数 | 5242880 | Gist 文本内容及说明合计限制 |
+| gist_max_files | 正整数 | 20 | 含主文档的文件数限制 |
+| preview_ttl_seconds | 正整数 | 1800 | 接受发布前的预览有效期 |
+
+字段均可省略以使用默认值，拒绝未声明字段。这是服务额度，不是 GitHub 创建上限。

@@ -1,15 +1,17 @@
 """Durable background jobs and the result types implemented by their handlers."""
 
 from typing import Annotated, Literal, Self
+from urllib.parse import urlsplit
 
 from pydantic import Field, model_validator
 
-from zeekagent.domain.models import Diagnostic, StrictModel
+from zeekagent.domain.exports import ExportFormat
+from zeekagent.domain.models import Diagnostic, PositiveInt, StrictModel
 from zeekagent.domain.providers import DiscoveredModel
 from zeekagent.domain.resources import NonemptyString, Resource
 from zeekagent.domain.runs import NonnegativeInt, Usage
 
-JobKind = Literal["provider_test", "model_discovery"]
+JobKind = Literal["provider_test", "model_discovery", "export", "share"]
 JobStatus = Literal[
     "queued", "running", "waiting_approval", "succeeded", "failed", "cancelled", "recovery_required"
 ]
@@ -31,7 +33,36 @@ class ModelDiscoveryJobResult(StrictModel):
     diagnostics: list[Diagnostic] = Field(default_factory=list)
 
 
-JobResult = Annotated[ProviderTestJobResult | ModelDiscoveryJobResult, Field(discriminator="kind")]
+class ExportJobResult(StrictModel):
+    kind: Literal["export"] = "export"
+    artifact_id: NonemptyString
+    format: ExportFormat
+
+
+class ShareJobResult(StrictModel):
+    kind: Literal["share"] = "share"
+    gist_id: NonemptyString
+    gist_url: NonemptyString
+    visibility: Literal["public", "secret"]
+
+    @model_validator(mode="after")
+    def receipt_is_a_gist_url(self) -> Self:
+        parsed = urlsplit(self.gist_url)
+        if (
+            parsed.scheme != "https"
+            or parsed.netloc != "gist.github.com"
+            or parsed.query
+            or parsed.fragment
+            or parsed.path.rstrip("/").rsplit("/", 1)[-1] != self.gist_id
+        ):
+            raise ValueError("A Gist receipt requires its matching HTTPS Gist URL.")
+        return self
+
+
+JobResult = Annotated[
+    ProviderTestJobResult | ModelDiscoveryJobResult | ExportJobResult | ShareJobResult,
+    Field(discriminator="kind"),
+]
 
 
 class Job(Resource):
@@ -58,3 +89,7 @@ class JobAccepted(StrictModel):
     status: Literal["queued", "running", "waiting_approval"]
     operation_id: str | None = None
     links: dict[str, str]
+
+
+class JobResume(StrictModel):
+    expected_version: PositiveInt

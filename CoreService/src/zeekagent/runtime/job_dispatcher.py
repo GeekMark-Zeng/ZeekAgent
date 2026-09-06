@@ -4,11 +4,12 @@ import asyncio
 import logging
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from typing import Literal
 
 from langsmith import tracing_context
 
 from zeekagent.application.jobs import JobLease, JobPublisher, JobService
-from zeekagent.domain.errors import ServiceError
+from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.jobs import JobKind, JobResult
 from zeekagent.domain.models import Diagnostic
 
@@ -82,8 +83,15 @@ class JobDispatcher:
                     else "The background operation failed."
                 ),
                 severity="error",
+                details=error.details if isinstance(error, ServiceError) else {},
             )
-            await self.jobs.finish(lease, "failed", diagnostics=[diagnostic])
+            status: Literal["recovery_required", "failed"] = (
+                "recovery_required"
+                if isinstance(error, ServiceError)
+                and error.code == ErrorCode.OPERATION_RESULT_UNKNOWN
+                else "failed"
+            )
+            await self.jobs.finish(lease, status, diagnostics=[diagnostic])
 
     async def _loop(self) -> None:
         while not self.stopping:

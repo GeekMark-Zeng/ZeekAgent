@@ -2,10 +2,10 @@
 
 [返回文档总索引](../README.md)
 
-> 接口规范版本：1.0.0-rc.9；日期：2026-09-06。状态：完整设计规范；实际已实现范围见实施记录，运行时另行导出 OpenAPI。
-> 本文依据已确认的 D01–D35 和运行/存储契约展开；不代表业务实现或端到端验收已完成。
+> 接口规范版本：1.0.0-rc.10；日期：2026-09-06。状态：完整设计规范；实际已实现范围见实施记录，运行时另行导出 OpenAPI。
+> 本文依据已确认的 D01–D58 和运行/存储契约展开；不代表业务实现或端到端验收已完成。
 
-本规范定义 **143 个操作、106 个路径、275 个数据模型**。OpenAPI 采用 3.1.0，以便使用 JSON Schema 2020-12 的联合类型和条件约束，并兼顾工具兼容性。
+本规范定义 **145 个操作、108 个路径、277 个数据模型**。OpenAPI 采用 3.1.0，以便使用 JSON Schema 2020-12 的联合类型和条件约束，并兼顾工具兼容性。
 
 - [OpenAPI 主入口](openapi/openapi.yaml)：可维护的 YAML，引用按模块拆分的路径与模型。
 - [OpenAPI 单文件](openapi/openapi.json)：所有规范引用已内聚，可直接导入支持 OpenAPI 3.1 的工具。
@@ -1453,7 +1453,7 @@ Creates a local publication preview. Default visibility is public. No network pu
 
 `POST /api/v1/sessions/{session_id}/shares` — Publish the approved Gist preview
 
-Publishes the exact preview digest and visibility using the selected GitHub credential. A changed or expired preview is rejected. Job.result includes the actual Gist URL and visibility. Idempotency-Key is required. Same key and different semantic input returns 409.
+发布接受时检查精确预览摘要、可见性、会话和有效期；同一预览只建立一个 Job。接受后排队到期或会话新增消息不改变发布内容。Job.result 包含实际 Gist URL 和可见性。未知结果需要核对及显式恢复，不盲目重发。
 
 **参数**
 
@@ -4928,6 +4928,8 @@ Read completion candidates.
 | Method | Path | operationId |
 |---|---|---|
 | `GET` | `/jobs/{job_id}` | [getJob](#getjob) |
+| `GET` | `/jobs/{job_id}/operations` | [listJobOperations](#listjoboperations) |
+| `POST` | `/jobs/{job_id}/resume` | [resumeJob](#resumejob) |
 
 ### `getJob`
 
@@ -4955,3 +4957,17 @@ Read background job status and result.
 | 429 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID`, `Retry-After` |
 | 500 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID` |
 | 503 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID`, `Retry-After` |
+
+### `listJobOperations`
+
+`GET /api/v1/jobs/{job_id}/operations` — Job 所属副作用记录。
+
+需要 job_id；可选 limit（1–200，默认 50）、cursor、snapshot_cursor。采用固定分页快照，默认不混入其他 Job/Run 操作。200 返回 [OperationPage](api-models.md#operationpage)；Job 不存在返回 404，过期分页返回 410。
+
+### `resumeJob`
+
+`POST /api/v1/jobs/{job_id}/resume` — 显式恢复失败或待核对的后台任务。
+
+需要 Idempotency-Key、当前 Job 的 If-Match，正文 [JobResume](api-models.md#jobresume) 的 expected_version 与 ETag 一致。202 返回 [JobAccepted](api-models.md#jobaccepted) 和 Location；未知、在途、已 abort 的副作用或不可恢复 Job 状态返回 409；旧版本 412、缺少 ETag 428、正文版本不一致 422。原 Job/载荷保持不变，相同幂等请求重放。
+
+D54–D58：导出/分享冻结接受时历史；附件选项返回 ZIP，Gist 只带选中 UTF-8 文本且明确排除二进制。预览默认 30 分钟、一份预览一个发布任务；接受后的排队到期不阻止执行。发布未知结果先通过 Operation resolutions 核对，再显式 resume；成功结果复用，仅确认未执行者可重发。详见[导出、分享与恢复](../implementation/exports.md)。

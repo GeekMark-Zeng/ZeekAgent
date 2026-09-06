@@ -33,6 +33,13 @@ async def list_operations(run_id: str, service: Operations, page: Paging) -> Ope
     )
 
 
+@router.get("/jobs/{job_id}/operations", operation_id="listJobOperations")
+async def list_job_operations(job_id: str, service: Operations, page: Paging) -> OperationPage:
+    return await service.list_job(
+        job_id, limit=page.limit, cursor=page.cursor, snapshot_cursor=page.snapshot_cursor
+    )
+
+
 @router.get("/operations/{operation_id}", operation_id="getOperation")
 async def get_operation(operation_id: str, service: Operations, response: Response) -> Operation:
     operation = await service.get(operation_id)

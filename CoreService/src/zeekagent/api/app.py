@@ -4,6 +4,7 @@ import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
 
+import httpx
 import httpx2
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -17,6 +18,7 @@ from zeekagent.api.conversations import router as conversations_router
 from zeekagent.api.credentials import router as credentials_router
 from zeekagent.api.events import router as events_router
 from zeekagent.api.execution import router as execution_router
+from zeekagent.api.exports import router as exports_router
 from zeekagent.api.jobs import router as jobs_router
 from zeekagent.api.memories import router as memories_router
 from zeekagent.api.middleware import (
@@ -32,6 +34,7 @@ from zeekagent.application.approvals import ApprovalService
 from zeekagent.application.artifacts import ArtifactService
 from zeekagent.application.credentials import CredentialService
 from zeekagent.application.embedding_tests import EmbeddingTests
+from zeekagent.application.exports import ExportService
 from zeekagent.application.grants import GrantService
 from zeekagent.application.jobs import JobService
 from zeekagent.application.maintenance import retain_events
@@ -41,12 +44,15 @@ from zeekagent.application.operations import OperationService
 from zeekagent.application.provider_tests import ProviderTests
 from zeekagent.application.providers import ProviderService
 from zeekagent.application.runs import RunService
+from zeekagent.application.share_previews import SharePreviewService
+from zeekagent.application.shares import SharePublisher
 from zeekagent.application.workflow_conversion import WorkflowConversionService
 from zeekagent.config import AppSettings
 from zeekagent.configuration.runtime import RunConfigurationResolver, apply_startup_limits
 from zeekagent.domain.errors import ErrorCode, ErrorResponse, ServiceError
 from zeekagent.domain.models import Capabilities, Diagnostic, Health
 from zeekagent.integrations.embeddings import EmbeddingFactory
+from zeekagent.integrations.gists import GistClient
 from zeekagent.integrations.models import ModelFactory
 from zeekagent.persistence.connections import Connections
 from zeekagent.persistence.event_log import EventLog
@@ -61,6 +67,7 @@ def create_app(
     *,
     start_executor: bool = True,
     model_transport: httpx2.AsyncBaseTransport | None = None,
+    gist_transport: httpx.AsyncBaseTransport | None = None,
 ) -> FastAPI:
     settings = settings or AppSettings.from_environment()
     connections = Connections(settings)
@@ -84,8 +91,19 @@ def create_app(
             )
             await app.state.providers.recover()
             app.state.jobs = JobService(connections.business)
+            app.state.exports = ExportService(
+                connections.business, app.state.jobs, app.state.artifacts, settings.exports
+            )
             app.state.operations = OperationService(connections.business, app.state.artifacts)
             await app.state.operations.recover()
+            app.state.share_previews = SharePreviewService(
+                connections.business, app.state.jobs, app.state.artifacts, settings.exports
+            )
+            app.state.share_publisher = SharePublisher(
+                app.state.credentials,
+                app.state.operations,
+                GistClient(settings.exports.gist_total_bytes * 6 + 65536, transport=gist_transport),
+            )
             app.state.approvals = ApprovalService(connections.business)
             app.state.grants = GrantService(connections.business)
             await app.state.approvals.expire()
@@ -140,6 +158,12 @@ def create_app(
                         ),
                         "provider_test": JobHandler(
                             app.state.provider_tests.execute, settings.limits.tool_timeout_seconds
+                        ),
+                        "export": JobHandler(
+                            app.state.exports.execute, settings.limits.tool_timeout_seconds
+                        ),
+                        "share": JobHandler(
+                            app.state.share_publisher.execute, settings.limits.tool_timeout_seconds
                         ),
                     },
                 )
@@ -205,6 +229,7 @@ def create_app(
     app.include_router(memories_router)
     app.include_router(operations_router)
     app.include_router(approvals_router)
+    app.include_router(exports_router)
     app.include_router(workflow_conversion_router)
 
     @app.exception_handler(ServiceError)
