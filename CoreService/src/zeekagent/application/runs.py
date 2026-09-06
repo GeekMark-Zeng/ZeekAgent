@@ -1,9 +1,12 @@
 """Accept and claim persistent runs independently of HTTP client lifetimes."""
 
+from collections.abc import Callable
+from time import monotonic_ns
 from typing import Literal
 
 from pydantic import JsonValue
 from sqlalchemy import insert, select, update
+from sqlalchemy.engine import RowMapping
 
 from zeekagent.application.history import HistoryService
 from zeekagent.config import AppSettings
@@ -14,6 +17,7 @@ from zeekagent.domain.runs import (
     Run,
     RunCancel,
     RunConfiguration,
+    RunStatus,
     TurnCreate,
 )
 from zeekagent.domain.serialization import content_digest, new_id, utc_now
@@ -26,6 +30,7 @@ from zeekagent.persistence.run_repository import (
     run_event,
     run_record,
     run_row,
+    save_run,
     transition,
 )
 from zeekagent.persistence.transactions import Database, MutationResult, Transaction
@@ -34,11 +39,82 @@ GRAPH_VERSION = "zeek-main-v1"
 
 
 class RunService:
-    def __init__(self, database: Database, settings: AppSettings) -> None:
+    def __init__(
+        self,
+        database: Database,
+        settings: AppSettings,
+        *,
+        clock_ns: Callable[[], int] = monotonic_ns,
+    ) -> None:
         self.database = database
         self.settings = settings
         self.history = HistoryService(database)
         self.paginator = Paginator(database)
+        self.clock_ns = clock_ns
+        self.clock_epoch = new_id("clock")
+
+    def _elapsed_delta(self, row: RowMapping, now_ns: int) -> int:
+        if (
+            row["status"] != "running"
+            or row["clock_epoch"] != self.clock_epoch
+            or row["clock_last_ns"] is None
+        ):
+            return 0
+        return max(0, now_ns - int(row["clock_last_ns"])) // 1_000_000
+
+    async def _transition(
+        self,
+        transaction: Transaction,
+        row: RowMapping,
+        status: RunStatus,
+        reason: str | None = None,
+        *,
+        worker_owner: str | None = None,
+    ) -> Run:
+        now_ns = self.clock_ns()
+        return await transition(
+            transaction,
+            row,
+            status,
+            reason,
+            worker_owner=worker_owner,
+            elapsed_ms=run_record(row).elapsed_ms + self._elapsed_delta(row, now_ns),
+            clock_epoch=self.clock_epoch if status == "running" else None,
+            clock_last_ns=now_ns if status == "running" else None,
+        )
+
+    async def account_active_time(self, run_id: str, generation: int) -> Run:
+        async with self.database.transaction() as transaction:
+            row = await run_row(transaction.connection, run_id)
+            run = run_record(row)
+            check_identity(run, generation=generation)
+            if run.status != "running":
+                return run
+            if row["clock_epoch"] != self.clock_epoch:
+                raise ServiceError(
+                    ErrorCode.DEPENDENCY_CONFLICT,
+                    "The run requires worker reconciliation before timing resumes.",
+                    409,
+                )
+            delta = self._elapsed_delta(row, self.clock_ns())
+            if not delta:
+                return run
+            updated = await save_run(
+                transaction,
+                run.model_copy(update={"elapsed_ms": run.elapsed_ms + delta}),
+                clock_last_ns=int(row["clock_last_ns"]) + delta * 1_000_000,
+            )
+            await run_event(
+                transaction,
+                updated,
+                "run.status",
+                {
+                    "status": updated.status,
+                    "version": updated.version,
+                    "reason": None,
+                },
+            )
+            return updated
 
     async def get(self, run_id: str) -> Run:
         async with self.database.engine.connect() as connection:
@@ -157,6 +233,18 @@ class RunService:
 
     async def claim(self, worker_owner: str) -> Run | None:
         async with self.database.transaction() as transaction:
+            older_run = tables.runs.alias("older_run")
+            older_turn = history.turns.alias("older_turn")
+            older_pending = (
+                select(older_run.c.id)
+                .join(older_turn, older_turn.c.id == older_run.c.turn_id)
+                .where(
+                    older_run.c.session_id == tables.runs.c.session_id,
+                    older_run.c.status == "queued",
+                    older_turn.c.ordinal < history.turns.c.ordinal,
+                )
+                .exists()
+            )
             candidates = (
                 select(tables.runs)
                 .join(history.sessions, history.sessions.c.id == tables.runs.c.session_id)
@@ -165,6 +253,7 @@ class RunService:
                     tables.runs.c.status == "queued",
                     history.sessions.c.active_run_id.is_(None),
                     history.sessions.c.archived_at.is_(None),
+                    ~older_pending,
                 )
                 .order_by(history.turns.c.created_at, history.turns.c.ordinal, tables.runs.c.id)
                 .limit(1)
@@ -172,7 +261,7 @@ class RunService:
             row = (await transaction.connection.execute(candidates)).mappings().one_or_none()
             if row is None:
                 return None
-            return await transition(transaction, row, "running", worker_owner=worker_owner)
+            return await self._transition(transaction, row, "running", worker_owner=worker_owner)
 
     async def cancel(
         self, run_id: str, request: RunCancel, version: int, key: str
@@ -188,7 +277,7 @@ class RunService:
             check_identity(run, version=version, generation=request.expected_generation)
             if run.status in TERMINAL_STATUSES or run.status == "cancelling":
                 return accepted(run)
-            run = await transition(
+            run = await self._transition(
                 transaction, row, "cancelling", request.reason, worker_owner=row["worker_owner"]
             )
             return accepted(run)
@@ -221,7 +310,7 @@ class RunService:
                     "Pending input must be processed before completing the run.",
                     409,
                 )
-            return await transition(transaction, row, status, reason)
+            return await self._transition(transaction, row, status, reason)
 
     async def set_waiting(
         self,
@@ -233,7 +322,7 @@ class RunService:
         async with self.database.transaction() as transaction:
             row = await run_row(transaction.connection, run_id)
             check_identity(run_record(row), generation=generation)
-            return await transition(transaction, row, status, reason)
+            return await self._transition(transaction, row, status, reason)
 
     async def recover_interrupted(self) -> list[Run]:
         recovered = []
@@ -251,9 +340,9 @@ class RunService:
             )
             for row in rows:
                 if row["status"] == "cancelling" and row["slot_session_id"] is None:
-                    recovered.append(await transition(transaction, row, "cancelled"))
+                    recovered.append(await self._transition(transaction, row, "cancelled"))
                 else:
-                    run = await transition(
+                    run = await self._transition(
                         transaction,
                         row,
                         "recovery_required",

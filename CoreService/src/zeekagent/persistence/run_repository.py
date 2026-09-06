@@ -1,6 +1,5 @@
 """Transactional run projections and lifecycle invariants."""
 
-from datetime import datetime
 from typing import Any
 
 from pydantic import JsonValue
@@ -124,6 +123,9 @@ async def transition(
     reason: str | None = None,
     *,
     worker_owner: str | None = None,
+    elapsed_ms: int | None = None,
+    clock_epoch: str | None = None,
+    clock_last_ns: int | None = None,
 ) -> Run:
     run = run_record(row)
     if status not in TRANSITIONS[run.status]:
@@ -133,11 +135,7 @@ async def transition(
             409,
         )
     now = utc_now()
-    elapsed = run.elapsed_ms
-    if row["active_since"] is not None:
-        elapsed += max(
-            0, int((now - datetime.fromisoformat(row["active_since"])).total_seconds() * 1000)
-        )
+    elapsed = run.elapsed_ms if elapsed_ms is None else elapsed_ms
     terminal = status in TERMINAL_STATUSES
     if terminal:
         await reject_pending_inputs(transaction, run)
@@ -148,6 +146,8 @@ async def transition(
         run.model_copy(update={"status": status, "elapsed_ms": elapsed}),
         active_since=now.isoformat() if status == "running" else None,
         worker_owner=worker_owner,
+        clock_epoch=clock_epoch,
+        clock_last_ns=clock_last_ns,
         slot_session_id=run.session_id if owns_slot and not terminal else None,
     )
     if (status == "running" and row["slot_session_id"] is None) or (terminal and owns_slot):

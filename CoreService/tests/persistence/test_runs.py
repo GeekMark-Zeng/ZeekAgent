@@ -2,6 +2,7 @@
 
 import asyncio
 from collections.abc import AsyncIterator
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
@@ -16,6 +17,7 @@ from zeekagent.config import AppSettings
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.resources import SessionCreate, SessionPatch, UserInput
 from zeekagent.domain.runs import RunCancel, RunInputCreate, TurnCreate
+from zeekagent.domain.serialization import utc_now
 from zeekagent.persistence import run_tables as tables
 from zeekagent.persistence.connections import Connections
 from zeekagent.persistence.event_log import EventLog, EventScope
@@ -298,3 +300,66 @@ async def test_cancelled_run_rejects_unapplied_inputs_and_clears_pending_ids(dat
         )
         assert stored["status"] == "rejected"
         assert stored["applied_generation"] is None
+
+
+async def test_wall_clock_jump_does_not_consume_run_active_budget(database, runs, monkeypatch):
+    session_id = await session(database)
+    await enqueue(runs, session_id)
+    active = await runs.claim("worker")
+    jumped = utc_now() + timedelta(days=30)
+    monkeypatch.setattr("zeekagent.persistence.run_repository.utc_now", lambda: jumped)
+    paused = await runs.set_waiting(active.id, 1, "paused", "Review the current plan.")
+    assert paused.elapsed_ms < 10_000
+
+
+async def test_session_turn_order_is_preserved_when_timestamps_move_backwards(
+    database, runs, monkeypatch
+):
+    session_id = await session(database)
+    first = await enqueue(runs, session_id, "first")
+    earlier = utc_now() - timedelta(days=1)
+    monkeypatch.setattr("zeekagent.application.history.utc_now", lambda: earlier)
+    await enqueue(runs, session_id, "later")
+    claimed = await runs.claim("worker")
+    assert claimed.id == first.body["run_id"]
+
+
+async def test_active_time_samples_are_cumulative_and_exclude_waiting(database, runs):
+    nanoseconds = [0]
+    timed = RunService(database, runs.settings, clock_ns=lambda: nanoseconds[0])
+    session_id = await session(database)
+    await enqueue(timed, session_id)
+    run = await timed.claim("worker")
+    nanoseconds[0] = 12_500_000_000
+    first = await timed.account_active_time(run.id, 1)
+    assert first.elapsed_ms == 12_500
+    assert (await timed.account_active_time(run.id, 1)).version == first.version
+    nanoseconds[0] = 15_750_000_000
+    paused = await timed.set_waiting(run.id, 1, "waiting_input", "Awaiting an answer.")
+    assert paused.elapsed_ms == 15_750
+    nanoseconds[0] = 1_000_000_000_000
+    assert (await timed.account_active_time(run.id, 1)).elapsed_ms == 15_750
+
+
+async def test_restart_does_not_treat_a_new_monotonic_epoch_as_run_time(tmp_path):
+    settings = AppSettings(data_dir=tmp_path)
+    old = Connections(settings)
+    await old.open()
+    now = [0]
+    service = RunService(old.business, settings, clock_ns=lambda: now[0])
+    session_id = await session(old.business)
+    await enqueue(service, session_id)
+    active = await service.claim("old-worker")
+    now[0] = 2_500_000_000
+    await service.account_active_time(active.id, 1)
+    await old.close()
+    current = Connections(settings)
+    await current.open()
+    try:
+        recovered = await RunService(
+            current.business, settings, clock_ns=lambda: 999_000_000_000
+        ).recover_interrupted()
+        assert recovered[0].status == "recovery_required"
+        assert recovered[0].elapsed_ms == 2_500
+    finally:
+        await current.close()

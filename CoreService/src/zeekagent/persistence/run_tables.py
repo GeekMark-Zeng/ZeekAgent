@@ -1,6 +1,16 @@
 """Persistent run scheduling facts and immutable configuration snapshots."""
 
-from sqlalchemy import JSON, CheckConstraint, Column, ForeignKey, Index, Integer, String, Table
+from sqlalchemy import (
+    JSON,
+    BigInteger,
+    CheckConstraint,
+    Column,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Table,
+)
 
 from zeekagent.persistence.conversation_tables import resource_columns
 from zeekagent.persistence.tables import metadata
@@ -35,6 +45,8 @@ runs = Table(
     Column("slot_session_id", String, ForeignKey("zeek_sessions.id"), unique=True),
     Column("worker_owner", String),
     Column("active_since", String),
+    Column("clock_epoch", String),
+    Column("clock_last_ns", BigInteger),
     Column("snapshot_json", JSON, nullable=False),
     CheckConstraint(
         "slot_session_id IS NULL OR slot_session_id = session_id", name="ck_zeek_run_slot_owner"
