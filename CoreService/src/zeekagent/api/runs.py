@@ -1,14 +1,36 @@
-"""Read persistent main-run resources and their stable lists."""
+"""Admit, control, and read durable runs independently of client connections."""
 
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request, Response
+from fastapi.responses import JSONResponse
 
-from zeekagent.api.dependencies import Paging
+from zeekagent.api.dependencies import (
+    IDEMPOTENT,
+    VERSIONED_IDEMPOTENT,
+    IdempotencyKey,
+    Paging,
+    ResourceVersion,
+    mutation_response,
+)
 from zeekagent.application.run_collections import RunCollectionService
+from zeekagent.application.run_inputs import RunInputService
 from zeekagent.application.run_snapshots import RunSnapshotService
 from zeekagent.application.runs import RunService
-from zeekagent.domain.runs import Run, RunInputPage, RunPage, RunQuestionPage, RunSnapshot
+from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.runs import (
+    Run,
+    RunAccepted,
+    RunCancel,
+    RunInput,
+    RunInputCreate,
+    RunInputPage,
+    RunPage,
+    RunQuestionPage,
+    RunSnapshot,
+    TurnCreate,
+)
+from zeekagent.runtime.dispatcher import RunDispatcher
 
 router = APIRouter(prefix="/api/v1", tags=["Runs"])
 
@@ -19,6 +41,73 @@ def run_service(request: Request) -> RunService:
 
 
 Runs = Annotated[RunService, Depends(run_service)]
+
+
+def dispatcher(request: Request) -> RunDispatcher:
+    service: RunDispatcher | None = request.app.state.dispatcher
+    if service is None or service.stopping:
+        raise ServiceError(
+            ErrorCode.DEPENDENCY_UNAVAILABLE, "The run executor is not started.", 503
+        )
+    return service
+
+
+Dispatch = Annotated[RunDispatcher, Depends(dispatcher)]
+
+
+@router.post(
+    "/sessions/{session_id}/turns",
+    operation_id="createTurn",
+    response_model=RunAccepted,
+    status_code=202,
+    openapi_extra=IDEMPOTENT,
+)
+async def create_turn(
+    session_id: str, body: TurnCreate, service: Runs, queue: Dispatch, key: IdempotencyKey
+) -> JSONResponse:
+    result = await service.create_turn(session_id, body, key)
+    queue.notify()
+    return mutation_response(result)
+
+
+@router.post(
+    "/runs/{run_id}/cancel",
+    operation_id="cancelRun",
+    response_model=RunAccepted,
+    status_code=202,
+    openapi_extra=VERSIONED_IDEMPOTENT,
+)
+async def cancel_run(
+    run_id: str,
+    body: RunCancel,
+    service: Runs,
+    queue: Dispatch,
+    version: ResourceVersion,
+    key: IdempotencyKey,
+) -> JSONResponse:
+    result = await service.cancel(run_id, body, version, key)
+    queue.notify()
+    return mutation_response(result)
+
+
+@router.post(
+    "/runs/{run_id}/inputs",
+    operation_id="submitRunInput",
+    response_model=RunInput,
+    status_code=202,
+    openapi_extra=VERSIONED_IDEMPOTENT,
+)
+async def submit_run_input(
+    run_id: str,
+    body: RunInputCreate,
+    service: Runs,
+    queue: Dispatch,
+    version: ResourceVersion,
+    key: IdempotencyKey,
+) -> JSONResponse:
+    result = await RunInputService(service.database).submit(run_id, body, version, key)
+    queue.notify()
+    return mutation_response(result)
 
 
 @router.get("/runs/{run_id}", operation_id="getRun")

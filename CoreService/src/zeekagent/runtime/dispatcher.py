@@ -1,0 +1,98 @@
+"""Own durable run dispatch and worker shutdown for one service process."""
+
+import asyncio
+import logging
+
+from sqlalchemy import select
+
+from zeekagent.application.runs import RunService
+from zeekagent.domain.runs import Run
+from zeekagent.domain.serialization import new_id
+from zeekagent.persistence import run_tables
+from zeekagent.runtime.driver import RunDriver
+
+logger = logging.getLogger(__name__)
+
+
+class RunDispatcher:
+    def __init__(self, runs: RunService, driver: RunDriver, *, max_workers: int) -> None:
+        if max_workers < 1:
+            raise ValueError("At least one run worker is required.")
+        self.runs = runs
+        self.driver = driver
+        self.max_workers = max_workers
+        self.owner = new_id("worker")
+        self.wake = asyncio.Event()
+        self.stopping = False
+        self.loop_task: asyncio.Task[None] | None = None
+        self.workers: dict[str, asyncio.Task[None]] = {}
+
+    async def start(self) -> None:
+        if self.loop_task is not None:
+            raise RuntimeError("Run dispatch is already started.")
+        await self.runs.recover_interrupted()
+        self.loop_task = asyncio.create_task(self._loop())
+
+    def notify(self) -> None:
+        self.wake.set()
+
+    async def _cancel_without_worker(self) -> None:
+        async with self.runs.database.engine.connect() as connection:
+            values = (
+                (
+                    await connection.execute(
+                        select(run_tables.runs.c.snapshot_json).where(
+                            run_tables.runs.c.status == "cancelling",
+                            run_tables.runs.c.id.not_in(list(self.workers)),
+                        )
+                    )
+                )
+                .scalars()
+                .all()
+            )
+        for value in values:
+            run = Run.model_validate(value)
+            await self.runs.finish(run.id, run.generation, "cancelled")
+
+    async def _loop(self) -> None:
+        while not self.stopping:
+            self.wake.clear()
+            try:
+                for run_id, worker in list(self.workers.items()):
+                    if worker.done():
+                        self.workers.pop(run_id)
+                        if not worker.cancelled() and worker.exception() is not None:
+                            logger.error(
+                                "Run worker requires reconciliation.", extra={"run_id": run_id}
+                            )
+                await self._cancel_without_worker()
+                while not self.stopping and len(self.workers) < self.max_workers:
+                    run = await self.runs.claim(self.owner)
+                    if run is None:
+                        break
+                    worker = asyncio.create_task(self.driver.execute(run))
+                    self.workers[run.id] = worker
+                    worker.add_done_callback(lambda _: self.notify())
+            except Exception:
+                logger.error("Run scheduling temporarily failed.")
+            try:
+                await asyncio.wait_for(self.wake.wait(), timeout=1)
+            except TimeoutError:
+                pass
+
+    async def stop(self) -> None:
+        self.stopping = True
+        self.driver.stopping = True
+        self.notify()
+        if self.loop_task is not None:
+            await self.loop_task
+        controlled = dict(self.driver.controls)
+        for control in controlled.values():
+            await control.stop("shutdown")
+        tasks = list(self.workers.values())
+        for run_id, task in self.workers.items():
+            if run_id not in controlled and not task.done():
+                task.cancel()
+        if tasks:
+            await asyncio.gather(*tasks, return_exceptions=True)
+        self.workers.clear()

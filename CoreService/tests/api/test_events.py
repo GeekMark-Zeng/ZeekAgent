@@ -27,7 +27,10 @@ from zeekagent.persistence.event_log import EventScope
 
 @pytest.fixture
 async def app(tmp_path: Path) -> AsyncIterator[FastAPI]:
-    app = create_app(AppSettings(data_dir=tmp_path, events=EventSettings(heartbeat_seconds=0.01)))
+    app = create_app(
+        AppSettings(data_dir=tmp_path, events=EventSettings(heartbeat_seconds=0.01)),
+        start_executor=False,
+    )
     with warnings.catch_warnings(record=True) as observed:
         warnings.simplefilter("always", SAWarning)
         async with app.router.lifespan_context(app):

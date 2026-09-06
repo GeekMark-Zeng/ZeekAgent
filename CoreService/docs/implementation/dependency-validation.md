@@ -43,3 +43,7 @@
 通过 docs-langchain 与 reference-langchain 核对 [原生模型重试](https://docs.langchain.com/oss/python/langchain/middleware/built-in#model-retry)、[ModelRetryMiddleware](https://reference.langchain.com/python/langchain/agents/middleware/model_retry/ModelRetryMiddleware) 及 [ChatOpenAI](https://reference.langchain.com/python/langchain-openai/chat_models/base/ChatOpenAI) 后，以安装包和协议流测试确认实际签名。三次 retry 是首次请求之后的三次；关闭 SDK 重试，避免层间倍增。
 
 三协议的 10 个本地模拟响应场景覆盖文本/用量、环境凭据隔离、撤销、瞬时限流重试和权限拒绝不重试。Anthropic 客户端所有权及起始用量兼容集中在薄子类中，有专项回归；未手写替代消息解析器。没有访问真实供应商服务。
+
+## I06b 后台执行 · 2026-09-06
+
+将已锁定的 LangSmith 0.12.2 列为直接依赖，用官方 `tracing_context(enabled=False)` 明确关闭主运行的外部 tracing。锁仍为 146 个包；本机业务事件和执行用量继续持久化。

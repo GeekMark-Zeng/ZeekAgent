@@ -10,7 +10,7 @@
 
 ```powershell
 uv sync --locked
-uv run ruff check .
+uv run ruff check src tests
 uv run mypy
 uv run pytest tests/compatibility
 uv build
@@ -38,11 +38,14 @@ uv run --locked python -m zeekagent --host 127.0.0.1 --port 8765
 | `/api/v1/sessions`、`/api/v1/sessions/{id}` | 会话创建、稳定分页、配置与归档 |
 | `GET /api/v1/sessions/{id}/messages`、`GET /api/v1/messages/{id}` | 原始消息历史及单条读回 |
 | `GET /api/v1/sessions/{id}/turns`、`GET /api/v1/turns/{id}` | 轮次历史及单条读回 |
+| `POST /api/v1/sessions/{id}/turns` | 接受对话任务并由服务在后台执行 |
 | `GET /api/v1/messages/search` | 中文/英文关键词检索及范围过滤 |
 | `/api/v1/credentials`、`/api/v1/credentials/{id}` | 凭据创建、元数据读回与撤销 |
 | `GET /api/v1/runs/{id}`、`GET /api/v1/turns/{id}/runs` | 持久 Run 与轮次运行历史 |
 | `GET /api/v1/runs/{id}/snapshot` | 一致业务快照、固定消息分页与续订游标 |
 | `GET /api/v1/runs/{id}/questions`、`GET /api/v1/runs/{id}/inputs` | 持久问题、答案和引导状态的固定分页 |
+| `POST /api/v1/runs/{id}/cancel`、`POST /api/v1/runs/{id}/inputs` | 取消及安全边界引导 |
+| `GET /api/v1/runs/{id}/invocations`、`GET /api/v1/runs/{id}/attempts`、`GET /api/v1/invocations/{id}` | 实际调用、尝试及用量 |
 | `GET /api/v1/events` | 服务、会话或 Run 事件流与断线补发 |
 | `GET /openapi.json` | 根据当前实现生成的 OpenAPI，区别于 docs 下完整设计规范 |
 | `GET /readyz` | 运维就绪检查；依赖不可用时返回 503 |
@@ -55,7 +58,9 @@ curl.exe http://127.0.0.1:8765/api/v1/health
 
 创建资源需携带 `Idempotency-Key`；修改资源使用读取响应中的 `ETag` 作为 `If-Match`。缺少版本返回 428，旧版本返回 412。会话 PATCH 中省略字段表示保持原值，`model_ref: null` 可明确清空，其他非 nullable 字段不能传 null。
 
-服务使用单 Uvicorn worker、数据目录实例锁、独立业务/框架连接和 SQLite WAL。启动时自动执行包内应用迁移；升级现有数据库前生成一致备份，备份位于数据目录的 `backups/`。运行队列和输入控制已有持久业务层，实际模型/工具执行器及 HTTP 发起任务入口继续接入；执行后端与工作流节点数组据实保持为空。
+服务使用单 Uvicorn worker、数据目录实例锁、独立业务/框架连接和 SQLite WAL。启动时自动执行包内应用迁移；升级现有数据库前生成一致备份，备份位于数据目录的 `backups/`。
+
+配置模型后可通过 HTTP 发起后台对话，配置及调用示例见 [模型接入](docs/implementation/model-integration.md)。同会话串行、跨会话受并发上限约束，客户端断开不取消任务；引导在模型边界生效，显式取消会停止在途请求并保留部分输出。重启会继续领取已接受的排队任务，执行中断的任务标记为需要恢复核对。目前只接入对话模型，文件/Shell 工具、完整 Agent 阶段及恢复操作继续实现；执行后端与工作流节点数组据实保持为空。
 
 SSE 无游标首次订阅时，Run 回放仍保留的事件，服务/会话从当前时刻开始；后两者先建立流再读取业务资源。重连优先使用非空 `Last-Event-ID`，否则使用 `after`，选中的游标无效时不回退。过期返回 410 和恢复地址，慢客户端超时断开后可补发。凭据只支持系统钥匙环支撑的密文或环境变量引用，不提供主口令和明文备选。
 

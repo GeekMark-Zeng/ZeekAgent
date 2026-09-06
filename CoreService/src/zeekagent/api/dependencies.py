@@ -33,6 +33,9 @@ VERSIONED: dict[str, Any] = {
         }
     ]
 }
+VERSIONED_IDEMPOTENT: dict[str, Any] = {
+    "parameters": [*IDEMPOTENT["parameters"], *VERSIONED["parameters"]]
+}
 
 
 def database(request: Request) -> Database:

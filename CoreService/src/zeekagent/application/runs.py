@@ -16,6 +16,7 @@ from zeekagent.domain.events import SnapshotPage
 from zeekagent.domain.resources import Session
 from zeekagent.domain.runs import (
     TERMINAL_STATUSES,
+    CheckpointRef,
     Run,
     RunCancel,
     RunConfiguration,
@@ -135,6 +136,44 @@ class RunService:
             )
         return RunConfiguration.model_validate(value)
 
+    async def confirm_checkpoint(
+        self, run_id: str, generation: int, reference: CheckpointRef, superstep: int
+    ) -> Run:
+        async with self.database.transaction() as transaction:
+            run = run_record(await run_row(transaction.connection, run_id))
+            check_identity(run, generation=generation)
+            if (reference.thread_id, reference.graph_version, reference.config_digest) != (
+                run.thread_id,
+                run.graph_version,
+                run.config_digest,
+            ):
+                raise ServiceError(
+                    ErrorCode.DEPENDENCY_CONFLICT,
+                    "The checkpoint does not match this execution configuration.",
+                    409,
+                )
+            if run.checkpoint_ref == reference and run.checkpoint_sync == "confirmed":
+                return run
+            updated = await save_run(
+                transaction,
+                run.model_copy(
+                    update={
+                        "checkpoint_ref": reference,
+                        "checkpoint_sync": "confirmed",
+                    }
+                ),
+            )
+            await run_event(
+                transaction,
+                updated,
+                "checkpoint.confirmed",
+                {
+                    "checkpoint_ref": reference.model_dump(mode="json"),
+                    "superstep": superstep,
+                },
+            )
+            return updated
+
     async def create_turn(self, session_id: str, request: TurnCreate, key: str) -> MutationResult:
         prepared: RunConfiguration | None = None
         prepared_version: int | None = None
@@ -165,13 +204,22 @@ class RunService:
                     409,
                     retryable=True,
                 )
-            if request.busy_action == "reject" and session["active_run_id"] is not None:
-                raise ServiceError(
-                    ErrorCode.SESSION_BUSY,
-                    "The session has an active run.",
-                    409,
-                    details={"active_run_id": session["active_run_id"]},
+            if request.busy_action == "reject":
+                queued = await transaction.connection.scalar(
+                    select(tables.runs.c.id)
+                    .where(tables.runs.c.session_id == session_id, tables.runs.c.status == "queued")
+                    .limit(1)
                 )
+                if session["active_run_id"] is not None or queued is not None:
+                    raise ServiceError(
+                        ErrorCode.SESSION_BUSY,
+                        "The session already has active or queued work.",
+                        409,
+                        details={
+                            "active_run_id": session["active_run_id"],
+                            "queued_run_id": queued,
+                        },
+                    )
             mode = request.mode or session["default_agent"]
             if mode not in {"build", "plan"}:
                 raise ServiceError(

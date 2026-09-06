@@ -193,3 +193,14 @@
 - 验证：13 项轮次隔离、子调用边界、消息状态、工具组、公开 reasoning、图片/大小场景通过。图片展开绕过总量限制先复现，再修复；开发失败仅在本模块定向复测。ruff/mypy 通过，未重复完整套件。
 - 限制：完整 Artifact 读取、原生摘要/分层/pin、上下文资源 API 和实际后台执行继续实现；本批未增加 HTTP 操作，也不将字节保护等同已移到 V2 的 token/费用硬预算。
 - 提交标题：`feat(core): prepare scoped and compatible model conversation input`。
+
+## 2026-09-06 · I06b 后台对话与运行控制接入
+
+- 上一提交：`34c20ae`。外层 StateGraph、内层原生 create_agent 与 v3 适配已连接服务拥有的后台队列；增加 createTurn、cancelRun、submitRunInput，实际运行时共 30 个操作、23 条路径。
+- 接受请求只负责持久入队，客户端关闭不终止执行；同会话按轮次 FIFO，跨会话受全局并发上限控制。引导在安全边界进入新代次，下一轮才采用会话模型/模式更改。
+- 在途模型取消先停止并等待原生 handler，再关闭图流和 HTTP 客户端、封存部分输出与尝试。活动时长使用单调时钟，达到上限暂停；关闭服务保存恢复状态，重启领取已持久接受的排队任务。checkpoint 与当前 Run、代次和配置摘要核对后发布确认记录。
+- 开发中先复现并修复：busy_action=reject 忽略排队工作；关闭期间监视任务互相等待；暂停任务取消后不释放槽；OpenAPI 合并丢失必需幂等头；配置文件的全局并发未在启动时加载。修复后分别定向复测。
+- 全局并发、事件保留与备份限制在服务启动时加载；每轮时长等配置接受时冻结。主运行用 LangSmith 官方 context 明确关闭未配置的远程 tracing，LangSmith 0.12.2 从传递依赖改为直接依赖，锁仍为 146 个包。
+- 验证：新增 17 项后台/HTTP 行为场景。因本批修改 lifespan、共享运行控制、配置与原生图集成，提交前运行一次完整套件，226 项通过，仅有 4 项已知依赖警告。ruff 检查/格式和 mypy 通过；两种设计 OpenAPI 一致、标准与 274 个 schema 校验通过，运行时 OpenAPI 也通过。
+- 任务清单已勾选 I06b，并更新 README 和模型启动示例。I05/I06/I07 整项保持未完成：当前是无工具的对话图，意图/验证/修复明确记录跳过原因；Provider 管理与项目显式激活、文件/命令、完整上下文及中断恢复等继续实现。协议测试使用原生 SDK 加模拟 HTTP 响应，未向真实 Provider 发送请求。
+- 提交标题：`feat(core): run persistent conversations with background graph execution`。

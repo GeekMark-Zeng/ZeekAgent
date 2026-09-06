@@ -1,0 +1,351 @@
+"""Drive native graphs independently of the initiating HTTP request."""
+
+import asyncio
+from collections.abc import Awaitable, Callable
+from contextlib import suppress
+from dataclasses import dataclass, field
+from time import monotonic
+from typing import Any, Literal
+
+from langchain_core.exceptions import ModelError
+from langgraph.graph.state import CompiledStateGraph
+from langgraph.stream.run_stream import AsyncGraphRunStream
+from langsmith import tracing_context
+
+from zeekagent.application.credentials import CredentialService
+from zeekagent.application.execution import ExecutionJournal
+from zeekagent.application.run_inputs import RunInputService
+from zeekagent.application.runs import RunService
+from zeekagent.config import AppSettings
+from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.models import Diagnostic, Limits
+from zeekagent.domain.runs import CheckpointRef, PhaseSummary, Run, RunConfiguration
+from zeekagent.domain.serialization import new_id
+from zeekagent.integrations.models import ModelFactory, model_retry_middleware
+from zeekagent.persistence.connections import Connections
+from zeekagent.runtime.context import ContextAssembler
+from zeekagent.runtime.event_projection import GraphEventProjection
+from zeekagent.runtime.main_graph import build_main_graph
+from zeekagent.runtime.model_observer import ModelObserver
+from zeekagent.runtime.model_scope import ModelCallScope
+from zeekagent.runtime.policy import ModelDispatchGate, ModelTargetPolicy, SteeringBoundary
+
+StopReason = Literal["cancelled", "time_limit", "shutdown"]
+
+
+@dataclass
+class ExecutionControl:
+    scope: ModelCallScope
+    stream: AsyncGraphRunStream | None = None
+    reason: StopReason | None = None
+    lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+
+    async def stop(self, reason: StopReason) -> None:
+        async with self.lock:
+            self.reason = self.reason or reason
+            await self.scope.cancel()
+            if self.stream is not None:
+                await self.stream.abort()
+
+
+class RunDriver:
+    def __init__(
+        self,
+        runs: RunService,
+        connections: Connections,
+        settings: AppSettings,
+        credentials: CredentialService,
+        *,
+        factory_builder: Callable[[Callable[..., Awaitable[None]]], ModelFactory] | None = None,
+    ) -> None:
+        self.runs = runs
+        self.connections = connections
+        self.settings = settings
+        self.journal = ExecutionJournal(runs.database)
+        self.inputs = RunInputService(runs.database)
+        self.policy = ModelTargetPolicy(runs.database, settings)
+        self.factory_builder = factory_builder or (
+            lambda authorize: ModelFactory(credentials, authorize)
+        )
+        self.capacity = asyncio.Semaphore(settings.limits.concurrent_model_requests)
+        self.controls: dict[str, ExecutionControl] = {}
+        self.stopping = False
+
+    async def _monitor(
+        self, run: Run, configuration: RunConfiguration, control: ExecutionControl
+    ) -> None:
+        accounted = await self.runs.account_active_time(run.id, run.generation)
+        anchor = monotonic()
+        limit = Limits.model_validate(configuration.limits).run_active_seconds * 1000
+        while True:
+            await asyncio.sleep(0.1)
+            if control.reason is not None:
+                return
+            current = await self.runs.get(run.id)
+            if current.status == "cancelling":
+                await control.stop("cancelled")
+                return
+            if current.status != "running":
+                return
+            elapsed = accounted.elapsed_ms + int((monotonic() - anchor) * 1000)
+            if elapsed >= limit:
+                await self.runs.set_waiting(
+                    run.id, run.generation, "paused", "The active runtime limit was reached."
+                )
+                await control.stop("time_limit")
+                return
+            if monotonic() - anchor >= 5:
+                accounted = await self.runs.account_active_time(run.id, run.generation)
+                anchor = monotonic()
+
+    async def _confirm(self, graph: CompiledStateGraph[Any, Any, Any, Any], run: Run) -> None:
+        state = await graph.aget_state({"configurable": {"thread_id": run.thread_id}})
+        config = state.config.get("configurable", {})
+        checkpoint_id = config.get("checkpoint_id")
+        step = (state.metadata or {}).get("step")
+        if checkpoint_id is None or not isinstance(step, int) or step < 0:
+            return
+        if (
+            state.values.get("run_id") != run.id
+            or state.values.get("config_digest") != run.config_digest
+            or state.values.get("generation") != run.generation
+        ):
+            raise ServiceError(
+                ErrorCode.DEPENDENCY_CONFLICT, "Checkpoint identity requires reconciliation.", 409
+            )
+        await self.runs.confirm_checkpoint(
+            run.id,
+            run.generation,
+            CheckpointRef(
+                thread_id=run.thread_id,
+                checkpoint_ns=config.get("checkpoint_ns", ""),
+                checkpoint_id=checkpoint_id,
+                graph_version=run.graph_version,
+                config_digest=run.config_digest,
+            ),
+            step,
+        )
+
+    async def _iteration(
+        self, run: Run, configuration: RunConfiguration
+    ) -> StopReason | Literal["guided"] | None:
+        assert configuration.model_binding is not None
+        invocation = await self.journal.begin_invocation(
+            run.id,
+            run.generation,
+            new_id("main"),
+            agent_ref="builtin:" + configuration.mode,
+            model_ref=configuration.model_ref,
+        )
+        attempt = await self.journal.begin_attempt(invocation.id, new_id("graph"), kind="graph")
+        observer = ModelObserver(self.journal, invocation.id, parent_attempt_id=attempt.id)
+        projection = GraphEventProjection(observer)
+        control = ExecutionControl(ModelCallScope())
+        self.controls[run.id] = control
+        monitor: asyncio.Task[None] | None = None
+        graph: CompiledStateGraph[Any, Any, Any, Any] | None = None
+        error: BaseException | None = None
+        guided = False
+
+        async def authorize(binding: Any) -> None:
+            current = await self.runs.get(run.id)
+            if current.status != "running" or current.generation != run.generation:
+                raise ServiceError(
+                    ErrorCode.RUN_GENERATION_CONFLICT, "Model dispatch is no longer current.", 409
+                )
+            await self.policy.authorize(binding)
+
+        try:
+            assert self.connections.saver is not None and self.connections.store is not None
+            with tracing_context(enabled=False):
+                async with self.factory_builder(authorize).open(
+                    configuration.model_binding, callbacks=[observer]
+                ) as model:
+                    graph = build_main_graph(
+                        model,
+                        run,
+                        configuration,
+                        self.journal,
+                        observer,
+                        ContextAssembler(
+                            self.runs.database, max_projection_bytes=self.settings.max_request_bytes
+                        ),
+                        self.connections.saver,
+                        self.connections.store,
+                        [
+                            model_retry_middleware(),
+                            control.scope,
+                            ModelDispatchGate(self.runs, run.id, run.generation, self.capacity),
+                        ],
+                    )
+                    async with await graph.astream_events(
+                        {
+                            "run_id": run.id,
+                            "generation": run.generation,
+                            "config_digest": run.config_digest,
+                            "messages": [],
+                            "source_ids": [],
+                            "context_diagnostics": [],
+                        },
+                        {"configurable": {"thread_id": run.thread_id}},
+                        version="v3",
+                    ) as stream:
+                        control.stream = stream
+                        monitor = asyncio.create_task(self._monitor(run, configuration, control))
+                        try:
+                            async for event in stream:
+                                await projection.consume(dict(event))
+                            if control.reason is None:
+                                await stream.output()
+                        finally:
+                            watcher = monitor
+                            monitor = None
+                            if control.reason is None:
+                                watcher.cancel()
+                            try:
+                                with suppress(asyncio.CancelledError):
+                                    await watcher
+                            finally:
+                                await control.scope.cancel()
+        except SteeringBoundary:
+            guided = True
+        except asyncio.CancelledError as exc:
+            error = exc
+            control.reason = control.reason or "shutdown"
+            await control.stop(control.reason)
+        except BaseException as exc:
+            error = exc
+        finally:
+            if monitor is not None:
+                monitor.cancel()
+                with suppress(asyncio.CancelledError):
+                    await monitor
+            try:
+                await projection.finalize(cancelled=control.reason is not None or guided)
+                if graph is not None:
+                    await self._confirm(graph, run)
+            except Exception as exc:
+                error = ServiceError(
+                    ErrorCode.DEPENDENCY_CONFLICT,
+                    "Execution records require reconciliation.",
+                    409,
+                    details={"recovery_required": True},
+                )
+                error.__cause__ = exc
+            cancelled = control.reason is not None or guided
+            status: Literal["succeeded", "failed", "cancelled"] = (
+                "cancelled" if cancelled else ("failed" if error else "succeeded")
+            )
+            diagnostic = (
+                Diagnostic(
+                    code="graph_interrupted" if cancelled else "graph_failed",
+                    severity="error",
+                    message="Graph execution did not finish normally.",
+                )
+                if status != "succeeded"
+                else None
+            )
+            await self.journal.finish_attempt(attempt.id, status, error=diagnostic)
+            await self.journal.finish_invocation(invocation.id, status)
+            self.controls.pop(run.id, None)
+        if error is not None and not cancelled:
+            raise error
+        return "guided" if guided else control.reason
+
+    async def execute(self, claimed: Run) -> None:
+        run = claimed
+        try:
+            configuration = await self.runs.configuration(run.id)
+            if configuration.model_binding is None:
+                raise ServiceError(
+                    ErrorCode.DEPENDENCY_UNAVAILABLE,
+                    "This run has no resolved model configuration.",
+                    503,
+                )
+            while True:
+                current = await self.runs.get(run.id)
+                if current.status == "cancelling":
+                    await self.runs.finish(run.id, current.generation, "cancelled")
+                    return
+                if self.stopping:
+                    await self.runs.finish(
+                        run.id,
+                        current.generation,
+                        "recovery_required",
+                        "The service stopped before the next execution boundary.",
+                    )
+                    return
+                boundary = await self.inputs.boundary(run.id, current.generation)
+                run = boundary.run
+                stopped = await self._iteration(run, configuration)
+                if stopped == "time_limit":
+                    return
+                if stopped == "shutdown":
+                    await self.runs.finish(
+                        run.id,
+                        run.generation,
+                        "recovery_required",
+                        "The service stopped during execution.",
+                    )
+                    return
+                current = await self.runs.get(run.id)
+                if stopped == "cancelled" or current.status == "cancelling":
+                    await self.runs.finish(run.id, current.generation, "cancelled")
+                    return
+                if stopped == "guided" or current.pending_input_ids:
+                    continue
+                try:
+                    await self.runs.finish(run.id, run.generation, "succeeded")
+                    return
+                except ServiceError:
+                    if not (await self.runs.get(run.id)).pending_input_ids:
+                        raise
+        except asyncio.CancelledError:
+            current = await self.runs.get(run.id)
+            if current.status == "running":
+                await self.runs.finish(
+                    run.id,
+                    current.generation,
+                    "recovery_required",
+                    "The service stopped during execution.",
+                )
+            raise
+        except Exception as error:
+            current = await self.runs.get(run.id)
+            if current.status == "cancelling":
+                await self.runs.finish(run.id, current.generation, "cancelled")
+            elif current.status == "running":
+                reason = (
+                    error.message
+                    if isinstance(error, ServiceError)
+                    else (
+                        "The model request failed."
+                        if isinstance(error, ModelError)
+                        else "Graph execution failed."
+                    )
+                )
+                for phase in reversed(current.phases):
+                    if phase.status == "started":
+                        await self.journal.phase(
+                            run.id,
+                            current.generation,
+                            PhaseSummary(
+                                phase=phase.phase,
+                                iteration=phase.iteration,
+                                status="failed",
+                                reason=reason,
+                            ),
+                        )
+                        break
+                recovery = (
+                    isinstance(error, ServiceError)
+                    and error.details.get("recovery_required") is True
+                )
+                await self.runs.finish(
+                    run.id,
+                    current.generation,
+                    "recovery_required" if recovery else "failed",
+                    reason,
+                )
+        finally:
+            self.controls.pop(run.id, None)

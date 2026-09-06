@@ -2,7 +2,7 @@
 
 [返回文档总索引](../README.md) · [实施记录](progress.md)
 
-本页记录 I07b 已实现的配置读取与模型工厂。HTTP 发起对话、Provider 配置写入/发现/测试、fallback 和完整配置覆盖仍在实施，不应把本页示例视为全部 V1 已可使用。
+本页记录配置读取、模型工厂和已接入的后台对话。Provider 配置写入/发现/测试、fallback、工具及完整配置覆盖仍在实施。
 
 ## 模型选择
 
@@ -36,6 +36,35 @@ providers:
 
 名称、端点及能力仅为示例，须根据实际服务声明。配置 `enabled` 的授权语义遵循 D28；运行集成必须在每次实际请求前重判启用状态、授权目标和凭据可用性。缺省为停用。配置文件不存在默认模型字段时，可由启动参数 `AppSettings.default_model_ref` 或 `ZEEK_DEFAULT_MODEL` 提供；文件中的显式 null 清除该兜底选择。
 
+当前用户数据目录中的 Provider 可实际执行；项目配置可引用用户 Provider，但项目自身声明的 Provider 在显式激活资源接口交付前返回依赖诊断。项目文件中的 `enabled: true` 不能代替用户授权。每次请求仍重新检查 Provider 的启用状态、协议、目标及凭据；接受时冻结的模型不会因排队期间修改配置而被替换。
+
+## 发起后台对话
+
+在配置模型并启动服务后，可在 PowerShell 中执行：
+
+```powershell
+$base = 'http://127.0.0.1:8765/api/v1'
+$session = Invoke-RestMethod -Method Post -Uri "$base/sessions" `
+  -Headers @{ 'Idempotency-Key' = [guid]::NewGuid().ToString() } `
+  -ContentType 'application/json' `
+  -Body '{"workspace_id":null,"execution_mode":"trusted_local"}'
+$accepted = Invoke-RestMethod -Method Post -Uri "$base/sessions/$($session.id)/turns" `
+  -Headers @{ 'Idempotency-Key' = [guid]::NewGuid().ToString() } `
+  -ContentType 'application/json' `
+  -Body '{"input":{"content_blocks":[{"type":"text","text":"Explain what you can help with."}]}}'
+curl.exe -N "$base/events?run_id=$($accepted.run_id)"
+```
+
+接受响应为 202，后台工作由服务持有。重复相同幂等键及请求只返回原接受结果；断开 SSE 或创建请求的客户端不取消工作。可通过 Run 与 snapshot 读回完整状态。`cancel` 和 `inputs` 同时需要 `Idempotency-Key`、读取到的 `ETag` 作为 `If-Match`，以及请求中的目标 generation；精确字段见 [API 文档](../api/api-reference.md)。
+
+当前外层 StateGraph 负责上下文、阶段记录和 checkpoint，内层原生 create_agent 负责模型调用。工具尚未注册，因此意图、验证和修复按原因跳过；Plan 提供计划并等待显式切换，不能执行文件修改。图片的协议适配已存在，但服务 Artifact 解析器尚未接入，图片运行会明确报依赖缺失。
+
+`settings.limits` 的全局并发、事件保留和升级备份配置在启动时生效；目前修改这些服务参数后需要重启。每轮运行时长、工具超时等限制在接受时重新读取并冻结。默认模型请求并发 10、活动运行时长 3600 秒，时长达到上限时暂停并结束在途请求；恢复接口交付前可显式取消释放会话。V1 只展示 token/费用，未知值保留未知，不接受 token/费用硬预算字段。
+
+服务重启会领取持久的 queued 任务；中断的执行保持 `recovery_required`，不猜测它已经安全完成。模型模式与选择在下一轮生效，引导在当前模型完成后的安全边界进入新代次。模型输出、公开 reasoning、真实尝试和用量持久保存，checkpoint 与业务身份核对后才发布确认事件。
+
+主运行显式关闭 LangSmith 远程 tracing，宿主环境变量不会开启未经配置的遥测；公开执行记录仍保存到本机数据库。后续外部观测配置由对应模块接入。
+
 ## 原生协议与薄适配
 
 | 协议 | 原生组件 | 已验证行为 |
@@ -52,4 +81,4 @@ providers:
 
 ## 验证边界
 
-协议测试使用 HTTPX2 MockTransport 提供真实协议格式，再经过原生 SDK 和 LangChain 转换；没有向真实 Provider 发请求。它验证解析、认证、撤销及重试，不代表网络、供应商账户、限额或各平台已联调。图执行、并发与预算、消息持久投影及恢复在后续批次接入。
+协议测试使用 HTTPX2 MockTransport 提供真实协议格式，再经过原生 SDK、LangChain、StateGraph、SQLite Saver 和业务投影；没有向真实 Provider 发请求。已验证 HTTP 接受、断开后继续、排队/并发、引导、取消、时长暂停、关闭清理及重启队列。它们不代表供应商账户、真实网络、恢复全部中断现场或各平台已联调。

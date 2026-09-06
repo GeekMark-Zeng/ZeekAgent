@@ -4,6 +4,7 @@ import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
 
+import httpx2
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -24,33 +25,73 @@ from zeekagent.application.credentials import CredentialService
 from zeekagent.application.maintenance import retain_events
 from zeekagent.application.runs import RunService
 from zeekagent.config import AppSettings
+from zeekagent.configuration.runtime import RunConfigurationResolver, apply_startup_limits
 from zeekagent.domain.errors import ErrorCode, ErrorResponse, ServiceError
 from zeekagent.domain.models import Capabilities, Diagnostic, Health
+from zeekagent.integrations.models import ModelFactory
 from zeekagent.persistence.connections import Connections
 from zeekagent.persistence.event_log import EventLog
+from zeekagent.runtime.dispatcher import RunDispatcher
+from zeekagent.runtime.driver import RunDriver
 
 
-def create_app(settings: AppSettings | None = None) -> FastAPI:
+def create_app(
+    settings: AppSettings | None = None,
+    *,
+    start_executor: bool = True,
+    model_transport: httpx2.AsyncBaseTransport | None = None,
+) -> FastAPI:
     settings = settings or AppSettings.from_environment()
     connections = Connections(settings)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        await apply_startup_limits(settings)
         await connections.open()
         maintenance: asyncio.Task[None] | None = None
+        dispatcher: RunDispatcher | None = None
         try:
             assert connections.business is not None
             app.state.credentials = CredentialService(connections.business)
-            app.state.runs = RunService(connections.business, settings)
+            app.state.runs = RunService(
+                connections.business,
+                settings,
+                prepare_configuration=RunConfigurationResolver(
+                    connections.business, settings
+                ).prepare
+                if start_executor
+                else None,
+            )
             app.state.events = EventLog(connections.business, batch_size=settings.events.batch_size)
             maintenance = asyncio.create_task(retain_events(app.state.events, settings))
+            if start_executor:
+                driver = RunDriver(
+                    app.state.runs,
+                    connections,
+                    settings,
+                    app.state.credentials,
+                    factory_builder=lambda authorize: ModelFactory(
+                        app.state.credentials, authorize, transport=model_transport
+                    ),
+                )
+                dispatcher = RunDispatcher(
+                    app.state.runs, driver, max_workers=settings.limits.concurrent_model_requests
+                )
+                await dispatcher.start()
+            app.state.dispatcher = dispatcher
             yield
         finally:
-            if maintenance is not None:
-                maintenance.cancel()
-                with suppress(asyncio.CancelledError):
-                    await maintenance
-            await connections.close()
+            try:
+                if dispatcher is not None:
+                    await dispatcher.stop()
+            finally:
+                try:
+                    if maintenance is not None:
+                        maintenance.cancel()
+                        with suppress(asyncio.CancelledError):
+                            await maintenance
+                finally:
+                    await connections.close()
 
     app = FastAPI(
         title="ZeekAgent CoreService",

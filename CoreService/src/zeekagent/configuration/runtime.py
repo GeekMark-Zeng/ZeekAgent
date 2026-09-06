@@ -3,7 +3,7 @@
 from pydantic import BaseModel, JsonValue, ValidationError
 
 from zeekagent.config import AppSettings
-from zeekagent.configuration.files import document_digest
+from zeekagent.configuration.files import document_digest, load_document
 from zeekagent.configuration.model_selection import ModelResolver
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.models import Limits, MemorySettings, SearchSettings
@@ -21,6 +21,18 @@ def overlay(base: BaseModel, *patches: JsonValue) -> dict[str, JsonValue]:
             )
         value.update(patch)
     return value
+
+
+async def apply_startup_limits(settings: AppSettings) -> None:
+    document = await load_document(settings.data_dir, workspace=False)
+    try:
+        settings.limits = Limits.model_validate(
+            overlay(settings.limits, document.settings.get("limits", {}))
+        )
+    except ValidationError:
+        raise ServiceError(
+            ErrorCode.INVALID_REQUEST, "The service runtime limits are invalid.", 422
+        ) from None
 
 
 class RunConfigurationResolver:
