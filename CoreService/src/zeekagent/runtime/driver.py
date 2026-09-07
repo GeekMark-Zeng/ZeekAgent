@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from time import monotonic
 from typing import Any, Literal
 
+import httpx
 from langchain_core.exceptions import ModelError
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.stream.run_stream import AsyncGraphRunStream
@@ -75,10 +76,13 @@ class RunDriver:
         capacity: asyncio.Semaphore | None = None,
         memories: MemoryService | None = None,
         processes: ProcessService | None = None,
+        web_transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         self.runs = runs
         self.connections = connections
         self.settings = settings
+        self.credentials = credentials
+        self.web_transport = web_transport
         self.journal = ExecutionJournal(runs.database)
         self.inputs = RunInputService(runs.database)
         self.policy = ModelTargetPolicy(runs.database, settings)
@@ -211,7 +215,14 @@ class RunDriver:
                         and configuration.model_binding.profile.tool_calling
                     ):
                         file_tools = FileToolMiddleware(
-                            run, configuration, self.settings, observer, projection, self.processes
+                            run,
+                            configuration,
+                            self.settings,
+                            observer,
+                            projection,
+                            self.processes,
+                            self.credentials,
+                            self.web_transport,
                         )
                         await file_tools.prepare()
                         file_middleware.append(file_tools)

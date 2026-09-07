@@ -7,6 +7,7 @@ from pydantic import Field
 
 from zeekagent.application.approvals import ApprovalService
 from zeekagent.application.run_inputs import RunInputService
+from zeekagent.domain.approvals import GrantScope
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.models import StrictModel
 from zeekagent.domain.operations import Operation
@@ -19,8 +20,13 @@ class AskUserInput(StrictModel):
     )
 
 
-async def review_operation(service: ApprovalService, operation: Operation, high_risk: bool) -> None:
-    approval = await service.request(operation.id, high_risk=high_risk)
+async def review_operation(
+    service: ApprovalService,
+    operation: Operation,
+    high_risk: bool,
+    grant_scopes: tuple[GrantScope, ...] = (),
+) -> None:
+    approval = await service.request(operation.id, high_risk=high_risk, grant_scopes=grant_scopes)
     value = interrupt({"kind": "approval", "approval_id": approval.id})
     current = await service.get(approval.id)
     if current.status != "approved" or value != {"approval_id": current.id, "status": "approved"}:

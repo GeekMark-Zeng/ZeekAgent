@@ -72,6 +72,7 @@ class ArtifactService:
                 settings.exports.max_bytes,
                 settings.working_copies.max_file_bytes,
                 settings.processes.max_output_bytes,
+                settings.web.max_response_bytes,
             ),
         )
         self.paginator = Paginator(database)

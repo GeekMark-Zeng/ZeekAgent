@@ -7,6 +7,7 @@ from contextvars import ContextVar
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
+import httpx
 from langchain.agents.middleware import AgentMiddleware, AgentState, ModelRequest, ModelResponse
 from langchain.agents.middleware.types import ToolCallRequest
 from langchain_core.messages import ToolMessage
@@ -18,6 +19,7 @@ from sqlalchemy import select
 
 from zeekagent.application.approvals import ApprovalService
 from zeekagent.application.artifacts import ArtifactService
+from zeekagent.application.credentials import CredentialService
 from zeekagent.application.execution import require_running
 from zeekagent.application.file_mutations import FileMutationCall, FileMutationService
 from zeekagent.application.history import HistoryService
@@ -40,6 +42,7 @@ from zeekagent.domain.resources import ContentBlock
 from zeekagent.domain.runs import Run, RunConfiguration
 from zeekagent.domain.serialization import canonical_json, new_id
 from zeekagent.domain.tool_permissions import ToolPermissionSnapshot
+from zeekagent.domain.web_tools import ReadArtifactInput, WebFetchInput, WebSearchInput
 from zeekagent.domain.working_copies import WorkingCopy
 from zeekagent.integrations.content_search import ContentSearch
 from zeekagent.integrations.encoded_files import read_encoded_file
@@ -52,12 +55,14 @@ from zeekagent.persistence.file_snapshots import SnapshotContentStore
 from zeekagent.persistence.run_repository import run_record, run_row
 from zeekagent.persistence.working_copy_tables import working_copies
 from zeekagent.persistence.workspace_git import CaptureControl
+from zeekagent.runtime.artifact_tools import read_artifact
 from zeekagent.runtime.event_projection import GraphEventProjection
 from zeekagent.runtime.human_tools import AskUserInput, ask_user, review_operation
 from zeekagent.runtime.model_observer import ModelObserver
 from zeekagent.runtime.policy import SteeringBoundary
 from zeekagent.runtime.process_tools import process_tool
 from zeekagent.runtime.shell_tools import ShellTools
+from zeekagent.runtime.web_tools import WebTools
 from zeekagent.security.permissions import ActionFacts, HardLimit, PermissionPolicy
 
 READ_TOOLS = frozenset({"read_file", "list_directory", "search_files", "search_content"})
@@ -98,6 +103,8 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
         observer: ModelObserver,
         projection: GraphEventProjection,
         processes: ProcessService,
+        credentials: CredentialService,
+        web_transport: httpx.AsyncBaseTransport | None = None,
     ) -> None:
         self.run = run
         self.configuration = configuration
@@ -117,8 +124,51 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
         self.mutations: FileMutationService | None = None
         self.shell = ShellTools(processes, settings, run, configuration, observer.invocation_id)
         self.processes = processes
+        self.web = WebTools(
+            ArtifactService(self.journal.database, settings),
+            credentials,
+            settings,
+            run,
+            configuration,
+            observer.invocation_id,
+            web_transport,
+        )
 
     async def prepare(self) -> None:
+        if self.configuration.file_tool_version >= 8:
+            for name, description, web_schema in (
+                (
+                    "read_artifact",
+                    "Read UTF-8 text from an immutable artifact owned by this session. "
+                    "Use character offset and max_chars to read beyond a tool preview.",
+                    ReadArtifactInput,
+                ),
+                (
+                    "web_fetch",
+                    "Fetch one HTTP(S) page after target authorization. Redirect targets "
+                    "are authorized separately. Returns bounded text and a complete artifact. "
+                    "allow_private requests one-time approval for private network access.",
+                    WebFetchInput,
+                ),
+                (
+                    "web_search",
+                    "Search the web using configured Tavily or Brave credentials. "
+                    "Returns bounded results, provider usage, and a complete JSON artifact.",
+                    WebSearchInput,
+                ),
+            ):
+                if all(
+                    limit.allowed_tools is None or name in limit.allowed_tools
+                    for limit in self.frozen.limits("frozen")
+                ):
+                    self.tools.append(
+                        StructuredTool.from_function(
+                            coroutine=self.executor(name),
+                            name=name,
+                            description=description,
+                            args_schema=web_schema,
+                        )
+                    )
         if self.configuration.file_tool_version >= 6 and all(
             limit.allowed_tools is None or "ask_user" in limit.allowed_tools
             for limit in self.frozen.limits("frozen")
@@ -318,6 +368,15 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
 
     def executor(self, name: str) -> Callable[..., Awaitable[str]]:
         async def execute(**arguments: Any) -> str:
+            if name == "read_artifact":
+                return canonical_json(
+                    await read_artifact(self.web.artifacts, self.run.session_id, arguments)
+                )
+            if name in {"web_fetch", "web_search"}:
+                active = self.active_call.get()
+                assert active is not None
+                method = self.web.fetch if name == "web_fetch" else self.web.search_query
+                return canonical_json(await method(arguments, active))
             if name in {"get_process", "stop_process"}:
                 active = self.active_call.get()
                 assert active is not None
@@ -406,6 +465,13 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
         return execute
 
     async def authorize(self, name: str, arguments: dict[str, Any]) -> None:
+        if name in {"web_fetch", "web_search"}:
+            if name not in {tool.name for tool in self.tools}:
+                raise ServiceError(
+                    ErrorCode.PERMISSION_DENIED, "The web tool is not registered.", 403
+                )
+            await self.web.authorize(name)
+            return
         if name == "run_shell":
             if name not in {tool.name for tool in self.tools}:
                 raise ServiceError(
@@ -413,7 +479,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                 )
             await self.shell.authorize()
             return
-        if name in {"ask_user", "get_process", "stop_process"}:
+        if name in {"ask_user", "get_process", "stop_process", "read_artifact"}:
             user, workspace = await self.resolver.documents(self.configuration.workspace_id)
             live = tool_permissions(user, workspace)
             if name not in {tool.name for tool in self.tools} or any(
@@ -422,7 +488,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             ):
                 raise ServiceError(
                     ErrorCode.PERMISSION_DENIED,
-                    "The question tool is excluded by current permissions.",
+                    "The tool is excluded by current permissions.",
                     403,
                 )
             await self.check_generation()
@@ -613,7 +679,8 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                 receipt = state.operation.result if state.operation else None
                 artifact_id = (
                     (
-                        receipt.get("after_file_artifact_id")
+                        receipt.get("artifact_id")
+                        or receipt.get("after_file_artifact_id")
                         or receipt.get("before_file_artifact_id")
                     )
                     if isinstance(receipt, dict)

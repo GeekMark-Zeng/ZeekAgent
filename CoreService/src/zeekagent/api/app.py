@@ -77,6 +77,7 @@ def create_app(
     start_executor: bool = True,
     model_transport: httpx2.AsyncBaseTransport | None = None,
     gist_transport: httpx.AsyncBaseTransport | None = None,
+    web_transport: httpx.AsyncBaseTransport | None = None,
 ) -> FastAPI:
     settings = settings or AppSettings.from_environment()
     connections = Connections(settings)
@@ -215,6 +216,7 @@ def create_app(
                     capacity=capacity,
                     memories=app.state.memories,
                     processes=app.state.processes,
+                    web_transport=web_transport,
                     factory_builder=lambda authorize: ModelFactory(
                         app.state.credentials, authorize, transport=model_transport
                     ),

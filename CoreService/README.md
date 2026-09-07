@@ -16,7 +16,7 @@ uv run pytest tests/compatibility
 uv build
 ```
 
-`uv.lock` 固定完整依赖组合。需要 Brave 可选适配包时使用 `uv sync --locked --extra brave`。不安装 Deep Agents。
+`uv.lock` 固定完整依赖组合。Tavily 和 Brave 搜索都使用核心依赖；Brave 的受控异步适配无需额外安装 langchain-community，旧 `--extra brave` 安装参数保留兼容。不安装 Deep Agents。
 
 ## 启动服务
 

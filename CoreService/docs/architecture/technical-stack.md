@@ -59,6 +59,8 @@ CEL 是已比较但未选的路线。`cloud-custodian/cel-python` 与发行名�
 
 D34 已选 Tavily 的独立集成 `langchain-tavily.TavilySearch` 为默认，Brave 作为可配置替代。两者都有现成 LangChain 工具接入，不需要通过子 Agent MCP 访问，也不会突破 V1 子 Agent 禁止 MCP 的规则。[Tavily 集成](https://reference.langchain.com/python/langchain-tavily/tavily_search/TavilySearch)、[Brave 集成](https://reference.langchain.com/python/langchain-community/tools/brave_search/tool/BraveSearch)
 
+实施时 Tavily 复用上述原生工具及其 `api_wrapper` 扩展点，将传输替换为有界、可取消、逐目标授权的 HTTPX/HTTPCore。Brave 使用官方搜索 API 的薄异步适配以复用同一传输边界，无需为单个同步工具引入 langchain-community 依赖组；功能选择与 D34 一致。具体验证见[网络工具](../implementation/web-tools.md)。
+
 搜索 API key 独立于模型 key。服务记录搜索调用量与可得的计费信息，不硬编码套餐价格，也不承诺免费额度无凭据或无限可用。未配置任何搜索服务时，`web_search` 返回配置诊断，不编造搜索结果；`web_fetch` 是否可用仍按 URL 网络权限独立判断。[Tavily API credits](https://docs.tavily.com/documentation/api-credits)、[Brave Search API](https://brave.com/search/api/)
 
 ## 5. 凭据加密与 API 访问分离

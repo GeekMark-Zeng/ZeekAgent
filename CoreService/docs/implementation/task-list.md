@@ -71,6 +71,7 @@
   - [x] I10c 原生 search_content：已筛选文件上的 ripgrep JSON 搜索、正则/大小写选项、有界行预览、结果读回校验、超时/取消清理、明确的固定文本回退及旧 Run 能力冻结，见[内容搜索](content-search.md)。
   - [x] I10d read_file 的 Base64 字节分页与整个文件摘要校验、Build write_file 的显式文本/二进制编码、严格解码和字节限额；复用快照、原始产物和变更审核，新版本冻结保留旧 Run/Plan 写入契约，见[二进制读写](encoded-files.md)。
   - [x] I10e 原生 git_status/git_diff/git_log：会话 worktree 的状态、三种差异和本地历史；临时配置/索引、只读对象共享、禁用外部程序与联网、输出/超时清理、版本冻结与实时权限检查，见[Git 读取](git-reads.md)。Git 写入及网络工具继续实施。
+  - [x] I10f 原生 web_fetch/web_search/read_artifact：逐目标审批及精确 Grant/撤销、DNS 地址检查与固定连接、逐跳恢复、有界抓取、Tavily 原生工具/Brave 异步适配、独立搜索凭据及用量、完整产物和文本分页；见[网络工具](web-tools.md)。测试使用模拟远端，真实付费搜索联调及容器网络仍需验收。
 - [ ] I11 实现本机与 Linux 容器执行器、非交互 Shell 流、超时与进程树取消、后台进程身份/查询/停止及隔离依赖诊断。
   - [x] I11a 本机命令逐次审批、进程资源/流式产物、前后台执行、超时/取消与进程树收束；完整回归和后续定向修复通过，Windows 实际进程与三平台静态检查已验证，见[本机 Shell](processes.md)。Linux 容器和其他宿主运行验收继续实施。
 - [ ] I12 实现 Build/Plan、五类内置子 Agent、自定义 Agent 与 extends、强制 @提及、独立上下文、深度/并发约束、模型覆盖和按文件写冲突处理。

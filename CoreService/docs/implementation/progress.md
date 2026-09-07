@@ -530,3 +530,13 @@
 - 本阶段运行受影响的九个测试模块；上一阶段刚完成一次 793 项通过的完整回归，本阶段不重复全量，后续跨模块验收继续按批次执行。Ruff/格式及三平台 mypy（212 源文件）通过，wheel/源码包构建通过；没有增加 REST 操作数量。
 - I25 仍有历史重放、完整文件锚点、工作流/外部执行器及保留策略验收；任务清单勾选 I25c，并增加[执行恢复说明](execution-recovery.md)。
 - 提交标题：`fix(core): reconcile interrupted execution and isolate blocked continuations`。
+
+## 2026-09-08 · I10f 受控网络工具与全文产物
+
+- 上一提交：`98738c1`。版本 8 注册 web_fetch/web_search/read_artifact，保持旧 Run 冻结。无工作区 Plan 也能使用受控读取；没有扩大隔离模式的宿主文件/命令权限。
+- HTTPX/HTTPCore 复用公开自定义传输接口：检查解析地址、连接固定 IP、保留 TLS/SNI，派发前实时授权；禁用隐式重定向/代理/压缩与重试，限制响应大小和超时，取消释放连接。私网访问逐次高危确认，普通完整目标可保存/撤销精确 Grant。
+- 抓取每个重定向目标独立审批和记录收据；原生多次 interrupt 重放保留已完成审批次序，避免重新请求第一跳或错误消耗恢复值。完整文本/JSON 保存为不可变产物并由工具消息引用；分页读取校验会话所有权和全文摘要。
+- Tavily 复用实际原生工具及 api_wrapper；测试复现其 before-validator 将 SecretStr 字符化导致密钥被替换的问题，已改为在原生验证边界传入原字符串。Brave 复用受控异步传输直连官方固定 API，不再为该工具引入 langchain-community/NumPy 等可选依赖。锁定 141 个包，核心 wheel 仍不内嵌依赖。
+- 新传输/搜索测试 27 项通过，随后增加 DNS 后授权撤销场景 1 项通过；原生运行链 10 项通过。八个受影响模块回归 84 项通过，隔离模式工具目录预期因新只读工具更新后单项重跑通过；没有重复完整套件，上阶段已完成 793 项全量回归。
+- Ruff/格式及三平台 mypy（219 源文件）通过，wheel/源码包构建通过。本阶段没有新增 REST 操作，真实 Tavily/Brave 账号与容器网络未联调；I10/I11 其余内容仍在实施。
+- 提交标题：`feat(core): add reviewed web tools and complete output artifacts`。
