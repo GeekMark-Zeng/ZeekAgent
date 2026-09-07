@@ -68,10 +68,12 @@ class StableCapture:
         settings: WorkingCopySettings,
         control: CaptureControl,
         project_exclude: list[str] | None = None,
+        include_empty_directories: bool = False,
     ) -> None:
         self.store = store
         self.settings = settings
         self.control = control
+        self.include_empty_directories = include_empty_directories
         self.defaults = GitIgnoreSpec.from_lines(DEFAULT_EXCLUDE)
         self.excludes = GitIgnoreSpec.from_lines(settings.exclude + (project_exclude or []))
         self.includes = frozenset(settings.include)
@@ -104,7 +106,9 @@ class StableCapture:
                 self.unsupported(prefix)
             rules = list(inherited)
             ignore_file = directory / ".gitignore"
-            if repository.candidates is None and ignore_file.exists():
+            if (
+                repository.candidates is None or self.include_empty_directories
+            ) and ignore_file.exists():
                 if ignore_file.is_symlink() or ignore_file.is_junction():
                     self.unsupported(prefix + ".gitignore")
                 with ignore_file.open("rb") as source:
@@ -141,7 +145,15 @@ class StableCapture:
                         continue
                     if is_directory and repository.candidates is not None:
                         if path not in candidate_dirs:
-                            continue
+                            if not self.include_empty_directories:
+                                continue
+                            ignored = None
+                            for base, spec in rules:
+                                decision = spec.check_file(path[len(base) :] + "/")
+                                if decision.include is not None:
+                                    ignored = decision.include
+                            if ignored:
+                                continue
                     target = Path(entry.path)
                     if entry.is_symlink() or target.is_junction():
                         self.unsupported(path)

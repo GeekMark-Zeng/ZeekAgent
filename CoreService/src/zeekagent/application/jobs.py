@@ -22,6 +22,7 @@ from zeekagent.domain.jobs import (
 from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.serialization import new_id, utc_now
 from zeekagent.persistence.approval_repository import supersede_approvals
+from zeekagent.persistence.change_repository import sync_change_job
 from zeekagent.persistence.job_tables import jobs
 from zeekagent.persistence.operation_tables import operations
 from zeekagent.persistence.run_tables import runs
@@ -53,6 +54,7 @@ async def job_row(transaction: Transaction, job_id: str) -> RowMapping:
 
 async def job_event(transaction: Transaction, job: Job) -> None:
     session_id = await sync_copy_job(transaction, job)
+    session_id = await sync_change_job(transaction, job) or session_id
     await transaction.append_event(
         EventDraft(
             type="job.status",

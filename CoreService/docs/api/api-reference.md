@@ -2,10 +2,10 @@
 
 [返回文档总索引](../README.md)
 
-> 接口规范版本：1.0.0-rc.12；日期：2026-09-06。状态：完整设计规范；实际已实现范围见实施记录，运行时另行导出 OpenAPI。
+> 接口规范版本：1.0.0-rc.13；日期：2026-09-06。状态：完整设计规范；实际已实现范围见实施记录，运行时另行导出 OpenAPI。
 > 本文依据已确认的 D01–D68 和运行/存储契约展开；不代表业务实现或端到端验收已完成。
 
-本规范定义 **145 个操作、108 个路径、280 个数据模型**。OpenAPI 采用 3.1.0，以便使用 JSON Schema 2020-12 的联合类型和条件约束，并兼顾工具兼容性。
+本规范定义 **146 个操作、109 个路径、284 个数据模型**。OpenAPI 采用 3.1.0，以便使用 JSON Schema 2020-12 的联合类型和条件约束，并兼顾工具兼容性。
 
 - [OpenAPI 主入口](openapi/openapi.yaml)：可维护的 YAML，引用按模块拆分的路径与模型。
 - [OpenAPI 单文件](openapi/openapi.json)：所有规范引用已内聚，可直接导入支持 OpenAPI 3.1 的工具。
@@ -2092,6 +2092,7 @@ Records revocation and retains audit history. Revocation affects future tool dis
 | `GET` | `/changesets/{changeset_id}/files` | [listChangeFiles](#listchangefiles) |
 | `POST` | `/changesets/{changeset_id}/decisions` | [decideChanges](#decidechanges) |
 | `POST` | `/changesets/{changeset_id}/apply` | [applyChanges](#applychanges) |
+| `POST` | `/changesets/{changeset_id}/abandon` | [abandonChangeApply](#abandonchangeapply) |
 | `POST` | `/workspaces/{workspace_id}/git-operations` | [createGitOperation](#creategitoperation) |
 
 ### `getWorkingCopy`
@@ -2155,7 +2156,7 @@ List working-copy change sets.
 
 `POST /api/v1/working-copies/{copy_id}/changesets` — Freeze a reviewable change set
 
-Freeze a reviewable change set. If-Match must match the resource version; expected_version in the body must agree unless this is an approval request_version check, which is independent. The version target is the resource named by this operation, not automatically the parent session. Idempotency-Key is required. Same key and different semantic input returns 409.
+创建空闲副本的持久采集 Job，预留期间阻止新 Run；完成后 JobResult 返回 changeset_id。默认使用累计基线，refresh_target_base=true 显式读取原目录当前状态作为新基线，不能同时传 base_snapshot_id。刷新不修改项目文件。 If-Match must match the resource version; expected_version in the body must agree unless this is an approval request_version check, which is independent. The version target is the resource named by this operation, not automatically the parent session. Idempotency-Key is required. Same key and different semantic input returns 409.
 
 **参数**
 
@@ -2175,7 +2176,7 @@ Freeze a reviewable change set. If-Match must match the resource version; expect
 
 | 状态码 | 数据模型 | 响应头 |
 |---|---|---|
-| 201 | `application/json` [ChangeSet](api-models.md#changeset) | `X-Request-ID`, `Location`, `ETag` |
+| 202 | `application/json` [JobAccepted](api-models.md#jobaccepted) | `X-Request-ID`, `Location` |
 | 400 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID` |
 | 403 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID` |
 | 404 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID` |
@@ -2290,7 +2291,7 @@ Accept or reject selected files. If-Match must match the resource version; expec
 
 `POST /api/v1/changesets/{changeset_id}/apply` — Apply accepted changes to the original directory
 
-Checks exact proposal and expected target hashes immediately before each controlled write. Only accepted files are eligible; rename is one unit. Per-file apply logs expose partial outcomes and conflicts. No automatic commit or push occurs. If-Match must match the resource version; expected_version in the body must agree unless this is an approval request_version check, which is independent. The version target is the resource named by this operation, not automatically the parent session. Idempotency-Key is required. Same key and different semantic input returns 409.
+校验冻结提案和完整 expected_target_states。该对象按相对路径索引；rename 同时声明旧路径状态与新路径 null。整批预检发现冲突时零写入，中途冲突停止余项；只有成功路径推进累计基线。 Only accepted files are eligible; rename is one unit. Per-file apply logs expose partial outcomes and conflicts. No automatic commit or push occurs. If-Match must match the resource version; expected_version in the body must agree unless this is an approval request_version check, which is independent. The version target is the resource named by this operation, not automatically the parent session. Idempotency-Key is required. Same key and different semantic input returns 409.
 
 **参数**
 
@@ -2303,7 +2304,7 @@ Checks exact proposal and expected target hashes immediately before each control
 **请求正文**：`application/json` → [ChangeSetApply](api-models.md#changesetapply)
 
 ```json
-{"expected_version":1,"changeset_digest":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","selection":{"all":true},"expected_target_hashes":{}}
+{"expected_version":1,"changeset_digest":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","selection":{"all":true},"expected_target_states":{}}
 ```
 
 **响应**
@@ -4973,3 +4974,13 @@ Read background job status and result.
 D54–D58：导出/分享冻结接受时历史；附件选项返回 ZIP，Gist 只带选中 UTF-8 文本且明确排除二进制。预览默认 30 分钟、一份预览一个发布任务；接受后的排队到期不阻止执行。发布未知结果先通过 Operation resolutions 核对，再显式 resume；成功结果复用，仅确认未执行者可重发。详见[导出、分享与恢复](../implementation/exports.md)。
 
 D59–D62：自动记忆检索在每次模型调用前更新，用户/当前项目共享 Top-K；retrieval_enabled 与自动提取独立，max_injected_tokens 默认 2048。预算按完整记忆块估算，超限整条跳过；检索故障自动路径诊断降级、显式读取仍返回错误。Context 返回实际调用的来源版本和摘要，估算与提供方用量分开，历史记录不随记忆删除重写。详见[实现边界](../implementation/context-memory.md)。
+
+### `abandonChangeApply`
+
+`POST /api/v1/changesets/{changeset_id}/abandon`
+
+先核对中断 apply 的全部 unknown/running Operation，再显式放弃剩余文件。接口取消旧 Job 并返回 202 JobAccepted，后台只结算已成功项、推进相应基线并释放工作区，不派发剩余文件。
+
+请求使用 [ChangeSetAbandon](api-models.md#changesetabandon)，If-Match 和 expected_version 必须匹配 ChangeSet 当前版本，changeset_digest 绑定提案，Idempotency-Key 必填。存在未知结果、仍在运行或没有匹配的中断任务返回 409；版本冲突 412；其他错误沿用标准 ErrorResponse。
+
+具体提案、前后内容、结构依赖、冲突、恢复及放弃流程见[审核实施说明](../implementation/changesets.md)。

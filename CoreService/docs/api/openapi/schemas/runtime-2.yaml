@@ -141,6 +141,7 @@ Job:
       - model_discovery
       - workflow_conversion
       - working_copy
+      - changeset
     status:
       $ref: ../openapi.yaml#/components/schemas/JobStatus
     run_id:
@@ -357,6 +358,18 @@ Job:
         result:
           anyOf:
           - $ref: ../openapi.yaml#/components/schemas/WorkingCopyJobResult
+          - type: 'null'
+  - if:
+      properties:
+        kind:
+          const: changeset
+      required:
+      - kind
+    then:
+      properties:
+        result:
+          anyOf:
+          - $ref: ../openapi.yaml#/components/schemas/ChangeSetJobResult
           - type: 'null'
 Artifact:
   type: object

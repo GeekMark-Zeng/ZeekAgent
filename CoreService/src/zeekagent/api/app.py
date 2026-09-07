@@ -14,6 +14,7 @@ from starlette.exceptions import HTTPException
 from zeekagent import __version__
 from zeekagent.api.approvals import router as approvals_router
 from zeekagent.api.artifacts import router as artifacts_router
+from zeekagent.api.changesets import router as changesets_router
 from zeekagent.api.contexts import router as contexts_router
 from zeekagent.api.conversations import router as conversations_router
 from zeekagent.api.credentials import router as credentials_router
@@ -34,6 +35,8 @@ from zeekagent.api.workflow_conversion import router as workflow_conversion_rout
 from zeekagent.api.working_copies import router as working_copies_router
 from zeekagent.application.approvals import ApprovalService
 from zeekagent.application.artifacts import ArtifactService
+from zeekagent.application.change_apply import ChangeApplyService
+from zeekagent.application.changesets import ChangeSetService
 from zeekagent.application.credentials import CredentialService
 from zeekagent.application.embedding_tests import EmbeddingTests
 from zeekagent.application.exports import ExportService
@@ -103,6 +106,12 @@ def create_app(
             )
             app.state.operations = OperationService(connections.business, app.state.artifacts)
             await app.state.operations.recover()
+            app.state.changesets = ChangeSetService(
+                connections.business, app.state.working_copies, app.state.jobs
+            )
+            app.state.change_apply = ChangeApplyService(
+                connections.business, app.state.working_copies, app.state.jobs, app.state.operations
+            )
             app.state.share_previews = SharePreviewService(
                 connections.business, app.state.jobs, app.state.artifacts, settings.exports
             )
@@ -176,6 +185,14 @@ def create_app(
                             app.state.working_copies.execute,
                             settings.working_copies.prepare_timeout_seconds,
                         ),
+                        "changeset": JobHandler(
+                            app.state.changesets.execute,
+                            settings.working_copies.prepare_timeout_seconds,
+                        ),
+                        "apply": JobHandler(
+                            app.state.change_apply.execute,
+                            settings.working_copies.prepare_timeout_seconds,
+                        ),
                     },
                 )
                 await job_dispatcher.start()
@@ -245,6 +262,7 @@ def create_app(
     app.include_router(contexts_router)
     app.include_router(workflow_conversion_router)
     app.include_router(working_copies_router)
+    app.include_router(changesets_router)
 
     @app.exception_handler(ServiceError)
     async def service_error(request: Request, exc: ServiceError) -> JSONResponse:

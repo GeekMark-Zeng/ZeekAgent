@@ -11,7 +11,9 @@ from zeekagent.domain.providers import DiscoveredModel
 from zeekagent.domain.resources import NonemptyString, Resource
 from zeekagent.domain.runs import NonnegativeInt, Usage
 
-JobKind = Literal["provider_test", "model_discovery", "export", "share", "working_copy"]
+JobKind = Literal[
+    "provider_test", "model_discovery", "export", "share", "working_copy", "changeset", "apply"
+]
 JobStatus = Literal[
     "queued", "running", "waiting_approval", "succeeded", "failed", "cancelled", "recovery_required"
 ]
@@ -66,12 +68,32 @@ class WorkingCopyJobResult(StrictModel):
     root_path: NonemptyString
 
 
+class ChangeSetJobResult(StrictModel):
+    kind: Literal["changeset"] = "changeset"
+    changeset_id: NonemptyString
+
+
+class ApplyFileResult(StrictModel):
+    file_id: NonemptyString
+    status: Literal["applied", "conflict", "unknown", "not_applied"]
+    observed_hash: str | None = None
+
+
+class ApplyJobResult(StrictModel):
+    kind: Literal["apply"] = "apply"
+    changeset_id: NonemptyString
+    status: Literal["applied", "partially_applied", "conflict"]
+    files: list[ApplyFileResult]
+
+
 JobResult = Annotated[
     ProviderTestJobResult
     | ModelDiscoveryJobResult
     | ExportJobResult
     | ShareJobResult
-    | WorkingCopyJobResult,
+    | WorkingCopyJobResult
+    | ChangeSetJobResult
+    | ApplyJobResult,
     Field(discriminator="kind"),
 ]
 

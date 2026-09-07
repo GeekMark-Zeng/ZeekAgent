@@ -13,6 +13,7 @@ working_copies = Table(
     Column("session_id", String, ForeignKey("zeek_sessions.id"), nullable=False, unique=True),
     Column("job_id", String, ForeignKey("zeek_jobs.id"), nullable=False, unique=True),
     Column("status", String, nullable=False),
+    Column("capture_job_id", String),
     Column("snapshot_json", JSON, nullable=False),
 )
 

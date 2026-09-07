@@ -510,6 +510,16 @@ WorkingCopy:
       type: array
       items:
         $ref: ../openapi.yaml#/components/schemas/Diagnostic
+    capture_job_id:
+      anyOf:
+      - type: string
+      - type: 'null'
+      default: null
+    initial_snapshot_id:
+      anyOf:
+      - type: string
+      - type: 'null'
+      default: null
   required:
   - id
   - version
@@ -526,80 +536,144 @@ WorkingCopy:
   - diagnostics
   additionalProperties: true
 ChangeFile:
-  type: object
+  additionalProperties: false
   properties:
     id:
-      $ref: ../openapi.yaml#/components/schemas/Id
+      minLength: 1
+      title: Id
+      type: string
     path:
+      title: Path
       type: string
     old_path:
       anyOf:
       - type: string
       - type: 'null'
+      default: null
+      title: Old Path
     kind:
-      type: string
       enum:
       - add
       - modify
       - delete
       - rename
       - binary
+      title: Kind
+      type: string
     before_hash:
       anyOf:
-      - $ref: ../openapi.yaml#/components/schemas/Digest
+      - pattern: ^sha256:[a-f0-9]{64}$
+        type: string
       - type: 'null'
+      title: Before Hash
     after_hash:
       anyOf:
-      - $ref: ../openapi.yaml#/components/schemas/Digest
+      - pattern: ^sha256:[a-f0-9]{64}$
+        type: string
       - type: 'null'
+      title: After Hash
     binary:
+      default: false
+      title: Binary
       type: boolean
     decision:
-      type: string
+      default: pending
       enum:
       - pending
       - accepted
       - rejected
+      title: Decision
+      type: string
+    before_state:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/FileState
+      - type: 'null'
+    after_state:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/FileState
+      - type: 'null'
+    dependency_file_ids:
+      items:
+        type: string
+      title: Dependency File Ids
+      type: array
     diff_artifact_id:
       anyOf:
-      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: string
       - type: 'null'
+      default: null
+      title: Diff Artifact Id
+    before_artifact_id:
+      anyOf:
+      - type: string
+      - type: 'null'
+      default: null
+      title: Before Artifact Id
+    after_artifact_id:
+      anyOf:
+      - type: string
+      - type: 'null'
+      default: null
+      title: After Artifact Id
+    diff_omitted_reason:
+      anyOf:
+      - enum:
+        - binary
+        - size_limit
+        - line_limit
+        - metadata_only
+        type: string
+      - type: 'null'
+      default: null
+      title: Diff Omitted Reason
+    applied:
+      default: false
+      title: Applied
+      type: boolean
   required:
   - id
   - path
-  - old_path
   - kind
   - before_hash
   - after_hash
-  - binary
-  - decision
-  additionalProperties: true
-ChangeSet:
+  - before_state
+  - after_state
+  title: ChangeFile
   type: object
+ChangeSet:
+  additionalProperties: false
   properties:
     id:
-      type: string
-      description: Opaque resource identifier.
       minLength: 1
+      title: Id
+      type: string
     version:
-      type: integer
+      default: 1
       minimum: 1
+      title: Version
+      type: integer
     created_at:
-      type: string
       format: date-time
+      title: Created At
+      type: string
     updated_at:
-      type: string
       format: date-time
-    working_copy_id:
-      $ref: ../openapi.yaml#/components/schemas/Id
-    base_snapshot_id:
-      $ref: ../openapi.yaml#/components/schemas/Id
-    proposal_snapshot_id:
-      $ref: ../openapi.yaml#/components/schemas/Id
-    digest:
-      $ref: ../openapi.yaml#/components/schemas/Digest
-    status:
+      title: Updated At
       type: string
+    working_copy_id:
+      title: Working Copy Id
+      type: string
+    base_snapshot_id:
+      title: Base Snapshot Id
+      type: string
+    proposal_snapshot_id:
+      title: Proposal Snapshot Id
+      type: string
+    digest:
+      pattern: ^sha256:[a-f0-9]{64}$
+      title: Digest
+      type: string
+    status:
       enum:
       - ready
       - reviewed
@@ -609,12 +683,20 @@ ChangeSet:
       - conflict
       - rejected
       - recovery_required
+      title: Status
+      type: string
     file_count:
-      type: integer
       minimum: 0
+      title: File Count
+      type: integer
+    active_job_id:
+      anyOf:
+      - type: string
+      - type: 'null'
+      default: null
+      title: Active Job Id
   required:
   - id
-  - version
   - created_at
   - updated_at
   - working_copy_id
@@ -623,26 +705,42 @@ ChangeSet:
   - digest
   - status
   - file_count
-  additionalProperties: true
-ChangeSetCreate:
+  title: ChangeSet
   type: object
+ChangeSetCreate:
+  additionalProperties: false
   properties:
     base_snapshot_id:
-      $ref: ../openapi.yaml#/components/schemas/Id
-  additionalProperties: false
-ChangeSetDecision:
+      anyOf:
+      - type: string
+      - type: 'null'
+      default: null
+      title: Base Snapshot Id
+    refresh_target_base:
+      default: false
+      title: Refresh Target Base
+      type: boolean
+  title: ChangeSetCreate
   type: object
+  description: Default to the current rolling baseline. refresh_target_base explicitly captures the original
+    directory as a new baseline without writing project files; it cannot be combined with base_snapshot_id.
+ChangeSetDecision:
+  additionalProperties: false
   properties:
     expected_version:
-      type: integer
       minimum: 1
+      title: Expected Version
+      type: integer
     changeset_digest:
-      $ref: ../openapi.yaml#/components/schemas/Digest
-    decision:
+      pattern: ^sha256:[a-f0-9]{64}$
+      title: Changeset Digest
       type: string
+    decision:
       enum:
       - accept
       - reject
+      title: Decision
+      type: string
     selection:
       $ref: ../openapi.yaml#/components/schemas/FileSelection
   required:
@@ -650,30 +748,35 @@ ChangeSetDecision:
   - changeset_digest
   - decision
   - selection
-  additionalProperties: false
-ChangeSetApply:
+  title: ChangeSetDecision
   type: object
+ChangeSetApply:
+  additionalProperties: false
   properties:
     expected_version:
-      type: integer
       minimum: 1
+      title: Expected Version
+      type: integer
     changeset_digest:
-      $ref: ../openapi.yaml#/components/schemas/Digest
+      pattern: ^sha256:[a-f0-9]{64}$
+      title: Changeset Digest
+      type: string
     selection:
       $ref: ../openapi.yaml#/components/schemas/FileSelection
-    expected_target_hashes:
-      type: object
+    expected_target_states:
       additionalProperties:
         anyOf:
-        - $ref: ../openapi.yaml#/components/schemas/Digest
+        - $ref: ../openapi.yaml#/components/schemas/FileState
         - type: 'null'
-      description: Expected original content by file ID. Null means absent.
+      title: Expected Target States
+      type: object
   required:
   - expected_version
   - changeset_digest
   - selection
-  - expected_target_hashes
-  additionalProperties: false
+  - expected_target_states
+  title: ChangeSetApply
+  type: object
 GitOperationCreate:
   type: object
   properties:
@@ -835,3 +938,79 @@ ChangeFilePage:
   - next_cursor
   - snapshot_cursor
   additionalProperties: true
+FileState:
+  additionalProperties: false
+  properties:
+    kind:
+      enum:
+      - file
+      - directory
+      title: Kind
+      type: string
+    digest:
+      anyOf:
+      - pattern: ^sha256:[a-f0-9]{64}$
+        type: string
+      - type: 'null'
+      default: null
+      title: Digest
+    byte_length:
+      anyOf:
+      - minimum: 0
+        type: integer
+      - type: 'null'
+      default: null
+      title: Byte Length
+    executable:
+      anyOf:
+      - type: boolean
+      - type: 'null'
+      default: null
+      title: Executable
+  required:
+  - kind
+  title: FileState
+  type: object
+  allOf:
+  - if:
+      properties:
+        kind:
+          const: file
+      required:
+      - kind
+    then:
+      required:
+      - digest
+      - byte_length
+      - executable
+      properties:
+        digest:
+          type: string
+        byte_length:
+          type: integer
+        executable:
+          type: boolean
+    else:
+      properties:
+        digest:
+          type: 'null'
+        byte_length:
+          type: 'null'
+        executable:
+          type: 'null'
+ChangeSetAbandon:
+  additionalProperties: false
+  properties:
+    expected_version:
+      minimum: 1
+      title: Expected Version
+      type: integer
+    changeset_digest:
+      pattern: ^sha256:[a-f0-9]{64}$
+      title: Changeset Digest
+      type: string
+  required:
+  - expected_version
+  - changeset_digest
+  title: ChangeSetAbandon
+  type: object

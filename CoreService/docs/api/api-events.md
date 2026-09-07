@@ -121,3 +121,8 @@ reasoning 只包含 Provider 实际公开的内容；没有该能力时事件缺
 
 客户端应保留游标并跳过可忽略的新事件类型，不能因不认识展示性扩展就重复执行操作。影响业务的未知状态应重新读取资源并提示升级客户端。当前支持的全部事件形状以 `ServerEvent` 联合模型为准。
 
+
+
+## rc.13 变更审核事件补充
+
+changeset.changed 可由无 Run 的会话审核或后台 Job 产生，run_id 与 generation 允许 null；session_id 仍标明所属会话。payload 保留 changeset_id/version/digest/status，并可带 working_copy_id/file_count。按版本读回提案和文件分页，不能将旧事件中的审核状态套用到新提案。job.status 同步报告采集、合入和显式放弃后的结算任务。

@@ -324,3 +324,16 @@ Context 在原生模型输入边界按 attempt 捕获，session/invocation 查�
 GET WorkingCopy 返回当前 ETag；准备 Job 的后续 job.status 事件关联 session_id。failed 保留会话和诊断，通过 GET Job 后带当前版本 POST Job resume 显式继续。重启时安全准备任务重新排队：已落库的基线继续复用；尚未落库才重新采集。成功 JobResult 为 working_copy，带 working_copy_id、snapshot_id 和实际 root_path。
 
 具体 Git/非 Git 支持、排除与额度规则见 D63–D68 和[工作副本实施](../implementation/file-snapshots.md)。本批未增加新的审核/apply 能力。
+
+
+## D69–D74 审核与应用补充（2026-09-07）
+
+createChangeSet 由同步 201 改为异步 202 JobAccepted，If-Match 校验 WorkingCopy。采集预留与 Job 接受在同一事务中，完成后 changeset JobResult 返回 changeset_id。GET ChangeSet 与文件分页读取冻结提案，decisions 只更新当前提案的审核状态，不修改任何文件。
+
+ChangeFile 增加 before_state/after_state、依赖项、完整内容 Artifact、预览省略原因与 applied 标记。FileState 区分普通文件与目录，文件状态包含 digest、byte_length、executable；null 表示路径不存在。Apply 的 expected_target_states 按相对路径校验完整前置状态，替代旧的 expected_target_hashes，rename 的两端都必须提供。
+
+apply 仅处理已接受、未应用且依赖齐全的项。先预检全部选择，已有冲突零写入；执行中发生冲突则停止剩余项，成功项推进累计基线。初始基线受保护，旧提案若相关路径基线已变化不能覆盖新结果。默认无文本自动合并或 force 覆盖。显式 refresh_target_base 用于读取原目录当前状态并重新审核，不修改项目文件。
+
+POST /changesets/{id}/abandon 是新增的补齐接口：只有中断的合入 Job 且全部 Operation 已核对，才取消旧 Job 并创建只结算成功项的后台任务。仍有 unknown/running 或 Job 正在运行则拒绝；不能通过放弃绕过未知效果。原 Job resume 继续复用相同身份和冻结动作。
+
+changeset.changed 可以来自无 Run 的会话/Job，因此 run_id 和 generation 可空；job.status 与 changeset.changed 都用于通知读回最新版本。规范 rc.13 为 146 操作/109 路径/284 模型；完整实现与平台边界见[审核实施说明](../implementation/changesets.md)。

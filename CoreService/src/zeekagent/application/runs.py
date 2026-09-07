@@ -323,6 +323,7 @@ class RunService:
                 .where(
                     working_copies.c.id == history.sessions.c.working_copy_id,
                     working_copies.c.status == "ready",
+                    working_copies.c.capture_job_id.is_(None),
                 )
                 .exists()
             )

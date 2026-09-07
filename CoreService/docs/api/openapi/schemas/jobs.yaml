@@ -125,46 +125,36 @@ GitJobResult:
   - branch
   additionalProperties: true
 ApplyJobResult:
-  type: object
+  additionalProperties: false
   properties:
     kind:
       const: apply
-    changeset_id:
-      $ref: ../openapi.yaml#/components/schemas/Id
-    status:
+      default: apply
+      title: Kind
       type: string
+    changeset_id:
+      minLength: 1
+      title: Changeset Id
+      type: string
+    status:
       enum:
       - applied
       - partially_applied
       - conflict
+      title: Status
+      type: string
     files:
-      type: array
       items:
-        type: object
-        properties:
-          file_id:
-            $ref: ../openapi.yaml#/components/schemas/Id
-          status:
-            type: string
-            enum:
-            - applied
-            - conflict
-            - unknown
-          observed_hash:
-            anyOf:
-            - $ref: ../openapi.yaml#/components/schemas/Digest
-            - type: 'null'
-        required:
-        - file_id
-        - status
-        - observed_hash
-        additionalProperties: true
+        $ref: ../openapi.yaml#/components/schemas/ApplyFileResult
+      title: Files
+      type: array
   required:
-  - kind
   - changeset_id
   - status
   - files
-  additionalProperties: true
+  - kind
+  title: ApplyJobResult
+  type: object
 MemoryExtractionJobResult:
   type: object
   properties:
@@ -272,6 +262,7 @@ JobResult:
   - $ref: ../openapi.yaml#/components/schemas/ModelDiscoveryJobResult
   - $ref: ../openapi.yaml#/components/schemas/WorkflowConversionJobResult
   - $ref: ../openapi.yaml#/components/schemas/WorkingCopyJobResult
+  - $ref: ../openapi.yaml#/components/schemas/ChangeSetJobResult
   discriminator:
     propertyName: kind
     mapping:
@@ -289,6 +280,7 @@ JobResult:
       model_discovery: ../openapi.yaml#/components/schemas/ModelDiscoveryJobResult
       workflow_conversion: ../openapi.yaml#/components/schemas/WorkflowConversionJobResult
       working_copy: ../openapi.yaml#/components/schemas/WorkingCopyJobResult
+      changeset: ../openapi.yaml#/components/schemas/ChangeSetJobResult
 JobResume:
   type: object
   properties:
@@ -323,4 +315,47 @@ WorkingCopyJobResult:
   - snapshot_id
   - root_path
   title: WorkingCopyJobResult
+  type: object
+ApplyFileResult:
+  additionalProperties: false
+  properties:
+    file_id:
+      minLength: 1
+      title: File Id
+      type: string
+    status:
+      enum:
+      - applied
+      - conflict
+      - unknown
+      - not_applied
+      title: Status
+      type: string
+    observed_hash:
+      anyOf:
+      - type: string
+      - type: 'null'
+      default: null
+      title: Observed Hash
+  required:
+  - file_id
+  - status
+  title: ApplyFileResult
+  type: object
+ChangeSetJobResult:
+  additionalProperties: false
+  properties:
+    kind:
+      const: changeset
+      default: changeset
+      title: Kind
+      type: string
+    changeset_id:
+      minLength: 1
+      title: Changeset Id
+      type: string
+  required:
+  - changeset_id
+  - kind
+  title: ChangeSetJobResult
   type: object

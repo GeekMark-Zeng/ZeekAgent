@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ZeekAgent CoreService API
-  version: 1.0.0-rc.12
+  version: 1.0.0-rc.13
   description: Design contract for the local single-user ZeekAgent core service. The running service exports
     its implemented subset separately at /openapi.json. Client authentication is not used; loopback, Host
     and browser Origin restrictions still apply. Python/JS workflow code nodes, PTY, master-password unlock,
@@ -280,6 +280,8 @@ paths:
     $ref: ./paths/jobs.yaml#/~1api~1v1~1jobs~1{job_id}~1operations
   /api/v1/jobs/{job_id}/resume:
     $ref: ./paths/jobs.yaml#/~1api~1v1~1jobs~1{job_id}~1resume
+  /api/v1/changesets/{changeset_id}/abandon:
+    $ref: ./paths/changes.yaml#/~1api~1v1~1changesets~1{changeset_id}~1abandon
 components:
   schemas:
     Id:
@@ -842,6 +844,14 @@ components:
       $ref: ./schemas/runtime-1.yaml#/WorkingCopySettings
     WorkingCopyJobResult:
       $ref: ./schemas/jobs.yaml#/WorkingCopyJobResult
+    FileState:
+      $ref: ./schemas/execution.yaml#/FileState
+    ChangeSetAbandon:
+      $ref: ./schemas/execution.yaml#/ChangeSetAbandon
+    ChangeSetJobResult:
+      $ref: ./schemas/jobs.yaml#/ChangeSetJobResult
+    ApplyFileResult:
+      $ref: ./schemas/jobs.yaml#/ApplyFileResult
   parameters:
     IfMatch:
       name: If-Match

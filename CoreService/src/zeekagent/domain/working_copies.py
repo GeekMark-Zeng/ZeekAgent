@@ -16,6 +16,8 @@ class WorkingCopySettings(StrictModel):
     max_total_bytes: PositiveInt = 2 * 1024 * 1024 * 1024
     prepare_timeout_seconds: PositiveInt = 300
     capture_attempts: PositiveInt = 3
+    max_diff_bytes: PositiveInt = 1024 * 1024
+    max_diff_lines: PositiveInt = 10000
     exclude: list[str] = Field(default_factory=list)
     include: list[str] = Field(default_factory=list)
 
@@ -46,4 +48,6 @@ class WorkingCopy(Resource):
     status: Literal["preparing", "ready", "failed", "unavailable"] = "preparing"
     job_id: str
     captured_at: datetime | None = None
+    capture_job_id: str | None = None
+    initial_snapshot_id: str | None = None
     diagnostics: list[Diagnostic] = Field(default_factory=list)

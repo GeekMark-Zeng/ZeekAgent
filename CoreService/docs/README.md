@@ -2,7 +2,7 @@
 
 本目录包含 ZeekAgent 核心服务的需求、架构设计、API 规范与框架能力核验记录，不包含 UI 客户端。
 
-用户已于 2026-09-06 明确授权开始服务实现。D01–D68 及配套契约作为实现基线，进度见 [实现任务清单](implementation/task-list.md) 和 [实施记录](implementation/progress.md)。附件交付边界见[附件与图片输入](implementation/artifacts.md)。现有 OpenAPI 仍为完整设计规范，实际已实现范围以实施记录为准。
+用户已于 2026-09-06 明确授权开始服务实现。D01–D74 及配套契约作为实现基线，进度见 [实现任务清单](implementation/task-list.md) 和 [实施记录](implementation/progress.md)。附件交付边界见[附件与图片输入](implementation/artifacts.md)。现有 OpenAPI 仍为完整设计规范，实际已实现范围以实施记录为准。
 
 ## 1. 快速入口与阅读顺序
 
@@ -43,6 +43,7 @@ CoreService/docs/
 | [模型配置与原生适配](implementation/model-integration.md) | D39 模型优先级、当前配置读取格式、三种协议的薄适配及测试边界 |
 | [导出、分享与 Job 恢复](implementation/exports.md) | 冻结历史导出、ZIP、Gist 精确预览/发布及未知结果恢复 |
 | [附件与图片输入](implementation/artifacts.md) | 上传/下载、完整性和三协议图片投影的已交付边界 |
+| [变更提案、审核与合入](implementation/changesets.md) | 不可变提案、目录/文件审核、累计基线、冲突和可恢复文件操作 |
 | [文件快照内容底座](implementation/file-snapshots.md) | 不可变清单、内容去重/完整性及待接入的工作副本边界 |
 | [相关记忆与实际上下文](implementation/context-memory.md) | 每次模型调用前的 Store 检索、预算/降级、真实来源与用量读回 |
 | [记忆存储与恢复](implementation/memories.md) | 官方 Store、可重放写入、删除抑制和中英文关键词索引 |
@@ -63,7 +64,7 @@ CoreService/docs/
 | 文档 | 内容与用途 |
 |---|---|
 | [架构设计](architecture/architecture-design.md) | 核心服务边界、模块划分、LangGraph 运行方案、部署与实施顺序 |
-| [架构决策记录](architecture/architecture-decisions.md) | D01–D40 已确认决策及取舍；查阅用户对原蓝图的修订 |
+| [架构决策记录](architecture/architecture-decisions.md) | D01–D74 已确认决策及取舍；查阅用户对原蓝图的修订 |
 | [技术栈与依赖边界](architecture/technical-stack.md) | 已选技术、包职责、排除项及实现阶段的版本锁定与验证要求 |
 | [REST、SSE 与运行契约](architecture/api-runtime-contract.md) | 资源语义、状态转换、并发控制、审批、事件补发与恢复边界 |
 | [存储、配置与工作流契约](architecture/storage-workflow-contract.md) | 数据表、目录、配置覆盖规则、工作流模型与编译约束 |
@@ -72,11 +73,11 @@ CoreService/docs/
 
 | 文档 | 内容与用途 |
 |---|---|
-| [完整 API 参考](api/api-reference.md) | 145 个操作、108 条路径的请求、响应、参数、错误与调用规则 |
-| [API 数据模型](api/api-models.md) | 280 个模型的字段、联合类型、条件约束与示例 |
+| [完整 API 参考](api/api-reference.md) | 146 个操作、109 条路径的请求、响应、参数、错误与调用规则 |
+| [API 数据模型](api/api-models.md) | 284 个模型的字段、联合类型、条件约束与示例 |
 | [SSE 事件参考](api/api-events.md) | 事件格式、载荷、关联字段、订阅与断线重连行为 |
 | [OpenAPI 使用说明](api/openapi/README.md) | 模块化规范与单文件规范的使用、维护和校验方式 |
-| [OpenAPI YAML 主入口](api/openapi/openapi.yaml) | OpenAPI 3.1.0 / API 1.0.0-rc.12 的模块化源规范，依赖同目录下的 `paths/` 与 `schemas/` |
+| [OpenAPI YAML 主入口](api/openapi/openapi.yaml) | OpenAPI 3.1.0 / API 1.0.0-rc.13 的模块化源规范，依赖同目录下的 `paths/` 与 `schemas/` |
 | [OpenAPI JSON 单文件](api/openapi/openapi.json) | 与模块化规范等价的分发副本，可单独导入支持 OpenAPI 3.1 的工具 |
 | [规范验证记录](api/openapi/validation-report.md) | 规范、引用、示例及目录迁移检查结果，以及实现阶段仍需验证的事项 |
 

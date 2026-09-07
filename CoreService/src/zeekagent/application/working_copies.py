@@ -55,6 +55,7 @@ class WorkingCopyService:
         self.database = database
         self.settings = settings
         self.jobs = jobs
+        self.artifacts = artifact_service
         self.store = SnapshotContentStore(artifact_service.blobs)
 
     async def allocate(self, transaction: Transaction, session: Session) -> str | None:
@@ -77,6 +78,7 @@ class WorkingCopyService:
             ),
             kind="snapshot",
             base_snapshot_id=snapshot_id,
+            initial_snapshot_id=snapshot_id,
             job_id=str(accepted.body["job_id"]),
         )
         await transaction.connection.execute(

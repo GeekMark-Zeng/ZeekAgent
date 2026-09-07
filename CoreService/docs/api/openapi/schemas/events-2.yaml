@@ -62,7 +62,8 @@ UsageEventPayload:
       anyOf:
       - type: string
       - type: 'null'
-      description: Configured model used by this attempt; null for non-model attempts or unavailable legacy records.
+      description: Configured model used by this attempt; null for non-model attempts or unavailable legacy
+        records.
     usage_record_id:
       $ref: ../openapi.yaml#/components/schemas/Id
     usage:
@@ -332,14 +333,18 @@ ChangeSetEvent:
       - $ref: ../openapi.yaml#/components/schemas/Id
       - type: 'null'
     run_id:
-      $ref: ../openapi.yaml#/components/schemas/Id
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
     job_id:
       anyOf:
       - $ref: ../openapi.yaml#/components/schemas/Id
       - type: 'null'
     generation:
-      type: integer
-      minimum: 1
+      anyOf:
+      - type: integer
+        minimum: 1
+      - type: 'null'
     invocation_id:
       anyOf:
       - $ref: ../openapi.yaml#/components/schemas/Id
@@ -897,4 +902,5 @@ ServerEvent:
   - $ref: ../openapi.yaml#/components/schemas/ProcessOutputEvent
   - $ref: ../openapi.yaml#/components/schemas/McpStatusEvent
   - $ref: ../openapi.yaml#/components/schemas/ConfigurationEvent
-  description: One JSON data object inside an SSE frame. The transport remains text/event-stream, not a JSON array.
+  description: One JSON data object inside an SSE frame. The transport remains text/event-stream, not
+    a JSON array.

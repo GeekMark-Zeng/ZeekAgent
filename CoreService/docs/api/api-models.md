@@ -6,6 +6,10 @@
 
 | Model | Group |
 |---|---|
+| [ApplyFileResult](#applyfileresult) | changes |
+| [ChangeSetJobResult](#changesetjobresult) | changes |
+| [ChangeSetAbandon](#changesetabandon) | changes |
+| [FileState](#filestate) | changes |
 | [WorkingCopySettings](#workingcopysettings) | runtime |
 | [WorkingCopyJobResult](#workingcopyjobresult) | jobs |
 | [Id](#id) | common |
@@ -1123,7 +1127,7 @@ object
 | `version` | integer | 是 | - |  minimum=1 |
 | `created_at` | string (date-time) | 是 | - |  |
 | `updated_at` | string (date-time) | 是 | - |  |
-| `kind` | `workspace_import / workspace_export / fork / export / share / installation / git / apply / memory_extraction / index_rebuild / provider_test / model_discovery / workflow_conversion / working_copy` | 是 | - |  |
+| `kind` | `workspace_import / workspace_export / fork / export / share / installation / git / apply / memory_extraction / index_rebuild / provider_test / model_discovery / workflow_conversion / working_copy / changeset` | 是 | - |  |
 | `status` | [JobStatus](api-models.md#jobstatus) | 是 | - |  |
 | `run_id` | [Id](api-models.md#id) / null | 否 | - |  |
 | `attempts` | integer | 是 | - |  minimum=0 |
@@ -1564,83 +1568,94 @@ D38 的持久问题资源，不随 SSE 保留清理删除。
 |---|---|---|---|---|
 | `id` | string | 是 | - | Opaque resource identifier. minLength=1 |
 | `version` | integer | 是 | - |  minimum=1 |
-| `created_at` | string (date-time) | 是 | - |  |
-| `updated_at` | string (date-time) | 是 | - |  |
-| `workspace_id` | [Id](api-models.md#id) | 是 | - |  |
-| `session_id` | [Id](api-models.md#id) | 是 | - |  |
-| `root_path` | string | 是 | - |  |
-| `kind` | `worktree / snapshot` | 是 | - |  |
-| `base_snapshot_id` | [Id](api-models.md#id) | 是 | - |  |
-| `base_head` | string / null | 否 | - |  |
-| `status` | `preparing / ready / failed / unavailable` | 是 | - |  |
-| `job_id` | [Id](#id) | 是 | - | 持久准备 Job；失败通过其 resume 入口恢复 |
-| `captured_at` | string (date-time) / null | 是 | - | 后台稳定基线捕获时间，未捕获时 null |
-| `diagnostics` | array<[Diagnostic](#diagnostic)> | 是 | [] | 回退、失败及恢复信息 |
+| `created_at` | string (date-time) | 是 | - |   |
+| `updated_at` | string (date-time) | 是 | - |   |
+| `workspace_id` | [Id](#id) | 是 | - |   |
+| `session_id` | [Id](#id) | 是 | - |   |
+| `root_path` | string | 是 | - |   |
+| `kind` | `worktree / snapshot` | 是 | - |   |
+| `base_snapshot_id` | [Id](#id) | 是 | - |   |
+| `base_head` | string / null | 否 | - |   |
+| `status` | `preparing / ready / failed / unavailable` | 是 | - |   |
+| `job_id` | [Id](#id) | 是 | - |   |
+| `captured_at` | string (date-time) / null | 是 | - |   |
+| `diagnostics` | array<[Diagnostic](#diagnostic)> | 是 | - |   |
+| `capture_job_id` | string / null | 否 | null |   |
+| `initial_snapshot_id` | string / null | 否 | null |   |
 
-允许额外字段
+运行约束与字段组合校验见 [审核与应用](../implementation/changesets.md) 及 OpenAPI。
 
 ### `ChangeFile`
 
 | 字段 | 类型 | 必填 | 默认值 | 说明 |
 |---|---|---|---|---|
-| `id` | [Id](api-models.md#id) | 是 | - |  |
-| `path` | string | 是 | - |  |
-| `old_path` | string / null | 是 | - |  |
-| `kind` | `add / modify / delete / rename / binary` | 是 | - |  |
-| `before_hash` | [Digest](api-models.md#digest) / null | 是 | - |  |
-| `after_hash` | [Digest](api-models.md#digest) / null | 是 | - |  |
-| `binary` | boolean | 是 | - |  |
-| `decision` | `pending / accepted / rejected` | 是 | - |  |
-| `diff_artifact_id` | [Id](api-models.md#id) / null | 否 | - |  |
+| `id` | string | 是 | - |  minLength=1 |
+| `path` | string | 是 | - |   |
+| `old_path` | string / null | 否 | null |   |
+| `kind` | `add / modify / delete / rename / binary` | 是 | - |   |
+| `before_hash` | string / null | 是 | - |   |
+| `after_hash` | string / null | 是 | - |   |
+| `binary` | boolean | 否 | false |   |
+| `decision` | `pending / accepted / rejected` | 否 | "pending" |   |
+| `before_state` | [FileState](#filestate) / null | 是 | - |   |
+| `after_state` | [FileState](#filestate) / null | 是 | - |   |
+| `dependency_file_ids` | array<string> | 否 | - |   |
+| `diff_artifact_id` | string / null | 否 | null |   |
+| `before_artifact_id` | string / null | 否 | null |   |
+| `after_artifact_id` | string / null | 否 | null |   |
+| `diff_omitted_reason` | `binary / size_limit / line_limit / metadata_only` / null | 否 | null |   |
+| `applied` | boolean | 否 | false |   |
 
-允许额外字段
+运行约束与字段组合校验见 [审核与应用](../implementation/changesets.md) 及 OpenAPI。
 
 ### `ChangeSet`
 
 | 字段 | 类型 | 必填 | 默认值 | 说明 |
 |---|---|---|---|---|
-| `id` | string | 是 | - | Opaque resource identifier. minLength=1 |
-| `version` | integer | 是 | - |  minimum=1 |
-| `created_at` | string (date-time) | 是 | - |  |
-| `updated_at` | string (date-time) | 是 | - |  |
-| `working_copy_id` | [Id](api-models.md#id) | 是 | - |  |
-| `base_snapshot_id` | [Id](api-models.md#id) | 是 | - |  |
-| `proposal_snapshot_id` | [Id](api-models.md#id) | 是 | - |  |
-| `digest` | [Digest](api-models.md#digest) | 是 | - |  |
-| `status` | `ready / reviewed / applying / applied / partially_applied / conflict / rejected / recovery_required` | 是 | - |  |
+| `id` | string | 是 | - |  minLength=1 |
+| `version` | integer | 否 | 1 |  minimum=1 |
+| `created_at` | string (date-time) | 是 | - |   |
+| `updated_at` | string (date-time) | 是 | - |   |
+| `working_copy_id` | string | 是 | - |   |
+| `base_snapshot_id` | string | 是 | - |   |
+| `proposal_snapshot_id` | string | 是 | - |   |
+| `digest` | string | 是 | - |   |
+| `status` | `ready / reviewed / applying / applied / partially_applied / conflict / rejected / recovery_required` | 是 | - |   |
 | `file_count` | integer | 是 | - |  minimum=0 |
+| `active_job_id` | string / null | 否 | null |   |
 
-允许额外字段
+运行约束与字段组合校验见 [审核与应用](../implementation/changesets.md) 及 OpenAPI。
 
 ### `ChangeSetCreate`
 
 | 字段 | 类型 | 必填 | 默认值 | 说明 |
 |---|---|---|---|---|
-| `base_snapshot_id` | [Id](api-models.md#id) | 否 | - |  |
+| `base_snapshot_id` | string / null | 否 | null |   |
+| `refresh_target_base` | boolean | 否 | false |   |
 
-拒绝未声明字段
+运行约束与字段组合校验见 [审核与应用](../implementation/changesets.md) 及 OpenAPI。
 
 ### `ChangeSetDecision`
 
 | 字段 | 类型 | 必填 | 默认值 | 说明 |
 |---|---|---|---|---|
 | `expected_version` | integer | 是 | - |  minimum=1 |
-| `changeset_digest` | [Digest](api-models.md#digest) | 是 | - |  |
-| `decision` | `accept / reject` | 是 | - |  |
-| `selection` | [FileSelection](api-models.md#fileselection) | 是 | - |  |
+| `changeset_digest` | string | 是 | - |   |
+| `decision` | `accept / reject` | 是 | - |   |
+| `selection` | [FileSelection](#fileselection) | 是 | - |   |
 
-拒绝未声明字段
+运行约束与字段组合校验见 [审核与应用](../implementation/changesets.md) 及 OpenAPI。
 
 ### `ChangeSetApply`
 
 | 字段 | 类型 | 必填 | 默认值 | 说明 |
 |---|---|---|---|---|
 | `expected_version` | integer | 是 | - |  minimum=1 |
-| `changeset_digest` | [Digest](api-models.md#digest) | 是 | - |  |
-| `selection` | [FileSelection](api-models.md#fileselection) | 是 | - |  |
-| `expected_target_hashes` | object | 是 | - | Expected original content by file ID. Null means absent. |
+| `changeset_digest` | string | 是 | - |   |
+| `selection` | [FileSelection](#fileselection) | 是 | - |   |
+| `expected_target_states` | object<string, [FileState](#filestate) / null> | 是 | - |   |
 
-拒绝未声明字段
+运行约束与字段组合校验见 [审核与应用](../implementation/changesets.md) 及 OpenAPI。
 
 ### `GitOperationCreate`
 
@@ -3922,20 +3937,12 @@ One JSON data object inside an SSE frame. The transport remains text/event-strea
 
 | 字段 | 类型 | 必填 | 默认值 | 说明 |
 |---|---|---|---|---|
-| `kind` | `"apply"` | 是 | - |  |
-| `changeset_id` | [Id](api-models.md#id) | 是 | - |  |
-| `status` | `applied / partially_applied / conflict` | 是 | - |  |
-| `files` | array<object> | 是 | - |  |
+| `kind` | `"apply"` | 是 | "apply" |   |
+| `changeset_id` | string | 是 | - |  minLength=1 |
+| `status` | `applied / partially_applied / conflict` | 是 | - |   |
+| `files` | array<[ApplyFileResult](#applyfileresult)> | 是 | - |   |
 
-允许额外字段
-
-**`ApplyJobResult.files[]`**
-
-| 字段 | 类型 | 必填 | 默认值 | 说明 |
-|---|---|---|---|---|
-| `file_id` | [Id](api-models.md#id) | 是 | - |  |
-| `status` | `applied / conflict / unknown` | 是 | - |  |
-| `observed_hash` | [Digest](api-models.md#digest) / null | 是 | - |  |
+运行约束与字段组合校验见 [审核与应用](../implementation/changesets.md) 及 OpenAPI。
 
 ### `MemoryExtractionJobResult`
 
@@ -3992,7 +3999,7 @@ One JSON data object inside an SSE frame. The transport remains text/event-strea
 
 ### `JobResult`
 
-**联合类型分支**: oneOf([WorkspaceImportJobResult](api-models.md#workspaceimportjobresult), [WorkspaceExportJobResult](api-models.md#workspaceexportjobresult), [ForkJobResult](api-models.md#forkjobresult), [ExportJobResult](api-models.md#exportjobresult), [ShareJobResult](api-models.md#sharejobresult), [InstallationJobResult](api-models.md#installationjobresult), [GitJobResult](api-models.md#gitjobresult), [ApplyJobResult](api-models.md#applyjobresult), [MemoryExtractionJobResult](api-models.md#memoryextractionjobresult), [IndexRebuildJobResult](api-models.md#indexrebuildjobresult), [ProviderTestJobResult](api-models.md#providertestjobresult), [ModelDiscoveryJobResult](api-models.md#modeldiscoveryjobresult), [WorkflowConversionJobResult](api-models.md#workflowconversionjobresult), [WorkingCopyJobResult](#workingcopyjobresult))
+**联合类型分支**: oneOf([WorkspaceImportJobResult](api-models.md#workspaceimportjobresult), [WorkspaceExportJobResult](api-models.md#workspaceexportjobresult), [ForkJobResult](api-models.md#forkjobresult), [ExportJobResult](api-models.md#exportjobresult), [ShareJobResult](api-models.md#sharejobresult), [InstallationJobResult](api-models.md#installationjobresult), [GitJobResult](api-models.md#gitjobresult), [ApplyJobResult](api-models.md#applyjobresult), [MemoryExtractionJobResult](api-models.md#memoryextractionjobresult), [IndexRebuildJobResult](api-models.md#indexrebuildjobresult), [ProviderTestJobResult](api-models.md#providertestjobresult), [ModelDiscoveryJobResult](api-models.md#modeldiscoveryjobresult), [WorkflowConversionJobResult](api-models.md#workflowconversionjobresult), [WorkingCopyJobResult](#workingcopyjobresult), [ChangeSetJobResult](#changesetjobresult))
 
 
 ### `JobResume`
@@ -4029,15 +4036,17 @@ One JSON data object inside an SSE frame. The transport remains text/event-strea
 
 | 字段 | 类型 | 必填 | 默认值 | 说明 |
 |---|---|---|---|---|
-| `max_file_bytes` | integer ≥ 1 | 否 | 67108864 | 单文件上限 |
-| `max_files` | integer ≥ 1 | 否 | 100000 | 普通文件数上限 |
-| `max_total_bytes` | integer ≥ 1 | 否 | 2147483648 | 文件内容总量上限 |
-| `prepare_timeout_seconds` | integer ≥ 1 | 否 | 300 | 准备时限；取消须先收束实际文件线程 |
-| `capture_attempts` | integer ≥ 1 | 否 | 3 | 稳定采集尝试次数 |
-| `exclude` | array<string> | 否 | [] | additive gitignore 模式，禁止否定模式 |
-| `include` | array<string> | 否 | [] | 仅用户级精确相对文件路径，不能包含通配符或 .git |
+| `max_file_bytes` | integer | 否 | 67108864 |  minimum=1 |
+| `max_files` | integer | 否 | 100000 |  minimum=1 |
+| `max_total_bytes` | integer | 否 | 2147483648 |  minimum=1 |
+| `prepare_timeout_seconds` | integer | 否 | 300 |  minimum=1 |
+| `capture_attempts` | integer | 否 | 3 |  minimum=1 |
+| `max_diff_bytes` | integer | 否 | 1048576 |  minimum=1 |
+| `max_diff_lines` | integer | 否 | 10000 |  minimum=1 |
+| `exclude` | array<string> | 否 | - |   |
+| `include` | array<string> | 否 | - |   |
 
-服务配置在启动时加载；项目同名节只允许 exclude。字段之间和路径额外约束由应用校验，不仅依赖 JSON Schema。
+运行约束与字段组合校验见 [审核与应用](../implementation/changesets.md) 及 OpenAPI。
 
 ### `WorkingCopyJobResult`
 
@@ -4047,3 +4056,45 @@ One JSON data object inside an SSE frame. The transport remains text/event-strea
 | `working_copy_id` | string | 是 | - | 准备完成的副本 |
 | `snapshot_id` | string | 是 | - | 初始冻结基线 |
 | `root_path` | string | 是 | - | 当前成功尝试的可执行目录 |
+
+### `FileState`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `kind` | `file / directory` | 是 | - |   |
+| `digest` | string / null | 否 | null |   |
+| `byte_length` | integer / null | 否 | null |   |
+| `executable` | boolean / null | 否 | null |   |
+
+运行约束与字段组合校验见 [审核与应用](../implementation/changesets.md) 及 OpenAPI。
+
+
+### `ChangeSetAbandon`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `expected_version` | integer | 是 | - |  minimum=1 |
+| `changeset_digest` | string | 是 | - |   |
+
+运行约束与字段组合校验见 [审核与应用](../implementation/changesets.md) 及 OpenAPI。
+
+
+### `ChangeSetJobResult`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `kind` | `"changeset"` | 是 | "changeset" |   |
+| `changeset_id` | string | 是 | - |  minLength=1 |
+
+运行约束与字段组合校验见 [审核与应用](../implementation/changesets.md) 及 OpenAPI。
+
+
+### `ApplyFileResult`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `file_id` | string | 是 | - |  minLength=1 |
+| `status` | `applied / conflict / unknown / not_applied` | 是 | - |   |
+| `observed_hash` | string / null | 否 | null |   |
+
+运行约束与字段组合校验见 [审核与应用](../implementation/changesets.md) 及 OpenAPI。
