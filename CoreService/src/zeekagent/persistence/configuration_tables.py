@@ -12,6 +12,8 @@ configuration_mutations = Table(
     Column("pending_path", String, unique=True),
     Column("root", String, nullable=False),
     Column("workspace", Boolean, nullable=False),
+    Column("relative_path", String),
+    Column("delete_target", Boolean, nullable=False, server_default="0"),
     Column("base_digest", String, nullable=False),
     Column("target_digest", String, nullable=False),
     Column("content", LargeBinary, nullable=False),

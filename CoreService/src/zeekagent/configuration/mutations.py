@@ -18,6 +18,7 @@ from zeekagent.configuration.atomic_file import (
     serialize_document,
 )
 from zeekagent.configuration.files import ConfigurationDocument, configuration_path
+from zeekagent.configuration.resource_files import replace_resource_file, resource_path
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.serialization import utc_now
 from zeekagent.persistence.configuration_tables import configuration_mutations as mutations
@@ -63,9 +64,32 @@ class ConfigurationMutations:
         document: ConfigurationDocument,
         payload: dict[str, JsonValue],
     ) -> None:
-        content = serialize_document(document)
+        await self.prepare_write(
+            operation_id,
+            revision.root,
+            revision.workspace,
+            None,
+            revision.digest,
+            serialize_document(document),
+            payload,
+        )
+
+    async def prepare_write(
+        self,
+        operation_id: str,
+        root: Path,
+        workspace: bool,
+        relative_path: str | None,
+        expected_digest: str,
+        content: bytes | None,
+        payload: dict[str, JsonValue],
+    ) -> None:
         target_digest = bytes_digest(content)
-        path = configuration_path(revision.root, workspace=revision.workspace)
+        path = (
+            configuration_path(root, workspace=workspace)
+            if relative_path is None
+            else resource_path(root, relative_path)
+        )
         identity = os.path.normcase(str(path.absolute()))
         observed_digest = bytes_digest(await asyncio.to_thread(read_bytes, path))
         async with self.database.transaction() as transaction:
@@ -80,8 +104,9 @@ class ConfigurationMutations:
             )
             if previous is not None:
                 if (
-                    previous["root"] != str(revision.root)
-                    or previous["workspace"] != revision.workspace
+                    previous["root"] != str(root)
+                    or previous["workspace"] != workspace
+                    or previous["relative_path"] != relative_path
                     or previous["target_digest"] != target_digest
                     or previous["payload_json"] != payload
                 ):
@@ -101,7 +126,7 @@ class ConfigurationMutations:
                     409,
                     details={"operation_id": pending_id},
                 )
-            if observed_digest != revision.digest:
+            if observed_digest != expected_digest:
                 raise conflict()
             now = utc_now().isoformat()
             await transaction.connection.execute(
@@ -109,11 +134,13 @@ class ConfigurationMutations:
                     id=operation_id,
                     state="prepared",
                     pending_path=identity,
-                    root=str(revision.root),
-                    workspace=revision.workspace,
-                    base_digest=revision.digest,
+                    root=str(root),
+                    workspace=workspace,
+                    relative_path=relative_path,
+                    delete_target=content is None,
+                    base_digest=expected_digest,
                     target_digest=target_digest,
-                    content=content,
+                    content=content or b"",
                     payload_json=payload,
                     created_at=now,
                     updated_at=now,
@@ -126,16 +153,28 @@ class ConfigurationMutations:
             return MutationResult.model_validate(row["result_json"])
         if row["state"] == "conflict":
             raise conflict()
-        write = asyncio.create_task(
-            asyncio.to_thread(
-                replace_configuration,
-                Path(row["root"]),
-                workspace=row["workspace"],
-                expected_digest=row["base_digest"],
-                content=row["content"],
-                lock_directory=self.lock_directory,
-            )
-        )
+
+        async def write_source() -> None:
+            if row["relative_path"] is not None:
+                await asyncio.to_thread(
+                    replace_resource_file,
+                    Path(row["root"]),
+                    row["relative_path"],
+                    row["base_digest"],
+                    None if row["delete_target"] else row["content"],
+                    self.lock_directory,
+                )
+            else:
+                await asyncio.to_thread(
+                    replace_configuration,
+                    Path(row["root"]),
+                    workspace=row["workspace"],
+                    expected_digest=row["base_digest"],
+                    content=row["content"],
+                    lock_directory=self.lock_directory,
+                )
+
+        write = asyncio.create_task(write_source())
         try:
             try:
                 await asyncio.shield(write)

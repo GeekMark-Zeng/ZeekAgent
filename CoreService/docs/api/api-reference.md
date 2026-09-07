@@ -2381,7 +2381,7 @@ session_id 和 run_id 至多提供一个；均不提供时订阅全部本机服�
 
 `GET /api/v1/agents` — 列出 Agent
 
-列出 Agent。
+列出当前作用域的有效 Agent：内置、用户、项目同名覆盖按优先级选择；已禁用的高层定义不回退到低层。分页冻结来源版本，逐个资源返回诊断。当前实现与运行绑定边界见[Agent 实施说明](../implementation/agents.md)。
 
 **参数**
 
@@ -2446,7 +2446,7 @@ session_id 和 run_id 至多提供一个；均不提供时订阅全部本机服�
 
 `GET /api/v1/agents/{agent_id}` — 读取Agent
 
-读取Agent。
+读取 Agent 的稳定身份、来源版本与诊断。extends: builtin 的未声明字段保持省略；effective_tools 仅列已注册工具，不能据此推断所有执行后端都允许这些工具。
 
 **参数**
 

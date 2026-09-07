@@ -20,6 +20,15 @@ uv build
 
 隔离命令额外使用 `uv sync --locked --extra sandbox` 安装 Docker SDK，再通过 `zeekagent-sandbox prepare --image ...` 明确下载 Linux 镜像；服务执行时不自动拉取镜像。安装、权限与实际验收边界见[容器执行说明](docs/implementation/containers.md)。
 
+单独安装已构建 wheel 时，可使用 [requirements.lock.txt](requirements.lock.txt) 固定依赖版本。它是从 uv.lock 导出的安装约束，包含可选依赖的版本但不会主动安装这些依赖：
+
+```sh
+uv venv --python 3.12
+uv pip install -c requirements.lock.txt dist/zeekagent_core-0.1.0.dev0-py3-none-any.whl
+# Include the optional container SDK when needed:
+uv pip install -c requirements.lock.txt "dist/zeekagent_core-0.1.0.dev0-py3-none-any.whl[sandbox]"
+```
+
 ## 启动服务
 
 ```powershell

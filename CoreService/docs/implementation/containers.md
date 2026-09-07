@@ -14,7 +14,7 @@ uv run zeekagent-sandbox status
 uv run zeekagent-sandbox prepare --image python:3.12-slim-bookworm
 ```
 
-最后一条命令明确下载所选镜像，返回不可变 image ID 和配置片段；将片段合并到用户 config.yaml 后重启核心服务。已安装 wheel 时可安装 `zeekagent-core[sandbox]` 再调用相同入口。上面的 Python 官方镜像是安装示例，其[构建定义](https://github.com/docker-library/python/blob/master/3.12/slim-bookworm/Dockerfile)提供 `/usr/local/bin/python`；也可明确选择包含该 Python 路径和所需工具的可信自定义 Linux 镜像。每次实际执行绑定 image ID，不使用可漂移的标签。
+最后一条命令明确下载所选镜像，返回不可变 image ID 和配置片段；将片段合并到用户 config.yaml 后重启核心服务。单独安装 wheel 时在本地 wheel 路径后加 `[sandbox]`，并使用配套 requirements.lock.txt 约束，具体命令见[核心服务说明](../../README.md)。上面的 Python 官方镜像是安装示例，其[构建定义](https://github.com/docker-library/python/blob/master/3.12/slim-bookworm/Dockerfile)提供 `/usr/local/bin/python`；也可明确选择包含该 Python 路径和所需工具的可信自定义 Linux 镜像。每次实际执行绑定 image ID，不使用可漂移的标签。
 
 默认 Windows 使用 `npipe:////./pipe/docker_engine`，Linux/macOS 使用 `unix:///var/run/docker.sock`；Rootless 或 Docker Desktop 的其他本机 Unix socket 通过 endpoint 明确配置。拒绝 TCP/SSH/远程引擎，不读取 DOCKER_HOST 来改变目标。Windows/macOS 的容器引擎须运行 Linux 容器。
 

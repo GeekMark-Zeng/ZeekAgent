@@ -12,6 +12,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 
 from zeekagent import __version__
+from zeekagent.api.agents import router as agents_router
 from zeekagent.api.approvals import router as approvals_router
 from zeekagent.api.artifacts import router as artifacts_router
 from zeekagent.api.changesets import router as changesets_router
@@ -34,6 +35,7 @@ from zeekagent.api.providers import router as providers_router
 from zeekagent.api.runs import router as runs_router
 from zeekagent.api.workflow_conversion import router as workflow_conversion_router
 from zeekagent.api.working_copies import router as working_copies_router
+from zeekagent.application.agents import AgentService
 from zeekagent.application.approvals import ApprovalService
 from zeekagent.application.artifacts import ArtifactService
 from zeekagent.application.change_apply import ChangeApplyService
@@ -97,6 +99,8 @@ def create_app(
             app.state.memories = MemoryService(connections.business, connections.store)
             await app.state.memories.initialize()
             app.state.credentials = CredentialService(connections.business)
+            app.state.agents = AgentService(connections.business, settings)
+            await app.state.agents.recover()
             app.state.providers = ProviderService(
                 connections.business, settings, app.state.credentials
             )
@@ -283,6 +287,7 @@ def create_app(
     app.include_router(working_copies_router)
     app.include_router(changesets_router)
     app.include_router(processes_router)
+    app.include_router(agents_router)
 
     @app.exception_handler(ServiceError)
     async def service_error(request: Request, exc: ServiceError) -> JSONResponse:
@@ -341,6 +346,10 @@ def create_app(
         )
         configuration_diagnostics = [
             *configuration_diagnostics,
+            *getattr(getattr(app.state, "agents", None), "diagnostics", []),
+            *getattr(
+                getattr(getattr(app.state, "agents", None), "catalog", None), "diagnostics", []
+            ),
             *getattr(getattr(app.state, "container_runtime", None), "diagnostics", []),
         ]
         return Health(
