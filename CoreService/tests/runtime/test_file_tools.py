@@ -207,7 +207,7 @@ async def test_isolated_mode_does_not_register_host_file_tools(execution, tmp_pa
     run = await accept(runs, session)
     await driver.execute(await runs.claim("worker"))
     assert (await runs.get(run.id)).status == "succeeded"
-    assert not requests[0].get("tools")
+    assert {item["function"]["name"] for item in requests[0].get("tools", [])} == {"ask_user"}
 
 
 @pytest.mark.parametrize(

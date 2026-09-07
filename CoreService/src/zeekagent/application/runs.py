@@ -302,7 +302,12 @@ class RunService:
             prepare=prepare if self.prepare_configuration is not None else None,
         )
 
-    async def claim(self, worker_owner: str) -> Run | None:
+    async def claim(self, worker_owner: str, excluded_run_ids: tuple[str, ...] = ()) -> Run | None:
+        from zeekagent.application.run_continuations import claim_continuation
+
+        resumed = await claim_continuation(self, worker_owner, excluded_run_ids)
+        if resumed is not None:
+            return resumed
         async with self.database.transaction() as transaction:
             older_run = tables.runs.alias("older_run")
             older_turn = history.turns.alias("older_turn")

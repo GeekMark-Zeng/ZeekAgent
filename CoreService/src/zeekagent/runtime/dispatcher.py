@@ -5,6 +5,7 @@ import logging
 
 from sqlalchemy import select
 
+from zeekagent.application.run_continuations import RunContinuationService
 from zeekagent.application.runs import RunService
 from zeekagent.domain.runs import Run
 from zeekagent.domain.serialization import new_id
@@ -31,6 +32,20 @@ class RunDispatcher:
         if self.loop_task is not None:
             raise RuntimeError("Run dispatch is already started.")
         await self.runs.recover_interrupted()
+        if self.driver.connections.saver is not None:
+            async with self.runs.database.engine.connect() as connection:
+                waiting = list(
+                    (
+                        await connection.execute(
+                            select(run_tables.runs.c.id).where(
+                                run_tables.runs.c.status.in_(["waiting_input", "waiting_approval"])
+                            )
+                        )
+                    ).scalars()
+                )
+            continuation = RunContinuationService(self.runs, self.driver.connections.saver)
+            for run_id in waiting:
+                await continuation.queue_answered(run_id)
         self.loop_task = asyncio.create_task(self._loop())
 
     def notify(self) -> None:
@@ -67,7 +82,7 @@ class RunDispatcher:
                             )
                 await self._cancel_without_worker()
                 while not self.stopping and len(self.workers) < self.max_workers:
-                    run = await self.runs.claim(self.owner)
+                    run = await self.runs.claim(self.owner, tuple(self.workers))
                     if run is None:
                         break
                     worker = asyncio.create_task(self.driver.execute(run))

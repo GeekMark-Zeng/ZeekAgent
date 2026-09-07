@@ -10,12 +10,14 @@ from typing import Any, Literal
 from langchain_core.exceptions import ModelError
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.stream.run_stream import AsyncGraphRunStream
+from langgraph.types import Command, StateSnapshot
 from langsmith import tracing_context
 
 from zeekagent.application.artifacts import ArtifactService
 from zeekagent.application.credentials import CredentialService
 from zeekagent.application.execution import ExecutionJournal
 from zeekagent.application.memories import MemoryService
+from zeekagent.application.run_continuations import RunContinuationService
 from zeekagent.application.run_inputs import RunInputService
 from zeekagent.application.runs import RunService
 from zeekagent.config import AppSettings
@@ -31,6 +33,7 @@ from zeekagent.integrations.models import (
 from zeekagent.persistence.connections import Connections
 from zeekagent.runtime.context import ContextAssembler
 from zeekagent.runtime.context_limits import is_context_overflow, overflow_diagnostic
+from zeekagent.runtime.continuation import consume_continuation, read_continuation, restore_observer
 from zeekagent.runtime.event_projection import GraphEventProjection
 from zeekagent.runtime.file_tools import FileToolMiddleware
 from zeekagent.runtime.main_graph import build_main_graph
@@ -46,6 +49,7 @@ StopReason = Literal["cancelled", "time_limit", "shutdown"]
 @dataclass
 class ExecutionControl:
     scope: ModelCallScope
+    active_origin_ms: int = 0
     stream: AsyncGraphRunStream | None = None
     reason: StopReason | None = None
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
@@ -105,7 +109,7 @@ class RunDriver:
             if current.status != "running":
                 return
             elapsed = accounted.elapsed_ms + int((monotonic() - anchor) * 1000)
-            if elapsed >= limit:
+            if elapsed - control.active_origin_ms >= limit:
                 await self.runs.set_waiting(
                     run.id, run.generation, "paused", "The active runtime limit was reached."
                 )
@@ -115,13 +119,15 @@ class RunDriver:
                 accounted = await self.runs.account_active_time(run.id, run.generation)
                 anchor = monotonic()
 
-    async def _confirm(self, graph: CompiledStateGraph[Any, Any, Any, Any], run: Run) -> None:
+    async def _confirm(
+        self, graph: CompiledStateGraph[Any, Any, Any, Any], run: Run
+    ) -> StateSnapshot | None:
         state = await graph.aget_state({"configurable": {"thread_id": run.thread_id}})
         config = state.config.get("configurable", {})
         checkpoint_id = config.get("checkpoint_id")
         step = (state.metadata or {}).get("step")
         if checkpoint_id is None or not isinstance(step, int) or step < 0:
-            return
+            return None
         if (
             state.values.get("run_id") != run.id
             or state.values.get("config_digest") != run.config_digest
@@ -142,17 +148,23 @@ class RunDriver:
             ),
             step,
         )
+        return state
 
     async def _iteration(
         self, run: Run, configuration: RunConfiguration
-    ) -> StopReason | Literal["guided"] | None:
+    ) -> StopReason | Literal["guided", "waiting_input", "waiting_approval"] | None:
         assert configuration.model_binding is not None
-        invocation = await self.journal.begin_invocation(
-            run.id,
-            run.generation,
-            new_id("main"),
-            agent_ref="builtin:" + configuration.mode,
-            model_ref=configuration.model_ref,
+        resume, active_origin = await read_continuation(self.runs.database, run)
+        invocation = (
+            await self.journal.reopen_invocation(resume["invocation_id"], run.id, run.generation)
+            if resume is not None
+            else await self.journal.begin_invocation(
+                run.id,
+                run.generation,
+                new_id("main"),
+                agent_ref="builtin:" + configuration.mode,
+                model_ref=configuration.model_ref,
+            )
         )
         attempt = await self.journal.begin_attempt(invocation.id, new_id("graph"), kind="graph")
         observer = ModelObserver(
@@ -166,12 +178,13 @@ class RunDriver:
             },
         )
         projection = GraphEventProjection(observer)
-        control = ExecutionControl(ModelCallScope())
+        control = ExecutionControl(ModelCallScope(), active_origin_ms=active_origin)
         self.controls[run.id] = control
         monitor: asyncio.Task[None] | None = None
         graph: CompiledStateGraph[Any, Any, Any, Any] | None = None
         error: BaseException | None = None
         guided = False
+        waiting: Literal["waiting_input", "waiting_approval"] | None = None
 
         async def authorize(binding: Any) -> None:
             current = await self.runs.get(run.id)
@@ -190,8 +203,6 @@ class RunDriver:
                     file_middleware = []
                     if (
                         configuration.tool_permissions is not None
-                        and configuration.execution_mode == "trusted_local"
-                        and configuration.workspace_id is not None
                         and configuration.model_binding.profile.tool_calling
                     ):
                         file_tools = FileToolMiddleware(
@@ -199,19 +210,18 @@ class RunDriver:
                         )
                         await file_tools.prepare()
                         file_middleware.append(file_tools)
+                    assembler = ContextAssembler(
+                        self.runs.database,
+                        image_loader=ArtifactService(self.runs.database, self.settings).image_input,
+                        max_projection_bytes=self.settings.max_request_bytes,
+                    )
                     graph = build_main_graph(
                         model,
                         run,
                         configuration,
                         self.journal,
                         observer,
-                        ContextAssembler(
-                            self.runs.database,
-                            image_loader=ArtifactService(
-                                self.runs.database, self.settings
-                            ).image_input,
-                            max_projection_bytes=self.settings.max_request_bytes,
-                        ),
+                        assembler,
                         self.connections.saver,
                         self.connections.store,
                         [
@@ -235,16 +245,28 @@ class RunDriver:
                             ),
                         ],
                     )
+                    graph_input: Any = {
+                        "run_id": run.id,
+                        "invocation_id": invocation.id,
+                        "generation": run.generation,
+                        "config_digest": run.config_digest,
+                        "messages": [],
+                        "source_ids": [],
+                        "context_diagnostics": [],
+                    }
+                    graph_config: Any = {"configurable": {"thread_id": run.thread_id}}
+                    if resume is not None:
+                        graph_config = await restore_observer(
+                            graph, run, configuration, observer, assembler, resume
+                        )
+                        graph_input = (
+                            Command(resume=resume["resume_values"])
+                            if resume.get("resume_values")
+                            else None
+                        )
                     async with await graph.astream_events(
-                        {
-                            "run_id": run.id,
-                            "generation": run.generation,
-                            "config_digest": run.config_digest,
-                            "messages": [],
-                            "source_ids": [],
-                            "context_diagnostics": [],
-                        },
-                        {"configurable": {"thread_id": run.thread_id}},
+                        graph_input,
+                        graph_config,
                         version="v3",
                     ) as stream:
                         control.stream = stream
@@ -280,7 +302,9 @@ class RunDriver:
             try:
                 await projection.finalize(cancelled=control.reason is not None or guided)
                 if graph is not None:
-                    await self._confirm(graph, run)
+                    checkpoint = await self._confirm(graph, run)
+                    if error is None and checkpoint is not None and checkpoint.interrupts:
+                        waiting = "waiting_input"
             except Exception as exc:
                 error = ServiceError(
                     ErrorCode.DEPENDENCY_CONFLICT,
@@ -305,11 +329,13 @@ class RunDriver:
                 else None
             )
             await self.journal.finish_attempt(attempt.id, status, error=diagnostic)
-            await self.journal.finish_invocation(invocation.id, status)
+            await self.journal.finish_invocation(invocation.id, waiting or status)
+            if resume is not None:
+                await consume_continuation(self.runs.database, run.id)
             self.controls.pop(run.id, None)
         if error is not None and not cancelled:
             raise error
-        return "guided" if guided else control.reason
+        return "guided" if guided else waiting or control.reason
 
     async def execute(self, claimed: Run) -> None:
         run = claimed
@@ -337,6 +363,18 @@ class RunDriver:
                 boundary = await self.inputs.boundary(run.id, current.generation)
                 run = boundary.run
                 stopped = await self._iteration(run, configuration)
+                if stopped == "waiting_input" or stopped == "waiting_approval":
+                    await self.runs.set_waiting(
+                        run.id,
+                        run.generation,
+                        stopped,
+                        "The graph is waiting for a saved user decision.",
+                    )
+                    assert self.connections.saver is not None
+                    await RunContinuationService(self.runs, self.connections.saver).queue_answered(
+                        run.id
+                    )
+                    return
                 if (await self.runs.get(run.id)).status == "recovery_required":
                     return
                 if stopped == "time_limit":

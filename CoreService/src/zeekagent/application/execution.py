@@ -332,10 +332,40 @@ class ExecutionJournal:
         )
         return updated
 
+    async def reopen_invocation(
+        self, invocation_id: str, run_id: str, generation: int
+    ) -> Invocation:
+        async with self.database.transaction() as transaction:
+            run = run_record(await run_row(transaction.connection, run_id))
+            require_running(run, generation)
+            invocation = await get_invocation(transaction.connection, invocation_id)
+            if (invocation.run_id, invocation.generation) != (run_id, generation):
+                raise ServiceError(
+                    ErrorCode.DEPENDENCY_CONFLICT,
+                    "The invocation belongs to another execution line.",
+                    409,
+                )
+            if await transaction.connection.scalar(
+                select(tables.attempts.c.id)
+                .where(
+                    tables.attempts.c.invocation_id == invocation_id,
+                    tables.attempts.c.status == "running",
+                )
+                .limit(1)
+            ):
+                raise ServiceError(
+                    ErrorCode.DEPENDENCY_CONFLICT,
+                    "Reconcile unfinished attempts before reopening the invocation.",
+                    409,
+                )
+            return await self._save_invocation(
+                transaction, invocation.model_copy(update={"status": "running", "summary": None})
+            )
+
     async def finish_invocation(
         self,
         invocation_id: str,
-        status: Literal["succeeded", "failed", "cancelled"],
+        status: Literal["succeeded", "failed", "cancelled", "waiting_input", "waiting_approval"],
         summary: str | None = None,
     ) -> Invocation:
         async with self.database.transaction() as transaction:

@@ -1,0 +1,63 @@
+"""Derive interrupt answers from durable business decisions, never unchecked client values."""
+
+from typing import Any
+
+from langgraph.types import Interrupt
+from pydantic import JsonValue
+from sqlalchemy import select
+
+from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.runs import Run, RunInput
+from zeekagent.persistence.run_tables import run_inputs, run_questions
+from zeekagent.persistence.transactions import Transaction
+
+
+async def resolved_signals(
+    transaction: Transaction, run: Run, pending_writes: Any
+) -> dict[str, JsonValue]:
+    values: dict[str, JsonValue] = {}
+    for _, channel, payload in pending_writes or []:
+        if channel != "__interrupt__":
+            continue
+        for item in payload:
+            if not isinstance(item, Interrupt) or not isinstance(item.value, dict):
+                raise ServiceError(
+                    ErrorCode.DEPENDENCY_CONFLICT, "Unsupported native interrupt.", 409
+                )
+            if item.value.get("kind") != "question":
+                raise ServiceError(
+                    ErrorCode.DEPENDENCY_CONFLICT, "This interrupt has no managed resolution.", 409
+                )
+            question = (
+                (
+                    await transaction.connection.execute(
+                        select(run_questions).where(
+                            run_questions.c.id == item.value.get("question_id"),
+                            run_questions.c.run_id == run.id,
+                            run_questions.c.generation == run.generation,
+                        )
+                    )
+                )
+                .mappings()
+                .one_or_none()
+            )
+            if question is None or question["status"] not in {"answer_received", "answered"}:
+                raise ServiceError(
+                    ErrorCode.DEPENDENCY_CONFLICT,
+                    "Answer every pending question before resuming.",
+                    409,
+                )
+            record = await transaction.connection.scalar(
+                select(run_inputs.c.snapshot_json).where(run_inputs.c.id == question["input_id"])
+            )
+            answer = RunInput.model_validate(record)
+            if answer.kind != "answer" or answer.expected_generation != run.generation:
+                raise ServiceError(
+                    ErrorCode.DEPENDENCY_CONFLICT,
+                    "The answer is not valid for this generation.",
+                    409,
+                )
+            values[item.id] = "\n".join(
+                block.text for block in answer.input.content_blocks if block.type == "text"
+            )
+    return values

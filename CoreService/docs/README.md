@@ -38,6 +38,8 @@ CoreService/docs/
 | 文档 | 内容与用途 |
 |---|---|
 | [实现任务清单](implementation/task-list.md) | 重要改动、依赖顺序、验收标准、任务状态与需求追踪分配 |
+| [剩余 V1 连续实施计划](implementation/delivery-plan.md) | 完整范围、依赖顺序与最终交付判定 |
+| [检查点续跑与提问](implementation/run-continuations.md) | 同执行线 continue、持久问题、原生中断与已保存答案续跑 |
 | [实施记录](implementation/progress.md) | 每项重要改动的实现内容、验证证据、限制和关联提交 |
 | [依赖锁定与兼容验证](implementation/dependency-validation.md) | 实际安装版本、公开接口运行验证、构建结果及尚未验证的平台/外部依赖 |
 | [模型配置与原生适配](implementation/model-integration.md) | D39 模型优先级、当前配置读取格式、三种协议的薄适配及测试边界 |

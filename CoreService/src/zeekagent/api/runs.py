@@ -14,10 +14,12 @@ from zeekagent.api.dependencies import (
     mutation_response,
 )
 from zeekagent.application.run_collections import RunCollectionService
+from zeekagent.application.run_continuations import RunContinuationService
 from zeekagent.application.run_inputs import RunInputService
 from zeekagent.application.run_snapshots import RunSnapshotService
 from zeekagent.application.runs import RunService
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.run_resume import RunResume
 from zeekagent.domain.runs import (
     Run,
     RunAccepted,
@@ -91,6 +93,32 @@ async def cancel_run(
 
 
 @router.post(
+    "/runs/{run_id}/resume",
+    operation_id="resumeRun",
+    response_model=RunAccepted,
+    status_code=202,
+    openapi_extra=VERSIONED_IDEMPOTENT,
+)
+async def resume_run(
+    run_id: str,
+    body: RunResume,
+    request: Request,
+    service: Runs,
+    queue: Dispatch,
+    version: ResourceVersion,
+    key: IdempotencyKey,
+) -> JSONResponse:
+    saver = request.app.state.connections.saver
+    if saver is None:
+        raise ServiceError(
+            ErrorCode.DEPENDENCY_UNAVAILABLE, "The checkpoint store is unavailable.", 503
+        )
+    result = await RunContinuationService(service, saver).resume(run_id, body, version, key)
+    queue.notify()
+    return mutation_response(result)
+
+
+@router.post(
     "/runs/{run_id}/inputs",
     operation_id="submitRunInput",
     response_model=RunInput,
@@ -104,8 +132,12 @@ async def submit_run_input(
     queue: Dispatch,
     version: ResourceVersion,
     key: IdempotencyKey,
+    request: Request,
 ) -> JSONResponse:
     result = await RunInputService(service.database).submit(run_id, body, version, key)
+    saver = request.app.state.connections.saver
+    if body.kind == "answer" and saver is not None:
+        await RunContinuationService(service, saver).queue_answered(run_id)
     queue.notify()
     return mutation_response(result)
 

@@ -10,7 +10,7 @@ from zeekagent.application.history import HistoryService
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.resources import ContentBlock, InputImageBlock, InputTextBlock
 from zeekagent.domain.runs import Run, RunInput, RunInputCreate
-from zeekagent.domain.serialization import new_id, utc_now
+from zeekagent.domain.serialization import content_digest, new_id, utc_now
 from zeekagent.persistence import run_tables as tables
 from zeekagent.persistence.approval_repository import supersede_approvals
 from zeekagent.persistence.run_repository import (
@@ -155,6 +155,8 @@ class RunInputService:
         prompt: str,
         input_schema: dict[str, JsonValue],
         reason: str,
+        *,
+        request_key: str | None = None,
     ) -> str:
         Draft202012Validator.check_schema(input_schema)
         async with self.database.transaction() as transaction:
@@ -166,7 +168,32 @@ class RunInputService:
                     "Only an executing run may ask a new question.",
                     409,
                 )
-            question_id = new_id("question")
+            question_id = (
+                new_id("question")
+                if request_key is None
+                else "question_" + content_digest([run_id, generation, request_key])[7:39]
+            )
+            existing = (
+                (
+                    await transaction.connection.execute(
+                        select(tables.run_questions).where(tables.run_questions.c.id == question_id)
+                    )
+                )
+                .mappings()
+                .one_or_none()
+            )
+            if existing is not None:
+                if (
+                    existing["run_id"],
+                    existing["generation"],
+                    existing["prompt"],
+                    existing["input_schema"],
+                    existing["reason"],
+                ) != (run_id, generation, prompt, input_schema, reason):
+                    raise ServiceError(
+                        ErrorCode.DEPENDENCY_CONFLICT, "The stable question changed.", 409
+                    )
+                return question_id
             now = utc_now().isoformat()
             await transaction.connection.execute(
                 insert(tables.run_questions).values(

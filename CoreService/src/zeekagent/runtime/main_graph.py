@@ -19,6 +19,7 @@ from zeekagent.runtime.model_observer import ModelObserver
 
 class MainState(TypedDict):
     run_id: str
+    invocation_id: str
     generation: int
     config_digest: str
     messages: list[BaseMessage]

@@ -11,6 +11,7 @@ from langchain.agents.middleware import AgentMiddleware, AgentState, ModelReques
 from langchain.agents.middleware.types import ToolCallRequest
 from langchain_core.messages import ToolMessage
 from langchain_core.tools import BaseTool, StructuredTool
+from langgraph.errors import GraphInterrupt
 from langgraph.types import Command
 from pydantic import Field, field_validator
 from sqlalchemy import select
@@ -20,6 +21,7 @@ from zeekagent.application.execution import require_running
 from zeekagent.application.file_mutations import FileMutationCall, FileMutationService
 from zeekagent.application.history import HistoryService
 from zeekagent.application.operations import OperationService
+from zeekagent.application.run_inputs import RunInputService
 from zeekagent.application.working_copies import owned_thread
 from zeekagent.config import AppSettings
 from zeekagent.configuration.model_selection import ModelResolver
@@ -48,6 +50,7 @@ from zeekagent.persistence.run_repository import run_record, run_row
 from zeekagent.persistence.working_copy_tables import working_copies
 from zeekagent.persistence.workspace_git import CaptureControl
 from zeekagent.runtime.event_projection import GraphEventProjection
+from zeekagent.runtime.human_tools import AskUserInput, ask_user
 from zeekagent.runtime.model_observer import ModelObserver
 from zeekagent.runtime.policy import SteeringBoundary
 from zeekagent.security.permissions import ActionFacts, HardLimit, PermissionPolicy
@@ -108,6 +111,21 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
         self.mutations: FileMutationService | None = None
 
     async def prepare(self) -> None:
+        if self.configuration.file_tool_version >= 6 and all(
+            limit.allowed_tools is None or "ask_user" in limit.allowed_tools
+            for limit in self.frozen.limits("frozen")
+        ):
+            self.tools.append(
+                StructuredTool.from_function(
+                    coroutine=self.executor("ask_user"),
+                    name="ask_user",
+                    description="Ask the user a question and durably wait for a textual answer. "
+                    "Options are suggestions; a free-text answer is allowed.",
+                    args_schema=AskUserInput,
+                )
+            )
+        if self.configuration.execution_mode != "trusted_local":
+            return
         copy = await self.copy()
         if copy is None:
             return
@@ -265,6 +283,21 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
 
     def executor(self, name: str) -> Callable[..., Awaitable[str]]:
         async def execute(**arguments: Any) -> str:
+            if name == "ask_user":
+                active = self.active_call.get()
+                if active is None:
+                    raise ServiceError(
+                        ErrorCode.PERMISSION_DENIED, "A managed tool invocation is required.", 403
+                    )
+                return canonical_json(
+                    await ask_user(
+                        RunInputService(self.journal.database),
+                        self.run.id,
+                        self.run.generation,
+                        active.logical_key,
+                        arguments,
+                    )
+                )
             assert self.files is not None
             files = self.files
             control = CaptureControl(
@@ -317,6 +350,20 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
         return execute
 
     async def authorize(self, name: str, arguments: dict[str, Any]) -> None:
+        if name == "ask_user":
+            user, workspace = await self.resolver.documents(self.configuration.workspace_id)
+            live = tool_permissions(user, workspace)
+            if name not in {tool.name for tool in self.tools} or any(
+                limit.allowed_tools is not None and name not in limit.allowed_tools
+                for limit in (*self.frozen.limits("frozen"), *live.limits("live"))
+            ):
+                raise ServiceError(
+                    ErrorCode.PERMISSION_DENIED,
+                    "The question tool is excluded by current permissions.",
+                    403,
+                )
+            await self.check_generation()
+            return
         copy = await self.copy()
         if (
             self.files is None
@@ -365,6 +412,9 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             )
             if decision.disposition != "allow":
                 raise ServiceError(ErrorCode.PERMISSION_DENIED, decision.reason, 403)
+        await self.check_generation()
+
+    async def check_generation(self) -> None:
         async with self.journal.database.engine.connect() as connection:
             current = run_record(await run_row(connection, self.run.id))
         require_running(current, self.run.generation)
@@ -432,6 +482,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
         state.attempt_id = attempt.id
         result: ToolMessage | None = None
         cancelled = False
+        suspended = False
         try:
             await self.authorize(call["name"], call["args"])
             if call["name"] not in WRITE_TOOLS:
@@ -442,6 +493,9 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                     ErrorCode.INTERNAL_ERROR, "A file tool must return a message.", 500
                 )
             result = value
+        except GraphInterrupt:
+            cancelled = suspended = True
+            raise
         except (asyncio.CancelledError, SteeringBoundary):
             cancelled = True
             raise
@@ -468,9 +522,11 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                 error=None
                 if status == "succeeded"
                 else Diagnostic(
-                    code="tool_" + status,
-                    message="The tool did not complete successfully.",
-                    severity="error",
+                    code="tool_suspended" if suspended else "tool_" + status,
+                    message="The tool is suspended at a native interrupt."
+                    if suspended
+                    else "The tool did not complete successfully.",
+                    severity="info" if suspended else "error",
                 ),
             )
             if result is not None:
@@ -529,15 +585,16 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                         id=message.id, version=message.version, digest=message.content_digest
                     )
                 )
-            await self.event(
-                call,
-                attempt.id,
-                "unknown"
-                if state.operation and state.operation.status == "unknown"
-                else "succeeded"
-                if status == "succeeded"
-                else "failed",
-            )
+            if not suspended:
+                await self.event(
+                    call,
+                    attempt.id,
+                    "unknown"
+                    if state.operation and state.operation.status == "unknown"
+                    else "succeeded"
+                    if status == "succeeded"
+                    else "failed",
+                )
         assert result is not None
         return result
 

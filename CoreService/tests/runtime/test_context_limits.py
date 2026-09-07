@@ -148,7 +148,7 @@ async def test_memory_is_included_before_each_protocol_budget_check(tmp_path, pr
         return httpx2.Response(500, json={"error": "Must not dispatch"})
 
     definition = binding(protocol).provider.model_dump(mode="json")
-    definition["model_profiles"][0]["max_input_tokens"] = 300
+    definition["model_profiles"][0]["max_input_tokens"] = 600
     (tmp_path / "config.yaml").write_text(
         json.dumps(
             {
