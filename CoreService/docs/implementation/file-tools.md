@@ -4,7 +4,7 @@
 
 ## 读取工具 I10a
 
-I10b 已接入普通文件写入、编辑、删除及前后快照，详见[写入与核对](file-mutations.md)。I10c 已增加[内容搜索](content-search.md)，提供有界 ripgrep 和固定文本回退。
+I10b 已接入普通文件写入、编辑、删除及前后快照，详见[写入与核对](file-mutations.md)。I10c 已增加[内容搜索](content-search.md)，提供有界 ripgrep 和固定文本回退。I10d 增加显式编码的[二进制读写](encoded-files.md)；下表的 read_file 描述默认文本模式，字节模式的参数和结果见该文档。
 
 I10a 将 `read_file`、`list_directory`、`search_files` 接入主 Agent 的原生 `create_agent`。只有新接受的 Run 具有冻结工具权限、主模型支持 tool calling、会话使用 `trusted_local` 且工作副本就绪时，才注册这些工具。Build 与 Plan 均可读取；没有工作区、旧 Run 缺少权限快照、隔离模式或模型不支持工具时不注册，不回退读取原目录。
 

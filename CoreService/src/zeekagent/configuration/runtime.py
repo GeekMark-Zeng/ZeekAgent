@@ -109,6 +109,6 @@ class RunConfigurationResolver:
             search=search.model_dump(mode="json"),
             memory=memory.model_dump(mode="json"),
             tool_permissions=tool_permissions(user, workspace).model_dump(mode="json"),
-            file_tool_version=3,
+            file_tool_version=4,
             source_digests={"user": document_digest(user), "workspace": document_digest(workspace)},
         )

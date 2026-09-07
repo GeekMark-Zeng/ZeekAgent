@@ -6,6 +6,7 @@ from typing import Any
 from zeekagent.domain.changes import ChangeFile, FileState
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.serialization import new_id
+from zeekagent.integrations.encoded_files import decode_file_content
 from zeekagent.integrations.file_reads import ReadOnlyFiles
 from zeekagent.persistence.blobs import content_digest
 from zeekagent.persistence.change_apply_files import apply_item, observe, preflight
@@ -83,11 +84,11 @@ class FileWrites:
                         409,
                     )
                 content = content.replace(args["old_text"], args["new_text"])
-            data = content.encode("utf-8")
-            if len(data) > self.files.max_file_bytes:
-                raise ServiceError(
-                    ErrorCode.CAPACITY_EXCEEDED, "The replacement exceeds the file limit.", 413
-                )
+            data = decode_file_content(
+                content,
+                args.get("encoding", "utf-8") if name == "write_file" else "utf-8",
+                self.files.max_file_bytes,
+            )
             entry = self.store.put_file(path, data, executable=bool(before and before.executable))
             after = FileState(
                 kind="file",

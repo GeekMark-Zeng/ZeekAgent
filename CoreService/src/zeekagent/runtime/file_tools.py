@@ -26,6 +26,7 @@ from zeekagent.configuration.model_selection import ModelResolver
 from zeekagent.configuration.tool_permissions import tool_permissions
 from zeekagent.domain.content_search import ContentSearchInput
 from zeekagent.domain.contexts import ContextSource
+from zeekagent.domain.encoded_files import EncodedReadFileInput, EncodedWriteFileInput
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.file_tools import WRITE_TOOLS, DeleteFileInput, EditFileInput, WriteFileInput
 from zeekagent.domain.models import Diagnostic, Limits, StrictModel
@@ -35,6 +36,7 @@ from zeekagent.domain.serialization import canonical_json, new_id
 from zeekagent.domain.tool_permissions import ToolPermissionSnapshot
 from zeekagent.domain.working_copies import WorkingCopy
 from zeekagent.integrations.content_search import ContentSearch
+from zeekagent.integrations.encoded_files import read_encoded_file
 from zeekagent.integrations.file_reads import ReadOnlyFiles
 from zeekagent.integrations.file_writes import FileWrites
 from zeekagent.persistence.conversation_tables import sessions
@@ -125,8 +127,17 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
         definitions: list[tuple[str, str, type[StrictModel]]] = [
             (
                 "read_file",
-                "Read UTF-8 text in the session copy using one-based lines.",
-                ReadFileInput,
+                (
+                    "Read UTF-8 text by one-based lines (defaults: start_line=1, max_lines=200), "
+                    "or use encoding=base64 for raw bytes (offset=0, max_bytes=32768). "
+                    "Use only the selected pagination mode. Base64 pages return the whole-file "
+                    "digest; pass it as expected_digest on later pages to detect changed files."
+                    if self.configuration.file_tool_version >= 4
+                    else "Read UTF-8 text in the session copy using one-based lines."
+                ),
+                EncodedReadFileInput
+                if self.configuration.file_tool_version >= 4
+                else ReadFileInput,
             ),
             (
                 "list_directory",
@@ -154,10 +165,22 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                 definitions.append(
                     (
                         "write_file",
-                        "Create UTF-8 text or overwrite using expected_digest from read_file. "
-                        "Null requires an absent file. Parents are created. "
-                        "Plan allows .plan/ only.",
-                        WriteFileInput,
+                        (
+                            "Create UTF-8 text (default) or raw bytes using encoding=base64 and "
+                            "canonical standard Base64 content. Overwrite with the whole-file "
+                            "expected_digest from read_file; null requires an absent file. "
+                            "Parents are created. Decoded content is limited to 4 MiB or the "
+                            "configured lower file limit."
+                            if self.configuration.file_tool_version >= 4
+                            and self.configuration.mode == "build"
+                            else "Create UTF-8 text or overwrite using expected_digest from "
+                            "read_file. Null requires an absent file. Parents are created. "
+                            "Plan allows .plan/ only."
+                        ),
+                        EncodedWriteFileInput
+                        if self.configuration.file_tool_version >= 4
+                        and self.configuration.mode == "build"
+                        else WriteFileInput,
                     )
                 )
             if self.configuration.mode == "build":
@@ -216,6 +239,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
     def executor(self, name: str) -> Callable[..., Awaitable[str]]:
         async def execute(**arguments: Any) -> str:
             assert self.files is not None
+            files = self.files
             control = CaptureControl(
                 Limits.model_validate(self.configuration.limits).tool_timeout_seconds
             )
@@ -238,6 +262,11 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                         call.attempt_id,
                         "running",
                     ),
+                )
+            elif name == "read_file" and self.configuration.file_tool_version >= 4:
+                read_request = EncodedReadFileInput.model_validate(arguments)
+                result = await owned_thread(
+                    lambda: read_encoded_file(files, read_request, control), control
                 )
             elif name == "search_content":
                 request = ContentSearchInput.model_validate(arguments)
