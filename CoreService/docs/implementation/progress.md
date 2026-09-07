@@ -463,3 +463,15 @@
 - Ruff/格式、mypy（188 源文件）、语言/代码文件行数、文档链接和 Git 空白检查通过。修改集中于文件编码适配和能力版本，未修改共享存储、生命周期或调度，本批不运行完整套件；既有两项 LangGraph v3 实验性警告保留。
 - 清单勾选 I10d，新增[二进制读写交付边界](encoded-files.md)，更新总索引及文件/内容搜索文档。I10 整项继续保留未完成，目录删除、Git/网络、Shell/容器和完整恢复仍按原清单推进。
 - 提交标题：`feat(core): support bounded binary file reads and writes`。
+
+## 2026-09-07 · I10e 会话 Git 状态、差异与历史
+
+- 上一提交：`116b030`。继续完成未勾选清单，新增 git_status、git_diff、git_log；仅为就绪 Git worktree 的受信任本机 Build/Plan 注册。新运行冻结 file_tool_version=5，旧运行和 snapshot 副本不自动获得 Git 查询。
+- 通过 docs-langchain/reference-langchain 核对 StructuredTool/输入模型，继续使用既有 ToolNode、工具串行锁、冻结/实时权限、Attempt/消息/SSE。Git 原生参数、环境、porcelain 及对象目录机制经官方文档核验。
+- 每次查询使用临时 Git 管理目录/配置和索引，只读共享对象；清除继承 GIT_* 路由，关闭原仓库/全局/系统配置、外部 diff/textconv/fsmonitor、可选索引更新与联网。检查工作副本、Git 指针反向绑定、HEAD/索引变化；子进程有界输出、超时终止并等待退出。
+- 状态保留索引/工作目录两列；diff 区分 head/staged/unstaged，明确不含未跟踪内容；日志支持字面路径、摘要分页及 expected_head 防跨执行线拼接。SHA-1/SHA-256、二进制提示、截断和无法续页的原因均已实现，没有原目录写入或 Git commit/push。
+- 定向测试先发现并修复默认日志附加 `.` 路径过滤导致空提交消失的问题；随后原生运行复现 Windows 长副本路径下 Git 将 HEAD 当作候选文件名并报 Filename too long，增加明确的修订/路径分隔符 `--` 后 Build/Plan 均通过。
+- 八个受影响模块共 107 项通过，2 项因宿主无法创建符号链接而跳过，保留两项既有 LangGraph v3 实验性警告；覆盖真实 Git 状态/差异/历史、配置不执行、索引保护、SHA-256、输出/超时收束、原生 Agent 往返、版本冻结、实时禁用，以及已有文件工具和权限回归。另补充 Windows 超过 260 字符的实际工作文件路径用例，1 项通过。
+- Ruff/格式、mypy（191 源文件）、源码语言/文件行数、文档链接和 Git 空白检查通过。此批未修改共享存储、服务生命周期或调度，按测试政策执行相关集合，不运行完整套件。未连接真实 Provider，其他宿主平台/容器仍待 I27 验收。
+- 更新任务清单并勾选 I10e，新增[Git 只读交付边界](git-reads.md)及索引，更新各文件工具的版本说明。设计 API 仍为 rc.14、146 操作/109 路径/284 模型，运行时 REST 无新增；I10 的 Git 写入、网络工具和 I11 执行器仍未完成。
+- 提交标题：`feat(core): add isolated read-only Git tools for session copies`。

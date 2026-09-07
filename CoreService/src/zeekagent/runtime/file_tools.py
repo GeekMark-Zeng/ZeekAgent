@@ -29,6 +29,7 @@ from zeekagent.domain.contexts import ContextSource
 from zeekagent.domain.encoded_files import EncodedReadFileInput, EncodedWriteFileInput
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.file_tools import WRITE_TOOLS, DeleteFileInput, EditFileInput, WriteFileInput
+from zeekagent.domain.git_tools import GIT_READ_TOOLS, GitDiffInput, GitLogInput, GitStatusInput
 from zeekagent.domain.models import Diagnostic, Limits, StrictModel
 from zeekagent.domain.resources import ContentBlock
 from zeekagent.domain.runs import Run, RunConfiguration
@@ -39,6 +40,7 @@ from zeekagent.integrations.content_search import ContentSearch
 from zeekagent.integrations.encoded_files import read_encoded_file
 from zeekagent.integrations.file_reads import ReadOnlyFiles
 from zeekagent.integrations.file_writes import FileWrites
+from zeekagent.integrations.git_reads import GitReads
 from zeekagent.persistence.conversation_tables import sessions
 from zeekagent.persistence.execution_repository import execution_event, get_invocation
 from zeekagent.persistence.file_snapshots import SnapshotContentStore
@@ -200,6 +202,31 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                         ),
                     ]
                 )
+        if self.configuration.file_tool_version >= 5 and copy.kind == "worktree":
+            definitions.extend(
+                [
+                    (
+                        "git_status",
+                        "Read the session copy's Git index/worktree status. Two-character "
+                        "status codes use Git porcelain v1. Paths are literal; output is bounded.",
+                        GitStatusInput,
+                    ),
+                    (
+                        "git_diff",
+                        "Read a bounded tracked-file diff in the session copy against HEAD "
+                        "(default), the index (unstaged), or HEAD versus index (staged). Untracked "
+                        "content is excluded. External diff and text converters are disabled.",
+                        GitDiffInput,
+                    ),
+                    (
+                        "git_log",
+                        "Read local commit summaries from the session copy's detached HEAD. "
+                        "Use a literal path to filter, and limit/skip to page. Pass the returned "
+                        "head as expected_head on later pages. No network access.",
+                        GitLogInput,
+                    ),
+                ]
+            )
         for name, description, schema in definitions:
             if all(
                 limit.allowed_tools is None or name in limit.allowed_tools
@@ -263,6 +290,11 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                         "running",
                     ),
                 )
+            elif name in GIT_READ_TOOLS:
+                git_reads = GitReads(files)
+                result = await owned_thread(
+                    lambda: git_reads.execute(name, arguments, control), control
+                )
             elif name == "read_file" and self.configuration.file_tool_version >= 4:
                 read_request = EncodedReadFileInput.model_validate(arguments)
                 result = await owned_thread(
@@ -306,6 +338,8 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             if name == "delete_file"
             else "file_write"
             if name in WRITE_TOOLS
+            else "git"
+            if name in GIT_READ_TOOLS
             else "file_read",
             (Path(path),),
             read_only=name not in WRITE_TOOLS,

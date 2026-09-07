@@ -46,6 +46,10 @@ Build 的上限为工作副本读写，Plan 为只读加 `.plan/` 的 write_file
 
 每次后续模型调用前封存此前已完成的助手输出，协调流投影避免追加到已封存消息；Context 返回这次真正使用的用户消息、助手工具调用和工具结果的稳定 ID、版本与摘要。客户端通过 `message.completed`、`tool.execution` 和既有消息/Attempt/Context API 读取结果。取消对应 Attempt 为 cancelled，工具状态事件为 failed；缺失的结果不会伪装为成功。
 
+## Git 读取 I10e
+
+版本 5 的 Git worktree 会话已接入 git_status/git_diff/git_log；Build/Plan 均可读取，临时 Git 配置和索引防止查询触发共享索引写入或仓库外部程序。详见[Git 读取](git-reads.md)。
+
 ## 后续任务
 
-I10 仍未整体完成：目录/根目录删除、Git、网络抓取及搜索 Provider 尚待接入。I08 仍有会话与 Agent 权限配置、审批/Grant 原生恢复；I11 仍有本机命令及 Linux 容器执行器。当前没有新增 REST 路由，也没有把模拟模型协议测试描述为真实外部 Provider 联调。
+I10 仍未整体完成：目录/根目录删除、Git 写入、网络抓取及搜索 Provider 尚待接入。I08 仍有会话与 Agent 权限配置、审批/Grant 原生恢复；I11 仍有本机命令及 Linux 容器执行器。当前没有新增 REST 路由，也没有把模拟模型协议测试描述为真实外部 Provider 联调。

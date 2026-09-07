@@ -68,6 +68,7 @@
   - [x] I10b 原生 write_file/edit_file/delete_file 普通文件执行、摘要前置条件、Plan .plan 范围与服务硬上限、父目录创建、稳定副作用身份、写前写后快照、未知结果/取消窗口收束；版本冻结避免旧 Run 自动获得写能力。二进制编码读写已在 I10d 交付，目录删除及其他工具继续实施。
   - [x] I10c 原生 search_content：已筛选文件上的 ripgrep JSON 搜索、正则/大小写选项、有界行预览、结果读回校验、超时/取消清理、明确的固定文本回退及旧 Run 能力冻结，见[内容搜索](content-search.md)。
   - [x] I10d read_file 的 Base64 字节分页与整个文件摘要校验、Build write_file 的显式文本/二进制编码、严格解码和字节限额；复用快照、原始产物和变更审核，新版本冻结保留旧 Run/Plan 写入契约，见[二进制读写](encoded-files.md)。
+  - [x] I10e 原生 git_status/git_diff/git_log：会话 worktree 的状态、三种差异和本地历史；临时配置/索引、只读对象共享、禁用外部程序与联网、输出/超时清理、版本冻结与实时权限检查，见[Git 读取](git-reads.md)。Git 写入及网络工具继续实施。
 - [ ] I11 实现本机与 Linux 容器执行器、非交互 Shell 流、超时与进程树取消、后台进程身份/查询/停止及隔离依赖诊断。
 - [ ] I12 实现 Build/Plan、五类内置子 Agent、自定义 Agent 与 extends、强制 @提及、独立上下文、深度/并发约束、模型覆盖和按文件写冲突处理。
 - [ ] I13 实现验证阶段、按项目规则选择 tester/reviewer/lint、最多三次修复、修复范围约束及结果/产物汇总。

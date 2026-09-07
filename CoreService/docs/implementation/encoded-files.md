@@ -4,7 +4,7 @@
 
 ## I10d：已交付范围
 
-新接受的 Run 冻结 `file_tool_version=4`。Build 的 `write_file` 增加显式编码；Build/Plan 的 `read_file` 增加按字节分页。版本 1–3 保留各自原有工具和输入结构，升级不会让旧运行自动接受编码参数。Plan 的 `write_file` 继续使用原来的文本结构和 `.plan/` 路径例外；`edit_file` 仍只做 UTF-8 精确字符串替换。
+I10d 从 `file_tool_version=4` 开始提供编码读写；I10e 的新运行使用版本 5 并增加 Git 读取。Build 的 `write_file` 增加显式编码；Build/Plan 的 `read_file` 增加按字节分页。版本 1–3 保留各自原有工具和输入结构，升级不会让旧运行自动接受编码参数。Plan 的 `write_file` 继续使用原来的文本结构和 `.plan/` 路径例外；`edit_file` 仍只做 UTF-8 精确字符串替换。
 
 继续使用 LangChain 原生 `StructuredTool.args_schema`、Pydantic 校验和 ToolNode 派发。通过 docs-langchain/reference-langchain 核对了[工具输入模型](https://docs.langchain.com/oss/python/langchain/tools#advanced-schema-definition)及 [StructuredTool 参数结构](https://reference.langchain.com/python/langchain-core/tools/structured/StructuredTool/args_schema)。没有引入新的框架或自行实现 Agent 循环。
 

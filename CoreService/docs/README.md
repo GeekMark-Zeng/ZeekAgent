@@ -48,6 +48,7 @@ CoreService/docs/
 | [内容搜索与依赖解析](implementation/content-search.md) | ripgrep、固定文本回退、搜索边界和后续二进制打包 |
 | [文件写入、快照与核对](implementation/file-mutations.md) | 摘要冲突检查、Plan 写范围、前后产物及未知副作用暂停 |
 | [文本与二进制读写](implementation/encoded-files.md) | Base64 字节分页、显式编码、完整文件摘要与原始字节产物 |
+| [Git 只读工具](implementation/git-reads.md) | 会话副本状态、差异和历史、配置/索引隔离与查询边界 |
 | [文件快照内容底座](implementation/file-snapshots.md) | 不可变清单、内容去重/完整性及待接入的工作副本边界 |
 | [相关记忆与实际上下文](implementation/context-memory.md) | 每次模型调用前的 Store 检索、预算/降级、真实来源与用量读回 |
 | [记忆存储与恢复](implementation/memories.md) | 官方 Store、可重放写入、删除抑制和中英文关键词索引 |

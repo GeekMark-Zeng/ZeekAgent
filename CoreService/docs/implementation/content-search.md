@@ -4,7 +4,7 @@
 
 ## I10c：已交付范围
 
-`search_content` 已接入主 Agent 的原生工具链，支持 Build 和 Plan。它沿用工作副本、权限冻结/实时禁用、安全边界、Attempt、工具消息和上下文来源记录；读取不创建副作用 Operation。`file_tool_version` 从 3 开始提供内容搜索（I10d 的新运行使用 4），旧版本 1/2 的运行不会自动获得内容搜索能力，版本 2 的写工具保持可用。
+`search_content` 已接入主 Agent 的原生工具链，支持 Build 和 Plan。它沿用工作副本、权限冻结/实时禁用、安全边界、Attempt、工具消息和上下文来源记录；读取不创建副作用 Operation。`file_tool_version` 从 3 开始提供内容搜索（I10e 的新运行使用 5），旧版本 1/2 的运行不会自动获得内容搜索能力，版本 2 的写工具保持可用。
 
 ```json
 {"pattern":"function_name","path":".","regex":false,"case_sensitive":true,"limit":200}
