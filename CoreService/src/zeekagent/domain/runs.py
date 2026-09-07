@@ -4,6 +4,7 @@ from typing import Annotated, Any, Literal, Self
 
 from pydantic import Field, JsonValue, model_validator
 
+from zeekagent.domain.agents import AgentBinding
 from zeekagent.domain.models import PositiveInt, StrictModel
 from zeekagent.domain.providers import ModelBinding
 from zeekagent.domain.resources import (
@@ -156,9 +157,28 @@ class RunConfiguration(StrictModel):
     search: dict[str, JsonValue] = Field(default_factory=dict)
     web: dict[str, JsonValue] = Field(default_factory=dict)
     sandbox: dict[str, JsonValue] = Field(default_factory=dict)
+    agent_binding: AgentBinding | None = None
     memory: dict[str, JsonValue] = Field(default_factory=dict)
     tool_permissions: dict[str, JsonValue] | None = None
-    file_tool_version: Literal[1, 2, 3, 4, 5, 6, 7, 8, 9] = 1
+    file_tool_version: Literal[1, 2, 3, 4, 5, 6, 7, 8, 9, 10] = 1
+
+    @property
+    def policy_mode(self) -> Literal["build", "plan"]:
+        return (
+            self.agent_binding.policy_mode
+            if self.agent_binding
+            else "plan"
+            if self.mode == "plan"
+            else "build"
+        )
+
+    @property
+    def agent_ref(self) -> str:
+        return (
+            self.agent_binding.source.qualified_name
+            if self.agent_binding
+            else "builtin:" + self.mode
+        )
 
 
 class RunPage(Page[Run]):

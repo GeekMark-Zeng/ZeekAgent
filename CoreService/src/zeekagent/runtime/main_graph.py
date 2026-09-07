@@ -94,15 +94,17 @@ def build_main_graph(
         )
         await phase(
             "plan",
-            "started" if configuration.mode == "plan" else "skipped",
-            None if configuration.mode == "plan" else "This graph answers the request directly.",
+            "started" if configuration.policy_mode == "plan" else "skipped",
+            None
+            if configuration.policy_mode == "plan"
+            else "This graph answers the request directly.",
         )
         await phase("execute", "started")
         return {}
 
     async def conclude(state: MainState) -> dict[str, Any]:
         await phase("execute", "completed")
-        if configuration.mode == "plan":
+        if configuration.policy_mode == "plan":
             await phase("plan", "completed")
         await phase(
             "verify", "skipped", "Project verification tools are not registered in this graph."
@@ -121,8 +123,13 @@ def build_main_graph(
             model,
             tools=[],
             middleware=middleware,
-            system_prompt=system_prompt(configuration.mode),
-            name=configuration.mode,
+            system_prompt=system_prompt(configuration.policy_mode)
+            + (
+                "\n\n" + configuration.agent_binding.definition.system_prompt
+                if configuration.agent_binding
+                else ""
+            ),
+            name="main_agent" if configuration.agent_binding else configuration.mode,
         ),
     )
     builder.add_node("conclude", conclude)

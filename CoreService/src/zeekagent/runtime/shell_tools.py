@@ -38,6 +38,7 @@ from zeekagent.persistence.operation_tables import operations
 from zeekagent.persistence.run_repository import run_record, run_row
 from zeekagent.persistence.workspace_capture import StableCapture
 from zeekagent.persistence.workspace_git import CaptureControl
+from zeekagent.runtime.agent_policy import AgentPolicy
 from zeekagent.runtime.human_tools import review_operation
 from zeekagent.runtime.policy import SteeringBoundary
 from zeekagent.runtime.process_tools import process_summary
@@ -83,12 +84,14 @@ class ShellTools:
         self.resolver = ModelResolver(service.database, settings)
         self.frozen = ToolPermissionSnapshot.model_validate(configuration.tool_permissions)
         self.invocation_id = invocation_id
+        self.agent_policy = AgentPolicy(service.database, settings, configuration)
 
     async def authorize(self) -> None:
         user, workspace = await self.resolver.documents(self.configuration.workspace_id)
         live = tool_permissions(user, workspace)
+        live.agent = await self.agent_policy.current_limit("run_shell")
         isolated = self.configuration.execution_mode == "isolated"
-        if self.configuration.mode != "build" or (
+        if self.configuration.policy_mode != "build" or (
             isolated and self.configuration.file_tool_version < 9
         ):
             raise ServiceError(

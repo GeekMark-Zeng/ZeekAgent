@@ -13,7 +13,8 @@ from pydantic import (
 )
 
 from zeekagent.domain.configuration import ResourceSource, WriteScope
-from zeekagent.domain.models import Diagnostic, StrictModel
+from zeekagent.domain.models import Diagnostic, PositiveInt, StrictModel
+from zeekagent.domain.operations import Digest
 from zeekagent.domain.resources import (
     NonemptyString,
     Page,
@@ -102,3 +103,18 @@ class AgentPatch(PatchModel):
 
 class AgentPage(Page[Agent]):
     pass
+
+
+class AgentBindingSource(StrictModel):
+    id: str
+    version: PositiveInt
+    digest: Digest
+
+
+class AgentBinding(StrictModel):
+    id: str
+    version: PositiveInt
+    definition: AgentDefinition
+    source: ResourceSource
+    sources: list[AgentBindingSource]
+    policy_mode: Literal["build", "plan"]

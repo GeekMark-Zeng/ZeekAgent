@@ -19,9 +19,25 @@ class ToolPermissionSettings(StrictModel):
         )
 
 
+class AgentToolLimit(StrictModel):
+    permission: PermissionLevel
+    allowed_tools: list[str]
+    plan_write_exception: bool = False
+
+    def limit(self, source: str) -> HardLimit:
+        return HardLimit(
+            source, self.permission, frozenset(self.allowed_tools), self.plan_write_exception
+        )
+
+
 class ToolPermissionSnapshot(StrictModel):
     user: ToolPermissionSettings = Field(default_factory=ToolPermissionSettings)
     workspace: ToolPermissionSettings = Field(default_factory=ToolPermissionSettings)
+    agent: AgentToolLimit | None = None
 
     def limits(self, prefix: str) -> tuple[HardLimit, ...]:
-        return (self.user.limit(prefix + " user"), self.workspace.limit(prefix + " workspace"))
+        return (
+            self.user.limit(prefix + " user"),
+            self.workspace.limit(prefix + " workspace"),
+            *((self.agent.limit(prefix + " agent"),) if self.agent is not None else ()),
+        )

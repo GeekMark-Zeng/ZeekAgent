@@ -5,6 +5,8 @@ from urllib.parse import unquote
 from pydantic import JsonValue
 from sqlalchemy import select
 
+from zeekagent.configuration.agent_catalog import AgentCatalog
+from zeekagent.configuration.agent_definitions import resolve_definition
 from zeekagent.configuration.provider_catalog import ProviderCatalog
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.providers import Provider, ProviderFileEntry
@@ -24,6 +26,7 @@ async def check_provider_dependencies(
         return bool(reference and unquote(reference.partition("/")[0]) in keys)
 
     dependencies: list[JsonValue] = []
+    agents = AgentCatalog(catalog.database, catalog.settings)
     async with catalog.database.engine.connect() as connection:
         pending_jobs = (
             (
@@ -75,6 +78,11 @@ async def check_provider_dependencies(
     for scope_id in [None, *scope_ids]:
         if resource.source.scope_id is not None and scope_id != resource.source.scope_id:
             continue
+        for agent in await agents.available(scope_id):
+            if matches(resolve_definition(agent.definition).model_ref):
+                reference_id = "agent:" + agent.id
+                if reference_id not in dependencies:
+                    dependencies.append(reference_id)
         document = (await catalog.read(scope_id)).document
         setting_key = "model_ref" if scope_id else "default_model_ref"
         reference = document.settings.get(setting_key)

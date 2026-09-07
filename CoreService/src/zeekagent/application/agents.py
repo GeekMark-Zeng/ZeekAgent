@@ -19,10 +19,18 @@ from zeekagent.configuration.agent_catalog import (
     publish_agent,
 )
 from zeekagent.configuration.agent_definitions import resolve_definition
+from zeekagent.configuration.agent_selection import select_main
 from zeekagent.configuration.atomic_file import bytes_digest, read_bytes
 from zeekagent.configuration.mutations import ConfigurationMutations
 from zeekagent.configuration.resource_files import resource_path
-from zeekagent.domain.agents import Agent, AgentCreate, AgentDefinition, AgentPage, AgentPatch
+from zeekagent.domain.agents import (
+    Agent,
+    AgentBinding,
+    AgentCreate,
+    AgentDefinition,
+    AgentPage,
+    AgentPatch,
+)
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.models import Diagnostic, StrictModel
 from zeekagent.domain.serialization import new_id, sha256_hex, utc_now
@@ -138,6 +146,14 @@ class AgentService:
     async def recover(self) -> None:
         async with self.lock:
             await self._recover()
+
+    async def bind_main(self, reference: str, workspace_id: str | None) -> AgentBinding:
+        async with self.lock:
+            await self._recover()
+            return await select_main(self.catalog, reference, workspace_id)
+
+    async def validate_main(self, reference: str, workspace_id: str | None) -> None:
+        await self.bind_main(reference, workspace_id)
 
     async def get(self, identifier: str) -> Agent:
         async with self.lock:

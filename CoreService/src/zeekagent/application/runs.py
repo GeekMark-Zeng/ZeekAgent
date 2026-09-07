@@ -221,7 +221,9 @@ class RunService:
                         },
                     )
             mode = request.mode or session["default_agent"]
-            if mode not in {"build", "plan"}:
+            if mode not in {"build", "plan"} and (
+                prepared is None or prepared.agent_binding is None
+            ):
                 raise ServiceError(
                     ErrorCode.RESOURCE_NOT_FOUND, "The main agent is unavailable.", 404
                 )

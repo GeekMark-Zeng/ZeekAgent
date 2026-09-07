@@ -29,5 +29,6 @@ class Context(Resource):
     diagnostics: list[Diagnostic] = Field(default_factory=list)
     memory_sources: list[ContextSource] = Field(default_factory=list)
     message_sources: list[ContextSource] = Field(default_factory=list)
+    agent_sources: list[ContextSource] = Field(default_factory=list)
     input_digest: Digest
     estimated_input_tokens: NonnegativeInt | None = None

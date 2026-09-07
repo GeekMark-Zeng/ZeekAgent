@@ -33,6 +33,7 @@ from zeekagent.integrations.web_search import SEARCH_ENDPOINTS, search_bytes, se
 from zeekagent.integrations.web_transport import WebClient, normalize_url
 from zeekagent.persistence.approval_tables import approvals
 from zeekagent.persistence.run_repository import run_record, run_row
+from zeekagent.runtime.agent_policy import AgentPolicy
 from zeekagent.runtime.human_tools import review_operation
 from zeekagent.runtime.policy import SteeringBoundary
 
@@ -61,10 +62,12 @@ class WebTools:
         self.web = WebSettings.model_validate(configuration.web)
         self.search = SearchSettings.model_validate(configuration.search)
         self.transport = transport
+        self.agent_policy = AgentPolicy(self.database, settings, configuration)
 
     async def authorize(self, name: str) -> None:
         user, workspace = await self.resolver.documents(self.configuration.workspace_id)
         live = tool_permissions(user, workspace)
+        live.agent = await self.agent_policy.current_limit(name)
         if any(
             limit.allowed_tools is not None and name not in limit.allowed_tools
             for limit in (*self.frozen.limits("frozen"), *live.limits("live"))

@@ -569,3 +569,12 @@
 - wheel 和源码包构建通过；新建独立 Windows 虚拟环境，按 uv.lock 约束安装 wheel 后实际启动，health=ok、内置目录 7 项、83 个已实现操作，且基础环境没有 Docker SDK；随后从 wheel 的 sandbox extra 安装 Docker SDK 7.2.0 成功。新增 requirements.lock.txt 作为分发安装约束，避免单独装 wheel 时重新选择未验证版本。
 - Ruff/类型检查、源码语言/1500 行上限与 3062 条本地文档链接检查通过。当前运行时范围 83 操作/65 路径，完整设计规范仍为 146/109/284。I12/I27 整项继续保留未完成。
 - 提交标题：`feat(core): manage layered agent definitions and durable source versions`。
+
+## 2026-09-08 · I12b 主 Agent 运行绑定
+
+- 上一提交：`a576ddc`。会话/轮次接受裸名、完整来源名或 ID 的主 Agent；接受时冻结解析后的提示、权限、模型与来源版本。D39 现在实际使用主 Agent 显式模型，子 Agent 不能用作主模式；旧 Run 保留原冻结行为。
+- 原生 create_agent 使用冻结提示与工具目录，模型和工具派发实时校验来源启用状态及权限收紧。Agent permission 作为硬上限加入交集，普通审批不能突破；Plan 的 `.plan/` 写入例外继续生效。默认 Build 的 workspace_full 不授予宿主原生命令权限，显式 full 覆盖与逐次命令审批的用法已记录。
+- Context 增加实际 Agent 来源版本/摘要并同步 OpenAPI；会话与在途 Run 引用保护 Agent 删除，Agent 模型引用保护 Provider 删除。可写来源被禁用后，尚未派发的无工具模型调用也会停止。
+- 四组受影响回归合计 94 项通过，覆盖主 Agent HTTP 执行、权限、Provider、记忆输入、配置、审批续跑、Plan 写入和实际崩溃恢复。其中取消测试复现读取版本与后台更新竞争，按公开 CAS 契约重读版本后重试，未放宽服务版本校验。
+- Ruff、三平台 mypy（240 源文件）、模块化/单文件 OpenAPI 等价校验和 wheel/源码包构建通过。本批未重复上一阶段的 889 项完整回归；实际子委托、父级权限和强制提及仍继续实施。
+- 提交标题：`feat(core): bind custom main agents and enforce live permission ceilings`。

@@ -14,10 +14,13 @@ from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_mutations import effect_rows, services
 from tests.runtime.test_file_tools import install_transport, tool_stream, workspace_session
+from zeekagent.application.agents import AgentService
 from zeekagent.application.approvals import ApprovalService
 from zeekagent.application.memories import MemoryService
 from zeekagent.application.run_continuations import RunContinuationService
+from zeekagent.domain.agents import AgentCreate
 from zeekagent.domain.approvals import ApprovalDecision
+from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.runs import RunCancel
 from zeekagent.integrations.models import ModelFactory
 
@@ -32,6 +35,20 @@ async def reviewed_command(execution, tmp_path, *, background=False, code=None):
     runs, driver, *_ = execution
     await MemoryService(runs.database, driver.connections.store).initialize()
     session = await workspace_session(execution, tmp_path / "project")
+    await AgentService(runs.database, driver.settings).create(
+        AgentCreate.model_validate(
+            {
+                "write_scope": {"scope": "user"},
+                "definition": {
+                    "name": "build",
+                    "type": "main",
+                    "extends": "builtin",
+                    "permission": "full",
+                },
+            }
+        ),
+        "native-build",
+    )
     command = python_command(
         code
         or 'from pathlib import Path; Path("generated.txt").write_text("from-shell"); '
@@ -131,13 +148,21 @@ async def test_cancel_run_stops_background_process_before_releasing_session(exec
             break
         await asyncio.sleep(0.03)
     assert page.items[0]["status"] == "running"
-    current = await runs.get(run.id)
-    await runs.cancel(
-        run.id,
-        RunCancel(expected_generation=current.generation, expected_version=current.version),
-        current.version,
-        "cancel",
-    )
+    for retry in range(10):
+        current = await runs.get(run.id)
+        try:
+            await runs.cancel(
+                run.id,
+                RunCancel(expected_generation=current.generation, expected_version=current.version),
+                current.version,
+                f"cancel-{retry}",
+            )
+            break
+        except ServiceError as error:
+            if error.code != ErrorCode.VERSION_CONFLICT:
+                raise
+    else:
+        pytest.fail("Run cancellation kept conflicting with concurrent progress updates.")
     await asyncio.wait_for(execution_task, 10)
     assert (await runs.get(run.id)).status == "cancelled"
     process = await driver.processes.get(page.items[0]["id"])

@@ -48,7 +48,11 @@ def database(request: Request) -> Database:
 
 
 def resources(request: Request, store: Annotated[Database, Depends(database)]) -> ResourceService:
-    return ResourceService(store, request.app.state.working_copies.allocate)
+    return ResourceService(
+        store,
+        request.app.state.working_copies.allocate,
+        verify_agent=request.app.state.agents.validate_main,
+    )
 
 
 def history(store: Annotated[Database, Depends(database)]) -> HistoryService:

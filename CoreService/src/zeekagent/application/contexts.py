@@ -81,6 +81,12 @@ class ContextService:
                 memory_ids=[item.id for item in memory_sources],
                 message_sources=message_sources,
                 memory_sources=memory_sources,
+                agent_sources=[
+                    ContextSource.model_validate(item.model_dump())
+                    for item in configuration.agent_binding.sources
+                ]
+                if configuration.agent_binding is not None and invocation.parent_id is None
+                else [],
                 input_digest=input_digest,
                 estimated_input_tokens=estimated_tokens,
                 max_input_tokens=profile.max_input_tokens if profile is not None else None,

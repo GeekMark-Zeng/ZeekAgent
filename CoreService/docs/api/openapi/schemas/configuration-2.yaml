@@ -279,6 +279,11 @@ Context:
       type: array
       items:
         $ref: ../openapi.yaml#/components/schemas/ContextSource
+    agent_sources:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/ContextSource
+      description: Frozen agent and inherited builtin source versions used in the model input.
     memory_sources:
       type: array
       items:

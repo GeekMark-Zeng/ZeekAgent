@@ -66,6 +66,42 @@ async def test_create_persists_the_provider_and_replays_the_original_result(prov
     assert fetched.headers["ETag"] == response.headers["ETag"]
 
 
+async def test_agent_model_reference_protects_its_provider_definition(provider_service):
+    _, client = provider_service
+    provider = await create(client)
+    agent = await client.post(
+        "/api/v1/agents",
+        headers={"Idempotency-Key": "consumer"},
+        json={
+            "write_scope": {"scope": "user"},
+            "definition": {
+                "name": "consumer",
+                "type": "main",
+                "description": "Consumer",
+                "system_prompt": "Use the model.",
+                "model_ref": "test/test-model",
+            },
+        },
+    )
+    assert agent.status_code == 201, agent.text
+    blocked = await client.delete(
+        provider.headers["Location"], headers={"If-Match": provider.headers["ETag"]}
+    )
+    assert blocked.status_code == 409, blocked.text
+    assert "agent:" + agent.json()["id"] in blocked.json()["error"]["details"]["dependencies"]
+    cleared = await client.patch(
+        agent.headers["Location"],
+        headers={"If-Match": agent.headers["ETag"]},
+        json={"definition": {**agent.json()["definition"], "model_ref": None}},
+    )
+    assert cleared.status_code == 200
+    assert (
+        await client.delete(
+            provider.headers["Location"], headers={"If-Match": provider.headers["ETag"]}
+        )
+    ).status_code == 204
+
+
 async def test_provider_patch_replaces_profiles_and_checks_the_resource_version(provider_service):
     _, client = provider_service
     created = await create(client)

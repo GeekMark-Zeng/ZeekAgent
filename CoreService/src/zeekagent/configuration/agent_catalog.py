@@ -389,7 +389,7 @@ class AgentCatalog:
             raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Agent not found.", 404)
         return row
 
-    async def effective(self, workspace_id: str | None) -> list[Agent]:
+    async def available(self, workspace_id: str | None) -> list[Agent]:
         await self.refresh(None)
         if workspace_id is not None:
             await self.refresh(workspace_id)
@@ -408,9 +408,15 @@ class AgentCatalog:
                 .mappings()
                 .all()
             )
+        return [
+            Agent.model_validate(row["snapshot_json"])
+            for row in sorted(
+                rows, key=lambda row: (SCOPE_ORDER[row["source_scope"]], row["source_key"])
+            )
+        ]
+
+    async def effective(self, workspace_id: str | None) -> list[Agent]:
         result = {}
-        for row in sorted(
-            rows, key=lambda row: (SCOPE_ORDER[row["source_scope"]], row["source_key"])
-        ):
-            result[row["source_key"]] = Agent.model_validate(row["snapshot_json"])
+        for agent in await self.available(workspace_id):
+            result[agent.definition.name] = agent
         return [result[key] for key in sorted(result)]

@@ -55,6 +55,7 @@ from zeekagent.persistence.file_snapshots import SnapshotContentStore
 from zeekagent.persistence.run_repository import run_record, run_row
 from zeekagent.persistence.working_copy_tables import working_copies
 from zeekagent.persistence.workspace_git import CaptureControl
+from zeekagent.runtime.agent_policy import AgentPolicy
 from zeekagent.runtime.artifact_tools import read_artifact
 from zeekagent.runtime.event_projection import GraphEventProjection
 from zeekagent.runtime.human_tools import AskUserInput, ask_user, review_operation
@@ -124,6 +125,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
         self.mutations: FileMutationService | None = None
         self.shell = ShellTools(processes, settings, run, configuration, observer.invocation_id)
         self.processes = processes
+        self.agent_policy = AgentPolicy(self.journal.database, settings, configuration)
         self.web = WebTools(
             ArtifactService(self.journal.database, settings),
             credentials,
@@ -243,7 +245,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                 )
             )
         if self.configuration.file_tool_version >= 2:
-            if self.configuration.mode in {"build", "plan"}:
+            if self.configuration.policy_mode in {"build", "plan"}:
                 definitions.append(
                     (
                         "write_file",
@@ -254,18 +256,18 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                             "Parents are created. Decoded content is limited to 4 MiB or the "
                             "configured lower file limit."
                             if self.configuration.file_tool_version >= 4
-                            and self.configuration.mode == "build"
+                            and self.configuration.policy_mode == "build"
                             else "Create UTF-8 text or overwrite using expected_digest from "
                             "read_file. Null requires an absent file. Parents are created. "
                             "Plan allows .plan/ only."
                         ),
                         EncodedWriteFileInput
                         if self.configuration.file_tool_version >= 4
-                        and self.configuration.mode == "build"
+                        and self.configuration.policy_mode == "build"
                         else WriteFileInput,
                     )
                 )
-            if self.configuration.mode == "build":
+            if self.configuration.policy_mode == "build":
                 definitions.extend(
                     [
                         (
@@ -307,7 +309,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                     ),
                 ]
             )
-        if self.configuration.file_tool_version >= 7 and self.configuration.mode == "build":
+        if self.configuration.file_tool_version >= 7 and self.configuration.policy_mode == "build":
             definitions.append(
                 (
                     "run_shell",
@@ -469,6 +471,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
         return execute
 
     async def authorize(self, name: str, arguments: dict[str, Any]) -> None:
+        agent_limit = await self.agent_policy.current_limit(name)
         if name in {"web_fetch", "web_search"}:
             if name not in {tool.name for tool in self.tools}:
                 raise ServiceError(
@@ -509,6 +512,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             )
         user, workspace = await self.resolver.documents(self.configuration.workspace_id)
         live = tool_permissions(user, workspace)
+        live.agent = agent_limit
         path = arguments.get("path", ".")
         if not isinstance(path, str):
             raise ServiceError(ErrorCode.INVALID_REQUEST, "A path must be a string.", 422)
@@ -527,9 +531,11 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
         limits = (
             HardLimit(
                 "registered file tools",
-                "workspace_full" if self.configuration.mode == "build" else "workspace_readonly",
+                "workspace_full"
+                if self.configuration.policy_mode == "build"
+                else "workspace_readonly",
                 frozenset(tool.name for tool in self.tools),
-                plan_write_exception=self.configuration.mode == "plan",
+                plan_write_exception=self.configuration.policy_mode == "plan",
             ),
             *self.frozen.limits("frozen"),
             *live.limits("live"),
@@ -543,7 +549,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                 workspace=self.files.root,
                 automatic=settings.automatic_level,
                 limits=limits,
-                mode="plan" if self.configuration.mode == "plan" else "build",
+                mode="plan" if self.configuration.policy_mode == "plan" else "build",
             )
             if decision.disposition == "deny":
                 raise ServiceError(ErrorCode.PERMISSION_DENIED, decision.reason, 403)
@@ -577,6 +583,15 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
         handler: Callable[[ModelRequest[Any]], Awaitable[ModelResponse[Any]]],
     ) -> ModelResponse[Any]:
         await self.projection.settle_completed()
+        limit = await self.agent_policy.current_limit()
+        if limit is not None:
+            request = request.override(
+                tools=[
+                    tool
+                    for tool in request.tools
+                    if isinstance(tool, BaseTool) and tool.name in limit.allowed_tools
+                ]
+            )
         return await handler(request)
 
     async def awrap_tool_call(
@@ -713,7 +728,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                         turn_id=self.run.turn_id,
                         invocation_id=self.observer.invocation_id,
                         attempt_id=attempt.id,
-                        agent_name="builtin:" + self.configuration.mode,
+                        agent_name=self.configuration.agent_ref,
                     )
                     invocation = await get_invocation(
                         transaction.connection, self.observer.invocation_id

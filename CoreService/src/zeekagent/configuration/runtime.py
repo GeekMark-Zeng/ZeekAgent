@@ -1,11 +1,16 @@
 """Prepare immutable run configuration from one bounded read of each source."""
 
+from collections.abc import Awaitable, Callable
+
 from pydantic import BaseModel, JsonValue, ValidationError
 
 from zeekagent.config import AppSettings
+from zeekagent.configuration.agent_catalog import AgentCatalog
+from zeekagent.configuration.agent_selection import select_main
 from zeekagent.configuration.files import document_digest, load_document
 from zeekagent.configuration.model_selection import ModelResolver
 from zeekagent.configuration.tool_permissions import tool_permissions
+from zeekagent.domain.agents import AgentBinding
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.exports import ExportSettings
 from zeekagent.domain.models import Limits, MemorySettings, SearchSettings
@@ -13,6 +18,7 @@ from zeekagent.domain.processes import ProcessSettings
 from zeekagent.domain.resources import Session
 from zeekagent.domain.runs import RunConfiguration, TurnCreate
 from zeekagent.domain.sandbox import SandboxSettings
+from zeekagent.domain.tool_permissions import AgentToolLimit
 from zeekagent.domain.web_tools import WebSettings
 from zeekagent.domain.working_copies import WorkingCopySettings
 from zeekagent.persistence.transactions import Database
@@ -57,12 +63,25 @@ async def apply_startup_limits(settings: AppSettings) -> None:
 
 
 class RunConfigurationResolver:
-    def __init__(self, database: Database, settings: AppSettings) -> None:
+    def __init__(
+        self,
+        database: Database,
+        settings: AppSettings,
+        bind_agent: Callable[[str, str | None], Awaitable[AgentBinding]] | None = None,
+    ) -> None:
         self.models = ModelResolver(database, settings)
         self.settings = settings
+        self.agent_catalog = AgentCatalog(database, settings)
+        self.bind_agent = bind_agent
 
     async def prepare(self, session: Session, request: TurnCreate) -> RunConfiguration:
         user, workspace = await self.models.documents(session.workspace_id)
+        mode = request.mode or session.mode
+        agent = (
+            await self.bind_agent(mode, session.workspace_id)
+            if self.bind_agent
+            else await select_main(self.agent_catalog, mode, session.workspace_id)
+        )
         binding = self.models.resolve_documents(
             user,
             workspace,
@@ -70,6 +89,7 @@ class RunConfigurationResolver:
             turn_model=request.model_ref,
             turn_model_present="model_ref" in request.model_fields_set,
             session_model=session.model_ref,
+            agent_model=agent.definition.model_ref,
         )
         fallback_bindings = []
         seen = {(binding.provider_resource_id, binding.profile.name)}
@@ -109,10 +129,17 @@ class RunConfigurationResolver:
             raise ServiceError(
                 ErrorCode.INVALID_REQUEST, "The effective run settings are invalid.", 422
             ) from None
+        permissions = tool_permissions(user, workspace)
+        permissions.agent = AgentToolLimit(
+            permission=agent.definition.permission,
+            allowed_tools=agent.definition.tools,
+            plan_write_exception=agent.policy_mode == "plan",
+        )
         return RunConfiguration(
             mode=request.mode or session.mode,
             model_ref=binding.model_ref,
             model_binding=binding,
+            agent_binding=agent,
             fallback_bindings=fallback_bindings,
             workspace_id=session.workspace_id,
             execution_mode=session.execution_mode,
@@ -122,7 +149,7 @@ class RunConfigurationResolver:
             web=self.settings.web.model_dump(mode="json"),
             sandbox=self.settings.sandbox.model_dump(mode="json"),
             memory=memory.model_dump(mode="json"),
-            tool_permissions=tool_permissions(user, workspace).model_dump(mode="json"),
-            file_tool_version=9,
+            tool_permissions=permissions.model_dump(mode="json"),
+            file_tool_version=10,
             source_digests={"user": document_digest(user), "workspace": document_digest(workspace)},
         )

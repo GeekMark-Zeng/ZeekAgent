@@ -149,7 +149,7 @@ def create_app(
                 connections.business,
                 settings,
                 prepare_configuration=RunConfigurationResolver(
-                    connections.business, settings
+                    connections.business, settings, bind_agent=app.state.agents.bind_main
                 ).prepare
                 if start_executor
                 else None,

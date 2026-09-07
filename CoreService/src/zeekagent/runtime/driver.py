@@ -33,6 +33,7 @@ from zeekagent.integrations.models import (
     transient_model_error,
 )
 from zeekagent.persistence.connections import Connections
+from zeekagent.runtime.agent_policy import AgentDispatchGate, AgentPolicy
 from zeekagent.runtime.context import ContextAssembler
 from zeekagent.runtime.context_limits import is_context_overflow, overflow_diagnostic
 from zeekagent.runtime.continuation import consume_continuation, read_continuation, restore_observer
@@ -171,7 +172,7 @@ class RunDriver:
                 run.id,
                 run.generation,
                 new_id("main"),
-                agent_ref="builtin:" + configuration.mode,
+                agent_ref=configuration.agent_ref,
                 model_ref=configuration.model_ref,
             )
         )
@@ -195,6 +196,8 @@ class RunDriver:
         guided = False
         waiting: Literal["waiting_input", "waiting_approval"] | None = None
 
+        agent_policy = AgentPolicy(self.runs.database, self.settings, configuration)
+
         async def authorize(binding: Any) -> None:
             current = await self.runs.get(run.id)
             if current.status != "running" or current.generation != run.generation:
@@ -202,6 +205,7 @@ class RunDriver:
                     ErrorCode.RUN_GENERATION_CONFLICT, "Model dispatch is no longer current.", 409
                 )
             await self.policy.authorize(binding)
+            await agent_policy.current_limit()
 
         try:
             assert self.connections.saver is not None and self.connections.store is not None
@@ -244,6 +248,7 @@ class RunDriver:
                             *fallback_middleware,
                             model_retry_middleware(),
                             control.scope,
+                            AgentDispatchGate(agent_policy),
                             *file_middleware,
                             ModelDispatchGate(self.runs, run.id, run.generation, self.capacity),
                             *(

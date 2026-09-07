@@ -2392,6 +2392,7 @@ D43：test_kind=embedding 时禁止 model_ref，使用 Provider 的 embedding_pr
 | `input_digest` | [Digest](#digest) | 否 | - | 观察到的原生输入摘要 |
 | `message_sources` | array<[ContextSource](#contextsource)> | 否 | [] | 原始消息版本及摘要 |
 | `memory_sources` | array<[ContextSource](#contextsource)> | 否 | [] | 实际使用的记忆版本及正文摘要 |
+| `agent_sources` | array<[ContextSource](#contextsource)> | 否 | [] | 实际使用的 Agent 定义及其内置继承来源版本/摘要 |
 | `estimated_input_tokens` | integer / null | 否 | null | 独立于 provider usage 的原生输入估算，包含消息、工具定义及响应格式；明细见 diagnostics |
 
 允许额外字段

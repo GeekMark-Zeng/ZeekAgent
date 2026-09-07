@@ -110,9 +110,11 @@ class ResourceService:
         self,
         database: Database,
         prepare_copy: Callable[[Transaction, Session], Awaitable[str | None]] | None = None,
+        verify_agent: Callable[[str, str | None], Awaitable[None]] | None = None,
     ) -> None:
         self.database = database
         self.prepare_copy = prepare_copy
+        self.verify_agent = verify_agent
         self.paginator = Paginator(database)
 
     async def get_workspace(self, resource_id: str) -> Workspace:
@@ -241,8 +243,12 @@ class ResourceService:
         return session_record(row)
 
     async def create_session(self, request: SessionCreate, key: str | None) -> MutationResult:
+        async def prepare() -> None:
+            if self.verify_agent is not None:
+                await self.verify_agent(request.mode, request.workspace_id)
+
         async def create(transaction: Transaction) -> MutationResult:
-            if request.mode not in {"build", "plan"}:
+            if self.verify_agent is None and request.mode not in {"build", "plan"}:
                 raise ServiceError(
                     ErrorCode.RESOURCE_NOT_FOUND, "The main agent is not available.", 404
                 )
@@ -284,7 +290,12 @@ class ResourceService:
             )
 
         return await self.database.mutate(
-            "POST", "/api/v1/sessions", key, request.model_dump(mode="json"), create
+            "POST",
+            "/api/v1/sessions",
+            key,
+            request.model_dump(mode="json"),
+            create,
+            prepare=prepare,
         )
 
     async def update_session(
@@ -292,7 +303,14 @@ class ResourceService:
     ) -> Session:
         values = request.model_dump(exclude_unset=True)
         if "mode" in values:
-            if values["mode"] not in {"build", "plan"}:
+            if self.verify_agent is not None:
+                current = await self.get_session(resource_id)
+                if current.version != version:
+                    raise ServiceError(
+                        ErrorCode.VERSION_CONFLICT, "The session version changed.", 412
+                    )
+                await self.verify_agent(values["mode"], current.workspace_id)
+            elif values["mode"] not in {"build", "plan"}:
                 raise ServiceError(
                     ErrorCode.RESOURCE_NOT_FOUND, "The main agent is not available.", 404
                 )
