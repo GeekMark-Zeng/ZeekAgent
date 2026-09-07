@@ -85,6 +85,7 @@ class ModelObserver(AsyncCallbackHandler):
         self.parent_attempt_id = parent_attempt_id
         self.source_ids = source_ids
         self.message_sources: list[ContextSource] = []
+        self.source_aliases: dict[str, str] = {}
         self.context_diagnostics: list[Diagnostic] = []
         self.contexts = ContextService(journal.database)
         self.calls: dict[str, ObservedModelCall] = {}
@@ -110,7 +111,10 @@ class ModelObserver(AsyncCallbackHandler):
         injection = current_memory.get()
         memory_sources = injection.sources if injection is not None else []
         native_ids = {
-            message.id for group in messages for message in group if message.id is not None
+            self.source_aliases.get(message.id, message.id)
+            for group in messages
+            for message in group
+            if message.id is not None
         }
         message_sources = [source for source in self.message_sources if source.id in native_ids]
         await self.contexts.capture(
@@ -128,7 +132,7 @@ class ModelObserver(AsyncCallbackHandler):
             ],
         )
         source_ids = list(
-            dict.fromkeys([*(self.source_ids or []), *(source.id for source in memory_sources)])
+            dict.fromkeys(source.id for source in [*message_sources, *memory_sources])
         )
         message = await self.streams.open(attempt.id, source_ids=source_ids)
         call.message_id = message.id

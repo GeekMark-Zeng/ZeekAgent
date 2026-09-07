@@ -5,6 +5,7 @@ from pydantic import BaseModel, JsonValue, ValidationError
 from zeekagent.config import AppSettings
 from zeekagent.configuration.files import document_digest, load_document
 from zeekagent.configuration.model_selection import ModelResolver
+from zeekagent.configuration.tool_permissions import tool_permissions
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.exports import ExportSettings
 from zeekagent.domain.models import Limits, MemorySettings, SearchSettings
@@ -107,5 +108,6 @@ class RunConfigurationResolver:
             limits=limits.model_dump(mode="json"),
             search=search.model_dump(mode="json"),
             memory=memory.model_dump(mode="json"),
+            tool_permissions=tool_permissions(user, workspace).model_dump(mode="json"),
             source_digests={"user": document_digest(user), "workspace": document_digest(workspace)},
         )

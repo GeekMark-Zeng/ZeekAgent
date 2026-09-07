@@ -1,0 +1,27 @@
+"""Frozen and live configuration ceilings for tool dispatch."""
+
+from pydantic import Field
+
+from zeekagent.domain.models import StrictModel
+from zeekagent.security.permissions import HardLimit, PermissionLevel
+
+
+class ToolPermissionSettings(StrictModel):
+    automatic_level: PermissionLevel = "workspace_full"
+    max_level: PermissionLevel = "full"
+    allowed_tools: list[str] | None = None
+
+    def limit(self, source: str) -> HardLimit:
+        return HardLimit(
+            source,
+            self.max_level,
+            None if self.allowed_tools is None else frozenset(self.allowed_tools),
+        )
+
+
+class ToolPermissionSnapshot(StrictModel):
+    user: ToolPermissionSettings = Field(default_factory=ToolPermissionSettings)
+    workspace: ToolPermissionSettings = Field(default_factory=ToolPermissionSettings)
+
+    def limits(self, prefix: str) -> tuple[HardLimit, ...]:
+        return (self.user.limit(prefix + " user"), self.workspace.limit(prefix + " workspace"))

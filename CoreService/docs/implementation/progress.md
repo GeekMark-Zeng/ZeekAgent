@@ -406,3 +406,17 @@
 - Ruff/格式/mypy（176 源文件）、语言/文件行数、OpenAPI 标准及模块化/单文件等价校验通过。规范 rc.13 为 146 操作/109 路径/284 模型；运行时 74 操作/59 路径。所有代码、测试和文档限于 CoreService，文件合入测试仅操作临时项目。
 - 清单勾选 I09c/I09d；Agent 文件工具/分叉调用方、后台进程写入租约、保留清理和其他宿主平台验收仍按后续任务承接。详见[审核与应用](changesets.md)。
 - 提交标题：`feat(core): review and apply immutable changesets with recoverable effects`。
+
+## 2026-09-07 · I08d/I10a 原生只读文件执行与权限复核
+
+- 上一提交：`463f981`。继续落实未完成清单，按用户授权自主确定常规实现细节，未增加需要逐项确认的问题。
+- 主 Agent 通过原生 create_agent/ToolNode 和 StructuredTool 注册 read_file/list_directory/search_files，复用 awrap_tool_call；框架能力由 docs-langchain/reference-langchain MCP 和当前安装包签名核验。没有引入 Deep Agents 或自定义 ReAct 调度。
+- 新 Run 冻结用户/项目 settings.permissions，两层硬限制独立保存，实际派发前重读当前配置并取交集，限制收紧立即生效、放宽不扩张当轮权限。执行检查运行代次、取消、待处理引导及就绪副本身份；当前只注册受信任本机会话副本只读工具。
+- 读取、列举和 pathspec 嵌套 gitignore 搜索有明确大小/数量/深度/时间边界；拒绝越界、Git 管理目录、链接、junction 和 Windows 路径别名。先复现 `.git./config` 绕过，再修复路径别名验证。取消时等待读取线程退出，才结束 Run。
+- 每个工具调用保存 Attempt、结果消息和事件；下一轮可重建完整原生工具消息组。同轮后续模型请求前协调流投影、封存完整助手输出并保存来源映射；进一步先复现并修复回答 source_ids 与下一轮 Context 缺失工具来源的问题。
+- 无副作用读取不制造 Operation，tool.execution.operation_id 可为 null；同步 API 文档及 rc.14 的模块化/分发规范。设计数量维持 146 操作/109 路径/284 模型；运行时维持 74 操作/59 路径。
+- 定向验证包括 Build/Plan 实际 SDK 协议工具往返、并行结果、独立副本内容、历史复用、实时禁用、冻结防扩权、隔离模式无本机回退、无效参数/越界错误、线程取消，以及上下文版本/摘要。最终上下文修正的四个受影响模块 34 项通过；没有连接真实 Provider 或宣称已完成其他宿主平台验收。
+- 因本批涉及共享运行调度、配置快照及流投影，执行一次完整回归：632 项通过、4 项宿主符号链接权限跳过、4 项既有依赖警告，耗时 11 分 22 秒。全量启动后补充的回答/后续轮次来源修正使用上述 34 项定向集合验证，按测试政策不重复全量。
+- Ruff/格式检查、mypy（180 源文件）、源代码语言/文件大小与文档链接检查通过；OpenAPI 两种格式等价、标准与全部 Schema 校验通过。全部改动限定 CoreService，Git 提交从仓库根目录执行。
+- 已勾选 I08d/I10a，更新索引、权限与模型接入说明，详见[只读文件工具](file-tools.md)。写入/编辑/删除、ripgrep、Git/网络、Shell/容器、会话/Agent 权限和批准后原生恢复继续保留未完成。
+- 提交标题：`feat(core): execute native read-only tools with durable permission checks`。

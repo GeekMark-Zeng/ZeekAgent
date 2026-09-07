@@ -1,11 +1,13 @@
 """Project native v3 message events into the service's durable output protocol."""
 
+import asyncio
 from time import monotonic
 from typing import Any, Literal
 
 from langchain_core.messages import AIMessage
 
 from zeekagent.application.message_streams import StreamFragment
+from zeekagent.domain.contexts import ContextSource
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.runtime.model_observer import ModelObserver, public_blocks
 
@@ -19,8 +21,13 @@ class GraphEventProjection:
         self.flush_seconds = flush_seconds
         self.pending: dict[str, list[StreamFragment]] = {}
         self.last_flush: dict[str, float] = {}
+        self.lock = asyncio.Lock()
 
     async def consume(self, event: dict[str, Any]) -> None:
+        async with self.lock:
+            await self._consume(event)
+
+    async def _consume(self, event: dict[str, Any]) -> None:
         if event.get("method") != "messages":
             return
         data = event["params"]["data"]
@@ -38,7 +45,7 @@ class GraphEventProjection:
         if not isinstance(native_id, str):
             return
         call = self.observer.calls.get(native_id)
-        if call is None:
+        if call is None or call.sealed:
             # Historical graph values are not new model attempts or newly generated output.
             return
         event_type = payload.get("event")
@@ -121,3 +128,25 @@ class GraphEventProjection:
     async def finalize(self, *, cancelled: bool = False) -> None:
         await self.flush()
         await self.observer.finalize(cancelled=cancelled)
+
+    async def settle_completed(self) -> None:
+        """Seal prior complete outputs before another model request uses them."""
+        async with self.lock:
+            await self.flush()
+            for call in self.observer.calls.values():
+                if call.output is None or not call.completed.is_set():
+                    continue
+                message = await self.observer.streams.seal(
+                    call.attempt_id, public_blocks(call.output)
+                )
+                call.sealed = True
+                if call.output.id is not None:
+                    self.observer.source_aliases[call.output.id] = message.id
+                self.observer.message_sources = [
+                    source for source in self.observer.message_sources if source.id != message.id
+                ]
+                self.observer.message_sources.append(
+                    ContextSource(
+                        id=message.id, version=message.version, digest=message.content_digest
+                    )
+                )

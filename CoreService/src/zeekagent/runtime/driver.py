@@ -31,6 +31,7 @@ from zeekagent.integrations.models import (
 from zeekagent.persistence.connections import Connections
 from zeekagent.runtime.context import ContextAssembler
 from zeekagent.runtime.event_projection import GraphEventProjection
+from zeekagent.runtime.file_tools import FileToolMiddleware
 from zeekagent.runtime.main_graph import build_main_graph
 from zeekagent.runtime.memory_context import MemoryContextMiddleware
 from zeekagent.runtime.model_fallback import open_run_models
@@ -176,6 +177,18 @@ class RunDriver:
                 async with open_run_models(
                     self.factory_builder(authorize), configuration, [observer]
                 ) as (model, fallback_middleware):
+                    file_middleware = []
+                    if (
+                        configuration.tool_permissions is not None
+                        and configuration.execution_mode == "trusted_local"
+                        and configuration.workspace_id is not None
+                        and configuration.model_binding.profile.tool_calling
+                    ):
+                        file_tools = FileToolMiddleware(
+                            run, configuration, self.settings, observer, projection
+                        )
+                        await file_tools.prepare()
+                        file_middleware.append(file_tools)
                     graph = build_main_graph(
                         model,
                         run,
@@ -195,6 +208,7 @@ class RunDriver:
                             *fallback_middleware,
                             model_retry_middleware(),
                             control.scope,
+                            *file_middleware,
                             ModelDispatchGate(self.runs, run.id, run.generation, self.capacity),
                             *(
                                 [

@@ -97,7 +97,7 @@ curl.exe -N "$base/events?run_id=$($accepted.run_id)"
 
 接受响应为 202，后台工作由服务持有。重复相同幂等键及请求只返回原接受结果；断开 SSE 或创建请求的客户端不取消工作。可通过 Run 与 snapshot 读回完整状态。`cancel` 和 `inputs` 同时需要 `Idempotency-Key`、读取到的 `ETag` 作为 `If-Match`，以及请求中的目标 generation；精确字段见 [API 文档](../api/api-reference.md)。
 
-当前外层 StateGraph 负责上下文、阶段记录和 checkpoint，内层原生 create_agent 负责模型调用。工具尚未注册，因此意图、验证和修复按原因跳过；Plan 提供计划并等待显式切换，不能执行文件修改。图片的协议适配已存在，但服务 Artifact 解析器尚未接入，图片运行会明确报依赖缺失。
+当前外层 StateGraph 负责上下文、阶段记录和 checkpoint，内层原生 create_agent 负责模型及工具调用。I10a 已在就绪的受信任本机会话副本中注册三个只读文件工具，见[交付边界](file-tools.md)；意图分类、验证和修复仍按原因跳过。Plan 可读取文件并提供计划，等待显式切换，不执行文件修改。服务 Artifact 图片解析已接入三种模型协议，按主模型/备用模型能力验证。
 
 `settings.limits` 的全局并发、事件保留和升级备份配置在启动时生效；目前修改这些服务参数后需要重启。每轮运行时长、工具超时等限制在接受时重新读取并冻结。默认模型请求并发 10、活动运行时长 3600 秒，时长达到上限时暂停并结束在途请求；恢复接口交付前可显式取消释放会话。V1 只展示 token/费用，未知值保留未知，不接受 token/费用硬预算字段。
 

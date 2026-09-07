@@ -33,6 +33,7 @@ class PreparedContext:
     diagnostics: list[Diagnostic] = field(default_factory=list)
     projected_bytes: int = 0
     message_sources: list[ContextSource] = field(default_factory=list)
+    source_aliases: dict[str, str] = field(default_factory=dict)
 
 
 class ContextAssembler:
@@ -148,6 +149,13 @@ class ContextAssembler:
                     )
                     continue
                 self._append(context, native_group, [item.id for item in group])
+                context.source_aliases.update(
+                    {
+                        message.id + ":" + block.block_id: message.id
+                        for message in group[1:]
+                        for block in message.content_blocks
+                    }
+                )
             else:
                 content = await self._content(message, profile)
                 if content:

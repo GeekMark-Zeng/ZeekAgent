@@ -78,6 +78,7 @@ def build_main_graph(
         prepared = await assembler.for_run(run.id, configuration.model_binding.profile)
         observer.source_ids = prepared.source_ids
         observer.message_sources = prepared.message_sources
+        observer.source_aliases = prepared.source_aliases
         observer.context_diagnostics = prepared.diagnostics
         await phase("context", "completed")
         return {
@@ -88,7 +89,7 @@ def build_main_graph(
 
     async def prepare(state: MainState) -> dict[str, Any]:
         await phase(
-            "intent", "skipped", "The conversation graph does not dispatch task-specific tools."
+            "intent", "skipped", "The main agent selects from its registered tools directly."
         )
         await phase(
             "plan",
@@ -102,7 +103,9 @@ def build_main_graph(
         await phase("execute", "completed")
         if configuration.mode == "plan":
             await phase("plan", "completed")
-        await phase("verify", "skipped", "This graph has no filesystem or command tools to verify.")
+        await phase(
+            "verify", "skipped", "This graph performs no file mutations or command execution."
+        )
         await phase("fix", "skipped", "No verification failure was produced.")
         await phase("response", "started")
         await phase("response", "completed")

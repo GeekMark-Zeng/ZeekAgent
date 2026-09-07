@@ -155,6 +155,7 @@ class RunConfiguration(StrictModel):
     source_digests: dict[str, str] = Field(default_factory=dict)
     search: dict[str, JsonValue] = Field(default_factory=dict)
     memory: dict[str, JsonValue] = Field(default_factory=dict)
+    tool_permissions: dict[str, JsonValue] | None = None
 
 
 class RunPage(Page[Run]):
