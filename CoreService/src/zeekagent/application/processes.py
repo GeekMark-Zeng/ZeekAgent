@@ -18,6 +18,7 @@ from zeekagent.application.process_records import (
     process_event,
     save_process,
 )
+from zeekagent.application.process_recovery import recover_process
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.operations import Operation
 from zeekagent.domain.processes import Process, ProcessPage, ProcessSettings, ProcessStop
@@ -45,10 +46,14 @@ class ProcessService:
         self.operations = OperationService(database, artifacts)
         self.paginator = Paginator(database)
         self.active: dict[str, ActiveProcess] = {}
+        self.launch_lock = asyncio.Lock()
 
     async def get(self, identifier: str) -> Process:
         async with self.database.transaction() as transaction:
-            return await get_process(transaction, identifier)
+            current = await get_process(transaction, identifier)
+            if current.status == "recovery_required" and current.id not in self.active:
+                current = await recover_process(transaction, current)
+            return current
 
     async def list_run(
         self,
@@ -60,7 +65,7 @@ class ProcessService:
     ) -> ProcessPage:
         async def read(transaction: Transaction) -> list[dict[str, JsonValue]]:
             await run_row(transaction.connection, run_id)
-            return list(
+            values = list(
                 (
                     await transaction.connection.scalars(
                         select(processes.c.snapshot_json)
@@ -69,6 +74,13 @@ class ProcessService:
                     )
                 ).all()
             )
+            result = []
+            for value in values:
+                current = Process.model_validate(value)
+                if current.status == "recovery_required" and current.id not in self.active:
+                    current = await recover_process(transaction, current)
+                result.append(current.model_dump(mode="json"))
+            return result
 
         page = await self.paginator.page(
             {"resource": "processes", "run_id": run_id},
@@ -134,6 +146,23 @@ class ProcessService:
         authorize: Callable[[], Awaitable[None]],
         finalize: Callable[[], Awaitable[dict[str, JsonValue]]] | None = None,
     ) -> Process:
+        async with self.launch_lock:
+            return await self._launch(
+                operation, run, attempt_id, argv, cwd, timeout_seconds, authorize, finalize
+            )
+
+    async def _launch(
+        self,
+        operation: Operation,
+        run: Run,
+        attempt_id: str,
+        argv: list[str],
+        cwd: Path,
+        timeout_seconds: float,
+        authorize: Callable[[], Awaitable[None]],
+        finalize: Callable[[], Awaitable[dict[str, JsonValue]]] | None,
+    ) -> Process:
+        operation = await self.operations.get(operation.id)
         now = utc_now()
         resource = Process(
             id=new_id("process"),
@@ -153,14 +182,29 @@ class ProcessService:
             )
             if existing is not None:
                 previous = Process.model_validate(existing)
-                if previous.status in {"exited", "failed"} or previous.id in self.active:
+                if previous.id in self.active:
                     return previous
-                raise ServiceError(
-                    ErrorCode.OPERATION_RESULT_UNKNOWN,
-                    "Reconcile the previous process.",
-                    409,
-                    details={"recovery_required": True},
-                )
+                if operation.status in {"succeeded", "failed"}:
+                    return await recover_process(transaction, previous)
+                if operation.status != "not_started" or previous.status not in {
+                    "failed",
+                    "recovery_required",
+                }:
+                    raise ServiceError(
+                        ErrorCode.OPERATION_RESULT_UNKNOWN,
+                        "Reconcile the previous process.",
+                        409,
+                        details={"recovery_required": True},
+                    )
+                if (
+                    previous.run_id != run.id
+                    or previous.generation != run.generation
+                    or previous.command_digest != operation.action_digest
+                ):
+                    raise ServiceError(
+                        ErrorCode.RUN_GENERATION_CONFLICT, "The process owner changed.", 409
+                    )
+                resource = previous
             count = await transaction.connection.scalar(
                 select(func.count())
                 .select_from(processes)
@@ -170,18 +214,32 @@ class ProcessService:
                 raise ServiceError(
                     ErrorCode.CAPACITY_EXCEEDED, "The process limit was reached.", 409
                 )
-            await transaction.connection.execute(
-                insert(processes).values(
-                    id=resource.id,
-                    version=1,
-                    created_at=now.isoformat(),
-                    updated_at=now.isoformat(),
-                    run_id=run.id,
-                    operation_id=operation.id,
-                    status=resource.status,
-                    snapshot_json=resource.model_dump(mode="json"),
+            if existing is None:
+                await transaction.connection.execute(
+                    insert(processes).values(
+                        id=resource.id,
+                        version=1,
+                        created_at=now.isoformat(),
+                        updated_at=now.isoformat(),
+                        run_id=run.id,
+                        operation_id=operation.id,
+                        status=resource.status,
+                        snapshot_json=resource.model_dump(mode="json"),
+                    )
                 )
-            )
+            else:
+                resource = await save_process(
+                    transaction,
+                    resource,
+                    status="starting",
+                    started_at=None,
+                    finished_at=None,
+                    exit_code=None,
+                    termination_reason=None,
+                    stdout_artifact_id=None,
+                    stderr_artifact_id=None,
+                    output_cursor=None,
+                )
             await process_event(transaction, resource, run, attempt_id)
         stop = asyncio.Event()
         task = asyncio.create_task(
@@ -242,21 +300,16 @@ class ProcessService:
             values = (
                 await transaction.connection.scalars(
                     select(processes.c.snapshot_json).where(
-                        processes.c.status.in_(["starting", "running", "stopping"])
+                        processes.c.status.in_(
+                            ["starting", "running", "stopping", "recovery_required"]
+                        )
                     )
                 )
             ).all()
             for value in values:
-                current = await save_process(
-                    transaction,
-                    Process.model_validate(value),
-                    status="recovery_required",
-                    termination_reason="unknown",
-                    finished_at=utc_now(),
-                )
-                assert current.run_id is not None
-                owner = run_record(await run_row(transaction.connection, current.run_id))
-                await process_event(transaction, current, owner, None)
+                current = Process.model_validate(value)
+                if current.id not in self.active:
+                    await recover_process(transaction, current)
 
     async def _execute(
         self,

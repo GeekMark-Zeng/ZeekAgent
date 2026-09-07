@@ -121,6 +121,7 @@ async def output_artifact(
         origin={
             "kind": "process",
             "process_id": process.id,
+            "stream": stream,
             "run_id": process.run_id,
             "complete": complete,
         },
