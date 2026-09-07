@@ -24,7 +24,7 @@ def test_capabilities_and_runtime_openapi_report_only_implemented_routes(client:
     response = client.get("/api/v1/capabilities")
     assert response.status_code == 200
     capabilities = response.json()
-    assert capabilities["execution_backends"] == []
+    assert capabilities["execution_backends"] == ["trusted_local"]
     assert capabilities["workflow_node_types"] == []
     assert capabilities["client_authentication"] == "none"
     assert capabilities["pty"] is False
@@ -37,6 +37,15 @@ def test_capabilities_and_runtime_openapi_report_only_implemented_routes(client:
     assert operations == set(capabilities["implemented_operations"])
     assert "securitySchemes" not in spec["components"]
     assert client.get("/docs").status_code == 404
+
+
+def test_disabled_executor_does_not_advertise_a_command_backend(settings):
+    with TestClient(
+        create_app(settings, start_executor=False),
+        base_url="http://127.0.0.1:8765",
+        client=("127.0.0.1", 50000),
+    ) as client:
+        assert client.get("/api/v1/capabilities").json()["execution_backends"] == []
 
 
 @pytest.mark.parametrize("field", ["token_budget", "cost_budget"])

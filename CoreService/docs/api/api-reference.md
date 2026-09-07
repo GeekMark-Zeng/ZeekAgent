@@ -1726,6 +1726,8 @@ continue 保留非终态运行的 ID，并开始新尝试。replay 在原执行�
 
 ### `listRunProcesses`
 
+本机 Shell 创建的进程已接入以下三个接口，具体工具参数、输出和恢复边界见[本机进程实现](../implementation/processes.md)。进程 ID 是服务资源身份，不能传入操作系统 PID。
+
 `GET /api/v1/runs/{run_id}/processes` — 列出运行的受控进程
 
 列出运行的受控进程。

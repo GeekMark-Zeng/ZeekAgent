@@ -11,6 +11,7 @@ from sqlalchemy import select
 
 from zeekagent.application.file_snapshot_records import publish_snapshot
 from zeekagent.application.operations import OperationLease, OperationService
+from zeekagent.application.process_records import require_idle_processes
 from zeekagent.application.working_copies import owned_thread
 from zeekagent.config import AppSettings
 from zeekagent.configuration.model_selection import ModelResolver
@@ -128,6 +129,7 @@ class FileMutationService:
                     details={"recovery_required": True},
                 )
         async with self.database.engine.connect() as connection:
+            await require_idle_processes(connection, copy.id)
             unknown = await connection.scalar(
                 select(operations.c.id)
                 .where(
@@ -136,7 +138,7 @@ class FileMutationService:
                     operations.c.status.in_(["running", "unknown"]),
                     operations.c.snapshot_json["normalized_action"]["tool"]
                     .as_string()
-                    .in_(WRITE_TOOLS),
+                    .in_((*WRITE_TOOLS, "run_shell")),
                 )
                 .limit(1)
             )

@@ -9,6 +9,7 @@ from zeekagent.configuration.tool_permissions import tool_permissions
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.exports import ExportSettings
 from zeekagent.domain.models import Limits, MemorySettings, SearchSettings
+from zeekagent.domain.processes import ProcessSettings
 from zeekagent.domain.resources import Session
 from zeekagent.domain.runs import RunConfiguration, TurnCreate
 from zeekagent.domain.working_copies import WorkingCopySettings
@@ -37,6 +38,9 @@ async def apply_startup_limits(settings: AppSettings) -> None:
         )
         settings.working_copies = WorkingCopySettings.model_validate(
             overlay(settings.working_copies, document.settings.get("working_copies", {}))
+        )
+        settings.processes = ProcessSettings.model_validate(
+            overlay(settings.processes, document.settings.get("processes", {}))
         )
     except ValidationError:
         raise ServiceError(
@@ -109,6 +113,6 @@ class RunConfigurationResolver:
             search=search.model_dump(mode="json"),
             memory=memory.model_dump(mode="json"),
             tool_permissions=tool_permissions(user, workspace).model_dump(mode="json"),
-            file_tool_version=6,
+            file_tool_version=7,
             source_digests={"user": document_digest(user), "workspace": document_digest(workspace)},
         )

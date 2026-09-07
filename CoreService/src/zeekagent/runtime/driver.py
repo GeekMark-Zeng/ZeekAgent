@@ -17,6 +17,7 @@ from zeekagent.application.artifacts import ArtifactService
 from zeekagent.application.credentials import CredentialService
 from zeekagent.application.execution import ExecutionJournal
 from zeekagent.application.memories import MemoryService
+from zeekagent.application.processes import ProcessService
 from zeekagent.application.run_continuations import RunContinuationService
 from zeekagent.application.run_inputs import RunInputService
 from zeekagent.application.runs import RunService
@@ -73,6 +74,7 @@ class RunDriver:
         factory_builder: Callable[[Callable[..., Awaitable[None]]], ModelFactory] | None = None,
         capacity: asyncio.Semaphore | None = None,
         memories: MemoryService | None = None,
+        processes: ProcessService | None = None,
     ) -> None:
         self.runs = runs
         self.connections = connections
@@ -90,6 +92,9 @@ class RunDriver:
         )
         self.controls: dict[str, ExecutionControl] = {}
         self.memories = memories
+        self.processes = processes or ProcessService(
+            runs.database, ArtifactService(runs.database, settings), settings.processes
+        )
         self.stopping = False
 
     async def _monitor(
@@ -206,7 +211,7 @@ class RunDriver:
                         and configuration.model_binding.profile.tool_calling
                     ):
                         file_tools = FileToolMiddleware(
-                            run, configuration, self.settings, observer, projection
+                            run, configuration, self.settings, observer, projection, self.processes
                         )
                         await file_tools.prepare()
                         file_middleware.append(file_tools)
@@ -276,6 +281,7 @@ class RunDriver:
                                 await projection.consume(dict(event))
                             if control.reason is None:
                                 await stream.output()
+                                await self.processes.wait_run(run.id)
                         finally:
                             watcher = monitor
                             monitor = None
@@ -295,6 +301,7 @@ class RunDriver:
         except BaseException as exc:
             error = exc
         finally:
+            await self.processes.stop_run(run.id)
             if monitor is not None:
                 monitor.cancel()
                 with suppress(asyncio.CancelledError):

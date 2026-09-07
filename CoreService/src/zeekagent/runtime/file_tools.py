@@ -22,6 +22,7 @@ from zeekagent.application.execution import require_running
 from zeekagent.application.file_mutations import FileMutationCall, FileMutationService
 from zeekagent.application.history import HistoryService
 from zeekagent.application.operations import OperationService
+from zeekagent.application.processes import ProcessService
 from zeekagent.application.run_inputs import RunInputService
 from zeekagent.application.working_copies import owned_thread
 from zeekagent.config import AppSettings
@@ -34,6 +35,7 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.file_tools import WRITE_TOOLS, DeleteFileInput, EditFileInput, WriteFileInput
 from zeekagent.domain.git_tools import GIT_READ_TOOLS, GitDiffInput, GitLogInput, GitStatusInput
 from zeekagent.domain.models import Diagnostic, Limits, StrictModel
+from zeekagent.domain.processes import GetProcessInput, ShellInput, StopProcessInput
 from zeekagent.domain.resources import ContentBlock
 from zeekagent.domain.runs import Run, RunConfiguration
 from zeekagent.domain.serialization import canonical_json, new_id
@@ -54,6 +56,8 @@ from zeekagent.runtime.event_projection import GraphEventProjection
 from zeekagent.runtime.human_tools import AskUserInput, ask_user, review_operation
 from zeekagent.runtime.model_observer import ModelObserver
 from zeekagent.runtime.policy import SteeringBoundary
+from zeekagent.runtime.process_tools import process_tool
+from zeekagent.runtime.shell_tools import ShellTools
 from zeekagent.security.permissions import ActionFacts, HardLimit, PermissionPolicy
 
 READ_TOOLS = frozenset({"read_file", "list_directory", "search_files", "search_content"})
@@ -93,6 +97,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
         settings: AppSettings,
         observer: ModelObserver,
         projection: GraphEventProjection,
+        processes: ProcessService,
     ) -> None:
         self.run = run
         self.configuration = configuration
@@ -110,6 +115,8 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             "file_call", default=None
         )
         self.mutations: FileMutationService | None = None
+        self.shell = ShellTools(processes, settings, run, configuration, observer.invocation_id)
+        self.processes = processes
 
     async def prepare(self) -> None:
         if self.configuration.file_tool_version >= 6 and all(
@@ -246,6 +253,33 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                     ),
                 ]
             )
+        if self.configuration.file_tool_version >= 7 and self.configuration.mode == "build":
+            definitions.append(
+                (
+                    "run_shell",
+                    "Run a noninteractive native command in the session copy. "
+                    "Requires one-off approval and full host execution ceilings. "
+                    "stdout/stderr are streamed "
+                    "and saved as artifacts; background returns a managed process ID. "
+                    "Timeout defaults to the run's tool limit; descendants stop with their owner.",
+                    ShellInput,
+                )
+            )
+            definitions.extend(
+                [
+                    (
+                        "get_process",
+                        "Inspect a process owned by this run, with bounded output previews. "
+                        "Optionally wait up to 30 seconds without stopping the process.",
+                        GetProcessInput,
+                    ),
+                    (
+                        "stop_process",
+                        "Stop an owned process tree; its output and final status remain available.",
+                        StopProcessInput,
+                    ),
+                ]
+            )
         for name, description, schema in definitions:
             if all(
                 limit.allowed_tools is None or name in limit.allowed_tools
@@ -284,6 +318,19 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
 
     def executor(self, name: str) -> Callable[..., Awaitable[str]]:
         async def execute(**arguments: Any) -> str:
+            if name in {"get_process", "stop_process"}:
+                active = self.active_call.get()
+                assert active is not None
+                return canonical_json(
+                    await process_tool(
+                        self.processes,
+                        self.run.id,
+                        name,
+                        arguments["process_id"],
+                        active.logical_key,
+                        arguments.get("wait_seconds", 0),
+                    )
+                )
             if name == "ask_user":
                 active = self.active_call.get()
                 if active is None:
@@ -301,6 +348,14 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                 )
             assert self.files is not None
             files = self.files
+            if name == "run_shell":
+                call = self.active_call.get()
+                copy = await self.copy()
+                if call is None or copy is None:
+                    raise ServiceError(
+                        ErrorCode.PERMISSION_DENIED, "A managed shell invocation is required.", 403
+                    )
+                return canonical_json(await self.shell.execute(arguments, copy, files, call))
             control = CaptureControl(
                 Limits.model_validate(self.configuration.limits).tool_timeout_seconds
             )
@@ -351,7 +406,14 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
         return execute
 
     async def authorize(self, name: str, arguments: dict[str, Any]) -> None:
-        if name == "ask_user":
+        if name == "run_shell":
+            if name not in {tool.name for tool in self.tools}:
+                raise ServiceError(
+                    ErrorCode.PERMISSION_DENIED, "The shell tool is not registered.", 403
+                )
+            await self.shell.authorize()
+            return
+        if name in {"ask_user", "get_process", "stop_process"}:
             user, workspace = await self.resolver.documents(self.configuration.workspace_id)
             live = tool_permissions(user, workspace)
             if name not in {tool.name for tool in self.tools} or any(

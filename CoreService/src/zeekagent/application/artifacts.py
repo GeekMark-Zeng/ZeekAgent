@@ -71,6 +71,7 @@ class ArtifactService:
                 settings.max_request_bytes,
                 settings.exports.max_bytes,
                 settings.working_copies.max_file_bytes,
+                settings.processes.max_output_bytes,
             ),
         )
         self.paginator = Paginator(database)
@@ -291,7 +292,20 @@ class ArtifactService:
                 (
                     await transaction.connection.execute(
                         select(artifacts.c.snapshot_json)
-                        .where(artifacts.c.id.in_(references))
+                        .where(
+                            artifacts.c.id.in_(references)
+                            | (
+                                (
+                                    artifacts.c.snapshot_json["origin"]["kind"].as_string()
+                                    == "process"
+                                )
+                                & (
+                                    artifacts.c.snapshot_json["origin"]["run_id"].as_string()
+                                    == run_id
+                                )
+                                & artifacts.c.snapshot_json["origin"]["complete"].as_boolean()
+                            )
+                        )
                         .order_by(artifacts.c.id)
                     )
                 )

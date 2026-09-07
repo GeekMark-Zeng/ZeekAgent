@@ -507,3 +507,15 @@
 - 验证：新增 5 项 HTTP/原生图审批场景通过；受影响审批、文件读写、问题和检查点回归 51 项通过。Ruff/mypy 通过（199 个源文件）。本阶段运行定向回归，完整套件留待执行流程集成后运行，未重复全量测试。
 - 参数编辑、Grant 派生、其他执行工具与崩溃遗留 Attempt 仍在连续实施，不将文件审批等同完整 I08。
 - 提交标题：`feat(core): resume reviewed file operations through native interrupts`。
+
+## 2026-09-08 · I11a 本机命令与受控进程
+
+- 上一提交：`b9333be`。版本 7 接入 run_shell/get_process/stop_process，保留旧 Run 工具冻结；任意宿主命令使用明确的本机执行上限和逐次原生审批，不扩大 Plan/isolated 能力，也不改变 D47 文件免确认规则。
+- 迁移 0020 和三个 Process API 保存运行/代次/操作身份、停止状态及输出引用。并发接受在事务中限额，停止接口使用版本/代次/幂等并返回 Location/ETag；客户端不能凭 OS PID 控制进程。
+- 前台返回有界预览，后台返回稳定 Process ID；原始 stdout/stderr 分流为不可变块与完整产物，支持字节偏移、跨块 UTF-8 与非法尾字节。完整输出进入 Run 产物及导出/分享冻结范围，不重复打包流式块。
+- Shell 保留前后受控快照，后台从 starting 起占用副本写入范围。修复了竞争文件写入将已知运行进程误判为未知效果的问题；等待方取消时先清理后台任务，主 Run 不在子进程仍运行时释放会话。
+- Windows 使用 pywin32 Job Object，可信 guard 在建立归属后才启动用户命令；Linux/macOS 使用私有结果管道和保留的进程组首进程，避免使用 macOS 缺失的 waitid。已核对 Microsoft Learn 的 Job/管道接口以及两个 LangChain MCP 的原生中断语义，没有自建 Agent 循环。
+- 本批完整套件仅运行一次：793 项通过、4 项符号链接权限跳过、4 项既有依赖警告，耗时 17 分 35 秒。随后发现的导出引用、能力报告和响应头缺口先复现再修复：对应四模块 65 项通过，夹具来源地址修正后失败的 1 项单独通过；进程/工具最终集合 20 项通过。平台包装调整后受影响 Git/采集/搜索/资源/进程集合 91 项通过、1 项符号链接跳过，没有重复完整套件。
+- Ruff/格式、Windows/Linux/macOS mypy（211 源文件）、源码语言/1500 行上限和文档链接检查通过；运行时及设计 OpenAPI 标准校验通过，实际范围为 78 操作/63 路径，设计 rc.14 仍为 146/109/284。pywin32 增加为 Windows 显式条件依赖，在安装阶段下载；核心 wheel 不内嵌该库。wheel/源码包构建通过。
+- 真实验证使用本机 Windows 进程及模拟模型协议。当前未找到 Docker/Podman；容器执行器、其他宿主运行、完整崩溃恢复、Git 写入、网络工具以及后续 Agent/工作流任务仍按连续计划推进，不代表完整 V1 交付。
+- 提交标题：`feat(core): add managed native shell execution and process APIs`。

@@ -103,9 +103,17 @@ async def capture_export(
         references.update(value.get("attachments", []))
     values = await reader.rows(
         select(artifacts.c.snapshot_json)
-        .where(artifacts.c.id.in_(references))
+        .where(
+            artifacts.c.id.in_(references)
+            | (
+                (artifacts.c.snapshot_json["origin"]["kind"].as_string() == "process")
+                & artifacts.c.snapshot_json["origin"]["run_id"].as_string().in_(run_ids)
+                & artifacts.c.snapshot_json["origin"]["complete"].as_boolean()
+            )
+        )
         .order_by(artifacts.c.id)
     )
+    references.update(value["id"] for value in values)
     resolved = {value["id"]: Artifact.model_validate(value) for value in values}
     if references - resolved.keys() and (options.include_artifacts or options.include_images):
         raise ServiceError(

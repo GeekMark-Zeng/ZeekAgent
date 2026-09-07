@@ -13,6 +13,7 @@ from pathlib import Path
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.integrations.file_reads import ReadOnlyFiles
+from zeekagent.integrations.process_flags import creation_flags
 from zeekagent.persistence.workspace_capture import identity
 from zeekagent.persistence.workspace_git import CaptureControl
 
@@ -76,7 +77,7 @@ class GitReadView:
                 stdin=subprocess.DEVNULL,
                 stdout=output,
                 stderr=errors,
-                creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
+                creationflags=creation_flags(),
             )
             try:
                 while process.poll() is None:

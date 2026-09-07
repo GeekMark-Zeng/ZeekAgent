@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Literal
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.integrations.process_flags import creation_flags
 
 
 @dataclass(frozen=True)
@@ -73,7 +74,7 @@ def git(
             stdout=output,
             stderr=errors,
             env=environment,
-            creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
+            creationflags=creation_flags(),
         )
         try:
             while process.poll() is None:

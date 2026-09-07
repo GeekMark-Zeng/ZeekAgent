@@ -1,0 +1,67 @@
+"""Durable process resources and noninteractive command arguments."""
+
+from datetime import datetime
+from typing import Annotated, Literal
+
+from pydantic import Field
+
+from zeekagent.domain.events import SnapshotPage
+from zeekagent.domain.models import PositiveInt, StrictModel
+from zeekagent.domain.operations import ExecutionContext
+
+ProcessStatus = Literal["starting", "running", "stopping", "exited", "failed", "recovery_required"]
+TerminationReason = Literal["completed", "cancelled", "timeout", "budget", "error", "unknown"]
+
+
+class Process(StrictModel):
+    id: str
+    version: PositiveInt = 1
+    created_at: datetime
+    updated_at: datetime
+    run_id: str | None
+    job_id: str | None
+    invocation_id: str | None = None
+    operation_id: str
+    generation: PositiveInt | None
+    execution_context: ExecutionContext
+    command_digest: str
+    status: ProcessStatus = "starting"
+    started_at: datetime | None = None
+    finished_at: datetime | None = None
+    exit_code: int | None = None
+    termination_reason: TerminationReason | None = None
+    stdout_artifact_id: str | None = None
+    stderr_artifact_id: str | None = None
+    output_cursor: str | None = None
+
+
+class ProcessPage(SnapshotPage):
+    pass
+
+
+class ProcessStop(StrictModel):
+    expected_version: PositiveInt
+    expected_generation: PositiveInt | None
+    reason: str = ""
+
+
+class ShellInput(StrictModel):
+    command: Annotated[str, Field(min_length=1, max_length=32768)]
+    cwd: Annotated[str, Field(min_length=1, max_length=4096)] = "."
+    shell: Literal["default", "powershell", "cmd", "bash", "sh"] = "default"
+    timeout_seconds: PositiveInt | None = None
+    background: bool = False
+
+
+class ProcessSettings(StrictModel):
+    max_output_bytes: PositiveInt = 4 * 1024 * 1024
+    max_processes: PositiveInt = 10
+
+
+class GetProcessInput(StrictModel):
+    process_id: Annotated[str, Field(min_length=1)]
+    wait_seconds: Annotated[int, Field(strict=True, ge=0, le=30)] = 0
+
+
+class StopProcessInput(StrictModel):
+    process_id: Annotated[str, Field(min_length=1)]

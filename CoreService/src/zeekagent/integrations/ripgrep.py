@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.integrations.process_flags import creation_flags
 from zeekagent.persistence.workspace_git import CaptureControl
 
 VENDOR_VERSION = "15.2.0"
@@ -132,7 +133,7 @@ def search_batch(
                 stdout=output,
                 stderr=errors,
                 env=environment,
-                creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
+                creationflags=creation_flags(),
             )
             results: list[dict[str, Any]] = []
             pending = b""

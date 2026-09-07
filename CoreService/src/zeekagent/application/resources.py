@@ -1,7 +1,6 @@
 """Workspace and session management with versioned, idempotent persistence."""
 
 import asyncio
-import os
 import shutil
 import subprocess
 from collections.abc import Awaitable, Callable
@@ -23,6 +22,7 @@ from zeekagent.domain.resources import (
     WorkspaceCreate,
 )
 from zeekagent.domain.serialization import content_digest, new_id, utc_now
+from zeekagent.integrations.process_flags import creation_flags
 from zeekagent.persistence import conversation_tables as tables
 from zeekagent.persistence.pagination import Paginator
 from zeekagent.persistence.transactions import Database, MutationResult, Transaction
@@ -79,7 +79,7 @@ def inspect_workspace(root: str) -> tuple[Path, Literal["git", "none"], dict[str
                 capture_output=True,
                 timeout=5,
                 check=False,
-                creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
+                creationflags=creation_flags(),
             )
             if result.returncode == 0 and result.stdout.strip() == b"true":
                 vcs = "git"

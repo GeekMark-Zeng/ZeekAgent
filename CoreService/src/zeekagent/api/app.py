@@ -29,6 +29,7 @@ from zeekagent.api.middleware import (
     apply_transport_headers,
 )
 from zeekagent.api.operations import router as operations_router
+from zeekagent.api.processes import router as processes_router
 from zeekagent.api.providers import router as providers_router
 from zeekagent.api.runs import router as runs_router
 from zeekagent.api.workflow_conversion import router as workflow_conversion_router
@@ -46,6 +47,7 @@ from zeekagent.application.maintenance import retain_events
 from zeekagent.application.memories import MemoryService
 from zeekagent.application.model_discovery import ModelDiscovery
 from zeekagent.application.operations import OperationService
+from zeekagent.application.processes import ProcessService
 from zeekagent.application.provider_tests import ProviderTests
 from zeekagent.application.providers import ProviderService
 from zeekagent.application.run_continuations import RunContinuationService
@@ -107,6 +109,10 @@ def create_app(
             )
             app.state.operations = OperationService(connections.business, app.state.artifacts)
             await app.state.operations.recover()
+            app.state.processes = ProcessService(
+                connections.business, app.state.artifacts, settings.processes
+            )
+            await app.state.processes.recover()
             app.state.changesets = ChangeSetService(
                 connections.business, app.state.working_copies, app.state.jobs
             )
@@ -208,6 +214,7 @@ def create_app(
                     app.state.credentials,
                     capacity=capacity,
                     memories=app.state.memories,
+                    processes=app.state.processes,
                     factory_builder=lambda authorize: ModelFactory(
                         app.state.credentials, authorize, transport=model_transport
                     ),
@@ -223,6 +230,8 @@ def create_app(
             try:
                 if dispatcher is not None:
                     await dispatcher.stop()
+                if hasattr(app.state, "processes"):
+                    await app.state.processes.stop_run()
             finally:
                 try:
                     if job_dispatcher is not None:
@@ -268,6 +277,7 @@ def create_app(
     app.include_router(workflow_conversion_router)
     app.include_router(working_copies_router)
     app.include_router(changesets_router)
+    app.include_router(processes_router)
 
     @app.exception_handler(ServiceError)
     async def service_error(request: Request, exc: ServiceError) -> JSONResponse:
@@ -345,6 +355,7 @@ def create_app(
     @app.get("/api/v1/capabilities", operation_id="getCapabilities", tags=["Service"])
     async def capabilities() -> Capabilities:
         return Capabilities(
+            execution_backends=["trusted_local"] if start_executor else [],
             limits=settings.limits,
             implemented_operations=sorted(
                 operation["operationId"]
