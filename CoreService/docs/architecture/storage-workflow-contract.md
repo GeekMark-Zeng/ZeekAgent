@@ -49,7 +49,7 @@ D35 技术选择已确认：Python 3.12、FastAPI/Uvicorn、Pydantic 2、SQLAlch
 <working-copy>/.plan/
 ```
 
-`snapshots` 只存不可变清单，文件内容复用 artifacts；大输出和图片同样通过 Artifact 引用。工作副本是可变执行目录，不能作为历史文件版本的唯一保存位置。
+实施细化（I09b）：不可变文件清单及内容共同复用 Artifact BlobStore，由 `zeek_snapshots` 保存清单引用，暂不重复写 `snapshots/<id>/manifest.json` 索引；大输出和图片同样通过 Artifact 引用。工作副本是可变执行目录，不能作为历史文件版本的唯一保存位置。
 
 `credentials/` 仅保存加密格式/轮换所需非秘密元数据，不放明文 API Key，不新增客户端配对 token。D33 已选 keyring 在系统钥匙环保存随机主密钥、cryptography 加密数据库凭据；密文和引用位于 zeek.db，主密钥不另存此目录。
 

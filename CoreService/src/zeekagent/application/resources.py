@@ -4,6 +4,7 @@ import asyncio
 import os
 import shutil
 import subprocess
+from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Literal
 
@@ -105,8 +106,13 @@ async def configuration_event(
 
 
 class ResourceService:
-    def __init__(self, database: Database) -> None:
+    def __init__(
+        self,
+        database: Database,
+        prepare_copy: Callable[[Transaction, Session], Awaitable[str | None]] | None = None,
+    ) -> None:
         self.database = database
+        self.prepare_copy = prepare_copy
         self.paginator = Paginator(database)
 
     async def get_workspace(self, resource_id: str) -> Workspace:
@@ -268,6 +274,8 @@ class ResourceService:
                     context_epoch=0,
                 )
             )
+            if self.prepare_copy is not None:
+                resource.working_copy_id = await self.prepare_copy(transaction, resource)
             await configuration_event(transaction, "session", resource)
             return MutationResult(
                 status_code=201,
@@ -304,6 +312,12 @@ class ResourceService:
                 .one()
             )
             resource = session_record(row)
+            if (
+                not resource.archived
+                and resource.working_copy_id is None
+                and self.prepare_copy is not None
+            ):
+                resource.working_copy_id = await self.prepare_copy(transaction, resource)
             await configuration_event(transaction, "session", resource)
         return resource
 

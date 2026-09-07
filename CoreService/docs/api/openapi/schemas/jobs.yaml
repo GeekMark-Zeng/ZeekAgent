@@ -271,6 +271,7 @@ JobResult:
   - $ref: ../openapi.yaml#/components/schemas/ProviderTestJobResult
   - $ref: ../openapi.yaml#/components/schemas/ModelDiscoveryJobResult
   - $ref: ../openapi.yaml#/components/schemas/WorkflowConversionJobResult
+  - $ref: ../openapi.yaml#/components/schemas/WorkingCopyJobResult
   discriminator:
     propertyName: kind
     mapping:
@@ -287,6 +288,7 @@ JobResult:
       provider_test: ../openapi.yaml#/components/schemas/ProviderTestJobResult
       model_discovery: ../openapi.yaml#/components/schemas/ModelDiscoveryJobResult
       workflow_conversion: ../openapi.yaml#/components/schemas/WorkflowConversionJobResult
+      working_copy: ../openapi.yaml#/components/schemas/WorkingCopyJobResult
 JobResume:
   type: object
   properties:
@@ -296,3 +298,29 @@ JobResume:
   required:
   - expected_version
   additionalProperties: false
+WorkingCopyJobResult:
+  additionalProperties: false
+  properties:
+    kind:
+      const: working_copy
+      default: working_copy
+      title: Kind
+      type: string
+    working_copy_id:
+      minLength: 1
+      title: Working Copy Id
+      type: string
+    snapshot_id:
+      minLength: 1
+      title: Snapshot Id
+      type: string
+    root_path:
+      minLength: 1
+      title: Root Path
+      type: string
+  required:
+  - working_copy_id
+  - snapshot_id
+  - root_path
+  title: WorkingCopyJobResult
+  type: object

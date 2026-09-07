@@ -11,7 +11,7 @@ from zeekagent.domain.providers import DiscoveredModel
 from zeekagent.domain.resources import NonemptyString, Resource
 from zeekagent.domain.runs import NonnegativeInt, Usage
 
-JobKind = Literal["provider_test", "model_discovery", "export", "share"]
+JobKind = Literal["provider_test", "model_discovery", "export", "share", "working_copy"]
 JobStatus = Literal[
     "queued", "running", "waiting_approval", "succeeded", "failed", "cancelled", "recovery_required"
 ]
@@ -59,8 +59,19 @@ class ShareJobResult(StrictModel):
         return self
 
 
+class WorkingCopyJobResult(StrictModel):
+    kind: Literal["working_copy"] = "working_copy"
+    working_copy_id: NonemptyString
+    snapshot_id: NonemptyString
+    root_path: NonemptyString
+
+
 JobResult = Annotated[
-    ProviderTestJobResult | ModelDiscoveryJobResult | ExportJobResult | ShareJobResult,
+    ProviderTestJobResult
+    | ModelDiscoveryJobResult
+    | ExportJobResult
+    | ShareJobResult
+    | WorkingCopyJobResult,
     Field(discriminator="kind"),
 ]
 

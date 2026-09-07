@@ -83,9 +83,10 @@
     - Sessions
     operationId: createSession
     summary: Create a session
-    description: workspace_id=null creates workspace-free chat. Writable sessions prepare isolated working copies;
-      later runs wait for a ready copy. Idempotency-Key is required. Same key and different semantic input returns
-      409.
+    description: Workspace-free chat has no copy. Workspace sessions, including Plan, allocate a preparing
+      WorkingCopy and working_copy Job atomically. Stable background capture determines the baseline time.
+      Runs wait for ready; failed preparation keeps the session and supports explicit Job resume. Idempotency-Key
+      is required; conflicting reuse returns 409.
     responses:
       '201':
         description: Resource created.
@@ -215,10 +216,11 @@
     - Sessions
     operationId: patchSession
     summary: Update session defaults or archive state
-    description: Mode and model changes affect the next turn. Archiving does not delete messages or implicitly cancel
-      the active run. Plan cannot silently become Build. If-Match must match the resource version; expected_version
-      in the body must agree unless this is an approval request_version check, which is independent. The version
-      target is the resource named by this operation, not automatically the parent session.
+    description: Mode and model changes affect the next turn. Archiving does not delete messages or implicitly
+      cancel the active run. Plan cannot silently become Build. If-Match must match the resource version;
+      expected_version in the body must agree unless this is an approval request_version check, which
+      is independent. The version target is the resource named by this operation, not automatically the
+      parent session.
     responses:
       '200':
         description: Successful response.
@@ -343,8 +345,8 @@
     - Sessions
     operationId: previewFork
     summary: Preview a message-boundary fork
-    description: Preview a message-boundary fork. Idempotency-Key is required. Same key and different semantic input
-      returns 409.
+    description: Preview a message-boundary fork. Idempotency-Key is required. Same key and different
+      semantic input returns 409.
     responses:
       '201':
         description: Resource created.
@@ -420,10 +422,10 @@
     - Sessions
     operationId: createFork
     summary: Create an isolated message fork
-    description: Binds an unexpired preview, exact history digest and explicitly selected file snapshot. Open tool
-      groups are omitted only from the new model input projection; original history remains. Does not clone active
-      tools, approvals or pending writes. Idempotency-Key is required. Same key and different semantic input returns
-      409.
+    description: Binds an unexpired preview, exact history digest and explicitly selected file snapshot.
+      Open tool groups are omitted only from the new model input projection; original history remains.
+      Does not clone active tools, approvals or pending writes. Idempotency-Key is required. Same key
+      and different semantic input returns 409.
     responses:
       '202':
         description: Accepted for background processing.

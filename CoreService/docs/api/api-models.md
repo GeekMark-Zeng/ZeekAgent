@@ -6,6 +6,8 @@
 
 | Model | Group |
 |---|---|
+| [WorkingCopySettings](#workingcopysettings) | runtime |
+| [WorkingCopyJobResult](#workingcopyjobresult) | jobs |
 | [Id](#id) | common |
 | [Cursor](#cursor) | common |
 | [Digest](#digest) | common |
@@ -646,6 +648,7 @@ object
 | `limits` | [Limits](api-models.md#limits) | 是 | - |  |
 | `search` | [SearchSettings](api-models.md#searchsettings) | 是 | - |  |
 | `exports` | [ExportSettings](#exportsettings) | 否 | - | 导出与 Gist 服务额度 |
+| `working_copies` | [WorkingCopySettings](#workingcopysettings) | 否 | - | D63–D68 工作副本采集设置 |
 | `memory` | [MemorySettings](api-models.md#memorysettings) | 是 | - |  |
 | `default_model_ref` | string / null | 否 | null | D39 服务默认主模型；排在本轮、会话、主 Agent、工作区选择之后；字符串不能为空 |
 | `allowed_origins` | array<string (uri)> | 是 | - |  |
@@ -660,6 +663,7 @@ object
 | `limits` | [Limits](api-models.md#limits) | 否 | - |  |
 | `search` | [SearchSettings](api-models.md#searchsettings) | 否 | - |  |
 | `exports` | [ExportSettings](#exportsettings) | 否 | - | 导出与 Gist 服务额度 |
+| `working_copies` | [WorkingCopySettings](#workingcopysettings) | 否 | - | D63–D68 工作副本采集设置 |
 | `memory` | [MemorySettings](api-models.md#memorysettings) | 否 | - |  |
 | `default_model_ref` | string / null | 否 | - | 省略保持，null 清除服务默认值；影响后续 Turn |
 | `allowed_origins` | array<string (uri)> | 否 | - |  |
@@ -1119,7 +1123,7 @@ object
 | `version` | integer | 是 | - |  minimum=1 |
 | `created_at` | string (date-time) | 是 | - |  |
 | `updated_at` | string (date-time) | 是 | - |  |
-| `kind` | `workspace_import / workspace_export / fork / export / share / installation / git / apply / memory_extraction / index_rebuild / provider_test / model_discovery / workflow_conversion` | 是 | - |  |
+| `kind` | `workspace_import / workspace_export / fork / export / share / installation / git / apply / memory_extraction / index_rebuild / provider_test / model_discovery / workflow_conversion / working_copy` | 是 | - |  |
 | `status` | [JobStatus](api-models.md#jobstatus) | 是 | - |  |
 | `run_id` | [Id](api-models.md#id) / null | 否 | - |  |
 | `attempts` | integer | 是 | - |  minimum=0 |
@@ -1569,6 +1573,9 @@ D38 的持久问题资源，不随 SSE 保留清理删除。
 | `base_snapshot_id` | [Id](api-models.md#id) | 是 | - |  |
 | `base_head` | string / null | 否 | - |  |
 | `status` | `preparing / ready / failed / unavailable` | 是 | - |  |
+| `job_id` | [Id](#id) | 是 | - | 持久准备 Job；失败通过其 resume 入口恢复 |
+| `captured_at` | string (date-time) / null | 是 | - | 后台稳定基线捕获时间，未捕获时 null |
+| `diagnostics` | array<[Diagnostic](#diagnostic)> | 是 | [] | 回退、失败及恢复信息 |
 
 允许额外字段
 
@@ -3985,7 +3992,7 @@ One JSON data object inside an SSE frame. The transport remains text/event-strea
 
 ### `JobResult`
 
-**联合类型分支**: oneOf([WorkspaceImportJobResult](api-models.md#workspaceimportjobresult), [WorkspaceExportJobResult](api-models.md#workspaceexportjobresult), [ForkJobResult](api-models.md#forkjobresult), [ExportJobResult](api-models.md#exportjobresult), [ShareJobResult](api-models.md#sharejobresult), [InstallationJobResult](api-models.md#installationjobresult), [GitJobResult](api-models.md#gitjobresult), [ApplyJobResult](api-models.md#applyjobresult), [MemoryExtractionJobResult](api-models.md#memoryextractionjobresult), [IndexRebuildJobResult](api-models.md#indexrebuildjobresult), [ProviderTestJobResult](api-models.md#providertestjobresult), [ModelDiscoveryJobResult](api-models.md#modeldiscoveryjobresult), [WorkflowConversionJobResult](api-models.md#workflowconversionjobresult))
+**联合类型分支**: oneOf([WorkspaceImportJobResult](api-models.md#workspaceimportjobresult), [WorkspaceExportJobResult](api-models.md#workspaceexportjobresult), [ForkJobResult](api-models.md#forkjobresult), [ExportJobResult](api-models.md#exportjobresult), [ShareJobResult](api-models.md#sharejobresult), [InstallationJobResult](api-models.md#installationjobresult), [GitJobResult](api-models.md#gitjobresult), [ApplyJobResult](api-models.md#applyjobresult), [MemoryExtractionJobResult](api-models.md#memoryextractionjobresult), [IndexRebuildJobResult](api-models.md#indexrebuildjobresult), [ProviderTestJobResult](api-models.md#providertestjobresult), [ModelDiscoveryJobResult](api-models.md#modeldiscoveryjobresult), [WorkflowConversionJobResult](api-models.md#workflowconversionjobresult), [WorkingCopyJobResult](#workingcopyjobresult))
 
 
 ### `JobResume`
@@ -4017,3 +4024,26 @@ One JSON data object inside an SSE frame. The transport remains text/event-strea
 | digest | Digest | 是 | 来源摘要，不包含正文副本 |
 
 拒绝未声明字段。
+
+### `WorkingCopySettings`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `max_file_bytes` | integer ≥ 1 | 否 | 67108864 | 单文件上限 |
+| `max_files` | integer ≥ 1 | 否 | 100000 | 普通文件数上限 |
+| `max_total_bytes` | integer ≥ 1 | 否 | 2147483648 | 文件内容总量上限 |
+| `prepare_timeout_seconds` | integer ≥ 1 | 否 | 300 | 准备时限；取消须先收束实际文件线程 |
+| `capture_attempts` | integer ≥ 1 | 否 | 3 | 稳定采集尝试次数 |
+| `exclude` | array<string> | 否 | [] | additive gitignore 模式，禁止否定模式 |
+| `include` | array<string> | 否 | [] | 仅用户级精确相对文件路径，不能包含通配符或 .git |
+
+服务配置在启动时加载；项目同名节只允许 exclude。字段之间和路径额外约束由应用校验，不仅依赖 JSON Schema。
+
+### `WorkingCopyJobResult`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `kind` | const `working_copy` | 否 | working_copy | Job 与结果 kind 必须匹配 |
+| `working_copy_id` | string | 是 | - | 准备完成的副本 |
+| `snapshot_id` | string | 是 | - | 初始冻结基线 |
+| `root_path` | string | 是 | - | 当前成功尝试的可执行目录 |

@@ -316,6 +316,16 @@ class RunService:
                 )
                 .exists()
             )
+            from zeekagent.persistence.working_copy_tables import working_copies
+
+            copy_ready = (
+                select(working_copies.c.id)
+                .where(
+                    working_copies.c.id == history.sessions.c.working_copy_id,
+                    working_copies.c.status == "ready",
+                )
+                .exists()
+            )
             candidates = (
                 select(tables.runs)
                 .join(history.sessions, history.sessions.c.id == tables.runs.c.session_id)
@@ -325,6 +335,7 @@ class RunService:
                     history.sessions.c.active_run_id.is_(None),
                     history.sessions.c.archived_at.is_(None),
                     ~older_pending,
+                    history.sessions.c.working_copy_id.is_(None) | copy_ready,
                 )
                 .order_by(history.turns.c.created_at, history.turns.c.ordinal, tables.runs.c.id)
                 .limit(1)

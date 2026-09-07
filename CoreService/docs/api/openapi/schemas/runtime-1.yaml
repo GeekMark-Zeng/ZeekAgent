@@ -132,6 +132,8 @@ ServiceSettings:
         $ref: ../openapi.yaml#/components/schemas/Diagnostic
     exports:
       $ref: ../openapi.yaml#/components/schemas/ExportSettings
+    working_copies:
+      $ref: ../openapi.yaml#/components/schemas/WorkingCopySettings
   required:
   - id
   - version
@@ -164,6 +166,8 @@ SettingsPatch:
         format: uri
     exports:
       $ref: ../openapi.yaml#/components/schemas/ExportSettings
+    working_copies:
+      $ref: ../openapi.yaml#/components/schemas/WorkingCopySettings
   additionalProperties: false
   minProperties: 1
   examples:
@@ -854,7 +858,8 @@ Attempt:
       anyOf:
       - type: string
       - type: 'null'
-      description: Configured model used by this attempt; null for non-model attempts or unavailable legacy records.
+      description: Configured model used by this attempt; null for non-model attempts or unavailable legacy
+        records.
     id:
       type: string
       description: Opaque resource identifier.
@@ -1129,3 +1134,43 @@ ExportSettings:
       minimum: 1
       default: 1800
   additionalProperties: false
+WorkingCopySettings:
+  additionalProperties: false
+  properties:
+    max_file_bytes:
+      default: 67108864
+      minimum: 1
+      title: Max File Bytes
+      type: integer
+    max_files:
+      default: 100000
+      minimum: 1
+      title: Max Files
+      type: integer
+    max_total_bytes:
+      default: 2147483648
+      minimum: 1
+      title: Max Total Bytes
+      type: integer
+    prepare_timeout_seconds:
+      default: 300
+      minimum: 1
+      title: Prepare Timeout Seconds
+      type: integer
+    capture_attempts:
+      default: 3
+      minimum: 1
+      title: Capture Attempts
+      type: integer
+    exclude:
+      items:
+        type: string
+      title: Exclude
+      type: array
+    include:
+      items:
+        type: string
+      title: Include
+      type: array
+  title: WorkingCopySettings
+  type: object

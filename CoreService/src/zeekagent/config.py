@@ -10,6 +10,7 @@ from pydantic import Field, field_validator
 
 from zeekagent.domain.exports import ExportSettings
 from zeekagent.domain.models import Limits, MemorySettings, SearchSettings, StrictModel
+from zeekagent.domain.working_copies import WorkingCopySettings
 
 
 def is_loopback_host(host: str) -> bool:
@@ -67,6 +68,7 @@ class AppSettings(StrictModel):
     memory: MemorySettings = Field(default_factory=MemorySettings)
     events: EventSettings = Field(default_factory=EventSettings)
     exports: ExportSettings = Field(default_factory=ExportSettings)
+    working_copies: WorkingCopySettings = Field(default_factory=WorkingCopySettings)
 
     @field_validator("host")
     @classmethod

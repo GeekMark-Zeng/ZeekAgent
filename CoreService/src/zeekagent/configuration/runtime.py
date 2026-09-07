@@ -10,6 +10,7 @@ from zeekagent.domain.exports import ExportSettings
 from zeekagent.domain.models import Limits, MemorySettings, SearchSettings
 from zeekagent.domain.resources import Session
 from zeekagent.domain.runs import RunConfiguration, TurnCreate
+from zeekagent.domain.working_copies import WorkingCopySettings
 from zeekagent.persistence.transactions import Database
 
 
@@ -32,6 +33,9 @@ async def apply_startup_limits(settings: AppSettings) -> None:
         )
         settings.exports = ExportSettings.model_validate(
             overlay(settings.exports, document.settings.get("exports", {}))
+        )
+        settings.working_copies = WorkingCopySettings.model_validate(
+            overlay(settings.working_copies, document.settings.get("working_copies", {}))
         )
     except ValidationError:
         raise ServiceError(

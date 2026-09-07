@@ -499,6 +499,17 @@ WorkingCopy:
       - ready
       - failed
       - unavailable
+    job_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    captured_at:
+      anyOf:
+      - type: string
+        format: date-time
+      - type: 'null'
+    diagnostics:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/Diagnostic
   required:
   - id
   - version
@@ -510,6 +521,9 @@ WorkingCopy:
   - kind
   - base_snapshot_id
   - status
+  - job_id
+  - captured_at
+  - diagnostics
   additionalProperties: true
 ChangeFile:
   type: object

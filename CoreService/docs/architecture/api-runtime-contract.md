@@ -315,3 +315,12 @@ D28–D35于2026-09-06收到用户答复，实施边界如下；文档进入定�
 自动检索在每次模型调用前依据本轮原文及已生效引导/回答执行，用户和当前工作区合并后最多 top_k。retrieval_enabled 默认 true；max_injected_tokens 默认 2048，两者可由用户/项目配置覆盖。记忆是不能授权的不可信事实，永久保存不等于始终注入。故障可诊断降级，但显式 Store 读取/搜索不使用索引正文代替事实。
 
 Context 在原生模型输入边界按 attempt 捕获，session/invocation 查询只返回最后已提交记录，尚无记录时 404。来源保存 ID、版本与摘要，不在 Context 重复保存记忆正文；estimated_input_tokens 与 provider usage 独立。完整 token 窗口和压缩继续由 I17 实施。
+
+
+## D63–D68 工作副本准备补充（2026-09-07）
+
+工作区会话创建仍返回 201 Session，并以 working_copy_id 指向 preparing 资源；后台 working_copy Job 的稳定采集时间才是实际文件基线时间。WorkingCopy 增加必填 job_id、可空 captured_at 和 diagnostics，ready 之前不得派发该会话 Run。无工作区会话无准备 Job。
+
+GET WorkingCopy 返回当前 ETag；准备 Job 的后续 job.status 事件关联 session_id。failed 保留会话和诊断，通过 GET Job 后带当前版本 POST Job resume 显式继续。重启时安全准备任务重新排队：已落库的基线继续复用；尚未落库才重新采集。成功 JobResult 为 working_copy，带 working_copy_id、snapshot_id 和实际 root_path。
+
+具体 Git/非 Git 支持、排除与额度规则见 D63–D68 和[工作副本实施](../implementation/file-snapshots.md)。本批未增加新的审核/apply 能力。

@@ -2,10 +2,10 @@
 
 [返回文档总索引](../README.md)
 
-> 接口规范版本：1.0.0-rc.11；日期：2026-09-06。状态：完整设计规范；实际已实现范围见实施记录，运行时另行导出 OpenAPI。
-> 本文依据已确认的 D01–D62 和运行/存储契约展开；不代表业务实现或端到端验收已完成。
+> 接口规范版本：1.0.0-rc.12；日期：2026-09-06。状态：完整设计规范；实际已实现范围见实施记录，运行时另行导出 OpenAPI。
+> 本文依据已确认的 D01–D68 和运行/存储契约展开；不代表业务实现或端到端验收已完成。
 
-本规范定义 **145 个操作、108 个路径、278 个数据模型**。OpenAPI 采用 3.1.0，以便使用 JSON Schema 2020-12 的联合类型和条件约束，并兼顾工具兼容性。
+本规范定义 **145 个操作、108 个路径、280 个数据模型**。OpenAPI 采用 3.1.0，以便使用 JSON Schema 2020-12 的联合类型和条件约束，并兼顾工具兼容性。
 
 - [OpenAPI 主入口](openapi/openapi.yaml)：可维护的 YAML，引用按模块拆分的路径与模型。
 - [OpenAPI 单文件](openapi/openapi.json)：所有规范引用已内聚，可直接导入支持 OpenAPI 3.1 的工具。
@@ -566,7 +566,7 @@ List sessions.
 
 `POST /api/v1/sessions` — Create a session
 
-workspace_id=null creates workspace-free chat. Writable sessions prepare isolated working copies; later runs wait for a ready copy. Idempotency-Key is required. Same key and different semantic input returns 409.
+workspace_id=null creates workspace-free chat. Workspace sessions, including Plan, atomically allocate a preparing WorkingCopy and a background working_copy Job. The baseline reflects stable capture time, not HTTP acceptance time. Read the copy job_id, captured_at and diagnostics; later runs wait for ready. Failed preparation keeps the session and supports explicit Job resume. Idempotency-Key is required. Same key and different semantic input returns 409.
 
 **参数**
 

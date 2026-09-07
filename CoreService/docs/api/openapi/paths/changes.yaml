@@ -28,6 +28,9 @@
               kind: worktree
               base_snapshot_id: resource_01
               status: preparing
+              job_id: job_01
+              captured_at: null
+              diagnostics: []
       '400':
         $ref: ../openapi.yaml#/components/responses/Error400
       '403':

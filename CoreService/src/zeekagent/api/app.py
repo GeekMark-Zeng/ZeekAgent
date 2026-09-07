@@ -31,6 +31,7 @@ from zeekagent.api.operations import router as operations_router
 from zeekagent.api.providers import router as providers_router
 from zeekagent.api.runs import router as runs_router
 from zeekagent.api.workflow_conversion import router as workflow_conversion_router
+from zeekagent.api.working_copies import router as working_copies_router
 from zeekagent.application.approvals import ApprovalService
 from zeekagent.application.artifacts import ArtifactService
 from zeekagent.application.credentials import CredentialService
@@ -48,6 +49,7 @@ from zeekagent.application.runs import RunService
 from zeekagent.application.share_previews import SharePreviewService
 from zeekagent.application.shares import SharePublisher
 from zeekagent.application.workflow_conversion import WorkflowConversionService
+from zeekagent.application.working_copies import WorkingCopyService
 from zeekagent.config import AppSettings
 from zeekagent.configuration.runtime import RunConfigurationResolver, apply_startup_limits
 from zeekagent.domain.errors import ErrorCode, ErrorResponse, ServiceError
@@ -92,6 +94,10 @@ def create_app(
             )
             await app.state.providers.recover()
             app.state.jobs = JobService(connections.business)
+            app.state.working_copies = WorkingCopyService(
+                connections.business, settings, app.state.jobs, app.state.artifacts
+            )
+            await app.state.working_copies.prepare_legacy_sessions()
             app.state.exports = ExportService(
                 connections.business, app.state.jobs, app.state.artifacts, settings.exports
             )
@@ -166,6 +172,10 @@ def create_app(
                         "share": JobHandler(
                             app.state.share_publisher.execute, settings.limits.tool_timeout_seconds
                         ),
+                        "working_copy": JobHandler(
+                            app.state.working_copies.execute,
+                            settings.working_copies.prepare_timeout_seconds,
+                        ),
                     },
                 )
                 await job_dispatcher.start()
@@ -234,6 +244,7 @@ def create_app(
     app.include_router(exports_router)
     app.include_router(contexts_router)
     app.include_router(workflow_conversion_router)
+    app.include_router(working_copies_router)
 
     @app.exception_handler(ServiceError)
     async def service_error(request: Request, exc: ServiceError) -> JSONResponse:

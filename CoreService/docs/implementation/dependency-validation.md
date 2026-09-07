@@ -51,3 +51,8 @@
 ## I07f 备用模型 · 2026-09-06
 
 通过 docs-langchain 与 reference-langchain 核对 [ModelFallbackMiddleware](https://reference.langchain.com/python/langchain/agents/middleware/model_fallback/ModelFallbackMiddleware) 及[原生说明](https://docs.langchain.com/oss/python/langchain/middleware/built-in#model-fallback)，再读取当前安装版本的异步实现。原生组件负责顺序替换模型及跨协议缓存标记处理，但没有错误谓词参数；服务在传给它的 handler 入口阻止非模型错误继续派发，并检查实际图片/工具/输出能力。没有复制原生回退循环，也没有引入 Deep Agents。
+
+
+## I09b 工作副本 · 2026-09-07
+
+将既有锁中的 pathspec 1.1.1 提升为直接运行依赖，复用 GitIgnoreSpec 解析非 Git 目录的作用域忽略规则；锁仍为 146 包。Windows 原生 Git 2.55.0.windows.3 验证 detached/no-checkout、read-tree、dirty 文件、unborn/子目录回退、linked worktree、子模块/LFS/稀疏拒绝；未验证其他宿主平台或容器。图状态继续由 LangGraph Saver 管理，不引入 Deep Agents 或替代 Saver。

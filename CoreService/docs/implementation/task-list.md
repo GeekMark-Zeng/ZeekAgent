@@ -4,7 +4,7 @@
 
 用户于 2026-09-06 明确授权开始实现，要求先列任务清单，每完成重要改动记录并提交。所有实现、测试、依赖、构建配置和实施文档均放在 `CoreService/`；Git 操作从 ZeekAgent 仓库根目录执行。
 
-设计基线为 [架构](../architecture/architecture-design.md)、D01–D62、[122 项需求](../requirements/requirements-coverage.md)、[运行契约](../architecture/api-runtime-contract.md)、[存储与工作流契约](../architecture/storage-workflow-contract.md) 和 [OpenAPI](../api/openapi/README.md)。历史文档中“待授权实现”的文字描述设计阶段，本次明确授权已满足该门槛。
+设计基线为 [架构](../architecture/architecture-design.md)、D01–D68、[122 项需求](../requirements/requirements-coverage.md)、[运行契约](../architecture/api-runtime-contract.md)、[存储与工作流契约](../architecture/storage-workflow-contract.md) 和 [OpenAPI](../api/openapi/README.md)。历史文档中“待授权实现”的文字描述设计阶段，本次明确授权已满足该门槛。
 
 ## 完成标准
 
@@ -56,8 +56,8 @@
   - [x] I08b 审批持久化、六个审批/Grant API、独立资源/请求版本、多客户端首个有效决定、精确范围 Grant/撤销、到期及代次/终止失效、Run 一致快照分页。当前支持 approve/reject，resume_queued=false；完整权限评估、编辑与原生恢复仍待接入，见[交付边界](approvals.md)。
   - [x] I08c 独立权限判定核心：三档自动级别、强制权限/工具交集、Plan write_file 特例、实际路径范围、D47 工作区内文件免高危确认；网络目标激活和 Git 意图单独判断。尚未加入配置和真实工具派发，见[权限判定边界](permissions.md)。
 - [ ] I09 实现 Git worktree/非 Git 受控副本、有效未提交内容、快照、逐文件/整批审核、增删改/重命名/二进制冲突检测与应用。
-  - [x] I09a 不可变文件内容清单与附件 BlobStore 复用：规范摘要、内容去重、执行位/空目录表示、路径/树校验及读回完整性验证。此项仅为内部内容底座，尚未接入目录采集、Snapshot/Artifact 业务登记、保留引用、会话副本与审核应用，见[交付边界](file-snapshots.md)。
-  - Q63–Q68 已提出，待确认副本创建时机、Git 特殊形态、排除规则、链接、额度与并发编辑一致性；这些问题尚未改变 D01–D62 基线。
+  - [x] I09a 不可变文件内容清单与附件 BlobStore 复用：规范摘要、内容去重、执行位/空目录表示、路径/树校验及读回完整性验证。此项为内部内容底座；目录采集、业务登记/保留引用与会话副本已在 I09b 接入，审核应用仍待后续，见[交付边界](file-snapshots.md)。
+  - [x] I09b D63–D68：会话异步准备 Job、稳定目录采集、Git worktree/快照物化、Artifact/基线保留引用、失败显式重试与重启复用、WorkingCopy GET 和就绪前 Run 排队。原目录审核应用、分叉及工具操作后的快照尚未接入，I09 整项保持未完成。
 - [ ] I10 实现文件/搜索/Git 工具、受控网络抓取、Tavily/Brave；验证真实路径、gitignore、重定向与目标授权。
 - [ ] I11 实现本机与 Linux 容器执行器、非交互 Shell 流、超时与进程树取消、后台进程身份/查询/停止及隔离依赖诊断。
 - [ ] I12 实现 Build/Plan、五类内置子 Agent、自定义 Agent 与 extends、强制 @提及、独立上下文、深度/并发约束、模型覆盖和按文件写冲突处理。
@@ -94,7 +94,7 @@
 
 - [ ] I25 完成进程重启、未知副作用核对、持久任务恢复、实时权限撤销、保留依赖保护、数据库升级和备份恢复的跨模块验收。
   - [x] I25a D58 Job 操作列表与版本化显式恢复；核对成功者复用结果，确认未执行者允许重新派发，未知/在途/已 abort 的操作阻止恢复。原生 Agent checkpoint 恢复继续实施。
-- [ ] I26 对齐全部 145 个 API 操作、278 个模型及 SSE 载荷；完成实现 OpenAPI 与设计规范差异检查、真实 Provider/MCP 联调及需求逐项验收。
+- [ ] I26 对齐全部 145 个 API 操作、280 个模型及 SSE 载荷；完成实现 OpenAPI 与设计规范差异检查、真实 Provider/MCP 联调及需求逐项验收。
 - [ ] I27 完成 ripgrep 固定版本与许可证/来源、vendor→PATH→回退、wheel 构建、Windows/macOS/Linux 安装验证、运行/运维文档和最终交付记录。
 
 D40 范围更新：V1 保留 token／费用展示及估算/未知标记，token／费用硬预算移到 V2；运行时长、并发、工具超时及上下文窗口保护继续实现。历史实施记录中的预算字段为当时版本，本次代码/规范已移除这些 V1 配置入口。

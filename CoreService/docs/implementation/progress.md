@@ -380,3 +380,15 @@
 - 通过两项 LangChain MCP 核对原生图状态与宿主文件版本的职责边界；原生 Saver 保持不变。当前不执行工作区遍历/恢复，不登记公共 Snapshot 或 Artifact 元数据，不将仅有内容 blob 描述为完整可恢复文件锚点。
 - 验证：文件快照定向 32 项通过；Ruff/格式/mypy（156 源文件）通过。此批仅新增未接线的内部模块，无共享运行链、配置或迁移变化，因此未运行完整套件。清单仅勾选 I09a，I09 整项保持未完成，API 规范与实际操作数均不变。
 - 提交标题：`feat(core): add immutable file snapshot content manifests`。
+
+
+## 2026-09-07 · I09b 稳定采集与持久工作副本准备
+
+- 上一提交：`463f919`。用户确认 Q63–Q68；同步 D63–D68、工作副本配置和异步基线语义。新增迁移 0017、WorkingCopy GET、working_copy JobResult 与启动/会话创建的副本准备接线。
+- 会话、准备任务和副本身份同事务创建；Run 领取前检查副本 ready。稳定基线复用附件内容存储并登记 Artifact、Snapshot 及保留引用，重启后继续使用已落库内容。失败保留会话并经既有 Job resume 显式重试，取消先收束线程再重新排队。
+- 普通 Git/linked worktree 使用 detached/no-checkout + read-tree；dirty tracked、未跟踪非忽略、删除和二进制由服务物化原始内容。unborn/子目录回退快照，子模块/嵌套仓库/稀疏/LFS 明确失败。pathspec 1.1.1 从既有锁提升为直接依赖，锁仍为 146 个包；不引入 Deep Agents。
+- Windows 真实测试暴露 DirEntry 身份字段为零、文件句柄与路径 ctime 定义不同，已按 Path.lstat 和句柄稳定字段修正。另先复现再修复旧归档会话重新启用未补建副本，以及 Git 恢复错误使用被替换的原目录的问题。
+- 验证：原生采集/物化第一批 14 项通过，新增稳定采集/子模块/硬链接 4 项通过、1 项符号链接权限跳过；API 准备/恢复/排队/纯聊天场景通过。因共享 Job/Run/lifespan 和迁移，本批完整套件仅运行一次，576 项通过、3 项宿主符号链接权限跳过、4 项既有依赖警告（9 分 13 秒）。之后的旧会话修复执行 27 项受影响测试、Git 源目录修复执行 2 项定向回归，全部通过，未重复全量。
+- Ruff/格式/mypy（165 源文件）、语言/行数、模块化 YAML/单文件 JSON 等价与两种 OpenAPI 标准校验通过。规范 rc.12 为 145 操作/108 路径/280 schema；运行时 67 操作/53 路径。
+- I09b 勾选，完整 I09 继续承接审核/冲突应用、分叉和工具前后快照。失败尝试目录/Git 管理记录的回收仍归 I25；不把 Windows 本机验证描述为 macOS/Linux 或容器验收。
+- 提交标题：`feat(core): prepare durable isolated working copies for sessions`。

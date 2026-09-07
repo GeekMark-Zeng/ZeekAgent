@@ -66,7 +66,12 @@ class ArtifactService:
     def __init__(self, database: Database, settings: AppSettings) -> None:
         self.database = database
         self.blobs = BlobStore(
-            settings.data_dir, max(settings.max_request_bytes, settings.exports.max_bytes)
+            settings.data_dir,
+            max(
+                settings.max_request_bytes,
+                settings.exports.max_bytes,
+                settings.working_copies.max_file_bytes,
+            ),
         )
         self.paginator = Paginator(database)
 

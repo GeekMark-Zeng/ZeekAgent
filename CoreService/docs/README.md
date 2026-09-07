@@ -2,7 +2,7 @@
 
 本目录包含 ZeekAgent 核心服务的需求、架构设计、API 规范与框架能力核验记录，不包含 UI 客户端。
 
-用户已于 2026-09-06 明确授权开始服务实现。D01–D62 及配套契约作为实现基线，进度见 [实现任务清单](implementation/task-list.md) 和 [实施记录](implementation/progress.md)。附件交付边界见[附件与图片输入](implementation/artifacts.md)。现有 OpenAPI 仍为完整设计规范，实际已实现范围以实施记录为准。
+用户已于 2026-09-06 明确授权开始服务实现。D01–D68 及配套契约作为实现基线，进度见 [实现任务清单](implementation/task-list.md) 和 [实施记录](implementation/progress.md)。附件交付边界见[附件与图片输入](implementation/artifacts.md)。现有 OpenAPI 仍为完整设计规范，实际已实现范围以实施记录为准。
 
 ## 1. 快速入口与阅读顺序
 
@@ -73,10 +73,10 @@ CoreService/docs/
 | 文档 | 内容与用途 |
 |---|---|
 | [完整 API 参考](api/api-reference.md) | 145 个操作、108 条路径的请求、响应、参数、错误与调用规则 |
-| [API 数据模型](api/api-models.md) | 278 个模型的字段、联合类型、条件约束与示例 |
+| [API 数据模型](api/api-models.md) | 280 个模型的字段、联合类型、条件约束与示例 |
 | [SSE 事件参考](api/api-events.md) | 事件格式、载荷、关联字段、订阅与断线重连行为 |
 | [OpenAPI 使用说明](api/openapi/README.md) | 模块化规范与单文件规范的使用、维护和校验方式 |
-| [OpenAPI YAML 主入口](api/openapi/openapi.yaml) | OpenAPI 3.1.0 / API 1.0.0-rc.11 的模块化源规范，依赖同目录下的 `paths/` 与 `schemas/` |
+| [OpenAPI YAML 主入口](api/openapi/openapi.yaml) | OpenAPI 3.1.0 / API 1.0.0-rc.12 的模块化源规范，依赖同目录下的 `paths/` 与 `schemas/` |
 | [OpenAPI JSON 单文件](api/openapi/openapi.json) | 与模块化规范等价的分发副本，可单独导入支持 OpenAPI 3.1 的工具 |
 | [规范验证记录](api/openapi/validation-report.md) | 规范、引用、示例及目录迁移检查结果，以及实现阶段仍需验证的事项 |
 

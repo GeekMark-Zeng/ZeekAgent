@@ -26,6 +26,7 @@ from zeekagent.persistence.job_tables import jobs
 from zeekagent.persistence.operation_tables import operations
 from zeekagent.persistence.run_tables import runs
 from zeekagent.persistence.transactions import Database, MutationResult, Transaction
+from zeekagent.persistence.working_copy_repository import sync_copy_job
 
 
 @dataclass(frozen=True)
@@ -51,9 +52,11 @@ async def job_row(transaction: Transaction, job_id: str) -> RowMapping:
 
 
 async def job_event(transaction: Transaction, job: Job) -> None:
+    session_id = await sync_copy_job(transaction, job)
     await transaction.append_event(
         EventDraft(
             type="job.status",
+            session_id=session_id,
             job_id=job.id,
             run_id=job.run_id,
             payload={
