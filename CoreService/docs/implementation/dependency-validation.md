@@ -56,3 +56,9 @@
 ## I09b 工作副本 · 2026-09-07
 
 将既有锁中的 pathspec 1.1.1 提升为直接运行依赖，复用 GitIgnoreSpec 解析非 Git 目录的作用域忽略规则；锁仍为 146 包。Windows 原生 Git 2.55.0.windows.3 验证 detached/no-checkout、read-tree、dirty 文件、unborn/子目录回退、linked worktree、子模块/LFS/稀疏拒绝；未验证其他宿主平台或容器。图状态继续由 LangGraph Saver 管理，不引入 Deep Agents 或替代 Saver。
+
+## I10f/I11c 网络与容器 · 2026-09-08
+
+Tavily 固定 0.2.18，增加直接 HTTPCore 依赖，Brave 改为使用同一受控传输的异步薄适配，移除仅由 Brave 可选依赖引入的 langchain-community/classic/text-splitters、NumPy 和 httpx-sse。随后新增 sandbox 可选依赖 Docker SDK 7.2.0，当前锁共 142 包。依赖在安装阶段下载，容器镜像须由显式安装命令下载并固定实际 image ID，核心 wheel 不内嵌两者。
+
+两个 LangChain MCP 确认原生 ShellToolMiddleware 暂不支持人工中断，因此复用 create_agent/interrupt 并为本服务进程协议接入 Docker SDK。实际 SDK create 请求序列化、模拟容器输出/清理和原生 Agent 路由已验证；本机没有容器引擎，真实外部容器测试明确跳过，不作为跨平台运行证据。

@@ -18,6 +18,8 @@ uv build
 
 `uv.lock` 固定完整依赖组合。Tavily 和 Brave 搜索都使用核心依赖；Brave 的受控异步适配无需额外安装 langchain-community，旧 `--extra brave` 安装参数保留兼容。不安装 Deep Agents。
 
+隔离命令额外使用 `uv sync --locked --extra sandbox` 安装 Docker SDK，再通过 `zeekagent-sandbox prepare --image ...` 明确下载 Linux 镜像；服务执行时不自动拉取镜像。安装、权限与实际验收边界见[容器执行说明](docs/implementation/containers.md)。
+
 ## 启动服务
 
 ```powershell

@@ -20,6 +20,7 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.file_snapshots import FileManifest, SnapshotBlob
 from zeekagent.domain.file_tools import WRITE_TOOLS
 from zeekagent.domain.operations import ExecutionContext, Operation
+from zeekagent.domain.resources import ExecutionMode
 from zeekagent.domain.runs import Run
 from zeekagent.domain.serialization import content_digest, new_id
 from zeekagent.domain.working_copies import WorkingCopy, WorkingCopySettings
@@ -76,10 +77,12 @@ class FileMutationService:
         writes: FileWrites,
         run: Run,
         invocation_id: str,
+        execution_mode: ExecutionMode = "trusted_local",
     ) -> None:
         self.operations, self.settings, self.writes = operations, settings, writes
         self.run, self.invocation_id = run, invocation_id
         self.database = operations.database
+        self.execution_mode = execution_mode
 
     async def execute(
         self,
@@ -211,7 +214,7 @@ class FileMutationService:
                     "after_snapshot_id": after_id,
                 },
                 target,
-                ExecutionContext(mode="trusted_local", working_copy_id=copy.id),
+                ExecutionContext(mode=self.execution_mode, working_copy_id=copy.id),
                 run_id=self.run.id,
                 generation=self.run.generation,
                 invocation_id=self.invocation_id,

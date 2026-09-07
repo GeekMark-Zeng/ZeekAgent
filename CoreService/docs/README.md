@@ -43,6 +43,7 @@ CoreService/docs/
 | [执行中断后的恢复](implementation/execution-recovery.md) | 遗留尝试/部分消息封存、原生等待恢复、过期隔离与恢复队列 |
 | [本机 Shell 与受控进程](implementation/processes.md) | 原生命令审批、前后台运行、输出产物、查询/停止与进程树收束 |
 | [网络抓取与搜索](implementation/web-tools.md) | 目标审批、DNS 连接固定、Tavily/Brave、完整产物与分页读取 |
+| [Linux 容器命令执行](implementation/containers.md) | 可选依赖与镜像安装、非 root 子命令、资源限制、租约和遗留容器核对 |
 | [实施记录](implementation/progress.md) | 每项重要改动的实现内容、验证证据、限制和关联提交 |
 | [依赖锁定与兼容验证](implementation/dependency-validation.md) | 实际安装版本、公开接口运行验证、构建结果及尚未验证的平台/外部依赖 |
 | [模型配置与原生适配](implementation/model-integration.md) | D39 模型优先级、当前配置读取格式、三种协议的薄适配及测试边界 |

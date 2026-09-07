@@ -201,9 +201,15 @@ async def test_frozen_tool_deny_is_not_broadened_by_live_configuration(execution
     assert not requests[0].get("tools")
 
 
-async def test_isolated_mode_does_not_register_host_file_tools(execution, tmp_path):
+async def test_old_isolated_runs_keep_their_original_tool_boundary(execution, tmp_path):
     runs, driver, _, requests, _, _ = execution
     session = await workspace_session(execution, tmp_path / "project", backend="isolated")
+    prepare = runs.prepare_configuration
+
+    async def previous(session, request):
+        return (await prepare(session, request)).model_copy(update={"file_tool_version": 8})
+
+    runs.prepare_configuration = previous
     run = await accept(runs, session)
     await driver.execute(await runs.claim("worker"))
     assert (await runs.get(run.id)).status == "succeeded"

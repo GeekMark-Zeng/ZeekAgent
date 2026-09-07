@@ -25,6 +25,7 @@ from zeekagent.domain.processes import Process, ProcessPage, ProcessSettings, Pr
 from zeekagent.domain.runs import Run
 from zeekagent.domain.serialization import new_id, utc_now
 from zeekagent.integrations.native_process import NativeExecutor, StreamName
+from zeekagent.integrations.process_protocol import ProcessExecutor
 from zeekagent.persistence.pagination import Paginator
 from zeekagent.persistence.process_tables import processes
 from zeekagent.persistence.run_repository import run_record, run_row
@@ -145,10 +146,19 @@ class ProcessService:
         timeout_seconds: float,
         authorize: Callable[[], Awaitable[None]],
         finalize: Callable[[], Awaitable[dict[str, JsonValue]]] | None = None,
+        executor: ProcessExecutor | None = None,
     ) -> Process:
         async with self.launch_lock:
             return await self._launch(
-                operation, run, attempt_id, argv, cwd, timeout_seconds, authorize, finalize
+                operation,
+                run,
+                attempt_id,
+                argv,
+                cwd,
+                timeout_seconds,
+                authorize,
+                finalize,
+                executor,
             )
 
     async def _launch(
@@ -161,8 +171,15 @@ class ProcessService:
         timeout_seconds: float,
         authorize: Callable[[], Awaitable[None]],
         finalize: Callable[[], Awaitable[dict[str, JsonValue]]] | None,
+        executor: ProcessExecutor | None,
     ) -> Process:
         operation = await self.operations.get(operation.id)
+        if operation.execution_context.mode == "isolated" and executor is None:
+            raise ServiceError(
+                ErrorCode.DEPENDENCY_UNAVAILABLE,
+                "An isolated operation requires a container executor.",
+                503,
+            )
         now = utc_now()
         resource = Process(
             id=new_id("process"),
@@ -254,6 +271,7 @@ class ProcessService:
                 stop,
                 authorize,
                 finalize,
+                executor or NativeExecutor(),
             )
         )
         self.active[resource.id] = ActiveProcess(run.id, stop, task)
@@ -323,6 +341,7 @@ class ProcessService:
         stop: asyncio.Event,
         authorize: Callable[[], Awaitable[None]],
         finalize: Callable[[], Awaitable[dict[str, JsonValue]]] | None,
+        executor: ProcessExecutor,
     ) -> Process:
         lease: OperationLease | None = None
         offsets = {"stdout": 0, "stderr": 0}
@@ -385,7 +404,7 @@ class ProcessService:
                 )
             lease = await self.operations.record_start(operation.id, operation.version)
             watcher = asyncio.create_task(monitor())
-            result = await NativeExecutor().run(
+            result = await executor.run(
                 argv,
                 cwd,
                 output,

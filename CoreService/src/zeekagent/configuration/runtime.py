@@ -12,6 +12,7 @@ from zeekagent.domain.models import Limits, MemorySettings, SearchSettings
 from zeekagent.domain.processes import ProcessSettings
 from zeekagent.domain.resources import Session
 from zeekagent.domain.runs import RunConfiguration, TurnCreate
+from zeekagent.domain.sandbox import SandboxSettings
 from zeekagent.domain.web_tools import WebSettings
 from zeekagent.domain.working_copies import WorkingCopySettings
 from zeekagent.persistence.transactions import Database
@@ -45,6 +46,9 @@ async def apply_startup_limits(settings: AppSettings) -> None:
         )
         settings.web = WebSettings.model_validate(
             overlay(settings.web, document.settings.get("web", {}))
+        )
+        settings.sandbox = SandboxSettings.model_validate(
+            overlay(settings.sandbox, document.settings.get("sandbox", {}))
         )
     except ValidationError:
         raise ServiceError(
@@ -116,8 +120,9 @@ class RunConfigurationResolver:
             limits=limits.model_dump(mode="json"),
             search=search.model_dump(mode="json"),
             web=self.settings.web.model_dump(mode="json"),
+            sandbox=self.settings.sandbox.model_dump(mode="json"),
             memory=memory.model_dump(mode="json"),
             tool_permissions=tool_permissions(user, workspace).model_dump(mode="json"),
-            file_tool_version=8,
+            file_tool_version=9,
             source_digests={"user": document_digest(user), "workspace": document_digest(workspace)},
         )

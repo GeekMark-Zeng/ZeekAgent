@@ -38,6 +38,7 @@ from zeekagent.application.approvals import ApprovalService
 from zeekagent.application.artifacts import ArtifactService
 from zeekagent.application.change_apply import ChangeApplyService
 from zeekagent.application.changesets import ChangeSetService
+from zeekagent.application.container_runtime import ContainerRuntime
 from zeekagent.application.credentials import CredentialService
 from zeekagent.application.embedding_tests import EmbeddingTests
 from zeekagent.application.exports import ExportService
@@ -110,6 +111,8 @@ def create_app(
             )
             app.state.operations = OperationService(connections.business, app.state.artifacts)
             await app.state.operations.recover()
+            app.state.container_runtime = ContainerRuntime(connections.business, settings)
+            await app.state.container_runtime.initialize()
             app.state.processes = ProcessService(
                 connections.business, app.state.artifacts, settings.processes
             )
@@ -336,6 +339,10 @@ def create_app(
         configuration_diagnostics = getattr(
             getattr(app.state, "providers", None), "diagnostics", []
         )
+        configuration_diagnostics = [
+            *configuration_diagnostics,
+            *getattr(getattr(app.state, "container_runtime", None), "diagnostics", []),
+        ]
         return Health(
             status=("degraded" if configuration_diagnostics else "ok") if ready else "unavailable",
             service_version=__version__,
@@ -357,7 +364,13 @@ def create_app(
     @app.get("/api/v1/capabilities", operation_id="getCapabilities", tags=["Service"])
     async def capabilities() -> Capabilities:
         return Capabilities(
-            execution_backends=["trusted_local"] if start_executor else [],
+            execution_backends=(
+                ["trusted_local", "isolated"]
+                if getattr(getattr(app.state, "container_runtime", None), "available", False)
+                else ["trusted_local"]
+            )
+            if start_executor
+            else [],
             limits=settings.limits,
             implemented_operations=sorted(
                 operation["operationId"]
@@ -373,6 +386,7 @@ def create_app(
                     severity="info",
                 ),
                 *getattr(getattr(app.state, "providers", None), "diagnostics", []),
+                *getattr(getattr(app.state, "container_runtime", None), "diagnostics", []),
             ],
         )
 

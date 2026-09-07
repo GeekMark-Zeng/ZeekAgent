@@ -182,7 +182,10 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                     args_schema=AskUserInput,
                 )
             )
-        if self.configuration.execution_mode != "trusted_local":
+        if (
+            self.configuration.execution_mode != "trusted_local"
+            and self.configuration.file_tool_version < 9
+        ):
             return
         copy = await self.copy()
         if copy is None:
@@ -201,6 +204,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             FileWrites(self.files, SnapshotContentStore(artifacts.blobs)),
             self.run,
             self.observer.invocation_id,
+            execution_mode=self.configuration.execution_mode,
         )
         definitions: list[tuple[str, str, type[StrictModel]]] = [
             (
@@ -307,7 +311,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             definitions.append(
                 (
                     "run_shell",
-                    "Run a noninteractive native command in the session copy. "
+                    "Run a noninteractive command in the session's selected execution backend. "
                     "Requires one-off approval and full host execution ceilings. "
                     "stdout/stderr are streamed "
                     "and saved as artifacts; background returns a managed process ID. "

@@ -1,6 +1,7 @@
 """Prepare and review a concrete native command before admitting a managed process."""
 
 import asyncio
+import hashlib
 import os
 import shutil
 from pathlib import Path
@@ -17,16 +18,21 @@ from zeekagent.application.processes import ProcessService
 from zeekagent.application.working_copies import owned_thread
 from zeekagent.config import AppSettings
 from zeekagent.configuration.model_selection import ModelResolver
+from zeekagent.configuration.runtime import overlay
 from zeekagent.configuration.tool_permissions import tool_permissions
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.models import Limits
 from zeekagent.domain.operations import ExecutionContext
 from zeekagent.domain.processes import ShellInput
 from zeekagent.domain.runs import Run, RunConfiguration
+from zeekagent.domain.sandbox import SandboxSettings
 from zeekagent.domain.serialization import content_digest, new_id
 from zeekagent.domain.tool_permissions import ToolPermissionSnapshot
 from zeekagent.domain.working_copies import WorkingCopy, WorkingCopySettings
+from zeekagent.integrations.container_engine import probe_image, service_label
+from zeekagent.integrations.container_process import ContainerExecutor, joined_thread
 from zeekagent.integrations.file_reads import ReadOnlyFiles
+from zeekagent.persistence.approval_tables import approvals
 from zeekagent.persistence.file_snapshots import SnapshotContentStore
 from zeekagent.persistence.operation_tables import operations
 from zeekagent.persistence.run_repository import run_record, run_row
@@ -81,20 +87,33 @@ class ShellTools:
     async def authorize(self) -> None:
         user, workspace = await self.resolver.documents(self.configuration.workspace_id)
         live = tool_permissions(user, workspace)
-        if (
-            self.configuration.mode != "build"
-            or self.configuration.execution_mode != "trusted_local"
+        isolated = self.configuration.execution_mode == "isolated"
+        if self.configuration.mode != "build" or (
+            isolated and self.configuration.file_tool_version < 9
         ):
             raise ServiceError(
-                ErrorCode.PERMISSION_DENIED, "Native shell requires trusted Build execution.", 403
+                ErrorCode.PERMISSION_DENIED,
+                "Shell requires a supported Build execution backend.",
+                403,
             )
         for limit in (*self.frozen.limits("frozen"), *live.limits("live")):
-            if limit.permission != "full" or (
+            if limit.permission not in ({"workspace_full", "full"} if isolated else {"full"}) or (
                 limit.allowed_tools is not None and "run_shell" not in limit.allowed_tools
             ):
                 raise ServiceError(
                     ErrorCode.PERMISSION_DENIED,
                     "Native shell exceeds the current tool or filesystem ceiling.",
+                    403,
+                )
+        if isolated:
+            current_settings = SandboxSettings.model_validate(
+                overlay(self.settings.sandbox, user.settings.get("sandbox", {}))
+            )
+            frozen_settings = SandboxSettings.model_validate(self.configuration.sandbox)
+            if not current_settings.enabled or current_settings != frozen_settings:
+                raise ServiceError(
+                    ErrorCode.PERMISSION_DENIED,
+                    "The sandbox configuration changed or was disabled.",
                     403,
                 )
         async with self.service.database.engine.connect() as connection:
@@ -114,7 +133,17 @@ class ShellTools:
             raise ServiceError(
                 ErrorCode.PERMISSION_DENIED, "The command copy binding changed.", 403
             )
-        argv = await asyncio.to_thread(shell_command, request)
+        isolated = self.configuration.execution_mode == "isolated"
+        sandbox = SandboxSettings.model_validate(self.configuration.sandbox)
+        if isolated:
+            if request.shell not in {"default", "sh", "bash"}:
+                raise ServiceError(
+                    ErrorCode.INVALID_REQUEST, "Select sh or bash for the Linux container.", 422
+                )
+            await joined_thread(probe_image, sandbox)
+            argv = ["/bin/bash" if request.shell == "bash" else "/bin/sh", "-c", request.command]
+        else:
+            argv = await asyncio.to_thread(shell_command, request)
         cwd = await asyncio.to_thread(files.target, request.cwd)
         if not await asyncio.to_thread(cwd.is_dir):
             raise ServiceError(
@@ -154,6 +183,7 @@ class ShellTools:
                 "arguments": request.model_dump(mode="json"),
                 "argv": [str(item) for item in argv],
                 "root": copy.root_path,
+                **({"sandbox": self.configuration.sandbox} if isolated else {}),
             }
         )
         if previous is not None:
@@ -225,7 +255,18 @@ class ShellTools:
                     "after_snapshot_id": after_id,
                 },
                 {"path": request.cwd, "root_path": copy.root_path},
-                ExecutionContext(mode="trusted_local", working_copy_id=copy.id),
+                ExecutionContext(
+                    mode=self.configuration.execution_mode,
+                    working_copy_id=copy.id,
+                    environment_id=(
+                        "zeek-"
+                        + service_label(self.settings.data_dir)
+                        + "-"
+                        + hashlib.sha256(call.logical_key.encode()).hexdigest()[:24]
+                    )
+                    if isolated
+                    else None,
+                ),
                 run_id=self.run.id,
                 generation=self.run.generation,
                 invocation_id=self.invocation_id,
@@ -235,8 +276,20 @@ class ShellTools:
         else:
             before_id = str(previous.normalized_action["before_snapshot_id"])
             after_id = str(previous.normalized_action["after_snapshot_id"])
-        # Arbitrary host programs cannot be confined by path policy; this approval is one-off.
-        await review_operation(ApprovalService(self.service.database), previous, high_risk=True)
+        user, project = await self.resolver.documents(self.configuration.workspace_id)
+        live = tool_permissions(user, project)
+        needs_review = not isolated or any(
+            settings.automatic_level == "workspace_readonly"
+            for settings in (self.frozen.user, self.frozen.workspace, live.user, live.workspace)
+        )
+        async with self.service.database.engine.connect() as connection:
+            existing_review = await connection.scalar(
+                select(approvals.c.id).where(approvals.c.operation_id == previous.id)
+            )
+        if needs_review or existing_review is not None:
+            await review_operation(
+                ApprovalService(self.service.database), previous, high_risk=not isolated
+            )
         await self.authorize()
         await snapshot(before_id, previous.id)
 
@@ -257,6 +310,15 @@ class ShellTools:
             timeout_seconds,
             authorize,
             finalize,
+            executor=ContainerExecutor(
+                sandbox,
+                files.root,
+                self.settings.data_dir,
+                previous.id,
+                str(previous.execution_context.environment_id),
+            )
+            if isolated
+            else None,
         )
         if not request.background:
             process = await self.service.wait(process.id)

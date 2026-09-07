@@ -548,3 +548,13 @@
 - 未开始的效果允许显式继续时重用同一 Process ID，并串行化同一服务的进程领取窗口；并发调用同一操作实际只写一次文件。仍未知的效果禁止重发，不使用遗留 PID 控制系统进程。
 - 三个复现用例修复后与并发、Process API、原生 Shell 共 17 项定向测试通过。使用实际 Windows 子进程；未运行全量，因为本批只调整进程持久投影与领取，原生执行器未修改。Ruff/mypy 检查通过。
 - 提交标题：`fix(core): restore process receipts and resume undispatched commands`。
+
+## 2026-09-08 · I11c Linux 容器执行器与安装入口
+
+- 上一提交：`222baf6`。新版本 9 在隔离会话接入受控文件代理和容器 Shell；ProcessService 使用明确的执行器协议，隔离操作缺少容器执行器时直接拒绝，不使用 NativeExecutor 回退。
+- Docker SDK 仅连接明确的本机 socket/named pipe。镜像固定实际 image ID，只挂载会话副本，根文件系统只读，配置内存/CPU/PID/临时目录限制及无网络命名空间；非 root 子命令由 PID 1 监督器管理，超时、失联租约和退出均收束后代。
+- 沿用现有 Operation、前后快照、Process 和 stdout/stderr 产物。后台、取消、输出大小、清理失败及重启核对进入同一恢复流程；启动只清理具有持久所有权的容器，清理后仍未知的文件效果不自动确认。
+- 通过两个 LangChain MCP 核对原生 DockerExecutionPolicy 和 ShellToolMiddleware 的能力及人工中断限制，采用 Docker SDK 薄适配，未引入 Deep Agents。Docker SDK 7.2.0 作为 sandbox extra 在安装阶段下载；zeekagent-sandbox prepare 显式下载镜像并输出固定 ID 配置，服务执行时不拉取镜像。
+- 容器执行/原生路由/文件与进程回归 40 项通过，2 项真实容器测试因未提供引擎/镜像配置跳过；安装入口 2 项通过，后续停止前派发、服务能力、配置冻结及文件写入集合 57 项通过。初次回归夹具误用 DockerClient 上下文管理器导致等待用例挂起，已结束本次测试进程、修正夹具并加入等待超时后完成上述回归。
+- Ruff、Windows/Linux/macOS mypy（227 源文件）、311 个 Python 文件的语言/1500 行上限检查和 wheel/源码包构建通过。本阶段使用受影响集合，没有重复之前 793 项的完整回归。当前本机安装诊断实际报告无可用容器引擎，真实容器/跨平台及按目标开放出口仍未验收；I11 整项不勾选。
+- 提交标题：`feat(core): add local Linux container execution and installer diagnostics`。
