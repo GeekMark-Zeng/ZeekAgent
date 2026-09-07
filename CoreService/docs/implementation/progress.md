@@ -434,3 +434,10 @@
 - Ruff/格式、mypy（183 源文件）、源代码语言/非 Markdown 文件行数、文档链接检查通过。OpenAPI 模块化/分发一致、标准与 284 个 schema 校验通过；API rc.14 维持 146 设计操作/109 路径，运行时 74 操作/59 路径。澄清登记前拒绝的工具调用允许 null operation_id，没有新增 REST 路由。
 - 清单勾选 I10b/I09e，更新索引、模型接入、权限及[文件写入交付边界](file-mutations.md)。目录/根目录删除、任意消息文件锚点/分叉、完整批准/Run 恢复、ripgrep/Git/网络和 Shell/容器仍未完成，I09/I10 整项不勾选。
 - 提交标题：`feat(core): journal file mutations with controlled snapshots`。
+
+## 2026-09-07 · API 参考中文化校对
+
+- 按用户要求校对整份 api-reference.md，翻译全部操作摘要、参数说明和通用规则，保留英文路径、字段、模型标识及协议示例。覆盖 146 个操作，不只修改文档后半部分。
+- 修正总表中过时的 SSE 游标说明：非空 Last-Event-ID 优先于 after；更新决策引用范围至 D01–D74。未改动机器契约或实现逻辑。
+- 比较修改前后 operationId 顺序、全部链接及代码示例，均保持一致；扫描英文自然语言残留和 diff 空白问题通过。纯文档改动不新增测试，也不运行应用全量测试。
+- 提交标题：`docs(core): translate API reference descriptions into Chinese`。

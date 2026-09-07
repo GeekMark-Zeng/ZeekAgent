@@ -2,8 +2,8 @@
 
 [返回文档总索引](../README.md)
 
-> 接口规范版本：1.0.0-rc.14；日期：2026-09-06。状态：完整设计规范；实际已实现范围见实施记录，运行时另行导出 OpenAPI。
-> 本文依据已确认的 D01–D68 和运行/存储契约展开；不代表业务实现或端到端验收已完成。
+> 接口规范版本：1.0.0-rc.14；日期：2026-09-07。状态：完整设计规范；实际已实现范围见实施记录，运行时另行导出 OpenAPI。
+> 本文依据已确认的 D01–D74 和运行/存储契约展开；不代表业务实现或端到端验收已完成。
 
 本规范定义 **146 个操作、109 个路径、284 个数据模型**。OpenAPI 采用 3.1.0，以便使用 JSON Schema 2020-12 的联合类型和条件约束，并兼顾工具兼容性。
 
@@ -34,7 +34,7 @@ V1 输入为文本和图片；导入包作为不执行的文件传输。工作�
 |---|---|
 | `If-Match` | 修改版本化资源时必填，格式如 `"3"`，与资源响应 `ETag` 一致；缺失 428，过期 412 |
 | `Idempotency-Key` | 产生执行或持久副作用的 POST 必填；客户端为一次逻辑动作生成并在重试中复用 |
-| `Last-Event-ID` | SSE 重连游标；与 query `after` 同时给出时必须相同 |
+| `Last-Event-ID` | SSE 重连游标；非空时优先于查询参数 `after`，所选游标无效时拒绝请求，不回退 |
 | `Range` | 产物下载支持一个字节区间，如 `bytes=0-1023`；不支持的区间返回 416 |
 
 幂等键唯一域为 `(method, normalized_path, key)`，另存请求体和影响语义的请求头哈希；同键同输入返回原结果，同键异输入返回 409。校验类 POST 不要求幂等键。命令入口也遵循被映射操作的并发和权限规则，不是绕过路径。
@@ -131,7 +131,7 @@ curl -N 'http://127.0.0.1:8765/api/v1/events?run_id=run_01'
 
 ## 服务与配置
 
-| Method | Path | operationId |
+| 方法 | 路径 | 操作标识 |
 |---|---|---|
 | `GET` | `/health` | [getHealth](#gethealth) |
 | `GET` | `/capabilities` | [getCapabilities](#getcapabilities) |
@@ -140,9 +140,9 @@ curl -N 'http://127.0.0.1:8765/api/v1/events?run_id=run_01'
 
 ### `getHealth`
 
-`GET /api/v1/health` — Read service health
+`GET /api/v1/health` — 读取服务健康状态
 
-Read service health.
+读取服务健康状态。
 
 **响应**
 
@@ -161,9 +161,9 @@ Read service health.
 
 ### `getCapabilities`
 
-`GET /api/v1/capabilities` — Read protocol and execution capabilities
+`GET /api/v1/capabilities` — 读取协议与执行能力
 
-Read protocol and execution capabilities.
+读取协议与执行能力。
 
 **响应**
 
@@ -182,9 +182,9 @@ Read protocol and execution capabilities.
 
 ### `getServiceSettings`
 
-`GET /api/v1/service/settings` — Read effective service settings
+`GET /api/v1/service/settings` — 读取有效服务设置
 
-Read effective service settings.
+读取有效服务设置。
 
 **响应**
 
@@ -203,15 +203,15 @@ Read effective service settings.
 
 ### `patchServiceSettings`
 
-`PATCH /api/v1/service/settings` — Update service settings
+`PATCH /api/v1/service/settings` — 更新服务设置
 
-Update service settings. If-Match must match the resource version; expected_version in the body must agree unless this is an approval request_version check, which is independent. The version target is the resource named by this operation, not automatically the parent session.
+更新服务设置。 If-Match 必须匹配本操作目标资源的版本，正文 expected_version 须与之一致；审批的 request_version 独立检查，不受此一致性要求约束。版本针对本操作指定的资源，不自动使用父会话版本。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `If-Match` | header | 是 | string | Strong resource ETag, for example "3". The target resource is documented on each operation. |
+| `If-Match` | 请求头 | 是 | 字符串 | 资源的强 ETag，例如 "3"；具体版本目标见本操作说明。 |
 
 **请求正文**：`application/json` → [SettingsPatch](api-models.md#settingspatch)
 
@@ -240,7 +240,7 @@ Update service settings. If-Match must match the resource version; expected_vers
 
 ## 工作区
 
-| Method | Path | operationId |
+| 方法 | 路径 | 操作标识 |
 |---|---|---|
 | `GET` | `/workspaces` | [listWorkspaces](#listworkspaces) |
 | `POST` | `/workspaces` | [createWorkspace](#createworkspace) |
@@ -253,17 +253,17 @@ Update service settings. If-Match must match the resource version; expected_vers
 
 ### `listWorkspaces`
 
-`GET /api/v1/workspaces` — List registered workspaces
+`GET /api/v1/workspaces` — 列出已注册工作区
 
-List registered workspaces.
+列出已注册工作区。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `limit` | query | 否 | integer | Filter by limit. |
-| `cursor` | query | 否 | [Cursor](api-models.md#cursor) | Filter by cursor. |
-| `snapshot_cursor` | query | 否 | [Cursor](api-models.md#cursor) | Filter by snapshot cursor. |
+| `limit` | 查询参数 | 否 | 整数 | 每页条数，默认 50，最大 200。 |
+| `cursor` | 查询参数 | 否 | [Cursor](api-models.md#cursor) | 继续读取下一页的游标。 |
+| `snapshot_cursor` | 查询参数 | 否 | [Cursor](api-models.md#cursor) | 绑定固定分页快照的游标。 |
 
 **响应**
 
@@ -282,15 +282,15 @@ List registered workspaces.
 
 ### `createWorkspace`
 
-`POST /api/v1/workspaces` — Register a workspace
+`POST /api/v1/workspaces` — 注册工作区
 
-Registers an existing local directory. Does not initialize Git or modify project files. Canonical aliases return a conflict with the existing workspace ID. Idempotency-Key is required. Same key and different semantic input returns 409.
+注册已有本机目录，不初始化 Git，也不修改项目文件。不同路径经规范化指向已注册目录时，返回冲突及已有工作区 ID。 必须提供 Idempotency-Key。同一幂等键对应不同语义输入时返回 409。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `Idempotency-Key` | header | 是 | string | Stable key for one logical action. Reuse on retry with identical semantic input. |
+| `Idempotency-Key` | 请求头 | 是 | 字符串 | 标识一次逻辑动作的稳定键；语义输入不变时，重试须复用此键。 |
 
 **请求正文**：`application/json` → [WorkspaceCreate](api-models.md#workspacecreate)
 
@@ -317,15 +317,15 @@ Registers an existing local directory. Does not initialize Git or modify project
 
 ### `getWorkspace`
 
-`GET /api/v1/workspaces/{workspace_id}` — Read a workspace
+`GET /api/v1/workspaces/{workspace_id}` — 读取工作区
 
-Read a workspace.
+读取工作区。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `workspace_id` | path | 是 | [Id](api-models.md#id) | Opaque workspace id. |
+| `workspace_id` | 路径 | 是 | [Id](api-models.md#id) | 工作区 ID；ID 为不透明标识，不用于推导路径。 |
 
 **响应**
 
@@ -344,16 +344,16 @@ Read a workspace.
 
 ### `patchWorkspace`
 
-`PATCH /api/v1/workspaces/{workspace_id}` — Update workspace metadata
+`PATCH /api/v1/workspaces/{workspace_id}` — 更新工作区元数据
 
-Update workspace metadata. If-Match must match the resource version; expected_version in the body must agree unless this is an approval request_version check, which is independent. The version target is the resource named by this operation, not automatically the parent session.
+更新工作区元数据。 If-Match 必须匹配本操作目标资源的版本，正文 expected_version 须与之一致；审批的 request_version 独立检查，不受此一致性要求约束。版本针对本操作指定的资源，不自动使用父会话版本。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `workspace_id` | path | 是 | [Id](api-models.md#id) | Opaque workspace id. |
-| `If-Match` | header | 是 | string | Strong resource ETag, for example "3". The target resource is documented on each operation. |
+| `workspace_id` | 路径 | 是 | [Id](api-models.md#id) | 工作区 ID；ID 为不透明标识，不用于推导路径。 |
+| `If-Match` | 请求头 | 是 | 字符串 | 资源的强 ETag，例如 "3"；具体版本目标见本操作说明。 |
 
 **请求正文**：`application/json` → [WorkspacePatch](api-models.md#workspacepatch)
 
@@ -382,15 +382,15 @@ Update workspace metadata. If-Match must match the resource version; expected_ve
 
 ### `getWorkspaceConfiguration`
 
-`GET /api/v1/workspaces/{workspace_id}/configuration` — Read resolved workspace configuration
+`GET /api/v1/workspaces/{workspace_id}/configuration` — 读取解析后的工作区配置
 
-Read resolved workspace configuration.
+读取解析后的工作区配置。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `workspace_id` | path | 是 | [Id](api-models.md#id) | Opaque workspace id. |
+| `workspace_id` | 路径 | 是 | [Id](api-models.md#id) | 工作区 ID；ID 为不透明标识，不用于推导路径。 |
 
 **响应**
 
@@ -409,16 +409,16 @@ Read resolved workspace configuration.
 
 ### `patchWorkspaceConfiguration`
 
-`PATCH /api/v1/workspaces/{workspace_id}/configuration` — Update workspace configuration
+`PATCH /api/v1/workspaces/{workspace_id}/configuration` — 更新工作区配置
 
-Writes the workspace configuration layer. Missing fields inherit; nullable fields clear; lists replace. Authorization revocation remains effective immediately. If-Match must match the resource version; expected_version in the body must agree unless this is an approval request_version check, which is independent. The version target is the resource named by this operation, not automatically the parent session.
+写入工作区配置层。省略字段按继承规则处理；可空字段可用 null 清空，列表整体替换。授权撤销立即生效。 If-Match 必须匹配本操作目标资源的版本，正文 expected_version 须与之一致；审批的 request_version 独立检查，不受此一致性要求约束。版本针对本操作指定的资源，不自动使用父会话版本。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `workspace_id` | path | 是 | [Id](api-models.md#id) | Opaque workspace id. |
-| `If-Match` | header | 是 | string | Strong resource ETag, for example "3". The target resource is documented on each operation. |
+| `workspace_id` | 路径 | 是 | [Id](api-models.md#id) | 工作区 ID；ID 为不透明标识，不用于推导路径。 |
+| `If-Match` | 请求头 | 是 | 字符串 | 资源的强 ETag，例如 "3"；具体版本目标见本操作说明。 |
 
 **请求正文**：`application/json` → [WorkspaceConfigurationPatch](api-models.md#workspaceconfigurationpatch)
 
@@ -447,16 +447,16 @@ Writes the workspace configuration layer. Missing fields inherit; nullable field
 
 ### `importWorkspace`
 
-`POST /api/v1/workspaces/{workspace_id}/imports` — Import portable workspace data
+`POST /api/v1/workspaces/{workspace_id}/imports` — 导入可迁移的工作区数据
 
-Import portable workspace data. Idempotency-Key is required. Same key and different semantic input returns 409.
+导入可迁移的工作区数据。 必须提供 Idempotency-Key。同一幂等键对应不同语义输入时返回 409。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `workspace_id` | path | 是 | [Id](api-models.md#id) | Opaque workspace id. |
-| `Idempotency-Key` | header | 是 | string | Stable key for one logical action. Reuse on retry with identical semantic input. |
+| `workspace_id` | 路径 | 是 | [Id](api-models.md#id) | 工作区 ID；ID 为不透明标识，不用于推导路径。 |
+| `Idempotency-Key` | 请求头 | 是 | 字符串 | 标识一次逻辑动作的稳定键；语义输入不变时，重试须复用此键。 |
 
 **请求正文**：`application/json` → [WorkspaceImport](api-models.md#workspaceimport)
 
@@ -483,16 +483,16 @@ Import portable workspace data. Idempotency-Key is required. Same key and differ
 
 ### `exportWorkspace`
 
-`POST /api/v1/workspaces/{workspace_id}/exports` — Export portable workspace data
+`POST /api/v1/workspaces/{workspace_id}/exports` — 导出可迁移的工作区数据
 
-Exports selected business data and configuration. Excludes credentials, provider secret values, checkpoint internals and raw working-copy files unless represented by selected artifacts. Idempotency-Key is required. Same key and different semantic input returns 409.
+导出所选业务数据和配置，不包含凭据、提供方密钥值或检查点内部数据。工作副本原始文件仅在被选为产物时导出。 必须提供 Idempotency-Key。同一幂等键对应不同语义输入时返回 409。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `workspace_id` | path | 是 | [Id](api-models.md#id) | Opaque workspace id. |
-| `Idempotency-Key` | header | 是 | string | Stable key for one logical action. Reuse on retry with identical semantic input. |
+| `workspace_id` | 路径 | 是 | [Id](api-models.md#id) | 工作区 ID；ID 为不透明标识，不用于推导路径。 |
+| `Idempotency-Key` | 请求头 | 是 | 字符串 | 标识一次逻辑动作的稳定键；语义输入不变时，重试须复用此键。 |
 
 **请求正文**：`application/json` → [WorkspaceExport](api-models.md#workspaceexport)
 
@@ -519,7 +519,7 @@ Exports selected business data and configuration. Excludes credentials, provider
 
 ## 会话与分叉
 
-| Method | Path | operationId |
+| 方法 | 路径 | 操作标识 |
 |---|---|---|
 | `GET` | `/sessions` | [listSessions](#listsessions) |
 | `POST` | `/sessions` | [createSession](#createsession) |
@@ -532,20 +532,20 @@ Exports selected business data and configuration. Excludes credentials, provider
 
 ### `listSessions`
 
-`GET /api/v1/sessions` — List sessions
+`GET /api/v1/sessions` — 列出会话
 
-List sessions.
+列出会话。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `limit` | query | 否 | integer | Filter by limit. |
-| `cursor` | query | 否 | [Cursor](api-models.md#cursor) | Filter by cursor. |
-| `snapshot_cursor` | query | 否 | [Cursor](api-models.md#cursor) | Filter by snapshot cursor. |
-| `workspace_id` | query | 否 | [Id](api-models.md#id) | Filter by workspace id. |
-| `archived` | query | 否 | boolean | Filter by archived. |
-| `parent_session_id` | query | 否 | [Id](api-models.md#id) | Filter by parent session id. |
+| `limit` | 查询参数 | 否 | 整数 | 每页条数，默认 50，最大 200。 |
+| `cursor` | 查询参数 | 否 | [Cursor](api-models.md#cursor) | 继续读取下一页的游标。 |
+| `snapshot_cursor` | 查询参数 | 否 | [Cursor](api-models.md#cursor) | 绑定固定分页快照的游标。 |
+| `workspace_id` | 查询参数 | 否 | [Id](api-models.md#id) | 按工作区 ID 筛选。 |
+| `archived` | 查询参数 | 否 | 布尔值 | 按归档状态筛选。 |
+| `parent_session_id` | 查询参数 | 否 | [Id](api-models.md#id) | 按父会话 ID 筛选。 |
 
 **响应**
 
@@ -564,15 +564,15 @@ List sessions.
 
 ### `createSession`
 
-`POST /api/v1/sessions` — Create a session
+`POST /api/v1/sessions` — 创建会话
 
-workspace_id=null creates workspace-free chat. Workspace sessions, including Plan, atomically allocate a preparing WorkingCopy and a background working_copy Job. The baseline reflects stable capture time, not HTTP acceptance time. Read the copy job_id, captured_at and diagnostics; later runs wait for ready. Failed preparation keeps the session and supports explicit Job resume. Idempotency-Key is required. Same key and different semantic input returns 409.
+workspace_id=null 创建无工作区会话。工作区会话（包括 Plan）在同一事务中分配 preparing 状态的 WorkingCopy 和后台 working_copy 作业。基线对应稳定采集时间，不是 HTTP 接受时间；可读取副本的 job_id、captured_at 和 diagnostics。后续运行等待副本 ready；准备失败时保留会话，并支持显式恢复作业。 必须提供 Idempotency-Key。同一幂等键对应不同语义输入时返回 409。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `Idempotency-Key` | header | 是 | string | Stable key for one logical action. Reuse on retry with identical semantic input. |
+| `Idempotency-Key` | 请求头 | 是 | 字符串 | 标识一次逻辑动作的稳定键；语义输入不变时，重试须复用此键。 |
 
 **请求正文**：`application/json` → [SessionCreate](api-models.md#sessioncreate)
 
@@ -599,15 +599,15 @@ workspace_id=null creates workspace-free chat. Workspace sessions, including Pla
 
 ### `getSession`
 
-`GET /api/v1/sessions/{session_id}` — Read a session
+`GET /api/v1/sessions/{session_id}` — 读取会话
 
-Read a session.
+读取会话。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `session_id` | path | 是 | [Id](api-models.md#id) | Opaque session id. |
+| `session_id` | 路径 | 是 | [Id](api-models.md#id) | 会话 ID；ID 为不透明标识，不用于推导路径。 |
 
 **响应**
 
@@ -626,16 +626,16 @@ Read a session.
 
 ### `patchSession`
 
-`PATCH /api/v1/sessions/{session_id}` — Update session defaults or archive state
+`PATCH /api/v1/sessions/{session_id}` — 更新会话默认设置或归档状态
 
-Mode and model changes affect the next turn. Archiving does not delete messages or implicitly cancel the active run. Plan cannot silently become Build. If-Match must match the resource version; expected_version in the body must agree unless this is an approval request_version check, which is independent. The version target is the resource named by this operation, not automatically the parent session.
+模式和模型变更从下一轮生效。归档不删除消息，也不隐式取消活动运行；Plan 不会自动切换为 Build。 If-Match 必须匹配本操作目标资源的版本，正文 expected_version 须与之一致；审批的 request_version 独立检查，不受此一致性要求约束。版本针对本操作指定的资源，不自动使用父会话版本。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `session_id` | path | 是 | [Id](api-models.md#id) | Opaque session id. |
-| `If-Match` | header | 是 | string | Strong resource ETag, for example "3". The target resource is documented on each operation. |
+| `session_id` | 路径 | 是 | [Id](api-models.md#id) | 会话 ID；ID 为不透明标识，不用于推导路径。 |
+| `If-Match` | 请求头 | 是 | 字符串 | 资源的强 ETag，例如 "3"；具体版本目标见本操作说明。 |
 
 **请求正文**：`application/json` → [SessionPatch](api-models.md#sessionpatch)
 
@@ -664,15 +664,15 @@ Mode and model changes affect the next turn. Archiving does not delete messages 
 
 ### `getSessionTree`
 
-`GET /api/v1/sessions/{session_id}/tree` — Read the session tree
+`GET /api/v1/sessions/{session_id}/tree` — 读取会话树
 
-Read the session tree.
+读取会话树。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `session_id` | path | 是 | [Id](api-models.md#id) | Opaque session id. |
+| `session_id` | 路径 | 是 | [Id](api-models.md#id) | 会话 ID；ID 为不透明标识，不用于推导路径。 |
 
 **响应**
 
@@ -691,16 +691,16 @@ Read the session tree.
 
 ### `previewFork`
 
-`POST /api/v1/sessions/{session_id}/fork-previews` — Preview a message-boundary fork
+`POST /api/v1/sessions/{session_id}/fork-previews` — 预览按消息边界分叉
 
-Preview a message-boundary fork. Idempotency-Key is required. Same key and different semantic input returns 409.
+预览按消息边界分叉。 必须提供 Idempotency-Key。同一幂等键对应不同语义输入时返回 409。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `session_id` | path | 是 | [Id](api-models.md#id) | Opaque session id. |
-| `Idempotency-Key` | header | 是 | string | Stable key for one logical action. Reuse on retry with identical semantic input. |
+| `session_id` | 路径 | 是 | [Id](api-models.md#id) | 会话 ID；ID 为不透明标识，不用于推导路径。 |
+| `Idempotency-Key` | 请求头 | 是 | 字符串 | 标识一次逻辑动作的稳定键；语义输入不变时，重试须复用此键。 |
 
 **请求正文**：`application/json` → [ForkPreviewCreate](api-models.md#forkpreviewcreate)
 
@@ -727,16 +727,16 @@ Preview a message-boundary fork. Idempotency-Key is required. Same key and diffe
 
 ### `createFork`
 
-`POST /api/v1/sessions/{session_id}/forks` — Create an isolated message fork
+`POST /api/v1/sessions/{session_id}/forks` — 创建独立的消息分叉会话
 
-Binds an unexpired preview, exact history digest and explicitly selected file snapshot. Open tool groups are omitted only from the new model input projection; original history remains. Does not clone active tools, approvals or pending writes. Idempotency-Key is required. Same key and different semantic input returns 409.
+绑定未过期的预览、准确的历史摘要和显式选择的文件快照。未完成的工具调用组只从新会话的模型输入投影中排除，原始历史仍保留。不克隆活动工具、审批或待完成写入。 必须提供 Idempotency-Key。同一幂等键对应不同语义输入时返回 409。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `session_id` | path | 是 | [Id](api-models.md#id) | Opaque session id. |
-| `Idempotency-Key` | header | 是 | string | Stable key for one logical action. Reuse on retry with identical semantic input. |
+| `session_id` | 路径 | 是 | [Id](api-models.md#id) | 会话 ID；ID 为不透明标识，不用于推导路径。 |
+| `Idempotency-Key` | 请求头 | 是 | 字符串 | 标识一次逻辑动作的稳定键；语义输入不变时，重试须复用此键。 |
 
 **请求正文**：`application/json` → [ForkCreate](api-models.md#forkcreate)
 
@@ -763,18 +763,18 @@ Binds an unexpired preview, exact history digest and explicitly selected file sn
 
 ### `listCheckpoints`
 
-`GET /api/v1/sessions/{session_id}/checkpoints` — List retained recovery checkpoints
+`GET /api/v1/sessions/{session_id}/checkpoints` — 列出仍保留的恢复检查点
 
-List retained recovery checkpoints.
+列出仍保留的恢复检查点。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `session_id` | path | 是 | [Id](api-models.md#id) | Opaque session id. |
-| `limit` | query | 否 | integer | Filter by limit. |
-| `cursor` | query | 否 | [Cursor](api-models.md#cursor) | Filter by cursor. |
-| `snapshot_cursor` | query | 否 | [Cursor](api-models.md#cursor) | Filter by snapshot cursor. |
+| `session_id` | 路径 | 是 | [Id](api-models.md#id) | 会话 ID；ID 为不透明标识，不用于推导路径。 |
+| `limit` | 查询参数 | 否 | 整数 | 每页条数，默认 50，最大 200。 |
+| `cursor` | 查询参数 | 否 | [Cursor](api-models.md#cursor) | 继续读取下一页的游标。 |
+| `snapshot_cursor` | 查询参数 | 否 | [Cursor](api-models.md#cursor) | 绑定固定分页快照的游标。 |
 
 **响应**
 
@@ -793,7 +793,7 @@ List retained recovery checkpoints.
 
 ## 消息
 
-| Method | Path | operationId |
+| 方法 | 路径 | 操作标识 |
 |---|---|---|
 | `GET` | `/sessions/{session_id}/messages` | [listMessages](#listmessages) |
 | `GET` | `/messages/{message_id}` | [getMessage](#getmessage) |
@@ -801,20 +801,20 @@ List retained recovery checkpoints.
 
 ### `listMessages`
 
-`GET /api/v1/sessions/{session_id}/messages` — List session messages
+`GET /api/v1/sessions/{session_id}/messages` — 列出会话消息
 
-List session messages.
+列出会话消息。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `session_id` | path | 是 | [Id](api-models.md#id) | Opaque session id. |
-| `limit` | query | 否 | integer | Filter by limit. |
-| `cursor` | query | 否 | [Cursor](api-models.md#cursor) | Filter by cursor. |
-| `snapshot_cursor` | query | 否 | [Cursor](api-models.md#cursor) | Filter by snapshot cursor. |
-| `role` | query | 否 | `user / assistant / tool / system` | Filter by role. |
-| `invocation_id` | query | 否 | [Id](api-models.md#id) | Filter by invocation id. |
+| `session_id` | 路径 | 是 | [Id](api-models.md#id) | 会话 ID；ID 为不透明标识，不用于推导路径。 |
+| `limit` | 查询参数 | 否 | 整数 | 每页条数，默认 50，最大 200。 |
+| `cursor` | 查询参数 | 否 | [Cursor](api-models.md#cursor) | 继续读取下一页的游标。 |
+| `snapshot_cursor` | 查询参数 | 否 | [Cursor](api-models.md#cursor) | 绑定固定分页快照的游标。 |
+| `role` | 查询参数 | 否 | `user / assistant / tool / system` | 按消息角色筛选。 |
+| `invocation_id` | 查询参数 | 否 | [Id](api-models.md#id) | 按调用 ID 筛选。 |
 
 **响应**
 
@@ -833,15 +833,15 @@ List session messages.
 
 ### `getMessage`
 
-`GET /api/v1/messages/{message_id}` — Read one stored message
+`GET /api/v1/messages/{message_id}` — 读取一条已保存消息
 
-Read one stored message.
+读取一条已保存消息。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `message_id` | path | 是 | [Id](api-models.md#id) | Opaque message id. |
+| `message_id` | 路径 | 是 | [Id](api-models.md#id) | 消息 ID；ID 为不透明标识，不用于推导路径。 |
 
 **响应**
 
@@ -860,22 +860,22 @@ Read one stored message.
 
 ### `searchMessages`
 
-`GET /api/v1/messages/search` — Search persisted messages
+`GET /api/v1/messages/search` — 搜索已保存消息
 
-Search persisted messages.
+搜索已保存消息。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `limit` | query | 否 | integer | Filter by limit. |
-| `cursor` | query | 否 | [Cursor](api-models.md#cursor) | Filter by cursor. |
-| `snapshot_cursor` | query | 否 | [Cursor](api-models.md#cursor) | Filter by snapshot cursor. |
-| `query` | query | 是 | string | Filter by query. |
-| `workspace_id` | query | 否 | [Id](api-models.md#id) | Filter by workspace id. |
-| `session_id` | query | 否 | [Id](api-models.md#id) | Filter by session id. |
-| `role` | query | 否 | `user / assistant / tool / system` | Filter by role. |
-| `agent_name` | query | 否 | string | Filter by agent name. |
+| `limit` | 查询参数 | 否 | 整数 | 每页条数，默认 50，最大 200。 |
+| `cursor` | 查询参数 | 否 | [Cursor](api-models.md#cursor) | 继续读取下一页的游标。 |
+| `snapshot_cursor` | 查询参数 | 否 | [Cursor](api-models.md#cursor) | 绑定固定分页快照的游标。 |
+| `query` | 查询参数 | 是 | 字符串 | 关键词或补全查询文本。 |
+| `workspace_id` | 查询参数 | 否 | [Id](api-models.md#id) | 按工作区 ID 筛选。 |
+| `session_id` | 查询参数 | 否 | [Id](api-models.md#id) | 按会话 ID 筛选。 |
+| `role` | 查询参数 | 否 | `user / assistant / tool / system` | 按消息角色筛选。 |
+| `agent_name` | 查询参数 | 否 | 字符串 | 按 Agent 名称筛选。 |
 
 **响应**
 
@@ -894,7 +894,7 @@ Search persisted messages.
 
 ## 任务与执行
 
-| Method | Path | operationId |
+| 方法 | 路径 | 操作标识 |
 |---|---|---|
 | `GET` | `/sessions/{session_id}/turns` | [listTurns](#listturns) |
 | `POST` | `/sessions/{session_id}/turns` | [createTurn](#createturn) |
@@ -912,18 +912,18 @@ Search persisted messages.
 
 ### `listTurns`
 
-`GET /api/v1/sessions/{session_id}/turns` — List session turns
+`GET /api/v1/sessions/{session_id}/turns` — 列出会话轮次
 
-List session turns.
+列出会话轮次。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `session_id` | path | 是 | [Id](api-models.md#id) | Opaque session id. |
-| `limit` | query | 否 | integer | Filter by limit. |
-| `cursor` | query | 否 | [Cursor](api-models.md#cursor) | Filter by cursor. |
-| `snapshot_cursor` | query | 否 | [Cursor](api-models.md#cursor) | Filter by snapshot cursor. |
+| `session_id` | 路径 | 是 | [Id](api-models.md#id) | 会话 ID；ID 为不透明标识，不用于推导路径。 |
+| `limit` | 查询参数 | 否 | 整数 | 每页条数，默认 50，最大 200。 |
+| `cursor` | 查询参数 | 否 | [Cursor](api-models.md#cursor) | 继续读取下一页的游标。 |
+| `snapshot_cursor` | 查询参数 | 否 | [Cursor](api-models.md#cursor) | 绑定固定分页快照的游标。 |
 
 **响应**
 
@@ -942,16 +942,16 @@ List session turns.
 
 ### `createTurn`
 
-`POST /api/v1/sessions/{session_id}/turns` — Submit a new user turn
+`POST /api/v1/sessions/{session_id}/turns` — 提交新的用户轮次
 
-Creates a turn and queued run. busy_action=queue queues behind the run holding the session slot; reject returns 409. This operation never acts as steering. Mentioned agents are mandatory unless permission validation rejects the request. Idempotency-Key is required. Same key and different semantic input returns 409.
+创建轮次及排队中的运行。busy_action=queue 时排在占用会话执行槽的运行之后；reject 时返回 409。本操作不会作为运行中引导使用。显式提及的 Agent 必须参与，权限校验拒绝请求时除外。 必须提供 Idempotency-Key。同一幂等键对应不同语义输入时返回 409。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `session_id` | path | 是 | [Id](api-models.md#id) | Opaque session id. |
-| `Idempotency-Key` | header | 是 | string | Stable key for one logical action. Reuse on retry with identical semantic input. |
+| `session_id` | 路径 | 是 | [Id](api-models.md#id) | 会话 ID；ID 为不透明标识，不用于推导路径。 |
+| `Idempotency-Key` | 请求头 | 是 | 字符串 | 标识一次逻辑动作的稳定键；语义输入不变时，重试须复用此键。 |
 
 **请求正文**：`application/json` → [TurnCreate](api-models.md#turncreate)
 
@@ -978,15 +978,15 @@ Creates a turn and queued run. busy_action=queue queues behind the run holding t
 
 ### `getTurn`
 
-`GET /api/v1/turns/{turn_id}` — Read a turn
+`GET /api/v1/turns/{turn_id}` — 读取轮次
 
-Read a turn.
+读取轮次。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `turn_id` | path | 是 | [Id](api-models.md#id) | Opaque turn id. |
+| `turn_id` | 路径 | 是 | [Id](api-models.md#id) | 轮次 ID；ID 为不透明标识，不用于推导路径。 |
 
 **响应**
 
@@ -1005,18 +1005,18 @@ Read a turn.
 
 ### `listTurnRuns`
 
-`GET /api/v1/turns/{turn_id}/runs` — List executions of a turn
+`GET /api/v1/turns/{turn_id}/runs` — 列出轮次的执行记录
 
-List executions of a turn.
+列出轮次的执行记录。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `turn_id` | path | 是 | [Id](api-models.md#id) | Opaque turn id. |
-| `limit` | query | 否 | integer | Filter by limit. |
-| `cursor` | query | 否 | [Cursor](api-models.md#cursor) | Filter by cursor. |
-| `snapshot_cursor` | query | 否 | [Cursor](api-models.md#cursor) | Filter by snapshot cursor. |
+| `turn_id` | 路径 | 是 | [Id](api-models.md#id) | 轮次 ID；ID 为不透明标识，不用于推导路径。 |
+| `limit` | 查询参数 | 否 | 整数 | 每页条数，默认 50，最大 200。 |
+| `cursor` | 查询参数 | 否 | [Cursor](api-models.md#cursor) | 继续读取下一页的游标。 |
+| `snapshot_cursor` | 查询参数 | 否 | [Cursor](api-models.md#cursor) | 绑定固定分页快照的游标。 |
 
 **响应**
 
@@ -1035,16 +1035,16 @@ List executions of a turn.
 
 ### `retryTurn`
 
-`POST /api/v1/turns/{turn_id}/runs` — Explicitly retry a terminal execution
+`POST /api/v1/turns/{turn_id}/runs` — 显式重试已结束的执行
 
-Creates a new run linked to retry_of_run_id. Requires the referenced run to be terminal. Does not clone graph execution state or automatically repeat uncertain external effects. Idempotency-Key is required. Same key and different semantic input returns 409.
+创建通过 retry_of_run_id 关联原运行的新运行，要求被引用运行已进入终态。不克隆图执行状态，也不自动重复结果不确定的外部操作。 必须提供 Idempotency-Key。同一幂等键对应不同语义输入时返回 409。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `turn_id` | path | 是 | [Id](api-models.md#id) | Opaque turn id. |
-| `Idempotency-Key` | header | 是 | string | Stable key for one logical action. Reuse on retry with identical semantic input. |
+| `turn_id` | 路径 | 是 | [Id](api-models.md#id) | 轮次 ID；ID 为不透明标识，不用于推导路径。 |
+| `Idempotency-Key` | 请求头 | 是 | 字符串 | 标识一次逻辑动作的稳定键；语义输入不变时，重试须复用此键。 |
 
 **请求正文**：`application/json` → [TurnRetry](api-models.md#turnretry)
 
@@ -1077,10 +1077,10 @@ Creates a new run linked to retry_of_run_id. Requires the referenced run to be t
 
 | 参数 | 位置 | 必填 | 说明 |
 |---|---|---|---|
-| `run_id` | path | 是 | 所属 Run |
-| `limit` | query | 否 | 1–200，默认 50；固定视图后沿用首批页大小 |
-| `cursor` | query | 否 | 下一页游标 |
-| `snapshot_cursor` | query | 否 | 已捕获列表快照 |
+| `run_id` | 路径 | 是 | 所属 Run |
+| `limit` | 查询参数 | 否 | 1–200，默认 50；固定视图后沿用首批页大小 |
+| `cursor` | 查询参数 | 否 | 下一页游标 |
+| `snapshot_cursor` | 查询参数 | 否 | 已捕获列表快照 |
 
 200 返回 [RunQuestionPage](api-models.md#runquestionpage)。Run 不存在返回 404；过滤范围不符返回 400；列表快照过期返回 410。RunSnapshot 的 questions 续页链接绑定捕获时的视图，不能改为实时查询后拼接。
 
@@ -1092,24 +1092,24 @@ Creates a new run linked to retry_of_run_id. Requires the referenced run to be t
 
 | 参数 | 位置 | 必填 | 说明 |
 |---|---|---|---|
-| `run_id` | path | 是 | 所属 Run |
-| `limit` | query | 否 | 1–200，默认 50；固定视图后沿用首批页大小 |
-| `cursor` | query | 否 | 下一页游标 |
-| `snapshot_cursor` | query | 否 | 已捕获列表快照 |
+| `run_id` | 路径 | 是 | 所属 Run |
+| `limit` | 查询参数 | 否 | 1–200，默认 50；固定视图后沿用首批页大小 |
+| `cursor` | 查询参数 | 否 | 下一页游标 |
+| `snapshot_cursor` | 查询参数 | 否 | 已捕获列表快照 |
 
 200 返回 [RunInputPage](api-models.md#runinputpage)。Run 不存在返回 404；过滤范围不符返回 400；列表快照过期返回 410。RunSnapshot 的 inputs 首批、续页与业务事件游标属于同一视图。
 
 ### `getRun`
 
-`GET /api/v1/runs/{run_id}` — Read a run
+`GET /api/v1/runs/{run_id}` — 读取运行
 
-Read a run.
+读取运行。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `run_id` | path | 是 | [Id](api-models.md#id) | Opaque run id. |
+| `run_id` | 路径 | 是 | [Id](api-models.md#id) | 运行 ID；ID 为不透明标识，不用于推导路径。 |
 
 **响应**
 
@@ -1128,18 +1128,18 @@ Read a run.
 
 ### `listAttempts`
 
-`GET /api/v1/runs/{run_id}/attempts` — List actual execution attempts
+`GET /api/v1/runs/{run_id}/attempts` — 列出实际执行尝试
 
-List actual execution attempts.
+列出实际执行尝试。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `run_id` | path | 是 | [Id](api-models.md#id) | Opaque run id. |
-| `limit` | query | 否 | integer | Filter by limit. |
-| `cursor` | query | 否 | [Cursor](api-models.md#cursor) | Filter by cursor. |
-| `snapshot_cursor` | query | 否 | [Cursor](api-models.md#cursor) | Filter by snapshot cursor. |
+| `run_id` | 路径 | 是 | [Id](api-models.md#id) | 运行 ID；ID 为不透明标识，不用于推导路径。 |
+| `limit` | 查询参数 | 否 | 整数 | 每页条数，默认 50，最大 200。 |
+| `cursor` | 查询参数 | 否 | [Cursor](api-models.md#cursor) | 继续读取下一页的游标。 |
+| `snapshot_cursor` | 查询参数 | 否 | [Cursor](api-models.md#cursor) | 绑定固定分页快照的游标。 |
 
 **响应**
 
@@ -1158,17 +1158,17 @@ List actual execution attempts.
 
 ### `submitRunInput`
 
-`POST /api/v1/runs/{run_id}/inputs` — Submit steering or requested input
+`POST /api/v1/runs/{run_id}/inputs` — 提交运行中引导或所请求的输入
 
-Persists a pending input. Steering becomes effective only at a safe boundary and then advances generation. answer requires question_id. Late work from an older generation remains auditable but cannot drive new dispatch. If-Match must match the resource version; expected_version in the body must agree unless this is an approval request_version check, which is independent. The version target is the resource named by this operation, not automatically the parent session. Idempotency-Key is required. Same key and different semantic input returns 409.
+持久保存待处理输入。引导仅在安全边界生效，生效后推进 generation；answer 必须提供 question_id。旧代次迟到的执行结果保留用于审计，但不能触发新的派发。 If-Match 必须匹配本操作目标资源的版本，正文 expected_version 须与之一致；审批的 request_version 独立检查，不受此一致性要求约束。版本针对本操作指定的资源，不自动使用父会话版本。 必须提供 Idempotency-Key。同一幂等键对应不同语义输入时返回 409。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `run_id` | path | 是 | [Id](api-models.md#id) | Opaque run id. |
-| `If-Match` | header | 是 | string | Strong resource ETag, for example "3". The target resource is documented on each operation. |
-| `Idempotency-Key` | header | 是 | string | Stable key for one logical action. Reuse on retry with identical semantic input. |
+| `run_id` | 路径 | 是 | [Id](api-models.md#id) | 运行 ID；ID 为不透明标识，不用于推导路径。 |
+| `If-Match` | 请求头 | 是 | 字符串 | 资源的强 ETag，例如 "3"；具体版本目标见本操作说明。 |
+| `Idempotency-Key` | 请求头 | 是 | 字符串 | 标识一次逻辑动作的稳定键；语义输入不变时，重试须复用此键。 |
 
 **请求正文**：`application/json` → [RunInputCreate](api-models.md#runinputcreate)
 
@@ -1197,17 +1197,17 @@ Persists a pending input. Steering becomes effective only at a safe boundary and
 
 ### `cancelRun`
 
-`POST /api/v1/runs/{run_id}/cancel` — Cancel a run
+`POST /api/v1/runs/{run_id}/cancel` — 取消运行
 
-Enters cancelling and stops dispatch before process-tree cleanup. Unknown external results enter recovery_required. Cancellation cannot roll back remote writes. If-Match must match the resource version; expected_version in the body must agree unless this is an approval request_version check, which is independent. The version target is the resource named by this operation, not automatically the parent session. Idempotency-Key is required. Same key and different semantic input returns 409.
+进入 cancelling 并停止派发，再清理进程树。外部结果不确定时进入 recovery_required；取消不能回滚远端写入。 If-Match 必须匹配本操作目标资源的版本，正文 expected_version 须与之一致；审批的 request_version 独立检查，不受此一致性要求约束。版本针对本操作指定的资源，不自动使用父会话版本。 必须提供 Idempotency-Key。同一幂等键对应不同语义输入时返回 409。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `run_id` | path | 是 | [Id](api-models.md#id) | Opaque run id. |
-| `If-Match` | header | 是 | string | Strong resource ETag, for example "3". The target resource is documented on each operation. |
-| `Idempotency-Key` | header | 是 | string | Stable key for one logical action. Reuse on retry with identical semantic input. |
+| `run_id` | 路径 | 是 | [Id](api-models.md#id) | 运行 ID；ID 为不透明标识，不用于推导路径。 |
+| `If-Match` | 请求头 | 是 | 字符串 | 资源的强 ETag，例如 "3"；具体版本目标见本操作说明。 |
+| `Idempotency-Key` | 请求头 | 是 | 字符串 | 标识一次逻辑动作的稳定键；语义输入不变时，重试须复用此键。 |
 
 **请求正文**：`application/json` → [RunCancel](api-models.md#runcancel)
 
@@ -1236,17 +1236,17 @@ Enters cancelling and stops dispatch before process-tree cleanup. Unknown extern
 
 ### `previewResume`
 
-`POST /api/v1/runs/{run_id}/resume-previews` — Preview historical checkpoint replay
+`POST /api/v1/runs/{run_id}/resume-previews` — 预览历史检查点重放
 
-Preview historical checkpoint replay. If-Match must match the resource version; expected_version in the body must agree unless this is an approval request_version check, which is independent. The version target is the resource named by this operation, not automatically the parent session. Idempotency-Key is required. Same key and different semantic input returns 409.
+预览历史检查点重放。 If-Match 必须匹配本操作目标资源的版本，正文 expected_version 须与之一致；审批的 request_version 独立检查，不受此一致性要求约束。版本针对本操作指定的资源，不自动使用父会话版本。 必须提供 Idempotency-Key。同一幂等键对应不同语义输入时返回 409。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `run_id` | path | 是 | [Id](api-models.md#id) | Opaque run id. |
-| `If-Match` | header | 是 | string | Strong resource ETag, for example "3". The target resource is documented on each operation. |
-| `Idempotency-Key` | header | 是 | string | Stable key for one logical action. Reuse on retry with identical semantic input. |
+| `run_id` | 路径 | 是 | [Id](api-models.md#id) | 运行 ID；ID 为不透明标识，不用于推导路径。 |
+| `If-Match` | 请求头 | 是 | 字符串 | 资源的强 ETag，例如 "3"；具体版本目标见本操作说明。 |
+| `Idempotency-Key` | 请求头 | 是 | 字符串 | 标识一次逻辑动作的稳定键；语义输入不变时，重试须复用此键。 |
 
 **请求正文**：`application/json` → [ResumePreviewCreate](api-models.md#resumepreviewcreate)
 
@@ -1275,17 +1275,17 @@ Preview historical checkpoint replay. If-Match must match the resource version; 
 
 ### `resumeRun`
 
-`POST /api/v1/runs/{run_id}/resume` — Continue or replay a retained checkpoint
+`POST /api/v1/runs/{run_id}/resume` — 继续执行或重放保留的检查点
 
-continue keeps a nonterminal run ID and starts a new attempt. replay creates a linked run on the original thread and requires preview_id plus impact_digest. Only retained compatible checkpoints from that execution line are accepted; unknown effects must be reconciled first. If-Match must match the resource version; expected_version in the body must agree unless this is an approval request_version check, which is independent. The version target is the resource named by this operation, not automatically the parent session. Idempotency-Key is required. Same key and different semantic input returns 409.
+continue 保留非终态运行的 ID，并开始新尝试。replay 在原执行线程上创建关联运行，必须提供 preview_id 和 impact_digest。只接受本执行线中仍保留且兼容的检查点，未知副作用须先核对。 If-Match 必须匹配本操作目标资源的版本，正文 expected_version 须与之一致；审批的 request_version 独立检查，不受此一致性要求约束。版本针对本操作指定的资源，不自动使用父会话版本。 必须提供 Idempotency-Key。同一幂等键对应不同语义输入时返回 409。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `run_id` | path | 是 | [Id](api-models.md#id) | Opaque run id. |
-| `If-Match` | header | 是 | string | Strong resource ETag, for example "3". The target resource is documented on each operation. |
-| `Idempotency-Key` | header | 是 | string | Stable key for one logical action. Reuse on retry with identical semantic input. |
+| `run_id` | 路径 | 是 | [Id](api-models.md#id) | 运行 ID；ID 为不透明标识，不用于推导路径。 |
+| `If-Match` | 请求头 | 是 | 字符串 | 资源的强 ETag，例如 "3"；具体版本目标见本操作说明。 |
+| `Idempotency-Key` | 请求头 | 是 | 字符串 | 标识一次逻辑动作的稳定键；语义输入不变时，重试须复用此键。 |
 
 **请求正文**：`application/json` → [RunResume](api-models.md#runresume)
 
@@ -1314,18 +1314,18 @@ continue keeps a nonterminal run ID and starts a new attempt. replay creates a l
 
 ### `listInvocations`
 
-`GET /api/v1/runs/{run_id}/invocations` — List agent and workflow invocations
+`GET /api/v1/runs/{run_id}/invocations` — 列出 Agent 和工作流调用
 
-List agent and workflow invocations.
+列出 Agent 和工作流调用。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `run_id` | path | 是 | [Id](api-models.md#id) | Opaque run id. |
-| `limit` | query | 否 | integer | Filter by limit. |
-| `cursor` | query | 否 | [Cursor](api-models.md#cursor) | Filter by cursor. |
-| `snapshot_cursor` | query | 否 | [Cursor](api-models.md#cursor) | Filter by snapshot cursor. |
+| `run_id` | 路径 | 是 | [Id](api-models.md#id) | 运行 ID；ID 为不透明标识，不用于推导路径。 |
+| `limit` | 查询参数 | 否 | 整数 | 每页条数，默认 50，最大 200。 |
+| `cursor` | 查询参数 | 否 | [Cursor](api-models.md#cursor) | 继续读取下一页的游标。 |
+| `snapshot_cursor` | 查询参数 | 否 | [Cursor](api-models.md#cursor) | 绑定固定分页快照的游标。 |
 
 **响应**
 
@@ -1344,15 +1344,15 @@ List agent and workflow invocations.
 
 ### `getInvocation`
 
-`GET /api/v1/invocations/{invocation_id}` — Read an invocation
+`GET /api/v1/invocations/{invocation_id}` — 读取调用
 
-Read an invocation.
+读取调用。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `invocation_id` | path | 是 | [Id](api-models.md#id) | Opaque invocation id. |
+| `invocation_id` | 路径 | 是 | [Id](api-models.md#id) | 调用 ID；ID 为不透明标识，不用于推导路径。 |
 
 **响应**
 
@@ -1371,7 +1371,7 @@ Read an invocation.
 
 ## 导出与分享
 
-| Method | Path | operationId |
+| 方法 | 路径 | 操作标识 |
 |---|---|---|
 | `POST` | `/sessions/{session_id}/exports` | [exportSession](#exportsession) |
 | `POST` | `/sessions/{session_id}/share-previews` | [previewShare](#previewshare) |
@@ -1379,16 +1379,16 @@ Read an invocation.
 
 ### `exportSession`
 
-`POST /api/v1/sessions/{session_id}/exports` — Export a conversation
+`POST /api/v1/sessions/{session_id}/exports` — 导出会话
 
-Export a conversation. Idempotency-Key is required. Same key and different semantic input returns 409.
+导出会话。 必须提供 Idempotency-Key。同一幂等键对应不同语义输入时返回 409。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `session_id` | path | 是 | [Id](api-models.md#id) | Opaque session id. |
-| `Idempotency-Key` | header | 是 | string | Stable key for one logical action. Reuse on retry with identical semantic input. |
+| `session_id` | 路径 | 是 | [Id](api-models.md#id) | 会话 ID；ID 为不透明标识，不用于推导路径。 |
+| `Idempotency-Key` | 请求头 | 是 | 字符串 | 标识一次逻辑动作的稳定键；语义输入不变时，重试须复用此键。 |
 
 **请求正文**：`application/json` → [ExportOptions](api-models.md#exportoptions)
 
@@ -1415,16 +1415,16 @@ Export a conversation. Idempotency-Key is required. Same key and different seman
 
 ### `previewShare`
 
-`POST /api/v1/sessions/{session_id}/share-previews` — Preview a Gist publication
+`POST /api/v1/sessions/{session_id}/share-previews` — 预览 Gist 发布内容
 
-Creates a local publication preview. Default visibility is public. No network publication occurs until createShare. Idempotency-Key is required. Same key and different semantic input returns 409.
+创建本地发布预览，默认可见性为 public；调用 createShare 前不会向网络发布。 必须提供 Idempotency-Key。同一幂等键对应不同语义输入时返回 409。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `session_id` | path | 是 | [Id](api-models.md#id) | Opaque session id. |
-| `Idempotency-Key` | header | 是 | string | Stable key for one logical action. Reuse on retry with identical semantic input. |
+| `session_id` | 路径 | 是 | [Id](api-models.md#id) | 会话 ID；ID 为不透明标识，不用于推导路径。 |
+| `Idempotency-Key` | 请求头 | 是 | 字符串 | 标识一次逻辑动作的稳定键；语义输入不变时，重试须复用此键。 |
 
 **请求正文**：`application/json` → [SharePreviewCreate](api-models.md#sharepreviewcreate)
 
@@ -1451,7 +1451,7 @@ Creates a local publication preview. Default visibility is public. No network pu
 
 ### `createShare`
 
-`POST /api/v1/sessions/{session_id}/shares` — Publish the approved Gist preview
+`POST /api/v1/sessions/{session_id}/shares` — 发布已确认的 Gist 预览
 
 发布接受时检查精确预览摘要、可见性、会话和有效期；同一预览只建立一个 Job。接受后排队到期或会话新增消息不改变发布内容。Job.result 包含实际 Gist URL 和可见性。未知结果需要核对及显式恢复，不盲目重发。
 
@@ -1459,8 +1459,8 @@ Creates a local publication preview. Default visibility is public. No network pu
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `session_id` | path | 是 | [Id](api-models.md#id) | Opaque session id. |
-| `Idempotency-Key` | header | 是 | string | Stable key for one logical action. Reuse on retry with identical semantic input. |
+| `session_id` | 路径 | 是 | [Id](api-models.md#id) | 会话 ID；ID 为不透明标识，不用于推导路径。 |
+| `Idempotency-Key` | 请求头 | 是 | 字符串 | 标识一次逻辑动作的稳定键；语义输入不变时，重试须复用此键。 |
 
 **请求正文**：`application/json` → [ShareCreate](api-models.md#sharecreate)
 
@@ -1487,7 +1487,7 @@ Creates a local publication preview. Default visibility is public. No network pu
 
 ## 产物
 
-| Method | Path | operationId |
+| 方法 | 路径 | 操作标识 |
 |---|---|---|
 | `GET` | `/runs/{run_id}/artifacts` | [listRunArtifacts](#listrunartifacts) |
 | `POST` | `/artifacts` | [uploadArtifact](#uploadartifact) |
@@ -1496,18 +1496,18 @@ Creates a local publication preview. Default visibility is public. No network pu
 
 ### `listRunArtifacts`
 
-`GET /api/v1/runs/{run_id}/artifacts` — List run artifacts
+`GET /api/v1/runs/{run_id}/artifacts` — 列出运行产物
 
-List run artifacts.
+列出运行产物。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `run_id` | path | 是 | [Id](api-models.md#id) | Opaque run id. |
-| `limit` | query | 否 | integer | Filter by limit. |
-| `cursor` | query | 否 | [Cursor](api-models.md#cursor) | Filter by cursor. |
-| `snapshot_cursor` | query | 否 | [Cursor](api-models.md#cursor) | Filter by snapshot cursor. |
+| `run_id` | 路径 | 是 | [Id](api-models.md#id) | 运行 ID；ID 为不透明标识，不用于推导路径。 |
+| `limit` | 查询参数 | 否 | 整数 | 每页条数，默认 50，最大 200。 |
+| `cursor` | 查询参数 | 否 | [Cursor](api-models.md#cursor) | 继续读取下一页的游标。 |
+| `snapshot_cursor` | 查询参数 | 否 | [Cursor](api-models.md#cursor) | 绑定固定分页快照的游标。 |
 
 **响应**
 
@@ -1526,15 +1526,15 @@ List run artifacts.
 
 ### `uploadArtifact`
 
-`POST /api/v1/artifacts` — Upload an input image text file or opaque import package
+`POST /api/v1/artifacts` — 上传输入图片、文本文件或待解析导入包
 
-Multipart upload. Message inputs accept supported text/image MIME types; import purpose accepts opaque archives for the separate safe import pipeline. Upload is not document parsing or code execution. Server limits and content sniffing apply; too large returns 413. Idempotency-Key is required. Same key and different semantic input returns 409.
+使用 multipart 上传。消息输入接受受支持的文本/图片 MIME 类型；导入用途可上传归档包，交由独立的安全导入流程处理。上传不等于文档解析或代码执行；执行服务大小限制和内容识别，超限返回 413。 必须提供 Idempotency-Key。同一幂等键对应不同语义输入时返回 409。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `Idempotency-Key` | header | 是 | string | Stable key for one logical action. Reuse on retry with identical semantic input. |
+| `Idempotency-Key` | 请求头 | 是 | 字符串 | 标识一次逻辑动作的稳定键；语义输入不变时，重试须复用此键。 |
 
 **请求正文**：`multipart/form-data` → [ArtifactUpload](api-models.md#artifactupload)
 
@@ -1557,15 +1557,15 @@ Multipart upload. Message inputs accept supported text/image MIME types; import 
 
 ### `getArtifact`
 
-`GET /api/v1/artifacts/{artifact_id}` — Read artifact metadata
+`GET /api/v1/artifacts/{artifact_id}` — 读取产物元数据
 
-Read artifact metadata.
+读取产物元数据。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `artifact_id` | path | 是 | [Id](api-models.md#id) | Opaque artifact id. |
+| `artifact_id` | 路径 | 是 | [Id](api-models.md#id) | 产物 ID；ID 为不透明标识，不用于推导路径。 |
 
 **响应**
 
@@ -1584,22 +1584,22 @@ Read artifact metadata.
 
 ### `getArtifactContent`
 
-`GET /api/v1/artifacts/{artifact_id}/content` — Download immutable artifact bytes
+`GET /api/v1/artifacts/{artifact_id}/content` — 下载不可变产物内容
 
-Downloads bytes with the stored MIME type, digest, length and attachment filename. Supports a single byte range; invalid or unsupported ranges return 416. No filesystem path is accepted.
+按已保存的 MIME 类型、摘要、长度和附件文件名下载内容。支持单个字节区间，无效或不受支持的区间返回 416；不接受文件系统路径。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `artifact_id` | path | 是 | [Id](api-models.md#id) | Opaque artifact id. |
-| `Range` | header | 否 | string | One bytes range; multiple ranges are not supported. |
+| `artifact_id` | 路径 | 是 | [Id](api-models.md#id) | 产物 ID；ID 为不透明标识，不用于推导路径。 |
+| `Range` | 请求头 | 否 | 字符串 | 仅支持一个字节区间，不支持多个区间。 |
 
 **响应**
 
 | 状态码 | 数据模型 | 响应头 |
 |---|---|---|
-| 200 | `application/octet-stream` string (binary) | `X-Request-ID`, `Content-Disposition`, `Content-Length`, `Accept-Ranges` |
+| 200 | `application/octet-stream` 二进制内容 | `X-Request-ID`, `Content-Disposition`, `Content-Length`, `Accept-Ranges` |
 | 400 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID` |
 | 403 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID` |
 | 404 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID` |
@@ -1609,12 +1609,12 @@ Downloads bytes with the stored MIME type, digest, length and attachment filenam
 | 429 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID`, `Retry-After` |
 | 500 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID` |
 | 503 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID`, `Retry-After` |
-| 206 | `application/octet-stream` string (binary) | `Content-Range`, `Content-Length` |
+| 206 | `application/octet-stream` 二进制内容 | `Content-Range`, `Content-Length` |
 | 416 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID` |
 
 ## 副作用核对
 
-| Method | Path | operationId |
+| 方法 | 路径 | 操作标识 |
 |---|---|---|
 | `GET` | `/runs/{run_id}/operations` | [listRunOperations](#listrunoperations) |
 | `GET` | `/operations/{operation_id}` | [getOperation](#getoperation) |
@@ -1622,18 +1622,18 @@ Downloads bytes with the stored MIME type, digest, length and attachment filenam
 
 ### `listRunOperations`
 
-`GET /api/v1/runs/{run_id}/operations` — List side-effect records
+`GET /api/v1/runs/{run_id}/operations` — 列出副作用记录
 
-List side-effect records.
+列出副作用记录。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `run_id` | path | 是 | [Id](api-models.md#id) | Opaque run id. |
-| `limit` | query | 否 | integer | Filter by limit. |
-| `cursor` | query | 否 | [Cursor](api-models.md#cursor) | Filter by cursor. |
-| `snapshot_cursor` | query | 否 | [Cursor](api-models.md#cursor) | Filter by snapshot cursor. |
+| `run_id` | 路径 | 是 | [Id](api-models.md#id) | 运行 ID；ID 为不透明标识，不用于推导路径。 |
+| `limit` | 查询参数 | 否 | 整数 | 每页条数，默认 50，最大 200。 |
+| `cursor` | 查询参数 | 否 | [Cursor](api-models.md#cursor) | 继续读取下一页的游标。 |
+| `snapshot_cursor` | 查询参数 | 否 | [Cursor](api-models.md#cursor) | 绑定固定分页快照的游标。 |
 
 **响应**
 
@@ -1652,15 +1652,15 @@ List side-effect records.
 
 ### `getOperation`
 
-`GET /api/v1/operations/{operation_id}` — Read a side-effect record
+`GET /api/v1/operations/{operation_id}` — 读取副作用记录
 
-Read a side-effect record.
+读取副作用记录。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `operation_id` | path | 是 | [Id](api-models.md#id) | Opaque operation id. |
+| `operation_id` | 路径 | 是 | [Id](api-models.md#id) | 操作 ID；ID 为不透明标识，不用于推导路径。 |
 
 **响应**
 
@@ -1679,17 +1679,17 @@ Read a side-effect record.
 
 ### `resolveOperation`
 
-`POST /api/v1/operations/{operation_id}/resolutions` — Record evidence for an uncertain operation
+`POST /api/v1/operations/{operation_id}/resolutions` — 记录结果不确定操作的核对证据
 
-Accepts evidence for an unknown result. Does not re-execute the action or change a confirmed result. confirmed_not_executed only makes explicit recovery eligible; resume still checks current permissions. abort terminates recovery of this action. If-Match must match the resource version; expected_version in the body must agree unless this is an approval request_version check, which is independent. The version target is the resource named by this operation, not automatically the parent session. Idempotency-Key is required. Same key and different semantic input returns 409.
+接收未知结果的核对证据，不重新执行动作，也不修改已确认的结果。confirmed_not_executed 仅使操作具备显式恢复条件，恢复时仍检查当前权限；abort 终止该动作的恢复流程。 If-Match 必须匹配本操作目标资源的版本，正文 expected_version 须与之一致；审批的 request_version 独立检查，不受此一致性要求约束。版本针对本操作指定的资源，不自动使用父会话版本。 必须提供 Idempotency-Key。同一幂等键对应不同语义输入时返回 409。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `operation_id` | path | 是 | [Id](api-models.md#id) | Opaque operation id. |
-| `If-Match` | header | 是 | string | Strong resource ETag, for example "3". The target resource is documented on each operation. |
-| `Idempotency-Key` | header | 是 | string | Stable key for one logical action. Reuse on retry with identical semantic input. |
+| `operation_id` | 路径 | 是 | [Id](api-models.md#id) | 操作 ID；ID 为不透明标识，不用于推导路径。 |
+| `If-Match` | 请求头 | 是 | 字符串 | 资源的强 ETag，例如 "3"；具体版本目标见本操作说明。 |
+| `Idempotency-Key` | 请求头 | 是 | 字符串 | 标识一次逻辑动作的稳定键；语义输入不变时，重试须复用此键。 |
 
 **请求正文**：`application/json` → [OperationResolution](api-models.md#operationresolution)
 
@@ -1718,7 +1718,7 @@ Accepts evidence for an unknown result. Does not re-execute the action or change
 
 ## 后台进程
 
-| Method | Path | operationId |
+| 方法 | 路径 | 操作标识 |
 |---|---|---|
 | `GET` | `/runs/{run_id}/processes` | [listRunProcesses](#listrunprocesses) |
 | `GET` | `/processes/{process_id}` | [getProcess](#getprocess) |
@@ -1726,18 +1726,18 @@ Accepts evidence for an unknown result. Does not re-execute the action or change
 
 ### `listRunProcesses`
 
-`GET /api/v1/runs/{run_id}/processes` — List controlled run processes
+`GET /api/v1/runs/{run_id}/processes` — 列出运行的受控进程
 
-List controlled run processes.
+列出运行的受控进程。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `run_id` | path | 是 | [Id](api-models.md#id) | Opaque run id. |
-| `limit` | query | 否 | integer | Filter by limit. |
-| `cursor` | query | 否 | [Cursor](api-models.md#cursor) | Filter by cursor. |
-| `snapshot_cursor` | query | 否 | [Cursor](api-models.md#cursor) | Filter by snapshot cursor. |
+| `run_id` | 路径 | 是 | [Id](api-models.md#id) | 运行 ID；ID 为不透明标识，不用于推导路径。 |
+| `limit` | 查询参数 | 否 | 整数 | 每页条数，默认 50，最大 200。 |
+| `cursor` | 查询参数 | 否 | [Cursor](api-models.md#cursor) | 继续读取下一页的游标。 |
+| `snapshot_cursor` | 查询参数 | 否 | [Cursor](api-models.md#cursor) | 绑定固定分页快照的游标。 |
 
 **响应**
 
@@ -1756,15 +1756,15 @@ List controlled run processes.
 
 ### `getProcess`
 
-`GET /api/v1/processes/{process_id}` — Read a controlled process
+`GET /api/v1/processes/{process_id}` — 读取受控进程
 
-Read a controlled process.
+读取受控进程。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `process_id` | path | 是 | [Id](api-models.md#id) | Opaque process id. |
+| `process_id` | 路径 | 是 | [Id](api-models.md#id) | 进程 ID；ID 为不透明标识，不用于推导路径。 |
 
 **响应**
 
@@ -1783,17 +1783,17 @@ Read a controlled process.
 
 ### `stopProcess`
 
-`POST /api/v1/processes/{process_id}/stop` — Stop a controlled process tree
+`POST /api/v1/processes/{process_id}/stop` — 停止受控进程树
 
-Stops the verified executor identity, not an unverified reused PID. expected_generation may be null only for a job-owned process. No PTY or stdin input is exposed. If-Match must match the resource version; expected_version in the body must agree unless this is an approval request_version check, which is independent. The version target is the resource named by this operation, not automatically the parent session. Idempotency-Key is required. Same key and different semantic input returns 409.
+停止经过核验的执行器进程，不直接信任可能已复用的 PID。仅由作业持有的进程可将 expected_generation 设为 null；不开放 PTY 或 stdin 输入。 If-Match 必须匹配本操作目标资源的版本，正文 expected_version 须与之一致；审批的 request_version 独立检查，不受此一致性要求约束。版本针对本操作指定的资源，不自动使用父会话版本。 必须提供 Idempotency-Key。同一幂等键对应不同语义输入时返回 409。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `process_id` | path | 是 | [Id](api-models.md#id) | Opaque process id. |
-| `If-Match` | header | 是 | string | Strong resource ETag, for example "3". The target resource is documented on each operation. |
-| `Idempotency-Key` | header | 是 | string | Stable key for one logical action. Reuse on retry with identical semantic input. |
+| `process_id` | 路径 | 是 | [Id](api-models.md#id) | 进程 ID；ID 为不透明标识，不用于推导路径。 |
+| `If-Match` | 请求头 | 是 | 字符串 | 资源的强 ETag，例如 "3"；具体版本目标见本操作说明。 |
+| `Idempotency-Key` | 请求头 | 是 | 字符串 | 标识一次逻辑动作的稳定键；语义输入不变时，重试须复用此键。 |
 
 **请求正文**：`application/json` → [ProcessStop](api-models.md#processstop)
 
@@ -1822,22 +1822,22 @@ Stops the verified executor identity, not an unverified reused PID. expected_gen
 
 ## 事件与快照
 
-| Method | Path | operationId |
+| 方法 | 路径 | 操作标识 |
 |---|---|---|
 | `GET` | `/runs/{run_id}/snapshot` | [getRunSnapshot](#getrunsnapshot) |
 | `GET` | `/events` | [streamEvents](#streamevents) |
 
 ### `getRunSnapshot`
 
-`GET /api/v1/runs/{run_id}/snapshot` — Read an atomic business snapshot
+`GET /api/v1/runs/{run_id}/snapshot` — 读取一致的业务快照
 
-Returns one consistent business read snapshot, including durable questions and accepted inputs, and an event cursor. Oversized collections have snapshot-bound page links. Checkpoint state is separately confirmed, not part of the same database transaction.
+返回一致的业务读取快照和事件游标，包含持久问题及已接受输入。超大集合通过绑定该快照的分页链接读取。检查点状态单独确认，不属于同一数据库事务。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `run_id` | path | 是 | [Id](api-models.md#id) | Opaque run id. |
+| `run_id` | 路径 | 是 | [Id](api-models.md#id) | 运行 ID；ID 为不透明标识，不用于推导路径。 |
 
 **响应**
 
@@ -1856,24 +1856,24 @@ Returns one consistent business read snapshot, including durable questions and a
 
 ### `streamEvents`
 
-`GET /api/v1/events` — Subscribe to durable SSE events
+`GET /api/v1/events` — 订阅持久 SSE 事件
 
-At most one of session_id and run_id may be supplied. With neither, subscribe to all local-service events. A nonempty Last-Event-ID takes precedence over after; an invalid selected cursor is rejected without fallback. Without a cursor, run subscriptions replay retained events; service and session subscriptions start at the current position. For service and session scope, establish the event stream before loading resources and history. An expired or mismatched-epoch cursor returns 410 before stream headers. After headers, transport failure closes the stream; reconnect using the last cursor. The wire is SSE text, one ServerEvent JSON object per data field.
+session_id 和 run_id 至多提供一个；均不提供时订阅全部本机服务事件。非空 Last-Event-ID 优先于 after，所选游标无效时拒绝请求，不回退。无游标时，运行订阅回放仍保留的事件，服务/会话订阅从当前位置开始；后两者应先建立事件流，再加载资源和历史。游标过期或所属 epoch 不匹配时，在发送流响应头前返回 410。响应头发送后若传输失败则关闭流，客户端使用最后收到的游标重连。传输格式为 SSE 文本，每个 data 字段包含一个 ServerEvent JSON 对象。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `session_id` | query | 否 | [Id](api-models.md#id) | Filter by session id. |
-| `run_id` | query | 否 | [Id](api-models.md#id) | Filter by run id. |
-| `after` | query | 否 | [Cursor](api-models.md#cursor) | Filter by after. |
-| `Last-Event-ID` | header | 否 | [Cursor](api-models.md#cursor) | Opaque event cursor from the last received SSE id. |
+| `session_id` | 查询参数 | 否 | [Id](api-models.md#id) | 按会话 ID 筛选。 |
+| `run_id` | 查询参数 | 否 | [Id](api-models.md#id) | 按运行 ID 筛选。 |
+| `after` | 查询参数 | 否 | [Cursor](api-models.md#cursor) | 从指定事件游标之后补发。 |
+| `Last-Event-ID` | 请求头 | 否 | [Cursor](api-models.md#cursor) | 最后收到的 SSE id 所携带的不透明事件游标。 |
 
 **响应**
 
 | 状态码 | 数据模型 | 响应头 |
 |---|---|---|
-| 200 | `text/event-stream` string | `X-Request-ID`, `Cache-Control` |
+| 200 | `text/event-stream` 字符串 | `X-Request-ID`, `Cache-Control` |
 | 400 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID` |
 | 403 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID` |
 | 404 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID` |
@@ -1886,7 +1886,7 @@ At most one of session_id and run_id may be supplied. With neither, subscribe to
 
 ## 审批与授权
 
-| Method | Path | operationId |
+| 方法 | 路径 | 操作标识 |
 |---|---|---|
 | `GET` | `/approvals` | [listApprovals](#listapprovals) |
 | `GET` | `/approvals/{approval_id}` | [getApproval](#getapproval) |
@@ -1897,20 +1897,20 @@ At most one of session_id and run_id may be supplied. With neither, subscribe to
 
 ### `listApprovals`
 
-`GET /api/v1/approvals` — List action approvals
+`GET /api/v1/approvals` — 列出操作审批
 
-List action approvals.
+列出操作审批。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `limit` | query | 否 | integer | Filter by limit. |
-| `cursor` | query | 否 | [Cursor](api-models.md#cursor) | Filter by cursor. |
-| `snapshot_cursor` | query | 否 | [Cursor](api-models.md#cursor) | Filter by snapshot cursor. |
-| `run_id` | query | 否 | [Id](api-models.md#id) | Filter by run id. |
-| `job_id` | query | 否 | [Id](api-models.md#id) | Filter by job id. |
-| `status` | query | 否 | `pending / approved / rejected / superseded / expired` | Filter by status. |
+| `limit` | 查询参数 | 否 | 整数 | 每页条数，默认 50，最大 200。 |
+| `cursor` | 查询参数 | 否 | [Cursor](api-models.md#cursor) | 继续读取下一页的游标。 |
+| `snapshot_cursor` | 查询参数 | 否 | [Cursor](api-models.md#cursor) | 绑定固定分页快照的游标。 |
+| `run_id` | 查询参数 | 否 | [Id](api-models.md#id) | 按运行 ID 筛选。 |
+| `job_id` | 查询参数 | 否 | [Id](api-models.md#id) | 按作业 ID 筛选。 |
+| `status` | 查询参数 | 否 | `pending / approved / rejected / superseded / expired` | 按状态筛选。 |
 
 **响应**
 
@@ -1929,15 +1929,15 @@ List action approvals.
 
 ### `getApproval`
 
-`GET /api/v1/approvals/{approval_id}` — Read an approval
+`GET /api/v1/approvals/{approval_id}` — 读取审批
 
-Read an approval.
+读取审批。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `approval_id` | path | 是 | [Id](api-models.md#id) | Opaque approval id. |
+| `approval_id` | 路径 | 是 | [Id](api-models.md#id) | 审批 ID；ID 为不透明标识，不用于推导路径。 |
 
 **响应**
 
@@ -1956,17 +1956,17 @@ Read an approval.
 
 ### `decideApproval`
 
-`POST /api/v1/approvals/{approval_id}/decisions` — Approve reject or edit an action
+`POST /api/v1/approvals/{approval_id}/decisions` — 批准、拒绝或编辑操作
 
-The first valid compare-and-set decision wins. High-risk actions require grant_scope=none. An edit creates a new digest and reevaluates permission; it never silently authorizes changed arguments. Body expected_version targets Approval.request_version, while If-Match independently checks Approval.version. These versions need not be equal. If-Match must match the resource version; expected_version in the body must agree unless this is an approval request_version check, which is independent. The version target is the resource named by this operation, not automatically the parent session. Idempotency-Key is required. Same key and different semantic input returns 409.
+首个通过比较并更新校验的有效决定生效。高危操作要求 grant_scope=none。编辑参数会生成新摘要并重新判断权限，不会隐式授权修改后的参数。正文 expected_version 检查 Approval.request_version；If-Match 独立检查 Approval.version，两个版本无需相等。 If-Match 必须匹配本操作目标资源的版本，正文 expected_version 须与之一致；审批的 request_version 独立检查，不受此一致性要求约束。版本针对本操作指定的资源，不自动使用父会话版本。 必须提供 Idempotency-Key。同一幂等键对应不同语义输入时返回 409。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `approval_id` | path | 是 | [Id](api-models.md#id) | Opaque approval id. |
-| `If-Match` | header | 是 | string | Strong resource ETag, for example "3". The target resource is documented on each operation. |
-| `Idempotency-Key` | header | 是 | string | Stable key for one logical action. Reuse on retry with identical semantic input. |
+| `approval_id` | 路径 | 是 | [Id](api-models.md#id) | 审批 ID；ID 为不透明标识，不用于推导路径。 |
+| `If-Match` | 请求头 | 是 | 字符串 | 资源的强 ETag，例如 "3"；具体版本目标见本操作说明。 |
+| `Idempotency-Key` | 请求头 | 是 | 字符串 | 标识一次逻辑动作的稳定键；语义输入不变时，重试须复用此键。 |
 
 **请求正文**：`application/json` → [ApprovalDecision](api-models.md#approvaldecision)
 
@@ -1995,19 +1995,19 @@ The first valid compare-and-set decision wins. High-risk actions require grant_s
 
 ### `listGrants`
 
-`GET /api/v1/grants` — List reusable grants
+`GET /api/v1/grants` — 列出可复用授权
 
-List reusable grants.
+列出可复用授权。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `limit` | query | 否 | integer | Filter by limit. |
-| `cursor` | query | 否 | [Cursor](api-models.md#cursor) | Filter by cursor. |
-| `snapshot_cursor` | query | 否 | [Cursor](api-models.md#cursor) | Filter by snapshot cursor. |
-| `scope` | query | 否 | [Scope](api-models.md#scope) | Filter by scope. |
-| `scope_id` | query | 否 | [Id](api-models.md#id) | Filter by scope id. |
+| `limit` | 查询参数 | 否 | 整数 | 每页条数，默认 50，最大 200。 |
+| `cursor` | 查询参数 | 否 | [Cursor](api-models.md#cursor) | 继续读取下一页的游标。 |
+| `snapshot_cursor` | 查询参数 | 否 | [Cursor](api-models.md#cursor) | 绑定固定分页快照的游标。 |
+| `scope` | 查询参数 | 否 | [Scope](api-models.md#scope) | 按作用域类型筛选。 |
+| `scope_id` | 查询参数 | 否 | [Id](api-models.md#id) | 按作用域 ID 筛选。 |
 
 **响应**
 
@@ -2026,15 +2026,15 @@ List reusable grants.
 
 ### `getGrant`
 
-`GET /api/v1/grants/{grant_id}` — Read a reusable grant
+`GET /api/v1/grants/{grant_id}` — 读取可复用授权
 
-Read a reusable grant.
+读取可复用授权。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `grant_id` | path | 是 | [Id](api-models.md#id) | Opaque grant id. |
+| `grant_id` | 路径 | 是 | [Id](api-models.md#id) | 授权 ID；ID 为不透明标识，不用于推导路径。 |
 
 **响应**
 
@@ -2053,16 +2053,16 @@ Read a reusable grant.
 
 ### `revokeGrant`
 
-`DELETE /api/v1/grants/{grant_id}` — Revoke a reusable grant
+`DELETE /api/v1/grants/{grant_id}` — 撤销可复用授权
 
-Records revocation and retains audit history. Revocation affects future tool dispatch, including descendants that inherited the grant. If-Match must match the resource version; expected_version in the body must agree unless this is an approval request_version check, which is independent. The version target is the resource named by this operation, not automatically the parent session.
+记录撤销并保留审计历史。撤销影响后续工具派发，包括继承该授权的子调用。 If-Match 必须匹配本操作目标资源的版本，正文 expected_version 须与之一致；审批的 request_version 独立检查，不受此一致性要求约束。版本针对本操作指定的资源，不自动使用父会话版本。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `grant_id` | path | 是 | [Id](api-models.md#id) | Opaque grant id. |
-| `If-Match` | header | 是 | string | Strong resource ETag, for example "3". The target resource is documented on each operation. |
+| `grant_id` | 路径 | 是 | [Id](api-models.md#id) | 授权 ID；ID 为不透明标识，不用于推导路径。 |
+| `If-Match` | 请求头 | 是 | 字符串 | 资源的强 ETag，例如 "3"；具体版本目标见本操作说明。 |
 
 **响应**
 
@@ -2083,7 +2083,7 @@ Records revocation and retains audit history. Revocation affects future tool dis
 
 ## 文件审核与 Git
 
-| Method | Path | operationId |
+| 方法 | 路径 | 操作标识 |
 |---|---|---|
 | `GET` | `/working-copies/{copy_id}` | [getWorkingCopy](#getworkingcopy) |
 | `GET` | `/working-copies/{copy_id}/changesets` | [listChangeSets](#listchangesets) |
@@ -2097,15 +2097,15 @@ Records revocation and retains audit history. Revocation affects future tool dis
 
 ### `getWorkingCopy`
 
-`GET /api/v1/working-copies/{copy_id}` — Read a session working copy
+`GET /api/v1/working-copies/{copy_id}` — 读取会话工作副本
 
-Read a session working copy.
+读取会话工作副本。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `copy_id` | path | 是 | [Id](api-models.md#id) | Opaque copy id. |
+| `copy_id` | 路径 | 是 | [Id](api-models.md#id) | 工作副本 ID；ID 为不透明标识，不用于推导路径。 |
 
 **响应**
 
@@ -2124,18 +2124,18 @@ Read a session working copy.
 
 ### `listChangeSets`
 
-`GET /api/v1/working-copies/{copy_id}/changesets` — List working-copy change sets
+`GET /api/v1/working-copies/{copy_id}/changesets` — 列出工作副本变更提案
 
-List working-copy change sets.
+列出工作副本变更提案。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `copy_id` | path | 是 | [Id](api-models.md#id) | Opaque copy id. |
-| `limit` | query | 否 | integer | Filter by limit. |
-| `cursor` | query | 否 | [Cursor](api-models.md#cursor) | Filter by cursor. |
-| `snapshot_cursor` | query | 否 | [Cursor](api-models.md#cursor) | Filter by snapshot cursor. |
+| `copy_id` | 路径 | 是 | [Id](api-models.md#id) | 工作副本 ID；ID 为不透明标识，不用于推导路径。 |
+| `limit` | 查询参数 | 否 | 整数 | 每页条数，默认 50，最大 200。 |
+| `cursor` | 查询参数 | 否 | [Cursor](api-models.md#cursor) | 继续读取下一页的游标。 |
+| `snapshot_cursor` | 查询参数 | 否 | [Cursor](api-models.md#cursor) | 绑定固定分页快照的游标。 |
 
 **响应**
 
@@ -2154,17 +2154,17 @@ List working-copy change sets.
 
 ### `createChangeSet`
 
-`POST /api/v1/working-copies/{copy_id}/changesets` — Freeze a reviewable change set
+`POST /api/v1/working-copies/{copy_id}/changesets` — 冻结可供审核的变更提案
 
-创建空闲副本的持久采集 Job，预留期间阻止新 Run；完成后 JobResult 返回 changeset_id。默认使用累计基线，refresh_target_base=true 显式读取原目录当前状态作为新基线，不能同时传 base_snapshot_id。刷新不修改项目文件。 If-Match must match the resource version; expected_version in the body must agree unless this is an approval request_version check, which is independent. The version target is the resource named by this operation, not automatically the parent session. Idempotency-Key is required. Same key and different semantic input returns 409.
+创建空闲副本的持久采集 Job，预留期间阻止新 Run；完成后 JobResult 返回 changeset_id。默认使用累计基线，refresh_target_base=true 显式读取原目录当前状态作为新基线，不能同时传 base_snapshot_id。刷新不修改项目文件。 If-Match 必须匹配本操作目标资源的版本，正文 expected_version 须与之一致；审批的 request_version 独立检查，不受此一致性要求约束。版本针对本操作指定的资源，不自动使用父会话版本。 必须提供 Idempotency-Key。同一幂等键对应不同语义输入时返回 409。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `copy_id` | path | 是 | [Id](api-models.md#id) | Opaque copy id. |
-| `If-Match` | header | 是 | string | Strong resource ETag, for example "3". The target resource is documented on each operation. |
-| `Idempotency-Key` | header | 是 | string | Stable key for one logical action. Reuse on retry with identical semantic input. |
+| `copy_id` | 路径 | 是 | [Id](api-models.md#id) | 工作副本 ID；ID 为不透明标识，不用于推导路径。 |
+| `If-Match` | 请求头 | 是 | 字符串 | 资源的强 ETag，例如 "3"；具体版本目标见本操作说明。 |
+| `Idempotency-Key` | 请求头 | 是 | 字符串 | 标识一次逻辑动作的稳定键；语义输入不变时，重试须复用此键。 |
 
 **请求正文**：`application/json` → [ChangeSetCreate](api-models.md#changesetcreate)
 
@@ -2193,15 +2193,15 @@ List working-copy change sets.
 
 ### `getChangeSet`
 
-`GET /api/v1/changesets/{changeset_id}` — Read a change set
+`GET /api/v1/changesets/{changeset_id}` — 读取变更提案
 
-Read a change set.
+读取变更提案。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `changeset_id` | path | 是 | [Id](api-models.md#id) | Opaque changeset id. |
+| `changeset_id` | 路径 | 是 | [Id](api-models.md#id) | 变更提案 ID；ID 为不透明标识，不用于推导路径。 |
 
 **响应**
 
@@ -2220,18 +2220,18 @@ Read a change set.
 
 ### `listChangeFiles`
 
-`GET /api/v1/changesets/{changeset_id}/files` — List file-level changes
+`GET /api/v1/changesets/{changeset_id}/files` — 列出文件级变更
 
-List file-level changes.
+列出文件级变更。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `changeset_id` | path | 是 | [Id](api-models.md#id) | Opaque changeset id. |
-| `limit` | query | 否 | integer | Filter by limit. |
-| `cursor` | query | 否 | [Cursor](api-models.md#cursor) | Filter by cursor. |
-| `snapshot_cursor` | query | 否 | [Cursor](api-models.md#cursor) | Filter by snapshot cursor. |
+| `changeset_id` | 路径 | 是 | [Id](api-models.md#id) | 变更提案 ID；ID 为不透明标识，不用于推导路径。 |
+| `limit` | 查询参数 | 否 | 整数 | 每页条数，默认 50，最大 200。 |
+| `cursor` | 查询参数 | 否 | [Cursor](api-models.md#cursor) | 继续读取下一页的游标。 |
+| `snapshot_cursor` | 查询参数 | 否 | [Cursor](api-models.md#cursor) | 绑定固定分页快照的游标。 |
 
 **响应**
 
@@ -2250,17 +2250,17 @@ List file-level changes.
 
 ### `decideChanges`
 
-`POST /api/v1/changesets/{changeset_id}/decisions` — Accept or reject selected files
+`POST /api/v1/changesets/{changeset_id}/decisions` — 接受或拒绝所选文件变更
 
-Accept or reject selected files. If-Match must match the resource version; expected_version in the body must agree unless this is an approval request_version check, which is independent. The version target is the resource named by this operation, not automatically the parent session. Idempotency-Key is required. Same key and different semantic input returns 409.
+接受或拒绝所选文件变更。 If-Match 必须匹配本操作目标资源的版本，正文 expected_version 须与之一致；审批的 request_version 独立检查，不受此一致性要求约束。版本针对本操作指定的资源，不自动使用父会话版本。 必须提供 Idempotency-Key。同一幂等键对应不同语义输入时返回 409。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `changeset_id` | path | 是 | [Id](api-models.md#id) | Opaque changeset id. |
-| `If-Match` | header | 是 | string | Strong resource ETag, for example "3". The target resource is documented on each operation. |
-| `Idempotency-Key` | header | 是 | string | Stable key for one logical action. Reuse on retry with identical semantic input. |
+| `changeset_id` | 路径 | 是 | [Id](api-models.md#id) | 变更提案 ID；ID 为不透明标识，不用于推导路径。 |
+| `If-Match` | 请求头 | 是 | 字符串 | 资源的强 ETag，例如 "3"；具体版本目标见本操作说明。 |
+| `Idempotency-Key` | 请求头 | 是 | 字符串 | 标识一次逻辑动作的稳定键；语义输入不变时，重试须复用此键。 |
 
 **请求正文**：`application/json` → [ChangeSetDecision](api-models.md#changesetdecision)
 
@@ -2289,17 +2289,17 @@ Accept or reject selected files. If-Match must match the resource version; expec
 
 ### `applyChanges`
 
-`POST /api/v1/changesets/{changeset_id}/apply` — Apply accepted changes to the original directory
+`POST /api/v1/changesets/{changeset_id}/apply` — 将已接受的变更应用到原目录
 
-校验冻结提案和完整 expected_target_states。该对象按相对路径索引；rename 同时声明旧路径状态与新路径 null。整批预检发现冲突时零写入，中途冲突停止余项；只有成功路径推进累计基线。 Only accepted files are eligible; rename is one unit. Per-file apply logs expose partial outcomes and conflicts. No automatic commit or push occurs. If-Match must match the resource version; expected_version in the body must agree unless this is an approval request_version check, which is independent. The version target is the resource named by this operation, not automatically the parent session. Idempotency-Key is required. Same key and different semantic input returns 409.
+校验冻结提案和完整 expected_target_states。该对象按相对路径索引；rename 同时声明旧路径状态与新路径 null。整批预检发现冲突时零写入，中途冲突停止余项；只有成功路径推进累计基线。 只允许应用已接受的文件变更；重命名作为一个整体处理。逐文件应用记录提供部分完成结果和冲突信息，不自动执行 commit 或 push。 If-Match 必须匹配本操作目标资源的版本，正文 expected_version 须与之一致；审批的 request_version 独立检查，不受此一致性要求约束。版本针对本操作指定的资源，不自动使用父会话版本。 必须提供 Idempotency-Key。同一幂等键对应不同语义输入时返回 409。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `changeset_id` | path | 是 | [Id](api-models.md#id) | Opaque changeset id. |
-| `If-Match` | header | 是 | string | Strong resource ETag, for example "3". The target resource is documented on each operation. |
-| `Idempotency-Key` | header | 是 | string | Stable key for one logical action. Reuse on retry with identical semantic input. |
+| `changeset_id` | 路径 | 是 | [Id](api-models.md#id) | 变更提案 ID；ID 为不透明标识，不用于推导路径。 |
+| `If-Match` | 请求头 | 是 | 字符串 | 资源的强 ETag，例如 "3"；具体版本目标见本操作说明。 |
+| `Idempotency-Key` | 请求头 | 是 | 字符串 | 标识一次逻辑动作的稳定键；语义输入不变时，重试须复用此键。 |
 
 **请求正文**：`application/json` → [ChangeSetApply](api-models.md#changesetapply)
 
@@ -2328,17 +2328,17 @@ Accept or reject selected files. If-Match must match the resource version; expec
 
 ### `createGitOperation`
 
-`POST /api/v1/workspaces/{workspace_id}/git-operations` — Execute an explicit Git write operation
+`POST /api/v1/workspaces/{workspace_id}/git-operations` — 执行显式 Git 写操作
 
-Targets an explicit repository and branch through the controlled service gateway. Commit and push require this explicit user action. Force push and other high-risk changes enter per-action approval. pull is both network and filesystem mutation. If-Match must match the resource version; expected_version in the body must agree unless this is an approval request_version check, which is independent. The version target is the resource named by this operation, not automatically the parent session. Idempotency-Key is required. Same key and different semantic input returns 409.
+经受控服务入口操作明确指定的仓库和分支。提交和推送必须由用户显式触发；强制推送等高危变更逐次审批。pull 同时涉及网络访问和文件系统修改。 If-Match 必须匹配本操作目标资源的版本，正文 expected_version 须与之一致；审批的 request_version 独立检查，不受此一致性要求约束。版本针对本操作指定的资源，不自动使用父会话版本。 必须提供 Idempotency-Key。同一幂等键对应不同语义输入时返回 409。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `workspace_id` | path | 是 | [Id](api-models.md#id) | Opaque workspace id. |
-| `If-Match` | header | 是 | string | Strong resource ETag, for example "3". The target resource is documented on each operation. |
-| `Idempotency-Key` | header | 是 | string | Stable key for one logical action. Reuse on retry with identical semantic input. |
+| `workspace_id` | 路径 | 是 | [Id](api-models.md#id) | 工作区 ID；ID 为不透明标识，不用于推导路径。 |
+| `If-Match` | 请求头 | 是 | 字符串 | 资源的强 ETag，例如 "3"；具体版本目标见本操作说明。 |
+| `Idempotency-Key` | 请求头 | 是 | 字符串 | 标识一次逻辑动作的稳定键；语义输入不变时，重试须复用此键。 |
 
 **请求正文**：`application/json` → [GitOperationCreate](api-models.md#gitoperationcreate)
 
@@ -2367,7 +2367,7 @@ Targets an explicit repository and branch through the controlled service gateway
 
 ## Agent 配置
 
-| Method | Path | operationId |
+| 方法 | 路径 | 操作标识 |
 |---|---|---|
 | `GET` | `/agents` | [listAgents](#listagents) |
 | `POST` | `/agents` | [createAgent](#createagent) |
@@ -2377,18 +2377,18 @@ Targets an explicit repository and branch through the controlled service gateway
 
 ### `listAgents`
 
-`GET /api/v1/agents` — List agents
+`GET /api/v1/agents` — 列出 Agent
 
-List agents.
+列出 Agent。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `limit` | query | 否 | integer | Filter by limit. |
-| `cursor` | query | 否 | [Cursor](api-models.md#cursor) | Filter by cursor. |
-| `snapshot_cursor` | query | 否 | [Cursor](api-models.md#cursor) | Filter by snapshot cursor. |
-| `workspace_id` | query | 否 | [Id](api-models.md#id) | Filter by workspace id. |
+| `limit` | 查询参数 | 否 | 整数 | 每页条数，默认 50，最大 200。 |
+| `cursor` | 查询参数 | 否 | [Cursor](api-models.md#cursor) | 继续读取下一页的游标。 |
+| `snapshot_cursor` | 查询参数 | 否 | [Cursor](api-models.md#cursor) | 绑定固定分页快照的游标。 |
+| `workspace_id` | 查询参数 | 否 | [Id](api-models.md#id) | 按工作区 ID 筛选。 |
 
 **响应**
 
@@ -2407,15 +2407,15 @@ List agents.
 
 ### `createAgent`
 
-`POST /api/v1/agents` — Create Agent
+`POST /api/v1/agents` — 创建Agent
 
-Creating or enabling external endpoints authorizes only their declared target and purpose; missing prerequisites are reported. Only writable source layers can be changed. Source fields are canonical API fields, not raw vendor constructor arguments. Idempotency-Key is required. Same key and different semantic input returns 409.
+创建或启用外部端点只授权其声明的目标和用途，缺少前置条件时会报告诊断。只能修改可写来源层；来源字段采用规范化 API 字段，不直接接收厂商构造函数参数。 必须提供 Idempotency-Key。同一幂等键对应不同语义输入时返回 409。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `Idempotency-Key` | header | 是 | string | Stable key for one logical action. Reuse on retry with identical semantic input. |
+| `Idempotency-Key` | 请求头 | 是 | 字符串 | 标识一次逻辑动作的稳定键；语义输入不变时，重试须复用此键。 |
 
 **请求正文**：`application/json` → [AgentCreate](api-models.md#agentcreate)
 
@@ -2442,15 +2442,15 @@ Creating or enabling external endpoints authorizes only their declared target an
 
 ### `getAgent`
 
-`GET /api/v1/agents/{agent_id}` — Read Agent
+`GET /api/v1/agents/{agent_id}` — 读取Agent
 
-Read Agent.
+读取Agent。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `agent_id` | path | 是 | [Id](api-models.md#id) | Opaque agent id. |
+| `agent_id` | 路径 | 是 | [Id](api-models.md#id) | Agent ID；ID 为不透明标识，不用于推导路径。 |
 
 **响应**
 
@@ -2469,16 +2469,16 @@ Read Agent.
 
 ### `patchAgent`
 
-`PATCH /api/v1/agents/{agent_id}` — Update Agent
+`PATCH /api/v1/agents/{agent_id}` — 更新Agent
 
-Omitted fields are unchanged. A supplied definition replaces that stored definition; lists replace rather than append. Active runs keep their configuration snapshot except immediate revocation and tool disable checks. If-Match must match the resource version; expected_version in the body must agree unless this is an approval request_version check, which is independent. The version target is the resource named by this operation, not automatically the parent session.
+省略字段保持不变。提供 definition 时替换该来源的整份定义，列表整体替换而非追加。活动运行保留接受时的配置快照，但仍立即检查授权撤销和工具禁用。 If-Match 必须匹配本操作目标资源的版本，正文 expected_version 须与之一致；审批的 request_version 独立检查，不受此一致性要求约束。版本针对本操作指定的资源，不自动使用父会话版本。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `agent_id` | path | 是 | [Id](api-models.md#id) | Opaque agent id. |
-| `If-Match` | header | 是 | string | Strong resource ETag, for example "3". The target resource is documented on each operation. |
+| `agent_id` | 路径 | 是 | [Id](api-models.md#id) | Agent ID；ID 为不透明标识，不用于推导路径。 |
+| `If-Match` | 请求头 | 是 | 字符串 | 资源的强 ETag，例如 "3"；具体版本目标见本操作说明。 |
 
 **请求正文**：`application/json` → [AgentPatch](api-models.md#agentpatch)
 
@@ -2507,16 +2507,16 @@ Omitted fields are unchanged. A supplied definition replaces that stored definit
 
 ### `deleteAgent`
 
-`DELETE /api/v1/agents/{agent_id}` — Remove Agent
+`DELETE /api/v1/agents/{agent_id}` — 删除Agent
 
-Removes only the writable source definition. Referenced or built-in resources return a dependency or permission error; audit and immutable referenced versions remain. If-Match must match the resource version; expected_version in the body must agree unless this is an approval request_version check, which is independent. The version target is the resource named by this operation, not automatically the parent session.
+仅删除可写来源中的定义。资源仍被引用或属于内置资源时，返回依赖或权限错误；审计记录及仍被引用的不可变版本继续保留。 If-Match 必须匹配本操作目标资源的版本，正文 expected_version 须与之一致；审批的 request_version 独立检查，不受此一致性要求约束。版本针对本操作指定的资源，不自动使用父会话版本。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `agent_id` | path | 是 | [Id](api-models.md#id) | Opaque agent id. |
-| `If-Match` | header | 是 | string | Strong resource ETag, for example "3". The target resource is documented on each operation. |
+| `agent_id` | 路径 | 是 | [Id](api-models.md#id) | Agent ID；ID 为不透明标识，不用于推导路径。 |
+| `If-Match` | 请求头 | 是 | 字符串 | 资源的强 ETag，例如 "3"；具体版本目标见本操作说明。 |
 
 **响应**
 
@@ -2537,7 +2537,7 @@ Removes only the writable source definition. Referenced or built-in resources re
 
 ## Provider 与模型
 
-| Method | Path | operationId |
+| 方法 | 路径 | 操作标识 |
 |---|---|---|
 | `GET` | `/providers` | [listProviders](#listproviders) |
 | `POST` | `/providers` | [createProvider](#createprovider) |
@@ -2550,18 +2550,18 @@ Removes only the writable source definition. Referenced or built-in resources re
 
 ### `listProviders`
 
-`GET /api/v1/providers` — List providers
+`GET /api/v1/providers` — 列出模型提供方
 
-List providers.
+列出模型提供方。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `limit` | query | 否 | integer | Filter by limit. |
-| `cursor` | query | 否 | [Cursor](api-models.md#cursor) | Filter by cursor. |
-| `snapshot_cursor` | query | 否 | [Cursor](api-models.md#cursor) | Filter by snapshot cursor. |
-| `workspace_id` | query | 否 | [Id](api-models.md#id) | Filter by workspace id. |
+| `limit` | 查询参数 | 否 | 整数 | 每页条数，默认 50，最大 200。 |
+| `cursor` | 查询参数 | 否 | [Cursor](api-models.md#cursor) | 继续读取下一页的游标。 |
+| `snapshot_cursor` | 查询参数 | 否 | [Cursor](api-models.md#cursor) | 绑定固定分页快照的游标。 |
+| `workspace_id` | 查询参数 | 否 | [Id](api-models.md#id) | 按工作区 ID 筛选。 |
 
 **响应**
 
@@ -2580,15 +2580,15 @@ List providers.
 
 ### `createProvider`
 
-`POST /api/v1/providers` — Create Provider
+`POST /api/v1/providers` — 创建模型提供方
 
-Creating or enabling external endpoints authorizes only their declared target and purpose; missing prerequisites are reported. Only writable source layers can be changed. Source fields are canonical API fields, not raw vendor constructor arguments. Idempotency-Key is required. Same key and different semantic input returns 409.
+创建或启用外部端点只授权其声明的目标和用途，缺少前置条件时会报告诊断。只能修改可写来源层；来源字段采用规范化 API 字段，不直接接收厂商构造函数参数。 必须提供 Idempotency-Key。同一幂等键对应不同语义输入时返回 409。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `Idempotency-Key` | header | 是 | string | Stable key for one logical action. Reuse on retry with identical semantic input. |
+| `Idempotency-Key` | 请求头 | 是 | 字符串 | 标识一次逻辑动作的稳定键；语义输入不变时，重试须复用此键。 |
 
 **请求正文**：`application/json` → [ProviderCreate](api-models.md#providercreate)
 
@@ -2615,15 +2615,15 @@ Creating or enabling external endpoints authorizes only their declared target an
 
 ### `getProvider`
 
-`GET /api/v1/providers/{provider_id}` — Read Provider
+`GET /api/v1/providers/{provider_id}` — 读取模型提供方
 
-Read Provider.
+读取模型提供方。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `provider_id` | path | 是 | [Id](api-models.md#id) | Opaque provider id. |
+| `provider_id` | 路径 | 是 | [Id](api-models.md#id) | 模型提供方 ID；ID 为不透明标识，不用于推导路径。 |
 
 **响应**
 
@@ -2642,16 +2642,16 @@ Read Provider.
 
 ### `patchProvider`
 
-`PATCH /api/v1/providers/{provider_id}` — Update Provider
+`PATCH /api/v1/providers/{provider_id}` — 更新模型提供方
 
-Omitted fields are unchanged. A supplied definition replaces that stored definition; lists replace rather than append. Active runs keep their configuration snapshot except immediate revocation and tool disable checks. If-Match must match the resource version; expected_version in the body must agree unless this is an approval request_version check, which is independent. The version target is the resource named by this operation, not automatically the parent session.
+省略字段保持不变。提供 definition 时替换该来源的整份定义，列表整体替换而非追加。活动运行保留接受时的配置快照，但仍立即检查授权撤销和工具禁用。 If-Match 必须匹配本操作目标资源的版本，正文 expected_version 须与之一致；审批的 request_version 独立检查，不受此一致性要求约束。版本针对本操作指定的资源，不自动使用父会话版本。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `provider_id` | path | 是 | [Id](api-models.md#id) | Opaque provider id. |
-| `If-Match` | header | 是 | string | Strong resource ETag, for example "3". The target resource is documented on each operation. |
+| `provider_id` | 路径 | 是 | [Id](api-models.md#id) | 模型提供方 ID；ID 为不透明标识，不用于推导路径。 |
+| `If-Match` | 请求头 | 是 | 字符串 | 资源的强 ETag，例如 "3"；具体版本目标见本操作说明。 |
 
 **请求正文**：`application/json` → [ProviderPatch](api-models.md#providerpatch)
 
@@ -2680,16 +2680,16 @@ Omitted fields are unchanged. A supplied definition replaces that stored definit
 
 ### `deleteProvider`
 
-`DELETE /api/v1/providers/{provider_id}` — Remove Provider
+`DELETE /api/v1/providers/{provider_id}` — 删除模型提供方
 
-Removes only the writable source definition. Referenced or built-in resources return a dependency or permission error; audit and immutable referenced versions remain. If-Match must match the resource version; expected_version in the body must agree unless this is an approval request_version check, which is independent. The version target is the resource named by this operation, not automatically the parent session.
+仅删除可写来源中的定义。资源仍被引用或属于内置资源时，返回依赖或权限错误；审计记录及仍被引用的不可变版本继续保留。 If-Match 必须匹配本操作目标资源的版本，正文 expected_version 须与之一致；审批的 request_version 独立检查，不受此一致性要求约束。版本针对本操作指定的资源，不自动使用父会话版本。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `provider_id` | path | 是 | [Id](api-models.md#id) | Opaque provider id. |
-| `If-Match` | header | 是 | string | Strong resource ETag, for example "3". The target resource is documented on each operation. |
+| `provider_id` | 路径 | 是 | [Id](api-models.md#id) | 模型提供方 ID；ID 为不透明标识，不用于推导路径。 |
+| `If-Match` | 请求头 | 是 | 字符串 | 资源的强 ETag，例如 "3"；具体版本目标见本操作说明。 |
 
 **响应**
 
@@ -2710,18 +2710,18 @@ Removes only the writable source definition. Referenced or built-in resources re
 
 ### `listProviderModels`
 
-`GET /api/v1/providers/{provider_id}/models` — Read cached or declared model profiles
+`GET /api/v1/providers/{provider_id}/models` — 读取缓存或手动声明的模型配置
 
-Read-only. Returns declared or cached discovery data. It does not trigger billable connection tests. Discovery refresh is an explicit models/discover action.
+只读返回手动声明或已缓存的发现数据，不触发可能计费的连接测试。远端发现刷新须显式调用 models/discover。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `provider_id` | path | 是 | [Id](api-models.md#id) | Opaque provider id. |
-| `limit` | query | 否 | integer | Filter by limit. |
-| `cursor` | query | 否 | [Cursor](api-models.md#cursor) | Filter by cursor. |
-| `snapshot_cursor` | query | 否 | [Cursor](api-models.md#cursor) | Filter by snapshot cursor. |
+| `provider_id` | 路径 | 是 | [Id](api-models.md#id) | 模型提供方 ID；ID 为不透明标识，不用于推导路径。 |
+| `limit` | 查询参数 | 否 | 整数 | 每页条数，默认 50，最大 200。 |
+| `cursor` | 查询参数 | 否 | [Cursor](api-models.md#cursor) | 继续读取下一页的游标。 |
+| `snapshot_cursor` | 查询参数 | 否 | [Cursor](api-models.md#cursor) | 绑定固定分页快照的游标。 |
 
 **响应**
 
@@ -2740,16 +2740,16 @@ Read-only. Returns declared or cached discovery data. It does not trigger billab
 
 ### `discoverProviderModels`
 
-`POST /api/v1/providers/{provider_id}/models/discover` — Refresh remote model discovery
+`POST /api/v1/providers/{provider_id}/models/discover` — 刷新远端模型发现数据
 
-Refreshes provider-specific model discovery through the configured endpoint. Discovery failure does not remove manual model definitions. Idempotency-Key is required. Same key and different semantic input returns 409.
+通过配置端点刷新该提供方的模型发现数据。发现失败不会删除手动模型定义。 必须提供 Idempotency-Key。同一幂等键对应不同语义输入时返回 409。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `provider_id` | path | 是 | [Id](api-models.md#id) | Opaque provider id. |
-| `Idempotency-Key` | header | 是 | string | Stable key for one logical action. Reuse on retry with identical semantic input. |
+| `provider_id` | 路径 | 是 | [Id](api-models.md#id) | 模型提供方 ID；ID 为不透明标识，不用于推导路径。 |
+| `Idempotency-Key` | 请求头 | 是 | 字符串 | 标识一次逻辑动作的稳定键；语义输入不变时，重试须复用此键。 |
 
 **请求正文**：`application/json` → [ModelDiscover](api-models.md#modeldiscover)
 
@@ -2776,16 +2776,16 @@ Refreshes provider-specific model discovery through the configured endpoint. Dis
 
 ### `testProvider`
 
-`POST /api/v1/providers/{provider_id}/tests` — Run a minimal provider connection test
+`POST /api/v1/providers/{provider_id}/tests` — 执行最小提供方连接测试
 
-Run a minimal provider connection test. Idempotency-Key is required. Same key and different semantic input returns 409.
+执行最小提供方连接测试。 必须提供 Idempotency-Key。同一幂等键对应不同语义输入时返回 409。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `provider_id` | path | 是 | [Id](api-models.md#id) | Opaque provider id. |
-| `Idempotency-Key` | header | 是 | string | Stable key for one logical action. Reuse on retry with identical semantic input. |
+| `provider_id` | 路径 | 是 | [Id](api-models.md#id) | 模型提供方 ID；ID 为不透明标识，不用于推导路径。 |
+| `Idempotency-Key` | 请求头 | 是 | 字符串 | 标识一次逻辑动作的稳定键；语义输入不变时，重试须复用此键。 |
 
 **请求正文**：`application/json` → [ProviderTest](api-models.md#providertest)
 
@@ -2812,7 +2812,7 @@ Run a minimal provider connection test. Idempotency-Key is required. Same key an
 
 ## Skill
 
-| Method | Path | operationId |
+| 方法 | 路径 | 操作标识 |
 |---|---|---|
 | `GET` | `/skills` | [listSkills](#listskills) |
 | `POST` | `/skills` | [createSkill](#createskill) |
@@ -2824,18 +2824,18 @@ Run a minimal provider connection test. Idempotency-Key is required. Same key an
 
 ### `listSkills`
 
-`GET /api/v1/skills` — List skills
+`GET /api/v1/skills` — 列出技能
 
-List skills.
+列出技能。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `limit` | query | 否 | integer | Filter by limit. |
-| `cursor` | query | 否 | [Cursor](api-models.md#cursor) | Filter by cursor. |
-| `snapshot_cursor` | query | 否 | [Cursor](api-models.md#cursor) | Filter by snapshot cursor. |
-| `workspace_id` | query | 否 | [Id](api-models.md#id) | Filter by workspace id. |
+| `limit` | 查询参数 | 否 | 整数 | 每页条数，默认 50，最大 200。 |
+| `cursor` | 查询参数 | 否 | [Cursor](api-models.md#cursor) | 继续读取下一页的游标。 |
+| `snapshot_cursor` | 查询参数 | 否 | [Cursor](api-models.md#cursor) | 绑定固定分页快照的游标。 |
+| `workspace_id` | 查询参数 | 否 | [Id](api-models.md#id) | 按工作区 ID 筛选。 |
 
 **响应**
 
@@ -2854,15 +2854,15 @@ List skills.
 
 ### `createSkill`
 
-`POST /api/v1/skills` — Create Skill
+`POST /api/v1/skills` — 创建技能
 
-Creating or enabling external endpoints authorizes only their declared target and purpose; missing prerequisites are reported. Only writable source layers can be changed. Source fields are canonical API fields, not raw vendor constructor arguments. Idempotency-Key is required. Same key and different semantic input returns 409.
+创建或启用外部端点只授权其声明的目标和用途，缺少前置条件时会报告诊断。只能修改可写来源层；来源字段采用规范化 API 字段，不直接接收厂商构造函数参数。 必须提供 Idempotency-Key。同一幂等键对应不同语义输入时返回 409。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `Idempotency-Key` | header | 是 | string | Stable key for one logical action. Reuse on retry with identical semantic input. |
+| `Idempotency-Key` | 请求头 | 是 | 字符串 | 标识一次逻辑动作的稳定键；语义输入不变时，重试须复用此键。 |
 
 **请求正文**：`application/json` → [SkillCreate](api-models.md#skillcreate)
 
@@ -2889,15 +2889,15 @@ Creating or enabling external endpoints authorizes only their declared target an
 
 ### `getSkill`
 
-`GET /api/v1/skills/{skill_id}` — Read Skill
+`GET /api/v1/skills/{skill_id}` — 读取技能
 
-Read Skill.
+读取技能。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `skill_id` | path | 是 | [Id](api-models.md#id) | Opaque skill id. |
+| `skill_id` | 路径 | 是 | [Id](api-models.md#id) | 技能 ID；ID 为不透明标识，不用于推导路径。 |
 
 **响应**
 
@@ -2916,16 +2916,16 @@ Read Skill.
 
 ### `patchSkill`
 
-`PATCH /api/v1/skills/{skill_id}` — Update Skill
+`PATCH /api/v1/skills/{skill_id}` — 更新技能
 
-Omitted fields are unchanged. A supplied definition replaces that stored definition; lists replace rather than append. Active runs keep their configuration snapshot except immediate revocation and tool disable checks. If-Match must match the resource version; expected_version in the body must agree unless this is an approval request_version check, which is independent. The version target is the resource named by this operation, not automatically the parent session.
+省略字段保持不变。提供 definition 时替换该来源的整份定义，列表整体替换而非追加。活动运行保留接受时的配置快照，但仍立即检查授权撤销和工具禁用。 If-Match 必须匹配本操作目标资源的版本，正文 expected_version 须与之一致；审批的 request_version 独立检查，不受此一致性要求约束。版本针对本操作指定的资源，不自动使用父会话版本。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `skill_id` | path | 是 | [Id](api-models.md#id) | Opaque skill id. |
-| `If-Match` | header | 是 | string | Strong resource ETag, for example "3". The target resource is documented on each operation. |
+| `skill_id` | 路径 | 是 | [Id](api-models.md#id) | 技能 ID；ID 为不透明标识，不用于推导路径。 |
+| `If-Match` | 请求头 | 是 | 字符串 | 资源的强 ETag，例如 "3"；具体版本目标见本操作说明。 |
 
 **请求正文**：`application/json` → [SkillPatch](api-models.md#skillpatch)
 
@@ -2954,16 +2954,16 @@ Omitted fields are unchanged. A supplied definition replaces that stored definit
 
 ### `deleteSkill`
 
-`DELETE /api/v1/skills/{skill_id}` — Remove Skill
+`DELETE /api/v1/skills/{skill_id}` — 删除技能
 
-Removes only the writable source definition. Referenced or built-in resources return a dependency or permission error; audit and immutable referenced versions remain. If-Match must match the resource version; expected_version in the body must agree unless this is an approval request_version check, which is independent. The version target is the resource named by this operation, not automatically the parent session.
+仅删除可写来源中的定义。资源仍被引用或属于内置资源时，返回依赖或权限错误；审计记录及仍被引用的不可变版本继续保留。 If-Match 必须匹配本操作目标资源的版本，正文 expected_version 须与之一致；审批的 request_version 独立检查，不受此一致性要求约束。版本针对本操作指定的资源，不自动使用父会话版本。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `skill_id` | path | 是 | [Id](api-models.md#id) | Opaque skill id. |
-| `If-Match` | header | 是 | string | Strong resource ETag, for example "3". The target resource is documented on each operation. |
+| `skill_id` | 路径 | 是 | [Id](api-models.md#id) | 技能 ID；ID 为不透明标识，不用于推导路径。 |
+| `If-Match` | 请求头 | 是 | 字符串 | 资源的强 ETag，例如 "3"；具体版本目标见本操作说明。 |
 
 **响应**
 
@@ -2984,9 +2984,9 @@ Removes only the writable source definition. Referenced or built-in resources re
 
 ### `validateSkill`
 
-`POST /api/v1/skills/validations` — Validate a skill definition
+`POST /api/v1/skills/validations` — 校验技能定义
 
-Validate a skill definition.
+校验技能定义。
 
 **请求正文**：`application/json` → [SkillValidation](api-models.md#skillvalidation)
 
@@ -3013,15 +3013,15 @@ Validate a skill definition.
 
 ### `planSkillImport`
 
-`POST /api/v1/skills/import-plans` — Prepare a skill import plan
+`POST /api/v1/skills/import-plans` — 准备技能导入计划
 
-Prepare a skill import plan. Idempotency-Key is required. Same key and different semantic input returns 409.
+准备技能导入计划。 必须提供 Idempotency-Key。同一幂等键对应不同语义输入时返回 409。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `Idempotency-Key` | header | 是 | string | Stable key for one logical action. Reuse on retry with identical semantic input. |
+| `Idempotency-Key` | 请求头 | 是 | 字符串 | 标识一次逻辑动作的稳定键；语义输入不变时，重试须复用此键。 |
 
 **请求正文**：`application/json` → [ImportPlanCreate](api-models.md#importplancreate)
 
@@ -3048,7 +3048,7 @@ Prepare a skill import plan. Idempotency-Key is required. Same key and different
 
 ## MCP 与 OAuth
 
-| Method | Path | operationId |
+| 方法 | 路径 | 操作标识 |
 |---|---|---|
 | `GET` | `/mcp-servers` | [listMcpServers](#listmcpservers) |
 | `POST` | `/mcp-servers` | [createMcpServer](#createmcpserver) |
@@ -3066,18 +3066,18 @@ Prepare a skill import plan. Idempotency-Key is required. Same key and different
 
 ### `listMcpServers`
 
-`GET /api/v1/mcp-servers` — List mcp servers
+`GET /api/v1/mcp-servers` — 列出 MCP 服务
 
-List mcp servers.
+列出 MCP 服务。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `limit` | query | 否 | integer | Filter by limit. |
-| `cursor` | query | 否 | [Cursor](api-models.md#cursor) | Filter by cursor. |
-| `snapshot_cursor` | query | 否 | [Cursor](api-models.md#cursor) | Filter by snapshot cursor. |
-| `workspace_id` | query | 否 | [Id](api-models.md#id) | Filter by workspace id. |
+| `limit` | 查询参数 | 否 | 整数 | 每页条数，默认 50，最大 200。 |
+| `cursor` | 查询参数 | 否 | [Cursor](api-models.md#cursor) | 继续读取下一页的游标。 |
+| `snapshot_cursor` | 查询参数 | 否 | [Cursor](api-models.md#cursor) | 绑定固定分页快照的游标。 |
+| `workspace_id` | 查询参数 | 否 | [Id](api-models.md#id) | 按工作区 ID 筛选。 |
 
 **响应**
 
@@ -3096,15 +3096,15 @@ List mcp servers.
 
 ### `createMcpServer`
 
-`POST /api/v1/mcp-servers` — Create McpServer
+`POST /api/v1/mcp-servers` — 创建MCP 服务
 
-Creating or enabling external endpoints authorizes only their declared target and purpose; missing prerequisites are reported. Only writable source layers can be changed. Source fields are canonical API fields, not raw vendor constructor arguments. Idempotency-Key is required. Same key and different semantic input returns 409.
+创建或启用外部端点只授权其声明的目标和用途，缺少前置条件时会报告诊断。只能修改可写来源层；来源字段采用规范化 API 字段，不直接接收厂商构造函数参数。 必须提供 Idempotency-Key。同一幂等键对应不同语义输入时返回 409。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `Idempotency-Key` | header | 是 | string | Stable key for one logical action. Reuse on retry with identical semantic input. |
+| `Idempotency-Key` | 请求头 | 是 | 字符串 | 标识一次逻辑动作的稳定键；语义输入不变时，重试须复用此键。 |
 
 **请求正文**：`application/json` → [McpServerCreate](api-models.md#mcpservercreate)
 
@@ -3131,15 +3131,15 @@ Creating or enabling external endpoints authorizes only their declared target an
 
 ### `getMcpServer`
 
-`GET /api/v1/mcp-servers/{server_id}` — Read McpServer
+`GET /api/v1/mcp-servers/{server_id}` — 读取MCP 服务
 
-Read McpServer.
+读取MCP 服务。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `server_id` | path | 是 | [Id](api-models.md#id) | Opaque server id. |
+| `server_id` | 路径 | 是 | [Id](api-models.md#id) | MCP 服务 ID；ID 为不透明标识，不用于推导路径。 |
 
 **响应**
 
@@ -3158,16 +3158,16 @@ Read McpServer.
 
 ### `patchMcpServer`
 
-`PATCH /api/v1/mcp-servers/{server_id}` — Update McpServer
+`PATCH /api/v1/mcp-servers/{server_id}` — 更新MCP 服务
 
-Omitted fields are unchanged. A supplied definition replaces that stored definition; lists replace rather than append. Active runs keep their configuration snapshot except immediate revocation and tool disable checks. If-Match must match the resource version; expected_version in the body must agree unless this is an approval request_version check, which is independent. The version target is the resource named by this operation, not automatically the parent session.
+省略字段保持不变。提供 definition 时替换该来源的整份定义，列表整体替换而非追加。活动运行保留接受时的配置快照，但仍立即检查授权撤销和工具禁用。 If-Match 必须匹配本操作目标资源的版本，正文 expected_version 须与之一致；审批的 request_version 独立检查，不受此一致性要求约束。版本针对本操作指定的资源，不自动使用父会话版本。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `server_id` | path | 是 | [Id](api-models.md#id) | Opaque server id. |
-| `If-Match` | header | 是 | string | Strong resource ETag, for example "3". The target resource is documented on each operation. |
+| `server_id` | 路径 | 是 | [Id](api-models.md#id) | MCP 服务 ID；ID 为不透明标识，不用于推导路径。 |
+| `If-Match` | 请求头 | 是 | 字符串 | 资源的强 ETag，例如 "3"；具体版本目标见本操作说明。 |
 
 **请求正文**：`application/json` → [McpServerPatch](api-models.md#mcpserverpatch)
 
@@ -3196,16 +3196,16 @@ Omitted fields are unchanged. A supplied definition replaces that stored definit
 
 ### `deleteMcpServer`
 
-`DELETE /api/v1/mcp-servers/{server_id}` — Remove McpServer
+`DELETE /api/v1/mcp-servers/{server_id}` — 删除MCP 服务
 
-Removes only the writable source definition. Referenced or built-in resources return a dependency or permission error; audit and immutable referenced versions remain. If-Match must match the resource version; expected_version in the body must agree unless this is an approval request_version check, which is independent. The version target is the resource named by this operation, not automatically the parent session.
+仅删除可写来源中的定义。资源仍被引用或属于内置资源时，返回依赖或权限错误；审计记录及仍被引用的不可变版本继续保留。 If-Match 必须匹配本操作目标资源的版本，正文 expected_version 须与之一致；审批的 request_version 独立检查，不受此一致性要求约束。版本针对本操作指定的资源，不自动使用父会话版本。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `server_id` | path | 是 | [Id](api-models.md#id) | Opaque server id. |
-| `If-Match` | header | 是 | string | Strong resource ETag, for example "3". The target resource is documented on each operation. |
+| `server_id` | 路径 | 是 | [Id](api-models.md#id) | MCP 服务 ID；ID 为不透明标识，不用于推导路径。 |
+| `If-Match` | 请求头 | 是 | 字符串 | 资源的强 ETag，例如 "3"；具体版本目标见本操作说明。 |
 
 **响应**
 
@@ -3226,19 +3226,19 @@ Removes only the writable source definition. Referenced or built-in resources re
 
 ### `listMcpConnections`
 
-`GET /api/v1/mcp-servers/{server_id}/connections` — List session-owned MCP connections
+`GET /api/v1/mcp-servers/{server_id}/connections` — 列出会话持有的 MCP 连接
 
-List session-owned MCP connections.
+列出会话持有的 MCP 连接。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `server_id` | path | 是 | [Id](api-models.md#id) | Opaque server id. |
-| `limit` | query | 否 | integer | Filter by limit. |
-| `cursor` | query | 否 | [Cursor](api-models.md#cursor) | Filter by cursor. |
-| `snapshot_cursor` | query | 否 | [Cursor](api-models.md#cursor) | Filter by snapshot cursor. |
-| `session_id` | query | 否 | [Id](api-models.md#id) | Filter by session id. |
+| `server_id` | 路径 | 是 | [Id](api-models.md#id) | MCP 服务 ID；ID 为不透明标识，不用于推导路径。 |
+| `limit` | 查询参数 | 否 | 整数 | 每页条数，默认 50，最大 200。 |
+| `cursor` | 查询参数 | 否 | [Cursor](api-models.md#cursor) | 继续读取下一页的游标。 |
+| `snapshot_cursor` | 查询参数 | 否 | [Cursor](api-models.md#cursor) | 绑定固定分页快照的游标。 |
+| `session_id` | 查询参数 | 否 | [Id](api-models.md#id) | 按会话 ID 筛选。 |
 
 **响应**
 
@@ -3257,16 +3257,16 @@ List session-owned MCP connections.
 
 ### `createMcpConnection`
 
-`POST /api/v1/mcp-servers/{server_id}/connections` — Connect a server for a session
+`POST /api/v1/mcp-servers/{server_id}/connections` — 为会话连接 MCP 服务
 
-Creates a managed connection resource before asynchronous discovery. stdio startup and network access must pass configured purpose and execution policy. Newly discovered tools remain unusable until catalog confirmation and per-tool enablement. Idempotency-Key is required. Same key and different semantic input returns 409.
+先创建受管理的连接资源，再异步发现工具。stdio 启动和网络访问须通过配置用途及执行策略检查；新发现的工具在目录确认并逐项启用前不可使用。 必须提供 Idempotency-Key。同一幂等键对应不同语义输入时返回 409。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `server_id` | path | 是 | [Id](api-models.md#id) | Opaque server id. |
-| `Idempotency-Key` | header | 是 | string | Stable key for one logical action. Reuse on retry with identical semantic input. |
+| `server_id` | 路径 | 是 | [Id](api-models.md#id) | MCP 服务 ID；ID 为不透明标识，不用于推导路径。 |
+| `Idempotency-Key` | 请求头 | 是 | 字符串 | 标识一次逻辑动作的稳定键；语义输入不变时，重试须复用此键。 |
 
 **请求正文**：`application/json` → [McpConnectionCreate](api-models.md#mcpconnectioncreate)
 
@@ -3293,17 +3293,17 @@ Creates a managed connection resource before asynchronous discovery. stdio start
 
 ### `closeMcpConnection`
 
-`DELETE /api/v1/mcp-servers/{server_id}/connections` — Close a session-owned MCP connection
+`DELETE /api/v1/mcp-servers/{server_id}/connections` — 关闭会话持有的 MCP 连接
 
-If-Match refers to the connection selected by server_id and session_id. Closes its process/client context only; no global or other-session connection is closed. If-Match must match the resource version; expected_version in the body must agree unless this is an approval request_version check, which is independent. The version target is the resource named by this operation, not automatically the parent session.
+If-Match 检查由 server_id 和 session_id 选定的连接。只关闭该连接的进程/客户端上下文，不关闭全局连接或其他会话的连接。 If-Match 必须匹配本操作目标资源的版本，正文 expected_version 须与之一致；审批的 request_version 独立检查，不受此一致性要求约束。版本针对本操作指定的资源，不自动使用父会话版本。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `server_id` | path | 是 | [Id](api-models.md#id) | Opaque server id. |
-| `If-Match` | header | 是 | string | Strong resource ETag, for example "3". The target resource is documented on each operation. |
-| `session_id` | query | 是 | [Id](api-models.md#id) | Filter by session id. |
+| `server_id` | 路径 | 是 | [Id](api-models.md#id) | MCP 服务 ID；ID 为不透明标识，不用于推导路径。 |
+| `If-Match` | 请求头 | 是 | 字符串 | 资源的强 ETag，例如 "3"；具体版本目标见本操作说明。 |
+| `session_id` | 查询参数 | 是 | [Id](api-models.md#id) | 按会话 ID 筛选。 |
 
 **响应**
 
@@ -3324,19 +3324,19 @@ If-Match refers to the connection selected by server_id and session_id. Closes i
 
 ### `listMcpTools`
 
-`GET /api/v1/mcp-servers/{server_id}/tools` — List discovered MCP tools
+`GET /api/v1/mcp-servers/{server_id}/tools` — 列出已发现的 MCP 工具
 
-List discovered MCP tools.
+列出已发现的 MCP 工具。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `server_id` | path | 是 | [Id](api-models.md#id) | Opaque server id. |
-| `limit` | query | 否 | integer | Filter by limit. |
-| `cursor` | query | 否 | [Cursor](api-models.md#cursor) | Filter by cursor. |
-| `snapshot_cursor` | query | 否 | [Cursor](api-models.md#cursor) | Filter by snapshot cursor. |
-| `session_id` | query | 否 | [Id](api-models.md#id) | Filter by session id. |
+| `server_id` | 路径 | 是 | [Id](api-models.md#id) | MCP 服务 ID；ID 为不透明标识，不用于推导路径。 |
+| `limit` | 查询参数 | 否 | 整数 | 每页条数，默认 50，最大 200。 |
+| `cursor` | 查询参数 | 否 | [Cursor](api-models.md#cursor) | 继续读取下一页的游标。 |
+| `snapshot_cursor` | 查询参数 | 否 | [Cursor](api-models.md#cursor) | 绑定固定分页快照的游标。 |
+| `session_id` | 查询参数 | 否 | [Id](api-models.md#id) | 按会话 ID 筛选。 |
 
 **响应**
 
@@ -3355,16 +3355,16 @@ List discovered MCP tools.
 
 ### `patchMcpTool`
 
-`PATCH /api/v1/mcp-tools/{tool_id}` — Update tool enablement for an exact catalog version
+`PATCH /api/v1/mcp-tools/{tool_id}` — 更新指定目录版本的工具启用状态
 
-Enablement does not grant high-risk action permission. The exact catalog digest must be confirmed through its approval before first execution; changed schemas invalidate the prior catalog confirmation. If-Match must match the resource version; expected_version in the body must agree unless this is an approval request_version check, which is independent. The version target is the resource named by this operation, not automatically the parent session.
+启用工具不等于授予高危操作权限。首次执行前必须通过审批确认准确的目录摘要；工具 Schema 变化后，之前的目录确认失效。 If-Match 必须匹配本操作目标资源的版本，正文 expected_version 须与之一致；审批的 request_version 独立检查，不受此一致性要求约束。版本针对本操作指定的资源，不自动使用父会话版本。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `tool_id` | path | 是 | [Id](api-models.md#id) | Opaque tool id. |
-| `If-Match` | header | 是 | string | Strong resource ETag, for example "3". The target resource is documented on each operation. |
+| `tool_id` | 路径 | 是 | [Id](api-models.md#id) | 工具 ID；ID 为不透明标识，不用于推导路径。 |
+| `If-Match` | 请求头 | 是 | 字符串 | 资源的强 ETag，例如 "3"；具体版本目标见本操作说明。 |
 
 **请求正文**：`application/json` → [McpToolPatch](api-models.md#mcptoolpatch)
 
@@ -3393,16 +3393,16 @@ Enablement does not grant high-risk action permission. The exact catalog digest 
 
 ### `createMcpAuthorization`
 
-`POST /api/v1/mcp-servers/{server_id}/authorizations` — Start an outbound MCP OAuth transaction
+`POST /api/v1/mcp-servers/{server_id}/authorizations` — 开始外部 MCP OAuth 授权事务
 
-Uses the configured OAuth library for discovery and PKCE. Returns a local transaction and browser authorization URL when available. This is outbound provider authorization, not CoreService client login. Idempotency-Key is required. Same key and different semantic input returns 409.
+使用配置的 OAuth 库完成发现和 PKCE，返回本地授权事务及可用的浏览器授权地址。这是服务访问外部提供方的授权，不是 CoreService 客户端登录。 必须提供 Idempotency-Key。同一幂等键对应不同语义输入时返回 409。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `server_id` | path | 是 | [Id](api-models.md#id) | Opaque server id. |
-| `Idempotency-Key` | header | 是 | string | Stable key for one logical action. Reuse on retry with identical semantic input. |
+| `server_id` | 路径 | 是 | [Id](api-models.md#id) | MCP 服务 ID；ID 为不透明标识，不用于推导路径。 |
+| `Idempotency-Key` | 请求头 | 是 | 字符串 | 标识一次逻辑动作的稳定键；语义输入不变时，重试须复用此键。 |
 
 **请求正文**：`application/json` → [AuthorizationCreate](api-models.md#authorizationcreate)
 
@@ -3429,15 +3429,15 @@ Uses the configured OAuth library for discovery and PKCE. Returns a local transa
 
 ### `getAuthorization`
 
-`GET /api/v1/authorizations/{authorization_id}` — Read an outbound OAuth transaction
+`GET /api/v1/authorizations/{authorization_id}` — 读取外部 OAuth 授权事务
 
-Read an outbound OAuth transaction.
+读取外部 OAuth 授权事务。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `authorization_id` | path | 是 | [Id](api-models.md#id) | Opaque authorization id. |
+| `authorization_id` | 路径 | 是 | [Id](api-models.md#id) | 授权事务 ID；ID 为不透明标识，不用于推导路径。 |
 
 **响应**
 
@@ -3456,19 +3456,19 @@ Read an outbound OAuth transaction.
 
 ### `completeAuthorizationCallback`
 
-`GET /api/v1/authorizations/{authorization_id}/callback` — Complete a validated outbound OAuth callback
+`GET /api/v1/authorizations/{authorization_id}/callback` — 完成已校验的外部 OAuth 回调
 
-Protocol callback exception to read-only GET semantics. Requires the exact single-use state and matching pending transaction; exactly one of code or error is required. Exchanges tokens server-side, never returns them or follows an arbitrary redirect. It is not a general client authentication endpoint.
+这是 GET 只读语义的协议回调例外。必须匹配准确的单次 state 和待完成事务，code 与 error 必须且只能提供一个。令牌交换在服务端完成，不返回令牌，也不跟随任意重定向；此接口不用于通用客户端认证。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `authorization_id` | path | 是 | [Id](api-models.md#id) | Opaque authorization id. |
-| `state` | query | 是 | string | Filter by state. |
-| `code` | query | 否 | string | Filter by code. |
-| `error` | query | 否 | string | Filter by error. |
-| `error_description` | query | 否 | string | Filter by error description. |
+| `authorization_id` | 路径 | 是 | [Id](api-models.md#id) | 授权事务 ID；ID 为不透明标识，不用于推导路径。 |
+| `state` | 查询参数 | 是 | 字符串 | OAuth 单次授权事务的 state。 |
+| `code` | 查询参数 | 否 | 字符串 | OAuth 授权码，与 error 二选一。 |
+| `error` | 查询参数 | 否 | 字符串 | OAuth 提供方返回的错误码，与 code 二选一。 |
+| `error_description` | 查询参数 | 否 | 字符串 | OAuth 提供方返回的错误说明。 |
 
 **响应**
 
@@ -3487,7 +3487,7 @@ Protocol callback exception to read-only GET semantics. Requires the exact singl
 
 ## 工作流
 
-| Method | Path | operationId |
+| 方法 | 路径 | 操作标识 |
 |---|---|---|
 | `GET` | `/workflows` | [listWorkflows](#listworkflows) |
 | `POST` | `/workflows` | [createWorkflow](#createworkflow) |
@@ -3503,18 +3503,18 @@ Protocol callback exception to read-only GET semantics. Requires the exact singl
 
 ### `listWorkflows`
 
-`GET /api/v1/workflows` — List workflows
+`GET /api/v1/workflows` — 列出工作流
 
-List workflows.
+列出工作流。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `limit` | query | 否 | integer | Filter by limit. |
-| `cursor` | query | 否 | [Cursor](api-models.md#cursor) | Filter by cursor. |
-| `snapshot_cursor` | query | 否 | [Cursor](api-models.md#cursor) | Filter by snapshot cursor. |
-| `workspace_id` | query | 否 | [Id](api-models.md#id) | Filter by workspace id. |
+| `limit` | 查询参数 | 否 | 整数 | 每页条数，默认 50，最大 200。 |
+| `cursor` | 查询参数 | 否 | [Cursor](api-models.md#cursor) | 继续读取下一页的游标。 |
+| `snapshot_cursor` | 查询参数 | 否 | [Cursor](api-models.md#cursor) | 绑定固定分页快照的游标。 |
+| `workspace_id` | 查询参数 | 否 | [Id](api-models.md#id) | 按工作区 ID 筛选。 |
 
 **响应**
 
@@ -3533,15 +3533,15 @@ List workflows.
 
 ### `createWorkflow`
 
-`POST /api/v1/workflows` — Create Workflow
+`POST /api/v1/workflows` — 创建工作流
 
-Creating or enabling external endpoints authorizes only their declared target and purpose; missing prerequisites are reported. Only writable source layers can be changed. Source fields are canonical API fields, not raw vendor constructor arguments. Idempotency-Key is required. Same key and different semantic input returns 409.
+创建或启用外部端点只授权其声明的目标和用途，缺少前置条件时会报告诊断。只能修改可写来源层；来源字段采用规范化 API 字段，不直接接收厂商构造函数参数。 必须提供 Idempotency-Key。同一幂等键对应不同语义输入时返回 409。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `Idempotency-Key` | header | 是 | string | Stable key for one logical action. Reuse on retry with identical semantic input. |
+| `Idempotency-Key` | 请求头 | 是 | 字符串 | 标识一次逻辑动作的稳定键；语义输入不变时，重试须复用此键。 |
 
 **请求正文**：`application/json` → [WorkflowCreate](api-models.md#workflowcreate)
 
@@ -3568,15 +3568,15 @@ Creating or enabling external endpoints authorizes only their declared target an
 
 ### `getWorkflow`
 
-`GET /api/v1/workflows/{workflow_id}` — Read Workflow
+`GET /api/v1/workflows/{workflow_id}` — 读取工作流
 
-Read Workflow.
+读取工作流。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `workflow_id` | path | 是 | [Id](api-models.md#id) | Opaque workflow id. |
+| `workflow_id` | 路径 | 是 | [Id](api-models.md#id) | 工作流 ID；ID 为不透明标识，不用于推导路径。 |
 
 **响应**
 
@@ -3595,16 +3595,16 @@ Read Workflow.
 
 ### `patchWorkflow`
 
-`PATCH /api/v1/workflows/{workflow_id}` — Update Workflow
+`PATCH /api/v1/workflows/{workflow_id}` — 更新工作流
 
-Omitted fields are unchanged. A supplied definition replaces that stored definition; lists replace rather than append. Active runs keep their configuration snapshot except immediate revocation and tool disable checks. If-Match must match the resource version; expected_version in the body must agree unless this is an approval request_version check, which is independent. The version target is the resource named by this operation, not automatically the parent session.
+省略字段保持不变。提供 definition 时替换该来源的整份定义，列表整体替换而非追加。活动运行保留接受时的配置快照，但仍立即检查授权撤销和工具禁用。 If-Match 必须匹配本操作目标资源的版本，正文 expected_version 须与之一致；审批的 request_version 独立检查，不受此一致性要求约束。版本针对本操作指定的资源，不自动使用父会话版本。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `workflow_id` | path | 是 | [Id](api-models.md#id) | Opaque workflow id. |
-| `If-Match` | header | 是 | string | Strong resource ETag, for example "3". The target resource is documented on each operation. |
+| `workflow_id` | 路径 | 是 | [Id](api-models.md#id) | 工作流 ID；ID 为不透明标识，不用于推导路径。 |
+| `If-Match` | 请求头 | 是 | 字符串 | 资源的强 ETag，例如 "3"；具体版本目标见本操作说明。 |
 
 **请求正文**：`application/json` → [WorkflowPatch](api-models.md#workflowpatch)
 
@@ -3633,16 +3633,16 @@ Omitted fields are unchanged. A supplied definition replaces that stored definit
 
 ### `deleteWorkflow`
 
-`DELETE /api/v1/workflows/{workflow_id}` — Remove Workflow
+`DELETE /api/v1/workflows/{workflow_id}` — 删除工作流
 
-Removes only the writable source definition. Referenced or built-in resources return a dependency or permission error; audit and immutable referenced versions remain. If-Match must match the resource version; expected_version in the body must agree unless this is an approval request_version check, which is independent. The version target is the resource named by this operation, not automatically the parent session.
+仅删除可写来源中的定义。资源仍被引用或属于内置资源时，返回依赖或权限错误；审计记录及仍被引用的不可变版本继续保留。 If-Match 必须匹配本操作目标资源的版本，正文 expected_version 须与之一致；审批的 request_version 独立检查，不受此一致性要求约束。版本针对本操作指定的资源，不自动使用父会话版本。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `workflow_id` | path | 是 | [Id](api-models.md#id) | Opaque workflow id. |
-| `If-Match` | header | 是 | string | Strong resource ETag, for example "3". The target resource is documented on each operation. |
+| `workflow_id` | 路径 | 是 | [Id](api-models.md#id) | 工作流 ID；ID 为不透明标识，不用于推导路径。 |
+| `If-Match` | 请求头 | 是 | 字符串 | 资源的强 ETag，例如 "3"；具体版本目标见本操作说明。 |
 
 **响应**
 
@@ -3663,18 +3663,18 @@ Removes only the writable source definition. Referenced or built-in resources re
 
 ### `listWorkflowVersions`
 
-`GET /api/v1/workflows/{workflow_id}/versions` — List immutable workflow versions
+`GET /api/v1/workflows/{workflow_id}/versions` — 列出不可变工作流版本
 
-List immutable workflow versions.
+列出不可变工作流版本。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `workflow_id` | path | 是 | [Id](api-models.md#id) | Opaque workflow id. |
-| `limit` | query | 否 | integer | Filter by limit. |
-| `cursor` | query | 否 | [Cursor](api-models.md#cursor) | Filter by cursor. |
-| `snapshot_cursor` | query | 否 | [Cursor](api-models.md#cursor) | Filter by snapshot cursor. |
+| `workflow_id` | 路径 | 是 | [Id](api-models.md#id) | 工作流 ID；ID 为不透明标识，不用于推导路径。 |
+| `limit` | 查询参数 | 否 | 整数 | 每页条数，默认 50，最大 200。 |
+| `cursor` | 查询参数 | 否 | [Cursor](api-models.md#cursor) | 继续读取下一页的游标。 |
+| `snapshot_cursor` | 查询参数 | 否 | [Cursor](api-models.md#cursor) | 绑定固定分页快照的游标。 |
 
 **响应**
 
@@ -3693,16 +3693,16 @@ List immutable workflow versions.
 
 ### `getWorkflowVersion`
 
-`GET /api/v1/workflows/{workflow_id}/versions/{version_id}` — Read an immutable workflow version
+`GET /api/v1/workflows/{workflow_id}/versions/{version_id}` — 读取不可变工作流版本
 
-Read an immutable workflow version.
+读取不可变工作流版本。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `workflow_id` | path | 是 | [Id](api-models.md#id) | Opaque workflow id. |
-| `version_id` | path | 是 | [Id](api-models.md#id) | Opaque version id. |
+| `workflow_id` | 路径 | 是 | [Id](api-models.md#id) | 工作流 ID；ID 为不透明标识，不用于推导路径。 |
+| `version_id` | 路径 | 是 | [Id](api-models.md#id) | 版本 ID；ID 为不透明标识，不用于推导路径。 |
 
 **响应**
 
@@ -3721,17 +3721,17 @@ Read an immutable workflow version.
 
 ### `createWorkflowVersion`
 
-`POST /api/v1/workflows/{workflow_id}/versions` — Validate and save a new workflow version
+`POST /api/v1/workflows/{workflow_id}/versions` — 校验并保存新的工作流版本
 
-Validate and save a new workflow version. If-Match must match the resource version; expected_version in the body must agree unless this is an approval request_version check, which is independent. The version target is the resource named by this operation, not automatically the parent session. Idempotency-Key is required. Same key and different semantic input returns 409.
+校验并保存新的工作流版本。 If-Match 必须匹配本操作目标资源的版本，正文 expected_version 须与之一致；审批的 request_version 独立检查，不受此一致性要求约束。版本针对本操作指定的资源，不自动使用父会话版本。 必须提供 Idempotency-Key。同一幂等键对应不同语义输入时返回 409。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `workflow_id` | path | 是 | [Id](api-models.md#id) | Opaque workflow id. |
-| `If-Match` | header | 是 | string | Strong resource ETag, for example "3". The target resource is documented on each operation. |
-| `Idempotency-Key` | header | 是 | string | Stable key for one logical action. Reuse on retry with identical semantic input. |
+| `workflow_id` | 路径 | 是 | [Id](api-models.md#id) | 工作流 ID；ID 为不透明标识，不用于推导路径。 |
+| `If-Match` | 请求头 | 是 | 字符串 | 资源的强 ETag，例如 "3"；具体版本目标见本操作说明。 |
+| `Idempotency-Key` | 请求头 | 是 | 字符串 | 标识一次逻辑动作的稳定键；语义输入不变时，重试须复用此键。 |
 
 **请求正文**：`application/json` → [WorkflowVersionCreate](api-models.md#workflowversioncreate)
 
@@ -3760,9 +3760,9 @@ Validate and save a new workflow version. If-Match must match the resource versi
 
 ### `validateWorkflow`
 
-`POST /api/v1/workflow-validations` — Validate a workflow source
+`POST /api/v1/workflow-validations` — 校验工作流源定义
 
-Valid input returns a validation result. Invalid definitions return 422 with diagnostics. V1 types are agent, branch, approval, mcp_tool and subgraph. type=code always returns node_type_not_supported; YAML is never treated as executable host code.
+输入有效时返回校验结果；定义无效时返回 422 和诊断。V1 节点类型为 agent、branch、approval、mcp_tool、subgraph；type=code 始终返回 node_type_not_supported，绝不将 YAML 作为本机可执行代码。
 
 **请求正文**：`application/json` → [WorkflowValidation](api-models.md#workflowvalidation)
 
@@ -3789,15 +3789,15 @@ Valid input returns a validation result. Invalid definitions return 422 with dia
 
 ### `convertWorkflow`
 
-`POST /api/v1/workflow-conversions` — Convert a conversation YAML or graph into a draft
+`POST /api/v1/workflow-conversions` — 将会话、YAML 或图转换为草案
 
-YAML/graph format conversion returns 200. Conversation inference may return 202 with a persistent job and must not save or run the draft automatically. Idempotency-Key is required. Same key and different semantic input returns 409.
+YAML/图格式互转返回 200；从会话推断工作流可能返回 202 和持久作业，不会自动保存或运行草案。 必须提供 Idempotency-Key。同一幂等键对应不同语义输入时返回 409。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `Idempotency-Key` | header | 是 | string | Stable key for one logical action. Reuse on retry with identical semantic input. |
+| `Idempotency-Key` | 请求头 | 是 | 字符串 | 标识一次逻辑动作的稳定键；语义输入不变时，重试须复用此键。 |
 
 **请求正文**：`application/json` → [WorkflowConversion](api-models.md#workflowconversion)
 
@@ -3825,16 +3825,16 @@ YAML/graph format conversion returns 200. Conversation inference may return 202 
 
 ### `runWorkflow`
 
-`POST /api/v1/workflows/{workflow_id}/runs` — Run an exact workflow version
+`POST /api/v1/workflows/{workflow_id}/runs` — 运行指定的工作流版本
 
-Run an exact workflow version. Idempotency-Key is required. Same key and different semantic input returns 409.
+运行指定的工作流版本。 必须提供 Idempotency-Key。同一幂等键对应不同语义输入时返回 409。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `workflow_id` | path | 是 | [Id](api-models.md#id) | Opaque workflow id. |
-| `Idempotency-Key` | header | 是 | string | Stable key for one logical action. Reuse on retry with identical semantic input. |
+| `workflow_id` | 路径 | 是 | [Id](api-models.md#id) | 工作流 ID；ID 为不透明标识，不用于推导路径。 |
+| `Idempotency-Key` | 请求头 | 是 | 字符串 | 标识一次逻辑动作的稳定键；语义输入不变时，重试须复用此键。 |
 
 **请求正文**：`application/json` → [WorkflowRunCreate](api-models.md#workflowruncreate)
 
@@ -3861,7 +3861,7 @@ Run an exact workflow version. Idempotency-Key is required. Same key and differe
 
 ## 记忆
 
-| Method | Path | operationId |
+| 方法 | 路径 | 操作标识 |
 |---|---|---|
 | `GET` | `/memories` | [listMemories](#listmemories) |
 | `POST` | `/memories` | [createMemory](#creatememory) |
@@ -3873,18 +3873,18 @@ Run an exact workflow version. Idempotency-Key is required. Same key and differe
 
 ### `listMemories`
 
-`GET /api/v1/memories` — List memories
+`GET /api/v1/memories` — 列出记忆
 
-List user memories when workspace_id is omitted; when provided, list only that workspace. User and workspace memory retrieval for context is handled separately.
+省略 workspace_id 时列出用户级记忆；提供时只列出该工作区记忆。上下文中的用户/工作区联合检索另行处理。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `limit` | query | 否 | integer | Filter by limit. |
-| `cursor` | query | 否 | [Cursor](api-models.md#cursor) | Filter by cursor. |
-| `snapshot_cursor` | query | 否 | [Cursor](api-models.md#cursor) | Filter by snapshot cursor. |
-| `workspace_id` | query | 否 | [Id](api-models.md#id) | Filter by workspace id. |
+| `limit` | 查询参数 | 否 | 整数 | 每页条数，默认 50，最大 200。 |
+| `cursor` | 查询参数 | 否 | [Cursor](api-models.md#cursor) | 继续读取下一页的游标。 |
+| `snapshot_cursor` | 查询参数 | 否 | [Cursor](api-models.md#cursor) | 绑定固定分页快照的游标。 |
+| `workspace_id` | 查询参数 | 否 | [Id](api-models.md#id) | 按工作区 ID 筛选。 |
 
 **响应**
 
@@ -3903,15 +3903,15 @@ List user memories when workspace_id is omitted; when provided, list only that w
 
 ### `createMemory`
 
-`POST /api/v1/memories` — Create Memory
+`POST /api/v1/memories` — 创建记忆
 
-Creating or enabling external endpoints authorizes only their declared target and purpose; missing prerequisites are reported. Only writable source layers can be changed. Source fields are canonical API fields, not raw vendor constructor arguments. Idempotency-Key is required. Same key and different semantic input returns 409.
+创建或启用外部端点只授权其声明的目标和用途，缺少前置条件时会报告诊断。只能修改可写来源层；来源字段采用规范化 API 字段，不直接接收厂商构造函数参数。 必须提供 Idempotency-Key。同一幂等键对应不同语义输入时返回 409。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `Idempotency-Key` | header | 是 | string | Stable key for one logical action. Reuse on retry with identical semantic input. |
+| `Idempotency-Key` | 请求头 | 是 | 字符串 | 标识一次逻辑动作的稳定键；语义输入不变时，重试须复用此键。 |
 
 **请求正文**：`application/json` → [MemoryCreate](api-models.md#memorycreate)
 
@@ -3938,15 +3938,15 @@ Creating or enabling external endpoints authorizes only their declared target an
 
 ### `getMemory`
 
-`GET /api/v1/memories/{memory_id}` — Read Memory
+`GET /api/v1/memories/{memory_id}` — 读取记忆
 
-Read Memory.
+读取记忆。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `memory_id` | path | 是 | [Id](api-models.md#id) | Opaque memory id. |
+| `memory_id` | 路径 | 是 | [Id](api-models.md#id) | 记忆 ID；ID 为不透明标识，不用于推导路径。 |
 
 **响应**
 
@@ -3965,16 +3965,16 @@ Read Memory.
 
 ### `patchMemory`
 
-`PATCH /api/v1/memories/{memory_id}` — Update Memory
+`PATCH /api/v1/memories/{memory_id}` — 更新记忆
 
-Omitted fields are unchanged. A supplied definition replaces that stored definition; lists replace rather than append. Active runs keep their configuration snapshot except immediate revocation and tool disable checks. If-Match must match the resource version; expected_version in the body must agree unless this is an approval request_version check, which is independent. The version target is the resource named by this operation, not automatically the parent session.
+省略字段保持不变。提供 definition 时替换该来源的整份定义，列表整体替换而非追加。活动运行保留接受时的配置快照，但仍立即检查授权撤销和工具禁用。 If-Match 必须匹配本操作目标资源的版本，正文 expected_version 须与之一致；审批的 request_version 独立检查，不受此一致性要求约束。版本针对本操作指定的资源，不自动使用父会话版本。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `memory_id` | path | 是 | [Id](api-models.md#id) | Opaque memory id. |
-| `If-Match` | header | 是 | string | Strong resource ETag, for example "3". The target resource is documented on each operation. |
+| `memory_id` | 路径 | 是 | [Id](api-models.md#id) | 记忆 ID；ID 为不透明标识，不用于推导路径。 |
+| `If-Match` | 请求头 | 是 | 字符串 | 资源的强 ETag，例如 "3"；具体版本目标见本操作说明。 |
 
 **请求正文**：`application/json` → [MemoryPatch](api-models.md#memorypatch)
 
@@ -4003,16 +4003,16 @@ Omitted fields are unchanged. A supplied definition replaces that stored definit
 
 ### `deleteMemory`
 
-`DELETE /api/v1/memories/{memory_id}` — Remove Memory
+`DELETE /api/v1/memories/{memory_id}` — 删除记忆
 
-Memory deletion persists a suppression for old extraction sources before removing the Store value and search projection. If-Match must match the resource version; expected_version in the body must agree unless this is an approval request_version check, which is independent. The version target is the resource named by this operation, not automatically the parent session.
+删除记忆前，先持久记录对旧提取来源的抑制信息，再移除 Store 值和搜索投影。 If-Match 必须匹配本操作目标资源的版本，正文 expected_version 须与之一致；审批的 request_version 独立检查，不受此一致性要求约束。版本针对本操作指定的资源，不自动使用父会话版本。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `memory_id` | path | 是 | [Id](api-models.md#id) | Opaque memory id. |
-| `If-Match` | header | 是 | string | Strong resource ETag, for example "3". The target resource is documented on each operation. |
+| `memory_id` | 路径 | 是 | [Id](api-models.md#id) | 记忆 ID；ID 为不透明标识，不用于推导路径。 |
+| `If-Match` | 请求头 | 是 | 字符串 | 资源的强 ETag，例如 "3"；具体版本目标见本操作说明。 |
 
 **响应**
 
@@ -4033,9 +4033,9 @@ Memory deletion persists a suppression for old extraction sources before removin
 
 ### `searchMemories`
 
-`POST /api/v1/memory-search` — Search keyword or semantic memory
+`POST /api/v1/memory-search` — 执行记忆关键词或语义搜索
 
-auto uses semantic search only when configured, otherwise keyword search. Explicit semantic without embeddings returns dependency_unavailable. Results are reread from Store and checked against current deletion suppressions. Workspace scope requires workspace_id.
+auto 仅在已配置时使用语义搜索，否则采用关键词搜索。显式请求 semantic 但未配置 embedding 时返回 dependency_unavailable。结果会从 Store 重读并检查当前删除抑制；工作区范围必须提供 workspace_id。
 
 **请求正文**：`application/json` → [MemorySearch](api-models.md#memorysearch)
 
@@ -4062,19 +4062,19 @@ auto uses semantic search only when configured, otherwise keyword search. Explic
 
 ### `listMemoryJobs`
 
-`GET /api/v1/memory-extraction-jobs` — List asynchronous memory extraction jobs
+`GET /api/v1/memory-extraction-jobs` — 列出异步记忆提取作业
 
-List asynchronous memory extraction jobs.
+列出异步记忆提取作业。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `limit` | query | 否 | integer | Filter by limit. |
-| `cursor` | query | 否 | [Cursor](api-models.md#cursor) | Filter by cursor. |
-| `snapshot_cursor` | query | 否 | [Cursor](api-models.md#cursor) | Filter by snapshot cursor. |
-| `session_id` | query | 否 | [Id](api-models.md#id) | Filter by session id. |
-| `status` | query | 否 | [JobStatus](api-models.md#jobstatus) | Filter by status. |
+| `limit` | 查询参数 | 否 | 整数 | 每页条数，默认 50，最大 200。 |
+| `cursor` | 查询参数 | 否 | [Cursor](api-models.md#cursor) | 继续读取下一页的游标。 |
+| `snapshot_cursor` | 查询参数 | 否 | [Cursor](api-models.md#cursor) | 绑定固定分页快照的游标。 |
+| `session_id` | 查询参数 | 否 | [Id](api-models.md#id) | 按会话 ID 筛选。 |
+| `status` | 查询参数 | 否 | [JobStatus](api-models.md#jobstatus) | 按状态筛选。 |
 
 **响应**
 
@@ -4093,7 +4093,7 @@ List asynchronous memory extraction jobs.
 
 ## 凭据
 
-| Method | Path | operationId |
+| 方法 | 路径 | 操作标识 |
 |---|---|---|
 | `POST` | `/credentials` | [createCredential](#createcredential) |
 | `GET` | `/credentials/{credential_id}` | [getCredential](#getcredential) |
@@ -4101,15 +4101,15 @@ List asynchronous memory extraction jobs.
 
 ### `createCredential`
 
-`POST /api/v1/credentials` — Store an encrypted secret or environment reference
+`POST /api/v1/credentials` — 保存加密秘密值或环境变量引用
 
-system_keyring uses an OS-held master key and encrypted database values. env stores only the variable name. No application master password or plaintext fallback exists; sensitive input is never emitted in logs, events or responses. Idempotency-Key is required. Same key and different semantic input returns 409.
+system_keyring 使用系统保存的主密钥，并在数据库中保存密文；env 只保存环境变量名称。不提供应用主口令或明文回退，敏感输入不会出现在日志、事件或响应中。 必须提供 Idempotency-Key。同一幂等键对应不同语义输入时返回 409。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `Idempotency-Key` | header | 是 | string | Stable key for one logical action. Reuse on retry with identical semantic input. |
+| `Idempotency-Key` | 请求头 | 是 | 字符串 | 标识一次逻辑动作的稳定键；语义输入不变时，重试须复用此键。 |
 
 **请求正文**：`application/json` → [CredentialCreate](api-models.md#credentialcreate)
 
@@ -4136,15 +4136,15 @@ system_keyring uses an OS-held master key and encrypted database values. env sto
 
 ### `getCredential`
 
-`GET /api/v1/credentials/{credential_id}` — Read credential availability without its value
+`GET /api/v1/credentials/{credential_id}` — 读取凭据可用性，不返回秘密值
 
-Read credential availability without its value.
+读取凭据可用性，不返回秘密值。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `credential_id` | path | 是 | [Id](api-models.md#id) | Opaque credential id. |
+| `credential_id` | 路径 | 是 | [Id](api-models.md#id) | 凭据 ID；ID 为不透明标识，不用于推导路径。 |
 
 **响应**
 
@@ -4163,16 +4163,16 @@ Read credential availability without its value.
 
 ### `deleteCredential`
 
-`DELETE /api/v1/credentials/{credential_id}` — Revoke a credential reference
+`DELETE /api/v1/credentials/{credential_id}` — 撤销凭据引用
 
-Revokes the selected credential. Removing env references does not alter the host environment. No secret value is returned. If-Match must match the resource version; expected_version in the body must agree unless this is an approval request_version check, which is independent. The version target is the resource named by this operation, not automatically the parent session.
+撤销所选凭据引用。移除 env 引用不会修改宿主环境变量，也不返回秘密值。 If-Match 必须匹配本操作目标资源的版本，正文 expected_version 须与之一致；审批的 request_version 独立检查，不受此一致性要求约束。版本针对本操作指定的资源，不自动使用父会话版本。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `credential_id` | path | 是 | [Id](api-models.md#id) | Opaque credential id. |
-| `If-Match` | header | 是 | string | Strong resource ETag, for example "3". The target resource is documented on each operation. |
+| `credential_id` | 路径 | 是 | [Id](api-models.md#id) | 凭据 ID；ID 为不透明标识，不用于推导路径。 |
+| `If-Match` | 请求头 | 是 | 字符串 | 资源的强 ETag，例如 "3"；具体版本目标见本操作说明。 |
 
 **响应**
 
@@ -4193,7 +4193,7 @@ Revokes the selected credential. Removing env references does not alter the host
 
 ## Plugin 与安装
 
-| Method | Path | operationId |
+| 方法 | 路径 | 操作标识 |
 |---|---|---|
 | `GET` | `/plugins` | [listPlugins](#listplugins) |
 | `GET` | `/plugins/{plugin_id}` | [getPlugin](#getplugin) |
@@ -4205,18 +4205,18 @@ Revokes the selected credential. Removing env references does not alter the host
 
 ### `listPlugins`
 
-`GET /api/v1/plugins` — List installed plugins
+`GET /api/v1/plugins` — 列出已安装插件
 
-List installed plugins.
+列出已安装插件。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `limit` | query | 否 | integer | Filter by limit. |
-| `cursor` | query | 否 | [Cursor](api-models.md#cursor) | Filter by cursor. |
-| `snapshot_cursor` | query | 否 | [Cursor](api-models.md#cursor) | Filter by snapshot cursor. |
-| `workspace_id` | query | 否 | [Id](api-models.md#id) | Filter by workspace id. |
+| `limit` | 查询参数 | 否 | 整数 | 每页条数，默认 50，最大 200。 |
+| `cursor` | 查询参数 | 否 | [Cursor](api-models.md#cursor) | 继续读取下一页的游标。 |
+| `snapshot_cursor` | 查询参数 | 否 | [Cursor](api-models.md#cursor) | 绑定固定分页快照的游标。 |
+| `workspace_id` | 查询参数 | 否 | [Id](api-models.md#id) | 按工作区 ID 筛选。 |
 
 **响应**
 
@@ -4235,15 +4235,15 @@ List installed plugins.
 
 ### `getPlugin`
 
-`GET /api/v1/plugins/{plugin_id}` — Read an installed plugin
+`GET /api/v1/plugins/{plugin_id}` — 读取已安装插件
 
-Read an installed plugin.
+读取已安装插件。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `plugin_id` | path | 是 | [Id](api-models.md#id) | Opaque plugin id. |
+| `plugin_id` | 路径 | 是 | [Id](api-models.md#id) | 插件 ID；ID 为不透明标识，不用于推导路径。 |
 
 **响应**
 
@@ -4262,16 +4262,16 @@ Read an installed plugin.
 
 ### `patchPlugin`
 
-`PATCH /api/v1/plugins/{plugin_id}` — Enable or disable an installed plugin
+`PATCH /api/v1/plugins/{plugin_id}` — 启用或禁用已安装插件
 
-Enable or disable an installed plugin. If-Match must match the resource version; expected_version in the body must agree unless this is an approval request_version check, which is independent. The version target is the resource named by this operation, not automatically the parent session.
+启用或禁用已安装插件。 If-Match 必须匹配本操作目标资源的版本，正文 expected_version 须与之一致；审批的 request_version 独立检查，不受此一致性要求约束。版本针对本操作指定的资源，不自动使用父会话版本。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `plugin_id` | path | 是 | [Id](api-models.md#id) | Opaque plugin id. |
-| `If-Match` | header | 是 | string | Strong resource ETag, for example "3". The target resource is documented on each operation. |
+| `plugin_id` | 路径 | 是 | [Id](api-models.md#id) | 插件 ID；ID 为不透明标识，不用于推导路径。 |
+| `If-Match` | 请求头 | 是 | 字符串 | 资源的强 ETag，例如 "3"；具体版本目标见本操作说明。 |
 
 **请求正文**：`application/json` → [PluginPatch](api-models.md#pluginpatch)
 
@@ -4300,16 +4300,16 @@ Enable or disable an installed plugin. If-Match must match the resource version;
 
 ### `deletePlugin`
 
-`DELETE /api/v1/plugins/{plugin_id}` — Deactivate and remove an unreferenced plugin
+`DELETE /api/v1/plugins/{plugin_id}` — 停用并移除未被引用的插件
 
-Requires no active dependent execution or reverse dependency. Removes the installation and schedules safe unreferenced artifact cleanup; shared environments are not blindly deleted. If-Match must match the resource version; expected_version in the body must agree unless this is an approval request_version check, which is independent. The version target is the resource named by this operation, not automatically the parent session.
+要求不存在活动的依赖执行或反向依赖。移除安装并安排清理不再被引用的产物，不直接删除共享环境。 If-Match 必须匹配本操作目标资源的版本，正文 expected_version 须与之一致；审批的 request_version 独立检查，不受此一致性要求约束。版本针对本操作指定的资源，不自动使用父会话版本。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `plugin_id` | path | 是 | [Id](api-models.md#id) | Opaque plugin id. |
-| `If-Match` | header | 是 | string | Strong resource ETag, for example "3". The target resource is documented on each operation. |
+| `plugin_id` | 路径 | 是 | [Id](api-models.md#id) | 插件 ID；ID 为不透明标识，不用于推导路径。 |
+| `If-Match` | 请求头 | 是 | 字符串 | 资源的强 ETag，例如 "3"；具体版本目标见本操作说明。 |
 
 **响应**
 
@@ -4330,15 +4330,15 @@ Requires no active dependent execution or reverse dependency. Removes the instal
 
 ### `planPluginImport`
 
-`POST /api/v1/plugins/import-plans` — Prepare a plugin installation plan
+`POST /api/v1/plugins/import-plans` — 准备插件安装计划
 
-Prepare a plugin installation plan. Idempotency-Key is required. Same key and different semantic input returns 409.
+准备插件安装计划。 必须提供 Idempotency-Key。同一幂等键对应不同语义输入时返回 409。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `Idempotency-Key` | header | 是 | string | Stable key for one logical action. Reuse on retry with identical semantic input. |
+| `Idempotency-Key` | 请求头 | 是 | 字符串 | 标识一次逻辑动作的稳定键；语义输入不变时，重试须复用此键。 |
 
 **请求正文**：`application/json` → [ImportPlanCreate](api-models.md#importplancreate)
 
@@ -4365,15 +4365,15 @@ Prepare a plugin installation plan. Idempotency-Key is required. Same key and di
 
 ### `getInstallationPlan`
 
-`GET /api/v1/installation-plans/{plan_id}` — Read an installation plan
+`GET /api/v1/installation-plans/{plan_id}` — 读取安装计划
 
-Read an installation plan.
+读取安装计划。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `plan_id` | path | 是 | [Id](api-models.md#id) | Opaque plan id. |
+| `plan_id` | 路径 | 是 | [Id](api-models.md#id) | 计划 ID；ID 为不透明标识，不用于推导路径。 |
 
 **响应**
 
@@ -4392,17 +4392,17 @@ Read an installation plan.
 
 ### `executeInstallationPlan`
 
-`POST /api/v1/installation-plans/{plan_id}/execute` — Execute a confirmed installation plan
+`POST /api/v1/installation-plans/{plan_id}/execute` — 执行已确认的安装计划
 
-Requires an unexpired digest and all required plan approvals. Installs in an isolated environment or image, never in CoreService. Failed installation does not activate partial components. V1 workflows containing code nodes are rejected. If-Match must match the resource version; expected_version in the body must agree unless this is an approval request_version check, which is independent. The version target is the resource named by this operation, not automatically the parent session. Idempotency-Key is required. Same key and different semantic input returns 409.
+要求计划摘要尚未过期且所需审批均已通过。依赖安装到独立环境或镜像，不安装到 CoreService 环境。安装失败不会激活部分组件；拒绝包含 code 节点的 V1 工作流。 If-Match 必须匹配本操作目标资源的版本，正文 expected_version 须与之一致；审批的 request_version 独立检查，不受此一致性要求约束。版本针对本操作指定的资源，不自动使用父会话版本。 必须提供 Idempotency-Key。同一幂等键对应不同语义输入时返回 409。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `plan_id` | path | 是 | [Id](api-models.md#id) | Opaque plan id. |
-| `If-Match` | header | 是 | string | Strong resource ETag, for example "3". The target resource is documented on each operation. |
-| `Idempotency-Key` | header | 是 | string | Stable key for one logical action. Reuse on retry with identical semantic input. |
+| `plan_id` | 路径 | 是 | [Id](api-models.md#id) | 计划 ID；ID 为不透明标识，不用于推导路径。 |
+| `If-Match` | 请求头 | 是 | 字符串 | 资源的强 ETag，例如 "3"；具体版本目标见本操作说明。 |
+| `Idempotency-Key` | 请求头 | 是 | 字符串 | 标识一次逻辑动作的稳定键；语义输入不变时，重试须复用此键。 |
 
 **请求正文**：`application/json` → [InstallationExecute](api-models.md#installationexecute)
 
@@ -4431,7 +4431,7 @@ Requires an unexpired digest and all required plan approvals. Installs in an iso
 
 ## 工作流调试
 
-| Method | Path | operationId |
+| 方法 | 路径 | 操作标识 |
 |---|---|---|
 | `GET` | `/runs/{run_id}/debug/state` | [getDebugState](#getdebugstate) |
 | `GET` | `/runs/{run_id}/debug/breakpoints` | [getBreakpoints](#getbreakpoints) |
@@ -4441,17 +4441,17 @@ Requires an unexpired digest and all required plan approvals. Installs in an iso
 
 ### `getDebugState`
 
-`GET /api/v1/runs/{run_id}/debug/state` — Inspect public workflow state
+`GET /api/v1/runs/{run_id}/debug/state` — 检查可公开的工作流状态
 
-Inspect public workflow state.
+检查可公开的工作流状态。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `run_id` | path | 是 | [Id](api-models.md#id) | Opaque run id. |
-| `graph_path` | query | 否 | array<string> | Filter by graph path. |
-| `checkpoint_id` | query | 否 | [Id](api-models.md#id) | Filter by checkpoint id. |
+| `run_id` | 路径 | 是 | [Id](api-models.md#id) | 运行 ID；ID 为不透明标识，不用于推导路径。 |
+| `graph_path` | 查询参数 | 否 | array<string> | 按图路径选择状态范围。 |
+| `checkpoint_id` | 查询参数 | 否 | [Id](api-models.md#id) | 选择保留的检查点 ID。 |
 
 **响应**
 
@@ -4470,15 +4470,15 @@ Inspect public workflow state.
 
 ### `getBreakpoints`
 
-`GET /api/v1/runs/{run_id}/debug/breakpoints` — Read workflow breakpoints
+`GET /api/v1/runs/{run_id}/debug/breakpoints` — 读取工作流断点
 
-Read workflow breakpoints.
+读取工作流断点。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `run_id` | path | 是 | [Id](api-models.md#id) | Opaque run id. |
+| `run_id` | 路径 | 是 | [Id](api-models.md#id) | 运行 ID；ID 为不透明标识，不用于推导路径。 |
 
 **响应**
 
@@ -4497,16 +4497,16 @@ Read workflow breakpoints.
 
 ### `setBreakpoints`
 
-`PUT /api/v1/runs/{run_id}/debug/breakpoints` — Replace workflow breakpoints
+`PUT /api/v1/runs/{run_id}/debug/breakpoints` — 替换工作流断点
 
-Replace workflow breakpoints. If-Match must match the resource version; expected_version in the body must agree unless this is an approval request_version check, which is independent. The version target is the resource named by this operation, not automatically the parent session.
+替换工作流断点。 If-Match 必须匹配本操作目标资源的版本，正文 expected_version 须与之一致；审批的 request_version 独立检查，不受此一致性要求约束。版本针对本操作指定的资源，不自动使用父会话版本。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `run_id` | path | 是 | [Id](api-models.md#id) | Opaque run id. |
-| `If-Match` | header | 是 | string | Strong resource ETag, for example "3". The target resource is documented on each operation. |
+| `run_id` | 路径 | 是 | [Id](api-models.md#id) | 运行 ID；ID 为不透明标识，不用于推导路径。 |
+| `If-Match` | 请求头 | 是 | 字符串 | 资源的强 ETag，例如 "3"；具体版本目标见本操作说明。 |
 
 **请求正文**：`application/json` → [BreakpointsUpdate](api-models.md#breakpointsupdate)
 
@@ -4535,17 +4535,17 @@ Replace workflow breakpoints. If-Match must match the resource version; expected
 
 ### `stepWorkflow`
 
-`POST /api/v1/runs/{run_id}/debug/step` — Advance one graph super-step
+`POST /api/v1/runs/{run_id}/debug/step` — 推进一个图执行超步
 
-Requires paused state and a confirmed checkpoint. Parallel nodes advance together in a super-step; this is not Python line stepping. Internal breakpoints are available only for declared debuggable subgraphs. If-Match must match the resource version; expected_version in the body must agree unless this is an approval request_version check, which is independent. The version target is the resource named by this operation, not automatically the parent session. Idempotency-Key is required. Same key and different semantic input returns 409.
+要求运行已暂停且检查点已确认。并行节点以同一个 super-step 一起推进，不提供 Python 逐行调试。只有声明为可调试的子图才支持内部断点。 If-Match 必须匹配本操作目标资源的版本，正文 expected_version 须与之一致；审批的 request_version 独立检查，不受此一致性要求约束。版本针对本操作指定的资源，不自动使用父会话版本。 必须提供 Idempotency-Key。同一幂等键对应不同语义输入时返回 409。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `run_id` | path | 是 | [Id](api-models.md#id) | Opaque run id. |
-| `If-Match` | header | 是 | string | Strong resource ETag, for example "3". The target resource is documented on each operation. |
-| `Idempotency-Key` | header | 是 | string | Stable key for one logical action. Reuse on retry with identical semantic input. |
+| `run_id` | 路径 | 是 | [Id](api-models.md#id) | 运行 ID；ID 为不透明标识，不用于推导路径。 |
+| `If-Match` | 请求头 | 是 | 字符串 | 资源的强 ETag，例如 "3"；具体版本目标见本操作说明。 |
+| `Idempotency-Key` | 请求头 | 是 | 字符串 | 标识一次逻辑动作的稳定键；语义输入不变时，重试须复用此键。 |
 
 **请求正文**：`application/json` → [DebugStep](api-models.md#debugstep)
 
@@ -4574,17 +4574,17 @@ Requires paused state and a confirmed checkpoint. Parallel nodes advance togethe
 
 ### `updateDebugState`
 
-`POST /api/v1/runs/{run_id}/debug/updates` — Apply a typed state edit or failed-node replacement
+`POST /api/v1/runs/{run_id}/debug/updates` — 应用类型化状态编辑或失败节点替代输出
 
-Only declared editable fields may change. skip requires a replacement satisfying the target output schema. update_state creates a graph branch; it does not roll back files or clone threads. If-Match must match the resource version; expected_version in the body must agree unless this is an approval request_version check, which is independent. The version target is the resource named by this operation, not automatically the parent session. Idempotency-Key is required. Same key and different semantic input returns 409.
+只允许修改已声明可编辑的字段。skip 必须提供符合目标输出 Schema 的替代值。update_state 创建图状态分支，不回滚文件，也不克隆执行线程。 If-Match 必须匹配本操作目标资源的版本，正文 expected_version 须与之一致；审批的 request_version 独立检查，不受此一致性要求约束。版本针对本操作指定的资源，不自动使用父会话版本。 必须提供 Idempotency-Key。同一幂等键对应不同语义输入时返回 409。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `run_id` | path | 是 | [Id](api-models.md#id) | Opaque run id. |
-| `If-Match` | header | 是 | string | Strong resource ETag, for example "3". The target resource is documented on each operation. |
-| `Idempotency-Key` | header | 是 | string | Stable key for one logical action. Reuse on retry with identical semantic input. |
+| `run_id` | 路径 | 是 | [Id](api-models.md#id) | 运行 ID；ID 为不透明标识，不用于推导路径。 |
+| `If-Match` | 请求头 | 是 | 字符串 | 资源的强 ETag，例如 "3"；具体版本目标见本操作说明。 |
+| `Idempotency-Key` | 请求头 | 是 | 字符串 | 标识一次逻辑动作的稳定键；语义输入不变时，重试须复用此键。 |
 
 **请求正文**：`application/json` → [DebugUpdate](api-models.md#debugupdate)
 
@@ -4613,7 +4613,7 @@ Only declared editable fields may change. skip requires a replacement satisfying
 
 ## 上下文
 
-| Method | Path | operationId |
+| 方法 | 路径 | 操作标识 |
 |---|---|---|
 | `GET` | `/sessions/{session_id}/context` | [getSessionContext](#getsessioncontext) |
 | `GET` | `/invocations/{invocation_id}/context` | [getInvocationContext](#getinvocationcontext) |
@@ -4624,7 +4624,7 @@ Only declared editable fields may change. skip requires a replacement satisfying
 
 ### `getSessionContext`
 
-`GET /api/v1/sessions/{session_id}/context` — Read the effective session input context
+`GET /api/v1/sessions/{session_id}/context` — 读取会话的有效输入上下文
 
 读取当前 epoch 最近捕获的原生模型输入上下文；首次调用前返回 404，GET 不触发模型或 embedding。
 
@@ -4632,7 +4632,7 @@ Only declared editable fields may change. skip requires a replacement satisfying
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `session_id` | path | 是 | [Id](api-models.md#id) | Opaque session id. |
+| `session_id` | 路径 | 是 | [Id](api-models.md#id) | 会话 ID；ID 为不透明标识，不用于推导路径。 |
 
 **响应**
 
@@ -4651,15 +4651,15 @@ Only declared editable fields may change. skip requires a replacement satisfying
 
 ### `getInvocationContext`
 
-`GET /api/v1/invocations/{invocation_id}/context` — Read an invocation context projection
+`GET /api/v1/invocations/{invocation_id}/context` — 读取调用的上下文投影
 
-Read an invocation context projection.
+读取调用的上下文投影。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `invocation_id` | path | 是 | [Id](api-models.md#id) | Opaque invocation id. |
+| `invocation_id` | 路径 | 是 | [Id](api-models.md#id) | 调用 ID；ID 为不透明标识，不用于推导路径。 |
 
 **响应**
 
@@ -4678,15 +4678,15 @@ Read an invocation context projection.
 
 ### `getContextPins`
 
-`GET /api/v1/sessions/{session_id}/context/pins` — Read pinned message IDs
+`GET /api/v1/sessions/{session_id}/context/pins` — 读取固定消息 ID 集合
 
-Read pinned message IDs.
+读取固定消息 ID 集合。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `session_id` | path | 是 | [Id](api-models.md#id) | Opaque session id. |
+| `session_id` | 路径 | 是 | [Id](api-models.md#id) | 会话 ID；ID 为不透明标识，不用于推导路径。 |
 
 **响应**
 
@@ -4705,16 +4705,16 @@ Read pinned message IDs.
 
 ### `setContextPins`
 
-`PUT /api/v1/sessions/{session_id}/context/pins` — Replace pinned message IDs
+`PUT /api/v1/sessions/{session_id}/context/pins` — 替换固定消息 ID 集合
 
-If-Match targets the pin-set version. Pins preserve valid tool groups. If pinned input exceeds the model budget, the run waits for input; pins are not silently dropped. If-Match must match the resource version; expected_version in the body must agree unless this is an approval request_version check, which is independent. The version target is the resource named by this operation, not automatically the parent session.
+If-Match 检查固定消息集合的版本。固定操作保留合法的工具调用组；固定输入超出模型预算时，运行等待用户输入，不静默丢弃固定消息。 If-Match 必须匹配本操作目标资源的版本，正文 expected_version 须与之一致；审批的 request_version 独立检查，不受此一致性要求约束。版本针对本操作指定的资源，不自动使用父会话版本。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `session_id` | path | 是 | [Id](api-models.md#id) | Opaque session id. |
-| `If-Match` | header | 是 | string | Strong resource ETag, for example "3". The target resource is documented on each operation. |
+| `session_id` | 路径 | 是 | [Id](api-models.md#id) | 会话 ID；ID 为不透明标识，不用于推导路径。 |
+| `If-Match` | 请求头 | 是 | 字符串 | 资源的强 ETag，例如 "3"；具体版本目标见本操作说明。 |
 
 **请求正文**：`application/json` → [ContextPinsUpdate](api-models.md#contextpinsupdate)
 
@@ -4743,17 +4743,17 @@ If-Match targets the pin-set version. Pins preserve valid tool groups. If pinned
 
 ### `compressContext`
 
-`POST /api/v1/sessions/{session_id}/context/compressions` — Preview or apply context compression
+`POST /api/v1/sessions/{session_id}/context/compressions` — 预览或应用上下文压缩
 
-If-Match targets the effective context version. apply requires the matching preview and expected_context_version. Original stored history is retained. Preview may call the configured summarization model, so idempotency is required. If-Match must match the resource version; expected_version in the body must agree unless this is an approval request_version check, which is independent. The version target is the resource named by this operation, not automatically the parent session. Idempotency-Key is required. Same key and different semantic input returns 409.
+If-Match 检查有效上下文版本。apply 必须提供匹配的预览和 expected_context_version，原始历史保持保留。预览可能调用配置的摘要模型，因此要求幂等键。 If-Match 必须匹配本操作目标资源的版本，正文 expected_version 须与之一致；审批的 request_version 独立检查，不受此一致性要求约束。版本针对本操作指定的资源，不自动使用父会话版本。 必须提供 Idempotency-Key。同一幂等键对应不同语义输入时返回 409。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `session_id` | path | 是 | [Id](api-models.md#id) | Opaque session id. |
-| `If-Match` | header | 是 | string | Strong resource ETag, for example "3". The target resource is documented on each operation. |
-| `Idempotency-Key` | header | 是 | string | Stable key for one logical action. Reuse on retry with identical semantic input. |
+| `session_id` | 路径 | 是 | [Id](api-models.md#id) | 会话 ID；ID 为不透明标识，不用于推导路径。 |
+| `If-Match` | 请求头 | 是 | 字符串 | 资源的强 ETag，例如 "3"；具体版本目标见本操作说明。 |
+| `Idempotency-Key` | 请求头 | 是 | 字符串 | 标识一次逻辑动作的稳定键；语义输入不变时，重试须复用此键。 |
 
 **请求正文**：`application/json` → [ContextCompression](api-models.md#contextcompression)
 
@@ -4782,17 +4782,17 @@ If-Match targets the effective context version. apply requires the matching prev
 
 ### `clearContext`
 
-`POST /api/v1/sessions/{session_id}/context/clear` — Clear effective context without deleting history
+`POST /api/v1/sessions/{session_id}/context/clear` — 清空有效上下文并保留历史
 
-If-Match targets the effective context version. Advances context_epoch now, or schedules the change for the next turn if a run is active. Does not erase memories or raw messages. If-Match must match the resource version; expected_version in the body must agree unless this is an approval request_version check, which is independent. The version target is the resource named by this operation, not automatically the parent session. Idempotency-Key is required. Same key and different semantic input returns 409.
+If-Match 检查有效上下文版本。立即推进 context_epoch；若有活动运行，则安排在下一轮生效。不删除记忆或原始消息。 If-Match 必须匹配本操作目标资源的版本，正文 expected_version 须与之一致；审批的 request_version 独立检查，不受此一致性要求约束。版本针对本操作指定的资源，不自动使用父会话版本。 必须提供 Idempotency-Key。同一幂等键对应不同语义输入时返回 409。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `session_id` | path | 是 | [Id](api-models.md#id) | Opaque session id. |
-| `If-Match` | header | 是 | string | Strong resource ETag, for example "3". The target resource is documented on each operation. |
-| `Idempotency-Key` | header | 是 | string | Stable key for one logical action. Reuse on retry with identical semantic input. |
+| `session_id` | 路径 | 是 | [Id](api-models.md#id) | 会话 ID；ID 为不透明标识，不用于推导路径。 |
+| `If-Match` | 请求头 | 是 | 字符串 | 资源的强 ETag，例如 "3"；具体版本目标见本操作说明。 |
+| `Idempotency-Key` | 请求头 | 是 | 字符串 | 标识一次逻辑动作的稳定键；语义输入不变时，重试须复用此键。 |
 
 **请求正文**：`application/json` → [ContextClear](api-models.md#contextclear)
 
@@ -4821,7 +4821,7 @@ If-Match targets the effective context version. Advances context_epoch now, or s
 
 ## 命令与补全
 
-| Method | Path | operationId |
+| 方法 | 路径 | 操作标识 |
 |---|---|---|
 | `GET` | `/commands` | [listCommands](#listcommands) |
 | `POST` | `/commands/execute` | [executeCommand](#executecommand) |
@@ -4829,18 +4829,18 @@ If-Match targets the effective context version. Advances context_epoch now, or s
 
 ### `listCommands`
 
-`GET /api/v1/commands` — List built-in command metadata
+`GET /api/v1/commands` — 列出内置命令元数据
 
-List built-in command metadata.
+列出内置命令元数据。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `limit` | query | 否 | integer | Filter by limit. |
-| `cursor` | query | 否 | [Cursor](api-models.md#cursor) | Filter by cursor. |
-| `snapshot_cursor` | query | 否 | [Cursor](api-models.md#cursor) | Filter by snapshot cursor. |
-| `session_id` | query | 否 | [Id](api-models.md#id) | Filter by session id. |
+| `limit` | 查询参数 | 否 | 整数 | 每页条数，默认 50，最大 200。 |
+| `cursor` | 查询参数 | 否 | [Cursor](api-models.md#cursor) | 继续读取下一页的游标。 |
+| `snapshot_cursor` | 查询参数 | 否 | [Cursor](api-models.md#cursor) | 绑定固定分页快照的游标。 |
+| `session_id` | 查询参数 | 否 | [Id](api-models.md#id) | 按会话 ID 筛选。 |
 
 **响应**
 
@@ -4859,15 +4859,15 @@ List built-in command metadata.
 
 ### `executeCommand`
 
-`POST /api/v1/commands/execute` — Execute a built-in command
+`POST /api/v1/commands/execute` — 执行内置命令
 
-Equivalent to the typed resource action, never a permission bypass. Mutating commands require expected_version when their target action uses CAS. /fork and /export can return previews or jobs; /clear retains history. mode switching affects the next turn. Idempotency-Key is required. Same key and different semantic input returns 409.
+等同于对应的类型化资源操作，不能绕过权限。目标动作使用 CAS 时，修改类命令须提供 expected_version。/fork 和 /export 可返回预览或作业；/clear 保留历史，模式切换从下一轮生效。 必须提供 Idempotency-Key。同一幂等键对应不同语义输入时返回 409。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `Idempotency-Key` | header | 是 | string | Stable key for one logical action. Reuse on retry with identical semantic input. |
+| `Idempotency-Key` | 请求头 | 是 | 字符串 | 标识一次逻辑动作的稳定键；语义输入不变时，重试须复用此键。 |
 
 **请求正文**：`application/json` → [CommandExecute](api-models.md#commandexecute)
 
@@ -4894,20 +4894,20 @@ Equivalent to the typed resource action, never a permission bypass. Mutating com
 
 ### `getCatalog`
 
-`GET /api/v1/catalogs/{kind}` — Read completion candidates
+`GET /api/v1/catalogs/{kind}` — 读取补全候选项
 
-Read completion candidates.
+读取补全候选项。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `kind` | path | 是 | `agents / models / skills / mcp / commands` | Opaque kind. |
-| `limit` | query | 否 | integer | Filter by limit. |
-| `cursor` | query | 否 | [Cursor](api-models.md#cursor) | Filter by cursor. |
-| `snapshot_cursor` | query | 否 | [Cursor](api-models.md#cursor) | Filter by snapshot cursor. |
-| `query` | query | 否 | string | Filter by query. |
-| `session_id` | query | 否 | [Id](api-models.md#id) | Filter by session id. |
+| `kind` | 路径 | 是 | `agents / models / skills / mcp / commands` | 需要读取的资源类别。 |
+| `limit` | 查询参数 | 否 | 整数 | 每页条数，默认 50，最大 200。 |
+| `cursor` | 查询参数 | 否 | [Cursor](api-models.md#cursor) | 继续读取下一页的游标。 |
+| `snapshot_cursor` | 查询参数 | 否 | [Cursor](api-models.md#cursor) | 绑定固定分页快照的游标。 |
+| `query` | 查询参数 | 否 | 字符串 | 关键词或补全查询文本。 |
+| `session_id` | 查询参数 | 否 | [Id](api-models.md#id) | 按会话 ID 筛选。 |
 
 **响应**
 
@@ -4926,7 +4926,7 @@ Read completion candidates.
 
 ## 后台作业
 
-| Method | Path | operationId |
+| 方法 | 路径 | 操作标识 |
 |---|---|---|
 | `GET` | `/jobs/{job_id}` | [getJob](#getjob) |
 | `GET` | `/jobs/{job_id}/operations` | [listJobOperations](#listjoboperations) |
@@ -4934,15 +4934,15 @@ Read completion candidates.
 
 ### `getJob`
 
-`GET /api/v1/jobs/{job_id}` — Read background job status and result
+`GET /api/v1/jobs/{job_id}` — 读取后台作业状态与结果
 
-Read background job status and result.
+读取后台作业状态与结果。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
-| `job_id` | path | 是 | [Id](api-models.md#id) | Opaque job id. |
+| `job_id` | 路径 | 是 | [Id](api-models.md#id) | 作业 ID；ID 为不透明标识，不用于推导路径。 |
 
 **响应**
 
