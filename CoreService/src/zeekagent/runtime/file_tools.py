@@ -16,6 +16,7 @@ from langgraph.types import Command
 from pydantic import Field, field_validator
 from sqlalchemy import select
 
+from zeekagent.application.approvals import ApprovalService
 from zeekagent.application.artifacts import ArtifactService
 from zeekagent.application.execution import require_running
 from zeekagent.application.file_mutations import FileMutationCall, FileMutationService
@@ -50,7 +51,7 @@ from zeekagent.persistence.run_repository import run_record, run_row
 from zeekagent.persistence.working_copy_tables import working_copies
 from zeekagent.persistence.workspace_git import CaptureControl
 from zeekagent.runtime.event_projection import GraphEventProjection
-from zeekagent.runtime.human_tools import AskUserInput, ask_user
+from zeekagent.runtime.human_tools import AskUserInput, ask_user, review_operation
 from zeekagent.runtime.model_observer import ModelObserver
 from zeekagent.runtime.policy import SteeringBoundary
 from zeekagent.security.permissions import ActionFacts, HardLimit, PermissionPolicy
@@ -401,6 +402,8 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             *self.frozen.limits("frozen"),
             *live.limits("live"),
         )
+        needs_review = False
+        high_risk = False
         for settings in (self.frozen.user, self.frozen.workspace, live.user, live.workspace):
             decision = await asyncio.to_thread(
                 PermissionPolicy().evaluate,
@@ -410,8 +413,23 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                 limits=limits,
                 mode="plan" if self.configuration.mode == "plan" else "build",
             )
-            if decision.disposition != "allow":
+            if decision.disposition == "deny":
                 raise ServiceError(ErrorCode.PERMISSION_DENIED, decision.reason, 403)
+            if decision.disposition == "ask":
+                needs_review = True
+                high_risk = high_risk or decision.high_risk
+        if needs_review:
+            active = self.active_call.get()
+            if name not in WRITE_TOOLS or active is None:
+                raise ServiceError(
+                    ErrorCode.PERMISSION_DENIED,
+                    "This tool cannot request the required review.",
+                    403,
+                )
+            if active.operation is not None:
+                await review_operation(
+                    ApprovalService(self.journal.database), active.operation, high_risk
+                )
         await self.check_generation()
 
     async def check_generation(self) -> None:

@@ -1,5 +1,6 @@
-"""Durable review records; acceptance alone neither executes nor resumes a graph."""
+"""Durable review decisions with an optional transactional continuation admission hook."""
 
+from collections.abc import Awaitable, Callable
 from datetime import datetime
 
 from pydantic import JsonValue
@@ -98,6 +99,7 @@ class ApprovalService:
     def __init__(self, database: Database) -> None:
         self.database = database
         self.paginator = Paginator(database)
+        self.on_resolution: Callable[[Transaction, Approval], Awaitable[bool]] | None = None
 
     async def request(
         self,
@@ -267,10 +269,15 @@ class ApprovalService:
                 semantics,
             )
             await remove_pending(transaction, approval)
+            resume_queued = (
+                await self.on_resolution(transaction, updated) if self.on_resolution else False
+            )
             return MutationResult(
                 status_code=200,
                 body=ApprovalDecisionResult(
-                    approval=updated, grant_id=grant.id if grant else None
+                    approval=updated,
+                    grant_id=grant.id if grant else None,
+                    resume_queued=resume_queued,
                 ).model_dump(mode="json"),
             )
 

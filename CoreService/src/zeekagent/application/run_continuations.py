@@ -8,6 +8,7 @@ from sqlalchemy.dialects.sqlite import insert
 
 from zeekagent.application.resume_signals import resolved_signals
 from zeekagent.application.runs import RunService
+from zeekagent.domain.approvals import Approval
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.run_resume import RunResume
 from zeekagent.domain.runs import Run
@@ -76,130 +77,9 @@ class RunContinuationService:
         saved = await self.saver.aget_tuple(config)
 
         async def resume(transaction: Transaction) -> MutationResult:
-            row = await run_row(transaction.connection, identifier)
-            run = run_record(row)
-            check_identity(run, version=version, generation=request.expected_generation)
-            if run.status not in {
-                "paused",
-                "recovery_required",
-                "waiting_input",
-                "waiting_approval",
-            }:
-                raise ServiceError(
-                    ErrorCode.DEPENDENCY_CONFLICT, "The run is not waiting for continuation.", 409
-                )
-            if run.checkpoint_sync != "confirmed" or run.checkpoint_ref != reference:
-                raise ServiceError(
-                    ErrorCode.DEPENDENCY_CONFLICT,
-                    "Continue requires the last confirmed checkpoint.",
-                    409,
-                )
-            if saved is None:
-                raise ServiceError(
-                    ErrorCode.CHECKPOINT_EXPIRED, "The checkpoint is no longer retained.", 410
-                )
-            values = saved.checkpoint["channel_values"]
-            if (values.get("run_id"), values.get("generation"), values.get("config_digest")) != (
-                run.id,
-                run.generation,
-                run.config_digest,
-            ):
-                raise ServiceError(
-                    ErrorCode.DEPENDENCY_CONFLICT,
-                    "Checkpoint identity does not match this execution line.",
-                    409,
-                )
-            signals = await resolved_signals(transaction, run, saved.pending_writes)
-            if request.resume_values and request.resume_values != signals:
-                raise ServiceError(
-                    ErrorCode.PERMISSION_DENIED,
-                    "Resume values must match saved business answers.",
-                    403,
-                )
-            if run.pending_approval_ids or (run.pending_input_ids and not signals):
-                raise ServiceError(
-                    ErrorCode.DEPENDENCY_CONFLICT,
-                    "Resolve pending graph inputs before continuation.",
-                    409,
-                )
-            await reject_unknown_effects(transaction, run.id)
-            existing_row = (
-                (
-                    await transaction.connection.execute(
-                        select(run_continuations).where(run_continuations.c.run_id == run.id)
-                    )
-                )
-                .mappings()
-                .one_or_none()
+            return await self._admit(
+                transaction, identifier, request, version, saved, extend_runtime
             )
-            existing = existing_row["status"] if existing_row is not None else None
-            active_origin = (
-                run.elapsed_ms
-                if extend_runtime
-                else (existing_row["active_origin_ms"] if existing_row is not None else 0)
-            )
-            if existing in {"queued", "claimed"} and run.status != "recovery_required":
-                raise ServiceError(
-                    ErrorCode.DEPENDENCY_CONFLICT, "A continuation is already pending.", 409
-                )
-            invocation_id = values.get("invocation_id")
-            if not isinstance(invocation_id, str):
-                invocation_id = await transaction.connection.scalar(
-                    select(execution_tables.invocations.c.id)
-                    .where(
-                        execution_tables.invocations.c.run_id == run.id,
-                        execution_tables.invocations.c.generation == run.generation,
-                    )
-                    .order_by(execution_tables.invocations.c.ordinal.desc())
-                    .limit(1)
-                )
-            if invocation_id is None:
-                raise ServiceError(
-                    ErrorCode.DEPENDENCY_CONFLICT, "The checkpoint has no invocation owner.", 409
-                )
-            invocation = await get_invocation(transaction.connection, invocation_id)
-            if (
-                invocation.run_id != run.id
-                or invocation.generation != run.generation
-                or invocation.kind != "main_agent"
-            ):
-                raise ServiceError(
-                    ErrorCode.DEPENDENCY_CONFLICT,
-                    "The invocation is incompatible with this checkpoint.",
-                    409,
-                )
-            payload = {
-                "checkpoint_ref": reference.model_dump(mode="json"),
-                "invocation_id": invocation_id,
-                "generation": run.generation,
-                "resume_values": signals,
-            }
-            await transaction.connection.execute(
-                insert(run_continuations)
-                .values(
-                    run_id=run.id, status="queued", payload=payload, active_origin_ms=active_origin
-                )
-                .on_conflict_do_update(
-                    index_elements=[run_continuations.c.run_id],
-                    set_={
-                        "status": "queued",
-                        "payload": payload,
-                        "active_origin_ms": active_origin,
-                    },
-                )
-            )
-            updated = await save_run(transaction, run)
-            await run_event(
-                transaction,
-                updated,
-                "run.status",
-                {
-                    "status": updated.status,
-                    "version": updated.version,
-                    "reason": "Checkpoint continuation accepted for dispatch.",
-                },
-            )
-            return accepted(updated)
 
         return await self.database.mutate(
             "POST",
@@ -209,6 +89,169 @@ class RunContinuationService:
             resume,
             semantic_headers={"If-Match": f'"{version}"'},
         )
+
+    async def _admit(
+        self,
+        transaction: Transaction,
+        identifier: str,
+        request: RunResume,
+        version: int,
+        saved: Any,
+        extend_runtime: bool,
+    ) -> MutationResult:
+        reference = request.checkpoint_ref
+        row = await run_row(transaction.connection, identifier)
+        run = run_record(row)
+        check_identity(run, version=version, generation=request.expected_generation)
+        if run.status not in {
+            "paused",
+            "recovery_required",
+            "waiting_input",
+            "waiting_approval",
+        }:
+            raise ServiceError(
+                ErrorCode.DEPENDENCY_CONFLICT, "The run is not waiting for continuation.", 409
+            )
+        if run.checkpoint_sync != "confirmed" or run.checkpoint_ref != reference:
+            raise ServiceError(
+                ErrorCode.DEPENDENCY_CONFLICT,
+                "Continue requires the last confirmed checkpoint.",
+                409,
+            )
+        if saved is None:
+            raise ServiceError(
+                ErrorCode.CHECKPOINT_EXPIRED, "The checkpoint is no longer retained.", 410
+            )
+        values = saved.checkpoint["channel_values"]
+        if (values.get("run_id"), values.get("generation"), values.get("config_digest")) != (
+            run.id,
+            run.generation,
+            run.config_digest,
+        ):
+            raise ServiceError(
+                ErrorCode.DEPENDENCY_CONFLICT,
+                "Checkpoint identity does not match this execution line.",
+                409,
+            )
+        signals = await resolved_signals(transaction, run, saved.pending_writes)
+        if request.resume_values and request.resume_values != signals:
+            raise ServiceError(
+                ErrorCode.PERMISSION_DENIED,
+                "Resume values must match saved business answers.",
+                403,
+            )
+        if run.pending_approval_ids or (run.pending_input_ids and not signals):
+            raise ServiceError(
+                ErrorCode.DEPENDENCY_CONFLICT,
+                "Resolve pending graph inputs before continuation.",
+                409,
+            )
+        await reject_unknown_effects(transaction, run.id)
+        existing_row = (
+            (
+                await transaction.connection.execute(
+                    select(run_continuations).where(run_continuations.c.run_id == run.id)
+                )
+            )
+            .mappings()
+            .one_or_none()
+        )
+        existing = existing_row["status"] if existing_row is not None else None
+        active_origin = (
+            run.elapsed_ms
+            if extend_runtime
+            else (existing_row["active_origin_ms"] if existing_row is not None else 0)
+        )
+        if existing in {"queued", "claimed"} and run.status != "recovery_required":
+            raise ServiceError(
+                ErrorCode.DEPENDENCY_CONFLICT, "A continuation is already pending.", 409
+            )
+        invocation_id = values.get("invocation_id")
+        if not isinstance(invocation_id, str):
+            invocation_id = await transaction.connection.scalar(
+                select(execution_tables.invocations.c.id)
+                .where(
+                    execution_tables.invocations.c.run_id == run.id,
+                    execution_tables.invocations.c.generation == run.generation,
+                )
+                .order_by(execution_tables.invocations.c.ordinal.desc())
+                .limit(1)
+            )
+        if invocation_id is None:
+            raise ServiceError(
+                ErrorCode.DEPENDENCY_CONFLICT, "The checkpoint has no invocation owner.", 409
+            )
+        invocation = await get_invocation(transaction.connection, invocation_id)
+        if (
+            invocation.run_id != run.id
+            or invocation.generation != run.generation
+            or invocation.kind != "main_agent"
+        ):
+            raise ServiceError(
+                ErrorCode.DEPENDENCY_CONFLICT,
+                "The invocation is incompatible with this checkpoint.",
+                409,
+            )
+        payload = {
+            "checkpoint_ref": reference.model_dump(mode="json"),
+            "invocation_id": invocation_id,
+            "generation": run.generation,
+            "resume_values": signals,
+        }
+        await transaction.connection.execute(
+            insert(run_continuations)
+            .values(run_id=run.id, status="queued", payload=payload, active_origin_ms=active_origin)
+            .on_conflict_do_update(
+                index_elements=[run_continuations.c.run_id],
+                set_={
+                    "status": "queued",
+                    "payload": payload,
+                    "active_origin_ms": active_origin,
+                },
+            )
+        )
+        updated = await save_run(transaction, run)
+        await run_event(
+            transaction,
+            updated,
+            "run.status",
+            {
+                "status": updated.status,
+                "version": updated.version,
+                "reason": "Checkpoint continuation accepted for dispatch.",
+            },
+        )
+        return accepted(updated)
+
+    async def queue_approval(self, transaction: Transaction, approval: Approval) -> bool:
+        if approval.run_id is None:
+            return False
+        run = run_record(await run_row(transaction.connection, approval.run_id))
+        if run.status != "waiting_approval" or run.checkpoint_ref is None:
+            return False
+        reference = run.checkpoint_ref
+        saved = await self.saver.aget_tuple(
+            {
+                "configurable": {
+                    "thread_id": reference.thread_id,
+                    "checkpoint_ns": reference.checkpoint_ns,
+                    "checkpoint_id": reference.checkpoint_id,
+                }
+            }
+        )
+        request = RunResume(
+            expected_version=run.version,
+            expected_generation=run.generation,
+            action="continue",
+            checkpoint_ref=reference,
+        )
+        try:
+            await self._admit(transaction, run.id, request, run.version, saved, False)
+            return True
+        except ServiceError as error:
+            if error.code in {ErrorCode.DEPENDENCY_CONFLICT, ErrorCode.OPERATION_RESULT_UNKNOWN}:
+                return False
+            raise
 
     async def queue_answered(self, identifier: str) -> bool:
         run = await self.runs.get(identifier)

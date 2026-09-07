@@ -48,6 +48,7 @@ from zeekagent.application.model_discovery import ModelDiscovery
 from zeekagent.application.operations import OperationService
 from zeekagent.application.provider_tests import ProviderTests
 from zeekagent.application.providers import ProviderService
+from zeekagent.application.run_continuations import RunContinuationService
 from zeekagent.application.runs import RunService
 from zeekagent.application.share_previews import SharePreviewService
 from zeekagent.application.shares import SharePublisher
@@ -140,6 +141,10 @@ def create_app(
                 else None,
             )
             app.state.events = EventLog(connections.business, batch_size=settings.events.batch_size)
+            assert connections.saver is not None
+            app.state.approvals.on_resolution = RunContinuationService(
+                app.state.runs, connections.saver
+            ).queue_approval
             maintenance = asyncio.create_task(retain_events(app.state.events, settings))
             if start_executor:
                 app.state.model_discovery = ModelDiscovery(

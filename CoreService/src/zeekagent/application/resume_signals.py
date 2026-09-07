@@ -6,6 +6,7 @@ from langgraph.types import Interrupt
 from pydantic import JsonValue
 from sqlalchemy import select
 
+from zeekagent.application.approvals import get_approval
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.runs import Run, RunInput
 from zeekagent.persistence.run_tables import run_inputs, run_questions
@@ -24,6 +25,20 @@ async def resolved_signals(
                 raise ServiceError(
                     ErrorCode.DEPENDENCY_CONFLICT, "Unsupported native interrupt.", 409
                 )
+            if item.value.get("kind") == "approval":
+                approval = await get_approval(transaction, item.value.get("approval_id", ""))
+                if (
+                    approval.run_id != run.id
+                    or approval.generation != run.generation
+                    or approval.status not in {"approved", "rejected"}
+                ):
+                    raise ServiceError(
+                        ErrorCode.DEPENDENCY_CONFLICT,
+                        "Resolve every pending approval before resuming.",
+                        409,
+                    )
+                values[item.id] = {"approval_id": approval.id, "status": approval.status}
+                continue
             if item.value.get("kind") != "question":
                 raise ServiceError(
                     ErrorCode.DEPENDENCY_CONFLICT, "This interrupt has no managed resolution.", 409

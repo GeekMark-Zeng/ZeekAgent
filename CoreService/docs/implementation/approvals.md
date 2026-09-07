@@ -16,11 +16,13 @@
 
 ## 执行边界
 
-审批记录本身不代表权限检查已完成，也不执行 Operation。当前 `resume_queued=false`，不修改 Run 为 running 或 queued，不伪造图恢复任务。高危请求只提供 `grant_scope=none`。D46/D47 已在[独立权限核心](permissions.md)实现规则判定；真实工具接入后由可信评估入口决定是否创建请求，不能由模型传入 high_risk 绕过。
+审批记录本身不执行 Operation。文件写工具已接入原生 interrupt：先保存具体参数、文件变更及写前快照，再暂停为 waiting_approval；批准/拒绝后，根据持久决定构造 Command 恢复值。可恢复的等待任务在决定事务内排队，`resume_queued=true`；尚未形成原生检查点或仍有其他未决请求时返回 false，由图暂停后的补排处理。相同幂等键保持原响应，不因任务已恢复而改变结果。
 
-已通过 docs-langchain/reference-langchain 核对 [LangChain HITL](https://docs.langchain.com/oss/python/langchain/human-in-the-loop) 与原生 interrupt/Command 恢复契约。完整接入仍需已保存 interrupt ID、同执行线 checkpoint、持久恢复任务和恢复前实时权限核验；本批不替代这些原生机制，也不引入 Deep Agents。
+批准只覆盖该 Operation 的已保存动作，恢复时仍检查冻结与实时权限交集，以及目标文件和父目录的前置状态。用户修改文件或收紧硬限制后不会覆盖/越权写入；拒绝作为工具错误返回模型，文件不变。D47 的 workspace_full 工作区文件操作继续免确认。文件工具当前提供单次批准，不把快照绑定的指纹当作未来任意文件操作的授权。
 
-运行时尚未包含真实工具审批、Grant 派生、编辑参数重新审批和原生恢复调度，因此 I08 整项保持未完成。
+已通过 docs-langchain/reference-langchain 核对 [LangChain HITL](https://docs.langchain.com/oss/python/langchain/human-in-the-loop) 与[原生 interrupt](https://docs.langchain.com/oss/python/langgraph/interrupts) 恢复契约。恢复映射使用原生检查点中保存的 interrupt ID，绑定相同执行线和业务审批；不引入 Deep Agents。
+
+Grant 派生、编辑参数重新审批、非文件工具审批及其权限层级继续实施，I08 整项保持未完成。
 
 ## 存储与事件
 

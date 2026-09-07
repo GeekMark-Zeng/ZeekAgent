@@ -3,6 +3,7 @@
 import asyncio
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
 
 from pydantic import JsonValue
@@ -13,20 +14,21 @@ from zeekagent.application.operations import OperationLease, OperationService
 from zeekagent.application.working_copies import owned_thread
 from zeekagent.config import AppSettings
 from zeekagent.configuration.model_selection import ModelResolver
-from zeekagent.domain.changes import FileState
+from zeekagent.domain.changes import ChangeFile, FileState
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.domain.file_snapshots import FileManifest
+from zeekagent.domain.file_snapshots import FileManifest, SnapshotBlob
 from zeekagent.domain.file_tools import WRITE_TOOLS
 from zeekagent.domain.operations import ExecutionContext, Operation
 from zeekagent.domain.runs import Run
 from zeekagent.domain.serialization import content_digest, new_id
 from zeekagent.domain.working_copies import WorkingCopy, WorkingCopySettings
-from zeekagent.integrations.file_writes import FileWrites
+from zeekagent.integrations.file_writes import FileWrites, PreparedFileWrite
 from zeekagent.persistence.artifact_tables import artifacts
 from zeekagent.persistence.operation_tables import operations
 from zeekagent.persistence.transactions import Database
+from zeekagent.persistence.working_copy_tables import file_snapshots
 from zeekagent.persistence.workspace_capture import CapturedTree, StableCapture
-from zeekagent.persistence.workspace_git import CaptureControl
+from zeekagent.persistence.workspace_git import CaptureControl, Repository
 
 
 async def mutated_paths(database: Database, copy_id: str) -> tuple[str, ...]:
@@ -118,12 +120,13 @@ class FileMutationService:
                 )
             ):
                 return previous.result
-            raise ServiceError(
-                ErrorCode.OPERATION_RESULT_UNKNOWN,
-                "This tool call requires explicit reconciliation.",
-                409,
-                details={"recovery_required": True},
-            )
+            if previous.status != "not_started":
+                raise ServiceError(
+                    ErrorCode.OPERATION_RESULT_UNKNOWN,
+                    "This tool call requires explicit reconciliation.",
+                    409,
+                    details={"recovery_required": True},
+                )
         async with self.database.engine.connect() as connection:
             unknown = await connection.scalar(
                 select(operations.c.id)
@@ -145,7 +148,22 @@ class FileMutationService:
                 details={"recovery_required": True, "operation_id": unknown},
             )
 
-        prepared = await owned_thread(lambda: self.writes.prepare(name, args, control), control)
+        if previous is None:
+            prepared = await owned_thread(lambda: self.writes.prepare(name, args, control), control)
+        else:
+            saved_changes = previous.normalized_action.get("changes")
+            if not isinstance(saved_changes, list):
+                raise ServiceError(
+                    ErrorCode.DEPENDENCY_CONFLICT,
+                    "The prepared changes are unavailable; reconcile this operation.",
+                    409,
+                    details={"recovery_required": True},
+                )
+            changes = [ChangeFile.model_validate(item) for item in saved_changes]
+            selected = next(item for item in changes if item.path == args["path"])
+            prepared = PreparedFileWrite(
+                selected.path, changes, selected.before_state, selected.after_state
+            )
         user, project = await ModelResolver(self.database, self.settings).documents(
             copy.workspace_id
         )
@@ -177,23 +195,47 @@ class FileMutationService:
             self.check_state(prepared.path, prepared.before, manifest)
             return tree, manifest
 
-        before_tree, before_manifest = await owned_thread(snapshot, control)
-        before_id, after_id = new_id("snapshot"), new_id("snapshot")
-        call.operation = await self.operations.register(
-            call.logical_key,
-            {
-                "tool": name,
-                "request_digest": request_digest,
-                "changes": [item.model_dump(mode="json") for item in prepared.changes],
-                "before_snapshot_id": before_id,
-                "after_snapshot_id": after_id,
-            },
-            target,
-            ExecutionContext(mode="trusted_local", working_copy_id=copy.id),
-            run_id=self.run.id,
-            generation=self.run.generation,
-            invocation_id=self.invocation_id,
-        )
+        if previous is None:
+            before_tree, before_manifest = await owned_thread(snapshot, control)
+            before_id, after_id = new_id("snapshot"), new_id("snapshot")
+            call.operation = await self.operations.register(
+                call.logical_key,
+                {
+                    "tool": name,
+                    "request_digest": request_digest,
+                    "arguments": args,
+                    "changes": [item.model_dump(mode="json") for item in prepared.changes],
+                    "before_snapshot_id": before_id,
+                    "after_snapshot_id": after_id,
+                },
+                target,
+                ExecutionContext(mode="trusted_local", working_copy_id=copy.id),
+                run_id=self.run.id,
+                generation=self.run.generation,
+                invocation_id=self.invocation_id,
+            )
+        else:
+            before_id = str(previous.normalized_action["before_snapshot_id"])
+            after_id = str(previous.normalized_action["after_snapshot_id"])
+            async with self.database.engine.connect() as connection:
+                saved = await connection.scalar(
+                    select(file_snapshots.c.snapshot_json).where(file_snapshots.c.id == before_id)
+                )
+            if saved is None:
+                raise ServiceError(
+                    ErrorCode.DEPENDENCY_CONFLICT,
+                    "The prepared snapshot is unavailable; reconcile this operation.",
+                    409,
+                    details={"recovery_required": True},
+                )
+            before_tree = CapturedTree(
+                SnapshotBlob.model_validate(saved["manifest"]),
+                Repository("snapshot"),
+                datetime.fromisoformat(saved["captured_at"]),
+            )
+            before_manifest = self.writes.store.verify(before_tree.manifest)
+            await owned_thread(lambda: self.writes.check(prepared, control), control)
+        assert call.operation is not None
         before_artifacts = await self.publish(
             copy, call.operation, before_id, before_tree, before_manifest
         )

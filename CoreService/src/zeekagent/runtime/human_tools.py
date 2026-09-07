@@ -5,8 +5,11 @@ from typing import Annotated, Any
 from langgraph.types import interrupt
 from pydantic import Field
 
+from zeekagent.application.approvals import ApprovalService
 from zeekagent.application.run_inputs import RunInputService
+from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.models import StrictModel
+from zeekagent.domain.operations import Operation
 
 
 class AskUserInput(StrictModel):
@@ -14,6 +17,16 @@ class AskUserInput(StrictModel):
     options: list[Annotated[str, Field(min_length=1, max_length=200)]] = Field(
         default_factory=list, max_length=20
     )
+
+
+async def review_operation(service: ApprovalService, operation: Operation, high_risk: bool) -> None:
+    approval = await service.request(operation.id, high_risk=high_risk)
+    value = interrupt({"kind": "approval", "approval_id": approval.id})
+    current = await service.get(approval.id)
+    if current.status != "approved" or value != {"approval_id": current.id, "status": "approved"}:
+        raise ServiceError(
+            ErrorCode.PERMISSION_DENIED, "The user did not approve this operation.", 403
+        )
 
 
 async def ask_user(

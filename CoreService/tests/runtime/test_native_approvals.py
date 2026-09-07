@@ -1,0 +1,140 @@
+"""Native file reviews preserve the exact proposal and gate the actual effect."""
+
+import json
+from pathlib import Path
+
+import httpx
+import httpx2
+import pytest
+
+from tests.api.test_run_execution import create_turn, wait_status
+from tests.api.test_working_copies import create_session
+from tests.integrations.test_models import binding, chat_stream
+from tests.runtime.test_file_tools import tool_stream
+from zeekagent.api.app import create_app
+from zeekagent.config import AppSettings
+
+
+@pytest.fixture
+async def reviewed(tmp_path):
+    definition = binding("openai_chat").provider.model_dump(mode="json")
+    definition["model_profiles"][0]["max_input_tokens"] = 16384
+    document = {
+        "settings": {
+            "default_model_ref": "test/test-model",
+            "permissions": {"automatic_level": "workspace_readonly", "max_level": "full"},
+        },
+        "providers": {"test": {"enabled": True, "definition": definition}},
+    }
+    config = tmp_path / "config.yaml"
+    config.write_text(json.dumps(document))
+    requests = []
+
+    def respond(request):
+        requests.append(json.loads(request.content))
+        content = (
+            tool_stream([("write_file", {"path": "new.txt", "content": "reviewed content"})])
+            if len(requests) == 1
+            else chat_stream()
+        )
+        return httpx2.Response(
+            200, headers={"Content-Type": "text/event-stream"}, content=content.encode()
+        )
+
+    root = tmp_path / "project"
+    root.mkdir()
+    app = create_app(AppSettings(data_dir=tmp_path), model_transport=httpx2.MockTransport(respond))
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app), base_url="http://127.0.0.1:8765"
+        ) as client:
+            response, _ = await create_session(client, root)
+            session = response.json()
+            accepted = (await create_turn(client, session["id"], "write")).json()
+            run = await wait_status(
+                client, accepted["run_id"], {"waiting_approval", "failed", "succeeded"}
+            )
+            assert run["status"] == "waiting_approval", run
+            approvals = (await client.get(f"/api/v1/approvals?run_id={run['id']}")).json()["items"]
+            assert len(approvals) == 1
+            approval = approvals[0]
+            copy = (await client.get(f"/api/v1/working-copies/{session['working_copy_id']}")).json()
+            target = Path(copy["root_path"]) / "new.txt"
+            assert not target.exists()
+            assert approval["normalized_action"]["arguments"]["content"] == "reviewed content"
+            yield app, client, run, approval, target, requests, config, document
+
+
+async def decide(client, approval, decision):
+    return await client.post(
+        f"/api/v1/approvals/{approval['id']}/decisions",
+        headers={"If-Match": f'"{approval["version"]}"', "Idempotency-Key": "decision"},
+        json={
+            "expected_version": approval["request_version"],
+            "action_digest": approval["action_digest"],
+            "decision": decision,
+            "grant_scope": "none",
+        },
+    )
+
+
+@pytest.mark.parametrize("decision", ["approve", "reject"])
+async def test_review_resumes_once_and_only_approval_writes(reviewed, decision):
+    app, client, run, approval, target, requests, *_ = reviewed
+    operation = await app.state.operations.get(approval["operation_id"])
+    assert operation.status == "not_started"
+    response = await decide(client, approval, decision)
+    assert response.status_code == 200, response.text
+    assert response.json()["resume_queued"] is True
+    final = await wait_status(client, run["id"], {"succeeded", "failed", "recovery_required"})
+    assert final["status"] == "succeeded", final
+    assert final["generation"] == run["generation"]
+    assert (await decide(client, approval, decision)).json() == response.json()
+    assert len(requests) == 2
+    tool = next(item for item in requests[-1]["messages"] if item["role"] == "tool")
+    operation = await app.state.operations.get(approval["operation_id"])
+    if decision == "approve":
+        assert target.read_text() == "reviewed content"
+        assert operation.status == "succeeded"
+        assert json.loads(tool["content"])["operation_id"] == operation.id
+    else:
+        assert not target.exists()
+        assert operation.status == "not_started"
+        assert tool["content"] == "The user did not approve this operation."
+    assert final["pending_approval_ids"] == []
+
+
+@pytest.mark.parametrize("change", ["target", "permission"])
+async def test_approval_cannot_override_changed_target_or_live_hard_limit(reviewed, change):
+    _, client, run, approval, target, requests, config, document = reviewed
+    if change == "target":
+        target.write_text("user content")
+    else:
+        document["settings"]["permissions"]["max_level"] = "workspace_readonly"
+        config.write_text(json.dumps(document))
+    response = await decide(client, approval, "approve")
+    assert response.status_code == 200, response.text
+    assert response.json()["resume_queued"] is True
+    final = await wait_status(client, run["id"], {"succeeded", "failed", "recovery_required"})
+    assert final["status"] == "succeeded", final
+    assert len(requests) == 2
+    tool = next(item for item in requests[-1]["messages"] if item["role"] == "tool")
+    if change == "target":
+        assert tool["content"] == "The file or its parents changed before dispatch."
+        assert target.read_text() == "user content"
+    else:
+        assert "Writing is prohibited" in tool["content"]
+        assert not target.exists()
+
+
+async def test_rejected_proposal_stays_rejected_after_automatic_scope_expands(reviewed):
+    _, client, run, approval, target, requests, config, document = reviewed
+    document["settings"]["permissions"]["automatic_level"] = "full"
+    config.write_text(json.dumps(document))
+    response = await decide(client, approval, "reject")
+    assert response.status_code == 200, response.text
+    final = await wait_status(client, run["id"], {"succeeded", "failed", "recovery_required"})
+    assert final["status"] == "succeeded"
+    assert not target.exists()
+    tool = next(item for item in requests[-1]["messages"] if item["role"] == "tool")
+    assert tool["content"] == "The user did not approve this operation."

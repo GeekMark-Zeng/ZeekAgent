@@ -304,7 +304,15 @@ class RunDriver:
                 if graph is not None:
                     checkpoint = await self._confirm(graph, run)
                     if error is None and checkpoint is not None and checkpoint.interrupts:
-                        waiting = "waiting_input"
+                        waiting = (
+                            "waiting_approval"
+                            if any(
+                                isinstance(item.value, dict)
+                                and item.value.get("kind") == "approval"
+                                for item in checkpoint.interrupts
+                            )
+                            else "waiting_input"
+                        )
             except Exception as exc:
                 error = ServiceError(
                     ErrorCode.DEPENDENCY_CONFLICT,
