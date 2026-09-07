@@ -3273,7 +3273,7 @@ D50：可选 initial_state 为 JSON 对象，默认 `{}`；必须满足 state_sc
 | 字段 | 类型 | 必填 | 默认值 | 说明 |
 |---|---|---|---|---|
 | `tool_call_id` | [Id](api-models.md#id) | 是 | - |  |
-| `operation_id` | [Id](api-models.md#id) / null | 是 | - | 无副作用的只读工具为 null；有副作用时关联真实 Operation。 |
+| `operation_id` | [Id](api-models.md#id) / null | 是 | - | 只读工具或登记前拒绝的调用可为 null；进入副作用执行时关联真实 Operation。 |
 | `tool_name` | string | 是 | - |  |
 | `status` | `not_started / running / succeeded / failed / unknown` | 是 | - |  |
 | `input` | [JsonObject](api-models.md#jsonobject) | 否 | - |  |

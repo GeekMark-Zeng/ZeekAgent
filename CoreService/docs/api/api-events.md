@@ -128,3 +128,5 @@ reasoning 只包含 Provider 实际公开的内容；没有该能力时事件缺
 changeset.changed 可由无 Run 的会话审核或后台 Job 产生，run_id 与 generation 允许 null；session_id 仍标明所属会话。payload 保留 changeset_id/version/digest/status，并可带 working_copy_id/file_count。按版本读回提案和文件分页，不能将旧事件中的审核状态套用到新提案。job.status 同步报告采集、合入和显式放弃后的结算任务。
 
 2026-09-07 rc.14：只读文件工具发出 `tool.execution` 和持久 `message.completed`。无副作用的只读调用没有 Operation，`operation_id` 为 null；有副作用工具继续关联真实 Operation。Attempt 为 cancelled 的读取使用 failed 工具状态事件，详情可读取对应 Attempt。
+
+I10b 增补：文件写工具登记 Operation 后发出真实 operation_id；登记前拒绝的调用仍可为 null。写入或写后快照结果不确定时工具事件为 unknown，Run 保留 recovery_required。成功目标文件通过工具结果关联到 Run 产物列表。

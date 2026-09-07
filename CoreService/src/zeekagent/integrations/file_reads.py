@@ -9,6 +9,7 @@ from pathspec import GitIgnoreSpec
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.file_snapshots import validate_snapshot_path
+from zeekagent.persistence.blobs import content_digest
 from zeekagent.persistence.workspace_capture import identity
 from zeekagent.persistence.workspace_git import CaptureControl
 
@@ -112,6 +113,7 @@ class ReadOnlyFiles:
         next_line = start_line + len(selected)
         return {
             "path": path,
+            "digest": content_digest(data),
             "text": "".join(selected),
             "start_line": start_line,
             "total_lines": len(lines),

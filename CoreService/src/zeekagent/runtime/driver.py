@@ -325,6 +325,8 @@ class RunDriver:
                 boundary = await self.inputs.boundary(run.id, current.generation)
                 run = boundary.run
                 stopped = await self._iteration(run, configuration)
+                if (await self.runs.get(run.id)).status == "recovery_required":
+                    return
                 if stopped == "time_limit":
                     return
                 if stopped == "shutdown":

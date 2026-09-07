@@ -44,7 +44,8 @@ CoreService/docs/
 | [导出、分享与 Job 恢复](implementation/exports.md) | 冻结历史导出、ZIP、Gist 精确预览/发布及未知结果恢复 |
 | [附件与图片输入](implementation/artifacts.md) | 上传/下载、完整性和三协议图片投影的已交付边界 |
 | [变更提案、审核与合入](implementation/changesets.md) | 不可变提案、目录/文件审核、累计基线、冲突和可恢复文件操作 |
-| [只读文件工具与原生执行](implementation/file-tools.md) | 三个原生工具、权限配置/实时复核、工作副本读取和持久上下文 |
+| [文件工具与原生执行](implementation/file-tools.md) | 原生读写工具、权限配置/实时复核和持久上下文 |
+| [文件写入、快照与核对](implementation/file-mutations.md) | 摘要冲突检查、Plan 写范围、前后产物及未知副作用暂停 |
 | [文件快照内容底座](implementation/file-snapshots.md) | 不可变清单、内容去重/完整性及待接入的工作副本边界 |
 | [相关记忆与实际上下文](implementation/context-memory.md) | 每次模型调用前的 Store 检索、预算/降级、真实来源与用量读回 |
 | [记忆存储与恢复](implementation/memories.md) | 官方 Store、可重放写入、删除抑制和中英文关键词索引 |

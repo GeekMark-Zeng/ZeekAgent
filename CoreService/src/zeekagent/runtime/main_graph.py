@@ -104,7 +104,7 @@ def build_main_graph(
         if configuration.mode == "plan":
             await phase("plan", "completed")
         await phase(
-            "verify", "skipped", "This graph performs no file mutations or command execution."
+            "verify", "skipped", "Project verification tools are not registered in this graph."
         )
         await phase("fix", "skipped", "No verification failure was produced.")
         await phase("response", "started")

@@ -9,7 +9,7 @@ from pathlib import Path
 from pathspec import GitIgnoreSpec
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.domain.file_snapshots import SnapshotBlob, SnapshotFile
+from zeekagent.domain.file_snapshots import SnapshotBlob, SnapshotFile, validate_snapshot_path
 from zeekagent.domain.serialization import utc_now
 from zeekagent.domain.working_copies import WorkingCopySettings
 from zeekagent.persistence.file_snapshots import SnapshotContentStore
@@ -69,6 +69,7 @@ class StableCapture:
         control: CaptureControl,
         project_exclude: list[str] | None = None,
         include_empty_directories: bool = False,
+        force_include: tuple[str, ...] = (),
     ) -> None:
         self.store = store
         self.settings = settings
@@ -76,11 +77,16 @@ class StableCapture:
         self.include_empty_directories = include_empty_directories
         self.defaults = GitIgnoreSpec.from_lines(DEFAULT_EXCLUDE)
         self.excludes = GitIgnoreSpec.from_lines(settings.exclude + (project_exclude or []))
-        self.includes = frozenset(settings.include)
+        self.forced = frozenset(validate_snapshot_path(path) for path in force_include)
+        self.includes = frozenset(settings.include) | self.forced
 
     def excluded(self, path: str, directory: bool) -> bool:
         if any(part.casefold() == ".git" for part in path.split("/")):
             return True
+        if path in self.forced or (
+            directory and any(value.startswith(path + "/") for value in self.forced)
+        ):
+            return False
         key = path + "/" if directory else path
         if self.excludes.match_file(key):
             return True

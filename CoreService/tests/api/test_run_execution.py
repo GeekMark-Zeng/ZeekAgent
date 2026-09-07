@@ -185,15 +185,25 @@ async def test_steering_is_applied_at_the_next_boundary_and_creates_a_new_genera
     async with asyncio.timeout(5):
         await probe.started.get()
     run = (await client.get(f"/api/v1/runs/{accepted['run_id']}")).json()
-    response = await client.post(
-        f"/api/v1/runs/{run['id']}/inputs",
-        headers={"Idempotency-Key": "guide", "If-Match": f'"{run["version"]}"'},
-        json={
-            "kind": "steer",
-            "expected_generation": 1,
-            "input": {"content_blocks": [{"type": "text", "text": "Use the new objective"}]},
-        },
-    )
+    # Admission's version is stale after dispatch. Exercise the normal CAS retry;
+    # background runtime accounting can also change a freshly read version.
+    version = accepted["version"]
+    for _ in range(5):
+        response = await client.post(
+            f"/api/v1/runs/{run['id']}/inputs",
+            headers={"Idempotency-Key": "guide", "If-Match": f'"{version}"'},
+            json={
+                "kind": "steer",
+                "expected_generation": 1,
+                "input": {"content_blocks": [{"type": "text", "text": "Use the new objective"}]},
+            },
+        )
+        if response.status_code == 202:
+            break
+        assert response.status_code == 412, response.text
+        assert response.json()["error"]["code"] == "version_conflict"
+        run = (await client.get(f"/api/v1/runs/{run['id']}")).json()
+        version = run["version"]
     assert response.status_code == 202
     assert response.json()["status"] == "pending"
     assert len(probe.requests) == 1

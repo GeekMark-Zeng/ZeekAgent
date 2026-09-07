@@ -1,0 +1,129 @@
+"""Prepare immutable single-file changes and reuse the guarded apply executor."""
+
+from dataclasses import dataclass
+from typing import Any
+
+from zeekagent.domain.changes import ChangeFile, FileState
+from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.serialization import new_id
+from zeekagent.integrations.file_reads import ReadOnlyFiles
+from zeekagent.persistence.blobs import content_digest
+from zeekagent.persistence.change_apply_files import apply_item, observe, preflight
+from zeekagent.persistence.file_snapshots import SnapshotContentStore
+from zeekagent.persistence.workspace_git import CaptureControl
+
+
+@dataclass(frozen=True)
+class PreparedFileWrite:
+    path: str
+    changes: list[ChangeFile]
+    before: FileState | None
+    after: FileState | None
+
+
+def change(path: str, before: FileState | None, after: FileState | None) -> ChangeFile:
+    return ChangeFile(
+        id=new_id("file"),
+        path=path,
+        kind="add" if before is None else "delete" if after is None else "modify",
+        before_hash=before.digest if before else None,
+        after_hash=after.digest if after else None,
+        before_state=before,
+        after_state=after,
+    )
+
+
+class FileWrites:
+    def __init__(self, files: ReadOnlyFiles, store: SnapshotContentStore) -> None:
+        self.files, self.store = files, store
+
+    def prepare(
+        self, name: str, args: dict[str, Any], control: CaptureControl
+    ) -> PreparedFileWrite:
+        control.check()
+        path = args["path"]
+        target = self.files.target(path)
+        if target == self.files.root:
+            raise ServiceError(
+                ErrorCode.INVALID_REQUEST, "Select a regular file, not the copy root.", 422
+            )
+        before = observe(self.files.root, path, self.files.max_file_bytes)
+        if before is not None and before.kind != "file":
+            raise ServiceError(
+                ErrorCode.INVALID_REQUEST, "This tool only mutates regular files.", 422
+            )
+        if (before.digest if before else None) != args.get("expected_digest"):
+            raise ServiceError(
+                ErrorCode.MERGE_CONFLICT, "Read the current file digest before changing it.", 409
+            )
+        if name in {"edit_file", "delete_file"} and before is None:
+            raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "The file does not exist.", 404)
+        after = None
+        if name != "delete_file":
+            content = args.get("content", "")
+            if name == "edit_file":
+                try:
+                    original = self.files.bytes(path, control)
+                    if before is None or content_digest(original) != before.digest:
+                        raise ServiceError(
+                            ErrorCode.MERGE_CONFLICT,
+                            "The file changed while preparing the edit.",
+                            409,
+                        )
+                    content = original.decode("utf-8")
+                except UnicodeDecodeError:
+                    raise ServiceError(
+                        ErrorCode.INVALID_REQUEST, "Editing requires UTF-8 text.", 422
+                    ) from None
+                occurrences = content.count(args["old_text"])
+                if occurrences == 0 or (occurrences != 1 and not args.get("replace_all", False)):
+                    raise ServiceError(
+                        ErrorCode.MERGE_CONFLICT,
+                        "The edit must match once unless replace_all is true.",
+                        409,
+                    )
+                content = content.replace(args["old_text"], args["new_text"])
+            data = content.encode("utf-8")
+            if len(data) > self.files.max_file_bytes:
+                raise ServiceError(
+                    ErrorCode.CAPACITY_EXCEEDED, "The replacement exceeds the file limit.", 413
+                )
+            entry = self.store.put_file(path, data, executable=bool(before and before.executable))
+            after = FileState(
+                kind="file",
+                digest=entry.digest,
+                byte_length=entry.byte_length,
+                executable=entry.executable,
+            )
+        parents = []
+        if name == "write_file":
+            parts = path.split("/")
+            for index in range(1, len(parts)):
+                parent = "/".join(parts[:index])
+                current = observe(self.files.root, parent, self.files.max_file_bytes)
+                if current is None:
+                    parents.append(change(parent, None, FileState(kind="directory")))
+                elif current.kind != "directory":
+                    raise ServiceError(
+                        ErrorCode.MERGE_CONFLICT, "A parent path is not a directory.", 409
+                    )
+        return PreparedFileWrite(path, [*parents, change(path, before, after)], before, after)
+
+    def check(self, prepared: PreparedFileWrite, control: CaptureControl) -> None:
+        control.check()
+        self.files.target(prepared.path)
+        if preflight(self.files.root, prepared.changes, self.files.max_file_bytes):
+            raise ServiceError(
+                ErrorCode.MERGE_CONFLICT, "The file or its parents changed before dispatch.", 409
+            )
+
+    def apply(self, prepared: PreparedFileWrite, control: CaptureControl) -> None:
+        for item in prepared.changes:
+            self.files.target(item.path)
+            apply_item(
+                self.files.root,
+                {"device": self.files.root_identity[0], "inode": self.files.root_identity[1]},
+                item,
+                self.store.blobs,
+                control,
+            )

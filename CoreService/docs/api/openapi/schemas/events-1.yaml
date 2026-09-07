@@ -474,7 +474,7 @@ ToolExecutionEventPayload:
     tool_call_id:
       $ref: ../openapi.yaml#/components/schemas/Id
     operation_id:
-      description: Null for read-only tools without a side-effect operation.
+      description: Null for read-only tools or calls rejected before a side-effect operation is registered.
       anyOf:
       - $ref: ../openapi.yaml#/components/schemas/Id
       - type: 'null'

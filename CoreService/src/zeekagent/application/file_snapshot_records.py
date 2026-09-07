@@ -20,12 +20,14 @@ async def publish_snapshot(
     identifier: str,
     workspace_id: str,
     session_id: str,
-    job_id: str,
+    job_id: str | None,
     reference: SnapshotBlob,
     manifest: FileManifest,
     captured_at: datetime,
     owner_kind: str,
     owner_id: str,
+    run_id: str | None = None,
+    preferred_path: str | None = None,
 ) -> None:
     existing = await transaction.connection.scalar(
         select(file_snapshots.c.snapshot_json).where(file_snapshots.c.id == identifier)
@@ -51,6 +53,10 @@ async def publish_snapshot(
     sources: dict[str, tuple[SnapshotBlob, str]] = {
         entry.digest: (entry, entry.path) for entry in manifest.files
     }
+    for entry in manifest.files:
+        if entry.path == preferred_path:
+            sources[entry.digest] = (entry, entry.path)
+            break
     sources[reference.digest] = (reference, "manifest.json")
     now = utc_now()
     artifact_rows, pins = [], []
@@ -71,6 +77,7 @@ async def publish_snapshot(
                 "snapshot_id": identifier,
                 "session_id": session_id,
                 "job_id": job_id,
+                "run_id": run_id,
             },
         )
         artifact_rows.append({"id": artifact_id, "snapshot_json": artifact.model_dump(mode="json")})

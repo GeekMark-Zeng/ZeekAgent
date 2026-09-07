@@ -1,12 +1,14 @@
-# 只读文件工具与原生 Agent 执行
+# 文件工具与原生 Agent 执行
 
 [返回索引](../README.md) · [任务清单](task-list.md) · [权限判定](permissions.md)
 
-## 本批交付
+## 读取工具 I10a
+
+I10b 已接入普通文件写入、编辑、删除及前后快照，详见[写入与核对](file-mutations.md)。
 
 I10a 将 `read_file`、`list_directory`、`search_files` 接入主 Agent 的原生 `create_agent`。只有新接受的 Run 具有冻结工具权限、主模型支持 tool calling、会话使用 `trusted_local` 且工作副本就绪时，才注册这些工具。Build 与 Plan 均可读取；没有工作区、旧 Run 缺少权限快照、隔离模式或模型不支持工具时不注册，不回退读取原目录。
 
-调用由 LangChain 原生 ToolNode 调度，可并行读取。`StructuredTool` 负责输入结构校验，`awrap_tool_call` 负责执行前复核、错误消息和持久记录；没有新增自定义 ReAct 循环。复用依据为 [LangChain 工具文档](https://docs.langchain.com/oss/python/langchain/tools) 与 [AgentMiddleware.awrap_tool_call](https://reference.langchain.com/python/langchain/agents/middleware/types/AgentMiddleware/awrap_tool_call)，已通过 docs-langchain/reference-langchain MCP 及安装包签名核对。
+调用由 LangChain 原生 ToolNode 调度；接入 I10b 后，同一主调用内的文件工具串行运行以协调前后快照，不同会话仍可并行。`StructuredTool` 负责输入结构校验，`awrap_tool_call` 负责执行前复核、错误消息和持久记录；没有新增自定义 ReAct 循环。复用依据为 [LangChain 工具文档](https://docs.langchain.com/oss/python/langchain/tools) 与 [AgentMiddleware.awrap_tool_call](https://reference.langchain.com/python/langchain/agents/middleware/types/AgentMiddleware/awrap_tool_call)，已通过 docs-langchain/reference-langchain MCP 及安装包签名核对。
 
 ## 输入和结果
 
@@ -14,7 +16,7 @@ I10a 将 `read_file`、`list_directory`、`search_files` 接入主 Agent 的原�
 
 | 工具 | 参数 | 结果与限制 |
 |---|---|---|
-| `read_file` | `path`；`start_line=1`；`max_lines=200`，最大 2000 | UTF-8/UTF-8 BOM 文本、起始行、总行数和 `next_line`；保留换行，按完整行装入最多 64 KiB 文本，不截断单行；二进制、超大单行明确失败 |
+| `read_file` | `path`；`start_line=1`；`max_lines=200`，最大 2000 | UTF-8/UTF-8 BOM 文本、整个原始文件的 `digest`、起始行、总行数和 `next_line`；保留换行，按完整行装入最多 64 KiB 文本，不截断单行；二进制、超大单行明确失败 |
 | `list_directory` | `path="."`；`limit=200`，最大 1000 | 直接子项相对路径、file/directory/link/unsupported 类型及 `truncated`，不列出 Git 管理目录；需要完整列表时可提高 limit 或缩小范围 |
 | `search_files` | 单个正向 gitwildmatch `pattern`；`limit=200`，最大 1000 | 匹配文件路径与 `truncated`；使用 pathspec，遵循根及子目录 `.gitignore`、子级覆盖及被忽略父目录不下降规则 |
 
@@ -29,14 +31,14 @@ settings:
   permissions:
     automatic_level: workspace_full
     max_level: full
-    allowed_tools: [read_file, list_directory, search_files]
+    allowed_tools: [read_file, list_directory, search_files, write_file, edit_file, delete_file]
 ```
 
-两个级别均支持 `workspace_readonly`、`workspace_full`、`full`。`allowed_tools` 省略或 null 表示此层不缩小工具集合，空列表禁止全部工具。用户和项目配置分别形成硬限制，项目列表不能覆盖用户限制。接受 Run 时冻结两层配置；派发前重读两层并与冻结限制、只读注册表边界取交集。取消、代次变化、待处理引导、工作副本绑定变化或配置失效会阻止派发。运行中放宽配置不能扩张本轮已冻结权限。
+两个级别均支持 `workspace_readonly`、`workspace_full`、`full`。`allowed_tools` 省略或 null 表示此层不缩小工具集合，空列表禁止全部工具。用户和项目配置分别形成硬限制，项目列表不能覆盖用户限制。接受 Run 时冻结两层配置；派发前重读两层并与冻结限制、当前 Agent 的工具/工作副本边界取交集。取消、代次变化、待处理引导、工作副本绑定变化或配置失效会阻止派发。运行中放宽配置不能扩张本轮已冻结权限。
 
-当前工具执行器上限始终为工作副本只读；`full` 不使本批工具获得原目录或任意本机路径访问。D47 的工作区文件写入免高危确认规则继续保留，但写工具尚未交付。会话级自动权限覆盖、自定义 Agent/父节点硬限制、批准后 native interrupt 恢复及权限配置激活管理仍在 I08/I12/I19/I23 中实施。
+Build 的上限为工作副本读写，Plan 为只读加 `.plan/` 的 write_file 例外；`full` 不授予原目录或任意本机路径访问。D47 已在普通文件写工具落实，具体边界见[写入与核对](file-mutations.md)。会话级自动权限覆盖、自定义 Agent/父节点硬限制、批准后 native interrupt 恢复及权限配置激活管理仍在 I08/I12/I19/I23 中实施。
 
-复用 `limits.tool_timeout_seconds`。文件工作线程持有取消信号和截止时间；Run 取消先通知并等待线程退出，再完成运行和释放会话。检查路径及文件打开前后的身份、大小、时间变化，读取期间变化返回错误。此处是受信任本机读取保障，不能对不合作的本机进程提供 OS 级原子隔离；容器模式仍由 I11 实现。
+复用 `limits.tool_timeout_seconds`。文件工作线程持有取消信号和截止时间；Run 取消先通知并等待线程退出，再收束运行；写入效果不确定时保留恢复核对状态和会话执行槽。检查路径及文件打开前后的身份、大小、时间变化，读取期间变化返回错误。此处是受信任本机读取保障，不能对不合作的本机进程提供 OS 级原子隔离；容器模式仍由 I11 实现。
 
 ## 历史与事件
 
@@ -46,4 +48,4 @@ settings:
 
 ## 后续任务
 
-I10 仍未整体完成：文件写入/编辑/删除及前后快照、ripgrep 内容搜索、Git、网络抓取及搜索 Provider 尚待接入。I08 仍有会话与 Agent 权限配置、审批/Grant 原生恢复；I11 仍有本机命令及 Linux 容器执行器。当前没有新增 REST 路由，也没有把模拟模型协议测试描述为真实外部 Provider 联调。
+I10 仍未整体完成：目录/根目录删除、ripgrep 内容搜索、Git、网络抓取及搜索 Provider 尚待接入。I08 仍有会话与 Agent 权限配置、审批/Grant 原生恢复；I11 仍有本机命令及 Linux 容器执行器。当前没有新增 REST 路由，也没有把模拟模型协议测试描述为真实外部 Provider 联调。

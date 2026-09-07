@@ -78,6 +78,27 @@ class OperationService:
         self.artifacts = artifacts
         self.paginator = Paginator(database)
 
+    async def find_run_operation(self, run_id: str, logical_key: str) -> Operation | None:
+        async with self.database.engine.connect() as connection:
+            value = await connection.scalar(
+                select(operations.c.snapshot_json).where(
+                    operations.c.owner_key == f"run:{run_id}",
+                    operations.c.logical_key == logical_key,
+                )
+            )
+        return Operation.model_validate(value) if value is not None else None
+
+    async def quarantine(self, identifier: str) -> None:
+        async with self.database.transaction() as transaction:
+            operation = Operation.model_validate(
+                (await operation_row(transaction, identifier))["snapshot_json"]
+            )
+            if operation.status not in {"running", "unknown"}:
+                return
+            if operation.status == "running":
+                operation = await save_operation(transaction, operation, status="unknown")
+            await self._recover_owner(transaction, operation)
+
     async def _owner(self, transaction: Transaction, operation: Operation) -> None:
         if operation.run_id is not None:
             run = run_record(await run_row(transaction.connection, operation.run_id))

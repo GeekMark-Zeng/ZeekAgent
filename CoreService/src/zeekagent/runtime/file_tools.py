@@ -3,6 +3,7 @@
 import asyncio
 import json
 from collections.abc import Awaitable, Callable
+from contextvars import ContextVar
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
@@ -14,14 +15,18 @@ from langgraph.types import Command
 from pydantic import Field, field_validator
 from sqlalchemy import select
 
+from zeekagent.application.artifacts import ArtifactService
 from zeekagent.application.execution import require_running
+from zeekagent.application.file_mutations import FileMutationCall, FileMutationService
 from zeekagent.application.history import HistoryService
+from zeekagent.application.operations import OperationService
 from zeekagent.application.working_copies import owned_thread
 from zeekagent.config import AppSettings
 from zeekagent.configuration.model_selection import ModelResolver
 from zeekagent.configuration.tool_permissions import tool_permissions
 from zeekagent.domain.contexts import ContextSource
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.file_tools import WRITE_TOOLS, DeleteFileInput, EditFileInput, WriteFileInput
 from zeekagent.domain.models import Diagnostic, Limits, StrictModel
 from zeekagent.domain.resources import ContentBlock
 from zeekagent.domain.runs import Run, RunConfiguration
@@ -29,8 +34,10 @@ from zeekagent.domain.serialization import canonical_json, new_id
 from zeekagent.domain.tool_permissions import ToolPermissionSnapshot
 from zeekagent.domain.working_copies import WorkingCopy
 from zeekagent.integrations.file_reads import ReadOnlyFiles
+from zeekagent.integrations.file_writes import FileWrites
 from zeekagent.persistence.conversation_tables import sessions
 from zeekagent.persistence.execution_repository import execution_event, get_invocation
+from zeekagent.persistence.file_snapshots import SnapshotContentStore
 from zeekagent.persistence.run_repository import run_record, run_row
 from zeekagent.persistence.working_copy_tables import working_copies
 from zeekagent.persistence.workspace_git import CaptureControl
@@ -88,6 +95,11 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
         self.files: ReadOnlyFiles | None = None
         self.copy_id: str | None = None
         self.tools = []
+        self.file_lock = asyncio.Lock()
+        self.active_call: ContextVar[FileMutationCall | None] = ContextVar(
+            "file_call", default=None
+        )
+        self.mutations: FileMutationService | None = None
 
     async def prepare(self) -> None:
         copy = await self.copy()
@@ -99,6 +111,14 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             Path(copy.root_path),
             max_file_bytes=min(self.settings.working_copies.max_file_bytes, 4 * 1024 * 1024),
             max_entries=self.settings.working_copies.max_files,
+        )
+        artifacts = ArtifactService(self.journal.database, self.settings)
+        self.mutations = FileMutationService(
+            OperationService(self.journal.database, artifacts),
+            self.settings,
+            FileWrites(self.files, SnapshotContentStore(artifacts.blobs)),
+            self.run,
+            self.observer.invocation_id,
         )
         definitions: list[tuple[str, str, type[StrictModel]]] = [
             (
@@ -117,6 +137,34 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                 SearchFilesInput,
             ),
         ]
+        if self.configuration.file_tool_version == 2:
+            if self.configuration.mode in {"build", "plan"}:
+                definitions.append(
+                    (
+                        "write_file",
+                        "Create UTF-8 text or overwrite using expected_digest from read_file. "
+                        "Null requires an absent file. Parents are created. "
+                        "Plan allows .plan/ only.",
+                        WriteFileInput,
+                    )
+                )
+            if self.configuration.mode == "build":
+                definitions.extend(
+                    [
+                        (
+                            "edit_file",
+                            "Replace exact UTF-8 text using the current read_file digest. "
+                            "The match must be unique unless replace_all is true.",
+                            EditFileInput,
+                        ),
+                        (
+                            "delete_file",
+                            "Delete one regular file using its current digest. "
+                            "Directories are not supported.",
+                            DeleteFileInput,
+                        ),
+                    ]
+                )
         for name, description, schema in definitions:
             if all(
                 limit.allowed_tools is None or name in limit.allowed_tools
@@ -159,8 +207,29 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             control = CaptureControl(
                 Limits.model_validate(self.configuration.limits).tool_timeout_seconds
             )
-            method = getattr(self.files, name)
-            result = await owned_thread(lambda: method(**arguments, control=control), control)
+            if name in WRITE_TOOLS:
+                call = self.active_call.get()
+                copy = await self.copy()
+                if call is None or copy is None or self.mutations is None:
+                    raise ServiceError(
+                        ErrorCode.PERMISSION_DENIED, "A managed file invocation is required.", 403
+                    )
+                result = await self.mutations.execute(
+                    name,
+                    arguments,
+                    copy,
+                    call,
+                    control,
+                    lambda: self.authorize(name, arguments),
+                    lambda: self.event(
+                        {"id": call.tool_call_id, "name": name, "args": arguments},
+                        call.attempt_id,
+                        "running",
+                    ),
+                )
+            else:
+                method = getattr(self.files, name)
+                result = await owned_thread(lambda: method(**arguments, control=control), control)
             encoded = canonical_json(result)
             if len(encoded.encode("utf-8")) > 128 * 1024:
                 raise ServiceError(
@@ -186,9 +255,23 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
         path = arguments.get("path", ".")
         if not isinstance(path, str):
             raise ServiceError(ErrorCode.INVALID_REQUEST, "A path must be a string.", 422)
-        action = ActionFacts(name, "file_read", (Path(path),), read_only=True)
+        action = ActionFacts(
+            name,
+            "file_delete"
+            if name == "delete_file"
+            else "file_write"
+            if name in WRITE_TOOLS
+            else "file_read",
+            (Path(path),),
+            read_only=name not in WRITE_TOOLS,
+        )
         limits = (
-            HardLimit("registered read tools", "workspace_readonly", READ_TOOLS),
+            HardLimit(
+                "registered file tools",
+                "workspace_full" if self.configuration.mode == "build" else "workspace_readonly",
+                frozenset(tool.name for tool in self.tools),
+                plan_write_exception=self.configuration.mode == "plan",
+            ),
             *self.frozen.limits("frozen"),
             *live.limits("live"),
         )
@@ -222,6 +305,42 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
         request: ToolCallRequest,
         handler: Callable[[ToolCallRequest], Awaitable[ToolMessage | Command[Any]]],
     ) -> ToolMessage | Command[Any]:
+        async with self.file_lock:
+            tool_call_id = request.tool_call["id"]
+            if not isinstance(tool_call_id, str) or not tool_call_id:
+                raise ServiceError(
+                    ErrorCode.INVALID_REQUEST, "A tool call requires a stable ID.", 422
+                )
+            source = next(
+                (
+                    value
+                    for value in reversed(list(self.observer.calls.values()))
+                    if value.output is not None
+                    and any(
+                        call["id"] == request.tool_call["id"] for call in value.output.tool_calls
+                    )
+                ),
+                None,
+            )
+            if source is None:
+                raise ServiceError(
+                    ErrorCode.DEPENDENCY_CONFLICT, "The tool call has no observed model owner.", 409
+                )
+            call = FileMutationCall(
+                f"{self.observer.invocation_id}:{source.attempt_id}:{request.tool_call['id']}",
+                tool_call_id=tool_call_id,
+            )
+            token = self.active_call.set(call)
+            try:
+                return await self.dispatch(request, handler)
+            finally:
+                self.active_call.reset(token)
+
+    async def dispatch(
+        self,
+        request: ToolCallRequest,
+        handler: Callable[[ToolCallRequest], Awaitable[ToolMessage | Command[Any]]],
+    ) -> ToolMessage | Command[Any]:
         call = request.tool_call
         attempt = await self.journal.begin_attempt(
             self.observer.invocation_id,
@@ -229,25 +348,31 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             kind="tool",
             parent_attempt_id=self.observer.parent_attempt_id,
         )
+        state = self.active_call.get()
+        assert state is not None
+        state.attempt_id = attempt.id
         result: ToolMessage | None = None
         cancelled = False
         try:
             await self.authorize(call["name"], call["args"])
-            await self.event(call, attempt.id, "running")
+            if call["name"] not in WRITE_TOOLS:
+                await self.event(call, attempt.id, "running")
             value = await handler(request)
             if not isinstance(value, ToolMessage):
                 raise ServiceError(
-                    ErrorCode.INTERNAL_ERROR, "A read tool must return a message.", 500
+                    ErrorCode.INTERNAL_ERROR, "A file tool must return a message.", 500
                 )
             result = value
         except (asyncio.CancelledError, SteeringBoundary):
             cancelled = True
             raise
         except (ServiceError, OSError, ValueError) as error:
+            if isinstance(error, ServiceError) and error.details.get("recovery_required"):
+                raise
             text = (
                 error.message
                 if isinstance(error, ServiceError)
-                else "The file read could not complete."
+                else "The file operation could not complete."
             )
             result = ToolMessage(content=text, tool_call_id=call["id"], status="error")
         finally:
@@ -270,6 +395,15 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                 ),
             )
             if result is not None:
+                receipt = state.operation.result if state.operation else None
+                artifact_id = (
+                    (
+                        receipt.get("after_file_artifact_id")
+                        or receipt.get("before_file_artifact_id")
+                    )
+                    if isinstance(receipt, dict)
+                    else None
+                )
                 async with self.journal.database.transaction() as transaction:
                     message = await HistoryService(self.journal.database).record_message(
                         transaction,
@@ -280,10 +414,14 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                                 type="tool_result",
                                 tool_call_id=call["id"],
                                 tool_name=call["name"],
+                                artifact_id=artifact_id if isinstance(artifact_id, str) else None,
                                 text=result.content
                                 if isinstance(result.content, str)
                                 else json.dumps(result.content, ensure_ascii=False),
-                                data={"status": result.status},
+                                data={
+                                    "status": result.status,
+                                    "operation_id": state.operation.id if state.operation else None,
+                                },
                             )
                         ],
                         turn_id=self.run.turn_id,
@@ -312,11 +450,20 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                         id=message.id, version=message.version, digest=message.content_digest
                     )
                 )
-            await self.event(call, attempt.id, "succeeded" if status == "succeeded" else "failed")
+            await self.event(
+                call,
+                attempt.id,
+                "unknown"
+                if state.operation and state.operation.status == "unknown"
+                else "succeeded"
+                if status == "succeeded"
+                else "failed",
+            )
         assert result is not None
         return result
 
     async def event(self, call: Any, attempt_id: str, status: str) -> None:
+        state = self.active_call.get()
         async with self.journal.database.transaction() as transaction:
             invocation = await get_invocation(transaction.connection, self.observer.invocation_id)
             await execution_event(
@@ -327,7 +474,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                 {
                     "tool_call_id": call["id"],
                     "tool_name": call["name"],
-                    "operation_id": None,
+                    "operation_id": state.operation.id if state and state.operation else None,
                     "status": status,
                     "input": call["args"],
                 },

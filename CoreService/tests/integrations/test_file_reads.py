@@ -4,6 +4,7 @@ import pytest
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.integrations.file_reads import ReadOnlyFiles
+from zeekagent.persistence.blobs import content_digest
 from zeekagent.persistence.workspace_git import CaptureControl
 
 
@@ -12,6 +13,7 @@ def test_text_read_keeps_unicode_line_boundaries_and_reports_next_line(tmp_path)
     files = ReadOnlyFiles(tmp_path)
     assert files.read_file("text", 2, 1, CaptureControl(5)) == {
         "path": "text",
+        "digest": content_digest((tmp_path / "text").read_bytes()),
         "text": "\u4e2d\u6587\n",
         "start_line": 2,
         "total_lines": 3,

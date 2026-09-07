@@ -1,0 +1,315 @@
+"""Journal file-tool effects with durable before/after controlled snapshots."""
+
+import asyncio
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+from typing import Any
+
+from pydantic import JsonValue
+from sqlalchemy import select
+
+from zeekagent.application.file_snapshot_records import publish_snapshot
+from zeekagent.application.operations import OperationLease, OperationService
+from zeekagent.application.working_copies import owned_thread
+from zeekagent.config import AppSettings
+from zeekagent.configuration.model_selection import ModelResolver
+from zeekagent.domain.changes import FileState
+from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.file_snapshots import FileManifest
+from zeekagent.domain.file_tools import WRITE_TOOLS
+from zeekagent.domain.operations import ExecutionContext, Operation
+from zeekagent.domain.runs import Run
+from zeekagent.domain.serialization import content_digest, new_id
+from zeekagent.domain.working_copies import WorkingCopy, WorkingCopySettings
+from zeekagent.integrations.file_writes import FileWrites
+from zeekagent.persistence.artifact_tables import artifacts
+from zeekagent.persistence.operation_tables import operations
+from zeekagent.persistence.transactions import Database
+from zeekagent.persistence.workspace_capture import CapturedTree, StableCapture
+from zeekagent.persistence.workspace_git import CaptureControl
+
+
+async def mutated_paths(database: Database, copy_id: str) -> tuple[str, ...]:
+    async with database.engine.connect() as connection:
+        values = (
+            (
+                await connection.execute(
+                    select(operations.c.snapshot_json).where(
+                        operations.c.snapshot_json["execution_context"][
+                            "working_copy_id"
+                        ].as_string()
+                        == copy_id,
+                        operations.c.status.in_(["running", "unknown", "succeeded"]),
+                    )
+                )
+            )
+            .scalars()
+            .all()
+        )
+    return tuple(
+        sorted(
+            {
+                str(value["target"]["path"])
+                for value in values
+                if value["normalized_action"].get("tool") in WRITE_TOOLS
+            }
+        )
+    )
+
+
+@dataclass
+class FileMutationCall:
+    logical_key: str
+    operation: Operation | None = None
+    tool_call_id: str = ""
+    attempt_id: str = ""
+
+
+class FileMutationService:
+    def __init__(
+        self,
+        operations: OperationService,
+        settings: AppSettings,
+        writes: FileWrites,
+        run: Run,
+        invocation_id: str,
+    ) -> None:
+        self.operations, self.settings, self.writes = operations, settings, writes
+        self.run, self.invocation_id = run, invocation_id
+        self.database = operations.database
+
+    async def execute(
+        self,
+        name: str,
+        args: dict[str, Any],
+        copy: WorkingCopy,
+        call: FileMutationCall,
+        control: CaptureControl,
+        authorize: Callable[[], Awaitable[None]],
+        started: Callable[[], Awaitable[None]],
+    ) -> dict[str, JsonValue]:
+        request_digest = content_digest({"tool": name, "arguments": args})
+        target: dict[str, JsonValue] = {
+            "path": args["path"],
+            "root_path": copy.root_path,
+            "workspace_id": copy.workspace_id,
+        }
+        previous = await self.operations.find_run_operation(self.run.id, call.logical_key)
+        if previous is not None:
+            call.operation = previous
+            if (
+                previous.normalized_action.get("request_digest") != request_digest
+                or previous.target != target
+                or previous.generation != self.run.generation
+                or previous.invocation_id != self.invocation_id
+            ):
+                raise ServiceError(
+                    ErrorCode.DEPENDENCY_CONFLICT, "The tool call identity changed.", 409
+                )
+            if (
+                previous.status == "succeeded"
+                and isinstance(previous.result, dict)
+                and previous.result.get("operation_id") == previous.id
+                and previous.result.get("path") == args["path"]
+                and previous.result.get("status") == "succeeded"
+                and all(
+                    previous.result.get(key) == previous.normalized_action.get(key)
+                    for key in ("before_snapshot_id", "after_snapshot_id")
+                )
+            ):
+                return previous.result
+            raise ServiceError(
+                ErrorCode.OPERATION_RESULT_UNKNOWN,
+                "This tool call requires explicit reconciliation.",
+                409,
+                details={"recovery_required": True},
+            )
+        async with self.database.engine.connect() as connection:
+            unknown = await connection.scalar(
+                select(operations.c.id)
+                .where(
+                    operations.c.snapshot_json["execution_context"]["working_copy_id"].as_string()
+                    == copy.id,
+                    operations.c.status.in_(["running", "unknown"]),
+                    operations.c.snapshot_json["normalized_action"]["tool"]
+                    .as_string()
+                    .in_(WRITE_TOOLS),
+                )
+                .limit(1)
+            )
+        if unknown is not None:
+            raise ServiceError(
+                ErrorCode.OPERATION_RESULT_UNKNOWN,
+                "Reconcile the copy's pending effect before writing.",
+                409,
+                details={"recovery_required": True, "operation_id": unknown},
+            )
+
+        prepared = await owned_thread(lambda: self.writes.prepare(name, args, control), control)
+        user, project = await ModelResolver(self.database, self.settings).documents(
+            copy.workspace_id
+        )
+        patch = project.settings.get("working_copies", {})
+        if not isinstance(patch, dict) or set(patch) - {"exclude"}:
+            raise ServiceError(
+                ErrorCode.INVALID_REQUEST, "Projects may only add capture exclusions.", 422
+            )
+        project_settings = WorkingCopySettings.model_validate(patch)
+        paths = tuple(sorted({*await mutated_paths(self.database, copy.id), prepared.path}))
+        capture = StableCapture(
+            self.writes.store,
+            self.settings.working_copies,
+            control,
+            project_settings.exclude,
+            include_empty_directories=True,
+            force_include=paths,
+        )
+        root = self.writes.files.root
+        identity = {
+            "device": self.writes.files.root_identity[0],
+            "inode": self.writes.files.root_identity[1],
+        }
+
+        def snapshot() -> tuple[CapturedTree, FileManifest]:
+            tree = capture.capture(root, identity, expected_git=copy.kind == "worktree")
+            manifest = self.writes.store.verify(tree.manifest)
+            self.writes.check(prepared, control)
+            self.check_state(prepared.path, prepared.before, manifest)
+            return tree, manifest
+
+        before_tree, before_manifest = await owned_thread(snapshot, control)
+        before_id, after_id = new_id("snapshot"), new_id("snapshot")
+        call.operation = await self.operations.register(
+            call.logical_key,
+            {
+                "tool": name,
+                "request_digest": request_digest,
+                "changes": [item.model_dump(mode="json") for item in prepared.changes],
+                "before_snapshot_id": before_id,
+                "after_snapshot_id": after_id,
+            },
+            target,
+            ExecutionContext(mode="trusted_local", working_copy_id=copy.id),
+            run_id=self.run.id,
+            generation=self.run.generation,
+            invocation_id=self.invocation_id,
+        )
+        before_artifacts = await self.publish(
+            copy, call.operation, before_id, before_tree, before_manifest
+        )
+        await authorize()
+        await owned_thread(lambda: self.writes.check(prepared, control), control)
+        effect: OperationLease | None = None
+        try:
+            effect = await self.operations.record_start(call.operation.id, call.operation.version)
+            call.operation = effect.operation
+            await started()
+            await owned_thread(lambda: self.writes.apply(prepared, control), control)
+
+            def capture_after() -> tuple[CapturedTree, FileManifest]:
+                tree = capture.capture(root, identity, expected_git=copy.kind == "worktree")
+                manifest = self.writes.store.verify(tree.manifest)
+                return tree, manifest
+
+            after_tree, after_manifest = await owned_thread(capture_after, control)
+            self.check_state(prepared.path, prepared.after, after_manifest)
+            after_artifacts = await self.publish(
+                copy, call.operation, after_id, after_tree, after_manifest
+            )
+            result: dict[str, JsonValue] = {
+                "path": prepared.path,
+                "operation_id": call.operation.id,
+                "digest": prepared.after.digest if prepared.after else None,
+                "before_snapshot_id": before_id,
+                "after_snapshot_id": after_id,
+                "before_manifest_artifact_id": before_artifacts[0],
+                "after_manifest_artifact_id": after_artifacts[0],
+                "before_file_artifact_id": before_artifacts[1],
+                "after_file_artifact_id": after_artifacts[1],
+                "status": "succeeded",
+            }
+            call.operation = await self.operations.record_result(effect, "succeeded", result)
+            return result
+        except BaseException as error:
+            current = await self.operations.get(call.operation.id)
+            if current.status == "running":
+                if effect is not None:
+                    current = await self.operations.record_result(effect, "unknown", None)
+                else:
+                    await self.operations.quarantine(current.id)
+                    current = await self.operations.get(current.id)
+            call.operation = current
+            if current.status == "unknown":
+                await self.operations.quarantine(current.id)
+            if isinstance(error, asyncio.CancelledError) or not isinstance(error, Exception):
+                raise
+            raise ServiceError(
+                ErrorCode.OPERATION_RESULT_UNKNOWN,
+                "The file effect or its snapshot is uncertain; reconcile before continuing.",
+                409,
+                details={"operation_id": current.id, "recovery_required": True},
+            ) from None
+
+    @staticmethod
+    def check_state(path: str, expected: FileState | None, manifest: FileManifest) -> None:
+        entry = next((entry for entry in manifest.files if entry.path == path), None)
+        actual = (
+            FileState(
+                kind="file",
+                digest=entry.digest,
+                byte_length=entry.byte_length,
+                executable=entry.executable,
+            )
+            if entry
+            else None
+        )
+        if actual != expected or (expected is None and path in manifest.directories):
+            raise ServiceError(
+                ErrorCode.MERGE_CONFLICT, "The file changed before its snapshot was captured.", 409
+            )
+
+    async def publish(
+        self,
+        copy: WorkingCopy,
+        operation: Operation,
+        identifier: str,
+        tree: CapturedTree,
+        manifest: FileManifest,
+    ) -> tuple[str, str | None]:
+        async with self.database.transaction() as transaction:
+            await publish_snapshot(
+                transaction,
+                identifier=identifier,
+                workspace_id=copy.workspace_id,
+                session_id=copy.session_id,
+                job_id=None,
+                run_id=self.run.id,
+                reference=tree.manifest,
+                manifest=manifest,
+                captured_at=tree.captured_at,
+                owner_kind="operation",
+                owner_id=operation.id,
+                preferred_path=str(operation.target["path"]),
+            )
+            artifact_id = await transaction.connection.scalar(
+                select(artifacts.c.id).where(
+                    artifacts.c.snapshot_json["origin"]["snapshot_id"].as_string() == identifier,
+                    artifacts.c.snapshot_json["digest"].as_string() == tree.manifest.digest,
+                )
+            )
+            entry = next(
+                (entry for entry in manifest.files if entry.path == operation.target["path"]), None
+            )
+            file_id = (
+                await transaction.connection.scalar(
+                    select(artifacts.c.id).where(
+                        artifacts.c.snapshot_json["origin"]["snapshot_id"].as_string()
+                        == identifier,
+                        artifacts.c.snapshot_json["digest"].as_string() == entry.digest,
+                    )
+                )
+                if entry
+                else None
+            )
+        assert isinstance(artifact_id, str)
+        return artifact_id, file_id

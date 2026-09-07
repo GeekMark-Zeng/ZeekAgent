@@ -7,6 +7,7 @@ from sqlalchemy import insert, select
 
 from zeekagent.application.change_diffs import describe_changes
 from zeekagent.application.change_previews import link_contents, publish_diffs
+from zeekagent.application.file_mutations import mutated_paths
 from zeekagent.application.file_snapshot_records import publish_snapshot
 from zeekagent.application.jobs import JobLease, JobService, job_row
 from zeekagent.application.working_copies import WorkingCopyService, owned_thread
@@ -138,6 +139,7 @@ class ChangeSetService:
         control = CaptureControl(settings.prepare_timeout_seconds)
         store = self.copies.store
         reference = SnapshotBlob.model_validate(baseline["manifest"])
+        tool_paths = await mutated_paths(self.database, copy.id)
 
         def capture() -> tuple[
             CapturedTree, FileManifest, list[ChangeFile], CapturedTree | None, FileManifest
@@ -146,7 +148,12 @@ class ChangeSetService:
             base_reference = reference
             if lease.payload.get("refresh_target_base"):
                 base_tree = StableCapture(
-                    store, settings, control, project.exclude, include_empty_directories=True
+                    store,
+                    settings,
+                    control,
+                    project.exclude,
+                    include_empty_directories=True,
+                    force_include=tool_paths,
                 ).capture(
                     Path(root),
                     workspace["root_identity"],
@@ -156,7 +163,12 @@ class ChangeSetService:
             directory = Path(copy.root_path)
             info = directory.lstat()
             tree = StableCapture(
-                store, settings, control, project.exclude, include_empty_directories=True
+                store,
+                settings,
+                control,
+                project.exclude,
+                include_empty_directories=True,
+                force_include=tool_paths,
             ).capture(
                 directory,
                 {"device": info.st_dev, "inode": info.st_ino},
