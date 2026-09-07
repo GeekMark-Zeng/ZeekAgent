@@ -59,7 +59,7 @@ dev = [
 where = ["src"]
 
 [tool.setuptools.package-data]
-zeekagent = ["py.typed"]
+zeekagent = ["py.typed", "vendor/ripgrep/*/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -24,6 +24,7 @@ from zeekagent.application.working_copies import owned_thread
 from zeekagent.config import AppSettings
 from zeekagent.configuration.model_selection import ModelResolver
 from zeekagent.configuration.tool_permissions import tool_permissions
+from zeekagent.domain.content_search import ContentSearchInput
 from zeekagent.domain.contexts import ContextSource
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.file_tools import WRITE_TOOLS, DeleteFileInput, EditFileInput, WriteFileInput
@@ -33,6 +34,7 @@ from zeekagent.domain.runs import Run, RunConfiguration
 from zeekagent.domain.serialization import canonical_json, new_id
 from zeekagent.domain.tool_permissions import ToolPermissionSnapshot
 from zeekagent.domain.working_copies import WorkingCopy
+from zeekagent.integrations.content_search import ContentSearch
 from zeekagent.integrations.file_reads import ReadOnlyFiles
 from zeekagent.integrations.file_writes import FileWrites
 from zeekagent.persistence.conversation_tables import sessions
@@ -46,7 +48,7 @@ from zeekagent.runtime.model_observer import ModelObserver
 from zeekagent.runtime.policy import SteeringBoundary
 from zeekagent.security.permissions import ActionFacts, HardLimit, PermissionPolicy
 
-READ_TOOLS = frozenset({"read_file", "list_directory", "search_files"})
+READ_TOOLS = frozenset({"read_file", "list_directory", "search_files", "search_content"})
 PathArgument = Annotated[str, Field(min_length=1, max_length=4096)]
 
 
@@ -137,7 +139,17 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                 SearchFilesInput,
             ),
         ]
-        if self.configuration.file_tool_version == 2:
+        if self.configuration.file_tool_version >= 3:
+            definitions.append(
+                (
+                    "search_content",
+                    "Search text inside the copy and local gitignore scope. Defaults to literal "
+                    "matching; regex and case-insensitive modes require ripgrep. "
+                    "Results are bounded line previews.",
+                    ContentSearchInput,
+                )
+            )
+        if self.configuration.file_tool_version >= 2:
             if self.configuration.mode in {"build", "plan"}:
                 definitions.append(
                     (
@@ -227,6 +239,10 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                         "running",
                     ),
                 )
+            elif name == "search_content":
+                request = ContentSearchInput.model_validate(arguments)
+                search = ContentSearch(self.files)
+                result = await owned_thread(lambda: search.search(request, control), control)
             else:
                 method = getattr(self.files, name)
                 result = await owned_thread(lambda: method(**arguments, control=control), control)

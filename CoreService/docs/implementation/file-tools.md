@@ -4,7 +4,7 @@
 
 ## 读取工具 I10a
 
-I10b 已接入普通文件写入、编辑、删除及前后快照，详见[写入与核对](file-mutations.md)。
+I10b 已接入普通文件写入、编辑、删除及前后快照，详见[写入与核对](file-mutations.md)。I10c 已增加[内容搜索](content-search.md)，提供有界 ripgrep 和固定文本回退。
 
 I10a 将 `read_file`、`list_directory`、`search_files` 接入主 Agent 的原生 `create_agent`。只有新接受的 Run 具有冻结工具权限、主模型支持 tool calling、会话使用 `trusted_local` 且工作副本就绪时，才注册这些工具。Build 与 Plan 均可读取；没有工作区、旧 Run 缺少权限快照、隔离模式或模型不支持工具时不注册，不回退读取原目录。
 
@@ -31,7 +31,7 @@ settings:
   permissions:
     automatic_level: workspace_full
     max_level: full
-    allowed_tools: [read_file, list_directory, search_files, write_file, edit_file, delete_file]
+    allowed_tools: [read_file, list_directory, search_files, search_content, write_file, edit_file, delete_file]
 ```
 
 两个级别均支持 `workspace_readonly`、`workspace_full`、`full`。`allowed_tools` 省略或 null 表示此层不缩小工具集合，空列表禁止全部工具。用户和项目配置分别形成硬限制，项目列表不能覆盖用户限制。接受 Run 时冻结两层配置；派发前重读两层并与冻结限制、当前 Agent 的工具/工作副本边界取交集。取消、代次变化、待处理引导、工作副本绑定变化或配置失效会阻止派发。运行中放宽配置不能扩张本轮已冻结权限。
@@ -48,4 +48,4 @@ Build 的上限为工作副本读写，Plan 为只读加 `.plan/` 的 write_file
 
 ## 后续任务
 
-I10 仍未整体完成：目录/根目录删除、ripgrep 内容搜索、Git、网络抓取及搜索 Provider 尚待接入。I08 仍有会话与 Agent 权限配置、审批/Grant 原生恢复；I11 仍有本机命令及 Linux 容器执行器。当前没有新增 REST 路由，也没有把模拟模型协议测试描述为真实外部 Provider 联调。
+I10 仍未整体完成：目录/根目录删除、Git、网络抓取及搜索 Provider 尚待接入。I08 仍有会话与 Agent 权限配置、审批/Grant 原生恢复；I11 仍有本机命令及 Linux 容器执行器。当前没有新增 REST 路由，也没有把模拟模型协议测试描述为真实外部 Provider 联调。
