@@ -1,0 +1,42 @@
+# 模型输入估算与上下文超限暂停
+
+[返回索引](../README.md) · [相关记忆与上下文](context-memory.md) · [模型接入](model-integration.md) · [任务清单](task-list.md)
+
+## I17b：已交付范围
+
+每次主 Agent 的原生模型调用，在完成历史投影、系统提示和相关记忆注入后，使用冻结的具体模型 `max_input_tokens` 检查本次输入。重试、工具往返后的下一次调用和备用模型也执行检查；不能仅凭最初一轮输入符合限制，就跳过后续增长的上下文。
+
+实现复用 `on_chat_model_start` 的原生输入和 `count_tokens_approximately`，通过 docs-langchain/reference-langchain 与安装包核验[计数接口](https://reference.langchain.com/python/langchain-core/messages/utils/count_tokens_approximately)。远端已明确拒绝的上下文溢出使用原生 [ContextOverflowError](https://reference.langchain.com/python/langchain-core/exceptions/ContextOverflowError) 分类，不自行按错误文字猜测。
+
+本子项是派发前估算与超限收束，不表示完整 I17 已交付。自动摘要、pin、压缩预览/应用、clear 和完整暂停恢复仍保留后续任务。本次不引入 Deep Agents、新依赖或新的 REST 路由。
+
+## 计数内容与限制含义
+
+- 计入实际原生消息，包括系统提示、当前相关记忆、用户输入、助手输出、工具调用参数、工具结果和消息角色开销。
+- 计入本次调用的工具定义；不是只统计已调用工具。存在原生 `response_format` 时也估算结构化输出格式定义的输入开销，类型化模型先转为 JSON Schema。
+- 当前计数器按每张图片 85 token 作固定近似，不把 Base64 图片字符数当作文本 token。分辨率、语言和 Provider 的实际 token 化可能使估算偏高或偏低；不能把该值作为远端保证或计费事实。
+- 原生批次按每个请求分别检查上限，Context 的估算保留该批次总量。当前 Agent 通常为单个请求。
+
+当前 LangChain 计数器假定 AIMessage 的列表内容已嵌入工具调用。若列表为空但独立 tool_calls 中存在参数，会漏计这部分。本服务仅在**计数视图**中补齐尚未嵌入的调用，避免遗漏或重复计算；实际消息、Provider 请求和历史摘要均不因此改写。
+
+`max_input_tokens` 在本服务中表示可用的输入额度，恰好等于估算值允许派发；`max_output_tokens` 继续作为原有输出请求上限，二者不是金额或累计用量预算。对于输入与输出共用总窗口的端点，模型配置应声明预留所需输出后允许的输入额度；服务不根据未知 Provider 规则推断总窗口。D40 的 token/费用硬预算仍在 V2。
+
+配置在接受 Run 时冻结。运行中修改声明容量不能扩大或缩小该运行的既定输入上限；实际 Provider 若有更低限制，仍可能返回原生 ContextOverflowError。缺少对应冻结模型身份的调用被拒绝，不跳过检查。
+
+## 超限与备用模型
+
+本地估算超过声明上限时，在创建新的模型 Attempt、Context 记录和助手流之前中止派发。图 Attempt 保存 `context_input_limit` 诊断，包含模型引用、估算输入和声明上限；Run 转为 paused，阶段及运行事件保存可读原因，不创建虚假的“已调用模型”记录。
+
+Provider 返回原生 ContextOverflowError 时，已有模型请求与实际输入记录保留，图 Attempt 保存 `provider_context_overflow`，Run 同样暂停。不会重复发送相同超限请求。普通错误仍沿用原有权限、参数、瞬时重试或恢复核对规则。
+
+主模型超限不自动切换模型：保留当前任务，等待后续上下文管理或用户处理。当主模型已因瞬时错误进入既有备用链时，某个备用候选容量不足可跳过，继续检查下一候选；权限/配置故障仍会立即阻止后续 I/O。候选的实际模型标识和冻结上限分别核对，不沿用主模型容量。
+
+暂停不会裁掉消息、吞掉工具组、重写记忆或回滚已完成的文件修改。已经保存的工具结果和副作用收据继续存在。完整 Run resume 尚未交付时，可以显式取消暂停运行释放会话，另建会话并选择更大的输入配置；更改默认模型本身不代表已经恢复原执行线。
+
+## Context 读回与验证边界
+
+已进入模型调用的 Context.estimated_input_tokens 现在包含消息、工具定义和响应格式的估算总量；诊断 `context_token_estimate` 提供 message_tokens、tool_tokens、response_format_tokens 和估算器信息。Provider usage 保持独立，失败或未知用量不填零。`input_digest` 继续对应实际原生消息组，额外格式/工具开销在诊断中单列，不改变既有消息摘要语义。
+
+预检拦截不覆盖最近一次实际输入：尚无捕获记录时 GET context 仍返回 404；已有记录时仍返回之前记录。GET 不额外检索、调用模型或构造假定上下文。
+
+已验证三协议记忆注入后的拒绝、大工具定义/结果、空列表工具调用计数、原始消息不变、候选容量跳过、主模型不自动换模，以及远端标准溢出不重试。测试采用原生 SDK/Agent 与模拟 HTTP，未宣称已验证真实 Provider 的精确 token 边界；该边界仍需真实模型验收。

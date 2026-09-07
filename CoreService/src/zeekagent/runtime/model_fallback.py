@@ -20,6 +20,7 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.runs import RunConfiguration
 from zeekagent.integrations.image_content import image_media_type
 from zeekagent.integrations.models import ModelFactory, transient_model_error
+from zeekagent.runtime.context_limits import is_context_overflow
 
 
 class FallbackInputUnsupported(ServiceError):
@@ -92,7 +93,9 @@ class SafeModelFallback(AgentMiddleware[AgentState[Any], Any]):
             try:
                 return await handler(candidate)
             except Exception as error:
-                if not transient_model_error(error):
+                if not transient_model_error(error) and not (
+                    candidate.model is not request.model and is_context_overflow(error)
+                ):
                     blocked = error
                 raise
 

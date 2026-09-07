@@ -1,0 +1,179 @@
+"""Input admission counts the complete request without trimming conversation history."""
+
+import json
+from pathlib import Path
+
+import httpx
+import httpx2
+import pytest
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
+from pydantic import BaseModel
+
+from tests.api.test_memories import remember
+from tests.api.test_run_execution import create_turn, wait_status
+from tests.integrations.test_models import binding
+from tests.runtime.test_driver import accept
+from tests.runtime.test_driver import execution as execution
+from tests.runtime.test_file_mutations import services
+from tests.runtime.test_file_tools import install_transport, messages, workspace_session
+from zeekagent.api.app import create_app
+from zeekagent.application.contexts import ContextService
+from zeekagent.config import AppSettings
+from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.runtime.context_limits import estimate_input
+
+
+def test_estimate_includes_system_tools_and_response_schema():
+    group = [SystemMessage(content="System rules."), HumanMessage(content="Hello")]
+    plain = estimate_input([group], {})
+    complete = estimate_input(
+        [group],
+        {
+            "tools": [{"name": "large_tool", "description": "x" * 4000}],
+            "response_format": {"type": "json_schema", "schema": {"description": "y" * 800}},
+        },
+    )
+    assert complete.message_tokens == plain.total
+    assert complete.tool_tokens >= 1000
+    assert complete.format_tokens >= 200
+    assert complete.total == complete.message_tokens + complete.tool_tokens + complete.format_tokens
+
+
+def test_image_estimate_counts_images_without_counting_base64_payload_length():
+    def image(size):
+        return HumanMessage(
+            content=[
+                {"type": "image_url", "image_url": {"url": "data:image/png;base64," + "A" * size}}
+            ]
+        )
+
+    assert estimate_input([[image(40)]], {}).total == estimate_input([[image(40000)]], {}).total
+    assert estimate_input([[image(40)]], {}).total >= 85
+
+
+def test_batches_count_tool_and_format_overhead_for_each_request():
+    group = [HumanMessage(content="Hello")]
+    parameters = {"tools": [{"name": "tool"}], "response_format": {"type": "json_object"}}
+    single = estimate_input([group], parameters)
+    batch = estimate_input([group, group], parameters)
+    assert batch.per_request == (single.total, single.total)
+    assert batch.total == single.total * 2
+
+
+def test_typed_response_schema_is_estimated_without_an_extra_model_call():
+    class Result(BaseModel):
+        answer: str
+
+    estimate = estimate_input([[HumanMessage(content="Hello")]], {"response_format": Result})
+    assert estimate.format_tokens > 0
+
+
+def test_tool_call_arguments_are_counted_when_native_content_is_an_empty_list():
+    message = AIMessage(
+        content=[],
+        tool_calls=[{"id": "call", "name": "write_file", "args": {"content": "x" * 12000}}],
+    )
+    estimate = estimate_input([[message, ToolMessage(content="done", tool_call_id="call")]], {})
+    assert estimate.total >= 3000
+    assert message.content == []
+
+
+def test_embedded_tool_calls_are_not_counted_twice():
+    call = {"id": "call", "name": "write_file", "args": {"content": "x" * 12000}}
+    message = AIMessage(content=[{"type": "tool_call", **call}], tool_calls=[call])
+    assert 3000 <= estimate_input([[message]], {}).total < 4000
+
+
+def configure_limit(execution, value):
+    path, document = execution[4:]
+    document["providers"]["test"]["definition"]["model_profiles"][0]["max_input_tokens"] = value
+    path.write_text(json.dumps(document), encoding="utf-8")
+
+
+async def test_oversized_first_input_pauses_without_request_or_phantom_context(execution):
+    runs, driver, session, requests, *_ = execution
+    configure_limit(execution, 1)
+    run = await accept(runs, session)
+    configure_limit(execution, 16384)
+    await driver.execute(await runs.claim("worker"))
+    assert (await runs.get(run.id)).status == "paused"
+    assert requests == []
+    assert not [item for item in await messages(runs, session) if item["role"] == "assistant"]
+    with pytest.raises(ServiceError) as error:
+        await ContextService(runs.database).get(session_id=session)
+    assert error.value.code == ErrorCode.RESOURCE_NOT_FOUND
+
+
+async def test_tool_definitions_alone_can_exceed_the_input_limit(execution, tmp_path):
+    runs, driver, *_ = execution
+    configure_limit(execution, 400)
+    session = await workspace_session(execution, tmp_path / "project")
+    requests = install_transport(execution, [("read_file", {"path": "file.txt"})])
+    run = await accept(runs, session)
+    await driver.execute(await runs.claim("worker"))
+    assert (await runs.get(run.id)).status == "paused"
+    assert requests == []
+
+
+async def test_large_tool_result_stops_the_next_request_and_keeps_earlier_context(
+    execution, tmp_path
+):
+    runs, driver, *_ = execution
+    configure_limit(execution, 5000)
+    session = await workspace_session(execution, tmp_path / "project")
+    copy, _, _ = await services(execution, session)
+    (Path(copy.root_path) / "large.txt").write_text("x" * 60000)
+    requests = install_transport(execution, [("read_file", {"path": "large.txt"})])
+    run = await accept(runs, session)
+    await driver.execute(await runs.claim("worker"))
+    assert (await runs.get(run.id)).status == "paused"
+    assert len(requests) == 1
+    tools = [item for item in await messages(runs, session) if item["role"] == "tool"]
+    assert len(tools) == 1
+    assert "x" * 60000 in tools[0]["content_blocks"][0]["text"]
+    context = await ContextService(runs.database).get(session_id=session)
+    assert context.estimated_input_tokens < 5000
+    assert any(
+        item.code == "context_token_estimate" and item.details["tool_tokens"] > 0
+        for item in context.diagnostics
+    )
+
+
+@pytest.mark.parametrize("protocol", ["openai_chat", "openai_responses", "anthropic_messages"])
+async def test_memory_is_included_before_each_protocol_budget_check(tmp_path, protocol):
+    requests = []
+
+    def respond(request):
+        requests.append(request)
+        return httpx2.Response(500, json={"error": "Must not dispatch"})
+
+    definition = binding(protocol).provider.model_dump(mode="json")
+    definition["model_profiles"][0]["max_input_tokens"] = 300
+    (tmp_path / "config.yaml").write_text(
+        json.dumps(
+            {
+                "settings": {"default_model_ref": "test/test-model"},
+                "providers": {"test": {"enabled": True, "definition": definition}},
+            }
+        )
+    )
+    app = create_app(AppSettings(data_dir=tmp_path), model_transport=httpx2.MockTransport(respond))
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app), base_url="http://127.0.0.1:8765"
+        ) as client:
+            session = (
+                await client.post(
+                    "/api/v1/sessions",
+                    json={"workspace_id": None, "execution_mode": "trusted_local"},
+                    headers={"Idempotency-Key": "session"},
+                )
+            ).json()
+            await remember(client, content="Python " + "fact " * 300)
+            accepted = (await create_turn(client, session["id"], "query", text="Python")).json()
+            final = await wait_status(client, accepted["run_id"], {"paused", "failed"})
+            assert final["status"] == "paused"
+            assert requests == []
+            assert (
+                await client.get(f"/api/v1/sessions/{session['id']}/context")
+            ).status_code == 404

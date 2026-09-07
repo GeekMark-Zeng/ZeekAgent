@@ -314,7 +314,7 @@ D28–D35于2026-09-06收到用户答复，实施边界如下；文档进入定�
 
 自动检索在每次模型调用前依据本轮原文及已生效引导/回答执行，用户和当前工作区合并后最多 top_k。retrieval_enabled 默认 true；max_injected_tokens 默认 2048，两者可由用户/项目配置覆盖。记忆是不能授权的不可信事实，永久保存不等于始终注入。故障可诊断降级，但显式 Store 读取/搜索不使用索引正文代替事实。
 
-Context 在原生模型输入边界按 attempt 捕获，session/invocation 查询只返回最后已提交记录，尚无记录时 404。来源保存 ID、版本与摘要，不在 Context 重复保存记忆正文；estimated_input_tokens 与 provider usage 独立。完整 token 窗口和压缩继续由 I17 实施。
+Context 在原生模型输入边界按 attempt 捕获，session/invocation 查询只返回最后已提交记录，尚无记录时 404。来源保存 ID、版本与摘要，不在 Context 重复保存记忆正文；estimated_input_tokens 与 provider usage 独立。I17b 已接入派发前完整输入估算和超限暂停；估算包含工具/响应格式开销并提供明细诊断，预检拒绝不生成新的 Context。自动摘要、精确计量和压缩继续由 I17 实施。
 
 
 ## D63–D68 工作副本准备补充（2026-09-07）

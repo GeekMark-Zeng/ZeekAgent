@@ -7,7 +7,6 @@ from uuid import UUID
 
 from langchain_core.callbacks import AsyncCallbackHandler
 from langchain_core.messages import AIMessage, BaseMessage
-from langchain_core.messages.utils import count_tokens_approximately
 from langchain_core.outputs import ChatGeneration, LLMResult
 
 from zeekagent.application.contexts import ContextService
@@ -19,6 +18,7 @@ from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.resources import ContentBlock
 from zeekagent.domain.runs import Usage
 from zeekagent.domain.serialization import content_digest
+from zeekagent.runtime.context_limits import ContextInputLimit, estimate_input
 from zeekagent.runtime.memory_context import current_memory
 
 
@@ -78,12 +78,14 @@ class ModelObserver(AsyncCallbackHandler):
         *,
         parent_attempt_id: str | None = None,
         source_ids: list[str] | None = None,
+        input_limits: dict[str, int] | None = None,
     ) -> None:
         self.journal = journal
         self.streams = MessageStreams(journal.database)
         self.invocation_id = invocation_id
         self.parent_attempt_id = parent_attempt_id
         self.source_ids = source_ids
+        self.input_limits = input_limits or {}
         self.message_sources: list[ContextSource] = []
         self.source_aliases: dict[str, str] = {}
         self.context_diagnostics: list[Diagnostic] = []
@@ -99,6 +101,16 @@ class ModelObserver(AsyncCallbackHandler):
         parent_run_id: UUID | None = None,
         **kwargs: Any,
     ) -> None:
+        model_ref = (kwargs.get("metadata") or {}).get("zeek_model_ref")
+        estimate = estimate_input(messages, kwargs.get("invocation_params") or {})
+        limit = self.input_limits.get(model_ref) if isinstance(model_ref, str) else None
+        if self.input_limits and limit is None:
+            raise ServiceError(
+                ErrorCode.DEPENDENCY_CONFLICT, "The model has no frozen input limit.", 409
+            )
+        if limit is not None and any(tokens > limit for tokens in estimate.per_request):
+            assert isinstance(model_ref, str)
+            raise ContextInputLimit(model_ref, max(estimate.per_request), limit)
         attempt = await self.journal.begin_attempt(
             self.invocation_id,
             "model:" + str(run_id),
@@ -125,10 +137,11 @@ class ModelObserver(AsyncCallbackHandler):
             input_digest=content_digest(
                 [[message.model_dump(mode="json") for message in group] for group in messages]
             ),
-            estimated_tokens=sum(count_tokens_approximately(group) for group in messages),
+            estimated_tokens=estimate.total,
             diagnostics=[
                 *self.context_diagnostics,
                 *(injection.diagnostics if injection is not None else []),
+                estimate.diagnostic(),
             ],
         )
         source_ids = list(

@@ -86,6 +86,7 @@
   - [x] I16c D59–D61 相关记忆注入：每次模型请求前从 Store 重读用户/当前项目共享 Top-K，去重/删除抑制、独立开关、整条 token 估算预算、可见故障降级；三协议、重试/备用模型和检索期间引导均已接入。
 - [ ] I17 实现 SummarizationMiddleware 适配、轮次分层与 token 预算、pin 超限、工具消息成组合法性、压缩预览/应用/clear、上下文及子运行来源图。
   - [x] I17a D62 实际上下文读回：每个原生模型 attempt 保存消息/记忆来源版本及摘要、模型标识、估算与真实 usage；两个 GET 不触发模型调用，首次调用前 404，后续记忆修改保留历史审计。
+  - [x] I17b 每次原生模型派发前检查消息/记忆/工具定义/响应格式的输入估算与冻结容量；本地或原生 Provider 上下文溢出暂停，候选模型分别检查，拒绝时不生成虚假 Context 或删改历史，见[输入窗口保护](context-limits.md)。自动摘要、pin/压缩/clear 和完整恢复继续实施。
 - [ ] I18 实现配置来源覆盖、作用域 AGENTS、Skill frontmatter/资源校验、发现/导入/启禁、渐进激活与 use_skill 兼容工具。
 - [ ] I19 实现新 MCPAdapter 的 stdio/Streamable HTTP/legacy SSE、工具发现/开关、按会话生命周期、首次确认、健康、静态认证及 OAuth/PKCE/刷新/elicitation。
 - [ ] I20 实现 Plugin 本地/Git 导入、组合包严格校验、命名空间与歧义诊断、安装计划审批、独立依赖环境及失败不激活。

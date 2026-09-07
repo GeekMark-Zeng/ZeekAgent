@@ -32,6 +32,7 @@ async def execution(tmp_path):
     await connections.open()
     assert connections.business is not None
     definition = binding("openai_chat").provider.model_dump(mode="json")
+    definition["model_profiles"][0]["max_input_tokens"] = 16384
     config = {
         "settings": {"default_model_ref": "test/test-model"},
         "providers": {"test": {"enabled": True, "definition": definition}},

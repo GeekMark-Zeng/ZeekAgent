@@ -30,6 +30,7 @@ from zeekagent.integrations.models import (
 )
 from zeekagent.persistence.connections import Connections
 from zeekagent.runtime.context import ContextAssembler
+from zeekagent.runtime.context_limits import is_context_overflow, overflow_diagnostic
 from zeekagent.runtime.event_projection import GraphEventProjection
 from zeekagent.runtime.file_tools import FileToolMiddleware
 from zeekagent.runtime.main_graph import build_main_graph
@@ -154,7 +155,16 @@ class RunDriver:
             model_ref=configuration.model_ref,
         )
         attempt = await self.journal.begin_attempt(invocation.id, new_id("graph"), kind="graph")
-        observer = ModelObserver(self.journal, invocation.id, parent_attempt_id=attempt.id)
+        observer = ModelObserver(
+            self.journal,
+            invocation.id,
+            parent_attempt_id=attempt.id,
+            input_limits={
+                binding.model_ref: binding.profile.max_input_tokens
+                for binding in [configuration.model_binding, *configuration.fallback_bindings]
+                if binding is not None
+            },
+        )
         projection = GraphEventProjection(observer)
         control = ExecutionControl(ModelCallScope())
         self.controls[run.id] = control
@@ -284,7 +294,9 @@ class RunDriver:
                 "cancelled" if cancelled else ("failed" if error else "succeeded")
             )
             diagnostic = (
-                Diagnostic(
+                overflow_diagnostic(error)
+                if error is not None and not cancelled and is_context_overflow(error)
+                else Diagnostic(
                     code="graph_interrupted" if cancelled else "graph_failed",
                     severity="error",
                     message="Graph execution did not finish normally.",
@@ -365,7 +377,9 @@ class RunDriver:
                 await self.runs.finish(run.id, current.generation, "cancelled")
             elif current.status == "running":
                 reason = (
-                    error.message
+                    overflow_diagnostic(error).message
+                    if is_context_overflow(error)
+                    else error.message
                     if isinstance(error, ServiceError)
                     else (
                         "The model request failed."
@@ -390,7 +404,7 @@ class RunDriver:
                     isinstance(error, ServiceError)
                     and error.details.get("recovery_required") is True
                 )
-                if not recovery and transient_model_error(error):
+                if not recovery and (transient_model_error(error) or is_context_overflow(error)):
                     await self.runs.set_waiting(run.id, current.generation, "paused", reason)
                 else:
                     await self.runs.finish(
