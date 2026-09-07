@@ -5,8 +5,10 @@ import logging
 
 from sqlalchemy import select
 
+from zeekagent.application.execution_recovery import ExecutionRecovery
 from zeekagent.application.run_continuations import RunContinuationService
 from zeekagent.application.runs import RunService
+from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.runs import Run
 from zeekagent.domain.serialization import new_id
 from zeekagent.persistence import run_tables
@@ -32,6 +34,7 @@ class RunDispatcher:
         if self.loop_task is not None:
             raise RuntimeError("Run dispatch is already started.")
         await self.runs.recover_interrupted()
+        await ExecutionRecovery(self.runs, self.driver.connections.saver).reconcile()
         if self.driver.connections.saver is not None:
             async with self.runs.database.engine.connect() as connection:
                 waiting = list(
@@ -45,7 +48,13 @@ class RunDispatcher:
                 )
             continuation = RunContinuationService(self.runs, self.driver.connections.saver)
             for run_id in waiting:
-                await continuation.queue_answered(run_id)
+                try:
+                    await continuation.queue_answered(run_id)
+                except ServiceError as error:
+                    run = await self.runs.get(run_id)
+                    await self.runs.finish(
+                        run_id, run.generation, "recovery_required", error.message
+                    )
         self.loop_task = asyncio.create_task(self._loop())
 
     def notify(self) -> None:

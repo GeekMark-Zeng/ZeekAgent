@@ -33,7 +33,9 @@ TRANSITIONS: dict[RunStatus, frozenset[str]] = {
     "waiting_input": frozenset({"running", "cancelling", "recovery_required"}),
     "paused": frozenset({"running", "cancelling", "recovery_required"}),
     "cancelling": frozenset({"cancelled", "recovery_required"}),
-    "recovery_required": frozenset({"running", "paused", "cancelling"}),
+    "recovery_required": frozenset(
+        {"running", "paused", "waiting_input", "waiting_approval", "cancelling"}
+    ),
     "cancelled": frozenset(),
     "failed": frozenset(),
     "succeeded": frozenset(),

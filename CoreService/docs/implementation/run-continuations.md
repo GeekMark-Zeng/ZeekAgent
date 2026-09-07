@@ -26,6 +26,6 @@ continue 验证明确的 checkpoint ID，但实际原生续跑使用线程最新
 
 文件审批现已复用同一队列和原生 interrupt，决定与可恢复任务排队在同一业务事务完成，详见[审批执行边界](approvals.md)。自动审批续跑同样不重置累计运行时长。
 
-本阶段尚不代表完整 I08/I14/I25：历史 replay 仍需要文件影响预览与新 Run 关联；审批编辑、任意历史锚点、崩溃遗留 Attempt 核对及更多恢复场景继续按连续实施计划推进。
+崩溃遗留 Attempt、部分消息、原生等待状态和恢复队列已由[执行恢复](execution-recovery.md)接入。本阶段尚不代表完整 I08/I14/I25：历史 replay 仍需要文件影响预览与新 Run 关联；审批编辑、任意历史锚点及其余恢复场景继续按连续实施计划推进。
 
 框架依据：[原生中断](https://docs.langchain.com/oss/python/langgraph/interrupts)、[子图状态与恢复](https://docs.langchain.com/oss/python/langgraph/use-subgraphs#view-subgraph-state)、[StateSnapshot](https://reference.langchain.com/python/langgraph/types/StateSnapshot)。已通过 docs-langchain/reference-langchain 和原生 SQLite 图执行验证。

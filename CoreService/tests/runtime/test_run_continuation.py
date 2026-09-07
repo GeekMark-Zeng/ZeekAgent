@@ -14,8 +14,10 @@ from tests.runtime.test_file_mutations import effect_rows, services
 from tests.runtime.test_file_tools import messages, tool_stream, workspace_session
 from zeekagent.application.contexts import ContextService
 from zeekagent.application.run_continuations import RunContinuationService
+from zeekagent.application.run_inputs import RunInputService
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.run_resume import RunResume
+from zeekagent.domain.runs import RunInputCreate
 from zeekagent.integrations.models import ModelFactory, transient_model_error
 
 
@@ -130,3 +132,38 @@ async def test_resume_rejects_stale_checkpoint_and_duplicate_pending_request(
     with pytest.raises(ServiceError) as error:
         await service.resume(run.id, continuation(current), current.version, "duplicate")
     assert error.value.code == ErrorCode.DEPENDENCY_CONFLICT
+
+
+async def test_paused_run_accepts_steering_when_explicitly_continued(execution, monkeypatch):
+    runs, driver, session, requests, *_ = execution
+    state = fail_then_resume(execution, monkeypatch)
+    run = await accept(runs, session)
+    await driver.execute(await runs.claim("first"))
+    run = await runs.get(run.id)
+    await RunInputService(runs.database).submit(
+        run.id,
+        RunInputCreate(
+            kind="steer",
+            expected_generation=run.generation,
+            input={
+                "content_blocks": [
+                    {"type": "text", "text": "Continue with the revised requirement."}
+                ]
+            },
+        ),
+        run.version,
+        "steer",
+    )
+    current = await runs.get(run.id)
+    await RunContinuationService(runs, driver.connections.saver).resume(
+        run.id,
+        continuation(current),
+        current.version,
+        "continue",
+    )
+    state["fail"] = False
+    await driver.execute(await runs.claim("resumed"))
+    final = await runs.get(run.id)
+    assert final.status == "succeeded"
+    assert final.generation == 2
+    assert "revised requirement" in json.dumps(requests[-1]["messages"])

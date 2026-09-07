@@ -11,7 +11,7 @@ from zeekagent.application.runs import RunService
 from zeekagent.domain.approvals import Approval
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.run_resume import RunResume
-from zeekagent.domain.runs import Run
+from zeekagent.domain.runs import Run, RunInput
 from zeekagent.persistence import conversation_tables, execution_tables
 from zeekagent.persistence.continuation_tables import run_continuations
 from zeekagent.persistence.execution_repository import get_invocation
@@ -24,8 +24,10 @@ from zeekagent.persistence.run_repository import (
     run_row,
     save_run,
 )
+from zeekagent.persistence.run_tables import run_inputs
 from zeekagent.persistence.run_tables import runs as run_table
 from zeekagent.persistence.transactions import MutationResult, Transaction
+from zeekagent.persistence.working_copy_tables import working_copies
 
 
 async def reject_unknown_effects(transaction: Transaction, run_id: str) -> None:
@@ -39,6 +41,7 @@ async def reject_unknown_effects(transaction: Transaction, run_id: str) -> None:
             ErrorCode.OPERATION_RESULT_UNKNOWN,
             "Reconcile every pending effect before resuming.",
             409,
+            details={"operation_id": unresolved},
         )
 
 
@@ -140,7 +143,30 @@ class RunContinuationService:
                 "Resume values must match saved business answers.",
                 403,
             )
-        if run.pending_approval_ids or (run.pending_input_ids and not signals):
+        if run.pending_input_ids and not signals:
+            inputs = [
+                RunInput.model_validate(value)
+                for value in (
+                    await transaction.connection.scalars(
+                        select(run_inputs.c.snapshot_json).where(
+                            run_inputs.c.id.in_(run.pending_input_ids)
+                        )
+                    )
+                ).all()
+            ]
+            if {item.id for item in inputs} != set(run.pending_input_ids) or any(
+                item.kind != "steer"
+                or item.run_id != run.id
+                or item.expected_generation != run.generation
+                or item.status != "pending"
+                for item in inputs
+            ):
+                raise ServiceError(
+                    ErrorCode.DEPENDENCY_CONFLICT,
+                    "Resolve pending graph inputs before continuation.",
+                    409,
+                )
+        if run.pending_approval_ids:
             raise ServiceError(
                 ErrorCode.DEPENDENCY_CONFLICT,
                 "Resolve pending graph inputs before continuation.",
@@ -285,7 +311,16 @@ async def claim_continuation(
     service: RunService, owner: str, excluded: tuple[str, ...]
 ) -> Run | None:
     async with service.database.transaction() as transaction:
-        row = (
+        copy_ready = (
+            select(working_copies.c.id)
+            .where(
+                working_copies.c.id == conversation_tables.sessions.c.working_copy_id,
+                working_copies.c.status == "ready",
+                working_copies.c.capture_job_id.is_(None),
+            )
+            .exists()
+        )
+        rows = (
             (
                 await transaction.connection.execute(
                     select(run_table)
@@ -302,23 +337,54 @@ async def claim_continuation(
                         run_table.c.id.not_in(excluded),
                         conversation_tables.sessions.c.archived_at.is_(None),
                         conversation_tables.sessions.c.active_run_id == run_table.c.id,
+                        conversation_tables.sessions.c.working_copy_id.is_(None) | copy_ready,
                     )
                     .order_by(run_table.c.created_at)
-                    .limit(1)
+                    .limit(100)
                 )
             )
             .mappings()
-            .one_or_none()
+            .all()
         )
-        if row is None:
-            return None
-        run = run_record(row)
-        await reject_unknown_effects(transaction, run.id)
-        await transaction.connection.execute(
-            update(run_continuations)
-            .where(run_continuations.c.run_id == run.id)
-            .values(status="claimed")
-        )
-        return await service._transition(
-            transaction, row, "running", "Resuming the confirmed checkpoint.", worker_owner=owner
-        )
+        for row in rows:
+            run = run_record(row)
+            try:
+                await reject_unknown_effects(transaction, run.id)
+            except ServiceError as error:
+                if error.code != ErrorCode.OPERATION_RESULT_UNKNOWN:
+                    raise
+                await transaction.connection.execute(
+                    update(run_continuations)
+                    .where(
+                        run_continuations.c.run_id == run.id,
+                    )
+                    .values(status="blocked")
+                )
+                if run.status != "recovery_required":
+                    run = await service._transition(
+                        transaction, row, "recovery_required", error.message
+                    )
+                await run_event(
+                    transaction,
+                    run,
+                    "recovery.required",
+                    {
+                        "operation_ids": [str(error.details["operation_id"])],
+                        "reason": error.message,
+                        "available_actions": ["reconcile", "abort"],
+                    },
+                )
+                continue
+            await transaction.connection.execute(
+                update(run_continuations)
+                .where(run_continuations.c.run_id == run.id)
+                .values(status="claimed")
+            )
+            return await service._transition(
+                transaction,
+                row,
+                "running",
+                "Resuming the confirmed checkpoint.",
+                worker_owner=owner,
+            )
+        return None

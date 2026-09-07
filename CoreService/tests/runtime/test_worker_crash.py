@@ -1,0 +1,245 @@
+"""Hard process exits leave native checkpoints and partial public records recoverable."""
+
+import asyncio
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import httpx
+import httpx2
+import pytest
+
+from tests.api.test_run_execution import create_turn, wait_status
+from tests.integrations.test_models import binding, chat_stream
+from zeekagent.api.app import create_app
+from zeekagent.config import AppSettings
+from zeekagent.integrations.process_flags import creation_flags
+from zeekagent.persistence.connections import Connections
+
+PROJECT = Path(__file__).resolve().parents[2]
+CHILD = r"""
+import asyncio, json, os, sys
+from pathlib import Path
+import httpx, httpx2
+from tests.integrations.test_models import event
+from tests.runtime.test_file_tools import tool_stream
+from zeekagent.api.app import create_app
+from zeekagent.config import AppSettings
+
+mode = sys.argv[2]
+ready = asyncio.Event()
+identity = {}
+client = None
+
+
+class CrashStream(httpx2.AsyncByteStream):
+    async def __aiter__(self):
+        yield event(
+            {
+                "id": "partial",
+                "object": "chat.completion.chunk",
+                "created": 1,
+                "model": "test-model",
+                "choices": [
+                    {
+                        "index": 0,
+                        "delta": {"role": "assistant", "content": "Partial"},
+                        "finish_reason": None,
+                    }
+                ],
+            }
+        ).encode()
+        await ready.wait()
+        for _ in range(100):
+            messages = (
+                await client.get(f"/api/v1/sessions/{identity['session_id']}/messages")
+            ).json()["items"]
+            if any(
+                message["role"] == "assistant"
+                and "Partial" in json.dumps(message["content_blocks"])
+                for message in messages
+            ):
+                os._exit(42)
+            await asyncio.sleep(0.05)
+        os._exit(44)
+
+
+async def respond(request):
+    if mode != "stream":
+        return httpx2.Response(
+            200,
+            headers={"Content-Type": "text/event-stream"},
+            content=tool_stream([("ask_user", {"prompt": "Continue after restart?"})]).encode(),
+        )
+    return httpx2.Response(200, headers={"Content-Type": "text/event-stream"}, stream=CrashStream())
+
+
+async def main():
+    global client
+    app = create_app(
+        AppSettings(data_dir=Path(sys.argv[1])), model_transport=httpx2.MockTransport(respond)
+    )
+    async with app.router.lifespan_context(app):
+        if mode == "question":
+            original = app.state.runs.set_waiting
+
+            async def crash_before_projection(run_id, generation, status, reason):
+                if status == "waiting_input":
+                    await ready.wait()
+                    os._exit(42)
+                return await original(run_id, generation, status, reason)
+
+            app.state.runs.set_waiting = crash_before_projection
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app), base_url="http://127.0.0.1:8765"
+        ) as instance:
+            client = instance
+            session = (
+                await client.post(
+                    "/api/v1/sessions",
+                    headers={"Idempotency-Key": "session"},
+                    json={"workspace_id": None, "execution_mode": "trusted_local"},
+                )
+            ).json()
+            result = (
+                await client.post(
+                    f"/api/v1/sessions/{session['id']}/turns",
+                    headers={"Idempotency-Key": "turn"},
+                    json={"input": {"content_blocks": [{"type": "text", "text": "Hello"}]}},
+                )
+            ).json()
+            identity.update(run_id=result["run_id"], session_id=session["id"])
+            print(json.dumps(identity), flush=True)
+            ready.set()
+            if mode == "expired":
+                for _ in range(200):
+                    state = (await client.get(f"/api/v1/runs/{identity['run_id']}")).json()
+                    if state["status"] == "waiting_input":
+                        os._exit(42)
+                    await asyncio.sleep(0.05)
+            await asyncio.sleep(15)
+    os._exit(45)
+
+
+asyncio.run(main())
+"""
+
+
+@pytest.mark.parametrize("mode", ["stream", "question", "expired"])
+async def test_hard_worker_exit_preserves_history_and_can_continue_same_run(tmp_path, mode):
+    definition = binding("openai_chat").provider.model_dump(mode="json")
+    definition["model_profiles"][0]["max_input_tokens"] = 16384
+    (tmp_path / "config.yaml").write_text(
+        json.dumps(
+            {
+                "settings": {"default_model_ref": "test/test-model"},
+                "providers": {"test": {"enabled": True, "definition": definition}},
+            }
+        )
+    )
+    crashed = await asyncio.to_thread(
+        subprocess.run,
+        [sys.executable, "-c", CHILD, str(tmp_path), mode],
+        cwd=PROJECT,
+        capture_output=True,
+        timeout=25,
+        creationflags=creation_flags(),
+    )
+    assert crashed.returncode == 42, crashed.stderr.decode(errors="replace")
+    identity = json.loads(crashed.stdout)
+    if mode == "expired":
+        connections = Connections(AppSettings(data_dir=tmp_path))
+        await connections.open()
+        try:
+            async with connections.business.engine.connect() as connection:
+                from sqlalchemy import select
+
+                from zeekagent.persistence.run_tables import runs
+
+                snapshot = await connection.scalar(
+                    select(runs.c.snapshot_json).where(runs.c.id == identity["run_id"])
+                )
+            await connections.saver.adelete_thread(snapshot["thread_id"])
+        finally:
+            await connections.close()
+    requests = []
+
+    def respond(request):
+        requests.append(json.loads(request.content))
+        return httpx2.Response(
+            200, headers={"Content-Type": "text/event-stream"}, content=chat_stream().encode()
+        )
+
+    app = create_app(AppSettings(data_dir=tmp_path), model_transport=httpx2.MockTransport(respond))
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app), base_url="http://127.0.0.1:8765"
+        ) as client:
+            run = (await client.get(f"/api/v1/runs/{identity['run_id']}")).json()
+            if mode == "expired":
+                assert run["status"] == "recovery_required"
+                assert (await client.get("/api/v1/health")).json()["status"] == "ok"
+                session = (
+                    await client.post(
+                        "/api/v1/sessions",
+                        headers={"Idempotency-Key": "another"},
+                        json={"workspace_id": None, "execution_mode": "trusted_local"},
+                    )
+                ).json()
+                accepted = (await create_turn(client, session["id"], "another")).json()
+                final = await wait_status(client, accepted["run_id"], {"succeeded", "failed"})
+                assert final["status"] == "succeeded"
+                assert len(requests) == 1
+                return
+            assert run["status"] == ("waiting_input" if mode == "question" else "paused"), run
+            assert run["checkpoint_sync"] == "confirmed"
+            assert not requests
+            attempts = (await client.get(f"/api/v1/runs/{run['id']}/attempts")).json()["items"]
+            assert all(item["status"] != "running" for item in attempts)
+            if mode == "question":
+                question = (await client.get(f"/api/v1/runs/{run['id']}/questions")).json()[
+                    "items"
+                ][0]
+                response = await client.post(
+                    f"/api/v1/runs/{run['id']}/inputs",
+                    headers={"If-Match": f'"{run["version"]}"', "Idempotency-Key": "answer"},
+                    json={
+                        "kind": "answer",
+                        "question_id": question["id"],
+                        "expected_generation": run["generation"],
+                        "input": {"content_blocks": [{"type": "text", "text": "Continue"}]},
+                    },
+                )
+            else:
+                response = await client.post(
+                    f"/api/v1/runs/{run['id']}/resume",
+                    headers={"If-Match": f'"{run["version"]}"', "Idempotency-Key": "continue"},
+                    json={
+                        "action": "continue",
+                        "expected_version": run["version"],
+                        "expected_generation": run["generation"],
+                        "checkpoint_ref": run["checkpoint_ref"],
+                    },
+                )
+            assert response.status_code == 202, response.text
+            final = await wait_status(
+                client, run["id"], {"succeeded", "failed", "recovery_required"}
+            )
+            assert final["status"] == "succeeded", final
+            assert final["generation"] == run["generation"]
+            assert len(requests) == 1
+            history = (
+                await client.get(f"/api/v1/sessions/{identity['session_id']}/messages")
+            ).json()["items"]
+            if mode == "stream":
+                partial = [
+                    item for item in history if "Partial" in json.dumps(item["content_blocks"])
+                ]
+                assert len(partial) == 1 and partial[0]["status"] == "failed"
+                assert "Partial" not in json.dumps(requests[0]["messages"])
+            else:
+                assert (
+                    len((await client.get(f"/api/v1/runs/{run['id']}/questions")).json()["items"])
+                    == 1
+                )

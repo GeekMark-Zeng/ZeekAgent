@@ -1,0 +1,227 @@
+"""Seal orphaned local attempts while preserving unknown effects and retained native state."""
+
+from typing import Any, Literal
+
+from langgraph.checkpoint.base import BaseCheckpointSaver
+from langgraph.types import Interrupt
+from sqlalchemy import select, update
+
+from zeekagent.application.execution import ExecutionJournal
+from zeekagent.application.history import HistoryService
+from zeekagent.application.runs import RunService
+from zeekagent.domain.models import Diagnostic
+from zeekagent.domain.runs import CheckpointRef
+from zeekagent.persistence import conversation_tables, execution_tables, run_tables
+from zeekagent.persistence.approval_tables import approvals
+from zeekagent.persistence.continuation_tables import run_continuations
+from zeekagent.persistence.execution_repository import execution_event, get_invocation
+from zeekagent.persistence.history_queries import latest_message
+from zeekagent.persistence.operation_tables import operations
+from zeekagent.persistence.run_repository import (
+    run_event,
+    run_record,
+    run_row,
+    save_run,
+    transition,
+)
+
+
+class ExecutionRecovery:
+    def __init__(self, runs: RunService, saver: BaseCheckpointSaver[Any] | None) -> None:
+        self.runs, self.saver, self.database = runs, saver, runs.database
+        self.journal = ExecutionJournal(self.database)
+
+    async def reconcile(self) -> None:
+        # Called only during startup, before workers can claim any run.
+        async with self.database.engine.connect() as connection:
+            attempts = list(
+                (
+                    await connection.scalars(
+                        select(execution_tables.attempts.c.id).where(
+                            execution_tables.attempts.c.status == "running"
+                        )
+                    )
+                ).all()
+            )
+        diagnostic = Diagnostic(
+            code="worker_interrupted",
+            severity="error",
+            message="The previous worker exited without a confirmed attempt result.",
+        )
+        for identifier in attempts:
+            await self.journal.finish_attempt(identifier, "failed", error=diagnostic)
+        async with self.database.transaction() as transaction:
+            identifiers = list(
+                (
+                    await transaction.connection.scalars(
+                        select(conversation_tables.messages.c.id).where(
+                            conversation_tables.messages.c.status == "streaming"
+                        )
+                    )
+                ).all()
+            )
+            for identifier in identifiers:
+                message = await latest_message(transaction.connection, identifier)
+                if message.invocation_id is None:
+                    continue
+                invocation = await get_invocation(transaction.connection, message.invocation_id)
+                run = run_record(await run_row(transaction.connection, invocation.run_id))
+                await HistoryService(self.database).update_message(
+                    transaction,
+                    identifier,
+                    message.content_blocks,
+                    "superseded" if invocation.generation != run.generation else "failed",
+                )
+                await execution_event(
+                    transaction,
+                    run,
+                    invocation,
+                    "message.failed",
+                    {
+                        "message_id": identifier,
+                        "error": diagnostic.model_dump(mode="json"),
+                        "effective_attempt_id": None,
+                    },
+                    message.attempt_id,
+                )
+            await transaction.connection.execute(
+                update(run_continuations)
+                .where(
+                    run_continuations.c.status == "claimed",
+                )
+                .values(status="consumed")
+            )
+        async with self.database.engine.connect() as connection:
+            invocation_ids = list(
+                (
+                    await connection.scalars(
+                        select(execution_tables.invocations.c.id).where(
+                            execution_tables.invocations.c.status == "running"
+                        )
+                    )
+                ).all()
+            )
+            runs = list(
+                (
+                    await connection.scalars(
+                        select(run_tables.runs.c.snapshot_json).where(
+                            run_tables.runs.c.status == "recovery_required"
+                        )
+                    )
+                ).all()
+            )
+        for identifier in invocation_ids:
+            await self.journal.finish_invocation(
+                identifier, "failed", "The worker was interrupted."
+            )
+        if self.saver is None:
+            return
+        for value in runs:
+            run_id = value["id"]
+            current = await self.runs.get(run_id)
+            try:
+                saved = await self.saver.aget_tuple(
+                    {
+                        "configurable": {
+                            "thread_id": current.thread_id,
+                            "checkpoint_ns": "",
+                        }
+                    }
+                )
+            except Exception:
+                async with self.database.transaction() as transaction:
+                    if current.checkpoint_sync != "mismatch":
+                        current = await save_run(
+                            transaction, current.model_copy(update={"checkpoint_sync": "mismatch"})
+                        )
+                        await run_event(
+                            transaction,
+                            current,
+                            "recovery.required",
+                            {
+                                "operation_ids": [],
+                                "available_actions": ["reconcile", "abort"],
+                                "reason": "The retained checkpoint could not be read; "
+                                "other runs remain available.",
+                            },
+                        )
+                continue
+            if saved is None:
+                continue
+            values = saved.checkpoint["channel_values"]
+            step = saved.metadata.get("step")
+            if (
+                (values.get("run_id"), values.get("generation"), values.get("config_digest"))
+                != (
+                    current.id,
+                    current.generation,
+                    current.config_digest,
+                )
+                or not isinstance(step, int)
+                or step < 0
+            ):
+                continue
+            await self.runs.confirm_checkpoint(
+                current.id,
+                current.generation,
+                CheckpointRef(
+                    thread_id=current.thread_id,
+                    checkpoint_ns="",
+                    checkpoint_id=saved.checkpoint["id"],
+                    graph_version=current.graph_version,
+                    config_digest=current.config_digest,
+                ),
+                step,
+            )
+            async with self.database.transaction() as transaction:
+                unknown = await transaction.connection.scalar(
+                    select(operations.c.id)
+                    .where(
+                        operations.c.run_id == current.id,
+                        operations.c.status.in_(["running", "unknown"]),
+                    )
+                    .limit(1)
+                )
+                if unknown is not None:
+                    continue
+                waiting: Literal["paused", "waiting_input", "waiting_approval"] = "paused"
+                valid = True
+                for _, channel, payload in saved.pending_writes or []:
+                    if channel != "__interrupt__":
+                        continue
+                    for item in payload:
+                        if not isinstance(item, Interrupt) or not isinstance(item.value, dict):
+                            valid = False
+                            continue
+                        kind = item.value.get("kind")
+                        if kind == "question":
+                            exists = await transaction.connection.scalar(
+                                select(run_tables.run_questions.c.id).where(
+                                    run_tables.run_questions.c.id == item.value.get("question_id"),
+                                    run_tables.run_questions.c.run_id == current.id,
+                                    run_tables.run_questions.c.generation == current.generation,
+                                )
+                            )
+                            if waiting != "waiting_approval":
+                                waiting = "waiting_input"
+                        elif kind == "approval":
+                            exists = await transaction.connection.scalar(
+                                select(approvals.c.id).where(
+                                    approvals.c.id == item.value.get("approval_id"),
+                                    approvals.c.run_id == current.id,
+                                    approvals.c.snapshot_json["generation"].as_integer()
+                                    == current.generation,
+                                )
+                            )
+                            waiting = "waiting_approval"
+                        else:
+                            exists = None
+                        valid = valid and exists is not None
+                if valid:
+                    row = await run_row(transaction.connection, current.id)
+                    await transition(
+                        transaction,
+                        row,
+                        waiting,
+                        "The saved execution identity was verified after worker recovery.",
+                    )
