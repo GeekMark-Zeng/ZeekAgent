@@ -9,7 +9,7 @@ from typing import Any, cast
 
 from fastmcp.client import Client
 from fastmcp.client.group import ClientGroup
-from langchain.mcp import MCPAdapter
+from langchain.mcp import MCPAdapter, as_langchain_tool
 from langchain.mcp.adapter import MCPAdapterTarget
 from langchain_core.messages import ToolMessage
 from langchain_core.tools import BaseTool
@@ -54,6 +54,7 @@ class McpSession:
         self.ready: asyncio.Future[None] | None = None
         self.active: PendingCall | None = None
         self.tools: dict[str, BaseTool] = {}
+        self.output_schemas: dict[str, dict[str, Any] | None] = {}
         self.closing = False
 
     @staticmethod
@@ -78,6 +79,7 @@ class McpSession:
                 "name": tool.name,
                 "description": tool.description,
                 "input_schema": input_schema(tool),
+                "output_schema": self.output_schemas.get(tool.name),
                 "metadata": tool.metadata or {},
             }
             for tool in self.tools.values()
@@ -125,7 +127,9 @@ class McpSession:
         try:
             adapter = MCPAdapter(self.target)
             async with adapter:
-                discovered = await adapter.list_tools()
+                remote = await adapter.client.list_tools(cache_mode="use")
+                discovered = [await as_langchain_tool(tool, adapter.client) for tool in remote]
+                self.output_schemas = {tool.name: tool.output_schema for tool in remote}
                 if len(discovered) > self.max_tools or len(
                     {tool.name for tool in discovered}
                 ) != len(discovered):

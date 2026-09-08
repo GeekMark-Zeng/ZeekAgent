@@ -27,3 +27,11 @@ MCP 管理/格式/原生连接 28 项通过，后续配置及 Agent/Skill 联合
 真实 Windows Python stdio 服务复现了 keep_alive 传输在退出适配器后仍保留进程的问题：再次建立连接读取到了旧进程内计数。现由持有任务使用官方 Client.close 关闭底层传输，验证两次独立连接均启动新的进程状态。每个服务器独立持有，不接受 ClientGroup 聚合对象。
 
 同时修复适配器构造失败时等待者未被释放的问题。9 项进程内/stdio 生命周期测试通过；这是本机真实 stdio 验证，不代表完整 MCP 授权、容器及其他平台联调已完成。
+
+## 原生传输与实时凭据
+
+增加显式 StdioTransport、StreamableHttpTransport 与 SSETransport 构造入口。构造前检查授权；HTTP 每次请求再次检查授权、请求来源和凭据。Bearer 通过 CredentialService 按用途/工作区解析，环境引用在请求时展开；撤销凭据后不再发送 HTTP 请求。禁止覆盖传输路由/协议头，不自动跟随重定向，不继承宿主代理环境。
+
+本机 stdio 使用显式参数数组与环境引用，原生客户端保活由服务连接负责；未配置容器执行入口时，isolated 明确拒绝，不退回本机。OAuth 必须由后续受管授权流程提供，不采用 SDK 默认明文 token 文件作为替代。
+
+目录读取复用 MCPAdapter 的客户端及官方 as_langchain_tool 转换函数，在一次发现中保留原始输出 Schema，不自建工具协议适配器。原生 HTTP 通过 FastMCP ASGI 协议栈验证，stdio 通过实际 Windows Python 子进程验证；传输、动态凭据和生命周期共 18 项通过，三平台 mypy（318 源码文件）通过。SSE 构造已接入，但其完整长连接联调、OAuth 和容器入口仍待后续。

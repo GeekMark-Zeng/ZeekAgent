@@ -1,0 +1,159 @@
+"""Build explicit native MCP transports with live credentials and request policy checks."""
+
+import os
+from collections.abc import AsyncGenerator, Awaitable, Callable
+from pathlib import Path
+from typing import Any
+from urllib.parse import urlsplit
+
+import httpx2
+from fastmcp.client import Client
+from fastmcp.client.transports import SSETransport, StdioTransport, StreamableHttpTransport
+
+from zeekagent.application.credentials import CredentialService
+from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.mcp import ENV_REFERENCE, HttpConnectionConfig, McpConnectionConfig
+
+Authorize = Callable[[], Awaitable[None]]
+
+
+def environment_value(value: str) -> str:
+    def replace(match: Any) -> str:
+        name = match.group(1) or match.group(2)
+        resolved = os.environ.get(name)
+        if resolved is None:
+            raise ServiceError(
+                ErrorCode.ENV_MISSING,
+                "An MCP environment reference is unavailable.",
+                503,
+                details={"env_var": name},
+            )
+        return resolved
+
+    return ENV_REFERENCE.sub(replace, value)
+
+
+def origin(value: str) -> tuple[str, str, int]:
+    parsed = urlsplit(value)
+    return (
+        parsed.scheme.lower(),
+        (parsed.hostname or "").lower(),
+        parsed.port or (443 if parsed.scheme == "https" else 80),
+    )
+
+
+class McpRequestAuth(httpx2.Auth):
+    def __init__(
+        self,
+        definition: HttpConnectionConfig,
+        credentials: CredentialService,
+        workspace_id: str | None,
+        authorize: Authorize,
+    ):
+        self.definition, self.credentials = definition, credentials
+        self.workspace_id, self.authorize = workspace_id, authorize
+
+    async def async_auth_flow(
+        self, request: httpx2.Request
+    ) -> AsyncGenerator[httpx2.Request, httpx2.Response]:
+        await self.authorize()
+        if origin(str(request.url)) != origin(self.definition.url):
+            raise ServiceError(
+                ErrorCode.PERMISSION_DENIED,
+                "The MCP request moved outside its approved origin.",
+                403,
+            )
+        for name, value in self.definition.headers.items():
+            if name.lower() in {
+                "host",
+                "content-length",
+                "transfer-encoding",
+                "mcp-session-id",
+                "mcp-protocol-version",
+            }:
+                raise ServiceError(
+                    ErrorCode.PERMISSION_DENIED,
+                    "MCP transport routing and protocol headers cannot be overridden.",
+                    403,
+                )
+            resolved = environment_value(value)
+            if any(character in resolved for character in "\r\n\x00"):
+                raise ServiceError(
+                    ErrorCode.CREDENTIAL_UNAVAILABLE,
+                    "An MCP header reference contains invalid characters.",
+                    503,
+                )
+            request.headers[name] = resolved
+        if self.definition.auth.type == "bearer":
+            secret = await self.credentials.resolve(
+                self.definition.auth.credential_ref,
+                kind="mcp_token",
+                workspace_id=self.workspace_id,
+            )
+            if not isinstance(secret, str) or any(character in secret for character in "\r\n\x00"):
+                raise ServiceError(
+                    ErrorCode.CREDENTIAL_UNAVAILABLE, "The MCP bearer credential is invalid.", 503
+                )
+            request.headers["Authorization"] = "Bearer " + secret
+        yield request
+
+
+async def native_client(
+    definition: McpConnectionConfig,
+    credentials: CredentialService,
+    workspace_id: str | None,
+    authorize: Authorize,
+    *,
+    transport: httpx2.AsyncBaseTransport | None = None,
+    timeout_seconds: float = 120,
+) -> Client[Any]:
+    if timeout_seconds <= 0:
+        raise ValueError("An MCP timeout must be positive.")
+    await authorize()
+    if definition.transport == "stdio":
+        if definition.execution_mode != "trusted_local":
+            raise ServiceError(
+                ErrorCode.DEPENDENCY_UNAVAILABLE,
+                "Isolated MCP startup requires the managed container transport.",
+                503,
+            )
+        target = StdioTransport(
+            definition.command,
+            definition.args,
+            env={name: environment_value(value) for name, value in definition.env.items()},
+            cwd=definition.cwd,
+            keep_alive=False,
+            log_file=Path(os.devnull),
+        )
+        return Client(target, timeout=timeout_seconds)
+    if definition.auth.type == "oauth2":
+        raise ServiceError(
+            ErrorCode.CREDENTIAL_UNAVAILABLE,
+            "MCP OAuth requires a managed authorization session.",
+            503,
+        )
+    dynamic_auth = McpRequestAuth(definition, credentials, workspace_id, authorize)
+
+    def factory(
+        headers: dict[str, str] | None = None,
+        timeout: httpx2.Timeout | None = None,
+        auth: httpx2.Auth | None = None,
+        **options: Any,
+    ) -> httpx2.AsyncClient:
+        options.update(
+            auth=dynamic_auth,
+            headers=headers,
+            follow_redirects=False,
+            trust_env=False,
+            timeout=timeout or httpx2.Timeout(timeout_seconds),
+        )
+        if transport is not None:
+            options["transport"] = transport
+        return httpx2.AsyncClient(**options)
+
+    remote = (
+        StreamableHttpTransport(definition.url, auth=dynamic_auth, httpx_client_factory=factory)
+        if definition.transport == "streamable_http"
+        else SSETransport(definition.url, auth=dynamic_auth, httpx_client_factory=factory)
+    )
+    return Client(remote, timeout=timeout_seconds)

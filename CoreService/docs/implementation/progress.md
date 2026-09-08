@@ -747,4 +747,11 @@
 ### 后台审批引用读回补记
 
 - 先复现 Job 的 approval_ids 未记录已创建审批，随后在创建审批的同一事务中更新 Job 版本、关联 IDs 与事件。已解决的审批仍可通过这些关联回查历史。
-- `job-approval-ids-fix.log`：19 项 Job/Run 审批回归通过；ruff/mypy 通过，未运行完整套件。
+- `job-approval-ids-fix.log`：18 项 Job/Run 审批回归通过；ruff/mypy 通过，未运行完整套件。
+
+### I19d：原生传输构造与实时凭据
+
+- HTTP/stdio/SSE 显式构造；HTTP 每请求重新授权及解析 Credential/环境引用，撤销后零新增远端请求，禁止跨来源派发、协议路由头覆盖和隐式重定向。isolated/OAuth 缺少受管执行入口时明确拒绝，不静默使用宿主或明文 token 存储。
+- MCPAdapter 客户端加官方 as_langchain_tool 在单次目录发现中保留输出 Schema；官方参考 MCP 已核验该公开转换函数。
+- `mcp-transport-validation.log` 18 项通过，包含 FastMCP ASGI 原生 HTTP 协议栈和真实 Windows stdio。凭据撤销在 SDK 层呈现连接关闭错误，断言同时证明没有发送请求，不把库错误类型误写成直接的业务异常。
+- ruff、三平台 mypy（318 源码文件）通过；运行时仍为 103 操作/78 路径。本次只运行传输受影响集合，未运行完整套件；连接资源、OAuth、SSE 长连接与容器整合继续实施。

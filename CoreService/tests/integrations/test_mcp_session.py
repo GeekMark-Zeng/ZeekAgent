@@ -43,6 +43,7 @@ async def test_owned_adapter_handles_calls_from_distinct_tasks_without_reopening
         catalog = session.catalog()
         assert catalog[0]["name"] == "add"
         assert set(catalog[0]["input_schema"]["required"]) == {"left", "right"}
+        assert catalog[0]["output_schema"]["type"] == "object"
         results = await asyncio.gather(
             *[
                 asyncio.create_task(
