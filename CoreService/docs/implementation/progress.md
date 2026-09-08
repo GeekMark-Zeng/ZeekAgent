@@ -722,3 +722,9 @@
 - 修复分叉历史已经保留附件引用，但 read_artifact 仍只检查原会话 ID、错误拒绝子会话读取的问题。先通过完整分叉 API 复现，再加入精确的 artifact/session 保留关系校验。
 - 子会话可继续分页读取明确继承的文本；不能读取同一父会话中未继承的其他产物。导入包仍不能作为对话文本读取。
 - `fork-artifact-fix.log`：分叉、继承读取与网络工具 18 项通过；ruff/mypy 通过。局部权限修复只运行受影响集合，未运行完整套件。
+
+### I19a：MCP 原生持有连接与调用生命周期
+
+- 复核 docs-langchain/reference-langchain 和已安装 MCPAdapter，使用单一持有任务进入/退出原生连接；排队调用捕获各自上下文，不因不同调用任务丢失 LangGraph interrupt。
+- 验证跨任务连接复用、在途取消、排队拒绝、连接建立中关闭、目录限额和现代 InputRequiredResult 询问/Command 恢复。旧式 ctx.elicit 服务端推送在现代协议中明确拒绝，已记录差异，未伪装成通用支持。
+- `mcp-lifecycle.log` 真实进程内 FastMCP 与框架契约 10 项通过；ruff/mypy（311 源码文件）通过。此底座尚未接入服务 API 与真实外部传输，本次只运行受影响模块，未运行完整套件。

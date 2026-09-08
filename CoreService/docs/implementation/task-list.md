@@ -111,6 +111,7 @@
   - [x] I18a Skill 标准文件解析、分层发现、来源版本、六个管理/校验操作、持久写入与删除归档恢复；作用域 AGENTS 加载底座已验证。实际模型注入、渐进激活及导入继续实施，见[Skill 管理](skills.md)。
   - [x] I18b 版本 17 原生渐进加载、use_skill/Skill URI、冻结版本、当前启禁/Agent 声明复核、跨轮历史重建与 clear；作用域 AGENTS 先读取后写入，实际来源记录及不可变产物。导入及生态执行仍继续实施，见[Skill 执行](skills.md)。
 - [ ] I19 实现新 MCPAdapter 的 stdio/Streamable HTTP/legacy SSE、工具发现/开关、按会话生命周期、首次确认、健康、静态认证及 OAuth/PKCE/刷新/elicitation。
+  - [x] I19a 原生 MCPAdapter 持有连接任务、有界目录/队列、跨调用任务复用、取消/关闭收束和原生 elicitation 图上下文保留；真实进程内服务及框架契约 10 项通过。HTTP 管理、授权和外部传输继续接入，见[MCP 连接底座](mcp-connections.md)。
 - [ ] I20 实现 Plugin 本地/Git 导入、组合包严格校验、命名空间与歧义诊断、安装计划审批、独立依赖环境及失败不激活。
 - [ ] I21 实现全部内置命令、补全目录、配置诊断、运行调试资料及扩展注册边界；不实现客户端。
 
