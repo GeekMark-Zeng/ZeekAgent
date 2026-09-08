@@ -37,6 +37,7 @@ from zeekagent.runtime.agent_policy import AgentDispatchGate, AgentPolicy
 from zeekagent.runtime.context import ContextAssembler
 from zeekagent.runtime.context_limits import is_context_overflow, overflow_diagnostic
 from zeekagent.runtime.continuation import consume_continuation, read_continuation, restore_observer
+from zeekagent.runtime.delegation import Delegation
 from zeekagent.runtime.event_projection import GraphEventProjection
 from zeekagent.runtime.file_tools import FileToolMiddleware
 from zeekagent.runtime.main_graph import build_main_graph
@@ -195,6 +196,7 @@ class RunDriver:
         error: BaseException | None = None
         guided = False
         waiting: Literal["waiting_input", "waiting_approval"] | None = None
+        delegation: Delegation | None = None
 
         agent_policy = AgentPolicy(self.runs.database, self.settings, configuration)
 
@@ -213,6 +215,7 @@ class RunDriver:
                 async with open_run_models(
                     self.factory_builder(authorize), configuration, [observer]
                 ) as (model, fallback_middleware):
+                    model.metadata = {**(model.metadata or {}), "zeek_invocation_id": invocation.id}
                     file_middleware = []
                     if (
                         configuration.tool_permissions is not None
@@ -229,6 +232,8 @@ class RunDriver:
                             self.web_transport,
                         )
                         await file_tools.prepare()
+                        delegation = Delegation(self, file_tools, control.scope)
+                        delegation.register()
                         file_middleware.append(file_tools)
                     assembler = ContextAssembler(
                         self.runs.database,
@@ -295,6 +300,8 @@ class RunDriver:
                         try:
                             async for event in stream:
                                 await projection.consume(dict(event))
+                                if delegation is not None:
+                                    await delegation.consume(dict(event))
                             if control.reason is None:
                                 await stream.output()
                                 await self.processes.wait_run(run.id)
@@ -326,7 +333,13 @@ class RunDriver:
                 await projection.finalize(cancelled=control.reason is not None or guided)
                 if graph is not None:
                     checkpoint = await self._confirm(graph, run)
-                    if error is None and checkpoint is not None and checkpoint.interrupts:
+                    if (
+                        error is None
+                        and control.reason is None
+                        and not guided
+                        and checkpoint is not None
+                        and checkpoint.interrupts
+                    ):
                         waiting = (
                             "waiting_approval"
                             if any(

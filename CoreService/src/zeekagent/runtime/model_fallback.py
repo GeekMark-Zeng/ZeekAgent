@@ -114,6 +114,10 @@ async def open_run_models(
             await stack.enter_async_context(factory.open(binding, callbacks=callbacks))
             for binding in [configuration.model_binding, *configuration.fallback_bindings]
         ]
+        owner = next((getattr(callback, "invocation_id", None) for callback in callbacks), None)
+        if isinstance(owner, str):
+            for model in models:
+                model.metadata = {**(model.metadata or {}), "zeek_invocation_id": owner}
         middleware: list[AgentMiddleware[Any, Any, Any]] = []
         if len(models) > 1:
             middleware.append(

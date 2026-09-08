@@ -87,7 +87,7 @@ class ExecutionJournal:
                 model_ref=model_ref,
                 depth=parent.depth + 1 if parent else 0,
                 generation=generation,
-                debug_capabilities=["events"],
+                debug_capabilities=["events"] if kind == "workflow" else ["events", "context"],
             )
             await transaction.connection.execute(
                 insert(tables.invocations).values(
@@ -367,11 +367,17 @@ class ExecutionJournal:
         invocation_id: str,
         status: Literal["succeeded", "failed", "cancelled", "waiting_input", "waiting_approval"],
         summary: str | None = None,
+        *,
+        artifact_ids: list[str] | None = None,
     ) -> Invocation:
         async with self.database.transaction() as transaction:
             invocation = await get_invocation(transaction.connection, invocation_id)
             if invocation.status in {"succeeded", "failed", "cancelled"}:
-                if invocation.status != status or invocation.summary != summary:
+                if (
+                    invocation.status != status
+                    or invocation.summary != summary
+                    or (artifact_ids is not None and invocation.artifact_ids != artifact_ids)
+                ):
                     raise ServiceError(
                         ErrorCode.DEPENDENCY_CONFLICT, "The invocation is already sealed.", 409
                     )
@@ -391,7 +397,16 @@ class ExecutionJournal:
                     ErrorCode.DEPENDENCY_CONFLICT, "The invocation still has active attempts.", 409
                 )
             return await self._save_invocation(
-                transaction, invocation.model_copy(update={"status": status, "summary": summary})
+                transaction,
+                invocation.model_copy(
+                    update={
+                        "status": status,
+                        "summary": summary,
+                        "artifact_ids": invocation.artifact_ids
+                        if artifact_ids is None
+                        else artifact_ids,
+                    }
+                ),
             )
 
     async def phase(self, run_id: str, generation: int, phase: PhaseSummary) -> Run:

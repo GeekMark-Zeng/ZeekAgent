@@ -3,6 +3,7 @@
 import asyncio
 import json
 from collections.abc import Awaitable, Callable
+from contextlib import asynccontextmanager
 from contextvars import ContextVar
 from pathlib import Path
 from typing import Annotated, Any, Literal
@@ -118,6 +119,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
         self.files: ReadOnlyFiles | None = None
         self.copy_id: str | None = None
         self.tools = []
+        self.external: dict[str, Callable[[FileMutationCall, dict[str, Any]], Awaitable[Any]]] = {}
         self.file_lock = asyncio.Lock()
         self.active_call: ContextVar[FileMutationCall | None] = ContextVar(
             "file_call", default=None
@@ -374,6 +376,10 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
 
     def executor(self, name: str) -> Callable[..., Awaitable[str]]:
         async def execute(**arguments: Any) -> str:
+            if name in self.external:
+                active = self.active_call.get()
+                assert active is not None
+                return canonical_json(await self.external[name](active, arguments))
             if name == "read_artifact":
                 return canonical_json(
                     await read_artifact(self.web.artifacts, self.run.session_id, arguments)
@@ -394,6 +400,9 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                         arguments["process_id"],
                         active.logical_key,
                         arguments.get("wait_seconds", 0),
+                        self.observer.invocation_id
+                        if self.configuration.parent_agent_binding
+                        else None,
                     )
                 )
             if name == "ask_user":
@@ -472,6 +481,16 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
 
     async def authorize(self, name: str, arguments: dict[str, Any]) -> None:
         agent_limit = await self.agent_policy.current_limit(name)
+        if name in WRITE_TOOLS and self.configuration.delegated_write_paths is not None:
+            path = arguments.get("path")
+            if self.configuration.delegated_write_paths != ["."] and (
+                not isinstance(path, str) or path not in self.configuration.delegated_write_paths
+            ):
+                raise ServiceError(
+                    ErrorCode.PERMISSION_DENIED,
+                    "The file is outside this delegate's write scope.",
+                    403,
+                )
         if name in {"web_fetch", "web_search"}:
             if name not in {tool.name for tool in self.tools}:
                 raise ServiceError(
@@ -486,7 +505,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                 )
             await self.shell.authorize()
             return
-        if name in {"ask_user", "get_process", "stop_process", "read_artifact"}:
+        if name in {"ask_user", "get_process", "stop_process", "read_artifact", *self.external}:
             user, workspace = await self.resolver.documents(self.configuration.workspace_id)
             live = tool_permissions(user, workspace)
             if name not in {tool.name for tool in self.tools} or any(
@@ -599,7 +618,8 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
         request: ToolCallRequest,
         handler: Callable[[ToolCallRequest], Awaitable[ToolMessage | Command[Any]]],
     ) -> ToolMessage | Command[Any]:
-        async with self.file_lock:
+        async with self.tool_lock(request.tool_call["name"]):
+            await self.projection.settle_completed()
             tool_call_id = request.tool_call["id"]
             if not isinstance(tool_call_id, str) or not tool_call_id:
                 raise ServiceError(
@@ -629,6 +649,14 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                 return await self.dispatch(request, handler)
             finally:
                 self.active_call.reset(token)
+
+    @asynccontextmanager
+    async def tool_lock(self, name: str):  # type: ignore[no-untyped-def]
+        if name in self.external:
+            yield
+        else:
+            async with self.file_lock:
+                yield
 
     async def dispatch(
         self,

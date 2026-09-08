@@ -34,10 +34,12 @@ class ToolPermissionSnapshot(StrictModel):
     user: ToolPermissionSettings = Field(default_factory=ToolPermissionSettings)
     workspace: ToolPermissionSettings = Field(default_factory=ToolPermissionSettings)
     agent: AgentToolLimit | None = None
+    parent: AgentToolLimit | None = None
 
     def limits(self, prefix: str) -> tuple[HardLimit, ...]:
         return (
             self.user.limit(prefix + " user"),
             self.workspace.limit(prefix + " workspace"),
             *((self.agent.limit(prefix + " agent"),) if self.agent is not None else ()),
+            *((self.parent.limit(prefix + " parent"),) if self.parent is not None else ()),
         )

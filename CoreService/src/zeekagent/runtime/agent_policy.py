@@ -6,7 +6,7 @@ from typing import Any
 from langchain.agents.middleware import AgentMiddleware, AgentState, ModelRequest, ModelResponse
 
 from zeekagent.config import AppSettings
-from zeekagent.configuration.agent_catalog import AgentCatalog
+from zeekagent.configuration.agent_catalog import AgentCatalog, resolve_reference
 from zeekagent.configuration.agent_definitions import resolve_definition
 from zeekagent.domain.agents import Agent
 from zeekagent.domain.errors import ErrorCode, ServiceError
@@ -21,6 +21,8 @@ class AgentPolicy:
     ) -> None:
         self.catalog = AgentCatalog(database, settings)
         self.binding = configuration.agent_binding
+        self.parent = configuration.parent_agent_binding
+        self.workspace_id = configuration.workspace_id
 
     async def current_limit(self, tool: str | None = None) -> AgentToolLimit | None:
         if self.binding is None:
@@ -46,11 +48,48 @@ class AgentPolicy:
             raise ServiceError(
                 ErrorCode.PERMISSION_DENIED, "The selected agent does not allow this tool.", 403
             )
-        return AgentToolLimit(
+        result = AgentToolLimit(
             permission=definition.permission,
             allowed_tools=definition.tools,
             plan_write_exception=self.binding.policy_mode == "plan",
         )
+        if self.parent is not None:
+            candidates = await self.catalog.available(self.workspace_id)
+            parent = resolve_reference(candidates, self.parent.id)
+            if parent is None or not parent.enabled:
+                raise ServiceError(
+                    ErrorCode.PERMISSION_DENIED, "The parent agent is unavailable.", 403
+                )
+            parent_definition = resolve_definition(parent.definition)
+            allowed = {
+                value.id
+                for ref in parent_definition.sub_agents
+                if (value := resolve_reference(candidates, ref)) is not None
+            }
+            if self.binding.id not in allowed or "delegate_task" not in parent_definition.tools:
+                raise ServiceError(
+                    ErrorCode.PERMISSION_DENIED, "The parent removed this delegate.", 403
+                )
+            levels = ["workspace_readonly", "workspace_full", "full"]
+            result.permission = min(
+                [
+                    result.permission,
+                    parent_definition.permission,
+                    self.parent.definition.permission,
+                ],
+                key=levels.index,
+            )
+            result.allowed_tools = [
+                name
+                for name in result.allowed_tools
+                if name in parent_definition.tools and name in self.parent.definition.tools
+            ]
+            result.plan_write_exception = False
+            if tool is not None and tool not in result.allowed_tools:
+                raise ServiceError(
+                    ErrorCode.PERMISSION_DENIED, "The parent excludes this tool.", 403
+                )
+        return result
 
 
 class AgentDispatchGate(AgentMiddleware[AgentState[Any], Any]):

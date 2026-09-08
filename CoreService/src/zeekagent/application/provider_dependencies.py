@@ -70,10 +70,33 @@ async def check_provider_dependencies(
         )
         for run in active:
             configuration = run["snapshot_json"]
+            bindings = [
+                configuration.get("model_binding"),
+                *configuration.get("fallback_bindings", []),
+            ]
+            for child in configuration.get("subagent_bindings", []):
+                bindings.extend([child.get("model"), *child.get("fallbacks", [])])
+            frozen_reference = any(
+                isinstance(binding, dict)
+                and (
+                    binding.get("provider_resource_id") == resource.id
+                    or (
+                        not binding.get("provider_resource_id")
+                        and matches(binding.get("model_ref"))
+                    )
+                )
+                for binding in bindings
+            )
             if (
                 resource.source.scope_id is None
                 or configuration.get("workspace_id") == resource.source.scope_id
-            ) and matches(configuration.get("model_ref")):
+            ) and (
+                frozen_reference
+                or (
+                    not configuration.get("model_binding")
+                    and matches(configuration.get("model_ref"))
+                )
+            ):
                 dependencies.append("run:" + run["id"])
     for scope_id in [None, *scope_ids]:
         if resource.source.scope_id is not None and scope_id != resource.source.scope_id:

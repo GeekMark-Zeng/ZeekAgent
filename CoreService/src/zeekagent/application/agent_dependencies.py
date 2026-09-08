@@ -51,6 +51,11 @@ async def require_unreferenced(catalog: AgentCatalog, identifier: str) -> None:
     declarations = {agent.id: resolve_definition(agent.definition) for agent in agents}
     dependents = set()
     for run in active:
+        if any(
+            child.get("agent", {}).get("id") == identifier
+            for child in run["snapshot_json"].get("subagent_bindings", [])
+        ):
+            dependents.add(run["id"])
         binding = run["snapshot_json"].get("agent_binding")
         if isinstance(binding, dict) and binding.get("id") == identifier:
             dependents.add(run["id"])

@@ -290,7 +290,12 @@ class ProcessService:
                 return await asyncio.shield(active.task)
             except asyncio.CancelledError:
                 active.stop.set()
-                await active.task
+                while not active.task.done():
+                    try:
+                        await asyncio.shield(active.task)
+                    except asyncio.CancelledError:
+                        if active.task.cancelled():
+                            raise
                 raise
         return await self.get(identifier)
 
@@ -305,13 +310,36 @@ class ProcessService:
                 await asyncio.gather(group, return_exceptions=True)
                 raise
 
+    async def wait_invocation(self, invocation_id: str) -> None:
+        async with self.database.engine.connect() as connection:
+            identifiers = list(
+                (
+                    await connection.scalars(
+                        select(processes.c.id).where(
+                            processes.c.snapshot_json["invocation_id"].as_string() == invocation_id
+                        )
+                    )
+                ).all()
+            )
+        await asyncio.gather(
+            *(self.wait(identifier) for identifier in identifiers if identifier in self.active)
+        )
+
     async def stop_run(self, run_id: str | None = None) -> None:
         targets = [
             entry for entry in self.active.values() if run_id is None or entry.run_id == run_id
         ]
         for entry in targets:
             entry.stop.set()
-        await asyncio.gather(*(entry.task for entry in targets), return_exceptions=True)
+        group = asyncio.gather(*(entry.task for entry in targets), return_exceptions=True)
+        cancelled = False
+        while not group.done():
+            try:
+                await asyncio.shield(group)
+            except asyncio.CancelledError:
+                cancelled = True
+        if cancelled:
+            raise asyncio.CancelledError
 
     async def recover(self) -> None:
         async with self.database.transaction() as transaction:

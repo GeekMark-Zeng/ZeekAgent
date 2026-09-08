@@ -36,6 +36,11 @@ class GraphEventProjection:
                 ErrorCode.INTERNAL_ERROR, "Unsupported native message event shape.", 500
             )
         payload, metadata = data
+        if isinstance(metadata, dict) and metadata.get("zeek_invocation_id") not in {
+            None,
+            self.observer.invocation_id,
+        }:
+            return
         if isinstance(payload, AIMessage):
             await self._complete_message(payload, event["seq"])
             return

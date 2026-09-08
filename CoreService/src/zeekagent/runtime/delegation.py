@@ -1,0 +1,372 @@
+"""Run one-level specialists as native, independently checkpointed tool subgraphs."""
+
+import asyncio
+from typing import TYPE_CHECKING, Annotated, Any, Literal
+
+from langchain.agents import create_agent
+from langchain.agents.middleware import AgentState
+from langchain_core.messages import AIMessage, HumanMessage
+from langchain_core.tools import StructuredTool
+from langgraph.errors import GraphInterrupt
+from pydantic import Field, field_validator
+from sqlalchemy import select
+
+from zeekagent.application.file_mutations import FileMutationCall
+from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.execution import Invocation
+from zeekagent.domain.models import Limits, StrictModel
+from zeekagent.domain.runs import RunConfiguration, SubagentBinding
+from zeekagent.domain.serialization import new_id
+from zeekagent.domain.tool_permissions import AgentToolLimit, ToolPermissionSnapshot
+from zeekagent.integrations.models import model_retry_middleware
+from zeekagent.persistence.execution_repository import execution_event
+from zeekagent.persistence.execution_tables import attempts
+from zeekagent.runtime.agent_policy import AgentDispatchGate, AgentPolicy
+from zeekagent.runtime.continuation import restore_tool_owners
+from zeekagent.runtime.delegation_results import artifact_references, delegate_result
+from zeekagent.runtime.event_projection import GraphEventProjection
+from zeekagent.runtime.file_tools import FileToolMiddleware
+from zeekagent.runtime.main_graph import system_prompt
+from zeekagent.runtime.memory_context import MemoryContextMiddleware
+from zeekagent.runtime.model_fallback import open_run_models
+from zeekagent.runtime.model_observer import ModelObserver
+from zeekagent.runtime.model_scope import ModelCallScope
+from zeekagent.runtime.policy import ModelDispatchGate, SteeringBoundary
+
+if TYPE_CHECKING:
+    from zeekagent.runtime.driver import RunDriver
+
+
+class DelegateInput(StrictModel):
+    agent: Annotated[str, Field(min_length=1, max_length=512)]
+    task: Annotated[str, Field(min_length=1, max_length=32768)]
+    context: Annotated[str, Field(max_length=32768)] = ""
+    writable_paths: Annotated[list[str], Field(max_length=256)] = Field(default_factory=list)
+
+    @field_validator("writable_paths")
+    @classmethod
+    def relative_write_scope(cls, paths: list[str]) -> list[str]:
+        if paths == ["."]:
+            return paths
+        if len(paths) != len(set(paths)):
+            raise ValueError("Write paths must be unique.")
+        for path in paths:
+            if (
+                len(path) > 4096
+                or any(char in path for char in "\\:\x00")
+                or any(part in {"", ".", ".."} for part in path.split("/"))
+            ):
+                raise ValueError(
+                    "Use exact relative file paths, or a single '.' for the whole copy."
+                )
+        return paths
+
+
+class SpecialistState(AgentState[Any]):
+    zeek_invocation_id: str
+
+
+class Delegation:
+    def __init__(
+        self,
+        driver: "RunDriver",
+        parent: FileToolMiddleware,
+        scope: ModelCallScope,
+    ) -> None:
+        self.driver, self.parent, self.scope = driver, parent, scope
+        self.configuration = parent.configuration
+        self.capacity = asyncio.Semaphore(
+            Limits.model_validate(self.configuration.limits).subagents_per_run
+        )
+        self.projections: list[GraphEventProjection] = []
+
+    def register(self) -> None:
+        if self.configuration.parent_agent_binding is not None:
+            return
+        if self.configuration.file_tool_version < 11 or not self.configuration.subagent_bindings:
+            return
+        if any(
+            limit.allowed_tools is not None and "delegate_task" not in limit.allowed_tools
+            for limit in self.parent.frozen.limits("frozen")
+        ):
+            return
+        available = "; ".join(
+            item.agent.source.qualified_name + ": " + item.agent.definition.description
+            for item in self.configuration.subagent_bindings
+        )
+        self.parent.external["delegate_task"] = self.execute
+        self.parent.tools.append(
+            StructuredTool.from_function(
+                coroutine=self.parent.executor("delegate_task"),
+                name="delegate_task",
+                description="Delegate a bounded task to a specialist with independent context. "
+                "Supply only necessary context; declare exact writable file paths, or ['.'] for a "
+                "whole-copy task including shell. Empty paths mean no writes. Specialists cannot "
+                "delegate again and inherit all parent restrictions. Available: " + available,
+                args_schema=DelegateInput,
+            )
+        )
+
+    def select(self, reference: str) -> SubagentBinding:
+        for child in self.configuration.subagent_bindings:
+            if reference in {
+                child.agent.id,
+                child.agent.source.qualified_name,
+                child.agent.definition.name,
+            }:
+                return child
+        raise ServiceError(
+            ErrorCode.PERMISSION_DENIED,
+            "The specialist is not in the frozen delegation scope.",
+            403,
+        )
+
+    def child_configuration(self, selected: SubagentBinding, paths: list[str]) -> RunConfiguration:
+        permissions = ToolPermissionSnapshot.model_validate(self.configuration.tool_permissions)
+        permissions.parent = permissions.agent
+        if permissions.parent is not None:
+            permissions.parent = permissions.parent.model_copy(
+                update={"plan_write_exception": False}
+            )
+        permissions.agent = AgentToolLimit(
+            permission=selected.agent.definition.permission,
+            allowed_tools=selected.agent.definition.tools,
+        )
+        return self.configuration.model_copy(
+            update={
+                "agent_binding": selected.agent,
+                "parent_agent_binding": self.configuration.agent_binding,
+                "model_ref": selected.model.model_ref,
+                "model_binding": selected.model,
+                "fallback_bindings": selected.fallbacks,
+                "subagent_bindings": [],
+                "tool_permissions": permissions.model_dump(mode="json"),
+                "delegated_write_paths": paths,
+            }
+        )
+
+    async def consume(self, event: dict[str, Any]) -> None:
+        for projection in list(self.projections):
+            await projection.consume(event)
+
+    async def event(self, invocation: Invocation) -> None:
+        async with self.parent.journal.database.transaction() as transaction:
+            await execution_event(
+                transaction,
+                self.parent.run,
+                invocation,
+                "subagent.event",
+                {
+                    "invocation_id": invocation.id,
+                    "parent_invocation_id": invocation.parent_id,
+                    "agent_name": invocation.agent_ref,
+                    "status": invocation.status,
+                    "summary": invocation.summary,
+                    "context_url": "/api/v1/invocations/" + invocation.id + "/context",
+                },
+            )
+
+    async def restore(self, observer: ModelObserver) -> None:
+        saver = self.driver.connections.saver
+        assert saver is not None
+        messages: dict[str, AIMessage] = {}
+        seen = set()
+        async for checkpoint in saver.alist(
+            {"configurable": {"thread_id": self.parent.run.thread_id}}
+        ):
+            namespace = checkpoint.config.get("configurable", {}).get("checkpoint_ns", "")
+            if namespace in seen:
+                continue
+            seen.add(namespace)
+            values = checkpoint.checkpoint["channel_values"]
+            if values.get("zeek_invocation_id") == observer.invocation_id:
+                messages.update(
+                    {
+                        value.id: value
+                        for value in values.get("messages", [])
+                        if isinstance(value, AIMessage) and value.id is not None
+                    }
+                )
+        await restore_tool_owners(observer, self.parent.run.session_id, messages)
+
+    async def execute(self, call: FileMutationCall, arguments: dict[str, Any]) -> dict[str, Any]:
+        request = DelegateInput.model_validate(arguments)
+        selected = self.select(request.agent)
+        configuration = self.child_configuration(selected, request.writable_paths)
+        policy = AgentPolicy(self.parent.journal.database, self.parent.settings, configuration)
+        async with self.capacity:
+            await self.parent.authorize("delegate_task", arguments)
+            await policy.current_limit()
+            return await self.invoke(call, request, configuration, policy)
+
+    async def invoke(
+        self,
+        call: FileMutationCall,
+        request: DelegateInput,
+        configuration: RunConfiguration,
+        policy: AgentPolicy,
+    ) -> dict[str, Any]:
+        journal, run = self.parent.journal, self.parent.run
+        assert configuration.agent_binding is not None
+        invocation = await journal.begin_invocation(
+            run.id,
+            run.generation,
+            "delegate:" + call.logical_key,
+            kind="subagent",
+            agent_ref=configuration.agent_ref,
+            model_ref=configuration.model_ref,
+            parent_id=self.parent.observer.invocation_id,
+        )
+        interrupted = False
+        if invocation.status == "failed":
+            async with journal.database.engine.connect() as connection:
+                error = await connection.scalar(
+                    select(attempts.c.snapshot_json["error"])
+                    .where(attempts.c.invocation_id == invocation.id, attempts.c.kind == "graph")
+                    .order_by(attempts.c.ordinal.desc())
+                    .limit(1)
+                )
+            interrupted = isinstance(error, dict) and error.get("code") == "worker_interrupted"
+        if invocation.status == "succeeded" or (invocation.status == "failed" and not interrupted):
+            return delegate_result(invocation, run.session_id)
+        if invocation.status != "running":
+            invocation = await journal.reopen_invocation(invocation.id, run.id, run.generation)
+        await self.event(invocation)
+        attempt = await journal.begin_attempt(
+            invocation.id, new_id("subgraph"), kind="graph", parent_attempt_id=call.attempt_id
+        )
+        observer = ModelObserver(
+            journal,
+            invocation.id,
+            parent_attempt_id=attempt.id,
+            input_limits={
+                binding.model_ref: binding.profile.max_input_tokens
+                for binding in [configuration.model_binding, *configuration.fallback_bindings]
+                if binding is not None
+            },
+        )
+        projection = GraphEventProjection(observer)
+        self.projections.append(projection)
+        status: Literal["succeeded", "failed", "cancelled", "waiting_approval", "waiting_input"] = (
+            "failed"
+        )
+        summary = None
+        suspended = False
+        try:
+            await self.restore(observer)
+
+            async def authorize(binding: Any) -> None:
+                await self.parent.authorize("delegate_task", {})
+                await self.driver.policy.authorize(binding)
+                await policy.current_limit()
+
+            async with open_run_models(
+                self.driver.factory_builder(authorize), configuration, [observer]
+            ) as (
+                model,
+                fallbacks,
+            ):
+                model.metadata = {**(model.metadata or {}), "zeek_invocation_id": invocation.id}
+                tools = FileToolMiddleware(
+                    run,
+                    configuration,
+                    self.parent.settings,
+                    observer,
+                    projection,
+                    self.parent.processes,
+                    self.driver.credentials,
+                    self.driver.web_transport,
+                )
+                tools.file_lock = self.parent.file_lock
+                assert configuration.model_binding is not None
+                if configuration.model_binding.profile.tool_calling:
+                    await tools.prepare()
+                middleware: list[Any] = [
+                    *fallbacks,
+                    model_retry_middleware(),
+                    self.scope,
+                    AgentDispatchGate(policy),
+                    tools,
+                    ModelDispatchGate(
+                        self.driver.runs, run.id, run.generation, self.driver.capacity
+                    ),
+                ]
+                if self.driver.memories is not None:
+                    middleware.append(
+                        MemoryContextMiddleware(
+                            self.driver.memories,
+                            run.id,
+                            configuration,
+                            self.parent.settings.max_request_bytes,
+                            run.generation,
+                        )
+                    )
+                graph = create_agent(
+                    model,
+                    tools=[],
+                    middleware=middleware,
+                    state_schema=SpecialistState,
+                    name="specialist",
+                    system_prompt=system_prompt(self.configuration.policy_mode)
+                    + "\n\n"
+                    + configuration.agent_binding.definition.system_prompt
+                    + "\nReturn a concise supported summary of this assignment. "
+                    "Do not assume access to the parent conversation.",
+                )
+                child_input: Any = {
+                    "messages": [
+                        HumanMessage(
+                            content=request.task
+                            + (
+                                "\n\nNecessary context supplied by the parent:\n" + request.context
+                                if request.context
+                                else ""
+                            )
+                        )
+                    ],
+                    "zeek_invocation_id": invocation.id,
+                }
+                response = await graph.ainvoke(child_input)
+                if response.get("__interrupt__"):
+                    raise GraphInterrupt(tuple(response["__interrupt__"]))
+                await self.parent.processes.wait_invocation(invocation.id)
+                await projection.settle_completed()
+                summary = next(
+                    (
+                        message.text
+                        for message in reversed(response["messages"])
+                        if isinstance(message, AIMessage) and not message.tool_calls
+                    ),
+                    "",
+                )
+                status = "succeeded"
+        except GraphInterrupt as error:
+            suspended = True
+            status = (
+                "waiting_approval"
+                if any(
+                    isinstance(item.value, dict) and item.value.get("kind") == "approval"
+                    for item in error.args[0]
+                )
+                else "waiting_input"
+            )
+            raise
+        except (asyncio.CancelledError, SteeringBoundary):
+            status = "cancelled"
+            raise
+        finally:
+            await projection.finalize(cancelled=status != "succeeded")
+            await journal.finish_attempt(
+                attempt.id,
+                "succeeded"
+                if status == "succeeded"
+                else "cancelled"
+                if suspended or status == "cancelled"
+                else "failed",
+            )
+            artifacts = await artifact_references(journal.database, run.session_id, invocation.id)
+            invocation = await journal.finish_invocation(
+                invocation.id, status, summary, artifact_ids=artifacts
+            )
+            await self.event(invocation)
+        return delegate_result(invocation, run.session_id)

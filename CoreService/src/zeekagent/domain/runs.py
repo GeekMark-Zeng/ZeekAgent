@@ -144,6 +144,12 @@ class RunInput(Resource):
     question_id: NonemptyString | None = None
 
 
+class SubagentBinding(StrictModel):
+    agent: AgentBinding
+    model: ModelBinding
+    fallbacks: list[ModelBinding] = Field(default_factory=list)
+
+
 class RunConfiguration(StrictModel):
     mode: str
     model_ref: str | None
@@ -158,9 +164,12 @@ class RunConfiguration(StrictModel):
     web: dict[str, JsonValue] = Field(default_factory=dict)
     sandbox: dict[str, JsonValue] = Field(default_factory=dict)
     agent_binding: AgentBinding | None = None
+    subagent_bindings: list[SubagentBinding] = Field(default_factory=list)
+    parent_agent_binding: AgentBinding | None = None
+    delegated_write_paths: list[str] | None = None
     memory: dict[str, JsonValue] = Field(default_factory=dict)
     tool_permissions: dict[str, JsonValue] | None = None
-    file_tool_version: Literal[1, 2, 3, 4, 5, 6, 7, 8, 9, 10] = 1
+    file_tool_version: Literal[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] = 1
 
     @property
     def policy_mode(self) -> Literal["build", "plan"]:

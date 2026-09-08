@@ -121,11 +121,18 @@ async def restore_observer(
                 collect(task.state)
 
     collect(state)
+    await restore_tool_owners(observer, run.session_id, native_messages)
+    return dict(config)
+
+
+async def restore_tool_owners(
+    observer: ModelObserver, session_id: str, native_messages: dict[str, AIMessage]
+) -> None:
     async with observer.journal.database.engine.connect() as connection:
         records = list(
             (
                 await connection.execute(
-                    message_view(run.session_id).where(
+                    message_view(session_id).where(
                         messages.c.invocation_id == observer.invocation_id,
                         messages.c.role == "assistant",
                         messages.c.status == "completed",
@@ -154,4 +161,3 @@ async def restore_observer(
             )
             call.completed.set()
             observer.calls["restored:" + message.attempt_id] = call
-    return dict(config)

@@ -87,6 +87,15 @@ class ShellTools:
         self.agent_policy = AgentPolicy(service.database, settings, configuration)
 
     async def authorize(self) -> None:
+        if (
+            self.configuration.delegated_write_paths is not None
+            and self.configuration.delegated_write_paths != ["."]
+        ):
+            raise ServiceError(
+                ErrorCode.PERMISSION_DENIED,
+                "A delegated shell requires an explicit whole-copy write scope.",
+                403,
+            )
         user, workspace = await self.resolver.documents(self.configuration.workspace_id)
         live = tool_permissions(user, workspace)
         live.agent = await self.agent_policy.current_limit("run_shell")

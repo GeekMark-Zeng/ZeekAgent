@@ -27,10 +27,15 @@ async def process_tool(
     identifier: str,
     key: str,
     wait_seconds: int = 0,
+    invocation_id: str | None = None,
 ) -> dict[str, JsonValue]:
     resource = await service.get(identifier)
     if resource.run_id != run_id:
         raise ServiceError(ErrorCode.PERMISSION_DENIED, "The process belongs to another run.", 403)
+    if invocation_id is not None and resource.invocation_id != invocation_id:
+        raise ServiceError(
+            ErrorCode.PERMISSION_DENIED, "The process belongs to another invocation.", 403
+        )
     if name == "stop_process" and resource.status in {"starting", "running"}:
         await service.stop(
             identifier,

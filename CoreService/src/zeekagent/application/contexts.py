@@ -59,6 +59,15 @@ class ContextService:
                 )
             )
             bindings = [configuration.model_binding, *configuration.fallback_bindings]
+            selected_agent = configuration.agent_binding if invocation.parent_id is None else None
+            for child in configuration.subagent_bindings:
+                if (
+                    child.agent.source.qualified_name == invocation.agent_ref
+                    and invocation.parent_id
+                ):
+                    selected_agent = child.agent
+                    bindings = [child.model, *child.fallbacks]
+                    break
             profile = next(
                 (
                     item.profile
@@ -83,9 +92,9 @@ class ContextService:
                 memory_sources=memory_sources,
                 agent_sources=[
                     ContextSource.model_validate(item.model_dump())
-                    for item in configuration.agent_binding.sources
+                    for item in selected_agent.sources
                 ]
-                if configuration.agent_binding is not None and invocation.parent_id is None
+                if selected_agent is not None
                 else [],
                 input_digest=input_digest,
                 estimated_input_tokens=estimated_tokens,

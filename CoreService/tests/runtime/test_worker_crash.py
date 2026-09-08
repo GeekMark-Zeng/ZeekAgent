@@ -66,6 +66,18 @@ class CrashStream(httpx2.AsyncByteStream):
 
 
 async def respond(request):
+    if mode == "delegate":
+        payload = json.loads(request.content)
+        prompt = payload["messages"][0]["content"]
+        if "Do not assume access to the parent conversation" not in prompt:
+            calls = [("delegate_task", {"agent": "architect", "task": "Analyze the task"})]
+            return httpx2.Response(
+                200, headers={"Content-Type": "text/event-stream"},
+                content=tool_stream(calls).encode(),
+            )
+        return httpx2.Response(
+            200, headers={"Content-Type": "text/event-stream"}, stream=CrashStream(),
+        )
     if mode != "stream":
         return httpx2.Response(
             200,
@@ -126,7 +138,7 @@ asyncio.run(main())
 """
 
 
-@pytest.mark.parametrize("mode", ["stream", "question", "expired"])
+@pytest.mark.parametrize("mode", ["stream", "question", "expired", "delegate"])
 async def test_hard_worker_exit_preserves_history_and_can_continue_same_run(tmp_path, mode):
     definition = binding("openai_chat").provider.model_dump(mode="json")
     definition["model_profiles"][0]["max_input_tokens"] = 16384
@@ -228,16 +240,25 @@ async def test_hard_worker_exit_preserves_history_and_can_continue_same_run(tmp_
             )
             assert final["status"] == "succeeded", final
             assert final["generation"] == run["generation"]
-            assert len(requests) == 1
+            assert len(requests) == (2 if mode == "delegate" else 1)
             history = (
                 await client.get(f"/api/v1/sessions/{identity['session_id']}/messages")
             ).json()["items"]
-            if mode == "stream":
+            if mode in {"stream", "delegate"}:
                 partial = [
                     item for item in history if "Partial" in json.dumps(item["content_blocks"])
                 ]
                 assert len(partial) == 1 and partial[0]["status"] == "failed"
                 assert "Partial" not in json.dumps(requests[0]["messages"])
+                if mode == "delegate":
+                    children = [
+                        item
+                        for item in (
+                            await client.get(f"/api/v1/runs/{run['id']}/invocations")
+                        ).json()["items"]
+                        if item["kind"] == "subagent"
+                    ]
+                    assert len(children) == 1 and children[0]["status"] == "succeeded"
             else:
                 assert (
                     len((await client.get(f"/api/v1/runs/{run['id']}/questions")).json()["items"])

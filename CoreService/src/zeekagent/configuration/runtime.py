@@ -5,8 +5,8 @@ from collections.abc import Awaitable, Callable
 from pydantic import BaseModel, JsonValue, ValidationError
 
 from zeekagent.config import AppSettings
-from zeekagent.configuration.agent_catalog import AgentCatalog
-from zeekagent.configuration.agent_selection import select_main
+from zeekagent.configuration.agent_catalog import AgentCatalog, resolve_reference
+from zeekagent.configuration.agent_selection import bind_definition, select_main
 from zeekagent.configuration.files import document_digest, load_document
 from zeekagent.configuration.model_selection import ModelResolver
 from zeekagent.configuration.tool_permissions import tool_permissions
@@ -15,8 +15,9 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.exports import ExportSettings
 from zeekagent.domain.models import Limits, MemorySettings, SearchSettings
 from zeekagent.domain.processes import ProcessSettings
+from zeekagent.domain.providers import ModelBinding
 from zeekagent.domain.resources import Session
-from zeekagent.domain.runs import RunConfiguration, TurnCreate
+from zeekagent.domain.runs import RunConfiguration, SubagentBinding, TurnCreate
 from zeekagent.domain.sandbox import SandboxSettings
 from zeekagent.domain.tool_permissions import AgentToolLimit
 from zeekagent.domain.web_tools import WebSettings
@@ -135,11 +136,50 @@ class RunConfigurationResolver:
             allowed_tools=agent.definition.tools,
             plan_write_exception=agent.policy_mode == "plan",
         )
+        children: list[SubagentBinding] = []
+        candidates = await self.agent_catalog.available(session.workspace_id)
+        for reference in agent.definition.sub_agents:
+            child = resolve_reference(candidates, reference)
+            if child is None or not child.enabled or child.definition.type != "sub":
+                continue
+            selected = bind_definition(child, candidates)
+            model = (
+                self.models.resolve_documents(
+                    user,
+                    workspace,
+                    workspace_id=session.workspace_id,
+                    turn_model=None,
+                    turn_model_present=False,
+                    session_model=None,
+                    agent_model=selected.definition.model_ref,
+                )
+                if selected.definition.model_ref
+                else binding
+            )
+            child_fallbacks: list[ModelBinding] = []
+            for model_ref in model.provider.fallback_model_refs:
+                candidate = self.models.resolve_documents(
+                    user,
+                    workspace,
+                    workspace_id=session.workspace_id,
+                    turn_model=model_ref,
+                    turn_model_present=True,
+                    session_model=None,
+                )
+                if candidate.model_ref != model.model_ref and all(
+                    item.model_ref != candidate.model_ref for item in child_fallbacks
+                ):
+                    child_fallbacks.append(candidate)
+            if all(item.agent.id != selected.id for item in children):
+                children.append(
+                    SubagentBinding(agent=selected, model=model, fallbacks=child_fallbacks)
+                )
         return RunConfiguration(
             mode=request.mode or session.mode,
             model_ref=binding.model_ref,
             model_binding=binding,
             agent_binding=agent,
+            subagent_bindings=children,
             fallback_bindings=fallback_bindings,
             workspace_id=session.workspace_id,
             execution_mode=session.execution_mode,
@@ -150,6 +190,6 @@ class RunConfigurationResolver:
             sandbox=self.settings.sandbox.model_dump(mode="json"),
             memory=memory.model_dump(mode="json"),
             tool_permissions=permissions.model_dump(mode="json"),
-            file_tool_version=10,
+            file_tool_version=11,
             source_digests={"user": document_digest(user), "workspace": document_digest(workspace)},
         )

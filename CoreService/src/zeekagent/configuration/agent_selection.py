@@ -2,7 +2,7 @@
 
 from zeekagent.configuration.agent_catalog import AgentCatalog, resolve_reference
 from zeekagent.configuration.agent_definitions import resolve_definition
-from zeekagent.domain.agents import AgentBinding, AgentBindingSource
+from zeekagent.domain.agents import Agent, AgentBinding, AgentBindingSource
 from zeekagent.domain.errors import ErrorCode, ServiceError
 
 
@@ -24,6 +24,11 @@ async def select_main(
         raise ServiceError(
             ErrorCode.INVALID_REQUEST, "Select a main agent for the session mode.", 422
         )
+    return bind_definition(agent, candidates)
+
+
+def bind_definition(agent: Agent, candidates: list[Agent]) -> AgentBinding:
+    definition = resolve_definition(agent.definition)
     sources = [agent]
     if agent.definition.extends == "builtin":
         inherited = resolve_reference(candidates, "builtin:" + definition.name)
