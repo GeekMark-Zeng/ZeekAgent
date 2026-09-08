@@ -728,3 +728,11 @@
 - 复核 docs-langchain/reference-langchain 和已安装 MCPAdapter，使用单一持有任务进入/退出原生连接；排队调用捕获各自上下文，不因不同调用任务丢失 LangGraph interrupt。
 - 验证跨任务连接复用、在途取消、排队拒绝、连接建立中关闭、目录限额和现代 InputRequiredResult 询问/Command 恢复。旧式 ctx.elicit 服务端推送在现代协议中明确拒绝，已记录差异，未伪装成通用支持。
 - `mcp-lifecycle.log` 真实进程内 FastMCP 与框架契约 10 项通过；ruff/mypy（311 源码文件）通过。此底座尚未接入服务 API 与真实外部传输，本次只运行受影响模块，未运行完整套件。
+
+### I19b：MCP 服务器配置与管理接口
+
+- 五个管理操作接入既有设计路径；mcpServers 兼容读取、显式传输、默认禁用、用户/项目覆盖、重命名稳定 ID、源文件摘要、CAS、幂等和发布中断恢复均落地。创建未知本机命令仍是配置写入，不执行或探测该命令。
+- 环境/认证引用、JSON 重复键、URL/HTTP 头及 PKCE 校验；外部源错误与修复反映在 health。配置保存和实际连接授权保持独立。
+- `mcp-management.log` 28 项通过；`mcp-catalog-integration.log` 27 项通过；`mcp-reference-validation.log` 20 项通过；三平台 mypy（316 源码文件）、ruff 及源码行数检查通过。局部配置与连接模块采用定向集合，未运行完整套件。
+- 顺带补齐 Agent effective_tools 中 use_skill 注册状态：先复现其已可执行但目录仍遗漏的问题，再修复并通过 16 项 Agent API 回归（`skill-catalog-fix.log`）。
+- 运行时达到 103 操作/78 路径；设计 rc.23 仍为 146/109/292。连接资源、认证、工具审批与实际 Run 接入仍继续实施。

@@ -41,6 +41,7 @@ def test_builtin_catalog_contains_two_main_and_five_sub_agents(client):
     build = next(item for item in page["items"] if item["definition"]["name"] == "build")
     assert "delegate_task" in build["effective_tools"]
     assert "read_file" in build["effective_tools"]
+    assert "use_skill" in build["effective_tools"]
     reread = client.get(f"/api/v1/agents/{build['id']}")
     assert reread.json() == build
     assert reread.headers["ETag"] == f'"{build["version"]}"'

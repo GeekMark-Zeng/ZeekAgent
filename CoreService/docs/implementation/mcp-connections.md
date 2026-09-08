@@ -10,4 +10,14 @@
 
 官方现代协议采用 `InputRequiredResult` 与按键返回的答案，直接交给原生 LangGraph `interrupt`/`Command(resume=...)`。进程内测试确认完整询问/恢复。旧式服务端主动推送的 elicitation 不能直接套用此机制；测试先遇到协议明确拒绝，再改用官方现代服务端输入模式。详见[官方 elicitation](https://docs.langchain.com/oss/python/langchain/mcp/tools#elicitation)和[连接生命周期](https://docs.langchain.com/oss/python/langchain/mcp/connections#connection-lifecycle)。
 
-这是内部连接底座。服务器配置管理、持久连接资源、首次授权、工具目录审批、HTTP/SSE/stdio 受控目标构造、OAuth 持久化、统一 Run 问题接口及实际 Agent 工具注册仍待接入；不能据此宣称 I19 或外部 MCP 联调完成。
+## 服务器配置管理
+
+已接入服务器列表、创建、读取、修改、删除五个设计操作。配置位于用户数据目录 `mcp.json` 或项目 `.zeek/mcp.json`，使用 `mcpServers`；项目同名来源覆盖用户来源，删除项目覆盖后恢复用户定义。创建默认禁用，修改名称保持 ID，文件中显式保留 ID。配置操作只读写定义，不启动命令或连接远端。
+
+旧 `type`、`streamable-http` 和根据 command/url 推断传输可读取，随后使用明确的 transport。旧 stdio 未声明执行模式时识别为待显式授权的本机配置，不因此启动进程。公共创建请求必须声明 stdio execution_mode。环境变量使用 `$VAR`/`${VAR}` 引用；认证头需环境引用，Bearer/OAuth 使用独立 Credential 引用。拒绝重复 JSON 键、传输歧义、内联认证头、非法 URL/头字段及关闭 PKCE。
+
+全部修改复用持久配置写入、完整源文件摘要、资源版本和幂等响应；源写入后数据库发布失败可以重放。保留同一文件内其他服务器。无效的外部配置会阻止该来源解析并在 health 中报告 degraded，修复后恢复。
+
+MCP 管理/格式/原生连接 28 项通过，后续配置及 Agent/Skill 联合验证 27 项通过、严格引用校验 20 项通过；三平台 mypy（316 源码文件）与 ruff 通过。运行时达到 103 个操作、78 条路径。
+
+持久连接资源、首次授权、工具目录审批、HTTP/SSE/stdio 受控目标构造、OAuth 持久化、统一 Run 问题接口及实际 Agent 工具注册仍待接入；不能据此宣称 I19 或外部 MCP 联调完成。

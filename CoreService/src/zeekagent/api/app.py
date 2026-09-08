@@ -24,6 +24,7 @@ from zeekagent.api.execution import router as execution_router
 from zeekagent.api.exports import router as exports_router
 from zeekagent.api.forks import router as forks_router
 from zeekagent.api.jobs import router as jobs_router
+from zeekagent.api.mcp_servers import router as mcp_servers_router
 from zeekagent.api.memories import router as memories_router
 from zeekagent.api.middleware import (
     JSONBodyMiddleware,
@@ -51,6 +52,7 @@ from zeekagent.application.forks import ForkService
 from zeekagent.application.grants import GrantService
 from zeekagent.application.jobs import JobService
 from zeekagent.application.maintenance import retain_events
+from zeekagent.application.mcp_servers import McpServerService
 from zeekagent.application.memories import MemoryService
 from zeekagent.application.memory_extraction import MemoryExtractionService
 from zeekagent.application.model_discovery import ModelDiscovery
@@ -111,6 +113,8 @@ def create_app(
             await app.state.agents.recover()
             app.state.skills = SkillService(connections.business, settings, settings.user_home)
             await app.state.skills.recover()
+            app.state.mcp_servers = McpServerService(connections.business, settings)
+            await app.state.mcp_servers.recover()
             app.state.providers = ProviderService(
                 connections.business, settings, app.state.credentials
             )
@@ -338,6 +342,7 @@ def create_app(
     app.include_router(processes_router)
     app.include_router(agents_router)
     app.include_router(skills_router)
+    app.include_router(mcp_servers_router)
 
     @app.exception_handler(ServiceError)
     async def service_error(request: Request, exc: ServiceError) -> JSONResponse:
@@ -398,6 +403,10 @@ def create_app(
             *configuration_diagnostics,
             *getattr(getattr(app.state, "agents", None), "diagnostics", []),
             *getattr(getattr(app.state, "skills", None), "diagnostics", []),
+            *getattr(getattr(app.state, "mcp_servers", None), "diagnostics", []),
+            *getattr(
+                getattr(getattr(app.state, "mcp_servers", None), "catalog", None), "diagnostics", []
+            ),
             *getattr(
                 getattr(getattr(app.state, "agents", None), "catalog", None), "diagnostics", []
             ),

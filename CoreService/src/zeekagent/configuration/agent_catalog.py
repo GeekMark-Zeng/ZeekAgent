@@ -36,6 +36,7 @@ REGISTERED_TOOLS = frozenset(
         "stop_process",
         "ask_user",
         "delegate_task",
+        "use_skill",
     ]
 )
 SCOPE_ORDER = {"builtin": 0, "user_zeek": 1, "workspace_zeek": 2}
