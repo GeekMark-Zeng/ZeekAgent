@@ -132,7 +132,10 @@ class UserInput(StrictModel):
         default_factory=list, json_schema_extra={"uniqueItems": True}
     )
     mentioned_agents: list[NonemptyString] = Field(
-        default_factory=list, json_schema_extra={"uniqueItems": True}
+        default_factory=list,
+        json_schema_extra={"uniqueItems": True},
+        description="Forced specialist references for turns and steering inputs. "
+        "Answers cannot request new specialists.",
     )
 
     @model_validator(mode="after")

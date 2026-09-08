@@ -1160,6 +1160,8 @@ workspace_id=null 创建无工作区会话。工作区会话（包括 Plan）在
 
 `POST /api/v1/runs/{run_id}/inputs` — 提交运行中引导或所请求的输入
 
+steer 的 mentioned_agents 与正文中有效的已知 @提及会在下一代次强制调用对应子 Agent，仍受冻结目录和父级权限限制。answer 只解析问题答案，其 mentioned_agents 必须为空；需要新子任务时另行提交 steer。代码、引用、URL 和邮箱中的 @ 不触发委派。
+
 持久保存待处理输入。引导仅在安全边界生效，生效后推进 generation；answer 必须提供 question_id。旧代次迟到的执行结果保留用于审计，但不能触发新的派发。 If-Match 必须匹配本操作目标资源的版本，正文 expected_version 须与之一致；审批的 request_version 独立检查，不受此一致性要求约束。版本针对本操作指定的资源，不自动使用父会话版本。 必须提供 Idempotency-Key。同一幂等键对应不同语义输入时返回 409。
 
 **参数**

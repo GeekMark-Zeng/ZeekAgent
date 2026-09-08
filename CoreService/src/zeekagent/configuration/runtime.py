@@ -6,6 +6,7 @@ from pydantic import BaseModel, JsonValue, ValidationError
 
 from zeekagent.config import AppSettings
 from zeekagent.configuration.agent_catalog import AgentCatalog, resolve_reference
+from zeekagent.configuration.agent_mentions import requested_delegates
 from zeekagent.configuration.agent_selection import bind_definition, select_main
 from zeekagent.configuration.files import document_digest, load_document
 from zeekagent.configuration.model_selection import ModelResolver
@@ -174,12 +175,26 @@ class RunConfigurationResolver:
                 children.append(
                     SubagentBinding(agent=selected, model=model, fallbacks=child_fallbacks)
                 )
+        known = {
+            name
+            for item in candidates
+            for name in (item.id, item.definition.name, item.source.qualified_name)
+        }
+        forced = requested_delegates(request.input, children, known)
+        if forced and any(
+            limit.allowed_tools is not None and "delegate_task" not in limit.allowed_tools
+            for limit in permissions.limits("frozen")
+        ):
+            raise ServiceError(
+                ErrorCode.PERMISSION_DENIED, "The selected mode does not permit delegation.", 403
+            )
         return RunConfiguration(
             mode=request.mode or session.mode,
             model_ref=binding.model_ref,
             model_binding=binding,
             agent_binding=agent,
             subagent_bindings=children,
+            forced_agent_ids=forced,
             fallback_bindings=fallback_bindings,
             workspace_id=session.workspace_id,
             execution_mode=session.execution_mode,
@@ -190,6 +205,6 @@ class RunConfigurationResolver:
             sandbox=self.settings.sandbox.model_dump(mode="json"),
             memory=memory.model_dump(mode="json"),
             tool_permissions=permissions.model_dump(mode="json"),
-            file_tool_version=11,
+            file_tool_version=12,
             source_digests={"user": document_digest(user), "workspace": document_digest(workspace)},
         )

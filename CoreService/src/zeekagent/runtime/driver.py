@@ -11,7 +11,7 @@ import httpx
 from langchain_core.exceptions import ModelError
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.stream.run_stream import AsyncGraphRunStream
-from langgraph.types import Command, StateSnapshot
+from langgraph.types import Command, Overwrite, StateSnapshot
 from langsmith import tracing_context
 
 from zeekagent.application.artifacts import ArtifactService
@@ -40,6 +40,7 @@ from zeekagent.runtime.continuation import consume_continuation, read_continuati
 from zeekagent.runtime.delegation import Delegation
 from zeekagent.runtime.event_projection import GraphEventProjection
 from zeekagent.runtime.file_tools import FileToolMiddleware
+from zeekagent.runtime.forced_delegation import ForcedDelegation, forced_request
 from zeekagent.runtime.main_graph import build_main_graph
 from zeekagent.runtime.memory_context import MemoryContextMiddleware
 from zeekagent.runtime.model_fallback import open_run_models
@@ -115,6 +116,7 @@ class RunDriver:
                 return
             current = await self.runs.get(run.id)
             if current.status == "cancelling":
+                self.processes.request_stop_run(run.id)
                 await control.stop("cancelled")
                 return
             if current.status != "running":
@@ -124,6 +126,7 @@ class RunDriver:
                 await self.runs.set_waiting(
                     run.id, run.generation, "paused", "The active runtime limit was reached."
                 )
+                self.processes.request_stop_run(run.id)
                 await control.stop("time_limit")
                 return
             if monotonic() - anchor >= 5:
@@ -211,15 +214,16 @@ class RunDriver:
 
         try:
             assert self.connections.saver is not None and self.connections.store is not None
+            assignment = await forced_request(self.runs.database, run, configuration)
+            forced = None
             with tracing_context(enabled=False):
                 async with open_run_models(
                     self.factory_builder(authorize), configuration, [observer]
                 ) as (model, fallback_middleware):
                     model.metadata = {**(model.metadata or {}), "zeek_invocation_id": invocation.id}
                     file_middleware = []
-                    if (
-                        configuration.tool_permissions is not None
-                        and configuration.model_binding.profile.tool_calling
+                    if configuration.tool_permissions is not None and (
+                        configuration.model_binding.profile.tool_calling or assignment is not None
                     ):
                         file_tools = FileToolMiddleware(
                             run,
@@ -234,7 +238,10 @@ class RunDriver:
                         await file_tools.prepare()
                         delegation = Delegation(self, file_tools, control.scope)
                         delegation.register()
-                        file_middleware.append(file_tools)
+                        if assignment is not None:
+                            forced = ForcedDelegation(delegation, assignment)
+                        if configuration.model_binding.profile.tool_calling:
+                            file_middleware.append(file_tools)
                     assembler = ContextAssembler(
                         self.runs.database,
                         image_loader=ArtifactService(self.runs.database, self.settings).image_input,
@@ -270,6 +277,7 @@ class RunDriver:
                                 else []
                             ),
                         ],
+                        forced=forced,
                     )
                     graph_input: Any = {
                         "run_id": run.id,
@@ -279,6 +287,7 @@ class RunDriver:
                         "messages": [],
                         "source_ids": [],
                         "context_diagnostics": [],
+                        "delegated_results": Overwrite([]),
                     }
                     graph_config: Any = {"configurable": {"thread_id": run.thread_id}}
                     if resume is not None:
@@ -306,6 +315,7 @@ class RunDriver:
                                 await stream.output()
                                 await self.processes.wait_run(run.id)
                         finally:
+                            self.processes.request_stop_run(run.id)
                             watcher = monitor
                             monitor = None
                             if control.reason is None:
@@ -325,6 +335,8 @@ class RunDriver:
             error = exc
         finally:
             await self.processes.stop_run(run.id)
+            if (await self.runs.get(run.id)).status == "cancelling":
+                control.reason = "cancelled"
             if monitor is not None:
                 monitor.cancel()
                 with suppress(asyncio.CancelledError):

@@ -7,10 +7,13 @@ from pydantic import JsonValue
 from sqlalchemy import insert, select, update
 
 from zeekagent.application.history import HistoryService
+from zeekagent.builtin.agents import definitions
+from zeekagent.configuration.agent_mentions import requested_delegates
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.resources import ContentBlock, InputImageBlock, InputTextBlock
-from zeekagent.domain.runs import Run, RunInput, RunInputCreate
+from zeekagent.domain.runs import Run, RunConfiguration, RunInput, RunInputCreate
 from zeekagent.domain.serialization import content_digest, new_id, utc_now
+from zeekagent.domain.tool_permissions import ToolPermissionSnapshot
 from zeekagent.persistence import run_tables as tables
 from zeekagent.persistence.approval_repository import supersede_approvals
 from zeekagent.persistence.run_repository import (
@@ -42,7 +45,8 @@ class RunInputService:
         key: str,
     ) -> MutationResult:
         async def submit(transaction: Transaction) -> MutationResult:
-            run = run_record(await run_row(transaction.connection, run_id))
+            row = await run_row(transaction.connection, run_id)
+            run = run_record(row)
             check_identity(run, version=version, generation=request.expected_generation)
             if run.status not in {"running", "paused", "waiting_input", "waiting_approval"}:
                 raise ServiceError(
@@ -50,6 +54,43 @@ class RunInputService:
                     "This run cannot accept steering or answers.",
                     409,
                 )
+            configuration = RunConfiguration.model_validate(
+                await transaction.connection.scalar(
+                    select(tables.config_snapshots.c.snapshot_json).where(
+                        tables.config_snapshots.c.id == row["config_snapshot_id"]
+                    )
+                )
+            )
+            if request.kind == "steer":
+                known = set(definitions()) | {
+                    reference
+                    for child in configuration.subagent_bindings
+                    for reference in (
+                        child.agent.id,
+                        child.agent.definition.name,
+                        child.agent.source.qualified_name,
+                    )
+                }
+                targets = requested_delegates(request.input, configuration.subagent_bindings, known)
+                if targets and configuration.file_tool_version < 12:
+                    raise ServiceError(
+                        ErrorCode.DEPENDENCY_UNAVAILABLE,
+                        "Start a new run to use forced delegation.",
+                        503,
+                    )
+                if targets and (
+                    configuration.tool_permissions is None
+                    or any(
+                        limit.allowed_tools is not None
+                        and "delegate_task" not in limit.allowed_tools
+                        for limit in ToolPermissionSnapshot.model_validate(
+                            configuration.tool_permissions
+                        ).limits("frozen")
+                    )
+                ):
+                    raise ServiceError(
+                        ErrorCode.PERMISSION_DENIED, "This run does not permit delegation.", 403
+                    )
             now = utc_now()
             item = RunInput(
                 id=new_id("input"),

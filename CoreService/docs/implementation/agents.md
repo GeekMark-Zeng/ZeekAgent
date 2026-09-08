@@ -2,7 +2,7 @@
 
 [返回索引](../README.md) · [任务清单](task-list.md)
 
-已交付 Agent 目录、五个管理接口、自定义主 Agent 绑定及[原生子委派](subagents.md)；强制提及和验证阶段继续由 I12/I13 接入。目录中的 enabled 表示配置启用状态，不能据此推断尚未注册的 use_skill 或 MCP 工具已经可执行。
+已交付 Agent 目录、五个管理接口、自定义主 Agent 绑定、[原生子委派与强制提及](subagents.md)；一般意图与验证阶段继续由 I13 接入。目录中的 enabled 表示配置启用状态，不能据此推断尚未注册的 use_skill 或 MCP 工具已经可执行。
 
 ## 目录与继承
 

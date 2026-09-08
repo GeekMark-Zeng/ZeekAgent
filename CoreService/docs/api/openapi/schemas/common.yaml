@@ -353,6 +353,7 @@ UserInput:
       uniqueItems: true
       default: []
     mentioned_agents:
+      description: Forced specialist references for turns and steering inputs. Answers cannot request new specialists.
       type: array
       items:
         type: string

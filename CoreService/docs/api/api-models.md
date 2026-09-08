@@ -497,7 +497,7 @@ object
 |---|---|---|---|---|
 | `content_blocks` | array<[InputBlock](api-models.md#inputblock)> | 是 | - |  minItems=1 |
 | `attachments` | array<[Id](api-models.md#id)> | 否 | [] |  |
-| `mentioned_agents` | array<string> | 否 | [] |  |
+| `mentioned_agents` | array<string> | 否 | [] | 轮次和 steer 输入中的强制子 Agent 引用；支持资源 ID、完整来源名和无歧义裸名。answer 不用于请求新 Agent。 |
 
 拒绝未声明字段
 
@@ -1008,7 +1008,7 @@ object
 **附加约束**
 
 ```json
-{"allOf":[{"if":{"properties":{"kind":{"const":"answer"}},"required":["kind"]},"then":{"required":["question_id"]}}]}
+{"allOf":[{"if":{"properties":{"kind":{"const":"answer"}},"required":["kind"]},"then":{"required":["question_id"],"properties":{"input":{"properties":{"mentioned_agents":{"maxItems":0}}}}}}]}
 ```
 
 ### `RunCancel`

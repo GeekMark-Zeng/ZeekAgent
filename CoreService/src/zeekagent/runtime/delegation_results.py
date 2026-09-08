@@ -1,6 +1,6 @@
 """Project specialist summaries and managed artifact references without copying their history."""
 
-from typing import Any
+from typing import Any, Literal
 
 from sqlalchemy import select
 
@@ -9,6 +9,12 @@ from zeekagent.domain.resources import Message
 from zeekagent.persistence.history_queries import message_view
 from zeekagent.persistence.process_tables import processes
 from zeekagent.persistence.transactions import Database
+
+InvocationOutcome = Literal["succeeded", "failed", "cancelled", "waiting_input", "waiting_approval"]
+
+
+def final_outcome(status: InvocationOutcome, *, owner_cancelling: bool) -> InvocationOutcome:
+    return "cancelled" if status == "failed" and owner_cancelling else status
 
 
 async def artifact_references(database: Database, session_id: str, invocation_id: str) -> list[str]:

@@ -1,7 +1,7 @@
 """Run one-level specialists as native, independently checkpointed tool subgraphs."""
 
 import asyncio
-from typing import TYPE_CHECKING, Annotated, Any, Literal
+from typing import TYPE_CHECKING, Annotated, Any
 
 from langchain.agents import create_agent
 from langchain.agents.middleware import AgentState
@@ -12,9 +12,10 @@ from pydantic import Field, field_validator
 from sqlalchemy import select
 
 from zeekagent.application.file_mutations import FileMutationCall
-from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.configuration.agent_mentions import select_specialist
 from zeekagent.domain.execution import Invocation
 from zeekagent.domain.models import Limits, StrictModel
+from zeekagent.domain.resources import InputImageBlock
 from zeekagent.domain.runs import RunConfiguration, SubagentBinding
 from zeekagent.domain.serialization import new_id
 from zeekagent.domain.tool_permissions import AgentToolLimit, ToolPermissionSnapshot
@@ -23,7 +24,13 @@ from zeekagent.persistence.execution_repository import execution_event
 from zeekagent.persistence.execution_tables import attempts
 from zeekagent.runtime.agent_policy import AgentDispatchGate, AgentPolicy
 from zeekagent.runtime.continuation import restore_tool_owners
-from zeekagent.runtime.delegation_results import artifact_references, delegate_result
+from zeekagent.runtime.delegation_images import image_blocks
+from zeekagent.runtime.delegation_results import (
+    InvocationOutcome,
+    artifact_references,
+    delegate_result,
+    final_outcome,
+)
 from zeekagent.runtime.event_projection import GraphEventProjection
 from zeekagent.runtime.file_tools import FileToolMiddleware
 from zeekagent.runtime.main_graph import system_prompt
@@ -37,7 +44,7 @@ if TYPE_CHECKING:
     from zeekagent.runtime.driver import RunDriver
 
 
-class DelegateInput(StrictModel):
+class DelegateInputV11(StrictModel):
     agent: Annotated[str, Field(min_length=1, max_length=512)]
     task: Annotated[str, Field(min_length=1, max_length=32768)]
     context: Annotated[str, Field(max_length=32768)] = ""
@@ -60,6 +67,10 @@ class DelegateInput(StrictModel):
                     "Use exact relative file paths, or a single '.' for the whole copy."
                 )
         return paths
+
+
+class DelegateInput(DelegateInputV11):
+    images: Annotated[list[InputImageBlock], Field(max_length=16)] = Field(default_factory=list)
 
 
 class SpecialistState(AgentState[Any]):
@@ -103,23 +114,14 @@ class Delegation:
                 "Supply only necessary context; declare exact writable file paths, or ['.'] for a "
                 "whole-copy task including shell. Empty paths mean no writes. Specialists cannot "
                 "delegate again and inherit all parent restrictions. Available: " + available,
-                args_schema=DelegateInput,
+                args_schema=DelegateInput
+                if self.configuration.file_tool_version >= 12
+                else DelegateInputV11,
             )
         )
 
     def select(self, reference: str) -> SubagentBinding:
-        for child in self.configuration.subagent_bindings:
-            if reference in {
-                child.agent.id,
-                child.agent.source.qualified_name,
-                child.agent.definition.name,
-            }:
-                return child
-        raise ServiceError(
-            ErrorCode.PERMISSION_DENIED,
-            "The specialist is not in the frozen delegation scope.",
-            403,
-        )
+        return select_specialist(self.configuration.subagent_bindings, reference)
 
     def child_configuration(self, selected: SubagentBinding, paths: list[str]) -> RunConfiguration:
         permissions = ToolPermissionSnapshot.model_validate(self.configuration.tool_permissions)
@@ -247,9 +249,7 @@ class Delegation:
         )
         projection = GraphEventProjection(observer)
         self.projections.append(projection)
-        status: Literal["succeeded", "failed", "cancelled", "waiting_approval", "waiting_input"] = (
-            "failed"
-        )
+        status: InvocationOutcome = "failed"
         summary = None
         suspended = False
         try:
@@ -313,15 +313,24 @@ class Delegation:
                     + "\nReturn a concise supported summary of this assignment. "
                     "Do not assume access to the parent conversation.",
                 )
+                content = request.task + (
+                    "\n\nNecessary context supplied by the parent:\n" + request.context
+                    if request.context
+                    else ""
+                )
+                images = await image_blocks(
+                    self.parent.web.artifacts,
+                    run,
+                    request.images,
+                    configuration,
+                    max_bytes=self.parent.settings.max_request_bytes - len(content.encode("utf-8")),
+                )
                 child_input: Any = {
                     "messages": [
                         HumanMessage(
-                            content=request.task
-                            + (
-                                "\n\nNecessary context supplied by the parent:\n" + request.context
-                                if request.context
-                                else ""
-                            )
+                            content=[{"type": "text", "text": content}, *images]
+                            if images
+                            else content
                         )
                     ],
                     "zeek_invocation_id": invocation.id,
@@ -355,6 +364,9 @@ class Delegation:
             status = "cancelled"
             raise
         finally:
+            status = final_outcome(
+                status, owner_cancelling=(await self.driver.runs.get(run.id)).status == "cancelling"
+            )
             await projection.finalize(cancelled=status != "succeeded")
             await journal.finish_attempt(
                 attempt.id,

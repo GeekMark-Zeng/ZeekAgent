@@ -999,6 +999,11 @@ RunInputCreate:
     then:
       required:
       - question_id
+      properties:
+        input:
+          properties:
+            mentioned_agents:
+              maxItems: 0
 RunCancel:
   type: object
   properties:

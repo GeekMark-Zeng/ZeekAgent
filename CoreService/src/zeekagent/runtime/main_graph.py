@@ -1,6 +1,7 @@
 """Compile the initial conversation graph from native LangGraph and create_agent nodes."""
 
-from typing import Any, TypedDict
+import operator
+from typing import TYPE_CHECKING, Annotated, Any, TypedDict
 
 from langchain.agents import create_agent
 from langchain.agents.middleware import AgentMiddleware
@@ -10,11 +11,15 @@ from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.store.sqlite import AsyncSqliteStore
+from langgraph.types import Send
 
 from zeekagent.application.execution import ExecutionJournal
 from zeekagent.domain.runs import PhaseName, PhaseSummary, Run, RunConfiguration
 from zeekagent.runtime.context import ContextAssembler
 from zeekagent.runtime.model_observer import ModelObserver
+
+if TYPE_CHECKING:
+    from zeekagent.runtime.forced_delegation import ForcedDelegation
 
 
 class MainState(TypedDict):
@@ -25,6 +30,7 @@ class MainState(TypedDict):
     messages: list[BaseMessage]
     source_ids: list[str]
     context_diagnostics: list[dict[str, Any]]
+    delegated_results: Annotated[list[dict[str, Any]], operator.add]
 
 
 def system_prompt(mode: str) -> str:
@@ -56,6 +62,7 @@ def build_main_graph(
     saver: AsyncSqliteSaver,
     store: AsyncSqliteStore,
     middleware: list[AgentMiddleware[Any, Any, Any]],
+    forced: "ForcedDelegation | None" = None,
 ) -> CompiledStateGraph[Any, Any, Any, Any]:
     iteration = run.generation - 1
 
@@ -90,7 +97,11 @@ def build_main_graph(
 
     async def prepare(state: MainState) -> dict[str, Any]:
         await phase(
-            "intent", "skipped", "The main agent selects from its registered tools directly."
+            "intent",
+            "completed" if forced else "skipped",
+            "Explicit user mentions route to the selected specialists."
+            if forced
+            else "The main agent selects from its registered tools directly.",
         )
         await phase(
             "plan",
@@ -135,7 +146,25 @@ def build_main_graph(
     builder.add_node("conclude", conclude)
     builder.add_edge(START, "context")
     builder.add_edge("context", "prepare")
-    builder.add_edge("prepare", "agent")
+    if forced is not None:
+
+        async def merge_reports(state: MainState) -> dict[str, Any]:
+            assert forced is not None
+            return await forced.merge(dict(state))
+
+        builder.add_node("forced_delegate", forced.assign)
+        builder.add_node("specialist_results", merge_reports)
+        builder.add_conditional_edges(
+            "prepare",
+            lambda state: [
+                Send("forced_delegate", {"agent_id": identifier})
+                for identifier in forced.request.targets
+            ],
+        )
+        builder.add_edge("forced_delegate", "specialist_results")
+        builder.add_edge("specialist_results", "agent")
+    else:
+        builder.add_edge("prepare", "agent")
     builder.add_edge("agent", "conclude")
     builder.add_edge("conclude", END)
     return builder.compile(checkpointer=saver, store=store, name="zeek-main")

@@ -325,12 +325,16 @@ class ProcessService:
             *(self.wait(identifier) for identifier in identifiers if identifier in self.active)
         )
 
+    def request_stop_run(self, run_id: str | None = None) -> None:
+        for entry in self.active.values():
+            if run_id is None or entry.run_id == run_id:
+                entry.stop.set()
+
     async def stop_run(self, run_id: str | None = None) -> None:
+        self.request_stop_run(run_id)
         targets = [
             entry for entry in self.active.values() if run_id is None or entry.run_id == run_id
         ]
-        for entry in targets:
-            entry.stop.set()
         group = asyncio.gather(*(entry.task for entry in targets), return_exceptions=True)
         cancelled = False
         while not group.done():

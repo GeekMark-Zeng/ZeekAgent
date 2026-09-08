@@ -2,7 +2,7 @@
 
 from typing import Annotated, Any, Literal, Self
 
-from pydantic import Field, JsonValue, model_validator
+from pydantic import ConfigDict, Field, JsonValue, model_validator
 
 from zeekagent.domain.agents import AgentBinding
 from zeekagent.domain.models import PositiveInt, StrictModel
@@ -111,6 +111,21 @@ class RunCancel(StrictModel):
 
 
 class RunInputCreate(StrictModel):
+    model_config = ConfigDict(
+        json_schema_extra={
+            "allOf": [
+                {
+                    "if": {"properties": {"kind": {"const": "answer"}}, "required": ["kind"]},
+                    "then": {
+                        "required": ["question_id"],
+                        "properties": {
+                            "input": {"properties": {"mentioned_agents": {"maxItems": 0}}}
+                        },
+                    },
+                }
+            ]
+        }
+    )
     kind: Literal["steer", "answer"]
     input: UserInput
     expected_generation: PositiveInt
@@ -131,6 +146,10 @@ class RunInputCreate(StrictModel):
             raise ValueError("An answer requires question_id.")
         if self.kind == "steer" and self.question_id is not None:
             raise ValueError("Steering cannot answer a question.")
+        if self.kind == "answer" and self.input.mentioned_agents:
+            raise ValueError(
+                "Use a steering input to request specialists; answers only resolve questions."
+            )
         return self
 
 
@@ -165,11 +184,12 @@ class RunConfiguration(StrictModel):
     sandbox: dict[str, JsonValue] = Field(default_factory=dict)
     agent_binding: AgentBinding | None = None
     subagent_bindings: list[SubagentBinding] = Field(default_factory=list)
+    forced_agent_ids: list[str] = Field(default_factory=list)
     parent_agent_binding: AgentBinding | None = None
     delegated_write_paths: list[str] | None = None
     memory: dict[str, JsonValue] = Field(default_factory=dict)
     tool_permissions: dict[str, JsonValue] | None = None
-    file_tool_version: Literal[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] = 1
+    file_tool_version: Literal[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] = 1
 
     @property
     def policy_mode(self) -> Literal["build", "plan"]:
