@@ -10,7 +10,7 @@ from zeekagent.configuration.mcp_bindings import freeze_tools, permits
 from zeekagent.configuration.mcp_catalog import McpCatalog
 from zeekagent.configuration.model_selection import ModelResolver
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.domain.serialization import content_digest
+from zeekagent.domain.workflow_identity import dependency_digests
 from zeekagent.domain.workflow_resources import WorkflowDependencies, WorkflowVersion
 
 SubgraphLookup = Callable[[str, str, str | None], Awaitable[WorkflowVersion]]
@@ -102,17 +102,6 @@ class WorkflowDependencyResolver:
                             details={"path": path + "/tools"},
                         )
                     result.models[name] = model
-                result.digests[name] = content_digest(
-                    {
-                        "agent": binding.model_dump(mode="json"),
-                        "model": result.models[name].model_dump(mode="json")
-                        if name in result.models
-                        else None,
-                        "mcp": [
-                            item.model_dump(mode="json") for item in result.agent_mcp.get(name, [])
-                        ],
-                    }
-                )
             elif node.type == "mcp_tool":
                 selected = [
                     item
@@ -138,7 +127,6 @@ class WorkflowDependencyResolver:
                     )
                     bindings.require_type(outputs, bindings.outputs[name], path + "/output_schema")
                 result.mcp[name] = mcp_tool
-                result.digests[name] = content_digest(mcp_tool.model_dump(mode="json"))
             elif node.type == "subgraph":
                 version = await self.subgraph(node.workflow_ref, node.workflow_digest, workspace_id)
                 if node.workflow_digest not in {
@@ -163,5 +151,4 @@ class WorkflowDependencyResolver:
                 bindings.require_type(bindings.inputs[name], inputs, path + "/input_schema")
                 bindings.require_type(outputs, bindings.outputs[name], path + "/output_schema")
                 result.subgraphs[name] = version
-                result.digests[name] = version.compiled_graph_digest
-        return result.model_copy(deep=True)
+        return result.model_copy(update={"digests": dependency_digests(result)}, deep=True)
