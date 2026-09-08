@@ -8,6 +8,7 @@ from typing import Literal
 
 from langsmith import tracing_context
 
+from zeekagent.application.job_approvals import JobSuspended
 from zeekagent.application.jobs import JobLease, JobPublisher, JobService
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.jobs import JobKind, JobResult
@@ -58,6 +59,8 @@ class JobDispatcher:
                 async with asyncio.timeout(handler.timeout_seconds):
                     result = await handler.execute(lease)
             await self.jobs.finish(lease, "succeeded", result=result, publish=handler.publish)
+        except JobSuspended:
+            return
         except asyncio.CancelledError:
             await self.jobs.finish(
                 lease,
@@ -120,7 +123,9 @@ class JobDispatcher:
                                 "A job worker requires reconciliation.", extra={"job_id": job_id}
                             )
                 while not self.stopping and len(self.workers) < self.max_workers:
-                    lease = await self.jobs.claim_next(set(self.handlers))
+                    lease = await self.jobs.claim_next(
+                        set(self.handlers), exclude_ids=set(self.workers)
+                    )
                     if lease is None:
                         break
                     worker = asyncio.create_task(self._execute(lease))

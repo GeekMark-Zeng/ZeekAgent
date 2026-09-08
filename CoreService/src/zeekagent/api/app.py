@@ -50,6 +50,7 @@ from zeekagent.application.exports import ExportService
 from zeekagent.application.fork_previews import ForkPreviewService
 from zeekagent.application.forks import ForkService
 from zeekagent.application.grants import GrantService
+from zeekagent.application.job_approvals import JobApprovalService
 from zeekagent.application.jobs import JobService
 from zeekagent.application.maintenance import retain_events
 from zeekagent.application.mcp_servers import McpServerService
@@ -70,6 +71,7 @@ from zeekagent.application.workflow_conversion import WorkflowConversionService
 from zeekagent.application.working_copies import WorkingCopyService
 from zeekagent.config import AppSettings
 from zeekagent.configuration.runtime import RunConfigurationResolver, apply_startup_limits
+from zeekagent.domain.approvals import Approval
 from zeekagent.domain.errors import ErrorCode, ErrorResponse, ServiceError
 from zeekagent.domain.models import Capabilities, Diagnostic, Health
 from zeekagent.integrations.embeddings import EmbeddingFactory
@@ -77,6 +79,7 @@ from zeekagent.integrations.gists import GistClient
 from zeekagent.integrations.models import ModelFactory
 from zeekagent.persistence.connections import Connections
 from zeekagent.persistence.event_log import EventLog
+from zeekagent.persistence.transactions import Transaction
 from zeekagent.runtime.dispatcher import RunDispatcher
 from zeekagent.runtime.driver import RunDriver
 from zeekagent.runtime.job_dispatcher import JobDispatcher, JobHandler
@@ -200,9 +203,18 @@ def create_app(
             )
             app.state.runs.on_success = app.state.memory_extraction.accept_finished
             assert connections.saver is not None
-            app.state.approvals.on_resolution = RunContinuationService(
+            run_continuations = RunContinuationService(
                 app.state.runs, connections.saver
-            ).queue_approval
+            )
+            job_approvals = JobApprovalService(app.state.jobs, app.state.approvals)
+            app.state.job_approvals = job_approvals
+
+            async def queue_approval(transaction: Transaction, approval: Approval) -> bool:
+                if approval.job_id is not None:
+                    return await job_approvals.queue_decision(transaction, approval)
+                return await run_continuations.queue_approval(transaction, approval)
+
+            app.state.approvals.on_resolution = queue_approval
             maintenance = asyncio.create_task(retain_events(app.state.events, settings))
             if start_executor:
                 app.state.model_discovery = ModelDiscovery(

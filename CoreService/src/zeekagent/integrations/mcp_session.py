@@ -3,10 +3,12 @@
 import asyncio
 import contextvars
 import json
-from collections.abc import Awaitable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, cast
 
+from fastmcp.client import Client
+from fastmcp.client.group import ClientGroup
 from langchain.mcp import MCPAdapter
 from langchain.mcp.adapter import MCPAdapterTarget
 from langchain_core.messages import ToolMessage
@@ -42,6 +44,8 @@ class McpSession:
     """Serialize calls on a held connection; closing and cancellation never reconnect implicitly."""
 
     def __init__(self, target: MCPAdapterTarget, *, max_pending: int = 100, max_tools: int = 1000):
+        if isinstance(target, ClientGroup):
+            raise ValueError("Create one owned MCP session per server instead of a client group.")
         if max_pending < 1 or max_tools < 1:
             raise ValueError("MCP session limits must be positive.")
         self.target, self.max_tools = target, max_tools
@@ -117,8 +121,10 @@ class McpSession:
 
     async def serve(self) -> None:
         assert self.ready is not None
+        adapter: MCPAdapter | None = None
         try:
-            async with MCPAdapter(self.target) as adapter:
+            adapter = MCPAdapter(self.target)
+            async with adapter:
                 discovered = await adapter.list_tools()
                 if len(discovered) > self.max_tools or len(
                     {tool.name for tool in discovered}
@@ -164,6 +170,8 @@ class McpSession:
         finally:
             self.closing = True
             self.reject_pending()
+            if adapter is not None and isinstance(adapter.client, Client):
+                await cast(Callable[[], Awaitable[None]], adapter.client.close)()
 
     def reject_pending(self) -> None:
         while not self.queue.empty():
@@ -183,6 +191,8 @@ class McpSession:
             else:
                 self.queue.put_nowait(None)
             await complete_cleanup(settle(self.owner))
+        if self.owner is not None and self.owner.done() and not self.owner.cancelled():
+            self.owner.result()
 
     async def __aenter__(self) -> "McpSession":
         try:

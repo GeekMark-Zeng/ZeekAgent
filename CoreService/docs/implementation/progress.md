@@ -736,3 +736,10 @@
 - `mcp-management.log` 28 项通过；`mcp-catalog-integration.log` 27 项通过；`mcp-reference-validation.log` 20 项通过；三平台 mypy（316 源码文件）、ruff 及源码行数检查通过。局部配置与连接模块采用定向集合，未运行完整套件。
 - 顺带补齐 Agent effective_tools 中 use_skill 注册状态：先复现其已可执行但目录仍遗漏的问题，再修复并通过 16 项 Agent API 回归（`skill-catalog-fix.log`）。
 - 运行时达到 103 操作/78 路径；设计 rc.23 仍为 146/109/292。连接资源、认证、工具审批与实际 Run 接入仍继续实施。
+
+### I08f / I19c：后台审批交接与真实 stdio 关闭
+
+- Job 审批等待持久化并释放 lease；审批决定原子排回同一 Job，提前批准不会多派线程，多审批等待全部批准。调度时排除仍在收尾的相同 Job ID。Run 原有续跑回调保留，并增加 Job 决定路由。
+- `job-approval-integration.log`：30 项后台/Run 审批、Job 核对恢复及调度通过。
+- 真实 Python stdio 服务先复现适配器退出后 keep_alive 进程残留，修复为官方 Client.close 完整释放。另先复现适配器构造失败导致启动等待不结束，再纳入统一异常释放。`mcp-complete-lifecycle.log` 9 项通过，含真实 Windows stdio；聚合客户端要求按服务器分别持有。
+- ruff、mypy（317 源码文件）及三平台静态检查通过；本批采用受影响集合，未重复完整套件。MCP 连接资源/认证及安装业务处理器仍继续实施。

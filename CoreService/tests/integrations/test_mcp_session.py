@@ -1,11 +1,16 @@
 """Use the actual MCP adapter to verify owned connection reuse and cancellation."""
 
 import asyncio
+import json
+import sys
 from contextlib import asynccontextmanager
 from typing import Any, TypedDict
 
 import pytest
 from fastmcp import Context, FastMCP
+from fastmcp.client import Client
+from fastmcp.client.group import ClientGroup
+from fastmcp.client.transports import StdioTransport
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command
@@ -210,3 +215,52 @@ async def test_closing_during_connection_setup_releases_all_waiters():
     await asyncio.wait_for(session.close(), 5)
     results = await asyncio.wait_for(asyncio.gather(*starters, return_exceptions=True), 5)
     assert all(isinstance(result, ServiceError) for result in results)
+
+
+async def test_closing_owned_stdio_releases_the_server_process_even_with_transport_keep_alive(
+    tmp_path,
+):
+    script = tmp_path / "server.py"
+    script.write_text('''from fastmcp import FastMCP
+server = FastMCP("Owned stdio lifecycle")
+counter = 0
+@server.tool
+def increment() -> dict[str, int]:
+    """Increment process-local state."""
+    global counter
+    counter += 1
+    return {"counter": counter}
+server.run(transport="stdio", show_banner=False)
+''')
+    transport = StdioTransport(
+        sys.executable, [str(script)], keep_alive=True, log_file=tmp_path / "server.log"
+    )
+    try:
+        values = []
+        for index in range(2):
+            async with McpSession(transport) as session:
+                result = await session.invoke("increment", {}, f"call_{index}")
+                text = next(
+                    block["text"]
+                    for block in result.content
+                    if isinstance(block, dict) and block["type"] == "text"
+                )
+                values.append(json.loads(text)["counter"])
+        assert values == [1, 1]
+    finally:
+        await transport.close()
+
+
+def test_aggregate_clients_require_independent_owned_sessions():
+    group = ClientGroup({"first": Client(FastMCP("first"))})
+    with pytest.raises(ValueError, match="one owned MCP session per server"):
+        McpSession(group)
+
+
+async def test_invalid_string_target_fails_start_instead_of_leaving_a_pending_waiter():
+    session = McpSession("not-a-url.py")
+    try:
+        with pytest.raises(ValueError):
+            await asyncio.wait_for(session.start(), 1)
+    finally:
+        await session.close()

@@ -227,13 +227,16 @@ class JobService:
             headers={"Location": location},
         )
 
-    async def claim_next(self, supported: set[JobKind]) -> JobLease | None:
+    async def claim_next(
+        self, supported: set[JobKind], *, exclude_ids: set[str] | None = None
+    ) -> JobLease | None:
         async with self.database.transaction() as transaction:
             row = (
                 (
                     await transaction.connection.execute(
                         select(jobs)
                         .where(jobs.c.status == "queued", jobs.c.kind.in_(supported))
+                        .where(jobs.c.id.not_in(exclude_ids or set()))
                         .order_by(jobs.c.ordinal)
                         .limit(1)
                     )
