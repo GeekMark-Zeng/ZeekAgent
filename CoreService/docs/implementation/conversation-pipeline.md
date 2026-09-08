@@ -2,7 +2,7 @@
 
 [返回索引](../README.md) · [任务清单](task-list.md) · [子 Agent](subagents.md)
 
-版本 13 接入独立意图分析和规划路径。验证/修复阶段目前仍以明确原因跳过，随后由 I13 后续部分补齐；不能把分类结果中的 needs_verification 当成已经完成验证。
+版本 13 接入独立意图分析和规划路径；版本 14 继续接入[自动验证与受限修复](verification.md)。needs_verification 表示需要执行的检查，最终结果读取实际阶段报告。
 
 ## 配置
 

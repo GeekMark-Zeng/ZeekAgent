@@ -249,6 +249,6 @@ class RunConfigurationResolver:
             sandbox=self.settings.sandbox.model_dump(mode="json"),
             memory=memory.model_dump(mode="json"),
             tool_permissions=permissions.model_dump(mode="json"),
-            file_tool_version=13,
+            file_tool_version=14,
             source_digests={"user": document_digest(user), "workspace": document_digest(workspace)},
         )

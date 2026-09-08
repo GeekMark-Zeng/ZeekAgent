@@ -122,7 +122,8 @@ ServiceSettings:
         minLength: 1
       - type: 'null'
       default: null
-      description: Service default used after turn, session, agent, and workspace model preferences.
+      description: Service default used after turn, session, agent, and workspace
+        model preferences.
     allowed_origins:
       type: array
       items:
@@ -162,7 +163,8 @@ SettingsPatch:
       - type: string
         minLength: 1
       - type: 'null'
-      description: Omit to keep the current default; null clears it for subsequent turns.
+      description: Omit to keep the current default; null clears it for subsequent
+        turns.
     allowed_origins:
       type: array
       items:
@@ -841,6 +843,12 @@ Invocation:
         - context
         - state
         - node_breakpoints
+    structured_result:
+      type:
+      - object
+      - 'null'
+      additionalProperties: true
+      default: null
   required:
   - id
   - version
@@ -862,8 +870,8 @@ Attempt:
       anyOf:
       - type: string
       - type: 'null'
-      description: Configured model used by this attempt; null for non-model attempts or unavailable legacy
-        records.
+      description: Configured model used by this attempt; null for non-model attempts
+        or unavailable legacy records.
     id:
       type: string
       description: Opaque resource identifier.

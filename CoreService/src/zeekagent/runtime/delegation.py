@@ -5,20 +5,23 @@ from typing import TYPE_CHECKING, Annotated, Any
 
 from langchain.agents import create_agent
 from langchain.agents.middleware import AgentState
+from langchain.agents.structured_output import AutoStrategy
 from langchain_core.messages import AIMessage, HumanMessage
 from langchain_core.tools import StructuredTool
 from langgraph.errors import GraphInterrupt
-from pydantic import Field, field_validator
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select
 
 from zeekagent.application.file_mutations import FileMutationCall
 from zeekagent.configuration.agent_mentions import select_specialist
+from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.execution import Invocation
 from zeekagent.domain.models import Limits, StrictModel
 from zeekagent.domain.resources import InputImageBlock
 from zeekagent.domain.runs import RunConfiguration, SubagentBinding
 from zeekagent.domain.serialization import new_id
 from zeekagent.domain.tool_permissions import AgentToolLimit, ToolPermissionSnapshot
+from zeekagent.domain.verification import VerificationReport
 from zeekagent.integrations.models import model_retry_middleware
 from zeekagent.persistence.execution_repository import execution_event
 from zeekagent.persistence.execution_tables import attempts
@@ -39,6 +42,8 @@ from zeekagent.runtime.model_fallback import open_run_models
 from zeekagent.runtime.model_observer import ModelObserver
 from zeekagent.runtime.model_scope import ModelCallScope
 from zeekagent.runtime.policy import ModelDispatchGate, SteeringBoundary
+from zeekagent.runtime.structured_messages import record_structured_messages
+from zeekagent.runtime.structured_output import StructuredOutputFormat
 
 if TYPE_CHECKING:
     from zeekagent.runtime.driver import RunDriver
@@ -78,6 +83,8 @@ class SpecialistState(AgentState[Any]):
 
 
 class Delegation:
+    response_schema: type[BaseModel] | None = None
+
     def __init__(
         self,
         driver: "RunDriver",
@@ -201,6 +208,21 @@ class Delegation:
             await policy.current_limit()
             return await self.invoke(call, request, configuration, policy)
 
+    async def execute_report(
+        self, call: FileMutationCall, arguments: dict[str, Any]
+    ) -> dict[str, Any]:
+        reporter = Delegation(self.driver, self.parent, self.scope)
+        reporter.capacity, reporter.projections = self.capacity, self.projections
+        reporter.response_schema = VerificationReport
+        result = await reporter.execute(call, arguments)
+        if result.get("structured_result") is None:
+            raise ServiceError(
+                ErrorCode.MODEL_CAPABILITY_UNSUPPORTED,
+                "The verifier returned no schema-validated report.",
+                422,
+            )
+        return result
+
     async def invoke(
         self,
         call: FileMutationCall,
@@ -251,6 +273,7 @@ class Delegation:
         self.projections.append(projection)
         status: InvocationOutcome = "failed"
         summary = None
+        structured_result = None
         suspended = False
         try:
             await self.restore(observer)
@@ -301,11 +324,16 @@ class Delegation:
                             run.generation,
                         )
                     )
+                if self.response_schema is not None:
+                    middleware.append(StructuredOutputFormat(self.response_schema))
                 graph = create_agent(
                     model,
                     tools=[],
                     middleware=middleware,
                     state_schema=SpecialistState,
+                    response_format=AutoStrategy(self.response_schema.model_json_schema())
+                    if self.response_schema is not None
+                    else None,
                     name="specialist",
                     system_prompt=system_prompt(self.configuration.policy_mode)
                     + "\n\n"
@@ -348,6 +376,20 @@ class Delegation:
                     ),
                     "",
                 )
+                if self.response_schema is not None:
+                    if "structured_response" not in response:
+                        raise ServiceError(
+                            ErrorCode.MODEL_CAPABILITY_UNSUPPORTED,
+                            "The verifier returned no structured report.",
+                            422,
+                        )
+                    structured_result = self.response_schema.model_validate(
+                        response["structured_response"]
+                    ).model_dump(mode="json")
+                    summary = str(structured_result.get("summary", summary or ""))
+                    await record_structured_messages(
+                        observer, run, response, self.response_schema.__name__
+                    )
                 status = "succeeded"
         except GraphInterrupt as error:
             suspended = True
@@ -378,7 +420,11 @@ class Delegation:
             )
             artifacts = await artifact_references(journal.database, run.session_id, invocation.id)
             invocation = await journal.finish_invocation(
-                invocation.id, status, summary, artifact_ids=artifacts
+                invocation.id,
+                status,
+                summary,
+                artifact_ids=artifacts,
+                structured_result=structured_result,
             )
             await self.event(invocation)
         return delegate_result(invocation, run.session_id)

@@ -1,6 +1,6 @@
 """Durable invocation and attempt identities, phase transitions, and final usage facts."""
 
-from typing import Literal
+from typing import Any, Literal
 
 from sqlalchemy import func, insert, select
 
@@ -369,6 +369,7 @@ class ExecutionJournal:
         summary: str | None = None,
         *,
         artifact_ids: list[str] | None = None,
+        structured_result: dict[str, Any] | None = None,
     ) -> Invocation:
         async with self.database.transaction() as transaction:
             invocation = await get_invocation(transaction.connection, invocation_id)
@@ -377,6 +378,10 @@ class ExecutionJournal:
                     invocation.status != status
                     or invocation.summary != summary
                     or (artifact_ids is not None and invocation.artifact_ids != artifact_ids)
+                    or (
+                        structured_result is not None
+                        and invocation.structured_result != structured_result
+                    )
                 ):
                     raise ServiceError(
                         ErrorCode.DEPENDENCY_CONFLICT, "The invocation is already sealed.", 409
@@ -402,6 +407,7 @@ class ExecutionJournal:
                     update={
                         "status": status,
                         "summary": summary,
+                        "structured_result": structured_result,
                         "artifact_ids": invocation.artifact_ids
                         if artifact_ids is None
                         else artifact_ids,
@@ -413,10 +419,12 @@ class ExecutionJournal:
         async with self.database.transaction() as transaction:
             run = run_record(await run_row(transaction.connection, run_id))
             require_running(run, generation)
+            phase = phase.model_copy(update={"generation": generation})
             phases = [
                 item
                 for item in run.phases
-                if (item.phase, item.iteration) != (phase.phase, phase.iteration)
+                if (item.phase, item.generation or item.iteration + 1, item.iteration)
+                != (phase.phase, phase.generation, phase.iteration)
             ]
             phases.append(phase)
             if run.phases == phases:

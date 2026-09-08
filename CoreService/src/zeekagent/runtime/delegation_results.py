@@ -46,6 +46,11 @@ async def artifact_references(database: Database, session_id: str, invocation_id
 
 def delegate_result(invocation: Invocation, session_id: str) -> dict[str, Any]:
     return {
+        **(
+            {"structured_result": invocation.structured_result}
+            if invocation.structured_result is not None
+            else {}
+        ),
         "invocation_id": invocation.id,
         "status": invocation.status,
         "summary": (invocation.summary or "")[:16000],

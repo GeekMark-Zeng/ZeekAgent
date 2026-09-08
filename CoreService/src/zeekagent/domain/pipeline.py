@@ -5,6 +5,7 @@ from typing import Annotated, Literal
 from pydantic import Field, StrictBool
 
 from zeekagent.domain.models import StrictModel
+from zeekagent.domain.verification import VerificationSettings
 
 
 class PipelineSettings(StrictModel):
@@ -12,6 +13,7 @@ class PipelineSettings(StrictModel):
     intent: Literal["auto", "always", "off"] = "auto"
     intent_model_ref: Annotated[str, Field(min_length=1)] | None = None
     intent_max_output_tokens: Annotated[int, Field(strict=True, ge=64, le=4096)] = 512
+    verification: VerificationSettings = Field(default_factory=VerificationSettings)
 
 
 class IntentDecision(StrictModel):

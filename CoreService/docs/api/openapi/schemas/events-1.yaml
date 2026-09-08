@@ -80,7 +80,8 @@ AttemptEventPayload:
       anyOf:
       - type: string
       - type: 'null'
-      description: Configured model used by this attempt; null for non-model attempts or unavailable legacy records.
+      description: Configured model used by this attempt; null for non-model attempts
+        or unavailable legacy records.
     attempt_id:
       $ref: ../openapi.yaml#/components/schemas/Id
     kind:
@@ -474,7 +475,8 @@ ToolExecutionEventPayload:
     tool_call_id:
       $ref: ../openapi.yaml#/components/schemas/Id
     operation_id:
-      description: Null for read-only tools or calls rejected before a side-effect operation is registered.
+      description: Null for read-only tools or calls rejected before a side-effect
+        operation is registered.
       anyOf:
       - $ref: ../openapi.yaml#/components/schemas/Id
       - type: 'null'
@@ -678,6 +680,12 @@ PhaseEventPayload:
       anyOf:
       - type: string
       - type: 'null'
+    generation:
+      type:
+      - integer
+      - 'null'
+      minimum: 1
+      default: null
   required:
   - phase
   - iteration

@@ -50,6 +50,8 @@ from zeekagent.runtime.model_observer import ModelObserver
 from zeekagent.runtime.model_scope import ModelCallScope
 from zeekagent.runtime.planning import planning_tools, replace_tool_middleware
 from zeekagent.runtime.policy import ModelDispatchGate, ModelTargetPolicy, SteeringBoundary
+from zeekagent.runtime.repair import RepairRunner
+from zeekagent.runtime.verification_stage import VerificationStage
 
 StopReason = Literal["cancelled", "time_limit", "shutdown"]
 
@@ -237,6 +239,7 @@ class RunDriver:
                 else None
             )
             planner_tools = None
+            verification_stage = None
             with tracing_context(enabled=False):
                 async with open_run_models(
                     self.factory_builder(authorize), configuration, [observer]
@@ -244,7 +247,13 @@ class RunDriver:
                     model.metadata = {**(model.metadata or {}), "zeek_invocation_id": invocation.id}
                     file_middleware = []
                     if configuration.tool_permissions is not None and (
-                        configuration.model_binding.profile.tool_calling or assignment is not None
+                        configuration.model_binding.profile.tool_calling
+                        or assignment is not None
+                        or (
+                            pipeline_enabled
+                            and configuration.file_tool_version >= 14
+                            and configuration.workspace_id is not None
+                        )
                     ):
                         file_tools = FileToolMiddleware(
                             run,
@@ -297,6 +306,12 @@ class RunDriver:
                             else []
                         ),
                     ]
+                    if pipeline_enabled and configuration.file_tool_version >= 14 and delegation:
+                        verification_stage = VerificationStage(
+                            delegation,
+                            PipelineSettings.model_validate(configuration.pipeline).verification,
+                            RepairRunner(delegation.parent, model, middleware),
+                        )
                     graph = build_main_graph(
                         model,
                         run,
@@ -310,6 +325,7 @@ class RunDriver:
                         forced=forced,
                         intent_stage=intent_stage,
                         planning_middleware=replace_tool_middleware(middleware, planner_tools),
+                        verification_stage=verification_stage,
                     )
                     graph_input: Any = {
                         "run_id": run.id,
@@ -321,6 +337,9 @@ class RunDriver:
                         "context_diagnostics": [],
                         "delegated_results": Overwrite([]),
                         "plan_finished": False,
+                        "verification_performed": False,
+                        "verification_baseline": None,
+                        "execution_finished": False,
                     }
                     graph_config: Any = {"configurable": {"thread_id": run.thread_id}}
                     if resume is not None:

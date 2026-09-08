@@ -202,6 +202,31 @@ async def test_phase_changes_are_visible_in_run_snapshot_and_events(app, executi
     assert event.payload["reason"] == "No file changes."
 
 
+async def test_verification_round_zero_in_a_new_generation_preserves_previous_failures(
+    app, execution
+):
+    run, journal, _, _ = execution
+    current = await journal.phase(run.id, 1, PhaseSummary(phase="verify", status="failed"))
+    inputs = RunInputService(journal.database)
+    await inputs.submit(
+        run.id,
+        RunInputCreate(
+            kind="steer",
+            expected_generation=1,
+            input={"content_blocks": [{"type": "text", "text": "Use the revised goal."}]},
+        ),
+        current.version,
+        "new-goal",
+    )
+    await inputs.boundary(run.id, 1)
+    await journal.phase(run.id, 2, PhaseSummary(phase="verify", status="completed"))
+    snapshot = await RunSnapshotService(journal.database).capture(run.id)
+    assert [(phase.generation, phase.iteration, phase.status) for phase in snapshot.run.phases] == [
+        (1, 0, "failed"),
+        (2, 0, "completed"),
+    ]
+
+
 async def test_invocation_snapshot_pages_remain_frozen_after_completion_and_event_expiry(
     app, execution
 ):

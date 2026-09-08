@@ -78,4 +78,6 @@ Schema 校验不能证明文件系统写入隔离、原子审核、权限匹配�
 
 2026-09-08 rc.15：新增 PipelineSettings/IntentDecision，阶段资源与事件增加 details/intent；146 操作、109 路径、286 模型。模块化 YAML 与 436 行分发 JSON 等价，286 个 JSON Schema 及两份 OpenAPI 标准验证通过。应用完整回归为 948 通过、6 跳过；具体功能覆盖与未验收边界见实施记录，不能把规范完整度当作全部接口已经实现。
 
+2026-09-08 rc.16：增加 VerificationSettings/VerificationCheck/VerificationReport、Invocation.structured_result 和阶段 generation。146 操作、109 路径、289 模型；439 行分发 JSON 与模块化规范等价，所有 Schema 和两种 OpenAPI 标准验证通过。新增字段已进入实际执行、快照和事件回归；具体范围与测试记录见 I13b。
+
 本次未运行应用测试或全量测试套件，因为没有新增业务实现；规范与示例验证已覆盖本次文档交付所需检查。

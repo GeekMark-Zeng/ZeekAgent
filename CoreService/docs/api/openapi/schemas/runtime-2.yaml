@@ -827,6 +827,12 @@ PhaseSummary:
       - type: 'null'
     usage:
       $ref: ../openapi.yaml#/components/schemas/Usage
+    generation:
+      type:
+      - integer
+      - 'null'
+      minimum: 1
+      default: null
   required:
   - phase
   - iteration

@@ -26,6 +26,8 @@ PipelineSettings:
       minimum: 64
       title: Intent Max Output Tokens
       type: integer
+    verification:
+      $ref: ../openapi.yaml#/components/schemas/VerificationSettings
   title: PipelineSettings
   type: object
 IntentDecision:
@@ -78,4 +80,125 @@ IntentDecision:
   - suggested_sub_agents
   - reason
   title: IntentDecision
+  type: object
+VerificationSettings:
+  additionalProperties: false
+  properties:
+    enabled:
+      default: true
+      title: Enabled
+      type: boolean
+    automatic:
+      default: true
+      title: Automatic
+      type: boolean
+    max_repairs:
+      default: 3
+      maximum: 3
+      minimum: 0
+      title: Max Repairs
+      type: integer
+    checks:
+      items:
+        $ref: ../openapi.yaml#/components/schemas/VerificationCheck
+      maxItems: 32
+      title: Checks
+      type: array
+  title: VerificationSettings
+  type: object
+VerificationCheck:
+  additionalProperties: false
+  properties:
+    name:
+      pattern: ^[a-zA-Z0-9_-]{1,64}$
+      title: Name
+      type: string
+    agent:
+      maxLength: 512
+      minLength: 1
+      title: Agent
+      type: string
+    stage:
+      enum:
+      - test
+      - review
+      - lint
+      title: Stage
+      type: string
+    instructions:
+      maxLength: 32768
+      minLength: 1
+      title: Instructions
+      type: string
+    paths:
+      items:
+        type: string
+      maxItems: 256
+      title: Paths
+      type: array
+    requires_process:
+      default: false
+      title: Requires Process
+      type: boolean
+    enabled:
+      default: true
+      title: Enabled
+      type: boolean
+  required:
+  - name
+  - agent
+  - stage
+  - instructions
+  title: VerificationCheck
+  type: object
+VerificationReport:
+  additionalProperties: false
+  properties:
+    status:
+      enum:
+      - passed
+      - failed
+      - blocked
+      - skipped
+      title: Status
+      type: string
+    summary:
+      maxLength: 32768
+      minLength: 1
+      title: Summary
+      type: string
+    findings:
+      items:
+        maxLength: 32768
+        minLength: 1
+        type: string
+      maxItems: 64
+      title: Findings
+      type: array
+    affected_paths:
+      items:
+        type: string
+      maxItems: 256
+      title: Affected Paths
+      type: array
+    dependency_paths:
+      items:
+        type: string
+      maxItems: 1024
+      title: Dependency Paths
+      type: array
+    process_ids:
+      items:
+        type: string
+      maxItems: 256
+      title: Process Ids
+      type: array
+  required:
+  - status
+  - summary
+  - findings
+  - affected_paths
+  - dependency_paths
+  - process_ids
+  title: VerificationReport
   type: object

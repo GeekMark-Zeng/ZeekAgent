@@ -1,11 +1,9 @@
 """Use native structured-output strategies for observable, side-effect-free intent analysis."""
 
-from collections.abc import Awaitable, Callable
 from typing import TYPE_CHECKING, Any, Literal
 
 from langchain.agents import create_agent
-from langchain.agents.middleware import AgentMiddleware, AgentState, ModelRequest, ModelResponse
-from langchain.agents.structured_output import AutoStrategy, ProviderStrategy, ToolStrategy
+from langchain.agents.structured_output import AutoStrategy
 from langchain_core.messages import AIMessage, HumanMessage
 
 from zeekagent.application.usage import aggregate_usage
@@ -22,6 +20,7 @@ from zeekagent.runtime.model_fallback import open_run_models
 from zeekagent.runtime.model_observer import ModelObserver, public_blocks, reported_usage
 from zeekagent.runtime.model_scope import ModelCallScope
 from zeekagent.runtime.policy import ModelDispatchGate
+from zeekagent.runtime.structured_output import StructuredOutputFormat
 
 if TYPE_CHECKING:
     from zeekagent.runtime.driver import RunDriver
@@ -37,25 +36,9 @@ INTENT_PROMPT = (
 )
 
 
-class IntentFormat(AgentMiddleware[AgentState[Any], Any]):
-    async def awrap_model_call(
-        self,
-        request: ModelRequest[Any],
-        handler: Callable[[ModelRequest[Any]], Awaitable[ModelResponse[Any]]],
-    ) -> ModelResponse[Any]:
-        profile = request.model.profile or {}
-        schema = IntentDecision.model_json_schema()
-        if profile.get("structured_output") is True:
-            strategy: Any = ProviderStrategy(schema, strict=True)
-        elif profile.get("tool_calling") is True:
-            strategy = ToolStrategy(schema, handle_errors=False)
-        else:
-            raise ServiceError(
-                ErrorCode.MODEL_CAPABILITY_UNSUPPORTED,
-                "Intent analysis requires structured output or tool calling support.",
-                422,
-            )
-        return await handler(request.override(response_format=strategy))
+class IntentFormat(StructuredOutputFormat):
+    def __init__(self) -> None:
+        super().__init__(IntentDecision)
 
 
 class IntentStage:

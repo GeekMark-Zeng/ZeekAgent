@@ -1,0 +1,107 @@
+"""Capture immutable pipeline evidence through the existing controlled copy store."""
+
+from typing import Any
+
+from sqlalchemy import select
+
+from zeekagent.application.file_mutations import mutated_paths
+from zeekagent.application.file_snapshot_records import publish_snapshot
+from zeekagent.application.working_copies import owned_thread
+from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.file_snapshots import FileManifest, SnapshotBlob
+from zeekagent.domain.serialization import content_digest
+from zeekagent.domain.working_copies import WorkingCopySettings
+from zeekagent.persistence.working_copy_tables import file_snapshots
+from zeekagent.persistence.workspace_capture import StableCapture
+from zeekagent.persistence.workspace_git import CaptureControl
+from zeekagent.runtime.file_tools import FileToolMiddleware
+
+
+class PipelineSnapshots:
+    def __init__(self, tools: FileToolMiddleware) -> None:
+        self.tools = tools
+
+    async def capture(self) -> dict[str, Any] | None:
+        tools = self.tools
+        copy = await tools.copy()
+        if copy is None:
+            return None
+        if tools.files is None or tools.mutations is None:
+            raise ServiceError(ErrorCode.DEPENDENCY_UNAVAILABLE, "The copy is not prepared.", 409)
+        await tools.processes.wait_run(tools.run.id)
+        async with tools.file_lock:
+            _, project = await tools.resolver.documents(copy.workspace_id)
+            patch = project.settings.get("working_copies", {})
+            if not isinstance(patch, dict) or set(patch) - {"exclude"}:
+                raise ServiceError(ErrorCode.INVALID_REQUEST, "Invalid capture exclusions.", 422)
+            exclusions = WorkingCopySettings.model_validate(patch).exclude
+            control = CaptureControl(tools.settings.working_copies.prepare_timeout_seconds)
+            paths = tuple(sorted(await mutated_paths(tools.journal.database, copy.id)))
+            store = tools.mutations.writes.store
+            capture = StableCapture(
+                store,
+                tools.settings.working_copies,
+                control,
+                exclusions,
+                include_empty_directories=True,
+                force_include=paths,
+            )
+            root = tools.files.root
+            identity = {
+                "device": tools.files.root_identity[0],
+                "inode": tools.files.root_identity[1],
+            }
+            tree = await owned_thread(
+                lambda: capture.capture(root, identity, expected_git=copy.kind == "worktree"),
+                control,
+            )
+            manifest = await owned_thread(lambda: store.verify(tree.manifest), control)
+            identifier = "snapshot_" + content_digest(
+                {"run": tools.run.id, "manifest": tree.manifest.digest}
+            ).removeprefix("sha256:")
+            async with tools.journal.database.transaction() as transaction:
+                await publish_snapshot(
+                    transaction,
+                    identifier=identifier,
+                    workspace_id=copy.workspace_id,
+                    session_id=copy.session_id,
+                    job_id=None,
+                    reference=tree.manifest,
+                    manifest=manifest,
+                    captured_at=tree.captured_at,
+                    owner_kind="run",
+                    owner_id=tools.run.id,
+                    run_id=tools.run.id,
+                )
+            return {
+                "snapshot_id": identifier,
+                "digest": tree.manifest.digest,
+                "capture_config_digest": content_digest(
+                    {
+                        "settings": tools.settings.working_copies.model_dump(),
+                        "exclude": list(exclusions),
+                    }
+                ),
+            }
+
+    async def manifest(self, snapshot: dict[str, Any]) -> FileManifest:
+        async with self.tools.journal.database.engine.connect() as connection:
+            saved = await connection.scalar(
+                select(file_snapshots.c.snapshot_json).where(
+                    file_snapshots.c.id == snapshot["snapshot_id"]
+                )
+            )
+        if saved is None or saved["manifest"]["digest"] != snapshot["digest"]:
+            raise ServiceError(ErrorCode.DEPENDENCY_CONFLICT, "Pipeline evidence is missing.", 409)
+        assert self.tools.mutations is not None
+        store = self.tools.mutations.writes.store
+        reference = SnapshotBlob.model_validate(saved["manifest"])
+        return await owned_thread(
+            lambda: store.verify(reference),
+            CaptureControl(self.tools.settings.working_copies.prepare_timeout_seconds),
+        )
+
+    async def changed(self, before: dict[str, Any], after: dict[str, Any]) -> list[str]:
+        left, right = await self.manifest(before), await self.manifest(after)
+        old, new = ({item.path: item for item in manifest.files} for manifest in (left, right))
+        return sorted(path for path in old.keys() | new.keys() if old.get(path) != new.get(path))

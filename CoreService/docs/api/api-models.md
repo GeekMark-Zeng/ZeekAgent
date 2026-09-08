@@ -273,6 +273,9 @@
 | [PhaseSummary](#phasesummary) | runtime |
 | [PipelineSettings](#pipelinesettings) | pipeline |
 | [IntentDecision](#intentdecision) | pipeline |
+| [VerificationSettings](#verificationsettings) | pipeline |
+| [VerificationCheck](#verificationcheck) | pipeline |
+| [VerificationReport](#verificationreport) | pipeline |
 | [WorkspaceImportJobResult](#workspaceimportjobresult) | jobs |
 | [WorkspaceExportJobResult](#workspaceexportjobresult) | jobs |
 | [ForkJobResult](#forkjobresult) | jobs |
@@ -939,6 +942,8 @@ object
 允许额外字段
 
 ### `Invocation`
+
+`structured_result` 可为 JSON 对象或 null，保存专业子调用的原生结构化结果；验证调度最终采用的证据校验结果在 PhaseSummary.details.reports 中。两者均为公开输出，不包含模型未公开的内部推理。
 
 | 字段 | 类型 | 必填 | 默认值 | 说明 |
 |---|---|---|---|---|
@@ -3854,6 +3859,8 @@ One JSON data object inside an SSE frame. The transport remains text/event-strea
 
 ### `PhaseSummary`
 
+`generation` 为正整数或 null，区分引导后的目标代次；旧记录可以未知。`iteration` 在该代次内区分验证/修复轮次，初次验证为 0，第一次修复为 1。阶段身份按 phase/generation/iteration 区分，后续轮次不覆盖旧失败记录。
+
 阶段还可包含 `intent`（IntentDecision 或 null）和 `details`（JSON 对象，默认空）。意图阶段的 details.source 为 deterministic/model；public_outputs 保留该阶段模型公开返回的内容及 attempt_id，不作为普通对话消息注入后续模型。
 
 | 字段 | 类型 | 必填 | 默认值 | 说明 |
@@ -4115,6 +4122,7 @@ One JSON data object inside an SSE frame. The transport remains text/event-strea
 | intent | auto / always / off | auto | auto 对无工作区对话或简单问候跳过独立分类；always 要求分类；off 由主 Agent 直接处理 |
 | intent_model_ref | string / null | null | 独立意图模型；未配置时使用本轮已冻结主模型 |
 | intent_max_output_tokens | integer | 512 | 64–4096；不超过该模型自身 max_output_tokens |
+| verification | VerificationSettings | 默认配置 | 自动检查、项目检查规则和最多三次修复 |
 
 用户/工作区 config.yaml 的 settings.pipeline 按覆盖顺序读取并在接受时冻结。对应配置管理 HTTP 路由的实际交付仍以实施记录为准。
 
@@ -4131,3 +4139,37 @@ One JSON data object inside an SSE frame. The transport remains text/event-strea
 | reason | string | 是 | 1–2048 字符的分类说明 |
 
 分类使用原生结构化输出或工具策略并校验 schema；没有对应模型能力或结果无效时明确失败，不从任意文本猜测结构。
+
+### `VerificationSettings`
+
+| 字段 | 类型 | 默认值 | 说明 |
+|---|---|---|---|
+| enabled | boolean | true | 是否在执行后进行验证 |
+| automatic | boolean | true | checks 为空时，按实际变更选择测试和审查 |
+| max_repairs | integer | 3 | 0–3 次自动修复；达到限制后暂停，不因恢复重置 |
+| checks | array<VerificationCheck> | [] | 最多 32 项，名称唯一，配置整列表覆盖 |
+
+### `VerificationCheck`
+
+| 字段 | 类型 | 默认值 | 说明 |
+|---|---|---|---|
+| name | string | 必填 | 1–64 个字母、数字、下划线或短横线 |
+| agent | string | 必填 | 允许目录中的专业 Agent 引用 |
+| stage | test / review / lint | 必填 | test 先串行完成，review/lint 后并行 |
+| instructions | string | 必填 | 具体检查指令，最多 32768 字符 |
+| paths | array<string> | ["**"] | 正向 gitwildmatch 选择器，最多 256 项 |
+| requires_process | boolean | false | 通过结论是否必须有本子调用的真实成功进程 |
+| enabled | boolean | true | 单项开关 |
+
+### `VerificationReport`
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| status | passed / failed / blocked / skipped | 必填；不能用缺少前提冒充失败断言或通过 |
+| summary | string | 必填，1–32768 字符的公开结论 |
+| findings | array<string> | 必填，最多 64 项；failed 时不能为空 |
+| affected_paths | array<string> | 必填，最多 256 个唯一相对路径 |
+| dependency_paths | array<string> | 必填，最多 1024 个唯一依赖路径；空集合按任何变更失效 |
+| process_ids | array<string> | 必填，最多 256 个实际进程引用，服务核对归属和结果 |
+
+阶段报告还附带快照、配置摘要、实际子调用、进程收据和 stale 标记。具体检查选择、复用与恢复语义见[自动验证](../implementation/verification.md)。

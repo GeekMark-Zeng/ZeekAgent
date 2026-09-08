@@ -27,7 +27,7 @@ from zeekagent.runtime.driver import RunDriver
 
 @pytest.fixture
 async def execution(tmp_path):
-    settings = AppSettings(data_dir=tmp_path)
+    settings = AppSettings(data_dir=tmp_path, pipeline={"verification": {"enabled": False}})
     connections = Connections(settings)
     await connections.open()
     assert connections.business is not None

@@ -2,7 +2,7 @@
 
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, JsonValue
 
 from zeekagent.domain.models import Diagnostic, PositiveInt
 from zeekagent.domain.resources import NonemptyString, Page, Resource
@@ -19,6 +19,7 @@ class Invocation(Resource):
     status: RunStatus = "running"
     model_ref: str | None = None
     summary: str | None = None
+    structured_result: dict[str, JsonValue] | None = None
     artifact_ids: list[str] = Field(default_factory=list)
     usage: Usage = Field(default_factory=Usage)
     debug_capabilities: list[Literal["events", "context", "state", "node_breakpoints"]] = Field(
