@@ -33,6 +33,8 @@ class Context(Resource):
     memory_sources: list[ContextSource] = Field(default_factory=list)
     message_sources: list[ContextSource] = Field(default_factory=list)
     agent_sources: list[ContextSource] = Field(default_factory=list)
+    skill_sources: list[ContextSource] = Field(default_factory=list)
+    instruction_sources: list[ContextSource] = Field(default_factory=list)
     checkpoint_sources: list[CheckpointRef] = Field(default_factory=list)
     input_digest: Digest
     estimated_input_tokens: NonnegativeInt | None = None

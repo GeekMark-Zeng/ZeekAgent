@@ -8,7 +8,7 @@ from zeekagent.domain.runs import RunConfiguration
 from zeekagent.domain.tool_permissions import AgentToolLimit, ToolPermissionSnapshot
 from zeekagent.runtime.delegation import Delegation
 from zeekagent.runtime.event_projection import GraphEventProjection
-from zeekagent.runtime.file_tools import FileToolMiddleware
+from zeekagent.runtime.file_tools import FileContextMiddleware, FileToolMiddleware
 from zeekagent.runtime.model_observer import ModelObserver
 from zeekagent.runtime.model_scope import ModelCallScope
 
@@ -68,6 +68,10 @@ def replace_tool_middleware(
     middleware: list[AgentMiddleware[Any, Any, Any]], planner: FileToolMiddleware | None
 ) -> list[AgentMiddleware[Any, Any, Any]]:
     return [
-        planner if isinstance(item, FileToolMiddleware) and planner is not None else item
+        planner
+        if isinstance(item, FileToolMiddleware) and planner is not None
+        else FileContextMiddleware(planner)
+        if isinstance(item, FileContextMiddleware) and planner is not None
+        else item
         for item in middleware
     ]

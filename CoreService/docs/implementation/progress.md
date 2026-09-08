@@ -708,3 +708,11 @@
 - Skill 写入复用配置日志、版本和幂等；删除归档整个目录。先复现外部编辑导致待写入槽永久阻塞，再修复冲突释放，并验证归档后发布失败的恢复。
 - `skills-recovery.log`：Skill/指令底座、管理与 Agent 接口 34 项通过；ruff 通过，mypy 检查 308 个源码文件通过。本次属于局部配置模块改动，未重复上一批完整套件。
 - 同步任务清单和索引；实际 Skill 激活、模型来源注入及导入尚待后续，不将解析和 CRUD 计作 I18 全部完成。
+
+### I18b：原生 Skill 激活与作用域指令
+
+- 新 Run 冻结 Skill 定义，内置 Agent 使用有效目录；原生中间件先注入摘要，use_skill/read_file 加载正文和资源。激活进入原生状态，可从保存历史重建；clear 不继承上一轮激活。当前启禁/Agent 声明仍在派发前检查。
+- 用户和工作副本 AGENTS.md 按目录作用域加载。新规则尚未呈现时受控文件写入暂缓，实际模型看到规则后重新执行；纯文本模型获得上下文但不注册工具。实际指令生成不可变 Artifact，Context 增加 Skill/指令来源。
+- 先复现审计自定义字段泄漏至 Provider 内容块，再移至原生消息本地元数据；以正文摘要核对实际注入，保留记忆中间件透传。OpenAPI rc.23 两种形式标准校验通过，保持 146/109/292，分发 JSON 442 行。
+- `skill-runtime-regression.log` 23 项通过；`skill-instruction-provenance.log` 13 项通过；`skill-lifecycle.log` 10 项通过；`instruction-text-model.log` 6 项通过；`skill-graph-integration.log` 子调用/强制提及/规划/摘要/clear/配置接口 68 项通过。ruff、三平台 mypy（310 源码文件）及离线 wheel/sdist 构建通过。按受影响模块验证，未重复上一批完整套件；真实 Provider 与其他平台执行仍未验收。
+- 导入安装及 Plugin/MCP 联动继续实施，I18 总项保持未完成。

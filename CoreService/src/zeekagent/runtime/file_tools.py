@@ -6,7 +6,7 @@ from collections.abc import Awaitable, Callable
 from contextlib import asynccontextmanager
 from contextvars import ContextVar
 from pathlib import Path
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, cast
 
 import httpx
 from langchain.agents.middleware import AgentMiddleware, AgentState, ModelRequest, ModelResponse
@@ -27,6 +27,7 @@ from zeekagent.application.history import HistoryService
 from zeekagent.application.operations import OperationService
 from zeekagent.application.processes import ProcessService
 from zeekagent.application.run_inputs import RunInputService
+from zeekagent.application.skills import SkillService
 from zeekagent.application.working_copies import owned_thread
 from zeekagent.config import AppSettings
 from zeekagent.configuration.model_selection import ModelResolver
@@ -61,11 +62,13 @@ from zeekagent.runtime.agent_policy import AgentPolicy
 from zeekagent.runtime.artifact_tools import read_artifact
 from zeekagent.runtime.event_projection import GraphEventProjection
 from zeekagent.runtime.human_tools import AskUserInput, ask_user, review_operation
+from zeekagent.runtime.instruction_context import InstructionContext
 from zeekagent.runtime.model_observer import ModelObserver
 from zeekagent.runtime.pipeline_snapshots import PipelineSnapshots
 from zeekagent.runtime.policy import SteeringBoundary
 from zeekagent.runtime.process_tools import process_tool
 from zeekagent.runtime.shell_tools import ShellTools
+from zeekagent.runtime.skill_context import SkillContext, SkillState, UseSkillInput
 from zeekagent.runtime.web_tools import WebTools
 from zeekagent.security.permissions import ActionFacts, HardLimit, PermissionPolicy
 
@@ -97,6 +100,7 @@ class SearchFilesInput(StrictModel):
 
 
 class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
+    state_schema = SkillState
     tools: list[BaseTool]
 
     def __init__(
@@ -131,6 +135,15 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
         self.shell = ShellTools(processes, settings, run, configuration, observer.invocation_id)
         self.processes = processes
         self.agent_policy = AgentPolicy(self.journal.database, settings, configuration)
+        self.skill_context = (
+            SkillContext(
+                SkillService(self.journal.database, settings, settings.user_home),
+                configuration,
+                self.agent_policy,
+            )
+            if configuration.file_tool_version >= 17
+            else None
+        )
         self.web = WebTools(
             ArtifactService(self.journal.database, settings),
             credentials,
@@ -140,8 +153,33 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             observer.invocation_id,
             web_transport,
         )
+        self.instructions = (
+            InstructionContext(self.web.artifacts, settings, run, observer.invocation_id)
+            if configuration.file_tool_version >= 17
+            else None
+        )
 
     async def prepare(self) -> None:
+        if self.skill_context is not None and self.configuration.skills:
+
+            async def load_skill(call: FileMutationCall, arguments: dict[str, Any]) -> Any:
+                assert self.skill_context is not None
+                return await self.skill_context.load(arguments["name"])
+
+            self.external["use_skill"] = load_skill
+            if all(
+                limit.allowed_tools is None or "use_skill" in limit.allowed_tools
+                for limit in self.frozen.limits("frozen")
+            ):
+                self.tools.append(
+                    StructuredTool.from_function(
+                        coroutine=self.executor("use_skill"),
+                        name="use_skill",
+                        description="Load an available skill's complete instructions and resource "
+                        "paths. This does not grant tool permissions.",
+                        args_schema=UseSkillInput,
+                    )
+                )
         if self.configuration.file_tool_version >= 8:
             for name, description, web_schema in (
                 (
@@ -196,8 +234,27 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             return
         copy = await self.copy()
         if copy is None:
+            if (
+                self.skill_context is not None
+                and self.configuration.skills
+                and all(
+                    limit.allowed_tools is None or "read_file" in limit.allowed_tools
+                    for limit in self.frozen.limits("frozen")
+                )
+            ):
+                self.tools.append(
+                    StructuredTool.from_function(
+                        coroutine=self.executor("read_file"),
+                        name="read_file",
+                        description="Read a declared skill:// resource; "
+                        "SKILL.md loads complete instructions.",
+                        args_schema=EncodedReadFileInput,
+                    )
+                )
             return
         self.copy_id = copy.id
+        if self.instructions is not None:
+            self.instructions.root = Path(copy.root_path)
         self.files = await asyncio.to_thread(
             ReadOnlyFiles,
             Path(copy.root_path),
@@ -379,6 +436,12 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
 
     def executor(self, name: str) -> Callable[..., Awaitable[str]]:
         async def execute(**arguments: Any) -> str:
+            if (
+                name == "read_file"
+                and self.skill_context is not None
+                and str(arguments.get("path", "")).startswith("skill://")
+            ):
+                return canonical_json(await self.skill_context.read(arguments))
             if name in self.external:
                 active = self.active_call.get()
                 assert active is not None
@@ -437,6 +500,10 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                 Limits.model_validate(self.configuration.limits).tool_timeout_seconds
             )
             if name in WRITE_TOOLS:
+                if self.instructions is not None:
+                    pending = await self.instructions.before_write(arguments["path"])
+                    if pending is not None:
+                        return canonical_json(pending)
                 call = self.active_call.get()
                 copy = await self.copy()
                 if call is None or copy is None or self.mutations is None:
@@ -508,7 +575,15 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                 )
             await self.shell.authorize()
             return
-        if name in {"ask_user", "get_process", "stop_process", "read_artifact", *self.external}:
+        skill_read = (
+            name == "read_file"
+            and self.skill_context is not None
+            and str(arguments.get("path", "")).startswith("skill://")
+        )
+        if (
+            name in {"ask_user", "get_process", "stop_process", "read_artifact", *self.external}
+            or skill_read
+        ):
             user, workspace = await self.resolver.documents(self.configuration.workspace_id)
             live = tool_permissions(user, workspace)
             if name not in {tool.name for tool in self.tools} or any(
@@ -605,6 +680,20 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
         handler: Callable[[ModelRequest[Any]], Awaitable[ModelResponse[Any]]],
     ) -> ModelResponse[Any]:
         await self.projection.settle_completed()
+        if self.instructions is not None:
+            request = request.override(
+                system_message=await self.instructions.system(
+                    request.system_message,
+                    cast(list[str], request.state.get("zeek_instruction_paths", [])),
+                )
+            )
+        if self.skill_context is not None:
+            request = request.override(
+                system_message=await self.skill_context.system(
+                    request.system_message,
+                    cast(dict[str, int], request.state.get("zeek_loaded_skills", {})),
+                )
+            )
         limit = await self.agent_policy.current_limit()
         if limit is not None:
             request = request.override(
@@ -615,6 +704,16 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                 ]
             )
         return await handler(request)
+
+    async def abefore_model(self, state: AgentState[Any], runtime: Any) -> dict[str, Any] | None:
+        if self.skill_context is None:
+            return None
+        return {
+            "zeek_loaded_skills": await self.skill_context.collect(dict(state)),
+            "zeek_instruction_paths": self.instructions.paths(dict(state))
+            if self.instructions
+            else [],
+        }
 
     async def capture_boundary(
         self, *, fresh: bool = False, lock_held: bool = False
@@ -844,3 +943,22 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                 },
                 attempt_id,
             )
+
+
+class FileContextMiddleware(AgentMiddleware[AgentState[Any], Any]):
+    """Expose instruction projection to models that cannot call tools."""
+
+    state_schema = SkillState
+
+    def __init__(self, source: FileToolMiddleware) -> None:
+        self.source = source
+
+    async def abefore_model(self, state: AgentState[Any], runtime: Any) -> dict[str, Any] | None:
+        return await self.source.abefore_model(state, runtime)
+
+    async def awrap_model_call(
+        self,
+        request: ModelRequest[Any],
+        handler: Callable[[ModelRequest[Any]], Awaitable[ModelResponse[Any]]],
+    ) -> ModelResponse[Any]:
+        return await self.source.awrap_model_call(request, handler)

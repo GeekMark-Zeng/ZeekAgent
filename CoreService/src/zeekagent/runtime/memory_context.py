@@ -126,7 +126,12 @@ class MemoryContextMiddleware(AgentMiddleware[AgentState[Any], Any]):
         updated = request.system_message
         for memory in candidates:
             block = memory_block([*selected, memory])
-            candidate = SystemMessage(content=[*base, {"type": "text", "text": block}])
+            candidate = SystemMessage(
+                content=[*base, {"type": "text", "text": block}],
+                additional_kwargs=dict(request.system_message.additional_kwargs)
+                if request.system_message
+                else {},
+            )
             tokens = count_tokens_approximately([SystemMessage(content=block)])
             oversized = tokens > self.settings.max_injected_tokens
             byte_limit = (

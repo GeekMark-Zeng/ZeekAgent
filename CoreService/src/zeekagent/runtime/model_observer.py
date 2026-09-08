@@ -20,6 +20,7 @@ from zeekagent.domain.runs import CheckpointRef, Usage
 from zeekagent.domain.serialization import content_digest
 from zeekagent.runtime.context_limits import ContextInputLimit, estimate_input
 from zeekagent.runtime.memory_context import current_memory
+from zeekagent.runtime.skill_context import observed_skills, observed_sources
 
 
 def public_blocks(message: AIMessage) -> list[ContentBlock]:
@@ -154,6 +155,15 @@ class ModelObserver(AsyncCallbackHandler):
             model_ref=(kwargs.get("metadata") or {}).get("zeek_model_ref"),
             message_sources=message_sources,
             memory_sources=memory_sources,
+            skill_names=observed_skills(messages),
+            skill_sources=[
+                ContextSource.model_validate(value)
+                for value in observed_sources(messages, "zeek_skill_source")
+            ],
+            instruction_sources=[
+                ContextSource.model_validate(value)
+                for value in observed_sources(messages, "zeek_instruction_source")
+            ],
             checkpoint_sources=self.checkpoint_sources
             if any(
                 message.id in self.checkpoint_message_ids for group in messages for message in group

@@ -88,3 +88,7 @@ Schema 校验不能证明文件系统写入隔离、原子审核、权限匹配�
 ## I17d · rc.20
 
 新增 ContextSettings 并关联服务/项目配置。设计保持 146 个操作、109 条路径，模型增至 292 个；模块化规范与 442 行单文件 JSON 一致。运行时仍为 91 个操作、72 条路径；本批自动摘要通过已有 Context、Artifact 与调用读回，不新增占位接口。
+
+### rc.23：Skill 与目录指令来源
+
+Context 增加可选 `skill_sources`、`instruction_sources`，分别指向实际注入的冻结 Skill 版本和 AGENTS.md 不可变产物。146 操作、109 路径、292 模型不变，442 行单文件 JSON 与 YAML 同步；两者标准验证和全部 JSON Schema 校验通过。运行时现为 98 操作、76 路径。

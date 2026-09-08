@@ -31,6 +31,9 @@ class ContextService:
         estimated_tokens: int,
         diagnostics: list[Diagnostic],
         checkpoint_sources: list[CheckpointRef] | None = None,
+        skill_names: list[str] | None = None,
+        skill_sources: list[ContextSource] | None = None,
+        instruction_sources: list[ContextSource] | None = None,
     ) -> Context:
         async with self.database.transaction() as transaction:
             existing = await transaction.connection.scalar(
@@ -109,6 +112,9 @@ class ContextService:
                     )
                 ),
                 memory_ids=[item.id for item in memory_sources],
+                skill_names=skill_names or [],
+                skill_sources=skill_sources or [],
+                instruction_sources=instruction_sources or [],
                 message_sources=message_sources,
                 memory_sources=memory_sources,
                 checkpoint_sources=checkpoint_sources or [],

@@ -40,6 +40,8 @@ class MainState(TypedDict):
     verification_baseline: NotRequired[dict[str, Any] | None]
     verification_performed: NotRequired[bool]
     execution_finished: NotRequired[bool]
+    zeek_loaded_skills: NotRequired[dict[str, int]]
+    zeek_instruction_paths: NotRequired[list[str]]
 
 
 def system_prompt(mode: str) -> str:
@@ -106,6 +108,8 @@ def build_main_graph(
             if verification_stage is not None
             else None,
             "messages": prepared.messages,
+            "zeek_loaded_skills": {},
+            "zeek_instruction_paths": [],
             "source_ids": prepared.source_ids,
             "context_diagnostics": [item.model_dump(mode="json") for item in prepared.diagnostics],
         }

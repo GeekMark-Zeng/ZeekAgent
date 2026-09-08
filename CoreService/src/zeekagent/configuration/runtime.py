@@ -10,6 +10,7 @@ from zeekagent.configuration.agent_mentions import requested_delegates
 from zeekagent.configuration.agent_selection import bind_definition, select_main
 from zeekagent.configuration.files import document_digest, load_document
 from zeekagent.configuration.model_selection import ModelResolver
+from zeekagent.configuration.skill_catalog import SkillCatalog
 from zeekagent.configuration.tool_permissions import tool_permissions
 from zeekagent.domain.agents import AgentBinding
 from zeekagent.domain.context_compression import ContextSettings
@@ -80,6 +81,7 @@ class RunConfigurationResolver:
         self.models = ModelResolver(database, settings)
         self.settings = settings
         self.agent_catalog = AgentCatalog(database, settings)
+        self.skill_catalog = SkillCatalog(database, settings, settings.user_home)
         self.bind_agent = bind_agent
 
     async def prepare(self, session: Session, request: TurnCreate) -> RunConfiguration:
@@ -325,6 +327,12 @@ class RunConfigurationResolver:
             sandbox=self.settings.sandbox.model_dump(mode="json"),
             memory=memory.model_dump(mode="json"),
             tool_permissions=permissions.model_dump(mode="json"),
-            file_tool_version=16,
+            skills=[
+                skill.model_dump(mode="json")
+                for skill in await self.skill_catalog.available(session.workspace_id)
+            ]
+            if any(item.definition.skills for item in [agent, *(child.agent for child in children)])
+            else [],
+            file_tool_version=17,
             source_digests={"user": document_digest(user), "workspace": document_digest(workspace)},
         )

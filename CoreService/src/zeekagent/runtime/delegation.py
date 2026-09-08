@@ -39,7 +39,7 @@ from zeekagent.runtime.delegation_results import (
     final_outcome,
 )
 from zeekagent.runtime.event_projection import GraphEventProjection
-from zeekagent.runtime.file_tools import FileToolMiddleware
+from zeekagent.runtime.file_tools import FileContextMiddleware, FileToolMiddleware
 from zeekagent.runtime.main_graph import system_prompt
 from zeekagent.runtime.memory_context import MemoryContextMiddleware
 from zeekagent.runtime.model_fallback import open_run_models
@@ -307,14 +307,19 @@ class Delegation:
                 )
                 tools.file_lock = self.parent.file_lock
                 assert configuration.model_binding is not None
-                if configuration.model_binding.profile.tool_calling:
+                if (
+                    configuration.model_binding.profile.tool_calling
+                    or configuration.file_tool_version >= 17
+                ):
                     await tools.prepare()
                 middleware: list[Any] = [
                     *fallbacks,
                     model_retry_middleware(),
                     self.scope,
                     AgentDispatchGate(policy),
-                    tools,
+                    tools
+                    if configuration.model_binding.profile.tool_calling
+                    else FileContextMiddleware(tools),
                     *(
                         [
                             ContextToolMiddleware(

@@ -290,6 +290,18 @@ Context:
       type: array
       items:
         $ref: ../openapi.yaml#/components/schemas/ContextSource
+    skill_sources:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/ContextSource
+      default: []
+      description: Frozen skill resource versions actually injected into this model input.
+    instruction_sources:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/ContextSource
+      default: []
+      description: Immutable artifacts containing applicable AGENTS.md instructions actually used.
     estimated_input_tokens:
       anyOf:
       - type: integer

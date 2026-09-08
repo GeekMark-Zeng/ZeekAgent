@@ -43,7 +43,7 @@ from zeekagent.runtime.context_tool_middleware import ContextToolMiddleware
 from zeekagent.runtime.continuation import consume_continuation, read_continuation, restore_observer
 from zeekagent.runtime.delegation import Delegation
 from zeekagent.runtime.event_projection import GraphEventProjection
-from zeekagent.runtime.file_tools import FileToolMiddleware
+from zeekagent.runtime.file_tools import FileContextMiddleware, FileToolMiddleware
 from zeekagent.runtime.forced_delegation import ForcedDelegation, forced_request
 from zeekagent.runtime.intent import IntentStage
 from zeekagent.runtime.main_graph import build_main_graph
@@ -258,9 +258,10 @@ class RunDriver:
                     self.factory_builder(authorize), configuration, [observer]
                 ) as (model, fallback_middleware):
                     model.metadata = {**(model.metadata or {}), "zeek_invocation_id": invocation.id}
-                    file_middleware = []
+                    file_middleware: list[Any] = []
                     if configuration.tool_permissions is not None and (
-                        configuration.model_binding.profile.tool_calling
+                        configuration.file_tool_version >= 17
+                        or configuration.model_binding.profile.tool_calling
                         or assignment is not None
                         or (
                             pipeline_enabled
@@ -287,6 +288,8 @@ class RunDriver:
                             forced = ForcedDelegation(delegation, assignment)
                         if configuration.model_binding.profile.tool_calling:
                             file_middleware.append(file_tools)
+                        elif configuration.file_tool_version >= 17:
+                            file_middleware.append(FileContextMiddleware(file_tools))
                         if pipeline_enabled:
                             planner_tools, planner_delegation = await planning_tools(
                                 self, file_tools, observer, projection, control.scope, delegation

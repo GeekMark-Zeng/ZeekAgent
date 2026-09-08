@@ -112,4 +112,4 @@ def definitions() -> dict[str, AgentDefinition]:
             ],
         ),
     ]
-    return {item.name: item for item in declarations}
+    return {item.name: item.model_copy(update={"skills": ["*"]}) for item in declarations}
