@@ -5006,3 +5006,11 @@ D59–D62：自动记忆检索在每次模型调用前更新，用户/当前项�
 过期预览或不再保留的检查点返回 410；影响摘要不匹配、文件在接受/派发前变化、存在未核对效果或会话繁忙返回相应 409；版本变化为 412。派发前失败通过新 Run 的持久状态和诊断读回。原 Run 及其终态不变。完整边界见[历史重放](../implementation/replays.md)。
 
 检查点分页返回新增 source_run_id、generation；recoverable 仅表示框架与配置兼容，不能替代接受时的会话状态、授权和副作用核对。Context 的 checkpoint_sources 只记录实际模型输入使用过的历史检查点。
+
+## 固定与清空上下文补充
+
+`getContextPins` / `setContextPins` 已接入。固定列表使用独立 ETag，单次请求最多 10000 个不重复的 message_ids；响应 requested_message_ids 表示原选择，message_ids 表示补齐工具组后的有效集合。分叉中被截断的旧固定组列入 excluded_message_ids。估算在本机完成，固定操作不会额外调用模型，也不回写过去 Context 的固定来源。
+
+`clearContext` 仍校验最近实际 Context 的 ETag 和 expected_context_version。Context 版本在会话内单调分配，避免旧版本碰巧匹配另一次调用。响应 context.kind=projection 表示空的未来投影，source_context_id 指向被清空的实际记录；投影不作为实际模型调用保存。GET Context 只返回 kind=observed，新 epoch 尚未调用模型时仍返回 404。
+
+clear 之后接受的 Turn 使用新 epoch；已经接受的活动或排队 Run 保留原配置。原 Run 之后生成的工具结果与助手消息继续写入原 epoch，不会混进新任务。原始消息、记忆和历史固定集合均保留。参见[上下文控制](../implementation/context-controls.md)。

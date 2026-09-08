@@ -299,6 +299,14 @@ Context:
       items:
         $ref: ../openapi.yaml#/components/schemas/CheckpointRef
       default: []
+    kind:
+      type: string
+      enum:
+      - observed
+      - projection
+      default: observed
+      description: Actual model input or an explicit future projection returned by a control mutation.
+        Read APIs return observed records only.
   required:
   - id
   - version
@@ -315,35 +323,64 @@ Context:
   - diagnostics
   additionalProperties: true
 ContextPins:
-  type: object
+  additionalProperties: true
   properties:
     version:
-      type: integer
       minimum: 1
-    message_ids:
-      type: array
-      items:
-        $ref: ../openapi.yaml#/components/schemas/Id
-      uniqueItems: true
-    estimated_tokens:
+      title: Version
       type: integer
+    context_epoch:
       minimum: 0
+      title: Context Epoch
+      type: integer
+    message_ids:
+      items:
+        type: string
+      title: Message Ids
+      type: array
+      uniqueItems: true
+    requested_message_ids:
+      items:
+        type: string
+      title: Requested Message Ids
+      type: array
+    excluded_message_ids:
+      items:
+        type: string
+      title: Excluded Message Ids
+      type: array
+    message_sources:
+      items:
+        $ref: ../openapi.yaml#/components/schemas/ContextSource
+      title: Message Sources
+      type: array
+    estimated_tokens:
+      minimum: 0
+      title: Estimated Tokens
+      type: integer
   required:
   - version
+  - context_epoch
   - message_ids
+  - requested_message_ids
   - estimated_tokens
-  additionalProperties: true
-ContextPinsUpdate:
+  title: ContextPins
   type: object
+ContextPinsUpdate:
+  additionalProperties: false
   properties:
     message_ids:
-      type: array
       items:
-        $ref: ../openapi.yaml#/components/schemas/Id
+        minLength: 1
+        type: string
+      maxItems: 10000
+      title: Message Ids
+      type: array
       uniqueItems: true
   required:
   - message_ids
-  additionalProperties: false
+  title: ContextPinsUpdate
+  type: object
 CompressionPreview:
   type: object
   properties:
@@ -464,9 +501,12 @@ ContextClearResult:
       enum:
       - now
       - next_turn
+    source_context_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
   required:
   - context
   - effective_at
+  - source_context_id
   additionalProperties: true
 Command:
   type: object

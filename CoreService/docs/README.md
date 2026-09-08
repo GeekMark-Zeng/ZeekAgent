@@ -62,6 +62,7 @@ CoreService/docs/
 | [文本与二进制读写](implementation/encoded-files.md) | Base64 字节分页、显式编码、完整文件摘要与原始字节产物 |
 | [Git 只读工具](implementation/git-reads.md) | 会话副本状态、差异和历史、配置/索引隔离与查询边界 |
 | [文件快照内容底座](implementation/file-snapshots.md) | 不可变清单、内容去重/完整性及待接入的工作副本边界 |
+| [固定消息与清空上下文](implementation/context-controls.md) | 独立固定版本、完整工具组、活动执行的 epoch 边界及实际输入审计 |
 | [模型输入与超限暂停](implementation/context-limits.md) | 完整请求估算、冻结容量、Provider 溢出与暂停后的历史保留 |
 | [相关记忆与实际上下文](implementation/context-memory.md) | 每次模型调用前的 Store 检索、预算/降级、真实来源与用量读回 |
 | [记忆存储与恢复](implementation/memories.md) | 官方 Store、可重放写入、删除抑制和中英文关键词索引 |
@@ -95,7 +96,7 @@ CoreService/docs/
 | [API 数据模型](api/api-models.md) | 291 个模型的字段、联合类型、条件约束与示例 |
 | [SSE 事件参考](api/api-events.md) | 事件格式、载荷、关联字段、订阅与断线重连行为 |
 | [OpenAPI 使用说明](api/openapi/README.md) | 模块化规范与单文件规范的使用、维护和校验方式 |
-| [OpenAPI YAML 主入口](api/openapi/openapi.yaml) | OpenAPI 3.1.0 / API 1.0.0-rc.18 的模块化源规范，依赖同目录下的 `paths/` 与 `schemas/` |
+| [OpenAPI YAML 主入口](api/openapi/openapi.yaml) | OpenAPI 3.1.0 / API 1.0.0-rc.19 的模块化源规范，依赖同目录下的 `paths/` 与 `schemas/` |
 | [OpenAPI JSON 单文件](api/openapi/openapi.json) | 与模块化规范等价的分发副本，可单独导入支持 OpenAPI 3.1 的工具 |
 | [规范验证记录](api/openapi/validation-report.md) | 规范、引用、示例及目录迁移检查结果，以及实现阶段仍需验证的事项 |
 

@@ -41,6 +41,8 @@ sessions = Table(
     Column("active_run_id", String),
     Column("archived_at", String),
     Column("context_epoch", Integer, nullable=False, server_default="0"),
+    Column("pin_version", Integer, nullable=False, server_default="1"),
+    Column("context_revision", Integer, nullable=False, server_default="0"),
 )
 
 turns = Table(

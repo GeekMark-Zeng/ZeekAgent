@@ -1,14 +1,15 @@
 """Read actual input provenance without triggering retrieval or constructing hypothetical input."""
 
-from sqlalchemy import insert, select
+from sqlalchemy import insert, select, update
 
 from zeekagent.domain.contexts import Context, ContextSource
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.runs import CheckpointRef, RunConfiguration, Usage
 from zeekagent.domain.serialization import new_id, utc_now
+from zeekagent.persistence.context_revisions import next_context_revision
 from zeekagent.persistence.context_tables import contexts
-from zeekagent.persistence.conversation_tables import sessions
+from zeekagent.persistence.conversation_tables import session_messages, sessions
 from zeekagent.persistence.execution_repository import execution_event, get_attempt, get_invocation
 from zeekagent.persistence.run_repository import run_record, run_row
 from zeekagent.persistence.run_tables import config_snapshots
@@ -81,6 +82,7 @@ class ContextService:
             now = utc_now()
             context = Context(
                 id=new_id("context"),
+                version=await next_context_revision(transaction, run.session_id),
                 created_at=now,
                 updated_at=now,
                 session_id=run.session_id,
@@ -89,6 +91,20 @@ class ContextService:
                 context_epoch=configuration.context_epoch,
                 model_ref=model_ref,
                 message_ids=[item.id for item in message_sources],
+                pinned_message_ids=list(
+                    await transaction.connection.scalars(
+                        select(session_messages.c.message_id)
+                        .where(
+                            session_messages.c.session_id == run.session_id,
+                            session_messages.c.context_epoch == configuration.context_epoch,
+                            session_messages.c.message_id.in_(
+                                [source.id for source in message_sources]
+                            ),
+                            session_messages.c.pinned.is_(True),
+                        )
+                        .order_by(session_messages.c.ordinal)
+                    )
+                ),
                 memory_ids=[item.id for item in memory_sources],
                 message_sources=message_sources,
                 memory_sources=memory_sources,
@@ -107,7 +123,7 @@ class ContextService:
             await transaction.connection.execute(
                 insert(contexts).values(
                     id=context.id,
-                    version=1,
+                    version=context.version,
                     session_id=run.session_id,
                     invocation_id=invocation.id,
                     attempt_id=attempt_id,
@@ -122,7 +138,7 @@ class ContextService:
                 "context.changed",
                 {
                     "context_id": context.id,
-                    "version": 1,
+                    "version": context.version,
                     "source_message_ids": [source.id for source in message_sources],
                     "memory_ids": [source.id for source in memory_sources],
                     "reason": "model_input_observed",
@@ -142,13 +158,16 @@ class ContextService:
             if context.usage == usage:
                 return
             updated = context.model_copy(
-                update={"usage": usage, "version": context.version + 1, "updated_at": utc_now()}
+                update={
+                    "usage": usage,
+                    "version": await next_context_revision(transaction, context.session_id),
+                    "updated_at": utc_now(),
+                }
             )
-            await transaction.update_versioned(
-                contexts,
-                context.id,
-                context.version,
-                {"snapshot_json": updated.model_dump(mode="json")},
+            await transaction.connection.execute(
+                update(contexts)
+                .where(contexts.c.id == context.id, contexts.c.version == context.version)
+                .values(version=updated.version, snapshot_json=updated.model_dump(mode="json"))
             )
             assert updated.invocation_id is not None
             invocation = await get_invocation(transaction.connection, updated.invocation_id)

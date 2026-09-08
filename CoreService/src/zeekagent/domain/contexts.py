@@ -1,5 +1,7 @@
 """Observed model-input context and immutable source identities."""
 
+from typing import Literal
+
 from pydantic import Field
 
 from zeekagent.domain.models import Diagnostic, PositiveInt, StrictModel
@@ -15,6 +17,7 @@ class ContextSource(StrictModel):
 
 
 class Context(Resource):
+    kind: Literal["observed", "projection"] = "observed"
     session_id: str
     invocation_id: str | None = None
     attempt_id: str | None = None
@@ -33,3 +36,13 @@ class Context(Resource):
     checkpoint_sources: list[CheckpointRef] = Field(default_factory=list)
     input_digest: Digest
     estimated_input_tokens: NonnegativeInt | None = None
+
+
+class ContextClear(StrictModel):
+    expected_context_version: PositiveInt
+
+
+class ContextClearResult(StrictModel):
+    context: Context
+    effective_at: Literal["now", "next_turn"]
+    source_context_id: str

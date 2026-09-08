@@ -20,6 +20,7 @@ from zeekagent.domain.serialization import content_digest, new_id, utc_now
 from zeekagent.persistence import conversation_tables as tables
 from zeekagent.persistence.fork_anchors import anchor_message
 from zeekagent.persistence.history_queries import message_view
+from zeekagent.persistence.message_epochs import message_epoch
 from zeekagent.persistence.pagination import Paginator
 from zeekagent.persistence.search import match_expression, search_tokens
 from zeekagent.persistence.transactions import Database, Transaction
@@ -169,7 +170,9 @@ class HistoryService:
                 session_id=session_id,
                 ordinal=ordinal,
                 message_id=message.id,
-                context_epoch=session["context_epoch"],
+                context_epoch=await message_epoch(
+                    transaction, session_id, session["context_epoch"], turn_id, invocation_id
+                ),
                 pinned=False,
             )
         )

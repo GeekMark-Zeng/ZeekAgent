@@ -4,9 +4,10 @@
     - Context
     operationId: getSessionContext
     summary: Read the effective session input context
-    description: Returns the most recent observed native model-input context for this owner. No model or embedding
-      requests are made by this read. Returns 404 before an input has been captured. Input source versions and digests
-      remain historical facts after memories change or are deleted; provider usage and local estimates are separate.
+    description: Returns the most recent observed native model-input context for this owner. No model
+      or embedding requests are made by this read. Returns 404 before an input has been captured. Input
+      source versions and digests remain historical facts after memories change or are deleted; provider
+      usage and local estimates are separate.
     responses:
       '200':
         description: Successful response.
@@ -68,9 +69,10 @@
     - Context
     operationId: getInvocationContext
     summary: Read an invocation context projection
-    description: Returns the most recent observed native model-input context for this owner. No model or embedding
-      requests are made by this read. Returns 404 before an input has been captured. Input source versions and digests
-      remain historical facts after memories change or are deleted; provider usage and local estimates are separate.
+    description: Returns the most recent observed native model-input context for this owner. No model
+      or embedding requests are made by this read. Returns 404 before an input has been captured. Input
+      source versions and digests remain historical facts after memories change or are deleted; provider
+      usage and local estimates are separate.
     responses:
       '200':
         description: Successful response.
@@ -181,10 +183,11 @@
     - Context
     operationId: setContextPins
     summary: Replace pinned message IDs
-    description: If-Match targets the pin-set version. Pins preserve valid tool groups. If pinned input exceeds
-      the model budget, the run waits for input; pins are not silently dropped. If-Match must match the resource
-      version; expected_version in the body must agree unless this is an approval request_version check, which is
-      independent. The version target is the resource named by this operation, not automatically the parent session.
+    description: If-Match targets the pin-set version. Pins preserve valid tool groups. If pinned input
+      exceeds the model budget, the run waits for input; pins are not silently dropped. If-Match must
+      match the resource version; expected_version in the body must agree unless this is an approval request_version
+      check, which is independent. The version target is the resource named by this operation, not automatically
+      the parent session.
     responses:
       '200':
         description: Successful response.
@@ -251,12 +254,12 @@
     - Context
     operationId: compressContext
     summary: Preview or apply context compression
-    description: If-Match targets the effective context version. apply requires the matching preview and expected_context_version.
-      Original stored history is retained. Preview may call the configured summarization model, so idempotency is
-      required. If-Match must match the resource version; expected_version in the body must agree unless this is
-      an approval request_version check, which is independent. The version target is the resource named by this
-      operation, not automatically the parent session. Idempotency-Key is required. Same key and different semantic
-      input returns 409.
+    description: If-Match targets the effective context version. apply requires the matching preview and
+      expected_context_version. Original stored history is retained. Preview may call the configured summarization
+      model, so idempotency is required. If-Match must match the resource version; expected_version in
+      the body must agree unless this is an approval request_version check, which is independent. The
+      version target is the resource named by this operation, not automatically the parent session. Idempotency-Key
+      is required. Same key and different semantic input returns 409.
     responses:
       '200':
         description: Successful response.
@@ -333,11 +336,10 @@
     - Context
     operationId: clearContext
     summary: Clear effective context without deleting history
-    description: If-Match targets the effective context version. Advances context_epoch now, or schedules the change
-      for the next turn if a run is active. Does not erase memories or raw messages. If-Match must match the resource
-      version; expected_version in the body must agree unless this is an approval request_version check, which is
-      independent. The version target is the resource named by this operation, not automatically the parent session.
-      Idempotency-Key is required. Same key and different semantic input returns 409.
+    description: If-Match and expected_context_version target the latest observed Context. Advances context_epoch
+      for subsequently admitted turns; already accepted runs keep their frozen epoch. Returns an explicit
+      empty projection without creating a model observation or deleting raw history or memories. Idempotency-Key
+      is required.
     responses:
       '200':
         description: Successful response.
@@ -365,7 +367,9 @@
                   source: provider
                 max_input_tokens: null
                 diagnostics: []
+                kind: projection
               effective_at: now
+              source_context_id: context_original
       '400':
         $ref: ../openapi.yaml#/components/responses/Error400
       '403':

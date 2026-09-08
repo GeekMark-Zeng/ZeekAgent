@@ -4227,3 +4227,9 @@ One JSON data object inside an SSE frame. The transport remains text/event-strea
 | warnings | string[] | 重复效果、授权重判及文件边界说明 |
 
 Checkpoint 新增必需的 source_run_id 与 generation。Context 新增默认空数组 checkpoint_sources，元素为 CheckpointRef，标识实际使用的历史原生消息来源；它与消息版本来源分别记录。
+
+### 固定与清空上下文的扩展字段
+
+Context 新增 kind，值为 observed 或 projection，默认 observed。读取接口只返回实际调用的 observed；clear 返回明确标记的空 projection，不含伪造的模型 attempt。ContextClearResult 的 source_context_id 标明原实际记录。
+
+ContextPins 除 version、message_ids、estimated_tokens 外，返回 context_epoch、requested_message_ids、message_sources 和 excluded_message_ids。固定工具组时保留整组，估算对应展开后的实际集合。分叉截断的旧固定组可以明确排除；新 PUT 请求中的不可用消息仍返回冲突。ContextPinsUpdate 的 message_ids 保持唯一，单次最多 10000 项。
