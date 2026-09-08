@@ -716,3 +716,9 @@
 - 先复现审计自定义字段泄漏至 Provider 内容块，再移至原生消息本地元数据；以正文摘要核对实际注入，保留记忆中间件透传。OpenAPI rc.23 两种形式标准校验通过，保持 146/109/292，分发 JSON 442 行。
 - `skill-runtime-regression.log` 23 项通过；`skill-instruction-provenance.log` 13 项通过；`skill-lifecycle.log` 10 项通过；`instruction-text-model.log` 6 项通过；`skill-graph-integration.log` 子调用/强制提及/规划/摘要/clear/配置接口 68 项通过。ruff、三平台 mypy（310 源码文件）及离线 wheel/sdist 构建通过。按受影响模块验证，未重复上一批完整套件；真实 Provider 与其他平台执行仍未验收。
 - 导入安装及 Plugin/MCP 联动继续实施，I18 总项保持未完成。
+
+### I15d：分叉继承产物的受控读取
+
+- 修复分叉历史已经保留附件引用，但 read_artifact 仍只检查原会话 ID、错误拒绝子会话读取的问题。先通过完整分叉 API 复现，再加入精确的 artifact/session 保留关系校验。
+- 子会话可继续分页读取明确继承的文本；不能读取同一父会话中未继承的其他产物。导入包仍不能作为对话文本读取。
+- `fork-artifact-fix.log`：分叉、继承读取与网络工具 18 项通过；ruff/mypy 通过。局部权限修复只运行受影响集合，未运行完整套件。

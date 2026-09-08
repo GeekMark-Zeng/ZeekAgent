@@ -3,10 +3,12 @@
 from typing import Any
 
 from pydantic import JsonValue
+from sqlalchemy import select
 
 from zeekagent.application.artifacts import ArtifactService
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.web_tools import ReadArtifactInput
+from zeekagent.persistence.operation_tables import retention_pins
 
 
 async def read_artifact(
@@ -14,10 +16,21 @@ async def read_artifact(
 ) -> dict[str, JsonValue]:
     request = ReadArtifactInput.model_validate(arguments)
     artifact = await service.get(request.artifact_id)
-    if (
-        artifact.origin.get("session_id") != session_id
-        or artifact.origin.get("purpose") == "import"
-    ):
+    owned = artifact.origin.get("session_id") == session_id
+    if not owned and artifact.origin.get("purpose") != "import":
+        async with service.database.engine.connect() as connection:
+            owned = (
+                await connection.scalar(
+                    select(retention_pins.c.target_id).where(
+                        retention_pins.c.target_kind == "artifact",
+                        retention_pins.c.target_id == artifact.id,
+                        retention_pins.c.owner_kind == "session",
+                        retention_pins.c.owner_id == session_id,
+                    )
+                )
+                is not None
+            )
+    if not owned or artifact.origin.get("purpose") == "import":
         raise ServiceError(
             ErrorCode.PERMISSION_DENIED, "The artifact belongs to another scope.", 403
         )
