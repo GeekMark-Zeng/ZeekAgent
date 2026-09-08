@@ -12,6 +12,7 @@ from zeekagent.domain.resources import (
     Resource,
     _nonnullable_schema,
 )
+from zeekagent.domain.runs import Usage
 
 MemoryScope = Literal["user", "workspace"]
 MemoryCategory = Literal["preference", "structure", "decision", "constraint"]
@@ -91,6 +92,7 @@ class MemorySearchResult(StrictModel):
     mode: Literal["keyword", "semantic"]
     items: list[MemorySearchItem]
     diagnostics: list[Diagnostic] = Field(default_factory=list)
+    usage: Usage = Field(default_factory=Usage)
 
 
 MemoryPage = Page[Memory]

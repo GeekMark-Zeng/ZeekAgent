@@ -28,6 +28,7 @@ class SearchSettings(StrictModel):
 
 
 class MemorySettings(StrictModel):
+    embedding_provider_ref: Annotated[str, Field(min_length=1)] | None = None
     automatic_extraction: bool = False
     extraction_model_ref: str | None = None
     top_k: PositiveInt = 5

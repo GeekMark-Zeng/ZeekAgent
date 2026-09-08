@@ -58,6 +58,7 @@ from zeekagent.application.provider_tests import ProviderTests
 from zeekagent.application.providers import ProviderService
 from zeekagent.application.run_continuations import RunContinuationService
 from zeekagent.application.runs import RunService
+from zeekagent.application.semantic_memory import SemanticMemoryIndex
 from zeekagent.application.share_previews import SharePreviewService
 from zeekagent.application.shares import SharePublisher
 from zeekagent.application.workflow_conversion import WorkflowConversionService
@@ -154,6 +155,17 @@ def create_app(
                 settings.max_document_items,
             )
             capacity = asyncio.Semaphore(settings.limits.concurrent_model_requests)
+            app.state.memories.semantic = SemanticMemoryIndex(
+                app.state.providers,
+                settings,
+                EmbeddingFactory(
+                    app.state.credentials,
+                    ModelTargetPolicy(connections.business, settings).authorize_embedding,
+                    max_response_bytes=settings.max_request_bytes,
+                    transport=model_transport,
+                ),
+                capacity,
+            )
             app.state.runs = RunService(
                 connections.business,
                 settings,

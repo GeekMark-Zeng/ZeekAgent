@@ -673,3 +673,12 @@
 - Ruff、三平台 mypy（297 源文件）通过。设计 rc.20 新增 ContextSettings，为 146 操作、109 路径、292 模型，分发 JSON 为 442 行；运行时操作数量不变。手动预览/应用、跨 Run 摘要复用、超大历史装配、旧图片与完整来源图继续实施，不勾选 I17 整项。
 - 本批运行直接受影响集合，未重复上批全量；上批完整套件的崩溃等待超时与不改代码的单项复跑结果仍保留在前一记录。真实在线 Provider、Docker 和其他系统验收仍未宣称完成。
 - 提交标题：`feat(core): run native context summaries and preserve complete tool artifacts`。
+
+
+## 2026-09-08 · I16d 官方 Store 语义索引
+
+- 上一提交：`b3a8938`。D44 的服务级 embedding Provider 选择、独立索引摘要、官方 AsyncSqliteStore 正文 put/search、按需更新和候选事实重读已接入。用户/项目共享 Top-K，仅当前允许作用域参与查询；查询向量在单次请求内复用。
+- 已验证索引与权威事实分离，检索期间删除不被网络等待阻塞，旧索引结果在返回前被排除；模型变更生成独立 namespace，不混用旧向量。显式关键词查询不派发 embedding。配置引用中的 embedding/提取/摘要 Provider 删除受依赖检查保护。
+- 原生记忆回归 18 项通过，随后语义/检索/Context/Provider 的 39 项回归通过，新增边界最终 7 项通过。初版测试错误假定随机 ID 的索引建立顺序，改为验证完整输入集合；生产排序规则未修改。Ruff、类型检查和规范验证随本批完成；不重复上一批全量，使用直接受影响集合。
+- 设计 rc.21 保持 146 操作、109 路径、292 模型；新增 MemorySettings.embedding_provider_ref 和 MemorySearchResult.usage。运行时操作数量仍为 91/72。自动提取、后台索引重建管理及陈旧投影物理清理继续实施，I16 整项仍未完成。
+- 提交标题：`feat(core): retrieve semantic memories through the native SQLite Store`。

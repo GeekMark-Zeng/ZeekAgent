@@ -123,6 +123,19 @@ async def check_provider_dependencies(
             intent_model = catalog.settings.pipeline.intent_model_ref
         if isinstance(intent_model, str) and matches(intent_model):
             dependencies.append("configuration:pipeline:" + (scope_id or "user"))
+        for section, field in (
+            ("memory", "embedding_provider_ref"),
+            ("memory", "extraction_model_ref"),
+            ("context", "summary_model_ref"),
+        ):
+            configuration = document.settings.get(section, {})
+            selected = configuration.get(field) if isinstance(configuration, dict) else None
+            if scope_id is None and (
+                not isinstance(configuration, dict) or field not in configuration
+            ):
+                selected = getattr(getattr(catalog.settings, section), field)
+            if isinstance(selected, str) and matches(selected):
+                dependencies.append("configuration:" + section + ":" + (scope_id or "user"))
         for provider in document.providers.values():
             if provider.definition.name != entry.definition.name and any(
                 matches(value) for value in provider.definition.fallback_model_refs

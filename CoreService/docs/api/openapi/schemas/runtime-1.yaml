@@ -91,6 +91,13 @@ MemorySettings:
       type: integer
       minimum: 1
       default: 2048
+    embedding_provider_ref:
+      anyOf:
+      - type: string
+        minLength: 1
+      - type: 'null'
+      default: null
+      description: Service-level reference to an enabled user provider with an embedding profile.
   additionalProperties: false
 ServiceSettings:
   type: object
@@ -356,7 +363,11 @@ WorkspaceConfigurationPatch:
     execution_mode:
       $ref: ../openapi.yaml#/components/schemas/ExecutionMode
     memory:
-      $ref: ../openapi.yaml#/components/schemas/MemorySettings
+      allOf:
+      - $ref: ../openapi.yaml#/components/schemas/MemorySettings
+      - not:
+          required:
+          - embedding_provider_ref
     search:
       $ref: ../openapi.yaml#/components/schemas/SearchSettings
     context:

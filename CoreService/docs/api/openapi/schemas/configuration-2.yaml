@@ -208,6 +208,8 @@ MemorySearchResult:
       type: array
       items:
         $ref: ../openapi.yaml#/components/schemas/Diagnostic
+    usage:
+      $ref: ../openapi.yaml#/components/schemas/Usage
   required:
   - mode
   - items

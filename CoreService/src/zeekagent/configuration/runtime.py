@@ -116,6 +116,13 @@ class RunConfigurationResolver:
             seen.add(identity)
             fallback_bindings.append(candidate)
         try:
+            project_memory = workspace.settings.get("memory", {})
+            if isinstance(project_memory, dict) and "embedding_provider_ref" in project_memory:
+                raise ServiceError(
+                    ErrorCode.INVALID_REQUEST,
+                    "The memory embedding provider is a service-level setting.",
+                    422,
+                )
             limits = Limits.model_validate(
                 overlay(self.settings.limits, user.settings.get("limits", {}))
             )

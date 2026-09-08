@@ -4239,3 +4239,8 @@ ContextPins 除 version、message_ids、estimated_tokens 外，返回 context_ep
 ### ContextSettings
 
 自动摘要策略配置，字段、默认值和运行生效边界见[自动摘要与工具输出预览](../implementation/context-compression.md#配置)。ServiceSettings、SettingsPatch、WorkspaceConfigurationPatch 可表达 context 配置；配置管理 HTTP 的实施状态继续以任务清单为准。
+
+
+### 语义记忆检索扩展字段
+
+MemorySettings 新增可空 embedding_provider_ref，默认 null，仅允许服务级配置引用已启用的用户级 Provider。WorkspaceConfigurationPatch.memory 明确拒绝此字段。MemorySearchResult 新增 usage，语义搜索报告本次实际 embedding 用量；未发生请求时不把未知值伪造为零。auto 已配置时选择语义搜索，keyword 始终不派发 embedding。

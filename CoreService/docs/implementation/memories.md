@@ -17,3 +17,6 @@ never_forget 禁止自动过期，不表示始终注入上下文。手工设置 
 未选定语义索引时 auto 使用 keyword，显式 semantic 返回 dependency_unavailable。D44 已确认由服务级 memory.embedding_provider_ref 显式选择用户级 Provider，语义索引实现继续接入。后续 Store 索引必须用公共 `aput(index=["content"])` 限定嵌入字段：已安装 SQLite Store 版本对通用 fields 配置存在兼容差异，不能意外把来源等元数据发到远端。本批使用 index=False，未发送 embedding 请求。
 
 相关记忆注入已在 I16c 接入真实模型调用，见[相关记忆与上下文](context-memory.md)。语义索引及重建 Job、自动提取/去重/失败通知、记忆工具/命令、全量目录灾难重建继续实施，I16 整项保留未完成。
+
+
+I16d 更新：上述未配置时的关键词行为保留；已配置的语义检索、正文索引与模型切换已接入，见[官方 Store 语义记忆检索](semantic-memory.md)。前文未实现说明为早期批次边界，自动提取与后台维护仍未完成。

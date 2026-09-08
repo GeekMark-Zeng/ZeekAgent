@@ -1,0 +1,178 @@
+"""Use a rebuildable native Store index while keeping memory facts authoritative."""
+
+import asyncio
+from dataclasses import dataclass
+
+from langchain_core.embeddings import Embeddings
+from langgraph.store.sqlite import AsyncSqliteStore
+from pydantic import ValidationError
+
+from zeekagent.application.providers import ProviderService
+from zeekagent.config import AppSettings
+from zeekagent.configuration.model_selection import ModelResolver, select_provider
+from zeekagent.configuration.provider_identity import provider_id
+from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.memories import Memory
+from zeekagent.domain.models import MemorySettings
+from zeekagent.domain.providers import Provider
+from zeekagent.domain.runs import Usage
+from zeekagent.domain.serialization import content_digest
+from zeekagent.integrations.embeddings import EmbeddingFactory
+
+
+class QueryCacheEmbeddings(Embeddings):
+    """Share a query vector across authorized namespaces within one search only."""
+
+    def __init__(self, model: Embeddings) -> None:
+        self.model = model
+        self.queries: dict[str, list[float]] = {}
+
+    def embed_documents(self, texts: list[str]) -> list[list[float]]:
+        raise NotImplementedError("The memory index requires asynchronous embeddings.")
+
+    def embed_query(self, text: str) -> list[float]:
+        raise NotImplementedError("The memory index requires asynchronous embeddings.")
+
+    async def aembed_documents(self, texts: list[str]) -> list[list[float]]:
+        missing = list(dict.fromkeys(text for text in texts if text not in self.queries))
+        if missing:
+            vectors = await self.model.aembed_documents(missing)
+            self.queries.update(zip(missing, vectors, strict=True))
+        return [self.queries[text] for text in texts]
+
+    async def aembed_query(self, text: str) -> list[float]:
+        if text not in self.queries:
+            self.queries[text] = await self.model.aembed_query(text)
+        return self.queries[text]
+
+
+@dataclass(frozen=True)
+class SemanticMatch:
+    memory_id: str
+    version: int
+    digest: str
+    score: float
+
+
+class SemanticMemoryIndex:
+    def __init__(
+        self,
+        providers: ProviderService,
+        settings: AppSettings,
+        factory: EmbeddingFactory,
+        capacity: asyncio.Semaphore,
+    ) -> None:
+        self.providers, self.settings, self.factory, self.capacity = (
+            providers,
+            settings,
+            factory,
+            capacity,
+        )
+        self.lock = asyncio.Lock()
+
+    async def selected(self) -> Provider | None:
+        user, workspace = await ModelResolver(self.providers.database, self.settings).documents(
+            None
+        )
+        raw = user.settings.get("memory", {})
+        if not isinstance(raw, dict):
+            raise ServiceError(ErrorCode.INVALID_REQUEST, "Memory settings must be an object.", 422)
+        try:
+            settings = MemorySettings.model_validate({**self.settings.memory.model_dump(), **raw})
+        except ValidationError as error:
+            raise ServiceError(
+                ErrorCode.INVALID_REQUEST, "The memory settings are invalid.", 422
+            ) from error
+        if settings.embedding_provider_ref is None:
+            return None
+        entry, _ = select_provider(user, workspace, None, settings.embedding_provider_ref)
+        await self.providers.catalog.refresh(None)
+        provider = await self.providers.get(provider_id(entry, None))
+        if not provider.enabled:
+            raise ServiceError(
+                ErrorCode.PERMISSION_DENIED, "The embedding provider is disabled.", 403
+            )
+        if provider.definition.embedding_profile is None:
+            raise ServiceError(
+                ErrorCode.DEPENDENCY_UNAVAILABLE,
+                "The selected provider has no embedding profile.",
+                503,
+            )
+        return provider
+
+    async def search(
+        self,
+        query: str,
+        memories: list[Memory],
+        provider: Provider,
+        candidate_limit: int,
+    ) -> tuple[list[SemanticMatch], Usage]:
+        try:
+            return await self._search(query, memories, provider, candidate_limit)
+        except ServiceError:
+            raise
+        except Exception as error:
+            raise ServiceError(
+                ErrorCode.DEPENDENCY_UNAVAILABLE,
+                "The semantic memory index or embedding service is unavailable.",
+                503,
+            ) from error
+
+    async def _search(
+        self,
+        query: str,
+        memories: list[Memory],
+        provider: Provider,
+        candidate_limit: int,
+    ) -> tuple[list[SemanticMatch], Usage]:
+        profile = provider.definition.embedding_profile
+        assert profile is not None
+        if not memories:
+            return [], Usage()
+        signature = content_digest(
+            {"provider_id": provider.id, "profile": profile.model_dump(mode="json")}
+        )
+        namespace_prefix = ("zeek_memory_index", signature)
+        groups = sorted({(memory.scope, memory.scope_id) for memory in memories})
+        async with self.lock, self.capacity:
+            async with self.factory.open(
+                provider, timeout_seconds=self.settings.limits.tool_timeout_seconds
+            ) as session:
+                async with AsyncSqliteStore.from_conn_string(
+                    str(self.settings.data_dir / "zeek.db"),
+                    index={
+                        "dims": profile.dimensions,
+                        "embed": QueryCacheEmbeddings(session.model),
+                        "fields": ["content"],
+                    },
+                ) as store:
+                    await store.setup()
+                    for memory in memories:
+                        namespace = (*namespace_prefix, memory.scope, memory.scope_id)
+                        value = {
+                            "content": memory.content,
+                            "source_id": memory.id,
+                            "source_version": memory.version,
+                            "source_digest": content_digest(memory.content),
+                        }
+                        existing = await store.aget(namespace, memory.id)
+                        if existing is None or existing.value != value:
+                            await store.aput(namespace, memory.id, value, index=["content"])
+                    matches = []
+                    for scope, scope_id in groups:
+                        found = await store.asearch(
+                            (*namespace_prefix, scope, scope_id), query=query, limit=candidate_limit
+                        )
+                        for item in found:
+                            if item.score is not None:
+                                matches.append(
+                                    SemanticMatch(
+                                        str(item.value["source_id"]),
+                                        int(item.value["source_version"]),
+                                        str(item.value["source_digest"]),
+                                        float(item.score),
+                                    )
+                                )
+                    return sorted(
+                        matches, key=lambda item: (-item.score, item.memory_id)
+                    ), session.observer.usage

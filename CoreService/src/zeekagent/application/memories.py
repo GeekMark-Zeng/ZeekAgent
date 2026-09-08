@@ -7,6 +7,7 @@ from pydantic import JsonValue
 from sqlalchemy import false, insert, or_, select, text
 
 from zeekagent.application.memory_journal import MemoryJournal, fingerprint, namespace
+from zeekagent.application.semantic_memory import SemanticMemoryIndex
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.memories import (
     Memory,
@@ -18,6 +19,7 @@ from zeekagent.domain.memories import (
     MemorySearchItem,
     MemorySearchResult,
 )
+from zeekagent.domain.providers import Provider
 from zeekagent.domain.serialization import content_digest, new_id, utc_now
 from zeekagent.persistence.conversation_tables import sessions, workspaces
 from zeekagent.persistence.memory_tables import (
@@ -38,6 +40,7 @@ class MemoryService:
         self.journal = MemoryJournal(database, store)
         self.paginator = Paginator(database)
         self.lock = asyncio.Lock()
+        self.semantic: SemanticMemoryIndex | None = None
 
     async def initialize(self) -> None:
         async with self.lock:
@@ -281,6 +284,12 @@ class MemoryService:
             return await self._apply(mutation)
 
     async def search(self, request: MemorySearch) -> MemorySearchResult:
+        if request.mode != "keyword" and self.semantic is not None:
+            provider = await self.semantic.selected()
+            if provider is not None:
+                return await self._semantic_search(
+                    request.query, request.workspace_id, request.scope, request.limit, provider
+                )
         if request.mode == "semantic":
             raise ServiceError(
                 ErrorCode.DEPENDENCY_UNAVAILABLE, "No semantic memory index is configured.", 503
@@ -332,6 +341,13 @@ class MemoryService:
         tokens = search_tokens(query)
         if not tokens:
             return []
+        if self.semantic is not None:
+            provider = await self.semantic.selected()
+            if provider is not None:
+                semantic_result = await self._semantic_search(
+                    query, workspace_id, None, limit, provider
+                )
+                return [item.memory for item in semantic_result.items]
         # Bound FTS expression size without turning model or user text into FTS syntax.
         expression = " OR ".join('"' + token.replace('"', '""') + '"' for token in tokens[-128:])
         async with self.lock:
@@ -370,6 +386,71 @@ class MemoryService:
                 if len(result) == limit:
                     break
             return result
+
+    async def _semantic_search(
+        self,
+        query: str,
+        workspace_id: str | None,
+        scope: MemoryScope | None,
+        limit: int,
+        provider: Provider,
+    ) -> MemorySearchResult:
+        assert self.semantic is not None
+        async with self.database.transaction() as transaction:
+            selected_scope, scope_id = await self._scope(transaction, scope or "user", workspace_id)
+            selectors = [
+                (memory_catalog.c.scope == selected_scope) & (memory_catalog.c.scope_id == scope_id)
+            ]
+            if scope is None and workspace_id is not None:
+                selectors.append(
+                    (memory_catalog.c.scope == "workspace")
+                    & (memory_catalog.c.scope_id == workspace_id)
+                )
+            identifiers = list(
+                await transaction.connection.scalars(
+                    select(memory_catalog.c.id).where(or_(*selectors)).order_by(memory_catalog.c.id)
+                )
+            )
+        snapshots = []
+        for identifier in identifiers:
+            try:
+                memory = await self._visible(identifier)
+            except ServiceError as error:
+                if error.code == ErrorCode.RESOURCE_NOT_FOUND or error.details.get(
+                    "pending_memory_mutation"
+                ):
+                    continue
+                raise
+            if memory.status == "active":
+                snapshots.append(memory)
+        matches, usage = await self.semantic.search(
+            query, snapshots, provider, max(1, len(identifiers))
+        )
+        permitted = {item.id for item in snapshots}
+        items, seen = [], set()
+        for match in matches:
+            if match.memory_id not in permitted:
+                continue
+            try:
+                memory = await self._visible(match.memory_id)
+            except ServiceError as error:
+                if error.code == ErrorCode.RESOURCE_NOT_FOUND or error.details.get(
+                    "pending_memory_mutation"
+                ):
+                    continue
+                raise
+            if (
+                memory.status != "active"
+                or memory.version != match.version
+                or content_digest(memory.content) != match.digest
+                or memory.content in seen
+            ):
+                continue
+            items.append(MemorySearchItem(memory=memory, score=match.score))
+            seen.add(memory.content)
+            if len(items) == limit:
+                break
+        return MemorySearchResult(mode="semantic", items=items, usage=usage)
 
     async def list_scope(
         self,
