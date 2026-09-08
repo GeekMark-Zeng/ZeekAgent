@@ -267,6 +267,8 @@ WorkflowConversionJobResult:
       const: workflow_conversion
     draft:
       $ref: ../openapi.yaml#/components/schemas/WorkflowConversionResult
+    usage:
+      $ref: ../openapi.yaml#/components/schemas/Usage
   required:
   - kind
   - draft

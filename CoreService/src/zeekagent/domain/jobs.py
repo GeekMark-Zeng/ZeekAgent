@@ -10,6 +10,7 @@ from zeekagent.domain.models import Diagnostic, PositiveInt, StrictModel
 from zeekagent.domain.providers import DiscoveredModel
 from zeekagent.domain.resources import NonemptyString, Resource
 from zeekagent.domain.runs import NonnegativeInt, Usage
+from zeekagent.domain.workflows import WorkflowConversionResult
 
 JobKind = Literal[
     "provider_test",
@@ -22,6 +23,7 @@ JobKind = Literal[
     "fork",
     "memory_extraction",
     "mcp_connection",
+    "workflow_conversion",
 ]
 JobStatus = Literal[
     "queued", "running", "waiting_approval", "succeeded", "failed", "cancelled", "recovery_required"
@@ -49,6 +51,12 @@ class McpConnectionJobResult(StrictModel):
     kind: Literal["mcp_connection"] = "mcp_connection"
     connection_id: NonemptyString
     status: Literal["ready", "disconnected"]
+
+
+class WorkflowConversionJobResult(StrictModel):
+    kind: Literal["workflow_conversion"] = "workflow_conversion"
+    draft: WorkflowConversionResult
+    usage: Usage = Field(default_factory=Usage)
 
 
 class ModelDiscoveryJobResult(StrictModel):
@@ -127,7 +135,8 @@ JobResult = Annotated[
     | ApplyJobResult
     | ForkJobResult
     | MemoryExtractionJobResult
-    | McpConnectionJobResult,
+    | McpConnectionJobResult
+    | WorkflowConversionJobResult,
     Field(discriminator="kind"),
 ]
 

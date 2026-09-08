@@ -59,6 +59,10 @@ async def job_event(transaction: Transaction, job: Job) -> None:
         session_id = await transaction.connection.scalar(
             select(runs.c.session_id).where(runs.c.id == job.run_id)
         )
+    if session_id is None and job.kind == "workflow_conversion":
+        session_id = await transaction.connection.scalar(
+            select(jobs.c.payload_json["session_id"].as_string()).where(jobs.c.id == job.id)
+        )
     await transaction.append_event(
         EventDraft(
             type="job.status",

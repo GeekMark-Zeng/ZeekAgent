@@ -4026,6 +4026,7 @@ One JSON data object inside an SSE frame. The transport remains text/event-strea
 |---|---|---|---|---|
 | `kind` | `"workflow_conversion"` | 是 | - |  |
 | `draft` | [WorkflowConversionResult](api-models.md#workflowconversionresult) | 是 | - |  |
+| `usage` | [Usage](#usage) | 否 | 未知 | 草案推断的实际模型用量；未确认的重启前请求保持未知 |
 
 允许额外字段
 

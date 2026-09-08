@@ -27,3 +27,13 @@ I22 的完整静态验证/不可变版本、I23 编译执行及 I24 调试恢复
 原生汇合语义已通过 docs-langchain 和 reference-langchain 核验：多起点 `add_edge([...], target)` 等待全部完成；独立入边每个收到更新的 super-step 都可能执行 target。因此 any 不保证全 Run 只运行一次。[官方说明](https://docs.langchain.com/oss/python/langgraph/use-graph-api#defer-node-execution)、[方法签名](https://reference.langchain.com/python/langgraph/graph/state/StateGraph/add_edge)。
 
 116 项工作流定向测试通过，Ruff/mypy 通过。草案转换继续允许尚未解析资源的设计稿；这个本地入口尚不替代资源解析或真实编译，不创建可执行版本。
+
+## 会话推断（I24d）
+
+`source=conversation` 已接入持久 workflow_conversion Job，返回 202。接受请求时冻结会话消息版本、through_message_id 边界、来源摘要及模型配置；后来新增或修改消息不改变该任务输入。不存在的边界在入队前拒绝，来源大小和实际模型输入受既有上限保护，不静默截断。
+
+模型通过原生结构化后台调用返回 YAML，随后执行安全解析和完整本地类型/控制流校验。推断输入使用会话文本与公开工具结果；原始消息版本作为来源证据保留。V1 code 节点、非法引用和无效结构不能成为成功草案。尚未解析的外部依赖仍须在发布时校验。
+
+成功 Job.result 包含 draft 与 usage，draft 始终 requires_confirmation=true。此操作不创建 Workflow 资源、不生成可执行版本、不派发工作流，不追加虚构助手消息。job.status 进入来源会话事件流。完整生成结果先保存进任务准备记录，工作线程重新领取时复用该结果；已发生但未确认的历史用量保持未知。
+
+修复了工作流文档嵌套保存到 Job 后 from/$defs 别名丢失的问题，保持默认序列化可读回。来源冻结、重复请求、code 拒绝、边界拒绝和任务重领均已验证；35 项转换/资源/存储定向回归通过，27 项草案/记忆提取/原生工作流验证中测试调用名错误修正后通过其余 26 项及单独重领用例。完整套件未运行。

@@ -3,6 +3,7 @@
 from typing import Annotated, Literal, Self
 
 from pydantic import (
+    ConfigDict,
     Field,
     JsonValue,
     SerializerFunctionWrapHandler,
@@ -21,6 +22,7 @@ JsonObject = dict[str, JsonValue]
 
 
 class ReferenceBinding(StrictModel):
+    model_config = ConfigDict(serialize_by_alias=True)
     from_: Annotated[str, Field(alias="from", pattern=r"^/(input|state|nodes|output)(/.*)?$")]
 
 
@@ -121,6 +123,7 @@ WorkflowNode = Annotated[
 
 
 class Edge(StrictModel):
+    model_config = ConfigDict(serialize_by_alias=True)
     from_: NonemptyString = Field(alias="from")
     to: NonemptyString
 
@@ -148,6 +151,7 @@ class Reducer(StrictModel):
 
 
 class WorkflowDocument(StrictModel):
+    model_config = ConfigDict(serialize_by_alias=True)
     schema_version: Literal["zeek.workflow/1"]
     id: NonemptyString
     version: NonemptyString

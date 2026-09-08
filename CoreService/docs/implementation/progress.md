@@ -888,3 +888,9 @@
 - 事件存储故障进入 recovery_required；确认检查点后可继续并保留唯一完成事件。先复现调试暂停过早公开导致旧 continuation 尚未消费的竞态，再把 paused 发布移到执行记录和续跑记录封存之后。
 - `workflow-events-regression.log` 首轮 28 通过、1 个单步竞态失败；`workflow-events-recovery-fix.log` 修复后的单步及新增存储故障恢复共 2 项通过。此前根/子图事件与 SSE 载荷验证通过。按影响范围测试，未运行完整套件。
 - OpenAPI rc.26 新增 workflow.node 的两个模型，设计为 146 操作/109 路径/295 模型；YAML/JSON 已同步，运行时接口数量不变。
+
+### I24d：会话转工作流草案
+
+- conversion 的 conversation 来源返回持久 Job，冻结消息边界/来源/模型配置，原生结构化模型生成 YAML 后执行完整本地校验，不自动保存资源或运行。Job 事件带来源会话，结果准备记录支持重新领取时复用。
+- 首次测试复现嵌套 Job 文档丢失 from/$defs 序列化别名，修复后 `workflow-draft-serialization.log` 35 项通过。`workflow-drafting-regression.log` 26 项通过、1 个测试使用错误方法名；更正为公开 claim_next 后 `workflow-draft-reclaim.log` 1 项通过。覆盖边界冻结、code 拒绝、幂等、来源保护、用量、记忆及原生图兼容。
+- OpenAPI 的 WorkflowConversionJobResult 补充 usage，202 响应已进入运行时规范。未运行完整套件，继续未完成任务。

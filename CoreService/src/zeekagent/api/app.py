@@ -75,6 +75,7 @@ from zeekagent.application.shares import SharePublisher
 from zeekagent.application.skills import SkillService
 from zeekagent.application.workflow_conversion import WorkflowConversionService
 from zeekagent.application.workflow_debug import WorkflowDebugService
+from zeekagent.application.workflow_drafting import WorkflowDraftingService
 from zeekagent.application.workflow_runs import WorkflowRunService
 from zeekagent.application.workflow_state_edits import WorkflowStateEdits
 from zeekagent.application.workflow_versions import WorkflowVersionService
@@ -238,6 +239,12 @@ def create_app(
                 ),
             )
             app.state.runs.on_success = app.state.memory_extraction.accept_finished
+            app.state.workflow_drafting = WorkflowDraftingService(
+                app.state.workflow_conversion,
+                app.state.jobs,
+                RunConfigurationResolver(connections.business, settings),
+                app.state.memory_extraction.model,
+            )
             assert connections.saver is not None
             run_continuations = RunContinuationService(app.state.runs, connections.saver)
             job_approvals = JobApprovalService(app.state.jobs, app.state.approvals)
@@ -309,6 +316,10 @@ def create_app(
                             app.state.memory_extraction.execute,
                             settings.limits.tool_timeout_seconds,
                             max_attempts=3,
+                        ),
+                        "workflow_conversion": JobHandler(
+                            app.state.workflow_drafting.execute,
+                            settings.limits.tool_timeout_seconds,
                         ),
                         "export": JobHandler(
                             app.state.exports.execute, settings.limits.tool_timeout_seconds
