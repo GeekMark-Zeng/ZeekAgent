@@ -34,6 +34,11 @@ class WorkflowBindings:
             ("/state_schema", self.state),
         ):
             self.require_object(schema, path)
+        for key in self.document.initial_state:
+            if key not in self.state.get("properties", {}):
+                raise invalid(
+                    "Initial State requires declared top-level fields.", "/initial_state/" + key
+                )
         for key, reducer in self.document.reducers.items():
             path = "/reducers/" + key
             field_schema = select(self.state, [key], path)
@@ -78,6 +83,11 @@ class WorkflowBindings:
                     )
             writes = self.tree(node.state_writes, path + "/state_writes", output=self.outputs[name])
             for key, schema in writes["properties"].items():
+                if key not in self.state.get("properties", {}):
+                    raise invalid(
+                        "State writes require declared top-level fields.",
+                        path + "/state_writes/" + key,
+                    )
                 target = select(self.state, [key], path + "/state_writes/" + key)
                 self.require_type(schema, target, path + "/state_writes/" + key)
         values = {

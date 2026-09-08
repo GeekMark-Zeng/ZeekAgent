@@ -131,6 +131,7 @@
   - [x] I22b D48–D53 静态基础：join/initial_state、受限本地非递归 Schema、原生 JSONLogic profile、State 写入语法、skip 输出校验和登记回边结构检查。跨节点类型、交叉循环/互斥汇合证明、资源解析与不可变可执行版本尚待完成。
   - [x] I22a 五类节点严格结构模型、可配置结构预算、安全 YAML/JSON 解析与草案格式转换 API；拒绝 code，不生成虚构编译版本。完整静态验证、资源解析、版本与执行继续承接，D48–D53 已确认，继续落实结构字段和静态校验。
 - [ ] I23 将 Agent/条件/人工审批/MCP/子图编译为原生 StateGraph，支持权限/预算继承、fan-out/reducer、失败暂停/跳过/终止和合法替代输出。
+  - [x] I23b 原生工作流运行底座：StateGraph/Send、显式 all/any 汇合、审批中断、有界循环、执行/结果双步骤、静态 skip 与显式 retry/替代、节点超时、固定编译身份及公开输出投影；真实显式子图和 SQLite 重开恢复已验证。68 项定向测试通过；Agent/MCP 业务适配、资源版本与 HTTP 调试尚未接入，不能据此视为可交付工作流服务。
   - [x] I23a D51 确定性 reducer：merge_disjoint/unique_by_id 全 Run 累计、同值幂等/异值冲突，replace 使用原生单值通道；以真实 StateGraph 验证并行合并与多写拒绝。完整文档编译及执行尚未交付。
 - [ ] I24 实现运行/断点/super-step/脱敏 State/显式子图调试、持久恢复、run_workflow 及对话转工作流草案确认。
 

@@ -76,6 +76,7 @@ CoreService/docs/
 | [后台 Job 审批与续队列](implementation/job-approvals.md) | 非 Agent 作业持久等待、原子续队列和审批/线程收尾竞态 |
 | [操作身份与核对](implementation/operations.md) | 副作用台账、尝试身份、未知结果阻止重试及证据核对 |
 | [工作流草案转换](implementation/workflow-conversion.md) | 五类结构模型、安全解析及未编译草案的 JSON/YAML 互转 |
+| [原生工作流运行底座](implementation/workflow-runtime.md) | StateGraph 编译、汇合、审批/循环、失败处理、显式子图及检查点验证边界 |
 
 ### 2.1 需求：`requirements/`
 

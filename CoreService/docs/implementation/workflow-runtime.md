@@ -1,0 +1,27 @@
+# 原生工作流运行底座
+
+[返回索引](../README.md) · [任务清单](task-list.md)
+
+当前提供内部 `compile_workflow`，尚未接通工作流资源/版本与运行 API。它先执行完整本地静态校验，要求每个 Agent/MCP/子图节点都具有调用对象和资源摘要，再调用原生 StateGraph.compile。业务资源解析负责保证这些调用对象来自当前允许的真实资源；测试调用对象不能用来生成服务中的可执行版本。
+
+## 图与状态
+
+每个逻辑节点由执行和结果处理两个原生步骤组成；结果处理完成后才更新最新输出。边信号用 Send 派发，all 使用原生多起点边等待全部前驱，any 使用独立入边，保留其跨 super-step 多次激活的语义。最终投影使用 deferred 节点，在其他已选择任务完成后执行。
+
+State 顶层字段必须在 properties 中声明，初始值和写入不能创建未声明通道。replace 使用原生单值通道，merge_disjoint/unique_by_id 使用固定 reducer。每次开始节点前和最终输出时校验累计 State，运行记录以原生任务身份保存逻辑节点、结果和循环计数。输入、初始 State 与编译文档均独立复制。
+
+## 等待、失败与恢复
+
+审批通过 interrupt 等待满足 output_schema 的结构化输入，不隐含工具授权。拒绝走节点 on_reject：terminate 终止，pause 允许重新发起该审批或终止，不能用输出替代绕过拒绝。
+
+已知节点失败按 on_error 处理：静态 skip 替代、终止，或暂停后显式 retry/替代/终止。执行收据和结果处理分步骤持久化，结果替代不会重发外部调用；retry 会获得新的原生 invocation 身份。未知效果及权限/凭据错误向上交给业务恢复层，不能静默当成可跳过的普通失败。
+
+每次进入循环体增加宿主计数，到达上限后下一次回边暂停。额外迭代要求 `continue_once`，每次只放行一次，不修改声明上限。节点 timeout_seconds 接入原生超时，取消到达异步调用；外部效果是否已发生继续由既有 Operation 台账核对。
+
+## 调试与验证边界
+
+内部编译入口支持逻辑节点前/后断点，后断点停在结果已保存的位置。子图通过真实 Runnable/CompiledStateGraph 组合显式嵌入，可供原生 get_subgraphs 和检查点检查器发现。SQLite 重开与同身份重新编译恢复已经验证。
+
+本批共 68 项定向测试通过，三平台类型检查通过。外部节点测试使用测试 runnable，不能据此声称真实 Agent/MCP 工作流已接通；HTTP 调试、代次和权限交集、持久资源解析继续实施。
+
+框架核验来源：[多前驱汇合](https://docs.langchain.com/oss/python/langgraph/use-graph-api#defer-node-execution)、[compile](https://reference.langchain.com/python/langgraph/graph/state/StateGraph/compile)、[显式子图](https://docs.langchain.com/oss/python/langgraph/use-subgraphs#full-example-different-state-schemas-two-levels-of-subgraphs)。已通过 docs-langchain 与 reference-langchain 查询，并用已锁定安装包运行验证。
