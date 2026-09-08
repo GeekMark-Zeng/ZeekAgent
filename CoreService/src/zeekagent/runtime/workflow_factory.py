@@ -1,0 +1,162 @@
+"""Compile real Agent/MCP adapters and explicit immutable subgraphs without opening models."""
+
+from typing import Any
+
+from langchain_core.runnables import Runnable, RunnableLambda
+
+from zeekagent.application.workflow_validation import validate_local
+from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.workflow_identity import dependency_digests
+from zeekagent.domain.workflow_resources import WorkflowDependencies, WorkflowVersion
+from zeekagent.domain.workflows import AgentNode, McpToolNode, Permission, WorkflowDocument
+from zeekagent.persistence.workflow_versions import WorkflowVersionRepository
+from zeekagent.runtime.workflow_context import execution_context
+from zeekagent.runtime.workflow_kernel import COMPILER_VERSION, CompiledWorkflow, compile_workflow
+
+
+def limited_permission(
+    current: Permission | None, inherited: Permission | None
+) -> Permission | None:
+    if inherited is None:
+        return current
+    return min(
+        [current or "full", inherited], key=["workspace_readonly", "workspace_full", "full"].index
+    )
+
+
+class WorkflowGraphFactory:
+    def __init__(
+        self, repository: WorkflowVersionRepository, max_depth: int, max_items: int
+    ) -> None:
+        self.repository, self.max_depth, self.max_items = repository, max_depth, max_items
+
+    async def build(
+        self,
+        document: WorkflowDocument,
+        dependencies: WorkflowDependencies,
+        version_id: str,
+        *,
+        checkpointer: Any = None,
+        store: Any = None,
+        interrupt_before: list[str] | None = None,
+        interrupt_after: list[str] | None = None,
+    ) -> CompiledWorkflow:
+        document = document.model_copy(deep=True)
+        dependencies = dependencies.model_copy(deep=True)
+        registry: dict[str, tuple[WorkflowVersion, WorkflowDependencies]] = {}
+        for child in dependencies.subgraphs.values():
+            registry.update(
+                await self.repository.closure(child, self.max_depth - 1, self.max_items)
+            )
+            if len(registry) > self.max_items:
+                raise ServiceError(
+                    ErrorCode.PAYLOAD_TOO_LARGE,
+                    "The workflow dependency closure is too large.",
+                    413,
+                )
+        return self._compile(
+            document,
+            dependencies,
+            version_id,
+            registry,
+            None,
+            checkpointer,
+            store,
+            interrupt_before,
+            interrupt_after,
+        )
+
+    def _compile(
+        self,
+        document: WorkflowDocument,
+        dependencies: WorkflowDependencies,
+        version_id: str,
+        registry: dict[str, tuple[WorkflowVersion, WorkflowDependencies]],
+        inherited: Permission | None,
+        checkpointer: Any = None,
+        store: Any = None,
+        before: list[str] | None = None,
+        after: list[str] | None = None,
+    ) -> CompiledWorkflow:
+        bindings = validate_local(document, self.max_depth, self.max_items)
+        expected = {
+            kind: {name for name, node in document.nodes.items() if node.type == kind}
+            for kind in ("agent", "mcp_tool", "subgraph")
+        }
+        if (
+            set(dependencies.agents) != expected["agent"]
+            or set(dependencies.mcp) != expected["mcp_tool"]
+            or set(dependencies.subgraphs) != expected["subgraph"]
+            or not set(dependencies.models) <= expected["agent"]
+            or not set(dependencies.agent_mcp) <= expected["agent"]
+            or dependency_digests(dependencies) != dependencies.digests
+        ):
+            raise ServiceError(
+                ErrorCode.DEPENDENCY_CONFLICT,
+                "The frozen workflow dependencies do not match its nodes.",
+                409,
+            )
+        runnables: dict[str, Runnable[Any, Any]] = {}
+        for name, node in document.nodes.items():
+            cap = limited_permission(node.permission, inherited)
+            if isinstance(node, (AgentNode, McpToolNode)):
+                limited = node.model_copy(update={"permission": cap}, deep=True)
+                runnables[name] = self.external(
+                    version_id, name, limited, dependencies, bindings.outputs[name]
+                )
+            elif node.type == "subgraph":
+                child = dependencies.subgraphs[name]
+                if child.compiler_version != COMPILER_VERSION:
+                    raise ServiceError(
+                        ErrorCode.DEPENDENCY_CONFLICT,
+                        "The subgraph requires an unavailable compiler version.",
+                        409,
+                    )
+                stored, child_dependencies = registry[child.id]
+                compiled = self._compile(
+                    stored.document, child_dependencies, stored.id, registry, cap
+                )
+                if compiled.compiled_graph_digest != stored.compiled_graph_digest:
+                    raise ServiceError(
+                        ErrorCode.DEPENDENCY_CONFLICT,
+                        "The recompiled subgraph does not match its saved identity.",
+                        409,
+                    )
+                runnables[name] = self.subgraph(compiled)
+        return compile_workflow(
+            document,
+            runnables,
+            dependencies.digests,
+            checkpointer=checkpointer,
+            store=store,
+            max_depth=self.max_depth,
+            max_items=self.max_items,
+            interrupt_before=before,
+            interrupt_after=after,
+        )
+
+    @staticmethod
+    def external(
+        version_id: str,
+        name: str,
+        node: AgentNode | McpToolNode,
+        dependencies: WorkflowDependencies,
+        output_schema: dict[str, Any],
+    ) -> Runnable[Any, Any]:
+        async def invoke(payload: dict[str, Any]) -> Any:
+            context = execution_context()
+            if node.type == "agent":
+                return await context.agent(
+                    version_id, name, node, dependencies, payload, output_schema
+                )
+            return await context.mcp(version_id, name, node, dependencies, payload, output_schema)
+
+        return RunnableLambda(invoke)
+
+    @staticmethod
+    def subgraph(compiled: CompiledWorkflow) -> Runnable[Any, Any]:
+        return (
+            RunnableLambda(lambda payload: compiled.initial(payload["input"]))
+            | compiled.graph
+            | RunnableLambda(lambda state: state["workflow_output"])
+        )

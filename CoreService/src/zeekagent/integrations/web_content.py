@@ -6,7 +6,7 @@ from html.parser import HTMLParser
 from typing import Any
 
 
-def response_object(data: bytes) -> dict[str, Any]:
+def response_value(data: bytes) -> Any:
     def unique(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
         result = {}
         for key, value in pairs:
@@ -19,8 +19,6 @@ def response_object(data: bytes) -> dict[str, Any]:
         raise ValueError("The response contains a non-finite number.")
 
     value = json.loads(data, object_pairs_hook=unique, parse_constant=invalid_number)
-    if not isinstance(value, dict):
-        raise ValueError("The response must be an object.")
     pending = [(value, 0)]
     count = 0
     while pending:
@@ -34,6 +32,13 @@ def response_object(data: bytes) -> dict[str, Any]:
             pending.extend(
                 (child, depth + 1) for child in (item.values() if isinstance(item, dict) else item)
             )
+    return value
+
+
+def response_object(data: bytes) -> dict[str, Any]:
+    value = response_value(data)
+    if not isinstance(value, dict):
+        raise ValueError("The response must be an object.")
     return value
 
 

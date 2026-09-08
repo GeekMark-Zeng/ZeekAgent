@@ -4,6 +4,15 @@
 
 本文件按重要改动记录实现范围、验证、限制和提交标题。提交短哈希在后续记录中补充；本条记录与对应改动同次提交，可用标题在仓库 Git 历史中定位。
 
+## 2026-09-09 · I23d 独立 MCP 节点与统一业务编译入口
+
+- I23c 提交：`28e8e8e`。独立 MCP 节点复用 McpTools 的连接、实时权限、审批和逐请求收据，记录独立 workflow Invocation/tool Attempt；已完成调用复用结果，不重新发送。
+- 原生 structured_content 优先作为输出；普通文本符合声明时直接使用，否则严格解析 JSON 并验证类型；多块/多模态内容保留 content 集合。重复键、非有限数字、错误状态及不匹配结果明确失败，不进行模型推测转换。
+- WorkflowGraphFactory 绑定实际 Agent/MCP 适配和显式固定子图，核对依赖集合、摘要及子图重编译身份；WorkflowExecutionContext 通过原生 get_runtime 传入服务能力，缺少运行上下文时不能派发外部节点。编译参数独立复制，后续对象修改不改变绑定。
+- 验证：结果投影 11 项、实际 MCP 审批/单次调用 1 项、网络工具回归 20 项、工厂及显式子图 3 项，共 35 项通过；Ruff/mypy、构建通过。测试 MCP 使用真实原生协议与受控 HTTP 传输，模型响应受控替换；未运行全量服务测试。
+- 此批未增加 HTTP 操作；版本发布、工作流运行/调试调度及内部委派继续实施。
+- 提交标题：`feat(core): bind managed MCP and runtime capabilities into workflows`。
+
 ## 2026-09-09 · I23c 工作流 Agent 运行适配
 
 - I22f 提交：`fb95402`。复用 Delegation 的原生 create_agent、模型/工具观察、独立 Invocation、审批恢复及清理路径；增加内部结构化 JSON Schema 支持和工作流输出包装，不新增模型协议客户端。
