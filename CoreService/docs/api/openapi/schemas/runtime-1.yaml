@@ -139,6 +139,8 @@ ServiceSettings:
     forks:
       $ref: ../openapi.yaml#/components/schemas/ForkSettings
       description: Service-level fork limits. Only user configuration may set these limits.
+    context:
+      $ref: ../openapi.yaml#/components/schemas/ContextSettings
   required:
   - id
   - version
@@ -178,6 +180,8 @@ SettingsPatch:
     forks:
       $ref: ../openapi.yaml#/components/schemas/ForkSettings
       description: Service-level fork limits. Only user configuration may set these limits.
+    context:
+      $ref: ../openapi.yaml#/components/schemas/ContextSettings
   additionalProperties: false
   minProperties: 1
   examples:
@@ -355,6 +359,8 @@ WorkspaceConfigurationPatch:
       $ref: ../openapi.yaml#/components/schemas/MemorySettings
     search:
       $ref: ../openapi.yaml#/components/schemas/SearchSettings
+    context:
+      $ref: ../openapi.yaml#/components/schemas/ContextSettings
   additionalProperties: false
   minProperties: 1
 WorkspaceImport:

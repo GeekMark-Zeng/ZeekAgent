@@ -190,6 +190,9 @@ class RunConfiguration(StrictModel):
     subagent_bindings: list[SubagentBinding] = Field(default_factory=list)
     forced_agent_ids: list[str] = Field(default_factory=list)
     pipeline: dict[str, JsonValue] = Field(default_factory=dict)
+    context: dict[str, JsonValue] = Field(default_factory=dict)
+    summary_binding: ModelBinding | None = None
+    summary_fallback_bindings: list[ModelBinding] = Field(default_factory=list)
     replay_preview_id: str | None = None
     intent_binding: ModelBinding | None = None
     intent_fallback_bindings: list[ModelBinding] = Field(default_factory=list)
@@ -197,7 +200,7 @@ class RunConfiguration(StrictModel):
     delegated_write_paths: list[str] | None = None
     memory: dict[str, JsonValue] = Field(default_factory=dict)
     tool_permissions: dict[str, JsonValue] | None = None
-    file_tool_version: Literal[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] = 1
+    file_tool_version: Literal[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16] = 1
 
     @property
     def policy_mode(self) -> Literal["build", "plan"]:

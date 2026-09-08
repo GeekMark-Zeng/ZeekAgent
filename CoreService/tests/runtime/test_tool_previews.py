@@ -25,6 +25,11 @@ async def test_long_tool_output_is_projected_with_exact_prefix_and_complete_arti
     assert projected[1].tool_call_id == original.tool_call_id and projected[1].id == original.id
     assert len(original.content) == 1200
     assert previews[0].original_chars == 1200 and previews[0].retained_chars == 100
+    repeated, _ = await project_tool_previews(projected, max_chars=100, publish=publish)
+    assert repeated == projected and len(artifacts) == 1
+    smaller, details = await project_tool_previews(projected, max_chars=70, publish=publish)
+    assert smaller[1].content.startswith(original.content[:70])
+    assert details[0].original_chars == 1200 and len(artifacts) == 1
 
 
 async def test_short_tool_output_does_not_publish_a_redundant_artifact():

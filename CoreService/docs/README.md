@@ -48,6 +48,7 @@ CoreService/docs/
 | [原生子 Agent 委派](implementation/subagents.md) | 调用级子图、独立输入、父级权限、文件范围、并发、提问/审批与崩溃恢复 |
 | [意图与规划路由](implementation/conversation-pipeline.md) | 原生结构化分类、独立意图模型、只规划边界及先规划后实现 |
 | [自动验证与受限修复](implementation/verification.md) | 项目检查、快照证据、最多三次修复及暂停恢复 |
+| [自动摘要与工具输出预览](implementation/context-compression.md) | 实际摘要调用、完整产物、轮次分层、原生状态与来源恢复 |
 | [消息分叉与文件边界](implementation/forks.md) | 冻结历史、明确文件边界、独立副本、会话树与授权重校验 |
 | [历史检查点与重放](implementation/replays.md) | 根检查点列表、影响预检、原线程新 Run、当前文件保护及历史上下文来源 |
 | [实施记录](implementation/progress.md) | 每项重要改动的实现内容、验证证据、限制和关联提交 |

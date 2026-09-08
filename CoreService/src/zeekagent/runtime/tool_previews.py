@@ -5,6 +5,8 @@ from dataclasses import dataclass
 
 from langchain_core.messages import AnyMessage, ToolMessage
 
+from zeekagent.domain.serialization import content_digest
+
 
 @dataclass(frozen=True)
 class ToolPreview:
@@ -26,6 +28,31 @@ async def project_tool_previews(
     projected: list[AnyMessage] = []
     previews = []
     for message in messages:
+        saved = message.additional_kwargs.get("zeek_tool_preview")
+        valid = (
+            isinstance(message, ToolMessage)
+            and isinstance(message.content, str)
+            and isinstance(saved, dict)
+            and saved.get("projection_digest") == content_digest(message.content)
+            and isinstance(saved.get("artifact_id"), str)
+            and bool(saved["artifact_id"])
+            and isinstance(saved.get("original_chars"), int)
+            and isinstance(saved.get("retained_chars"), int)
+            and saved["original_chars"] > saved["retained_chars"] > 0
+        )
+        if valid and isinstance(saved, dict) and isinstance(message, ToolMessage):
+            if max_chars >= saved["retained_chars"]:
+                projected.append(message)
+                previews.append(
+                    ToolPreview(
+                        message.id,
+                        message.tool_call_id,
+                        saved["artifact_id"],
+                        saved["original_chars"],
+                        saved["retained_chars"],
+                    )
+                )
+                continue
         if (
             not isinstance(message, ToolMessage)
             or not isinstance(message.content, str)
@@ -33,20 +60,38 @@ async def project_tool_previews(
         ):
             projected.append(message)
             continue
-        artifact_id = await publish(message)
+        artifact_id = (
+            saved["artifact_id"] if valid and isinstance(saved, dict) else await publish(message)
+        )
         if not artifact_id:
             raise ValueError("A complete tool result requires an actual artifact reference.")
         detail = ToolPreview(
-            message.id, message.tool_call_id, artifact_id, len(message.content), max_chars
+            message.id,
+            message.tool_call_id,
+            artifact_id,
+            saved["original_chars"] if valid and isinstance(saved, dict) else len(message.content),
+            max_chars,
         )
         previews.append(detail)
+        content = (
+            message.content[:max_chars]
+            + f"\n[Tool output truncated: {max_chars} of "
+            + f"{detail.original_chars} characters retained. Read the complete output with "
+            + f"read_artifact(artifact_id={artifact_id!r}).]"
+        )
         projected.append(
             message.model_copy(
                 update={
-                    "content": message.content[:max_chars]
-                    + f"\n[Tool output truncated: {max_chars} of "
-                    f"{detail.original_chars} characters retained. "
-                    f"Read the complete output with read_artifact(artifact_id={artifact_id!r}).]"
+                    "content": content,
+                    "additional_kwargs": {
+                        **message.additional_kwargs,
+                        "zeek_tool_preview": {
+                            "artifact_id": artifact_id,
+                            "original_chars": detail.original_chars,
+                            "retained_chars": max_chars,
+                            "projection_digest": content_digest(content),
+                        },
+                    },
                 }
             )
         )

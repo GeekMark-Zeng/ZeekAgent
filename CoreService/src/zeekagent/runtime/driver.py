@@ -23,6 +23,7 @@ from zeekagent.application.run_continuations import RunContinuationService
 from zeekagent.application.run_inputs import RunInputService
 from zeekagent.application.runs import RunService
 from zeekagent.config import AppSettings
+from zeekagent.domain.context_compression import ContextSettings
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.models import Diagnostic, Limits
 from zeekagent.domain.pipeline import PipelineSettings
@@ -36,7 +37,9 @@ from zeekagent.integrations.models import (
 from zeekagent.persistence.connections import Connections
 from zeekagent.runtime.agent_policy import AgentDispatchGate, AgentPolicy
 from zeekagent.runtime.context import ContextAssembler
+from zeekagent.runtime.context_compression_middleware import ContextCompressionMiddleware
 from zeekagent.runtime.context_limits import is_context_overflow, overflow_diagnostic
+from zeekagent.runtime.context_tool_middleware import ContextToolMiddleware
 from zeekagent.runtime.continuation import consume_continuation, read_continuation, restore_observer
 from zeekagent.runtime.delegation import Delegation
 from zeekagent.runtime.event_projection import GraphEventProjection
@@ -51,6 +54,7 @@ from zeekagent.runtime.model_scope import ModelCallScope
 from zeekagent.runtime.planning import planning_tools, replace_tool_middleware
 from zeekagent.runtime.policy import ModelDispatchGate, ModelTargetPolicy, SteeringBoundary
 from zeekagent.runtime.repair import RepairRunner
+from zeekagent.runtime.summary_runner import SummaryRunner
 from zeekagent.runtime.verification_stage import VerificationStage
 
 StopReason = Literal["cancelled", "time_limit", "shutdown"]
@@ -301,7 +305,21 @@ class RunDriver:
                         control.scope,
                         AgentDispatchGate(agent_policy),
                         *file_middleware,
-                        ModelDispatchGate(self.runs, run.id, run.generation, self.capacity),
+                        *(
+                            [
+                                ContextToolMiddleware(
+                                    ArtifactService(self.runs.database, self.settings),
+                                    run,
+                                    observer,
+                                    configuration.context_epoch,
+                                    ContextSettings.model_validate(
+                                        configuration.context
+                                    ).tool_preview_chars,
+                                )
+                            ]
+                            if configuration.file_tool_version >= 16
+                            else []
+                        ),
                         *(
                             [
                                 MemoryContextMiddleware(
@@ -316,6 +334,19 @@ class RunDriver:
                             else []
                         ),
                     ]
+                    if configuration.file_tool_version >= 16:
+                        middleware.append(
+                            ContextCompressionMiddleware(
+                                ArtifactService(self.runs.database, self.settings),
+                                run,
+                                configuration,
+                                observer,
+                                SummaryRunner(self, run, configuration, observer, control.scope),
+                            )
+                        )
+                    middleware.append(
+                        ModelDispatchGate(self.runs, run.id, run.generation, self.capacity)
+                    )
                     if pipeline_enabled and configuration.file_tool_version >= 14 and delegation:
                         verification_stage = VerificationStage(
                             delegation,

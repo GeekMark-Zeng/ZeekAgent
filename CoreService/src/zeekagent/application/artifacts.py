@@ -298,6 +298,16 @@ class ArtifactService:
                             | (
                                 (
                                     artifacts.c.snapshot_json["origin"]["kind"].as_string()
+                                    == "context"
+                                )
+                                & (
+                                    artifacts.c.snapshot_json["origin"]["run_id"].as_string()
+                                    == run_id
+                                )
+                            )
+                            | (
+                                (
+                                    artifacts.c.snapshot_json["origin"]["kind"].as_string()
                                     == "process"
                                 )
                                 & (

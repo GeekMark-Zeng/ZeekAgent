@@ -1,0 +1,52 @@
+ContextSettings:
+  additionalProperties: false
+  properties:
+    automatic_compression:
+      default: true
+      title: Automatic Compression
+      type: boolean
+    trigger_fraction:
+      default: 0.85
+      exclusiveMaximum: 1
+      exclusiveMinimum: 0
+      title: Trigger Fraction
+      type: number
+    recent_turns:
+      default: 20
+      minimum: 1
+      title: Recent Turns
+      type: integer
+    fact_boundary_turns:
+      default: 50
+      minimum: 1
+      title: Fact Boundary Turns
+      type: integer
+    summary_model_ref:
+      anyOf:
+      - minLength: 1
+        type: string
+      - type: 'null'
+      default: null
+      title: Summary Model Ref
+    summary_max_output_tokens:
+      default: 2048
+      minimum: 1
+      title: Summary Max Output Tokens
+      type: integer
+    summary_chunk_tokens:
+      default: 8192
+      minimum: 1
+      title: Summary Chunk Tokens
+      type: integer
+    tool_preview_chars:
+      default: 2000
+      minimum: 1
+      title: Tool Preview Chars
+      type: integer
+    preview_ttl_seconds:
+      default: 1800
+      minimum: 1
+      title: Preview Ttl Seconds
+      type: integer
+  title: ContextSettings
+  type: object

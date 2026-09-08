@@ -20,6 +20,7 @@ from zeekagent.persistence.history_queries import message_view
 from zeekagent.persistence.operation_tables import retention_pins
 from zeekagent.persistence.transactions import Database, MutationResult, Transaction
 from zeekagent.runtime.context import ContextAssembler
+from zeekagent.runtime.context_order import order_context_messages
 
 
 class ContextPinService:
@@ -92,6 +93,7 @@ class ContextPinService:
                 requested_message_ids=[],
                 estimated_tokens=0,
             )
+        records = order_context_messages(records)
         prepared = await ContextAssembler(
             self.database, image_loader=self.artifacts.image_input
         ).project(records, profile)

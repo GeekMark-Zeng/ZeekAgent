@@ -12,6 +12,7 @@ from zeekagent.configuration.files import document_digest, load_document
 from zeekagent.configuration.model_selection import ModelResolver
 from zeekagent.configuration.tool_permissions import tool_permissions
 from zeekagent.domain.agents import AgentBinding
+from zeekagent.domain.context_compression import ContextSettings
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.exports import ExportSettings
 from zeekagent.domain.forks import ForkSettings
@@ -139,6 +140,13 @@ class RunConfigurationResolver:
                     workspace.settings.get("pipeline", {}),
                 )
             )
+            context = ContextSettings.model_validate(
+                overlay(
+                    self.settings.context,
+                    user.settings.get("context", {}),
+                    workspace.settings.get("context", {}),
+                )
+            )
         except ValidationError:
             raise ServiceError(
                 ErrorCode.INVALID_REQUEST, "The effective run settings are invalid.", 422
@@ -233,6 +241,30 @@ class RunConfigurationResolver:
                     item.model_ref != candidate.model_ref for item in intent_fallbacks
                 ):
                     intent_fallbacks.append(candidate)
+        summary_binding: ModelBinding | None = None
+        summary_fallbacks: list[ModelBinding] = []
+        if context.summary_model_ref:
+            summary_binding = self.models.resolve_documents(
+                user,
+                workspace,
+                workspace_id=session.workspace_id,
+                turn_model=context.summary_model_ref,
+                turn_model_present=True,
+                session_model=None,
+            )
+            for reference in summary_binding.provider.fallback_model_refs:
+                candidate = self.models.resolve_documents(
+                    user,
+                    workspace,
+                    workspace_id=session.workspace_id,
+                    turn_model=reference,
+                    turn_model_present=True,
+                    session_model=None,
+                )
+                if candidate.model_ref != summary_binding.model_ref and all(
+                    item.model_ref != candidate.model_ref for item in summary_fallbacks
+                ):
+                    summary_fallbacks.append(candidate)
         return RunConfiguration(
             mode=request.mode or session.mode,
             model_ref=binding.model_ref,
@@ -241,6 +273,9 @@ class RunConfigurationResolver:
             subagent_bindings=children,
             forced_agent_ids=forced,
             pipeline=pipeline.model_dump(mode="json"),
+            context=context.model_dump(mode="json"),
+            summary_binding=summary_binding,
+            summary_fallback_bindings=summary_fallbacks,
             intent_binding=intent_binding,
             intent_fallback_bindings=intent_fallbacks,
             fallback_bindings=fallback_bindings,
@@ -253,6 +288,6 @@ class RunConfigurationResolver:
             sandbox=self.settings.sandbox.model_dump(mode="json"),
             memory=memory.model_dump(mode="json"),
             tool_permissions=permissions.model_dump(mode="json"),
-            file_tool_version=15,
+            file_tool_version=16,
             source_digests={"user": document_digest(user), "workspace": document_digest(workspace)},
         )

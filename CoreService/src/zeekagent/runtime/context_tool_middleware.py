@@ -1,0 +1,125 @@
+"""Bound tool text before provider dispatch and persist the native projected state."""
+
+from collections.abc import Awaitable, Callable
+from typing import Any
+
+from langchain.agents.middleware import AgentMiddleware, AgentState, ModelRequest, ModelResponse
+from langchain_core.messages import AnyMessage, ToolMessage
+from sqlalchemy import select
+
+from zeekagent.application.artifacts import ArtifactService
+from zeekagent.application.context_artifacts import publish_context_artifact
+from zeekagent.domain.models import Diagnostic
+from zeekagent.domain.resources import Message
+from zeekagent.domain.runs import Run
+from zeekagent.domain.serialization import canonical_json, content_digest
+from zeekagent.persistence.conversation_tables import session_messages
+from zeekagent.persistence.history_queries import message_view
+from zeekagent.runtime.model_observer import ModelObserver
+from zeekagent.runtime.tool_previews import project_tool_previews
+
+
+class ContextToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
+    def __init__(
+        self,
+        artifacts: ArtifactService,
+        run: Run,
+        observer: ModelObserver,
+        context_epoch: int,
+        max_chars: int,
+    ) -> None:
+        self.artifacts, self.run, self.observer = artifacts, run, observer
+        self.context_epoch, self.max_chars = context_epoch, max_chars
+
+    async def awrap_model_call(
+        self,
+        request: ModelRequest[Any],
+        handler: Callable[[ModelRequest[Any]], Awaitable[ModelResponse[Any]]],
+    ) -> ModelResponse[Any]:
+        async with self.artifacts.database.engine.connect() as connection:
+            pinned = set(
+                await connection.scalars(
+                    select(session_messages.c.message_id).where(
+                        session_messages.c.session_id == self.run.session_id,
+                        session_messages.c.context_epoch == self.context_epoch,
+                        session_messages.c.pinned.is_(True),
+                    )
+                )
+            )
+            originals = {
+                item.id: item
+                for row in await connection.scalars(
+                    message_view(self.run.session_id).where(
+                        session_messages.c.context_epoch == self.context_epoch,
+                        session_messages.c.message_id.in_(pinned),
+                    )
+                )
+                if (item := Message.model_validate(row)).role == "tool"
+            }
+
+        async def publish(message: ToolMessage) -> str:
+            assert isinstance(message.content, str)
+            artifact = await publish_context_artifact(
+                self.artifacts,
+                self.run,
+                self.observer.invocation_id,
+                content_digest({"message_id": message.id, "content": message.content}),
+                message.content.encode("utf-8"),
+                "tool_output",
+            )
+            return artifact.id
+
+        projected: list[AnyMessage] = []
+        previews = []
+        for message in request.messages:
+            identifier = self.observer.source_aliases.get(message.id or "", message.id)
+            if identifier in pinned:
+                original = originals.get(identifier or "")
+                if isinstance(message, ToolMessage) and original is not None:
+                    block = next(
+                        (
+                            item
+                            for item in original.content_blocks
+                            if item.tool_call_id == message.tool_call_id
+                        ),
+                        None,
+                    )
+                    if block is not None:
+                        message = message.model_copy(
+                            update={
+                                "content": block.text
+                                if block.text is not None
+                                else canonical_json(block.data),
+                                "additional_kwargs": {
+                                    key: value
+                                    for key, value in message.additional_kwargs.items()
+                                    if key != "zeek_tool_preview"
+                                },
+                            }
+                        )
+                projected.append(message)
+                continue
+            values, details = await project_tool_previews(
+                [message], max_chars=self.max_chars, publish=publish
+            )
+            projected.extend(values)
+            previews.extend(details)
+        self.observer.context_diagnostics = [
+            item for item in self.observer.context_diagnostics if item.code != "tool_output_preview"
+        ]
+        self.observer.context_diagnostics.extend(
+            Diagnostic(
+                code="tool_output_preview",
+                severity="info",
+                message="The model receives a bounded preview; the complete tool output "
+                "remains in an immutable artifact.",
+                details={
+                    "message_id": item.message_id,
+                    "artifact_id": item.artifact_id,
+                    "original_chars": item.original_chars,
+                    "retained_chars": item.retained_chars,
+                },
+            )
+            for item in previews
+        )
+        return await handler(request.override(messages=projected))

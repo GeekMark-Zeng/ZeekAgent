@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ZeekAgent CoreService API
-  version: 1.0.0-rc.19
+  version: 1.0.0-rc.20
   description: Design contract for the local single-user ZeekAgent core service. The
     running service exports its implemented subset separately at /openapi.json. Client
     authentication is not used; loopback, Host and browser Origin restrictions still
@@ -843,6 +843,8 @@ components:
       $ref: ./schemas/jobs.yaml#/JobResume
     ExportSettings:
       $ref: ./schemas/runtime-1.yaml#/ExportSettings
+    ContextSettings:
+      $ref: ./schemas/context-policy.yaml#/ContextSettings
     ContextSource:
       $ref: ./schemas/configuration-2.yaml#/ContextSource
     WorkingCopySettings:

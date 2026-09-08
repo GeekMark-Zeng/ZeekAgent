@@ -12,8 +12,10 @@ from langgraph.errors import GraphInterrupt
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select
 
+from zeekagent.application.artifacts import ArtifactService
 from zeekagent.application.file_mutations import FileMutationCall
 from zeekagent.configuration.agent_mentions import select_specialist
+from zeekagent.domain.context_compression import ContextSettings
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.execution import Invocation
 from zeekagent.domain.models import Limits, StrictModel
@@ -26,6 +28,8 @@ from zeekagent.integrations.models import model_retry_middleware
 from zeekagent.persistence.execution_repository import execution_event
 from zeekagent.persistence.execution_tables import attempts
 from zeekagent.runtime.agent_policy import AgentDispatchGate, AgentPolicy
+from zeekagent.runtime.context_compression_middleware import ContextCompressionMiddleware
+from zeekagent.runtime.context_tool_middleware import ContextToolMiddleware
 from zeekagent.runtime.continuation import restore_tool_owners
 from zeekagent.runtime.delegation_images import image_blocks
 from zeekagent.runtime.delegation_results import (
@@ -44,6 +48,7 @@ from zeekagent.runtime.model_scope import ModelCallScope
 from zeekagent.runtime.policy import ModelDispatchGate, SteeringBoundary
 from zeekagent.runtime.structured_messages import record_structured_messages
 from zeekagent.runtime.structured_output import StructuredOutputFormat
+from zeekagent.runtime.summary_runner import SummaryRunner
 
 if TYPE_CHECKING:
     from zeekagent.runtime.driver import RunDriver
@@ -310,8 +315,20 @@ class Delegation:
                     self.scope,
                     AgentDispatchGate(policy),
                     tools,
-                    ModelDispatchGate(
-                        self.driver.runs, run.id, run.generation, self.driver.capacity
+                    *(
+                        [
+                            ContextToolMiddleware(
+                                ArtifactService(self.driver.runs.database, self.parent.settings),
+                                run,
+                                observer,
+                                configuration.context_epoch,
+                                ContextSettings.model_validate(
+                                    configuration.context
+                                ).tool_preview_chars,
+                            )
+                        ]
+                        if configuration.file_tool_version >= 16
+                        else []
                     ),
                 ]
                 if self.driver.memories is not None:
@@ -326,6 +343,21 @@ class Delegation:
                     )
                 if self.response_schema is not None:
                     middleware.append(StructuredOutputFormat(self.response_schema))
+                if configuration.file_tool_version >= 16:
+                    middleware.append(
+                        ContextCompressionMiddleware(
+                            ArtifactService(self.driver.runs.database, self.parent.settings),
+                            run,
+                            configuration,
+                            observer,
+                            SummaryRunner(self.driver, run, configuration, observer, self.scope),
+                        )
+                    )
+                middleware.append(
+                    ModelDispatchGate(
+                        self.driver.runs, run.id, run.generation, self.driver.capacity
+                    )
+                )
                 graph = create_agent(
                     model,
                     tools=[],

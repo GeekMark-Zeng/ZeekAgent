@@ -88,6 +88,7 @@ class ModelObserver(AsyncCallbackHandler):
         self.source_ids = source_ids
         self.input_limits = input_limits or {}
         self.message_sources: list[ContextSource] = []
+        self.input_source_groups: dict[str, list[ContextSource]] = {}
         self.source_aliases: dict[str, str] = {}
         self.context_diagnostics: list[Diagnostic] = []
         self.checkpoint_sources: list[CheckpointRef] = []
@@ -133,6 +134,21 @@ class ModelObserver(AsyncCallbackHandler):
             if message.id is not None
         }
         message_sources = [source for source in self.message_sources if source.id in native_ids]
+        grouped = {(source.id, source.version, source.digest): source for source in message_sources}
+        for identifier in dict.fromkeys(
+            self.source_aliases.get(message.id, message.id)
+            for group in messages
+            for message in group
+            if message.id is not None
+        ):
+            if identifier is not None:
+                grouped.update(
+                    {
+                        (source.id, source.version, source.digest): source
+                        for source in self.input_source_groups.get(identifier, [])
+                    }
+                )
+        message_sources = list(grouped.values())
         await self.contexts.capture(
             attempt.id,
             model_ref=(kwargs.get("metadata") or {}).get("zeek_model_ref"),

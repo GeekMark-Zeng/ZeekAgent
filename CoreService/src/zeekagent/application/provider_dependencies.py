@@ -75,6 +75,8 @@ async def check_provider_dependencies(
                 *configuration.get("fallback_bindings", []),
                 configuration.get("intent_binding"),
                 *configuration.get("intent_fallback_bindings", []),
+                configuration.get("summary_binding"),
+                *configuration.get("summary_fallback_bindings", []),
             ]
             for child in configuration.get("subagent_bindings", []):
                 bindings.extend([child.get("model"), *child.get("fallbacks", [])])

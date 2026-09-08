@@ -71,6 +71,9 @@ class ContextService:
                     selected_agent = child.agent
                     bindings = [child.model, *child.fallbacks]
                     break
+            bindings.extend(
+                [configuration.summary_binding, *configuration.summary_fallback_bindings]
+            )
             profile = next(
                 (
                     item.profile

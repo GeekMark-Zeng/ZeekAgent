@@ -167,6 +167,7 @@
 | [MemorySearch](#memorysearch) | configuration |
 | [MemorySearchResult](#memorysearchresult) | configuration |
 | [ContextSource](#contextsource) | context |
+| [ContextSettings](#contextsettings) | context |
 | [Context](#context) | configuration |
 | [ContextPins](#contextpins) | configuration |
 | [ContextPinsUpdate](#contextpinsupdate) | configuration |
@@ -4233,3 +4234,8 @@ Checkpoint 新增必需的 source_run_id 与 generation。Context 新增默认�
 Context 新增 kind，值为 observed 或 projection，默认 observed。读取接口只返回实际调用的 observed；clear 返回明确标记的空 projection，不含伪造的模型 attempt。ContextClearResult 的 source_context_id 标明原实际记录。
 
 ContextPins 除 version、message_ids、estimated_tokens 外，返回 context_epoch、requested_message_ids、message_sources 和 excluded_message_ids。固定工具组时保留整组，估算对应展开后的实际集合。分叉截断的旧固定组可以明确排除；新 PUT 请求中的不可用消息仍返回冲突。ContextPinsUpdate 的 message_ids 保持唯一，单次最多 10000 项。
+
+
+### ContextSettings
+
+自动摘要策略配置，字段、默认值和运行生效边界见[自动摘要与工具输出预览](../implementation/context-compression.md#配置)。ServiceSettings、SettingsPatch、WorkspaceConfigurationPatch 可表达 context 配置；配置管理 HTTP 的实施状态继续以任务清单为准。

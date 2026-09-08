@@ -21,6 +21,7 @@ from zeekagent.persistence import run_tables
 from zeekagent.persistence.history_queries import message_view
 from zeekagent.persistence.run_repository import run_record, run_row
 from zeekagent.persistence.transactions import Database
+from zeekagent.runtime.context_order import order_context_messages
 
 ImageLoader = Callable[[str, Literal["auto", "low", "high"]], Awaitable[dict[str, Any]]]
 
@@ -106,6 +107,17 @@ class ContextAssembler:
 
     async def project(self, records: list[Message], profile: ModelProfile) -> PreparedContext:
         context = PreparedContext()
+        ordered = order_context_messages(records)
+        if [message.id for message in ordered] != [message.id for message in records]:
+            context.diagnostics.append(
+                Diagnostic(
+                    code="logical_conversation_order",
+                    severity="info",
+                    message="Queued turns follow prior-turn outputs; user interventions "
+                    "remain outside complete tool groups.",
+                )
+            )
+        records = ordered
         index = 0
         has_user = False
         while index < len(records):
@@ -314,6 +326,11 @@ class ContextAssembler:
         results: list[BaseMessage] = []
         seen = set()
         for message in group[1:]:
+            if (message.turn_id, message.invocation_id) != (
+                group[0].turn_id,
+                group[0].invocation_id,
+            ):
+                return None
             if message.status != "completed":
                 return None
             for block in message.content_blocks:
