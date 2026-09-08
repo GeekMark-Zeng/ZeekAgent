@@ -2,7 +2,7 @@
 
 from typing import Annotated, ClassVar, Literal
 
-from pydantic import Field, StrictBool
+from pydantic import Field, JsonValue, StrictBool
 
 from zeekagent.domain.agents import AgentBinding
 from zeekagent.domain.configuration import ResourceSource, WriteScope
@@ -95,3 +95,19 @@ class WorkflowDependencies(StrictModel):
     agent_mcp: dict[str, list[McpToolBinding]] = Field(default_factory=dict)
     subgraphs: dict[str, WorkflowVersion] = Field(default_factory=dict)
     digests: dict[str, Digest] = Field(default_factory=dict)
+
+
+class WorkflowRunCreate(StrictModel):
+    version_id: NonemptyString
+    session_id: NonemptyString
+    input: dict[str, JsonValue]
+    debug: StrictBool = False
+    busy_action: Literal["reject", "queue"] = "queue"
+
+
+class WorkflowRunBinding(StrictModel):
+    workflow_id: NonemptyString
+    version_id: NonemptyString
+    compiled_graph_digest: Digest
+    input: dict[str, JsonValue]
+    debug: StrictBool = False

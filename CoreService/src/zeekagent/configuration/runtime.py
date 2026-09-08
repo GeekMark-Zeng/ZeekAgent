@@ -91,7 +91,14 @@ class RunConfigurationResolver:
         self.mcp_catalog = McpCatalog(database, settings)
         self.bind_agent = bind_agent
 
-    async def prepare(self, session: Session, request: TurnCreate) -> RunConfiguration:
+    async def prepare(
+        self,
+        session: Session,
+        request: TurnCreate,
+        *,
+        require_model: bool = True,
+        conversation: bool = True,
+    ) -> RunConfiguration:
         user, workspace = await self.models.documents(session.workspace_id)
         mode = request.mode or session.mode
         agent = (
@@ -99,18 +106,23 @@ class RunConfigurationResolver:
             if self.bind_agent
             else await select_main(self.agent_catalog, mode, session.workspace_id)
         )
-        binding = self.models.resolve_documents(
-            user,
-            workspace,
-            workspace_id=session.workspace_id,
-            turn_model=request.model_ref,
-            turn_model_present="model_ref" in request.model_fields_set,
-            session_model=session.model_ref,
-            agent_model=agent.definition.model_ref,
-        )
+        binding: ModelBinding | None = None
+        try:
+            binding = self.models.resolve_documents(
+                user,
+                workspace,
+                workspace_id=session.workspace_id,
+                turn_model=request.model_ref,
+                turn_model_present="model_ref" in request.model_fields_set,
+                session_model=session.model_ref,
+                agent_model=agent.definition.model_ref,
+            )
+        except ServiceError as error:
+            if require_model or error.details.get("configuration_required") != "model_ref":
+                raise
         fallback_bindings = []
-        seen = {(binding.provider_resource_id, binding.profile.name)}
-        for reference in binding.provider.fallback_model_refs:
+        seen = {(binding.provider_resource_id, binding.profile.name)} if binding else set()
+        for reference in binding.provider.fallback_model_refs if binding else []:
             candidate = self.models.resolve_documents(
                 user,
                 workspace,
@@ -175,7 +187,7 @@ class RunConfigurationResolver:
         )
         children: list[SubagentBinding] = []
         candidates = await self.agent_catalog.available(session.workspace_id)
-        for reference in agent.definition.sub_agents:
+        for reference in agent.definition.sub_agents if conversation else []:
             child = resolve_reference(candidates, reference)
             if child is None or not child.enabled or child.definition.type != "sub":
                 continue
@@ -199,6 +211,8 @@ class RunConfigurationResolver:
                 else binding
             )
             child_fallbacks: list[ModelBinding] = []
+            if model is None:
+                continue
             for model_ref in model.provider.fallback_model_refs:
                 candidate = self.models.resolve_documents(
                     user,
@@ -221,7 +235,7 @@ class RunConfigurationResolver:
             for item in candidates
             for name in (item.id, item.definition.name, item.source.qualified_name)
         }
-        forced = requested_delegates(request.input, children, known)
+        forced = requested_delegates(request.input, children, known) if conversation else []
         if forced and any(
             limit.allowed_tools is not None and "delegate_task" not in limit.allowed_tools
             for limit in permissions.limits("frozen")
@@ -231,7 +245,7 @@ class RunConfigurationResolver:
             )
         intent_binding: ModelBinding | None = None
         intent_fallbacks: list[ModelBinding] = []
-        if pipeline.enabled and pipeline.intent != "off":
+        if conversation and pipeline.enabled and pipeline.intent != "off":
             intent_binding = (
                 self.models.resolve_documents(
                     user,
@@ -244,7 +258,7 @@ class RunConfigurationResolver:
                 if pipeline.intent_model_ref
                 else binding
             )
-            for reference in intent_binding.provider.fallback_model_refs:
+            for reference in intent_binding.provider.fallback_model_refs if intent_binding else []:
                 candidate = self.models.resolve_documents(
                     user,
                     workspace,
@@ -253,8 +267,10 @@ class RunConfigurationResolver:
                     turn_model_present=True,
                     session_model=None,
                 )
-                if candidate.model_ref != intent_binding.model_ref and all(
-                    item.model_ref != candidate.model_ref for item in intent_fallbacks
+                if (
+                    intent_binding is not None
+                    and candidate.model_ref != intent_binding.model_ref
+                    and all(item.model_ref != candidate.model_ref for item in intent_fallbacks)
                 ):
                     intent_fallbacks.append(candidate)
         summary_binding: ModelBinding | None = None
@@ -296,7 +312,9 @@ class RunConfigurationResolver:
                 if memory.extraction_model_ref
                 else binding
             )
-            for reference in extraction_binding.provider.fallback_model_refs:
+            for reference in (
+                extraction_binding.provider.fallback_model_refs if extraction_binding else []
+            ):
                 candidate = self.models.resolve_documents(
                     user,
                     workspace,
@@ -305,13 +323,15 @@ class RunConfigurationResolver:
                     turn_model_present=True,
                     session_model=None,
                 )
-                if candidate.model_ref != extraction_binding.model_ref and all(
-                    item.model_ref != candidate.model_ref for item in extraction_fallbacks
+                if (
+                    extraction_binding is not None
+                    and candidate.model_ref != extraction_binding.model_ref
+                    and all(item.model_ref != candidate.model_ref for item in extraction_fallbacks)
                 ):
                     extraction_fallbacks.append(candidate)
         return RunConfiguration(
             mode=request.mode or session.mode,
-            model_ref=binding.model_ref,
+            model_ref=binding.model_ref if binding else None,
             model_binding=binding,
             agent_binding=agent,
             subagent_bindings=children,
@@ -338,7 +358,8 @@ class RunConfigurationResolver:
                 skill.model_dump(mode="json")
                 for skill in await self.skill_catalog.available(session.workspace_id)
             ]
-            if any(item.definition.skills for item in [agent, *(child.agent for child in children)])
+            if not conversation
+            or any(item.definition.skills for item in [agent, *(child.agent for child in children)])
             else [],
             mcp_tools=await freeze_tools(self.mcp_catalog, session.workspace_id),
             file_tool_version=18,

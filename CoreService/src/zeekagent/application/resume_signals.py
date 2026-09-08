@@ -6,6 +6,7 @@ from langgraph.types import Interrupt
 from pydantic import JsonValue
 from sqlalchemy import select
 
+from zeekagent.application import workflow_questions
 from zeekagent.application.approvals import get_approval
 from zeekagent.application.mcp_elicitation import (
     answer as mcp_answer,
@@ -46,7 +47,8 @@ async def resolved_signals(
                 values[item.id] = {"approval_id": approval.id, "status": approval.status}
                 continue
             is_mcp = item.value.get("type") == "mcp_elicitation"
-            if item.value.get("kind") != "question" and not is_mcp:
+            is_workflow = item.value.get("type") in workflow_questions.KINDS
+            if item.value.get("kind") != "question" and not is_mcp and not is_workflow:
                 raise ServiceError(
                     ErrorCode.DEPENDENCY_CONFLICT, "This interrupt has no managed resolution.", 409
                 )
@@ -58,6 +60,8 @@ async def resolved_signals(
                             == (
                                 mcp_question_id(run.id, run.generation, item.id)
                                 if is_mcp
+                                else workflow_questions.question_id(run.id, run.generation, item.id)
+                                if is_workflow
                                 else item.value.get("question_id")
                             ),
                             run_questions.c.run_id == run.id,
@@ -87,6 +91,8 @@ async def resolved_signals(
             values[item.id] = (
                 mcp_answer(question["input_schema"], answer.input)
                 if is_mcp
+                else workflow_questions.answer(question["input_schema"], answer.input)
+                if is_workflow
                 else "\n".join(
                     block.text for block in answer.input.content_blocks if block.type == "text"
                 )

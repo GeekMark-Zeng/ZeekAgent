@@ -211,7 +211,7 @@ class RunContinuationService:
         if (
             invocation.run_id != run.id
             or invocation.generation != run.generation
-            or invocation.kind != "main_agent"
+            or invocation.kind != ("workflow" if run.workflow_version_id else "main_agent")
         ):
             raise ServiceError(
                 ErrorCode.DEPENDENCY_CONFLICT,

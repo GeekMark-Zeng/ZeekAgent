@@ -14,13 +14,16 @@ from zeekagent.api.dependencies import (
     ResourceVersion,
     mutation_response,
 )
+from zeekagent.application.workflow_runs import WorkflowRunService
 from zeekagent.application.workflow_versions import WorkflowVersionService
 from zeekagent.application.workflows import WorkflowService
+from zeekagent.domain.runs import RunAccepted
 from zeekagent.domain.workflow_resources import (
     Workflow,
     WorkflowCreate,
     WorkflowPage,
     WorkflowPatch,
+    WorkflowRunCreate,
     WorkflowValidation,
     WorkflowValidationResult,
     WorkflowVersion,
@@ -139,3 +142,21 @@ async def create_version(
     key: IdempotencyKey,
 ) -> JSONResponse:
     return mutation_response(await service.create(workflow_id, body, version, key))
+
+
+@router.post(
+    "/workflows/{workflow_id}/runs",
+    operation_id="runWorkflow",
+    status_code=202,
+    response_model=RunAccepted,
+    openapi_extra=IDEMPOTENT,
+)
+async def run_workflow(
+    workflow_id: str, body: WorkflowRunCreate, request: Request, key: IdempotencyKey
+) -> JSONResponse:
+    service: WorkflowRunService = request.app.state.workflow_runs
+    result = await service.create(workflow_id, body, key)
+    dispatcher = getattr(request.app.state, "dispatcher", None)
+    if dispatcher is not None:
+        dispatcher.notify()
+    return mutation_response(result)

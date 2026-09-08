@@ -73,6 +73,7 @@ from zeekagent.application.share_previews import SharePreviewService
 from zeekagent.application.shares import SharePublisher
 from zeekagent.application.skills import SkillService
 from zeekagent.application.workflow_conversion import WorkflowConversionService
+from zeekagent.application.workflow_runs import WorkflowRunService
 from zeekagent.application.workflow_versions import WorkflowVersionService
 from zeekagent.application.workflows import WorkflowService
 from zeekagent.application.working_copies import WorkingCopyService
@@ -213,6 +214,9 @@ def create_app(
                 if start_executor
                 else None,
             )
+            app.state.workflow_runs = WorkflowRunService(
+                app.state.runs, app.state.workflow_versions
+            )
             app.state.events = EventLog(connections.business, batch_size=settings.events.batch_size)
             app.state.memory_extraction = MemoryExtractionService(
                 app.state.jobs,
@@ -336,6 +340,7 @@ def create_app(
                     processes=app.state.processes,
                     web_transport=web_transport,
                     mcp_connections=app.state.mcp_connections,
+                    workflow_versions=app.state.workflow_versions,
                     factory_builder=lambda authorize: ModelFactory(
                         app.state.credentials, authorize, transport=model_transport
                     ),

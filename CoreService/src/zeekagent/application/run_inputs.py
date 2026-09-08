@@ -8,6 +8,7 @@ from sqlalchemy import insert, select, update
 
 from zeekagent.application.history import HistoryService
 from zeekagent.application.mcp_elicitation import answer as mcp_answer
+from zeekagent.application.workflow_questions import answer as workflow_answer
 from zeekagent.builtin.agents import definitions
 from zeekagent.configuration.agent_mentions import requested_delegates
 from zeekagent.domain.errors import ErrorCode, ServiceError
@@ -136,6 +137,8 @@ class RunInputService:
                     )
                 if question["reason"] == "mcp_elicitation":
                     mcp_answer(question["input_schema"], request.input)
+                if question["reason"] == "workflow":
+                    workflow_answer(question["input_schema"], request.input)
             await transaction.connection.execute(
                 insert(tables.run_inputs).values(
                     id=item.id,

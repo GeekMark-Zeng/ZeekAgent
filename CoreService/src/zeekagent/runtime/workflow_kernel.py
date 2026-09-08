@@ -78,6 +78,10 @@ def compile_workflow(
     outcomes = {name: "outcome_" + str(index) for index, name in enumerate(names)}
     counters = {loop.id: "counter_" + str(index) for index, loop in enumerate(document.loops)}
     annotations: dict[str, Any] = {
+        "run_id": str,
+        "invocation_id": str,
+        "generation": int,
+        "config_digest": str,
         "workflow_input": dict[str, Any],
         "workflow_output": dict[str, Any],
         "workflow_records": Annotated[dict[str, Any], merge_disjoint],

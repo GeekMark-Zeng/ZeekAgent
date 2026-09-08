@@ -1,6 +1,7 @@
 """Accept and claim persistent runs independently of HTTP client lifetimes."""
 
 from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
 from time import monotonic_ns
 from typing import Literal
 
@@ -40,6 +41,15 @@ from zeekagent.persistence.transactions import Database, MutationResult, Transac
 
 GRAPH_VERSION = "zeek-main-v1"
 RunPreparer = Callable[[Session, TurnCreate], Awaitable[RunConfiguration]]
+
+
+@dataclass(frozen=True)
+class RunAdmission:
+    path: str
+    semantics: dict[str, JsonValue]
+    prepare: RunPreparer
+    workflow_version_id: str
+    graph_version: str
 
 
 class RunService:
@@ -175,16 +185,24 @@ class RunService:
             )
             return updated
 
-    async def create_turn(self, session_id: str, request: TurnCreate, key: str) -> MutationResult:
+    async def create_turn(
+        self,
+        session_id: str,
+        request: TurnCreate,
+        key: str,
+        *,
+        admission: RunAdmission | None = None,
+    ) -> MutationResult:
         prepared: RunConfiguration | None = None
         prepared_version: int | None = None
+        preparer = admission.prepare if admission else self.prepare_configuration
 
         async def prepare() -> None:
             nonlocal prepared, prepared_version
-            if self.prepare_configuration is not None:
+            if preparer is not None:
                 session = await ResourceService(self.database).get_session(session_id)
                 prepared_version = session.version
-                prepared = await self.prepare_configuration(session, request)
+                prepared = await preparer(session, request)
 
         async def create(transaction: Transaction) -> MutationResult:
             session = (
@@ -254,7 +272,8 @@ class RunService:
                 status="queued",
                 thread_id=new_id("thread"),
                 config_digest=digest,
-                graph_version=GRAPH_VERSION,
+                graph_version=admission.graph_version if admission else GRAPH_VERSION,
+                workflow_version_id=admission.workflow_version_id if admission else None,
             )
             await transaction.connection.execute(
                 insert(tables.config_snapshots).values(
@@ -298,11 +317,13 @@ class RunService:
 
         return await self.database.mutate(
             "POST",
-            f"/api/v1/sessions/{session_id}/turns",
+            admission.path if admission else f"/api/v1/sessions/{session_id}/turns",
             key,
-            request.model_dump(mode="json", exclude_unset=True),
+            admission.semantics
+            if admission
+            else request.model_dump(mode="json", exclude_unset=True),
             create,
-            prepare=prepare if self.prepare_configuration is not None else None,
+            prepare=prepare if preparer is not None else None,
         )
 
     async def claim(self, worker_owner: str, excluded_run_ids: tuple[str, ...] = ()) -> Run | None:

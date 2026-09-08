@@ -6,6 +6,7 @@ from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.types import Interrupt
 from sqlalchemy import select, update
 
+from zeekagent.application import workflow_questions
 from zeekagent.application.execution import ExecutionJournal
 from zeekagent.application.history import HistoryService
 from zeekagent.application.mcp_elicitation import publish_questions
@@ -201,6 +202,18 @@ class ExecutionRecovery:
                     ),
                     recovery=True,
                 )
+                await workflow_questions.publish_questions(
+                    RunInputService(self.database),
+                    current,
+                    (
+                        item
+                        for _, channel, payload in saved.pending_writes or []
+                        if channel == "__interrupt__"
+                        for item in payload
+                        if isinstance(item, Interrupt)
+                    ),
+                    recovery=True,
+                )
             except (ServiceError, ValueError, TypeError, KeyError, RecursionError):
                 continue
             async with self.database.transaction() as transaction:
@@ -225,13 +238,18 @@ class ExecutionRecovery:
                             continue
                         kind = item.value.get("kind")
                         is_mcp = item.value.get("type") == "mcp_elicitation"
-                        if kind == "question" or is_mcp:
+                        is_workflow = item.value.get("type") in workflow_questions.KINDS
+                        if kind == "question" or is_mcp or is_workflow:
                             exists = await transaction.connection.scalar(
                                 select(run_tables.run_questions.c.id).where(
                                     run_tables.run_questions.c.id
                                     == (
                                         mcp_question_id(current.id, current.generation, item.id)
                                         if is_mcp
+                                        else workflow_questions.question_id(
+                                            current.id, current.generation, item.id
+                                        )
+                                        if is_workflow
                                         else item.value.get("question_id")
                                     ),
                                     run_tables.run_questions.c.run_id == current.id,

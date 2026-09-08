@@ -24,6 +24,7 @@ from zeekagent.application.processes import ProcessService
 from zeekagent.application.run_continuations import RunContinuationService
 from zeekagent.application.run_inputs import RunInputService
 from zeekagent.application.runs import RunService
+from zeekagent.application.workflow_versions import WorkflowVersionService
 from zeekagent.config import AppSettings
 from zeekagent.domain.context_compression import ContextSettings
 from zeekagent.domain.errors import ErrorCode, ServiceError
@@ -93,6 +94,7 @@ class RunDriver:
         processes: ProcessService | None = None,
         web_transport: httpx.AsyncBaseTransport | None = None,
         mcp_connections: McpConnectionService | None = None,
+        workflow_versions: WorkflowVersionService | None = None,
     ) -> None:
         self.runs = runs
         self.connections = connections
@@ -100,6 +102,7 @@ class RunDriver:
         self.credentials = credentials
         self.web_transport = web_transport
         self.mcp_connections = mcp_connections
+        self.workflow_versions = workflow_versions
         self.journal = ExecutionJournal(runs.database)
         self.inputs = RunInputService(runs.database)
         self.policy = ModelTargetPolicy(runs.database, settings)
@@ -509,7 +512,7 @@ class RunDriver:
         run = claimed
         try:
             configuration = await self.runs.configuration(run.id)
-            if configuration.model_binding is None:
+            if configuration.model_binding is None and configuration.workflow is None:
                 raise ServiceError(
                     ErrorCode.DEPENDENCY_UNAVAILABLE,
                     "This run has no resolved model configuration.",
@@ -530,7 +533,18 @@ class RunDriver:
                     return
                 boundary = await self.inputs.boundary(run.id, current.generation)
                 run = boundary.run
-                stopped = await self._iteration(run, configuration)
+                if configuration.workflow is not None:
+                    if self.workflow_versions is None:
+                        raise ServiceError(
+                            ErrorCode.DEPENDENCY_UNAVAILABLE,
+                            "The workflow runtime is unavailable.",
+                            503,
+                        )
+                    from zeekagent.runtime.workflow_driver import WorkflowIteration
+
+                    stopped = await WorkflowIteration(self).execute(run, configuration)
+                else:
+                    stopped = await self._iteration(run, configuration)
                 if stopped == "waiting_input" or stopped == "waiting_approval":
                     await self.runs.set_waiting(
                         run.id,
@@ -545,7 +559,7 @@ class RunDriver:
                     return
                 if (await self.runs.get(run.id)).status == "recovery_required":
                     return
-                if stopped == "time_limit":
+                if stopped in {"time_limit", "paused"}:
                     return
                 if stopped == "shutdown":
                     await self.runs.finish(
