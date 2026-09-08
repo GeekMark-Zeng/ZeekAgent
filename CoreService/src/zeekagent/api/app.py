@@ -39,6 +39,7 @@ from zeekagent.api.providers import router as providers_router
 from zeekagent.api.runs import router as runs_router
 from zeekagent.api.skills import router as skills_router
 from zeekagent.api.workflow_conversion import router as workflow_conversion_router
+from zeekagent.api.workflows import router as workflows_router
 from zeekagent.api.working_copies import router as working_copies_router
 from zeekagent.application.agents import AgentService
 from zeekagent.application.approvals import ApprovalService
@@ -72,6 +73,7 @@ from zeekagent.application.share_previews import SharePreviewService
 from zeekagent.application.shares import SharePublisher
 from zeekagent.application.skills import SkillService
 from zeekagent.application.workflow_conversion import WorkflowConversionService
+from zeekagent.application.workflows import WorkflowService
 from zeekagent.application.working_copies import WorkingCopyService
 from zeekagent.config import AppSettings
 from zeekagent.configuration.runtime import RunConfigurationResolver, apply_startup_limits
@@ -173,6 +175,14 @@ def create_app(
                 settings.max_document_depth,
                 settings.max_document_items,
             )
+            app.state.workflows = WorkflowService(
+                connections.business,
+                settings,
+                settings.max_request_bytes,
+                settings.max_document_depth,
+                settings.max_document_items,
+            )
+            await app.state.workflows.recover()
             capacity = asyncio.Semaphore(settings.limits.concurrent_model_requests)
             app.state.memories.semantic = SemanticMemoryIndex(
                 app.state.providers,
@@ -386,6 +396,7 @@ def create_app(
     app.include_router(exports_router)
     app.include_router(contexts_router)
     app.include_router(workflow_conversion_router)
+    app.include_router(workflows_router)
     app.include_router(working_copies_router)
     app.include_router(changesets_router)
     app.include_router(processes_router)
@@ -454,6 +465,10 @@ def create_app(
             *configuration_diagnostics,
             *getattr(getattr(app.state, "agents", None), "diagnostics", []),
             *getattr(getattr(app.state, "skills", None), "diagnostics", []),
+            *getattr(getattr(app.state, "workflows", None), "diagnostics", []),
+            *getattr(
+                getattr(getattr(app.state, "workflows", None), "catalog", None), "diagnostics", []
+            ),
             *getattr(getattr(app.state, "mcp_servers", None), "diagnostics", []),
             *getattr(
                 getattr(getattr(app.state, "mcp_servers", None), "catalog", None), "diagnostics", []
