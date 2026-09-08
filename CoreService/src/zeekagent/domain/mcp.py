@@ -4,11 +4,18 @@ import re
 from typing import Annotated, ClassVar, Literal, Self
 from urllib.parse import urlsplit
 
-from pydantic import Field, StrictBool, field_validator, model_validator
+from pydantic import Field, JsonValue, StrictBool, field_validator, model_validator
 
 from zeekagent.domain.configuration import ResourceSource, WriteScope
 from zeekagent.domain.models import Diagnostic, StrictModel
-from zeekagent.domain.resources import NonemptyString, Page, PatchModel, Resource
+from zeekagent.domain.operations import Digest, ExecutionContext
+from zeekagent.domain.resources import (
+    NonemptyString,
+    Page,
+    PatchModel,
+    Resource,
+    _nonnullable_schema,
+)
 
 ENV_REFERENCE = re.compile(r"\$(?:\{([A-Za-z_][A-Za-z0-9_]*)\}|([A-Za-z_][A-Za-z0-9_]*))")
 
@@ -41,10 +48,23 @@ class OAuthMcpAuth(StrictModel):
     type: Literal["oauth2"] = "oauth2"
     credential_ref: NonemptyString | None = None
     scopes: list[str] = Field(default_factory=list)
-    client_id: str | None = Field(default=None, exclude_if=lambda value: value is None)
-    authorization_url: str | None = Field(default=None, exclude_if=lambda value: value is None)
-    token_url: str | None = Field(default=None, exclude_if=lambda value: value is None)
-    pkce: StrictBool = True
+    client_id: str | None = Field(
+        default=None, exclude_if=lambda value: value is None, json_schema_extra=_nonnullable_schema
+    )
+    authorization_url: str | None = Field(
+        default=None, exclude_if=lambda value: value is None, json_schema_extra=_nonnullable_schema
+    )
+    token_url: str | None = Field(
+        default=None, exclude_if=lambda value: value is None, json_schema_extra=_nonnullable_schema
+    )
+    pkce: StrictBool = Field(default=True, json_schema_extra={"const": True})
+
+    @field_validator("client_id", "authorization_url", "token_url", mode="before")
+    @classmethod
+    def optional_strings_are_not_null(cls, value: object) -> object:
+        if value is None:
+            raise ValueError("Omit optional OAuth fields instead of setting them to null.")
+        return value
 
     @model_validator(mode="after")
     def require_pkce(self) -> Self:
@@ -64,9 +84,18 @@ class StdioConnectionConfig(StrictModel):
     command: NonemptyString
     args: list[str] = Field(default_factory=list)
     env: dict[str, str] = Field(default_factory=dict)
-    cwd: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    cwd: str | None = Field(
+        default=None, exclude_if=lambda value: value is None, json_schema_extra=_nonnullable_schema
+    )
     execution_mode: Literal["trusted_local", "isolated"]
     trusted_host: StrictBool = False
+
+    @field_validator("cwd", mode="before")
+    @classmethod
+    def cwd_is_not_null(cls, value: object) -> object:
+        if value is None:
+            raise ValueError("Omit cwd instead of setting it to null.")
+        return value
 
     @field_validator("env")
     @classmethod
@@ -158,3 +187,51 @@ class McpFileEntry(StrictModel):
 
 
 McpServerPage = Page[McpServer]
+
+
+class McpConnection(Resource):
+    server_id: NonemptyString
+    session_id: NonemptyString
+    execution_context: ExecutionContext
+    status: Literal["disconnected", "connecting", "ready", "idle", "failed", "closing"] = (
+        "disconnected"
+    )
+    protocol_version: str | None = None
+    last_error: Diagnostic | None = None
+    job_id: str | None = None
+
+
+class McpConnectionCreate(StrictModel):
+    session_id: NonemptyString
+    execution_context: ExecutionContext
+
+
+class McpTool(Resource):
+    server_id: NonemptyString
+    name: str
+    qualified_name: str
+    description: str = ""
+    input_schema: dict[str, JsonValue]
+    output_schema: dict[str, JsonValue] | None = None
+    enabled: StrictBool = False
+    catalog_digest: Digest
+    catalog_approved: StrictBool = False
+    annotations: dict[str, JsonValue] = Field(default_factory=dict)
+
+
+class McpToolPatch(StrictModel):
+    enabled: StrictBool
+    catalog_digest: Digest | None = Field(
+        default=None, exclude_if=lambda value: value is None, json_schema_extra=_nonnullable_schema
+    )
+
+    @field_validator("catalog_digest", mode="before")
+    @classmethod
+    def digest_is_not_null(cls, value: object) -> object:
+        if value is None:
+            raise ValueError("Omit catalog_digest instead of setting it to null.")
+        return value
+
+
+McpConnectionPage = Page[McpConnection]
+McpToolPage = Page[McpTool]

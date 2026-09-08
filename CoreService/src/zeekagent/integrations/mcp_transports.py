@@ -53,16 +53,15 @@ class McpRequestAuth(httpx2.Auth):
         self.definition, self.credentials = definition, credentials
         self.workspace_id, self.authorize = workspace_id, authorize
 
-    async def async_auth_flow(
-        self, request: httpx2.Request
-    ) -> AsyncGenerator[httpx2.Request, httpx2.Response]:
+    async def resolve_headers(self, url: str) -> dict[str, str]:
         await self.authorize()
-        if origin(str(request.url)) != origin(self.definition.url):
+        if origin(url) != origin(self.definition.url):
             raise ServiceError(
                 ErrorCode.PERMISSION_DENIED,
                 "The MCP request moved outside its approved origin.",
                 403,
             )
+        headers = {}
         for name, value in self.definition.headers.items():
             if name.lower() in {
                 "host",
@@ -83,7 +82,7 @@ class McpRequestAuth(httpx2.Auth):
                     "An MCP header reference contains invalid characters.",
                     503,
                 )
-            request.headers[name] = resolved
+            headers[name] = resolved
         if self.definition.auth.type == "bearer":
             secret = await self.credentials.resolve(
                 self.definition.auth.credential_ref,
@@ -94,7 +93,13 @@ class McpRequestAuth(httpx2.Auth):
                 raise ServiceError(
                     ErrorCode.CREDENTIAL_UNAVAILABLE, "The MCP bearer credential is invalid.", 503
                 )
-            request.headers["Authorization"] = "Bearer " + secret
+            headers["Authorization"] = "Bearer " + secret
+        return headers
+
+    async def async_auth_flow(
+        self, request: httpx2.Request
+    ) -> AsyncGenerator[httpx2.Request, httpx2.Response]:
+        request.headers.update(await self.resolve_headers(str(request.url)))
         yield request
 
 
@@ -133,6 +138,7 @@ async def native_client(
             503,
         )
     dynamic_auth = McpRequestAuth(definition, credentials, workspace_id, authorize)
+    await dynamic_auth.resolve_headers(definition.url)
 
     def factory(
         headers: dict[str, str] | None = None,

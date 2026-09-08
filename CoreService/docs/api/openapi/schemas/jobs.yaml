@@ -273,6 +273,7 @@ WorkflowConversionJobResult:
   additionalProperties: true
 JobResult:
   oneOf:
+  - $ref: ../openapi.yaml#/components/schemas/McpConnectionJobResult
   - $ref: ../openapi.yaml#/components/schemas/WorkspaceImportJobResult
   - $ref: ../openapi.yaml#/components/schemas/WorkspaceExportJobResult
   - $ref: ../openapi.yaml#/components/schemas/ForkJobResult
@@ -300,6 +301,7 @@ JobResult:
       git: ../openapi.yaml#/components/schemas/GitJobResult
       apply: ../openapi.yaml#/components/schemas/ApplyJobResult
       memory_extraction: ../openapi.yaml#/components/schemas/MemoryExtractionJobResult
+      mcp_connection: ../openapi.yaml#/components/schemas/McpConnectionJobResult
       index_rebuild: ../openapi.yaml#/components/schemas/IndexRebuildJobResult
       provider_test: ../openapi.yaml#/components/schemas/ProviderTestJobResult
       model_discovery: ../openapi.yaml#/components/schemas/ModelDiscoveryJobResult
@@ -314,6 +316,19 @@ JobResume:
       minimum: 1
   required:
   - expected_version
+  additionalProperties: false
+McpConnectionJobResult:
+  type: object
+  properties:
+    kind:
+      const: mcp_connection
+    connection_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    status:
+      type: string
+      enum: [ready, disconnected]
+      description: A reconciled historical startup can finish disconnected without repeating it.
+  required: [kind, connection_id, status]
   additionalProperties: false
 WorkingCopyJobResult:
   additionalProperties: false

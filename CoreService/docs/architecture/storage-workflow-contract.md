@@ -51,6 +51,8 @@ D35 技术选择已确认：Python 3.12、FastAPI/Uvicorn、Pydantic 2、SQLAlch
 
 实施细化（I09b）：不可变文件清单及内容共同复用 Artifact BlobStore，由 `zeek_snapshots` 保存清单引用，暂不重复写 `snapshots/<id>/manifest.json` 索引；大输出和图片同样通过 Artifact 引用。工作副本是可变执行目录，不能作为历史文件版本的唯一保存位置。
 
+实施细化（I19e）：MCP 服务器复用 `zeek_resource_catalog` 与不可变资源版本；`zeek_mcp_connections` 按服务器/会话唯一保存连接和启动 Job 引用，`zeek_mcp_tools` 保存目录摘要、版本与确认状态。启动使用既有 Job/Approval/Operation 协调，不持久化或假装恢复原生客户端句柄。
+
 `credentials/` 仅保存加密格式/轮换所需非秘密元数据，不放明文 API Key，不新增客户端配对 token。D33 已选 keyring 在系统钥匙环保存随机主密钥、cryptography 加密数据库凭据；密文和引用位于 zeek.db，主密钥不另存此目录。
 
 钥匙环不可用时只允许用户配置/修复系统钥匙环或改用环境变量引用；不实现主口令、KDF、口令解锁或明文备选。已有密文但读不到原主密钥时保留密文并返回不可用诊断，不能生成新主密钥覆盖。环境模式只保存变量名及引用元数据，实际值仅调用时读取，不写入数据库、配置快照、日志或导出。

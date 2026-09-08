@@ -55,6 +55,7 @@ class McpSession:
         self.active: PendingCall | None = None
         self.tools: dict[str, BaseTool] = {}
         self.output_schemas: dict[str, dict[str, Any] | None] = {}
+        self.protocol_version: str | None = None
         self.closing = False
 
     @staticmethod
@@ -124,9 +125,12 @@ class McpSession:
     async def serve(self) -> None:
         assert self.ready is not None
         adapter: MCPAdapter | None = None
+        failure: BaseException | None = None
         try:
             adapter = MCPAdapter(self.target)
             async with adapter:
+                if isinstance(adapter.client, Client):
+                    self.protocol_version = adapter.client.protocol_version
                 remote = await adapter.client.list_tools(cache_mode="use")
                 discovered = [await as_langchain_tool(tool, adapter.client) for tool in remote]
                 self.output_schemas = {tool.name: tool.output_schema for tool in remote}
@@ -169,13 +173,19 @@ class McpSession:
                     finally:
                         self.active = None
         except BaseException as error:
+            failure = error
             if not self.ready.done():
                 self.ready.set_exception(error)
         finally:
             self.closing = True
             self.reject_pending()
             if adapter is not None and isinstance(adapter.client, Client):
-                await cast(Callable[[], Awaitable[None]], adapter.client.close)()
+                try:
+                    await cast(Callable[[], Awaitable[None]], adapter.client.close)()
+                except Exception:
+                    await adapter.client.transport.close()
+                    if failure is None:
+                        raise
 
     def reject_pending(self) -> None:
         while not self.queue.empty():

@@ -288,6 +288,7 @@
 | [GitJobResult](#gitjobresult) | jobs |
 | [ApplyJobResult](#applyjobresult) | jobs |
 | [MemoryExtractionJobResult](#memoryextractionjobresult) | jobs |
+| [McpConnectionJobResult](#mcpconnectionjobresult) | jobs |
 | [IndexRebuildJobResult](#indexrebuildjobresult) | jobs |
 | [ProviderTestJobResult](#providertestjobresult) | jobs |
 | [ModelDiscoveryJobResult](#modeldiscoveryjobresult) | jobs |
@@ -1143,7 +1144,7 @@ object
 | `version` | integer | 是 | - |  minimum=1 |
 | `created_at` | string (date-time) | 是 | - |  |
 | `updated_at` | string (date-time) | 是 | - |  |
-| `kind` | `workspace_import / workspace_export / fork / export / share / installation / git / apply / memory_extraction / index_rebuild / provider_test / model_discovery / workflow_conversion / working_copy / changeset` | 是 | - |  |
+| `kind` | `workspace_import / workspace_export / fork / export / share / installation / git / apply / memory_extraction / mcp_connection / index_rebuild / provider_test / model_discovery / workflow_conversion / working_copy / changeset` | 是 | - |  |
 | `status` | [JobStatus](api-models.md#jobstatus) | 是 | - |  |
 | `run_id` | [Id](api-models.md#id) / null | 否 | - |  |
 | `attempts` | integer | 是 | - |  minimum=0 |
@@ -2220,6 +2221,7 @@ D43：test_kind=embedding 时禁止 model_ref，使用 Provider 的 embedding_pr
 | `execution_context` | [ExecutionContext](api-models.md#executioncontext) | 是 | - |  |
 | `status` | `disconnected / connecting / ready / idle / failed / closing` | 是 | - |  |
 | `protocol_version` | string / null | 否 | - |  |
+| `job_id` | [Id](#id) / null | 否 | null | 持久启动任务，包含审批和启动结果核对 |
 | `last_error` | [Diagnostic](api-models.md#diagnostic) / null | 否 | - |  |
 
 允许额外字段
@@ -4022,9 +4024,17 @@ One JSON data object inside an SSE frame. The transport remains text/event-strea
 
 允许额外字段
 
+### `McpConnectionJobResult`
+
+| 字段 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| `kind` | `mcp_connection` | 是 | MCP 连接启动任务 |
+| `connection_id` | [Id](#id) | 是 | 会话拥有的连接资源 |
+| `status` | `ready / disconnected` | 是 | 历史启动已核对而连接已丢失时返回 disconnected，不重复启动 |
+
 ### `JobResult`
 
-**联合类型分支**: oneOf([WorkspaceImportJobResult](api-models.md#workspaceimportjobresult), [WorkspaceExportJobResult](api-models.md#workspaceexportjobresult), [ForkJobResult](api-models.md#forkjobresult), [ExportJobResult](api-models.md#exportjobresult), [ShareJobResult](api-models.md#sharejobresult), [InstallationJobResult](api-models.md#installationjobresult), [GitJobResult](api-models.md#gitjobresult), [ApplyJobResult](api-models.md#applyjobresult), [MemoryExtractionJobResult](api-models.md#memoryextractionjobresult), [IndexRebuildJobResult](api-models.md#indexrebuildjobresult), [ProviderTestJobResult](api-models.md#providertestjobresult), [ModelDiscoveryJobResult](api-models.md#modeldiscoveryjobresult), [WorkflowConversionJobResult](api-models.md#workflowconversionjobresult), [WorkingCopyJobResult](#workingcopyjobresult), [ChangeSetJobResult](#changesetjobresult))
+**联合类型分支**: oneOf([McpConnectionJobResult](#mcpconnectionjobresult), [WorkspaceImportJobResult](api-models.md#workspaceimportjobresult), [WorkspaceExportJobResult](api-models.md#workspaceexportjobresult), [ForkJobResult](api-models.md#forkjobresult), [ExportJobResult](api-models.md#exportjobresult), [ShareJobResult](api-models.md#sharejobresult), [InstallationJobResult](api-models.md#installationjobresult), [GitJobResult](api-models.md#gitjobresult), [ApplyJobResult](api-models.md#applyjobresult), [MemoryExtractionJobResult](api-models.md#memoryextractionjobresult), [IndexRebuildJobResult](api-models.md#indexrebuildjobresult), [ProviderTestJobResult](api-models.md#providertestjobresult), [ModelDiscoveryJobResult](api-models.md#modeldiscoveryjobresult), [WorkflowConversionJobResult](api-models.md#workflowconversionjobresult), [WorkingCopyJobResult](#workingcopyjobresult), [ChangeSetJobResult](#changesetjobresult))
 
 
 ### `JobResume`

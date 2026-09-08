@@ -21,6 +21,7 @@ JobKind = Literal[
     "apply",
     "fork",
     "memory_extraction",
+    "mcp_connection",
 ]
 JobStatus = Literal[
     "queued", "running", "waiting_approval", "succeeded", "failed", "cancelled", "recovery_required"
@@ -42,6 +43,12 @@ class MemoryExtractionJobResult(StrictModel):
     source_digest: str
     usage: Usage = Field(default_factory=Usage)
     diagnostics: list[Diagnostic] = Field(default_factory=list)
+
+
+class McpConnectionJobResult(StrictModel):
+    kind: Literal["mcp_connection"] = "mcp_connection"
+    connection_id: NonemptyString
+    status: Literal["ready", "disconnected"]
 
 
 class ModelDiscoveryJobResult(StrictModel):
@@ -119,7 +126,8 @@ JobResult = Annotated[
     | ChangeSetJobResult
     | ApplyJobResult
     | ForkJobResult
-    | MemoryExtractionJobResult,
+    | MemoryExtractionJobResult
+    | McpConnectionJobResult,
     Field(discriminator="kind"),
 ]
 

@@ -1,6 +1,7 @@
 """Manage MCP definitions with durable source writes and stable resource identities."""
 
 import asyncio
+from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Literal
 
@@ -21,6 +22,8 @@ from zeekagent.domain.mcp import (
 )
 from zeekagent.domain.models import Diagnostic, StrictModel
 from zeekagent.domain.serialization import new_id, sha256_hex, utc_now
+from zeekagent.persistence.job_tables import jobs
+from zeekagent.persistence.mcp_tables import mcp_connections
 from zeekagent.persistence.pagination import Paginator
 from zeekagent.persistence.resource_tables import resource_catalog
 from zeekagent.persistence.tables import idempotency
@@ -53,6 +56,7 @@ class McpServerService:
         self.paginator = Paginator(database)
         self.lock = asyncio.Lock()
         self.diagnostics: list[Diagnostic] = []
+        self.on_change: Callable[[str], Awaitable[None]] | None = None
 
     async def finalize(
         self, transaction: Transaction, payload: dict[str, JsonValue]
@@ -227,6 +231,14 @@ class McpServerService:
     async def change(
         self, identifier: str, body: McpServerPatch | None, version: int
     ) -> MutationResult:
+        result = await self._change(identifier, body, version)
+        if body is not None and self.on_change is not None:
+            await self.on_change(identifier)
+        return result
+
+    async def _change(
+        self, identifier: str, body: McpServerPatch | None, version: int
+    ) -> MutationResult:
         async with self.lock:
             await self._recover()
             current = await self._get(identifier)
@@ -234,6 +246,30 @@ class McpServerService:
                 raise ServiceError(
                     ErrorCode.VERSION_CONFLICT, "The MCP server version changed.", 412
                 )
+            if body is None:
+                async with self.database.engine.connect() as connection:
+                    references = list(
+                        await connection.scalars(
+                            select(mcp_connections.c.id)
+                            .outerjoin(jobs, jobs.c.id == mcp_connections.c.job_id)
+                            .where(
+                                mcp_connections.c.server_id == identifier,
+                                mcp_connections.c.status.in_(
+                                    ["ready", "idle", "connecting", "closing"]
+                                )
+                                | jobs.c.status.in_(
+                                    ["queued", "running", "waiting_approval", "recovery_required"]
+                                ),
+                            )
+                        )
+                    )
+                if references:
+                    raise ServiceError(
+                        ErrorCode.DEPENDENCY_CONFLICT,
+                        "Close or reconcile dependent MCP connections before deleting the server.",
+                        409,
+                        details={"referenced_by": references},
+                    )
             source = await self.catalog.source(current.source.scope_id)
             document = await self.catalog.read(source)
             entry = document.entries.get(current.name)

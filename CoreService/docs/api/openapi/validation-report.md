@@ -92,3 +92,7 @@ Schema 校验不能证明文件系统写入隔离、原子审核、权限匹配�
 ### rc.23：Skill 与目录指令来源
 
 Context 增加可选 `skill_sources`、`instruction_sources`，分别指向实际注入的冻结 Skill 版本和 AGENTS.md 不可变产物。146 操作、109 路径、292 模型不变，442 行单文件 JSON 与 YAML 同步；两者标准验证和全部 JSON Schema 校验通过。运行时现为 98 操作、76 路径。
+
+### rc.24：MCP 持久启动任务
+
+新增 McpConnectionJobResult 与 Job 的 mcp_connection 分支，连接资源补充 job_id。YAML、443 行单文件 JSON 与全部 Schema 验证通过；146 操作、109 路径、293 模型。实际运行时为 108 操作、81 路径，尚未实现的授权/工作流等操作继续以任务清单为准。

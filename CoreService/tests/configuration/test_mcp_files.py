@@ -53,6 +53,8 @@ def test_legacy_transport_is_explicit_and_round_trips_without_enabling(connectio
         {"type": "streamable-http", "url": "server.py"},
         {"url": "https://user:password@example.com/mcp"},
         {"url": "https://example.com/mcp", "id": ""},
+        {"command": "python", "cwd": None},
+        {"url": "https://example.com/mcp", "auth": {"type": "oauth2", "client_id": None}},
         {
             "url": "https://example.com/mcp",
             "headers": {"Authorization": "Bearer persisted-secret${TOKEN}"},

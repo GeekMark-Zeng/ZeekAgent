@@ -937,6 +937,11 @@ McpConnection:
       anyOf:
       - type: string
       - type: 'null'
+    job_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+      description: Durable startup job, including connection approval and result reconciliation.
     last_error:
       anyOf:
       - $ref: ../openapi.yaml#/components/schemas/Diagnostic

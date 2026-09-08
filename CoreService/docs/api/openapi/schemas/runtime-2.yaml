@@ -57,6 +57,7 @@ Job:
       - git
       - apply
       - memory_extraction
+      - mcp_connection
       - index_rebuild
       - provider_test
       - model_discovery
@@ -291,6 +292,17 @@ Job:
         result:
           anyOf:
           - $ref: ../openapi.yaml#/components/schemas/ChangeSetJobResult
+          - type: 'null'
+  - if:
+      properties:
+        kind:
+          const: mcp_connection
+      required: [kind]
+    then:
+      properties:
+        result:
+          anyOf:
+          - $ref: ../openapi.yaml#/components/schemas/McpConnectionJobResult
           - type: 'null'
 Artifact:
   type: object

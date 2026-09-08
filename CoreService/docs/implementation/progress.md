@@ -755,3 +755,11 @@
 - MCPAdapter 客户端加官方 as_langchain_tool 在单次目录发现中保留输出 Schema；官方参考 MCP 已核验该公开转换函数。
 - `mcp-transport-validation.log` 18 项通过，包含 FastMCP ASGI 原生 HTTP 协议栈和真实 Windows stdio。凭据撤销在 SDK 层呈现连接关闭错误，断言同时证明没有发送请求，不把库错误类型误写成直接的业务异常。
 - ruff、三平台 mypy（318 源码文件）通过；运行时仍为 103 操作/78 路径。本次只运行传输受影响集合，未运行完整套件；连接资源、OAuth、SSE 长连接与容器整合继续实施。
+
+### I19e：持久 MCP 连接与工具目录确认
+
+- 迁移 0025、连接/目录五个 API、会话与服务器唯一资源、后台启动 Job 及审批接入；未批准前无网络请求。关闭待审任务、关闭/禁用连接、服务器删除依赖保护和目录变化撤销确认已验证。
+- 预检在启动记账前完成；启动之后的未知结果阻止新连接绕过核对。已核对成功的历史启动返回 disconnected，不重建句柄；仅未执行者可在同 Job 中恢复。真实后台调度测试覆盖从 HTTP 创建、审批、发现、确认工具到关闭。
+- 修复真实失败路径中 SDK 重复报告原连接异常导致关闭阶段再次失败：保持启动错误可见，同时完成底层传输释放。API 与原生传输组合 `mcp-managed-integration.log` 26 项通过；`mcp-final-integration.log` MCP/Job/迁移/调度 32 项通过；`mcp-reconciliation.log` 后续三项通过；`mcp-definition-final.log` 22 项通过；后台自动执行单项通过。
+- ruff、三平台 mypy（323 源码文件）、源码 1500 行限制检查、离线 wheel/sdist 构建通过。OpenAPI rc.24 YAML/JSON 及全部 Schema 验证通过：146 操作、109 路径、293 模型，分发 JSON 443 行；运行时 108 操作/81 路径。
+- 按本批受影响模块验证，未重复完整套件。Agent MCP 工具派发、询问桥接、OAuth、隔离/SSE 和异常资源恢复仍未完成，继续实施。

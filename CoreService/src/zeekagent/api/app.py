@@ -24,6 +24,7 @@ from zeekagent.api.execution import router as execution_router
 from zeekagent.api.exports import router as exports_router
 from zeekagent.api.forks import router as forks_router
 from zeekagent.api.jobs import router as jobs_router
+from zeekagent.api.mcp_connections import router as mcp_connections_router
 from zeekagent.api.mcp_servers import router as mcp_servers_router
 from zeekagent.api.memories import router as memories_router
 from zeekagent.api.middleware import (
@@ -53,6 +54,7 @@ from zeekagent.application.grants import GrantService
 from zeekagent.application.job_approvals import JobApprovalService
 from zeekagent.application.jobs import JobService
 from zeekagent.application.maintenance import retain_events
+from zeekagent.application.mcp_connections import McpConnectionService
 from zeekagent.application.mcp_servers import McpServerService
 from zeekagent.application.memories import MemoryService
 from zeekagent.application.memory_extraction import MemoryExtractionService
@@ -94,6 +96,7 @@ def create_app(
     model_transport: httpx2.AsyncBaseTransport | None = None,
     gist_transport: httpx.AsyncBaseTransport | None = None,
     web_transport: httpx.AsyncBaseTransport | None = None,
+    mcp_transport: httpx2.AsyncBaseTransport | None = None,
 ) -> FastAPI:
     settings = settings or AppSettings.from_environment()
     connections = Connections(settings)
@@ -203,11 +206,19 @@ def create_app(
             )
             app.state.runs.on_success = app.state.memory_extraction.accept_finished
             assert connections.saver is not None
-            run_continuations = RunContinuationService(
-                app.state.runs, connections.saver
-            )
+            run_continuations = RunContinuationService(app.state.runs, connections.saver)
             job_approvals = JobApprovalService(app.state.jobs, app.state.approvals)
             app.state.job_approvals = job_approvals
+            app.state.mcp_connections = McpConnectionService(
+                app.state.mcp_servers,
+                app.state.jobs,
+                app.state.credentials,
+                job_approvals,
+                app.state.operations,
+                mcp_transport,
+            )
+            await app.state.mcp_connections.recover()
+            app.state.mcp_servers.on_change = app.state.mcp_connections.source_changed
 
             async def queue_approval(transaction: Transaction, approval: Approval) -> bool:
                 if approval.job_id is not None:
@@ -276,6 +287,9 @@ def create_app(
                             app.state.change_apply.execute,
                             settings.working_copies.prepare_timeout_seconds,
                         ),
+                        "mcp_connection": JobHandler(
+                            app.state.mcp_connections.execute, settings.limits.tool_timeout_seconds
+                        ),
                     },
                 )
                 await job_dispatcher.start()
@@ -311,12 +325,16 @@ def create_app(
                         await job_dispatcher.stop()
                 finally:
                     try:
-                        if maintenance is not None:
-                            maintenance.cancel()
-                            with suppress(asyncio.CancelledError):
-                                await maintenance
+                        if hasattr(app.state, "mcp_connections"):
+                            await app.state.mcp_connections.shutdown()
                     finally:
-                        await connections.close()
+                        try:
+                            if maintenance is not None:
+                                maintenance.cancel()
+                                with suppress(asyncio.CancelledError):
+                                    await maintenance
+                        finally:
+                            await connections.close()
 
     app = FastAPI(
         title="ZeekAgent CoreService",
@@ -355,6 +373,7 @@ def create_app(
     app.include_router(agents_router)
     app.include_router(skills_router)
     app.include_router(mcp_servers_router)
+    app.include_router(mcp_connections_router)
 
     @app.exception_handler(ServiceError)
     async def service_error(request: Request, exc: ServiceError) -> JSONResponse:
