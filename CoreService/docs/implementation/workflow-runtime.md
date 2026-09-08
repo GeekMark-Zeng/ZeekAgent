@@ -25,3 +25,11 @@ State 顶层字段必须在 properties 中声明，初始值和写入不能创�
 本批共 68 项定向测试通过，三平台类型检查通过。外部节点测试使用测试 runnable，不能据此声称真实 Agent/MCP 工作流已接通；HTTP 调试、代次和权限交集、持久资源解析继续实施。
 
 框架核验来源：[多前驱汇合](https://docs.langchain.com/oss/python/langgraph/use-graph-api#defer-node-execution)、[compile](https://reference.langchain.com/python/langgraph/graph/state/StateGraph/compile)、[显式子图](https://docs.langchain.com/oss/python/langgraph/use-subgraphs#full-example-different-state-schemas-two-levels-of-subgraphs)。已通过 docs-langchain 与 reference-langchain 查询，并用已锁定安装包运行验证。
+
+## 资源解析底座（I22d）
+
+内部 WorkflowDependencyResolver 从当前 Agent/Provider/MCP 目录解析快照。显式模型固定配置，null 保留主运行模型继承；MCP 必须启用且目录已批准，有输出 Schema 时做接口包含检查，无输出 Schema 时仍由节点运行校验实际返回值。受限 Schema 以外的 MCP 约束不会被静默忽略。
+
+子图通过显式 reference/digest 查找不可变版本，核对输入/输出接口并记录 compiled_graph_digest。完整递归依赖闭包和数据库发布由后续管理服务接入。解析结果独立复制，版本模型序列化保留节点选项的省略语义，避免重新读回时把缺省值误当显式 null。
+
+资源模型、草案转换、目录解析和原生执行共 54 项定向回归通过。此阶段未增加 HTTP 操作，工作流管理与真实业务执行仍在实施。

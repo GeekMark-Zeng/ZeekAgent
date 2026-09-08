@@ -2,7 +2,14 @@
 
 from typing import Annotated, Literal, Self
 
-from pydantic import Field, JsonValue, field_validator, model_validator
+from pydantic import (
+    Field,
+    JsonValue,
+    SerializerFunctionWrapHandler,
+    field_validator,
+    model_serializer,
+    model_validator,
+)
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.models import Diagnostic, PositiveInt, StrictModel
@@ -44,6 +51,15 @@ class NodeFields(StrictModel):
     timeout_seconds: PositiveInt | None = Field(default=None, json_schema_extra=_nonnullable_schema)
     on_error: ErrorPolicy | None = Field(default=None, json_schema_extra=_nonnullable_schema)
     state_writes: JsonObject = Field(default_factory=dict)
+
+    @model_serializer(mode="wrap")
+    def preserve_optional_omission(self, handler: SerializerFunctionWrapHandler):  # type: ignore[no-untyped-def]
+        # Keep required nullable model_ref while omitting absent node options.
+        value = handler(self)
+        for name in ("permission", "timeout_seconds", "on_error", "output_schema", "join"):
+            if value.get(name) is None:
+                value.pop(name, None)
+        return value
 
     @model_validator(mode="before")
     @classmethod
