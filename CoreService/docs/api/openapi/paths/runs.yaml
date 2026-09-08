@@ -72,10 +72,10 @@
     - Runs
     operationId: createTurn
     summary: Submit a new user turn
-    description: Creates a turn and queued run. busy_action=queue queues behind the run holding the session
-      slot; reject returns 409. This operation never acts as steering. Mentioned agents are mandatory unless
-      permission validation rejects the request. Idempotency-Key is required. Same key and different semantic
-      input returns 409.
+    description: Creates a turn and queued run. busy_action=queue queues behind the run holding the session slot;
+      reject returns 409. This operation never acts as steering. Mentioned agents are mandatory unless permission
+      validation rejects the request. Idempotency-Key is required. Same key and different semantic input returns
+      409.
     responses:
       '202':
         description: Accepted for background processing.
@@ -279,9 +279,11 @@
     - Runs
     operationId: retryTurn
     summary: Explicitly retry a terminal execution
-    description: Creates a new run linked to retry_of_run_id. Requires the referenced run to be terminal. Does
-      not clone graph execution state or automatically repeat uncertain external effects. Idempotency-Key is
-      required. Same key and different semantic input returns 409.
+    description: Creates a new run linked to retry_of_run_id. Requires the referenced run to be terminal. Does not
+      clone graph execution state or automatically repeat uncertain external effects. Idempotency-Key is required.
+      Same key and different semantic input returns 409. The session must be idle with no queued runs or unresolved
+      effects. Preserve current workspace files and history; workflow retries restart the same immutable version
+      with new approval questions.
     responses:
       '202':
         description: Accepted for background processing.
@@ -485,11 +487,11 @@
     operationId: submitRunInput
     summary: Submit steering or requested input
     description: Persists a pending input. Steering becomes effective only at a safe boundary and then advances
-      generation. answer requires question_id. Late work from an older generation remains auditable but cannot
-      drive new dispatch. If-Match must match the resource version; expected_version in the body must agree
-      unless this is an approval request_version check, which is independent. The version target is the resource
-      named by this operation, not automatically the parent session. Idempotency-Key is required. Same key
-      and different semantic input returns 409.
+      generation. answer requires question_id. Late work from an older generation remains auditable but cannot drive
+      new dispatch. If-Match must match the resource version; expected_version in the body must agree unless this
+      is an approval request_version check, which is independent. The version target is the resource named by this
+      operation, not automatically the parent session. Idempotency-Key is required. Same key and different semantic
+      input returns 409.
     responses:
       '202':
         description: Accepted for background processing.
@@ -577,8 +579,8 @@
     - Runs
     operationId: listRunInputs
     summary: List durable run inputs
-    description: Read all persisted run inputs and their current states. Event retention does not remove these
-      records. Pagination is fixed to one read snapshot; snapshot continuation links retain that view.
+    description: Read all persisted run inputs and their current states. Event retention does not remove these records.
+      Pagination is fixed to one read snapshot; snapshot continuation links retain that view.
     responses:
       '200':
         description: Successful response.
@@ -647,11 +649,11 @@
     - Runs
     operationId: cancelRun
     summary: Cancel a run
-    description: Enters cancelling and stops dispatch before process-tree cleanup. Unknown external results
-      enter recovery_required. Cancellation cannot roll back remote writes. If-Match must match the resource
-      version; expected_version in the body must agree unless this is an approval request_version check, which
-      is independent. The version target is the resource named by this operation, not automatically the parent
-      session. Idempotency-Key is required. Same key and different semantic input returns 409.
+    description: Enters cancelling and stops dispatch before process-tree cleanup. Unknown external results enter
+      recovery_required. Cancellation cannot roll back remote writes. If-Match must match the resource version;
+      expected_version in the body must agree unless this is an approval request_version check, which is independent.
+      The version target is the resource named by this operation, not automatically the parent session. Idempotency-Key
+      is required. Same key and different semantic input returns 409.
     responses:
       '202':
         description: Accepted for background processing.
@@ -727,8 +729,8 @@
     summary: Preview historical checkpoint replay
     description: Preview historical checkpoint replay. If-Match must match the resource version; expected_version
       in the body must agree unless this is an approval request_version check, which is independent. The version
-      target is the resource named by this operation, not automatically the parent session. Idempotency-Key
-      is required. Same key and different semantic input returns 409.
+      target is the resource named by this operation, not automatically the parent session. Idempotency-Key is required.
+      Same key and different semantic input returns 409.
     responses:
       '201':
         description: Resource created.
@@ -816,12 +818,12 @@
     - Runs
     operationId: resumeRun
     summary: Continue or replay a retained checkpoint
-    description: continue keeps a nonterminal run ID and starts a new attempt. replay creates a linked run
-      on the original thread and requires preview_id plus impact_digest. Only retained compatible checkpoints
-      from that execution line are accepted; unknown effects must be reconciled first. If-Match must match
-      the resource version; expected_version in the body must agree unless this is an approval request_version
-      check, which is independent. The version target is the resource named by this operation, not automatically
-      the parent session. Idempotency-Key is required. Same key and different semantic input returns 409.
+    description: continue keeps a nonterminal run ID and starts a new attempt. replay creates a linked run on the
+      original thread and requires preview_id plus impact_digest. Only retained compatible checkpoints from that
+      execution line are accepted; unknown effects must be reconciled first. If-Match must match the resource version;
+      expected_version in the body must agree unless this is an approval request_version check, which is independent.
+      The version target is the resource named by this operation, not automatically the parent session. Idempotency-Key
+      is required. Same key and different semantic input returns 409.
     responses:
       '202':
         description: Accepted for background processing.
@@ -1032,8 +1034,8 @@
     - Runs
     operationId: listRunQuestions
     summary: List durable run questions
-    description: Read all persisted run questions and their current states. Event retention does not remove
-      these records. Pagination is fixed to one read snapshot; snapshot continuation links retain that view.
+    description: Read all persisted run questions and their current states. Event retention does not remove these
+      records. Pagination is fixed to one read snapshot; snapshot continuation links retain that view.
     responses:
       '200':
         description: Successful response.

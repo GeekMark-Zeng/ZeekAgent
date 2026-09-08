@@ -14,7 +14,7 @@ from zeekagent.application.resources import ResourceService
 from zeekagent.config import AppSettings
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.events import SnapshotPage
-from zeekagent.domain.resources import Session
+from zeekagent.domain.resources import ContentBlock, Session, Turn
 from zeekagent.domain.runs import (
     TERMINAL_STATUSES,
     CheckpointRef,
@@ -47,9 +47,12 @@ RunPreparer = Callable[[Session, TurnCreate], Awaitable[RunConfiguration]]
 class RunAdmission:
     path: str
     semantics: dict[str, JsonValue]
-    prepare: RunPreparer
-    workflow_version_id: str
+    prepare: RunPreparer | None
+    workflow_version_id: str | None
     graph_version: str
+    existing_turn: Turn | None = None
+    retry_of_run_id: str | None = None
+    guard: Callable[[Transaction], Awaitable[None]] | None = None
 
 
 class RunService:
@@ -205,6 +208,8 @@ class RunService:
                 prepared = await preparer(session, request)
 
         async def create(transaction: Transaction) -> MutationResult:
+            if admission is not None and admission.guard is not None:
+                await admission.guard(transaction)
             session = (
                 (
                     await transaction.connection.execute(
@@ -260,7 +265,25 @@ class RunService:
                 limits=self.settings.limits.model_dump(mode="json"),
             )
             digest = content_digest(configuration.model_dump(mode="json"))
-            turn = await self.history.record_turn(transaction, session_id, request.input)
+            if admission is not None and admission.existing_turn is not None:
+                turn = admission.existing_turn
+                await self.history.record_message(
+                    transaction,
+                    session_id,
+                    "user",
+                    [
+                        ContentBlock(
+                            type="text",
+                            text="Retry this task using the current workspace "
+                            "and the preceding results. "
+                            "Reassess completed work before repeating any effects.",
+                        )
+                    ],
+                    turn_id=turn.id,
+                    source_ids=[admission.retry_of_run_id] if admission.retry_of_run_id else [],
+                )
+            else:
+                turn = await self.history.record_turn(transaction, session_id, request.input)
             now = utc_now()
             config_id = new_id("config")
             run = Run(
@@ -274,6 +297,7 @@ class RunService:
                 config_digest=digest,
                 graph_version=admission.graph_version if admission else GRAPH_VERSION,
                 workflow_version_id=admission.workflow_version_id if admission else None,
+                retry_of_run_id=admission.retry_of_run_id if admission else None,
             )
             await transaction.connection.execute(
                 insert(tables.config_snapshots).values(
@@ -307,11 +331,19 @@ class RunService:
                     snapshot_json=run.model_dump(mode="json"),
                 )
             )
-            await transaction.connection.execute(
-                update(history.turns)
-                .where(history.turns.c.id == turn.id)
-                .values(effective_run_id=run.id)
-            )
+            if admission is not None and admission.existing_turn is not None:
+                await transaction.update_versioned(
+                    history.turns,
+                    turn.id,
+                    turn.version,
+                    {"effective_run_id": run.id, "status": "queued", "updated_at": now.isoformat()},
+                )
+            else:
+                await transaction.connection.execute(
+                    update(history.turns)
+                    .where(history.turns.c.id == turn.id)
+                    .values(effective_run_id=run.id)
+                )
             await run_event(transaction, run, "run.created", {"status": "queued", "version": 1})
             return accepted(run)
 

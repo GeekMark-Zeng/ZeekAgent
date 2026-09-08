@@ -2,7 +2,7 @@
 
 import asyncio
 
-from zeekagent.application.runs import RunAdmission, RunService
+from zeekagent.application.runs import RunAdmission, RunPreparer, RunService
 from zeekagent.application.workflow_schemas import validate_value
 from zeekagent.application.workflow_validation import validate_local
 from zeekagent.application.workflow_versions import WorkflowVersionService
@@ -21,9 +21,7 @@ class WorkflowRunService:
         self.runs, self.versions = runs, versions
         self.resolver = RunConfigurationResolver(runs.database, runs.settings)
 
-    async def create(
-        self, workflow_id: str, request: WorkflowRunCreate, key: str
-    ) -> MutationResult:
+    def preparer(self, workflow_id: str, request: WorkflowRunCreate) -> RunPreparer:
         async def prepare(session: Session, turn: TurnCreate) -> RunConfiguration:
             resource = await self.versions.workflows.get(workflow_id)
             if resource.source.scope_id not in {None, session.workspace_id}:
@@ -91,6 +89,11 @@ class WorkflowRunService:
                 deep=True,
             )
 
+        return prepare
+
+    async def create(
+        self, workflow_id: str, request: WorkflowRunCreate, key: str
+    ) -> MutationResult:
         turn = TurnCreate(
             input=UserInput.model_validate(
                 {
@@ -114,7 +117,7 @@ class WorkflowRunService:
         admission = RunAdmission(
             path="/api/v1/workflows/" + workflow_id + "/runs",
             semantics=request.model_dump(mode="json"),
-            prepare=prepare,
+            prepare=self.preparer(workflow_id, request),
             workflow_version_id=request.version_id,
             graph_version=COMPILER_VERSION,
         )

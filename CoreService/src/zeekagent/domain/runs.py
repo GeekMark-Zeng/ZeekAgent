@@ -116,6 +116,21 @@ class RunCancel(StrictModel):
     reason: str = "Cancelled by the user."
 
 
+class TurnRetry(StrictModel):
+    retry_of_run_id: NonemptyString
+    mode: NonemptyString | None = Field(
+        default=None, exclude_if=lambda value: value is None, json_schema_extra=_nonnullable_schema
+    )
+    model_ref: str | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def valid_mode(cls, value: Any) -> Any:
+        if isinstance(value, dict) and value.get("mode", "build") is None:
+            raise ValueError("The mode field cannot be null.")
+        return value
+
+
 class RunInputCreate(StrictModel):
     model_config = ConfigDict(
         json_schema_extra={

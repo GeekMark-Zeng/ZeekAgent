@@ -18,6 +18,7 @@ from zeekagent.application.replays import ReplayService
 from zeekagent.application.run_collections import RunCollectionService
 from zeekagent.application.run_continuations import RunContinuationService
 from zeekagent.application.run_inputs import RunInputService
+from zeekagent.application.run_retries import RunRetryService
 from zeekagent.application.run_snapshots import RunSnapshotService
 from zeekagent.application.runs import RunService
 from zeekagent.domain.checkpoints import CheckpointPage
@@ -35,6 +36,7 @@ from zeekagent.domain.runs import (
     RunQuestionPage,
     RunSnapshot,
     TurnCreate,
+    TurnRetry,
 )
 from zeekagent.runtime.dispatcher import RunDispatcher
 
@@ -59,6 +61,28 @@ def dispatcher(request: Request) -> RunDispatcher:
 
 
 Dispatch = Annotated[RunDispatcher, Depends(dispatcher)]
+
+
+@router.post(
+    "/turns/{turn_id}/runs",
+    operation_id="retryTurn",
+    response_model=RunAccepted,
+    status_code=202,
+    openapi_extra=IDEMPOTENT,
+)
+async def retry_turn(
+    turn_id: str,
+    body: TurnRetry,
+    service: Runs,
+    request: Request,
+    queue: Dispatch,
+    key: IdempotencyKey,
+) -> JSONResponse:
+    result = await RunRetryService(service, request.app.state.workflow_runs).retry(
+        turn_id, body, key
+    )
+    queue.notify()
+    return mutation_response(result)
 
 
 @router.get("/sessions/{session_id}/checkpoints", operation_id="listCheckpoints")
