@@ -252,6 +252,7 @@ class ShellTools:
                     owner_kind="operation",
                     owner_id=operation_id,
                     run_id=self.run.id,
+                    repository=tree.repository,
                 )
 
         if previous is None:

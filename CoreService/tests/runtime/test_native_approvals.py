@@ -43,7 +43,10 @@ async def reviewed(tmp_path):
 
     root = tmp_path / "project"
     root.mkdir()
-    app = create_app(AppSettings(data_dir=tmp_path), model_transport=httpx2.MockTransport(respond))
+    app = create_app(
+        AppSettings(data_dir=tmp_path, pipeline={"verification": {"enabled": False}}),
+        model_transport=httpx2.MockTransport(respond),
+    )
     async with app.router.lifespan_context(app):
         async with httpx.AsyncClient(
             transport=httpx.ASGITransport(app), base_url="http://127.0.0.1:8765"

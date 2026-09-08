@@ -12,7 +12,14 @@ from zeekagent.domain.resources import NonemptyString, Resource
 from zeekagent.domain.runs import NonnegativeInt, Usage
 
 JobKind = Literal[
-    "provider_test", "model_discovery", "export", "share", "working_copy", "changeset", "apply"
+    "provider_test",
+    "model_discovery",
+    "export",
+    "share",
+    "working_copy",
+    "changeset",
+    "apply",
+    "fork",
 ]
 JobStatus = Literal[
     "queued", "running", "waiting_approval", "succeeded", "failed", "cancelled", "recovery_required"
@@ -68,6 +75,14 @@ class WorkingCopyJobResult(StrictModel):
     root_path: NonemptyString
 
 
+class ForkJobResult(StrictModel):
+    kind: Literal["fork"] = "fork"
+    session_id: NonemptyString
+    working_copy_id: NonemptyString | None
+    projection_boundary: NonemptyString | None
+    root_path: NonemptyString | None = None
+
+
 class ChangeSetJobResult(StrictModel):
     kind: Literal["changeset"] = "changeset"
     changeset_id: NonemptyString
@@ -93,7 +108,8 @@ JobResult = Annotated[
     | ShareJobResult
     | WorkingCopyJobResult
     | ChangeSetJobResult
-    | ApplyJobResult,
+    | ApplyJobResult
+    | ForkJobResult,
     Field(discriminator="kind"),
 ]
 

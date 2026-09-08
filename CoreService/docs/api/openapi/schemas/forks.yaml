@@ -1,0 +1,252 @@
+ForkSettings:
+  additionalProperties: false
+  properties:
+    preview_ttl_seconds:
+      default: 1800
+      minimum: 1
+      title: Preview Ttl Seconds
+      type: integer
+    max_preview_messages:
+      default: 10000
+      minimum: 1
+      title: Max Preview Messages
+      type: integer
+    max_preview_bytes:
+      default: 16777216
+      minimum: 1
+      title: Max Preview Bytes
+      type: integer
+    max_tree_sessions:
+      default: 1000
+      minimum: 1
+      title: Max Tree Sessions
+      type: integer
+  title: ForkSettings
+  type: object
+FileBoundary:
+  additionalProperties: false
+  properties:
+    snapshot_id:
+      minLength: 1
+      title: Snapshot Id
+      type: string
+    message_id:
+      anyOf:
+      - minLength: 1
+        type: string
+      - type: 'null'
+      title: Message Id
+    message_version:
+      anyOf:
+      - minimum: 1
+        type: integer
+      - type: 'null'
+      title: Message Version
+    message_ordinal:
+      minimum: 0
+      title: Message Ordinal
+      type: integer
+    at_requested_message:
+      title: At Requested Message
+      type: boolean
+    digest:
+      pattern: ^sha256:[a-f0-9]{64}$
+      title: Digest
+      type: string
+    captured_at:
+      format: date-time
+      title: Captured At
+      type: string
+    kind:
+      enum:
+      - worktree
+      - snapshot
+      title: Kind
+      type: string
+    head:
+      anyOf:
+      - type: string
+      - type: 'null'
+      title: Head
+    manifest_artifact_id:
+      anyOf:
+      - minLength: 1
+        type: string
+      - type: 'null'
+      title: Manifest Artifact Id
+    content_url:
+      anyOf:
+      - type: string
+      - type: 'null'
+      title: Content Url
+  required:
+  - snapshot_id
+  - message_id
+  - message_version
+  - message_ordinal
+  - at_requested_message
+  - digest
+  - captured_at
+  - kind
+  - head
+  - manifest_artifact_id
+  - content_url
+  title: FileBoundary
+  type: object
+ForkPreviewCreate:
+  additionalProperties: false
+  properties:
+    message_id:
+      minLength: 1
+      title: Message Id
+      type: string
+    expected_message_version:
+      minimum: 1
+      title: Expected Message Version
+      type: integer
+  required:
+  - message_id
+  - expected_message_version
+  title: ForkPreviewCreate
+  type: object
+ForkPreview:
+  additionalProperties: true
+  properties:
+    id:
+      minLength: 1
+      title: Id
+      type: string
+    version:
+      default: 1
+      minimum: 1
+      title: Version
+      type: integer
+    created_at:
+      format: date-time
+      title: Created At
+      type: string
+    updated_at:
+      format: date-time
+      title: Updated At
+      type: string
+    preview_id:
+      minLength: 1
+      title: Preview Id
+      type: string
+    history_prefix_hash:
+      pattern: ^sha256:[a-f0-9]{64}$
+      title: History Prefix Hash
+      type: string
+    requested_message_id:
+      minLength: 1
+      title: Requested Message Id
+      type: string
+    projection_boundary:
+      anyOf:
+      - minLength: 1
+        type: string
+      - type: 'null'
+      title: Projection Boundary
+    omitted_open_group_ids:
+      items:
+        minLength: 1
+        type: string
+      title: Omitted Open Group Ids
+      type: array
+    omitted_message_ids:
+      items:
+        minLength: 1
+        type: string
+      title: Omitted Message Ids
+      type: array
+    file_snapshot_ref:
+      anyOf:
+      - minLength: 1
+        type: string
+      - type: 'null'
+      title: File Snapshot Ref
+    available_snapshot_ids:
+      items:
+        minLength: 1
+        type: string
+      title: Available Snapshot Ids
+      type: array
+    available_snapshots:
+      items:
+        $ref: ../openapi.yaml#/components/schemas/FileBoundary
+      title: Available Snapshots
+      type: array
+    diagnostics:
+      items:
+        $ref: ../openapi.yaml#/components/schemas/Diagnostic
+      title: Diagnostics
+      type: array
+    expires_at:
+      format: date-time
+      title: Expires At
+      type: string
+  required:
+  - id
+  - version
+  - created_at
+  - updated_at
+  - preview_id
+  - history_prefix_hash
+  - requested_message_id
+  - projection_boundary
+  - omitted_open_group_ids
+  - file_snapshot_ref
+  - available_snapshot_ids
+  - diagnostics
+  - expires_at
+  title: ForkPreview
+  type: object
+ForkCreate:
+  additionalProperties: false
+  properties:
+    preview_id:
+      minLength: 1
+      title: Preview Id
+      type: string
+    history_prefix_hash:
+      pattern: ^sha256:[a-f0-9]{64}$
+      title: History Prefix Hash
+      type: string
+    file_snapshot_ref:
+      anyOf:
+      - minLength: 1
+        type: string
+      - type: 'null'
+      title: File Snapshot Ref
+    title:
+      default: ''
+      title: Title
+      type: string
+  required:
+  - preview_id
+  - history_prefix_hash
+  - file_snapshot_ref
+  title: ForkCreate
+  type: object
+SessionTree:
+  additionalProperties: true
+  properties:
+    root_session_id:
+      minLength: 1
+      title: Root Session Id
+      type: string
+    sessions:
+      items:
+        $ref: ../openapi.yaml#/components/schemas/Session
+      title: Sessions
+      type: array
+    snapshot_cursor:
+      minLength: 1
+      title: Snapshot Cursor
+      type: string
+  required:
+  - root_session_id
+  - sessions
+  - snapshot_cursor
+  title: SessionTree
+  type: object

@@ -2,15 +2,16 @@
 
 from sqlalchemy import select
 
-from zeekagent.domain.jobs import Job, WorkingCopyJobResult
+from zeekagent.domain.jobs import ForkJobResult, Job, WorkingCopyJobResult
 from zeekagent.domain.serialization import utc_now
 from zeekagent.domain.working_copies import WorkingCopy
+from zeekagent.persistence.fork_anchors import confirm_snapshot
 from zeekagent.persistence.transactions import Transaction
 from zeekagent.persistence.working_copy_tables import working_copies
 
 
 async def sync_copy_job(transaction: Transaction, job: Job) -> str | None:
-    if job.kind != "working_copy":
+    if job.kind not in {"working_copy", "fork"}:
         return None
     value = await transaction.connection.scalar(
         select(working_copies.c.snapshot_json).where(working_copies.c.job_id == job.id)
@@ -23,7 +24,8 @@ async def sync_copy_job(transaction: Transaction, job: Job) -> str | None:
     copy.diagnostics = [
         item for item in copy.diagnostics if item.severity == "info"
     ] + job.diagnostics
-    if isinstance(job.result, WorkingCopyJobResult) and job.status == "succeeded":
+    if isinstance(job.result, (WorkingCopyJobResult, ForkJobResult)) and job.status == "succeeded":
+        assert job.result.root_path is not None
         copy.status = "ready"
         copy.root_path = job.result.root_path
     else:
@@ -38,5 +40,8 @@ async def sync_copy_job(transaction: Transaction, job: Job) -> str | None:
             "snapshot_json": copy.model_dump(mode="json"),
         },
     )
+
+    if copy.status == "ready":
+        await confirm_snapshot(transaction, copy.session_id, copy.id, copy.base_snapshot_id, 0)
 
     return copy.session_id

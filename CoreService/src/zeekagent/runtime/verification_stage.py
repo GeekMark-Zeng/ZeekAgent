@@ -43,7 +43,9 @@ class VerificationStage:
         self.repair_callback = repair
 
     async def baseline(self) -> dict[str, Any] | None:
-        return await self.snapshots.capture() if self.settings.enabled else None
+        if not self.settings.enabled:
+            return None
+        return self.parent.initial_snapshot or await self.snapshots.capture()
 
     async def capture(self) -> dict[str, Any]:
         snapshot = await self.snapshots.capture()

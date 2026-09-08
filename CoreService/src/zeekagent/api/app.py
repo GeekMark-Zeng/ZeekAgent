@@ -22,6 +22,7 @@ from zeekagent.api.credentials import router as credentials_router
 from zeekagent.api.events import router as events_router
 from zeekagent.api.execution import router as execution_router
 from zeekagent.api.exports import router as exports_router
+from zeekagent.api.forks import router as forks_router
 from zeekagent.api.jobs import router as jobs_router
 from zeekagent.api.memories import router as memories_router
 from zeekagent.api.middleware import (
@@ -44,6 +45,8 @@ from zeekagent.application.container_runtime import ContainerRuntime
 from zeekagent.application.credentials import CredentialService
 from zeekagent.application.embedding_tests import EmbeddingTests
 from zeekagent.application.exports import ExportService
+from zeekagent.application.fork_previews import ForkPreviewService
+from zeekagent.application.forks import ForkService
 from zeekagent.application.grants import GrantService
 from zeekagent.application.jobs import JobService
 from zeekagent.application.maintenance import retain_events
@@ -110,6 +113,12 @@ def create_app(
                 connections.business, settings, app.state.jobs, app.state.artifacts
             )
             await app.state.working_copies.prepare_legacy_sessions()
+            app.state.fork_previews = ForkPreviewService(
+                connections.business, app.state.artifacts, settings.forks
+            )
+            app.state.forks = ForkService(
+                connections.business, app.state.jobs, app.state.working_copies, app.state.agents
+            )
             app.state.exports = ExportService(
                 connections.business, app.state.jobs, app.state.artifacts, settings.exports
             )
@@ -204,6 +213,9 @@ def create_app(
                             app.state.working_copies.execute,
                             settings.working_copies.prepare_timeout_seconds,
                         ),
+                        "fork": JobHandler(
+                            app.state.forks.execute, settings.working_copies.prepare_timeout_seconds
+                        ),
                         "changeset": JobHandler(
                             app.state.changesets.execute,
                             settings.working_copies.prepare_timeout_seconds,
@@ -271,6 +283,7 @@ def create_app(
     app.add_middleware(JSONBodyMiddleware, max_bytes=settings.max_request_bytes)
     app.add_middleware(LocalAccessMiddleware, settings=settings)
     app.include_router(conversations_router)
+    app.include_router(forks_router)
     app.include_router(credentials_router)
     app.include_router(events_router)
     app.include_router(runs_router)

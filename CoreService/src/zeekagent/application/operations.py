@@ -20,6 +20,7 @@ from zeekagent.domain.operations import (
 )
 from zeekagent.domain.serialization import content_digest, new_id, utc_now
 from zeekagent.persistence.execution_tables import invocations
+from zeekagent.persistence.fork_anchors import invalidate_snapshot
 from zeekagent.persistence.job_tables import jobs
 from zeekagent.persistence.operation_tables import operation_resolutions, operations, retention_pins
 from zeekagent.persistence.pagination import Paginator
@@ -224,6 +225,7 @@ class OperationService:
                 )
             await self._owner(transaction, current)
             token = new_id("effect_attempt")
+            await invalidate_snapshot(transaction, current)
             return OperationLease(
                 await save_operation(transaction, current, status="running", claim_token=token),
                 token,

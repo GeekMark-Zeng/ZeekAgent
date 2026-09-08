@@ -1,6 +1,7 @@
 """Capture immutable pipeline evidence through the existing controlled copy store."""
 
-from typing import Any
+from contextlib import nullcontext
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import select
 
@@ -11,25 +12,38 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.file_snapshots import FileManifest, SnapshotBlob
 from zeekagent.domain.serialization import content_digest
 from zeekagent.domain.working_copies import WorkingCopySettings
+from zeekagent.persistence.fork_anchors import confirm_snapshot, snapshot_epoch
 from zeekagent.persistence.working_copy_tables import file_snapshots
 from zeekagent.persistence.workspace_capture import StableCapture
 from zeekagent.persistence.workspace_git import CaptureControl
-from zeekagent.runtime.file_tools import FileToolMiddleware
+
+if TYPE_CHECKING:
+    from zeekagent.runtime.file_tools import FileToolMiddleware
 
 
 class PipelineSnapshots:
-    def __init__(self, tools: FileToolMiddleware) -> None:
+    def __init__(self, tools: "FileToolMiddleware") -> None:
         self.tools = tools
 
-    async def capture(self) -> dict[str, Any] | None:
+    async def capture(
+        self, *, fenced: bool = False, lock_held: bool = False
+    ) -> dict[str, Any] | None:
         tools = self.tools
         copy = await tools.copy()
         if copy is None:
             return None
         if tools.files is None or tools.mutations is None:
             raise ServiceError(ErrorCode.DEPENDENCY_UNAVAILABLE, "The copy is not prepared.", 409)
-        await tools.processes.wait_run(tools.run.id)
-        async with tools.file_lock:
+        if fenced:
+            if any(process.run_id == tools.run.id for process in tools.processes.active.values()):
+                return None
+        else:
+            await tools.processes.wait_run(tools.run.id)
+        async with nullcontext() if lock_held else tools.file_lock:
+            async with tools.journal.database.transaction() as transaction:
+                epoch = await snapshot_epoch(transaction, copy.id) if fenced else 0
+            if epoch is None:
+                return None
             _, project = await tools.resolver.documents(copy.workspace_id)
             patch = project.settings.get("working_copies", {})
             if not isinstance(patch, dict) or set(patch) - {"exclude"}:
@@ -57,7 +71,11 @@ class PipelineSnapshots:
             )
             manifest = await owned_thread(lambda: store.verify(tree.manifest), control)
             identifier = "snapshot_" + content_digest(
-                {"run": tools.run.id, "manifest": tree.manifest.digest}
+                {
+                    "run": tools.run.id,
+                    "manifest": tree.manifest.digest,
+                    "head": tree.repository.head,
+                }
             ).removeprefix("sha256:")
             async with tools.journal.database.transaction() as transaction:
                 await publish_snapshot(
@@ -72,7 +90,12 @@ class PipelineSnapshots:
                     owner_kind="run",
                     owner_id=tools.run.id,
                     run_id=tools.run.id,
+                    repository=tree.repository,
                 )
+                if fenced and not await confirm_snapshot(
+                    transaction, copy.session_id, copy.id, identifier, epoch
+                ):
+                    return None
             return {
                 "snapshot_id": identifier,
                 "digest": tree.manifest.digest,

@@ -32,24 +32,43 @@ WorkspaceExportJobResult:
   - artifact_id
   additionalProperties: true
 ForkJobResult:
-  type: object
+  additionalProperties: true
   properties:
     kind:
       const: fork
+      default: fork
+      title: Kind
+      type: string
     session_id:
-      $ref: ../openapi.yaml#/components/schemas/Id
+      minLength: 1
+      title: Session Id
+      type: string
     working_copy_id:
       anyOf:
-      - $ref: ../openapi.yaml#/components/schemas/Id
+      - minLength: 1
+        type: string
       - type: 'null'
+      title: Working Copy Id
     projection_boundary:
-      $ref: ../openapi.yaml#/components/schemas/Id
+      anyOf:
+      - minLength: 1
+        type: string
+      - type: 'null'
+      title: Projection Boundary
+    root_path:
+      anyOf:
+      - minLength: 1
+        type: string
+      - type: 'null'
+      default: null
+      title: Root Path
   required:
   - kind
   - session_id
   - working_copy_id
   - projection_boundary
-  additionalProperties: true
+  title: ForkJobResult
+  type: object
 ExportJobResult:
   type: object
   properties:

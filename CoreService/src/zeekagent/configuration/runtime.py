@@ -14,6 +14,7 @@ from zeekagent.configuration.tool_permissions import tool_permissions
 from zeekagent.domain.agents import AgentBinding
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.exports import ExportSettings
+from zeekagent.domain.forks import ForkSettings
 from zeekagent.domain.models import Limits, MemorySettings, SearchSettings
 from zeekagent.domain.pipeline import PipelineSettings
 from zeekagent.domain.processes import ProcessSettings
@@ -58,6 +59,9 @@ async def apply_startup_limits(settings: AppSettings) -> None:
         )
         settings.sandbox = SandboxSettings.model_validate(
             overlay(settings.sandbox, document.settings.get("sandbox", {}))
+        )
+        settings.forks = ForkSettings.model_validate(
+            overlay(settings.forks, document.settings.get("forks", {}))
         )
     except ValidationError:
         raise ServiceError(
@@ -249,6 +253,6 @@ class RunConfigurationResolver:
             sandbox=self.settings.sandbox.model_dump(mode="json"),
             memory=memory.model_dump(mode="json"),
             tool_permissions=permissions.model_dump(mode="json"),
-            file_tool_version=14,
+            file_tool_version=15,
             source_digests={"user": document_digest(user), "workspace": document_digest(workspace)},
         )

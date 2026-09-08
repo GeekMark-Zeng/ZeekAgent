@@ -196,7 +196,7 @@ class RunConfiguration(StrictModel):
     delegated_write_paths: list[str] | None = None
     memory: dict[str, JsonValue] = Field(default_factory=dict)
     tool_permissions: dict[str, JsonValue] | None = None
-    file_tool_version: Literal[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14] = 1
+    file_tool_version: Literal[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] = 1
 
     @property
     def policy_mode(self) -> Literal["build", "plan"]:

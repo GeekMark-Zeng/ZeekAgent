@@ -9,6 +9,7 @@ from urllib.parse import urlsplit
 from pydantic import Field, field_validator
 
 from zeekagent.domain.exports import ExportSettings
+from zeekagent.domain.forks import ForkSettings
 from zeekagent.domain.models import Limits, MemorySettings, SearchSettings, StrictModel
 from zeekagent.domain.pipeline import PipelineSettings
 from zeekagent.domain.processes import ProcessSettings
@@ -77,6 +78,7 @@ class AppSettings(StrictModel):
     web: WebSettings = Field(default_factory=WebSettings)
     sandbox: SandboxSettings = Field(default_factory=SandboxSettings)
     pipeline: PipelineSettings = Field(default_factory=PipelineSettings)
+    forks: ForkSettings = Field(default_factory=ForkSettings)
 
     @field_validator("host")
     @classmethod

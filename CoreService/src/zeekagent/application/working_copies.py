@@ -5,6 +5,7 @@ from collections.abc import Callable
 from contextlib import suppress
 from datetime import datetime
 from pathlib import Path
+from typing import Literal
 
 from pydantic import JsonValue
 from sqlalchemy import insert, select, update
@@ -58,13 +59,36 @@ class WorkingCopyService:
         self.artifacts = artifact_service
         self.store = SnapshotContentStore(artifact_service.blobs)
 
-    async def allocate(self, transaction: Transaction, session: Session) -> str | None:
+    async def allocate(
+        self,
+        transaction: Transaction,
+        session: Session,
+        *,
+        source_snapshot_id: str | None = None,
+        job_kind: Literal["working_copy", "fork"] = "working_copy",
+        job_payload: dict[str, JsonValue] | None = None,
+    ) -> str | None:
         if session.workspace_id is None:
             return None
         identifier = new_id("copy")
-        snapshot_id = new_id("snapshot")
+        snapshot_id = source_snapshot_id or new_id("snapshot")
+        saved = None
+        if source_snapshot_id is not None:
+            saved = await transaction.connection.scalar(
+                select(file_snapshots.c.snapshot_json).where(
+                    file_snapshots.c.id == source_snapshot_id,
+                    file_snapshots.c.workspace_id == session.workspace_id,
+                )
+            )
+            if saved is None:
+                raise ServiceError(
+                    ErrorCode.DEPENDENCY_CONFLICT, "The selected snapshot is unavailable.", 409
+                )
         accepted = await self.jobs.enqueue_in_transaction(
-            transaction, "working_copy", {"working_copy_id": identifier}, recovery_policy="restart"
+            transaction,
+            job_kind,
+            {**(job_payload or {}), "working_copy_id": identifier},
+            recovery_policy="restart",
         )
         now = utc_now()
         copy = WorkingCopy(
@@ -76,7 +100,8 @@ class WorkingCopyService:
             root_path=str(
                 self.settings.data_dir / "workspaces" / session.workspace_id / "copies" / identifier
             ),
-            kind="snapshot",
+            kind=saved["kind"] if saved is not None else "snapshot",
+            base_head=saved["head"] if saved is not None else None,
             base_snapshot_id=snapshot_id,
             initial_snapshot_id=snapshot_id,
             job_id=str(accepted.body["job_id"]),
@@ -97,6 +122,16 @@ class WorkingCopyService:
         await transaction.connection.execute(
             update(sessions).where(sessions.c.id == session.id).values(working_copy_id=identifier)
         )
+        if saved is not None:
+            await transaction.connection.execute(
+                insert(retention_pins).values(
+                    target_kind="snapshot",
+                    target_id=snapshot_id,
+                    owner_kind="working_copy",
+                    owner_id=identifier,
+                    reason="Fork initial and review baseline",
+                )
+            )
         return identifier
 
     async def get(self, identifier: str) -> WorkingCopy:

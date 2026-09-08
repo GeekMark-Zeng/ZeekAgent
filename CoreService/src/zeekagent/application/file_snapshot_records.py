@@ -12,6 +12,7 @@ from zeekagent.persistence.artifact_tables import artifacts
 from zeekagent.persistence.operation_tables import retention_pins
 from zeekagent.persistence.transactions import Transaction
 from zeekagent.persistence.working_copy_tables import file_snapshots
+from zeekagent.persistence.workspace_git import Repository
 
 
 async def publish_snapshot(
@@ -28,6 +29,7 @@ async def publish_snapshot(
     owner_id: str,
     run_id: str | None = None,
     preferred_path: str | None = None,
+    repository: Repository | None = None,
 ) -> None:
     existing = await transaction.connection.scalar(
         select(file_snapshots.c.snapshot_json).where(file_snapshots.c.id == identifier)
@@ -43,9 +45,9 @@ async def publish_snapshot(
             created_at=captured_at.isoformat(),
             snapshot_json={
                 "manifest": reference.model_dump(mode="json"),
-                "kind": "snapshot",
-                "head": None,
-                "diagnostic": None,
+                "kind": repository.kind if repository else "snapshot",
+                "head": repository.head if repository else None,
+                "diagnostic": repository.diagnostic if repository else None,
                 "captured_at": captured_at.isoformat(),
             },
         )

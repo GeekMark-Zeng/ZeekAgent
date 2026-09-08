@@ -137,6 +137,10 @@ ServiceSettings:
       $ref: ../openapi.yaml#/components/schemas/ExportSettings
     working_copies:
       $ref: ../openapi.yaml#/components/schemas/WorkingCopySettings
+    forks:
+      $ref: ../openapi.yaml#/components/schemas/ForkSettings
+      description: Service-level fork limits. Only user configuration may set these
+        limits.
   required:
   - id
   - version
@@ -174,6 +178,10 @@ SettingsPatch:
       $ref: ../openapi.yaml#/components/schemas/ExportSettings
     working_copies:
       $ref: ../openapi.yaml#/components/schemas/WorkingCopySettings
+    forks:
+      $ref: ../openapi.yaml#/components/schemas/ForkSettings
+      description: Service-level fork limits. Only user configuration may set these
+        limits.
   additionalProperties: false
   minProperties: 1
   examples:
@@ -502,22 +510,6 @@ SessionPatch:
       type: boolean
   additionalProperties: false
   minProperties: 1
-SessionTree:
-  type: object
-  properties:
-    root_session_id:
-      $ref: ../openapi.yaml#/components/schemas/Id
-    sessions:
-      type: array
-      items:
-        $ref: ../openapi.yaml#/components/schemas/Session
-    snapshot_cursor:
-      $ref: ../openapi.yaml#/components/schemas/Cursor
-  required:
-  - root_session_id
-  - sessions
-  - snapshot_cursor
-  additionalProperties: true
 Message:
   type: object
   properties:

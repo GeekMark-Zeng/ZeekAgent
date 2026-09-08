@@ -266,6 +266,7 @@ class RunDriver:
                             self.web_transport,
                         )
                         await file_tools.prepare()
+                        file_tools.initial_snapshot = await file_tools.capture_boundary(fresh=True)
                         delegation = Delegation(self, file_tools, control.scope)
                         delegations.append(delegation)
                         delegation.register()
@@ -366,6 +367,8 @@ class RunDriver:
                             if control.reason is None:
                                 await stream.output()
                                 await self.processes.wait_run(run.id)
+                                if delegation is not None:
+                                    await delegation.parent.capture_boundary()
                         finally:
                             self.processes.request_stop_run(run.id)
                             watcher = monitor

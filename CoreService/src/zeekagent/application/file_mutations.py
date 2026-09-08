@@ -337,6 +337,7 @@ class FileMutationService:
                 owner_kind="operation",
                 owner_id=operation.id,
                 preferred_path=str(operation.target["path"]),
+                repository=tree.repository,
             )
             artifact_id = await transaction.connection.scalar(
                 select(artifacts.c.id).where(

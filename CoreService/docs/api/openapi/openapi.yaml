@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ZeekAgent CoreService API
-  version: 1.0.0-rc.16
+  version: 1.0.0-rc.17
   description: Design contract for the local single-user ZeekAgent core service. The
     running service exports its implemented subset separately at /openapi.json. Client
     authentication is not used; loopback, Host and browser Origin restrictions still
@@ -384,7 +384,7 @@ components:
     SessionPatch:
       $ref: ./schemas/runtime-1.yaml#/SessionPatch
     SessionTree:
-      $ref: ./schemas/runtime-1.yaml#/SessionTree
+      $ref: ./schemas/forks.yaml#/SessionTree
     Message:
       $ref: ./schemas/runtime-1.yaml#/Message
     MessageHit:
@@ -416,11 +416,11 @@ components:
     Checkpoint:
       $ref: ./schemas/runtime-2.yaml#/Checkpoint
     ForkPreviewCreate:
-      $ref: ./schemas/runtime-2.yaml#/ForkPreviewCreate
+      $ref: ./schemas/forks.yaml#/ForkPreviewCreate
     ForkPreview:
-      $ref: ./schemas/runtime-2.yaml#/ForkPreview
+      $ref: ./schemas/forks.yaml#/ForkPreview
     ForkCreate:
-      $ref: ./schemas/runtime-2.yaml#/ForkCreate
+      $ref: ./schemas/forks.yaml#/ForkCreate
     Job:
       $ref: ./schemas/runtime-2.yaml#/Job
     Artifact:
@@ -863,6 +863,10 @@ components:
       $ref: ./schemas/pipeline.yaml#/VerificationCheck
     VerificationReport:
       $ref: ./schemas/pipeline.yaml#/VerificationReport
+    ForkSettings:
+      $ref: ./schemas/forks.yaml#/ForkSettings
+    FileBoundary:
+      $ref: ./schemas/forks.yaml#/FileBoundary
   parameters:
     IfMatch:
       name: If-Match

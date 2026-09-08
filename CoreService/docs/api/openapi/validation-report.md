@@ -80,4 +80,6 @@ Schema 校验不能证明文件系统写入隔离、原子审核、权限匹配�
 
 2026-09-08 rc.16：增加 VerificationSettings/VerificationCheck/VerificationReport、Invocation.structured_result 和阶段 generation。146 操作、109 路径、289 模型；439 行分发 JSON 与模块化规范等价，所有 Schema 和两种 OpenAPI 标准验证通过。新增字段已进入实际执行、快照和事件回归；具体范围与测试记录见 I13b。
 
+2026-09-08 rc.17：增加 ForkSettings/FileBoundary，分叉响应附带具体边界与下载引用；无工作区的 file_snapshot_ref、空有效前缀的 projection_boundary 允许 null，补齐版本冲突 412。146 操作、109 路径、291 模型；441 行分发 JSON 与模块化规范等价，全部 Schema 及两种规范通过标准校验。实际 86 操作/68 路径；完整回归及两项旧夹具调整后的定向验证见 I14a。
+
 本次未运行应用测试或全量测试套件，因为没有新增业务实现；规范与示例验证已覆盖本次文档交付所需检查。

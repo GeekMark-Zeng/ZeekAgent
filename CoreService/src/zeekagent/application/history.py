@@ -18,6 +18,7 @@ from zeekagent.domain.resources import (
 )
 from zeekagent.domain.serialization import content_digest, new_id, utc_now
 from zeekagent.persistence import conversation_tables as tables
+from zeekagent.persistence.fork_anchors import anchor_message
 from zeekagent.persistence.history_queries import message_view
 from zeekagent.persistence.pagination import Paginator
 from zeekagent.persistence.search import match_expression, search_tokens
@@ -176,6 +177,7 @@ class HistoryService:
         return message
 
     async def _save_version(self, transaction: Transaction, message: Message) -> None:
+        await anchor_message(transaction, message)
         await transaction.connection.execute(
             insert(tables.message_versions).values(
                 message_id=message.id,

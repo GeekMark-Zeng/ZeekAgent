@@ -53,6 +53,7 @@ from zeekagent.integrations.git_reads import GitReads
 from zeekagent.persistence.conversation_tables import sessions
 from zeekagent.persistence.execution_repository import execution_event, get_invocation
 from zeekagent.persistence.file_snapshots import SnapshotContentStore
+from zeekagent.persistence.fork_tables import copy_snapshot_cursors
 from zeekagent.persistence.run_repository import run_record, run_row
 from zeekagent.persistence.working_copy_tables import working_copies
 from zeekagent.persistence.workspace_git import CaptureControl
@@ -61,6 +62,7 @@ from zeekagent.runtime.artifact_tools import read_artifact
 from zeekagent.runtime.event_projection import GraphEventProjection
 from zeekagent.runtime.human_tools import AskUserInput, ask_user, review_operation
 from zeekagent.runtime.model_observer import ModelObserver
+from zeekagent.runtime.pipeline_snapshots import PipelineSnapshots
 from zeekagent.runtime.policy import SteeringBoundary
 from zeekagent.runtime.process_tools import process_tool
 from zeekagent.runtime.shell_tools import ShellTools
@@ -118,6 +120,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
         self.frozen = ToolPermissionSnapshot.model_validate(configuration.tool_permissions)
         self.files: ReadOnlyFiles | None = None
         self.copy_id: str | None = None
+        self.initial_snapshot: dict[str, Any] | None = None
         self.tools = []
         self.external: dict[str, Callable[[FileMutationCall, dict[str, Any]], Awaitable[Any]]] = {}
         self.file_lock = asyncio.Lock()
@@ -613,6 +616,35 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             )
         return await handler(request)
 
+    async def capture_boundary(
+        self, *, fresh: bool = False, lock_held: bool = False
+    ) -> dict[str, Any] | None:
+        if self.configuration.file_tool_version < 15 or self.copy_id is None:
+            return None
+        if not fresh:
+            async with self.journal.database.engine.connect() as connection:
+                valid = await connection.scalar(
+                    select(copy_snapshot_cursors.c.snapshot_id).where(
+                        copy_snapshot_cursors.c.working_copy_id == self.copy_id,
+                        copy_snapshot_cursors.c.snapshot_epoch
+                        == copy_snapshot_cursors.c.effect_epoch,
+                    )
+                )
+            if valid is not None:
+                return None
+        try:
+            return await PipelineSnapshots(self).capture(fenced=True, lock_held=lock_held)
+        except (ServiceError, OSError, TimeoutError):
+            self.observer.context_diagnostics.append(
+                Diagnostic(
+                    code="fork_boundary_unavailable",
+                    severity="warning",
+                    message="A stable fork boundary is unavailable; "
+                    "select an explicit saved boundary in preview.",
+                )
+            )
+            return None
+
     async def awrap_tool_call(
         self,
         request: ToolCallRequest,
@@ -723,6 +755,8 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                 ),
             )
             if result is not None:
+                if result.status == "success":
+                    await self.capture_boundary(lock_held=call["name"] not in self.external)
                 receipt = state.operation.result if state.operation else None
                 artifact_id = (
                     (

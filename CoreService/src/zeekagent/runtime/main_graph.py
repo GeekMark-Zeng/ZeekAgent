@@ -99,7 +99,7 @@ def build_main_graph(
         observer.source_ids = prepared.source_ids
         observer.message_sources = prepared.message_sources
         observer.source_aliases = prepared.source_aliases
-        observer.context_diagnostics = prepared.diagnostics
+        observer.context_diagnostics = [*observer.context_diagnostics, *prepared.diagnostics]
         await phase("context", "completed")
         return {
             "verification_baseline": await verification_stage.baseline()

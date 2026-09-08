@@ -276,6 +276,8 @@
 | [VerificationSettings](#verificationsettings) | pipeline |
 | [VerificationCheck](#verificationcheck) | pipeline |
 | [VerificationReport](#verificationreport) | pipeline |
+| [ForkSettings](#forksettings) | forks |
+| [FileBoundary](#fileboundary) | forks |
 | [WorkspaceImportJobResult](#workspaceimportjobresult) | jobs |
 | [WorkspaceExportJobResult](#workspaceexportjobresult) | jobs |
 | [ForkJobResult](#forkjobresult) | jobs |
@@ -1099,6 +1101,8 @@ object
 
 ### `ForkPreview`
 
+`available_snapshots` 返回 FileBoundary 数组，列明可选文件状态及 manifest 下载链接。`omitted_message_ids` 包含所有未进入有效模型输入的消息；`omitted_open_group_ids` 专门标识未闭合工具组。原始前缀仍完整继承。
+
 | 字段 | 类型 | 必填 | 默认值 | 说明 |
 |---|---|---|---|---|
 | `id` | string | 是 | - | Opaque resource identifier. minLength=1 |
@@ -1108,7 +1112,7 @@ object
 | `preview_id` | [Id](api-models.md#id) | 是 | - |  |
 | `history_prefix_hash` | [Digest](api-models.md#digest) | 是 | - |  |
 | `requested_message_id` | [Id](api-models.md#id) | 是 | - |  |
-| `projection_boundary` | [Id](api-models.md#id) | 是 | - |  |
+| `projection_boundary` | [Id](api-models.md#id) / null | 是 | - | 有效投影的最后消息；空投影为 null |
 | `omitted_open_group_ids` | array<[Id](api-models.md#id)> | 是 | - |  |
 | `file_snapshot_ref` | [Id](api-models.md#id) / null | 是 | - |  |
 | `available_snapshot_ids` | array<[Id](api-models.md#id)> | 是 | - |  |
@@ -1119,11 +1123,13 @@ object
 
 ### `ForkCreate`
 
+无工作区时 file_snapshot_ref 必须显式为 null；有工作区时必须选择当前预览列出的快照。接受时再次校验前缀摘要、文件摘要、有效期及源会话配置版本。
+
 | 字段 | 类型 | 必填 | 默认值 | 说明 |
 |---|---|---|---|---|
 | `preview_id` | [Id](api-models.md#id) | 是 | - |  |
 | `history_prefix_hash` | [Digest](api-models.md#digest) | 是 | - |  |
-| `file_snapshot_ref` | [Id](api-models.md#id) | 是 | - |  |
+| `file_snapshot_ref` | [Id](api-models.md#id) / null | 是 | - | 明确选择的文件边界；无工作区为 null |
 | `title` | string | 否 | - |  |
 
 拒绝未声明字段
@@ -3895,12 +3901,14 @@ One JSON data object inside an SSE frame. The transport remains text/event-strea
 
 ### `ForkJobResult`
 
+`root_path` 为就绪副本的实际目录或 null。无有效历史投影时 projection_boundary 允许 null；工作区为空时 working_copy_id/root_path 均为 null。
+
 | 字段 | 类型 | 必填 | 默认值 | 说明 |
 |---|---|---|---|---|
 | `kind` | `"fork"` | 是 | - |  |
 | `session_id` | [Id](api-models.md#id) | 是 | - |  |
 | `working_copy_id` | [Id](api-models.md#id) / null | 是 | - |  |
-| `projection_boundary` | [Id](api-models.md#id) | 是 | - |  |
+| `projection_boundary` | [Id](api-models.md#id) / null | 是 | - | 有效投影的最后消息；空投影为 null |
 
 允许额外字段
 
@@ -4173,3 +4181,29 @@ One JSON data object inside an SSE frame. The transport remains text/event-strea
 | process_ids | array<string> | 必填，最多 256 个实际进程引用，服务核对归属和结果 |
 
 阶段报告还附带快照、配置摘要、实际子调用、进程收据和 stale 标记。具体检查选择、复用与恢复语义见[自动验证](../implementation/verification.md)。
+
+### `ForkSettings`
+
+| 字段 | 类型 | 默认值 | 说明 |
+|---|---|---|---|
+| preview_ttl_seconds | 正整数 | 1800 | 预览有效期；已接受的 Job 继续使用冻结内容 |
+| max_preview_messages | 正整数 | 10000 | 原始前缀最多消息数，超过时拒绝而不截断 |
+| max_preview_bytes | 正整数 | 16777216 | 前缀及模型结构投影的字节配额 |
+| max_tree_sessions | 正整数 | 1000 | 完整会话树的数量配额 |
+
+这些是用户配置中的服务级限制，配置管理接口及动态生效规则继续由 I21 承接。
+
+### `FileBoundary`
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| snapshot_id | Id | 不可变文件快照 |
+| message_id / message_version | Id / 正整数，均可 null | 关联消息的已保存版本；仅稳定边界时为空 |
+| message_ordinal | 非负整数 | 关联边界的持久消息位置 |
+| at_requested_message | boolean | 是否与请求的消息版本有精确关联 |
+| digest | Digest | 规范 manifest 的内容摘要 |
+| captured_at | date-time | 实际采集时间，不以时间代替消息顺序 |
+| kind / head | worktree 或 snapshot / string 或 null | 已保存的 Git 类型与提交信息 |
+| manifest_artifact_id / content_url | Id / string，均可 null | manifest 的公开产物引用和下载地址 |
+
+分叉只接受预览已列明并通过摘要校验的边界，不把父会话之后新增的快照混入子会话。
