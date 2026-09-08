@@ -15,3 +15,15 @@ YAML 使用受控 SafeLoader，拒绝构造标签、重复键、别名和日期�
 D51 的 merge_disjoint/unique_by_id 已提供可供原生通道使用的确定性 reducer；replace 沿用 LangGraph 原生单值通道。原生图测试证明并行合并保留初始数据，以及 replace 在同一步多写时拒绝。文档编译器的路由、join、循环和失败恢复调度仍待接入。参考：[python-jsonlogic 官方用法](https://jsonlogic.readthedocs.io/latest/usage/index.html)、[LangGraph add_edge](https://reference.langchain.com/python/langgraph/graph/state/StateGraph/add_edge)。
 
 I22 的完整静态验证/不可变版本、I23 编译执行及 I24 调试恢复均未在本批完成。
+
+## 本地静态校验（I22c）
+
+`validate_local` 在结构检查后解析受限 Schema，并验证节点输入、State 写入及最终输出。引用必须指向声明字段，数组下标必须是规范非负整数；`/output` 只用于当前节点的 State 写入。字面量直接验证，引用采用保守的 Schema 包含证明，保留数字/布尔区分、必填字段、附加字段、集合元素及长度/数值约束。可选字段存在性在运行时再检查，不通过静态 Schema 猜测实际值。
+
+审批输出要求必填布尔 decision_field；merge_disjoint 要求对象，unique_by_id 要求具有必填字符串或数字 ID 的对象数组。声明的 branch 输出不能收窄原生 `{matched,route}` 的实际形状。
+
+移除回边后按前向路径检查已完成输出。`join=all` 要求每种结构路由都能到达全部前驱，`join=any` 只能读取所有可能入口均已完成的结果；最终输出不能读取被跳过的分支。潜在并行 replace 写入要求改用确定性合并。循环体只能互不相交或严格嵌套，不能绕过其 entry 进入。此证明枚举结构路由，不求解条件之间的逻辑关系，规模超出既有结构预算时明确拒绝。
+
+原生汇合语义已通过 docs-langchain 和 reference-langchain 核验：多起点 `add_edge([...], target)` 等待全部完成；独立入边每个收到更新的 super-step 都可能执行 target。因此 any 不保证全 Run 只运行一次。[官方说明](https://docs.langchain.com/oss/python/langgraph/use-graph-api#defer-node-execution)、[方法签名](https://reference.langchain.com/python/langgraph/graph/state/StateGraph/add_edge)。
+
+116 项工作流定向测试通过，Ruff/mypy 通过。草案转换继续允许尚未解析资源的设计稿；这个本地入口尚不替代资源解析或真实编译，不创建可执行版本。
