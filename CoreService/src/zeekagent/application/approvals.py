@@ -7,6 +7,7 @@ from pydantic import JsonValue
 from sqlalchemy import insert, select
 
 from zeekagent.application.grants import create_grant, owner_scopes
+from zeekagent.application.jobs import job_event, job_row
 from zeekagent.application.operations import operation_row
 from zeekagent.domain.approvals import (
     Approval,
@@ -17,6 +18,7 @@ from zeekagent.domain.approvals import (
     GrantScope,
 )
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.jobs import Job
 from zeekagent.domain.operations import Operation
 from zeekagent.domain.serialization import new_id, utc_now
 from zeekagent.persistence.approval_repository import (
@@ -199,6 +201,28 @@ class ApprovalService:
                         update={"pending_approval_ids": [*run.pending_approval_ids, candidate.id]}
                     ),
                 )
+            else:
+                assert operation.job_id is not None
+                job = Job.model_validate(
+                    (await job_row(transaction, operation.job_id))["snapshot_json"]
+                )
+                updated = job.model_copy(
+                    update={
+                        "version": job.version + 1,
+                        "updated_at": now,
+                        "approval_ids": [*job.approval_ids, candidate.id],
+                    }
+                )
+                await transaction.update_versioned(
+                    jobs,
+                    job.id,
+                    job.version,
+                    {
+                        "updated_at": now.isoformat(),
+                        "snapshot_json": updated.model_dump(mode="json"),
+                    },
+                )
+                await job_event(transaction, updated)
             await approval_event(transaction, candidate)
             return candidate
 

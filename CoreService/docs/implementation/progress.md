@@ -743,3 +743,8 @@
 - `job-approval-integration.log`：30 项后台/Run 审批、Job 核对恢复及调度通过。
 - 真实 Python stdio 服务先复现适配器退出后 keep_alive 进程残留，修复为官方 Client.close 完整释放。另先复现适配器构造失败导致启动等待不结束，再纳入统一异常释放。`mcp-complete-lifecycle.log` 9 项通过，含真实 Windows stdio；聚合客户端要求按服务器分别持有。
 - ruff、mypy（317 源码文件）及三平台静态检查通过；本批采用受影响集合，未重复完整套件。MCP 连接资源/认证及安装业务处理器仍继续实施。
+
+### 后台审批引用读回补记
+
+- 先复现 Job 的 approval_ids 未记录已创建审批，随后在创建审批的同一事务中更新 Job 版本、关联 IDs 与事件。已解决的审批仍可通过这些关联回查历史。
+- `job-approval-ids-fix.log`：19 项 Job/Run 审批回归通过；ruff/mypy 通过，未运行完整套件。

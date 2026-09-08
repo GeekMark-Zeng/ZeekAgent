@@ -37,6 +37,7 @@ async def test_job_waits_and_valid_decision_requeues_the_same_identity(app, clie
     lease = await app.state.jobs.claim_next({"provider_test"})
     effect = await operation(app, lease)
     approval = await app.state.approvals.request(effect.id, high_risk=True)
+    assert (await app.state.jobs.get(job_id)).approval_ids == [approval.id]
     with pytest.raises(JobSuspended):
         await app.state.job_approvals.wait(lease, approval.id)
     assert (await app.state.jobs.get(job_id)).status == "waiting_approval"
