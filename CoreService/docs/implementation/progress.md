@@ -791,3 +791,8 @@
 - 先复现长内部幂等键导致注册失败、仅重命名取消授权、删除遗漏待授权依赖，再修复并验证。`oauth-integration.log` 32 项通过；`oauth-final-runtime.log` 32 项通过；改为原生 MCP 握手触发授权后的 `oauth-native-handshake.log` 15 项通过；`oauth-storage-edges.log` 7 项、`oauth-body-limits.log` 2 项通过。
 - 直接锁定 MCP SDK 2.1.1，uv.lock/requirements.lock.txt 同步。OpenAPI rc.25 补充 callback_url、iss 和 MCP 事件资源引用；设计仍 146 操作/109 路径/293 模型，运行时 111 操作/84 路径。本批只运行受影响集合，未运行完整套件；其余交付与真实外部账户验收继续实施。
 - 最终静态检查：ruff、Windows/Linux/macOS 的 mypy（339 源码文件）通过；OAuth 原生握手改动后的 wheel/sdist、OpenAPI YAML/JSON 与全部 Schema 均复核。未运行完整套件。
+
+### I19i：legacy SSE 真实回环验证
+
+- 原生 FastMCP SSE 服务与服务持有的本机 TCP 监听器验证连接复用、头传递、取消及完整关闭；通过真实 SSE 完成显式端点 OAuth/PKCE，令牌只交换一次。
+- `mcp-sse-complete.log` 3 项通过，ruff 通过；本批只新增传输验收测试和文档，未运行完整套件。无新增协议实现，外部部署及其他操作系统验收继续保留。

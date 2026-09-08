@@ -104,3 +104,9 @@ settings:
 验证记录：OAuth/存储/传输/升级组合 32 项、OAuth/连接/主 Agent 组合 32 项通过；原生握手及全部 OAuth API 最新 15 项通过，环境令牌/加密存储等 7 项和响应边界 2 项通过。真实外部账户、其他操作系统和完整 legacy SSE 仍待交付验收，不由原生库加本地协议服务的验证替代。
 
 依据：[LangChain MCP OAuth](https://docs.langchain.com/oss/python/langchain/mcp/auth#oauth-authentication)。直接使用锁定的 MCP SDK 2.1.1 原生协议实现，保持与所选 MCPAdapter/FastMCP 一致，不引入第二套 OAuth 库。
+
+## legacy SSE 真实网络验证（I19i）
+
+使用服务持有的回环 TCP 监听器和原生 FastMCP SSE 服务，验证同一 GET 事件流跨多次调用复用、请求头传递到 GET/POST、取消通知到达服务端且无需重新连接、关闭后流和监听任务释放。另通过真实 SSE 网络完成显式端点 OAuth/PKCE，检查原生 verifier/challenge、单次令牌交换和临时授权连接释放。
+
+`mcp-sse-complete.log` 三项通过。这是当前 Windows 的真实回环网络测试，补充此前的 SSE 构造验证；外部部署、实际账户与其他操作系统仍由最终交付验收承接。没有新增或替代 MCP 协议实现。
