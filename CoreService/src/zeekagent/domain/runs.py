@@ -200,6 +200,7 @@ class RunConfiguration(StrictModel):
     intent_binding: ModelBinding | None = None
     intent_fallback_bindings: list[ModelBinding] = Field(default_factory=list)
     parent_agent_binding: AgentBinding | None = None
+    workflow_parent: bool = Field(default=False, exclude_if=lambda value: not value)
     delegated_write_paths: list[str] | None = None
     memory: dict[str, JsonValue] = Field(default_factory=dict)
     skills: list[dict[str, JsonValue]] = Field(default_factory=list)
@@ -209,6 +210,9 @@ class RunConfiguration(StrictModel):
 
     @property
     def policy_mode(self) -> Literal["build", "plan"]:
+        if self.workflow_parent and self.parent_agent_binding is not None:
+            if self.parent_agent_binding.policy_mode == "plan":
+                return "plan"
         return (
             self.agent_binding.policy_mode
             if self.agent_binding

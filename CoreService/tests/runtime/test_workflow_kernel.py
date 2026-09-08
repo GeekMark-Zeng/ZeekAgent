@@ -176,3 +176,26 @@ def test_state_writes_cannot_target_undeclared_channel_fields(document, outputs)
     with pytest.raises(ServiceError) as error:
         compile(document, outputs)
     assert error.value.details["path"] == "/nodes/summarize/state_writes/undeclared"
+
+
+@pytest.mark.parametrize("name", ["workflow_input", "qualified:node", "choice|node"])
+async def test_document_node_names_do_not_collide_with_native_channels_or_namespaces(
+    document, outputs, config, name
+):
+    document["nodes"][name] = document["nodes"].pop("draft")
+    outputs[name] = outputs.pop("draft")
+    document["entry"] = name
+    for edge in document["edges"]:
+        if edge["from"] == "draft":
+            edge["from"] = name
+    document["nodes"]["route"]["default_to"] = name
+    document["loops"][0]["entry"] = name
+    document["loops"][0]["back_edge"]["to"] = name
+    for node in document["nodes"].values():
+        for binding in node["bindings"].values():
+            if "from" in binding:
+                binding["from"] = binding["from"].replace("/nodes/draft/", "/nodes/" + name + "/")
+    kernel, calls = compile(document, outputs)
+    result = await kernel.graph.ainvoke(kernel.initial({"topic": "topic"}), config)
+    assert result["__interrupt__"][0].value["type"] == "workflow_approval"
+    assert calls[0]["node_id"] == name

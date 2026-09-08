@@ -1,8 +1,10 @@
 """Choose native structured-output strategies for each actual model candidate."""
 
 from collections.abc import Awaitable, Callable
+from copy import deepcopy
 from typing import Any
 
+from jsonschema import Draft202012Validator
 from langchain.agents.middleware import AgentMiddleware, AgentState, ModelRequest, ModelResponse
 from langchain.agents.structured_output import ProviderStrategy, ToolStrategy
 from pydantic import BaseModel
@@ -10,9 +12,27 @@ from pydantic import BaseModel
 from zeekagent.domain.errors import ErrorCode, ServiceError
 
 
+class StructuredResultSchema:
+    def __init__(self, schema: type[BaseModel] | dict[str, Any]) -> None:
+        self.model = None if isinstance(schema, dict) else schema
+        self.schema = deepcopy(schema) if isinstance(schema, dict) else schema.model_json_schema()
+        self.name = str(self.schema.get("title", "response_format"))
+
+    def validate(self, value: Any) -> dict[str, Any]:
+        if self.model is not None:
+            return self.model.model_validate(value).model_dump(mode="json")
+        if not isinstance(value, dict) or not Draft202012Validator(self.schema).is_valid(value):
+            raise ServiceError(
+                ErrorCode.MODEL_CAPABILITY_UNSUPPORTED,
+                "The model result does not match its structured output schema.",
+                422,
+            )
+        return deepcopy(value)
+
+
 class StructuredOutputFormat(AgentMiddleware[AgentState[Any], Any]):
-    def __init__(self, schema: type[BaseModel]) -> None:
-        self.schema = schema.model_json_schema()
+    def __init__(self, schema: type[BaseModel] | dict[str, Any]) -> None:
+        self.schema = StructuredResultSchema(schema).schema
 
     async def awrap_model_call(
         self,

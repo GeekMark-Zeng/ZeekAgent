@@ -27,6 +27,8 @@ class CompiledWorkflow:
     nodes: WorkflowNodes
     document_digest: str
     compiled_graph_digest: str
+    node_names: dict[str, str]
+    completion_names: dict[str, str]
 
     def initial(self, value: dict[str, Any]) -> dict[str, Any]:
         validate_value(self.nodes.bindings.input, value, "/input")
@@ -103,6 +105,10 @@ def compile_workflow(
         used.add(name)
         return name
 
+    native_names = {
+        name: host_name("node_" + str(index)) if ":" in name or "|" in name else name
+        for index, name in enumerate(names)
+    }
     complete = {name: host_name("complete_" + str(index)) for index, name in enumerate(names)}
     gates = {
         loop.entry: host_name("loop_" + str(index)) for index, loop in enumerate(document.loops)
@@ -117,15 +123,20 @@ def compile_workflow(
 
     for name in names:
         graph.add_node(
-            name,
+            native_names[name],
             nodes.execute(name, runnables.get(name)),
             timeout=document.nodes[name].timeout_seconds,
+            metadata={"workflow_node_id": name, "workflow_stage": "execute"},
         )
-        graph.add_node(complete[name], nodes.complete(name))
-        graph.add_edge(name, complete[name])
+        graph.add_node(
+            complete[name],
+            nodes.complete(name),
+            metadata={"workflow_node_id": name, "workflow_stage": "complete"},
+        )
+        graph.add_edge(native_names[name], complete[name])
     for loop in document.loops:
         graph.add_node(gates[loop.entry], nodes.gate(loop))
-        graph.add_edge(gates[loop.entry], loop.entry)
+        graph.add_edge(gates[loop.entry], native_names[loop.entry])
     for identity in signals.values():
         graph.add_node(identity, signal)
     graph.add_node(finish, nodes.finish, defer=True)
@@ -136,7 +147,7 @@ def compile_workflow(
 
         def route(state: dict[str, Any]) -> str | list[Send]:
             if state[outcomes[name]]["status"] == "retry":
-                return name
+                return native_names[name]
             targets = outgoing
             if document.nodes[name].type == "branch":
                 selected = state[outputs[name]]["route"]
@@ -151,10 +162,13 @@ def compile_workflow(
         graph.add_conditional_edges(
             complete[name],
             router(name),
-            [name, *[value for (source, _), value in signals.items() if source == name]],
+            [
+                native_names[name],
+                *[value for (source, _), value in signals.items() if source == name],
+            ],
         )
         incoming = [signals[(source, name)] for source in sorted(flow.parents[name])]
-        target = gates.get(name, name)
+        target = gates.get(name, native_names[name])
         if incoming and document.nodes[name].join == "all":
             graph.add_edge(incoming, target)
         else:
@@ -165,7 +179,7 @@ def compile_workflow(
             graph.add_edge(signals[(source, target)], finish)
         elif (source, target) in flow.back_edges:
             graph.add_edge(signals[(source, target)], gates[target])
-    graph.add_edge(START, gates.get(document.entry, document.entry))
+    graph.add_edge(START, gates.get(document.entry, native_names[document.entry]))
     before = interrupt_before or []
     after = interrupt_after or []
     if (set(before) | set(after)) - set(names):
@@ -173,7 +187,7 @@ def compile_workflow(
     compiled = graph.compile(
         checkpointer=checkpointer,
         store=store,
-        interrupt_before=before,
+        interrupt_before=[native_names[name] for name in before],
         interrupt_after=[complete[name] for name in after],
         name=document.id,
     )
@@ -186,4 +200,4 @@ def compile_workflow(
         "edges": sorted([list(edge) for edge in flow.edges]),
     }
     identity = content_digest(identity_value)
-    return CompiledWorkflow(compiled, nodes, document_digest, identity)
+    return CompiledWorkflow(compiled, nodes, document_digest, identity, native_names, complete)

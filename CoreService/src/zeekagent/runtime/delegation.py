@@ -1,6 +1,7 @@
 """Run one-level specialists as native, independently checkpointed tool subgraphs."""
 
 import asyncio
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Annotated, Any
 
 from langchain.agents import create_agent
@@ -47,7 +48,7 @@ from zeekagent.runtime.model_observer import ModelObserver
 from zeekagent.runtime.model_scope import ModelCallScope
 from zeekagent.runtime.policy import ModelDispatchGate, SteeringBoundary
 from zeekagent.runtime.structured_messages import record_structured_messages
-from zeekagent.runtime.structured_output import StructuredOutputFormat
+from zeekagent.runtime.structured_output import StructuredOutputFormat, StructuredResultSchema
 from zeekagent.runtime.summary_runner import SummaryRunner
 
 if TYPE_CHECKING:
@@ -87,8 +88,17 @@ class SpecialistState(AgentState[Any]):
     zeek_invocation_id: str
 
 
+@dataclass(frozen=True)
+class AgentAssignment:
+    task: str
+    context: str = ""
+    images: list[InputImageBlock] = field(default_factory=list)
+
+
 class Delegation:
-    response_schema: type[BaseModel] | None = None
+    response_schema: type[BaseModel] | dict[str, Any] | None = None
+    invocation_prefix = "delegate:"
+    assignment_instruction = "Return a concise supported summary of this assignment."
 
     def __init__(
         self,
@@ -150,6 +160,7 @@ class Delegation:
             update={
                 "agent_binding": selected.agent,
                 "parent_agent_binding": self.configuration.agent_binding,
+                "workflow_parent": False,
                 "model_ref": selected.model.model_ref,
                 "model_binding": selected.model,
                 "fallback_bindings": selected.fallbacks,
@@ -231,7 +242,7 @@ class Delegation:
     async def invoke(
         self,
         call: FileMutationCall,
-        request: DelegateInput,
+        request: DelegateInput | AgentAssignment,
         configuration: RunConfiguration,
         policy: AgentPolicy,
     ) -> dict[str, Any]:
@@ -240,7 +251,7 @@ class Delegation:
         invocation = await journal.begin_invocation(
             run.id,
             run.generation,
-            "delegate:" + call.logical_key,
+            self.invocation_prefix + call.logical_key,
             kind="subagent",
             agent_ref=configuration.agent_ref,
             model_ref=configuration.model_ref,
@@ -280,11 +291,16 @@ class Delegation:
         summary = None
         structured_result = None
         suspended = False
+        output_schema = (
+            StructuredResultSchema(self.response_schema)
+            if self.response_schema is not None
+            else None
+        )
         try:
             await self.restore(observer)
 
             async def authorize(binding: Any) -> None:
-                await self.parent.authorize("delegate_task", {})
+                await self.authorize_parent()
                 await self.driver.policy.authorize(binding)
                 await policy.current_limit()
 
@@ -304,6 +320,7 @@ class Delegation:
                     self.parent.processes,
                     self.driver.credentials,
                     self.driver.web_transport,
+                    self.tool_connections(),
                 )
                 tools.file_lock = self.parent.file_lock
                 assert configuration.model_binding is not None
@@ -368,14 +385,16 @@ class Delegation:
                     tools=[],
                     middleware=middleware,
                     state_schema=SpecialistState,
-                    response_format=AutoStrategy(self.response_schema.model_json_schema())
-                    if self.response_schema is not None
+                    response_format=AutoStrategy(output_schema.schema)
+                    if output_schema is not None
                     else None,
                     name="specialist",
-                    system_prompt=system_prompt(self.configuration.policy_mode)
+                    system_prompt=system_prompt(self.prompt_mode(configuration))
                     + "\n\n"
                     + configuration.agent_binding.definition.system_prompt
-                    + "\nReturn a concise supported summary of this assignment. "
+                    + "\n"
+                    + self.assignment_instruction
+                    + " "
                     "Do not assume access to the parent conversation.",
                 )
                 content = request.task + (
@@ -413,20 +432,16 @@ class Delegation:
                     ),
                     "",
                 )
-                if self.response_schema is not None:
+                if output_schema is not None:
                     if "structured_response" not in response:
                         raise ServiceError(
                             ErrorCode.MODEL_CAPABILITY_UNSUPPORTED,
                             "The verifier returned no structured report.",
                             422,
                         )
-                    structured_result = self.response_schema.model_validate(
-                        response["structured_response"]
-                    ).model_dump(mode="json")
+                    structured_result = output_schema.validate(response["structured_response"])
                     summary = str(structured_result.get("summary", summary or ""))
-                    await record_structured_messages(
-                        observer, run, response, self.response_schema.__name__
-                    )
+                    await record_structured_messages(observer, run, response, output_schema.name)
                 status = "succeeded"
         except GraphInterrupt as error:
             suspended = True
@@ -478,3 +493,12 @@ class Delegation:
 
             invocation = await complete_cleanup(finalize())
         return delegate_result(invocation, run.session_id)
+
+    async def authorize_parent(self) -> None:
+        await self.parent.authorize("delegate_task", {})
+
+    def prompt_mode(self, configuration: RunConfiguration) -> str:
+        return self.configuration.policy_mode
+
+    def tool_connections(self) -> Any:
+        return None

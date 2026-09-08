@@ -51,7 +51,7 @@ class McpTools:
     def eligible(self, binding: McpToolBinding) -> bool:
         agent = self.configuration.agent_binding
         return (
-            self.configuration.parent_agent_binding is None
+            (self.configuration.parent_agent_binding is None or self.configuration.workflow_parent)
             and (agent is None or agent.definition.type == "main")
             and all(
                 permits(limit.allowed_tools, binding.tool) for limit in self.frozen.limits("frozen")

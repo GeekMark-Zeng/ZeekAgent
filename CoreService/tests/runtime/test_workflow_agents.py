@@ -1,0 +1,187 @@
+"""Workflow Agent nodes use native models, structured outputs, and live parent permissions."""
+
+import asyncio
+from typing import TypedDict
+
+import pytest
+from langgraph.graph import END, START, StateGraph
+
+from tests.runtime.test_delegation import invocation_records, transport
+from tests.runtime.test_driver import accept
+from tests.runtime.test_driver import execution as execution
+from tests.runtime.test_intent_pipeline import json_stream
+from zeekagent.application.agents import AgentService
+from zeekagent.configuration.agent_selection import bind_definition
+from zeekagent.domain.agents import AgentPatch
+from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.workflows import AgentNode
+from zeekagent.runtime.agent_policy import AgentPolicy
+from zeekagent.runtime.event_projection import GraphEventProjection
+from zeekagent.runtime.file_tools import FileToolMiddleware
+from zeekagent.runtime.model_observer import ModelObserver
+from zeekagent.runtime.model_scope import ModelCallScope
+from zeekagent.runtime.structured_output import StructuredResultSchema
+from zeekagent.runtime.workflow_agents import WorkflowAgentRunner
+from zeekagent.runtime.workflow_values import WorkflowNodeFailure
+
+
+class ResultState(TypedDict):
+    result: dict
+
+
+async def prepare(execution, *, tools=None, agent_name="code-reviewer", parent_mode="build"):
+    runs, driver, session, *_ = execution
+    await accept(runs, session, mode=parent_mode)
+    run = await runs.claim("workflow-agent")
+    config = await runs.configuration(run.id)
+    invocation = await driver.journal.begin_invocation(
+        run.id, run.generation, "workflow-root", kind="workflow"
+    )
+    attempt = await driver.journal.begin_attempt(invocation.id, "workflow-graph", kind="graph")
+    observer = ModelObserver(driver.journal, invocation.id, parent_attempt_id=attempt.id)
+    parent = FileToolMiddleware(
+        run,
+        config,
+        driver.settings,
+        observer,
+        GraphEventProjection(observer),
+        driver.processes,
+        driver.credentials,
+    )
+    await parent.prepare()
+    candidates = await AgentPolicy(runs.database, driver.settings, config).catalog.available(None)
+    selected = bind_definition(
+        next(item for item in candidates if item.definition.name == agent_name), candidates
+    )
+    node = AgentNode.model_validate(
+        {
+            "type": "agent",
+            "agent_ref": selected.id,
+            "model_ref": None,
+            "input_schema": {
+                "type": "object",
+                "properties": {"topic": {"type": "string"}},
+                "required": ["topic"],
+            },
+            "output_schema": {
+                "type": "object",
+                "properties": {"text": {"type": "string"}},
+                "required": ["text"],
+            },
+            "bindings": {"topic": {"from": "/input/topic"}},
+            "tools": tools or [],
+            "prompt": "Return a concise workflow result.",
+        }
+    )
+    checks = []
+
+    async def authorize():
+        checks.append(True)
+        await AgentPolicy(runs.database, driver.settings, config).current_limit()
+
+    runner = WorkflowAgentRunner(
+        driver, parent, ModelCallScope(), authorize, asyncio.Semaphore(2), node.output_schema
+    )
+    return run, config, selected, node, runner, checks
+
+
+async def test_workflow_agent_runs_native_structured_model_and_records_independent_invocation(
+    execution,
+):
+    run, config, agent, node, runner, checks = await prepare(execution)
+
+    async def respond(payload):
+        assert payload["response_format"]["json_schema"]["name"] == "WorkflowOutput"
+        assert "WORKFLOW_TOPIC" in str(payload["messages"])
+        return json_stream({"output": {"text": "Workflow result"}})
+
+    transport(execution, respond)
+
+    async def execute(state):
+        return {
+            "result": await runner.execute_node(
+                node, agent, config.model_binding, [], {"topic": "WORKFLOW_TOPIC"}, "native-task"
+            )
+        }
+
+    graph = (
+        StateGraph(ResultState)
+        .add_node("agent", execute)
+        .add_edge(START, "agent")
+        .add_edge("agent", END)
+        .compile(checkpointer=execution[1].connections.saver)
+    )
+    result = await graph.ainvoke({}, {"configurable": {"thread_id": run.thread_id}})
+    assert result["result"] == {"text": "Workflow result"}
+    assert len(checks) >= 2
+    records = await invocation_records(execution[0], run.id)
+    child = next(item for item in records if item["kind"] == "subagent")
+    assert child["status"] == "succeeded"
+    assert child["structured_result"] == {"output": {"text": "Workflow result"}}
+
+
+async def test_workflow_agent_configuration_intersects_parent_and_node_tool_limits(execution):
+    _, config, agent, node, runner, _ = await prepare(execution, tools=["read_file"])
+    frozen = runner.node_configuration(node, agent, config.model_binding, [])
+    assert frozen.workflow_parent is True
+    assert frozen.parent_agent_binding == config.agent_binding
+    assert frozen.tool_permissions["agent"]["allowed_tools"] == ["read_file"]
+    assert frozen.tool_permissions["parent"] == config.tool_permissions["agent"]
+    limit = await AgentPolicy(execution[0].database, execution[1].settings, frozen).current_limit(
+        "read_file"
+    )
+    assert limit.permission == "workspace_readonly"
+
+
+def test_json_structured_output_schema_preserves_types_and_freezes_input():
+    schema = {
+        "title": "WorkflowOutput",
+        "type": "object",
+        "properties": {"output": {"type": "integer"}},
+        "required": ["output"],
+        "additionalProperties": False,
+    }
+    compiled = StructuredResultSchema(schema)
+    schema["properties"]["output"] = {"type": "string"}
+    assert compiled.validate({"output": 1}) == {"output": 1}
+    with pytest.raises(ServiceError) as error:
+        compiled.validate({"output": True})
+    assert error.value.code == ErrorCode.MODEL_CAPABILITY_UNSUPPORTED
+
+
+async def test_invalid_native_structured_output_is_a_known_workflow_node_failure(execution):
+    _, config, agent, node, runner, _ = await prepare(execution)
+
+    async def respond(payload):
+        return json_stream({"output": {"text": 123}})
+
+    transport(execution, respond)
+    with pytest.raises(WorkflowNodeFailure):
+        await runner.execute_node(
+            node, agent, config.model_binding, [], {"topic": "topic"}, "bad-output"
+        )
+
+
+async def test_workflow_node_cannot_widen_parent_plan_mode(execution):
+    _, config, agent, node, runner, _ = await prepare(
+        execution, agent_name="build", parent_mode="plan"
+    )
+    frozen = runner.node_configuration(node, agent, config.model_binding, [])
+    assert frozen.policy_mode == "plan"
+    assert runner.prompt_mode(frozen) == "plan"
+    assert "workflow_parent" not in config.model_dump()
+    limit = await AgentPolicy(execution[0].database, execution[1].settings, frozen).current_limit()
+    assert limit.permission == "workspace_readonly"
+
+
+async def test_live_parent_revocation_blocks_workflow_node_tool_dispatch(execution):
+    _, config, agent, node, runner, _ = await prepare(execution, tools=["read_file"])
+    frozen = runner.node_configuration(node, agent, config.model_binding, [])
+    policy = AgentPolicy(execution[0].database, execution[1].settings, frozen)
+    assert "read_file" in (await policy.current_limit("read_file")).allowed_tools
+    service = AgentService(execution[0].database, execution[1].settings)
+    parent = await service.get(config.agent_binding.id)
+    await service.change(parent.id, AgentPatch(enabled=False), parent.version)
+    with pytest.raises(ServiceError) as error:
+        await policy.current_limit("read_file")
+    assert error.value.code == ErrorCode.PERMISSION_DENIED
