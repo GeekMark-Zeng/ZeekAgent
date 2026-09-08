@@ -39,6 +39,7 @@ from zeekagent.api.providers import router as providers_router
 from zeekagent.api.runs import router as runs_router
 from zeekagent.api.skills import router as skills_router
 from zeekagent.api.workflow_conversion import router as workflow_conversion_router
+from zeekagent.api.workflow_debug import router as workflow_debug_router
 from zeekagent.api.workflows import router as workflows_router
 from zeekagent.api.working_copies import router as working_copies_router
 from zeekagent.application.agents import AgentService
@@ -73,7 +74,9 @@ from zeekagent.application.share_previews import SharePreviewService
 from zeekagent.application.shares import SharePublisher
 from zeekagent.application.skills import SkillService
 from zeekagent.application.workflow_conversion import WorkflowConversionService
+from zeekagent.application.workflow_debug import WorkflowDebugService
 from zeekagent.application.workflow_runs import WorkflowRunService
+from zeekagent.application.workflow_state_edits import WorkflowStateEdits
 from zeekagent.application.workflow_versions import WorkflowVersionService
 from zeekagent.application.workflows import WorkflowService
 from zeekagent.application.working_copies import WorkingCopyService
@@ -217,6 +220,10 @@ def create_app(
             app.state.workflow_runs = WorkflowRunService(
                 app.state.runs, app.state.workflow_versions
             )
+            app.state.workflow_state_edits = WorkflowStateEdits(
+                WorkflowDebugService(app.state.runs, app.state.workflow_versions, connections.saver)
+            )
+            await app.state.workflow_state_edits.recover()
             app.state.events = EventLog(connections.business, batch_size=settings.events.batch_size)
             app.state.memory_extraction = MemoryExtractionService(
                 app.state.jobs,
@@ -411,6 +418,7 @@ def create_app(
     app.include_router(contexts_router)
     app.include_router(workflow_conversion_router)
     app.include_router(workflows_router)
+    app.include_router(workflow_debug_router)
     app.include_router(working_copies_router)
     app.include_router(changesets_router)
     app.include_router(processes_router)

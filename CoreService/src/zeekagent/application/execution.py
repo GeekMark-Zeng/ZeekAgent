@@ -87,7 +87,13 @@ class ExecutionJournal:
                 model_ref=model_ref,
                 depth=parent.depth + 1 if parent else 0,
                 generation=generation,
-                debug_capabilities=["events"] if kind == "workflow" else ["events", "context"],
+                debug_capabilities=(
+                    ["events", "state", "node_breakpoints"]
+                    if kind == "workflow" and parent is None and run.workflow_version_id is not None
+                    else ["events"]
+                    if kind == "workflow"
+                    else ["events", "context"]
+                ),
             )
             await transaction.connection.execute(
                 insert(tables.invocations).values(

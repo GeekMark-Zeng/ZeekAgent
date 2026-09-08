@@ -269,6 +269,8 @@ D29将Python／JS工作流代码节点移至V2。V1导入、保存、校验或�
 
 debug/state为脱敏投影，含 `checkpoint_ref,superstep,next_nodes,values,editable_fields`；不暴露密钥、连接、句柄。更新须满足schema及允许修改字段，经 `update_state` 创建分支checkpoint；它不是文件回滚。节点skip必须提交schema合法的替代输出或引用已定义默认值，否则422。
 
+具体字段规则：values 为顶层 State 字段映射；editable_fields 仅列出已声明且使用 replace 语义的字段。普通更新不改写输入、节点输出、累计 reducer 或内部运行身份。并行更新来源不明确时，可指定已完成的 node_id 作为分支来源；其后的步骤按新分支执行。存在原生待答中断时先回答问题；skip 仅替代当前失败节点，多个并行待答中断通过 inputs 处理，避免作废其他待答问题。断点集合具有独立版本，运行暂停时修改；读取子图使用显式逻辑 graph_path。
+
 AGENTS、Skill、Plugin和Provider目录响应均带来源／覆盖诊断。D25列表整体替换、Plugin独立命名空间、裸名仅唯一时解析；`clear`只清当前有效上下文。D26安装计划包含隔离环境及依赖，审批前不安装，安装失败不激活。
 
 ## 10. 持久化提交与崩溃核对

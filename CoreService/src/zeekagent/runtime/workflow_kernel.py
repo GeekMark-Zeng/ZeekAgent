@@ -82,6 +82,7 @@ def compile_workflow(
         "invocation_id": str,
         "generation": int,
         "config_digest": str,
+        "workflow_edit_id": str,
         "workflow_input": dict[str, Any],
         "workflow_output": dict[str, Any],
         "workflow_records": Annotated[dict[str, Any], merge_disjoint],

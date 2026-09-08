@@ -7,6 +7,7 @@ from langchain_core.runnables import Runnable, RunnableLambda
 
 from zeekagent.application.workflow_validation import validate_local
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.workflow_debug import Breakpoint
 from zeekagent.domain.workflow_identity import dependency_digests
 from zeekagent.domain.workflow_resources import WorkflowDependencies, WorkflowVersion
 from zeekagent.domain.workflows import AgentNode, McpToolNode, Permission, WorkflowDocument
@@ -41,6 +42,7 @@ class WorkflowGraphFactory:
         store: Any = None,
         interrupt_before: list[str] | None = None,
         interrupt_after: list[str] | None = None,
+        breakpoints: list[Breakpoint] | None = None,
     ) -> CompiledWorkflow:
         document = document.model_copy(deep=True)
         dependencies = dependencies.model_copy(deep=True)
@@ -66,6 +68,8 @@ class WorkflowGraphFactory:
             store,
             interrupt_before,
             interrupt_after,
+            breakpoints or [],
+            [],
         )
 
     def _compile(
@@ -79,7 +83,27 @@ class WorkflowGraphFactory:
         store: Any = None,
         before: list[str] | None = None,
         after: list[str] | None = None,
+        breakpoints: list[Breakpoint] | None = None,
+        path: list[str] | None = None,
     ) -> CompiledWorkflow:
+        points = breakpoints or []
+        path = path or []
+        before = [
+            *(before or []),
+            *(
+                point.node_id
+                for point in points
+                if point.graph_path == path and point.when == "before"
+            ),
+        ]
+        after = [
+            *(after or []),
+            *(
+                point.node_id
+                for point in points
+                if point.graph_path == path and point.when == "after"
+            ),
+        ]
         bindings = validate_local(document, self.max_depth, self.max_items)
         expected = {
             kind: {name for name, node in document.nodes.items() if node.type == kind}
@@ -123,7 +147,13 @@ class WorkflowGraphFactory:
                     )
                 stored, child_dependencies = registry[child.id]
                 compiled = self._compile(
-                    stored.document, child_dependencies, stored.id, registry, cap
+                    stored.document,
+                    child_dependencies,
+                    stored.id,
+                    registry,
+                    cap,
+                    breakpoints=points,
+                    path=[*path, name],
                 )
                 if compiled.compiled_graph_digest != stored.compiled_graph_digest:
                     raise ServiceError(

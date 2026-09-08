@@ -103,6 +103,9 @@ class RunContinuationService:
         extend_runtime: bool,
     ) -> MutationResult:
         reference = request.checkpoint_ref
+        from zeekagent.application.workflow_state_edits import reject_pending_edit
+
+        await reject_pending_edit(transaction, identifier)
         row = await run_row(transaction.connection, identifier)
         run = run_record(row)
         check_identity(run, version=version, generation=request.expected_generation)

@@ -10,6 +10,7 @@ from langsmith import tracing_context
 from sqlalchemy import select
 
 from zeekagent.application.mcp_elicitation import publish_questions as publish_mcp_questions
+from zeekagent.application.workflow_debug import WorkflowDebugService
 from zeekagent.application.workflow_questions import publish_questions
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.models import Diagnostic, Limits
@@ -107,13 +108,16 @@ class WorkflowIteration:
                     ErrorCode.DEPENDENCY_CONFLICT, "The workflow compilation identity changed.", 409
                 )
             await authorize(version.id)
+            breakpoints = await WorkflowDebugService(
+                driver.runs, versions, driver.connections.saver
+            ).breakpoints(run.id)
             kernel = await versions.factory.build(
                 version.document,
                 dependencies,
                 version.id,
                 checkpointer=driver.connections.saver,
                 store=driver.connections.store,
-                interrupt_before=[version.document.entry] if binding.debug else None,
+                breakpoints=breakpoints.breakpoints,
             )
             if kernel.compiled_graph_digest != binding.compiled_graph_digest:
                 raise ServiceError(
@@ -162,7 +166,11 @@ class WorkflowIteration:
             )
             with tracing_context(enabled=False):
                 async with await graph.astream_events(
-                    graph_input, graph_config, context=context, version="v3"
+                    graph_input,
+                    graph_config,
+                    context=context,
+                    version="v3",
+                    interrupt_after="*" if resume and resume.get("workflow_step") else None,
                 ) as stream:
                     control.stream = stream
                     monitor = asyncio.create_task(driver._monitor(run, configuration, control))

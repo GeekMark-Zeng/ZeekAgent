@@ -875,3 +875,9 @@
 - 精确版本 Run 接受入口复用原会话队列、历史和幂等事务；新增无模型配置路径，保留继承模型的必要校验。
 - 原生图使用统一运行时长、取消、检查点和执行记录；工作流中断映射到持久结构化问题，答案与重启恢复沿原执行线继续，成功输出仅保存一次。
 - `workflow-runs-lifecycle.log` 4 项 HTTP 测试通过，覆盖审批回答、非法答案、完整重启/重复提交和取消后队列继续；`workflow-run-regression.log` 23 项通过。ruff 和 mypy（364 源码文件）通过；按影响范围测试，未运行完整套件。调试、引导代次衔接和其余任务继续实施。
+
+### I24b：工作流调试和可恢复 State 编辑
+
+- 五个调试 API，独立 CAS 断点、原生 super-step、显式子图检查与断点、公开 State 投影及类型化分支。工作流根 Invocation 声明实际 state/node_breakpoints 能力。
+- 0029 迁移记录断点及编辑准备日志。通过原生 aupdate_state 和编辑标识跨连接恢复，禁止准备期间续跑，旧检查点仍可读取；失败节点替代不绕过审批或作废并行问题。
+- `workflow-debug-regression.log` 34 项通过，`workflow-debug-final.log` 6 项通过，`workflow-debug-parallel.log` 1 项通过。ruff、Windows/Linux/macOS mypy（370 文件）通过。运行时 OpenAPI 126 操作/94 路径；未运行完整套件，继续剩余能力及最终验收。
