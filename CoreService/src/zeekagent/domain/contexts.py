@@ -5,7 +5,7 @@ from pydantic import Field
 from zeekagent.domain.models import Diagnostic, PositiveInt, StrictModel
 from zeekagent.domain.operations import Digest
 from zeekagent.domain.resources import Resource
-from zeekagent.domain.runs import NonnegativeInt, Usage
+from zeekagent.domain.runs import CheckpointRef, NonnegativeInt, Usage
 
 
 class ContextSource(StrictModel):
@@ -30,5 +30,6 @@ class Context(Resource):
     memory_sources: list[ContextSource] = Field(default_factory=list)
     message_sources: list[ContextSource] = Field(default_factory=list)
     agent_sources: list[ContextSource] = Field(default_factory=list)
+    checkpoint_sources: list[CheckpointRef] = Field(default_factory=list)
     input_digest: Digest
     estimated_input_tokens: NonnegativeInt | None = None

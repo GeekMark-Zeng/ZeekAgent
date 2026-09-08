@@ -122,8 +122,7 @@ ServiceSettings:
         minLength: 1
       - type: 'null'
       default: null
-      description: Service default used after turn, session, agent, and workspace
-        model preferences.
+      description: Service default used after turn, session, agent, and workspace model preferences.
     allowed_origins:
       type: array
       items:
@@ -139,8 +138,7 @@ ServiceSettings:
       $ref: ../openapi.yaml#/components/schemas/WorkingCopySettings
     forks:
       $ref: ../openapi.yaml#/components/schemas/ForkSettings
-      description: Service-level fork limits. Only user configuration may set these
-        limits.
+      description: Service-level fork limits. Only user configuration may set these limits.
   required:
   - id
   - version
@@ -167,8 +165,7 @@ SettingsPatch:
       - type: string
         minLength: 1
       - type: 'null'
-      description: Omit to keep the current default; null clears it for subsequent
-        turns.
+      description: Omit to keep the current default; null clears it for subsequent turns.
     allowed_origins:
       type: array
       items:
@@ -180,8 +177,7 @@ SettingsPatch:
       $ref: ../openapi.yaml#/components/schemas/WorkingCopySettings
     forks:
       $ref: ../openapi.yaml#/components/schemas/ForkSettings
-      description: Service-level fork limits. Only user configuration may set these
-        limits.
+      description: Service-level fork limits. Only user configuration may set these limits.
   additionalProperties: false
   minProperties: 1
   examples:
@@ -862,8 +858,8 @@ Attempt:
       anyOf:
       - type: string
       - type: 'null'
-      description: Configured model used by this attempt; null for non-model attempts
-        or unavailable legacy records.
+      description: Configured model used by this attempt; null for non-model attempts or unavailable legacy
+        records.
     id:
       type: string
       description: Opaque resource identifier.
@@ -1036,50 +1032,124 @@ ResumePreviewCreate:
   - expected_generation
   additionalProperties: false
 ResumePreview:
-  type: object
+  additionalProperties: true
   properties:
     id:
-      type: string
-      description: Opaque resource identifier.
       minLength: 1
+      title: Id
+      type: string
     version:
-      type: integer
+      default: 1
       minimum: 1
+      title: Version
+      type: integer
     created_at:
-      type: string
       format: date-time
+      title: Created At
+      type: string
     updated_at:
-      type: string
       format: date-time
+      title: Updated At
+      type: string
     preview_id:
-      $ref: ../openapi.yaml#/components/schemas/Id
-    checkpoint_ref:
-      $ref: ../openapi.yaml#/components/schemas/CheckpointRef
-    impact_digest:
-      $ref: ../openapi.yaml#/components/schemas/Digest
+      title: Preview Id
+      type: string
     side_effects:
-      type: array
       items:
         $ref: ../openapi.yaml#/components/schemas/Operation
-    file_differences:
+      title: Side Effects
       type: array
+    file_differences:
       items:
         $ref: ../openapi.yaml#/components/schemas/ChangeFile
-    expires_at:
+      title: File Differences
+      type: array
+    source_run_id:
+      title: Source Run Id
       type: string
+    source_version:
+      minimum: 1
+      title: Source Version
+      type: integer
+    session_id:
+      title: Session Id
+      type: string
+    checkpoint_ref:
+      $ref: ../openapi.yaml#/components/schemas/CheckpointRef
+    checkpoint_generation:
+      minimum: 1
+      title: Checkpoint Generation
+      type: integer
+    impact_digest:
+      pattern: ^sha256:[a-f0-9]{64}$
+      title: Impact Digest
+      type: string
+    expires_at:
       format: date-time
+      title: Expires At
+      type: string
+    filesystem_action:
+      const: keep_current_copy
+      default: keep_current_copy
+      title: Filesystem Action
+      type: string
+    working_copy_id:
+      anyOf:
+      - type: string
+      - type: 'null'
+      default: null
+      title: Working Copy Id
+    current_snapshot_id:
+      anyOf:
+      - type: string
+      - type: 'null'
+      default: null
+      title: Current Snapshot Id
+    comparison_snapshot_id:
+      anyOf:
+      - type: string
+      - type: 'null'
+      default: null
+      title: Comparison Snapshot Id
+    comparison_kind:
+      enum:
+      - run_baseline
+      - copy_baseline
+      - no_workspace
+      title: Comparison Kind
+      type: string
+    changed_paths:
+      items:
+        type: string
+      title: Changed Paths
+      type: array
+    prior_operation_ids:
+      items:
+        type: string
+      title: Prior Operation Ids
+      type: array
+    warnings:
+      items:
+        type: string
+      title: Warnings
+      type: array
   required:
   - id
-  - version
   - created_at
   - updated_at
   - preview_id
-  - checkpoint_ref
-  - impact_digest
   - side_effects
   - file_differences
+  - source_run_id
+  - source_version
+  - session_id
+  - checkpoint_ref
+  - checkpoint_generation
+  - impact_digest
   - expires_at
-  additionalProperties: true
+  - comparison_kind
+  title: ResumePreview
+  type: object
 RunResume:
   type: object
   properties:

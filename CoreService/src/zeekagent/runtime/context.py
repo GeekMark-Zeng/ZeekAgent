@@ -82,6 +82,8 @@ class ContextAssembler:
                     history.messages.c.invocation_id.not_in(nested_invocations),
                 ),
             )
+            if config.replay_preview_id is not None:
+                query = query.where(history.messages.c.turn_id == run.turn_id)
             records = []
             total = 0
             async with connection.stream(query.execution_options(yield_per=1)) as result:
@@ -95,7 +97,12 @@ class ContextAssembler:
                             details={"limit_bytes": self.max_projection_bytes},
                         )
                     records.append(Message.model_validate(value))
-        return await self.project(records, profile)
+        prepared = await self.project(records, profile)
+        if config.replay_preview_id is not None:
+            from zeekagent.runtime.replay import replay_context
+
+            return await replay_context(self, config.replay_preview_id, prepared)
+        return prepared
 
     async def project(self, records: list[Message], profile: ModelProfile) -> PreparedContext:
         context = PreparedContext()

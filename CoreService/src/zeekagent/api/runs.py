@@ -13,12 +13,16 @@ from zeekagent.api.dependencies import (
     ResourceVersion,
     mutation_response,
 )
+from zeekagent.application.checkpoints import CheckpointService
+from zeekagent.application.replays import ReplayService
 from zeekagent.application.run_collections import RunCollectionService
 from zeekagent.application.run_continuations import RunContinuationService
 from zeekagent.application.run_inputs import RunInputService
 from zeekagent.application.run_snapshots import RunSnapshotService
 from zeekagent.application.runs import RunService
+from zeekagent.domain.checkpoints import CheckpointPage
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.replays import PreparedReplayRequest, ResumePreview, ResumePreviewCreate
 from zeekagent.domain.run_resume import RunResume
 from zeekagent.domain.runs import (
     Run,
@@ -55,6 +59,47 @@ def dispatcher(request: Request) -> RunDispatcher:
 
 
 Dispatch = Annotated[RunDispatcher, Depends(dispatcher)]
+
+
+@router.get("/sessions/{session_id}/checkpoints", operation_id="listCheckpoints")
+async def list_checkpoints(
+    session_id: str, request: Request, service: Runs, page: Paging
+) -> CheckpointPage:
+    saver = request.app.state.connections.saver
+    if saver is None:
+        raise ServiceError(
+            ErrorCode.DEPENDENCY_UNAVAILABLE, "The checkpoint store is unavailable.", 503
+        )
+    return await CheckpointService(service.database, saver).page(
+        session_id, limit=page.limit, cursor=page.cursor, snapshot_cursor=page.snapshot_cursor
+    )
+
+
+@router.post(
+    "/runs/{run_id}/resume-previews",
+    operation_id="previewResume",
+    response_model=ResumePreview,
+    status_code=201,
+    openapi_extra=VERSIONED_IDEMPOTENT,
+)
+async def preview_replay(
+    run_id: str,
+    body: ResumePreviewCreate,
+    service: Runs,
+    request: Request,
+    key: IdempotencyKey,
+    version: ResourceVersion,
+) -> JSONResponse:
+    saver = request.app.state.connections.saver
+    if saver is None:
+        raise ServiceError(
+            ErrorCode.DEPENDENCY_UNAVAILABLE, "The checkpoint store is unavailable.", 503
+        )
+    return mutation_response(
+        await ReplayService(
+            service, CheckpointService(service.database, saver), request.app.state.working_copies
+        ).preview(run_id, PreparedReplayRequest(expected_version=version, **body.model_dump()), key)
+    )
 
 
 @router.post(
@@ -113,7 +158,12 @@ async def resume_run(
         raise ServiceError(
             ErrorCode.DEPENDENCY_UNAVAILABLE, "The checkpoint store is unavailable.", 503
         )
-    result = await RunContinuationService(service, saver).resume(run_id, body, version, key)
+    if body.action == "replay":
+        result = await ReplayService(
+            service, CheckpointService(service.database, saver), request.app.state.working_copies
+        ).resume(run_id, body, version, key)
+    else:
+        result = await RunContinuationService(service, saver).resume(run_id, body, version, key)
     queue.notify()
     return mutation_response(result)
 

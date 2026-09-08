@@ -2,10 +2,12 @@
 
 [返回文档总索引](../README.md)
 
-> 接口规范版本：1.0.0-rc.17；日期：2026-09-08。状态：完整设计规范；实际已实现范围见实施记录，运行时另行导出 OpenAPI。
+> 接口规范版本：1.0.0-rc.18；日期：2026-09-08。状态：完整设计规范；实际已实现范围见实施记录，运行时另行导出 OpenAPI。
 > 本文依据已确认的 D01–D74 和运行/存储契约展开；不代表业务实现或端到端验收已完成。
 
 本规范定义 **146 个操作、109 个路径、291 个数据模型**。OpenAPI 采用 3.1.0，以便使用 JSON Schema 2020-12 的联合类型和条件约束，并兼顾工具兼容性。
+
+本批实现既有 `previewResume`，并补齐检查点来源与实际上下文的 checkpoint_sources；具体接口见本文末尾的历史重放补充。
 
 - [OpenAPI 主入口](openapi/openapi.yaml)：可维护的 YAML，引用按模块拆分的路径与模型。
 - [OpenAPI 单文件](openapi/openapi.json)：所有规范引用已内聚，可直接导入支持 OpenAPI 3.1 的工具。
@@ -4988,3 +4990,19 @@ D59–D62：自动记忆检索在每次模型调用前更新，用户/当前项�
 请求使用 [ChangeSetAbandon](api-models.md#changesetabandon)，If-Match 和 expected_version 必须匹配 ChangeSet 当前版本，changeset_digest 绑定提案，Idempotency-Key 必填。存在未知结果、仍在运行或没有匹配的中断任务返回 409；版本冲突 412；其他错误沿用标准 ErrorResponse。
 
 具体提案、前后内容、结构依赖、冲突、恢复及放弃流程见[审核实施说明](../implementation/changesets.md)。
+
+## 历史重放补充
+
+### `previewResume`
+
+`POST /api/v1/runs/{run_id}/resume-previews`
+
+先通过 `GET /api/v1/sessions/{session_id}/checkpoints` 读取保留的根检查点，再提交 `ResumePreviewCreate`：正文 expected_generation 及所选 checkpoint_ref。If-Match 指定原 Run 版本，请求要求 Idempotency-Key；返回 201 ResumePreview。预检要求会话没有活动或排队 Run，原 Run 已结束；暂停任务先继续或显式取消。归档会话不接受重放。
+
+预览返回影响摘要、有效期、当前工作副本快照、比较基点、changed_paths、既往 Operation ID 和可能重复副作用的说明。filesystem_action 固定为 keep_current_copy。差异比较不能解释成检查点的文件回滚指令。
+
+随后调用已有 `POST /api/v1/runs/{run_id}/resume`，传入 action=replay、相同 checkpoint_ref、preview_id 和 impact_digest；If-Match 与正文 expected_version 匹配原 Run，resume_values 必须为空。返回 202 RunAccepted，指向 origin_run_id 为原 Run 的新执行；新 Run 使用原 Thread、新 Turn。相同幂等键返回同一次接受结果。
+
+过期预览或不再保留的检查点返回 410；影响摘要不匹配、文件在接受/派发前变化、存在未核对效果或会话繁忙返回相应 409；版本变化为 412。派发前失败通过新 Run 的持久状态和诊断读回。原 Run 及其终态不变。完整边界见[历史重放](../implementation/replays.md)。
+
+检查点分页返回新增 source_run_id、generation；recoverable 仅表示框架与配置兼容，不能替代接受时的会话状态、授权和副作用核对。Context 的 checkpoint_sources 只记录实际模型输入使用过的历史检查点。

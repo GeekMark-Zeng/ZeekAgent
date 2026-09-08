@@ -5,7 +5,7 @@ from sqlalchemy import insert, select
 from zeekagent.domain.contexts import Context, ContextSource
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.models import Diagnostic
-from zeekagent.domain.runs import RunConfiguration, Usage
+from zeekagent.domain.runs import CheckpointRef, RunConfiguration, Usage
 from zeekagent.domain.serialization import new_id, utc_now
 from zeekagent.persistence.context_tables import contexts
 from zeekagent.persistence.conversation_tables import sessions
@@ -29,6 +29,7 @@ class ContextService:
         input_digest: str,
         estimated_tokens: int,
         diagnostics: list[Diagnostic],
+        checkpoint_sources: list[CheckpointRef] | None = None,
     ) -> Context:
         async with self.database.transaction() as transaction:
             existing = await transaction.connection.scalar(
@@ -91,6 +92,7 @@ class ContextService:
                 memory_ids=[item.id for item in memory_sources],
                 message_sources=message_sources,
                 memory_sources=memory_sources,
+                checkpoint_sources=checkpoint_sources or [],
                 agent_sources=[
                     ContextSource.model_validate(item.model_dump())
                     for item in selected_agent.sources

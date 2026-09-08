@@ -1,0 +1,356 @@
+"""Admit explicit historical branches as new runs while retaining the original thread."""
+
+from datetime import timedelta
+from typing import Any
+
+from sqlalchemy import select, update
+from sqlalchemy.dialects.sqlite import insert
+
+from zeekagent.application.checkpoints import CheckpointService, checkpoint_key
+from zeekagent.application.replay_files import capture_replay_files
+from zeekagent.application.replay_inputs import freeze_replay_input
+from zeekagent.application.runs import RunService
+from zeekagent.application.working_copies import WorkingCopyService
+from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.replays import PreparedReplayRequest, ResumePreview
+from zeekagent.domain.resources import UserInput
+from zeekagent.domain.run_resume import RunResume
+from zeekagent.domain.runs import TERMINAL_STATUSES, Run
+from zeekagent.domain.serialization import content_digest, new_id, utc_now
+from zeekagent.persistence import conversation_tables as history
+from zeekagent.persistence import run_tables as tables
+from zeekagent.persistence.operation_tables import operations, retention_pins
+from zeekagent.persistence.replay_tables import replay_previews
+from zeekagent.persistence.run_repository import (
+    accepted,
+    check_identity,
+    run_event,
+    run_record,
+    run_row,
+)
+from zeekagent.persistence.transactions import MutationResult, Transaction
+
+
+async def replay_guard(transaction: Transaction, run: Run) -> dict[str, Any]:
+    connection = transaction.connection
+    session = (
+        (
+            await connection.execute(
+                select(history.sessions).where(history.sessions.c.id == run.session_id)
+            )
+        )
+        .mappings()
+        .one()
+    )
+    if session["archived_at"] is not None:
+        raise ServiceError(ErrorCode.DEPENDENCY_CONFLICT, "The session is archived.", 409)
+    if run.status not in TERMINAL_STATUSES or session["active_run_id"] is not None:
+        raise ServiceError(
+            ErrorCode.SESSION_BUSY, "Finish or cancel active work before historical replay.", 409
+        )
+    queued = await connection.scalar(
+        select(tables.runs.c.id)
+        .where(tables.runs.c.session_id == run.session_id, tables.runs.c.status == "queued")
+        .limit(1)
+    )
+    if queued is not None:
+        raise ServiceError(ErrorCode.SESSION_BUSY, "The session has queued work.", 409)
+    unresolved = await connection.scalar(
+        select(operations.c.id)
+        .join(tables.runs, tables.runs.c.id == operations.c.run_id)
+        .where(
+            tables.runs.c.session_id == run.session_id,
+            operations.c.status.in_(["running", "unknown"]),
+        )
+        .limit(1)
+    )
+    if unresolved is not None:
+        raise ServiceError(
+            ErrorCode.OPERATION_RESULT_UNKNOWN,
+            "Reconcile pending session effects before replay.",
+            409,
+            details={"operation_id": unresolved},
+        )
+    return dict(session)
+
+
+class ReplayService:
+    def __init__(
+        self, runs: RunService, checkpoints: CheckpointService, copies: WorkingCopyService
+    ) -> None:
+        self.runs, self.checkpoints, self.copies = runs, checkpoints, copies
+        self.database = runs.database
+
+    async def preview(
+        self, identifier: str, request: PreparedReplayRequest, key: str
+    ) -> MutationResult:
+        path = f"/api/v1/runs/{identifier}/resume-previews"
+        body = request.model_dump(mode="json")
+        cached = await self.database.replay("POST", path, key, body)
+        if cached is not None:
+            return cached
+        run = await self.runs.get(identifier)
+        check_identity(
+            run, version=request.expected_version, generation=request.expected_generation
+        )
+        saved = await self.checkpoints.owned(run, request.checkpoint_ref)
+        async with self.database.transaction() as transaction:
+            session = await replay_guard(transaction, run)
+            prior = list(
+                (
+                    await transaction.connection.scalars(
+                        select(operations.c.snapshot_json)
+                        .where(operations.c.run_id == run.id)
+                        .order_by(operations.c.id)
+                    )
+                ).all()
+            )
+        configuration = await self.runs.configuration(run.id)
+        payload = await freeze_replay_input(
+            self.database, self.copies.artifacts, run, configuration, saved
+        )
+        identifier = new_id("replay_preview")
+        baseline = saved.checkpoint["channel_values"].get("verification_baseline")
+        files = await capture_replay_files(
+            self.copies, session["working_copy_id"], baseline, identifier
+        )
+        payload.update(
+            {"files": files, "baseline": baseline, "session_version": session["version"]}
+        )
+        public = ResumePreview(
+            id=identifier,
+            preview_id=identifier,
+            created_at=utc_now(),
+            updated_at=utc_now(),
+            side_effects=prior,
+            source_run_id=run.id,
+            source_version=run.version,
+            session_id=run.session_id,
+            checkpoint_ref=request.checkpoint_ref,
+            checkpoint_generation=saved.checkpoint["channel_values"]["generation"],
+            impact_digest=content_digest(
+                {
+                    "checkpoint": request.checkpoint_ref.model_dump(mode="json"),
+                    "payload": payload,
+                    "operations": prior,
+                }
+            ),
+            expires_at=utc_now() + timedelta(seconds=self.runs.settings.forks.preview_ttl_seconds),
+            **{name: value for name, value in files.items() if name != "digest"},
+            prior_operation_ids=[item["id"] for item in prior],
+            warnings=[
+                "Nodes after the selected root checkpoint may execute again, "
+                "including tools and external effects.",
+                "Existing approvals and answers are not transferred; "
+                "current permission limits still apply.",
+                "File differences compare a saved baseline with the current copy, "
+                "not an exact checkpoint filesystem image.",
+            ],
+        )
+
+        async def save(transaction: Transaction) -> MutationResult:
+            current = run_record(await run_row(transaction.connection, run.id))
+            check_identity(current, version=run.version, generation=run.generation)
+            current_session = await replay_guard(transaction, current)
+            if current_session["version"] != session["version"]:
+                raise ServiceError(
+                    ErrorCode.VERSION_CONFLICT, "The session changed during preview.", 412
+                )
+            await transaction.connection.execute(
+                insert(replay_previews).values(
+                    id=identifier,
+                    source_run_id=run.id,
+                    expires_at=public.expires_at.isoformat(),
+                    snapshot_json=public.model_dump(mode="json"),
+                    payload_json=payload,
+                )
+            )
+            await transaction.connection.execute(
+                insert(retention_pins).values(
+                    target_kind="checkpoint",
+                    target_id=checkpoint_key(public.checkpoint_ref),
+                    owner_kind="replay_preview",
+                    owner_id=identifier,
+                    reason="Frozen historical replay boundary",
+                )
+            )
+            for source in payload["message_sources"]:
+                await transaction.connection.execute(
+                    insert(retention_pins)
+                    .values(
+                        target_kind="message_version",
+                        target_id=source["id"] + ":" + str(source["version"]),
+                        owner_kind="replay_preview",
+                        owner_id=identifier,
+                        reason="Frozen replay message source",
+                    )
+                    .on_conflict_do_nothing()
+                )
+            for artifact_id in payload["artifact_ids"]:
+                await transaction.connection.execute(
+                    insert(retention_pins)
+                    .values(
+                        target_kind="artifact",
+                        target_id=artifact_id,
+                        owner_kind="replay_preview",
+                        owner_id=identifier,
+                        reason="Frozen replay attachment",
+                    )
+                    .on_conflict_do_nothing()
+                )
+            return MutationResult(
+                status_code=201, body=public.model_dump(mode="json"), headers={"ETag": '"1"'}
+            )
+
+        return await self.database.mutate("POST", path, key, body, save)
+
+    async def resume(
+        self, identifier: str, request: RunResume, version: int, key: str
+    ) -> MutationResult:
+        if (
+            request.action != "replay"
+            or request.expected_version != version
+            or request.resume_values
+        ):
+            raise ServiceError(
+                ErrorCode.INVALID_REQUEST,
+                "Replay requires matching versions and no inherited resume values.",
+                422,
+            )
+        path = f"/api/v1/runs/{identifier}/resume"
+        body = request.model_dump(mode="json")
+        headers = {"If-Match": f'"{version}"'}
+        cached = await self.database.replay("POST", path, key, body, semantic_headers=headers)
+        if cached is not None:
+            return cached
+        async with self.database.engine.connect() as connection:
+            saved_preview = (
+                (
+                    await connection.execute(
+                        select(replay_previews).where(
+                            replay_previews.c.id == request.preview_id,
+                            replay_previews.c.source_run_id == identifier,
+                        )
+                    )
+                )
+                .mappings()
+                .one_or_none()
+            )
+        if saved_preview is None:
+            raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Replay preview not found.", 404)
+        preview = ResumePreview.model_validate(saved_preview["snapshot_json"])
+        payload = saved_preview["payload_json"]
+        if preview.expires_at <= utc_now():
+            raise ServiceError(ErrorCode.SNAPSHOT_EXPIRED, "The replay preview expired.", 410)
+        if (
+            preview.impact_digest != request.impact_digest
+            or preview.checkpoint_ref != request.checkpoint_ref
+            or preview.source_version != version
+        ):
+            raise ServiceError(
+                ErrorCode.DEPENDENCY_CONFLICT,
+                "The request does not match the frozen replay preview.",
+                409,
+            )
+        source = await self.runs.get(identifier)
+        check_identity(source, version=version, generation=request.expected_generation)
+        await self.checkpoints.owned(source, request.checkpoint_ref)
+        files = await capture_replay_files(
+            self.copies, preview.working_copy_id, payload["baseline"], preview.id, publish=False
+        )
+        if files["digest"] != payload["files"]["digest"]:
+            raise ServiceError(
+                ErrorCode.DEPENDENCY_CONFLICT,
+                "Working copy files changed; create a new replay preview.",
+                409,
+            )
+        configuration = await self.runs.configuration(source.id)
+
+        async def admit(transaction: Transaction) -> MutationResult:
+            current = run_record(await run_row(transaction.connection, source.id))
+            check_identity(current, version=version, generation=request.expected_generation)
+            session = await replay_guard(transaction, current)
+            if (
+                session["version"] != payload["session_version"]
+                or session["working_copy_id"] != preview.working_copy_id
+            ):
+                raise ServiceError(
+                    ErrorCode.VERSION_CONFLICT, "The session changed after preview.", 412
+                )
+            config = configuration.model_copy(
+                update={
+                    "replay_preview_id": preview.id,
+                    "context_epoch": session["context_epoch"],
+                    "forced_agent_ids": payload["forced_agent_ids"],
+                }
+            )
+            digest, config_id, now = (
+                content_digest(config.model_dump(mode="json")),
+                new_id("config"),
+                utc_now(),
+            )
+            turn = await self.runs.history.record_turn(
+                transaction, source.session_id, UserInput.model_validate(payload["input"])
+            )
+            run = Run(
+                id=new_id("run"),
+                created_at=now,
+                updated_at=now,
+                turn_id=turn.id,
+                session_id=source.session_id,
+                status="queued",
+                thread_id=source.thread_id,
+                config_digest=digest,
+                graph_version=source.graph_version,
+                origin_run_id=source.id,
+            )
+            await transaction.connection.execute(
+                insert(tables.config_snapshots).values(
+                    id=config_id,
+                    digest=digest,
+                    snapshot_json=config.model_dump(mode="json"),
+                    created_at=now.isoformat(),
+                )
+            )
+            await transaction.connection.execute(
+                insert(tables.runs).values(
+                    id=run.id,
+                    version=1,
+                    created_at=now.isoformat(),
+                    updated_at=now.isoformat(),
+                    session_id=run.session_id,
+                    turn_id=turn.id,
+                    thread_id=run.thread_id,
+                    config_snapshot_id=config_id,
+                    generation=1,
+                    status="queued",
+                    snapshot_json=run.model_dump(mode="json"),
+                )
+            )
+            await transaction.connection.execute(
+                update(history.turns)
+                .where(history.turns.c.id == turn.id)
+                .values(effective_run_id=run.id)
+            )
+            await transaction.connection.execute(
+                insert(retention_pins).values(
+                    target_kind="checkpoint",
+                    target_id=checkpoint_key(preview.checkpoint_ref),
+                    owner_kind="run",
+                    owner_id=run.id,
+                    reason="Historical replay origin",
+                )
+            )
+            await transaction.connection.execute(
+                insert(retention_pins).values(
+                    target_kind="replay_preview",
+                    target_id=preview.id,
+                    owner_kind="run",
+                    owner_id=run.id,
+                    reason="Accepted replay input survives preview expiry",
+                )
+            )
+            await run_event(transaction, run, "run.created", {"status": "queued", "version": 1})
+            return accepted(run)
+
+        return await self.database.mutate("POST", path, key, body, admit, semantic_headers=headers)

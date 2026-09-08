@@ -16,11 +16,18 @@ Checkpoint:
       type: array
       items:
         $ref: ../openapi.yaml#/components/schemas/Id
+    source_run_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    generation:
+      type: integer
+      minimum: 1
   required:
   - checkpoint_ref
   - recoverable
   - superstep
   - protected_by
+  - source_run_id
+  - generation
   additionalProperties: true
 Job:
   type: object

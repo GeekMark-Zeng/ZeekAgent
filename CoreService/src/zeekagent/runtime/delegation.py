@@ -406,25 +406,38 @@ class Delegation:
             status = "cancelled"
             raise
         finally:
-            status = final_outcome(
-                status, owner_cancelling=(await self.driver.runs.get(run.id)).status == "cancelling"
-            )
-            await projection.finalize(cancelled=status != "succeeded")
-            await journal.finish_attempt(
-                attempt.id,
-                "succeeded"
-                if status == "succeeded"
-                else "cancelled"
-                if suspended or status == "cancelled"
-                else "failed",
-            )
-            artifacts = await artifact_references(journal.database, run.session_id, invocation.id)
-            invocation = await journal.finish_invocation(
-                invocation.id,
-                status,
-                summary,
-                artifact_ids=artifacts,
-                structured_result=structured_result,
-            )
-            await self.event(invocation)
+            from zeekagent.runtime.cleanup import complete_cleanup
+
+            async def finalize() -> Invocation:
+                final_status = final_outcome(
+                    status,
+                    owner_cancelling=(await self.driver.runs.get(run.id)).status == "cancelling",
+                )
+                try:
+                    await projection.finalize(cancelled=final_status != "succeeded")
+                finally:
+                    try:
+                        await journal.finish_attempt(
+                            attempt.id,
+                            "succeeded"
+                            if final_status == "succeeded"
+                            else "cancelled"
+                            if suspended or final_status == "cancelled"
+                            else "failed",
+                        )
+                    finally:
+                        artifacts = await artifact_references(
+                            journal.database, run.session_id, invocation.id
+                        )
+                        completed = await journal.finish_invocation(
+                            invocation.id,
+                            final_status,
+                            summary,
+                            artifact_ids=artifacts,
+                            structured_result=structured_result,
+                        )
+                        await self.event(completed)
+                return completed
+
+            invocation = await complete_cleanup(finalize())
         return delegate_result(invocation, run.session_id)

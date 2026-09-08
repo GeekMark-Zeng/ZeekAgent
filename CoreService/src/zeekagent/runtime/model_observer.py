@@ -16,7 +16,7 @@ from zeekagent.domain.contexts import ContextSource
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.resources import ContentBlock
-from zeekagent.domain.runs import Usage
+from zeekagent.domain.runs import CheckpointRef, Usage
 from zeekagent.domain.serialization import content_digest
 from zeekagent.runtime.context_limits import ContextInputLimit, estimate_input
 from zeekagent.runtime.memory_context import current_memory
@@ -90,6 +90,8 @@ class ModelObserver(AsyncCallbackHandler):
         self.message_sources: list[ContextSource] = []
         self.source_aliases: dict[str, str] = {}
         self.context_diagnostics: list[Diagnostic] = []
+        self.checkpoint_sources: list[CheckpointRef] = []
+        self.checkpoint_message_ids: set[str] = set()
         self.contexts = ContextService(journal.database)
         self.calls: dict[str, ObservedModelCall] = {}
         self.stream_outputs = stream_outputs
@@ -136,6 +138,11 @@ class ModelObserver(AsyncCallbackHandler):
             model_ref=(kwargs.get("metadata") or {}).get("zeek_model_ref"),
             message_sources=message_sources,
             memory_sources=memory_sources,
+            checkpoint_sources=self.checkpoint_sources
+            if any(
+                message.id in self.checkpoint_message_ids for group in messages for message in group
+            )
+            else [],
             input_digest=content_digest(
                 [[message.model_dump(mode="json") for message in group] for group in messages]
             ),

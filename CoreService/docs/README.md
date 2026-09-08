@@ -49,6 +49,7 @@ CoreService/docs/
 | [意图与规划路由](implementation/conversation-pipeline.md) | 原生结构化分类、独立意图模型、只规划边界及先规划后实现 |
 | [自动验证与受限修复](implementation/verification.md) | 项目检查、快照证据、最多三次修复及暂停恢复 |
 | [消息分叉与文件边界](implementation/forks.md) | 冻结历史、明确文件边界、独立副本、会话树与授权重校验 |
+| [历史检查点与重放](implementation/replays.md) | 根检查点列表、影响预检、原线程新 Run、当前文件保护及历史上下文来源 |
 | [实施记录](implementation/progress.md) | 每项重要改动的实现内容、验证证据、限制和关联提交 |
 | [依赖锁定与兼容验证](implementation/dependency-validation.md) | 实际安装版本、公开接口运行验证、构建结果及尚未验证的平台/外部依赖 |
 | [模型配置与原生适配](implementation/model-integration.md) | D39 模型优先级、当前配置读取格式、三种协议的薄适配及测试边界 |
@@ -94,7 +95,7 @@ CoreService/docs/
 | [API 数据模型](api/api-models.md) | 291 个模型的字段、联合类型、条件约束与示例 |
 | [SSE 事件参考](api/api-events.md) | 事件格式、载荷、关联字段、订阅与断线重连行为 |
 | [OpenAPI 使用说明](api/openapi/README.md) | 模块化规范与单文件规范的使用、维护和校验方式 |
-| [OpenAPI YAML 主入口](api/openapi/openapi.yaml) | OpenAPI 3.1.0 / API 1.0.0-rc.17 的模块化源规范，依赖同目录下的 `paths/` 与 `schemas/` |
+| [OpenAPI YAML 主入口](api/openapi/openapi.yaml) | OpenAPI 3.1.0 / API 1.0.0-rc.18 的模块化源规范，依赖同目录下的 `paths/` 与 `schemas/` |
 | [OpenAPI JSON 单文件](api/openapi/openapi.json) | 与模块化规范等价的分发副本，可单独导入支持 OpenAPI 3.1 的工具 |
 | [规范验证记录](api/openapi/validation-report.md) | 规范、引用、示例及目录迁移检查结果，以及实现阶段仍需验证的事项 |
 

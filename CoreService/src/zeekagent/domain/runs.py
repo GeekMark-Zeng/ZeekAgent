@@ -190,6 +190,7 @@ class RunConfiguration(StrictModel):
     subagent_bindings: list[SubagentBinding] = Field(default_factory=list)
     forced_agent_ids: list[str] = Field(default_factory=list)
     pipeline: dict[str, JsonValue] = Field(default_factory=dict)
+    replay_preview_id: str | None = None
     intent_binding: ModelBinding | None = None
     intent_fallback_bindings: list[ModelBinding] = Field(default_factory=list)
     parent_agent_binding: AgentBinding | None = None

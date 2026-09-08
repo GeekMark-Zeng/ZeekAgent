@@ -294,6 +294,11 @@ Context:
         minimum: 0
       - type: 'null'
       description: Native message token estimate, separate from provider-reported usage.
+    checkpoint_sources:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/CheckpointRef
+      default: []
   required:
   - id
   - version

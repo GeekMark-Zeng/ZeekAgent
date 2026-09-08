@@ -4207,3 +4207,23 @@ One JSON data object inside an SSE frame. The transport remains text/event-strea
 | manifest_artifact_id / content_url | Id / string，均可 null | manifest 的公开产物引用和下载地址 |
 
 分叉只接受预览已列明并通过摘要校验的边界，不把父会话之后新增的快照混入子会话。
+
+### 历史重放模型的扩展字段
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| id / preview_id / source_run_id / session_id | Id | 预览、原 Run 与会话标识 |
+| version / created_at / updated_at | Resource 字段 | 预览版本与创建、更新时间 |
+| side_effects / file_differences | Operation[] / ChangeFile[] | 原有完整副作用与文件变化结构 |
+| source_version | 正整数 | 接受预览时原 Run 的版本 |
+| checkpoint_ref / checkpoint_generation | CheckpointRef / 正整数 | 实际保存的所选边界 |
+| impact_digest / expires_at | Digest / date-time | 影响摘要及预览有效期 |
+| filesystem_action | keep_current_copy | 重放保留当前文件 |
+| working_copy_id / current_snapshot_id | Id 或 null | 当前副本和预览采集的快照 |
+| comparison_snapshot_id | Id 或 null | 比较基点，不承诺为检查点时刻的文件状态 |
+| comparison_kind | run_baseline / copy_baseline / no_workspace | 验证基线、副本基线或无工作区 |
+| changed_paths | string[] | 当前受控内容相对比较基点的变化路径 |
+| prior_operation_ids | Id[] | 原 Run 的既往副作用记录，不能当作新执行已完成的收据 |
+| warnings | string[] | 重复效果、授权重判及文件边界说明 |
+
+Checkpoint 新增必需的 source_run_id 与 generation。Context 新增默认空数组 checkpoint_sources，元素为 CheckpointRef，标识实际使用的历史原生消息来源；它与消息版本来源分别记录。

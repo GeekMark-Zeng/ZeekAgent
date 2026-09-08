@@ -179,6 +179,8 @@ class IntentStage:
         )
         observer.message_sources = self.observer.message_sources
         observer.source_aliases = self.observer.source_aliases.copy()
+        observer.checkpoint_sources = self.observer.checkpoint_sources
+        observer.checkpoint_message_ids = self.observer.checkpoint_message_ids
         observer.context_diagnostics = [
             Diagnostic(
                 code="intent_text_projection",

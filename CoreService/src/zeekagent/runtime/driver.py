@@ -148,6 +148,12 @@ class RunDriver:
         if checkpoint_id is None or not isinstance(step, int) or step < 0:
             return None
         if (
+            run.origin_run_id is not None
+            and run.checkpoint_ref is None
+            and state.values.get("run_id") != run.id
+        ):
+            return None
+        if (
             state.values.get("run_id") != run.id
             or state.values.get("config_digest") != run.config_digest
             or state.values.get("generation") != run.generation
@@ -196,6 +202,9 @@ class RunDriver:
                 if binding is not None
             },
         )
+        from zeekagent.runtime.replay import configure_replay_observer, replay_start
+
+        await configure_replay_observer(self.runs.database, configuration, observer)
         projection = GraphEventProjection(observer)
         control = ExecutionControl(ModelCallScope(), active_origin_ms=active_origin)
         self.controls[run.id] = control
@@ -351,6 +360,10 @@ class RunDriver:
                             Command(resume=resume["resume_values"])
                             if resume.get("resume_values")
                             else None
+                        )
+                    elif configuration.replay_preview_id is not None and run.generation == 1:
+                        graph_input, graph_config = await replay_start(
+                            self, run, configuration, observer, assembler
                         )
                     async with await graph.astream_events(
                         graph_input,
