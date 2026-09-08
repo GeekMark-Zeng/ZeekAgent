@@ -1,0 +1,189 @@
+"""Skill resource APIs preserve source files, versions, overrides, and deletion archives."""
+
+import asyncio
+from pathlib import Path
+
+import httpx
+import pytest
+
+from tests.api.contracts import assert_design_schema
+from zeekagent.api.app import create_app
+from zeekagent.config import AppSettings
+from zeekagent.configuration.skill_files import render_skill
+from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.skills import SkillDefinition
+
+
+@pytest.fixture
+async def skills(tmp_path):
+    settings = AppSettings(data_dir=tmp_path / "data", user_home=tmp_path / "home")
+    app = create_app(settings, start_executor=False)
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app), base_url="http://127.0.0.1:8765"
+        ) as client:
+            yield app, client, settings
+
+
+def body(name="example"):
+    return {
+        "definition": {
+            "name": name,
+            "description": "Use for example work.",
+            "body": "Read the project guide.",
+            "allowed_tools": ["read_file"],
+        },
+        "write_scope": {"scope": "user"},
+    }
+
+
+async def test_skill_creation_patch_and_delete_are_versioned_and_preserve_assets(skills):
+    _, client, settings = skills
+    created = await client.post("/api/v1/skills", json=body(), headers={"Idempotency-Key": "skill"})
+    assert created.status_code == 201, created.text
+    value = created.json()
+    assert_design_schema("Skill", value)
+    path = Path(value["source"]["path"])
+    assert path == settings.data_dir / "skills" / "example" / "SKILL.md"
+    assert b"allowed-tools: read_file" in await asyncio.to_thread(path.read_bytes)
+    loaded = await client.get(created.headers["Location"])
+    assert loaded.json() == value and loaded.headers["ETag"] == '"1"'
+    assert (
+        await client.post("/api/v1/skills", json=body(), headers={"Idempotency-Key": "skill"})
+    ).json() == value
+    changed = await client.patch(
+        created.headers["Location"], json={"enabled": False}, headers={"If-Match": '"1"'}
+    )
+    assert changed.status_code == 200 and changed.json()["enabled"] is False
+    stale = await client.patch(
+        created.headers["Location"], json={"enabled": True}, headers={"If-Match": '"1"'}
+    )
+    assert stale.status_code == 412
+    (path.parent / "asset.txt").write_text("Retain deleted resources")
+    current = (await client.get(created.headers["Location"])).json()
+    removed = await client.delete(
+        created.headers["Location"], headers={"If-Match": f'"{current["version"]}"'}
+    )
+    assert removed.status_code == 204, removed.text
+    assert not path.parent.exists()
+    archives = list((settings.data_dir / "skills" / ".trash").glob("*/asset.txt"))
+    assert len(archives) == 1 and archives[0].read_text() == "Retain deleted resources"
+    assert (await client.get(created.headers["Location"])).status_code == 404
+    assert (await client.get("/api/v1/skills")).json()["items"] == []
+
+
+async def test_common_skill_is_read_only_and_managed_override_is_explicit(skills):
+    _, client, settings = skills
+    directory = settings.user_home / ".agents" / "skills" / "example"
+    directory.mkdir(parents=True)
+    raw = render_skill(SkillDefinition.model_validate(body()["definition"]))
+    (directory / "SKILL.md").write_bytes(raw)
+    common = (await client.get("/api/v1/skills")).json()["items"][0]
+    assert common["source"]["scope"] == "user_common" and common["source"]["writable"] is False
+    rejected = await client.patch(
+        f"/api/v1/skills/{common['id']}",
+        json={"definition": body()["definition"]},
+        headers={"If-Match": '"1"'},
+    )
+    assert rejected.status_code == 403
+    created = await client.post(
+        "/api/v1/skills", json=body(), headers={"Idempotency-Key": "override"}
+    )
+    assert created.status_code == 201
+    effective = (await client.get("/api/v1/skills")).json()["items"]
+    assert len(effective) == 1 and effective[0]["source"]["scope"] == "user_zeek"
+    assert effective[0]["overridden_sources"][0]["scope"] == "user_common"
+    assert (directory / "SKILL.md").read_bytes() == raw
+
+
+async def test_skill_validation_reports_directory_mismatch_without_writing(skills):
+    _, client, settings = skills
+    result = await client.post(
+        "/api/v1/skills/validations",
+        json={"definition": body()["definition"], "directory_name": "other"},
+    )
+    assert result.status_code == 200 and result.json()["valid"] is False
+    assert_design_schema("ValidationResult", result.json())
+    assert not (settings.data_dir / "skills").exists()
+
+
+async def test_invalid_override_does_not_silently_activate_a_lower_priority_skill(skills):
+    _, client, settings = skills
+    common = settings.user_home / ".agents" / "skills" / "example"
+    common.mkdir(parents=True)
+    (common / "SKILL.md").write_bytes(
+        render_skill(SkillDefinition.model_validate(body()["definition"]))
+    )
+    created = await client.post(
+        "/api/v1/skills", json=body(), headers={"Idempotency-Key": "override"}
+    )
+    path = Path(created.json()["source"]["path"])
+    await asyncio.to_thread(path.write_text, "Invalid frontmatter")
+    result = await client.get("/api/v1/skills")
+    assert result.status_code == 503
+    assert "invalid_skill_source" in result.text
+    assert (await client.get("/api/v1/health")).json()["status"] == "degraded"
+
+
+async def test_delete_conflict_releases_pending_write_and_preserves_external_edit(
+    skills, monkeypatch
+):
+    app, client, _ = skills
+    created = await client.post(
+        "/api/v1/skills", json=body(), headers={"Idempotency-Key": "conflict"}
+    )
+    path = Path(created.json()["source"]["path"])
+    original = app.state.skills.archive
+
+    def edit_before_archive(change, identifier):
+        path.write_bytes(
+            render_skill(
+                SkillDefinition.model_validate(
+                    {**body()["definition"], "body": "Externally edited instructions."}
+                )
+            )
+        )
+        original(change, identifier)
+
+    monkeypatch.setattr(app.state.skills, "archive", edit_before_archive)
+    rejected = await client.delete(created.headers["Location"], headers={"If-Match": '"1"'})
+    assert rejected.status_code == 409
+    monkeypatch.setattr(app.state.skills, "archive", original)
+    current = await client.get(created.headers["Location"])
+    assert current.status_code == 200, current.text
+    assert current.json()["definition"]["body"] == "Externally edited instructions."
+    patched = await client.patch(
+        created.headers["Location"],
+        json={"enabled": False},
+        headers={"If-Match": current.headers["ETag"]},
+    )
+    assert patched.status_code == 200, patched.text
+
+
+async def test_archived_skill_deletion_resumes_after_database_publication_failure(
+    skills, monkeypatch
+):
+    app, client, settings = skills
+    created = await client.post(
+        "/api/v1/skills", json=body(), headers={"Idempotency-Key": "recovery"}
+    )
+    path = Path(created.json()["source"]["path"])
+    (path.parent / "asset.txt").write_text("Preserved asset")
+    current = await client.get(created.headers["Location"])
+    original = app.state.skills.finalize
+
+    async def unavailable(transaction, payload):
+        raise ServiceError(ErrorCode.DEPENDENCY_CONFLICT, "Injected publication failure.", 409)
+
+    monkeypatch.setattr(app.state.skills, "finalize", unavailable)
+    result = await client.delete(
+        created.headers["Location"], headers={"If-Match": current.headers["ETag"]}
+    )
+    assert result.status_code == 409
+    assert not path.parent.exists()
+    monkeypatch.setattr(app.state.skills, "finalize", original)
+    await app.state.skills.recover()
+    assert (await client.get(created.headers["Location"])).status_code == 404
+    assert (await client.get("/api/v1/skills")).json()["items"] == []
+    archives = list((settings.data_dir / "skills" / ".trash").glob("*/asset.txt"))
+    assert len(archives) == 1 and archives[0].read_text() == "Preserved asset"

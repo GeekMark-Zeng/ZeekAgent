@@ -34,6 +34,7 @@ from zeekagent.api.operations import router as operations_router
 from zeekagent.api.processes import router as processes_router
 from zeekagent.api.providers import router as providers_router
 from zeekagent.api.runs import router as runs_router
+from zeekagent.api.skills import router as skills_router
 from zeekagent.api.workflow_conversion import router as workflow_conversion_router
 from zeekagent.api.working_copies import router as working_copies_router
 from zeekagent.application.agents import AgentService
@@ -62,6 +63,7 @@ from zeekagent.application.runs import RunService
 from zeekagent.application.semantic_memory import SemanticMemoryIndex
 from zeekagent.application.share_previews import SharePreviewService
 from zeekagent.application.shares import SharePublisher
+from zeekagent.application.skills import SkillService
 from zeekagent.application.workflow_conversion import WorkflowConversionService
 from zeekagent.application.working_copies import WorkingCopyService
 from zeekagent.config import AppSettings
@@ -107,6 +109,8 @@ def create_app(
             app.state.credentials = CredentialService(connections.business)
             app.state.agents = AgentService(connections.business, settings)
             await app.state.agents.recover()
+            app.state.skills = SkillService(connections.business, settings, settings.user_home)
+            await app.state.skills.recover()
             app.state.providers = ProviderService(
                 connections.business, settings, app.state.credentials
             )
@@ -333,6 +337,7 @@ def create_app(
     app.include_router(changesets_router)
     app.include_router(processes_router)
     app.include_router(agents_router)
+    app.include_router(skills_router)
 
     @app.exception_handler(ServiceError)
     async def service_error(request: Request, exc: ServiceError) -> JSONResponse:
@@ -392,10 +397,14 @@ def create_app(
         configuration_diagnostics = [
             *configuration_diagnostics,
             *getattr(getattr(app.state, "agents", None), "diagnostics", []),
+            *getattr(getattr(app.state, "skills", None), "diagnostics", []),
             *getattr(
                 getattr(getattr(app.state, "agents", None), "catalog", None), "diagnostics", []
             ),
             *getattr(getattr(app.state, "container_runtime", None), "diagnostics", []),
+            *getattr(
+                getattr(getattr(app.state, "skills", None), "catalog", None), "diagnostics", []
+            ),
         ]
         return Health(
             status=("degraded" if configuration_diagnostics else "ok") if ready else "unavailable",

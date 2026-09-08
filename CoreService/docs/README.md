@@ -45,6 +45,7 @@ CoreService/docs/
 | [网络抓取与搜索](implementation/web-tools.md) | 目标审批、DNS 连接固定、Tavily/Brave、完整产物与分页读取 |
 | [Linux 容器命令执行](implementation/containers.md) | 可选依赖与镜像安装、非 root 子命令、资源限制、租约和遗留容器核对 |
 | [Agent 定义与管理接口](implementation/agents.md) | 内置/用户/项目来源、继承与整列表替换、启禁、版本及资源文件恢复 |
+| [Skill 来源与管理](implementation/skills.md) | 标准文件、分层发现、版本、管理接口与目录归档恢复 |
 | [原生子 Agent 委派](implementation/subagents.md) | 调用级子图、独立输入、父级权限、文件范围、并发、提问/审批与崩溃恢复 |
 | [意图与规划路由](implementation/conversation-pipeline.md) | 原生结构化分类、独立意图模型、只规划边界及先规划后实现 |
 | [自动验证与受限修复](implementation/verification.md) | 项目检查、快照证据、最多三次修复及暂停恢复 |
@@ -96,10 +97,10 @@ CoreService/docs/
 | 文档 | 内容与用途 |
 |---|---|
 | [完整 API 参考](api/api-reference.md) | 146 个操作、109 条路径的请求、响应、参数、错误与调用规则 |
-| [API 数据模型](api/api-models.md) | 291 个模型的字段、联合类型、条件约束与示例 |
+| [API 数据模型](api/api-models.md) | 292 个模型的字段、联合类型、条件约束与示例 |
 | [SSE 事件参考](api/api-events.md) | 事件格式、载荷、关联字段、订阅与断线重连行为 |
 | [OpenAPI 使用说明](api/openapi/README.md) | 模块化规范与单文件规范的使用、维护和校验方式 |
-| [OpenAPI YAML 主入口](api/openapi/openapi.yaml) | OpenAPI 3.1.0 / API 1.0.0-rc.19 的模块化源规范，依赖同目录下的 `paths/` 与 `schemas/` |
+| [OpenAPI YAML 主入口](api/openapi/openapi.yaml) | OpenAPI 3.1.0 / API 1.0.0-rc.22 的模块化源规范，依赖同目录下的 `paths/` 与 `schemas/` |
 | [OpenAPI JSON 单文件](api/openapi/openapi.json) | 与模块化规范等价的分发副本，可单独导入支持 OpenAPI 3.1 的工具 |
 | [规范验证记录](api/openapi/validation-report.md) | 规范、引用、示例及目录迁移检查结果，以及实现阶段仍需验证的事项 |
 

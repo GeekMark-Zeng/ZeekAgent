@@ -61,6 +61,9 @@ class EventSettings(StrictModel):
 
 class AppSettings(StrictModel):
     data_dir: Path = Field(default_factory=lambda: Path.home() / ".zeek")
+    user_home: Path = Field(
+        default_factory=lambda: Path(os.environ.get("ZEEK_USER_HOME", Path.home()))
+    )
     host: str = "127.0.0.1"
     port: int = Field(default=8765, ge=1, le=65535)
     allowed_origins: list[str] = Field(default_factory=list)
@@ -89,7 +92,7 @@ class AppSettings(StrictModel):
             raise ValueError("The service can only bind to a loopback address.")
         return "127.0.0.1" if value.lower() == "localhost" else value
 
-    @field_validator("data_dir")
+    @field_validator("data_dir", "user_home")
     @classmethod
     def absolute_data_directory(cls, value: Path) -> Path:
         return value.expanduser().resolve()
@@ -104,6 +107,7 @@ class AppSettings(StrictModel):
         values: dict[str, object] = {}
         for field, variable in (
             ("data_dir", "ZEEK_DATA_DIR"),
+            ("user_home", "ZEEK_USER_HOME"),
             ("host", "ZEEK_HOST"),
             ("port", "ZEEK_PORT"),
             ("default_model_ref", "ZEEK_DEFAULT_MODEL"),
