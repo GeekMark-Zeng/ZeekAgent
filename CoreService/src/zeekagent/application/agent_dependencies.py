@@ -9,9 +9,11 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.persistence.conversation_tables import sessions, workspaces
 from zeekagent.persistence.resource_tables import resource_catalog
 from zeekagent.persistence.run_tables import config_snapshots, runs
+from zeekagent.persistence.workflow_versions import require_no_workflow_references
 
 
 async def require_unreferenced(catalog: AgentCatalog, identifier: str) -> None:
+    await require_no_workflow_references(catalog.database, "agent", identifier)
     async with catalog.database.engine.connect() as connection:
         workspace_ids = list((await connection.scalars(select(workspaces.c.id))).all())
     await catalog.refresh(None)

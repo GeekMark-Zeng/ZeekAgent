@@ -15,6 +15,20 @@ from zeekagent.domain.serialization import content_digest
 from zeekagent.domain.workflows import WorkflowDocument
 
 
+def display_metadata(document: WorkflowDocument) -> tuple[str, str]:
+    name = document.display.get("name", document.id)
+    description = document.display.get("description", "")
+    if not isinstance(name, str) or not name:
+        raise ServiceError(
+            ErrorCode.INVALID_WORKFLOW, "Workflow display.name must be nonempty text.", 422
+        )
+    if not isinstance(description, str):
+        raise ServiceError(
+            ErrorCode.INVALID_WORKFLOW, "Workflow display.description must be text.", 422
+        )
+    return name, description
+
+
 @dataclass(frozen=True)
 class WorkflowFile:
     root: Path
@@ -25,21 +39,11 @@ class WorkflowFile:
 
     @property
     def name(self) -> str:
-        value = self.document.display.get("name", self.document.id)
-        if not isinstance(value, str) or not value:
-            raise ServiceError(
-                ErrorCode.INVALID_WORKFLOW, "Workflow display.name must be nonempty text.", 422
-            )
-        return value
+        return display_metadata(self.document)[0]
 
     @property
     def description(self) -> str:
-        value = self.document.display.get("description", "")
-        if not isinstance(value, str):
-            raise ServiceError(
-                ErrorCode.INVALID_WORKFLOW, "Workflow display.description must be text.", 422
-            )
-        return value
+        return display_metadata(self.document)[1]
 
 
 def execution_digest(document: WorkflowDocument) -> str:

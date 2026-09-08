@@ -60,6 +60,7 @@ class WorkflowExecutionContext:
             dependencies.agent_mcp.get(name, []),
             payload["input"],
             payload["invocation_id"],
+            dependencies.fallbacks.get(name, []) if name in dependencies.models else None,
         )
 
     async def mcp(

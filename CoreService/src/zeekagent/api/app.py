@@ -73,9 +73,11 @@ from zeekagent.application.share_previews import SharePreviewService
 from zeekagent.application.shares import SharePublisher
 from zeekagent.application.skills import SkillService
 from zeekagent.application.workflow_conversion import WorkflowConversionService
+from zeekagent.application.workflow_versions import WorkflowVersionService
 from zeekagent.application.workflows import WorkflowService
 from zeekagent.application.working_copies import WorkingCopyService
 from zeekagent.config import AppSettings
+from zeekagent.configuration.model_selection import ModelResolver
 from zeekagent.configuration.runtime import RunConfigurationResolver, apply_startup_limits
 from zeekagent.domain.approvals import Approval
 from zeekagent.domain.errors import ErrorCode, ErrorResponse, ServiceError
@@ -183,6 +185,13 @@ def create_app(
                 settings.max_document_items,
             )
             await app.state.workflows.recover()
+            app.state.workflow_versions = WorkflowVersionService(
+                app.state.workflows,
+                app.state.agents.catalog,
+                app.state.mcp_servers.catalog,
+                ModelResolver(connections.business, settings),
+            )
+            app.state.workflows.compile_initial = app.state.workflow_versions.prepare
             capacity = asyncio.Semaphore(settings.limits.concurrent_model_requests)
             app.state.memories.semantic = SemanticMemoryIndex(
                 app.state.providers,

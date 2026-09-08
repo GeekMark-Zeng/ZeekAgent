@@ -8,17 +8,24 @@ from fastapi.responses import JSONResponse
 from zeekagent.api.dependencies import (
     IDEMPOTENT,
     VERSIONED,
+    VERSIONED_IDEMPOTENT,
     IdempotencyKey,
     Paging,
     ResourceVersion,
     mutation_response,
 )
+from zeekagent.application.workflow_versions import WorkflowVersionService
 from zeekagent.application.workflows import WorkflowService
 from zeekagent.domain.workflow_resources import (
     Workflow,
     WorkflowCreate,
     WorkflowPage,
     WorkflowPatch,
+    WorkflowValidation,
+    WorkflowValidationResult,
+    WorkflowVersion,
+    WorkflowVersionCreate,
+    WorkflowVersionPage,
 )
 
 router = APIRouter(prefix="/api/v1", tags=["Workflows"])
@@ -30,6 +37,14 @@ def service(request: Request) -> WorkflowService:
 
 
 Workflows = Annotated[WorkflowService, Depends(service)]
+
+
+def versions(request: Request) -> WorkflowVersionService:
+    value: WorkflowVersionService = request.app.state.workflow_versions
+    return value
+
+
+Versions = Annotated[WorkflowVersionService, Depends(versions)]
 
 
 @router.get("/workflows", operation_id="listWorkflows")
@@ -84,3 +99,43 @@ async def delete_workflow(
 ) -> Response:
     await service.change(workflow_id, None, version)
     return Response(status_code=204)
+
+
+@router.post("/workflow-validations", operation_id="validateWorkflow")
+async def validate_workflow(
+    body: WorkflowValidation, service: Versions
+) -> WorkflowValidationResult:
+    return await service.validate(body)
+
+
+@router.get("/workflows/{workflow_id}/versions", operation_id="listWorkflowVersions")
+async def list_versions(workflow_id: str, service: Versions, page: Paging) -> WorkflowVersionPage:
+    return await service.list(
+        workflow_id, limit=page.limit, cursor=page.cursor, snapshot_cursor=page.snapshot_cursor
+    )
+
+
+@router.get("/workflows/{workflow_id}/versions/{version_id}", operation_id="getWorkflowVersion")
+async def get_version(
+    workflow_id: str, version_id: str, service: Versions, response: Response
+) -> WorkflowVersion:
+    version = await service.get(workflow_id, version_id)
+    response.headers["ETag"] = f'"{version.version}"'
+    return version
+
+
+@router.post(
+    "/workflows/{workflow_id}/versions",
+    operation_id="createWorkflowVersion",
+    status_code=201,
+    response_model=WorkflowVersion,
+    openapi_extra=VERSIONED_IDEMPOTENT,
+)
+async def create_version(
+    workflow_id: str,
+    body: WorkflowVersionCreate,
+    service: Versions,
+    version: ResourceVersion,
+    key: IdempotencyKey,
+) -> JSONResponse:
+    return mutation_response(await service.create(workflow_id, body, version, key))

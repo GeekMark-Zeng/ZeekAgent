@@ -16,6 +16,15 @@ def dependency_digests(dependencies: WorkflowDependencies) -> dict[str, str]:
                 "mcp": [
                     item.model_dump(mode="json") for item in dependencies.agent_mcp.get(name, [])
                 ],
+                **(
+                    {
+                        "fallbacks": [
+                            item.model_dump(mode="json") for item in dependencies.fallbacks[name]
+                        ]
+                    }
+                    if name in dependencies.fallbacks
+                    else {}
+                ),
             }
         )
     result.update(

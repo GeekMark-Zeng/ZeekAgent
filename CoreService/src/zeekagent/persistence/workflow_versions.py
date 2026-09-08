@@ -10,12 +10,39 @@ from zeekagent.persistence.transactions import Database, Transaction
 from zeekagent.persistence.workflow_tables import workflow_dependencies, workflow_versions
 
 
+async def require_no_workflow_references(database: Database, kind: str, identifier: str) -> None:
+    async with database.engine.connect() as connection:
+        versions = list(
+            (
+                await connection.scalars(
+                    select(workflow_dependencies.c.version_id)
+                    .where(
+                        workflow_dependencies.c.resource_kind == kind,
+                        workflow_dependencies.c.resource_id == identifier,
+                    )
+                    .order_by(workflow_dependencies.c.version_id)
+                    .limit(100)
+                )
+            ).all()
+        )
+    if versions:
+        raise ServiceError(
+            ErrorCode.DEPENDENCY_CONFLICT,
+            "Retained workflow versions reference this resource.",
+            409,
+            details={"workflow_version_ids": [value for value in versions]},
+        )
+
+
 def references(dependencies: WorkflowDependencies) -> dict[tuple[str, str], str]:
     result = {}
     for agent in dependencies.agents.values():
         for source in agent.sources:
             result[("agent", source.id)] = source.digest
-    for model in dependencies.models.values():
+    for model in [
+        *dependencies.models.values(),
+        *(item for values in dependencies.fallbacks.values() for item in values),
+    ]:
         if model.provider_resource_id is None:
             raise ServiceError(
                 ErrorCode.DEPENDENCY_CONFLICT,

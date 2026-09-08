@@ -1,6 +1,7 @@
 """Manage workflow source files with recoverable writes and immutable catalog revisions."""
 
 import asyncio
+from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Literal
 
@@ -23,8 +24,10 @@ from zeekagent.domain.serialization import new_id, sha256_hex, utc_now
 from zeekagent.domain.workflow_resources import (
     Workflow,
     WorkflowCreate,
+    WorkflowDependencies,
     WorkflowPage,
     WorkflowPatch,
+    WorkflowVersion,
 )
 from zeekagent.domain.workflows import WorkflowDocument
 from zeekagent.persistence.pagination import Paginator
@@ -36,11 +39,13 @@ from zeekagent.persistence.transactions import (
     Transaction,
     request_fingerprint,
 )
+from zeekagent.persistence.workflow_tables import workflow_versions
+from zeekagent.persistence.workflow_versions import publish_version, require_no_workflow_references
 
 
 class WorkflowMutation(StrictModel):
     resource_kind: Literal["workflow"] = "workflow"
-    action: Literal["create", "patch", "delete"]
+    action: Literal["create", "patch", "delete", "version"]
     root: str
     relative_path: str
     workspace_id: str | None
@@ -50,6 +55,9 @@ class WorkflowMutation(StrictModel):
     enabled: bool | None = None
     idempotency_key: str | None = None
     request: dict[str, JsonValue] = Field(default_factory=dict)
+    request_path: str = "/api/v1/workflows"
+    compiled_version: WorkflowVersion | None = None
+    dependencies: WorkflowDependencies | None = None
 
 
 class WorkflowService:
@@ -67,6 +75,13 @@ class WorkflowService:
         self.paginator = Paginator(database)
         self.lock = asyncio.Lock()
         self.diagnostics: list[Diagnostic] = []
+        self.compile_initial: (
+            Callable[
+                [WorkflowDocument, str | None, str],
+                Awaitable[tuple[WorkflowVersion, WorkflowDependencies]],
+            ]
+            | None
+        ) = None
 
     async def finalize(
         self, transaction: Transaction, payload: dict[str, JsonValue]
@@ -95,7 +110,28 @@ class WorkflowService:
             ),
             enabled=change.enabled,
             deleted=change.action == "delete",
+            compiled_version_id=change.compiled_version.id if change.compiled_version else None,
         )
+        if change.compiled_version is not None:
+            if change.dependencies is None or change.compiled_version.workflow_id != resource.id:
+                raise ServiceError(
+                    ErrorCode.DEPENDENCY_CONFLICT,
+                    "The prepared workflow compilation is inconsistent.",
+                    409,
+                )
+            existing = await transaction.connection.scalar(
+                select(workflow_versions.c.snapshot_json).where(
+                    workflow_versions.c.id == change.compiled_version.id
+                )
+            )
+            if existing is None:
+                await publish_version(transaction, change.compiled_version, change.dependencies)
+            elif WorkflowVersion.model_validate(existing) != change.compiled_version:
+                raise ServiceError(
+                    ErrorCode.DEPENDENCY_CONFLICT,
+                    "The immutable workflow version was changed.",
+                    409,
+                )
         result = MutationResult(
             status_code=201
             if change.action == "create"
@@ -107,11 +143,24 @@ class WorkflowService:
         )
         if change.action == "create":
             result.headers["Location"] = "/api/v1/workflows/" + resource.id
+        if change.action == "version":
+            assert change.compiled_version is not None
+            result = MutationResult(
+                status_code=201,
+                body=change.compiled_version.model_dump(mode="json", by_alias=True),
+                headers={
+                    "Location": "/api/v1/workflows/"
+                    + resource.id
+                    + "/versions/"
+                    + change.compiled_version.id,
+                    "ETag": f'"{change.compiled_version.version}"',
+                },
+            )
         if change.idempotency_key is not None:
             await transaction.connection.execute(
                 insert(idempotency).values(
                     method="POST",
-                    normalized_path="/api/v1/workflows",
+                    normalized_path=change.request_path,
                     key=change.idempotency_key,
                     request_hash=request_fingerprint(change.request),
                     response_json=result.model_dump(mode="json"),
@@ -202,12 +251,6 @@ class WorkflowService:
                     )
                 return await self.mutations.apply(operation_id, self.finalize)
             await self._recover()
-            if body.enabled:
-                raise ServiceError(
-                    ErrorCode.DEPENDENCY_UNAVAILABLE,
-                    "Create and compile an immutable workflow version before enabling execution.",
-                    503,
-                )
             workspace_id = body.write_scope.workspace_id
             await self.catalog.refresh(workspace_id)
             identity = workflow_id(body.document.id, workspace_id)
@@ -233,6 +276,18 @@ class WorkflowService:
                 raise ServiceError(
                     ErrorCode.PAYLOAD_TOO_LARGE, "The workflow source is too large.", 413
                 )
+            compiled_version = None
+            dependencies = None
+            if body.enabled:
+                if self.compile_initial is None:
+                    raise ServiceError(
+                        ErrorCode.DEPENDENCY_UNAVAILABLE,
+                        "The workflow compiler is unavailable.",
+                        503,
+                    )
+                compiled_version, dependencies = await self.compile_initial(
+                    document, workspace_id, identity
+                )
             change = WorkflowMutation(
                 action="create",
                 root=str(root),
@@ -240,9 +295,11 @@ class WorkflowService:
                 workspace_id=workspace_id,
                 document=document,
                 source_digest=bytes_digest(raw),
-                enabled=False,
+                enabled=body.enabled,
                 idempotency_key=key,
                 request=request,
+                compiled_version=compiled_version,
+                dependencies=dependencies,
             )
             await self.mutations.prepare_write(
                 operation_id,
@@ -321,6 +378,7 @@ class WorkflowService:
             return await self.mutations.apply(operation_id, self.finalize)
 
     async def require_unreferenced(self, resource: Workflow, document_id: str) -> None:
+        await require_no_workflow_references(self.database, "workflow", resource.id)
         aliases = {resource.id, resource.source.qualified_name, document_id}
         async with self.database.engine.connect() as connection:
             documents = await connection.scalars(

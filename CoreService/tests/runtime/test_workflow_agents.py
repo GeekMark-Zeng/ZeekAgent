@@ -185,3 +185,13 @@ async def test_live_parent_revocation_blocks_workflow_node_tool_dispatch(executi
     with pytest.raises(ServiceError) as error:
         await policy.current_limit("read_file")
     assert error.value.code == ErrorCode.PERMISSION_DENIED
+
+
+async def test_inherited_workflow_model_keeps_parent_fallbacks(execution):
+    _, config, agent, node, runner, _ = await prepare(execution)
+    fallback = config.model_binding.model_copy(update={"model_ref": "fallback/model"})
+    runner.configuration.fallback_bindings.append(fallback)
+    inherited = runner.node_configuration(node, agent, config.model_binding, [])
+    assert inherited.fallback_bindings == [fallback]
+    explicit = runner.node_configuration(node, agent, config.model_binding, [], [])
+    assert explicit.fallback_bindings == []

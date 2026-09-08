@@ -252,6 +252,9 @@ class McpServerService:
                     ErrorCode.VERSION_CONFLICT, "The MCP server version changed.", 412
                 )
             if body is None:
+                from zeekagent.persistence.workflow_versions import require_no_workflow_references
+
+                await require_no_workflow_references(self.database, "mcp", identifier)
                 async with self.database.engine.connect() as connection:
                     references = list(
                         await connection.scalars(

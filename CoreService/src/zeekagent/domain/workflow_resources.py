@@ -88,6 +88,9 @@ class WorkflowDependencies(StrictModel):
 
     agents: dict[str, AgentBinding] = Field(default_factory=dict)
     models: dict[str, ModelBinding] = Field(default_factory=dict)
+    fallbacks: dict[str, list[ModelBinding]] = Field(
+        default_factory=dict, exclude_if=lambda value: not value
+    )
     mcp: dict[str, McpToolBinding] = Field(default_factory=dict)
     agent_mcp: dict[str, list[McpToolBinding]] = Field(default_factory=dict)
     subgraphs: dict[str, WorkflowVersion] = Field(default_factory=dict)

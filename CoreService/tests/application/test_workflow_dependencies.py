@@ -210,3 +210,33 @@ async def test_agent_mcp_dependencies_have_separate_node_scopes(
     result = await resolve(resolver, agent_document)
     assert result.agent_mcp == {"draft": [mcp_binding]}
     assert result.mcp == {}
+
+
+@pytest.mark.parametrize("compatible", [True, False])
+async def test_explicit_workflow_model_freezes_and_validates_fallbacks(
+    app, resolver, agent_document, compatible
+):
+    from tests.integrations.test_models import binding
+    from zeekagent.domain.providers import ProviderCreate
+    from zeekagent.persistence.workflow_versions import references
+
+    primary = binding("openai_chat").provider.model_dump(mode="json")
+    primary["fallback_model_refs"] = ["secondary/test-model"]
+    secondary = binding("openai_chat").provider.model_dump(mode="json")
+    secondary["name"] = "secondary"
+    secondary["model_profiles"][0].update(structured_output=compatible, tool_calling=compatible)
+    for name, definition in (("primary", primary), ("secondary", secondary)):
+        await app.state.providers.create(
+            ProviderCreate(definition=definition, write_scope={"scope": "user"}, enabled=True), name
+        )
+    agent_document["nodes"]["draft"]["model_ref"] = "test/test-model"
+    if not compatible:
+        with pytest.raises(ServiceError) as error:
+            await resolve(resolver, agent_document)
+        assert error.value.code == ErrorCode.MODEL_CAPABILITY_UNSUPPORTED
+        return
+    result = await resolve(resolver, agent_document)
+    assert [model.model_ref for model in result.fallbacks["draft"]] == ["secondary/test-model"]
+    referenced = references(result)
+    assert ("provider", result.models["draft"].provider_resource_id) in referenced
+    assert ("provider", result.fallbacks["draft"][0].provider_resource_id) in referenced

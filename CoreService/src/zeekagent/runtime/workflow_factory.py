@@ -1,5 +1,6 @@
 """Compile real Agent/MCP adapters and explicit immutable subgraphs without opening models."""
 
+import asyncio
 from typing import Any
 
 from langchain_core.runnables import Runnable, RunnableLambda
@@ -54,7 +55,8 @@ class WorkflowGraphFactory:
                     "The workflow dependency closure is too large.",
                     413,
                 )
-        return self._compile(
+        return await asyncio.to_thread(
+            self._compile,
             document,
             dependencies,
             version_id,
@@ -88,6 +90,7 @@ class WorkflowGraphFactory:
             or set(dependencies.mcp) != expected["mcp_tool"]
             or set(dependencies.subgraphs) != expected["subgraph"]
             or not set(dependencies.models) <= expected["agent"]
+            or not set(dependencies.fallbacks) <= set(dependencies.models)
             or not set(dependencies.agent_mcp) <= expected["agent"]
             or dependency_digests(dependencies) != dependencies.digests
         ):
@@ -100,6 +103,12 @@ class WorkflowGraphFactory:
         for name, node in document.nodes.items():
             cap = limited_permission(node.permission, inherited)
             if isinstance(node, (AgentNode, McpToolNode)):
+                if isinstance(node, AgentNode) and "delegate_task" in node.tools:
+                    raise ServiceError(
+                        ErrorCode.DEPENDENCY_UNAVAILABLE,
+                        "Workflow Agent delegation resources must be bound before compilation.",
+                        503,
+                    )
                 limited = node.model_copy(update={"permission": cap}, deep=True)
                 runnables[name] = self.external(
                     version_id, name, limited, dependencies, bindings.outputs[name]

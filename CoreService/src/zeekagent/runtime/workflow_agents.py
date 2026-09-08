@@ -67,6 +67,7 @@ class WorkflowAgentRunner(Delegation):
         agent: AgentBinding,
         model: ModelBinding,
         mcp: list[McpToolBinding],
+        fallbacks: list[ModelBinding] | None = None,
     ) -> RunConfiguration:
         permissions = ToolPermissionSnapshot.model_validate(self.configuration.tool_permissions)
         permissions.parent = permissions.agent
@@ -87,7 +88,9 @@ class WorkflowAgentRunner(Delegation):
                 "workflow_parent": True,
                 "model_ref": model.model_ref,
                 "model_binding": model,
-                "fallback_bindings": [],
+                "fallback_bindings": self.configuration.fallback_bindings
+                if fallbacks is None
+                else fallbacks,
                 "mcp_tools": mcp,
                 "subagent_bindings": [],
                 "forced_agent_ids": [],
@@ -104,8 +107,9 @@ class WorkflowAgentRunner(Delegation):
         mcp: list[McpToolBinding],
         inputs: dict[str, Any],
         native_invocation_id: str,
+        fallbacks: list[ModelBinding] | None = None,
     ) -> Any:
-        configuration = self.node_configuration(node, agent, model, mcp)
+        configuration = self.node_configuration(node, agent, model, mcp, fallbacks)
         policy = AgentPolicy(self.driver.runs.database, self.driver.settings, configuration)
         assignment = AgentAssignment(node.prompt + "\n\nWorkflow input:\n" + canonical_json(inputs))
         call = FileMutationCall(

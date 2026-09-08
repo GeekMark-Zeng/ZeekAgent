@@ -102,6 +102,30 @@ class WorkflowDependencyResolver:
                             details={"path": path + "/tools"},
                         )
                     result.models[name] = model
+                    fallbacks = []
+                    seen = {model.model_ref}
+                    for reference in model.provider.fallback_model_refs:
+                        if reference in seen:
+                            continue
+                        candidate = await self.models.resolve(
+                            workspace_id=workspace_id,
+                            turn_model=reference,
+                            turn_model_present=True,
+                            session_model=None,
+                        )
+                        if not (
+                            candidate.profile.structured_output or candidate.profile.tool_calling
+                        ) or (node.tools and not candidate.profile.tool_calling):
+                            raise ServiceError(
+                                ErrorCode.MODEL_CAPABILITY_UNSUPPORTED,
+                                "A workflow fallback model lacks required capabilities.",
+                                422,
+                                details={"path": path + "/model_ref"},
+                            )
+                        seen.add(candidate.model_ref)
+                        fallbacks.append(candidate)
+                    if fallbacks:
+                        result.fallbacks[name] = fallbacks
             elif node.type == "mcp_tool":
                 selected = [
                     item

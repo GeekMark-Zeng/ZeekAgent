@@ -13,11 +13,13 @@ from zeekagent.domain.providers import Provider, ProviderFileEntry
 from zeekagent.persistence.conversation_tables import sessions, workspaces
 from zeekagent.persistence.job_tables import jobs
 from zeekagent.persistence.run_tables import config_snapshots, runs
+from zeekagent.persistence.workflow_versions import require_no_workflow_references
 
 
 async def check_provider_dependencies(
     catalog: ProviderCatalog, resource: Provider, entry: ProviderFileEntry
 ) -> None:
+    await require_no_workflow_references(catalog.database, "provider", resource.id)
     keys = {resource.id, entry.definition.name}
     if entry.id:
         keys.add(entry.id)
