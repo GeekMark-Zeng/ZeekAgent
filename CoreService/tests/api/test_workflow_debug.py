@@ -96,13 +96,15 @@ async def advance(client, run, *, step=False):
     async with asyncio.timeout(8):
         while True:
             current = (await client.get(f"/api/v1/runs/{run['id']}")).json()
-            if current["status"] in {
-                "failed",
-                "recovery_required",
-                "succeeded",
-                "waiting_input",
-            } or (
-                current["status"] == "paused"
+            if (
+                current["status"]
+                in {
+                    "failed",
+                    "recovery_required",
+                    "succeeded",
+                    "waiting_input",
+                    "paused",
+                }
                 and current["version"] > response.json()["version"] + 1
             ):
                 return current
@@ -149,7 +151,7 @@ async def test_one_superstep_persists_node_receipt_without_executing_completion(
 async def test_declared_child_breakpoint_exposes_child_state_without_running_approval(
     workflow_api, approval_document
 ):
-    _, client = workflow_api
+    app, client = workflow_api
     child = await create(client, approval_document, key="child-workflow", enabled=True)
     assert child.status_code == 201, child.text
     child = child.json()
@@ -187,3 +189,20 @@ async def test_declared_child_breakpoint_exposes_child_state_without_running_app
     assert state.json()["values"]["input"] == {"topic": "topic"}
     assert state.json()["checkpoint_ref"]["checkpoint_ns"]
     assert (await client.get(f"/api/v1/runs/{run['id']}/questions")).json()["items"] == []
+    from tests.api.test_workflow_events import events
+
+    progress = await events(app, run["id"])
+    assert [(item.payload["graph_path"], item.payload["status"]) for item in progress] == [
+        ([], "started"),
+        ([], "waiting"),
+    ]
+    waiting = await advance(client, current)
+    assert waiting["status"] == "waiting_input", waiting
+    nested = [
+        item for item in await events(app, run["id"]) if item.payload["graph_path"] == ["approve"]
+    ]
+    assert [(item.payload["stage"], item.payload["status"]) for item in nested] == [
+        ("execute", "started"),
+        ("execute", "waiting"),
+    ]
+    assert {item.payload["workflow_version_id"] for item in nested} == {child["current_version_id"]}

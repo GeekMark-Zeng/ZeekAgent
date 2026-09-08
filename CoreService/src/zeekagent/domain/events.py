@@ -20,6 +20,7 @@ EventName = Literal[
     "tool_call.delta",
     "tool.execution",
     "subagent.event",
+    "workflow.node",
     "phase.change",
     "approval.request",
     "approval.resolved",

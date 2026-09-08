@@ -26,6 +26,7 @@ from zeekagent.runtime.model_observer import ModelObserver
 from zeekagent.runtime.model_scope import ModelCallScope
 from zeekagent.runtime.policy import SteeringBoundary
 from zeekagent.runtime.workflow_context import WorkflowExecutionContext
+from zeekagent.runtime.workflow_events import WorkflowEvents
 from zeekagent.runtime.workflow_values import WorkflowTerminated
 
 if TYPE_CHECKING:
@@ -80,6 +81,7 @@ class WorkflowIteration:
         guided = False
         paused = False
         terminated = False
+        node_events = None
 
         async def authorize(version_id: str) -> None:
             await parent.check_generation()
@@ -126,6 +128,7 @@ class WorkflowIteration:
                     409,
                 )
             graph = kernel.graph
+            node_events = WorkflowEvents(kernel, parent)
             graph_config: RunnableConfig = {
                 "configurable": {"thread_id": run.thread_id},
                 "recursion_limit": driver.settings.max_document_items,
@@ -171,6 +174,7 @@ class WorkflowIteration:
                     context=context,
                     version="v3",
                     interrupt_after="*" if resume and resume.get("workflow_step") else None,
+                    transformers=[node_events],
                 ) as stream:
                     control.stream = stream
                     monitor = asyncio.create_task(driver._monitor(run, configuration, control))
@@ -201,6 +205,8 @@ class WorkflowIteration:
                 control.reason = "cancelled"
             try:
                 checkpoint = await driver._confirm(graph, run) if graph is not None else None
+                if checkpoint is not None and node_events is not None:
+                    await node_events.reconcile(checkpoint)
                 if (
                     error is None
                     and control.reason is None
@@ -221,12 +227,6 @@ class WorkflowIteration:
                             else "waiting_input"
                         )
                     elif checkpoint.next:
-                        await driver.runs.set_waiting(
-                            run.id,
-                            run.generation,
-                            "paused",
-                            "The workflow reached a debug boundary.",
-                        )
                         paused = True
                     elif "workflow_output" in checkpoint.values:
                         await self.publish_output(
@@ -241,6 +241,10 @@ class WorkflowIteration:
                 )
                 error.__cause__ = failure
             cancelled = control.reason is not None or guided
+            if node_events is not None:
+                await node_events.finalize(
+                    "cancelled" if cancelled else "waiting" if paused or waiting else "failed"
+                )
             status: Literal["succeeded", "failed", "cancelled"] = (
                 "cancelled" if cancelled else "failed" if error or terminated else "succeeded"
             )
@@ -260,6 +264,10 @@ class WorkflowIteration:
             )
             if resume is not None:
                 await consume_continuation(driver.runs.database, run.id)
+            if paused:
+                await driver.runs.set_waiting(
+                    run.id, run.generation, "paused", "The workflow reached a debug boundary."
+                )
             driver.controls.pop(run.id, None)
         if error is not None and not cancelled:
             raise error

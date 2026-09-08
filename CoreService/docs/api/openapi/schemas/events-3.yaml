@@ -1,0 +1,91 @@
+WorkflowNodeEventPayload:
+  type: object
+  properties:
+    workflow_version_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    graph_path:
+      type: array
+      items:
+        type: string
+    node_id:
+      type: string
+      minLength: 1
+    native_task_id:
+      type: string
+      minLength: 1
+    stage:
+      type: string
+      enum:
+      - execute
+      - complete
+    status:
+      type: string
+      enum:
+      - started
+      - completed
+      - waiting
+      - failed
+      - cancelled
+  required:
+  - workflow_version_id
+  - graph_path
+  - node_id
+  - native_task_id
+  - stage
+  - status
+  additionalProperties: false
+WorkflowNodeEvent:
+  type: object
+  properties:
+    schema_version:
+      const: '1.0'
+    event_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    sequence:
+      type: integer
+      minimum: 1
+    session_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    turn_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    run_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    job_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    generation:
+      type: integer
+      minimum: 1
+    invocation_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    attempt_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    timestamp:
+      type: string
+      format: date-time
+    type:
+      const: workflow.node
+    payload:
+      $ref: ../openapi.yaml#/components/schemas/WorkflowNodeEventPayload
+  required:
+  - schema_version
+  - event_id
+  - sequence
+  - session_id
+  - turn_id
+  - run_id
+  - job_id
+  - generation
+  - invocation_id
+  - attempt_id
+  - timestamp
+  - type
+  - payload
+  additionalProperties: true

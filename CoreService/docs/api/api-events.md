@@ -26,6 +26,7 @@ data: {"schema_version":"1.0","event_id":"evt_01","sequence":1042,"session_id":"
 | `tool_call.delta` | [ToolCallDeltaEventPayload](api-models.md#toolcalldeltaeventpayload) | [ToolCallDeltaEvent](api-models.md#toolcalldeltaevent) |
 | `tool.execution` | [ToolExecutionEventPayload](api-models.md#toolexecutioneventpayload) | [ToolExecutionEvent](api-models.md#toolexecutionevent) |
 | `subagent.event` | [SubagentEventPayload](api-models.md#subagenteventpayload) | [SubagentEvent](api-models.md#subagentevent) |
+| `workflow.node` | [WorkflowNodeEventPayload](api-models.md#workflownodeeventpayload) | [WorkflowNodeEvent](api-models.md#workflownodeevent) |
 | `phase.change` | [PhaseEventPayload](api-models.md#phaseeventpayload) | [PhaseEvent](api-models.md#phaseevent) |
 | `approval.request` | [ApprovalEventPayload](api-models.md#approvaleventpayload) | [ApprovalEvent](api-models.md#approvalevent) |
 | `approval.resolved` | [ApprovalEventPayload](api-models.md#approvaleventpayload) | [ApprovalEvent](api-models.md#approvalevent) |
@@ -134,3 +135,5 @@ I10b 增补：文件写工具登记 Operation 后发出真实 operation_id；登
 2026-09-08 rc.15：`phase.change` 增加可空 `intent` 和 `details`。意图阶段的结构化分类与 Provider 公开输出通过这两个字段读回，不作为普通助手消息发布；用量仍由真实模型 Attempt 和 `token.usage` 记录。阶段 skipped 必须带原因，`needs_verification=true` 表示待验证的决策，不能视为测试已通过。Run 快照的 PhaseSummary 保留相同字段和累计用量。
 
 2026-09-08 rc.16：阶段 payload 增加 generation，与 iteration 分别表示目标代次和该代次中的检查/修复轮次。details.reports 附带快照、配置摘要、子调用、真实进程收据与 stale；新一轮验证不覆盖旧失败。原生结构化工具确认通过 message.completed 保存为实际公开工具消息，不制造 tool.execution/Operation。最终汇总保留用户对未完成项的实际答复。
+
+2026-09-09 rc.26：新增 workflow.node。事件直接投影 LangGraph 原生 tasks；execute 与 complete 分别对应已保存结果和逻辑完成步骤，completed 不等于整条工作流已成功。根工作流和显式子图使用 graph_path/node_id 定位，工具包装 Agent 的内部模型步骤不冒充工作流节点。相同任务恢复时对同一状态去重，等待之后仍会产生实际完成事件。SSE 游标继续使用签名 cursor，不能将 event_id 当作 after。公开事件不附带节点原始输入或输出，状态内容经 debug/state 读取。

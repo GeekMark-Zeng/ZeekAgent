@@ -1,7 +1,7 @@
 """Compile validated workflows into native nodes, conditional edges, and reducer channels."""
 
 from copy import deepcopy
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Annotated, Any, TypedDict
 
 from langchain_core.runnables import Runnable
@@ -29,6 +29,8 @@ class CompiledWorkflow:
     compiled_graph_digest: str
     node_names: dict[str, str]
     completion_names: dict[str, str]
+    children: dict[str, "CompiledWorkflow"] = field(default_factory=dict)
+    version_id: str | None = None
 
     def initial(self, value: dict[str, Any]) -> dict[str, Any]:
         validate_value(self.nodes.bindings.input, value, "/input")

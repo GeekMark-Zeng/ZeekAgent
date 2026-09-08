@@ -1,12 +1,11 @@
 openapi: 3.1.0
 info:
   title: ZeekAgent CoreService API
-  version: 1.0.0-rc.25
-  description: Design contract for the local single-user ZeekAgent core service. The
-    running service exports its implemented subset separately at /openapi.json. Client
-    authentication is not used; loopback, Host and browser Origin restrictions still
-    apply. Python/JS workflow code nodes, PTY, master-password unlock, marketplaces
-    and cloud synchronization are not V1 endpoints.
+  version: 1.0.0-rc.26
+  description: Design contract for the local single-user ZeekAgent core service. The running service exports its
+    implemented subset separately at /openapi.json. Client authentication is not used; loopback, Host and browser
+    Origin restrictions still apply. Python/JS workflow code nodes, PTY, master-password unlock, marketplaces and
+    cloud synchronization are not V1 endpoints.
 jsonSchemaDialect: https://spec.openapis.org/oas/3.1/dialect/base
 servers:
 - url: http://127.0.0.1:{port}
@@ -871,13 +870,16 @@ components:
       $ref: ./schemas/forks.yaml#/ForkSettings
     FileBoundary:
       $ref: ./schemas/forks.yaml#/FileBoundary
+    WorkflowNodeEventPayload:
+      $ref: ./schemas/events-3.yaml#/WorkflowNodeEventPayload
+    WorkflowNodeEvent:
+      $ref: ./schemas/events-3.yaml#/WorkflowNodeEvent
   parameters:
     IfMatch:
       name: If-Match
       in: header
       required: true
-      description: Strong resource ETag, for example "3". The target resource is documented
-        on each operation.
+      description: Strong resource ETag, for example "3". The target resource is documented on each operation.
       schema:
         type: string
         pattern: ^"[1-9][0-9]*"$
@@ -886,8 +888,7 @@ components:
       name: Idempotency-Key
       in: header
       required: true
-      description: Stable key for one logical action. Reuse on retry with identical
-        semantic input.
+      description: Stable key for one logical action. Reuse on retry with identical semantic input.
       schema:
         type: string
         minLength: 1

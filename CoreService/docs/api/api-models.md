@@ -6,6 +6,8 @@
 
 | Model | Group |
 |---|---|
+| [WorkflowNodeEventPayload](#workflownodeeventpayload) | events |
+| [WorkflowNodeEvent](#workflownodeevent) | events |
 | [ApplyFileResult](#applyfileresult) | changes |
 | [ChangeSetJobResult](#changesetjobresult) | changes |
 | [ChangeSetAbandon](#changesetabandon) | changes |
@@ -4264,3 +4266,20 @@ MemorySettings 新增可空 embedding_provider_ref，默认 null，仅允许服�
 ### 自动提取任务扩展字段
 
 MemoryExtractionJobResult 新增 usage 与 diagnostics；重启前未确认的模型用量保持未知。listMemoryJobs 按 session_id/status 筛选并使用冻结分页；Job.run_id 关联来源任务，任务通知也进入所属会话事件流。
+
+## WorkflowNodeEventPayload
+
+工作流逻辑节点的原生步骤进度；所有字段均必填，不包含工具参数、原始输入输出或凭据。
+
+| 字段 | 类型 | 含义 |
+|---|---|---|
+| workflow_version_id | Id | 执行该节点的不可变工作流版本，显式子图使用自己的版本 |
+| graph_path | string[] | 从根工作流到当前图的逻辑子图节点路径，根为 [] |
+| node_id | string | 文档中的逻辑节点 ID |
+| native_task_id | string | 本次原生步骤任务身份，恢复同一步保持相同身份 |
+| stage | execute / complete | 执行并保存结果，或完成校验、State 写入与路由 |
+| status | started / completed / waiting / failed / cancelled | 本原生步骤的实际状态 |
+
+## WorkflowNodeEvent
+
+复用事件公共信封：schema_version、event_id、sequence、timestamp、session_id、turn_id、run_id、job_id、generation、invocation_id、attempt_id。type 固定为 workflow.node，payload 为 WorkflowNodeEventPayload。invocation_id/attempt_id 标明驱动该工作流的业务执行记录，native_task_id 标明具体原生节点步骤；它们不是可互换的 ID。

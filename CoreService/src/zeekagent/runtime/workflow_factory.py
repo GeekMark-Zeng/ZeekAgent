@@ -1,6 +1,7 @@
 """Compile real Agent/MCP adapters and explicit immutable subgraphs without opening models."""
 
 import asyncio
+from dataclasses import replace
 from typing import Any
 
 from langchain_core.runnables import Runnable, RunnableLambda
@@ -124,6 +125,7 @@ class WorkflowGraphFactory:
                 409,
             )
         runnables: dict[str, Runnable[Any, Any]] = {}
+        children: dict[str, CompiledWorkflow] = {}
         for name, node in document.nodes.items():
             cap = limited_permission(node.permission, inherited)
             if isinstance(node, (AgentNode, McpToolNode)):
@@ -162,7 +164,8 @@ class WorkflowGraphFactory:
                         409,
                     )
                 runnables[name] = self.subgraph(compiled)
-        return compile_workflow(
+                children[name] = compiled
+        kernel = compile_workflow(
             document,
             runnables,
             dependencies.digests,
@@ -173,6 +176,7 @@ class WorkflowGraphFactory:
             interrupt_before=before,
             interrupt_after=after,
         )
+        return replace(kernel, children=children, version_id=version_id)
 
     @staticmethod
     def external(
