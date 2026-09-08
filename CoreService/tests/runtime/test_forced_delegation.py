@@ -392,6 +392,35 @@ def test_question_answer_cannot_silently_request_a_new_specialist():
         )
 
 
+async def test_plan_rejects_a_writable_specialist_before_accepting_the_turn(execution):
+    runs, driver, session, requests, *_ = execution
+    await AgentService(runs.database, driver.settings).create(
+        AgentCreate.model_validate(
+            {
+                "write_scope": {"scope": "user"},
+                "definition": {
+                    "name": "plan",
+                    "type": "main",
+                    "extends": "builtin",
+                    "sub_agents": ["devops"],
+                },
+            }
+        ),
+        "plan-override",
+    )
+    with pytest.raises(ServiceError) as error:
+        await runs.create_turn(
+            session,
+            TurnCreate(
+                mode="plan",
+                input={"content_blocks": [{"type": "text", "text": "@devops Plan the release"}]},
+            ),
+            "invalid-plan-delegate",
+        )
+    assert error.value.status_code == 403
+    assert not requests
+
+
 async def test_legacy_delegation_schema_does_not_gain_image_arguments(execution):
     runs, driver, session, requests, *_ = execution
     original = runs.prepare_configuration

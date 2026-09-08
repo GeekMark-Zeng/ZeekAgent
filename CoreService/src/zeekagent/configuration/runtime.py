@@ -144,6 +144,11 @@ class RunConfigurationResolver:
             if child is None or not child.enabled or child.definition.type != "sub":
                 continue
             selected = bind_definition(child, candidates)
+            if (
+                agent.policy_mode == "plan"
+                and selected.definition.permission != "workspace_readonly"
+            ):
+                continue
             model = (
                 self.models.resolve_documents(
                     user,

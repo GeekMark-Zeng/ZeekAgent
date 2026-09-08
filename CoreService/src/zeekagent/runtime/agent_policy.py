@@ -54,6 +54,15 @@ class AgentPolicy:
             plan_write_exception=self.binding.policy_mode == "plan",
         )
         if self.parent is not None:
+            if (
+                self.parent.policy_mode == "plan"
+                and self.binding.definition.permission != "workspace_readonly"
+            ):
+                raise ServiceError(
+                    ErrorCode.PERMISSION_DENIED,
+                    "Plan mode permits only read-only specialists.",
+                    403,
+                )
             candidates = await self.catalog.available(self.workspace_id)
             parent = resolve_reference(candidates, self.parent.id)
             if parent is None or not parent.enabled:

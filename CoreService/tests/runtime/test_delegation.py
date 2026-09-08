@@ -326,13 +326,9 @@ async def test_plan_parent_cannot_lend_its_plan_write_exception_to_a_specialist(
     assert (await runs.get(run.id)).status == "succeeded", requests
     working_copy, *_ = await services(execution, session)
     assert not (Path(working_copy.root_path) / ".plan/delegate.md").exists()
-    child_result = next(
-        message
-        for request in requests
-        for message in request["messages"]
-        if message["role"] == "tool" and "prohibited" in message.get("content", "")
-    )
-    assert "prohibited" in child_result["content"]
+    assert not [
+        item for item in await invocation_records(runs, run.id) if item["kind"] == "subagent"
+    ]
 
 
 @pytest.mark.parametrize("tool_calling", [True, False])
