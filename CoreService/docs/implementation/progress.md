@@ -777,3 +777,9 @@
 - 先模拟原生 MCP 检查点完成后、RunQuestion 写入前工作线程中断，复现 Run 一直停留 recovery_required。恢复流程现在识别原生 MCP 中断，按同一稳定 ID/Schema 重建问题并回到 waiting_input。
 - 普通请求仍仅允许运行中提问；经检查点身份验证的启动恢复使用独立内部标志。存在未知效果时不补建可继续执行的等待状态，格式不兼容的单个运行也不阻止其他运行恢复。
 - `mcp-question-gap-fix.log`：MCP 主调用/三种回答/跨轮/响应丢失/Plan 与执行恢复共 18 项通过。ruff/mypy 通过；只运行受影响集合，未运行完整套件。
+
+### I19g：OAuth 原生存储与凭据刷新边界
+
+- 迁移 0026、MCP SDK TokenStorage、精确服务器配置绑定；客户端注册密钥与 token 均存加密 Credential，原始绑定表不保存密钥。增加版本化密文替换，环境引用不可写，撤销与替换竞争后保持撤销。
+- 到期时间保存为绝对时间。`oauth-storage.log` 首次 17 通过、1 失败，复现原生 Provider 初始化未将已存到期时间恢复进运行 context；补充公开 context 到期适配后，`oauth-expiry-fix.log` 5 项通过，`oauth-rotation.log` 4 项通过。
+- 这是 OAuth 存储与 SDK 接入底座；授权 API、回调、运行时共享刷新与生命周期仍继续实施。本批按影响范围验证，没有运行完整套件。

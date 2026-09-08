@@ -71,3 +71,11 @@ API/后台自动执行、MCP/Job 审批、迁移/备份与任务调度 32 项通
 官方核验：[MCP 工具转换](https://reference.langchain.com/python/langchain/mcp/tools/as_langchain_tool)、[原生 elicitation](https://docs.langchain.com/oss/python/langchain/mcp/tools#elicitation)。
 
 检查点恢复补充：若原生中断已持久化但业务问题尚未写入，启动恢复会在检查点身份及未知效果检查后，重建同一稳定问题并恢复 waiting_input；不会重新请求远端。原生 MCP/执行恢复的 18 项组合测试通过。
+
+## OAuth 原生存储接入
+
+迁移 0026 将 OAuth 客户端注册信息与令牌引用绑定到服务器 ID 和连接配置摘要。实现 MCP SDK 的 TokenStorage 接口，所有客户端密钥、access/refresh token 都复用现有系统钥匙环加密 CredentialService；数据库中的绑定表只保留引用。令牌刷新使用同一 Credential ID 的版本化更新，撤销与刷新竞争时撤销不会被覆盖，环境变量引用不由服务改写。
+
+存储使用绝对到期时间；重新读取时转换为剩余寿命，过期值不会变成新的完整有效期。先复现底层 OAuthClientProvider 初始化没有重建 token_expiry_time 的行为，再由原生 Provider 构造入口补齐公开 context 的到期状态；验证过期令牌首先产生 refresh_token 请求，未携带旧令牌调用 MCP。
+
+本节是 OAuth 凭据及原生适配底座，尚不代表授权 URL、浏览器回调或运行时自动刷新已接入服务。原生存储/凭据/升级首次验证 17 通过、1 到期适配失败；修复后 5 项 OAuth 存储验证通过，4 项凭据刷新/撤销验证通过。

@@ -103,6 +103,84 @@ async def test_import_retry_does_not_require_the_keyring_again(service):
     assert (await service.get(result.body["id"])).status == "system_keyring_unavailable"
 
 
+async def test_secret_replacement_requires_current_version_and_keeps_original_on_conflict(service):
+    resource = (await service.create(key_request("initial"), "replace")).body
+    changed = await service.replace_secret(
+        resource["id"],
+        SecretStr("rotated"),
+        kind="provider_api_key",
+        workspace_id=None,
+        version=resource["version"],
+    )
+    assert changed.version == resource["version"] + 1
+    with pytest.raises(ServiceError) as error:
+        await service.replace_secret(
+            resource["id"],
+            SecretStr("stale"),
+            kind="provider_api_key",
+            workspace_id=None,
+            version=resource["version"],
+        )
+    assert error.value.status_code == 412
+    assert (
+        await service.resolve(resource["id"], kind="provider_api_key", workspace_id=None)
+        == "rotated"
+    )
+
+
+async def test_revocation_during_secret_encryption_cannot_be_overwritten(service):
+    resource = (await service.create(key_request(), "revoke-race")).body
+    reached, release = asyncio.Event(), asyncio.Event()
+    original = service.vault.read
+
+    async def gated(key_id):
+        reached.set()
+        await release.wait()
+        return await original(key_id)
+
+    service.vault.read = gated
+    replacement = asyncio.create_task(
+        service.replace_secret(
+            resource["id"],
+            SecretStr("new-secret"),
+            kind="provider_api_key",
+            workspace_id=None,
+            version=resource["version"],
+        )
+    )
+    await asyncio.wait_for(reached.wait(), 3)
+    await service.revoke(resource["id"], resource["version"])
+    release.set()
+    with pytest.raises(ServiceError):
+        await replacement
+    assert (await service.get(resource["id"])).status == "revoked"
+
+
+async def test_environment_credential_cannot_be_replaced_by_refresh(service, monkeypatch):
+    monkeypatch.setenv("ZEEK_REFRESH_ENV", "current")
+    resource = (
+        await service.create(
+            EnvironmentCredentialCreate(
+                source="env",
+                kind="mcp_oauth",
+                write_scope=WriteScope(scope="user"),
+                env_var="ZEEK_REFRESH_ENV",
+            ),
+            "env-refresh",
+        )
+    ).body
+    with pytest.raises(ServiceError) as error:
+        await service.replace_secret(
+            resource["id"],
+            SecretStr("replacement"),
+            kind="mcp_oauth",
+            workspace_id=None,
+            version=resource["version"],
+        )
+    assert error.value.status_code == 503
+    assert await service.resolve(resource["id"], kind="mcp_oauth", workspace_id=None) == "current"
+
+
 async def test_missing_original_master_key_is_not_replaced(service):
     result = await service.create(key_request(), "first")
     service.vault.keys.clear()

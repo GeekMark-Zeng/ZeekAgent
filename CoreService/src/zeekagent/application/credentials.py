@@ -275,6 +275,73 @@ class CredentialService:
 
         return await self.database.mutate("POST", "/api/v1/credentials", key, semantics, create)
 
+    async def replace_secret(
+        self,
+        credential_id: str,
+        value: SecretStr | OAuthTokenValue,
+        *,
+        kind: CredentialKind,
+        workspace_id: str | None,
+        version: int,
+    ) -> Credential:
+        row = await credential_row(self.database, credential_id)
+        await self.resolve(credential_id, kind=kind, workspace_id=workspace_id)
+        if row["source"] != "system_keyring":
+            raise ServiceError(
+                ErrorCode.CREDENTIAL_UNAVAILABLE,
+                "Environment credentials cannot be replaced by the service.",
+                503,
+            )
+        master = await self.vault.read(row["key_id"])
+        if master is None:
+            raise unavailable()
+        ciphertext = Fernet(master).encrypt(
+            canonical_json(
+                {
+                    "schema_version": 1,
+                    "credential_id": credential_id,
+                    "scope": row["scope"],
+                    "workspace_id": row["workspace_id"],
+                    "kind": kind,
+                    "secret": secret_value(value),
+                }
+            ).encode()
+        )
+        async with self.database.transaction() as transaction:
+            current = (
+                (
+                    await transaction.connection.execute(
+                        select(credentials).where(credentials.c.id == credential_id)
+                    )
+                )
+                .mappings()
+                .one()
+            )
+            if current["revoked_at"] is not None:
+                raise ServiceError(
+                    ErrorCode.CREDENTIAL_UNAVAILABLE, "This credential was revoked.", 503
+                )
+            resource = Credential.model_validate(current["snapshot_json"]).model_copy(
+                update={
+                    "version": version + 1,
+                    "updated_at": utc_now(),
+                    "status": "available",
+                    "diagnostics": [],
+                }
+            )
+            await transaction.update_versioned(
+                credentials,
+                credential_id,
+                version,
+                {
+                    "updated_at": resource.updated_at.isoformat(),
+                    "ciphertext": ciphertext,
+                    "snapshot_json": resource.model_dump(mode="json"),
+                },
+            )
+            await self._event(transaction, resource)
+            return resource
+
     async def revoke(self, credential_id: str, version: int) -> None:
         async with self.database.transaction() as transaction:
             row = (
