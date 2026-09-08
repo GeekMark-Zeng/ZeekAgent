@@ -2,7 +2,7 @@
 
 from collections.abc import Awaitable, Callable
 
-from pydantic import BaseModel, JsonValue, ValidationError
+from pydantic import BaseModel, JsonValue, TypeAdapter, ValidationError
 
 from zeekagent.config import AppSettings
 from zeekagent.configuration.agent_catalog import AgentCatalog, resolve_reference
@@ -47,6 +47,11 @@ def overlay(base: BaseModel, *patches: JsonValue) -> dict[str, JsonValue]:
 async def apply_startup_limits(settings: AppSettings) -> None:
     document = await load_document(settings.data_dir, workspace=False)
     try:
+        settings.allowed_origins = AppSettings.local_origins_only(
+            TypeAdapter(list[str]).validate_python(
+                document.settings.get("allowed_origins", settings.allowed_origins)
+            )
+        )
         settings.limits = Limits.model_validate(
             overlay(settings.limits, document.settings.get("limits", {}))
         )
@@ -71,7 +76,7 @@ async def apply_startup_limits(settings: AppSettings) -> None:
         settings.oauth = OAuthSettings.model_validate(
             overlay(settings.oauth, document.settings.get("oauth", {}))
         )
-    except ValidationError:
+    except (ValidationError, ValueError):
         raise ServiceError(
             ErrorCode.INVALID_REQUEST, "The service runtime limits are invalid.", 422
         ) from None

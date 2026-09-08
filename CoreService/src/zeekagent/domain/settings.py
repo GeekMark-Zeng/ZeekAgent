@@ -1,0 +1,92 @@
+"""Service and workspace settings with partial nested updates and explicit provenance."""
+
+from typing import Self
+
+from pydantic import Field, JsonValue, field_validator, model_validator
+
+from zeekagent.config import validate_origin
+from zeekagent.domain.configuration import ResourceSource
+from zeekagent.domain.context_compression import ContextSettings
+from zeekagent.domain.exports import ExportSettings
+from zeekagent.domain.forks import ForkSettings
+from zeekagent.domain.models import (
+    Diagnostic,
+    Limits,
+    MemorySettings,
+    PositiveInt,
+    SearchSettings,
+    StrictModel,
+)
+from zeekagent.domain.pipeline import PipelineSettings
+from zeekagent.domain.resources import ExecutionMode, NonemptyString, PatchModel, Resource
+from zeekagent.domain.working_copies import WorkingCopySettings
+
+
+class ServiceSettings(Resource):
+    default_model_ref: NonemptyString | None = None
+    limits: Limits
+    search: SearchSettings
+    memory: MemorySettings
+    pipeline: PipelineSettings
+    context: ContextSettings
+    exports: ExportSettings
+    working_copies: WorkingCopySettings
+    forks: ForkSettings
+    allowed_origins: list[str]
+    diagnostics: list[Diagnostic] = Field(default_factory=list)
+
+
+class SettingsPatch(PatchModel):
+    nullable_fields = frozenset({"default_model_ref"})
+    default_model_ref: NonemptyString | None = None
+    limits: Limits | None = None
+    search: SearchSettings | None = None
+    memory: MemorySettings | None = None
+    pipeline: PipelineSettings | None = None
+    context: ContextSettings | None = None
+    exports: ExportSettings | None = None
+    working_copies: WorkingCopySettings | None = None
+    forks: ForkSettings | None = None
+    allowed_origins: list[str] | None = None
+
+    @field_validator("allowed_origins")
+    @classmethod
+    def checked_origins(cls, values: list[str] | None) -> list[str] | None:
+        return (
+            None
+            if values is None
+            else list(dict.fromkeys(validate_origin(value) for value in values))
+        )
+
+
+class WorkspaceConfigurationPatch(PatchModel):
+    nullable_fields = frozenset({"model_ref"})
+    default_agent: NonemptyString | None = None
+    model_ref: NonemptyString | None = None
+    execution_mode: ExecutionMode | None = None
+    memory: MemorySettings | None = Field(
+        default=None, json_schema_extra={"not": {"required": ["embedding_provider_ref"]}}
+    )
+    search: SearchSettings | None = None
+    context: ContextSettings | None = None
+
+    @model_validator(mode="after")
+    def global_embedding_only(self) -> Self:
+        if self.memory is not None and "embedding_provider_ref" in self.memory.model_fields_set:
+            raise ValueError("Embedding provider selection is a service setting.")
+        return self
+
+
+class EffectiveConfiguration(StrictModel):
+    version: PositiveInt
+    config_digest: str
+    effective: dict[str, JsonValue]
+    source_layers: list[ResourceSource]
+    diagnostics: list[Diagnostic]
+
+
+class SettingsRecord(Resource):
+    scope_id: str | None
+    config_digest: str
+    effective: dict[str, JsonValue]
+    source_layers: list[ResourceSource]

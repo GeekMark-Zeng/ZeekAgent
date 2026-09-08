@@ -243,12 +243,26 @@ class ResourceService:
         return session_record(row)
 
     async def create_session(self, request: SessionCreate, key: str | None) -> MutationResult:
+        effective_mode = request.mode
+
         async def prepare() -> None:
+            nonlocal effective_mode
+            if request.workspace_id is not None and "mode" not in request.model_fields_set:
+                from zeekagent.configuration.files import load_document
+
+                workspace = await self.get_workspace(request.workspace_id)
+                document = await load_document(Path(workspace.root_path), workspace=True)
+                configured = document.settings.get("default_agent", "build")
+                if not isinstance(configured, str) or not configured.strip():
+                    raise ServiceError(
+                        ErrorCode.INVALID_REQUEST, "The workspace default Agent is invalid.", 422
+                    )
+                effective_mode = configured
             if self.verify_agent is not None:
-                await self.verify_agent(request.mode, request.workspace_id)
+                await self.verify_agent(effective_mode, request.workspace_id)
 
         async def create(transaction: Transaction) -> MutationResult:
-            if self.verify_agent is None and request.mode not in {"build", "plan"}:
+            if self.verify_agent is None and effective_mode not in {"build", "plan"}:
                 raise ServiceError(
                     ErrorCode.RESOURCE_NOT_FOUND, "The main agent is not available.", 404
                 )
@@ -264,7 +278,10 @@ class ResourceService:
                 raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Workspace not found.", 404)
             now = utc_now()
             resource = Session(
-                id=new_id("session"), created_at=now, updated_at=now, **request.model_dump()
+                id=new_id("session"),
+                created_at=now,
+                updated_at=now,
+                **{**request.model_dump(), "mode": effective_mode},
             )
             await transaction.connection.execute(
                 insert(tables.sessions).values(
@@ -274,7 +291,7 @@ class ResourceService:
                     updated_at=now.isoformat(),
                     workspace_id=request.workspace_id,
                     title=request.title,
-                    default_agent=request.mode,
+                    default_agent=effective_mode,
                     model_ref=request.model_ref,
                     execution_mode=request.execution_mode,
                     context_epoch=0,
@@ -293,7 +310,7 @@ class ResourceService:
             "POST",
             "/api/v1/sessions",
             key,
-            request.model_dump(mode="json"),
+            request.model_dump(mode="json", exclude_unset=True),
             create,
             prepare=prepare,
         )

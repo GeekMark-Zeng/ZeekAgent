@@ -37,6 +37,7 @@ from zeekagent.api.operations import router as operations_router
 from zeekagent.api.processes import router as processes_router
 from zeekagent.api.providers import router as providers_router
 from zeekagent.api.runs import router as runs_router
+from zeekagent.api.settings import router as settings_router
 from zeekagent.api.skills import router as skills_router
 from zeekagent.api.workflow_conversion import router as workflow_conversion_router
 from zeekagent.api.workflow_debug import router as workflow_debug_router
@@ -70,6 +71,7 @@ from zeekagent.application.providers import ProviderService
 from zeekagent.application.run_continuations import RunContinuationService
 from zeekagent.application.runs import RunService
 from zeekagent.application.semantic_memory import SemanticMemoryIndex
+from zeekagent.application.settings import SettingsService
 from zeekagent.application.share_previews import SharePreviewService
 from zeekagent.application.shares import SharePublisher
 from zeekagent.application.skills import SkillService
@@ -111,6 +113,7 @@ def create_app(
     oauth_transport: httpx2.AsyncBaseTransport | None = None,
 ) -> FastAPI:
     settings = settings or AppSettings.from_environment()
+    baseline_settings = settings.model_copy(deep=True)
     connections = Connections(settings)
 
     @asynccontextmanager
@@ -122,6 +125,10 @@ def create_app(
         job_dispatcher: JobDispatcher | None = None
         try:
             assert connections.business is not None
+            app.state.settings_service = SettingsService(
+                connections.business, baseline_settings, settings
+            )
+            await app.state.settings_service.recover()
             app.state.artifacts = ArtifactService(connections.business, settings)
             assert connections.store is not None
             app.state.memories = MemoryService(connections.business, connections.store)
@@ -429,6 +436,7 @@ def create_app(
     app.include_router(contexts_router)
     app.include_router(workflow_conversion_router)
     app.include_router(workflows_router)
+    app.include_router(settings_router)
     app.include_router(workflow_debug_router)
     app.include_router(working_copies_router)
     app.include_router(changesets_router)

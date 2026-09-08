@@ -894,3 +894,9 @@
 - conversion 的 conversation 来源返回持久 Job，冻结消息边界/来源/模型配置，原生结构化模型生成 YAML 后执行完整本地校验，不自动保存资源或运行。Job 事件带来源会话，结果准备记录支持重新领取时复用。
 - 首次测试复现嵌套 Job 文档丢失 from/$defs 序列化别名，修复后 `workflow-draft-serialization.log` 35 项通过。`workflow-drafting-regression.log` 26 项通过、1 个测试使用错误方法名；更正为公开 claim_next 后 `workflow-draft-reclaim.log` 1 项通过。覆盖边界冻结、code 拒绝、幂等、来源保护、用量、记忆及原生图兼容。
 - OpenAPI 的 WorkflowConversionJobResult 补充 usage，202 响应已进入运行时规范。未运行完整套件，继续未完成任务。
+
+### I21a：服务与工作区配置 API
+
+- 四个设置 API，来源合并、独立配置视图/0030 迁移、嵌套字段保留、版本/幂等和原子文件恢复。工作区默认 Agent 在会话未明确 mode 时使用，Origin 文件配置也经过本机范围校验。
+- 进程资源需要重启时明确返回诊断；单个工作区写入无法恢复不阻止服务设置及其他作用域。配置读写保留原文件其他节。
+- `settings-lifecycle.log` 8 项通过，`settings-origins.log` 2 项通过，`settings-scope-recovery.log` 2 项通过，`settings-regression.log` 73 项通过。工作区底表字段读取错误已在相应用例中复现并修复；未运行完整套件。运行时 130 操作/96 路径。

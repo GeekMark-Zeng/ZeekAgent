@@ -498,6 +498,7 @@ SessionCreate:
     mode:
       type: string
       default: build
+      description: An explicit main Agent takes precedence. When omitted, use workspace default_agent, then build.
     model_ref:
       anyOf:
       - type: string
@@ -875,8 +876,7 @@ Attempt:
       anyOf:
       - type: string
       - type: 'null'
-      description: Configured model used by this attempt; null for non-model attempts or unavailable legacy
-        records.
+      description: Configured model used by this attempt; null for non-model attempts or unavailable legacy records.
     id:
       type: string
       description: Opaque resource identifier.
