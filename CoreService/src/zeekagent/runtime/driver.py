@@ -25,6 +25,7 @@ from zeekagent.application.runs import RunService
 from zeekagent.config import AppSettings
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.models import Diagnostic, Limits
+from zeekagent.domain.pipeline import PipelineSettings
 from zeekagent.domain.runs import CheckpointRef, PhaseSummary, Run, RunConfiguration
 from zeekagent.domain.serialization import new_id
 from zeekagent.integrations.models import (
@@ -41,11 +42,13 @@ from zeekagent.runtime.delegation import Delegation
 from zeekagent.runtime.event_projection import GraphEventProjection
 from zeekagent.runtime.file_tools import FileToolMiddleware
 from zeekagent.runtime.forced_delegation import ForcedDelegation, forced_request
+from zeekagent.runtime.intent import IntentStage
 from zeekagent.runtime.main_graph import build_main_graph
 from zeekagent.runtime.memory_context import MemoryContextMiddleware
 from zeekagent.runtime.model_fallback import open_run_models
 from zeekagent.runtime.model_observer import ModelObserver
 from zeekagent.runtime.model_scope import ModelCallScope
+from zeekagent.runtime.planning import planning_tools, replace_tool_middleware
 from zeekagent.runtime.policy import ModelDispatchGate, ModelTargetPolicy, SteeringBoundary
 
 StopReason = Literal["cancelled", "time_limit", "shutdown"]
@@ -200,6 +203,7 @@ class RunDriver:
         guided = False
         waiting: Literal["waiting_input", "waiting_approval"] | None = None
         delegation: Delegation | None = None
+        delegations: list[Delegation] = []
 
         agent_policy = AgentPolicy(self.runs.database, self.settings, configuration)
 
@@ -216,6 +220,23 @@ class RunDriver:
             assert self.connections.saver is not None and self.connections.store is not None
             assignment = await forced_request(self.runs.database, run, configuration)
             forced = None
+            pipeline_enabled = (
+                configuration.file_tool_version >= 13
+                and PipelineSettings.model_validate(configuration.pipeline).enabled
+            )
+            intent_stage = (
+                IntentStage(
+                    self,
+                    run,
+                    configuration,
+                    observer,
+                    control.scope,
+                    self.factory_builder(authorize),
+                )
+                if pipeline_enabled
+                else None
+            )
+            planner_tools = None
             with tracing_context(enabled=False):
                 async with open_run_models(
                     self.factory_builder(authorize), configuration, [observer]
@@ -237,16 +258,45 @@ class RunDriver:
                         )
                         await file_tools.prepare()
                         delegation = Delegation(self, file_tools, control.scope)
+                        delegations.append(delegation)
                         delegation.register()
                         if assignment is not None:
                             forced = ForcedDelegation(delegation, assignment)
                         if configuration.model_binding.profile.tool_calling:
                             file_middleware.append(file_tools)
+                        if pipeline_enabled:
+                            planner_tools, planner_delegation = await planning_tools(
+                                self, file_tools, observer, projection, control.scope, delegation
+                            )
+                            delegations.append(planner_delegation)
+                            if forced is not None:
+                                forced.planning = planner_delegation
                     assembler = ContextAssembler(
                         self.runs.database,
                         image_loader=ArtifactService(self.runs.database, self.settings).image_input,
                         max_projection_bytes=self.settings.max_request_bytes,
                     )
+                    middleware = [
+                        *fallback_middleware,
+                        model_retry_middleware(),
+                        control.scope,
+                        AgentDispatchGate(agent_policy),
+                        *file_middleware,
+                        ModelDispatchGate(self.runs, run.id, run.generation, self.capacity),
+                        *(
+                            [
+                                MemoryContextMiddleware(
+                                    self.memories,
+                                    run.id,
+                                    configuration,
+                                    self.settings.max_request_bytes,
+                                    run.generation,
+                                )
+                            ]
+                            if self.memories is not None
+                            else []
+                        ),
+                    ]
                     graph = build_main_graph(
                         model,
                         run,
@@ -256,28 +306,10 @@ class RunDriver:
                         assembler,
                         self.connections.saver,
                         self.connections.store,
-                        [
-                            *fallback_middleware,
-                            model_retry_middleware(),
-                            control.scope,
-                            AgentDispatchGate(agent_policy),
-                            *file_middleware,
-                            ModelDispatchGate(self.runs, run.id, run.generation, self.capacity),
-                            *(
-                                [
-                                    MemoryContextMiddleware(
-                                        self.memories,
-                                        run.id,
-                                        configuration,
-                                        self.settings.max_request_bytes,
-                                        run.generation,
-                                    )
-                                ]
-                                if self.memories is not None
-                                else []
-                            ),
-                        ],
+                        middleware,
                         forced=forced,
+                        intent_stage=intent_stage,
+                        planning_middleware=replace_tool_middleware(middleware, planner_tools),
                     )
                     graph_input: Any = {
                         "run_id": run.id,
@@ -288,6 +320,7 @@ class RunDriver:
                         "source_ids": [],
                         "context_diagnostics": [],
                         "delegated_results": Overwrite([]),
+                        "plan_finished": False,
                     }
                     graph_config: Any = {"configurable": {"thread_id": run.thread_id}}
                     if resume is not None:
@@ -309,8 +342,8 @@ class RunDriver:
                         try:
                             async for event in stream:
                                 await projection.consume(dict(event))
-                                if delegation is not None:
-                                    await delegation.consume(dict(event))
+                                for active_delegation in delegations:
+                                    await active_delegation.consume(dict(event))
                             if control.reason is None:
                                 await stream.output()
                                 await self.processes.wait_run(run.id)

@@ -130,3 +130,5 @@ changeset.changed 可由无 Run 的会话审核或后台 Job 产生，run_id 与
 2026-09-07 rc.14：只读文件工具发出 `tool.execution` 和持久 `message.completed`。无副作用的只读调用没有 Operation，`operation_id` 为 null；有副作用工具继续关联真实 Operation。Attempt 为 cancelled 的读取使用 failed 工具状态事件，详情可读取对应 Attempt。
 
 I10b 增补：文件写工具登记 Operation 后发出真实 operation_id；登记前拒绝的调用仍可为 null。写入或写后快照结果不确定时工具事件为 unknown，Run 保留 recovery_required。成功目标文件通过工具结果关联到 Run 产物列表。
+
+2026-09-08 rc.15：`phase.change` 增加可空 `intent` 和 `details`。意图阶段的结构化分类与 Provider 公开输出通过这两个字段读回，不作为普通助手消息发布；用量仍由真实模型 Attempt 和 `token.usage` 记录。阶段 skipped 必须带原因，`needs_verification=true` 表示待验证的决策，不能视为测试已通过。Run 快照的 PhaseSummary 保留相同字段和累计用量。

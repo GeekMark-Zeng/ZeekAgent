@@ -73,6 +73,8 @@ async def check_provider_dependencies(
             bindings = [
                 configuration.get("model_binding"),
                 *configuration.get("fallback_bindings", []),
+                configuration.get("intent_binding"),
+                *configuration.get("intent_fallback_bindings", []),
             ]
             for child in configuration.get("subagent_bindings", []):
                 bindings.extend([child.get("model"), *child.get("fallbacks", [])])
@@ -113,6 +115,12 @@ async def check_provider_dependencies(
             reference = catalog.settings.default_model_ref
         if isinstance(reference, str) and matches(reference):
             dependencies.append("configuration:" + (scope_id or "user"))
+        pipeline = document.settings.get("pipeline", {})
+        intent_model = pipeline.get("intent_model_ref") if isinstance(pipeline, dict) else None
+        if scope_id is None and not intent_model:
+            intent_model = catalog.settings.pipeline.intent_model_ref
+        if isinstance(intent_model, str) and matches(intent_model):
+            dependencies.append("configuration:pipeline:" + (scope_id or "user"))
         for provider in document.providers.values():
             if provider.definition.name != entry.definition.name and any(
                 matches(value) for value in provider.definition.fallback_model_refs

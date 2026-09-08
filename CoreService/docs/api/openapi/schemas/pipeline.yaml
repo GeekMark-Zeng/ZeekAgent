@@ -1,0 +1,81 @@
+PipelineSettings:
+  additionalProperties: false
+  properties:
+    enabled:
+      default: true
+      title: Enabled
+      type: boolean
+    intent:
+      default: auto
+      enum:
+      - auto
+      - always
+      - 'off'
+      title: Intent
+      type: string
+    intent_model_ref:
+      anyOf:
+      - minLength: 1
+        type: string
+      - type: 'null'
+      default: null
+      title: Intent Model Ref
+    intent_max_output_tokens:
+      default: 512
+      maximum: 4096
+      minimum: 64
+      title: Intent Max Output Tokens
+      type: integer
+  title: PipelineSettings
+  type: object
+IntentDecision:
+  additionalProperties: false
+  properties:
+    intent:
+      enum:
+      - code_change
+      - question
+      - debug
+      - plan
+      - research
+      title: Intent
+      type: string
+    complexity:
+      enum:
+      - simple
+      - moderate
+      - complex
+      title: Complexity
+      type: string
+    estimated_files:
+      maximum: 100000
+      minimum: 0
+      title: Estimated Files
+      type: integer
+    needs_plan:
+      title: Needs Plan
+      type: boolean
+    needs_verification:
+      title: Needs Verification
+      type: boolean
+    suggested_sub_agents:
+      items:
+        type: string
+      maxItems: 64
+      title: Suggested Sub Agents
+      type: array
+    reason:
+      maxLength: 2048
+      minLength: 1
+      title: Reason
+      type: string
+  required:
+  - intent
+  - complexity
+  - estimated_files
+  - needs_plan
+  - needs_verification
+  - suggested_sub_agents
+  - reason
+  title: IntentDecision
+  type: object

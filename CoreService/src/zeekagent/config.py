@@ -10,6 +10,7 @@ from pydantic import Field, field_validator
 
 from zeekagent.domain.exports import ExportSettings
 from zeekagent.domain.models import Limits, MemorySettings, SearchSettings, StrictModel
+from zeekagent.domain.pipeline import PipelineSettings
 from zeekagent.domain.processes import ProcessSettings
 from zeekagent.domain.sandbox import SandboxSettings
 from zeekagent.domain.web_tools import WebSettings
@@ -75,6 +76,7 @@ class AppSettings(StrictModel):
     processes: ProcessSettings = Field(default_factory=ProcessSettings)
     web: WebSettings = Field(default_factory=WebSettings)
     sandbox: SandboxSettings = Field(default_factory=SandboxSettings)
+    pipeline: PipelineSettings = Field(default_factory=PipelineSettings)
 
     @field_validator("host")
     @classmethod

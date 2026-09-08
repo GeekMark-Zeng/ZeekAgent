@@ -79,6 +79,7 @@ class ModelObserver(AsyncCallbackHandler):
         parent_attempt_id: str | None = None,
         source_ids: list[str] | None = None,
         input_limits: dict[str, int] | None = None,
+        stream_outputs: bool = True,
     ) -> None:
         self.journal = journal
         self.streams = MessageStreams(journal.database)
@@ -91,6 +92,7 @@ class ModelObserver(AsyncCallbackHandler):
         self.context_diagnostics: list[Diagnostic] = []
         self.contexts = ContextService(journal.database)
         self.calls: dict[str, ObservedModelCall] = {}
+        self.stream_outputs = stream_outputs
 
     async def on_chat_model_start(
         self,
@@ -118,7 +120,7 @@ class ModelObserver(AsyncCallbackHandler):
             parent_attempt_id=self.parent_attempt_id,
             model_ref=(kwargs.get("metadata") or {}).get("zeek_model_ref"),
         )
-        call = ObservedModelCall(attempt.id)
+        call = ObservedModelCall(attempt.id, sealed=not self.stream_outputs)
         self.calls[str(run_id)] = call
         injection = current_memory.get()
         memory_sources = injection.sources if injection is not None else []
@@ -147,8 +149,9 @@ class ModelObserver(AsyncCallbackHandler):
         source_ids = list(
             dict.fromkeys(source.id for source in [*message_sources, *memory_sources])
         )
-        message = await self.streams.open(attempt.id, source_ids=source_ids)
-        call.message_id = message.id
+        if self.stream_outputs:
+            message = await self.streams.open(attempt.id, source_ids=source_ids)
+            call.message_id = message.id
 
     async def on_llm_end(
         self,

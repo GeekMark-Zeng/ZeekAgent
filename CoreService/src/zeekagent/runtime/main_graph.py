@@ -1,7 +1,7 @@
 """Compile the initial conversation graph from native LangGraph and create_agent nodes."""
 
 import operator
-from typing import TYPE_CHECKING, Annotated, Any, TypedDict
+from typing import TYPE_CHECKING, Annotated, Any, NotRequired, TypedDict
 
 from langchain.agents import create_agent
 from langchain.agents.middleware import AgentMiddleware
@@ -14,12 +14,14 @@ from langgraph.store.sqlite import AsyncSqliteStore
 from langgraph.types import Send
 
 from zeekagent.application.execution import ExecutionJournal
+from zeekagent.domain.pipeline import IntentDecision
 from zeekagent.domain.runs import PhaseName, PhaseSummary, Run, RunConfiguration
 from zeekagent.runtime.context import ContextAssembler
 from zeekagent.runtime.model_observer import ModelObserver
 
 if TYPE_CHECKING:
     from zeekagent.runtime.forced_delegation import ForcedDelegation
+    from zeekagent.runtime.intent import IntentStage
 
 
 class MainState(TypedDict):
@@ -31,6 +33,8 @@ class MainState(TypedDict):
     source_ids: list[str]
     context_diagnostics: list[dict[str, Any]]
     delegated_results: Annotated[list[dict[str, Any]], operator.add]
+    intent: NotRequired[dict[str, Any]]
+    plan_finished: NotRequired[bool]
 
 
 def system_prompt(mode: str) -> str:
@@ -63,6 +67,8 @@ def build_main_graph(
     store: AsyncSqliteStore,
     middleware: list[AgentMiddleware[Any, Any, Any]],
     forced: "ForcedDelegation | None" = None,
+    intent_stage: "IntentStage | None" = None,
+    planning_middleware: list[AgentMiddleware[Any, Any, Any]] | None = None,
 ) -> CompiledStateGraph[Any, Any, Any, Any]:
     iteration = run.generation - 1
 
@@ -96,6 +102,26 @@ def build_main_graph(
         }
 
     async def prepare(state: MainState) -> dict[str, Any]:
+        if intent_stage is not None:
+            decision = IntentDecision.model_validate(state["intent"])
+            if decision.plan_only and forced is not None:
+                assert forced.planning is not None
+                for reference in forced.request.targets:
+                    forced.planning.select(reference)
+            await phase(
+                "plan",
+                "started" if decision.plan_first else "skipped",
+                None
+                if decision.plan_first
+                else "The classified goal does not require a separate plan.",
+            )
+            if decision.plan_only:
+                await phase(
+                    "execute", "skipped", "The user requested planning without implementation."
+                )
+            elif not decision.plan_first:
+                await phase("execute", "started")
+            return {}
         await phase(
             "intent",
             "completed" if forced else "skipped",
@@ -114,8 +140,9 @@ def build_main_graph(
         return {}
 
     async def conclude(state: MainState) -> dict[str, Any]:
-        await phase("execute", "completed")
-        if configuration.policy_mode == "plan":
+        if intent_stage is None or not IntentDecision.model_validate(state["intent"]).plan_only:
+            await phase("execute", "completed")
+        if intent_stage is None and configuration.policy_mode == "plan":
             await phase("plan", "completed")
         await phase(
             "verify", "skipped", "Project verification tools are not registered in this graph."
@@ -145,7 +172,52 @@ def build_main_graph(
     )
     builder.add_node("conclude", conclude)
     builder.add_edge(START, "context")
-    builder.add_edge("context", "prepare")
+    if intent_stage is not None:
+
+        async def analyze(state: MainState) -> dict[str, Any]:
+            assert intent_stage is not None
+            return await intent_stage.analyze(dict(state))
+
+        async def plan_done(state: MainState) -> dict[str, Any]:
+            await phase("plan", "completed")
+            if not IntentDecision.model_validate(state["intent"]).plan_only:
+                await phase("execute", "started")
+            return {"plan_finished": True}
+
+        builder.add_node("intent", analyze)
+        builder.add_node(
+            "planner",
+            create_agent(
+                model,
+                tools=[],
+                middleware=planning_middleware or [],
+                system_prompt=system_prompt("plan")
+                + "\nThis stage only prepares an actionable plan. "
+                "The service alone selects whether an authorized Build execution follows. "
+                "Use write_file only for .plan/ documents; "
+                "do not implement changes in this stage.\n"
+                + (
+                    configuration.agent_binding.definition.system_prompt
+                    if configuration.agent_binding
+                    else ""
+                ),
+                name="planner",
+            ),
+        )
+        builder.add_node("plan_done", plan_done)
+        builder.add_edge("context", "intent")
+        builder.add_edge("intent", "prepare")
+        builder.add_edge("planner", "plan_done")
+        builder.add_conditional_edges(
+            "plan_done",
+            lambda state: (
+                "conclude"
+                if IntentDecision.model_validate(state["intent"]).plan_only
+                else "dispatch"
+            ),
+        )
+    else:
+        builder.add_edge("context", "prepare")
     if forced is not None:
 
         async def merge_reports(state: MainState) -> dict[str, Any]:
@@ -154,17 +226,55 @@ def build_main_graph(
 
         builder.add_node("forced_delegate", forced.assign)
         builder.add_node("specialist_results", merge_reports)
+
+        async def dispatch(state: MainState) -> dict[str, Any]:
+            return {}
+
+        builder.add_node("dispatch", dispatch)
         builder.add_conditional_edges(
-            "prepare",
+            "dispatch",
             lambda state: [
-                Send("forced_delegate", {"agent_id": identifier})
+                Send(
+                    "forced_delegate",
+                    {
+                        "agent_id": identifier,
+                        "planning_only": intent_stage is not None
+                        and IntentDecision.model_validate(state["intent"]).plan_only,
+                    },
+                )
                 for identifier in forced.request.targets
             ],
         )
         builder.add_edge("forced_delegate", "specialist_results")
-        builder.add_edge("specialist_results", "agent")
+        builder.add_conditional_edges(
+            "specialist_results",
+            lambda state: (
+                "planner"
+                if intent_stage is not None
+                and IntentDecision.model_validate(state["intent"]).plan_first
+                and not state.get("plan_finished")
+                else "agent"
+            ),
+        )
     else:
-        builder.add_edge("prepare", "agent")
+
+        async def dispatch_without_specialists(state: MainState) -> dict[str, Any]:
+            return {}
+
+        builder.add_node("dispatch", dispatch_without_specialists)
+        builder.add_edge("dispatch", "agent")
+    if intent_stage is not None:
+        builder.add_conditional_edges(
+            "prepare",
+            lambda state: (
+                "planner"
+                if IntentDecision.model_validate(state["intent"]).plan_first
+                and (not IntentDecision.model_validate(state["intent"]).plan_only or forced is None)
+                else "dispatch"
+            ),
+        )
+    else:
+        builder.add_edge("prepare", "dispatch")
     builder.add_edge("agent", "conclude")
     builder.add_edge("conclude", END)
     return builder.compile(checkpointer=saver, store=store, name="zeek-main")

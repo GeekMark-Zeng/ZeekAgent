@@ -1,0 +1,36 @@
+# 意图分析与规划路由
+
+[返回索引](../README.md) · [任务清单](task-list.md) · [子 Agent](subagents.md)
+
+版本 13 接入独立意图分析和规划路径。验证/修复阶段目前仍以明确原因跳过，随后由 I13 后续部分补齐；不能把分类结果中的 needs_verification 当成已经完成验证。
+
+## 配置
+
+```yaml
+settings:
+  pipeline:
+    enabled: true
+    intent: auto
+    intent_model_ref: null
+    intent_max_output_tokens: 512
+```
+
+用户和项目配置按既有覆盖规则读取，接受 Run 时冻结；默认复用主模型，也可选择独立轻量模型及其已配置备用链。禁用阶段图或将 intent 设为 off 时不解析独立意图模型。服务配置管理 HTTP 接口的完整交付继续由 I21 承接，当前使用上述 YAML 配置。
+
+auto 对没有工作区的会话和简单问候跳过单独分类，避免所有问答多付一次模型成本；always 用于要求每轮分类的场景。明确选择 Plan 模式时，规划边界已经确定，不通过额外分类把它改成 Build。所有跳过均记录理由。
+
+## 原生结构化调用
+
+意图模型不获得文件、网络或委派工具，仅使用 LangChain 的结构化输出机制。根据实际模型能力选择 ProviderStrategy 或 ToolStrategy；备用模型仍经过已有目标授权、能力和重试边界。没有结构化/工具能力或结果未通过 schema 时停止本轮后续派发。
+
+分类读取本轮原始用户文本与已生效输入，保留输入顺序，图片仅按数量表示；最近的少量助手文本作为明确标记的上下文摘录。每次模型调用仍记录实际输入 digest、来源、模型和用量。分类器 JSON 不作为普通助手对话注入历史；PhaseSummary.intent 和 details.public_outputs 保存分类及 Provider 公开输出，用于审计。
+
+## 路由与权限
+
+- question/research 和简单修改直接进入主 Agent；debug 保留直接诊断路径。
+- moderate/complex 的 code_change 或 needs_plan=true 的改动先规划，再完成用户已授权的 Build 任务。
+- intent=plan 或显式 Plan 模式只产出计划，不执行实现；会话模式本身不被分类器修改。
+- 规划工具视图只允许受控读取及 `.plan/` 的 write_file 例外；可委派目录只保留只读定义。用户强制指定与该范围冲突的可写 Agent 时，在实际子派发前拒绝。
+- 复杂 Build 的强制子任务在规划后进入执行范围；纯规划的强制只读子任务先提供报告再产出计划。父级权限、实时禁用及当前执行代次继续校验。
+
+规划仍使用原生 create_agent；外层 StateGraph 根据结构化结果选择节点。没有写第二套 Agent 循环，也没有引入 Deep Agents。框架核验使用 docs-langchain/reference-langchain MCP，公开接口见 [结构化输出](https://docs.langchain.com/oss/python/langchain/structured-output)、[AutoStrategy](https://reference.langchain.com/python/langchain/agents/structured_output/AutoStrategy)、[ProviderStrategy](https://reference.langchain.com/python/langchain/agents/structured_output/ProviderStrategy) 和 [ToolStrategy](https://reference.langchain.com/python/langchain/agents/structured_output/ToolStrategy)。

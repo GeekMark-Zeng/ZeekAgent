@@ -59,6 +59,7 @@ class ContextService:
                 )
             )
             bindings = [configuration.model_binding, *configuration.fallback_bindings]
+            bindings.extend([configuration.intent_binding, *configuration.intent_fallback_bindings])
             selected_agent = configuration.agent_binding if invocation.parent_id is None else None
             for child in configuration.subagent_bindings:
                 if (

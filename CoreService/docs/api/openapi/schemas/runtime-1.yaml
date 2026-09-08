@@ -95,6 +95,8 @@ MemorySettings:
 ServiceSettings:
   type: object
   properties:
+    pipeline:
+      $ref: ../openapi.yaml#/components/schemas/PipelineSettings
     id:
       type: string
       description: Opaque resource identifier.
@@ -147,6 +149,8 @@ ServiceSettings:
 SettingsPatch:
   type: object
   properties:
+    pipeline:
+      $ref: ../openapi.yaml#/components/schemas/PipelineSettings
     limits:
       $ref: ../openapi.yaml#/components/schemas/Limits
     search:

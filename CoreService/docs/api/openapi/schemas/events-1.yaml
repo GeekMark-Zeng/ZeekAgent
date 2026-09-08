@@ -647,6 +647,13 @@ SubagentEvent:
 PhaseEventPayload:
   type: object
   properties:
+    intent:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/IntentDecision
+      - type: 'null'
+    details:
+      type: object
+      additionalProperties: true
     phase:
       type: string
       enum:

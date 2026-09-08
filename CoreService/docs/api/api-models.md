@@ -271,6 +271,8 @@
 | [ServerEvent](#serverevent) | events |
 | [ModelDiscover](#modeldiscover) | configuration |
 | [PhaseSummary](#phasesummary) | runtime |
+| [PipelineSettings](#pipelinesettings) | pipeline |
+| [IntentDecision](#intentdecision) | pipeline |
 | [WorkspaceImportJobResult](#workspaceimportjobresult) | jobs |
 | [WorkspaceExportJobResult](#workspaceexportjobresult) | jobs |
 | [ForkJobResult](#forkjobresult) | jobs |
@@ -653,6 +655,7 @@ object
 | `search` | [SearchSettings](api-models.md#searchsettings) | 是 | - |  |
 | `exports` | [ExportSettings](#exportsettings) | 否 | - | 导出与 Gist 服务额度 |
 | `working_copies` | [WorkingCopySettings](#workingcopysettings) | 否 | - | D63–D68 工作副本采集设置 |
+| `pipeline` | [PipelineSettings](#pipelinesettings) | 否 | - | 意图与规划阶段配置 |
 | `memory` | [MemorySettings](api-models.md#memorysettings) | 是 | - |  |
 | `default_model_ref` | string / null | 否 | null | D39 服务默认主模型；排在本轮、会话、主 Agent、工作区选择之后；字符串不能为空 |
 | `allowed_origins` | array<string (uri)> | 是 | - |  |
@@ -665,6 +668,7 @@ object
 | 字段 | 类型 | 必填 | 默认值 | 说明 |
 |---|---|---|---|---|
 | `limits` | [Limits](api-models.md#limits) | 否 | - |  |
+| `pipeline` | [PipelineSettings](#pipelinesettings) | 否 | - | 对用户/工作区配置的阶段设置进行覆盖 |
 | `search` | [SearchSettings](api-models.md#searchsettings) | 否 | - |  |
 | `exports` | [ExportSettings](#exportsettings) | 否 | - | 导出与 Gist 服务额度 |
 | `working_copies` | [WorkingCopySettings](#workingcopysettings) | 否 | - | D63–D68 工作副本采集设置 |
@@ -3850,6 +3854,8 @@ One JSON data object inside an SSE frame. The transport remains text/event-strea
 
 ### `PhaseSummary`
 
+阶段还可包含 `intent`（IntentDecision 或 null）和 `details`（JSON 对象，默认空）。意图阶段的 details.source 为 deterministic/model；public_outputs 保留该阶段模型公开返回的内容及 attempt_id，不作为普通对话消息注入后续模型。
+
 | 字段 | 类型 | 必填 | 默认值 | 说明 |
 |---|---|---|---|---|
 | `phase` | `context / intent / plan / execute / verify / fix / response` | 是 | - |  |
@@ -4099,3 +4105,29 @@ One JSON data object inside an SSE frame. The transport remains text/event-strea
 | `observed_hash` | string / null | 否 | null |   |
 
 运行约束与字段组合校验见 [审核与应用](../implementation/changesets.md) 及 OpenAPI。
+
+
+### `PipelineSettings`
+
+| 字段 | 类型 | 默认值 | 说明 |
+|---|---|---|---|
+| enabled | boolean | true | 关闭时使用基础对话图，不解析独立意图模型配置 |
+| intent | auto / always / off | auto | auto 对无工作区对话或简单问候跳过独立分类；always 要求分类；off 由主 Agent 直接处理 |
+| intent_model_ref | string / null | null | 独立意图模型；未配置时使用本轮已冻结主模型 |
+| intent_max_output_tokens | integer | 512 | 64–4096；不超过该模型自身 max_output_tokens |
+
+用户/工作区 config.yaml 的 settings.pipeline 按覆盖顺序读取并在接受时冻结。对应配置管理 HTTP 路由的实际交付仍以实施记录为准。
+
+### `IntentDecision`
+
+| 字段 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| intent | code_change / question / debug / plan / research | 是 | plan 表示只制定计划；完整实现需求使用 code_change |
+| complexity | simple / moderate / complex | 是 | 分类提示，不能授予权限 |
+| estimated_files | integer | 是 | 0–100000，估计值 |
+| needs_plan | boolean | 是 | 是否建议单独规划；复杂代码改动也会进入规划 |
+| needs_verification | boolean | 是 | 验证提示；不能取消实际变更触发的验证 |
+| suggested_sub_agents | array<string> | 是 | 最多 64 项；不覆盖用户强制引用或父级允许目录 |
+| reason | string | 是 | 1–2048 字符的分类说明 |
+
+分类使用原生结构化输出或工具策略并校验 schema；没有对应模型能力或结果无效时明确失败，不从任意文本猜测结构。
