@@ -5,6 +5,7 @@ from typing import Annotated, Any, Literal, Self
 from pydantic import ConfigDict, Field, JsonValue, model_validator
 
 from zeekagent.domain.agents import AgentBinding
+from zeekagent.domain.mcp import McpToolBinding
 from zeekagent.domain.models import PositiveInt, StrictModel
 from zeekagent.domain.pipeline import IntentDecision
 from zeekagent.domain.providers import ModelBinding
@@ -202,8 +203,9 @@ class RunConfiguration(StrictModel):
     delegated_write_paths: list[str] | None = None
     memory: dict[str, JsonValue] = Field(default_factory=dict)
     skills: list[dict[str, JsonValue]] = Field(default_factory=list)
+    mcp_tools: list[McpToolBinding] = Field(default_factory=list)
     tool_permissions: dict[str, JsonValue] | None = None
-    file_tool_version: Literal[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17] = 1
+    file_tool_version: Literal[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18] = 1
 
     @property
     def policy_mode(self) -> Literal["build", "plan"]:

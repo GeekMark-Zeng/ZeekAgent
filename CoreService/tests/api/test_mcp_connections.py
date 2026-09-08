@@ -30,12 +30,19 @@ async def connections_api(tmp_path, request):
     class Observe(httpx2.AsyncBaseTransport):
         async def handle_async_request(self, request):
             sent.append(request)
-            return await backend.handle_async_request(request)
+            response = await backend.handle_async_request(request)
+            callback = options.get("after_response") if isinstance(options, dict) else None
+            if callback is not None:
+                callback(request, response)
+            return response
 
+    options = getattr(request, "param", False)
+    model_transport = options.get("model_transport") if isinstance(options, dict) else None
     app = create_app(
         AppSettings(data_dir=tmp_path / "data"),
-        start_executor=getattr(request, "param", False),
+        start_executor=bool(options),
         mcp_transport=Observe(),
+        model_transport=model_transport,
     )
     entered, stop = asyncio.Event(), asyncio.Event()
 

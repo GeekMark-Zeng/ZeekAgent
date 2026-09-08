@@ -24,6 +24,7 @@ from zeekagent.persistence.transactions import Database
 from zeekagent.runtime.context_order import order_context_messages
 
 ImageLoader = Callable[[str, Literal["auto", "low", "high"]], Awaitable[dict[str, Any]]]
+ToolLoader = Callable[[str], Awaitable[ToolMessage]]
 
 
 @dataclass
@@ -43,10 +44,12 @@ class ContextAssembler:
         database: Database,
         *,
         image_loader: ImageLoader | None = None,
+        tool_loader: ToolLoader | None = None,
         max_projection_bytes: int = 16 * 1024 * 1024,
     ) -> None:
         self.database = database
         self.image_loader = image_loader
+        self.tool_loader = tool_loader
         if max_projection_bytes < 1:
             raise ValueError("The context projection limit must be positive.")
         self.max_projection_bytes = max_projection_bytes
@@ -346,6 +349,22 @@ class ContextAssembler:
                     if isinstance(block.data, dict) and block.data.get("status") == "error"
                     else "success"
                 )
+                if isinstance(block.data, dict) and block.data.get("native_mcp_result") is True:
+                    if self.tool_loader is None or block.artifact_id is None:
+                        raise ServiceError(
+                            ErrorCode.DEPENDENCY_UNAVAILABLE,
+                            "The complete MCP result cannot be restored.",
+                            503,
+                        )
+                    restored = await self.tool_loader(block.artifact_id)
+                    if restored.tool_call_id != block.tool_call_id or restored.status != status:
+                        raise ServiceError(
+                            ErrorCode.DEPENDENCY_CONFLICT, "The MCP result identity changed.", 409
+                        )
+                    results.append(
+                        restored.model_copy(update={"id": message.id + ":" + block.block_id})
+                    )
+                    continue
                 results.append(
                     ToolMessage(
                         content=block.text

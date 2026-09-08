@@ -24,6 +24,7 @@ from zeekagent.application.credentials import CredentialService
 from zeekagent.application.execution import require_running
 from zeekagent.application.file_mutations import FileMutationCall, FileMutationService
 from zeekagent.application.history import HistoryService
+from zeekagent.application.mcp_connections import McpConnectionService
 from zeekagent.application.operations import OperationService
 from zeekagent.application.processes import ProcessService
 from zeekagent.application.run_inputs import RunInputService
@@ -63,6 +64,7 @@ from zeekagent.runtime.artifact_tools import read_artifact
 from zeekagent.runtime.event_projection import GraphEventProjection
 from zeekagent.runtime.human_tools import AskUserInput, ask_user, review_operation
 from zeekagent.runtime.instruction_context import InstructionContext
+from zeekagent.runtime.mcp_tools import McpTools
 from zeekagent.runtime.model_observer import ModelObserver
 from zeekagent.runtime.pipeline_snapshots import PipelineSnapshots
 from zeekagent.runtime.policy import SteeringBoundary
@@ -113,6 +115,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
         processes: ProcessService,
         credentials: CredentialService,
         web_transport: httpx.AsyncBaseTransport | None = None,
+        mcp_connections: McpConnectionService | None = None,
     ) -> None:
         self.run = run
         self.configuration = configuration
@@ -127,6 +130,12 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
         self.initial_snapshot: dict[str, Any] | None = None
         self.tools = []
         self.external: dict[str, Callable[[FileMutationCall, dict[str, Any]], Awaitable[Any]]] = {}
+        self.mcp = (
+            McpTools(mcp_connections, run, configuration, observer.invocation_id)
+            if mcp_connections is not None and configuration.file_tool_version >= 18
+            else None
+        )
+        self.mcp_bindings = {item.tool.id: item for item in configuration.mcp_tools}
         self.file_lock = asyncio.Lock()
         self.active_call: ContextVar[FileMutationCall | None] = ContextVar(
             "file_call", default=None
@@ -160,6 +169,25 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
         )
 
     async def prepare(self) -> None:
+        if self.mcp is not None:
+            for binding in self.mcp_bindings.values():
+                if self.mcp.eligible(binding):
+                    self.tools.append(
+                        StructuredTool.from_function(
+                            coroutine=self.executor(binding.tool.id),
+                            name=binding.tool.id,
+                            description=(
+                                binding.tool.qualified_name + ": " + binding.tool.description
+                            ),
+                            args_schema=binding.tool.input_schema,
+                            metadata={
+                                "mcp": {
+                                    "server_id": binding.server.id,
+                                    "tool_name": binding.tool.name,
+                                }
+                            },
+                        )
+                    )
         if self.skill_context is not None and self.configuration.skills:
 
             async def load_skill(call: FileMutationCall, arguments: dict[str, Any]) -> Any:
@@ -434,8 +462,14 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             )
         return copy
 
-    def executor(self, name: str) -> Callable[..., Awaitable[str]]:
-        async def execute(**arguments: Any) -> str:
+    def executor(self, name: str) -> Callable[..., Awaitable[str | ToolMessage]]:
+        async def execute(**arguments: Any) -> str | ToolMessage:
+            if name in self.mcp_bindings and self.mcp is not None:
+                active = self.active_call.get()
+                assert active is not None
+                return await self.mcp.execute(
+                    self.mcp_bindings[name], active, arguments, self.check_generation
+                )
             if (
                 name == "read_file"
                 and self.skill_context is not None
@@ -550,6 +584,14 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
         return execute
 
     async def authorize(self, name: str, arguments: dict[str, Any]) -> None:
+        if name in self.mcp_bindings and self.mcp is not None:
+            if name not in {tool.name for tool in self.tools}:
+                raise ServiceError(
+                    ErrorCode.PERMISSION_DENIED, "The MCP tool is not registered.", 403
+                )
+            await self.check_generation()
+            await self.mcp.authorize(self.mcp_bindings[name])
+            return
         agent_limit = await self.agent_policy.current_limit(name)
         if name in WRITE_TOOLS and self.configuration.delegated_write_paths is not None:
             path = arguments.get("path")
@@ -783,7 +825,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
 
     @asynccontextmanager
     async def tool_lock(self, name: str):  # type: ignore[no-untyped-def]
-        if name in self.external:
+        if name in self.external or name in self.mcp_bindings:
             yield
         else:
             async with self.file_lock:
@@ -855,7 +897,9 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             )
             if result is not None:
                 if result.status == "success":
-                    await self.capture_boundary(lock_held=call["name"] not in self.external)
+                    await self.capture_boundary(
+                        lock_held=call["name"] not in {*self.external, *self.mcp_bindings}
+                    )
                 receipt = state.operation.result if state.operation else None
                 artifact_id = (
                     (
@@ -877,12 +921,21 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                                 tool_call_id=call["id"],
                                 tool_name=call["name"],
                                 artifact_id=artifact_id if isinstance(artifact_id, str) else None,
-                                text=result.content
-                                if isinstance(result.content, str)
-                                else json.dumps(result.content, ensure_ascii=False),
+                                text=(
+                                    json.dumps(result.content, ensure_ascii=False)[:2000]
+                                    if call["name"] in self.mcp_bindings and artifact_id
+                                    else result.content
+                                    if isinstance(result.content, str)
+                                    else json.dumps(result.content, ensure_ascii=False)
+                                ),
                                 data={
                                     "status": result.status,
                                     "operation_id": state.operation.id if state.operation else None,
+                                    **(
+                                        {"native_mcp_result": True}
+                                        if call["name"] in self.mcp_bindings and artifact_id
+                                        else {}
+                                    ),
                                 },
                             )
                         ],

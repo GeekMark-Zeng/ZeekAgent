@@ -55,6 +55,7 @@ async def planning_tools(
         driver.processes,
         driver.credentials,
         driver.web_transport,
+        driver.mcp_connections,
     )
     tools.file_lock = parent.file_lock
     await tools.prepare()

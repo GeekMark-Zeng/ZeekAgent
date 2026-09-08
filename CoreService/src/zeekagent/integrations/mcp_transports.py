@@ -13,6 +13,7 @@ from fastmcp.client.transports import SSETransport, StdioTransport, StreamableHt
 from zeekagent.application.credentials import CredentialService
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.mcp import ENV_REFERENCE, HttpConnectionConfig, McpConnectionConfig
+from zeekagent.integrations.mcp_rounds import ManagedMcpClient
 
 Authorize = Callable[[], Awaitable[None]]
 
@@ -130,7 +131,7 @@ async def native_client(
             keep_alive=False,
             log_file=Path(os.devnull),
         )
-        return Client(target, timeout=timeout_seconds)
+        return ManagedMcpClient(target, timeout=timeout_seconds)
     if definition.auth.type == "oauth2":
         raise ServiceError(
             ErrorCode.CREDENTIAL_UNAVAILABLE,
@@ -162,4 +163,4 @@ async def native_client(
         if definition.transport == "streamable_http"
         else SSETransport(definition.url, auth=dynamic_auth, httpx_client_factory=factory)
     )
-    return Client(remote, timeout=timeout_seconds)
+    return ManagedMcpClient(remote, timeout=timeout_seconds)

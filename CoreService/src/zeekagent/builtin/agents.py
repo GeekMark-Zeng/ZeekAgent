@@ -37,6 +37,7 @@ def definitions() -> dict[str, AgentDefinition]:
                 "delegate_task",
                 "use_skill",
                 "run_workflow",
+                "mcp:*",
             ],
             sub_agents=SUB_AGENTS,
         ),
@@ -46,7 +47,7 @@ def definitions() -> dict[str, AgentDefinition]:
             description="Analyze requirements and produce an actionable plan.",
             system_prompt="Prepare an actionable plan. Write plan documents only under .plan/. "
             "Wait for an explicit switch to Build before implementing the plan.",
-            tools=[*READ_TOOLS, "write_file", "ask_user", "delegate_task", "use_skill"],
+            tools=[*READ_TOOLS, "write_file", "ask_user", "delegate_task", "use_skill", "mcp:*"],
             sub_agents=["code-reviewer", "architect", "researcher"],
             permission="workspace_readonly",
         ),

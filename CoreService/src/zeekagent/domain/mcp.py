@@ -219,6 +219,11 @@ class McpTool(Resource):
     annotations: dict[str, JsonValue] = Field(default_factory=dict)
 
 
+class McpToolBinding(StrictModel):
+    tool: McpTool
+    server: McpServer
+
+
 class McpToolPatch(StrictModel):
     enabled: StrictBool
     catalog_digest: Digest | None = Field(

@@ -47,3 +47,25 @@ MCP 管理/格式/原生连接 28 项通过，后续配置及 Agent/Skill 联合
 API/后台自动执行、MCP/Job 审批、迁移/备份与任务调度 32 项通过；后续三个核对/预检场景通过，后台自动执行场景也单独通过。原生连接/API/传输组合 26 项通过，严格配置 22 项通过。ruff、三平台 mypy（323 源码文件）、源码行数、wheel/sdist 构建及 OpenAPI 两种形式校验通过。运行时现为 108 操作、81 路径；设计 rc.24 为 146 操作、109 路径、293 模型。
 
 后续继续：Agent/工作流实际 MCP 工具派发与询问桥接、OAuth、隔离 stdio、SSE 长连接、外部配置实时监听及异常关闭/硬崩溃下的完整资源核对。这些未完成能力不由管理接口或进程内测试替代。
+
+## 主 Agent 工具与持久询问（I19f）
+
+版本 18 的 Run 冻结已启用且已确认目录的 MCP 工具、输入/输出 Schema 和服务器定义。模型看到稳定的 `mcp_tool_...` 函数 ID，描述包含 `mcp:<server_id>/<tool_name>`；Agent 的 tools 可以填写稳定 ID、完整名称、`mcp:<server_id>/*` 或 `mcp:*`。内置 Build/Plan 包含 MCP 选择器，Plan 仅注册明确声明 read_only_hint 的工具；该声明不构成远程执行隔离保证。V1 子 Agent 不注册 MCP。
+
+每次实际协议请求前复核冻结与当前 Agent、用户/工作区工具上限、当前目录启禁/摘要、服务器连接定义、会话执行上下文和审批。当前采用逐调用明确审批；不会从目录确认推导任意参数均获准。尚未连接的服务返回明确依赖错误，按需连接仍由后续子项承接。
+
+复用官方 MCPAdapter/as_langchain_tool 转换、原生内容和 interrupt。官方 Adapter 在回答恢复时从第一轮重发，因此通过原生 Client 的公开 session 接口包裹协议调用，逐次保存请求摘要、结果产物与 Operation；再次经过已确认轮次时读取持久产物，未确认结果必须先核对。网络响应丢失不会盲目补发。请求次数每次工具调用最多 100 轮，以限制异常循环。
+
+原生 mcp_elicitation 中断在图检查点确认后映射成 RunQuestion，保持官方原始中断 ID，不在工具内部新增第二个中断。客户端读取 `/runs/{id}/questions` 或 RunSnapshot；问题 input_schema 的 `x-zeek-mcp-resume-schema` 指明 JSON 回答格式。仍通过现有 inputs API 提交一个文本内容块，例如：
+
+```json
+{"responses":{"label":{"action":"accept","content":{"value":"amber"}}}}
+```
+
+也可返回 decline 或 cancel；URL 模式仅确认动作，不伪造表单值。服务严格检查请求键、动作和表单字段，拒绝重复 JSON 键、非有限数字及外部 Schema 下载。每个表单的本地引用在自身 Schema 内解析。有效回答映射回官方 resume 结构；多个待答中断须全部解决后才续跑。
+
+最终原生 ToolMessage 保存为不可变 `mcp-result.json`，历史只存预览和引用；跨轮及固定摘要来源恢复时读取完整内容，保留结构化产物和多模态内容。模型能力及上下文容量继续在实际派发前检查。
+
+验证：MCP/询问/审批/Skill 联合 56 项通过；MCP 跨轮/上下文/Agent 联合 44 项通过；表单本地引用先复现失败再修复。ruff、Windows/Linux/macOS 的 mypy（329 源码文件）、1500 行限制及离线 wheel/sdist 构建通过。本批使用受影响集合，没有重复完整套件。真实外部账户、SSE 长连接、OAuth、隔离 stdio、懒连接/目录通知和硬崩溃跨模块验收继续实施。
+
+官方核验：[MCP 工具转换](https://reference.langchain.com/python/langchain/mcp/tools/as_langchain_tool)、[原生 elicitation](https://docs.langchain.com/oss/python/langchain/mcp/tools#elicitation)。

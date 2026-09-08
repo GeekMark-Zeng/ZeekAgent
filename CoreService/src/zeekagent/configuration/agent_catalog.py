@@ -96,7 +96,11 @@ async def publish_agent(
         enabled = previous["enabled_override"]
     diagnostics = list(source.diagnostics)
     effective = resolve_definition(source.definition)
-    missing = sorted(set(effective.tools) - REGISTERED_TOOLS)
+    missing = sorted(
+        tool
+        for tool in set(effective.tools) - REGISTERED_TOOLS
+        if not tool.startswith(("mcp:", "mcp_tool_"))
+    )
     if missing:
         diagnostics.append(
             Diagnostic(
@@ -133,7 +137,11 @@ async def publish_agent(
         enabled=enabled is not False
         and not deleted
         and not any(d.severity == "error" for d in diagnostics),
-        effective_tools=[tool for tool in effective.tools if tool in REGISTERED_TOOLS],
+        effective_tools=[
+            tool
+            for tool in effective.tools
+            if tool in REGISTERED_TOOLS or tool.startswith(("mcp:", "mcp_tool_"))
+        ],
         diagnostics=diagnostics,
     )
     body = resource.model_dump(mode="json")

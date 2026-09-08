@@ -1,0 +1,239 @@
+"""Run-owned MCP dispatch with frozen schemas, current gates, and durable receipts."""
+
+import asyncio
+from collections.abc import Awaitable, Callable
+from typing import Any
+
+from jsonschema import Draft202012Validator
+from langchain_core.messages import ToolMessage
+from langgraph.errors import GraphInterrupt
+from referencing import Registry
+from sqlalchemy import select
+
+from zeekagent.application.approvals import ApprovalService
+from zeekagent.application.file_mutations import FileMutationCall
+from zeekagent.application.mcp_connections import McpConnectionService
+from zeekagent.application.tool_artifacts import publish_tool_artifact
+from zeekagent.configuration.mcp_bindings import permits
+from zeekagent.configuration.model_selection import ModelResolver
+from zeekagent.configuration.tool_permissions import tool_permissions
+from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.mcp import McpConnection, McpTool, McpToolBinding
+from zeekagent.domain.models import Limits
+from zeekagent.domain.runs import Run, RunConfiguration
+from zeekagent.domain.tool_permissions import ToolPermissionSnapshot
+from zeekagent.integrations.mcp_rounds import round_hook
+from zeekagent.integrations.mcp_session import McpSession
+from zeekagent.persistence.mcp_tables import mcp_connections, mcp_tools
+from zeekagent.runtime.agent_policy import AgentPolicy
+from zeekagent.runtime.cleanup import complete_cleanup
+from zeekagent.runtime.mcp_rounds import McpRounds
+from zeekagent.runtime.policy import SteeringBoundary
+
+
+class McpTools:
+    def __init__(
+        self,
+        manager: McpConnectionService,
+        run: Run,
+        configuration: RunConfiguration,
+        invocation_id: str,
+    ) -> None:
+        self.manager, self.run, self.configuration = manager, run, configuration
+        self.invocation_id = invocation_id
+        self.operations = manager.operations
+        self.artifacts = self.operations.artifacts
+        self.reviews = ApprovalService(manager.database)
+        self.policy = AgentPolicy(manager.database, manager.settings, configuration)
+        self.resolver = ModelResolver(manager.database, manager.settings)
+        self.frozen = ToolPermissionSnapshot.model_validate(configuration.tool_permissions)
+
+    def eligible(self, binding: McpToolBinding) -> bool:
+        agent = self.configuration.agent_binding
+        return (
+            self.configuration.parent_agent_binding is None
+            and (agent is None or agent.definition.type == "main")
+            and all(
+                permits(limit.allowed_tools, binding.tool) for limit in self.frozen.limits("frozen")
+            )
+            and (agent is None or permits(agent.definition.tools, binding.tool))
+            and (
+                self.configuration.policy_mode != "plan"
+                or binding.tool.annotations.get("read_only_hint") is True
+            )
+        )
+
+    async def authorize(self, binding: McpToolBinding) -> tuple[McpConnection, McpSession]:
+        if not self.eligible(binding):
+            raise ServiceError(
+                ErrorCode.PERMISSION_DENIED, "This agent cannot use the MCP tool.", 403
+            )
+        limit = await self.policy.current_limit(binding.tool.id)
+        user, project = await self.resolver.documents(self.configuration.workspace_id)
+        live = tool_permissions(user, project)
+        live.agent = limit
+        if any(not permits(item.allowed_tools, binding.tool) for item in live.limits("live")):
+            raise ServiceError(
+                ErrorCode.PERMISSION_DENIED, "Current permissions exclude this MCP tool.", 403
+            )
+        if (
+            any(
+                item.permission == "workspace_readonly"
+                for item in (*live.limits("live"), *self.frozen.limits("frozen"))
+            )
+            and binding.tool.annotations.get("read_only_hint") is not True
+        ):
+            raise ServiceError(
+                ErrorCode.PERMISSION_DENIED, "Read-only permissions exclude this MCP tool.", 403
+            )
+        async with self.manager.database.engine.connect() as database:
+            value = await database.scalar(
+                select(mcp_tools.c.snapshot_json).where(
+                    mcp_tools.c.id == binding.tool.id,
+                    mcp_tools.c.deleted.is_(False),
+                )
+            )
+            connection_value = await database.scalar(
+                select(mcp_connections.c.snapshot_json).where(
+                    mcp_connections.c.server_id == binding.server.id,
+                    mcp_connections.c.session_id == self.run.session_id,
+                )
+            )
+        current = McpTool.model_validate(value) if value else None
+        if (
+            current is None
+            or not current.enabled
+            or not current.catalog_approved
+            or current.catalog_digest != binding.tool.catalog_digest
+        ):
+            raise ServiceError(
+                ErrorCode.PERMISSION_DENIED, "The MCP tool catalog changed or was disabled.", 403
+            )
+        if connection_value is None:
+            raise ServiceError(
+                ErrorCode.DEPENDENCY_UNAVAILABLE,
+                "Connect the MCP server for this session first.",
+                503,
+            )
+        connection = McpConnection.model_validate(connection_value)
+        await self.manager.authorize(connection.id, binding.server)
+        actor = self.manager.live.get(connection.id)
+        if connection.status != "ready" or actor is None:
+            raise ServiceError(
+                ErrorCode.DEPENDENCY_UNAVAILABLE, "The MCP connection is not ready.", 503
+            )
+        if connection.execution_context.mode != self.configuration.execution_mode:
+            raise ServiceError(
+                ErrorCode.PERMISSION_DENIED, "The MCP execution context changed.", 403
+            )
+        return connection, actor
+
+    async def execute(
+        self,
+        binding: McpToolBinding,
+        call: FileMutationCall,
+        arguments: dict[str, Any],
+        boundary: Callable[[], Awaitable[None]],
+    ) -> ToolMessage:
+        # Use the advertised schema directly; remote references are never fetched.
+        validator = Draft202012Validator(binding.tool.input_schema, registry=Registry())
+        try:
+            validator.validate(arguments)
+        except Exception as error:
+            raise ServiceError(
+                ErrorCode.INVALID_REQUEST,
+                "The MCP arguments do not satisfy the frozen schema.",
+                422,
+            ) from error
+        connection, actor = await self.authorize(binding)
+        operation = await self.operations.register(
+            call.logical_key + ":mcp",
+            {"kind": "mcp_tool", "tool_id": binding.tool.id, "arguments": arguments},
+            {"server_id": binding.server.id, "catalog_digest": binding.tool.catalog_digest},
+            connection.execution_context,
+            run_id=self.run.id,
+            generation=self.run.generation,
+            invocation_id=self.invocation_id,
+        )
+        call.operation = operation
+        from zeekagent.runtime.human_tools import review_operation
+
+        await review_operation(self.reviews, operation, True)
+        if operation.status == "succeeded" and isinstance(operation.result, dict):
+            artifact_id = operation.result.get("artifact_id")
+            if isinstance(artifact_id, str):
+                artifact = await self.artifacts.get(artifact_id)
+                data = await asyncio.to_thread(
+                    self.artifacts.blobs.read, artifact.digest, artifact.byte_length
+                )
+                return ToolMessage.model_validate_json(data).model_copy(
+                    update={"tool_call_id": call.tool_call_id}
+                )
+        if operation.status != "not_started":
+            raise ServiceError(
+                ErrorCode.OPERATION_RESULT_UNKNOWN,
+                "Reconcile the previous MCP effect before continuing.",
+                409,
+                details={"recovery_required": True},
+            )
+        await boundary()
+        _, actor = await self.authorize(binding)
+
+        async def authorize_round() -> None:
+            await boundary()
+            _, current_actor = await self.authorize(binding)
+            if current_actor is not actor:
+                raise ServiceError(
+                    ErrorCode.PERMISSION_DENIED, "The MCP connection was replaced.", 403
+                )
+            approval = await self.reviews.request(operation.id, high_risk=True)
+            if approval.status != "approved":
+                raise ServiceError(
+                    ErrorCode.PERMISSION_DENIED, "The MCP approval was revoked.", 403
+                )
+
+        rounds = McpRounds(self.operations, operation, self.run, authorize_round)
+        token = round_hook.set(rounds.invoke)
+        lease = None
+        try:
+            async with asyncio.timeout(
+                Limits.model_validate(self.configuration.limits).tool_timeout_seconds
+            ):
+                result = await actor.invoke(binding.tool.name, arguments, call.tool_call_id)
+            result.name = binding.tool.id
+            lease = await self.operations.record_start(operation.id, operation.version)
+            artifact = await publish_tool_artifact(
+                self.artifacts,
+                operation,
+                self.run,
+                result.model_dump_json().encode(),
+                "application/json",
+                "mcp-result.json",
+            )
+            call.operation = await self.operations.record_result(
+                lease, "succeeded", {"artifact_id": artifact.id}
+            )
+            return result
+        except GraphInterrupt:
+            raise
+        except BaseException as error:
+            if lease is None and isinstance(error, (ServiceError, SteeringBoundary)):
+                raise
+            if lease is not None:
+                await complete_cleanup(
+                    self.operations.record_result(
+                        lease, "unknown", {"reason": "mcp_result_incomplete"}
+                    )
+                )
+            if isinstance(error, asyncio.CancelledError):
+                raise
+            raise ServiceError(
+                ErrorCode.OPERATION_RESULT_UNKNOWN,
+                "The MCP operation needs reconciliation before any retry.",
+                409,
+                details={
+                    "recovery_required": True,
+                },
+            ) from error
+        finally:
+            round_hook.reset(token)

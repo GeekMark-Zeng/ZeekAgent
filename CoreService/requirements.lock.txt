@@ -330,6 +330,7 @@ referencing==0.37.0
     #   jsonschema
     #   jsonschema-path
     #   jsonschema-specifications
+    #   zeekagent-core
 regex==2026.9.3
     # via tiktoken
 requests==2.34.2

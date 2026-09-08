@@ -16,6 +16,7 @@ from zeekagent.domain.runs import Run
 from zeekagent.domain.serialization import canonical_json, content_digest
 from zeekagent.persistence.conversation_tables import session_messages
 from zeekagent.persistence.history_queries import message_view
+from zeekagent.runtime.mcp_content import McpResultLoader
 from zeekagent.runtime.model_observer import ModelObserver
 from zeekagent.runtime.tool_previews import project_tool_previews
 
@@ -133,6 +134,19 @@ class ContextToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                         None,
                     )
                     if block is not None:
+                        if (
+                            isinstance(block.data, dict)
+                            and block.data.get("native_mcp_result") is True
+                        ):
+                            if block.artifact_id is None:
+                                raise ServiceError(
+                                    ErrorCode.DEPENDENCY_CONFLICT,
+                                    "The pinned MCP result has no artifact.",
+                                    409,
+                                )
+                            restored = await McpResultLoader(self.artifacts)(block.artifact_id)
+                            projected.append(restored.model_copy(update={"id": message.id}))
+                            continue
                         message = message.model_copy(
                             update={
                                 "content": block.text

@@ -763,3 +763,11 @@
 - 修复真实失败路径中 SDK 重复报告原连接异常导致关闭阶段再次失败：保持启动错误可见，同时完成底层传输释放。API 与原生传输组合 `mcp-managed-integration.log` 26 项通过；`mcp-final-integration.log` MCP/Job/迁移/调度 32 项通过；`mcp-reconciliation.log` 后续三项通过；`mcp-definition-final.log` 22 项通过；后台自动执行单项通过。
 - ruff、三平台 mypy（323 源码文件）、源码 1500 行限制检查、离线 wheel/sdist 构建通过。OpenAPI rc.24 YAML/JSON 及全部 Schema 验证通过：146 操作、109 路径、293 模型，分发 JSON 443 行；运行时 108 操作/81 路径。
 - 按本批受影响模块验证，未重复完整套件。Agent MCP 工具派发、询问桥接、OAuth、隔离/SSE 和异常资源恢复仍未完成，继续实施。
+
+### I19f：主 Agent MCP 执行、协议请求持久化与原生询问
+
+- Run 配置版本 18 冻结目录/来源，稳定函数别名和显式选择器，当前 Agent/工具/目录/上下文/审批在每个协议请求前复核；子 Agent 不注册 MCP。原生结果持久产物支持跨轮及固定来源恢复。
+- 官方 MCP 文档/源码确认中断恢复会从首轮重发；在公开 Client.session 调用边界保存每轮 Operation 和结果，保持官方转换与 interrupt，实现接受/拒绝/取消回答而不重发已确认轮次。持久 RunQuestion 和输入 API 复用已有恢复队列，JSON 回答校验拒绝歧义与外部 Schema 请求。
+- `mcp-agent-integration.log` 56 项通过；`mcp-context-integration.log` 44 项通过。表单本地引用先在 `mcp-form-repro.log` 复现 1 失败/7 通过，再修复 Schema 根作用域。
+- ruff、三平台 mypy（329 源码文件）、源码行数检查及 `mcp-agent-build.log` wheel/sdist 构建通过；运行时仍 108 操作/81 路径。按影响范围运行测试，未重复完整套件。懒连接、OAuth、隔离/SSE、目录实时通知及完整重启验收仍继续实施。
+- 后续 `mcp-effect-failures.log` 两项通过：模拟远端已执行但响应丢失时，仅记录一次请求并进入未知结果核对；Plan 不暴露缺少只读声明的工具。

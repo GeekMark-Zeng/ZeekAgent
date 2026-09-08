@@ -7,6 +7,12 @@ from pydantic import JsonValue
 from sqlalchemy import select
 
 from zeekagent.application.approvals import get_approval
+from zeekagent.application.mcp_elicitation import (
+    answer as mcp_answer,
+)
+from zeekagent.application.mcp_elicitation import (
+    question_id as mcp_question_id,
+)
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.runs import Run, RunInput
 from zeekagent.persistence.run_tables import run_inputs, run_questions
@@ -39,7 +45,8 @@ async def resolved_signals(
                     )
                 values[item.id] = {"approval_id": approval.id, "status": approval.status}
                 continue
-            if item.value.get("kind") != "question":
+            is_mcp = item.value.get("type") == "mcp_elicitation"
+            if item.value.get("kind") != "question" and not is_mcp:
                 raise ServiceError(
                     ErrorCode.DEPENDENCY_CONFLICT, "This interrupt has no managed resolution.", 409
                 )
@@ -47,7 +54,12 @@ async def resolved_signals(
                 (
                     await transaction.connection.execute(
                         select(run_questions).where(
-                            run_questions.c.id == item.value.get("question_id"),
+                            run_questions.c.id
+                            == (
+                                mcp_question_id(run.id, run.generation, item.id)
+                                if is_mcp
+                                else item.value.get("question_id")
+                            ),
                             run_questions.c.run_id == run.id,
                             run_questions.c.generation == run.generation,
                         )
@@ -72,7 +84,11 @@ async def resolved_signals(
                     "The answer is not valid for this generation.",
                     409,
                 )
-            values[item.id] = "\n".join(
-                block.text for block in answer.input.content_blocks if block.type == "text"
+            values[item.id] = (
+                mcp_answer(question["input_schema"], answer.input)
+                if is_mcp
+                else "\n".join(
+                    block.text for block in answer.input.content_blocks if block.type == "text"
+                )
             )
     return values

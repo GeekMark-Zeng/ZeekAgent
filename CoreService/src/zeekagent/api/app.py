@@ -302,6 +302,7 @@ def create_app(
                     memories=app.state.memories,
                     processes=app.state.processes,
                     web_transport=web_transport,
+                    mcp_connections=app.state.mcp_connections,
                     factory_builder=lambda authorize: ModelFactory(
                         app.state.credentials, authorize, transport=model_transport
                     ),

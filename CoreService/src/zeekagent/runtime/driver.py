@@ -17,6 +17,13 @@ from langsmith import tracing_context
 from zeekagent.application.artifacts import ArtifactService
 from zeekagent.application.credentials import CredentialService
 from zeekagent.application.execution import ExecutionJournal
+from zeekagent.application.mcp_connections import McpConnectionService
+from zeekagent.application.mcp_elicitation import (
+    input_schema as mcp_input_schema,
+)
+from zeekagent.application.mcp_elicitation import (
+    question_key as mcp_question_key,
+)
 from zeekagent.application.memories import MemoryService
 from zeekagent.application.processes import ProcessService
 from zeekagent.application.run_continuations import RunContinuationService
@@ -28,7 +35,7 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.models import Diagnostic, Limits
 from zeekagent.domain.pipeline import PipelineSettings
 from zeekagent.domain.runs import CheckpointRef, PhaseSummary, Run, RunConfiguration
-from zeekagent.domain.serialization import new_id
+from zeekagent.domain.serialization import canonical_json, new_id
 from zeekagent.integrations.models import (
     ModelFactory,
     model_retry_middleware,
@@ -47,6 +54,7 @@ from zeekagent.runtime.file_tools import FileContextMiddleware, FileToolMiddlewa
 from zeekagent.runtime.forced_delegation import ForcedDelegation, forced_request
 from zeekagent.runtime.intent import IntentStage
 from zeekagent.runtime.main_graph import build_main_graph
+from zeekagent.runtime.mcp_content import McpResultLoader
 from zeekagent.runtime.memory_context import MemoryContextMiddleware
 from zeekagent.runtime.model_fallback import open_run_models
 from zeekagent.runtime.model_observer import ModelObserver
@@ -89,12 +97,14 @@ class RunDriver:
         memories: MemoryService | None = None,
         processes: ProcessService | None = None,
         web_transport: httpx.AsyncBaseTransport | None = None,
+        mcp_connections: McpConnectionService | None = None,
     ) -> None:
         self.runs = runs
         self.connections = connections
         self.settings = settings
         self.credentials = credentials
         self.web_transport = web_transport
+        self.mcp_connections = mcp_connections
         self.journal = ExecutionJournal(runs.database)
         self.inputs = RunInputService(runs.database)
         self.policy = ModelTargetPolicy(runs.database, settings)
@@ -278,6 +288,7 @@ class RunDriver:
                             self.processes,
                             self.credentials,
                             self.web_transport,
+                            self.mcp_connections,
                         )
                         await file_tools.prepare()
                         file_tools.initial_snapshot = await file_tools.capture_boundary(fresh=True)
@@ -300,6 +311,9 @@ class RunDriver:
                     assembler = ContextAssembler(
                         self.runs.database,
                         image_loader=ArtifactService(self.runs.database, self.settings).image_input,
+                        tool_loader=McpResultLoader(
+                            ArtifactService(self.runs.database, self.settings)
+                        ),
                         max_projection_bytes=self.settings.max_request_bytes,
                     )
                     middleware = [
@@ -454,6 +468,21 @@ class RunDriver:
                         and checkpoint is not None
                         and checkpoint.interrupts
                     ):
+                        for item in checkpoint.interrupts:
+                            if (
+                                isinstance(item.value, dict)
+                                and item.value.get("type") == "mcp_elicitation"
+                            ):
+                                await self.inputs.request_question(
+                                    run.id,
+                                    run.generation,
+                                    "The MCP server requests input. Reply with JSON matching "
+                                    "x-zeek-mcp-resume-schema; use decline or cancel to refuse.\n"
+                                    + canonical_json(item.value),
+                                    mcp_input_schema(item.value),
+                                    "mcp_elicitation",
+                                    request_key=mcp_question_key(item.id),
+                                )
                         waiting = (
                             "waiting_approval"
                             if any(

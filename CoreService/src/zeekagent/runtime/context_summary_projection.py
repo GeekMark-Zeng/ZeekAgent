@@ -11,6 +11,7 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.providers import ModelProfile
 from zeekagent.domain.resources import Message
 from zeekagent.runtime.context import ContextAssembler
+from zeekagent.runtime.mcp_content import McpResultLoader
 from zeekagent.runtime.model_observer import ModelObserver
 
 
@@ -61,7 +62,9 @@ async def restore_summary_sources(
                 )
             selected.append(record)
         restored = await ContextAssembler(
-            artifacts.database, image_loader=artifacts.image_input
+            artifacts.database,
+            image_loader=artifacts.image_input,
+            tool_loader=McpResultLoader(artifacts),
         ).project(selected, profile)
         if set(restored.source_ids) != {item.id for item in sources}:
             raise ServiceError(

@@ -8,6 +8,7 @@ from langchain.agents.middleware import AgentMiddleware, AgentState, ModelReques
 from zeekagent.config import AppSettings
 from zeekagent.configuration.agent_catalog import AgentCatalog, resolve_reference
 from zeekagent.configuration.agent_definitions import resolve_definition
+from zeekagent.configuration.mcp_bindings import permits
 from zeekagent.domain.agents import Agent
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.runs import RunConfiguration
@@ -23,6 +24,7 @@ class AgentPolicy:
         self.binding = configuration.agent_binding
         self.parent = configuration.parent_agent_binding
         self.workspace_id = configuration.workspace_id
+        self.mcp_tools = {binding.tool.id: binding.tool for binding in configuration.mcp_tools}
 
     async def current_limit(self, tool: str | None = None) -> AgentToolLimit | None:
         if self.binding is None:
@@ -42,15 +44,25 @@ class AgentPolicy:
             raise ServiceError(
                 ErrorCode.PERMISSION_DENIED, "The selected agent was disabled or changed role.", 403
             )
-        if tool is not None and (
-            tool not in self.binding.definition.tools or tool not in definition.tools
-        ):
+        mcp = self.mcp_tools.get(tool or "")
+        tool_allowed = (
+            permits(self.binding.definition.tools, mcp)
+            and permits(definition.tools, mcp)
+            and definition.type == "main"
+            and self.parent is None
+            if mcp is not None
+            else tool in self.binding.definition.tools and tool in definition.tools
+        )
+        if tool is not None and not tool_allowed:
             raise ServiceError(
                 ErrorCode.PERMISSION_DENIED, "The selected agent does not allow this tool.", 403
             )
         result = AgentToolLimit(
             permission=definition.permission,
-            allowed_tools=definition.tools,
+            allowed_tools=[
+                *definition.tools,
+                *(item.id for item in self.mcp_tools.values() if permits(definition.tools, item)),
+            ],
             plan_write_exception=self.binding.policy_mode == "plan",
         )
         if self.parent is not None:

@@ -9,6 +9,8 @@ from zeekagent.configuration.agent_catalog import AgentCatalog, resolve_referenc
 from zeekagent.configuration.agent_mentions import requested_delegates
 from zeekagent.configuration.agent_selection import bind_definition, select_main
 from zeekagent.configuration.files import document_digest, load_document
+from zeekagent.configuration.mcp_bindings import freeze_tools
+from zeekagent.configuration.mcp_catalog import McpCatalog
 from zeekagent.configuration.model_selection import ModelResolver
 from zeekagent.configuration.skill_catalog import SkillCatalog
 from zeekagent.configuration.tool_permissions import tool_permissions
@@ -82,6 +84,7 @@ class RunConfigurationResolver:
         self.settings = settings
         self.agent_catalog = AgentCatalog(database, settings)
         self.skill_catalog = SkillCatalog(database, settings, settings.user_home)
+        self.mcp_catalog = McpCatalog(database, settings)
         self.bind_agent = bind_agent
 
     async def prepare(self, session: Session, request: TurnCreate) -> RunConfiguration:
@@ -333,6 +336,7 @@ class RunConfigurationResolver:
             ]
             if any(item.definition.skills for item in [agent, *(child.agent for child in children)])
             else [],
-            file_tool_version=17,
+            mcp_tools=await freeze_tools(self.mcp_catalog, session.workspace_id),
+            file_tool_version=18,
             source_digests={"user": document_digest(user), "workspace": document_digest(workspace)},
         )
