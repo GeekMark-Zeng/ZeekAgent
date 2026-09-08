@@ -72,6 +72,16 @@ class MemoryJournal:
                     content_fingerprint=fingerprint(memory.content),
                 )
             )
+            for source_id in dict.fromkeys([memory.id, *memory.source_ids]):
+                await transaction.connection.execute(
+                    insert(memory_suppressions).values(
+                        id=new_id("suppression"),
+                        scope=memory.scope,
+                        scope_id=memory.scope_id,
+                        source_digest=content_digest({"deleted_source": source_id}),
+                        content_fingerprint=fingerprint(memory.content),
+                    )
+                )
         return identifier
 
     async def recover(self) -> None:
@@ -140,19 +150,20 @@ class MemoryJournal:
                     {"id": memory.id, "tokens": " ".join(search_tokens(memory.content))},
                 )
                 # A new explicit write may intentionally restore a previously deleted fact.
-                await transaction.connection.execute(
-                    delete(memory_suppressions).where(
-                        memory_suppressions.c.scope == memory.scope,
-                        memory_suppressions.c.scope_id == memory.scope_id,
-                        or_(
-                            memory_suppressions.c.content_fingerprint
-                            == fingerprint(memory.content),
-                            memory_suppressions.c.source_digest == memory.source_digest
-                            if memory.source_digest is not None
-                            else false(),
-                        ),
+                if not row["request_json"].get("automatic", False):
+                    await transaction.connection.execute(
+                        delete(memory_suppressions).where(
+                            memory_suppressions.c.scope == memory.scope,
+                            memory_suppressions.c.scope_id == memory.scope_id,
+                            or_(
+                                memory_suppressions.c.content_fingerprint
+                                == fingerprint(memory.content),
+                                memory_suppressions.c.source_digest == memory.source_digest
+                                if memory.source_digest is not None
+                                else false(),
+                            ),
+                        )
                     )
-                )
             await transaction.connection.execute(
                 update(memory_mutations)
                 .where(memory_mutations.c.id == identifier)

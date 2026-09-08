@@ -20,6 +20,7 @@ JobKind = Literal[
     "changeset",
     "apply",
     "fork",
+    "memory_extraction",
 ]
 JobStatus = Literal[
     "queued", "running", "waiting_approval", "succeeded", "failed", "cancelled", "recovery_required"
@@ -33,6 +34,14 @@ class ProviderTestJobResult(StrictModel):
     valid: bool
     diagnostics: list[Diagnostic] = Field(default_factory=list)
     usage: Usage = Field(default_factory=Usage)
+
+
+class MemoryExtractionJobResult(StrictModel):
+    kind: Literal["memory_extraction"] = "memory_extraction"
+    memory_ids: list[str]
+    source_digest: str
+    usage: Usage = Field(default_factory=Usage)
+    diagnostics: list[Diagnostic] = Field(default_factory=list)
 
 
 class ModelDiscoveryJobResult(StrictModel):
@@ -109,7 +118,8 @@ JobResult = Annotated[
     | WorkingCopyJobResult
     | ChangeSetJobResult
     | ApplyJobResult
-    | ForkJobResult,
+    | ForkJobResult
+    | MemoryExtractionJobResult,
     Field(discriminator="kind"),
 ]
 

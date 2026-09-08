@@ -4,11 +4,12 @@ from collections.abc import Awaitable, Callable
 from typing import Any
 
 from langchain.agents.middleware import AgentMiddleware, AgentState, ModelRequest, ModelResponse
-from langchain_core.messages import AnyMessage, ToolMessage
+from langchain_core.messages import AIMessage, AnyMessage, ToolMessage
 from sqlalchemy import select
 
 from zeekagent.application.artifacts import ArtifactService
 from zeekagent.application.context_artifacts import publish_context_artifact
+from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.resources import Message
 from zeekagent.domain.runs import Run
@@ -71,7 +72,54 @@ class ContextToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
 
         projected: list[AnyMessage] = []
         previews = []
+        calls: dict[str, str] = {}
         for message in request.messages:
+            if isinstance(message, AIMessage):
+                calls = {
+                    identifier: item["name"]
+                    for item in message.tool_calls
+                    if isinstance(identifier := item.get("id"), str)
+                }
+            if isinstance(message, ToolMessage) and calls.get(message.tool_call_id) in {
+                "web_fetch",
+                "web_search",
+                "read_artifact",
+                "run_shell",
+                "get_process",
+            }:
+                # These tools already own bounded previews or explicit paging semantics.
+                saved = message.additional_kwargs.get("zeek_tool_preview")
+                if (
+                    isinstance(saved, dict)
+                    and isinstance(saved.get("artifact_id"), str)
+                    and isinstance(message.content, str)
+                ):
+                    artifact, data = await self.artifacts.content(saved["artifact_id"])
+                    content = data.decode("utf-8")
+                    if (
+                        artifact.origin.get("kind") != "context"
+                        or artifact.origin.get("purpose") != "tool_output"
+                        or artifact.origin.get("session_id") != self.run.session_id
+                        or saved.get("projection_digest") != content_digest(message.content)
+                        or saved.get("original_chars") != len(content)
+                    ):
+                        raise ServiceError(
+                            ErrorCode.DEPENDENCY_CONFLICT,
+                            "The saved tool preview cannot be restored in this scope.",
+                            409,
+                        )
+                    message = message.model_copy(
+                        update={
+                            "content": content,
+                            "additional_kwargs": {
+                                key: value
+                                for key, value in message.additional_kwargs.items()
+                                if key != "zeek_tool_preview"
+                            },
+                        }
+                    )
+                projected.append(message)
+                continue
             identifier = self.observer.source_aliases.get(message.id or "", message.id)
             if identifier in pinned:
                 original = originals.get(identifier or "")

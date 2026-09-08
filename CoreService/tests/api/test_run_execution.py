@@ -83,8 +83,8 @@ async def create_turn(client, session_id, key, text="Hello", **options):
     )
 
 
-async def wait_status(client, run_id, statuses):
-    async with asyncio.timeout(8):
+async def wait_status(client, run_id, statuses, *, timeout_seconds=8):
+    async with asyncio.timeout(timeout_seconds):
         while True:
             response = await client.get(f"/api/v1/runs/{run_id}")
             assert response.status_code == 200

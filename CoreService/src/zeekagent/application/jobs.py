@@ -55,6 +55,10 @@ async def job_row(transaction: Transaction, job_id: str) -> RowMapping:
 async def job_event(transaction: Transaction, job: Job) -> None:
     session_id = await sync_copy_job(transaction, job)
     session_id = await sync_change_job(transaction, job) or session_id
+    if session_id is None and job.run_id is not None:
+        session_id = await transaction.connection.scalar(
+            select(runs.c.session_id).where(runs.c.id == job.run_id)
+        )
     await transaction.append_event(
         EventDraft(
             type="job.status",

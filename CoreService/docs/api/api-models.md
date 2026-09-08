@@ -4244,3 +4244,8 @@ ContextPins 除 version、message_ids、estimated_tokens 外，返回 context_ep
 ### 语义记忆检索扩展字段
 
 MemorySettings 新增可空 embedding_provider_ref，默认 null，仅允许服务级配置引用已启用的用户级 Provider。WorkspaceConfigurationPatch.memory 明确拒绝此字段。MemorySearchResult 新增 usage，语义搜索报告本次实际 embedding 用量；未发生请求时不把未知值伪造为零。auto 已配置时选择语义搜索，keyword 始终不派发 embedding。
+
+
+### 自动提取任务扩展字段
+
+MemoryExtractionJobResult 新增 usage 与 diagnostics；重启前未确认的模型用量保持未知。listMemoryJobs 按 session_id/status 筛选并使用冻结分页；Job.run_id 关联来源任务，任务通知也进入所属会话事件流。

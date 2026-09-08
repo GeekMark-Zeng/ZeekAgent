@@ -58,6 +58,7 @@ class RunService:
         self.clock_ns = clock_ns
         self.clock_epoch = new_id("clock")
         self.prepare_configuration = prepare_configuration
+        self.on_success: Callable[[Transaction, Run], Awaitable[None]] | None = None
 
     def _elapsed_delta(self, row: RowMapping, now_ns: int) -> int:
         if (
@@ -400,7 +401,10 @@ class RunService:
                     "Pending input and approvals must be processed before completing the run.",
                     409,
                 )
-            return await self._transition(transaction, row, status, reason)
+            finished = await self._transition(transaction, row, status, reason)
+            if status == "succeeded" and self.on_success is not None:
+                await self.on_success(transaction, finished)
+            return finished
 
     async def set_waiting(
         self,

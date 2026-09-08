@@ -51,6 +51,7 @@ from zeekagent.application.grants import GrantService
 from zeekagent.application.jobs import JobService
 from zeekagent.application.maintenance import retain_events
 from zeekagent.application.memories import MemoryService
+from zeekagent.application.memory_extraction import MemoryExtractionService
 from zeekagent.application.model_discovery import ModelDiscovery
 from zeekagent.application.operations import OperationService
 from zeekagent.application.processes import ProcessService
@@ -75,6 +76,7 @@ from zeekagent.persistence.event_log import EventLog
 from zeekagent.runtime.dispatcher import RunDispatcher
 from zeekagent.runtime.driver import RunDriver
 from zeekagent.runtime.job_dispatcher import JobDispatcher, JobHandler
+from zeekagent.runtime.job_models import StructuredJobModel
 from zeekagent.runtime.policy import ModelTargetPolicy
 
 
@@ -176,6 +178,19 @@ def create_app(
                 else None,
             )
             app.state.events = EventLog(connections.business, batch_size=settings.events.batch_size)
+            app.state.memory_extraction = MemoryExtractionService(
+                app.state.jobs,
+                app.state.memories,
+                StructuredJobModel(
+                    ModelFactory(
+                        app.state.credentials,
+                        ModelTargetPolicy(connections.business, settings).authorize,
+                        transport=model_transport,
+                    ),
+                    capacity,
+                ),
+            )
+            app.state.runs.on_success = app.state.memory_extraction.accept_finished
             assert connections.saver is not None
             app.state.approvals.on_resolution = RunContinuationService(
                 app.state.runs, connections.saver
@@ -214,6 +229,11 @@ def create_app(
                         ),
                         "provider_test": JobHandler(
                             app.state.provider_tests.execute, settings.limits.tool_timeout_seconds
+                        ),
+                        "memory_extraction": JobHandler(
+                            app.state.memory_extraction.execute,
+                            settings.limits.tool_timeout_seconds,
+                            max_attempts=3,
                         ),
                         "export": JobHandler(
                             app.state.exports.execute, settings.limits.tool_timeout_seconds

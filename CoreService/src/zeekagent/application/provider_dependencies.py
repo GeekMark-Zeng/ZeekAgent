@@ -41,6 +41,25 @@ async def check_provider_dependencies(
             .all()
         )
         dependencies.extend("job:" + job_id for job_id in pending_jobs)
+        extraction_jobs = (
+            await connection.execute(
+                select(jobs.c.id, jobs.c.payload_json).where(
+                    jobs.c.kind == "memory_extraction",
+                    jobs.c.status.not_in(["succeeded", "failed", "cancelled"]),
+                )
+            )
+        ).all()
+        for job_id, payload in extraction_jobs:
+            configuration = payload.get("configuration", {})
+            bindings = [
+                configuration.get("extraction_binding"),
+                *configuration.get("extraction_fallback_bindings", []),
+            ]
+            if any(
+                isinstance(binding, dict) and binding.get("provider_resource_id") == resource.id
+                for binding in bindings
+            ):
+                dependencies.append("job:" + job_id)
         scope_ids = list((await connection.scalars(select(workspaces.c.id))).all())
         session_rows = (
             (
@@ -76,7 +95,9 @@ async def check_provider_dependencies(
                 configuration.get("intent_binding"),
                 *configuration.get("intent_fallback_bindings", []),
                 configuration.get("summary_binding"),
+                configuration.get("extraction_binding"),
                 *configuration.get("summary_fallback_bindings", []),
+                *configuration.get("extraction_fallback_bindings", []),
             ]
             for child in configuration.get("subagent_bindings", []):
                 bindings.extend([child.get("model"), *child.get("fallbacks", [])])

@@ -1,5 +1,6 @@
 """Project bounded text tool results while retaining a retrievable complete artifact."""
 
+import json
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
@@ -73,11 +74,27 @@ async def project_tool_previews(
             max_chars,
         )
         previews.append(detail)
+        prefix = message.content[:max_chars]
+        structured = False
+        try:
+            decoded = json.loads(message.content)
+            structured = isinstance(decoded, (dict, list))
+            if valid and isinstance(saved, dict) and saved.get("structured"):
+                prefix = decoded["text"][:max_chars]
+        except (ValueError, TypeError, KeyError, RecursionError):
+            pass
+        notice = (
+            f"Tool output truncated: {max_chars} of {detail.original_chars} characters "
+            f"retained. Read the complete output with read_artifact(artifact_id={artifact_id!r}) "
+            "when available, or use the artifact content API."
+        )
         content = (
-            message.content[:max_chars]
-            + f"\n[Tool output truncated: {max_chars} of "
-            + f"{detail.original_chars} characters retained. Read the complete output with "
-            + f"read_artifact(artifact_id={artifact_id!r}).]"
+            json.dumps(
+                {"text": prefix, "artifact_id": artifact_id, "truncated": True, "notice": notice},
+                ensure_ascii=False,
+            )
+            if structured
+            else (prefix + "\n[" + notice + "]")
         )
         projected.append(
             message.model_copy(
@@ -90,6 +107,7 @@ async def project_tool_previews(
                             "original_chars": detail.original_chars,
                             "retained_chars": max_chars,
                             "projection_digest": content_digest(content),
+                            "structured": structured,
                         },
                     },
                 }

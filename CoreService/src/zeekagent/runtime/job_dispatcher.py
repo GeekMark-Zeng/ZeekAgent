@@ -21,9 +21,10 @@ class JobHandler:
     execute: Callable[[JobLease], Awaitable[JobResult]]
     timeout_seconds: float = 120
     publish: JobPublisher | None = None
+    max_attempts: int = 1
 
     def __post_init__(self) -> None:
-        if self.timeout_seconds <= 0:
+        if self.timeout_seconds <= 0 or self.max_attempts < 1:
             raise ValueError("A job handler timeout must be positive.")
 
 
@@ -91,7 +92,21 @@ class JobDispatcher:
                 and error.code == ErrorCode.OPERATION_RESULT_UNKNOWN
                 else "failed"
             )
-            await self.jobs.finish(lease, status, diagnostics=[diagnostic])
+            if (
+                status == "failed"
+                and lease.job.attempts < handler.max_attempts
+                and not (isinstance(error, ServiceError) and error.status_code < 500)
+            ):
+                await self.jobs.finish(lease, "queued", diagnostics=[diagnostic])
+            else:
+                if handler.max_attempts > 1 and lease.job.attempts >= handler.max_attempts:
+                    diagnostic = Diagnostic(
+                        code="background_retry_exhausted",
+                        severity="error",
+                        message="The background task reached its configured failure limit.",
+                        details={"attempts": lease.job.attempts, "cause": diagnostic.code},
+                    )
+                await self.jobs.finish(lease, status, diagnostics=[diagnostic])
 
     async def _loop(self) -> None:
         while not self.stopping:

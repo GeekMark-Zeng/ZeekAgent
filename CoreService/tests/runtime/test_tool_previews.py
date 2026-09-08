@@ -1,5 +1,7 @@
 """Truncated tool input retains real artifact access and does not rewrite source messages."""
 
+import json
+
 import pytest
 from langchain_core.messages import AIMessage, ToolMessage
 
@@ -39,3 +41,18 @@ async def test_short_tool_output_does_not_publish_a_redundant_artifact():
     original = ToolMessage("short", tool_call_id="call", id="tool")
     projected, previews = await project_tool_previews([original], max_chars=100, publish=publish)
     assert projected == [original] and previews == []
+
+
+async def test_structured_tool_preview_remains_valid_json_with_a_complete_artifact():
+    original = ToolMessage(json.dumps({"text": "x" * 6000}), tool_call_id="call", id="tool")
+
+    async def publish(message):
+        assert message.content == original.content
+        return "full_result"
+
+    projected, _ = await project_tool_previews([original], max_chars=100, publish=publish)
+    value = json.loads(projected[0].content)
+    assert value["text"] == original.content[:100]
+    assert value["artifact_id"] == "full_result" and value["truncated"] is True
+    repeated, _ = await project_tool_previews(projected, max_chars=70, publish=publish)
+    assert json.loads(repeated[0].content)["text"] == original.content[:70]

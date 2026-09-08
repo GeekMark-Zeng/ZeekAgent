@@ -272,6 +272,34 @@ class RunConfigurationResolver:
                     item.model_ref != candidate.model_ref for item in summary_fallbacks
                 ):
                     summary_fallbacks.append(candidate)
+        extraction_binding: ModelBinding | None = None
+        extraction_fallbacks: list[ModelBinding] = []
+        if memory.automatic_extraction:
+            extraction_binding = (
+                self.models.resolve_documents(
+                    user,
+                    workspace,
+                    workspace_id=session.workspace_id,
+                    turn_model=memory.extraction_model_ref,
+                    turn_model_present=True,
+                    session_model=None,
+                )
+                if memory.extraction_model_ref
+                else binding
+            )
+            for reference in extraction_binding.provider.fallback_model_refs:
+                candidate = self.models.resolve_documents(
+                    user,
+                    workspace,
+                    workspace_id=session.workspace_id,
+                    turn_model=reference,
+                    turn_model_present=True,
+                    session_model=None,
+                )
+                if candidate.model_ref != extraction_binding.model_ref and all(
+                    item.model_ref != candidate.model_ref for item in extraction_fallbacks
+                ):
+                    extraction_fallbacks.append(candidate)
         return RunConfiguration(
             mode=request.mode or session.mode,
             model_ref=binding.model_ref,
@@ -283,6 +311,8 @@ class RunConfigurationResolver:
             context=context.model_dump(mode="json"),
             summary_binding=summary_binding,
             summary_fallback_bindings=summary_fallbacks,
+            extraction_binding=extraction_binding,
+            extraction_fallback_bindings=extraction_fallbacks,
             intent_binding=intent_binding,
             intent_fallback_bindings=intent_fallbacks,
             fallback_bindings=fallback_bindings,

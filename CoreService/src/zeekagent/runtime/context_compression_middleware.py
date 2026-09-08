@@ -49,7 +49,17 @@ class ContextCompressionMiddleware(AgentMiddleware[AgentState[Any], Any]):
         binding = self.configuration.model_binding
         assert binding is not None
         candidates = [binding, *self.configuration.fallback_bindings]
-        limit = min(item.profile.max_input_tokens for item in candidates)
+        reference = (request.model.metadata or {}).get("zeek_model_ref")
+        candidate_index = next(
+            (index for index, item in enumerate(candidates) if item.model_ref == reference), 0
+        )
+        binding = candidates[candidate_index]
+        limit = binding.profile.max_input_tokens
+        self.observer.context_diagnostics = [
+            item
+            for item in self.observer.context_diagnostics
+            if item.code not in {"pinned_context_too_large", "protected_context_too_large"}
+        ]
         messages = list(request.messages)
         overhead = estimate_input(
             [[request.system_message] if request.system_message is not None else []],
@@ -145,7 +155,7 @@ class ContextCompressionMiddleware(AgentMiddleware[AgentState[Any], Any]):
         summary_fallbacks = (
             self.configuration.summary_fallback_bindings
             if self.configuration.summary_binding
-            else self.configuration.fallback_bindings
+            else candidates[candidate_index + 1 :]
         )
         plan = partition_context(
             tuple(identities),
@@ -153,9 +163,7 @@ class ContextCompressionMiddleware(AgentMiddleware[AgentState[Any], Any]):
             input_limit=limit,
             overhead_tokens=overhead,
             output_reserve=0,
-            summary_output_limit=min(
-                item.profile.max_output_tokens for item in [summary_binding, *summary_fallbacks]
-            ),
+            summary_output_limit=summary_binding.profile.max_output_tokens,
             settings=self.settings,
         )
         if plan.blocked:
@@ -182,8 +190,7 @@ class ContextCompressionMiddleware(AgentMiddleware[AgentState[Any], Any]):
         # Splitting quoted data never splits an executable tool-call/result sequence.
         width = min(
             self.settings.summary_chunk_tokens,
-            min(item.profile.max_input_tokens for item in [summary_binding, *summary_fallbacks])
-            - 2048,
+            summary_binding.profile.max_input_tokens - 2048,
         )
         if width < 64:
             raise ContextInputLimit(

@@ -19,6 +19,7 @@ from zeekagent.domain.memories import (
     MemorySearchItem,
     MemorySearchResult,
 )
+from zeekagent.domain.memory_extraction import ExtractedFact
 from zeekagent.domain.providers import Provider
 from zeekagent.domain.serialization import content_digest, new_id, utc_now
 from zeekagent.persistence.conversation_tables import sessions, workspaces
@@ -232,6 +233,106 @@ class MemoryService:
                     key=key,
                 )
             return await self._apply(mutation)
+
+    async def create_extracted(
+        self,
+        fact: ExtractedFact,
+        *,
+        workspace_id: str | None,
+        source_digest: str,
+        source_ids: list[str],
+        job_id: str,
+    ) -> str | None:
+        key = content_digest(
+            {
+                "job": job_id,
+                "fact": fact.model_dump(mode="json"),
+                "sources": [source for source in source_ids],
+            }
+        )
+        request: dict[str, JsonValue] = {
+            "automatic": True,
+            "fact": fact.model_dump(mode="json"),
+            "source_digest": source_digest,
+            "source_ids": [source for source in source_ids],
+            "job_id": job_id,
+        }
+        async with self.lock:
+            await self._recover()
+            replay = await self.database.replay(
+                "POST", "/internal/extracted-memories", key, request
+            )
+            if replay is not None:
+                identifier = replay.body.get("id")
+                return str(identifier) if identifier is not None else None
+            async with self.database.transaction() as transaction:
+                scope, scope_id = await self._scope(transaction, fact.scope, workspace_id)
+                blocked = await transaction.connection.scalar(
+                    select(memory_suppressions.c.id).where(
+                        memory_suppressions.c.scope == scope,
+                        memory_suppressions.c.scope_id == scope_id,
+                        or_(
+                            memory_suppressions.c.content_fingerprint == fingerprint(fact.content),
+                            memory_suppressions.c.source_digest == source_digest,
+                            memory_suppressions.c.source_digest.in_(
+                                [
+                                    content_digest({"deleted_source": source})
+                                    for source in source_ids
+                                ]
+                            ),
+                        ),
+                    )
+                )
+                identifiers = list(
+                    await transaction.connection.scalars(
+                        select(memory_catalog.c.id).where(
+                            memory_catalog.c.scope == scope,
+                            memory_catalog.c.scope_id == scope_id,
+                            memory_catalog.c.deleted.is_(False),
+                        )
+                    )
+                )
+            if blocked is not None:
+                return None
+            for identifier in identifiers:
+                try:
+                    existing = await self._visible(identifier)
+                except ServiceError as error:
+                    if error.code == ErrorCode.RESOURCE_NOT_FOUND:
+                        continue
+                    raise
+                if existing.status == "active" and fingerprint(existing.content) == fingerprint(
+                    fact.content
+                ):
+                    return existing.id
+            now = utc_now()
+            memory = Memory(
+                id=new_id("memory"),
+                created_at=now,
+                updated_at=now,
+                scope=scope,
+                scope_id=scope_id,
+                content=fact.content,
+                category=fact.category,
+                confidence=fact.confidence,
+                source_ids=list(dict.fromkeys(source_ids)),
+                source_digest=source_digest,
+                never_forget=False,
+                status="active",
+            )
+            result = MutationResult(status_code=201, body=memory.model_dump(mode="json"))
+            async with self.database.transaction() as transaction:
+                mutation = await self.journal.prepare(
+                    transaction,
+                    memory,
+                    request,
+                    result,
+                    method="POST",
+                    path="/internal/extracted-memories",
+                    key=key,
+                )
+            await self._apply(mutation)
+            return memory.id
 
     async def _apply(self, identifier: str) -> MutationResult:
         try:

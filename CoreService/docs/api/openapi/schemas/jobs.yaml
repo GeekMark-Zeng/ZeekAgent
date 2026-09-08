@@ -185,6 +185,12 @@ MemoryExtractionJobResult:
         $ref: ../openapi.yaml#/components/schemas/Id
     source_digest:
       $ref: ../openapi.yaml#/components/schemas/Digest
+    usage:
+      $ref: ../openapi.yaml#/components/schemas/Usage
+    diagnostics:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/Diagnostic
   required:
   - kind
   - memory_ids

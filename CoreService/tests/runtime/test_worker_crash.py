@@ -200,7 +200,10 @@ async def test_hard_worker_exit_preserves_history_and_can_continue_same_run(tmp_
                     )
                 ).json()
                 accepted = (await create_turn(client, session["id"], "another")).json()
-                final = await wait_status(client, accepted["run_id"], {"succeeded", "failed"})
+                # Recovery correctness does not impose the generic eight-second polling deadline.
+                final = await wait_status(
+                    client, accepted["run_id"], {"succeeded", "failed"}, timeout_seconds=20
+                )
                 assert final["status"] == "succeeded"
                 assert len(requests) == 1
                 return

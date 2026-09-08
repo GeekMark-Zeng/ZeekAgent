@@ -14,6 +14,8 @@ from zeekagent.api.dependencies import (
     mutation_response,
 )
 from zeekagent.application.memories import MemoryService
+from zeekagent.application.memory_extraction import MemoryExtractionService
+from zeekagent.domain.jobs import Job, JobStatus
 from zeekagent.domain.memories import (
     Memory,
     MemoryCreate,
@@ -22,6 +24,7 @@ from zeekagent.domain.memories import (
     MemorySearch,
     MemorySearchResult,
 )
+from zeekagent.domain.resources import Page
 
 router = APIRouter(prefix="/api/v1", tags=["Memories"])
 
@@ -32,6 +35,20 @@ def memory_service(request: Request) -> MemoryService:
 
 
 Memories = Annotated[MemoryService, Depends(memory_service)]
+
+
+@router.get("/memory-extraction-jobs", operation_id="listMemoryJobs")
+async def list_memory_jobs(
+    request: Request, page: Paging, session_id: str | None = None, status: JobStatus | None = None
+) -> Page[Job]:
+    service: MemoryExtractionService = request.app.state.memory_extraction
+    return await service.list(
+        limit=page.limit,
+        cursor=page.cursor,
+        snapshot_cursor=page.snapshot_cursor,
+        session_id=session_id,
+        status=status,
+    )
 
 
 @router.get("/memories", operation_id="listMemories")

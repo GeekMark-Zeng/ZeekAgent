@@ -14,6 +14,7 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.integrations import ripgrep
 from zeekagent.integrations.content_search import ContentSearch
 from zeekagent.integrations.file_reads import ReadOnlyFiles
+from zeekagent.integrations.native_process import guard_interpreter
 from zeekagent.integrations.ripgrep import RipgrepBinary, resolve_ripgrep, search_batch
 from zeekagent.persistence.workspace_git import CaptureControl
 
@@ -146,7 +147,7 @@ def test_deadline_kills_and_waits_for_the_owned_search_process(tmp_path, monkeyp
     processes = []
 
     def spawn(args, **kwargs):
-        process = original([sys.executable, "-c", "import time; time.sleep(60)"], **kwargs)
+        process = original([guard_interpreter(), "-c", "import time; time.sleep(60)"], **kwargs)
         processes.append(process)
         return process
 
