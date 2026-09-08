@@ -28,6 +28,8 @@ stdout/stderr 分流读取，`process.output` 保存原始字节块的不可变�
 
 启动使用独立 Python guard，先建立进程树归属，再通过私有管道放行用户命令。Windows 使用 pywin32 Job Object，启用 KILL_ON_JOB_CLOSE；未能加入 Job 时不会启动用户命令。POSIX 使用独立进程组及拥有者管道监视，父服务退出会触发收束；回收前保留进程组首进程身份，避免重新使用已回收的 PID。正常退出也清理遗留子进程。
 
+Windows guard 使用 `sys.base_prefix/python.exe`，以 `-I -S -u` 启动只依赖标准库的监督器。不能使用虚拟环境的 python.exe 重定向启动器：它可能在加入 Job 前创建实际解释器，既有子进程不会因之后关联父启动器而自动进入 Job。缺少基础解释器时直接失败，不回退到可能绕过进程归属的启动器。用户实际命令仍使用原来选择的工具和环境。该竞态已用延迟 Job 关联、取消后禁止继续写文件的真实 Windows 测试复现并验证修复；依据为 [Python 3.12 venv](https://docs.python.org/3.12/library/venv.html) 与 [Job 进程关联规则](https://learn.microsoft.com/windows/win32/procthread/nested-jobs#creating-a-nested-job-hierarchy)。
+
 子命令默认仅继承操作系统、目录、语言及工具查找所需环境变量，不整份复制服务的 Provider 凭据环境。Windows 辅助进程不创建可见控制台窗口。重启时遗留 starting/running/stopping 记录变为 recovery_required，Operation 按未知效果核对，不根据旧 PID 发出终止命令或盲目重跑。
 
 用户 config.yaml 可设置以下服务级参数，重启后生效：

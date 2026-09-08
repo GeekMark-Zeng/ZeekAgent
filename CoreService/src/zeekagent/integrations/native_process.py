@@ -61,6 +61,17 @@ def process_environment() -> dict[str, str]:
     return result
 
 
+def guard_interpreter() -> str:
+    if sys.platform != "win32":
+        return sys.executable
+    # A venv redirector may spawn its interpreter before the redirector joins our job.
+    # The isolated standard-library guard must itself be the process assigned to the job.
+    executable = Path(sys.base_prefix) / "python.exe"
+    if not executable.is_file():
+        raise OSError("The base Python interpreter required by the native guard is unavailable.")
+    return str(executable)
+
+
 class NativeProcess:
     def __init__(self, argv: list[str], cwd: Path, env: dict[str, str]) -> None:
         if not argv or any("\x00" in value for value in [*argv, str(cwd), *env, *env.values()]):
@@ -82,7 +93,7 @@ class NativeProcess:
         try:
             self.process = subprocess.Popen(
                 [
-                    sys.executable,
+                    guard_interpreter(),
                     "-I",
                     "-S",
                     "-u",

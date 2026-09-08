@@ -106,6 +106,53 @@ async def test_termination_kills_descendants_before_they_write(tmp_path, cause):
     assert not marker.exists()
 
 
+@pytest.mark.skipif(
+    sys.platform != "win32",
+    reason="Windows virtual environment launchers can spawn before job assignment.",
+)
+async def test_delayed_job_assignment_does_not_leave_a_launcher_child_unowned(
+    tmp_path, monkeypatch
+):
+    import time
+
+    import zeekagent.integrations.native_process as native
+
+    original = native.WindowsJob
+
+    def delayed_assignment(pid):
+        time.sleep(0.4)
+        return original(pid)
+
+    monkeypatch.setattr(native, "WindowsJob", delayed_assignment)
+    marker = tmp_path / "escaped.txt"
+    ready, stop = asyncio.Event(), asyncio.Event()
+
+    async def sink(stream, data):
+        if stream == "stdout" and b"ready" in data:
+            ready.set()
+
+    task = asyncio.create_task(
+        NativeExecutor().run(
+            [
+                sys.executable,
+                "-c",
+                "import pathlib,time; print('ready',flush=True); "
+                f"time.sleep(1.5); pathlib.Path({str(marker)!r}).write_text('escaped')",
+            ],
+            tmp_path,
+            sink,
+            timeout_seconds=5,
+            max_output_bytes=4096,
+            stop=stop,
+        )
+    )
+    await asyncio.wait_for(ready.wait(), 5)
+    stop.set()
+    result = await asyncio.wait_for(task, 5)
+    assert result.reason == "cancelled"
+    assert not marker.exists(), "The command ran after its owning job was terminated."
+
+
 async def test_output_limit_returns_bounded_prefix_and_stops_writer(tmp_path):
     collected = bytearray()
 
