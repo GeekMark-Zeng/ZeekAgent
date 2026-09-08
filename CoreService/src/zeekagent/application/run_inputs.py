@@ -201,12 +201,13 @@ class RunInputService:
         reason: str,
         *,
         request_key: str | None = None,
+        recovery: bool = False,
     ) -> str:
         Draft202012Validator.check_schema(input_schema)
         async with self.database.transaction() as transaction:
             run = run_record(await run_row(transaction.connection, run_id))
             check_identity(run, generation=generation)
-            if run.status != "running":
+            if run.status != ("recovery_required" if recovery else "running"):
                 raise ServiceError(
                     ErrorCode.DEPENDENCY_CONFLICT,
                     "Only an executing run may ask a new question.",

@@ -69,3 +69,5 @@ API/后台自动执行、MCP/Job 审批、迁移/备份与任务调度 32 项通
 验证：MCP/询问/审批/Skill 联合 56 项通过；MCP 跨轮/上下文/Agent 联合 44 项通过；表单本地引用先复现失败再修复。ruff、Windows/Linux/macOS 的 mypy（329 源码文件）、1500 行限制及离线 wheel/sdist 构建通过。本批使用受影响集合，没有重复完整套件。真实外部账户、SSE 长连接、OAuth、隔离 stdio、懒连接/目录通知和硬崩溃跨模块验收继续实施。
 
 官方核验：[MCP 工具转换](https://reference.langchain.com/python/langchain/mcp/tools/as_langchain_tool)、[原生 elicitation](https://docs.langchain.com/oss/python/langchain/mcp/tools#elicitation)。
+
+检查点恢复补充：若原生中断已持久化但业务问题尚未写入，启动恢复会在检查点身份及未知效果检查后，重建同一稳定问题并恢复 waiting_input；不会重新请求远端。原生 MCP/执行恢复的 18 项组合测试通过。

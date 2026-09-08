@@ -771,3 +771,9 @@
 - `mcp-agent-integration.log` 56 项通过；`mcp-context-integration.log` 44 项通过。表单本地引用先在 `mcp-form-repro.log` 复现 1 失败/7 通过，再修复 Schema 根作用域。
 - ruff、三平台 mypy（329 源码文件）、源码行数检查及 `mcp-agent-build.log` wheel/sdist 构建通过；运行时仍 108 操作/81 路径。按影响范围运行测试，未重复完整套件。懒连接、OAuth、隔离/SSE、目录实时通知及完整重启验收仍继续实施。
 - 后续 `mcp-effect-failures.log` 两项通过：模拟远端已执行但响应丢失时，仅记录一次请求并进入未知结果核对；Plan 不暴露缺少只读声明的工具。
+
+### I25d：MCP 检查点与问题落库之间的恢复间隙
+
+- 先模拟原生 MCP 检查点完成后、RunQuestion 写入前工作线程中断，复现 Run 一直停留 recovery_required。恢复流程现在识别原生 MCP 中断，按同一稳定 ID/Schema 重建问题并回到 waiting_input。
+- 普通请求仍仅允许运行中提问；经检查点身份验证的启动恢复使用独立内部标志。存在未知效果时不补建可继续执行的等待状态，格式不兼容的单个运行也不阻止其他运行恢复。
+- `mcp-question-gap-fix.log`：MCP 主调用/三种回答/跨轮/响应丢失/Plan 与执行恢复共 18 项通过。ruff/mypy 通过；只运行受影响集合，未运行完整套件。

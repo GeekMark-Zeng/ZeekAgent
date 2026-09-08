@@ -8,7 +8,11 @@ from sqlalchemy import select, update
 
 from zeekagent.application.execution import ExecutionJournal
 from zeekagent.application.history import HistoryService
+from zeekagent.application.mcp_elicitation import publish_questions
+from zeekagent.application.mcp_elicitation import question_id as mcp_question_id
+from zeekagent.application.run_inputs import RunInputService
 from zeekagent.application.runs import RunService
+from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.runs import CheckpointRef
 from zeekagent.persistence import conversation_tables, execution_tables, run_tables
@@ -173,6 +177,32 @@ class ExecutionRecovery:
                 ),
                 step,
             )
+            async with self.database.engine.connect() as connection:
+                unknown_effect = await connection.scalar(
+                    select(operations.c.id)
+                    .where(
+                        operations.c.run_id == current.id,
+                        operations.c.status.in_(["running", "unknown"]),
+                    )
+                    .limit(1)
+                )
+            if unknown_effect is not None:
+                continue
+            try:
+                await publish_questions(
+                    RunInputService(self.database),
+                    current,
+                    (
+                        item
+                        for _, channel, payload in saved.pending_writes or []
+                        if channel == "__interrupt__"
+                        for item in payload
+                        if isinstance(item, Interrupt)
+                    ),
+                    recovery=True,
+                )
+            except (ServiceError, ValueError, TypeError, KeyError, RecursionError):
+                continue
             async with self.database.transaction() as transaction:
                 unknown = await transaction.connection.scalar(
                     select(operations.c.id)
@@ -194,10 +224,16 @@ class ExecutionRecovery:
                             valid = False
                             continue
                         kind = item.value.get("kind")
-                        if kind == "question":
+                        is_mcp = item.value.get("type") == "mcp_elicitation"
+                        if kind == "question" or is_mcp:
                             exists = await transaction.connection.scalar(
                                 select(run_tables.run_questions.c.id).where(
-                                    run_tables.run_questions.c.id == item.value.get("question_id"),
+                                    run_tables.run_questions.c.id
+                                    == (
+                                        mcp_question_id(current.id, current.generation, item.id)
+                                        if is_mcp
+                                        else item.value.get("question_id")
+                                    ),
                                     run_tables.run_questions.c.run_id == current.id,
                                     run_tables.run_questions.c.generation == current.generation,
                                 )

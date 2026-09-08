@@ -1,15 +1,44 @@
 """Project native MCP interrupts into durable questions and validate their JSON answers."""
 
 import json
-from typing import Any, cast
+from collections.abc import Iterable
+from typing import TYPE_CHECKING, Any, cast
 
 from jsonschema import Draft202012Validator
+from langgraph.types import Interrupt
 from pydantic import JsonValue
 from referencing import Registry
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.resources import UserInput
+from zeekagent.domain.runs import Run
 from zeekagent.domain.serialization import canonical_json, content_digest
+
+if TYPE_CHECKING:
+    from zeekagent.application.run_inputs import RunInputService
+
+
+async def publish_questions(
+    inputs: "RunInputService",
+    run: Run,
+    interrupts: Iterable[Interrupt],
+    *,
+    recovery: bool = False,
+) -> None:
+    for item in interrupts:
+        if not isinstance(item.value, dict) or item.value.get("type") != "mcp_elicitation":
+            continue
+        await inputs.request_question(
+            run.id,
+            run.generation,
+            "The MCP server requests input. Reply with JSON matching "
+            "x-zeek-mcp-resume-schema; use decline or cancel to refuse.\n"
+            + canonical_json(item.value),
+            input_schema(item.value),
+            "mcp_elicitation",
+            request_key=question_key(item.id),
+            recovery=recovery,
+        )
 
 
 def question_key(interrupt_id: str) -> str:

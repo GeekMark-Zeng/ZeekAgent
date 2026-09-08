@@ -18,12 +18,7 @@ from zeekagent.application.artifacts import ArtifactService
 from zeekagent.application.credentials import CredentialService
 from zeekagent.application.execution import ExecutionJournal
 from zeekagent.application.mcp_connections import McpConnectionService
-from zeekagent.application.mcp_elicitation import (
-    input_schema as mcp_input_schema,
-)
-from zeekagent.application.mcp_elicitation import (
-    question_key as mcp_question_key,
-)
+from zeekagent.application.mcp_elicitation import publish_questions
 from zeekagent.application.memories import MemoryService
 from zeekagent.application.processes import ProcessService
 from zeekagent.application.run_continuations import RunContinuationService
@@ -35,7 +30,7 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.models import Diagnostic, Limits
 from zeekagent.domain.pipeline import PipelineSettings
 from zeekagent.domain.runs import CheckpointRef, PhaseSummary, Run, RunConfiguration
-from zeekagent.domain.serialization import canonical_json, new_id
+from zeekagent.domain.serialization import new_id
 from zeekagent.integrations.models import (
     ModelFactory,
     model_retry_middleware,
@@ -468,21 +463,7 @@ class RunDriver:
                         and checkpoint is not None
                         and checkpoint.interrupts
                     ):
-                        for item in checkpoint.interrupts:
-                            if (
-                                isinstance(item.value, dict)
-                                and item.value.get("type") == "mcp_elicitation"
-                            ):
-                                await self.inputs.request_question(
-                                    run.id,
-                                    run.generation,
-                                    "The MCP server requests input. Reply with JSON matching "
-                                    "x-zeek-mcp-resume-schema; use decline or cancel to refuse.\n"
-                                    + canonical_json(item.value),
-                                    mcp_input_schema(item.value),
-                                    "mcp_elicitation",
-                                    request_key=mcp_question_key(item.id),
-                                )
+                        await publish_questions(self.inputs, run, checkpoint.interrupts)
                         waiting = (
                             "waiting_approval"
                             if any(

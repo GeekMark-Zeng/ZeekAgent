@@ -14,6 +14,8 @@ from tests.api.test_mcp_connections import connections_api as connections_api
 from tests.api.test_run_execution import create_turn, wait_status
 from tests.integrations.test_models import binding, chat_stream
 from tests.runtime.test_file_tools import tool_stream
+from zeekagent.application.execution_recovery import ExecutionRecovery
+from zeekagent.application.run_inputs import RunInputService
 
 
 class ModelTransport(httpx2.AsyncBaseTransport):
@@ -226,6 +228,38 @@ async def test_plan_does_not_expose_mcp_tool_without_readonly_annotation(mcp_age
         item["function"]["name"] != tool["id"]
         for item in app.state.mcp_test_transport.requests[-1].get("tools", [])
     )
+
+
+@pytest.mark.parametrize(
+    "connections_api", [{"model_transport": ModelTransport(), "elicitation": True}], indirect=True
+)
+async def test_recovery_recreates_question_if_worker_stops_after_native_checkpoint(
+    mcp_agent, monkeypatch
+):
+    fixture, _ = mcp_agent
+    app, client, _, session, _, _ = fixture
+    original = RunInputService.request_question
+
+    async def interrupted(*args, **kwargs):
+        raise OSError("Worker stopped before the business question was published.")
+
+    monkeypatch.setattr(RunInputService, "request_question", interrupted)
+    accepted = (await create_turn(client, session["id"], "question-gap")).json()
+    run = await wait_status(client, accepted["run_id"], {"waiting_approval", "failed", "succeeded"})
+    assert run["status"] == "waiting_approval", run
+    approval = await app.state.approvals.get(run["pending_approval_ids"][0])
+    assert (await decide(client, approval)).status_code == 200
+    run = await wait_status(client, run["id"], {"recovery_required", "failed", "succeeded"})
+    assert run["status"] == "recovery_required", run
+    assert app.state.mcp_test_calls == ["prompt"]
+    await app.state.dispatcher.stop()
+    monkeypatch.setattr(RunInputService, "request_question", original)
+    await ExecutionRecovery(app.state.runs, app.state.connections.saver).reconcile()
+    recovered = await app.state.runs.get(run["id"])
+    assert recovered.status == "waiting_input"
+    questions = (await client.get(f"/api/v1/runs/{run['id']}/questions")).json()["items"]
+    assert len(questions) == 1 and questions[0]["status"] == "pending"
+    assert app.state.mcp_test_calls == ["prompt"]
 
 
 @pytest.mark.parametrize(
