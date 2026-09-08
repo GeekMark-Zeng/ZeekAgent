@@ -3,7 +3,7 @@
 from typing import Any
 
 from pydantic import JsonValue
-from sqlalchemy import Table, func, select
+from sqlalchemy import Select, Table, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
@@ -12,6 +12,15 @@ from zeekagent.domain.execution import Attempt, Invocation
 from zeekagent.domain.runs import Run
 from zeekagent.persistence import execution_tables as tables
 from zeekagent.persistence.transactions import Transaction
+
+
+def nested_invocation_ids() -> Select[Any]:
+    return select(tables.invocations.c.id).where(
+        or_(
+            tables.invocations.c.parent_id.is_not(None),
+            tables.invocations.c.snapshot_json["kind"].as_string() == "subagent",
+        )
+    )
 
 
 async def snapshot(connection: AsyncConnection, table: Table, resource_id: str) -> Any:

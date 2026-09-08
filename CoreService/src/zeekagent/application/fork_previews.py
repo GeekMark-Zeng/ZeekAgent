@@ -21,6 +21,7 @@ from zeekagent.persistence.conversation_tables import (
     session_messages,
     sessions,
 )
+from zeekagent.persistence.execution_repository import nested_invocation_ids
 from zeekagent.persistence.execution_tables import invocations
 from zeekagent.persistence.fork_anchors import save_anchor
 from zeekagent.persistence.fork_tables import fork_anchors, fork_previews
@@ -121,8 +122,7 @@ class ForkPreviewService:
             nested = set(
                 (
                     await connection.scalars(
-                        select(invocations.c.id).where(
-                            invocations.c.snapshot_json["kind"].as_string() != "main_agent",
+                        nested_invocation_ids().where(
                             invocations.c.id.in_(
                                 [
                                     message.invocation_id

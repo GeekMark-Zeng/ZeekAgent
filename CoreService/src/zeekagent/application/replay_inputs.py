@@ -16,6 +16,7 @@ from zeekagent.domain.runs import Run, RunConfiguration, RunInput
 from zeekagent.domain.serialization import canonical_json
 from zeekagent.persistence import conversation_tables as history
 from zeekagent.persistence import execution_tables
+from zeekagent.persistence.execution_repository import nested_invocation_ids
 from zeekagent.persistence.run_tables import run_inputs
 from zeekagent.persistence.transactions import Database
 from zeekagent.runtime.context import ContextAssembler
@@ -37,9 +38,7 @@ async def freeze_replay_input(
         future = select(history.turns.c.id).where(
             history.turns.c.session_id == run.session_id, history.turns.c.ordinal > ordinal
         )
-        nested = select(execution_tables.invocations.c.id).where(
-            execution_tables.invocations.c.snapshot_json["kind"].as_string() != "main_agent"
-        )
+        nested = nested_invocation_ids()
         associations = list(
             (
                 await connection.execute(

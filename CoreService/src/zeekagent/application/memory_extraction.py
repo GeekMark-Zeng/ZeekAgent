@@ -15,7 +15,7 @@ from zeekagent.domain.resources import Message, Page
 from zeekagent.domain.runs import Run, RunConfiguration, Usage
 from zeekagent.domain.serialization import canonical_json, content_digest
 from zeekagent.persistence.conversation_tables import session_messages, sessions
-from zeekagent.persistence.execution_tables import invocations
+from zeekagent.persistence.execution_repository import nested_invocation_ids
 from zeekagent.persistence.history_queries import message_view
 from zeekagent.persistence.job_tables import jobs
 from zeekagent.persistence.operation_tables import retention_pins
@@ -65,13 +65,7 @@ class MemoryExtractionService:
             for item in prior
             for source in item.get("sources", [])
         }
-        child_ids = set(
-            await transaction.connection.scalars(
-                select(invocations.c.id).where(
-                    invocations.c.snapshot_json["kind"].as_string() != "main_agent"
-                )
-            )
-        )
+        child_ids = set(await transaction.connection.scalars(nested_invocation_ids()))
         records = [
             Message.model_validate(item)
             for item in await transaction.connection.scalars(

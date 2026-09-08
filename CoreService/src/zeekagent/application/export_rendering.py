@@ -21,7 +21,7 @@ class RenderedDocument:
 def selected_messages(document: ExportDocument, options: ExportOptions) -> list[Message]:
     if options.include_subagent_details:
         return document.messages
-    main_ids = {item.id for item in document.invocations if item.kind == "main_agent"}
+    main_ids = {item.id for item in document.invocations if not item.is_nested}
     return [
         message
         for message in document.messages
@@ -63,7 +63,7 @@ def render_document(
             "summary": invocation.summary,
         }
         for invocation in document.invocations
-        if invocation.kind != "main_agent"
+        if invocation.is_nested
     ]
     if options.format == "json":
         result: dict[str, JsonValue] = {

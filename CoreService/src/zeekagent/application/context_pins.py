@@ -15,7 +15,7 @@ from zeekagent.domain.resources import Message
 from zeekagent.domain.serialization import content_digest
 from zeekagent.persistence import conversation_tables as history
 from zeekagent.persistence.context_pin_tables import context_pin_sets
-from zeekagent.persistence.execution_tables import invocations
+from zeekagent.persistence.execution_repository import nested_invocation_ids
 from zeekagent.persistence.history_queries import message_view
 from zeekagent.persistence.operation_tables import retention_pins
 from zeekagent.persistence.transactions import Database, MutationResult, Transaction
@@ -51,9 +51,7 @@ class ContextPinService:
             )
             if requested is None and existing is not None:
                 return ContextPins.model_validate({**existing, "version": version})
-            nested = select(invocations.c.id).where(
-                invocations.c.snapshot_json["kind"].as_string() != "main_agent"
-            )
+            nested = nested_invocation_ids()
             rows = list(
                 await connection.scalars(
                     message_view(session_id).where(

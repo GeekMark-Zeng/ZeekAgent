@@ -26,6 +26,10 @@ class Invocation(Resource):
         default_factory=list
     )
 
+    @property
+    def is_nested(self) -> bool:
+        return self.parent_id is not None or self.kind == "subagent"
+
 
 class Attempt(Resource):
     run_id: NonemptyString

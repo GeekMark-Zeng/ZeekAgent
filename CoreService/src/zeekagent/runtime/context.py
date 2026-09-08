@@ -16,8 +16,8 @@ from zeekagent.domain.runs import RunConfiguration
 from zeekagent.domain.serialization import canonical_json
 from zeekagent.integrations.image_content import image_media_type
 from zeekagent.persistence import conversation_tables as history
-from zeekagent.persistence import execution_tables as execution
 from zeekagent.persistence import run_tables
+from zeekagent.persistence.execution_repository import nested_invocation_ids
 from zeekagent.persistence.history_queries import message_view
 from zeekagent.persistence.run_repository import run_record, run_row
 from zeekagent.persistence.transactions import Database
@@ -72,9 +72,7 @@ class ContextAssembler:
             future_turns = select(history.turns.c.id).where(
                 history.turns.c.session_id == run.session_id, history.turns.c.ordinal > ordinal
             )
-            nested_invocations = select(execution.invocations.c.id).where(
-                execution.invocations.c.snapshot_json["kind"].as_string() != "main_agent"
-            )
+            nested_invocations = nested_invocation_ids()
             query = message_view(run.session_id).where(
                 history.session_messages.c.context_epoch == config.context_epoch,
                 or_(

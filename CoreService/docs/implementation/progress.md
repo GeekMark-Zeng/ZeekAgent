@@ -906,3 +906,9 @@
 - 同一 Turn 保留历史并创建新 Run/线程，retry_of_run_id 关联来源；模式与模型可覆盖，原始 checkpoint 不复制。工作流重试复用固定版本绑定，生成新的流程状态与审批问题。
 - 接受前及事务内检查来源归属、终止状态、会话空闲和未知效果；复用统一配置准备、入队与幂等事务。记录用户明确发起的重试动作，保留旧结果作为上下文证据。
 - `run-retries-regression.log` 25 项通过，来源资格预检调整后 `run-retry-admission.log` 补充验证。未运行完整套件，继续未完成工作。
+
+### I24e：根工作流的主对话可见性
+
+- 先复现 workflow 根结果被当作子 Agent 消息过滤，导致后续模型输入遗漏。现在依据 parent_id 与 subagent 类型识别嵌套执行；根 workflow 保留为主对话，真正的子执行继续隔离。
+- 同步上下文、固定消息、导出、分叉、重放和记忆提取的来源筛选。默认导出不再遗漏根结果，也不把根工作流放进子 Agent 摘要。
+- `workflow-root-context-fix.log` 1 项 HTTP 链路通过；`workflow-root-visibility-regression.log` 29 项导出/固定/记忆/分叉/重放回归通过。ruff/mypy 通过，未运行完整套件。
