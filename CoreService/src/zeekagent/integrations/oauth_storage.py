@@ -7,7 +7,7 @@ from datetime import timedelta
 from typing import Any
 
 from mcp.client.auth import TokenStorage
-from mcp.shared.auth import OAuthClientInformationFull, OAuthToken
+from mcp.shared.auth import OAuthClientInformationFull, OAuthMetadata, OAuthToken
 from pydantic import SecretStr
 from sqlalchemy import select
 from sqlalchemy.dialects.sqlite import insert
@@ -22,9 +22,18 @@ from zeekagent.persistence.oauth_tables import oauth_credentials
 
 
 class NativeOAuthStorage(TokenStorage):
-    def __init__(self, credentials: CredentialService, server: McpServer, lock: asyncio.Lock):
+    def __init__(
+        self,
+        credentials: CredentialService,
+        server: McpServer,
+        lock: asyncio.Lock,
+        *,
+        fresh_key: str | None = None,
+    ):
         self.credentials, self.server, self.lock = credentials, server, lock
         self.database = credentials.database
+        self.fresh_key = fresh_key
+        self.pending_metadata: OAuthMetadata | None = None
         self.digest = content_digest(server.connection.model_dump(mode="json"))
         self.id = "oauth_credentials_" + content_digest([server.id, self.digest])[7:]
         self.workspace_id = server.source.scope_id
@@ -68,7 +77,7 @@ class NativeOAuthStorage(TokenStorage):
         async with self.lock:
             await self.initialize()
             reference = await self.reference(role)
-            if reference is not None:
+            if reference is not None and self.fresh_key is None:
                 current = await self.credentials.get(reference)
                 await self.credentials.replace_secret(
                     reference,
@@ -86,7 +95,15 @@ class NativeOAuthStorage(TokenStorage):
                     label=f"MCP {self.server.name}: OAuth {role}",
                     secret=value,
                 ),
-                f"{self.id}:{role}:initial:{content_digest(secret_value(value))}",
+                "oauth:"
+                + content_digest(
+                    [
+                        self.id,
+                        role,
+                        self.fresh_key or "initial",
+                        content_digest(secret_value(value)),
+                    ]
+                )[7:],
             )
             async with self.database.transaction() as transaction:
                 row = (
@@ -98,7 +115,7 @@ class NativeOAuthStorage(TokenStorage):
                     .mappings()
                     .one()
                 )
-                if row[role + "_credential_id"] is not None:
+                if row[role + "_credential_id"] is not None and self.fresh_key is None:
                     raise ServiceError(
                         ErrorCode.VERSION_CONFLICT, "The OAuth credential binding changed.", 412
                     )
@@ -106,17 +123,30 @@ class NativeOAuthStorage(TokenStorage):
                     oauth_credentials,
                     self.id,
                     row["version"],
-                    {role + "_credential_id": result.body["id"]},
+                    {
+                        role + "_credential_id": result.body["id"],
+                        **(
+                            {"metadata_json": self.pending_metadata.model_dump(mode="json")}
+                            if role == "token" and self.pending_metadata is not None
+                            else {}
+                        ),
+                    },
                 )
 
     async def get_tokens(self) -> OAuthToken | None:
+        if self.fresh_key is not None:
+            return None
         value = await self._get("token")
+        if value is None and self.server.connection.transport != "stdio":
+            auth = self.server.connection.auth
+            if auth.type == "oauth2" and auth.credential_ref is not None:
+                value = await self.credentials.resolve(
+                    auth.credential_ref, kind="mcp_oauth", workspace_id=self.workspace_id
+                )
         if value is None:
             return None
-        if not isinstance(value, dict):
-            raise ServiceError(
-                ErrorCode.CREDENTIAL_UNAVAILABLE, "The saved OAuth token format is invalid.", 503
-            )
+        if isinstance(value, str):
+            return OAuthToken(access_token=value)
         saved = OAuthTokenValue.model_validate(value)
         remaining = (
             math.floor((saved.expires_at - utc_now()).total_seconds()) if saved.expires_at else None
@@ -142,6 +172,13 @@ class NativeOAuthStorage(TokenStorage):
         )
 
     async def get_client_info(self) -> OAuthClientInformationFull | None:
+        reference = await self.reference("client")
+        if (
+            self.fresh_key is not None
+            and reference
+            and (await self.credentials.get(reference)).status == "revoked"
+        ):
+            return None
         value = await self._get("client")
         if value is None:
             return None
@@ -173,3 +210,19 @@ class NativeOAuthStorage(TokenStorage):
                 )
             ),
         )
+
+    async def get_metadata(self) -> OAuthMetadata | None:
+        async with self.database.engine.connect() as connection:
+            value = await connection.scalar(
+                select(oauth_credentials.c.metadata_json).where(oauth_credentials.c.id == self.id)
+            )
+        return OAuthMetadata.model_validate(value) if value else None
+
+    async def set_metadata(self, metadata: OAuthMetadata) -> None:
+        await self.initialize()
+        async with self.database.transaction() as transaction:
+            await transaction.connection.execute(
+                oauth_credentials.update()
+                .where(oauth_credentials.c.id == self.id)
+                .values(metadata_json=metadata.model_dump(mode="json"))
+            )

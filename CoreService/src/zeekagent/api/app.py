@@ -15,6 +15,7 @@ from zeekagent import __version__
 from zeekagent.api.agents import router as agents_router
 from zeekagent.api.approvals import router as approvals_router
 from zeekagent.api.artifacts import router as artifacts_router
+from zeekagent.api.authorizations import router as authorizations_router
 from zeekagent.api.changesets import router as changesets_router
 from zeekagent.api.contexts import router as contexts_router
 from zeekagent.api.conversations import router as conversations_router
@@ -42,6 +43,7 @@ from zeekagent.api.working_copies import router as working_copies_router
 from zeekagent.application.agents import AgentService
 from zeekagent.application.approvals import ApprovalService
 from zeekagent.application.artifacts import ArtifactService
+from zeekagent.application.authorizations import AuthorizationService
 from zeekagent.application.change_apply import ChangeApplyService
 from zeekagent.application.changesets import ChangeSetService
 from zeekagent.application.container_runtime import ContainerRuntime
@@ -97,6 +99,7 @@ def create_app(
     gist_transport: httpx.AsyncBaseTransport | None = None,
     web_transport: httpx.AsyncBaseTransport | None = None,
     mcp_transport: httpx2.AsyncBaseTransport | None = None,
+    oauth_transport: httpx2.AsyncBaseTransport | None = None,
 ) -> FastAPI:
     settings = settings or AppSettings.from_environment()
     connections = Connections(settings)
@@ -218,7 +221,18 @@ def create_app(
                 mcp_transport,
             )
             await app.state.mcp_connections.recover()
-            app.state.mcp_servers.on_change = app.state.mcp_connections.source_changed
+            app.state.authorizations = AuthorizationService(
+                app.state.mcp_servers, app.state.credentials, oauth_transport
+            )
+            await app.state.authorizations.recover()
+            app.state.mcp_connections.oauth_factory = app.state.authorizations.client_auth
+            app.state.mcp_servers.decorate = app.state.authorizations.server_status
+
+            async def mcp_source_changed(server_id: str) -> None:
+                await app.state.authorizations.source_changed(server_id)
+                await app.state.mcp_connections.source_changed(server_id)
+
+            app.state.mcp_servers.on_change = mcp_source_changed
 
             async def queue_approval(transaction: Transaction, approval: Approval) -> bool:
                 if approval.job_id is not None:
@@ -327,7 +341,11 @@ def create_app(
                 finally:
                     try:
                         if hasattr(app.state, "mcp_connections"):
-                            await app.state.mcp_connections.shutdown()
+                            try:
+                                if hasattr(app.state, "authorizations"):
+                                    await app.state.authorizations.shutdown()
+                            finally:
+                                await app.state.mcp_connections.shutdown()
                     finally:
                         try:
                             if maintenance is not None:
@@ -375,6 +393,7 @@ def create_app(
     app.include_router(skills_router)
     app.include_router(mcp_servers_router)
     app.include_router(mcp_connections_router)
+    app.include_router(authorizations_router)
 
     @app.exception_handler(ServiceError)
     async def service_error(request: Request, exc: ServiceError) -> JSONResponse:

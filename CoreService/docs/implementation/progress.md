@@ -783,3 +783,11 @@
 - 迁移 0026、MCP SDK TokenStorage、精确服务器配置绑定；客户端注册密钥与 token 均存加密 Credential，原始绑定表不保存密钥。增加版本化密文替换，环境引用不可写，撤销与替换竞争后保持撤销。
 - 到期时间保存为绝对时间。`oauth-storage.log` 首次 17 通过、1 失败，复现原生 Provider 初始化未将已存到期时间恢复进运行 context；补充公开 context 到期适配后，`oauth-expiry-fix.log` 5 项通过，`oauth-rotation.log` 4 项通过。
 - 这是 OAuth 存储与 SDK 接入底座；授权 API、回调、运行时共享刷新与生命周期仍继续实施。本批按影响范围验证，没有运行完整套件。
+
+### I19h：OAuth API、原生协议握手与实际连接刷新
+
+- 三个授权/回调 API、稳定回调别名及独立 state、DCR/PKCE/issuer 原生校验、配置化有效期和并发上限、既有 Client/传输目标检查接入；动态服务器状态、停服恢复、禁用/删除依赖和仅重命名保留事务。
+- 令牌用于实际 FastMCP 协议连接；强制到期只刷新一次，保留省略的 refresh token/scope，撤销后零新增外发请求。显式环境令牌无需钥匙环；互动授权在外发前检查加密设施。显式端点支持无元数据的预注册客户端，并拒绝 URL 中的秘密及安全参数覆盖。
+- 先复现长内部幂等键导致注册失败、仅重命名取消授权、删除遗漏待授权依赖，再修复并验证。`oauth-integration.log` 32 项通过；`oauth-final-runtime.log` 32 项通过；改为原生 MCP 握手触发授权后的 `oauth-native-handshake.log` 15 项通过；`oauth-storage-edges.log` 7 项、`oauth-body-limits.log` 2 项通过。
+- 直接锁定 MCP SDK 2.1.1，uv.lock/requirements.lock.txt 同步。OpenAPI rc.25 补充 callback_url、iss 和 MCP 事件资源引用；设计仍 146 操作/109 路径/293 模型，运行时 111 操作/84 路径。本批只运行受影响集合，未运行完整套件；其余交付与真实外部账户验收继续实施。
+- 最终静态检查：ruff、Windows/Linux/macOS 的 mypy（339 源码文件）通过；OAuth 原生握手改动后的 wheel/sdist、OpenAPI YAML/JSON 与全部 Schema 均复核。未运行完整套件。

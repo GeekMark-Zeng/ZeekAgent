@@ -738,6 +738,7 @@
               authorization_url: null
               expires_at: '2026-09-06T00:00:00Z'
               credential_ref: null
+              callback_url: http://127.0.0.1:8765/api/v1/authorizations/oauth_callback_example/callback
               diagnostics: []
       '400':
         $ref: ../openapi.yaml#/components/responses/Error400
@@ -807,6 +808,7 @@
               authorization_url: null
               expires_at: '2026-09-06T00:00:00Z'
               credential_ref: null
+              callback_url: http://127.0.0.1:8765/api/v1/authorizations/oauth_callback_example/callback
               diagnostics: []
       '400':
         $ref: ../openapi.yaml#/components/responses/Error400
@@ -843,7 +845,9 @@
     summary: Complete a validated outbound OAuth callback
     description: Protocol callback exception to read-only GET semantics. Requires the exact single-use state and
       matching pending transaction; exactly one of code or error is required. Exchanges tokens server-side, never
-      returns them or follows an arbitrary redirect. It is not a general client authentication endpoint.
+      returns them or follows an arbitrary redirect. Accepts the transaction id or the stable callback alias
+      supplied in Authorization.callback_url; state selects exactly one transaction. Optional iss is validated
+      by the native OAuth library. It is not a general client authentication endpoint.
     responses:
       '200':
         description: Successful response.
@@ -881,7 +885,7 @@
     - name: authorization_id
       in: path
       required: true
-      description: Opaque authorization id.
+      description: Opaque transaction id or the server callback alias returned in callback_url.
       schema:
         $ref: ../openapi.yaml#/components/schemas/Id
       example: authorization_01
@@ -891,23 +895,35 @@
       schema:
         type: string
         minLength: 1
-      description: Filter by state.
+        maxLength: 2048
+      description: Exact single-use OAuth state.
     - name: code
       in: query
       required: false
       schema:
         type: string
         minLength: 1
-      description: Filter by code.
+        maxLength: 8192
+      description: Authorization code; mutually exclusive with error.
     - name: error
       in: query
       required: false
       schema:
         type: string
-      description: Filter by error.
+        minLength: 1
+        maxLength: 1024
+      description: Provider error code; mutually exclusive with code.
     - name: error_description
       in: query
       required: false
       schema:
         type: string
-      description: Filter by error description.
+        maxLength: 4096
+      description: Provider explanation; never reflected into a redirect or response content.
+    - name: iss
+      in: query
+      required: false
+      schema:
+        type: string
+        maxLength: 4096
+      description: RFC 9207 issuer returned by the provider; checked against native discovery metadata.

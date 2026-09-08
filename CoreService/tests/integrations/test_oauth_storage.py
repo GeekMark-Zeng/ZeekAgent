@@ -11,6 +11,8 @@ from tests.persistence.test_credentials import database as database
 from tests.persistence.test_credentials import service as service
 from zeekagent.application.mcp_servers import McpServerService
 from zeekagent.config import AppSettings
+from zeekagent.domain.configuration import WriteScope
+from zeekagent.domain.credentials import EnvironmentCredentialCreate
 from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.mcp import McpServer, McpServerCreate
 from zeekagent.integrations.oauth_provider import native_oauth_provider
@@ -133,3 +135,40 @@ async def test_keyring_outage_does_not_fall_back_to_memory_or_plaintext(storage)
     with pytest.raises(ServiceError):
         await storage.set_tokens(OAuthToken(access_token="must-not-store"))
     assert await storage.reference("token") is None
+
+
+async def test_explicit_environment_token_can_authenticate_without_a_keyring(storage, monkeypatch):
+    monkeypatch.setenv("ZEEK_OAUTH_ENV", "environment-token")
+    credential = await storage.credentials.create(
+        EnvironmentCredentialCreate(
+            source="env",
+            kind="mcp_oauth",
+            write_scope=WriteScope(scope="user"),
+            env_var="ZEEK_OAUTH_ENV",
+        ),
+        "environment-oauth",
+    )
+    server = storage.server.model_copy(
+        update={
+            "connection": storage.server.connection.model_copy(
+                update={
+                    "auth": storage.server.connection.auth.model_copy(
+                        update={"credential_ref": credential.body["id"]}
+                    )
+                }
+            )
+        }
+    )
+    storage.credentials.vault.accessible = False
+    current = NativeOAuthStorage(storage.credentials, server, storage.lock)
+    native = await native_oauth_provider(
+        server.connection.url,
+        OAuthClientMetadata(redirect_uris=["http://127.0.0.1/callback"]),
+        current,
+    )
+    flow = native.async_auth_flow(httpx2.Request("GET", server.connection.url))
+    try:
+        request = await anext(flow)
+        assert request.headers["authorization"] == "Bearer environment-token"
+    finally:
+        await flow.aclose()

@@ -24,6 +24,7 @@ from zeekagent.domain.models import Diagnostic, StrictModel
 from zeekagent.domain.serialization import new_id, sha256_hex, utc_now
 from zeekagent.persistence.job_tables import jobs
 from zeekagent.persistence.mcp_tables import mcp_connections
+from zeekagent.persistence.oauth_tables import authorizations
 from zeekagent.persistence.pagination import Paginator
 from zeekagent.persistence.resource_tables import resource_catalog
 from zeekagent.persistence.tables import idempotency
@@ -57,6 +58,7 @@ class McpServerService:
         self.lock = asyncio.Lock()
         self.diagnostics: list[Diagnostic] = []
         self.on_change: Callable[[str], Awaitable[None]] | None = None
+        self.decorate: Callable[[McpServer], Awaitable[McpServer]] | None = None
 
     async def finalize(
         self, transaction: Transaction, payload: dict[str, JsonValue]
@@ -135,7 +137,8 @@ class McpServerService:
     async def get(self, identifier: str) -> McpServer:
         async with self.lock:
             await self._recover()
-            return await self._get(identifier)
+            value = await self._get(identifier)
+        return await self.decorate(value) if self.decorate else value
 
     async def list(
         self,
@@ -149,7 +152,9 @@ class McpServerService:
             await self._recover()
             values = (
                 [
-                    server.model_dump(mode="json")
+                    (await self.decorate(server) if self.decorate else server).model_dump(
+                        mode="json"
+                    )
                     for server in await self.catalog.available(workspace_id)
                 ]
                 if cursor is None and snapshot_cursor is None
@@ -260,6 +265,14 @@ class McpServerService:
                                 | jobs.c.status.in_(
                                     ["queued", "running", "waiting_approval", "recovery_required"]
                                 ),
+                            )
+                        )
+                    )
+                    references.extend(
+                        await connection.scalars(
+                            select(authorizations.c.id).where(
+                                authorizations.c.server_id == identifier,
+                                authorizations.c.status == "pending",
                             )
                         )
                     )

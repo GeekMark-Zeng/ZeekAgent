@@ -223,7 +223,9 @@ markdown-it-py==4.2.0
 markupsafe==3.0.3
     # via mako
 mcp==2.1.1
-    # via fastmcp-slim
+    # via
+    #   fastmcp-slim
+    #   zeekagent-core
 mcp-types==2.1.1
     # via
     #   fastmcp-slim

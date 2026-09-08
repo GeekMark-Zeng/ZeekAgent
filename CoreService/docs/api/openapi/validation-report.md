@@ -96,3 +96,7 @@ Context 增加可选 `skill_sources`、`instruction_sources`，分别指向实�
 ### rc.24：MCP 持久启动任务
 
 新增 McpConnectionJobResult 与 Job 的 mcp_connection 分支，连接资源补充 job_id。YAML、443 行单文件 JSON 与全部 Schema 验证通过；146 操作、109 路径、293 模型。实际运行时为 108 操作、81 路径，尚未实现的授权/工作流等操作继续以任务清单为准。
+
+### rc.25：OAuth 回调与状态引用
+
+Authorization 增加 callback_url；回调支持稳定别名及可选 RFC 9207 iss，明确参数上限与单次 state。McpStatusEventPayload 补充 authorization_id/tool_id。设计保持 146 操作、109 路径、293 模型；运行时三个授权 API 已接入，达到 111 操作、84 路径。原生 OAuth 协议与本地 MCP 服务的测试不代表外部账户或全部平台已验收。

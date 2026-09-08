@@ -2,6 +2,7 @@
 
 import os
 from collections.abc import AsyncGenerator, Awaitable, Callable
+from contextlib import aclosing
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
@@ -14,6 +15,7 @@ from zeekagent.application.credentials import CredentialService
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.mcp import ENV_REFERENCE, HttpConnectionConfig, McpConnectionConfig
 from zeekagent.integrations.mcp_rounds import ManagedMcpClient
+from zeekagent.integrations.oauth_http import OAuthTransport
 
 Authorize = Callable[[], Awaitable[None]]
 
@@ -50,9 +52,11 @@ class McpRequestAuth(httpx2.Auth):
         credentials: CredentialService,
         workspace_id: str | None,
         authorize: Authorize,
+        oauth: httpx2.Auth | None = None,
     ):
         self.definition, self.credentials = definition, credentials
         self.workspace_id, self.authorize = workspace_id, authorize
+        self.oauth = oauth
 
     async def resolve_headers(self, url: str) -> dict[str, str]:
         await self.authorize()
@@ -101,7 +105,17 @@ class McpRequestAuth(httpx2.Auth):
         self, request: httpx2.Request
     ) -> AsyncGenerator[httpx2.Request, httpx2.Response]:
         request.headers.update(await self.resolve_headers(str(request.url)))
-        yield request
+        if self.oauth is None:
+            yield request
+            return
+        async with aclosing(self.oauth.async_auth_flow(request)) as flow:
+            outgoing = await anext(flow)
+            while True:
+                response = yield outgoing
+                try:
+                    outgoing = await flow.asend(response)
+                except StopAsyncIteration:
+                    return
 
 
 async def native_client(
@@ -112,6 +126,8 @@ async def native_client(
     *,
     transport: httpx2.AsyncBaseTransport | None = None,
     timeout_seconds: float = 120,
+    oauth: httpx2.Auth | None = None,
+    max_response_bytes: int = 16 * 1024 * 1024,
 ) -> Client[Any]:
     if timeout_seconds <= 0:
         raise ValueError("An MCP timeout must be positive.")
@@ -132,13 +148,13 @@ async def native_client(
             log_file=Path(os.devnull),
         )
         return ManagedMcpClient(target, timeout=timeout_seconds)
-    if definition.auth.type == "oauth2":
+    if definition.auth.type == "oauth2" and oauth is None:
         raise ServiceError(
             ErrorCode.CREDENTIAL_UNAVAILABLE,
             "MCP OAuth requires a managed authorization session.",
             503,
         )
-    dynamic_auth = McpRequestAuth(definition, credentials, workspace_id, authorize)
+    dynamic_auth = McpRequestAuth(definition, credentials, workspace_id, authorize, oauth)
     await dynamic_auth.resolve_headers(definition.url)
 
     def factory(
@@ -154,7 +170,9 @@ async def native_client(
             trust_env=False,
             timeout=timeout or httpx2.Timeout(timeout_seconds),
         )
-        if transport is not None:
+        if oauth is not None:
+            options["transport"] = OAuthTransport(transport, max_response_bytes, definition.url)
+        elif transport is not None:
             options["transport"] = transport
         return httpx2.AsyncClient(**options)
 

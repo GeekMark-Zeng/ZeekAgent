@@ -2,8 +2,8 @@
 
 [返回文档总索引](../README.md)
 
-> 更新日期：2026-09-06。状态：D01–D35 技术与产品选择已确认；设计定稿候选待整体确认。  
-> 本文只描述设计，不是安装记录；尚未生成锁文件或运行兼容性验证。产品决定以 [architecture-decisions.md](architecture-decisions.md) 为准。
+> 更新日期：2026-09-09。状态：技术路线已进入实现；发行版本记录在 CoreService 的 pyproject.toml、uv.lock 和 requirements.lock.txt。
+> 本文描述技术路线；实际验证和剩余交付范围见[实施记录](../implementation/progress.md)与[任务清单](../implementation/task-list.md)。产品决定以 [architecture-decisions.md](architecture-decisions.md) 为准。
 
 ## 1. 已确认的框架路线
 
@@ -13,7 +13,7 @@
 | 对话与工作流 | LangGraph StateGraph；内层 LangChain create_agent | D13；运行、子图、工具循环和恢复复用本体 |
 | 事件 | 异步 v3 event stream + Zeek 稳定事件协议 | D12 接受 beta；框架事件与持久 SSE sequence 分离 |
 | 模型 | LangChain 官方适配器 | D23；OpenAI Chat/Responses、Anthropic Messages 为 V1 必选；其他可选 |
-| MCP | langchain.mcp.MCPAdapter，复用底层 FastMCP 及 OAuth | D12；beta 精确锁版；旧 adapters 不进入双重实现 |
+| MCP | langchain.mcp.MCPAdapter、FastMCP；OAuth 复用底层 MCP SDK OAuthClientProvider | D12；beta 精确锁版；应用仅接入存储、请求边界和已有 FastAPI 回调，不另写 OAuth 协议 |
 | 持久状态/记忆 | 官方 AsyncSqliteSaver / AsyncSqliteStore | D06 全局 SQLite；不手工创建框架内部表 |
 | Skill | 本体 AgentMiddleware 和受控读取/兼容激活工具 | D13/D16；目录管理为薄应用层，不引入 Deep Agents |
 | 沙箱 | 本机 Linux 容器；Docker 兼容引擎 | D03/D07/D28；V1 隔离 Shell/stdio MCP；D29 代码节点与其专用构建移 V2 |
@@ -25,7 +25,7 @@ D29 已将 Python/JS 工作流代码节点及专用运行时依赖构建移入 V
 
 ## 2. 已选辅助库
 
-以下组合由 D33–D35 确认，作为 V1 实现基线。精确发行版本和跨平台组合尚未安装验证，不应混同“已选”与“已通过验收”。
+以下组合由 D33–D35 确认，作为 V1 实现基线。锁定依赖已在当前 Windows 环境安装并分项验证；其他操作系统的完整运行验收继续由 I27 承接。
 
 | 层 | 已选组件 | 用途与边界 |
 |---|---|---|
@@ -91,3 +91,5 @@ D33 已确定 `keyring` 保存随机主密钥，SQLite `zeek_credentials` 保存
 设计批准后先完成最小兼容验证：四个平台的依赖可安装性、异步 Saver/Store 同库初始化与恢复、v3 外/内图事件、MCP 两种传输与 OAuth、搜索配置和受限条件求值。仅在候选不满足已确认要求时调整；涉及产品取舍的变化重新提问，纯补丁版本修订记录原因。
 
 技术栈选择已闭合，整组设计定稿候选待用户最终确认；本轮未安装包、未运行原型或测试。
+
+当前 OAuth 授权使用同一 FastMCP/MCP SDK 的原生握手，API 只负责宿主回调和加密存储；显式端点在无发现元数据时作为预注册客户端的回退。实现验证与实际发行边界见 [OAuth 接入记录](../implementation/mcp-connections.md#oauth-授权回调与运行刷新i19h)。

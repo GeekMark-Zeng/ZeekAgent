@@ -713,6 +713,10 @@ McpStatusEventPayload:
   properties:
     server_id:
       $ref: ../openapi.yaml#/components/schemas/Id
+    authorization_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    tool_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
     connection_id:
       anyOf:
       - $ref: ../openapi.yaml#/components/schemas/Id

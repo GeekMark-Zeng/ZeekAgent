@@ -1034,6 +1034,7 @@ AuthorizationCreate:
   properties:
     scopes:
       type: array
+      maxItems: 100
       items:
         type: string
     session_id:
@@ -1079,6 +1080,10 @@ Authorization:
       anyOf:
       - $ref: ../openapi.yaml#/components/schemas/Id
       - type: 'null'
+    callback_url:
+      type: string
+      format: uri
+      description: Stable loopback callback URL for this server; the single-use state identifies the transaction.
     diagnostics:
       type: array
       items:
@@ -1093,6 +1098,7 @@ Authorization:
   - authorization_url
   - expires_at
   - credential_ref
+  - callback_url
   - diagnostics
   additionalProperties: true
 OAuthCallbackResult:

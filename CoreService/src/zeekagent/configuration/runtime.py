@@ -15,6 +15,7 @@ from zeekagent.configuration.model_selection import ModelResolver
 from zeekagent.configuration.skill_catalog import SkillCatalog
 from zeekagent.configuration.tool_permissions import tool_permissions
 from zeekagent.domain.agents import AgentBinding
+from zeekagent.domain.authorizations import OAuthSettings
 from zeekagent.domain.context_compression import ContextSettings
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.exports import ExportSettings
@@ -66,6 +67,9 @@ async def apply_startup_limits(settings: AppSettings) -> None:
         )
         settings.forks = ForkSettings.model_validate(
             overlay(settings.forks, document.settings.get("forks", {}))
+        )
+        settings.oauth = OAuthSettings.model_validate(
+            overlay(settings.oauth, document.settings.get("oauth", {}))
         )
     except ValidationError:
         raise ServiceError(

@@ -1,6 +1,7 @@
 """Admit session-scoped MCP connections and publish only explicitly approved tool catalogs."""
 
 import asyncio
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 import httpx2
@@ -59,6 +60,9 @@ class McpConnectionService:
         self.database, self.settings = jobs.database, servers.settings
         self.paginator = Paginator(self.database)
         self.live: dict[str, McpSession] = {}
+        self.oauth_factory: (
+            Callable[[McpServer, Callable[[], Awaitable[None]]], Awaitable[httpx2.Auth]] | None
+        ) = None
 
     async def get(self, identifier: str) -> McpConnection:
         async with self.database.engine.connect() as connection:
@@ -322,6 +326,12 @@ class McpConnectionService:
                 authorize,
                 transport=self.transport,
                 timeout_seconds=self.settings.limits.tool_timeout_seconds,
+                max_response_bytes=self.settings.max_request_bytes,
+                oauth=await self.oauth_factory(server, authorize)
+                if self.oauth_factory is not None
+                and server.connection.transport != "stdio"
+                and server.connection.auth.type == "oauth2"
+                else None,
             )
             effect = await self.operations.record_start(operation.id, operation.version)
             actor = McpSession(client)

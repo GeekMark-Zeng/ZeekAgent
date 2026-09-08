@@ -2287,6 +2287,7 @@ D43：test_kind=embedding 时禁止 model_ref，使用 Provider 的 embedding_pr
 | `authorization_url` | string (uri) / null | 是 | - |  |
 | `expires_at` | string (date-time) | 是 | - |  |
 | `credential_ref` | [Id](api-models.md#id) / null | 是 | - |  |
+| `callback_url` | string (uri) | 是 | - | 服务器稳定回调地址；每个事务仍由单次 state 唯一识别，不应自行拼接地址。 |
 | `diagnostics` | array<[Diagnostic](api-models.md#diagnostic)> | 是 | - |  |
 
 允许额外字段
@@ -3797,6 +3798,8 @@ Run/Job 所有者互斥：Run 分支要求 session_id/run_id/generation 且 job_
 | 字段 | 类型 | 必填 | 默认值 | 说明 |
 |---|---|---|---|---|
 | `server_id` | [Id](api-models.md#id) | 是 | - |  |
+| `authorization_id` | [Id](api-models.md#id) | 否 | - | OAuth 事务变化时提供，客户端据此重新读取资源。 |
+| `tool_id` | [Id](api-models.md#id) | 否 | - | 工具目录项变化时提供。 |
 | `connection_id` | [Id](api-models.md#id) / null | 否 | - |  |
 | `version` | integer | 是 | - |  minimum=1 |
 | `status` | string | 是 | - |  |

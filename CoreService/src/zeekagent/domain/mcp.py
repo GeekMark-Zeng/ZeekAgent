@@ -2,7 +2,7 @@
 
 import re
 from typing import Annotated, ClassVar, Literal, Self
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 from pydantic import Field, JsonValue, StrictBool, field_validator, model_validator
 
@@ -73,6 +73,14 @@ class OAuthMcpAuth(StrictModel):
         for url in (self.authorization_url, self.token_url):
             if url is not None:
                 http_endpoint(url)
+                if set(parse_qs(urlsplit(url).query)) & {
+                    "client_secret",
+                    "access_token",
+                    "refresh_token",
+                    "code",
+                    "code_verifier",
+                }:
+                    raise ValueError("OAuth secrets must not be embedded in endpoint URLs.")
         return self
 
 

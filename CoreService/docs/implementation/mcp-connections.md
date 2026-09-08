@@ -79,3 +79,28 @@ API/后台自动执行、MCP/Job 审批、迁移/备份与任务调度 32 项通
 存储使用绝对到期时间；重新读取时转换为剩余寿命，过期值不会变成新的完整有效期。先复现底层 OAuthClientProvider 初始化没有重建 token_expiry_time 的行为，再由原生 Provider 构造入口补齐公开 context 的到期状态；验证过期令牌首先产生 refresh_token 请求，未携带旧令牌调用 MCP。
 
 本节是 OAuth 凭据及原生适配底座，尚不代表授权 URL、浏览器回调或运行时自动刷新已接入服务。原生存储/凭据/升级首次验证 17 通过、1 到期适配失败；修复后 5 项 OAuth 存储验证通过，4 项凭据刷新/撤销验证通过。
+
+## OAuth 授权、回调与运行刷新（I19h）
+
+迁移 0027 和三个 API 已接入。创建事务后，服务持有原生 MCP 临时连接，使用真实协议握手触发 OAuth，因此不假设目标接受普通 GET 探测。底层 MCP SDK 负责发现、动态客户端注册、PKCE S256、state/issuer 校验、授权码交换及刷新；应用管理存储、生命周期、目标校验和回调。临时连接结束后释放，执行用连接仍走原有会话连接与目录审批。
+
+回调 URL 按服务器稳定，避免预注册客户端每次修改重定向地址；事务 ID 和 state 每次独立。客户端从创建响应取得 callback_url，通过 GET 读取准备好的 authorization_url，再自行打开浏览器。回调可使用事务 ID 或稳定别名，但必须匹配准确的未消费 state。拒绝、过期、重复参数、重复回调、缺失或冲突的 code/error 均有明确结果；可选 iss 交给原生库检查。重启不会重发授权码，未完成事务标记失败并要求新事务。
+
+存在标准元数据时，显式 authorization_url/token_url 约束发现结果；没有元数据的预注册客户端可使用显式端点回退。安全参数仍由原生库生成，配置不能覆盖 state/PKCE 等参数或把密钥放进端点 URL。OAuth 请求不自动重定向，不降级 HTTPS；元数据/令牌响应有大小上限，持久 SSE 资源流不使用累计字节上限代替 MCP 消息边界。
+
+令牌和注册密钥继续保存在加密 Credential 中。每次运行请求重读当前凭据，按服务器串行刷新，防止多个连接同时消费同一 refresh token；已撤销引用不会被刷新复活。显式环境令牌可在无钥匙环时使用，但互动授权需要系统钥匙环，不能降级为明文。MCP 服务器 authorization_status 是当前本地凭据/授权等待状态，不代表之后的每个远端请求都会成功。
+
+用户配置示例（重启后生效）：
+
+```yaml
+settings:
+  oauth:
+    authorization_ttl_seconds: 600
+    pending_authorizations: 20
+```
+
+同一服务器只允许一个待完成事务。仅修改服务器名称不取消授权，禁用或改变连接定义会取消；删除服务器前须先解决待完成授权。已接受回调后的交换由服务持有，客户端断开不会触发自动重发。
+
+验证记录：OAuth/存储/传输/升级组合 32 项、OAuth/连接/主 Agent 组合 32 项通过；原生握手及全部 OAuth API 最新 15 项通过，环境令牌/加密存储等 7 项和响应边界 2 项通过。真实外部账户、其他操作系统和完整 legacy SSE 仍待交付验收，不由原生库加本地协议服务的验证替代。
+
+依据：[LangChain MCP OAuth](https://docs.langchain.com/oss/python/langchain/mcp/auth#oauth-authentication)。直接使用锁定的 MCP SDK 2.1.1 原生协议实现，保持与所选 MCPAdapter/FastMCP 一致，不引入第二套 OAuth 库。

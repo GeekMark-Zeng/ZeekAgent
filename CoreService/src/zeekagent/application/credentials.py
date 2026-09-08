@@ -118,6 +118,9 @@ class CredentialService:
                     )
             return key_id, key
 
+    async def ensure_encryption(self) -> None:
+        await self._creation_key()
+
     async def _payload(self, row: RowMapping) -> str | dict[str, JsonValue]:
         if row["revoked_at"] is not None:
             raise ServiceError(

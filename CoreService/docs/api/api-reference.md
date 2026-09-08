@@ -3056,7 +3056,7 @@ session_id 和 run_id 至多提供一个；均不提供时订阅全部本机服�
 
 ## MCP 与 OAuth
 
-当前主 Agent MCP 执行使用冻结目录和稳定工具 ID；启用目录工具后，仍需对应会话连接就绪及调用审批。Agent 可用工具选择器及执行边界见 [MCP 运行接入](../implementation/mcp-connections.md#主-agent-工具与持久询问i19f)。原生 MCP 提问通过既有 RunQuestion/inputs 接口完成，不新增客户端直传 resume 的通道；OAuth、懒连接与隔离执行的实施状态以任务清单为准。
+当前主 Agent MCP 执行使用冻结目录和稳定工具 ID；启用目录工具后，仍需对应会话连接就绪及调用审批。Agent 可用工具选择器及执行边界见 [MCP 运行接入](../implementation/mcp-connections.md#主-agent-工具与持久询问i19f)。原生 MCP 提问通过既有 RunQuestion/inputs 接口完成。OAuth 授权事务、回调、持久令牌与原生刷新已接入；懒连接、隔离及最终联调状态以任务清单为准。
 
 | 方法 | 路径 | 操作标识 |
 |---|---|---|
@@ -3407,6 +3407,8 @@ If-Match 检查由 server_id 和 session_id 选定的连接。只关闭该连接
 
 `POST /api/v1/mcp-servers/{server_id}/authorizations` — 开始外部 MCP OAuth 授权事务
 
+响应可以先返回 pending 和空 authorization_url；先读取 Location，再根据已有服务事件订阅中的 mcp.status 变化重新读取资源，获取浏览器地址。事件本身不携带授权 URL。callback_url 是该服务器的稳定本机回调地址，可用于预注册客户端；每次授权有独立事务 ID 和单次 state。默认等待回调 600 秒，全服务最多 20 个待完成事务，可通过用户配置的 settings.oauth.authorization_ttl_seconds / pending_authorizations 调整。一个服务器同时只允许一个待完成事务。系统钥匙环不可用时在外发请求前失败，不启用明文存储。
+
 使用配置的 OAuth 库完成发现和 PKCE，返回本地授权事务及可用的浏览器授权地址。这是服务访问外部提供方的授权，不是 CoreService 客户端登录。 必须提供 Idempotency-Key。同一幂等键对应不同语义输入时返回 409。
 
 **参数**
@@ -3470,6 +3472,8 @@ If-Match 检查由 server_id 和 session_id 选定的连接。只关闭该连接
 
 `GET /api/v1/authorizations/{authorization_id}/callback` — 完成已校验的外部 OAuth 回调
 
+优先使用 Authorization.callback_url，路径可为事务 ID 或返回的稳定回调别名；state 必须准确对应一个待完成事务。重复查询参数、重复回调、过期 state 均拒绝。原生库验证可选的 RFC 9207 iss；code/error 恰一。回调被接受后令牌交换继续由服务持有，即使发起 HTTP 请求的客户端断开也不会自动重发。服务重启会将未完成事务标为失败，重新授权使用新事务；已持久化令牌可继续使用。响应禁止缓存且不反射提供方错误说明。
+
 这是 GET 只读语义的协议回调例外。必须匹配准确的单次 state 和待完成事务，code 与 error 必须且只能提供一个。令牌交换在服务端完成，不返回令牌，也不跟随任意重定向；此接口不用于通用客户端认证。
 
 **参数**
@@ -3481,6 +3485,7 @@ If-Match 检查由 server_id 和 session_id 选定的连接。只关闭该连接
 | `code` | 查询参数 | 否 | 字符串 | OAuth 授权码，与 error 二选一。 |
 | `error` | 查询参数 | 否 | 字符串 | OAuth 提供方返回的错误码，与 code 二选一。 |
 | `error_description` | 查询参数 | 否 | 字符串 | OAuth 提供方返回的错误说明。 |
+| `iss` | 查询参数 | 否 | 字符串 | 提供方返回的 issuer，由原生库与发现元数据校验。 |
 
 **响应**
 
