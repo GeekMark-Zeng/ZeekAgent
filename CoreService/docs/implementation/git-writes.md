@@ -24,4 +24,14 @@ Job 在业务事务内预留工作区写入范围。工作副本还要求没有�
 
 使用本机真实 Git 仓库和 bare remote 验证暂存提交、工作副本排除内容、快进、首次空提交拒绝、强推批准/拒绝及未知推送不重放。网络账号认证与其他操作系统仍需交付验收。
 
-本批交付 HTTP/后台任务入口；Agent 的 Git 写工具仍在任务清单中单独跟踪，避免把接口覆盖误记为模型工具已接通。接受 changeset 不触发自动 commit/push。
+接受 changeset 不触发自动 commit/push。HTTP Job 与 Agent 工具分别使用 Job 和 Run 的审批/恢复入口，共享具体 Git 准备、派发和结果验证逻辑。
+
+## Agent 工具（I10h）
+
+版本 23 起，Build 默认提供 git_commit、git_push、git_pull。输入包括 branch、expected_head，提交另需 message，推送/拉取另需 remote；push 可指定 force。工具目标固定为当前会话的原生工作副本，不能传入任意路径或原目录。Plan、旧 Run、只读权限和仅获个别文件写权限的子调用不注册这些工具；工作流节点仍须满足自身及全部祖先权限。
+
+每次 Git 写入都展示精确提案并等待本次用户批准，不通过文件 workspace_full 或旧 Grant 推断用户已经要求提交/推送。读取远端 HEAD 之前先批准访问该远端和分支，随后冻结观察到的对象，再审批具体写操作；拒绝或审批后更换远端不会触发访问。远端观察失败只产生失败的读操作，不伪造写入成功。
+
+提交准备复用私有 index 和不可变 tree/commit，原始工作区文件与分支保持不变。准备 index 作为 Run 保留产物，Operation 保存精确提案；原生 interrupt 恢复同一次工具调用。运行时核对工作区身份、Git 共同目录和 worktree 回链，在副本文件锁与共同 Git 文件锁内串行派发；活动后台进程、其他仓库 Job 和待核对效果阻止操作。
+
+写入后结果保存失败时隔离 Operation 并将 Run 置为 recovery_required；不继续模型或再次提交。若提交及收据已成功，仅 index 同步中断，恢复读取既有提交结果并补完 index。真实 Git 测试验证这些边界，具体数量见实施记录；本机 bare remote 不代表外部认证和其他平台已验收。

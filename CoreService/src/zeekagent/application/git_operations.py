@@ -19,7 +19,7 @@ from zeekagent.domain.file_snapshots import SnapshotBlob
 from zeekagent.domain.git_operations import GitJobPayload, GitOperationCreate, GitTarget
 from zeekagent.domain.jobs import GitJobResult
 from zeekagent.domain.models import Diagnostic
-from zeekagent.domain.operations import ExecutionContext
+from zeekagent.domain.operations import ExecutionContext, Operation
 from zeekagent.domain.serialization import new_id, sha256_hex, utc_now
 from zeekagent.domain.working_copies import WorkingCopy, WorkingCopySettings
 from zeekagent.integrations.git_index import refresh_copy_index
@@ -212,6 +212,10 @@ class GitOperationService:
                     )
 
     async def prepare(self, lease: JobLease, payload: GitJobPayload, directory: Path) -> None:
+        await self.prepare_payload(payload, directory)
+        await self.save_payload(lease, payload)
+
+    async def prepare_payload(self, payload: GitJobPayload, directory: Path) -> None:
         target, request = payload.target, payload.request
         await asyncio.to_thread(verify_target, target, request)
         if request.action == "commit":
@@ -318,7 +322,6 @@ class GitOperationService:
                 raise ServiceError(
                     ErrorCode.RESOURCE_NOT_FOUND, "The selected remote branch does not exist.", 404
                 )
-        await self.save_payload(lease, payload)
 
     async def execute(self, lease: JobLease) -> GitJobResult:
         async with self.database.engine.connect() as connection:
@@ -366,124 +369,130 @@ class GitOperationService:
                 ExecutionContext(mode="trusted_local", working_copy_id=target.working_copy_id),
                 job_id=lease.job.id,
             )
-            if operation.status == "succeeded":
-                result = GitJobResult.model_validate(operation.result)
-                expected_result = (
-                    payload.commit
-                    if request.action == "commit"
-                    else (target.head if request.action == "push" else target.remote_head)
-                )
-                if (
-                    result.operation_id != operation.id
-                    or result.branch != request.branch
-                    or result.head != expected_result
-                ):
-                    raise ServiceError(
-                        ErrorCode.DEPENDENCY_CONFLICT,
-                        "The reconciled Git result has another scope.",
-                        409,
-                    )
-                return await self.finish_index(payload, result)
-            if operation.status != "not_started":
-                raise ServiceError(
-                    ErrorCode.OPERATION_RESULT_UNKNOWN,
-                    "Reconcile the previous Git operation before continuing.",
-                    409,
-                    details={"operation_id": operation.id},
-                )
-            if request.force and request.branch in {"main", "master"}:
+            if (
+                operation.status == "not_started"
+                and request.force
+                and request.branch in {"main", "master"}
+            ):
                 await self.reviews.review(lease, operation.id, high_risk=True)
-            await asyncio.to_thread(verify_target, target, request)
-            if request.action == "pull":
-                status = await execute_git(
-                    target, ["status", "--porcelain=v1", "--untracked-files=all"]
-                )
-                if status:
-                    raise ServiceError(
-                        ErrorCode.DEPENDENCY_CONFLICT,
-                        "Pull requires a clean index and working tree.",
-                        409,
-                    )
-            effect = await self.operations.record_start(operation.id, operation.version)
-            try:
-                if request.action == "commit":
-                    assert payload.commit is not None
-                    ref = "refs/heads/" + request.branch if target.local_branch else "HEAD"
-                    expected = target.head if target.head != "unborn" else "0" * len(payload.commit)
-                    await execute_git(
-                        target,
-                        [
-                            "update-ref",
-                            *(["--no-deref"] if target.local_branch is None else []),
-                            "-m",
-                            "ZeekAgent reviewed commit",
-                            ref,
-                            payload.commit,
-                            expected,
-                        ],
-                    )
-                    head = payload.commit
-                elif request.action == "push":
-                    assert target.remote_url is not None
-                    assert target.remote_head is not None
-                    flags = (
-                        [
-                            "--force-with-lease=refs/heads/"
-                            + request.branch
-                            + ":"
-                            + (target.remote_head if target.remote_head != "absent" else "")
-                        ]
-                        if request.force
-                        else []
-                    )
-                    await execute_git(
-                        target,
-                        [
-                            "push",
-                            "--porcelain",
-                            "--no-verify",
-                            *flags,
-                            target.remote_url,
-                            target.head + ":refs/heads/" + request.branch,
-                        ],
-                        timeout_seconds=self.settings.limits.tool_timeout_seconds,
-                    )
-                    head = target.head
-                else:
-                    assert target.remote_url is not None
-                    assert target.remote_head is not None and target.remote_head != "absent"
-                    await execute_git(
-                        target,
-                        [
-                            "fetch",
-                            "--no-tags",
-                            "--no-recurse-submodules",
-                            target.remote_url,
-                            target.remote_head,
-                        ],
-                        timeout_seconds=self.settings.limits.tool_timeout_seconds,
-                    )
-                    await execute_git(
-                        target,
-                        ["merge", "--ff-only", "--no-edit", "--no-autostash", target.remote_head],
-                        timeout_seconds=self.settings.limits.tool_timeout_seconds,
-                    )
-                    head = (
-                        (await execute_git(target, ["rev-parse", "HEAD"])).decode("ascii").strip()
-                    )
-                result = GitJobResult(operation_id=operation.id, head=head, branch=request.branch)
-            except BaseException as error:
-                await complete_cleanup(self.operations.record_result(effect, "unknown", None))
-                if not isinstance(error, Exception):
-                    raise
+            return await self.apply(payload, operation)
+
+    async def apply(self, payload: GitJobPayload, operation: Operation) -> GitJobResult:
+        request, target = payload.request, payload.target
+        if operation.status == "succeeded":
+            result = GitJobResult.model_validate(operation.result)
+            expected_result = (
+                payload.commit
+                if request.action == "commit"
+                else (target.head if request.action == "push" else target.remote_head)
+            )
+            if (
+                result.operation_id != operation.id
+                or result.branch != request.branch
+                or result.head != expected_result
+            ):
                 raise ServiceError(
-                    ErrorCode.OPERATION_RESULT_UNKNOWN,
-                    "The Git outcome requires reconciliation before retrying.",
+                    ErrorCode.DEPENDENCY_CONFLICT,
+                    "The reconciled Git result has another scope.",
                     409,
-                    details={"operation_id": operation.id},
-                ) from None
-            await self.operations.record_result(effect, "succeeded", result.model_dump(mode="json"))
+                )
             return await self.finish_index(payload, result)
+        if operation.status != "not_started":
+            raise ServiceError(
+                ErrorCode.OPERATION_RESULT_UNKNOWN,
+                "Reconcile the previous Git operation before continuing.",
+                409,
+                details={"operation_id": operation.id},
+            )
+        await asyncio.to_thread(verify_target, target, request)
+        if request.action == "pull":
+            status = await execute_git(
+                target, ["status", "--porcelain=v1", "--untracked-files=all"]
+            )
+            if status:
+                raise ServiceError(
+                    ErrorCode.DEPENDENCY_CONFLICT,
+                    "Pull requires a clean index and working tree.",
+                    409,
+                )
+        effect = await self.operations.record_start(operation.id, operation.version)
+        try:
+            if request.action == "commit":
+                assert payload.commit is not None
+                ref = "refs/heads/" + request.branch if target.local_branch else "HEAD"
+                expected = target.head if target.head != "unborn" else "0" * len(payload.commit)
+                await execute_git(
+                    target,
+                    [
+                        "update-ref",
+                        *(["--no-deref"] if target.local_branch is None else []),
+                        "-m",
+                        "ZeekAgent reviewed commit",
+                        ref,
+                        payload.commit,
+                        expected,
+                    ],
+                )
+                head = payload.commit
+            elif request.action == "push":
+                assert target.remote_url is not None
+                assert target.remote_head is not None
+                flags = (
+                    [
+                        "--force-with-lease=refs/heads/"
+                        + request.branch
+                        + ":"
+                        + (target.remote_head if target.remote_head != "absent" else "")
+                    ]
+                    if request.force
+                    else []
+                )
+                await execute_git(
+                    target,
+                    [
+                        "push",
+                        "--porcelain",
+                        "--no-verify",
+                        *flags,
+                        target.remote_url,
+                        target.head + ":refs/heads/" + request.branch,
+                    ],
+                    timeout_seconds=self.settings.limits.tool_timeout_seconds,
+                )
+                head = target.head
+            else:
+                assert target.remote_url is not None
+                assert target.remote_head is not None and target.remote_head != "absent"
+                await execute_git(
+                    target,
+                    [
+                        "fetch",
+                        "--no-tags",
+                        "--no-recurse-submodules",
+                        target.remote_url,
+                        target.remote_head,
+                    ],
+                    timeout_seconds=self.settings.limits.tool_timeout_seconds,
+                )
+                await execute_git(
+                    target,
+                    ["merge", "--ff-only", "--no-edit", "--no-autostash", target.remote_head],
+                    timeout_seconds=self.settings.limits.tool_timeout_seconds,
+                )
+                head = (await execute_git(target, ["rev-parse", "HEAD"])).decode("ascii").strip()
+            result = GitJobResult(operation_id=operation.id, head=head, branch=request.branch)
+        except BaseException as error:
+            await complete_cleanup(self.operations.record_result(effect, "unknown", None))
+            if not isinstance(error, Exception):
+                raise
+            raise ServiceError(
+                ErrorCode.OPERATION_RESULT_UNKNOWN,
+                "The Git outcome requires reconciliation before retrying.",
+                409,
+                details={"operation_id": operation.id},
+            ) from None
+        await self.operations.record_result(effect, "succeeded", result.model_dump(mode="json"))
+        return await self.finish_index(payload, result)
 
     async def finish_index(self, payload: GitJobPayload, result: GitJobResult) -> GitJobResult:
         if payload.request.action != "commit" or payload.target.working_copy_id is None:

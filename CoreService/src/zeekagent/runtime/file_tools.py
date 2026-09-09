@@ -429,6 +429,9 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                     ),
                 ]
             )
+        from zeekagent.runtime.git_tools import GitTools
+
+        GitTools(self).register(copy)
         for name, description, schema in definitions:
             if all(
                 limit.allowed_tools is None or name in limit.allowed_tools
