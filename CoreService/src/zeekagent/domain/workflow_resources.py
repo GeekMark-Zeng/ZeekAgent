@@ -11,6 +11,7 @@ from zeekagent.domain.models import Diagnostic, StrictModel
 from zeekagent.domain.operations import Digest
 from zeekagent.domain.providers import ModelBinding
 from zeekagent.domain.resources import NonemptyString, Page, PatchModel, Resource
+from zeekagent.domain.skills import FrozenSkill
 from zeekagent.domain.workflows import WorkflowDocument
 
 
@@ -96,6 +97,9 @@ class WorkflowDependencies(StrictModel):
     """Internal snapshots retain references and public configuration, never resolved secrets."""
 
     agents: dict[str, AgentBinding] = Field(default_factory=dict)
+    skills: dict[str, list[FrozenSkill]] = Field(
+        default_factory=dict, exclude_if=lambda value: not value
+    )
     models: dict[str, ModelBinding] = Field(default_factory=dict)
     fallbacks: dict[str, list[ModelBinding]] = Field(
         default_factory=dict, exclude_if=lambda value: not value

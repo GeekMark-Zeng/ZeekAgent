@@ -339,6 +339,10 @@ class SkillService:
             current, source = await self._lookup(identifier)
             if current.version != version:
                 raise ServiceError(ErrorCode.VERSION_CONFLICT, "The skill version changed.", 412)
+            if body is None:
+                from zeekagent.persistence.workflow_versions import require_no_workflow_references
+
+                await require_no_workflow_references(self.database, "skill", identifier)
             definition = (
                 body.definition if body and body.definition is not None else current.definition
             )

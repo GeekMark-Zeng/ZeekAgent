@@ -76,7 +76,7 @@ class WorkflowDraftingService:
                             "content_blocks": [
                                 {
                                     "type": "text",
-                                "text": "Draft a workflow from the selected conversation.",
+                                    "text": "Draft a workflow from the selected conversation.",
                                 }
                             ]
                         }

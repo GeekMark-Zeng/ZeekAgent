@@ -1,5 +1,6 @@
 """Project explicitly loaded skill versions into native agent state and model input."""
 
+import asyncio
 import json
 from pathlib import Path
 from typing import Any, NotRequired
@@ -8,6 +9,7 @@ from langchain.agents.middleware import AgentState
 from langchain_core.messages import AIMessage, BaseMessage, SystemMessage, ToolMessage
 from pydantic import JsonValue
 
+from zeekagent.application.artifacts import ArtifactService
 from zeekagent.application.skills import SkillService
 from zeekagent.application.working_copies import owned_thread
 from zeekagent.configuration.agent_definitions import resolve_definition
@@ -20,7 +22,7 @@ from zeekagent.domain.models import StrictModel
 from zeekagent.domain.runs import RunConfiguration
 from zeekagent.domain.serialization import canonical_json, content_digest
 from zeekagent.domain.skills import Skill
-from zeekagent.integrations.encoded_files import read_encoded_file
+from zeekagent.integrations.encoded_files import read_encoded_bytes, read_encoded_file
 from zeekagent.integrations.file_reads import ReadOnlyFiles
 from zeekagent.persistence.workspace_git import CaptureControl
 from zeekagent.runtime.agent_policy import AgentPolicy
@@ -121,6 +123,17 @@ class SkillContext:
                 "The skill resource was not declared at run acceptance.",
                 403,
             )
+        if skill.id in self.configuration.frozen_skill_resources:
+            resource = self.configuration.frozen_skill_resources[skill.id].get(relative)
+            if resource is None:
+                raise ServiceError(
+                    ErrorCode.PERMISSION_DENIED,
+                    "The workflow did not capture this skill resource.",
+                    403,
+                )
+            blobs = ArtifactService(self.service.database, self.service.settings).blobs
+            data = await asyncio.to_thread(blobs.read, resource.digest, resource.byte_length)
+            return read_encoded_bytes(data, request)
         root = Path(skill.source.path).parent
         if skill.source.scope == "plugin":
             from zeekagent.configuration.plugin_integrity import validate_component

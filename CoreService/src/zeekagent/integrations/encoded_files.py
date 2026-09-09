@@ -6,6 +6,7 @@ from typing import Any
 
 from zeekagent.domain.encoded_files import DEFAULT_READ_BYTES, EncodedReadFileInput
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.integrations.file_content import read_text_page
 from zeekagent.integrations.file_reads import ReadOnlyFiles
 from zeekagent.persistence.blobs import content_digest
 from zeekagent.persistence.workspace_git import CaptureControl
@@ -53,6 +54,16 @@ def read_encoded_file(
             request.path, request.start_line or 1, request.max_lines or 200, control
         )
     data = files.bytes(request.path, control)
+    return read_encoded_bytes(data, request, files.max_output_bytes)
+
+
+def read_encoded_bytes(
+    data: bytes, request: EncodedReadFileInput, max_output_bytes: int = 64 * 1024
+) -> dict[str, Any]:
+    if request.encoding == "utf-8":
+        return read_text_page(
+            data, request.path, request.start_line or 1, request.max_lines or 200, max_output_bytes
+        )
     digest = content_digest(data)
     if request.expected_digest is not None and request.expected_digest != digest:
         raise ServiceError(
@@ -61,7 +72,7 @@ def read_encoded_file(
     offset = request.offset or 0
     if offset > len(data):
         raise ServiceError(ErrorCode.INVALID_REQUEST, "The byte offset exceeds the file size.", 422)
-    limit = min(request.max_bytes or DEFAULT_READ_BYTES, (files.max_output_bytes // 4) * 3)
+    limit = min(request.max_bytes or DEFAULT_READ_BYTES, (max_output_bytes // 4) * 3)
     if limit < 1:
         raise ServiceError(ErrorCode.CAPACITY_EXCEEDED, "The byte output limit is too small.", 413)
     page = data[offset : offset + limit]

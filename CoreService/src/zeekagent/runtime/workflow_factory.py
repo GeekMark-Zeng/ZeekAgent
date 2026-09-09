@@ -146,6 +146,8 @@ class WorkflowGraphFactory:
             or not set(dependencies.models) <= expected["agent"]
             or not set(dependencies.fallbacks) <= set(dependencies.models)
             or not set(dependencies.agent_mcp) <= expected["agent"]
+            or bool(dependencies.skills)
+            and set(dependencies.skills) != expected["agent"]
             or set(dependencies.delegates)
             != {
                 name

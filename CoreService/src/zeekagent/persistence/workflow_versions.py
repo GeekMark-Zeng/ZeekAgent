@@ -36,6 +36,9 @@ async def require_no_workflow_references(database: Database, kind: str, identifi
 
 def references(dependencies: WorkflowDependencies) -> dict[tuple[str, str], str]:
     result = {}
+    for group in dependencies.skills.values():
+        for item in group:
+            result[("skill", item.skill.id)] = content_digest(item.model_dump(mode="json"))
     delegates = [item for group in dependencies.delegates.values() for item in group]
     for agent in [*dependencies.agents.values(), *(item.agent for item in delegates)]:
         for source in agent.sources:
@@ -83,6 +86,8 @@ def references(dependencies: WorkflowDependencies) -> dict[tuple[str, str], str]
 async def publish_version(
     transaction: Transaction, version: WorkflowVersion, dependencies: WorkflowDependencies
 ) -> None:
+    from zeekagent.persistence.workflow_skill_assets import publish_skill_assets
+
     await transaction.connection.execute(
         insert(workflow_versions).values(
             id=version.id,
@@ -105,6 +110,7 @@ async def publish_version(
                 digest=digest,
             )
         )
+    await publish_skill_assets(transaction, version, dependencies)
 
 
 class WorkflowVersionRepository:

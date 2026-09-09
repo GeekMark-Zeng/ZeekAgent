@@ -2,14 +2,18 @@
 
 from collections.abc import Awaitable, Callable
 
+from zeekagent.application.artifacts import ArtifactService
 from zeekagent.application.workflow_bindings import WorkflowBindings
 from zeekagent.application.workflow_schemas import SchemaProfile, invalid
+from zeekagent.application.workflow_skills import freeze_skill
 from zeekagent.configuration.agent_catalog import AgentCatalog, resolve_reference
 from zeekagent.configuration.agent_selection import bind_definition
 from zeekagent.configuration.mcp_bindings import freeze_tools, permits
 from zeekagent.configuration.mcp_catalog import McpCatalog
 from zeekagent.configuration.model_selection import ModelResolver
+from zeekagent.configuration.skill_catalog import SkillCatalog
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.serialization import canonical_json
 from zeekagent.domain.workflow_identity import dependency_digests
 from zeekagent.domain.workflow_resources import (
     WorkflowDelegateBinding,
@@ -220,4 +224,49 @@ class WorkflowDependencyResolver:
                 bindings.require_type(bindings.inputs[name], inputs, path + "/input_schema")
                 bindings.require_type(outputs, bindings.outputs[name], path + "/output_schema")
                 result.subgraphs[name] = version
+        selected_skills = None
+        captured = {}
+        captured_bytes = captured_files = 0
+        for name, frozen_agent in result.agents.items():
+            references = {
+                reference
+                for item in [
+                    frozen_agent,
+                    *(child.agent for child in result.delegates.get(name, [])),
+                ]
+                for reference in item.definition.skills
+            }
+            result.skills[name] = []
+            if not references:
+                continue
+            settings = self.agents.settings
+            if selected_skills is None:
+                selected_skills = await SkillCatalog(
+                    self.agents.database, settings, settings.user_home
+                ).available(workspace_id)
+            for skill in selected_skills:
+                if not skill.enabled or not references.intersection(
+                    {"*", skill.id, skill.definition.name, skill.source.qualified_name}
+                ):
+                    continue
+                if skill.id not in captured:
+                    captured[skill.id] = await freeze_skill(
+                        skill, ArtifactService(self.agents.database, settings), settings
+                    )
+                    frozen = captured[skill.id]
+                    captured_bytes += sum(item.byte_length for item in frozen.resources.values())
+                    captured_files += 1 + len(frozen.resources)
+                captured_bytes += len(
+                    canonical_json(captured[skill.id].model_dump(mode="json")).encode("utf-8")
+                )
+                if (
+                    captured_bytes > settings.installations.max_package_bytes
+                    or captured_files > settings.installations.max_files
+                ):
+                    raise ServiceError(
+                        ErrorCode.PAYLOAD_TOO_LARGE,
+                        "The workflow's combined skill content exceeds the package limits.",
+                        413,
+                    )
+                result.skills[name].append(captured[skill.id])
         return result.model_copy(update={"digests": dependency_digests(result)}, deep=True)

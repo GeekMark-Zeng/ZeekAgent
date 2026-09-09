@@ -9,7 +9,7 @@ from pathspec import GitIgnoreSpec
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.file_snapshots import validate_snapshot_path
-from zeekagent.persistence.blobs import content_digest
+from zeekagent.integrations.file_content import read_text_page
 from zeekagent.persistence.workspace_capture import identity
 from zeekagent.persistence.workspace_git import CaptureControl
 
@@ -90,35 +90,7 @@ class ReadOnlyFiles:
         self, path: str, start_line: int, max_lines: int, control: CaptureControl
     ) -> dict[str, Any]:
         data = self.bytes(path, control)
-        try:
-            text = data.decode("utf-8-sig")
-        except UnicodeDecodeError:
-            raise ServiceError(
-                ErrorCode.INVALID_REQUEST, "The file is not UTF-8 text.", 422
-            ) from None
-        if "\x00" in text:
-            raise ServiceError(ErrorCode.INVALID_REQUEST, "The file contains binary content.", 422)
-        lines = text.splitlines(keepends=True)
-        selected: list[str] = []
-        size = 0
-        for line in lines[start_line - 1 : start_line - 1 + max_lines]:
-            size += len(line.encode("utf-8"))
-            if size > self.max_output_bytes:
-                if not selected:
-                    raise ServiceError(
-                        ErrorCode.CAPACITY_EXCEEDED, "One line exceeds the output limit.", 413
-                    )
-                break
-            selected.append(line)
-        next_line = start_line + len(selected)
-        return {
-            "path": path,
-            "digest": content_digest(data),
-            "text": "".join(selected),
-            "start_line": start_line,
-            "total_lines": len(lines),
-            "next_line": next_line if next_line <= len(lines) else None,
-        }
+        return read_text_page(data, path, start_line, max_lines, self.max_output_bytes)
 
     def entries(self, path: str, control: CaptureControl) -> list[tuple[str, str]]:
         control.check()

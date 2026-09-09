@@ -14,6 +14,7 @@ from zeekagent.domain.mcp import McpToolBinding
 from zeekagent.domain.providers import ModelBinding
 from zeekagent.domain.runs import RunConfiguration, SubagentBinding
 from zeekagent.domain.serialization import canonical_json
+from zeekagent.domain.skills import FrozenSkill
 from zeekagent.domain.tool_permissions import AgentToolLimit, ToolPermissionSnapshot
 from zeekagent.domain.workflow_resources import WorkflowDelegateBinding
 from zeekagent.domain.workflows import AgentNode
@@ -72,6 +73,7 @@ class WorkflowAgentRunner(Delegation):
         mcp: list[McpToolBinding],
         fallbacks: list[ModelBinding] | None = None,
         delegates: list[WorkflowDelegateBinding] | None = None,
+        skills: list["FrozenSkill"] | None = None,
     ) -> RunConfiguration:
         permissions = ToolPermissionSnapshot.model_validate(self.configuration.tool_permissions)
         permissions.parent = permissions.agent
@@ -110,6 +112,16 @@ class WorkflowAgentRunner(Delegation):
                 ],
                 "forced_agent_ids": [],
                 "tool_permissions": permissions.model_dump(mode="json"),
+                **(
+                    {
+                        "skills": [item.skill.model_dump(mode="json") for item in skills],
+                        "frozen_skill_resources": {
+                            item.skill.id: item.resources for item in skills
+                        },
+                    }
+                    if skills is not None
+                    else {}
+                ),
             },
             deep=True,
         )
@@ -124,8 +136,11 @@ class WorkflowAgentRunner(Delegation):
         native_invocation_id: str,
         fallbacks: list[ModelBinding] | None = None,
         delegates: list[WorkflowDelegateBinding] | None = None,
+        skills: list["FrozenSkill"] | None = None,
     ) -> Any:
-        configuration = self.node_configuration(node, agent, model, mcp, fallbacks, delegates)
+        configuration = self.node_configuration(
+            node, agent, model, mcp, fallbacks, delegates, skills
+        )
         if node.tools and not model.profile.tool_calling:
             raise ServiceError(
                 ErrorCode.MODEL_CAPABILITY_UNSUPPORTED,

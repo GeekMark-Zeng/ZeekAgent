@@ -5,6 +5,7 @@ from typing import Annotated, Any, ClassVar, Self
 from pydantic import Field, StrictBool, model_validator
 
 from zeekagent.domain.configuration import ResourceSource, WriteScope
+from zeekagent.domain.file_snapshots import SnapshotBlob, validate_snapshot_path
 from zeekagent.domain.models import Diagnostic, StrictModel
 from zeekagent.domain.resources import Page, PatchModel, Resource, _nonnullable_schema
 
@@ -55,6 +56,19 @@ class Skill(Resource):
     resource_paths: list[str]
     overridden_sources: list[ResourceSource] = Field(default_factory=list)
     diagnostics: list[Diagnostic] = Field(default_factory=list)
+
+
+class FrozenSkill(StrictModel):
+    skill: Skill
+    resources: dict[str, SnapshotBlob] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def resource_set_matches(self) -> Self:
+        if set(self.resources) != set(self.skill.resource_paths):
+            raise ValueError("Frozen skill assets must match the declared resource paths.")
+        for path in self.resources:
+            validate_snapshot_path(path)
+        return self
 
 
 class SkillCreate(StrictModel):
