@@ -69,7 +69,18 @@ class WorkflowRunService:
                 session, turn, require_model=requires_model, conversation=False
             )
             if requires_model and configuration.model_binding is not None:
+                requires_tools = any(
+                    node.type == "agent" and node.model_ref is None and node.tools
+                    for child, _ in registry.values()
+                    for node in child.document.nodes.values()
+                )
                 for model in [configuration.model_binding, *configuration.fallback_bindings]:
+                    if requires_tools and not model.profile.tool_calling:
+                        raise ServiceError(
+                            ErrorCode.MODEL_CAPABILITY_UNSUPPORTED,
+                            "Inherited workflow models must support the node's declared tools.",
+                            422,
+                        )
                     if not (model.profile.structured_output or model.profile.tool_calling):
                         raise ServiceError(
                             ErrorCode.MODEL_CAPABILITY_UNSUPPORTED,

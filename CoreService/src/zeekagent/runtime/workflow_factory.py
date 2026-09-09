@@ -117,6 +117,12 @@ class WorkflowGraphFactory:
             or not set(dependencies.models) <= expected["agent"]
             or not set(dependencies.fallbacks) <= set(dependencies.models)
             or not set(dependencies.agent_mcp) <= expected["agent"]
+            or set(dependencies.delegates)
+            != {
+                name
+                for name, node in document.nodes.items()
+                if isinstance(node, AgentNode) and "delegate_task" in node.tools
+            }
             or dependency_digests(dependencies) != dependencies.digests
         ):
             raise ServiceError(
@@ -129,12 +135,6 @@ class WorkflowGraphFactory:
         for name, node in document.nodes.items():
             cap = limited_permission(node.permission, inherited)
             if isinstance(node, (AgentNode, McpToolNode)):
-                if isinstance(node, AgentNode) and "delegate_task" in node.tools:
-                    raise ServiceError(
-                        ErrorCode.DEPENDENCY_UNAVAILABLE,
-                        "Workflow Agent delegation resources must be bound before compilation.",
-                        503,
-                    )
                 limited = node.model_copy(update={"permission": cap}, deep=True)
                 runnables[name] = self.external(
                     version_id, name, limited, dependencies, bindings.outputs[name]

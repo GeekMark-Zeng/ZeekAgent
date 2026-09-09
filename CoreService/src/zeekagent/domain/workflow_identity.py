@@ -18,6 +18,15 @@ def dependency_digests(dependencies: WorkflowDependencies) -> dict[str, str]:
                 ],
                 **(
                     {
+                        "delegates": [
+                            item.model_dump(mode="json") for item in dependencies.delegates[name]
+                        ]
+                    }
+                    if name in dependencies.delegates
+                    else {}
+                ),
+                **(
+                    {
                         "fallbacks": [
                             item.model_dump(mode="json") for item in dependencies.fallbacks[name]
                         ]

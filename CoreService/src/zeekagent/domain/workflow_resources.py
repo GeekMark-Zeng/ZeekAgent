@@ -86,6 +86,12 @@ class WorkflowVersionPage(Page[WorkflowVersion]):
     pass
 
 
+class WorkflowDelegateBinding(StrictModel):
+    agent: AgentBinding
+    model: ModelBinding | None = None
+    fallbacks: list[ModelBinding] = Field(default_factory=list)
+
+
 class WorkflowDependencies(StrictModel):
     """Internal snapshots retain references and public configuration, never resolved secrets."""
 
@@ -96,6 +102,9 @@ class WorkflowDependencies(StrictModel):
     )
     mcp: dict[str, McpToolBinding] = Field(default_factory=dict)
     agent_mcp: dict[str, list[McpToolBinding]] = Field(default_factory=dict)
+    delegates: dict[str, list[WorkflowDelegateBinding]] = Field(
+        default_factory=dict, exclude_if=lambda value: not value
+    )
     subgraphs: dict[str, WorkflowVersion] = Field(default_factory=dict)
     digests: dict[str, Digest] = Field(default_factory=dict)
 

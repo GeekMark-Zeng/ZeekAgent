@@ -23,6 +23,7 @@ class AgentPolicy:
         self.catalog = AgentCatalog(database, settings)
         self.binding = configuration.agent_binding
         self.parent = configuration.parent_agent_binding
+        self.ancestors = configuration.ancestor_agent_bindings
         self.workflow_parent = configuration.workflow_parent
         self.workspace_id = configuration.workspace_id
         self.mcp_tools = {binding.tool.id: binding.tool for binding in configuration.mcp_tools}
@@ -124,6 +125,31 @@ class AgentPolicy:
             if tool is not None and tool not in result.allowed_tools:
                 raise ServiceError(
                     ErrorCode.PERMISSION_DENIED, "The parent excludes this tool.", 403
+                )
+        for ancestor in self.ancestors:
+            candidates = await self.catalog.available(self.workspace_id)
+            current_ancestor = resolve_reference(candidates, ancestor.id)
+            if current_ancestor is None or not current_ancestor.enabled:
+                raise ServiceError(
+                    ErrorCode.PERMISSION_DENIED, "An ancestor agent is unavailable.", 403
+                )
+            definition = resolve_definition(current_ancestor.definition)
+            if definition.type != ancestor.definition.type:
+                raise ServiceError(
+                    ErrorCode.PERMISSION_DENIED, "An ancestor agent changed role.", 403
+                )
+            result.permission = min(
+                [result.permission, definition.permission, ancestor.definition.permission],
+                key=["workspace_readonly", "workspace_full", "full"].index,
+            )
+            result.allowed_tools = [
+                name
+                for name in result.allowed_tools
+                if name in definition.tools and name in ancestor.definition.tools
+            ]
+            if tool is not None and tool not in result.allowed_tools:
+                raise ServiceError(
+                    ErrorCode.PERMISSION_DENIED, "An ancestor excludes this tool.", 403
                 )
         return result
 

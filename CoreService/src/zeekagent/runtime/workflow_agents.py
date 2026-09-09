@@ -12,9 +12,10 @@ from zeekagent.domain.agents import AgentBinding
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.mcp import McpToolBinding
 from zeekagent.domain.providers import ModelBinding
-from zeekagent.domain.runs import RunConfiguration
+from zeekagent.domain.runs import RunConfiguration, SubagentBinding
 from zeekagent.domain.serialization import canonical_json
 from zeekagent.domain.tool_permissions import AgentToolLimit, ToolPermissionSnapshot
+from zeekagent.domain.workflow_resources import WorkflowDelegateBinding
 from zeekagent.domain.workflows import AgentNode
 from zeekagent.runtime.agent_policy import AgentPolicy
 from zeekagent.runtime.delegation import AgentAssignment, Delegation
@@ -68,6 +69,7 @@ class WorkflowAgentRunner(Delegation):
         model: ModelBinding,
         mcp: list[McpToolBinding],
         fallbacks: list[ModelBinding] | None = None,
+        delegates: list[WorkflowDelegateBinding] | None = None,
     ) -> RunConfiguration:
         permissions = ToolPermissionSnapshot.model_validate(self.configuration.tool_permissions)
         permissions.parent = permissions.agent
@@ -92,7 +94,18 @@ class WorkflowAgentRunner(Delegation):
                 if fallbacks is None
                 else fallbacks,
                 "mcp_tools": mcp,
-                "subagent_bindings": [],
+                "subagent_bindings": [
+                    SubagentBinding(
+                        agent=item.agent,
+                        model=item.model or model,
+                        fallbacks=item.fallbacks
+                        if item.model is not None
+                        else (
+                            self.configuration.fallback_bindings if fallbacks is None else fallbacks
+                        ),
+                    )
+                    for item in delegates or []
+                ],
                 "forced_agent_ids": [],
                 "tool_permissions": permissions.model_dump(mode="json"),
             },
@@ -108,8 +121,15 @@ class WorkflowAgentRunner(Delegation):
         inputs: dict[str, Any],
         native_invocation_id: str,
         fallbacks: list[ModelBinding] | None = None,
+        delegates: list[WorkflowDelegateBinding] | None = None,
     ) -> Any:
-        configuration = self.node_configuration(node, agent, model, mcp, fallbacks)
+        configuration = self.node_configuration(node, agent, model, mcp, fallbacks, delegates)
+        if node.tools and not model.profile.tool_calling:
+            raise ServiceError(
+                ErrorCode.MODEL_CAPABILITY_UNSUPPORTED,
+                "The inherited workflow model does not support tools.",
+                422,
+            )
         policy = AgentPolicy(self.driver.runs.database, self.driver.settings, configuration)
         assignment = AgentAssignment(node.prompt + "\n\nWorkflow input:\n" + canonical_json(inputs))
         call = FileMutationCall(

@@ -57,6 +57,67 @@ async def test_builtin_agent_is_frozen_with_inherited_model_left_for_run(resolve
     assert (await resolve(resolver, agent_document)).digests == result.digests
 
 
+async def test_workflow_delegates_freeze_child_identity_and_retain_resource_references(
+    resolver, agent_document
+):
+    from zeekagent.domain.workflow_identity import dependency_digests
+    from zeekagent.persistence.workflow_versions import references
+
+    agent_document["nodes"]["draft"]["tools"] = ["delegate_task", "read_file"]
+    result = await resolve(resolver, agent_document)
+    delegates = result.delegates["draft"]
+    assert "architect" in {item.agent.definition.name for item in delegates}
+    assert all(item.model is None for item in delegates)
+    assert all(("agent", item.agent.id) in references(result) for item in delegates)
+    original = result.digests["draft"]
+    delegates[0].agent.definition = delegates[0].agent.definition.model_copy(
+        update={"system_prompt": "Changed after freezing"}
+    )
+    assert dependency_digests(result)["draft"] != original
+
+
+async def test_workflow_delegate_explicit_model_and_fallback_are_frozen(
+    app, resolver, agent_document
+):
+    from tests.integrations.test_models import binding
+    from zeekagent.domain.providers import ProviderCreate
+    from zeekagent.persistence.workflow_versions import references
+
+    primary = binding("openai_chat").provider.model_dump(mode="json")
+    primary["fallback_model_refs"] = ["secondary/test-model"]
+    secondary = binding("openai_chat").provider.model_dump(mode="json")
+    secondary["name"] = "secondary"
+    for name, definition in (("primary", primary), ("secondary", secondary)):
+        await app.state.providers.create(
+            ProviderCreate(definition=definition, write_scope={"scope": "user"}, enabled=True), name
+        )
+    await app.state.agents.create(
+        AgentCreate.model_validate(
+            {
+                "definition": {
+                    "name": "architect",
+                    "type": "sub",
+                    "extends": "builtin",
+                    "model_ref": "test/test-model",
+                },
+                "write_scope": {"scope": "user"},
+                "enabled": True,
+            }
+        ),
+        "configured-architect",
+    )
+    agent_document["nodes"]["draft"]["tools"] = ["delegate_task"]
+    result = await resolve(resolver, agent_document)
+    architect = next(
+        item for item in result.delegates["draft"] if item.agent.definition.name == "architect"
+    )
+    assert architect.model.model_ref == "test/test-model"
+    assert [item.model_ref for item in architect.fallbacks] == ["secondary/test-model"]
+    retained = references(result)
+    assert ("provider", architect.model.provider_resource_id) in retained
+    assert ("provider", architect.fallbacks[0].provider_resource_id) in retained
+
+
 async def test_unknown_agent_is_not_replaced_by_build(resolver, agent_document):
     agent_document["nodes"]["draft"]["agent_ref"] = "missing"
     with pytest.raises(ServiceError) as error:

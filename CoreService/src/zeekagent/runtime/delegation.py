@@ -113,9 +113,14 @@ class Delegation:
             Limits.model_validate(self.configuration.limits).subagents_per_run
         )
         self.projections: list[GraphEventProjection] = []
+        self.nested: list[Delegation] = []
+        self.child_capacity = self.capacity
 
     def register(self) -> None:
-        if self.configuration.parent_agent_binding is not None:
+        if (
+            self.configuration.parent_agent_binding is not None
+            and not self.configuration.workflow_parent
+        ):
             return
         if self.configuration.file_tool_version < 11 or not self.configuration.subagent_bindings:
             return
@@ -148,6 +153,8 @@ class Delegation:
 
     def child_configuration(self, selected: SubagentBinding, paths: list[str]) -> RunConfiguration:
         permissions = ToolPermissionSnapshot.model_validate(self.configuration.tool_permissions)
+        if permissions.parent is not None:
+            permissions.ancestors.append(permissions.parent)
         permissions.parent = permissions.agent
         if permissions.parent is not None:
             permissions.parent = permissions.parent.model_copy(
@@ -161,6 +168,14 @@ class Delegation:
             update={
                 "agent_binding": selected.agent,
                 "parent_agent_binding": self.configuration.agent_binding,
+                "ancestor_agent_bindings": [
+                    *self.configuration.ancestor_agent_bindings,
+                    *(
+                        [self.configuration.parent_agent_binding]
+                        if self.configuration.parent_agent_binding is not None
+                        else []
+                    ),
+                ],
                 "workflow_parent": False,
                 "model_ref": selected.model.model_ref,
                 "model_binding": selected.model,
@@ -174,6 +189,8 @@ class Delegation:
     async def consume(self, event: dict[str, Any]) -> None:
         for projection in list(self.projections):
             await projection.consume(event)
+        for child in tuple(self.nested):
+            await child.consume(event)
 
     async def event(self, invocation: Invocation) -> None:
         async with self.parent.journal.database.transaction() as transaction:
@@ -330,6 +347,11 @@ class Delegation:
                     or configuration.file_tool_version >= 17
                 ):
                     await tools.prepare()
+                if configuration.workflow_parent and configuration.subagent_bindings:
+                    child_delegation = Delegation(self.driver, tools, self.scope)
+                    child_delegation.capacity = self.child_capacity
+                    child_delegation.register()
+                    self.nested.append(child_delegation)
                 middleware: list[Any] = [
                     *fallbacks,
                     model_retry_middleware(),
