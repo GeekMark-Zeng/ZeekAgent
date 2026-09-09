@@ -2450,6 +2450,7 @@ D43：test_kind=embedding 时禁止 model_ref，使用 Provider 的 embedding_pr
 | `context_version` | integer | 是 | - |  minimum=1 |
 | `source_message_ids` | array<[Id](api-models.md#id)> | 是 | - |  |
 | `summary` | string | 是 | - |  |
+| `usage` | [Usage](api-models.md#usage) | 否 | - | 摘要模型实际用量；未报告的值为 null |
 | `tokens_before` | integer | 是 | - |  minimum=0 |
 | `tokens_after` | integer | 是 | - |  minimum=0 |
 | `expires_at` | string (date-time) | 是 | - |  |
@@ -2493,6 +2494,7 @@ D43：test_kind=embedding 时禁止 model_ref，使用 Provider 的 embedding_pr
 |---|---|---|---|---|
 | `action` | `"apply"` | 是 | - |  |
 | `context` | [Context](api-models.md#context) | 是 | - |  |
+| `effective_at` | `"next_turn"` | 否 | - | 随后接受的 Run 使用选中的预览 |
 
 ### `ContextClear`
 

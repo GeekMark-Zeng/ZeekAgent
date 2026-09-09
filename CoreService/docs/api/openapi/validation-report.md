@@ -1,5 +1,7 @@
 # OpenAPI 文档验证记录
 
+2026-09-09 当前校验：rc.27，设计 146 个操作、109 条路径、295 个模型；模块化 YAML 与分发 JSON 等价校验通过。补充 executeCommand 的 412 版本冲突，以及手动压缩预览 usage、应用 effective_at。运行时实测 135 个操作、100 条路径。测试结果及真实外部联调边界见实施记录。
+
 I10b/I09e 实施增补（2026-09-07）：API rc.14 数量与结构保持不变；澄清登记 Operation 前拒绝的工具调用也可携带 null operation_id。普通文件写入的收据、前后 Artifact 和 unknown 状态通过既有消息/Operation/产物契约读回。本批再次校验模块化与分发规范等价、OpenAPI 标准及 284 个 schema，运行时仍为 74 操作/59 路径。应用回归结果见实施记录。
 
 最新实施校验（2026-09-07）：`1.0.0-rc.14` 允许无副作用的只读 `tool.execution.operation_id` 为 null，仍要求字段出现。设计 146 操作/109 路径/284 模型，运行时 74 操作/59 路径；模块化 YAML、分发 JSON 等价、OpenAPI 标准与全部模型校验通过，原生只读工具实际产生的事件通过设计 Schema 校验。本批应用测试结果见[实施记录](../../implementation/progress.md)。

@@ -78,6 +78,7 @@ CoreService/docs/
 | [工作流草案转换](implementation/workflow-conversion.md) | 五类结构模型、安全解析及未编译草案的 JSON/YAML 互转 |
 | [原生工作流运行底座](implementation/workflow-runtime.md) | StateGraph 编译、汇合、审批/循环、失败处理、显式子图及检查点验证边界 |
 | [服务与工作区设置](implementation/settings.md) | 配置来源、独立版本、部分更新、可恢复文件写入及重启生效范围 |
+| [内置命令与补全目录](implementation/commands.md) | 12 个命令、稳定子动作恢复、五类作用域补全与冻结分页 |
 | [终止任务显式重试](implementation/run-retries.md) | 同 Turn 新 Run、当前副本、未知效果门槛与工作流重新开始 |
 
 ### 2.1 需求：`requirements/`

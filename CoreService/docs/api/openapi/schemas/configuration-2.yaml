@@ -428,6 +428,8 @@ CompressionPreview:
     tokens_after:
       type: integer
       minimum: 0
+    usage:
+      $ref: ../openapi.yaml#/components/schemas/Usage
     expires_at:
       type: string
       format: date-time
@@ -492,6 +494,9 @@ CompressionResult:
         const: apply
       context:
         $ref: ../openapi.yaml#/components/schemas/Context
+      effective_at:
+        type: string
+        const: next_turn
     required:
     - action
     - context

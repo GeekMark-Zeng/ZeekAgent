@@ -102,6 +102,8 @@
         $ref: ../openapi.yaml#/components/responses/Error410
       '413':
         $ref: ../openapi.yaml#/components/responses/Error413
+      '412':
+        $ref: ../openapi.yaml#/components/responses/Error412
       '415':
         $ref: ../openapi.yaml#/components/responses/Error415
       '422':

@@ -17,6 +17,7 @@ from zeekagent.api.approvals import router as approvals_router
 from zeekagent.api.artifacts import router as artifacts_router
 from zeekagent.api.authorizations import router as authorizations_router
 from zeekagent.api.changesets import router as changesets_router
+from zeekagent.api.commands import router as commands_router
 from zeekagent.api.contexts import router as contexts_router
 from zeekagent.api.conversations import router as conversations_router
 from zeekagent.api.credentials import router as credentials_router
@@ -49,6 +50,7 @@ from zeekagent.application.artifacts import ArtifactService
 from zeekagent.application.authorizations import AuthorizationService
 from zeekagent.application.change_apply import ChangeApplyService
 from zeekagent.application.changesets import ChangeSetService
+from zeekagent.application.commands import CommandService
 from zeekagent.application.container_runtime import ContainerRuntime
 from zeekagent.application.credentials import CredentialService
 from zeekagent.application.embedding_tests import EmbeddingTests
@@ -69,6 +71,7 @@ from zeekagent.application.operations import OperationService
 from zeekagent.application.processes import ProcessService
 from zeekagent.application.provider_tests import ProviderTests
 from zeekagent.application.providers import ProviderService
+from zeekagent.application.resources import ResourceService
 from zeekagent.application.run_continuations import RunContinuationService
 from zeekagent.application.runs import RunService
 from zeekagent.application.semantic_memory import SemanticMemoryIndex
@@ -247,6 +250,17 @@ def create_app(
                 ),
             )
             app.state.runs.on_success = app.state.memory_extraction.accept_finished
+            app.state.commands = CommandService(
+                connections.business,
+                settings,
+                ResourceService(
+                    connections.business,
+                    app.state.working_copies.allocate,
+                    verify_agent=app.state.agents.validate_main,
+                ),
+                app.state.fork_previews,
+                app.state.exports,
+            )
             app.state.manual_compression = ManualCompressionService(
                 ArtifactService(connections.business, settings),
                 RunConfigurationResolver(connections.business, settings),
@@ -427,6 +441,7 @@ def create_app(
     app.add_middleware(JSONBodyMiddleware, max_bytes=settings.max_request_bytes)
     app.add_middleware(LocalAccessMiddleware, settings=settings)
     app.include_router(conversations_router)
+    app.include_router(commands_router)
     app.include_router(forks_router)
     app.include_router(credentials_router)
     app.include_router(events_router)

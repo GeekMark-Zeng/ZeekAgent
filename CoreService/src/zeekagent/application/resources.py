@@ -316,8 +316,17 @@ class ResourceService:
         )
 
     async def update_session(
-        self, resource_id: str, request: SessionPatch, version: int
+        self, resource_id: str, request: SessionPatch, version: int, *, key: str | None = None
     ) -> Session:
+        path = f"/internal/command-sessions/{resource_id}"
+        semantics = request.model_dump(mode="json", exclude_unset=True)
+        headers = {"If-Match": f'"{version}"'}
+        if key is not None:
+            cached = await self.database.replay(
+                "PATCH", path, key, semantics, semantic_headers=headers
+            )
+            if cached is not None:
+                return Session.model_validate(cached.body)
         values = request.model_dump(exclude_unset=True)
         if "mode" in values:
             if self.verify_agent is not None:
@@ -335,7 +344,8 @@ class ResourceService:
         if "archived" in values:
             values["archived_at"] = utc_now().isoformat() if values.pop("archived") else None
         values["updated_at"] = utc_now().isoformat()
-        async with self.database.transaction() as transaction:
+
+        async def change(transaction: Transaction) -> MutationResult:
             await transaction.update_versioned(tables.sessions, resource_id, version, values)
             row = (
                 (
@@ -354,7 +364,16 @@ class ResourceService:
             ):
                 resource.working_copy_id = await self.prepare_copy(transaction, resource)
             await configuration_event(transaction, "session", resource)
-        return resource
+            return MutationResult(status_code=200, body=resource.model_dump(mode="json"))
+
+        if key is not None:
+            result = await self.database.mutate(
+                "PATCH", path, key, semantics, change, semantic_headers=headers
+            )
+        else:
+            async with self.database.transaction() as transaction:
+                result = await change(transaction)
+        return Session.model_validate(result.body)
 
     async def list_sessions(
         self,
