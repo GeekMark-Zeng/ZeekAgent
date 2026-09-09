@@ -44,6 +44,7 @@ class MemoryJournal:
         key: str | None = None,
         base_version: int | None = None,
         deleting: bool = False,
+        superseded: Memory | None = None,
     ) -> str:
         identifier = new_id("memory_mutation")
         await transaction.connection.execute(
@@ -51,8 +52,15 @@ class MemoryJournal:
                 id=identifier,
                 memory_id=memory.id,
                 namespace_json=namespace(memory.scope, memory.scope_id),
-                mutation_kind="delete" if deleting else "put",
-                payload_json=memory.model_dump(mode="json"),
+                mutation_kind="delete" if deleting else "replace" if superseded else "put",
+                payload_json=(
+                    {
+                        "memory": memory.model_dump(mode="json"),
+                        "superseded": superseded.model_dump(mode="json"),
+                    }
+                    if superseded
+                    else memory.model_dump(mode="json")
+                ),
                 status="prepared",
                 base_version=base_version,
                 response_json=response.model_dump(mode="json"),
@@ -112,7 +120,11 @@ class MemoryJournal:
         result = MutationResult.model_validate(row["response_json"])
         if row["status"] == "completed":
             return result
-        memory = Memory.model_validate(row["payload_json"])
+        replacing = row["mutation_kind"] == "replace"
+        memory = Memory.model_validate(
+            row["payload_json"]["memory"] if replacing else row["payload_json"]
+        )
+        superseded = Memory.model_validate(row["payload_json"]["superseded"]) if replacing else None
         deleting = row["mutation_kind"] == "delete"
         if deleting:
             await self.store.adelete(tuple(row["namespace_json"]), memory.id)
@@ -120,6 +132,12 @@ class MemoryJournal:
             value = memory.model_dump(mode="json", exclude={"never_forget"})
             value["retain_forever"] = memory.never_forget
             await self.store.aput(tuple(row["namespace_json"]), memory.id, value, index=False)
+            if superseded is not None:
+                value = superseded.model_dump(mode="json", exclude={"never_forget"})
+                value["retain_forever"] = superseded.never_forget
+                await self.store.aput(
+                    tuple(row["namespace_json"]), superseded.id, value, index=False
+                )
 
         async def finish(transaction: Transaction) -> MutationResult:
             state = await transaction.connection.scalar(
@@ -140,6 +158,24 @@ class MemoryJournal:
             else:
                 await transaction.update_versioned(
                     memory_catalog, memory.id, row["base_version"], {"deleted": deleting}
+                )
+            if superseded is not None:
+                await transaction.update_versioned(
+                    memory_catalog, superseded.id, superseded.version - 1, {"deleted": False}
+                )
+                await transaction.connection.execute(
+                    text("DELETE FROM zeek_memory_search WHERE memory_id = :id"),
+                    {"id": superseded.id},
+                )
+                await transaction.append_event(
+                    EventDraft(
+                        type="memory.changed",
+                        payload={
+                            "memory_id": superseded.id,
+                            "version": superseded.version,
+                            "action": "updated",
+                        },
+                    )
                 )
             await transaction.connection.execute(
                 text("DELETE FROM zeek_memory_search WHERE memory_id = :id"), {"id": memory.id}

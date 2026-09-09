@@ -128,7 +128,11 @@ class MemoryService:
             )
             pending = await connection.scalar(
                 select(memory_mutations.c.mutation_kind).where(
-                    memory_mutations.c.memory_id == identifier,
+                    or_(
+                        memory_mutations.c.memory_id == identifier,
+                        memory_mutations.c.payload_json["superseded"]["id"].as_string()
+                        == identifier,
+                    ),
                     memory_mutations.c.status == "prepared",
                 )
             )
@@ -242,6 +246,7 @@ class MemoryService:
         source_digest: str,
         source_ids: list[str],
         job_id: str,
+        replacement: Memory | None = None,
     ) -> str | None:
         key = content_digest(
             {
@@ -256,6 +261,7 @@ class MemoryService:
             "source_digest": source_digest,
             "source_ids": [source for source in source_ids],
             "job_id": job_id,
+            **({"replacement": replacement.model_dump(mode="json")} if replacement else {}),
         }
         async with self.lock:
             await self._recover()
@@ -294,6 +300,37 @@ class MemoryService:
                 )
             if blocked is not None:
                 return None
+            replaced = None
+            if fact.supersedes is not None:
+                if replacement is None or replacement.id != fact.supersedes:
+                    raise ServiceError(
+                        ErrorCode.INVALID_REQUEST,
+                        "A replacement requires its frozen candidate.",
+                        422,
+                    )
+                try:
+                    current = await self._visible(replacement.id)
+                except ServiceError as error:
+                    if error.code != ErrorCode.RESOURCE_NOT_FOUND:
+                        raise
+                    current = None
+                if (
+                    current != replacement
+                    or replacement.status != "active"
+                    or (replacement.scope, replacement.scope_id) != (scope, scope_id)
+                ):
+                    raise ServiceError(
+                        ErrorCode.VERSION_CONFLICT,
+                        "The replacement candidate is no longer current.",
+                        409,
+                    )
+                replaced = replacement.model_copy(
+                    update={
+                        "status": "superseded",
+                        "version": replacement.version + 1,
+                        "updated_at": utc_now(),
+                    }
+                )
             for identifier in identifiers:
                 try:
                     existing = await self._visible(identifier)
@@ -304,6 +341,13 @@ class MemoryService:
                 if existing.status == "active" and fingerprint(existing.content) == fingerprint(
                     fact.content
                 ):
+                    if replaced is not None and existing.id != replaced.id:
+                        raise ServiceError(
+                            ErrorCode.VERSION_CONFLICT,
+                            "An equivalent replacement already exists; "
+                            "retain both source histories.",
+                            409,
+                        )
                     return existing.id
             now = utc_now()
             memory = Memory(
@@ -319,6 +363,7 @@ class MemoryService:
                 source_digest=source_digest,
                 never_forget=False,
                 status="active",
+                supersedes=replaced.id if replaced else None,
             )
             result = MutationResult(status_code=201, body=memory.model_dump(mode="json"))
             async with self.database.transaction() as transaction:
@@ -330,6 +375,7 @@ class MemoryService:
                     method="POST",
                     path="/internal/extracted-memories",
                     key=key,
+                    superseded=replaced,
                 )
             await self._apply(mutation)
             return memory.id
@@ -435,14 +481,16 @@ class MemoryService:
                     break
             return MemorySearchResult(mode="keyword", items=items)
 
-    async def relevant(self, query: str, workspace_id: str | None, limit: int) -> list[Memory]:
+    async def relevant(
+        self, query: str, workspace_id: str | None, limit: int, *, keyword_only: bool = False
+    ) -> list[Memory]:
         """Recall across authorized scopes and reread Store facts before returning any content."""
         if limit < 1:
             raise ValueError("The memory retrieval limit must be positive.")
         tokens = search_tokens(query)
         if not tokens:
             return []
-        if self.semantic is not None:
+        if self.semantic is not None and not keyword_only:
             provider = await self.semantic.selected()
             if provider is not None:
                 semantic_result = await self._semantic_search(

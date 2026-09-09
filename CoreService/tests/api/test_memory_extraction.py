@@ -75,6 +75,8 @@ def extraction_app(tmp_path, native="native"):
                     }
                 ],
             }
+            if controls.get("replacement"):
+                value["facts"][0].update(controls["replacement"])
             stream = (
                 json_stream(value)
                 if payload.get("response_format") or native == "text"
