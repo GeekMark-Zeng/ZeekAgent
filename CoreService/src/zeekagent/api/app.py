@@ -59,6 +59,7 @@ from zeekagent.application.grants import GrantService
 from zeekagent.application.job_approvals import JobApprovalService
 from zeekagent.application.jobs import JobService
 from zeekagent.application.maintenance import retain_events
+from zeekagent.application.manual_compression import ManualCompressionService
 from zeekagent.application.mcp_connections import McpConnectionService
 from zeekagent.application.mcp_servers import McpServerService
 from zeekagent.application.memories import MemoryService
@@ -246,6 +247,11 @@ def create_app(
                 ),
             )
             app.state.runs.on_success = app.state.memory_extraction.accept_finished
+            app.state.manual_compression = ManualCompressionService(
+                ArtifactService(connections.business, settings),
+                RunConfigurationResolver(connections.business, settings),
+                app.state.memory_extraction.model,
+            )
             app.state.workflow_drafting = WorkflowDraftingService(
                 app.state.workflow_conversion,
                 app.state.jobs,

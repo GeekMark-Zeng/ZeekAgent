@@ -3,7 +3,7 @@
 import json
 
 from langchain_core.messages import HumanMessage, messages_from_dict
-from sqlalchemy import select
+from sqlalchemy import literal, select
 from sqlalchemy.dialects.sqlite import insert
 
 from zeekagent.application.artifacts import ArtifactService
@@ -69,21 +69,19 @@ async def summary_candidates(
             context_summaries.c.session_id == run.session_id,
             context_summaries.c.context_epoch == configuration.context_epoch,
         )
-        query = (
-            query.where(
-                (context_summaries.c.kind == "automatic")
-                | context_summaries.c.artifact_id.in_(configuration.manual_summary_ids)
-            )
-            if automatic
-            else query.where(context_summaries.c.artifact_id.in_(configuration.manual_summary_ids))
+        manual_rows = await connection.scalars(
+            query.where(context_summaries.c.artifact_id.in_(configuration.manual_summary_ids))
         )
+        records = [ContextSummaryRecord.model_validate(value) for value in manual_rows]
         rows = await connection.scalars(
-            query.order_by(
-                context_summaries.c.created_at.desc(), context_summaries.c.artifact_id
-            ).limit(100)
+            query.where(context_summaries.c.kind == "automatic", literal(automatic))
+            .order_by(context_summaries.c.created_at.desc(), context_summaries.c.artifact_id)
+            .limit(100)
         )
-        records = [ContextSummaryRecord.model_validate(value) for value in rows]
-    return sorted(records, key=lambda item: len(item.sources), reverse=True)
+        records.extend(ContextSummaryRecord.model_validate(value) for value in rows)
+    return sorted(
+        records, key=lambda item: (item.kind == "manual", len(item.sources)), reverse=True
+    )
 
 
 async def load_summary(artifacts: ArtifactService, record: ContextSummaryRecord) -> HumanMessage:

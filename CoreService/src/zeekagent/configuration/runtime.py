@@ -3,6 +3,7 @@
 from collections.abc import Awaitable, Callable
 
 from pydantic import BaseModel, JsonValue, TypeAdapter, ValidationError
+from sqlalchemy import select
 
 from zeekagent.config import AppSettings
 from zeekagent.configuration.agent_catalog import AgentCatalog, resolve_reference
@@ -30,6 +31,7 @@ from zeekagent.domain.sandbox import SandboxSettings
 from zeekagent.domain.tool_permissions import AgentToolLimit
 from zeekagent.domain.web_tools import WebSettings
 from zeekagent.domain.working_copies import WorkingCopySettings
+from zeekagent.persistence.summary_tables import context_summaries
 from zeekagent.persistence.transactions import Database
 
 
@@ -90,6 +92,7 @@ class RunConfigurationResolver:
         bind_agent: Callable[[str, str | None], Awaitable[AgentBinding]] | None = None,
     ) -> None:
         self.models = ModelResolver(database, settings)
+        self.database = database
         self.settings = settings
         self.agent_catalog = AgentCatalog(database, settings)
         self.skill_catalog = SkillCatalog(database, settings, settings.user_home)
@@ -334,7 +337,21 @@ class RunConfigurationResolver:
                     and all(item.model_ref != candidate.model_ref for item in extraction_fallbacks)
                 ):
                     extraction_fallbacks.append(candidate)
+        async with self.database.engine.connect() as connection:
+            manual_summaries = list(
+                await connection.scalars(
+                    select(context_summaries.c.artifact_id)
+                    .where(
+                        context_summaries.c.session_id == session.id,
+                        context_summaries.c.context_epoch == session.context_epoch,
+                        context_summaries.c.kind == "manual",
+                        context_summaries.c.active.is_(True),
+                    )
+                    .order_by(context_summaries.c.created_at, context_summaries.c.artifact_id)
+                )
+            )
         return RunConfiguration(
+            manual_summary_ids=manual_summaries,
             mode=request.mode or session.mode,
             model_ref=binding.model_ref if binding else None,
             model_binding=binding,

@@ -4764,6 +4764,8 @@ If-Match 检查固定消息集合的版本。固定操作保留合法的工具�
 
 `POST /api/v1/sessions/{session_id}/context/compressions` — 预览或应用上下文压缩
 
+预览冻结来源与固定集合，默认 30 分钟有效；生成或应用时历史/Context 修订变化返回 412，过期返回 410。压缩保留窗口之前的完整非固定前缀，没有可压缩前缀返回 422。应用返回 `kind=projection` 的未来上下文及 `effective_at=next_turn`，后续接受的 Run 使用该选择；已经接受的 Run 保留原配置。GET context 仍返回实际模型调用记录。`tokens_before/after` 为对话投影估算；预览 `usage` 为摘要调用真实用量，缺失不记零。
+
 If-Match 检查有效上下文版本。apply 必须提供匹配的预览和 expected_context_version，原始历史保持保留。预览可能调用配置的摘要模型，因此要求幂等键。 If-Match 必须匹配本操作目标资源的版本，正文 expected_version 须与之一致；审批的 request_version 独立检查，不受此一致性要求约束。版本针对本操作指定的资源，不自动使用父会话版本。 必须提供 Idempotency-Key。同一幂等键对应不同语义输入时返回 409。
 
 **参数**

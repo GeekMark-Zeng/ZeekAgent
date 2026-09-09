@@ -15,8 +15,31 @@ from zeekagent.application.context_pins import ContextPinService
 from zeekagent.application.contexts import ContextService
 from zeekagent.domain.context_pins import ContextPins, ContextPinsUpdate
 from zeekagent.domain.contexts import Context, ContextClear, ContextClearResult
+from zeekagent.domain.manual_compression import (
+    CompressionApplyResult,
+    CompressionPreviewResult,
+    ContextCompression,
+)
 
 router = APIRouter(prefix="/api/v1", tags=["Context"])
+
+
+@router.post(
+    "/sessions/{session_id}/context/compressions",
+    operation_id="compressContext",
+    response_model=CompressionPreviewResult | CompressionApplyResult,
+    openapi_extra=VERSIONED_IDEMPOTENT,
+)
+async def compress_context(
+    session_id: str,
+    body: ContextCompression,
+    request: Request,
+    version: ResourceVersion,
+    key: IdempotencyKey,
+) -> JSONResponse:
+    return mutation_response(
+        await request.app.state.manual_compression.execute(session_id, body, version, key)
+    )
 
 
 def pin_service(request: Request) -> ContextPinService:
