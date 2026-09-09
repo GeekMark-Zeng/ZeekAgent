@@ -29,6 +29,7 @@ from zeekagent.runtime.agent_policy import AgentPolicy
 from zeekagent.runtime.cleanup import complete_cleanup
 from zeekagent.runtime.mcp_rounds import McpRounds
 from zeekagent.runtime.policy import SteeringBoundary
+from zeekagent.runtime.review_dispatch import reviewed_result
 
 
 class McpTools:
@@ -201,6 +202,7 @@ class McpTools:
             ):
                 result = await actor.invoke(binding.tool.name, arguments, call.tool_call_id)
             result.name = binding.tool.id
+            result = reviewed_result(result)
             lease = await self.operations.record_start(operation.id, operation.version)
             artifact = await publish_tool_artifact(
                 self.artifacts,

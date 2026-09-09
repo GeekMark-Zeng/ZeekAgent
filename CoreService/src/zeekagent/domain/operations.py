@@ -29,6 +29,9 @@ class Operation(Resource):
     execution_context: ExecutionContext
     status: OperationStatus = "not_started"
     result: JsonValue = None
+    edited_from_approval_id: str | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
 
     @model_validator(mode="after")
     def owner_is_unambiguous(self) -> Self:

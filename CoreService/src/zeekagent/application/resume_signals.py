@@ -16,6 +16,7 @@ from zeekagent.application.mcp_elicitation import (
 )
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.runs import Run, RunInput
+from zeekagent.persistence.approval_tables import approvals
 from zeekagent.persistence.run_tables import run_inputs, run_questions
 from zeekagent.persistence.transactions import Transaction
 
@@ -34,10 +35,17 @@ async def resolved_signals(
                 )
             if item.value.get("kind") == "approval":
                 approval = await get_approval(transaction, item.value.get("approval_id", ""))
+                edited = False
+                if approval.status == "superseded":
+                    decision = await transaction.connection.scalar(
+                        select(approvals.c.decision_json).where(approvals.c.id == approval.id)
+                    )
+                    edited = isinstance(decision, dict) and decision.get("decision") == "edit"
                 if (
                     approval.run_id != run.id
                     or approval.generation != run.generation
                     or approval.status not in {"approved", "rejected"}
+                    and not edited
                 ):
                     raise ServiceError(
                         ErrorCode.DEPENDENCY_CONFLICT,

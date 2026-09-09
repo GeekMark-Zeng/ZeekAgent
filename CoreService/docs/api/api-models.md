@@ -1418,6 +1418,7 @@ D38 的持久问题资源，不随 SSE 保留清理删除。
 | `execution_context` | [ExecutionContext](api-models.md#executioncontext) | 是 | - |  |
 | `status` | `not_started / running / succeeded / failed / unknown` | 是 | - |  |
 | `result` | [JsonValue](api-models.md#jsonvalue) | 否 | - |  |
+| `edited_from_approval_id` | string / null | 否 | - | 产生这次新操作的已编辑审批，便于关联旧提案；未编辑时省略。 |
 
 允许额外字段
 
@@ -1473,6 +1474,10 @@ D38 的持久问题资源，不随 SSE 保留清理删除。
 | `target` | [JsonObject](api-models.md#jsonobject) | 是 | - |  |
 | `high_risk` | boolean | 是 | - |  |
 | `allowed_decisions` | array<`approve / reject / edit`> | 是 | - |  |
+| `editable_tool_name` | string / null | 否 | - | 可编辑调用的固定工具名；不能通过 edit 更换工具。 |
+| `editable_args` | object / null | 否 | - | 本次完整可编辑参数，提供 edit 时返回。 |
+| `argument_schema` | object / null | 否 | - | 冻结的参数 JSON Schema；执行前仍检查实际参数和权限。 |
+| `edited_from_approval_id` | string / null | 否 | - | 同一编辑链中的上一份审批。 |
 | `allowed_grant_scopes` | array<`none / session / workspace / user`> | 是 | - |  |
 | `status` | `pending / approved / rejected / superseded / expired` | 是 | - |  |
 | `expires_at` | string (date-time) / null | 是 | - |  |

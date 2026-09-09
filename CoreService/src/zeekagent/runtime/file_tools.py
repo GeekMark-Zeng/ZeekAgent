@@ -18,6 +18,7 @@ from langgraph.types import Command
 from pydantic import Field, field_validator
 from sqlalchemy import select
 
+from zeekagent.application.approval_editing import editable_review
 from zeekagent.application.approvals import ApprovalService
 from zeekagent.application.artifacts import ArtifactService
 from zeekagent.application.credentials import CredentialService
@@ -69,6 +70,7 @@ from zeekagent.runtime.model_observer import ModelObserver
 from zeekagent.runtime.pipeline_snapshots import PipelineSnapshots
 from zeekagent.runtime.policy import SteeringBoundary
 from zeekagent.runtime.process_tools import process_tool
+from zeekagent.runtime.review_dispatch import prepare_reviewed_call, reviewed_result
 from zeekagent.runtime.shell_tools import ShellTools
 from zeekagent.runtime.skill_context import SkillContext, SkillState, UseSkillInput
 from zeekagent.runtime.web_tools import WebTools
@@ -817,10 +819,29 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                 f"{self.observer.invocation_id}:{source.attempt_id}:{request.tool_call['id']}",
                 tool_call_id=tool_call_id,
             )
+            review = None
+            name = request.tool_call["name"]
+            tool = next((tool for tool in self.tools if tool.name == name), None)
+            if (
+                tool is not None
+                and self.configuration.file_tool_version >= 19
+                and (name in WRITE_TOOLS or name == "run_shell" or name in self.mcp_bindings)
+            ):
+                request, call.logical_key, review = await prepare_reviewed_call(
+                    self.journal.database,
+                    self.run,
+                    self.observer.invocation_id,
+                    request,
+                    call.logical_key,
+                    tool,
+                    mcp=name in self.mcp_bindings,
+                )
             token = self.active_call.set(call)
+            review_token = editable_review.set(review)
             try:
                 return await self.dispatch(request, handler)
             finally:
+                editable_review.reset(review_token)
                 self.active_call.reset(token)
 
     @asynccontextmanager
@@ -875,6 +896,10 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             )
             result = ToolMessage(content=text, tool_call_id=call["id"], status="error")
         finally:
+            if result is not None:
+                result = reviewed_result(result)
+            review_context = editable_review.get()
+            edited_from = review_context.edited_from if review_context else None
             status: Literal["succeeded", "failed", "cancelled"] = (
                 "cancelled"
                 if cancelled
@@ -931,6 +956,11 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                                 data={
                                     "status": result.status,
                                     "operation_id": state.operation.id if state.operation else None,
+                                    **(
+                                        {"edited_from_approval_id": edited_from}
+                                        if edited_from is not None
+                                        else {}
+                                    ),
                                     **(
                                         {"native_mcp_result": True}
                                         if call["name"] in self.mcp_bindings and artifact_id

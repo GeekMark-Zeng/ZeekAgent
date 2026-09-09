@@ -129,6 +129,43 @@ async def test_rejecting_shell_does_not_create_a_process(execution, tmp_path):
     assert (await runs.get(run.id)).status == "succeeded"
     page = await driver.processes.list_run(run.id, limit=50, cursor=None, snapshot_cursor=None)
     assert page.items == []
+
+
+async def test_editing_shell_requires_new_review_and_only_runs_the_edited_command(
+    execution, tmp_path
+):
+    runs, driver, *_ = execution
+    session, run, service, approval, _ = await reviewed_command(execution, tmp_path)
+    assert "edit" in approval.allowed_decisions
+    command = python_command(
+        'from pathlib import Path; Path("edited.txt").write_text("edited-shell")'
+    )
+    edited = await service.decide(
+        approval.id,
+        ApprovalDecision(
+            expected_version=approval.request_version,
+            decision="edit",
+            action_digest=approval.action_digest,
+            edited_args={"command": command, "background": False},
+        ),
+        approval.version,
+        "edit-shell",
+    )
+    assert edited.body["resume_queued"] is True
+    await driver.execute(await runs.claim("edited"))
+    current = await runs.get(run.id)
+    assert current.status == "waiting_approval"
+    next_approval = await service.get(current.pending_approval_ids[0])
+    assert next_approval.request_version == 2 and next_approval.high_risk is True
+    assert next_approval.edited_from_approval_id == approval.id
+    await approve(service, next_approval)
+    await driver.execute(await runs.claim("approved-edit"))
+    assert (await runs.get(run.id)).status == "succeeded"
+    copy, _, _ = await services(execution, session)
+    assert (Path(copy.root_path) / "edited.txt").read_text() == "edited-shell"
+    assert not (Path(copy.root_path) / "generated.txt").exists()
+    processes = await driver.processes.list_run(run.id, limit=50, cursor=None, snapshot_cursor=None)
+    assert len(processes.items) == 1
     assert (await effect_rows(runs, run.id))[0]["status"] == "not_started"
 
 

@@ -54,6 +54,14 @@ async def mcp_agent(connections_api, request):
         "model_transport"
     ]
     app.state.mcp_test_calls = []
+    if request.node.callspec.params["connections_api"].get("editable"):
+
+        @remote.tool(name="ping")
+        async def editable_ping(label: str = "original") -> str:
+            """Return a reviewed label."""
+            app.state.mcp_test_calls.append(label)
+            return label
+
     if request.node.callspec.params["connections_api"].get("elicitation"):
 
         @remote.tool(name="ping")
@@ -118,6 +126,33 @@ async def mcp_agent(connections_api, request):
     )
     assert enabled.status_code == 200, enabled.text
     yield connections_api, enabled.json()
+
+
+@pytest.mark.parametrize(
+    "connections_api", [{"model_transport": ModelTransport(), "editable": True}], indirect=True
+)
+async def test_edit_mcp_arguments_is_reapproved_and_sent_once(mcp_agent):
+    from tests.runtime.test_edited_approvals import decision, next_review
+
+    fixture, _ = mcp_agent
+    app, client, _, session, _, _ = fixture
+    accepted = (await create_turn(client, session["id"], "editable-mcp")).json()
+    run = await wait_status(client, accepted["run_id"], {"waiting_approval", "failed", "succeeded"})
+    assert run["status"] == "waiting_approval", run
+    approval = (await app.state.approvals.get(run["pending_approval_ids"][0])).model_dump(
+        mode="json"
+    )
+    assert "edit" in approval["allowed_decisions"]
+    changed = await decision(client, approval, "edit", "mcp-edit", edited_args={"label": "edited"})
+    assert changed.status_code == 200, changed.text
+    updated = await next_review(client, run["id"], 2)
+    assert updated["high_risk"] is True and updated["allowed_grant_scopes"] == ["none"]
+    assert app.state.mcp_test_calls == []
+    response = await decision(client, updated, "approve", "mcp-approve")
+    assert response.status_code == 200, response.text
+    final = await wait_status(client, run["id"], {"succeeded", "failed", "recovery_required"})
+    assert final["status"] == "succeeded", final
+    assert app.state.mcp_test_calls == ["edited"]
 
 
 @pytest.mark.parametrize("connections_api", [{"model_transport": ModelTransport()}], indirect=True)

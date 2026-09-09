@@ -1968,7 +1968,11 @@ session_id 和 run_id 至多提供一个；均不提供时订阅全部本机服�
 
 `POST /api/v1/approvals/{approval_id}/decisions` — 批准、拒绝或编辑操作
 
-首个通过比较并更新校验的有效决定生效。高危操作要求 grant_scope=none。编辑参数会生成新摘要并重新判断权限，不会隐式授权修改后的参数。正文 expected_version 检查 Approval.request_version；If-Match 独立检查 Approval.version，两个版本无需相等。 If-Match 必须匹配本操作目标资源的版本，正文 expected_version 须与之一致；审批的 request_version 独立检查，不受此一致性要求约束。版本针对本操作指定的资源，不自动使用父会话版本。 必须提供 Idempotency-Key。同一幂等键对应不同语义输入时返回 409。
+首个有效 CAS 决定生效。正文 expected_version 检查 Approval.request_version，If-Match 独立检查 Approval.version。只有 allowed_decisions 包含 edit 时才能提交完整 edited_args；工具名固定，参数按 argument_schema 校验。
+
+编辑会把旧审批标记为 superseded 并排队原生续跑；服务以新参数生成新操作/请求版本并重新判断权限。仍需确认时通过 approval.request 事件发布新审批，因此当前响应的 new_approval_id 可为 null。高危动作继续逐次确认，旧批准和 Grant 不授权新参数。文件写入、Shell 和 Agent MCP 调用可提供编辑，其他动作以实际返回的 allowed_decisions 为准。
+
+必须提供 Idempotency-Key；同键不同语义返回 409。批准不保证执行成功，目标内容或实时权限改变仍可能阻止派发。
 
 **参数**
 

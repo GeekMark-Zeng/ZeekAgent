@@ -154,7 +154,11 @@
     operationId: decideApproval
     summary: Approve reject or edit an action
     description: The first valid compare-and-set decision wins. High-risk actions require grant_scope=none. An edit
-      creates a new digest and reevaluates permission; it never silently authorizes changed arguments. Body expected_version
+      supersedes the old approval after validating the frozen argument_schema and queues native continuation.
+      A new operation and request version are prepared with current permissions. If review is still required,
+      approval.request publishes the new approval asynchronously; new_approval_id can be null in this response.
+      File writes, shell and agent MCP calls can offer edit; other actions expose their supported decisions.
+      Tool names cannot change and old grants never authorize changed arguments. Body expected_version
       targets Approval.request_version, while If-Match independently checks Approval.version. These versions need
       not be equal. If-Match must match the resource version; expected_version in the body must agree unless this
       is an approval request_version check, which is independent. The version target is the resource named by this

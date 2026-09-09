@@ -7,6 +7,7 @@ from pydantic import JsonValue
 from sqlalchemy import insert, select
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
+from zeekagent.application.approval_editing import editable_review
 from zeekagent.application.artifacts import ArtifactService
 from zeekagent.application.jobs import job_event, job_row
 from zeekagent.domain.errors import ErrorCode, ServiceError
@@ -167,6 +168,9 @@ class OperationService:
             action_digest=digest,
             execution_context=context,
         )
+        review = editable_review.get()
+        if review is not None and review.matches(run_id, invocation_id):
+            candidate.edited_from_approval_id = review.edited_from
         owner_key = f"run:{run_id}" if run_id is not None else f"job:{job_id}"
         async with self.database.transaction() as transaction:
             existing = await transaction.connection.scalar(

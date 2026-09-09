@@ -1,6 +1,7 @@
 """Native file reviews preserve the exact proposal and gate the actual effect."""
 
 import json
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 import httpx
@@ -15,8 +16,9 @@ from zeekagent.api.app import create_app
 from zeekagent.config import AppSettings
 
 
-@pytest.fixture
-async def reviewed(tmp_path):
+@asynccontextmanager
+async def reviewed_service(tmp_path, proposals=None):
+    proposals = proposals or [("write_file", {"path": "new.txt", "content": "reviewed content"})]
     definition = binding("openai_chat").provider.model_dump(mode="json")
     definition["model_profiles"][0]["max_input_tokens"] = 16384
     document = {
@@ -32,11 +34,7 @@ async def reviewed(tmp_path):
 
     def respond(request):
         requests.append(json.loads(request.content))
-        content = (
-            tool_stream([("write_file", {"path": "new.txt", "content": "reviewed content"})])
-            if len(requests) == 1
-            else chat_stream()
-        )
+        content = tool_stream(proposals) if len(requests) == 1 else chat_stream()
         return httpx2.Response(
             200, headers={"Content-Type": "text/event-stream"}, content=content.encode()
         )
@@ -59,13 +57,23 @@ async def reviewed(tmp_path):
             )
             assert run["status"] == "waiting_approval", run
             approvals = (await client.get(f"/api/v1/approvals?run_id={run['id']}")).json()["items"]
-            assert len(approvals) == 1
-            approval = approvals[0]
+            assert len(approvals) == len(proposals)
+            approval = next(
+                value
+                for value in approvals
+                if value["normalized_action"]["arguments"]["path"] == proposals[0][1]["path"]
+            )
             copy = (await client.get(f"/api/v1/working-copies/{session['working_copy_id']}")).json()
             target = Path(copy["root_path"]) / "new.txt"
             assert not target.exists()
             assert approval["normalized_action"]["arguments"]["content"] == "reviewed content"
             yield app, client, run, approval, target, requests, config, document
+
+
+@pytest.fixture
+async def reviewed(tmp_path):
+    async with reviewed_service(tmp_path) as value:
+        yield value
 
 
 async def decide(client, approval, decision):

@@ -49,6 +49,11 @@ Operation:
       - unknown
     result:
       $ref: ../openapi.yaml#/components/schemas/JsonValue
+    edited_from_approval_id:
+      type:
+      - string
+      - 'null'
+      description: The superseded approval whose edited arguments produced this operation.
   required:
   - id
   - version
@@ -180,6 +185,28 @@ Approval:
       - type: string
         format: date-time
       - type: 'null'
+    editable_tool_name:
+      type:
+      - string
+      - 'null'
+      description: The fixed tool name; editing cannot select another tool.
+    editable_args:
+      type:
+      - object
+      - 'null'
+      additionalProperties: true
+      description: Complete editable arguments, available only when edit is offered.
+    argument_schema:
+      type:
+      - object
+      - 'null'
+      additionalProperties: true
+      description: Frozen JSON Schema for edited_args. Runtime validation and permission checks still apply.
+    edited_from_approval_id:
+      type:
+      - string
+      - 'null'
+      description: The previous approval in this edit chain.
   required:
   - id
   - version
@@ -722,8 +749,8 @@ ChangeSetCreate:
       type: boolean
   title: ChangeSetCreate
   type: object
-  description: Default to the current rolling baseline. refresh_target_base explicitly captures the original
-    directory as a new baseline without writing project files; it cannot be combined with base_snapshot_id.
+  description: Default to the current rolling baseline. refresh_target_base explicitly captures the original directory
+    as a new baseline without writing project files; it cannot be combined with base_snapshot_id.
 ChangeSetDecision:
   additionalProperties: false
   properties:

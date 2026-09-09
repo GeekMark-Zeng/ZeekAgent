@@ -4,6 +4,14 @@
 
 本文件按重要改动记录实现范围、验证、限制和提交标题。提交短哈希在后续记录中补充；本条记录与对应改动同次提交，可用标题在仓库 Git 历史中定位。
 
+## 2026-09-09 · I08g 原生工具审批参数编辑
+
+- I26c 提交 `bbbe0bd`。通过 docs-langchain/reference-langchain 核验 interrupt 的任务内恢复顺序；沿用原生 checkpoint 与 Command 恢复，业务层只衔接参数 Schema、CAS 和新操作身份。
+- 文件写入、Shell 和 Agent MCP 可返回 edit 能力；旧审批变为 superseded，按持久编辑链消费恢复值，为新参数重新准备/判断权限，仍需审批时生成新请求版本。公开字段提供完整参数、Schema 及 edited_from_approval_id，模型和持久 MCP 产物保留实际编辑说明。
+- 6 项文件编辑/非法参数/服务重启/并行工具测试通过，真实 Shell 与 MCP 编辑各一项通过；51 项相关审批、操作台账、工具和可移植包回归通过。旧 Run 的工具版本不增加能力，新 Run 使用版本 19。
+- OpenAPI rc.31 同步可选字段与异步新审批语义，工作区包 Schema 同步 Operation 的来源字段；端点数量保持 146/109。其余运行能力与最终验收继续实施，本批未运行完整套件。
+- 提交标题：`feat(core): resume edited tool approvals with fresh effect identities`。
+
 ## 2026-09-09 · I26c 可恢复工作区导入与历史重建
 
 - I26b 提交 `d73d3c8`。接通 importWorkspace，冻结本地/Git/Artifact 来源、目标名称及配置摘要；声明保持未启用，重名支持拒绝或重命名，配置值冲突不覆盖。完整源 ZIP 作为保留审计产物。

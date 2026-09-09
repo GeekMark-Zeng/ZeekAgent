@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Literal, Self
 
-from pydantic import JsonValue, StrictBool, model_validator
+from pydantic import Field, JsonValue, StrictBool, model_validator
 
 from zeekagent.domain.models import PositiveInt, StrictModel
 from zeekagent.domain.operations import Digest, ExecutionContext
@@ -28,6 +28,16 @@ class Approval(Resource):
     allowed_decisions: list[Decision] = ["approve", "reject"]
     allowed_grant_scopes: list[Literal["none", "session", "workspace", "user"]]
     status: ApprovalStatus = "pending"
+    editable_tool_name: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    editable_args: dict[str, JsonValue] | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
+    argument_schema: dict[str, JsonValue] | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
+    edited_from_approval_id: str | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
     expires_at: datetime | None = None
 
     @model_validator(mode="after")

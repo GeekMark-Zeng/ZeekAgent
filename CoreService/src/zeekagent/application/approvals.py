@@ -6,6 +6,7 @@ from datetime import datetime
 from pydantic import JsonValue
 from sqlalchemy import insert, select
 
+from zeekagent.application.approval_editing import editable_review, validate_edited_arguments
 from zeekagent.application.grants import create_grant, owner_scopes
 from zeekagent.application.jobs import job_event, job_row
 from zeekagent.application.operations import operation_row
@@ -119,6 +120,11 @@ class ApprovalService:
                 (await operation_row(transaction, operation_id))["snapshot_json"]
             )
             now = utc_now()
+            review = editable_review.get()
+            if review is not None and not review.matches(operation.run_id, operation.invocation_id):
+                review = None
+            if review is not None:
+                request_version = review.request_version
             candidate = Approval(
                 id=new_id("approval"),
                 created_at=now,
@@ -135,6 +141,13 @@ class ApprovalService:
                 allowed_grant_scopes=["none", *dict.fromkeys(grant_scopes)],
                 expires_at=expires_at,
                 interrupt_ref=interrupt_ref,
+                allowed_decisions=["approve", "reject", "edit"]
+                if review
+                else ["approve", "reject"],
+                editable_tool_name=review.tool_name if review else None,
+                editable_args=review.arguments if review else None,
+                argument_schema=review.schema if review else None,
+                edited_from_approval_id=review.edited_from if review else None,
             )
             existing = await transaction.connection.scalar(
                 select(approvals.c.snapshot_json).where(
@@ -286,10 +299,17 @@ class ApprovalService:
                 if request.grant_scope != "none"
                 else None
             )
+            if request.decision == "edit":
+                assert request.edited_args is not None
+                validate_edited_arguments(approval, request.edited_args)
             updated = await finish_approval(
                 transaction,
                 approval,
-                "approved" if request.decision == "approve" else "rejected",
+                "approved"
+                if request.decision == "approve"
+                else "superseded"
+                if request.decision == "edit"
+                else "rejected",
                 semantics,
             )
             await remove_pending(transaction, approval)
