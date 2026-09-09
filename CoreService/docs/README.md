@@ -59,6 +59,7 @@ CoreService/docs/
 | [消息分叉与文件边界](implementation/forks.md) | 冻结历史、明确文件边界、独立副本、会话树与授权重校验 |
 | [历史检查点与重放](implementation/replays.md) | 根检查点列表、影响预检、原线程新 Run、当前文件保护及历史上下文来源 |
 | [实施记录](implementation/progress.md) | 每项重要改动的实现内容、验证证据、限制和关联提交 |
+| [ripgrep 跨平台分发](implementation/vendor-ripgrep.md) | 固定官方二进制、许可证、摘要与通用 wheel 可执行权限 |
 | [依赖锁定与兼容验证](implementation/dependency-validation.md) | 实际安装版本、公开接口运行验证、构建结果及尚未验证的平台/外部依赖 |
 | [模型配置与原生适配](implementation/model-integration.md) | D39 模型优先级、当前配置读取格式、三种协议的薄适配及测试边界 |
 | [导出、分享与 Job 恢复](implementation/exports.md) | 冻结历史导出、ZIP、Gist 精确预览/发布及未知结果恢复 |

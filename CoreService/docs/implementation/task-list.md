@@ -173,6 +173,7 @@
 - [ ] I27 完成 ripgrep 固定版本与许可证/来源、vendor→PATH→回退、wheel 构建、Windows/macOS/Linux 安装验证、运行/运维文档和最终交付记录。
   - [x] I27a vendor 平台路径与摘要检查、PATH/有限回退、wheel 资源包含规则；已验证本机 PATH ripgrep，尚未附带平台二进制、真实清单和许可证，整项仍未完成。
   - [x] I27b 导出与 uv.lock 一致的 requirements.lock.txt，独立 Windows 虚拟环境实际安装 wheel、启动服务并读回目录；基础安装不含 Docker SDK，显式 sandbox extra 可后装。其他操作系统、最终发布版本及全部功能安装验收仍待完成。
+  - [x] I27c 四个平台 ripgrep 15.2.0 官方归档/二进制摘要、原始许可证及 PCRE2 许可；通用 wheel 保留可执行位，缺资产拒绝构建。30 项定向测试、实际 wheel/sdist 构建与安装后 Windows 原生搜索通过；Linux/macOS 实际运行仍待验收。见[分发清单](vendor-ripgrep.md)。
 
 D40 范围更新：V1 保留 token／费用展示及估算/未知标记，token／费用硬预算移到 V2；运行时长、并发、工具超时及上下文窗口保护继续实现。历史实施记录中的预算字段为当时版本，本次代码/规范已移除这些 V1 配置入口。
 
