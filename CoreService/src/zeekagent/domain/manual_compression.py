@@ -46,7 +46,7 @@ class CompressionPreviewResult(StrictModel):
 class CompressionApplyResult(StrictModel):
     action: Literal["apply"] = "apply"
     context: Context
-    effective_at: Literal["next_turn"] = "next_turn"
+    effective_at: Literal["next_turn", "next_model_call"] = "next_turn"
 
 
 class CompressionCapture(StrictModel):

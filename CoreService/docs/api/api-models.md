@@ -2519,7 +2519,7 @@ D43：test_kind=embedding 时禁止 model_ref，使用 Provider 的 embedding_pr
 |---|---|---|---|---|
 | `action` | `"apply"` | 是 | - |  |
 | `context` | [Context](api-models.md#context) | 是 | - |  |
-| `effective_at` | `"next_turn"` | 否 | - | 随后接受的 Run 使用选中的预览 |
+| `effective_at` | `next_turn / next_model_call` | 否 | - | 兼容活动对话在下一模型边界采用，其余在随后接受的 Run 生效 |
 
 ### `ContextClear`
 

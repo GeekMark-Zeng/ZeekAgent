@@ -496,7 +496,9 @@ CompressionResult:
         $ref: ../openapi.yaml#/components/schemas/Context
       effective_at:
         type: string
-        const: next_turn
+        enum:
+        - next_turn
+        - next_model_call
     required:
     - action
     - context

@@ -1,4 +1,4 @@
-"""Create frozen previews and activate their exact bytes for subsequently accepted runs."""
+"""Create frozen previews and select their exact bytes for compatible future model inputs."""
 
 import asyncio
 from datetime import timedelta
@@ -28,16 +28,18 @@ from zeekagent.domain.manual_compression import (
 )
 from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.resources import UserInput
-from zeekagent.domain.runs import TurnCreate
+from zeekagent.domain.runs import RunConfiguration, TurnCreate
 from zeekagent.domain.serialization import canonical_json, content_digest, new_id, utc_now
 from zeekagent.persistence.artifact_tables import artifacts as artifact_table
 from zeekagent.persistence.compression_tables import compression_previews
 from zeekagent.persistence.context_revisions import next_context_revision
 from zeekagent.persistence.conversation_tables import sessions
 from zeekagent.persistence.operation_tables import retention_pins
+from zeekagent.persistence.run_tables import config_snapshots, runs
 from zeekagent.persistence.summary_tables import context_summaries
 from zeekagent.persistence.transactions import MutationResult, Transaction
 from zeekagent.runtime.job_models import StructuredJobModel
+from zeekagent.runtime.live_compression import supports_live_compression
 from zeekagent.runtime.manual_summary import generate_summary
 
 
@@ -297,13 +299,28 @@ class ManualCompressionService:
                 Diagnostic(
                     code="manual_compression_applied",
                     severity="info",
-                    message="The exact preview is selected for subsequently accepted runs; "
+                    message="The exact preview is selected for compatible future model inputs; "
                     "observed history is unchanged.",
                     details={"artifact_id": record.artifact_id, "preview_id": preview.id},
                 )
             ],
         )
-        result = CompressionApplyResult(context=projection)
+        active = await transaction.connection.scalar(
+            select(config_snapshots.c.snapshot_json)
+            .join(runs, runs.c.config_snapshot_id == config_snapshots.c.id)
+            .join(sessions, sessions.c.active_run_id == runs.c.id)
+            .where(sessions.c.id == frozen.session_id)
+        )
+        compatible = False
+        if active is not None:
+            configuration = RunConfiguration.model_validate(active)
+            compatible = (
+                supports_live_compression(configuration)
+                and configuration.context_epoch == frozen.context_epoch
+            )
+        result = CompressionApplyResult(
+            context=projection, effective_at="next_model_call" if compatible else "next_turn"
+        )
         await transaction.connection.execute(
             update(compression_previews)
             .where(compression_previews.c.id == preview.id)

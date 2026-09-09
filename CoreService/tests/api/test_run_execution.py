@@ -35,9 +35,17 @@ class ProviderProbe:
         self.streams = []
         self.started = asyncio.Queue()
         self.hold = False
+        self.outputs = []
 
     async def handle(self, request):
         self.requests.append(json.loads(request.content))
+        if self.outputs:
+            await self.started.put(len(self.requests))
+            return httpx2.Response(
+                200,
+                headers={"Content-Type": "text/event-stream"},
+                content=self.outputs.pop(0).encode(),
+            )
         release = asyncio.Event()
         if not self.hold:
             release.set()

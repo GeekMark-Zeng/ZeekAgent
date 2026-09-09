@@ -30,6 +30,7 @@ from zeekagent.runtime.context_limits import ContextInputLimit, estimate_input
 from zeekagent.runtime.context_partition import ContextGroup, partition_context
 from zeekagent.runtime.context_state_update import replace_model_context
 from zeekagent.runtime.context_summary_projection import restore_summary_sources
+from zeekagent.runtime.live_compression import adopt_manual_summary
 from zeekagent.runtime.model_observer import ModelObserver
 from zeekagent.runtime.summary_chunks import SummaryChunk, combine_sources, summary_chunks
 from zeekagent.runtime.summary_runner import SummaryRunner
@@ -99,6 +100,9 @@ class ContextCompressionMiddleware(AgentMiddleware[AgentState[Any], Any]):
             pinned=pinned,
             observer=self.observer,
             profile=binding.profile,
+        )
+        messages = await adopt_manual_summary(
+            self.artifacts, self.run, self.configuration, self.observer, records, pinned, messages
         )
 
         async def dispatch(
