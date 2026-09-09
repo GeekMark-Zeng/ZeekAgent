@@ -12,10 +12,12 @@ from langgraph.store.sqlite import AsyncSqliteStore
 from sqlalchemy import URL, event, text
 from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
+from sqlalchemy.pool import NullPool
 
 from zeekagent.config import AppSettings
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.serialization import new_id
+from zeekagent.persistence.checkpoint_saver import ManagedSqliteSaver
 from zeekagent.persistence.tables import service_meta
 from zeekagent.persistence.transactions import Database
 from zeekagent.persistence.upgrades import framework_versions, migrate, prune_upgrade_backups
@@ -50,6 +52,7 @@ class Connections:
             self.engine = create_async_engine(
                 URL.create("sqlite+aiosqlite", database=str(self.database)),
                 connect_args={"timeout": self.settings.sqlite_busy_timeout_ms / 1000},
+                poolclass=NullPool,
             )
             self._stack.push_async_callback(self.engine.dispose)
 
@@ -65,7 +68,7 @@ class Connections:
                 await connection.commit()
             await migrate(self.engine, self.database)
             self.saver = await self._stack.enter_async_context(
-                AsyncSqliteSaver.from_conn_string(str(self.database))
+                ManagedSqliteSaver.from_conn_string(str(self.database))
             )
             self.store = await self._stack.enter_async_context(
                 AsyncSqliteStore.from_conn_string(str(self.database))

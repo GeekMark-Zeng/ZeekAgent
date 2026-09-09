@@ -30,10 +30,27 @@ class ContextInputLimit(ServiceError):
 
 
 def is_context_overflow(error: BaseException | None) -> bool:
-    return isinstance(error, (ContextInputLimit, ContextOverflowError))
+    return isinstance(error, (ContextInputLimit, ContextProjectionLimit, ContextOverflowError))
+
+
+class ContextProjectionLimit(ServiceError):
+    def __init__(self, message: str, limit_bytes: int):
+        super().__init__(
+            ErrorCode.PAYLOAD_TOO_LARGE,
+            message,
+            413,
+            details={"reason": "context_projection_limit", "limit_bytes": limit_bytes},
+        )
 
 
 def overflow_diagnostic(error: BaseException) -> Diagnostic:
+    if isinstance(error, ContextProjectionLimit):
+        return Diagnostic(
+            code="context_projection_limit",
+            severity="error",
+            message=error.message,
+            details=error.details,
+        )
     return Diagnostic(
         code="context_input_limit"
         if isinstance(error, ContextInputLimit)

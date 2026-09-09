@@ -1,6 +1,7 @@
 """Recover summary provenance and expand newly pinned sources from immutable history."""
 
 import json
+from collections.abc import Mapping
 from typing import cast
 
 from langchain_core.messages import AnyMessage
@@ -11,6 +12,7 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.providers import ModelProfile
 from zeekagent.domain.resources import Message
 from zeekagent.runtime.context import ContextAssembler
+from zeekagent.runtime.context_records import ContextRecord, hydrate_records
 from zeekagent.runtime.mcp_content import McpResultLoader
 from zeekagent.runtime.model_observer import ModelObserver
 
@@ -20,10 +22,11 @@ async def restore_summary_sources(
     *,
     artifacts: ArtifactService,
     session_id: str,
-    records: dict[str, Message],
+    records: Mapping[str, Message | ContextRecord],
     pinned: set[str],
     observer: ModelObserver,
     profile: ModelProfile,
+    max_projection_bytes: int = 16 * 1024 * 1024,
 ) -> list[AnyMessage]:
     projected: list[AnyMessage] = []
     for message in messages:
@@ -47,7 +50,7 @@ async def restore_summary_sources(
         if not pinned.intersection(item.id for item in sources):
             projected.append(message)
             continue
-        selected = []
+        selected: list[Message | ContextRecord] = []
         for source in sources:
             record = records.get(source.id)
             if (
@@ -61,11 +64,13 @@ async def restore_summary_sources(
                     409,
                 )
             selected.append(record)
+        expanded = await hydrate_records(artifacts.database, selected, max_projection_bytes)
         restored = await ContextAssembler(
             artifacts.database,
             image_loader=artifacts.image_input,
             tool_loader=McpResultLoader(artifacts),
-        ).project(selected, profile)
+            max_projection_bytes=max_projection_bytes,
+        ).project(expanded, profile)
         if set(restored.source_ids) != {item.id for item in sources}:
             raise ServiceError(
                 ErrorCode.MODEL_CAPABILITY_UNSUPPORTED,

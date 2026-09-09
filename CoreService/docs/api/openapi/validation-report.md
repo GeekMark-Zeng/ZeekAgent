@@ -1,5 +1,7 @@
 # OpenAPI 文档验证记录
 
+2026-09-10 运行中压缩批次：rc.37，149 操作/111 路径/299 模型；CompressionResult.apply.effective_at 支持 next_model_call。模块化 YAML 与 JSON 等价、299 个模型 Schema 校验通过。
+
 2026-09-10 索引重建批次：rc.36，149 操作/111 路径/299 模型。新增重建、列表、取消及关联模型；设计与运行时操作标识、路径对应。模块化 YAML、分发 JSON 与全部模型 Schema 通过标准校验；真实 Provider/容器和全服务验收仍未完成，详见[实施记录](../../implementation/progress.md)。
 
 2026-09-09 工作流工具批次：rc.33，设计与运行时均为 146 操作/109 路径，设计 296 个模型。澄清未完成 run_workflow 调用期间的引导语义；模块化 YAML 与分发 JSON 均通过 OpenAPI 标准验证。实现验证及完整回归的具体边界见[实施记录](../../implementation/progress.md)。

@@ -1,5 +1,7 @@
 """Adopt an explicitly applied manual summary at a compatible conversation model boundary."""
 
+from collections.abc import Mapping
+
 from langchain_core.messages import AnyMessage
 from sqlalchemy import select
 
@@ -11,6 +13,7 @@ from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.resources import Message
 from zeekagent.domain.runs import Run, RunConfiguration
 from zeekagent.persistence.summary_tables import context_summaries
+from zeekagent.runtime.context_records import ContextRecord
 from zeekagent.runtime.model_observer import ModelObserver
 
 
@@ -28,7 +31,7 @@ async def adopt_manual_summary(
     run: Run,
     configuration: RunConfiguration,
     observer: ModelObserver,
-    records: dict[str, Message],
+    records: Mapping[str, Message | ContextRecord],
     pinned: set[str],
     messages: list[AnyMessage],
 ) -> list[AnyMessage]:

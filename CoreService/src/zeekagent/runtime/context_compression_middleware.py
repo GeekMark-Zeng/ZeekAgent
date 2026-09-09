@@ -21,13 +21,12 @@ from zeekagent.application.context_summaries import register_summary
 from zeekagent.domain.context_compression import ContextSettings
 from zeekagent.domain.contexts import ContextSource
 from zeekagent.domain.models import Diagnostic
-from zeekagent.domain.resources import Message
 from zeekagent.domain.runs import Run, RunConfiguration
 from zeekagent.domain.serialization import canonical_json, content_digest, new_id
 from zeekagent.persistence.conversation_tables import session_messages
-from zeekagent.persistence.history_queries import message_view
 from zeekagent.runtime.context_limits import ContextInputLimit, estimate_input
 from zeekagent.runtime.context_partition import ContextGroup, partition_context
+from zeekagent.runtime.context_records import context_records
 from zeekagent.runtime.context_state_update import replace_model_context
 from zeekagent.runtime.context_summary_projection import restore_summary_sources
 from zeekagent.runtime.live_compression import adopt_manual_summary
@@ -75,15 +74,9 @@ class ContextCompressionMiddleware(AgentMiddleware[AgentState[Any], Any]):
             {"tools": request.tools},
         ).total
         async with self.artifacts.database.engine.connect() as connection:
-            records = {
-                item.id: item
-                for row in await connection.scalars(
-                    message_view(self.run.session_id).where(
-                        session_messages.c.context_epoch == self.configuration.context_epoch
-                    )
-                )
-                if (item := Message.model_validate(row)).status == "completed"
-            }
+            records = await context_records(
+                connection, self.run.session_id, self.configuration.context_epoch
+            )
             pinned = set(
                 await connection.scalars(
                     select(session_messages.c.message_id).where(
@@ -101,6 +94,7 @@ class ContextCompressionMiddleware(AgentMiddleware[AgentState[Any], Any]):
             pinned=pinned,
             observer=self.observer,
             profile=binding.profile,
+            max_projection_bytes=self.runner.driver.settings.max_request_bytes,
         )
         messages = await adopt_manual_summary(
             self.artifacts, self.run, self.configuration, self.observer, records, pinned, messages

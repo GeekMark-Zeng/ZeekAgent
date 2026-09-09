@@ -49,6 +49,7 @@ from zeekagent.runtime.delegation import Delegation
 from zeekagent.runtime.event_projection import GraphEventProjection
 from zeekagent.runtime.file_tools import FileContextMiddleware, FileToolMiddleware
 from zeekagent.runtime.forced_delegation import ForcedDelegation, forced_request
+from zeekagent.runtime.history_preflight import HistoryPreflight
 from zeekagent.runtime.intent import IntentStage
 from zeekagent.runtime.main_graph import build_main_graph
 from zeekagent.runtime.mcp_content import McpResultLoader
@@ -322,6 +323,13 @@ class RunDriver:
                         ),
                         max_projection_bytes=self.settings.max_request_bytes,
                         artifacts=ArtifactService(self.runs.database, self.settings),
+                        compress_history=HistoryPreflight(
+                            ArtifactService(self.runs.database, self.settings),
+                            run,
+                            configuration,
+                            SummaryRunner(self, run, configuration, observer, control.scope),
+                            self.settings.max_request_bytes,
+                        ),
                     )
                     middleware = [
                         *fallback_middleware,

@@ -23,6 +23,7 @@ from zeekagent.persistence.execution_repository import nested_invocation_ids
 from zeekagent.persistence.history_queries import message_view
 from zeekagent.persistence.run_repository import run_record, run_row
 from zeekagent.persistence.transactions import Database
+from zeekagent.runtime.context_limits import ContextProjectionLimit
 from zeekagent.runtime.context_order import order_context_messages
 from zeekagent.runtime.summary_reuse import SummarySelection, SummarySourceMetadata, reuse_summaries
 
@@ -50,6 +51,7 @@ class ContextAssembler:
         tool_loader: ToolLoader | None = None,
         max_projection_bytes: int = 16 * 1024 * 1024,
         artifacts: ArtifactService | None = None,
+        compress_history: Callable[[str], Awaitable[bool]] | None = None,
     ) -> None:
         self.database = database
         self.image_loader = image_loader
@@ -58,8 +60,22 @@ class ContextAssembler:
             raise ValueError("The context projection limit must be positive.")
         self.max_projection_bytes = max_projection_bytes
         self.artifacts = artifacts
+        self.compress_history = compress_history
 
     async def for_run(self, run_id: str, profile: ModelProfile) -> PreparedContext:
+        try:
+            return await self._for_run(run_id, profile)
+        except ServiceError as error:
+            if (
+                error.code != ErrorCode.PAYLOAD_TOO_LARGE
+                or self.compress_history is None
+                or not await self.compress_history(run_id)
+            ):
+                raise
+        # Reload source versions and pins after the model calls, and retry only once.
+        return await self._for_run(run_id, profile)
+
+    async def _for_run(self, run_id: str, profile: ModelProfile) -> PreparedContext:
         async with self.database.engine.connect() as connection:
             await connection.exec_driver_sql("BEGIN")
             row = await run_row(connection, run_id)
@@ -120,11 +136,9 @@ class ContextAssembler:
                 async for value in result.scalars():
                     total += len(canonical_json(value).encode("utf-8"))
                     if total > self.max_projection_bytes:
-                        raise ServiceError(
-                            ErrorCode.PAYLOAD_TOO_LARGE,
+                        raise ContextProjectionLimit(
                             "Conversation context requires compression before projection.",
-                            413,
-                            details={"limit_bytes": self.max_projection_bytes},
+                            self.max_projection_bytes,
                         )
                     records.append(Message.model_validate(value))
         prepared = await self.project(records, profile, has_user_context=bool(reused.messages))
@@ -267,11 +281,9 @@ class ContextAssembler:
 
     def _check_size(self, size: int) -> None:
         if size > self.max_projection_bytes:
-            raise ServiceError(
-                ErrorCode.PAYLOAD_TOO_LARGE,
+            raise ContextProjectionLimit(
                 "The resolved model input exceeds its projection limit.",
-                413,
-                details={"limit_bytes": self.max_projection_bytes},
+                self.max_projection_bytes,
             )
 
     def _omit(
