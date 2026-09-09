@@ -28,6 +28,7 @@ from zeekagent.domain.verification import VerificationReport
 from zeekagent.integrations.models import model_retry_middleware
 from zeekagent.persistence.execution_repository import execution_event
 from zeekagent.persistence.execution_tables import attempts
+from zeekagent.runtime.agent_capacity import agent_capacity
 from zeekagent.runtime.agent_policy import AgentDispatchGate, AgentPolicy
 from zeekagent.runtime.context_compression_middleware import ContextCompressionMiddleware
 from zeekagent.runtime.context_tool_middleware import ContextToolMiddleware
@@ -237,7 +238,7 @@ class Delegation:
         selected = self.select(request.agent)
         configuration = self.child_configuration(selected, request.writable_paths)
         policy = AgentPolicy(self.parent.journal.database, self.parent.settings, configuration)
-        async with self.capacity:
+        async with agent_capacity(self.capacity):
             await self.parent.authorize("delegate_task", arguments)
             await policy.current_limit()
             return await self.invoke(call, request, configuration, policy)
@@ -398,13 +399,14 @@ class Delegation:
                             SummaryRunner(self.driver, run, configuration, observer, self.scope),
                         )
                     )
-                if configuration.inline_workflow_guidance:
+                if configuration.inline_workflow_guidance or configuration.tracks_workflow_guidance:
                     middleware.append(
                         WorkflowGuidanceMiddleware(
                             ArtifactService(self.driver.runs.database, self.parent.settings),
                             run,
                             configuration,
                             observer,
+                            apply_pending=configuration.inline_workflow_guidance,
                         )
                     )
                 middleware.append(
@@ -414,6 +416,7 @@ class Delegation:
                         run.generation,
                         self.driver.capacity,
                         inline_guidance=configuration.inline_workflow_guidance,
+                        workflow_guidance=configuration.tracks_workflow_guidance,
                     )
                 )
                 graph = create_agent(

@@ -19,8 +19,11 @@ class WorkflowEvents:
     def __init__(self, kernel: CompiledWorkflow, parent: FileToolMiddleware) -> None:
         self.kernel, self.parent = kernel, parent
         self.active: dict[str, dict[str, Any]] = {}
+        self.root_scope: tuple[str, ...] | None = None
 
     def __call__(self, scope: tuple[str, ...]) -> StreamTransformer:
+        if self.root_scope is None:
+            self.root_scope = scope
         return WorkflowTaskTransformer(scope, self)
 
     def locate(
@@ -43,12 +46,15 @@ class WorkflowEvents:
                     return kernel, path, name, stage
         return None
 
-    async def consume(self, event: ProtocolEvent) -> None:
+    async def consume(self, event: ProtocolEvent, *, base_namespace: tuple[str, ...] = ()) -> None:
         if event["method"] != "tasks":
             return
         params = event["params"]
         data = params["data"]
-        found = self.locate(params["namespace"], data["name"])
+        namespace = params["namespace"]
+        if tuple(namespace[: len(base_namespace)]) != base_namespace:
+            return
+        found = self.locate(namespace[len(base_namespace) :], data["name"])
         if found is None:
             return
         kernel, path, name, stage = found
@@ -140,6 +146,6 @@ class WorkflowTaskTransformer(StreamTransformer):
         return {}
 
     async def aprocess(self, event: ProtocolEvent) -> bool:
-        if not self.scope:
-            await self.events.consume(event)
+        if self.scope == self.events.root_scope:
+            await self.events.consume(event, base_namespace=self.scope)
         return True

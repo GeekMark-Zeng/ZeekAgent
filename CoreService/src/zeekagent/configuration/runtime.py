@@ -15,6 +15,7 @@ from zeekagent.configuration.mcp_catalog import McpCatalog
 from zeekagent.configuration.model_selection import ModelResolver
 from zeekagent.configuration.skill_catalog import SkillCatalog
 from zeekagent.configuration.tool_permissions import tool_permissions
+from zeekagent.configuration.workflow_tools import freeze_workflows
 from zeekagent.domain.agents import AgentBinding
 from zeekagent.domain.authorizations import OAuthSettings
 from zeekagent.domain.context_compression import ContextSettings
@@ -388,6 +389,11 @@ class RunConfigurationResolver:
             or any(item.definition.skills for item in [agent, *(child.agent for child in children)])
             else [],
             mcp_tools=await freeze_tools(self.mcp_catalog, session.workspace_id),
-            file_tool_version=21,
+            file_tool_version=22,
+            workflow_tools=await freeze_workflows(
+                self.database, self.settings, session.workspace_id
+            )
+            if conversation and "run_workflow" in agent.definition.tools
+            else [],
             source_digests={"user": document_digest(user), "workspace": document_digest(workspace)},
         )

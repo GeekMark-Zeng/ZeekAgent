@@ -139,12 +139,14 @@ class ModelDispatchGate(AgentMiddleware[AgentState[Any], Any]):
         capacity: asyncio.Semaphore,
         *,
         inline_guidance: bool = False,
+        workflow_guidance: bool = False,
     ) -> None:
         self.runs = runs
         self.run_id = run_id
         self.generation = generation
         self.capacity = capacity
         self.inline_guidance = inline_guidance
+        self.workflow_guidance = workflow_guidance
 
     async def awrap_model_call(
         self,
@@ -155,5 +157,10 @@ class ModelDispatchGate(AgentMiddleware[AgentState[Any], Any]):
             run = await self.runs.get(self.run_id)
             require_running(run, self.generation)
             if run.pending_input_ids and not self.inline_guidance:
-                raise SteeringBoundary()
+                from zeekagent.runtime.workflow_guidance import workflow_in_progress
+
+                if not self.workflow_guidance or not await workflow_in_progress(
+                    self.runs.database, run
+                ):
+                    raise SteeringBoundary()
             return await handler(request)

@@ -100,7 +100,7 @@ async def test_guidance_at_tool_dispatch_returns_error_without_executing_stale_r
     injected = False
     requests = []
 
-    async def guard(database, owner, source_message_id):
+    async def guard(database, owner, source_message_id, *, apply_pending=True):
         nonlocal injected
         if not injected:
             injected = True
@@ -117,7 +117,7 @@ async def test_guidance_at_tool_dispatch_returns_error_without_executing_stale_r
                 current.version,
                 "late-guidance",
             )
-        await original(database, owner, source_message_id)
+        await original(database, owner, source_message_id, apply_pending=apply_pending)
 
     monkeypatch.setattr(file_tools, "guard_proposal", guard)
 

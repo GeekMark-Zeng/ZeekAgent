@@ -1,5 +1,7 @@
 """Workflow Agents delegate through native children with retained ancestor ceilings."""
 
+import asyncio
+
 import pytest
 from langgraph.graph import END, START, StateGraph
 
@@ -18,11 +20,15 @@ from zeekagent.runtime.agent_policy import AgentPolicy
 from zeekagent.runtime.delegation import Delegation
 
 
-async def test_workflow_agent_delegates_with_independent_context_and_owned_history(execution):
+@pytest.mark.parametrize("capacity", [1, 2])
+async def test_workflow_agent_delegates_with_independent_context_and_owned_history(
+    execution, capacity
+):
     runs, driver, *_ = execution
     run, config, agent, node, runner, _ = await prepare(
         execution, agent_name="build", tools=["delegate_task", "read_file"]
     )
+    runner.capacity = runner.child_capacity = asyncio.Semaphore(capacity)
     candidates = await runner.parent.agent_policy.catalog.available(None)
     child = bind_definition(
         next(item for item in candidates if item.definition.name == "architect"), candidates

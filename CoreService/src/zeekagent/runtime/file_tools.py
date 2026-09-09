@@ -74,7 +74,7 @@ from zeekagent.runtime.review_dispatch import prepare_reviewed_call, reviewed_re
 from zeekagent.runtime.shell_tools import ShellTools
 from zeekagent.runtime.skill_context import SkillContext, SkillState, UseSkillInput
 from zeekagent.runtime.web_tools import WebTools
-from zeekagent.runtime.workflow_guidance import guard_proposal
+from zeekagent.runtime.workflow_guidance import guard_proposal, workflow_in_progress
 from zeekagent.security.permissions import ActionFacts, HardLimit, PermissionPolicy
 
 READ_TOOLS = frozenset({"read_file", "list_directory", "search_files", "search_content"})
@@ -726,9 +726,25 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             current = run_record(await run_row(connection, self.run.id))
         require_running(current, self.run.generation)
         if current.pending_input_ids:
-            if self.configuration.inline_workflow_guidance:
-                active = self.active_call.get()
-                if active is not None and active.source_message_id is not None:
+            active = self.active_call.get()
+            workflow_active = self.configuration.tracks_workflow_guidance and (
+                await workflow_in_progress(self.journal.database, self.run)
+            )
+            if self.configuration.inline_workflow_guidance or workflow_active:
+                continuing_workflow = (
+                    workflow_active
+                    and active is not None
+                    and (
+                        await workflow_in_progress(
+                            self.journal.database, self.run, active.logical_key
+                        )
+                    )
+                )
+                if (
+                    active is not None
+                    and active.source_message_id is not None
+                    and not continuing_workflow
+                ):
                     await guard_proposal(self.journal.database, self.run, active.source_message_id)
                 else:
                     await RunInputService(self.journal.database).boundary(
@@ -893,8 +909,22 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
         cancelled = False
         suspended = False
         try:
-            if self.configuration.inline_workflow_guidance:
-                await guard_proposal(self.journal.database, self.run, state.source_message_id)
+            if (
+                self.configuration.inline_workflow_guidance
+                or self.configuration.tracks_workflow_guidance
+            ):
+                resuming_workflow = call["name"] == "run_workflow" and await workflow_in_progress(
+                    self.journal.database,
+                    self.run,
+                    state.logical_key,
+                )
+                if not resuming_workflow:
+                    await guard_proposal(
+                        self.journal.database,
+                        self.run,
+                        state.source_message_id,
+                        apply_pending=self.configuration.inline_workflow_guidance,
+                    )
             await self.authorize(call["name"], call["args"])
             if call["name"] not in WRITE_TOOLS:
                 await self.event(call, attempt.id, "running")

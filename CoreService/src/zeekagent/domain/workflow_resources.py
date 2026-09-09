@@ -123,3 +123,20 @@ class WorkflowRunBinding(StrictModel):
     compiled_graph_digest: Digest
     input: dict[str, JsonValue]
     debug: StrictBool = False
+
+
+class WorkflowToolBinding(StrictModel):
+    workflow_id: NonemptyString
+    version_id: NonemptyString
+    name: NonemptyString
+    display_name: NonemptyString | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
+    description: str = Field(default="", exclude_if=lambda value: not value)
+    compiled_graph_digest: Digest
+    input_schema: dict[str, JsonValue]
+
+
+class WorkflowCallInput(StrictModel):
+    workflow_id: NonemptyString
+    input: dict[str, JsonValue]

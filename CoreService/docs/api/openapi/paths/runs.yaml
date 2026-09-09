@@ -487,7 +487,7 @@
     operationId: submitRunInput
     summary: Submit steering or requested input
     description: Persists a pending input. Steering becomes effective only at a safe boundary. Ordinary Agent runs advance
-      generation; workflow runs retain their generation and native task identities, apply guidance to subsequent model
+      generation; workflow runs and conversations with an unfinished run_workflow call retain their generation and native task identities, apply guidance to subsequent model
       calls, and reconsider undispatched stale proposals. Completed nodes and pending questions are preserved.
       Free text does not implicitly mutate typed workflow state. answer requires question_id. Late work from an older generation remains auditable but cannot drive
       new dispatch. If-Match must match the resource version; expected_version in the body must agree unless this

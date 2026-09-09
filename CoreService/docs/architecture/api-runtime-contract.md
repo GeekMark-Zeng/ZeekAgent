@@ -154,7 +154,7 @@
 
 `status` 是业务状态；另有 `checkpoint_sync=unverified/confirmed/mismatch`、`pending_input_ids`、`pending_approval_ids`。并行分支中有人等待但其他分支仍在运行时，Run仍是 `running`，客户端显示待审列表；只有图实际暂停后进入等待状态。
 
-引导请求绑定 `expected_generation` 和 Run版本。服务先持久化为 `pending`，在安全边界同事务更新输入状态并发出 `input.applied`。普通 Agent 递增 generation；版本 20 起的工作流保持代次与原生任务身份，按输入 ID 跟踪新指令，避免重跑已完成节点或废弃待答问题。工作流 Agent 在模型边界接收引导，未派发的过时工具建议必须重新判断；已派发操作按既有恢复规则处理。纯逻辑节点不将自由文本隐式转换为类型化 State，修改 State 使用调试接口。接收请求不等于立刻生效，状态为 `pending/applied/rejected/superseded`。
+引导请求绑定 `expected_generation` 和 Run版本。服务先持久化为 `pending`，在安全边界同事务更新输入状态并发出 `input.applied`。普通 Agent 递增 generation；版本 20 起的工作流，以及版本 22 起尚未完成 run_workflow 工具调用的对话，保持代次与原生任务身份，按输入 ID 跟踪新指令，避免重跑已完成节点或废弃待答问题。工作流 Agent 在模型边界接收引导，未派发的过时工具建议必须重新判断；已派发操作按既有恢复规则处理。纯逻辑节点不将自由文本隐式转换为类型化 State，修改 State 使用调试接口。接收请求不等于立刻生效，状态为 `pending/applied/rejected/superseded`。
 
 每次模型／工具／子调用发起前检查generation；旧代次未发起的操作取消，已经发起的操作记录真实结果。旧代次子Agent停止新派发，不能把迟到结果当新目标产物；保留其来源和已产生文件变化。代次变化不等于撤销既有副作用。
 

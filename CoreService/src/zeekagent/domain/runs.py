@@ -17,7 +17,7 @@ from zeekagent.domain.resources import (
     UserInput,
     _nonnullable_schema,
 )
-from zeekagent.domain.workflow_resources import WorkflowRunBinding
+from zeekagent.domain.workflow_resources import WorkflowRunBinding, WorkflowToolBinding
 
 RunStatus = Literal[
     "queued",
@@ -227,11 +227,18 @@ class RunConfiguration(StrictModel):
     mcp_tools: list[McpToolBinding] = Field(default_factory=list)
     tool_permissions: dict[str, JsonValue] | None = None
     file_tool_version: Literal[
-        1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21
+        1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22
     ] = 1
     workflow: WorkflowRunBinding | None = Field(
         default=None, exclude_if=lambda value: value is None
     )
+    workflow_tools: list[WorkflowToolBinding] = Field(
+        default_factory=list, exclude_if=lambda value: not value
+    )
+
+    @property
+    def tracks_workflow_guidance(self) -> bool:
+        return self.file_tool_version >= 22 and bool(self.workflow_tools)
 
     @property
     def inline_workflow_guidance(self) -> bool:

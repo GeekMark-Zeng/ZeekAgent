@@ -8,7 +8,6 @@ from typing import TYPE_CHECKING, Any
 from langgraph.runtime import get_runtime
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.domain.models import Limits
 from zeekagent.domain.workflow_resources import WorkflowDependencies
 from zeekagent.domain.workflows import AgentNode, McpToolNode
 from zeekagent.runtime.delegation import Delegation
@@ -32,9 +31,7 @@ class WorkflowExecutionContext:
     delegate_capacity: asyncio.Semaphore = field(init=False)
 
     def __post_init__(self) -> None:
-        self.delegate_capacity = asyncio.Semaphore(
-            Limits.model_validate(self.parent.configuration.limits).subagents_per_run
-        )
+        self.delegate_capacity = self.capacity
 
     async def agent(
         self,

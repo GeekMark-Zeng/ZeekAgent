@@ -134,6 +134,7 @@ class SummaryRunner:
                             self.run.generation,
                             self.driver.capacity,
                             inline_guidance=self.configuration.inline_workflow_guidance,
+                            workflow_guidance=self.configuration.tracks_workflow_guidance,
                         ),
                         *([StructuredOutputFormat(ConversationSummary)] if native_format else []),
                     ],

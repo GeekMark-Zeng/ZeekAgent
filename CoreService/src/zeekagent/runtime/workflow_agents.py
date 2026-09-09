@@ -17,6 +17,7 @@ from zeekagent.domain.serialization import canonical_json
 from zeekagent.domain.tool_permissions import AgentToolLimit, ToolPermissionSnapshot
 from zeekagent.domain.workflow_resources import WorkflowDelegateBinding
 from zeekagent.domain.workflows import AgentNode
+from zeekagent.runtime.agent_capacity import agent_capacity
 from zeekagent.runtime.agent_policy import AgentPolicy
 from zeekagent.runtime.delegation import AgentAssignment, Delegation
 from zeekagent.runtime.file_tools import FileToolMiddleware
@@ -45,6 +46,7 @@ class WorkflowAgentRunner(Delegation):
         super().__init__(driver, parent, scope)
         self.authorize_workflow = authorize
         self.capacity = capacity
+        self.child_capacity = capacity
         self.response_schema = {
             "title": "WorkflowOutput",
             "type": "object",
@@ -137,7 +139,7 @@ class WorkflowAgentRunner(Delegation):
             tool_call_id=native_invocation_id,
             attempt_id=self.parent.observer.parent_attempt_id or "",
         )
-        async with self.capacity:
+        async with agent_capacity(self.capacity):
             await self.authorize_workflow()
             await policy.current_limit()
             try:

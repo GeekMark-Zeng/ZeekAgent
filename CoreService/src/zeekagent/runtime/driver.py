@@ -24,6 +24,7 @@ from zeekagent.application.processes import ProcessService
 from zeekagent.application.run_continuations import RunContinuationService
 from zeekagent.application.run_inputs import RunInputService
 from zeekagent.application.runs import RunService
+from zeekagent.application.workflow_questions import publish_questions as publish_workflow_questions
 from zeekagent.application.workflow_versions import WorkflowVersionService
 from zeekagent.config import AppSettings
 from zeekagent.domain.context_compression import ContextSettings
@@ -293,6 +294,13 @@ class RunDriver:
                         delegation = Delegation(self, file_tools, control.scope)
                         delegations.append(delegation)
                         delegation.register()
+                        if configuration.file_tool_version >= 22:
+                            from zeekagent.runtime.workflow_tools import WorkflowTools
+
+                            workflows = WorkflowTools(self, file_tools, control.scope)
+                            workflows.capacity = delegation.capacity
+                            workflows.register()
+                            delegations.append(workflows)
                         if assignment is not None:
                             forced = ForcedDelegation(delegation, assignment)
                         if configuration.model_binding.profile.tool_calling:
@@ -360,8 +368,26 @@ class RunDriver:
                                 SummaryRunner(self, run, configuration, observer, control.scope),
                             )
                         )
+                    if configuration.tracks_workflow_guidance:
+                        from zeekagent.runtime.workflow_guidance import WorkflowGuidanceMiddleware
+
+                        middleware.append(
+                            WorkflowGuidanceMiddleware(
+                                ArtifactService(self.runs.database, self.settings),
+                                run,
+                                configuration,
+                                observer,
+                                apply_pending=False,
+                            )
+                        )
                     middleware.append(
-                        ModelDispatchGate(self.runs, run.id, run.generation, self.capacity)
+                        ModelDispatchGate(
+                            self.runs,
+                            run.id,
+                            run.generation,
+                            self.capacity,
+                            workflow_guidance=configuration.tracks_workflow_guidance,
+                        )
                     )
                     if pipeline_enabled and configuration.file_tool_version >= 14 and delegation:
                         verification_stage = VerificationStage(
@@ -468,6 +494,7 @@ class RunDriver:
                         and checkpoint.interrupts
                     ):
                         await publish_questions(self.inputs, run, checkpoint.interrupts)
+                        await publish_workflow_questions(self.inputs, run, checkpoint.interrupts)
                         waiting = (
                             "waiting_approval"
                             if any(
@@ -532,10 +559,16 @@ class RunDriver:
                         "The service stopped before the next execution boundary.",
                     )
                     return
+                from zeekagent.runtime.workflow_guidance import workflow_in_progress
+
+                preserve = configuration.inline_workflow_guidance or (
+                    configuration.tracks_workflow_guidance
+                    and await workflow_in_progress(self.runs.database, current)
+                )
                 boundary = await self.inputs.boundary(
                     run.id,
                     current.generation,
-                    preserve_generation=configuration.inline_workflow_guidance,
+                    preserve_generation=preserve,
                 )
                 run = boundary.run
                 if configuration.workflow is not None:

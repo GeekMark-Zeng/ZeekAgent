@@ -176,7 +176,10 @@ class MemoryContextMiddleware(AgentMiddleware[AgentState[Any], Any]):
             run = run_record(await run_row(connection, self.run_id))
         require_running(run, self.generation)
         if run.pending_input_ids and not self.configuration.inline_workflow_guidance:
-            raise SteeringBoundary()
+            from zeekagent.runtime.workflow_guidance import inline_guidance_enabled
+
+            if not await inline_guidance_enabled(self.memories.database, run, self.configuration):
+                raise SteeringBoundary()
         token = current_memory.set(injection)
         try:
             return await handler(updated)

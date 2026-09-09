@@ -135,7 +135,12 @@ class ShellTools:
                 ErrorCode.RUN_GENERATION_CONFLICT, "The command owner is no longer active.", 409
             )
         if current.pending_input_ids and not self.configuration.inline_workflow_guidance:
-            raise SteeringBoundary()
+            from zeekagent.runtime.workflow_guidance import inline_guidance_enabled
+
+            if not await inline_guidance_enabled(
+                self.service.database, current, self.configuration
+            ):
+                raise SteeringBoundary()
 
     async def execute(
         self, args: dict[str, Any], copy: WorkingCopy, files: ReadOnlyFiles, call: FileMutationCall
@@ -305,10 +310,20 @@ class ShellTools:
             )
         await self.authorize()
         await snapshot(before_id, previous.id)
-        if self.configuration.inline_workflow_guidance:
-            from zeekagent.runtime.workflow_guidance import guard_proposal
+        if (
+            self.configuration.inline_workflow_guidance
+            or self.configuration.tracks_workflow_guidance
+        ):
+            from zeekagent.runtime.workflow_guidance import guard_proposal, inline_guidance_enabled
 
-            await guard_proposal(self.service.database, self.run, call.source_message_id)
+            await guard_proposal(
+                self.service.database,
+                self.run,
+                call.source_message_id,
+                apply_pending=await inline_guidance_enabled(
+                    self.service.database, self.run, self.configuration
+                ),
+            )
 
         async def finalize() -> dict[str, JsonValue]:
             await snapshot(after_id, previous.id)

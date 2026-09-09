@@ -164,6 +164,12 @@ class WorkflowGraphFactory:
         for name, node in document.nodes.items():
             cap = limited_permission(node.permission, inherited)
             if isinstance(node, (AgentNode, McpToolNode)):
+                if isinstance(node, AgentNode) and "run_workflow" in node.tools:
+                    raise ServiceError(
+                        ErrorCode.INVALID_WORKFLOW,
+                        "Use an explicit subgraph node for workflow composition.",
+                        422,
+                    )
                 limited = node.model_copy(update={"permission": cap}, deep=True)
                 runnables[name] = self.external(
                     version_id, name, limited, dependencies, bindings.outputs[name]
