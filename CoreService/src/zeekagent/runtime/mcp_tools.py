@@ -18,9 +18,11 @@ from zeekagent.configuration.mcp_bindings import permits
 from zeekagent.configuration.model_selection import ModelResolver
 from zeekagent.configuration.tool_permissions import tool_permissions
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.domain.mcp import McpConnection, McpTool, McpToolBinding
+from zeekagent.domain.mcp import McpConnection, McpConnectionCreate, McpTool, McpToolBinding
 from zeekagent.domain.models import Limits
+from zeekagent.domain.operations import ExecutionContext
 from zeekagent.domain.runs import Run, RunConfiguration
+from zeekagent.domain.serialization import content_digest
 from zeekagent.domain.tool_permissions import ToolPermissionSnapshot
 from zeekagent.integrations.mcp_rounds import round_hook
 from zeekagent.integrations.mcp_session import McpSession
@@ -64,7 +66,13 @@ class McpTools:
             )
         )
 
-    async def authorize(self, binding: McpToolBinding) -> tuple[McpConnection, McpSession]:
+    async def authorize(
+        self,
+        binding: McpToolBinding,
+        *,
+        connect_key: str | None = None,
+        arguments: dict[str, Any] | None = None,
+    ) -> tuple[McpConnection, McpSession]:
         if not self.eligible(binding):
             raise ServiceError(
                 ErrorCode.PERMISSION_DENIED, "This agent cannot use the MCP tool.", 403
@@ -110,32 +118,60 @@ class McpTools:
             raise ServiceError(
                 ErrorCode.PERMISSION_DENIED, "The MCP tool catalog changed or was disabled.", 403
             )
-        if connection_value is None:
+        connection = McpConnection.model_validate(connection_value) if connection_value else None
+        if connect_key is not None and (
+            connection is None or connection.status in {"disconnected", "failed"}
+        ):
+            self.validate_arguments(binding, arguments or {})
+            server = await self.manager.servers.get(binding.server.id)
+            if not server.enabled or server.connection != binding.server.connection:
+                raise ServiceError(
+                    ErrorCode.PERMISSION_DENIED,
+                    "The frozen MCP server target changed or was disabled; start a new run.",
+                    403,
+                )
+            accepted = await self.manager.create(
+                binding.server.id,
+                McpConnectionCreate(
+                    session_id=self.run.session_id,
+                    execution_context=ExecutionContext(mode=self.configuration.execution_mode),
+                ),
+                content_digest(
+                    ["lazy-mcp", self.run.id, self.run.generation, connect_key, binding.server.id]
+                ),
+                expected_server=binding.server,
+            )
+            connection = McpConnection.model_validate(accepted.body)
+        if connection is None:
             raise ServiceError(
                 ErrorCode.DEPENDENCY_UNAVAILABLE,
                 "Connect the MCP server for this session first.",
                 503,
             )
-        connection = McpConnection.model_validate(connection_value)
-        await self.manager.authorize(connection.id, binding.server)
         actor = self.manager.live.get(connection.id)
         if connection.status != "ready" or actor is None:
             raise ServiceError(
-                ErrorCode.DEPENDENCY_UNAVAILABLE, "The MCP connection is not ready.", 503
+                ErrorCode.DEPENDENCY_UNAVAILABLE,
+                f"MCP connection {connection.id} is not ready. "
+                f"Review startup job {connection.job_id} at /api/v1/jobs/{connection.job_id}, "
+                "then retry after it completes; "
+                "do not repeatedly retry while approval is pending.",
+                503,
+                details={
+                    "connection_id": connection.id,
+                    "job_id": connection.job_id,
+                    "available_actions": ["inspect_job", "approve_connection", "retry_tool"],
+                },
             )
+        await self.manager.authorize(connection.id, binding.server)
         if connection.execution_context.mode != self.configuration.execution_mode:
             raise ServiceError(
                 ErrorCode.PERMISSION_DENIED, "The MCP execution context changed.", 403
             )
         return connection, actor
 
-    async def execute(
-        self,
-        binding: McpToolBinding,
-        call: FileMutationCall,
-        arguments: dict[str, Any],
-        boundary: Callable[[], Awaitable[None]],
-    ) -> ToolMessage:
+    @staticmethod
+    def validate_arguments(binding: McpToolBinding, arguments: dict[str, Any]) -> None:
         # Use the advertised schema directly; remote references are never fetched.
         validator = Draft202012Validator(binding.tool.input_schema, registry=Registry())
         try:
@@ -146,7 +182,20 @@ class McpTools:
                 "The MCP arguments do not satisfy the frozen schema.",
                 422,
             ) from error
-        connection, actor = await self.authorize(binding)
+
+    async def execute(
+        self,
+        binding: McpToolBinding,
+        call: FileMutationCall,
+        arguments: dict[str, Any],
+        boundary: Callable[[], Awaitable[None]],
+    ) -> ToolMessage:
+        self.validate_arguments(binding, arguments)
+        connection, actor = await self.authorize(
+            binding,
+            connect_key=call.logical_key if self.configuration.file_tool_version >= 21 else None,
+            arguments=arguments,
+        )
         operation = await self.operations.register(
             call.logical_key + ":mcp",
             {"kind": "mcp_tool", "tool_id": binding.tool.id, "arguments": arguments},

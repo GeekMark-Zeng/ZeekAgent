@@ -71,7 +71,12 @@ class McpConnectionService:
             )
 
     async def create(
-        self, server_id: str, request: McpConnectionCreate, key: str
+        self,
+        server_id: str,
+        request: McpConnectionCreate,
+        key: str,
+        *,
+        expected_server: McpServer | None = None,
     ) -> MutationResult:
         path = f"/api/v1/mcp-servers/{server_id}/connections"
         body = request.model_dump(mode="json")
@@ -79,6 +84,12 @@ class McpConnectionService:
         if replay is not None:
             return replay
         server = await self.servers.get(server_id)
+        if expected_server is not None and (
+            server.id != expected_server.id or server.connection != expected_server.connection
+        ):
+            raise ServiceError(
+                ErrorCode.PERMISSION_DENIED, "The frozen MCP server target changed.", 403
+            )
         digest = content_digest(server.connection.model_dump(mode="json"))
 
         async def accept(transaction: Transaction) -> MutationResult:

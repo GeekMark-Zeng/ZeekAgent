@@ -593,7 +593,16 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                     ErrorCode.PERMISSION_DENIED, "The MCP tool is not registered.", 403
                 )
             await self.check_generation()
-            await self.mcp.authorize(self.mcp_bindings[name])
+            active = self.active_call.get()
+            await self.mcp.authorize(
+                self.mcp_bindings[name],
+                connect_key=active.logical_key
+                if active is not None
+                and active.operation is None
+                and self.configuration.file_tool_version >= 21
+                else None,
+                arguments=arguments,
+            )
             return
         agent_limit = await self.agent_policy.current_limit(name)
         if name in WRITE_TOOLS and self.configuration.delegated_write_paths is not None:
