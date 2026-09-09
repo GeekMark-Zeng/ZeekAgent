@@ -271,7 +271,9 @@ class RunInputService:
             )
             return question_id
 
-    async def boundary(self, run_id: str, generation: int) -> Boundary:
+    async def boundary(
+        self, run_id: str, generation: int, *, preserve_generation: bool = False
+    ) -> Boundary:
         async with self.database.transaction() as transaction:
             run = run_record(await run_row(transaction.connection, run_id))
             check_identity(run, generation=generation)
@@ -308,7 +310,9 @@ class RunInputService:
                 return Boundary(run, ())
             pending.sort(key=lambda item: order[item.id])
             applicable = [item for item in pending if item.expected_generation == generation]
-            next_generation = generation + int(any(item.kind == "steer" for item in applicable))
+            next_generation = generation + int(
+                not preserve_generation and any(item.kind == "steer" for item in applicable)
+            )
             now = utc_now()
             applied = []
             for item in pending:

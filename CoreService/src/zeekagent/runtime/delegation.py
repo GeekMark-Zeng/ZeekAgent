@@ -50,6 +50,7 @@ from zeekagent.runtime.policy import ModelDispatchGate, SteeringBoundary
 from zeekagent.runtime.structured_messages import record_structured_messages
 from zeekagent.runtime.structured_output import StructuredOutputFormat, StructuredResultSchema
 from zeekagent.runtime.summary_runner import SummaryRunner
+from zeekagent.runtime.workflow_guidance import WorkflowGuidanceMiddleware
 
 if TYPE_CHECKING:
     from zeekagent.runtime.driver import RunDriver
@@ -375,9 +376,22 @@ class Delegation:
                             SummaryRunner(self.driver, run, configuration, observer, self.scope),
                         )
                     )
+                if configuration.inline_workflow_guidance:
+                    middleware.append(
+                        WorkflowGuidanceMiddleware(
+                            ArtifactService(self.driver.runs.database, self.parent.settings),
+                            run,
+                            configuration,
+                            observer,
+                        )
+                    )
                 middleware.append(
                     ModelDispatchGate(
-                        self.driver.runs, run.id, run.generation, self.driver.capacity
+                        self.driver.runs,
+                        run.id,
+                        run.generation,
+                        self.driver.capacity,
+                        inline_guidance=configuration.inline_workflow_guidance,
                     )
                 )
                 graph = create_agent(

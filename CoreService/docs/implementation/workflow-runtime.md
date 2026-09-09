@@ -107,3 +107,11 @@ State 投影只包含 input、state 和节点公开输出，不返回内部配�
 调试 paused 状态在本次 Invocation/Attempt 封存及旧 continuation 消费之后公开，避免客户端看到 paused 却无法立即继续。原生节点事件已通过根审批、显式子图、SSE 签名游标回放和存储故障续跑验证。
 
 根 workflow 的最终消息属于主对话，可用于后续模型输入、固定、默认导出及来源提取。只有具有父级的执行或 subagent 类型才作为嵌套执行隔离；不能仅因为 kind 不是 main_agent 就过滤根工作流结果。该边界已完成 HTTP 和相关模块回归验证。
+
+## 安全边界引导（I24f）
+
+版本 20 起，工作流引导保持 Run generation 和原生任务身份，按持久输入 ID 应用。Agent 模型前注入新指令；模型响应期间收到新指令，则通过原生 after_model 跳回模型并撤回尚未执行的旧建议。工具派发前以实际模型输入来源再次核对，避免执行未考虑新指令的提案。模型公开历史仍完整保留。
+
+已完成的节点不重跑，待答问题不因自由文本引导作废；回答仍需 question_id 和合法的结构化内容。逻辑节点不推测自由文本对 State 的修改，需通过类型化调试接口显式操作。引导作用于后续实际模型调用，不倒退已完成模型节点。
+
+采用官方 [hook_config](https://reference.langchain.com/python/langchain/agents/middleware/types/hook_config) 的模型条件跳转，旧 Run 保持原图拓扑。39 项相关定向验证、Ruff 和三平台静态类型检查通过；完整套件及最终交付验收尚未完成。

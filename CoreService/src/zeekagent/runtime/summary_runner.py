@@ -129,7 +129,11 @@ class SummaryRunner:
                             )
                         ),
                         ModelDispatchGate(
-                            self.driver.runs, self.run.id, self.run.generation, self.driver.capacity
+                            self.driver.runs,
+                            self.run.id,
+                            self.run.generation,
+                            self.driver.capacity,
+                            inline_guidance=self.configuration.inline_workflow_guidance,
                         ),
                         *([StructuredOutputFormat(ConversationSummary)] if native_format else []),
                     ],

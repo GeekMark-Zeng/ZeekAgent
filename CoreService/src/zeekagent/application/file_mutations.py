@@ -67,6 +67,7 @@ class FileMutationCall:
     operation: Operation | None = None
     tool_call_id: str = ""
     attempt_id: str = ""
+    source_message_id: str | None = None
 
 
 class FileMutationService:

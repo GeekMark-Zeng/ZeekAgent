@@ -388,6 +388,6 @@ class RunConfigurationResolver:
             or any(item.definition.skills for item in [agent, *(child.agent for child in children)])
             else [],
             mcp_tools=await freeze_tools(self.mcp_catalog, session.workspace_id),
-            file_tool_version=19,
+            file_tool_version=20,
             source_digests={"user": document_digest(user), "workspace": document_digest(workspace)},
         )

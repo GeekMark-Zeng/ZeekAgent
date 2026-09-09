@@ -4,6 +4,13 @@
 
 本文件按重要改动记录实现范围、验证、限制和提交标题。提交短哈希在后续记录中补充；本条记录与对应改动同次提交，可用标题在仓库 Git 历史中定位。
 
+## 2026-09-09 · I24f 工作流安全边界引导
+
+- 先复现模型调用中收到引导仍返回旧结果的问题。版本 20 使用 LangChain 原生 before_model/after_model 与 hook_config 跳回模型，保留已完成节点、检查点、待答问题和 Run 代次；普通 Agent 原有代次切换不变。
+- 引导由已应用 RunInput 关联的真实历史消息投影，支持现有文本/图片转换和 Context 来源审计。未派发工具建议经过来源检查；新指令到达时撤回过时原生模型建议或返回明确工具错误，原始历史保留。Shell/网络实际派发边界也复核。
+- 39 项定向验证通过：工作流 Agent/HTTP 恢复、旧结果和工具建议替换、派发时引导、普通 Agent 引导，以及审批编辑/Shell/网络回归。Ruff、Windows/Linux/macOS mypy（427 文件）通过；本批未运行完整套件。
+- API/OpenAPI rc.32 明确工作流引导的稳定代次和类型化 State 边界，数量保持 146/109。内部委派、run_workflow、MCP 隔离和整体交付验收继续实施。
+
 ## 2026-09-09 · I08g 原生工具审批参数编辑
 
 - I26c 提交 `bbbe0bd`。通过 docs-langchain/reference-langchain 核验 interrupt 的任务内恢复顺序；沿用原生 checkpoint 与 Command 恢复，业务层只衔接参数 Schema、CAS 和新操作身份。

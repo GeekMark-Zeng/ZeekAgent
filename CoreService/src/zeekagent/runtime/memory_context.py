@@ -175,7 +175,7 @@ class MemoryContextMiddleware(AgentMiddleware[AgentState[Any], Any]):
         async with self.memories.database.engine.connect() as connection:
             run = run_record(await run_row(connection, self.run_id))
         require_running(run, self.generation)
-        if run.pending_input_ids:
+        if run.pending_input_ids and not self.configuration.inline_workflow_guidance:
             raise SteeringBoundary()
         token = current_memory.set(injection)
         try:

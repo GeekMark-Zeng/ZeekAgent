@@ -532,7 +532,11 @@ class RunDriver:
                         "The service stopped before the next execution boundary.",
                     )
                     return
-                boundary = await self.inputs.boundary(run.id, current.generation)
+                boundary = await self.inputs.boundary(
+                    run.id,
+                    current.generation,
+                    preserve_generation=configuration.inline_workflow_guidance,
+                )
                 run = boundary.run
                 if configuration.workflow is not None:
                     if self.workflow_versions is None:

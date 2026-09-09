@@ -81,7 +81,7 @@ class WebTools:
             raise ServiceError(
                 ErrorCode.RUN_GENERATION_CONFLICT, "The web request owner changed.", 409
             )
-        if current.pending_input_ids:
+        if current.pending_input_ids and not self.configuration.inline_workflow_guidance:
             raise SteeringBoundary()
         if name == "web_search":
             await self.search_settings()
@@ -187,6 +187,10 @@ class WebTools:
 
         async def authorize() -> None:
             await self.authorize(name)
+            if self.configuration.inline_workflow_guidance:
+                from zeekagent.runtime.workflow_guidance import guard_proposal
+
+                await guard_proposal(self.database, self.run, call.source_message_id)
             if reviewed:
                 approval = await self.approvals.request(
                     operation.id, high_risk=high_risk, grant_scopes=scopes

@@ -132,12 +132,19 @@ class ModelTargetPolicy:
 
 class ModelDispatchGate(AgentMiddleware[AgentState[Any], Any]):
     def __init__(
-        self, runs: RunService, run_id: str, generation: int, capacity: asyncio.Semaphore
+        self,
+        runs: RunService,
+        run_id: str,
+        generation: int,
+        capacity: asyncio.Semaphore,
+        *,
+        inline_guidance: bool = False,
     ) -> None:
         self.runs = runs
         self.run_id = run_id
         self.generation = generation
         self.capacity = capacity
+        self.inline_guidance = inline_guidance
 
     async def awrap_model_call(
         self,
@@ -147,6 +154,6 @@ class ModelDispatchGate(AgentMiddleware[AgentState[Any], Any]):
         async with self.capacity:
             run = await self.runs.get(self.run_id)
             require_running(run, self.generation)
-            if run.pending_input_ids:
+            if run.pending_input_ids and not self.inline_guidance:
                 raise SteeringBoundary()
             return await handler(request)
