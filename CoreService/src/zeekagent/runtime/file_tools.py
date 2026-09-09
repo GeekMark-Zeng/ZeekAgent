@@ -887,11 +887,17 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
 
     @asynccontextmanager
     async def tool_lock(self, name: str):  # type: ignore[no-untyped-def]
-        if name in self.external or name in self.mcp_bindings:
-            yield
-        else:
+        if self.uses_file_lock(name):
             async with self.file_lock:
                 yield
+        else:
+            yield
+
+    def uses_file_lock(self, name: str) -> bool:
+        from zeekagent.runtime.mcp_tools import writable_container
+
+        writable_mcp = name in self.mcp_bindings and writable_container(self.mcp_bindings[name])
+        return writable_mcp or (name not in self.external and name not in self.mcp_bindings)
 
     async def dispatch(
         self,
@@ -979,9 +985,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             )
             if result is not None:
                 if result.status == "success":
-                    await self.capture_boundary(
-                        lock_held=call["name"] not in {*self.external, *self.mcp_bindings}
-                    )
+                    await self.capture_boundary(lock_held=self.uses_file_lock(call["name"]))
                 receipt = state.operation.result if state.operation else None
                 artifact_id = (
                     (

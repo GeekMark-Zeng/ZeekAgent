@@ -1,4 +1,4 @@
-# Linux 容器命令执行
+# Linux 容器命令与 MCP 执行
 
 [返回索引](../README.md) · [进程接口](processes.md) · [任务清单](task-list.md)
 
@@ -46,6 +46,18 @@ image 示例需替换为真实 ID。POSIX 默认 uid/gid 采用本机用户 ID�
 - 启动核对只移除同时匹配服务标记、持久 Operation 和 environment_id 的遗留容器。移除容器不能确认先前文件效果，原未知操作继续等待核对。引擎不可用时存储/API 仍可启动，health/capabilities 返回 sandbox_unavailable，且不宣称隔离后端可用。
 
 ## 原生复用与验证
+
+### 持久 stdio MCP
+
+`StdioConnectionConfig.execution_mode=isolated` 使用同一受信任 Linux 镜像，通过 Docker 的双向 attach 流承载原生 MCP ClientSession/MCPAdapter。启动仍归属持久连接 Job，先审核镜像、命令、环境变量引用和挂载范围，再创建容器。只解析服务器显式声明的环境变量，不继承主服务的其他凭据；Docker 日志关闭，协议帧、消息及 stderr 均有字节限制。
+
+`workspace_access` 默认 `workspace_readonly`。显式 `workspace_full` 可挂载当前会话副本读写，但不能越过 Plan、Agent 或用户/项目只读硬上限；工具的只读提示不能放宽挂载权限。无工作区会话使用独立空目录。`cwd` 仅接受 `/workspace` 内部路径；容器身份由服务生成，不能由客户端指定或复用其他环境。
+
+连接绑定已审核的不可变镜像、目录身份、工作副本和挂载方式。启动、每次协议发送及心跳续租时重新核对当前授权；变更目标需先关闭再连接。退出、撤销、输出超限和启动取消均收束双向流及容器资源。下一轮会话模式调整不会追溯改变当前 Run 冻结的模式。
+
+可写 MCP 调用与服务文件写入共用会话锁。不过持久进程也可能在调用之外修改文件，因此只要可写连接仍存活，就不发布新的精确消息文件锚点或稳定验证快照；分叉预览要求选择已保存边界。连接关闭后，后续安全边界可以重新采集。只读挂载不受此限制。
+
+当前 MCP 容器也使用 `network=none`。这里实现了隔离 stdio 传输，按目标授权的容器网络出口仍属于未完成工作。
 
 核对两个 LangChain MCP 后确认，[ShellToolMiddleware](https://docs.langchain.com/oss/python/langchain/middleware/built-in#shell-tool-4) 的持久 Shell 目前不支持人工中断；[DockerExecutionPolicy](https://reference.langchain.com/python/langchain/agents/middleware/_execution/DockerExecutionPolicy) 也不负责本服务的持久进程、租约与跨平台挂载约定。因此 Agent/工具/审批仍复用 create_agent 和 LangGraph interrupt，容器生命周期使用 [Docker SDK 公开 API](https://docker-py.readthedocs.io/en/stable/containers.html) 的薄适配；不复制 Agent 循环，不引入 Deep Agents。
 

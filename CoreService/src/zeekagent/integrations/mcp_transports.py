@@ -14,6 +14,7 @@ from fastmcp.client.transports import SSETransport, StdioTransport, StreamableHt
 from zeekagent.application.credentials import CredentialService
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.mcp import ENV_REFERENCE, HttpConnectionConfig, McpConnectionConfig
+from zeekagent.integrations.container_mcp import ContainerMcpSpec
 from zeekagent.integrations.mcp_notifications import CatalogNotifications
 from zeekagent.integrations.mcp_rounds import ManagedMcpClient
 from zeekagent.integrations.oauth_http import OAuthTransport
@@ -130,16 +131,44 @@ async def native_client(
     oauth: httpx2.Auth | None = None,
     max_response_bytes: int = 16 * 1024 * 1024,
     on_tools_changed: Callable[[], None] | None = None,
+    container_spec: ContainerMcpSpec | None = None,
 ) -> Client[Any]:
     if timeout_seconds <= 0:
         raise ValueError("An MCP timeout must be positive.")
     await authorize()
     if definition.transport == "stdio":
         if definition.execution_mode != "trusted_local":
-            raise ServiceError(
-                ErrorCode.DEPENDENCY_UNAVAILABLE,
-                "Isolated MCP startup requires the managed container transport.",
-                503,
+            if container_spec is None:
+                raise ServiceError(
+                    ErrorCode.DEPENDENCY_UNAVAILABLE,
+                    "Isolated MCP startup requires the managed container transport.",
+                    503,
+                )
+            from zeekagent.integrations.container_mcp import (
+                ContainerMcpChannel,
+                ContainerMcpTransport,
+            )
+
+            environment = {name: environment_value(value) for name, value in definition.env.items()}
+            if any("\0" in value for value in environment.values()):
+                raise ServiceError(
+                    ErrorCode.ENV_MISSING, "An MCP environment value contains NUL.", 503
+                )
+            return ManagedMcpClient(
+                ContainerMcpTransport(
+                    ContainerMcpChannel(
+                        container_spec,
+                        [definition.command, *definition.args],
+                        environment,
+                        max_response_bytes,
+                        write_timeout=timeout_seconds,
+                    ),
+                    authorize,
+                ),
+                timeout=timeout_seconds,
+                message_handler=CatalogNotifications(on_tools_changed)
+                if on_tools_changed
+                else None,
             )
         target = StdioTransport(
             definition.command,

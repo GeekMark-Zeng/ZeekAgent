@@ -3278,6 +3278,8 @@ session_id 和 run_id 至多提供一个；均不提供时订阅全部本机服�
 
 响应的 `job_id` 指向持久启动任务。任务先等待审批，批准后才开始连接；可通过 Job 的 `approval_ids` 读取待审内容。同一服务器与会话共享一个连接资源，重复的有效连接请求不会再创建进程。连接状态和 Job 结果分别读回；历史启动已核对成功但当前连接丢失时，Job 可返回 `disconnected`，不会擅自重新启动。
 
+隔离 stdio 使用已安装的固定 Linux 镜像和会话副本；无工作区时使用会话专属空目录。cwd 使用 /workspace 或其内部路径。workspace_access 默认只读，显式 workspace_full 仍受会话/Agent 权限上限约束。服务生成 execution_context.environment_id，客户端创建请求不得自行指定。镜像、目录身份及挂载范围冻结在启动审批中，变更后需重新连接。具体可用网络与平台验证边界见[容器执行](../implementation/containers.md)。
+
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |

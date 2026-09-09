@@ -2,12 +2,15 @@
 
 from sqlalchemy import and_, func, select
 from sqlalchemy.dialects.sqlite import insert
+from sqlalchemy.ext.asyncio import AsyncConnection
 
 from zeekagent.domain.operations import Operation
 from zeekagent.domain.resources import Message
 from zeekagent.domain.serialization import content_digest, utc_now
 from zeekagent.persistence.conversation_tables import session_messages, sessions
 from zeekagent.persistence.fork_tables import copy_snapshot_cursors, fork_anchors
+from zeekagent.persistence.job_tables import jobs
+from zeekagent.persistence.mcp_tables import mcp_connections
 from zeekagent.persistence.operation_tables import operations, retention_pins
 from zeekagent.persistence.transactions import Transaction
 from zeekagent.persistence.working_copy_tables import working_copies
@@ -37,7 +40,25 @@ async def invalidate_snapshot(transaction: Transaction, operation: Operation) ->
     )
 
 
+async def has_container_writer(connection: AsyncConnection, copy_id: str) -> bool:
+    return (
+        await connection.scalar(
+            select(mcp_connections.c.id)
+            .join(jobs, jobs.c.id == mcp_connections.c.job_id)
+            .where(
+                mcp_connections.c.status.in_(["connecting", "ready", "idle", "closing"]),
+                jobs.c.payload_json["container"]["working_copy_id"].as_string() == copy_id,
+                jobs.c.payload_json["container"]["read_only"].as_boolean().is_(False),
+            )
+            .limit(1)
+        )
+        is not None
+    )
+
+
 async def snapshot_epoch(transaction: Transaction, copy_id: str) -> int | None:
+    if await has_container_writer(transaction.connection, copy_id):
+        return None
     unsettled = await transaction.connection.scalar(
         select(operations.c.id)
         .where(

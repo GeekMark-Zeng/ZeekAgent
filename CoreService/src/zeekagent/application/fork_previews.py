@@ -29,6 +29,7 @@ from zeekagent.persistence.operation_tables import retention_pins
 from zeekagent.persistence.transactions import Database, MutationResult, Transaction
 from zeekagent.persistence.working_copy_tables import file_snapshots, working_copies
 from zeekagent.runtime.context import ContextAssembler
+from zeekagent.runtime.mcp_content import McpResultLoader
 
 
 class ForkPreviewService:
@@ -171,6 +172,7 @@ class ForkPreviewService:
         projection = await ContextAssembler(
             self.database,
             image_loader=self.artifacts.image_input,
+            tool_loader=McpResultLoader(self.artifacts),
             max_projection_bytes=self.settings.max_preview_bytes,
         ).project(
             effective,

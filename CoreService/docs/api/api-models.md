@@ -2160,6 +2160,7 @@ D43：test_kind=embedding 时禁止 model_ref，使用 Provider 的 embedding_pr
 | `cwd` | string | 否 | - |  |
 | `execution_mode` | [ExecutionMode](api-models.md#executionmode) | 是 | - |  |
 | `trusted_host` | boolean | 否 | false |  |
+| `workspace_access` | workspace_readonly / workspace_full | 否 | workspace_readonly | 隔离 stdio 的工作副本挂载上限；写挂载须满足会话及 Agent 权限。受信任宿主进程不由此字段提供 OS 隔离。 |
 
 拒绝未声明字段
 

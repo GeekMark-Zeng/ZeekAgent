@@ -119,6 +119,7 @@
   - [x] I18a Skill 标准文件解析、分层发现、来源版本、六个管理/校验操作、持久写入与删除归档恢复；作用域 AGENTS 加载底座已验证。实际模型注入、渐进激活及导入继续实施，见[Skill 管理](skills.md)。
   - [x] I18b 版本 17 原生渐进加载、use_skill/Skill URI、冻结版本、当前启禁/Agent 声明复核、跨轮历史重建与 clear；作用域 AGENTS 先读取后写入，实际来源记录及不可变产物。导入及生态执行仍继续实施，见[Skill 执行](skills.md)。
 - [ ] I19 实现新 MCPAdapter 的 stdio/Streamable HTTP/legacy SSE、工具发现/开关、按会话生命周期、首次确认、健康、静态认证及 OAuth/PKCE/刷新/elicitation。
+  - [x] I19l 隔离 stdio MCP：原生双向协议、持久启动审批、固定镜像/会话目录身份、默认只读与显式可写挂载、实时权限复核及失联清理；补齐可写连接的精确快照保护和含 MCP 结果的分叉预览。API/OpenAPI rc.34 增加 workspace_access。模拟 Docker 引擎和真实原生 MCP 已验证，真实容器及网络出口仍未完成，见[容器执行](containers.md)。
   - [x] I19a 原生 MCPAdapter 持有连接任务、有界目录/队列、跨调用任务复用、取消/关闭收束和原生 elicitation 图上下文保留；真实进程内服务及框架契约 10 项通过。HTTP 管理、授权和外部传输继续接入，见[MCP 连接底座](mcp-connections.md)。
   - [x] I19b MCP 配置模型及 mcpServers 兼容读取、用户/项目覆盖、五个服务器管理操作、稳定 ID/版本、可恢复源写入与健康诊断；配置操作不自动连接。持久连接、目录审批、认证和运行工具仍待后续，见[MCP 管理](mcp-connections.md)。
   - [x] I19c 真实 Windows stdio 进程验证、keep_alive 传输强制关闭、启动失败释放等待者；9 项原生生命周期验证通过。连接资源及受控启动策略仍继续实施。

@@ -13,9 +13,46 @@ from zeekagent.integrations.container_engine import (
     probe_image,
     service_label,
 )
+from zeekagent.integrations.container_mcp import ContainerMcpChannel, ContainerMcpSpec
 from zeekagent.integrations.container_process import ContainerExecutor, joined_thread
 
 pytestmark = pytest.mark.external
+
+
+async def test_real_container_duplex_stream_preserves_read_only_mount(tmp_path, sandbox_settings):
+    root = tmp_path / "copy"
+    root.mkdir()
+    (root / "marker.txt").write_text("original")
+    source = (
+        "import os,pathlib,sys; "
+        "assert os.getuid()>0; "
+        "assert not os.access('/workspace/marker.txt', os.W_OK); "
+        "assert not os.access('/run/zeek/heartbeat', os.W_OK); "
+        "print(os.environ['EXPLICIT']+':'+sys.stdin.readline().strip(),flush=True); "
+        "sys.stdin.readline()"
+    )
+    channel = ContainerMcpChannel(
+        ContainerMcpSpec(
+            sandbox_settings,
+            root,
+            root,
+            tmp_path,
+            "mcp-real",
+            "zeek-duplex-" + service_label(tmp_path),
+        ),
+        ["/usr/local/bin/python", "-I", "-c", source],
+        {"EXPLICIT": "scoped"},
+        4096,
+    )
+    try:
+        await channel.open()
+        await joined_thread(channel.write, b"hello\n")
+        frame = await joined_thread(channel.read_frame)
+        assert frame == (1, b"scoped:hello\n")
+        await channel.renew()
+    finally:
+        await channel.close()
+    assert (root / "marker.txt").read_text() == "original"
 
 
 @pytest.fixture

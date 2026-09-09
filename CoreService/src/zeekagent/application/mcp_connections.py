@@ -91,6 +91,16 @@ class McpConnectionService:
                 ErrorCode.PERMISSION_DENIED, "The frozen MCP server target changed.", 403
             )
         digest = content_digest(server.connection.model_dump(mode="json"))
+        container_binding = None
+        if (
+            server.connection.transport == "stdio"
+            and server.connection.execution_mode == "isolated"
+        ):
+            from zeekagent.application.mcp_container import prepare_container
+
+            container_binding = await prepare_container(
+                self.database, self.settings, request.session_id, server.connection
+            )
 
         async def accept(transaction: Transaction) -> MutationResult:
             current_version = await transaction.connection.scalar(
@@ -140,6 +150,14 @@ class McpConnectionService:
                         "The MCP process mode does not match the approved execution context.",
                         403,
                     )
+            if container_binding is not None:
+                if container_binding.working_copy_id != session.working_copy_id:
+                    raise ServiceError(
+                        ErrorCode.VERSION_CONFLICT,
+                        "The MCP working copy changed during admission.",
+                        412,
+                    )
+                context = context.model_copy(update={"working_copy_id": session.working_copy_id})
             row = (
                 (
                     await transaction.connection.execute(
@@ -154,9 +172,8 @@ class McpConnectionService:
             )
             existing = McpConnection.model_validate(row["snapshot_json"]) if row else None
             if row is not None and existing and existing.job_id:
-                job = Job.model_validate(
-                    (await job_row(transaction, existing.job_id))["snapshot_json"]
-                )
+                stored_job = await job_row(transaction, existing.job_id)
+                job = Job.model_validate(stored_job["snapshot_json"])
                 if job.status == "recovery_required":
                     raise ServiceError(
                         ErrorCode.OPERATION_RESULT_UNKNOWN,
@@ -169,7 +186,27 @@ class McpConnectionService:
                     "connecting",
                     "closing",
                 }:
-                    if existing.execution_context != context or row["server_digest"] != digest:
+                    if container_binding is not None:
+                        from zeekagent.application.mcp_container import McpContainerBinding
+
+                        old_binding = stored_job["payload_json"].get("container")
+                        if old_binding is None or McpContainerBinding.model_validate(
+                            old_binding
+                        ).model_dump(exclude={"environment_id"}) != container_binding.model_dump(
+                            exclude={"environment_id"}
+                        ):
+                            raise ServiceError(
+                                ErrorCode.DEPENDENCY_CONFLICT,
+                                "Close the existing MCP connection "
+                                "before changing its container scope.",
+                                409,
+                            )
+                    existing_context = (
+                        existing.execution_context.model_copy(update={"environment_id": None})
+                        if container_binding
+                        else existing.execution_context
+                    )
+                    if existing_context != context or row["server_digest"] != digest:
                         raise ServiceError(
                             ErrorCode.DEPENDENCY_CONFLICT,
                             "Close the existing MCP connection before changing its context.",
@@ -185,6 +222,10 @@ class McpConnectionService:
                     )
             now = utc_now()
             identifier = existing.id if existing else new_id("mcp_connection")
+            if container_binding is not None:
+                context = context.model_copy(
+                    update={"environment_id": container_binding.environment_id}
+                )
             accepted = await self.jobs.enqueue_in_transaction(
                 transaction,
                 "mcp_connection",
@@ -194,6 +235,11 @@ class McpConnectionService:
                     "execution_context": context.model_dump(mode="json"),
                     "session_id": session.id,
                     "workspace_id": session.workspace_id,
+                    **(
+                        {"container": container_binding.model_dump(mode="json")}
+                        if container_binding is not None
+                        else {}
+                    ),
                 },
                 recovery_policy="restart",
             )
@@ -265,6 +311,13 @@ class McpConnectionService:
         identifier = str(lease.payload["connection_id"])
         server = McpServer.model_validate(lease.payload["server"])
         connection = await self.get(identifier)
+        from zeekagent.application.mcp_container import McpContainerBinding, authorize_container
+
+        container_binding = (
+            McpContainerBinding.model_validate(lease.payload["container"])
+            if lease.payload.get("container")
+            else None
+        )
         if connection.job_id != lease.job.id:
             raise ServiceError(
                 ErrorCode.DEPENDENCY_CONFLICT, "The MCP connection belongs to another job.", 409
@@ -272,7 +325,15 @@ class McpConnectionService:
         operation = await self.operations.register(
             "connect",
             {"kind": "mcp_connection", "server": server.model_dump(mode="json")},
-            {"connection_id": identifier, "server_id": server.id},
+            {
+                "connection_id": identifier,
+                "server_id": server.id,
+                **(
+                    {"container": container_binding.model_dump(mode="json")}
+                    if container_binding is not None
+                    else {}
+                ),
+            },
             connection.execution_context,
             job_id=lease.job.id,
         )
@@ -327,6 +388,10 @@ class McpConnectionService:
 
             async def authorize() -> None:
                 await self.authorize(identifier, server)
+                if container_binding is not None and server.connection.transport == "stdio":
+                    await authorize_container(
+                        self.database, self.settings, server.connection, container_binding
+                    )
 
             async def catalog_changed(catalog: list[dict[str, Any]]) -> None:
                 await authorize()
@@ -377,6 +442,9 @@ class McpConnectionService:
                 timeout_seconds=self.settings.limits.tool_timeout_seconds,
                 max_response_bytes=self.settings.max_request_bytes,
                 on_tools_changed=lambda: actor.notify_catalog_changed() if actor else None,
+                container_spec=container_binding.spec(self.settings.data_dir, operation.id)
+                if container_binding is not None
+                else None,
                 oauth=await self.oauth_factory(server, authorize)
                 if self.oauth_factory is not None
                 and server.connection.transport != "stdio"

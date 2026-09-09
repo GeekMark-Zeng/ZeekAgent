@@ -12,7 +12,11 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.file_snapshots import FileManifest, SnapshotBlob
 from zeekagent.domain.serialization import content_digest
 from zeekagent.domain.working_copies import WorkingCopySettings
-from zeekagent.persistence.fork_anchors import confirm_snapshot, snapshot_epoch
+from zeekagent.persistence.fork_anchors import (
+    confirm_snapshot,
+    has_container_writer,
+    snapshot_epoch,
+)
 from zeekagent.persistence.working_copy_tables import file_snapshots
 from zeekagent.persistence.workspace_capture import StableCapture
 from zeekagent.persistence.workspace_git import CaptureControl
@@ -41,6 +45,8 @@ class PipelineSnapshots:
             await tools.processes.wait_run(tools.run.id)
         async with nullcontext() if lock_held else tools.file_lock:
             async with tools.journal.database.transaction() as transaction:
+                if await has_container_writer(transaction.connection, copy.id):
+                    return None
                 epoch = await snapshot_epoch(transaction, copy.id) if fenced else 0
             if epoch is None:
                 return None

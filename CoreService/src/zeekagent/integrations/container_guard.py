@@ -24,11 +24,15 @@ def main() -> int:
     heartbeat.touch(mode=0o600)
     current = heartbeat.stat().st_mtime_ns
     last_heartbeat = time.monotonic()
-    deadline = last_heartbeat + request["timeout_seconds"]
+    deadline = (
+        last_heartbeat + request["timeout_seconds"]
+        if request["timeout_seconds"] is not None
+        else None
+    )
     child = subprocess.Popen(
         request["argv"],
         cwd=request["cwd"],
-        stdin=subprocess.DEVNULL,
+        stdin=sys.stdin.buffer if request.get("stdio") else subprocess.DEVNULL,
         env={
             "PATH": "/usr/local/bin:/usr/bin:/bin",
             "HOME": "/tmp",
@@ -36,6 +40,7 @@ def main() -> int:
             "PYTHONIOENCODING": "utf-8",
             "PYTHONUNBUFFERED": "1",
             "GIT_TERMINAL_PROMPT": "0",
+            **request.get("environment", {}),
         },
         user=uid,
         group=gid,
@@ -55,7 +60,7 @@ def main() -> int:
         observed = heartbeat.stat().st_mtime_ns
         if observed != current:
             current, last_heartbeat = observed, now
-        if now >= deadline:
+        if deadline is not None and now >= deadline:
             return finish(124, "timeout")
         if now - last_heartbeat >= request["lease_seconds"]:
             return finish(125, "error")

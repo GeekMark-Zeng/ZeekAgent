@@ -97,6 +97,9 @@ class StdioConnectionConfig(StrictModel):
     )
     execution_mode: Literal["trusted_local", "isolated"]
     trusted_host: StrictBool = False
+    workspace_access: Literal["workspace_readonly", "workspace_full"] = Field(
+        default="workspace_readonly", exclude_if=lambda value: value == "workspace_readonly"
+    )
 
     @field_validator("cwd", mode="before")
     @classmethod

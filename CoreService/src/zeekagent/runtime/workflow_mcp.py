@@ -2,6 +2,7 @@
 
 import asyncio
 from collections.abc import Awaitable, Callable
+from contextlib import nullcontext
 from typing import Any
 
 from jsonschema import Draft202012Validator
@@ -18,7 +19,7 @@ from zeekagent.integrations.web_content import response_value
 from zeekagent.runtime.cleanup import complete_cleanup
 from zeekagent.runtime.delegation_results import InvocationOutcome
 from zeekagent.runtime.file_tools import FileToolMiddleware
-from zeekagent.runtime.mcp_tools import McpTools
+from zeekagent.runtime.mcp_tools import McpTools, writable_container
 from zeekagent.runtime.policy import SteeringBoundary
 from zeekagent.runtime.workflow_values import WorkflowNodeFailure
 
@@ -125,7 +126,8 @@ class WorkflowMcpRunner:
             await self.parent.check_generation()
 
         try:
-            result = await tools.execute(binding, call, inputs, boundary)
+            async with self.parent.file_lock if writable_container(binding) else nullcontext():
+                result = await tools.execute(binding, call, inputs, boundary)
             if call.operation is not None and isinstance(call.operation.result, dict):
                 artifact_id = call.operation.result.get("artifact_id")
                 if isinstance(artifact_id, str):

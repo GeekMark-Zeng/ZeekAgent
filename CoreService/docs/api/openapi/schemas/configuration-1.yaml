@@ -796,6 +796,11 @@ StdioConnectionConfig:
     trusted_host:
       type: boolean
       default: false
+    workspace_access:
+      type: string
+      enum: [workspace_readonly, workspace_full]
+      default: workspace_readonly
+      description: Isolated stdio mount ceiling; writable mounts require writable session and agent permissions. Trusted host processes are not OS-sandboxed by this field.
   required:
   - transport
   - command

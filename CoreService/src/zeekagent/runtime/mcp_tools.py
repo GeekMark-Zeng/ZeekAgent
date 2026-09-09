@@ -34,6 +34,14 @@ from zeekagent.runtime.policy import SteeringBoundary
 from zeekagent.runtime.review_dispatch import reviewed_result
 
 
+def writable_container(binding: McpToolBinding) -> bool:
+    return (
+        binding.server.connection.transport == "stdio"
+        and binding.server.connection.execution_mode == "isolated"
+        and binding.server.connection.workspace_access == "workspace_full"
+    )
+
+
 class McpTools:
     def __init__(
         self,
@@ -53,6 +61,7 @@ class McpTools:
 
     def eligible(self, binding: McpToolBinding) -> bool:
         agent = self.configuration.agent_binding
+        writable_mount = writable_container(binding)
         return (
             (self.configuration.parent_agent_binding is None or self.configuration.workflow_parent)
             and (agent is None or agent.definition.type == "main")
@@ -60,6 +69,12 @@ class McpTools:
                 permits(limit.allowed_tools, binding.tool) for limit in self.frozen.limits("frozen")
             )
             and (agent is None or permits(agent.definition.tools, binding.tool))
+            and (
+                not writable_mount
+                or all(
+                    item.permission != "workspace_readonly" for item in self.frozen.limits("frozen")
+                )
+            )
             and (
                 self.configuration.policy_mode != "plan"
                 or binding.tool.annotations.get("read_only_hint") is True
@@ -85,12 +100,12 @@ class McpTools:
             raise ServiceError(
                 ErrorCode.PERMISSION_DENIED, "Current permissions exclude this MCP tool.", 403
             )
-        if (
-            any(
-                item.permission == "workspace_readonly"
-                for item in (*live.limits("live"), *self.frozen.limits("frozen"))
-            )
-            and binding.tool.annotations.get("read_only_hint") is not True
+        if any(
+            item.permission == "workspace_readonly"
+            for item in (*live.limits("live"), *self.frozen.limits("frozen"))
+        ) and (
+            binding.tool.annotations.get("read_only_hint") is not True
+            or writable_container(binding)
         ):
             raise ServiceError(
                 ErrorCode.PERMISSION_DENIED, "Read-only permissions exclude this MCP tool.", 403
