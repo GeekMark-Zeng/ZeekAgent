@@ -14,6 +14,7 @@ from fastmcp.client.transports import SSETransport, StdioTransport, StreamableHt
 from zeekagent.application.credentials import CredentialService
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.mcp import ENV_REFERENCE, HttpConnectionConfig, McpConnectionConfig
+from zeekagent.integrations.mcp_notifications import CatalogNotifications
 from zeekagent.integrations.mcp_rounds import ManagedMcpClient
 from zeekagent.integrations.oauth_http import OAuthTransport
 
@@ -128,6 +129,7 @@ async def native_client(
     timeout_seconds: float = 120,
     oauth: httpx2.Auth | None = None,
     max_response_bytes: int = 16 * 1024 * 1024,
+    on_tools_changed: Callable[[], None] | None = None,
 ) -> Client[Any]:
     if timeout_seconds <= 0:
         raise ValueError("An MCP timeout must be positive.")
@@ -147,7 +149,11 @@ async def native_client(
             keep_alive=False,
             log_file=Path(os.devnull),
         )
-        return ManagedMcpClient(target, timeout=timeout_seconds)
+        return ManagedMcpClient(
+            target,
+            timeout=timeout_seconds,
+            message_handler=CatalogNotifications(on_tools_changed) if on_tools_changed else None,
+        )
     if definition.auth.type == "oauth2" and oauth is None:
         raise ServiceError(
             ErrorCode.CREDENTIAL_UNAVAILABLE,
@@ -181,4 +187,8 @@ async def native_client(
         if definition.transport == "streamable_http"
         else SSETransport(definition.url, auth=dynamic_auth, httpx_client_factory=factory)
     )
-    return ManagedMcpClient(remote, timeout=timeout_seconds)
+    return ManagedMcpClient(
+        remote,
+        timeout=timeout_seconds,
+        message_handler=CatalogNotifications(on_tools_changed) if on_tools_changed else None,
+    )

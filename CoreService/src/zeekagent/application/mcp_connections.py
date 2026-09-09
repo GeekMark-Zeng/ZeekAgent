@@ -317,6 +317,44 @@ class McpConnectionService:
             async def authorize() -> None:
                 await self.authorize(identifier, server)
 
+            async def catalog_changed(catalog: list[dict[str, Any]]) -> None:
+                await authorize()
+                async with self.database.transaction() as transaction:
+                    current = McpConnection.model_validate(
+                        (await connection_row(transaction.connection, identifier))["snapshot_json"]
+                    )
+                    if current.job_id != lease.job.id or current.status not in {
+                        "ready",
+                        "connecting",
+                    }:
+                        raise ServiceError(
+                            ErrorCode.DEPENDENCY_CONFLICT,
+                            "The MCP connection changed before catalog refresh.",
+                            409,
+                        )
+                    await publish_catalog(transaction, server.id, catalog)
+                    await save_connection(
+                        transaction, current, status=current.status, last_error=None
+                    )
+
+            async def disconnected() -> None:
+                async with self.database.transaction() as transaction:
+                    current = McpConnection.model_validate(
+                        (await connection_row(transaction.connection, identifier))["snapshot_json"]
+                    )
+                    if current.job_id == lease.job.id and current.status == "ready":
+                        await save_connection(
+                            transaction,
+                            current,
+                            status="failed",
+                            last_error=Diagnostic(
+                                code="mcp_catalog_connection_lost",
+                                severity="warning",
+                                message="The MCP connection or catalog subscription ended; "
+                                "reconnect before dispatch.",
+                            ),
+                        )
+
             client = await native_client(
                 server.connection,
                 self.credentials,
@@ -327,6 +365,7 @@ class McpConnectionService:
                 transport=self.transport,
                 timeout_seconds=self.settings.limits.tool_timeout_seconds,
                 max_response_bytes=self.settings.max_request_bytes,
+                on_tools_changed=lambda: actor.notify_catalog_changed() if actor else None,
                 oauth=await self.oauth_factory(server, authorize)
                 if self.oauth_factory is not None
                 and server.connection.transport != "stdio"
@@ -334,7 +373,7 @@ class McpConnectionService:
                 else None,
             )
             effect = await self.operations.record_start(operation.id, operation.version)
-            actor = McpSession(client)
+            actor = McpSession(client, catalog_changed=catalog_changed, disconnected=disconnected)
             self.live[identifier] = actor
             await actor.start()
             await authorize()

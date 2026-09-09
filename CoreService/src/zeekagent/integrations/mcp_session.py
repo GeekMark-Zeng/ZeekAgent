@@ -13,9 +13,11 @@ from langchain.mcp import MCPAdapter, as_langchain_tool
 from langchain.mcp.adapter import MCPAdapterTarget
 from langchain_core.messages import ToolMessage
 from langchain_core.tools import BaseTool
-from pydantic import BaseModel
+from pydantic import BaseModel, JsonValue
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.serialization import content_digest
+from zeekagent.integrations.mcp_notifications import watch_catalog
 from zeekagent.runtime.cleanup import complete_cleanup
 
 
@@ -26,7 +28,13 @@ class PendingCall:
     call_id: str
     context: contextvars.Context
     result: asyncio.Future[ToolMessage]
+    catalog_digest: str
     task: asyncio.Task[ToolMessage] | None = None
+
+
+@dataclass(frozen=True)
+class RefreshCatalog:
+    pass
 
 
 async def settle(awaitable: Awaitable[Any]) -> None:
@@ -43,13 +51,23 @@ def input_schema(tool: BaseTool) -> dict[str, Any]:
 class McpSession:
     """Serialize calls on a held connection; closing and cancellation never reconnect implicitly."""
 
-    def __init__(self, target: MCPAdapterTarget, *, max_pending: int = 100, max_tools: int = 1000):
+    def __init__(
+        self,
+        target: MCPAdapterTarget,
+        *,
+        max_pending: int = 100,
+        max_tools: int = 1000,
+        catalog_changed: Callable[[list[dict[str, Any]]], Awaitable[None]] | None = None,
+        disconnected: Callable[[], Awaitable[None]] | None = None,
+    ):
         if isinstance(target, ClientGroup):
             raise ValueError("Create one owned MCP session per server instead of a client group.")
         if max_pending < 1 or max_tools < 1:
             raise ValueError("MCP session limits must be positive.")
         self.target, self.max_tools = target, max_tools
-        self.queue: asyncio.Queue[PendingCall | None] = asyncio.Queue(maxsize=max_pending)
+        self.queue: asyncio.Queue[PendingCall | RefreshCatalog | None] = asyncio.Queue(
+            maxsize=max_pending
+        )
         self.owner: asyncio.Task[None] | None = None
         self.ready: asyncio.Future[None] | None = None
         self.active: PendingCall | None = None
@@ -57,6 +75,20 @@ class McpSession:
         self.output_schemas: dict[str, dict[str, Any] | None] = {}
         self.protocol_version: str | None = None
         self.closing = False
+        self.catalog_changed = catalog_changed
+        self.disconnected = disconnected
+        self.refresh_pending = False
+        self.catalog_digest = ""
+
+    def notify_catalog_changed(self) -> None:
+        if self.closing or self.refresh_pending:
+            return
+        self.refresh_pending = True
+        try:
+            self.queue.put_nowait(RefreshCatalog())
+        except asyncio.QueueFull:
+            # The next queued call also checks this flag before dispatch.
+            pass
 
     @staticmethod
     def closed() -> ServiceError:
@@ -91,7 +123,9 @@ class McpSession:
         if self.closing or self.owner is None or self.owner.done():
             raise self.closed()
         result: asyncio.Future[ToolMessage] = asyncio.get_running_loop().create_future()
-        call = PendingCall(name, arguments, call_id, contextvars.copy_context(), result)
+        call = PendingCall(
+            name, arguments, call_id, contextvars.copy_context(), result, self.catalog_digest
+        )
         try:
             self.queue.put_nowait(call)
         except asyncio.QueueFull:
@@ -108,6 +142,12 @@ class McpSession:
             raise
 
     async def execute(self, call: PendingCall) -> ToolMessage:
+        if call.catalog_digest != self.catalog_digest:
+            raise ServiceError(
+                ErrorCode.PERMISSION_DENIED,
+                "The MCP catalog changed while this call was queued.",
+                403,
+            )
         tool = self.tools.get(call.name)
         if tool is None:
             raise ServiceError(
@@ -125,36 +165,53 @@ class McpSession:
     async def serve(self) -> None:
         assert self.ready is not None
         adapter: MCPAdapter | None = None
+        watcher: asyncio.Task[None] | None = None
         failure: BaseException | None = None
         try:
             adapter = MCPAdapter(self.target)
             async with adapter:
                 if isinstance(adapter.client, Client):
                     self.protocol_version = adapter.client.protocol_version
-                remote = await adapter.client.list_tools(cache_mode="use")
-                discovered = [await as_langchain_tool(tool, adapter.client) for tool in remote]
-                self.output_schemas = {tool.name: tool.output_schema for tool in remote}
-                if len(discovered) > self.max_tools or len(
-                    {tool.name for tool in discovered}
-                ) != len(discovered):
-                    raise ServiceError(
-                        ErrorCode.CAPACITY_EXCEEDED,
-                        "The MCP tool catalog is oversized or contains duplicate names.",
-                        413,
-                    )
-                self.tools = {tool.name: tool for tool in discovered}
-                if (
-                    len(json.dumps(self.catalog(), ensure_ascii=False, allow_nan=False).encode())
-                    > 4 * 1024 * 1024
-                ):
-                    raise ServiceError(
-                        ErrorCode.CAPACITY_EXCEEDED, "The MCP catalog exceeds its byte limit.", 413
-                    )
+                    capabilities = adapter.client.server_capabilities
+                    if (
+                        self.protocol_version == "2026-07-28"
+                        and capabilities is not None
+                        and capabilities.tools is not None
+                        and capabilities.tools.list_changed
+                    ):
+                        ready = asyncio.get_running_loop().create_future()
+                        watcher = asyncio.create_task(
+                            watch_catalog(
+                                adapter.client,
+                                self.notify_catalog_changed,
+                                ready,
+                            )
+                        )
+                        watcher.add_done_callback(lambda _: self.notify_catalog_changed())
+                        await ready
+                await self.refresh_catalog(adapter, initial=True)
                 self.ready.set_result(None)
                 while not self.closing:
                     call = await self.queue.get()
                     if call is None:
                         break
+                    if self.refresh_pending:
+                        self.refresh_pending = False
+                        try:
+                            if watcher is not None and watcher.done():
+                                await watcher
+                                raise ServiceError(
+                                    ErrorCode.DEPENDENCY_UNAVAILABLE,
+                                    "The MCP catalog subscription ended; reconnect.",
+                                    503,
+                                )
+                            await self.refresh_catalog(adapter)
+                        except BaseException as error:
+                            if isinstance(call, PendingCall) and not call.result.done():
+                                call.result.set_exception(error)
+                            raise
+                    if isinstance(call, RefreshCatalog):
+                        continue
                     if call.result.cancelled():
                         continue
                     self.active = call
@@ -177,21 +234,61 @@ class McpSession:
             if not self.ready.done():
                 self.ready.set_exception(error)
         finally:
+            unexpected = failure is not None and not self.closing
             self.closing = True
             self.reject_pending()
-            if adapter is not None and isinstance(adapter.client, Client):
-                try:
-                    await cast(Callable[[], Awaitable[None]], adapter.client.close)()
-                except Exception:
-                    await adapter.client.transport.close()
-                    if failure is None:
-                        raise
+            if watcher is not None:
+                watcher.cancel()
+                await settle(watcher)
+            try:
+                if unexpected and self.disconnected is not None:
+                    await self.disconnected()
+            finally:
+                if adapter is not None and isinstance(adapter.client, Client):
+                    try:
+                        await cast(Callable[[], Awaitable[None]], adapter.client.close)()
+                    except Exception:
+                        await adapter.client.transport.close()
+                        if failure is None:
+                            raise
 
     def reject_pending(self) -> None:
         while not self.queue.empty():
             call = self.queue.get_nowait()
-            if call is not None and not call.result.done():
+            if isinstance(call, PendingCall) and not call.result.done():
                 call.result.set_exception(self.closed())
+
+    async def refresh_catalog(self, adapter: MCPAdapter, *, initial: bool = False) -> None:
+        remote = await adapter.client.list_tools(cache_mode="refresh")
+        if len(remote) > self.max_tools or len({tool.name for tool in remote}) != len(remote):
+            raise ServiceError(
+                ErrorCode.CAPACITY_EXCEEDED,
+                "The MCP tool catalog is oversized or contains duplicate names.",
+                413,
+            )
+        discovered = [await as_langchain_tool(tool, adapter.client) for tool in remote]
+        outputs = {tool.name: tool.output_schema for tool in remote}
+        catalog: list[dict[str, Any]] = [
+            {
+                "name": tool.name,
+                "description": tool.description,
+                "input_schema": input_schema(tool),
+                "output_schema": outputs.get(tool.name),
+                "metadata": tool.metadata or {},
+            }
+            for tool in discovered
+        ]
+        if len(json.dumps(catalog, ensure_ascii=False, allow_nan=False).encode()) > 4 * 1024 * 1024:
+            raise ServiceError(
+                ErrorCode.CAPACITY_EXCEEDED, "The MCP catalog exceeds its byte limit.", 413
+            )
+        ordered = sorted(catalog, key=lambda item: item["name"])
+        digest = content_digest(cast(JsonValue, ordered))
+        if digest != self.catalog_digest and not initial and self.catalog_changed is not None:
+            await self.catalog_changed(catalog)
+        self.tools = {tool.name: tool for tool in discovered}
+        self.output_schemas = outputs
+        self.catalog_digest = digest
 
     async def close(self) -> None:
         self.closing = True
