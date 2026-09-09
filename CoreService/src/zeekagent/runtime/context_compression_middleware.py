@@ -33,6 +33,7 @@ from zeekagent.runtime.context_summary_projection import restore_summary_sources
 from zeekagent.runtime.live_compression import adopt_manual_summary
 from zeekagent.runtime.model_observer import ModelObserver
 from zeekagent.runtime.summary_chunks import SummaryChunk, combine_sources, summary_chunks
+from zeekagent.runtime.summary_content import quoted_summary_message
 from zeekagent.runtime.summary_runner import SummaryRunner
 
 
@@ -215,7 +216,10 @@ class ContextCompressionMiddleware(AgentMiddleware[AgentState[Any], Any]):
                             "id": group.key,
                             "retain_as_structured_facts": group.key in plan.fact_group_ids,
                             "messages": [
-                                item.model_dump(mode="json") for item in groups[int(group.key)]
+                                quoted_summary_message(item, sources[group.key], records)
+                                if self.configuration.file_tool_version >= 26
+                                else item.model_dump(mode="json")
+                                for item in groups[int(group.key)]
                             ],
                         }
                     ),

@@ -3,6 +3,9 @@
 import asyncio
 import json
 
+import pytest
+
+from tests.api.test_artifacts import PNG
 from tests.integrations.test_models import chat_stream
 from tests.runtime.test_delegation import transport
 from tests.runtime.test_driver import accept
@@ -11,22 +14,32 @@ from tests.runtime.test_file_tools import messages, tool_stream
 from tests.runtime.test_intent_pipeline import json_stream
 from zeekagent.application.artifacts import ArtifactService
 from zeekagent.application.contexts import ContextService
+from zeekagent.domain.artifacts import ArtifactUploadMetadata
 from zeekagent.domain.resources import Message
 from zeekagent.domain.runs import TurnCreate
 from zeekagent.runtime.context_summary_projection import restore_summary_sources
 from zeekagent.runtime.model_observer import ModelObserver
 
 
-async def test_automatic_summary_is_an_actual_call_and_preserves_full_history(execution):
+@pytest.mark.parametrize("with_image", [False, True])
+async def test_automatic_summary_is_an_actual_call_and_preserves_full_history(
+    execution, with_image
+):
     runs, driver, session, requests, path, configuration = execution
     driver.capacity = asyncio.Semaphore(1)
     configuration["settings"]["context"] = {"trigger_fraction": 0.01, "recent_turns": 1}
     path.write_text(json.dumps(configuration), encoding="utf-8")
+    blocks = [{"type": "text", "text": "Original requirement " * 400}]
+    image_id = None
+    if with_image:
+        image = await ArtifactService(runs.database, driver.settings).upload(
+            PNG, "image/png", ArtifactUploadMetadata(session_id=session), "image"
+        )
+        image_id = image.body["id"]
+        blocks.append({"type": "image", "artifact_id": image_id})
     first = await runs.create_turn(
         session,
-        TurnCreate(
-            input={"content_blocks": [{"type": "text", "text": "Original requirement " * 400}]}
-        ),
+        TurnCreate(input={"content_blocks": blocks}),
         "first",
     )
     await driver.execute(await runs.claim("first"))
@@ -53,6 +66,11 @@ async def test_automatic_summary_is_an_actual_call_and_preserves_full_history(ex
     await asyncio.wait_for(driver.execute(await runs.claim("second")), 20)
     assert (await runs.get(second.id)).status == "succeeded"
     assert len(requests) == 3
+    if with_image:
+        quoted = json.dumps(requests[1]["messages"])
+        assert "iVBORw0KGgo" not in quoted
+        assert image_id in quoted
+        assert "Image reference" in quoted
 
     assert (await messages(runs, session))[:2] == history
     final = await ContextService(runs.database).get(session_id=session)
