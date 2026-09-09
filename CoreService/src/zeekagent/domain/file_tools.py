@@ -9,7 +9,7 @@ from zeekagent.domain.operations import Digest
 
 FilePath = Annotated[str, Field(min_length=1, max_length=4096)]
 FileContent = Annotated[str, Field(max_length=4 * 1024 * 1024)]
-WRITE_TOOLS = frozenset({"write_file", "edit_file", "delete_file"})
+WRITE_TOOLS = frozenset({"write_file", "edit_file", "delete_file", "delete_directory"})
 
 
 class WriteFileInput(StrictModel):
@@ -29,3 +29,8 @@ class EditFileInput(StrictModel):
 class DeleteFileInput(StrictModel):
     path: FilePath
     expected_digest: Digest
+
+
+class DeleteDirectoryInput(StrictModel):
+    path: FilePath
+    expected_digest: Digest | None = None

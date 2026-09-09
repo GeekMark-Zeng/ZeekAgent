@@ -38,7 +38,13 @@ from zeekagent.domain.content_search import ContentSearchInput
 from zeekagent.domain.contexts import ContextSource
 from zeekagent.domain.encoded_files import EncodedReadFileInput, EncodedWriteFileInput
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.domain.file_tools import WRITE_TOOLS, DeleteFileInput, EditFileInput, WriteFileInput
+from zeekagent.domain.file_tools import (
+    WRITE_TOOLS,
+    DeleteDirectoryInput,
+    DeleteFileInput,
+    EditFileInput,
+    WriteFileInput,
+)
 from zeekagent.domain.git_tools import GIT_READ_TOOLS, GitDiffInput, GitLogInput, GitStatusInput
 from zeekagent.domain.models import Diagnostic, Limits, StrictModel
 from zeekagent.domain.processes import (
@@ -397,6 +403,17 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                     )
                 )
             if self.configuration.policy_mode == "build":
+                if self.configuration.file_tool_version >= 29:
+                    definitions.append(
+                        (
+                            "delete_directory",
+                            "Recursively delete a child directory in the session copy. "
+                            "Its complete contents are captured and rechecked before deletion. "
+                            "Optional expected_digest checks a known directory inventory; "
+                            "Git metadata, links, special files, and the copy root are rejected.",
+                            DeleteDirectoryInput,
+                        )
+                    )
                 definitions.extend(
                     [
                         (
@@ -723,7 +740,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
         action = ActionFacts(
             name,
             "file_delete"
-            if name == "delete_file"
+            if name in {"delete_file", "delete_directory"}
             else "file_write"
             if name in WRITE_TOOLS
             else "git"
@@ -731,6 +748,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             else "file_read",
             (Path(path),),
             read_only=name not in WRITE_TOOLS,
+            high_risk=name == "delete_directory",
         )
         limits = (
             HardLimit(

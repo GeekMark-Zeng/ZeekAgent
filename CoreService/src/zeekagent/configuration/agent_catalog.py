@@ -31,6 +31,7 @@ REGISTERED_TOOLS = frozenset(
         "write_file",
         "edit_file",
         "delete_file",
+        "delete_directory",
         "run_shell",
         "get_process",
         "stop_process",

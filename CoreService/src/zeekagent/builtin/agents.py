@@ -30,6 +30,7 @@ def definitions() -> dict[str, AgentDefinition]:
                 "write_file",
                 "edit_file",
                 "delete_file",
+                "delete_directory",
                 "git_commit",
                 "git_push",
                 "git_pull",

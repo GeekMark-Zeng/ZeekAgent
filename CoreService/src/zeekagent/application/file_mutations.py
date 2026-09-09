@@ -168,7 +168,13 @@ class FileMutationService:
             changes = [ChangeFile.model_validate(item) for item in saved_changes]
             selected = next(item for item in changes if item.path == args["path"])
             prepared = PreparedFileWrite(
-                selected.path, changes, selected.before_state, selected.after_state
+                selected.path,
+                changes,
+                selected.before_state,
+                selected.after_state,
+                str(previous.normalized_action["tree_digest"])
+                if "tree_digest" in previous.normalized_action
+                else None,
             )
         user, project = await ModelResolver(self.database, self.settings).documents(
             copy.workspace_id
@@ -179,7 +185,14 @@ class FileMutationService:
                 ErrorCode.INVALID_REQUEST, "Projects may only add capture exclusions.", 422
             )
         project_settings = WorkingCopySettings.model_validate(patch)
-        paths = tuple(sorted({*await mutated_paths(self.database, copy.id), prepared.path}))
+        paths = tuple(
+            sorted(
+                {
+                    *await mutated_paths(self.database, copy.id),
+                    *(item.path for item in prepared.changes),
+                }
+            )
+        )
         capture = StableCapture(
             self.writes.store,
             self.settings.working_copies,
@@ -213,6 +226,11 @@ class FileMutationService:
                     "changes": [item.model_dump(mode="json") for item in prepared.changes],
                     "before_snapshot_id": before_id,
                     "after_snapshot_id": after_id,
+                    **(
+                        {"tree_digest": prepared.tree_digest}
+                        if prepared.tree_digest is not None
+                        else {}
+                    ),
                 },
                 target,
                 ExecutionContext(mode=self.execution_mode, working_copy_id=copy.id),
@@ -268,6 +286,14 @@ class FileMutationService:
                 "path": prepared.path,
                 "operation_id": call.operation.id,
                 "digest": prepared.after.digest if prepared.after else None,
+                **(
+                    {
+                        "before_tree_digest": prepared.tree_digest,
+                        "deleted_entries": len(prepared.changes),
+                    }
+                    if prepared.tree_digest is not None
+                    else {}
+                ),
                 "before_snapshot_id": before_id,
                 "after_snapshot_id": after_id,
                 "before_manifest_artifact_id": before_artifacts[0],
@@ -311,6 +337,11 @@ class FileMutationService:
             if entry
             else None
         )
+        if entry is None and (
+            path in manifest.directories
+            or any(item.path.startswith(path + "/") for item in manifest.files)
+        ):
+            actual = FileState(kind="directory")
         if actual != expected or (expected is None and path in manifest.directories):
             raise ServiceError(
                 ErrorCode.MERGE_CONFLICT, "The file changed before its snapshot was captured.", 409

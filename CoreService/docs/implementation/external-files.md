@@ -2,7 +2,7 @@
 
 [返回索引](../README.md) · [任务清单](task-list.md) · [文件工具](file-tools.md)
 
-运行配置版本 28 接入外部读取：read_file、list_directory、search_files、search_content。仍通过原生 ToolNode、ToolMessage 和 interrupt 执行，不新增 Agent 循环或文件调用 HTTP 入口。当前本节实现读取；外部写入和目录删除仍在后续任务中。
+运行配置版本 28 接入外部读取：read_file、list_directory、search_files、search_content。仍通过原生 ToolNode、ToolMessage 和 interrupt 执行，不新增 Agent 循环或文件调用 HTTP 入口。当前本节实现读取；外部写入仍在后续任务中。工作副本子目录删除已由版本 29 接入，见[文件修改](file-mutations.md)。
 
 ## 路径和权限
 

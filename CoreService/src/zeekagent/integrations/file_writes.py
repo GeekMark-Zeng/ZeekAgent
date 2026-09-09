@@ -1,4 +1,4 @@
-"""Prepare immutable single-file changes and reuse the guarded apply executor."""
+"""Prepare immutable file and directory changes for the guarded apply executor."""
 
 from dataclasses import dataclass
 from typing import Any
@@ -20,6 +20,7 @@ class PreparedFileWrite:
     changes: list[ChangeFile]
     before: FileState | None
     after: FileState | None
+    tree_digest: str | None = None
 
 
 def change(path: str, before: FileState | None, after: FileState | None) -> ChangeFile:
@@ -42,6 +43,8 @@ class FileWrites:
         self, name: str, args: dict[str, Any], control: CaptureControl
     ) -> PreparedFileWrite:
         control.check()
+        if name == "delete_directory":
+            return self.prepare_directory(args, control)
         path = args["path"]
         target = self.files.target(path)
         if target == self.files.root:
@@ -113,6 +116,10 @@ class FileWrites:
     def check(self, prepared: PreparedFileWrite, control: CaptureControl) -> None:
         control.check()
         self.files.target(prepared.path)
+        if prepared.tree_digest is not None:
+            self.prepare_directory(
+                {"path": prepared.path, "expected_digest": prepared.tree_digest}, control
+            )
         if preflight(self.files.root, prepared.changes, self.files.max_file_bytes):
             raise ServiceError(
                 ErrorCode.MERGE_CONFLICT, "The file or its parents changed before dispatch.", 409
@@ -128,3 +135,60 @@ class FileWrites:
                 self.store.blobs,
                 control,
             )
+
+    def prepare_directory(self, args: dict[str, Any], control: CaptureControl) -> PreparedFileWrite:
+        path = args["path"]
+        target = self.files.target(path)
+        if target == self.files.root or not target.is_dir():
+            raise ServiceError(
+                ErrorCode.INVALID_REQUEST,
+                "Select an existing child directory; the working copy root cannot be deleted.",
+                422,
+            )
+        pending = [path]
+        changes = []
+        while pending:
+            directory = pending.pop()
+            control.check()
+            changes.append(change(directory, FileState(kind="directory"), None))
+            for child, kind in self.files.entries(directory, control, include_reserved=True):
+                if kind == "directory":
+                    pending.append(child)
+                elif kind == "file":
+                    before = observe(self.files.root, child, self.files.max_file_bytes)
+                    if before is None or before.kind != "file":
+                        raise ServiceError(
+                            ErrorCode.MERGE_CONFLICT,
+                            "The directory changed during preparation.",
+                            409,
+                        )
+                    changes.append(change(child, before, None))
+                else:
+                    raise ServiceError(
+                        ErrorCode.PERMISSION_DENIED,
+                        "Directory deletion cannot include links, special files, or Git metadata.",
+                        403,
+                    )
+                if len(changes) + len(pending) > self.files.max_entries:
+                    raise ServiceError(
+                        ErrorCode.CAPACITY_EXCEEDED,
+                        "Directory deletion exceeded the entry limit.",
+                        413,
+                    )
+        from zeekagent.domain.serialization import content_digest as digest
+
+        tree_digest = digest(
+            [
+                {"path": item.path, "state": item.before_state.model_dump(mode="json")}
+                for item in sorted(changes, key=lambda item: item.path)
+                if item.before_state is not None
+            ]
+        )
+        if args.get("expected_digest") is not None and args["expected_digest"] != tree_digest:
+            raise ServiceError(
+                ErrorCode.MERGE_CONFLICT,
+                "The directory contents changed from the expected digest.",
+                409,
+            )
+        changes.sort(key=lambda item: (item.path.count("/"), item.path), reverse=True)
+        return PreparedFileWrite(path, changes, FileState(kind="directory"), None, tree_digest)

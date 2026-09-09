@@ -92,7 +92,9 @@ class ReadOnlyFiles:
         data = self.bytes(path, control)
         return read_text_page(data, path, start_line, max_lines, self.max_output_bytes)
 
-    def entries(self, path: str, control: CaptureControl) -> list[tuple[str, str]]:
+    def entries(
+        self, path: str, control: CaptureControl, *, include_reserved: bool = False
+    ) -> list[tuple[str, str]]:
         control.check()
         directory = self.target(path)
         if not directory.is_dir():
@@ -102,6 +104,10 @@ class ReadOnlyFiles:
             for entry in entries:
                 control.check()
                 if entry.name.casefold() == ".git":
+                    if include_reserved:
+                        result.append(
+                            (Path(entry.path).relative_to(self.root).as_posix(), "reserved")
+                        )
                     continue
                 if len(result) >= self.max_entries:
                     raise ServiceError(

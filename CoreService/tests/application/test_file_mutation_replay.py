@@ -18,8 +18,9 @@ from zeekagent.persistence.workspace_git import CaptureControl
 
 
 @pytest.mark.parametrize("changed_request", [False, True])
+@pytest.mark.parametrize("tool", ["write_file", "delete_directory"])
 async def test_stable_file_call_never_overwrites_later_user_edits(
-    execution, tmp_path, changed_request
+    execution, tmp_path, changed_request, tool
 ):
     runs, driver, *_ = execution
     session = await workspace_session(execution, tmp_path / "project")
@@ -44,8 +45,12 @@ async def test_stable_file_call_never_overwrites_later_user_edits(
         pass
 
     args = {"path": "new.txt", "content": "first"}
+    if tool == "delete_directory":
+        (Path(copy.root_path) / "removed").mkdir()
+        (Path(copy.root_path) / "removed/file.txt").write_text("delete once")
+        args = {"path": "removed"}
     result = await service.execute(
-        "write_file",
+        tool,
         args,
         copy,
         FileMutationCall("one-call"),
@@ -54,11 +59,14 @@ async def test_stable_file_call_never_overwrites_later_user_edits(
         started,
     )
     (Path(copy.root_path) / "new.txt").write_text("user edit")
+    if tool == "delete_directory":
+        (Path(copy.root_path) / "removed").mkdir()
+        (Path(copy.root_path) / "removed/file.txt").write_text("recreated by user")
     if changed_request:
         with pytest.raises(ServiceError) as error:
             await service.execute(
-                "write_file",
-                {**args, "content": "other"},
+                tool,
+                {**args, "path": "other"},
                 copy,
                 FileMutationCall("one-call"),
                 CaptureControl(10),
@@ -68,7 +76,7 @@ async def test_stable_file_call_never_overwrites_later_user_edits(
         assert error.value.code == ErrorCode.DEPENDENCY_CONFLICT
     else:
         replay = await service.execute(
-            "write_file",
+            tool,
             args,
             copy,
             FileMutationCall("one-call"),
@@ -78,4 +86,6 @@ async def test_stable_file_call_never_overwrites_later_user_edits(
         )
         assert replay == result
     assert (Path(copy.root_path) / "new.txt").read_text() == "user edit"
+    if tool == "delete_directory":
+        assert (Path(copy.root_path) / "removed/file.txt").read_text() == "recreated by user"
     assert len(await effect_rows(runs, run.id)) == 1
