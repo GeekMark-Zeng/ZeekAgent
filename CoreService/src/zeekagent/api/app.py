@@ -25,6 +25,7 @@ from zeekagent.api.events import router as events_router
 from zeekagent.api.execution import router as execution_router
 from zeekagent.api.exports import router as exports_router
 from zeekagent.api.forks import router as forks_router
+from zeekagent.api.installations import router as installations_router
 from zeekagent.api.jobs import router as jobs_router
 from zeekagent.api.mcp_connections import router as mcp_connections_router
 from zeekagent.api.mcp_servers import router as mcp_servers_router
@@ -58,6 +59,8 @@ from zeekagent.application.exports import ExportService
 from zeekagent.application.fork_previews import ForkPreviewService
 from zeekagent.application.forks import ForkService
 from zeekagent.application.grants import GrantService
+from zeekagent.application.installation_plans import InstallationPlanService
+from zeekagent.application.installations import InstallationWorker
 from zeekagent.application.job_approvals import JobApprovalService
 from zeekagent.application.jobs import JobService
 from zeekagent.application.maintenance import retain_events
@@ -68,6 +71,7 @@ from zeekagent.application.memories import MemoryService
 from zeekagent.application.memory_extraction import MemoryExtractionService
 from zeekagent.application.model_discovery import ModelDiscovery
 from zeekagent.application.operations import OperationService
+from zeekagent.application.plugins import PluginService
 from zeekagent.application.processes import ProcessService
 from zeekagent.application.provider_tests import ProviderTests
 from zeekagent.application.providers import ProviderService
@@ -149,6 +153,11 @@ def create_app(
             )
             await app.state.providers.recover()
             app.state.jobs = JobService(connections.business)
+            app.state.plugins = PluginService(connections.business, settings)
+            app.state.installation_plans = InstallationPlanService(
+                app.state.artifacts, app.state.jobs, settings
+            )
+            app.state.installations = InstallationWorker(app.state.installation_plans)
             app.state.working_copies = WorkingCopyService(
                 connections.business, settings, app.state.jobs, app.state.artifacts
             )
@@ -297,6 +306,7 @@ def create_app(
                 await app.state.mcp_connections.source_changed(server_id)
 
             app.state.mcp_servers.on_change = mcp_source_changed
+            app.state.plugins.on_mcp_change = mcp_source_changed
 
             async def queue_approval(transaction: Transaction, approval: Approval) -> bool:
                 if approval.job_id is not None:
@@ -347,6 +357,12 @@ def create_app(
                         "workflow_conversion": JobHandler(
                             app.state.workflow_drafting.execute,
                             settings.limits.tool_timeout_seconds,
+                        ),
+                        "installation": JobHandler(
+                            app.state.installations.execute,
+                            settings.installations.install_timeout_seconds
+                            + settings.installations.source_timeout_seconds,
+                            app.state.installations.publish,
                         ),
                         "export": JobHandler(
                             app.state.exports.execute, settings.limits.tool_timeout_seconds
@@ -449,6 +465,7 @@ def create_app(
     app.include_router(execution_router)
     app.include_router(providers_router)
     app.include_router(jobs_router)
+    app.include_router(installations_router)
     app.include_router(artifacts_router)
     app.include_router(memories_router)
     app.include_router(operations_router)

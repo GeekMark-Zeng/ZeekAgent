@@ -198,6 +198,28 @@ class SkillService:
             raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Skill not found.", 404)
         discovered = await self.catalog.refresh(row["workspace_id"])
         source = next((item for item in discovered.skills if item.id == identifier), None)
+        if row["source_scope"] == "plugin" and not row["deleted"]:
+            from zeekagent.configuration.skill_discovery import SkillRoot
+            from zeekagent.configuration.skill_files import read_skill
+
+            installed = Skill.model_validate(row["snapshot_json"])
+            directory = Path(row["root"]) / row["relative_path"]
+            parsed = await asyncio.to_thread(read_skill, directory.parent, strict=True)
+            if parsed.digest != installed.source.digest:
+                raise ServiceError(
+                    ErrorCode.DEPENDENCY_CONFLICT, "The installed skill source changed.", 409
+                )
+            source = DiscoveredSkill(
+                SkillRoot(
+                    Path(row["root"]),
+                    "plugin",
+                    row["workspace_id"],
+                    installed.source.qualified_name.rsplit("/", 1)[0],
+                ),
+                directory.parent,
+                parsed,
+                installed.resource_paths,
+            )
         if source is None:
             raise ServiceError(
                 ErrorCode.RESOURCE_NOT_FOUND, "The skill source is unavailable.", 404
@@ -325,6 +347,11 @@ class SkillService:
                     ErrorCode.INVALID_REQUEST, "Create a new skill to change its name.", 422
                 )
             if body is not None and body.definition is None:
+                if current.source.scope == "plugin":
+                    from zeekagent.application.plugins import change_component
+
+                    assert body.enabled is not None
+                    return await change_component(self.database, identifier, version, body.enabled)
                 async with self.database.transaction() as transaction:
                     changed = await publish_skill(transaction, source, enabled=body.enabled)
                 return MutationResult(

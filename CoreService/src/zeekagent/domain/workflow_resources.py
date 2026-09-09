@@ -34,6 +34,9 @@ class Workflow(Resource):
     enabled: StrictBool
     current_version_id: str | None
     node_types: list[Literal["agent", "branch", "approval", "mcp_tool", "subgraph"]]
+    template_document: WorkflowDocument | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
 
 
 class WorkflowCreate(StrictModel):

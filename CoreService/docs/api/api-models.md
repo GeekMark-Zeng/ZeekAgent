@@ -664,6 +664,7 @@ object
 | `search` | [SearchSettings](api-models.md#searchsettings) | 是 | - |  |
 | `exports` | [ExportSettings](#exportsettings) | 否 | - | 导出与 Gist 服务额度 |
 | `working_copies` | [WorkingCopySettings](#workingcopysettings) | 否 | - | D63–D68 工作副本采集设置 |
+| `installations` | [InstallationSettings](#installationsettings) | 否 | - | 用户级安装额度，重启后生效 |
 | `pipeline` | [PipelineSettings](#pipelinesettings) | 否 | - | 意图与规划阶段配置 |
 | `memory` | [MemorySettings](api-models.md#memorysettings) | 是 | - |  |
 | `default_model_ref` | string / null | 否 | null | D39 服务默认主模型；排在本轮、会话、主 Agent、工作区选择之后；字符串不能为空 |
@@ -677,6 +678,7 @@ object
 | 字段 | 类型 | 必填 | 默认值 | 说明 |
 |---|---|---|---|---|
 | `limits` | [Limits](api-models.md#limits) | 否 | - |  |
+| `installations` | [InstallationSettings](#installationsettings) | 否 | - | 安装额度的部分更新 |
 | `pipeline` | [PipelineSettings](#pipelinesettings) | 否 | - | 对用户/工作区配置的阶段设置进行覆盖 |
 | `search` | [SearchSettings](api-models.md#searchsettings) | 否 | - |  |
 | `exports` | [ExportSettings](#exportsettings) | 否 | - | 导出与 Gist 服务额度 |
@@ -2071,6 +2073,8 @@ D43：test_kind=embedding 时禁止 model_ref，使用 Provider 的 embedding_pr
 | `diagnostics` | array<[Diagnostic](api-models.md#diagnostic)> | 是 | - |  |
 | `expires_at` | string (date-time) | 是 | - |  |
 | `status` | `ready / awaiting_approval / approved / executing / completed / failed / expired` | 是 | - |  |
+| `job_id` | [Id](#id) / null | 否 | null | 唯一安装任务 |
+| `archive_artifact_id` | [Id](#id) / null | 否 | null | 可下载的冻结 ZIP |
 
 允许额外字段
 
@@ -2893,6 +2897,7 @@ D50：可选 initial_state 为 JSON 对象，默认 `{}`；必须满足 state_sc
 | `enabled` | boolean | 是 | - |  |
 | `current_version_id` | [Id](api-models.md#id) / null | 是 | - |  |
 | `node_types` | array<`agent / branch / approval / mcp_tool / subgraph`> | 是 | - |  |
+| `template_document` | [WorkflowDocument](#workflowdocument) | 否 | - | Plugin 的冻结模板；可原样编译或复制后编辑 |
 
 允许额外字段
 
@@ -4286,3 +4291,15 @@ MemoryExtractionJobResult 新增 usage 与 diagnostics；重启前未确认的�
 ## WorkflowNodeEvent
 
 复用事件公共信封：schema_version、event_id、sequence、timestamp、session_id、turn_id、run_id、job_id、generation、invocation_id、attempt_id。type 固定为 workflow.node，payload 为 WorkflowNodeEventPayload。invocation_id/attempt_id 标明驱动该工作流的业务执行记录，native_task_id 标明具体原生节点步骤；它们不是可互换的 ID。
+
+### `InstallationSettings`
+
+| 字段 | 类型 | 默认值 | 说明 |
+|---|---|---:|---|
+| `max_files` | integer | 10000 | 最小值 1 |
+| `max_file_bytes` | integer | 8388608 | 最小值 1 |
+| `max_package_bytes` | integer | 67108864 | 最小值 1 |
+| `max_archive_bytes` | integer | 67108864 | 最小值 1 |
+| `source_timeout_seconds` | integer | 120 | 最小值 1 |
+| `install_timeout_seconds` | integer | 600 | 最小值 1 |
+| `plan_ttl_seconds` | integer | 1800 | 最小值 1 |

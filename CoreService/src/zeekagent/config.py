@@ -12,6 +12,7 @@ from zeekagent.domain.authorizations import OAuthSettings
 from zeekagent.domain.context_compression import ContextSettings
 from zeekagent.domain.exports import ExportSettings
 from zeekagent.domain.forks import ForkSettings
+from zeekagent.domain.installations import InstallationSettings
 from zeekagent.domain.models import Limits, MemorySettings, SearchSettings, StrictModel
 from zeekagent.domain.pipeline import PipelineSettings
 from zeekagent.domain.processes import ProcessSettings
@@ -86,6 +87,7 @@ class AppSettings(StrictModel):
     forks: ForkSettings = Field(default_factory=ForkSettings)
     context: ContextSettings = Field(default_factory=ContextSettings)
     oauth: OAuthSettings = Field(default_factory=OAuthSettings)
+    installations: InstallationSettings = Field(default_factory=InstallationSettings)
 
     @field_validator("host")
     @classmethod

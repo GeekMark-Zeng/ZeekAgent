@@ -8,6 +8,7 @@ from sqlalchemy import insert, select
 from sqlalchemy.engine import RowMapping
 
 from zeekagent.config import AppSettings
+from zeekagent.configuration.pending_installations import exclude_pending_skills
 from zeekagent.configuration.skill_discovery import (
     PRIORITY,
     DiscoveredSkill,
@@ -162,6 +163,7 @@ class SkillCatalog:
                 workspace_id,
             ),
         )
+        await exclude_pending_skills(self.database, discovered)
         self.diagnostics = discovered.diagnostics
         if self.diagnostics:
             raise ServiceError(

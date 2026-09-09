@@ -28,4 +28,4 @@ Context 新增 `skill_sources` 与 `instruction_sources`：前者标识真实 Sk
 
 Skill 原生加载/文件工具/Agent 定义 23 项通过；来源与记忆注入 13 项通过；Skill 生命周期、clear 及备用模型 10 项通过；目录规则/无工具模型及驱动 6 项通过。新模块还通过三平台 mypy 静态检查。这些测试使用原生框架与模拟 Provider，不代表真实在线服务验收。
 
-I18 仍待导入安装计划、Plugin 来源运行整合及完整资源执行联调，保持未完成。
+I20b 已接入独立 Skill 导入和 Plugin 来源：冻结 ZIP/目录/Git 内容，经安装计划确认后发布；标准 name 与包命名空间分离，Plugin 总开关与 Skill 单独开关取交集。相关接口、恢复及源完整性见[安装与 Plugin](plugins.md)。完整跨模块资源执行验收继续由 I25/I26 承接。

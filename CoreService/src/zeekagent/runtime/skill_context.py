@@ -122,6 +122,10 @@ class SkillContext:
                 403,
             )
         root = Path(skill.source.path).parent
+        if skill.source.scope == "plugin":
+            from zeekagent.configuration.plugin_integrity import validate_component
+
+            await validate_component(self.service.database, self.service.settings, skill.id)
         control = CaptureControl(10)
 
         def read_resource() -> dict[str, Any]:

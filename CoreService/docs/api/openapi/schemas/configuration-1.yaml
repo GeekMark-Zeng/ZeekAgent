@@ -171,7 +171,8 @@ EmbeddingProfile:
       - type: integer
         minimum: 1
       - type: 'null'
-      description: Optional API dimensions parameter. When set, must equal dimensions; omitted or null sends no parameter.
+      description: Optional API dimensions parameter. When set, must equal dimensions; omitted or null sends no
+        parameter.
     credential_ref:
       anyOf:
       - $ref: ../openapi.yaml#/components/schemas/Id
@@ -280,7 +281,9 @@ ProviderPatch:
 ProviderTest:
   type: object
   not:
-    required: [test_kind, model_ref]
+    required:
+    - test_kind
+    - model_ref
     properties:
       test_kind:
         const: embedding
@@ -619,6 +622,14 @@ InstallationPlan:
       - completed
       - failed
       - expired
+    job_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+    archive_artifact_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
   required:
   - id
   - version

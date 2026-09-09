@@ -148,6 +148,8 @@ ServiceSettings:
       description: Service-level fork limits. Only user configuration may set these limits.
     context:
       $ref: ../openapi.yaml#/components/schemas/ContextSettings
+    installations:
+      $ref: ../openapi.yaml#/components/schemas/InstallationSettings
   required:
   - id
   - version
@@ -189,6 +191,8 @@ SettingsPatch:
       description: Service-level fork limits. Only user configuration may set these limits.
     context:
       $ref: ../openapi.yaml#/components/schemas/ContextSettings
+    installations:
+      $ref: ../openapi.yaml#/components/schemas/InstallationSettings
   additionalProperties: false
   minProperties: 1
   examples:
@@ -1279,4 +1283,44 @@ WorkingCopySettings:
       title: Include
       type: array
   title: WorkingCopySettings
+  type: object
+InstallationSettings:
+  additionalProperties: false
+  properties:
+    max_files:
+      default: 10000
+      minimum: 1
+      title: Max Files
+      type: integer
+    max_file_bytes:
+      default: 8388608
+      minimum: 1
+      title: Max File Bytes
+      type: integer
+    max_package_bytes:
+      default: 67108864
+      minimum: 1
+      title: Max Package Bytes
+      type: integer
+    max_archive_bytes:
+      default: 67108864
+      minimum: 1
+      title: Max Archive Bytes
+      type: integer
+    source_timeout_seconds:
+      default: 120
+      minimum: 1
+      title: Source Timeout Seconds
+      type: integer
+    install_timeout_seconds:
+      default: 600
+      minimum: 1
+      title: Install Timeout Seconds
+      type: integer
+    plan_ttl_seconds:
+      default: 1800
+      minimum: 1
+      title: Plan Ttl Seconds
+      type: integer
+  title: InstallationSettings
   type: object

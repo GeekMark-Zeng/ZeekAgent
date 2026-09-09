@@ -266,6 +266,10 @@ class WorkflowVersionService:
             if row["version"] != version:
                 raise ServiceError(ErrorCode.VERSION_CONFLICT, "The workflow version changed.", 412)
             resource = Workflow.model_validate(row["snapshot_json"])
+            if resource.source.scope == "plugin":
+                from zeekagent.application.plugin_workflows import compile_template
+
+                return await compile_template(self, row, request, version, key, semantics, path)
             if not resource.source.writable:
                 raise ServiceError(
                     ErrorCode.PERMISSION_DENIED, "The workflow source is read-only.", 403

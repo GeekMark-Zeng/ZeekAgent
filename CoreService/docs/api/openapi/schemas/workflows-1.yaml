@@ -605,6 +605,8 @@ Workflow:
         - approval
         - mcp_tool
         - subgraph
+    template_document:
+      $ref: ../openapi.yaml#/components/schemas/WorkflowDocument
   required:
   - id
   - version

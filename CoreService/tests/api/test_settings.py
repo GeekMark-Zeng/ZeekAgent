@@ -14,6 +14,23 @@ from zeekagent.config import AppSettings
 from zeekagent.domain.errors import ErrorCode, ServiceError
 
 
+async def test_installation_limits_are_configurable_and_report_restart_boundary(client, app):
+    before = await client.get("/api/v1/service/settings")
+    changed = await client.patch(
+        "/api/v1/service/settings",
+        json={"installations": {"max_files": 31}},
+        headers={"If-Match": before.headers["ETag"], "Idempotency-Key": "install-limits"},
+    )
+    assert changed.status_code == 200, changed.text
+    assert changed.json()["installations"]["max_files"] == 31
+    assert (
+        changed.json()["installations"]["max_package_bytes"]
+        == before.json()["installations"]["max_package_bytes"]
+    )
+    assert app.state.settings.installations.max_files != 31
+    assert "installations" in changed.json()["diagnostics"][0]["details"]["sections"]
+
+
 async def test_service_settings_merge_nested_patch_and_replay_original_response(client, app):
     initial = await client.get("/api/v1/service/settings")
     assert initial.status_code == 200, initial.text

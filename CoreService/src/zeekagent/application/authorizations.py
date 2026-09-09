@@ -674,7 +674,12 @@ class AuthorizationService:
                 )
 
     async def source_changed(self, server_id: str) -> None:
-        server = await self.servers.get(server_id)
+        try:
+            server = await self.servers.get(server_id)
+        except ServiceError as error:
+            if error.status_code not in {404, 409}:
+                raise
+            server = None
         async with self.database.engine.connect() as connection:
             records = (
                 (
@@ -691,7 +696,8 @@ class AuthorizationService:
         ids = [
             record["id"]
             for record in records
-            if not server.enabled
+            if server is None
+            or not server.enabled
             or McpServer.model_validate(record["payload_json"]["server"]).connection
             != server.connection
         ]

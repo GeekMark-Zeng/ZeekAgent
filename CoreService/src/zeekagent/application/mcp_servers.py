@@ -251,6 +251,17 @@ class McpServerService:
                 raise ServiceError(
                     ErrorCode.VERSION_CONFLICT, "The MCP server version changed.", 412
                 )
+            if current.source.scope == "plugin":
+                if body is None or body.model_fields_set != {"enabled"}:
+                    raise ServiceError(
+                        ErrorCode.PERMISSION_DENIED,
+                        "Manage package definitions through their owning plugin.",
+                        403,
+                    )
+                from zeekagent.application.plugins import change_component
+
+                assert body.enabled is not None
+                return await change_component(self.database, identifier, version, body.enabled)
             if body is None:
                 from zeekagent.persistence.workflow_versions import require_no_workflow_references
 

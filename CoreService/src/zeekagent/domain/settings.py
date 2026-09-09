@@ -9,6 +9,7 @@ from zeekagent.domain.configuration import ResourceSource
 from zeekagent.domain.context_compression import ContextSettings
 from zeekagent.domain.exports import ExportSettings
 from zeekagent.domain.forks import ForkSettings
+from zeekagent.domain.installations import InstallationSettings
 from zeekagent.domain.models import (
     Diagnostic,
     Limits,
@@ -32,6 +33,7 @@ class ServiceSettings(Resource):
     exports: ExportSettings
     working_copies: WorkingCopySettings
     forks: ForkSettings
+    installations: InstallationSettings
     allowed_origins: list[str]
     diagnostics: list[Diagnostic] = Field(default_factory=list)
 
@@ -47,6 +49,7 @@ class SettingsPatch(PatchModel):
     exports: ExportSettings | None = None
     working_copies: WorkingCopySettings | None = None
     forks: ForkSettings | None = None
+    installations: InstallationSettings | None = None
     allowed_origins: list[str] | None = None
 
     @field_validator("allowed_origins")

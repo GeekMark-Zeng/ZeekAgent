@@ -50,6 +50,7 @@ FIELDS = {
     "exports",
     "working_copies",
     "forks",
+    "installations",
     "allowed_origins",
 }
 
@@ -76,7 +77,14 @@ class SettingsService:
     def diagnostics(self, effective: dict[str, Any]) -> list[Diagnostic]:
         changed = [
             name
-            for name in ("limits", "exports", "working_copies", "forks", "allowed_origins")
+            for name in (
+                "limits",
+                "exports",
+                "working_copies",
+                "forks",
+                "installations",
+                "allowed_origins",
+            )
             if effective[name] != self.running.model_dump(mode="json")[name]
         ]
         return [

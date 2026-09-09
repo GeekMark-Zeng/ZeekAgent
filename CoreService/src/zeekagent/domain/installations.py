@@ -9,6 +9,7 @@ from pydantic import Field, StrictBool, field_validator
 from zeekagent.domain.configuration import ResourceSource, WriteScope
 from zeekagent.domain.models import Diagnostic, PositiveInt, StrictModel
 from zeekagent.domain.operations import Digest
+from zeekagent.domain.providers import http_api_url
 from zeekagent.domain.resources import NonemptyString, Page, Resource
 from zeekagent.domain.skills import SkillName
 
@@ -87,6 +88,9 @@ class PackageRequirement(StrictModel):
 class PluginRequirements(StrictModel):
     python: Literal["3.12"] = "3.12"
     packages: list[PackageRequirement] = Field(default_factory=list)
+    index_url: str = "https://pypi.org/simple"
+
+    _index = field_validator("index_url")(http_api_url)
 
 
 class PluginComponents(StrictModel):
@@ -122,6 +126,7 @@ class InstallationPlan(Resource):
         "ready", "awaiting_approval", "approved", "executing", "completed", "failed", "expired"
     ]
     job_id: str | None = None
+    archive_artifact_id: str | None = None
 
 
 class InstallationExecute(StrictModel):

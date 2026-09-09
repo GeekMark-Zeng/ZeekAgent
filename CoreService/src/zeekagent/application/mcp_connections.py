@@ -510,8 +510,13 @@ class McpConnectionService:
                 )
 
     async def source_changed(self, server_id: str) -> None:
-        server = await self.servers.get(server_id)
-        digest = content_digest(server.connection.model_dump(mode="json"))
+        try:
+            server = await self.servers.get(server_id)
+        except ServiceError as error:
+            if error.status_code not in {404, 409}:
+                raise
+            server = None
+        digest = content_digest(server.connection.model_dump(mode="json")) if server else None
         async with self.database.engine.connect() as connection:
             rows = (
                 (
@@ -532,7 +537,7 @@ class McpConnectionService:
                 None,
             }:
                 continue
-            if not server.enabled or row["server_digest"] != digest:
+            if server is None or not server.enabled or row["server_digest"] != digest:
                 await self.close(server_id, row["session_id"], row["version"])
 
     async def shutdown(self) -> None:

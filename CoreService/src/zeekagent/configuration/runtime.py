@@ -21,6 +21,7 @@ from zeekagent.domain.context_compression import ContextSettings
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.exports import ExportSettings
 from zeekagent.domain.forks import ForkSettings
+from zeekagent.domain.installations import InstallationSettings
 from zeekagent.domain.models import Limits, MemorySettings, SearchSettings
 from zeekagent.domain.pipeline import PipelineSettings
 from zeekagent.domain.processes import ProcessSettings
@@ -77,6 +78,9 @@ async def apply_startup_limits(settings: AppSettings) -> None:
         )
         settings.oauth = OAuthSettings.model_validate(
             overlay(settings.oauth, document.settings.get("oauth", {}))
+        )
+        settings.installations = InstallationSettings.model_validate(
+            overlay(settings.installations, document.settings.get("installations", {}))
         )
     except (ValidationError, ValueError):
         raise ServiceError(

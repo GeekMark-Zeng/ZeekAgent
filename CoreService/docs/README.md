@@ -46,6 +46,7 @@ CoreService/docs/
 | [Linux 容器命令执行](implementation/containers.md) | 可选依赖与镜像安装、非 root 子命令、资源限制、租约和遗留容器核对 |
 | [Agent 定义与管理接口](implementation/agents.md) | 内置/用户/项目来源、继承与整列表替换、启禁、版本及资源文件恢复 |
 | [Skill 来源与管理](implementation/skills.md) | 标准文件、分层发现、版本、管理接口与目录归档恢复 |
+| [Plugin 与安装计划](implementation/plugins.md) | 冻结包导入、独立依赖、命名空间、统一发布及中断恢复 |
 | [MCP 原生连接底座](implementation/mcp-connections.md) | 服务持有连接、跨任务调用、取消收束与原生 elicitation |
 | [原生子 Agent 委派](implementation/subagents.md) | 调用级子图、独立输入、父级权限、文件范围、并发、提问/审批与崩溃恢复 |
 | [意图与规划路由](implementation/conversation-pipeline.md) | 原生结构化分类、独立意图模型、只规划边界及先规划后实现 |

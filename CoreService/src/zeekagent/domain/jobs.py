@@ -24,6 +24,7 @@ JobKind = Literal[
     "memory_extraction",
     "mcp_connection",
     "workflow_conversion",
+    "installation",
 ]
 JobStatus = Literal[
     "queued", "running", "waiting_approval", "succeeded", "failed", "cancelled", "recovery_required"
@@ -57,6 +58,13 @@ class WorkflowConversionJobResult(StrictModel):
     kind: Literal["workflow_conversion"] = "workflow_conversion"
     draft: WorkflowConversionResult
     usage: Usage = Field(default_factory=Usage)
+
+
+class InstallationJobResult(StrictModel):
+    kind: Literal["installation"] = "installation"
+    resource_kind: Literal["skill", "plugin"]
+    installed_resource_id: NonemptyString
+    environment_id: NonemptyString | None = None
 
 
 class ModelDiscoveryJobResult(StrictModel):
@@ -136,7 +144,8 @@ JobResult = Annotated[
     | ForkJobResult
     | MemoryExtractionJobResult
     | McpConnectionJobResult
-    | WorkflowConversionJobResult,
+    | WorkflowConversionJobResult
+    | InstallationJobResult,
     Field(discriminator="kind"),
 ]
 

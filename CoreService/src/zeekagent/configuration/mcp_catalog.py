@@ -234,6 +234,10 @@ class McpCatalog:
             )
         if row is None or row["deleted"]:
             raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "MCP server not found.", 404)
+        if row["source_scope"] == "plugin":
+            from zeekagent.configuration.plugin_integrity import validate_component
+
+            await validate_component(self.database, self.settings, identifier)
         return row
 
     async def available(self, workspace_id: str | None) -> list[McpServer]:
@@ -256,5 +260,7 @@ class McpCatalog:
         for row in sorted(rows, key=lambda value: value["workspace_id"] is not None):
             if row["workspace_id"] in {None, workspace_id}:
                 server = McpServer.model_validate(row["snapshot_json"])
-                selected[server.name] = server
+                selected[
+                    server.source.qualified_name if server.source.scope == "plugin" else server.name
+                ] = server
         return [selected[name] for name in sorted(selected)]

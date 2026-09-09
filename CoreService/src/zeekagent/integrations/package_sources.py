@@ -88,13 +88,13 @@ async def capture_git(
         raise ServiceError(
             ErrorCode.DEPENDENCY_UNAVAILABLE, "Git is required to import this source.", 503
         )
-    await asyncio.to_thread(staging_root.mkdir, parents=True, exist_ok=True)
     if any(
         path.is_symlink() or path.is_junction() for path in (staging_root, *staging_root.parents)
     ):
         raise ServiceError(
             ErrorCode.PERMISSION_DENIED, "Package staging cannot traverse links.", 403
         )
+    await asyncio.to_thread(staging_root.mkdir, parents=True, exist_ok=True)
     environment = process_environment()
     environment = {
         key: value for key, value in environment.items() if not key.upper().startswith("GIT_")

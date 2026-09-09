@@ -53,6 +53,9 @@ async def job_row(transaction: Transaction, job_id: str) -> RowMapping:
 
 
 async def job_event(transaction: Transaction, job: Job) -> None:
+    from zeekagent.persistence.installation_jobs import sync_installation_job
+
+    await sync_installation_job(transaction, job)
     session_id = await sync_copy_job(transaction, job)
     session_id = await sync_change_job(transaction, job) or session_id
     if session_id is None and job.run_id is not None:
@@ -109,6 +112,10 @@ class JobService:
                     "Only interrupted or failed jobs can be resumed.",
                     409,
                 )
+            if job.kind == "installation":
+                from zeekagent.persistence.installation_jobs import require_installation_claim
+
+                await require_installation_claim(transaction, str(row["payload_json"]["plan_id"]))
             states = (
                 (
                     await transaction.connection.execute(

@@ -324,6 +324,23 @@ class WorkflowService:
             if row["version"] != version:
                 raise ServiceError(ErrorCode.VERSION_CONFLICT, "The workflow version changed.", 412)
             current = Workflow.model_validate(row["snapshot_json"])
+            if current.source.scope == "plugin":
+                if body is None or body.model_fields_set != {"enabled"}:
+                    raise ServiceError(
+                        ErrorCode.PERMISSION_DENIED,
+                        "Manage package definitions through their owning plugin.",
+                        403,
+                    )
+                if body.enabled and current.current_version_id is None:
+                    raise ServiceError(
+                        ErrorCode.DEPENDENCY_UNAVAILABLE,
+                        "Compile the package template before enabling it.",
+                        503,
+                    )
+                from zeekagent.application.plugins import change_component
+
+                assert body.enabled is not None
+                return await change_component(self.database, identifier, version, body.enabled)
             if body is not None and any(
                 item.path == current.source.path for item in self.catalog.diagnostics
             ):

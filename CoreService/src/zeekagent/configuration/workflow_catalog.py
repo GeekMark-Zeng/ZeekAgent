@@ -180,6 +180,7 @@ class WorkflowCatalog:
                     await transaction.connection.execute(
                         select(resource_catalog).where(
                             resource_catalog.c.kind == "workflow",
+                            resource_catalog.c.source_scope != "plugin",
                             resource_catalog.c.workspace_id.is_(None)
                             if workspace_id is None
                             else resource_catalog.c.workspace_id == workspace_id,
@@ -265,5 +266,10 @@ class WorkflowCatalog:
         selected = {}
         for row in rows:
             if row["workspace_id"] in {None, workspace_id}:
-                selected[row["source_key"]] = Workflow.model_validate(row["snapshot_json"])
+                value = Workflow.model_validate(row["snapshot_json"])
+                selected[
+                    value.source.qualified_name
+                    if value.source.scope == "plugin"
+                    else row["source_key"]
+                ] = value
         return [selected[key] for key in sorted(selected)]
