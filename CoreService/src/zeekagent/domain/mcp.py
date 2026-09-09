@@ -7,6 +7,7 @@ from urllib.parse import parse_qs, urlsplit
 from pydantic import Field, JsonValue, StrictBool, field_validator, model_validator
 
 from zeekagent.domain.configuration import ResourceSource, WriteScope
+from zeekagent.domain.container_network import NetworkTarget, validate_targets
 from zeekagent.domain.models import Diagnostic, StrictModel
 from zeekagent.domain.operations import Digest, ExecutionContext
 from zeekagent.domain.resources import (
@@ -100,6 +101,10 @@ class StdioConnectionConfig(StrictModel):
     workspace_access: Literal["workspace_readonly", "workspace_full"] = Field(
         default="workspace_readonly", exclude_if=lambda value: value == "workspace_readonly"
     )
+    network_targets: Annotated[list[NetworkTarget], Field(max_length=64)] = Field(
+        default_factory=list, exclude_if=lambda value: not value
+    )
+    _network_targets = field_validator("network_targets")(validate_targets)
 
     @field_validator("cwd", mode="before")
     @classmethod
@@ -120,6 +125,8 @@ class StdioConnectionConfig(StrictModel):
 
     @model_validator(mode="after")
     def process_arguments(self) -> Self:
+        if self.network_targets and self.execution_mode != "isolated":
+            raise ValueError("Network target enforcement requires an isolated MCP server.")
         if any("\x00" in value for value in [self.command, *self.args, self.cwd or ""]):
             raise ValueError("MCP process arguments cannot contain NUL.")
         return self

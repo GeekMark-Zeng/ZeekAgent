@@ -3,8 +3,9 @@
 from datetime import datetime
 from typing import Annotated, Literal
 
-from pydantic import Field
+from pydantic import Field, field_validator
 
+from zeekagent.domain.container_network import NetworkTarget, validate_targets
 from zeekagent.domain.events import SnapshotPage
 from zeekagent.domain.models import PositiveInt, StrictModel
 from zeekagent.domain.operations import ExecutionContext
@@ -56,6 +57,13 @@ class ShellInput(StrictModel):
 class ProcessSettings(StrictModel):
     max_output_bytes: PositiveInt = 4 * 1024 * 1024
     max_processes: PositiveInt = 10
+
+
+class NetworkShellInput(ShellInput):
+    network_targets: Annotated[list[NetworkTarget], Field(max_length=64)] = Field(
+        default_factory=list, exclude_if=lambda value: not value
+    )
+    _network_targets = field_validator("network_targets")(validate_targets)
 
 
 class GetProcessInput(StrictModel):

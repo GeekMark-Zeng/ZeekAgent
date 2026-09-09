@@ -772,6 +772,32 @@ McpAuthConfig:
     additionalProperties: false
   discriminator:
     propertyName: type
+NetworkTarget:
+  additionalProperties: false
+  properties:
+    host:
+      maxLength: 253
+      minLength: 1
+      title: Host
+      type: string
+      description: Exact DNS hostname or IP address. URLs and wildcards are rejected;
+        hostnames are normalized before review.
+    port:
+      maximum: 65535
+      minimum: 1
+      title: Port
+      type: integer
+    allow_private:
+      default: false
+      title: Allow Private
+      type: boolean
+      description: Explicitly allow private or loopback addresses for this destination;
+        isolated shell requests require one-off high-risk review.
+  required:
+  - host
+  - port
+  title: NetworkTarget
+  type: object
 StdioConnectionConfig:
   type: object
   properties:
@@ -801,11 +827,30 @@ StdioConnectionConfig:
       enum: [workspace_readonly, workspace_full]
       default: workspace_readonly
       description: Isolated stdio mount ceiling; writable mounts require writable session and agent permissions. Trusted host processes are not OS-sandboxed by this field.
+    network_targets:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/NetworkTarget
+      maxItems: 64
+      default: []
+      description: Reviewed egress destinations for isolated stdio. Empty means no outbound
+        proxy.
   required:
   - transport
   - command
   - execution_mode
   additionalProperties: false
+  allOf:
+  - if:
+      properties:
+        execution_mode:
+          const: trusted_local
+      required:
+      - execution_mode
+    then:
+      properties:
+        network_targets:
+          maxItems: 0
 HttpConnectionConfig:
   type: object
   properties:

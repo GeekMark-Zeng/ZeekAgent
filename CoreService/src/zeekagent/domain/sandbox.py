@@ -6,6 +6,7 @@ from typing import Annotated, Self
 
 from pydantic import Field, model_validator
 
+from zeekagent.domain.container_network import EgressLimits
 from zeekagent.domain.models import PositiveInt, StrictModel
 
 
@@ -27,6 +28,9 @@ class SandboxSettings(StrictModel):
     tmpfs_bytes: Annotated[int, Field(strict=True, ge=1024 * 1024)] = 64 * 1024 * 1024
     heartbeat_seconds: Annotated[float, Field(ge=1, le=10)] = 2
     lease_seconds: Annotated[float, Field(ge=5, le=60)] = 15
+    network_limits: EgressLimits = Field(
+        default_factory=EgressLimits, exclude_if=lambda value: value == EgressLimits()
+    )
 
     @model_validator(mode="after")
     def local_engine_and_valid_lease(self) -> Self:

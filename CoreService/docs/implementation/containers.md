@@ -38,7 +38,7 @@ image 示例需替换为真实 ID。POSIX 默认 uid/gid 采用本机用户 ID�
 ## 当前执行边界
 
 - 仅挂载当前工作副本为 `/workspace`，不挂载主项目、用户数据目录、凭据、共享 Git 管理目录或 Docker socket。临时目录有大小限制，镜像根目录只读，无宿主设备和端口映射。
-- 容器目前使用 `network=none`。Agent 可经已实现的 web_fetch/web_search 进行逐目标授权的网络读取；Shell 内部的受控外连代理仍待完成，此阶段不把无网络执行器等同完整容器出口交付。
+- 容器使用 `network=none`，按需启动容器内回环 HTTP/CONNECT 代理，经 Docker 控制通道转发到核心服务检查的目标。没有可直接外连的容器网卡；web_fetch/web_search 继续使用各自的工具授权。
 - PID 1 是随核心包提供的监督代码，启动非 root 子命令。只保留监督所需的 SETUID/SETGID/KILL 能力，禁用新权限；子命令不接收模型或搜索凭据。读取主服务的私有心跳文件由 root 监督器完成，子命令不能续租。
 - 监督器使用单调时钟执行超时和租约；主服务退出或无法续租后，容器监督器退出并终止该 PID namespace 内的后代。正常命令结束也不能留下后台后代。
 - SDK 请求在线程中有界执行；输出按 stdout/stderr 分流，超量或停止时终止容器。清理等待所有输出读取线程收束；清理失败保留未知 Operation，不能盲目重试。后台命令仍使用现有 Process ID、查询、停止和产物接口。
@@ -57,7 +57,30 @@ image 示例需替换为真实 ID。POSIX 默认 uid/gid 采用本机用户 ID�
 
 可写 MCP 调用与服务文件写入共用会话锁。不过持久进程也可能在调用之外修改文件，因此只要可写连接仍存活，就不发布新的精确消息文件锚点或稳定验证快照；分叉预览要求选择已保存边界。连接关闭后，后续安全边界可以重新采集。只读挂载不受此限制。
 
-当前 MCP 容器也使用 `network=none`。这里实现了隔离 stdio 传输，按目标授权的容器网络出口仍属于未完成工作。
+MCP 的 network_targets 随固定服务器定义一起审批；默认空列表。普通宿主 stdio 拒绝非空列表，避免声明无法兑现的隔离范围。
+
+## 受控网络出口
+
+工具版本 24 的隔离 run_shell 可声明 network_targets；MCP 使用服务器配置中的同名字段。每项包含精确 host、port 和默认 false 的 allow_private。命令启动前逐目标审批；普通目标支持精确范围 Grant，私网/回环授权逐次确认。MCP 将目标一起纳入已有高危启动审批。未声明目标不会进入 DNS 查询或远端连接，配置/Grant 撤销后停止转发。
+
+代理的 Linux 进程通过 Docker exec 的双向流与服务通信。监督器等代理就绪后才启动非 root 命令，并注入 HTTP_PROXY/HTTPS_PROXY/ALL_PROXY 及对应小写变量。应用需支持这些代理设置；直接网络请求仍无法外连。仅启动容器内回环监听，不映射宿主端口，也不需要容器访问宿主网络或 Docker socket。
+
+Docker 官方说明 [none 驱动只创建回环设备](https://docs.docker.com/engine/network/drivers/none/)；双向通道使用 [Docker SDK 的公开 exec API](https://docker-py.readthedocs.io/en/stable/api.html#exec-api)。Agent 和人工审批继续复用 LangGraph 原生执行与 interrupt，代理只负责进程 I/O 和目标限制。
+
+HTTP 转发重写目标 Host 并移除代理认证头；CONNECT 传递端到端字节，TLS 证书由容器客户端校验。目标权限表示 TCP 连接的 DNS 主机/IP 和端口，服务不解析 CONNECT 内部的应用协议。不同目标的重定向或下载站点需要分别声明并获准。
+
+服务复用已有 HTTPCore 地址检查后固定 IP 连接，避免再次 DNS 解析；持续转发前复核当前授权。默认每容器最多 10 条连接、每连接双向累计 64 MiB、空闲超时 30 秒，通过 sandbox.network_limits 的 max_connections、max_transfer_bytes、idle_timeout_seconds 调整。控制帧和数据块分别限制为 64 KiB、32 KiB。流量超限或控制流异常时关闭连接，存活命令失去代理时终止其容器；正常命令退出造成的代理 EOF 不误报执行失败。
+
+示例参数：
+
+```json
+{
+  "command": "python -c \"import urllib.request; print(urllib.request.urlopen('https://example.com').status)\"",
+  "network_targets": [{"host": "example.com", "port": 443}]
+}
+```
+
+这里只实现核心服务的声明、审批与执行，不创建客户端界面。网络权限并不会自动安装任何工具或拉取镜像。
 
 核对两个 LangChain MCP 后确认，[ShellToolMiddleware](https://docs.langchain.com/oss/python/langchain/middleware/built-in#shell-tool-4) 的持久 Shell 目前不支持人工中断；[DockerExecutionPolicy](https://reference.langchain.com/python/langchain/agents/middleware/_execution/DockerExecutionPolicy) 也不负责本服务的持久进程、租约与跨平台挂载约定。因此 Agent/工具/审批仍复用 create_agent 和 LangGraph interrupt，容器生命周期使用 [Docker SDK 公开 API](https://docker-py.readthedocs.io/en/stable/containers.html) 的薄适配；不复制 Agent 循环，不引入 Deep Agents。
 
@@ -68,4 +91,4 @@ image 示例需替换为真实 ID。POSIX 默认 uid/gid 采用本机用户 ID�
 uv run pytest tests/integrations/test_container_external.py -q
 ```
 
-这些测试不下载镜像；未设置环境变量时明确跳过。完整 V1 仍须完成容器出口代理、跨平台真实运行与其他任务清单验收。
+这些测试不下载镜像；未设置环境变量时明确跳过。出口实现已通过真实回环协议和模拟 Docker 适配验证，实际 Linux 容器、跨平台真实运行与其他任务清单验收仍待完成。

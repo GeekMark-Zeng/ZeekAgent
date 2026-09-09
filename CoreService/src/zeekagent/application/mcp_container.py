@@ -3,6 +3,7 @@
 import asyncio
 from pathlib import Path, PurePosixPath
 
+from pydantic import Field
 from sqlalchemy import select
 
 from zeekagent.application.resources import ResourceService
@@ -11,6 +12,7 @@ from zeekagent.configuration.agent_catalog import AgentCatalog, resolve_referenc
 from zeekagent.configuration.agent_definitions import resolve_definition
 from zeekagent.configuration.model_selection import ModelResolver
 from zeekagent.configuration.tool_permissions import tool_permissions
+from zeekagent.domain.container_network import NetworkTarget
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.mcp import StdioConnectionConfig
 from zeekagent.domain.models import StrictModel
@@ -32,6 +34,9 @@ class McpContainerBinding(StrictModel):
     environment_id: str
     settings: SandboxSettings
     read_only: bool
+    network_targets: list[NetworkTarget] = Field(
+        default_factory=list, exclude_if=lambda value: not value
+    )
 
     def spec(self, data_dir: Path, operation_id: str) -> ContainerMcpSpec:
         return ContainerMcpSpec(
@@ -42,6 +47,7 @@ class McpContainerBinding(StrictModel):
             operation_id,
             self.environment_id,
             self.read_only,
+            tuple(self.network_targets),
         )
 
 
@@ -159,6 +165,7 @@ async def prepare_container(
         environment_id="zeek-mcp-" + new_id("env"),
         settings=sandbox,
         read_only=definition.workspace_access == "workspace_readonly",
+        network_targets=definition.network_targets,
     )
 
 
@@ -169,7 +176,11 @@ async def authorize_container(
     binding: McpContainerBinding,
 ) -> None:
     sandbox, copy_id = await live_scope(database, settings, binding.session_id, definition)
-    if sandbox != binding.settings or copy_id != binding.working_copy_id:
+    if (
+        sandbox != binding.settings
+        or copy_id != binding.working_copy_id
+        or definition.network_targets != binding.network_targets
+    ):
         raise ServiceError(
             ErrorCode.PERMISSION_DENIED, "The MCP container settings or copy changed.", 403
         )

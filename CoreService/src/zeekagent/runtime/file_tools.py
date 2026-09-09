@@ -41,7 +41,12 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.file_tools import WRITE_TOOLS, DeleteFileInput, EditFileInput, WriteFileInput
 from zeekagent.domain.git_tools import GIT_READ_TOOLS, GitDiffInput, GitLogInput, GitStatusInput
 from zeekagent.domain.models import Diagnostic, Limits, StrictModel
-from zeekagent.domain.processes import GetProcessInput, ShellInput, StopProcessInput
+from zeekagent.domain.processes import (
+    GetProcessInput,
+    NetworkShellInput,
+    ShellInput,
+    StopProcessInput,
+)
 from zeekagent.domain.resources import ContentBlock
 from zeekagent.domain.runs import Run, RunConfiguration
 from zeekagent.domain.serialization import canonical_json, new_id
@@ -411,7 +416,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                     "stdout/stderr are streamed "
                     "and saved as artifacts; background returns a managed process ID. "
                     "Timeout defaults to the run's tool limit; descendants stop with their owner.",
-                    ShellInput,
+                    NetworkShellInput if self.configuration.file_tool_version >= 24 else ShellInput,
                 )
             )
             definitions.extend(

@@ -1,12 +1,15 @@
 """Run one bounded container effect with private lease renewal and deterministic cleanup."""
 
 import asyncio
+import json
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Any, cast
 
+from zeekagent.domain.container_network import NetworkTarget
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.sandbox import SandboxSettings
+from zeekagent.integrations.container_egress import AuthorizeTarget, EgressBridge, ProxyChannel
 from zeekagent.integrations.container_engine import (
     connect_engine,
     container_options,
@@ -20,15 +23,7 @@ from zeekagent.integrations.native_process import (
     StreamName,
     TerminationReason,
 )
-
-
-async def joined_thread(function: Callable[..., Any], *args: Any, **kwargs: Any) -> Any:
-    task = asyncio.create_task(asyncio.to_thread(function, *args, **kwargs))
-    try:
-        return await asyncio.shield(task)
-    except asyncio.CancelledError:
-        await task
-        raise
+from zeekagent.integrations.threads import joined_thread as joined_thread
 
 
 class ContainerExecutor:
@@ -41,6 +36,8 @@ class ContainerExecutor:
         environment_id: str,
         *,
         connect: Callable[[SandboxSettings], Any] = connect_engine,
+        network_targets: list[NetworkTarget] | None = None,
+        authorize_network: AuthorizeTarget | None = None,
     ) -> None:
         self.settings, self.root, self.operation_id, self.name = (
             settings,
@@ -50,6 +47,9 @@ class ContainerExecutor:
         )
         self.owner = service_label(data_dir)
         self.connect = connect
+        self.network_targets, self.authorize_network = network_targets or [], authorize_network
+        if self.network_targets and authorize_network is None:
+            raise ValueError("Container egress requires a live target authorizer.")
 
     async def run(
         self,
@@ -74,6 +74,10 @@ class ContainerExecutor:
             timeout_seconds,
         )
         connecting = asyncio.create_task(asyncio.to_thread(self.connect, self.settings))
+        if self.network_targets:
+            request = json.loads(options["command"][0])
+            request["proxy"] = True
+            options["command"] = [json.dumps(request)]
         try:
             client = await asyncio.shield(connecting)
         except asyncio.CancelledError:
@@ -84,6 +88,7 @@ class ContainerExecutor:
         stream = None
         reader: asyncio.Task[None] | None = None
         heartbeat: asyncio.Task[None] | None = None
+        proxy: EgressBridge | None = None
         buffers = {"stdout": bytearray(), "stderr": bytearray()}
         queue: asyncio.Queue[Any] = asyncio.Queue(maxsize=16)
         ended = object()
@@ -106,6 +111,15 @@ class ContainerExecutor:
             if stop is not None and stop.is_set():
                 return ProcessResult(125, "cancelled", b"", b"")
             await joined_thread(container.start)
+            if self.network_targets:
+                assert self.authorize_network is not None
+                proxy = EgressBridge(
+                    ProxyChannel(client, container, self.settings.network_limits),
+                    self.network_targets,
+                    self.authorize_network,
+                    self.settings.network_limits,
+                )
+                await proxy.start()
             if started is not None:
                 await started(-1)
             loop = asyncio.get_running_loop()
@@ -153,6 +167,12 @@ class ContainerExecutor:
                     stopped = True
                 if heartbeat.done():
                     heartbeat.result()
+                if proxy is not None and (
+                    proxy.failure is not None or (proxy.task is not None and proxy.task.done())
+                ):
+                    await joined_thread(container.reload)
+                    if container.attrs.get("State", {}).get("Running"):
+                        proxy.check()
                 try:
                     part = await asyncio.wait_for(queue.get(), 0.1)
                 except TimeoutError:
@@ -200,19 +220,28 @@ class ContainerExecutor:
                 heartbeat.cancel()
                 await asyncio.gather(heartbeat, return_exceptions=True)
             try:
-                if container is not None:
-                    await joined_thread(
-                        verify_container, container, self.owner, self.operation_id, self.name
-                    )
-                    await joined_thread(container.remove, force=True)
+                if proxy is not None:
+                    await proxy.close()
             finally:
-                if stream is not None:
-                    await joined_thread(stream.close)
-                if reader is not None and not reader.done():
-                    while not reader.done():
-                        try:
-                            await asyncio.wait_for(queue.get(), 0.1)
-                        except TimeoutError:
-                            pass
-                    await asyncio.gather(reader, return_exceptions=True)
-                await joined_thread(client.close)
+                try:
+                    await self.remove_container(container)
+                finally:
+                    try:
+                        if stream is not None:
+                            await joined_thread(stream.close)
+                        if reader is not None and not reader.done():
+                            while not reader.done():
+                                try:
+                                    await asyncio.wait_for(queue.get(), 0.1)
+                                except TimeoutError:
+                                    pass
+                            await asyncio.gather(reader, return_exceptions=True)
+                    finally:
+                        await joined_thread(client.close)
+
+    async def remove_container(self, container: Any) -> None:
+        if container is not None:
+            await joined_thread(
+                verify_container, container, self.owner, self.operation_id, self.name
+            )
+            await joined_thread(container.remove, force=True)

@@ -3,7 +3,6 @@
 import asyncio
 import json
 import socket
-import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager, suppress
 from dataclasses import dataclass
@@ -16,15 +15,18 @@ from fastmcp.client.transports.base import ClientTransport, TransportOptions
 from mcp import ClientSession
 from mcp.shared.message import SessionMessage
 
+from zeekagent.domain.container_network import NetworkTarget
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.sandbox import SandboxSettings
+from zeekagent.integrations.container_egress import EgressBridge, ProxyChannel
 from zeekagent.integrations.container_engine import (
     connect_engine,
     container_options,
     service_label,
     verify_container,
 )
-from zeekagent.integrations.container_process import joined_thread
+from zeekagent.integrations.container_stream import ContainerStream
+from zeekagent.integrations.threads import joined_thread
 
 
 @dataclass(frozen=True)
@@ -36,6 +38,7 @@ class ContainerMcpSpec:
     operation_id: str
     environment_id: str
     read_only: bool = True
+    network_targets: tuple[NetworkTarget, ...] = ()
 
 
 def mcp_options(
@@ -53,6 +56,8 @@ def mcp_options(
     )
     request = json.loads(options["command"][0])
     request.update(stdio=True, timeout_seconds=None, environment=environment)
+    if spec.network_targets:
+        request["proxy"] = True
     options["command"] = [json.dumps(request, ensure_ascii=True)]
     options["stdin_open"] = True
     options["use_config_proxy"] = False
@@ -61,7 +66,7 @@ def mcp_options(
     return options
 
 
-class ContainerMcpChannel:
+class ContainerMcpChannel(ContainerStream):
     def __init__(
         self,
         spec: ContainerMcpSpec,
@@ -71,6 +76,7 @@ class ContainerMcpChannel:
         connect: Callable[[SandboxSettings], Any] | None = None,
         write_timeout: float = 120,
     ):
+        super().__init__(max_bytes, write_timeout)
         self.spec, self.argv, self.environment, self.max_bytes, self.connect = (
             spec,
             argv,
@@ -80,22 +86,6 @@ class ContainerMcpChannel:
         )
         self.client: Any = None
         self.container: Any = None
-        self.stream: Any = None
-        self.socket: Any = None
-        self.closed = False
-        self.write_timeout = write_timeout
-
-    async def acquire(
-        self, attribute: str, function: Callable[..., Any], *args: Any, **kwargs: Any
-    ) -> None:
-        task = asyncio.create_task(asyncio.to_thread(function, *args, **kwargs))
-        try:
-            value = await asyncio.shield(task)
-        except asyncio.CancelledError:
-            with anyio.CancelScope(shield=True):
-                setattr(self, attribute, await task)
-            raise
-        setattr(self, attribute, value)
 
     async def open(self) -> None:
         await self.acquire("client", self.connect, self.spec.settings)
@@ -119,40 +109,6 @@ class ContainerMcpChannel:
             self.socket.settimeout(1)
         await joined_thread(self.container.start)
 
-    def read_exact(self, size: int) -> bytes:
-        result = bytearray()
-        while len(result) < size and not self.closed:
-            try:
-                value = self.socket.recv(size - len(result))
-            except TimeoutError:
-                continue
-            except OSError:
-                if self.closed:
-                    return b""
-                raise
-            if not value:
-                if result and not self.closed:
-                    raise OSError("The container closed an incomplete stream frame.")
-                return b""
-            result.extend(value)
-        return bytes(result)
-
-    def read_frame(self) -> tuple[int, bytes] | None:
-        header = self.read_exact(8)
-        if not header or self.closed:
-            return None
-        if len(header) != 8 or header[0] not in {1, 2} or header[1:4] != b"\0\0\0":
-            raise OSError("The container returned an invalid stream frame.")
-        size = int.from_bytes(header[4:], "big")
-        if size > self.max_bytes:
-            raise ServiceError(ErrorCode.PAYLOAD_TOO_LARGE, "The MCP frame exceeds its limit.", 413)
-        data = self.read_exact(size)
-        if self.closed:
-            return None
-        if len(data) != size:
-            raise OSError("The container output frame was truncated.")
-        return header[0], data
-
     async def renew(self) -> None:
         result = await joined_thread(
             self.container.exec_run,
@@ -167,26 +123,6 @@ class ContainerMcpChannel:
         )
         if result.exit_code != 0:
             raise OSError("The container MCP lease could not be renewed.")
-
-    def write(self, data: bytes) -> None:
-        if self.closed:
-            raise OSError("The container MCP transport is closed.")
-        view = memoryview(data)
-        deadline = time.monotonic() + self.write_timeout
-        while view and not self.closed:
-            if time.monotonic() >= deadline:
-                raise TimeoutError("The container MCP input could not be delivered in time.")
-            try:
-                count = self.socket.send(view)
-            except TimeoutError:
-                continue
-            except OSError:
-                if self.closed:
-                    return
-                raise
-            if not count:
-                raise OSError("The container MCP input closed.")
-            view = view[count:]
 
     async def close(self) -> None:
         if self.closed:
@@ -217,6 +153,7 @@ class ContainerMcpChannel:
 class ContainerMcpTransport(ClientTransport):
     def __init__(self, channel: ContainerMcpChannel, authorize: Callable[[], Awaitable[None]]):
         self.channel, self.authorize = channel, authorize
+        self.proxy: EgressBridge | None = None
 
     @asynccontextmanager
     async def connect_session(
@@ -288,11 +225,27 @@ class ContainerMcpTransport(ClientTransport):
             while not channel.closed:
                 await asyncio.sleep(channel.spec.settings.heartbeat_seconds)
                 await self.authorize()
+                if self.proxy is not None:
+                    self.proxy.check()
                 await channel.renew()
 
         try:
             await self.authorize()
             await channel.open()
+            if channel.spec.network_targets:
+
+                async def authorize_target(target: NetworkTarget) -> None:
+                    await self.authorize()
+
+                self.proxy = EgressBridge(
+                    ProxyChannel(
+                        channel.client, channel.container, channel.spec.settings.network_limits
+                    ),
+                    list(channel.spec.network_targets),
+                    authorize_target,
+                    channel.spec.settings.network_limits,
+                )
+                await self.proxy.start()
             async with reader, writer, anyio.create_task_group() as group:
                 group.start_soon(receive)
                 group.start_soon(send)
@@ -305,10 +258,14 @@ class ContainerMcpTransport(ClientTransport):
                 finally:
                     group.cancel_scope.cancel()
                     with anyio.CancelScope(shield=True):
-                        await channel.close()
+                        await self.close()
         finally:
             with anyio.CancelScope(shield=True):
-                await channel.close()
+                await self.close()
 
     async def close(self) -> None:
-        await self.channel.close()
+        try:
+            if self.proxy is not None:
+                await self.proxy.close()
+        finally:
+            await self.channel.close()

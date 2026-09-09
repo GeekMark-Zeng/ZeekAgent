@@ -41,11 +41,13 @@ async def container_api(tmp_path, monkeypatch, request):
         yield app, client, settings, engine
 
 
-async def create_resources(client, *, writable=False, mode="build", cwd=None):
+async def create_resources(
+    client, *, writable=False, mode="build", cwd=None, source=SERVER, network_targets=None
+):
     definition = {
         "transport": "stdio",
         "command": "/usr/local/bin/python",
-        "args": ["-c", SERVER],
+        "args": ["-c", source],
         "env": {"MCP_VALUE": "$MCP_VALUE"},
         "execution_mode": "isolated",
     }
@@ -53,6 +55,8 @@ async def create_resources(client, *, writable=False, mode="build", cwd=None):
         definition["workspace_access"] = "workspace_full"
     if cwd is not None:
         definition["cwd"] = cwd
+    if network_targets is not None:
+        definition["network_targets"] = network_targets
     response = await client.post(
         "/api/v1/mcp-servers",
         json={

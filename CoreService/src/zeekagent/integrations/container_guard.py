@@ -29,6 +29,31 @@ def main() -> int:
         if request["timeout_seconds"] is not None
         else None
     )
+    proxy_environment = {}
+    if request.get("proxy"):
+        ready = private / "proxy.json"
+        while not ready.exists():
+            now = time.monotonic()
+            if now - last_heartbeat >= request["lease_seconds"] or (
+                deadline is not None and now >= deadline
+            ):
+                return 125
+            time.sleep(0.05)
+        port = json.loads(ready.read_text(encoding="utf-8"))["port"]
+        if type(port) is not int or not 1 <= port <= 65535:
+            return 125
+        proxy_environment = {
+            key: f"http://127.0.0.1:{port}"
+            for key in (
+                "HTTP_PROXY",
+                "HTTPS_PROXY",
+                "ALL_PROXY",
+                "http_proxy",
+                "https_proxy",
+                "all_proxy",
+            )
+        }
+        proxy_environment.update(NO_PROXY="", no_proxy="")
     child = subprocess.Popen(
         request["argv"],
         cwd=request["cwd"],
@@ -41,6 +66,7 @@ def main() -> int:
             "PYTHONUNBUFFERED": "1",
             "GIT_TERMINAL_PROMPT": "0",
             **request.get("environment", {}),
+            **proxy_environment,
         },
         user=uid,
         group=gid,

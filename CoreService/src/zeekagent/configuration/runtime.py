@@ -389,7 +389,7 @@ class RunConfigurationResolver:
             or any(item.definition.skills for item in [agent, *(child.agent for child in children)])
             else [],
             mcp_tools=await freeze_tools(self.mcp_catalog, session.workspace_id),
-            file_tool_version=23,
+            file_tool_version=24,
             workflow_tools=await freeze_workflows(
                 self.database, self.settings, session.workspace_id
             )

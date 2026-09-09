@@ -6,6 +6,7 @@ import time
 
 import pytest
 
+from zeekagent.domain.container_network import NetworkTarget
 from zeekagent.domain.sandbox import SandboxSettings
 from zeekagent.integrations.container_engine import (
     connect_engine,
@@ -128,3 +129,60 @@ async def test_real_container_guard_ends_descendants_when_service_lease_expires(
     finally:
         await joined_thread(container.remove, force=True)
         await joined_thread(client.close)
+
+
+async def test_real_container_proxy_reaches_only_its_approved_host_target(
+    tmp_path, sandbox_settings
+):
+    received = []
+
+    async def respond(reader, writer):
+        try:
+            received.append(await reader.readuntil(b"\r\n\r\n"))
+            writer.write(
+                b"HTTP/1.1 200 OK\r\nContent-Length: 8\r\nConnection: close\r\n\r\nverified"
+            )
+            await writer.drain()
+        finally:
+            writer.close()
+            await writer.wait_closed()
+
+    server = await asyncio.start_server(respond, "127.0.0.1", 0)
+    target = NetworkTarget(
+        host="127.0.0.1", port=server.sockets[0].getsockname()[1], allow_private=True
+    )
+
+    async def authorize(value):
+        assert value == target
+
+    async def output(name, data):
+        pass
+
+    source = (
+        "import socket,urllib.request; "
+        f"result=urllib.request.urlopen('http://127.0.0.1:{target.port}/',timeout=5).read(); "
+        "assert result==b'verified'; s=socket.socket();s.settimeout(.2); "
+        "assert s.connect_ex(('1.1.1.1',443))!=0;print('verified')"
+    )
+    try:
+        executor = ContainerExecutor(
+            sandbox_settings,
+            tmp_path,
+            tmp_path,
+            "network-real",
+            "zeek-network-" + service_label(tmp_path),
+            network_targets=[target],
+            authorize_network=authorize,
+        )
+        result = await executor.run(
+            ["/usr/local/bin/python", "-I", "-c", source],
+            tmp_path,
+            output,
+            timeout_seconds=20,
+            max_output_bytes=4096,
+        )
+        assert result.exit_code == 0 and result.stdout.strip() == b"verified", result
+        assert len(received) == 1 and received[0].startswith(b"GET / HTTP/1.1\r\n")
+    finally:
+        server.close()
+        await server.wait_closed()

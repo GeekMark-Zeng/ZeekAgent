@@ -3280,6 +3280,8 @@ session_id 和 run_id 至多提供一个；均不提供时订阅全部本机服�
 
 隔离 stdio 使用已安装的固定 Linux 镜像和会话副本；无工作区时使用会话专属空目录。cwd 使用 /workspace 或其内部路径。workspace_access 默认只读，显式 workspace_full 仍受会话/Agent 权限上限约束。服务生成 execution_context.environment_id，客户端创建请求不得自行指定。镜像、目录身份及挂载范围冻结在启动审批中，变更后需重新连接。具体可用网络与平台验证边界见[容器执行](../implementation/containers.md)。
 
+`network_targets` 声明精确 host/port 及可选 allow_private，并纳入同一次启动审批。空列表不提供出口代理；配置变化需重新连接。服务经受控代理连接获准目标，逐次复核 DNS 地址和当前授权，不挂载 Docker socket。普通宿主 stdio 不接受非空 network_targets，以免把声明误当作宿主网络隔离。
+
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |

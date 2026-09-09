@@ -108,6 +108,7 @@ def container_options(
         },
         "labels": {"zeek.owner": owner, "zeek.operation": operation_id, "zeek.environment": name},
         "restart_policy": {"Name": "no"},
+        "use_config_proxy": False,
         "stdin_open": False,
         "tty": False,
         "healthcheck": {"test": ["NONE"]},

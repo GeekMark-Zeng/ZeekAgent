@@ -23,7 +23,7 @@ from zeekagent.configuration.tool_permissions import tool_permissions
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.models import Limits
 from zeekagent.domain.operations import ExecutionContext
-from zeekagent.domain.processes import ShellInput
+from zeekagent.domain.processes import NetworkShellInput, ShellInput
 from zeekagent.domain.runs import Run, RunConfiguration
 from zeekagent.domain.sandbox import SandboxSettings
 from zeekagent.domain.serialization import content_digest, new_id
@@ -145,12 +145,23 @@ class ShellTools:
     async def execute(
         self, args: dict[str, Any], copy: WorkingCopy, files: ReadOnlyFiles, call: FileMutationCall
     ) -> dict[str, JsonValue]:
-        request = ShellInput.model_validate(args)
+        request = (
+            NetworkShellInput.model_validate(args)
+            if self.configuration.file_tool_version >= 24
+            else ShellInput.model_validate(args)
+        )
+        targets = request.network_targets if isinstance(request, NetworkShellInput) else []
         if Path(copy.root_path) != files.root:
             raise ServiceError(
                 ErrorCode.PERMISSION_DENIED, "The command copy binding changed.", 403
             )
         isolated = self.configuration.execution_mode == "isolated"
+        if targets and not isolated:
+            raise ServiceError(
+                ErrorCode.INVALID_REQUEST,
+                "Network target enforcement requires isolated execution.",
+                422,
+            )
         sandbox = SandboxSettings.model_validate(self.configuration.sandbox)
         if isolated:
             if request.shell not in {"default", "sh", "bash"}:
@@ -333,6 +344,11 @@ class ShellTools:
             request.timeout_seconds
             or Limits.model_validate(self.configuration.limits).tool_timeout_seconds
         )
+        from zeekagent.runtime.shell_network import prepare_network
+
+        authorize_network = (
+            await prepare_network(self, targets, copy.id, call.logical_key) if targets else None
+        )
         process = await self.service.launch(
             previous,
             self.run,
@@ -348,6 +364,8 @@ class ShellTools:
                 self.settings.data_dir,
                 previous.id,
                 str(previous.execution_context.environment_id),
+                network_targets=targets,
+                authorize_network=authorize_network,
             )
             if isolated
             else None,

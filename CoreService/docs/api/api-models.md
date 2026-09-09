@@ -151,6 +151,7 @@
 | [PluginPatch](#pluginpatch) | configuration |
 | [McpAuthConfig](#mcpauthconfig) | configuration |
 | [StdioConnectionConfig](#stdioconnectionconfig) | configuration |
+| [NetworkTarget](#networktarget) | configuration |
 | [HttpConnectionConfig](#httpconnectionconfig) | configuration |
 | [McpConnectionConfig](#mcpconnectionconfig) | configuration |
 | [McpServer](#mcpserver) | configuration |
@@ -2161,8 +2162,19 @@ D43：test_kind=embedding 时禁止 model_ref，使用 Provider 的 embedding_pr
 | `execution_mode` | [ExecutionMode](api-models.md#executionmode) | 是 | - |  |
 | `trusted_host` | boolean | 否 | false |  |
 | `workspace_access` | workspace_readonly / workspace_full | 否 | workspace_readonly | 隔离 stdio 的工作副本挂载上限；写挂载须满足会话及 Agent 权限。受信任宿主进程不由此字段提供 OS 隔离。 |
+| `network_targets` | array<[NetworkTarget](#networktarget)> | 否 | [] | 隔离 stdio 的获准出口，最多 64 项；空列表不启动出口代理，宿主 stdio 仅接受空列表。 |
 
 拒绝未声明字段
+
+### `NetworkTarget`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `host` | string | 是 | - | 精确 DNS 主机名或 IP，最长 253 字符；拒绝 URL、通配符和内嵌端口，审批前规范化大小写、尾点及 IP 表示。 |
+| `port` | integer | 是 | - | 1–65535；与 host 一起构成目标范围。 |
+| `allow_private` | boolean | 否 | false | 显式允许目标解析为私网/回环地址；Shell 请求须逐次高危审批。 |
+
+同一规范化 host/port 不得声明互相矛盾的 allow_private。公网上下文仍会检查实际 DNS 地址；CONNECT 内部的 TLS/应用协议由容器客户端处理。
 
 ### `HttpConnectionConfig`
 
