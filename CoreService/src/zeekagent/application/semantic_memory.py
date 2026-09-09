@@ -1,6 +1,7 @@
 """Use a rebuildable native Store index while keeping memory facts authoritative."""
 
 import asyncio
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 
 from langchain_core.embeddings import Embeddings
@@ -8,6 +9,7 @@ from langgraph.store.sqlite import AsyncSqliteStore
 from pydantic import ValidationError
 
 from zeekagent.application.providers import ProviderService
+from zeekagent.application.semantic_writes import SemanticWriteJournal
 from zeekagent.config import AppSettings
 from zeekagent.configuration.model_selection import ModelResolver, select_provider
 from zeekagent.configuration.provider_identity import provider_id
@@ -57,7 +59,13 @@ class SemanticMatch:
 def index_signature(provider: Provider) -> str:
     profile = provider.definition.embedding_profile
     assert profile is not None
-    return content_digest({"provider_id": provider.id, "profile": profile.model_dump(mode="json")})
+    return content_digest(
+        {
+            "format_revision": 2,
+            "provider_id": provider.id,
+            "profile": profile.model_dump(mode="json"),
+        }
+    )
 
 
 class SemanticMemoryIndex:
@@ -75,6 +83,7 @@ class SemanticMemoryIndex:
             capacity,
         )
         self.lock = asyncio.Lock()
+        self.writes = SemanticWriteJournal(providers.database)
 
     async def selected(self) -> Provider | None:
         user, workspace = await ModelResolver(self.providers.database, self.settings).documents(
@@ -161,8 +170,12 @@ class SemanticMemoryIndex:
                             "source_digest": content_digest(memory.content),
                         }
                         existing = await store.aget(namespace, memory.id)
-                        if existing is None or existing.value != value:
-                            await store.aput(namespace, memory.id, value, index=["content"])
+                        if (
+                            existing is None
+                            or any(existing.value.get(key) != item for key, item in value.items())
+                            or await self.writes.pending(namespace, memory.id)
+                        ):
+                            await self.writes.put(store, namespace, memory.id, value)
                     matches = []
                     for scope, scope_id in groups:
                         found = await store.asearch(
@@ -181,3 +194,56 @@ class SemanticMemoryIndex:
                     return sorted(
                         matches, key=lambda item: (-item.score, item.memory_id)
                     ), session.observer.usage
+
+    async def rebuild(
+        self,
+        memories: list[Memory],
+        provider: Provider,
+        job_id: str,
+        authorize: Callable[[], Awaitable[None]],
+    ) -> tuple[Usage, bool]:
+        profile = provider.definition.embedding_profile
+        assert profile is not None
+        async with self.factory.open(
+            provider, timeout_seconds=self.settings.limits.tool_timeout_seconds
+        ) as session:
+            async with AsyncSqliteStore.from_conn_string(
+                str(self.settings.data_dir / "zeek.db"),
+                index={"dims": profile.dimensions, "embed": session.model, "fields": ["content"]},
+            ) as store:
+                await store.conn.execute("PRAGMA foreign_keys=ON")
+                async with self.lock:
+                    await store.setup()
+                for memory in memories:
+                    async with self.lock, self.capacity:
+                        await authorize()
+                        selected = await self.selected()
+                        if selected is None or index_signature(selected) != index_signature(
+                            provider
+                        ):
+                            raise ServiceError(
+                                ErrorCode.DEPENDENCY_CONFLICT,
+                                "The selected embedding configuration changed during rebuild.",
+                                409,
+                            )
+                        namespace = (
+                            "zeek_memory_index",
+                            index_signature(provider),
+                            memory.scope,
+                            memory.scope_id,
+                        )
+                        value = {
+                            "content": memory.content,
+                            "source_id": memory.id,
+                            "source_version": memory.version,
+                            "source_digest": content_digest(memory.content),
+                            "rebuild_job_id": job_id,
+                        }
+                        current = await store.aget(namespace, memory.id)
+                        if (
+                            current is None
+                            or current.value != value
+                            or await self.writes.pending(namespace, memory.id)
+                        ):
+                            await self.writes.put(store, namespace, memory.id, value)
+                return session.observer.usage, bool(session.observer.observations)

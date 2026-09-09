@@ -37,7 +37,7 @@ async def semantic(tmp_path, request):
         calls.append(payload)
         values = payload["input"]
         values = values if isinstance(values, list) else [values]
-        if gate["paused"] and values == ["feline"]:
+        if gate["paused"] and values == [gate.get("text", "feline")]:
             gate["entered"].set()
             await gate["release"].wait()
         return httpx2.Response(
@@ -64,7 +64,7 @@ async def semantic(tmp_path, request):
             data_dir=tmp_path,
             events={"retention_check_seconds": getattr(request, "param", {}).get("interval", 60)},
         ),
-        start_executor=False,
+        start_executor=getattr(request, "param", {}).get("executor", False),
         model_transport=httpx2.MockTransport(respond),
     )
     async with app.router.lifespan_context(app):

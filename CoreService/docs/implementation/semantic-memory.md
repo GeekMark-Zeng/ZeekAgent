@@ -4,7 +4,7 @@
 
 D44 的服务级 settings.memory.embedding_provider_ref 已接入。它必须明确选择一个已启用的用户级 Provider，使用其独立 embedding_profile。项目配置不能覆盖该字段；未配置时 auto 使用关键词，显式 semantic 提示缺少依赖。keyword 始终不发送 embedding 请求。
 
-语义查询复用官方 AsyncSqliteStore 的 setup、aget、aput、asearch 与 SQLite 向量扩展。权威事实仍保存在原用户/项目 namespace；可重建语义投影使用同一数据库中独立的 zeek_memory_index namespace。Provider ID 与完整 embedding profile 的摘要隔离不同索引，模型、维度或端点变化后不会混用旧向量。
+语义查询复用官方 AsyncSqliteStore 的 setup、aget、aput、asearch 与 SQLite 向量扩展。权威事实仍保存在原用户/项目 namespace；可重建语义投影使用同一数据库中独立的 zeek_memory_index namespace。Provider ID、完整 embedding profile 与索引格式修订的摘要隔离不同索引，模型、维度或端点变化后不会混用旧向量。
 
 第一次检索同步当前作用域缺少的投影；之后仅为变化的事实更新投影。每次 put 显式指定 index=["content"]，远端只收到正文。查询向量在本次检索的允许作用域之间复用；这层缓存随请求结束，不能跨 Provider 或配置变更复用。显式搜索的 usage 返回本次实际 embedding 用量。
 
@@ -24,6 +24,6 @@ I16g 在服务维护周期内通过官方 Store 的 alist_namespaces、asearch �
 
 原生 SQLite Store 连接显式启用外键级联，使 adelete 同时删除所属向量；已经复现并修复“删除缓存后重建相同键、没有重新 embedding 却复活旧向量”的问题。只配置业务数据库连接的外键不能覆盖 Store 独立连接。
 
-I16d/I16g 已完成，自动提取与知识替代见[自动提取](memory-extraction.md)。大量初始记忆的首次按需索引仍可能耗时，显式后台重建任务与进度管理继续实施，不把物理清理标成全部索引管理完成。
+I16d/I16g 已完成，自动提取与知识替代见[自动提取](memory-extraction.md)。显式重建、进度、取消、恢复以及部分写入保护已由 I16h 接入，见[索引重建](index-rebuild.md)。大量初始记忆可先发起后台重建，再进行语义检索。
 
 框架依据：[Store 语义搜索](https://docs.langchain.com/oss/python/langgraph/stores#semantic-search)、[BaseStore.aput](https://reference.langchain.com/python/langgraph.store/base/BaseStore/aput)。文档分别通过 docs-langchain 和 reference-langchain MCP 核验；SQLite 具体索引字段行为以当前锁定版本公共 API 的实际测试为准。

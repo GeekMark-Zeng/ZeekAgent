@@ -812,6 +812,12 @@ CatalogItem:
       type: boolean
     source:
       $ref: ../openapi.yaml#/components/schemas/ResourceSource
+    diagnostics:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/Diagnostic
+      default: []
+      description: Diagnostics for this discovered catalog item.
   required:
   - id
   - name

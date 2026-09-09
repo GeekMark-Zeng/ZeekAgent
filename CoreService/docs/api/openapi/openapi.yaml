@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ZeekAgent CoreService API
-  version: 1.0.0-rc.35
+  version: 1.0.0-rc.36
   description: Design contract for the local single-user ZeekAgent core service. The running service exports its
     implemented subset separately at /openapi.json. Client authentication is not used; loopback, Host and browser
     Origin restrictions still apply. Python/JS workflow code nodes, PTY, master-password unlock, marketplaces and
@@ -232,6 +232,10 @@ paths:
     $ref: ./paths/memories.yaml#/~1api~1v1~1memories~1{memory_id}
   /api/v1/memory-search:
     $ref: ./paths/memories.yaml#/~1api~1v1~1memory-search
+  /api/v1/memory-index-jobs:
+    $ref: ./paths/memory-indexes.yaml#/~1api~1v1~1memory-index-jobs
+  /api/v1/memory-index-jobs/{job_id}/cancel:
+    $ref: ./paths/memory-indexes.yaml#/~1api~1v1~1memory-index-jobs~1{job_id}~1cancel
   /api/v1/memory-extraction-jobs:
     $ref: ./paths/memories.yaml#/~1api~1v1~1memory-extraction-jobs
   /api/v1/credentials:
@@ -826,6 +830,10 @@ components:
       $ref: ./schemas/jobs.yaml#/MemoryExtractionJobResult
     McpConnectionJobResult:
       $ref: ./schemas/jobs.yaml#/McpConnectionJobResult
+    IndexRebuild:
+      $ref: ./schemas/jobs.yaml#/IndexRebuild
+    IndexRebuildCancel:
+      $ref: ./schemas/jobs.yaml#/IndexRebuildCancel
     IndexRebuildJobResult:
       $ref: ./schemas/jobs.yaml#/IndexRebuildJobResult
     ProviderTestJobResult:

@@ -28,4 +28,4 @@ I16f 在新接受的提取 Job 中加入有限候选检索：以本段用户文�
 
 此能力使用 [LangGraph Store](https://docs.langchain.com/oss/python/langchain/long-term-memory#memory-storage) 与原生 [BaseStore.aput](https://reference.langchain.com/python/langgraph.store/base/BaseStore/aput)，通过 docs-langchain 和 reference-langchain MCP 核验；业务的版本竞争和双记录恢复沿用现有日志适配。
 
-I16e/I16f 已完成。陈旧投影物理清理已由 I16g 接入，后台索引重建管理仍未完成，I16 整体不标记完成。候选检索是有界关键词召回，无法保证识别所有表述差异较大的潜在冲突；服务不把没有模型证据的事实自动判为过期。
+I16e/I16f 已完成。陈旧投影物理清理已由 I16g 接入，后台索引重建管理由 I16h 完成；I16 功能分支完成，真实 Provider 验收仍在 I26。候选检索是有界关键词召回，无法保证识别所有表述差异较大的潜在冲突；服务不把没有模型证据的事实自动判为过期。

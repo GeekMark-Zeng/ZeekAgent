@@ -293,6 +293,8 @@
 | [MemoryExtractionJobResult](#memoryextractionjobresult) | jobs |
 | [McpConnectionJobResult](#mcpconnectionjobresult) | jobs |
 | [IndexRebuildJobResult](#indexrebuildjobresult) | jobs |
+| [IndexRebuild](#indexrebuild) | jobs |
+| [IndexRebuildCancel](#indexrebuildcancel) | jobs |
 | [ProviderTestJobResult](#providertestjobresult) | jobs |
 | [ModelDiscoveryJobResult](#modeldiscoveryjobresult) | jobs |
 | [WorkflowConversionJobResult](#workflowconversionjobresult) | jobs |
@@ -717,6 +719,7 @@ object
 | `client_authentication` | `"none"` | 是 | - |  |
 | `limits` | [Limits](api-models.md#limits) | 是 | - |  |
 | `diagnostics` | array<[Diagnostic](api-models.md#diagnostic)> | 否 | - |  |
+| `implemented_operations` | array<string> | 否 | - | 当前构建已实现的操作标识；具体执行后端仍需检查可用性。 |
 
 允许额外字段
 
@@ -2587,6 +2590,7 @@ D43：test_kind=embedding 时禁止 model_ref，使用 Provider 的 embedding_pr
 | `qualified_name` | string | 否 | - |  |
 | `available` | boolean | 是 | - |  |
 | `source` | [ResourceSource](api-models.md#resourcesource) | 否 | - |  |
+| `diagnostics` | array<[Diagnostic](#diagnostic)> | 否 | [] | 当前目录项的来源、配置或可用性诊断。 |
 
 允许额外字段
 
@@ -4015,11 +4019,28 @@ One JSON data object inside an SSE frame. The transport remains text/event-strea
 
 | 字段 | 类型 | 必填 | 默认值 | 说明 |
 |---|---|---|---|---|
-| `kind` | `"index_rebuild"` | 是 | - |  |
-| `index_name` | string | 是 | - |  |
-| `items_indexed` | integer | 是 | - |  minimum=0 |
+| `kind` | index_rebuild | 是 | index_rebuild | Job 类型。 |
+| `index_name` | memory_keyword / memory_semantic | 是 | - | 重建的索引。 |
+| `items_indexed` | integer | 是 | - | 已完成项数，最小 0。 |
+| `items_skipped` | integer | 否 | 0 | 已删除、改变或不活跃的来源项。 |
+| `scope` | user / workspace | 否 | user | 本次范围。 |
+| `workspace_id` | string / null | 否 | null | 项目范围标识。 |
+| `usage` | [Usage](#usage) | 否 | - | 实际 embedding 用量；中断后可能未知。 |
+| `diagnostics` | array<[Diagnostic](#diagnostic)> | 否 | [] | 完成或不完整用量诊断。 |
 
-允许额外字段
+### `IndexRebuild`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `index_name` | memory_keyword / memory_semantic | 是 | - | 关键词或语义索引。 |
+| `scope` | user / workspace | 否 | user | 一个任务仅处理指定范围。 |
+| `workspace_id` | string / null | 条件 | null | workspace 范围必填；user 范围省略或为 null。 |
+
+### `IndexRebuildCancel`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `expected_version` | integer | 是 | - | 与 Job 的 If-Match 一致，最小 1。 |
 
 ### `ProviderTestJobResult`
 

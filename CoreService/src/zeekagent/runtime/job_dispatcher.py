@@ -150,3 +150,12 @@ class JobDispatcher:
             await asyncio.gather(*self.workers.values(), return_exceptions=True)
         self.workers.clear()
         await self.jobs.recover_interrupted()
+
+    async def cancel_index(self, identifier: str) -> None:
+        job = await self.jobs.get(identifier)
+        if job.kind != "index_rebuild" or job.status != "cancelled":
+            raise ValueError("Only a durably cancelled index rebuild can stop its worker.")
+        task = self.workers.get(identifier)
+        if task is not None:
+            task.cancel()
+            await asyncio.shield(asyncio.gather(task, return_exceptions=True))

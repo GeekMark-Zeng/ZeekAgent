@@ -56,6 +56,7 @@ CoreService/docs/
 | [自动摘要与工具输出预览](implementation/context-compression.md) | 实际摘要调用、完整产物、轮次分层、原生状态与来源恢复 |
 | [官方 Store 语义检索](implementation/semantic-memory.md) | 独立 embedding Provider、正文索引、共享 Top-K、实时权威事实核对 |
 | [持久自动记忆提取](implementation/memory-extraction.md) | 增量来源、分段、重启续队列、去重、删除抑制与失败通知 |
+| [索引重建与恢复](implementation/index-rebuild.md) | 按作用域重建、进度/取消、同任务恢复、原生 Store 半成品保护 |
 | [消息分叉与文件边界](implementation/forks.md) | 冻结历史、明确文件边界、独立副本、会话树与授权重校验 |
 | [历史检查点与重放](implementation/replays.md) | 根检查点列表、影响预检、原线程新 Run、当前文件保护及历史上下文来源 |
 | [实施记录](implementation/progress.md) | 每项重要改动的实现内容、验证证据、限制和关联提交 |
@@ -110,10 +111,10 @@ CoreService/docs/
 | 文档 | 内容与用途 |
 |---|---|
 | [完整 API 参考](api/api-reference.md) | 146 个操作、109 条路径的请求、响应、参数、错误与调用规则 |
-| [API 数据模型](api/api-models.md) | 297 个模型的字段、联合类型、条件约束与示例 |
+| [API 数据模型](api/api-models.md) | 299 个模型的字段、联合类型、条件约束与示例 |
 | [SSE 事件参考](api/api-events.md) | 事件格式、载荷、关联字段、订阅与断线重连行为 |
 | [OpenAPI 使用说明](api/openapi/README.md) | 模块化规范与单文件规范的使用、维护和校验方式 |
-| [OpenAPI YAML 主入口](api/openapi/openapi.yaml) | OpenAPI 3.1.0 / API 1.0.0-rc.35 的模块化源规范，依赖同目录下的 `paths/` 与 `schemas/` |
+| [OpenAPI YAML 主入口](api/openapi/openapi.yaml) | OpenAPI 3.1.0 / API 1.0.0-rc.36 的模块化源规范，依赖同目录下的 `paths/` 与 `schemas/` |
 | [OpenAPI JSON 单文件](api/openapi/openapi.json) | 与模块化规范等价的分发副本，可单独导入支持 OpenAPI 3.1 的工具 |
 | [规范验证记录](api/openapi/validation-report.md) | 规范、引用、示例及目录迁移检查结果，以及实现阶段仍需验证的事项 |
 

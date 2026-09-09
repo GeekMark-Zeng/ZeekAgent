@@ -657,19 +657,20 @@ class MemoryService:
             page.items = [item for item in page.items if item.get("id") in visible]
             return MemoryPage.model_validate(page.model_dump())
 
-    async def rebuild_keywords(self) -> int:
+    async def rebuild_keywords(
+        self, scope: MemoryScope | None = None, workspace_id: str | None = None
+    ) -> int:
         async with self.lock:
             await self._recover()
-            async with self.database.engine.connect() as connection:
-                identifiers = (
-                    (
-                        await connection.execute(
-                            select(memory_catalog.c.id).where(memory_catalog.c.deleted.is_(False))
-                        )
+            async with self.database.transaction() as transaction:
+                resolved = await self._scope(transaction, scope, workspace_id) if scope else None
+                statement = select(memory_catalog.c.id).where(memory_catalog.c.deleted.is_(False))
+                if resolved:
+                    statement = statement.where(
+                        memory_catalog.c.scope == resolved[0],
+                        memory_catalog.c.scope_id == resolved[1],
                     )
-                    .scalars()
-                    .all()
-                )
+                identifiers = (await transaction.connection.execute(statement)).scalars().all()
             values = []
             for identifier in identifiers:
                 try:
@@ -680,7 +681,17 @@ class MemoryService:
                     raise
                 values.append({"id": identifier, "tokens": " ".join(search_tokens(memory.content))})
             async with self.database.transaction() as transaction:
-                await transaction.connection.execute(text("DELETE FROM zeek_memory_search"))
+                if resolved is None:
+                    await transaction.connection.execute(text("DELETE FROM zeek_memory_search"))
+                else:
+                    await transaction.connection.execute(
+                        text(
+                            "DELETE FROM zeek_memory_search WHERE memory_id IN "
+                            "(SELECT id FROM zeek_memory_catalog "
+                            "WHERE scope = :scope AND scope_id = :scope_id)"
+                        ),
+                        {"scope": resolved[0], "scope_id": resolved[1]},
+                    )
                 if values:
                     await transaction.connection.execute(
                         text(
@@ -689,6 +700,24 @@ class MemoryService:
                         values,
                     )
             return len(values)
+
+    async def index_versions(
+        self, scope: MemoryScope, workspace_id: str | None
+    ) -> list[tuple[str, int]]:
+        async with self.lock:
+            await self._recover()
+            async with self.database.transaction() as transaction:
+                resolved = await self._scope(transaction, scope, workspace_id)
+                rows = await transaction.connection.execute(
+                    select(memory_catalog.c.id, memory_catalog.c.version)
+                    .where(
+                        memory_catalog.c.scope == resolved[0],
+                        memory_catalog.c.scope_id == resolved[1],
+                        memory_catalog.c.deleted.is_(False),
+                    )
+                    .order_by(memory_catalog.c.id)
+                )
+                return [(row.id, row.version) for row in rows]
 
     async def prune_semantic_projections(self) -> int:
         from zeekagent.application.semantic_cleanup import prune_projections
@@ -699,4 +728,5 @@ class MemoryService:
         signature = index_signature(provider) if provider is not None else None
         async with self.lock, self.semantic.lock:
             await self._recover()
+            await self.semantic.writes.recover(self.store)
             return await prune_projections(self.store, signature, self._visible)

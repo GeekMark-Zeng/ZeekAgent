@@ -28,6 +28,7 @@ JobKind = Literal[
     "git",
     "workspace_export",
     "workspace_import",
+    "index_rebuild",
 ]
 JobStatus = Literal[
     "queued", "running", "waiting_approval", "succeeded", "failed", "cancelled", "recovery_required"
@@ -47,6 +48,17 @@ class MemoryExtractionJobResult(StrictModel):
     kind: Literal["memory_extraction"] = "memory_extraction"
     memory_ids: list[str]
     source_digest: str
+    usage: Usage = Field(default_factory=Usage)
+    diagnostics: list[Diagnostic] = Field(default_factory=list)
+
+
+class IndexRebuildJobResult(StrictModel):
+    kind: Literal["index_rebuild"] = "index_rebuild"
+    index_name: Literal["memory_keyword", "memory_semantic"]
+    items_indexed: NonnegativeInt
+    items_skipped: NonnegativeInt = 0
+    scope: Literal["user", "workspace"] = "user"
+    workspace_id: str | None = None
     usage: Usage = Field(default_factory=Usage)
     diagnostics: list[Diagnostic] = Field(default_factory=list)
 
@@ -166,6 +178,7 @@ JobResult = Annotated[
     | ApplyJobResult
     | ForkJobResult
     | MemoryExtractionJobResult
+    | IndexRebuildJobResult
     | McpConnectionJobResult
     | WorkflowConversionJobResult
     | InstallationJobResult

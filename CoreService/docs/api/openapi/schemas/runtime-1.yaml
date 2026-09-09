@@ -255,6 +255,12 @@ Capabilities:
       type: array
       items:
         $ref: ../openapi.yaml#/components/schemas/Diagnostic
+    implemented_operations:
+      type: array
+      items:
+        type: string
+      description: Operation identifiers implemented by this service build; backend availability remains
+        separate.
   required:
   - api_version
   - workflow_node_types

@@ -31,6 +31,7 @@ from zeekagent.api.jobs import router as jobs_router
 from zeekagent.api.mcp_connections import router as mcp_connections_router
 from zeekagent.api.mcp_servers import router as mcp_servers_router
 from zeekagent.api.memories import router as memories_router
+from zeekagent.api.memory_indexes import router as memory_indexes_router
 from zeekagent.api.middleware import (
     JSONBodyMiddleware,
     LocalAccessMiddleware,
@@ -62,6 +63,7 @@ from zeekagent.application.fork_previews import ForkPreviewService
 from zeekagent.application.forks import ForkService
 from zeekagent.application.git_operations import GitOperationService
 from zeekagent.application.grants import GrantService
+from zeekagent.application.index_rebuild import IndexRebuildService
 from zeekagent.application.installation_plans import InstallationPlanService
 from zeekagent.application.installations import InstallationWorker
 from zeekagent.application.job_approvals import JobApprovalService
@@ -276,6 +278,7 @@ def create_app(
                 ),
             )
             app.state.runs.on_success = app.state.memory_extraction.accept_finished
+            app.state.index_rebuild = IndexRebuildService(app.state.jobs, app.state.memories)
             app.state.commands = CommandService(
                 connections.business,
                 settings,
@@ -380,6 +383,11 @@ def create_app(
                             settings.limits.tool_timeout_seconds,
                             max_attempts=3,
                         ),
+                        "index_rebuild": JobHandler(
+                            app.state.index_rebuild.execute,
+                            settings.limits.run_active_seconds,
+                            max_attempts=3,
+                        ),
                         "workflow_conversion": JobHandler(
                             app.state.workflow_drafting.execute,
                             settings.limits.tool_timeout_seconds,
@@ -431,6 +439,7 @@ def create_app(
                     },
                 )
                 await job_dispatcher.start()
+                app.state.index_rebuild.cancel_running = job_dispatcher.cancel_index
                 driver = RunDriver(
                     app.state.runs,
                     connections,
@@ -497,6 +506,7 @@ def create_app(
     app.add_middleware(JSONBodyMiddleware, max_bytes=settings.max_request_bytes)
     app.add_middleware(LocalAccessMiddleware, settings=settings)
     app.include_router(conversations_router)
+    app.include_router(memory_indexes_router)
     app.include_router(commands_router)
     app.include_router(forks_router)
     app.include_router(git_operations_router)

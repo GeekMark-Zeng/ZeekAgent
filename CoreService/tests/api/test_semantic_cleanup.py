@@ -4,9 +4,13 @@ import asyncio
 import json
 
 import pytest
+from langgraph.store.sqlite import AsyncSqliteStore
 
 from tests.api.test_memories import remember, search
 from tests.api.test_semantic_memories import semantic as semantic
+from zeekagent.application.semantic_cleanup import prune_projections
+from zeekagent.application.semantic_memory import index_signature
+from zeekagent.domain.serialization import content_digest
 
 
 @pytest.mark.parametrize("change", ["delete", "edit", "supersede", "provider"])
@@ -39,25 +43,38 @@ async def test_cleanup_removes_obsolete_projections_without_model_requests(seman
     assert await app.state.memories.prune_semantic_projections() == 0
 
 
-async def test_cleanup_preserves_valid_entries_and_pages_after_deleted_namespaces(semantic):
+async def test_cleanup_preserves_valid_entries_and_pages_after_deleted_namespaces(
+    semantic, tmp_path
+):
     app, client, calls, *_ = semantic
     memory = (await remember(client, content="Prefer cats")).json()
-    assert (await search(client, "feline", mode="semantic")).status_code == 200
-    store = app.state.connections.store
-    current = (await store.alist_namespaces(prefix=("zeek_memory_index",)))[0]
-    await store.aput(current[:2], "malformed-parent", {"content": "cache"}, index=False)
-    for index in range(105):
+    provider = await app.state.memories.semantic.selected()
+    current = ("zeek_memory_index", index_signature(provider), "user", memory["scope_id"])
+    async with AsyncSqliteStore.from_conn_string(str(tmp_path / "pagination.db")) as store:
+        await store.setup()
         await store.aput(
-            ("zeek_memory_index", f"old-{index:03}", "user", "obsolete"),
-            "old",
-            {"content": "cache"},
+            current,
+            memory["id"],
+            {
+                "content": memory["content"],
+                "source_id": memory["id"],
+                "source_version": memory["version"],
+                "source_digest": content_digest(memory["content"]),
+            },
             index=False,
         )
-    before = len(calls)
-    assert await app.state.memories.prune_semantic_projections() == 106
-    assert await store.alist_namespaces(prefix=("zeek_memory_index",)) == [current]
-    assert (await store.aget(current, memory["id"])).value["content"] == "Prefer cats"
-    assert len(calls) == before
+        await store.aput(current[:2], "malformed-parent", {"content": "cache"}, index=False)
+        for index in range(105):
+            await store.aput(
+                ("zeek_memory_index", f"old-{index:03}", "user", "obsolete"),
+                "old",
+                {"content": "cache"},
+                index=False,
+            )
+        assert await prune_projections(store, current[1], app.state.memories.get) == 106
+        assert await store.alist_namespaces(prefix=("zeek_memory_index",)) == [current]
+        assert (await store.aget(current, memory["id"])).value["content"] == "Prefer cats"
+    assert calls == []
 
 
 async def test_deleted_vectors_cannot_reappear_when_a_key_is_recreated_without_embedding(semantic):

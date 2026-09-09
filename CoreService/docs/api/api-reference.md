@@ -2,12 +2,12 @@
 
 [返回文档总索引](../README.md)
 
-> 接口规范版本：1.0.0-rc.18；日期：2026-09-08。状态：完整设计规范；实际已实现范围见实施记录，运行时另行导出 OpenAPI。
+> 接口规范版本：1.0.0-rc.36；日期：2026-09-10。状态：V1 设计与实施契约；验收范围见实施记录，运行时另行导出 OpenAPI。
 > 本文依据已确认的 D01–D74 和运行/存储契约展开；不代表业务实现或端到端验收已完成。
 
-本规范定义 **146 个操作、109 个路径、291 个数据模型**。OpenAPI 采用 3.1.0，以便使用 JSON Schema 2020-12 的联合类型和条件约束，并兼顾工具兼容性。
+本规范定义 **149 个操作、111 个路径、299 个数据模型**。OpenAPI 采用 3.1.0，以便使用 JSON Schema 2020-12 的联合类型和条件约束，并兼顾工具兼容性。
 
-本批实现既有 `previewResume`，并补齐检查点来源与实际上下文的 checkpoint_sources；具体接口见本文末尾的历史重放补充。
+新增索引重建、任务列表和取消入口；恢复继续使用既有 Job resume。其他补充接口及实际行为见对应章节和实施文档。
 
 - [OpenAPI 主入口](openapi/openapi.yaml)：可维护的 YAML，引用按模块拆分的路径与模型。
 - [OpenAPI 单文件](openapi/openapi.json)：所有规范引用已内聚，可直接导入支持 OpenAPI 3.1 的工具。
@@ -3896,6 +3896,9 @@ YAML/图格式互转返回 200；从会话推断工作流可能返回 202 和持
 | `DELETE` | `/memories/{memory_id}` | [deleteMemory](#deletememory) |
 | `POST` | `/memory-search` | [searchMemories](#searchmemories) |
 | `GET` | `/memory-extraction-jobs` | [listMemoryJobs](#listmemoryjobs) |
+| `POST` | `/memory-index-jobs` | [rebuildMemoryIndex](#rebuildmemoryindex) |
+| `GET` | `/memory-index-jobs` | [listMemoryIndexJobs](#listmemoryindexjobs) |
+| `POST` | `/memory-index-jobs/{job_id}/cancel` | [cancelMemoryIndexJob](#cancelmemoryindexjob) |
 
 ### `listMemories`
 
@@ -5036,3 +5039,26 @@ D59–D62：自动记忆检索在每次模型调用前更新，用户/当前项�
 `clearContext` 仍校验最近实际 Context 的 ETag 和 expected_context_version。Context 版本在会话内单调分配，避免旧版本碰巧匹配另一次调用。响应 context.kind=projection 表示空的未来投影，source_context_id 指向被清空的实际记录；投影不作为实际模型调用保存。GET Context 只返回 kind=observed，新 epoch 尚未调用模型时仍返回 404。
 
 clear 之后接受的 Turn 使用新 epoch；已经接受的活动或排队 Run 保留原配置。原 Run 之后生成的工具结果与助手消息继续写入原 epoch，不会混进新任务。原始消息、记忆和历史固定集合均保留。参见[上下文控制](../implementation/context-controls.md)。
+
+
+## 索引重建管理
+
+### `rebuildMemoryIndex`
+
+`POST /api/v1/memory-index-jobs`
+
+接受 [IndexRebuild](api-models.md#indexrebuild)，要求 Idempotency-Key；202 返回 JobAccepted 和 Location。index_name 为 memory_keyword 或 memory_semantic，scope 默认 user；workspace 必须提供 workspace_id。语义任务冻结当前 embedding Provider，未配置则 503；关键词任务不调用模型。
+
+### `listMemoryIndexJobs`
+
+`GET /api/v1/memory-index-jobs`
+
+返回 JobPage，支持 index_name/status 过滤，以及 limit/cursor/snapshot_cursor 固定分页。当前进度从 GET /jobs/{id} 的 index_rebuild_progress 诊断读取；完成结果为 IndexRebuildJobResult。服务级 job.status 事件用于通知重新读取，不依赖客户端持续连接。
+
+### `cancelMemoryIndexJob`
+
+`POST /api/v1/memory-index-jobs/{job_id}/cancel`
+
+正文 [IndexRebuildCancel](api-models.md#indexrebuildcancel) 的 expected_version 必须与 Job 的 If-Match 一致，同时要求 Idempotency-Key。200 返回 Job；终态保持真实状态，运行中/排队任务先持久取消再停止 worker。其他类型 Job 返回 404，旧版本 412，缺少版本 428，正文版本不一致 422，需要核对的中断状态为 409。
+
+取消保留已生成缓存，在途 embedding 用量可能未知；被取消任务不通过 resume 复活。失败任务仍使用已有 POST /jobs/{id}/resume，复用同一来源集合及已确认写入。详细边界见[索引重建与恢复](../implementation/index-rebuild.md)。

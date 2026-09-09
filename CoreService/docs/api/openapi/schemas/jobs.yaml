@@ -197,20 +197,53 @@ MemoryExtractionJobResult:
   - source_digest
   additionalProperties: true
 IndexRebuildJobResult:
-  type: object
+  additionalProperties: false
   properties:
     kind:
       const: index_rebuild
+      default: index_rebuild
+      title: Kind
+      type: string
     index_name:
+      enum:
+      - memory_keyword
+      - memory_semantic
+      title: Index Name
       type: string
     items_indexed:
-      type: integer
       minimum: 0
+      title: Items Indexed
+      type: integer
+    items_skipped:
+      default: 0
+      minimum: 0
+      title: Items Skipped
+      type: integer
+    scope:
+      default: user
+      enum:
+      - user
+      - workspace
+      title: Scope
+      type: string
+    workspace_id:
+      anyOf:
+      - type: string
+      - type: 'null'
+      default: null
+      title: Workspace Id
+    usage:
+      $ref: ../openapi.yaml#/components/schemas/Usage
+    diagnostics:
+      items:
+        $ref: ../openapi.yaml#/components/schemas/Diagnostic
+      title: Diagnostics
+      type: array
   required:
-  - kind
   - index_name
   - items_indexed
-  additionalProperties: true
+  title: IndexRebuildJobResult
+  type: object
 ProviderTestJobResult:
   type: object
   properties:
@@ -400,4 +433,65 @@ ChangeSetJobResult:
   - changeset_id
   - kind
   title: ChangeSetJobResult
+  type: object
+
+IndexRebuild:
+  additionalProperties: false
+  allOf:
+  - if:
+      properties:
+        scope:
+          const: workspace
+      required:
+      - scope
+    then:
+      properties:
+        workspace_id:
+          minLength: 1
+          type: string
+      required:
+      - workspace_id
+  - if:
+      properties:
+        scope:
+          const: user
+    then:
+      properties:
+        workspace_id:
+          type: 'null'
+  properties:
+    index_name:
+      enum:
+      - memory_keyword
+      - memory_semantic
+      title: Index Name
+      type: string
+    scope:
+      default: user
+      enum:
+      - user
+      - workspace
+      title: Scope
+      type: string
+    workspace_id:
+      anyOf:
+      - minLength: 1
+        type: string
+      - type: 'null'
+      default: null
+      title: Workspace Id
+  required:
+  - index_name
+  title: IndexRebuild
+  type: object
+IndexRebuildCancel:
+  additionalProperties: false
+  properties:
+    expected_version:
+      minimum: 1
+      title: Expected Version
+      type: integer
+  required:
+  - expected_version
+  title: IndexRebuildCancel
   type: object
