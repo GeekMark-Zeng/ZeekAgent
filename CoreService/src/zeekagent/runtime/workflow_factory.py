@@ -58,6 +58,7 @@ class WorkflowGraphFactory:
                     "The workflow dependency closure is too large.",
                     413,
                 )
+        self.check_expanded_size(document, dependencies, registry)
         return await asyncio.to_thread(
             self._compile,
             document,
@@ -72,6 +73,34 @@ class WorkflowGraphFactory:
             breakpoints or [],
             [],
         )
+
+    def check_expanded_size(
+        self,
+        document: WorkflowDocument,
+        dependencies: WorkflowDependencies,
+        registry: dict[str, tuple[WorkflowVersion, WorkflowDependencies]],
+    ) -> None:
+        costs: dict[str, int] = {}
+
+        def count(current: WorkflowDocument, bindings: WorkflowDependencies) -> int:
+            total = len(current.nodes)
+            for child in bindings.subgraphs.values():
+                if child.id not in costs:
+                    version, child_bindings = registry[child.id]
+                    costs[child.id] = count(version.document, child_bindings)
+                total += costs[child.id]
+                if total > self.max_items:
+                    break
+            if total > self.max_items:
+                raise ServiceError(
+                    ErrorCode.PAYLOAD_TOO_LARGE,
+                    "The expanded workflow exceeds its total node limit.",
+                    413,
+                    details={"limit_nodes": self.max_items},
+                )
+            return total
+
+        count(document, dependencies)
 
     def _compile(
         self,
