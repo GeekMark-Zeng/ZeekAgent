@@ -1,5 +1,7 @@
 # OpenAPI 文档验证记录
 
+2026-09-10 检查点保留批次：rc.38，149 操作/111 路径/299 模型。保护原因标记描述已同步；两份 OpenAPI 通过标准校验，修改模型与分发 JSON 一致，299 个模型 Schema 有效；运行时路径/操作标识全部匹配。
+
 2026-09-10 运行中压缩批次：rc.37，149 操作/111 路径/299 模型；CompressionResult.apply.effective_at 支持 next_model_call。模块化 YAML 与 JSON 等价、299 个模型 Schema 校验通过。
 
 2026-09-10 索引重建批次：rc.36，149 操作/111 路径/299 模型。新增重建、列表、取消及关联模型；设计与运行时操作标识、路径对应。模块化 YAML、分发 JSON 与全部模型 Schema 通过标准校验；真实 Provider/容器和全服务验收仍未完成，详见[实施记录](../../implementation/progress.md)。

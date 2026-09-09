@@ -13,6 +13,7 @@ Checkpoint:
       type: integer
       minimum: 0
     protected_by:
+      description: Retaining resource IDs or reserved retention:<reason> markers.
       type: array
       items:
         $ref: ../openapi.yaml#/components/schemas/Id

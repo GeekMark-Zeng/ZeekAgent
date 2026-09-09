@@ -19,6 +19,7 @@ from zeekagent.domain.runs import TERMINAL_STATUSES, Run
 from zeekagent.domain.serialization import content_digest, new_id, utc_now
 from zeekagent.persistence import conversation_tables as history
 from zeekagent.persistence import run_tables as tables
+from zeekagent.persistence.checkpoint_retention import require_checkpoint
 from zeekagent.persistence.operation_tables import operations, retention_pins
 from zeekagent.persistence.replay_tables import replay_previews
 from zeekagent.persistence.run_repository import (
@@ -149,6 +150,7 @@ class ReplayService:
         )
 
         async def save(transaction: Transaction) -> MutationResult:
+            await require_checkpoint(transaction.connection, public.checkpoint_ref)
             current = run_record(await run_row(transaction.connection, run.id))
             check_identity(current, version=run.version, generation=run.generation)
             current_session = await replay_guard(transaction, current)

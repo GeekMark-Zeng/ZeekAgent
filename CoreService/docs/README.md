@@ -43,6 +43,7 @@ CoreService/docs/
 | [显式 Git 写入](implementation/git-writes.md) | 暂存/副本提交、指定远端、强推审批与未知结果核对 |
 | [检查点续跑与提问](implementation/run-continuations.md) | 同执行线 continue、持久问题、原生中断与已保存答案续跑 |
 | [执行中断后的恢复](implementation/execution-recovery.md) | 遗留尝试/部分消息封存、原生等待恢复、过期隔离与恢复队列 |
+| [检查点保留](implementation/checkpoint-retention.md) | 最近检查点目标、子图/恢复依赖保护、过期预览与清理竞争 |
 | [本机 Shell 与受控进程](implementation/processes.md) | 原生命令审批、前后台运行、输出产物、查询/停止与进程树收束 |
 | [网络抓取与搜索](implementation/web-tools.md) | 目标审批、DNS 连接固定、Tavily/Brave、完整产物与分页读取 |
 | [Linux 容器命令执行](implementation/containers.md) | 可选依赖与镜像安装、非 root 子命令、资源限制、租约和遗留容器核对 |

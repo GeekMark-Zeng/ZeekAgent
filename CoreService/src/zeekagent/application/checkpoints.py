@@ -15,6 +15,7 @@ from zeekagent.domain.runs import CheckpointRef, Run
 from zeekagent.persistence.operation_tables import retention_pins
 from zeekagent.persistence.pagination import Paginator
 from zeekagent.persistence.run_tables import runs
+from zeekagent.persistence.tables import service_meta
 from zeekagent.persistence.transactions import Database, Transaction
 from zeekagent.runtime.workflow_kernel import COMPILER_VERSION
 
@@ -120,6 +121,20 @@ class CheckpointService:
                     )
                 }
                 pins: dict[str, list[str]] = {}
+                reports = {
+                    key.removeprefix("checkpoint-retention:"): value.get("reasons", {})
+                    for key, value in await connection.execute(
+                        select(service_meta.c.key, service_meta.c.value_json).where(
+                            service_meta.c.key.in_(
+                                [
+                                    "checkpoint-retention:" + owner.thread_id
+                                    for owner in owners.values()
+                                ]
+                            )
+                        )
+                    )
+                    if isinstance(value, dict)
+                }
                 for target, identifier in await connection.execute(
                     select(retention_pins.c.target_id, retention_pins.c.owner_id).where(
                         retention_pins.c.target_kind == "checkpoint"
@@ -137,6 +152,9 @@ class CheckpointService:
                     if item is not None:
                         item.protected_by = sorted(
                             set(pins.get(checkpoint_key(item.checkpoint_ref), []))
+                            | set(
+                                reports.get(thread, {}).get(item.checkpoint_ref.checkpoint_id, [])
+                            )
                         )
                         if item.checkpoint_ref == owner.checkpoint_ref and owner.status not in {
                             "succeeded",

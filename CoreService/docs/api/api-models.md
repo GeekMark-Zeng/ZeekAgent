@@ -1096,7 +1096,7 @@ object
 | `recoverable` | boolean | 是 | - |  |
 | `reason` | string / null | 否 | - |  |
 | `superstep` | integer | 是 | - |  minimum=0 |
-| `protected_by` | array<[Id](api-models.md#id)> | 是 | - |  |
+| `protected_by` | array<[Id](api-models.md#id)> | 是 | - | 保护资源 ID，或 `retention:namespace_head` / `retention:subgraph_parent` / `retention:branch_point` 保留原因标记 |
 
 允许额外字段
 

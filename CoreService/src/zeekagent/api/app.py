@@ -54,6 +54,7 @@ from zeekagent.application.artifacts import ArtifactService
 from zeekagent.application.authorizations import AuthorizationService
 from zeekagent.application.change_apply import ChangeApplyService
 from zeekagent.application.changesets import ChangeSetService
+from zeekagent.application.checkpoint_retention import CheckpointRetention
 from zeekagent.application.commands import CommandService
 from zeekagent.application.container_runtime import ContainerRuntime
 from zeekagent.application.credentials import CredentialService
@@ -342,7 +343,16 @@ def create_app(
 
             app.state.approvals.on_resolution = queue_approval
             maintenance = asyncio.create_task(
-                retain_events(app.state.events, settings, app.state.memories)
+                retain_events(
+                    app.state.events,
+                    settings,
+                    app.state.memories,
+                    CheckpointRetention(
+                        connections.business,
+                        connections.saver,
+                        settings.limits.checkpoints_per_thread,
+                    ),
+                )
             )
             if start_executor:
                 app.state.model_discovery = ModelDiscovery(

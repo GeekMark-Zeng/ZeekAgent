@@ -14,7 +14,10 @@ class Checkpoint(StrictModel):
     recoverable: bool
     reason: str | None = None
     superstep: NonnegativeInt
-    protected_by: list[str] = Field(default_factory=list)
+    protected_by: list[str] = Field(
+        default_factory=list,
+        description="Retaining resource IDs or reserved retention:<reason> markers.",
+    )
 
 
 class CheckpointPage(Page[Checkpoint]):

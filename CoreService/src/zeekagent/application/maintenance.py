@@ -4,6 +4,7 @@ import asyncio
 import logging
 from datetime import timedelta
 
+from zeekagent.application.checkpoint_retention import CheckpointRetention
 from zeekagent.application.memories import MemoryService
 from zeekagent.config import AppSettings
 from zeekagent.domain.serialization import utc_now
@@ -13,7 +14,10 @@ logger = logging.getLogger(__name__)
 
 
 async def retain_events(
-    log: EventLog, settings: AppSettings, memories: MemoryService | None = None
+    log: EventLog,
+    settings: AppSettings,
+    memories: MemoryService | None = None,
+    checkpoints: CheckpointRetention | None = None,
 ) -> None:
     while True:
         try:
@@ -25,4 +29,9 @@ async def retain_events(
                 await memories.prune_semantic_projections()
             except Exception:
                 logger.error("Memory index cleanup failed; the next maintenance pass will retry.")
+        if checkpoints is not None:
+            try:
+                await checkpoints.prune()
+            except Exception:
+                logger.error("Checkpoint retention failed; the next maintenance pass will retry.")
         await asyncio.sleep(settings.events.retention_check_seconds)
