@@ -7,7 +7,7 @@ from pydantic import JsonValue
 from sqlalchemy import false, insert, or_, select, text
 
 from zeekagent.application.memory_journal import MemoryJournal, fingerprint, namespace
-from zeekagent.application.semantic_memory import SemanticMemoryIndex
+from zeekagent.application.semantic_memory import SemanticMemoryIndex, index_signature
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.memories import (
     Memory,
@@ -689,3 +689,14 @@ class MemoryService:
                         values,
                     )
             return len(values)
+
+    async def prune_semantic_projections(self) -> int:
+        from zeekagent.application.semantic_cleanup import prune_projections
+
+        if self.semantic is None:
+            return 0
+        provider = await self.semantic.selected()
+        signature = index_signature(provider) if provider is not None else None
+        async with self.lock, self.semantic.lock:
+            await self._recover()
+            return await prune_projections(self.store, signature, self._visible)

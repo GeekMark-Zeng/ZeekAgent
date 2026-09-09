@@ -338,7 +338,9 @@ def create_app(
                 return await run_continuations.queue_approval(transaction, approval)
 
             app.state.approvals.on_resolution = queue_approval
-            maintenance = asyncio.create_task(retain_events(app.state.events, settings))
+            maintenance = asyncio.create_task(
+                retain_events(app.state.events, settings, app.state.memories)
+            )
             if start_executor:
                 app.state.model_discovery = ModelDiscovery(
                     app.state.providers, app.state.jobs, settings, transport=model_transport

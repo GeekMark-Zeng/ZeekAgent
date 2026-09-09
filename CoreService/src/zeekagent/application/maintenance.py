@@ -4,6 +4,7 @@ import asyncio
 import logging
 from datetime import timedelta
 
+from zeekagent.application.memories import MemoryService
 from zeekagent.config import AppSettings
 from zeekagent.domain.serialization import utc_now
 from zeekagent.persistence.event_log import EventLog
@@ -11,10 +12,17 @@ from zeekagent.persistence.event_log import EventLog
 logger = logging.getLogger(__name__)
 
 
-async def retain_events(log: EventLog, settings: AppSettings) -> None:
+async def retain_events(
+    log: EventLog, settings: AppSettings, memories: MemoryService | None = None
+) -> None:
     while True:
         try:
             await log.prune(utc_now() - timedelta(days=settings.limits.event_retention_days))
         except Exception:
             logger.error("Event retention failed; the next maintenance pass will retry.")
+        if memories is not None:
+            try:
+                await memories.prune_semantic_projections()
+            except Exception:
+                logger.error("Memory index cleanup failed; the next maintenance pass will retry.")
         await asyncio.sleep(settings.events.retention_check_seconds)

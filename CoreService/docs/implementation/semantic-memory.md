@@ -16,6 +16,14 @@ embedding 与索引故障在显式搜索中返回错误；自动注入沿用可�
 
 已通过 HTTP 和实际 SQLite Store 验证正文隔离、余弦排序、按需更新、共享 Top-K、一次查询向量复用、检索期间删除、Provider 模型变更后的独立索引、依赖删除保护与故障后显式关键词检索。Provider 响应使用可控传输模拟；尚未将真实远端验收标为完成。
 
-本子项完成 I16d，自动提取、后台重建管理和陈旧投影的物理清理继续实施。逻辑删除立即影响可见结果，陈旧投影不作为可见事实。大量初始记忆的首次按需索引可能耗时，后台重建将提供独立任务入口与进度。
+## 后台投影清理
+
+I16g 在服务维护周期内通过官方 Store 的 alist_namespaces、asearch 和 adelete 分页清理 `zeek_memory_index`。当前事实被删除、修改、过期或替代时，旧投影会物理删除；切换 embedding 配置或移除引用后，旧配置 namespace 的投影也会清理。只操作这一可重建 namespace，权威事实和历史来源不受影响。
+
+维护不发送 embedding 请求，不由 HTTP 只读接口触发。默认每 60 秒检查，复用 `events.retention_check_seconds` 的服务维护间隔；故障写入服务日志并在后续周期重试。读取事实故障时停止本次清理，不把不可读取误判成事实已删除。扫描与事实变更/索引写入互斥，删除分页不会漏过后续 namespace。
+
+原生 SQLite Store 连接显式启用外键级联，使 adelete 同时删除所属向量；已经复现并修复“删除缓存后重建相同键、没有重新 embedding 却复活旧向量”的问题。只配置业务数据库连接的外键不能覆盖 Store 独立连接。
+
+I16d/I16g 已完成，自动提取与知识替代见[自动提取](memory-extraction.md)。大量初始记忆的首次按需索引仍可能耗时，显式后台重建任务与进度管理继续实施，不把物理清理标成全部索引管理完成。
 
 框架依据：[Store 语义搜索](https://docs.langchain.com/oss/python/langgraph/stores#semantic-search)、[BaseStore.aput](https://reference.langchain.com/python/langgraph.store/base/BaseStore/aput)。文档分别通过 docs-langchain 和 reference-langchain MCP 核验；SQLite 具体索引字段行为以当前锁定版本公共 API 的实际测试为准。

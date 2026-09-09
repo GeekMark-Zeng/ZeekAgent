@@ -54,6 +54,12 @@ class SemanticMatch:
     score: float
 
 
+def index_signature(provider: Provider) -> str:
+    profile = provider.definition.embedding_profile
+    assert profile is not None
+    return content_digest({"provider_id": provider.id, "profile": profile.model_dump(mode="json")})
+
+
 class SemanticMemoryIndex:
     def __init__(
         self,
@@ -129,9 +135,7 @@ class SemanticMemoryIndex:
         assert profile is not None
         if not memories:
             return [], Usage()
-        signature = content_digest(
-            {"provider_id": provider.id, "profile": profile.model_dump(mode="json")}
-        )
+        signature = index_signature(provider)
         namespace_prefix = ("zeek_memory_index", signature)
         groups = sorted({(memory.scope, memory.scope_id) for memory in memories})
         async with self.lock, self.capacity:
@@ -146,6 +150,7 @@ class SemanticMemoryIndex:
                         "fields": ["content"],
                     },
                 ) as store:
+                    await store.conn.execute("PRAGMA foreign_keys=ON")
                     await store.setup()
                     for memory in memories:
                         namespace = (*namespace_prefix, memory.scope, memory.scope_id)

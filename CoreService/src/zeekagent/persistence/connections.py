@@ -70,6 +70,7 @@ class Connections:
             self.store = await self._stack.enter_async_context(
                 AsyncSqliteStore.from_conn_string(str(self.database))
             )
+            await self.store.conn.execute("PRAGMA foreign_keys=ON")
             await self.saver.setup()
             await self.store.setup()
             self.business = Database(self.engine)

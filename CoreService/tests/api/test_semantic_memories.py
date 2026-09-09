@@ -14,7 +14,7 @@ from zeekagent.config import AppSettings
 
 
 @pytest.fixture
-async def semantic(tmp_path):
+async def semantic(tmp_path, request):
     calls = []
     gate = {"paused": False, "entered": asyncio.Event(), "release": asyncio.Event()}
     definition = binding("openai_chat").provider.model_dump(mode="json")
@@ -60,7 +60,10 @@ async def semantic(tmp_path):
         )
 
     app = create_app(
-        AppSettings(data_dir=tmp_path),
+        AppSettings(
+            data_dir=tmp_path,
+            events={"retention_check_seconds": getattr(request, "param", {}).get("interval", 60)},
+        ),
         start_executor=False,
         model_transport=httpx2.MockTransport(respond),
     )
