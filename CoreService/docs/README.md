@@ -101,15 +101,17 @@ CoreService/docs/
 | [REST、SSE 与运行契约](architecture/api-runtime-contract.md) | 资源语义、状态转换、并发控制、审批、事件补发与恢复边界 |
 | [存储、配置与工作流契约](architecture/storage-workflow-contract.md) | 数据表、目录、配置覆盖规则、工作流模型与编译约束 |
 
+开发者扩展接口见[扩展注册边界](implementation/extensions.md)。V1 提供声明注册与入口元数据发现，不自动加载第三方 Python。
+
 ### 2.3 API：`api/`
 
 | 文档 | 内容与用途 |
 |---|---|
 | [完整 API 参考](api/api-reference.md) | 146 个操作、109 条路径的请求、响应、参数、错误与调用规则 |
-| [API 数据模型](api/api-models.md) | 295 个模型的字段、联合类型、条件约束与示例 |
+| [API 数据模型](api/api-models.md) | 296 个模型的字段、联合类型、条件约束与示例 |
 | [SSE 事件参考](api/api-events.md) | 事件格式、载荷、关联字段、订阅与断线重连行为 |
 | [OpenAPI 使用说明](api/openapi/README.md) | 模块化规范与单文件规范的使用、维护和校验方式 |
-| [OpenAPI YAML 主入口](api/openapi/openapi.yaml) | OpenAPI 3.1.0 / API 1.0.0-rc.26 的模块化源规范，依赖同目录下的 `paths/` 与 `schemas/` |
+| [OpenAPI YAML 主入口](api/openapi/openapi.yaml) | OpenAPI 3.1.0 / API 1.0.0-rc.32 的模块化源规范，依赖同目录下的 `paths/` 与 `schemas/` |
 | [OpenAPI JSON 单文件](api/openapi/openapi.json) | 与模块化规范等价的分发副本，可单独导入支持 OpenAPI 3.1 的工具 |
 | [规范验证记录](api/openapi/validation-report.md) | 规范、引用、示例及目录迁移检查结果，以及实现阶段仍需验证的事项 |
 
