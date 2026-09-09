@@ -21,6 +21,7 @@ from zeekagent.persistence.operation_tables import retention_pins
 from zeekagent.persistence.transactions import Database, MutationResult, Transaction
 from zeekagent.runtime.context import ContextAssembler
 from zeekagent.runtime.context_order import order_context_messages
+from zeekagent.runtime.mcp_content import McpResultLoader
 
 
 class ContextPinService:
@@ -93,7 +94,9 @@ class ContextPinService:
             )
         records = order_context_messages(records)
         prepared = await ContextAssembler(
-            self.database, image_loader=self.artifacts.image_input
+            self.database,
+            image_loader=self.artifacts.image_input,
+            tool_loader=McpResultLoader(self.artifacts),
         ).project(records, profile)
         eligible = set(prepared.source_ids)
         if not inherited and not set(requested) <= eligible:

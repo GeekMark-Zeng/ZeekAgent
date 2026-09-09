@@ -154,7 +154,11 @@ async def freeze_replay_input(
             )
     original = original.model_copy(update={"content_blocks": blocks})
     assert configuration.model_binding is not None
-    assembler = ContextAssembler(database, image_loader=artifacts.image_input)
+    from zeekagent.runtime.mcp_content import McpResultLoader
+
+    assembler = ContextAssembler(
+        database, image_loader=artifacts.image_input, tool_loader=McpResultLoader(artifacts)
+    )
     projected = await assembler.project(records, configuration.model_binding.profile)
     native = saved.checkpoint["channel_values"].get("messages") or projected.messages
     serialized = messages_to_dict(native)
