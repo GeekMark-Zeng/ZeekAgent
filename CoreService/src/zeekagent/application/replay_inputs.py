@@ -30,6 +30,10 @@ async def freeze_replay_input(
     saved: Any,
     max_bytes: int = 16 * 1024 * 1024,
 ) -> dict[str, Any]:
+    if configuration.workflow is not None:
+        from zeekagent.application.workflow_replay_inputs import freeze_workflow_input
+
+        return await freeze_workflow_input(database, run, configuration, saved, max_bytes)
     timestamp = datetime.fromisoformat(saved.checkpoint["ts"])
     async with database.engine.connect() as connection:
         ordinal = await connection.scalar(

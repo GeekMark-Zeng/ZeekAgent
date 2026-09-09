@@ -303,6 +303,7 @@ class ReplayService:
                 config_digest=digest,
                 graph_version=source.graph_version,
                 origin_run_id=source.id,
+                workflow_version_id=source.workflow_version_id,
             )
             await transaction.connection.execute(
                 insert(tables.config_snapshots).values(

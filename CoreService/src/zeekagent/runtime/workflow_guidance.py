@@ -143,6 +143,17 @@ class WorkflowGuidanceMiddleware(AgentMiddleware[WorkflowGuidanceState, Any]):
                 preserve_generation=True,
             )
         records = await applied_guidance(self.artifacts.database, self.run)
+        if self.configuration.replay_preview_id is not None:
+            from zeekagent.runtime.replay import read_preview
+
+            _, payload = await read_preview(
+                self.artifacts.database, self.configuration.replay_preview_id
+            )
+            historical = [
+                Message.model_validate(item) for item in payload.get("workflow_guidance", [])
+            ]
+            self.observer.checkpoint_message_ids.update(item.id for item in historical)
+            records = historical + records
         binding = self.configuration.model_binding
         assert binding is not None
         context = await ContextAssembler(

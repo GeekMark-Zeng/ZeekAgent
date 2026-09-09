@@ -129,6 +129,16 @@ class WorkflowIteration:
                 )
             graph = kernel.graph
             node_events = WorkflowEvents(kernel, parent)
+            if configuration.replay_preview_id is not None:
+                from zeekagent.runtime.replay import read_preview
+
+                preview, replay_payload = await read_preview(
+                    driver.runs.database, configuration.replay_preview_id
+                )
+                node_events.inherited_records = set(
+                    replay_payload.get("workflow_inherited_records", [])
+                )
+                observer.checkpoint_sources = [preview.checkpoint_ref]
             graph_config: RunnableConfig = {
                 "configurable": {"thread_id": run.thread_id},
                 "recursion_limit": driver.settings.max_document_items,
@@ -159,6 +169,12 @@ class WorkflowIteration:
                     Command(resume=resume["resume_values"])
                     if resume and resume.get("resume_values")
                     else None
+                )
+            elif configuration.replay_preview_id is not None and run.generation == 1:
+                from zeekagent.runtime.workflow_replay import start_workflow_replay
+
+                graph_input, graph_config = await start_workflow_replay(
+                    driver, run, configuration, observer
                 )
             context = WorkflowExecutionContext(
                 driver,

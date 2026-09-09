@@ -20,6 +20,7 @@ class WorkflowEvents:
         self.kernel, self.parent = kernel, parent
         self.active: dict[str, dict[str, Any]] = {}
         self.root_scope: tuple[str, ...] | None = None
+        self.inherited_records: set[str] = set()
 
     def __call__(self, scope: tuple[str, ...]) -> StreamTransformer:
         if self.root_scope is None:
@@ -122,6 +123,8 @@ class WorkflowEvents:
 
     async def reconcile(self, state: StateSnapshot) -> None:
         for identifier, record in state.values.get("workflow_records", {}).items():
+            if identifier in self.inherited_records:
+                continue
             await self.record(
                 {
                     "workflow_version_id": self.kernel.version_id,

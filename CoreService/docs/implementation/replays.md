@@ -27,3 +27,15 @@
 实际验证覆盖根节点顺序/并行重放、嵌套提问、原 Run 不变、文件不回滚及两次摘要校验、HTTP 预览/摘要/幂等、代次引导边界。真实 Provider、容器和其他宿主平台继续在整体交付验收中记录。
 
 框架依据：[官方时间旅行](https://docs.langchain.com/oss/python/langgraph/use-time-travel)、[SQLite Saver.alist](https://reference.langchain.com/python/langgraph.checkpoint.sqlite/aio/AsyncSqliteSaver/alist)。相关接口已通过 LangChain MCP 核对，并由已安装框架的行为测试验证。
+
+## 工作流检查点与重复重放（I14c）
+
+通用检查点目录识别当前工作流编译版本，返回可恢复的根检查点；预览和重放沿用相同接口、会话执行槽、精确版本与文件影响摘要。纯逻辑/审批工作流不要求配置聊天模型。新 Run 保留源工作流版本、原生 thread 及 origin_run_id，原 Run 和原检查点不改写。
+
+重放保留所选检查点之前的状态和结果，后续审批/提问重新生成；不会复制旧答案或把继承的完成记录发布为本次节点执行事件。根目录的粒度为父图 super-step，显式子图的内部调试继续通过工作流调试接口进行。
+
+已核对 LangGraph 的[重放与子图语义](https://docs.langchain.com/oss/python/langgraph/use-time-travel#subgraphs)、[Command](https://reference.langchain.com/python/langgraph/types/Command) 以及锁定依赖的 Saver 实现。当前依赖对已有 fork 再用 Command(update) 时可能复用旧待处理写入，已用重复重放复现。服务使用框架 checkpoint 复制/创建函数与 Saver.aput 保存独立分支，仅更新 Run 所有权和对应通道版本，保持原调度前沿，不复制 pending writes/答案，再由原生图继续执行。该适配不新增节点调度引擎。
+
+预览冻结检查点时间之前已持久化的引导消息版本；后来的引导不进入此次重放。再次重放已经重放过的 Run 时，继续保留其继承的历史引导。模型实际使用的工作流输入与历史引导关联源检查点，便于 Context 读回核对。文件仍保持预览时的当前副本，派发前再次校验，并不声称检查点自带精确文件镜像。
+
+33 项专项及兼容性回归通过，覆盖完成前缀、重新提问、普通对话重复重放、工作流多次重放、引导时间边界、实际上下文来源和既有检查点/调试接口。Ruff 与三平台类型检查通过；全服务最终验收继续由 I25–I27 承接。

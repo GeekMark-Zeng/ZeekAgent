@@ -304,6 +304,7 @@ class Delegation:
                 if binding is not None
             },
         )
+        observer.checkpoint_sources = list(self.parent.observer.checkpoint_sources)
         projection = GraphEventProjection(observer)
         self.projections.append(projection)
         status: InvocationOutcome = "failed"
@@ -458,6 +459,10 @@ class Delegation:
                     ],
                     "zeek_invocation_id": invocation.id,
                 }
+                if configuration.workflow_parent and observer.checkpoint_sources:
+                    identifier = "workflow-input:" + invocation.id
+                    child_input["messages"][0].id = identifier
+                    observer.checkpoint_message_ids.add(identifier)
                 response = await graph.ainvoke(child_input)
                 if response.get("__interrupt__"):
                     raise GraphInterrupt(tuple(response["__interrupt__"]))

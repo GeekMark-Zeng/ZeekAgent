@@ -16,6 +16,7 @@ from zeekagent.persistence.operation_tables import retention_pins
 from zeekagent.persistence.pagination import Paginator
 from zeekagent.persistence.run_tables import runs
 from zeekagent.persistence.transactions import Database, Transaction
+from zeekagent.runtime.workflow_kernel import COMPILER_VERSION
 
 
 def checkpoint_config(reference: CheckpointRef) -> RunnableConfig:
@@ -50,7 +51,10 @@ def checkpoint_metadata(saved: CheckpointTuple, owner: Run) -> Checkpoint | None
     ):
         return None
     digest = values.get("config_digest")
-    compatible = digest == owner.config_digest and owner.graph_version == GRAPH_VERSION
+    compatible = digest == owner.config_digest and owner.graph_version in {
+        GRAPH_VERSION,
+        COMPILER_VERSION,
+    }
     return Checkpoint(
         checkpoint_ref=CheckpointRef(
             thread_id=owner.thread_id,
