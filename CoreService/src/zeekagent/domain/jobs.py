@@ -27,6 +27,7 @@ JobKind = Literal[
     "installation",
     "git",
     "workspace_export",
+    "workspace_import",
 ]
 JobStatus = Literal[
     "queued", "running", "waiting_approval", "succeeded", "failed", "cancelled", "recovery_required"
@@ -80,6 +81,13 @@ class GitJobResult(StrictModel):
 class WorkspaceExportJobResult(StrictModel):
     kind: Literal["workspace_export"] = "workspace_export"
     artifact_id: NonemptyString
+
+
+class WorkspaceImportJobResult(StrictModel):
+    kind: Literal["workspace_import"] = "workspace_import"
+    workspace_id: NonemptyString
+    imported_counts: dict[str, NonnegativeInt]
+    diagnostics: list[Diagnostic] = Field(default_factory=list)
 
 
 class ModelDiscoveryJobResult(StrictModel):
@@ -162,7 +170,8 @@ JobResult = Annotated[
     | WorkflowConversionJobResult
     | InstallationJobResult
     | GitJobResult
-    | WorkspaceExportJobResult,
+    | WorkspaceExportJobResult
+    | WorkspaceImportJobResult,
     Field(discriminator="kind"),
 ]
 

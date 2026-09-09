@@ -451,7 +451,7 @@ curl -N 'http://127.0.0.1:8765/api/v1/events?run_id=run_01'
 
 `POST /api/v1/workspaces/{workspace_id}/imports` — 导入可迁移的工作区数据
 
-导入可迁移的工作区数据。 必须提供 Idempotency-Key。同一幂等键对应不同语义输入时返回 409。
+导入冻结的 zeek.workspace/1 资料包，以新 ID 重建历史；声明默认禁用，目标依赖需重新绑定。配置冲突不覆盖原值，声明支持拒绝或重命名。分步持久化并支持重启复用，历史和 Job 完成共同提交；已完成的声明/记忆步骤可先可见。原 Operation 保存在保留源包中，不迁移可执行 checkpoint、凭据或审批授权。详见[迁移与恢复](../implementation/workspace-transfer.md)。 必须提供 Idempotency-Key。同一幂等键对应不同语义输入时返回 409。
 
 **参数**
 

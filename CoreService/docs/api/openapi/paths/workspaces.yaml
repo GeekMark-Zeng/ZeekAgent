@@ -381,7 +381,14 @@
     - Workspaces
     operationId: importWorkspace
     summary: Import portable workspace data
-    description: Import portable workspace data. Idempotency-Key is required. Same key and different semantic input
+    description: Capture and validate a zeek.workspace/1 archive from an artifact, local directory or ZIP,
+      or explicit Git source. Freeze source bytes, declaration names and destination configuration digest
+      before accepting the job. Declarations are imported disabled and require destination dependency binding.
+      Rebuild sessions and public history under new IDs; do not import executable checkpoints, credentials,
+      grants or pending approvals. Preserve original operation records in the retained source archive.
+      Conflict rename applies to declarations; conflicting configuration values must be resolved explicitly.
+      Completed declaration and memory steps can be visible before the history transaction; restart reuses
+      those steps and publishes history exactly once. Import is recoverable, not a cross-resource rollback. Idempotency-Key is required. Same key and different semantic input
       returns 409.
     responses:
       '202':

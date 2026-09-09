@@ -11,7 +11,8 @@ from zeekagent.domain.exports import ExportDocument
 from zeekagent.domain.installations import SourceReference
 from zeekagent.domain.memories import Memory
 from zeekagent.domain.models import Diagnostic, StrictModel
-from zeekagent.domain.resources import Workspace
+from zeekagent.domain.resources import Turn, Workspace
+from zeekagent.domain.runs import Run
 from zeekagent.domain.skills import SkillDefinition
 from zeekagent.domain.workflows import WorkflowDocument
 
@@ -65,13 +66,25 @@ class PortableWorkflow(StrictModel):
     document: WorkflowDocument
 
 
+class PortableMessageLink(StrictModel):
+    message_id: str
+    context_epoch: int
+    pinned: bool
+
+
+class PortableConversation(ExportDocument):
+    turns: list[Turn] = Field(default_factory=list)
+    runs: list[Run] = Field(default_factory=list)
+    links: list[PortableMessageLink] = Field(default_factory=list)
+
+
 class WorkspaceBundle(StrictModel):
     format: Literal["zeek.workspace/1"] = "zeek.workspace/1"
     captured_at: datetime
     workspace: Workspace
     selection: list[TransferSelection]
     configuration: dict[str, JsonValue] | None = None
-    sessions: list[ExportDocument] = Field(default_factory=list)
+    sessions: list[PortableConversation] = Field(default_factory=list)
     memories: list[Memory] = Field(default_factory=list)
     agents: list[PortableAgent] = Field(default_factory=list)
     skills: list[PortableSkill] = Field(default_factory=list)
@@ -85,3 +98,18 @@ class WorkspaceExportPayload(StrictModel):
     manifest_artifact_id: str
     artifact_id: str
     files: list[PortableFile]
+
+
+class WorkspaceImportPayload(StrictModel):
+    transfer_id: str
+    workspace_id: str
+    root: str
+    device: int
+    inode: int
+    archive_id: str
+    archive_digest: str
+    archive_bytes: int
+    selection: list[TransferSelection]
+    names: dict[str, str]
+    configuration_base_digest: str | None = None
+    configuration: dict[str, JsonValue] | None = None

@@ -7,6 +7,7 @@ from zeekagent.configuration.files import ConfigurationDocument
 from zeekagent.configuration.skill_files import parse_skill
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.workspace_transfer import WorkspaceBundle
+from zeekagent.integrations.import_history_validation import validate_history
 from zeekagent.integrations.package_files import package_path
 from zeekagent.integrations.web_content import response_value
 from zeekagent.persistence.blobs import content_digest
@@ -18,6 +19,12 @@ def read_bundle(files: dict[str, bytes], executable: set[str] | None = None) -> 
         if not document.selection or len(document.selection) != len(set(document.selection)):
             raise ValueError("A workspace bundle requires distinct selections.")
         referenced = {"workspace.json"}
+        named_ids = [item.source_id for item in document.agents]
+        named_ids.extend(item.source_id for item in document.skills)
+        named_ids.extend(item.source_id for item in document.workflows)
+        named_ids.extend(item.session.id for item in document.sessions)
+        if len(named_ids) != len(set(named_ids)):
+            raise ValueError("Portable named identities collide across resource categories.")
         for name in ("configuration", "sessions", "memories", "workflows", "skills", "agents"):
             if getattr(document, name) and name not in document.selection:
                 raise ValueError("The bundle contains an undeclared selection.")
@@ -93,6 +100,7 @@ def read_bundle(files: dict[str, bytes], executable: set[str] | None = None) -> 
             ConfigurationDocument.model_validate(document.configuration)
         if referenced != files.keys():
             raise ValueError("The bundle contains undeclared files.")
+        validate_history(document)
         return document
     except (ValueError, KeyError, IndexError, TypeError, RecursionError, ValidationError) as error:
         raise ServiceError(

@@ -41,6 +41,8 @@ uv run --locked python -m zeekagent --host 127.0.0.1 --port 8765
 
 当前可以调用：
 
+运行时已覆盖设计中的 146 个 HTTP 操作（109 条路径），包括[工作区导入/导出](docs/implementation/workspace-transfer.md)和[显式 Git 写入](docs/implementation/git-writes.md)。完整 V1 仍在按[任务清单](docs/implementation/task-list.md)完成运行分支和交付验收；端点数量一致不代表最终验收通过。
+
 | 地址 | 用途 |
 |---|---|
 | `GET /api/v1/health` | 实际存储连接与服务版本 |

@@ -23,12 +23,16 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.exports import ExportOptions
 from zeekagent.domain.jobs import WorkspaceExportJobResult
 from zeekagent.domain.models import Diagnostic
+from zeekagent.domain.resources import Turn
+from zeekagent.domain.runs import Run
 from zeekagent.domain.serialization import new_id, sha256_hex, utc_now
 from zeekagent.domain.skills import Skill
 from zeekagent.domain.workflows import WorkflowDocument
 from zeekagent.domain.workspace_transfer import (
     PortableAgent,
+    PortableConversation,
     PortableFile,
+    PortableMessageLink,
     PortableSkill,
     PortableWorkflow,
     WorkspaceBundle,
@@ -38,10 +42,11 @@ from zeekagent.domain.workspace_transfer import (
 from zeekagent.integrations.package_files import PackageFiles, archive_files, read_directory
 from zeekagent.persistence.artifact_tables import artifacts
 from zeekagent.persistence.blobs import content_digest
-from zeekagent.persistence.conversation_tables import sessions, workspaces
+from zeekagent.persistence.conversation_tables import session_messages, sessions, turns, workspaces
 from zeekagent.persistence.memory_tables import memory_catalog
 from zeekagent.persistence.operation_tables import retention_pins
 from zeekagent.persistence.resource_tables import resource_catalog
+from zeekagent.persistence.run_tables import runs
 from zeekagent.persistence.transactions import MutationResult, Transaction
 from zeekagent.persistence.workspace_git import CaptureControl
 
@@ -191,7 +196,63 @@ class WorkspaceExportService:
                             "Selected conversations exceed the export limit.",
                             413,
                         )
-                    document.sessions.append(conversation)
+                    portable = PortableConversation.model_validate(
+                        conversation.model_dump(mode="json")
+                    )
+                    turn_rows = (
+                        await transaction.connection.execute(
+                            select(turns)
+                            .where(turns.c.session_id == session_id)
+                            .order_by(turns.c.ordinal)
+                        )
+                    ).mappings()
+                    portable.turns = [
+                        Turn(
+                            **{
+                                name: row[name]
+                                for name in (
+                                    "id",
+                                    "version",
+                                    "created_at",
+                                    "updated_at",
+                                    "session_id",
+                                    "ordinal",
+                                    "status",
+                                    "effective_run_id",
+                                )
+                            },
+                            input=row["input_json"],
+                        )
+                        for row in turn_rows
+                    ]
+                    portable.runs = [
+                        Run.model_validate(value)
+                        for value in await reader_for_runs(transaction, session_id, remaining)
+                    ]
+                    portable.links = [
+                        PortableMessageLink(
+                            message_id=row["message_id"],
+                            context_epoch=row["context_epoch"],
+                            pinned=row["pinned"],
+                        )
+                        for row in (
+                            await transaction.connection.execute(
+                                select(session_messages)
+                                .where(session_messages.c.session_id == session_id)
+                                .order_by(session_messages.c.ordinal)
+                            )
+                        ).mappings()
+                    ]
+                    remaining -= len(portable.model_dump_json().encode("utf-8")) - len(
+                        conversation.model_dump_json().encode("utf-8")
+                    )
+                    if remaining < 0:
+                        raise ServiceError(
+                            ErrorCode.PAYLOAD_TOO_LARGE,
+                            "The portable history exceeds the export limit.",
+                            413,
+                        )
+                    document.sessions.append(portable)
                     attachments.update({artifact.id: artifact for artifact in selected})
                 document.artifacts = list(attachments.values())
                 for artifact in document.artifacts:
@@ -384,3 +445,13 @@ class WorkspaceExportService:
             payload.artifact_id, lease.job.id, None, data, "application/zip", "workspace.zip"
         )
         return WorkspaceExportJobResult(artifact_id=artifact.id)
+
+
+async def reader_for_runs(
+    transaction: Transaction, session_id: str, max_bytes: int
+) -> list[object]:
+    return await BoundedReader(transaction, max_bytes).rows(
+        select(runs.c.snapshot_json)
+        .where(runs.c.session_id == session_id)
+        .order_by(runs.c.created_at)
+    )

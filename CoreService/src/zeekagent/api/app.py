@@ -95,6 +95,7 @@ from zeekagent.application.workflow_versions import WorkflowVersionService
 from zeekagent.application.workflows import WorkflowService
 from zeekagent.application.working_copies import WorkingCopyService
 from zeekagent.application.workspace_export import WorkspaceExportService
+from zeekagent.application.workspace_import import WorkspaceImportService
 from zeekagent.config import AppSettings
 from zeekagent.configuration.model_selection import ModelResolver
 from zeekagent.configuration.runtime import RunConfigurationResolver, apply_startup_limits
@@ -222,6 +223,9 @@ def create_app(
                 app.state.skills,
                 app.state.workflows,
                 settings,
+            )
+            app.state.workspace_imports = WorkspaceImportService(
+                app.state.workspace_exports, app.state.working_copies
             )
             app.state.workflow_versions = WorkflowVersionService(
                 app.state.workflows,
@@ -395,6 +399,11 @@ def create_app(
                         "workspace_export": JobHandler(
                             app.state.workspace_exports.execute,
                             settings.limits.tool_timeout_seconds,
+                        ),
+                        "workspace_import": JobHandler(
+                            app.state.workspace_imports.execute,
+                            settings.installations.install_timeout_seconds,
+                            app.state.workspace_imports.publish,
                         ),
                         "share": JobHandler(
                             app.state.share_publisher.execute, settings.limits.tool_timeout_seconds

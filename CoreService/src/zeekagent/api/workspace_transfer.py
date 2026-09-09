@@ -5,9 +5,25 @@ from fastapi.responses import JSONResponse
 
 from zeekagent.api.dependencies import IDEMPOTENT, IdempotencyKey, mutation_response
 from zeekagent.domain.jobs import JobAccepted
-from zeekagent.domain.workspace_transfer import WorkspaceExport
+from zeekagent.domain.workspace_transfer import WorkspaceExport, WorkspaceImport
 
 router = APIRouter(prefix="/api/v1/workspaces", tags=["Workspaces"])
+
+
+@router.post(
+    "/{workspace_id}/imports",
+    status_code=202,
+    response_model=JobAccepted,
+    operation_id="importWorkspace",
+    openapi_extra=IDEMPOTENT,
+)
+async def import_workspace(
+    workspace_id: str, body: WorkspaceImport, request: Request, key: IdempotencyKey
+) -> JSONResponse:
+    result = await request.app.state.workspace_imports.accept(workspace_id, body, key)
+    if request.app.state.job_dispatcher is not None:
+        request.app.state.job_dispatcher.notify()
+    return mutation_response(result)
 
 
 @router.post(
