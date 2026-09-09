@@ -21,6 +21,16 @@ def test_text_read_keeps_unicode_line_boundaries_and_reports_next_line(tmp_path)
     }
 
 
+def test_scoped_filename_search_inherits_parent_ignores_and_keeps_copy_relative_paths(tmp_path):
+    (tmp_path / "src").mkdir()
+    (tmp_path / ".gitignore").write_text("*.log\n", encoding="utf-8")
+    (tmp_path / "src/.gitignore").write_text("!keep.log\n", encoding="utf-8")
+    for name in ("src/keep.log", "src/drop.log", "outside.log"):
+        (tmp_path / name).write_text("data", encoding="utf-8")
+    result = ReadOnlyFiles(tmp_path).search_files("*.log", 10, CaptureControl(5), start_path="src")
+    assert result == {"paths": ["src/keep.log"], "truncated": False}
+
+
 @pytest.mark.parametrize(
     "path", ["../outside", "/outside", "C:/outside", "a/../../b", ".git/config", "a/.GIT/config"]
 )

@@ -129,17 +129,21 @@ class ReadOnlyFiles:
             "truncated": len(entries) > limit,
         }
 
-    def search_files(self, pattern: str, limit: int, control: CaptureControl) -> dict[str, Any]:
+    def search_files(
+        self, pattern: str, limit: int, control: CaptureControl, *, start_path: str = "."
+    ) -> dict[str, Any]:
+        if not self.target(start_path).is_dir():
+            raise ServiceError(ErrorCode.INVALID_REQUEST, "Search requires a directory.", 422)
         matcher = GitIgnoreSpec.from_lines([pattern])
-        stack: list[tuple[str, list[tuple[str, GitIgnoreSpec]]]] = [(".", [])]
         matches: list[str] = []
         visited = 0
         ignore_bytes = 0
-        while stack:
-            path, inherited = stack.pop()
+
+        def inherited_rules(
+            path: str, inherited: list[tuple[str, GitIgnoreSpec]]
+        ) -> list[tuple[str, GitIgnoreSpec]]:
+            nonlocal ignore_bytes
             prefix = "" if path == "." else path + "/"
-            if len(Path(path).parts) > 64:
-                raise ServiceError(ErrorCode.CAPACITY_EXCEEDED, "Directory depth exceeded.", 413)
             rules = list(inherited)
             ignore = prefix + ".gitignore"
             if (self.root / ignore).exists() or (self.root / ignore).is_symlink():
@@ -150,6 +154,21 @@ class ReadOnlyFiles:
                 rules.append(
                     (prefix, GitIgnoreSpec.from_lines(raw.decode("utf-8-sig").splitlines()))
                 )
+            return rules
+
+        initial: list[tuple[str, GitIgnoreSpec]] = []
+        parts = Path(start_path).parts
+        if parts:
+            for length in range(len(parts)):
+                parent = Path(*parts[:length]).as_posix() if length else "."
+                initial = inherited_rules(parent, initial)
+        stack = [(start_path, initial)]
+        relative_prefix = "" if start_path == "." else start_path + "/"
+        while stack:
+            path, inherited = stack.pop()
+            if len(Path(path).parts) > 64:
+                raise ServiceError(ErrorCode.CAPACITY_EXCEEDED, "Directory depth exceeded.", 413)
+            rules = inherited_rules(path, inherited)
             children = []
             for name, kind in self.entries(path, control):
                 visited += 1
@@ -169,7 +188,7 @@ class ReadOnlyFiles:
                     continue
                 if kind == "directory":
                     children.append((name, rules))
-                elif matcher.match_file(name):
+                elif matcher.match_file(name[len(relative_prefix) :]):
                     matches.append(name)
                     if len(matches) > limit:
                         return {"paths": matches[:limit], "truncated": True}

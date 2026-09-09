@@ -68,6 +68,7 @@ from zeekagent.persistence.workspace_git import CaptureControl
 from zeekagent.runtime.agent_policy import AgentPolicy
 from zeekagent.runtime.artifact_tools import read_artifact
 from zeekagent.runtime.event_projection import GraphEventProjection
+from zeekagent.runtime.external_reads import READ_NAMES, ExternalReads
 from zeekagent.runtime.human_tools import AskUserInput, ask_user, review_operation
 from zeekagent.runtime.instruction_context import InstructionContext
 from zeekagent.runtime.mcp_tools import McpTools
@@ -107,6 +108,10 @@ class SearchFilesInput(StrictModel):
         if value.startswith(("!", "#")) or any(char in value for char in "\r\n\x00"):
             raise ValueError("Use one positive gitwildmatch pattern.")
         return value
+
+
+class ScopedSearchFilesInput(SearchFilesInput):
+    path: PathArgument = "."
 
 
 class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
@@ -152,6 +157,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
         self.shell = ShellTools(processes, settings, run, configuration, observer.invocation_id)
         self.processes = processes
         self.agent_policy = AgentPolicy(self.journal.database, settings, configuration)
+        self.external_reads = ExternalReads(self)
         self.skill_context = (
             SkillContext(
                 SkillService(self.journal.database, settings, settings.user_home),
@@ -270,6 +276,29 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             return
         copy = await self.copy()
         if copy is None:
+            if self.configuration.file_tool_version >= 28:
+                for name, read_schema in (
+                    ("read_file", EncodedReadFileInput),
+                    ("list_directory", ListDirectoryInput),
+                    ("search_files", ScopedSearchFilesInput),
+                    ("search_content", ContentSearchInput),
+                ):
+                    if all(
+                        limit.allowed_tools is None or name in limit.allowed_tools
+                        for limit in self.frozen.limits("frozen")
+                    ):
+                        self.tools.append(
+                            StructuredTool.from_function(
+                                coroutine=self.executor(name),
+                                name=name,
+                                description="Read an absolute local path within granted scope."
+                                " Outside access can require review. "
+                                "Search patterns use path as root. "
+                                "read_file also accepts declared skill:// resources.",
+                                args_schema=read_schema,
+                            )
+                        )
+                return
             if (
                 self.skill_context is not None
                 and self.configuration.skills
@@ -329,7 +358,9 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             (
                 "search_files",
                 "Find copy files by gitwildmatch pattern, respecting nested gitignore.",
-                SearchFilesInput,
+                ScopedSearchFilesInput
+                if self.configuration.file_tool_version >= 28
+                else SearchFilesInput,
             ),
         ]
         if self.configuration.file_tool_version >= 3:
@@ -438,6 +469,10 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
 
         GitTools(self).register(copy)
         for name, description, schema in definitions:
+            if self.configuration.file_tool_version >= 28 and name in READ_NAMES:
+                description += (
+                    " Paths can be relative to the copy or explicit absolute local paths."
+                )
             if all(
                 limit.allowed_tools is None or name in limit.allowed_tools
                 for limit in self.frozen.limits("frozen")
@@ -487,6 +522,13 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                 and str(arguments.get("path", "")).startswith("skill://")
             ):
                 return canonical_json(await self.skill_context.read(arguments))
+            if self.external_reads.handles(name, arguments):
+                encoded = canonical_json(await self.external_reads.execute(name, arguments))
+                if len(encoded.encode("utf-8")) > 128 * 1024:
+                    raise ServiceError(
+                        ErrorCode.CAPACITY_EXCEEDED, "Tool output exceeded its limit.", 413
+                    )
+                return encoded
             if name in self.external:
                 active = self.active_call.get()
                 assert active is not None
@@ -658,6 +700,9 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                     403,
                 )
             await self.check_generation()
+            return
+        if self.external_reads.handles(name, arguments):
+            await self.external_reads.policy(name, arguments, agent_limit)
             return
         copy = await self.copy()
         if (
@@ -871,7 +916,13 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             if (
                 tool is not None
                 and self.configuration.file_tool_version >= 19
-                and (name in WRITE_TOOLS or name == "run_shell" or name in self.mcp_bindings)
+                and (
+                    name in WRITE_TOOLS
+                    or name == "run_shell"
+                    or name in self.mcp_bindings
+                    or self.configuration.file_tool_version >= 28
+                    and name in READ_NAMES
+                )
             ):
                 request, call.logical_key, review = await prepare_reviewed_call(
                     self.journal.database,
