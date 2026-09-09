@@ -39,6 +39,8 @@ CoreService/docs/
 |---|---|
 | [实现任务清单](implementation/task-list.md) | 重要改动、依赖顺序、验收标准、任务状态与需求追踪分配 |
 | [剩余 V1 连续实施计划](implementation/delivery-plan.md) | 完整范围、依赖顺序与最终交付判定 |
+| [工作区资料迁移](implementation/workspace-transfer.md) | 六类资料的冻结导出、可移植 ZIP 与完整性验证 |
+| [显式 Git 写入](implementation/git-writes.md) | 暂存/副本提交、指定远端、强推审批与未知结果核对 |
 | [检查点续跑与提问](implementation/run-continuations.md) | 同执行线 continue、持久问题、原生中断与已保存答案续跑 |
 | [执行中断后的恢复](implementation/execution-recovery.md) | 遗留尝试/部分消息封存、原生等待恢复、过期隔离与恢复队列 |
 | [本机 Shell 与受控进程](implementation/processes.md) | 原生命令审批、前后台运行、输出产物、查询/停止与进程树收束 |

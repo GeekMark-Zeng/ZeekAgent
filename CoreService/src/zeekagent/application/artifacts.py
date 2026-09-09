@@ -157,7 +157,7 @@ class ArtifactService:
         self,
         identifier: str,
         job_id: str,
-        session_id: str,
+        session_id: str | None,
         data: bytes,
         media_type: str,
         filename: str,
@@ -177,6 +177,8 @@ class ArtifactService:
 
         async def publish(transaction: Transaction) -> MutationResult:
             for table, owner_id in ((jobs, job_id), (sessions, session_id)):
+                if owner_id is None:
+                    continue
                 if (
                     await transaction.connection.scalar(
                         select(table.c.id).where(table.c.id == owner_id)

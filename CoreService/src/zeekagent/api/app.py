@@ -46,6 +46,7 @@ from zeekagent.api.workflow_conversion import router as workflow_conversion_rout
 from zeekagent.api.workflow_debug import router as workflow_debug_router
 from zeekagent.api.workflows import router as workflows_router
 from zeekagent.api.working_copies import router as working_copies_router
+from zeekagent.api.workspace_transfer import router as workspace_transfer_router
 from zeekagent.application.agents import AgentService
 from zeekagent.application.approvals import ApprovalService
 from zeekagent.application.artifacts import ArtifactService
@@ -93,6 +94,7 @@ from zeekagent.application.workflow_state_edits import WorkflowStateEdits
 from zeekagent.application.workflow_versions import WorkflowVersionService
 from zeekagent.application.workflows import WorkflowService
 from zeekagent.application.working_copies import WorkingCopyService
+from zeekagent.application.workspace_export import WorkspaceExportService
 from zeekagent.config import AppSettings
 from zeekagent.configuration.model_selection import ModelResolver
 from zeekagent.configuration.runtime import RunConfigurationResolver, apply_startup_limits
@@ -212,6 +214,15 @@ def create_app(
                 settings.max_document_items,
             )
             await app.state.workflows.recover()
+            app.state.workspace_exports = WorkspaceExportService(
+                app.state.jobs,
+                app.state.artifacts,
+                app.state.memories,
+                app.state.agents,
+                app.state.skills,
+                app.state.workflows,
+                settings,
+            )
             app.state.workflow_versions = WorkflowVersionService(
                 app.state.workflows,
                 app.state.agents.catalog,
@@ -381,6 +392,10 @@ def create_app(
                         "export": JobHandler(
                             app.state.exports.execute, settings.limits.tool_timeout_seconds
                         ),
+                        "workspace_export": JobHandler(
+                            app.state.workspace_exports.execute,
+                            settings.limits.tool_timeout_seconds,
+                        ),
                         "share": JobHandler(
                             app.state.share_publisher.execute, settings.limits.tool_timeout_seconds
                         ),
@@ -486,6 +501,7 @@ def create_app(
     app.include_router(operations_router)
     app.include_router(approvals_router)
     app.include_router(exports_router)
+    app.include_router(workspace_transfer_router)
     app.include_router(contexts_router)
     app.include_router(workflow_conversion_router)
     app.include_router(workflows_router)

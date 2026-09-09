@@ -18,6 +18,7 @@ from zeekagent.domain.jobs import (
     JobResult,
     JobResume,
     JobStatus,
+    WorkspaceExportJobResult,
 )
 from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.serialization import new_id, utc_now
@@ -318,7 +319,7 @@ class JobService:
                 diagnostics=diagnostics or [],
             )
             completed = Job.model_validate(value)
-            if isinstance(result, ExportJobResult):
+            if isinstance(result, (ExportJobResult, WorkspaceExportJobResult)):
                 completed.artifact_ids = [result.artifact_id]
             if (
                 publish is not None
