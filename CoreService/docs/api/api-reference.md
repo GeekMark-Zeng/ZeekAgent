@@ -2340,20 +2340,19 @@ session_id 和 run_id 至多提供一个；均不提供时订阅全部本机服�
 
 `POST /api/v1/workspaces/{workspace_id}/git-operations` — 执行显式 Git 写操作
 
-经受控服务入口操作明确指定的仓库和分支。提交和推送必须由用户显式触发；强制推送等高危变更逐次审批。pull 同时涉及网络访问和文件系统修改。 If-Match 必须匹配本操作目标资源的版本，正文 expected_version 须与之一致；审批的 request_version 独立检查，不受此一致性要求约束。版本针对本操作指定的资源，不自动使用父会话版本。 必须提供 Idempotency-Key。同一幂等键对应不同语义输入时返回 409。
+明确指定工作区 ID 或其工作副本 ID、分支和 expected_head。后者为完整 Git 对象 ID，首次提交可用 unborn；本操作不使用 If-Match。原目录提交只使用冻结的暂存内容；分离 HEAD 的工作副本提交使用合格文件的当前改动，branch 必须为 HEAD。push/pull 必须指定单一 URL 的已配置 remote 和远端分支。pull 要求干净目录且只快进到捕获的远端提交；main/master 强推逐次审批并绑定 force-with-lease。未知结果先核对 Operation，再显式恢复同一 Job。必须提供 Idempotency-Key，同键不同语义返回 409。详见[Git 写入](../implementation/git-writes.md)。
 
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
 | `workspace_id` | 路径 | 是 | [Id](api-models.md#id) | 工作区 ID；ID 为不透明标识，不用于推导路径。 |
-| `If-Match` | 请求头 | 是 | 字符串 | 资源的强 ETag，例如 "3"；具体版本目标见本操作说明。 |
 | `Idempotency-Key` | 请求头 | 是 | 字符串 | 标识一次逻辑动作的稳定键；语义输入不变时，重试须复用此键。 |
 
 **请求正文**：`application/json` → [GitOperationCreate](api-models.md#gitoperationcreate)
 
 ```json
-{"action":"commit","target":"example","branch":"example","expected_head":"example","force":false,"message":"example","remote":"example"}
+{"action":"commit","target":"workspace_01","branch":"main","expected_head":"unborn","message":"Initial commit"}
 ```
 
 **响应**

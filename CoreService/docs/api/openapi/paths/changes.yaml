@@ -488,12 +488,14 @@
     - Changes
     operationId: createGitOperation
     summary: Execute an explicit Git write operation
-    description: Targets an explicit repository and branch through the controlled service gateway. Commit
-      and push require this explicit user action. Force push and other high-risk changes enter per-action
-      approval. pull is both network and filesystem mutation. If-Match must match the resource version;
-      expected_version in the body must agree unless this is an approval request_version check, which
-      is independent. The version target is the resource named by this operation, not automatically the
-      parent session. Idempotency-Key is required. Same key and different semantic input returns 409.
+    description: Execute explicit Git writes against a registered workspace or its managed copy.
+      expected_head binds the exact commit object or unborn branch; If-Match is not used.
+      Workspace commits use the frozen staged index; detached copy commits use eligible copy changes
+      and branch HEAD. Push and pull require one configured remote URL and a named destination branch.
+      Pull is clean-tree fast-forward only against the captured remote commit. Force pushing main or
+      master requires a fresh durable approval and an exact remote force-with-lease.
+      Uncertain effects require operation reconciliation before explicit job resume.
+      Idempotency-Key is required; the same key with different semantic input returns 409.
     responses:
       '202':
         description: Accepted for background processing.
@@ -545,7 +547,6 @@
       schema:
         $ref: ../openapi.yaml#/components/schemas/Id
       example: workspace_01
-    - $ref: ../openapi.yaml#/components/parameters/IfMatch
     - $ref: ../openapi.yaml#/components/parameters/IdempotencyKey
     requestBody:
       required: true
@@ -555,12 +556,11 @@
             $ref: ../openapi.yaml#/components/schemas/GitOperationCreate
           example:
             action: commit
-            target: example
-            branch: example
-            expected_head: example
+            target: workspace_01
+            branch: main
+            expected_head: unborn
             force: false
             message: example
-            remote: example
 /api/v1/changesets/{changeset_id}/abandon:
   post:
     tags:

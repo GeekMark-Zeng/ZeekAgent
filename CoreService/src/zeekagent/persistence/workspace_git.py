@@ -42,6 +42,7 @@ def git(
     required: bool = True,
     max_bytes: int = 32 * 1024 * 1024,
     input_data: bytes | None = None,
+    extra_environment: dict[str, str] | None = None,
 ) -> bytes:
     executable = shutil.which("git")
     if executable is None:
@@ -50,6 +51,7 @@ def git(
         key: value for key, value in os.environ.items() if not key.upper().startswith("GIT_")
     }
     environment.update(GIT_TERMINAL_PROMPT="0", GIT_CONFIG_NOSYSTEM="1")
+    environment.update(extra_environment or {})
     # Output goes to temporary files so process pipes cannot deadlock or allocate unbounded RAM.
     with (
         tempfile.TemporaryFile() as output,

@@ -25,6 +25,7 @@ JobKind = Literal[
     "mcp_connection",
     "workflow_conversion",
     "installation",
+    "git",
 ]
 JobStatus = Literal[
     "queued", "running", "waiting_approval", "succeeded", "failed", "cancelled", "recovery_required"
@@ -65,6 +66,14 @@ class InstallationJobResult(StrictModel):
     resource_kind: Literal["skill", "plugin"]
     installed_resource_id: NonemptyString
     environment_id: NonemptyString | None = None
+
+
+class GitJobResult(StrictModel):
+    kind: Literal["git"] = "git"
+    operation_id: NonemptyString
+    head: NonemptyString
+    branch: NonemptyString
+    diagnostics: list[Diagnostic] = Field(default_factory=list)
 
 
 class ModelDiscoveryJobResult(StrictModel):
@@ -145,7 +154,8 @@ JobResult = Annotated[
     | MemoryExtractionJobResult
     | McpConnectionJobResult
     | WorkflowConversionJobResult
-    | InstallationJobResult,
+    | InstallationJobResult
+    | GitJobResult,
     Field(discriminator="kind"),
 ]
 

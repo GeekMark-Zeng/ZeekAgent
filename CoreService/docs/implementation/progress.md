@@ -4,6 +4,14 @@
 
 本文件按重要改动记录实现范围、验证、限制和提交标题。提交短哈希在后续记录中补充；本条记录与对应改动同次提交，可用标题在仓库 Git 历史中定位。
 
+## 2026-09-09 · I10g 显式 Git 写入后台任务
+
+- I20b 提交 `9456089`。接通 commit/push/pull Job，冻结仓库身份、HEAD、暂存内容和远端对象；工作副本提交保留排除内容，原目录只提交暂存内容。主分支强推使用逐次审批和精确 lease，pull 只允许干净目录快进。
+- 引入工作区/工作副本预留、原生 Git 管理目录锁、Operation 台账与核对后恢复。先复现并修复副本提交后 index 未刷新、空仓库生成空提交；准备 index 登记保留产物，未知推送核对成功后不再次发送。
+- 9 项真实 Git 生命周期测试通过；25 项 changeset/副本/Job 审批回归通过，新增核对成功恢复测试修正必填说明字段后单独通过。Ruff、Windows/Linux/macOS mypy（415 源文件）通过；按相关集合验证，未运行全量套件。
+- OpenAPI rc.29 修正 Git 接口误用业务 If-Match 的旧描述，以 expected_head 作 Git 并发前置条件。规范仍为 146 操作/109 路径/296 模型；Agent Git 写工具及工作区迁移继续实施。
+- 提交标题：`feat(core): execute explicit Git jobs with durable review and recovery`。
+
 ## 2026-09-09 · I20b 安装、Plugin 管理与运行接入
 
 - I20a 提交 `5428789`。接入八项 REST 操作及 installation Job，原包归档登记为保留产物，计划绑定源/作用域/目标/依赖。显式 execute 确认 digest 后才准备文件和独立环境，组件与 Job 完成共同提交。

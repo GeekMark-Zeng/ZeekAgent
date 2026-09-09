@@ -25,6 +25,7 @@ from zeekagent.api.events import router as events_router
 from zeekagent.api.execution import router as execution_router
 from zeekagent.api.exports import router as exports_router
 from zeekagent.api.forks import router as forks_router
+from zeekagent.api.git_operations import router as git_operations_router
 from zeekagent.api.installations import router as installations_router
 from zeekagent.api.jobs import router as jobs_router
 from zeekagent.api.mcp_connections import router as mcp_connections_router
@@ -58,6 +59,7 @@ from zeekagent.application.embedding_tests import EmbeddingTests
 from zeekagent.application.exports import ExportService
 from zeekagent.application.fork_previews import ForkPreviewService
 from zeekagent.application.forks import ForkService
+from zeekagent.application.git_operations import GitOperationService
 from zeekagent.application.grants import GrantService
 from zeekagent.application.installation_plans import InstallationPlanService
 from zeekagent.application.installations import InstallationWorker
@@ -285,6 +287,13 @@ def create_app(
             run_continuations = RunContinuationService(app.state.runs, connections.saver)
             job_approvals = JobApprovalService(app.state.jobs, app.state.approvals)
             app.state.job_approvals = job_approvals
+            app.state.git_operations = GitOperationService(
+                app.state.jobs,
+                app.state.working_copies,
+                app.state.operations,
+                job_approvals,
+                settings,
+            )
             app.state.mcp_connections = McpConnectionService(
                 app.state.mcp_servers,
                 app.state.jobs,
@@ -363,6 +372,11 @@ def create_app(
                             settings.installations.install_timeout_seconds
                             + settings.installations.source_timeout_seconds,
                             app.state.installations.publish,
+                        ),
+                        "git": JobHandler(
+                            app.state.git_operations.execute,
+                            settings.working_copies.prepare_timeout_seconds
+                            + settings.limits.tool_timeout_seconds * 3,
                         ),
                         "export": JobHandler(
                             app.state.exports.execute, settings.limits.tool_timeout_seconds
@@ -459,6 +473,7 @@ def create_app(
     app.include_router(conversations_router)
     app.include_router(commands_router)
     app.include_router(forks_router)
+    app.include_router(git_operations_router)
     app.include_router(credentials_router)
     app.include_router(events_router)
     app.include_router(runs_router)

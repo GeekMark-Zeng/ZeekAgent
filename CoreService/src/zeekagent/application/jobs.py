@@ -56,8 +56,11 @@ async def job_event(transaction: Transaction, job: Job) -> None:
     from zeekagent.persistence.installation_jobs import sync_installation_job
 
     await sync_installation_job(transaction, job)
+    from zeekagent.persistence.git_jobs import sync_git_job
+
+    git_session_id = await sync_git_job(transaction, job)
     session_id = await sync_copy_job(transaction, job)
-    session_id = await sync_change_job(transaction, job) or session_id
+    session_id = await sync_change_job(transaction, job) or session_id or git_session_id
     if session_id is None and job.run_id is not None:
         session_id = await transaction.connection.scalar(
             select(runs.c.session_id).where(runs.c.id == job.run_id)

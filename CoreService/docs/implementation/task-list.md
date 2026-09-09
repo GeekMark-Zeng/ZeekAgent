@@ -68,6 +68,7 @@
   - [x] I09e 文件工具前后受控快照、Operation/Artifact 保留依赖、目标内容下载及运行产物关联；工具生成的忽略路径保留在后续提案采集中。任意消息的文件锚点和分叉仍未交付，见[写入与核对](file-mutations.md)。
   - I09 整项暂不勾选：任意消息锚点和分叉调用方、后台写进程协同及跨平台文件保真继续由 I10/I11/I14/I27 联合验收；不把 HTTP 子系统交付当作 Agent 文件执行链已经完成。
 - [ ] I10 实现文件/搜索/Git 工具、受控网络抓取、Tavily/Brave；验证真实路径、gitignore、重定向与目标授权。
+  - [x] I10g 显式 Git Job API：冻结暂存/副本内容、HEAD 前置条件、指定远端、干净目录快进、主分支强推逐次审批、工作区预留、Operation 核对与成功收据恢复。真实 Git 集成验证通过；Agent Git 写工具与外部账号/跨平台验收仍继续，见[Git 写入](git-writes.md)。
   - [x] I10a 原生 create_agent 接入 read_file/list_directory/search_files、就绪工作副本只读边界、pathspec 嵌套 gitignore、有界 UTF-8 读取与输出、文件身份/链接/Windows 别名检查、取消等待线程退出；持久 tool Attempt/结果/SSE、下一轮完整工具组和实际上下文来源。普通文件写入和快照已在 I10b/I09e 交付，ripgrep/Git/网络工具及容器模式继续实施。
   - [x] I10b 原生 write_file/edit_file/delete_file 普通文件执行、摘要前置条件、Plan .plan 范围与服务硬上限、父目录创建、稳定副作用身份、写前写后快照、未知结果/取消窗口收束；版本冻结避免旧 Run 自动获得写能力。二进制编码读写已在 I10d 交付，目录删除及其他工具继续实施。
   - [x] I10c 原生 search_content：已筛选文件上的 ripgrep JSON 搜索、正则/大小写选项、有界行预览、结果读回校验、超时/取消清理、明确的固定文本回退及旧 Run 能力冻结，见[内容搜索](content-search.md)。
