@@ -5,6 +5,7 @@ from sqlalchemy import select
 
 from zeekagent.application.artifacts import ArtifactService
 from zeekagent.application.export_capture import BoundedReader
+from zeekagent.application.large_compression_capture import capture_large, history_metadata
 from zeekagent.domain.context_compression import ContextSettings
 from zeekagent.domain.contexts import Context
 from zeekagent.domain.errors import ErrorCode, ServiceError
@@ -58,11 +59,24 @@ async def capture(
             ErrorCode.VERSION_CONFLICT, "The context changed after the selected observation.", 412
         )
     nested = nested_invocation_ids()
-    values = await BoundedReader(transaction, 16 * 1024 * 1024).rows(
-        message_view(session_id).where(
-            session_messages.c.context_epoch == row["context_epoch"],
+    try:
+        values = await BoundedReader(transaction, 16 * 1024 * 1024).rows(
+            message_view(session_id).where(
+                session_messages.c.context_epoch == row["context_epoch"],
+            )
         )
-    )
+    except ServiceError as error:
+        if error.code != ErrorCode.PAYLOAD_TOO_LARGE or configuration.file_tool_version < 30:
+            raise
+        return await capture_large(
+            transaction,
+            artifacts,
+            session_id,
+            context,
+            row["context_epoch"],
+            row["pin_version"],
+            configuration,
+        )
     child_ids = set(await transaction.connection.scalars(nested))
     records = order_context_messages(
         [
@@ -172,9 +186,13 @@ async def verify_capture(transaction: Transaction, frozen: CompressionCapture) -
             "The context or pinned sources changed after preview capture.",
             412,
         )
-    values = await BoundedReader(transaction, 16 * 1024 * 1024).rows(
-        message_view(frozen.session_id).where(
-            session_messages.c.context_epoch == frozen.context_epoch
+    values = (
+        await history_metadata(transaction, frozen.session_id, frozen.context_epoch)
+        if frozen.source_groups
+        else await BoundedReader(transaction, 16 * 1024 * 1024).rows(
+            message_view(frozen.session_id).where(
+                session_messages.c.context_epoch == frozen.context_epoch
+            )
         )
     )
     if content_digest(values) != frozen.history_digest:

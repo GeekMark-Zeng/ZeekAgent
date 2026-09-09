@@ -58,6 +58,9 @@ class CompressionCapture(StrictModel):
     sources: list[ContextSource]
     retained_ids: list[str]
     selected_text: str
+    source_groups: list[list[ContextSource]] = Field(
+        default_factory=list, exclude_if=lambda value: not value
+    )
     tokens_before: int
     retained_tokens: int
     configuration: RunConfiguration

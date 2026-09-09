@@ -111,7 +111,7 @@ class ManualCompressionService:
                 frozen = await capture(
                     transaction, self.artifacts, session_id, version, configuration
                 )
-            summary, usage = await generate_summary(self.model, frozen)
+            summary, usage = await generate_summary(self.model, frozen, self.database)
             now, identifier = utc_now(), new_id("compression")
             data = canonical_json(
                 {

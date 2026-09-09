@@ -260,6 +260,7 @@ class RunConfiguration(StrictModel):
         27,
         28,
         29,
+        30,
     ] = 1
     workflow: WorkflowRunBinding | None = Field(
         default=None, exclude_if=lambda value: value is None
