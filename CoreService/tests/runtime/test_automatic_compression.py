@@ -53,6 +53,7 @@ async def test_automatic_summary_is_an_actual_call_and_preserves_full_history(ex
     await asyncio.wait_for(driver.execute(await runs.claim("second")), 20)
     assert (await runs.get(second.id)).status == "succeeded"
     assert len(requests) == 3
+
     assert (await messages(runs, session))[:2] == history
     final = await ContextService(runs.database).get(session_id=session)
     diagnostic = next(item for item in final.diagnostics if item.code == "context_compressed")
@@ -110,3 +111,14 @@ async def test_automatic_summary_is_an_actual_call_and_preserves_full_history(ex
     assert [item.id for item in expanded] == [item["id"] for item in history]
     assert "Original requirement " * 400 in expanded[0].text
     assert len(requests) == 3
+
+    configuration["settings"]["context"]["trigger_fraction"] = 0.99
+    path.write_text(json.dumps(configuration), encoding="utf-8")
+    third = await accept(runs, session, "third")
+    await asyncio.wait_for(driver.execute(await runs.claim("third")), 20)
+    assert (await runs.get(third.id)).status == "succeeded"
+    assert len(requests) == 4
+    assert "Original requirement retained" in json.dumps(requests[-1]["messages"])
+    assert "Original requirement " * 400 not in json.dumps(requests[-1]["messages"])
+    reused_context = await ContextService(runs.database).get(session_id=session)
+    assert any(item.code == "context_summary_reused" for item in reused_context.diagnostics)

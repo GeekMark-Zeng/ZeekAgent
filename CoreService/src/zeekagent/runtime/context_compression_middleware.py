@@ -5,12 +5,19 @@ from typing import Any
 
 from langchain.agents.middleware import AgentMiddleware, AgentState, ModelRequest, ModelResponse
 from langchain.agents.middleware.types import ExtendedModelResponse
-from langchain_core.messages import AIMessage, AnyMessage, HumanMessage, ToolMessage
+from langchain_core.messages import (
+    AIMessage,
+    AnyMessage,
+    HumanMessage,
+    ToolMessage,
+    message_to_dict,
+)
 from langchain_core.messages.utils import count_tokens_approximately
 from sqlalchemy import select
 
 from zeekagent.application.artifacts import ArtifactService
 from zeekagent.application.context_artifacts import publish_context_artifact
+from zeekagent.application.context_summaries import register_summary
 from zeekagent.domain.context_compression import ContextSettings
 from zeekagent.domain.contexts import ContextSource
 from zeekagent.domain.models import Diagnostic
@@ -264,6 +271,7 @@ class ContextCompressionMiddleware(AgentMiddleware[AgentState[Any], Any]):
             content_digest(
                 {
                     "input": [item.model_dump(mode="json") for item in selected],
+                    "format": "zeek.context-summary/2",
                     "summary": summary.document.model_dump(mode="json"),
                 }
             ),
@@ -271,9 +279,18 @@ class ContextCompressionMiddleware(AgentMiddleware[AgentState[Any], Any]):
                 {
                     "document": summary.document.model_dump(mode="json"),
                     "sources": [item.model_dump(mode="json") for item in references],
+                    "message": message_to_dict(summary.message.model_copy(update={"id": None})),
                 }
             ).encode("utf-8"),
             "summary",
+        )
+        await register_summary(
+            self.artifacts.database,
+            artifact,
+            self.run,
+            self.observer.invocation_id,
+            self.configuration.context_epoch,
+            references,
         )
         projected[0] = summary.message.model_copy(
             update={

@@ -210,6 +210,7 @@ class RunConfiguration(StrictModel):
     context: dict[str, JsonValue] = Field(default_factory=dict)
     summary_binding: ModelBinding | None = None
     summary_fallback_bindings: list[ModelBinding] = Field(default_factory=list)
+    manual_summary_ids: list[str] = Field(default_factory=list, exclude_if=lambda value: not value)
     extraction_binding: ModelBinding | None = None
     extraction_fallback_bindings: list[ModelBinding] = Field(default_factory=list)
     replay_preview_id: str | None = None

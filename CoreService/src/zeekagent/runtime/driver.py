@@ -313,6 +313,7 @@ class RunDriver:
                             ArtifactService(self.runs.database, self.settings)
                         ),
                         max_projection_bytes=self.settings.max_request_bytes,
+                        artifacts=ArtifactService(self.runs.database, self.settings),
                     )
                     middleware = [
                         *fallback_middleware,

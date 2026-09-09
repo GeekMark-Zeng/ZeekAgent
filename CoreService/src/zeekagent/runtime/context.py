@@ -5,8 +5,10 @@ from dataclasses import dataclass, field
 from typing import Any, Literal
 
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
-from sqlalchemy import or_, select
+from pydantic import JsonValue
+from sqlalchemy import func, or_, select
 
+from zeekagent.application.artifacts import ArtifactService
 from zeekagent.domain.contexts import ContextSource
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.models import Diagnostic
@@ -22,6 +24,7 @@ from zeekagent.persistence.history_queries import message_view
 from zeekagent.persistence.run_repository import run_record, run_row
 from zeekagent.persistence.transactions import Database
 from zeekagent.runtime.context_order import order_context_messages
+from zeekagent.runtime.summary_reuse import SummarySelection, SummarySourceMetadata, reuse_summaries
 
 ImageLoader = Callable[[str, Literal["auto", "low", "high"]], Awaitable[dict[str, Any]]]
 ToolLoader = Callable[[str], Awaitable[ToolMessage]]
@@ -46,6 +49,7 @@ class ContextAssembler:
         image_loader: ImageLoader | None = None,
         tool_loader: ToolLoader | None = None,
         max_projection_bytes: int = 16 * 1024 * 1024,
+        artifacts: ArtifactService | None = None,
     ) -> None:
         self.database = database
         self.image_loader = image_loader
@@ -53,6 +57,7 @@ class ContextAssembler:
         if max_projection_bytes < 1:
             raise ValueError("The context projection limit must be positive.")
         self.max_projection_bytes = max_projection_bytes
+        self.artifacts = artifacts
 
     async def for_run(self, run_id: str, profile: ModelProfile) -> PreparedContext:
         async with self.database.engine.connect() as connection:
@@ -86,6 +91,29 @@ class ContextAssembler:
             )
             if config.replay_preview_id is not None:
                 query = query.where(history.messages.c.turn_id == run.turn_id)
+            reused = SummarySelection()
+            if self.artifacts is not None and config.file_tool_version >= 16:
+                rows = await connection.execute(
+                    query.with_only_columns(
+                        history.messages.c.id,
+                        history.message_versions.c.version,
+                        history.message_versions.c.snapshot_json["content_digest"].as_string(),
+                        history.session_messages.c.pinned,
+                        history.session_messages.c.ordinal,
+                    ).where(
+                        history.message_versions.c.snapshot_json["status"].as_string()
+                        == "completed"
+                    )
+                )
+                metadata = {
+                    identifier: SummarySourceMetadata(version, digest, pinned, position)
+                    for identifier, version, digest, pinned, position in rows
+                }
+                reused = await reuse_summaries(self.artifacts, run, config, metadata)
+                if reused.covered:
+                    covered_ids: list[JsonValue] = list(sorted(reused.covered))
+                    covered = func.json_each(canonical_json(covered_ids)).table_valued("value")
+                    query = query.where(history.messages.c.id.not_in(select(covered.c.value)))
             records = []
             total = 0
             async with connection.stream(query.execution_options(yield_per=1)) as result:
@@ -99,14 +127,25 @@ class ContextAssembler:
                             details={"limit_bytes": self.max_projection_bytes},
                         )
                     records.append(Message.model_validate(value))
-        prepared = await self.project(records, profile)
+        prepared = await self.project(records, profile, has_user_context=bool(reused.messages))
+        summary_bytes = sum(
+            len(message.model_dump_json().encode("utf-8")) for message in reused.messages
+        )
+        self._check_size(prepared.projected_bytes + summary_bytes)
+        prepared.projected_bytes += summary_bytes
+        prepared.messages = [*reused.messages, *prepared.messages]
+        prepared.message_sources = [*reused.sources, *prepared.message_sources]
+        prepared.source_ids = [source.id for source in reused.sources] + prepared.source_ids
+        prepared.diagnostics.extend(reused.diagnostics)
         if config.replay_preview_id is not None:
             from zeekagent.runtime.replay import replay_context
 
             return await replay_context(self, config.replay_preview_id, prepared)
         return prepared
 
-    async def project(self, records: list[Message], profile: ModelProfile) -> PreparedContext:
+    async def project(
+        self, records: list[Message], profile: ModelProfile, *, has_user_context: bool = False
+    ) -> PreparedContext:
         context = PreparedContext()
         ordered = order_context_messages(records)
         if [message.id for message in ordered] != [message.id for message in records]:
@@ -120,7 +159,7 @@ class ContextAssembler:
             )
         records = ordered
         index = 0
-        has_user = False
+        has_user = has_user_context
         while index < len(records):
             message = records[index]
             index += 1

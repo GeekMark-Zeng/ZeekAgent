@@ -1,0 +1,121 @@
+"""Validate reusable summaries against exact message versions, scope, and immutable bytes."""
+
+import json
+
+from langchain_core.messages import HumanMessage, messages_from_dict
+from sqlalchemy import select
+from sqlalchemy.dialects.sqlite import insert
+
+from zeekagent.application.artifacts import ArtifactService
+from zeekagent.domain.artifacts import Artifact
+from zeekagent.domain.context_summaries import ContextSummaryRecord
+from zeekagent.domain.contexts import ContextSource
+from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.runs import Run, RunConfiguration
+from zeekagent.persistence.execution_repository import get_invocation
+from zeekagent.persistence.summary_tables import context_summaries
+from zeekagent.persistence.transactions import Database
+
+
+async def register_summary(
+    database: Database,
+    artifact: Artifact,
+    run: Run,
+    invocation_id: str,
+    epoch: int,
+    sources: list[ContextSource],
+) -> None:
+    async with database.transaction() as transaction:
+        owner = await get_invocation(transaction.connection, invocation_id)
+        if owner.is_nested:
+            return
+        if owner.run_id != run.id:
+            raise ServiceError(
+                ErrorCode.DEPENDENCY_CONFLICT, "The summary belongs to another execution.", 409
+            )
+        record = ContextSummaryRecord(
+            artifact_id=artifact.id,
+            artifact_digest=artifact.digest,
+            session_id=run.session_id,
+            context_epoch=epoch,
+            kind="automatic",
+            sources=sources,
+        )
+        await transaction.connection.execute(
+            insert(context_summaries)
+            .values(
+                artifact_id=artifact.id,
+                session_id=run.session_id,
+                context_epoch=epoch,
+                kind="automatic",
+                active=False,
+                created_at=artifact.created_at.isoformat(),
+                snapshot_json=record.model_dump(mode="json"),
+            )
+            .on_conflict_do_nothing()
+        )
+
+
+async def summary_candidates(
+    database: Database, run: Run, configuration: RunConfiguration
+) -> list[ContextSummaryRecord]:
+    from zeekagent.domain.context_compression import ContextSettings
+
+    if configuration.replay_preview_id is not None:
+        return []
+    automatic = ContextSettings.model_validate(configuration.context).automatic_compression
+    async with database.engine.connect() as connection:
+        query = select(context_summaries.c.snapshot_json).where(
+            context_summaries.c.session_id == run.session_id,
+            context_summaries.c.context_epoch == configuration.context_epoch,
+        )
+        query = (
+            query.where(
+                (context_summaries.c.kind == "automatic")
+                | context_summaries.c.artifact_id.in_(configuration.manual_summary_ids)
+            )
+            if automatic
+            else query.where(context_summaries.c.artifact_id.in_(configuration.manual_summary_ids))
+        )
+        rows = await connection.scalars(
+            query.order_by(
+                context_summaries.c.created_at.desc(), context_summaries.c.artifact_id
+            ).limit(100)
+        )
+        records = [ContextSummaryRecord.model_validate(value) for value in rows]
+    return sorted(records, key=lambda item: len(item.sources), reverse=True)
+
+
+async def load_summary(artifacts: ArtifactService, record: ContextSummaryRecord) -> HumanMessage:
+    artifact, data = await artifacts.content(record.artifact_id)
+    if (
+        artifact.digest != record.artifact_digest
+        or artifact.origin.get("kind") != "context"
+        or artifact.origin.get("session_id") != record.session_id
+        or artifact.origin.get("purpose") != "summary"
+    ):
+        raise ServiceError(
+            ErrorCode.DEPENDENCY_CONFLICT,
+            "The cached summary artifact changed or has another scope.",
+            409,
+        )
+    payload = json.loads(data)
+    if [ContextSource.model_validate(item) for item in payload["sources"]] != record.sources:
+        raise ServiceError(
+            ErrorCode.DEPENDENCY_CONFLICT,
+            "The summary index differs from its immutable sources.",
+            409,
+        )
+    native = messages_from_dict([payload["message"]])[0]
+    if not isinstance(native, HumanMessage):
+        raise ServiceError(
+            ErrorCode.DEPENDENCY_CONFLICT,
+            "The cached summary is not a native summary message.",
+            409,
+        )
+    return native.model_copy(
+        update={
+            "id": "summary_cache_" + artifact.id,
+            "additional_kwargs": {**native.additional_kwargs, "zeek_summary_artifact": artifact.id},
+        }
+    )
