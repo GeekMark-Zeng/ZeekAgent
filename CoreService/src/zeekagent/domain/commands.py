@@ -7,7 +7,7 @@ from pydantic import Field, JsonValue, model_validator
 from zeekagent.domain.configuration import ResourceSource
 from zeekagent.domain.exports import ExportFormat, ExportOptions
 from zeekagent.domain.models import Diagnostic, PositiveInt, StrictModel
-from zeekagent.domain.resources import NonemptyString, Page
+from zeekagent.domain.resources import NonemptyString, Page, _nonnullable_schema
 
 CommandName = Literal[
     "plan",
@@ -68,7 +68,9 @@ class CommandExecute(StrictModel):
     name: CommandName
     args: dict[str, JsonValue]
     session_id: NonemptyString | None = None
-    expected_version: PositiveInt | None = None
+    expected_version: PositiveInt | None = Field(
+        default=None, json_schema_extra=_nonnullable_schema
+    )
 
     @model_validator(mode="after")
     def validate_arguments(self) -> "CommandExecute":
@@ -101,9 +103,13 @@ class CatalogItem(StrictModel):
     id: str
     name: str
     description: str
-    qualified_name: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    qualified_name: str | None = Field(
+        default=None, exclude_if=lambda value: value is None, json_schema_extra=_nonnullable_schema
+    )
     available: bool
-    source: ResourceSource | None = Field(default=None, exclude_if=lambda value: value is None)
+    source: ResourceSource | None = Field(
+        default=None, exclude_if=lambda value: value is None, json_schema_extra=_nonnullable_schema
+    )
     diagnostics: list[Diagnostic] = Field(default_factory=list)
 
 

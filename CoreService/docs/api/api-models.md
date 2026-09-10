@@ -1931,6 +1931,8 @@ D43：test_kind=embedding 时禁止 model_ref，使用 Provider 的 embedding_pr
 
 ### `OAuthTokenValue`
 
+refresh_token 和 expires_at 可以省略，显式 null 拒绝。expires_at 必须为带时区的 date-time 字符串，不接受数字时间戳或无时区时间；输入验证失败不写入凭据，也不回显密钥正文。
+
 | 字段 | 类型 | 必填 | 默认值 | 说明 |
 |---|---|---|---|---|
 | `access_token` | string | 是 | - |  minLength=1, writeOnly=true |
@@ -3991,6 +3993,7 @@ One JSON data object inside an SSE frame. The transport remains text/event-strea
 | `operation_id` | [Id](api-models.md#id) | 是 | - |  |
 | `head` | string | 是 | - |  |
 | `branch` | string | 是 | - |  |
+| `diagnostics` | array<[Diagnostic](#diagnostic)> | 否 | [] | Git 执行或结果恢复期间的诊断。 |
 
 允许额外字段
 

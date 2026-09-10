@@ -6,7 +6,7 @@ from pydantic import Field, StrictBool, model_validator
 
 from zeekagent.domain.file_snapshots import SnapshotBlob
 from zeekagent.domain.models import StrictModel
-from zeekagent.domain.resources import NonemptyString
+from zeekagent.domain.resources import NonemptyString, _nonnullable_schema
 
 
 class GitOperationCreate(StrictModel):
@@ -15,10 +15,10 @@ class GitOperationCreate(StrictModel):
     branch: Annotated[str, Field(min_length=1, max_length=255)]
     expected_head: Annotated[str, Field(pattern=r"^(?:[a-f0-9]{40}|[a-f0-9]{64}|unborn)$")]
     message: Annotated[str, Field(min_length=1, max_length=8192)] | None = Field(
-        default=None, exclude_if=lambda value: value is None
+        default=None, exclude_if=lambda value: value is None, json_schema_extra=_nonnullable_schema
     )
     remote: Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")] | None = Field(
-        default=None, exclude_if=lambda value: value is None
+        default=None, exclude_if=lambda value: value is None, json_schema_extra=_nonnullable_schema
     )
     force: StrictBool = False
 

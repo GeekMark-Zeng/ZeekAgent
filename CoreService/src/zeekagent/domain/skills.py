@@ -2,7 +2,7 @@
 
 from typing import Annotated, Any, ClassVar, Self
 
-from pydantic import Field, StrictBool, model_validator
+from pydantic import Field, StrictBool, field_validator, model_validator
 
 from zeekagent.domain.configuration import ResourceSource, WriteScope
 from zeekagent.domain.file_snapshots import SnapshotBlob, validate_snapshot_path
@@ -85,7 +85,14 @@ class SkillPatch(PatchModel):
 
 class SkillValidation(StrictModel):
     definition: SkillDefinition
-    directory_name: str | None = None
+    directory_name: str | None = Field(default=None, json_schema_extra=_nonnullable_schema)
+
+    @field_validator("directory_name", mode="before")
+    @classmethod
+    def directory_is_not_explicitly_null(cls, value: object) -> object:
+        if value is None:
+            raise ValueError("Omit directory_name instead of setting it to null.")
+        return value
 
 
 SkillPage = Page[Skill]

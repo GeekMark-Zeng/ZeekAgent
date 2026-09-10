@@ -2,9 +2,9 @@
 
 [返回文档总索引](../README.md)
 
-> 版本：0.4；修订日期：2026-09-06；状态：API 文档与 OpenAPI 已补齐，业务服务尚未实现。
+> 版本：0.5；修订日期：2026-09-10；状态：运行语义基线，当前实现和验收范围见[任务清单](../implementation/task-list.md)。
 > 依据：[架构设计](architecture-design.md)、[架构决策记录](architecture-decisions.md) 的 D01–D35 及最新用户答复。D29 已将 Python／JS 工作流代码节点移至 V2；V1 Shell 能力继续保留。
-> 范围：核心服务公共协议；采用 LangGraph／LangChain 本体，不引入 DeepAgents。未生成业务代码、依赖锁或运行原型。
+> 范围：核心服务公共协议；采用 LangGraph／LangChain 本体，不引入 DeepAgents。服务代码、依赖锁和阶段验收已建立，正式发布仍需整体及真实环境验收。
 
 完整接口与字段定义见 [API 参考](../api/api-reference.md)、[数据模型](../api/api-models.md)、[SSE 事件](../api/api-events.md)；机器规范入口为 [OpenAPI YAML](../api/openapi/openapi.yaml)，单文件分发版为 [OpenAPI JSON](../api/openapi/openapi.json)。本文保留运行语义，精确请求/响应结构及补全后的操作目录以对应版本的 OpenAPI 为准。
 
@@ -18,6 +18,7 @@
 - 列表采用 `limit`、`cursor`、可选 `snapshot_cursor`；响应 `{items,next_cursor,snapshot_cursor}`。跨页游标固定查询过滤及排序，不能随下一页的新写入漂移。
 - 原始消息、历史版本与公开运行记录保留；禁用／归档／删除等动作不能静默抹掉仍被审计或恢复引用的数据。物理回收依据保留策略和引用保护执行。
 - 请求体未知字段拒绝；响应新增可选字段兼容，客户端忽略未知响应字段。破坏性字段／状态语义变更升主协议版本。
+- 所有响应带 X-Request-ID；错误正文保持相同请求身份。405 保留 Allow，获准 Origin 可读取 Allow 和下载的 Content-Disposition／Content-Range／Accept-Ranges；能力接口报告实际支持的五类工作流节点，执行器禁用时为空。
 
 错误响应示例：
 

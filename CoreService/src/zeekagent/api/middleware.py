@@ -41,7 +41,10 @@ def apply_transport_headers(
     if request.get("origin") in settings.allowed_origins:
         response["Access-Control-Allow-Origin"] = request["origin"]
         response.add_vary_header("Origin")
-        response["Access-Control-Expose-Headers"] = "ETag, Location, X-Request-ID, Retry-After"
+        response["Access-Control-Expose-Headers"] = (
+            "ETag, Location, X-Request-ID, Retry-After, "
+            "Content-Disposition, Content-Range, Accept-Ranges, Allow"
+        )
 
 
 class LocalAccessMiddleware:

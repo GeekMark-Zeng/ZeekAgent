@@ -7,14 +7,16 @@ from pydantic import Field, model_validator
 
 from zeekagent.domain.contexts import Context, ContextSource
 from zeekagent.domain.models import PositiveInt, StrictModel
-from zeekagent.domain.resources import Resource
+from zeekagent.domain.resources import Resource, _nonnullable_schema
 from zeekagent.domain.runs import NonnegativeInt, RunConfiguration, Usage
 
 
 class ContextCompression(StrictModel):
     action: Literal["preview", "apply"]
     expected_context_version: PositiveInt
-    preview_id: str | None = Field(default=None, min_length=1)
+    preview_id: str | None = Field(
+        default=None, min_length=1, json_schema_extra=_nonnullable_schema
+    )
 
     @model_validator(mode="after")
     def require_preview(self) -> "ContextCompression":

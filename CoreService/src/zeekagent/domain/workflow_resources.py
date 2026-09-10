@@ -10,7 +10,13 @@ from zeekagent.domain.mcp import McpToolBinding
 from zeekagent.domain.models import Diagnostic, StrictModel
 from zeekagent.domain.operations import Digest
 from zeekagent.domain.providers import ModelBinding
-from zeekagent.domain.resources import NonemptyString, Page, PatchModel, Resource
+from zeekagent.domain.resources import (
+    NonemptyString,
+    Page,
+    PatchModel,
+    Resource,
+    _nonnullable_schema,
+)
 from zeekagent.domain.skills import FrozenSkill
 from zeekagent.domain.workflows import WorkflowDocument
 
@@ -36,7 +42,7 @@ class Workflow(Resource):
     current_version_id: str | None
     node_types: list[Literal["agent", "branch", "approval", "mcp_tool", "subgraph"]]
     template_document: WorkflowDocument | None = Field(
-        default=None, exclude_if=lambda value: value is None
+        default=None, exclude_if=lambda value: value is None, json_schema_extra=_nonnullable_schema
     )
 
 

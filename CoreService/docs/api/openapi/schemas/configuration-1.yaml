@@ -311,6 +311,7 @@ OAuthTokenValue:
     expires_at:
       type: string
       format: date-time
+      description: An explicit timezone is required. Omit when unknown; null and numeric timestamps are rejected.
     scopes:
       type: array
       items:

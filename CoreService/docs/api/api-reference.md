@@ -2,7 +2,7 @@
 
 [返回文档总索引](../README.md)
 
-> 接口规范版本：1.0.0-rc.39；日期：2026-09-10。状态：V1 设计与实施契约；验收范围见实施记录，运行时另行导出 OpenAPI。
+> 接口规范版本：1.0.0-rc.40；日期：2026-09-10。状态：V1 设计与实施契约；验收范围见实施记录，运行时另行导出 OpenAPI。
 > 本文依据已确认的 D01–D74 和运行/存储契约展开；不代表业务实现或端到端验收已完成。
 
 本规范定义 **149 个操作、111 个路径、299 个数据模型**。OpenAPI 采用 3.1.0，以便使用 JSON Schema 2020-12 的联合类型和条件约束，并兼顾工具兼容性。
@@ -25,6 +25,8 @@ D47 明确覆盖工作区文件操作：已授予 workspace_full 时，边界内
 V1 不使用客户端登录、API Bearer token 或配对凭证；OpenAPI 全局 `security: []`。服务仍仅监听回环地址并校验 Host 和浏览器 Origin，CORS 不使用任意来源通配。Provider/MCP/GitHub 凭据属于服务访问外部系统的凭据，不是本机 API 的认证方案。
 
 V1 输入为文本和图片；导入包作为不执行的文件传输。工作流支持 `agent`、`branch`、`approval`、`mcp_tool`、`subgraph`，明确拒绝 `code`。不提供 PTY/stdin、口令解锁、市场或云同步 API。工具执行通过 Agent/工作流和权限入口驱动，不新增绕过审批的任意 Shell REST 入口。
+
+启用执行器时，capabilities.workflow_node_types 返回上述五类节点；禁用执行器时为空。这里报告服务实现的节点类型，具体模型、MCP 连接与权限是否满足仍在运行前校验。
 
 本次补全了现有行为必需的读回和恢复入口：单消息/单授权/安装计划/工作流版本读取、显式模型发现、OAuth 回调和未知副作用的证据核对。它们用于闭合既有能力，不增加新的 Agent 功能。YAML 中的旧字段 `type` 等只在配置导入边界映射；公共工作流 MCP 类型统一为 `mcp_tool`。
 
@@ -51,6 +53,8 @@ GET 是读取；唯一协议例外是携带已校验单次 state 的 OAuth 回�
 
 同步创建返回 201；异步执行返回 202、稳定 Run/Job/Process ID 和 `Location`；同步删除返回 204 无正文。202 仅表示已接受，完成结果通过资源 GET、Job.result 或 SSE 查询。HTTP 断开不取消任务。
 
+所有 HTTP 响应包含服务生成的 `X-Request-ID`；错误正文的 request_id 与之相同，运行时 OpenAPI 也声明该头。获准 Origin 的浏览器可读取 ETag、Location、X-Request-ID、Retry-After、Content-Disposition、Content-Range、Accept-Ranges 和 Allow。Expose-Headers 仅使实际返回的头可见，不意味着每个响应都带齐这些头。
+
 列表使用 `limit`（默认 50，最大 200）、`cursor`、`snapshot_cursor`，返回 `items,next_cursor,snapshot_cursor`。游标绑定过滤和排序；快照失效返回 410。每个具体操作的额外过滤参数列在下方。
 
 统一错误形状：
@@ -64,6 +68,7 @@ GET 是读取；唯一协议例外是携带已校验单次 state 的 OAuth 回�
 | 400 | 请求组合或游标参数不合法 |
 | 403 | 本机/Origin/Host/工具权限拒绝；与外部 Provider 认证错误区分 |
 | 404 | 资源不存在 |
+| 405 | 路径存在但方法不支持；统一错误正文保留路由器提供的 Allow 响应头 |
 | 409 | 会话占用、审批已决定、代次冲突、合入冲突、幂等冲突或未知副作用尚未核对 |
 | 410 | 事件/快照/预览/checkpoint 已过期；不得静默替换锚点 |
 | 412 / 428 | 资源版本冲突 / 缺少版本前置条件 |

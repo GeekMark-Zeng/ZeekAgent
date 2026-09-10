@@ -25,7 +25,13 @@ def test_capabilities_and_runtime_openapi_report_only_implemented_routes(client:
     assert response.status_code == 200
     capabilities = response.json()
     assert capabilities["execution_backends"] == ["trusted_local"]
-    assert capabilities["workflow_node_types"] == []
+    assert capabilities["workflow_node_types"] == [
+        "agent",
+        "branch",
+        "approval",
+        "mcp_tool",
+        "subgraph",
+    ]
     assert capabilities["client_authentication"] == "none"
     assert capabilities["pty"] is False
     assert_design_schema("Capabilities", capabilities)
@@ -46,6 +52,7 @@ def test_disabled_executor_does_not_advertise_a_command_backend(settings):
         client=("127.0.0.1", 50000),
     ) as client:
         assert client.get("/api/v1/capabilities").json()["execution_backends"] == []
+        assert client.get("/api/v1/capabilities").json()["workflow_node_types"] == []
 
 
 @pytest.mark.parametrize("field", ["token_budget", "cost_budget"])

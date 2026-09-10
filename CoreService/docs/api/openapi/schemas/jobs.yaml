@@ -137,6 +137,12 @@ GitJobResult:
       type: string
     branch:
       type: string
+    diagnostics:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/Diagnostic
+      default: []
+      description: Diagnostics observed while executing or restoring the Git operation.
   required:
   - kind
   - operation_id

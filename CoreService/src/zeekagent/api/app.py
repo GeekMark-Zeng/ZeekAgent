@@ -499,7 +499,9 @@ def create_app(
                         finally:
                             await connections.close()
 
-    app = FastAPI(
+    from zeekagent.api.openapi import CoreServiceAPI
+
+    app = CoreServiceAPI(
         title="ZeekAgent CoreService",
         version=__version__,
         description="Implemented core service endpoints. See the design documents for V1 scope.",
@@ -572,7 +574,7 @@ def create_app(
 
     @app.exception_handler(HTTPException)
     async def http_error(request: Request, exc: HTTPException) -> JSONResponse:
-        return await service_error(
+        response = await service_error(
             request,
             ServiceError(
                 ErrorCode.RESOURCE_NOT_FOUND
@@ -584,6 +586,11 @@ def create_app(
                 exc.status_code,
             ),
         )
+        if exc.status_code == 405:
+            for name, value in (exc.headers or {}).items():
+                if name.lower() == "allow":
+                    response.headers["Allow"] = value
+        return response
 
     @app.exception_handler(Exception)
     async def unexpected_error(request: Request, exc: Exception) -> JSONResponse:
@@ -643,6 +650,9 @@ def create_app(
     @app.get("/api/v1/capabilities", operation_id="getCapabilities", tags=["Service"])
     async def capabilities() -> Capabilities:
         return Capabilities(
+            workflow_node_types=["agent", "branch", "approval", "mcp_tool", "subgraph"]
+            if start_executor
+            else [],
             execution_backends=(
                 ["trusted_local", "isolated"]
                 if getattr(getattr(app.state, "container_runtime", None), "available", False)

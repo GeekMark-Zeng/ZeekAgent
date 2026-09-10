@@ -5,7 +5,7 @@ from typing import Literal, Self
 from pydantic import Field, JsonValue, model_validator
 
 from zeekagent.domain.models import PositiveInt, StrictModel
-from zeekagent.domain.resources import NonemptyString
+from zeekagent.domain.resources import NonemptyString, _nonnullable_schema
 from zeekagent.domain.runs import CheckpointRef, NonnegativeInt
 from zeekagent.domain.workflows import JsonObject
 
@@ -42,8 +42,8 @@ class DebugStep(StrictModel):
 
 class DebugUpdate(DebugStep):
     mode: Literal["update", "skip"]
-    values: JsonObject | None = None
-    node_id: NonemptyString | None = None
+    values: JsonObject | None = Field(default=None, json_schema_extra=_nonnullable_schema)
+    node_id: NonemptyString | None = Field(default=None, json_schema_extra=_nonnullable_schema)
     replacement_output: JsonValue = None
 
     @model_validator(mode="after")
