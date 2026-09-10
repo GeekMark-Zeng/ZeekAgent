@@ -14,10 +14,11 @@ from zeekagent.configuration.instruction_files import (
     load_instruction_document,
     scoped_instructions,
 )
-from zeekagent.domain.errors import ServiceError
+from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.runs import Run
 from zeekagent.domain.serialization import canonical_json, content_digest
 from zeekagent.integrations.file_reads import ReadOnlyFiles
+from zeekagent.persistence.workspace_git import CaptureControl
 
 
 class InstructionContext:
@@ -47,6 +48,30 @@ class InstructionContext:
 
         return await asyncio.to_thread(read)
 
+    def directory_paths(self, path: str) -> list[str]:
+        if self.root is None:
+            return [path]
+        reader = ReadOnlyFiles(self.root, max_entries=self.settings.working_copies.max_files)
+        target = reader.target(path)
+        if target == self.root or not target.is_dir():
+            return [path]
+        control = CaptureControl(10)
+        pending, paths, visited = [path], [], 0
+        while pending:
+            current = pending.pop()
+            paths.append(current)
+            for relative, kind in reader.entries(current, control):
+                visited += 1
+                if visited > reader.max_entries:
+                    raise ServiceError(
+                        ErrorCode.CAPACITY_EXCEEDED,
+                        "Instruction discovery exceeded its entry limit.",
+                        413,
+                    )
+                if kind == "directory":
+                    pending.append(relative)
+        return paths
+
     def paths(self, state: dict[str, Any]) -> list[str]:
         values = set(state.get("zeek_instruction_paths", []))
         for message in state.get("messages", []):
@@ -55,13 +80,26 @@ class InstructionContext:
                     path = call["args"].get("path")
                     if (
                         call["name"]
-                        in {"read_file", "write_file", "edit_file", "delete_file", "list_directory"}
+                        in {
+                            "read_file",
+                            "write_file",
+                            "edit_file",
+                            "delete_file",
+                            "delete_directory",
+                            "list_directory",
+                        }
                         and isinstance(path, str)
                         and not path.startswith("skill://")
                         and not Path(path).is_absolute()
                         and ".." not in Path(path).parts
                     ):
-                        values.add(path)
+                        if call["name"] == "delete_directory":
+                            try:
+                                values.update(self.directory_paths(path))
+                            except (ServiceError, OSError):
+                                continue
+                        else:
+                            values.add(path)
         if self.root is None:
             return []
         reader = ReadOnlyFiles(self.root)
@@ -117,8 +155,9 @@ class InstructionContext:
         metadata["zeek_instruction_source"] = sources
         return SystemMessage(content=blocks, additional_kwargs=metadata)
 
-    async def before_write(self, path: str) -> dict[str, Any] | None:
-        documents = await self.documents([path])
+    async def before_write(self, path: str, *, recursive: bool = False) -> dict[str, Any] | None:
+        paths = await asyncio.to_thread(self.directory_paths, path) if recursive else [path]
+        documents = await self.documents(paths)
         fresh = [item for item in documents if (item.id, item.digest) not in self.presented]
         if not fresh:
             return None

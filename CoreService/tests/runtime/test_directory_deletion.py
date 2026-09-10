@@ -68,7 +68,7 @@ async def test_directory_delete_preserves_all_preimage_entries_and_original(exec
     assert "folder" not in copies.store.verify(after).directories
 
 
-@pytest.mark.parametrize("case", ["digest", "root", "git", "link"])
+@pytest.mark.parametrize("case", ["digest", "root", "git", "git_path", "link"])
 async def test_invalid_directory_delete_has_no_effect(execution, tmp_path, monkeypatch, case):
     runs, driver, *_ = execution
     session, directory, _ = await directory_session(execution, tmp_path)
@@ -77,8 +77,10 @@ async def test_invalid_directory_delete_has_no_effect(execution, tmp_path, monke
         arguments["expected_digest"] = "sha256:" + "0" * 64
     elif case == "root":
         arguments["path"] = "."
-    elif case == "git":
+    elif case in {"git", "git_path"}:
         (directory / ".git").mkdir()
+        if case == "git_path":
+            arguments["path"] = "folder/.git"
     else:
         original = Path.is_symlink
         monkeypatch.setattr(

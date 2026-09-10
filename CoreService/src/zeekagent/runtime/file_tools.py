@@ -616,7 +616,9 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             )
             if name in WRITE_TOOLS:
                 if self.instructions is not None:
-                    pending = await self.instructions.before_write(arguments["path"])
+                    pending = await self.instructions.before_write(
+                        arguments["path"], recursive=name == "delete_directory"
+                    )
                     if pending is not None:
                         return canonical_json(pending)
                 call = self.active_call.get()
@@ -876,7 +878,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             return None
         return {
             "zeek_loaded_skills": await self.skill_context.collect(dict(state)),
-            "zeek_instruction_paths": self.instructions.paths(dict(state))
+            "zeek_instruction_paths": await asyncio.to_thread(self.instructions.paths, dict(state))
             if self.instructions
             else [],
         }

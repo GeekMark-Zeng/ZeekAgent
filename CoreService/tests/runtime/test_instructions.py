@@ -88,3 +88,69 @@ async def test_text_only_model_receives_global_instructions_without_tool_registr
     assert "zeek_instruction_source" not in system_text(requests[0])
     context = await ContextService(runs.database).get(session_id=session)
     assert len(context.instruction_sources) == 1
+
+
+async def test_directory_delete_loads_descendant_rules_before_any_effect(execution, tmp_path):
+    from sqlalchemy import select
+
+    from tests.runtime.test_file_mutations import services
+    from zeekagent.domain.contexts import Context
+    from zeekagent.persistence.context_tables import contexts
+
+    runs, driver, _, requests, *_ = execution
+    session_id = await workspace_session(execution, tmp_path / "project")
+    copy, _, _ = await services(execution, session_id)
+    root = Path(copy.root_path)
+    (root / "remove/deep").mkdir(parents=True)
+    (root / "remove/AGENTS.md").write_text("Deletion rule: preserve the amber decision.")
+    (root / "remove/deep/AGENTS.md").write_text("Nested deletion rule: verify violet first.")
+    (root / "remove/deep/file.txt").write_text("original data")
+    (root / "unrelated").mkdir()
+    (root / "unrelated/AGENTS.md").write_text("Do not inject UNRELATED_RULE.")
+
+    def handle(request):
+        payload = json.loads(request.content)
+        requests.append(payload)
+        if len(requests) == 2:
+            assert (root / "remove/deep/file.txt").read_text() == "original data"
+            assert "verify violet first" in system_text(payload)
+            assert "preserve the amber decision" in system_text(payload)
+        assert "UNRELATED_RULE" not in system_text(payload)
+        response = (
+            tool_stream([("delete_directory", {"path": "remove"})])
+            if len(requests) <= 2
+            else chat_stream()
+        )
+        if len(requests) == 2:
+            response = response.replace("call_0", "reviewed_delete")
+        return httpx2.Response(
+            200, headers={"Content-Type": "text/event-stream"}, content=response.encode()
+        )
+
+    driver.factory_builder = lambda authorize: ModelFactory(
+        driver.credentials, authorize, transport=httpx2.MockTransport(handle)
+    )
+    run = await accept(runs, session_id)
+    await driver.execute(await runs.claim("directory-rules"))
+    assert (await runs.get(run.id)).status == "succeeded", requests
+    assert len(requests) == 3
+    assert not (root / "remove").exists()
+    assert (root / "unrelated/AGENTS.md").exists()
+    async with runs.database.engine.connect() as connection:
+        observed = [
+            Context.model_validate(value)
+            for value in await connection.scalars(
+                select(contexts.c.snapshot_json).where(contexts.c.session_id == session_id)
+            )
+        ]
+    before_delete = next(context for context in observed if len(context.instruction_sources) == 2)
+    artifacts = ArtifactService(runs.database, driver.settings)
+    contents = []
+    for source in before_delete.instruction_sources:
+        artifact, data = await artifacts.content(source.id)
+        assert (artifact.version, artifact.digest) == (source.version, source.digest)
+        contents.append(data.decode())
+    assert set(contents) == {
+        "Deletion rule: preserve the amber decision.",
+        "Nested deletion rule: verify violet first.",
+    }

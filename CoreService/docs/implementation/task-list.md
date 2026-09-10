@@ -127,6 +127,7 @@
   - [x] I17c 固定集合独立 CAS、完整工具组展开、分叉截断组诊断、实际固定来源、单调 Context 修订及 clear；活动 Run 和已接受队列保留旧 epoch，后来接受的任务使用新上下文，见[上下文控制](context-controls.md)。自动摘要和 pin 超限仍继续实施。
   - [x] I17d 主/子 Agent 实际原生摘要、工具完整产物与有界预览、轮次/完整工具组分层、单并发模型容量、摘要分段来源、原生检查点摘要引用及固定来源展开。手动压缩与跨 Run 复用仍待完成，见[自动摘要](context-compression.md)。
 - [ ] I18 实现配置来源覆盖、作用域 AGENTS、Skill frontmatter/资源校验、发现/导入/启禁、渐进激活与 use_skill 兼容工具。
+  - [x] I18c 目录删除的完整作用域规则：删除前有界扫描所有后代目录，将适用 AGENTS.md 呈现给模型后才重试效果；原生状态保留路径、删除后规则产物仍可审计，非法目标维持工具错误。先复现缺失后修复，13 项相关测试及 4 项补充来源/非法路径验证分批通过。
   - [x] I18a Skill 标准文件解析、分层发现、来源版本、六个管理/校验操作、持久写入与删除归档恢复；作用域 AGENTS 加载底座已验证。实际模型注入、渐进激活及导入继续实施，见[Skill 管理](skills.md)。
   - [x] I18b 版本 17 原生渐进加载、use_skill/Skill URI、冻结版本、当前启禁/Agent 声明复核、跨轮历史重建与 clear；作用域 AGENTS 先读取后写入，实际来源记录及不可变产物。导入及生态执行仍继续实施，见[Skill 执行](skills.md)。
 - [ ] I19 实现新 MCPAdapter 的 stdio/Streamable HTTP/legacy SSE、工具发现/开关、按会话生命周期、首次确认、健康、静态认证及 OAuth/PKCE/刷新/elicitation。
