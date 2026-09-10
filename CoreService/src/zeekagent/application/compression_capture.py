@@ -21,6 +21,7 @@ from zeekagent.persistence.transactions import Transaction
 from zeekagent.runtime.context import ContextAssembler
 from zeekagent.runtime.context_order import order_context_messages
 from zeekagent.runtime.mcp_content import McpResultLoader
+from zeekagent.runtime.summary_content import quoted_history_profile
 
 
 async def capture(
@@ -122,7 +123,8 @@ async def capture(
     assembler = ContextAssembler(
         artifacts.database, image_loader=image_reference, tool_loader=McpResultLoader(artifacts)
     )
-    projected = await assembler.project(selected, configuration.model_binding.profile)
+    profile = quoted_history_profile(configuration)
+    projected = await assembler.project(selected, profile)
     if set(projected.source_ids) != {item.id for item in selected}:
         raise ServiceError(
             ErrorCode.DEPENDENCY_CONFLICT,
@@ -130,7 +132,7 @@ async def capture(
             409,
         )
     tail = await assembler.project(
-        retained, configuration.model_binding.profile, has_user_context=True
+        retained, profile, has_user_context=True
     )
     text = canonical_json(
         [

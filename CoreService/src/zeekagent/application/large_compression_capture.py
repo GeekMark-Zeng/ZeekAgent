@@ -22,6 +22,7 @@ from zeekagent.persistence.transactions import Database, Transaction
 from zeekagent.runtime.context import ContextAssembler
 from zeekagent.runtime.context_order import order_context_messages
 from zeekagent.runtime.mcp_content import McpResultLoader
+from zeekagent.runtime.summary_content import quoted_history_profile
 
 TURN_BYTES = 16 * 1024 * 1024
 
@@ -94,7 +95,7 @@ async def capture_large(
         )
         messages = order_context_messages([Message.model_validate(value) for value in values])
         projected = await assembler.project(
-            messages, configuration.model_binding.profile, has_user_context=has_context
+            messages, quoted_history_profile(configuration), has_user_context=has_context
         )
         has_context = has_context or any(message.role == "user" for message in messages)
         if not retain and set(projected.source_ids) != {row["id"] for row in rows}:

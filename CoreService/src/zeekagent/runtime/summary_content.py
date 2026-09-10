@@ -7,9 +7,22 @@ from langchain_core.messages import AnyMessage
 from pydantic import JsonValue
 
 from zeekagent.domain.contexts import ContextSource
+from zeekagent.domain.providers import ModelProfile
 from zeekagent.domain.resources import Message
+from zeekagent.domain.runs import RunConfiguration
 from zeekagent.domain.serialization import canonical_json
 from zeekagent.runtime.context_records import ContextRecord
+
+
+def quoted_history_profile(configuration: RunConfiguration) -> ModelProfile:
+    """Validate quoted history structure without granting model or tool capabilities."""
+    assert configuration.model_binding is not None
+    profile = configuration.model_binding.profile
+    return (
+        profile.model_copy(update={"vision": True, "image_media_types": [], "tool_calling": True})
+        if configuration.file_tool_version >= 32
+        else profile
+    )
 
 
 def quoted_summary_message(

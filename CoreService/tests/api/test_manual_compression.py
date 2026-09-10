@@ -156,3 +156,73 @@ async def test_applying_a_preview_rejects_changed_context(compression, change):
         headers={**headers, "Idempotency-Key": "apply"},
     )
     assert applied.status_code == 412, applied.text
+
+
+@pytest.mark.parametrize("kind", ["image", "tool"])
+@pytest.mark.parametrize("large", [False, True])
+async def test_text_summary_models_can_quote_historical_media_and_tool_groups(
+    compression, monkeypatch, kind, large
+):
+    from tests.api.test_artifacts import PNG
+    from zeekagent.application.history import HistoryService
+    from zeekagent.domain.artifacts import ArtifactUploadMetadata
+    from zeekagent.domain.resources import ContentBlock
+
+    app, client, _, session, _, calls, url, headers, body = compression
+    database = app.state.connections.business
+    history = (await client.get(f"/api/v1/sessions/{session}/messages")).json()["items"]
+    if kind == "image":
+        artifact = await app.state.artifacts.upload(
+            PNG, "image/png", ArtifactUploadMetadata(session_id=session), "summary-image"
+        )
+        records = [("assistant", [ContentBlock(type="image", artifact_id=artifact.body["id"])])]
+    else:
+        records = [
+            (
+                "assistant",
+                [
+                    ContentBlock(
+                        type="tool_call",
+                        tool_call_id="quoted",
+                        tool_name="read_file",
+                        data={"path": "example.txt"},
+                    )
+                ],
+            ),
+            (
+                "tool",
+                [
+                    ContentBlock(
+                        type="tool_result", tool_call_id="quoted", text="Quoted historical result"
+                    )
+                ],
+            ),
+        ]
+    identifiers = []
+    async with database.transaction() as transaction:
+        for role, blocks in records:
+            record = await HistoryService(database).record_message(
+                transaction, session, role, blocks, turn_id=history[0]["turn_id"]
+            )
+            identifiers.append(record.id)
+    path = app.state.settings.data_dir / "config.yaml"
+    config = json.loads(path.read_text())
+    profile = config["providers"]["test"]["definition"]["model_profiles"][0]
+    profile["vision"] = profile["tool_calling"] = False
+    path.write_text(json.dumps(config))
+    if large:
+        import zeekagent.application.compression_capture as implementation
+        from zeekagent.application.export_capture import BoundedReader
+
+        class SmallReader(BoundedReader):
+            def __init__(self, transaction, max_bytes):
+                super().__init__(transaction, 1)
+
+        monkeypatch.setattr(implementation, "BoundedReader", SmallReader)
+    response = await client.post(url, json=body, headers=headers)
+    assert response.status_code == 200, response.text
+    assert set(identifiers) <= set(response.json()["preview"]["source_message_ids"])
+    assert calls
+    quoted = json.dumps([call["messages"] for call in calls])
+    assert "iVBORw0KGgo" not in quoted
+    assert (artifact.body["id"] if kind == "image" else "Quoted historical result") in quoted

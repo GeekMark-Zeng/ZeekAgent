@@ -70,6 +70,7 @@ CoreService/docs/
 | [变更提案、审核与合入](implementation/changesets.md) | 不可变提案、目录/文件审核、累计基线、冲突和可恢复文件操作 |
 | [文件工具与原生执行](implementation/file-tools.md) | 原生读写工具、权限配置/实时复核和持久上下文 |
 | [内容搜索与依赖解析](implementation/content-search.md) | ripgrep、固定文本回退、搜索边界和后续二进制打包 |
+| [上下文来源联合验收](implementation/context-provenance.md) | 主/子来源、估算分项、模型切换及固定保护 |
 | [文件写入、快照与核对](implementation/file-mutations.md) | 摘要冲突检查、Plan 写范围、前后产物及未知副作用暂停 |
 | [文本与二进制读写](implementation/encoded-files.md) | Base64 字节分页、显式编码、完整文件摘要与原始字节产物 |
 | [Git 只读工具](implementation/git-reads.md) | 会话副本状态、差异和历史、配置/索引隔离与查询边界 |

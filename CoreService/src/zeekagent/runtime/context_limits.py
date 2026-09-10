@@ -30,7 +30,29 @@ class ContextInputLimit(ServiceError):
 
 
 def is_context_overflow(error: BaseException | None) -> bool:
-    return isinstance(error, (ContextInputLimit, ContextProjectionLimit, ContextOverflowError))
+    return isinstance(
+        error,
+        (
+            ContextInputLimit,
+            ContextProjectionLimit,
+            ContextOverflowError,
+            ProtectedContextIncompatible,
+        ),
+    )
+
+
+class ProtectedContextIncompatible(ServiceError):
+    def __init__(self, identifiers: list[str]) -> None:
+        super().__init__(
+            ErrorCode.MODEL_CAPABILITY_UNSUPPORTED,
+            "The selected model cannot represent pinned context. Choose a compatible model "
+            "or explicitly unpin the source.",
+            422,
+            details={
+                "reason": "protected_context_incompatible",
+                "message_ids": [identifier for identifier in identifiers],
+            },
+        )
 
 
 class ContextProjectionLimit(ServiceError):
@@ -44,6 +66,13 @@ class ContextProjectionLimit(ServiceError):
 
 
 def overflow_diagnostic(error: BaseException) -> Diagnostic:
+    if isinstance(error, ProtectedContextIncompatible):
+        return Diagnostic(
+            code="protected_context_incompatible",
+            severity="error",
+            message=error.message,
+            details=error.details,
+        )
     if isinstance(error, ContextProjectionLimit):
         return Diagnostic(
             code="context_projection_limit",

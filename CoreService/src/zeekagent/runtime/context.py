@@ -13,7 +13,7 @@ from zeekagent.domain.contexts import ContextSource
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.providers import ModelProfile
-from zeekagent.domain.resources import Message
+from zeekagent.domain.resources import ContentBlock, Message
 from zeekagent.domain.runs import RunConfiguration
 from zeekagent.domain.serialization import canonical_json
 from zeekagent.integrations.image_content import image_media_type
@@ -23,7 +23,7 @@ from zeekagent.persistence.execution_repository import nested_invocation_ids
 from zeekagent.persistence.history_queries import message_view
 from zeekagent.persistence.run_repository import run_record, run_row
 from zeekagent.persistence.transactions import Database
-from zeekagent.runtime.context_limits import ContextProjectionLimit
+from zeekagent.runtime.context_limits import ContextProjectionLimit, ProtectedContextIncompatible
 from zeekagent.runtime.context_order import order_context_messages
 from zeekagent.runtime.summary_reuse import SummarySelection, SummarySourceMetadata, reuse_summaries
 
@@ -131,6 +131,17 @@ class ContextAssembler:
                     covered = func.json_each(canonical_json(covered_ids)).table_valued("value")
                     query = query.where(history.messages.c.id.not_in(select(covered.c.value)))
             records = []
+            protected = (
+                set(
+                    await connection.scalars(
+                        query.with_only_columns(history.messages.c.id).where(
+                            history.session_messages.c.pinned.is_(True)
+                        )
+                    )
+                )
+                if config.file_tool_version >= 32
+                else set()
+            )
             total = 0
             async with connection.stream(query.execution_options(yield_per=1)) as result:
                 async for value in result.scalars():
@@ -141,7 +152,19 @@ class ContextAssembler:
                             self.max_projection_bytes,
                         )
                     records.append(Message.model_validate(value))
-        prepared = await self.project(records, profile, has_user_context=bool(reused.messages))
+        prepared = await self.project(
+            records,
+            profile,
+            has_user_context=bool(reused.messages),
+            omittable_image_ids={
+                item.id
+                for item in records
+                if item.turn_id != run.turn_id and item.id not in protected
+            }
+            if config.file_tool_version >= 32 and config.replay_preview_id is None
+            else set(),
+            protected_ids=protected,
+        )
         summary_bytes = sum(
             len(message.model_dump_json().encode("utf-8")) for message in reused.messages
         )
@@ -158,9 +181,17 @@ class ContextAssembler:
         return prepared
 
     async def project(
-        self, records: list[Message], profile: ModelProfile, *, has_user_context: bool = False
+        self,
+        records: list[Message],
+        profile: ModelProfile,
+        *,
+        has_user_context: bool = False,
+        omittable_image_ids: set[str] | None = None,
+        protected_ids: set[str] | None = None,
     ) -> PreparedContext:
         context = PreparedContext()
+        omittable_image_ids = omittable_image_ids or set()
+        protected_ids = protected_ids or set()
         ordered = order_context_messages(records)
         if [message.id for message in ordered] != [message.id for message in records]:
             context.diagnostics.append(
@@ -183,7 +214,9 @@ class ContextAssembler:
                 )
                 continue
             if message.role == "user":
-                content = await self._content(message, profile)
+                content = await self._model_content(
+                    message, profile, context, omittable_image_ids, protected_ids
+                )
                 if content:
                     self._append(
                         context, [HumanMessage(content=content, id=message.id)], [message.id]
@@ -212,8 +245,12 @@ class ContextAssembler:
                 while index < len(records) and records[index].role == "tool":
                     group.append(records[index])
                     index += 1
-                native_group = await self._tool_group(group, profile)
+                native_group = await self._tool_group(
+                    group, profile, context, omittable_image_ids, protected_ids
+                )
                 if native_group is None:
+                    if protected_ids.intersection(item.id for item in group):
+                        raise ProtectedContextIncompatible([item.id for item in group])
                     self._omit(
                         context,
                         group,
@@ -230,7 +267,9 @@ class ContextAssembler:
                     }
                 )
             else:
-                content = await self._content(message, profile)
+                content = await self._model_content(
+                    message, profile, context, omittable_image_ids, protected_ids
+                )
                 if content:
                     self._append(context, [AIMessage(content=content, id=message.id)], [message.id])
                 else:
@@ -300,6 +339,68 @@ class ContextAssembler:
             )
         )
 
+    async def _model_content(
+        self,
+        message: Message,
+        profile: ModelProfile,
+        context: PreparedContext,
+        omittable: set[str],
+        protected: set[str],
+    ) -> list[str | dict[str, Any]]:
+        projected = message
+        while True:
+            try:
+                return await self._content(projected, profile)
+            except ServiceError as error:
+                if error.code != ErrorCode.MODEL_CAPABILITY_UNSUPPORTED:
+                    raise
+                if message.id in protected:
+                    raise ProtectedContextIncompatible([message.id]) from error
+                if message.id not in omittable:
+                    raise
+                skipped = [
+                    block
+                    for block in projected.content_blocks
+                    if block.type == "image"
+                    and block.artifact_id == error.details.get("artifact_id")
+                ]
+                if not skipped:
+                    raise
+                identifiers = {block.block_id for block in skipped}
+                projected = projected.model_copy(
+                    update={
+                        "content_blocks": [
+                            ContentBlock(
+                                type="text",
+                                block_id=block.block_id,
+                                text=(
+                                    "[Historical image omitted because the selected model "
+                                    "cannot accept it; its visual contents are not supplied.]"
+                                ),
+                            )
+                            if block.block_id in identifiers
+                            else block
+                            for block in projected.content_blocks
+                        ]
+                    }
+                )
+                context.diagnostics.append(
+                    Diagnostic(
+                        code="historical_image_omitted",
+                        severity="warning",
+                        message=(
+                            "An incompatible historical image is omitted from this "
+                            "model input; the original history remains available."
+                        ),
+                        details={
+                            "message_id": message.id,
+                            "block_ids": [identifier for identifier in sorted(identifiers)],
+                            "artifact_id": error.details.get("artifact_id"),
+                            "reason": error.message,
+                        },
+                    )
+                )
+
     async def _content(self, message: Message, profile: ModelProfile) -> list[str | dict[str, Any]]:
         content: list[str | dict[str, Any]] = []
         size = 0
@@ -349,7 +450,12 @@ class ContextAssembler:
         return content
 
     async def _tool_group(
-        self, group: list[Message], profile: ModelProfile
+        self,
+        group: list[Message],
+        profile: ModelProfile,
+        context: PreparedContext,
+        omittable: set[str],
+        protected: set[str],
     ) -> list[BaseMessage] | None:
         if not profile.tool_calling:
             return None
@@ -410,6 +516,9 @@ class ContextAssembler:
                         raise ServiceError(
                             ErrorCode.DEPENDENCY_CONFLICT, "The MCP result identity changed.", 409
                         )
+                    restored = self._tool_images(
+                        restored, message, profile, context, omittable, protected
+                    )
                     results.append(
                         restored.model_copy(update={"id": message.id + ":" + block.block_id})
                     )
@@ -428,7 +537,67 @@ class ContextAssembler:
             return None
         return [
             AIMessage(
-                content=await self._content(assistant, profile), id=assistant.id, tool_calls=calls
+                content=await self._model_content(
+                    assistant, profile, context, omittable, protected
+                ),
+                id=assistant.id,
+                tool_calls=calls,
             ),
             *results,
         ]
+
+    def _tool_images(
+        self,
+        native: ToolMessage,
+        source: Message,
+        profile: ModelProfile,
+        context: PreparedContext,
+        omittable: set[str],
+        protected: set[str],
+    ) -> ToolMessage:
+        if source.id not in omittable | protected or not isinstance(native.content, list):
+            return native
+        skipped = {
+            index
+            for index, block in enumerate(native.content)
+            if isinstance(block, dict)
+            and block.get("type") in {"image", "image_url", "input_image"}
+            and (
+                not profile.vision
+                or profile.image_media_types
+                and image_media_type(block) not in profile.image_media_types
+            )
+        }
+        if not skipped:
+            return native
+        if source.id in protected:
+            raise ProtectedContextIncompatible([source.id])
+        context.diagnostics.append(
+            Diagnostic(
+                code="historical_image_omitted",
+                severity="warning",
+                message=(
+                    "Incompatible images in a historical tool result are omitted "
+                    "from this model input; the original result is preserved."
+                ),
+                details={
+                    "message_id": source.id,
+                    "tool_call_id": native.tool_call_id,
+                    "content_indices": [index for index in sorted(skipped)],
+                },
+            )
+        )
+        return native.model_copy(
+            update={
+                "content": [
+                    {
+                        "type": "text",
+                        "text": "[Historical tool image omitted: incompatible with this model.]",
+                    }
+                    if index in skipped
+                    else block
+                    for index, block in enumerate(native.content)
+                ],
+                "artifact": None,
+            }
+        )

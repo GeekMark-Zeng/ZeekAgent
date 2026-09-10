@@ -70,7 +70,7 @@ async def restore_summary_sources(
             image_loader=artifacts.image_input,
             tool_loader=McpResultLoader(artifacts),
             max_projection_bytes=max_projection_bytes,
-        ).project(expanded, profile)
+        ).project(expanded, profile, protected_ids={item.id for item in sources})
         if set(restored.source_ids) != {item.id for item in sources}:
             raise ServiceError(
                 ErrorCode.MODEL_CAPABILITY_UNSUPPORTED,
