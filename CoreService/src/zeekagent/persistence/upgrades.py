@@ -74,6 +74,7 @@ def _backup(database: Path, schema: str | None) -> Path:
                     "created_at": utc_now().isoformat(),
                     "application_revision": schema,
                     "database_sha256": digest,
+                    "data_directory": str(database.parent.resolve()),
                 },
                 indent=2,
             ),

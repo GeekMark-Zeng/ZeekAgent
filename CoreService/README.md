@@ -41,7 +41,7 @@ uv run --locked python -m zeekagent --host 127.0.0.1 --port 8765
 
 当前可以调用：
 
-运行时已覆盖设计中的 146 个 HTTP 操作（109 条路径），包括[工作区导入/导出](docs/implementation/workspace-transfer.md)和[显式 Git 写入](docs/implementation/git-writes.md)。完整 V1 仍在按[任务清单](docs/implementation/task-list.md)完成运行分支和交付验收；端点数量一致不代表最终验收通过。
+运行时已覆盖设计中的 149 个 HTTP 操作（111 条路径），包括[工作区导入/导出](docs/implementation/workspace-transfer.md)和[显式 Git 写入](docs/implementation/git-writes.md)。完整 V1 仍在按[任务清单](docs/implementation/task-list.md)完成运行分支和交付验收；端点数量一致不代表最终验收通过。
 
 | 地址 | 用途 |
 |---|---|
@@ -76,6 +76,8 @@ curl.exe http://127.0.0.1:8765/api/v1/health
 创建资源需携带 `Idempotency-Key`；修改资源使用读取响应中的 `ETag` 作为 `If-Match`。缺少版本返回 428，旧版本返回 412。会话 PATCH 中省略字段表示保持原值，`model_ref: null` 可明确清空，其他非 nullable 字段不能传 null。
 
 服务使用单 Uvicorn worker、数据目录实例锁、独立业务/框架连接和 SQLite WAL。启动时自动执行包内应用迁移；升级现有数据库前生成一致备份，备份位于数据目录的 `backups/`。
+
+停服后可通过 `zeekagent database --data-dir <目录> backup` 创建备份，通过 `validate`、`restore`、`status`、`activate` 和 `recover` 校验及恢复。恢复只覆盖数据库，保留当前配置/文件；旧任务和未完成配置写入不自动重放，核对报告后才能启用服务。完整步骤及中断回滚见[离线恢复说明](docs/implementation/database-restoration.md)。
 
 配置模型后可通过 HTTP 发起后台对话，配置及调用示例见 [模型接入](docs/implementation/model-integration.md)。同会话串行、跨会话受并发上限约束，客户端断开不取消任务；引导在模型/工具安全边界生效，显式取消会停止在途请求、等待文件工作线程退出并保留部分输出。重启会继续领取已接受的排队任务，执行中断的任务标记为需要恢复核对。当前 Build 已可通过[文件工具](docs/implementation/file-tools.md)读写就绪的受信任本机会话副本，Plan 可读取并写入 .plan 计划文档。普通文件修改使用摘要前置条件和前后快照，未知效果保留恢复核对状态，详见[写入与核对](docs/implementation/file-mutations.md)；本机 Shell 的逐次审批、前后台命令、输出产物与进程管理已接入，见[本机执行](docs/implementation/processes.md)。最新确认检查点的 continue 和持久提问/文件审批可沿原执行线恢复；目录删除、容器、完整 Agent 阶段及历史重放继续实现。
 

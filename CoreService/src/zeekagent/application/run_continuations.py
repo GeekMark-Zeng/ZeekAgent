@@ -16,6 +16,7 @@ from zeekagent.persistence import conversation_tables, execution_tables
 from zeekagent.persistence.continuation_tables import run_continuations
 from zeekagent.persistence.execution_repository import get_invocation
 from zeekagent.persistence.operation_tables import operations
+from zeekagent.persistence.restore_guard import pending_restored_runs, release_restored_run
 from zeekagent.persistence.run_repository import (
     accepted,
     check_identity,
@@ -109,6 +110,12 @@ class RunContinuationService:
         row = await run_row(transaction.connection, identifier)
         run = run_record(row)
         check_identity(run, version=version, generation=request.expected_generation)
+        if not extend_runtime and identifier in await pending_restored_runs(transaction.connection):
+            raise ServiceError(
+                ErrorCode.DEPENDENCY_CONFLICT,
+                "Restored runs require explicit continuation after external-effect review.",
+                409,
+            )
         if run.status not in {
             "paused",
             "recovery_required",
@@ -239,6 +246,7 @@ class RunContinuationService:
                 },
             )
         )
+        await release_restored_run(transaction.connection, identifier)
         updated = await save_run(transaction, run)
         await run_event(
             transaction,

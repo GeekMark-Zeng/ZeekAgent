@@ -22,6 +22,7 @@ from zeekagent.persistence.continuation_tables import run_continuations
 from zeekagent.persistence.execution_repository import execution_event, get_invocation
 from zeekagent.persistence.history_queries import latest_message
 from zeekagent.persistence.operation_tables import operations
+from zeekagent.persistence.restore_guard import pending_restored_runs
 from zeekagent.persistence.run_repository import (
     run_event,
     run_record,
@@ -97,6 +98,7 @@ class ExecutionRecovery:
                 .values(status="consumed")
             )
         async with self.database.engine.connect() as connection:
+            restored_ids = await pending_restored_runs(connection)
             invocation_ids = list(
                 (
                     await connection.scalars(
@@ -271,7 +273,7 @@ class ExecutionRecovery:
                         else:
                             exists = None
                         valid = valid and exists is not None
-                if valid:
+                if valid and current.id not in restored_ids:
                     row = await run_row(transaction.connection, current.id)
                     await transition(
                         transaction,

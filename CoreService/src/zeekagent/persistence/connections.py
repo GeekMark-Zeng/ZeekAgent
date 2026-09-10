@@ -18,14 +18,16 @@ from zeekagent.config import AppSettings
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.serialization import new_id
 from zeekagent.persistence.checkpoint_saver import ManagedSqliteSaver
+from zeekagent.persistence.restore_guard import require_runtime_ready
 from zeekagent.persistence.tables import service_meta
 from zeekagent.persistence.transactions import Database
 from zeekagent.persistence.upgrades import framework_versions, migrate, prune_upgrade_backups
 
 
 class Connections:
-    def __init__(self, settings: AppSettings) -> None:
+    def __init__(self, settings: AppSettings, *, maintenance: bool = False) -> None:
         self.settings = settings
+        self._maintenance = maintenance
         self.database: Path = settings.data_dir / "zeek.db"
         self.engine: AsyncEngine | None = None
         self.saver: AsyncSqliteSaver | None = None
@@ -49,6 +51,8 @@ class Connections:
             ) from exc
         self._stack.callback(self._lock.release)
         try:
+            if not self._maintenance:
+                await asyncio.to_thread(require_runtime_ready, self.settings.data_dir)
             self.engine = create_async_engine(
                 URL.create("sqlite+aiosqlite", database=str(self.database)),
                 connect_args={"timeout": self.settings.sqlite_busy_timeout_ms / 1000},

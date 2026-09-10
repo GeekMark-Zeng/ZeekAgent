@@ -13,8 +13,14 @@ from zeekagent.config import AppSettings
 
 
 def main() -> None:
+    if sys.argv[1:2] == ["database"]:
+        from zeekagent.database_cli import main as database_main
+
+        database_main(sys.argv[2:])
+        return
     parser = argparse.ArgumentParser(
-        prog="zeekagent", description="Run the ZeekAgent core service."
+        prog="zeekagent",
+        description="Run the core service; use 'database --help' for offline maintenance.",
     )
     parser.add_argument("--version", action="version", version=__version__)
     parser.add_argument("--host", help="Loopback bind address.")

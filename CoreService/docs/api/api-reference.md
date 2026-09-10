@@ -1164,6 +1164,8 @@ workspace_id=null 创建无工作区会话。工作区会话（包括 Plan）在
 
 `POST /api/v1/runs/{run_id}/inputs` — 提交运行中引导或所请求的输入
 
+[离线备份恢复](../implementation/database-restoration.md)后，被恢复流程保留为 recovery_required 的 Run 允许补交已有问题的 answer；不会自动续跑，仍须以当前版本显式调用 resume。此例外不开放 steer，也不改变普通执行中断的输入规则。
+
 当问题 reason 为 `mcp_elicitation` 时，以单个文本块提交 JSON，结构须符合该问题 input_schema 中的 `x-zeek-mcp-resume-schema`，例如 `{"responses":{"label":{"action":"accept","content":{"value":"amber"}}}}`；decline/cancel 不携带 content。响应键、动作、表单字段和非有限数字均校验，不下载外部 Schema。服务在所有待答问题解决后，将持久回答映射为原生中断恢复值。
 
 steer 的 mentioned_agents 与正文中有效的已知 @提及会在下一代次强制调用对应子 Agent，仍受冻结目录和父级权限限制。answer 只解析问题答案，其 mentioned_agents 必须为空；需要新子任务时另行提交 steer。代码、引用、URL 和邮箱中的 @ 不触发委派。

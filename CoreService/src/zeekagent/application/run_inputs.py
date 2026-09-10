@@ -18,6 +18,7 @@ from zeekagent.domain.serialization import content_digest, new_id, utc_now
 from zeekagent.domain.tool_permissions import ToolPermissionSnapshot
 from zeekagent.persistence import run_tables as tables
 from zeekagent.persistence.approval_repository import supersede_approvals
+from zeekagent.persistence.restore_guard import pending_restored_runs
 from zeekagent.persistence.run_repository import (
     check_identity,
     run_event,
@@ -50,7 +51,17 @@ class RunInputService:
             row = await run_row(transaction.connection, run_id)
             run = run_record(row)
             check_identity(run, version=version, generation=request.expected_generation)
-            if run.status not in {"running", "paused", "waiting_input", "waiting_approval"}:
+            restored_answer = (
+                run.status == "recovery_required"
+                and request.kind == "answer"
+                and run.id in await pending_restored_runs(transaction.connection)
+            )
+            if not restored_answer and run.status not in {
+                "running",
+                "paused",
+                "waiting_input",
+                "waiting_approval",
+            }:
                 raise ServiceError(
                     ErrorCode.DEPENDENCY_CONFLICT,
                     "This run cannot accept steering or answers.",
