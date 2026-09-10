@@ -55,7 +55,7 @@ CoreService/docs/
 | [意图与规划路由](implementation/conversation-pipeline.md) | 原生结构化分类、独立意图模型、只规划边界及先规划后实现 |
 | [自动验证与受限修复](implementation/verification.md) | 项目检查、快照证据、最多三次修复及暂停恢复 |
 | [自动摘要与工具输出预览](implementation/context-compression.md) | 实际摘要调用、完整产物、轮次分层、原生状态与来源恢复 |
-| [外部文件读取](implementation/external-files.md) | 真实路径、硬权限、原生审批、精确 Grant 与撤销 |
+| [外部文件访问](implementation/external-files.md) | 读写权限、原生审批、Grant、前后产物和跨会话效果保护 |
 | [官方 Store 语义检索](implementation/semantic-memory.md) | 独立 embedding Provider、正文索引、共享 Top-K、实时权威事实核对 |
 | [持久自动记忆提取](implementation/memory-extraction.md) | 增量来源、分段、重启续队列、去重、删除抑制与失败通知 |
 | [索引重建与恢复](implementation/index-rebuild.md) | 按作用域重建、进度/取消、同任务恢复、原生 Store 半成品保护 |

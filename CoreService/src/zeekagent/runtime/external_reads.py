@@ -35,6 +35,42 @@ if TYPE_CHECKING:
 READ_NAMES = frozenset({"read_file", "list_directory", "search_files", "search_content"})
 
 
+def sensitive_path(target: Path, data_root: Path, *, inside: bool = False) -> bool:
+    parts = {part.casefold() for part in target.parts}
+    name_lower = target.name.casefold()
+    sensitive = (
+        bool(
+            parts
+            & {
+                ".ssh",
+                ".aws",
+                ".azure",
+                ".gnupg",
+                "credentials.json",
+                "credentials.yaml",
+                "auth.json",
+                ".netrc",
+                ".npmrc",
+                ".pypirc",
+                "shadow",
+                "gshadow",
+                "opasswd",
+                "master.passwd",
+            }
+        )
+        or (
+            name_lower == ".env"
+            or name_lower.startswith(".env.")
+            and name_lower not in {".env.example", ".env.sample"}
+        )
+        or name_lower.startswith(("id_rsa", "id_ed25519"))
+        or target.suffix.lower() in {".key", ".pem", ".p12", ".pfx"}
+        or target.is_relative_to(data_root)
+        and not inside
+    )
+    return sensitive
+
+
 def read_path(arguments: dict[str, Any]) -> Path:
     raw = arguments.get("path", ".")
     if not isinstance(raw, str) or not raw or len(raw) > 4096:
@@ -92,6 +128,11 @@ class ExternalReads:
             and not str(arguments.get("path", "")).startswith("skill://")
         )
 
+    def action(self, name: str, scope: ReadScope) -> ActionFacts:
+        return ActionFacts(
+            name, "file_read", (scope.path,), read_only=True, high_risk=scope.high_risk
+        )
+
     def resolve(self, name: str, arguments: dict[str, Any]) -> ReadScope:
         parent = self.parent
         root = parent.files.root if parent.files is not None else None
@@ -147,38 +188,7 @@ class ExternalReads:
         boundary = root if inside else target if directory else target.parent
         assert boundary is not None
         identity = boundary.stat()
-        parts = {part.casefold() for part in target.parts}
-        name_lower = target.name.casefold()
-        sensitive = (
-            bool(
-                parts
-                & {
-                    ".ssh",
-                    ".aws",
-                    ".azure",
-                    ".gnupg",
-                    "credentials.json",
-                    "credentials.yaml",
-                    "auth.json",
-                    ".netrc",
-                    ".npmrc",
-                    ".pypirc",
-                    "shadow",
-                    "gshadow",
-                    "opasswd",
-                    "master.passwd",
-                }
-            )
-            or (
-                name_lower == ".env"
-                or name_lower.startswith(".env.")
-                and name_lower not in {".env.example", ".env.sample"}
-            )
-            or name_lower.startswith(("id_rsa", "id_ed25519"))
-            or target.suffix.lower() in {".key", ".pem", ".p12", ".pfx"}
-            or target.is_relative_to(parent.settings.data_dir.resolve())
-            and not inside
-        )
+        sensitive = sensitive_path(target, parent.settings.data_dir, inside=inside)
         return ReadScope(
             target,
             boundary,
@@ -239,9 +249,7 @@ class ExternalReads:
         for settings in settings_to_check:
             decision = await asyncio.to_thread(
                 PermissionPolicy().evaluate,
-                ActionFacts(
-                    name, "file_read", (scope.path,), read_only=True, high_risk=scope.high_risk
-                ),
+                self.action(name, scope),
                 workspace=parent.files.root if parent.files is not None else None,
                 automatic=settings.automatic_level,
                 limits=limits,

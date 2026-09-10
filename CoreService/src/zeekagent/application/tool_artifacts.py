@@ -1,6 +1,7 @@
 """Publish stable immutable output owned by one managed tool operation."""
 
 import asyncio
+from typing import Literal
 
 from sqlalchemy import insert, select
 
@@ -22,8 +23,10 @@ async def publish_tool_artifact(
     data: bytes,
     media_type: str,
     filename: str,
+    *,
+    role: Literal["output", "before", "after"] = "output",
 ) -> Artifact:
-    identifier = "artifact_" + sha256_hex({"operation": operation.id, "role": "output"})
+    identifier = "artifact_" + sha256_hex({"operation": operation.id, "role": role})
     digest = await asyncio.to_thread(service.blobs.put, data)
     async with service.database.transaction() as transaction:
         existing = await transaction.connection.scalar(
@@ -52,6 +55,7 @@ async def publish_tool_artifact(
                 "operation_id": operation.id,
                 "run_id": run.id,
                 "session_id": run.session_id,
+                **({"file_stage": role} if role != "output" else {}),
             },
         )
         await transaction.connection.execute(

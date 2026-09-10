@@ -266,13 +266,15 @@ async def test_runtime_limit_pauses_and_closes_the_active_model_stream(running_s
     app, client, probe, session_id = running_service
     path = app.state.settings.data_dir / "config.yaml"
     document = json.loads(path.read_text(encoding="utf-8"))
-    document["settings"]["limits"] = {"run_active_seconds": 1}
+    # Admission and graph preparation also consume runtime; allow the stream to open first.
+    document["settings"]["limits"] = {"run_active_seconds": 5}
     path.write_text(json.dumps(document), encoding="utf-8")
     probe.hold = True
     accepted = (await create_turn(client, session_id, "limited")).json()
+    assert await asyncio.wait_for(probe.started.get(), timeout=6) == 1
     run = await wait_status(client, accepted["run_id"], {"paused", "failed"})
     assert run["status"] == "paused"
-    assert run["elapsed_ms"] >= 1000
+    assert run["elapsed_ms"] >= 5000
     await wait_settled_snapshot(client, accepted["run_id"])
     assert probe.streams[0].closed
     snapshot = (await client.get(f"/api/v1/runs/{run['id']}/snapshot")).json()

@@ -2,7 +2,7 @@
 
 [返回索引](../README.md) · [任务清单](task-list.md) · [文件工具](file-tools.md)
 
-运行配置版本 28 接入外部读取：read_file、list_directory、search_files、search_content。仍通过原生 ToolNode、ToolMessage 和 interrupt 执行，不新增 Agent 循环或文件调用 HTTP 入口。当前本节实现读取；外部写入仍在后续任务中。工作副本子目录删除已由版本 29 接入，见[文件修改](file-mutations.md)。
+运行配置版本 28 接入外部读取：read_file、list_directory、search_files、search_content。仍通过原生 ToolNode、ToolMessage 和 interrupt 执行，不新增 Agent 循环或文件调用 HTTP 入口。版本 31 增加外部普通文件的 write_file、edit_file 和 delete_file。工作副本子目录删除已由版本 29 接入，见[文件修改](file-mutations.md)。
 
 ## 路径和权限
 
@@ -23,3 +23,17 @@ search_files 增加可选 path，默认 `.`；pattern 相对于所选目录。�
 授权请求使用 normalized_action.kind=file_read_permission 的 Operation，它记录授权意图，不代表文件写入或待核对副作用。实际只读工具执行仍记录 tool Attempt、tool_result 及 operation_id=null 的工具事件；返回结果可携带 authorization_operation_id 关联授权。该意图保持 not_started 不表示读取尚未发生，执行结果以工具记录为准。
 
 已验证批准前无正文读取、拒绝、精确 Grant 复用/撤销、凭据逐次确认、参数编辑、目录替换、默认上限不可越过、工作副本 D47、无工作区自动级别、目录/搜索范围、链接拒绝和畸形路径。17 项新增及 36 项既有相关功能验证分批通过，1 项宿主权限相关测试跳过；真实其他操作系统仍需验收。
+
+## 外部普通文件修改（版本 31）
+
+无工作区会话也可由具有 full 上限的自定义主 Agent 使用三个文件修改工具。参数沿用现有文件工具：覆盖、编辑或删除必须提供当前 expected_digest；创建时省略或 null 表示文件必须不存在；write_file 支持 UTF-8/base64 并创建缺失父目录。工作副本仍使用相对路径；无工作区必须提供绝对本机路径。上限仍取配置与 4 MiB 的较小值。
+
+默认 Build 的 workspace_full 上限没有扩大。冻结/实时用户、项目、Agent 和父级权限均生效；Plan 和委托的副本文件范围不能授权外部写入。已登记项目的原目录通过审核应用变更，服务数据通过资源 API 修改，外部工具不能绕过这些入口；目录删除仍只支持会话工作副本子目录。链接、junction、Git 管理数据、设备/共享路径和特殊文件均拒绝。
+
+普通越界操作按精确参数、路径、根身份和执行模式审批，可保存会话/项目/用户 Grant。已知凭据、Agent 配置路径及系统目录逐次审批，不提供可复用授权；full 自动级别可执行普通外部文件操作，但不跳过这些逐次审批。审批前不打开原文件正文。每次恢复和实际效果前重读权限及目标身份；批准或记住授权不覆盖摘要冲突、撤销和根目录替换。参数编辑仅执行最终批准的目标。
+
+每次修改登记 kind=external_file 的真实 Operation，execution_context.working_copy_id 为 null，不混入副本变更集合。原文件和实际结果分别发布为不可变二进制 Artifact，origin.kind=tool，file_stage 为 before/after，由该 Operation 保护；不存在的一侧对应 Artifact ID 为 null。结果提供 path、root_path、operation_id、digest、before_file_artifact_id、after_file_artifact_id 和 status，不伪造整个外部目录的快照。
+
+同一服务内相同目标的外部修改串行，进入执行前再次核对摘要。已存在 running/unknown 效果时，其他会话对同一目标的修改也进入恢复核对；不自动覆盖未知结果。效果或收据不确定时停止后续模型调用。已确认成功的收据在原生恢复中复用，保留用户之后的文件修改，包括原操作创建了父目录的情况。外部文件修改不由会话分叉、checkpoint 或副本审核自动回滚。
+
+专项验证覆盖审批/拒绝、创建父目录、覆盖/编辑/删除、二进制前后产物、内容/权限/根替换、管理目录保护、Grant 复用/撤销、参数编辑、自动权限/凭据逐次审批、未知结果跨会话保护、并发摘要冲突和成功收据恢复。与读取工具相同，这些本机检查不构成对不合作外部进程的 OS 级原子隔离；隔离会话经服务代理操作已授权文件，不扩大容器挂载。

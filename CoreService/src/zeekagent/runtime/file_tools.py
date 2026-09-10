@@ -75,6 +75,7 @@ from zeekagent.runtime.agent_policy import AgentPolicy
 from zeekagent.runtime.artifact_tools import read_artifact
 from zeekagent.runtime.event_projection import GraphEventProjection
 from zeekagent.runtime.external_reads import READ_NAMES, ExternalReads
+from zeekagent.runtime.external_writes import EXTERNAL_WRITE_NAMES, ExternalWrites
 from zeekagent.runtime.human_tools import AskUserInput, ask_user, review_operation
 from zeekagent.runtime.instruction_context import InstructionContext
 from zeekagent.runtime.mcp_tools import McpTools
@@ -164,6 +165,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
         self.processes = processes
         self.agent_policy = AgentPolicy(self.journal.database, settings, configuration)
         self.external_reads = ExternalReads(self)
+        self.external_writes = ExternalWrites(self)
         self.skill_context = (
             SkillContext(
                 SkillService(self.journal.database, settings, settings.user_home),
@@ -282,6 +284,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             return
         copy = await self.copy()
         if copy is None:
+            self.external_writes.register()
             if self.configuration.file_tool_version >= 28:
                 for name, read_schema in (
                     ("read_file", EncodedReadFileInput),
@@ -486,6 +489,12 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
 
         GitTools(self).register(copy)
         for name, description, schema in definitions:
+            if self.configuration.file_tool_version >= 31 and name in EXTERNAL_WRITE_NAMES:
+                description += (
+                    " Use relative paths for the session copy. Absolute external paths "
+                    "require full ceilings and may need review; managed originals and "
+                    "service data are excluded."
+                )
             if self.configuration.file_tool_version >= 28 and name in READ_NAMES:
                 description += (
                     " Paths can be relative to the copy or explicit absolute local paths."
@@ -539,6 +548,8 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                 and str(arguments.get("path", "")).startswith("skill://")
             ):
                 return canonical_json(await self.skill_context.read(arguments))
+            if self.external_writes.handles(name, arguments):
+                return canonical_json(await self.external_writes.execute(name, arguments))
             if self.external_reads.handles(name, arguments):
                 encoded = canonical_json(await self.external_reads.execute(name, arguments))
                 if len(encoded.encode("utf-8")) > 128 * 1024:
@@ -717,6 +728,9 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                     403,
                 )
             await self.check_generation()
+            return
+        if self.external_writes.handles(name, arguments):
+            await self.external_writes.policy(name, arguments, agent_limit)
             return
         if self.external_reads.handles(name, arguments):
             await self.external_reads.policy(name, arguments, agent_limit)
