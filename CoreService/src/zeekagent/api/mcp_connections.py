@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import JSONResponse
 
 from zeekagent.api.dependencies import (
@@ -74,9 +74,18 @@ async def close_connection(
 
 
 @router.get("/mcp-servers/{server_id}/tools", operation_id="listMcpTools")
-async def list_tools(server_id: str, service: Connections, page: Paging) -> McpToolPage:
+async def list_tools(
+    server_id: str,
+    service: Connections,
+    page: Paging,
+    session_id: Annotated[str | None, Query(min_length=1)] = None,
+) -> McpToolPage:
     return await service.tools(
-        server_id, limit=page.limit, cursor=page.cursor, snapshot_cursor=page.snapshot_cursor
+        server_id,
+        session_id=session_id,
+        limit=page.limit,
+        cursor=page.cursor,
+        snapshot_cursor=page.snapshot_cursor,
     )
 
 

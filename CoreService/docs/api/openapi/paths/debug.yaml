@@ -176,6 +176,7 @@
         $ref: ../openapi.yaml#/components/schemas/Id
       example: run_01
     - $ref: ../openapi.yaml#/components/parameters/IfMatch
+    - $ref: ../openapi.yaml#/components/parameters/IdempotencyKey
     requestBody:
       required: true
       content:

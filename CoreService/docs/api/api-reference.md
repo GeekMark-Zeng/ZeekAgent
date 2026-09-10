@@ -2,7 +2,7 @@
 
 [返回文档总索引](../README.md)
 
-> 接口规范版本：1.0.0-rc.38；日期：2026-09-10。状态：V1 设计与实施契约；验收范围见实施记录，运行时另行导出 OpenAPI。
+> 接口规范版本：1.0.0-rc.39；日期：2026-09-10。状态：V1 设计与实施契约；验收范围见实施记录，运行时另行导出 OpenAPI。
 > 本文依据已确认的 D01–D74 和运行/存储契约展开；不代表业务实现或端到端验收已完成。
 
 本规范定义 **149 个操作、111 个路径、299 个数据模型**。OpenAPI 采用 3.1.0，以便使用 JSON Schema 2020-12 的联合类型和条件约束，并兼顾工具兼容性。
@@ -214,6 +214,7 @@ curl -N 'http://127.0.0.1:8765/api/v1/events?run_id=run_01'
 | 字段 | 位置 | 必填 | 类型 | 说明 |
 |---|---|---|---|---|
 | `If-Match` | 请求头 | 是 | 字符串 | 资源的强 ETag，例如 "3"；具体版本目标见本操作说明。 |
+| `Idempotency-Key` | 请求头 | 是 | 字符串 | 同一逻辑修改使用同一键；相同键配合不同语义输入返回 409。 |
 
 **请求正文**：`application/json` → [SettingsPatch](api-models.md#settingspatch)
 
@@ -421,6 +422,7 @@ curl -N 'http://127.0.0.1:8765/api/v1/events?run_id=run_01'
 |---|---|---|---|---|
 | `workspace_id` | 路径 | 是 | [Id](api-models.md#id) | 工作区 ID；ID 为不透明标识，不用于推导路径。 |
 | `If-Match` | 请求头 | 是 | 字符串 | 资源的强 ETag，例如 "3"；具体版本目标见本操作说明。 |
+| `Idempotency-Key` | 请求头 | 是 | 字符串 | 同一逻辑修改使用同一键；相同键配合不同语义输入返回 409。 |
 
 **请求正文**：`application/json` → [WorkspaceConfigurationPatch](api-models.md#workspaceconfigurationpatch)
 
@@ -3349,7 +3351,7 @@ If-Match 检查由 server_id 和 session_id 选定的连接。只关闭该连接
 
 `GET /api/v1/mcp-servers/{server_id}/tools` — 列出已发现的 MCP 工具
 
-列出已发现的 MCP 工具。
+默认返回服务器的共享已发现目录。指定 session_id 时，新快照只在该会话持有对应 ready/idle 连接时返回目录；未连接、已断连返回空列表，会话不存在返回 404。读取不会发起连接或重新发现。游标绑定会话筛选条件，断连后仍可读完已捕获的分页；工具启用、目录批准与调用权限独立判断。
 
 **参数**
 
@@ -4538,6 +4540,7 @@ system_keyring 使用系统保存的主密钥，并在数据库中保存密文�
 |---|---|---|---|---|
 | `run_id` | 路径 | 是 | [Id](api-models.md#id) | 运行 ID；ID 为不透明标识，不用于推导路径。 |
 | `If-Match` | 请求头 | 是 | 字符串 | 资源的强 ETag，例如 "3"；具体版本目标见本操作说明。 |
+| `Idempotency-Key` | 请求头 | 是 | 字符串 | 同一逻辑修改使用同一键；相同键配合不同语义输入返回 409。 |
 
 **请求正文**：`application/json` → [BreakpointsUpdate](api-models.md#breakpointsupdate)
 
@@ -4746,6 +4749,7 @@ If-Match 检查固定消息集合的版本。固定操作保留合法的工具�
 |---|---|---|---|---|
 | `session_id` | 路径 | 是 | [Id](api-models.md#id) | 会话 ID；ID 为不透明标识，不用于推导路径。 |
 | `If-Match` | 请求头 | 是 | 字符串 | 资源的强 ETag，例如 "3"；具体版本目标见本操作说明。 |
+| `Idempotency-Key` | 请求头 | 是 | 字符串 | 同一逻辑修改使用同一键；相同键配合不同语义输入返回 409。 |
 
 **请求正文**：`application/json` → [ContextPinsUpdate](api-models.md#contextpinsupdate)
 

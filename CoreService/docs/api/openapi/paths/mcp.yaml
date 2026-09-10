@@ -554,7 +554,10 @@
     - MCP
     operationId: listMcpTools
     summary: List discovered MCP tools
-    description: List discovered MCP tools.
+    description: List the shared discovered server catalog. When session_id is supplied, a new snapshot is
+      empty unless that session has a ready or idle connection to this server. A missing session returns 404.
+      Reading does not connect or rediscover tools. Pagination is bound to the selected session and retains
+      the captured catalog after disconnection; tool enablement and execution permissions remain separate.
     responses:
       '200':
         description: Successful response.

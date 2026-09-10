@@ -665,11 +665,38 @@ class McpConnectionService:
         await self.recover()
 
     async def tools(
-        self, server_id: str, *, limit: int, cursor: str | None, snapshot_cursor: str | None
+        self,
+        server_id: str,
+        *,
+        limit: int,
+        cursor: str | None,
+        snapshot_cursor: str | None,
+        session_id: str | None = None,
     ) -> McpToolPage:
         await self.servers.get(server_id)
 
         async def read(transaction: Transaction) -> list[dict[str, Any]]:
+            if session_id is not None:
+                session = (
+                    (
+                        await transaction.connection.execute(
+                            select(sessions).where(sessions.c.id == session_id)
+                        )
+                    )
+                    .mappings()
+                    .one_or_none()
+                )
+                if session is None:
+                    raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Session not found.", 404)
+                connected = await transaction.connection.scalar(
+                    select(mcp_connections.c.id).where(
+                        mcp_connections.c.server_id == server_id,
+                        mcp_connections.c.session_id == session_id,
+                        mcp_connections.c.status.in_(["ready", "idle"]),
+                    )
+                )
+                if connected is None:
+                    return []
             return list(
                 await transaction.connection.scalars(
                     select(mcp_tools.c.snapshot_json)
@@ -681,7 +708,11 @@ class McpConnectionService:
         return McpToolPage.model_validate(
             (
                 await self.paginator.page(
-                    {"kind": "mcp_tools", "server_id": server_id},
+                    {
+                        "kind": "mcp_tools",
+                        "server_id": server_id,
+                        **({"session_id": session_id} if session_id is not None else {}),
+                    },
                     read,
                     limit=limit,
                     cursor=cursor,
