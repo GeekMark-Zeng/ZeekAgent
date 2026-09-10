@@ -3,19 +3,19 @@
 [返回文档总索引](../README.md)
 
 > 来源：[功能设计蓝图](pre-design.md)，V1.0，2026-09-04。  
-> 本文状态：**设计定稿候选，待用户整体确认**，已同步 D01–D35；不代表已批准开始实现。所有需求行的实现状态统一为 **“已识别，未实现”**；精确依赖锁定与本地兼容验证尚未完成。  
-> 本次修订日期：2026-09-06；原始蓝图日期及既有框架核验日期保持不变。  
+> 本文状态：**需求范围与设计决策追踪表**。用户已授权实现，代码及多轮验证已落在 CoreService；当前完成情况以[任务清单](../implementation/task-list.md)、[实施记录](../implementation/progress.md)和[剩余交付计划](../implementation/delivery-plan.md)为准。表内“待设计/待验证”保留设计阶段记录，不作为当前统一实现状态。  
+> 本次状态说明修订日期：2026-09-10；原始蓝图日期、需求 ID 及既有框架核验日期保持不变。  
 > 本文不删减蓝图功能，不修改原蓝图，不把 V1 功能自行调整为 V2。UI 交互不由 CoreService 实现，但其依赖的服务能力必须保留。
 
 原始能力栏保留蓝图意图；细节与已确认决策不同时，以最后一栏明确引用的 D 编号修订为准，不暗改原蓝图。D12 已接受 v3 流和新 MCPAdapter 的 beta 取舍；D13 明确不引入 Deep Agents，采用 StateGraph + create_agent 并复用其他适用的官方能力。D16 对 Skill 行为的接受不推翻 D13：Deep Agents 的 SkillsMiddleware、FilesystemMiddleware、SubAgentMiddleware 候选均已排除，Skill 功能完整保留，采用已核验的 LangChain 本体官方模式并补薄适配。
 
-D21 的明确决定是仅依赖本机访问，不要求客户端配对凭证；不得沿用原推荐中的配对流程。D24 的明确决定是 Gist 默认公开、发布前预览；不得沿用原推荐的 secret 默认值。这些决定只规定未来产品行为，不代表当前已获准发布任何会话或开始实现代码。
+D21 的明确决定是仅依赖本机访问，不要求客户端配对凭证；不得沿用原推荐中的配对流程。D24 的明确决定是 Gist 默认公开、发布前预览；不得沿用原推荐的 secret 默认值。实现已获授权；Gist 发布仍须针对具体内容预览由用户显式触发。
 
 D29 是用户明确授权的阶段调整：Python/JS 工作流 code 节点及其依赖构建移至 V2，V1 提供其余五种类型；原始能力栏仍保留六类蓝图意图。run_shell 和 Plugin 独立依赖继续属于 V1。导入或执行 V1 工作流中的 code 节点返回 `node_type_not_supported`，附 `current_phase: V1`，不得静默忽略或替换执行。
 
 D33 仅采用系统钥匙环或环境变量：keyring 保存随机主密钥，cryptography 加密数据库凭据；钥匙环不可用只能配置/修复钥匙环或改用环境引用，不设计主口令/KDF/解锁备选，环境实际值不持久化。D34 已选 Tavily 默认、Brave 可选。D35 已选 Python 3.12、FastAPI/Uvicorn、Pydantic 2、SQLAlchemy 2 async + aiosqlite/Alembic、HTTPX、PyYAML、jsonschema、python-jsonlogic 受限 profile、uv/setuptools、ruff/mypy、pytest；包级选型确认不等于已锁版本或完成运行验证。
 
-架构设计见 [../architecture/architecture-design.md](../architecture/architecture-design.md)，已确认决定与后续问题见 [../architecture/architecture-decisions.md](../architecture/architecture-decisions.md)，LangGraph 图与流式能力证据见 [../references/langgraph-capability-audit.md](../references/langgraph-capability-audit.md)，Store、摘要、Skills 与 MCP 证据见 [../references/langchain-integrations-audit.md](../references/langchain-integrations-audit.md)。需求中的实现建议须结合用户决策与框架证据定稿；已核验 API 的依赖组合、跨平台行为及故障恢复仍须在获准实现后运行验证。
+架构设计见 [../architecture/architecture-design.md](../architecture/architecture-design.md)，已确认决定与后续问题见 [../architecture/architecture-decisions.md](../architecture/architecture-decisions.md)，LangGraph 图与流式能力证据见 [../references/langgraph-capability-audit.md](../references/langgraph-capability-audit.md)，Store、摘要、Skills 与 MCP 证据见 [../references/langchain-integrations-audit.md](../references/langchain-integrations-audit.md)。需求中的实现建议须结合用户决策与框架证据定稿；依赖组合及多项故障恢复已经过本地验证；尚未验收的跨平台、真实服务和恢复边界见剩余交付计划。
 
 ## 阅读约定
 
@@ -23,7 +23,7 @@ D33 仅采用系统钥匙环或环境变量：keyring 保存随机主密钥，cr
 - “V1 服务”表示首版 CoreService 能力；“V2 服务”表示后续规划、首版需要评估扩展点；“UI”表示客户端负责呈现。
 - “V1 服务 + UI”表示服务负责数据、指令与状态，客户端负责交互和渲染。它不授权在本目录实现 UI。
 - “建议服务端责任 / 验收观察点”描述外部可观察结果，不预先承诺蓝图中的示例代码或 API 完全正确。
-- “决定 / 未决细节 / 证据”同时记录已确认修订和真正剩余的问题，不能作为静默缩减范围的依据。D01–D35 均指 [已确认架构决策](../architecture/architecture-decisions.md)；`已核验` 指官方文档或源码支持，`待运行验证` 指尚未验证具体依赖和环境；具体工程规格随整体设计审阅，不重新把已选包标为技术候选。
+- “决定 / 未决细节 / 证据”记录设计时的修订、问题和框架依据；当前剩余问题查阅实施清单，不能作为静默缩减范围的依据。D01–D35 均指 [已确认架构决策](../architecture/architecture-decisions.md)；`已核验` 指官方文档或源码支持，`待运行验证` 指尚未验证具体依赖和环境；具体工程规格随整体设计审阅，不重新把已选包标为技术候选。
 
 ## 1. 核心架构
 
