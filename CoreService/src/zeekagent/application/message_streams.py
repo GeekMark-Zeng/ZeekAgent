@@ -1,5 +1,6 @@
 """Batch public model output into immutable message versions and transactional events."""
 
+from collections.abc import Sequence
 from typing import Literal
 
 from sqlalchemy import insert, select, update
@@ -7,6 +8,12 @@ from sqlalchemy.engine import RowMapping
 
 from zeekagent.application.execution import require_running
 from zeekagent.application.history import HistoryService
+from zeekagent.application.tool_streams import (
+    BlockCursor,
+    ToolCallFragment,
+    apply_tool_fragment,
+    complete_blocks,
+)
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.models import Diagnostic, StrictModel
 from zeekagent.domain.resources import ContentBlock, Message, NonemptyString
@@ -24,12 +31,6 @@ class StreamFragment(StrictModel):
     block_index: NonnegativeInt
     kind: Literal["text", "reasoning"]
     text: str
-
-
-class BlockCursor(StrictModel):
-    block_id: str
-    kind: Literal["text", "reasoning"]
-    next_delta_index: NonnegativeInt = 0
 
 
 async def stream_row(transaction: Transaction, attempt_id: str) -> RowMapping:
@@ -93,7 +94,9 @@ class MessageStreams:
             )
             return message
 
-    async def append(self, attempt_id: str, fragments: list[StreamFragment]) -> Message:
+    async def append(
+        self, attempt_id: str, fragments: Sequence[StreamFragment | ToolCallFragment]
+    ) -> Message:
         async with self.database.transaction() as transaction:
             row = await stream_row(transaction, attempt_id)
             message = await latest_message(transaction.connection, row["message_id"])
@@ -138,24 +141,37 @@ class MessageStreams:
                     )
                 for index, block in enumerate(blocks):
                     if block.block_id == cursor.block_id:
-                        blocks[index] = block.model_copy(
-                            update={"text": (block.text or "") + fragment.text}
-                        )
+                        if isinstance(fragment, ToolCallFragment):
+                            blocks[index] = await apply_tool_fragment(
+                                transaction,
+                                run,
+                                invocation,
+                                attempt_id,
+                                message.id,
+                                block,
+                                cursor,
+                                fragment,
+                            )
+                        else:
+                            blocks[index] = block.model_copy(
+                                update={"text": (block.text or "") + fragment.text}
+                            )
                         break
-                await execution_event(
-                    transaction,
-                    run,
-                    invocation,
-                    "message.delta" if fragment.kind == "text" else "reasoning.delta",
-                    {
-                        "message_id": message.id,
-                        "block_id": cursor.block_id,
-                        "delta_index": cursor.next_delta_index,
-                        "text": fragment.text,
-                    },
-                    attempt_id,
-                )
-                cursor.next_delta_index += 1
+                if not isinstance(fragment, ToolCallFragment):
+                    await execution_event(
+                        transaction,
+                        run,
+                        invocation,
+                        "message.delta" if fragment.kind == "text" else "reasoning.delta",
+                        {
+                            "message_id": message.id,
+                            "block_id": cursor.block_id,
+                            "delta_index": cursor.next_delta_index,
+                            "text": fragment.text,
+                        },
+                        attempt_id,
+                    )
+                    cursor.next_delta_index += 1
                 await transaction.connection.execute(
                     insert(tables.stream_fragments).values(
                         attempt_id=attempt_id,
@@ -198,14 +214,18 @@ class MessageStreams:
             blocks = (
                 message.content_blocks
                 if final_blocks is None
-                else [
-                    block.model_copy(
-                        update={"block_id": row["blocks_json"][str(index)]["block_id"]}
-                    )
-                    if str(index) in row["blocks_json"]
-                    else block
-                    for index, block in enumerate(final_blocks)
-                ]
+                else await complete_blocks(
+                    transaction,
+                    run,
+                    invocation,
+                    attempt_id,
+                    message,
+                    {
+                        key: BlockCursor.model_validate(value)
+                        for key, value in row["blocks_json"].items()
+                    },
+                    final_blocks,
+                )
             )
             status: Literal["completed", "failed", "superseded"] = (
                 "superseded"

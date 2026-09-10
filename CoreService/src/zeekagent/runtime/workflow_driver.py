@@ -101,6 +101,8 @@ class WorkflowIteration:
                 )
 
         try:
+            if driver.stopping:
+                raise asyncio.CancelledError("The service stopped before workflow preparation.")
             await parent.prepare()
             version, dependencies = await versions.repository.get(
                 binding.workflow_id, binding.version_id

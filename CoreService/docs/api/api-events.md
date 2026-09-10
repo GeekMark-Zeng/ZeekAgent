@@ -118,6 +118,20 @@ sequenceDiagram
 
 ## 可观察信息与兼容性
 
+### 工具参数流与快照
+
+`tool_call.delta` 表示模型正在生成工具调用。`message_id/block_id` 对应持久助手消息及工具内容块，外层 `invocation_id/attempt_id` 标明主调用、子调用及重试归属。`delta_index` 在同一 Attempt 的同一 block 内从 0 递增；原生片段可能合并，不能把事件数量当作 token 数量。
+
+客户端按 `(attempt_id, block_id, delta_index)` 去重，默认把 `arguments_delta` 追加到参数文本；`arguments_reset=true` 时替换全文。原生块被改写时必须应用替换，不能把前后两份 JSON 拼在一起。工具 ID/名称尚未完整时，快照可先保留内容块和原始文本；身份补齐后的第一条事件包含此前完整参数前缀。
+
+流式工具块以 `ContentBlock.text` 保存已提交的参数文本、`data=null`；它可能不是合法 JSON，不能用于执行。完成后同一 `block_id` 的 `data` 保存解析完成的参数，`text=null`，通过 `message.completed` 读回消息。失败/取消时保留部分文本。`source=stream` 来自原生流；没有可消费片段或完成回调先到时，服务从最终公开结果补齐 `source=final`，不虚构逐 token 输出。
+
+此时 `operation_id=null`：参数展示不会建立副作用记录。实际派发、审批和操作身份仍以 `tool.execution` 及 Operation 为准。原生工具调用 ID 不能跨 Attempt 用作重试或去重身份。
+
+断线恢复先读取 RunSnapshot（包括冻结分页），再从它的 `snapshot_cursor` 接收后续片段；将快照工具块的 `text` 作为已有前缀即可。游标仍位于当前提交头时，即使此前事件全部过期，也没有缺失待补事件，游标仍有效。只有需要补发的历史已被删除才返回 410。
+
+### 其他公开信息
+
 reasoning 只包含 Provider 实际公开的内容；没有该能力时事件缺省，不补造内部思维过程。上下文事件说明实际注入来源，不声称证明模型内部因果依赖。用量区分实际值、估算值和未知值，未知不能当零。
 
 客户端应保留游标并跳过可忽略的新事件类型，不能因不认识展示性扩展就重复执行操作。影响业务的未知状态应重新读取资源并提示升级客户端。当前支持的全部事件形状以 `ServerEvent` 联合模型为准。

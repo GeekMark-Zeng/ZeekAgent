@@ -114,9 +114,8 @@ class RunDispatcher:
         for control in controlled.values():
             await control.stop("shutdown")
         tasks = list(self.workers.values())
-        for run_id, task in self.workers.items():
-            if run_id not in controlled and not task.done():
-                task.cancel()
+        # Workers without a graph control are preparing or finalizing business state.
+        # Let that boundary settle; a newly registered control observes driver.stopping.
         if tasks:
             await asyncio.gather(*tasks, return_exceptions=True)
         self.workers.clear()

@@ -7,9 +7,11 @@ from typing import Any, Literal
 from langchain_core.messages import AIMessage
 
 from zeekagent.application.message_streams import StreamFragment
+from zeekagent.application.tool_streams import ToolCallFragment
 from zeekagent.domain.contexts import ContextSource
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.runtime.model_observer import ModelObserver, public_blocks
+from zeekagent.runtime.tool_event_projection import tool_fragment
 
 
 class GraphEventProjection:
@@ -19,7 +21,7 @@ class GraphEventProjection:
         self.observer = observer
         self.batch_size = batch_size
         self.flush_seconds = flush_seconds
-        self.pending: dict[str, list[StreamFragment]] = {}
+        self.pending: dict[str, list[StreamFragment | ToolCallFragment]] = {}
         self.last_flush: dict[str, float] = {}
         self.lock = asyncio.Lock()
 
@@ -54,7 +56,10 @@ class GraphEventProjection:
             # Historical graph values are not new model attempts or newly generated output.
             return
         event_type = payload.get("event")
-        if event_type in {"content-block-delta", "content-block-start"}:
+        if part := tool_fragment(payload, event["seq"]):
+            self.pending.setdefault(native_id, []).append(part)
+            await self._flush_if_ready(native_id)
+        elif event_type in {"content-block-delta", "content-block-start"}:
             delta = payload.get("delta", payload.get("content", {}))
             if not isinstance(delta, dict):
                 raise ServiceError(
@@ -78,11 +83,7 @@ class GraphEventProjection:
                     text=text,
                 )
             )
-            if (
-                len(parts) >= self.batch_size
-                or monotonic() - self.last_flush.get(native_id, 0) >= self.flush_seconds
-            ):
-                await self.flush(native_id)
+            await self._flush_if_ready(native_id)
         elif event_type == "message-finish":
             await self.flush(native_id)
             if call.completed.is_set() and not call.sealed:
@@ -91,6 +92,13 @@ class GraphEventProjection:
                     public_blocks(call.output) if call.output is not None else None,
                 )
                 call.sealed = True
+
+    async def _flush_if_ready(self, native_id: str) -> None:
+        if (
+            len(self.pending[native_id]) >= self.batch_size
+            or monotonic() - self.last_flush.get(native_id, 0) >= self.flush_seconds
+        ):
+            await self.flush(native_id)
 
     async def _complete_message(self, message: AIMessage, sequence: int) -> None:
         native_id = next(

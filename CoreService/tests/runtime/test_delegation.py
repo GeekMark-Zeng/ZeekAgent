@@ -18,6 +18,7 @@ from tests.runtime.test_shell_tools import approve, python_command
 from zeekagent.application.agents import AgentService
 from zeekagent.application.approvals import ApprovalService
 from zeekagent.application.contexts import ContextService
+from zeekagent.application.history import HistoryService
 from zeekagent.application.memories import MemoryService
 from zeekagent.application.providers import ProviderService
 from zeekagent.application.run_collections import RunCollectionService
@@ -107,12 +108,26 @@ async def test_parallel_specialists_have_independent_inputs_events_and_context_s
     log = EventLog(runs.database)
     scope = EventScope(run_id=run.id)
     cursor = await log.start(scope, cursor=None, initial="replay")
-    events = [
-        event for event in (await log.read(scope, cursor)).events if event.type == "subagent.event"
-    ]
+    emitted = (await log.read(scope, cursor)).events
+    events = [event for event in emitted if event.type == "subagent.event"]
     assert len(events) == 4
     for event in events:
         assert_design_schema("SubagentEvent", event.model_dump(mode="json"))
+    arguments = [event for event in emitted if event.type == "tool_call.delta"]
+    assert {event.payload["tool_call_id"] for event in arguments} == {"call_0", "call_1"}
+    assert {event.invocation_id for event in arguments} == {root["id"]}
+    text = [event for event in emitted if event.type == "message.delta"]
+    owners = {
+        root["id"],
+        *(item["id"] for item in specialists),
+    }
+    assert {event.invocation_id for event in text} <= owners
+    assert {event.invocation_id for event in emitted if event.type == "message.completed"} == owners
+    for event in [*arguments, *text]:
+        assert_design_schema("ServerEvent", event.model_dump(mode="json"))
+        message = await HistoryService(runs.database).get_message(event.payload["message_id"])
+        assert message.invocation_id == event.invocation_id
+        assert message.attempt_id == event.attempt_id
     assert all(
         "delegate_task" not in {item["function"]["name"] for item in child.get("tools", [])}
         for child in children

@@ -242,6 +242,8 @@ class RunDriver:
             await agent_policy.current_limit()
 
         try:
+            if self.stopping:
+                raise asyncio.CancelledError("The service stopped before graph preparation.")
             assert self.connections.saver is not None and self.connections.store is not None
             assignment = await forced_request(self.runs.database, run, configuration)
             forced = None

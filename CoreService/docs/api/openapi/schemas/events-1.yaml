@@ -393,6 +393,10 @@ MessageFailedEvent:
 ToolCallDeltaEventPayload:
   type: object
   properties:
+    message_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    block_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
     tool_call_id:
       $ref: ../openapi.yaml#/components/schemas/Id
     operation_id:
@@ -406,6 +410,16 @@ ToolCallDeltaEventPayload:
       minimum: 0
     arguments_delta:
       type: string
+    arguments_reset:
+      type: boolean
+      default: false
+      description: Replace the saved argument text when true; otherwise append arguments_delta.
+    source:
+      type: string
+      enum:
+      - stream
+      - final
+      description: Native incremental output or backfill from the completed model output.
   required:
   - tool_call_id
   - tool_name

@@ -3295,11 +3295,15 @@ D50：可选 initial_state 为 JSON 对象，默认 `{}`；必须满足 state_sc
 
 | 字段 | 类型 | 必填 | 默认值 | 说明 |
 |---|---|---|---|---|
+| `message_id` | [Id](api-models.md#id) | 否 | - | 对应持久助手消息；当前服务始终返回 |
+| `block_id` | [Id](api-models.md#id) | 否 | - | 稳定工具内容块 ID，快照和完成消息沿用 |
 | `tool_call_id` | [Id](api-models.md#id) | 是 | - |  |
 | `operation_id` | [Id](api-models.md#id) / null | 否 | - |  |
 | `tool_name` | string | 是 | - |  |
 | `delta_index` | integer | 是 | - |  minimum=0 |
 | `arguments_delta` | string | 是 | - |  |
+| `arguments_reset` | boolean | 否 | false | true 时替换已有参数文本，否则追加片段 |
+| `source` | `stream / final` | 否 | - | 原生流式输出，或从已完成模型结果补齐 |
 
 允许额外字段
 

@@ -1,5 +1,7 @@
 # OpenAPI 文档验证记录
 
+2026-09-11 SSE 恢复批次：rc.41，149 操作/111 路径/299 模型。ToolCallDeltaEventPayload 补充 message_id/block_id、arguments_reset 与 source，保持旧载荷兼容；流式参数以 ContentBlock.text、完成参数以 data 表达。451 行 JSON 与模块化 YAML 等价，两份规范和全部 299 个 Schema 通过校验。本批实际原生模型/工具/输入/审批/消息事件均按 ServerEvent 校验；具体恢复与剩余边界见 [I26f](../../implementation/sse-recovery.md)。
+
 2026-09-10 字段与 HTTP 契约批次：rc.40，149 操作/111 路径/299 模型。补充 GitJobResult.diagnostics 与 OAuth 时间约束说明；451 行 JSON 与模块化 YAML 等价，两份规范及全部 Schema 通过标准校验。运行时的 209 个同名模型已输出字段和共有字段基础 JSON 类型持续检查通过，12 个非空字段的错误 nullable 声明已修正；运行时响应统一声明 X-Request-ID。具体输入、能力和错误/下载头的失败复现与回归记录见 I26e；复杂条件、动态输入及全部 SSE 跨模块语义尚不能据此宣称已验收。
 
 2026-09-10 调用契约批次：rc.39，149 操作/111 路径/299 模型。补全四个修改操作必需的幂等请求头，落实 MCP 工具目录的会话筛选。统一比较运行时与设计规范的路径/方法、操作标识、参数及必填标记、请求正文必填/媒体类型和成功状态码/媒体类型，全部匹配。451 行 JSON 与模块化 YAML 等价；两份 OpenAPI 标准验证及 299 个 Schema 校验通过。该检查不涵盖全部字段的语义等价、所有错误分支或真实外部服务效果；实际功能和剩余边界见 I26d 实施记录。
