@@ -12,7 +12,7 @@
 
 审批过期在服务启动和审批/运行快照读取、决定前检查，持久标记 expired。终止 Run 或安全边界切换代次会将未决审批标为 superseded；Job 结束同样使其未决审批失效。仍有未决审批的 Run 不能报告成功。Run 快照从同一读取视图返回审批及固定分页链接，事件清理后仍可恢复审批内容。
 
-普通批准只能选择服务提供的 scope；session/workspace 归属来自数据库中的所有者，不接受客户端自填 scope_id。Grant 指纹绑定规范化动作、目标与执行上下文，读取匹配时检查当前作用域、有效期及来源链撤销状态，不缓存“已获准”结果。撤销保留审计记录并使用独立 ETag。分叉授权的重新验证/派生入口尚未实现。
+普通批准只能选择服务提供的 scope；session/workspace 归属来自数据库中的所有者，不接受客户端自填 scope_id。Grant 指纹绑定规范化动作、目标与执行上下文，读取匹配时检查当前作用域、有效期及来源链撤销状态，不缓存“已获准”结果。撤销保留审计记录并使用独立 ETag。分叉已经接入环境不变的精确会话级网络 Grant 派生，保留 source_grant_id；旧副本文件路径和待决审批不直接复制，祖先撤销继续生效，见[消息分叉](forks.md)。
 
 ## 执行边界
 
@@ -22,7 +22,7 @@
 
 已通过 docs-langchain/reference-langchain 核对 [LangChain HITL](https://docs.langchain.com/oss/python/langchain/human-in-the-loop) 与[原生 interrupt](https://docs.langchain.com/oss/python/langgraph/interrupts) 恢复契约。恢复映射使用原生检查点中保存的 interrupt ID，绑定相同执行线和业务审批；不引入 Deep Agents。
 
-文件、Shell 和 MCP 的审批及参数编辑已接入；Grant 派生与整体权限验收继续按任务清单跟踪。
+文件、Shell 和 MCP 的审批及参数编辑、网络 Grant 派生均已接入；其余整体权限验收继续按任务清单跟踪。
 
 ## 存储与事件
 

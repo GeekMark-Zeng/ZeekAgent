@@ -40,6 +40,7 @@ CoreService/docs/
 | [实现任务清单](implementation/task-list.md) | 重要改动、依赖顺序、验收标准、任务状态与需求追踪分配 |
 | [剩余 V1 连续实施计划](implementation/delivery-plan.md) | 完整范围、依赖顺序与最终交付判定 |
 | [API 契约阶段验收](implementation/api-contract-audit.md) | 调用契约、基础字段类型与 null 边界、错误/下载头及尚未覆盖的语义 |
+| [V1 需求验收台账](implementation/acceptance-ledger.md) | 122 项稳定需求的实现/测试入口、已确认后续范围及仍缺失的发布证据 |
 | [SSE 与快照恢复验收](implementation/sse-recovery.md) | 工具参数流、双客户端问题/审批恢复、执行归属与关闭收尾 |
 | [工作区资料迁移](implementation/workspace-transfer.md) | 六类资料的冻结导出、可移植 ZIP 与完整性验证 |
 | [显式 Git 写入](implementation/git-writes.md) | 暂存/副本提交、指定远端、强推审批与未知结果核对 |

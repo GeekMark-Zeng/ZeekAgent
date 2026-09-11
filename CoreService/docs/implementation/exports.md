@@ -12,7 +12,7 @@
 | GET /jobs/{id}/operations | Job 所属操作的固定快照分页 |
 | POST /jobs/{id}/resume | 202 显式恢复同一 Job |
 
-以上路径均以 `/api/v1` 开头。POST 需要 Idempotency-Key；resume 还需 Job 的 If-Match 与正文 expected_version 一致。完整数据结构见 rc.10 OpenAPI，设计共 145 操作、108 路径、277 schema；运行时实现 64 操作、50 路径。
+以上路径均以 `/api/v1` 开头。POST 需要 Idempotency-Key；resume 还需 Job 的 If-Match 与正文 expected_version 一致。完整数据结构见当前 OpenAPI；rc.42 的设计与运行接口均为 149 操作、111 路径，设计含 299 个模型。
 
 ## D54/D55：导出与冻结
 
@@ -40,7 +40,9 @@ Gist 仅附带选中的 UTF-8 文本产物。图片、二进制和未选附件�
 
 客户端先通过 Job 操作列表找到待核对动作，再调用既有 Operation resolutions 提供证据。该调用仅核对，不自动派发。之后使用当前 Job 版本调用 resume；unknown/running/failed 操作仍阻止恢复，已明确 abort 的效果不能借恢复重发。确认成功时 result 应符合 ShareJobResult，确认未执行时恢复才会再次派发。普通失败且没有副作用的 Job 也可显式恢复原载荷，例如修复环境凭据后重试。
 
-恢复保留原 Job ID、预览和目标；需要网络时再次读取当前凭据。未实现的通用 Agent/checkpoint 恢复不由本接口替代。
+恢复保留原 Job ID、预览和目标；需要网络时再次读取当前凭据。Agent/checkpoint 续跑通过 Run 恢复接口处理，与 Job 恢复分别保留身份。
+
+I26g1 将 Gist 成功回执校验前移到 Operation resolutions 事务内：缺失/不合法的 ShareJobResult 或与预览不同的可见性返回 422，操作保持 unknown，修正后仍可核对并续跑。不会先接受不可用结果，再在 Job 消费时失败。既有成功结果也复用同一校验器，详见[操作核对](operations.md)。
 
 ## 配置与边界
 

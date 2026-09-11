@@ -10,6 +10,7 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from zeekagent.application.approval_editing import editable_review
 from zeekagent.application.artifacts import ArtifactService
 from zeekagent.application.jobs import job_event, job_row
+from zeekagent.application.operation_receipts import validate_resolution_receipt
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.jobs import Job
 from zeekagent.domain.models import Diagnostic
@@ -358,6 +359,7 @@ class OperationService:
                     "Only an unknown matching action can be reconciled.",
                     409,
                 )
+            await validate_resolution_receipt(transaction, current, request)
             resolution_id = new_id("resolution")
             await transaction.connection.execute(
                 insert(operation_resolutions).values(

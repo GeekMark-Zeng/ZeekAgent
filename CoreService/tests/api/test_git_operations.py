@@ -116,8 +116,9 @@ async def test_stale_head_is_rejected_before_a_git_job_is_admitted(repository):
     assert git(root, "rev-parse", "HEAD") == head
 
 
+@pytest.mark.parametrize("invalid_receipt", ["missing", "operation", "branch", "head"])
 async def test_uncertain_push_requires_operation_reconciliation_before_job_resume(
-    repository, tmp_path, monkeypatch
+    repository, tmp_path, monkeypatch, invalid_receipt
 ):
     import zeekagent.application.git_operations as implementation
 
@@ -154,6 +155,26 @@ async def test_uncertain_push_requires_operation_reconciliation_before_job_resum
 
     operation = (await client.get(f"/api/v1/jobs/{job['id']}/operations")).json()["items"][0]
     artifact = await evidence(client)
+    receipt = {
+        "kind": "git",
+        "operation_id": operation["id"],
+        "head": head,
+        "branch": "main",
+        "diagnostics": [],
+    }
+    invalid = (
+        None
+        if invalid_receipt == "missing"
+        else {
+            **receipt,
+            "operation_id" if invalid_receipt == "operation" else invalid_receipt: "other",
+        }
+    )
+    from tests.api.test_operation_receipts import resolve_receipt
+
+    rejected = await resolve_receipt(client, operation, artifact, invalid, key="invalid-git")
+    assert rejected.status_code == 422, rejected.text
+    assert (await client.get(f"/api/v1/operations/{operation['id']}")).json() == operation
     resolved = await client.post(
         f"/api/v1/operations/{operation['id']}/resolutions",
         headers={"If-Match": f'"{operation["version"]}"', "Idempotency-Key": "resolve-git"},
@@ -163,13 +184,7 @@ async def test_uncertain_push_requires_operation_reconciliation_before_job_resum
             "outcome": "confirmed_succeeded",
             "note": "The remote branch was independently checked against the requested commit.",
             "evidence_artifact_ids": [artifact["id"]],
-            "result": {
-                "kind": "git",
-                "operation_id": operation["id"],
-                "head": head,
-                "branch": "main",
-                "diagnostics": [],
-            },
+            "result": receipt,
         },
     )
     assert resolved.status_code == 200, resolved.text
@@ -227,6 +242,76 @@ async def test_copy_commit_includes_eligible_changes_without_deleting_excluded_t
     assert git(target, "show", "HEAD:.env") == "ORIGINAL_SECRET"
     assert git(root, "rev-parse", "HEAD") == head
     assert git(target, "diff", "--cached", "--name-only") == ""
+
+
+@pytest.mark.parametrize("action", ["commit", "pull"])
+async def test_reconciliation_requires_the_prepared_commit_or_frozen_remote_head(
+    repository, tmp_path, monkeypatch, action
+):
+    import zeekagent.application.git_operations as implementation
+    from tests.api.test_operation_receipts import resolve_receipt
+    from tests.api.test_operations import evidence
+
+    _, client, root, workspace = repository
+    previous_head = git(root, "rev-parse", "HEAD")
+    if action == "commit":
+        (root / "tracked.txt").write_text("Prepared change\n", encoding="utf-8")
+        git(root, "add", "tracked.txt")
+        values = {"message": "Reviewed commit"}
+    else:
+        remote = tmp_path / "receipt-remote.git"
+        writer = tmp_path / "receipt-writer"
+        git(tmp_path, "clone", "--bare", str(root), str(remote))
+        git(root, "remote", "add", "origin", str(remote))
+        git(tmp_path, "clone", str(remote), str(writer))
+        git(writer, "config", "user.name", "Test")
+        git(writer, "config", "user.email", "test@example.invalid")
+        (writer / "tracked.txt").write_text("Remote change\n", encoding="utf-8")
+        git(writer, "commit", "-am", "Remote change")
+        git(writer, "push", "origin", "main")
+        values = {"remote": "origin"}
+    execute = implementation.execute_git
+    dispatches = []
+
+    async def lost_receipt(target, args, **kwargs):
+        output = await execute(target, args, **kwargs)
+        if args[0] == ("update-ref" if action == "commit" else "merge"):
+            dispatches.append(args)
+            raise OSError("The effect completed but its receipt was lost.")
+        return output
+
+    monkeypatch.setattr(implementation, "execute_git", lost_receipt)
+    accepted = await request_git(client, workspace, action, head=previous_head, **values)
+    assert accepted.status_code == 202, accepted.text
+    job = await finished(client, accepted.json()["job_id"])
+    assert job["status"] == "recovery_required", job
+    operation = (await client.get(f"/api/v1/jobs/{job['id']}/operations")).json()["items"][0]
+    actual_head = git(root, "rev-parse", "HEAD")
+    assert actual_head != previous_head
+    receipt = {
+        "kind": "git",
+        "operation_id": operation["id"],
+        "head": actual_head,
+        "branch": "main",
+    }
+    artifact = await evidence(client)
+    rejected = await resolve_receipt(
+        client, operation, artifact, {**receipt, "head": previous_head}
+    )
+    assert rejected.status_code == 422, rejected.text
+    corrected = await resolve_receipt(client, operation, artifact, receipt)
+    assert corrected.status_code == 200, corrected.text
+    resumed = await client.post(
+        f"/api/v1/jobs/{job['id']}/resume",
+        json={"expected_version": job["version"]},
+        headers={"If-Match": f'"{job["version"]}"', "Idempotency-Key": "resume-corrected"},
+    )
+    assert resumed.status_code == 202, resumed.text
+    final = await finished(client, job["id"])
+    assert final["status"] == "succeeded", final
+    assert final["result"]["head"] == actual_head
+    assert git(root, "rev-parse", "HEAD") == actual_head
+    assert len(dispatches) == 1
 
 
 async def test_initial_commit_requires_selected_contents(running_service, tmp_path):

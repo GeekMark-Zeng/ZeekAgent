@@ -4,6 +4,17 @@
 
 本文件按重要改动记录实现范围、验证、限制和提交标题。提交短哈希在后续记录中补充；本条记录与对应改动同次提交，可用标题在仓库 Git 历史中定位。
 
+## 2026-09-11 · I26g1 需求证据与成功操作核对
+
+- 建立全部 122 个稳定需求 ID 的[验收台账](acceptance-ledger.md)，关联实现、阶段说明、代表测试和剩余环境证据。保持原 ID/顺序及 V2/UI/Extension 预留边界；台账表示现有证据入口，不能解释为本批重跑或完成所有需求终验。修正操作、权限、审批和导出文档中已经过时的“尚未接入”说明。
+- 先复现 Gist 缺失/不完整/错误 URL/错误可见性以及 Git 错误 HEAD 回执被 Operation resolutions 接受为 succeeded。此时后续 Job 无法消费结果、核对入口又不再接受修正，形成恢复死路。
+- 将 ShareJobResult/GitJobResult 及冻结范围校验移到核对事务内，核对与执行器消费共用校验器。Gist 绑定预览可见性及 HTTPS Gist 回执；Git 绑定 operation_id、branch、已准备提交或冻结本地/远端 HEAD。错误返回 422，不修改 unknown、资源版本、核对记录、保留引用或幂等响应；修正后可以继续同一 Job。
+- 核对本身不访问远端或执行动作。普通操作和 confirmed_not_executed/abort 保持原契约；历史异常成功记录不自动重写，其他执行器的结果边界继续验收。
+- 最终一次定向回归覆盖 9 个模块，共 **67 项通过**，包含 10 项新增/扩展的回执场景。Gist 使用本地 HTTP 模拟；Git commit/push/pull 在真实本地仓库/裸远端完成效果后模拟丢失回执，修正核对并续跑，没有再次派发效果。一般操作、审批、Job 恢复、原生 Git 工具及接口盘点回归通过；未运行全量套件。
+- OpenAPI rc.42 同步两处语义描述；149 操作/111 路径/299 模型不变。451 行单文件 JSON 与模块化 YAML 等价，两份规范及全部 Schema 校验通过。台账 122 个 ID/顺序、链接和既定范围核对通过；Ruff、修改文件格式、Windows/Linux/macOS 三目标 473 源文件 mypy 通过。
+- I26g1 完成，I26g/I25/I26/I27 总项继续保留未完成，下一阶段为 I26g2 动态输入、实时权限和其他核对边界。整体剩余估算仍为 **12%–18%、4–8 开发人日**（环境齐备，不包含等待账号/容器/其他操作系统的时间）；新增证据索引不直接折算为完成率。
+- 提交标题：fix(core): validate reconciliation receipts before committing success。
+
 ## 2026-09-11 · I26f SSE 参数流与快照恢复
 
 - 通过 docs-langchain/reference-langchain 核对原生 v3 消息事件和 ToolCallChunk。先以三种协议的真实 SDK/StateGraph 复现部分参数没有持久内容块，再接入 tool_call.delta；沿用官方协议解析，累计快照转换为追加/显式替换，不新增 Agent 执行器或 Operation。

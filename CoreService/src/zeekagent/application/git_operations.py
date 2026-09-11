@@ -19,6 +19,7 @@ from zeekagent.domain.file_snapshots import SnapshotBlob
 from zeekagent.domain.git_operations import GitJobPayload, GitOperationCreate, GitTarget
 from zeekagent.domain.jobs import GitJobResult
 from zeekagent.domain.models import Diagnostic
+from zeekagent.domain.operation_receipts import git_receipt
 from zeekagent.domain.operations import ExecutionContext, Operation
 from zeekagent.domain.serialization import new_id, sha256_hex, utc_now
 from zeekagent.domain.working_copies import WorkingCopy, WorkingCopySettings
@@ -380,22 +381,14 @@ class GitOperationService:
     async def apply(self, payload: GitJobPayload, operation: Operation) -> GitJobResult:
         request, target = payload.request, payload.target
         if operation.status == "succeeded":
-            result = GitJobResult.model_validate(operation.result)
-            expected_result = (
-                payload.commit
-                if request.action == "commit"
-                else (target.head if request.action == "push" else target.remote_head)
-            )
-            if (
-                result.operation_id != operation.id
-                or result.branch != request.branch
-                or result.head != expected_result
-            ):
+            try:
+                result = git_receipt(operation.result, operation.id, payload)
+            except ValueError:
                 raise ServiceError(
                     ErrorCode.DEPENDENCY_CONFLICT,
                     "The reconciled Git result has another scope.",
                     409,
-                )
+                ) from None
             return await self.finish_index(payload, result)
         if operation.status != "not_started":
             raise ServiceError(

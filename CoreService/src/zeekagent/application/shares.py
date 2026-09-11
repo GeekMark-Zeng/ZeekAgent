@@ -7,7 +7,8 @@ from zeekagent.application.jobs import JobLease
 from zeekagent.application.operations import OperationService
 from zeekagent.application.share_previews import preview_digest
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.domain.jobs import JobResult, ShareJobResult
+from zeekagent.domain.jobs import JobResult
+from zeekagent.domain.operation_receipts import share_receipt
 from zeekagent.domain.operations import ExecutionContext
 from zeekagent.domain.shares import SharePreview
 from zeekagent.integrations.gists import GistClient, GistRejected
@@ -39,14 +40,14 @@ class SharePublisher:
             job_id=lease.job.id,
         )
         if operation.status == "succeeded":
-            result = ShareJobResult.model_validate(operation.result)
-            if result.visibility != preview.visibility:
+            try:
+                return share_receipt(operation.result, preview)
+            except ValueError:
                 raise ServiceError(
                     ErrorCode.DEPENDENCY_CONFLICT,
-                    "The reconciled visibility differs from the preview.",
+                    "The reconciled publication result differs from the preview.",
                     409,
-                )
-            return result
+                ) from None
         if operation.status != "not_started":
             raise ServiceError(
                 ErrorCode.OPERATION_RESULT_UNKNOWN,

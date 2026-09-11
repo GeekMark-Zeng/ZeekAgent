@@ -2,7 +2,7 @@
 
 [返回文档总索引](../README.md)
 
-> 接口规范版本：1.0.0-rc.41；日期：2026-09-11。状态：V1 设计与实施契约；验收范围见实施记录，运行时另行导出 OpenAPI。
+> 接口规范版本：1.0.0-rc.42；日期：2026-09-11。状态：V1 设计与实施契约；验收范围见实施记录，运行时另行导出 OpenAPI。
 > 本文依据已确认的 D01–D74 和运行/存储契约展开；不代表业务实现或端到端验收已完成。
 
 本规范定义 **149 个操作、111 个路径、299 个数据模型**。OpenAPI 采用 3.1.0，以便使用 JSON Schema 2020-12 的联合类型和条件约束，并兼顾工具兼容性。
@@ -1697,6 +1697,8 @@ continue 保留非终态运行的 ID，并开始新尝试。replay 在原执行�
 ### `resolveOperation`
 
 `POST /api/v1/operations/{operation_id}/resolutions` — 记录结果不确定操作的核对证据
+
+Gist/Git Job 操作确认成功时，result 必须分别符合 ShareJobResult/GitJobResult，并匹配冻结预览的可见性，或 Git 的 operation_id、分支及预期结果 HEAD（commit 为已准备提交、push 为冻结本地 HEAD、pull 为冻结远端 HEAD）。缺失、格式错误或范围不符返回 422；Operation 仍为 unknown、版本不变，用户可以修正后重新提交。核对不会访问远端验证事实，证据仍由用户提供。
 
 接收未知结果的核对证据，不重新执行动作，也不修改已确认的结果。confirmed_not_executed 仅使操作具备显式恢复条件，恢复时仍检查当前权限；abort 终止该动作的恢复流程。 If-Match 必须匹配本操作目标资源的版本，正文 expected_version 须与之一致；审批的 request_version 独立检查，不受此一致性要求约束。版本针对本操作指定的资源，不自动使用父会话版本。 必须提供 Idempotency-Key。同一幂等键对应不同语义输入时返回 409。
 

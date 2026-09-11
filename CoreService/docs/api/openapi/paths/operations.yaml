@@ -134,6 +134,8 @@
     operationId: resolveOperation
     summary: Record evidence for an uncertain operation
     description: Accepts evidence for an unknown result. Does not re-execute the action or change a confirmed result.
+      For confirmed_succeeded on Gist/Git job operations, result must match ShareJobResult/GitJobResult and the
+      frozen request scope. Invalid receipts return 422 and leave the operation unknown so the client can correct them.
       confirmed_not_executed only makes explicit recovery eligible; resume still checks current permissions. abort
       terminates recovery of this action. If-Match must match the resource version; expected_version in the body
       must agree unless this is an approval request_version check, which is independent. The version target is the

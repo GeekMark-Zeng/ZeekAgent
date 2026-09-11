@@ -1454,7 +1454,7 @@ D38 的持久问题资源，不随 SSE 保留清理删除。
 | `action_digest` | [Digest](api-models.md#digest) | 是 | - |  |
 | `outcome` | `confirmed_succeeded / confirmed_not_executed / abort` | 是 | - |  |
 | `evidence_artifact_ids` | array<[Id](api-models.md#id)> | 是 | - |  minItems=1 |
-| `result` | [JsonValue](api-models.md#jsonvalue) | 否 | - |  |
+| `result` | [JsonValue](api-models.md#jsonvalue) | 条件必填 | - | Gist/Git Job 的 confirmed_succeeded 必须分别符合 ShareJobResult/GitJobResult，并匹配冻结范围；错误返回 422，保持 unknown |
 | `note` | string | 是 | - |  minLength=1 |
 
 拒绝未声明字段

@@ -99,6 +99,9 @@ OperationResolution:
       minItems: 1
     result:
       $ref: ../openapi.yaml#/components/schemas/JsonValue
+      description: For confirmed_succeeded on a Gist or Git job operation, a matching ShareJobResult or
+        GitJobResult is required. The receipt must match the frozen preview visibility or Git operation,
+        branch and expected resulting head. Invalid receipts return 422 without changing the unknown operation.
     note:
       type: string
       minLength: 1
