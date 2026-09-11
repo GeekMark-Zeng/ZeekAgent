@@ -258,3 +258,12 @@
     grid-template-columns: 1fr;
   }
 }
+.workflow-picker { display:flex; gap:12px; margin:0 32px 18px; align-items:center; }
+.workflow-picker select { min-width:220px; }
+.workflow-document { overflow:auto; height:100%; padding:20px; }
+.workflow-document .form-grid { grid-template-columns:1fr; }
+.node-inspector .form-grid { grid-template-columns:1fr; }
+.node-inspector .field-hint { max-height:85px; overflow:auto; }
+.node-inspector .schema-array-item { min-width:0; }
+.workflow-diagnostics { margin:16px 32px; }
+.node-inspector textarea { max-width:100%; }

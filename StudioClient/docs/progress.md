@@ -55,3 +55,13 @@ CoreService README 中旧统计与当前实现不一致；客户端统计以机�
 - 3 项 Provider／设置测试、3 项 Schema 表单测试通过；补齐只监视当前界面的资源，防止已关闭页面继续反复请求。该场景先失败后修复并定向通过。
 - 全部设置的高级配置入口保留 CoreService 公开字段；服务器诊断和外部连接结果不伪造。
 - 本部分提交主题：`feat(studio): implement provider models and complete settings`。
+
+## S06：工作流与原生调试
+
+- ReactFlow 画布延续 Demo 的节点、工具栏、属性和底部调试区；五种节点依据服务能力启用，分支路由与普通执行边分开呈现。
+- 完整 WorkflowDocument 是数据源，节点拖动只改变 display.studio；类型定义、状态、reducers、循环、绑定、权限、失败策略、子图固定引用／摘要均保留并可编辑。草稿及其源版本保留在本机。
+- YAML 交由真实服务验证／转换，保存创建不可变编译版本；运行固定版本，未启用资源不能执行。版本／源信息和全部工作流操作可检查。
+- 调试采用 RunSnapshot＋SSE，支持公共状态／子图／历史检查点、前后断点、单步、继续、取消、受限状态编辑／失败节点替换，以及真实审批／持久问题。
+- 异步单步接受后等待后续 Run 版本再允许重复操作。检查点身份采用与属性顺序无关的比较，该回归先失败后修复。
+- 7 项工作流前端测试通过；`live_workflow` 启动隔离 CoreService，验证图／YAML 往返、编译版本、无模型工作流启动、断点、公共状态写入、真实单步推进、结构化人工回答及成功终态（7.32 秒）。TypeScript 和 Vite 生产构建通过。
+- 本部分提交主题：`feat(studio): implement workflow canvas and native debugging`。
