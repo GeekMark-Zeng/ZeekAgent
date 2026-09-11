@@ -33,3 +33,15 @@ CoreService README 中旧统计与当前实现不一致；客户端统计以机�
 - 发现条件 allOf 覆盖本体属性的问题，先用 WriteScope 默认字段回归测试复现失败，再修复 Schema 展开和生成 TypeScript 类型；定向复测通过。
 - 独立 CoreService 联调实例使用 `.validation/core`、127.0.0.1:8766；不使用用户日常数据目录。详细会话、设置、工作流和活动页面继续 S04–S07，本部分仅完成基础层。
 - 本部分提交主题：`feat(studio): migrate approved shell and service resource foundation`。
+
+## S04：会话流、决策、上下文与变更
+
+- 以真实消息／内容块替换演示回答。RunSnapshot 冻结分页、SSE 续订、按序／按增量去重、工具参数重写、失败前缀、最终权威消息及公开 reasoning 已接入。
+- 输入框支持原生附件、当前 Run 引导、排队 Turn、取消、服务命令和补全；排队不切走当前执行。待审批和持久问题使用真实版本、代次和摘要，MCP／工作流结构化问题按服务提供的恢复 Schema 编辑。
+- 实际上下文、固定消息、压缩／清空入口、调用、产物、进程、检查点、证据上传及受控恢复接入专用面板。
+- 变更面板读取真实提案和 diff Artifact，逐文件决定与应用分离；应用构造冻结目标状态，重命名同时保护源和目标。确认前读取完整文件分页。
+- 6 项事件投影、3 项变更请求、4 项会话操作测试通过；旧 ETag／迟到读取覆盖和过时审批复活均先失败后修复，定向复测通过。
+- `live_core` 通过：启动独立 CoreService 与本地 OpenAI 协议测试服务，经 Rust 完成凭据引用、Provider、会话／版本化修改、真实任务、多个 SSE 增量、最终 Markdown、快照游标和上下文读回。此证据属于真实 CoreService＋本地模型协议联调，不是外部付费模型验收。
+- 65 个请求校验器在构建前生成，生产 WebView 无需动态代码执行；CSP 检查用例通过。生成器保留带条件 allOf／oneOf 的本体属性。
+- 预览后的分叉／分享／重放及异步 Job 结果串联继续 S07；完整设置和工作流编辑继续 S05／S06。
+- 本部分提交主题：`feat(studio): connect conversations streaming and review workflows`。

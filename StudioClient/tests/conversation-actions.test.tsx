@@ -1,0 +1,35 @@
+// @vitest-environment jsdom
+import { afterEach,beforeEach,expect,it,vi } from "vitest";
+import { act,cleanup,fireEvent,render,screen,waitFor } from "@testing-library/react";
+const bridge=vi.hoisted(()=>({request:vi.fn(),uploadFile:vi.fn(),downloadFile:vi.fn(),openExternal:vi.fn()}));
+vi.mock("../src/bridge/channel-client",()=>bridge);
+import { Composer } from "../src/features/conversation/Composer";
+import { ApprovalCard,QuestionCard } from "../src/features/conversation/PendingDecisions";
+import { ClientTestContext,clientContext } from "./client-test-context";
+import { translate } from "../src/i18n";
+const t=(label:string)=>translate(label,"zh-CN");
+beforeEach(()=>bridge.request.mockResolvedValue({status:202,headers:{},data:{run_id:"accepted-run"}}));
+afterEach(()=>{cleanup();vi.clearAllMocks();});
+it("queues a new turn without changing the displayed active run",async()=>{
+  const onRun=vi.fn();render(<ClientTestContext value={clientContext()}><Composer session={{id:"s1",mode:"plan",model_ref:"p/m"}} run={{id:"r1",version:7,generation:3,status:"running"}} onRun={onRun}/></ClientTestContext>);
+  fireEvent.change(screen.getByRole("textbox",{name:t("Message")}),{target:{value:"Follow up"}});
+  fireEvent.change(screen.getByRole("combobox",{name:t("Message action while running")}),{target:{value:"queue"}});
+  fireEvent.click(screen.getByRole("button",{name:t("Send message")}));
+  await waitFor(()=>expect(bridge.request).toHaveBeenCalledWith("createTurn",expect.objectContaining({path:{session_id:"s1"},body:expect.objectContaining({mode:"plan",model_ref:"p/m",busy_action:"queue"})})));
+  expect(onRun).not.toHaveBeenCalled();
+});
+it("binds steering to the active run version and generation",async()=>{
+  render(<ClientTestContext value={clientContext()}><Composer session={{id:"s1",mode:"build"}} run={{id:"r1",version:7,generation:3,status:"running"}} onRun={vi.fn()}/></ClientTestContext>);
+  fireEvent.change(screen.getByRole("textbox",{name:t("Message")}),{target:{value:"Keep the public API stable"}});fireEvent.click(screen.getByRole("button",{name:t("Send message")}));
+  await waitFor(()=>expect(bridge.request).toHaveBeenCalledWith("submitRunInput",expect.objectContaining({path:{run_id:"r1"},headers:{"If-Match":'"7"'},body:expect.objectContaining({kind:"steer",expected_generation:3})})));
+});
+it("approves only the rendered action digest without creating a reusable grant",async()=>{
+  render(<ClientTestContext value={clientContext()}><ApprovalCard approval={{id:"ap1",version:4,action_digest:"sha256:frozen",normalized_action:{command:"test"},allowed_decisions:["approve","reject"],allowed_grant_scopes:["none"],high_risk:true}}/></ClientTestContext>);
+  fireEvent.click(screen.getByRole("button",{name:t("Approve once")}));
+  await waitFor(()=>expect(bridge.request).toHaveBeenCalledWith("decideApproval",{path:{approval_id:"ap1"},headers:{"If-Match":'"4"'},body:{expected_version:4,decision:"approve",action_digest:"sha256:frozen",grant_scope:"none"}}));
+});
+it("answers the specific persistent question without adding specialist mentions",async()=>{
+  render(<ClientTestContext value={clientContext()}><QuestionCard question={{id:"q1",prompt:"Choose the target",input_schema:{type:"object"}}} run={{id:"r1",version:9,generation:2}}/></ClientTestContext>);
+  fireEvent.change(screen.getByRole("textbox",{name:t("Your answer")}),{target:{value:"Use the staging target"}});fireEvent.click(screen.getByRole("button",{name:t("Submit answer")}));
+  await waitFor(()=>expect(bridge.request).toHaveBeenCalledWith("submitRunInput",expect.objectContaining({body:{kind:"answer",question_id:"q1",expected_generation:2,input:{content_blocks:[{type:"text",text:"Use the staging target"}],attachments:[],mentioned_agents:[]}}})));
+});

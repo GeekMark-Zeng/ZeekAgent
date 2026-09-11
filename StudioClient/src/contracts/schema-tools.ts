@@ -1,4 +1,4 @@
-import Ajv2020 from "ajv/dist/2020";
+import { validators } from "./validators";
 import operationsJson from "./operations.json";
 import { schemas } from "./schemas";
 import type { OperationId } from "./operation-types";
@@ -41,14 +41,11 @@ export function defaultValue(value:unknown,depth=0):unknown{
   return "";
 }
 export function editableValues(schema:unknown,source:unknown){const props=record(editableSchema(schema).properties);return Object.fromEntries(Object.entries(record(source)).filter(([key])=>Object.hasOwn(props,key)));}
-const ajv=new Ajv2020({strict:false,allErrors:true,validateFormats:false});
-ajv.addSchema({$id:"core-contract",components:{schemas}},"core-contract");
-const validators=new Map<string,ReturnType<typeof ajv.compile>>();
 export function validateBody(operation:OperationId,body:unknown):string[]{
   const spec=getOperation(operation);if(!spec.body)return [];
   if(body===undefined&&!spec.body_required)return [];
-  let validate=validators.get(operation);
-  if(!validate){validate=ajv.compile({...spec.body,components:{schemas}});validators.set(operation,validate);}
+  const validate=validators[operation];
+  if(!validate)return [];
   if(validate(body))return [];
   return (validate.errors||[]).map(error=>`${error.instancePath||"/"} ${error.message||"Invalid value"}${error.params.missingProperty?`: ${error.params.missingProperty}`:""}`);
 }

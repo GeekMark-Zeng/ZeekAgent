@@ -1,0 +1,130 @@
+import { useQuery } from "../../state/queries";
+import { useClient } from "../../state/client-context";
+import {
+  record,
+  records,
+  text,
+  versionHeaders,
+  type RecordValue,
+} from "../../state/records";
+import { Badge, Button, Glyph } from "../../ui";
+import { DataView } from "../shared/DataView";
+import { Localized } from "../../i18n";
+export function ContextPanel({
+  sessionId,
+  invocationId,
+}: {
+  sessionId: string;
+  invocationId?: string;
+}) {
+  const { openAction } = useClient();
+  const context = useQuery(
+    invocationId ? "getInvocationContext" : "getSessionContext",
+    {
+      path: invocationId
+        ? { invocation_id: invocationId }
+        : { session_id: sessionId },
+    },
+    !!sessionId,
+  );
+  const row = context.row;
+  const estimated = row.estimated_input_tokens;
+  const maximum = row.max_input_tokens;
+  const groups: [string, string][] = [
+    ["agent_sources", "System & Agent"],
+    ["instruction_sources", "Project instructions"],
+    ["message_sources", "Conversation"],
+    ["skill_sources", "Skills"],
+    ["memory_sources", "Relevant memory"],
+  ];
+  const action = (
+    operation: "compressContext" | "clearContext",
+    body: RecordValue,
+  ) =>
+    openAction({
+      operation,
+      options: {
+        path: { session_id: sessionId },
+        headers: versionHeaders(row, context.response?.headers.etag),
+      },
+      initial: { expected_context_version: row.version, ...body },
+    });
+  return (
+    <Localized>
+      <div className="context-panel">
+        <div className="context-heading">
+          <h3>Effective context</h3>
+          <Badge>Estimated</Badge>
+        </div>
+        <div className="context-total">
+          {typeof estimated === "number" ? estimated.toLocaleString() : "—"}
+          <span>
+            {" "}
+            / {typeof maximum === "number"
+              ? maximum.toLocaleString()
+              : "—"}{" "}
+            tokens
+          </span>
+        </div>
+        {typeof estimated === "number" && typeof maximum === "number" && (
+          <div className="context-meter">
+            <div
+              className="blue"
+              style={{ flex: Math.min(estimated, maximum) }}
+            />
+            <div style={{ flex: Math.max(0, maximum - estimated) }} />
+          </div>
+        )}
+        <p className="muted small">
+          Sources included in the last model request. Actual billing may differ.
+        </p>
+        <div className="context-rows">
+          {groups.map(([key, label]) => (
+            <div key={key}>
+              <Glyph
+                name={key === "memory_sources" ? "brain" : "text"}
+                size={15}
+              />
+              <span>{label}</span>
+              <code>{records(row[key]).length} sources</code>
+            </div>
+          ))}
+        </div>
+        <h4>Source provenance</h4>
+        {groups.flatMap(([key, label]) =>
+          records(row[key]).map((source) => (
+            <details key={`${key}:${text(source.id)}`}>
+              <summary>
+                {label} · {text(source.id)}
+              </summary>
+              <DataView value={source} />
+            </details>
+          )),
+        )}
+        <h4>Provider usage</h4>
+        <DataView value={row.usage} />
+        {!invocationId && (
+          <div className="actions">
+            <Button
+              icon="sparkle"
+              disabled={!context.loaded}
+              onClick={() => action("compressContext", { action: "preview" })}
+            >
+              Preview compression
+            </Button>
+            <Button
+              icon="trash"
+              disabled={!context.loaded}
+              onClick={() => action("clearContext", {})}
+            >
+              Clear context
+            </Button>
+          </div>
+        )}
+        {records(row.diagnostics).length > 0 && (
+          <DataView value={row.diagnostics} />
+        )}
+      </div>
+    </Localized>
+  );
+}

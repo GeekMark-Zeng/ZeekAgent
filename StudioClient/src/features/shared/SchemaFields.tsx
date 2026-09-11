@@ -240,9 +240,10 @@ export function SchemaFields({
     return (
       <Field label={label}>
         <select
-          value={JSON.stringify(value)}
-          onChange={(event) => onChange(JSON.parse(event.target.value))}
+          value={schema.enum.includes(value) ? JSON.stringify(value) : "__unset"}
+          onChange={(event) => onChange(event.target.value === "__unset" ? undefined : JSON.parse(event.target.value))}
         >
+          {!schema.enum.includes(value) && <option value="__unset">Choose…</option>}
           {schema.enum.map((item, index) => (
             <option key={index} value={JSON.stringify(item)}>
               {String(item)}

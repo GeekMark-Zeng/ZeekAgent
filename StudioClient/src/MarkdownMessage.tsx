@@ -8,6 +8,7 @@ import {
 } from "./code-format";
 import { Glyph } from "./ui";
 import { useTranslation } from "./i18n";
+import { openExternal, downloadFile } from "./bridge/channel-client";
 
 export function CodeBlock({
   code,
@@ -87,7 +88,13 @@ export function MarkdownMessage({
             );
           },
           a: ({ children, node: _node, ...props }) => (
-            <a {...props} target="_blank" rel="noopener noreferrer">
+            <a {...props} target="_blank" rel="noopener noreferrer" onClick={(event) => {
+              event.preventDefault();
+              const href = props.href || "";
+              const artifact = href.match(/^\/api\/v1\/artifacts\/([^/]+)\/content$/);
+              if (artifact) void downloadFile(decodeURIComponent(artifact[1]), "artifact").catch(() => {});
+              else if (/^https?:\/\//.test(href)) void openExternal(href).catch(() => {});
+            }}>
               {children}
             </a>
           ),
@@ -96,6 +103,7 @@ export function MarkdownMessage({
               <table {...props}>{children}</table>
             </div>
           ),
+          img: ({ alt }) => <span className="muted">{alt || "Image"}</span>,
         }}
       >
         {text}

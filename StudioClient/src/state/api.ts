@@ -16,6 +16,8 @@ export class CoreApi {
   private cache = new Map<string, QueryState>();
   private listeners = new Set<() => void>();
   private pending = new Map<string, Promise<unknown>>();
+  private revisions = new Map<string, number>();
+  private dirty = new Set<string>();
   private epoch = 0;
   private queries = new Map<
     string,
@@ -38,6 +40,8 @@ export class CoreApi {
     this.epoch++;
     this.cache.clear();
     this.pending.clear();
+    this.revisions.clear();
+    this.dirty.clear();
     this.queries.clear();
     for (const listener of this.listeners) listener();
   }
@@ -50,8 +54,12 @@ export class CoreApi {
     this.queries.set(key, { operation, options });
     const existing = this.cache.get(key);
     if (!force && existing?.loaded && !existing.error) return existing.data;
-    if (this.pending.has(key)) return this.pending.get(key)!;
+    if (this.pending.has(key)) {
+      if (force) this.dirty.add(key);
+      return this.pending.get(key)!;
+    }
     const epoch = this.epoch;
+    const revision = this.revisions.get(key) || 0;
     this.publish(key, {
       ...existing,
       loaded: existing?.loaded ?? false,
@@ -60,7 +68,7 @@ export class CoreApi {
     });
     const promise = request(operation, options)
       .then((response) => {
-        if (epoch === this.epoch)
+        if (epoch === this.epoch && revision === (this.revisions.get(key) || 0))
           this.publish(key, {
             data: response.data,
             response,
@@ -70,7 +78,7 @@ export class CoreApi {
         return response.data;
       })
       .catch((error) => {
-        if (epoch === this.epoch)
+        if (epoch === this.epoch && revision === (this.revisions.get(key) || 0))
           this.publish(key, {
             ...existing,
             loaded: true,
@@ -80,15 +88,18 @@ export class CoreApi {
         throw error;
       })
       .finally(() => {
-        if (epoch === this.epoch) this.pending.delete(key);
+        if (epoch === this.epoch) {
+          this.pending.delete(key);
+          if (this.dirty.delete(key)) void this.read(operation, options, true).catch(() => {});
+        }
       });
     this.pending.set(key, promise);
     return promise;
   }
   set(operation: OperationId, options: RequestOptions, data: unknown) {
     const key = this.key(operation, options);
+    this.revisions.set(key, (this.revisions.get(key) || 0) + 1);
     this.publish(key, {
-      ...this.cache.get(key),
       data,
       loaded: true,
       loading: false,

@@ -69,6 +69,8 @@ Run 订阅使用冻结业务快照及其分页后，从 snapshot_cursor 继续�
 
 生产 CSP 允许本地资源与 Tauri IPC，不给前端 CoreService HTTP 或任意网络权限。开发 WebSocket 仅用于 Vite 热更新。正式程序没有浏览器直连降级和模拟传输。
 
+请求 Schema 校验在构建前生成静态 JavaScript，避免 Ajv 运行时编译需要 `unsafe-eval`。生成脚本仅带入请求实际依赖的 Schema，并将运行库转换为静态 ESM 导入。服务仍负责全部权威语义校验。
+
 ## 8. 验证与交付
 
 先验证 Rust 路由、错误、SSE、取消、上传／下载，再验证前端 Channel 契约、事件投影和具体业务交互。使用独立 CoreService 数据目录进行联调，避免修改用户现有资料。外部 Provider、MCP、OAuth、容器和其他 OS 的验收分别记录，不把模拟服务器测试写成真实外部服务通过。

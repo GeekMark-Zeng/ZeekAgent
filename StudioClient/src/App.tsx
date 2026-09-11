@@ -445,8 +445,8 @@ export default function App() {
               }
             >
               <Glyph name="database" size={14} />
-              {typeof context.row.estimated_tokens === "number"
-                ? String(context.row.estimated_tokens)
+              {typeof context.row.estimated_input_tokens === "number"
+                ? String(context.row.estimated_input_tokens)
                 : "—"}{" "}
               tokens
             </button>
