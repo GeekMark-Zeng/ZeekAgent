@@ -16,6 +16,13 @@ const response = (data: unknown) => ({
 });
 beforeEach(() => transport.request.mockReset());
 describe("CoreService resource cache", () => {
+  it("does not poll completed one-off reads when unrelated events arrive", async () => {
+    transport.request.mockResolvedValue(response({ id: "artifact" }));
+    const api = new CoreApi();
+    await api.read("getArtifact", { path: { artifact_id: "artifact" } });
+    api.refresh();
+    expect(transport.request).toHaveBeenCalledTimes(1);
+  });
   it("does not reuse an old ETag when a mutation replaces the cached resource", async () => {
     transport.request.mockResolvedValue(response({ id: "s1", version: 1 }));
     const api = new CoreApi();

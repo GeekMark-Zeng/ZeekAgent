@@ -43,7 +43,7 @@
   border: 0;
   padding: 5px 0;
   font-size: 11px;
-  color: var(--accent);
+  color: var(--blue);
 }
 .field-hint {
   font-size: 11px;
@@ -198,8 +198,8 @@
   text-align: left;
 }
 .theme-option.selected {
-  border-color: var(--accent);
-  background: var(--blue-bg);
+  border-color: var(--blue);
+  background: var(--blue-soft);
 }
 .theme-option span {
   flex: 1;

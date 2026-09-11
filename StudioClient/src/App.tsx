@@ -47,12 +47,14 @@ export default function App() {
   const [filter, setFilter] = useState("");
   const [archived, setArchived] = useState(false);
   const workspaces = useQuery("listWorkspaces");
-  const providers = useQuery("listProviders");
+  const session = useCurrentSession();
+  const providerWorkspace = workspaceId || text(session.row.workspace_id);
+  const providers = useQuery("listProviders", providerWorkspace ? {query:{workspace_id:providerWorkspace}} : {});
+  const agents = useQuery("listAgents", providerWorkspace ? {query:{workspace_id:providerWorkspace}} : {});
   const sessionOptions = {
     query: { archived, ...(workspaceId ? { workspace_id: workspaceId } : {}) },
   };
   const sessions = useQuery("listSessions", sessionOptions);
-  const session = useCurrentSession();
   const context = useQuery(
     "getSessionContext",
     { path: { session_id: selectedSessionId } },
@@ -104,9 +106,8 @@ export default function App() {
     openAction({
       operation: "createSession",
       initial: {
-        title: "",
+          title: "New session",
         workspace_id: workspaceId || null,
-        mode: "build",
         execution_mode: "trusted_local",
       },
       onSuccess: (row) => {
@@ -338,7 +339,7 @@ export default function App() {
               />
               <span>ZeekAgent</span>
               <span>/</span>
-              <strong data-no-i18n>
+              <strong data-no-i18n={page === "sessions"}>
                 {page === "sessions"
                   ? nameOf(session.row) || "Studio"
                   : page === "settings"
@@ -369,6 +370,7 @@ export default function App() {
                   >
                     <option value="build">Build</option>
                     <option value="plan">Plan</option>
+                    {agents.rows.filter(agent=>agent.enabled!==false&&record(agent.definition).type==="main"&&!["build","plan"].includes(text(record(agent.definition).name))).map(agent=><option key={text(agent.id)} value={text(record(agent.definition).name)}>{text(record(agent.definition).name)}</option>)}
                   </select>
                   <select
                     aria-label="Session model"
@@ -378,6 +380,7 @@ export default function App() {
                     }
                   >
                     <option value="">Use default model</option>
+                    {!!session.row.model_ref&&!modelOptions.some(option=>option.value===session.row.model_ref)&&<option value={text(session.row.model_ref)}>{text(session.row.model_ref)}</option>}
                     {modelOptions.map((model) => (
                       <option key={model.value} value={model.value}>
                         {model.label}

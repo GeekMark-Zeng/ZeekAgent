@@ -45,3 +45,13 @@ CoreService README 中旧统计与当前实现不一致；客户端统计以机�
 - 65 个请求校验器在构建前生成，生产 WebView 无需动态代码执行；CSP 检查用例通过。生成器保留带条件 allOf／oneOf 的本体属性。
 - 预览后的分叉／分享／重放及异步 Job 结果串联继续 S07；完整设置和工作流编辑继续 S05／S06。
 - 本部分提交主题：`feat(studio): connect conversations streaming and review workflows`。
+
+## S05：模型、工作区与完整设置
+
+- 延续 Demo 的 Provider 两栏界面与独立 ModelEditor，读取／保存真实 ModelProfile，保留其他模型和连接；模型编辑冻结原 Provider 版本，防止覆盖其他客户端更新。
+- 三种协议、凭据引用／注册、独立 embedding、备用模型顺序、服务真实发现和测试 Job 已接入；发现结果必须补齐配置才成为可执行模型。
+- 默认对话／意图／摘要模型、Memory 提取／检索、工作区覆盖、权限、执行／搜索／上下文、保留／安装／导出等服务配置有独立入口。Settings 只提交改变的顶层组，标签切换保留尚未保存的设置。
+- 请求表单支持显式 null、条件必填项、数组／对象和查询参数；无效 JSON 不允许提交先前有效值。工作区修改从空覆盖开始，避免把继承值误写回项目。
+- 3 项 Provider／设置测试、3 项 Schema 表单测试通过；补齐只监视当前界面的资源，防止已关闭页面继续反复请求。该场景先失败后修复并定向通过。
+- 全部设置的高级配置入口保留 CoreService 公开字段；服务器诊断和外部连接结果不伪造。
+- 本部分提交主题：`feat(studio): implement provider models and complete settings`。

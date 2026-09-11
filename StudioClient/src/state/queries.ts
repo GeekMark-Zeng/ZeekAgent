@@ -12,7 +12,10 @@ export function useQuery(
   const key = api.key(operation, options);
   const state = useSyncExternalStore(api.subscribe, () => api.snapshot(key));
   useEffect(() => {
-    if (connected && enabled) void api.read(operation, options).catch(() => {});
+    if (!connected || !enabled) return;
+    const unwatch = api.watch(operation, options);
+    void api.read(operation, options).catch(() => {});
+    return unwatch;
   }, [api, key, connected, enabled]);
   return {
     ...state,

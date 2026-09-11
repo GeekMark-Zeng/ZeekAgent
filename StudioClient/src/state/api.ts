@@ -21,7 +21,7 @@ export class CoreApi {
   private epoch = 0;
   private queries = new Map<
     string,
-    { operation: OperationId; options: RequestOptions }
+    { operation: OperationId; options: RequestOptions; count: number }
   >();
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);
@@ -32,6 +32,17 @@ export class CoreApi {
   key = (operation: OperationId, options: RequestOptions = {}) =>
     `${operation}:${stableKey(options)}`;
   snapshot = (key: string) => this.cache.get(key) || empty;
+  watch(operation: OperationId, options: RequestOptions = {}) {
+    const key = this.key(operation, options);
+    const epoch = this.epoch;
+    this.queries.set(key, {operation, options, count: (this.queries.get(key)?.count || 0) + 1});
+    return () => {
+      if (epoch !== this.epoch) return;
+      const query = this.queries.get(key);
+      if (!query || query.count <= 1) this.queries.delete(key);
+      else query.count--;
+    };
+  }
   private publish(key: string, state: QueryState) {
     this.cache.set(key, state);
     for (const listener of this.listeners) listener();
@@ -51,7 +62,6 @@ export class CoreApi {
     force = false,
   ): Promise<unknown> {
     const key = this.key(operation, options);
-    this.queries.set(key, { operation, options });
     const existing = this.cache.get(key);
     if (!force && existing?.loaded && !existing.error) return existing.data;
     if (this.pending.has(key)) {

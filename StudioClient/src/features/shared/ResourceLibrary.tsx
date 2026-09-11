@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "../../state/queries";
 import { useClient } from "../../state/client-context";
-import { nameOf, record, text, versionHeaders } from "../../state/records";
+import { nameOf, record, text, sourceLabel, versionHeaders } from "../../state/records";
 import { editableValues, getOperation } from "../../contracts/schema-tools";
 import {
   SectionTitle,
@@ -170,7 +170,7 @@ export function ResourceLibrary({ kind }: { kind: string }) {
                   <Glyph name={config.icon} size={23} />
                 </span>
                 <Badge>
-                  {text(record(row.source).kind) || text(row.source)}
+                  {sourceLabel(row.source)}
                 </Badge>
               </div>
               <h3>{nameOf(row)}</h3>

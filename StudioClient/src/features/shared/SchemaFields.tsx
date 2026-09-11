@@ -2,6 +2,8 @@ import { useState } from "react";
 import {
   defaultValue,
   editableSchema,
+  resolveSchema,
+  conditionalSchema,
   humanize,
   variants,
   type Schema,
@@ -52,6 +54,7 @@ export function SchemaFields({
   label = "Configuration",
   depth = 0,
   sensitive = false,
+  nullableHandled = false,
 }: {
   schema: unknown;
   value: unknown;
@@ -59,13 +62,23 @@ export function SchemaFields({
   label?: string;
   depth?: number;
   sensitive?: boolean;
+  nullableHandled?: boolean;
 }) {
-  const schema = editableSchema(raw);
+  const schema = conditionalSchema(editableSchema(raw), value);
   const choices = variants(schema);
   const [manual, setManual] = useState(false);
   const [choice, setChoice] = useState(0);
   const required = Array.isArray(schema.required) ? schema.required : [];
   const props = record(schema.properties);
+  const source = resolveSchema(raw);
+  const nullable = (Array.isArray(source.type) && source.type.includes("null")) || variants(source).some(variant => variant.type === "null");
+  if (nullable && !nullableHandled) {
+    const inner = {...schema,...(Array.isArray(schema.type)?{type:schema.type.find(type=>type!=="null")}:{}),default:undefined};
+    delete inner.default;
+    return <Localized><div className="nullable-field">{value === null || value === undefined
+      ? <div className="schema-heading"><span>{label} · None</span><button className="text-link" onClick={()=>onChange(defaultValue(inner))}>Set value</button></div>
+      : <><SchemaFields schema={inner} value={value} onChange={onChange} label={label} depth={depth} sensitive={sensitive} nullableHandled/><button className="text-link" onClick={()=>onChange(null)}>Set to none</button></>}</div></Localized>;
+  }
   if (choices.length) {
     const selected = choices.findIndex((candidate) => {
       const current = record(value);

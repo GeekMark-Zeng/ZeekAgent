@@ -16,6 +16,13 @@ export function number(value: unknown, fallback = 0): number {
 export function items(value: unknown) {
   return records(record(value).items);
 }
+export function sourceLabel(value: unknown): string {
+  const scope = text(record(value).scope);
+  if (scope.startsWith("workspace")) return "Project";
+  if (scope.startsWith("user")) return "User";
+  if (scope === "builtin") return "Built-in";
+  return scope || text(value);
+}
 export function nameOf(value: unknown): string {
   const row = record(value);
   return (

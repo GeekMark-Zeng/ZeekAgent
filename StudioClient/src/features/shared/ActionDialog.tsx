@@ -107,7 +107,7 @@ function ActionForm() {
               <>
                 <div className="form-grid">
                   {spec.parameters
-                    .filter((p) => p.in === "path" || p.in === "query")
+                    .filter((p) => p.in === "path")
                     .map((parameter) => (
                       <Field
                         key={parameter.name}
@@ -137,6 +137,11 @@ function ActionForm() {
                       </Field>
                     ))}
                 </div>
+                {spec.parameters.some(parameter=>parameter.in==="query") && <SchemaFields
+                  label="Filters"
+                  schema={{type:"object",properties:Object.fromEntries(spec.parameters.filter(parameter=>parameter.in==="query").map(parameter=>[parameter.name,parameter.schema])),required:spec.parameters.filter(parameter=>parameter.in==="query"&&parameter.required).map(parameter=>parameter.name)}}
+                  value={query} onChange={value=>setQuery(record(value))}/>}
+                {spec.parameters.some(parameter=>parameter.name==="Range")&&<Field label="Byte range"><input value={headers.Range||""} placeholder="bytes=0-65535" onChange={event=>setHeaders(event.target.value?{...headers,Range:event.target.value}:Object.fromEntries(Object.entries(headers).filter(([name])=>name!=="Range")))}/></Field>}
                 {spec.parameters.some((p) => p.name === "If-Match") && (
                   <Field label="Current version">
                     <input
