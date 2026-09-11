@@ -49,6 +49,7 @@
 | [Limits](#limits) | runtime |
 | [SearchSettings](#searchsettings) | runtime |
 | [MemorySettings](#memorysettings) | runtime |
+| [ToolPermissionSettings](#toolpermissionsettings) | runtime |
 | [ServiceSettings](#servicesettings) | runtime |
 | [SettingsPatch](#settingspatch) | runtime |
 | [Health](#health) | runtime |
@@ -659,6 +660,7 @@ object
 
 | 字段 | 类型 | 必填 | 默认值 | 说明 |
 |---|---|---|---|---|
+| `permissions` | [ToolPermissionSettings](#toolpermissionsettings) | 否 | - | 本作用域权限配置，嵌套字段可部分更新 |
 | `id` | string | 是 | - | Opaque resource identifier. minLength=1 |
 | `version` | integer | 是 | - |  minimum=1 |
 | `created_at` | string (date-time) | 是 | - |  |
@@ -680,6 +682,7 @@ object
 
 | 字段 | 类型 | 必填 | 默认值 | 说明 |
 |---|---|---|---|---|
+| `permissions` | [ToolPermissionSettings](#toolpermissionsettings) | 否 | - | 本作用域权限配置，嵌套字段可部分更新 |
 | `limits` | [Limits](api-models.md#limits) | 否 | - |  |
 | `installations` | [InstallationSettings](#installationsettings) | 否 | - | 安装额度的部分更新 |
 | `pipeline` | [PipelineSettings](#pipelinesettings) | 否 | - | 对用户/工作区配置的阶段设置进行覆盖 |
@@ -773,6 +776,7 @@ object
 
 | 字段 | 类型 | 必填 | 默认值 | 说明 |
 |---|---|---|---|---|
+| `permissions` | [ToolPermissionSettings](#toolpermissionsettings) | 否 | - | 本作用域权限配置，嵌套字段可部分更新 |
 | `default_agent` | string | 否 | - |  |
 | `model_ref` | string / null | 否 | - |  |
 | `execution_mode` | [ExecutionMode](api-models.md#executionmode) | 否 | - |  |
@@ -4349,3 +4353,13 @@ MemoryExtractionJobResult 新增 usage 与 diagnostics；重启前未确认的�
 | `source_timeout_seconds` | integer | 120 | 最小值 1 |
 | `install_timeout_seconds` | integer | 600 | 最小值 1 |
 | `plan_ttl_seconds` | integer | 1800 | 最小值 1 |
+
+### `ToolPermissionSettings`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `automatic_level` | Permission | 否 | workspace_full | 自动允许的范围 |
+| `max_level` | Permission | 否 | full | 本作用域硬上限，普通审批不能突破 |
+| `allowed_tools` | array<string> / null | 否 | null | null 不限制此层工具集合；空数组禁用全部工具；列表不允许重复 |
+
+用户与项目限制独立取交集；workspace configuration 的 effective.permissions 是项目本层设置，effective.permission_layers 分别返回 user/workspace，不把项目 full 表示成覆盖用户硬上限。

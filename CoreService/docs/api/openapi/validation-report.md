@@ -1,5 +1,7 @@
 # OpenAPI 文档验证记录
 
+2026-09-11 权限接口批次：rc.43，149 操作/111 路径/300 模型。新增 ToolPermissionSettings，ServiceSettings、SettingsPatch、WorkspaceConfigurationPatch 接入 permissions；项目 effective.permission_layers 独立保留两层限制。452 行 JSON 与模块化 YAML 等价，两份规范与全部 Schema 校验通过。对应权限、原生动态工具和审批回归见 I26g2。
+
 2026-09-11 操作核对批次：rc.42，149 操作/111 路径/299 模型。OperationResolution.result 和 resolveOperation 补充 Gist/Git 成功回执的条件必填及冻结范围语义；错误 422 保持 unknown。结构未改变，按已持久化所有者选择结果校验。模块化 YAML 与 451 行 JSON 等价，两份规范及 299 个 Schema 通过校验；67 项定向回归通过，真实本地 commit/push/pull 的已成功效果不重发。完整需求证据边界见[验收台账](../../implementation/acceptance-ledger.md)。
 
 2026-09-11 SSE 恢复批次：rc.41，149 操作/111 路径/299 模型。ToolCallDeltaEventPayload 补充 message_id/block_id、arguments_reset 与 source，保持旧载荷兼容；流式参数以 ContentBlock.text、完成参数以 data 表达。451 行 JSON 与模块化 YAML 等价，两份规范和全部 299 个 Schema 通过校验。本批实际原生模型/工具/输入/审批/消息事件均按 ServerEvent 校验；具体恢复与剩余边界见 [I26f](../../implementation/sse-recovery.md)。

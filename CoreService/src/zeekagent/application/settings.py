@@ -30,6 +30,7 @@ from zeekagent.domain.settings import (
     SettingsRecord,
     WorkspaceConfigurationPatch,
 )
+from zeekagent.domain.tool_permissions import ToolPermissionSettings
 from zeekagent.persistence.conversation_tables import workspaces
 from zeekagent.persistence.settings_tables import settings_views
 from zeekagent.persistence.tables import idempotency
@@ -41,6 +42,7 @@ from zeekagent.persistence.transactions import (
 )
 
 FIELDS = {
+    "permissions",
     "default_model_ref",
     "limits",
     "search",
@@ -118,7 +120,11 @@ class SettingsService:
             if scope is not None
             else None
         )
-        defaults = {name: self.baseline.model_dump(mode="json")[name] for name in FIELDS}
+        baseline = {
+            **self.baseline.model_dump(mode="json"),
+            "permissions": ToolPermissionSettings().model_dump(mode="json"),
+        }
+        defaults = {name: baseline[name] for name in FIELDS}
         effective = merge(
             defaults,
             {name: value for name, value in user.document.settings.items() if name in FIELDS},
@@ -150,6 +156,15 @@ class SettingsService:
                     },
                     additions,
                 )
+                # Permission ceilings remain independent, as they do at actual tool dispatch.
+                project_permissions = ToolPermissionSettings.model_validate(
+                    workspace.document.settings.get("permissions", {})
+                ).model_dump(mode="json")
+                effective["permissions"] = project_permissions
+                effective["permission_layers"] = {
+                    "user": validated.permissions.model_dump(mode="json"),
+                    "workspace": project_permissions,
+                }
                 schemas: list[tuple[str, type[BaseModel]]] = [
                     ("memory", MemorySettings),
                     ("search", SearchSettings),

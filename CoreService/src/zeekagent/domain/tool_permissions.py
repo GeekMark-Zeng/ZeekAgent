@@ -1,6 +1,6 @@
 """Frozen and live configuration ceilings for tool dispatch."""
 
-from pydantic import Field
+from pydantic import Field, field_validator
 
 from zeekagent.domain.models import StrictModel
 from zeekagent.security.permissions import HardLimit, PermissionLevel
@@ -9,7 +9,14 @@ from zeekagent.security.permissions import HardLimit, PermissionLevel
 class ToolPermissionSettings(StrictModel):
     automatic_level: PermissionLevel = "workspace_full"
     max_level: PermissionLevel = "full"
-    allowed_tools: list[str] | None = None
+    allowed_tools: list[str] | None = Field(default=None, json_schema_extra={"uniqueItems": True})
+
+    @field_validator("allowed_tools")
+    @classmethod
+    def unique_tools(cls, value: list[str] | None) -> list[str] | None:
+        if value is not None and len(value) != len(set(value)):
+            raise ValueError("Tool selectors must be unique.")
+        return value
 
     def limit(self, source: str) -> HardLimit:
         return HardLimit(

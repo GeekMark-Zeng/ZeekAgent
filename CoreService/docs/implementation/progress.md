@@ -4,6 +4,18 @@
 
 本文件按重要改动记录实现范围、验证、限制和提交标题。提交短哈希在后续记录中补充；本条记录与对应改动同次提交，可用标题在仓库 Git 历史中定位。
 
+## 2026-09-11 · I26g2 权限接口与动态工具边界
+
+- 用户要求本轮扩大实施批次，本阶段先完成权限 API、动态 MCP/工作流和审批编辑，提交后继续 MCP 结果核对。
+- 先复现内置/用户覆盖 Plan 暴露 read_only_hint MCP 并进入审批；依据已确认 Plan 不使用 MCP 的边界，从内置声明、有效目录和实际执行准入修复，包括直接调用 MCP 工作流节点。只读声明不改变 Plan 权限。
+- 先复现 Schema 允许的 false→0 编辑被 Python 相等判断拒绝；改用规范 JSON 比较。原生 MCP 完成新提案、再次批准，只派发整数 0，原 false 不执行。
+- 先复现 HTTP 设置接口缺少 permissions。服务/项目 PATCH 现支持 automatic_level、max_level、allowed_tools 的部分更新与严格验证，项目读回保留 user/workspace 独立层，不能用项目 full/null 覆盖用户硬限制。收紧在派发前生效，不需要重启；原 Run 冻结上限保留。
+- 原生审批等待期间分别撤销服务器、当前 Agent、服务工具列表及项目文件写入上限，已有批准均不能触发对应效果。现有上下文/工作流运行器、MCPAdapter 和 JSON Schema 验证器继续复用；已通过 docs-langchain/reference-langchain 核对原生工具及 HITL 模式，未引入 Deep Agents。
+- 11 个相关模块共 **130 项通过、2 项跳过**；跳过是当前 Windows 缺少符号链接创建权限的既有两项用例。新增/扩展场景 14 项；修复前失败与修复后专项分开运行，不累加为独立覆盖。没有运行全量套件。
+- OpenAPI rc.43 保持 149 操作/111 路径，新增 ToolPermissionSettings 后共 300 模型；452 行 JSON 与模块化 YAML 等价。Ruff、修改文件格式、三目标 473 文件 mypy 和规范校验通过。权限/审批/MCP 说明及任务清单已同步。
+- 本阶段剩余发布估算 **10%–16%、4–7 开发人日**（环境齐备）。继续 I26g3，其他平台、真实容器/Provider/OAuth/Gist/搜索验收不计为已完成。
+- 提交标题：fix(core): expose permission settings and enforce dynamic tool boundaries。
+
 ## 2026-09-11 · I26g1 需求证据与成功操作核对
 
 - 建立全部 122 个稳定需求 ID 的[验收台账](acceptance-ledger.md)，关联实现、阶段说明、代表测试和剩余环境证据。保持原 ID/顺序及 V2/UI/Extension 预留边界；台账表示现有证据入口，不能解释为本批重跑或完成所有需求终验。修正操作、权限、审批和导出文档中已经过时的“尚未接入”说明。

@@ -10,6 +10,7 @@ from sqlalchemy import select
 
 from zeekagent.domain.approvals import Approval, ApprovalDecision
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.serialization import canonical_json
 from zeekagent.persistence.approval_tables import approvals
 from zeekagent.persistence.operation_tables import operations
 from zeekagent.persistence.transactions import Database
@@ -47,7 +48,7 @@ def validate_edited_arguments(approval: Approval, arguments: dict[str, Any]) -> 
             "Edited arguments do not satisfy the reviewed tool schema.",
             422,
         ) from error
-    if arguments == approval.editable_args:
+    if canonical_json(arguments) == canonical_json(approval.editable_args):
         raise ServiceError(
             ErrorCode.INVALID_REQUEST, "An edit must change the tool arguments.", 422
         )

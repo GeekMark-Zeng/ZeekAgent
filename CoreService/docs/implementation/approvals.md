@@ -33,6 +33,8 @@ API 规范 rc.9 修正 Job 所有者的 ApprovalEvent：job_id 非空时 run_id/
 
 ## 原生参数编辑
 
+I26g2 使用规范 JSON 比较编辑前后参数，不再用 Python 的跨类型相等判断。MCP Schema 允许时，false→0 或 true→1 是实际编辑，会创建新提案并重新审批；字段顺序变化仍是相同参数。编辑仍先满足冻结 Schema，不通过类型转换绕过验证。
+
 edit 先校验冻结参数 Schema，再把原审批标记 superseded 并事务化排队续跑，不创建 Grant。续跑按原生 interrupt 的顺序消费已保存的编辑决定，跳过旧参数的准备和执行，为新参数创建独立 Operation 和递增 request_version。新审批/操作用 edited_from_approval_id 指回前一份审批。
 
 新参数仍经过当前 Agent、Plan、工具与路径权限及内容前置条件。仍需确认时发布下一份审批，旧批准不能授权新参数；自动权限已经允许的普通操作可继续。HTTP edit 响应不等待下一份审批生成，客户端结合 resume_queued 与后续 approval.request 更新。

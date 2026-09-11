@@ -20,11 +20,13 @@ from zeekagent.domain.models import (
 )
 from zeekagent.domain.pipeline import PipelineSettings
 from zeekagent.domain.resources import ExecutionMode, NonemptyString, PatchModel, Resource
+from zeekagent.domain.tool_permissions import ToolPermissionSettings
 from zeekagent.domain.working_copies import WorkingCopySettings
 
 
 class ServiceSettings(Resource):
     default_model_ref: NonemptyString | None = None
+    permissions: ToolPermissionSettings = Field(default_factory=ToolPermissionSettings)
     limits: Limits
     search: SearchSettings
     memory: MemorySettings
@@ -41,6 +43,7 @@ class ServiceSettings(Resource):
 class SettingsPatch(PatchModel):
     nullable_fields = frozenset({"default_model_ref"})
     default_model_ref: NonemptyString | None = None
+    permissions: ToolPermissionSettings | None = None
     limits: Limits | None = None
     search: SearchSettings | None = None
     memory: MemorySettings | None = None
@@ -67,6 +70,7 @@ class WorkspaceConfigurationPatch(PatchModel):
     default_agent: NonemptyString | None = None
     model_ref: NonemptyString | None = None
     execution_mode: ExecutionMode | None = None
+    permissions: ToolPermissionSettings | None = None
     memory: MemorySettings | None = Field(
         default=None, json_schema_extra={"not": {"required": ["embedding_provider_ref"]}}
     )

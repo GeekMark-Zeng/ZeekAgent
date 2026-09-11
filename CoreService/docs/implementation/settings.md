@@ -13,3 +13,11 @@ PATCH 按已提供的字段递归合并，未提供的嵌套字段保留；同�
 创建会话未提供 mode 时读取工作区 default_agent，再回退 build；显式 mode 优先。会话的 execution_mode 仍是创建请求必填字段，客户端可用工作区配置预填。请求幂等身份保留是否显式提供参数，因此后续配置变化不改变已接受请求的结果。
 
 验证：8 项配置生命周期测试、2 项 Origin 启动/重启测试、2 项作用域恢复测试通过；73 项会话/服务/Provider/升级/运行配置定向回归通过。未运行完整套件。
+
+## 权限配置接口（I26g2）
+
+服务与工作区 PATCH 均接受 permissions：automatic_level、max_level、allowed_tools，可只更新其中一项。permissions 本身不能为 null；allowed_tools=null 取消本层工具列表限制，空数组禁止全部工具，重复选择器返回 422。默认 automatic_level=workspace_full、max_level=full。
+
+服务 GET 返回用户层设置。工作区 effective.permissions 返回项目本层设置，effective.permission_layers 分别返回 user 和 workspace，执行器逐层检查，项目 full/null 不能覆盖用户层硬上限或工具限制。它们不包含 Agent/父调用或某个已冻结 Run 的全部限制，不能作为独立执行许可。
+
+权限变更无需重启，在下一模型/工具派发边界检查实时配置；已接受 Run 的冻结限制继续有效。收紧立即限制后续派发，放宽不能扩张既有冻结 Run。已有审批不能突破收紧后的硬限制。该接口不新增客户端配对或登录。

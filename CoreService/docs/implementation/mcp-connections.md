@@ -50,7 +50,7 @@ API/后台自动执行、MCP/Job 审批、迁移/备份与任务调度 32 项通
 
 ## 主 Agent 工具与持久询问（I19f）
 
-版本 18 的 Run 冻结已启用且已确认目录的 MCP 工具、输入/输出 Schema 和服务器定义。模型看到稳定的 `mcp_tool_...` 函数 ID，描述包含 `mcp:<server_id>/<tool_name>`；Agent 的 tools 可以填写稳定 ID、完整名称、`mcp:<server_id>/*` 或 `mcp:*`。内置 Build/Plan 包含 MCP 选择器，Plan 仅注册明确声明 read_only_hint 的工具；该声明不构成远程执行隔离保证。V1 子 Agent 不注册 MCP。
+版本 18 起 Run 冻结已启用且已确认目录的 MCP 工具、输入/输出 Schema 和服务器定义。模型看到稳定的 `mcp_tool_...` 函数 ID，描述包含 `mcp:<server_id>/<tool_name>`；Agent 的 tools 可以填写稳定 ID、完整名称、`mcp:<server_id>/*` 或 `mcp:*`。内置 Build 包含 MCP 选择器；I26g2 按已确认的 Plan 边界修复了错误的只读 MCP 例外，Plan 不注册或执行 MCP，包括用户覆盖及继承 Plan 的工作流节点。V1 子 Agent 不注册 MCP。
 
 每次实际协议请求前复核冻结与当前 Agent、用户/工作区工具上限、当前目录启禁/摘要、服务器连接定义、会话执行上下文和审批。当前采用逐调用明确审批；不会从目录确认推导任意参数均获准。尚未连接的服务返回明确依赖错误，按需连接仍由后续子项承接。
 

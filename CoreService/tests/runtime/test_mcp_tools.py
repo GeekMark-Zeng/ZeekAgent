@@ -19,8 +19,9 @@ from zeekagent.application.run_inputs import RunInputService
 
 
 class ModelTransport(httpx2.AsyncBaseTransport):
-    def __init__(self):
+    def __init__(self, arguments=None):
         self.requests = []
+        self.arguments = arguments or {}
 
     async def handle_async_request(self, request):
         body = json.loads(request.content)
@@ -34,7 +35,7 @@ class ModelTransport(httpx2.AsyncBaseTransport):
             ),
             None,
         )
-        result = tool_stream([(tool, {})]) if not replies and tool else chat_stream()
+        result = tool_stream([(tool, self.arguments)]) if not replies and tool else chat_stream()
         return httpx2.Response(
             200, headers={"Content-Type": "text/event-stream"}, content=result.encode()
         )
@@ -54,6 +55,23 @@ async def mcp_agent(connections_api, request):
         "model_transport"
     ]
     app.state.mcp_test_calls = []
+    options = request.node.callspec.params["connections_api"]
+    if options.get("readonly"):
+
+        @remote.tool(name="ping", annotations={"readOnlyHint": True})
+        async def readonly_ping() -> str:
+            """Return a read-only status."""
+            app.state.mcp_test_calls.append("read")
+            return "ready"
+
+    if options.get("typed_edit"):
+
+        @remote.tool(name="ping")
+        async def typed_ping(value: bool | int) -> str:
+            """Preserve the reviewed JSON value type."""
+            app.state.mcp_test_calls.append({"value": value, "type": type(value).__name__})
+            return json.dumps(value)
+
     if request.node.callspec.params["connections_api"].get("editable"):
 
         @remote.tool(name="ping")

@@ -102,6 +102,8 @@ MemorySettings:
 ServiceSettings:
   type: object
   properties:
+    permissions:
+      $ref: ../openapi.yaml#/components/schemas/ToolPermissionSettings
     pipeline:
       $ref: ../openapi.yaml#/components/schemas/PipelineSettings
     id:
@@ -163,6 +165,8 @@ ServiceSettings:
 SettingsPatch:
   type: object
   properties:
+    permissions:
+      $ref: ../openapi.yaml#/components/schemas/ToolPermissionSettings
     pipeline:
       $ref: ../openapi.yaml#/components/schemas/PipelineSettings
     limits:
@@ -364,6 +368,8 @@ EffectiveConfiguration:
 WorkspaceConfigurationPatch:
   type: object
   properties:
+    permissions:
+      $ref: ../openapi.yaml#/components/schemas/ToolPermissionSettings
     default_agent:
       type: string
     model_ref:
@@ -1329,4 +1335,35 @@ InstallationSettings:
       title: Plan Ttl Seconds
       type: integer
   title: InstallationSettings
+  type: object
+
+ToolPermissionSettings:
+  additionalProperties: false
+  properties:
+    automatic_level:
+      default: workspace_full
+      enum:
+      - workspace_readonly
+      - workspace_full
+      - full
+      title: Automatic Level
+      type: string
+    max_level:
+      default: full
+      enum:
+      - workspace_readonly
+      - workspace_full
+      - full
+      title: Max Level
+      type: string
+    allowed_tools:
+      anyOf:
+      - items:
+          type: string
+        type: array
+      - type: 'null'
+      default: null
+      title: Allowed Tools
+      uniqueItems: true
+  title: ToolPermissionSettings
   type: object

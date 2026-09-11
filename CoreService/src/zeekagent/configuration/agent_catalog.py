@@ -141,7 +141,8 @@ async def publish_agent(
         effective_tools=[
             tool
             for tool in effective.tools
-            if tool in REGISTERED_TOOLS or tool.startswith(("mcp:", "mcp_tool_"))
+            if (tool in REGISTERED_TOOLS or tool.startswith(("mcp:", "mcp_tool_")))
+            and not (effective.name == "plan" and tool.startswith(("mcp:", "mcp_tool_")))
         ],
         diagnostics=diagnostics,
     )
