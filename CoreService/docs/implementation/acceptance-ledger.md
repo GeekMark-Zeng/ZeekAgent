@@ -4,7 +4,7 @@
 
 更新日期：2026-09-11。本表保留原清单全部 122 个稳定 ID，建立当前实现、既有测试入口和剩余证据之间的对应关系，不修改蓝图范围。
 
-“已有证据”表示仓库中已有实现及对应阶段记录，**不表示本批重新运行该行所有测试，更不等于功能整体终验通过**。I26g1–g4a 分别补充 Gist/Git 核对、权限 API/动态工具、MCP 产物核对/提问恢复以及接受变更/进程结果证据；实际测试范围和结果写入实施记录。各行测试是代表入口，其余场景沿实施文档追踪。
+“已有证据”表示仓库中已有实现及对应阶段记录，**不表示本批重新运行该行所有测试，更不等于功能整体终验通过**。I26g1–g4b 分别补充 Gist/Git 核对、权限 API/动态工具、MCP 产物核对/提问恢复、接受变更/进程结果以及副本文件工具快照证据；实际测试范围和结果写入实施记录。各行测试是代表入口，其余场景沿实施文档追踪。
 
 V2 保留规划；UI 边界不在 CoreService 实现；V1 的 Extension 只要求注册边界。code、PTY、硬预算等混合需求的已确认 V2 部分仍保留，不通过本表扩大 V1。
 
@@ -137,7 +137,7 @@ V2 保留规划；UI 边界不在 CoreService 实现；V1 的 Extension 只要�
 | R18-16 | 会话结束后增量同步；最后写入胜出且保留冲突副本；离线优先、恢复网络再同步 | V2 规划保留 | [原需求](../requirements/requirements-coverage.md) | 不安排 V1 功能测试 | 保留已确认后续范围 |
 | R18-17 | 默认关闭，用户启用并选仅会话/会话+记忆/全部；客户端加密上传，服务器不可读 | V2 规划保留 | [原需求](../requirements/requirements-coverage.md) | 不安排 V1 功能测试 | 保留已确认后续范围 |
 | A19-01 | 区分 session、turn、run、sub-run、graph thread、checkpoint；持久运行状态及客户端断开后的生命周期 | V1 已有证据 | [run-continuations](run-continuations.md) · [代码](../../src/zeekagent/application/runs.py) | [test_run_execution](../../tests/api/test_run_execution.py) | 异常恢复组合 |
-| A19-02 | 副作用记录和幂等边界；文件变更基线、外部动作结果、取消/恢复后的不确定状态 | V1 已有证据；Gist/Git/MCP/接受变更/进程核对已补 | [operations](operations.md) · [代码](../../src/zeekagent/application/operations.py) | [Job 核对](../../tests/api/test_operation_receipts.py) · [MCP 产物](../../tests/api/test_mcp_operation_receipts.py) · [原生 MCP 恢复](../../tests/runtime/test_mcp_receipt_recovery.py) · [接受变更](../../tests/api/test_apply_receipts.py) · [进程](../../tests/api/test_process_receipts.py) | 专用文件工具快照及其他跨模块语义 |
+| A19-02 | 副作用记录和幂等边界；文件变更基线、外部动作结果、取消/恢复后的不确定状态 | V1 已有证据；副本文件及 Gist/Git/MCP/接受变更/进程核对已补 | [operations](operations.md) · [代码](../../src/zeekagent/application/operations.py) | [Job 核对](../../tests/api/test_operation_receipts.py) · [MCP 产物](../../tests/api/test_mcp_operation_receipts.py) · [接受变更](../../tests/api/test_apply_receipts.py) · [进程](../../tests/api/test_process_receipts.py) · [副本文件](../../tests/application/test_file_receipts.py) · [缺失快照续跑](../../tests/runtime/test_file_receipt_recovery.py) | 工作区外文件/命令快照引用及其他跨模块语义 |
 | A19-03 | 版本化 API/事件契约、请求幂等、SSE 事件补发、配置快照、可解释权限决策 | V1 已有证据 | [api-contract-audit](api-contract-audit.md) · [代码](../../src/zeekagent/api/app.py) | [test_api_inventory](../../tests/compatibility/test_api_inventory.py) | 复杂联合字段与动态输入 |
 | A19-04 | 数据库迁移、备份/恢复、脱敏日志、健康/就绪端点和故障诊断 | V1 已有证据 | [database-restoration](database-restoration.md) · [代码](../../src/zeekagent/database_cli.py) | [test_database_restore](../../tests/persistence/test_database_restore.py) | 跨平台实际恢复 |
 | A19-05 | 运行/模型/工具超时、token/费用展示、循环及并发上限；硬预算V2 | V1 已有证据 | [run-continuations](run-continuations.md) · [代码](../../src/zeekagent/application/runs.py) | [test_run_execution](../../tests/api/test_run_execution.py) | 异常恢复组合 |

@@ -17,6 +17,7 @@ from zeekagent.config import AppSettings
 from zeekagent.configuration.model_selection import ModelResolver
 from zeekagent.domain.changes import ChangeFile, FileState
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.file_receipts import file_receipt, file_result_fields
 from zeekagent.domain.file_snapshots import FileManifest, SnapshotBlob
 from zeekagent.domain.file_tools import WRITE_TOOLS
 from zeekagent.domain.operations import ExecutionContext, Operation
@@ -113,18 +114,16 @@ class FileMutationService:
                 raise ServiceError(
                     ErrorCode.DEPENDENCY_CONFLICT, "The tool call identity changed.", 409
                 )
-            if (
-                previous.status == "succeeded"
-                and isinstance(previous.result, dict)
-                and previous.result.get("operation_id") == previous.id
-                and previous.result.get("path") == args["path"]
-                and previous.result.get("status") == "succeeded"
-                and all(
-                    previous.result.get(key) == previous.normalized_action.get(key)
-                    for key in ("before_snapshot_id", "after_snapshot_id")
-                )
-            ):
-                return previous.result
+            if previous.status == "succeeded":
+                try:
+                    return file_receipt(previous.result, previous)
+                except ValueError:
+                    raise ServiceError(
+                        ErrorCode.DEPENDENCY_CONFLICT,
+                        "The saved file receipt is invalid.",
+                        409,
+                        details={"recovery_required": True},
+                    ) from None
             if previous.status != "not_started":
                 raise ServiceError(
                     ErrorCode.OPERATION_RESULT_UNKNOWN,
@@ -283,24 +282,13 @@ class FileMutationService:
                 copy, call.operation, after_id, after_tree, after_manifest
             )
             result: dict[str, JsonValue] = {
-                "path": prepared.path,
-                "operation_id": call.operation.id,
-                "digest": prepared.after.digest if prepared.after else None,
-                **(
-                    {
-                        "before_tree_digest": prepared.tree_digest,
-                        "deleted_entries": len(prepared.changes),
-                    }
-                    if prepared.tree_digest is not None
-                    else {}
-                ),
+                **file_result_fields(call.operation),
                 "before_snapshot_id": before_id,
                 "after_snapshot_id": after_id,
                 "before_manifest_artifact_id": before_artifacts[0],
                 "after_manifest_artifact_id": after_artifacts[0],
                 "before_file_artifact_id": before_artifacts[1],
                 "after_file_artifact_id": after_artifacts[1],
-                "status": "succeeded",
             }
             call.operation = await self.operations.record_result(effect, "succeeded", result)
             return result

@@ -2,6 +2,8 @@
 
 [返回文档总索引](../README.md) · [任务清单](task-list.md) · [实施记录](progress.md)
 
+当前工作副本、文件工具前后快照、审核/分叉与运行边界均已接入。以下 I09a/I09b 是早期分步记录；本次文件回执和快照缺失的恢复规则见文末 I26g4b，最终发布状态以任务清单为准。
+
 ## 已实现：I09a
 
 本批交付内部 `SnapshotContentStore`，接收调用方已经取得的文件字节，不遍历工作区或执行 Git。它复用附件的 `BlobStore`，按 SHA-256 去重保存内容；不可变清单记录相对路径、内容摘要、字节数和可执行位，也可保存空目录名称。
@@ -56,3 +58,47 @@ settings:
 
 
 I09b 最终验证：一次完整回归 576 项通过、3 项宿主权限跳过；随后旧会话/恢复源身份修复分别通过 27 项和 2 项定向测试。Ruff/格式/mypy（165 源文件）、OpenAPI rc.12 标准和等价性检查通过。macOS/Linux 及容器尚未实机验证。
+
+## 文件工具回执与缺失快照（I26g4b）
+
+适用于工作副本内的 write_file、edit_file、delete_file、delete_directory。结果核对与正常回执、重复调用共用效果身份和字段约束；收到无效成功结果时保持 unknown，不提前关闭修正入口。
+
+| 字段 | 约束 |
+|---|---|
+| operation_id / path / status | 对应原 Operation、原相对路径与 succeeded |
+| digest | 匹配冻结的目标文件摘要；删除为 null |
+| before_tree_digest / deleted_entries | 仅目录删除提供，分别匹配冻结子树摘要及变更条目数量；数量必须是 JSON 整数 |
+| before_snapshot_id / after_snapshot_id | 完整侧匹配原动作预分配的 ID，不能互换或借用其他快照 |
+| before_manifest_artifact_id / after_manifest_artifact_id | 完整侧必须提供对应清单产物 |
+| before_file_artifact_id / after_file_artifact_id | 完整侧存在目标普通文件时必须提供；目标缺失或为目录时为 null |
+| snapshot_status | 可省略，默认 complete；显式 unavailable 才允许缺少快照侧 |
+
+已有快照必须实际存在且由本操作持有，工作区及产物的 Run/快照归属都一致。清单和所有引用文件通过现有 SnapshotContentStore 校验摘要、长度与规范格式，包含本次未直接修改的文件。随后对照全部冻结变更路径的前/后状态；目录删除的 before 清单还须匹配完整子树摘要，不能遗漏或夹带条目。
+
+客户端通过 `GET /runs/{run_id}/artifacts` 可以分页取得本 Run 操作的前后快照清单及目标文件产物，即使 Operation 仍为 unknown、完整回执尚未保存。查询不逐项暴露快照内其他文件，清单仍可通过产物内容接口读取。新建产物的 origin.snapshot_role 为 manifest/file，并保留 snapshot_id/run_id；旧记录没有 role 时仍可查询，需结合文件名和内容识别。
+
+大文件读取在 SQLite 写事务之外执行。提交时重查快照元数据及所属关系，并复核产物元数据；核对记录、结果、快照与产物保留引用原子保存。错误 ID/归属/状态或字段类型为 422，缺少快照/产物为 404，内容损坏/缺失为 503，期间删除或变更为 409。失败不占用幂等键，修正后可以重新提交。
+
+如果用户确认文件效果已完成，但无法提供某侧可校验快照，可以显式承认历史缺口。例如新文件写入后的快照未落库，前侧清单仍在：
+
+```json
+{
+  "operation_id": "operation_example",
+  "path": "new.txt",
+  "status": "succeeded",
+  "digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+  "snapshot_status": "unavailable",
+  "before_snapshot_id": "snapshot_before",
+  "before_manifest_artifact_id": "artifact_before_manifest",
+  "before_file_artifact_id": null,
+  "after_snapshot_id": null,
+  "after_manifest_artifact_id": null,
+  "after_file_artifact_id": null
+}
+```
+
+示例放在 OperationResolution.result 中，摘要和已有 ID 必须来自实际冻结动作与保留产物。缺失侧三个引用必须全部为 null，至少缺少一侧；仍提供的另一侧不能跳过验证。服务不会把预分配但未落库的 ID 当作真实快照，不依据计划合成快照，也不把当前目录倒填成旧历史。已有快照内容损坏不会自动降级；需要调用方明确修正回执，承认相应缺口。
+
+核对后原 Run 可显式继续，同一文件操作返回保存的结果并保留 snapshot_status，不再执行写入或删除。后续正常快照捕获可以形成新的消息边界；从新消息分叉恢复该时刻的实际文件状态，包括用户后来编辑的内容。缺失的旧快照仍保持缺失，两者不混淆。
+
+框架核验：[节点重入与幂等](https://docs.langchain.com/oss/python/langgraph/graph-api#re-execution-and-idempotency)、[StateSnapshot](https://reference.langchain.com/python/langgraph/types/StateSnapshot)已通过 docs-langchain/reference-langchain 核对。继续复用 LangGraph Saver 和既有内容存储，没有把图 checkpoint 当作文件系统回滚，也没有引入 Deep Agents。

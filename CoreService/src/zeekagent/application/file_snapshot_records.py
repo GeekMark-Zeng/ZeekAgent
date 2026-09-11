@@ -77,6 +77,7 @@ async def publish_snapshot(
             origin={
                 "kind": "snapshot",
                 "snapshot_id": identifier,
+                "snapshot_role": "manifest" if blob.digest == reference.digest else "file",
                 "session_id": session_id,
                 "job_id": job_id,
                 "run_id": run_id,

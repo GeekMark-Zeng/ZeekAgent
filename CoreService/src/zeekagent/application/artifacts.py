@@ -17,10 +17,11 @@ from zeekagent.persistence.artifact_tables import artifacts
 from zeekagent.persistence.blobs import BlobStore, content_digest
 from zeekagent.persistence.conversation_tables import messages, sessions, turns
 from zeekagent.persistence.job_tables import jobs
-from zeekagent.persistence.operation_tables import retention_pins
+from zeekagent.persistence.operation_tables import operations, retention_pins
 from zeekagent.persistence.pagination import Paginator
 from zeekagent.persistence.run_tables import runs
 from zeekagent.persistence.transactions import Database, MutationResult, Transaction
+from zeekagent.persistence.working_copy_tables import file_snapshots
 
 
 def sniff_media(data: bytes, declared: str, purpose: str) -> str:
@@ -291,12 +292,48 @@ class ArtifactService:
                 references.update(
                     block["artifact_id"] for block in group if block.get("artifact_id")
                 )
+            snapshot_output = (
+                select(operations.c.id)
+                .join(
+                    file_snapshots,
+                    (
+                        file_snapshots.c.id
+                        == operations.c.snapshot_json["normalized_action"][
+                            "before_snapshot_id"
+                        ].as_string()
+                    )
+                    | (
+                        file_snapshots.c.id
+                        == operations.c.snapshot_json["normalized_action"][
+                            "after_snapshot_id"
+                        ].as_string()
+                    ),
+                )
+                .where(
+                    operations.c.run_id == run_id,
+                    artifacts.c.snapshot_json["origin"]["kind"].as_string() == "snapshot",
+                    artifacts.c.snapshot_json["origin"]["run_id"].as_string() == run_id,
+                    artifacts.c.snapshot_json["origin"]["snapshot_id"].as_string()
+                    == file_snapshots.c.id,
+                    (
+                        artifacts.c.snapshot_json["digest"].as_string()
+                        == file_snapshots.c.snapshot_json["manifest"]["digest"].as_string()
+                    )
+                    | (
+                        artifacts.c.snapshot_json["filename"].as_string()
+                        == operations.c.snapshot_json["target"]["path"].as_string()
+                    ),
+                )
+                .correlate(artifacts)
+                .exists()
+            )
             values = (
                 (
                     await transaction.connection.execute(
                         select(artifacts.c.snapshot_json)
                         .where(
                             artifacts.c.id.in_(references)
+                            | snapshot_output
                             | (
                                 (
                                     artifacts.c.snapshot_json["origin"]["kind"].as_string()

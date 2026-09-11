@@ -4,7 +4,10 @@
     - Artifacts
     operationId: listRunArtifacts
     summary: List run artifacts
-    description: List run artifacts.
+    description: List run artifacts, including manifests and target-file artifacts from the run's recorded
+      before/after operation snapshots. Snapshot outputs remain discoverable when the operation result is unknown.
+      Unrelated files in a snapshot are not individually listed. Newly published snapshot artifacts identify
+      their role as manifest or file in origin.snapshot_role; older artifacts may omit that field.
     responses:
       '200':
         description: Successful response.

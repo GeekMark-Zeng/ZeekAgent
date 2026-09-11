@@ -144,6 +144,11 @@
       Managed-process receipts validate process identity, termination fields and output artifacts; null is normalized
       to an explicit unknown observation with no inferred exit code or logs. Uploaded logs receive canonical process
       artifact IDs with provenance and retention. Active or changed process records return 409 before reconciliation.
+      Copy-file receipts require matching frozen effect fields and verified snapshot/artifact references, including
+      all file bytes in each supplied snapshot. Explicit snapshot_status=unavailable allows a declared snapshot gap
+      only when all references for the missing side are null. Other supplied sides must still pass verification.
+      Missing snapshots or artifacts return 404, corrupt content returns 503, invalid ownership/state returns 422,
+      and changed snapshot metadata or ownership returns 409. No historical snapshot is synthesized.
       confirmed_not_executed only makes explicit recovery eligible; resume still checks current permissions. abort
       terminates recovery of this action. If-Match must match the resource version; expected_version in the body
       must agree unless this is an approval request_version check, which is independent. The version target is the

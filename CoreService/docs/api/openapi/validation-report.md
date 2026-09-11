@@ -1,5 +1,7 @@
 # OpenAPI 文档验证记录
 
+2026-09-11 文件快照核对批次：rc.46，149 操作/111 路径/300 模型不变。OperationResolution.result 与 resolveOperation 补充副本文件工具冻结字段、完整快照的归属/字节/状态验证、显式 snapshot_status=unavailable 及缺失侧空引用规则；listRunArtifacts 和 Artifact.origin 补充快照引用可发现性与可选角色说明。452 行 JSON 与模块化 YAML 全量等价，仅版本及上述说明变化；两份规范及全部 Schema 校验通过。160 项定向回归含 API 盘点，另 2 项补充边界、38 项查询/附件/恢复回归通过（有重叠）；具体范围及尚未取得的发布证据见 I26g4b。
+
 2026-09-11 本地效果核对批次：rc.45，149 操作/111 路径/300 模型不变。OperationResolution.result 与 resolveOperation 补充接受变更的冻结 JSON 结果、受控进程字段/日志校验、null 的明确未知语义及人工日志的规范化产物 ID。452 行 JSON 与模块化 YAML 等价，两份 OpenAPI 和全部 Schema 校验通过；110 项定向回归包含接口盘点，旧空回执兼容及恢复另 7 项通过。范围及剩余文件快照/真实环境验收见 I26g4a 实施记录。
 
 2026-09-11 MCP 核对批次：rc.44，149 操作/111 路径/300 模型不变。补充 OperationResolution 的原生 MCP 产物、布尔轮次类型、支持的提问范围、错误状态和结果保留语义；同步人工参考和恢复说明。452 行 JSON 与模块化 YAML 等价，两份规范和全部 Schema 校验通过；接口盘点 2 项通过。94 项相关回归及后续 12 项恢复/工作流验证的具体范围见 I26g3，未把外部服务或其他操作系统计为已验收。

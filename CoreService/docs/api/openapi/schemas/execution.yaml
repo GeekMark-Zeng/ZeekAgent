@@ -114,6 +114,13 @@ OperationResolution:
         identifiers must match the frozen command. Supplied outputs must be readable and verified. Known process
         outputs must be complete and match the process and stream. Uploaded logs are published as immutable process
         outputs with reconciled_from provenance. The response contains the canonical result and may differ from input.
+        Copy file tools require a matching operation_id, path, status=succeeded, digest and all six before/after
+        snapshot and artifact reference fields. Directory deletion also requires matching before_tree_digest and
+        integer deleted_entries. Snapshot status defaults to complete. Available snapshots must belong to this
+        operation and workspace; all manifest bytes and frozen changed-file states are verified. Explicit
+        snapshot_status=unavailable requires at least one side with all three references null; other sides remain
+        verified. Reconciliation never recaptures, invents or restores missing snapshots. It preserves the gap and
+        does not repeat the file effect. Verified snapshot dependencies receive retention pins.
     note:
       type: string
       minLength: 1

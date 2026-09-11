@@ -2,7 +2,7 @@
 
 [返回文档总索引](../README.md)
 
-> 接口规范版本：1.0.0-rc.45；日期：2026-09-11。状态：V1 设计与实施契约；验收范围见实施记录，运行时另行导出 OpenAPI。
+> 接口规范版本：1.0.0-rc.46；日期：2026-09-11。状态：V1 设计与实施契约；验收范围见实施记录，运行时另行导出 OpenAPI。
 > 本文依据已确认的 D01–D74 和运行/存储契约展开；不代表业务实现或端到端验收已完成。
 
 本规范定义 **149 个操作、111 个路径、299 个数据模型**。OpenAPI 采用 3.1.0，以便使用 JSON Schema 2020-12 的联合类型和条件约束，并兼顾工具兼容性。
@@ -1519,7 +1519,7 @@ continue 保留非终态运行的 ID，并开始新尝试。replay 在原执行�
 
 `GET /api/v1/runs/{run_id}/artifacts` — 列出运行产物
 
-列出运行产物。
+列出运行产物，也包括本 Run 操作前后已记录快照的清单及目标文件产物；Operation 仍为 unknown 时同样可查询，以便取得核对所需 ID。不会逐个列出快照中的其他文件。新建快照产物的 origin.snapshot_role 标识 manifest 或 file，origin.snapshot_id 对应快照 ID；旧产物可能没有 role，可结合文件名和内容核对。列表沿用冻结分页，不因为查询而执行、补捕获或恢复文件。
 
 **参数**
 
@@ -1709,6 +1709,12 @@ MCP 工具的 result 必须包含 artifact_id，引用可读取的原生 ToolMes
 结果产物与 evidence_artifact_ids 可以不同，两者都建立保留引用。成功核对后需要显式恢复 Run；已确认的 MCP 调用使用保存结果，提问答案只派发后续协议轮次。具体数据示例见[操作核对](../implementation/operations.md#mcp-回执与恢复i26g3)。
 
 接受文件变更的 apply_reviewed_change 操作确认成功时，result 必须恰好包含 file_id、status="applied"、after_state，并与冻结 ChangeFile 完全一致；删除对应 after_state=null。校验区分 JSON 布尔与数值，不把 false 当成 0；不匹配返回 422，保留 unknown 及原版本，修正后可重新核对和恢复同一 Job。
+
+工作副本中的 write_file/edit_file/delete_file/delete_directory 确认成功时，result 须包含匹配冻结动作的 operation_id、path、status="succeeded"、digest，以及 before/after 两侧各自的 snapshot_id、manifest_artifact_id、file_artifact_id；目录删除另需 before_tree_digest 与整数 deleted_entries。默认按完整快照校验：核对快照所属工作区/操作、产物归属、清单与全部文件字节、所有冻结变更路径的状态；目录删除还校验完整子树。
+
+确实无法提供某侧快照时，调用方须明确设置 snapshot_status="unavailable"，并将该侧三个引用全部置 null；至少缺少一侧，其他侧继续严格校验。只把引用置空、保留悬空 ID、或将不完整结果标为 complete 都会被拒绝。服务保留这个历史缺口，不重捕获、推算或恢复丢失的快照；原任务可以在用户确认文件效果后显式继续，已完成效果不重复。后续消息的文件边界由正常快照流程重新捕获，不能追认成丢失的旧快照。
+
+快照/产物不存在返回 404，字节缺失或损坏 503，身份/文件状态/回执格式不符 422，核对期间元数据或所属关系变化 409；失败保持 unknown。已验证快照及回执产物与证据在同一事务中建立保留引用。具体字段及缺失快照示例见[文件快照核对](../implementation/file-snapshots.md#文件工具回执与缺失快照i26g4b)。
 
 受控进程确认成功时，result 可省略或为 null，服务会保存包含正确 process_id、exit_code=null、termination_reason="unknown"、两个日志引用为 null 的明确未知结果，不猜退出码或日志。提供对象时须包含 process_id、exit_code、termination_reason、stdout_artifact_id、stderr_artifact_id；退出码为整数或 null，日志引用为非空 ID 或 null。类型、进程/流归属、完整性不符为 422，产物不存在 404，字节缺失/损坏 503，进程仍运行或核对期间发生变化 409。可选 before_snapshot_id/after_snapshot_id 必须与命令冻结值一致，核对不重建缺失快照。
 

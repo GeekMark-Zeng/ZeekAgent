@@ -6,11 +6,17 @@ from pydantic import JsonValue
 from sqlalchemy import select
 
 from zeekagent.application.artifacts import ArtifactService
+from zeekagent.application.file_receipts import (
+    PreparedFileReceipt,
+    prepare_file_receipt,
+    recheck_file_snapshots,
+)
 from zeekagent.application.jobs import job_row
 from zeekagent.application.process_records import publish_reconciled_output
 from zeekagent.domain.artifacts import Artifact
 from zeekagent.domain.changes import ChangeFile
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.file_receipts import owns_file_snapshots
 from zeekagent.domain.git_operations import GitJobPayload
 from zeekagent.domain.operation_receipts import (
     apply_receipt,
@@ -33,6 +39,7 @@ class ResolutionPreparation:
     result: JsonValue
     artifacts: dict[str, Artifact] = field(default_factory=dict)
     process: Process | None = None
+    files: PreparedFileReceipt | None = None
 
 
 async def prepare_resolution_artifacts(
@@ -43,6 +50,12 @@ async def prepare_resolution_artifacts(
         return prepared
     schema = "MCP result artifact"
     try:
+        if owns_file_snapshots(operation):
+            schema = "File effect receipt"
+            prepared.files = await prepare_file_receipt(service, operation, request.result)
+            prepared.result = prepared.files.result
+            prepared.artifacts.update(prepared.files.artifacts)
+            return prepared
         if operation.normalized_action.get("kind") in ("mcp_tool", "mcp_round"):
             identifier = receipt_artifact_id(operation, request.result)
             artifact, data = await service.content(identifier)
@@ -86,6 +99,8 @@ async def validate_resolution_receipt(
     request: OperationResolution,
     prepared: ResolutionPreparation,
 ) -> JsonValue:
+    if prepared.files is not None:
+        await recheck_file_snapshots(transaction, operation, prepared.files)
     for identifier, expected in prepared.artifacts.items():
         value = await transaction.connection.scalar(
             select(artifacts.c.snapshot_json).where(artifacts.c.id == identifier)

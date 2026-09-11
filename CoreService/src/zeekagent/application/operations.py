@@ -386,6 +386,19 @@ class OperationService:
                     )
                     .on_conflict_do_nothing()
                 )
+            if prepared.files is not None:
+                for snapshot_id in prepared.files.snapshots:
+                    await transaction.connection.execute(
+                        sqlite_insert(retention_pins)
+                        .values(
+                            target_kind="snapshot",
+                            target_id=snapshot_id,
+                            owner_kind="operation_resolution",
+                            owner_id=resolution_id,
+                            reason="Verified file receipt snapshot",
+                        )
+                        .on_conflict_do_nothing()
+                    )
             status = {
                 "confirmed_succeeded": "succeeded",
                 "confirmed_not_executed": "not_started",

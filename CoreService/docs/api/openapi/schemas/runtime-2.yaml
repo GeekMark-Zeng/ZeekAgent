@@ -343,6 +343,8 @@ Artifact:
       format: uri-reference
     origin:
       $ref: ../openapi.yaml#/components/schemas/JsonObject
+      description: Snapshot artifacts identify snapshot_id and run_id. New records also include snapshot_role
+        as manifest or file; this optional metadata does not alter immutable content digests.
   required:
   - id
   - version
