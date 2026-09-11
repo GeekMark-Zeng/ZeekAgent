@@ -1,0 +1,152 @@
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import {
+  configureConnection,
+  desktopAvailable,
+  subscribe,
+} from "../bridge/channel-client";
+import { CoreApi } from "./api";
+import { Context, type Page, type ActionDialog } from "./client-context";
+import { Localized } from "../i18n";
+
+export function ClientProvider({ children }: { children: ReactNode }) {
+  const api = useMemo(() => new CoreApi(), []);
+  const [page, setPage] = useState<Page>("sessions");
+  const [selectedSessionId, selectSession] = useState("");
+  const [workspaceId, selectWorkspace] = useState("");
+  const [endpoint, setEndpoint] = useState("http://127.0.0.1:8765/");
+  const [connected, setConnected] = useState(false);
+  const [connecting, setConnecting] = useState(false);
+  const [connectionError, setConnectionError] = useState<Error | null>(null);
+  const [dialog, openAction] = useState<ActionDialog | null>(null);
+  const [showConnection, setShowConnection] = useState(false);
+  const [message, notice] = useState("");
+  const cleanup = useRef<() => void>(() => {});
+  const recover = useRef<() => void>(() => {});
+  const connect = useCallback(
+    async (endpoint?: string) => {
+      cleanup.current();
+      api.clear();
+      setConnected(false);
+      setConnecting(true);
+      setConnectionError(null);
+      try {
+        setEndpoint(await configureConnection(endpoint));
+        await api.read("getHealth");
+        await new Promise<void>((resolve, reject) => {
+          let opened = false;
+          let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+          const deadline = setTimeout(() => {
+            reject(new Error("CoreService event stream did not open in time."));
+          }, 15000);
+          const stop = subscribe({}, (event) => {
+            if (event.type === "stream_state") {
+              if (event.state === "connected") {
+                setConnected(true);
+                if (!opened) {
+                  opened = true;
+                  clearTimeout(deadline);
+                  resolve();
+                } else api.refresh();
+              }
+              if (
+                event.state === "failed" ||
+                event.state === "reset_required"
+              ) {
+                const error = new Error(
+                  event.error?.message || "Event stream requires recovery.",
+                );
+                setConnectionError(error);
+                setConnected(false);
+                clearTimeout(deadline);
+                if (!opened) reject(error);
+                else if (event.state === "reset_required") queueMicrotask(() => recover.current());
+                else notice(error.message);
+              }
+              if (event.state === "reconnecting") setConnected(false);
+            }
+            if (
+              event.type === "stream_event" &&
+              !event.event.type.endsWith(".delta")
+            ) {
+              clearTimeout(refreshTimer);
+              refreshTimer = setTimeout(() => api.refresh(), 180);
+            }
+          });
+          cleanup.current = () => {
+            stop();
+            clearTimeout(refreshTimer);
+            clearTimeout(deadline);
+          };
+        });
+        await Promise.all([
+          api.read("getHealth"),
+          api.read("getCapabilities"),
+          api.read("listWorkspaces"),
+          api.read("listSessions"),
+          api.read("listProviders"),
+        ]);
+      } catch (error) {
+        cleanup.current();
+        setConnectionError(
+          error instanceof Error ? error : new Error(String(error)),
+        );
+        setConnected(false);
+      } finally {
+        setConnecting(false);
+      }
+    },
+    [api],
+  );
+  recover.current = () => void connect();
+  useEffect(() => {
+    if (desktopAvailable()) void connect();
+    return () => cleanup.current();
+  }, [connect]);
+  useEffect(() => {
+    if (!message) return;
+    const timer = setTimeout(() => notice(""), 5000);
+    return () => clearTimeout(timer);
+  }, [message]);
+  const navigate = (target: Page) => {
+    setPage(target);
+    openAction(null);
+  };
+  return (
+    <Context.Provider
+      value={{
+        api,
+        page,
+        navigate,
+        selectedSessionId,
+        selectSession,
+        workspaceId,
+        selectWorkspace,
+        endpoint,
+        connected,
+        connecting,
+        connectionError,
+        connect,
+        dialog,
+        openAction,
+        closeDialog: () => openAction(null),
+        notice,
+        showConnection,
+        setShowConnection,
+      }}
+    >
+      {children}
+      {message && (
+        <div className="toast" role="status">
+          <Localized>{message}</Localized>
+        </div>
+      )}
+    </Context.Provider>
+  );
+}

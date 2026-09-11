@@ -1,0 +1,268 @@
+import { useState } from "react";
+import { useQuery } from "../../state/queries";
+import { useClient } from "../../state/client-context";
+import { nameOf, record, text, versionHeaders } from "../../state/records";
+import { editableValues, getOperation } from "../../contracts/schema-tools";
+import {
+  SectionTitle,
+  Button,
+  Glyph,
+  IconButton,
+  Badge,
+  type IconName,
+} from "../../ui";
+import type { OperationId } from "../../contracts/operation-types";
+import { OperationMenu } from "./OperationMenu";
+import { DataView } from "./DataView";
+import { Localized } from "../../i18n";
+interface CatalogConfig {
+  title: string;
+  group: string;
+  icon: IconName;
+  list: OperationId;
+  create?: OperationId;
+  get: OperationId;
+  patch: OperationId;
+  remove?: OperationId;
+  parameter: string;
+  description: string;
+}
+export const catalogs: Record<string, CatalogConfig> = {
+  agents: {
+    title: "Agents",
+    group: "Agents",
+    icon: "users",
+    list: "listAgents",
+    create: "createAgent",
+    get: "getAgent",
+    patch: "patchAgent",
+    remove: "deleteAgent",
+    parameter: "agent_id",
+    description: "Give every task the right expertise.",
+  },
+  skills: {
+    title: "Skills",
+    group: "Skills",
+    icon: "book",
+    list: "listSkills",
+    create: "createSkill",
+    get: "getSkill",
+    patch: "patchSkill",
+    remove: "deleteSkill",
+    parameter: "skill_id",
+    description: "Reusable knowledge, activated when it matters.",
+  },
+  mcp: {
+    title: "MCP servers",
+    group: "MCP",
+    icon: "plug",
+    list: "listMcpServers",
+    create: "createMcpServer",
+    get: "getMcpServer",
+    patch: "patchMcpServer",
+    remove: "deleteMcpServer",
+    parameter: "server_id",
+    description: "Connect your agent to tools and services.",
+  },
+  plugins: {
+    title: "Plugins",
+    group: "Plugins",
+    icon: "puzzle",
+    list: "listPlugins",
+    get: "getPlugin",
+    patch: "patchPlugin",
+    remove: "deletePlugin",
+    parameter: "plugin_id",
+    description: "Tools and knowledge, installed together.",
+  },
+  memories: {
+    title: "Memory entries",
+    group: "Memories",
+    icon: "brain",
+    list: "listMemories",
+    create: "createMemory",
+    get: "getMemory",
+    patch: "patchMemory",
+    remove: "deleteMemory",
+    parameter: "memory_id",
+    description: "Useful knowledge that carries across conversations.",
+  },
+};
+export function ResourceLibrary({ kind }: { kind: string }) {
+  const config = catalogs[kind];
+  const { openAction, workspaceId, api, notice } = useClient();
+  const [filter, setFilter] = useState("");
+  const [selected, setSelected] = useState<string | null>(null);
+  const options = { query: workspaceId ? { workspace_id: workspaceId } : {} };
+  const listing = useQuery(config.list, options);
+  const detail = useQuery(
+    config.get,
+    { path: { [config.parameter]: selected || "" } },
+    !!selected,
+  );
+  const rows = listing.rows.filter((row) =>
+    JSON.stringify(row).toLowerCase().includes(filter.toLowerCase()),
+  );
+  const edit = () =>
+    openAction({
+      operation: config.patch,
+      options: {
+        path: { [config.parameter]: selected! },
+        headers: versionHeaders(detail.row, detail.response?.headers.etag),
+      },
+      initial: editableValues(getOperation(config.patch).body, detail.row),
+    });
+  return (
+    <Localized>
+      <section className="resource-page">
+        <SectionTitle
+          eyebrow="YOUR TOOLKIT"
+          title={config.title}
+          description={config.description}
+          actions={
+            <>
+              <OperationMenu
+                groups={[config.group]}
+                scope={{ [config.parameter]: selected || "" }}
+              />
+              {config.create && (
+                <Button
+                  icon="plus"
+                  primary
+                  onClick={() => openAction({ operation: config.create! })}
+                >
+                  Create
+                </Button>
+              )}
+            </>
+          }
+        />
+        <div className="resource-toolbar">
+          <div className="search-field">
+            <Glyph name="search" />
+            <input
+              aria-label="Filter resources"
+              placeholder="Search resources…"
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+            />
+          </div>
+          <IconButton
+            icon="refresh"
+            label="Refresh"
+            onClick={() =>
+              void listing.reload().catch((error) => notice(error.message))
+            }
+          />
+        </div>
+        {listing.error && (
+          <p className="error-panel">{listing.error.message}</p>
+        )}
+        <div className="resource-grid">
+          {rows.map((row) => (
+            <button
+              key={text(row.id)}
+              className="resource-card"
+              onClick={() => setSelected(text(row.id))}
+            >
+              <div className="resource-card-top">
+                <span className="resource-icon">
+                  <Glyph name={config.icon} size={23} />
+                </span>
+                <Badge>
+                  {text(record(row.source).kind) || text(row.source)}
+                </Badge>
+              </div>
+              <h3>{nameOf(row)}</h3>
+              <p data-no-i18n>
+                {text(record(row.definition).description) ||
+                  text(row.content) ||
+                  text(row.description)}
+              </p>
+              <div className="resource-card-bottom">
+                <span
+                  className={`status-dot ${row.enabled === false ? "idle" : "completed"}`}
+                />
+                {row.enabled === false ? "Disabled" : "Enabled"}
+                <span>v{text(row.version, String(row.version ?? 1))}</span>
+              </div>
+            </button>
+          ))}
+        </div>
+        {!listing.loading && !rows.length && (
+          <p className="empty">No matching resources.</p>
+        )}
+        {!!listing.row.next_cursor && (
+          <Button
+            onClick={() =>
+              void api
+                .list(config.list, options)
+                .then((rows) =>
+                  api.set(config.list, options, {
+                    ...listing.row,
+                    items: rows,
+                    next_cursor: null,
+                  }),
+                )
+                .catch((error) => notice(error.message))
+            }
+          >
+            Load more
+          </Button>
+        )}
+        {selected && (
+          <div
+            className="detail-backdrop"
+            onMouseDown={(e) => {
+              if (e.target === e.currentTarget) setSelected(null);
+            }}
+          >
+            <aside className="resource-detail">
+              <header>
+                <h2>{nameOf(detail.row) || config.title}</h2>
+                <IconButton
+                  icon="close"
+                  label="Close dialog"
+                  onClick={() => setSelected(null)}
+                />
+              </header>
+              <div className="resource-detail-body">
+                <DataView value={detail.data} />
+              </div>
+              <footer>
+                <Button icon="edit" onClick={edit}>
+                  Edit
+                </Button>
+                <OperationMenu
+                  groups={[config.group]}
+                  scope={{ [config.parameter]: selected }}
+                />
+                {config.remove && (
+                  <Button
+                    danger
+                    icon="trash"
+                    onClick={() =>
+                      openAction({
+                        operation: config.remove!,
+                        options: {
+                          path: { [config.parameter]: selected },
+                          headers: versionHeaders(
+                            detail.row,
+                            detail.response?.headers.etag,
+                          ),
+                        },
+                        onSuccess: () => setSelected(null),
+                      })
+                    }
+                  >
+                    Delete
+                  </Button>
+                )}
+              </footer>
+            </aside>
+          </div>
+        )}
+      </section>
+    </Localized>
+  );
+}

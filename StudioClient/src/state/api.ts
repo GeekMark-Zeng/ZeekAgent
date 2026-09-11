@@ -1,0 +1,169 @@
+import { request, type RequestOptions } from "../bridge/channel-client";
+import type { ServiceResponse } from "../bridge/protocol";
+import type { OperationId } from "../contracts/operation-types";
+import operations from "../contracts/operations.json";
+import { record, records, stableKey, text } from "./records";
+
+export interface QueryState {
+  data?: unknown;
+  response?: ServiceResponse;
+  error?: Error;
+  loading: boolean;
+  loaded: boolean;
+}
+const empty: QueryState = { loading: false, loaded: false };
+export class CoreApi {
+  private cache = new Map<string, QueryState>();
+  private listeners = new Set<() => void>();
+  private pending = new Map<string, Promise<unknown>>();
+  private epoch = 0;
+  private queries = new Map<
+    string,
+    { operation: OperationId; options: RequestOptions }
+  >();
+  subscribe = (listener: () => void) => {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  };
+  key = (operation: OperationId, options: RequestOptions = {}) =>
+    `${operation}:${stableKey(options)}`;
+  snapshot = (key: string) => this.cache.get(key) || empty;
+  private publish(key: string, state: QueryState) {
+    this.cache.set(key, state);
+    for (const listener of this.listeners) listener();
+  }
+  clear() {
+    this.epoch++;
+    this.cache.clear();
+    this.pending.clear();
+    this.queries.clear();
+    for (const listener of this.listeners) listener();
+  }
+  async read(
+    operation: OperationId,
+    options: RequestOptions = {},
+    force = false,
+  ): Promise<unknown> {
+    const key = this.key(operation, options);
+    this.queries.set(key, { operation, options });
+    const existing = this.cache.get(key);
+    if (!force && existing?.loaded && !existing.error) return existing.data;
+    if (this.pending.has(key)) return this.pending.get(key)!;
+    const epoch = this.epoch;
+    this.publish(key, {
+      ...existing,
+      loaded: existing?.loaded ?? false,
+      loading: true,
+      error: undefined,
+    });
+    const promise = request(operation, options)
+      .then((response) => {
+        if (epoch === this.epoch)
+          this.publish(key, {
+            data: response.data,
+            response,
+            loaded: true,
+            loading: false,
+          });
+        return response.data;
+      })
+      .catch((error) => {
+        if (epoch === this.epoch)
+          this.publish(key, {
+            ...existing,
+            loaded: true,
+            loading: false,
+            error: error instanceof Error ? error : new Error(String(error)),
+          });
+        throw error;
+      })
+      .finally(() => {
+        if (epoch === this.epoch) this.pending.delete(key);
+      });
+    this.pending.set(key, promise);
+    return promise;
+  }
+  set(operation: OperationId, options: RequestOptions, data: unknown) {
+    const key = this.key(operation, options);
+    this.publish(key, {
+      ...this.cache.get(key),
+      data,
+      loaded: true,
+      loading: false,
+    });
+  }
+  refresh(operation?: OperationId) {
+    for (const query of this.queries.values())
+      if (!operation || query.operation === operation)
+        void this.read(query.operation, query.options, true).catch(() => {});
+  }
+  async mutate(operation: OperationId, options: RequestOptions = {}) {
+    const response = await request(operation, options);
+    this.refresh();
+    return response;
+  }
+  async list(operation: OperationId, options: RequestOptions = {}) {
+    let page = record((await request(operation, options)).data);
+    const combined = records(page.items);
+    let cursor = text(page.next_cursor);
+    const snapshot = text(page.snapshot_cursor);
+    const seen = new Set<string>();
+    while (cursor) {
+      if (seen.has(cursor))
+        throw new Error("CoreService repeated a pagination cursor.");
+      seen.add(cursor);
+      page = record(
+        (
+          await request(operation, {
+            ...options,
+            query: {
+              ...options.query,
+              cursor,
+              ...(snapshot ? { snapshot_cursor: snapshot } : {}),
+            },
+          })
+        ).data,
+      );
+      combined.push(...records(page.items));
+      cursor = text(page.next_cursor);
+    }
+    return combined;
+  }
+  async follow(link: string) {
+    if (!link.startsWith("/api/v1/"))
+      throw new Error(
+        "Snapshot links must reference CoreService API resources.",
+      );
+    const url = new URL(link, "http://core.local");
+    for (const operation of operations.filter((o) => o.method === "GET")) {
+      const names: string[] = [];
+      const expression = operation.path.replace(
+        /\{([^}]+)\}/g,
+        (_, name: string) => {
+          names.push(name);
+          return "([^/]+)";
+        },
+      );
+      const match = url.pathname.match(new RegExp(`^${expression}$`));
+      if (!match) continue;
+      const path = Object.fromEntries(
+        names.map((name, index) => [
+          name,
+          decodeURIComponent(match[index + 1]),
+        ]),
+      );
+      const query = Object.fromEntries(
+        [...url.searchParams].map(([name]) => [
+          name,
+          url.searchParams.getAll(name).length > 1
+            ? url.searchParams.getAll(name)
+            : url.searchParams.get(name),
+        ]),
+      );
+      return request(operation.id as OperationId, { path, query });
+    }
+    throw new Error("Unknown snapshot continuation resource.");
+  }
+}

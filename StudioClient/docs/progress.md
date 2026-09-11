@@ -24,3 +24,12 @@ CoreService README 中旧统计与当前实现不一致；客户端统计以机�
 - React 唯一业务入口为 Channel bridge；普通浏览器中明确要求打开桌面客户端，不存在 fetch 降级。
 - 12 项 Rust 传输测试及 5 项 Channel 测试通过；`cargo check --features desktop`、前端类型检查通过。首次桌面编译发现 Tauri 异步 State 参数必须返回 Result，按要求修正并重新编译通过。
 - 本部分提交主题：`feat(studio): implement Rust transport and Tauri Channel bridge`。真实资源界面与业务流程继续 S03–S07。
+
+## S03：视觉组件、主框架与真实资源状态
+
+- 迁移已确认的主题、布局样式、图标、双字体、Markdown、高亮和 6px／1000ms 提示组件，保留视觉参考图；生产状态为空或服务读取结果，不装载原型 seed。
+- 建立会话／资源导航、连接对话框、Channel 资源缓存、冻结分页、旧连接响应隔离、Schema 表单、原生上传／下载入口与结构化错误展示。
+- 22 项展示测试及 7 项缓存／Schema 测试通过；构建和类型检查通过；浏览器验证无 Tauri 时只显示桌面连接要求，不直接请求服务。
+- 发现条件 allOf 覆盖本体属性的问题，先用 WriteScope 默认字段回归测试复现失败，再修复 Schema 展开和生成 TypeScript 类型；定向复测通过。
+- 独立 CoreService 联调实例使用 `.validation/core`、127.0.0.1:8766；不使用用户日常数据目录。详细会话、设置、工作流和活动页面继续 S04–S07，本部分仅完成基础层。
+- 本部分提交主题：`feat(studio): migrate approved shell and service resource foundation`。

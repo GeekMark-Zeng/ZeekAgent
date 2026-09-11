@@ -1,0 +1,311 @@
+import { useState } from "react";
+import {
+  defaultValue,
+  editableSchema,
+  humanize,
+  variants,
+  type Schema,
+} from "../../contracts/schema-tools";
+import { record, text } from "../../state/records";
+import { Field, IconButton } from "../../ui";
+import { Localized } from "../../i18n";
+
+function JsonEditor({
+  value,
+  onChange,
+  label,
+}: {
+  value: unknown;
+  onChange: (value: unknown) => void;
+  label: string;
+}) {
+  const [draft, setDraft] = useState(() =>
+    JSON.stringify(value ?? {}, null, 2),
+  );
+  const [error, setError] = useState("");
+  return (
+    <Field label={label}>
+      <textarea
+        className="code-editor"
+        rows={7}
+        value={draft}
+        onChange={(event) => {
+          setDraft(event.target.value);
+          try {
+            onChange(JSON.parse(event.target.value));
+            setError("");
+            event.currentTarget.setCustomValidity("");
+          } catch {
+            setError("Enter valid JSON.");
+            event.currentTarget.setCustomValidity("Enter valid JSON.");
+          }
+        }}
+      />
+      {error && <small role="alert">{error}</small>}
+    </Field>
+  );
+}
+export function SchemaFields({
+  schema: raw,
+  value,
+  onChange,
+  label = "Configuration",
+  depth = 0,
+  sensitive = false,
+}: {
+  schema: unknown;
+  value: unknown;
+  onChange: (value: unknown) => void;
+  label?: string;
+  depth?: number;
+  sensitive?: boolean;
+}) {
+  const schema = editableSchema(raw);
+  const choices = variants(schema);
+  const [manual, setManual] = useState(false);
+  const [choice, setChoice] = useState(0);
+  const required = Array.isArray(schema.required) ? schema.required : [];
+  const props = record(schema.properties);
+  if (choices.length) {
+    const selected = choices.findIndex((candidate) => {
+      const current = record(value);
+      return Object.entries(record(candidate.properties)).some(
+        ([key, field]) =>
+          record(field).const !== undefined &&
+          record(field).const === current[key],
+      );
+    });
+    const index = selected >= 0 ? selected : choice;
+    return (
+      <Localized>
+        <section className="schema-section">
+          <Field label={label}>
+            <select
+              value={index}
+              onChange={(e) => {
+                setChoice(Number(e.target.value));
+                onChange(defaultValue(choices[Number(e.target.value)]));
+              }}
+            >
+              {choices.map((variant, i) => (
+                <option key={i} value={i}>
+                  {text(variant.title) ||
+                    text(record(record(variant.properties).type).const) ||
+                    `Option ${i + 1}`}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <SchemaFields
+            schema={choices[index] || choices[0]}
+            value={value}
+            onChange={onChange}
+            label={label}
+            depth={depth + 1}
+            sensitive={sensitive}
+          />
+        </section>
+      </Localized>
+    );
+  }
+  if (schema.type === "object" || schema.properties) {
+    if (!Object.keys(props).length || depth > 2 || manual)
+      return (
+        <div>
+          <JsonEditor value={value} onChange={onChange} label={label} />
+          {manual && (
+            <button className="text-link" onClick={() => setManual(false)}>
+              Use form
+            </button>
+          )}
+        </div>
+      );
+    const current = record(value);
+    return (
+      <Localized>
+        <div className="schema-object">
+          <div className="schema-heading">
+            <strong>{label}</strong>
+            <IconButton
+              icon="code"
+              label="Edit JSON"
+              onClick={() => setManual(true)}
+            />
+          </div>
+          <div className="form-grid">
+            {Object.entries(props).map(([key, field]) => {
+              const description = text(record(field).description);
+              const fieldSchema = editableSchema(field);
+              const optional = !required.includes(key);
+              const active = Object.hasOwn(current, key);
+              return (
+                <div
+                  key={key}
+                  className={
+                    fieldSchema.type === "object" ||
+                    fieldSchema.type === "array"
+                      ? "schema-wide"
+                      : ""
+                  }
+                >
+                  {!active && optional ? (
+                    <button
+                      className="schema-add"
+                      onClick={() =>
+                        onChange({ ...current, [key]: defaultValue(field) })
+                      }
+                    >
+                      + {humanize(key)}
+                    </button>
+                  ) : (
+                    <>
+                      <SchemaFields
+                        schema={field}
+                        value={current[key]}
+                        label={humanize(key)}
+                        depth={depth + 1}
+                        sensitive={
+                          sensitive &&
+                          ["value", "secret", "token"].includes(key)
+                        }
+                        onChange={(next) =>
+                          onChange({ ...current, [key]: next })
+                        }
+                      />
+                      {description && (
+                        <p className="field-hint">{description}</p>
+                      )}
+                      {optional && (
+                        <button
+                          className="text-link"
+                          onClick={() =>
+                            onChange(
+                              Object.fromEntries(
+                                Object.entries(current).filter(
+                                  ([name]) => name !== key,
+                                ),
+                              ),
+                            )
+                          }
+                        >
+                          Leave unchanged
+                        </button>
+                      )}
+                    </>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </Localized>
+    );
+  }
+  if (schema.type === "array") {
+    const values = Array.isArray(value) ? value : [];
+    return (
+      <Localized>
+        <div className="schema-array">
+          <div className="schema-heading">
+            <strong>{label}</strong>
+            <IconButton
+              icon="plus"
+              label="Add item"
+              onClick={() => onChange([...values, defaultValue(schema.items)])}
+            />
+          </div>
+          {values.map((item, index) => (
+            <div className="schema-array-item" key={index}>
+              <SchemaFields
+                schema={schema.items}
+                value={item}
+                label={`${label} ${index + 1}`}
+                depth={depth + 1}
+                onChange={(next) =>
+                  onChange(values.map((v, i) => (i === index ? next : v)))
+                }
+              />
+              <IconButton
+                icon="trash"
+                label="Remove item"
+                onClick={() => onChange(values.filter((_, i) => i !== index))}
+              />
+            </div>
+          ))}
+        </div>
+      </Localized>
+    );
+  }
+  if (schema.enum && Array.isArray(schema.enum))
+    return (
+      <Field label={label}>
+        <select
+          value={JSON.stringify(value)}
+          onChange={(event) => onChange(JSON.parse(event.target.value))}
+        >
+          {schema.enum.map((item, index) => (
+            <option key={index} value={JSON.stringify(item)}>
+              {String(item)}
+            </option>
+          ))}
+        </select>
+      </Field>
+    );
+  if (schema.const !== undefined)
+    return (
+      <Field label={label}>
+        <input value={String(schema.const)} readOnly />
+      </Field>
+    );
+  if (schema.type === "boolean")
+    return (
+      <Field label={label}>
+        <select
+          value={String(value === true)}
+          onChange={(event) => onChange(event.target.value === "true")}
+        >
+          <option value="true">Enabled</option>
+          <option value="false">Disabled</option>
+        </select>
+      </Field>
+    );
+  if (schema.type === "integer" || schema.type === "number")
+    return (
+      <Field label={label}>
+        <input
+          type="number"
+          min={typeof schema.minimum === "number" ? schema.minimum : undefined}
+          max={typeof schema.maximum === "number" ? schema.maximum : undefined}
+          step={schema.type === "integer" ? 1 : "any"}
+          value={typeof value === "number" ? value : ""}
+          onChange={(event) =>
+            onChange(
+              event.target.value === ""
+                ? undefined
+                : Number(event.target.value),
+            )
+          }
+        />
+      </Field>
+    );
+  if (!schema.type && !schema.format)
+    return <JsonEditor value={value} onChange={onChange} label={label} />;
+  return (
+    <Field label={label}>
+      {text(schema.description).length > 180 ||
+      ["Content", "Instructions", "Body", "Yaml"].includes(label) ? (
+        <textarea
+          rows={4}
+          value={text(value)}
+          onChange={(event) => onChange(event.target.value)}
+        />
+      ) : (
+        <input
+          type={sensitive ? "password" : "text"}
+          value={text(value)}
+          onChange={(event) => onChange(event.target.value)}
+        />
+      )}
+    </Field>
+  );
+}

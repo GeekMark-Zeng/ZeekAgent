@@ -1,0 +1,341 @@
+import { Localized } from "./i18n";
+import {
+  Pulse,
+  PencilSimple,
+  Translate,
+  User,
+  Minus,
+  CornersOut,
+  ArrowClockwise,
+  ArrowDown,
+  ArrowRight,
+  ArrowsClockwise,
+  Bell,
+  BookOpen,
+  Brain,
+  CaretDown,
+  CaretRight,
+  Check,
+  CheckCircle,
+  Clock,
+  Code,
+  Copy,
+  Cpu,
+  DotsThree,
+  DownloadSimple,
+  FileCode,
+  FileText,
+  Folder,
+  GearSix,
+  GitBranch,
+  GitFork,
+  GitPullRequest,
+  Graph,
+  HardDrives,
+  House,
+  Lightning,
+  List,
+  MagnifyingGlass,
+  Moon,
+  PaperPlaneTilt,
+  Paperclip,
+  Pause,
+  Play,
+  Plus,
+  Plugs,
+  PuzzlePiece,
+  ShieldCheck,
+  SidebarSimple,
+  Sparkle,
+  Square,
+  Sun,
+  Terminal,
+  Trash,
+  TreeStructure,
+  UploadSimple,
+  UsersThree,
+  Warning,
+  X,
+  type Icon,
+} from "@phosphor-icons/react";
+import type { ButtonHTMLAttributes, ReactNode } from "react";
+export const icons = {
+  activity: Pulse,
+  edit: PencilSimple,
+  language: Translate,
+  person: User,
+  minus: Minus,
+  fit: CornersOut,
+  refresh: ArrowClockwise,
+  down: ArrowDown,
+  right: ArrowRight,
+  sync: ArrowsClockwise,
+  bell: Bell,
+  book: BookOpen,
+  brain: Brain,
+  caret: CaretDown,
+  chevron: CaretRight,
+  check: Check,
+  success: CheckCircle,
+  clock: Clock,
+  code: Code,
+  copy: Copy,
+  cpu: Cpu,
+  more: DotsThree,
+  download: DownloadSimple,
+  file: FileCode,
+  text: FileText,
+  folder: Folder,
+  settings: GearSix,
+  branch: GitBranch,
+  fork: GitFork,
+  review: GitPullRequest,
+  graph: Graph,
+  database: HardDrives,
+  home: House,
+  logo: Lightning,
+  menu: List,
+  search: MagnifyingGlass,
+  moon: Moon,
+  send: PaperPlaneTilt,
+  attach: Paperclip,
+  pause: Pause,
+  play: Play,
+  plus: Plus,
+  plug: Plugs,
+  puzzle: PuzzlePiece,
+  shield: ShieldCheck,
+  sidebar: SidebarSimple,
+  sparkle: Sparkle,
+  stop: Square,
+  sun: Sun,
+  terminal: Terminal,
+  trash: Trash,
+  tree: TreeStructure,
+  upload: UploadSimple,
+  users: UsersThree,
+  warning: Warning,
+  close: X,
+} satisfies Record<string, Icon>;
+export type IconName = keyof typeof icons;
+export function Glyph({
+  name,
+  size = 18,
+  className = "",
+}: {
+  name: IconName;
+  size?: number;
+  className?: string;
+}) {
+  const Component = icons[name];
+  return (
+    <Component
+      size={size}
+      className={className}
+      weight={name === "logo" ? "fill" : "regular"}
+      aria-hidden="true"
+    />
+  );
+}
+export function Button({
+  icon,
+  children,
+  primary,
+  danger,
+  iconOnly,
+  className = "",
+  ...props
+}: ButtonHTMLAttributes<HTMLButtonElement> & {
+  icon?: IconName;
+  primary?: boolean;
+  danger?: boolean;
+  iconOnly?: boolean;
+}) {
+  const label = typeof children === "string" ? children.trim() : "";
+  const inferred: Record<string, IconName> = {
+    Edit: "edit",
+    Validate: "check",
+    Step: "right",
+    Stop: "stop",
+    Refresh: "refresh",
+    "Edit command": "edit",
+    "Discover models": "search",
+    "Configure model": "settings",
+    "Configure providers & models": "cpu",
+    "Configure memory separately": "brain",
+    "Manage memory entries": "brain",
+    "Rebuild memory index": "sync",
+    "Test connection": "plug",
+    "Apply state": "check",
+    "Review evidence": "search",
+    "View permissions": "shield",
+    "Close dialog": "close",
+    "Preview compression": "sparkle",
+    "Inspect environment": "terminal",
+  };
+  const chosenIcon = icon ?? inferred[label];
+  const compact = iconOnly ?? (!!chosenIcon && !primary && !danger && !!label);
+  return (
+    <Localized>
+      <button
+        className={`button ${compact ? "compact-action" : ""} ${primary ? "primary" : ""} ${danger ? "danger" : ""} ${className}`}
+        {...props}
+        aria-label={props["aria-label"] ?? (compact ? label : undefined)}
+        data-tooltip={compact ? label : undefined}
+        aria-describedby={compact ? "zeek-tooltip" : undefined}
+      >
+        {chosenIcon && <Glyph name={chosenIcon} size={16} />}
+        {compact ? <span className="sr-only">{children}</span> : children}
+      </button>
+    </Localized>
+  );
+}
+export function IconButton({
+  icon,
+  label,
+  ...props
+}: ButtonHTMLAttributes<HTMLButtonElement> & {
+  icon: IconName;
+  label: string;
+}) {
+  return (
+    <Localized>
+      <button
+        className="icon-button"
+        aria-label={label}
+        data-tooltip={label}
+        aria-describedby="zeek-tooltip"
+        {...props}
+        title={undefined}
+      >
+        <Glyph name={icon} />
+      </button>
+    </Localized>
+  );
+}
+export function Badge({
+  children,
+  tone = "",
+}: {
+  children: ReactNode;
+  tone?: string;
+}) {
+  return (
+    <Localized>
+      <span className={`badge ${tone}`}>{children}</span>
+    </Localized>
+  );
+}
+export function SectionTitle({
+  eyebrow,
+  title,
+  description,
+  actions,
+}: {
+  eyebrow?: string;
+  title: string;
+  description: string;
+  actions?: ReactNode;
+}) {
+  return (
+    <Localized>
+      <header className="section-title">
+        <div>
+          {eyebrow && <div className="eyebrow">{eyebrow}</div>}
+          <h1>{title}</h1>
+          <p>{description}</p>
+        </div>
+        <div className="actions">{actions}</div>
+      </header>
+    </Localized>
+  );
+}
+export function Field({
+  label,
+  children,
+  hint,
+}: {
+  label: string;
+  children: ReactNode;
+  hint?: string;
+}) {
+  return (
+    <Localized>
+      <label className="field">
+        <span>{label}</span>
+        {children}
+        {hint && <small>{hint}</small>}
+      </label>
+    </Localized>
+  );
+}
+export function Toggle({
+  checked,
+  onChange,
+  label,
+}: {
+  checked: boolean;
+  onChange: () => void;
+  label: string;
+}) {
+  return (
+    <Localized>
+      <button
+        className={`toggle ${checked ? "on" : ""}`}
+        role="switch"
+        aria-checked={checked}
+        aria-label={label}
+        onClick={onChange}
+      >
+        <span />
+      </button>
+    </Localized>
+  );
+}
+export function Empty({
+  title,
+  children,
+}: {
+  title: string;
+  children?: ReactNode;
+}) {
+  return (
+    <Localized>
+      <div className="empty">
+        <Glyph name="search" size={30} />
+        <h3>{title}</h3>
+        <p>{children}</p>
+      </div>
+    </Localized>
+  );
+}
+export function Tabs({
+  items,
+  value,
+  onChange,
+}: {
+  items: string[];
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <Localized>
+      <div className="tabs" role="tablist">
+        {items.map((item) => (
+          <button
+            key={item}
+            role="tab"
+            aria-selected={value === item}
+            className={value === item ? "active" : ""}
+            onClick={() => onChange(item)}
+          >
+            {item}
+          </button>
+        ))}
+      </div>
+    </Localized>
+  );
+}
+export function statusText(value: string) {
+  return value.replaceAll("_", " ").replace(/^./, (c) => c.toUpperCase());
+}

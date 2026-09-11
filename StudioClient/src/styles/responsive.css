@@ -1,0 +1,400 @@
+@media (min-height: 1150px) {
+  .message-scroll {
+    padding: 25px 20px;
+  }
+  .message {
+    margin-bottom: 30px;
+  }
+  .plan-step {
+    margin: 13px 0;
+  }
+  .approval {
+    margin-top: 27px;
+  }
+  .composer textarea {
+    height: 46px;
+  }
+  .output-drawer {
+    height: 180px;
+    min-height: 180px;
+  }
+  .output-content {
+    height: 138px;
+  }
+}
+@media (min-width: 1700px) {
+  .app {
+    grid-template-columns: 68px 250px minmax(0, 1fr);
+  }
+  .message-scroll {
+    padding: 27px 28px;
+  }
+  .message-content .prose {
+    font-size: 14px;
+  }
+  .plan-step {
+    font-size: 13px;
+  }
+  .delegation-row {
+    font-size: 12px;
+  }
+  .approval p {
+    font-size: 13px;
+  }
+  .code-line {
+    font-size: 12px;
+    line-height: 24px;
+  }
+  .resource-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (max-width: 1200px) {
+  .app {
+    grid-template-columns: 57px 195px minmax(0, 1fr);
+  }
+  .app.explorer-hidden {
+    grid-template-columns: 57px minmax(0, 1fr);
+  }
+  .conversation-body {
+    grid-template-columns: minmax(345px, 1fr) minmax(280px, 0.9fr);
+  }
+  .phase-strip {
+    gap: 14px;
+    font-size: 11px;
+  }
+  .resource-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .service-status {
+    display: none;
+  }
+  .wordmark span {
+    display: none;
+  }
+  .section-title {
+    padding: 27px 24px;
+  }
+  .section-title .actions {
+    max-width: 280px;
+  }
+  .memory-summary {
+    gap: 18px;
+    padding: 18px;
+    flex-wrap: wrap;
+  }
+  .node-inspector {
+    width: 220px;
+  }
+  .workflow-top > input {
+    width: 170px;
+  }
+  .workflow-top {
+    gap: 7px;
+  }
+  .workflow-debug > div {
+    gap: 7px;
+  }
+  .workflow-debug .small {
+    display: none;
+  }
+  .activity-overview {
+    gap: 16px;
+    padding: 20px 15px;
+  }
+  .activity-overview > div {
+    gap: 7px;
+  }
+  .attention-row {
+    flex-wrap: wrap;
+  }
+  .attention-row > .actions {
+    margin-left: 66px;
+  }
+  .breadcrumb > span:first-of-type,
+  .breadcrumb > .slash {
+    display: none;
+  }
+  .theme-options span {
+    font-size: 9px;
+  }
+}
+@media (max-width: 1000px) {
+  .app {
+    grid-template-columns: 56px 180px minmax(0, 1fr);
+  }
+  .conversation-body {
+    grid-template-columns: 1fr;
+  }
+  .inspector {
+    display: none;
+  }
+  .chat-pane {
+    border: 0;
+  }
+  .message-scroll {
+    padding: 22px;
+  }
+  .topbar-actions select {
+    max-width: 110px;
+  }
+  .workflow-layout {
+    height: 500px;
+  }
+  .node-inspector {
+    width: 210px;
+  }
+  .workflow-top {
+    flex-wrap: wrap;
+  }
+  .workflow-tabs > .small {
+    display: none;
+  }
+  .system-page > .tabs {
+    margin: 0 20px;
+  }
+  .activity-overview {
+    flex-wrap: wrap;
+  }
+  .activity-overview > div {
+    width: 40%;
+  }
+  .settings-body {
+    padding: 25px 20px;
+  }
+  .theme-options {
+    gap: 10px;
+  }
+  .theme-options button {
+    padding: 15px 10px;
+  }
+  .theme-options span {
+    display: none;
+  }
+  .theme-options button {
+    grid-template-rows: 1fr;
+  }
+  .library-filter {
+    flex-wrap: wrap;
+  }
+  .banner button {
+    display: none;
+  }
+  .job-row {
+    flex-wrap: wrap;
+  }
+  .job-row > div {
+    min-width: 200px;
+  }
+  .footer-note {
+    display: none;
+  }
+  .section-title {
+    flex-wrap: wrap;
+    gap: 18px;
+  }
+  .section-title .actions {
+    max-width: none;
+  }
+  .resource-grid {
+    gap: 12px;
+    padding: 0 20px 20px;
+  }
+  .library-filter {
+    padding: 0 20px 20px;
+  }
+  .resource-card {
+    padding: 16px;
+  }
+}
+@media (max-width: 760px) {
+  .app,
+  .app.explorer-hidden {
+    grid-template-columns: 50px minmax(0, 1fr);
+  }
+  .explorer {
+    display: none;
+  }
+  .rail-link {
+    font-size: 8px;
+    height: 65px;
+  }
+  .topbar {
+    padding: 0 10px;
+    gap: 5px;
+  }
+  .breadcrumb {
+    font-size: 11px;
+    gap: 6px;
+  }
+  .breadcrumb > .icon-button {
+    display: none;
+  }
+  .topbar-actions select {
+    max-width: 85px;
+    font-size: 10px;
+    padding: 3px 5px;
+  }
+  .phase-strip {
+    gap: 12px;
+  }
+  .session-toolbar {
+    padding: 0 10px;
+  }
+  .session-toolbar > .actions > .icon-button:first-child,
+  .session-toolbar > .actions > .icon-button:last-child {
+    display: none;
+  }
+  .message-scroll {
+    padding: 17px 14px;
+  }
+  .delegation-row > span:nth-of-type(2) {
+    display: none;
+  }
+  .delegation-row .success-text {
+    margin-left: auto;
+  }
+  .message {
+    gap: 9px;
+  }
+  .prose {
+    font-size: 12px;
+  }
+  .output-drawer {
+    height: 140px;
+    min-height: 140px;
+  }
+  .output-content {
+    height: 98px;
+  }
+  .output-header > .actions > .small {
+    display: none;
+  }
+  .log-line {
+    gap: 12px;
+    font-size: 10px;
+  }
+  .log-download {
+    display: none;
+  }
+  .statusbar {
+    gap: 10px;
+    font-size: 8px;
+  }
+  .statusbar button {
+    font-size: 8px;
+  }
+  .statusbar .badge {
+    font-size: 8px;
+  }
+  .statusbar > button:nth-child(2) {
+    display: none;
+  }
+  .resource-grid {
+    grid-template-columns: 1fr;
+  }
+  .section-title h1 {
+    font-size: 25px;
+  }
+  .resource-card {
+    min-height: 180px;
+  }
+  .node-inspector {
+    display: none;
+  }
+  .workflow-layout {
+    margin: 0 15px;
+    height: 380px;
+  }
+  .workflow-top,
+  .workflow-tabs,
+  .workflow-debug {
+    margin: 0 15px;
+  }
+  .workflow-debug {
+    flex-wrap: wrap;
+  }
+  .state-inspector {
+    grid-template-columns: 1fr;
+    gap: 10px;
+    padding: 20px 15px;
+  }
+  .form-grid {
+    grid-template-columns: 1fr;
+  }
+  .activity-content {
+    padding: 0 20px 20px;
+  }
+  .attention-icon {
+    display: none;
+  }
+  .attention-row > .actions {
+    margin-left: 0;
+  }
+  .activity-overview {
+    margin: 0 20px 20px;
+  }
+  .modal-backdrop {
+    padding: 12px;
+  }
+  .modal > header {
+    padding: 18px;
+  }
+  .modal-content {
+    padding: 18px;
+  }
+  .tour-grid {
+    grid-template-columns: 1fr;
+  }
+  .memory-summary {
+    margin: 0 20px 20px;
+  }
+  .theme-options {
+    grid-template-columns: 1fr;
+  }
+  .theme-options span {
+    display: block;
+  }
+  .data-selection {
+    grid-template-columns: 1fr;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+@media (max-width: 1200px) {
+  .session-toolbar > .actions {
+    position: static;
+    margin-left: auto;
+  }
+  .inspector > .tabs {
+    margin-top: 0;
+  }
+}
+@media (max-width: 1000px) {
+  .inspector {
+    display: flex;
+    position: fixed;
+    right: 0;
+    top: 101px;
+    bottom: 179px;
+    width: min(460px, calc(100vw - 65px));
+    z-index: 9;
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow);
+  }
+}
+@media (max-width: 760px) {
+  .session-toolbar > .actions > .icon-button:last-child {
+    display: inline-flex;
+  }
+  .phase-strip {
+    gap: 7px;
+    font-size: 10px;
+  }
+}

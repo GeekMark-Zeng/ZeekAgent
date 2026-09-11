@@ -1,0 +1,275 @@
+import coreTranslations from "../src/locales/core.zh.json";
+// @vitest-environment jsdom
+import { renderToStaticMarkup } from "react-dom/server";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { Localized, localizeTree, translate } from "../src/i18n";
+import { PreferencesProvider, usePreferences } from "../src/preferences";
+import { normalizePreferences } from "../src/preferences-model";
+import { TooltipLayer } from "../src/TooltipLayer";
+import { MarkdownMessage } from "../src/MarkdownMessage";
+import { codeExamples, highlightCode } from "../src/code-format";
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+  localStorage.clear();
+});
+
+describe("Localization and appearance", () => {
+  it("translates labels without changing native select values", () => {
+    const html = renderToStaticMarkup(
+      <>
+        {localizeTree(
+          <label>
+            Agent mode
+            <select defaultValue="Build">
+              <option>Build</option>
+              <option>Plan</option>
+            </select>
+          </label>,
+          "zh-CN",
+        )}
+      </>,
+    );
+    expect(html).toContain(coreTranslations["Agent mode"]);
+    expect(html).toContain('value="Build" selected=""');
+    expect(html).toContain(coreTranslations.Build);
+  });
+  it("preserves code and explicitly marked user content", () => {
+    const html = renderToStaticMarkup(
+      <>
+        {localizeTree(
+          <div>
+            <code>Settings</code>
+            <p translate="no">Save changes</p>
+            <button>Save changes</button>
+          </div>,
+          "zh-CN",
+        )}
+      </>,
+    );
+    expect(html).toContain("<code>Settings</code>");
+    expect(html).toContain(">Save changes</p>");
+    expect(html).toContain(`>${coreTranslations["Save changes"]}</button>`);
+  });
+  it("translates textarea prompts while preserving its editable value", () => {
+    const html = renderToStaticMarkup(
+      <>
+        {localizeTree(
+          <textarea
+            aria-label="Message"
+            placeholder="Ask a follow-up or steer the task…"
+            defaultValue="My draft"
+          />,
+          "zh-CN",
+        )}
+      </>,
+    );
+    expect(html).toContain(`aria-label="${coreTranslations.Message}"`);
+    expect(html).toContain(
+      `placeholder="${coreTranslations["Ask a follow-up or steer the task…"]}"`,
+    );
+    expect(html).toContain(">My draft</textarea>");
+  });
+  it("formats dynamic model labels and leaves English unchanged", () => {
+    expect(translate("3 configured models", "zh-CN")).toBe(
+      coreTranslations["{1} configured models"].replace("{1}", "3"),
+    );
+    expect(translate("Edit GPT-5.2", "en")).toBe("Edit GPT-5.2");
+  });
+  it("saves independent language and font preferences without clearing the others", () => {
+    function Controls() {
+      const { preferences, updatePreferences } = usePreferences();
+      return (
+        <>
+          <output>
+            {preferences.language}/{preferences.uiFont}/{preferences.codeFont}
+          </output>
+          <button
+            onClick={() =>
+              updatePreferences({ language: "en", uiFont: "inter" })
+            }
+          >
+            Language
+          </button>
+          <button onClick={() => updatePreferences({ codeFont: "fira" })}>
+            Code font
+          </button>
+          <Localized>
+            <span>Settings</span>
+          </Localized>
+        </>
+      );
+    }
+    render(
+      <PreferencesProvider>
+        <Controls />
+      </PreferencesProvider>,
+    );
+    fireEvent.click(screen.getByText("Language"));
+    fireEvent.click(screen.getByText("Code font"));
+    expect(screen.getByText("en/inter/fira")).toBeTruthy();
+    expect(JSON.parse(localStorage.getItem("zeek-studio-appearance")!)).toEqual({
+      language: "en",
+      uiFont: "inter",
+      codeFont: "fira",
+    });
+    expect(
+      document.documentElement.style.getPropertyValue("--code-font"),
+    ).toContain("Fira Code");
+    expect(screen.getByText("Settings")).toBeTruthy();
+  });
+  it("rejects unknown font identifiers from persisted preferences", () => {
+    expect(
+      normalizePreferences({
+        uiFont: "not-a-font",
+        codeFont: "invalid",
+      } as never),
+    ).toEqual({ language: "zh-CN", uiFont: "system", codeFont: "jetbrains" });
+  });
+});
+
+describe("Markdown and code rendering", () => {
+  it("renders headings, tables, task lists, and fenced code", () => {
+    const html = renderToStaticMarkup(
+      <MarkdownMessage
+        text={
+          "## Result\n\n| Item | Status |\n| --- | --- |\n| API | Passed |\n\n- [x] Verified\n\n```python\ndef answer():\n    return 42\n```"
+        }
+      />,
+    );
+    expect(html).toContain("<h2>Result</h2>");
+    expect(html).toContain("<table>");
+    expect(html).toContain('type="checkbox"');
+    expect(html).toContain("language-python");
+    expect(html).toContain("hljs-keyword");
+  });
+  it("keeps incomplete streamed fences readable without changing source text", () => {
+    const partial = '```typescript\nconst value = "pending';
+    const html = renderToStaticMarkup(
+      <MarkdownMessage text={partial} streaming />,
+    );
+    expect(html).toContain("language-typescript");
+    expect(html).toContain("pending");
+    expect(html).toContain("stream-caret");
+    expect(partial).toBe('```typescript\nconst value = "pending');
+  });
+  it.each([
+    "typescript",
+    "python",
+    "rust",
+    "csharp",
+    "sql",
+    "json",
+    "yaml",
+    "bash",
+  ])("highlights %s code using language tokens", (language) => {
+    expect(highlightCode(codeExamples[language], language)).toMatch(
+      /class="hljs-/,
+    );
+  });
+  it("escapes unknown code and does not render executable HTML or links", () => {
+    expect(highlightCode("<script>alert(1)</script>", "unknown")).toContain(
+      "&lt;script&gt;",
+    );
+    const html = renderToStaticMarkup(
+      <MarkdownMessage
+        text={"<script>alert(1)</script>\n\n[unsafe](javascript:alert(1))"}
+      />,
+    );
+    expect(html).not.toContain("<script");
+    expect(html).not.toContain('href="javascript:');
+  });
+});
+
+describe("Delayed action tooltips", () => {
+  function showPositionedTooltip(anchor: DOMRect, size: DOMRect, rail = false) {
+    vi.useFakeTimers();
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
+      function (this: HTMLElement) {
+        return this.getAttribute("role") === "tooltip" ? size : anchor;
+      },
+    );
+    render(
+      <>
+        <nav className={rail ? "rail" : undefined}>
+          <button data-tooltip="Activity">Activity</button>
+        </nav>
+        <TooltipLayer />
+      </>,
+    );
+    fireEvent.pointerOver(screen.getByRole("button"));
+    act(() => vi.advanceTimersByTime(1000));
+    return screen.getByRole("tooltip");
+  }
+  it("places rail tooltips six pixels beside the button and vertically centered", () => {
+    const tip = showPositionedTooltip(
+      new DOMRect(0, 230, 64, 58),
+      new DOMRect(0, 0, 64, 34),
+      true,
+    );
+    expect(tip.style.left).toBe("70px");
+    expect(tip.style.top).toBe("242px");
+  });
+  it("keeps short tooltips near left-edge toolbar buttons using their actual width", () => {
+    const tip = showPositionedTooltip(
+      new DOMRect(8, 8, 32, 32),
+      new DOMRect(0, 0, 48, 34),
+    );
+    expect(tip.style.left).toBe("8px");
+    expect(tip.style.top).toBe("46px");
+  });
+  it("flips above bottom controls and keeps the measured tooltip inside the right edge", () => {
+    const tip = showPositionedTooltip(
+      new DOMRect(window.innerWidth - 40, window.innerHeight - 40, 32, 32),
+      new DOMRect(0, 0, 128, 34),
+    );
+    expect(tip.style.left).toBe(`${window.innerWidth - 136}px`);
+    expect(tip.style.top).toBe(`${window.innerHeight - 80}px`);
+  });
+  it("waits one second on hover and closes when the pointer leaves", () => {
+    vi.useFakeTimers();
+    render(
+      <>
+        <button data-tooltip="Copy code">Copy</button>
+        <TooltipLayer />
+      </>,
+    );
+    const button = screen.getByText("Copy");
+    fireEvent.pointerOver(button);
+    act(() => vi.advanceTimersByTime(999));
+    expect(screen.queryByRole("tooltip")).toBeNull();
+    act(() => vi.advanceTimersByTime(1));
+    expect(screen.getByRole("tooltip").textContent).toBe("Copy code");
+    fireEvent.pointerOut(button);
+    expect(screen.queryByRole("tooltip")).toBeNull();
+  });
+  it("cancels a brief hover and supports keyboard focus and Escape", () => {
+    vi.useFakeTimers();
+    render(
+      <>
+        <button data-tooltip="Settings">Open</button>
+        <TooltipLayer />
+      </>,
+    );
+    const button = screen.getByText("Open");
+    fireEvent.pointerOver(button);
+    act(() => vi.advanceTimersByTime(300));
+    fireEvent.pointerOut(button);
+    act(() => vi.advanceTimersByTime(1000));
+    expect(screen.queryByRole("tooltip")).toBeNull();
+    fireEvent.focusIn(button);
+    act(() => vi.advanceTimersByTime(1000));
+    expect(screen.getByRole("tooltip").textContent).toBe("Settings");
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("tooltip")).toBeNull();
+  });
+});

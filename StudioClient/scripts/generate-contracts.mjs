@@ -28,7 +28,11 @@ function typeOf(schema) {
   if (Object.hasOwn(schema, "const")) return json(schema.const);
   if (schema.enum) return schema.enum.map(json).join(" | ") || "never";
   if (schema.oneOf || schema.anyOf) return `(${(schema.oneOf || schema.anyOf).map(typeOf).join(" | ")})`;
-  if (schema.allOf) return `(${schema.allOf.map(typeOf).join(" & ")})`;
+  if (schema.allOf) {
+    const {allOf,...own}=schema;
+    const parts=[...(own.properties||own.type?[typeOf(own)]:[]),...allOf.map(typeOf)].filter(part=>part!=="unknown");
+    return parts.length?`(${parts.join(" & ")})`:"unknown";
+  }
   if (Array.isArray(schema.type)) return schema.type.map((type) => typeOf({ ...schema, type })).join(" | ");
   if (schema.type === "null") return "null";
   if (schema.type === "boolean") return "boolean";
