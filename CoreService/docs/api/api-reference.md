@@ -2,7 +2,7 @@
 
 [返回文档总索引](../README.md)
 
-> 接口规范版本：1.0.0-rc.43；日期：2026-09-11。状态：V1 设计与实施契约；验收范围见实施记录，运行时另行导出 OpenAPI。
+> 接口规范版本：1.0.0-rc.44；日期：2026-09-11。状态：V1 设计与实施契约；验收范围见实施记录，运行时另行导出 OpenAPI。
 > 本文依据已确认的 D01–D74 和运行/存储契约展开；不代表业务实现或端到端验收已完成。
 
 本规范定义 **149 个操作、111 个路径、299 个数据模型**。OpenAPI 采用 3.1.0，以便使用 JSON Schema 2020-12 的联合类型和条件约束，并兼顾工具兼容性。
@@ -212,6 +212,8 @@ curl -N 'http://127.0.0.1:8765/api/v1/events?run_id=run_01'
 
 `PATCH /api/v1/service/settings` — 更新服务设置
 
+permissions 支持 automatic_level、max_level、allowed_tools 的部分更新；allowed_tools 为 null 表示取消本层工具名单限制，空列表表示本层不允许任何工具。修改复用版本及幂等检查，收紧在下一次工具派发前生效，已有 Run 的冻结上限保留，详见[权限设置](../implementation/settings.md)。
+
 更新服务设置。 If-Match 必须匹配本操作目标资源的版本，正文 expected_version 须与之一致；审批的 request_version 独立检查，不受此一致性要求约束。版本针对本操作指定的资源，不自动使用父会话版本。
 
 **参数**
@@ -418,6 +420,8 @@ curl -N 'http://127.0.0.1:8765/api/v1/events?run_id=run_01'
 ### `patchWorkspaceConfiguration`
 
 `PATCH /api/v1/workspaces/{workspace_id}/configuration` — 更新工作区配置
+
+permissions 只修改项目层，不能覆盖用户层硬限制；effective.permission_layers 分别返回 user/workspace，执行时取各层交集。项目的 full 或 null 不扩大用户层权限。
 
 写入工作区配置层。省略字段按继承规则处理；可空字段可用 null 清空，列表整体替换。授权撤销立即生效。 If-Match 必须匹配本操作目标资源的版本，正文 expected_version 须与之一致；审批的 request_version 独立检查，不受此一致性要求约束。版本针对本操作指定的资源，不自动使用父会话版本。
 
@@ -1699,6 +1703,10 @@ continue 保留非终态运行的 ID，并开始新尝试。replay 在原执行�
 `POST /api/v1/operations/{operation_id}/resolutions` — 记录结果不确定操作的核对证据
 
 Gist/Git Job 操作确认成功时，result 必须分别符合 ShareJobResult/GitJobResult，并匹配冻结预览的可见性，或 Git 的 operation_id、分支及预期结果 HEAD（commit 为已准备提交、push 为冻结本地 HEAD、pull 为冻结远端 HEAD）。缺失、格式错误或范围不符返回 422；Operation 仍为 unknown、版本不变，用户可以修正后重新提交。核对不会访问远端验证事实，证据仍由用户提供。
+
+MCP 工具的 result 必须包含 artifact_id，引用可读取的原生 ToolMessage JSON，name 与本操作 tool_id 一致；MCP 协议轮次还须明确给出布尔 input_required，false 对应 CallToolResult，true 对应当前适配器支持的 InputRequiredResult 提问。接受 SDK 字段名或协议别名；仅状态续传、sampling 和 roots 不在当前适配器支持范围。已知工具产物必须属于本操作，不能拿另一操作的产物代替。格式/类型/归属错误返回 422，产物不存在 404，字节缺失或校验失败 503，提交前元数据变化 409，均不把操作写成成功。
+
+结果产物与 evidence_artifact_ids 可以不同，两者都建立保留引用。成功核对后需要显式恢复 Run；已确认的 MCP 调用使用保存结果，提问答案只派发后续协议轮次。具体数据示例见[操作核对](../implementation/operations.md#mcp-回执与恢复i26g3)。
 
 接收未知结果的核对证据，不重新执行动作，也不修改已确认的结果。confirmed_not_executed 仅使操作具备显式恢复条件，恢复时仍检查当前权限；abort 终止该动作的恢复流程。 If-Match 必须匹配本操作目标资源的版本，正文 expected_version 须与之一致；审批的 request_version 独立检查，不受此一致性要求约束。版本针对本操作指定的资源，不自动使用父会话版本。 必须提供 Idempotency-Key。同一幂等键对应不同语义输入时返回 409。
 

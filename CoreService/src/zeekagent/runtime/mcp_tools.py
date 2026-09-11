@@ -24,6 +24,7 @@ from zeekagent.domain.operations import ExecutionContext
 from zeekagent.domain.runs import Run, RunConfiguration
 from zeekagent.domain.serialization import content_digest
 from zeekagent.domain.tool_permissions import ToolPermissionSnapshot
+from zeekagent.integrations.mcp_receipts import decode_receipt
 from zeekagent.integrations.mcp_rounds import round_hook
 from zeekagent.integrations.mcp_session import McpSession
 from zeekagent.persistence.mcp_tables import mcp_connections, mcp_tools
@@ -224,13 +225,10 @@ class McpTools:
         if operation.status == "succeeded" and isinstance(operation.result, dict):
             artifact_id = operation.result.get("artifact_id")
             if isinstance(artifact_id, str):
-                artifact = await self.artifacts.get(artifact_id)
-                data = await asyncio.to_thread(
-                    self.artifacts.blobs.read, artifact.digest, artifact.byte_length
-                )
-                return ToolMessage.model_validate_json(data).model_copy(
-                    update={"tool_call_id": call.tool_call_id}
-                )
+                _, data = await self.artifacts.content(artifact_id)
+                result = decode_receipt(operation, operation.result, data)
+                assert isinstance(result, ToolMessage)
+                return result.model_copy(update={"tool_call_id": call.tool_call_id})
         if operation.status != "not_started":
             raise ServiceError(
                 ErrorCode.OPERATION_RESULT_UNKNOWN,

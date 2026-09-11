@@ -44,7 +44,7 @@ CoreService/docs/
 | [SSE 与快照恢复验收](implementation/sse-recovery.md) | 工具参数流、双客户端问题/审批恢复、执行归属与关闭收尾 |
 | [工作区资料迁移](implementation/workspace-transfer.md) | 六类资料的冻结导出、可移植 ZIP 与完整性验证 |
 | [显式 Git 写入](implementation/git-writes.md) | 暂存/副本提交、指定远端、强推审批与未知结果核对 |
-| [检查点续跑与提问](implementation/run-continuations.md) | 同执行线 continue、持久问题、原生中断与已保存答案续跑 |
+| [检查点续跑与提问](implementation/run-continuations.md) | 同执行线 continue、持久问题、错误后旧答案与新提问的恢复边界 |
 | [执行中断后的恢复](implementation/execution-recovery.md) | 遗留尝试/部分消息封存、原生等待恢复、过期隔离与恢复队列 |
 | [离线数据库备份与恢复](implementation/database-restoration.md) | 备份校验、暂存迁移、阻止旧任务/配置重放、审核启用和替换中断回滚 |
 | [检查点保留](implementation/checkpoint-retention.md) | 最近检查点目标、子图/恢复依赖保护、过期预览与清理竞争 |

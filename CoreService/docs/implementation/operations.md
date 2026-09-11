@@ -21,3 +21,21 @@ Gist/Git Job 的 confirmed_succeeded 必须提供执行器可消费的成功结�
 核对与续跑使用同一套结果校验。结果缺失、不完整或范围不符时，在写入核对记录、保留引用和成功状态之前返回 422；Operation 的 unknown 和版本保持不变，Job 仍待恢复，原幂等键也不会被失败请求占用。用户修正后可重新核对，然后显式 resume；已成功效果复用记录，不再次派发。
 
 本接口校验格式和既定范围，不连接远端证明用户提供的事实。普通未知操作、confirmed_not_executed 与 abort 沿用原契约；其他执行器的结果约束继续单独验收，不把 JobResult 强加给所有工具回执。历史已写入的异常成功记录不会由此自动改写。
+
+## MCP 回执与恢复（I26g3）
+
+MCP 的成功核对与执行恢复共用原生结果解码器。result 的形状由 normalized_action.kind 决定：
+
+| 操作种类 | result 示例 | Artifact 正文 |
+|---|---|---|
+| mcp_tool | `{"artifact_id":"artifact_result"}` | LangChain ToolMessage JSON；name 必须为该操作 tool_id，恢复时使用当前 tool_call_id |
+| mcp_round，最终返回 | `{"artifact_id":"artifact_result","input_required":false}` | MCP CallToolResult JSON，包含 content |
+| mcp_round，提问 | `{"artifact_id":"artifact_question","input_required":true}` | MCP InputRequiredResult JSON，至少包含一个 elicitation 请求；可附带 request_state |
+
+SDK 保存的 result_type/input_requests/request_state 与协议的 resultType/inputRequests/requestState 均可读取。校验复用所选 SDK 类型，并按 LangChain 适配器的实际能力限制提问类型：仅 request_state 的续传、sampling、roots 不接受为可恢复的成功回执，不自行实现第二套协议执行器。普通工具错误可以作为已确认的协议结果保存，confirmed_succeeded 表示结果已确认，不保证远端业务操作成功。
+
+读取 Artifact 时校验可用状态、长度与内容摘要，拒绝非法 JSON、冲突类型和另一 Operation/Run 的已知工具产物；用户可以上传人工核对后的 JSON。字节检查在写事务外完成，事务内再次核对产物元数据并原子保存核对记录、状态和保留引用。result 与 evidence_artifact_ids 指向不同产物时，两者都保留。
+
+格式/类型/归属错误为 422，缺失产物 404，缺失或损坏字节 503，核对期间元数据改变 409。失败不会消耗核对机会，原幂等键可配合修正结果再次提交；成功请求的重试只重放已保存响应。核对不联系 MCP 服务，也不证明人工上传的内容确实来自远端。
+
+Run 恢复仍检查实时权限和已保留检查点。最终工具结果、普通协议轮次及提问轮次都可从同一执行线继续；已确认轮次不重发，提问恢复为 RunQuestion，答复后才派发下一轮。错误续跑不能把检查点里残留的旧审批答案再次递交给后面的提问，详见[检查点续跑](run-continuations.md)。

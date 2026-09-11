@@ -1,5 +1,7 @@
 # OpenAPI 文档验证记录
 
+2026-09-11 MCP 核对批次：rc.44，149 操作/111 路径/300 模型不变。补充 OperationResolution 的原生 MCP 产物、布尔轮次类型、支持的提问范围、错误状态和结果保留语义；同步人工参考和恢复说明。452 行 JSON 与模块化 YAML 等价，两份规范和全部 Schema 校验通过；接口盘点 2 项通过。94 项相关回归及后续 12 项恢复/工作流验证的具体范围见 I26g3，未把外部服务或其他操作系统计为已验收。
+
 2026-09-11 权限接口批次：rc.43，149 操作/111 路径/300 模型。新增 ToolPermissionSettings，ServiceSettings、SettingsPatch、WorkspaceConfigurationPatch 接入 permissions；项目 effective.permission_layers 独立保留两层限制。452 行 JSON 与模块化 YAML 等价，两份规范与全部 Schema 校验通过。对应权限、原生动态工具和审批回归见 I26g2。
 
 2026-09-11 操作核对批次：rc.42，149 操作/111 路径/299 模型。OperationResolution.result 和 resolveOperation 补充 Gist/Git 成功回执的条件必填及冻结范围语义；错误 422 保持 unknown。结构未改变，按已持久化所有者选择结果校验。模块化 YAML 与 451 行 JSON 等价，两份规范及 299 个 Schema 通过校验；67 项定向回归通过，真实本地 commit/push/pull 的已成功效果不重发。完整需求证据边界见[验收台账](../../implementation/acceptance-ledger.md)。

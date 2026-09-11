@@ -25,7 +25,14 @@ async def resolved_signals(
     transaction: Transaction, run: Run, pending_writes: Any
 ) -> dict[str, JsonValue]:
     values: dict[str, JsonValue] = {}
-    for _, channel, payload in pending_writes or []:
+    # An error can leave a previous interrupt in pending writes. Its answer is already
+    # saved by the native subgraph; submitting it again would answer the next interrupt.
+    failed_tasks = {
+        task
+        for task, channel, _ in pending_writes or []
+        if channel == "__error__" and run.status == "recovery_required"
+    }
+    for task, channel, payload in pending_writes or []:
         if channel != "__interrupt__":
             continue
         for item in payload:
@@ -34,6 +41,8 @@ async def resolved_signals(
                     ErrorCode.DEPENDENCY_CONFLICT, "Unsupported native interrupt.", 409
                 )
             if item.value.get("kind") == "approval":
+                if task in failed_tasks:
+                    continue
                 approval = await get_approval(transaction, item.value.get("approval_id", ""))
                 edited = False
                 if approval.status == "superseded":
@@ -86,6 +95,8 @@ async def resolved_signals(
                     "Answer every pending question before resuming.",
                     409,
                 )
+            if task in failed_tasks and question["status"] == "answered":
+                continue
             record = await transaction.connection.scalar(
                 select(run_inputs.c.snapshot_json).where(run_inputs.c.id == question["input_id"])
             )

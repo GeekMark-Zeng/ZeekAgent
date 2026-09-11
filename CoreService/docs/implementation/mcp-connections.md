@@ -128,3 +128,9 @@ settings:
 接受前验证工具参数、实时权限和冻结服务器目标；连接接受事务再次核对目标与当前版本，避免在模型提出调用后悄悄换地址。隔离会话不会自动改为受信任宿主 MCP；此类例外仍需显式连接上下文。
 
 37 项相关定向测试及三平台静态检查通过。此处完成的是按需连接申请与现有审批流程的衔接，容器 MCP 及整体交付验收继续实施。
+
+## 未知调用的结果核对（I26g3）
+
+成功核对先验证最终 ToolMessage 或协议轮次的原生 JSON 产物，再结束 unknown 状态。结果附件独立保留；读取与恢复使用相同类型校验，格式错误或已知归属不符可修正后重提。最终结果直接复用，协议轮次在原生适配器中复用；elicitation 恢复为持久问题，答复只发送后续轮次。详情和 result 示例见[操作核对](operations.md#mcp-回执与恢复i26g3)。
+
+当前 LangChain 适配器仅支持 elicitation 输入请求；SDK 可表示的 sampling、roots 和仅 request_state 的继续轮次并不等于适配器支持执行，这些结果不能通过成功核对。字段名和别名兼容由原生 SDK 解析，没有替换 MCPAdapter 或新增协议循环。已通过 docs-langchain/reference-langchain 及锁定包源码核对 [as_langchain_tool](https://reference.langchain.com/python/langchain/mcp/tools/as_langchain_tool) 和 [elicitation](https://docs.langchain.com/oss/python/langchain/mcp/tools#elicitation)。

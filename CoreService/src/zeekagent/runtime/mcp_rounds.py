@@ -13,6 +13,7 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.operations import Operation
 from zeekagent.domain.runs import Run
 from zeekagent.domain.serialization import content_digest
+from zeekagent.integrations.mcp_receipts import decode_receipt
 from zeekagent.runtime.cleanup import complete_cleanup
 
 
@@ -60,12 +61,7 @@ class McpRounds:
             artifact_id = operation.result.get("artifact_id")
             if isinstance(artifact_id, str):
                 _, data = await self.operations.artifacts.content(artifact_id)
-                model = (
-                    InputRequiredResult
-                    if operation.result.get("input_required")
-                    else CallToolResult
-                )
-                return model.model_validate_json(data)
+                return decode_receipt(operation, operation.result, data)
         if operation.status != "not_started":
             raise ServiceError(
                 ErrorCode.OPERATION_RESULT_UNKNOWN,

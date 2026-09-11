@@ -92,9 +92,16 @@ async def restore_observer(
             409,
             details={"recovery_required": True},
         )
-    if state.interrupts and {item.id for item in state.interrupts} != set(
-        payload.get("resume_values", {})
-    ):
+    # Failed tasks may retain the prior interrupt alongside their error. Native resume
+    # values already hold that decision; only tasks currently interrupted need an answer.
+    supplied = payload.get("resume_values", {})
+    pending = {
+        item.id
+        for task in state.tasks
+        if task.error is None or supplied
+        for item in task.interrupts
+    }
+    if pending and pending != set(supplied):
         raise ServiceError(
             ErrorCode.DEPENDENCY_CONFLICT,
             "Pending native interrupts require managed resume values.",

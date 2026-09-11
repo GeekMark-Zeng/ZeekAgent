@@ -102,6 +102,11 @@ OperationResolution:
       description: For confirmed_succeeded on a Gist or Git job operation, a matching ShareJobResult or
         GitJobResult is required. The receipt must match the frozen preview visibility or Git operation,
         branch and expected resulting head. Invalid receipts return 422 without changing the unknown operation.
+        MCP tool results require artifact_id referencing a valid native ToolMessage named for the operation's tool_id.
+        MCP rounds also require a boolean input_required and an artifact containing CallToolResult or supported
+        InputRequiredResult elicitations. SDK field names and protocol aliases are accepted. State-only continuation,
+        sampling and roots results are unsupported by the selected adapter. Referenced bytes are verified and
+        known tool origins must belong to this operation. Result artifacts are retained alongside evidence.
     note:
       type: string
       minLength: 1

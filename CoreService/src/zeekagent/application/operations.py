@@ -10,7 +10,10 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from zeekagent.application.approval_editing import editable_review
 from zeekagent.application.artifacts import ArtifactService
 from zeekagent.application.jobs import job_event, job_row
-from zeekagent.application.operation_receipts import validate_resolution_receipt
+from zeekagent.application.operation_receipts import (
+    prepare_resolution_artifacts,
+    validate_resolution_receipt,
+)
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.jobs import Job
 from zeekagent.domain.models import Diagnostic
@@ -342,6 +345,9 @@ class OperationService:
         replay = await self.database.replay("POST", path, key, semantics, semantic_headers=headers)
         if replay is not None:
             return replay
+        prepared = await prepare_resolution_artifacts(
+            self.artifacts, await self.get(identifier), request
+        )
         for artifact_id in request.evidence_artifact_ids:
             await self.artifacts.content(artifact_id)
 
@@ -359,7 +365,7 @@ class OperationService:
                     "Only an unknown matching action can be reconciled.",
                     409,
                 )
-            await validate_resolution_receipt(transaction, current, request)
+            await validate_resolution_receipt(transaction, current, request, prepared)
             resolution_id = new_id("resolution")
             await transaction.connection.execute(
                 insert(operation_resolutions).values(
@@ -368,7 +374,7 @@ class OperationService:
                     request_json=semantics,
                 )
             )
-            for artifact_id in set(request.evidence_artifact_ids):
+            for artifact_id in set(request.evidence_artifact_ids) | prepared.keys():
                 await transaction.connection.execute(
                     sqlite_insert(retention_pins)
                     .values(
