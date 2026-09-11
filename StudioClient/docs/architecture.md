@@ -1,0 +1,82 @@
+# StudioClient 架构设计
+
+## 1. 目标与已确认边界
+
+客户端完整承接 CoreService 当前公开能力，复用已确认 Demo 的组件形状、布局、主题变量、字体设置、Markdown 与图标交互。数据、状态和操作改为真实服务契约。不会创建演示任务、伪造完成状态或在服务不可用时退回模拟数据。
+
+Tauri 主进程负责 HTTP、SSE、二进制传输、连接设置和系统文件对话框。React 仅负责展示、交互草稿和服务数据投影。CoreService 持有任务、工作副本、凭据、执行权限、工作流、检查点和数据库；客户端不复制这些执行职责。
+
+## 2. 进程与数据流
+
+```mermaid
+flowchart LR
+  UI[React 页面与交互] -->|invoke 提交请求及 Channel| IPC[Tauri 命令入口]
+  IPC --> HTTP[Rust 契约路由与 HTTP 客户端]
+  HTTP --> CORE[CoreService REST / SSE]
+  CORE --> HTTP
+  HTTP -->|Channel 响应、错误、事件、传输进度| STORE[前端资源缓存与事件投影]
+  STORE --> UI
+```
+
+命令返回值仅表示命令调度／校验是否成功。业务响应、HTTP 错误、SSE 信封和文件传输结果都经 Channel 交付；不使用全局 Tauri Event 承载业务数据。普通请求有独立 request_id，流有独立 subscription_id，可取消客户端订阅但不隐式取消 CoreService Run。
+
+## 3. 模块
+
+| 层 | 职责 |
+|---|---|
+| `scripts/` | 从本仓库 OpenAPI 生成操作目录、模型、Schema 及覆盖文档；检查契约漂移 |
+| `src/contracts/` | 可追溯到 OpenAPI 的类型和校验数据 |
+| `src/bridge/` | 唯一 IPC 入口、Channel 生命周期、响应分发、错误与传输状态 |
+| `src/state/` | 资源缓存、列表分页、选择、SSE 去重、快照和执行状态投影 |
+| `src/features/` | 会话、变更、上下文、资源、设置、工作流、活动及恢复 |
+| `src/styles/` | 延续 Demo 的视觉变量与组件布局 |
+| `src-tauri/src/transport/` | Reqwest HTTP、SSE 解码、重连及文件内容接收 |
+| `src-tauri/src/commands/` | Tauri Channel 命令、系统文件选择、连接配置 |
+
+每个源文件少于 1,500 行。生成结果按模型及业务组分片，避免不可审阅的超大文件。
+
+## 4. 请求契约
+
+Rust 只接受生成目录中的 operation_id；前端不提交任意 URL。路径参数逐段编码，查询参数按契约构造。连接地址仅允许回环；关闭 HTTP 代理与重定向，避免本机服务请求被转发至第三方。
+
+写操作携带服务要求的 Idempotency-Key 与 If-Match。每次明确的新操作创建新幂等键；不确定结果的重试复用原请求语义及原键。客户端不对写请求进行自动重发，不在 412 后用新版本静默覆盖。
+
+响应保留 HTTP 状态、ETag、Location、Retry-After、X-Request-ID、下载元数据及结构化错误。204 与 JSON null 分开处理；下载和上传不走字符串伪装。分页保留 next_cursor 和 snapshot_cursor，后续页不改变筛选条件。
+
+## 5. 事件与恢复
+
+Rust 按 SSE 帧边界解码多行 data、UTF-8 分片、CRLF、注释和心跳。SSE 的 id 是签名恢复游标，不能用 event_id 替代。前端按 event_id／sequence 去重；消息按 message_id、attempt_id、block_id、delta_index 投影，工具参数支持 arguments_reset。不同尝试的内容不能拼成一个成功回答。
+
+Run 订阅使用冻结业务快照及其分页后，从 snapshot_cursor 继续；服务级流先建立再加载资源。断线重连使用最后已处理游标。410 触发快照重建，不静默跳到最新状态。待审批、持久问题、unknown 操作与后台清理状态必须恢复到 UI。
+
+历史消息和当前输入属于服务，界面语言切换不翻译它们。reasoning 仅显示服务实际公开内容。Markdown 增量即时渲染，停止／失败时保留原有部分输出。使用量区分实际、估算和未知。
+
+## 6. 交互与业务约束
+
+- 模式和默认模型变更只影响下一轮；活动 Run 使用冻结配置。
+- 忙碌时 queue 创建后续 Turn，steer 提交当前 Run 输入；accepted 与 applied 分开显示。
+- 批准需要当前版本及 action_digest；变更命令后重新提交审批决定；不自动扩大授权。
+- unknown 操作先核对证据，后显式恢复；取消订阅和关闭窗口不是取消任务。
+- 接受变更、应用变更、Git 提交和推送分别操作；预览绑定 digest 和版本。
+- 分叉预览、历史重放预检、分享预览和安装计划需要用户审核服务生成的具体结果后继续。
+- Provider 连接与独立模型在 Settings；用途分配和 Memory 单独列出。
+- 工作流采用真实五类 V1 节点、固定版本、调试状态和权限上限；V2 代码节点不会伪装为可运行。
+- 低频与复杂配置提供有 Schema 约束的编辑入口，保留所有服务字段，不能用不完整表单覆盖未编辑字段。
+
+## 7. 本地数据与安全
+
+客户端只保存语言、主题、字体、布局、服务连接地址和必要的恢复信息；不保存 Provider 明文密钥。凭据创建直接经 Rust 传给服务，展示元数据；错误记录不包含请求中的敏感正文。上传由 Rust 读取用户所选文件，下载由 Rust 写入用户确认的位置。外部 OAuth URL 仅允许 http/https 并显式打开系统浏览器。
+
+生产 CSP 允许本地资源与 Tauri IPC，不给前端 CoreService HTTP 或任意网络权限。开发 WebSocket 仅用于 Vite 热更新。正式程序没有浏览器直连降级和模拟传输。
+
+## 8. 验证与交付
+
+先验证 Rust 路由、错误、SSE、取消、上传／下载，再验证前端 Channel 契约、事件投影和具体业务交互。使用独立 CoreService 数据目录进行联调，避免修改用户现有资料。外部 Provider、MCP、OAuth、容器和其他 OS 的验收分别记录，不把模拟服务器测试写成真实外部服务通过。
+
+保持 Demo 直至正式客户端替代完成；保存必要视觉证据后删除 Demo 工程和其本地服务。每完成一部分，更新任务与实施记录并自动提交。
+
+## 9. 依据
+
+- [CoreService 文档](../../CoreService/docs/README.md)、本仓库 OpenAPI 与实际 API 实现。
+- [Tauri Channel](https://v2.tauri.app/develop/calling-frontend/#channels)：有序流式数据通道。
+- [Tauri 命令](https://v2.tauri.app/develop/calling-rust/) 与 [Reqwest](https://docs.rs/reqwest/latest/reqwest/) 官方文档。

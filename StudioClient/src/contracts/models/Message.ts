@@ -1,0 +1,3 @@
+// Generated from CoreService OpenAPI. Do not edit.
+import type { Schemas } from "../models";
+export type Message = { "id": string; "version": number; "created_at": string; "updated_at": string; "session_id": Schemas["Id"]; "turn_id"?: (Schemas["Id"] | null); "invocation_id"?: (Schemas["Id"] | null); "attempt_id"?: (Schemas["Id"] | null); "role": "user" | "assistant" | "tool" | "system"; "agent_name"?: (string | null); "content_blocks": Array<Schemas["ContentBlock"]>; "status": "streaming" | "completed" | "failed" | "superseded"; "source_ids"?: Array<Schemas["Id"]>; "content_digest": Schemas["Digest"]; [key: string]: unknown };

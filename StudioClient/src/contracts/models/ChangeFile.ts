@@ -1,0 +1,3 @@
+// Generated from CoreService OpenAPI. Do not edit.
+import type { Schemas } from "../models";
+export type ChangeFile = { "id": string; "path": string; "old_path"?: (string | null); "kind": "add" | "modify" | "delete" | "rename" | "binary"; "before_hash": (string | null); "after_hash": (string | null); "binary"?: boolean; "decision"?: "pending" | "accepted" | "rejected"; "before_state": (Schemas["FileState"] | null); "after_state": (Schemas["FileState"] | null); "dependency_file_ids"?: Array<string>; "diff_artifact_id"?: (string | null); "before_artifact_id"?: (string | null); "after_artifact_id"?: (string | null); "diff_omitted_reason"?: ("binary" | "size_limit" | "line_limit" | "metadata_only" | null); "applied"?: boolean };

@@ -1,0 +1,3 @@
+// Generated from CoreService OpenAPI. Do not edit.
+import type { Schemas } from "../models";
+export type Invocation = { "id": string; "version": number; "created_at": string; "updated_at": string; "run_id": Schemas["Id"]; "parent_id": (Schemas["Id"] | null); "kind": "main_agent" | "subagent" | "workflow"; "agent_ref"?: (string | null); "depth": number; "generation": number; "status": Schemas["RunStatus"]; "model_ref"?: (string | null); "summary"?: (string | null); "artifact_ids"?: Array<Schemas["Id"]>; "usage": Schemas["Usage"]; "debug_capabilities": Array<"events" | "context" | "state" | "node_breakpoints">; "structured_result"?: { [key: string]: unknown } | null; [key: string]: unknown };

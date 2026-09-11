@@ -1,0 +1,3 @@
+// Generated from CoreService OpenAPI. Do not edit.
+import type { Schemas } from "../models";
+export type ForkPreview = { "id": string; "version": number; "created_at": string; "updated_at": string; "preview_id": string; "history_prefix_hash": string; "requested_message_id": string; "projection_boundary": (string | null); "omitted_open_group_ids": Array<string>; "omitted_message_ids"?: Array<string>; "file_snapshot_ref": (string | null); "available_snapshot_ids": Array<string>; "available_snapshots"?: Array<Schemas["FileBoundary"]>; "diagnostics": Array<Schemas["Diagnostic"]>; "expires_at": string; [key: string]: unknown };

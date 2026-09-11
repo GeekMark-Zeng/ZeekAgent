@@ -1,0 +1,3 @@
+// Generated from CoreService OpenAPI. Do not edit.
+import type { Schemas } from "../models";
+export type WorkflowDocument = { "schema_version": "zeek.workflow/1"; "id": Schemas["Id"]; "version": string; "$defs"?: { [key: string]: Schemas["JsonSchemaDocument"] }; "input_schema": Schemas["JsonSchemaDocument"]; "output_schema": Schemas["JsonSchemaDocument"]; "state_schema": Schemas["JsonSchemaDocument"]; "reducers"?: { [key: string]: Schemas["Reducer"] }; "nodes": { [key: string]: Schemas["WorkflowNode"] }; "edges": Array<Schemas["Edge"]>; "loops"?: Array<Schemas["Loop"]>; "entry": string; "output_bindings": { [key: string]: Schemas["Binding"] }; "display"?: Schemas["JsonObject"]; "initial_state"?: { [key: string]: unknown } };

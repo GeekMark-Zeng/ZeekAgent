@@ -1,0 +1,3 @@
+// Generated from CoreService OpenAPI. Do not edit.
+import type { Schemas } from "../models";
+export type InstallationPlan = { "id": string; "version": number; "created_at": string; "updated_at": string; "kind": "skill" | "plugin"; "source_ref": Schemas["SourceReference"]; "digest": Schemas["Digest"]; "write_scope": Schemas["WriteScope"]; "components": Array<Schemas["ResourceSource"]>; "dependencies": Array<string>; "permissions": Array<string>; "approval_ids": Array<Schemas["Id"]>; "diagnostics": Array<Schemas["Diagnostic"]>; "expires_at": string; "status": "ready" | "awaiting_approval" | "approved" | "executing" | "completed" | "failed" | "expired"; "job_id"?: (Schemas["Id"] | null); "archive_artifact_id"?: (Schemas["Id"] | null); [key: string]: unknown };
