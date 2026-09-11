@@ -1,9 +1,15 @@
 import { useEffect } from "react";
 import { useClient } from "../../state/client-context";
 import { useQuery } from "../../state/queries";
-import { text, record, type RecordValue } from "../../state/records";
-import { Badge, Glyph } from "../../ui";
+import {
+  text,
+  record,
+  versionHeaders,
+  type RecordValue,
+} from "../../state/records";
+import { Badge, Button, Glyph } from "../../ui";
 import { DataView } from "./DataView";
+import { ApprovalById, OperationResolution } from "./ResourceDecisions";
 import { Localized } from "../../i18n";
 export function JobMonitor({
   id,
@@ -12,9 +18,19 @@ export function JobMonitor({
   id: string;
   onComplete?: (result: RecordValue) => void;
 }) {
-  const { api } = useClient();
+  const { api, openAction, workspaceId } = useClient();
   const job = useQuery("getJob", { path: { job_id: id } }, !!id);
   const status = text(job.row.status);
+  const operations = useQuery(
+    "listJobOperations",
+    { path: { job_id: id } },
+    !!id && status === "recovery_required",
+  );
+  const unknown = operations.rows.filter(
+    (operation) => operation.status === "unknown",
+  );
+  const result = record(job.row.result),
+    draft = record(record(result.draft).document);
   useEffect(() => {
     if (
       !id ||
@@ -27,22 +43,93 @@ export function JobMonitor({
     return () => clearInterval(timer);
   }, [api, id, status]);
   useEffect(() => {
-    if (status === "succeeded") onComplete?.(record(job.row.result));
+    if (status === "succeeded") onComplete?.(result);
   }, [id, status]);
   return (
     <Localized>
       <div className="job-monitor" role="status">
         <div className="schema-heading">
           <strong>
-            <Glyph name="activity" size={15} />{" "}
+            <Glyph name="activity" size={15} />
             {text(job.row.kind, "Background job")}
           </strong>
           <Badge>{status || "Loading…"}</Badge>
         </div>
         {job.error && <p className="error-panel">{job.error.message}</p>}
+        {(Array.isArray(job.row.approval_ids) ? job.row.approval_ids : []).map(
+          (id) => (
+            <ApprovalById key={String(id)} id={String(id)} />
+          ),
+        )}
+        {unknown.map((operation) => (
+          <OperationResolution key={text(operation.id)} operation={operation} />
+        ))}
+        {status === "recovery_required" && (
+          <Button
+            icon="play"
+            disabled={!operations.loaded || unknown.length > 0}
+            onClick={() =>
+              openAction({
+                operation: "resumeJob",
+                options: {
+                  path: { job_id: id },
+                  headers: versionHeaders(job.row),
+                },
+                initial: { expected_version: job.row.version },
+                lockedFields: ["expected_version"],
+                lockVersion: true,
+              })
+            }
+          >
+            Resume job
+          </Button>
+        )}
+        {job.row.kind === "index_rebuild" &&
+          ["queued", "running", "waiting_approval"].includes(status) && (
+            <Button
+              icon="stop"
+              onClick={() =>
+                openAction({
+                  operation: "cancelMemoryIndexJob",
+                  options: {
+                    path: { job_id: id },
+                    headers: versionHeaders(job.row),
+                  },
+                  initial: { expected_version: job.row.version },
+                })
+              }
+            >
+              Cancel indexing
+            </Button>
+          )}
         {job.row.result !== undefined && job.row.result !== null && (
           <DataView value={job.row.result} />
         )}
+        {draft.schema_version === "zeek.workflow/1" && (
+          <Button
+            primary
+            icon="graph"
+            onClick={() =>
+              openAction({
+                operation: "createWorkflow",
+                initial: {
+                  name: text(record(draft.display).name, "Converted workflow"),
+                  write_scope: workspaceId
+                    ? { scope: "workspace", workspace_id: workspaceId }
+                    : { scope: "user" },
+                  document: draft,
+                  enabled: false,
+                },
+              })
+            }
+          >
+            Edit and save workflow
+          </Button>
+        )}
+        {Array.isArray(job.row.artifact_ids) &&
+          job.row.artifact_ids.length > 0 && (
+            <DataView value={{ artifact_ids: job.row.artifact_ids }} />
+          )}
         <details>
           <summary>Job details</summary>
           <DataView value={job.data} />

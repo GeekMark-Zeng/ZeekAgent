@@ -19,6 +19,9 @@ export interface ActionDialog {
   initial?: unknown;
   title?: string;
   onSuccess?: (data: RecordValue) => void;
+  lockedFields?: string[];
+  lockVersion?: boolean;
+  fieldChoices?: Record<string, Array<string | null>>;
 }
 export interface ClientContext {
   api: CoreApi;

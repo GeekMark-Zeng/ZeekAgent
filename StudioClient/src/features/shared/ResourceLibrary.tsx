@@ -1,8 +1,18 @@
 import { useState } from "react";
 import { useQuery } from "../../state/queries";
 import { useClient } from "../../state/client-context";
-import { nameOf, record, text, sourceLabel, versionHeaders } from "../../state/records";
-import { editableValues, getOperation } from "../../contracts/schema-tools";
+import {
+  nameOf,
+  record,
+  text,
+  sourceLabel,
+  versionHeaders,
+} from "../../state/records";
+import {
+  defaultValue,
+  editableValues,
+  getOperation,
+} from "../../contracts/schema-tools";
 import {
   SectionTitle,
   Button,
@@ -15,6 +25,7 @@ import type { OperationId } from "../../contracts/operation-types";
 import { OperationMenu } from "./OperationMenu";
 import { DataView } from "./DataView";
 import { Localized } from "../../i18n";
+import { CatalogDetails } from "./CatalogDetails";
 interface CatalogConfig {
   title: string;
   group: string;
@@ -103,6 +114,11 @@ export function ResourceLibrary({ kind }: { kind: string }) {
   const rows = listing.rows.filter((row) =>
     JSON.stringify(row).toLowerCase().includes(filter.toLowerCase()),
   );
+  const writeScope = workspaceId
+    ? { scope: "workspace", workspace_id: workspaceId }
+    : { scope: "user" };
+  const writable =
+    kind === "memories" || record(detail.row.source).writable !== false;
   const edit = () =>
     openAction({
       operation: config.patch,
@@ -129,9 +145,66 @@ export function ResourceLibrary({ kind }: { kind: string }) {
                 <Button
                   icon="plus"
                   primary
-                  onClick={() => openAction({ operation: config.create! })}
+                  onClick={() =>
+                    openAction({
+                      operation: config.create!,
+                      initial: {
+                        ...record(
+                          defaultValue(getOperation(config.create!).body),
+                        ),
+                        ...(kind === "memories"
+                          ? {
+                              scope: workspaceId ? "workspace" : "user",
+                              ...(workspaceId
+                                ? { workspace_id: workspaceId }
+                                : {}),
+                            }
+                          : { write_scope: writeScope }),
+                      },
+                    })
+                  }
                 >
                   Create
+                </Button>
+              )}
+              {["skills", "plugins"].includes(kind) && (
+                <Button
+                  primary
+                  icon="upload"
+                  onClick={() =>
+                    openAction({
+                      operation:
+                        kind === "skills"
+                          ? "planSkillImport"
+                          : "planPluginImport",
+                      initial: {
+                        source_ref: { kind: "local", path: "" },
+                        write_scope: writeScope,
+                        conflict_policy: "reject",
+                      },
+                    })
+                  }
+                >
+                  Import
+                </Button>
+              )}
+              {kind === "memories" && (
+                <Button
+                  icon="search"
+                  onClick={() =>
+                    openAction({
+                      operation: "searchMemories",
+                      initial: {
+                        query: filter,
+                        scope: workspaceId ? "workspace" : "user",
+                        ...(workspaceId ? { workspace_id: workspaceId } : {}),
+                        mode: "auto",
+                        limit: 20,
+                      },
+                    })
+                  }
+                >
+                  Search memory
                 </Button>
               )}
             </>
@@ -170,7 +243,9 @@ export function ResourceLibrary({ kind }: { kind: string }) {
                   <Glyph name={config.icon} size={23} />
                 </span>
                 <Badge>
-                  {sourceLabel(row.source)}
+                  {kind === "memories"
+                    ? text(row.scope)
+                    : sourceLabel(row.source)}
                 </Badge>
               </div>
               <h3>{nameOf(row)}</h3>
@@ -183,7 +258,11 @@ export function ResourceLibrary({ kind }: { kind: string }) {
                 <span
                   className={`status-dot ${row.enabled === false ? "idle" : "completed"}`}
                 />
-                {row.enabled === false ? "Disabled" : "Enabled"}
+                {kind === "memories"
+                  ? text(row.status)
+                  : row.enabled === false
+                    ? "Disabled"
+                    : "Enabled"}
                 <span>v{text(row.version, String(row.version ?? 1))}</span>
               </div>
             </button>
@@ -227,12 +306,43 @@ export function ResourceLibrary({ kind }: { kind: string }) {
                 />
               </header>
               <div className="resource-detail-body">
-                <DataView value={detail.data} />
+                {detail.error ? (
+                  <p className="error-panel">{detail.error.message}</p>
+                ) : (
+                  <CatalogDetails
+                    key={`${kind}:${selected}`}
+                    kind={kind}
+                    row={detail.row}
+                  />
+                )}
               </div>
               <footer>
-                <Button icon="edit" onClick={edit}>
+                <Button icon="edit" disabled={!writable} onClick={edit}>
                   Edit
                 </Button>
+                {!writable && config.create && (
+                  <Button
+                    icon="copy"
+                    onClick={() =>
+                      openAction({
+                        operation: config.create!,
+                        initial: {
+                          definition: {
+                            ...record(detail.row.definition),
+                            ...(kind === "agents" &&
+                            record(detail.row.source).scope === "builtin"
+                              ? { extends: "builtin" }
+                              : {}),
+                          },
+                          write_scope: writeScope,
+                          enabled: true,
+                        },
+                      })
+                    }
+                  >
+                    Create editable override
+                  </Button>
+                )}
                 <OperationMenu
                   groups={[config.group]}
                   scope={{ [config.parameter]: selected }}
@@ -241,6 +351,7 @@ export function ResourceLibrary({ kind }: { kind: string }) {
                   <Button
                     danger
                     icon="trash"
+                    disabled={!writable}
                     onClick={() =>
                       openAction({
                         operation: config.remove!,

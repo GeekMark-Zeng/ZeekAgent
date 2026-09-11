@@ -5,19 +5,28 @@ import {
   getOperation,
   humanize,
   validateBody,
+  resolveSchema,
 } from "../../contracts/schema-tools";
 import { record, text } from "../../state/records";
 import { Button, Field, IconButton } from "../../ui";
 import { SchemaFields } from "./SchemaFields";
 import { DataView } from "./DataView";
+import { OperationResult } from "./OperationResult";
+import { lockedBody } from "./result-actions";
 import { Localized } from "../../i18n";
 import { ServiceError } from "../../bridge/protocol";
-import { chooseDirectory, uploadFile, downloadFile } from "../../bridge/channel-client";
+import {
+  chooseDirectory,
+  uploadFile,
+  downloadFile,
+} from "../../bridge/channel-client";
 
 export function ActionDialog() {
   const { dialog } = useClient();
   return dialog ? (
-    <ActionForm key={`${dialog.operation}:${JSON.stringify(dialog.options)}`} />
+    <ActionForm
+      key={`${dialog.operation}:${JSON.stringify(dialog.options)}:${JSON.stringify(dialog.initial)}`}
+    />
   ) : null;
 }
 function ActionForm() {
@@ -39,12 +48,54 @@ function ActionForm() {
   const [issues, setIssues] = useState<string[]>([]);
   const panel = useRef<HTMLElement>(null);
   const signature = JSON.stringify({ body, path, query, headers });
+  const protectedFields = dialog.lockedFields || [];
+  const protectedValues = Object.fromEntries(
+    protectedFields.map((key) => [key, record(dialog.initial)[key]]),
+  );
+  const rawSchema = resolveSchema(spec.body);
+  const visibleProperties = Object.fromEntries(
+    Object.entries(record(rawSchema.properties))
+      .filter(
+        ([key]) =>
+          !protectedFields.includes(key) &&
+          !(spec.id === "uploadArtifact" && key === "file"),
+      )
+      .map(([key, schema]) => [
+        key,
+        dialog.fieldChoices?.[key]
+          ? { enum: dialog.fieldChoices[key] }
+          : schema,
+      ]),
+  );
+  const formSchema = Object.keys(record(rawSchema.properties)).length
+    ? {
+        ...rawSchema,
+        properties: visibleProperties,
+        required: (Array.isArray(rawSchema.required)
+          ? rawSchema.required
+          : []
+        ).filter(
+          (key) =>
+            !protectedFields.includes(String(key)) &&
+            !(spec.id === "uploadArtifact" && key === "file"),
+        ),
+      }
+    : rawSchema;
   const requestId = useMemo(() => crypto.randomUUID(), [signature]);
   const execute = async () => {
     setError(null);
-    const invalid = [...(panel.current?.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input, textarea") || [])].find(input => !input.checkValidity());
-    if (invalid) { invalid.reportValidity(); return; }
-    const issues = spec.id === "uploadArtifact" ? [] : validateBody(spec.id, body);
+    const invalid = [
+      ...(panel.current?.querySelectorAll<
+        HTMLInputElement | HTMLTextAreaElement
+      >("input, textarea") || []),
+    ].find((input) => !input.checkValidity());
+    if (invalid) {
+      invalid.reportValidity();
+      return;
+    }
+    const submitted = lockedBody(body, dialog.initial, protectedFields);
+    const issues =
+      spec.id === "uploadArtifact" ? [] : validateBody(spec.id, submitted);
     setIssues(issues);
     if (issues.length) return;
     setBusy(true);
@@ -64,7 +115,7 @@ function ActionForm() {
               path,
               query,
               headers,
-              body,
+              body: submitted,
               requestId,
             });
       setResult(response.data);
@@ -89,12 +140,11 @@ function ActionForm() {
           className="modal large"
           role="dialog"
           aria-modal="true"
-          aria-label={dialog.title || spec.summary}
+          aria-label={dialog.title || humanize(spec.id)}
         >
           <header>
             <div>
-              <h2>{dialog.title || spec.summary}</h2>
-              <p>{spec.description}</p>
+              <h2>{dialog.title || humanize(spec.id)}</h2>
             </div>
             <IconButton
               icon="close"
@@ -105,6 +155,12 @@ function ActionForm() {
           <div className="modal-body">
             {result === undefined ? (
               <>
+                {!!protectedFields.length && (
+                  <details>
+                    <summary>Reviewed values</summary>
+                    <DataView value={protectedValues} />
+                  </details>
+                )}
                 <div className="form-grid">
                   {spec.parameters
                     .filter((p) => p.in === "path")
@@ -114,6 +170,7 @@ function ActionForm() {
                         label={humanize(parameter.name)}
                       >
                         <input
+                          readOnly={protectedFields.length > 0}
                           value={String(
                             (parameter.in === "path" ? path : query)[
                               parameter.name
@@ -137,15 +194,58 @@ function ActionForm() {
                       </Field>
                     ))}
                 </div>
-                {spec.parameters.some(parameter=>parameter.in==="query") && <SchemaFields
-                  label="Filters"
-                  schema={{type:"object",properties:Object.fromEntries(spec.parameters.filter(parameter=>parameter.in==="query").map(parameter=>[parameter.name,parameter.schema])),required:spec.parameters.filter(parameter=>parameter.in==="query"&&parameter.required).map(parameter=>parameter.name)}}
-                  value={query} onChange={value=>setQuery(record(value))}/>}
-                {spec.parameters.some(parameter=>parameter.name==="Range")&&<Field label="Byte range"><input value={headers.Range||""} placeholder="bytes=0-65535" onChange={event=>setHeaders(event.target.value?{...headers,Range:event.target.value}:Object.fromEntries(Object.entries(headers).filter(([name])=>name!=="Range")))}/></Field>}
+                {spec.parameters.some(
+                  (parameter) => parameter.in === "query",
+                ) && (
+                  <SchemaFields
+                    label="Filters"
+                    schema={{
+                      type: "object",
+                      properties: Object.fromEntries(
+                        spec.parameters
+                          .filter((parameter) => parameter.in === "query")
+                          .map((parameter) => [
+                            parameter.name,
+                            parameter.schema,
+                          ]),
+                      ),
+                      required: spec.parameters
+                        .filter(
+                          (parameter) =>
+                            parameter.in === "query" && parameter.required,
+                        )
+                        .map((parameter) => parameter.name),
+                    }}
+                    value={query}
+                    onChange={(value) => setQuery(record(value))}
+                  />
+                )}
+                {spec.parameters.some(
+                  (parameter) => parameter.name === "Range",
+                ) && (
+                  <Field label="Byte range">
+                    <input
+                      value={headers.Range || ""}
+                      placeholder="bytes=0-65535"
+                      onChange={(event) =>
+                        setHeaders(
+                          event.target.value
+                            ? { ...headers, Range: event.target.value }
+                            : Object.fromEntries(
+                                Object.entries(headers).filter(
+                                  ([name]) => name !== "Range",
+                                ),
+                              ),
+                        )
+                      }
+                    />
+                  </Field>
+                )}
                 {spec.parameters.some((p) => p.name === "If-Match") && (
                   <Field label="Current version">
                     <input
                       value={headers["If-Match"] || ""}
+                      readOnly={dialog.lockVersion}
                       placeholder={'"1"'}
                       onChange={(e) =>
                         setHeaders({ ...headers, "If-Match": e.target.value })
@@ -153,13 +253,74 @@ function ActionForm() {
                     />
                   </Field>
                 )}
-                {spec.body && spec.id !== "uploadArtifact" && (
-                  <SchemaFields
-                    schema={spec.body}
-                    value={body}
-                    onChange={setBody}
-                    sensitive={spec.id === "createCredential"}
-                  />
+                {spec.body &&
+                  (!protectedFields.length ||
+                    Object.keys(visibleProperties).length > 0) && (
+                    <SchemaFields
+                      schema={formSchema}
+                      value={
+                        Object.keys(record(rawSchema.properties)).length
+                          ? Object.fromEntries(
+                              Object.entries(record(body)).filter(
+                                ([key]) =>
+                                  !protectedFields.includes(key) &&
+                                  !(
+                                    spec.id === "uploadArtifact" &&
+                                    key === "file"
+                                  ),
+                              ),
+                            )
+                          : body
+                      }
+                      onChange={(value) =>
+                        setBody(
+                          lockedBody(value, dialog.initial, protectedFields),
+                        )
+                      }
+                      sensitive={spec.id === "createCredential"}
+                    />
+                  )}
+                {[
+                  "planSkillImport",
+                  "planPluginImport",
+                  "importWorkspace",
+                ].includes(spec.id) && (
+                  <div className="actions">
+                    <Button
+                      icon="upload"
+                      onClick={() =>
+                        void uploadFile("import")
+                          .then((response) =>
+                            setBody({
+                              ...record(body),
+                              source_ref: {
+                                kind: "artifact",
+                                artifact_id: record(response.data).id,
+                              },
+                            }),
+                          )
+                          .catch((error) => notice(error.message))
+                      }
+                    >
+                      Choose archive
+                    </Button>
+                    <Button
+                      icon="folder"
+                      onClick={() =>
+                        void chooseDirectory()
+                          .then((path) => {
+                            if (path)
+                              setBody({
+                                ...record(body),
+                                source_ref: { kind: "local", path },
+                              });
+                          })
+                          .catch((error) => notice(error.message))
+                      }
+                    >
+                      Choose source folder
+                    </Button>
+                  </div>
                 )}
                 {spec.id === "createWorkspace" && (
                   <Button
@@ -185,7 +346,12 @@ function ActionForm() {
                 )}
               </>
             ) : (
-              <DataView value={result} />
+              <OperationResult
+                operation={spec.id}
+                value={result}
+                path={path}
+                input={body}
+              />
             )}
             {error && (
               <div className="error-panel" role="alert">
@@ -198,6 +364,10 @@ function ActionForm() {
                 )}
               </div>
             )}
+            <details className="service-contract-note">
+              <summary>Service requirements</summary>
+              <p>{spec.description}</p>
+            </details>
           </div>
           <footer>
             <Button onClick={closeDialog}>Close</Button>

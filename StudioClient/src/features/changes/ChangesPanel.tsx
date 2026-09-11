@@ -19,12 +19,12 @@ export function ChangesPanel({ session }: { session: RecordValue }) {
   const { api, notice, openAction } = useClient();
   const copy = useQuery(
     "getWorkingCopy",
-    { path: { working_copy_id: copyId } },
+    { path: { copy_id: copyId } },
     !!copyId,
   );
   const proposals = useQuery(
     "listChangeSets",
-    { path: { working_copy_id: copyId } },
+    { path: { copy_id: copyId } },
     !!copyId,
   );
   const [selection, setSelection] = useState("");
@@ -100,7 +100,7 @@ export function ChangesPanel({ session }: { session: RecordValue }) {
     openAction({
       operation: "createChangeSet",
       options: {
-        path: { working_copy_id: copyId },
+        path: { copy_id: copyId },
         headers: versionHeaders(copy.row, copy.response?.headers.etag),
       },
       initial: {},
@@ -130,7 +130,7 @@ export function ChangesPanel({ session }: { session: RecordValue }) {
           <OperationMenu
             groups={["Changes"]}
             scope={{
-              working_copy_id: copyId,
+              copy_id: copyId,
               changeset_id: proposalId,
               workspace_id: text(session.workspace_id),
             }}
@@ -291,7 +291,9 @@ export function ChangesPanel({ session }: { session: RecordValue }) {
                   setBusy(true);
                   try {
                     const allFiles = files.row.next_cursor
-                      ? await api.list("listChangeFiles", {path:{changeset_id:proposalId}})
+                      ? await api.list("listChangeFiles", {
+                          path: { changeset_id: proposalId },
+                        })
                       : files.rows;
                     openAction({
                       operation: "applyChanges",
@@ -308,7 +310,9 @@ export function ChangesPanel({ session }: { session: RecordValue }) {
                     notice(
                       error instanceof Error ? error.message : String(error),
                     );
-                  } finally { setBusy(false); }
+                  } finally {
+                    setBusy(false);
+                  }
                 }}
               >
                 Apply accepted files

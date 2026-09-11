@@ -23,7 +23,7 @@ export function OutputDrawer({
 }) {
   const [tab, setTab] = useState("Output");
   const [expanded, setExpanded] = useState(true);
-  const { openAction } = useClient();
+  const { openAction, api, notice } = useClient();
   const runId = text(run.id);
   const processes = useQuery(
     "listRunProcesses",
@@ -35,6 +35,27 @@ export function OutputDrawer({
     { path: { session_id: text(session.id) } },
     !!session.id && tab === "Checkpoints",
   );
+  const preview = async (checkpoint: RecordValue) => {
+    try {
+      const sourceId = text(checkpoint.source_run_id) || runId;
+      const source = record(
+        await api.read("getRun", { path: { run_id: sourceId } }, true),
+      );
+      openAction({
+        operation: "previewResume",
+        options: {
+          path: { run_id: sourceId },
+          headers: versionHeaders(source),
+        },
+        initial: {
+          expected_generation: source.generation,
+          checkpoint_ref: checkpoint.checkpoint_ref,
+        },
+      });
+    } catch (error) {
+      notice(error instanceof Error ? error.message : String(error));
+    }
+  };
   return (
     <Localized>
       <section className={`output-drawer ${expanded ? "" : "collapsed"}`}>
@@ -117,7 +138,7 @@ export function OutputDrawer({
                           },
                           initial: {
                             expected_version: process.version,
-                            expected_generation: run.generation,
+                            expected_generation: process.generation ?? null,
                             reason: "Stopped from Studio",
                           },
                         })
@@ -158,20 +179,7 @@ export function OutputDrawer({
                     <Button
                       icon="play"
                       disabled={!checkpoint.recoverable || !runId}
-                      onClick={() =>
-                        openAction({
-                          operation: "previewResume",
-                          options: {
-                            path: { run_id: runId },
-                            headers: versionHeaders(run),
-                          },
-                          initial: {
-                            expected_version: run.version,
-                            expected_generation: run.generation,
-                            checkpoint_ref: checkpoint.checkpoint_ref,
-                          },
-                        })
-                      }
+                      onClick={() => void preview(checkpoint)}
                     >
                       Preview replay
                     </Button>

@@ -29,6 +29,7 @@ export function ClientProvider({ children }: { children: ReactNode }) {
   const [message, notice] = useState("");
   const cleanup = useRef<() => void>(() => {});
   const recover = useRef<() => void>(() => {});
+  const activeEndpoint = useRef("");
   const connect = useCallback(
     async (endpoint?: string) => {
       cleanup.current();
@@ -37,7 +38,15 @@ export function ClientProvider({ children }: { children: ReactNode }) {
       setConnecting(true);
       setConnectionError(null);
       try {
-        setEndpoint(await configureConnection(endpoint));
+        const configured = await configureConnection(endpoint);
+        if (activeEndpoint.current && activeEndpoint.current !== configured) {
+          selectSession("");
+          selectWorkspace("");
+          openAction(null);
+        }
+        activeEndpoint.current = configured;
+        setEndpoint(configured);
+        api.jobs.useConnection(configured);
         await api.read("getHealth");
         await new Promise<void>((resolve, reject) => {
           let opened = false;
@@ -66,7 +75,8 @@ export function ClientProvider({ children }: { children: ReactNode }) {
                 setConnected(false);
                 clearTimeout(deadline);
                 if (!opened) reject(error);
-                else if (event.state === "reset_required") queueMicrotask(() => recover.current());
+                else if (event.state === "reset_required")
+                  queueMicrotask(() => recover.current());
                 else notice(error.message);
               }
               if (event.state === "reconnecting") setConnected(false);
@@ -75,6 +85,7 @@ export function ClientProvider({ children }: { children: ReactNode }) {
               event.type === "stream_event" &&
               !event.event.type.endsWith(".delta")
             ) {
+              api.jobs.observe(event.event.payload);
               clearTimeout(refreshTimer);
               refreshTimer = setTimeout(() => api.refresh(), 180);
             }
@@ -125,7 +136,10 @@ export function ClientProvider({ children }: { children: ReactNode }) {
         page,
         navigate,
         selectedSessionId,
-        selectSession,
+        selectSession: (id) => {
+          selectSession(id);
+          setPage("sessions");
+        },
         workspaceId,
         selectWorkspace,
         endpoint,

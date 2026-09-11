@@ -71,13 +71,50 @@ export function SchemaFields({
   const required = Array.isArray(schema.required) ? schema.required : [];
   const props = record(schema.properties);
   const source = resolveSchema(raw);
-  const nullable = (Array.isArray(source.type) && source.type.includes("null")) || variants(source).some(variant => variant.type === "null");
+  const nullable =
+    (Array.isArray(source.type) && source.type.includes("null")) ||
+    variants(source).some((variant) => variant.type === "null");
   if (nullable && !nullableHandled) {
-    const inner = {...schema,...(Array.isArray(schema.type)?{type:schema.type.find(type=>type!=="null")}:{}),default:undefined};
+    const inner = {
+      ...schema,
+      ...(Array.isArray(schema.type)
+        ? { type: schema.type.find((type) => type !== "null") }
+        : {}),
+      default: undefined,
+    };
     delete inner.default;
-    return <Localized><div className="nullable-field">{value === null || value === undefined
-      ? <div className="schema-heading"><span>{label} · None</span><button className="text-link" onClick={()=>onChange(defaultValue(inner))}>Set value</button></div>
-      : <><SchemaFields schema={inner} value={value} onChange={onChange} label={label} depth={depth} sensitive={sensitive} nullableHandled/><button className="text-link" onClick={()=>onChange(null)}>Set to none</button></>}</div></Localized>;
+    return (
+      <Localized>
+        <div className="nullable-field">
+          {value === null || value === undefined ? (
+            <div className="schema-heading">
+              <span>{label} · None</span>
+              <button
+                className="text-link"
+                onClick={() => onChange(defaultValue(inner))}
+              >
+                Set value
+              </button>
+            </div>
+          ) : (
+            <>
+              <SchemaFields
+                schema={inner}
+                value={value}
+                onChange={onChange}
+                label={label}
+                depth={depth}
+                sensitive={sensitive}
+                nullableHandled
+              />
+              <button className="text-link" onClick={() => onChange(null)}>
+                Set to none
+              </button>
+            </>
+          )}
+        </div>
+      </Localized>
+    );
   }
   if (choices.length) {
     const selected = choices.findIndex((candidate) => {
@@ -253,10 +290,20 @@ export function SchemaFields({
     return (
       <Field label={label}>
         <select
-          value={schema.enum.includes(value) ? JSON.stringify(value) : "__unset"}
-          onChange={(event) => onChange(event.target.value === "__unset" ? undefined : JSON.parse(event.target.value))}
+          value={
+            schema.enum.includes(value) ? JSON.stringify(value) : "__unset"
+          }
+          onChange={(event) =>
+            onChange(
+              event.target.value === "__unset"
+                ? undefined
+                : JSON.parse(event.target.value),
+            )
+          }
         >
-          {!schema.enum.includes(value) && <option value="__unset">Choose…</option>}
+          {!schema.enum.includes(value) && (
+            <option value="__unset">Choose…</option>
+          )}
           {schema.enum.map((item, index) => (
             <option key={index} value={JSON.stringify(item)}>
               {String(item)}

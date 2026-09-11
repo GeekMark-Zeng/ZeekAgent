@@ -267,3 +267,13 @@
 .node-inspector .schema-array-item { min-width:0; }
 .workflow-diagnostics { margin:16px 32px; }
 .node-inspector textarea { max-width:100%; }
+.result-next-actions { margin-bottom:16px; }
+.service-contract-note { margin-top:20px; color:var(--muted); font-size:12px; }
+.activity-job, .mcp-connection, .mcp-tool { border:1px solid var(--line); border-radius:5px; padding:15px; margin:12px 0; }
+.activity-job-heading { display:flex; gap:14px; align-items:center; width:100%; padding:0; background:none; border:0; text-align:left; }
+.activity-job-heading > span:not(.badge) { flex:1; color:var(--muted); font-family:var(--font-code); font-size:11px; overflow:hidden; text-overflow:ellipsis; }
+.activity-content > .field { max-width:480px; margin-bottom:18px; }
+.resource-detail-body .tabs { margin-bottom:20px; overflow:auto; flex-shrink:0; }
+.resource-detail-body > .markdown { margin-top:20px; }
+.mcp-connection .schema-heading { overflow-wrap:anywhere; }
+.activity-content details { margin:12px 0; }

@@ -4,6 +4,8 @@ import { useClient } from "../../state/client-context";
 import { IconButton } from "../../ui";
 import { Localized } from "../../i18n";
 import type { OperationId } from "../../contracts/operation-types";
+import { scopedAction, versionReader } from "./operation-context";
+import { record } from "../../state/records";
 export function OperationMenu({
   groups,
   scope = {},
@@ -14,7 +16,37 @@ export function OperationMenu({
   ids?: OperationId[];
 }) {
   const [open, setOpen] = useState(false);
-  const { openAction } = useClient();
+  const { openAction, api, notice } = useClient();
+  const select = async (id: OperationId) => {
+    setOpen(false);
+    const operation = operations.find((operation) => operation.id === id)!;
+    const reader = versionReader(operation);
+    try {
+      const params =
+        reader?.parameters.filter((parameter) => parameter.in === "path") || [];
+      const resource =
+        reader && params.every((parameter) => scope[parameter.name])
+          ? record(
+              await api.read(
+                reader.id,
+                {
+                  path: Object.fromEntries(
+                    params.map((parameter) => [
+                      parameter.name,
+                      scope[parameter.name],
+                    ]),
+                  ),
+                },
+                true,
+              ),
+            )
+          : undefined;
+      openAction(scopedAction(id, scope, resource));
+    } catch (error) {
+      notice(error instanceof Error ? error.message : String(error));
+      openAction(scopedAction(id, scope));
+    }
+  };
   const choices = operations.filter(
     (operation) =>
       (ids?.includes(operation.id) ||
@@ -35,20 +67,7 @@ export function OperationMenu({
               <button
                 role="menuitem"
                 key={operation.id}
-                onClick={() => {
-                  setOpen(false);
-                  openAction({
-                    operation: operation.id,
-                    title: humanize(operation.id),
-                    options: {
-                      path: Object.fromEntries(
-                        operation.parameters
-                          .filter((p) => p.in === "path" && scope[p.name])
-                          .map((p) => [p.name, scope[p.name]]),
-                      ),
-                    },
-                  });
-                }}
+                onClick={() => void select(operation.id)}
               >
                 {humanize(operation.id)}
               </button>

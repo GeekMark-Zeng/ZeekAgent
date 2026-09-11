@@ -3,6 +3,7 @@ import type { ServiceResponse } from "../bridge/protocol";
 import type { OperationId } from "../contracts/operation-types";
 import operations from "../contracts/operations.json";
 import { record, records, stableKey, text } from "./records";
+import { JobRegistry } from "./job-registry";
 
 export interface QueryState {
   data?: unknown;
@@ -13,6 +14,7 @@ export interface QueryState {
 }
 const empty: QueryState = { loading: false, loaded: false };
 export class CoreApi {
+  readonly jobs = new JobRegistry();
   private cache = new Map<string, QueryState>();
   private listeners = new Set<() => void>();
   private pending = new Map<string, Promise<unknown>>();
@@ -35,7 +37,11 @@ export class CoreApi {
   watch(operation: OperationId, options: RequestOptions = {}) {
     const key = this.key(operation, options);
     const epoch = this.epoch;
-    this.queries.set(key, {operation, options, count: (this.queries.get(key)?.count || 0) + 1});
+    this.queries.set(key, {
+      operation,
+      options,
+      count: (this.queries.get(key)?.count || 0) + 1,
+    });
     return () => {
       if (epoch !== this.epoch) return;
       const query = this.queries.get(key);
@@ -78,6 +84,7 @@ export class CoreApi {
     });
     const promise = request(operation, options)
       .then((response) => {
+        if (epoch === this.epoch) this.jobs.observe(response.data);
         if (epoch === this.epoch && revision === (this.revisions.get(key) || 0))
           this.publish(key, {
             data: response.data,
@@ -100,7 +107,8 @@ export class CoreApi {
       .finally(() => {
         if (epoch === this.epoch) {
           this.pending.delete(key);
-          if (this.dirty.delete(key)) void this.read(operation, options, true).catch(() => {});
+          if (this.dirty.delete(key))
+            void this.read(operation, options, true).catch(() => {});
         }
       });
     this.pending.set(key, promise);
@@ -121,7 +129,13 @@ export class CoreApi {
         void this.read(query.operation, query.options, true).catch(() => {});
   }
   async mutate(operation: OperationId, options: RequestOptions = {}) {
+    const epoch = this.epoch;
     const response = await request(operation, options);
+    if (epoch !== this.epoch)
+      throw new Error(
+        "The service connection changed. Check the previous service for this operation's result before retrying.",
+      );
+    if (epoch === this.epoch) this.jobs.observe(response.data);
     this.refresh();
     return response;
   }
