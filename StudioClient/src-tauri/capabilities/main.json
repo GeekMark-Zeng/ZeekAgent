@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main-window",
+  "description": "Local Studio UI. All service access is implemented by Rust commands.",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}

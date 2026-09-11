@@ -1,0 +1,38 @@
+# Rust 与 React 的 Channel 协议
+
+## 命令入口
+
+| 命令 | 前端输入 | Channel 结果 |
+|---|---|---|
+| `service_request` | request_id、operation、path、query、headers、body | response／error |
+| `subscribe_events` | subscription_id、session_id／run_id、after | stream_state／stream_event |
+| `cancel_request` | request_id／subscription_id | 只取消客户端传输，不调用服务取消 Run |
+| `connection` | request_id、可选 endpoint | connection／error |
+| `upload_file` | request_id、purpose、可选 session_id | transfer_progress、response／error |
+| `download_file` | request_id、artifact_id、建议 filename | transfer_progress、file_saved／error |
+| `choose_directory` | request_id | selection，用户取消时 path 为 null |
+| `open_external` | request_id、用户选择的 HTTP(S) URL | response／error |
+
+所有业务结果经命令传入的 `Channel<BridgeEvent>`。invoke 的完成只表示调用结束，不从返回值取业务数据。前端持续持有 Channel 至请求完成或订阅清理，忽略不匹配 request_id 的响应。
+
+## HTTP 结果
+
+response 包含 status、headers、data，以及非 JSON 内容的可选 body_base64。ETag、Location、X-Request-ID 等响应头保持原值。error 包含 code、message、retryable、status、服务 request_id、服务 details 与响应头。普通响应最多 32MiB；大文件通过原生下载直接保存，避免进入 React 堆。
+
+Rust 操作目录与前端类型均来自 OpenAPI；未列出的 URL／头／参数不能穿透。必填版本头缺失时在发请求前报错；规范要求幂等键且调用者未提供时，使用本次 UUID 请求身份作为键。写请求没有自动重试。
+
+## SSE
+
+stream_state 为 connected、reconnecting、reset_required、failed、closed。stream_event 包含完整公开事件信封及独立签名 cursor。Rust 解析帧并按序交付，前端去重和投影；UI 生命周期重建必须从快照恢复，不从遗留消息猜测游标。
+
+断线按 0.5–10 秒有界退避重连，继续使用此前交付的游标。410 结束该订阅并发送 reset_required，由前端通过 Rust 重新读取快照和冻结分页，重建投影后续订。客户端取消网络流不取消服务任务。
+
+## 文件与安全
+
+系统选择器在 Rust 调用，前端不获得任意文件读取能力。上传采用真实文件流和规范 multipart 字段。下载先读取 Artifact 元数据，流入同目录临时文件，验证字节数和 SHA-256 后原子替换用户选择的目标；失败时清理临时文件并保留原目标。
+
+生产 CSP 不允许 React 直连 CoreService 或任意远端。Rust 仅接受回环服务地址，不使用代理，不跟随重定向；localhost 显式解析为回环。密钥正文不写入客户端日志。
+
+## 当前验证
+
+Rust 定向测试覆盖 12 个传输场景，前端 5 个 Channel 场景。Tauri Windows 命令已通过编译。实际外部 Provider／OAuth 等验收单独记录，不由这些本地协议测试替代。
