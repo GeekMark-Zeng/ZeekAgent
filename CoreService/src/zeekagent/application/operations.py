@@ -365,7 +365,7 @@ class OperationService:
                     "Only an unknown matching action can be reconciled.",
                     409,
                 )
-            await validate_resolution_receipt(transaction, current, request, prepared)
+            result = await validate_resolution_receipt(transaction, current, request, prepared)
             resolution_id = new_id("resolution")
             await transaction.connection.execute(
                 insert(operation_resolutions).values(
@@ -374,7 +374,7 @@ class OperationService:
                     request_json=semantics,
                 )
             )
-            for artifact_id in set(request.evidence_artifact_ids) | prepared.keys():
+            for artifact_id in set(request.evidence_artifact_ids) | prepared.artifacts.keys():
                 await transaction.connection.execute(
                     sqlite_insert(retention_pins)
                     .values(
@@ -391,9 +391,7 @@ class OperationService:
                 "confirmed_not_executed": "not_started",
                 "abort": "failed",
             }[request.outcome]
-            updated = await save_operation(
-                transaction, current, status=status, result=request.result
-            )
+            updated = await save_operation(transaction, current, status=status, result=result)
             return MutationResult(
                 status_code=200,
                 body=updated.model_dump(mode="json"),

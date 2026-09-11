@@ -142,3 +142,31 @@ async def output_artifact(
         )
     )
     return identifier
+
+
+async def publish_reconciled_output(
+    transaction: Transaction, process: Process, stream: str, source: Artifact
+) -> Artifact:
+    identifier, now = new_id("artifact"), utc_now()
+    artifact = source.model_copy(
+        update={
+            "id": identifier,
+            "version": 1,
+            "created_at": now,
+            "updated_at": now,
+            "filename": f"{process.id}-{stream}.log",
+            "content_url": f"/api/v1/artifacts/{identifier}/content",
+            "origin": {
+                "kind": "process",
+                "process_id": process.id,
+                "stream": stream,
+                "run_id": process.run_id,
+                "complete": True,
+                "reconciled_from": source.id,
+            },
+        }
+    )
+    await transaction.connection.execute(
+        insert(artifacts).values(id=artifact.id, snapshot_json=artifact.model_dump(mode="json"))
+    )
+    return artifact

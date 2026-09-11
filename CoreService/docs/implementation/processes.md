@@ -1,6 +1,6 @@
 # 本机 Shell 与受控进程
 
-恢复补充：启动时从持久 Operation 修复进程结果，已保存完整收据者还原退出码与输出引用；显式核对成功但未提供可验证收据时，进程显示退出、退出码 null、原因 unknown，不推断为零。核对未执行或派发前中断者，可在执行线明确继续后复用同一 Process ID；仍未知的命令禁止再次派发。并发领取同一操作只启动一次命令。
+恢复补充：启动时从持久 Operation 修复进程结果，已保存完整收据者还原退出码与输出引用；显式核对成功且省略/null 回执时保存明确的 null/unknown 结果，不推断为零。提供的回执若不合法则拒绝核对。核对未执行或派发前中断者，可在执行线明确继续后复用同一 Process ID；仍未知的命令禁止再次派发。并发领取同一操作只启动一次命令。
 
 [返回索引](../README.md) · [任务清单](task-list.md) · [审批](approvals.md)
 
@@ -44,6 +44,16 @@ settings:
 输出额度按一个进程两条流合计，达到额度保留已接受前缀并停止进程，termination_reason 为 error。并发额度在数据库事务中接受，多个请求不会同时越过限制。
 
 pywin32 是 Windows 条件依赖，安装 wheel 时由包管理器按平台下载，不嵌入核心 wheel。命令、输出和快照均受既有操作与产物保留记录约束。
+
+## 成功核对与原生续跑（I26g4a）
+
+核对接口验证进程身份、退出信息和日志来源。提供的日志必须可读且通过摘要/长度验证；已有进程产物须属于本进程的对应完整流。允许上传人工核对日志，服务为其创建不可变的完整进程输出记录，保留原材料 ID，因而可以正常查询、下载和导出。进程尚未停止或元数据在核对期间变化时拒绝提交；明细见[操作核对](operations.md#接受变更与进程回执i26g4a)。
+
+前台等待发生错误且 Operation 已为 unknown 时，Shell 工具必须把不确定状态传回图执行器，保留可续跑的执行点，不能写成普通工具错误并把节点当作完成。若进程已释放内存句柄，持久 unknown 状态也执行相同检查。核对后继续原 Run 时复用原 Process，返回与正常调用一致的进程状态、退出码、每流文本预览和截断标记；不再次启动命令，也不覆盖之后的用户编辑。
+
+原生中断位置保持不变，继续复用 LangGraph 的最新线程状态、已保存答案和 Operation 台账。[节点重入与幂等性](https://docs.langchain.com/oss/python/langgraph/graph-api#re-execution-and-idempotency)及 [StateSnapshot](https://reference.langchain.com/python/langgraph/types/StateSnapshot) 已经通过 docs-langchain/reference-langchain 核对。本批没有重写进程或图执行器，缺失文件快照也不会被伪造为已捕获。
+
+兼容旧数据：已经成功但 result 为 null 的历史 Shell 操作，根据 Operation 的稳定关联读取原 Process，不要求再次核对一个终态操作，也不重写原核对记录。进程中仍未知的信息继续显示为 null/unknown。
 
 ## 验证与剩余范围
 

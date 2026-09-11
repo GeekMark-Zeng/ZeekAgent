@@ -1458,7 +1458,7 @@ D38 的持久问题资源，不随 SSE 保留清理删除。
 | `action_digest` | [Digest](api-models.md#digest) | 是 | - |  |
 | `outcome` | `confirmed_succeeded / confirmed_not_executed / abort` | 是 | - |  |
 | `evidence_artifact_ids` | array<[Id](api-models.md#id)> | 是 | - |  minItems=1 |
-| `result` | [JsonValue](api-models.md#jsonvalue) | 条件必填 | - | confirmed_succeeded：Gist/Git 须符合对应 JobResult 及冻结范围；MCP 须提供 artifact_id，轮次还需布尔 input_required，原生产物须可验证且匹配操作，详见[核对约束](../implementation/operations.md)；错误保持 unknown |
+| `result` | [JsonValue](api-models.md#jsonvalue) | 条件必填 | - | confirmed_succeeded：Gist/Git 使用对应 JobResult；MCP 使用原生产物；接受变更须匹配冻结 file_id/status/after_state；受控进程提供经过验证的结果对象，或用 null 表示退出码/日志未知，服务返回规范化结果，详见[核对约束](../implementation/operations.md)；错误保持 unknown |
 | `note` | string | 是 | - |  minLength=1 |
 
 拒绝未声明字段

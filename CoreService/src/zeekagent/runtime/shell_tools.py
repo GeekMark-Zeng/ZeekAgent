@@ -22,6 +22,7 @@ from zeekagent.configuration.runtime import overlay
 from zeekagent.configuration.tool_permissions import tool_permissions
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.models import Limits
+from zeekagent.domain.operation_receipts import process_receipt
 from zeekagent.domain.operations import ExecutionContext
 from zeekagent.domain.processes import NetworkShellInput, ShellInput
 from zeekagent.domain.runs import Run, RunConfiguration
@@ -218,8 +219,10 @@ class ShellTools:
             call.operation = previous
             if previous.normalized_action.get("request_digest") != request_digest:
                 raise ServiceError(ErrorCode.DEPENDENCY_CONFLICT, "The saved command changed.", 409)
-            if previous.status == "succeeded" and isinstance(previous.result, dict):
-                return previous.result
+            if previous.status == "succeeded":
+                process = await self.service.for_operation(previous.id)
+                process_receipt(previous.result, process, previous)
+                return {**await process_summary(self.service, process), "process_id": process.id}
             if previous.status != "not_started":
                 raise ServiceError(
                     ErrorCode.OPERATION_RESULT_UNKNOWN,
@@ -371,7 +374,26 @@ class ShellTools:
             else None,
         )
         if not request.background:
-            process = await self.service.wait(process.id)
+            try:
+                process = await self.service.wait(process.id)
+            except Exception:
+                current = await self.service.operations.get(previous.id)
+                call.operation = current
+                if current.status == "unknown":
+                    raise ServiceError(
+                        ErrorCode.OPERATION_RESULT_UNKNOWN,
+                        "Reconcile the command result before continuing.",
+                        409,
+                        details={"recovery_required": True, "operation_id": current.id},
+                    ) from None
+                raise
         current = await self.service.operations.get(previous.id)
         call.operation = current
+        if current.status == "unknown":
+            raise ServiceError(
+                ErrorCode.OPERATION_RESULT_UNKNOWN,
+                "Reconcile the command result before continuing.",
+                409,
+                details={"recovery_required": True, "operation_id": current.id},
+            )
         return {**await process_summary(self.service, process), "process_id": process.id}

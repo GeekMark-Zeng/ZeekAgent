@@ -16,6 +16,7 @@ from zeekagent.domain.changes import ChangeFile, ChangeSetAbandon, ChangeSetAppl
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.file_snapshots import FileManifest, SnapshotBlob
 from zeekagent.domain.jobs import ApplyFileResult, ApplyJobResult, Job, JobResult
+from zeekagent.domain.operation_receipts import applied_change_result, apply_receipt
 from zeekagent.domain.operations import ExecutionContext
 from zeekagent.domain.serialization import content_digest, new_id, utc_now
 from zeekagent.domain.working_copies import WorkingCopy
@@ -204,18 +205,14 @@ class ChangeApplyService:
                     )
                 if value["status"] == "succeeded":
                     item = ChangeFile.model_validate(value["normalized_action"]["file"])
-                    if value["result"] != {
-                        "file_id": item.id,
-                        "status": "applied",
-                        "after_state": item.after_state.model_dump(mode="json")
-                        if item.after_state
-                        else None,
-                    }:
+                    try:
+                        apply_receipt(value["result"], item)
+                    except ValueError:
                         raise ServiceError(
                             ErrorCode.DEPENDENCY_CONFLICT,
                             "The file receipt does not match its proposal.",
                             409,
-                        )
+                        ) from None
                     completed.append(item.id)
             cancelled = job.model_copy(
                 update={"version": job.version + 1, "updated_at": utc_now(), "status": "cancelled"}
@@ -313,19 +310,14 @@ class ChangeApplyService:
             )
             journal[item.id] = operation
             if operation.status == "succeeded":
-                expected: dict[str, JsonValue] = {
-                    "file_id": item.id,
-                    "status": "applied",
-                    "after_state": item.after_state.model_dump(mode="json")
-                    if item.after_state
-                    else None,
-                }
-                if operation.result != expected:
+                try:
+                    apply_receipt(operation.result, item)
+                except ValueError:
                     raise ServiceError(
                         ErrorCode.DEPENDENCY_CONFLICT,
                         "The reconciled file receipt does not match the proposal.",
                         409,
-                    )
+                    ) from None
                 completed.append(item)
                 results.append(
                     ApplyFileResult(
@@ -384,13 +376,7 @@ class ChangeApplyService:
                     await self.operations.record_result(
                         effect,
                         "succeeded",
-                        {
-                            "file_id": item.id,
-                            "status": "applied",
-                            "after_state": item.after_state.model_dump(mode="json")
-                            if item.after_state
-                            else None,
-                        },
+                        applied_change_result(item),
                     )
                 except BaseException as error:
                     observed = await self.operations.get(operation.id)

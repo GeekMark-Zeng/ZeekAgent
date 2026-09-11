@@ -6,6 +6,7 @@ from sqlalchemy import select
 
 from zeekagent.application.process_records import process_event, save_process
 from zeekagent.domain.artifacts import Artifact
+from zeekagent.domain.operation_receipts import process_output_receipt, process_receipt
 from zeekagent.domain.operations import Operation
 from zeekagent.domain.processes import Process
 from zeekagent.domain.serialization import utc_now
@@ -25,46 +26,27 @@ async def result_fields(
         "stdout_artifact_id": None,
         "stderr_artifact_id": None,
     }
-    receipt = operation.result
-    if not isinstance(receipt, dict) or receipt.get("process_id") != process.id:
-        return fields
-    exit_code, reason = receipt.get("exit_code"), receipt.get("termination_reason")
-    if (
-        (exit_code is not None and type(exit_code) is not int)
-        or not isinstance(reason, str)
-        or reason
-        not in {
-            "completed",
-            "cancelled",
-            "timeout",
-            "budget",
-            "error",
-            "unknown",
-        }
-    ):
+    try:
+        receipt = process_receipt(operation.result, process, operation)
+    except ValueError:
         return fields
     for stream in ("stdout", "stderr"):
         identifier = receipt.get(stream + "_artifact_id")
-        if not isinstance(identifier, str):
-            return fields
+        if identifier is None:
+            continue
         value = await transaction.connection.scalar(
             select(artifacts.c.snapshot_json).where(artifacts.c.id == identifier)
         )
         if value is None:
             return fields
-        artifact = Artifact.model_validate(value)
-        if (
-            artifact.origin.get("kind") != "process"
-            or artifact.origin.get("process_id") != process.id
-            or artifact.origin.get("stream", stream) != stream
-            or artifact.filename != f"{process.id}-{stream}.log"
-            or artifact.origin.get("complete") is not True
-        ):
+        try:
+            process_output_receipt(Artifact.model_validate(value), process, stream)
+        except ValueError:
             return fields
     return {
         **fields,
-        "exit_code": exit_code,
-        "termination_reason": reason,
+        "exit_code": receipt["exit_code"],
+        "termination_reason": receipt["termination_reason"],
         "stdout_artifact_id": receipt["stdout_artifact_id"],
         "stderr_artifact_id": receipt["stderr_artifact_id"],
     }

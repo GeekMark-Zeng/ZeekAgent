@@ -1,44 +1,82 @@
 """Reject unusable successful reconciliation before consuming an unknown operation."""
 
+from dataclasses import dataclass, field
+
+from pydantic import JsonValue
 from sqlalchemy import select
 
 from zeekagent.application.artifacts import ArtifactService
 from zeekagent.application.jobs import job_row
+from zeekagent.application.process_records import publish_reconciled_output
 from zeekagent.domain.artifacts import Artifact
+from zeekagent.domain.changes import ChangeFile
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.git_operations import GitJobPayload
-from zeekagent.domain.operation_receipts import git_receipt, share_receipt
+from zeekagent.domain.operation_receipts import (
+    apply_receipt,
+    git_receipt,
+    process_output_receipt,
+    process_receipt,
+    share_receipt,
+)
 from zeekagent.domain.operations import Operation, OperationResolution
+from zeekagent.domain.processes import Process
 from zeekagent.domain.shares import SharePreview
 from zeekagent.integrations.mcp_receipts import decode_receipt, receipt_artifact_id
 from zeekagent.persistence.artifact_tables import artifacts
+from zeekagent.persistence.process_tables import processes
 from zeekagent.persistence.transactions import Transaction
+
+
+@dataclass
+class ResolutionPreparation:
+    result: JsonValue
+    artifacts: dict[str, Artifact] = field(default_factory=dict)
+    process: Process | None = None
 
 
 async def prepare_resolution_artifacts(
     service: ArtifactService, operation: Operation, request: OperationResolution
-) -> dict[str, Artifact]:
-    if request.outcome != "confirmed_succeeded" or operation.normalized_action.get("kind") not in (
-        "mcp_tool",
-        "mcp_round",
-    ):
-        return {}
+) -> ResolutionPreparation:
+    prepared = ResolutionPreparation(request.result)
+    if request.outcome != "confirmed_succeeded":
+        return prepared
+    schema = "MCP result artifact"
     try:
-        identifier = receipt_artifact_id(operation, request.result)
-        artifact, data = await service.content(identifier)
-        if (
-            artifact.origin.get("kind") == "tool"
-            and artifact.origin.get("operation_id") != operation.id
-        ) or artifact.origin.get("run_id", operation.run_id) != operation.run_id:
-            raise ValueError("The saved artifact belongs to another operation.")
-        decode_receipt(operation, request.result, data)
-        return {identifier: artifact}
+        if operation.normalized_action.get("kind") in ("mcp_tool", "mcp_round"):
+            identifier = receipt_artifact_id(operation, request.result)
+            artifact, data = await service.content(identifier)
+            if (
+                artifact.origin.get("kind") == "tool"
+                and artifact.origin.get("operation_id") != operation.id
+            ) or artifact.origin.get("run_id", operation.run_id) != operation.run_id:
+                raise ValueError("The saved artifact belongs to another operation.")
+            decode_receipt(operation, request.result, data)
+            prepared.artifacts[identifier] = artifact
+            return prepared
+        async with service.database.engine.connect() as connection:
+            value = await connection.scalar(
+                select(processes.c.snapshot_json).where(processes.c.operation_id == operation.id)
+            )
+        if value is None:
+            return prepared
+        schema = "Process result"
+        process = Process.model_validate(value)
+        prepared.process = process
+        prepared.result = result = process_receipt(request.result, process, operation)
+        for stream in ("stdout", "stderr"):
+            output_id = result[f"{stream}_artifact_id"]
+            if isinstance(output_id, str):
+                artifact, _ = await service.content(output_id)
+                process_output_receipt(artifact, process, stream)
+                prepared.artifacts[output_id] = artifact
+        return prepared
     except (ValueError, TypeError, RecursionError):
         raise ServiceError(
             ErrorCode.INVALID_REQUEST,
-            "The MCP receipt must contain a valid result for the matching operation.",
+            "The receipt must contain a valid result for the matching operation.",
             422,
-            details={"field": "result", "result_schema": "MCP result artifact"},
+            details={"field": "result", "result_schema": schema},
         ) from None
 
 
@@ -46,9 +84,9 @@ async def validate_resolution_receipt(
     transaction: Transaction,
     operation: Operation,
     request: OperationResolution,
-    prepared: dict[str, Artifact],
-) -> None:
-    for identifier, expected in prepared.items():
+    prepared: ResolutionPreparation,
+) -> JsonValue:
+    for identifier, expected in prepared.artifacts.items():
         value = await transaction.connection.scalar(
             select(artifacts.c.snapshot_json).where(artifacts.c.id == identifier)
         )
@@ -58,8 +96,34 @@ async def validate_resolution_receipt(
                 "The verified receipt artifact changed before reconciliation.",
                 409,
             )
+    if prepared.process is not None:
+        value = await transaction.connection.scalar(
+            select(processes.c.snapshot_json).where(processes.c.id == prepared.process.id)
+        )
+        if (
+            value is None
+            or Process.model_validate(value) != prepared.process
+            or prepared.process.status in {"starting", "running", "stopping"}
+        ):
+            raise ServiceError(
+                ErrorCode.DEPENDENCY_CONFLICT,
+                "Wait for the process to settle and recheck its current result.",
+                409,
+            )
+        assert isinstance(prepared.result, dict)
+        result = dict(prepared.result)
+        for stream in ("stdout", "stderr"):
+            output_id = result[f"{stream}_artifact_id"]
+            artifact = prepared.artifacts.get(output_id) if isinstance(output_id, str) else None
+            if artifact is not None and artifact.origin.get("kind") == "upload":
+                published = await publish_reconciled_output(
+                    transaction, prepared.process, stream, artifact
+                )
+                result[f"{stream}_artifact_id"] = published.id
+                prepared.artifacts[published.id] = published
+        prepared.result = result
     if request.outcome != "confirmed_succeeded" or operation.job_id is None:
-        return
+        return prepared.result
     owner = await job_row(transaction, operation.job_id)
     kind, action = owner["kind"], operation.normalized_action.get("tool")
     schema = None
@@ -72,6 +136,11 @@ async def validate_resolution_receipt(
             schema = "GitJobResult"
             payload = GitJobPayload.model_validate(owner["payload_json"])
             git_receipt(request.result, operation.id, payload)
+        elif kind == "apply" and action == "apply_reviewed_change":
+            schema = "Reviewed file result"
+            apply_receipt(
+                request.result, ChangeFile.model_validate(operation.normalized_action["file"])
+            )
     except ValueError:
         # Do not include submitted receipt values or persisted configuration in public errors.
         raise ServiceError(
@@ -80,3 +149,4 @@ async def validate_resolution_receipt(
             422,
             details={"field": "result", "result_schema": schema},
         ) from None
+    return prepared.result

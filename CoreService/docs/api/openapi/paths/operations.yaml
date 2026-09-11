@@ -140,6 +140,10 @@
       Rounds require an explicit boolean input_required; only adapter-supported elicitations may request input.
       Missing artifacts return 404, unavailable or corrupt bytes return 503, and changed metadata returns 409.
       Result artifacts receive retention pins even when they differ from evidence_artifact_ids.
+      Reviewed-change apply receipts must match the frozen file_id, applied status and after_state including JSON types.
+      Managed-process receipts validate process identity, termination fields and output artifacts; null is normalized
+      to an explicit unknown observation with no inferred exit code or logs. Uploaded logs receive canonical process
+      artifact IDs with provenance and retention. Active or changed process records return 409 before reconciliation.
       confirmed_not_executed only makes explicit recovery eligible; resume still checks current permissions. abort
       terminates recovery of this action. If-Match must match the resource version; expected_version in the body
       must agree unless this is an approval request_version check, which is independent. The version target is the

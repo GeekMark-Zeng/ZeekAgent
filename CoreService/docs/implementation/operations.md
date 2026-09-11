@@ -39,3 +39,15 @@ SDK 保存的 result_type/input_requests/request_state 与协议的 resultType/i
 格式/类型/归属错误为 422，缺失产物 404，缺失或损坏字节 503，核对期间元数据改变 409。失败不会消耗核对机会，原幂等键可配合修正结果再次提交；成功请求的重试只重放已保存响应。核对不联系 MCP 服务，也不证明人工上传的内容确实来自远端。
 
 Run 恢复仍检查实时权限和已保留检查点。最终工具结果、普通协议轮次及提问轮次都可从同一执行线继续；已确认轮次不重发，提问恢复为 RunQuestion，答复后才派发下一轮。错误续跑不能把检查点里残留的旧审批答案再次递交给后面的提问，详见[检查点续跑](run-continuations.md)。
+
+## 接受变更与进程回执（I26g4a）
+
+`apply_reviewed_change` 使用逐文件回执，不能以整个 ApplyJobResult 替代。result 必须恰好为 `{"file_id":"对应文件ID","status":"applied","after_state":冻结的目标状态}`；删除的 after_state 为 null，其他状态包含类型、摘要、长度与执行位。校验与执行/放弃后的基线收尾共用函数，按规范 JSON 比较，避免 Python 将 false 和 0 判为同值。错误为 422，修正后仍能恢复同一 Job。已成功文件效果不重做，核对后用户的编辑或重新创建的文件保持原样。
+
+有受控 Process 的操作按该 Process、Run、generation、Invocation、命令摘要及执行环境检查身份。对象回执的五个必需字段为 process_id、exit_code、termination_reason、stdout_artifact_id、stderr_artifact_id；退出码允许整数或 null，两条流分别允许产物 ID 或 null，不接受字符串/布尔退出码。可选命令前后快照 ID 必须与冻结动作一致；缺失快照不会在本接口自动生成。
+
+沿用无完整回执的恢复承诺：省略 result 或传 null 表示用户已核对命令结束，但无法提供退出码和日志。服务保存正确 process_id 及明确的 null/unknown 字段，使后续续跑仍能读回一个可用的进程结果；不会把未知数据当零或空日志。提供了对象但格式错误时，拒绝提交，不静默退化成这类未知观察。
+
+日志字节在写事务外验证；已知进程日志须为对应流的完整输出，不接受另一进程、另一条流或零散块。人工上传的日志可作为核对材料，事务内发布引用相同字节的新进程输出产物，并以 origin.reconciled_from 留下来源；返回的 result 使用新 ID，原材料与新产物都建立保留引用。客户端无需读取进程资源后再导出，新产物即可被 Run 产物集合和导出识别。
+
+提交前复核日志元数据和 Process 当前版本，进程尚在 starting/running/stopping 或核对期间变化返回 409。成功后仍须显式恢复原 Run/Job；查询和恢复不会再启动命令。该阶段完成接受变更及进程回执，专用文件工具和丢失文件快照的联合恢复继续由 I26g4b 验收。

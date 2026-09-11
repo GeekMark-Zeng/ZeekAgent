@@ -56,6 +56,17 @@ class ProcessService:
                 current = await recover_process(transaction, current)
             return current
 
+    async def for_operation(self, operation_id: str) -> Process:
+        async with self.database.engine.connect() as connection:
+            identifier = await connection.scalar(
+                select(processes.c.id).where(processes.c.operation_id == operation_id)
+            )
+        if identifier is None:
+            raise ServiceError(
+                ErrorCode.RESOURCE_NOT_FOUND, "The operation's process is unavailable.", 404
+            )
+        return await self.get(identifier)
+
     async def list_run(
         self,
         run_id: str,

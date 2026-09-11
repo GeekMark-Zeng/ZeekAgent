@@ -107,6 +107,13 @@ OperationResolution:
         InputRequiredResult elicitations. SDK field names and protocol aliases are accepted. State-only continuation,
         sampling and roots results are unsupported by the selected adapter. Referenced bytes are verified and
         known tool origins must belong to this operation. Result artifacts are retained alongside evidence.
+        Reviewed-change apply operations require exactly file_id, status=applied and after_state matching the frozen
+        ChangeFile, including JSON value types. Managed processes accept null as an explicit unknown observation;
+        otherwise process_id, exit_code, termination_reason, stdout_artifact_id and stderr_artifact_id are required.
+        Exit codes are integers or null, and output references are artifact identifiers or null. Optional snapshot
+        identifiers must match the frozen command. Supplied outputs must be readable and verified. Known process
+        outputs must be complete and match the process and stream. Uploaded logs are published as immutable process
+        outputs with reconciled_from provenance. The response contains the canonical result and may differ from input.
     note:
       type: string
       minLength: 1

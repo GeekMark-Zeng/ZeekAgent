@@ -2,7 +2,7 @@
 
 [返回文档总索引](../README.md)
 
-> 接口规范版本：1.0.0-rc.44；日期：2026-09-11。状态：V1 设计与实施契约；验收范围见实施记录，运行时另行导出 OpenAPI。
+> 接口规范版本：1.0.0-rc.45；日期：2026-09-11。状态：V1 设计与实施契约；验收范围见实施记录，运行时另行导出 OpenAPI。
 > 本文依据已确认的 D01–D74 和运行/存储契约展开；不代表业务实现或端到端验收已完成。
 
 本规范定义 **149 个操作、111 个路径、299 个数据模型**。OpenAPI 采用 3.1.0，以便使用 JSON Schema 2020-12 的联合类型和条件约束，并兼顾工具兼容性。
@@ -1707,6 +1707,12 @@ Gist/Git Job 操作确认成功时，result 必须分别符合 ShareJobResult/Gi
 MCP 工具的 result 必须包含 artifact_id，引用可读取的原生 ToolMessage JSON，name 与本操作 tool_id 一致；MCP 协议轮次还须明确给出布尔 input_required，false 对应 CallToolResult，true 对应当前适配器支持的 InputRequiredResult 提问。接受 SDK 字段名或协议别名；仅状态续传、sampling 和 roots 不在当前适配器支持范围。已知工具产物必须属于本操作，不能拿另一操作的产物代替。格式/类型/归属错误返回 422，产物不存在 404，字节缺失或校验失败 503，提交前元数据变化 409，均不把操作写成成功。
 
 结果产物与 evidence_artifact_ids 可以不同，两者都建立保留引用。成功核对后需要显式恢复 Run；已确认的 MCP 调用使用保存结果，提问答案只派发后续协议轮次。具体数据示例见[操作核对](../implementation/operations.md#mcp-回执与恢复i26g3)。
+
+接受文件变更的 apply_reviewed_change 操作确认成功时，result 必须恰好包含 file_id、status="applied"、after_state，并与冻结 ChangeFile 完全一致；删除对应 after_state=null。校验区分 JSON 布尔与数值，不把 false 当成 0；不匹配返回 422，保留 unknown 及原版本，修正后可重新核对和恢复同一 Job。
+
+受控进程确认成功时，result 可省略或为 null，服务会保存包含正确 process_id、exit_code=null、termination_reason="unknown"、两个日志引用为 null 的明确未知结果，不猜退出码或日志。提供对象时须包含 process_id、exit_code、termination_reason、stdout_artifact_id、stderr_artifact_id；退出码为整数或 null，日志引用为非空 ID 或 null。类型、进程/流归属、完整性不符为 422，产物不存在 404，字节缺失/损坏 503，进程仍运行或核对期间发生变化 409。可选 before_snapshot_id/after_snapshot_id 必须与命令冻结值一致，核对不重建缺失快照。
+
+人工上传的日志在同一核对事务中生成新的完整进程输出产物，origin.reconciled_from 指向原上传产物，二者均保留；可从 Run 产物集合读回，也可按导出选项打包。客户端应使用响应中 Operation.result 的规范化结果和产物 ID。重试同一请求不会生成第二份产物或再次执行命令，详情见[进程核对](../implementation/processes.md#成功核对与原生续跑i26g4a)。
 
 接收未知结果的核对证据，不重新执行动作，也不修改已确认的结果。confirmed_not_executed 仅使操作具备显式恢复条件，恢复时仍检查当前权限；abort 终止该动作的恢复流程。 If-Match 必须匹配本操作目标资源的版本，正文 expected_version 须与之一致；审批的 request_version 独立检查，不受此一致性要求约束。版本针对本操作指定的资源，不自动使用父会话版本。 必须提供 Idempotency-Key。同一幂等键对应不同语义输入时返回 409。
 

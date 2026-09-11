@@ -4,7 +4,7 @@
 
 更新日期：2026-09-11。本表保留原清单全部 122 个稳定 ID，建立当前实现、既有测试入口和剩余证据之间的对应关系，不修改蓝图范围。
 
-“已有证据”表示仓库中已有实现及对应阶段记录，**不表示本批重新运行该行所有测试，更不等于功能整体终验通过**。I26g1–g3 分别补充 Gist/Git 核对、权限 API/动态工具以及 MCP 产物核对/提问恢复证据；实际测试范围和结果写入实施记录。各行测试是代表入口，其余场景沿实施文档追踪。
+“已有证据”表示仓库中已有实现及对应阶段记录，**不表示本批重新运行该行所有测试，更不等于功能整体终验通过**。I26g1–g4a 分别补充 Gist/Git 核对、权限 API/动态工具、MCP 产物核对/提问恢复以及接受变更/进程结果证据；实际测试范围和结果写入实施记录。各行测试是代表入口，其余场景沿实施文档追踪。
 
 V2 保留规划；UI 边界不在 CoreService 实现；V1 的 Extension 只要求注册边界。code、PTY、硬预算等混合需求的已确认 V2 部分仍保留，不通过本表扩大 V1。
 
@@ -33,7 +33,7 @@ V2 保留规划；UI 边界不在 CoreService 实现；V1 的 Extension 只要�
 | R02-07 | 任务摘要、关键决策、文件清单、增删行数、逐文件 diff、子 Agent 摘要、各阶段 token、建议后续操作 | V1 已有证据 | [changesets](changesets.md) · [代码](../../src/zeekagent/application/changesets.py) | [test_changesets](../../tests/api/test_changesets.py) | 平台与外部编辑竞争 |
 | R02-08 | 阶段进度：已完成、当前、跳过、失败 | V1 已有证据 | [conversation-pipeline](conversation-pipeline.md) · [代码](../../src/zeekagent/runtime/main_graph.py) | [test_intent_pipeline](../../tests/runtime/test_intent_pipeline.py) | 在线模型效果 |
 | R02-09 | 消息预处理解析多个 @agent；指定者必须调用，可额外自主委托；不存在时报错并列可用 Agent；模糊补全名称和描述 | V1 已有证据 | [subagents](subagents.md) · [代码](../../src/zeekagent/runtime/forced_delegation.py) | [test_forced_delegation](../../tests/runtime/test_forced_delegation.py) | 用户目标组合 |
-| R02-10 | 流式输出、查看文件改动、一键接受/拒绝变更 | V1 已有证据 | [changesets](changesets.md) · [代码](../../src/zeekagent/application/changesets.py) | [test_changesets](../../tests/api/test_changesets.py) | 平台与外部编辑竞争 |
+| R02-10 | 流式输出、查看文件改动、一键接受/拒绝变更 | V1 已有证据 | [changesets](changesets.md) · [代码](../../src/zeekagent/application/changesets.py) | [test_changesets](../../tests/api/test_changesets.py) · [接受变更核对](../../tests/api/test_apply_receipts.py) | 平台与外部编辑竞争 |
 | R02-11 | 执行阶段用户实时干预，新指令可打断当前执行 | V1 已有证据 | [run-continuations](run-continuations.md) · [代码](../../src/zeekagent/application/runs.py) | [test_run_execution](../../tests/api/test_run_execution.py) | 异常恢复组合 |
 | R02-12 | 工作流拖拽图与声明式 YAML 双向转换；用户可自由编排节点和边 | V1 已有证据 | [workflow-runtime](workflow-runtime.md) · [代码](../../src/zeekagent/application/workflows.py) | [test_workflow_structure](../../tests/api/test_workflow_structure.py) | 复杂类型/拓扑与真实依赖 |
 | R02-13 | 工作流六类节点：LLM Agent、Python/JS 代码、State 条件、人工审批、单个 MCP 工具、嵌套子图 | V1 已有证据 | [workflow-runtime](workflow-runtime.md) · [代码](../../src/zeekagent/application/workflows.py) | [test_workflow_structure](../../tests/api/test_workflow_structure.py) | 复杂类型/拓扑与真实依赖 |
@@ -98,7 +98,7 @@ V2 保留规划；UI 边界不在 CoreService 实现；V1 的 Extension 只要�
 | R12-02 | search_files glob、search_content ripgrep；遵循 gitignore；文件搜索可用 pathspec/fnmatch | V1 已有证据 | [content-search](content-search.md) · [代码](../../src/zeekagent/integrations/content_search.py) | [test_content_search](../../tests/integrations/test_content_search.py) | 实际多平台搜索 |
 | R12-03 | 官方固定版本二进制，构建时下载；Windows x64、macOS x64/arm64、Linux x64、可选 Linux arm64；Linux musl；带许可/版本/来源记录 | V1 已有证据 | [vendor-ripgrep](vendor-ripgrep.md) · [代码](../../src/zeekagent/integrations/ripgrep.py) | [test_wheel_assets](../../tests/integrations/test_wheel_assets.py) | Linux/macOS 安装执行 |
 | R12-04 | 单 wheel 全平台 vendoring；执行权限；vendor→系统 rg→Python 三层回退；未来独立库考虑平台 wheel | V1 已有证据 | [vendor-ripgrep](vendor-ripgrep.md) · [代码](../../src/zeekagent/integrations/ripgrep.py) | [test_wheel_assets](../../tests/integrations/test_wheel_assets.py) | Linux/macOS 安装执行 |
-| R12-05 | run_shell 执行命令 | V1 已有证据 | [processes](processes.md) · [代码](../../src/zeekagent/application/processes.py) | [test_native_process](../../tests/integrations/test_native_process.py) | 实际多平台进程树与 Docker |
+| R12-05 | run_shell 执行命令 | V1 已有证据 | [processes](processes.md) · [代码](../../src/zeekagent/application/processes.py) | [test_native_process](../../tests/integrations/test_native_process.py) · [进程核对](../../tests/api/test_process_receipts.py) · [原生续跑](../../tests/runtime/test_shell_receipt_recovery.py) | 实际多平台进程树与 Docker |
 | R12-06 | git_status、git_diff、git_log、git_commit、git_push、git_pull | V1 已有证据；本批补核对 | [git-writes](git-writes.md) · [代码](../../src/zeekagent/application/git_operations.py) | [test_git_operations](../../tests/api/test_git_operations.py) | 真实托管远端/认证；本地仓库已验证 |
 | R12-07 | web_search、web_fetch | V1 已有证据 | [web-tools](web-tools.md) · [代码](../../src/zeekagent/runtime/web_tools.py) | [test_web_tools](../../tests/runtime/test_web_tools.py) | 真实 Tavily/Brave 及网络目标 |
 | R12-08 | 主 Agent delegate_task/run_workflow；主/子 use_skill；用户 MCP 动态工具 V1 仅主 Agent | V1 已有证据 | [workflow-tools](workflow-tools.md) · [代码](../../src/zeekagent/runtime/workflow_driver.py) | [test_workflow_tool_lifecycle](../../tests/api/test_workflow_tool_lifecycle.py) | 真实 Agent/MCP 联动 |
@@ -137,7 +137,7 @@ V2 保留规划；UI 边界不在 CoreService 实现；V1 的 Extension 只要�
 | R18-16 | 会话结束后增量同步；最后写入胜出且保留冲突副本；离线优先、恢复网络再同步 | V2 规划保留 | [原需求](../requirements/requirements-coverage.md) | 不安排 V1 功能测试 | 保留已确认后续范围 |
 | R18-17 | 默认关闭，用户启用并选仅会话/会话+记忆/全部；客户端加密上传，服务器不可读 | V2 规划保留 | [原需求](../requirements/requirements-coverage.md) | 不安排 V1 功能测试 | 保留已确认后续范围 |
 | A19-01 | 区分 session、turn、run、sub-run、graph thread、checkpoint；持久运行状态及客户端断开后的生命周期 | V1 已有证据 | [run-continuations](run-continuations.md) · [代码](../../src/zeekagent/application/runs.py) | [test_run_execution](../../tests/api/test_run_execution.py) | 异常恢复组合 |
-| A19-02 | 副作用记录和幂等边界；文件变更基线、外部动作结果、取消/恢复后的不确定状态 | V1 已有证据；Gist/Git/MCP 核对已补 | [operations](operations.md) · [代码](../../src/zeekagent/application/operations.py) | [Job 核对](../../tests/api/test_operation_receipts.py) · [MCP 产物](../../tests/api/test_mcp_operation_receipts.py) · [原生 MCP 恢复](../../tests/runtime/test_mcp_receipt_recovery.py) | 文件/Shell 等其余结果与跨模块语义 |
+| A19-02 | 副作用记录和幂等边界；文件变更基线、外部动作结果、取消/恢复后的不确定状态 | V1 已有证据；Gist/Git/MCP/接受变更/进程核对已补 | [operations](operations.md) · [代码](../../src/zeekagent/application/operations.py) | [Job 核对](../../tests/api/test_operation_receipts.py) · [MCP 产物](../../tests/api/test_mcp_operation_receipts.py) · [原生 MCP 恢复](../../tests/runtime/test_mcp_receipt_recovery.py) · [接受变更](../../tests/api/test_apply_receipts.py) · [进程](../../tests/api/test_process_receipts.py) | 专用文件工具快照及其他跨模块语义 |
 | A19-03 | 版本化 API/事件契约、请求幂等、SSE 事件补发、配置快照、可解释权限决策 | V1 已有证据 | [api-contract-audit](api-contract-audit.md) · [代码](../../src/zeekagent/api/app.py) | [test_api_inventory](../../tests/compatibility/test_api_inventory.py) | 复杂联合字段与动态输入 |
 | A19-04 | 数据库迁移、备份/恢复、脱敏日志、健康/就绪端点和故障诊断 | V1 已有证据 | [database-restoration](database-restoration.md) · [代码](../../src/zeekagent/database_cli.py) | [test_database_restore](../../tests/persistence/test_database_restore.py) | 跨平台实际恢复 |
 | A19-05 | 运行/模型/工具超时、token/费用展示、循环及并发上限；硬预算V2 | V1 已有证据 | [run-continuations](run-continuations.md) · [代码](../../src/zeekagent/application/runs.py) | [test_run_execution](../../tests/api/test_run_execution.py) | 异常恢复组合 |
