@@ -1187,7 +1187,7 @@ object
 | `filename` | string / null | 否 | - |  |
 | `status` | `preparing / ready / unavailable` | 是 | - |  |
 | `content_url` | string (uri-reference) | 是 | - |  |
-| `origin` | [JsonObject](api-models.md#jsonobject) | 是 | - | 快照产物包含 snapshot_id/run_id；新产物另有 snapshot_role=manifest/file，旧记录可缺省 |
+| `origin` | [JsonObject](api-models.md#jsonobject) | 是 | - | 快照产物包含 snapshot_id/run_id；新产物另有 snapshot_role=manifest/file，旧记录可缺省；外部文件产物含 operation_id/run_id/file_stage，人工核对材料另有 reconciled_from |
 
 允许额外字段
 
@@ -1458,7 +1458,7 @@ D38 的持久问题资源，不随 SSE 保留清理删除。
 | `action_digest` | [Digest](api-models.md#digest) | 是 | - |  |
 | `outcome` | `confirmed_succeeded / confirmed_not_executed / abort` | 是 | - |  |
 | `evidence_artifact_ids` | array<[Id](api-models.md#id)> | 是 | - |  minItems=1 |
-| `result` | [JsonValue](api-models.md#jsonvalue) | 条件必填 | - | confirmed_succeeded：Gist/Git 使用对应 JobResult；MCP 使用原生产物；接受变更匹配冻结 file_id/status/after_state；副本文件工具验证效果和前后快照，缺失侧须显式声明 snapshot_status=unavailable 并置空引用；受控进程可用 null 表示退出码/日志未知，详见[核对约束](../implementation/operations.md)；错误保持 unknown |
+| `result` | [JsonValue](api-models.md#jsonvalue) | 条件必填 | - | confirmed_succeeded：Gist/Git 使用对应 JobResult；MCP 使用原生产物；接受变更匹配冻结 file_id/status/after_state；副本文件工具验证效果和前后快照，缺失侧须显式声明 snapshot_status=unavailable 并置空引用；外部文件匹配冻结目标及内容，缺失证据显式声明 artifact_status=unavailable；受控进程可用 null 表示退出码/日志未知，提供的快照须验证全部内容和归属，详见[核对约束](../implementation/operations.md)；错误保持 unknown |
 | `note` | string | 是 | - |  minLength=1 |
 
 拒绝未声明字段

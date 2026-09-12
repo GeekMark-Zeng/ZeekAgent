@@ -57,3 +57,15 @@ Run 恢复仍检查实时权限和已保留检查点。最终工具结果、普�
 成功回执须匹配冻结操作、目标摘要及前后快照引用；目录删除还校验条目数量和完整子树。已有快照验证全部文件内容、工作区/操作归属及冻结状态，核对事务再次检查元数据和保护引用。错误保持 unknown，修正后可以继续原执行线，不覆盖之后的用户编辑。
 
 允许调用方显式声明 snapshot_status=unavailable，并把缺失侧全部三个引用置 null；这表示文件效果已经用户核对，而该历史文件边界没有可用的快照凭据。现有侧仍严格验证，服务不伪造或补写丢失快照。具体字段、错误返回和新消息分叉语义见[文件快照核对](file-snapshots.md#文件工具回执与缺失快照i26g4b)。
+
+## 工作区外文件与命令快照（I26g4c）
+
+external_file 的成功回执固定包含 operation_id、path、root_path、status="succeeded"、digest、before_file_artifact_id、after_file_artifact_id，另允许可选 artifact_status。身份、完整路径和根目录匹配冻结目标，不自动改写路径；原文件摘要匹配 expected_digest。创建前引用为 null，删除后摘要与引用为 null。创建/覆盖按原编码解码冻结内容，编辑在原文可用时重新执行既定替换并检查结果摘要。核对不读取当前外部文件，用户的后续编辑不会被当成历史证据。
+
+默认 artifact_status=complete，原本存在的每侧须提供产物。明确声明 unavailable 时，至少一侧原本存在的文件引用为 null；不存在的创建前/删除后侧不算证据缺失。其余侧仍验证内容和归属。编辑原文缺失时，无法完整核验替换计算，只能保存用户确认的结果摘要和明确缺口；不编造原文或把缺失证据当成完整证据。
+
+已有工具产物检查 operation_id、run_id 和 file_stage=before/after。人工上传文件经验证后，在同一事务内生成新的规范工具产物，origin.reconciled_from 指向原 ID；原材料、新产物和其他证据同时保留。响应中的 result 可能使用新的 ID，重复相同请求仅重放响应。Run 产物列表能找到前后证据及规范产物，即使操作仍 unknown 或 SSE 已过期。
+
+命令回执的 before_snapshot_id/after_snapshot_id 不仅匹配冻结 ID，还须有实际快照记录、操作保留归属、匹配工作副本的项目，以及可验证清单产物和全部文件字节。无法提供的快照字段可逐项省略；已经提供的坏引用不能静默丢弃。事务内复核元数据/所属关系，并保护快照和清单产物，复用 SnapshotContentStore，不新增快照系统。
+
+格式/内容/归属错误为 422，缺少记录或产物 404，字节损坏或遗失 503，提交前元数据/归属改变 409。错误保持 unknown、原版本及幂等键可修正；成功后仍须显式恢复，不重复派发文件或命令效果。继续使用 [LangGraph 节点重入](https://docs.langchain.com/oss/python/langgraph/graph-api#re-execution-and-idempotency)与 [StateSnapshot](https://reference.langchain.com/python/langgraph/types/StateSnapshot)，未改变中断调用顺序。

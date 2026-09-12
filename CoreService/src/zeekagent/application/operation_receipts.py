@@ -6,9 +6,14 @@ from pydantic import JsonValue
 from sqlalchemy import select
 
 from zeekagent.application.artifacts import ArtifactService
+from zeekagent.application.external_file_receipts import (
+    prepare_external_file_receipt,
+    publish_reconciled_file,
+)
 from zeekagent.application.file_receipts import (
     PreparedFileReceipt,
     prepare_file_receipt,
+    prepare_process_snapshots,
     recheck_file_snapshots,
 )
 from zeekagent.application.jobs import job_row
@@ -50,6 +55,12 @@ async def prepare_resolution_artifacts(
         return prepared
     schema = "MCP result artifact"
     try:
+        if operation.normalized_action.get("kind") == "external_file":
+            schema = "External file effect receipt"
+            prepared.files = await prepare_external_file_receipt(service, operation, request.result)
+            prepared.result = prepared.files.result
+            prepared.artifacts.update(prepared.files.artifacts)
+            return prepared
         if owns_file_snapshots(operation):
             schema = "File effect receipt"
             prepared.files = await prepare_file_receipt(service, operation, request.result)
@@ -77,6 +88,8 @@ async def prepare_resolution_artifacts(
         process = Process.model_validate(value)
         prepared.process = process
         prepared.result = result = process_receipt(request.result, process, operation)
+        prepared.files = await prepare_process_snapshots(service, operation, result)
+        prepared.artifacts.update(prepared.files.artifacts)
         for stream in ("stdout", "stderr"):
             output_id = result[f"{stream}_artifact_id"]
             if isinstance(output_id, str):
@@ -111,6 +124,20 @@ async def validate_resolution_receipt(
                 "The verified receipt artifact changed before reconciliation.",
                 409,
             )
+    if prepared.files is not None and operation.normalized_action.get("kind") == "external_file":
+        result = dict(prepared.files.result)
+        for stage in ("before", "after"):
+            file_identifier = result[f"{stage}_file_artifact_id"]
+            source = (
+                prepared.artifacts.get(file_identifier)
+                if isinstance(file_identifier, str)
+                else None
+            )
+            if source is not None and source.origin.get("kind") == "upload":
+                published = await publish_reconciled_file(transaction, operation, stage, source)
+                result[f"{stage}_file_artifact_id"] = published.id
+                prepared.artifacts[published.id] = published
+        prepared.result = result
     if prepared.process is not None:
         value = await transaction.connection.scalar(
             select(processes.c.snapshot_json).where(processes.c.id == prepared.process.id)

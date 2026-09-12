@@ -335,6 +335,27 @@ class ArtifactService:
                             artifacts.c.id.in_(references)
                             | snapshot_output
                             | (
+                                select(operations.c.id)
+                                .where(
+                                    operations.c.run_id == run_id,
+                                    operations.c.snapshot_json["normalized_action"][
+                                        "kind"
+                                    ].as_string()
+                                    == "external_file",
+                                    artifacts.c.snapshot_json["origin"]["kind"].as_string()
+                                    == "tool",
+                                    artifacts.c.snapshot_json["origin"]["operation_id"].as_string()
+                                    == operations.c.id,
+                                    artifacts.c.snapshot_json["origin"]["run_id"].as_string()
+                                    == run_id,
+                                    artifacts.c.snapshot_json["origin"]["file_stage"]
+                                    .as_string()
+                                    .in_(["before", "after"]),
+                                )
+                                .correlate(artifacts)
+                                .exists()
+                            )
+                            | (
                                 (
                                     artifacts.c.snapshot_json["origin"]["kind"].as_string()
                                     == "context"

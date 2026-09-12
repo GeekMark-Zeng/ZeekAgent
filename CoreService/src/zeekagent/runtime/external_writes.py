@@ -18,6 +18,7 @@ from zeekagent.application.working_copies import owned_thread
 from zeekagent.domain.approvals import GrantScope
 from zeekagent.domain.encoded_files import EncodedWriteFileInput
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.external_file_receipts import external_file_receipt
 from zeekagent.domain.file_tools import DeleteFileInput, EditFileInput
 from zeekagent.domain.models import Limits
 from zeekagent.domain.operations import ExecutionContext, Operation
@@ -230,14 +231,11 @@ class ExternalWrites(ExternalReads):
             invocation_id=parent.observer.invocation_id,
         )
         call.operation = operation
-        if (
-            operation.status == "succeeded"
-            and isinstance(operation.result, dict)
-            and operation.result.get("operation_id") == operation.id
-            and operation.result.get("path") == str(scope.path)
-            and operation.result.get("status") == "succeeded"
-        ):
-            return operation.result
+        if operation.status == "succeeded":
+            try:
+                return external_file_receipt(operation.result, operation)
+            except (ValueError, TypeError):
+                pass
         if operation.status != "not_started":
             raise ServiceError(
                 ErrorCode.OPERATION_RESULT_UNKNOWN,

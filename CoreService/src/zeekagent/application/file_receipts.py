@@ -14,10 +14,11 @@ from zeekagent.domain.file_receipts import SIDES, file_changes, file_receipt
 from zeekagent.domain.file_snapshots import FileManifest, SnapshotBlob
 from zeekagent.domain.operations import Operation
 from zeekagent.domain.serialization import canonical_json, content_digest
+from zeekagent.persistence.artifact_tables import artifacts
 from zeekagent.persistence.file_snapshots import SnapshotContentStore
 from zeekagent.persistence.operation_tables import retention_pins
 from zeekagent.persistence.transactions import Transaction
-from zeekagent.persistence.working_copy_tables import file_snapshots
+from zeekagent.persistence.working_copy_tables import file_snapshots, working_copies
 
 
 @dataclass
@@ -57,46 +58,21 @@ async def prepare_file_receipt(
     service: ArtifactService, operation: Operation, result: JsonValue
 ) -> PreparedFileReceipt:
     prepared = PreparedFileReceipt(file_receipt(result, operation))
-    store = SnapshotContentStore(service.blobs)
     for side in SIDES:
         identifier = prepared.result[f"{side}_snapshot_id"]
         if not isinstance(identifier, str):
             continue
-        async with service.database.engine.connect() as connection:
-            row = (
-                (
-                    await connection.execute(
-                        select(file_snapshots).where(file_snapshots.c.id == identifier)
-                    )
-                )
-                .mappings()
-                .one_or_none()
-            )
-            owned = await connection.scalar(
-                select(retention_pins.c.owner_id).where(
-                    retention_pins.c.target_kind == "snapshot",
-                    retention_pins.c.target_id == identifier,
-                    retention_pins.c.owner_kind == "operation",
-                    retention_pins.c.owner_id == operation.id,
-                )
-            )
-        if row is None:
-            raise ServiceError(
-                ErrorCode.RESOURCE_NOT_FOUND, "The recorded file snapshot is missing.", 404
-            )
-        if row["workspace_id"] != operation.target["workspace_id"] or owned != operation.id:
-            raise ValueError("The file snapshot belongs to another operation or workspace.")
-        prepared.snapshots[identifier] = dict(row)
-        reference = SnapshotBlob.model_validate(row["snapshot_json"]["manifest"])
         artifact_id = prepared.result[f"{side}_manifest_artifact_id"]
         assert isinstance(artifact_id, str)
-        artifact, _ = await service.content(artifact_id)
-        validate_snapshot_artifact(artifact, operation, identifier)
-        if (artifact.digest, artifact.byte_length) != (reference.digest, reference.byte_length):
-            raise ValueError("The manifest artifact does not match the saved snapshot.")
-        manifest = await asyncio.to_thread(store.verify, reference)
+        manifest = await prepare_owned_snapshot(
+            service,
+            operation,
+            prepared,
+            identifier,
+            str(operation.target["workspace_id"]),
+            artifact_id,
+        )
         validate_snapshot_state(operation, side, manifest)
-        prepared.artifacts[artifact_id] = artifact
         file_id = prepared.result[f"{side}_file_artifact_id"]
         if isinstance(file_id, str):
             artifact, _ = await service.content(file_id)
@@ -106,6 +82,88 @@ async def prepare_file_receipt(
                 raise ValueError("The file artifact does not match the snapshot entry.")
             prepared.artifacts[file_id] = artifact
     return prepared
+
+
+async def prepare_process_snapshots(
+    service: ArtifactService, operation: Operation, result: dict[str, JsonValue]
+) -> PreparedFileReceipt:
+    prepared = PreparedFileReceipt(result)
+    identifiers = [
+        result[f"{side}_snapshot_id"] for side in SIDES if f"{side}_snapshot_id" in result
+    ]
+    if not identifiers:
+        return prepared
+    async with service.database.engine.connect() as connection:
+        workspace_id = await connection.scalar(
+            select(working_copies.c.workspace_id).where(
+                working_copies.c.id == operation.execution_context.working_copy_id
+            )
+        )
+    if workspace_id is None or operation.run_id is None:
+        raise ValueError("Process snapshot references require a managed working copy and run.")
+    for identifier in identifiers:
+        assert isinstance(identifier, str)
+        await prepare_owned_snapshot(service, operation, prepared, identifier, workspace_id)
+    return prepared
+
+
+async def prepare_owned_snapshot(
+    service: ArtifactService,
+    operation: Operation,
+    prepared: PreparedFileReceipt,
+    identifier: str,
+    workspace_id: str,
+    artifact_id: str | None = None,
+) -> FileManifest:
+    async with service.database.engine.connect() as connection:
+        row = (
+            (
+                await connection.execute(
+                    select(file_snapshots).where(file_snapshots.c.id == identifier)
+                )
+            )
+            .mappings()
+            .one_or_none()
+        )
+        owned = await connection.scalar(
+            select(retention_pins.c.owner_id).where(
+                retention_pins.c.target_kind == "snapshot",
+                retention_pins.c.target_id == identifier,
+                retention_pins.c.owner_kind == "operation",
+                retention_pins.c.owner_id == operation.id,
+            )
+        )
+        if row is None:
+            raise ServiceError(
+                ErrorCode.RESOURCE_NOT_FOUND, "The recorded file snapshot is missing.", 404
+            )
+        if row["workspace_id"] != workspace_id or owned != operation.id:
+            raise ValueError("The file snapshot belongs to another operation or workspace.")
+        prepared.snapshots[identifier] = dict(row)
+        reference = SnapshotBlob.model_validate(row["snapshot_json"]["manifest"])
+        if artifact_id is None:
+            artifact_id = await connection.scalar(
+                select(artifacts.c.id)
+                .where(
+                    artifacts.c.snapshot_json["origin"]["kind"].as_string() == "snapshot",
+                    artifacts.c.snapshot_json["origin"]["snapshot_id"].as_string() == identifier,
+                    artifacts.c.snapshot_json["origin"]["run_id"].as_string() == operation.run_id,
+                    artifacts.c.snapshot_json["digest"].as_string() == reference.digest,
+                )
+                .order_by(artifacts.c.id)
+                .limit(1)
+            )
+    if artifact_id is None:
+        raise ServiceError(
+            ErrorCode.RESOURCE_NOT_FOUND, "The snapshot manifest artifact is missing.", 404
+        )
+    artifact, _ = await service.content(artifact_id)
+    validate_snapshot_artifact(artifact, operation, identifier)
+    if (artifact.digest, artifact.byte_length) != (reference.digest, reference.byte_length):
+        raise ValueError("The manifest artifact does not match the saved snapshot.")
+    manifest = await asyncio.to_thread(SnapshotContentStore(service.blobs).verify, reference)
+    prepared.artifacts[artifact_id] = artifact
+    return manifest
 
 
 async def recheck_file_snapshots(

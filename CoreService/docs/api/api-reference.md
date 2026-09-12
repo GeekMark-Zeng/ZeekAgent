@@ -2,7 +2,7 @@
 
 [返回文档总索引](../README.md)
 
-> 接口规范版本：1.0.0-rc.46；日期：2026-09-11。状态：V1 设计与实施契约；验收范围见实施记录，运行时另行导出 OpenAPI。
+> 接口规范版本：1.0.0-rc.47；日期：2026-09-11。状态：V1 设计与实施契约；验收范围见实施记录，运行时另行导出 OpenAPI。
 > 本文依据已确认的 D01–D74 和运行/存储契约展开；不代表业务实现或端到端验收已完成。
 
 本规范定义 **149 个操作、111 个路径、299 个数据模型**。OpenAPI 采用 3.1.0，以便使用 JSON Schema 2020-12 的联合类型和条件约束，并兼顾工具兼容性。
@@ -1521,6 +1521,8 @@ continue 保留非终态运行的 ID，并开始新尝试。replay 在原执行�
 
 列出运行产物，也包括本 Run 操作前后已记录快照的清单及目标文件产物；Operation 仍为 unknown 时同样可查询，以便取得核对所需 ID。不会逐个列出快照中的其他文件。新建快照产物的 origin.snapshot_role 标识 manifest 或 file，origin.snapshot_id 对应快照 ID；旧产物可能没有 role，可结合文件名和内容核对。列表沿用冻结分页，不因为查询而执行、补捕获或恢复文件。
 
+同样返回本 Run 工作区外文件操作的前后产物，包括 unknown 操作已保存的证据及人工上传核对材料后生成的规范产物。origin.operation_id、run_id 和 file_stage 共同标识归属，人工材料来源另见 reconciled_from。
+
 **参数**
 
 | 字段 | 位置 | 必填 | 类型 | 说明 |
@@ -1716,9 +1718,13 @@ MCP 工具的 result 必须包含 artifact_id，引用可读取的原生 ToolMes
 
 快照/产物不存在返回 404，字节缺失或损坏 503，身份/文件状态/回执格式不符 422，核对期间元数据或所属关系变化 409；失败保持 unknown。已验证快照及回执产物与证据在同一事务中建立保留引用。具体字段及缺失快照示例见[文件快照核对](../implementation/file-snapshots.md#文件工具回执与缺失快照i26g4b)。
 
-受控进程确认成功时，result 可省略或为 null，服务会保存包含正确 process_id、exit_code=null、termination_reason="unknown"、两个日志引用为 null 的明确未知结果，不猜退出码或日志。提供对象时须包含 process_id、exit_code、termination_reason、stdout_artifact_id、stderr_artifact_id；退出码为整数或 null，日志引用为非空 ID 或 null。类型、进程/流归属、完整性不符为 422，产物不存在 404，字节缺失/损坏 503，进程仍运行或核对期间发生变化 409。可选 before_snapshot_id/after_snapshot_id 必须与命令冻结值一致，核对不重建缺失快照。
+受控进程确认成功时，result 可省略或为 null，服务会保存包含正确 process_id、exit_code=null、termination_reason="unknown"、两个日志引用为 null 的明确未知结果，不猜退出码或日志。提供对象时须包含 process_id、exit_code、termination_reason、stdout_artifact_id、stderr_artifact_id；退出码为整数或 null，日志引用为非空 ID 或 null。类型、进程/流归属、完整性不符为 422，产物不存在 404，字节缺失/损坏 503，进程仍运行或核对期间发生变化 409。可选 before_snapshot_id/after_snapshot_id 必须与命令冻结值一致，核对不重建缺失快照。提供的 ID 还须对应实际保留的快照、操作和工作副本项目，具有可验证清单产物及全部文件字节；事务内复核记录/所属关系并保留依赖。无法提供的快照字段可逐项省略，坏引用不能静默降级。
 
 人工上传的日志在同一核对事务中生成新的完整进程输出产物，origin.reconciled_from 指向原上传产物，二者均保留；可从 Run 产物集合读回，也可按导出选项打包。客户端应使用响应中 Operation.result 的规范化结果和产物 ID。重试同一请求不会生成第二份产物或再次执行命令，详情见[进程核对](../implementation/processes.md#成功核对与原生续跑i26g4a)。
+
+工作区外文件（kind=external_file）须提供 operation_id、path、root_path、status="succeeded"、digest 和 before_file_artifact_id/after_file_artifact_id，可选 artifact_status。身份、完整路径及根目录匹配冻结目标；原文匹配 expected_digest，创建/覆盖匹配冻结编码内容，原文可用时重新核算编辑。创建前引用、删除后引用和摘要必须为 null。默认要求原本存在的两侧提供可验证产物；显式 artifact_status="unavailable" 时，至少一侧原本存在的文件引用为 null，其余侧仍核验。编辑原文遗失时无法完整验证替换计算，保留人工确认的摘要及缺口。
+
+已知产物匹配 Operation/Run/file_stage；人工上传文件经验证后生成带 reconciled_from 的规范工具产物，客户端使用响应中的 ID。核对不读取或修改当前外部文件，后续续跑不会覆盖用户后来的编辑。错误和事务保留规则与前述文件核对一致，详见[外部文件核对](../implementation/operations.md#工作区外文件与命令快照i26g4c)。
 
 接收未知结果的核对证据，不重新执行动作，也不修改已确认的结果。confirmed_not_executed 仅使操作具备显式恢复条件，恢复时仍检查当前权限；abort 终止该动作的恢复流程。 If-Match 必须匹配本操作目标资源的版本，正文 expected_version 须与之一致；审批的 request_version 独立检查，不受此一致性要求约束。版本针对本操作指定的资源，不自动使用父会话版本。 必须提供 Idempotency-Key。同一幂等键对应不同语义输入时返回 409。
 

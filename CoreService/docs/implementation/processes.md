@@ -60,3 +60,5 @@ pywin32 是 Windows 条件依赖，安装 wheel 时由包管理器按平台下�
 本阶段包含真实 Windows 进程测试、服务崩溃/取消后的子进程清理，以及模拟模型协议驱动的审批→Shell→模型执行。Windows/Linux/macOS 三种 mypy 目标检查均通过；Linux/macOS 分支尚待对应宿主运行验收。Linux 容器执行器、容器依赖诊断、完整崩溃后执行线恢复及 Git 写操作入口继续实施，I11/I25/I27 不因此整体完成。
 
 依据：[Windows Job Object](https://learn.microsoft.com/windows/win32/procthread/job-objects)、[子进程管道重定向](https://learn.microsoft.com/windows/win32/procthread/creating-a-child-process-with-redirected-input-and-output)、[LangGraph 原生中断](https://docs.langchain.com/oss/python/langgraph/interrupts)。Windows API 已通过 Microsoft Learn MCP 核对，LangGraph 的节点重入和中断语义已通过 docs-langchain/reference-langchain 核对；操作身份复用独立业务台账。
+
+I26g4c 补充：命令回执所带快照须验证实际记录、所属工作区和操作、清单产物及全部文件内容；提交前复核并保留依赖。无法提供的前后快照字段可分别省略，不自动丢弃坏引用或生成历史快照，详见[命令快照核对](operations.md#工作区外文件与命令快照i26g4c)。

@@ -149,6 +149,13 @@
       only when all references for the missing side are null. Other supplied sides must still pass verification.
       Missing snapshots or artifacts return 404, corrupt content returns 503, invalid ownership/state returns 422,
       and changed snapshot metadata or ownership returns 409. No historical snapshot is synthesized.
+      Process snapshot IDs require actual operation/workspace ownership, a verified manifest artifact and all file bytes.
+      Missing IDs may be omitted independently; supplied invalid references never silently degrade.
+      External-file receipts bind operation_id/path/root_path/status/digest and both file artifact fields to the
+      frozen target, content or edit and operation/run/file_stage provenance. Explicit artifact_status=unavailable
+      declares missing evidence; remaining sides stay verified. Missing original edit bytes prevent full transformation
+      verification. Uploaded file evidence receives canonical tool artifact IDs and reconciled_from provenance.
+      Reconciliation never reads or modifies the current external target; metadata is rechecked and dependencies pinned.
       confirmed_not_executed only makes explicit recovery eligible; resume still checks current permissions. abort
       terminates recovery of this action. If-Match must match the resource version; expected_version in the body
       must agree unless this is an approval request_version check, which is independent. The version target is the

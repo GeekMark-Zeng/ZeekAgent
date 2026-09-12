@@ -8,6 +8,8 @@
       before/after operation snapshots. Snapshot outputs remain discoverable when the operation result is unknown.
       Unrelated files in a snapshot are not individually listed. Newly published snapshot artifacts identify
       their role as manifest or file in origin.snapshot_role; older artifacts may omit that field.
+      Also lists external-file before/after tool artifacts associated with this run and operation, including unknown
+      operations and canonical artifacts published from manually uploaded reconciliation evidence.
     responses:
       '200':
         description: Successful response.

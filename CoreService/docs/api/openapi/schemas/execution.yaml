@@ -111,7 +111,9 @@ OperationResolution:
         ChangeFile, including JSON value types. Managed processes accept null as an explicit unknown observation;
         otherwise process_id, exit_code, termination_reason, stdout_artifact_id and stderr_artifact_id are required.
         Exit codes are integers or null, and output references are artifact identifiers or null. Optional snapshot
-        identifiers must match the frozen command. Supplied outputs must be readable and verified. Known process
+        identifiers must match the frozen command and identify retained snapshots owned by this operation and
+        working-copy workspace, with a verified manifest artifact and every file's bytes. Missing references may
+        be omitted independently; supplied references never silently degrade. Supplied outputs must be readable and verified. Known process
         outputs must be complete and match the process and stream. Uploaded logs are published as immutable process
         outputs with reconciled_from provenance. The response contains the canonical result and may differ from input.
         Copy file tools require a matching operation_id, path, status=succeeded, digest and all six before/after
@@ -121,6 +123,15 @@ OperationResolution:
         snapshot_status=unavailable requires at least one side with all three references null; other sides remain
         verified. Reconciliation never recaptures, invents or restores missing snapshots. It preserves the gap and
         does not repeat the file effect. Verified snapshot dependencies receive retention pins.
+        External-file receipts require exactly operation_id, path, root_path, status=succeeded, digest and both
+        before_file_artifact_id/after_file_artifact_id fields, plus optional artifact_status. Identity and roots
+        match the frozen target. Original bytes match expected_digest; writes match frozen UTF-8/Base64 content,
+        and edits are recomputed when original bytes are available. Deletion has a null digest and after reference;
+        creation has a null before reference. Artifact status defaults to complete. Explicit artifact_status=unavailable
+        requires a null reference for an otherwise existing file side; supplied sides remain verified. Missing
+        original edit bytes prevent full transformation verification; the resulting digest remains a human attestation.
+        Known tool artifacts match operation, run and before/after file_stage. Uploaded evidence receives canonical
+        tool artifact IDs with reconciled_from provenance. Reconciliation does not read or modify the current external file.
     note:
       type: string
       minLength: 1
