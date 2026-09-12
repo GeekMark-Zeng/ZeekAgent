@@ -12,6 +12,9 @@ import { ActivityPage } from "./features/activity/ActivityPage";
 import { ActionDialog } from "./features/shared/ActionDialog";
 import { ConnectionDialog } from "./features/shared/ConnectionDialog";
 import { OperationMenu } from "./features/shared/OperationMenu";
+import { OpenWorkspaceButton } from "./features/workspaces/OpenWorkspaceButton";
+import { useWorkspaceChoices } from "./features/workspaces/use-workspace-choices";
+import { LoadMore } from "./features/shared/LoadMore";
 import { WindowControls } from "./WindowControls";
 import { desktopAvailable } from "./bridge/channel-client";
 const WorkflowPage = lazy(() =>
@@ -52,7 +55,7 @@ export default function App() {
   const [explorer, setExplorer] = useState(true);
   const [filter, setFilter] = useState("");
   const [archived, setArchived] = useState(false);
-  const workspaces = useQuery("listWorkspaces");
+  const workspaces = useWorkspaceChoices(workspaceId);
   const session = useCurrentSession();
   const providerWorkspace = workspaceId || text(session.row.workspace_id);
   const providers = useQuery(
@@ -174,21 +177,34 @@ export default function App() {
           <div className="wordmark" data-tauri-drag-region>
             ZeekAgent<span data-tauri-drag-region>CORE</span>
           </div>
-          <label className="workspace-label">
-            Workspace
+          <div className="workspace-label">
+            <div className="workspace-heading">
+              <label htmlFor="workspace-filter">Workspace</label>
+              <OpenWorkspaceButton compact />
+            </div>
             <select
+              id="workspace-filter"
               aria-label="Workspace filter"
               value={workspaceId}
-              onChange={(e) => selectWorkspace(e.target.value)}
+              onChange={(e) => {
+                selectWorkspace(e.target.value);
+                selectSession("");
+              }}
             >
               <option value="">All workspaces</option>
               {workspaces.rows.map((row) => (
-                <option key={text(row.id)} value={text(row.id)}>
+                <option data-no-i18n key={text(row.id)} value={text(row.id)}>
                   {nameOf(row)}
                 </option>
               ))}
             </select>
-          </label>
+            {workspaceId && (
+              <p className="workspace-path" data-no-i18n>
+                {text(workspaces.selected?.root_path)}
+              </p>
+            )}
+            <LoadMore operation="listWorkspaces" data={workspaces.data} />
+          </div>
           <Button
             primary
             icon="plus"

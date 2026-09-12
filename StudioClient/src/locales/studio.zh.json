@@ -291,5 +291,16 @@
   "Maximize window": "\u6700\u5927\u5316\u7a97\u53e3",
   "Restore window": "\u8fd8\u539f\u7a97\u53e3",
   "Close window": "\u5173\u95ed\u7a97\u53e3",
-  "Closing Studio stops its built-in service.": "\u9000\u51fa Studio \u4f1a\u505c\u6b62\u5185\u7f6e\u670d\u52a1\u3002"
+  "Closing Studio stops its built-in service.": "\u9000\u51fa Studio \u4f1a\u505c\u6b62\u5185\u7f6e\u670d\u52a1\u3002",
+  "Agent and model": "Agent \u4e0e\u6a21\u578b",
+  "Choose a project folder, or start a conversation without a workspace.": "\u9009\u62e9\u9879\u76ee\u6587\u4ef6\u5939\uff0c\u6216\u5728\u4e0d\u5173\u8054\u5de5\u4f5c\u533a\u7684\u60c5\u51b5\u4e0b\u5f00\u59cb\u4f1a\u8bdd\u3002",
+  "Isolated": "\u9694\u79bb\u73af\u5883",
+  "Leave blank to use the default model.": "\u7559\u7a7a\u65f6\u4f7f\u7528\u9ed8\u8ba4\u6a21\u578b\u3002",
+  "Leave blank to use the workspace default agent.": "\u7559\u7a7a\u65f6\u4f7f\u7528\u5de5\u4f5c\u533a\u9ed8\u8ba4 Agent\u3002",
+  "Trusted local": "\u53d7\u4fe1\u4efb\u7684\u672c\u5730\u73af\u5883",
+  "Use workspace default": "\u4f7f\u7528\u5de5\u4f5c\u533a\u9ed8\u8ba4\u8bbe\u7f6e",
+  "Open folder": "\u6253\u5f00\u6587\u4ef6\u5939",
+  "Opening folder\u2026": "\u6b63\u5728\u6253\u5f00\u6587\u4ef6\u5939\u2026",
+  "Workspace opened.": "\u5df2\u6253\u5f00\u5de5\u4f5c\u533a\u3002",
+  "CoreService did not return a workspace identifier.": "CoreService \u672a\u8fd4\u56de\u5de5\u4f5c\u533a\u6807\u8bc6\u3002"
 }

@@ -1,0 +1,96 @@
+.modal > header,
+.modal > footer {
+  flex-shrink: 0;
+}
+.modal > footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 16px 24px;
+  border-top: 1px solid var(--line);
+}
+.modal-body > .form-grid:empty {
+  display: none;
+}
+.modal-body > .form-grid:first-child {
+  margin-top: 0;
+}
+.modal.session-dialog {
+  width: 620px;
+}
+.session-intro {
+  margin: 0 0 24px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.session-workspace-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+.session-workspace-row .field {
+  flex: 1;
+  margin-bottom: 0;
+}
+.session-workspace-row > .button {
+  flex-shrink: 0;
+}
+.session-workspace-row + .field {
+  margin-top: 20px;
+}
+.session-fields > .field {
+  margin-top: 20px;
+}
+.workspace-path {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  margin: 6px 0 0;
+}
+.workspace-label .workspace-path {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.workspace-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.session-advanced {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.session-advanced .field {
+  margin-bottom: 0;
+}
+.welcome-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 24px;
+}
+@media (max-width: 600px) {
+  .modal-backdrop {
+    padding: 12px;
+  }
+  .modal > header,
+  .modal-body {
+    padding: 18px;
+  }
+  .modal > footer {
+    padding: 14px 18px;
+  }
+  .session-workspace-row {
+    flex-wrap: wrap;
+  }
+  .session-workspace-row .field {
+    flex-basis: 100%;
+  }
+}

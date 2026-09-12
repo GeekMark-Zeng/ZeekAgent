@@ -2,6 +2,18 @@
 
 验收日期：2026-09-12。CoreService 源代码未在本任务中修改。
 
+## S11：工作区入口与弹窗
+
+- 定向运行 7 个测试文件，共 24 项通过：目录取消／新建／复用／大小写／并发冲突／连接过期／真实错误，入口选择和旧会话退出，新建会话全部字段，以及既有焦点、Schema、对话与 UI 契约。默认 Agent／模型省略的精确正文断言另在会话文件中定向通过。
+- TypeScript、544 项静态中文文案检查和 Windows Tauri／NSIS 构建通过。只涉及入口、会话表单与样式，未重复完整前端、Rust 或 CoreService 套件。
+- 真实 1440×960 WebView 中弹窗宽 620px、正文内边距 24px、底部内边距 16px／24px；800×600 文档宽仍为 800px，正文滚动且底部按钮可见。深浅主题、中文、高级字段截图见 [视觉验收](design/design-qa.md)。
+- 原生目录选择窗口成功弹出；自动化不能稳定获得焦点，系统选择确认未计为通过。注册／复用逻辑由单元测试覆盖；另通过真实 Rust Channel 注册隔离测试目录，再从工作区选择器／会话表单创建会话，读取真实服务确认工作区绑定、默认 Agent 和执行模式。该检查不替代原生选择确认。
+- 隔离测试窗口正常退出码为 0，Sidecar 随之停止。临时脚本、服务数据和 WebView profile 已清理。
+
+```powershell
+npm test -- tests/open-workspace.test.ts tests/workspace-entry.test.tsx tests/session-creation.test.tsx tests/modal-focus.test.tsx tests/schema-fields.test.tsx tests/conversation-actions.test.tsx tests/ui-contracts.test.ts
+```
+
 ## S10：一体化标题栏
 
 - 6 项窗口控件测试通过：原生最小化、最大化／还原状态同步、正常关闭、错误反馈、中文提示与监听清理、普通浏览器不暴露窗口命令。

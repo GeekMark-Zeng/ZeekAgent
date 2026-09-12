@@ -40,3 +40,12 @@ S08 的原生窗口自动操作因 Computer Use 应用访问授权超时未完�
 - [浅色顶部截图](window-integrated-light.png)
 
 截图来自真实 Tauri WebView，截取顶部 1440×140px。通过独立调试窗口验证原生最大化／还原、双击标题、最小化、弹窗下控件层级和正常关闭。另以 800px WebView 视口验证标题区域没有横向溢出，鼠标悬停提示距按钮 6px；这不扩展为全部页面的 800×600 实机验收。
+
+## S11：工作区与新建会话
+
+- 新建会话弹窗宽 620px，正文四边留白 24px，底部上下 16px／左右 24px；工作区名称、目录路径、标题、执行模式按顺序排列，Agent 与模型收在可展开区域。
+- 首页提供带文字的「打开文件夹」主入口，侧栏提供带延迟提示的文件夹图标；实际界面同时显示所选工作区名称和目录。
+- 800×600 下文档无横向溢出；弹窗正文可滚动，底部按钮保留在可见区域。中文及长目录路径保持在内容边界内。
+- 截图来自真实 Tauri WebView 和隔离测试服务。目录通过 Rust Channel 注册，会话经实际表单创建；系统目录选择器的自动确认限制见 [测试说明](../testing.md)。
+
+[深色首页](workspace-home-dark.png) · [浅色首页](workspace-home-light.png) · [深色弹窗](session-create-dark.png) · [浅色弹窗](session-create-light.png) · [高级字段](session-create-advanced.png) · [中文弹窗](session-create-zh.png) · [800×600 弹窗](session-create-compact.png)

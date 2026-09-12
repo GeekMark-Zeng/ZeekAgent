@@ -187,6 +187,7 @@
   overflow: auto;
 }
 .modal-body {
+  padding: 24px;
   overflow: auto;
   min-height: 0;
 }

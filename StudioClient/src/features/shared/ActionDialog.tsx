@@ -9,6 +9,7 @@ import {
 } from "../../contracts/schema-tools";
 import { record, text } from "../../state/records";
 import { Button, Field, IconButton } from "../../ui";
+import { SessionFields } from "./SessionFields";
 import { SchemaFields } from "./SchemaFields";
 import { DataView } from "./DataView";
 import { OperationResult } from "./OperationResult";
@@ -31,25 +32,40 @@ export function ActionDialog() {
   ) : null;
 }
 function ActionForm() {
-  const { dialog: active, closeDialog, api, notice } = useClient();
+  const {
+    dialog: active,
+    closeDialog,
+    api,
+    notice,
+    workspaceId,
+    selectWorkspace,
+    selectSession,
+  } = useClient();
   const dialog = active!;
   const spec = getOperation(dialog.operation);
-  const [body, setBody] = useState<unknown>(
-    () =>
-      dialog.initial ??
-      dialog.options?.body ??
-      (spec.body ? defaultValue(spec.body) : undefined),
+  const [body, setBody] = useState<unknown>(() =>
+    spec.id === "createSession"
+      ? {
+          workspace_id: workspaceId || null,
+          execution_mode: "trusted_local",
+          ...record(dialog.initial ?? dialog.options?.body),
+        }
+      : (dialog.initial ??
+        dialog.options?.body ??
+        (spec.body ? defaultValue(spec.body) : undefined)),
   );
   const [path, setPath] = useState(dialog.options?.path || {});
   const [query, setQuery] = useState(dialog.options?.query || {});
   const [headers, setHeaders] = useState(dialog.options?.headers || {});
   const [busy, setBusy] = useState(false);
+  const [choosingFolder, setChoosingFolder] = useState(false);
+  const blocked = busy || choosingFolder;
   const [result, setResult] = useState<unknown>();
   const [error, setError] = useState<Error | null>(null);
   const [issues, setIssues] = useState<string[]>([]);
   const panel = useRef<HTMLElement>(null);
   useModalFocus(panel, () => {
-    if (!busy) closeDialog();
+    if (!blocked) closeDialog();
   });
   const signature = JSON.stringify({ body, path, query, headers });
   const protectedFields = dialog.lockedFields || [];
@@ -124,6 +140,11 @@ function ActionForm() {
             });
       setResult(response.data);
       dialog.onSuccess?.(record(response.data));
+      if (spec.id === "createSession") {
+        selectWorkspace(text(record(submitted).workspace_id));
+        selectSession(text(record(response.data).id));
+        closeDialog();
+      }
       notice(spec.method === "GET" ? "Loaded." : "Operation accepted.");
     } catch (error) {
       setError(error instanceof Error ? error : new Error(String(error)));
@@ -136,12 +157,12 @@ function ActionForm() {
       <div
         className="modal-backdrop"
         onMouseDown={(e) => {
-          if (e.target === e.currentTarget && !busy) closeDialog();
+          if (e.target === e.currentTarget && !blocked) closeDialog();
         }}
       >
         <section
           ref={panel}
-          className="modal large"
+          className={`modal ${spec.id === "createSession" ? "session-dialog" : "large"}`}
           role="dialog"
           aria-modal="true"
           aria-label={dialog.title || humanize(spec.id)}
@@ -153,7 +174,7 @@ function ActionForm() {
             <IconButton
               icon="close"
               label="Close dialog"
-              disabled={busy}
+              disabled={blocked}
               onClick={closeDialog}
             />
           </header>
@@ -258,7 +279,14 @@ function ActionForm() {
                     />
                   </Field>
                 )}
-                {spec.body &&
+                {spec.id === "createSession" && !protectedFields.length ? (
+                  <SessionFields
+                    value={record(body)}
+                    onChange={setBody}
+                    onBusyChange={setChoosingFolder}
+                  />
+                ) : (
+                  spec.body &&
                   (!protectedFields.length ||
                     Object.keys(visibleProperties).length > 0) && (
                     <SchemaFields
@@ -284,7 +312,8 @@ function ActionForm() {
                       }
                       sensitive={spec.id === "createCredential"}
                     />
-                  )}
+                  )
+                )}
                 {[
                   "planSkillImport",
                   "planPluginImport",
@@ -375,10 +404,18 @@ function ActionForm() {
             </details>
           </div>
           <footer>
-            <Button onClick={closeDialog}>Close</Button>
+            <Button disabled={blocked} onClick={closeDialog}>
+              Close
+            </Button>
             {result === undefined ? (
-              <Button primary disabled={busy} onClick={() => void execute()}>
-                {busy ? "Working…" : spec.method === "GET" ? "Load" : "Confirm"}
+              <Button primary disabled={blocked} onClick={() => void execute()}>
+                {busy
+                  ? "Working…"
+                  : spec.method === "GET"
+                    ? "Load"
+                    : spec.id === "createSession"
+                      ? "Create session"
+                      : "Confirm"}
               </Button>
             ) : (
               <Button onClick={() => setResult(undefined)}>Back</Button>

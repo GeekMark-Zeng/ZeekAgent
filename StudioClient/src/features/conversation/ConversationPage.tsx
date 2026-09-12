@@ -6,6 +6,7 @@ import { records, text, number, type RecordValue } from "../../state/records";
 import { Button, Glyph, IconButton, Tabs, Badge } from "../../ui";
 import { OperationMenu } from "../shared/OperationMenu";
 import { Localized } from "../../i18n";
+import { OpenWorkspaceButton } from "../workspaces/OpenWorkspaceButton";
 import { Composer } from "./Composer";
 import { MessageView } from "./MessageView";
 import { ApprovalCard, QuestionCard } from "./PendingDecisions";
@@ -196,12 +197,18 @@ function SessionConversation({ session }: { session: RecordValue }) {
                     </Button>
                   )}
                   {connected && !selectedSessionId && (
-                    <Button
-                      primary
-                      onClick={() => openAction({ operation: "createSession" })}
-                    >
-                      New session
-                    </Button>
+                    <div className="welcome-actions">
+                      <OpenWorkspaceButton primary />
+                      <Button
+                        icon="plus"
+                        iconOnly={false}
+                        onClick={() =>
+                          openAction({ operation: "createSession" })
+                        }
+                      >
+                        New session
+                      </Button>
+                    </div>
                   )}
                 </div>
               ) : (
