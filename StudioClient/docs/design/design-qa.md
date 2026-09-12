@@ -57,3 +57,11 @@ S08 的原生窗口自动操作因 Computer Use 应用访问授权超时未完�
 [深色](provider-api-key-dark.png) · [浅色](provider-api-key-light.png) · [中文](provider-api-key-zh.png) · [800×600](provider-api-key-compact.png)
 
 截图来自真实 Tauri 程序，填入密钥前保存，避免包含秘密。真实凭据写入、Provider 绑定、密文核验及测试钥匙环清理见 [测试说明](../testing.md)。
+
+## S13：输入区 Workspace 标记
+
+通过 inline-flex 将盾牌与文字垂直居中，字号设为 12px，标记与相邻附件按钮同为 29px 高。实测中心线偏差为 0；控件间距 8px，图标与文字间距 6px。保留原有主题、标签含义及按钮行为。
+
+[深色](composer-workspace-dark.png) · [浅色](composer-workspace-light.png) · [800×600 中文](composer-workspace-compact.png)
+
+窄视口截图关闭了已有的上下文检查器，以显示完整输入区；这不代表本次修改了检查器布局。

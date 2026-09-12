@@ -142,3 +142,12 @@ CoreService README 中旧统计与当前实现不一致；客户端统计以机�
 - 真实桌面界面使用无效测试密钥，经过 Rust／CoreService 得到 system_keyring／available 凭据，Provider 自动绑定引用。Provider 回执、日志和前端 localStorage 未包含明文；检查隔离数据库密文并用该测试主密钥解密比对通过。没有向外部 Provider 发送请求。
 - 700px 窗口保持 24px 内边距，密码框在 1440×960 首屏可见；800×600 无横向溢出、底部按钮可见。深浅主题与中文截图已保存。正常关闭后 Sidecar 停止；隔离钥匙环项、测试数据和临时脚本已清理。
 - 本部分提交主题：`fix(studio): accept API keys when creating providers`。
+
+## S13：Workspace 对齐与模型参数边界（2026-09-13）
+
+- 输入区 workspace-chip 原先没有样式定义，SVG 按行内基线排列且文字继承较大字号。补充 inline-flex 垂直居中、29px 最小高度、12px 字号、6px 图文间距和水平留白；工具栏控件间距从 5px 改为 8px。没有改变点击行为或请求逻辑。
+- 只读核对 OpenAPI、ModelProfile、会话／Turn／Agent 模型、ModelFactory 和上下文预算逻辑。当前 reasoning 仅为公开推理能力布尔值，没有思考强度或预算映射；输入和输出上限必填，没有独立总上下文窗口字段。保留准确字段语义，没有增加无效参数或隐式换算。
+- 用 Python -B 执行 6 组无写入模型校验，分别确认现有字段、reasoning 布尔值被接受，以及思考强度／预算／替代或新增窗口字段被拒绝。报告见 [模型参数支持核对](model-parameter-support.md)。
+- TypeScript／生产前端／Tauri／NSIS 构建通过。真实 WebView 在 1440px 深浅主题和 800px 中文视口测得标签与附件按钮均为 29px、中心偏差 0、控件间距 8px、图文间距 6px，工具栏无横向溢出；窄窗口关闭上下文侧栏后截图。
+- 代码变更仅为 CSS，因此没有新增或重复业务测试套件；正常关闭测试窗口后 Sidecar 停止，隔离数据和脚本已清理。CoreService 目录无代码变更。
+- 本部分提交主题：`fix(studio): align workspace badge and document model limits`。

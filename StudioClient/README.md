@@ -29,6 +29,7 @@ npm run desktop:build
 - [实现任务清单](docs/tasks.md)：分部分进度、验收标准和提交。
 - [实施记录](docs/progress.md)：每部分具体变更与验证证据。
 - [CoreService 能力清单](docs/feature-coverage.md)：功能与客户端入口、验证状态。
+- [模型参数支持核对](docs/model-parameter-support.md)：思考强度、上下文窗口和输入／输出 Token 的服务端边界。
 - [接口清单](docs/api-coverage.md)：全部公共 HTTP 操作及契约版本。
 - [逐接口入口映射](docs/ui-operation-map.md)：149 个操作对应的界面或协议处理路径。
 - [服务文档索引核对](docs/source-documents.md)：README 引用文档及内容摘要。
