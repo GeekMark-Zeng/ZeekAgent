@@ -10,6 +10,7 @@ import {
 import { record, text } from "../../state/records";
 import { Button, Field, IconButton } from "../../ui";
 import { SessionFields } from "./SessionFields";
+import { ProviderCreateDialog } from "../providers/ProviderCreateDialog";
 import { SchemaFields } from "./SchemaFields";
 import { DataView } from "./DataView";
 import { OperationResult } from "./OperationResult";
@@ -25,6 +26,12 @@ import {
 
 export function ActionDialog() {
   const { dialog } = useClient();
+  if (dialog?.operation === "createProvider" && !dialog.lockedFields?.length)
+    return (
+      <ProviderCreateDialog
+        key={`${dialog.operation}:${JSON.stringify(dialog.options)}:${JSON.stringify(dialog.initial)}`}
+      />
+    );
   return dialog ? (
     <ActionForm
       key={`${dialog.operation}:${JSON.stringify(dialog.options)}:${JSON.stringify(dialog.initial)}`}

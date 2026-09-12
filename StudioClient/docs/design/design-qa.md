@@ -49,3 +49,11 @@ S08 的原生窗口自动操作因 Computer Use 应用访问授权超时未完�
 - 截图来自真实 Tauri WebView 和隔离测试服务。目录通过 Rust Channel 注册，会话经实际表单创建；系统目录选择器的自动确认限制见 [测试说明](../testing.md)。
 
 [深色首页](workspace-home-dark.png) · [浅色首页](workspace-home-light.png) · [深色弹窗](session-create-dark.png) · [浅色弹窗](session-create-light.png) · [高级字段](session-create-advanced.png) · [中文弹窗](session-create-zh.png) · [800×600 弹窗](session-create-compact.png)
+
+## S12：Provider 认证输入
+
+创建窗口宽 700px，直接展示 API Key 密码框、独立认证区域和保存范围；模型高级配置可展开。内边距延续 24px 标准，英文与中文都可见密码输入，800×600 正文可滚动、底部按钮保持可见。
+
+[深色](provider-api-key-dark.png) · [浅色](provider-api-key-light.png) · [中文](provider-api-key-zh.png) · [800×600](provider-api-key-compact.png)
+
+截图来自真实 Tauri 程序，填入密钥前保存，避免包含秘密。真实凭据写入、Provider 绑定、密文核验及测试钥匙环清理见 [测试说明](../testing.md)。

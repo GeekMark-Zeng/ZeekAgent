@@ -131,3 +131,14 @@ CoreService README 中旧统计与当前实现不一致；客户端统计以机�
 - 实际 Tauri 窗口测得正文 24px 内边距，输入框／底部按钮距含边框的外缘 25px。800×600 无文档横向溢出，正文滚动且底部按钮可见；保存双主题、中文和高级字段截图。
 - 系统目录选择器弹出已验证，自动确认因桌面焦点限制未通过。后续使用真实 Rust Channel 注册隔离测试目录，再用实际界面创建并读回会话，确认 workspace_id 正确、默认 build／trusted_local，正常退出后 Sidecar 停止。未把替代验证算作原生选择器端到端通过。
 - 更新架构、使用、功能、测试和交付文档；提交主题：`fix(studio): improve workspace onboarding and session dialogs`。
+
+## S12：创建 Provider 时输入 API Key（2026-09-13）
+
+- 先用回归测试复现创建窗口只有 credential_ref、没有 API Key 输入的问题，改为专用创建表单。名称、协议、接口地址、认证、保存位置和启用状态直接显示；模型、embedding、备用模型完整保留在高级区域。
+- 默认 API Key 密码框，另支持环境变量、已有凭据引用和无认证。先验证完整 Provider／Credential 请求，再通过既有 Rust／Channel 调用 createCredential，返回 ID 后自动创建 Provider。
+- 密钥与 Provider JSON 草稿分离，凭据成功后清空输入；意外错误中的输入值会被替换。凭据失败时不继续创建 Provider，钥匙环不可用提供明确提示，不自动降级。
+- 凭据和 Provider 分两步写入，局部成功保留引用并提示；重试复用凭据及相同请求语义的幂等键，不盲目撤销可能已被引用的凭据。切换连接时停止后续写入并要求重新打开表单。
+- 10 项新增用例与 6 项 Provider／UI 契约／焦点回归通过；连接切换按钮保护补充后仅定向重跑创建文件的 10 项。类型、564 项静态文案和 Tauri／NSIS 构建通过。
+- 真实桌面界面使用无效测试密钥，经过 Rust／CoreService 得到 system_keyring／available 凭据，Provider 自动绑定引用。Provider 回执、日志和前端 localStorage 未包含明文；检查隔离数据库密文并用该测试主密钥解密比对通过。没有向外部 Provider 发送请求。
+- 700px 窗口保持 24px 内边距，密码框在 1440×960 首屏可见；800×600 无横向溢出、底部按钮可见。深浅主题与中文截图已保存。正常关闭后 Sidecar 停止；隔离钥匙环项、测试数据和临时脚本已清理。
+- 本部分提交主题：`fix(studio): accept API keys when creating providers`。

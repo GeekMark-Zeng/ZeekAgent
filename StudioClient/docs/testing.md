@@ -1,6 +1,18 @@
 # 测试与验收
 
-验收日期：2026-09-12。CoreService 源代码未在本任务中修改。
+验收日期：2026-09-13。CoreService 源代码未在本任务中修改。
+
+## S12：Provider API Key 创建流程
+
+- 4 个定向测试文件共 16 项通过，其中 10 项新增覆盖密码框、加密凭据绑定、两个阶段的幂等重试、钥匙环失败、环境变量、已有引用、无认证、先校验后写入、错误脱敏、多个模型／工作区保留和迟到连接响应。后续连接保护变更仅重跑创建文件中的 10 项。
+- TypeScript、564 项静态文案检查、Windows Tauri 和 NSIS 构建通过。本次增加专用创建流程，未修改通用传输或 CoreService，未重复完整前端、Rust 或服务端套件。
+- 真实桌面测试使用独立 profile、WebView 目录和无效测试密钥，Provider 禁用且地址为本机未监听端口，没有调用外部模型。实际输入密码框、提交，得到真实系统钥匙环凭据和 Provider 引用；凭据状态为 available，响应不回显密钥。
+- Provider 配置／回执、日志和 localStorage 中未出现明文。隔离数据库凭据为密文，通过该测试主密钥解密核对成功，之后删除且确认该测试钥匙环项不存在。
+- 实测宽 700px、正文内边距 24px，1440×960 首屏可见密码框；800×600 文档无横向溢出且底部按钮可见。中文和深浅主题截图见 [视觉验收](design/design-qa.md)。窗口退出码 0，Sidecar 随之停止。首次界面就绪等待及清理脚本错误未计为通过证据；随后真实操作和定向清理已完成。
+
+```powershell
+npm test -- tests/provider-creation.test.tsx tests/provider-settings.test.tsx tests/ui-contracts.test.ts tests/modal-focus.test.tsx
+```
 
 ## S11：工作区入口与弹窗
 
