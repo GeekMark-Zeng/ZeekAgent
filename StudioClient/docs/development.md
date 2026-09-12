@@ -1,5 +1,7 @@
 # 开发与构建
 
+首次运行、两个进程的启动顺序、前端 DevTools、Rust 断点及 CoreService 调试见 [运行与调试指南](run-and-debug.md)。**当前客户端不会自动启动 CoreService。**
+
 ## 结构
 
 | 目录 | 职责 |

@@ -2,6 +2,8 @@
 
 正式桌面客户端，采用 Tauri 2、Rust、React、TypeScript 和 Vite。界面以已确认的 Precision Console Demo 为基准。核心服务独立运行，关闭客户端不取消服务任务。
 
+**启动 Studio 不会自动启动 CoreService，开发模式和安装后的程序都需要先另行启动服务。** 两个终端的启动步骤、前端／Rust／Python 调试方法见 [运行与调试指南](docs/run-and-debug.md)。
+
 ## 使用
 
 Windows x64 安装包：`src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe`。直接启动程序：`src-tauri/target/release/zeekagent-studio.exe`。构建产物不提交 Git，可按下面的命令重新生成。
@@ -30,7 +32,7 @@ npm run desktop:build
 - [接口清单](docs/api-coverage.md)：全部公共 HTTP 操作及契约版本。
 - [逐接口入口映射](docs/ui-operation-map.md)：149 个操作对应的界面或协议处理路径。
 - [服务文档索引核对](docs/source-documents.md)：README 引用文档及内容摘要。
-- [开发与构建](docs/development.md)、[运行与故障处理](docs/operations.md)。
+- [运行与调试指南](docs/run-and-debug.md)、[开发与构建](docs/development.md)、[运行与故障处理](docs/operations.md)。
 - [测试与验收](docs/testing.md)、[视觉验收](docs/design/design-qa.md)。
 - [Windows 交付产物与校验值](docs/release-artifacts.md)。
 

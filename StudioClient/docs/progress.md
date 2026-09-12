@@ -90,3 +90,11 @@ CoreService README 中旧统计与当前实现不一致；客户端统计以机�
 - 架构、IPC、完整功能清单、149 个接口入口映射、开发、使用、运维、测试与视觉验收文档齐备。
 - 已核对并停止 Demo（4173）、两个前端验收服务（1420／1421）和隔离 CoreService（8766）进程；删除 `ClientPrototype/` 与 `StudioClient/.validation/`，仅保留文档中的视觉基线证据。
 - 本部分提交主题：`feat(studio): finish desktop validation and remove prototype`。
+
+## D01：运行与调试说明（2026-09-12）
+
+- 新增 [运行与调试指南](run-and-debug.md)，提供依赖准备、两个终端分别启动 CoreService 和桌面客户端的命令，并说明默认端口与隔离调试端口、数据目录和连接地址持久化。
+- 根据 Tauri 配置、Rust 初始化和 React 连接流程明确：开发版和正式版都不自动启动 CoreService，关闭客户端也不停止服务。本次没有改变进程生命周期或客户端代码。
+- 补充 WebView DevTools、Rust CLI 输出与可选 CodeLLDB 断点配置、Python 模块调试参数、正式构建、停止流程和常见问题；可选 IDE 配置明确标注尚未实机验收。
+- 核对 npm／Cargo 脚本、CoreService CLI 参数、`tauri dev --help` 及文档链接。纯 Markdown 变更，不重复运行程序测试套件或构建安装包。
+- 本部分提交主题：`docs(studio): explain running debugging and service lifecycle`。
