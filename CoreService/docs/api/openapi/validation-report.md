@@ -1,5 +1,7 @@
 # OpenAPI 文档验证记录
 
+2026-09-13 总上下文窗口配置：rc.48，149 操作/111 路径/300 模型不变。ModelProfile 支持 context_window_tokens 与旧 max_input_tokens 二选一，预留本次输出额度；Context 读回总窗口、实际输出上限及输入额度。452 行 JSON 与模块化 YAML 等价，仅版本和两个模型变化；两份规范及 300 个 Schema 校验通过。141 个不同场景分批通过，失败诊断、局部重跑及真实环境边界见 I07j 实施记录。
+
 2026-09-13 外部文件与命令快照核对：rc.47，149 操作/111 路径/300 模型不变。补充 external_file 的冻结字段/内容/证据归属、显式 artifact_status=unavailable、人工材料规范产物及 Run 可发现性；命令快照要求实际记录、所属关系、清单及全部字节。452 行 JSON 与模块化 YAML 全量等价，仅版本及四处已审核说明变化，两份规范通过校验。测试范围及真实环境限制见 I26g4c 实施记录。
 
 2026-09-11 文件快照核对批次：rc.46，149 操作/111 路径/300 模型不变。OperationResolution.result 与 resolveOperation 补充副本文件工具冻结字段、完整快照的归属/字节/状态验证、显式 snapshot_status=unavailable 及缺失侧空引用规则；listRunArtifacts 和 Artifact.origin 补充快照引用可发现性与可选角色说明。452 行 JSON 与模块化 YAML 全量等价，仅版本及上述说明变化；两份规范及全部 Schema 校验通过。160 项定向回归含 API 盘点，另 2 项补充边界、38 项查询/附件/恢复回归通过（有重叠）；具体范围及尚未取得的发布证据见 I26g4b。

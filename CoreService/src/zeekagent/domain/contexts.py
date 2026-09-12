@@ -29,6 +29,8 @@ class Context(Resource):
     skill_names: list[str] = Field(default_factory=list)
     usage: Usage = Field(default_factory=Usage)
     max_input_tokens: PositiveInt | None = None
+    context_window_tokens: PositiveInt | None = None
+    max_output_tokens: PositiveInt | None = None
     diagnostics: list[Diagnostic] = Field(default_factory=list)
     memory_sources: list[ContextSource] = Field(default_factory=list)
     message_sources: list[ContextSource] = Field(default_factory=list)

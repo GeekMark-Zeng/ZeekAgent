@@ -210,8 +210,8 @@ class RunDriver:
             self.journal,
             invocation.id,
             parent_attempt_id=attempt.id,
-            input_limits={
-                binding.model_ref: binding.profile.max_input_tokens
+            model_profiles={
+                binding.model_ref: binding.profile
                 for binding in [configuration.model_binding, *configuration.fallback_bindings]
                 if binding is not None
             },

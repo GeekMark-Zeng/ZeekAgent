@@ -33,7 +33,7 @@ settings:
 
 注入块包括说明文字、ID/版本/范围和完整事实正文。使用原生 token 估算计算整个块，从 Top-K 候选按排名装入完整条目；超出记忆额度或现有投影字节上限时跳过该条并给出诊断。never_forget 不突破这些限制，不截断或静默摘要事实。
 
-这是独立的记忆注入近似额度，不是 Provider 实际计费数。I17b 已接入包含完整消息、工具定义和响应格式的[输入估算与超限暂停](context-limits.md)，Context.max_input_tokens 反映冻结模型声明的输入额度；pin、自动摘要和压缩继续实施。
+这是独立的记忆注入近似额度，不是 Provider 实际计费数。I17b 已接入包含完整消息、工具定义和响应格式的[输入估算与超限暂停](context-limits.md)，Context.max_input_tokens 反映本次实际可用的输入额度，新配置以窗口减输出预留计算；总窗口和实际输出上限分别由 context_window_tokens/max_output_tokens 读回。pin、自动摘要和压缩已接入。
 
 自动检索遇到 Store/索引故障时，当前调用带 `memory_retrieval_unavailable` 诊断继续，不使用索引正文替代 Store。显式读取/搜索继续报错；本批修复 Store 读取异常被映射成通用 500 的问题，改为 503 dependency_unavailable。关闭检索和预算跳过分别提供可读诊断。
 

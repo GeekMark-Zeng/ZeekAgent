@@ -163,7 +163,8 @@ class ModelFactory:
                 "cache": False,
                 "output_version": "v1",
                 "profile": {
-                    "max_input_tokens": binding.profile.max_input_tokens,
+                    "max_input_tokens": binding.profile.context_window_tokens
+                    or binding.profile.input_token_limit,
                     "max_output_tokens": binding.profile.max_output_tokens,
                     "text_inputs": True,
                     "text_outputs": True,

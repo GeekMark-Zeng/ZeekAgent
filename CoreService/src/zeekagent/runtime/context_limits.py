@@ -17,7 +17,7 @@ class ContextInputLimit(ServiceError):
     def __init__(self, model_ref: str, estimated: int, limit: int) -> None:
         super().__init__(
             ErrorCode.CAPACITY_EXCEEDED,
-            f"Estimated input for {model_ref} is {estimated} tokens; its declared input limit "
+            f"Estimated input for {model_ref} is {estimated} tokens; its available input limit "
             f"is {limit}. Reduce the context or use a model with a larger input limit.",
             413,
             details={

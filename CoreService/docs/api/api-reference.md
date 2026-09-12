@@ -2,7 +2,7 @@
 
 [返回文档总索引](../README.md)
 
-> 接口规范版本：1.0.0-rc.47；日期：2026-09-11。状态：V1 设计与实施契约；验收范围见实施记录，运行时另行导出 OpenAPI。
+> 接口规范版本：1.0.0-rc.48；日期：2026-09-11。状态：V1 设计与实施契约；验收范围见实施记录，运行时另行导出 OpenAPI。
 > 本文依据已确认的 D01–D74 和运行/存储契约展开；不代表业务实现或端到端验收已完成。
 
 本规范定义 **149 个操作、111 个路径、299 个数据模型**。OpenAPI 采用 3.1.0，以便使用 JSON Schema 2020-12 的联合类型和条件约束，并兼顾工具兼容性。
@@ -2586,6 +2586,10 @@ session_id 和 run_id 至多提供一个；均不提供时订阅全部本机服�
 | 503 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID`, `Retry-After` |
 
 ## Provider 与模型
+
+执行模型 Profile 支持 `context_window_tokens`（输入/输出共享总窗口）和 `max_output_tokens`（输出上限）；服务以两者差值限制输入与压缩。窗口须大于输出上限。兼容旧字段 `max_input_tokens`，其含义仍为已经预留输出的输入额度；新旧字段须恰好填写一种，不接受显式 null。Provider PATCH 的 definition 仍整项替换，切换写法时移除旧字段。
+
+配置随 Run 接受冻结，修改只影响后续新运行。实际 Context 返回总窗口、实际输出上限和可用输入额度；摘要/意图的较小输出上限按真实调用读回。详见[窗口与旧配置兼容](../implementation/context-limits.md)。`reasoning` 是能力声明，当前服务没有 reasoning_effort 设置入口。
 
 | 方法 | 路径 | 操作标识 |
 |---|---|---|

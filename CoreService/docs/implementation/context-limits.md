@@ -4,11 +4,11 @@
 
 ## I17b：已交付范围
 
-每次主 Agent 的原生模型调用，在完成历史投影、系统提示和相关记忆注入后，使用冻结的具体模型 `max_input_tokens` 检查本次输入。重试、工具往返后的下一次调用和备用模型也执行检查；不能仅凭最初一轮输入符合限制，就跳过后续增长的上下文。
+每次主 Agent 的原生模型调用，在完成历史投影、系统提示和相关记忆注入后，使用冻结模型的可用输入额度检查本次输入；新配置按 `context_window_tokens - max_output_tokens` 计算。重试、工具往返后的下一次调用和备用模型也执行检查；不能仅凭最初一轮输入符合限制，就跳过后续增长的上下文。
 
 实现复用 `on_chat_model_start` 的原生输入和 `count_tokens_approximately`，通过 docs-langchain/reference-langchain 与安装包核验[计数接口](https://reference.langchain.com/python/langchain-core/messages/utils/count_tokens_approximately)。远端已明确拒绝的上下文溢出使用原生 [ContextOverflowError](https://reference.langchain.com/python/langchain-core/exceptions/ContextOverflowError) 分类，不自行按错误文字猜测。
 
-本子项是派发前估算与超限收束，不表示完整 I17 已交付。自动摘要、pin、压缩预览/应用、clear 和完整暂停恢复仍保留后续任务。本次不引入 Deep Agents、新依赖或新的 REST 路由。
+自动摘要、pin、压缩预览/应用、clear 和暂停恢复已在后续阶段接入；当前完整验收边界见任务清单。窗口设置复用现有估算/原生摘要，不引入 Deep Agents、新依赖或新的 REST 路由。
 
 ## 计数内容与限制含义
 
@@ -19,7 +19,11 @@
 
 当前 LangChain 计数器假定 AIMessage 的列表内容已嵌入工具调用。若列表为空但独立 tool_calls 中存在参数，会漏计这部分。本服务仅在**计数视图**中补齐尚未嵌入的调用，避免遗漏或重复计算；实际消息、Provider 请求和历史摘要均不因此改写。
 
-`max_input_tokens` 在本服务中表示可用的输入额度，恰好等于估算值允许派发；`max_output_tokens` 继续作为原有输出请求上限，二者不是金额或累计用量预算。对于输入与输出共用总窗口的端点，模型配置应声明预留所需输出后允许的输入额度；服务不根据未知 Provider 规则推断总窗口。D40 的 token/费用硬预算仍在 V2。
+新配置填写共享总窗口 `context_window_tokens` 和输出请求上限 `max_output_tokens`；服务预留整个输出额度，再以差值检查输入。窗口必须严格大于输出上限，输入估算恰好等于差值可派发。两者不是金额或累计用量预算，D40 的 token/费用硬预算仍在 V2。
+
+旧字段 `max_input_tokens` 保留“已经预留输出的输入额度”含义，运行和序列化不改写成总窗口。新旧字段必须恰好填写一种，显式 null、同时填写、全部缺省均拒绝。服务不猜 Provider 的总窗口，也不把发现接口报告的输入/输出两个上限直接相加。
+
+主/子 Agent、备用模型、意图判断、摘要、后台结构化生成、自动记忆提取和历史分块统一使用可用输入额度。意图/摘要等内部调用若减小输出上限，按该次实际上限重新预留；自动压缩不重复扣减。LangChain profile 的 max_input_tokens 表示其原生窗口资料，新配置映射为总窗口；本服务的派发检查和压缩单独使用扣除输出后的额度。
 
 配置在接受 Run 时冻结。运行中修改声明容量不能扩大或缩小该运行的既定输入上限；实际 Provider 若有更低限制，仍可能返回原生 ContextOverflowError。缺少对应冻结模型身份的调用被拒绝，不跳过检查。
 
@@ -35,7 +39,7 @@ Provider 返回原生 ContextOverflowError 时，已有模型请求与实际输�
 
 ## Context 读回与验证边界
 
-已进入模型调用的 Context.estimated_input_tokens 现在包含消息、工具定义和响应格式的估算总量；诊断 `context_token_estimate` 提供 message_tokens、tool_tokens、response_format_tokens 和估算器信息。Provider usage 保持独立，失败或未知用量不填零。`input_digest` 继续对应实际原生消息组，额外格式/工具开销在诊断中单列，不改变既有消息摘要语义。
+已进入模型调用的 Context.estimated_input_tokens 现在包含消息、工具定义和响应格式的估算总量；诊断 `context_token_estimate` 提供 message_tokens、tool_tokens、response_format_tokens 和估算器信息。Context.context_window_tokens 返回已声明的总窗口，旧配置或旧记录为 null；max_output_tokens 返回本次实际输出上限，max_input_tokens 是此次派发使用的输入额度。摘要/意图调用的上限可低于模型配置。Provider usage 保持独立，失败或未知用量不填零。`input_digest` 继续对应实际原生消息组，额外格式/工具开销在诊断中单列，不改变既有消息摘要语义。
 
 预检拦截不覆盖最近一次实际输入：尚无捕获记录时 GET context 仍返回 404；已有记录时仍返回之前记录。GET 不额外检索、调用模型或构造假定上下文。
 

@@ -28,7 +28,9 @@ def configure_memory(app, **values):
 async def run_query(client, session_id, key="query", text="Help me implement Python sorting."):
     response = await create_turn(client, session_id, key, text=text)
     assert response.status_code == 202, response.text
-    run = await wait_status(client, response.json()["run_id"], {"succeeded", "failed"})
+    run = await wait_status(
+        client, response.json()["run_id"], {"succeeded", "failed", "paused", "recovery_required"}
+    )
     assert run["status"] == "succeeded", run
     return await wait_settled_snapshot(client, run["id"])
 
@@ -75,6 +77,13 @@ async def test_memory_updates_and_deletions_affect_next_call_without_rewriting_p
     running_service,
 ):
     app, client, probe, session_id = running_service
+    # Allow three conversation turns without invoking the unrelated summary model.
+    path = app.state.settings.data_dir / "config.yaml"
+    configuration = json.loads(path.read_text())
+    configuration["providers"]["test"]["definition"]["model_profiles"][0]["max_input_tokens"] = (
+        16384
+    )
+    path.write_text(json.dumps(configuration))
     memory = (await remember(client, content="Python sorting uses key functions.")).json()
     await run_query(client, session_id)
     first = (await client.get(f"/api/v1/sessions/{session_id}/context")).json()

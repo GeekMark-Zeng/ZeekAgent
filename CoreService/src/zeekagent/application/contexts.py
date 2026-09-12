@@ -5,6 +5,7 @@ from sqlalchemy import insert, select, update
 from zeekagent.domain.contexts import Context, ContextSource
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.models import Diagnostic
+from zeekagent.domain.providers import ModelProfile
 from zeekagent.domain.runs import CheckpointRef, RunConfiguration, Usage
 from zeekagent.domain.serialization import new_id, utc_now
 from zeekagent.persistence.context_revisions import next_context_revision
@@ -30,6 +31,7 @@ class ContextService:
         input_digest: str,
         estimated_tokens: int,
         diagnostics: list[Diagnostic],
+        model_profile: ModelProfile | None = None,
         checkpoint_sources: list[CheckpointRef] | None = None,
         skill_names: list[str] | None = None,
         skill_sources: list[ContextSource] | None = None,
@@ -77,7 +79,7 @@ class ContextService:
             bindings.extend(
                 [configuration.summary_binding, *configuration.summary_fallback_bindings]
             )
-            profile = next(
+            profile = model_profile or next(
                 (
                     item.profile
                     for item in bindings
@@ -126,7 +128,11 @@ class ContextService:
                 else [],
                 input_digest=input_digest,
                 estimated_input_tokens=estimated_tokens,
-                max_input_tokens=profile.max_input_tokens if profile is not None else None,
+                max_input_tokens=profile.input_token_limit if profile is not None else None,
+                context_window_tokens=profile.context_window_tokens
+                if profile is not None
+                else None,
+                max_output_tokens=profile.max_output_tokens if profile is not None else None,
                 diagnostics=diagnostics,
             )
             await transaction.connection.execute(

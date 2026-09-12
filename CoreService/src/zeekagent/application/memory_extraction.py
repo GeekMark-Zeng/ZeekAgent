@@ -195,7 +195,7 @@ class MemoryExtractionService:
     ) -> None:
         assert config.model_binding is not None
         input_limit = min(
-            item.profile.max_input_tokens
+            item.profile.input_token_limit
             for item in [config.model_binding, *config.fallback_bindings]
         )
         width = input_limit - min(2048, max(512, input_limit // 2))

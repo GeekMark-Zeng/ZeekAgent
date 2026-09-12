@@ -16,19 +16,23 @@ from zeekagent.runtime.model_scope import ModelCallScope
 from zeekagent.runtime.summary_runner import SummaryRunner
 
 
-@pytest.mark.parametrize("native", ["native", "tool", "text"])
+@pytest.mark.parametrize("native", ["native", "tool", "text", "window"])
 async def test_summary_calls_native_provider_and_records_only_actual_quoted_sources(
     execution, native
 ):
     runs, driver, session, requests, path, configuration = execution
     configuration["providers"]["test"]["definition"]["model_profiles"][0]["structured_output"] = (
-        native == "native"
+        native in {"native", "window"}
     )
     configuration["providers"]["test"]["definition"]["model_profiles"][0]["tool_calling"] = (
         native != "text"
     )
     import json
 
+    if native == "window":
+        profile = configuration["providers"]["test"]["definition"]["model_profiles"][0]
+        del profile["max_input_tokens"]
+        profile.update(context_window_tokens=8192, max_output_tokens=2048)
     path.write_text(json.dumps(configuration), encoding="utf-8")
     value = {
         "narrative": "Retained original goal",
@@ -77,6 +81,10 @@ async def test_summary_calls_native_provider_and_records_only_actual_quoted_sour
     context = await ContextService(runs.database).get(invocation_id=invocation.id)
     assert context.message_sources == prepared.message_sources
     assert context.memory_ids == []
+    if native == "window":
+        assert context.context_window_tokens == 8192
+        assert context.max_output_tokens == 128
+        assert context.max_input_tokens == 8064
     assert any(item.code == "summary_input_projection" for item in context.diagnostics)
     await driver.journal.finish_attempt(attempt.id, "succeeded")
     await driver.journal.finish_invocation(invocation.id, "succeeded")

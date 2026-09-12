@@ -27,7 +27,7 @@ providers:
       base_url: http://127.0.0.1:11434/v1
       model_profiles:
         - name: example-model
-          max_input_tokens: 8192
+          context_window_tokens: 8192
           max_output_tokens: 1024
           vision: false
           tool_calling: false
@@ -136,3 +136,13 @@ curl.exe -N "$base/events?run_id=$($accepted.run_id)"
 固定图片或固定工具组无法由所选模型完整表示时，运行以 protected_context_incompatible 暂停，派发前不建立虚假的模型 Context。当前轮次新提交图片仍按原能力契约校验；没有自动降级新输入、取消固定或替用户选择备用模型。旧版本运行及显式重放保留冻结输入规则。
 
 手动摘要把图片和工具调用当作被引用的历史资料，因此本地的引用结构校验不要求摘要模型具备 Vision/工具执行能力。真实模型绑定及权限不变，摘要请求只接收引用文本，不执行历史工具或声称看见未提供的图片。预览 token 计量基于引用投影，最终原图展开仍受完整输入保护。
+
+## 总上下文窗口与思考强度（I07j）
+
+推荐填写 context_window_tokens 和 max_output_tokens；例如总窗口 128000、输出上限 8000，服务可用输入额度为 120000。计算涵盖完整输入估算：系统提示、历史、记忆、工具定义/结果和结构化输出格式。自动压缩以可用输入额度触发，各候选模型和子调用独立计算。不要把输出上限填写成总窗口，两者相等或倒置会被拒绝。
+
+旧 max_input_tokens 继续表示输入额度，不能与新字段同时填写；旧文件、冻结运行和序列化摘要保持原样，不自动加总或二次扣减。Provider API 的模型列表可以原样读回新配置，目录补全显示总窗口、输入额度和输出上限。发现结果保持供应商原始已知字段，不臆测总窗口。具体边界见[上下文限制](context-limits.md)。
+
+当前 reasoning 是模型能力声明，用于公开输出与输入投影，不是思考开关或强度。服务尚未开放 reasoning_effort 配置，因而保留 Provider 默认行为。LangGraph 可以调用配置了该参数的原生 LangChain 模型；已安装的 ChatOpenAI/ChatAnthropic 和 [LangChain 思考参数](https://docs.langchain.com/oss/python/langchain/models#reasoning)支持 reasoning_effort，具体档位及默认值取决于模型，不统一承诺每个兼容端点支持所有档位。本次仅接入窗口配置，没有新增思考强度接口。
+
+[OpenAI 的思考模型说明](https://developers.openai.com/api/docs/guides/reasoning)指出思考 token 占用上下文，并纳入输出 token 额度；服务不在 max_output_tokens 之外再加一份同样的思考预留。只输出 Provider 公开返回的信息，不把内部思考 token 数当作可读取的完整思考文本。本机 token 估算并非 Provider 精确计数或窗口能力保证。

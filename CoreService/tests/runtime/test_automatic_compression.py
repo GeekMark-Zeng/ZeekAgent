@@ -23,17 +23,21 @@ from zeekagent.runtime.context_summary_projection import restore_summary_sources
 from zeekagent.runtime.model_observer import ModelObserver
 
 
-@pytest.mark.parametrize("with_image", [False, True])
+@pytest.mark.parametrize("with_image", [False, True, "window"])
 async def test_automatic_summary_is_an_actual_call_and_preserves_full_history(
     execution, with_image
 ):
     runs, driver, session, requests, path, configuration = execution
     driver.capacity = asyncio.Semaphore(1)
     configuration["settings"]["context"] = {"trigger_fraction": 0.01, "recent_turns": 1}
+    if with_image == "window":
+        profile = configuration["providers"]["test"]["definition"]["model_profiles"][0]
+        del profile["max_input_tokens"]
+        profile.update(context_window_tokens=32768, max_output_tokens=16384)
     path.write_text(json.dumps(configuration), encoding="utf-8")
     blocks = [{"type": "text", "text": "Original requirement " * 400}]
     image_id = None
-    if with_image:
+    if with_image is True:
         image = await ArtifactService(runs.database, driver.settings).upload(
             PNG, "image/png", ArtifactUploadMetadata(session_id=session), "image"
         )
@@ -68,7 +72,7 @@ async def test_automatic_summary_is_an_actual_call_and_preserves_full_history(
     await asyncio.wait_for(driver.execute(await runs.claim("second")), 20)
     assert (await runs.get(second.id)).status == "succeeded"
     assert len(requests) == 3
-    if with_image:
+    if with_image is True:
         quoted = json.dumps(requests[1]["messages"])
         assert "iVBORw0KGgo" not in quoted
         assert image_id in quoted
@@ -76,6 +80,9 @@ async def test_automatic_summary_is_an_actual_call_and_preserves_full_history(
 
     assert (await messages(runs, session))[:2] == history
     final = await ContextService(runs.database).get(session_id=session)
+    if with_image == "window":
+        assert final.context_window_tokens == 32768
+        assert final.max_output_tokens == 16384 and final.max_input_tokens == 16384
     diagnostic = next(item for item in final.diagnostics if item.code == "context_compressed")
     assert set(diagnostic.details["source_message_ids"]) == {item["id"] for item in history}
     assert {item["id"] for item in history} <= set(final.message_ids)
@@ -150,5 +157,5 @@ async def test_automatic_summary_is_an_actual_call_and_preserves_full_history(
     assert (await runs.get(fourth.id)).status == "succeeded"
     actual = json.dumps(requests[-1]["messages"])
     assert "Original requirement " * 400 in actual
-    if with_image:
+    if with_image is True:
         assert "iVBORw0KGgo" in actual

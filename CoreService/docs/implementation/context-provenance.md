@@ -10,7 +10,7 @@ message_sources、memory_sources、agent_sources、skill_sources 和 instruction
 
 调用树由 Invocation 的 parent_id/depth 构建。父调用接收子调用回传的摘要，通过委托工具结果关联子 Invocation；子调用的公开消息、工具详情和 Context 独立查询。未进入父模型输入的子工具正文不计入父消息来源。
 
-usage 保存 Provider 公开用量，未知值保留 null。本地 estimated_input_tokens 与 context_token_estimate 诊断的 message_tokens、tool_tokens、response_format_tokens 合计一致；客户端据此绘制这三类估算占比，并结合 max_input_tokens 展示窗口使用估算。三类估算不能冒充供应商账单分项，图片采用固定估算，实际 Provider 用量可能不同。
+usage 保存 Provider 公开用量，未知值保留 null。本地 estimated_input_tokens 与 context_token_estimate 诊断的 message_tokens、tool_tokens、response_format_tokens 合计一致；客户端据此绘制这三类估算占比，并结合 max_input_tokens 展示可用输入额度的占用估算。context_window_tokens 是总窗口，max_output_tokens 是本次输出预留；预留不是已发生用量，旧配置/记录没有已知窗口时保持 null。三类估算不能冒充供应商账单分项，图片采用固定估算，实际 Provider 用量可能不同。
 
 ## 已验证的组合
 

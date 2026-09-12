@@ -155,7 +155,12 @@ class CatalogService:
                 id=item.id + "/" + profile.name,
                 name=item.definition.name + "/" + profile.name,
                 qualified_name=item.id + "/" + profile.name,
-                description=f"Input: {profile.max_input_tokens}; "
+                description=(
+                    f"Context window: {profile.context_window_tokens}; "
+                    if profile.context_window_tokens is not None
+                    else ""
+                )
+                + f"Input allowance: {profile.input_token_limit}; "
                 f"output: {profile.max_output_tokens} tokens",
                 available=item.enabled,
                 source=item.source,

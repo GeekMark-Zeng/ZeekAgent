@@ -263,10 +263,23 @@ Context:
     usage:
       $ref: ../openapi.yaml#/components/schemas/Usage
     max_input_tokens:
+      description: Effective input allowance for this actual call, after reserving output for shared-window profiles.
       anyOf:
       - type: integer
         minimum: 1
       - type: 'null'
+    context_window_tokens:
+      anyOf:
+      - type: integer
+        minimum: 1
+      - type: 'null'
+      description: Shared context window for this actual call; null for legacy input-only profiles or old records.
+    max_output_tokens:
+      anyOf:
+      - type: integer
+        minimum: 1
+      - type: 'null'
+      description: Output limit used by this actual call, including reduced summary or intent limits.
     diagnostics:
       type: array
       items:

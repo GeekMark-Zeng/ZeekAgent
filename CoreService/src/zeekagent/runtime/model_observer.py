@@ -15,6 +15,7 @@ from zeekagent.application.message_streams import MessageStreams
 from zeekagent.domain.contexts import ContextSource
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.models import Diagnostic
+from zeekagent.domain.providers import ModelProfile
 from zeekagent.domain.resources import ContentBlock
 from zeekagent.domain.runs import CheckpointRef, Usage
 from zeekagent.domain.serialization import content_digest
@@ -79,7 +80,7 @@ class ModelObserver(AsyncCallbackHandler):
         *,
         parent_attempt_id: str | None = None,
         source_ids: list[str] | None = None,
-        input_limits: dict[str, int] | None = None,
+        model_profiles: dict[str, ModelProfile] | None = None,
         stream_outputs: bool = True,
     ) -> None:
         self.journal = journal
@@ -87,7 +88,10 @@ class ModelObserver(AsyncCallbackHandler):
         self.invocation_id = invocation_id
         self.parent_attempt_id = parent_attempt_id
         self.source_ids = source_ids
-        self.input_limits = input_limits or {}
+        self.model_profiles = model_profiles or {}
+        self.input_limits = {
+            name: profile.input_token_limit for name, profile in self.model_profiles.items()
+        }
         self.message_sources: list[ContextSource] = []
         self.input_source_groups: dict[str, list[ContextSource]] = {}
         self.source_aliases: dict[str, str] = {}
@@ -152,6 +156,9 @@ class ModelObserver(AsyncCallbackHandler):
         message_sources = list(grouped.values())
         await self.contexts.capture(
             attempt.id,
+            model_profile=self.model_profiles.get(model_ref)
+            if isinstance(model_ref, str)
+            else None,
             model_ref=(kwargs.get("metadata") or {}).get("zeek_model_ref"),
             message_sources=message_sources,
             memory_sources=memory_sources,

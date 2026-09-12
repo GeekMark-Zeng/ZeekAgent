@@ -1,0 +1,147 @@
+"""Shared model windows reserve output for native calls, fallback and durable contexts."""
+
+import json
+
+import httpx
+import httpx2
+import pytest
+from langchain_core.messages import HumanMessage
+
+from tests.api.test_run_execution import create_turn, wait_status
+from tests.integrations.test_models import STREAMS, binding
+from tests.runtime.test_context_overflow_fallback import fallback_service as fallback_service
+from tests.runtime.test_driver import accept
+from tests.runtime.test_driver import execution as execution
+from zeekagent.api.app import create_app
+from zeekagent.config import AppSettings
+from zeekagent.domain.errors import ServiceError
+from zeekagent.runtime.context_limits import estimate_input
+from zeekagent.runtime.job_models import JobModelObserver
+
+
+def window(profile, total, output):
+    profile.pop("max_input_tokens", None)
+    profile.update(context_window_tokens=total, max_output_tokens=output)
+
+
+async def test_frozen_window_does_not_adopt_larger_capacity_after_turn_admission(execution):
+    runs, driver, session, requests, path, document = execution
+    profile = document["providers"]["test"]["definition"]["model_profiles"][0]
+    window(profile, 8192, 8191)
+    path.write_text(json.dumps(document))
+    run = await accept(runs, session)
+    window(profile, 32768, 128)
+    path.write_text(json.dumps(document))
+    await driver.execute(await runs.claim("frozen-window"))
+    assert (await runs.get(run.id)).status == "paused"
+    assert requests == []
+    saved = await runs.configuration(run.id)
+    assert saved.model_binding.profile.context_window_tokens == 8192
+    assert saved.model_binding.profile.input_token_limit == 1
+
+
+@pytest.mark.parametrize("protocol", list(STREAMS))
+@pytest.mark.parametrize("allowed", [True, False])
+async def test_protocol_dispatch_and_observed_context_share_the_output_reservation(
+    tmp_path, protocol, allowed
+):
+    requests = []
+
+    def respond(request):
+        requests.append(request)
+        return httpx2.Response(
+            200, headers={"content-type": "text/event-stream"}, text=STREAMS[protocol]()
+        )
+
+    definition = binding(protocol).provider.model_dump(mode="json")
+    output = 128 if allowed else 8191
+    window(definition["model_profiles"][0], 8192, output)
+    (tmp_path / "config.yaml").write_text(
+        json.dumps(
+            {
+                "settings": {"default_model_ref": "test/test-model"},
+                "providers": {"test": {"enabled": True, "definition": definition}},
+            }
+        )
+    )
+    app = create_app(AppSettings(data_dir=tmp_path), model_transport=httpx2.MockTransport(respond))
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app), base_url="http://127.0.0.1:8765"
+        ) as client:
+            session = (
+                await client.post(
+                    "/api/v1/sessions",
+                    headers={"Idempotency-Key": "session"},
+                    json={"workspace_id": None, "execution_mode": "trusted_local"},
+                )
+            ).json()
+            accepted = (await create_turn(client, session["id"], "window")).json()
+            final = await wait_status(client, accepted["run_id"], {"succeeded", "failed", "paused"})
+            assert final["status"] == ("succeeded" if allowed else "paused"), final
+            context = await client.get(f"/api/v1/sessions/{session['id']}/context")
+            if not allowed:
+                assert requests == [] and context.status_code == 404
+                return
+            assert len(requests) == 1 and context.status_code == 200
+            assert context.json()["context_window_tokens"] == 8192
+            assert context.json()["max_output_tokens"] == 128
+            assert context.json()["max_input_tokens"] == 8064
+            body = json.loads(requests[0].content)
+            assert "context_window_tokens" not in body
+            assert (
+                next(
+                    body[key]
+                    for key in ("max_output_tokens", "max_completion_tokens", "max_tokens")
+                    if key in body
+                )
+                == 128
+            )
+
+
+async def test_each_fallback_uses_its_own_context_window_and_output_reserve(fallback_service):
+    app, client, session, calls, failures, _ = fallback_service
+    path = app.state.settings.data_dir / "config.yaml"
+    config = json.loads(path.read_text())
+    small = config["providers"]["backup"]["definition"]
+    large = json.loads(json.dumps(small))
+    window(small["model_profiles"][0], 8192, 8191)
+    large.update(name="large", base_url="https://large.example/v1")
+    large["model_profiles"][0]["name"] = "large-model"
+    window(large["model_profiles"][0], 8192, 128)
+    config["providers"]["large"] = {"enabled": True, "definition": large}
+    config["providers"]["test"]["definition"]["fallback_model_refs"].append("large/large-model")
+    failures["large-model"] = 0
+    path.write_text(json.dumps(config))
+    accepted = (await create_turn(client, session, "window-fallback")).json()
+    final = await wait_status(client, accepted["run_id"], {"succeeded", "failed", "paused"})
+    assert final["status"] == "succeeded", final
+    assert calls == ["test-model"] * 4 + ["large-model"]
+    context = (await client.get(f"/api/v1/sessions/{session}/context")).json()
+    assert context["model_ref"] == "large/large-model"
+    assert context["context_window_tokens"] == 8192 and context["max_input_tokens"] == 8064
+
+
+async def test_structured_jobs_admit_the_exact_window_boundary_and_reject_overflow(execution):
+    from uuid import uuid4
+
+    runs, _, session, _, path, document = execution
+    groups = [[HumanMessage(content="Exact boundary")]]
+    estimate = estimate_input(groups, {}).total
+    profile = document["providers"]["test"]["definition"]["model_profiles"][0]
+    window(profile, estimate + 128, 128)
+    path.write_text(json.dumps(document))
+    run = await accept(runs, session)
+    observer = JobModelObserver(await runs.configuration(run.id))
+    await observer.on_chat_model_start(
+        {}, groups, run_id=uuid4(), metadata={"zeek_model_ref": "test/test-model"}
+    )
+    with pytest.raises(ServiceError) as rejected:
+        await observer.on_chat_model_start(
+            {},
+            [[HumanMessage(content="x" * 1000)]],
+            run_id=uuid4(),
+            metadata={"zeek_model_ref": "test/test-model"},
+        )
+    assert rejected.value.details["max_input_tokens"] == estimate
+    assert rejected.value.status_code == 413

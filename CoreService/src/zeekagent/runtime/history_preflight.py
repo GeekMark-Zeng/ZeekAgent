@@ -58,7 +58,7 @@ class HistoryPreflight:
             return False
         binding = config.summary_binding or config.model_binding
         assert binding is not None
-        width = min(settings.summary_chunk_tokens, binding.profile.max_input_tokens - 2048)
+        width = min(settings.summary_chunk_tokens, binding.profile.input_token_limit - 2048)
         if width < 64:
             return False
         output = min(

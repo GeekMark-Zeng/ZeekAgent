@@ -29,7 +29,7 @@ class JobModelObserver(AsyncCallbackHandler):
     def __init__(self, configuration: RunConfiguration) -> None:
         assert configuration.model_binding is not None
         self.limits = {
-            item.model_ref: item.profile.max_input_tokens
+            item.model_ref: item.profile.input_token_limit
             for item in [configuration.model_binding, *configuration.fallback_bindings]
         }
         self.observations: dict[UUID, Usage] = {}

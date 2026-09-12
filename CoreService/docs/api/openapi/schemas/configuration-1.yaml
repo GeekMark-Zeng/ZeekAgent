@@ -121,12 +121,21 @@ ModelProfile:
     name:
       type: string
       minLength: 1
+    context_window_tokens:
+      type: integer
+      minimum: 1
+      description: Shared input/output context window. Must exceed max_output_tokens. The available input allowance
+        is their difference.
     max_input_tokens:
       type: integer
       minimum: 1
+      description: Legacy input-only allowance; mutually exclusive with context_window_tokens. No output is
+        subtracted again.
     max_output_tokens:
       type: integer
       minimum: 1
+      description: Per-request output limit, reserved within context_window_tokens. Includes reasoning tokens
+        when the provider counts them as output.
     vision:
       type: boolean
     tool_calling:
@@ -135,6 +144,7 @@ ModelProfile:
       type: boolean
     reasoning:
       type: boolean
+      description: Capability declaration, not a reasoning-effort setting.
     image_media_types:
       type: array
       items:
@@ -147,12 +157,16 @@ ModelProfile:
       - tested
   required:
   - name
-  - max_input_tokens
   - max_output_tokens
   - vision
   - tool_calling
   - structured_output
   additionalProperties: false
+  oneOf:
+  - required:
+    - context_window_tokens
+  - required:
+    - max_input_tokens
 EmbeddingProfile:
   type: object
   properties:

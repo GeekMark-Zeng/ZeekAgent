@@ -175,7 +175,7 @@ class IntentStage:
             self.observer.invocation_id,
             parent_attempt_id=self.observer.parent_attempt_id,
             stream_outputs=False,
-            input_limits={item.model_ref: item.profile.max_input_tokens for item in candidates},
+            model_profiles={item.model_ref: item.profile for item in candidates},
         )
         observer.message_sources = self.observer.message_sources
         observer.source_aliases = self.observer.source_aliases.copy()

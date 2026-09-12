@@ -62,7 +62,7 @@ class ContextCompressionMiddleware(AgentMiddleware[AgentState[Any], Any]):
             (index for index, item in enumerate(candidates) if item.model_ref == reference), 0
         )
         binding = candidates[candidate_index]
-        limit = binding.profile.max_input_tokens
+        limit = binding.profile.input_token_limit
         self.observer.context_diagnostics = [
             item
             for item in self.observer.context_diagnostics
@@ -110,7 +110,7 @@ class ContextCompressionMiddleware(AgentMiddleware[AgentState[Any], Any]):
                 else response
             )
 
-        # The declared limit is an input limit, not a shared input/output context window.
+        # The effective input allowance already reserves output for shared-window profiles.
         if not self.settings.automatic_compression or (
             estimate_input([list(messages)], {}).total + overhead
             < limit * self.settings.trigger_fraction
@@ -196,11 +196,11 @@ class ContextCompressionMiddleware(AgentMiddleware[AgentState[Any], Any]):
         # Splitting quoted data never splits an executable tool-call/result sequence.
         width = min(
             self.settings.summary_chunk_tokens,
-            summary_binding.profile.max_input_tokens - 2048,
+            summary_binding.profile.input_token_limit - 2048,
         )
         if width < 64:
             raise ContextInputLimit(
-                summary_binding.model_ref, 2048, summary_binding.profile.max_input_tokens
+                summary_binding.model_ref, 2048, summary_binding.profile.input_token_limit
             )
         chunks = summary_chunks(
             [

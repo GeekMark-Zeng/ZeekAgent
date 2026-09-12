@@ -45,7 +45,7 @@ async def generate_summary(
     )
     width = min(
         settings.summary_chunk_tokens,
-        min(item.profile.max_input_tokens for item in bindings) - 2048,
+        min(item.profile.input_token_limit for item in bindings) - 2048,
     )
     if width < 256:
         raise ServiceError(

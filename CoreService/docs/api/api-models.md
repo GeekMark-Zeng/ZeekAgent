@@ -1851,8 +1851,9 @@ D41：发现条目不是执行配置。未知能力使用 null，不能补成 fa
 | 字段 | 类型 | 必填 | 默认值 | 说明 |
 |---|---|---|---|---|
 | `name` | string | 是 | - |  minLength=1 |
-| `max_input_tokens` | integer | 是 | - |  minimum=1 |
-| `max_output_tokens` | integer | 是 | - |  minimum=1 |
+| `context_window_tokens` | integer | 二选一 | - | 共享输入/输出总窗口，须大于 max_output_tokens |
+| `max_input_tokens` | integer | 二选一 | - | 兼容旧配置的输入额度；与 context_window_tokens 互斥，不再次扣减输出 |
+| `max_output_tokens` | integer | 是 | - | 大于 0；输出请求上限，新窗口配置从总容量中预留此值 |
 | `vision` | boolean | 是 | - |  |
 | `tool_calling` | boolean | 是 | - |  |
 | `structured_output` | boolean | 是 | - |  |
@@ -2438,7 +2439,9 @@ refresh_token 和 expires_at 可以省略，显式 null 拒绝。expires_at 必�
 | `memory_ids` | array<[Id](api-models.md#id)> | 是 | - |  |
 | `skill_names` | array<string> | 是 | - |  |
 | `usage` | [Usage](api-models.md#usage) | 是 | - |  |
-| `max_input_tokens` | integer / null | 是 | - |  |
+| `max_input_tokens` | integer / null | 是 | - | 本次实际可用输入额度；新配置为窗口减去输出预留 |
+| `context_window_tokens` | integer / null | 否 | null | 总上下文窗口；旧配置/记录未知时为 null |
+| `max_output_tokens` | integer / null | 否 | null | 本次模型调用实际输出上限，可能因摘要/意图而缩小 |
 | `diagnostics` | array<[Diagnostic](api-models.md#diagnostic)> | 是 | - |  |
 | `attempt_id` | Id / null | 否 | null | 本次原生模型尝试 |
 | `input_digest` | [Digest](#digest) | 否 | - | 观察到的原生输入摘要 |

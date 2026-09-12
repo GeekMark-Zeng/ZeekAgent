@@ -78,9 +78,7 @@ class SummaryRunner:
             self.parent.invocation_id,
             parent_attempt_id=self.parent.parent_attempt_id,
             stream_outputs=False,
-            input_limits={
-                candidate.model_ref: candidate.profile.max_input_tokens for candidate in bindings
-            },
+            model_profiles={candidate.model_ref: candidate.profile for candidate in bindings},
         )
         identifier = new_id("summary_input")
         observer.input_source_groups[identifier] = sources
