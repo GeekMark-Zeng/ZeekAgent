@@ -4,16 +4,33 @@ import { desktopAvailable } from "../../bridge/channel-client";
 import { Button, Field, IconButton } from "../../ui";
 import { Localized } from "../../i18n";
 import { useModalFocus } from "./use-modal-focus";
+import { ServiceError, type ConnectionMode } from "../../bridge/protocol";
 export function ConnectionDialog() {
   const {
     endpoint,
+    serviceConnection,
     connect,
     connecting,
     connected,
     connectionError,
     setShowConnection,
   } = useClient();
-  const [value, setValue] = useState(endpoint);
+  const [mode, setMode] = useState<ConnectionMode>(
+    serviceConnection?.mode ?? "managed",
+  );
+  const [value, setValue] = useState(
+    serviceConnection?.mode === "external" ? endpoint : "http://127.0.0.1:8765",
+  );
+  const errorDetails =
+    connectionError instanceof ServiceError
+      ? connectionError.detail.details
+      : null;
+  const errorLog =
+    errorDetails &&
+    typeof errorDetails === "object" &&
+    "log_path" in errorDetails
+      ? String(errorDetails.log_path)
+      : null;
   const panel = useRef<HTMLElement>(null);
   useModalFocus(panel, () => setShowConnection(false));
   return (
@@ -35,13 +52,41 @@ export function ConnectionDialog() {
             />
           </header>
           <div className="modal-body">
-            <Field label="Service URL">
-              <input value={value} onChange={(e) => setValue(e.target.value)} />
+            <Field label="Service mode">
+              <select
+                value={mode}
+                onChange={(event) =>
+                  setMode(event.target.value as ConnectionMode)
+                }
+                disabled={connecting}
+              >
+                <option value="managed">Bundled CoreService</option>
+                <option value="external">External CoreService</option>
+              </select>
             </Field>
+            {mode === "external" && (
+              <Field label="Service URL">
+                <input
+                  value={value}
+                  onChange={(e) => setValue(e.target.value)}
+                />
+              </Field>
+            )}
             <p className="muted">
-              CoreService runs independently on this device. Closing Studio
-              keeps your tasks running.
+              {mode === "managed"
+                ? "Bundled CoreService starts with Studio and stops when Studio exits."
+                : "Studio does not start or stop external services."}
             </p>
+            {mode === "managed" && serviceConnection?.mode === "managed" && (
+              <>
+                <Field label="Service URL">
+                  <code>{serviceConnection.endpoint}</code>
+                </Field>
+                <Field label="Service data directory">
+                  <code>{serviceConnection.data_dir}</code>
+                </Field>
+              </>
+            )}
             {!desktopAvailable() && (
               <p className="error-panel">
                 Open ZeekAgent Studio to connect to CoreService.
@@ -52,13 +97,21 @@ export function ConnectionDialog() {
                 {connectionError.message}
               </p>
             )}
+            {(errorLog ||
+              (mode === "managed" && serviceConnection?.log_path)) && (
+              <Field label="Service log">
+                <code>{errorLog || serviceConnection?.log_path}</code>
+              </Field>
+            )}
             {connected && <p className="inline-result">Connected</p>}
           </div>
           <footer>
             <Button
               primary
               disabled={connecting || !desktopAvailable()}
-              onClick={() => void connect(value)}
+              onClick={() =>
+                void connect(mode === "external" ? value : undefined, mode)
+              }
             >
               {connecting ? "Connecting…" : "Connect"}
             </Button>

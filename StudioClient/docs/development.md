@@ -1,6 +1,6 @@
 # 开发与构建
 
-首次运行、两个进程的启动顺序、前端 DevTools、Rust 断点及 CoreService 调试见 [运行与调试指南](run-and-debug.md)。**当前客户端不会自动启动 CoreService。**
+首次运行、Sidecar 启动、前端 DevTools、Rust 断点及 CoreService 调试见 [运行与调试指南](run-and-debug.md)。**默认模式会自动启动随包提供的 CoreService。**
 
 ## 结构
 
@@ -8,6 +8,8 @@
 |---|---|
 | `src-tauri/src/transport` | 契约路由、HTTP、错误、SSE、文件完整性和取消 |
 | `src-tauri/src/commands` | Tauri Channel 命令、原生文件选择、连接持久化 |
+| `src-tauri/src/sidecar`、`src-tauri/src/bridge.rs` | 服务就绪／退出、连接模式与请求隔离 |
+| `sidecar/`、`scripts/prepare-sidecar.mjs` | 原生启动器、Python 控制入口和可分发运行时准备 |
 | `src/bridge` | Channel 订阅与请求生命周期；不直接访问 CoreService HTTP |
 | `src/state` | 资源缓存、版本隔离、冻结分页、Run 事件投影、任务登记 |
 | `src/features` | 会话、变更、工作流、设置、资源与后台任务 |
@@ -25,13 +27,13 @@ npm ci
 npm run desktop:dev
 ```
 
-开发启动会拉起 Vite `localhost:1420` 和 Tauri。仅查看前端可使用 `npm run dev`，浏览器会明确提示使用桌面程序连接 CoreService，不提供模拟成功或浏览器直连的降级通道。
+开发启动会准备固定版本的 Python／CoreService 运行时，拉起 Vite `localhost:1420`、Tauri 和 Sidecar。准备过程需要 uv，最终用户不需要。源码和锁文件未变化时复用缓存。仅查看前端可使用 `npm run dev`，浏览器没有原生服务连接能力。
 
 ```powershell
 npm run desktop:build
 ```
 
-产物位于 `src-tauri/target/release/zeekagent-studio.exe` 和 `src-tauri/target/release/bundle/nsis/`。安装包使用 Tauri 的 NSIS 构建流程；当前没有配置代码签名凭据。构建不安装、不升级用户的 CoreService。
+产物位于 `src-tauri/target/release/zeekagent-studio.exe` 和 `src-tauri/target/release/bundle/nsis/`。安装包同时携带 `zeekagent-core.exe` 和 `core-runtime/`，不升级外部服务或迁移 `~/.zeek`。直接运行 exe 时需要保留同级运行时文件。当前没有配置代码签名凭据。
 
 ## 契约更新
 

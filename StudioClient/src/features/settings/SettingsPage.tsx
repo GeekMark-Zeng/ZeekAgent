@@ -177,7 +177,7 @@ export function SettingsPage({
             <div className="setting-row">
               <div>
                 <strong>CoreService connection</strong>
-                <p>CoreService runs independently on this device.</p>
+                <p>Use bundled CoreService or connect to an external service.</p>
               </div>
               <Button onClick={() => setShowConnection(true)}>
                 Manage connection

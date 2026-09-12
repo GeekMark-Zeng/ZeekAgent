@@ -8,6 +8,13 @@ export interface ServiceRequest {
   headers: Record<string, string>;
   body?: unknown;
 }
+export type ConnectionMode = "managed" | "external";
+export interface ConnectionInfo {
+  endpoint: string;
+  mode: ConnectionMode;
+  data_dir: string | null;
+  log_path: string | null;
+}
 export interface ServiceResponse<T = unknown> {
   status: number;
   headers: Record<string, string>;
@@ -58,7 +65,7 @@ export type BridgeEvent =
     }
   | { type: "file_saved"; request_id: string; path: string; bytes: number }
   | { type: "selection"; request_id: string; path: string | null }
-  | { type: "connection"; request_id: string; endpoint: string };
+  | ({ type: "connection"; request_id: string } & ConnectionInfo);
 export class ServiceError extends Error {
   constructor(public readonly detail: ErrorDetail) {
     super(detail.message);

@@ -4,6 +4,7 @@ import {
   type BridgeEvent,
   type ServiceRequest,
   type ServiceResponse,
+  type ConnectionMode,
 } from "./protocol";
 import type { Operations, OperationId } from "../contracts/operation-types";
 
@@ -113,13 +114,17 @@ export async function request<K extends OperationId>(
     throw new Error("Unexpected native response type.");
   return event.response as ServiceResponse<Operations[K]["response"]>;
 }
-export async function configureConnection(endpoint?: string) {
+export async function configureConnection(
+  endpoint?: string,
+  mode?: ConnectionMode,
+) {
   const event = await nativeRequest("connection", {
     endpoint: endpoint ?? null,
+    mode: mode ?? null,
   });
   if (event.type !== "connection")
     throw new Error("Unexpected connection response.");
-  return event.endpoint;
+  return event;
 }
 export function subscribe(
   scope: { session_id?: string; run_id?: string; after?: string },

@@ -1,103 +1,83 @@
 # 运行与调试指南
 
-适用于当前 Windows x64 客户端，核对日期：2026-09-12。下面的 PowerShell 命令以仓库位于 `C:\Repos\AgentExplorer\ZeekAgent` 为例；如果位置不同，请替换路径。
+适用于 Windows x64，更新日期：2026-09-12。命令以仓库位于 `C:\Repos\AgentExplorer\ZeekAgent` 为例。
 
-## 客户端启动时会一起启动 CoreService 吗？
+## 客户端会一起启动 CoreService 吗？
 
-**不会。当前客户端只自动连接 CoreService，不会启动、安装或停止 CoreService。开发模式与安装后的正式程序都是如此。**
+**会。现在默认使用内置 Sidecar：启动 Studio 会启动随包提供的 CoreService，等待初始化完成后自动连接；退出 Studio 会关闭本次客户端拥有的 CoreService。**
 
-| 启动方式 | 实际启动的内容 | CoreService |
-|---|---|---|
-| `npm run desktop:dev` | Vite 开发服务器和 Tauri 桌面客户端 | 需要另行启动 |
-| `npm run dev` | Vite 开发服务器，提供浏览器中的界面预览 | 需要另行启动，且普通浏览器没有原生连接能力 |
-| 已安装的 Studio 或 release exe | Tauri 桌面客户端，使用内置前端资源 | 需要另行启动 |
-| `uv run --locked zeekagent` | CoreService | 不会启动 Studio |
+客户端也保留「外部 CoreService」模式。选择并连接外部服务后，后续启动复用该模式，Studio 不负责启动或停止外部服务。
 
-桌面客户端启动后读取保存的服务地址，未配置时使用 `http://127.0.0.1:8765`，然后检查健康状态、订阅事件并加载资源。服务未运行时显示连接错误；之后启动服务，再在连接窗口点击「连接」。
+| 启动方式 | 默认内置模式的行为 |
+|---|---|
+| `npm run desktop:dev` | 准备 Sidecar，启动 Vite、Tauri 和内置 CoreService，自动连接 |
+| 安装后的 Studio／release 程序 | 从安装目录启动内置 CoreService，不需要系统安装 Python 或 uv |
+| `npm run dev` | 只启动 Vite；浏览器没有原生 Sidecar／HTTP 桥接能力 |
+| `uv run --locked zeekagent` | 只启动独立 CoreService，供外部服务模式使用 |
 
-关闭 Studio 不会停止独立运行的 CoreService，也不等同于取消服务中的 Run／Job。需要停止任务时先使用对应的取消操作；需要停服时再结束服务进程。
+旧版只有 `endpoint` 的连接配置首次加载时升级为内置模式，并保留原外部地址字段；不会复制或覆盖原来的 `~/.zeek` 数据。要继续使用原服务，请在连接窗口显式选择「外部 CoreService」。
 
-这一结论来自当前实现：
+## 最快的开发启动方式
 
-- [Tauri 配置](../src-tauri/tauri.conf.json)：开发前置命令只有 `npm run dev`，没有 CoreService sidecar 配置。
-- [Rust 入口](../src-tauri/src/lib.rs)：初始化连接状态、插件和 Channel 命令，没有创建 CoreService 子进程。
-- [连接配置](../src-tauri/src/commands/mod.rs)：读取服务地址并创建 HTTP 客户端。
-- [前端启动](../src/state/ClientProvider.tsx)：在桌面环境调用连接流程，没有启动服务的命令。
-
-## 首次准备
-
-本机需要 Node.js/npm、Rust/Cargo 的 Windows MSVC 工具链、MSVC C++ 构建工具与 Windows SDK、WebView2 Runtime，以及 CoreService 使用的 Python 3.12+ 和 uv。已验收版本见 [开发与构建](development.md)。
-
-先安装锁定的项目依赖：
+构建电脑需要 Node.js/npm、Rust/Cargo 的 MSVC 工具链、MSVC C++ 构建工具、Windows SDK、WebView2 Runtime 和 uv。uv 使用 PATH 中的命令，或仓库现有的 `CoreService/.tools/bootstrap/Scripts/uv.exe`；也可通过 `STUDIO_UV` 指定完整路径。
 
 ```powershell
-Set-Location C:\Repos\AgentExplorer\ZeekAgent\CoreService
-uv sync --locked
-
 Set-Location C:\Repos\AgentExplorer\ZeekAgent\StudioClient
 npm ci
-```
-
-`npm ci` 用于首次安装或 npm 锁文件变化后，日常启动不必重复执行。Rust 依赖在首次编译时由 Cargo 获取，因此第一次桌面启动可能耗时较长。
-
-## 日常开发：分别启动服务和客户端
-
-### 终端一：启动隔离的调试服务
-
-```powershell
-Set-Location C:\Repos\AgentExplorer\ZeekAgent\CoreService
-uv run --locked python -m zeekagent --host 127.0.0.1 --port 8766 --data-dir ..\StudioClient\.validation\core
-```
-
-保持该终端运行。这里使用端口 `8766` 和 `StudioClient/.validation/core` 数据目录，与默认 `8765`、`~/.zeek` 分开；该目录已被 Git 忽略。首次启动时这是一个空服务，需要自行配置工作区和模型。隔离数据目录不会隔离你注册的项目文件，调试写文件功能时请注册专用测试目录。
-
-如果要连接已有的日常服务，可以跳过这一条启动命令。若要启动使用默认配置的服务，在 `CoreService` 目录运行 `uv run --locked zeekagent`；环境变量也可能改变默认配置，详见 [CoreService 启动说明](../../CoreService/README.md#启动服务)。不要让两个实例同时使用同一数据目录。
-
-### 终端二：启动桌面客户端
-
-```powershell
-Set-Location C:\Repos\AgentExplorer\ZeekAgent\StudioClient
 npm run desktop:dev
 ```
 
-该命令自动启动 `http://localhost:1420` 的 Vite，再编译并打开桌面窗口，无须另外运行 `npm run dev`。
+**不需要再打开一个终端手动启动 CoreService。** 第一次启动会下载固定的 Python 3.12.14，按 `CoreService/uv.lock` 安装带哈希校验的运行依赖，构建 CoreService wheel 和 Rust Sidecar 启动器。之后源码与锁文件没有变化时复用生成的运行时。
 
-1. 在桌面窗口右上角打开「本地服务」连接窗口。
-2. 服务地址填入 `http://127.0.0.1:8766`，点击「连接」。连接已有服务时填写其实际地址。
-3. 确认连接成功后，在「设置 → 工作区」注册测试目录，在「设置 → 服务商与模型」配置服务商、凭据引用和独立模型，再创建会话。
+桌面窗口打开后，客户端会自动等待服务就绪。右上角「本地服务」中可以查看模式、实际地址、数据目录和日志位置；启动失败时可在那里重试连接。地址由系统分配，不需要填写固定端口。
 
-地址会保存到 Tauri 的 `app_config_dir/connection.json`，Windows 通常是 `%APPDATA%\dev.zeekagent.studio\connection.json`。下次启动会复用该地址；开发版和正式版使用相同应用标识，因此可能共用这份配置。
+连接成功后，在「设置 → 工作区」注册目录，在「设置 → 服务商与模型」配置服务商、独立模型及凭据引用，然后创建会话。模型调用仍需要有效的模型配置和凭据；Git、Docker 引擎及项目自己的工具链按实际功能准备。
 
-可在任一空闲终端独立检查调试服务：
+只想预先生成 Sidecar 或强制重新构建时：
 
 ```powershell
-curl.exe --fail --show-error http://127.0.0.1:8766/api/v1/health
+npm run prepare:sidecar
+npm run prepare:sidecar -- --force
 ```
 
-健康检查成功只说明服务能响应；模型调用还需要有效的 Provider、ModelProfile 和凭据。健康检查成功但界面仍未连接时，还要检查 SSE 事件订阅错误。
+修改 CoreService 源码后，停止桌面开发进程并重新运行 `npm run desktop:dev`，准备脚本会检测源码变化。Python 源码修改不会自动重载当前 Sidecar。
 
-## 前端调试：React、TypeScript 和样式
+## 地址、数据与退出行为
 
-用 `npm run desktop:dev` 打开桌面客户端后，在窗口中按 **Ctrl + Shift + I**，或右键选择 **Inspect**，打开 WebView 开发者工具。该操作适用于开发构建；当前 release 构建没有启用生产 DevTools。参见 [Tauri 调试说明](https://v2.tauri.app/develop/debug/)。
+| 内容 | 默认位置或规则 |
+|---|---|
+| 内置服务地址 | `http://127.0.0.1:<系统分配端口>/`，每次启动可能不同 |
+| Vite | `http://localhost:1420`，仅用于前端开发 |
+| 开发版服务数据 | Tauri `app_local_data_dir/core-dev` |
+| 正式版服务数据 | Tauri `app_local_data_dir/core` |
+| Sidecar 日志 | Tauri `app_log_dir/core-dev.log` 或 `core.log` |
+| 连接模式与外部地址 | Tauri `app_config_dir/connection.json` |
 
-- **Elements**：检查布局、主题变量、字体、图标与 Tooltip 位置。
+Windows 下 `app_local_data_dir` 通常是 `%LOCALAPPDATA%\dev.zeekagent.studio`，`app_config_dir` 通常是 `%APPDATA%\dev.zeekagent.studio`。实际路径以连接窗口显示为准。开发版和正式版的数据目录分开，连接模式设置可能共用。
+
+独立验收或多配置调试时可在启动 Studio 前设置 `STUDIO_PROFILE_DIR` 为绝对目录；服务数据、连接配置和日志将放在该目录下，运行时位置不变。该选项只隔离服务相关文件，不隔离 WebView 的外观偏好。
+
+内置服务忽略 `ZEEK_HOST`、`ZEEK_PORT`、`ZEEK_DATA_DIR` 和 `ZEEK_ALLOWED_ORIGINS`，地址和数据目录由 Rust 管理；其他 CoreService 环境配置及凭据引用仍可使用。数据目录不会随着退出自动删除。它与原来的 `~/.zeek` 分开，但注册的工作区指向真实项目文件。
+
+正常退出先取消客户端传输，再通过私有 stdin 管道请求 CoreService 优雅停服。超时会清理客户端拥有的 Sidecar 进程树。父进程意外退出时，管道 EOF 和 Windows Job Object 提供退出清理。
+
+**关闭内置模式的 Studio 会中断仍在运行的服务任务。** 这不等于调用业务「取消」接口；再次启动后应检查服务报告的中断／恢复状态。如果希望关闭 Studio 后任务继续执行，请使用独立 CoreService 和外部连接模式。
+
+切换到外部连接时，已经由本次 Studio 启动的内置服务会保留到 Studio 退出，避免在切换界面时中断它的任务。新启动且配置为外部模式的 Studio 不会启动 Sidecar。
+
+## 前端调试
+
+运行 `npm run desktop:dev` 后，在桌面窗口按 **Ctrl + Shift + I**，或右键选择 **Inspect**，打开 WebView 开发者工具。生产构建未启用 DevTools，参见 [Tauri 调试文档](https://v2.tauri.app/develop/debug/)。
+
+- **Elements**：检查布局、主题、字体和 Tooltip。
 - **Console**：查看前端异常和调试输出。
-- **Sources**：定位 TypeScript 源文件，设置断点，观察状态与 Channel 消息。
-- 保存 React／CSS 修改后，Vite 会更新界面；必要时刷新窗口重新检查初始状态。
+- **Sources**：在 TypeScript 中设置断点，观察状态与 Channel 消息。
 
-业务请求经过 `React → Tauri command / Channel → Rust → CoreService`。因此 DevTools 的 Network 面板不是 CoreService HTTP／SSE 流量的完整记录，不能用“没有看到 API 请求”判断客户端没有发请求。
+React／CSS 保存后由 Vite 更新界面。仅做静态界面调整也可运行 `npm run dev`，但真实连接、流式消息及文件功能需要桌面窗口。
 
-排查数据问题时可依次在 [Channel bridge](../src/bridge/channel-client.ts)、[资源状态](../src/state/api.ts)、对应的 `src/features` 页面设置断点；HTTP 状态、响应解析和 SSE 帧则在 Rust 层检查。
+业务路径仍是 `React → Tauri command / Channel → Rust → CoreService`。DevTools 的 Network 面板不会显示完整的 Rust HTTP／SSE 流量。前端可在 [Channel bridge](../src/bridge/channel-client.ts) 和 [资源状态](../src/state/api.ts) 设置断点；服务请求尚未就绪时会明确拒绝，不会退回默认端口访问其他服务。
 
-仅做界面开发时可以单独运行 `npm run dev` 并打开 `http://localhost:1420`。浏览器没有 Tauri 原生桥接，会提示使用桌面程序；真实连接、流式回复、文件选择和上传下载应在桌面程序中调试。
-
-## Rust 调试：传输、Channel 与原生功能
-
-### 终端输出和重新编译
-
-`npm run desktop:dev` 会观察 Rust 文件并在修改后重新编译、重启客户端。重启会重置客户端进程内状态，但不会重启 CoreService。
-
-需要定位启动失败或 panic 时，在启动客户端的 PowerShell 中运行：
+## Rust 调试
 
 ```powershell
 Set-Location C:\Repos\AgentExplorer\ZeekAgent\StudioClient
@@ -105,23 +85,22 @@ $env:RUST_BACKTRACE = "1"
 npm run desktop:dev -- --verbose
 ```
 
-`--verbose` 增加 Tauri CLI 的诊断信息；`RUST_BACKTRACE` 用于 panic 调用栈，不会自动打印每个 HTTP 请求体。当前客户端没有配置完整的请求日志文件或 `RUST_LOG` 日志订阅器。
+`--verbose` 增加 Tauri CLI 诊断输出，`RUST_BACKTRACE` 显示 panic 调用栈，不会自动打印全部 HTTP 请求体。Sidecar 的服务日志在连接窗口标明的文件中，启动前超过 2 MiB 时轮换保留一个 previous 日志。
 
-### 可选：在 VS Code 中设置 Rust 断点
+Rust 热重载会重启桌面进程及其内置服务，数据保留。调试长时间运行的服务任务时，可以使用下面的外部模式，避免客户端重新编译影响服务执行。
 
-下面使用 CodeLLDB 调试桌面进程，配置方式参考 [Tauri 的 VS Code 调试文档](https://v2.tauri.app/develop/debug/vscode/)。仓库当前没有预置一键 F5 配置，以下是可自行保存的示例，不代表该 IDE 流程已经实机验收。
+### 可选：VS Code 断点
 
-1. 安装 CodeLLDB 扩展，用 VS Code 打开整个 `ZeekAgent` 仓库。
-2. 保持前面的 CoreService 终端运行，停止正在运行的 `desktop:dev`，避免重复占用 Vite 端口或打开两个客户端。
-3. 在另一个终端先生成 debug 可执行文件，再保持 Vite 运行：
+安装 CodeLLDB，并用 VS Code 打开整个 `ZeekAgent` 仓库。先停止已有的 `desktop:dev`，然后在终端运行：
 
 ```powershell
 Set-Location C:\Repos\AgentExplorer\ZeekAgent\StudioClient
+npm run prepare:sidecar
 cargo build --manifest-path src-tauri/Cargo.toml --bin zeekagent-studio
 npm run dev
 ```
 
-4. 在仓库根目录的 `.vscode/launch.json` 添加以下配置；如果文件已存在，将条目合入其 `configurations`，保留原有配置。
+在仓库根目录的 `.vscode/launch.json` 中合入以下配置，保留已有配置：
 
 ```json
 {
@@ -139,67 +118,69 @@ npm run dev
 }
 ```
 
-5. 在 [Channel 命令](../src-tauri/src/commands/mod.rs)、[HTTP 客户端](../src-tauri/src/transport/client.rs)、[SSE 订阅](../src-tauri/src/transport/subscription.rs) 或 [文件传输](../src-tauri/src/transport/files.rs) 中设置断点，选择配置并按 F5。
+在 [Sidecar 管理器](../src-tauri/src/sidecar/mod.rs)、[启动与退出](../src-tauri/src/sidecar/process.rs)、[请求桥接](../src-tauri/src/bridge.rs) 或 [传输层](../src-tauri/src/transport/client.rs) 设置断点，再按 F5。桌面启动本身会管理 Sidecar；上述 IDE 配置不会自动启动 Vite，也不会自动重新编译 Rust。
 
-这条调试路径由 IDE 启动已有的 debug exe，不会自动启动 Vite 或 CoreService，也不会自动编译 Rust。修改 Rust 后，先停止调试，再在空闲终端重新执行上述 `cargo build`，然后 F5；Vite 可以继续运行。若调试启动最早期的代码，可在 [Rust 入口](../src-tauri/src/lib.rs) 设置断点。
+修改 Rust 后停止调试、重新执行 `cargo build`，再按 F5。不要对桌面构建使用 `--no-default-features`，它会禁用桌面入口。IDE 示例参考 [Tauri 的 VS Code 调试说明](https://v2.tauri.app/develop/debug/vscode/)，未将 IDE 自动断点流程列为已实机验收。
 
-本项目的 `desktop` 是默认 Cargo feature。不要在桌面构建命令中添加 `--no-default-features`：该参数用于不依赖桌面环境的传输测试，会禁用桌面入口。
+## 外部模式与 Python 调试
 
-## CoreService 调试
+需要直接调试 CoreService 源码，或希望它独立持续运行时，在单独终端启动：
 
-CoreService 是独立的 Python 进程。查看终端一的启动／异常输出，并结合客户端错误中的 `code`、`request_id` 和 `details` 定位请求。当前 CLI 关闭了 Uvicorn access log，不会逐条打印成功的 HTTP 访问；客户端连通性应使用健康检查和实际操作判断。
+```powershell
+Set-Location C:\Repos\AgentExplorer\ZeekAgent\CoreService
+uv sync --locked
+uv run --locked python -m zeekagent --host 127.0.0.1 --port 8766 --data-dir ..\StudioClient\.validation\core
+```
 
-需要 Python 断点时，在支持 Python 的 IDE 中使用以下运行参数，并先停止终端一的同一服务实例：
+然后在 Studio 的「本地服务」中选择「外部 CoreService」，填入 `http://127.0.0.1:8766` 并连接。下次启动会保留外部模式。如果使用仓库内 uv，请把命令中的 `uv` 替换为 `.\.tools\bootstrap\Scripts\uv.exe`。
 
-| 设置 | 值 |
-|---|---|
-| Python 解释器 | `CoreService/.venv/Scripts/python.exe` |
-| 启动方式 | Python module |
-| 模块 | `zeekagent` |
-| 工作目录 | 仓库中的 `CoreService` |
-| 参数 | `--host 127.0.0.1 --port 8766 --data-dir ../StudioClient/.validation/core` |
+健康检查可在空闲终端执行：
 
-从 [CLI](../../CoreService/src/zeekagent/cli.py) 或 [应用工厂](../../CoreService/src/zeekagent/api/app.py) 开始定位。IDE 需要相应 Python 调试器；本仓库没有预置此调试配置。
+```powershell
+curl.exe --fail --show-error http://127.0.0.1:8766/api/v1/health
+```
 
-当前 CLI 没有开启 Python 自动重载。修改服务代码后应停止并重新启动服务，再在客户端确认连接恢复。不要为热重载直接改用多 worker 启动方式；服务使用单 worker 和数据目录锁。
+Python IDE 使用解释器 `CoreService/.venv/Scripts/python.exe`、模块 `zeekagent`、工作目录 `CoreService`，参数与上面一致。先停止同一目录的原实例，再用调试器启动；不要同时占用数据目录锁。当前 CoreService CLI 没有 Python 自动重载，也没有开启逐条 HTTP access log。
 
-## 构建与运行正式程序
+内置 Python 位于程序资源目录的 `core-runtime/python.exe`，但日常 Python 源码断点调试建议使用上述源码环境。打包运行时包含真正的解释器、venv／pip、包元数据、可选 Docker 依赖和 vendor ripgrep；相关执行逻辑仍由 CoreService 实现。
+
+## 构建与分发
 
 ```powershell
 Set-Location C:\Repos\AgentExplorer\ZeekAgent\StudioClient
 npm run desktop:build
 ```
 
-该命令先构建前端，再构建 Rust 和 NSIS 安装包。产物为：
+产物为 `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe`。安装包会携带桌面程序、Sidecar 启动器和 Python／CoreService 运行时，最终用户无须安装 Python、uv 或 Node.js。
 
-- 直接运行：`src-tauri/target/release/zeekagent-studio.exe`。
-- 安装包：`src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe`。
+直接运行构建目录中的 `src-tauri/target/release/zeekagent-studio.exe` 时，必须同时保留旁边的 `zeekagent-core.exe` 和 `core-runtime/`，不能只复制 Studio 单个 exe。构建产物和生成运行时不提交 Git。当前准备脚本只支持 Windows x64，不会把该二进制误用于其他平台。
 
-正式程序不依赖 Vite 开发服务器，仍需单独启动 CoreService。构建和安装 Studio 不会附带安装 Python 服务。更多产物信息见 [Windows 交付说明](release-artifacts.md)。
+## 常见问题
 
-## 常见问题与结束调试
-
-| 现象 | 检查方法 |
+| 现象 | 处理 |
 |---|---|
-| 客户端打开了，但连接被拒绝 | 先启动 CoreService；用 `curl.exe` 检查同一个地址，确认连接窗口使用的是 8765 还是 8766 |
-| 已启动服务，但界面数据与预期不同 | 核对客户端保存的地址以及服务的 `--data-dir`；隔离调试数据不会自动带入日常设置 |
-| Vite 提示 1420 被占用 | 本项目启用 `--strictPort`；停止自己之前运行的 Vite 或 `desktop:dev`，不要同时启动两套 |
-| CoreService 提示端口或目录无法使用 | 检查已有实例；更换端口时也要使用独立数据目录，并更新客户端连接地址 |
-| 浏览器可以看界面，但不能连接服务 | 改用 `npm run desktop:dev` 打开的原生窗口 |
-| Rust 断点不命中 | 核对 IDE 启动的是当前 debug exe，重新编译；不要附加到 Vite、Python 或 WebView2 子进程 |
-| CLI 直接编译时报 `link.exe` 或 SDK 缺失 | 检查 MSVC C++ 构建工具、Windows SDK 和 Rust MSVC 工具链，重新打开终端后再编译 |
-| 界面能连接，但模型调用失败 | 检查 Provider、独立模型配置和服务端凭据引用；查看实际测试结果与错误详情 |
+| 内置服务缺失 | 开发环境运行 `npm run prepare:sidecar`；安装环境重新安装完整安装包 |
+| 内置服务启动失败或超时 | 查看连接窗口中的服务日志；检查另一 Studio 是否持有相同数据目录锁 |
+| 内置服务能启动但看不到旧数据 | 内置模式使用独立目录；要使用原数据，请切换回相应外部服务，不要直接覆盖数据库 |
+| 外部服务连接被拒绝 | 确认独立服务已启动、地址正确，并执行健康检查 |
+| Vite 提示 1420 被占用 | 停止自己之前启动的 Vite／desktop:dev，不要同时启动两套 |
+| Rust 构建缺少 linker／SDK | 检查 MSVC C++ 构建工具、Windows SDK 和 Rust MSVC 工具链 |
+| 模型调用失败 | 核对 Provider、ModelProfile、凭据及实际测试结果；Sidecar 启动成功不代表模型配置完成 |
+| 关闭程序后任务中断 | 内置服务随客户端退出；需要后台持续运行时使用外部服务模式 |
 
-结束开发时，在运行 `desktop:dev` 的终端按 Ctrl+C；如果通过 IDE 和单独的 Vite 调试，分别停止 IDE 调试和 Vite。需要结束 CoreService 时，在它自己的终端按 Ctrl+C。数据目录会保留供下次使用，停止服务不会自动清空数据。
+正常结束 `desktop:dev` 时，在其终端按 Ctrl+C。IDE 调试时分别停止调试和 Vite。外部服务需要在它自己的终端按 Ctrl+C。
 
-## 修改后的最小验证
+## 验证命令
 
-以下命令都在 `StudioClient` 目录运行，按修改范围选择，不必每次全部执行：
+按修改范围选择执行，不必每次运行全部用例：
 
 ```powershell
+Set-Location C:\Repos\AgentExplorer\ZeekAgent\StudioClient
 npm run typecheck
-npm test -- tests/channel-client.test.ts
-cargo test --manifest-path src-tauri/Cargo.toml --no-default-features --test transport
+npm test -- tests/connection-dialog.test.tsx tests/channel-client.test.ts
+cargo test --manifest-path src-tauri/Cargo.toml --no-default-features --test sidecar_config
+npm run test:sidecar
+cargo test --manifest-path src-tauri/Cargo.toml --no-default-features --test live_sidecar -- --ignored --test-threads=1
 ```
 
-上面分别是前端类型检查、Channel 定向用例、Rust 传输用例。其他模块选择对应测试文件；需要多模块交付验收时再按 [测试说明](testing.md) 执行相关完整套件和真实服务联调。仅修改本文档时不需要重新运行程序测试或重新构建安装包。
+最后两条需要先准备 Sidecar；它们使用临时数据目录，验证真实内置运行时、进程清理和启动生命周期。其他模块与完整验收见 [测试说明](testing.md)。

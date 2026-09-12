@@ -93,8 +93,22 @@ CoreService README 中旧统计与当前实现不一致；客户端统计以机�
 
 ## D01：运行与调试说明（2026-09-12）
 
+以下为该提交时的历史行为，后续 S09 已将默认启动方式改为 Sidecar。
+
 - 新增 [运行与调试指南](run-and-debug.md)，提供依赖准备、两个终端分别启动 CoreService 和桌面客户端的命令，并说明默认端口与隔离调试端口、数据目录和连接地址持久化。
 - 根据 Tauri 配置、Rust 初始化和 React 连接流程明确：开发版和正式版都不自动启动 CoreService，关闭客户端也不停止服务。本次没有改变进程生命周期或客户端代码。
 - 补充 WebView DevTools、Rust CLI 输出与可选 CodeLLDB 断点配置、Python 模块调试参数、正式构建、停止流程和常见问题；可选 IDE 配置明确标注尚未实机验收。
 - 核对 npm／Cargo 脚本、CoreService CLI 参数、`tauri dev --help` 及文档链接。纯 Markdown 变更，不重复运行程序测试套件或构建安装包。
 - 本部分提交主题：`docs(studio): explain running debugging and service lifecycle`。
+
+## S09：CoreService Sidecar（2026-09-12）
+
+- 默认模式改为内置 CoreService：Tauri setup 自动启动，连接命令通过 Channel 返回就绪地址、模式、数据目录和日志。保留显式外部模式，客户端不会认领或终止外部服务。
+- Tauri `externalBin` 打包原生启动器，资源目录携带固定 Python 3.12.14、CoreService wheel 和全部锁定运行依赖（包含 sandbox extra）。保持真正的解释器、venv、包元数据及 vendor ripgrep，无须最终用户安装 Python／uv。
+- 系统分配回环端口，私有就绪消息绑定本次随机启动身份。内置开发／正式数据分别使用 `core-dev`／`core`，不迁移 `~/.zeek`；Job 本地记录按数据目录识别内置服务。支持独立 `STUDIO_PROFILE_DIR` 验收目录。
+- 请求桥接在未就绪及切换失败时拒绝业务请求，取消全部旧连接传输。退出采用私有控制管道、EOF、启动等待取消及超时清理；Windows Job Object 在创建 Python 子进程前建立拥有关系。
+- 工作区真实创建测试先复现超时，定位并隔离传给 Git 子进程的控制 stdin；随后数据锁冲突测试复现了主线程关闭读取中管道的阻塞，修复后两项定向通过。未修改 CoreService 业务源码。
+- 94 项前端、18 项 Rust 常规、3 项 Node 契约通过；4 项真实 Sidecar 生命周期和 3 项随包运行时用例分别通过。类型、文案和契约检查通过；没有重复 CoreService 全套测试。
+- Windows 完整安装包已构建；实际桌面窗口自动启动随包服务，健康检查正常，关闭窗口后客户端退出码为 0 且服务停止。首次受限沙箱中的窗口探测失败未计入通过证据，随后在正常桌面环境完成验证。
+- 更新架构、IPC、功能清单、使用、运行调试、运维、测试和交付说明；本部分提交主题：`feat(studio): bundle and manage CoreService sidecar`。
+- 最终随包程序再次通过桌面窗口、健康、真实工作区创建及正常关闭验证；控制入口源码与 release 副本哈希一致。安装包大小 55,454,750 字节，校验值见 [交付产物](release-artifacts.md)；临时验收数据已清理。

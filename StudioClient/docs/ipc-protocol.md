@@ -7,7 +7,7 @@
 | `service_request` | request_id、operation、path、query、headers、body | response／error |
 | `subscribe_events` | subscription_id、session_id／run_id、after | stream_state／stream_event |
 | `cancel_request` | request_id／subscription_id | 只取消客户端传输，不调用服务取消 Run |
-| `connection` | request_id、可选 endpoint | connection／error |
+| `connection` | request_id、可选 endpoint、可选 mode（managed／external） | connection／error；内置模式等待就绪后响应 |
 | `upload_file` | request_id、purpose、可选 session_id | transfer_progress、response／error |
 | `download_file` | request_id、artifact_id、建议 filename | transfer_progress、file_saved／error |
 | `choose_directory` | request_id | selection，用户取消时 path 为 null |
@@ -16,6 +16,10 @@
 所有业务结果经命令传入的 `Channel<BridgeEvent>`。invoke 的完成只表示调用结束，不从返回值取业务数据。前端持续持有 Channel 至请求完成或订阅清理，忽略不匹配 request_id 的响应。
 
 ## HTTP 结果
+
+`connection` 结果包含 `endpoint`、`mode`、`data_dir` 和 `log_path`。后两个字段在外部模式下为 null；内置地址是本次子进程通过私有 stdout 返回、经过启动随机身份校验的回环地址。前端不启动进程、不读取启动文件、不接触 shell 插件权限。
+
+服务配置成功前，所有业务请求均返回 `service_not_ready`。切换连接首先撤销旧连接并取消其传输；启动失败不会继续向旧端口请求。`sidecar_missing`、`sidecar_start_failed`、`sidecar_exited`、`sidecar_timeout` 等错误通过原有 Channel 返回，启动诊断包含日志及数据路径。
 
 response 包含 status、headers、data，以及非 JSON 内容的可选 body_base64。ETag、Location、X-Request-ID 等响应头保持原值。error 包含 code、message、retryable、status、服务 request_id、服务 details 与响应头。普通响应最多 32MiB；大文件通过原生下载直接保存，避免进入 React 堆。
 

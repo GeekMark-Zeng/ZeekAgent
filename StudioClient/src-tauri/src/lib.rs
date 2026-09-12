@@ -1,3 +1,5 @@
+pub mod bridge;
+pub mod sidecar;
 pub mod transport;
 
 #[cfg(feature = "desktop")]
@@ -6,12 +8,46 @@ pub mod commands;
 #[cfg(feature = "desktop")]
 pub fn run() {
     use tauri::Manager;
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
             let config = app.path().app_config_dir()?.join("connection.json");
-            app.manage(commands::BridgeState::new(config)?);
+            let paths = sidecar::SidecarPaths {
+                executable: std::env::current_exe()?
+                    .parent()
+                    .ok_or("Missing application directory")?
+                    .join(if cfg!(windows) {
+                        "zeekagent-core.exe"
+                    } else {
+                        "zeekagent-core"
+                    }),
+                runtime: app.path().resource_dir()?.join("core-runtime"),
+                data_dir: app
+                    .path()
+                    .app_local_data_dir()?
+                    .join(if cfg!(debug_assertions) {
+                        "core-dev"
+                    } else {
+                        "core"
+                    }),
+                log_path: app.path().app_log_dir()?.join(if cfg!(debug_assertions) {
+                    "core-dev.log"
+                } else {
+                    "core.log"
+                }),
+                config_path: config,
+            };
+            let paths = match std::env::var_os("STUDIO_PROFILE_DIR") {
+                Some(profile) => paths.with_profile(std::path::Path::new(&profile))?,
+                None => paths,
+            };
+            app.manage(commands::BridgeState::new(paths)?);
+            let handle = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                let state = handle.state::<commands::BridgeState>();
+                let _ = state.configure(None, None).await;
+            });
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -24,6 +60,21 @@ pub fn run() {
             commands::choose_directory,
             commands::open_external
         ])
-        .run(tauri::generate_context!())
+        .build(tauri::generate_context!())
         .expect("Unable to run ZeekAgent Studio");
+    let exiting = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    app.run(move |handle, event| {
+        if let tauri::RunEvent::ExitRequested { api, code, .. } = event {
+            if code.is_none() || !exiting.load(std::sync::atomic::Ordering::SeqCst) {
+                api.prevent_exit();
+                if !exiting.swap(true, std::sync::atomic::Ordering::SeqCst) {
+                    let handle = handle.clone();
+                    tauri::async_runtime::spawn(async move {
+                        handle.state::<commands::BridgeState>().shutdown().await;
+                        handle.exit(0);
+                    });
+                }
+            }
+        }
+    });
 }

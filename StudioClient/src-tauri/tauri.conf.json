@@ -4,9 +4,9 @@
   "version": "0.1.0",
   "identifier": "dev.zeekagent.studio",
   "build": {
-    "beforeDevCommand": "npm run dev",
+    "beforeDevCommand": "npm run prepare:sidecar && npm run dev",
     "devUrl": "http://localhost:1420",
-    "beforeBuildCommand": "npm run build",
+    "beforeBuildCommand": "npm run prepare:sidecar && npm run build",
     "frontendDist": "../dist"
   },
   "app": {
@@ -16,5 +16,12 @@
       "devCsp": "default-src 'self'; connect-src ipc: http://ipc.localhost ws://localhost:1420; img-src 'self' asset: http://asset.localhost blob: data:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; script-src 'self' 'unsafe-eval'; object-src 'none'; base-uri 'self'"
     }
   },
-  "bundle": {"active":true,"targets":["nsis"],"shortDescription":"ZeekAgent CoreService desktop client","icon":["icons/icon.ico"]}
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "shortDescription": "ZeekAgent CoreService desktop client",
+    "icon": ["icons/icon.ico"],
+    "externalBin": ["binaries/zeekagent-core"],
+    "resources": {"resources/core-runtime/": "core-runtime/"}
+  }
 }

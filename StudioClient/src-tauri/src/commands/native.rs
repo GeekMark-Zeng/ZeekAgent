@@ -25,9 +25,8 @@ pub async fn upload_file(
         let path = selected
             .into_path()
             .map_err(|_| ClientError::new("invalid_file", "Select a local file."))?;
-        let cancel = state.register(&request_id)?;
-        let result = state
-            .client()
+        let (client, cancel) = state.begin(&request_id)?;
+        let result = client
             .upload(
                 &request_id,
                 &path,
@@ -73,9 +72,8 @@ pub async fn download_file(
         let path = selected
             .into_path()
             .map_err(|_| ClientError::new("invalid_file", "Select a local file."))?;
-        let cancel = state.register(&request_id)?;
-        let result = state
-            .client()
+        let (client, cancel) = state.begin(&request_id)?;
+        let result = client
             .download(
                 &request_id,
                 &artifact_id,

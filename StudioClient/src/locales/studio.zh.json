@@ -277,5 +277,13 @@
   "Once": "\u4ec5\u672c\u6b21",
   "Queued": "\u6392\u961f\u4e2d",
   "Uploading\u2026": "\u6b63\u5728\u4e0a\u4f20\u2026",
-  "Workflow output": "\u5de5\u4f5c\u6d41\u8f93\u51fa"
+  "Workflow output": "\u5de5\u4f5c\u6d41\u8f93\u51fa",
+  "Service mode": "\u670d\u52a1\u6a21\u5f0f",
+  "Bundled CoreService": "\u5185\u7f6e CoreService",
+  "External CoreService": "\u5916\u90e8 CoreService",
+  "Bundled CoreService starts with Studio and stops when Studio exits.": "\u5185\u7f6e CoreService \u968f Studio \u542f\u52a8\uff0c\u5e76\u5728 Studio \u9000\u51fa\u65f6\u505c\u6b62\u3002",
+  "Studio does not start or stop external services.": "Studio \u4e0d\u4f1a\u542f\u52a8\u6216\u505c\u6b62\u5916\u90e8\u670d\u52a1\u3002",
+  "Service data directory": "\u670d\u52a1\u6570\u636e\u76ee\u5f55",
+  "Service log": "\u670d\u52a1\u65e5\u5fd7",
+  "Use bundled CoreService or connect to an external service.": "\u4f7f\u7528\u5185\u7f6e CoreService\uff0c\u6216\u8fde\u63a5\u5916\u90e8\u670d\u52a1\u3002"
 }

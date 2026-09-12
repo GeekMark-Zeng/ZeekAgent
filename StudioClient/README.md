@@ -1,15 +1,15 @@
 # ZeekAgent StudioClient
 
-正式桌面客户端，采用 Tauri 2、Rust、React、TypeScript 和 Vite。界面以已确认的 Precision Console Demo 为基准。核心服务独立运行，关闭客户端不取消服务任务。
+正式桌面客户端，采用 Tauri 2、Rust、React、TypeScript 和 Vite。界面以已确认的 Precision Console Demo 为基准，默认通过 Sidecar 启动随客户端打包的 CoreService。
 
-**启动 Studio 不会自动启动 CoreService，开发模式和安装后的程序都需要先另行启动服务。** 两个终端的启动步骤、前端／Rust／Python 调试方法见 [运行与调试指南](docs/run-and-debug.md)。
+**启动 Studio 会自动启动并连接内置 CoreService，退出时关闭自己启动的服务。** 外部服务模式仍可手动选择。启动、打包和前端／Rust／Python 调试方法见 [运行与调试指南](docs/run-and-debug.md)。
 
 ## 使用
 
 Windows x64 安装包：`src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe`。直接启动程序：`src-tauri/target/release/zeekagent-studio.exe`。构建产物不提交 Git，可按下面的命令重新生成。
 
-1. 按 [CoreService 启动说明](../CoreService/README.md#启动服务)启动本机服务，默认地址为 `http://127.0.0.1:8765`。
-2. 启动 Studio，在右上角「本地服务」中确认连接。浏览器预览仅用于前端开发，连接服务需要桌面程序。
+1. 安装并启动 Studio，客户端自动启动内置服务，无须自行安装 Python 或单独启动 CoreService。
+2. 在右上角「本地服务」中查看连接、数据目录和日志；也可选择外部 CoreService 并填写已有服务的地址。浏览器预览仅用于前端开发。
 3. 在「设置 → 工作区」注册目录，在「设置 → 服务商与模型」添加连接和独立模型，然后创建会话。
 
 ```powershell

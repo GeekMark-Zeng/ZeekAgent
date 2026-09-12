@@ -1,0 +1,110 @@
+"""Verify that the packaged runtime remains relocatable and retains native Python features."""
+
+import json
+from pathlib import Path
+import queue
+import subprocess
+import tempfile
+import threading
+import time
+import unittest
+import urllib.request
+
+STUDIO = Path(__file__).resolve().parents[2]
+RUNTIME = STUDIO / "src-tauri/resources/core-runtime"
+LAUNCHER = STUDIO / "src-tauri/binaries/zeekagent-core-x86_64-pc-windows-msvc.exe"
+
+
+class BundleTests(unittest.TestCase):
+    def test_interpreter_supports_plugin_venvs_native_processes_and_vendor_search(self) -> None:
+        probe = """
+import asyncio, os, pathlib, subprocess, sys
+from zeekagent.integrations.native_process import NativeExecutor
+from zeekagent.integrations.windows_job import WindowsJob
+import zeekagent
+root = pathlib.Path(sys.argv[1])
+assert 'CoreService' not in str(sys.path), sys.path
+assert pathlib.Path(sys.base_prefix) == pathlib.Path(sys.executable).parent
+job = WindowsJob(os.getpid())
+async def sink(name, data):
+    pass
+async def check():
+    result = await NativeExecutor().run([sys.executable, '-I', '-c', 'print(42)'], root, sink, timeout_seconds=10, max_output_bytes=1000)
+    assert result.exit_code == 0, result
+    assert result.stdout.strip() == b'42', result
+asyncio.run(check())
+subprocess.run([sys.executable, '-I', '-m', 'venv', str(root / 'plugin')], check=True, capture_output=True)
+python = root / 'plugin/Scripts/python.exe'
+assert subprocess.check_output([str(python), '-I', '-c', 'print(21 * 2)']).strip() == b'42'
+assert b'pip ' in subprocess.check_output([str(python), '-I', '-m', 'pip', '--version'])
+rg = pathlib.Path(zeekagent.__file__).parent / 'vendor/ripgrep/win32-x86_64/rg.exe'
+assert b'ripgrep 15.2.0' in subprocess.check_output([str(rg), '--version'])
+print('native processes, plugin venv, pip, and vendor search verified', flush=True)
+os._exit(0)
+"""
+        with tempfile.TemporaryDirectory() as directory:
+            result = subprocess.run(
+                [str(RUNTIME / "python.exe"), "-I", "-c", probe, directory],
+                cwd=directory, capture_output=True, text=True, timeout=60,
+                creationflags=subprocess.CREATE_NO_WINDOW,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("native processes, plugin venv, pip, and vendor search verified", result.stdout)
+
+    def launch(self, directory: str) -> tuple[subprocess.Popen, dict]:
+        process = subprocess.Popen(
+            [str(LAUNCHER), str(RUNTIME), "--data-dir", directory, "--nonce", "bundle-test"],
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            text=True, creationflags=subprocess.CREATE_NO_WINDOW,
+        )
+        self.addCleanup(self.cleanup_process, process)
+        output: queue.Queue[str] = queue.Queue()
+        threading.Thread(target=lambda: output.put(process.stdout.readline()), daemon=True).start()
+        line = output.get(timeout=60)
+        self.assertTrue(line.startswith("STUDIO_CORE_READY "), line)
+        ready = json.loads(line.removeprefix("STUDIO_CORE_READY "))
+        self.assertEqual(ready["nonce"], "bundle-test")
+        return process, ready
+
+    @staticmethod
+    def cleanup_process(process: subprocess.Popen) -> None:
+        if process.stdin and not process.stdin.closed:
+            process.stdin.close()
+        try:
+            process.wait(timeout=25)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait(timeout=5)
+        if process.stdout:
+            process.stdout.close()
+
+    def assert_stopped(self, endpoint: str) -> None:
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        deadline = time.monotonic() + 5
+        while time.monotonic() < deadline:
+            try:
+                with opener.open(endpoint + "/api/v1/health", timeout=0.2):
+                    pass
+            except OSError:
+                return
+            time.sleep(0.05)
+        self.fail("The owned service still responds after its parent exited")
+
+    def test_parent_pipe_eof_requests_graceful_service_shutdown(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            process, ready = self.launch(directory)
+            process.stdin.close()
+            self.assertEqual(process.wait(timeout=25), 0)
+            self.assert_stopped(ready["endpoint"])
+            self.assertTrue((Path(directory) / "zeek.db").is_file())
+
+    def test_forced_launcher_exit_terminates_the_owned_python_process(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            process, ready = self.launch(directory)
+            process.kill()
+            process.wait(timeout=5)
+            self.assert_stopped(ready["endpoint"])
+
+
+if __name__ == "__main__":
+    unittest.main()

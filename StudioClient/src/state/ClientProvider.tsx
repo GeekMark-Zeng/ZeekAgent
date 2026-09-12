@@ -14,6 +14,7 @@ import {
 import { CoreApi } from "./api";
 import { Context, type Page, type ActionDialog } from "./client-context";
 import { Localized } from "../i18n";
+import type { ConnectionInfo, ConnectionMode } from "../bridge/protocol";
 
 export function ClientProvider({ children }: { children: ReactNode }) {
   const api = useMemo(() => new CoreApi(), []);
@@ -21,6 +22,8 @@ export function ClientProvider({ children }: { children: ReactNode }) {
   const [selectedSessionId, selectSession] = useState("");
   const [workspaceId, selectWorkspace] = useState("");
   const [endpoint, setEndpoint] = useState("http://127.0.0.1:8765/");
+  const [serviceConnection, setServiceConnection] =
+    useState<ConnectionInfo | null>(null);
   const [connected, setConnected] = useState(false);
   const [connecting, setConnecting] = useState(false);
   const [connectionError, setConnectionError] = useState<Error | null>(null);
@@ -31,22 +34,30 @@ export function ClientProvider({ children }: { children: ReactNode }) {
   const recover = useRef<() => void>(() => {});
   const activeEndpoint = useRef("");
   const connect = useCallback(
-    async (endpoint?: string) => {
+    async (endpoint?: string, mode?: ConnectionMode) => {
       cleanup.current();
       api.clear();
       setConnected(false);
       setConnecting(true);
       setConnectionError(null);
       try {
-        const configured = await configureConnection(endpoint);
-        if (activeEndpoint.current && activeEndpoint.current !== configured) {
+        const configured = await configureConnection(endpoint, mode);
+        setServiceConnection(configured);
+        if (
+          activeEndpoint.current &&
+          activeEndpoint.current !== configured.endpoint
+        ) {
           selectSession("");
           selectWorkspace("");
           openAction(null);
         }
-        activeEndpoint.current = configured;
-        setEndpoint(configured);
-        api.jobs.useConnection(configured);
+        activeEndpoint.current = configured.endpoint;
+        setEndpoint(configured.endpoint);
+        api.jobs.useConnection(
+          configured.mode === "managed"
+            ? `studio:managed:${configured.data_dir}`
+            : configured.endpoint,
+        );
         await api.read("getHealth");
         await new Promise<void>((resolve, reject) => {
           let opened = false;
@@ -143,6 +154,7 @@ export function ClientProvider({ children }: { children: ReactNode }) {
         workspaceId,
         selectWorkspace,
         endpoint,
+        serviceConnection,
         connected,
         connecting,
         connectionError,

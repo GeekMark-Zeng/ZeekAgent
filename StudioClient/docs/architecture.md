@@ -16,11 +16,24 @@ flowchart LR
   CORE --> HTTP
   HTTP -->|Channel 响应、错误、事件、传输进度| STORE[前端资源缓存与事件投影]
   STORE --> UI
+  IPC --> OWNER[Rust Sidecar 生命周期]
+  OWNER --> LAUNCH[随包提供的原生启动器]
+  LAUNCH --> CORE
 ```
 
 命令返回值仅表示命令调度／校验是否成功。业务响应、HTTP 错误、SSE 信封和文件传输结果都经 Channel 交付；不使用全局 Tauri Event 承载业务数据。普通请求有独立 request_id，流有独立 subscription_id，可取消客户端订阅但不隐式取消 CoreService Run。
 
 ## 3. 模块
+
+默认配置为内置服务：Tauri setup 在后台启动 Sidecar，前端连接请求等待同一个启动结果。子进程先绑定 `127.0.0.1:0` 并完成 CoreService lifespan，再通过 stdout 返回含随机启动身份的就绪消息。地址不能指向其他服务，也不需要固定端口探测。启动超时为 60 秒，退出信号可取消等待。
+
+Sidecar 由 Tauri `externalBin` 分发原生启动器，由 `resources` 分发完整 Python 3.12.14 运行时和按 CoreService 锁文件安装的 wheel／依赖。保留真正的 `sys.executable`、venv、包元数据和 vendor ripgrep，保证原生命令与插件环境逻辑能够工作。Python 封装只管理启动、就绪和退出，不替代 CoreService 业务实现。
+
+父进程控制管道在服务入口复制为不可继承的独立描述符，普通 stdin 重定向到空设备。CoreService 创建的 Git／工具子进程不会读到这条控制管道，也不会因共享控制输入阻塞。
+
+关闭客户端时先请求优雅退出；stdin EOF 也触发退出，超时清理拥有的进程。Windows 启动器在创建 Python 子进程前加入 kill-on-close Job Object，覆盖它拥有的后代。外部连接模式不启动、不认领外部进程；从内置切到外部时保留已启动的内置服务到客户端退出。
+
+内置正式数据使用应用本地数据目录的 `core`，开发数据使用 `core-dev`，不会自动迁移外部服务的 `~/.zeek`。连接设置持久化模式及外部地址；内置 Job 记录使用数据目录身份，避免随机端口变化丢失记录。完整运行说明见 [运行与调试指南](run-and-debug.md)。
 
 | 层 | 职责 |
 |---|---|
@@ -32,6 +45,8 @@ flowchart LR
 | `src/styles/` | 延续 Demo 的视觉变量与组件布局 |
 | `src-tauri/src/transport/` | Reqwest HTTP、SSE 解码、重连及文件内容接收 |
 | `src-tauri/src/commands/` | Tauri Channel 命令、系统文件选择、连接配置 |
+| `src-tauri/src/bridge.rs`、`src-tauri/src/sidecar/` | 就绪前请求隔离、服务模式、启动身份、退出和日志 |
+| `sidecar/` | 随包启动器、服务控制入口与运行时完整性测试 |
 
 每个源文件少于 1,500 行。生成结果按模型及业务组分片，避免不可审阅的超大文件。
 
@@ -56,7 +71,7 @@ Run 订阅使用冻结业务快照及其分页后，从 snapshot_cursor 继续�
 - 模式和默认模型变更只影响下一轮；活动 Run 使用冻结配置。
 - 忙碌时 queue 创建后续 Turn，steer 提交当前 Run 输入；accepted 与 applied 分开显示。
 - 批准需要当前版本及 action_digest；变更命令后重新提交审批决定；不自动扩大授权。
-- unknown 操作先核对证据，后显式恢复；取消订阅和关闭窗口不是取消任务。
+- unknown 操作先核对证据，后显式恢复；取消订阅不是取消任务。退出桌面会停止其拥有的内置服务，未完成任务按 CoreService 中断／恢复语义处理，外部服务不受影响。
 - 接受变更、应用变更、Git 提交和推送分别操作；预览绑定 digest 和版本。
 - 分叉预览、历史重放预检、分享预览和安装计划需要用户审核服务生成的具体结果后继续。
 - Provider 连接与独立模型在 Settings；用途分配和 Memory 单独列出。

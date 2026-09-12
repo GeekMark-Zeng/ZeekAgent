@@ -113,6 +113,9 @@ pub enum BridgeEvent {
     Connection {
         request_id: String,
         endpoint: String,
+        mode: crate::sidecar::ConnectionMode,
+        data_dir: Option<String>,
+        log_path: Option<String>,
     },
 }
 

@@ -3,6 +3,7 @@ import type { OperationId } from "../contracts/operation-types";
 import type { RequestOptions } from "../bridge/channel-client";
 import type { CoreApi } from "./api";
 import type { RecordValue } from "./records";
+import type { ConnectionInfo, ConnectionMode } from "../bridge/protocol";
 export type Page =
   | "sessions"
   | "workflows"
@@ -32,10 +33,11 @@ export interface ClientContext {
   workspaceId: string;
   selectWorkspace: (id: string) => void;
   endpoint: string;
+  serviceConnection: ConnectionInfo | null;
   connected: boolean;
   connecting: boolean;
   connectionError: Error | null;
-  connect: (endpoint?: string) => Promise<void>;
+  connect: (endpoint?: string, mode?: ConnectionMode) => Promise<void>;
   dialog: ActionDialog | null;
   openAction: (dialog: ActionDialog) => void;
   closeDialog: () => void;

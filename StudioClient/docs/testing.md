@@ -2,6 +2,32 @@
 
 验收日期：2026-09-12。CoreService 源代码未在本任务中修改。
 
+## S09：Sidecar 验证
+
+| 检查 | 结果 | 范围 |
+|---|---|---|
+| 完整前端套件 | 94 项通过 | 新增连接模式选择、Channel 服务身份与诊断，原有前端行为回归 |
+| Rust 常规套件 | 18 项通过 | 原有 12 项传输测试，以及 6 项配置迁移、外部模式、就绪前请求隔离、配置验证和独立 profile 用例 |
+| Node 契约 | 3 项通过 | 149 个 API 操作和请求约束仍一致 |
+| `live_sidecar` | 4 项定向通过 | 并发只启动一次、真实工作区跨重启保留、外部服务不被关闭、数据锁冲突、启动超时及启动中退出清理 |
+| `npm run test:sidecar` | 3 项通过 | 随包解释器／插件 venv 与 pip／原生命令／vendor ripgrep、父管道 EOF、强制终止启动器后的进程树清理 |
+| 静态检查 | 通过 | TypeScript、530 项界面文案、OpenAPI／校验器无漂移 |
+| Windows 桌面运行 | 通过 | 正常桌面环境创建 Studio 窗口，自动启动随包 CoreService，HTTP 健康检查 storage=ready；正常关闭窗口后客户端退出码为 0，服务端口不再响应 |
+
+本次因为连接协议和共享请求桥接变化，完整前端与 Rust 常规套件各执行一次；之后只运行受影响的回归用例。真实 Sidecar 用例默认忽略，需先执行 `npm run prepare:sidecar`。CoreService 业务代码未变，因此没有重跑 CoreService 全量测试或所有历史业务联调。
+
+工作区注册回归曾实际超时，定位到 Git 子进程继承了父控制 stdin；隔离该句柄后，创建和跨重启读取通过。数据目录冲突回归曾因主线程关闭正在读取的 Windows 管道而超时，修复后能及时返回启动失败。最终 EOF 退出回归已定向复测。普通执行沙箱中的窗口探测不作为原生窗口证据，桌面关闭验证在正常 Windows 桌面环境完成，使用 `STUDIO_PROFILE_DIR` 隔离服务数据。
+
+```powershell
+cd StudioClient
+npm run prepare:sidecar
+npm run test:sidecar
+cargo test --manifest-path src-tauri/Cargo.toml --no-default-features --test sidecar_config
+cargo test --manifest-path src-tauri/Cargo.toml --no-default-features --test live_sidecar -- --ignored --test-threads=1
+```
+
+## S01–S08 原始交付记录
+
 | 检查 | 结果 | 范围 |
 |---|---|---|
 | `npm test` | 89 项通过，16 个文件 | 展示、字体、Markdown／高亮、提示位置、Channel、缓存、事件投影、各业务操作和焦点 |

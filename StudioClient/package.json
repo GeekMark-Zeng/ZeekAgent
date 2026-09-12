@@ -14,6 +14,8 @@
     "test:contracts": "node --test tests/contracts.test.mjs",
     "test": "vitest run",
     "test:rust": "cargo test --manifest-path src-tauri/Cargo.toml --no-default-features",
+    "prepare:sidecar": "node scripts/prepare-sidecar.mjs",
+    "test:sidecar": "node scripts/test-sidecar.mjs",
     "desktop:dev": "tauri dev",
     "desktop:build": "tauri build"
   },

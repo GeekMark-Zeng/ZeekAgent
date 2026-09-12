@@ -15,12 +15,36 @@ import {
   request,
   subscribe,
   nativeRequest,
+  configureConnection,
 } from "../src/bridge/channel-client";
 afterEach(() => {
   vi.clearAllMocks();
   runtime.isTauri.mockReturnValue(true);
 });
 describe("Tauri Channel bridge", () => {
+  it("receives managed service identity and diagnostics only through Channel", async () => {
+    runtime.invoke.mockImplementation(async (_command, args) => {
+      args.onEvent.onmessage({
+        type: "connection",
+        request_id: args.requestId,
+        endpoint: "http://127.0.0.1:43210/",
+        mode: "managed",
+        data_dir: "C:/studio/core",
+        log_path: "C:/studio/core.log",
+      });
+      return { endpoint: "not-a-channel-result" };
+    });
+    const info = await configureConnection(undefined, "managed");
+    expect(info).toMatchObject({
+      endpoint: "http://127.0.0.1:43210/",
+      mode: "managed",
+      data_dir: "C:/studio/core",
+    });
+    expect(runtime.invoke).toHaveBeenCalledWith(
+      "connection",
+      expect.objectContaining({ endpoint: null, mode: "managed" }),
+    );
+  });
   it("resolves business data from Channel rather than invoke return values", async () => {
     runtime.invoke.mockImplementation(async (_command, args) => {
       queueMicrotask(() =>
