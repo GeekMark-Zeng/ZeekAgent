@@ -67,6 +67,8 @@ Windows 下 `app_local_data_dir` 通常是 `%LOCALAPPDATA%\dev.zeekagent.studio`
 
 ## 前端调试
 
+桌面窗口使用一体化标题栏：右上角的最小化、最大化／还原、关闭按钮位于原有顶部导航中。拖动顶部空白处、标题文字或左侧品牌区域可移动窗口，双击拖动区域切换最大化。窗口按钮支持中英文提示和深浅主题；关闭按钮仍执行正常退出及 Sidecar 清理。
+
 运行 `npm run desktop:dev` 后，在桌面窗口按 **Ctrl + Shift + I**，或右键选择 **Inspect**，打开 WebView 开发者工具。生产构建未启用 DevTools，参见 [Tauri 调试文档](https://v2.tauri.app/develop/debug/)。
 
 - **Elements**：检查布局、主题、字体和 Tooltip。

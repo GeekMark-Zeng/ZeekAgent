@@ -12,6 +12,8 @@ import { ActivityPage } from "./features/activity/ActivityPage";
 import { ActionDialog } from "./features/shared/ActionDialog";
 import { ConnectionDialog } from "./features/shared/ConnectionDialog";
 import { OperationMenu } from "./features/shared/OperationMenu";
+import { WindowControls } from "./WindowControls";
+import { desktopAvailable } from "./bridge/channel-client";
 const WorkflowPage = lazy(() =>
   import("./features/workflows/WorkflowPage").then((module) => ({
     default: module.WorkflowPage,
@@ -127,7 +129,9 @@ export default function App() {
     });
   return (
     <Localized>
-      <div className={`app ${explorer ? "" : "explorer-hidden"}`}>
+      <div
+        className={`app ${desktopAvailable() ? "desktop-window" : ""} ${explorer ? "" : "explorer-hidden"}`}
+      >
         <nav className="rail" aria-label="Main navigation">
           <button
             className="brand-mark"
@@ -167,8 +171,8 @@ export default function App() {
           </div>
         </nav>
         <aside className="explorer">
-          <div className="wordmark">
-            ZeekAgent<span>CORE</span>
+          <div className="wordmark" data-tauri-drag-region>
+            ZeekAgent<span data-tauri-drag-region>CORE</span>
           </div>
           <label className="workspace-label">
             Workspace
@@ -315,7 +319,7 @@ export default function App() {
                 <Glyph name="database" />
                 Your tasks stay local.
                 <br />
-                Closing the client keeps work running.
+                Closing Studio stops its built-in service.
               </div>
             </>
           )}
@@ -340,16 +344,16 @@ export default function App() {
           </button>
         </aside>
         <main className="main-shell">
-          <header className="topbar">
-            <div className="breadcrumb">
+          <header className="topbar" data-tauri-drag-region>
+            <div className="breadcrumb" data-tauri-drag-region>
               <IconButton
                 icon="sidebar"
                 label="Toggle session explorer"
                 onClick={() => setExplorer(!explorer)}
               />
-              <span>ZeekAgent</span>
-              <span>/</span>
-              <strong data-no-i18n={page === "sessions"}>
+              <span data-tauri-drag-region>ZeekAgent</span>
+              <span data-tauri-drag-region>/</span>
+              <strong data-no-i18n={page === "sessions"} data-tauri-drag-region>
                 {page === "sessions"
                   ? nameOf(session.row) || "Studio"
                   : page === "settings"
@@ -358,7 +362,7 @@ export default function App() {
                       (page === "workflows" ? "Workflows" : "Activity")}
               </strong>
             </div>
-            <div className="topbar-controls">
+            <div className="topbar-controls" data-tauri-drag-region="false">
               <IconButton
                 icon="language"
                 label={
@@ -425,6 +429,9 @@ export default function App() {
               )}
               <button
                 className="service-status"
+                aria-label="Local service"
+                data-tooltip="Local service"
+                aria-describedby="zeek-tooltip"
                 onClick={() => client.setShowConnection(true)}
               >
                 <span
@@ -442,6 +449,7 @@ export default function App() {
                 </span>
               </button>
             </div>
+            <WindowControls onError={notice} />
           </header>
           <div className="page-content">
             {page === "sessions" ? (

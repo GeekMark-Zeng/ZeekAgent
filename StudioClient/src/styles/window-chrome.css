@@ -1,0 +1,94 @@
+.desktop-window .topbar {
+  padding-right: 0;
+  gap: 12px;
+  user-select: none;
+}
+.desktop-window .breadcrumb {
+  align-self: stretch;
+  min-width: 100px;
+}
+.desktop-window .wordmark {
+  user-select: none;
+}
+.window-controls {
+  position: relative;
+  z-index: 80;
+  align-self: stretch;
+  display: flex;
+  flex: 0 0 auto;
+  padding-left: 4px;
+}
+.window-control {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  min-width: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: default;
+}
+.window-control:hover {
+  color: var(--text);
+  background: var(--hover);
+}
+.window-control.window-close:hover {
+  background: #c42b3a;
+  color: #fff;
+}
+.window-control:focus-visible {
+  outline-offset: -4px;
+}
+.window-control:active {
+  background: var(--line);
+}
+.window-control.window-close:active {
+  background: #a61d2b;
+}
+@media (max-width: 1100px) {
+  .desktop-window .topbar {
+    gap: 6px;
+  }
+  .desktop-window .topbar-controls {
+    gap: 5px;
+  }
+  .desktop-window .topbar select {
+    max-width: 112px;
+  }
+  .desktop-window .service-status {
+    margin-left: 0;
+    padding-left: 4px;
+  }
+  .desktop-window .service-status > span:last-child {
+    display: none;
+  }
+  .desktop-window .service-status .status-dot {
+    margin-top: 0;
+  }
+  .desktop-window .service-status {
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 30px;
+  }
+}
+@media (max-width: 900px) {
+  .desktop-window .breadcrumb > span {
+    display: none;
+  }
+  .desktop-window .breadcrumb {
+    gap: 6px;
+    min-width: 64px;
+  }
+  .desktop-window .topbar select {
+    max-width: 88px;
+    padding-inline: 5px;
+  }
+  .window-control {
+    width: 38px;
+    min-width: 38px;
+  }
+}

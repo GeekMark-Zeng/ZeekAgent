@@ -25,6 +25,8 @@ flowchart LR
 
 ## 3. 模块
 
+窗口装饰由 React 顶部导航承载，Tauri 主窗口设置 `decorations: false` 并保留原生阴影／缩放。`WindowControls` 仅调用主窗口的最小化、最大化及正常关闭 API，监听原生尺寸变化同步还原图标；拖动区域由 Tauri 的 `data-tauri-drag-region` 处理，交互控件显式排除拖动。能力文件只新增这些窗口操作权限，CoreService 的 Rust／Channel 数据路径不变。
+
 默认配置为内置服务：Tauri setup 在后台启动 Sidecar，前端连接请求等待同一个启动结果。子进程先绑定 `127.0.0.1:0` 并完成 CoreService lifespan，再通过 stdout 返回含随机启动身份的就绪消息。地址不能指向其他服务，也不需要固定端口探测。启动超时为 60 秒，退出信号可取消等待。
 
 Sidecar 由 Tauri `externalBin` 分发原生启动器，由 `resources` 分发完整 Python 3.12.14 运行时和按 CoreService 锁文件安装的 wheel／依赖。保留真正的 `sys.executable`、venv、包元数据和 vendor ripgrep，保证原生命令与插件环境逻辑能够工作。Python 封装只管理启动、就绪和退出，不替代 CoreService 业务实现。
