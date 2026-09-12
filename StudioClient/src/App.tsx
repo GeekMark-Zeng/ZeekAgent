@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { useClient, type Page } from "./state/client-context";
 import { useCurrentSession, useQuery } from "./state/queries";
 import { nameOf, record, records, text, versionHeaders } from "./state/records";
@@ -8,11 +8,15 @@ import { Button, Glyph, IconButton, type IconName } from "./ui";
 import { ConversationPage } from "./features/conversation/ConversationPage";
 import { ResourceLibrary } from "./features/shared/ResourceLibrary";
 import { SettingsPage } from "./features/settings/SettingsPage";
-import { WorkflowPage } from "./features/workflows/WorkflowPage";
 import { ActivityPage } from "./features/activity/ActivityPage";
 import { ActionDialog } from "./features/shared/ActionDialog";
 import { ConnectionDialog } from "./features/shared/ConnectionDialog";
 import { OperationMenu } from "./features/shared/OperationMenu";
+const WorkflowPage = lazy(() =>
+  import("./features/workflows/WorkflowPage").then((module) => ({
+    default: module.WorkflowPage,
+  })),
+);
 const resourceNav: [Page, IconName, string][] = [
   ["agents", "users", "Agents"],
   ["skills", "book", "Skills"],
@@ -49,8 +53,14 @@ export default function App() {
   const workspaces = useQuery("listWorkspaces");
   const session = useCurrentSession();
   const providerWorkspace = workspaceId || text(session.row.workspace_id);
-  const providers = useQuery("listProviders", providerWorkspace ? {query:{workspace_id:providerWorkspace}} : {});
-  const agents = useQuery("listAgents", providerWorkspace ? {query:{workspace_id:providerWorkspace}} : {});
+  const providers = useQuery(
+    "listProviders",
+    providerWorkspace ? { query: { workspace_id: providerWorkspace } } : {},
+  );
+  const agents = useQuery(
+    "listAgents",
+    providerWorkspace ? { query: { workspace_id: providerWorkspace } } : {},
+  );
   const sessionOptions = {
     query: { archived, ...(workspaceId ? { workspace_id: workspaceId } : {}) },
   };
@@ -106,7 +116,7 @@ export default function App() {
     openAction({
       operation: "createSession",
       initial: {
-          title: "New session",
+        title: "New session",
         workspace_id: workspaceId || null,
         execution_mode: "trusted_local",
       },
@@ -344,7 +354,8 @@ export default function App() {
                   ? nameOf(session.row) || "Studio"
                   : page === "settings"
                     ? "Settings"
-                    : resourceNav.find(([key]) => key === page)?.[2] || page}
+                    : resourceNav.find(([key]) => key === page)?.[2] ||
+                      (page === "workflows" ? "Workflows" : "Activity")}
               </strong>
             </div>
             <div className="topbar-controls">
@@ -370,7 +381,23 @@ export default function App() {
                   >
                     <option value="build">Build</option>
                     <option value="plan">Plan</option>
-                    {agents.rows.filter(agent=>agent.enabled!==false&&record(agent.definition).type==="main"&&!["build","plan"].includes(text(record(agent.definition).name))).map(agent=><option key={text(agent.id)} value={text(record(agent.definition).name)}>{text(record(agent.definition).name)}</option>)}
+                    {agents.rows
+                      .filter(
+                        (agent) =>
+                          agent.enabled !== false &&
+                          record(agent.definition).type === "main" &&
+                          !["build", "plan"].includes(
+                            text(record(agent.definition).name),
+                          ),
+                      )
+                      .map((agent) => (
+                        <option
+                          key={text(agent.id)}
+                          value={text(record(agent.definition).name)}
+                        >
+                          {text(record(agent.definition).name)}
+                        </option>
+                      ))}
                   </select>
                   <select
                     aria-label="Session model"
@@ -380,7 +407,14 @@ export default function App() {
                     }
                   >
                     <option value="">Use default model</option>
-                    {!!session.row.model_ref&&!modelOptions.some(option=>option.value===session.row.model_ref)&&<option value={text(session.row.model_ref)}>{text(session.row.model_ref)}</option>}
+                    {!!session.row.model_ref &&
+                      !modelOptions.some(
+                        (option) => option.value === session.row.model_ref,
+                      ) && (
+                        <option value={text(session.row.model_ref)}>
+                          {text(session.row.model_ref)}
+                        </option>
+                      )}
                     {modelOptions.map((model) => (
                       <option key={model.value} value={model.value}>
                         {model.label}
@@ -415,7 +449,15 @@ export default function App() {
             ) : page === "settings" ? (
               <SettingsPage theme={theme} setTheme={setTheme} />
             ) : page === "workflows" ? (
-              <WorkflowPage />
+              <Suspense
+                fallback={
+                  <Localized>
+                    <p className="empty">Loading…</p>
+                  </Localized>
+                }
+              >
+                <WorkflowPage />
+              </Suspense>
             ) : page === "activity" ? (
               <ActivityPage />
             ) : (

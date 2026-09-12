@@ -34,7 +34,7 @@ export function replaceProfile(
     throw new Error("Enter positive integer input and output token limits.");
   if (
     models.some(
-      (model) => model.name === next.name && model.name !== originalName,
+      (model) => model.name === next.name.trim() && model.name !== originalName,
     )
   )
     throw new Error("This provider already contains that model ID.");

@@ -3,7 +3,7 @@
 - The user authorized the production Tauri client on 2026-09-12. Implement in this directory; preserve the approved Precision Console layout, dark/light themes, English/Chinese UI, separate UI/code fonts, streaming Markdown, syntax highlighting and close, delayed tooltips.
 - All CoreService networking, HTTP parsing, SSE and file transfer belong to Rust. Exchange response data and stream updates through Tauri IPC Channel; React must not fetch CoreService directly.
 - Never fabricate successful operations or seed production state with prototype data. Preserve conflict, approval, unknown-effect, generation and checkpoint boundaries from CoreService.
-- Keep implementation code and comments in English; Chinese belongs in localization JSON and documentation.
+- Keep implementation code and comments in English. Encode translated localization JSON values with Unicode escapes; rendered Chinese UI and Chinese documentation remain supported.
 - Every code file must remain below 1,500 lines; split by cohesive feature.
 - Add meaningful scoped tests for new behavior; reproduce regressions before fixing. Do not repeat full suites unnecessarily.
 - Update docs/tasks.md and docs/progress.md for every completed part and commit that part automatically, as the user requested. Limit commits to this client's work and the authorized prototype cleanup.

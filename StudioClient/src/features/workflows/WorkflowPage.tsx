@@ -318,6 +318,30 @@ function WorkflowEditor({
   const current = record(record(document).nodes),
     active = record(current[selected]);
   const kind = nodeKinds[text(active.type) as NodeKind];
+  const nodeSchema = resolveSchema(kind ? schemas[kind.schema] : {});
+  const primaryNodeFields = [
+    "prompt",
+    "agent_ref",
+    "model_ref",
+    "server_ref",
+    "tool_name",
+    "workflow_ref",
+    "workflow_digest",
+    "permission",
+    "on_error",
+  ];
+  const nodeEditorSchema = {
+    ...nodeSchema,
+    properties: Object.fromEntries(
+      Object.entries(record(nodeSchema.properties)).sort(([left], [right]) => {
+        const order = (key: string) =>
+          primaryNodeFields.includes(key)
+            ? primaryNodeFields.indexOf(key)
+            : primaryNodeFields.length;
+        return order(left) - order(right);
+      }),
+    ),
+  };
   const available = Array.isArray(capabilities.row.workflow_node_types)
     ? capabilities.row.workflow_node_types
     : [];
@@ -537,7 +561,7 @@ function WorkflowEditor({
               </Button>
               <SchemaFields
                 key={selected}
-                schema={schemas[kind.schema]}
+                schema={nodeEditorSchema}
                 value={active}
                 onChange={(value) =>
                   update({

@@ -26,7 +26,9 @@ import { JobMonitor } from "../shared/JobMonitor";
 import { OperationMenu } from "../shared/OperationMenu";
 export function ProviderSettings() {
   const { api, openAction, notice, workspaceId } = useClient();
-  const listOptions = workspaceId ? {query:{workspace_id:workspaceId}} : {};
+  const listOptions = workspaceId
+    ? { query: { workspace_id: workspaceId } }
+    : {};
   const providers = useQuery("listProviders", listOptions);
   const [selectedId, setSelectedId] = useState("");
   const id = selectedId || text(providers.rows[0]?.id);
@@ -43,7 +45,12 @@ export function ProviderSettings() {
   const [busy, setBusy] = useState(false);
   const [job, setJob] = useState("");
   const [discovered, setDiscovered] = useState<RecordValue[]>([]);
-  useEffect(() => {setSelectedId("");setEditor(null);setJob("");setDiscovered([]);}, [workspaceId]);
+  useEffect(() => {
+    setSelectedId("");
+    setEditor(null);
+    setJob("");
+    setDiscovered([]);
+  }, [workspaceId]);
   const select = (id: string) => {
     setSelectedId(id);
     setEditor(null);
@@ -123,7 +130,9 @@ export function ProviderSettings() {
                     credential_ref: null,
                     model_profiles: [],
                   },
-                  write_scope: workspaceId ? {scope:"workspace",workspace_id:workspaceId} : { scope: "user" },
+                  write_scope: workspaceId
+                    ? { scope: "workspace", workspace_id: workspaceId }
+                    : { scope: "user" },
                   enabled: true,
                 },
                 onSuccess: (row) => select(text(row.id)),
@@ -161,11 +170,11 @@ export function ProviderSettings() {
                   void api
                     .list("listProviders", listOptions)
                     .then((rows) =>
-                      api.set(
-                        "listProviders",
-                        listOptions,
-                        { ...providers.row, items: rows, next_cursor: null },
-                      ),
+                      api.set("listProviders", listOptions, {
+                        ...providers.row,
+                        items: rows,
+                        next_cursor: null,
+                      }),
                     )
                     .catch((error) => notice(error.message))
                 }

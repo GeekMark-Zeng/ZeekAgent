@@ -13,7 +13,7 @@ export function ActivityPage() {
   const jobs = useSyncExternalStore(api.jobs.subscribe, api.jobs.snapshot);
   return (
     <Localized>
-      <section className="activity-page">
+      <section className="system-page activity-page">
         <SectionTitle
           eyebrow="IN THE BACKGROUND"
           title="Activity"

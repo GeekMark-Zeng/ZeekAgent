@@ -77,3 +77,16 @@ CoreService README 中旧统计与当前实现不一致；客户端统计以机�
 - 定向验证：预览串联 7 项、MCP 3 项、操作上下文 2 项、Job 注册 4 项、接入回归 3 项、UI 契约 1 项，以及状态缓存新增回归通过。TypeScript／生产构建通过。
 - `live_resources` 两项真实 CoreService 联调通过（8.61 秒）：本地 Skill 安装计划／审批／执行／读回、记忆创建／关键词检索、工作区导出产物；独立副本捕获／逐文件接受／摘要和目标状态绑定的应用，并确认审核前原目录不变。
 - 本部分提交主题：`feat(studio): complete reviewed operations and resource management`。
+
+## S08：最终验收与交付
+
+- 中文／英文覆盖 524 项静态界面文案与公共操作名称，补齐 Schema 字段名称；源文件与注释保持英文，本地化 JSON 使用 Unicode 转义。字体随客户端打包。
+- 对照同一视口的原型与正式截图，修复额外 32px 外边距和主题卡片结构；卡片实测同为 434×99px。提示距离按钮 6px、垂直中心偏差 0。
+- JSON 编辑器正确响应外部选择，同时保留尚未完成的本地 JSON；模型 ID 去空格后再判重；多行 Agent 指令使用文本域；diff 展示真实 hunk 行号。以上回归先复现后修复。
+- 模态窗口包含初始焦点、Tab 循环、Escape 和焦点返回。工作流主字段按使用顺序显示，复杂类型／绑定完整保留。
+- 移除前端操作目录中未使用的完整响应示例，验证器／第三方库分包、工作流按需加载，最大生产 JavaScript 分包约 362kB。
+- 本批次唯一一次完整前端套件 89 项通过；之后 2 项最终界面回归定向通过。Rust 客户端全套 12 项、Node 契约 3 项通过；4 项真实 CoreService 联调已分别通过，未重复运行 CoreService 全套。
+- Windows x64 exe 和 NSIS 安装包构建成功；最终二进制保持运行并创建窗口。校验值见 [交付产物](release-artifacts.md)。原生自动点击因 Computer Use 应用访问授权超时未完成，已如实列入验收边界。
+- 架构、IPC、完整功能清单、149 个接口入口映射、开发、使用、运维、测试与视觉验收文档齐备。
+- 已核对并停止 Demo（4173）、两个前端验收服务（1420／1421）和隔离 CoreService（8766）进程；删除 `ClientPrototype/` 与 `StudioClient/.validation/`，仅保留文档中的视觉基线证据。
+- 本部分提交主题：`feat(studio): finish desktop validation and remove prototype`。

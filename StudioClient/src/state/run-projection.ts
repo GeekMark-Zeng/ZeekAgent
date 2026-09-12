@@ -67,10 +67,11 @@ export class RunProjection {
     key: "approvals" | "questions" | "inputs" | "invocations",
     rows: RecordValue[],
   ) {
-    const merged = new Map(this.view[key].map(row => [text(row.id), row]));
+    const merged = new Map(this.view[key].map((row) => [text(row.id), row]));
     for (const row of rows) {
       const existing = merged.get(text(row.id));
-      if (!existing || number(row.version) >= number(existing.version)) merged.set(text(row.id), row);
+      if (!existing || number(row.version) >= number(existing.version))
+        merged.set(text(row.id), row);
     }
     this.publish({ [key]: [...merged.values()] });
   }

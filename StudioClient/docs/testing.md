@@ -1,0 +1,49 @@
+# 测试与验收
+
+验收日期：2026-09-12。CoreService 源代码未在本任务中修改。
+
+| 检查 | 结果 | 范围 |
+|---|---|---|
+| `npm test` | 89 项通过，16 个文件 | 展示、字体、Markdown／高亮、提示位置、Channel、缓存、事件投影、各业务操作和焦点 |
+| 最后界面回归 | 2 项定向通过 | 多行 Agent 指令使用文本域；diff 使用真实 hunk 行号；全套通过后未重复运行整套 |
+| `npm run test:contracts` | 3 项通过 | 149 个操作／方法、Rust 必需头、请求与响应引用 |
+| `cargo test --no-default-features` | 12 项通过；4 个真实服务用例默认忽略 | 本地 HTTP、SSE、身份、重连、取消、上传和下载完整性 |
+| `live_core --ignored` | 1 项单独通过 | 真 CoreService＋本地 OpenAI 协议服务：配置、版本化会话、多个流式增量、最终 Markdown、快照和上下文 |
+| `live_workflow --ignored` | 1 项单独通过 | 真 CoreService：图／YAML、编译版本、断点、状态、单步、人工回答与终态 |
+| `live_resources --ignored` | 2 项单独通过 | 真 CoreService：安装／审批、记忆检索、工作区导出、工作副本审阅／应用 |
+| `npm run check:contracts` | 通过 | OpenAPI、300 个模型、65 个静态校验器、71 份来源文档无漂移 |
+| `npm run check:locales` | 524 项静态 UI 文案及操作名称覆盖 | 服务诊断、用户文本、代码和原始字段值不强行改写 |
+| TypeScript／Vite 生产构建 | 通过 | 无需运行时动态代码生成，依赖和校验器已分包 |
+| Windows x64 Tauri／NSIS | 通过 | 实际 exe 和安装包已生成 |
+| 原生启动烟雾检查 | 通过 | 进程持续运行、窗口创建成功，测试实例随后结束 |
+
+本批次完整前端和 Rust 客户端套件各执行一次；其他开发检查均按受影响用例运行。没有运行 CoreService 全量测试，因为未修改该服务。4 个真实服务用例创建并清理独立数据目录，默认忽略避免普通单元测试意外启动后台服务。
+
+## 重现命令
+
+```powershell
+cd StudioClient
+npm ci
+npm run check:contracts
+npm run check:locales
+npm test
+npm run test:contracts
+npm run typecheck
+cargo test --manifest-path src-tauri/Cargo.toml --no-default-features
+
+# Require an installed CoreService Python environment:
+cargo test --manifest-path src-tauri/Cargo.toml --no-default-features --test live_core -- --ignored
+cargo test --manifest-path src-tauri/Cargo.toml --no-default-features --test live_workflow -- --ignored
+cargo test --manifest-path src-tauri/Cargo.toml --no-default-features --test live_resources -- --ignored
+npm run desktop:build
+```
+
+真实联调默认使用 `CoreService/.venv/Scripts/python.exe`；其他环境可通过 `STUDIO_CORE_PYTHON` 指定已安装 CoreService 的解释器。
+
+## 验收限制
+
+- 本地 OpenAI 协议服务用于确定性流式联调，不代表 OpenAI／Anthropic／其他付费服务的实网验收。
+- 外部 MCP、OAuth、embedding、搜索凭据、Docker、Gist 发布与远端 Git 操作需要目标环境；本次没有代用户发布、推送或发送外部消息。
+- macOS／Linux 打包和平台凭据存储尚未实机验收，当前交付 Windows x64。
+- Computer Use 的原生应用访问授权超时，未把原生窗口的自动点击验收写成通过；已完成原生进程／窗口创建检查、浏览器中同源前端视觉检查及 Rust 对真实 CoreService 的联调。
+- 截图与尺寸对照见 [视觉验收](design/design-qa.md)。完整操作入口不等于对所有外部副作用逐个实跑。

@@ -30,4 +30,5 @@ test("All request and response schema references resolve in the service contract
       if(!["example","examples"].includes(key))walk(nested);
   };
   walk(client);
+  walk(source.paths);
 });

@@ -41,6 +41,49 @@ afterEach(() => {
   cleanup();
   vi.clearAllMocks();
 });
+it("shows source file line numbers from unified diff hunks", async () => {
+  const context = clientContext();
+  context.api.set(
+    "getWorkingCopy",
+    { path: { copy_id: "copy" } },
+    { id: "copy", version: 1 },
+  );
+  context.api.set(
+    "listChangeSets",
+    { path: { copy_id: "copy" } },
+    { items: [{ id: "proposal", version: 1 }] },
+  );
+  context.api.set(
+    "getChangeSet",
+    { path: { changeset_id: "proposal" } },
+    { id: "proposal", version: 1 },
+  );
+  context.api.set(
+    "listChangeFiles",
+    { path: { changeset_id: "proposal" } },
+    { items: [{ id: "file", path: "sample.ts", diff_artifact_id: "diff" }] },
+  );
+  bridge.request.mockResolvedValue({
+    status: 200,
+    headers: {},
+    data: null,
+    body_base64: btoa("@@ -50,2 +50,2 @@\n-old\n+new\n same"),
+  });
+  render(
+    <ClientTestContext value={context}>
+      <ChangesPanel session={{ id: "s", working_copy_id: "copy" }} />
+    </ClientTestContext>,
+  );
+  await waitFor(() =>
+    expect(
+      [
+        ...screen
+          .getByLabelText(t("File diff"))
+          .querySelectorAll(".code-line:not(.context) .line-number"),
+      ].map((node) => node.textContent),
+    ).toEqual(["50", "50", "51"]),
+  );
+});
 it("addresses working-copy reads with the contract copy_id parameter", async () => {
   render(
     <ClientTestContext value={clientContext()}>

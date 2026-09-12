@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   defaultValue,
   editableSchema,
@@ -25,16 +25,29 @@ function JsonEditor({
     JSON.stringify(value ?? {}, null, 2),
   );
   const [error, setError] = useState("");
+  const serialized = JSON.stringify(value ?? {});
+  const committed = useRef(serialized);
+  const input = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (committed.current === serialized) return;
+    committed.current = serialized;
+    setDraft(JSON.stringify(value ?? {}, null, 2));
+    setError("");
+    input.current?.setCustomValidity("");
+  }, [serialized]);
   return (
     <Field label={label}>
       <textarea
+        ref={input}
         className="code-editor"
         rows={7}
         value={draft}
         onChange={(event) => {
           setDraft(event.target.value);
           try {
-            onChange(JSON.parse(event.target.value));
+            const parsed = JSON.parse(event.target.value);
+            committed.current = JSON.stringify(parsed);
+            onChange(parsed);
             setError("");
             event.currentTarget.setCustomValidity("");
           } catch {
@@ -354,7 +367,16 @@ export function SchemaFields({
   return (
     <Field label={label}>
       {text(schema.description).length > 180 ||
-      ["Content", "Instructions", "Body", "Yaml"].includes(label) ? (
+      [
+        "Content",
+        "Instructions",
+        "Body",
+        "Yaml",
+        "Prompt",
+        "System prompt",
+        "Note",
+        "Description",
+      ].includes(label) ? (
         <textarea
           rows={4}
           value={text(value)}

@@ -88,13 +88,25 @@ export function MarkdownMessage({
             );
           },
           a: ({ children, node: _node, ...props }) => (
-            <a {...props} target="_blank" rel="noopener noreferrer" onClick={(event) => {
-              event.preventDefault();
-              const href = props.href || "";
-              const artifact = href.match(/^\/api\/v1\/artifacts\/([^/]+)\/content$/);
-              if (artifact) void downloadFile(decodeURIComponent(artifact[1]), "artifact").catch(() => {});
-              else if (/^https?:\/\//.test(href)) void openExternal(href).catch(() => {});
-            }}>
+            <a
+              {...props}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(event) => {
+                event.preventDefault();
+                const href = props.href || "";
+                const artifact = href.match(
+                  /^\/api\/v1\/artifacts\/([^/]+)\/content$/,
+                );
+                if (artifact)
+                  void downloadFile(
+                    decodeURIComponent(artifact[1]),
+                    "artifact",
+                  ).catch(() => {});
+                else if (/^https?:\/\//.test(href))
+                  void openExternal(href).catch(() => {});
+              }}
+            >
               {children}
             </a>
           ),

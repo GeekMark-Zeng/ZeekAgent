@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useClient } from "../../state/client-context";
 import { desktopAvailable } from "../../bridge/channel-client";
 import { Button, Field, IconButton } from "../../ui";
 import { Localized } from "../../i18n";
+import { useModalFocus } from "./use-modal-focus";
 export function ConnectionDialog() {
   const {
     endpoint,
@@ -13,10 +14,13 @@ export function ConnectionDialog() {
     setShowConnection,
   } = useClient();
   const [value, setValue] = useState(endpoint);
+  const panel = useRef<HTMLElement>(null);
+  useModalFocus(panel, () => setShowConnection(false));
   return (
     <Localized>
       <div className="modal-backdrop">
         <section
+          ref={panel}
           className="modal"
           role="dialog"
           aria-modal="true"

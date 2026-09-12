@@ -14,6 +14,7 @@ import { highlightCode, languageForPath } from "../../code-format";
 import { Localized } from "../../i18n";
 import { OperationMenu } from "../shared/OperationMenu";
 import { applyRequest } from "./change-requests";
+import { unifiedDiffLines } from "./unified-diff";
 export function ChangesPanel({ session }: { session: RecordValue }) {
   const copyId = text(session.working_copy_id);
   const { api, notice, openAction } = useClient();
@@ -178,31 +179,26 @@ export function ChangesPanel({ session }: { session: RecordValue }) {
             </div>
             <div className="diff-code" aria-label="File diff">
               {diff ? (
-                diff.split("\n").map((line, index) => {
-                  const kind = line.startsWith("@@")
-                    ? "context"
-                    : line.startsWith("+") && !line.startsWith("+++")
-                      ? "added"
-                      : line.startsWith("-") && !line.startsWith("---")
-                        ? "removed"
-                        : "normal";
-                  return (
-                    <div className={`code-line ${kind}`} key={index}>
-                      <span className="line-number">{index + 1}</span>
-                      <code
-                        className="hljs"
-                        dangerouslySetInnerHTML={{
-                          __html: highlightCode(
-                            line,
-                            kind === "context"
-                              ? "plaintext"
-                              : languageForPath(text(selected.path)),
-                          ),
-                        }}
-                      />
-                    </div>
-                  );
-                })
+                unifiedDiffLines(diff).map(
+                  ({ content: line, kind, number: lineNumber }, index) => {
+                    return (
+                      <div className={`code-line ${kind}`} key={index}>
+                        <span className="line-number">{lineNumber ?? ""}</span>
+                        <code
+                          className="hljs"
+                          dangerouslySetInnerHTML={{
+                            __html: highlightCode(
+                              line,
+                              kind === "context"
+                                ? "plaintext"
+                                : languageForPath(text(selected.path)),
+                            ),
+                          }}
+                        />
+                      </div>
+                    );
+                  },
+                )
               ) : (
                 <div className="empty">
                   <p>

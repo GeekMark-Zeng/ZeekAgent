@@ -14,14 +14,24 @@ const response = (data: unknown) => ({
   headers: { etag: '"1"' },
   data,
 });
-beforeEach(() => { transport.request.mockReset(); });
+beforeEach(() => {
+  transport.request.mockReset();
+});
 describe("CoreService resource cache", () => {
-  it("does not deliver a previous connection mutation into the new service UI",async()=>{
-    let complete!:(value:unknown)=>void;
-    transport.request.mockImplementation(()=>new Promise(resolve=>{complete=resolve;}));
-    const api=new CoreApi();
-    const pending=api.mutate("createSession",{body:{title:"Old service"}});
-    api.clear();complete(response({id:"old-session"}));
+  it("does not deliver a previous connection mutation into the new service UI", async () => {
+    let complete!: (value: unknown) => void;
+    transport.request.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          complete = resolve;
+        }),
+    );
+    const api = new CoreApi();
+    const pending = api.mutate("createSession", {
+      body: { title: "Old service" },
+    });
+    api.clear();
+    complete(response({ id: "old-session" }));
     await expect(pending).rejects.toThrow("connection changed");
   });
   it("does not poll completed one-off reads when unrelated events arrive", async () => {

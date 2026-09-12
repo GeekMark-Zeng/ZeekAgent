@@ -109,7 +109,7 @@ export function SettingsPage({
       : fields[group];
   return (
     <Localized>
-      <section className="settings-page">
+      <section className="system-page settings-page">
         <SectionTitle
           eyebrow="MAKE IT YOURS"
           title="Settings"
@@ -162,13 +162,11 @@ export function SettingsPage({
                   onClick={() => setTheme(value)}
                 >
                   <Glyph name={value === "dark" ? "moon" : "sun"} size={30} />
+                  <strong>{value === "dark" ? "Dark" : "Light"}</strong>
                   <span>
-                    <strong>{value === "dark" ? "Dark" : "Light"}</strong>
-                    <small>
-                      {value === "dark"
-                        ? "Graphite surfaces, cool blue accents"
-                        : "Clear surfaces, balanced contrast"}
-                    </small>
+                    {value === "dark"
+                      ? "Graphite surfaces, cool blue accents"
+                      : "Clear surfaces, balanced contrast"}
                   </span>
                   {theme === value && <Glyph name="check" />}
                 </button>

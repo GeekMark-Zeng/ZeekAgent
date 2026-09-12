@@ -129,7 +129,6 @@
 }
 .resource-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
   gap: 16px;
 }
 .resource-card {
@@ -175,52 +174,7 @@
 .settings-page {
   overflow: auto;
   height: 100%;
-  padding: 32px;
-}
-.settings-body {
-  max-width: 900px;
-  padding: 24px 0;
-}
-.theme-options {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 18px;
-  margin: 24px 0;
-}
-.theme-option {
-  display: flex;
-  align-items: center;
-  gap: 22px;
-  padding: 26px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  text-align: left;
-}
-.theme-option.selected {
-  border-color: var(--blue);
-  background: var(--blue-soft);
-}
-.theme-option span {
-  flex: 1;
-}
-.theme-option small {
-  display: block;
-  margin-top: 8px;
-  color: var(--muted);
-}
-.setting-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 16px;
-  padding: 20px 0;
-  border-bottom: 1px solid var(--line);
-}
-.setting-row p {
-  font-size: 12px;
-  margin-top: 8px;
-  color: var(--muted);
+  padding: 0;
 }
 .modal.large {
   width: 850px;
@@ -245,19 +199,11 @@
   gap: 12px;
 }
 @media (max-width: 950px) {
-  .resource-page,
-  .activity-page,
-  .workflow-page,
-  .settings-page {
-    padding: 22px;
-  }
   .topbar-controls {
     gap: 5px;
   }
-  .theme-options {
-    grid-template-columns: 1fr;
-  }
 }
+.resource-page > .resource-toolbar { padding:4px 32px 24px; margin:0; }
 .workflow-picker { display:flex; gap:12px; margin:0 32px 18px; align-items:center; }
 .workflow-picker select { min-width:220px; }
 .workflow-document { overflow:auto; height:100%; padding:20px; }

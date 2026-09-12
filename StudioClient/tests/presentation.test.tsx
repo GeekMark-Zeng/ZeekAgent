@@ -117,11 +117,13 @@ describe("Localization and appearance", () => {
     fireEvent.click(screen.getByText("Language"));
     fireEvent.click(screen.getByText("Code font"));
     expect(screen.getByText("en/inter/fira")).toBeTruthy();
-    expect(JSON.parse(localStorage.getItem("zeek-studio-appearance")!)).toEqual({
-      language: "en",
-      uiFont: "inter",
-      codeFont: "fira",
-    });
+    expect(JSON.parse(localStorage.getItem("zeek-studio-appearance")!)).toEqual(
+      {
+        language: "en",
+        uiFont: "inter",
+        codeFont: "fira",
+      },
+    );
     expect(
       document.documentElement.style.getPropertyValue("--code-font"),
     ).toContain("Fira Code");

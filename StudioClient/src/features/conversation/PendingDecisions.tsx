@@ -138,8 +138,15 @@ export function QuestionCard({
   const [busy, setBusy] = useState(false);
   const { api, notice } = useClient();
   const submit = async () => {
-    const invalid = [...(panel.current?.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input, textarea") || [])].find(input => !input.checkValidity());
-    if (invalid) { invalid.reportValidity(); return; }
+    const invalid = [
+      ...(panel.current?.querySelectorAll<
+        HTMLInputElement | HTMLTextAreaElement
+      >("input, textarea") || []),
+    ].find((input) => !input.checkValidity());
+    if (invalid) {
+      invalid.reportValidity();
+      return;
+    }
     setBusy(true);
     try {
       await request("submitRunInput", {

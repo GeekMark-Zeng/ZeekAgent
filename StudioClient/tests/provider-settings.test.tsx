@@ -1,28 +1,135 @@
 // @vitest-environment jsdom
-import { afterEach,expect,it,vi } from "vitest";
-import { cleanup,fireEvent,render,screen,waitFor } from "@testing-library/react";
-const bridge=vi.hoisted(()=>({request:vi.fn(),openExternal:vi.fn(),downloadFile:vi.fn()}));
-vi.mock("../src/bridge/channel-client",()=>bridge);
+import { afterEach, expect, it, vi } from "vitest";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+const bridge = vi.hoisted(() => ({
+  request: vi.fn(),
+  openExternal: vi.fn(),
+  downloadFile: vi.fn(),
+}));
+vi.mock("../src/bridge/channel-client", () => bridge);
 import { ProviderSettings } from "../src/features/providers/ProviderSettings";
-import { replaceProfile,profile } from "../src/features/providers/model-profiles";
+import {
+  replaceProfile,
+  profile,
+} from "../src/features/providers/model-profiles";
 import { settingsChanges } from "../src/features/settings/settings-draft";
-import { ClientTestContext,clientContext } from "./client-test-context";
+import { ClientTestContext, clientContext } from "./client-test-context";
 import { translate } from "../src/i18n";
-const t=(value:string)=>translate(value,"zh-CN");
-afterEach(()=>{cleanup();vi.clearAllMocks();});
-const definition={name:"Local",protocol:"openai_chat",base_url:"http://127.0.0.1:9000",credential_ref:"credential",model_profiles:[{name:"first",max_input_tokens:8000,max_output_tokens:1000,vision:false,tool_calling:true,structured_output:false},{name:"second",max_input_tokens:32000,max_output_tokens:2000,vision:true,tool_calling:true,structured_output:true}],fallback_model_refs:["p1/second"]};
-it("edits one model in the provider UI while preserving the other models and connection",async()=>{
-  let provider={id:"p1",version:7,definition,source:{scope:"user_zeek",writable:true},enabled:true};const context=clientContext();context.api.set("listProviders",{},{items:[provider]});context.api.set("getProvider",{path:{provider_id:"p1"}},provider);
-  bridge.request.mockImplementation(async(operation,args)=>{if(operation==="patchProvider")provider={...provider,...args.body,version:8};return {status:200,headers:{etag:'"8"'},data:operation==="listProviders"?{items:[provider]}:provider};});
-  render(<ClientTestContext value={context}><ProviderSettings/></ClientTestContext>);
-  fireEvent.click(screen.getByRole("button",{name:t("Edit first")}));fireEvent.change(screen.getByRole("spinbutton",{name:t("Output token limit")}),{target:{value:"4096"}});fireEvent.click(screen.getByRole("button",{name:t("Save model")}));
-  await waitFor(()=>expect(bridge.request).toHaveBeenCalledWith("patchProvider",expect.objectContaining({headers:{"If-Match":'"7"'},body:{definition:{...definition,model_profiles:[expect.objectContaining({name:"first",max_output_tokens:4096}),definition.model_profiles[1]]}}})));
+const t = (value: string) => translate(value, "zh-CN");
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
 });
-it("rejects duplicate model identities before replacing any profile",()=>{
-  expect(()=>replaceProfile(definition,profile({...definition.model_profiles[0],name:"second"}),"first")).toThrow("already contains");
+const definition = {
+  name: "Local",
+  protocol: "openai_chat",
+  base_url: "http://127.0.0.1:9000",
+  credential_ref: "credential",
+  model_profiles: [
+    {
+      name: "first",
+      max_input_tokens: 8000,
+      max_output_tokens: 1000,
+      vision: false,
+      tool_calling: true,
+      structured_output: false,
+    },
+    {
+      name: "second",
+      max_input_tokens: 32000,
+      max_output_tokens: 2000,
+      vision: true,
+      tool_calling: true,
+      structured_output: true,
+    },
+  ],
+  fallback_model_refs: ["p1/second"],
+};
+it("edits one model in the provider UI while preserving the other models and connection", async () => {
+  let provider = {
+    id: "p1",
+    version: 7,
+    definition,
+    source: { scope: "user_zeek", writable: true },
+    enabled: true,
+  };
+  const context = clientContext();
+  context.api.set("listProviders", {}, { items: [provider] });
+  context.api.set("getProvider", { path: { provider_id: "p1" } }, provider);
+  bridge.request.mockImplementation(async (operation, args) => {
+    if (operation === "patchProvider")
+      provider = { ...provider, ...args.body, version: 8 };
+    return {
+      status: 200,
+      headers: { etag: '"8"' },
+      data: operation === "listProviders" ? { items: [provider] } : provider,
+    };
+  });
+  render(
+    <ClientTestContext value={context}>
+      <ProviderSettings />
+    </ClientTestContext>,
+  );
+  fireEvent.click(screen.getByRole("button", { name: t("Edit first") }));
+  fireEvent.change(
+    screen.getByRole("spinbutton", { name: t("Output token limit") }),
+    { target: { value: "4096" } },
+  );
+  fireEvent.click(screen.getByRole("button", { name: t("Save model") }));
+  await waitFor(() =>
+    expect(bridge.request).toHaveBeenCalledWith(
+      "patchProvider",
+      expect.objectContaining({
+        headers: { "If-Match": '"7"' },
+        body: {
+          definition: {
+            ...definition,
+            model_profiles: [
+              expect.objectContaining({
+                name: "first",
+                max_output_tokens: 4096,
+              }),
+              definition.model_profiles[1],
+            ],
+          },
+        },
+      }),
+    ),
+  );
+});
+it("rejects duplicate model identities before replacing any profile", () => {
+  expect(() =>
+    replaceProfile(
+      definition,
+      profile({ ...definition.model_profiles[0], name: "second" }),
+      "first",
+    ),
+  ).toThrow("already contains");
   expect(definition.model_profiles[0].max_output_tokens).toBe(1000);
 });
-it("submits only changed settings groups without losing unrelated memory settings",()=>{
-  const base={version:1,default_model_ref:"p1/first",memory:{automatic_extraction:true,top_k:8},pipeline:{enabled:true,intent:"auto"}};
-  expect(settingsChanges(base,{...base,default_model_ref:"p1/second"})).toEqual({default_model_ref:"p1/second"});
+it("rejects duplicate model IDs after trimming whitespace", () => {
+  expect(() =>
+    replaceProfile(
+      definition,
+      profile({ ...definition.model_profiles[0], name: " second " }),
+      "first",
+    ),
+  ).toThrow("already contains");
+});
+it("submits only changed settings groups without losing unrelated memory settings", () => {
+  const base = {
+    version: 1,
+    default_model_ref: "p1/first",
+    memory: { automatic_extraction: true, top_k: 8 },
+    pipeline: { enabled: true, intent: "auto" },
+  };
+  expect(
+    settingsChanges(base, { ...base, default_model_ref: "p1/second" }),
+  ).toEqual({ default_model_ref: "p1/second" });
 });

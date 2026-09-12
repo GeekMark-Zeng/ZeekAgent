@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useQuery } from "../../state/queries";
 import { useClient } from "../../state/client-context";
 import {
@@ -26,6 +26,7 @@ import { OperationMenu } from "./OperationMenu";
 import { DataView } from "./DataView";
 import { Localized } from "../../i18n";
 import { CatalogDetails } from "./CatalogDetails";
+import { useModalFocus } from "./use-modal-focus";
 interface CatalogConfig {
   title: string;
   group: string;
@@ -104,6 +105,8 @@ export function ResourceLibrary({ kind }: { kind: string }) {
   const { openAction, workspaceId, api, notice } = useClient();
   const [filter, setFilter] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
+  const panel = useRef<HTMLElement>(null);
+  useModalFocus(panel, () => setSelected(null), !!selected);
   const options = { query: workspaceId ? { workspace_id: workspaceId } : {} };
   const listing = useQuery(config.list, options);
   const detail = useQuery(
@@ -296,7 +299,13 @@ export function ResourceLibrary({ kind }: { kind: string }) {
               if (e.target === e.currentTarget) setSelected(null);
             }}
           >
-            <aside className="resource-detail">
+            <aside
+              ref={panel}
+              className="resource-detail"
+              role="dialog"
+              aria-modal="true"
+              aria-label={nameOf(detail.row) || config.title}
+            >
               <header>
                 <h2>{nameOf(detail.row) || config.title}</h2>
                 <IconButton

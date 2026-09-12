@@ -11,8 +11,18 @@ import type { Language } from "./preferences-model";
 import core from "./locales/core.zh.json";
 import settings from "./locales/settings.zh.json";
 import copy from "./locales/copy.zh.json";
+import studio from "./locales/studio.zh.json";
+import operations from "./locales/operations.zh.json";
+import fields from "./locales/fields.zh.json";
 
-const dictionary: Record<string, string> = { ...core, ...settings, ...copy };
+const dictionary: Record<string, string> = {
+  ...core,
+  ...settings,
+  ...copy,
+  ...studio,
+  ...operations,
+  ...fields,
+};
 const patterns: [RegExp, string][] = [
   [/^(\d+) configured models$/, "{1} configured models"],
   [/^(\d+) models?$/, "{1} models"],
@@ -27,10 +37,6 @@ const patterns: [RegExp, string][] = [
   [
     /^(.+) saved\. Other models are unchanged\.$/,
     "{1} saved. Other models are unchanged.",
-  ],
-  [
-    /^(.+): simulated connection passed\. No request was sent\.$/,
-    "{1}: simulated connection passed. No request was sent.",
   ],
 ];
 export function translate(text: string, language: Language): string {

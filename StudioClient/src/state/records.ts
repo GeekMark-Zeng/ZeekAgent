@@ -32,7 +32,10 @@ export function nameOf(value: unknown): string {
     text(row.id)
   );
 }
-export function versionHeaders(value: unknown, etag?: string): Record<string, string> {
+export function versionHeaders(
+  value: unknown,
+  etag?: string,
+): Record<string, string> {
   const version = record(value).version;
   return etag
     ? { "If-Match": etag }

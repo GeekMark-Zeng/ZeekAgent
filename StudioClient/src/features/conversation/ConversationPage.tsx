@@ -38,8 +38,10 @@ function SessionConversation({ session }: { session: RecordValue }) {
   );
   const runQuery = useQuery("getRun", { path: { run_id: runId } }, !!runId);
   const view = useRunStream(runId);
-  const run = !view.loaded || number(runQuery.row.version) > number(view.run.version)
-    ? runQuery.row : view.run;
+  const run =
+    !view.loaded || number(runQuery.row.version) > number(view.run.version)
+      ? runQuery.row
+      : view.run;
   const history = view.loaded ? view.messages : messages.rows;
   const scroll = useRef<HTMLDivElement>(null);
   const follow = useRef(true);

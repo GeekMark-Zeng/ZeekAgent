@@ -86,7 +86,9 @@ export function ContextPanel({
                 size={15}
               />
               <span>{label}</span>
-              <code>{records(row[key]).length} sources</code>
+              <span className="source-count">
+                {records(row[key]).length} sources
+              </span>
             </div>
           ))}
         </div>

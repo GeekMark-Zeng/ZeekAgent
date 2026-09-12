@@ -36,8 +36,8 @@ function TaskNode({ data, selected }: NodeProps<CanvasNode>) {
           {data.breakpoint && <span className="breakpoint-dot" />}
           {data.status && <span>{data.status}</span>}
         </div>
-        <strong data-no-i18n>{data.label}</strong>
-        <p data-no-i18n>
+        <strong data-no-i18n={data.kind!=="end"}>{data.label}</strong>
+        <p data-no-i18n={!!data.instruction&&data.kind!=="end"}>
           {data.instruction || "Configure typed input and output"}
         </p>
         {data.kind !== "end" && (

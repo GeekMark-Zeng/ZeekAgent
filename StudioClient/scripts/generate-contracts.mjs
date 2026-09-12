@@ -76,7 +76,7 @@ for (const [path, item] of Object.entries(spec.paths)) {
 }
 const ids = operations.map((operation) => operation.id);
 if (new Set(ids).size !== ids.length) throw new Error("Duplicate operation identifiers");
-await output("src/contracts/operations.json", `[\n${operations.map(json).join(",\n")}\n]\n`);
+await output("src/contracts/operations.json", `[\n${operations.map(({responses,...request})=>json(request)).join(",\n")}\n]\n`);
 await output("src-tauri/contract/operations.json", `[\n${operations.map((o) => json({ id:o.id, method:o.method, path:o.path, parameters:o.parameters.map(({name, in:location, required})=>({name,location,required:!!required})), content_type:o.content_type })).join(",\n")}\n]\n`);
 await output("src/contracts/manifest.json", JSON.stringify({version:spec.info.version,sha256:digest(raw),operations:operations.length,paths:Object.keys(spec.paths).length,models:Object.keys(spec.components.schemas).length},null,2)+"\n");
 const schemas = Object.entries(spec.components.schemas);

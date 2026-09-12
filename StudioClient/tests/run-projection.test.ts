@@ -39,8 +39,12 @@ const ready = () => {
 describe("Authoritative run projection", () => {
   it("does not resurrect a resolved approval from a slower collection read", () => {
     const p = ready();
-    p.replaceCollection("approvals", [{ id: "a1", version: 3, status: "approved" }]);
-    p.replaceCollection("approvals", [{ id: "a1", version: 2, status: "pending" }]);
+    p.replaceCollection("approvals", [
+      { id: "a1", version: 3, status: "approved" },
+    ]);
+    p.replaceCollection("approvals", [
+      { id: "a1", version: 2, status: "pending" },
+    ]);
     expect(p.snapshot().approvals[0].status).toBe("approved");
   });
   it("renders genuine partial deltas once without waiting for completion", () => {

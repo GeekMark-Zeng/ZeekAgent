@@ -7,6 +7,7 @@
     "dev": "vite --host localhost --port 1420 --strictPort",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
+    "check:locales": "node scripts/check-locales.mjs",
     "tauri": "tauri",
     "contracts": "node scripts/generate-contracts.mjs && node scripts/generate-validators.mjs",
     "check:contracts": "node scripts/generate-contracts.mjs --check && node scripts/generate-validators.mjs --check",

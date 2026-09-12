@@ -13,6 +13,7 @@ import { SchemaFields } from "./SchemaFields";
 import { DataView } from "./DataView";
 import { OperationResult } from "./OperationResult";
 import { lockedBody } from "./result-actions";
+import { useModalFocus } from "./use-modal-focus";
 import { Localized } from "../../i18n";
 import { ServiceError } from "../../bridge/protocol";
 import {
@@ -47,6 +48,9 @@ function ActionForm() {
   const [error, setError] = useState<Error | null>(null);
   const [issues, setIssues] = useState<string[]>([]);
   const panel = useRef<HTMLElement>(null);
+  useModalFocus(panel, () => {
+    if (!busy) closeDialog();
+  });
   const signature = JSON.stringify({ body, path, query, headers });
   const protectedFields = dialog.lockedFields || [];
   const protectedValues = Object.fromEntries(
@@ -149,6 +153,7 @@ function ActionForm() {
             <IconButton
               icon="close"
               label="Close dialog"
+              disabled={busy}
               onClick={closeDialog}
             />
           </header>
