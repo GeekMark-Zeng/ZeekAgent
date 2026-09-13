@@ -3,6 +3,7 @@ import operationsJson from "./operations.json";
 import { schemas } from "./schemas";
 import type { OperationId } from "./operation-types";
 import { record, type RecordValue } from "../state/records";
+import { modelProfileIssues } from "./model-rules";
 export type Schema = RecordValue;
 export interface Operation {
   id: OperationId;
@@ -89,16 +90,33 @@ export function conditionalSchema(schema: Schema, value: unknown): Schema {
   for (const rule of Array.isArray(schema.allOf) ? schema.allOf : []) {
     const condition = record(record(rule).if);
     if (!Object.keys(condition).length) continue;
-    const required = Array.isArray(condition.required) ? condition.required : [];
-    const matches = required.every(key => Object.hasOwn(current, String(key))) &&
+    const required = Array.isArray(condition.required)
+      ? condition.required
+      : [];
+    const matches =
+      required.every((key) => Object.hasOwn(current, String(key))) &&
       Object.entries(record(condition.properties)).every(([key, raw]) => {
         if (!Object.hasOwn(current, key)) return true;
         const field = record(raw);
-        return (!Object.hasOwn(field, "const") || field.const === current[key]) &&
-          (!Array.isArray(field.enum) || field.enum.includes(current[key]));
+        return (
+          (!Object.hasOwn(field, "const") || field.const === current[key]) &&
+          (!Array.isArray(field.enum) || field.enum.includes(current[key]))
+        );
       });
     const branch = resolveSchema(record(rule)[matches ? "then" : "else"]);
-    result = {...result,properties:{...record(result.properties),...record(branch.properties)},required:[...new Set([...(Array.isArray(result.required)?result.required:[]),...(Array.isArray(branch.required)?branch.required:[])])]};
+    result = {
+      ...result,
+      properties: {
+        ...record(result.properties),
+        ...record(branch.properties),
+      },
+      required: [
+        ...new Set([
+          ...(Array.isArray(result.required) ? result.required : []),
+          ...(Array.isArray(branch.required) ? branch.required : []),
+        ]),
+      ],
+    };
   }
   return result;
 }
@@ -138,11 +156,21 @@ export function validateBody(operation: OperationId, body: unknown): string[] {
   if (body === undefined && !spec.body_required) return [];
   const validate = validators[operation];
   if (!validate) return [];
-  if (validate(body)) return [];
-  return (validate.errors || []).map(
-    (error) =>
-      `${error.instancePath || "/"} ${error.message || "Invalid value"}${error.params.missingProperty ? `: ${error.params.missingProperty}` : ""}`,
-  );
+  const valid = validate(body);
+  const semantic = ["createProvider", "patchProvider"].includes(operation)
+    ? record(record(body).definition).model_profiles
+    : undefined;
+  const issues = Array.isArray(semantic)
+    ? semantic.flatMap(modelProfileIssues)
+    : [];
+  if (valid) return issues;
+  return [
+    ...issues,
+    ...(validate.errors || []).map(
+      (error) =>
+        `${error.instancePath || "/"} ${error.message || "Invalid value"}${error.params.missingProperty ? `: ${error.params.missingProperty}` : ""}`,
+    ),
+  ];
 }
 export function humanize(value: string) {
   return value

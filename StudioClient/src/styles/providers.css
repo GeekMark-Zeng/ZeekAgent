@@ -291,3 +291,49 @@
     gap: 10px;
   }
 }
+
+.model-editor-fields {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.model-profile-fields {
+  min-width: 0;
+}
+.model-profile-fields .form-grid {
+  margin-top: 0;
+}
+.reasoning-fields {
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 16px;
+  margin: 0 0 20px;
+  background: var(--raised);
+}
+.reasoning-fields p {
+  line-height: 1.6;
+  margin: 8px 0 0;
+}
+.model-limits {
+  flex-wrap: wrap;
+}
+.context-model-settings {
+  display: grid;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--muted);
+  margin: 14px 0;
+}
+.context-model-settings > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.context-model-settings strong {
+  color: var(--text);
+  font-weight: 500;
+}
+.context-meter .context-output-reserved {
+  background: var(--faint);
+}

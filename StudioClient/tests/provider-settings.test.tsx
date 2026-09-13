@@ -93,6 +93,7 @@ it("edits one model in the provider UI while preserving the other models and con
             model_profiles: [
               expect.objectContaining({
                 name: "first",
+                context_window_tokens: 9000,
                 max_output_tokens: 4096,
               }),
               definition.model_profiles[1],
@@ -102,6 +103,11 @@ it("edits one model in the provider UI while preserving the other models and con
       }),
     ),
   );
+  const saved = bridge.request.mock.calls.find(
+    ([operation]) => operation === "patchProvider",
+  )?.[1].body.definition.model_profiles[0];
+  expect(saved).not.toHaveProperty("max_input_tokens");
+  expect(saved.context_window_tokens).toBe(9000);
 });
 it("rejects duplicate model identities before replacing any profile", () => {
   expect(() =>

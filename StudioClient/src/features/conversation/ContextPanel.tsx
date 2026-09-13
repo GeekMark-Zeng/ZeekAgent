@@ -29,7 +29,14 @@ export function ContextPanel({
   );
   const row = context.row;
   const estimated = row.estimated_input_tokens;
-  const maximum = row.max_input_tokens;
+  const sharedWindow = typeof row.context_window_tokens === "number";
+  const maximum = sharedWindow
+    ? row.context_window_tokens
+    : row.max_input_tokens;
+  const reserved =
+    sharedWindow && typeof row.max_output_tokens === "number"
+      ? row.max_output_tokens
+      : 0;
   const groups: [string, string][] = [
     ["agent_sources", "System & Agent"],
     ["instruction_sources", "Project instructions"],
@@ -66,15 +73,46 @@ export function ContextPanel({
             tokens
           </span>
         </div>
+        <p className="muted small">
+          {sharedWindow ? "Shared context window" : "Available input budget"}
+        </p>
         {typeof estimated === "number" && typeof maximum === "number" && (
           <div className="context-meter">
             <div
               className="blue"
               style={{ flex: Math.min(estimated, maximum) }}
             />
-            <div style={{ flex: Math.max(0, maximum - estimated) }} />
+            {reserved > 0 && (
+              <div
+                className="context-output-reserved"
+                style={{
+                  flex: Math.min(reserved, Math.max(0, maximum - estimated)),
+                }}
+              />
+            )}
+            <div
+              style={{ flex: Math.max(0, maximum - estimated - reserved) }}
+            />
           </div>
         )}
+        <div className="context-model-settings">
+          {sharedWindow && (
+            <div>
+              <span>Output reservation</span>
+              <strong>
+                {typeof row.max_output_tokens === "number"
+                  ? row.max_output_tokens.toLocaleString()
+                  : "—"}
+              </strong>
+            </div>
+          )}
+          <div>
+            <span>Requested reasoning effort</span>
+            <strong data-no-i18n={!!row.reasoning_effort}>
+              {text(row.reasoning_effort) || "Not specified"}
+            </strong>
+          </div>
+        </div>
         <p className="muted small">
           Sources included in the last model request. Actual billing may differ.
         </p>

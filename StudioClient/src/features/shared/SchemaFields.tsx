@@ -11,6 +11,7 @@ import {
 import { record, text } from "../../state/records";
 import { Field, IconButton } from "../../ui";
 import { Localized } from "../../i18n";
+import { ModelProfileFields } from "../providers/ModelProfileFields";
 
 function JsonEditor({
   value,
@@ -84,6 +85,20 @@ export function SchemaFields({
   const required = Array.isArray(schema.required) ? schema.required : [];
   const props = record(schema.properties);
   const source = resolveSchema(raw);
+  if (
+    record(raw).$ref === "#/components/schemas/ModelProfile" ||
+    (Object.hasOwn(props, "context_window_tokens") &&
+      Object.hasOwn(props, "model_profiles") === false &&
+      Object.hasOwn(props, "reasoning_effort_levels"))
+  )
+    return (
+      <ModelProfileFields
+        value={value}
+        onChange={(model) =>
+          onChange({ ...model, capability_source: "declared" })
+        }
+      />
+    );
   const nullable =
     (Array.isArray(source.type) && source.type.includes("null")) ||
     variants(source).some((variant) => variant.type === "null");

@@ -65,3 +65,11 @@ S08 的原生窗口自动操作因 Computer Use 应用访问授权超时未完�
 [深色](composer-workspace-dark.png) · [浅色](composer-workspace-light.png) · [800×600 中文](composer-workspace-compact.png)
 
 窄视口截图关闭了已有的上下文检查器，以显示完整输入区；这不代表本次修改了检查器布局。
+
+## S14：共享窗口与思考强度
+
+模型编辑器保持既有布局和主题，容量配置只显示总上下文窗口与最大输出 Token。思考能力打开后展示支持档位和强度：有声明时使用选择框，没有声明时允许输入明确值；模型创建表单复用相同字段。旧模型转换草稿有提示，未把旧输入预算直接改名为总窗口。
+
+[深色模型编辑](model-settings-dark.png) · [浅色模型编辑](model-settings-light.png) · [中文模型编辑](model-settings-zh.png) · [Provider 创建内的模型字段](model-create-fields.png)
+
+截图来自 1440×1100 的真实 Tauri WebView。保存和读回由实际 Rust／CoreService 链路完成，不包含外部模型调用；本节没有新增窄视口验收结论。

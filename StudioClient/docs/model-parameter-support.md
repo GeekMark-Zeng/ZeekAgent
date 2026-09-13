@@ -1,44 +1,39 @@
 # CoreService 模型参数支持核对
 
-核对日期：2026-09-13。范围为当前仓库的 OpenAPI、Python 数据模型、模型构造及上下文运行逻辑。仅读取服务端源码并执行无写入的模型校验，没有修改 CoreService 代码。
+核对日期：2026-09-13。当前基线：OpenAPI `1.0.0-rc.49`，服务端提交 `bacf098`（共享上下文窗口）和 `76c86fa`（思考强度）。本报告替代 S13 针对旧契约的结论；本次只修改客户端，服务端代码保持只读。
 
-## 结论
+## 当前能力与客户端入口
 
-| 用户希望配置的内容 | 当前服务端支持情况 | 客户端本次处理 |
+| 配置 | 服务端支持 | 客户端行为 |
 |---|---|---|
-| 模型思考强度，如 low／medium／high | 不支持。没有思考强度字段、思考预算字段或对应请求参数映射 | 不增加无效的选择器 |
-| 最大上下文窗口与最大输出 Token，省略输入 Token | 不直接支持。没有独立的总上下文窗口字段，输入上限仍为必填 | 保留输入和输出上限，不擅自改名或换算 |
-| 最大输出 Token | 支持，使用 `max_output_tokens` | 保留现有配置 |
-| 公开推理输出能力 | 支持布尔声明 `reasoning` | 保留现有能力开关；它不表示思考强度 |
+| 最大上下文窗口 | `context_window_tokens`，共享输入与输出，总窗口必须大于输出上限 | 模型编辑、Provider 创建和模型契约表单只提供这一窗口输入 |
+| 最大输出 Token | `max_output_tokens`，在总窗口内预留；提供方计入输出的思考 Token 包含在此额度中 | 与总窗口分别填写，不额外重复预留思考 Token |
+| 思考强度 | 模型 Profile 的 `reasoning_effort`，省略或 null 使用 Provider 默认 | 启用思考能力后选择或填写；留空时不提交强度 |
+| 支持的思考档位 | `reasoning_effort_levels`，用户声明，非空时强度必须属于列表 | 用逗号分隔声明后提供下拉选择；空列表允许填写明确档位，不推测厂商支持情况 |
+| 会话／本轮独立强度覆盖 | 尚无该字段 | 强度保存在模型配置中，在新运行生效，不伪装成会话专属开关 |
+| 旧输入上限 | `max_input_tokens` 仅供兼容，与总窗口互斥 | 不显示为可编辑字段；旧模型被编辑时转换草稿，保存前提示确认 |
 
-## 思考强度的证据
+## 服务端证据
 
-- [ModelProfile](../../CoreService/src/zeekagent/domain/providers.py) 只有 `reasoning: StrictBool = False`，没有 `reasoning_effort`、`thinking_budget` 或档位枚举。
-- [SessionCreate／SessionPatch](../../CoreService/src/zeekagent/domain/resources.py)、[TurnCreate](../../CoreService/src/zeekagent/domain/runs.py) 与 [OpenAPI](../../CoreService/docs/api/openapi/openapi.json) 没有会话／轮次层的思考强度覆盖参数；Agent 定义也只引用模型，不提供该参数。
-- [ModelFactory.open](../../CoreService/src/zeekagent/integrations/models.py) 将 `reasoning` 放入模型能力资料的 `profile.reasoning_output`，没有向 OpenAI Chat、Responses 或 Anthropic 请求传递思考强度／预算设置。
-- [StrictModel](../../CoreService/src/zeekagent/domain/models.py) 使用 `extra="forbid"`，因此不能通过在配置 JSON 中添加未知字段来绕过接口限制。
+- [ModelProfile](../../CoreService/src/zeekagent/domain/providers.py) 声明总窗口、输出上限、思考强度及档位列表，并校验窗口互斥、总窗口大于输出、档位唯一、思考能力与档位成员关系。
+- `input_token_limit` 对新配置返回 `context_window_tokens - max_output_tokens`；旧配置仍直接返回其输入上限，没有再次扣减输出。
+- [ModelFactory.open](../../CoreService/src/zeekagent/integrations/models.py) 将非空 `reasoning_effort` 交给原生模型适配器，并传递显式能力资料；[服务端模型集成说明](../../CoreService/docs/implementation/model-integration.md) 记录三协议实际映射：OpenAI Chat 的 `reasoning_effort`、Responses 的 `reasoning.effort`、Anthropic 的 `output_config.effort`。
+- [Context](../../CoreService/src/zeekagent/domain/contexts.py) 返回本次观察的总窗口、输出上限和请求强度。null 强度表示没有指定或旧记录，不据此断言模型不思考，也不猜测其最终默认档位。
+- [Session／Turn 契约](../../CoreService/docs/api/openapi/openapi.json) 仍只通过 `model_ref` 选择模型，没有新的会话或轮次强度字段。
 
-这里核对的是 CoreService 的暴露能力，不是对截图中某个模型厂商能力的判断。模型或 SDK 自身即使有相关参数，当前 CoreService 也没有对应配置入口与请求映射；客户端不能指定思考档位。
+## 客户端校验与旧配置
 
-## 上下文窗口与输入上限的证据
+强度采用小写字母开头、总长 1–32 的字母／数字／下划线／连字符，不硬编码某家供应商的固定枚举。配置强度或档位列表必须启用 `reasoning`。关闭思考能力同时清除该模型的强度设置；选择 Provider 默认不发送强度。
 
-`ModelProfile` 必填 `max_input_tokens` 和 `max_output_tokens`，两者均为正整数；OpenAPI 同时声明这两个字段为 required，并禁止额外属性。没有 `max_context_tokens` 或 `context_window`。
+新模型只保存 `context_window_tokens` 和 `max_output_tokens`。例如 128000／8000 对应 120000 的可用输入预算。客户端在发送请求前检查总窗口大于输出上限，也校验档位成员关系，避免先保存凭据再发现明显的模型参数错误。
 
-运行时的 [上下文压缩中间件](../../CoreService/src/zeekagent/runtime/context_compression_middleware.py) 取 `binding.profile.max_input_tokens` 作为输入预算；[输入限制检查](../../CoreService/src/zeekagent/runtime/context_limits.py) 针对估算输入超限返回诊断。`max_output_tokens` 则在模型构造时传入 `max_tokens`，用于输出上限。
+编辑旧模型时，将原输入上限 I 和原输出上限 O 转为总窗口草稿 C = I + O，并提示确认；在用户改变数值前，可用输入预算保持 C − O = I。这里是保持旧预算的客户端编辑转换，不代表发现了模型厂商真实的总窗口。保存只替换本次编辑的模型；未编辑的其他模型、旧运行及服务端原始配置不自动迁移。未知总窗口在模型摘要中显示未设置，不将推导值冒充服务端已配置值。
 
-因此，当前输入上限不能直接等同于“输入加输出的总上下文窗口”。客户端也不应无依据地把两者相加用于展示，或把“总窗口减最大输出”当作所有模型都正确的输入上限；服务端没有保存总窗口、独立输入限制或统一换算规则的完整契约。按用户要求，本次不修改服务端，也不实施这种隐式换算。
+上下文面板以总窗口为分母，同时展示输出预留和实际请求的强度；旧上下文没有总窗口时，保留其输入预算显示并标明含义，不杜撰历史数据。
 
-## 只读验证
+## 验证
 
-使用仓库现有虚拟环境的 Python `-B`，仅导入 `ModelProfile` 并调用 `model_validate`；不启动服务、不写入配置，也不生成字节码。结果如下：
-
-| 校验输入 | 结果 |
-|---|---|
-| 现有输入／输出上限与必填能力字段 | 接受 |
-| 现有字段增加 `reasoning: true` | 接受 |
-| 增加 `reasoning_effort: "high"` | 拒绝：`extra_forbidden` |
-| 增加 `thinking_budget: 1024` | 拒绝：`extra_forbidden` |
-| 删除输入上限，使用 `max_context_tokens` | 拒绝：输入上限 `missing`，新字段 `extra_forbidden` |
-| 保留输入上限，增加 `context_window` | 拒绝：`extra_forbidden` |
-
-要支持所需交互，需要未来由服务端明确提供总上下文窗口语义、输入预算规则，以及分协议／模型的思考强度配置和派发映射；这部分未在本次实施。
+- 前端回归覆盖新字段、默认强度省略、自定义档位、能力关闭、非法窗口、档位约束、旧模型编辑转换和其他模型保留。
+- 136 项完整前端测试、3 项契约测试及契约生成无漂移检查通过；客户端与 Rust 操作表仍覆盖相同 149 个接口。
+- 扩展客户端 Rust `live_core` 用例，通过真实 CoreService 向本地协议测试端点发出 `reasoning_effort: high`，并验证流式消息及上下文读回：总窗口 32768、输出上限 2048、输入预算 30720、请求强度 high。这个测试不代替外部模型账号的支持性测试。
+- 桌面界面与打包验收见 [测试说明](testing.md)。最新 CoreService 已由正常 Sidecar 构建流程打入客户端；没有修改服务端源文件。

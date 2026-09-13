@@ -233,7 +233,7 @@ it("validates model configuration before writing a credential", async () => {
     target: { value: "never-written" },
   });
   fireEvent.click(screen.getByRole("button", { name: "Create provider" }));
-  expect(screen.getByRole("alert").textContent).toContain("max_input_tokens");
+  expect(screen.getByRole("alert").textContent).toContain("max_output_tokens");
   expect(mutate).not.toHaveBeenCalled();
 });
 

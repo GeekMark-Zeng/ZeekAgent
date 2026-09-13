@@ -16,7 +16,6 @@ import { request } from "../../bridge/channel-client";
 import { ModelEditor } from "./ModelEditor";
 import {
   emptyModel,
-  profile,
   replaceProfile,
   type ModelProfile,
 } from "./model-profiles";
@@ -37,7 +36,7 @@ export function ProviderSettings() {
   const definition = record(provider.definition);
   const [tab, setTab] = useState("Models");
   const [editor, setEditor] = useState<{
-    model: ModelProfile;
+    model: ModelProfile | RecordValue;
     originalName?: string;
     base: RecordValue;
   } | null>(null);
@@ -282,7 +281,7 @@ export function ProviderSettings() {
                                 aria-label={`Edit ${text(model.name)}`}
                                 onClick={() =>
                                   setEditor({
-                                    model: profile(model),
+                                    model: structuredClone(model),
                                     originalName: text(model.name),
                                     base: structuredClone(provider),
                                   })
@@ -321,11 +320,12 @@ export function ProviderSettings() {
                             <div className="model-limits">
                               <div>
                                 <strong>
-                                  {number(
-                                    model.max_input_tokens,
-                                  ).toLocaleString()}
+                                  {typeof model.context_window_tokens ===
+                                  "number"
+                                    ? model.context_window_tokens.toLocaleString()
+                                    : "Not set"}
                                 </strong>
-                                Input tokens
+                                Context window
                               </div>
                               <div>
                                 <strong>
@@ -335,7 +335,24 @@ export function ProviderSettings() {
                                 </strong>
                                 Output tokens
                               </div>
+                              {model.reasoning === true && (
+                                <div>
+                                  <strong
+                                    data-no-i18n={!!model.reasoning_effort}
+                                  >
+                                    {text(model.reasoning_effort) ||
+                                      "Provider default"}
+                                  </strong>
+                                  Reasoning effort
+                                </div>
+                              )}
                             </div>
+                            {model.context_window_tokens === undefined && (
+                              <p className="muted small">
+                                Legacy model: edit to confirm a shared context
+                                window.
+                              </p>
+                            )}
                             <div className="model-capabilities">
                               {[
                                 ["vision", "Vision"],

@@ -44,7 +44,7 @@ async fn call(
         .await
         .unwrap_or_else(|error| panic!("{operation}: {error:?}"))
 }
-async fn model_server() -> (String, tokio::task::JoinHandle<()>) {
+async fn model_server(requests: Arc<Mutex<Vec<Value>>>) -> (String, tokio::task::JoinHandle<()>) {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let endpoint = format!("http://{}/v1", listener.local_addr().unwrap());
     let task = tokio::spawn(async move {
@@ -52,6 +52,7 @@ async fn model_server() -> (String, tokio::task::JoinHandle<()>) {
             let Ok((mut stream, _)) = listener.accept().await else {
                 break;
             };
+            let requests = requests.clone();
             tokio::spawn(async move {
                 let mut input = Vec::new();
                 let mut length = None;
@@ -86,6 +87,7 @@ async fn model_server() -> (String, tokio::task::JoinHandle<()>) {
                 let (end, _) = length.unwrap();
                 let request: Value =
                     serde_json::from_slice(&input[end + 4..]).unwrap_or(Value::Null);
+                requests.lock().unwrap().push(request.clone());
                 if request["stream"] == true {
                     let _=stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nConnection: close\r\n\r\n").await;
                     for chunk in [
@@ -178,7 +180,8 @@ async fn real_service_conversation_stream_and_versioned_resources() {
     })
     .await
     .expect("CoreService startup");
-    let (model_url, model) = model_server().await;
+    let requests = Arc::new(Mutex::new(Vec::new()));
+    let (model_url, model) = model_server(requests.clone()).await;
     let settings = call(&client, "getServiceSettings", vec![], None, None)
         .await
         .data;
@@ -191,7 +194,7 @@ async fn real_service_conversation_stream_and_versioned_resources() {
     )
     .await;
     let credential=call(&client,"createCredential",vec![],Some(json!({"source":"env","kind":"provider_api_key","env_var":"STUDIO_TEST_KEY","write_scope":{"scope":"user"}})),None).await.data;
-    let provider=call(&client,"createProvider",vec![],Some(json!({"definition":{"name":"Studio protocol test","protocol":"openai_chat","base_url":model_url,"credential_ref":credential["id"],"model_profiles":[{"name":"studio-model","max_input_tokens":32000,"max_output_tokens":2048,"vision":false,"tool_calling":true,"structured_output":false}]},"write_scope":{"scope":"user"},"enabled":true})),None).await.data;
+    let provider=call(&client,"createProvider",vec![],Some(json!({"definition":{"name":"Studio protocol test","protocol":"openai_chat","base_url":model_url,"credential_ref":credential["id"],"model_profiles":[{"name":"studio-model","context_window_tokens":32768,"max_output_tokens":2048,"vision":false,"tool_calling":true,"structured_output":false,"reasoning":true,"reasoning_effort":"high","reasoning_effort_levels":["low","high"]}]},"write_scope":{"scope":"user"},"enabled":true})),None).await.data;
     let model_ref = format!("{}/studio-model", provider["id"].as_str().unwrap());
     let session=call(&client,"createSession",vec![],Some(json!({"workspace_id":null,"execution_mode":"trusted_local","mode":"build","model_ref":model_ref,"title":"Studio native integration"})),None).await.data;
     let session_id = session["id"].as_str().unwrap().to_owned();
@@ -256,5 +259,22 @@ async fn real_service_conversation_stream_and_versioned_resources() {
     .await
     .data;
     assert!(context["message_ids"].is_array());
+    assert_eq!(context["context_window_tokens"], 32768);
+    assert_eq!(context["max_output_tokens"], 2048);
+    assert_eq!(context["max_input_tokens"], 30720);
+    assert_eq!(context["reasoning_effort"], "high");
+    assert!(
+        provider["definition"]["model_profiles"][0]
+            .get("max_input_tokens")
+            .is_none()
+    );
+    assert!(
+        requests
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|request| request["reasoning_effort"] == "high"
+                && (request["max_completion_tokens"] == 2048 || request["max_tokens"] == 2048))
+    );
     model.abort();
 }

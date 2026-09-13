@@ -1,0 +1,229 @@
+// @vitest-environment jsdom
+import { afterEach, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { ModelEditor } from "../src/features/providers/ModelEditor";
+import {
+  profile,
+  replaceProfile,
+} from "../src/features/providers/model-profiles";
+import { PreferencesProvider } from "../src/preferences";
+import { SchemaFields } from "../src/features/shared/SchemaFields";
+import { validateBody } from "../src/contracts/schema-tools";
+
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+});
+const model = {
+  name: "test-model",
+  context_window_tokens: 128000,
+  max_output_tokens: 8000,
+  vision: true,
+  tool_calling: true,
+  structured_output: true,
+  reasoning: true,
+  reasoning_effort_levels: ["low", "medium", "high"],
+  reasoning_effort: "medium",
+};
+
+it("edits the shared context window and declared effort without an input-limit field", () => {
+  localStorage.setItem(
+    "zeek-studio-appearance",
+    JSON.stringify({ language: "en" }),
+  );
+  const save = vi.fn();
+  render(
+    <PreferencesProvider>
+      <ModelEditor
+        initial={profile(model)}
+        onSave={save}
+        onCancel={vi.fn()}
+        error=""
+      />
+    </PreferencesProvider>,
+  );
+  expect(
+    (
+      screen.getByRole("spinbutton", {
+        name: "Context window tokens",
+      }) as HTMLInputElement
+    ).value,
+  ).toBe("128000");
+  expect(
+    screen.queryByRole("spinbutton", { name: "Input token limit" }),
+  ).toBeNull();
+  fireEvent.change(screen.getByRole("combobox", { name: "Reasoning effort" }), {
+    target: { value: "high" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Save model" }));
+  expect(save.mock.calls[0][0]).toMatchObject({
+    context_window_tokens: 128000,
+    max_output_tokens: 8000,
+    reasoning_effort: "high",
+  });
+  expect(save.mock.calls[0][0]).not.toHaveProperty("max_input_tokens");
+});
+
+it("exposes the same new fields inside provider creation schema forms", () => {
+  localStorage.setItem(
+    "zeek-studio-appearance",
+    JSON.stringify({ language: "en" }),
+  );
+  const change = vi.fn();
+  render(
+    <PreferencesProvider>
+      <SchemaFields
+        schema={{ $ref: "#/components/schemas/ModelProfile" }}
+        value={model}
+        onChange={change}
+      />
+    </PreferencesProvider>,
+  );
+  expect(
+    screen.getByRole("spinbutton", { name: "Context window tokens" }),
+  ).toBeTruthy();
+  expect(screen.queryByText("Max input tokens")).toBeNull();
+  fireEvent.change(screen.getByRole("combobox", { name: "Reasoning effort" }), {
+    target: { value: "low" },
+  });
+  expect(change.mock.calls[0][0]).toMatchObject({
+    context_window_tokens: 128000,
+    reasoning_effort: "low",
+  });
+  expect(change.mock.calls[0][0]).not.toHaveProperty("max_input_tokens");
+});
+
+it("omits a cleared effort so the provider chooses its default", () => {
+  localStorage.setItem(
+    "zeek-studio-appearance",
+    JSON.stringify({ language: "en" }),
+  );
+  const save = vi.fn();
+  render(
+    <PreferencesProvider>
+      <ModelEditor initial={model} onSave={save} onCancel={vi.fn()} error="" />
+    </PreferencesProvider>,
+  );
+  fireEvent.change(screen.getByRole("combobox", { name: "Reasoning effort" }), {
+    target: { value: "" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Save model" }));
+  expect(save.mock.calls[0][0]).not.toHaveProperty("reasoning_effort");
+});
+
+it("permits an explicit custom effort when supported levels are unknown", () => {
+  localStorage.setItem(
+    "zeek-studio-appearance",
+    JSON.stringify({ language: "en" }),
+  );
+  const save = vi.fn();
+  render(
+    <PreferencesProvider>
+      <ModelEditor
+        initial={{
+          ...model,
+          reasoning_effort_levels: [],
+          reasoning_effort: null,
+        }}
+        onSave={save}
+        onCancel={vi.fn()}
+        error=""
+      />
+    </PreferencesProvider>,
+  );
+  fireEvent.change(screen.getByRole("textbox", { name: "Reasoning effort" }), {
+    target: { value: "custom-high" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Save model" }));
+  expect(save.mock.calls[0][0]).toHaveProperty(
+    "reasoning_effort",
+    "custom-high",
+  );
+});
+
+it("clears effort settings when reasoning is disabled", () => {
+  localStorage.setItem(
+    "zeek-studio-appearance",
+    JSON.stringify({ language: "en" }),
+  );
+  const save = vi.fn();
+  render(
+    <PreferencesProvider>
+      <ModelEditor initial={model} onSave={save} onCancel={vi.fn()} error="" />
+    </PreferencesProvider>,
+  );
+  fireEvent.click(screen.getByRole("switch", { name: "Reasoning" }));
+  fireEvent.click(screen.getByRole("button", { name: "Save model" }));
+  expect(save.mock.calls[0][0]).toMatchObject({
+    reasoning: false,
+    reasoning_effort_levels: [],
+  });
+  expect(save.mock.calls[0][0].reasoning_effort).toBeUndefined();
+});
+
+it.each([
+  [{ context_window_tokens: 8000 }, "larger than the output"],
+  [{ reasoning: false }, "Enable reasoning"],
+  [{ reasoning_effort: "max" }, "declared levels"],
+  [{ reasoning_effort_levels: ["high", "high"] }, "must be unique"],
+  [{ reasoning_effort: "High" }, "lowercase letter"],
+])(
+  "rejects invalid model semantics before provider submission: %s",
+  (change, expected) => {
+    const issues = validateBody("createProvider", {
+      definition: {
+        name: "Test",
+        protocol: "openai_chat",
+        base_url: "http://127.0.0.1/v1",
+        model_profiles: [{ ...model, ...change }],
+      },
+      write_scope: { scope: "user" },
+    });
+    expect(issues.join(" ")).toContain(expected);
+  },
+);
+
+it("blocks a context window that leaves no room for input in the model editor", () => {
+  localStorage.setItem(
+    "zeek-studio-appearance",
+    JSON.stringify({ language: "en" }),
+  );
+  const save = vi.fn();
+  render(
+    <PreferencesProvider>
+      <ModelEditor initial={model} onSave={save} onCancel={vi.fn()} error="" />
+    </PreferencesProvider>,
+  );
+  fireEvent.change(
+    screen.getByRole("spinbutton", { name: "Context window tokens" }),
+    { target: { value: "8000" } },
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Save model" }));
+  expect(screen.getByRole("alert").textContent).toContain("larger than");
+  expect(save).not.toHaveBeenCalled();
+});
+
+it("converts a legacy model only when it is edited while preserving another model", () => {
+  const legacy = {
+    name: "legacy",
+    max_input_tokens: 8000,
+    max_output_tokens: 1000,
+    vision: false,
+    tool_calling: true,
+    structured_output: false,
+  };
+  const other = { ...legacy, name: "other" };
+  const edited = profile(legacy);
+  expect(edited).toMatchObject({
+    context_window_tokens: 9000,
+    max_output_tokens: 1000,
+  });
+  expect(edited).not.toHaveProperty("max_input_tokens");
+  const result = replaceProfile(
+    { model_profiles: [legacy, other] },
+    edited,
+    "legacy",
+  );
+  expect(result.model_profiles[1]).toEqual(other);
+  expect(legacy).toHaveProperty("max_input_tokens", 8000);
+});

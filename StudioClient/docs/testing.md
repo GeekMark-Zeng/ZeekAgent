@@ -2,10 +2,27 @@
 
 验收日期：2026-09-13。CoreService 源代码未在本任务中修改。
 
+## S14：rc.49 模型设置
+
+- 34 项定向测试通过，新增 12 项模型配置／规则和 2 项观察上下文用例。本批次因共享 Schema 表单和请求校验变更，完整前端套件执行一次：24 个文件、136 项全部通过。
+- Node 契约 3 项通过，生成检查覆盖 149 个接口、300 个模型和 73 份来源文档；65 个预编译请求校验器无漂移。类型、578 项静态文案检查及 Tauri／NSIS 构建通过。
+- 扩展客户端 Rust live_core，真实 CoreService 向本地 OpenAI Chat 测试端点传递 high 强度与输出额度，流式回复及版本操作通过；Context 回传 32768 总窗口、2048 输出、30720 输入预算、high 请求强度。该定向用例耗时 9.05 秒，没有重复 Rust 普通套件或 CoreService 全套。
+- 隔离桌面中编辑旧模型，确认初始转换窗口为 9000（8000＋1000），保存后只包含新窗口 128000、输出 8000 和 high／声明档位，另一模型逐字段一致。Provider 创建表单另保存新模型 65536／4096／high，未写入旧输入字段。
+- 最新服务端随正常 Sidecar 打包；实际桌面和后端保存链路均未模拟成功。两条桌面验证路径使用禁用 Provider 与本机地址，不向外部模型发请求。双主题／中文证据见 [视觉验收](design/design-qa.md)；正常退出后 Sidecar 停止，测试数据已清理。
+
+```powershell
+npm test
+npm run test:contracts
+npm run check:contracts
+cargo test --manifest-path src-tauri/Cargo.toml --no-default-features --test live_core -- --ignored --test-threads=1
+```
+
 ## S13：输入区对齐与模型参数只读核对
 
+以下为服务端 rc.46 的历史记录；当前能力和验证以 S14 为准。
+
 - 样式变更不涉及业务分支，无新增单元测试；TypeScript／Vite 和 Windows Tauri／NSIS 构建通过，没有重复完整前端、Rust 或 CoreService 套件。
-- 对当前服务端 ModelProfile 做 6 组 Python -B 只读校验：现有字段及 reasoning 布尔值有效；思考强度、思考预算和上下文窗口字段被拒绝，省略输入上限会报必填缺失。详见 [模型参数支持核对](model-parameter-support.md)。
+- 对当时服务端 ModelProfile 做 6 组 Python -B 只读校验：现有字段及 reasoning 布尔值有效；思考强度、思考预算和上下文窗口字段被拒绝，省略输入上限会报必填缺失。详见 [模型参数支持核对](model-parameter-support.md)。
 - 真实桌面 1440px 深浅主题和 800×600 中文视口均测得 Workspace 与附件按钮高 29px、中心线偏差 0px、控件间距 8px、图文间距 6px，工具栏无横向溢出。窄视口按现有操作关闭检查器后验证可见输入区。
 - 初次 WebView 调试连接未就绪未计入通过证据；后续实际窗口尺寸与截图验证完成。测试实例退出码 0，Sidecar 停止，隔离测试目录已清理。未修改任何 CoreService 代码。
 
