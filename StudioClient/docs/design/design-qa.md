@@ -93,3 +93,11 @@ S08 的原生窗口自动操作因 Computer Use 应用访问授权超时未完�
 [深色目录](builtin-providers-dark.png) · [浅色目录](builtin-providers-light.png) · [API Key 快速连接](builtin-connect-light.png) · [SDK 接入](builtin-connect-sdk-dark.png) · [800×600 中文](builtin-connect-compact.png)
 
 截图来自真实桌面，保存于输入测试密钥之前。加密凭据绑定、环境检查、模型声明读回和退出清理见 [测试说明](../testing.md)。
+
+## S18：固定窗口框架
+
+标题栏、导航和底部状态栏始终留在窗口内，消息、上下文和设置等内容区各自滚动。调整到 1200×750 及更矮的 1440×520 等视口后，原本出现的整页上移与额外空白消失；最终程序中五种视口均保持标题栏 y=0、整页 scrollY=0。
+
+[深色长内容](viewport-dark.png) · [浅色长内容](viewport-light.png) · [800×600 中文弹窗滚动](viewport-modal-compact.png)
+
+截图使用隔离会话及仅用于布局的长文本，不是模型生成记录。弹窗正文滚到下部时，标题与底部操作仍保持可见，窗口关闭按钮可点击。

@@ -193,3 +193,12 @@ CoreService README 中旧统计与当前实现不一致；客户端统计以机�
 - 八种真实 SDK 锁只读检查通过（4.39 秒），未装环境均返回 installed=false；随后通过真实 Rust Bridge 安装 Groq 35 个锁定依赖并由 CoreService 接受其引用（39.17 秒）。安装使用隔离目录及显式 ALL_PROXY 环境变量名，没有调用真实云模型。
 - 实际桌面目录读回 83 项／19 available；仅输入无效测试 Key 创建 OpenAI 连接，读回 system_keyring／available 凭据及 gpt-4.1-mini 预设。700px 弹窗、24px 留白、双主题和 800×600 中文窗口验证通过。脚本曾误点背景同名按钮及把滚动条宽度误判为溢出，修正验证定位／断言后完成验证，没有把失败尝试计入通过。
 - 正常退出测试窗口后 Sidecar 停止，测试钥匙环项、数据与脚本已清理。提交主题：`feat(studio): connect builtin providers and manage SDK runtimes`。
+
+## S18：窗口框架与滚动边界（2026-09-13）
+
+- 外层 html／body／root 未限制在视口内；应用还设置 580px 最小高度。在真实 WebView 的长内容及视口调整场景，1200×750 时文档高 773px、整页偏移 23px；1440×520 时文档高 729px、偏移 209px，导致标题和侧栏随整页移走。
+- 新增 viewport.css：body 固定到视口，根节点高度逐层约束，移除应用最小高度并限定 Grid 行；外壳只裁剪，消息／上下文／列表／设置／弹窗等区域拥有独立滚动和边界隔离。固定 body 后窗口控件与 Portal 仍共享正确层级。
+- 先用实际 WebView 脚本复现，再应用待提交 CSS 验证。单纯 overflow:clip 仍出现 23px 根滚动，固定 body 后五种视口均保持 scrollY=0、标题栏 y=0，消息、上下文、设置及弹窗内部滚动继续通过。
+- 只改 CSS，无业务、传输、Tauri 或 CoreService 代码变更；不添加无效的 DOM 样式字符串单元测试，实际布局验证取代无法计算布局的 jsdom 检查。最终构建和实机证据继续以下记录。
+- TypeScript／Vite／Tauri／NSIS 构建通过。最终程序在 800×600、1200×750、1440×1200、1440×520、1440×1024 五种视口验证整页滚动为 0，标题栏 y=0；消息、上下文、设置和弹窗可独立滚动，菜单可展开，弹窗中的窗口关闭按钮命中正确。
+- 保存深浅主题与中文紧凑弹窗截图。隔离会话仅加入布局测试长文本，没有调用模型；测试窗口正常退出后 Sidecar 停止，临时数据和脚本已清理。仅 CSS 改动，没有重复业务测试套件。提交主题：`fix(studio): keep the desktop shell within the viewport`。
