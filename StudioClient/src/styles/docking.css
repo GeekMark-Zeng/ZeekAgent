@@ -1,0 +1,174 @@
+.studio-dock {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: clip;
+  position: relative;
+  isolation: isolate;
+}
+.dockview-theme-studio {
+  height: 100%;
+  --dv-group-view-background-color: var(--base);
+  --dv-tabs-and-actions-container-background-color: var(--base);
+  --dv-activegroup-visiblepanel-tab-background-color: var(--surface);
+  --dv-activegroup-hiddenpanel-tab-background-color: var(--base);
+  --dv-inactivegroup-visiblepanel-tab-background-color: var(--surface);
+  --dv-inactivegroup-hiddenpanel-tab-background-color: var(--base);
+  --dv-activegroup-visiblepanel-tab-color: var(--blue);
+  --dv-inactivegroup-visiblepanel-tab-color: var(--blue);
+  --dv-activegroup-hiddenpanel-tab-color: var(--muted);
+  --dv-inactivegroup-hiddenpanel-tab-color: var(--muted);
+  --dv-tab-divider-color: transparent;
+  --dv-separator-border: var(--line);
+  --dv-active-sash-color: var(--blue);
+  --dv-background-color: var(--line);
+  --dv-tabs-and-actions-container-height: 38px;
+  --dv-tabs-and-actions-container-font-size: 12px;
+  --dv-drag-over-background-color: color-mix(
+    in srgb,
+    var(--blue) 18%,
+    transparent
+  );
+  --dv-drag-over-border: 1px solid var(--blue);
+  --dv-drag-over-border-color: var(--blue);
+  --dv-icon-hover-background-color: var(--hover);
+  --dv-floating-box-shadow: var(--shadow);
+  --dv-floating-group-border: 1px solid var(--line);
+  --dv-floating-titlebar-background-color: var(--raised);
+  --dv-floating-titlebar-border-bottom: 1px solid var(--line);
+  --dv-tabs-overflow-background-color: var(--raised);
+  --dv-tabs-overflow-color: var(--text);
+  --dv-scrollbar-background-color: var(--line);
+  --dv-border-radius: 8px;
+}
+.dockview-theme-studio .dv-tabs-and-actions-container {
+  border-bottom: 1px solid var(--line);
+}
+.studio-dock-tab {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 8px 0 13px;
+  font-size: 12px;
+  white-space: nowrap;
+  cursor: grab;
+}
+.studio-dock-tab > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.studio-dock-tab:active {
+  cursor: grabbing;
+}
+.studio-dock-tab .icon-button {
+  width: 22px;
+  height: 22px;
+  min-width: 22px;
+  opacity: 0;
+}
+.studio-dock-tab:hover .icon-button,
+.studio-dock-tab:focus-within .icon-button {
+  opacity: 1;
+}
+.studio-dock-tab .icon-button svg {
+  width: 12px;
+  height: 12px;
+}
+.dockview-theme-studio .dv-active-tab {
+  box-shadow: inset 0 -2px var(--blue);
+}
+.dockview-theme-studio .dv-tab:focus-visible {
+  outline: 1px solid var(--blue);
+  outline-offset: -2px;
+}
+.dockview-theme-studio .dv-resize-container {
+  border-radius: 8px;
+}
+.studio-dock-content,
+.dock-changes-panel,
+.dock-output-panel {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.studio-dock-content > .chat-pane {
+  flex: 1;
+  border-right: 0;
+}
+.dock-changes-panel {
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.dock-output-panel .output-content {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}
+.dock-output-panel .log-line {
+  overflow-wrap: anywhere;
+}
+.dock-output-panel .log-line time {
+  white-space: nowrap;
+}
+.dock-output-panel .log-download {
+  position: sticky;
+  display: block;
+  margin: 8px 0 0 auto;
+  bottom: 0;
+}
+.dock-run-status {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 7px;
+  padding: 5px 12px;
+  font-size: 10px;
+  color: var(--muted);
+}
+.dock-output-panel .checkpoint-line,
+.dock-output-panel .process-line {
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+.dock-toolbar {
+  gap: 8px;
+  flex-shrink: 0;
+}
+.dock-toolbar > .actions {
+  position: static;
+  margin-left: auto;
+}
+.dock-toolbar .phase-strip {
+  gap: clamp(8px, 2vw, 25px);
+  min-width: 0;
+  overflow-x: auto;
+}
+.dock-icon-menu {
+  width: 28px;
+  min-width: 28px;
+  height: 28px;
+  padding: 5px;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  border-radius: 6px;
+  margin-right: 4px;
+}
+.dock-icon-menu > span,
+.dock-icon-menu > svg:last-child {
+  display: none;
+}
+.dock-icon-menu:hover {
+  background: var(--hover);
+}
+.studio-dock-content .composer-toolbar {
+  flex-wrap: wrap;
+}
+.studio-dock-content .composer-selection {
+  flex-wrap: wrap;
+}

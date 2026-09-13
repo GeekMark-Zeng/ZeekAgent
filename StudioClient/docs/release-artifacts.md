@@ -4,9 +4,9 @@
 
 | 产物 | 字节数 | SHA-256 |
 |---|---:|---|
-| `src-tauri/target/release/zeekagent-studio.exe` | 16218624 | `5e36cd653cc33eefc148f487d2f56955cce491e60c397eb66608a9ed923681aa` |
+| `src-tauri/target/release/zeekagent-studio.exe` | 16587264 | `c74ae4929a9a1505c4f3eefc067f2462aaa73b94a9216ff0385192db57ab052f` |
 | `src-tauri/target/release/zeekagent-core.exe` | 232448 | `8434514f029f3534108cdb982800cf583a223f9ae55c236f4709a89f7f044e4e` |
-| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 55885072 | `fef92adc86779bc2662634531ca0d362bd440cef247122845624c03d316bc2eb` |
+| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 56253150 | `ecbe43996c08515d20c77f683258bb4da6f0ccda282462a12fe96f00db865b59` |
 
 产物保留在本机构建目录，不提交二进制到 Git。使用 `npm run desktop:build` 可以重新构建；不同构建环境或构建时间可能产生不同二进制校验值。
 
@@ -27,3 +27,5 @@ Sidecar 基线已在 S09 验证自动启动、健康检查、真实工作区创�
 当前安装包更新至 S16–S17 与 CoreService rc.52：151 个接口契约、五种协议、内置 Provider 独立目录、API Key 和常用模型预设、SDK 安装桥接及发现缓存。Sidecar 包含当前服务及 SDK 安装入口，实际桌面凭据绑定、双主题／中文／窄视口和正常退出已验证；SDK 依赖按所选接入首次安装，不把八套依赖全部预装。预设与环境限制见 [内置服务商](builtin-providers.md)。
 
 当前安装包包含 S18 的窗口滚动边界修复：外壳固定在视口内，各内容区域独立滚动。五种视口、双主题和中文弹窗通过最终程序验证；内置服务继续使用 rc.52。
+
+当前安装包包含 S19 的自由停靠面板：分栏、合并、标签排序、浮动移动与缩放、关闭／重新打开及默认布局恢复，布局自动保存在本机。最终生产程序已验证实际指针拖动、快速浮动移动、双主题／800×600、草稿保留、重启后布局恢复和正常退出后 Sidecar 停止。操作说明见 [面板布局](panel-layout.md)。

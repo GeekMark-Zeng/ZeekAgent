@@ -27,6 +27,7 @@ npm run desktop:build
 - [架构设计](docs/architecture.md)：进程、模块、状态、传输、恢复与安全边界。
 - [服务兼容性核对](docs/service-compatibility-audit.md)：破坏性变更、当前能力、客户端缺口与修复证据。
 - [内置服务商与 SDK](docs/builtin-providers.md)：API Key 快速接入、模型预设来源、SDK 安装与边界。
+- [面板停靠与布局](docs/panel-layout.md)：拖拽分栏、标签合并、浮动、尺寸和布局恢复。
 - [Channel 协议](docs/ipc-protocol.md)：命令、错误、订阅、文件传输与取消语义。
 - [实现任务清单](docs/tasks.md)：分部分进度、验收标准和提交。
 - [实施记录](docs/progress.md)：每部分具体变更与验证证据。

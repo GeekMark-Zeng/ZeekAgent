@@ -15,7 +15,7 @@ const bridge = vi.hoisted(() => ({
 }));
 vi.mock("../src/bridge/channel-client", () => bridge);
 import { ChangesPanel } from "../src/features/changes/ChangesPanel";
-import { OutputDrawer } from "../src/features/conversation/OutputDrawer";
+import { RunOutputPanel } from "../src/features/conversation/RunOutputPanel";
 import { ClientTestContext, clientContext } from "./client-test-context";
 import { translate } from "../src/i18n";
 import { validateBody } from "../src/contracts/schema-tools";
@@ -117,7 +117,8 @@ it("previews the selected checkpoint against its source run without undeclared b
   );
   render(
     <ClientTestContext value={context}>
-      <OutputDrawer
+      <RunOutputPanel
+        tab="Checkpoints"
         session={{ id: "s" }}
         run={{ id: "current", version: 3, generation: 1 }}
         events={[]}
@@ -125,7 +126,6 @@ it("previews the selected checkpoint against its source run without undeclared b
       />
     </ClientTestContext>,
   );
-  fireEvent.click(screen.getByRole("tab", { name: t("Checkpoints") }));
   fireEvent.click(screen.getByRole("button", { name: t("Preview replay") }));
   await waitFor(() =>
     expect(context.openAction).toHaveBeenCalledWith(
@@ -155,7 +155,8 @@ it("stops a process using its own nullable generation", async () => {
   );
   render(
     <ClientTestContext value={context}>
-      <OutputDrawer
+      <RunOutputPanel
+        tab="Processes"
         session={{ id: "s" }}
         run={{ id: "run", generation: 5 }}
         events={[]}
@@ -163,7 +164,6 @@ it("stops a process using its own nullable generation", async () => {
       />
     </ClientTestContext>,
   );
-  fireEvent.click(screen.getByRole("tab", { name: t("Processes") }));
   fireEvent.click(screen.getByRole("button", { name: t("Stop process") }));
   expect(context.openAction).toHaveBeenCalledWith(
     expect.objectContaining({

@@ -9,7 +9,9 @@ export default defineConfig({
     host: "localhost",
     port: 1420,
     strictPort: true,
-    watch: { ignored: ["**/src-tauri/**"] },
+    watch: {
+      ignored: ["**/src-tauri/**", "**/.validation/**", "**/.sidecar-build/**"],
+    },
   },
   envPrefix: ["VITE_", "TAURI_ENV_*"],
   build: {
@@ -30,6 +32,7 @@ export default defineConfig({
             return "service-contract";
           if (id.includes("/@xyflow/") || id.includes("/d3-"))
             return "workflow-engine";
+          if (id.includes("/dockview")) return "docking-engine";
           if (id.includes("/highlight.js/")) return "syntax-highlighting";
           if (
             id.includes("/node_modules/react/") ||

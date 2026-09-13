@@ -175,3 +175,22 @@ npm run desktop:build
 - macOS／Linux 打包和平台凭据存储尚未实机验收，当前交付 Windows x64。
 - Computer Use 的原生应用访问授权超时，未把原生窗口的自动点击验收写成通过；已完成原生进程／窗口创建检查、浏览器中同源前端视觉检查及 Rust 对真实 CoreService 的联调。
 - 截图与尺寸对照见 [视觉验收](design/design-qa.md)。完整操作入口不等于对所有外部副作用逐个实跑。
+
+## S19：停靠布局回归
+
+- 完整前端套件执行一次，29 文件／167 项通过；新增边界修复后只跑 `tests/docking.test.tsx`，最终 7 项通过。覆盖分组／排序／尺寸和浮动序列化、关闭／重新打开、恢复默认时保留草稿、操作菜单、损坏存储／未知面板／外部弹窗拒绝、窄窗口约束，以及快速浮动标题条拖动。
+- 针对三个问题先确认失败再修复：三列总宽 634px 超出 564px；组件卸载后浮动窗口尺寸保存为 0；首个鼠标位移较大时浮动移动被误判为停靠。已有进程停止／检查点恢复测试在 `RunOutputPanel` 拆分后继续通过。
+- 最终 Tauri 生产程序实际拖动变更到左侧、输出到右侧标签栏、Shift 拖出上下文；草稿内容不变，刷新与关闭后重新启动均恢复布局分组。普通浮动标题条拖动及边角缩放通过，尺寸从 300×300px 变为约 372×354px；分隔线将对话从 576px 调为 641px。
+- 1440×1024、1200×750、1440×520、800×600 验证整页 scrollY=0、标题栏 y=0。800×600 的浮动窗口为 300×300px，边界位于内容区域内；深色、浅色及中文截图见 [视觉验收](design/design-qa.md)。
+- TypeScript、616 项静态文案及 Tauri／NSIS 构建通过。最终测试窗口退出码 0，Sidecar 健康端点不可达；使用隔离 profile，仅创建测试会话，未调用模型。临时验证脚本和数据已清理。
+- 本批修改共享会话布局，因此执行一次完整前端套件；后续仅重复受影响的停靠测试。Rust 与服务端未修改，未重复其全量测试。
+
+```powershell
+npm test -- tests/docking.test.tsx tests/service-bindings.test.tsx
+npm test
+# After the boundary fixes, only the affected file:
+npm test -- tests/docking.test.tsx
+npm run typecheck
+npm run check:locales
+npm run desktop:build
+```

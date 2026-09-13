@@ -113,3 +113,11 @@ Run 订阅使用冻结业务快照及其分页后，从 snapshot_cursor 继续�
 - [CoreService 文档](../../CoreService/docs/README.md)、本仓库 OpenAPI 与实际 API 实现。
 - [Tauri Channel](https://v2.tauri.app/develop/calling-frontend/#channels)：有序流式数据通道。
 - [Tauri 命令](https://v2.tauri.app/develop/calling-rust/) 与 [Reqwest](https://docs.rs/reqwest/latest/reqwest/) 官方文档。
+
+## 10. 可停靠面板宿主
+
+S19 使用 `features/docking` 将会话内容与六个工具面板统一为 Dockview 布局。稳定 ID 只用于 UI 布局；业务状态通过 React Context 进入面板，`SessionConversation` 仍持有运行订阅、消息投影和调用入口。原来的固定右侧检查区与 `OutputDrawer` 由独立面板替代，`RunOutputPanel` 继续保留进程停止及检查点恢复的版本／代次校验。
+
+面板使用 `always` 渲染模式，调整布局时保留 React 实例和滚动容器；恢复默认布局通过 `reuseExistingPanels` 复用内容。布局版本 1 自动保存到本地存储，读取时限制为已知面板／组件，丢弃面板参数并拒绝外部弹出窗口；恢复失败回到默认布局。布局不写入 CoreService，不改变 Rust Channel 传输边界。
+
+布局事件负责持久化，卸载时只释放监听，不能在 DOM 已移除后重新测量浮动窗口并保存零尺寸。普通鼠标浮动标题条拖动暂时让出停靠识别，以避免快速位移与窗口移动手势竞争；松开、取消或失焦后恢复。细节见 [面板布局](panel-layout.md)。

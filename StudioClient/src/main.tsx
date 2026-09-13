@@ -7,6 +7,7 @@ import { ClientProvider } from "./state/ClientProvider";
 import { PreferencesProvider } from "./preferences";
 import { TooltipLayer } from "./TooltipLayer";
 import "@xyflow/react/dist/style.css";
+import "dockview-react/dist/styles/dockview.css";
 import "./styles.css";
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <PreferencesProvider>
