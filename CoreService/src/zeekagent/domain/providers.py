@@ -1,6 +1,6 @@
 """Provider definitions and explicitly declared model capabilities."""
 
-from typing import ClassVar, Literal, Self
+from typing import Annotated, ClassVar, Literal, Self
 from urllib.parse import urlsplit
 
 from pydantic import ConfigDict, Field, StrictBool, field_validator, model_validator
@@ -17,6 +17,7 @@ from zeekagent.domain.resources import (
 
 ProviderProtocol = Literal["openai_chat", "openai_responses", "anthropic_messages"]
 ModelSource = Literal["turn", "session", "agent", "workspace", "service"]
+ReasoningEffort = Annotated[str, Field(pattern=r"^[a-z][a-z0-9_-]{0,31}$")]
 
 
 def http_api_url(value: str) -> str:
@@ -59,12 +60,41 @@ class ModelProfile(StrictModel):
         description="Legacy input-only allowance, mutually exclusive with context_window_tokens.",
     )
     max_output_tokens: PositiveInt
-    vision: StrictBool
+    vision: StrictBool = Field(
+        description="User-declared image input capability; overrides static integration metadata."
+    )
     tool_calling: StrictBool
     structured_output: StrictBool
     reasoning: StrictBool = False
+    reasoning_effort: ReasoningEffort | None = Field(
+        default=None,
+        exclude_if=lambda value: value is None,
+        description="Requested effort for this model; omission uses the provider default.",
+    )
+    reasoning_effort_levels: list[ReasoningEffort] = Field(
+        default_factory=list,
+        exclude_if=lambda value: not value,
+        json_schema_extra={"uniqueItems": True},
+        description="User-declared supported levels. Empty means unknown, not unsupported.",
+    )
     image_media_types: list[str] = Field(default_factory=list)
     capability_source: Literal["declared", "discovered", "tested"] = "declared"
+
+    @model_validator(mode="after")
+    def effort_matches_declared_capability(self) -> Self:
+        if len(set(self.reasoning_effort_levels)) != len(self.reasoning_effort_levels):
+            raise ValueError("Reasoning effort levels must be unique.")
+        if (
+            self.reasoning_effort is not None or self.reasoning_effort_levels
+        ) and not self.reasoning:
+            raise ValueError("Reasoning settings require the model's reasoning capability.")
+        if (
+            self.reasoning_effort is not None
+            and self.reasoning_effort_levels
+            and self.reasoning_effort not in self.reasoning_effort_levels
+        ):
+            raise ValueError("The requested effort is absent from the model's declared levels.")
+        return self
 
     @field_validator("context_window_tokens", "max_input_tokens", mode="before")
     @classmethod

@@ -138,13 +138,33 @@ ModelProfile:
         when the provider counts them as output.
     vision:
       type: boolean
+      description: User-declared image input capability. Takes precedence over static integration metadata;
+        directory-level multimodal flags cannot disable this model declaration.
     tool_calling:
       type: boolean
     structured_output:
       type: boolean
     reasoning:
       type: boolean
-      description: Capability declaration, not a reasoning-effort setting.
+      default: false
+      description: User-declared reasoning capability. Required to enable effort settings.
+    reasoning_effort:
+      anyOf:
+      - type: string
+        pattern: ^[a-z][a-z0-9_-]{0,31}$
+      - type: 'null'
+      default: null
+      description: Requested effort. Omission or null preserves the provider default and is omitted when
+        serialized. Requires reasoning=true; when levels are declared, must be a member of that list.
+    reasoning_effort_levels:
+      type: array
+      items:
+        type: string
+        pattern: ^[a-z][a-z0-9_-]{0,31}$
+      uniqueItems: true
+      default: []
+      description: User-declared model effort levels. Empty means unknown and permits an explicit level;
+        the native adapter and endpoint still validate support. Empty is omitted when serialized.
     image_media_types:
       type: array
       items:

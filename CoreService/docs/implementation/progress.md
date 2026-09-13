@@ -4,6 +4,19 @@
 
 本文件按重要改动记录实现范围、验证、限制和提交标题。提交短哈希在后续记录中补充；本条记录与对应改动同次提交，可用标题在仓库 Git 历史中定位。
 
+## 2026-09-13 · I07k / I07l 思考强度与模型图片声明
+
+- 本阶段落实模型 reasoning_effort 与图片能力优先规则，仅修改 CoreService。新增全目录内置 Provider 的范围保留在 I07m，不用完成两项配置能力代表全部 83 项已接入。
+- ModelProfile 新增 reasoning_effort 和 reasoning_effort_levels。用户可声明具体模型档位，空列表为未知；请求值与非空列表校验，配置强度要求 reasoning=true。省略/null 强度不传参数，空字段不进入旧 Profile 序列化，保留冻结配置摘要。
+- 继续复用 ChatOpenAI/ChatAnthropic：原生映射分别为 Chat reasoning_effort、Responses reasoning.effort、Anthropic output_config.effort。自定义端点可按对应协议接收，服务不静默忽略或替换不支持的值；LangGraph/create_agent 无需自建思考节点。仅交付模型级设置，没有增设会话/单轮覆盖字段。
+- Run 接受冻结具体 Profile；更改配置后，已接受运行仍发送旧强度，新运行采用新值。Context 记录实际调用请求的强度，null 保持未指定/旧记录含义，不推算供应商最终档位。
+- 用户明确要求目录多模态 false 不能硬禁用：现有工厂已将用户声明完整传给原生 profile，本次补充公开字段说明和原生 Agent 行为回归。用 SDK 静态 image_inputs=false 的标识连接模拟端点，vision=true 后图片实际发送；不声称该真实模型支持图片。三协议的上传/格式校验/原始产物测试、切换历史图片及备用模型能力测试通过。
+- 通过 docs-langchain/reference-langchain 及已安装原生包核对思考参数、模型资料覆盖和全部目录条目；33 项原生与 50 项社区/兼容入口共 83 项已记录准确包、类、参数和特殊约束。多项最新 SDK 仍依赖旧 LangChain；后续独立环境、特殊工厂、凭据/传输边界和真实平台验收由 I07m2–m4 完成。没有安装全部 SDK 或调用真实账户。
+- 先复现新增强度字段未被接受；原生请求/旧配置组 **31 项通过**，新增 API/冻结/静态能力覆盖/上传/契约组 **37 项通过**，Provider/冻结配置/历史图片切换/fallback 回归 **50 项通过**。三组共有 **107 个不同场景**，11 个原生强度场景在前两组有重叠，不重复累计；新增两个测试文件含 16 个场景。开发仅运行相关集合，未运行全量套件。
+- API/OpenAPI rc.49 保持 149 操作/111 路径/300 模型。新增字段、实际请求语义和图片声明优先已同步；452 行分发 JSON 与模块化 YAML 等价，变化限定版本及两个模型。两份规范、300 个 Schema、74 份 Markdown 文件链接和全部 122 个需求 ID/顺序校验通过。Ruff、修改文件格式与三目标 478 源文件 mypy 通过。
+- 任务清单勾选 I07k/I07l，I07m 只勾选研究证据子项。新增全目录运行支持后，整体发布剩余暂估 **20%–35%、10–20 开发人日**（环境齐备），取代扩展前 6%–12% 的估算；首批原生 SDK 桥接验收后再调整。原 I25/I26/I27 和 I26g4d 仍未完成。
+- 提交标题：feat(core): configure reasoning effort and honor model capabilities。
+
 ## 2026-09-13 · I07j 总上下文窗口配置
 
 - 用户要求区分思考强度、最大输入额度与最大上下文窗口。本次实现总窗口配置；核实 reasoning 仅为能力声明，服务尚未开放 reasoning_effort 入口。docs-langchain/reference-langchain 和已安装 ChatOpenAI/ChatAnthropic 确认原生模型支持该参数，具体档位取决于 Provider/模型；无需改写 LangGraph 执行器。

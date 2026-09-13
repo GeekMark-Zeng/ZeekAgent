@@ -68,7 +68,9 @@ CoreService/docs/
 | [实施记录](implementation/progress.md) | 每项重要改动的实现内容、验证证据、限制和关联提交 |
 | [ripgrep 跨平台分发](implementation/vendor-ripgrep.md) | 固定官方二进制、许可证、摘要与通用 wheel 可执行权限 |
 | [依赖锁定与兼容验证](implementation/dependency-validation.md) | 实际安装版本、公开接口运行验证、构建结果及尚未验证的平台/外部依赖 |
-| [模型配置与原生适配](implementation/model-integration.md) | D39 模型优先级、当前配置读取格式、三种协议的薄适配及测试边界 |
+| [模型配置与原生适配](implementation/model-integration.md) | 模型优先级、上下文窗口、思考强度、用户图片能力声明及全目录扩展边界 |
+| [原生 Provider 构造证据](implementation/provider-native-evidence.md) | 官方目录前 33 项的包、类、参数与特殊客户端构造 |
+| [社区及兼容 Provider 证据](implementation/provider-community-evidence.md) | 后 50 项的真实包、协议入口、旧依赖冲突和平台约束 |
 | [导出、分享与 Job 恢复](implementation/exports.md) | 冻结历史导出、ZIP、Gist 精确预览/发布及未知结果恢复 |
 | [附件与图片输入](implementation/artifacts.md) | 上传/下载、完整性和三协议图片投影的已交付边界 |
 | [变更提案、审核与合入](implementation/changesets.md) | 不可变提案、目录/文件审核、累计基线、冲突和可恢复文件操作 |

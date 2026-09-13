@@ -133,6 +133,7 @@ class ContextService:
                 if profile is not None
                 else None,
                 max_output_tokens=profile.max_output_tokens if profile is not None else None,
+                reasoning_effort=profile.reasoning_effort if profile is not None else None,
                 diagnostics=diagnostics,
             )
             await transaction.connection.execute(

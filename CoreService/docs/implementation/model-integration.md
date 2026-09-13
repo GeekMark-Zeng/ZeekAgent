@@ -137,12 +137,45 @@ curl.exe -N "$base/events?run_id=$($accepted.run_id)"
 
 手动摘要把图片和工具调用当作被引用的历史资料，因此本地的引用结构校验不要求摘要模型具备 Vision/工具执行能力。真实模型绑定及权限不变，摘要请求只接收引用文本，不执行历史工具或声称看见未提供的图片。预览 token 计量基于引用投影，最终原图展开仍受完整输入保护。
 
-## 总上下文窗口与思考强度（I07j）
+## 总上下文窗口与思考强度（I07j / I07k）
 
 推荐填写 context_window_tokens 和 max_output_tokens；例如总窗口 128000、输出上限 8000，服务可用输入额度为 120000。计算涵盖完整输入估算：系统提示、历史、记忆、工具定义/结果和结构化输出格式。自动压缩以可用输入额度触发，各候选模型和子调用独立计算。不要把输出上限填写成总窗口，两者相等或倒置会被拒绝。
 
 旧 max_input_tokens 继续表示输入额度，不能与新字段同时填写；旧文件、冻结运行和序列化摘要保持原样，不自动加总或二次扣减。Provider API 的模型列表可以原样读回新配置，目录补全显示总窗口、输入额度和输出上限。发现结果保持供应商原始已知字段，不臆测总窗口。具体边界见[上下文限制](context-limits.md)。
 
-当前 reasoning 是模型能力声明，用于公开输出与输入投影，不是思考开关或强度。服务尚未开放 reasoning_effort 配置，因而保留 Provider 默认行为。LangGraph 可以调用配置了该参数的原生 LangChain 模型；已安装的 ChatOpenAI/ChatAnthropic 和 [LangChain 思考参数](https://docs.langchain.com/oss/python/langchain/models#reasoning)支持 reasoning_effort，具体档位及默认值取决于模型，不统一承诺每个兼容端点支持所有档位。本次仅接入窗口配置，没有新增思考强度接口。
+ModelProfile 现支持 reasoning_effort。通过现有 Provider 创建/PATCH 的 model_profiles 保存；这是具体模型配置，随接受运行冻结，后续修改在新运行生效。主/子 Agent、备用模型和辅助模型各使用自身 Profile；不会把主模型的档位强加给其他模型。本阶段没有新增会话级或本轮强度覆盖字段。
+
+```yaml
+reasoning: true
+reasoning_effort: high
+reasoning_effort_levels: [low, medium, high]
+```
+
+reasoning 仍是能力声明。配置非空强度或档位列表要求 reasoning=true；档位必须唯一，已声明列表非空时，请求强度必须在列表中。省略强度或 null 不传参数；空列表表示未知，允许显式档位，但不代表端点必定支持。字符串不限制为某家供应商的固定枚举，接受小写字母开头、总长 1–32 的字母/数字/下划线/连字符。空字段不改变旧 Profile 序列化和冻结配置摘要。
+
+LangGraph 无需新增思考节点，继续使用原生 create_agent 和 [LangChain 思考参数](https://docs.langchain.com/oss/python/langchain/models#reasoning)。当前三种协议原生映射如下：
+
+| 服务协议 | 实际请求参数 |
+|---|---|
+| openai_chat | reasoning_effort |
+| openai_responses | reasoning.effort |
+| anthropic_messages | output_config.effort |
+
+自定义端点沿用选定协议；端点未实现参数或具体模型不支持时返回真实调用失败，不静默忽略或更换档位。Anthropic 等平台的 thinking 语义由已固定的原生适配器处理，本服务不把所有模型都强设为 adaptive。Context.reasoning_effort 是本次请求值，null 不代表模型没有思考，也不猜测供应商默认档位。
 
 [OpenAI 的思考模型说明](https://developers.openai.com/api/docs/guides/reasoning)指出思考 token 占用上下文，并纳入输出 token 额度；服务不在 max_output_tokens 之外再加一份同样的思考预留。只输出 Provider 公开返回的信息，不把内部思考 token 数当作可读取的完整思考文本。本机 token 估算并非 Provider 精确计数或窗口能力保证。
+
+
+## 图片能力声明优先（I07l）
+
+执行资格依据具体 ModelProfile.vision/image_media_types。LangChain 聊天目录的多模态列以及 SDK 自带的静态 profile 仅是能力资料，不能覆盖用户对具体模型的设置，也不能用 ChatXXXX 类名建立图片黑名单。服务把用户声明传入原生模型的 profile，LangChain 官方支持[覆盖过时的模型资料](https://docs.langchain.com/oss/python/langchain/models#model-profiles)。
+
+V1 沿用已确认的文本＋图片输入范围。上传后的图片产物通过原生消息格式传入模型；原始历史和产物保留。vision=false 仍是用户明确关闭图片输入；格式限制依 image_media_types 生效。实际适配器无法编码或端点拒绝图片时报告真实失败，不能据此预先禁用同 Provider 下所有模型。自动模型发现只提供独立缓存，不能改写已声明的执行 Profile。
+
+验证使用三协议实际请求和原生 Agent，并以 SDK 中 image_inputs=false 的模型标识路由到本地模拟端点，证明显式 vision=true 仍会发送图片。这个测试不声称该标识对应的真实云模型支持图片。真实 DeepSeek 等端点是否支持特定模型输入，需要按账户模型和接口再测。
+
+## 全目录扩展的实施边界（I07m）
+
+2026-09-13 新增要求将官方聊天目录的全部 83 项视为内置接入类型，范围超过初版三协议。本阶段已完成[前 33 项](provider-native-evidence.md)和[后 50 项](provider-community-evidence.md)的构造与依赖核查；尚未交付全部 SDK 的运行入口，不能把证据清单当作已可用 Provider 注册表。
+
+下一阶段实现内置目录、特殊工厂和按需安装的独立环境。多项最新集成包仍依赖 langchain-core<0.4，与本服务 1.x 无法共装；不同 SDK 的 OpenAI/HTTPX 依赖也互相冲突，因此不能提供把所有包硬装进核心环境的 extras。依赖隔离、模型消息桥接、特殊云认证、平台限制和真实调用证据会单独验收；安装只下载所选接入需要的包。目录的多模态标注始终不参与这层执行资格判定。

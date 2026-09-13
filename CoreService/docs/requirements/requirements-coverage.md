@@ -73,8 +73,8 @@ D33 仅采用系统钥匙环或环境变量：keyring 保存随机主密钥，cr
 
 | ID | 原文章节 | 完整能力 / 边界 | 归属 | 建议服务端责任 / 验收观察点 | 决定 / 未决细节 / 证据 |
 |---|---|---|---|---|---|
-| R04-01 | 4.1–4.2 | 使用 LangChain BaseChatModel；支持生态 Provider 与自定义 OpenAI Chat、OpenAI Responses、Anthropic Messages 三协议 | V1 服务 | 三种协议各有可验证的模型调用适配；优先使用官方集成 | 已确认 D23：三协议为 V1 必选，其他 Provider 通过可选官方包接入，不把生态数量视为全量打包承诺；模型适配依赖锁与能力验证待实施 |
-| R04-02 | 4.2 | Provider 名称、协议、Base URL、密钥/环境引用、模型列表、上下文/Vision/Tool Calling/Structured Output 能力 | V1 服务 + UI | 配置 CRUD、能力校验、有效模型查询；结构化输出能力可被 Agent 和工作流使用 | 已确认 D23：V1 输入为文本/图片，音视频和文档附件解析后续；Provider 能力据实际声明/验证，不承诺各协议能力相同；具体能力 schema 和探测仍待设计 |
+| R04-01 | 4.1–4.2 | 使用 LangChain BaseChatModel；支持生态 Provider 与自定义 OpenAI Chat、OpenAI Responses、Anthropic Messages 三协议 | V1 服务 | 三种协议各有可验证的模型调用适配；优先使用官方集成 | D23 的原始三协议范围已在 2026-09-13 扩展为官方聊天目录全量内置接入，SDK 仍按需安装，不要求全部预装；83 项构造核查及剩余实现见 I07m 和[模型接入](../implementation/model-integration.md) |
+| R04-02 | 4.2 | Provider 名称、协议、Base URL、密钥/环境引用、模型列表、上下文/Vision/Tool Calling/Structured Output 能力 | V1 服务 + UI | 配置 CRUD、能力校验、有效模型查询；结构化输出能力可被 Agent 和工作流使用 | 已确认 D23：V1 输入为文本/图片，音视频和文档附件解析后续；Provider 能力据具体模型/用户声明与实际验证；目录多模态 false 不作为硬限制。支持模型 reasoning_effort，配置/原生映射见 I07k/I07l，不承诺各协议能力相同 |
 | R04-03 | 4.2 | 自动探测 /v1/models，失败可手动输入；按协议最小请求测试连接并报告明确错误 | V1 服务 + UI | 探测失败不阻塞手工配置；测试结果区分网络、认证、模型和协议错误 | 各 Provider 并不都支持相同模型列表接口；测试费用和超时待定义 |
 | R04-04 | 4.2、6.3 | 可选 OpenAI compatible embedding endpoint，为长期记忆提供语义检索；不配置时功能仍可用 | V1 服务 | embedding 独立配置；更换模型/维度后有索引兼容处理；显示实际检索方式 | 已确认 D22：无 embedding 保留中英文关键词，用 Store 事实源+可重建 SQLite 索引；向量支持已核验，见[集成核验 §3](../references/langchain-integrations-audit.md)；分词/排序、维度变更及双模式仍待设计/验证 |
 | R04-05 | 4.3–4.4 | 用户级共享 Provider、项目覆盖、不同项目密钥、本地加密、环境变量引用 | V1 服务 | 查询时不泄露密钥；凭证引用与配置分离；有效来源清晰 | 已确认D33：keyring存系统钥匙环随机主密钥、cryptography加密DB凭据；环境模式仅保存引用不保存实际值；钥匙环不可用只能配置/修复或改用env，不提供主口令/KDF/解锁备选 |

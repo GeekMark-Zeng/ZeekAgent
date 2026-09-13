@@ -280,6 +280,14 @@ Context:
         minimum: 1
       - type: 'null'
       description: Output limit used by this actual call, including reduced summary or intent limits.
+    reasoning_effort:
+      anyOf:
+      - type: string
+        pattern: ^[a-z][a-z0-9_-]{0,31}$
+      - type: 'null'
+      default: null
+      description: Requested effort for this actual call. Null means provider default or an older record;
+        it does not report an unobserved provider decision.
     diagnostics:
       type: array
       items:

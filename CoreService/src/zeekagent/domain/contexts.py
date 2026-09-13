@@ -6,6 +6,7 @@ from pydantic import Field
 
 from zeekagent.domain.models import Diagnostic, PositiveInt, StrictModel
 from zeekagent.domain.operations import Digest
+from zeekagent.domain.providers import ReasoningEffort
 from zeekagent.domain.resources import Resource
 from zeekagent.domain.runs import CheckpointRef, NonnegativeInt, Usage
 
@@ -31,6 +32,7 @@ class Context(Resource):
     max_input_tokens: PositiveInt | None = None
     context_window_tokens: PositiveInt | None = None
     max_output_tokens: PositiveInt | None = None
+    reasoning_effort: ReasoningEffort | None = None
     diagnostics: list[Diagnostic] = Field(default_factory=list)
     memory_sources: list[ContextSource] = Field(default_factory=list)
     message_sources: list[ContextSource] = Field(default_factory=list)

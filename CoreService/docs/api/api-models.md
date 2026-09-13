@@ -1854,10 +1854,12 @@ D41：发现条目不是执行配置。未知能力使用 null，不能补成 fa
 | `context_window_tokens` | integer | 二选一 | - | 共享输入/输出总窗口，须大于 max_output_tokens |
 | `max_input_tokens` | integer | 二选一 | - | 兼容旧配置的输入额度；与 context_window_tokens 互斥，不再次扣减输出 |
 | `max_output_tokens` | integer | 是 | - | 大于 0；输出请求上限，新窗口配置从总容量中预留此值 |
-| `vision` | boolean | 是 | - |  |
+| `vision` | boolean | 是 | - | 用户对具体模型的图片输入声明，优先于 LangChain 集成目录/静态资料 |
 | `tool_calling` | boolean | 是 | - |  |
 | `structured_output` | boolean | 是 | - |  |
-| `reasoning` | boolean | 否 | - |  |
+| `reasoning` | boolean | 否 | false | 模型思考能力声明，配置强度或档位列表时须为 true |
+| `reasoning_effort` | string / null | 否 | null | 请求强度；省略或 null 使用 Provider 默认。格式为小写字母开头、后续字母/数字/下划线/连字符，总长 1–32 |
+| `reasoning_effort_levels` | array<string> | 否 | [] | 用户声明的模型可选档位，不重复；空列表表示未知。非空时请求强度必须在列表中 |
 | `image_media_types` | array<string> | 否 | - |  |
 | `capability_source` | `declared / discovered / tested` | 否 | - |  |
 
@@ -2442,6 +2444,7 @@ refresh_token 和 expires_at 可以省略，显式 null 拒绝。expires_at 必�
 | `max_input_tokens` | integer / null | 是 | - | 本次实际可用输入额度；新配置为窗口减去输出预留 |
 | `context_window_tokens` | integer / null | 否 | null | 总上下文窗口；旧配置/记录未知时为 null |
 | `max_output_tokens` | integer / null | 否 | null | 本次模型调用实际输出上限，可能因摘要/意图而缩小 |
+| `reasoning_effort` | string / null | 否 | null | 本次实际调用请求的强度；null 表示未指定或旧记录，不猜测 Provider 最终选择 |
 | `diagnostics` | array<[Diagnostic](api-models.md#diagnostic)> | 是 | - |  |
 | `attempt_id` | Id / null | 否 | null | 本次原生模型尝试 |
 | `input_digest` | [Digest](#digest) | 否 | - | 观察到的原生输入摘要 |

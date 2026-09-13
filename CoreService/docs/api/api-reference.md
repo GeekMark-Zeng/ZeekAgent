@@ -2589,7 +2589,11 @@ session_id 和 run_id 至多提供一个；均不提供时订阅全部本机服�
 
 执行模型 Profile 支持 `context_window_tokens`（输入/输出共享总窗口）和 `max_output_tokens`（输出上限）；服务以两者差值限制输入与压缩。窗口须大于输出上限。兼容旧字段 `max_input_tokens`，其含义仍为已经预留输出的输入额度；新旧字段须恰好填写一种，不接受显式 null。Provider PATCH 的 definition 仍整项替换，切换写法时移除旧字段。
 
-配置随 Run 接受冻结，修改只影响后续新运行。实际 Context 返回总窗口、实际输出上限和可用输入额度；摘要/意图的较小输出上限按真实调用读回。详见[窗口与旧配置兼容](../implementation/context-limits.md)。`reasoning` 是能力声明，当前服务没有 reasoning_effort 设置入口。
+配置随 Run 接受冻结，修改只影响后续新运行。实际 Context 返回总窗口、实际输出上限和可用输入额度；摘要/意图的较小输出上限按真实调用读回。详见[窗口与旧配置兼容](../implementation/context-limits.md)。
+
+ModelProfile 可设置 `reasoning: true` 和 `reasoning_effort`；可选 `reasoning_effort_levels` 声明该模型的可用档位。省略强度或填写 null 使用 Provider 默认；空档位列表表示未知，允许用户显式指定，不能把未知当成不支持。非空列表必须包含请求档位。配置经现有 Provider 创建/PATCH 保存，Context 读回本次请求强度。三协议分别由原生适配器映射为 Chat 的 reasoning_effort、Responses 的 reasoning.effort、Anthropic 的 output_config.effort；自定义端点仍须实际支持该参数。
+
+`vision` 和 `image_media_types` 以具体模型及用户设置为准，LangChain 目录的多模态标注不作为硬限制。V1 输入范围继续为文本＋图片；用户启用图片后按原生格式传递，确实无法转换或端点拒绝时显式报告，不伪装为成功或静默删除本轮图片。详见[模型接入规则](../implementation/model-integration.md)。
 
 | 方法 | 路径 | 操作标识 |
 |---|---|---|

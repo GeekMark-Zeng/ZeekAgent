@@ -162,6 +162,7 @@ class ModelFactory:
                 "metadata": {"zeek_model_ref": binding.model_ref},
                 "cache": False,
                 "output_version": "v1",
+                # Explicit model declarations replace potentially stale integration defaults.
                 "profile": {
                     "max_input_tokens": binding.profile.context_window_tokens
                     or binding.profile.input_token_limit,
@@ -172,8 +173,15 @@ class ModelFactory:
                     "tool_calling": binding.profile.tool_calling,
                     "structured_output": binding.profile.structured_output,
                     "reasoning_output": binding.profile.reasoning,
+                    **(
+                        {"reasoning_effort_levels": binding.profile.reasoning_effort_levels}
+                        if binding.profile.reasoning_effort_levels
+                        else {}
+                    ),
                 },
             }
+            if binding.profile.reasoning_effort is not None:
+                common["reasoning_effort"] = binding.profile.reasoning_effort
             if binding.provider.protocol == "anthropic_messages":
                 model: BaseChatModel = ManagedChatAnthropic(
                     **common,
