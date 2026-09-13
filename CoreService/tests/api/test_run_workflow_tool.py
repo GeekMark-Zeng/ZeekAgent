@@ -22,6 +22,8 @@ from zeekagent.config import AppSettings
 @asynccontextmanager
 async def workflow_tool_service(tmp_path, approval_document):
     provider = binding("openai_chat").provider.model_dump(mode="json")
+    # These tests exercise workflow execution, including tool results in the next model input.
+    provider["model_profiles"][0]["max_input_tokens"] = 8192
     (tmp_path / "config.yaml").write_text(
         json.dumps(
             {

@@ -32,12 +32,16 @@ REGISTERED_TOOLS = frozenset(
         "edit_file",
         "delete_file",
         "delete_directory",
+        "git_commit",
+        "git_push",
+        "git_pull",
         "run_shell",
         "get_process",
         "stop_process",
         "ask_user",
         "delegate_task",
         "use_skill",
+        "run_workflow",
     ]
 )
 SCOPE_ORDER = {"builtin": 0, "user_zeek": 1, "workspace_zeek": 2}

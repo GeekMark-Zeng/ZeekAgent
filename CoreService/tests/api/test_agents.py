@@ -42,9 +42,53 @@ def test_builtin_catalog_contains_two_main_and_five_sub_agents(client):
     assert "delegate_task" in build["effective_tools"]
     assert "read_file" in build["effective_tools"]
     assert "use_skill" in build["effective_tools"]
+    assert {"git_commit", "git_push", "git_pull", "run_workflow"} <= set(build["effective_tools"])
+    assert not any(item["code"] == "unavailable_agent_tools" for item in build["diagnostics"])
     reread = client.get(f"/api/v1/agents/{build['id']}")
     assert reread.json() == build
     assert reread.headers["ETag"] == f'"{build["version"]}"'
+
+
+def test_custom_agent_catalog_distinguishes_registered_tools_from_unknown_tools(client):
+    implemented = ["git_commit", "git_push", "git_pull", "run_workflow"]
+    response = create(
+        client,
+        definition={
+            "name": "custom",
+            "type": "main",
+            "description": "Custom agent",
+            "system_prompt": "Use authorized tools.",
+            "tools": [*implemented, "not_registered"],
+        },
+    )
+    assert response.status_code == 201, response.text
+    body = response.json()
+    assert body["effective_tools"] == implemented
+    missing = next(
+        item for item in body["diagnostics"] if item["code"] == "unavailable_agent_tools"
+    )
+    assert missing["details"]["tools"] == ["not_registered"]
+    reread = client.get(response.headers["Location"])
+    assert reread.json() == body and reread.headers["ETag"] == response.headers["ETag"]
+
+
+def test_inherited_tool_catalog_respects_an_explicit_empty_replacement(client):
+    response = create(
+        client, "build", definition={"name": "build", "type": "main", "extends": "builtin"}
+    )
+    assert response.status_code == 201, response.text
+    assert {"git_commit", "git_push", "git_pull", "run_workflow"} <= set(
+        response.json()["effective_tools"]
+    )
+    updated = client.patch(
+        response.headers["Location"],
+        headers={"If-Match": response.headers["ETag"]},
+        json={"definition": {"name": "build", "type": "main", "extends": "builtin", "tools": []}},
+    )
+    assert updated.status_code == 200, updated.text
+    assert updated.json()["effective_tools"] == []
+    assert updated.json()["diagnostics"] == []
+    assert updated.json()["version"] == response.json()["version"] + 1
 
 
 def test_runtime_openapi_keeps_typed_agent_definition_responses(client):

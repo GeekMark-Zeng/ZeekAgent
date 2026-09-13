@@ -2,7 +2,7 @@
 
 [返回文档索引](../README.md) · [任务清单](task-list.md) · [实施记录](progress.md) · [API 详细参考](../api/api-reference.md)
 
-核对日期：**2026-09-13**。实现基线：I07m3c（提交见文末变更记录），包版本 `0.1.0.dev0`，设计 API 版本 `1.0.0-rc.52`，内置接入目录修订 `2026-09-13.3`。本页描述该基线已经存在的服务能力；旧实施文档中的分阶段数字和“尚未接入”文字需结合其后续记录阅读。
+核对日期：**2026-09-14**。实现基线：I07m3c + I26g4e（提交见文末变更记录），包版本 `0.1.0.dev0`，设计 API 版本 `1.0.0-rc.52`，内置接入目录修订 `2026-09-13.3`。本页描述该基线已经存在的服务能力；旧实施文档中的分阶段数字和“尚未接入”文字需结合其后续记录阅读。
 
 ## 1. 范围与阅读方式
 
@@ -255,7 +255,7 @@ V1 普通子 Agent 不获得 MCP；Plan 禁止 MCP，即使某个远端工具声
 | `use_skill` | 渐进加载 Skill 正文 | 不授予额外工具权限 |
 | `run_workflow` | 调用已配置工作流版本 | 固定依赖、父权限与原生嵌套恢复 |
 
-**目录读回的已知差距：** 当前 `Agent.effective_tools` 的静态登记集合尚未纳入 `git_commit`、`git_push`、`git_pull`、`run_workflow`，可能附带 `unavailable_agent_tools` 诊断；这四个工具已有独立运行接入和定向测试。客户端不能把该字段当作本次运行最终可调用工具集合。该一致性问题已记录为待修复项，本次文档整理未修改代码。
+**目录读回语义：** `Agent.effective_tools` 已正确包含声明中的 `git_commit`、`git_push`、`git_pull`、`run_workflow`，不再为这四项产生未实现告警；未知工具仍单独报告，继承定义和显式空列表按原规则处理。该字段说明声明中哪些工具已经登记，实际调用仍受模型能力、冻结版本、角色、工作副本、授权和实时限制约束，不能作为执行许可。
 
 ### 3.3 十二个内置命令
 
@@ -781,7 +781,6 @@ FastAPI 内嵌 `/docs` 和 `/redoc` 页面当前关闭。源码、wheel/sdist、
 | 全目录原生 Provider | 83 项目录完整，但 64 项原生执行尚未接通；专用参数、云认证、旧 SDK 依赖及平台组合需继续实现 | I07m2b–I07m4 |
 | SDK 分发完整性 | 八个常用 SDK 的 Windows 锁已验证；自动解析、其他平台锁和完整目录联合验收未完成 | I07m3b |
 | 对话即时“记住” | 记忆 CRUD/搜索/提取已有；没有可供 Agent 直接调用的记忆写入工具 | R06-03、I16i |
-| Agent 工具目录一致性 | Git 三个写工具和 run_workflow 已有执行接入，但静态 effective_tools 尚未列入 | I26g4e |
 | 复杂运行组合 | 会话配置、模型/模式生效、权限撤销、恢复和未知副作用的剩余联合场景仍须核查 | I26g4d、I25/I26 |
 | 外部账号验收 | Provider、搜索、GitHub/Gist、MCP/OAuth 等真实服务需逐项记录；模拟或本机协议服务不替代真实账号验证 | I26/I27 |
 | 正式分发验收 | 实际 Windows/macOS/Linux 安装运行、容器引擎、最终构建、恢复及运维交付未全部完成 | I27 |
@@ -829,3 +828,12 @@ FastAPI 内嵌 `/docs` 和 `/redoc` 页面当前关闭。源码、wheel/sdist、
 - 维护约定：自本批起每次能力/API 改动都更新当前清单，并在本节最后追加记录；已同步总索引及任务清单。
 - 剩余范围：其他 64 项原生/特殊 SDK、更多平台锁、I16i/I26g4d/I26g4e 和整体发布验收仍待完成；发布剩余暂估 **16%–28%、8–16 开发人日**（环境齐备）。
 - 提交：本条与实现同次提交，标题为 `feat(core): adapt common native providers and record capability changes`。
+
+### 2026-09-14 · I26g4e Agent 工具目录一致性
+
+- 改动前后：已实现的 git_commit/git_push/git_pull/run_workflow 原先从 effective_tools 遗漏并产生 unavailable_agent_tools 告警；现已登记，内置 Build、独立自定义定义及 extends:builtin 的读回均正确。未知工具仍告警，显式 tools: [] 仍清空继承列表。
+- API 影响：Agent 列表、单项读回及创建/修改响应中的 effective_tools/diagnostics 值按正确目录返回。无新增、删除或改名字段/路径，OpenAPI 仍为 rc.52、151 操作/113 路径/302 Schema；Provider 仍 19 available / 64 pending。
+- 兼容性：没有破坏性结构变更；目录刷新可能正常推进受影响 Agent 的版本，修改前应重新 GET 取得 ETag。不改变工具执行权限、运行冻结版本或原生调用路径，Plan/审批/实时撤销仍生效。详见[兼容性说明](../api/breaking-changes.md#2026-09-14agent-工具目录修正rc52)。
+- 验证：先通过三项 API 场景复现遗漏；Agent API/Git 写工具 28 项和工作流权限/主流程 6 项，共 **34 个不同场景分批通过**。修正工作流测试模型额度，使其覆盖权限分支而不被无关的上下文保护暂停；生产限制不变。Ruff 和受影响源码 mypy 通过；仅运行受影响集合，未运行全量套件，详见[实施记录](progress.md)。
+- 剩余范围：I16i 即时记忆工具、I26g4d 配置/权限/恢复组合、其余 SDK 与平台/真实服务终验继续。该修正范围较小，发布剩余估算维持 **16%–28%、8–16 开发人日**（环境齐备）。
+- 提交：本条与修复同次提交，标题为 `fix(core): align agent tool catalog with implemented tools`。

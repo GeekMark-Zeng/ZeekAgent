@@ -39,9 +39,14 @@ async def test_invalid_workflow_target_never_dispatches_nodes(
     else:
         workflow["id"] = "unadvertised-workflow"
     accepted = (await create_turn(client, session["id"], "invalid-workflow")).json()
-    run = await wait_status(client, accepted["run_id"], {"succeeded", "failed", "waiting_input"})
-    assert run["status"] == "succeeded", run
+    run = await wait_status(
+        client,
+        accepted["run_id"],
+        {"succeeded", "failed", "waiting_input", "paused", "recovery_required"},
+    )
     snapshot = (await client.get(f"/api/v1/runs/{run['id']}/snapshot")).json()
+    attempts = (await client.get(f"/api/v1/runs/{run['id']}/attempts")).json()["items"]
+    assert run["status"] == "succeeded", [attempt.get("error") for attempt in attempts]
     assert snapshot["questions"] == []
     assert not any(item["kind"] == "subagent" for item in snapshot["invocations"])
     assert all(not item["artifact_ids"] for item in snapshot["invocations"])

@@ -4,6 +4,16 @@
 
 本文件按重要改动记录实现范围、验证、限制和提交标题。提交短哈希在后续记录中补充；本条记录与对应改动同次提交，可用标题在仓库 Git 历史中定位。
 
+## 2026-09-14 · I26g4e Agent 工具目录一致性
+
+- 继续处理任务清单中已确认的目录缺口。静态注册集合补齐 git_commit/git_push/git_pull/run_workflow，内置 Build、独立自定义及 extends:builtin 定义的 effective_tools 不再遗漏这些工具，也不再误报 unavailable_agent_tools。未知名称继续单独告警，显式 tools: [] 仍清空继承列表。
+- 先以三个 API 场景复现旧行为失败，再修正注册集合。修改只涉及目录投影，不修改模型工具执行器、运行版本、角色规则、审批或权限策略；保留 GET/ETag 稳定及原有版本冲突契约。
+- Agent API 与 Git 写工具 **28 项通过**，覆盖三种目录场景、CRUD/覆盖、Plan、旧运行版本、局部文件范围、批准/拒绝/撤销及远端写入。工作流权限三个回归最初超时；加入暂停状态诊断后确认是测试模型 2048 token 额度被 2100 token 的后续输入超过，生产上下文保护正常生效。将工作流执行测试的模型额度设为 8192，保持服务限制代码不变，并保留对异常暂停的明确诊断。
+- 工作流非法/禁用/身份变化目标及普通/引导/固定版本恢复共 **6 项通过**。本阶段共 **34 个不同定向场景分批通过**，失败后只运行失败模块及受测试夹具影响的主流程，没有运行完整套件。测试使用本机 Git 和模拟模型端点，不作为真实远端账号/跨平台验收。
+- 受影响源码 mypy、相关文件 Ruff 与差异检查通过；更新任务清单、Agent/API 字段说明、能力正文及文末追加记录。公共接口结构不变，OpenAPI 保持 rc.52、151 操作/113 路径/302 Schema，Provider 仍为 19 available / 64 pending；兼容性文档补充目录版本与 ETag 注意事项。
+- I26g4e 完成。I16i 即时记忆写入、I26g4d 配置/权限/恢复组合、其余 SDK 与外部环境终验继续；本项范围较小，发布剩余估算维持 **16%–28%、8–16 开发人日**（环境齐备）。
+- 提交标题：fix(core): align agent tool catalog with implemented tools。
+
 ## 2026-09-13 · I07m3c 常用原生 Provider 与能力变更历史
 
 - 按用户要求接入常用 Provider：Gemini Developer API、Ollama、Groq、OpenRouter、Qwen/QwQ、Moonshot，保留并回归已有 OpenAI/Anthropic/DeepSeek。新增七个 worker 适配，目录现为 19 available / 64 pending、21 个协议组合；不把 Azure/Bedrock 等其他特殊云认证或全部 83 项视为完成。

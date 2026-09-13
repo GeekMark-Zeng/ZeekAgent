@@ -1807,7 +1807,7 @@ D38 的持久问题资源，不随 SSE 保留清理删除。
 | `definition` | [AgentDefinition](api-models.md#agentdefinition) | 是 | - |  |
 | `source` | [ResourceSource](api-models.md#resourcesource) | 是 | - |  |
 | `enabled` | boolean | 是 | - |  |
-| `effective_tools` | array<string> | 是 | - |  |
+| `effective_tools` | array<string> | 是 | - | 有效声明中已登记的工具；包含已接入的 Git 写工具与 run_workflow。不是具体 Run 的执行许可，仍受模型、角色、运行版本与实时权限限制 |
 | `diagnostics` | array<[Diagnostic](api-models.md#diagnostic)> | 是 | - |  |
 
 允许额外字段
