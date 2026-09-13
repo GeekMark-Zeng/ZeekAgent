@@ -73,3 +73,13 @@ S08 的原生窗口自动操作因 Computer Use 应用访问授权超时未完�
 [深色模型编辑](model-settings-dark.png) · [浅色模型编辑](model-settings-light.png) · [中文模型编辑](model-settings-zh.png) · [Provider 创建内的模型字段](model-create-fields.png)
 
 截图来自 1440×1100 的真实 Tauri WebView。保存和读回由实际 Rust／CoreService 链路完成，不包含外部模型调用；本节没有新增窄视口验收结论。
+
+## S15：输入区模式与模型菜单
+
+模式与模型按钮位于发送按钮左侧，按钮高 29px、圆角 9px，弹出菜单圆角 12px。模型菜单宽 320px，包含搜索、服务商分组和当前选中标记；模式菜单宽 260px，附简短功能说明。运行中的引导／排队选择沿用同一组件。
+
+真实 WebView 在 1440×960 深浅主题中测得选择器与发送按钮 y 坐标均为 719px、高 29px，模型与发送按钮间距为 8px，菜单底边距触发按钮为 8px。800×600 中文视口中按钮 y=359px，菜单位于 x=420px、y=38px、宽 320px，仍相距 8px；页面宽度和 scrollWidth 均为 800px，工具栏没有横向溢出。窄视口关闭检查器后验证。
+
+[深色模型菜单](composer-picker-dark.png) · [浅色模型菜单](composer-picker-light.png) · [800×600 中文模型菜单](composer-picker-compact.png) · [中文模式菜单](composer-mode-compact.png)
+
+截图使用独立 profile 和本地测试 Provider，不包含用户凭据或外部模型请求。搜索后按 Enter 选择模型、方向键选择 Plan、Esc 恢复焦点均在真实 WebView 验证；模型和模式从 CoreService 读回确认，详见 [测试说明](../testing.md)。

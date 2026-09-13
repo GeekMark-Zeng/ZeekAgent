@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useClient, type Page } from "./state/client-context";
 import { useCurrentSession, useQuery } from "./state/queries";
-import { nameOf, record, records, text, versionHeaders } from "./state/records";
+import { nameOf, record, text } from "./state/records";
 import { usePreferences } from "./preferences";
 import { Localized } from "./i18n";
 import { Button, Glyph, IconButton, type IconName } from "./ui";
@@ -57,15 +57,6 @@ export default function App() {
   const [archived, setArchived] = useState(false);
   const workspaces = useWorkspaceChoices(workspaceId);
   const session = useCurrentSession();
-  const providerWorkspace = workspaceId || text(session.row.workspace_id);
-  const providers = useQuery(
-    "listProviders",
-    providerWorkspace ? { query: { workspace_id: providerWorkspace } } : {},
-  );
-  const agents = useQuery(
-    "listAgents",
-    providerWorkspace ? { query: { workspace_id: providerWorkspace } } : {},
-  );
   const sessionOptions = {
     query: { archived, ...(workspaceId ? { workspace_id: workspaceId } : {}) },
   };
@@ -76,14 +67,6 @@ export default function App() {
     !!selectedSessionId,
   );
   const libraryActive = resourceNav.some(([key]) => key === page);
-  const modelOptions = providers.rows
-    .filter((row) => row.enabled !== false)
-    .flatMap((provider) =>
-      records(record(provider.definition).model_profiles).map((model) => ({
-        value: `${text(provider.id)}/${text(model.name)}`,
-        label: `${text(model.name)} · ${nameOf(provider)}`,
-      })),
-    );
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
     localStorage.setItem("zeek-studio-theme", theme);
@@ -109,14 +92,6 @@ export default function App() {
     window.addEventListener("keydown", handle);
     return () => window.removeEventListener("keydown", handle);
   }, [workspaceId]);
-  const patchSession = (body: unknown) =>
-    void api
-      .mutate("patchSession", {
-        path: { session_id: selectedSessionId },
-        headers: versionHeaders(session.row, session.response?.headers.etag),
-        body,
-      })
-      .catch((error) => notice(error.message));
   const newSession = () =>
     openAction({
       operation: "createSession",
@@ -392,57 +367,6 @@ export default function App() {
                   })
                 }
               />
-              {page === "sessions" && selectedSessionId && (
-                <>
-                  <select
-                    aria-label="Agent mode"
-                    value={text(session.row.mode, "build")}
-                    onChange={(e) => patchSession({ mode: e.target.value })}
-                  >
-                    <option value="build">Build</option>
-                    <option value="plan">Plan</option>
-                    {agents.rows
-                      .filter(
-                        (agent) =>
-                          agent.enabled !== false &&
-                          record(agent.definition).type === "main" &&
-                          !["build", "plan"].includes(
-                            text(record(agent.definition).name),
-                          ),
-                      )
-                      .map((agent) => (
-                        <option
-                          key={text(agent.id)}
-                          value={text(record(agent.definition).name)}
-                        >
-                          {text(record(agent.definition).name)}
-                        </option>
-                      ))}
-                  </select>
-                  <select
-                    aria-label="Session model"
-                    value={text(session.row.model_ref)}
-                    onChange={(e) =>
-                      patchSession({ model_ref: e.target.value || null })
-                    }
-                  >
-                    <option value="">Use default model</option>
-                    {!!session.row.model_ref &&
-                      !modelOptions.some(
-                        (option) => option.value === session.row.model_ref,
-                      ) && (
-                        <option value={text(session.row.model_ref)}>
-                          {text(session.row.model_ref)}
-                        </option>
-                      )}
-                    {modelOptions.map((model) => (
-                      <option key={model.value} value={model.value}>
-                        {model.label}
-                      </option>
-                    ))}
-                  </select>
-                </>
-              )}
               <button
                 className="service-status"
                 aria-label="Local service"

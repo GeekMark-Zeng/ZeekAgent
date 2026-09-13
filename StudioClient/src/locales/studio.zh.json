@@ -351,5 +351,16 @@
   "Enable reasoning before configuring effort levels.": "\u8bf7\u5148\u542f\u7528\u601d\u8003\u80fd\u529b\uff0c\u518d\u914d\u7f6e\u601d\u8003\u5f3a\u5ea6\u3002",
   "Effort levels must start with a lowercase letter and contain up to 32 lowercase letters, digits, underscores or hyphens.": "\u6863\u4f4d\u987b\u4ee5\u5c0f\u5199\u5b57\u6bcd\u5f00\u5934\uff0c\u957f\u5ea6\u4e0d\u8d85\u8fc7 32 \u4e2a\u5b57\u7b26\uff0c\u4ec5\u652f\u6301\u5c0f\u5199\u5b57\u6bcd\u3001\u6570\u5b57\u3001\u4e0b\u5212\u7ebf\u548c\u8fde\u5b57\u7b26\u3002",
   "Reasoning effort levels must be unique.": "\u601d\u8003\u6863\u4f4d\u4e0d\u80fd\u91cd\u590d\u3002",
-  "Choose an effort from the declared levels, or use the provider default.": "\u8bf7\u9009\u62e9\u5df2\u58f0\u660e\u7684\u601d\u8003\u6863\u4f4d\uff0c\u6216\u4f7f\u7528 Provider \u9ed8\u8ba4\u8bbe\u7f6e\u3002"
+  "Choose an effort from the declared levels, or use the provider default.": "\u8bf7\u9009\u62e9\u5df2\u58f0\u660e\u7684\u601d\u8003\u6863\u4f4d\uff0c\u6216\u4f7f\u7528 Provider \u9ed8\u8ba4\u8bbe\u7f6e\u3002",
+  "No matching options.": "\u6ca1\u6709\u5339\u914d\u7684\u9009\u9879\u3002",
+  "Search models": "\u641c\u7d22\u6a21\u578b",
+  "Applies to new turns": "\u5728\u65b0\u8f6e\u6b21\u751f\u6548",
+  "Follow workspace and service defaults": "\u8ddf\u968f\u5de5\u4f5c\u533a\u548c\u670d\u52a1\u9ed8\u8ba4\u8bbe\u7f6e",
+  "Current selection is unavailable": "\u5f53\u524d\u9009\u62e9\u4e0d\u53ef\u7528",
+  "Implement and revise your project": "\u5b9e\u73b0\u548c\u4fee\u6539\u9879\u76ee",
+  "Explore and plan the work": "\u63a2\u7d22\u5e76\u89c4\u5212\u4efb\u52a1",
+  "Guide the active run": "\u5f15\u5bfc\u5f53\u524d\u8fd0\u884c",
+  "Queue a new turn": "\u6392\u961f\u521b\u5efa\u65b0\u8f6e\u6b21",
+  "Esc": "Esc",
+  "Retry": "\u91cd\u8bd5"
 }

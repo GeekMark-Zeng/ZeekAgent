@@ -1,0 +1,220 @@
+.composer {
+  border-radius: 12px;
+}
+.composer-toolbar {
+  flex-wrap: wrap;
+  gap: 8px 10px;
+}
+.composer-context,
+.composer-actions,
+.composer-settings {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.composer-context {
+  flex: 0 0 auto;
+  gap: 8px;
+}
+.composer-actions {
+  margin-left: auto;
+  max-width: 100%;
+  flex: 0 1 auto;
+}
+.composer-settings {
+  flex: 1 1 auto;
+}
+.composer-actions > .icon-button,
+.composer-actions > .send-button {
+  flex-shrink: 0;
+}
+.composer .send-button {
+  border-radius: 9px;
+  margin-left: 2px;
+}
+.menu-select-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 29px;
+  min-width: 0;
+  padding: 0 9px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--raised);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+  transition:
+    background 120ms,
+    border-color 120ms,
+    color 120ms;
+}
+.menu-select-trigger:hover:not(:disabled),
+.menu-select-trigger[aria-expanded="true"] {
+  background: var(--hover);
+  border-color: var(--blue);
+  color: var(--text);
+}
+.menu-select-trigger > svg {
+  flex-shrink: 0;
+}
+.menu-select-value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.agent-picker {
+  max-width: 125px;
+  flex: 0 1 auto;
+}
+.model-picker {
+  max-width: 195px;
+  flex: 1 1 auto;
+  color: var(--text);
+}
+.running-action-picker {
+  max-width: 95px;
+  flex: 0 1 auto;
+}
+.menu-select-popover {
+  position: fixed;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  color: var(--text);
+}
+.menu-select-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px 10px;
+  flex-shrink: 0;
+  font-size: 12px;
+  font-weight: 600;
+}
+.menu-select-heading kbd {
+  color: var(--faint);
+  font-size: 10px;
+  font-weight: 400;
+}
+.menu-select-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 10px 8px;
+  padding: 0 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--raised);
+  color: var(--muted);
+  flex-shrink: 0;
+}
+.menu-select-search:focus-within {
+  border-color: var(--blue);
+}
+.menu-select-search input {
+  min-width: 0;
+  width: 100%;
+  min-height: 32px;
+  padding: 6px 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  font-size: 12px;
+  outline: none;
+}
+.menu-select-options {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 6px 6px;
+}
+.menu-select-group {
+  color: var(--faint);
+  font-size: 10px;
+  font-weight: 600;
+  padding: 10px 10px 5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.menu-select-option {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+}
+.menu-select-option > svg {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+.menu-select-option:hover:not(:disabled),
+.menu-select-option:focus-visible {
+  background: var(--hover);
+}
+.menu-select-option[aria-selected="true"] {
+  background: var(--blue-soft);
+}
+.menu-select-option .menu-select-check {
+  color: var(--blue);
+}
+.menu-select-option-copy {
+  flex: 1;
+  min-width: 0;
+}
+.menu-select-option-copy strong,
+.menu-select-option-copy small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.menu-select-option-copy strong {
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+.menu-select-option-copy small {
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.5;
+  margin-top: 3px;
+}
+.menu-select-empty {
+  margin: 10px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.menu-select-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border-top: 1px solid var(--line-soft);
+  padding: 9px 14px;
+  color: var(--faint);
+  font-size: 10px;
+  flex-shrink: 0;
+}
+@media (max-width: 900px) {
+  .model-picker {
+    max-width: 170px;
+  }
+  .agent-picker {
+    max-width: 110px;
+  }
+}

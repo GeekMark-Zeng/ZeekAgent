@@ -11,7 +11,9 @@ import {
 } from "../../state/records";
 import { request, uploadFile } from "../../bridge/channel-client";
 import { Glyph, IconButton, Badge } from "../../ui";
-import { Localized } from "../../i18n";
+import { Localized, useTranslation } from "../../i18n";
+import { ComposerSettings } from "./ComposerSettings";
+import { MenuSelect } from "../shared/MenuSelect";
 const drafts = new Map<string, string>();
 export function Composer({
   session,
@@ -24,6 +26,8 @@ export function Composer({
 }) {
   const { api, notice, openAction } = useClient();
   const sessionId = text(session.id);
+  const t = useTranslation();
+  const [updatingSettings, setUpdatingSettings] = useState(false);
   const [draft, setDraftValue] = useState(() => drafts.get(sessionId) || "");
   const setDraft = (value: string) => {
     setDraftValue(value);
@@ -65,7 +69,8 @@ export function Composer({
     ],
   );
   const send = async () => {
-    if (sending || (!draft.trim() && !attachments.length)) return;
+    if (sending || updatingSettings || (!draft.trim() && !attachments.length))
+      return;
     setSending(true);
     try {
       if (draft.trim().startsWith("/")) {
@@ -230,50 +235,73 @@ export function Composer({
             </div>
           )}
           <div className="composer-toolbar">
-            <IconButton
-              icon="attach"
-              label={uploading ? "Uploading…" : "Attach text or images"}
-              disabled={uploading}
-              onClick={() => void attach()}
-            />
-            <span className="workspace-chip">
-              <Glyph name="shield" size={14} />
-              {session.workspace_id ? "Workspace" : "No workspace"}
-            </span>
-            <span className="spacer" />
-            {busy && (
-              <select
-                aria-label="Message action while running"
-                value={busyAction}
-                onChange={(e) => setBusyAction(e.target.value)}
-              >
-                <option value="steer">Steer</option>
-                <option value="queue">Queue</option>
-              </select>
-            )}
-            {busy && (
+            <div className="composer-context">
               <IconButton
-                icon="stop"
-                label="Cancel run"
-                onClick={() => void cancel()}
+                icon="attach"
+                label={uploading ? "Uploading…" : "Attach text or images"}
+                disabled={uploading}
+                onClick={() => void attach()}
               />
-            )}
-            <IconButton
-              className="send-button"
-              icon="send"
-              label="Send message"
-              disabled={
-                sending ||
-                uploading ||
-                (!draft.trim() && !attachments.length) ||
-                (busy &&
-                  busyAction === "steer" &&
-                  ["queued", "cancelling", "recovery_required"].includes(
-                    text(run.status),
-                  ))
-              }
-              onClick={() => void send()}
-            />
+              <span className="workspace-chip">
+                <Glyph name="shield" size={14} />
+                {session.workspace_id ? "Workspace" : "No workspace"}
+              </span>
+            </div>
+            <div className="composer-actions">
+              {busy && (
+                <MenuSelect
+                  label="Message action while running"
+                  value={busyAction}
+                  icon="right"
+                  className="running-action-picker"
+                  disabled={sending}
+                  onChange={setBusyAction}
+                  options={[
+                    {
+                      value: "steer",
+                      label: t("Steer"),
+                      description: t("Guide the active run"),
+                      icon: "right",
+                    },
+                    {
+                      value: "queue",
+                      label: t("Queue"),
+                      description: t("Queue a new turn"),
+                      icon: "clock",
+                    },
+                  ]}
+                />
+              )}
+              <ComposerSettings
+                session={session}
+                disabled={sending}
+                onBusyChange={setUpdatingSettings}
+              />
+              {busy && (
+                <IconButton
+                  icon="stop"
+                  label="Cancel run"
+                  onClick={() => void cancel()}
+                />
+              )}
+              <IconButton
+                className="send-button"
+                icon="send"
+                label="Send message"
+                disabled={
+                  sending ||
+                  updatingSettings ||
+                  uploading ||
+                  (!draft.trim() && !attachments.length) ||
+                  (busy &&
+                    busyAction === "steer" &&
+                    ["queued", "cancelling", "recovery_required"].includes(
+                      text(run.status),
+                    ))
+                }
+                onClick={() => void send()}
+              />
+            </div>
           </div>
         </div>
         <div className="composer-help">

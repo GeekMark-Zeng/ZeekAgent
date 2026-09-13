@@ -2,6 +2,23 @@
 
 验收日期：2026-09-13。CoreService 源代码未在本任务中修改。
 
+## S15：输入区模式／模型菜单
+
+- 13 项定向测试通过：选择器位置、模型搜索和版本请求、保存期间发送保护及草稿保留、失败恢复、会话工作区范围、主 Agent 和默认模型；菜单覆盖 Portal、键盘、分组、空搜索、焦点恢复、外部点击及 IME；既有引导／排队用例继续通过。
+- 顶部框架、输入区和共享菜单共同变化，因此本批次完整前端套件执行一次：26 个文件／145 项通过。真实 WebView 随后发现隐藏阶段聚焦失败，增强既有焦点测试后先复现两项失败，再修复，仅重跑菜单文件 4 项通过，没有重复完整套件。
+- TypeScript 和 577 项静态文案检查通过。此次请求仍沿用现有 Rust／Channel，不涉及 Rust 或 CoreService 修改，未重复其测试套件。
+- 真实 Tauri WebView 通过 Rust Channel 创建隔离的本地 Provider／会话，再通过实际界面搜索模型、按 Enter 选择、方向键切换 Plan。服务端读回 model_ref 为选择项、mode 为 plan，版本依次为 1／2／3；没有向 Provider 发起推理请求。空搜索与 Esc 焦点恢复通过。
+- 深浅主题及 800×600 中文窗口的菜单、按钮间距和边界检查通过，截图见 [视觉验收](design/design-qa.md)。测试实例正常退出码为 0，内置 Sidecar 随之停止。初次调试焦点失败未计入通过结果，修复后完成以上验证。
+- 最终 Tauri 编译及 NSIS 打包完成。打包曾因测试进程占用程序文件中断，关闭后用 `npx tauri bundle --bundles nsis` 成功重试；已标记的二进制在重复打包时出现 bundle-type 标记警告，本客户端未集成 updater 插件。隔离数据和临时脚本已清理。
+
+```powershell
+npm test -- tests/composer-selection.test.tsx tests/menu-select.test.tsx tests/conversation-actions.test.tsx
+npm test
+npm run typecheck
+npm run check:locales
+npm run desktop:build
+```
+
 ## S14：rc.49 模型设置
 
 - 34 项定向测试通过，新增 12 项模型配置／规则和 2 项观察上下文用例。本批次因共享 Schema 表单和请求校验变更，完整前端套件执行一次：24 个文件、136 项全部通过。

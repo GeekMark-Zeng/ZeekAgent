@@ -1,0 +1,247 @@
+// @vitest-environment jsdom
+import { afterEach, expect, it, vi } from "vitest";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { Composer } from "../src/features/conversation/Composer";
+import { PreferencesProvider } from "../src/preferences";
+import { useCurrentSession } from "../src/state/queries";
+import { ClientTestContext, clientContext } from "./client-test-context";
+
+const bridge = vi.hoisted(() => ({ request: vi.fn(), uploadFile: vi.fn() }));
+vi.mock("../src/bridge/channel-client", () => bridge);
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+  vi.resetAllMocks();
+});
+function Harness() {
+  const session = useCurrentSession();
+  return <Composer session={session.row} run={{}} onRun={vi.fn()} />;
+}
+function setup() {
+  localStorage.setItem(
+    "zeek-studio-appearance",
+    JSON.stringify({ language: "en" }),
+  );
+  const session = {
+    id: "s1",
+    version: 7,
+    mode: "build",
+    model_ref: "p1/fast-model",
+    workspace_id: "ws_session",
+  };
+  const context = clientContext({ workspaceId: "ws_other_filter" });
+  context.api.set("getSession", { path: { session_id: "s1" } }, session);
+  context.api.set(
+    "listProviders",
+    { query: { workspace_id: "ws_session" } },
+    {
+      items: [
+        {
+          id: "p1",
+          enabled: true,
+          definition: {
+            name: "Local models",
+            model_profiles: [{ name: "fast-model" }, { name: "code-model" }],
+          },
+        },
+      ],
+    },
+  );
+  context.api.set(
+    "listAgents",
+    { query: { workspace_id: "ws_session" } },
+    {
+      items: [
+        {
+          id: "agent1",
+          enabled: true,
+          definition: { name: "architect", type: "main" },
+        },
+      ],
+    },
+  );
+  bridge.request.mockImplementation(async (operation) => ({
+    status: 200,
+    headers: {},
+    data: operation === "getSession" ? session : { run_id: "r1" },
+  }));
+  const mutate = vi
+    .spyOn(context.api, "mutate")
+    .mockImplementation(async (_operation, options) => {
+      const current = context.api.snapshot(
+        context.api.key("getSession", { path: { session_id: "s1" } }),
+      ).data as typeof session;
+      return {
+        status: 200,
+        headers: {},
+        data: {
+          ...current,
+          ...(options?.body as object),
+          version: current.version + 1,
+        },
+      };
+    });
+  const view = render(
+    <PreferencesProvider>
+      <ClientTestContext value={context}>
+        <Harness />
+      </ClientTestContext>
+    </PreferencesProvider>,
+  );
+  return { ...view, context, session, mutate };
+}
+
+it("places searchable model and agent selectors beside send and saves the session model", async () => {
+  const { container, mutate } = setup();
+  const toolbar = container.querySelector(".composer-toolbar")!;
+  const model = screen.getByRole("button", { name: "Session model" });
+  expect(toolbar.contains(model)).toBe(true);
+  expect(
+    toolbar.contains(screen.getByRole("button", { name: "Agent mode" })),
+  ).toBe(true);
+  expect(
+    toolbar.contains(screen.getByRole("button", { name: "Send message" })),
+  ).toBe(true);
+  fireEvent.click(model);
+  fireEvent.change(screen.getByRole("textbox", { name: "Search models" }), {
+    target: { value: "code" },
+  });
+  fireEvent.click(screen.getByRole("option", { name: "code-model" }));
+  await waitFor(() =>
+    expect(mutate).toHaveBeenCalledWith(
+      "patchSession",
+      expect.objectContaining({
+        path: { session_id: "s1" },
+        headers: { "If-Match": '"7"' },
+        body: { model_ref: "p1/code-model" },
+      }),
+    ),
+  );
+  await waitFor(() =>
+    expect(
+      screen.getByRole("button", { name: "Session model" }).textContent,
+    ).toContain("code-model"),
+  );
+});
+
+it("keeps a draft and waits for the model update before sending with the new selection", async () => {
+  const { mutate, session } = setup();
+  let finish!: (response: {
+    status: number;
+    headers: {};
+    data: typeof session;
+  }) => void;
+  mutate.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+  );
+  fireEvent.change(screen.getByRole("textbox", { name: "Message" }), {
+    target: { value: "Keep this draft" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Session model" }));
+  fireEvent.click(screen.getByRole("option", { name: "code-model" }));
+  expect(
+    (screen.getByRole("button", { name: "Send message" }) as HTMLButtonElement)
+      .disabled,
+  ).toBe(true);
+  fireEvent.keyDown(screen.getByRole("textbox", { name: "Message" }), {
+    key: "Enter",
+  });
+  expect(
+    bridge.request.mock.calls.some(([operation]) => operation === "createTurn"),
+  ).toBe(false);
+  await act(async () =>
+    finish({
+      status: 200,
+      headers: {},
+      data: { ...session, model_ref: "p1/code-model", version: 8 },
+    }),
+  );
+  expect(
+    (screen.getByRole("textbox", { name: "Message" }) as HTMLTextAreaElement)
+      .value,
+  ).toBe("Keep this draft");
+  fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+  await waitFor(() =>
+    expect(bridge.request).toHaveBeenCalledWith(
+      "createTurn",
+      expect.objectContaining({
+        body: expect.objectContaining({ model_ref: "p1/code-model" }),
+      }),
+    ),
+  );
+});
+
+it("restores the confirmed selection and reports a rejected settings change", async () => {
+  const { mutate, context } = setup();
+  mutate.mockRejectedValueOnce(new Error("Session version changed"));
+  fireEvent.click(screen.getByRole("button", { name: "Session model" }));
+  fireEvent.click(screen.getByRole("option", { name: "code-model" }));
+  await waitFor(() =>
+    expect(context.notice).toHaveBeenCalledWith("Session version changed"),
+  );
+  expect(
+    screen.getByRole("button", { name: "Session model" }).textContent,
+  ).toContain("fast-model");
+});
+
+it("uses the current session workspace and includes custom main agents", async () => {
+  const { context, mutate } = setup();
+  context.api.set(
+    "listAgents",
+    { query: { workspace_id: "ws_other_filter" } },
+    {
+      items: [
+        {
+          id: "wrong",
+          definition: { name: "other-workspace-agent", type: "main" },
+        },
+      ],
+    },
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Agent mode" }));
+  expect(
+    screen.queryByRole("option", { name: "other-workspace-agent" }),
+  ).toBeNull();
+  fireEvent.click(screen.getByRole("option", { name: "architect" }));
+  await waitFor(() =>
+    expect(mutate).toHaveBeenCalledWith(
+      "patchSession",
+      expect.objectContaining({
+        body: { mode: "architect" },
+        headers: { "If-Match": '"7"' },
+      }),
+    ),
+  );
+});
+
+it("saves the default model as null using the latest session version", async () => {
+  const { context, mutate, session } = setup();
+  act(() =>
+    context.api.set(
+      "getSession",
+      { path: { session_id: "s1" } },
+      { ...session, version: 12 },
+    ),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Session model" }));
+  fireEvent.click(screen.getByRole("option", { name: "Use default model" }));
+  await waitFor(() =>
+    expect(mutate).toHaveBeenCalledWith(
+      "patchSession",
+      expect.objectContaining({
+        body: { model_ref: null },
+        headers: { "If-Match": '"12"' },
+      }),
+    ),
+  );
+});

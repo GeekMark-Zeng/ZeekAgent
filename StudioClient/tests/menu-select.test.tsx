@@ -1,0 +1,98 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { MenuSelect } from "../src/features/shared/MenuSelect";
+import { PreferencesProvider } from "../src/preferences";
+beforeEach(() => {
+  const focus = HTMLElement.prototype.focus;
+  vi.spyOn(HTMLElement.prototype, "focus").mockImplementation(function (
+    this: HTMLElement,
+    options?: FocusOptions,
+  ) {
+    // Match the browser: elements hidden during layout cannot receive focus.
+    if (getComputedStyle(this).visibility !== "hidden")
+      focus.call(this, options);
+  });
+});
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+  vi.restoreAllMocks();
+});
+const options = [
+  { value: "build", label: "Build" },
+  { value: "disabled", label: "Unavailable", disabled: true },
+  { value: "plan", label: "Plan", group: "Project" },
+];
+function show(searchable = false) {
+  localStorage.setItem(
+    "zeek-studio-appearance",
+    JSON.stringify({ language: "en" }),
+  );
+  const select = vi.fn();
+  const view = render(
+    <PreferencesProvider>
+      <div className="composer" style={{ overflow: "hidden" }}>
+        <MenuSelect
+          label="Agent mode"
+          value="build"
+          options={options}
+          onChange={select}
+          icon="code"
+          searchLabel={searchable ? "Search models" : undefined}
+        />
+      </div>
+    </PreferencesProvider>,
+  );
+  return { ...view, select };
+}
+it("renders outside the clipped composer and supports keyboard selection", () => {
+  const { container, select } = show();
+  const trigger = screen.getByRole("button", { name: "Agent mode" });
+  fireEvent.keyDown(trigger, { key: "ArrowDown" });
+  const list = screen.getByRole("listbox", { name: "Agent mode" });
+  expect(container.querySelector(".composer")?.contains(list)).toBe(false);
+  expect(document.activeElement).toBe(
+    screen.getByRole("option", { name: "Build" }),
+  );
+  fireEvent.keyDown(document.activeElement!, { key: "ArrowDown" });
+  expect(document.activeElement).toBe(
+    screen.getByRole("option", { name: "Plan" }),
+  );
+  fireEvent.keyDown(document.activeElement!, { key: "Enter" });
+  expect(select).toHaveBeenCalledWith("plan");
+  expect(screen.queryByRole("listbox")).toBeNull();
+  expect(document.activeElement).toBe(trigger);
+});
+it("searches groups, displays empty results and restores focus on Escape", () => {
+  show(true);
+  const trigger = screen.getByRole("button", { name: "Agent mode" });
+  fireEvent.click(trigger);
+  const search = screen.getByRole("textbox", { name: "Search models" });
+  expect(document.activeElement).toBe(search);
+  fireEvent.change(search, { target: { value: "project" } });
+  expect(screen.getAllByRole("option")).toHaveLength(1);
+  expect(screen.getByRole("option", { name: "Plan" })).toBeTruthy();
+  fireEvent.change(search, { target: { value: "missing" } });
+  expect(screen.getByRole("status").textContent).toBe("No matching options.");
+  fireEvent.keyDown(search, { key: "Escape" });
+  expect(screen.queryByRole("listbox")).toBeNull();
+  expect(document.activeElement).toBe(trigger);
+});
+it("closes on outside interaction without making a selection", () => {
+  const { select } = show();
+  fireEvent.click(screen.getByRole("button", { name: "Agent mode" }));
+  fireEvent.pointerDown(document.body);
+  expect(screen.queryByRole("listbox")).toBeNull();
+  expect(select).not.toHaveBeenCalled();
+});
+it("does not select an option when Enter is part of IME composition", () => {
+  const { select } = show(true);
+  fireEvent.click(screen.getByRole("button", { name: "Agent mode" }));
+  fireEvent.keyDown(screen.getByRole("textbox", { name: "Search models" }), {
+    key: "Enter",
+    isComposing: true,
+  });
+  expect(select).not.toHaveBeenCalled();
+  expect(screen.getByRole("listbox")).toBeTruthy();
+});

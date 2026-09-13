@@ -48,10 +48,10 @@ it("queues a new turn without changing the displayed active run", async () => {
   fireEvent.change(screen.getByRole("textbox", { name: t("Message") }), {
     target: { value: "Follow up" },
   });
-  fireEvent.change(
-    screen.getByRole("combobox", { name: t("Message action while running") }),
-    { target: { value: "queue" } },
+  fireEvent.click(
+    screen.getByRole("button", { name: t("Message action while running") }),
   );
+  fireEvent.click(screen.getByRole("option", { name: t("Queue") }));
   fireEvent.click(screen.getByRole("button", { name: t("Send message") }));
   await waitFor(() =>
     expect(bridge.request).toHaveBeenCalledWith(
