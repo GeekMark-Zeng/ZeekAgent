@@ -236,6 +236,14 @@ ProviderDefinition:
       default: null
       description: Optional builtin selection; omission keeps the custom protocol configuration.
       title: Integration Id
+    sdk_runtime_ref:
+      anyOf:
+      - pattern: ^sdk_[a-f0-9]{64}$
+        type: string
+      - type: 'null'
+      default: null
+      description: Immutable installed SDK environment reference for worker integrations.
+      title: Sdk Runtime Ref
     base_url:
       type: string
       format: uri

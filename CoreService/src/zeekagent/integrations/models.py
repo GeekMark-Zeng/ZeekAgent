@@ -4,6 +4,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from contextvars import ContextVar
 from functools import cached_property
+from pathlib import Path
 from typing import Any
 
 import anthropic
@@ -127,10 +128,12 @@ class ModelFactory:
         authorize: ModelAuthorizer,
         *,
         transport: httpx2.AsyncBaseTransport | None = None,
+        data_dir: Path | None = None,
     ) -> None:
         self.credentials = credentials
         self.authorize = authorize
         self.transport = transport
+        self.data_dir = data_dir
 
     @asynccontextmanager
     async def open(
@@ -140,7 +143,11 @@ class ModelFactory:
         callbacks: list[BaseCallbackHandler] | None = None,
         timeout_seconds: float = 120,
     ) -> AsyncIterator[BaseChatModel]:
-        validate_integration_protocol(binding.provider.integration_id, binding.provider.protocol)
+        validate_integration_protocol(
+            binding.provider.integration_id,
+            binding.provider.protocol,
+            binding.provider.sdk_runtime_ref,
+        )
 
         async def authorize() -> None:
             await self.authorize(binding)
@@ -185,6 +192,36 @@ class ModelFactory:
             }
             if binding.profile.reasoning_effort is not None:
                 common["reasoning_effort"] = binding.profile.reasoning_effort
+            if binding.provider.sdk_runtime_ref is not None:
+                from zeekagent.domain.errors import ErrorCode
+                from zeekagent.integrations.sdk_environments import SDKEnvironments
+                from zeekagent.integrations.sdk_models import SDKChatModel, SDKSession
+
+                if self.data_dir is None or clients.http is None:
+                    raise ServiceError(
+                        ErrorCode.DEPENDENCY_UNAVAILABLE,
+                        "SDK runtime storage and a managed HTTP client are required.",
+                        503,
+                    )
+                session = SDKSession(
+                    SDKEnvironments(self.data_dir),
+                    binding,
+                    clients.http,
+                    timeout_seconds,
+                    authorize,
+                )
+                try:
+                    yield SDKChatModel(
+                        session=session,
+                        model_name=binding.profile.name,
+                        profile=common["profile"],
+                        callbacks=callbacks,
+                        metadata=common["metadata"],
+                        cache=False,
+                    )
+                finally:
+                    await session.aclose()
+                return
             if binding.provider.protocol == "anthropic_messages":
                 model: BaseChatModel = ManagedChatAnthropic(
                     **common,

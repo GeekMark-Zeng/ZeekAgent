@@ -1,0 +1,189 @@
+"""Immutable, explicitly installed SDK environments with complete wheel hash locks."""
+
+import asyncio
+import json
+import os
+import platform
+import re
+import shutil
+import sys
+from pathlib import Path
+from typing import Literal, Self
+
+from filelock import FileLock
+from pydantic import model_validator
+
+from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.installations import InstallationSettings, PluginRequirements
+from zeekagent.domain.models import StrictModel
+from zeekagent.domain.serialization import sha256_hex
+from zeekagent.integrations.native_process import (
+    NativeExecutor,
+    OutputSink,
+    StreamName,
+    process_environment,
+)
+from zeekagent.integrations.package_installation import (
+    environment_python,
+    prepare_dependency_environment,
+    require_plain_ancestors,
+)
+
+
+def worker_environment(home: Path) -> dict[str, str]:
+    environment = process_environment()
+    for name in ("HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "HOMEPATH", "HF_HOME"):
+        environment[name] = str(home)
+    environment.update(
+        PYTHONNOUSERSITE="1",
+        LANGCHAIN_TRACING_V2="false",
+        LANGSMITH_TRACING="false",
+        AWS_EC2_METADATA_DISABLED="true",
+        ANONYMIZED_TELEMETRY="false",
+    )
+    return environment
+
+
+class SDKRuntimePlan(StrictModel):
+    schema_version: Literal["1.0"] = "1.0"
+    integration_id: Literal["chatdeepseek"]
+    system: Literal["win32", "linux", "darwin"]
+    machine: str
+    requirements: PluginRequirements
+
+    @model_validator(mode="after")
+    def root_and_unique_packages(self) -> Self:
+        names = [re.sub(r"[-_.]+", "-", item.name).lower() for item in self.requirements.packages]
+        if len(names) != len(set(names)) or "langchain-deepseek" not in names:
+            raise ValueError(
+                "SDK plans require unique packages and the selected integration package."
+            )
+        return self
+
+    @property
+    def reference(self) -> str:
+        return "sdk_" + sha256_hex(self.model_dump(mode="json"))
+
+
+class SDKEnvironments:
+    def __init__(self, data_dir: Path) -> None:
+        self.root = data_dir.resolve() / "provider-runtimes"
+
+    def directory(self, reference: str) -> Path:
+        if re.fullmatch(r"sdk_[a-f0-9]{64}", reference) is None:
+            raise ServiceError(ErrorCode.INVALID_REQUEST, "Invalid SDK runtime reference.", 422)
+        target = self.root / reference
+        require_plain_ancestors(target)
+        return target
+
+    def resolve(self, reference: str, integration_id: str) -> Path:
+        root = self.directory(reference)
+        manifest = root / "manifest.json"
+        require_plain_ancestors(manifest)
+        try:
+            with manifest.open("rb") as stream:
+                data = stream.read(1024 * 1024 + 1)
+            if len(data) > 1024 * 1024:
+                raise ValueError("Manifest exceeds its limit.")
+            plan = SDKRuntimePlan.model_validate_json(data)
+        except (OSError, ValueError) as error:
+            raise ServiceError(
+                ErrorCode.DEPENDENCY_UNAVAILABLE, "Install the locked SDK runtime before use.", 503
+            ) from error
+        if (
+            plan.reference != reference
+            or plan.integration_id != integration_id
+            or plan.system != sys.platform
+            or plan.machine.lower() != platform.machine().lower()
+        ):
+            raise ServiceError(
+                ErrorCode.DEPENDENCY_UNAVAILABLE,
+                "SDK runtime identity or platform does not match.",
+                503,
+            )
+        executable = environment_python(root / "environment")
+        require_plain_ancestors(executable.parent)
+        if not executable.is_file():
+            raise ServiceError(ErrorCode.DEPENDENCY_UNAVAILABLE, "SDK Python is unavailable.", 503)
+        return executable
+
+    async def install(
+        self,
+        plan: SDKRuntimePlan,
+        limits: InstallationSettings,
+        *,
+        output: OutputSink | None = None,
+        proxy: str | None = None,
+    ) -> str:
+        plan = SDKRuntimePlan.model_validate(plan.model_dump(mode="json"))
+        if plan.system != sys.platform or plan.machine.lower() != platform.machine().lower():
+            raise ServiceError(ErrorCode.INVALID_REQUEST, "Create a lock for this platform.", 422)
+        target = self.directory(plan.reference)
+        await asyncio.to_thread(self.root.mkdir, parents=True, exist_ok=True)
+        lock = FileLock(str(self.root / (plan.reference + ".lock")), thread_local=False)
+        acquire = asyncio.create_task(asyncio.to_thread(lock.acquire, timeout=5))
+        try:
+            await asyncio.shield(acquire)
+        except asyncio.CancelledError:
+            try:
+                await acquire
+            finally:
+                if lock.is_locked:
+                    await asyncio.to_thread(lock.release)
+            raise
+        try:
+            if (target / "manifest.json").exists():
+                self.resolve(plan.reference, plan.integration_id)
+                return plan.reference
+            if target.exists():
+                # Only incomplete, service-owned installations may be replaced.
+                resolved = target.resolve()
+                if resolved.parent != self.root.resolve() or resolved.name != plan.reference:
+                    raise ServiceError(
+                        ErrorCode.PERMISSION_DENIED, "Invalid installation path.", 403
+                    )
+                require_plain_ancestors(target)
+                await asyncio.to_thread(shutil.rmtree, target)
+            await asyncio.to_thread(target.mkdir)
+            await prepare_dependency_environment(
+                target / "environment", plan.requirements, limits, output=output, proxy=proxy
+            )
+
+            async def discard(stream: StreamName, data: bytes) -> None:
+                pass
+
+            probe_home = target / "probe-home"
+            await asyncio.to_thread(probe_home.mkdir)
+            probe = await NativeExecutor().run(
+                [
+                    str(environment_python(target / "environment")),
+                    "-I",
+                    "-c",
+                    "from langchain_deepseek import ChatDeepSeek; "
+                    "assert 'http_async_client' in ChatDeepSeek.model_fields; "
+                    "assert 'http_client' in ChatDeepSeek.model_fields",
+                ],
+                target,
+                discard,
+                timeout_seconds=30,
+                max_output_bytes=256 * 1024,
+                env=worker_environment(probe_home),
+            )
+            if probe.exit_code != 0 or probe.reason != "completed":
+                raise ServiceError(
+                    ErrorCode.DEPENDENCY_UNAVAILABLE, "SDK import check failed.", 503
+                )
+            payload = json.dumps(plan.model_dump(mode="json"), indent=2).encode()
+
+            def publish() -> None:
+                pending = target / "manifest.pending"
+                with pending.open("wb") as stream:
+                    stream.write(payload)
+                    stream.flush()
+                    os.fsync(stream.fileno())
+                os.replace(pending, target / "manifest.json")
+
+            await asyncio.to_thread(publish)
+            return plan.reference
+        finally:
+            await asyncio.to_thread(lock.release)

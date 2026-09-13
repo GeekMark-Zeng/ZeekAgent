@@ -83,6 +83,7 @@ class BoundedTransport(httpx2.AsyncBaseTransport):
 class SDKClients:
     sync: Any
     async_: Any
+    http: httpx2.AsyncClient | None = None
 
 
 @asynccontextmanager
@@ -195,6 +196,7 @@ async def provider_clients(
             yield SDKClients(
                 anthropic.Anthropic(**arguments, http_client=sync_http),
                 anthropic.AsyncAnthropic(**arguments, http_client=async_http),
+                async_http,
             )
         else:
             arguments.update(
@@ -209,6 +211,7 @@ async def provider_clients(
             yield SDKClients(
                 openai.OpenAI(**arguments, http_client=sync_http),
                 openai.AsyncOpenAI(**arguments, http_client=async_http),
+                async_http,
             )
     finally:
         with CancelScope(shield=True):

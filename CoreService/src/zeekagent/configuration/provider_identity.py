@@ -28,5 +28,10 @@ def activation_digest(definition: ProviderDefinition, workspace_id: str | None) 
                 if definition.integration_id is not None
                 else {}
             ),
+            **(
+                {"sdk_runtime_ref": definition.sdk_runtime_ref}
+                if definition.sdk_runtime_ref is not None
+                else {}
+            ),
         }
     )

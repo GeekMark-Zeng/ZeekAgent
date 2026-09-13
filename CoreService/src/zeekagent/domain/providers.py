@@ -10,6 +10,7 @@ from zeekagent.domain.models import Diagnostic, PositiveInt, StrictModel
 from zeekagent.domain.provider_integrations import (
     IntegrationId,
     ProviderProtocol,
+    SDKRuntimeRef,
     validate_integration_protocol,
 )
 from zeekagent.domain.resources import (
@@ -157,6 +158,11 @@ class ProviderDefinition(StrictModel):
         exclude_if=lambda value: value is None,
         description="Optional builtin selection; omission keeps the custom protocol configuration.",
     )
+    sdk_runtime_ref: SDKRuntimeRef | None = Field(
+        default=None,
+        exclude_if=lambda value: value is None,
+        description="Immutable installed SDK environment reference for worker integrations.",
+    )
     base_url: str = Field(json_schema_extra={"format": "uri"})
     credential_ref: NonemptyString | None = None
     model_profiles: list[ModelProfile]
@@ -167,7 +173,7 @@ class ProviderDefinition(StrictModel):
 
     @model_validator(mode="after")
     def model_names_are_unique(self) -> Self:
-        validate_integration_protocol(self.integration_id, self.protocol)
+        validate_integration_protocol(self.integration_id, self.protocol, self.sdk_runtime_ref)
         names = [profile.name for profile in self.model_profiles]
         if len(names) != len(set(names)):
             raise ValueError("Model names must be unique within a provider.")

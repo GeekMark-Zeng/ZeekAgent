@@ -10,6 +10,7 @@ from zeekagent.domain.models import StrictModel
 
 ProviderProtocol = Literal["openai_chat", "openai_responses", "anthropic_messages"]
 IntegrationId = Annotated[str, Field(pattern=r"^[a-z0-9][a-z0-9-]{0,79}$")]
+SDKRuntimeRef = Annotated[str, Field(pattern=r"^sdk_[a-f0-9]{64}$")]
 
 
 class ProviderIntegration(StrictModel):
@@ -63,7 +64,11 @@ def builtin_integration(integration_id: str) -> ProviderIntegration | None:
     )
 
 
-def validate_integration_protocol(integration_id: str | None, protocol: str) -> None:
+def validate_integration_protocol(
+    integration_id: str | None, protocol: str, sdk_runtime_ref: str | None = None
+) -> None:
+    if (integration_id == "chatdeepseek") != (sdk_runtime_ref is not None):
+        raise ValueError("A locked SDK runtime is required only for native worker integrations.")
     if integration_id is None:
         return
     integration = builtin_integration(integration_id)

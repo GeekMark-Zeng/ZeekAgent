@@ -12,6 +12,7 @@
 | 审阅完整方案 | [架构总览](architecture/architecture-design.md) → [已确认决策](architecture/architecture-decisions.md) → [需求覆盖矩阵](requirements/requirements-coverage.md) |
 | 了解原始需求及范围变化 | [功能设计蓝图](requirements/pre-design.md) → [已确认决策](architecture/architecture-decisions.md) → [需求覆盖矩阵](requirements/requirements-coverage.md) |
 | 准备实现核心服务 | [技术栈](architecture/technical-stack.md) → [架构总览](architecture/architecture-design.md) → [运行契约](architecture/api-runtime-contract.md) → [存储与工作流契约](architecture/storage-workflow-contract.md) |
+| 检查 API 升级兼容性 | [破坏性变更记录](api/breaking-changes.md) → [OpenAPI 使用说明](api/openapi/README.md) |
 | 对接 HTTP 与 SSE 接口 | [API 参考](api/api-reference.md) → [数据模型](api/api-models.md) → [SSE 事件](api/api-events.md) → [OpenAPI 使用说明](api/openapi/README.md) |
 | 导入接口工具或分发规范 | 使用 [OpenAPI 单文件 JSON](api/openapi/openapi.json)；维护时从 [OpenAPI YAML](api/openapi/openapi.yaml) 及其分片开始 |
 | 核查框架支持与验证边界 | [LangGraph 能力核验](references/langgraph-capability-audit.md) → [LangChain 集成核验](references/langchain-integrations-audit.md) → [API 规范验证记录](api/openapi/validation-report.md) |
@@ -68,6 +69,7 @@ CoreService/docs/
 | [实施记录](implementation/progress.md) | 每项重要改动的实现内容、验证证据、限制和关联提交 |
 | [ripgrep 跨平台分发](implementation/vendor-ripgrep.md) | 固定官方二进制、许可证、摘要与通用 wheel 可执行权限 |
 | [依赖锁定与兼容验证](implementation/dependency-validation.md) | 实际安装版本、公开接口运行验证、构建结果及尚未验证的平台/外部依赖 |
+| [独立 SDK 安装与调用](implementation/sdk-runtimes.md) | 哈希锁安装、受控 HTTP、首个 ChatDeepSeek worker 和当前验证范围 |
 | [模型配置与原生适配](implementation/model-integration.md) | 83 项内置接入目录、已接通协议、模型窗口/思考/图片配置及 SDK 剩余边界 |
 | [原生 Provider 构造证据](implementation/provider-native-evidence.md) | 官方目录前 33 项的包、类、参数与特殊客户端构造 |
 | [社区及兼容 Provider 证据](implementation/provider-community-evidence.md) | 后 50 项的真实包、协议入口、旧依赖冲突和平台约束 |

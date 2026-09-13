@@ -10,8 +10,13 @@ from filelock import FileLock
 from zeekagent.configuration.packages import PackageDefinition
 from zeekagent.configuration.resource_files import resource_path
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.domain.installations import InstallationSettings
-from zeekagent.integrations.native_process import NativeExecutor, StreamName, process_environment
+from zeekagent.domain.installations import InstallationSettings, PluginRequirements
+from zeekagent.integrations.native_process import (
+    NativeExecutor,
+    OutputSink,
+    StreamName,
+    process_environment,
+)
 from zeekagent.integrations.package_files import read_directory
 from zeekagent.persistence.workspace_git import CaptureControl
 
@@ -103,6 +108,17 @@ def publish_content(prepared: dict[str, str]) -> None:
 async def prepare_environment(
     root: Path, package: PackageDefinition, limits: InstallationSettings
 ) -> None:
+    await prepare_dependency_environment(root, package.requirements, limits)
+
+
+async def prepare_dependency_environment(
+    root: Path,
+    requirements: PluginRequirements,
+    limits: InstallationSettings,
+    *,
+    output: OutputSink | None = None,
+    proxy: str | None = None,
+) -> None:
     def prepare_root() -> None:
         require_plain_ancestors(root)
         root.parent.mkdir(parents=True, exist_ok=True)
@@ -118,6 +134,8 @@ async def prepare_environment(
     environment.update(
         PIP_CONFIG_FILE=os.devnull, PIP_DISABLE_PIP_VERSION_CHECK="1", PYTHONNOUSERSITE="1"
     )
+    if proxy is not None:
+        environment["ALL_PROXY"] = proxy
     deadline = asyncio.get_running_loop().time() + limits.install_timeout_seconds
 
     async def discard(stream: StreamName, data: bytes) -> None:
@@ -132,7 +150,7 @@ async def prepare_environment(
         result = await runner.run(
             argv,
             root.parent,
-            discard,
+            output or discard,
             timeout_seconds=remaining,
             max_output_bytes=1024 * 1024,
             env=environment,
@@ -146,20 +164,20 @@ async def prepare_environment(
             )
 
     args = [sys.executable, "-I", "-m", "venv"]
-    if not package.requirements.packages:
+    if not requirements.packages:
         args.append("--without-pip")
     await run([*args, str(root)])
-    if package.requirements.packages:
-        requirements = (
+    if requirements.packages:
+        lock_text = (
             "\n".join(
                 f"{item.name}=={item.version} "
                 + " ".join("--hash=sha256:" + digest for digest in item.sha256)
-                for item in package.requirements.packages
+                for item in requirements.packages
             )
             + "\n"
         )
         lock = root / "zeek-requirements.lock"
-        await asyncio.to_thread(lock.write_text, requirements, encoding="utf-8")
+        await asyncio.to_thread(lock.write_text, lock_text, encoding="utf-8")
         await run(
             [
                 str(environment_python(root)),
@@ -174,7 +192,7 @@ async def prepare_environment(
                 "--only-binary=:all:",
                 "--require-hashes",
                 "--index-url",
-                package.requirements.index_url,
+                requirements.index_url,
                 "-r",
                 str(lock),
             ]

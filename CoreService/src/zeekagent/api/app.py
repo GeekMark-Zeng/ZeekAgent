@@ -274,6 +274,7 @@ def create_app(
                         app.state.credentials,
                         ModelTargetPolicy(connections.business, settings).authorize,
                         transport=model_transport,
+                        data_dir=settings.data_dir,
                     ),
                     capacity,
                 ),
@@ -363,7 +364,10 @@ def create_app(
                     app.state.jobs,
                     settings,
                     lambda authorize: ModelFactory(
-                        app.state.credentials, authorize, transport=model_transport
+                        app.state.credentials,
+                        authorize,
+                        transport=model_transport,
+                        data_dir=settings.data_dir,
                     ),
                     capacity,
                     EmbeddingTests(
@@ -462,7 +466,10 @@ def create_app(
                     mcp_connections=app.state.mcp_connections,
                     workflow_versions=app.state.workflow_versions,
                     factory_builder=lambda authorize: ModelFactory(
-                        app.state.credentials, authorize, transport=model_transport
+                        app.state.credentials,
+                        authorize,
+                        transport=model_transport,
+                        data_dir=settings.data_dir,
                     ),
                 )
                 dispatcher = RunDispatcher(

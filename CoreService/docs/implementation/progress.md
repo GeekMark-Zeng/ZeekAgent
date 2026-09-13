@@ -4,6 +4,20 @@
 
 本文件按重要改动记录实现范围、验证、限制和提交标题。提交短哈希在后续记录中补充；本条记录与对应改动同次提交，可用标题在仓库 Git 历史中定位。
 
+## 2026-09-13 · I07m3a 独立 SDK 环境与 ChatDeepSeek
+
+- 继续剩余 SDK 工作，并按用户新增要求建立[API 兼容性/破坏性变更记录](../api/breaking-changes.md)。本批保持既有有效请求、protocol 枚举、旧配置序列化和激活指纹；新增 SDK 资源的严格客户端类型升级要求单独记录，不用“新增字段”掩盖客户端影响。
+- 首个 ChatDeepSeek 原生 worker 已接入。核心 BaseChatModel 代理复用 LangGraph/create_agent、原生工具绑定与消息结构；worker 使用自己的 langchain-deepseek，不把全部依赖装进核心环境，不使用 Deep Agents 或 pickle。当前目录为 12 项 available、71 项 pending。
+- HTTP 由原有核心客户端发送，worker 启动前和每个实际请求前均检查 Provider 授权；实时凭据只在核心解析。消息/响应使用有界内部通道，保留图片、公开 reasoning、工具调用及参数、结构化输出和用量。内部临时身份不属于客户端配对；依赖隔离不等于操作系统沙箱。
+- 复用 NativeExecutor 的进程树所有权和原有 wheel 哈希安装器。SDK 环境按完整锁摘要标识，成功安装/导入后原子发布 manifest，未完成目录不可执行，完成目录不原地升级。新增 validate/install CLI、显式代理环境引用、超时覆盖及可选安装日志；Windows x64 锁随 wheel 发布，安装时才下载依赖。
+- 实际下载并校验 39 个 wheel：langchain-deepseek 1.1.0、langchain-core 1.6.3、langchain-openai 1.6.2、openai 3.13.0 等；核心仍为 langchain-core 1.6.2、langchain-openai 1.6.0、openai 3.8.0，核心依赖锁未改。首次直连在本机网络下超时，未发布 manifest；显式选择现有代理后同锁成功，重复安装复用成功。初次 SDK 测试在安装未完成时因缺少环境报错，不计为功能失败复现或通过证据。
+- 实际进程测试复现并修复握手时过早等待服务端连接关闭、重复读取已缓存 HTTP 响应和供应商异常子类失去原生限流分类；上下文溢出、网络超时与核心权限拒绝分别保留。另先复现 ToolMessage.artifact 中非 JSON 对象阻止调用，再按原生模型输入语义保留本地产物、仅传模型可见内容，不改变原消息。
+- 最终 **97 项定向测试通过**，覆盖 SDK 原生进程、环境/配置身份、完整 HTTP 对话与 Context、早期流/取消/作用域关闭、工具循环、结构化输出、原生错误及旧 Provider/插件依赖安装/原生三协议。开发只运行受影响集合，失败后局部复跑；没有运行全量套件，没有调用真实 DeepSeek 账户，没有把旧 LangChain 0.3 或其他操作系统算作已验证。
+- 实际构建 wheel，核对 worker、共享通道及 SDK 锁字节；独立 Python 从 wheel 导入 CLI 并校验内置锁成功，没有回落源码路径。Ruff、三目标 484 源文件 mypy、两份 OpenAPI 及全部 Schema 通过；修改文件均不超过 1500 行限制。
+- OpenAPI rc.51 保持 151 操作/113 路径/302 模型，仅 ProviderDefinition 新增 sdk_runtime_ref。SDK 引用随 Run 冻结并参与项目激活；缺失/错误环境有就绪诊断，任意解释器路径被拒绝。兼容性文档、安装说明、API 参考、任务清单和索引同步。
+- I07m3a 完成，I07m2b/I07m3b/I07m4、I25/I26/I27 和 I26g4d 仍未完成。整体发布剩余暂估 **18%–30%、9–17 开发人日**（环境齐备），后续继续旧依赖组合、其他平台锁及其余 SDK 构造与联合验收。
+- 提交标题：feat(core): run native DeepSeek in a locked SDK environment。
+
 ## 2026-09-13 · I07m2a 内置 Provider 目录与受控协议选择
 
 - 继续剩余 I07m。将官方聊天目录全部 83 项发布为内置类型资源，保留原目录名称、真实包/类、文档链接、特殊依赖约束和显式历史别名。通过 docs-langchain 再读取当前完整名称目录，并与随包数据核对；通过 reference-langchain 核对继续采用原生 BaseChatModel 入口。

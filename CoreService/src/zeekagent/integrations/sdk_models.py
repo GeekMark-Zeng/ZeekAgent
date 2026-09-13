@@ -1,0 +1,380 @@
+"""Native SDK message bridge with owner-brokered HTTP and owned worker cancellation."""
+
+import asyncio
+import base64
+import hmac
+import secrets
+import tempfile
+from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
+from pathlib import Path
+from typing import Any
+
+import httpx2
+from anyio import CancelScope
+from langchain_core import exceptions as model_errors
+from langchain_core.callbacks import AsyncCallbackManagerForLLMRun, CallbackManagerForLLMRun
+from langchain_core.language_models import BaseChatModel
+from langchain_core.language_models.chat_models import agenerate_from_stream
+from langchain_core.messages import (
+    AIMessageChunk,
+    BaseMessage,
+    messages_from_dict,
+)
+from langchain_core.outputs import ChatGenerationChunk, ChatResult
+from langchain_core.runnables import Runnable
+from langchain_core.tools import BaseTool
+from langchain_core.utils.function_calling import convert_to_openai_tool
+from pydantic import Field
+
+from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.providers import ModelBinding
+from zeekagent.integrations.native_process import NativeExecutor, StreamName
+from zeekagent.integrations.sdk_environments import SDKEnvironments, worker_environment
+from zeekagent.integrations.sdk_wire import Channel
+
+
+class SDKSession:
+    def __init__(
+        self,
+        environments: SDKEnvironments,
+        binding: ModelBinding,
+        http: httpx2.AsyncClient,
+        timeout: float,
+        authorize: Callable[[], Awaitable[None]],
+    ) -> None:
+        self.environments = environments
+        self.binding = binding.model_copy(deep=True)
+        self.http = http
+        self.timeout = timeout
+        self.authorize = authorize
+        self.closed = False
+        self.tasks: set[asyncio.Task[Any]] = set()
+        self.writers: set[asyncio.StreamWriter] = set()
+        self.servers: set[asyncio.Server] = set()
+
+    async def aclose(self) -> None:
+        self.closed = True
+        for server in self.servers:
+            server.close()
+        for writer in self.writers:
+            writer.close()
+        for task in self.tasks:
+            task.cancel()
+        await asyncio.gather(*self.tasks, return_exceptions=True)
+        await asyncio.gather(
+            *(writer.wait_closed() for writer in self.writers), return_exceptions=True
+        )
+        await asyncio.gather(
+            *(server.wait_closed() for server in self.servers), return_exceptions=True
+        )
+
+    async def stream(self, request: dict[str, Any]) -> AsyncIterator[AIMessageChunk]:
+        if self.closed:
+            raise ServiceError(ErrorCode.DEPENDENCY_UNAVAILABLE, "SDK model scope is closed.", 503)
+        await self.authorize()
+        definition = self.binding.provider
+        assert definition.sdk_runtime_ref is not None and definition.integration_id is not None
+        executable = await asyncio.to_thread(
+            self.environments.resolve, definition.sdk_runtime_ref, definition.integration_id
+        )
+        token = secrets.token_hex(32)
+        connected: asyncio.Future[Channel] = asyncio.get_running_loop().create_future()
+        sockets: list[asyncio.StreamWriter] = []
+
+        async def accept(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+            sockets.append(writer)
+            self.writers.add(writer)
+            channel = Channel(reader, writer)
+            try:
+                async with asyncio.timeout(3):
+                    hello = await channel.read()
+                if (
+                    hello.get("kind") == "hello"
+                    and isinstance(hello.get("token"), str)
+                    and hmac.compare_digest(hello["token"], token)
+                    and not connected.done()
+                ):
+                    connected.set_result(channel)
+                    return
+            except (ValueError, OSError, TimeoutError, asyncio.IncompleteReadError):
+                pass
+            writer.close()
+
+        async def discard(stream: StreamName, data: bytes) -> None:
+            pass
+
+        stop = asyncio.Event()
+        process: asyncio.Task[Any] | None = None
+        relay: asyncio.Task[None] | None = None
+        server = await asyncio.start_server(accept, "127.0.0.1", 0)
+        self.servers.add(server)
+        with tempfile.TemporaryDirectory(prefix="zeek-sdk-") as directory:
+            environment = worker_environment(Path(directory))
+            environment.update(
+                ZEEK_SDK_PORT=str(server.sockets[0].getsockname()[1]), ZEEK_SDK_TOKEN=token
+            )
+            try:
+                if self.closed:
+                    raise ServiceError(
+                        ErrorCode.DEPENDENCY_UNAVAILABLE, "SDK model scope is closed.", 503
+                    )
+                async with asyncio.timeout(self.timeout):
+                    process = asyncio.create_task(
+                        NativeExecutor().run(
+                            [
+                                str(executable),
+                                "-I",
+                                "-u",
+                                str(Path(__file__).with_name("sdk_worker.py")),
+                            ],
+                            Path(directory),
+                            discard,
+                            timeout_seconds=self.timeout,
+                            max_output_bytes=256 * 1024,
+                            stop=stop,
+                            env=environment,
+                        )
+                    )
+                    self.tasks.add(process)
+                    finished, _ = await asyncio.wait(
+                        [connected, process], return_when=asyncio.FIRST_COMPLETED
+                    )
+                    if connected not in finished:
+                        raise ServiceError(
+                            ErrorCode.DEPENDENCY_UNAVAILABLE, "SDK worker could not start.", 503
+                        )
+                    channel = connected.result()
+                    server.close()
+                    await channel.write(request)
+                    while True:
+                        frame = await channel.read()
+                        if frame.get("kind") == "http_request":
+                            if relay is not None:
+                                await relay
+                            relay = asyncio.create_task(self._relay(channel, frame))
+                            self.tasks.add(relay)
+                            relay.add_done_callback(self.tasks.discard)
+                        elif frame.get("kind") == "chunk":
+                            chunk = messages_from_dict([frame["message"]])[0]
+                            if not isinstance(chunk, AIMessageChunk):
+                                raise ValueError("The SDK returned a non-assistant chunk.")
+                            yield chunk
+                        elif frame.get("kind") == "complete":
+                            if relay is not None:
+                                await relay
+                            return
+                        elif frame.get("kind") == "error":
+                            if relay is not None:
+                                await relay
+                            category = frame.get("error_type")
+                            if (
+                                not isinstance(category, str)
+                                or len(category) > 80
+                                or not category.replace("_", "").isalnum()
+                            ):
+                                category = "SDKError"
+                            known = {
+                                name: getattr(model_errors, name)
+                                for name in (
+                                    "ContextOverflowError",
+                                    "ModelAPIError",
+                                    "ModelAuthenticationError",
+                                    "ModelConnectionError",
+                                    "ModelInvalidRequestError",
+                                    "ModelNotFoundError",
+                                    "ModelPermissionDeniedError",
+                                    "ModelRateLimitError",
+                                    "ModelTimeoutError",
+                                )
+                            }
+                            if category in known:
+                                raise known[category]("The native SDK model request failed.")
+                            raise ServiceError(
+                                ErrorCode.DEPENDENCY_UNAVAILABLE,
+                                "The native SDK could not complete this model request.",
+                                503,
+                                details={
+                                    "integration_id": definition.integration_id,
+                                    "native_error": category,
+                                },
+                            )
+                        else:
+                            raise ValueError("Unknown SDK response frame.")
+            except (ValueError, OSError, TimeoutError, asyncio.IncompleteReadError) as error:
+                if relay is not None and relay.done():
+                    relay.result()
+                raise ServiceError(
+                    ErrorCode.DEPENDENCY_UNAVAILABLE, "SDK worker transport is unavailable.", 503
+                ) from error
+            finally:
+                with CancelScope(shield=True):
+                    stop.set()
+                    server.close()
+                    if relay is not None:
+                        relay.cancel()
+                        await asyncio.gather(relay, return_exceptions=True)
+                    for writer in sockets:
+                        writer.close()
+                    await asyncio.gather(
+                        *(writer.wait_closed() for writer in sockets), return_exceptions=True
+                    )
+                    await server.wait_closed()
+                    if process is not None:
+                        await asyncio.gather(process, return_exceptions=True)
+                        self.tasks.discard(process)
+                    self.writers.difference_update(sockets)
+                    self.servers.discard(server)
+
+    async def _relay(self, channel: Channel, frame: dict[str, Any]) -> None:
+        try:
+            url = httpx2.URL(frame["url"])
+            endpoint = httpx2.URL(self.binding.provider.base_url)
+            if (
+                frame["method"] != "POST"
+                or url.path != endpoint.path.rstrip("/") + "/chat/completions"
+            ):
+                raise ServiceError(
+                    ErrorCode.PERMISSION_DENIED, "SDK request target is not allowed.", 403
+                )
+            blocked = {
+                "host",
+                "content-length",
+                "transfer-encoding",
+                "connection",
+                "proxy-authorization",
+                "proxy-connection",
+                "authorization",
+                "x-api-key",
+                "cookie",
+            }
+            headers = [
+                (key, value) for key, value in frame["headers"] if key.lower() not in blocked
+            ]
+            request = self.http.build_request(
+                frame["method"],
+                url,
+                headers=headers,
+                content=base64.b64decode(frame["body"], validate=True),
+            )
+            response = await self.http.send(request, stream=True)
+            try:
+                headers = [
+                    (key, value)
+                    for key, value in response.headers.multi_items()
+                    if key.lower() not in {"set-cookie", "content-length", "transfer-encoding"}
+                    and not (response.is_stream_consumed and key.lower() == "content-encoding")
+                ]
+                await channel.write(
+                    {
+                        "kind": "http_response",
+                        "status": response.status_code,
+                        "headers": headers,
+                    }
+                )
+                async for data in response_body(response):
+                    for offset in range(0, len(data), 65536):
+                        await channel.write(
+                            {
+                                "kind": "http_chunk",
+                                "data": base64.b64encode(data[offset : offset + 65536]).decode(),
+                            }
+                        )
+                await channel.write({"kind": "http_end"})
+            finally:
+                await response.aclose()
+        except httpx2.TimeoutException as error:
+            await channel.write({"kind": "http_error"})
+            raise model_errors.ModelTimeoutError(
+                "The brokered provider request timed out."
+            ) from error
+        except httpx2.RequestError as error:
+            await channel.write({"kind": "http_error"})
+            raise model_errors.ModelConnectionError(
+                "The brokered provider request failed."
+            ) from error
+        except Exception:
+            await channel.write({"kind": "http_error"})
+            raise
+
+
+async def response_body(response: httpx2.Response) -> AsyncIterator[bytes]:
+    if response.is_stream_consumed:
+        yield response.content
+    else:
+        async for data in response.aiter_raw():
+            yield data
+
+
+class SDKChatModel(BaseChatModel):
+    session: SDKSession = Field(exclude=True, repr=False)
+    model_name: str
+
+    @property
+    def _llm_type(self) -> str:
+        return "zeek-native-sdk"
+
+    def bind_tools(
+        self,
+        tools: Sequence[dict[str, Any] | type | Callable[..., Any] | BaseTool],
+        *,
+        tool_choice: str | None = None,
+        **kwargs: Any,
+    ) -> Runnable[Any, Any]:
+        options = dict(kwargs)
+        if tool_choice is not None:
+            options["tool_choice"] = tool_choice
+        return self.bind(tools=[convert_to_openai_tool(tool) for tool in tools], **options)
+
+    def _generate(
+        self,
+        messages: list[BaseMessage],
+        stop: list[str] | None = None,
+        run_manager: CallbackManagerForLLMRun | None = None,
+        **kwargs: Any,
+    ) -> ChatResult:
+        raise ServiceError(
+            ErrorCode.DEPENDENCY_UNAVAILABLE, "SDK models require async execution.", 503
+        )
+
+    async def _agenerate(
+        self,
+        messages: list[BaseMessage],
+        stop: list[str] | None = None,
+        run_manager: AsyncCallbackManagerForLLMRun | None = None,
+        **kwargs: Any,
+    ) -> ChatResult:
+        return await agenerate_from_stream(self._astream(messages, stop, run_manager, **kwargs))
+
+    async def _astream(
+        self,
+        messages: list[BaseMessage],
+        stop: list[str] | None = None,
+        run_manager: AsyncCallbackManagerForLLMRun | None = None,
+        **kwargs: Any,
+    ) -> AsyncIterator[ChatGenerationChunk]:
+        binding = self.session.binding
+        parameters: dict[str, Any] = {
+            "model": binding.profile.name,
+            "base_url": binding.provider.base_url,
+            "max_tokens": binding.profile.max_output_tokens,
+            "profile": self.profile,
+        }
+        if binding.profile.reasoning_effort is not None:
+            parameters["reasoning_effort"] = binding.profile.reasoning_effort
+        if stop is not None:
+            kwargs["stop"] = stop
+        async for chunk in self.session.stream(
+            {
+                "integration_id": binding.provider.integration_id,
+                "parameters": parameters,
+                "messages": [
+                    {
+                        "type": message.type,
+                        "data": message.model_dump(mode="json", exclude={"artifact"}),
+                    }
+                    for message in messages
+                ],
+                "options": kwargs,
+            }
+        ):
+            yield ChatGenerationChunk(message=chunk)

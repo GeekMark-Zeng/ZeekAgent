@@ -90,12 +90,14 @@ class ModelTargetPolicy:
         if (
             current.protocol,
             current.integration_id,
+            current.sdk_runtime_ref,
             current.base_url,
             current.credential_ref,
             scope,
         ) != (
             definition.protocol,
             definition.integration_id,
+            definition.sdk_runtime_ref,
             definition.base_url,
             definition.credential_ref,
             expected_scope,

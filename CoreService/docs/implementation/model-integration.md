@@ -176,7 +176,7 @@ V1 沿用已确认的文本＋图片输入范围。上传后的图片产物通�
 
 ## 全目录扩展的实施边界（I07m）
 
-2026-09-13 新增要求将官方聊天目录的全部 83 项视为内置接入类型，范围超过初版三协议。已完成[前 33 项](provider-native-evidence.md)和[后 50 项](provider-community-evidence.md)的构造与依赖核查。I07m2a 现将全部 83 项作为随 wheel 发布的内置目录，提供两个只读 API；仍有 72 项特殊/独立 SDK 运行入口未实现，目录如实返回 pending。
+2026-09-13 新增要求将官方聊天目录的全部 83 项视为内置接入类型，范围超过初版三协议。已完成[前 33 项](provider-native-evidence.md)和[后 50 项](provider-community-evidence.md)的构造与依赖核查。I07m2a 现将全部 83 项作为随 wheel 发布的内置目录，提供两个只读 API；I07m3a 进一步接入 ChatDeepSeek worker，仍有 71 项特殊/独立 SDK 运行入口未实现，目录如实返回 pending。
 
 下一阶段继续特殊工厂和按需安装的独立环境。多项最新集成包仍依赖 langchain-core<0.4，与本服务 1.x 无法共装；不同 SDK 的 OpenAI/HTTPX 依赖也互相冲突，因此不能提供把所有包硬装进核心环境的 extras。依赖隔离、模型消息桥接、特殊云认证、平台限制和真实调用证据会单独验收；安装只下载所选接入需要的包。目录的多模态标注始终不参与这层执行资格判定。
 
@@ -217,3 +217,6 @@ GET /api/v1/provider-integrations 返回完整目录，GET /api/v1/provider-inte
 integration_id 省略或 null 不进入序列化，旧 Provider 激活指纹和冻结运行保持原样。显式设置后参与运行冻结和项目激活指纹；文件改换类型使旧项目授权失效，重新启用也不能改写旧运行已冻结的类型。未知、pending 或协议不匹配的类型在创建/PATCH 时返回 422，不激活半成品。pending 表示服务尚未实现该原生适配器，不代表供应商或模型不支持图片；已有自定义协议配置继续按其明确协议执行。
 
 本阶段验证使用本机原生 SDK 与模拟端点，包含 13 种选择的图片/思考请求、配置读回、错误拒绝、项目重新激活和冻结目标。没有调用这 11 家真实端点，也未安装其余可选 SDK。目录已纳入 wheel 资源，真正的隔离运行安装入口由 I07m3 承接。
+
+
+I07m3a 增补：ChatDeepSeek 已通过独立 SDK 环境接入，使用 sdk_runtime_ref，当前目录为 12 项 available / 71 项 pending。上表 11 项的原客户端路线保留；安装、HTTP 代理、消息/工具/错误映射和具体限制见[SDK 运行文档](sdk-runtimes.md)。ProviderDefinition 的旧请求/序列化保持兼容，新功能对严格客户端的影响单列于[API 变更记录](../api/breaking-changes.md)。

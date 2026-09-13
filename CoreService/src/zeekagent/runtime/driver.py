@@ -109,7 +109,7 @@ class RunDriver:
         self.inputs = RunInputService(runs.database)
         self.policy = ModelTargetPolicy(runs.database, settings)
         self.factory_builder = factory_builder or (
-            lambda authorize: ModelFactory(credentials, authorize)
+            lambda authorize: ModelFactory(credentials, authorize, data_dir=settings.data_dir)
         )
         self.capacity = (
             capacity

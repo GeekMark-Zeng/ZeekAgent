@@ -67,7 +67,12 @@ dev = [
 where = ["src"]
 
 [tool.setuptools.package-data]
-zeekagent = ["py.typed", "vendor/ripgrep/*/*", "data/provider_integrations.json"]
+zeekagent = [
+    "py.typed",
+    "vendor/ripgrep/*/*",
+    "data/provider_integrations.json",
+    "data/sdk-runtime-locks/*.json",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

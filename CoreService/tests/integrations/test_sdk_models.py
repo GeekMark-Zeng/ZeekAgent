@@ -1,0 +1,310 @@
+"""Exercise real isolated SDK processes with owner-brokered native HTTP responses."""
+
+import asyncio
+import json
+import os
+from importlib.resources import files
+from pathlib import Path
+
+import httpx2
+import pytest
+from langchain.agents import create_agent
+from langchain.agents.structured_output import ProviderStrategy
+from langchain_core.exceptions import ContextOverflowError, ModelRateLimitError, ModelTimeoutError
+from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+from pydantic import BaseModel
+
+from tests.integrations.test_models import binding, chat_stream, event, key_reference
+from tests.integrations.test_models import credentials as credentials
+from tests.runtime.test_file_tools import tool_stream
+from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.providers import ProviderDefinition
+from zeekagent.integrations.models import ModelFactory
+from zeekagent.integrations.sdk_environments import SDKEnvironments, SDKRuntimePlan
+
+
+@pytest.fixture
+def sdk_runtime():
+    directory = os.environ.get("ZEEK_TEST_SDK_DATA")
+    if not directory:
+        pytest.skip("Set ZEEK_TEST_SDK_DATA to an installed SDK test runtime directory.")
+    plan = SDKRuntimePlan.model_validate_json(
+        files("zeekagent")
+        .joinpath("data/sdk-runtime-locks/chatdeepseek-win32-amd64.json")
+        .read_bytes()
+    )
+    SDKEnvironments(Path(directory)).resolve(plan.reference, "chatdeepseek")
+    return Path(directory), plan.reference
+
+
+def selected_runtime(reference, credential_ref=None):
+    selected = binding("openai_chat", credential_ref)
+    value = selected.provider.model_dump(mode="json")
+    value.update(integration_id="chatdeepseek", sdk_runtime_ref=reference)
+    value["model_profiles"][0].update(reasoning=True, reasoning_effort="high")
+    selected.provider = ProviderDefinition.model_validate(value)
+    selected.profile = selected.provider.model_profiles[0]
+    return selected
+
+
+async def test_native_worker_preserves_images_reasoning_usage_and_live_owner_auth(
+    credentials, monkeypatch, sdk_runtime
+):
+    root, reference = sdk_runtime
+    credential_ref = await key_reference(credentials, monkeypatch)
+    selected = selected_runtime(reference, credential_ref)
+    sent = []
+
+    async def authorize(model):
+        assert model.provider.sdk_runtime_ref == reference
+
+    def respond(request):
+        sent.append(request)
+        stream = chat_stream().replace(
+            '"content": "Hello"', '"content": "Hello", "reasoning_content": "Public reasoning"'
+        )
+        return httpx2.Response(200, headers={"content-type": "text/event-stream"}, text=stream)
+
+    factory = ModelFactory(
+        credentials, authorize, data_dir=root, transport=httpx2.MockTransport(respond)
+    )
+    async with factory.open(selected, timeout_seconds=30) as model:
+        answer = await model.ainvoke(
+            [
+                HumanMessage(
+                    content=[
+                        {"type": "text", "text": "Describe this image."},
+                        {"type": "image", "base64": "AA==", "mime_type": "image/png"},
+                    ]
+                )
+            ]
+        )
+    assert answer.text == "Hello"
+    assert answer.usage_metadata["total_tokens"] == 5
+    assert "Public reasoning" in json.dumps(answer.model_dump())
+    assert len(sent) == 1
+    assert sent[0].headers["authorization"] == "Bearer scoped-test-key"
+    body = json.loads(sent[0].content)
+    assert body["reasoning_effort"] == "high"
+    assert "image/png" in json.dumps(body) and "AA==" in json.dumps(body)
+    assert "scoped-test-key" not in json.dumps(body)
+
+
+async def test_worker_tool_chunks_drive_a_real_native_agent_loop(credentials, sdk_runtime):
+    root, reference = sdk_runtime
+    sent = []
+
+    async def authorize(model):
+        pass
+
+    def double(value: int) -> int:
+        """Double the supplied integer."""
+        return value * 2
+
+    def respond(request):
+        sent.append(json.loads(request.content))
+        stream = tool_stream([("double", {"value": 6})]) if len(sent) == 1 else chat_stream()
+        return httpx2.Response(200, headers={"content-type": "text/event-stream"}, text=stream)
+
+    factory = ModelFactory(
+        credentials, authorize, data_dir=root, transport=httpx2.MockTransport(respond)
+    )
+    async with factory.open(selected_runtime(reference), timeout_seconds=30) as model:
+        result = await create_agent(model, tools=[double]).ainvoke(
+            {"messages": [HumanMessage(content="Double six.")]}
+        )
+    assert result["messages"][-1].text == "Hello"
+    assert len(sent) == 2
+    assert sent[0]["tools"][0]["function"]["name"] == "double"
+    assert next(x for x in sent[1]["messages"] if x["role"] == "tool")["content"] == "12"
+
+
+async def test_owner_permission_denial_is_not_converted_to_a_retryable_sdk_error(
+    credentials, sdk_runtime
+):
+    root, reference = sdk_runtime
+    calls = []
+
+    async def authorize(model):
+        raise ServiceError(ErrorCode.PERMISSION_DENIED, "Provider revoked.", 403)
+
+    def respond(request):
+        calls.append(request)
+        return httpx2.Response(200)
+
+    factory = ModelFactory(
+        credentials, authorize, data_dir=root, transport=httpx2.MockTransport(respond)
+    )
+    async with factory.open(selected_runtime(reference), timeout_seconds=30) as model:
+        with pytest.raises(ServiceError) as failure:
+            await model.ainvoke("Hello")
+    assert failure.value.code == ErrorCode.PERMISSION_DENIED
+    assert calls == []
+
+
+@pytest.mark.parametrize(
+    "status,code,error_type",
+    [
+        (429, "rate_limit_error", ModelRateLimitError),
+        (400, "context_length_exceeded", ContextOverflowError),
+    ],
+)
+async def test_provider_errors_keep_native_classification(
+    credentials, sdk_runtime, status, code, error_type
+):
+    root, reference = sdk_runtime
+
+    async def authorize(model):
+        pass
+
+    factory = ModelFactory(
+        credentials,
+        authorize,
+        data_dir=root,
+        transport=httpx2.MockTransport(
+            lambda request: httpx2.Response(
+                status, json={"error": {"message": "limited", "type": code, "code": code}}
+            )
+        ),
+    )
+    async with factory.open(selected_runtime(reference), timeout_seconds=30) as model:
+        try:
+            with pytest.raises(error_type):
+                await model.ainvoke("Hello")
+        except ServiceError as error:
+            pytest.fail(str(error.details))
+
+
+@pytest.mark.parametrize("close_stream", [True, False])
+async def test_worker_streams_before_http_completion_and_cancellation_closes_io(
+    credentials, sdk_runtime, close_stream
+):
+    root, reference = sdk_runtime
+    released, closed = asyncio.Event(), asyncio.Event()
+
+    class Stream(httpx2.AsyncByteStream):
+        async def __aiter__(self):
+            yield event(
+                {
+                    "id": "stream",
+                    "object": "chat.completion.chunk",
+                    "created": 1,
+                    "model": "test-model",
+                    "choices": [
+                        {
+                            "index": 0,
+                            "delta": {"role": "assistant", "content": "Early"},
+                            "finish_reason": None,
+                        }
+                    ],
+                }
+            ).encode()
+            await released.wait()
+
+        async def aclose(self):
+            closed.set()
+
+    async def authorize(model):
+        pass
+
+    factory = ModelFactory(
+        credentials,
+        authorize,
+        data_dir=root,
+        transport=httpx2.MockTransport(
+            lambda request: httpx2.Response(
+                200, headers={"content-type": "text/event-stream"}, stream=Stream()
+            )
+        ),
+    )
+    async with factory.open(selected_runtime(reference), timeout_seconds=30) as model:
+        stream = model.astream("Hello")
+        async with asyncio.timeout(15):
+            while not (chunk := await anext(stream)).text:
+                pass
+        assert chunk.text == "Early" and not released.is_set()
+        if close_stream:
+            await stream.aclose()
+    await asyncio.wait_for(closed.wait(), 5)
+    await stream.aclose()
+
+
+async def test_worker_preserves_structured_output_binding_for_native_agent(
+    credentials, sdk_runtime
+):
+    root, reference = sdk_runtime
+    sent = []
+
+    class Answer(BaseModel):
+        result: int
+
+    async def authorize(model):
+        pass
+
+    def respond(request):
+        sent.append(json.loads(request.content))
+        return httpx2.Response(
+            200,
+            headers={"content-type": "text/event-stream"},
+            text=chat_stream().replace('"Hello"', json.dumps('{"result": 7}')),
+        )
+
+    factory = ModelFactory(
+        credentials, authorize, data_dir=root, transport=httpx2.MockTransport(respond)
+    )
+    async with factory.open(selected_runtime(reference), timeout_seconds=30) as model:
+        result = await create_agent(model, response_format=ProviderStrategy(Answer)).ainvoke(
+            {"messages": [HumanMessage(content="Return seven.")]}
+        )
+    assert result["structured_response"].result == 7
+    assert sent[0]["response_format"]["type"] == "json_schema"
+    assert sent[0]["response_format"]["json_schema"]["schema"]["required"] == ["result"]
+
+
+async def test_broker_network_timeout_retains_retry_classification(credentials, sdk_runtime):
+    root, reference = sdk_runtime
+
+    async def authorize(model):
+        pass
+
+    def respond(request):
+        raise httpx2.ReadTimeout("Simulated timeout", request=request)
+
+    factory = ModelFactory(
+        credentials, authorize, data_dir=root, transport=httpx2.MockTransport(respond)
+    )
+    async with factory.open(selected_runtime(reference), timeout_seconds=30) as model:
+        with pytest.raises(ModelTimeoutError):
+            await model.ainvoke("Hello")
+
+
+async def test_tool_artifact_remains_local_while_model_visible_content_is_forwarded(
+    credentials, sdk_runtime
+):
+    root, reference = sdk_runtime
+    sent = []
+
+    async def authorize(model):
+        pass
+
+    def respond(request):
+        sent.append(json.loads(request.content))
+        return httpx2.Response(
+            200, headers={"content-type": "text/event-stream"}, text=chat_stream()
+        )
+
+    artifact = object()
+    messages = [
+        HumanMessage(content="Double six."),
+        AIMessage(
+            content="", tool_calls=[{"id": "call-1", "name": "double", "args": {"value": 6}}]
+        ),
+        ToolMessage(content="12", tool_call_id="call-1", artifact=artifact),
+    ]
+    factory = ModelFactory(
+        credentials, authorize, data_dir=root, transport=httpx2.MockTransport(respond)
+    )
+    async with factory.open(selected_runtime(reference), timeout_seconds=30) as model:
+        result = await model.ainvoke(messages)
+    assert result.text == "Hello" and messages[-1].artifact is artifact
+    assert sent[0]["messages"][-1] == {"role": "tool", "content": "12", "tool_call_id": "call-1"}

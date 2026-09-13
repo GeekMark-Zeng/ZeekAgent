@@ -145,6 +145,24 @@ class ProviderService:
         if entry.definition.embedding_profile is not None:
             references.add(entry.definition.embedding_profile.credential_ref)
         diagnostics = []
+        if entry.definition.sdk_runtime_ref is not None:
+            from zeekagent.integrations.sdk_environments import SDKEnvironments
+
+            try:
+                await asyncio.to_thread(
+                    SDKEnvironments(self.catalog.settings.data_dir).resolve,
+                    entry.definition.sdk_runtime_ref,
+                    entry.definition.integration_id or "",
+                )
+            except ServiceError as error:
+                diagnostics.append(
+                    Diagnostic(
+                        code="sdk_runtime_unavailable",
+                        message=error.message,
+                        severity="warning",
+                        path="definition.sdk_runtime_ref",
+                    )
+                )
         for reference in sorted(item for item in references if item is not None):
             try:
                 await self.credentials.resolve(

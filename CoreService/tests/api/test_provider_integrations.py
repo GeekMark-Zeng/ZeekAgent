@@ -77,8 +77,8 @@ async def test_builtin_catalog_covers_the_official_evidence_without_enabling_opt
     assert all(item["built_in"] is True for item in items)
     assert {
         (item["id"], protocol) for item in items for protocol in item["supported_protocols"]
-    } == set(AVAILABLE)
-    assert sum(item["implementation_status"] == "pending" for item in items) == 72
+    } == set(AVAILABLE) | {("chatdeepseek", "openai_chat")}
+    assert sum(item["implementation_status"] == "pending" for item in items) == 71
     assert all("vision" not in item and "multimodal" not in item for item in items)
     assert (await client.get("/api/v1/providers")).json()["items"] == []
     assert not (app.state.settings.data_dir / "config.yaml").exists()
@@ -146,7 +146,7 @@ async def test_builtin_selection_dispatches_images_and_effort_through_its_manage
     "integration_id,protocol",
     [
         ("unknown", "openai_chat"),
-        ("chatdeepseek", "openai_chat"),
+        ("chatollama", "openai_chat"),
         ("tokenmix", "anthropic_messages"),
     ],
 )

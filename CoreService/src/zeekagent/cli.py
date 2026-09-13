@@ -13,6 +13,11 @@ from zeekagent.config import AppSettings
 
 
 def main() -> None:
+    if sys.argv[1:2] == ["provider-runtime"]:
+        from zeekagent.provider_runtime_cli import main as runtime_main
+
+        runtime_main(sys.argv[2:])
+        return
     if sys.argv[1:2] == ["database"]:
         from zeekagent.database_cli import main as database_main
 

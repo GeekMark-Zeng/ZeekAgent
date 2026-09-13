@@ -1,5 +1,7 @@
 # OpenAPI 文档验证记录
 
+2026-09-13 独立 SDK：rc.51，151 操作/113 路径/302 模型不变。ProviderDefinition 增加可选 sdk_runtime_ref，旧字段省略与激活身份保留；严格客户端使用新 SDK 资源须升级类型，详见[兼容性记录](../breaking-changes.md)。456 行 JSON 与模块化 YAML 等价，仅版本及 ProviderDefinition 变化；两份规范和全部 Schema 校验通过。97 项相关验证包含实际 worker 与 HTTP 对话，完整范围及平台限制见 I07m3a 实施记录。
+
 2026-09-13 内置 Provider 目录：rc.50，151 操作/113 路径/302 模型。新增两个只读目录 API 和 ProviderDefinition.integration_id，明确 83 项目录与 11 项协议选择的当前边界。456 行 JSON 与模块化 YAML 等价，仅版本、新路径/响应及选择字段变化；两份规范和全部 Schema 校验通过。接口盘点包含于 84 项相关验证，真实账户和 72 项 SDK 运行仍未验收，见 I07m2a 实施记录。
 
 2026-09-13 模型思考强度与图片声明：rc.49，149 操作/111 路径/300 模型不变。ModelProfile 新增强度/档位字段并明确 vision 的用户声明优先，Context 返回实际请求强度。452 行 JSON 与模块化 YAML 等价，仅版本及两个模型变化；两份规范和全部 Schema 校验通过。API/模型/上传/契约等 107 个不同场景分批通过，具体范围与仍待实现的全目录 SDK 接入见 I07k/I07l 实施记录。
