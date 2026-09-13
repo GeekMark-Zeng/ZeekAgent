@@ -6,6 +6,7 @@ import { schemas } from "../../contracts/schemas";
 import { SchemaFields } from "../shared/SchemaFields";
 import { LoadMore } from "../shared/LoadMore";
 import { useWorkspaceChoices } from "../workspaces/use-workspace-choices";
+import { providerProtocols } from "./provider-definition";
 
 const connectionKeys = ["name", "protocol", "base_url", "credential_ref"];
 const providerSchema = record(schemas.ProviderDefinition);
@@ -50,9 +51,11 @@ export function ProviderCreateFields({
               value={text(definition.protocol)}
               onChange={(event) => update("protocol", event.target.value)}
             >
-              <option value="openai_chat">OpenAI Chat Completions</option>
-              <option value="openai_responses">OpenAI Responses</option>
-              <option value="anthropic_messages">Anthropic Messages</option>
+              {Object.entries(providerProtocols).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
             </select>
           </Field>
         </div>

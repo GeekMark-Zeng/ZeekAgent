@@ -72,6 +72,8 @@ export interface Operations {
   getAgent: { path: { "agent_id": Schemas["Id"] }; query: {  }; body: never; response: Schemas["Agent"] };
   patchAgent: { path: { "agent_id": Schemas["Id"] }; query: {  }; body: Schemas["AgentPatch"]; response: Schemas["Agent"] };
   deleteAgent: { path: { "agent_id": Schemas["Id"] }; query: {  }; body: never; response: unknown };
+  listProviderIntegrations: { path: {  }; query: {  }; body: never; response: Schemas["ProviderIntegrationCatalog"] };
+  getProviderIntegration: { path: { "integration_id": string }; query: {  }; body: never; response: Schemas["ProviderIntegration"] };
   listProviders: { path: {  }; query: { "limit"?: number; "cursor"?: Schemas["Cursor"]; "snapshot_cursor"?: Schemas["Cursor"]; "workspace_id"?: Schemas["Id"] }; body: never; response: Schemas["ProviderPage"] };
   createProvider: { path: {  }; query: {  }; body: Schemas["ProviderCreate"]; response: Schemas["Provider"] };
   getProvider: { path: { "provider_id": Schemas["Id"] }; query: {  }; body: never; response: Schemas["Provider"] };

@@ -11,6 +11,7 @@ import {
   type ProviderAuthDraft,
 } from "./ProviderAuthentication";
 import { ProviderCreateFields } from "./ProviderCreateFields";
+import { providerDefinitionIssues } from "./provider-definition";
 
 export function ProviderCreateDialog() {
   const {
@@ -115,6 +116,7 @@ export function ProviderCreateDialog() {
           : null;
     const errors = [
       ...validateBody("createProvider", submitted),
+      ...providerDefinitionIssues(submitted.definition),
       ...(credentialBody
         ? validateBody("createCredential", credentialBody)
         : []),

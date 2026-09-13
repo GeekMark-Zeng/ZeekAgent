@@ -1,6 +1,6 @@
 # CoreService HTTP operation inventory
 
-Generated from OpenAPI 1.0.0-rc.49; 149 operations, 111 paths, 300 models.
+Generated from OpenAPI 1.0.0-rc.52; 151 operations, 113 paths, 302 models.
 
 This inventory proves contract availability, not feature implementation or acceptance. See feature-coverage.md and tasks.md.
 
@@ -77,6 +77,8 @@ This inventory proves contract availability, not feature implementation or accep
 | getAgent | GET | `/api/v1/agents/{agent_id}` | Agents |
 | patchAgent | PATCH | `/api/v1/agents/{agent_id}` | Agents |
 | deleteAgent | DELETE | `/api/v1/agents/{agent_id}` | Agents |
+| listProviderIntegrations | GET | `/api/v1/provider-integrations` | Providers |
+| getProviderIntegration | GET | `/api/v1/provider-integrations/{integration_id}` | Providers |
 | listProviders | GET | `/api/v1/providers` | Providers |
 | createProvider | POST | `/api/v1/providers` | Providers |
 | getProvider | GET | `/api/v1/providers/{provider_id}` | Providers |

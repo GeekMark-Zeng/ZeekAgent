@@ -70,6 +70,8 @@
 {"id":"getAgent","method":"GET","path":"/api/v1/agents/{agent_id}","parameters":[{"name":"agent_id","location":"path","required":true}],"content_type":null},
 {"id":"patchAgent","method":"PATCH","path":"/api/v1/agents/{agent_id}","parameters":[{"name":"agent_id","location":"path","required":true},{"name":"If-Match","location":"header","required":true}],"content_type":"application/json"},
 {"id":"deleteAgent","method":"DELETE","path":"/api/v1/agents/{agent_id}","parameters":[{"name":"agent_id","location":"path","required":true},{"name":"If-Match","location":"header","required":true}],"content_type":null},
+{"id":"listProviderIntegrations","method":"GET","path":"/api/v1/provider-integrations","parameters":[],"content_type":null},
+{"id":"getProviderIntegration","method":"GET","path":"/api/v1/provider-integrations/{integration_id}","parameters":[{"name":"integration_id","location":"path","required":true}],"content_type":null},
 {"id":"listProviders","method":"GET","path":"/api/v1/providers","parameters":[{"name":"limit","location":"query","required":false},{"name":"cursor","location":"query","required":false},{"name":"snapshot_cursor","location":"query","required":false},{"name":"workspace_id","location":"query","required":false}],"content_type":null},
 {"id":"createProvider","method":"POST","path":"/api/v1/providers","parameters":[{"name":"Idempotency-Key","location":"header","required":true}],"content_type":"application/json"},
 {"id":"getProvider","method":"GET","path":"/api/v1/providers/{provider_id}","parameters":[{"name":"provider_id","location":"path","required":true}],"content_type":null},

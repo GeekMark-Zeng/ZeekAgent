@@ -11,6 +11,10 @@ import { request } from "../../bridge/channel-client";
 import { SchemaFields } from "../shared/SchemaFields";
 import { schemas } from "../../contracts/schemas";
 import { Localized } from "../../i18n";
+import {
+  providerDefinitionIssues,
+  providerProtocols,
+} from "./provider-definition";
 export function ProviderConnection({
   provider,
   embedding = false,
@@ -26,6 +30,11 @@ export function ProviderConnection({
   const update = (key: string, value: unknown) =>
     setDefinition((current) => ({ ...current, [key]: value }));
   const save = async () => {
+    const issues = providerDefinitionIssues(definition);
+    if (issues.length) {
+      setError(issues.join("\n"));
+      return;
+    }
     setBusy(true);
     setError("");
     try {
@@ -109,10 +118,32 @@ export function ProviderConnection({
                   value={text(definition.protocol)}
                   onChange={(e) => update("protocol", e.target.value)}
                 >
-                  <option value="openai_chat">OpenAI Chat Completions</option>
-                  <option value="openai_responses">OpenAI Responses</option>
-                  <option value="anthropic_messages">Anthropic Messages</option>
+                  {Object.entries(providerProtocols).map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
                 </select>
+              </Field>
+            </div>
+            <div className="form-grid">
+              <Field label="Integration type">
+                <input
+                  value={text(definition.integration_id)}
+                  placeholder="Custom protocol when empty"
+                  onChange={(event) =>
+                    update("integration_id", event.target.value || null)
+                  }
+                />
+              </Field>
+              <Field label="SDK runtime reference">
+                <input
+                  value={text(definition.sdk_runtime_ref)}
+                  placeholder="Installed SDK reference when required"
+                  onChange={(event) =>
+                    update("sdk_runtime_ref", event.target.value || null)
+                  }
+                />
               </Field>
             </div>
             <Field label="Base URL">

@@ -174,3 +174,10 @@ CoreService README 中旧统计与当前实现不一致；客户端统计以机�
 - 真实桌面通过搜索／Enter 切换模型和方向键选择 Plan，服务端读回版本 1→2→3 及正确字段。双主题与 800×600 中文验证按钮高 29px、圆角 9px，菜单圆角 12px、离按钮 8px，发送区无横向溢出。
 - 验证使用隔离的本地 Provider，没有发送外部模型请求；测试窗口正常退出码为 0，Sidecar 停止。最终安装包在关闭测试窗口后生成，避免运行中文件占用；提交主题：`feat(studio): move model controls into the composer`。
 - NSIS 安装包生成完成，校验值与字节数更新至交付文档。隔离 profile、WebView 数据和临时验证脚本均已删除。
+
+## S16：rc.52 API 兼容性与能力核对（2026-09-13）
+
+- 比较旧 149 个操作与 rc.52：没有已删除或改路径调用，新增两个内置接入目录接口；ProviderDefinition 增加接入／环境引用和 Google／Ollama 原生协议。
+- 先复现三个兼容失败和缺失目录路由，再更新 151 个操作、302 个模型、76 份来源文档及 65 个校验器。协议表单正确显示新值，保存保留 SDK 身份并校验原生前置条件，旧自定义配置不强制迁移。
+- 18 项相关前端、3 项 Node 契约通过；补充前置条件与旧配置用例后兼容文件 6 项通过。生成无漂移、TypeScript 和 580 项静态文案检查通过。完整套件及最终桌面构建并入 S17，避免重复执行。
+- 按能力文档 2.1–2.13 核对客户端入口、流式完成／恢复、工具与 CLI 边界。详见 [兼容性与能力报告](service-compatibility-audit.md)。未修改 CoreService 源码；提交主题：`fix(studio): align provider contracts with CoreService rc.52`。

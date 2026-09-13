@@ -118,6 +118,8 @@ export interface Schemas {
   DiscoveredModel: import("./models/DiscoveredModel").DiscoveredModel;
   ModelProfile: import("./models/ModelProfile").ModelProfile;
   EmbeddingProfile: import("./models/EmbeddingProfile").EmbeddingProfile;
+  ProviderIntegration: import("./models/ProviderIntegration").ProviderIntegration;
+  ProviderIntegrationCatalog: import("./models/ProviderIntegrationCatalog").ProviderIntegrationCatalog;
   ProviderDefinition: import("./models/ProviderDefinition").ProviderDefinition;
   Provider: import("./models/Provider").Provider;
   ProviderCreate: import("./models/ProviderCreate").ProviderCreate;
