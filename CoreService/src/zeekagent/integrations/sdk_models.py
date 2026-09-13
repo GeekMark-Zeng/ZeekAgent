@@ -27,7 +27,7 @@ from langchain_core.utils.function_calling import convert_to_openai_tool
 from pydantic import Field
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.domain.providers import ModelBinding
+from zeekagent.domain.providers import ModelBinding, ProviderDefinition
 from zeekagent.integrations.native_process import NativeExecutor, StreamName
 from zeekagent.integrations.sdk_environments import SDKEnvironments, worker_environment
 from zeekagent.integrations.sdk_wire import Channel
@@ -37,13 +37,19 @@ class SDKSession:
     def __init__(
         self,
         environments: SDKEnvironments,
-        binding: ModelBinding,
+        binding: ModelBinding | ProviderDefinition,
         http: httpx2.AsyncClient,
         timeout: float,
         authorize: Callable[[], Awaitable[None]],
     ) -> None:
         self.environments = environments
         self.binding = binding.model_copy(deep=True)
+        self.provider = (
+            self.binding.provider if isinstance(self.binding, ModelBinding) else self.binding
+        )
+        self.model_name = (
+            self.binding.profile.name if isinstance(self.binding, ModelBinding) else None
+        )
         self.http = http
         self.timeout = timeout
         self.authorize = authorize
@@ -68,11 +74,11 @@ class SDKSession:
             *(server.wait_closed() for server in self.servers), return_exceptions=True
         )
 
-    async def stream(self, request: dict[str, Any]) -> AsyncIterator[AIMessageChunk]:
+    async def stream(self, request: dict[str, Any]) -> AsyncIterator[dict[str, Any]]:
         if self.closed:
             raise ServiceError(ErrorCode.DEPENDENCY_UNAVAILABLE, "SDK model scope is closed.", 503)
         await self.authorize()
-        definition = self.binding.provider
+        definition = self.provider
         assert definition.sdk_runtime_ref is not None and definition.integration_id is not None
         executable = await asyncio.to_thread(
             self.environments.resolve, definition.sdk_runtime_ref, definition.integration_id
@@ -155,10 +161,14 @@ class SDKSession:
                             self.tasks.add(relay)
                             relay.add_done_callback(self.tasks.discard)
                         elif frame.get("kind") == "chunk":
+                            if request.get("action") == "discover":
+                                raise ValueError("Discovery cannot produce model messages.")
                             chunk = messages_from_dict([frame["message"]])[0]
                             if not isinstance(chunk, AIMessageChunk):
                                 raise ValueError("The SDK returned a non-assistant chunk.")
-                            yield chunk
+                            yield frame
+                        elif frame.get("kind") == "models" and request.get("action") == "discover":
+                            yield frame
                         elif frame.get("kind") == "complete":
                             if relay is not None:
                                 await relay
@@ -189,6 +199,18 @@ class SDKSession:
                             }
                             if category in known:
                                 raise known[category]("The native SDK model request failed.")
+                            status = frame.get("status")
+                            if type(status) is int:
+                                mapped = {
+                                    400: "ModelInvalidRequestError",
+                                    401: "ModelAuthenticationError",
+                                    403: "ModelPermissionDeniedError",
+                                    404: "ModelNotFoundError",
+                                    422: "ModelInvalidRequestError",
+                                    429: "ModelRateLimitError",
+                                }.get(status, "ModelAPIError" if status >= 500 else None)
+                                if mapped is not None:
+                                    raise known[mapped]("The native SDK model request failed.")
                             raise ServiceError(
                                 ErrorCode.DEPENDENCY_UNAVAILABLE,
                                 "The native SDK could not complete this model request.",
@@ -228,11 +250,22 @@ class SDKSession:
     async def _relay(self, channel: Channel, frame: dict[str, Any]) -> None:
         try:
             url = httpx2.URL(frame["url"])
-            endpoint = httpx2.URL(self.binding.provider.base_url)
-            if (
-                frame["method"] != "POST"
-                or url.path != endpoint.path.rstrip("/") + "/chat/completions"
-            ):
+            endpoint = httpx2.URL(self.provider.base_url)
+            suffix = "/chat/completions"
+            if self.provider.integration_id == "chatgroq":
+                suffix = "/openai/v1/chat/completions"
+            elif self.provider.protocol == "ollama_chat":
+                suffix = "/api/chat"
+            elif self.provider.protocol == "google_genai":
+                model = (self.model_name or "").removeprefix("models/")
+                suffix = f"/v1beta/models/{model}:streamGenerateContent"
+            method = "POST"
+            if self.model_name is None:
+                method = "GET"
+                suffix = (
+                    "/api/tags" if self.provider.protocol == "ollama_chat" else "/v1beta/models"
+                )
+            if frame["method"] != method or url.path != endpoint.path.rstrip("/") + suffix:
                 raise ServiceError(
                     ErrorCode.PERMISSION_DENIED, "SDK request target is not allowed.", 403
                 )
@@ -245,6 +278,7 @@ class SDKSession:
                 "proxy-connection",
                 "authorization",
                 "x-api-key",
+                "x-goog-api-key",
                 "cookie",
             }
             headers = [
@@ -353,17 +387,22 @@ class SDKChatModel(BaseChatModel):
         **kwargs: Any,
     ) -> AsyncIterator[ChatGenerationChunk]:
         binding = self.session.binding
+        assert isinstance(binding, ModelBinding)
         parameters: dict[str, Any] = {
             "model": binding.profile.name,
             "base_url": binding.provider.base_url,
             "max_tokens": binding.profile.max_output_tokens,
+            "context_window_tokens": (
+                binding.profile.input_token_limit + binding.profile.max_output_tokens
+            ),
+            "timeout": self.session.timeout,
             "profile": self.profile,
         }
         if binding.profile.reasoning_effort is not None:
             parameters["reasoning_effort"] = binding.profile.reasoning_effort
         if stop is not None:
             kwargs["stop"] = stop
-        async for chunk in self.session.stream(
+        async for frame in self.session.stream(
             {
                 "integration_id": binding.provider.integration_id,
                 "parameters": parameters,
@@ -377,4 +416,6 @@ class SDKChatModel(BaseChatModel):
                 "options": kwargs,
             }
         ):
+            chunk = messages_from_dict([frame["message"]])[0]
+            assert isinstance(chunk, AIMessageChunk)
             yield ChatGenerationChunk(message=chunk)

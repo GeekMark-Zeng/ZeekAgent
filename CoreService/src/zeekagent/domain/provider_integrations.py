@@ -7,8 +7,11 @@ from typing import Annotated, Literal
 from pydantic import Field
 
 from zeekagent.domain.models import StrictModel
+from zeekagent.sdk_catalog import SDK_ADAPTERS
 
-ProviderProtocol = Literal["openai_chat", "openai_responses", "anthropic_messages"]
+ProviderProtocol = Literal[
+    "openai_chat", "openai_responses", "anthropic_messages", "google_genai", "ollama_chat"
+]
 IntegrationId = Annotated[str, Field(pattern=r"^[a-z0-9][a-z0-9-]{0,79}$")]
 SDKRuntimeRef = Annotated[str, Field(pattern=r"^sdk_[a-f0-9]{64}$")]
 
@@ -67,8 +70,10 @@ def builtin_integration(integration_id: str) -> ProviderIntegration | None:
 def validate_integration_protocol(
     integration_id: str | None, protocol: str, sdk_runtime_ref: str | None = None
 ) -> None:
-    if (integration_id == "chatdeepseek") != (sdk_runtime_ref is not None):
+    if (integration_id in SDK_ADAPTERS) != (sdk_runtime_ref is not None):
         raise ValueError("A locked SDK runtime is required only for native worker integrations.")
+    if protocol in {"google_genai", "ollama_chat"} and integration_id not in SDK_ADAPTERS:
+        raise ValueError("This native protocol requires its installed builtin SDK integration.")
     if integration_id is None:
         return
     integration = builtin_integration(integration_id)

@@ -28,6 +28,7 @@ from zeekagent.integrations.package_installation import (
     prepare_dependency_environment,
     require_plain_ancestors,
 )
+from zeekagent.sdk_catalog import SDK_ADAPTERS
 
 
 def worker_environment(home: Path) -> dict[str, str]:
@@ -46,7 +47,7 @@ def worker_environment(home: Path) -> dict[str, str]:
 
 class SDKRuntimePlan(StrictModel):
     schema_version: Literal["1.0"] = "1.0"
-    integration_id: Literal["chatdeepseek"]
+    integration_id: str
     system: Literal["win32", "linux", "darwin"]
     machine: str
     requirements: PluginRequirements
@@ -54,7 +55,8 @@ class SDKRuntimePlan(StrictModel):
     @model_validator(mode="after")
     def root_and_unique_packages(self) -> Self:
         names = [re.sub(r"[-_.]+", "-", item.name).lower() for item in self.requirements.packages]
-        if len(names) != len(set(names)) or "langchain-deepseek" not in names:
+        adapter = SDK_ADAPTERS.get(self.integration_id)
+        if adapter is None or len(names) != len(set(names)) or adapter[0] not in names:
             raise ValueError(
                 "SDK plans require unique packages and the selected integration package."
             )
@@ -154,14 +156,14 @@ class SDKEnvironments:
 
             probe_home = target / "probe-home"
             await asyncio.to_thread(probe_home.mkdir)
+            module, symbol = SDK_ADAPTERS[plan.integration_id][1].rsplit(".", 1)
             probe = await NativeExecutor().run(
                 [
                     str(environment_python(target / "environment")),
                     "-I",
                     "-c",
-                    "from langchain_deepseek import ChatDeepSeek; "
-                    "assert 'http_async_client' in ChatDeepSeek.model_fields; "
-                    "assert 'http_client' in ChatDeepSeek.model_fields",
+                    f"from {module} import {symbol}; "
+                    f"assert callable({symbol}.astream); assert callable({symbol}.bind_tools)",
                 ],
                 target,
                 discard,

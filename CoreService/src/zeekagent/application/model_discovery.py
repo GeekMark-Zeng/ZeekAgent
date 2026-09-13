@@ -15,6 +15,7 @@ from zeekagent.domain.jobs import JobResult, ModelDiscoveryJobResult
 from zeekagent.domain.models import Diagnostic, StrictModel
 from zeekagent.domain.providers import DiscoveredModel, ModelDiscover, Provider
 from zeekagent.integrations.provider_clients import provider_clients
+from zeekagent.integrations.sdk_discovery import discover_sdk_models
 from zeekagent.persistence.discovery_tables import discoveries
 from zeekagent.persistence.job_tables import jobs
 from zeekagent.persistence.transactions import MutationResult, Transaction
@@ -113,8 +114,19 @@ class ModelDiscovery:
             max_response_bytes=self.settings.max_request_bytes,
             discovery=True,
         ) as clients:
-            page = await clients.async_.models.list()
-            while True:
+            if provider.definition.protocol in {"google_genai", "ollama_chat"}:
+                assert clients.http is not None
+                models = await discover_sdk_models(
+                    provider.definition,
+                    self.settings.data_dir,
+                    clients.http,
+                    authorize,
+                    self.settings.limits.tool_timeout_seconds,
+                )
+                page = None
+            else:
+                page = await clients.async_.models.list()
+            while page is not None:
                 for value in page.data:
                     observed = observed_model(value, provider.definition.protocol)
                     models[observed.name] = observed

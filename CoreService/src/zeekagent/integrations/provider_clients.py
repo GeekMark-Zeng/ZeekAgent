@@ -122,12 +122,14 @@ async def provider_clients(
                 "The provider request is outside its configured endpoint.",
                 403,
             )
-        if discovery and (
-            request.method != "GET"
-            or request.url.path
-            != path_prefix
-            + ("/v1/models" if definition.protocol == "anthropic_messages" else "/models")
-        ):
+        listing = {
+            "anthropic_messages": "/v1/models",
+            "google_genai": "/v1beta/models",
+            "ollama_chat": "/api/tags",
+        }.get(definition.protocol, "/models")
+        if definition.integration_id == "chatgroq":
+            listing = "/openai/v1/models"
+        if discovery and (request.method != "GET" or request.url.path != path_prefix + listing):
             raise ServiceError(
                 ErrorCode.PERMISSION_DENIED,
                 "Discovery is restricted to the model listing endpoint.",
@@ -147,6 +149,7 @@ async def provider_clients(
         for name in ambient_names | {
             "Authorization",
             "X-Api-Key",
+            "X-Goog-Api-Key",
             "OpenAI-Organization",
             "OpenAI-Project",
         }:
@@ -161,9 +164,11 @@ async def provider_clients(
                     "This provider requires a string API key credential.",
                     503,
                 )
-            request.headers[
-                "X-Api-Key" if definition.protocol == "anthropic_messages" else "Authorization"
-            ] = value if definition.protocol == "anthropic_messages" else "Bearer " + value
+            header = {
+                "anthropic_messages": "X-Api-Key",
+                "google_genai": "X-Goog-Api-Key",
+            }.get(definition.protocol, "Authorization")
+            request.headers[header] = "Bearer " + value if header == "Authorization" else value
 
     if max_response_bytes is not None:
         transport = BoundedTransport(
@@ -189,7 +194,11 @@ async def provider_clients(
             "max_retries": 0,
             "timeout": timeout_seconds,
         }
-        if definition.protocol == "anthropic_messages":
+        if discovery and definition.integration_id == "chatgroq":
+            arguments["base_url"] = definition.base_url.rstrip("/") + "/openai/v1"
+        if definition.protocol in {"google_genai", "ollama_chat"}:
+            yield SDKClients(None, None, async_http)
+        elif definition.protocol == "anthropic_messages":
             headers: dict[str, Any] = {name: anthropic.Omit() for name in ambient_names}
             headers.update({"Authorization": anthropic.Omit(), "X-Api-Key": anthropic.Omit()})
             arguments.update(auth_token="", webhook_key="", default_headers=headers)

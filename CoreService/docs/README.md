@@ -2,7 +2,7 @@
 
 本目录包含 ZeekAgent 核心服务的需求、架构设计、API 规范与框架能力核验记录，不包含 UI 客户端。
 
-用户已于 2026-09-06 明确授权开始服务实现。D01–D74 及配套契约作为实现基线，进度见 [实现任务清单](implementation/task-list.md) 和 [实施记录](implementation/progress.md)。当前功能、全部 API 和内置 Provider 见[当前能力清单](implementation/current-capabilities.md)。rc.51 的设计与运行时操作目录已对齐；具体实现、环境就绪与发布验收范围仍须分别核对。
+用户已于 2026-09-06 明确授权开始服务实现。D01–D74 及配套契约作为实现基线，进度见 [实现任务清单](implementation/task-list.md) 和 [实施记录](implementation/progress.md)。当前功能、全部 API 和内置 Provider 见[当前能力清单](implementation/current-capabilities.md)。rc.52 的设计与运行时操作目录已对齐；具体实现、环境就绪与发布验收范围仍须分别核对。
 
 ## 1. 快速入口与阅读顺序
 
@@ -39,7 +39,7 @@ CoreService/docs/
 
 | 文档 | 内容与用途 |
 |---|---|
-| [当前能力、API 与内置 Provider](implementation/current-capabilities.md) | 按 rc.51 代码盘点已有功能、151 个操作、83 项接入状态、工具/命令及实际缺口 |
+| [当前能力、API 与内置 Provider](implementation/current-capabilities.md) | 按 rc.52 代码盘点已有功能、151 个操作、83 项接入状态、工具/命令及实际缺口 |
 | [实现任务清单](implementation/task-list.md) | 重要改动、依赖顺序、验收标准、任务状态与需求追踪分配 |
 | [剩余 V1 连续实施计划](implementation/delivery-plan.md) | 完整范围、依赖顺序与最终交付判定 |
 | [API 契约阶段验收](implementation/api-contract-audit.md) | 调用契约、基础字段类型与 null 边界、错误/下载头及尚未覆盖的语义 |
@@ -127,7 +127,7 @@ CoreService/docs/
 | [API 数据模型](api/api-models.md) | 302 个设计模型的字段、联合类型、条件约束与示例 |
 | [SSE 事件参考](api/api-events.md) | 事件格式、载荷、关联字段、订阅与断线重连行为 |
 | [OpenAPI 使用说明](api/openapi/README.md) | 模块化规范与单文件规范的使用、维护和校验方式 |
-| [OpenAPI YAML 主入口](api/openapi/openapi.yaml) | OpenAPI 3.1.0 / API 1.0.0-rc.51 的模块化源规范，依赖同目录下的 `paths/` 与 `schemas/` |
+| [OpenAPI YAML 主入口](api/openapi/openapi.yaml) | OpenAPI 3.1.0 / API 1.0.0-rc.52 的模块化源规范，依赖同目录下的 `paths/` 与 `schemas/` |
 | [OpenAPI JSON 单文件](api/openapi/openapi.json) | 与模块化规范等价的分发副本，可单独导入支持 OpenAPI 3.1 的工具 |
 | [规范验证记录](api/openapi/validation-report.md) | 规范、引用、示例及目录迁移检查结果，以及实现阶段仍需验证的事项 |
 
@@ -143,6 +143,7 @@ CoreService/docs/
 - 原始蓝图提供需求来源；后续已确认的修订查阅架构决策记录，覆盖矩阵负责追踪承接情况。
 - 架构设计说明整体实现方式，运行契约说明执行语义，存储与工作流契约说明持久化和编译约束。
 - 精确的公共请求与响应结构按对应版本 OpenAPI 定义；修改接口时同步 API 参考、数据模型、SSE 事件和相关契约，保持 YAML 与 JSON 一致。
+- 每次能力或 API 改动，更新[当前能力清单](implementation/current-capabilities.md)并在文档末尾追加日期、前后行为、API/兼容性、验证及提交记录；已有历史保留，破坏性变更另记迁移文档。
 - 框架核验记录提供核验时的官方证据，不代表依赖组合已在本项目中运行验证；最新产品决定以架构决策记录为准。
 - 新文档放入对应分类目录，并更新本索引。跨文档链接使用相对路径；移动 OpenAPI 文件时同步检查 `$ref` 与 discriminator mapping。
 - 文档和规范检查不能替代服务实现后的功能、兼容性与故障恢复测试。当前完成度按实施清单和验收记录判断，不以接口数量代替可交付状态。

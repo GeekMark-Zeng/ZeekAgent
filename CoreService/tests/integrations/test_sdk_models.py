@@ -37,6 +37,17 @@ def sdk_runtime():
     return Path(directory), plan.reference
 
 
+def isolate_sdk_storage(monkeypatch, installed_directory):
+    """Reuse immutable installed interpreters while each API test owns separate business state."""
+    original = SDKEnvironments.resolve
+    installed = SDKEnvironments(installed_directory)
+    monkeypatch.setattr(
+        SDKEnvironments,
+        "resolve",
+        lambda self, reference, identifier: original(installed, reference, identifier),
+    )
+
+
 def selected_runtime(reference, credential_ref=None):
     selected = binding("openai_chat", credential_ref)
     value = selected.provider.model_dump(mode="json")

@@ -46,6 +46,8 @@ ProviderIntegration:
         - openai_chat
         - openai_responses
         - anthropic_messages
+        - google_genai
+        - ollama_chat
         type: string
       title: Supported Protocols
       type: array
@@ -59,6 +61,8 @@ ProviderIntegration:
         - openai_chat
         - openai_responses
         - anthropic_messages
+        - google_genai
+        - ollama_chat
       title: Default Base Urls
       type: object
       description: Suggested public roots, never automatically contacted or substituted for explicit configuration.

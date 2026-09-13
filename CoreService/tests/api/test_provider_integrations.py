@@ -20,6 +20,7 @@ from zeekagent.domain.providers import ProviderDefinition
 from zeekagent.domain.serialization import content_digest
 from zeekagent.integrations.models import ModelFactory
 from zeekagent.runtime.policy import ModelTargetPolicy
+from zeekagent.sdk_catalog import SDK_ADAPTERS
 
 AVAILABLE = [
     ("chatopenai", "openai_chat"),
@@ -77,8 +78,8 @@ async def test_builtin_catalog_covers_the_official_evidence_without_enabling_opt
     assert all(item["built_in"] is True for item in items)
     assert {
         (item["id"], protocol) for item in items for protocol in item["supported_protocols"]
-    } == set(AVAILABLE) | {("chatdeepseek", "openai_chat")}
-    assert sum(item["implementation_status"] == "pending" for item in items) == 71
+    } == set(AVAILABLE) | {(identifier, adapter[2]) for identifier, adapter in SDK_ADAPTERS.items()}
+    assert sum(item["implementation_status"] == "pending" for item in items) == 64
     assert all("vision" not in item and "multimodal" not in item for item in items)
     assert (await client.get("/api/v1/providers")).json()["items"] == []
     assert not (app.state.settings.data_dir / "config.yaml").exists()

@@ -10,19 +10,26 @@ from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from zeekagent.integrations.sdk_wire import Channel
+    from zeekagent.integrations.sdk_worker_models import (
+        discover_models,
+        http_module_for,
+        invocation_options,
+        native_model,
+    )
 else:
     sys.path.insert(0, str(Path(__file__).parent))
     Channel = importlib.import_module("sdk_wire").Channel
+    worker_models = importlib.import_module("sdk_worker_models")
+    http_module_for = worker_models.http_module_for
+    invocation_options = worker_models.invocation_options
+    native_model = worker_models.native_model
+    discover_models = worker_models.discover_models
 
 
 async def invoke(channel: Channel, request: dict[str, Any]) -> None:
-    if request.get("integration_id") != "chatdeepseek":
-        raise ValueError("Unregistered worker integration.")
-    native_module = importlib.import_module("langchain_deepseek")
+    integration_id = request["integration_id"]
     messages_module = importlib.import_module("langchain_core.messages")
-    # Pinned modern clients use httpx2; older SDK environments may use httpx.
-    annotation = native_module.ChatDeepSeek.model_fields["http_async_client"].annotation
-    http_module = importlib.import_module("httpx2" if "httpx2" in str(annotation) else "httpx")
+    http_module = http_module_for(integration_id)
 
     class RejectSync(http_module.BaseTransport):  # type: ignore[misc,name-defined]
         def handle_request(self, request: Any) -> Any:
@@ -56,30 +63,37 @@ async def invoke(channel: Channel, request: dict[str, Any]) -> None:
                 frame["status"], headers=frame["headers"], stream=ResponseStream()
             )
 
-    async with http_module.AsyncClient(transport=BrokerTransport(), trust_env=False) as async_http:
-        with http_module.Client(transport=RejectSync(), trust_env=False) as sync_http:
-            model = native_module.ChatDeepSeek(
-                **request["parameters"],
-                api_key="zeek-managed-credential",
-                http_client=sync_http,
-                http_async_client=async_http,
-                max_retries=0,
-                cache=False,
-                use_responses_api=False,
-                output_version="v1",
-            )
-            options = request["options"]
-            if "tools" in options:
-                model = model.bind_tools(options.pop("tools"), **options)
-                options = {}
-            messages = messages_module.messages_from_dict(request["messages"])
-            async for chunk in model.astream(messages, **options):
-                await channel.write(
-                    {
-                        "kind": "chunk",
-                        "message": {"type": chunk.type, "data": chunk.model_dump(mode="json")},
-                    }
+    if request.get("action") == "discover":
+        count = 0
+        async for model in discover_models(
+            integration_id, request["parameters"], BrokerTransport(), RejectSync()
+        ):
+            count += 1
+            if count > 10000:
+                raise ValueError("Model discovery exceeds its item limit.")
+            await channel.write({"kind": "models", "model": model})
+        await channel.write({"kind": "complete"})
+        return
+    async with native_model(
+        integration_id, request["parameters"], BrokerTransport(), RejectSync()
+    ) as model:
+        options = invocation_options(integration_id, request["options"])
+        if "tools" in options:
+            model = model.bind_tools(options.pop("tools"), **options)
+            options = {}
+        messages = messages_module.messages_from_dict(request["messages"])
+        async for chunk in model.astream(messages, **options):
+            if chunk.type == "ai":
+                # Some native adapters intentionally disable streaming for JSON Schema output.
+                chunk = messages_module.AIMessageChunk(
+                    **chunk.model_dump(mode="json", exclude={"type"})
                 )
+            await channel.write(
+                {
+                    "kind": "chunk",
+                    "message": {"type": chunk.type, "data": chunk.model_dump(mode="json")},
+                }
+            )
     await channel.write({"kind": "complete"})
 
 
@@ -111,7 +125,14 @@ async def main() -> None:
                 (kind.__name__ for kind in type(error).__mro__ if kind.__name__ in canonical),
                 type(error).__name__,
             )
-            await channel.write({"kind": "error", "error_type": category})
+            status = getattr(error, "status_code", getattr(error, "code", None))
+            await channel.write(
+                {
+                    "kind": "error",
+                    "error_type": category,
+                    "status": status if type(status) is int and 100 <= status <= 599 else None,
+                }
+            )
     finally:
         writer.close()
         await writer.wait_closed()

@@ -2,12 +2,12 @@
 
 [返回文档总索引](../README.md)
 
-> 接口规范版本：1.0.0-rc.48；日期：2026-09-11。状态：V1 设计与实施契约；验收范围见实施记录，运行时另行导出 OpenAPI。
+> 接口规范版本：1.0.0-rc.52；日期：2026-09-13。状态：V1 设计与实施契约；验收范围见实施记录，运行时另行导出 OpenAPI。
 > 本文依据已确认的 D01–D74 和运行/存储契约展开；不代表业务实现或端到端验收已完成。
 
 本规范定义 **151 个操作、113 个路径、302 个数据模型**。OpenAPI 采用 3.1.0，以便使用 JSON Schema 2020-12 的联合类型和条件约束，并兼顾工具兼容性。
 
-新增索引重建、任务列表和取消入口；恢复继续使用既有 Job resume。其他补充接口及实际行为见对应章节和实施文档。
+rc.52 新增 Gemini/Ollama 原生协议和七个常用 SDK 接入，沿用 Provider CRUD、models/discover、tests 和运行接口，不增加路径。严格客户端须扩展 protocol 枚举；具体安装与迁移见 [SDK 说明](../implementation/sdk-runtimes.md) 和 [兼容性记录](breaking-changes.md)。
 
 - [OpenAPI 主入口](openapi/openapi.yaml)：可维护的 YAML，引用按模块拆分的路径与模型。
 - [OpenAPI 单文件](openapi/openapi.json)：所有规范引用已内聚，可直接导入支持 OpenAPI 3.1 的工具。

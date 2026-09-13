@@ -4,6 +4,8 @@
 
 本页记录 Provider 管理、模型发现、聊天/embedding 连接测试、配置读取、模型工厂、备用模型和已接入的后台对话。工具及完整配置覆盖仍在实施。
 
+最新 I07m3c / rc.52：当前目录为 **19 项 available / 64 项 pending**。新增 Gemini Developer API、Ollama、Groq、OpenRouter、Qwen/QwQ、Moonshot 原生 SDK，已有 DeepSeek 保留；详细平台锁、原生参数及发现路径见 [SDK 说明](sdk-runtimes.md)。下文早期阶段的 11/12 项数字保留当时范围；当前完整状态及逐次更新见[能力清单与末尾历史](current-capabilities.md)。
+
 ## 模型选择
 
 D39 已确认：本轮显式模型 → 会话模型 → 主 Agent 显式模型 → 工作区 `model_ref` → 服务 `default_model_ref`。本轮省略表示继续查会话；显式 null 跳过会话选择。无可用选择时返回缺少配置诊断，不猜测 Provider 或能力。

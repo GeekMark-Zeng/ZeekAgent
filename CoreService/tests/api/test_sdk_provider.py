@@ -11,8 +11,8 @@ from tests.api.test_providers import create, resolve
 from tests.api.test_providers import provider_service as provider_service
 from tests.api.test_run_execution import wait_status
 from tests.integrations.test_models import chat_stream
+from tests.integrations.test_sdk_models import isolate_sdk_storage, selected_runtime
 from tests.integrations.test_sdk_models import sdk_runtime as sdk_runtime
-from tests.integrations.test_sdk_models import selected_runtime
 from zeekagent.api.app import create_app
 from zeekagent.config import AppSettings
 from zeekagent.domain.errors import ErrorCode, ServiceError
@@ -44,7 +44,9 @@ async def test_missing_sdk_environment_is_visible_and_new_reference_cannot_redir
     assert denied.value.code == ErrorCode.PERMISSION_DENIED
 
 
-async def test_http_turn_uses_the_installed_sdk_and_retains_observed_context(sdk_runtime):
+async def test_http_turn_uses_the_installed_sdk_and_retains_observed_context(
+    sdk_runtime, tmp_path, monkeypatch
+):
     directory, reference = sdk_runtime
     requests = []
 
@@ -54,7 +56,8 @@ async def test_http_turn_uses_the_installed_sdk_and_retains_observed_context(sdk
             200, headers={"content-type": "text/event-stream"}, text=chat_stream()
         )
 
-    app = create_app(AppSettings(data_dir=directory), model_transport=httpx2.MockTransport(respond))
+    isolate_sdk_storage(monkeypatch, directory)
+    app = create_app(AppSettings(data_dir=tmp_path), model_transport=httpx2.MockTransport(respond))
     unique = uuid4().hex
     async with app.router.lifespan_context(app):
         async with httpx.AsyncClient(

@@ -4,6 +4,19 @@
 
 本文件按重要改动记录实现范围、验证、限制和提交标题。提交短哈希在后续记录中补充；本条记录与对应改动同次提交，可用标题在仓库 Git 历史中定位。
 
+## 2026-09-13 · I07m3c 常用原生 Provider 与能力变更历史
+
+- 按用户要求接入常用 Provider：Gemini Developer API、Ollama、Groq、OpenRouter、Qwen/QwQ、Moonshot，保留并回归已有 OpenAI/Anthropic/DeepSeek。新增七个 worker 适配，目录现为 19 available / 64 pending、21 个协议组合；不把 Azure/Bedrock 等其他特殊云认证或全部 83 项视为完成。
+- 通过 docs-langchain/reference-langchain MCP 和实际 wheel 源码核对原生构造；分别使用 Google GenAI、Ollama、Groq、OpenRouter 及 OpenAI 派生类的公开客户端入口。核心 HTTP 继续承担目标授权和凭据，worker 仅使用占位身份；Google 禁止隐式 Vertex/ADC，Ollama 不自动下载模型。
+- Gemini/Ollama 分别新增 google_genai/ollama_chat，模型发现使用官方只读 SDK；Groq 自带 openai/v1 前缀，发现与执行均采用该原生路径。reasoning_effort、总窗口/输出额度、工具及结构化 Schema 按 SDK 映射，保持实际模型/用户图片声明优先。
+- 本机实际下载并校验完整依赖锁，安装/复用八个独立环境；新增锁含 35–47 个 wheel，核心依赖未升级。CLI 支持所有已实现 SDK 的 validate/install；构建 wheel 核对新增共享目录、worker、发现模块及八份锁的字节。
+- 原生测试发现并处理 Groq 路径前缀、Schema 非流式 AIMessage 与跨进程错误分类；先复现不接受完整 AIMessage 和未知原生 HTTP 错误，再补适配。校正测试中的 Groq usage/reasoning 原生字段、Gemini 原生字段及 JobAccepted 标识；API 用独立业务目录避免前次测试遗留队列被下一次测试领取。
+- **177 个不同定向场景分批通过**：57 个新增原生 SDK 行为，45 个配置/目录/API/环境场景，75 个既有原生模型、SDK、发现、连接测试、embedding、思考和接口契约回归。失败后只复跑失败项；没有运行全量套件。测试使用实际 SDK 进程及模拟 HTTP，不宣称真实云账号、Ollama 推理引擎或跨平台运行验收通过。
+- Ruff、487 源文件的 Windows/Linux/macOS mypy、两份 OpenAPI 和 302 个 Schema、151 个操作集/83 项目录/锁/文件大小检查通过。协议扩展对严格客户端有破坏性影响，已在[独立兼容性文档](../api/breaking-changes.md)记录；接口数量仍 151/113/302，无数据库迁移。
+- 更新[当前能力文档](current-capabilities.md)正文并在末尾追加本批前后变化、API 影响、验证、剩余范围和提交标题；在总索引及任务清单明确今后每次能力/API 改动均须追加，不覆盖历史。
+- I07m3c 完成；I07m2b/I07m3b/I07m4、I16i/I26g4d/I26g4e 及 I25–I27 仍保留。发布剩余暂估 **16%–28%、8–16 开发人日**（环境齐备，外部等待另计）。
+- 提交标题：feat(core): adapt common native providers and record capability changes。
+
 ## 2026-09-13 · I00a 当前服务能力完整盘点
 
 - 按用户要求输出[当前能力、API 与内置 Provider 清单](current-capabilities.md)，以 f9f7105 / rc.51 代码为基线，覆盖服务配置、会话/执行、主/子 Agent、上下文/图片/记忆、文件/Git/进程/容器/网络、审批/副作用、MCP/OAuth、Skill/Plugin、工作流/调试、导出/迁移及运维分发。

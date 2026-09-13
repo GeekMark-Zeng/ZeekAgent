@@ -1,0 +1,179 @@
+"""Construct audited native SDK clients inside their own dependency environment."""
+
+import importlib
+import sys
+from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import Any
+
+# Workers run as isolated scripts; this module must not import the core package dependencies.
+if __package__:
+    from zeekagent.sdk_catalog import SDK_ADAPTERS
+else:
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+    SDK_ADAPTERS = importlib.import_module("sdk_catalog").SDK_ADAPTERS
+
+
+def native_class(integration_id: str) -> Any:
+    module, name = SDK_ADAPTERS[integration_id][1].rsplit(".", 1)
+    return getattr(importlib.import_module(module), name)
+
+
+def http_module_for(integration_id: str) -> Any:
+    model = native_class(integration_id)
+    field = model.model_fields.get("http_async_client")
+    return importlib.import_module(
+        "httpx2" if field is not None and "httpx2" in str(field.annotation) else "httpx"
+    )
+
+
+@asynccontextmanager
+async def native_model(
+    integration_id: str, parameters: dict[str, Any], broker: Any, reject: Any
+) -> Any:
+    http = http_module_for(integration_id)
+    parameters = dict(parameters)
+    window = parameters.pop("context_window_tokens")
+    timeout = parameters.pop("timeout")
+    common = {"cache": False, "output_version": "v1"}
+    model_class = native_class(integration_id)
+    async with http.AsyncClient(transport=broker, trust_env=False) as async_http:
+        with http.Client(transport=reject, trust_env=False) as sync_http:
+            if integration_id == "chatgooglegenerativeai":
+                # Google's public client_args apply to both clients and force HTTPX over aiohttp.
+                class DualTransport(http.BaseTransport, http.AsyncBaseTransport):  # type: ignore[misc,name-defined]
+                    def handle_request(self, request: Any) -> Any:
+                        return reject.handle_request(request)
+
+                    async def handle_async_request(self, request: Any) -> Any:
+                        return await broker.handle_async_request(request)
+
+                parameters["max_output_tokens"] = parameters.pop("max_tokens")
+                model = model_class(
+                    **parameters,
+                    **common,
+                    api_key="zeek-managed-credential",
+                    vertexai=False,
+                    api_version="v1beta",
+                    client_args={"transport": DualTransport(), "trust_env": False},
+                    max_retries=1,
+                    timeout=timeout,
+                )
+                try:
+                    yield model
+                finally:
+                    await model.aclose()
+                return
+            if integration_id == "chatollama":
+                parameters["num_predict"] = parameters.pop("max_tokens")
+                if "reasoning_effort" in parameters:
+                    parameters["reasoning"] = parameters.pop("reasoning_effort")
+                model = model_class(
+                    **parameters,
+                    **common,
+                    num_ctx=window,
+                    validate_model_on_init=False,
+                    client_kwargs={"trust_env": False, "timeout": timeout},
+                    async_client_kwargs={"transport": broker},
+                    sync_client_kwargs={"transport": reject},
+                )
+                # The transport is shared; the SDK's clients live only in this owned worker.
+            elif integration_id == "chatopenrouter":
+                sdk = importlib.import_module("openrouter")
+                if "reasoning_effort" in parameters:
+                    parameters["reasoning"] = {"effort": parameters.pop("reasoning_effort")}
+                client = sdk.OpenRouter(
+                    api_key="zeek-managed-credential",
+                    server_url=parameters["base_url"],
+                    client=sync_http,
+                    async_client=async_http,
+                    retry_config=None,
+                    timeout_ms=int(timeout * 1000),
+                )
+                model = model_class(
+                    **parameters,
+                    **common,
+                    api_key="zeek-managed-credential",
+                    client=client,
+                    max_retries=0,
+                    timeout=int(timeout * 1000),
+                )
+            else:
+                extra = {"use_responses_api": False} if integration_id != "chatgroq" else {}
+                model = model_class(
+                    **parameters,
+                    **common,
+                    **extra,
+                    api_key="zeek-managed-credential",
+                    http_client=sync_http,
+                    http_async_client=async_http,
+                    max_retries=0,
+                    timeout=timeout,
+                )
+            yield model
+
+
+def invocation_options(integration_id: str, options: dict[str, Any]) -> dict[str, Any]:
+    """Translate the core's native structured-output binding to each SDK's public arguments."""
+    options = dict(options)
+    if integration_id in {"chatollama", "chatgooglegenerativeai", "chatgroq"}:
+        options.pop("strict", None)
+    response = options.pop("response_format", None)
+    if response is None:
+        return options
+    if integration_id == "chatollama":
+        options["format"] = response["json_schema"]["schema"]
+    elif integration_id == "chatgooglegenerativeai":
+        options["response_mime_type"] = "application/json"
+        options["response_schema"] = response["json_schema"]["schema"]
+    else:
+        options["response_format"] = response
+    return options
+
+
+async def discover_models(
+    integration_id: str, parameters: dict[str, Any], broker: Any, reject: Any
+) -> Any:
+    """List native model metadata without constructing a chat model or generating tokens."""
+    http = http_module_for(integration_id)
+    if integration_id == "chatgooglegenerativeai":
+        genai = importlib.import_module("google.genai")
+        async with http.AsyncClient(transport=broker, trust_env=False) as async_http:
+            with http.Client(transport=reject, trust_env=False) as sync_http:
+                client = genai.Client(
+                    api_key="zeek-managed-credential",
+                    vertexai=False,
+                    http_options={
+                        "base_url": parameters["base_url"],
+                        "api_version": "v1beta",
+                        "httpx_client": sync_http,
+                        "httpx_async_client": async_http,
+                        "retry_options": {"attempts": 1},
+                        "timeout": int(parameters["timeout"] * 1000),
+                    },
+                )
+                try:
+                    pager = await client.aio.models.list(config={"page_size": 100})
+                    async for model in pager:
+                        yield {
+                            "name": model.name,
+                            "display_name": model.display_name,
+                            "max_input_tokens": model.input_token_limit,
+                            "max_output_tokens": model.output_token_limit,
+                        }
+                finally:
+                    await client.aio.aclose()
+                    client.close()
+    elif integration_id == "chatollama":
+        ollama = importlib.import_module("ollama")
+        client = ollama.AsyncClient(
+            host=parameters["base_url"],
+            transport=broker,
+            trust_env=False,
+            timeout=parameters["timeout"],
+        )
+        response = await client.list()
+        for model in response.models:
+            yield {"name": model.model}
+    else:
+        raise ValueError("Native discovery is not registered for this integration.")

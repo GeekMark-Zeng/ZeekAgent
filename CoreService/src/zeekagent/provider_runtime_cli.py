@@ -12,13 +12,15 @@ from pathlib import Path
 from zeekagent.config import AppSettings
 from zeekagent.domain.errors import ServiceError
 from zeekagent.integrations.sdk_environments import SDKEnvironments, SDKRuntimePlan
+from zeekagent.sdk_catalog import SDK_ADAPTERS
 
 
 def main(arguments: list[str]) -> None:
     parser = argparse.ArgumentParser(prog="zeekagent provider-runtime")
     parser.add_argument("action", choices=["validate", "install"])
     parser.add_argument(
-        "plan", help="Reviewed JSON lock path, or chatdeepseek for the bundled platform lock."
+        "plan",
+        help="Reviewed JSON lock path, or a builtin SDK integration ID for its platform lock.",
     )
     parser.add_argument("--data-dir", type=Path)
     parser.add_argument("--timeout-seconds", type=int, help="Dependency installation timeout.")
@@ -30,9 +32,9 @@ def main(arguments: list[str]) -> None:
     try:
         source = (
             files("zeekagent").joinpath(
-                f"data/sdk-runtime-locks/chatdeepseek-{sys.platform}-{platform.machine().lower()}.json"
+                f"data/sdk-runtime-locks/{options.plan}-{sys.platform}-{platform.machine().lower()}.json"
             )
-            if options.plan == "chatdeepseek"
+            if options.plan in SDK_ADAPTERS
             else Path(options.plan)
         )
         with source.open("rb") as stream:

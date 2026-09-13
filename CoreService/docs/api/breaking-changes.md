@@ -22,3 +22,21 @@
 结论：没有针对既有有效请求的破坏性变更，没有数据迁移或历史配置回写。新 SDK 资源需要新版客户端类型；其导出配置同样包含新字段，旧版本接收方须升级后使用。SDK 环境本身不随工作区资料导出，在目标机器须安装匹配锁或显式更新引用。
 
 验证：97 项定向测试覆盖旧 Provider/冻结配置、插件安装、原生协议、新 SDK 运行和 API 盘点；旧配置的空字段省略及激活指纹保持原样。OpenAPI 保持 151 操作/113 路径/302 模型，仅 ProviderDefinition 新增可选字段。实际安装和平台边界见[SDK 运行说明](../implementation/sdk-runtimes.md)。后续破坏性变更继续逐项追加，不只修改机器规范。
+
+## rc.51 → rc.52：常用 SDK 与新增原生协议
+
+**严格枚举客户端有破坏性兼容影响。** ProviderProtocol 增加 `google_genai`、`ollama_chat`，不仅新 Provider 资源会返回新值，完整内置目录也会出现这些值；尚未使用新模型的客户端也须更新目录解析类型。旧三个协议、路径、参数必填性、幂等和 SSE 规则保留。
+
+| 影响位置 | 旧行为 | 新行为 | 迁移要求 |
+|---|---|---|---|
+| ProviderDefinition.protocol | 三个枚举值 | 增加 Google/Ollama 两种原生协议 | 按 rc.52 更新生成客户端及枚举分支；不能把未知值当 openai_chat |
+| ProviderIntegration.supported_protocols/default_base_urls | 只包含旧协议 | Gemini/Ollama 条目包含新枚举及对应地址键 | 更新目录响应校验；本批目录为 19 available / 64 pending，数量不是稳定 API 契约 |
+| sdk_runtime_ref | ChatDeepSeek 使用 | 七个新增 SDK 类型同样必须提供已安装环境引用 | 安装精确平台锁后配置真实引用；不向旧非 SDK Provider 自动加字段 |
+| 模型发现 | 原有三协议列表 | Google 原生分页、Ollama tags、Groq SDK 原生前缀 | 继续调用既有 models/discover Job 接口；未知模型能力保持 null，不自动生成 Profile |
+| 结构化输出/流 | DeepSeek worker 路线 | Groq JSON Schema 模式按 SDK 使用非流式调用，完成后一个输出块 | 客户端不得要求所有模型调用必然有逐 token 增量；完成消息/用量仍按原契约读取 |
+
+新增配置须同时填写对应 integration_id、protocol、sdk_runtime_ref、明确 base_url 和模型声明。`google_genai` 仅接入 Gemini Developer API v1beta；`ollama_chat` 连接已有 Ollama 服务。它们不是未指定 SDK 的通用自定义协议入口。原自定义 OpenAI 兼容 Gemini/Ollama 配置继续原样执行，不自动改 URL、鉴权、协议或能力。
+
+没有业务数据库迁移或旧配置批量回写。启用新类型后不能直接降级至 rc.51 并期待其解析新配置/冻结运行：应先结束相关活动任务，恢复旧版本可读的配置、默认引用及依赖工作流；旧版本无法承诺恢复由新协议创建的执行。Sdk 环境锁是独立、不可变的，降级不应原地覆盖它们。
+
+操作数量仍为 151/113，设计 Schema 数仍为 302。测试和真实环境范围见[本次能力变更记录](../implementation/current-capabilities.md#10-能力与-api-变更记录持续追加)及[实施记录](../implementation/progress.md)。

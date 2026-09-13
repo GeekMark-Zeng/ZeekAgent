@@ -4,12 +4,12 @@
 
 ## 当前交付范围
 
-I07m3a 接入首个独立环境适配器 ChatDeepSeek。原生 SDK、流式消息和工具绑定在独立 Python 环境中运行；现有三协议仍使用原客户端。本阶段目录共 83 项，其中 11 项使用原受控客户端，ChatDeepSeek 使用 worker，其余 71 项仍为 pending。
+I07m3a 接入 ChatDeepSeek，I07m3c 增加 Gemini Developer API、Ollama、Groq、OpenRouter、Qwen/QwQ 和 Moonshot。原生 SDK、流式消息和工具绑定在独立 Python 环境中运行；原有三协议客户端继续可用。当前目录共 83 项，其中 11 项使用原受控客户端，8 项使用 worker，其余 64 项为 pending。
 
 ```mermaid
 flowchart LR
     A[LangGraph / create_agent] --> B[核心服务 SDKChatModel]
-    B <-->|有界消息与公开结果| C[独立环境 ChatDeepSeek]
+    B <-->|有界消息与公开结果| C[独立环境原生模型 SDK]
     C -->|请求 HTTP| D[核心服务受控 HTTP]
     D -->|实时授权与凭据| E[用户配置的 Provider]
     E --> D
@@ -20,14 +20,14 @@ flowchart LR
 
 ## 安装
 
-本阶段随 wheel 提供 Windows x64 / Python 3.12 的 DeepSeek 完整哈希锁。核心 wheel 只包含小型锁文件和桥接代码；执行安装命令时才下载 SDK 及依赖。
+本阶段随 wheel 提供八种接入的 Windows x64 / Python 3.12 完整哈希锁。核心 wheel 只包含小型锁文件和桥接代码；执行安装命令时才下载 SDK 及依赖。下面命令中的 chatdeepseek 可换为下表任一 integration_id。
 
 ```powershell
 zeekagent provider-runtime validate chatdeepseek
 zeekagent provider-runtime install chatdeepseek --data-dir C:\path\to\service-data
 ```
 
-validate 校验计划结构并输出 sdk_runtime_ref，不安装、不表示环境已就绪。install 使用相同服务数据目录，输出可写入 ProviderDefinition 的引用。Windows 内置锁固定 langchain-deepseek 1.1.0，完整依赖含 langchain-core 1.6.3、langchain-openai 1.6.2 和 openai 3.13.0；这些版本与核心进程的依赖隔离。
+validate 校验计划结构并输出 sdk_runtime_ref，不安装、不表示环境已就绪。install 使用相同服务数据目录，输出可写入 ProviderDefinition 的引用。DeepSeek 的 Windows 内置锁固定 langchain-deepseek 1.1.0，完整依赖含 langchain-core 1.6.3、langchain-openai 1.6.2 和 openai 3.13.0；这些版本与核心进程的依赖隔离。
 
 需要安装代理时，显式选择环境变量，不把代理值写入计划或参数列表：
 
@@ -37,7 +37,22 @@ zeekagent provider-runtime install chatdeepseek --data-dir C:\path\to\service-da
 
 --proxy-env 仅影响安装进程，不改变模型连接策略。--verbose 将安装输出写到 stderr，stdout 仍输出 JSON。默认安装期限 600 秒，可覆盖；导入验证另有 30 秒上限。
 
-也可将第一个位置参数换成审核过的 JSON 锁文件路径。计划包含 schema_version、integration_id、system、machine、requirements；requirements 使用现有完整 wheel 哈希结构，每个包必须给出名称、精确版本和 SHA-256。安装只允许 wheel，缺失依赖哈希或不匹配时失败，不转源码构建。当前只接受 ChatDeepSeek 计划；其他平台须提供对应平台锁，本阶段没有提供或验证 macOS/Linux 的 SDK 锁。
+也可将第一个位置参数换成审核过的 JSON 锁文件路径。计划包含 schema_version、integration_id、system、machine、requirements；requirements 使用现有完整 wheel 哈希结构，每个包必须给出名称、精确版本和 SHA-256。安装只允许 wheel，缺失依赖哈希或不匹配时失败，不转源码构建。只接受已实现的八种 SDK 接入，不允许任意导入类；其他平台须提供对应平台锁，本阶段没有提供或验证 macOS/Linux 的 SDK 锁。
+
+| integration_id | 固定原生集成包 | 锁内 wheel 数 | protocol | base_url 示例 |
+|---|---|---|---|---|
+| chatdeepseek | langchain-deepseek 1.1.0 | 39 | openai_chat | https://api.deepseek.com |
+| chatgroq | langchain-groq 1.1.3 | 35 | openai_chat | https://api.groq.com |
+| chatopenrouter | langchain-openrouter 0.2.8 | 36 | openai_chat | https://openrouter.ai/api/v1 |
+| chatqwen | langchain-qwq 0.3.5 / ChatQwen | 47 | openai_chat | https://dashscope-intl.aliyuncs.com/compatible-mode/v1 |
+| chatqwq | langchain-qwq 0.3.5 / ChatQwQ | 47 | openai_chat | https://dashscope-intl.aliyuncs.com/compatible-mode/v1 |
+| chatmoonshot | langchain-moonshot 0.1.0 | 39 | openai_chat | https://api.moonshot.ai/v1 |
+| chatgooglegenerativeai | langchain-google-genai 4.4.0 | 42 | google_genai | https://generativelanguage.googleapis.com |
+| chatollama | langchain-ollama 1.1.0 | 35 | ollama_chat | http://127.0.0.1:11434 |
+
+示例地址不自动填写。Groq 的 SDK 自带 `/openai/v1`，base_url 应为服务根；Google 固定 Developer API `v1beta`，不自动选择 Vertex AI 或读取 ADC。Ollama 需要用户事先准备服务及模型，安装器不下载权重。Qwen/QwQ 使用同包的两个原生类，仍各自绑定明确环境身份。
+
+OpenRouter 锁使用 openrouter 0.11.46，Google 使用 google-genai 2.23.0，Ollama 使用 ollama 0.6.2；根包约束与完整哈希锁共同确定传递依赖，不直接安装某个 SDK 的任意最新版本。核心 requirements.lock.txt/uv.lock 不因此变更。
 
 环境位于服务数据目录的 provider-runtimes/sdk_<digest>/environment。引用绑定整份计划，manifest 在安装及导入验证成功后原子发布。重复安装同一已完成计划复用环境；中断的半成品不可执行，重试只清理该引用对应的服务自有半成品。已完成环境不被升级命令原地覆盖；更换锁意味着新引用。
 
@@ -72,11 +87,11 @@ zeekagent provider-runtime install chatdeepseek --data-dir C:\path\to\service-da
 
 ## 运行与恢复边界
 
-- 启动 worker 前先复核 Provider 授权；每个实际 HTTP 请求仍再次复核目标、状态和凭据。worker 不接收服务解析的 API key，HTTP 由原有核心客户端发送。本阶段 SDK HTTP 限于已配置根地址下的聊天完成 POST。
+- 启动 worker 前先复核 Provider 授权；每个实际 HTTP 请求仍再次复核目标、状态和凭据。worker 不接收服务解析的 API key，HTTP 由原有核心客户端发送。只允许所选适配器的精确聊天 POST；Google/Ollama 原生发现另限于 models/tags GET。Google 使用 X-Goog-Api-Key，其余按所选协议处理；剥离 worker 的占位鉴权头。
 - 内部通信使用临时本机连接与随机认证值；它不属于客户端配对 API。worker 的环境不继承 Provider 密钥或安装代理，用户配置目录指向临时目录，关闭自动 tracing。同步 HTTP 被拒绝。
 - 复用 NativeExecutor 的进程树所有权。模型取消、生成器关闭和模型作用域关闭会收束 HTTP 与 worker；当前每次模型调用启动一个进程，启动时间计入调用超时，尚未实现常驻进程池或本地大模型复用。
 - 消息使用 JSON，保留正文、图片、公开 reasoning、工具调用 ID/参数增量、响应元数据和用量，不使用 pickle 或 default=str。ToolMessage.artifact 留在核心服务，只有原生模型可见内容传入 worker；不会因内部产物不可 JSON 序列化而阻止调用。
-- SDK 异常按原生继承关系映射到核心版本的限流、连接、超时、权限及上下文溢出类型。核心权限拒绝保留原始 ServiceError，不被包装成可重试网络失败。未知 SDK/通信失败明确报错，不假造成功或自动重发未知调用。
+- SDK 异常优先按原生继承关系映射；未采用新版 LangChain 错误类型的 SDK 仅转发公开 HTTP 状态码，用于限流、认证、权限、无效请求、未找到及服务端错误分类。错误正文不出 worker，核心权限拒绝保留原始 ServiceError。内部重试关闭；Google 用 max_retries=1 表示一次尝试，避免其 0 值恢复默认重试。
 - 单个内部 JSON 帧上限 32 MiB，worker 的 stdout/stderr 累计上限 256 KiB；响应块分段转发，避免等整份响应结束才显示文本。HTTP 和 SDK 私有日志不当作模型回答发布。
 
 ## 验证与限制
@@ -85,4 +100,10 @@ zeekagent provider-runtime install chatdeepseek --data-dir C:\path\to\service-da
 
 实际 worker 通过模拟 HTTP Provider 验证文本/图片、公开 reasoning、用量、工具循环、结构化输出、限流/上下文溢出/超时、权限拒绝、提前流式输出和取消；完整 FastAPI 对话与 Context 读回也已验证。核心 SDK 与 worker SDK 使用不同版本，检查点和业务存储始终由核心进程持有。
 
-这些结果不等于真实 DeepSeek 账户联调，不证明 LangChain 0.3 环境已经兼容，也不表示其他 71 项 SDK 或 macOS/Linux 已验收。自动依赖解析、更多平台锁、其他特殊工厂及完整发布验收继续由 I07m2b–m4 承接。
+I07m3c 已实际安装七个新增环境，并对全部新增接入验证图片/强度/输出上限、工具循环、结构化结果、撤销、取消和原生限流；Gemini/Ollama 的发现使用官方 SDK，Groq 的模型列表复用现有受控 OpenAI 列表客户端并采用正确原生前缀。完整 HTTP 路径验证新协议的运行、用量、Context、后台发现和缓存读回。
+
+结构化输出继续使用原生参数：OpenRouter 的 reasoning.effort、Google 的 thinking 配置与 responseJsonSchema、Ollama 的 think/format/num_ctx/num_predict。Groq 原生 JSON Schema 模式不流式返回，桥接在收到完整 AIMessage 后转换为单个结果块，保留用量和内容，不伪造逐 token 输出。
+
+这些结果不等于真实云账号或本机 Ollama 推理服务联调，不证明 LangChain 0.3 或其他 64 项接入已经兼容，也不表示 macOS/Linux 已验收。自动依赖解析、更多平台锁、其他特殊工厂及完整发布验收继续由 I07m2b–m4 承接。精确验证数量和提交见[能力文档末尾记录](current-capabilities.md#10-能力与-api-变更记录持续追加)。
+
+框架依据通过 LangChain MCP 查询：[ChatGroq](https://reference.langchain.com/python/langchain-groq/langchain_groq/chat_models/ChatGroq)、[ChatGoogleGenerativeAI](https://reference.langchain.com/python/langchain-google-genai/langchain_google_genai/chat_models/ChatGoogleGenerativeAI)、[ChatOllama](https://reference.langchain.com/python/langchain-ollama/langchain_ollama/chat_models/ChatOllama)。同时检查锁内实际 wheel 源码并执行原生客户端，不根据类名猜测 HTTP 路径或 JSON 参数。
