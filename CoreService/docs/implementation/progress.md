@@ -4,6 +4,16 @@
 
 本文件按重要改动记录实现范围、验证、限制和提交标题。提交短哈希在后续记录中补充；本条记录与对应改动同次提交，可用标题在仓库 Git 历史中定位。
 
+## 2026-09-13 · I00a 当前服务能力完整盘点
+
+- 按用户要求输出[当前能力、API 与内置 Provider 清单](current-capabilities.md)，以 f9f7105 / rc.51 代码为基线，覆盖服务配置、会话/执行、主/子 Agent、上下文/图片/记忆、文件/Git/进程/容器/网络、审批/副作用、MCP/OAuth、Skill/Plugin、工作流/调试、导出/迁移及运维分发。
+- 完整列出 151 个 HTTP 操作、113 条路径，并链接请求/响应参考；列出随包 83 项 Provider 原名、ID、包及状态，明确 12 项已接通、71 项待适配和 14 个协议组合。七个内置 Agent、24 个固定工具、12 个命令、五类工作流节点和 CLI 单独列出；依赖就绪与真实账号验收不混作实现完成。
+- 发现原 R06-03 台账用记忆 API 测试代表 Agent 即时写入，实际运行工具没有此入口。修正证据范围，新增 I16i，将 I16 父项恢复为未完成；保留已完成的记忆子项。
+- 发现 Agent.effective_tools 的静态登记集合遗漏已接入的三个 Git 写工具和 run_workflow，新增 I26g4e，能力文档说明目录读回限制。本次仅盘点，没有改动应用代码或借文档变更修复运行行为。
+- 更新总索引和任务清单，修正旧的 API 数量/Schema 数量/版本。核对操作集与运行时/设计一致、Provider 清单与随包资源一致、Agent/工具/命令名称；五份变更文档的 892 个本地链接/锚点通过，修正一处历史失效决策锚点。仅文档变更，不运行应用测试或全量套件，不访问真实 Provider。
+- 无 API 字段、路径或行为变化，不新增破坏性变更。最近发布剩余估算仍为 18%–30%、9–17 开发人日（环境齐备）；新暴露缺口在后续实施时评估，不因文档完成而下调。
+- 提交标题：docs(core): inventory current capabilities APIs and builtin providers。
+
 ## 2026-09-13 · I07m3a 独立 SDK 环境与 ChatDeepSeek
 
 - 继续剩余 SDK 工作，并按用户新增要求建立[API 兼容性/破坏性变更记录](../api/breaking-changes.md)。本批保持既有有效请求、protocol 枚举、旧配置序列化和激活指纹；新增 SDK 资源的严格客户端类型升级要求单独记录，不用“新增字段”掩盖客户端影响。
@@ -834,7 +844,7 @@
 - 接入 graph/JSON 与 YAML 草案互转，保留 display、用户 schema、声明字段和依赖。结果明确 requires_confirmation，不创建 Run/Job/WorkflowVersion，也不生成占位 compiled digest；conversation 推断返回明确依赖未就绪。
 - YAML 拒绝重复键、别名、构造标签、日期对象与非有限数。工作线程解析前扫描深度与结构预算，两个限制可用环境变量配置；转换响应同时受字节上限保护。未使用来源字段给出可见诊断。
 - 先复现并修复布尔 false 被 Literal[0] 当循环初值 0 接受的问题。JSON Schema 检查仅为元语法，图语义/资源/权限尚未完整校验，不能称为可执行版本。
-- 根据 docs-langchain/reference-langchain 与已安装库核验，已提出 Q48–Q53：条件语言、join、初始 State、循环 reducer、state_writes 和 Schema 子集，均待用户答复；Q44–Q47 也仍待答复，统一记录在[决策文档](../architecture/architecture-decisions.md#待确认的实施语义q44q53)。
+- 根据 docs-langchain/reference-langchain 与已安装库核验，已提出 Q48–Q53：条件语言、join、初始 State、循环 reducer、state_writes 和 Schema 子集，均待用户答复；Q44–Q47 也仍待答复，统一记录在[决策文档](../architecture/architecture-decisions.md#已确认的实施语义d44d53)。
 - 验证：新增 22 项转换、五类节点、危险 YAML、幂等、结构限额、错误诊断和解析期间健康响应场景。因共享 AppSettings/lifespan 与新增复杂公开结构，本批完整回归一次，383 项通过，4 项已知依赖警告；ruff/格式/mypy、两种规范一致性/275 schema、运行时 OpenAPI 校验通过。运行时为 52 个操作、40 条路径。
 - 清单勾选 I22a，增加[草案转换说明](workflow-conversion.md)，I22–I24 完整验证/编译/执行仍未完成。
 - 提交标题：`feat(core): parse and convert declarative workflow drafts`。

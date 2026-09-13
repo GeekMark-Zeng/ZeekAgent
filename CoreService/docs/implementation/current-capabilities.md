@@ -1,0 +1,805 @@
+# CoreService 当前能力、API 与内置 Provider 清单
+
+[返回文档索引](../README.md) · [任务清单](task-list.md) · [实施记录](progress.md) · [API 详细参考](../api/api-reference.md)
+
+核对日期：**2026-09-13**。代码基线：`f9f7105`，包版本 `0.1.0.dev0`，设计 API 版本 `1.0.0-rc.51`，内置接入目录修订 `2026-09-13.2`。本页描述该基线已经存在的服务能力；旧实施文档中的分阶段数字和“尚未接入”文字需结合其后续记录阅读。
+
+## 1. 范围与阅读方式
+
+CoreService 是 **Python 3.12 + FastAPI + LangGraph/LangChain 的本机单用户 Agent 后台服务**，同时提供对话执行和声明式工作流执行。不包含 TUI、桌面、Web 或 IDE 客户端；客户端可通过 HTTP 操作资源，通过 SSE 接收进度。
+
+| 盘点项目 | 当前结果 | 含义 |
+|---|---|---|
+| 公共业务 API | **151 个操作，113 条路径** | 按 HTTP 方法与完整路径计数；已与运行时 OpenAPI 逐项比对 |
+| 设计数据模型 | **302 个 Schema** | 设计规范中的模型数，不等于业务功能数；运行时生成模型的拆分方式可能不同 |
+| 内置主 Agent | **2 个** | Build、Plan；另支持自定义主 Agent |
+| 内置子 Agent | **5 个** | code-reviewer、architect、tester、researcher、devops |
+| 已实现的固定名称 Agent 工具 | **24 个** | 实际暴露受 Agent、模型能力、工作区、权限及运行版本约束；MCP 动态工具另计 |
+| 内置命令 / 补全类别 | **12 个 / 5 类** | 服务提供执行与候选数据，客户端负责交互呈现 |
+| V1 工作流节点类型 | **5 类** | agent、branch、approval、mcp_tool、subgraph |
+| 内置 Provider 接入条目 | **83 项** | 包含 SDK、协议接入和历史别名，不能理解为 83 家独立厂商 |
+| 已接通 / 尚待适配的条目 | **12 / 71** | `available` 表示已有执行适配；不保证本机依赖、账号、模型和端点均已就绪 |
+
+阅读入口：[功能清单](#features) → [内置 Agent、工具与命令](#agents-tools) → [模型配置](#models) → [全部 Provider](#providers) → [全部 API](#apis) → [运维与默认值](#operations) → [未完成及后续范围](#boundaries)。
+
+接口已接入、原生框架/模拟端点测试通过、真实外部账号验收通过是不同状态。**当前仍是开发版本，尚未完成核心服务正式发布验收。** 本页不把接口数量或目录数量换算为完成率。
+
+<a id="features"></a>
+
+## 2. 已有功能清单
+
+### 2.1 本机服务、配置与数据
+
+| 能力 | 当前行为 | 相关 API / 说明 |
+|---|---|---|
+| 统一后台服务 | 一个服务管理多个工作区，同一会话可由多个客户端连接；客户端断开后已接受任务继续执行 | [健康](../api/api-reference.md#gethealth)、[能力报告](../api/api-reference.md#getcapabilities) |
+| 本机访问 | 默认监听 `127.0.0.1:8765`；限制回环地址、Host 和浏览器 Origin；不使用客户端配对凭据或登录 | [服务配置](../api/api-reference.md#getservicesettings) |
+| 用户与项目配置 | 用户数据目录默认 `~/.zeek`；项目共享声明在 `.zeek/`；解析覆盖关系、来源摘要、版本和诊断 | [读写服务设置](../api/api-reference.md#patchservicesettings)、[读写工作区配置](../api/api-reference.md#patchworkspaceconfiguration) |
+| 配置更新与冻结 | PATCH 按契约更新；新 Run 冻结模型、Agent、权限及资源版本；权限收紧在后续派发边界复核；进程资源类设置明确提示重启 | [配置实现](settings.md) |
+| 持久化与并发控制 | 用户目录统一 SQLite；业务表、原生 Saver 和 Store 分工；WAL、迁移、持久写入日志、文件摘要冲突检查及重启恢复 | [存储契约](../architecture/storage-workflow-contract.md) |
+| 客户端一致性 | 请求幂等、ETag/条件更新、固定分页视图、明确错误状态与诊断；同幂等键不同请求拒绝 | [API 通用规则](../api/api-reference.md) |
+
+### 2.2 工作区、会话与历史
+
+| 能力 | 当前行为 | 相关 API / 说明 |
+|---|---|---|
+| 工作区管理 | 注册本地项目目录、列表、查询和元数据更新；多个会话共享项目配置 | [工作区管理](../api/api-reference.md#listworkspaces) |
+| 会话管理 | 创建、列表、查询、标题/归档状态及默认模型/模式更新；支持有工作区和无工作区会话 | [会话管理](../api/api-reference.md#createsession) |
+| 会话树 | 保存父子分叉关系，返回可供客户端展示的树 | [会话树](../api/api-reference.md#getsessiontree) |
+| 完整历史 | 保存消息版本、角色、主/子调用关联、工具记录及用量；按会话分页、按 ID 读取、中英文搜索 | [历史消息](../api/api-reference.md#listmessages)、[搜索](../api/api-reference.md#searchmessages) |
+| 消息分叉 | 先预览，冻结已保存消息边界、历史和文件恢复选项，再创建独立会话/副本；检查内容完整性和继承授权 | [分叉预览](../api/api-reference.md#previewfork)、[创建分叉](../api/api-reference.md#createfork) |
+| 分叉边界 | 文件恢复发生在新副本；不覆盖原目录，不克隆正在执行的工具、审批或子图现场；缺失历史文件证据时明确报告 | [分叉语义](forks.md) |
+| 资料迁移 | 工作区配置、会话、记忆、Agent、Skill、工作流六类资料可选导出/导入；冻结 ZIP、摘要校验、冲突处理和分步恢复 | [导出](../api/api-reference.md#exportworkspace)、[导入](../api/api-reference.md#importworkspace)、[迁移内容](workspace-transfer.md) |
+
+无工作区会话也可在满足权限时通过受控工具读写外部普通文件；不能沿用早期“无工作区一律不能操作文件”的描述。会话目前通过归档管理，API 清单中没有永久删除会话或删除工作区的操作。
+
+### 2.3 任务调度、对话与子 Agent
+
+| 能力 | 当前行为 | 相关 API / 说明 |
+|---|---|---|
+| 发起和排队 | 提交用户 Turn，服务持有 Run 队列；同会话一个主执行槽，跨会话并行，排队请求按接受顺序处理 | [提交轮次](../api/api-reference.md#createturn)、[查询执行](../api/api-reference.md#getrun) |
+| 运行中引导 | 在下一模型/工具安全边界接收已持久化引导；取消、排队和回答分别表达；不会把新输入插入已发送的模型请求 | [运行输入](../api/api-reference.md#submitruninput)、[取消](../api/api-reference.md#cancelrun) |
+| 提问与回答 | `ask_user` 产生持久问题，选项为建议且允许自由文本；回答校验后沿原执行线恢复；问题和输入可独立分页读回 | [问题列表](../api/api-reference.md#listrunquestions)、[输入列表](../api/api-reference.md#listruninputs) |
+| 原生 Agent 循环 | 外层 StateGraph 与内层 create_agent；模型、工具、中断、检查点、结构化输出和资源生命周期接入原生框架 | [对话执行](conversation-pipeline.md) |
+| 意图与规划 | 可独立配置意图模型，输出意图、复杂度、预估文件、规划/验证需求及建议子 Agent；简单任务可跳过并记录原因 | [意图与规划](conversation-pipeline.md) |
+| Plan / Build | Plan 只规划，仅允许 `write_file` 写 `.plan/`，须显式切换 Build 才能实现；Build 可先规划再完成已授权目标 | [Agent 定义](agents.md) |
+| 子 Agent | 一层委派、独立任务输入和上下文、单独模型/用量/工具记录；支持多个 `@agent` 强制提及，名称错误明确提示；父级权限不放宽 | [子 Agent](subagents.md)、[调用列表](../api/api-reference.md#listinvocations) |
+| 验证与修复 | 按实际变更、项目检查配置和用户要求选择测试、审查与 lint；保留跳过理由；最多自动修复三次，修复范围受先前变更文件约束 | [验证与修复](verification.md) |
+| 执行结果 | 主回复、阶段状态/摘要、子 Agent 摘要、真实工具产物、变更提案和各次调用用量可读回 | [调用详情](../api/api-reference.md#getinvocation)、[运行快照](../api/api-reference.md#getrunsnapshot) |
+| 明确重试 | 终态 Turn 可显式创建新 Run，保留历史和来源关联；未知副作用须先核对；工作流重试沿固定版本重新开始 | [重试](../api/api-reference.md#retryturn)、[重试边界](run-retries.md) |
+
+### 2.4 流式输出、观测与恢复
+
+| 能力 | 当前行为 | 相关 API / 说明 |
+|---|---|---|
+| SSE 输出 | 正文、Provider 公开 reasoning、工具参数增量、工具输入/结果/错误、子调用、阶段、审批、用量、MCP 状态和工作流节点事件 | [事件订阅](../api/api-reference.md#streamevents)、[完整事件契约](../api/api-events.md) |
+| 断线续传 | 非空 `Last-Event-ID` 优先于 `after`；所选游标无效时错误，不静默回退 | [SSE 恢复](sse-recovery.md) |
+| 首次订阅 | 指定 `run_id` 回放该运行仍保留的全部事件；服务级/会话级未带游标从当前时刻开始 | [运行快照](../api/api-reference.md#getrunsnapshot) |
+| 事件过期恢复 | 一致快照与游标补齐业务状态、待答问题、输入、审批及调用记录；分页用于读取完整集合 | [快照及输入恢复](sse-recovery.md) |
+| 用量记录 | 保存实际模型/工具 Attempt、公开 token 用量及可获得的费用信息；估算与 Provider 数据分开，缺失值保持未知 | [尝试列表](../api/api-reference.md#listattempts)、[数据模型](../api/api-models.md#usage) |
+| 检查点续跑/重放 | 列出保留根检查点；同执行线继续与历史重放分开；历史重放先预检，再显式创建执行，检查当前配置和文件影响 | [检查点](../api/api-reference.md#listcheckpoints)、[预检](../api/api-reference.md#previewresume)、[恢复](../api/api-reference.md#resumerun) |
+| 崩溃/取消恢复 | 封存遗留 Attempt 和部分消息、识别原生等待、恢复已接受队列；未确认副作用阻止自动重派发 | [执行恢复](execution-recovery.md)、[操作核对](operations.md) |
+
+### 2.5 上下文、图片与附件
+
+| 能力 | 当前行为 | 相关 API / 说明 |
+|---|---|---|
+| 多模态输入 | V1 支持文本和图片；图片通过 Artifact 上传后按 ID 引用；支持 PNG/JPEG/GIF/WebP 的类型识别与模型格式声明检查 | [上传附件](../api/api-reference.md#uploadartifact)、[图片输入](artifacts.md) |
+| 实际模型投影 | 三协议及已接入 SDK 使用原生消息转换，保持原始历史/图片；具体模型 `vision` 与用户设置决定资格，目录静态标注不作硬限制 | [模型配置](#models) |
+| 模型切换 | 下一轮使用新模型；按新模型投影历史；不兼容历史内容有诊断，固定内容不能静默丢失；当前新图片不得悄悄省略 | [来源与兼容性](context-provenance.md) |
+| 附件与产物 | 不可变字节、SHA-256 校验、元数据、运行引用、下载及单区间 Range；文本文件和不透明导入/证据包可保存 | [元数据](../api/api-reference.md#getartifact)、[下载](../api/api-reference.md#getartifactcontent)、[产物列表](../api/api-reference.md#listrunartifacts) |
+| 环境与规则输入 | 按实际执行准备目录/运行环境信息、Agent 定义、用户/项目及子目录 AGENTS.md；只注入目标作用域的规则 | [Skill 与作用域指令](skills.md) |
+| 上下文读回 | 最近一次实际模型输入的来源、版本、摘要、记忆检索及 token 估算分项；主/子调用可分别查看；无捕获记录返回 404 | [会话 Context](../api/api-reference.md#getsessioncontext)、[调用 Context](../api/api-reference.md#getinvocationcontext) |
+| 自动摘要 | 原生摘要中间件、独立可选摘要模型、有界分段/合并、大历史处理、摘要产物与来源验证、兼容缓存复用 | [自动摘要](context-compression.md) |
+| 手动压缩 | 先生成精确预览，再按版本/摘要/有效期应用；应用不再调模型，不删除原历史；适用活动对话在后续调用边界采用 | [手动压缩](../api/api-reference.md#compresscontext) |
+| 固定和清空 | pin 保护消息及完整工具组；clear 清除有效上下文/激活状态而保留历史；原始来源和过去调用审计保留 | [固定](../api/api-reference.md#setcontextpins)、[清空](../api/api-reference.md#clearcontext) |
+| 长工具结果 | 模型看有界预览，完整输出存产物，按页继续读取；固定内容和工具调用/结果配对受保护 | [工具输出预览](context-compression.md) |
+
+上传成功不等于附件自动成为模型输入：图片需显式引用，文本文件可通过文件/产物工具读取。不提供音频、视频或 PDF 等格式的通用解析管线，也不把文件签名检查描述为完整图片解码或恶意内容检测。
+
+### 2.6 长期记忆
+
+| 能力 | 当前行为 | 相关 API / 说明 |
+|---|---|---|
+| 权威事实存储 | 原生 LangGraph Store 保存用户/项目 namespace 中的 JSON 事实、类别、置信度、来源、状态与版本 | [记忆管理](../api/api-reference.md#creatememory)、[存储边界](memories.md) |
+| 手动管理 | 创建、列表、读取、修改、删除；显式重新记住可解除对应抑制；手动能力独立于自动提取开关 | [记忆 API](../api/api-reference.md#listmemories) |
+| 关键词/语义搜索 | 无 embedding 时中文/英文关键词和过滤仍可用；显式选择 embedding 后支持语义检索；索引结果重读 Store 校验 | [搜索](../api/api-reference.md#searchmemories)、[语义检索](semantic-memory.md) |
+| 自动相关注入 | 每次实际模型调用前按本轮原始文本及已生效引导/回答检索；用户与当前项目共享 Top-K，正文去重，无文本不猜测 | [记忆注入](context-memory.md) |
+| 注入预算与降级 | 独立 `retrieval_enabled`；完整条目按排名装入预算，超大条目跳过并记录；自动检索故障有诊断并可无记忆继续，显式读取仍报错 | [配置](../api/api-reference.md#patchservicesettings) |
+| 永久保留与删除 | `never_forget` 禁止自动过期，不意味着每轮必注入；手动删除记录抑制，避免旧会话重新提取回来 | [记忆更新](../api/api-reference.md#patchmemory) |
+| 自动提取 | 默认关闭；启用后成功任务产生持久增量提取 Job，可独立选模型；来源冻结、分段、去重/替代、版本竞争、失败重试/通知和重启恢复 | [提取任务](../api/api-reference.md#listmemoryjobs)、[自动提取](memory-extraction.md) |
+| 索引维护 | 显式按作用域重建、进度、取消、同任务恢复、部分索引保护及陈旧语义投影清理 | [索引任务](../api/api-reference.md#rebuildmemoryindex)、[重建边界](index-rebuild.md) |
+
+**直接由 Agent 调用的记忆写入工具尚未接入。** 已有手动写入 API 和自动提取，不代表用户在对话中说“记住”后必定立即调用 Store 写入；原需求 R06-03 的这一差距列入本页末尾和任务清单。
+
+### 2.7 文件、工作副本与变更审核
+
+| 能力 | 当前行为 | 相关 API / 说明 |
+|---|---|---|
+| 独立可写副本 | Git 项目优先 worktree，非 Git 项目受控快照；包含有效已跟踪改动与未忽略的未跟踪文件；默认排除缓存/依赖/敏感材料 | [工作副本](../api/api-reference.md#getworkingcopy)、[快照](file-snapshots.md) |
+| 文件读取与搜索 | 分页读取、目录列表、路径 glob、内容搜索；嵌套 gitignore、真实路径/文件身份和有界输出校验 | [文件工具](file-tools.md)、[内容搜索](content-search.md) |
+| 文件写入 | 写入、精确编辑、删除普通文件及副本子目录；摘要前置条件、前后快照、空目录/执行位、文本编码和 Base64 二进制 | [写入](file-mutations.md)、[编码](encoded-files.md) |
+| 外部文件 | 无工作区或副本外普通文件可受控读取/修改；精确授权、撤销、参数编辑、跨会话协调与未知结果核对 | [外部文件](external-files.md) |
+| 变更提案 | 异步冻结新增、修改、删除、唯一内容重命名、二进制及结构依赖；每文件 diff/前后产物可查 | [生成提案](../api/api-reference.md#createchangeset)、[文件变化](../api/api-reference.md#listchangefiles) |
+| 接受/拒绝与合入 | 逐文件或整批决策；原目录预检、冲突暂停、成功项结算、显式中断放弃；副本改动不会自动覆盖原目录 | [审核](../api/api-reference.md#decidechanges)、[应用](../api/api-reference.md#applychanges)、[放弃](../api/api-reference.md#abandonchangeapply) |
+| 文件效果核对 | 不可变前后证据；无法证明时保留未知，明确快照缺口；确认收据后恢复避免重复写入 | [操作核对](../api/api-reference.md#resolveoperation) |
+
+### 2.8 Git、Shell、容器与网络工具
+
+| 能力 | 当前行为 | 相关 API / 说明 |
+|---|---|---|
+| Git 读取 | 会话副本的状态、差异、本地历史；隔离临时索引/配置，禁用外部程序和隐式联网 | [Git 只读工具](git-reads.md) |
+| Git 写入 | 显式 Git Job 和 Agent 的 commit/push/pull；绑定仓库、HEAD、远端及预期结果，强推等逐次确认；受控入口执行 | [Git 写操作](../api/api-reference.md#creategitoperation)、[Git 写入](git-writes.md) |
+| 本机命令 | `run_shell` 前台/后台执行、超时、输出产物、受控进程 ID、查询/停止及进程树收束 | [进程查询](../api/api-reference.md#listrunprocesses)、[停止](../api/api-reference.md#stopprocess)、[命令执行](processes.md) |
+| 隔离执行 | `isolated` 使用 Linux 容器；可选 Docker 依赖、镜像准备、非 root 执行、资源/挂载/出网限制、租约与遗留容器核对 | [容器执行](containers.md)、[CLI](#operations) |
+| 网页抓取 | HTTP(S) 抓取、每跳重定向授权、DNS/地址检查及连接固定、完整内容产物和有界预览 | [网络工具](web-tools.md) |
+| 联网搜索 | Tavily 默认，Brave 可选；独立搜索凭据、结果/用量和产物；无凭据时诊断，不影响可授权的单独抓取 | [搜索配置](../api/api-reference.md#patchservicesettings) |
+| ripgrep 分发 | 固定二进制/摘要/许可证随 wheel 分发；优先内置，其次系统 rg，最后有明确能力边界的 Python 回退 | [分发说明](vendor-ripgrep.md) |
+
+接受文件变更只应用内容；commit/push 需要明确指令。`trusted_local` 不是文件系统沙箱；Python 依赖环境也不是操作系统隔离。PTY/交互终端尚不支持。
+
+### 2.9 权限、审批与副作用记录
+
+| 能力 | 当前行为 | 相关 API / 说明 |
+|---|---|---|
+| 权限交集 | `workspace_readonly`、`workspace_full`、`full`；用户、项目、Agent、父调用、工作流节点和工具范围逐层相交 | [权限设置](settings.md#权限配置接口i26g2)、[判定语义](permissions.md) |
+| 工作区文件免确认 | `workspace_full` 范围内受控文件/文档操作不另加高危确认，含已接入的目录删除；仍检查路径、并发内容、Plan 和其他硬限制 | [D47 判定](permissions.md) |
+| 审批 | 提供具体目标、参数、文件/依赖预览；approve/reject，支持的动作可 edit 参数；首个有效决定生效，多客户端结果一致 | [审批列表](../api/api-reference.md#listapprovals)、[提交决定](../api/api-reference.md#decideapproval) |
+| 可记住授权 | 普通操作按精确指纹/范围生成 Grant，支持查询、过期、撤销及分叉重校验；高危动作不能靠旧 Grant 普遍放行 | [Grant](../api/api-reference.md#listgrants)、[撤销](../api/api-reference.md#revokegrant) |
+| 实时复核 | 审批后继续也检查当前目标、凭据、资源启禁和权限；批准不能扩大冻结/父级硬限制 | [审批恢复](approvals.md) |
+| Operation 台账 | 记录副作用身份、参数摘要、执行尝试、成功/失败/未知及证据；未知效果必须核对，不能盲目重试 | [运行操作](../api/api-reference.md#listrunoperations)、[读取/核对](../api/api-reference.md#resolveoperation) |
+| 后台 Job | 发现、测试、安装、导出、分享、迁移等由服务执行；可持久审批等待；核对未知效果后按当前版本显式恢复同一任务 | [Job](../api/api-reference.md#getjob)、[Job 操作](../api/api-reference.md#listjoboperations)、[恢复](../api/api-reference.md#resumejob) |
+
+`workspace_full` 不自动授权任意本机 Shell、系统修改、凭据读取或 Git 远端写入；也不覆盖 Plan 硬边界。实际审批能力以资源返回的 `allowed_decisions` 为准。
+
+### 2.10 Agent、Skill 与 Plugin 管理
+
+| 能力 | 当前行为 | 相关 API / 说明 |
+|---|---|---|
+| Agent 定义 | 内置 Python + 用户/项目 YAML；自定义主/子 Agent；同名 `extends: builtin` 补未声明字段，工具/Skill/子 Agent 列表整项替换 | [Agent CRUD](../api/api-reference.md#listagents)、[继承规则](agents.md) |
+| Skill 标准 | 目录/SKILL.md、frontmatter、正文及资源；新导入严格校验，已存在生态文件可诊断宽容读取 | [Skill CRUD/校验](../api/api-reference.md#listskills)、[来源](skills.md) |
+| 渐进加载 | 初次只注入适用名称/描述；`use_skill` 或 `read_file` 读取 Skill 入口加载正文，资源进一步按需读取；allowed-tools 不授予权限 | [Skill 运行](skills.md) |
+| 多层来源 | Skill 支持内置、旧兼容路径、用户通用/Zeek、项目通用/Zeek；Agent 来源为内置、用户 Zeek、项目 Zeek；保留覆盖和冲突诊断 | [Skill 来源](skills.md)、[Agent 来源](agents.md) |
+| 冻结安装计划 | 本地目录/SKILL.md/ZIP、上传产物、明确 Git 来源；包结构与摘要校验，展示实际冻结包，再显式执行 | [Skill 导入计划](../api/api-reference.md#planskillimport)、[安装执行](../api/api-reference.md#executeinstallationplan) |
+| Plugin 组合包 | Skill、MCP 配置、工作流模板组合；独立命名空间，多包并存；裸名不唯一时要求完整名 | [Plugin 管理](../api/api-reference.md#listplugins)、[导入计划](../api/api-reference.md#planpluginimport) |
+| Plugin 依赖与生命周期 | 完整 wheel 哈希锁、独立 Python 环境、失败不激活、重启发布恢复；总开关与组件开关相交，移除受引用资源有保护 | [安装与依赖](plugins.md) |
+| 开发者 Extension | 四类声明：tool、agent_mode、command、workflow_node；Python entry point 元数据发现、命名空间及 Schema 校验 | [扩展边界](extensions.md) |
+
+Extension 当前只提供声明注册，不会自动加载第三方实现，不会因此新增可执行工具、命令、Agent 模式或工作流节点。本次基线没有随包提供内置 Skill 内容包；用户/项目和 Plugin 中实际可用的 Skill 通过 `GET /api/v1/skills` 查询。
+
+### 2.11 MCP 与外部凭据
+
+| 能力 | 当前行为 | 相关 API / 说明 |
+|---|---|---|
+| MCP 管理 | 用户/项目服务器配置 CRUD，stdio、Streamable HTTP、旧 HTTP+SSE；本机或隔离 stdio，明确目标和环境引用 | [服务器管理](../api/api-reference.md#listmcpservers) |
+| 连接生命周期 | 服务持有、按会话隔离/复用；显式连接/关闭、按需连接、健康/空闲清理、取消/重连和停机收束 | [连接](../api/api-reference.md#createmcpconnection)、[实现](mcp-connections.md) |
+| 动态工具目录 | 原生发现、目录版本、变更通知、逐工具启禁和审批；禁用/目录变化在派发前复核 | [工具列表](../api/api-reference.md#listmcptools)、[工具更新](../api/api-reference.md#patchmcptool) |
+| Agent / 工作流调用 | 主 Agent 使用允许的动态 MCP 工具，工作流支持独立 MCP 节点；原生结果、结构化内容、提问和副作用记录 | [MCP 运行](mcp-connections.md)、[工作流](workflow-runtime.md) |
+| OAuth | 原生 metadata/DCR、授权码+PKCE、授权事务、浏览器回调、令牌交换/刷新、失效与重新授权 | [发起授权](../api/api-reference.md#createmcpauthorization)、[回调](../api/api-reference.md#completeauthorizationcallback) |
+| 凭据管理 | Provider、MCP、搜索、GitHub 等凭据使用系统钥匙环支撑的本地加密或环境变量引用；读回不返回秘密值；可撤销 | [凭据创建](../api/api-reference.md#createcredential)、[读取/撤销](../api/api-reference.md#getcredential) |
+
+V1 普通子 Agent 不获得 MCP；Plan 禁止 MCP，即使某个远端工具声明只读。OAuth 是服务访问外部 MCP 的授权，不是客户端登录。无系统钥匙环时可使用环境变量引用，不提供口令解锁或明文落盘备选。
+
+### 2.12 声明式工作流与调试
+
+| 能力 | 当前行为 | 相关 API / 说明 |
+|---|---|---|
+| 工作流资源 | YAML/JSON 图文档、CRUD、启禁、来源和显示元数据；草案与可执行版本分离 | [工作流管理](../api/api-reference.md#listworkflows) |
+| 校验与转换 | 输入/State/输出 Schema、节点/边/引用、受限 JSONLogic、资源/子图依赖与摘要检查；YAML/图结构互转 | [校验](../api/api-reference.md#validateworkflow)、[转换](../api/api-reference.md#convertworkflow) |
+| 固定版本 | 发布不可变版本及资源依赖闭包，版本列表/读回；保留版本引用保护 Agent/Provider/MCP/子工作流 | [版本发布](../api/api-reference.md#createworkflowversion) |
+| 五类节点 | Agent、条件分支、人工审批、单个 MCP 工具、显式子图；原生 StateGraph/Send/interrupt 和 SQLite checkpoint | [运行底座](workflow-runtime.md) |
+| 图执行语义 | 并行派发、all/any 汇合、声明 reducer、有界循环、节点超时、输入/输出校验及错误策略 | [工作流运行](../api/api-reference.md#runworkflow) |
+| 故障处理 | 暂停、显式重试、合法替代输出、静态 skip、终止；未知副作用/权限错误不能被普通跳过绕过 | [继续](../api/api-reference.md#resumerun)、[状态更新](../api/api-reference.md#updatedebugstate) |
+| 调试 | 公开 State、前/后断点、嵌套显式图路径、原生 super-step 单步、可编辑字段和失败节点输出替代 | [调试状态](../api/api-reference.md#getdebugstate)、[断点](../api/api-reference.md#setbreakpoints)、[单步](../api/api-reference.md#stepworkflow) |
+| 对话中运行 | `run_workflow` 绑定精确版本；结果产物和主回复衔接，父权限、共享并发、原生恢复和安全边界引导 | [工作流工具](workflow-tools.md) |
+| 从对话生成草案 | 冻结历史，由模型识别步骤并生成候选工作流；需要用户审阅、保存/编译，不自动激活 | [转换](../api/api-reference.md#convertworkflow)、[草案转换](workflow-conversion.md) |
+
+人工审批节点的回答不等于给工具授予权限。单步推进的是原生图 super-step，可能同时推进并行节点，不能解释为只执行一条 Python 语句。Python/JS 代码节点不在 V1；拖拽画布、State 面板和时间轴由客户端实现。
+
+### 2.13 会话导出与 Gist 分享
+
+| 能力 | 当前行为 | 相关 API / 说明 |
+|---|---|---|
+| 三种格式 | HTML、Markdown、JSON；默认主对话和子 Agent 摘要，JSON 可选择公开工具/子运行详情 | [会话导出](../api/api-reference.md#exportsession) |
+| 附件打包 | 无附件为单文件；选图片或产物为 ZIP，稳定 ID、相对链接和清单；缺失/校验失败则导出失败 | [导出实现](exports.md) |
+| 冻结历史 | 接受导出请求/生成分享预览时冻结已保存内容；后续聊天不改变任务输出 | [冻结规则](exports.md) |
+| Gist 预览 | 默认公开，可选择可见性；主文档和 UTF-8 文本产物；图片/二进制在排除清单列明，发布前可审核精确内容 | [分享预览](../api/api-reference.md#previewshare) |
+| Gist 发布与恢复 | 显式发布，预览默认 30 分钟、一次发布 Job；未知网络结果进入核对状态，同任务恢复不盲目新建 | [发布](../api/api-reference.md#createshare)、[Job 恢复](../api/api-reference.md#resumejob) |
+
+<a id="agents-tools"></a>
+
+## 3. 内置 Agent、工具与命令
+
+### 3.1 七个内置 Agent
+
+| 名称 | 角色 | 内置职责与限制 |
+|---|---|---|
+| `build` | 主 Agent | 完成开发任务，可声明文件、Git、Shell、Skill、子委派、工作流和 MCP；实际权限逐层检查 |
+| `plan` | 主 Agent | 分析与规划；只读工具及 `.plan/` 的 `write_file` 例外；仅委派只读角色，不使用 MCP |
+| `code-reviewer` | 子 Agent | 正确性、安全与可维护性审查，不编辑文件 |
+| `architect` | 子 Agent | 架构、API、Schema 与取舍分析，不编辑文件 |
+| `tester` | 子 Agent | 写入/运行相关测试，分析失败；默认有 write_file，无 edit_file |
+| `researcher` | 子 Agent | 搜索、抓取权威资料、读取产物和 Skill |
+| `devops` | 子 Agent | 部署、CI、脚本与运维文档，允许其声明的写入和命令工具 |
+
+内置来源见 [builtin/agents.py](../../src/zeekagent/builtin/agents.py)。Build 默认权限是 `workspace_full`；声明 `run_shell` 不等于可直接运行任意本机命令。主/子 Agent 可分别选择模型；默认 Skill 声明为适用目录，实际资源仍须存在并启用。
+
+### 3.2 二十四个固定名称工具
+
+这些是模型通过 Agent 调用的工具，**不存在统一的公共 `POST /tools/execute` API**。客户端通过提交任务触发 Agent，或使用已列出的资源 API；动态 MCP 工具名和数量由连接目录决定。
+
+| 工具 | 能力 | 关联资源 / 主要边界 |
+|---|---|---|
+| `read_file` | 读取文本/编码字节及 Skill 资源 | 有界分页、真实路径、权限和完整性 |
+| `write_file` | 创建或覆盖文本/二进制文件 | 摘要前置条件、快照；Plan 仅 `.plan/` 文档 |
+| `edit_file` | 精确文本替换 | 冲突检测，Plan 不开放此写例外 |
+| `delete_file` | 删除普通文件 | 前后证据与权限 |
+| `delete_directory` | 删除工作副本中的子目录 | 全树盘点、规则加载、摘要和逐项效果记录 |
+| `list_directory` | 列出目录内容 | 路径/身份及条目上限 |
+| `search_files` | 按路径模式搜索 | 作用域与 gitignore |
+| `search_content` | 内容/正则搜索 | ripgrep；回退能力明确报告 |
+| `git_status` | 查看副本 Git 状态 | 受控只读入口 |
+| `git_diff` | 查看 Git 差异 | 工作树/索引/提交比较按工具 Schema |
+| `git_log` | 查看本地提交历史 | 不隐式访问远端 |
+| `git_commit` | 显式提交副本变更 | 冻结 HEAD、索引和授权 |
+| `git_push` | 向明确远端推送 | 目标复核、高危确认与未知结果核对 |
+| `git_pull` | 从明确远端拉取 | 干净目录和快进等契约限制 |
+| `run_shell` | 前台/后台命令 | 本机或隔离环境、审批、超时、输出产物 |
+| `get_process` | 查询受控进程及日志 | 不查询任意系统 PID |
+| `stop_process` | 停止受控进程树 | 校验进程归属 |
+| `web_search` | Tavily / Brave 搜索 | 独立凭据与目标授权 |
+| `web_fetch` | 抓取 HTTP(S) 页面 | 每跳授权、受控网络和完整产物 |
+| `read_artifact` | 分页读取文本产物 | 当前会话归属及 UTF-8 边界 |
+| `ask_user` | 提问并持久等待回答 | RunQuestion + inputs API |
+| `delegate_task` | 一层子 Agent 委派 | 独立上下文、父权限、数量及文件范围 |
+| `use_skill` | 渐进加载 Skill 正文 | 不授予额外工具权限 |
+| `run_workflow` | 调用已配置工作流版本 | 固定依赖、父权限与原生嵌套恢复 |
+
+**目录读回的已知差距：** 当前 `Agent.effective_tools` 的静态登记集合尚未纳入 `git_commit`、`git_push`、`git_pull`、`run_workflow`，可能附带 `unavailable_agent_tools` 诊断；这四个工具已有独立运行接入和定向测试。客户端不能把该字段当作本次运行最终可调用工具集合。该一致性问题已记录为待修复项，本次文档整理未修改代码。
+
+### 3.3 十二个内置命令
+
+客户端可显示 `/` 前缀；`POST /api/v1/commands/execute` 的 `name` 使用下表不带 `/` 的值。命令复用资源服务及权限规则，均要求幂等键；有版本前置条件的命令还需 `expected_version`。
+
+| 命令 | 当前行为 |
+|---|---|
+| `plan` | 修改会话为 Plan，下一轮生效 |
+| `build` | 修改会话为 Build，下一轮生效 |
+| `model` | 选择会话模型，下一轮生效 |
+| `tree` | 读取会话树 |
+| `fork` | 返回指定或最后保存消息的分叉预览，实际创建仍经 forks API |
+| `export` | 创建会话导出 Job，默认 Markdown |
+| `clear` | 清除有效上下文，保留历史 |
+| `help` | 返回全部或指定命令说明 |
+| `agents` | 返回作用域内 Agent 候选与诊断 |
+| `skills` | 返回作用域内 Skill 候选与诊断 |
+| `mcp` | 返回作用域内 MCP 候选与诊断，不自动连接 |
+| `permissions` | 查看配置权限层、会话执行模式及相关 Grant |
+
+`GET /catalogs/{kind}` 支持 `agents`、`models`、`skills`、`mcp`、`commands` 五类补全，可按会话与查询词过滤、固定分页；不会为了补全调用模型或访问 Provider 发现接口。详见[命令参数与恢复](commands.md)。
+
+<a id="models"></a>
+
+## 4. 模型配置、思考强度与多模态
+
+Provider 是用户/项目配置的端点实例；ProviderIntegration 是随服务提供的接入类型；ModelProfile 是端点下具体模型的执行配置。三个概念分别管理，不能把发现列表或 SDK 的静态能力资料直接当作已验证的执行配置。
+
+| 配置能力 | 当前支持 |
+|---|---|
+| 协议 | `openai_chat`、`openai_responses`、`anthropic_messages`；ChatXXXX 类名不意味着只能使用 Chat Completions |
+| 自定义端点 | 可省略/null `integration_id` 并显式选择协议；`base_url` 始终明确填写；内置目录建议地址不覆盖用户地址 |
+| 模型选择顺序 | 本轮显式 → 会话 → 主 Agent 显式 → 工作区 → 服务默认；本轮显式 null 跳过会话选择；完全缺失则提示配置 |
+| 能力声明 | 具体模型的 vision、图片格式、tool_calling、structured_output、reasoning 等；用户声明优先于过时的目录/SDK 资料 |
+| 总上下文窗口 | `context_window_tokens` 为共享输入/输出窗口，可用输入额度 = 总窗口 − 本次 `max_output_tokens` |
+| 旧输入额度 | `max_input_tokens` 保留兼容，与总窗口二选一；已经是输入额度，不再次扣减输出 |
+| 思考强度 | 模型级 `reasoning_effort`；可选 `reasoning_effort_levels` 校验范围；需声明 `reasoning=true`；空列表表示未知 |
+| 强度默认值 | 省略/null 不向端点传强度，使用端点默认；不猜测最终档位，不静默更换无效值 |
+| 强度生效边界 | Run 接受时冻结；新运行使用新配置；主/子、摘要、意图和 fallback 各使用自己的 Profile；暂无会话/单轮强度覆盖字段 |
+| 图片输入 | 按实际模型与用户设置发送；目录标为“不支持多模态”不能硬禁用；适配器无法编码或端点拒绝时报告真实错误 |
+| 模型发现 | 显式 Job 通过所选协议列出远端模型；未知字段保持 null，缓存不覆盖手动声明，不自动生成 Profile |
+| 连接测试 | 显式最小聊天或 embedding 测试，记录真实响应/失败诊断和用量；不会仅因启用或读目录就调用模型 |
+| 备用与重试 | 原生瞬时错误重试及冻结 fallback 链；权限/参数等错误不跨模型盲目重试；每次尝试记录具体模型 |
+| embedding | 独立 OpenAI 兼容端点/凭据/model；`dimensions` 表示期望返回宽度，显式 `request_dimensions` 才发送同名请求字段；两者须一致 |
+| embedding 测试 | 使用 Provider 的 embedding 配置，同时传聊天 `model_ref` 拒绝；不自动猜测 embedding Provider |
+
+思考强度映射如下，保持 LangChain 原生模型调用方式，不需要新增 LangGraph 思考节点：
+
+| 协议 | 发往端点的字段 |
+|---|---|
+| `openai_chat` | `reasoning_effort` |
+| `openai_responses` | `reasoning.effort` |
+| `anthropic_messages` | `output_config.effort` |
+
+Context 只记录本次实际请求值和公开来源。Provider 返回的 reasoning 文本与 token 数可观测，但不承诺取得模型未公开的内部思考。未知 token/费用不填零；V1 没有硬预算拦截，也没有全厂商价目表自动维护功能。
+
+配置入口是 [POST Provider](../api/api-reference.md#createprovider)、[PATCH Provider](../api/api-reference.md#patchprovider) 的 `definition.model_profiles`。完整字段、约束与示例见 [ModelProfile](../api/api-models.md#modelprofile) 和[模型集成](model-integration.md)。
+
+<a id="providers"></a>
+
+## 5. 全部内置 Provider 接入目录
+
+以下 **83 项完整取自随包的 [provider_integrations.json](../../src/zeekagent/data/provider_integrations.json)**，没有从实时网页猜测当前服务能力。它们都是 `built_in=true`；`available/pending` 是执行适配状态，属于不同维度。
+
+目录 API：[GET /provider-integrations](../api/api-reference.md#listproviderintegrations)、[GET /provider-integrations/{integration_id}](../api/api-reference.md#getproviderintegration)。返回原名、稳定 ID、接入种类、包/导入类、文档链接、别名、协议、建议端点和依赖限制；目录有限且一次返回，不加载可选 SDK、不联网探测、不自动安装或创建 Provider。
+
+### 5.1 已接通的 12 项
+
+共 **14 种“接入条目 × 协议”组合**。这里的“已接通”仍要求实际端点、模型声明、凭据、权限以及所需环境满足条件。
+
+| 序号 | 目录原名 | integration_id | 目录包名 | 已支持协议 | 执行路线 / 前置条件 |
+|---|---|---|---|---|---|
+| 1 | ChatOpenAI | `chatopenai` | `langchain-openai` | `openai_chat`、`openai_responses` | 复用所选协议的受控原生客户端 |
+| 2 | vLLM | `vllm` | `langchain-openai` | `openai_chat` | 连接现有 vLLM 推理服务器 |
+| 3 | ChatAnthropic | `chatanthropic` | `langchain-anthropic` | `anthropic_messages` | 复用所选协议的受控原生客户端 |
+| 4 | ChatAnthropicTools | `chatanthropictools` | `langchain-anthropic` | `anthropic_messages` | 显式别名到 ChatAnthropic |
+| 5 | ChatDeepSeek | `chatdeepseek` | `langchain-deepseek` | `openai_chat` | 独立原生 SDK；须先安装并指定 sdk_runtime_ref |
+| 6 | Auxen | `auxen` | `langchain-openai` | `openai_chat` | 复用所选协议的受控原生客户端 |
+| 7 | DaoXE | `daoxe` | `langchain-openai` | `openai_chat` | 复用所选协议的受控原生客户端 |
+| 8 | FuturMix | `futurmix` | `langchain-openai` | `openai_chat` | 复用所选协议的受控原生客户端 |
+| 9 | Snowflake Cortex REST API | `snowflake-cortex-rest-api` | `langchain-openai` | `openai_chat` | 复用所选协议的受控原生客户端 |
+| 10 | Synthorai | `synthorai` | `langchain-openai` | `openai_chat`、`anthropic_messages` | 复用所选协议的受控原生客户端 |
+| 11 | TokenMix | `tokenmix` | `langchain-openai` | `openai_chat` | 复用所选协议的受控原生客户端 |
+| 12 | Tuning Engines | `tuning-engines` | `langchain-openai` | `openai_chat` | 复用所选协议的受控原生客户端 |
+
+ChatAnthropicTools 是显式历史别名，实际使用当前 ChatAnthropic。协议型服务复用已受控的 LangChain 客户端；vLLM 需要已运行的推理服务，不会安装 vLLM 服务端或下载模型权重。Synthorai 的两种协议分别使用对应原生客户端。
+
+### 5.2 已内置登记、尚待适配的 71 项
+
+下表全部为 **`implementation_status=pending`**，`supported_protocols=[]`。当前不能通过选择这些 `integration_id` 创建一个可执行的原生接入，创建/修改会明确拒绝。若某厂商另有兼容三协议的端点，可显式作为自定义协议 Provider 使用；这不等于下表对应 SDK 已实现。
+
+| 序号 | 目录原名 | integration_id | 目录包名 |
+|---|---|---|---|
+| 1 | AzureChatOpenAI | `azurechatopenai` | `langchain-openai` |
+| 2 | ChatAnthropicVertex | `chatanthropicvertex` | `langchain-google-vertexai` |
+| 3 | ChatVertexAI | `chatvertexai` | `langchain-google-vertexai` |
+| 4 | ChatGoogleGenerativeAI | `chatgooglegenerativeai` | `langchain-google-genai` |
+| 5 | ChatBedrock | `chatbedrock` | `langchain-aws` |
+| 6 | ChatOllama | `chatollama` | `langchain-ollama` |
+| 7 | ChatDatabricks | `chatdatabricks` | `databricks-langchain` |
+| 8 | ChatGroq | `chatgroq` | `langchain-groq` |
+| 9 | ChatHuggingFace | `chathuggingface` | `langchain-huggingface` |
+| 10 | ChatLiteLLM | `chatlitellm` | `langchain-litellm` |
+| 11 | AzureAIChatCompletionsModel | `azureaichatcompletionsmodel` | `langchain-azure-ai` |
+| 12 | ChatFireworks | `chatfireworks` | `langchain-fireworks` |
+| 13 | ChatMistralAI | `chatmistralai` | `langchain-mistralai` |
+| 14 | ChatOpenRouter | `chatopenrouter` | `langchain-openrouter` |
+| 15 | ChatCohere | `chatcohere` | `langchain-cohere` |
+| 16 | ChatXAI | `chatxai` | `langchain-xai` |
+| 17 | ChatNVIDIA | `chatnvidia` | `langchain-nvidia-ai-endpoints` |
+| 18 | ChatWatsonx | `chatwatsonx` | `langchain-ibm` |
+| 19 | ChatPerplexity | `chatperplexity` | `langchain-perplexity` |
+| 20 | ChatCerebras | `chatcerebras` | `langchain-cerebras` |
+| 21 | ChatBaseten | `chatbaseten` | `langchain-baseten` |
+| 22 | ChatOCIGenerativeAI | `chatocigenerativeai` | `langchain-oci` |
+| 23 | ChatOCIModelDeployment | `chatocimodeldeployment` | `langchain-oci` |
+| 24 | ChatTogether | `chattogether` | `langchain-together` |
+| 25 | ChatSambaNova | `chatsambanova` | `langchain-sambanova` |
+| 26 | ChatQwen | `chatqwen` | `langchain-qwq` |
+| 27 | ChatQwQ | `chatqwq` | `langchain-qwq` |
+| 28 | ChatUpstage | `chatupstage` | `langchain-upstage` |
+| 29 | ChatMoonshot | `chatmoonshot` | `langchain-moonshot` |
+| 30 | ChatClovaX | `chatclovax` | `langchain-naver` |
+| 31 | ChatAI21 | `chatai21` | `langchain-ai21` |
+| 32 | ChatParallel | `chatparallel` | `langchain-parallel` |
+| 33 | ChatCloudflareWorkersAI | `chatcloudflareworkersai` | `langchain-cloudflare` |
+| 34 | ChatNebius | `chatnebius` | `langchain-nebius` |
+| 35 | ChatAmazonNova | `chatamazonnova` | `langchain-amazon-nova` |
+| 36 | ChatGradient | `chatgradient` | `langchain-gradient` |
+| 37 | ChatAimlapi | `chataimlapi` | `langchain-aimlapi` |
+| 38 | ChatWriter | `chatwriter` | `langchain-writer` |
+| 39 | Apertis | `apertis` | `langchain-apertis` |
+| 40 | ChatHubris | `chathubris` | `langchain-hubris` |
+| 41 | ChatInterfaze | `chatinterfaze` | `interfaze-langchain` |
+| 42 | ChatContextual | `chatcontextual` | `langchain-contextual` |
+| 43 | ChatCrusoe | `chatcrusoe` | `langchain-crusoe` |
+| 44 | ChatOpenZoo | `chatopenzoo` | `langchain-openzoo` |
+| 45 | ChatPredictionGuard | `chatpredictionguard` | `langchain-predictionguard` |
+| 46 | ChatBrainiall | `chatbrainiall` | `langchain-brainiall` |
+| 47 | ChatXinference | `chatxinference` | `langchain-xinference` |
+| 48 | ChatKinetica | `chatkinetica` | `langchain-kinetica` |
+| 49 | ChatRunPod | `chatrunpod` | `langchain-runpod` |
+| 50 | ChatSarvam | `chatsarvam` | `langchain-sarvamcloud` |
+| 51 | ChatKServe | `chatkserve` | `langchain-kserve` |
+| 52 | ChatFeatherlessAI | `chatfeatherlessai` | `langchain-featherless-ai` |
+| 53 | ChatAbso | `chatabso` | `langchain-abso` |
+| 54 | ChatDiffbot | `chatdiffbot` | `langchain-diffbot` |
+| 55 | ChatYutoriNavigator | `chatyutorinavigator` | `langchain-yutori` |
+| 56 | ChatDoubleword | `chatdoubleword` | `langchain-doubleword` |
+| 57 | ModelScopeChatEndpoint | `modelscopechatendpoint` | `langchain-modelscope-integration` |
+| 58 | ChatAppleFoundationModels | `chatapplefoundationmodels` | `langchain-apple-foundation-models` |
+| 59 | SpendGuardChatModel | `spendguardchatmodel` | `spendguard-sdk[langchain]` |
+| 60 | ChatAlephantAI | `chatalephantai` | `langchain-alephantai` |
+| 61 | ChatPipeshift | `chatpipeshift` | `langchain-pipeshift` |
+| 62 | ChatDuel | `chatduel` | `langchain-duel` |
+| 63 | ChatNetmind | `chatnetmind` | `langchain-netmind` |
+| 64 | ChatNeuralwatt | `chatneuralwatt` | `langchain-neuralwatt` |
+| 65 | ChatSeekrFlow | `chatseekrflow` | `langchain-seekrflow` |
+| 66 | ChatThalam | `chatthalam` | `langchain-thalam` |
+| 67 | ChatGreenNode | `chatgreennode` | `langchain-greennode` |
+| 68 | ChatEmpirioLabs | `chatempiriolabs` | `langchain-empiriolabs` |
+| 69 | ChatKalibr | `chatkalibr` | `langchain-kalibr` |
+| 70 | ChatTelnyx | `chattelnyx` | `langchain-telnyx` |
+| 71 | 1Claw | `1claw` | `langchain-openai` |
+
+表中包名用于定位实现依赖，不是“将全部包装进 CoreService”的安装建议。部分 SDK 依赖旧版 LangChain，部分需要专用云身份、项目/区域/部署参数、本地推理服务或特定操作系统；例如 Azure 部署、AWS/Google/OCI 身份、macOS 的 Apple Foundation Models，不能只填写一个通用 API key 就假定可用。完整构造证据见[前 33 项](provider-native-evidence.md)及[后 50 项](provider-community-evidence.md)，准确 `import_path` 以目录 API 为准。
+
+### 5.3 已有的 SDK 按需安装能力
+
+- 首个独立运行接入为 **ChatDeepSeek**。通过 `zeekagent provider-runtime validate/install` 检查/安装完整哈希锁，安装阶段才下载所选 SDK 及依赖；Provider 通过 `sdk_runtime_ref` 选择已安装环境。
+- 当前随包提供 Windows x64 / Python 3.12 的 ChatDeepSeek 锁，39 个 wheel；核心依赖与 SDK 环境版本独立，完成后原子发布，失败半成品不可执行，同锁可复用。
+- worker 使用原生 ChatDeepSeek 进行消息/工具绑定和流式解析；实际 Provider HTTP 由核心代发，逐请求检查目标及凭据，秘密不传入 worker。运行入口拒绝任意解释器路径。
+- 已验证本机真实 SDK 安装、进程调用、工具循环、结构化输出、图片/公开 reasoning、取消和错误映射；模型端使用模拟服务，未把真实 DeepSeek 账号或 macOS/Linux 记作已验收。
+- 其他平台内置锁、自动依赖解析、旧 LangChain 组合和其余 SDK 工厂仍待实现。该进程桥接目前每次模型调用启动 worker，不提供常驻本地大模型服务或模型权重管理。
+
+实际命令及限制见 [SDK 安装与调用](sdk-runtimes.md)。
+
+<a id="apis"></a>
+
+## 6. 全部公共业务 API：151 个操作
+
+以下完整列出当前 rc.51 的方法、路径、用途及 `operationId`。表中所有路径均为实际完整路径；点击操作名可跳转到请求体、响应、参数和错误说明。每个方法单独计数，不把同一路径的 GET/POST 合并成一个功能。
+
+通用约定：创建/执行类操作按规范提供 `Idempotency-Key`；修改/删除/决策类操作按各接口要求提供 `If-Match` 或版本字段。异步任务接受成功不等于执行成功，应继续读取 Job/Run 和 SSE。不要自行推导某个路径存在 DELETE、全局 Job 列表或通用工具执行入口。
+
+### 6.1 服务与配置（4 个操作）
+
+| 方法 | 完整路径 | 用途 | operationId / 详情 |
+|---|---|---|---|
+| GET | `/api/v1/health` | 读取服务健康和诊断 | [getHealth](../api/api-reference.md#gethealth) |
+| GET | `/api/v1/capabilities` | 读取实际协议、执行后端及已实现操作 | [getCapabilities](../api/api-reference.md#getcapabilities) |
+| GET | `/api/v1/service/settings` | 读取服务设置 | [getServiceSettings](../api/api-reference.md#getservicesettings) |
+| PATCH | `/api/v1/service/settings` | 更新服务设置 | [patchServiceSettings](../api/api-reference.md#patchservicesettings) |
+
+### 6.2 工作区（8 个操作）
+
+| 方法 | 完整路径 | 用途 | operationId / 详情 |
+|---|---|---|---|
+| GET | `/api/v1/workspaces` | 列出已注册工作区 | [listWorkspaces](../api/api-reference.md#listworkspaces) |
+| POST | `/api/v1/workspaces` | 注册工作区 | [createWorkspace](../api/api-reference.md#createworkspace) |
+| GET | `/api/v1/workspaces/{workspace_id}` | 读取工作区 | [getWorkspace](../api/api-reference.md#getworkspace) |
+| PATCH | `/api/v1/workspaces/{workspace_id}` | 更新工作区元数据 | [patchWorkspace](../api/api-reference.md#patchworkspace) |
+| GET | `/api/v1/workspaces/{workspace_id}/configuration` | 读取解析后的工作区配置 | [getWorkspaceConfiguration](../api/api-reference.md#getworkspaceconfiguration) |
+| PATCH | `/api/v1/workspaces/{workspace_id}/configuration` | 更新工作区配置 | [patchWorkspaceConfiguration](../api/api-reference.md#patchworkspaceconfiguration) |
+| POST | `/api/v1/workspaces/{workspace_id}/imports` | 导入可移植工作区资料 | [importWorkspace](../api/api-reference.md#importworkspace) |
+| POST | `/api/v1/workspaces/{workspace_id}/exports` | 导出可移植工作区资料 | [exportWorkspace](../api/api-reference.md#exportworkspace) |
+
+### 6.3 会话、分叉与检查点（8 个操作）
+
+| 方法 | 完整路径 | 用途 | operationId / 详情 |
+|---|---|---|---|
+| GET | `/api/v1/sessions` | 列出会话 | [listSessions](../api/api-reference.md#listsessions) |
+| POST | `/api/v1/sessions` | 创建会话 | [createSession](../api/api-reference.md#createsession) |
+| GET | `/api/v1/sessions/{session_id}` | 读取会话 | [getSession](../api/api-reference.md#getsession) |
+| PATCH | `/api/v1/sessions/{session_id}` | 更新会话默认值或归档状态 | [patchSession](../api/api-reference.md#patchsession) |
+| GET | `/api/v1/sessions/{session_id}/tree` | 读取会话树 | [getSessionTree](../api/api-reference.md#getsessiontree) |
+| POST | `/api/v1/sessions/{session_id}/fork-previews` | 预览消息边界分叉 | [previewFork](../api/api-reference.md#previewfork) |
+| POST | `/api/v1/sessions/{session_id}/forks` | 创建独立消息分叉 | [createFork](../api/api-reference.md#createfork) |
+| GET | `/api/v1/sessions/{session_id}/checkpoints` | 列出保留的根检查点 | [listCheckpoints](../api/api-reference.md#listcheckpoints) |
+
+### 6.4 消息与搜索（3 个操作）
+
+| 方法 | 完整路径 | 用途 | operationId / 详情 |
+|---|---|---|---|
+| GET | `/api/v1/sessions/{session_id}/messages` | 分页读取会话消息 | [listMessages](../api/api-reference.md#listmessages) |
+| GET | `/api/v1/messages/{message_id}` | 读取已保存消息 | [getMessage](../api/api-reference.md#getmessage) |
+| GET | `/api/v1/messages/search` | 搜索持久化历史 | [searchMessages](../api/api-reference.md#searchmessages) |
+
+### 6.5 轮次、执行、输入与调用（15 个操作）
+
+| 方法 | 完整路径 | 用途 | operationId / 详情 |
+|---|---|---|---|
+| GET | `/api/v1/sessions/{session_id}/turns` | 列出会话轮次 | [listTurns](../api/api-reference.md#listturns) |
+| POST | `/api/v1/sessions/{session_id}/turns` | 提交新用户轮次并接受执行 | [createTurn](../api/api-reference.md#createturn) |
+| GET | `/api/v1/turns/{turn_id}` | 读取轮次 | [getTurn](../api/api-reference.md#getturn) |
+| GET | `/api/v1/turns/{turn_id}/runs` | 列出轮次的执行记录 | [listTurnRuns](../api/api-reference.md#listturnruns) |
+| POST | `/api/v1/turns/{turn_id}/runs` | 显式重试已终止执行 | [retryTurn](../api/api-reference.md#retryturn) |
+| GET | `/api/v1/runs/{run_id}` | 读取 Run | [getRun](../api/api-reference.md#getrun) |
+| GET | `/api/v1/runs/{run_id}/attempts` | 列出实际执行尝试 | [listAttempts](../api/api-reference.md#listattempts) |
+| GET | `/api/v1/runs/{run_id}/inputs` | 列出持久化运行输入 | [listRunInputs](../api/api-reference.md#listruninputs) |
+| POST | `/api/v1/runs/{run_id}/inputs` | 提交引导或问题答案 | [submitRunInput](../api/api-reference.md#submitruninput) |
+| POST | `/api/v1/runs/{run_id}/cancel` | 取消 Run | [cancelRun](../api/api-reference.md#cancelrun) |
+| POST | `/api/v1/runs/{run_id}/resume-previews` | 预检历史检查点重放 | [previewResume](../api/api-reference.md#previewresume) |
+| POST | `/api/v1/runs/{run_id}/resume` | 继续或重放保留检查点 | [resumeRun](../api/api-reference.md#resumerun) |
+| GET | `/api/v1/runs/{run_id}/invocations` | 列出 Agent 与工作流调用 | [listInvocations](../api/api-reference.md#listinvocations) |
+| GET | `/api/v1/invocations/{invocation_id}` | 读取调用详情 | [getInvocation](../api/api-reference.md#getinvocation) |
+| GET | `/api/v1/runs/{run_id}/questions` | 列出持久化待答/已答问题 | [listRunQuestions](../api/api-reference.md#listrunquestions) |
+
+### 6.6 会话导出与分享（3 个操作）
+
+| 方法 | 完整路径 | 用途 | operationId / 详情 |
+|---|---|---|---|
+| POST | `/api/v1/sessions/{session_id}/exports` | 导出会话 | [exportSession](../api/api-reference.md#exportsession) |
+| POST | `/api/v1/sessions/{session_id}/share-previews` | 预览 Gist 发布内容 | [previewShare](../api/api-reference.md#previewshare) |
+| POST | `/api/v1/sessions/{session_id}/shares` | 发布已确认的 Gist 预览 | [createShare](../api/api-reference.md#createshare) |
+
+### 6.7 附件与产物（4 个操作）
+
+| 方法 | 完整路径 | 用途 | operationId / 详情 |
+|---|---|---|---|
+| GET | `/api/v1/runs/{run_id}/artifacts` | 列出运行引用的产物 | [listRunArtifacts](../api/api-reference.md#listrunartifacts) |
+| POST | `/api/v1/artifacts` | 上传图片、文本或不透明导入/证据材料 | [uploadArtifact](../api/api-reference.md#uploadartifact) |
+| GET | `/api/v1/artifacts/{artifact_id}` | 读取产物元数据 | [getArtifact](../api/api-reference.md#getartifact) |
+| GET | `/api/v1/artifacts/{artifact_id}/content` | 下载不可变字节或单个字节区间 | [getArtifactContent](../api/api-reference.md#getartifactcontent) |
+
+### 6.8 副作用台账与核对（4 个操作）
+
+| 方法 | 完整路径 | 用途 | operationId / 详情 |
+|---|---|---|---|
+| GET | `/api/v1/runs/{run_id}/operations` | 列出运行副作用记录 | [listRunOperations](../api/api-reference.md#listrunoperations) |
+| GET | `/api/v1/operations/{operation_id}` | 读取副作用记录 | [getOperation](../api/api-reference.md#getoperation) |
+| POST | `/api/v1/operations/{operation_id}/resolutions` | 提交未知操作结果的核对证据 | [resolveOperation](../api/api-reference.md#resolveoperation) |
+| GET | `/api/v1/jobs/{job_id}/operations` | 列出后台 Job 副作用记录 | [listJobOperations](../api/api-reference.md#listjoboperations) |
+
+### 6.9 受控进程（3 个操作）
+
+| 方法 | 完整路径 | 用途 | operationId / 详情 |
+|---|---|---|---|
+| GET | `/api/v1/runs/{run_id}/processes` | 列出运行的受控进程 | [listRunProcesses](../api/api-reference.md#listrunprocesses) |
+| GET | `/api/v1/processes/{process_id}` | 读取受控进程状态 | [getProcess](../api/api-reference.md#getprocess) |
+| POST | `/api/v1/processes/{process_id}/stop` | 停止受控进程树 | [stopProcess](../api/api-reference.md#stopprocess) |
+
+### 6.10 快照与 SSE（2 个操作）
+
+| 方法 | 完整路径 | 用途 | operationId / 详情 |
+|---|---|---|---|
+| GET | `/api/v1/runs/{run_id}/snapshot` | 读取一致业务快照及恢复游标 | [getRunSnapshot](../api/api-reference.md#getrunsnapshot) |
+| GET | `/api/v1/events` | 订阅持久 SSE 事件 | [streamEvents](../api/api-reference.md#streamevents) |
+
+### 6.11 审批与授权（6 个操作）
+
+| 方法 | 完整路径 | 用途 | operationId / 详情 |
+|---|---|---|---|
+| GET | `/api/v1/approvals` | 列出动作审批 | [listApprovals](../api/api-reference.md#listapprovals) |
+| GET | `/api/v1/approvals/{approval_id}` | 读取审批详情 | [getApproval](../api/api-reference.md#getapproval) |
+| POST | `/api/v1/approvals/{approval_id}/decisions` | 批准、拒绝或编辑受支持动作 | [decideApproval](../api/api-reference.md#decideapproval) |
+| GET | `/api/v1/grants` | 列出可复用授权 | [listGrants](../api/api-reference.md#listgrants) |
+| GET | `/api/v1/grants/{grant_id}` | 读取授权详情 | [getGrant](../api/api-reference.md#getgrant) |
+| DELETE | `/api/v1/grants/{grant_id}` | 撤销可复用授权 | [revokeGrant](../api/api-reference.md#revokegrant) |
+
+### 6.12 工作副本、变更与 Git（9 个操作）
+
+| 方法 | 完整路径 | 用途 | operationId / 详情 |
+|---|---|---|---|
+| GET | `/api/v1/working-copies/{copy_id}` | 读取会话工作副本 | [getWorkingCopy](../api/api-reference.md#getworkingcopy) |
+| GET | `/api/v1/working-copies/{copy_id}/changesets` | 列出副本变更提案 | [listChangeSets](../api/api-reference.md#listchangesets) |
+| POST | `/api/v1/working-copies/{copy_id}/changesets` | 冻结可供审核的变更提案 | [createChangeSet](../api/api-reference.md#createchangeset) |
+| GET | `/api/v1/changesets/{changeset_id}` | 读取变更提案 | [getChangeSet](../api/api-reference.md#getchangeset) |
+| GET | `/api/v1/changesets/{changeset_id}/files` | 列出逐文件变更 | [listChangeFiles](../api/api-reference.md#listchangefiles) |
+| POST | `/api/v1/changesets/{changeset_id}/decisions` | 接受或拒绝所选变更 | [decideChanges](../api/api-reference.md#decidechanges) |
+| POST | `/api/v1/changesets/{changeset_id}/apply` | 将已接受变更应用至原目录 | [applyChanges](../api/api-reference.md#applychanges) |
+| POST | `/api/v1/workspaces/{workspace_id}/git-operations` | 执行明确的 Git 写操作 | [createGitOperation](../api/api-reference.md#creategitoperation) |
+| POST | `/api/v1/changesets/{changeset_id}/abandon` | 放弃已核对的中断合入 | [abandonChangeApply](../api/api-reference.md#abandonchangeapply) |
+
+### 6.13 Agent 定义（5 个操作）
+
+| 方法 | 完整路径 | 用途 | operationId / 详情 |
+|---|---|---|---|
+| GET | `/api/v1/agents` | 列出有效 Agent | [listAgents](../api/api-reference.md#listagents) |
+| POST | `/api/v1/agents` | 创建 Agent 定义 | [createAgent](../api/api-reference.md#createagent) |
+| GET | `/api/v1/agents/{agent_id}` | 读取 Agent 来源、版本及声明 | [getAgent](../api/api-reference.md#getagent) |
+| PATCH | `/api/v1/agents/{agent_id}` | 修改 Agent 定义或启禁状态 | [patchAgent](../api/api-reference.md#patchagent) |
+| DELETE | `/api/v1/agents/{agent_id}` | 移除可写 Agent 来源 | [deleteAgent](../api/api-reference.md#deleteagent) |
+
+### 6.14 内置接入与 Provider 配置（10 个操作）
+
+| 方法 | 完整路径 | 用途 | operationId / 详情 |
+|---|---|---|---|
+| GET | `/api/v1/provider-integrations` | 列出全部内置接入类型 | [listProviderIntegrations](../api/api-reference.md#listproviderintegrations) |
+| GET | `/api/v1/provider-integrations/{integration_id}` | 读取一个内置接入类型 | [getProviderIntegration](../api/api-reference.md#getproviderintegration) |
+| GET | `/api/v1/providers` | 列出已配置 Provider | [listProviders](../api/api-reference.md#listproviders) |
+| POST | `/api/v1/providers` | 创建 Provider 配置 | [createProvider](../api/api-reference.md#createprovider) |
+| GET | `/api/v1/providers/{provider_id}` | 读取 Provider | [getProvider](../api/api-reference.md#getprovider) |
+| PATCH | `/api/v1/providers/{provider_id}` | 更新或启禁 Provider | [patchProvider](../api/api-reference.md#patchprovider) |
+| DELETE | `/api/v1/providers/{provider_id}` | 移除未被引用的 Provider 来源 | [deleteProvider](../api/api-reference.md#deleteprovider) |
+| GET | `/api/v1/providers/{provider_id}/models` | 读取声明模型和缓存发现条目 | [listProviderModels](../api/api-reference.md#listprovidermodels) |
+| POST | `/api/v1/providers/{provider_id}/models/discover` | 创建远端模型发现 Job | [discoverProviderModels](../api/api-reference.md#discoverprovidermodels) |
+| POST | `/api/v1/providers/{provider_id}/tests` | 创建聊天或 embedding 测试 Job | [testProvider](../api/api-reference.md#testprovider) |
+
+### 6.15 Skill（7 个操作）
+
+| 方法 | 完整路径 | 用途 | operationId / 详情 |
+|---|---|---|---|
+| GET | `/api/v1/skills` | 列出 Skill | [listSkills](../api/api-reference.md#listskills) |
+| POST | `/api/v1/skills` | 创建 Skill | [createSkill](../api/api-reference.md#createskill) |
+| GET | `/api/v1/skills/{skill_id}` | 读取 Skill 来源及资源声明 | [getSkill](../api/api-reference.md#getskill) |
+| PATCH | `/api/v1/skills/{skill_id}` | 更新 Skill 或启禁状态 | [patchSkill](../api/api-reference.md#patchskill) |
+| DELETE | `/api/v1/skills/{skill_id}` | 移除可写 Skill 来源 | [deleteSkill](../api/api-reference.md#deleteskill) |
+| POST | `/api/v1/skills/validations` | 校验 Skill 声明 | [validateSkill](../api/api-reference.md#validateskill) |
+| POST | `/api/v1/skills/import-plans` | 生成冻结 Skill 导入计划 | [planSkillImport](../api/api-reference.md#planskillimport) |
+
+### 6.16 MCP 连接、工具与 OAuth（13 个操作）
+
+| 方法 | 完整路径 | 用途 | operationId / 详情 |
+|---|---|---|---|
+| GET | `/api/v1/mcp-servers` | 列出 MCP 服务器 | [listMcpServers](../api/api-reference.md#listmcpservers) |
+| POST | `/api/v1/mcp-servers` | 创建 MCP 服务器配置 | [createMcpServer](../api/api-reference.md#createmcpserver) |
+| GET | `/api/v1/mcp-servers/{server_id}` | 读取 MCP 服务器 | [getMcpServer](../api/api-reference.md#getmcpserver) |
+| PATCH | `/api/v1/mcp-servers/{server_id}` | 更新 MCP 服务器或启禁状态 | [patchMcpServer](../api/api-reference.md#patchmcpserver) |
+| DELETE | `/api/v1/mcp-servers/{server_id}` | 移除 MCP 服务器 | [deleteMcpServer](../api/api-reference.md#deletemcpserver) |
+| GET | `/api/v1/mcp-servers/{server_id}/connections` | 列出按会话归属的连接 | [listMcpConnections](../api/api-reference.md#listmcpconnections) |
+| POST | `/api/v1/mcp-servers/{server_id}/connections` | 为会话连接服务器 | [createMcpConnection](../api/api-reference.md#createmcpconnection) |
+| DELETE | `/api/v1/mcp-servers/{server_id}/connections` | 关闭指定会话连接 | [closeMcpConnection](../api/api-reference.md#closemcpconnection) |
+| GET | `/api/v1/mcp-servers/{server_id}/tools` | 列出已发现 MCP 工具 | [listMcpTools](../api/api-reference.md#listmcptools) |
+| PATCH | `/api/v1/mcp-tools/{tool_id}` | 针对精确目录版本更新工具启禁 | [patchMcpTool](../api/api-reference.md#patchmcptool) |
+| POST | `/api/v1/mcp-servers/{server_id}/authorizations` | 发起外部 MCP OAuth 授权 | [createMcpAuthorization](../api/api-reference.md#createmcpauthorization) |
+| GET | `/api/v1/authorizations/{authorization_id}` | 读取外部 OAuth 事务 | [getAuthorization](../api/api-reference.md#getauthorization) |
+| GET | `/api/v1/authorizations/{authorization_id}/callback` | 处理经校验的 OAuth 回调 | [completeAuthorizationCallback](../api/api-reference.md#completeauthorizationcallback) |
+
+### 6.17 工作流与版本（11 个操作）
+
+| 方法 | 完整路径 | 用途 | operationId / 详情 |
+|---|---|---|---|
+| GET | `/api/v1/workflows` | 列出工作流 | [listWorkflows](../api/api-reference.md#listworkflows) |
+| POST | `/api/v1/workflows` | 创建工作流 | [createWorkflow](../api/api-reference.md#createworkflow) |
+| GET | `/api/v1/workflows/{workflow_id}` | 读取工作流来源和当前状态 | [getWorkflow](../api/api-reference.md#getworkflow) |
+| PATCH | `/api/v1/workflows/{workflow_id}` | 更新工作流元数据或启禁状态 | [patchWorkflow](../api/api-reference.md#patchworkflow) |
+| DELETE | `/api/v1/workflows/{workflow_id}` | 移除未被引用的工作流 | [deleteWorkflow](../api/api-reference.md#deleteworkflow) |
+| GET | `/api/v1/workflows/{workflow_id}/versions` | 列出不可变版本 | [listWorkflowVersions](../api/api-reference.md#listworkflowversions) |
+| POST | `/api/v1/workflows/{workflow_id}/versions` | 校验并发布新版本 | [createWorkflowVersion](../api/api-reference.md#createworkflowversion) |
+| GET | `/api/v1/workflows/{workflow_id}/versions/{version_id}` | 读取精确不可变版本 | [getWorkflowVersion](../api/api-reference.md#getworkflowversion) |
+| POST | `/api/v1/workflow-validations` | 校验工作流及其资源依赖 | [validateWorkflow](../api/api-reference.md#validateworkflow) |
+| POST | `/api/v1/workflow-conversions` | 转换 YAML/图文档或从会话生成草案 | [convertWorkflow](../api/api-reference.md#convertworkflow) |
+| POST | `/api/v1/workflows/{workflow_id}/runs` | 运行精确工作流版本 | [runWorkflow](../api/api-reference.md#runworkflow) |
+
+### 6.18 记忆与索引（10 个操作）
+
+| 方法 | 完整路径 | 用途 | operationId / 详情 |
+|---|---|---|---|
+| GET | `/api/v1/memories` | 列出用户或指定项目记忆 | [listMemories](../api/api-reference.md#listmemories) |
+| POST | `/api/v1/memories` | 创建 Store 记忆 | [createMemory](../api/api-reference.md#creatememory) |
+| GET | `/api/v1/memories/{memory_id}` | 读取权威记忆事实 | [getMemory](../api/api-reference.md#getmemory) |
+| PATCH | `/api/v1/memories/{memory_id}` | 版本化更新记忆 | [patchMemory](../api/api-reference.md#patchmemory) |
+| DELETE | `/api/v1/memories/{memory_id}` | 删除记忆并记录抑制 | [deleteMemory](../api/api-reference.md#deletememory) |
+| POST | `/api/v1/memory-search` | 关键词或语义检索 | [searchMemories](../api/api-reference.md#searchmemories) |
+| GET | `/api/v1/memory-index-jobs` | 列出索引重建任务 | [listMemoryIndexJobs](../api/api-reference.md#listmemoryindexjobs) |
+| POST | `/api/v1/memory-index-jobs` | 创建索引重建 Job | [rebuildMemoryIndex](../api/api-reference.md#rebuildmemoryindex) |
+| POST | `/api/v1/memory-index-jobs/{job_id}/cancel` | 取消索引重建任务 | [cancelMemoryIndexJob](../api/api-reference.md#cancelmemoryindexjob) |
+| GET | `/api/v1/memory-extraction-jobs` | 列出自动提取任务 | [listMemoryJobs](../api/api-reference.md#listmemoryjobs) |
+
+### 6.19 凭据（3 个操作）
+
+| 方法 | 完整路径 | 用途 | operationId / 详情 |
+|---|---|---|---|
+| POST | `/api/v1/credentials` | 保存加密凭据或环境变量引用 | [createCredential](../api/api-reference.md#createcredential) |
+| GET | `/api/v1/credentials/{credential_id}` | 读取凭据可用性，不返回秘密 | [getCredential](../api/api-reference.md#getcredential) |
+| DELETE | `/api/v1/credentials/{credential_id}` | 撤销凭据引用 | [deleteCredential](../api/api-reference.md#deletecredential) |
+
+### 6.20 Plugin 与安装计划（7 个操作）
+
+| 方法 | 完整路径 | 用途 | operationId / 详情 |
+|---|---|---|---|
+| GET | `/api/v1/plugins` | 列出已安装 Plugin | [listPlugins](../api/api-reference.md#listplugins) |
+| GET | `/api/v1/plugins/{plugin_id}` | 读取 Plugin 和组件状态 | [getPlugin](../api/api-reference.md#getplugin) |
+| PATCH | `/api/v1/plugins/{plugin_id}` | 启用或禁用 Plugin | [patchPlugin](../api/api-reference.md#patchplugin) |
+| DELETE | `/api/v1/plugins/{plugin_id}` | 停用并移除未被引用的 Plugin | [deletePlugin](../api/api-reference.md#deleteplugin) |
+| POST | `/api/v1/plugins/import-plans` | 生成冻结 Plugin 安装计划 | [planPluginImport](../api/api-reference.md#planpluginimport) |
+| GET | `/api/v1/installation-plans/{plan_id}` | 读取安装计划 | [getInstallationPlan](../api/api-reference.md#getinstallationplan) |
+| POST | `/api/v1/installation-plans/{plan_id}/execute` | 执行已确认安装计划 | [executeInstallationPlan](../api/api-reference.md#executeinstallationplan) |
+
+### 6.21 工作流调试（5 个操作）
+
+| 方法 | 完整路径 | 用途 | operationId / 详情 |
+|---|---|---|---|
+| GET | `/api/v1/runs/{run_id}/debug/state` | 检查公开工作流状态 | [getDebugState](../api/api-reference.md#getdebugstate) |
+| GET | `/api/v1/runs/{run_id}/debug/breakpoints` | 读取断点 | [getBreakpoints](../api/api-reference.md#getbreakpoints) |
+| PUT | `/api/v1/runs/{run_id}/debug/breakpoints` | 替换断点集合 | [setBreakpoints](../api/api-reference.md#setbreakpoints) |
+| POST | `/api/v1/runs/{run_id}/debug/step` | 推进一个原生图 super-step | [stepWorkflow](../api/api-reference.md#stepworkflow) |
+| POST | `/api/v1/runs/{run_id}/debug/updates` | 更新合法 State 或替代失败节点输出 | [updateDebugState](../api/api-reference.md#updatedebugstate) |
+
+### 6.22 上下文（6 个操作）
+
+| 方法 | 完整路径 | 用途 | operationId / 详情 |
+|---|---|---|---|
+| GET | `/api/v1/sessions/{session_id}/context` | 读取会话最近实际模型输入记录 | [getSessionContext](../api/api-reference.md#getsessioncontext) |
+| GET | `/api/v1/invocations/{invocation_id}/context` | 读取调用最近实际模型输入记录 | [getInvocationContext](../api/api-reference.md#getinvocationcontext) |
+| GET | `/api/v1/sessions/{session_id}/context/pins` | 读取固定消息集合 | [getContextPins](../api/api-reference.md#getcontextpins) |
+| PUT | `/api/v1/sessions/{session_id}/context/pins` | 替换固定消息集合 | [setContextPins](../api/api-reference.md#setcontextpins) |
+| POST | `/api/v1/sessions/{session_id}/context/compressions` | 预览或应用上下文压缩 | [compressContext](../api/api-reference.md#compresscontext) |
+| POST | `/api/v1/sessions/{session_id}/context/clear` | 清除有效上下文并保留历史 | [clearContext](../api/api-reference.md#clearcontext) |
+
+### 6.23 命令与补全（3 个操作）
+
+| 方法 | 完整路径 | 用途 | operationId / 详情 |
+|---|---|---|---|
+| GET | `/api/v1/commands` | 列出内置命令元数据 | [listCommands](../api/api-reference.md#listcommands) |
+| POST | `/api/v1/commands/execute` | 执行内置命令 | [executeCommand](../api/api-reference.md#executecommand) |
+| GET | `/api/v1/catalogs/{kind}` | 读取作用域补全候选 | [getCatalog](../api/api-reference.md#getcatalog) |
+
+### 6.24 后台任务（2 个操作）
+
+| 方法 | 完整路径 | 用途 | operationId / 详情 |
+|---|---|---|---|
+| GET | `/api/v1/jobs/{job_id}` | 读取后台 Job 状态和结果 | [getJob](../api/api-reference.md#getjob) |
+| POST | `/api/v1/jobs/{job_id}/resume` | 显式恢复已核对的后台 Job | [resumeJob](../api/api-reference.md#resumejob) |
+
+机器规范：[模块化 OpenAPI YAML](../api/openapi/openapi.yaml)、[独立 OpenAPI JSON](../api/openapi/openapi.json)。补充参考：[302 个设计模型](../api/api-models.md)、[SSE 事件](../api/api-events.md)、[API 破坏性变更与迁移记录](../api/breaking-changes.md)。
+
+<a id="operations"></a>
+
+## 7. 非业务 HTTP 入口、CLI 与运行默认值
+
+### 7.1 运维与分发入口
+
+以下入口不计入上节 151 个业务操作。
+
+| 入口 | 能力 |
+|---|---|
+| `GET /openapi.json` | 当前进程生成的运行时 OpenAPI；本次核对的方法/路径/operationId 与 rc.51 设计操作集一致 |
+| `GET /readyz` | 存储就绪探针；不包含在业务 OpenAPI 中，不代表全部外部依赖就绪 |
+| `zeekagent` | 启动单 worker 本机服务，可设置 host、port、data-dir、allowed-origin |
+| `zeekagent --version` | 读取包版本 |
+| `zeekagent database backup` | 停服后生成一致 SQLite 备份和清单 |
+| `zeekagent database validate <backup_directory>` | 校验备份完整性与可恢复结构 |
+| `zeekagent database restore <backup_directory>` | 离线暂存迁移和受控替换，生成恢复审阅报告 |
+| `zeekagent database status` | 读取恢复日志或待审阅报告 |
+| `zeekagent database activate --restore-id … --review-digest …` | 核对报告后显式启用；原有暂停任务仍需逐个恢复 |
+| `zeekagent database recover finish` / `rollback` | 继续或回滚中断的数据库替换 |
+| `zeekagent-sandbox status` / `prepare` | 检查容器依赖，或显式准备选定镜像 |
+| `zeekagent provider-runtime validate chatdeepseek` | 校验随包 SDK 锁及适用环境 |
+| `zeekagent provider-runtime install chatdeepseek` | 按需下载并安装独立 SDK 环境，返回可配置的引用 |
+
+FastAPI 内嵌 `/docs` 和 `/redoc` 页面当前关闭。源码、wheel/sdist、uv/setuptools 构建、依赖锁和 ripgrep 资源均位于 CoreService；当前 Python 约束是 `>=3.12,<3.13`。交付方式是 Python 包和 CLI，尚不是完整跨平台独立可执行安装包。
+
+数据库默认位于 `~/.zeek/zeek.db`；可通过数据目录设置改变位置。备份/恢复覆盖数据库，不反向恢复外部文件、模型请求、Git 推送或 Gist 发布；恢复后轮换事件身份并阻止旧队列、授权和配置未经核对重放。详见[离线恢复](database-restoration.md)和[检查点保留](checkpoint-retention.md)。
+
+### 7.2 主要默认值
+
+| 设置 | 默认值 | 说明 |
+|---|---|---|
+| 单主任务子 Agent 上限 | 5 | 一层委派；可配置 |
+| 全服务模型请求并发 | 10 | 主/子/辅助模型共享容量；可配置 |
+| 单工具超时 | 120 秒 | 按契约覆盖，不代表所有后台进程只能运行 120 秒 |
+| 单任务累计活动时长 | 3600 秒 | 到限暂停，等待审批不计入；可配置 |
+| SSE 细粒度事件保留 | 7 天 | 过期后使用业务快照恢复，不承诺无限回放 |
+| 每原生线程检查点目标 | 最近 100 个 | 分叉/等待/恢复依赖受保护，可超过目标数 |
+| 升级备份数量 | 最近 5 份 | 配置与实际保留保护共同作用 |
+| 自动记忆检索 | 开启 | 与自动提取独立 |
+| 自动记忆提取 | 关闭 | 可独立选择提取模型 |
+| 记忆 Top-K / 注入预算 | 5 条 / 2048 token 估算 | 用户+当前项目合计；按完整条目选择 |
+| 自动上下文压缩 | 开启；输入额度 85% 触发 | 默认近期 20 轮、事实边界 50 轮；受固定/容量约束 |
+| 普通文本工具预览 | 2000 字符 | 完整结果保留；个别工具有独立分页契约 |
+| 默认搜索服务 | Tavily | Brave 可选，需独立搜索凭据 |
+| Gist 默认可见性 | 公开 | 每次先预览，再显式发布 |
+| 分享预览有效期 | 30 分钟 | 接受发布后继续使用冻结内容 |
+| 导出总量限制 | 64 MiB | 服务自定限制，可配置 |
+| Gist 限制 | 单文件 1 MiB、合计 5 MiB、最多 20 文件 | 本服务限制，不宣称为 GitHub 平台额度 |
+| HTTP 请求总量 | 16 MiB | 上传也包含 multipart 开销；可配置 |
+
+原始会话/记忆不默认自动删除；长期保留与细粒度 SSE/checkpoint 保留策略不同。所有具体配置的合法范围、热更新/重启边界以对应数据模型和[设置说明](settings.md)为准。
+
+<a id="boundaries"></a>
+
+## 8. 当前缺口、验证边界与 V2
+
+### 8.1 仍须完成的 V1 工作
+
+| 项目 | 当前事实 | 追踪 |
+|---|---|---|
+| 全目录原生 Provider | 83 项目录完整，但 71 项原生执行尚未接通；专用参数、云认证、旧 SDK 依赖及平台组合需继续实现 | I07m2b–I07m4 |
+| SDK 分发完整性 | 首个 ChatDeepSeek Windows 锁已验证；自动解析、其他平台锁和完整目录联合验收未完成 | I07m3b |
+| 对话即时“记住” | 记忆 CRUD/搜索/提取已有；没有可供 Agent 直接调用的记忆写入工具 | R06-03、I16i |
+| Agent 工具目录一致性 | Git 三个写工具和 run_workflow 已有执行接入，但静态 effective_tools 尚未列入 | I26g4e |
+| 复杂运行组合 | 会话配置、模型/模式生效、权限撤销、恢复和未知副作用的剩余联合场景仍须核查 | I26g4d、I25/I26 |
+| 外部账号验收 | Provider、搜索、GitHub/Gist、MCP/OAuth 等真实服务需逐项记录；模拟或本机协议服务不替代真实账号验证 | I26/I27 |
+| 正式分发验收 | 实际 Windows/macOS/Linux 安装运行、容器引擎、最终构建、恢复及运维交付未全部完成 | I27 |
+
+本次没有以原验收台账的“已有证据”自动判定每个原始描述全部成立。例如 R06-03 的 API 证据不能证明对话工具链已经接通；工作流拖拽/面板属于 UI，Python/JS 节点已移出 V1。具体需求继续对照[122 项验收台账](acceptance-ledger.md)和[已确认决策](../architecture/architecture-decisions.md)。
+
+### 8.2 不属于当前已交付能力
+
+- V2：Python/JS 工作流代码节点、PTY、Sim 极简 Agent、第二层子 Agent 委派、知识图谱、云同步。
+- V2：Plugin/工作流市场、发布浏览社区、自动更新及完整自动依赖树管理。
+- 后续扩展：Python Extension 的实际第三方运行加载，目前只有声明注册。
+- V2：硬 token/费用预算、检查点增量压缩方案、摘要质量反馈与高级历史分析等规划项。
+- 未交付：音视频与通用文件格式解析、常驻本地大模型/权重管理、完整跨平台独立可执行安装包。
+- 服务范围外：UI 会话布局、图形编辑器、状态/上下文依赖图的视觉呈现、IDE 面板。CoreService 提供相关数据和操作接口。
+
+最近实现阶段的完整发布剩余估算为 **18%–30%、9–17 开发人日**，前提是环境齐备，且不是由接口数量推导的完成率。本次为文档盘点，新增暴露的缺口需后续实施评估，不据此下调剩余估算。
+
+## 9. 盘点依据与后续维护
+
+本页以 [FastAPI 应用](../../src/zeekagent/api/app.py)、实际路由、[固定 Agent 定义](../../src/zeekagent/builtin/agents.py)、[工具构造入口](../../src/zeekagent/runtime/file_tools.py)、[命令类型](../../src/zeekagent/domain/commands.py)、[随包 Provider 目录](../../src/zeekagent/data/provider_integrations.json)、OpenAPI 和各子系统最新实施记录交叉核对。
+
+本次验证检查：151 个方法/路径/operationId 与设计和运行时一致；83 项 Provider 的 ID、名称、包、状态及已支持协议完整对应随包数据；固定工具/Agent/命令名称一致；本页及四份同步文档的 892 个本地链接/锚点通过。没有启动模型、安装额外依赖或调用外部账号；仅修改文档，未运行应用测试或全量套件。
+
+后续增加能力时同步本页、任务清单和实施记录；API 改变同步人类参考与 OpenAPI，破坏性影响另写[兼容性记录](../api/breaking-changes.md)。更新 Provider 时同步总数、可用/待适配数量、协议组合和安装限制；登记、可调用、本机就绪、真实账号通过分别记录。
