@@ -25,7 +25,13 @@ response 包含 status、headers、data，以及非 JSON 内容的可选 body_ba
 
 Rust 操作目录与前端类型均来自 OpenAPI；未列出的 URL／头／参数不能穿透。必填版本头缺失时在发请求前报错；规范要求幂等键且调用者未提供时，使用本次 UUID 请求身份作为键。写请求没有自动重试。
 
-## SSE
+## Provider SDK 本机命令
+
+`provider_runtime` 接收 `request_id`、`request { integration_id, action, proxy_env }` 和 Channel。action 仅为 inspect／install；代理仅接受环境变量名。命令不接收 URL、Python 路径、锁文件、数据目录或 Provider 密钥。
+
+结果沿用 response／error：data 包含 integration_id、sdk_runtime_ref、installed、packages、system、machine。只有 installed=true 才可称为已安装；检查锁得到引用不等于已安装。安装仅适用于当前内置服务，取消、切换连接和退出使用现有活动请求令牌收束拥有的安装进程。外部模式返回 managed_service_required，由外部服务自身 CLI 安装。详见 [SDK 说明](builtin-providers.md)。
+
+## SSE 订阅
 
 stream_state 为 connected、reconnecting、reset_required、failed、closed。stream_event 包含完整公开事件信封及独立签名 cursor。Rust 解析帧并按序交付，前端去重和投影；UI 生命周期重建必须从快照恢复，不从遗留消息猜测游标。
 

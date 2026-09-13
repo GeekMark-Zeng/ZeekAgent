@@ -1,0 +1,120 @@
+import { useEffect, useRef, useState } from "react";
+import {
+  providerRuntime,
+  type ProviderRuntimeInfo,
+} from "../../bridge/provider-runtime-client";
+import { useClient } from "../../state/client-context";
+import { text, type RecordValue } from "../../state/records";
+import { Button, Field } from "../../ui";
+import { Localized } from "../../i18n";
+import { sdkIntegrations } from "./provider-definition";
+
+export function ProviderRuntimeSetup({
+  definition,
+  onReference,
+}: {
+  definition: RecordValue;
+  onReference: (reference: string) => void;
+}) {
+  const { serviceConnection, endpoint, connected } = useClient();
+  const id = text(definition.integration_id);
+  const [info, setInfo] = useState<ProviderRuntimeInfo | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [proxy, setProxy] = useState("");
+  const active = useRef<AbortController | null>(null);
+  useEffect(() => {
+    setInfo(null);
+    setError("");
+    return () => active.current?.abort();
+  }, [id, endpoint, connected]);
+  if (!sdkIntegrations.has(id)) return null;
+  const run = async (action: "inspect" | "install") => {
+    if (active.current) return;
+    const controller = new AbortController();
+    active.current = controller;
+    setBusy(true);
+    setError("");
+    try {
+      const result = await providerRuntime(
+        id,
+        action,
+        proxy.trim(),
+        controller.signal,
+      );
+      if (controller.signal.aborted) return;
+      setInfo(result);
+      if (
+        result.installed &&
+        (action === "install" || !definition.sdk_runtime_ref)
+      )
+        onReference(result.sdk_runtime_ref);
+    } catch (error) {
+      if (!controller.signal.aborted)
+        setError(error instanceof Error ? error.message : String(error));
+    } finally {
+      active.current = null;
+      setBusy(false);
+    }
+  };
+  return (
+    <Localized>
+      <div className="provider-runtime-setup">
+        <h4>Provider SDK</h4>
+        {serviceConnection?.mode === "managed" ? (
+          <>
+            <p className="muted small">
+              Install the reviewed SDK in the built-in service. Save the
+              connection to apply its reference.
+            </p>
+            <Field label="Installer proxy environment variable">
+              <input
+                value={proxy}
+                disabled={busy}
+                onChange={(event) => setProxy(event.target.value)}
+                placeholder="Optional: HTTPS_PROXY"
+              />
+            </Field>
+            <div className="actions">
+              <Button
+                disabled={busy || !connected}
+                onClick={() => void run("inspect")}
+              >
+                Check SDK
+              </Button>
+              <Button
+                disabled={busy || !connected}
+                onClick={() => void run("install")}
+              >
+                {busy ? "Setting up SDK…" : "Install SDK"}
+              </Button>
+              {busy && (
+                <Button onClick={() => active.current?.abort()}>
+                  Cancel setup
+                </Button>
+              )}
+            </div>
+            {info && (
+              <p role="status">
+                {info.installed
+                  ? "Bundled SDK installed"
+                  : "Bundled SDK not installed"}{" "}
+                · {info.packages} <span>locked packages</span>
+              </p>
+            )}
+          </>
+        ) : (
+          <p className="muted small">
+            For an external service, install its SDK with CoreService CLI and
+            enter the resulting reference in advanced settings.
+          </p>
+        )}
+        {error && (
+          <p className="error-panel" role="alert">
+            {error}
+          </p>
+        )}
+      </div>
+    </Localized>
+  );
+}

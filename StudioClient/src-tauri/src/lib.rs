@@ -1,4 +1,5 @@
 pub mod bridge;
+pub mod provider_runtime;
 pub mod sidecar;
 pub mod transport;
 
@@ -55,6 +56,7 @@ pub fn run() {
             commands::subscribe_events,
             commands::cancel_request,
             commands::connection,
+            commands::provider_runtime,
             commands::upload_file,
             commands::download_file,
             commands::choose_directory,

@@ -83,3 +83,13 @@ S08 的原生窗口自动操作因 Computer Use 应用访问授权超时未完�
 [深色模型菜单](composer-picker-dark.png) · [浅色模型菜单](composer-picker-light.png) · [800×600 中文模型菜单](composer-picker-compact.png) · [中文模式菜单](composer-mode-compact.png)
 
 截图使用独立 profile 和本地测试 Provider，不包含用户凭据或外部模型请求。搜索后按 Enter 选择模型、方向键选择 Plan、Esc 恢复焦点均在真实 WebView 验证；模型和模式从 CoreService 读回确认，详见 [测试说明](../testing.md)。
+
+## S17：内置 Provider 目录与快速接入
+
+目录与已配置实例使用独立标签，卡片沿用主题变量、12px 圆角、图标与主按钮。提供名称搜索、可用／待适配筛选、真实目录修订和内置详情入口。
+
+快速接入弹窗宽 700px、正文留白 24px。有预设的接入，未填写的必填输入只有 API Key，地址／协议／模型可在高级设置修改；SDK 接入明确标出安装动作。800×600 中文窗口中弹窗范围 x=46.5–746.5px，底部按钮可见，文档没有横向溢出。
+
+[深色目录](builtin-providers-dark.png) · [浅色目录](builtin-providers-light.png) · [API Key 快速连接](builtin-connect-light.png) · [SDK 接入](builtin-connect-sdk-dark.png) · [800×600 中文](builtin-connect-compact.png)
+
+截图来自真实桌面，保存于输入测试密钥之前。加密凭据绑定、环境检查、模型声明读回和退出清理见 [测试说明](../testing.md)。

@@ -174,6 +174,22 @@ impl ServiceManager {
         }
     }
 
+    pub(crate) async fn runtime_paths(&self, endpoint: &str) -> Result<SidecarPaths, ClientError> {
+        let inner = self.inner.lock().await;
+        if inner.config.mode != ConnectionMode::Managed
+            || inner
+                .process
+                .as_ref()
+                .is_none_or(|process| process.endpoint != endpoint)
+        {
+            return Err(ClientError::new(
+                "managed_service_required",
+                "Install SDK dependencies in the built-in service, or use the external service CLI and enter its runtime reference.",
+            ));
+        }
+        Ok(self.paths.clone())
+    }
+
     fn save(&self, config: &ConnectionConfig) -> Result<(), ClientError> {
         let parent = self.paths.config_path.parent().ok_or_else(|| {
             ClientError::new("configuration_error", "Missing configuration directory.")

@@ -21,7 +21,10 @@ export const sdkIntegrations = new Set([
   "chatollama",
 ]);
 
-export function providerDefinitionIssues(definition: RecordValue): string[] {
+export function providerDefinitionIssues(
+  definition: RecordValue,
+  allowMissingRuntime = false,
+): string[] {
   const issues = validateBody("patchProvider", { definition });
   const integration = text(definition.integration_id);
   const required = {
@@ -32,7 +35,11 @@ export function providerDefinitionIssues(definition: RecordValue): string[] {
     issues.push(
       "This native protocol requires its matching built-in integration.",
     );
-  if (sdkIntegrations.has(integration) && !text(definition.sdk_runtime_ref))
+  if (
+    sdkIntegrations.has(integration) &&
+    !text(definition.sdk_runtime_ref) &&
+    !allowMissingRuntime
+  )
     issues.push(
       "Install or select the SDK runtime before saving this integration.",
     );

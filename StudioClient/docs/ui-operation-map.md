@@ -1,11 +1,13 @@
 # 逐接口入口映射
 
-当前契约共 149 个操作。以下是代码接入映射；真实环境验收范围见 [测试说明](testing.md)。
+当前契约共 151 个操作。以下是代码接入映射；真实环境验收范围见 [测试说明](testing.md)。
 
 专用页面中没有常驻按钮的低频操作，通过相同功能区域的「更多操作」访问完整 Schema 表单；确认结果由共用 OperationResult／JobMonitor 继续处理。全部主动 CoreService 请求、响应和 SSE 均由 Rust 处理，再通过 Tauri Channel 交给 React。
 
 | 分组 | 操作 | 方法／路径 | 客户端入口 | 状态 |
 |---|---|---|---|---|
+| Providers | `listProviderIntegrations` | `GET /api/v1/provider-integrations` | [内置 Provider 目录](../src/features/providers/BuiltinProviders.tsx) | 已接入 |
+| Providers | `getProviderIntegration` | `GET /api/v1/provider-integrations/{integration_id}` | [目录详情／快速接入校验](../src/features/providers/ProviderCreateDialog.tsx) | 已接入 |
 | Service | `getHealth` | `GET /api/v1/health` | [顶部服务连接／设置](../src/features/shared/ConnectionDialog.tsx) | 已接入 |
 | Service | `getCapabilities` | `GET /api/v1/capabilities` | [顶部服务连接／设置](../src/features/shared/ConnectionDialog.tsx) | 已接入 |
 | Service | `getServiceSettings` | `GET /api/v1/service/settings` | [顶部服务连接／设置](../src/features/shared/ConnectionDialog.tsx) | 已接入 |

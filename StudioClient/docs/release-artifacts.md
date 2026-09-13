@@ -4,9 +4,9 @@
 
 | 产物 | 字节数 | SHA-256 |
 |---|---:|---|
-| `src-tauri/target/release/zeekagent-studio.exe` | 16102912 | `604c64d6b879bbef98d9774e581e285d79e1d2f64f9ceeb61c704d8ba69aa0fa` |
-| `src-tauri/target/release/zeekagent-core.exe` | 231424 | `f7311a350b25a8ca4a572389802bec3c181cff41b3bcd758196fe5d61584a4d7` |
-| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 55517028 | `21301d9c3aa20e4313f78ee2c20c93ddcf4a5eae10a6fd63fa49804c2d09fd50` |
+| `src-tauri/target/release/zeekagent-studio.exe` | 16218624 | `735b8cd98e38c739b5a9a9c556c7292622ffe52287f74dbc426b56177b84c177` |
+| `src-tauri/target/release/zeekagent-core.exe` | 232448 | `8434514f029f3534108cdb982800cf583a223f9ae55c236f4709a89f7f044e4e` |
+| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 55770403 | `3a3771bb68844cd0bd0bb0cd1374d8b66dee024e0c62e1fdecc75e8084f08fb5` |
 
 产物保留在本机构建目录，不提交二进制到 Git。使用 `npm run desktop:build` 可以重新构建；不同构建环境或构建时间可能产生不同二进制校验值。
 
@@ -23,3 +23,5 @@ Sidecar 基线已在 S09 验证自动启动、健康检查、真实工作区创�
 当前安装包已更新至 S14 客户端与 CoreService rc.49：支持共享上下文窗口、输出限制及模型思考强度。最新服务端经正常构建流程打入 Sidecar，已验证实际模型编辑及创建读回。S13 中未支持模型参数的说明仅适用于当时的旧基线。
 
 当前安装包包含 S15：模式和模型移至输入区发送按钮左侧，使用统一圆角菜单，支持模型搜索、Provider 分组、键盘选择和保存期间发送保护。真实桌面模型／模式读回、深浅主题及 800×600 中文窗口已验证，保留 rc.49 Sidecar 及之前全部功能。
+
+当前安装包更新至 S16–S17 与 CoreService rc.52：151 个接口契约、五种协议、内置 Provider 独立目录、API Key 和常用模型预设、SDK 安装桥接及发现缓存。Sidecar 包含当前服务及 SDK 安装入口，实际桌面凭据绑定、双主题／中文／窄视口和正常退出已验证；SDK 依赖按所选接入首次安装，不把八套依赖全部预装。预设与环境限制见 [内置服务商](builtin-providers.md)。

@@ -84,4 +84,18 @@ impl BridgeState {
         self.finish(&request.request_id);
         result
     }
+    pub async fn provider_runtime(
+        &self,
+        id: &str,
+        request: &crate::provider_runtime::RuntimeRequest,
+    ) -> Result<ServiceResponse, ClientError> {
+        request.validate()?;
+        let (client, cancel) = self.begin(id)?;
+        let result = match self.service.runtime_paths(client.endpoint()).await {
+            Ok(paths) => crate::provider_runtime::execute(paths, request, cancel).await,
+            Err(error) => Err(error),
+        };
+        self.finish(id);
+        result
+    }
 }

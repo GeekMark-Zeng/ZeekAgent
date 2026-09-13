@@ -162,6 +162,7 @@ run(uv, [
   join(wheels, wheel),
 ]);
 cpSync(join(studio, "sidecar/studio_core.py"), join(staging, "studio_core.py"));
+cpSync(join(studio, "sidecar/studio_provider_runtime.py"), join(staging, "studio_provider_runtime.py"));
 run(python, [
   "-I",
   "-c",

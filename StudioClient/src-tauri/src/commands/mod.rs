@@ -36,6 +36,18 @@ pub async fn service_request(
     send_result(request.request_id, result, &on_event);
     Ok(())
 }
+
+#[tauri::command]
+pub async fn provider_runtime(
+    request_id: String,
+    request: crate::provider_runtime::RuntimeRequest,
+    on_event: Channel<BridgeEvent>,
+    state: State<'_, BridgeState>,
+) -> Result<(), ()> {
+    let result = state.provider_runtime(&request_id, &request).await;
+    send_result(request_id, result, &on_event);
+    Ok(())
+}
 #[tauri::command]
 pub async fn subscribe_events(
     subscription: Subscription,

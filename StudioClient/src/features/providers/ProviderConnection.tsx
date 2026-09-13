@@ -11,6 +11,7 @@ import { request } from "../../bridge/channel-client";
 import { SchemaFields } from "../shared/SchemaFields";
 import { schemas } from "../../contracts/schemas";
 import { Localized } from "../../i18n";
+import { ProviderRuntimeSetup } from "./ProviderRuntimeSetup";
 import {
   providerDefinitionIssues,
   providerProtocols,
@@ -162,6 +163,12 @@ export function ProviderConnection({
               />
             </Field>
           </>
+        )}
+        {!embedding && (
+          <ProviderRuntimeSetup
+            definition={definition}
+            onReference={(value) => update("sdk_runtime_ref", value)}
+          />
         )}
         <div className="actions">
           <Button icon="shield" onClick={credential}>

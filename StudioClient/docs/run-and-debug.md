@@ -174,6 +174,8 @@ npm run desktop:build
 
 ## 验证命令
 
+内置 Provider 的 SDK 可在快速连接时自动安装，也可在连接页检查／安装。SDK 不要求用户另装 Python，默认按服务携带的精确锁下载依赖；代理只填写已有环境变量名，例如 `ALL_PROXY`。外部模式需在外部 CoreService 的实际数据目录运行 `zeekagent provider-runtime install <integration_id> --data-dir <目录>`，再把返回引用填入客户端，详见 [SDK 说明](builtin-providers.md)。
+
 按修改范围选择执行，不必每次运行全部用例：
 
 ```powershell

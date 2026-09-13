@@ -10,6 +10,13 @@ fn run() -> Result<i32, Box<dyn std::error::Error>> {
     if !runtime.is_absolute() {
         return Err("The runtime directory must be absolute".into());
     }
+    let mut args = args.peekable();
+    let script = if args.peek().is_some_and(|arg| arg == "--provider-runtime") {
+        args.next();
+        "studio_provider_runtime.py"
+    } else {
+        "studio_core.py"
+    };
     #[cfg(windows)]
     let _job = {
         let mut limits = win32job::ExtendedLimitInfo::new();
@@ -26,7 +33,7 @@ fn run() -> Result<i32, Box<dyn std::error::Error>> {
     let mut command = Command::new(python);
     command
         .args(["-I", "-u"])
-        .arg(runtime.join("studio_core.py"))
+        .arg(runtime.join(script))
         .args(args)
         .stdin(Stdio::inherit())
         .stdout(Stdio::inherit())

@@ -11,7 +11,13 @@ import {
   type ProviderAuthDraft,
 } from "./ProviderAuthentication";
 import { ProviderCreateFields } from "./ProviderCreateFields";
-import { providerDefinitionIssues } from "./provider-definition";
+import {
+  providerDefinitionIssues,
+  sdkIntegrations,
+} from "./provider-definition";
+import { useQuery } from "../../state/queries";
+import { BuiltinProviderFields } from "./BuiltinProviderFields";
+import { providerRuntime } from "../../bridge/provider-runtime-client";
 
 export function ProviderCreateDialog() {
   const {
@@ -25,6 +31,14 @@ export function ProviderCreateDialog() {
     serviceConnection,
   } = useClient();
   const initial = record(dialog?.initial ?? dialog?.options?.body);
+  const builtinId = text(record(initial.definition).integration_id);
+  const integration = useQuery(
+    "getProviderIntegration",
+    { path: { integration_id: builtinId } },
+    !!builtinId,
+  );
+  const [proxyEnv, setProxyEnv] = useState("");
+  const installer = useRef<AbortController | null>(null);
   const [body, setBody] = useState<RecordValue>(() => ({
     ...initial,
     definition: {
@@ -42,7 +56,11 @@ export function ProviderCreateDialog() {
     enabled: initial.enabled ?? true,
   }));
   const [auth, setAuth] = useState<ProviderAuthDraft>(() => ({
-    mode: text(record(initial.definition).credential_ref) ? "reference" : "key",
+    mode: text(record(initial.definition).credential_ref)
+      ? "reference"
+      : builtinId === "chatollama"
+        ? "none"
+        : "key",
     secret: "",
     envVar: "",
     reference: text(record(initial.definition).credential_ref),
@@ -72,6 +90,7 @@ export function ProviderCreateDialog() {
     }
     return () => {
       generation.current++;
+      installer.current?.abort();
     };
   }, [api, endpoint, connected, serviceConnection]);
   useModalFocus(panel, () => {
@@ -90,7 +109,7 @@ export function ProviderCreateDialog() {
       invalid.reportValidity();
       return;
     }
-    const submitted = {
+    const submitted: RecordValue & { definition: RecordValue } = {
       ...body,
       definition: {
         ...record(body.definition),
@@ -98,6 +117,27 @@ export function ProviderCreateDialog() {
           auth.mode === "reference" ? auth.reference.trim() : null,
       },
     };
+    const installSdk =
+      sdkIntegrations.has(text(submitted.definition.integration_id)) &&
+      !text(submitted.definition.sdk_runtime_ref) &&
+      serviceConnection?.mode === "managed";
+    if (
+      builtinId &&
+      (!integration.loaded ||
+        integration.row.implementation_status !== "available" ||
+        submitted.definition.integration_id !== builtinId ||
+        !(
+          Array.isArray(integration.row.supported_protocols) &&
+          integration.row.supported_protocols.includes(
+            submitted.definition.protocol,
+          )
+        ))
+    ) {
+      setError(
+        "The selected built-in integration is unavailable or does not support this protocol.",
+      );
+      return;
+    }
     const credentialBody =
       auth.mode === "key"
         ? {
@@ -116,7 +156,7 @@ export function ProviderCreateDialog() {
           : null;
     const errors = [
       ...validateBody("createProvider", submitted),
-      ...providerDefinitionIssues(submitted.definition),
+      ...providerDefinitionIssues(submitted.definition, installSdk),
       ...(credentialBody
         ? validateBody("createCredential", credentialBody)
         : []),
@@ -128,6 +168,28 @@ export function ProviderCreateDialog() {
     const started = generation.current;
     const isCurrent = () => started === generation.current;
     try {
+      if (installSdk) {
+        setPhase("Installing SDK…");
+        const controller = new AbortController();
+        installer.current = controller;
+        const runtime = await providerRuntime(
+          text(submitted.definition.integration_id),
+          "install",
+          proxyEnv.trim(),
+          controller.signal,
+        );
+        if (!isCurrent()) return;
+        if (!runtime.installed)
+          throw new Error("The SDK environment did not become ready.");
+        submitted.definition.sdk_runtime_ref = runtime.sdk_runtime_ref;
+        setBody((current) => ({
+          ...current,
+          definition: {
+            ...record(current.definition),
+            sdk_runtime_ref: runtime.sdk_runtime_ref,
+          },
+        }));
+      }
       if (credentialBody) {
         setPhase("Saving credential…");
         const credential = record(
@@ -176,6 +238,7 @@ export function ProviderCreateDialog() {
         );
       }
     } finally {
+      installer.current = null;
       pending.current = false;
       setBusy(false);
       setPhase("");
@@ -211,9 +274,21 @@ export function ProviderCreateDialog() {
               disabled={busy || connectionChanged}
               className="provider-create-form"
             >
-              <ProviderCreateFields value={body} onChange={setBody}>
-                <ProviderAuthentication value={auth} onChange={setAuth} />
-              </ProviderCreateFields>
+              {builtinId ? (
+                <BuiltinProviderFields
+                  value={body}
+                  onChange={setBody}
+                  integration={integration.row}
+                  proxyEnv={proxyEnv}
+                  onProxyChange={setProxyEnv}
+                >
+                  <ProviderAuthentication value={auth} onChange={setAuth} />
+                </BuiltinProviderFields>
+              ) : (
+                <ProviderCreateFields value={body} onChange={setBody}>
+                  <ProviderAuthentication value={auth} onChange={setAuth} />
+                </ProviderCreateFields>
+              )}
             </fieldset>
             {savedCredential && (
               <div className="provider-credential-saved" role="status">
@@ -236,17 +311,39 @@ export function ProviderCreateDialog() {
                 {error}
               </p>
             )}
+            {builtinId && integration.error && (
+              <p className="error-panel" role="alert">
+                {integration.error.message}
+              </p>
+            )}
           </div>
           <footer>
+            {busy && phase === "Installing SDK…" && (
+              <Button onClick={() => installer.current?.abort()}>
+                Cancel setup
+              </Button>
+            )}
             <Button disabled={busy} onClick={closeDialog}>
               Close
             </Button>
             <Button
               primary
-              disabled={busy || connectionChanged}
+              disabled={
+                busy ||
+                connectionChanged ||
+                (!!builtinId && (!integration.loaded || !!integration.error))
+              }
               onClick={() => void save()}
             >
-              {busy ? phase : "Create provider"}
+              {busy
+                ? phase
+                : builtinId
+                  ? sdkIntegrations.has(builtinId) &&
+                    !record(body.definition).sdk_runtime_ref &&
+                    serviceConnection?.mode === "managed"
+                    ? "Connect and install SDK"
+                    : "Connect provider"
+                  : "Create provider"}
             </Button>
           </footer>
         </section>

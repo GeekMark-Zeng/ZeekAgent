@@ -1,14 +1,16 @@
 # CoreService 功能实现清单
 
-基线：CoreService OpenAPI `1.0.0-rc.49`，149 个操作、111 条路径、300 个模型；README 引用的 73 份文档已建立可核对的来源清单。
+基线：CoreService OpenAPI `1.0.0-rc.52`，151 个操作、113 条路径、302 个模型；README 引用的 76 份文档已建立可核对的来源清单。
 
-客户端已接入全部 149 个契约操作的处理路径。147 个操作可从专用界面或所在功能的「更多操作」表单访问；`streamEvents` 由 Rust 自动订阅，OAuth `completeAuthorizationCallback` 是浏览器返回 CoreService 的回调，不由 React 发起。逐项对应关系见 [接口入口映射](ui-operation-map.md)。
+客户端已接入全部 151 个契约操作的处理路径。149 个操作可从专用界面或所在功能的「更多操作」表单访问；`streamEvents` 由 Rust 自动订阅，OAuth `completeAuthorizationCallback` 是浏览器返回 CoreService 的回调，不由 React 发起。逐项对应关系见 [接口入口映射](ui-operation-map.md)。本轮核对见 [兼容性与能力报告](service-compatibility-audit.md)。
 
 “已实现”表示客户端入口、真实请求、响应处理及所需状态保护已具备，不表示每个第三方服务、平台或外部副作用都已经实机验收。共享上下文窗口、模型思考强度及兼容边界见 [模型参数支持核对](model-parameter-support.md)。常用操作使用专用界面，低频操作及完整参数使用契约生成的表单。
 
 | 功能 | 客户端入口与实现 | 状态 | 验收证据／边界 |
 |---|---|---|---|
 | 连接、健康、能力、服务设置 | 顶部连接面板、设置；Rust 回环连接 | 已实现 | 原生启动、Rust 路由／错误测试；真实 CoreService 健康读取 |
+| 内置 Provider 目录与快速接入 | Settings 独立内置目录、可用／待适配筛选、详情、API Key 与模型预设 | 已实现 | 目录取实时状态，五协议、9 项预设接入；未知模型／实例地址需配置，pending 不启用；见 builtin-providers.md |
+| 独立 SDK 环境 | Rust／Channel 本机安装、连接页检查／安装、外部引用 | 已实现 | 八种真实锁只读核对、Groq 实际安装及 CoreService 引用验证；Windows x64，外部服务通过其 CLI 安装 |
 | CoreService Sidecar 分发与生命周期 | 默认内置模式；可选外部模式 | 已实现 | 完整 Python／锁定依赖随包分发；就绪身份、独立目录、退出／父进程异常清理、原生命令及插件 venv 验证；Windows x64 |
 | 工作区注册、改名、分层配置、导入导出 | 首页／侧栏打开文件夹、新建会话、设置 → 工作区 | 已实现 | 真实 Rust 注册及会话绑定，目录复用／取消／连接过期定向测试；原生选择自动确认的焦点限制见测试说明 |
 | 会话、归档、树、搜索、消息与轮次 | 左侧会话栏、对话、更多操作 | 已实现 | 真实会话／版本化修改／消息读回；界面请求契约检查 |

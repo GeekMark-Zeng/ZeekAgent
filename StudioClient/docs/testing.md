@@ -2,6 +2,26 @@
 
 验收日期：2026-09-13。CoreService 源代码未在本任务中修改。
 
+## S16–S17：rc.52 与内置 Provider
+
+- S16 先复现新协议／SDK 字段校验失败和原生协议显示错误，随后 18 项受影响前端、3 项 Node 契约通过；兼容文件最终 6 项通过。契约无漂移：151 操作／113 路径／302 模型／76 份文档。
+- S17 快速接入测试覆盖只填 Key、安装先于凭据、真实引用绑定、失败／取消不写入、外部服务路径隔离、目录状态变化、连接过期、缓存发现、预设声明语义和 SDK 编辑器引用保留。完整前端 28 文件／163 项、完整 Rust 常规 22 项，各只执行一次，因为本批修改共享契约及 Rust Bridge。
+- 真实随包检查：八个 SDK 锁产生唯一引用，未安装环境返回 false，不创建依赖目录（4.39 秒）。真实 Rust Bridge 安装 Groq 锁、再次检查为已安装、创建 Provider 保留引用且无 sdk_runtime_unavailable（39.17 秒）；未调用外部模型，临时目录由测试清理。
+- 实际 Windows 程序通过 Tauri Channel 读回目录修订 2026-09-13.3、83 项／19 可用，以及 Groq 35 个包的未安装状态。前端仅填写测试 API Key，创建 OpenAI Provider 与 gpt-4.1-mini 配置，真实凭据为 system_keyring／available；Provider 响应和 localStorage 不含 Key。
+- 深浅主题及 800×600 中文窗口验证完成；弹窗宽 700px，正文留白 24px。窄窗口文档 scrollWidth=793px，小于 800px 视口，底部按钮 y=569px 可见。测试窗口正常退出且 Sidecar 停止，测试钥匙环条目及隔离数据已清理。
+- TypeScript、615 项静态文案、Tauri／NSIS 构建通过。没有重复 CoreService 的全量测试，也没有使用真实云账号或 Ollama 推理服务；macOS／Linux 和额外实例环境仍需各自验收。
+
+```powershell
+npm test -- tests/builtin-providers.test.tsx tests/provider-creation.test.tsx tests/provider-settings.test.tsx tests/provider-compatibility.test.tsx
+npm test
+cargo test --manifest-path src-tauri/Cargo.toml --no-default-features
+cargo test --manifest-path src-tauri/Cargo.toml --no-default-features --test provider_runtime bundled_catalog_plans_return_real_references_without_claiming_installation -- --ignored --test-threads=1
+# Optional network installation test; the value is a variable name, not a proxy URL:
+$env:STUDIO_TEST_PROXY_ENV = 'ALL_PROXY'
+cargo test --manifest-path src-tauri/Cargo.toml --no-default-features --test provider_runtime managed_bridge_installs_a_real_sdk_and_core_accepts_its_reference -- --ignored --test-threads=1
+Remove-Item Env:STUDIO_TEST_PROXY_ENV
+```
+
 ## S15：输入区模式／模型菜单
 
 - 13 项定向测试通过：选择器位置、模型搜索和版本请求、保存期间发送保护及草稿保留、失败恢复、会话工作区范围、主 Agent 和默认模型；菜单覆盖 Portal、键盘、分组、空搜索、焦点恢复、外部点击及 IME；既有引导／排队用例继续通过。
