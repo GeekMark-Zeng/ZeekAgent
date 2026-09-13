@@ -194,3 +194,16 @@ npm run typecheck
 npm run check:locales
 npm run desktop:build
 ```
+
+## S20：工作流拖动回归
+
+- 修复前真实桌面三次连续拖动采样 173 帧，54 帧所有节点都隐藏，108 次隐藏样式变化。节点与连线文档数据没有删除，但受控节点每次重建都会丢失测量尺寸，造成节点与连线反复等待重新测量。
+- 先增加组件测试，确认拖动及外部文档更新后的尺寸保留用例失败；修复后 `workflow-canvas.test.tsx` 3 项与 `workflow-model.test.ts` 7 项通过。验证尺寸和拖动状态保留、外部编辑和断点／状态同步、删除节点及关联边，并确认运行时测量不写入文档。
+- 开发桌面同样 173 帧采样隐藏数为 0。最终生产桌面采样 161 帧，节点隐藏及连线缺失均为 0，视口变换保持不变。Canvas／YAML 切换、刷新草稿及 800×600 画布均保留节点、边及移动位置；双主题截图见 [视觉验收](design/design-qa.md)。
+- TypeScript 及 Tauri／NSIS 构建通过。使用独立 profile，不运行工作流或请求模型；正常退出后 Sidecar 健康端点不可达。只修改工作流画布组件，因此只执行受影响的 10 项测试，未运行完整前端、Rust 或 CoreService 套件。
+
+```powershell
+npm test -- tests/workflow-canvas.test.tsx tests/workflow-model.test.ts
+npm run typecheck
+npm run desktop:build
+```

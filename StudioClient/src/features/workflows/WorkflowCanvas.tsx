@@ -1,4 +1,6 @@
+import { useLayoutEffect, useMemo, useState } from "react";
 import {
+  applyNodeChanges,
   Background,
   Panel,
   useReactFlow,
@@ -36,8 +38,8 @@ function TaskNode({ data, selected }: NodeProps<CanvasNode>) {
           {data.breakpoint && <span className="breakpoint-dot" />}
           {data.status && <span>{data.status}</span>}
         </div>
-        <strong data-no-i18n={data.kind!=="end"}>{data.label}</strong>
-        <p data-no-i18n={!!data.instruction&&data.kind!=="end"}>
+        <strong data-no-i18n={data.kind !== "end"}>{data.label}</strong>
+        <p data-no-i18n={!!data.instruction && data.kind !== "end"}>
           {data.instruction || "Configure typed input and output"}
         </p>
         {data.kind !== "end" && (
@@ -48,13 +50,15 @@ function TaskNode({ data, selected }: NodeProps<CanvasNode>) {
   );
 }
 const nodeTypes = { task: TaskNode };
+const emptyStatuses: Record<string, string> = {};
+const emptyBreakpoints: RecordValue[] = [];
 export function WorkflowCanvas({
   document,
   onChange,
   selected,
   onSelect,
-  statuses = {},
-  breakpoints = [],
+  statuses = emptyStatuses,
+  breakpoints = emptyBreakpoints,
 }: {
   document: RecordValue;
   onChange: (document: RecordValue) => void;
@@ -63,26 +67,44 @@ export function WorkflowCanvas({
   statuses?: Record<string, string>;
   breakpoints?: RecordValue[];
 }) {
+  const sourceNodes = useMemo(() => graphNodes(document), [document]);
+  const [nodes, setNodes] = useState(sourceNodes);
+  // Document edits replace semantic data and positions, while the canvas keeps
+  // its measured dimensions and drag state. Dropping measurements hides nodes
+  // until React Flow can measure them again on the next animation frame.
+  useLayoutEffect(() => {
+    setNodes((current) => {
+      const previous = new Map(current.map((node) => [node.id, node]));
+      return sourceNodes.map((node) => ({ ...previous.get(node.id), ...node }));
+    });
+  }, [sourceNodes]);
+  const decoratedNodes = useMemo(
+    () =>
+      nodes.map((node) => ({
+        ...node,
+        selected: node.id === selected,
+        data: {
+          ...node.data,
+          status: statuses[node.id],
+          breakpoint: breakpoints.some(
+            (bp) =>
+              bp.node_id === node.id &&
+              Array.isArray(bp.graph_path) &&
+              bp.graph_path.length === 0,
+          ),
+        },
+      })),
+    [nodes, selected, statuses, breakpoints],
+  );
+  const edges = useMemo(() => graphEdges(document), [document]);
   return (
     <ReactFlowProvider>
       <ReactFlow
-        nodes={graphNodes(document).map((node) => ({
-          ...node,
-          selected: node.id === selected,
-          data: {
-            ...node.data,
-            status: statuses[node.id],
-            breakpoint: breakpoints.some(
-              (bp) =>
-                bp.node_id === node.id &&
-                Array.isArray(bp.graph_path) &&
-                bp.graph_path.length === 0,
-            ),
-          },
-        }))}
-        edges={graphEdges(document)}
+        nodes={decoratedNodes}
+        edges={edges}
         nodeTypes={nodeTypes}
         onNodesChange={(changes) => {
+          setNodes((current) => applyNodeChanges(changes, current));
           let next = document;
           for (const change of changes) {
             if (change.type === "position" && change.position)

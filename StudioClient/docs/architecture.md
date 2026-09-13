@@ -121,3 +121,9 @@ S19 使用 `features/docking` 将会话内容与六个工具面板统一为 Dock
 面板使用 `always` 渲染模式，调整布局时保留 React 实例和滚动容器；恢复默认布局通过 `reuseExistingPanels` 复用内容。布局版本 1 自动保存到本地存储，读取时限制为已知面板／组件，丢弃面板参数并拒绝外部弹出窗口；恢复失败回到默认布局。布局不写入 CoreService，不改变 Rust Channel 传输边界。
 
 布局事件负责持久化，卸载时只释放监听，不能在 DOM 已移除后重新测量浮动窗口并保存零尺寸。普通鼠标浮动标题条拖动暂时让出停靠识别，以避免快速位移与窗口移动手势竞争；松开、取消或失焦后恢复。细节见 [面板布局](panel-layout.md)。
+
+## 11. 工作流画布运行时状态
+
+工作流文档继续保存节点类型、绑定、连线与 `display.studio.nodes` 坐标。`WorkflowCanvas` 单独持有 React Flow 节点的测量尺寸和拖动状态，通过 `applyNodeChanges` 应用画布事件；文档或版本变更按节点 ID 更新语义字段和位置，保留已存在节点的运行时尺寸。新增节点正常测量，移除节点从画布及文档中移除。
+
+不能在每次拖动时丢弃测量尺寸，否则节点及其连线会被隐藏直到重新测量。运行状态、断点与选中样式只做展示叠加，不进入服务文档，也不触发保存操作。参考：[React Flow applyNodeChanges](https://reactflow.dev/api-reference/utils/apply-node-changes)。
