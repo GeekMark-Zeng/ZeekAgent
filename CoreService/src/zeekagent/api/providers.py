@@ -18,6 +18,12 @@ from zeekagent.application.provider_tests import ProviderTests
 from zeekagent.application.providers import ProviderService
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.jobs import JobAccepted
+from zeekagent.domain.provider_integrations import (
+    ProviderIntegration,
+    ProviderIntegrationCatalog,
+    builtin_integration,
+    builtin_integrations,
+)
 from zeekagent.domain.providers import (
     ModelDiscover,
     ModelPage,
@@ -27,6 +33,7 @@ from zeekagent.domain.providers import (
     ProviderPatch,
     ProviderTest,
 )
+from zeekagent.domain.serialization import content_digest
 
 router = APIRouter(prefix="/api/v1", tags=["Providers"])
 
@@ -37,6 +44,22 @@ def provider_service(request: Request) -> ProviderService:
 
 
 Providers = Annotated[ProviderService, Depends(provider_service)]
+
+
+@router.get("/provider-integrations", operation_id="listProviderIntegrations")
+async def list_integrations(response: Response) -> ProviderIntegrationCatalog:
+    catalog = builtin_integrations()
+    response.headers["ETag"] = f'"{content_digest(catalog.model_dump(mode="json"))}"'
+    return catalog
+
+
+@router.get("/provider-integrations/{integration_id}", operation_id="getProviderIntegration")
+async def get_integration(integration_id: str, response: Response) -> ProviderIntegration:
+    integration = builtin_integration(integration_id)
+    if integration is None:
+        raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Provider integration not found.", 404)
+    response.headers["ETag"] = f'"{content_digest(integration.model_dump(mode="json"))}"'
+    return integration
 
 
 @router.post(

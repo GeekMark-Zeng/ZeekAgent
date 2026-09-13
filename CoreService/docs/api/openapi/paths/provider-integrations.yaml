@@ -1,0 +1,83 @@
+/api/v1/provider-integrations:
+  get:
+    tags:
+    - Providers
+    operationId: listProviderIntegrations
+    summary: List builtin provider integrations
+    description: Read shipped integration metadata. Available means the adapter exists; endpoint credentials
+      and live model capabilities must still be configured and verified. Directory multimodal flags never
+      override model declarations.
+    responses:
+      '200':
+        description: Builtin integration metadata.
+        headers:
+          X-Request-ID:
+            $ref: ../openapi.yaml#/components/headers/RequestId
+          ETag:
+            description: Digest of the returned representation.
+            schema:
+              type: string
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/ProviderIntegrationCatalog
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error400
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error403
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error404
+      '422':
+        $ref: ../openapi.yaml#/components/responses/Error422
+      '429':
+        $ref: ../openapi.yaml#/components/responses/Error429
+      '500':
+        $ref: ../openapi.yaml#/components/responses/Error500
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error503
+    security: []
+/api/v1/provider-integrations/{integration_id}:
+  get:
+    tags:
+    - Providers
+    operationId: getProviderIntegration
+    summary: Get a builtin provider integration
+    description: Read shipped integration metadata. Available means the adapter exists; endpoint credentials
+      and live model capabilities must still be configured and verified. Directory multimodal flags never
+      override model declarations.
+    responses:
+      '200':
+        description: Builtin integration metadata.
+        headers:
+          X-Request-ID:
+            $ref: ../openapi.yaml#/components/headers/RequestId
+          ETag:
+            description: Digest of the returned representation.
+            schema:
+              type: string
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/ProviderIntegration
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error400
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error403
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error404
+      '422':
+        $ref: ../openapi.yaml#/components/responses/Error422
+      '429':
+        $ref: ../openapi.yaml#/components/responses/Error429
+      '500':
+        $ref: ../openapi.yaml#/components/responses/Error500
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error503
+    security: []
+    parameters:
+    - name: integration_id
+      in: path
+      required: true
+      schema:
+        type: string
+      description: Stable builtin integration identifier from the catalog.

@@ -20,6 +20,7 @@ from pydantic import Field, SecretStr
 
 from zeekagent.application.credentials import CredentialService
 from zeekagent.domain.errors import ServiceError
+from zeekagent.domain.provider_integrations import validate_integration_protocol
 from zeekagent.domain.providers import ModelBinding
 from zeekagent.integrations.provider_clients import provider_clients
 
@@ -139,6 +140,8 @@ class ModelFactory:
         callbacks: list[BaseCallbackHandler] | None = None,
         timeout_seconds: float = 120,
     ) -> AsyncIterator[BaseChatModel]:
+        validate_integration_protocol(binding.provider.integration_id, binding.provider.protocol)
+
         async def authorize() -> None:
             await self.authorize(binding)
 

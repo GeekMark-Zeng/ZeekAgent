@@ -7,6 +7,11 @@ from pydantic import ConfigDict, Field, StrictBool, field_validator, model_valid
 
 from zeekagent.domain.configuration import ResourceSource, WriteScope
 from zeekagent.domain.models import Diagnostic, PositiveInt, StrictModel
+from zeekagent.domain.provider_integrations import (
+    IntegrationId,
+    ProviderProtocol,
+    validate_integration_protocol,
+)
 from zeekagent.domain.resources import (
     NonemptyString,
     Page,
@@ -15,7 +20,6 @@ from zeekagent.domain.resources import (
     _nonnullable_schema,
 )
 
-ProviderProtocol = Literal["openai_chat", "openai_responses", "anthropic_messages"]
 ModelSource = Literal["turn", "session", "agent", "workspace", "service"]
 ReasoningEffort = Annotated[str, Field(pattern=r"^[a-z][a-z0-9_-]{0,31}$")]
 
@@ -148,6 +152,11 @@ class EmbeddingProfile(StrictModel):
 class ProviderDefinition(StrictModel):
     name: NonemptyString
     protocol: ProviderProtocol
+    integration_id: IntegrationId | None = Field(
+        default=None,
+        exclude_if=lambda value: value is None,
+        description="Optional builtin selection; omission keeps the custom protocol configuration.",
+    )
     base_url: str = Field(json_schema_extra={"format": "uri"})
     credential_ref: NonemptyString | None = None
     model_profiles: list[ModelProfile]
@@ -158,6 +167,7 @@ class ProviderDefinition(StrictModel):
 
     @model_validator(mode="after")
     def model_names_are_unique(self) -> Self:
+        validate_integration_protocol(self.integration_id, self.protocol)
         names = [profile.name for profile in self.model_profiles]
         if len(names) != len(set(names)):
             raise ValueError("Model names must be unique within a provider.")

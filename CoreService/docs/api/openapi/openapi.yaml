@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ZeekAgent CoreService API
-  version: 1.0.0-rc.49
+  version: 1.0.0-rc.50
   description: Design contract for the local single-user ZeekAgent core service. The running service exports its
     implemented subset separately at /openapi.json. Client authentication is not used; loopback, Host and browser
     Origin restrictions still apply. Python/JS workflow code nodes, PTY, master-password unlock, marketplaces and
@@ -178,6 +178,10 @@ paths:
     $ref: ./paths/agents.yaml#/~1api~1v1~1agents
   /api/v1/agents/{agent_id}:
     $ref: ./paths/agents.yaml#/~1api~1v1~1agents~1{agent_id}
+  /api/v1/provider-integrations:
+    $ref: ./paths/provider-integrations.yaml#/~1api~1v1~1provider-integrations
+  /api/v1/provider-integrations/{integration_id}:
+    $ref: ./paths/provider-integrations.yaml#/~1api~1v1~1provider-integrations~1{integration_id}
   /api/v1/providers:
     $ref: ./paths/providers.yaml#/~1api~1v1~1providers
   /api/v1/providers/{provider_id}:
@@ -524,6 +528,10 @@ components:
       $ref: ./schemas/configuration-1.yaml#/ModelProfile
     EmbeddingProfile:
       $ref: ./schemas/configuration-1.yaml#/EmbeddingProfile
+    ProviderIntegration:
+      $ref: ./schemas/provider-integrations.yaml#/ProviderIntegration
+    ProviderIntegrationCatalog:
+      $ref: ./schemas/provider-integrations.yaml#/ProviderIntegrationCatalog
     ProviderDefinition:
       $ref: ./schemas/configuration-1.yaml#/ProviderDefinition
     Provider:

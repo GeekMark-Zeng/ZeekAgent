@@ -4,6 +4,19 @@
 
 本文件按重要改动记录实现范围、验证、限制和提交标题。提交短哈希在后续记录中补充；本条记录与对应改动同次提交，可用标题在仓库 Git 历史中定位。
 
+## 2026-09-13 · I07m2a 内置 Provider 目录与受控协议选择
+
+- 继续剩余 I07m。将官方聊天目录全部 83 项发布为内置类型资源，保留原目录名称、真实包/类、文档链接、特殊依赖约束和显式历史别名。通过 docs-langchain 再读取当前完整名称目录，并与随包数据核对；通过 reference-langchain 核对继续采用原生 BaseChatModel 入口。
+- 新增 GET /provider-integrations 和 GET /provider-integrations/{integration_id}；有限目录一次返回，不加载可选 SDK、不联网探测、不自动创建已配置 Provider。ETag 按返回内容计算，调用方得到独立副本，不能改变进程内目录。没有多模态静态能力字段参与执行判定。
+- 11 项条目、13 个协议组合已接入现有受控客户端：ChatOpenAI 两协议，ChatAnthropic 和 ChatAnthropicTools，vLLM、Auxen、DaoXE、FuturMix、Snowflake Cortex REST API、TokenMix、Tuning Engines，以及 Synthorai 两协议。历史 AnthropicTools 显式使用当前 ChatAnthropic，不导入已移除类。其余 72 项返回 pending，尚不开放伪装成可执行的配置。
+- ProviderDefinition 可选 integration_id；未知、pending 或协议不匹配时 422，不创建/启用半成品。显式 base_url 保持必填，目录地址只是建议，不覆盖用户端点或具体模型的 vision/思考设置。所有选择继续走原生消息转换、每请求实时授权/凭据解析和客户端清理。
+- 接入类型加入冻结目标及项目激活指纹。外部文件改换类型后必须重新启用，重新启用也不能把旧运行的冻结类型重定向；旧 Provider 省略/null 字段不序列化，原激活指纹和冻结配置摘要保持不变。
+- 新目录/API/配置/13 协议选择/图片与思考映射/授权冻结测试及接口盘点共 **22 项通过**；Provider CRUD、发现、连接测试、冻结配置、模型强度和原生协议的六模块回归 **62 项通过**，合计 **84 个不同场景**。没有跑全量套件，也没有调用这 11 家真实端点或安装 72 项可选 SDK。
+- 使用现有 build_backend 实际构建 wheel，校验目录资源字节与源码一致；隔离 Python 进程从 wheel 导入模块并读取 83 项/11 项可用协议类型，未回落源码导入。仅增加 package-data，不改变核心依赖锁，不把大型或冲突 SDK 打进核心环境。
+- API/OpenAPI rc.50 增至 **151 操作、113 路径、302 模型**；新增两种目录响应与 ProviderDefinition 字段，人工文档和索引同步。456 行分发 JSON 与模块化 YAML 等价；两份规范、全部 Schema、修改文件格式及三目标 479 源文件 mypy 通过。任务清单只完成 I07m2a，I07m2/I07m3/I07m4 保持未完成。
+- 整体发布剩余估算维持 **20%–35%、10–20 开发人日**（环境齐备，不含等待账号/引擎/平台），下一阶段为独立 SDK 运行与安装及特殊工厂。I25/I26/I27 和 I26g4d 继续保留。
+- 提交标题：feat(core): expose builtin provider catalog and managed protocol selections。
+
 ## 2026-09-13 · I07k / I07l 思考强度与模型图片声明
 
 - 本阶段落实模型 reasoning_effort 与图片能力优先规则，仅修改 CoreService。新增全目录内置 Provider 的范围保留在 I07m，不用完成两项配置能力代表全部 83 项已接入。

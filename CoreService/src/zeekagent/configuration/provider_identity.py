@@ -23,5 +23,10 @@ def activation_digest(definition: ProviderDefinition, workspace_id: str | None) 
             "credential_ref": definition.credential_ref,
             "embedding_base_url": embedding.base_url if embedding else None,
             "embedding_credential_ref": embedding.credential_ref if embedding else None,
+            **(
+                {"integration_id": definition.integration_id}
+                if definition.integration_id is not None
+                else {}
+            ),
         }
     )

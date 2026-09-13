@@ -129,6 +129,8 @@
 | [ModelProfile](#modelprofile) | configuration |
 | [DiscoveredModel](#discoveredmodel) | configuration |
 | [EmbeddingProfile](#embeddingprofile) | configuration |
+| [ProviderIntegration](#providerintegration) | configuration |
+| [ProviderIntegrationCatalog](#providerintegrationcatalog) | configuration |
 | [ProviderDefinition](#providerdefinition) | configuration |
 | [Provider](#provider) | configuration |
 | [ProviderCreate](#providercreate) | configuration |
@@ -1877,13 +1879,41 @@ D41：发现条目不是执行配置。未知能力使用 null，不能补成 fa
 
 拒绝未声明字段
 
+### `ProviderIntegration`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| id | string | 是 | - | 稳定接入类型 ID；小写字母/数字开头，后续可含连字符，最长 80 |
+| name | string | 是 | - | 官方目录中的名称 |
+| built_in | true | 否 | true | 服务维护的内置类型，不等于已配置端点 |
+| kind | native_sdk / protocol / alias | 是 | - | 原生 SDK、兼容协议或显式历史别名 |
+| package | string | 是 | - | 原生集成包身份，不是安装验证结果 |
+| import_path | string | 是 | - | 已核实类路径；目录读取不会导入类 |
+| documentation_url | string (uri) | 是 | - | 一手说明或上游链接 |
+| implementation_status | available / pending | 是 | - | 适配器实现状态；不表示账户、依赖平台或模型真实就绪 |
+| supported_protocols | array<ProviderProtocol> | 是 | - | 当前可执行协议；pending 时为空，不自动退回其他协议 |
+| default_base_urls | object<ProviderProtocol, string> | 否 | {} | 可选建议根地址，未填写的部署 URL 必须由用户提供 |
+| alias_of | string / null | 否 | null | 显式映射到的目录 ID；如历史 ChatAnthropicTools 转到 ChatAnthropic |
+| constraints | array<string> | 否 | [] | 必要依赖、特殊构造、平台或现有实现限制 |
+
+ProviderProtocol 为 openai_chat / openai_responses / anthropic_messages。这里没有模型 vision 等能力字段，不能以目录标注约束具体模型。
+
+### `ProviderIntegrationCatalog`
+
+| 字段 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| revision | string | 是 | 随服务发布的目录修订标识 |
+| source_url | string (uri) | 是 | 所依据的 LangChain 官方聊天目录 |
+| items | array<[ProviderIntegration](#providerintegration)> | 是 | 完整有限目录，无分页字段；目前 83 项 |
+
 ### `ProviderDefinition`
 
 | 字段 | 类型 | 必填 | 默认值 | 说明 |
 |---|---|---|---|---|
 | `name` | string | 是 | - |  minLength=1 |
 | `protocol` | `openai_chat / openai_responses / anthropic_messages` | 是 | - |  |
-| `base_url` | string (uri) | 是 | - |  |
+| `integration_id` | string / null | 否 | null | 内置类型 ID；必须已实现并支持所选 protocol，省略/null 维持旧协议配置且不序列化该字段 |
+| `base_url` | string (uri) | 是 | - | 显式端点；目录默认地址不会自动覆盖 |
 | `credential_ref` | [Id](api-models.md#id) / null | 否 | - |  |
 | `model_profiles` | array<[ModelProfile](api-models.md#modelprofile)> | 是 | - |  |
 | `embedding_profile` | [EmbeddingProfile](api-models.md#embeddingprofile) / null | 否 | - |  |

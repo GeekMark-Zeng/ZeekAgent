@@ -5,7 +5,7 @@
 > 接口规范版本：1.0.0-rc.48；日期：2026-09-11。状态：V1 设计与实施契约；验收范围见实施记录，运行时另行导出 OpenAPI。
 > 本文依据已确认的 D01–D74 和运行/存储契约展开；不代表业务实现或端到端验收已完成。
 
-本规范定义 **149 个操作、111 个路径、299 个数据模型**。OpenAPI 采用 3.1.0，以便使用 JSON Schema 2020-12 的联合类型和条件约束，并兼顾工具兼容性。
+本规范定义 **151 个操作、113 个路径、302 个数据模型**。OpenAPI 采用 3.1.0，以便使用 JSON Schema 2020-12 的联合类型和条件约束，并兼顾工具兼容性。
 
 新增索引重建、任务列表和取消入口；恢复继续使用既有 Job resume。其他补充接口及实际行为见对应章节和实施文档。
 
@@ -2597,6 +2597,8 @@ ModelProfile 可设置 `reasoning: true` 和 `reasoning_effort`；可选 `reason
 
 | 方法 | 路径 | 操作标识 |
 |---|---|---|
+| `GET` | `/provider-integrations` | [listProviderIntegrations](#listproviderintegrations) |
+| `GET` | `/provider-integrations/{integration_id}` | [getProviderIntegration](#getproviderintegration) |
 | `GET` | `/providers` | [listProviders](#listproviders) |
 | `POST` | `/providers` | [createProvider](#createprovider) |
 | `GET` | `/providers/{provider_id}` | [getProvider](#getprovider) |
@@ -2605,6 +2607,32 @@ ModelProfile 可设置 `reasoning: true` 和 `reasoning_effort`；可选 `reason
 | `GET` | `/providers/{provider_id}/models` | [listProviderModels](#listprovidermodels) |
 | `POST` | `/providers/{provider_id}/models/discover` | [discoverProviderModels](#discoverprovidermodels) |
 | `POST` | `/providers/{provider_id}/tests` | [testProvider](#testprovider) |
+
+### `listProviderIntegrations`
+
+`GET /api/v1/provider-integrations` — 查询服务内置的 Provider 接入类型。
+
+无参数，一次返回随服务发布的完整有界目录，当前为 83 项；不分页、不导入可选 SDK、不发现远端模型、不创建已配置 Provider。返回目录 revision、来源链接与条目，ETag 为当前响应内容摘要。
+
+implementation_status=available 只表示适配器已实现，凭据、端点和实际模型能力仍需配置与验证。pending 表示尚无运行适配器，不能将其静默改走别的协议。当前 11 项可通过声明的 supported_protocols 执行，72 项仍待独立 SDK 工厂。
+
+| 状态码 | 数据模型 | 响应头 |
+|---|---|---|
+| 200 | application/json [ProviderIntegrationCatalog](api-models.md#providerintegrationcatalog) | X-Request-ID、ETag |
+| 400 / 403 / 404 / 422 / 429 / 500 / 503 | application/json [ErrorResponse](api-models.md#errorresponse) | X-Request-ID |
+
+### `getProviderIntegration`
+
+`GET /api/v1/provider-integrations/{integration_id}` — 查询一个内置接入类型。
+
+路径参数 integration_id 必填，使用目录中的稳定 ID，例如 chatopenai、chatanthropic、vllm。未知 ID 返回 404。返回的 package/import_path 供管理员核查真实集成，不能作为自动安装或动态 Python 导入指令。default_base_urls 是建议根地址；实际创建 Provider 仍须显式填写 base_url。
+
+| 状态码 | 数据模型 | 响应头 |
+|---|---|---|
+| 200 | application/json [ProviderIntegration](api-models.md#providerintegration) | X-Request-ID、ETag |
+| 400 / 403 / 404 / 422 / 429 / 500 / 503 | application/json [ErrorResponse](api-models.md#errorresponse) | X-Request-ID |
+
+ProviderDefinition 可选 integration_id；省略/null 保留原自定义协议配置，不改变旧序列化。填写时必须选择已实现且支持该 protocol 的条目，否则 422。接入类型变更参与项目激活指纹和逐请求冻结目标核验；端点建议不覆盖用户地址，也不改变 vision/reasoning 等具体模型声明。
 
 ### `listProviders`
 

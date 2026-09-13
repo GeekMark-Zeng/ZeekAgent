@@ -87,8 +87,15 @@ class ModelTargetPolicy:
             reference,
         )
         current = entry.definition
-        if (current.protocol, current.base_url, current.credential_ref, scope) != (
+        if (
+            current.protocol,
+            current.integration_id,
+            current.base_url,
+            current.credential_ref,
+            scope,
+        ) != (
             definition.protocol,
+            definition.integration_id,
             definition.base_url,
             definition.credential_ref,
             expected_scope,
