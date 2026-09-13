@@ -138,9 +138,6 @@
   .topbar-actions select {
     max-width: 110px;
   }
-  .workflow-layout {
-    height: 500px;
-  }
   .node-inspector {
     width: 210px;
   }
@@ -304,7 +301,6 @@
   }
   .workflow-layout {
     margin: 0 15px;
-    height: 380px;
   }
   .workflow-top,
   .workflow-tabs,

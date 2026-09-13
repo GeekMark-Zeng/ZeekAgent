@@ -219,3 +219,11 @@ CoreService README 中旧统计与当前实现不一致；客户端统计以机�
 - 先新增组件回归并确认两项尺寸保留用例失败，再将画布节点状态保留在组件内，用 `applyNodeChanges` 处理尺寸／拖动事件；外部文档更新按节点 ID 合并语义字段和位置，保留运行时测量。坐标仍写入 `display.studio.nodes`，尺寸和拖动状态不进入服务文档。
 - 受影响的 `workflow-canvas.test.tsx` 三项及既有 `workflow-model.test.ts` 七项全部通过；TypeScript 检查通过。开发桌面相同连续拖动采样 173 帧，整图隐藏、部分节点隐藏、隐藏样式变化均为 0。最终安装包验收完成。
 - 最终 Tauri／NSIS 构建完成。生产桌面连续拖动三次，161 帧中节点隐藏和连线缺失均为 0，视口变换未改变；双主题、800×600、Canvas／YAML 切换与刷新后坐标保留通过。正常关闭后 Sidecar 停止，隔离数据和临时脚本清理。提交主题：`fix(studio): preserve workflow node measurements while dragging`。
+
+## S21：工作流画布填充可用高度
+
+- 原画布使用 440px 固定高度，窄视口还分别覆盖为 500px／380px。在 1920×1200 桌面中，调试栏下方因此留下约 305.6px 空白。
+- 工作流页改为纵向 Flex 布局，工具栏和调试区域保留自然高度，画布使用剩余空间并保留 320px 最小高度；页面底部保留 16px 留白。移除不同宽度下的固定高度，文档和节点属性继续内部滚动，小窗口仍可滚动页面访问调试栏。
+- 开发桌面验证：1920×1200 画布约 729.6px、1440×1024 约 553.6px、1200×900 约 435.6px，底部均为 16px；800×600 保留 320px 画布且调试栏可滚动到达，整页 scrollY=0。Document 区域内部内容高 1660px，可在约 729px 的视口内滚动。
+- 本次仅 CSS 调整，使用真实 WebView 几何及滚动验证，没有新增单元测试或重复业务全量测试。最终安装包验收完成。
+- 最终 Windows 生产程序再次验证四种视口的同一几何结果，双主题、中文紧凑窗口和 Document 滚动通过；TypeScript／Vite、Tauri／NSIS 构建完成。正常退出后 Sidecar 停止，隔离验证数据和脚本清理。提交主题：`fix(studio): expand workflow canvas to available height`。

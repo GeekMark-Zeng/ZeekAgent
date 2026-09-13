@@ -176,6 +176,15 @@
   height: 100%;
   padding: 0;
 }
+.workflow-page {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding-bottom: 16px;
+}
+.workflow-page > * {
+  flex-shrink: 0;
+}
 .modal.large {
   width: 850px;
 }

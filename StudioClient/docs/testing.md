@@ -207,3 +207,11 @@ npm test -- tests/workflow-canvas.test.tsx tests/workflow-model.test.ts
 npm run typecheck
 npm run desktop:build
 ```
+
+## S21：画布高度与页面留白（2026-09-14）
+
+- 先在 1920×1200 真实桌面测量：画布固定 440px，调试栏下方约 305.6px 空白。改为纵向弹性布局后，画布随窗口剩余高度扩展，底部只留 16px。
+- 三种常规视口中，画布高度分别为：1920×1200 → 729.6px；1440×1024 → 553.6px；1200×900 → 435.6px。工作流页无额外垂直溢出，根页面 scrollY 始终为 0。
+- 800×600 中画布保持 320px 最小高度，可以滚动工作流页到达调试栏；Document 的约 1660px 内容在编辑区域内独立滚动。深浅主题与中文紧凑窗口截图见 [视觉验收](design/design-qa.md)。
+- 本次只修改 CSS，按测试策略使用实际 WebView 几何、可见性和滚动验证，没有新增单元测试或执行前端／Rust／CoreService 全量套件。构建使用 `npm run desktop:build`，包含 TypeScript／Vite 和 Tauri／NSIS 检查。
+- 最终生产包重复通过上述四种视口检查；正常退出码 0，Sidecar 健康端点随之停止。临时验证数据与脚本清理，保留必要截图。

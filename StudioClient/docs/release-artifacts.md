@@ -1,12 +1,12 @@
 # Windows 交付产物
 
-构建日期：2026-09-13。平台：Windows x64。版本：0.1.0。
+构建日期：2026-09-14。平台：Windows x64。版本：0.1.0。
 
 | 产物 | 字节数 | SHA-256 |
 |---|---:|---|
-| `src-tauri/target/release/zeekagent-studio.exe` | 16587264 | `fdf57d927e56a40e9fe872492be9b618db99db603c3616a7d031a73b75501653` |
+| `src-tauri/target/release/zeekagent-studio.exe` | 16587264 | `c53edde4b00f87c287fbc335f7c530e98af6c471fd2c122fce3aa7c2f082b1f1` |
 | `src-tauri/target/release/zeekagent-core.exe` | 232448 | `8434514f029f3534108cdb982800cf583a223f9ae55c236f4709a89f7f044e4e` |
-| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 56253020 | `1c41fffdb19aedeedf40fed9fd98299ecd9cc48a2fbe78bb37a991a5616eef3d` |
+| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 56254183 | `083f7b098c45c3a3aa2093f43b59fd536ef91554f3971af24dbd28470e53e988` |
 
 产物保留在本机构建目录，不提交二进制到 Git。使用 `npm run desktop:build` 可以重新构建；不同构建环境或构建时间可能产生不同二进制校验值。
 
@@ -31,3 +31,5 @@ Sidecar 基线已在 S09 验证自动启动、健康检查、真实工作区创�
 当前安装包包含 S19 的自由停靠面板：分栏、合并、标签排序、浮动移动与缩放、关闭／重新打开及默认布局恢复，布局自动保存在本机。最终生产程序已验证实际指针拖动、快速浮动移动、双主题／800×600、草稿保留、重启后布局恢复和正常退出后 Sidecar 停止。操作说明见 [面板布局](panel-layout.md)。
 
 当前安装包包含 S20 的工作流拖动修复：保留节点测量尺寸和拖动状态，更新坐标时不再反复隐藏整图。最终程序 161 个采样帧没有节点隐藏或连线消失，Canvas／YAML、刷新和双主题验证通过。
+
+当前安装包包含 S21 的画布高度适配：Workflow 编辑区利用窗口剩余高度，调试栏下方仅保留 16px；小窗口保留最小画布并允许滚动查看下方内容。仅调整样式，工作流执行与节点拖动逻辑保持不变。

@@ -455,11 +455,13 @@
   margin: 0 32px;
   border: 1px solid var(--line);
   border-top: 0;
-  height: 440px;
+  flex: 1 0 320px;
+  min-height: 320px;
 }
 .workflow-canvas {
   flex: 1;
   min-width: 0;
+  min-height: 0;
   position: relative;
   background: var(--base);
 }
