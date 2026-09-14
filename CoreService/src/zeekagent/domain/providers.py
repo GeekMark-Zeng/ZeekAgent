@@ -1,5 +1,7 @@
 """Provider definitions and explicitly declared model capabilities."""
 
+import re
+from datetime import date
 from typing import Annotated, ClassVar, Literal, Self
 from urllib.parse import urlsplit
 
@@ -150,7 +152,38 @@ class EmbeddingProfile(StrictModel):
         return self
 
 
+class AzureOpenAIOptions(StrictModel):
+    api_version: Annotated[str, Field(pattern=r"^\d{4}-\d{2}-\d{2}(?:-preview)?$")]
+
+    @field_validator("api_version")
+    @classmethod
+    def valid_version_date(cls, value: str) -> str:
+        date.fromisoformat(value[:10])
+        return value
+
+
 class ProviderDefinition(StrictModel):
+    model_config = ConfigDict(
+        json_schema_extra={
+            "allOf": [
+                {
+                    "if": {
+                        "required": ["integration_id"],
+                        "properties": {"integration_id": {"const": "azurechatopenai"}},
+                    },
+                    "then": {
+                        "required": ["azure_openai"],
+                        "properties": {
+                            "azure_openai": {"type": "object"},
+                            "protocol": {"const": "openai_chat"},
+                            "sdk_runtime_ref": {"type": "null"},
+                        },
+                    },
+                    "else": {"properties": {"azure_openai": {"type": "null"}}},
+                }
+            ]
+        }
+    )
     name: NonemptyString
     protocol: ProviderProtocol
     integration_id: IntegrationId | None = Field(
@@ -164,6 +197,11 @@ class ProviderDefinition(StrictModel):
         description="Immutable installed SDK environment reference for worker integrations.",
     )
     base_url: str = Field(json_schema_extra={"format": "uri"})
+    azure_openai: AzureOpenAIOptions | None = Field(
+        default=None,
+        exclude_if=lambda value: value is None,
+        description="Required only for AzureChatOpenAI. Model profile names identify deployments.",
+    )
     credential_ref: NonemptyString | None = None
     model_profiles: list[ModelProfile]
     embedding_profile: EmbeddingProfile | None = None
@@ -174,7 +212,13 @@ class ProviderDefinition(StrictModel):
     @model_validator(mode="after")
     def model_names_are_unique(self) -> Self:
         validate_integration_protocol(self.integration_id, self.protocol, self.sdk_runtime_ref)
+        if (self.integration_id == "azurechatopenai") != (self.azure_openai is not None):
+            raise ValueError("Azure options are required only for AzureChatOpenAI.")
         names = [profile.name for profile in self.model_profiles]
+        if self.azure_openai is not None and any(
+            name in {".", ".."} or re.search(r"[\s/\\?#%\x00-\x1f]", name) for name in names
+        ):
+            raise ValueError("Azure deployment names must be literal, nonempty URL path segments.")
         if len(names) != len(set(names)):
             raise ValueError("Model names must be unique within a provider.")
         return self

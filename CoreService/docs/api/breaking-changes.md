@@ -156,3 +156,19 @@ apertis、chatamazonnova、chatsarvam 从 pending 变为 available，目录修�
 - 本批客户端只结算完整一致的提供方用量，重复记录只记一次；部分或冲突数据通过已有 unavailable 语义表达，不增加预算或字段。模型流固定身份冲突明确失败，不拼接虚假的名称。
 
 降级到仍将这些类型标为 pending 的版本前，应结束活动任务，恢复旧版可读的 Provider、模型/默认引用和工作流配置；不可变 SDK 环境不原地覆盖。SDK、模型发现和真实环境限制见[本批说明](../implementation/native-client-sdk.md)。提交：`feat(core): add Apertis Nova and Sarvam native clients`。
+
+## rc.52 → rc.53：Azure OpenAI 部署配置（I07m2c）
+
+2026-09-14。既有有效 Provider 请求不新增必填字段，不删除或改名路径/协议值。新 Azure 内置类型由 pending 改为 available；设计规范新增 AzureOpenAIOptions，合计 303 Schema，151 操作/113 路径不变。
+
+| 受影响内容 | 新行为 | 客户端迁移与限制 |
+|---|---|---|
+| ProviderDefinition.azure_openai | 可选对象；仅 integration_id=azurechatopenai 时必填，其他类型不得填写非空对象 | 旧 Provider 省略/null 后仍不序列化此字段，旧激活摘要保持原样；严格按 rc.52 校验新 Azure Provider 的客户端会拒绝该字段，须升级至 rc.53 类型 |
+| AzureOpenAIOptions.api_version | 显式有效日期版本或日期-preview，没有默认/自动版本回退 | base_url 填资源根/代理前缀；model_profiles[].name 填部署名；不要把现代 /openai/v1 端点复制到此类型 |
+| workspace 配置与冻结目标 | API 版本变化纳入目标身份；外部编辑后 activation_required，重新激活不会把旧绑定映射到新版本 | 新 Azure 功能的授权边界；启用更新后的配置并创建新的执行轮次，不能依赖修改配置使旧 Run/Job 偷换目标 |
+| POST /providers/{provider_id}/models/discover | 对 Azure 类型明确 422 model_capability_unsupported；管理端发现未实现 | 手动创建模型声明，GET models 读回声明部署；此类型此前不可执行，没有削弱旧发现请求 |
+| 目录内容/ETag | 49 available / 34 pending，修订 2026-09-14.8 | 目录状态是动态数据；刷新缓存，不能假设固定数量等于接口协议 |
+
+本次没有数据库迁移，不回写旧自定义 Azure/OpenAI 兼容配置，也不改变独立 embedding_profile 的路由/凭据语义。配置导出可以包含新 Azure 字段，接收端须升级；退回 rc.52 或更早实现前，须移除新 Azure Provider 配置并处理引用它的会话/在途执行，不能只删除 azure_openai 后保留新 integration_id。新核心客户端不需要 sdk_runtime_ref 或安装额外 SDK。
+
+验证：119 个不同定向场景分批通过，覆盖旧序列化/激活、条件配置、版本变更权限、真实 LangChain Agent、HTTP 对话/测试/发现及既有 Provider/embedding 回归；两份 OpenAPI、303 Schema 和方法/路径/operationId 对齐。实现和认证边界见[Azure 接入](../implementation/azure-openai.md)。

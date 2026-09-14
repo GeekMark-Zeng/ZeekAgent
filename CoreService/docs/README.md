@@ -98,6 +98,7 @@ CoreService/docs/
 | [社区 SDK 与旧框架兼容](implementation/legacy-sdk-adapters.md) | AIMLAPI、Crusoe、Featherless、Doubleword 与首批 LangChain 0.3 隔离适配 |
 | [十种社区 Provider 接入](implementation/expanded-community-sdk.md) | Hubris 至 Telnyx 的原生桥接、完整依赖、旧消息与客户端适配 |
 | [Apertis、Nova、Sarvam 客户端](implementation/native-client-sdk.md) | 专用认证/构造、版本约束、分片工具、公开思考与用量一致性 |
+| [Azure OpenAI 部署接入](implementation/azure-openai.md) | 原生 AzureChatOpenAI、API Key、显式部署/API 版本及 rc.53 兼容性 |
 | [权限判定核心](implementation/permissions.md) | D46/D47、强制限制交集、Plan 写目录和真实路径判定的已交付边界 |
 | [审批记录与授权](implementation/approvals.md) | 六个审批/Grant API、首个有效决定、撤销、快照与尚未接入的执行边界 |
 | [后台 Job 审批与续队列](implementation/job-approvals.md) | 非 Agent 作业持久等待、原子续队列和审批/线程收尾竞态 |

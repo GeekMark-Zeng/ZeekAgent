@@ -21,6 +21,11 @@ def activation_digest(definition: ProviderDefinition, workspace_id: str | None) 
             "protocol": definition.protocol,
             "base_url": definition.base_url,
             "credential_ref": definition.credential_ref,
+            **(
+                {"azure_openai": definition.azure_openai.model_dump(mode="json")}
+                if definition.azure_openai is not None
+                else {}
+            ),
             "embedding_base_url": embedding.base_url if embedding else None,
             "embedding_credential_ref": embedding.credential_ref if embedding else None,
             **(

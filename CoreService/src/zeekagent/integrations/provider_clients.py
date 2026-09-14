@@ -98,7 +98,16 @@ async def provider_clients(
     max_response_bytes: int | None = None,
     discovery: bool = False,
     embedding: bool = False,
+    model_name: str | None = None,
 ) -> AsyncIterator[SDKClients]:
+    azure = definition.azure_openai if not embedding else None
+    if azure is not None and discovery:
+        raise ServiceError(
+            ErrorCode.MODEL_CAPABILITY_UNSUPPORTED,
+            "Azure deployment discovery requires management access; "
+            "configure deployment names explicitly.",
+            422,
+        )
     endpoint = httpx2.URL(definition.base_url)
     ambient_names = (
         {
@@ -145,6 +154,18 @@ async def provider_clients(
                 "Embedding requests must use the configured embedding endpoint.",
                 403,
             )
+        if azure is not None and (
+            model_name is None
+            or request.method != "POST"
+            or request.url.path
+            != path_prefix + f"/openai/deployments/{model_name}/chat/completions"
+            or request.url.params.multi_items() != [("api-version", azure.api_version)]
+        ):
+            raise ServiceError(
+                ErrorCode.PERMISSION_DENIED,
+                "The Azure request does not match its configured deployment and API version.",
+                403,
+            )
         if max_response_bytes is not None:
             request.headers["Accept-Encoding"] = "identity"
         await authorize()
@@ -153,6 +174,7 @@ async def provider_clients(
             "X-Api-Key",
             "X-Goog-Api-Key",
             "Api-Subscription-Key",
+            "Api-Key",
             "OpenAI-Organization",
             "OpenAI-Project",
         }:
@@ -173,6 +195,8 @@ async def provider_clients(
             }.get(definition.protocol, "Authorization")
             if definition.integration_id == "chatsarvam" and not embedding:
                 header = "Api-Subscription-Key"
+            elif azure is not None:
+                header = "Api-Key"
             request.headers[header] = "Bearer " + value if header == "Authorization" else value
 
     if max_response_bytes is not None:
@@ -203,7 +227,22 @@ async def provider_clients(
             arguments["base_url"] = definition.base_url.rstrip("/") + "/openai/v1"
         elif discovery and definition.integration_id == "chatsarvam":
             arguments["base_url"] = definition.base_url.rstrip("/") + "/v1"
-        if definition.protocol in {"google_genai", "ollama_chat"}:
+        if azure is not None:
+            arguments.pop("base_url")
+            arguments.update(
+                azure_endpoint=definition.base_url,
+                azure_deployment=model_name,
+                api_version=azure.api_version,
+                azure_ad_token=None,
+                organization="",
+                project="",
+            )
+            yield SDKClients(
+                openai.AzureOpenAI(**arguments, http_client=sync_http),
+                openai.AsyncAzureOpenAI(**arguments, http_client=async_http),
+                async_http,
+            )
+        elif definition.protocol in {"google_genai", "ollama_chat"}:
             yield SDKClients(None, None, async_http)
         elif definition.protocol == "anthropic_messages":
             headers: dict[str, Any] = {name: anthropic.Omit() for name in ambient_names}

@@ -16,7 +16,7 @@ from langchain_core.exceptions import ModelError
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessageChunk, BaseMessage
 from langchain_core.outputs import ChatGenerationChunk
-from langchain_openai import ChatOpenAI
+from langchain_openai import AzureChatOpenAI, ChatOpenAI
 from pydantic import Field, SecretStr
 
 from zeekagent.application.credentials import CredentialService
@@ -159,6 +159,7 @@ class ModelFactory:
             authorize,
             transport=self.transport,
             timeout_seconds=timeout_seconds,
+            model_name=binding.profile.name,
         ) as clients:
             common: dict[str, Any] = {
                 "model": binding.profile.name,
@@ -222,8 +223,29 @@ class ModelFactory:
                 finally:
                     await session.aclose()
                 return
-            if binding.provider.protocol == "anthropic_messages":
-                model: BaseChatModel = ManagedChatAnthropic(
+            model: BaseChatModel
+            if binding.provider.azure_openai is not None:
+                common.pop("base_url")
+                model = AzureChatOpenAI(
+                    **common,
+                    azure_endpoint=binding.provider.base_url,
+                    azure_deployment=binding.profile.name,
+                    api_version=binding.provider.azure_openai.api_version,
+                    base_url=None,
+                    azure_ad_token=None,
+                    azure_ad_token_provider=None,
+                    azure_ad_async_token_provider=None,
+                    organization="",
+                    disabled_params={},
+                    client=clients.sync.chat.completions,
+                    async_client=clients.async_.chat.completions,
+                    root_client=clients.sync,
+                    root_async_client=clients.async_,
+                    use_responses_api=False,
+                    stream_usage=True,
+                )
+            elif binding.provider.protocol == "anthropic_messages":
+                model = ManagedChatAnthropic(
                     **common,
                     managed_sync_client=clients.sync,
                     managed_async_client=clients.async_,

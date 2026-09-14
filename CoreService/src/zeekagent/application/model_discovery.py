@@ -85,6 +85,13 @@ class ModelDiscovery:
                 "Enable this provider before discovering its models.",
                 403,
             )
+        if provider.definition.azure_openai is not None:
+            raise ServiceError(
+                ErrorCode.MODEL_CAPABILITY_UNSUPPORTED,
+                "Azure deployment discovery requires management access; "
+                "configure deployment names explicitly.",
+                422,
+            )
         payload = DiscoveryPayload(provider_id=provider_id, provider=provider)
         return await self.jobs.enqueue(
             "model_discovery",

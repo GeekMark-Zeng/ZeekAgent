@@ -4,6 +4,17 @@
 
 本文件按重要改动记录实现范围、验证、限制和提交标题。提交短哈希在后续记录中补充；本条记录与对应改动同次提交，可用标题在仓库 Git 历史中定位。
 
+## 2026-09-14 · I07m2c Azure OpenAI 原生部署
+
+- AzureChatOpenAI 复用核心原生客户端，接通显式资源根/API 版本/部署名与 API Key；图片、思考强度、工具续轮、结构化输出、取消、凭据轮换、工作区重新激活和 HTTP 对话已验证。当前 49 available / 34 pending、12 项核心客户端、37 个 SDK worker、52 种条目/协议组合。目录修订 2026-09-14.8；所有改动位于 CoreService。
+- 通过 docs-langchain、reference-langchain、Microsoft Learn MCP 核对官方类/部署路由/认证，并检查固定 langchain-openai 1.6.0、openai 3.8.0 源码。复用 AzureChatOpenAI 与受控 AzureOpenAI/AsyncAzureOpenAI，不增加依赖或独立 SDK 环境；现代 v1 ChatOpenAI 路线保持明确分开。
+- 新增 AzureOpenAIOptions；仅 Azure 类型接受并要求 azure_openai，api_version 校验实际日期与格式，模型名称为不可跳转的部署路径段。请求前锁定部署/API 版本和端点，实时凭据仅放 api-key；没有环境 AD token 或地址回退，也没有隐藏 SDK 重试。
+- API 版本参与项目激活摘要与逐请求冻结目标校验，旧 Provider 未填写新字段时序列化和摘要保持兼容。聊天连接测试/Run/Context 使用同一工厂；独立 embedding 不受 Azure 聊天配置影响。Azure 部署发现返回明确 422，未接入管理身份时不伪造模型列表。
+- 119 个不同定向场景分批通过；Ruff、6 个改动源码模块的 mypy、两份 OpenAPI 与全部 303 Schema、运行时操作盘点及实际 wheel/CLI 核验通过。新增测试先暴露 SDK 认证互斥问题，修复后通过；另复现并去除旧 Azure 日期 API 不支持的多余 store 参数。仅运行受影响集合，没有执行全服务测试套件。
+- 设计 API rc.53：151 操作/113 路径不变，303 Schema；机器规范仅新增 AzureOpenAIOptions、修改 ProviderDefinition 及版本。任务/能力/API/兼容性/验收与分发文档同步，能力页文末追加本次历史。严格客户端新字段迁移和旧服务回滚限制见[兼容性记录](../api/breaking-changes.md)。
+- 正式发布剩余维持暂估 **14%–26%、8–14 开发人日**（环境齐备）；其余 34 项 Provider、Entra/其他云认证、平台锁与旧依赖组合、全服务回归及真实外部服务/跨平台终验继续。
+- 阶段提交标题：`feat(core): add native Azure OpenAI deployment routing`。具体使用见[Azure 接入](azure-openai.md)。
+
 ## 2026-09-14 · I07m3j Apertis、Nova、Sarvam 专用客户端
 
 - Apertis、Amazon Nova、Sarvam 三种专用客户端、三份 Windows 完整锁已实际安装；公开思考、分片并行工具、Sarvam 认证/消息、Apertis 错误状态与版本约束已接入，缺失或矛盾用量不补零、不重复结算。当前 48 available / 35 pending、37 个 SDK worker、51 种条目/协议组合。目录修订 2026-09-14.7，全部改动位于 CoreService。

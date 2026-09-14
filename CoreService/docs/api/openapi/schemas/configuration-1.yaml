@@ -216,8 +216,40 @@ EmbeddingProfile:
   - model
   - dimensions
   additionalProperties: false
+AzureOpenAIOptions:
+  additionalProperties: false
+  properties:
+    api_version:
+      pattern: ^\d{4}-\d{2}-\d{2}(?:-preview)?$
+      title: Api Version
+      type: string
+  required:
+  - api_version
+  title: AzureOpenAIOptions
+  type: object
 ProviderDefinition:
   type: object
+  allOf:
+  - else:
+      properties:
+        azure_openai:
+          type: 'null'
+    if:
+      properties:
+        integration_id:
+          const: azurechatopenai
+      required:
+      - integration_id
+    then:
+      properties:
+        azure_openai:
+          type: object
+        protocol:
+          const: openai_chat
+        sdk_runtime_ref:
+          type: 'null'
+      required:
+      - azure_openai
   properties:
     name:
       type: string
@@ -249,6 +281,12 @@ ProviderDefinition:
     base_url:
       type: string
       format: uri
+    azure_openai:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/AzureOpenAIOptions
+      - type: 'null'
+      default: null
+      description: Required only for AzureChatOpenAI. Model profile names identify deployments.
     credential_ref:
       anyOf:
       - $ref: ../openapi.yaml#/components/schemas/Id

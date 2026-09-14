@@ -1,5 +1,7 @@
 # 前 33 个聊天模型集成核验
 
+2026-09-14 I07m2c 补充：AzureChatOpenAI 已复用核心依赖接通传统日期版本部署 API，API Key/原生 Agent/图片/强度/用量验证见[Azure 接入](azure-openai.md)；Entra 和管理端部署发现仍未接入。下方保留原始目录证据。
+
 2026-09-14 I07m3g 补充：NVIDIA 1.4.3 的受控构造/传输、标准消息和版本锁已接入，见[NVIDIA 说明](nvidia-sdk.md)。下方保留原始构造证据。
 
 2026-09-14 I07m3f 补充：MistralAI、Baseten 运行接入及 NVIDIA 构造/传输待办见[本批说明](mistral-baseten-clova.md)；下方保留原始证据。

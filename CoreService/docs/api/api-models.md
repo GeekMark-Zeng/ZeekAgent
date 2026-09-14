@@ -131,6 +131,7 @@
 | [EmbeddingProfile](#embeddingprofile) | configuration |
 | [ProviderIntegration](#providerintegration) | configuration |
 | [ProviderIntegrationCatalog](#providerintegrationcatalog) | configuration |
+| [AzureOpenAIOptions](#azureopenaioptions) | configuration |
 | [ProviderDefinition](#providerdefinition) | configuration |
 | [Provider](#provider) | configuration |
 | [ProviderCreate](#providercreate) | configuration |
@@ -1906,6 +1907,14 @@ ProviderProtocol 为 openai_chat / openai_responses / anthropic_messages / googl
 | source_url | string (uri) | 是 | 所依据的 LangChain 官方聊天目录 |
 | items | array<[ProviderIntegration](#providerintegration)> | 是 | 完整有限目录，无分页字段；目前 83 项 |
 
+### `AzureOpenAIOptions`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `api_version` | string | 是 | - | 有效日期的 YYYY-MM-DD 或 YYYY-MM-DD-preview；不自动选择版本，格式合法不代表远端支持 |
+
+拒绝未声明字段。仅 AzureChatOpenAI 可使用此配置，详细路由与能力边界见 [Azure 接入](../implementation/azure-openai.md)。
+
 ### `ProviderDefinition`
 
 | 字段 | 类型 | 必填 | 默认值 | 说明 |
@@ -1913,8 +1922,9 @@ ProviderProtocol 为 openai_chat / openai_responses / anthropic_messages / googl
 | `name` | string | 是 | - |  minLength=1 |
 | `protocol` | `openai_chat / openai_responses / anthropic_messages / google_genai / ollama_chat` | 是 | - |  |
 | `integration_id` | string / null | 否 | null | 内置类型 ID；必须已实现并支持所选 protocol，省略/null 维持旧协议配置且不序列化该字段 |
-| `sdk_runtime_ref` | string / null | 否 | null | 新 SDK 类型的已安装环境引用，格式 sdk_ 加 64 位小写十六进制；ChatDeepSeek、ChatGroq、ChatOpenRouter、ChatQwen、ChatQwQ、ChatMoonshot、ChatGoogleGenerativeAI、ChatOllama 必填；其余当前类型不得填写非空值。省略/null 不序列化 |
+| `sdk_runtime_ref` | string / null | 否 | null | 独立 SDK worker 的已安装环境引用，格式 sdk_ 加 64 位小写十六进制；当前 37 项 worker 必填，列表见 [SDK 矩阵](../implementation/sdk-runtimes.md)。核心客户端含 AzureChatOpenAI 不得填写非空值；省略/null 不序列化 |
 | `base_url` | string (uri) | 是 | - | 显式端点；目录默认地址不会自动覆盖 |
+| `azure_openai` | [AzureOpenAIOptions](#azureopenaioptions) / null | 条件必填 | null | integration_id=azurechatopenai 时必须为对象，其他类型仅允许省略/null；省略/null 不序列化。部署名与资源根/API 版本必须明确配置 |
 | `credential_ref` | [Id](api-models.md#id) / null | 否 | - |  |
 | `model_profiles` | array<[ModelProfile](api-models.md#modelprofile)> | 是 | - |  |
 | `embedding_profile` | [EmbeddingProfile](api-models.md#embeddingprofile) / null | 否 | - |  |
