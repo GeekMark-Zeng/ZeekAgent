@@ -74,7 +74,7 @@ def selected_sdk(identifier, reference, credential_ref=None):
         sdk_runtime_ref=reference,
         protocol=SDK_ADAPTERS[identifier][2],
     )
-    if identifier in {"chatgooglegenerativeai", "chatollama", "chatsarvam"}:
+    if identifier in {"chatgooglegenerativeai", "chatollama", "chatsarvam", "chatwriter"}:
         value["base_url"] = "https://model.example.test"
     if identifier == "chatgooglegenerativeai":
         value["model_profiles"][0]["name"] = "gemini-3.1-pro-preview"
@@ -234,6 +234,8 @@ async def test_native_worker_sends_images_effort_limits_and_owner_credentials(
         *CLIENT_SDKS,
         "modelscopechatendpoint",
         "chatinterfaze",
+        "chatwriter",
+        "chatyutorinavigator",
     }:
         content = next(item["content"] for item in body["messages"] if item["role"] == "user")
         assert content == [
@@ -251,7 +253,9 @@ async def test_native_worker_sends_images_effort_limits_and_owner_credentials(
             "output_version",
         }.intersection(body)
         assert sent[0].url.path == (
-            "/v1/solar/chat/completions"
+            "/v1/chat"
+            if identifier == "chatwriter"
+            else "/v1/solar/chat/completions"
             if identifier == "chatupstage"
             else "/v1/openai/chat/completions"
             if identifier == "chatclovax"
@@ -335,6 +339,8 @@ async def test_native_sdk_tool_result_returns_to_the_same_agent_loop(common_sdk,
         *CLIENT_SDKS,
         "modelscopechatendpoint",
         "chatinterfaze",
+        "chatwriter",
+        "chatyutorinavigator",
     }:
         assistant = next(item for item in sent[1]["messages"] if item.get("tool_calls"))
         output = next(item for item in sent[1]["messages"] if item["role"] == "tool")
@@ -538,7 +544,15 @@ async def test_native_rate_limit_is_retryable_without_hidden_worker_retries(
 
 @pytest.mark.parametrize(
     "common_sdk",
-    ["chatgroq", "chatmistralai", "chatnvidia", "modelscopechatendpoint", "chatinterfaze"],
+    [
+        "chatgroq",
+        "chatmistralai",
+        "chatnvidia",
+        "modelscopechatendpoint",
+        "chatinterfaze",
+        "chatwriter",
+        "chatyutorinavigator",
+    ],
     indirect=True,
 )
 @pytest.mark.parametrize(
@@ -649,6 +663,8 @@ async def test_native_public_reasoning_is_preserved_in_model_messages(common_sdk
         *EXPANDED_SDKS,
         *CLIENT_SDKS,
         "chatinterfaze",
+        "chatwriter",
+        "chatyutorinavigator",
     }:
         assert any(
             block.get("type") == "reasoning" and "Public reasoning" in block.get("reasoning", "")

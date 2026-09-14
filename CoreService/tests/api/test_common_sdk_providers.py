@@ -41,6 +41,8 @@ PUBLIC_REASONING_SDKS = {
     *CLIENT_SDKS,
     "modelscopechatendpoint",
     "chatinterfaze",
+    "chatwriter",
+    "chatyutorinavigator",
 }
 
 
@@ -172,6 +174,8 @@ async def test_new_native_protocol_runs_and_discovers_through_http_jobs(
         ("chatdoubleword", "openai_chat"),
         ("modelscopechatendpoint", "openai_chat"),
         ("chatinterfaze", "openai_chat"),
+        ("chatwriter", "openai_chat"),
+        ("chatyutorinavigator", "openai_chat"),
         *((identifier, "openai_chat") for identifier in EXPANDED_SDKS + CLIENT_SDKS),
     ],
     indirect=["common_sdk"],
@@ -185,6 +189,11 @@ async def test_partner_sdk_completes_http_run_and_captures_native_context(
     def respond(request):
         sent.append(request)
         if request.method == "GET":
+            if identifier == "chatwriter":
+                assert request.url.path == "/v1/models"
+                return httpx2.Response(
+                    200, json={"models": [{"id": "discovered", "name": "Discovered model"}]}
+                )
             assert request.url.path == (
                 "/v1/solar/models"
                 if identifier == "chatupstage"
@@ -305,6 +314,8 @@ async def test_partner_sdk_completes_http_run_and_captures_native_context(
                     if identifier == "chatfireworks"
                     else "/chat/completions"
                     if identifier == "chatperplexity"
+                    else "/v1/chat"
+                    if identifier == "chatwriter"
                     else "/v1/solar/chat/completions"
                     if identifier == "chatupstage"
                     else "/v1/openai/chat/completions"
@@ -326,4 +337,10 @@ async def test_partner_sdk_completes_http_run_and_captures_native_context(
                     await client.get(f"/api/v1/providers/{created.json()['id']}/models")
                 ).json()
                 assert any(item.get("kind") == "discovered" for item in models["items"])
+                if identifier == "chatwriter":
+                    found = next(
+                        item for item in models["items"] if item.get("kind") == "discovered"
+                    )
+                    assert found["name"] == "discovered"
+                    assert found["display_name"] == "Discovered model"
                 assert len(sent) == 2

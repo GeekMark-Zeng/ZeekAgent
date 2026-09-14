@@ -137,7 +137,7 @@ async def provider_clients(
             "google_genai": "/v1beta/models",
             "ollama_chat": "/api/tags",
         }.get(definition.protocol, "/models")
-        if definition.integration_id in {"chatgroq", "chatsarvam"}:
+        if definition.integration_id in {"chatgroq", "chatsarvam", "chatwriter"}:
             listing = (
                 "/openai/v1/models" if definition.integration_id == "chatgroq" else "/v1/models"
             )

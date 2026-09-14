@@ -121,7 +121,10 @@ class ModelDiscovery:
             max_response_bytes=self.settings.max_request_bytes,
             discovery=True,
         ) as clients:
-            if provider.definition.protocol in {"google_genai", "ollama_chat"}:
+            if (
+                provider.definition.protocol in {"google_genai", "ollama_chat"}
+                or provider.definition.integration_id == "chatwriter"
+            ):
                 assert clients.http is not None
                 models = await discover_sdk_models(
                     provider.definition,

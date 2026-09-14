@@ -76,6 +76,7 @@ CoreService/docs/
 | [ModelScope 原生聊天](implementation/modelscope-sdk.md) | 固定旧 SDK、辅助依赖、聊天模块加载与公开思考兼容 |
 | [1Claw Shroud 网关](implementation/shroud-provider.md) | Agent API Key、类型化上游、冻结与激活、rc.54 迁移 |
 | [Interfaze 原生接入](implementation/interfaze-sdk.md) | 原生流/公开边带、依赖锁与实际调用验证 |
+| [Writer 与 Yutori 原生 SDK](implementation/writer-yutori-sdk.md) | 原生模型发现、图片/工具/流兼容和独立依赖 |
 | [本地全服务回归与发布缺口](implementation/release-regression.md) | 合并基线、业务写入排队、任务核对及正式发布缺项 |
 | [模型配置与原生适配](implementation/model-integration.md) | 83 项内置接入目录、已接通协议、模型窗口/思考/图片配置及 SDK 剩余边界 |
 | [原生 Provider 构造证据](implementation/provider-native-evidence.md) | 官方目录前 33 项的包、类、参数与特殊客户端构造 |

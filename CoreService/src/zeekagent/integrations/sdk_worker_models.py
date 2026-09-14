@@ -86,12 +86,24 @@ async def native_model(
         "chatgreennode",
         "chattelnyx",
         "chatempiriolabs",
+        "chatyutorinavigator",
     }:
         model_class = content_adapters.openai_delta_reasoning(model_class)
     elif integration_id in {"chatfireworks", "modelscopechatendpoint"}:
         model_class = content_adapters.fireworks_with_reasoning(model_class)
     async with http.AsyncClient(transport=broker, trust_env=False) as async_http:
         with http.Client(transport=reject, trust_env=False) as sync_http:
+            if integration_id == "chatwriter":
+                adapter = importlib.import_module(
+                    "zeekagent.integrations.sdk_worker_writer"
+                    if __package__
+                    else "sdk_worker_writer"
+                )
+                async with adapter.writer_model(
+                    model_class, parameters, common, async_http, sync_http, timeout
+                ) as model:
+                    yield model
+                return
             if integration_id in {"apertis", "chatamazonnova", "chatsarvam"}:
                 adapter = importlib.import_module(
                     "zeekagent.integrations.sdk_worker_clients"
@@ -273,6 +285,7 @@ async def native_model(
                     "chatduel",
                     "chatneuralwatt",
                     "chatthalam",
+                    "chatyutorinavigator",
                 }:
                     extra["stream_usage"] = True
                 model = model_class(
@@ -311,6 +324,20 @@ async def discover_models(
 ) -> Any:
     """List native model metadata without constructing a chat model or generating tokens."""
     http = http_module_for(integration_id)
+    if integration_id == "chatwriter":
+        sdk = importlib.import_module("writerai")
+        async with http.AsyncClient(transport=broker, trust_env=False) as async_http:
+            async with sdk.AsyncWriter(
+                api_key="zeek-managed-credential",
+                base_url=parameters["base_url"],
+                timeout=parameters["timeout"],
+                max_retries=0,
+                http_client=async_http,
+            ) as client:
+                response = await client.models.list()
+                for model in response.models:
+                    yield {"name": model.id, "display_name": model.name}
+        return
     if integration_id == "chatgooglegenerativeai":
         genai = importlib.import_module("google.genai")
         async with http.AsyncClient(transport=broker, trust_env=False) as async_http:

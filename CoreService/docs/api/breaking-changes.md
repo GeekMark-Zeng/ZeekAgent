@@ -194,3 +194,7 @@ apertis、chatamazonnova、chatsarvam 从 pending 变为 available，目录修�
 ## 2026-09-14 · Interfaze 原生接入（I07m3l，API 仍为 rc.54）
 
 没有公共 HTTP 字段/路径/协议或数据库迁移变化。ChatInterfaze 从 pending 变为 available，要求安装完整 SDK 锁并指定 sdk_runtime_ref；目录修订 2026-09-14.11，52 available / 31 pending。公开 reasoning 投影与响应 precontext 保留不改变原始历史或此前上下文注入记录；降级前须处理新类型配置/会话/运行引用，不自动改用其他 Provider。17 个专项结果与真实环境限制见[接入说明](../implementation/interfaze-sdk.md)。
+
+## I07m3m：Writer 与 Yutori 原生接入
+
+API 仍为 rc.54、151 操作/113 路径/304 Schema，无新增字段、协议值、数据库迁移或已有配置迁移要求。已有 integration_id 的两个 pending 条目转为 available，目录修订 2026-09-14.12、ETag 更新；严格依赖状态快照的客户端应刷新目录。使用这两项须安装完整 SDK 锁并配置 sdk_runtime_ref；降级到旧版本无法执行。Writer 模型发现使用其原生 GET /v1/models 响应，不套用 OpenAI 的 data 集合；请求/响应仍为已有发现 Job/DiscoveredModel 契约。接入和验证见[说明](../implementation/writer-yutori-sdk.md)。

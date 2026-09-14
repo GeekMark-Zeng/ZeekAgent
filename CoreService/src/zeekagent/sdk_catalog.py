@@ -108,6 +108,12 @@ SDK_ADAPTERS = MappingProxyType(
             "interfaze_langchain.ChatInterfaze",
             "openai_chat",
         ),
+        "chatyutorinavigator": (
+            "langchain-yutori",
+            "langchain_yutori.ChatYutoriNavigator",
+            "openai_chat",
+        ),
+        "chatwriter": ("langchain-writer", "langchain_writer.ChatWriter", "openai_chat"),
     }
 )
 
@@ -118,6 +124,7 @@ SDK_PINNED_VERSIONS = MappingProxyType(
         "apertis": "0.2.0",
         "chatsarvam": "0.1.2",
         "modelscopechatendpoint": "0.1.1",
+        "chatwriter": "0.3.5",
     }
 )
 SDK_PINNED_DEPENDENCIES = MappingProxyType(
@@ -127,5 +134,6 @@ SDK_PINNED_DEPENDENCIES = MappingProxyType(
         "modelscopechatendpoint": MappingProxyType(
             {"langchain-community": "0.3.31", "langchain-openai": "0.2.14", "openai": "1.109.1"}
         ),
+        "chatwriter": MappingProxyType({"writer-sdk": "2.3.0"}),
     }
 )

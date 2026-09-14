@@ -1,5 +1,7 @@
 # 社区聊天集成证据（ChatMoonshot 至 Tuning Engines）
 
+2026-09-14 I07m3m：Writer/Yutori 已由[原生接入](writer-yutori-sdk.md)实现；下文是最初源码盘点，当前状态以目录及能力清单为准。
+
 2026-09-14 I07m3l 补充：ChatInterfaze 已原生接通，已核验端点常量、原生边带和实际依赖组合，见[Interfaze 说明](interfaze-sdk.md)。
 
 2026-09-14 I07m2d 补充：1Claw Shroud 已通过类型化 Agent/上游与专用认证接通，见[网关说明](shroud-provider.md)。下方保留初始接入调查。

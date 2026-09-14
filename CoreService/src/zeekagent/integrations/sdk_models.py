@@ -258,6 +258,8 @@ class SDKSession:
                 suffix = "/v1/chat/completions"
             elif self.provider.integration_id == "chatfireworks":
                 suffix = "/v1/chat/completions"
+            elif self.provider.integration_id == "chatwriter":
+                suffix = "/v1/chat"
             elif (
                 self.provider.integration_id == "chatperplexity"
                 and self.provider.protocol == "openai_responses"
@@ -272,7 +274,11 @@ class SDKSession:
             if self.model_name is None:
                 method = "GET"
                 suffix = (
-                    "/api/tags" if self.provider.protocol == "ollama_chat" else "/v1beta/models"
+                    "/v1/models"
+                    if self.provider.integration_id == "chatwriter"
+                    else "/api/tags"
+                    if self.provider.protocol == "ollama_chat"
+                    else "/v1beta/models"
                 )
             if frame["method"] != method or url.path != endpoint.path.rstrip("/") + suffix:
                 raise ServiceError(
