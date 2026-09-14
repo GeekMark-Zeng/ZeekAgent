@@ -202,3 +202,7 @@ API 仍为 rc.54、151 操作/113 路径/304 Schema，无新增字段、协议�
 ## I07m3n：Hugging Face 原生远端推理
 
 API 保持 rc.54、151/113/304；没有新字段、协议或数据库迁移。chathuggingface 从 pending 转为 available，目录修订 2026-09-15.1、ETag 更新；使用时安装指定 SDK 并填写 sdk_runtime_ref，旧服务版本无法执行。结构化输出遵循 HF 原生 json_object/value 格式，实际推理端点需支持；不改变已配置的其他 Provider。详见[接入说明](../implementation/huggingface-sdk.md)。
+
+## I07m3o：LiteLLM 原生 Chat
+
+API 保持 rc.54、151/113/304，无新字段、协议值或数据库迁移。chatlitellm 由 pending 转为 available，目录修订 2026-09-15.2；客户端刷新目录缓存后需安装 SDK 并设置 sdk_runtime_ref。此路线只使用明确的 Chat 端点；库会改写的保留模型前缀明确拒绝，不静默改名或切换 Responses。旧版本无法执行此接入，其他 Provider 不受影响。详见[说明](../implementation/litellm-sdk.md)。

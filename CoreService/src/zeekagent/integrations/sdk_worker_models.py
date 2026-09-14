@@ -1,6 +1,7 @@
 """Construct audited native SDK clients inside their own dependency environment."""
 
 import importlib
+import os
 import sys
 from contextlib import asynccontextmanager
 from math import ceil
@@ -34,6 +35,16 @@ OPENAI_RESOURCE_ADAPTERS = frozenset(
 
 
 def native_class(integration_id: str) -> Any:
+    if integration_id == "chatlitellm":
+        os.environ["LITELLM_LOCAL_MODEL_COST_MAP"] = "True"
+        sdk: Any = importlib.import_module("litellm")
+        sdk.telemetry = False
+        sdk.turn_off_message_logging = True
+        sdk.disable_streaming_logging = True
+        sdk.disable_token_counter = True
+        sdk.route_all_chat_openai_to_responses = False
+        sdk.drop_params = False
+        sdk.disable_hf_tokenizer_download = True
     if integration_id == "modelscopechatendpoint":
         imports = importlib.import_module(
             "zeekagent.integrations.sdk_worker_imports" if __package__ else "sdk_worker_imports"
@@ -93,6 +104,17 @@ async def native_model(
         model_class = content_adapters.fireworks_with_reasoning(model_class)
     async with http.AsyncClient(transport=broker, trust_env=False) as async_http:
         with http.Client(transport=reject, trust_env=False) as sync_http:
+            if integration_id == "chatlitellm":
+                adapter = importlib.import_module(
+                    "zeekagent.integrations.sdk_worker_litellm"
+                    if __package__
+                    else "sdk_worker_litellm"
+                )
+                async with adapter.litellm_model(
+                    model_class, parameters, common, async_http, timeout
+                ) as model:
+                    yield model
+                return
             if integration_id == "chathuggingface":
                 adapter = importlib.import_module(
                     "zeekagent.integrations.sdk_worker_huggingface"

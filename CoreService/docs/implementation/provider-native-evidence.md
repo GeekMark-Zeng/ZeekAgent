@@ -1,5 +1,7 @@
 # 前 33 个聊天模型集成核验
 
+2026-09-15 I07m3o：ChatLiteLLM 已接通明确的 OpenAI 兼容 Chat 路线，详见[接入说明](litellm-sdk.md)；下方保留初始盘点。
+
 2026-09-15 I07m3n：ChatHuggingFace 远端执行已接通，当前构造及验收见[实现说明](huggingface-sdk.md)；下方保留初始盘点。
 
 2026-09-14 I07m2c 补充：AzureChatOpenAI 已复用核心依赖接通传统日期版本部署 API，API Key/原生 Agent/图片/强度/用量验证见[Azure 接入](azure-openai.md)；Entra 和管理端部署发现仍未接入。下方保留原始目录证据。

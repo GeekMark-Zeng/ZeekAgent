@@ -237,6 +237,7 @@ async def test_native_worker_sends_images_effort_limits_and_owner_credentials(
         "chatwriter",
         "chatyutorinavigator",
         "chathuggingface",
+        "chatlitellm",
     }:
         content = next(item["content"] for item in body["messages"] if item["role"] == "user")
         assert content == [
@@ -343,6 +344,7 @@ async def test_native_sdk_tool_result_returns_to_the_same_agent_loop(common_sdk,
         "chatwriter",
         "chatyutorinavigator",
         "chathuggingface",
+        "chatlitellm",
     }:
         assistant = next(item for item in sent[1]["messages"] if item.get("tool_calls"))
         output = next(item for item in sent[1]["messages"] if item["role"] == "tool")
@@ -558,6 +560,7 @@ async def test_native_rate_limit_is_retryable_without_hidden_worker_retries(
         "chatwriter",
         "chatyutorinavigator",
         "chathuggingface",
+        "chatlitellm",
     ],
     indirect=True,
 )
@@ -672,6 +675,7 @@ async def test_native_public_reasoning_is_preserved_in_model_messages(common_sdk
         "chatwriter",
         "chatyutorinavigator",
         "chathuggingface",
+        "chatlitellm",
     }:
         assert any(
             block.get("type") == "reasoning" and "Public reasoning" in block.get("reasoning", "")

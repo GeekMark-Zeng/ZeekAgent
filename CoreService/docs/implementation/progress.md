@@ -4,6 +4,14 @@
 
 本文件按重要改动记录实现范围、验证、限制和提交标题。提交短哈希在后续记录中补充；本条记录与对应改动同次提交，可用标题在仓库 Git 历史中定位。
 
+## 2026-09-15 · I07m3o LiteLLM 原生 Chat
+
+- 75 包完整 Windows 锁实际安装，固定集成 0.7.1/LiteLLM 1.100.1/OpenAI 2.54.0；首次安装失败后隔离导入可复现通过并重新安装成功，未确认首次失败根因。
+- 原生 ChatLiteLLM 经受控客户端；显式流式模式，关闭自动 Responses bridge、动态成本表、token 计数、日志/遥测；模型名改写在 HTTP 前拒绝。公开 reasoning 保留，实际 Provider usage 与库内估算分开。
+- 28 个不同新增场景、20 项目录回归共 48 项分批验证，包括带厂商前缀的工具续轮、gpt-5.4 的固定 Chat、两种保留前缀拒绝、部分/缺失/重复/矛盾用量；见[接入说明](litellm-sdk.md)。
+- 当前 56/27、43 SDK、13 核心客户端、59 条目/协议组合；API rc.54、151/113/304 不变。正式发布剩余仍暂估 **12%–22%、7–12 开发人日**（环境齐备），其余专用/云身份与实机/账号终验继续。
+- 阶段提交标题：`feat(core): add scoped native LiteLLM support`。
+
 ## 2026-09-15 · I07m3n Hugging Face 远端推理
 
 - 原生 HuggingFaceEndpoint/ChatHuggingFace、官方 HTTP factory、42 包 Windows 锁已安装；模型及端点明确，不运行本地 pipeline 或下载模型权重，依赖继续按需安装。
