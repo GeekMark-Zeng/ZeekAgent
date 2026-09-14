@@ -172,3 +172,7 @@ apertis、chatamazonnova、chatsarvam 从 pending 变为 available，目录修�
 本次没有数据库迁移，不回写旧自定义 Azure/OpenAI 兼容配置，也不改变独立 embedding_profile 的路由/凭据语义。配置导出可以包含新 Azure 字段，接收端须升级；退回 rc.52 或更早实现前，须移除新 Azure Provider 配置并处理引用它的会话/在途执行，不能只删除 azure_openai 后保留新 integration_id。新核心客户端不需要 sdk_runtime_ref 或安装额外 SDK。
 
 验证：119 个不同定向场景分批通过，覆盖旧序列化/激活、条件配置、版本变更权限、真实 LangChain Agent、HTTP 对话/测试/发现及既有 Provider/embedding 回归；两份 OpenAPI、303 Schema 和方法/路径/operationId 对齐。实现和认证边界见[Azure 接入](../implementation/azure-openai.md)。
+
+## 2026-09-14 · SDK 目标机器解析（I07m3b1，API 仍为 rc.53）
+
+无 HTTP 或数据格式破坏性变更。新增 CLI `provider-runtime resolve <integration_id|plan.json> --output <new-plan.json>`；validate/install 的参数、退出码和成功 JSON 的 action/sdk_runtime_ref 保持原有含义，新操作产生既有 SDKRuntimePlan 格式。输出文件必须不存在；resolve 必须指定 --output，其他操作不得带该参数。通用失败诊断文字扩展为包含解析失败，脚本应使用退出码而非匹配整段 stderr。解析成功不表示已安装或跨平台验收通过，见[使用与边界](../implementation/sdk-resolution.md)。

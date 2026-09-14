@@ -74,3 +74,5 @@ I07m3c 阶段：新增 Gemini Developer API、Ollama、Groq、OpenRouter、Qwen/
 2026-09-14 I07m3j 阶段：Apertis、Amazon Nova、Sarvam 三种专用客户端、三份 Windows 完整锁已实际安装；公开思考、分片并行工具、Sarvam 认证/消息、Apertis 错误状态与版本约束已接入，缺失或矛盾用量不补零、不重复结算。当前 48 available / 35 pending、37 个 SDK worker、51 种条目/协议组合。详见[本批说明](native-client-sdk.md)。发布剩余暂估维持 **14%–26%、8–14 开发人日**（环境齐备）；下一步仍需特殊 SDK/云身份、平台依赖锁和全服务、真实账号及跨平台发布验收。
 
 2026-09-14 I07m2c 阶段：AzureChatOpenAI 复用核心原生客户端，接通显式资源根/API 版本/部署名与 API Key；图片、思考强度、工具续轮、结构化输出、取消、凭据轮换、工作区重新激活和 HTTP 对话已验证。当前 49 available / 34 pending、12 项核心客户端、37 个 SDK worker、52 种条目/协议组合。API rc.53 新增可选 Azure 配置与一个 Schema，旧 Provider 无需迁移；119 个不同定向场景、静态/OpenAPI、实际 wheel/CLI 核验完成。正式发布剩余维持暂估 **14%–26%、8–14 开发人日**（环境齐备）；其余 34 项 Provider、Entra/其他云认证、平台锁与旧依赖组合、全服务回归及真实外部服务/跨平台终验继续。本阶段未把 API Key 接入当作云身份或管理部署发现已经完成；详见[Azure 接入](azure-openai.md)。
+
+2026-09-14 I07m3b1：目标机器 SDK 依赖解析已实现，33 项相关验证和 Windows 39 包真实解析/安装/原生调用通过；不再需要为每个目标机器手工拼接包闭包和哈希。本轮全服务回归进行中，其他平台实机与剩余 34 项 Provider 仍待处理，此阶段暂沿用剩余 **14%–26%、8–14 开发人日**，待后续联合验收重估。见[依赖解析](sdk-resolution.md)。

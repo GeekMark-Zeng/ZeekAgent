@@ -788,6 +788,8 @@ FastAPI 内嵌 `/docs` 和 `/redoc` 页面当前关闭。源码、wheel/sdist、
 
 <a id="boundaries"></a>
 
+SDK 依赖支持在实际目标机器显式解析：`provider-runtime resolve` 使用已核验版本约束生成完整哈希计划，再通过既有 install 安装；不自动激活或修改 Provider。Windows 实际解析/安装/调用已验证，其他 OS 实机结果仍待验收，见[依赖解析](sdk-resolution.md)。
+
 ## 8. 当前缺口、验证边界与 V2
 
 ### 8.1 仍须完成的 V1 工作
@@ -957,3 +959,11 @@ FastAPI 内嵌 `/docs` 和 `/redoc` 页面当前关闭。源码、wheel/sdist、
 - 119 个不同定向场景分批通过；Ruff、6 个改动源码模块的 mypy、两份 OpenAPI 与全部 303 Schema、运行时操作盘点及实际 wheel/CLI 核验通过。新增测试先暴露 SDK 认证互斥问题，修复后通过；另复现并去除旧 Azure 日期 API 不支持的多余 store 参数。仅运行受影响集合，没有执行全服务测试套件。
 - Entra/托管身份和管理端部署发现尚未接入；发现请求明确返回 422，声明模型仍可读回。在线 Azure 账号与其他平台未计入已验收，详见[Azure 接入](azure-openai.md)。正式发布剩余维持暂估 **14%–26%、8–14 开发人日**（环境齐备）；其余 34 项 Provider、Entra/其他云认证、平台锁与旧依赖组合、全服务回归及真实外部服务/跨平台终验继续。
 - 阶段提交标题：`feat(core): add native Azure OpenAI deployment routing`；前阶段提交 `51c42da`。
+
+### 2026-09-14 · I07m3b1 目标机器 SDK 哈希计划
+
+- 新增 CLI resolve：在实际主机 CPython 3.12 中利用 pip 原生解析，生成可审核的既有 SDKRuntimePlan；固定已核验版本、校验 wheel/来源/哈希/平台，失败与取消清理，不自动安装或激活。
+- 33 个解析/环境场景通过；修复实际 Windows 架构标记缺失，39 包计划的真实下载解析、独立安装及原生 worker 调用验证通过。其他平台实机/在线 Provider 仍未验收，见[解析说明](sdk-resolution.md)。
+- 无 HTTP 字段/路径/协议或数据库迁移变化，仍为 rc.53、151/113/303；49 available / 34 pending 不变。新增 CLI 与诊断文本兼容性见[记录](../api/breaking-changes.md)。
+- 本轮完整回归正在执行，结果另记；此阶段暂沿用发布剩余 **14%–26%、8–14 开发人日**，尚未达到剩余 10% 以内。
+- 阶段提交标题：`feat(core): resolve SDK hash plans on the target host`；前阶段提交 `f91ab01`。

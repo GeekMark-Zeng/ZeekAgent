@@ -76,6 +76,7 @@
       - [x] I07m3i 接入 Hubris、OpenZoo、Brainiall、Duel、NetMind、Neuralwatt、Thalam、GreenNode、EmpirioLabs、Telnyx，十份 Windows x64/Python 3.12 完整锁已实际安装；Duel/NetMind 复用隔离 LangChain 0.3，Telnyx 使用原生 OpenAI 1.109.1 依赖组合，核心依赖不变。当前 45 available / 38 pending、34 个 SDK worker、48 种条目/协议组合。详见[十种社区接入](expanded-community-sdk.md)。 202 个不同定向场景分批通过，wheel/CLI、静态及 API 对齐核验完成；API 结构不变，真实账号和其他平台验收仍保留。
       - [x] I07m3j Apertis、Amazon Nova、Sarvam 三种专用客户端、三份 Windows 完整锁已实际安装；公开思考、分片并行工具、Sarvam 认证/消息、Apertis 错误状态与版本约束已接入，缺失或矛盾用量不补零、不重复结算。当前 48 available / 35 pending、37 个 SDK worker、51 种条目/协议组合。见[专用客户端接入](native-client-sdk.md)。218 个不同定向场景、静态/文档/OpenAPI 和实际 wheel/CLI 核验通过；API 结构不变，真实账号与其他平台继续验收。
       - [ ] I07m3b 自动依赖解析、更多平台锁、其他旧 LangChain 0.3 组合、其他 SDK 客户端构造和完整联合验收；AIMLAPI/Featherless 及 Duel/NetMind 0.3 组合分别在 I07m3h/I07m3i 验证，其他组合继续承接。
+        - [x] I07m3b1 目标机器原生 pip 解析、已有版本约束、完整 wheel 哈希计划、只生成/不激活、失败与取消清理；33 项相关测试及 Windows 39 包实际解析/安装/原生 worker 调用通过，见[依赖解析](sdk-resolution.md)。其他平台实机与其余 SDK 联合验收仍保留。
     - [ ] I07m4 全目录契约测试、可复现端点调用、安装/重启/撤销联合验证；特殊云认证、本地平台和真实账户验收分别记录，不伪造已验证状态。
 - [ ] I08 实现三层权限与交集、Plan 写目录例外、操作指纹/副作用台账、高危逐次审批、普通 Grant、撤销、多客户端首个有效决定与恢复核对。
   - [x] I08g 工具版本 19 的文件/Shell/Agent MCP 参数编辑：冻结参数 Schema、旧审批 superseded、原生恢复顺序、新 Operation/请求版本、实时权限复判及模型可见的实际编辑说明。连续编辑、外部目标变更、重启、并行工具、真实 Shell 和 MCP 验证通过；51 项审批/台账/执行回归通过。其他动作按 allowed_decisions 提供能力，见[原生参数编辑](approvals.md#原生参数编辑)。
@@ -215,7 +216,7 @@
   - [x] I25b 最新确认检查点的 continue、独立持久恢复队列、原 Invocation/新 Attempt、子图步骤与来源恢复、已有文件效果不重放；文件审批在 I08e 接入，历史 replay 继续实施；崩溃遗留 Attempt 由 I25c 接入。
   - [x] I25c 遗留 Attempt/部分消息封存、未知用量、同执行线检查点及问题等待恢复、过期检查点隔离、恢复副本就绪门槛和晚到未知效果阻塞；强制退出场景及 56 项相关运行回归通过，见[执行恢复](execution-recovery.md)。
   - [x] I25d 原生 MCP 检查点至业务问题的中断间隙恢复；按稳定 ID/Schema 补建待答问题，未知效果仍禁止自动继续，18 项 MCP/执行恢复验证通过。
-- [ ] I26 对齐全部 151 个 API 操作、302 个模型及 SSE 载荷；完成实现 OpenAPI 与设计规范差异检查、真实 Provider/MCP 联调及需求逐项验收。
+- [ ] I26 对齐全部 151 个 API 操作、303 个模型及 SSE 载荷；完成实现 OpenAPI 与设计规范差异检查、真实 Provider/MCP 联调及需求逐项验收。
   - [x] I26e API 字段和共用错误契约：209 个同名模型的共有字段基础类型、12 个可省略/null 边界、五类工作流能力报告、Git 诊断、OAuth 输入及 405/下载头。22 项字段/能力专项分批通过，133 项相关回归通过；rc.40 两份规范及 299 个 Schema 通过校验。见[契约验收](api-contract-audit.md)。
   - [x] I26f 补齐三协议原生工具参数流、消息/事件原子持久化、稳定 block_id 与最终结果补齐；联合验证重启/事件过期后的双客户端问题审批、冻结分页及执行归属。修复关闭直接取消业务收尾，晚到主 Agent/工作流准备不再启动执行。规范 rc.41，见 [SSE 恢复验收](sse-recovery.md)和本次实施记录。
   - [ ] I26g 按 122 项稳定需求核验复杂请求/响应、动态输入及权限/恢复边界，补齐可本地复现的缺口，并列明真实服务与平台验收证据缺项。

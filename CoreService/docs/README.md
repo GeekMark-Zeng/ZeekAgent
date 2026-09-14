@@ -72,6 +72,7 @@ CoreService/docs/
 | [ripgrep 跨平台分发](implementation/vendor-ripgrep.md) | 固定官方二进制、许可证、摘要与通用 wheel 可执行权限 |
 | [依赖锁定与兼容验证](implementation/dependency-validation.md) | 实际安装版本、公开接口运行验证、构建结果及尚未验证的平台/外部依赖 |
 | [独立 SDK 安装与调用](implementation/sdk-runtimes.md) | 哈希锁安装、受控 HTTP、首个 ChatDeepSeek worker 和当前验证范围 |
+| [SDK 目标机器解析](implementation/sdk-resolution.md) | 原生 pip 求解、版本约束、完整哈希计划、安装与跨平台验收边界 |
 | [模型配置与原生适配](implementation/model-integration.md) | 83 项内置接入目录、已接通协议、模型窗口/思考/图片配置及 SDK 剩余边界 |
 | [原生 Provider 构造证据](implementation/provider-native-evidence.md) | 官方目录前 33 项的包、类、参数与特殊客户端构造 |
 | [社区及兼容 Provider 证据](implementation/provider-community-evidence.md) | 后 50 项的真实包、协议入口、旧依赖冲突和平台约束 |

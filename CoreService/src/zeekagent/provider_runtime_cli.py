@@ -12,23 +12,29 @@ from pathlib import Path
 from zeekagent.config import AppSettings
 from zeekagent.domain.errors import ServiceError
 from zeekagent.integrations.sdk_environments import SDKEnvironments, SDKRuntimePlan
+from zeekagent.integrations.sdk_resolution import SDKResolver
 from zeekagent.sdk_catalog import SDK_ADAPTERS
 
 
 def main(arguments: list[str]) -> None:
     parser = argparse.ArgumentParser(prog="zeekagent provider-runtime")
-    parser.add_argument("action", choices=["validate", "install"])
+    parser.add_argument("action", choices=["validate", "install", "resolve"])
     parser.add_argument(
         "plan",
         help="Reviewed JSON lock path, or a builtin SDK integration ID for its platform lock.",
     )
     parser.add_argument("--data-dir", type=Path)
+    parser.add_argument(
+        "--output", type=Path, help="New JSON plan path for resolve; never overwritten."
+    )
     parser.add_argument("--timeout-seconds", type=int, help="Dependency installation timeout.")
     parser.add_argument("--verbose", action="store_true", help="Show dependency installer output.")
     parser.add_argument(
         "--proxy-env", help="Explicit environment variable containing the installer proxy URL."
     )
     options = parser.parse_args(arguments)
+    if (options.action == "resolve") != (options.output is not None):
+        parser.error("resolve requires --output; other actions do not accept it.")
     try:
         source = (
             files("zeekagent").joinpath(
@@ -37,6 +43,12 @@ def main(arguments: list[str]) -> None:
             if options.plan in SDK_ADAPTERS
             else Path(options.plan)
         )
+        if options.action == "resolve" and options.plan in SDK_ADAPTERS and not source.is_file():
+            source = files("zeekagent").joinpath(
+                f"data/sdk-runtime-locks/{options.plan}-win32-amd64.json"
+            )
+        if options.output is not None and options.output.exists():
+            raise ValueError("The output plan already exists.")
         with source.open("rb") as stream:
             data = stream.read(1024 * 1024 + 1)
         if len(data) > 1024 * 1024:
@@ -50,12 +62,24 @@ def main(arguments: list[str]) -> None:
             settings.data_dir = options.data_dir
         if options.timeout_seconds is not None:
             settings.installations.install_timeout_seconds = options.timeout_seconds
-        if options.action == "install":
 
-            async def output(stream: str, data: bytes) -> None:
-                sys.stderr.write(data.decode("utf-8", errors="replace"))
-                sys.stderr.flush()
+        async def output(stream: str, data: bytes) -> None:
+            sys.stderr.write(data.decode("utf-8", errors="replace"))
+            sys.stderr.flush()
 
+        if options.action == "resolve":
+            plan = asyncio.run(
+                SDKResolver(settings.data_dir).resolve(
+                    plan,
+                    settings.installations,
+                    output=output if options.verbose else None,
+                    proxy=proxy,
+                )
+            )
+            with options.output.open("x", encoding="utf-8") as destination:
+                json.dump(plan.model_dump(mode="json"), destination, indent=2)
+                destination.write("\n")
+        elif options.action == "install":
             asyncio.run(
                 SDKEnvironments(settings.data_dir).install(
                     plan,
@@ -66,4 +90,6 @@ def main(arguments: list[str]) -> None:
             )
         print(json.dumps({"sdk_runtime_ref": plan.reference, "action": options.action}))
     except (OSError, ValueError, ServiceError):
-        parser.exit(1, "SDK plan validation or installation failed; check the lock and platform.\n")
+        parser.exit(
+            1, "SDK resolution, validation or installation failed; check the plan and platform.\n"
+        )

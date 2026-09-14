@@ -4,6 +4,16 @@
 
 本文件按重要改动记录实现范围、验证、限制和提交标题。提交短哈希在后续记录中补充；本条记录与对应改动同次提交，可用标题在仓库 Git 历史中定位。
 
+## 2026-09-14 · I07m3b1 SDK 目标机器依赖解析
+
+- 新增显式 provider-runtime resolve，复用 pip 公开 dry-run/report 与当前机器平台标记；以已有计划固定版本作为约束，重新求解本机闭包与 wheel 哈希，沿用 SDKRuntimePlan 和 require-hashes 安装。解析不安装 SDK、不创建 Provider、不激活环境；失败/取消清理受控临时目录。
+- docs-langchain/reference-langchain MCP 核对独立集成和 BaseChatModel，pip 官方资料核对报告版本/语义。只接受公共 PyPI wheel、实际 CPython 3.12 主机、完整 SHA-256 和固定版本，拒绝来源/元数据/平台不匹配、撤回或直接 URL 包。
+- 33 个相关场景通过；实际联网暴露 Windows 子进程平台架构字段为空，先加失败复现，再显式提供非敏感 OS 架构值，单独失败用例修复通过。39 包 DeepSeek 计划已实际解析、安装、原生导入并完成模拟端点对话/用量验证，核心依赖未变。
+- Ruff/mypy 通过。为核验之前多阶段累计改动，本轮已启动唯一一次完整测试套件，最终结果另记后续验收阶段；不将进行中的测试计为通过。宿主没有 Docker/WSL，未宣称其他 OS 或在线 Provider 已验收。
+- API 仍为 rc.53、151/113/303；新增 CLI resolve，现有 validate/install JSON 输出不变。任务清单、能力页末尾历史和兼容性记录同步，范围见[SDK 解析](sdk-resolution.md)。
+- 此阶段暂沿用正式发布剩余 **14%–26%、8–14 开发人日**（环境齐备）；接下来根据完整回归、需求收拢及后续 SDK 阶段重估，尚未达到用户要求的剩余 10% 以内。
+- 阶段提交标题：`feat(core): resolve SDK hash plans on the target host`。
+
 ## 2026-09-14 · I07m2c Azure OpenAI 原生部署
 
 - AzureChatOpenAI 复用核心原生客户端，接通显式资源根/API 版本/部署名与 API Key；图片、思考强度、工具续轮、结构化输出、取消、凭据轮换、工作区重新激活和 HTTP 对话已验证。当前 49 available / 34 pending、12 项核心客户端、37 个 SDK worker、52 种条目/协议组合。目录修订 2026-09-14.8；所有改动位于 CoreService。

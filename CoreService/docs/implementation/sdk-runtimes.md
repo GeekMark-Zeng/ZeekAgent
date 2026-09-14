@@ -20,6 +20,8 @@ flowchart LR
 
 不把独立依赖环境称为操作系统沙箱。SDK 是用户明确安装并信任的代码；本实现为已接入的原生 HTTP 客户端提供受控传输，不宣称能约束任意恶意第三方 Python 代码。需要其他 SDK 的特殊构造、签名或非 HTTP 传输时，必须分别实现和验证，不能仅替换包名就标为可用。
 
+缺少本平台内置锁时，可显式运行 `provider-runtime resolve <integration_id> --output <new-plan.json>`，在实际目标机器重新生成完整哈希计划，再审核并安装。已实现流程与实机验收边界见[目标机器解析](sdk-resolution.md)。
+
 ## 安装
 
 本阶段随 wheel 提供三十七种接入的 Windows x64 / Python 3.12 完整哈希锁。核心 wheel 只包含小型锁文件和桥接代码；执行安装命令时才下载 SDK 及依赖。下面命令中的 chatdeepseek 可换为下表任一 integration_id。
