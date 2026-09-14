@@ -4,7 +4,7 @@
 
 ## 当前交付范围
 
-I07m3a 接入 ChatDeepSeek，I07m3c 增加 Gemini Developer API、Ollama、Groq、OpenRouter、Qwen/QwQ 和 Moonshot。原生 SDK、流式消息和工具绑定在独立 Python 环境中运行；原有三协议客户端继续可用。I07m3d 继续加入 Fireworks、Together、xAI 和 Perplexity，后者支持显式 Chat/Responses 选择。当前目录共 83 项，其中 13 项使用原受控客户端，38 项使用 worker，其余 32 项为 pending；I07m3e 新增 Cerebras、Nebius、SambaNova 和 Upstage，见[新增适配](additional-sdk-adapters.md)；此前四种见[原接入说明](partner-sdk-adapters.md)。I07m3f 新增 MistralAI、Baseten 和 ClovaX，见[接入说明](mistral-baseten-clova.md)。I07m3g 接入 NVIDIA 标准 NIM Chat，构造/传输与版本约束见[NVIDIA 说明](nvidia-sdk.md)。I07m3h 新增 AIMLAPI、Crusoe、Featherless AI、Doubleword 与首批 LangChain 0.3 兼容，见[接入说明](legacy-sdk-adapters.md)。I07m3i 新增十种社区接入及完整依赖锁，见[此前矩阵](expanded-community-sdk.md)。I07m3j 新增 Apertis、Amazon Nova 和 Sarvam，构造/认证/版本/消息边界见[本批说明](native-client-sdk.md)。
+I07m3a 接入 ChatDeepSeek，I07m3c 增加 Gemini Developer API、Ollama、Groq、OpenRouter、Qwen/QwQ 和 Moonshot。原生 SDK、流式消息和工具绑定在独立 Python 环境中运行；原有三协议客户端继续可用。I07m3d 继续加入 Fireworks、Together、xAI 和 Perplexity，后者支持显式 Chat/Responses 选择。当前目录共 83 项，其中 13 项使用原受控客户端，39 项使用 worker，其余 31 项为 pending；I07m3e 新增 Cerebras、Nebius、SambaNova 和 Upstage，见[新增适配](additional-sdk-adapters.md)；此前四种见[原接入说明](partner-sdk-adapters.md)。I07m3f 新增 MistralAI、Baseten 和 ClovaX，见[接入说明](mistral-baseten-clova.md)。I07m3g 接入 NVIDIA 标准 NIM Chat，构造/传输与版本约束见[NVIDIA 说明](nvidia-sdk.md)。I07m3h 新增 AIMLAPI、Crusoe、Featherless AI、Doubleword 与首批 LangChain 0.3 兼容，见[接入说明](legacy-sdk-adapters.md)。I07m3i 新增十种社区接入及完整依赖锁，见[此前矩阵](expanded-community-sdk.md)。I07m3j 新增 Apertis、Amazon Nova 和 Sarvam，构造/认证/版本/消息边界见[本批说明](native-client-sdk.md)。
 
 I07m2c 接通 AzureChatOpenAI，直接复用核心已有 langchain-openai/openai；无需 provider-runtime install，也不得指定 sdk_runtime_ref。部署路由、API 版本与 API Key 边界见[Azure 接入](azure-openai.md)。
 
@@ -24,7 +24,7 @@ flowchart LR
 
 ## 安装
 
-本阶段随 wheel 提供三十八种接入的 Windows x64 / Python 3.12 完整哈希锁。核心 wheel 只包含小型锁文件和桥接代码；执行安装命令时才下载 SDK 及依赖。下面命令中的 chatdeepseek 可换为下表任一 integration_id。
+本阶段随 wheel 提供三十九种接入的 Windows x64 / Python 3.12 完整哈希锁。核心 wheel 只包含小型锁文件和桥接代码；执行安装命令时才下载 SDK 及依赖。下面命令中的 chatdeepseek 可换为下表任一 integration_id。
 
 ```powershell
 zeekagent provider-runtime validate chatdeepseek
@@ -83,6 +83,7 @@ zeekagent provider-runtime install chatdeepseek --data-dir C:\path\to\service-da
 | chatamazonnova | langchain-amazon-nova 1.0.1 | 38 | openai_chat | https://api.nova.amazon.com/v1 |
 | chatsarvam | langchain-sarvamcloud 0.1.2 | 35 | openai_chat | https://api.sarvam.ai |
 | modelscopechatendpoint | langchain-modelscope-integration 0.1.1 | 68 | openai_chat | https://api-inference.modelscope.cn/v1 |
+| chatinterfaze | interfaze-langchain 1.0.0 | 42 | openai_chat | https://api.interfaze.ai/v1 |
 
 
 NVIDIA 依赖固定版本构造钩子，安装计划和运行时均拒绝其他版本；更新需重新审核，不可仅替换版本号。
@@ -159,3 +160,5 @@ I07m2c 更新：AzureChatOpenAI 已在核心依赖中接通，当前 49 availabl
 I07m3k 更新：ModelScopeChatEndpoint 已接入，当前 50 available / 33 pending、38 个独立 SDK worker。真实包名为 langchain-modelscope-integration，固定 68 包安装锁和辅助依赖，避免本地 pipeline 导入；见[ModelScope 说明](modelscope-sdk.md)。
 
 I07m2d：1Claw Shroud 复用核心客户端，不需 SDK 安装，使用 Agent API Key 和类型化上游配置；当前 51 available / 32 pending。见[Shroud 接入](shroud-provider.md)。
+
+I07m3l：Interfaze 原生接入和公开边带保留已验证，当前 52 available / 31 pending、39 个 SDK worker，见[接入说明](interfaze-sdk.md)。

@@ -233,6 +233,7 @@ async def test_native_worker_sends_images_effort_limits_and_owner_credentials(
         *EXPANDED_SDKS,
         *CLIENT_SDKS,
         "modelscopechatendpoint",
+        "chatinterfaze",
     }:
         content = next(item["content"] for item in body["messages"] if item["role"] == "user")
         assert content == [
@@ -333,6 +334,7 @@ async def test_native_sdk_tool_result_returns_to_the_same_agent_loop(common_sdk,
         *EXPANDED_SDKS,
         *CLIENT_SDKS,
         "modelscopechatendpoint",
+        "chatinterfaze",
     }:
         assistant = next(item for item in sent[1]["messages"] if item.get("tool_calls"))
         output = next(item for item in sent[1]["messages"] if item["role"] == "tool")
@@ -536,7 +538,7 @@ async def test_native_rate_limit_is_retryable_without_hidden_worker_retries(
 
 @pytest.mark.parametrize(
     "common_sdk",
-    ["chatgroq", "chatmistralai", "chatnvidia", "modelscopechatendpoint"],
+    ["chatgroq", "chatmistralai", "chatnvidia", "modelscopechatendpoint", "chatinterfaze"],
     indirect=True,
 )
 @pytest.mark.parametrize(
@@ -611,6 +613,8 @@ async def test_native_public_reasoning_is_preserved_in_model_messages(common_sdk
             text = text.replace(
                 '"output": [', '"reasoning_steps": [{"text": "Public reasoning"}], "output": ['
             )
+        elif identifier == "chatinterfaze":
+            text = text.replace('"choices": [', '"reasoning": "Public reasoning", "choices": [', 1)
         else:
             text = text.replace(
                 '"content": "Hello"', '"content": "Hello", "reasoning_content": "Public reasoning"'
@@ -644,6 +648,7 @@ async def test_native_public_reasoning_is_preserved_in_model_messages(common_sdk
         "chatdoubleword",
         *EXPANDED_SDKS,
         *CLIENT_SDKS,
+        "chatinterfaze",
     }:
         assert any(
             block.get("type") == "reasoning" and "Public reasoning" in block.get("reasoning", "")

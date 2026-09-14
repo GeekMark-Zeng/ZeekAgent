@@ -4,6 +4,14 @@
 
 本文件按重要改动记录实现范围、验证、限制和提交标题。提交短哈希在后续记录中补充；本条记录与对应改动同次提交，可用标题在仓库 Git 历史中定位。
 
+## 2026-09-14 · I07m3l Interfaze 原生流与边带
+
+- 新增 ChatInterfaze，复用核心受控传输与独立原生 ChatOpenAI 派生类；42 包完整 Windows 锁实际安装，集成 1.0.0/SDK 1.0.3/OpenAI 2.54.0，核心依赖不变。
+- 原生 SDK 处理顶层 reasoning/precontext 和分片标签；服务把公开 reasoning 映射成标准块，保留去重与正文分离，不修改供应商缓存/MOA 默认值。17 个不同专项场景通过，含真实进程、工具/Schema/图片/强度、错误/取消及 HTTP Run/Context。
+- 当前 52 available / 31 pending，39 SDK、55 条目/协议组合。API 保持 rc.54、151/113/304；相关目录、任务与能力页末尾历史同步。真实账号及其他平台未验收，详见[Interfaze 接入](interfaze-sdk.md)。
+- 本阶段沿用剩余暂估 **12%–22%、7–12 开发人日**，与并发/完整验收收拢一起复估；尚未认定达到剩余 10% 以内。
+- 阶段提交标题：`feat(core): add native Interfaze streaming support`。
+
 ## 2026-09-14 · I07m2d Shroud 专用认证
 
 - 复用核心 ChatOpenAI 接通 1Claw，新增 ShroudOptions、Agent ID/上游冻结与激活；真实 Agent key 每次派发前解析并放入专用头，不作为 Bearer，也不允许未批准覆盖。

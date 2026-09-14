@@ -100,6 +100,9 @@ async def invoke(channel: Channel, request: dict[str, Any]) -> None:
                 messages, responses=request["parameters"].get("use_responses_api", False)
             )
         async for chunk in model.astream(messages, **options):
+            if integration_id == "chatinterfaze":
+                content = importlib.import_module("sdk_worker_content")
+                chunk = content.interfaze_public_output(chunk)
             if integration_id == "chatperplexity":
                 chunk = content.perplexity_public_output(chunk)
             if chunk.type == "ai":

@@ -1,5 +1,7 @@
 # 社区聊天集成证据（ChatMoonshot 至 Tuning Engines）
 
+2026-09-14 I07m3l 补充：ChatInterfaze 已原生接通，已核验端点常量、原生边带和实际依赖组合，见[Interfaze 说明](interfaze-sdk.md)。
+
 2026-09-14 I07m2d 补充：1Claw Shroud 已通过类型化 Agent/上游与专用认证接通，见[网关说明](shroud-provider.md)。下方保留初始接入调查。
 
 2026-09-14 I07m3k 补充：ModelScopeChatEndpoint 已原生接通，实际发行包、上游漏报依赖与只加载聊天模块的固定版本入口见[ModelScope 说明](modelscope-sdk.md)。下方保留原始调查记录。

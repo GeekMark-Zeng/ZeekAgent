@@ -103,6 +103,11 @@ SDK_ADAPTERS = MappingProxyType(
             "langchain_modelscope.ModelScopeChatEndpoint",
             "openai_chat",
         ),
+        "chatinterfaze": (
+            "interfaze-langchain",
+            "interfaze_langchain.ChatInterfaze",
+            "openai_chat",
+        ),
     }
 )
 

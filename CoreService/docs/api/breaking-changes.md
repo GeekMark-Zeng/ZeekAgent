@@ -1,4 +1,4 @@
-# API 兼容性与破坏性变更记录
+ # API 兼容性与破坏性变更记录
 
 [返回索引](../README.md) · [API 参考](api-reference.md) · [OpenAPI](openapi/README.md)
 
@@ -190,3 +190,7 @@ apertis、chatamazonnova、chatsarvam 从 pending 变为 available，目录修�
 旧类型省略/null 时不输出新字段，旧序列化和激活摘要不变；严格按 rc.53 的 additionalProperties=false 校验新 Shroud 资源会失败，使用新功能前须更新客户端类型。新对象随导出配置保存，旧服务不支持；回滚前须处理 1Claw 配置、会话和在途引用。没有数据库迁移，不回写旧自定义协议配置。Agent/上游变更后需重新激活，新绑定可用时旧绑定仍拒绝。
 
 目录修订 2026-09-14.10，51 available / 32 pending；目录 ETag 是动态内容，不属于固定数量契约。65 个不同配置/原生客户端/HTTP/旧兼容场景通过，具体前置条件与在线验证限制见[Shroud 接入](../implementation/shroud-provider.md)。
+
+## 2026-09-14 · Interfaze 原生接入（I07m3l，API 仍为 rc.54）
+
+没有公共 HTTP 字段/路径/协议或数据库迁移变化。ChatInterfaze 从 pending 变为 available，要求安装完整 SDK 锁并指定 sdk_runtime_ref；目录修订 2026-09-14.11，52 available / 31 pending。公开 reasoning 投影与响应 precontext 保留不改变原始历史或此前上下文注入记录；降级前须处理新类型配置/会话/运行引用，不自动改用其他 Provider。17 个专项结果与真实环境限制见[接入说明](../implementation/interfaze-sdk.md)。

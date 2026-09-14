@@ -38,6 +38,16 @@ def perplexity_public_output(message: Any) -> Any:
     )
 
 
+def interfaze_public_output(message: Any) -> Any:
+    """Project the native SDK's public side channel without manufacturing reasoning."""
+    reasoning = message.additional_kwargs.get("reasoning")
+    return (
+        reasoning_message(message, reasoning)
+        if isinstance(reasoning, str) and reasoning
+        else message
+    )
+
+
 class FireworksReasoningClient:
     """Observe native SDK chunks without replacing their parsing or HTTP transport."""
 

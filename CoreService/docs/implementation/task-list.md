@@ -77,6 +77,7 @@
       - [x] I07m3i 接入 Hubris、OpenZoo、Brainiall、Duel、NetMind、Neuralwatt、Thalam、GreenNode、EmpirioLabs、Telnyx，十份 Windows x64/Python 3.12 完整锁已实际安装；Duel/NetMind 复用隔离 LangChain 0.3，Telnyx 使用原生 OpenAI 1.109.1 依赖组合，核心依赖不变。当前 45 available / 38 pending、34 个 SDK worker、48 种条目/协议组合。详见[十种社区接入](expanded-community-sdk.md)。 202 个不同定向场景分批通过，wheel/CLI、静态及 API 对齐核验完成；API 结构不变，真实账号和其他平台验收仍保留。
       - [x] I07m3j Apertis、Amazon Nova、Sarvam 三种专用客户端、三份 Windows 完整锁已实际安装；公开思考、分片并行工具、Sarvam 认证/消息、Apertis 错误状态与版本约束已接入，缺失或矛盾用量不补零、不重复结算。当前 48 available / 35 pending、37 个 SDK worker、51 种条目/协议组合。见[专用客户端接入](native-client-sdk.md)。218 个不同定向场景、静态/文档/OpenAPI 和实际 wheel/CLI 核验通过；API 结构不变，真实账号与其他平台继续验收。
       - [x] I07m3k ModelScopeChatEndpoint 原生聊天、固定依赖与受控导入、公开思考兼容和 68 包完整锁；18 个不同专项场景、实际安装/进程/HTTP 对话与目标机器重新解析通过。当前 50 available / 33 pending、38 个 SDK worker，详见[接入说明](modelscope-sdk.md)。本地 embedding/模型权重不在此接入范围；真实账号/其他平台仍待验收。
+      - [x] I07m3l ChatInterfaze 原生接入、42 包完整 Windows 锁与公开边带投影；17 个不同专项、真实 SDK 进程与 HTTP Run/Context 通过。当前 52 available / 31 pending、39 SDK，见[接入说明](interfaze-sdk.md)。
       - [ ] I07m3b 自动依赖解析、更多平台锁、其他旧 LangChain 0.3 组合、其他 SDK 客户端构造和完整联合验收；AIMLAPI/Featherless 及 Duel/NetMind 0.3 组合分别在 I07m3h/I07m3i 验证，其他组合继续承接。
         - [x] I07m3b1 目标机器原生 pip 解析、已有版本约束、完整 wheel 哈希计划、只生成/不激活、失败与取消清理；33 项相关测试及 Windows 39 包实际解析/安装/原生 worker 调用通过，见[依赖解析](sdk-resolution.md)。其他平台实机与其余 SDK 联合验收仍保留。
     - [ ] I07m4 全目录契约测试、可复现端点调用、安装/重启/撤销联合验证；特殊云认证、本地平台和真实账户验收分别记录，不伪造已验证状态。

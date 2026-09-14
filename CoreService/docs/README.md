@@ -75,6 +75,7 @@ CoreService/docs/
 | [SDK 目标机器解析](implementation/sdk-resolution.md) | 原生 pip 求解、版本约束、完整哈希计划、安装与跨平台验收边界 |
 | [ModelScope 原生聊天](implementation/modelscope-sdk.md) | 固定旧 SDK、辅助依赖、聊天模块加载与公开思考兼容 |
 | [1Claw Shroud 网关](implementation/shroud-provider.md) | Agent API Key、类型化上游、冻结与激活、rc.54 迁移 |
+| [Interfaze 原生接入](implementation/interfaze-sdk.md) | 原生流/公开边带、依赖锁与实际调用验证 |
 | [模型配置与原生适配](implementation/model-integration.md) | 83 项内置接入目录、已接通协议、模型窗口/思考/图片配置及 SDK 剩余边界 |
 | [原生 Provider 构造证据](implementation/provider-native-evidence.md) | 官方目录前 33 项的包、类、参数与特殊客户端构造 |
 | [社区及兼容 Provider 证据](implementation/provider-community-evidence.md) | 后 50 项的真实包、协议入口、旧依赖冲突和平台约束 |

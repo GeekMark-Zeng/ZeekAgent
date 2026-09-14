@@ -40,6 +40,7 @@ PUBLIC_REASONING_SDKS = {
     *EXPANDED_SDKS,
     *CLIENT_SDKS,
     "modelscopechatendpoint",
+    "chatinterfaze",
 }
 
 
@@ -170,6 +171,7 @@ async def test_new_native_protocol_runs_and_discovers_through_http_jobs(
         ("chatfeatherlessai", "openai_chat"),
         ("chatdoubleword", "openai_chat"),
         ("modelscopechatendpoint", "openai_chat"),
+        ("chatinterfaze", "openai_chat"),
         *((identifier, "openai_chat") for identifier in EXPANDED_SDKS + CLIENT_SDKS),
     ],
     indirect=["common_sdk"],
@@ -205,6 +207,14 @@ async def test_partner_sdk_completes_http_run_and_captures_native_context(
                     '"content": [{"type": "thinking", "thinking": '
                     '[{"type": "text", "text": "Public API reasoning"}]}, '
                     '{"type": "text", "text": "Hello"}]',
+                ),
+            )
+        if identifier == "chatinterfaze":
+            return httpx2.Response(
+                200,
+                headers=response.headers,
+                text=response.text.replace(
+                    '"choices": [', '"reasoning": "Public API reasoning", "choices": [', 1
                 ),
             )
         if identifier in PUBLIC_REASONING_SDKS:
