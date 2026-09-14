@@ -59,6 +59,8 @@ async def test_sarvam_credentials_rotate_without_bearer_or_sdk_header_fallback(
         ("chatsarvam", "sarvamai"),
         ("chatwriter", "langchain-writer"),
         ("chatwriter", "writer-sdk"),
+        ("chathuggingface", "langchain-huggingface"),
+        ("chathuggingface", "huggingface-hub"),
     ],
 )
 def test_client_plan_rejects_unreviewed_model_or_transport_versions(identifier, package):
@@ -89,7 +91,9 @@ async def test_repeated_stream_model_identity_is_not_concatenated(common_sdk, cr
 
 
 @pytest.mark.parametrize(
-    "common_sdk", ["apertis", "chatamazonnova", "chatsarvam", "chatwriter"], indirect=True
+    "common_sdk",
+    ["apertis", "chatamazonnova", "chatsarvam", "chatwriter", "chathuggingface"],
+    indirect=True,
 )
 @pytest.mark.parametrize("case", ["partial", "duplicate", "conflicting"])
 async def test_usage_requires_one_consistent_complete_provider_record(
@@ -139,7 +143,9 @@ async def test_usage_requires_one_consistent_complete_provider_record(
 
 
 @pytest.mark.parametrize(
-    "common_sdk", ["apertis", "chatamazonnova", "chatsarvam", "chatwriter"], indirect=True
+    "common_sdk",
+    ["apertis", "chatamazonnova", "chatsarvam", "chatwriter", "chathuggingface"],
+    indirect=True,
 )
 async def test_native_client_preserves_fragmented_parallel_tool_calls(common_sdk, credentials):
     root, identifier, reference = common_sdk

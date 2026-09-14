@@ -93,6 +93,17 @@ async def native_model(
         model_class = content_adapters.fireworks_with_reasoning(model_class)
     async with http.AsyncClient(transport=broker, trust_env=False) as async_http:
         with http.Client(transport=reject, trust_env=False) as sync_http:
+            if integration_id == "chathuggingface":
+                adapter = importlib.import_module(
+                    "zeekagent.integrations.sdk_worker_huggingface"
+                    if __package__
+                    else "sdk_worker_huggingface"
+                )
+                async with adapter.huggingface_model(
+                    model_class, parameters, common, broker, reject, timeout
+                ) as model:
+                    yield model
+                return
             if integration_id == "chatwriter":
                 adapter = importlib.import_module(
                     "zeekagent.integrations.sdk_worker_writer"

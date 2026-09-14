@@ -43,6 +43,7 @@ PUBLIC_REASONING_SDKS = {
     "chatinterfaze",
     "chatwriter",
     "chatyutorinavigator",
+    "chathuggingface",
 }
 
 
@@ -176,6 +177,7 @@ async def test_new_native_protocol_runs_and_discovers_through_http_jobs(
         ("chatinterfaze", "openai_chat"),
         ("chatwriter", "openai_chat"),
         ("chatyutorinavigator", "openai_chat"),
+        ("chathuggingface", "openai_chat"),
         *((identifier, "openai_chat") for identifier in EXPANDED_SDKS + CLIENT_SDKS),
     ],
     indirect=["common_sdk"],

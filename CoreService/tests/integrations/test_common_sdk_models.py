@@ -236,6 +236,7 @@ async def test_native_worker_sends_images_effort_limits_and_owner_credentials(
         "chatinterfaze",
         "chatwriter",
         "chatyutorinavigator",
+        "chathuggingface",
     }:
         content = next(item["content"] for item in body["messages"] if item["role"] == "user")
         assert content == [
@@ -341,6 +342,7 @@ async def test_native_sdk_tool_result_returns_to_the_same_agent_loop(common_sdk,
         "chatinterfaze",
         "chatwriter",
         "chatyutorinavigator",
+        "chathuggingface",
     }:
         assistant = next(item for item in sent[1]["messages"] if item.get("tool_calls"))
         output = next(item for item in sent[1]["messages"] if item["role"] == "tool")
@@ -400,6 +402,9 @@ async def test_native_sdk_uses_its_schema_binding_for_structured_agent_output(
         assert sent[0]["generationConfig"]["responseJsonSchema"]["required"] == ["result"]
     elif identifier == "chatollama":
         assert sent[0]["format"]["required"] == ["result"]
+    elif identifier == "chathuggingface":
+        assert sent[0]["response_format"]["type"] == "json_object"
+        assert sent[0]["response_format"]["value"]["required"] == ["result"]
     else:
         assert sent[0]["response_format"]["json_schema"]["schema"]["required"] == ["result"]
     if identifier == "chatnvidia":
@@ -552,6 +557,7 @@ async def test_native_rate_limit_is_retryable_without_hidden_worker_retries(
         "chatinterfaze",
         "chatwriter",
         "chatyutorinavigator",
+        "chathuggingface",
     ],
     indirect=True,
 )
@@ -665,6 +671,7 @@ async def test_native_public_reasoning_is_preserved_in_model_messages(common_sdk
         "chatinterfaze",
         "chatwriter",
         "chatyutorinavigator",
+        "chathuggingface",
     }:
         assert any(
             block.get("type") == "reasoning" and "Public reasoning" in block.get("reasoning", "")

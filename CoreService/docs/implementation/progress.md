@@ -4,6 +4,14 @@
 
 本文件按重要改动记录实现范围、验证、限制和提交标题。提交短哈希在后续记录中补充；本条记录与对应改动同次提交，可用标题在仓库 Git 历史中定位。
 
+## 2026-09-15 · I07m3n Hugging Face 远端推理
+
+- 原生 HuggingFaceEndpoint/ChatHuggingFace、官方 HTTP factory、42 包 Windows 锁已安装；模型及端点明确，不运行本地 pipeline 或下载模型权重，依赖继续按需安装。
+- 验证时修复 SDK 客户端重复进入、嵌套扩展思考丢失及 422 未读响应体覆盖错误；Schema 跟随原生 json_object/value 语义。23 个不同新增场景和 20 项目录回归，共 43 项分批通过，见[接入说明](huggingface-sdk.md)。
+- 目录 55/28、42 SDK、13 核心客户端、58 条目/协议组合；API rc.54、151/113/304 无字段或数据库变化，能力正文与末尾、任务及兼容性记录同步。
+- 正式发布剩余仍暂估 **12%–22%、7–12 开发人日**（环境齐备）；其余接入、云认证及真实服务/平台终验继续。
+- 阶段提交标题：`feat(core): add native Hugging Face endpoint support`。
+
 ## 2026-09-14 · I07m3m Writer 与 Yutori 原生接入
 
 - 实际安装 Writer 36 包/Yutori 49 包完整锁；原生客户端经受控传输，凭据逐请求复核，核心环境不新增依赖。Writer 原生模型列表、按用户模型能力保留图片、工具参数 JSON/两种别名、流角色与严格 usage；Yutori 保留原生 Chat/公开 reasoning/流用量。

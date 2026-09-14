@@ -1932,7 +1932,7 @@ ProviderProtocol 为 openai_chat / openai_responses / anthropic_messages / googl
 | `name` | string | 是 | - |  minLength=1 |
 | `protocol` | `openai_chat / openai_responses / anthropic_messages / google_genai / ollama_chat` | 是 | - |  |
 | `integration_id` | string / null | 否 | null | 内置类型 ID；必须已实现并支持所选 protocol，省略/null 维持旧协议配置且不序列化该字段 |
-| `sdk_runtime_ref` | string / null | 否 | null | 独立 SDK worker 的已安装环境引用，格式 sdk_ 加 64 位小写十六进制；当前 41 项 worker 必填，列表见 [SDK 矩阵](../implementation/sdk-runtimes.md)。核心客户端含 AzureChatOpenAI 不得填写非空值；省略/null 不序列化 |
+| `sdk_runtime_ref` | string / null | 否 | null | 独立 SDK worker 的已安装环境引用，格式 sdk_ 加 64 位小写十六进制；当前 42 项 worker 必填，列表见 [SDK 矩阵](../implementation/sdk-runtimes.md)。核心客户端含 AzureChatOpenAI 不得填写非空值；省略/null 不序列化 |
 | `base_url` | string (uri) | 是 | - | 显式端点；目录默认地址不会自动覆盖 |
 | `azure_openai` | [AzureOpenAIOptions](#azureopenaioptions) / null | 条件必填 | null | integration_id=azurechatopenai 时必须为对象，其他类型仅允许省略/null；省略/null 不序列化。部署名与资源根/API 版本必须明确配置 |
 | `shroud` | [ShroudOptions](#shroudoptions) / null | 条件必填 | null | 仅 1claw 必须为对象，其他类型仅可省略/null；省略/null 不序列化，参与目标冻结与项目激活 |

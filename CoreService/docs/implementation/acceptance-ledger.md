@@ -12,7 +12,9 @@ I26g4d 补充 R03-01、R04-06、R05-05、R09-06、R11-01、A19-03 的配置与�
 
 I25i/I26g5 补充[本地合并基线与写入队列](release-regression.md)：2,527 通过、8 环境跳过，另有 99 项事务/业务定向验证。此记录覆盖现有测试基线，不把 122 行的剩余核验统一改成通过；全目录 SDK、真实服务和跨平台证据继续保留。
 
-I07m3m 补充 Writer/Yutori 原生进程及 Writer 模型列表证据，见[本批接入](writer-yutori-sdk.md)。其余 29 项仍保留待适配；未改动稳定需求 ID。
+I07m3m 补充 Writer/Yutori 原生进程及 Writer 模型列表证据，见[本批接入](writer-yutori-sdk.md)。其余 28 项仍保留待适配；未改动稳定需求 ID。
+
+I07m3n 补充 [Hugging Face 远端推理](huggingface-sdk.md)的原生进程与 HTTP 证据；真实账号/平台仍保留待验收。
 
 ## 发布前仍需取得的证据
 

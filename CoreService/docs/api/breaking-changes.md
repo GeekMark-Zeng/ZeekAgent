@@ -198,3 +198,7 @@ apertis、chatamazonnova、chatsarvam 从 pending 变为 available，目录修�
 ## I07m3m：Writer 与 Yutori 原生接入
 
 API 仍为 rc.54、151 操作/113 路径/304 Schema，无新增字段、协议值、数据库迁移或已有配置迁移要求。已有 integration_id 的两个 pending 条目转为 available，目录修订 2026-09-14.12、ETag 更新；严格依赖状态快照的客户端应刷新目录。使用这两项须安装完整 SDK 锁并配置 sdk_runtime_ref；降级到旧版本无法执行。Writer 模型发现使用其原生 GET /v1/models 响应，不套用 OpenAI 的 data 集合；请求/响应仍为已有发现 Job/DiscoveredModel 契约。接入和验证见[说明](../implementation/writer-yutori-sdk.md)。
+
+## I07m3n：Hugging Face 原生远端推理
+
+API 保持 rc.54、151/113/304；没有新字段、协议或数据库迁移。chathuggingface 从 pending 转为 available，目录修订 2026-09-15.1、ETag 更新；使用时安装指定 SDK 并填写 sdk_runtime_ref，旧服务版本无法执行。结构化输出遵循 HF 原生 json_object/value 格式，实际推理端点需支持；不改变已配置的其他 Provider。详见[接入说明](../implementation/huggingface-sdk.md)。
