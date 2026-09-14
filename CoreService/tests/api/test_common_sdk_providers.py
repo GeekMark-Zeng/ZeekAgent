@@ -47,6 +47,7 @@ PUBLIC_REASONING_SDKS = {
     "chathuggingface",
     "chatlitellm",
     "chatcohere",
+    "chatai21",
 }
 
 
@@ -183,6 +184,7 @@ async def test_new_native_protocol_runs_and_discovers_through_http_jobs(
         ("chathuggingface", "openai_chat"),
         ("chatlitellm", "openai_chat"),
         ("chatcohere", "cohere_chat"),
+        ("chatai21", "openai_chat"),
         *((identifier, "openai_chat") for identifier in EXPANDED_SDKS + CLIENT_SDKS),
     ],
     indirect=["common_sdk"],

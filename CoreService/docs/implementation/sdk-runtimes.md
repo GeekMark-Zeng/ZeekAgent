@@ -4,7 +4,7 @@
 
 ## 当前交付范围
 
-I07m3a 接入 ChatDeepSeek，I07m3c 增加 Gemini Developer API、Ollama、Groq、OpenRouter、Qwen/QwQ 和 Moonshot。原生 SDK、流式消息和工具绑定在独立 Python 环境中运行；原有三协议客户端继续可用。I07m3d 继续加入 Fireworks、Together、xAI 和 Perplexity，后者支持显式 Chat/Responses 选择。当前目录共 83 项，其中 13 项使用原受控客户端，44 项使用 worker，其余 26 项为 pending；I07m3e 新增 Cerebras、Nebius、SambaNova 和 Upstage，见[新增适配](additional-sdk-adapters.md)；此前四种见[原接入说明](partner-sdk-adapters.md)。I07m3f 新增 MistralAI、Baseten 和 ClovaX，见[接入说明](mistral-baseten-clova.md)。I07m3g 接入 NVIDIA 标准 NIM Chat，构造/传输与版本约束见[NVIDIA 说明](nvidia-sdk.md)。I07m3h 新增 AIMLAPI、Crusoe、Featherless AI、Doubleword 与首批 LangChain 0.3 兼容，见[接入说明](legacy-sdk-adapters.md)。I07m3i 新增十种社区接入及完整依赖锁，见[此前矩阵](expanded-community-sdk.md)。I07m3j 新增 Apertis、Amazon Nova 和 Sarvam，构造/认证/版本/消息边界见[本批说明](native-client-sdk.md)。
+I07m3a 接入 ChatDeepSeek，I07m3c 增加 Gemini Developer API、Ollama、Groq、OpenRouter、Qwen/QwQ 和 Moonshot。原生 SDK、流式消息和工具绑定在独立 Python 环境中运行；原有三协议客户端继续可用。I07m3d 继续加入 Fireworks、Together、xAI 和 Perplexity，后者支持显式 Chat/Responses 选择。当前目录共 83 项，其中 13 项使用原受控客户端，45 项使用 worker，其余 25 项为 pending；I07m3e 新增 Cerebras、Nebius、SambaNova 和 Upstage，见[新增适配](additional-sdk-adapters.md)；此前四种见[原接入说明](partner-sdk-adapters.md)。I07m3f 新增 MistralAI、Baseten 和 ClovaX，见[接入说明](mistral-baseten-clova.md)。I07m3g 接入 NVIDIA 标准 NIM Chat，构造/传输与版本约束见[NVIDIA 说明](nvidia-sdk.md)。I07m3h 新增 AIMLAPI、Crusoe、Featherless AI、Doubleword 与首批 LangChain 0.3 兼容，见[接入说明](legacy-sdk-adapters.md)。I07m3i 新增十种社区接入及完整依赖锁，见[此前矩阵](expanded-community-sdk.md)。I07m3j 新增 Apertis、Amazon Nova 和 Sarvam，构造/认证/版本/消息边界见[本批说明](native-client-sdk.md)。
 
 I07m2c 接通 AzureChatOpenAI，直接复用核心已有 langchain-openai/openai；无需 provider-runtime install，也不得指定 sdk_runtime_ref。部署路由、API 版本与 API Key 边界见[Azure 接入](azure-openai.md)。
 
@@ -24,7 +24,7 @@ flowchart LR
 
 ## 安装
 
-本阶段随 wheel 提供四十四种接入的 Windows x64 / Python 3.12 完整哈希锁。核心 wheel 只包含小型锁文件和桥接代码；执行安装命令时才下载 SDK 及依赖。下面命令中的 chatdeepseek 可换为下表任一 integration_id。
+本阶段随 wheel 提供四十五种接入的 Windows x64 / Python 3.12 完整哈希锁。核心 wheel 只包含小型锁文件和桥接代码；执行安装命令时才下载 SDK 及依赖。下面命令中的 chatdeepseek 可换为下表任一 integration_id。
 
 ```powershell
 zeekagent provider-runtime validate chatdeepseek
@@ -41,7 +41,7 @@ zeekagent provider-runtime install chatdeepseek --data-dir C:\path\to\service-da
 
 --proxy-env 仅影响安装进程，不改变模型连接策略。--verbose 将安装输出写到 stderr，stdout 仍输出 JSON。默认安装期限 600 秒，可覆盖；导入验证另有 30 秒上限。
 
-也可将第一个位置参数换成审核过的 JSON 锁文件路径。计划包含 schema_version、integration_id、system、machine、requirements；requirements 使用现有完整 wheel 哈希结构，每个包必须给出名称、精确版本和 SHA-256。安装只允许 wheel，缺失依赖哈希或不匹配时失败，不转源码构建。只接受已实现的四十四种 SDK 接入，不允许任意导入类；其他平台须提供对应平台锁，本阶段没有提供或验证 macOS/Linux 的 SDK 锁。
+也可将第一个位置参数换成审核过的 JSON 锁文件路径。计划包含 schema_version、integration_id、system、machine、requirements；requirements 使用现有完整 wheel 哈希结构，每个包必须给出名称、精确版本和 SHA-256。安装只允许 wheel，缺失依赖哈希或不匹配时失败，不转源码构建。只接受已实现的四十五种 SDK 接入，不允许任意导入类；其他平台须提供对应平台锁，本阶段没有提供或验证 macOS/Linux 的 SDK 锁。
 
 | integration_id | 固定原生集成包 | 锁内 wheel 数 | protocol | base_url 示例 |
 |---|---|---|---|---|
@@ -89,6 +89,7 @@ zeekagent provider-runtime install chatdeepseek --data-dir C:\path\to\service-da
 | chathuggingface | langchain-huggingface 1.2.2 / huggingface-hub 1.31.0 | 42 | openai_chat | https://router.huggingface.co/v1 |
 | chatlitellm | langchain-litellm 0.7.1 / litellm 1.100.1 | 75 | openai_chat | 用户明确配置兼容端点 |
 | chatcohere | langchain-cohere 0.6.0 / cohere 5.21.1 | 46 | cohere_chat | https://api.cohere.com |
+| chatai21 | langchain-ai21 1.2.0 / ai21 3.3.0 | 49 | openai_chat | https://api.ai21.com/studio/v1 |
 
 
 NVIDIA 依赖固定版本构造钩子，安装计划和运行时均拒绝其他版本；更新需重新审核，不可仅替换版本号。
@@ -177,3 +178,5 @@ I07m3o：LiteLLM 独立原生接入和模型/协议/用量边界见[接入说明
 I07m3p：Cohere 原生 V2、思考开关、完整工具参数和模型分页见[接入说明](cohere-sdk.md)；API rc.55 的协议枚举迁移见[兼容性记录](../api/breaking-changes.md)。
 
 I07m3q：同步原生 SDK 的线程传输底座已完成，默认关闭、逐适配器启用；原生执行器与关闭/并发边界见[说明](synchronous-sdk.md)。
+
+I07m3r：AI21 固定版本、同步原生客户端及能力边界见[接入说明](ai21-sdk.md)。

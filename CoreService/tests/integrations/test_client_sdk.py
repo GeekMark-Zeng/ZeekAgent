@@ -66,6 +66,8 @@ async def test_sarvam_credentials_rotate_without_bearer_or_sdk_header_fallback(
         ("chatlitellm", "openai"),
         ("chatcohere", "langchain-cohere"),
         ("chatcohere", "cohere"),
+        ("chatai21", "ai21"),
+        ("chatai21", "langchain-openai"),
     ],
 )
 def test_client_plan_rejects_unreviewed_model_or_transport_versions(identifier, package):

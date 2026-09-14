@@ -216,3 +216,7 @@ ProviderProtocol 新增 cohere_chat，涉及 ProviderDefinition.protocol、Provi
 新协议必须选择 integration_id=chatcohere 和已安装 sdk_runtime_ref；不允许省略类型后将任意端点冒充 Cohere 原生 SDK。base_url 为明确服务根；思考强度只支持 none/enabled，其他值在 HTTP 前拒绝，不映射虚构预算。Cohere 列表仅填实际模型名称，不把 context_length 当最大输入 token。其余 API 的请求/响应结构沿用现有契约。
 
 降级到 rc.54 服务前须处理 Cohere Provider、会话、运行及导出配置引用；旧版本不能读取新协议配置或执行它，不自动转成 OpenAI Chat。固定 SDK 与验证范围见[接入说明](../implementation/cohere-sdk.md)。
+
+## I07m3r：AI21 原生接入
+
+API 保持 rc.55、151 操作/113 路径/304 Schema，无新字段、协议值或数据库迁移。chatai21 从 pending 转为 available，目录修订 2026-09-15.4、ETag 更新。使用时需安装完整 SDK 锁并提供 sdk_runtime_ref；旧版本无法执行该条目，降级前处理相应 Provider、会话与运行引用，不自动改用其他接入。现有自定义配置保持原意，模型能力与端点限制见[接入说明](../implementation/ai21-sdk.md)。
