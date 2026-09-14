@@ -81,6 +81,7 @@ CoreService/docs/
 | [LiteLLM 原生接入](implementation/litellm-sdk.md) | 固定端点/模型/协议、原始用量与独立依赖 |
 | [同步 SDK 受控传输](implementation/synchronous-sdk.md) | 原生执行器、线程流、关闭及并发边界 |
 | [Cohere V2 原生接入](implementation/cohere-sdk.md) | 原生协议、思考开关、工具参数流、模型分页与 rc.55 迁移 |
+| [Pipeshift 原生接入](implementation/pipeshift-sdk.md) | 固定 SDK、同步传输、工具/图片/用量边界 |
 | [AI21 原生接入](implementation/ai21-sdk.md) | 固定 SDK、同步传输、工具/图片/用量边界 |
 | [本地全服务回归与发布缺口](implementation/release-regression.md) | 合并基线、业务写入排队、任务核对及正式发布缺项 |
 | [模型配置与原生适配](implementation/model-integration.md) | 83 项内置接入目录、已接通协议、模型窗口/思考/图片配置及 SDK 剩余边界 |

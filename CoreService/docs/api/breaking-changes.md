@@ -220,3 +220,7 @@ ProviderProtocol 新增 cohere_chat，涉及 ProviderDefinition.protocol、Provi
 ## I07m3r：AI21 原生接入
 
 API 保持 rc.55、151 操作/113 路径/304 Schema，无新字段、协议值或数据库迁移。chatai21 从 pending 转为 available，目录修订 2026-09-15.4、ETag 更新。使用时需安装完整 SDK 锁并提供 sdk_runtime_ref；旧版本无法执行该条目，降级前处理相应 Provider、会话与运行引用，不自动改用其他接入。现有自定义配置保持原意，模型能力与端点限制见[接入说明](../implementation/ai21-sdk.md)。
+
+## I07m3s：Pipeshift 原生接入
+
+API 保持 rc.55、151 操作/113 路径/304 Schema，无新字段、协议值或数据库迁移。chatpipeshift 从 pending 转为 available，目录修订 2026-09-15.5、ETag 更新。使用时需安装完整 SDK 锁并提供 sdk_runtime_ref；旧版本无法执行该条目，降级前处理相应 Provider、会话与运行引用，不自动改用其他接入。现有自定义配置保持原意，模型能力与端点限制见[接入说明](../implementation/pipeshift-sdk.md)。

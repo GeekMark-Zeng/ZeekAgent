@@ -1,5 +1,7 @@
 # 社区聊天集成证据（ChatMoonshot 至 Tuning Engines）
 
+2026-09-15 I07m3s：Pipeshift 已通过受控原生 SDK 接通，当前边界见[说明](pipeshift-sdk.md)；下方保留初始盘点。
+
 2026-09-15 I07m3r：AI21 已通过受控原生 SDK 接通，当前边界见[说明](ai21-sdk.md)；下方保留初始盘点。
 
 2026-09-14 I07m3m：Writer/Yutori 已由[原生接入](writer-yutori-sdk.md)实现；下文是最初源码盘点，当前状态以目录及能力清单为准。

@@ -14,11 +14,35 @@ from tests.integrations.test_models import event
 from zeekagent.domain.errors import ServiceError
 from zeekagent.integrations.models import ModelFactory
 
-pytestmark = pytest.mark.parametrize("common_sdk", ["chatai21"], indirect=True)
+pytestmark = pytest.mark.parametrize("common_sdk", ["chatai21", "chatpipeshift"], indirect=True)
 
 
 async def authorize(*args):
     pass
+
+
+@pytest.mark.parametrize("effort", [None, "none", "high"])
+async def test_effort_setting_preserves_omission_and_exact_native_value(
+    common_sdk, credentials, effort
+):
+    root, identifier, reference = common_sdk
+    selected = selected_sdk(identifier, reference)
+    selected.profile.reasoning_effort = effort
+    sent = []
+
+    def respond(request):
+        sent.append(json.loads(request.content))
+        return native_response(identifier)
+
+    factory = ModelFactory(
+        credentials, authorize, data_dir=root, transport=httpx2.MockTransport(respond)
+    )
+    async with factory.open(selected) as model:
+        assert (await model.ainvoke("Hello")).text == "Hello"
+    if effort is None:
+        assert "reasoning_effort" not in sent[0]
+    else:
+        assert sent[0]["reasoning_effort"] == effort
 
 
 async def test_image_tool_history_and_nested_schema_remain_structured(common_sdk, credentials):

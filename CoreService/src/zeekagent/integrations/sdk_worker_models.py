@@ -104,6 +104,17 @@ async def native_model(
         model_class = content_adapters.fireworks_with_reasoning(model_class)
     async with http.AsyncClient(transport=broker, trust_env=False) as async_http:
         with http.Client(transport=reject, trust_env=False) as sync_http:
+            if integration_id == "chatpipeshift":
+                adapter = importlib.import_module(
+                    "zeekagent.integrations.sdk_worker_pipeshift"
+                    if __package__
+                    else "sdk_worker_pipeshift"
+                )
+                with adapter.pipeshift_model(
+                    model_class, parameters, common, sync_http, timeout
+                ) as model:
+                    yield model
+                return
             if integration_id == "chatai21":
                 adapter = importlib.import_module(
                     "zeekagent.integrations.sdk_worker_ai21" if __package__ else "sdk_worker_ai21"

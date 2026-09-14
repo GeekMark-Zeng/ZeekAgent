@@ -583,6 +583,7 @@ async def test_native_rate_limit_is_retryable_without_hidden_worker_retries(
         "chatlitellm",
         "chatcohere",
         "chatai21",
+        "chatpipeshift",
     ],
     indirect=True,
 )
@@ -701,6 +702,8 @@ async def test_native_public_reasoning_is_preserved_in_model_messages(common_sdk
         "chathuggingface",
         "chatlitellm",
         "chatcohere",
+        "chatai21",
+        "chatpipeshift",
     }:
         assert any(
             block.get("type") == "reasoning" and "Public reasoning" in block.get("reasoning", "")
