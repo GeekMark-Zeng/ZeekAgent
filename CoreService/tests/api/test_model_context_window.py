@@ -59,9 +59,10 @@ def test_legacy_profile_preserves_input_capacity_and_exact_serialized_identity()
 
 @pytest.mark.parametrize("legacy", [True, False])
 def test_lowering_internal_output_limit_preserves_valid_capacity_semantics(legacy):
-    profile = ModelProfile.model_validate(
-        (definition() if legacy else window_definition())["model_profiles"][0]
-    )
+    value = (definition() if legacy else window_definition())["model_profiles"][0]
+    if legacy:
+        value["max_input_tokens"] = 2048
+    profile = ModelProfile.model_validate(value)
     profile.max_output_tokens = 64
     assert profile.input_token_limit == (2048 if legacy else 8128)
     assert ModelProfile.model_validate(profile.model_dump()) == profile

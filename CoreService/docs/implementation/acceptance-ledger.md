@@ -10,6 +10,8 @@ V2 保留规划；UI 边界不在 CoreService 实现；V1 的 Extension 只要�
 
 I26g4d 补充 R03-01、R04-06、R05-05、R09-06、R11-01、A19-03 的配置与权限恢复联合证据，见[配置恢复验收](configuration-continuation.md)和[原生组合测试](../../tests/runtime/test_configuration_continuation.py)。隔离 MCP 冻结上限由[容器权限测试](../../tests/api/test_mcp_container_permissions.py)补证。该批已完成所列本机组合，不代替各行仍列明的真实服务和跨平台验收。
 
+I25i/I26g5 补充[本地合并基线与写入队列](release-regression.md)：2,527 通过、8 环境跳过，另有 99 项事务/业务定向验证。此记录覆盖现有测试基线，不把 122 行的剩余核验统一改成通过；全目录 SDK、真实服务和跨平台证据继续保留。
+
 ## 发布前仍需取得的证据
 
 - **需求及复杂语义**：继续核对动态工具 Schema、工作流类型/拓扑、权限交集与撤销、保留/恢复/导出组合。不得仅凭端点数或本表行数宣布完成。

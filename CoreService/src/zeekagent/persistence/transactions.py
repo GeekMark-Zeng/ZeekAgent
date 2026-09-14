@@ -4,6 +4,7 @@ import asyncio
 import re
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
+from contextvars import ContextVar
 from typing import Any
 
 from pydantic import Field, JsonValue
@@ -124,14 +125,38 @@ def request_fingerprint(
     return sha256_hex({"body": request, "headers": normalized_headers})
 
 
+_write_scopes: ContextVar[tuple[object, ...]] = ContextVar("zeek_write_scopes", default=())
+
+
 class Database:
     def __init__(self, engine: AsyncEngine) -> None:
         self.engine = engine
         self.changed = asyncio.Event()
         self.events_committed = asyncio.Event()
+        self._write_lock = asyncio.Lock()
+        self._writer_token: object | None = None
 
     @asynccontextmanager
     async def transaction(self) -> AsyncIterator[Transaction]:
+        if self._writer_token is not None and self._writer_token in _write_scopes.get():
+            raise ServiceError(
+                ErrorCode.DEPENDENCY_CONFLICT,
+                "Nested write transactions are not supported; reuse the active transaction.",
+                409,
+            )
+        async with self._write_lock:
+            marker = object()
+            self._writer_token = marker
+            scope = _write_scopes.set((*_write_scopes.get(), marker))
+            try:
+                async with self._write_transaction() as transaction:
+                    yield transaction
+            finally:
+                self._writer_token = None
+                _write_scopes.reset(scope)
+
+    @asynccontextmanager
+    async def _write_transaction(self) -> AsyncIterator[Transaction]:
         async with self.engine.connect() as connection:
             transaction = Transaction(connection)
             try:

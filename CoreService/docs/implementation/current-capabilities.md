@@ -2,7 +2,7 @@
 
 [返回文档索引](../README.md) · [任务清单](task-list.md) · [实施记录](progress.md) · [API 详细参考](../api/api-reference.md)
 
-核对日期：**2026-09-14**。实现基线：I07m3l + I26g4 + I16i（提交见文末变更记录），包版本 `0.1.0.dev0`，设计 API 版本 `1.0.0-rc.54`，内置接入目录修订 `2026-09-14.11`。本页描述该基线已经存在的服务能力；旧实施文档中的分阶段数字和“尚未接入”文字需结合其后续记录阅读。
+核对日期：**2026-09-14**。实现基线：I25i/I26g5 + I07m3l + I26g4 + I16i（提交见文末变更记录），包版本 `0.1.0.dev0`，设计 API 版本 `1.0.0-rc.54`，内置接入目录修订 `2026-09-14.11`。本页描述该基线已经存在的服务能力；旧实施文档中的分阶段数字和“尚未接入”文字需结合其后续记录阅读。
 
 ## 1. 范围与阅读方式
 
@@ -36,7 +36,7 @@ CoreService 是 **Python 3.12 + FastAPI + LangGraph/LangChain 的本机单用户
 | 本机访问 | 默认监听 `127.0.0.1:8765`；限制回环地址、Host 和浏览器 Origin；不使用客户端配对凭据或登录 | [服务配置](../api/api-reference.md#getservicesettings) |
 | 用户与项目配置 | 用户数据目录默认 `~/.zeek`；项目共享声明在 `.zeek/`；解析覆盖关系、来源摘要、版本和诊断 | [读写服务设置](../api/api-reference.md#patchservicesettings)、[读写工作区配置](../api/api-reference.md#patchworkspaceconfiguration) |
 | 配置更新与冻结 | PATCH 按契约更新；新 Run 冻结模型、Agent、权限及资源版本；权限收紧在后续派发边界复核；进程资源类设置明确提示重启 | [配置实现](settings.md) |
-| 持久化与并发控制 | 用户目录统一 SQLite；业务表、原生 Saver 和 Store 分工；WAL、迁移、持久写入日志、文件摘要冲突检查及重启恢复 | [存储契约](../architecture/storage-workflow-contract.md) |
+| 持久化与并发控制 | 用户目录统一 SQLite；业务表、原生 Saver 和 Store 分工；WAL、迁移、持久写入日志、文件摘要冲突检查及重启恢复；同服务业务写事务异步排队，原生 Saver/Store 和外部连接仍遵守 SQLite 锁约束 | [存储契约](../architecture/storage-workflow-contract.md) |
 | 客户端一致性 | 请求幂等、ETag/条件更新、固定分页视图、明确错误状态与诊断；同幂等键不同请求拒绝 | [API 通用规则](../api/api-reference.md) |
 
 ### 2.2 工作区、会话与历史
@@ -1000,3 +1000,10 @@ SDK 依赖支持在实际目标机器显式解析：`provider-runtime resolve` �
 - API 保持 rc.54、151/113/304，无新字段/协议/迁移；目录与降级影响见[兼容性记录](../api/breaking-changes.md)。
 - 正式发布暂估仍为 **12%–22%、7–12 开发人日**，最终以本轮验收收拢后的剩余清单复估，尚未认定达到剩余 10% 以内。
 - 阶段提交标题：`feat(core): add native Interfaze streaming support`；前阶段提交 `1b9ddb8`。
+
+### 2026-09-14 · I25i/I26g5 业务写入排队与验收核对
+
+- 改动前同服务业务写连接直接竞争 BEGIN IMMEDIATE；改动后先异步排队，再开启事务，取消释放等待者，直接/继承活动上下文的嵌套写入明确拒绝。原生 Saver/Store 和其他连接仍受 SQLite 锁约束，没有副作用重试。
+- API 仍为 rc.54、151 操作/113 路径/304 Schema，目录仍为 52/31；无公共字段或数据库格式变化。此前三个 Provider 接入提交为 ModelScope `2aace2c`、Shroud `1b9ddb8`、Interfaze `6263384`。
+- 99 个不同事务及业务回归场景通过。中断续跑后的基线合并 2,527 通过 / 8 环境跳过，详见[回归与发布缺口](release-regression.md)，不称为单次全量通过。任务勾选按已有证据核对，正式发布仍未完成。
+- 阶段提交标题：`fix(core): serialize local writes and reconcile release validation`。
