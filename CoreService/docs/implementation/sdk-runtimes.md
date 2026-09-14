@@ -4,7 +4,7 @@
 
 ## 当前交付范围
 
-I07m3a 接入 ChatDeepSeek，I07m3c 增加 Gemini Developer API、Ollama、Groq、OpenRouter、Qwen/QwQ 和 Moonshot。原生 SDK、流式消息和工具绑定在独立 Python 环境中运行；原有三协议客户端继续可用。I07m3d 继续加入 Fireworks、Together、xAI 和 Perplexity，后者支持显式 Chat/Responses 选择。当前目录共 83 项，其中 11 项使用原受控客户端，34 项使用 worker，其余 38 项为 pending；I07m3e 新增 Cerebras、Nebius、SambaNova 和 Upstage，见[新增适配](additional-sdk-adapters.md)；此前四种见[原接入说明](partner-sdk-adapters.md)。I07m3f 新增 MistralAI、Baseten 和 ClovaX，见[接入说明](mistral-baseten-clova.md)。I07m3g 接入 NVIDIA 标准 NIM Chat，构造/传输与版本约束见[NVIDIA 说明](nvidia-sdk.md)。I07m3h 新增 AIMLAPI、Crusoe、Featherless AI、Doubleword 与首批 LangChain 0.3 兼容，见[接入说明](legacy-sdk-adapters.md)。I07m3i 新增十种社区接入及完整依赖锁，见[本批矩阵](expanded-community-sdk.md)。
+I07m3a 接入 ChatDeepSeek，I07m3c 增加 Gemini Developer API、Ollama、Groq、OpenRouter、Qwen/QwQ 和 Moonshot。原生 SDK、流式消息和工具绑定在独立 Python 环境中运行；原有三协议客户端继续可用。I07m3d 继续加入 Fireworks、Together、xAI 和 Perplexity，后者支持显式 Chat/Responses 选择。当前目录共 83 项，其中 11 项使用原受控客户端，37 项使用 worker，其余 35 项为 pending；I07m3e 新增 Cerebras、Nebius、SambaNova 和 Upstage，见[新增适配](additional-sdk-adapters.md)；此前四种见[原接入说明](partner-sdk-adapters.md)。I07m3f 新增 MistralAI、Baseten 和 ClovaX，见[接入说明](mistral-baseten-clova.md)。I07m3g 接入 NVIDIA 标准 NIM Chat，构造/传输与版本约束见[NVIDIA 说明](nvidia-sdk.md)。I07m3h 新增 AIMLAPI、Crusoe、Featherless AI、Doubleword 与首批 LangChain 0.3 兼容，见[接入说明](legacy-sdk-adapters.md)。I07m3i 新增十种社区接入及完整依赖锁，见[此前矩阵](expanded-community-sdk.md)。I07m3j 新增 Apertis、Amazon Nova 和 Sarvam，构造/认证/版本/消息边界见[本批说明](native-client-sdk.md)。
 
 ```mermaid
 flowchart LR
@@ -20,7 +20,7 @@ flowchart LR
 
 ## 安装
 
-本阶段随 wheel 提供三十四种接入的 Windows x64 / Python 3.12 完整哈希锁。核心 wheel 只包含小型锁文件和桥接代码；执行安装命令时才下载 SDK 及依赖。下面命令中的 chatdeepseek 可换为下表任一 integration_id。
+本阶段随 wheel 提供三十七种接入的 Windows x64 / Python 3.12 完整哈希锁。核心 wheel 只包含小型锁文件和桥接代码；执行安装命令时才下载 SDK 及依赖。下面命令中的 chatdeepseek 可换为下表任一 integration_id。
 
 ```powershell
 zeekagent provider-runtime validate chatdeepseek
@@ -37,7 +37,7 @@ zeekagent provider-runtime install chatdeepseek --data-dir C:\path\to\service-da
 
 --proxy-env 仅影响安装进程，不改变模型连接策略。--verbose 将安装输出写到 stderr，stdout 仍输出 JSON。默认安装期限 600 秒，可覆盖；导入验证另有 30 秒上限。
 
-也可将第一个位置参数换成审核过的 JSON 锁文件路径。计划包含 schema_version、integration_id、system、machine、requirements；requirements 使用现有完整 wheel 哈希结构，每个包必须给出名称、精确版本和 SHA-256。安装只允许 wheel，缺失依赖哈希或不匹配时失败，不转源码构建。只接受已实现的三十四种 SDK 接入，不允许任意导入类；其他平台须提供对应平台锁，本阶段没有提供或验证 macOS/Linux 的 SDK 锁。
+也可将第一个位置参数换成审核过的 JSON 锁文件路径。计划包含 schema_version、integration_id、system、machine、requirements；requirements 使用现有完整 wheel 哈希结构，每个包必须给出名称、精确版本和 SHA-256。安装只允许 wheel，缺失依赖哈希或不匹配时失败，不转源码构建。只接受已实现的三十七种 SDK 接入，不允许任意导入类；其他平台须提供对应平台锁，本阶段没有提供或验证 macOS/Linux 的 SDK 锁。
 
 | integration_id | 固定原生集成包 | 锁内 wheel 数 | protocol | base_url 示例 |
 |---|---|---|---|---|
@@ -75,6 +75,9 @@ zeekagent provider-runtime install chatdeepseek --data-dir C:\path\to\service-da
 | chatgreennode | langchain-greennode 0.0.1 | 69 | openai_chat | https://maas.api.greennode.ai/v1 |
 | chatempiriolabs | langchain-empiriolabs 0.1.0 | 39 | openai_chat | https://api.empiriolabs.ai/v1 |
 | chattelnyx | langchain-telnyx 1.0.0 | 41 | openai_chat | https://api.telnyx.com/v2/ai/openai |
+| apertis | langchain-apertis 0.2.0 | 35 | openai_chat | https://api.apertis.ai/v1 |
+| chatamazonnova | langchain-amazon-nova 1.0.1 | 38 | openai_chat | https://api.nova.amazon.com/v1 |
+| chatsarvam | langchain-sarvamcloud 0.1.2 | 35 | openai_chat | https://api.sarvam.ai |
 
 
 NVIDIA 依赖固定版本构造钩子，安装计划和运行时均拒绝其他版本；更新需重新审核，不可仅替换版本号。
@@ -143,3 +146,5 @@ I07m3d 更新：四个新增环境均实际安装；151 个不同定向场景分
 I07m3h 更新：四份新增锁共 48/41/40/44 个 wheel，已实际安装。AIMLAPI/Featherless 使用 LangChain Core 0.3.86 与 langchain-openai 0.3.35，Crusoe/Doubleword 使用 1.6.3/1.6.2；均使用 OpenAI 2.54.0。首批旧版本消息、Schema 根客户端及公开 reasoning 兼容经实际进程验证，核心依赖不变。154 个不同定向场景通过；其他旧 SDK 组合、自动解析和平台锁仍未完成。当前数量以顶部及能力清单为准。
 
 I07m3i 更新：接入 Hubris、OpenZoo、Brainiall、Duel、NetMind、Neuralwatt、Thalam、GreenNode、EmpirioLabs、Telnyx，十份 Windows x64/Python 3.12 完整锁已实际安装；Duel/NetMind 复用隔离 LangChain 0.3，Telnyx 使用原生 OpenAI 1.109.1 依赖组合，核心依赖不变。当前 45 available / 38 pending、34 个 SDK worker、48 种条目/协议组合。NetMind 和 GreenNode 分别有 122/69 个 wheel；大依赖仅按需安装，未启动额外服务。其他接入锁分别有 39–41 个 wheel；全部版本、消息兼容和真实环境限制见[本批说明](expanded-community-sdk.md)。
+
+I07m3j 更新：Apertis、Amazon Nova、Sarvam 三种专用客户端、三份 Windows 完整锁已实际安装；公开思考、分片并行工具、Sarvam 认证/消息、Apertis 错误状态与版本约束已接入，缺失或矛盾用量不补零、不重复结算。当前 48 available / 35 pending、37 个 SDK worker、51 种条目/协议组合。Apertis 与 Sarvam 同时校验集成包和底层 SDK 版本；Nova 的独立 API key 与 Bedrock 分开。具体根地址、用量一致性、模型发现和真实环境限制见[本批说明](native-client-sdk.md)。

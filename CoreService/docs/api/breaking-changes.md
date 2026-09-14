@@ -143,3 +143,16 @@ Hubris、OpenZoo、Brainiall、Duel、NetMind、Neuralwatt、Thalam、GreenNode�
 Duel/NetMind 使用独立 LangChain 0.3 环境，Telnyx 的 OpenAI 1.x 限制通过独立锁处理，不降级核心。旧消息投影仅应用于实际旧框架调用，不修改持久历史。公开 reasoning 仍使用现有内容块，没有新 SSE 类型。
 
 启用这些新类型后，降级至仍将其标记为 pending 的旧版本前，须结束活动任务并恢复旧版可读的 Provider、模型/默认引用和工作流配置；不可变 SDK 环境不原地覆盖。完整依赖体积、实际 SDK 与模拟 HTTP 验证及未完成范围见[十种接入说明](../implementation/expanded-community-sdk.md)。提交：`feat(core): add ten native community SDK providers`。
+
+## 2026-09-14 · rc.52 / I07m3j：Apertis、Nova 与 Sarvam
+
+apertis、chatamazonnova、chatsarvam 从 pending 变为 available，目录修订 2026-09-14.7，48 available / 35 pending。均使用已有 openai_chat 枚举并要求已安装 sdk_runtime_ref；目录 ETag 更新，客户端应重新读取。
+
+无新增/删除/改名 HTTP 路径、字段、必填参数、协议枚举或数据库迁移；OpenAPI 仍为 rc.52 的 151/113/302。本批没有针对既有有效 HTTP 请求的破坏性变更。
+
+- 新 chatsarvam 的 base_url 是服务根，SDK 附加 /v1/chat/completions；核心每请求设置 api-subscription-key，模型发现使用 /v1/models 和同一认证。旧自定义 Sarvam/OpenAI 配置不自动迁移，不自动修改其基址或协议认证。
+- Apertis 和 Sarvam 的私有类型兼容要求固定集成包及底层 SDK 版本，安装计划/运行时均拒绝其他版本。只约束新类型；已有 SDK 的锁和配置规则不变。
+- Nova 使用 Nova API key，未增加 AWS 身份配置或 Bedrock 路线；系统工具未启用。原始历史不改写，公开思考沿用已有 reasoning 内容块。
+- 本批客户端只结算完整一致的提供方用量，重复记录只记一次；部分或冲突数据通过已有 unavailable 语义表达，不增加预算或字段。模型流固定身份冲突明确失败，不拼接虚假的名称。
+
+降级到仍将这些类型标为 pending 的版本前，应结束活动任务，恢复旧版可读的 Provider、模型/默认引用和工作流配置；不可变 SDK 环境不原地覆盖。SDK、模型发现和真实环境限制见[本批说明](../implementation/native-client-sdk.md)。提交：`feat(core): add Apertis Nova and Sarvam native clients`。

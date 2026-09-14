@@ -44,6 +44,8 @@ EXPANDED_SDKS = [
     "chattelnyx",
 ]
 
+CLIENT_SDKS = ["apertis", "chatamazonnova", "chatsarvam"]
+
 COMMON = tuple(identifier for identifier in SDK_ADAPTERS if identifier != "chatdeepseek")
 
 
@@ -72,7 +74,7 @@ def selected_sdk(identifier, reference, credential_ref=None):
         sdk_runtime_ref=reference,
         protocol=SDK_ADAPTERS[identifier][2],
     )
-    if identifier in {"chatgooglegenerativeai", "chatollama"}:
+    if identifier in {"chatgooglegenerativeai", "chatollama", "chatsarvam"}:
         value["base_url"] = "https://model.example.test"
     if identifier == "chatgooglegenerativeai":
         value["model_profiles"][0]["name"] = "gemini-3.1-pro-preview"
@@ -211,7 +213,7 @@ async def test_native_worker_sends_images_effort_limits_and_owner_credentials(
     body = json.loads(sent[0].content)
     assert "AA==" in json.dumps(body)
     assert "scoped-test-key" not in json.dumps(body)
-    if identifier in EXPANDED_SDKS:
+    if identifier in EXPANDED_SDKS + CLIENT_SDKS:
         assert body["model"] == selected.profile.name
     if identifier == "chatthalam":
         assert sent[0].headers["x-thalam-provider-sdk"] == "langchain-thalam"
@@ -229,6 +231,7 @@ async def test_native_worker_sends_images_effort_limits_and_owner_credentials(
         "chatfeatherlessai",
         "chatdoubleword",
         *EXPANDED_SDKS,
+        *CLIENT_SDKS,
     }:
         content = next(item["content"] for item in body["messages"] if item["role"] == "user")
         assert content == [
@@ -236,7 +239,7 @@ async def test_native_worker_sends_images_effort_limits_and_owner_credentials(
             {"type": "image_url", "image_url": {"url": "data:image/png;base64,AA=="}},
         ]
         assert body.get("max_completion_tokens", body.get("max_tokens")) == 128
-        if identifier not in {"chatmistralai", "chatdoubleword"}:
+        if identifier not in {"chatmistralai", "chatdoubleword", "chatsarvam"}:
             assert body["stream_options"]["include_usage"] is True
         assert body["stream"] is True
         assert not {
@@ -258,6 +261,10 @@ async def test_native_worker_sends_images_effort_limits_and_owner_credentials(
         assert sent[0].url.path == "/v1beta/models/gemini-3.1-pro-preview:streamGenerateContent"
         assert body["generationConfig"]["thinkingConfig"] == {"thinking_level": "HIGH"}
         assert body["generationConfig"]["maxOutputTokens"] == 128
+    elif identifier == "chatsarvam":
+        assert sent[0].headers["api-subscription-key"] == "scoped-test-key"
+        assert "authorization" not in sent[0].headers
+        assert body["reasoning_effort"] == "high"
     else:
         assert sent[0].headers["authorization"] == "Bearer scoped-test-key"
         if identifier == "chatollama":
@@ -323,6 +330,7 @@ async def test_native_sdk_tool_result_returns_to_the_same_agent_loop(common_sdk,
         "chatfeatherlessai",
         "chatdoubleword",
         *EXPANDED_SDKS,
+        *CLIENT_SDKS,
     }:
         assistant = next(item for item in sent[1]["messages"] if item.get("tool_calls"))
         output = next(item for item in sent[1]["messages"] if item["role"] == "tool")
@@ -629,6 +637,7 @@ async def test_native_public_reasoning_is_preserved_in_model_messages(common_sdk
         "chatfeatherlessai",
         "chatdoubleword",
         *EXPANDED_SDKS,
+        *CLIENT_SDKS,
     }:
         assert any(
             block.get("type") == "reasoning" and "Public reasoning" in block.get("reasoning", "")

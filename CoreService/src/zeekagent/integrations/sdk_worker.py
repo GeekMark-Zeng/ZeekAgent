@@ -87,7 +87,10 @@ async def invoke(channel: Channel, request: dict[str, Any]) -> None:
         ).BaseChatModel.model_fields
         if "profile" not in core_fields:
             content = importlib.import_module("sdk_worker_content")
-            messages = content.legacy_openai_messages(messages)
+            messages = content.openai_transport_messages(messages)
+        if integration_id == "chatsarvam":
+            content = importlib.import_module("sdk_worker_content")
+            messages = content.openai_transport_messages(messages, text_format="string")
         if integration_id == "chatnvidia":
             adapter = importlib.import_module("sdk_worker_nvidia")
             messages = adapter.nvidia_messages(messages)

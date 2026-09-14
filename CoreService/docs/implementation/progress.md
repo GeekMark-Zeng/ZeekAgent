@@ -4,6 +4,19 @@
 
 本文件按重要改动记录实现范围、验证、限制和提交标题。提交短哈希在后续记录中补充；本条记录与对应改动同次提交，可用标题在仓库 Git 历史中定位。
 
+## 2026-09-14 · I07m3j Apertis、Nova、Sarvam 专用客户端
+
+- Apertis、Amazon Nova、Sarvam 三种专用客户端、三份 Windows 完整锁已实际安装；公开思考、分片并行工具、Sarvam 认证/消息、Apertis 错误状态与版本约束已接入，缺失或矛盾用量不补零、不重复结算。当前 48 available / 35 pending、37 个 SDK worker、51 种条目/协议组合。目录修订 2026-09-14.7，全部改动位于 CoreService。
+- docs-langchain MCP 及 reference-langchain MCP 核对目录/类来源，实际 wheel 补充精确构造和解析证据。安装组合为 Apertis 0.2.0/apertis 0.3.0、Amazon Nova 1.0.1/OpenAI 2.54.0、Sarvam 0.1.2/sarvamai 0.1.33，均使用独立 Core 1.6.3；三份锁分别 35/38/35 个 wheel，核心依赖未修改。
+- 用已核验版本替换 Apertis 默认 HTTP 客户端，Nova 使用原生根客户端，Sarvam 使用环境对象和公开 HTTPX 注入。专用请求头每次由核心解析，轮换/撤销保留；SDK 内部重试关闭，Sarvam Schema 走公开 additional_body_parameters，需端点支持。
+- 先复现公开 reasoning 丢失、Sarvam 图片/多段文本损失、Apertis 分片并行工具类型错误和流身份重复拼接，再用官方消息转换、Pydantic 类型扩展和受控消息观察补齐；保留原生 SSE/工具/Agent 循环。Apertis/Sarvam 类型引用在 worker 内作用并恢复，安装与运行时均校验两层版本。
+- 先复现部分用量补零/校验失败、重复计数及 Sarvam 丢弃末尾 usage；流结束仅结算完整一致计数，冲突/缺失保持不可用，最多保存两组诊断样本。Apertis 错误状态通过公开 APIError 保留，避免读取未缓冲错误正文掩盖真实状态。
+- **218 个不同定向场景**分批通过：三家 21 个通用 SDK 场景、21 个客户端专项场景，以及 176 个既有模型/SDK、HTTP、目录、旧消息、安装和 embedding 回归；失败后只复跑失败或后续改动涉及的集合，不重复累加。
+- [本批说明](native-client-sdk.md)、任务 I07m3j、能力正文及文末历史、安装矩阵、需求台账、API 参考和兼容性记录同步。无新公共字段/路径/协议或数据库迁移，仍为 rc.52 的 151/113/302。
+- Ruff、8 个受影响源文件 mypy、4705 个文档本地链接/锚点、302 个 Schema 与 151 个 API 操作对齐检查通过。最终 wheel 的目录、37 份 SDK 锁和桥接模块共 48 个文件与源码逐字节一致；独立解释器从 wheel 成功读取三份新增安装计划。代码/数据保持英文且单文件少于 1500 行。没有运行全量套件，本阶段已覆盖新增客户端、共享认证/消息/安装以及既有模型和 embedding 的受影响范围。
+- 验证使用实际 SDK 与模拟 HTTP，不代表真实账号、全部官方模型目录、其他 OS 或 Docker 验收。Sarvam 未确认官方完整列表 API，不使用 SDK 静态模型枚举伪造在线目录。其余 35 项接入、云身份/平台锁/自动解析及全服务和真实环境终验继续；发布剩余仍暂估 **14%–26%、8–14 开发人日**（环境齐备）。
+- 提交：`feat(core): add Apertis Nova and Sarvam native clients`。
+
 ## 2026-09-14 · I07m3i 十种社区 Provider 与完整依赖验证
 
 - 接入 Hubris、OpenZoo、Brainiall、Duel、NetMind、Neuralwatt、Thalam、GreenNode、EmpirioLabs、Telnyx，十份 Windows x64/Python 3.12 完整锁已实际安装；Duel/NetMind 复用隔离 LangChain 0.3，Telnyx 使用原生 OpenAI 1.109.1 依赖组合，核心依赖不变。当前 45 available / 38 pending、34 个 SDK worker、48 种条目/协议组合。目录修订 2026-09-14.6；代码、测试、锁和文档均只修改 CoreService。

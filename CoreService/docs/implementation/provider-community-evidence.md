@@ -1,5 +1,7 @@
 # 社区聊天集成证据（ChatMoonshot 至 Tuning Engines）
 
+2026-09-14 I07m3j 补充：Apertis、Amazon Nova、Sarvam 专用客户端、实际安装及流边界见[本批说明](native-client-sdk.md)。下方仍为初始构造核验记录。
+
 2026-09-14 I07m3i 补充：十种社区 SDK 的执行、实际依赖锁、消息兼容和真实环境限制见[本批说明](expanded-community-sdk.md)。下方保留原始构造核验记录。
 
 2026-09-14 I07m3h 补充：AIMLAPI、Crusoe、Featherless AI、Doubleword 原生执行、旧框架兼容和四份实际安装锁见[本批接入](legacy-sdk-adapters.md)。下方保留原始目录核验记录。

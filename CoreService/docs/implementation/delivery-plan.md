@@ -70,3 +70,5 @@ I07m3c 阶段：新增 Gemini Developer API、Ollama、Groq、OpenRouter、Qwen/
 2026-09-14 I07m3h 阶段：AIMLAPI、Crusoe、Featherless AI、Doubleword 原生接入，四份 Windows x64/Python 3.12 完整哈希锁已安装；首批两个 LangChain 0.3 组合已验证，核心依赖不变。154 个不同定向场景分批通过；当前 35 available / 48 pending、24 个 SDK worker、38 种条目/协议组合，详见[接入说明](legacy-sdk-adapters.md)。正式发布剩余维持暂估 **14%–26%、8–14 开发人日**（环境齐备）；首批旧框架兼容已完成，其余特殊 SDK/云身份、自动解析/平台锁和完整服务、真实环境及跨平台发布验收继续，不按目录数量机械换算完成率。
 
 2026-09-14 I07m3i 阶段：接入 Hubris、OpenZoo、Brainiall、Duel、NetMind、Neuralwatt、Thalam、GreenNode、EmpirioLabs、Telnyx，十份 Windows x64/Python 3.12 完整锁已实际安装；Duel/NetMind 复用隔离 LangChain 0.3，Telnyx 使用原生 OpenAI 1.109.1 依赖组合，核心依赖不变。当前 45 available / 38 pending、34 个 SDK worker、48 种条目/协议组合。详见[十种社区接入](expanded-community-sdk.md)。正式发布剩余维持暂估 **14%–26%、8–14 开发人日**（环境齐备）；未适配条目减少十项，余下专用云身份/部署/传输、自动解析/其他平台锁和真实环境及全服务验收占比更高，不将目录完成率当作发布完成率。
+
+2026-09-14 I07m3j 阶段：Apertis、Amazon Nova、Sarvam 三种专用客户端、三份 Windows 完整锁已实际安装；公开思考、分片并行工具、Sarvam 认证/消息、Apertis 错误状态与版本约束已接入，缺失或矛盾用量不补零、不重复结算。当前 48 available / 35 pending、37 个 SDK worker、51 种条目/协议组合。详见[本批说明](native-client-sdk.md)。发布剩余暂估维持 **14%–26%、8–14 开发人日**（环境齐备）；下一步仍需特殊 SDK/云身份、平台依赖锁和全服务、真实账号及跨平台发布验收。

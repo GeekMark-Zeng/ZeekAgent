@@ -91,8 +91,23 @@ SDK_ADAPTERS = MappingProxyType(
             "openai_chat",
         ),
         "chattelnyx": ("langchain-telnyx", "langchain_telnyx.ChatTelnyx", "openai_chat"),
+        "apertis": ("langchain-apertis", "langchain_apertis.ChatApertis", "openai_chat"),
+        "chatamazonnova": (
+            "langchain-amazon-nova",
+            "langchain_amazon_nova.ChatAmazonNova",
+            "openai_chat",
+        ),
+        "chatsarvam": ("langchain-sarvamcloud", "langchain_sarvamcloud.ChatSarvam", "openai_chat"),
     }
 )
 
 # Adapters using pinned internal construction hooks cannot accept arbitrary SDK versions.
-SDK_PINNED_VERSIONS = MappingProxyType({"chatnvidia": "1.4.3"})
+SDK_PINNED_VERSIONS = MappingProxyType(
+    {"chatnvidia": "1.4.3", "apertis": "0.2.0", "chatsarvam": "0.1.2"}
+)
+SDK_PINNED_DEPENDENCIES = MappingProxyType(
+    {
+        "apertis": MappingProxyType({"apertis": "0.3.0"}),
+        "chatsarvam": MappingProxyType({"sarvamai": "0.1.33"}),
+    }
+)

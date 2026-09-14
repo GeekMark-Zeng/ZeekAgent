@@ -86,6 +86,17 @@ async def native_model(
         model_class = content_adapters.fireworks_with_reasoning(model_class)
     async with http.AsyncClient(transport=broker, trust_env=False) as async_http:
         with http.Client(transport=reject, trust_env=False) as sync_http:
+            if integration_id in {"apertis", "chatamazonnova", "chatsarvam"}:
+                adapter = importlib.import_module(
+                    "zeekagent.integrations.sdk_worker_clients"
+                    if __package__
+                    else "sdk_worker_clients"
+                )
+                async with adapter.native_clients_model(
+                    integration_id, model_class, parameters, common, async_http, sync_http, timeout
+                ) as model:
+                    yield model
+                return
             if integration_id == "chatnvidia":
                 adapter = importlib.import_module(
                     "zeekagent.integrations.sdk_worker_nvidia"

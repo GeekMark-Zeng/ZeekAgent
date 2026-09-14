@@ -127,8 +127,10 @@ async def provider_clients(
             "google_genai": "/v1beta/models",
             "ollama_chat": "/api/tags",
         }.get(definition.protocol, "/models")
-        if definition.integration_id == "chatgroq":
-            listing = "/openai/v1/models"
+        if definition.integration_id in {"chatgroq", "chatsarvam"}:
+            listing = (
+                "/openai/v1/models" if definition.integration_id == "chatgroq" else "/v1/models"
+            )
         if discovery and (request.method != "GET" or request.url.path != path_prefix + listing):
             raise ServiceError(
                 ErrorCode.PERMISSION_DENIED,
@@ -150,6 +152,7 @@ async def provider_clients(
             "Authorization",
             "X-Api-Key",
             "X-Goog-Api-Key",
+            "Api-Subscription-Key",
             "OpenAI-Organization",
             "OpenAI-Project",
         }:
@@ -168,6 +171,8 @@ async def provider_clients(
                 "anthropic_messages": "X-Api-Key",
                 "google_genai": "X-Goog-Api-Key",
             }.get(definition.protocol, "Authorization")
+            if definition.integration_id == "chatsarvam" and not embedding:
+                header = "Api-Subscription-Key"
             request.headers[header] = "Bearer " + value if header == "Authorization" else value
 
     if max_response_bytes is not None:
@@ -196,6 +201,8 @@ async def provider_clients(
         }
         if discovery and definition.integration_id == "chatgroq":
             arguments["base_url"] = definition.base_url.rstrip("/") + "/openai/v1"
+        elif discovery and definition.integration_id == "chatsarvam":
+            arguments["base_url"] = definition.base_url.rstrip("/") + "/v1"
         if definition.protocol in {"google_genai", "ollama_chat"}:
             yield SDKClients(None, None, async_http)
         elif definition.protocol == "anthropic_messages":

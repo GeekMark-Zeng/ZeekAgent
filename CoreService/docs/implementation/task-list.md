@@ -73,6 +73,7 @@
       - [x] I07m3g NVIDIA 原生构造/传输与精确模型、受控 HTTP、版本门槛、标准图片/工具元数据、部分用量不补零、流边界及 HTTP 回归；实际安装 Windows 锁，106 个不同定向场景分批通过，见[NVIDIA 接入](nvidia-sdk.md)。旧 VLM/202 轮询、其他平台和真实 NIM/账号验收仍保留。
       - [x] I07m3h AIMLAPI、Crusoe、Featherless AI、Doubleword 原生接入，四份 Windows x64/Python 3.12 完整哈希锁已安装；首批两个 LangChain 0.3 组合已验证，核心依赖不变。154 个不同定向场景分批通过；当前 35 available / 48 pending、24 个 SDK worker、38 种条目/协议组合，详见[接入说明](legacy-sdk-adapters.md)。
       - [x] I07m3i 接入 Hubris、OpenZoo、Brainiall、Duel、NetMind、Neuralwatt、Thalam、GreenNode、EmpirioLabs、Telnyx，十份 Windows x64/Python 3.12 完整锁已实际安装；Duel/NetMind 复用隔离 LangChain 0.3，Telnyx 使用原生 OpenAI 1.109.1 依赖组合，核心依赖不变。当前 45 available / 38 pending、34 个 SDK worker、48 种条目/协议组合。详见[十种社区接入](expanded-community-sdk.md)。 202 个不同定向场景分批通过，wheel/CLI、静态及 API 对齐核验完成；API 结构不变，真实账号和其他平台验收仍保留。
+      - [x] I07m3j Apertis、Amazon Nova、Sarvam 三种专用客户端、三份 Windows 完整锁已实际安装；公开思考、分片并行工具、Sarvam 认证/消息、Apertis 错误状态与版本约束已接入，缺失或矛盾用量不补零、不重复结算。当前 48 available / 35 pending、37 个 SDK worker、51 种条目/协议组合。见[专用客户端接入](native-client-sdk.md)。218 个不同定向场景、静态/文档/OpenAPI 和实际 wheel/CLI 核验通过；API 结构不变，真实账号与其他平台继续验收。
       - [ ] I07m3b 自动依赖解析、更多平台锁、其他旧 LangChain 0.3 组合、其他 SDK 客户端构造和完整联合验收；AIMLAPI/Featherless 及 Duel/NetMind 0.3 组合分别在 I07m3h/I07m3i 验证，其他组合继续承接。
     - [ ] I07m4 全目录契约测试、可复现端点调用、安装/重启/撤销联合验证；特殊云认证、本地平台和真实账户验收分别记录，不伪造已验证状态。
 - [ ] I08 实现三层权限与交集、Plan 写目录例外、操作指纹/副作用台账、高危逐次审批、普通 Grant、撤销、多客户端首个有效决定与恢复核对。
@@ -263,4 +264,4 @@ D40 范围更新：V1 保留 token／费用展示及估算/未知标记，token�
 | R18 V2 | 保留规划：Sim、市场/更新、C 记忆、二层委托、增量 checkpoint、压缩可视化、云同步；D29 代码节点亦属 V2 |
 | A19 补充工程约束 | I02–I06、I08–I09、I11、I25–I27 |
 
-当前进度：运行时与设计 rc.52 均为 151 个操作、113 条路径，设计含 302 个模型。I16/I16i 已补齐对话即时记忆工具；I26g4 的回执核对、配置/模型/模式/上下文冻结、权限收紧/放宽和重启恢复本机组合已完成，MCP 可写挂载的权限行为修正已记录兼容性影响。内置目录为 83 项，45 项 available / 38 项 pending，已有三十四个 SDK worker；其余 SDK/平台依赖锁、完整服务回归、真实外部账号及 Docker/跨平台分发终验继续由 I07m、I25/I26/I27 承接。总项未因本机模拟场景完成而全部勾选。发布剩余暂估 14%–26%、8–14 开发人日（环境齐备），按[连续实施计划](delivery-plan.md)及最新记录判断；上文早期子项保留当时范围。
+当前进度：运行时与设计 rc.52 均为 151 个操作、113 条路径，设计含 302 个模型。I16/I16i 已补齐对话即时记忆工具；I26g4 的回执核对、配置/模型/模式/上下文冻结、权限收紧/放宽和重启恢复本机组合已完成，MCP 可写挂载的权限行为修正已记录兼容性影响。内置目录为 83 项，48 项 available / 35 项 pending，已有三十七个 SDK worker；其余 SDK/平台依赖锁、完整服务回归、真实外部账号及 Docker/跨平台分发终验继续由 I07m、I25/I26/I27 承接。总项未因本机模拟场景完成而全部勾选。发布剩余暂估 14%–26%、8–14 开发人日（环境齐备），按[连续实施计划](delivery-plan.md)及最新记录判断；上文早期子项保留当时范围。

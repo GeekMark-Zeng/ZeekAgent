@@ -2,7 +2,7 @@
 
 import importlib
 import json
-from typing import Any
+from typing import Any, Literal
 
 
 def reasoning_message(message: Any, reasoning: str, index: str = "reasoning") -> Any:
@@ -134,8 +134,10 @@ def openai_message_blocks(messages: list[Any], *, responses: bool = False) -> li
     return result
 
 
-def legacy_openai_messages(messages: list[Any]) -> list[Any]:
-    """Project v1 input onto native LangChain 0.3 formats without rewriting history."""
+def openai_transport_messages(
+    messages: list[Any], *, text_format: Literal["block", "string"] = "block"
+) -> list[Any]:
+    """Project canonical input onto native wire formats without rewriting history."""
     convert = importlib.import_module("langchain_core.messages.utils").convert_to_openai_messages
     result = []
     for message in messages:
@@ -163,6 +165,6 @@ def legacy_openai_messages(messages: list[Any]) -> list[Any]:
                         block = {**block, "source_type": "url"}
             blocks.append(block)
         projected = message.model_copy(update={"content": blocks})
-        content = convert(projected, text_format="block")["content"]
+        content = convert(projected, text_format=text_format)["content"]
         result.append(message.model_copy(update={"content": content}))
     return result

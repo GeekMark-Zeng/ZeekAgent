@@ -254,6 +254,8 @@ class SDKSession:
             suffix = "/chat/completions"
             if self.provider.integration_id == "chatgroq":
                 suffix = "/openai/v1/chat/completions"
+            elif self.provider.integration_id == "chatsarvam":
+                suffix = "/v1/chat/completions"
             elif self.provider.integration_id == "chatfireworks":
                 suffix = "/v1/chat/completions"
             elif (
@@ -286,6 +288,7 @@ class SDKSession:
                 "authorization",
                 "x-api-key",
                 "x-goog-api-key",
+                "api-subscription-key",
                 "cookie",
             }
             headers = [
