@@ -48,4 +48,8 @@ def main() -> int:
 
 if __name__ == "__main__":
     # A daemon watches stdin; skip interpreter finalization while it holds the input lock.
-    os._exit(main())
+    status = main()
+    # Windows wait() returns a DWORD; os._exit accepts a signed C int.
+    if sys.platform == "win32" and status >= 1 << 31:
+        status -= 1 << 32
+    os._exit(status)

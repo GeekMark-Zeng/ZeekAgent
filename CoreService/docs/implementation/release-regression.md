@@ -56,3 +56,7 @@
 剩余主要是 31 项原生 Provider/云身份和特殊平台适配、全目录联合验收、真实 Provider/embedding/MCP/OAuth/Gist/搜索联调、Docker 出网、macOS/Linux 与 Windows 权限场景，以及最终发布版本的干净安装/升级/恢复。在本机没有发现预配置的测试服务配置或已检查的常用测试凭据环境变量；Docker 命令不可用，WSL 未安装，且没有其他操作系统主机证据。本次没有安装系统容器组件或向真实账号发布内容。
 
 结合本轮依赖解析、三项 Provider、完整本地基线及并发修复，正式发布仍暂估剩余 **12%–22%、7–12 开发人日**（环境齐备，不含等待时间）。尚无证据把上限降到 10% 以内。此估算不按测试数、API 数、目录条目数或勾选数量换算，也不把未完成范围移到 V2。
+
+## Windows 高位退出码补充
+
+I11f：后续 SDK 安装中断时发现进程守卫把 Windows 的无符号 DWORD 退出码直接交给只接受有符号 C int 的 os._exit，抛出 OverflowError 后又进入持有 stdin 锁的 daemon 线程收尾，命令可能拖到超时。三个真实子进程的 -1、最小 32 位整数及 Ctrl-C 状态均先复现失败；修复仅在守卫退出边界转换高位值，父进程仍读回相同 32 位 Windows 状态。新增测试和现有启动门槛、退出/输出、超时/取消、进程树测试共 11 项通过；不重复整个服务套件，其他平台路径未改。实现入口：[进程守卫](../../src/zeekagent/integrations/process_guard.py)，[真实退出码测试](../../tests/integrations/test_windows_exit_codes.py)。API、数据库与权限不变。
