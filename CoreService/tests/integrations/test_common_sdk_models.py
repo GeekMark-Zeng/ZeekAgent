@@ -65,6 +65,8 @@ def selected_sdk(identifier, reference, credential_ref=None):
         value["model_profiles"][0]["name"] = "gemini-3.1-pro-preview"
     if identifier == "chatfireworks":
         value["base_url"] = "https://model.example.test/inference"
+    if identifier == "chatupstage":
+        value["base_url"] = "https://model.example.test/v1/solar"
     if identifier == "chatperplexity":
         value.update(protocol="openai_responses", base_url="https://model.example.test")
         value["model_profiles"][0]["name"] = "openai/gpt-5"
@@ -189,6 +191,17 @@ async def test_native_worker_sends_images_effort_limits_and_owner_credentials(
     body = json.loads(sent[0].content)
     assert "AA==" in json.dumps(body)
     assert "scoped-test-key" not in json.dumps(body)
+    if identifier in {"chatcerebras", "chatnebius", "chatsambanova", "chatupstage"}:
+        content = next(item["content"] for item in body["messages"] if item["role"] == "user")
+        assert content == [
+            {"type": "text", "text": "Describe this image."},
+            {"type": "image_url", "image_url": {"url": "data:image/png;base64,AA=="}},
+        ]
+        assert body.get("max_completion_tokens", body.get("max_tokens")) == 128
+        assert body["stream_options"]["include_usage"] is True
+        assert sent[0].url.path == (
+            "/v1/solar/chat/completions" if identifier == "chatupstage" else "/v1/chat/completions"
+        )
     if identifier == "chatgooglegenerativeai":
         assert sent[0].headers["x-goog-api-key"] == "scoped-test-key"
         assert "authorization" not in sent[0].headers
@@ -243,6 +256,20 @@ async def test_native_sdk_tool_result_returns_to_the_same_agent_loop(common_sdk,
     assert "double" in json.dumps(sent[0]["tools"])
     assert any(message.type == "tool" and message.content == "12" for message in result["messages"])
     assert "12" in json.dumps(sent[1])
+    if identifier == "chatperplexity":
+        call = next(item for item in sent[1]["input"] if item.get("type") == "function_call")
+        output = next(
+            item for item in sent[1]["input"] if item.get("type") == "function_call_output"
+        )
+        assert call["name"] == "double" and json.loads(call["arguments"]) == {"value": 6}
+        assert output["call_id"] == call["call_id"] == "call_native"
+        assert output["output"] == "12"
+    elif identifier == "chatsambanova":
+        assistant = next(item for item in sent[1]["messages"] if item.get("tool_calls"))
+        output = next(item for item in sent[1]["messages"] if item["role"] == "tool")
+        assert assistant["tool_calls"][0]["function"]["name"] == "double"
+        assert output["tool_call_id"] == assistant["tool_calls"][0]["id"]
+        assert output["content"] == "12"
 
 
 async def test_native_sdk_uses_its_schema_binding_for_structured_agent_output(
@@ -486,7 +513,13 @@ async def test_native_public_reasoning_is_preserved_in_model_messages(common_sdk
             text = text.replace(
                 '"content": "Hello"', '"content": "Hello", "thinking": "Public reasoning"'
             )
-        elif identifier in {"chatopenrouter", "chatgroq", "chattogether"}:
+        elif identifier in {
+            "chatopenrouter",
+            "chatgroq",
+            "chattogether",
+            "chatcerebras",
+            "chatsambanova",
+        }:
             text = text.replace(
                 '"content": "Hello"', '"content": "Hello", "reasoning": "Public reasoning"'
             )
@@ -509,7 +542,15 @@ async def test_native_public_reasoning_is_preserved_in_model_messages(common_sdk
         answer = await model.ainvoke("Hello")
     assert answer.text == "Hello"
     assert "Public reasoning" in json.dumps(answer.model_dump())
-    if identifier in {"chatfireworks", "chattogether", "chatperplexity"}:
+    if identifier in {
+        "chatfireworks",
+        "chattogether",
+        "chatperplexity",
+        "chatcerebras",
+        "chatnebius",
+        "chatsambanova",
+        "chatupstage",
+    }:
         assert any(
             block.get("type") == "reasoning" and "Public reasoning" in block.get("reasoning", "")
             for block in answer.content_blocks

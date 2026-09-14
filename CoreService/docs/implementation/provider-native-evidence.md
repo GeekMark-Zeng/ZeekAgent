@@ -1,5 +1,7 @@
 # 前 33 个聊天模型集成核验
 
+2026-09-14 I07m3e 补充：Cerebras、SambaNova 和 Upstage 的精确 SDK、原生客户端、内容兼容和 Windows 锁见[新增适配](additional-sdk-adapters.md)。以下保留原始目录核验记录。
+
 2026-09-14 补充：Fireworks、Together、xAI 和 Perplexity 的实际 SDK、HTTP 注入、图片/公开 reasoning 补充及 Windows 安装锁见[I07m3d 接入说明](partner-sdk-adapters.md)。下方 JSON 保留初始构造证据；当前可执行协议和特殊客户端构造以已实现说明与目录为准。
 
 核验日期：2026-09-13。范围为官方 `All chat models` 表从 `AzureChatOpenAI` 到 `ChatUpstage` 的 33 个目录项。使用 `docs-langchain` MCP 核对目录、`reference-langchain` MCP 核对公开符号，并用官方集成详情、上游源码和维护者 PyPI 页面补充缺失信息。

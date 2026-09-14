@@ -7,7 +7,7 @@ import pytest
 from langchain_core.messages import HumanMessage
 
 from tests.integrations.test_common_sdk_models import common_sdk as common_sdk
-from tests.integrations.test_common_sdk_models import selected_sdk
+from tests.integrations.test_common_sdk_models import native_response, selected_sdk
 from tests.integrations.test_models import chat_stream
 from tests.integrations.test_models import credentials as credentials
 from zeekagent.domain.errors import ErrorCode, ServiceError
@@ -83,3 +83,57 @@ async def test_perplexity_forced_tool_selection_is_rejected_without_silently_rem
     assert rejected.value.code == ErrorCode.DEPENDENCY_UNAVAILABLE
     assert rejected.value.details["native_error"] == "ValueError"
     assert not sent
+
+
+@pytest.mark.parametrize("common_sdk", ["chatcerebras"], indirect=True)
+async def test_cerebras_rejects_an_unsupported_native_effort_without_substitution(
+    common_sdk, credentials
+):
+    root, identifier, reference = common_sdk
+    selected = selected_sdk(identifier, reference)
+    selected.profile.reasoning_effort = "minimal"
+    sent = []
+
+    async def authorize(binding):
+        pass
+
+    def respond(request):
+        sent.append(request)
+        return native_response(identifier)
+
+    factory = ModelFactory(
+        credentials, authorize, data_dir=root, transport=httpx2.MockTransport(respond)
+    )
+    async with factory.open(selected, timeout_seconds=30) as model:
+        with pytest.raises(ServiceError) as rejected:
+            await model.ainvoke("Hello")
+    assert rejected.value.code == ErrorCode.DEPENDENCY_UNAVAILABLE
+    assert rejected.value.details["native_error"] == "ValidationError"
+    assert not sent
+
+
+@pytest.mark.parametrize(
+    "common_sdk", ["chatcerebras", "chatnebius", "chatsambanova", "chatupstage"], indirect=True
+)
+async def test_unset_effort_preserves_native_default_instead_of_forcing_a_level(
+    common_sdk, credentials
+):
+    root, identifier, reference = common_sdk
+    selected = selected_sdk(identifier, reference)
+    selected.profile.reasoning_effort = None
+    sent = []
+
+    async def authorize(binding):
+        pass
+
+    def respond(request):
+        sent.append(json.loads(request.content))
+        return native_response(identifier)
+
+    factory = ModelFactory(
+        credentials, authorize, data_dir=root, transport=httpx2.MockTransport(respond)
+    )
+    async with factory.open(selected, timeout_seconds=30) as model:
+        answer = await model.ainvoke("Hello")
+    assert answer.text == "Hello" and len(sent) == 1
+    assert "reasoning_effort" not in sent[0] and "disable_reasoning" not in sent[0]

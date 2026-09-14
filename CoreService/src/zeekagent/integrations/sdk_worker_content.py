@@ -78,10 +78,10 @@ def fireworks_with_reasoning(model_class: Any) -> Any:
     return FireworksWithReasoning
 
 
-def together_with_reasoning(model_class: Any) -> Any:
-    """Preserve Together's public delta field omitted by its OpenAI base converter."""
+def openai_delta_reasoning(model_class: Any) -> Any:
+    """Preserve audited partner fields omitted by their OpenAI base converter."""
 
-    class TogetherWithReasoning(model_class):  # type: ignore[misc]
+    class NativeWithReasoning(model_class):  # type: ignore[misc]
         def _convert_chunk_to_generation_chunk(
             self, chunk: dict[str, Any], default_chunk_class: Any, base_generation_info: Any
         ) -> Any:
@@ -96,15 +96,18 @@ def together_with_reasoning(model_class: Any) -> Any:
                     result = prepend_reasoning(result, reasoning)
             return result
 
-    return TogetherWithReasoning
+    return NativeWithReasoning
 
 
-def perplexity_messages(messages: list[Any], *, responses: bool) -> list[Any]:
+def openai_message_blocks(messages: list[Any], *, responses: bool = False) -> list[Any]:
     """Use LangChain's image conversion before applying the selected API's block labels."""
     convert = importlib.import_module("langchain_core.messages.utils").convert_to_openai_messages
     result = []
     for message in messages:
-        if message.type == "tool" or not isinstance(message.content, list):
+        # Native tool-turn converters use the message's call metadata and text preamble.
+        # The image converter cannot consume LangChain v1 tool_call content blocks.
+        tool_turn = message.type == "ai" and (message.tool_calls or message.invalid_tool_calls)
+        if tool_turn or message.type == "tool" or not isinstance(message.content, list):
             result.append(message)
             continue
         content = convert(message, text_format="block", pass_through_unknown_blocks=False)[

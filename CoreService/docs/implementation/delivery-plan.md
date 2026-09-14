@@ -60,3 +60,5 @@ I07m3c 阶段：新增 Gemini Developer API、Ollama、Groq、OpenRouter、Qwen/
 2026-09-14 I26g4d 阶段：完成配置/模型/模式/Profile/上下文在活动、队列与重启恢复中的生效边界，以及权限撤销/放宽和 Provider 目标撤销组合；修复隔离 MCP 可写挂载遗漏冻结只读上限，201→403 的行为影响已记录。13 个新增及 44 个既有场景共 57 项分批通过，I26g4 全部已知子项完成。正式发布剩余暂估 **15%–27%、8–15 开发人日**（环境齐备）；下一阶段回到其余 64 项 SDK 适配与平台依赖锁，再收拢全服务/真实账号/Docker/跨平台发布终验。
 
 2026-09-14 I07m3d 阶段：Fireworks、Together、xAI、Perplexity 原生接入和四份 Windows 锁实际安装，Perplexity 支持显式 Chat/Responses；补齐公开 reasoning 和图片格式缺口，151 个不同定向场景分批通过，wheel 资源实际核验。当前 23 available / 60 pending、12 SDK、26 条目/协议组合。正式发布剩余暂估 **14%–26%、8–14 开发人日**（环境齐备）；后续继续其余 SDK、特殊云认证、平台锁和旧 LangChain 兼容，最后完成真实账号/服务及跨平台分发验收。
+
+2026-09-14 I07m3e 阶段：再接入 Cerebras、Nebius、SambaNova、Upstage，实际安装四份锁并验证 116 个不同定向场景；修补原生客户端、公开 reasoning/图片及既有 Perplexity 工具续轮。当前 27 available / 56 pending、16 SDK、30 条目/协议组合。发布剩余暂估维持 **14%–26%、8–14 开发人日**（环境齐备），不因减少四项 SDK 就机械降低整体估算。下一阶段继续专用 SDK/云认证、平台依赖锁和旧依赖兼容，再收拢全服务/真实环境与正式发布。

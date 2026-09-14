@@ -68,6 +68,7 @@
       - [x] I07m3a 首个 ChatDeepSeek worker、完整哈希锁安装/复用、CLI、SDK 引用与就绪诊断；核心代发 HTTP 并逐请求授权，保留图片/公开 reasoning/工具/结构化输出和原生错误分类。97 项定向验证通过，详见[SDK 运行说明](sdk-runtimes.md)。
       - [x] I07m3c 常用原生接入：Gemini Developer API、Ollama、Groq、OpenRouter、Qwen/QwQ、Moonshot；新增七个原生类适配和平台哈希锁，复核已有 DeepSeek。177 个不同定向场景分批通过，实际安装/CLI/wheel 核验完成；当前 19 available / 64 pending。rc.52 新增两个原生协议值，兼容性影响及迁移见[API 记录](../api/breaking-changes.md)，每次能力/API 改动须在[清单文末](current-capabilities.md#10-能力与-api-变更记录持续追加)追加历史。真实账号、其他平台及其余 SDK 保留未完成。
       - [x] I07m3d 新增 Fireworks、Together、xAI、Perplexity 四个原生 SDK 和 Windows 完整哈希锁；Perplexity 明确支持 Chat/Responses 两路线，补齐原生图片及公开 reasoning 缺口。151 个不同定向场景、实际安装/CLI/wheel 验证通过；目录更新为 23 available / 60 pending、12 个 SDK worker、26 个条目/协议组合。见[本批接入](partner-sdk-adapters.md)，API 结构不变；真实账号、平台锁和其余 60 项继续实施。
+      - [x] I07m3e Cerebras、Nebius、SambaNova 和 Upstage 原生 SDK、四份 Windows 哈希锁与真实 SDK 进程验证；补齐客户端/图片/公开 reasoning，沿用原 API。116 个不同定向场景分批通过，目录为 27 available / 56 pending；实际安装/构建已核验，真实账号和其他平台仍待验收。见[本批接入](additional-sdk-adapters.md)。
       - [ ] I07m3b 自动依赖解析、更多平台锁、旧 LangChain 0.3 组合、其他 SDK 客户端构造和完整联合验收。
     - [ ] I07m4 全目录契约测试、可复现端点调用、安装/重启/撤销联合验证；特殊云认证、本地平台和真实账户验收分别记录，不伪造已验证状态。
 - [ ] I08 实现三层权限与交集、Plan 写目录例外、操作指纹/副作用台账、高危逐次审批、普通 Grant、撤销、多客户端首个有效决定与恢复核对。
@@ -258,4 +259,4 @@ D40 范围更新：V1 保留 token／费用展示及估算/未知标记，token�
 | R18 V2 | 保留规划：Sim、市场/更新、C 记忆、二层委托、增量 checkpoint、压缩可视化、云同步；D29 代码节点亦属 V2 |
 | A19 补充工程约束 | I02–I06、I08–I09、I11、I25–I27 |
 
-当前进度：运行时与设计 rc.52 均为 151 个操作、113 条路径，设计含 302 个模型。I16/I16i 已补齐对话即时记忆工具；I26g4 的回执核对、配置/模型/模式/上下文冻结、权限收紧/放宽和重启恢复本机组合已完成，MCP 可写挂载的权限行为修正已记录兼容性影响。内置目录为 83 项，23 项 available / 60 项 pending，已有十二个 SDK worker；其余 SDK/平台依赖锁、完整服务回归、真实外部账号及 Docker/跨平台分发终验继续由 I07m、I25/I26/I27 承接。总项未因本机模拟场景完成而全部勾选。发布剩余暂估 14%–26%、8–14 开发人日（环境齐备），按[连续实施计划](delivery-plan.md)及最新记录判断；上文早期子项保留当时范围。
+当前进度：运行时与设计 rc.52 均为 151 个操作、113 条路径，设计含 302 个模型。I16/I16i 已补齐对话即时记忆工具；I26g4 的回执核对、配置/模型/模式/上下文冻结、权限收紧/放宽和重启恢复本机组合已完成，MCP 可写挂载的权限行为修正已记录兼容性影响。内置目录为 83 项，27 项 available / 56 项 pending，已有十六个 SDK worker；其余 SDK/平台依赖锁、完整服务回归、真实外部账号及 Docker/跨平台分发终验继续由 I07m、I25/I26/I27 承接。总项未因本机模拟场景完成而全部勾选。发布剩余暂估 14%–26%、8–14 开发人日（环境齐备），按[连续实施计划](delivery-plan.md)及最新记录判断；上文早期子项保留当时范围。

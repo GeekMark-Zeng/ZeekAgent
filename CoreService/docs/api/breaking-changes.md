@@ -90,3 +90,14 @@
 - Perplexity 公开 reasoning_steps 被原样投影到已有 reasoning 内容块；没有新增消息/SSE 类型。强制 tool_choice 不受锁定 SDK 支持时保留失败，不静默丢弃。
 
 OpenAPI 仍为 rc.52，151 操作 / 113 路径 / 302 Schema。安装步骤、函数工具/模型发现限制和实际验证见[接入说明](../implementation/partner-sdk-adapters.md)。提交：`feat(core): add Fireworks Together xAI and Perplexity SDK adapters`。
+
+
+## 2026-09-14 · rc.52 / I07m3e：Cerebras、Nebius、SambaNova、Upstage
+
+本批没有删除/改名接口、增加必填字段或改变协议枚举；OpenAPI 仍为 151 操作、113 路径、302 Schema。四个已有目录 ID 从 pending 变为 available，协议为 openai_chat，目录修订 2026-09-14.2；响应 ETag 随内容改变。客户端应重新读取目录，不把旧状态或固定数量作为常量。
+
+新增类型要求显式安装对应 SDK 锁并配置 sdk_runtime_ref。原有自定义端点、Provider 配置和冻结 Run 不自动迁移；Cerebras 原生档位仅 low/medium/high，非法值明确失败，不把兼容协议接受某个字段理解为每个 SDK 都支持该值。Upstage 仅开放聊天，未增加文档解析入口。
+
+修复既有 Perplexity 工具完成后的第二次调用：标准 tool_call 块直接交给原生工具转换，避免图片转换器抛出 ValueError。此前失败的有效工具续轮现在可继续；调用 ID、工具返回内容、公开 API 和权限语义不变。SambaNova 同类消息也按原生转换处理。
+
+结论：没有针对既有有效请求的破坏性 HTTP 变更，无数据库迁移。启用新类型后不能直接降级至仍将其标记为 pending 的版本；应先结束相关活动任务并恢复旧版本可读的模型配置、默认引用和工作流。不可变 SDK 环境不应原地覆盖。116 个不同定向场景分批验证及运行限制见[本批接入](../implementation/additional-sdk-adapters.md)。

@@ -4,6 +4,19 @@
 
 本文件按重要改动记录实现范围、验证、限制和提交标题。提交短哈希在后续记录中补充；本条记录与对应改动同次提交，可用标题在仓库 Git 历史中定位。
 
+## 2026-09-14 · I07m3e Cerebras、Nebius、SambaNova 与 Upstage
+
+- 接入四个原生 SDK，83 项目录现为 **27 available / 56 pending**，16 个 worker、30 个条目/协议组合。新增四份 Windows x64 / Python 3.12 完整哈希锁，实际安装成功；SDK 依赖仍按需下载，核心 uv.lock/requirements.lock.txt 不变。
+- 通过 docs-langchain/reference-langchain、官方集成及实际 wheel 核对：Cerebras 0.8.2、Nebius 0.1.3、SambaNova 1.1.1（sambanova 1.12.1）、Upstage 0.7.7。SDK 的 langchain-core 1.6.3 与核心隔离；四份锁分别 39/39/36/46 个 wheel。没有将独立依赖环境称为 OS 沙箱。
+- 真实 SDK 测试先复现 Nebius Schema 缺少根客户端、SambaNova 图片未转换、Cerebras/Nebius reasoning 遗失和 Upstage 缺少标准 reasoning 块；补公开客户端注入及最小内容适配。显式请求流式用量，避免模拟端点主动返回 usage 掩盖实际请求遗漏。未设强度保持原生默认，Cerebras 非 low/medium/high 档位在派发前失败。
+- 共享回归发现 Perplexity 工具续轮失败：AI 的标准 tool_call 块进入图片转换器。同一消息在 HEAD 的原转换器也可复现，确认是既有缺口；交由原生 SDK 的工具消息转换解决，SambaNova 同类消息保持调用/结果 ID。不复制流解析或 Agent 循环。
+- **116 个不同定向场景分批通过**：新增四 SDK 的 28 个运行场景、67 个 API/目录/环境/专用内容场景、21 个已有 SDK 运行回归。另复核 Nebius 构造变更影响的四项与修改后的工具续轮，重复项不累加；失败后仅复跑失败/相关修改集合。安装临时输出回调最初参数不符、报告默认编码错误均只修正本次命令，不修改生产安装器。
+- HTTP 验证覆盖四种新增 Run、Context、公开 reasoning 历史及模型发现 Job。列表复用现有受控 /models；全部远端响应是模拟数据，没有调用真实付费账号，不代表官方全部模型、Docker 或跨平台已验收。Upstage 文档解析/原生分词器下载不开放。
+- [接入说明](additional-sdk-adapters.md)、当前能力正文及文末追加记录、任务 I07m3e、安装矩阵与 API 兼容性已同步。没有 HTTP 路径、字段或协议枚举变化，仍是 rc.52 的 151/113/302；新目录状态及旧版本降级限制单独记录。
+- Ruff、4 个受影响源文件 mypy、4610 个文档本地链接/锚点、302 个 Schema 与 151 个 API 操作对齐检查通过；改动代码/数据保持英文且单文件小于 1500 行。实际构建最终 wheel，核对目录/16 份锁/SDK 桥接模块共 25 个文件逐字节一致，独立解释器从 wheel 成功读取四份新增安装计划。全量套件未运行，本阶段已覆盖新增和共享受影响的 SDK、HTTP 与安装集合。
+- 正式发布剩余维持暂估 **14%–26%、8–14 开发人日**（环境齐备）。其余 56 项 SDK、特殊云认证、旧依赖/其他平台锁及全服务/真实环境/跨平台终验继续，父项未全部勾选。
+- 提交：`feat(core): add Cerebras Nebius SambaNova and Upstage SDK adapters`。
+
 ## 2026-09-14 · I07m3d Fireworks、Together、xAI 与 Perplexity
 
 - 新增四个原生 SDK worker 接入和 Windows x64/Python 3.12 完整哈希锁，实际安装成功。目录 revision=2026-09-14.1，现为 23 available / 60 pending，12 个 SDK、26 个条目/协议组合；Perplexity 显式支持 Chat/Responses 两路线，函数工具使用 Responses 模型。

@@ -133,6 +133,10 @@ async def test_new_native_protocol_runs_and_discovers_through_http_jobs(
         ("chatxai", "openai_chat"),
         ("chatperplexity", "openai_chat"),
         ("chatperplexity", "openai_responses"),
+        ("chatcerebras", "openai_chat"),
+        ("chatnebius", "openai_chat"),
+        ("chatsambanova", "openai_chat"),
+        ("chatupstage", "openai_chat"),
     ],
     indirect=["common_sdk"],
 )
@@ -144,11 +148,29 @@ async def test_partner_sdk_completes_http_run_and_captures_native_context(
 
     def respond(request):
         sent.append(request)
+        if request.method == "GET":
+            assert request.url.path == (
+                "/v1/solar/models" if identifier == "chatupstage" else "/v1/models"
+            )
+            return httpx2.Response(200, json={"data": [{"id": "discovered", "object": "model"}]})
         if identifier == "chatperplexity" and protocol == "openai_chat":
             return httpx2.Response(
                 200, headers={"content-type": "text/event-stream"}, text=chat_stream()
             )
         response = native_response(identifier)
+        if identifier in {"chatcerebras", "chatnebius", "chatsambanova", "chatupstage"}:
+            field = (
+                "reasoning"
+                if identifier in {"chatcerebras", "chatsambanova"}
+                else "reasoning_content"
+            )
+            return httpx2.Response(
+                200,
+                headers=response.headers,
+                text=response.text.replace(
+                    '"content": "Hello"', f'"content": "Hello", "{field}": "Public API reasoning"'
+                ),
+            )
         if identifier == "chatperplexity":
             return httpx2.Response(
                 200,
@@ -205,7 +227,9 @@ async def test_partner_sdk_completes_http_run_and_captures_native_context(
             assert context["reasoning_effort"] == "high"
             assert context["max_output_tokens"] == 128
             assert context["model_ref"] == session["model_ref"]
-            if identifier == "chatperplexity" and protocol == "openai_responses":
+            if (
+                identifier == "chatperplexity" and protocol == "openai_responses"
+            ) or identifier in {"chatcerebras", "chatnebius", "chatsambanova", "chatupstage"}:
                 history = (await client.get(f"/api/v1/sessions/{session['id']}/messages")).json()[
                     "items"
                 ]
@@ -222,7 +246,23 @@ async def test_partner_sdk_completes_http_run_and_captures_native_context(
                     if identifier == "chatfireworks"
                     else "/chat/completions"
                     if identifier == "chatperplexity"
+                    else "/v1/solar/chat/completions"
+                    if identifier == "chatupstage"
                     else "/v1/chat/completions"
                 )
             )
             assert sent[0].url.path == expected
+            if identifier in {"chatcerebras", "chatnebius", "chatsambanova", "chatupstage"}:
+                discovery = await client.post(
+                    f"/api/v1/providers/{created.json()['id']}/models/discover",
+                    json={},
+                    headers={"Idempotency-Key": "discovery"},
+                )
+                assert discovery.status_code == 202, discovery.text
+                job = await wait_job(client, discovery.json()["job_id"])
+                assert job["status"] == "succeeded", job
+                models = (
+                    await client.get(f"/api/v1/providers/{created.json()['id']}/models")
+                ).json()
+                assert any(item.get("kind") == "discovered" for item in models["items"])
+                assert len(sent) == 2

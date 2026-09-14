@@ -33,5 +33,13 @@ SDK_ADAPTERS = MappingProxyType(
             "langchain_perplexity.ChatPerplexity",
             "openai_chat",
         ),
+        "chatcerebras": ("langchain-cerebras", "langchain_cerebras.ChatCerebras", "openai_chat"),
+        "chatnebius": ("langchain-nebius", "langchain_nebius.ChatNebius", "openai_chat"),
+        "chatsambanova": (
+            "langchain-sambanova",
+            "langchain_sambanova.ChatSambaNova",
+            "openai_chat",
+        ),
+        "chatupstage": ("langchain-upstage", "langchain_upstage.ChatUpstage", "openai_chat"),
     }
 )

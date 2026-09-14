@@ -41,8 +41,8 @@ async def native_model(
     timeout = parameters.pop("timeout")
     common = {"cache": False, "output_version": "v1"}
     model_class = native_class(integration_id)
-    if integration_id == "chattogether":
-        model_class = content_adapters.together_with_reasoning(model_class)
+    if integration_id in {"chattogether", "chatcerebras", "chatnebius", "chatupstage"}:
+        model_class = content_adapters.openai_delta_reasoning(model_class)
     elif integration_id == "chatfireworks":
         model_class = content_adapters.fireworks_with_reasoning(model_class)
     async with http.AsyncClient(transport=broker, trust_env=False) as async_http:
@@ -72,11 +72,13 @@ async def native_model(
                 finally:
                     await model.aclose()
                 return
-            if integration_id in {"chatfireworks", "chatperplexity"}:
-                sdk = importlib.import_module(
-                    "fireworks" if integration_id == "chatfireworks" else "perplexity"
-                )
-                sdk_name = "Fireworks" if integration_id == "chatfireworks" else "Perplexity"
+            if integration_id in {"chatfireworks", "chatperplexity", "chatnebius"}:
+                sdk_module, sdk_name = {
+                    "chatfireworks": ("fireworks", "Fireworks"),
+                    "chatperplexity": ("perplexity", "Perplexity"),
+                    "chatnebius": ("openai", "OpenAI"),
+                }[integration_id]
+                sdk = importlib.import_module(sdk_module)
                 client_parameters = {
                     "api_key": "zeek-managed-credential",
                     "base_url": parameters.pop("base_url"),
@@ -89,17 +91,29 @@ async def native_model(
                     with getattr(sdk, sdk_name)(
                         **client_parameters, http_client=sync_http
                     ) as sync_sdk:
+                        if integration_id == "chatnebius":
+                            # Its pinned validator only populates completion resources.
+                            # The inherited JSON Schema stream also needs the public roots.
+                            parameters.update(
+                                root_client=sync_sdk,
+                                root_async_client=async_sdk,
+                                use_responses_api=False,
+                                stream_usage=True,
+                                base_url=client_parameters["base_url"],
+                            )
                         model = model_class(
                             **parameters,
                             **common,
                             api_key="zeek-managed-credential",
                             client=sync_sdk.chat.completions
-                            if integration_id == "chatfireworks"
+                            if integration_id != "chatperplexity"
                             else sync_sdk,
                             async_client=content_adapters.FireworksReasoningClient(
                                 async_sdk.chat.completions
                             )
                             if integration_id == "chatfireworks"
+                            else async_sdk.chat.completions
+                            if integration_id == "chatnebius"
                             else async_sdk,
                             max_retries=0,
                             timeout=timeout,
@@ -141,7 +155,15 @@ async def native_model(
                     timeout=int(timeout * 1000),
                 )
             else:
-                extra = {"use_responses_api": False} if integration_id != "chatgroq" else {}
+                extra: dict[str, Any] = (
+                    {"use_responses_api": False}
+                    if integration_id not in {"chatgroq", "chatsambanova"}
+                    else {}
+                )
+                if integration_id == "chatsambanova":
+                    extra["stream_options"] = {"include_usage": True}
+                elif integration_id in {"chatcerebras", "chatupstage"}:
+                    extra["stream_usage"] = True
                 model = model_class(
                     **parameters,
                     **common,
