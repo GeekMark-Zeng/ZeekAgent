@@ -4,6 +4,15 @@
 
 本文件按重要改动记录实现范围、验证、限制和提交标题。提交短哈希在后续记录中补充；本条记录与对应改动同次提交，可用标题在仓库 Git 历史中定位。
 
+## 2026-09-15 · I07m3p Cohere V2 原生接入
+
+- 原生 ChatCohere/Cohere SDK、46 包 Windows 完整锁实际安装；服务拥有 HTTP 客户端，逐请求授权与凭据复核，SDK 隐式重试关闭。
+- 完整嵌套工具 Schema、交错工具参数、实际工具计划历史、公开 thinking/引用、实际 token 与原生模型分页通过；不将 billed_units 或缺失用量当实际 token。思考配置支持 none/enabled，其他档位在 HTTP 前拒绝，见[接入说明](cohere-sdk.md)。
+- 40 个不同新增场景及 65 个已有 Provider/协议/API 场景，共 105 项分批通过；未执行全服务套件。规范 rc.55 新增 cohere_chat，151 操作/113 路径/304 Schema 不变；严格枚举升级及回滚已记录，无数据库迁移。
+- 当前 57/26、44 SDK、13 核心客户端、60 条目/协议组合。三阶段后正式发布剩余暂估 **11%–20%、6–11 开发人日**（环境齐备），其余 26 项接入、云身份、完整联合回归和真实服务/平台终验继续，尚未达到剩余 10% 以内。
+- 收尾：Ruff、Windows/Linux/macOS 目标类型检查、两份 OpenAPI/304 Schema、4,937 个本地链接/锚点通过；能力页旧历史和 122 项需求 ID 保留。实际 wheel 的 548 项源码/数据逐字节一致，展开后的 CLI 验证 Cohere 锁通过；目标类型检查不代表其他 OS 实机运行。
+- 前两阶段提交：Hugging Face `3ae44d8`、LiteLLM `3a7d1a4`。本阶段提交标题：`feat(core): add native Cohere V2 protocol support`。
+
 ## 2026-09-15 · I07m3o LiteLLM 原生 Chat
 
 - 75 包完整 Windows 锁实际安装，固定集成 0.7.1/LiteLLM 1.100.1/OpenAI 2.54.0；首次安装失败后隔离导入可复现通过并重新安装成功，未确认首次失败根因。

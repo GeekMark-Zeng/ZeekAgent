@@ -122,7 +122,7 @@ class ModelDiscovery:
             discovery=True,
         ) as clients:
             if (
-                provider.definition.protocol in {"google_genai", "ollama_chat"}
+                provider.definition.protocol in {"google_genai", "ollama_chat", "cohere_chat"}
                 or provider.definition.integration_id == "chatwriter"
             ):
                 assert clients.http is not None

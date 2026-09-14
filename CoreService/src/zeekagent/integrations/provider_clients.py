@@ -136,6 +136,7 @@ async def provider_clients(
             "anthropic_messages": "/v1/models",
             "google_genai": "/v1beta/models",
             "ollama_chat": "/api/tags",
+            "cohere_chat": "/v1/models",
         }.get(definition.protocol, "/models")
         if definition.integration_id in {"chatgroq", "chatsarvam", "chatwriter"}:
             listing = (
@@ -252,7 +253,7 @@ async def provider_clients(
                 openai.AsyncAzureOpenAI(**arguments, http_client=async_http),
                 async_http,
             )
-        elif definition.protocol in {"google_genai", "ollama_chat"}:
+        elif definition.protocol in {"google_genai", "ollama_chat", "cohere_chat"}:
             yield SDKClients(None, None, async_http)
         elif definition.protocol == "anthropic_messages":
             headers: dict[str, Any] = {name: anthropic.Omit() for name in ambient_names}

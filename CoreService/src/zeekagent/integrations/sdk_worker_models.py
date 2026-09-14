@@ -104,6 +104,17 @@ async def native_model(
         model_class = content_adapters.fireworks_with_reasoning(model_class)
     async with http.AsyncClient(transport=broker, trust_env=False) as async_http:
         with http.Client(transport=reject, trust_env=False) as sync_http:
+            if integration_id == "chatcohere":
+                adapter = importlib.import_module(
+                    "zeekagent.integrations.sdk_worker_cohere"
+                    if __package__
+                    else "sdk_worker_cohere"
+                )
+                async with adapter.cohere_model(
+                    model_class, parameters, common, async_http, sync_http, timeout
+                ) as model:
+                    yield model
+                return
             if integration_id == "chatlitellm":
                 adapter = importlib.import_module(
                     "zeekagent.integrations.sdk_worker_litellm"
@@ -337,7 +348,7 @@ async def native_model(
 def invocation_options(integration_id: str, options: dict[str, Any]) -> dict[str, Any]:
     """Translate the core's native structured-output binding to each SDK's public arguments."""
     options = dict(options)
-    if integration_id in {"chatollama", "chatgooglegenerativeai", "chatgroq"}:
+    if integration_id in {"chatollama", "chatgooglegenerativeai", "chatgroq", "chatcohere"}:
         options.pop("strict", None)
     response = options.pop("response_format", None)
     if response is None:
@@ -347,6 +358,11 @@ def invocation_options(integration_id: str, options: dict[str, Any]) -> dict[str
     elif integration_id == "chatgooglegenerativeai":
         options["response_mime_type"] = "application/json"
         options["response_schema"] = response["json_schema"]["schema"]
+    elif integration_id == "chatcohere":
+        options["response_format"] = {
+            "type": "json_object",
+            "schema": response["json_schema"]["schema"],
+        }
     else:
         options["response_format"] = response
     return options
@@ -357,6 +373,14 @@ async def discover_models(
 ) -> Any:
     """List native model metadata without constructing a chat model or generating tokens."""
     http = http_module_for(integration_id)
+    if integration_id == "chatcohere":
+        adapter = importlib.import_module(
+            "zeekagent.integrations.sdk_worker_cohere" if __package__ else "sdk_worker_cohere"
+        )
+        async with http.AsyncClient(transport=broker, trust_env=False) as async_http:
+            async for model in adapter.discover(parameters, async_http):
+                yield model
+        return
     if integration_id == "chatwriter":
         sdk = importlib.import_module("writerai")
         async with http.AsyncClient(transport=broker, trust_env=False) as async_http:

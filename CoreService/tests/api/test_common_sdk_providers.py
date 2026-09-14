@@ -11,6 +11,7 @@ from tests.api.test_provider_tests import wait_job
 from tests.api.test_providers import create
 from tests.api.test_providers import provider_service as provider_service
 from tests.api.test_run_execution import wait_status
+from tests.integrations.cohere_responses import cohere_response
 from tests.integrations.test_common_sdk_models import (
     CLIENT_SDKS,
     COMMON,
@@ -45,6 +46,7 @@ PUBLIC_REASONING_SDKS = {
     "chatyutorinavigator",
     "chathuggingface",
     "chatlitellm",
+    "chatcohere",
 }
 
 
@@ -69,7 +71,7 @@ async def test_common_configuration_roundtrips_and_rejects_protocol_substitution
     assert (await client.get(created.headers["Location"])).json()["definition"] == value
 
 
-@pytest.mark.parametrize("protocol", ["google_genai", "ollama_chat"])
+@pytest.mark.parametrize("protocol", ["google_genai", "ollama_chat", "cohere_chat"])
 async def test_native_protocol_cannot_use_an_unregistered_custom_sdk(provider_service, protocol):
     app, client = provider_service
     value = selected_sdk("chatgroq", "sdk_" + "a" * 64).provider.model_dump(mode="json")
@@ -180,6 +182,7 @@ async def test_new_native_protocol_runs_and_discovers_through_http_jobs(
         ("chatyutorinavigator", "openai_chat"),
         ("chathuggingface", "openai_chat"),
         ("chatlitellm", "openai_chat"),
+        ("chatcohere", "cohere_chat"),
         *((identifier, "openai_chat") for identifier in EXPANDED_SDKS + CLIENT_SDKS),
     ],
     indirect=["common_sdk"],
@@ -193,6 +196,9 @@ async def test_partner_sdk_completes_http_run_and_captures_native_context(
     def respond(request):
         sent.append(request)
         if request.method == "GET":
+            if identifier == "chatcohere":
+                assert request.url.path == "/v1/models"
+                return httpx2.Response(200, json={"models": [{"name": "discovered"}]})
             if identifier == "chatwriter":
                 assert request.url.path == "/v1/models"
                 return httpx2.Response(
@@ -210,6 +216,8 @@ async def test_partner_sdk_completes_http_run_and_captures_native_context(
             return httpx2.Response(
                 200, headers={"content-type": "text/event-stream"}, text=chat_stream()
             )
+        if identifier == "chatcohere":
+            return cohere_response(reasoning="Public API reasoning")
         response = native_response(identifier)
         if identifier == "chatmistralai":
             return httpx2.Response(
@@ -296,7 +304,9 @@ async def test_partner_sdk_completes_http_run_and_captures_native_context(
             assert run["usage"]["total_tokens"] == 5 and len(sent) == 1
             context = (await client.get(f"/api/v1/sessions/{session['id']}/context")).json()
             assert_design_schema("Context", context)
-            assert context["reasoning_effort"] == "high"
+            assert context["reasoning_effort"] == (
+                "enabled" if identifier == "chatcohere" else "high"
+            )
             assert context["max_output_tokens"] == 128
             assert context["model_ref"] == session["model_ref"]
             if (
@@ -318,6 +328,8 @@ async def test_partner_sdk_completes_http_run_and_captures_native_context(
                     if identifier == "chatfireworks"
                     else "/chat/completions"
                     if identifier == "chatperplexity"
+                    else "/v2/chat"
+                    if identifier == "chatcohere"
                     else "/v1/chat"
                     if identifier == "chatwriter"
                     else "/v1/solar/chat/completions"

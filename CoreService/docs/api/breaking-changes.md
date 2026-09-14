@@ -206,3 +206,13 @@ API 保持 rc.54、151/113/304；没有新字段、协议或数据库迁移。ch
 ## I07m3o：LiteLLM 原生 Chat
 
 API 保持 rc.54、151/113/304，无新字段、协议值或数据库迁移。chatlitellm 由 pending 转为 available，目录修订 2026-09-15.2；客户端刷新目录缓存后需安装 SDK 并设置 sdk_runtime_ref。此路线只使用明确的 Chat 端点；库会改写的保留模型前缀明确拒绝，不静默改名或切换 Responses。旧版本无法执行此接入，其他 Provider 不受影响。详见[说明](../implementation/litellm-sdk.md)。
+
+## rc.54 → rc.55：Cohere 原生协议枚举（I07m3p）
+
+ProviderProtocol 新增 cohere_chat，涉及 ProviderDefinition.protocol、ProviderIntegration.supported_protocols 和 default_base_urls 的键。151 操作/113 路径/304 Schema 数量不变；现有五种协议值继续有效，前三种自定义协议原配置不需迁移，无数据库迁移。
+
+**严格封闭枚举客户端必须更新类型。** 新目录即使在没有配置 Cohere 时也会返回 cohere_chat，旧客户端可能在 GET /provider-integrations 或单项读取时解析失败；先按 rc.55 重新生成或扩展协议类型与端点映射键，再升级服务。目录修订 2026-09-15.3，ETag 随内容更新，不能固定缓存旧状态。
+
+新协议必须选择 integration_id=chatcohere 和已安装 sdk_runtime_ref；不允许省略类型后将任意端点冒充 Cohere 原生 SDK。base_url 为明确服务根；思考强度只支持 none/enabled，其他值在 HTTP 前拒绝，不映射虚构预算。Cohere 列表仅填实际模型名称，不把 context_length 当最大输入 token。其余 API 的请求/响应结构沿用现有契约。
+
+降级到 rc.54 服务前须处理 Cohere Provider、会话、运行及导出配置引用；旧版本不能读取新协议配置或执行它，不自动转成 OpenAI Chat。固定 SDK 与验证范围见[接入说明](../implementation/cohere-sdk.md)。

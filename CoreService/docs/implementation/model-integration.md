@@ -2,9 +2,11 @@
 
 [返回文档总索引](../README.md) · [实施记录](progress.md)
 
-本页记录 Provider 管理、模型发现、聊天/embedding 连接测试、配置读取、模型工厂、备用模型和已接入的后台对话。工具及完整配置覆盖仍在实施。
+本页记录 Provider 管理、模型发现、聊天/embedding 连接测试、配置读取、模型工厂、备用模型和后台对话；早期实施说明按其记录时间阅读。
 
-最新 I07m3c / rc.52：当前目录为 **19 项 available / 64 项 pending**。新增 Gemini Developer API、Ollama、Groq、OpenRouter、Qwen/QwQ、Moonshot 原生 SDK，已有 DeepSeek 保留；详细平台锁、原生参数及发现路径见 [SDK 说明](sdk-runtimes.md)。下文早期阶段的 11/12 项数字保留当时范围；当前完整状态及逐次更新见[能力清单与末尾历史](current-capabilities.md)。
+当前 I07m3p / rc.55：83 项目录中 57 available / 26 pending，44 个 SDK worker 和 13 项核心客户端；六种协议含新增 cohere_chat，原始三种自定义协议保持兼容。工具、图片、思考和模型发现按具体接入说明与模型配置使用，见 [Cohere V2](cohere-sdk.md) 及[完整能力清单](current-capabilities.md)。
+
+历史 I07m3c / rc.52：当前目录为 **19 项 available / 64 项 pending**。新增 Gemini Developer API、Ollama、Groq、OpenRouter、Qwen/QwQ、Moonshot 原生 SDK，已有 DeepSeek 保留；详细平台锁、原生参数及发现路径见 [SDK 说明](sdk-runtimes.md)。下文早期阶段的 11/12 项数字保留当时范围；当前完整状态及逐次更新见[能力清单与末尾历史](current-capabilities.md)。
 
 ## 模型选择
 

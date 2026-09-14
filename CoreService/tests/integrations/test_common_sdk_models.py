@@ -14,6 +14,7 @@ from langchain_core.exceptions import ModelRateLimitError
 from langchain_core.messages import HumanMessage
 from pydantic import BaseModel
 
+from tests.integrations.cohere_responses import cohere_response
 from tests.integrations.test_models import (
     binding,
     chat_stream,
@@ -74,7 +75,13 @@ def selected_sdk(identifier, reference, credential_ref=None):
         sdk_runtime_ref=reference,
         protocol=SDK_ADAPTERS[identifier][2],
     )
-    if identifier in {"chatgooglegenerativeai", "chatollama", "chatsarvam", "chatwriter"}:
+    if identifier in {
+        "chatgooglegenerativeai",
+        "chatollama",
+        "chatsarvam",
+        "chatwriter",
+        "chatcohere",
+    }:
         value["base_url"] = "https://model.example.test"
     if identifier == "chatgooglegenerativeai":
         value["model_profiles"][0]["name"] = "gemini-3.1-pro-preview"
@@ -88,6 +95,8 @@ def selected_sdk(identifier, reference, credential_ref=None):
         value.update(protocol="openai_responses", base_url="https://model.example.test")
         value["model_profiles"][0]["name"] = "openai/gpt-5"
     value["model_profiles"][0].update(reasoning=True, reasoning_effort="high")
+    if identifier == "chatcohere":
+        value["model_profiles"][0]["reasoning_effort"] = "enabled"
     selected.provider = ProviderDefinition.model_validate(value)
     selected.profile = selected.provider.model_profiles[0]
     selected.model_ref = "test/" + selected.profile.name
@@ -95,6 +104,8 @@ def selected_sdk(identifier, reference, credential_ref=None):
 
 
 def native_response(identifier, text="Hello", tool=False):
+    if identifier == "chatcohere":
+        return cohere_response(text, tool=tool)
     if identifier == "chatperplexity":
         if tool:
             call = {
@@ -238,6 +249,7 @@ async def test_native_worker_sends_images_effort_limits_and_owner_credentials(
         "chatyutorinavigator",
         "chathuggingface",
         "chatlitellm",
+        "chatcohere",
     }:
         content = next(item["content"] for item in body["messages"] if item["role"] == "user")
         assert content == [
@@ -245,7 +257,7 @@ async def test_native_worker_sends_images_effort_limits_and_owner_credentials(
             {"type": "image_url", "image_url": {"url": "data:image/png;base64,AA=="}},
         ]
         assert body.get("max_completion_tokens", body.get("max_tokens")) == 128
-        if identifier not in {"chatmistralai", "chatdoubleword", "chatsarvam"}:
+        if identifier not in {"chatmistralai", "chatdoubleword", "chatsarvam", "chatcohere"}:
             assert body["stream_options"]["include_usage"] is True
         assert body["stream"] is True
         assert not {
@@ -255,7 +267,9 @@ async def test_native_worker_sends_images_effort_limits_and_owner_credentials(
             "output_version",
         }.intersection(body)
         assert sent[0].url.path == (
-            "/v1/chat"
+            "/v2/chat"
+            if identifier == "chatcohere"
+            else "/v1/chat"
             if identifier == "chatwriter"
             else "/v1/solar/chat/completions"
             if identifier == "chatupstage"
@@ -280,6 +294,8 @@ async def test_native_worker_sends_images_effort_limits_and_owner_credentials(
             assert body["think"] == "high"
             assert body["options"]["num_predict"] == 128
             assert body["options"]["num_ctx"] == selected.profile.input_token_limit + 128
+        elif identifier == "chatcohere":
+            assert body["thinking"] == {"type": "enabled"}
         elif identifier == "chatopenrouter":
             assert body["reasoning"]["effort"] == "high"
         else:
@@ -345,6 +361,7 @@ async def test_native_sdk_tool_result_returns_to_the_same_agent_loop(common_sdk,
         "chatyutorinavigator",
         "chathuggingface",
         "chatlitellm",
+        "chatcohere",
     }:
         assistant = next(item for item in sent[1]["messages"] if item.get("tool_calls"))
         output = next(item for item in sent[1]["messages"] if item["role"] == "tool")
@@ -404,6 +421,9 @@ async def test_native_sdk_uses_its_schema_binding_for_structured_agent_output(
         assert sent[0]["generationConfig"]["responseJsonSchema"]["required"] == ["result"]
     elif identifier == "chatollama":
         assert sent[0]["format"]["required"] == ["result"]
+    elif identifier == "chatcohere":
+        assert sent[0]["response_format"]["type"] == "json_object"
+        assert sent[0]["response_format"]["schema"]["required"] == ["result"]
     elif identifier == "chathuggingface":
         assert sent[0]["response_format"]["type"] == "json_object"
         assert sent[0]["response_format"]["value"]["required"] == ["result"]
@@ -561,6 +581,7 @@ async def test_native_rate_limit_is_retryable_without_hidden_worker_retries(
         "chatyutorinavigator",
         "chathuggingface",
         "chatlitellm",
+        "chatcohere",
     ],
     indirect=True,
 )
@@ -605,6 +626,8 @@ async def test_native_public_reasoning_is_preserved_in_model_messages(common_sdk
         pass
 
     def respond(request):
+        if identifier == "chatcohere":
+            return cohere_response(reasoning="Public reasoning")
         response = native_response(identifier)
         text = response.text
         if identifier == "chatgooglegenerativeai":
@@ -676,6 +699,7 @@ async def test_native_public_reasoning_is_preserved_in_model_messages(common_sdk
         "chatyutorinavigator",
         "chathuggingface",
         "chatlitellm",
+        "chatcohere",
     }:
         assert any(
             block.get("type") == "reasoning" and "Public reasoning" in block.get("reasoning", "")

@@ -1,5 +1,7 @@
 # 前 33 个聊天模型集成核验
 
+2026-09-15 I07m3p：ChatCohere 已通过独立原生 V2 SDK 接通，思考/工具/模型列表边界见[接入说明](cohere-sdk.md)；下方保留初始盘点。
+
 2026-09-15 I07m3o：ChatLiteLLM 已接通明确的 OpenAI 兼容 Chat 路线，详见[接入说明](litellm-sdk.md)；下方保留初始盘点。
 
 2026-09-15 I07m3n：ChatHuggingFace 远端执行已接通，当前构造及验收见[实现说明](huggingface-sdk.md)；下方保留初始盘点。

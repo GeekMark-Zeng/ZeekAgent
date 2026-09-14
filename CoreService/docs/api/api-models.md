@@ -1898,7 +1898,7 @@ D41：发现条目不是执行配置。未知能力使用 null，不能补成 fa
 | alias_of | string / null | 否 | null | 显式映射到的目录 ID；如历史 ChatAnthropicTools 转到 ChatAnthropic |
 | constraints | array<string> | 否 | [] | 必要依赖、特殊构造、平台或现有实现限制 |
 
-ProviderProtocol 为 openai_chat / openai_responses / anthropic_messages / google_genai / ollama_chat。新增两个原生协议须选择相应内置 SDK 和已安装环境；前三种自定义协议配置保持兼容。这里没有模型 vision 等能力字段，不能以目录标注约束具体模型。
+ProviderProtocol 为 openai_chat / openai_responses / anthropic_messages / google_genai / ollama_chat / cohere_chat。后三个原生协议须选择相应内置 SDK 和已安装环境；前三种自定义协议配置保持兼容。这里没有模型 vision 等能力字段，不能以目录标注约束具体模型。
 
 ### `ProviderIntegrationCatalog`
 
@@ -1930,9 +1930,9 @@ ProviderProtocol 为 openai_chat / openai_responses / anthropic_messages / googl
 | 字段 | 类型 | 必填 | 默认值 | 说明 |
 |---|---|---|---|---|
 | `name` | string | 是 | - |  minLength=1 |
-| `protocol` | `openai_chat / openai_responses / anthropic_messages / google_genai / ollama_chat` | 是 | - |  |
+| `protocol` | `openai_chat / openai_responses / anthropic_messages / google_genai / ollama_chat / cohere_chat` | 是 | - |  |
 | `integration_id` | string / null | 否 | null | 内置类型 ID；必须已实现并支持所选 protocol，省略/null 维持旧协议配置且不序列化该字段 |
-| `sdk_runtime_ref` | string / null | 否 | null | 独立 SDK worker 的已安装环境引用，格式 sdk_ 加 64 位小写十六进制；当前 43 项 worker 必填，列表见 [SDK 矩阵](../implementation/sdk-runtimes.md)。核心客户端含 AzureChatOpenAI 不得填写非空值；省略/null 不序列化 |
+| `sdk_runtime_ref` | string / null | 否 | null | 独立 SDK worker 的已安装环境引用，格式 sdk_ 加 64 位小写十六进制；当前 44 项 worker 必填，列表见 [SDK 矩阵](../implementation/sdk-runtimes.md)。核心客户端含 AzureChatOpenAI 不得填写非空值；省略/null 不序列化 |
 | `base_url` | string (uri) | 是 | - | 显式端点；目录默认地址不会自动覆盖 |
 | `azure_openai` | [AzureOpenAIOptions](#azureopenaioptions) / null | 条件必填 | null | integration_id=azurechatopenai 时必须为对象，其他类型仅允许省略/null；省略/null 不序列化。部署名与资源根/API 版本必须明确配置 |
 | `shroud` | [ShroudOptions](#shroudoptions) / null | 条件必填 | null | 仅 1claw 必须为对象，其他类型仅可省略/null；省略/null 不序列化，参与目标冻结与项目激活 |
@@ -1942,6 +1942,8 @@ ProviderProtocol 为 openai_chat / openai_responses / anthropic_messages / googl
 | `fallback_model_refs` | array<string> | 否 | - |  |
 
 拒绝未声明字段
+
+cohere_chat 要求 integration_id=chatcohere 及已安装 SDK 引用；reasoning_effort 支持 none/enabled，分别映射 disabled/enabled，省略保持模型默认。具体能力与严格客户端迁移见 [Cohere 接入](../implementation/cohere-sdk.md)。
 
 ### `Provider`
 

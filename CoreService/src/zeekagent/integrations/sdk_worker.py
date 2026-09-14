@@ -94,6 +94,9 @@ async def invoke(channel: Channel, request: dict[str, Any]) -> None:
         if integration_id == "chathuggingface":
             content = importlib.import_module("sdk_worker_content")
             messages = content.openai_transport_messages(messages)
+        if integration_id == "chatcohere":
+            content = importlib.import_module("sdk_worker_content")
+            messages = content.openai_transport_messages(messages, text_format="string")
         if integration_id == "chatnvidia":
             adapter = importlib.import_module("sdk_worker_nvidia")
             messages = adapter.nvidia_messages(messages)

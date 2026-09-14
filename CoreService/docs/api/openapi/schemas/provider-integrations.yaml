@@ -48,6 +48,7 @@ ProviderIntegration:
         - anthropic_messages
         - google_genai
         - ollama_chat
+        - cohere_chat
         type: string
       title: Supported Protocols
       type: array
@@ -63,6 +64,7 @@ ProviderIntegration:
         - anthropic_messages
         - google_genai
         - ollama_chat
+        - cohere_chat
       title: Default Base Urls
       type: object
       description: Suggested public roots, never automatically contacted or substituted for explicit configuration.

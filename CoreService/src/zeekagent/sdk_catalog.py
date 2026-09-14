@@ -120,6 +120,7 @@ SDK_ADAPTERS = MappingProxyType(
             "openai_chat",
         ),
         "chatlitellm": ("langchain-litellm", "langchain_litellm.ChatLiteLLM", "openai_chat"),
+        "chatcohere": ("langchain-cohere", "langchain_cohere.ChatCohere", "cohere_chat"),
     }
 )
 
@@ -133,6 +134,7 @@ SDK_PINNED_VERSIONS = MappingProxyType(
         "chatwriter": "0.3.5",
         "chathuggingface": "1.2.2",
         "chatlitellm": "0.7.1",
+        "chatcohere": "0.6.0",
     }
 )
 SDK_PINNED_DEPENDENCIES = MappingProxyType(
@@ -145,5 +147,6 @@ SDK_PINNED_DEPENDENCIES = MappingProxyType(
         "chatwriter": MappingProxyType({"writer-sdk": "2.3.0"}),
         "chathuggingface": MappingProxyType({"huggingface-hub": "1.31.0"}),
         "chatlitellm": MappingProxyType({"litellm": "1.100.1", "openai": "2.54.0"}),
+        "chatcohere": MappingProxyType({"cohere": "5.21.1"}),
     }
 )
