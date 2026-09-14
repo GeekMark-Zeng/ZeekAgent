@@ -1,5 +1,7 @@
 # OpenAPI 文档验证记录
 
+2026-09-14 I26g4d：规范仍为 rc.52、151 操作/113 路径/302 模型。仅 createMcpConnection 的 description 补充活动 Run 冻结只读权限在接受和启动前的限制；JSON 与上一提交相比只改变该说明，并与模块化 YAML 的对应字段一致。两份规范通过 openapi-spec-validator，全部 302 个 Schema 通过 Draft 2020-12 校验，运行时操作目录对齐。部分新请求由 201 改为 403 的兼容性影响和迁移说明见[变更记录](../breaking-changes.md)；57 个定向场景分批通过，4575 个文档本地链接/锚点已核对。
+
 2026-09-14 I16i 即时记忆工具：没有公共 HTTP schema 变化，规范保持 rc.52、151 操作/113 路径/302 模型；与运行时操作目录核对通过。新增 remember_memory 属于模型工具，使用既有 Turn、Memory、Context、SSE 和恢复 API；来源含义与内部运行版本的回滚限制见[兼容性记录](../breaking-changes.md)。111 个不同定向场景分批通过，4551 个文档链接/锚点检查通过；未把本批工具参数新增为不存在的公共 HTTP 接口。
 
 2026-09-13 独立 SDK：rc.51，151 操作/113 路径/302 模型不变。ProviderDefinition 增加可选 sdk_runtime_ref，旧字段省略与激活身份保留；严格客户端使用新 SDK 资源须升级类型，详见[兼容性记录](../breaking-changes.md)。456 行 JSON 与模块化 YAML 等价，仅版本及 ProviderDefinition 变化；两份规范和全部 Schema 校验通过。97 项相关验证包含实际 worker 与 HTTP 对话，完整范围及平台限制见 I07m3a 实施记录。

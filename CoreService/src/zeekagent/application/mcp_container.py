@@ -18,6 +18,7 @@ from zeekagent.domain.mcp import StdioConnectionConfig
 from zeekagent.domain.models import StrictModel
 from zeekagent.domain.sandbox import SandboxSettings
 from zeekagent.domain.serialization import new_id
+from zeekagent.domain.tool_permissions import ToolPermissionSnapshot
 from zeekagent.domain.working_copies import WorkingCopy
 from zeekagent.integrations.container_mcp import ContainerMcpSpec
 from zeekagent.integrations.file_reads import ReadOnlyFiles
@@ -72,6 +73,7 @@ async def live_scope(
         )
     if definition.workspace_access == "workspace_full":
         permissions = tool_permissions(user, project)
+        limits = permissions.limits("live")
         if session.active_run_id is not None:
             from zeekagent.application.runs import RunService
             from zeekagent.runtime.agent_policy import AgentPolicy
@@ -79,6 +81,8 @@ async def live_scope(
             configuration = await RunService(database, settings).configuration(
                 session.active_run_id
             )
+            frozen = ToolPermissionSnapshot.model_validate(configuration.tool_permissions or {})
+            limits += frozen.limits("frozen")
             limit = await AgentPolicy(database, settings, configuration).current_limit()
             read_only = (
                 configuration.policy_mode == "plan"
@@ -94,9 +98,7 @@ async def live_scope(
                 or agent is None
                 or resolve_definition(agent.definition).permission == "workspace_readonly"
             )
-        if read_only or any(
-            item.permission == "workspace_readonly" for item in permissions.limits("live")
-        ):
+        if read_only or any(item.permission == "workspace_readonly" for item in limits):
             raise ServiceError(
                 ErrorCode.PERMISSION_DENIED,
                 "Read-only session permissions exclude a writable MCP mount.",

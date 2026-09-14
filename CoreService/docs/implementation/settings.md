@@ -21,3 +21,5 @@ PATCH 按已提供的字段递归合并，未提供的嵌套字段保留；同�
 服务 GET 返回用户层设置。工作区 effective.permissions 返回项目本层设置，effective.permission_layers 分别返回 user 和 workspace，执行器逐层检查，项目 full/null 不能覆盖用户层硬上限或工具限制。它们不包含 Agent/父调用或某个已冻结 Run 的全部限制，不能作为独立执行许可。
 
 权限变更无需重启，在下一模型/工具派发边界检查实时配置；已接受 Run 的冻结限制继续有效。收紧立即限制后续派发，放宽不能扩张既有冻结 Run。已有审批不能突破收紧后的硬限制。该接口不新增客户端配对或登录。
+
+I26g4d（2026-09-14）补齐[配置与恢复联合验收](configuration-continuation.md)：排队任务在接受时已冻结，不随之后的 Session/Profile/clear 更改重新解析；接受过程中 Session 版本变化返回 409 且可按原幂等键重试。隔离 MCP 可写挂载在连接接受和实际启动前同时检查活动 Run 冻结权限与实时权限，后续放宽不能绕过旧只读上限。该 API 行为收紧已记入[兼容性文档](../api/breaking-changes.md)。

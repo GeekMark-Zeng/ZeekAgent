@@ -2,10 +2,14 @@
 
 import pytest
 
+from tests.api.test_approvals import decide as decide_job
 from tests.api.test_mcp_container_connections import connect, create_resources
 from tests.api.test_mcp_container_connections import container_api as container_api
+from tests.api.test_permission_settings import patch
 from tests.integrations.test_models import binding
 from tests.runtime.test_driver import accept as accept_run
+from zeekagent.application.job_approvals import JobSuspended
+from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.mcp import McpTool, McpToolBinding
 from zeekagent.domain.runs import Run, RunConfiguration
 from zeekagent.domain.serialization import utc_now
@@ -110,4 +114,83 @@ async def test_future_plan_mode_does_not_change_an_active_build_container_scope(
     )
     rejected = await connect(client, server, session, "now-plan")
     assert rejected.status_code == 403, rejected.text
+    assert engine.created == []
+
+
+@pytest.mark.parametrize(
+    "layer,stage", [("user", "connect"), ("agent", "connect"), ("user", "launch")]
+)
+async def test_permission_relaxation_cannot_expand_an_active_runs_container_mount(
+    container_api, layer, stage
+):
+    from zeekagent.configuration.runtime import RunConfigurationResolver
+
+    app, client, settings, engine = container_api
+    app.state.runs.prepare_configuration = RunConfigurationResolver(
+        app.state.connections.business, settings
+    ).prepare
+    server, session = await create_resources(client, writable=True)
+    provider = await client.post(
+        "/api/v1/providers",
+        json={
+            "write_scope": {"scope": "user"},
+            "enabled": True,
+            "definition": binding("openai_chat").provider.model_dump(mode="json"),
+        },
+        headers={"Idempotency-Key": "provider"},
+    )
+    assert provider.status_code == 201, provider.text
+    assert (
+        await patch(
+            client, f"/api/v1/sessions/{session['id']}", {"model_ref": "test/test-model"}, "model"
+        )
+    ).status_code == 200
+    approval = None
+    if stage == "launch":
+        assert (await connect(client, server, session, "before-run")).status_code == 201
+        lease = await app.state.jobs.claim_next({"mcp_connection"})
+        with pytest.raises(JobSuspended):
+            await app.state.mcp_connections.execute(lease)
+        job = await app.state.jobs.get(lease.job.id)
+        approval = await app.state.approvals.get(job.approval_ids[0])
+    if layer == "user":
+        path = "/api/v1/service/settings"
+        before = {"permissions": {"max_level": "workspace_readonly"}}
+        after = {"permissions": {"max_level": "full"}}
+    else:
+        definition = {
+            "name": "build",
+            "type": "main",
+            "extends": "builtin",
+            "permission": "workspace_readonly",
+        }
+        created = await client.post(
+            "/api/v1/agents",
+            json={"definition": definition, "write_scope": {"scope": "user"}},
+            headers={"Idempotency-Key": "readonly-agent"},
+        )
+        assert created.status_code == 201, created.text
+        path = f"/api/v1/agents/{created.json()['id']}"
+        before = {"definition": definition}
+        after = {"definition": {**definition, "permission": "full"}}
+    limited = await patch(client, path, before, "restrict")
+    assert limited.status_code == 200, limited.text
+    await accept_run(app.state.runs, session["id"], "frozen-readonly")
+    run = await app.state.runs.claim("held-owner")
+    assert run is not None
+    expanded = await patch(client, path, after, "expand")
+    assert expanded.status_code == 200, expanded.text
+    if approval is None:
+        rejected = await connect(client, server, session, "frozen-boundary")
+        assert rejected.status_code == 403, rejected.text
+    else:
+        assert (await decide_job(client, approval)).status_code == 200
+        lease = await app.state.jobs.claim_next({"mcp_connection"})
+        with pytest.raises(ServiceError) as rejected_launch:
+            await app.state.mcp_connections.execute(lease)
+        assert rejected_launch.value.code == ErrorCode.PERMISSION_DENIED
+    assert engine.created == []
+    await app.state.runs.finish(run.id, run.generation, "failed", "The held test run ended.")
+    accepted = await connect(client, server, session, "after-run")
+    assert accepted.status_code == 201, accepted.text
     assert engine.created == []

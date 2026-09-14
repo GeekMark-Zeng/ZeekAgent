@@ -50,6 +50,10 @@ async def list_connections(
 @router.post(
     "/mcp-servers/{server_id}/connections",
     operation_id="createMcpConnection",
+    description="Create a managed session connection. Writable isolated mounts must satisfy "
+    "both current permissions and every frozen permission ceiling of an active run, at "
+    "admission and again before container startup. Later permission expansion cannot widen "
+    "the active run; an excluded writable mount returns permission_denied.",
     status_code=201,
     response_model=McpConnection,
     openapi_extra=IDEMPOTENT,

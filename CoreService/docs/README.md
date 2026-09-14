@@ -90,6 +90,7 @@ CoreService/docs/
 | [相关记忆与实际上下文](implementation/context-memory.md) | 每次模型调用前的 Store 检索、预算/降级、真实来源与用量读回 |
 | [记忆存储与恢复](implementation/memories.md) | 官方 Store、可重放写入、删除抑制和中英文关键词索引 |
 | [对话即时记忆](implementation/memory-tools.md) | remember_memory 工具、用户引用来源、权限、作用域与恢复幂等 |
+| [配置与恢复边界](implementation/configuration-continuation.md) | 活动/排队配置冻结、权限变化、重启恢复和 MCP 可写挂载修正 |
 | [权限判定核心](implementation/permissions.md) | D46/D47、强制限制交集、Plan 写目录和真实路径判定的已交付边界 |
 | [审批记录与授权](implementation/approvals.md) | 六个审批/Grant API、首个有效决定、撤销、快照与尚未接入的执行边界 |
 | [后台 Job 审批与续队列](implementation/job-approvals.md) | 非 Agent 作业持久等待、原子续队列和审批/线程收尾竞态 |

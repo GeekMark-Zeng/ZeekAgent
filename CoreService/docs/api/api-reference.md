@@ -3355,6 +3355,8 @@ ChatDeepSeek 新增 sdk_runtime_ref 前置条件，引用显式安装的不可�
 
 隔离 stdio 使用已安装的固定 Linux 镜像和会话副本；无工作区时使用会话专属空目录。cwd 使用 /workspace 或其内部路径。workspace_access 默认只读，显式 workspace_full 仍受会话/Agent 权限上限约束。服务生成 execution_context.environment_id，客户端创建请求不得自行指定。镜像、目录身份及挂载范围冻结在启动审批中，变更后需重新连接。具体可用网络与平台验证边界见[容器执行](../implementation/containers.md)。
 
+I26g4d 修正：会话有活动 Run 时，workspace_full 挂载还须满足该 Run 的全部冻结权限上限；随后放宽用户/项目或 Agent 权限不能扩大旧运行。检查发生在连接接受和实际启动前，被只读上限排除的请求返回 403 permission_denied，已批准的启动也不能绕过。原先错误放行的部分请求由 201 改为 403，迁移方式见[兼容性记录](breaking-changes.md)。
+
 `network_targets` 声明精确 host/port 及可选 allow_private，并纳入同一次启动审批。空列表不提供出口代理；配置变化需重新连接。服务经受控代理连接获准目标，逐次复核 DNS 地址和当前授权，不挂载 Docker socket。普通宿主 stdio 不接受非空 network_targets，以免把声明误当作宿主网络隔离。
 
 **参数**

@@ -59,3 +59,22 @@
 | 新工具的恢复 | 无此入口 | Store 故障进入既有 recovery_required，修复后恢复同一 Run | 沿用现有 snapshot/resume 契约；不是新增 HTTP 状态枚举，不需人工构造外部 Operation 回执 |
 
 `remember_memory` 的来源引用、只读限制及用户/当前项目范围仅约束这一新增工具，不影响既有 `POST/PATCH/DELETE /memories`。其 model-facing 参数不是公共 HTTP schema；详见[工具契约](../implementation/memory-tools.md)。本批不构成 HTTP 结构破坏性变更，内部运行版本的降级限制已单独列明。
+
+## 2026-09-14：MCP 可写挂载冻结权限（I26g4d，rc.52）
+
+**这是有兼容性影响的权限行为收紧，不应仅因 Schema 未变就视为完全兼容。** 首次生效于 `fix(core): enforce frozen permissions for MCP container startup` 提交，API 规范仍为 rc.52。
+
+| 项目 | 说明 |
+|---|---|
+| 受影响入口 | POST /api/v1/mcp-servers/{server_id}/connections，以及其隔离 stdio 后台启动 Job |
+| 触发条件 | 会话存在活动 Run，其冻结用户/项目/Agent/父级等某层为 workspace_readonly；之后当前配置被放宽，申请 workspace_access=workspace_full |
+| 旧行为 | 只检查实时权限和当前 Agent，可能返回 201 并允许可写容器启动 |
+| 新行为 | 连接接受返回 403 permission_denied；已接受/批准的 Job 在实际启动前遇到此条件也拒绝，不创建容器 |
+| 受影响客户端 | 依赖“放宽设置后即可给旧只读任务建立可写挂载”的客户端或脚本；不得自动重复批准或无限重试 403 |
+| 迁移 | 完成或取消旧只读 Run，在当前权限下新建任务/连接；若业务仅需读取，则选择 workspace_readonly 挂载。新请求仍须满足其他层权限及启动审批 |
+| 兼容期 | 不保留旧错误放行行为，不提供放宽冻结上限的开关；只读挂载和无冲突的正常可写连接维持原契约 |
+| 回滚限制 | 没有数据库迁移或内部 Run 版本变化，但降级旧代码会重新引入权限缺口，不建议作为处理 403 的方式 |
+
+已有 403 ErrorResponse、Job/Operation 和审批结构均未改变，无新增必填字段或路径。模块化 YAML、单文件 JSON 和运行时 OpenAPI 同步更新连接说明。13 个新增联合场景与相关回归见[配置恢复验收](../implementation/configuration-continuation.md)及[实施记录](../implementation/progress.md)。
+
+同键重试已接受请求仍返回原幂等响应；这里的 201→403 指需重新进行接受检查的新逻辑请求。缓存 201 不绕过现有 Job 真正启动前的权限复核。

@@ -426,7 +426,9 @@
     description: Creates a managed connection resource before asynchronous discovery. stdio startup and network
       access must pass configured purpose and execution policy. Newly discovered tools remain unusable until catalog
       confirmation and per-tool enablement. Idempotency-Key is required. Same key and different semantic input returns
-      409.
+      409. Writable isolated mounts must satisfy current permissions and every frozen permission ceiling of an active
+      run, at admission and again before container startup. Later permission expansion cannot widen the active run;
+      an excluded writable mount returns permission_denied (403).
     responses:
       '201':
         description: Resource created.
