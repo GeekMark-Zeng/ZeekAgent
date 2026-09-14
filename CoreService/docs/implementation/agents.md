@@ -40,6 +40,8 @@ tools:
 
 effective_tools 只列当前工具注册表中存在的项，尚未接入的声明返回 unavailable_agent_tools 诊断。I26g4e 已补齐原先遗漏的 git_commit/git_push/git_pull/run_workflow，与既有执行接入一致；未知工具继续报告，不自动获得执行入口。实际模型工具列表还取冻结定义、实时定义、模型能力、父级限制及执行环境的交集；工具派发再检查权限，不能靠模型输出绕过。作用域指令见[Skill 与指令加载](skills.md)。
 
+I16i 新增 `remember_memory`，固定工具共 25 个；Build 默认声明，可写自定义主 Agent 可显式选择。仅新工具版本 33 的普通主对话开放，Plan、子 Agent 和工作流不开放；权限收紧在写入前复核。参数、来源和 Store 恢复见[即时记忆写入](memory-tools.md)。
+
 ## 主 Agent 运行绑定
 
 会话和轮次 mode 接受主 Agent 裸名、资源 ID 或完整来源名，例如 `build`、`user:explainer`。子 Agent、禁用定义或其他项目定义不能成为该会话主模式。Run 接受时冻结解析后的定义、来源版本、系统提示和模型；D39 模型选择完整使用“轮次、会话、主 Agent、工作区、服务默认”顺序。后续配置修改只影响新 Run，但禁用、移除工具及降低权限立即约束尚未派发的调用。

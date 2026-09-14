@@ -36,7 +36,7 @@ async def credentials(tmp_path: Path) -> AsyncIterator[CredentialService]:
 def binding(protocol, credential_ref=None):
     profile = ModelProfile(
         name="test-model",
-        max_input_tokens=2048,
+        max_input_tokens=16384,
         max_output_tokens=128,
         vision=True,
         tool_calling=True,

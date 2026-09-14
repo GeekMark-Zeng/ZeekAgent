@@ -42,6 +42,7 @@ REGISTERED_TOOLS = frozenset(
         "delegate_task",
         "use_skill",
         "run_workflow",
+        "remember_memory",
     ]
 )
 SCOPE_ORDER = {"builtin": 0, "user_zeek": 1, "workspace_zeek": 2}

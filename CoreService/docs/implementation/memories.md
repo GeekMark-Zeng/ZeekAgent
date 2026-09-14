@@ -2,6 +2,8 @@
 
 [返回索引](../README.md) · [任务清单](task-list.md)
 
+当前补充（2026-09-14）：I16a–I16i 已完成。显式对话工具见[即时记忆写入](memory-tools.md)，相关注入见[记忆上下文](context-memory.md)，语义能力见[语义检索](semantic-memory.md)，自动提取见[提取流程](memory-extraction.md)。下文保留早期批次记录；其中“后续接入”应结合这些更新阅读。
+
 本批交付手动创建、读取、版本化修改、删除和关键词搜索。自动提取开关不影响手工记忆。scope 显式指定时优先；省略时根据 workspace_id 或 session_id 的实际工作区推导，无工作区则写用户级；不接受会话与工作区不一致。首次启动生成稳定本地 user_id，保存到同一数据库，随备份恢复。
 
 事实只通过官方 [BaseStore](https://reference.langchain.com/python/langgraph.store.base/BaseStore) 公共异步方法读写。用户和项目分别使用 `("users", user_id, "memories")`、`("projects", workspace_id, "memories")`。内容、创建时间、版本、来源、置信度和 retain_forever 放在 item.value；API 映射为 never_forget。原生 Store 的 Item.created_at 会在替换写入时改变，因此不能直接作为 API 的创建时间。

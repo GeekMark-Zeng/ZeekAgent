@@ -1,5 +1,7 @@
 # OpenAPI 文档验证记录
 
+2026-09-14 I16i 即时记忆工具：没有公共 HTTP schema 变化，规范保持 rc.52、151 操作/113 路径/302 模型；与运行时操作目录核对通过。新增 remember_memory 属于模型工具，使用既有 Turn、Memory、Context、SSE 和恢复 API；来源含义与内部运行版本的回滚限制见[兼容性记录](../breaking-changes.md)。111 个不同定向场景分批通过，4551 个文档链接/锚点检查通过；未把本批工具参数新增为不存在的公共 HTTP 接口。
+
 2026-09-13 独立 SDK：rc.51，151 操作/113 路径/302 模型不变。ProviderDefinition 增加可选 sdk_runtime_ref，旧字段省略与激活身份保留；严格客户端使用新 SDK 资源须升级类型，详见[兼容性记录](../breaking-changes.md)。456 行 JSON 与模块化 YAML 等价，仅版本及 ProviderDefinition 变化；两份规范和全部 Schema 校验通过。97 项相关验证包含实际 worker 与 HTTP 对话，完整范围及平台限制见 I07m3a 实施记录。
 
 2026-09-13 内置 Provider 目录：rc.50，151 操作/113 路径/302 模型。新增两个只读目录 API 和 ProviderDefinition.integration_id，明确 83 项目录与 11 项协议选择的当前边界。456 行 JSON 与模块化 YAML 等价，仅版本、新路径/响应及选择字段变化；两份规范和全部 Schema 校验通过。接口盘点包含于 84 项相关验证，真实账户和 72 项 SDK 运行仍未验收，见 I07m2a 实施记录。

@@ -3962,6 +3962,8 @@ YAML/图格式互转返回 200；从会话推断工作流可能返回 202 和持
 
 ## 记忆
 
+2026-09-14：主 Agent 已可通过 `remember_memory` 工具即时保存本轮用户明确要求记住的事实。客户端仍发送普通 Turn，并通过本节 API 读写 Memory；没有新增工具执行 HTTP 入口。来源、权限、工具返回值与恢复边界见[即时记忆写入](../implementation/memory-tools.md)。
+
 | 方法 | 路径 | 操作标识 |
 |---|---|---|
 | `GET` | `/memories` | [listMemories](#listmemories) |

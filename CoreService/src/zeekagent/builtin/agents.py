@@ -41,6 +41,7 @@ def definitions() -> dict[str, AgentDefinition]:
                 "delegate_task",
                 "use_skill",
                 "run_workflow",
+                "remember_memory",
                 "mcp:*",
             ],
             sub_agents=SUB_AGENTS,

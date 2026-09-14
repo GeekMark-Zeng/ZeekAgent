@@ -54,6 +54,7 @@ from zeekagent.runtime.intent import IntentStage
 from zeekagent.runtime.main_graph import build_main_graph
 from zeekagent.runtime.mcp_content import McpResultLoader
 from zeekagent.runtime.memory_context import MemoryContextMiddleware
+from zeekagent.runtime.memory_tools import MemoryTools
 from zeekagent.runtime.model_fallback import open_run_models
 from zeekagent.runtime.model_observer import ModelObserver
 from zeekagent.runtime.model_scope import ModelCallScope
@@ -293,6 +294,8 @@ class RunDriver:
                             self.mcp_connections,
                         )
                         await file_tools.prepare()
+                        if self.memories is not None:
+                            MemoryTools(self.memories, file_tools).register()
                         file_tools.initial_snapshot = await file_tools.capture_boundary(fresh=True)
                         delegation = Delegation(self, file_tools, control.scope)
                         delegations.append(delegation)

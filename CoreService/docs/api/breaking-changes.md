@@ -46,3 +46,16 @@
 修正 Agent.effective_tools 漏列 git_commit/git_push/git_pull/run_workflow 的问题，内置/自定义/继承的 Agent 读回不再为这些已实现项产生 unavailable_agent_tools。未知声明仍产生诊断，显式空列表仍覆盖继承值。
 
 没有字段、类型、枚举、路径或鉴权要求变化，不构成破坏性结构变更，不需要数据库迁移，OpenAPI 保持 rc.52。已持久化的目录快照在刷新时可能按原规则推进资源版本；客户端修改前重新 GET 并使用最新 ETag。effective_tools 是目录投影，不能代替具体 Run 的可用工具和派发权限判定；既有运行不会因本次修正获得新工具权限。
+
+## 2026-09-14：即时记忆工具（I16i，rc.52）
+
+本批没有删除/改名 HTTP 接口，没有增加公共请求必填字段、缩减枚举或改变既有 Memory 管理接口的权限要求。设计 OpenAPI 保持 rc.52，151 操作 / 113 路径 / 302 Schema，不需要数据库迁移。
+
+| 变更 | 旧行为 | 新行为 | 客户端与回滚影响 |
+|---|---|---|---|
+| Build 定义及 effective_tools | 24 个固定工具，无即时记忆工具 | 增加 remember_memory，共 25 个 | 工具名称字段本来就是字符串列表；客户端不要硬编码名称全集或个数。目录版本可能推进，修改前重新读取 ETag |
+| Memory 来源 | 手工 API、自动提取来源 | 工具写入包含会话、Run、用户消息 ID 与来源摘要 | source_ids 仍是通用 ID 数组，不能假定每项都是会话；原有来源规则未变 |
+| 内部冻结执行版本 | 新运行冻结版本 32 | 新运行冻结版本 33；旧版本不新增工具 | 新工具描述增加模型输入开销，超窗沿用既有暂停/压缩规则。旧二进制无法解析版本 33，降级前需结束活动新版本任务，并使用兼容备份；不能直接恢复新版本 checkpoint |
+| 新工具的恢复 | 无此入口 | Store 故障进入既有 recovery_required，修复后恢复同一 Run | 沿用现有 snapshot/resume 契约；不是新增 HTTP 状态枚举，不需人工构造外部 Operation 回执 |
+
+`remember_memory` 的来源引用、只读限制及用户/当前项目范围仅约束这一新增工具，不影响既有 `POST/PATCH/DELETE /memories`。其 model-facing 参数不是公共 HTTP schema；详见[工具契约](../implementation/memory-tools.md)。本批不构成 HTTP 结构破坏性变更，内部运行版本的降级限制已单独列明。

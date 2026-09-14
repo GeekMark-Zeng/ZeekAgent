@@ -2371,6 +2371,8 @@ refresh_token 和 expires_at 可以省略，显式 null 拒绝。expires_at 必�
 
 ### `Memory`
 
+`source_ids` 是来源标识集合，不限于会话 ID。即时记忆工具记录当前会话、Run 和命中的用户消息 ID，`source_digest` 绑定逻辑工具调用、消息版本及原文引用。既有手工创建和自动提取仍沿用各自来源规则；字段类型与必填性不变。
+
 | 字段 | 类型 | 必填 | 默认值 | 说明 |
 |---|---|---|---|---|
 | `id` | string | 是 | - | Opaque resource identifier. minLength=1 |

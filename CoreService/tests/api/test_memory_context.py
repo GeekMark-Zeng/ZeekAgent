@@ -50,7 +50,7 @@ async def test_memory_reaches_native_request_and_is_not_inserted_as_conversation
     assert context["memory_sources"][0]["version"] == 1
     assert context["estimated_input_tokens"] > 0
     assert context["usage"]["source"] == "provider" and context["usage"]["total_tokens"] == 5
-    assert context["max_input_tokens"] == 2048
+    assert context["max_input_tokens"] == 16384
     invocation = await client.get(f"/api/v1/invocations/{context['invocation_id']}/context")
     assert invocation.json() == context
     assert any(

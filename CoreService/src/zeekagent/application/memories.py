@@ -1,6 +1,7 @@
 """Read authoritative Store facts and coordinate explicitly requested memory mutations."""
 
 import asyncio
+from collections.abc import Awaitable, Callable
 
 from langgraph.store.base import BaseStore
 from pydantic import JsonValue
@@ -193,10 +194,45 @@ class MemoryService:
             return await self._visible(identifier)
 
     async def create(self, request: MemoryCreate, key: str) -> MutationResult:
+        return await self._create_explicit(request, key)
+
+    async def remember(
+        self,
+        request: MemoryCreate,
+        key: str,
+        *,
+        source_ids: list[str],
+        source_digest: str,
+        authorize: Callable[[], Awaitable[None]],
+    ) -> MutationResult:
+        """Journal a tool write under its stable identity, separate from HTTP request keys."""
+        return await self._create_explicit(
+            request,
+            key,
+            path="/internal/tool-memories",
+            source_ids=source_ids,
+            source_digest=source_digest,
+            authorize=authorize,
+        )
+
+    async def _create_explicit(
+        self,
+        request: MemoryCreate,
+        key: str,
+        *,
+        path: str = "/api/v1/memories",
+        source_ids: list[str] | None = None,
+        source_digest: str | None = None,
+        authorize: Callable[[], Awaitable[None]] | None = None,
+    ) -> MutationResult:
         semantics = request.model_dump(mode="json")
+        if source_ids is not None:
+            semantics.update(source_ids=source_ids, source_digest=source_digest)
         async with self.lock:
             await self._recover()
-            replay = await self.database.replay("POST", "/api/v1/memories", key, semantics)
+            if authorize is not None:
+                await authorize()
+            replay = await self.database.replay("POST", path, key, semantics)
             if replay is not None:
                 return replay
             async with self.database.transaction() as transaction:
@@ -214,8 +250,11 @@ class MemoryService:
                     content=request.content,
                     category=request.category,
                     confidence=1,
-                    source_ids=[request.session_id] if request.session_id else [],
-                    source_digest=content_digest({"manual_write": new_id("source")}),
+                    source_ids=source_ids
+                    if source_ids is not None
+                    else ([request.session_id] if request.session_id else []),
+                    source_digest=source_digest
+                    or content_digest({"manual_write": new_id("source")}),
                     never_forget=request.never_forget,
                     status="active",
                 )
@@ -233,7 +272,7 @@ class MemoryService:
                     semantics,
                     result,
                     method="POST",
-                    path="/api/v1/memories",
+                    path=path,
                     key=key,
                 )
             return await self._apply(mutation)
