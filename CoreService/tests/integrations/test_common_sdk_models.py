@@ -65,6 +65,8 @@ def selected_sdk(identifier, reference, credential_ref=None):
         value["model_profiles"][0]["name"] = "gemini-3.1-pro-preview"
     if identifier == "chatfireworks":
         value["base_url"] = "https://model.example.test/inference"
+    if identifier == "chatclovax":
+        value["base_url"] = "https://model.example.test/v1/openai"
     if identifier == "chatupstage":
         value["base_url"] = "https://model.example.test/v1/solar"
     if identifier == "chatperplexity":
@@ -153,6 +155,11 @@ def native_response(identifier, text="Hello", tool=False):
         if tool
         else chat_stream().replace('"Hello"', json.dumps(text))
     )
+    if identifier == "chatmistralai":
+        stream = stream.replace(
+            '"choices": []',
+            '"choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]',
+        )
     return httpx2.Response(200, headers={"content-type": "text/event-stream"}, text=stream)
 
 
@@ -191,16 +198,31 @@ async def test_native_worker_sends_images_effort_limits_and_owner_credentials(
     body = json.loads(sent[0].content)
     assert "AA==" in json.dumps(body)
     assert "scoped-test-key" not in json.dumps(body)
-    if identifier in {"chatcerebras", "chatnebius", "chatsambanova", "chatupstage"}:
+    if identifier in {
+        "chatcerebras",
+        "chatnebius",
+        "chatsambanova",
+        "chatupstage",
+        "chatmistralai",
+        "chatbaseten",
+        "chatclovax",
+    }:
         content = next(item["content"] for item in body["messages"] if item["role"] == "user")
         assert content == [
             {"type": "text", "text": "Describe this image."},
             {"type": "image_url", "image_url": {"url": "data:image/png;base64,AA=="}},
         ]
         assert body.get("max_completion_tokens", body.get("max_tokens")) == 128
-        assert body["stream_options"]["include_usage"] is True
+        if identifier != "chatmistralai":
+            assert body["stream_options"]["include_usage"] is True
+        assert body["stream"] is True
+        assert not {"use_responses_api", "http_async_client", "profile"}.intersection(body)
         assert sent[0].url.path == (
-            "/v1/solar/chat/completions" if identifier == "chatupstage" else "/v1/chat/completions"
+            "/v1/solar/chat/completions"
+            if identifier == "chatupstage"
+            else "/v1/openai/chat/completions"
+            if identifier == "chatclovax"
+            else "/v1/chat/completions"
         )
     if identifier == "chatgooglegenerativeai":
         assert sent[0].headers["x-goog-api-key"] == "scoped-test-key"
@@ -264,12 +286,14 @@ async def test_native_sdk_tool_result_returns_to_the_same_agent_loop(common_sdk,
         assert call["name"] == "double" and json.loads(call["arguments"]) == {"value": 6}
         assert output["call_id"] == call["call_id"] == "call_native"
         assert output["output"] == "12"
-    elif identifier == "chatsambanova":
+    elif identifier in {"chatsambanova", "chatmistralai"}:
         assistant = next(item for item in sent[1]["messages"] if item.get("tool_calls"))
         output = next(item for item in sent[1]["messages"] if item["role"] == "tool")
         assert assistant["tool_calls"][0]["function"]["name"] == "double"
         assert output["tool_call_id"] == assistant["tool_calls"][0]["id"]
-        assert output["content"] == "12"
+        assert "12" in str(output["content"])
+        if identifier == "chatmistralai":
+            assert len(output["tool_call_id"]) == 9 and output["tool_call_id"].isalnum()
 
 
 async def test_native_sdk_uses_its_schema_binding_for_structured_agent_output(
@@ -461,7 +485,7 @@ async def test_native_rate_limit_is_retryable_without_hidden_worker_retries(
     assert len(sent) == 1
 
 
-@pytest.mark.parametrize("common_sdk", ["chatgroq"], indirect=True)
+@pytest.mark.parametrize("common_sdk", ["chatgroq", "chatmistralai"], indirect=True)
 @pytest.mark.parametrize(
     "status,kind",
     [
@@ -523,6 +547,13 @@ async def test_native_public_reasoning_is_preserved_in_model_messages(common_sdk
             text = text.replace(
                 '"content": "Hello"', '"content": "Hello", "reasoning": "Public reasoning"'
             )
+        elif identifier == "chatmistralai":
+            text = text.replace(
+                '"content": "Hello"',
+                '"content": [{"type": "thinking", "thinking": '
+                '[{"type": "text", "text": "Public reasoning"}]}, '
+                '{"type": "text", "text": "Hello"}]',
+            )
         elif identifier == "chatperplexity":
             text = text.replace(
                 '"output": [', '"reasoning_steps": [{"text": "Public reasoning"}], "output": ['
@@ -550,6 +581,9 @@ async def test_native_public_reasoning_is_preserved_in_model_messages(common_sdk
         "chatnebius",
         "chatsambanova",
         "chatupstage",
+        "chatmistralai",
+        "chatbaseten",
+        "chatclovax",
     }:
         assert any(
             block.get("type") == "reasoning" and "Public reasoning" in block.get("reasoning", "")

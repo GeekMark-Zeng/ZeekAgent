@@ -3,6 +3,7 @@
 import importlib
 import sys
 from contextlib import asynccontextmanager
+from math import ceil
 from pathlib import Path
 from typing import Any
 
@@ -41,12 +42,35 @@ async def native_model(
     timeout = parameters.pop("timeout")
     common = {"cache": False, "output_version": "v1"}
     model_class = native_class(integration_id)
-    if integration_id in {"chattogether", "chatcerebras", "chatnebius", "chatupstage"}:
+    if integration_id in {
+        "chattogether",
+        "chatcerebras",
+        "chatnebius",
+        "chatupstage",
+        "chatclovax",
+    }:
         model_class = content_adapters.openai_delta_reasoning(model_class)
     elif integration_id == "chatfireworks":
         model_class = content_adapters.fireworks_with_reasoning(model_class)
     async with http.AsyncClient(transport=broker, trust_env=False) as async_http:
         with http.Client(transport=reject, trust_env=False) as sync_http:
+            if integration_id == "chatmistralai":
+                # This native integration consumes HTTPX clients directly, including SSE.
+                async_http.base_url = parameters["base_url"]
+                sync_http.base_url = parameters["base_url"]
+                async_http.timeout = http.Timeout(timeout)
+                sync_http.timeout = http.Timeout(timeout)
+                model = model_class(
+                    **parameters,
+                    **common,
+                    api_key="zeek-managed-credential",
+                    client=sync_http,
+                    async_client=async_http,
+                    max_retries=0,
+                    timeout=ceil(timeout),
+                )
+                yield model
+                return
             if integration_id == "chatgooglegenerativeai":
                 # Google's public client_args apply to both clients and force HTTPX over aiohttp.
                 class DualTransport(http.BaseTransport, http.AsyncBaseTransport):  # type: ignore[misc,name-defined]
@@ -162,7 +186,7 @@ async def native_model(
                 )
                 if integration_id == "chatsambanova":
                     extra["stream_options"] = {"include_usage": True}
-                elif integration_id in {"chatcerebras", "chatupstage"}:
+                elif integration_id in {"chatcerebras", "chatupstage", "chatbaseten", "chatclovax"}:
                     extra["stream_usage"] = True
                 model = model_class(
                     **parameters,

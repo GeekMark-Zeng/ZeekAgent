@@ -41,5 +41,12 @@ SDK_ADAPTERS = MappingProxyType(
             "openai_chat",
         ),
         "chatupstage": ("langchain-upstage", "langchain_upstage.ChatUpstage", "openai_chat"),
+        "chatmistralai": (
+            "langchain-mistralai",
+            "langchain_mistralai.ChatMistralAI",
+            "openai_chat",
+        ),
+        "chatbaseten": ("langchain-baseten", "langchain_baseten.ChatBaseten", "openai_chat"),
+        "chatclovax": ("langchain-naver", "langchain_naver.ChatClovaX", "openai_chat"),
     }
 )

@@ -18,6 +18,16 @@ from tests.integrations.test_sdk_models import isolate_sdk_storage
 from zeekagent.api.app import create_app
 from zeekagent.config import AppSettings
 
+PUBLIC_REASONING_SDKS = {
+    "chatcerebras",
+    "chatnebius",
+    "chatsambanova",
+    "chatupstage",
+    "chatmistralai",
+    "chatbaseten",
+    "chatclovax",
+}
+
 
 @pytest.mark.parametrize("identifier", COMMON)
 async def test_common_configuration_roundtrips_and_rejects_protocol_substitution(
@@ -137,6 +147,9 @@ async def test_new_native_protocol_runs_and_discovers_through_http_jobs(
         ("chatnebius", "openai_chat"),
         ("chatsambanova", "openai_chat"),
         ("chatupstage", "openai_chat"),
+        ("chatmistralai", "openai_chat"),
+        ("chatbaseten", "openai_chat"),
+        ("chatclovax", "openai_chat"),
     ],
     indirect=["common_sdk"],
 )
@@ -150,7 +163,11 @@ async def test_partner_sdk_completes_http_run_and_captures_native_context(
         sent.append(request)
         if request.method == "GET":
             assert request.url.path == (
-                "/v1/solar/models" if identifier == "chatupstage" else "/v1/models"
+                "/v1/solar/models"
+                if identifier == "chatupstage"
+                else "/v1/openai/models"
+                if identifier == "chatclovax"
+                else "/v1/models"
             )
             return httpx2.Response(200, json={"data": [{"id": "discovered", "object": "model"}]})
         if identifier == "chatperplexity" and protocol == "openai_chat":
@@ -158,7 +175,18 @@ async def test_partner_sdk_completes_http_run_and_captures_native_context(
                 200, headers={"content-type": "text/event-stream"}, text=chat_stream()
             )
         response = native_response(identifier)
-        if identifier in {"chatcerebras", "chatnebius", "chatsambanova", "chatupstage"}:
+        if identifier == "chatmistralai":
+            return httpx2.Response(
+                200,
+                headers=response.headers,
+                text=response.text.replace(
+                    '"content": "Hello"',
+                    '"content": [{"type": "thinking", "thinking": '
+                    '[{"type": "text", "text": "Public API reasoning"}]}, '
+                    '{"type": "text", "text": "Hello"}]',
+                ),
+            )
+        if identifier in PUBLIC_REASONING_SDKS:
             field = (
                 "reasoning"
                 if identifier in {"chatcerebras", "chatsambanova"}
@@ -229,7 +257,7 @@ async def test_partner_sdk_completes_http_run_and_captures_native_context(
             assert context["model_ref"] == session["model_ref"]
             if (
                 identifier == "chatperplexity" and protocol == "openai_responses"
-            ) or identifier in {"chatcerebras", "chatnebius", "chatsambanova", "chatupstage"}:
+            ) or identifier in PUBLIC_REASONING_SDKS:
                 history = (await client.get(f"/api/v1/sessions/{session['id']}/messages")).json()[
                     "items"
                 ]
@@ -248,11 +276,13 @@ async def test_partner_sdk_completes_http_run_and_captures_native_context(
                     if identifier == "chatperplexity"
                     else "/v1/solar/chat/completions"
                     if identifier == "chatupstage"
+                    else "/v1/openai/chat/completions"
+                    if identifier == "chatclovax"
                     else "/v1/chat/completions"
                 )
             )
             assert sent[0].url.path == expected
-            if identifier in {"chatcerebras", "chatnebius", "chatsambanova", "chatupstage"}:
+            if identifier in PUBLIC_REASONING_SDKS:
                 discovery = await client.post(
                     f"/api/v1/providers/{created.json()['id']}/models/discover",
                     json={},

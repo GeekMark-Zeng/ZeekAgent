@@ -101,3 +101,14 @@ OpenAPI 仍为 rc.52，151 操作 / 113 路径 / 302 Schema。安装步骤、函
 修复既有 Perplexity 工具完成后的第二次调用：标准 tool_call 块直接交给原生工具转换，避免图片转换器抛出 ValueError。此前失败的有效工具续轮现在可继续；调用 ID、工具返回内容、公开 API 和权限语义不变。SambaNova 同类消息也按原生转换处理。
 
 结论：没有针对既有有效请求的破坏性 HTTP 变更，无数据库迁移。启用新类型后不能直接降级至仍将其标记为 pending 的版本；应先结束相关活动任务并恢复旧版本可读的模型配置、默认引用和工作流。不可变 SDK 环境不应原地覆盖。116 个不同定向场景分批验证及运行限制见[本批接入](../implementation/additional-sdk-adapters.md)。
+
+
+## 2026-09-14 · rc.52 / I07m3f：MistralAI、Baseten 与 ClovaX
+
+三个已有目录 ID 从 pending 变为 available，目录修订 2026-09-14.3；协议均为 openai_chat，要求显式安装与配置 sdk_runtime_ref。目录内容及 ETag 更新，客户端应重新读取；不把 available 数量写成固定契约。原有自定义协议配置不会自动迁移。
+
+新增 Mistral 路线读取原生 HTTPStatusError.response.status_code，按统一错误类别处理鉴权、限流和服务端失败；worker 不公开异常字符串/错误正文。已有 SDK 的错误类别、状态码优先级与禁用隐式重试已回归。ClovaX 公开思考补成已有 reasoning 消息块，字段与 SSE 类型不变。
+
+结论：无新增公共字段/协议枚举、无删除或改名接口、无新增必填参数或数据库迁移；OpenAPI 保持 rc.52 的 151 操作 / 113 路径 / 302 Schema。本批没有针对既有有效 HTTP 请求的破坏性变更。新类型不能降级到仍标记其为 pending 的版本后继续恢复执行，应先结束相关任务并恢复旧版可读的模型/默认引用/工作流配置；不可变 SDK 环境不原地覆盖。
+
+Baseten 仅支持明确的 Model APIs/兼容部署基址，ClovaX 仅接入 /v1/openai 路线；NVIDIA 仍为 pending，不视为已安装或可执行。124 个不同定向场景及验证范围见[本批说明](../implementation/mistral-baseten-clova.md)。

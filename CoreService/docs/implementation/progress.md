@@ -4,6 +4,19 @@
 
 本文件按重要改动记录实现范围、验证、限制和提交标题。提交短哈希在后续记录中补充；本条记录与对应改动同次提交，可用标题在仓库 Git 历史中定位。
 
+## 2026-09-14 · I07m3f MistralAI、Baseten 与 ClovaX
+
+- 新增三个原生 SDK，目录现为 **30 available / 53 pending**、19 个 worker、33 种条目/协议组合，修订 2026-09-14.3。通过 docs-langchain/reference-langchain、官方文档及实际 wheel 核对 MistralAI 1.1.6、Baseten 0.2.4、ClovaX/langchain-naver 0.1.1。
+- 三份 Windows x64 / Python 3.12 完整锁分别含 43/40/40 个 wheel，已实际安装并通过导入校验；核心依赖不变，较大依赖在安装阶段下载。Mistral 原生客户端直接消费受控 HTTPX，Baseten/ClovaX 注入各自原生 OpenAI 客户端，继续逐请求校验目标/凭据并禁用内部重试。
+- 首次 27 个原生 SDK 场景中，19 通过、8 失败：Mistral 的 7 类 HTTP 错误状态位于 response.status_code，旧桥接未提取；ClovaX 思考仅在 thinking_content 附加字段。复现后补状态读取与已有公开 reasoning 转换钩子，8 个失败场景随后全部通过。Mistral 使用真实原生 thinking 内容块和携带非空 choices 的用量事件；九字符工具 ID 转换沿用 SDK 并核对函数/结果匹配。
+- **124 个不同定向场景分批通过**：27 个新增 SDK/错误场景，76 个 API/目录/环境/专用内容场景，21 个已有 SDK 限流/错误分类回归。覆盖图片、强度/默认值、输出额度、流关闭、取消/撤销、函数循环、Schema、Run/Context/公开 reasoning 历史及模型发现 Job；失败后只复跑受影响集合。
+- 原生 ClovaX 导入时修改其环境中的 langchain_openai 模块；独立 worker 保持该影响不进入核心进程。Baseten 不开放 performance client 或自动 /predict 改址；三种模型发现继续复用受控 /models。测试使用实际 SDK 与模拟 HTTP，不作为真实付费账号/官方完整模型目录/其他 OS/Docker 验收。
+- 同时核对 NVIDIA 1.4.3：构造时部分路径同步发现模型并改写模型/推理地址，异步使用 aiohttp，部分错误丢失类型。需要独立原生传输与构造权限边界，未注册 worker、未发布其安装锁，继续 pending；具体后续工作记录在[本批说明](mistral-baseten-clova.md)。
+- 更新任务 I07m3f、能力正文及文末历史、安装表、需求台账和 API 兼容性说明；无新 HTTP 字段/枚举/路径或数据库迁移，仍为 rc.52 的 151/113/302。
+- Ruff、3 个受影响源文件 mypy、4629 个文档本地链接/锚点、全部 302 个 Schema 与 151 个 API 操作对齐检查通过。实际构建最终 wheel，目录/19 份 SDK 锁/桥接模块共 28 个文件与源码逐字节一致，独立解释器从 wheel 成功校验三份新增计划；SDK 依赖未打进核心 wheel。改动代码/数据保持英文且单文件小于 1500 行；未运行全量套件，本阶段执行新增及共享受影响的 SDK/HTTP/安装集合。
+- 正式发布剩余维持暂估 **14%–26%、8–14 开发人日**（环境齐备）；其余 53 项 SDK、云身份、旧依赖/平台锁、完整服务及真实环境/跨平台终验继续，未勾选 I07m/I25/I26/I27 全部范围。
+- 提交：`feat(core): add Mistral Baseten and ClovaX SDK adapters`。
+
 ## 2026-09-14 · I07m3e Cerebras、Nebius、SambaNova 与 Upstage
 
 - 接入四个原生 SDK，83 项目录现为 **27 available / 56 pending**，16 个 worker、30 个条目/协议组合。新增四份 Windows x64 / Python 3.12 完整哈希锁，实际安装成功；SDK 依赖仍按需下载，核心 uv.lock/requirements.lock.txt 不变。

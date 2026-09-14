@@ -133,6 +133,9 @@ async def main() -> None:
                 type(error).__name__,
             )
             status = getattr(error, "status_code", getattr(error, "code", None))
+            if status is None:
+                # Direct HTTPX integrations attach HTTP status to their response object.
+                status = getattr(getattr(error, "response", None), "status_code", None)
             await channel.write(
                 {
                     "kind": "error",

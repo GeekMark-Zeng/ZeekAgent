@@ -62,3 +62,5 @@ I07m3c 阶段：新增 Gemini Developer API、Ollama、Groq、OpenRouter、Qwen/
 2026-09-14 I07m3d 阶段：Fireworks、Together、xAI、Perplexity 原生接入和四份 Windows 锁实际安装，Perplexity 支持显式 Chat/Responses；补齐公开 reasoning 和图片格式缺口，151 个不同定向场景分批通过，wheel 资源实际核验。当前 23 available / 60 pending、12 SDK、26 条目/协议组合。正式发布剩余暂估 **14%–26%、8–14 开发人日**（环境齐备）；后续继续其余 SDK、特殊云认证、平台锁和旧 LangChain 兼容，最后完成真实账号/服务及跨平台分发验收。
 
 2026-09-14 I07m3e 阶段：再接入 Cerebras、Nebius、SambaNova、Upstage，实际安装四份锁并验证 116 个不同定向场景；修补原生客户端、公开 reasoning/图片及既有 Perplexity 工具续轮。当前 27 available / 56 pending、16 SDK、30 条目/协议组合。发布剩余暂估维持 **14%–26%、8–14 开发人日**（环境齐备），不因减少四项 SDK 就机械降低整体估算。下一阶段继续专用 SDK/云认证、平台依赖锁和旧依赖兼容，再收拢全服务/真实环境与正式发布。
+
+2026-09-14 I07m3f 阶段：接入 MistralAI、Baseten、ClovaX，实际安装三份 SDK 锁，124 个不同定向场景分批通过；补齐 Mistral HTTP 状态分类及 ClovaX 公开 reasoning。当前 30 available / 53 pending、19 SDK、33 条目/协议组合。NVIDIA 已核对源码，构造发现/地址改写和 aiohttp 仍需单独适配。发布剩余维持暂估 **14%–26%、8–14 开发人日**（环境齐备），继续专用 SDK/云身份、平台锁/旧依赖与全服务、真实环境及跨平台发布终验。

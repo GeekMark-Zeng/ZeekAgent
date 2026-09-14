@@ -113,7 +113,17 @@ async def test_cerebras_rejects_an_unsupported_native_effort_without_substitutio
 
 
 @pytest.mark.parametrize(
-    "common_sdk", ["chatcerebras", "chatnebius", "chatsambanova", "chatupstage"], indirect=True
+    "common_sdk",
+    [
+        "chatcerebras",
+        "chatnebius",
+        "chatsambanova",
+        "chatupstage",
+        "chatmistralai",
+        "chatbaseten",
+        "chatclovax",
+    ],
+    indirect=True,
 )
 async def test_unset_effort_preserves_native_default_instead_of_forcing_a_level(
     common_sdk, credentials

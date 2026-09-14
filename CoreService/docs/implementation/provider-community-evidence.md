@@ -1,5 +1,7 @@
 # 社区聊天集成证据（ChatMoonshot 至 Tuning Engines）
 
+2026-09-14 I07m3f 补充：ClovaX 原生接入及模块修改的进程隔离见[本批说明](mistral-baseten-clova.md)；下方保留原始证据。
+
 2026-09-14 I07m3e 补充：Nebius 的精确 SDK、原生客户端、内容兼容和 Windows 锁见[新增适配](additional-sdk-adapters.md)。以下保留原始目录核验记录。
 
 核对日期：2026-09-13。范围为 [LangChain 官方目录](https://docs.langchain.com/oss/python/integrations/chat) 的 All chat models 中 ChatUpstage 之后的 50 项：42 个发布包、8 个兼容协议条目。目录由 LangChain MCP 读取；包名、版本、依赖和导入类由 PyPI 元数据与同版本 wheel 源码只读核对。未安装依赖、未调用真实推理。
