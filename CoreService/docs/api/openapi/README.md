@@ -2,9 +2,9 @@
 
 [返回文档总索引](../../README.md)
 
-规范版本：OpenAPI 3.1.0；API 版本：1.0.0-rc.53。当前为完整的 V1 设计规范，尚不是从运行中的 FastAPI 服务导出的结果。
+规范版本：OpenAPI 3.1.0；API 版本：1.0.0-rc.54。当前为完整的 V1 设计规范，尚不是从运行中的 FastAPI 服务导出的结果。
 
-rc.53 新增 AzureOpenAIOptions 和 ProviderDefinition.azure_openai；151 个操作、113 条路径、303 个 Schema。旧配置省略字段保持兼容，新 Azure 类型的条件约束与迁移见[兼容性记录](../breaking-changes.md)。
+rc.54 新增 ShroudOptions 和 ProviderDefinition.shroud；151 个操作、113 条路径、304 个 Schema。旧配置省略字段保持兼容，新网关类型的条件约束与迁移见[兼容性记录](../breaking-changes.md)。
 
 | 文件 | 用途 |
 |---|---|

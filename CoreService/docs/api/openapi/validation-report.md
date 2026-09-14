@@ -1,5 +1,7 @@
 # OpenAPI 文档验证记录
 
+2026-09-14 I07m2d：设计 API rc.54，151 操作/113 路径/304 Schema，新增 ShroudOptions 及 ProviderDefinition.shroud 条件配置；两份规范和全部 Schema 通过校验，方法/路径/operationId 与运行时一致，其余路径和模型保持原内容。65 个不同定向场景通过，旧配置序列化兼容；4793 个本地文档链接/锚点有效，能力页先前历史保留。严格客户端升级要求见[兼容性记录](../breaking-changes.md)。
+
 2026-09-14 I07m2c：设计 API 升至 rc.53，151 操作/113 路径/303 Schema；新增 AzureOpenAIOptions，ProviderDefinition 新增可选 azure_openai 与条件约束，其他 Schema 和全部路径保持原内容。模块化 YAML 与单文件 JSON 语义一致，两份规范及全部 Schema 校验通过；运行时操作盘点一致。119 个不同定向场景分批通过，旧序列化/摘要兼容、Azure 路由/认证/激活及实际 HTTP 对话已验证；严格客户端新字段与回滚影响见[兼容性记录](../breaking-changes.md)。4739 个本地文档路径/锚点有效，当前 Provider 表与随包目录一致，既有能力变更历史原样保留。真实 Azure 账号及其他平台仍待验收。
 
 2026-09-14 I07m3d：新增四个 SDK 接入及 Perplexity 显式 Chat/Responses 路线，使用既有字段和协议枚举，机器规范没有结构变化，仍为 rc.52、151 操作/113 路径/302 Schema。公开目录实际为 23 available / 60 pending；151 个不同 SDK/API/目录/环境场景分批通过，全部 Schema 与运行时操作再次核对。4591 个本地文档链接/锚点通过，新增 SDK 环境实际安装且 wheel 资源核验完成；未作为真实云账号或跨平台终验。

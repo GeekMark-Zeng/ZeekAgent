@@ -132,6 +132,7 @@
 | [ProviderIntegration](#providerintegration) | configuration |
 | [ProviderIntegrationCatalog](#providerintegrationcatalog) | configuration |
 | [AzureOpenAIOptions](#azureopenaioptions) | configuration |
+| [ShroudOptions](#shroudoptions) | configuration |
 | [ProviderDefinition](#providerdefinition) | configuration |
 | [Provider](#provider) | configuration |
 | [ProviderCreate](#providercreate) | configuration |
@@ -1915,6 +1916,15 @@ ProviderProtocol 为 openai_chat / openai_responses / anthropic_messages / googl
 
 拒绝未声明字段。仅 AzureChatOpenAI 可使用此配置，详细路由与能力边界见 [Azure 接入](../implementation/azure-openai.md)。
 
+### `ShroudOptions`
+
+| 字段 | 类型 | 必填 | 默认值 | 说明 |
+|---|---|---|---|---|
+| `agent_id` | string | 是 | - | Shroud Agent 身份；受限 ASCII 标识符，不允许冒号或控制字符 |
+| `upstream_provider` | string | 是 | - | 显式网关上游，写入 X-Shroud-Provider；不是 CoreService 本地 Provider ID |
+
+仅 integration_id=1claw 允许此对象；credential_ref 存 Agent API Key 引用。上游凭据/计费须预先配置，见 [Shroud 接入](../implementation/shroud-provider.md)。
+
 ### `ProviderDefinition`
 
 | 字段 | 类型 | 必填 | 默认值 | 说明 |
@@ -1925,6 +1935,7 @@ ProviderProtocol 为 openai_chat / openai_responses / anthropic_messages / googl
 | `sdk_runtime_ref` | string / null | 否 | null | 独立 SDK worker 的已安装环境引用，格式 sdk_ 加 64 位小写十六进制；当前 38 项 worker 必填，列表见 [SDK 矩阵](../implementation/sdk-runtimes.md)。核心客户端含 AzureChatOpenAI 不得填写非空值；省略/null 不序列化 |
 | `base_url` | string (uri) | 是 | - | 显式端点；目录默认地址不会自动覆盖 |
 | `azure_openai` | [AzureOpenAIOptions](#azureopenaioptions) / null | 条件必填 | null | integration_id=azurechatopenai 时必须为对象，其他类型仅允许省略/null；省略/null 不序列化。部署名与资源根/API 版本必须明确配置 |
+| `shroud` | [ShroudOptions](#shroudoptions) / null | 条件必填 | null | 仅 1claw 必须为对象，其他类型仅可省略/null；省略/null 不序列化，参与目标冻结与项目激活 |
 | `credential_ref` | [Id](api-models.md#id) / null | 否 | - |  |
 | `model_profiles` | array<[ModelProfile](api-models.md#modelprofile)> | 是 | - |  |
 | `embedding_profile` | [EmbeddingProfile](api-models.md#embeddingprofile) / null | 否 | - |  |

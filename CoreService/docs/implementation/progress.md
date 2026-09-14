@@ -4,6 +4,14 @@
 
 本文件按重要改动记录实现范围、验证、限制和提交标题。提交短哈希在后续记录中补充；本条记录与对应改动同次提交，可用标题在仓库 Git 历史中定位。
 
+## 2026-09-14 · I07m2d Shroud 专用认证
+
+- 复用核心 ChatOpenAI 接通 1Claw，新增 ShroudOptions、Agent ID/上游冻结与激活；真实 Agent key 每次派发前解析并放入专用头，不作为 Bearer，也不允许未批准覆盖。
+- 13 个新增专项和 52 个已有目录/模型/Azure/API 场景，共 65 个不同场景通过，包含真实原生客户端、轮换、图片/强度、模型列表、配置拒绝、目标变更和持久 HTTP Run/Context。
+- API rc.54 新增一个 Schema，151/113/304；旧字段省略及身份摘要兼容，新类型客户端迁移已记录。当前 51 available / 32 pending，13 项核心客户端、38 SDK，54 条目/协议组合。真实账号未验收，网关端凭据/计费由用户预配置；见[Shroud 接入](shroud-provider.md)。
+- 本阶段正式发布仍暂估剩余 **12%–22%、7–12 开发人日**；完整回归与其他专用接入继续收拢，尚未认定达到剩余 10% 以内。
+- 阶段提交标题：`feat(core): add typed Shroud gateway authentication`。
+
 ## 2026-09-14 · I07m3k ModelScope 原生聊天
 
 - 新增 ModelScopeChatEndpoint，修正真实发行包名；完整 Windows 锁 68 包实际安装，固定集成 0.1.1、Community 0.3.31、OpenAI 集成 0.2.14/SDK 1.109.1，独立 Core 0.3.86。当前 50 available / 33 pending、38 SDK、53 条目/协议组合。

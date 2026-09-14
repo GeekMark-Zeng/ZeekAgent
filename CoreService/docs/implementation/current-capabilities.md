@@ -2,7 +2,7 @@
 
 [返回文档索引](../README.md) · [任务清单](task-list.md) · [实施记录](progress.md) · [API 详细参考](../api/api-reference.md)
 
-核对日期：**2026-09-14**。实现基线：I07m3k + I26g4 + I16i（提交见文末变更记录），包版本 `0.1.0.dev0`，设计 API 版本 `1.0.0-rc.53`，内置接入目录修订 `2026-09-14.9`。本页描述该基线已经存在的服务能力；旧实施文档中的分阶段数字和“尚未接入”文字需结合其后续记录阅读。
+核对日期：**2026-09-14**。实现基线：I07m2d + I26g4 + I16i（提交见文末变更记录），包版本 `0.1.0.dev0`，设计 API 版本 `1.0.0-rc.54`，内置接入目录修订 `2026-09-14.10`。本页描述该基线已经存在的服务能力；旧实施文档中的分阶段数字和“尚未接入”文字需结合其后续记录阅读。
 
 ## 1. 范围与阅读方式
 
@@ -11,14 +11,14 @@ CoreService 是 **Python 3.12 + FastAPI + LangGraph/LangChain 的本机单用户
 | 盘点项目 | 当前结果 | 含义 |
 |---|---|---|
 | 公共业务 API | **151 个操作，113 条路径** | 按 HTTP 方法与完整路径计数；已与运行时 OpenAPI 逐项比对 |
-| 设计数据模型 | **303 个 Schema** | 设计规范中的模型数，不等于业务功能数；运行时生成模型的拆分方式可能不同 |
+| 设计数据模型 | **304 个 Schema** | 设计规范中的模型数，不等于业务功能数；运行时生成模型的拆分方式可能不同 |
 | 内置主 Agent | **2 个** | Build、Plan；另支持自定义主 Agent |
 | 内置子 Agent | **5 个** | code-reviewer、architect、tester、researcher、devops |
 | 已实现的固定名称 Agent 工具 | **25 个** | 实际暴露受 Agent、模型能力、工作区、权限及运行版本约束；MCP 动态工具另计 |
 | 内置命令 / 补全类别 | **12 个 / 5 类** | 服务提供执行与候选数据，客户端负责交互呈现 |
 | V1 工作流节点类型 | **5 类** | agent、branch、approval、mcp_tool、subgraph |
 | 内置 Provider 接入条目 | **83 项** | 包含 SDK、协议接入和历史别名，不能理解为 83 家独立厂商 |
-| 已接通 / 尚待适配的条目 | **50 / 33** | `available` 表示已有执行适配；不保证本机依赖、账号、模型和端点均已就绪 |
+| 已接通 / 尚待适配的条目 | **51 / 32** | `available` 表示已有执行适配；不保证本机依赖、账号、模型和端点均已就绪 |
 
 阅读入口：[功能清单](#features) → [内置 Agent、工具与命令](#agents-tools) → [模型配置](#models) → [全部 Provider](#providers) → [全部 API](#apis) → [运维与默认值](#operations) → [未完成及后续范围](#boundaries)。
 
@@ -329,9 +329,9 @@ Context 只记录本次实际请求值和公开来源。Provider 返回的 reaso
 
 目录 API：[GET /provider-integrations](../api/api-reference.md#listproviderintegrations)、[GET /provider-integrations/{integration_id}](../api/api-reference.md#getproviderintegration)。返回原名、稳定 ID、接入种类、包/导入类、文档链接、别名、协议、建议端点和依赖限制；目录有限且一次返回，不加载可选 SDK、不联网探测、不自动安装或创建 Provider。
 
-### 5.1 已接通的 50 项
+### 5.1 已接通的 51 项
 
-共 **53 种“接入条目 × 协议”组合**。这里的“已接通”仍要求实际端点、模型声明、凭据、权限以及所需环境满足条件。
+共 **54 种“接入条目 × 协议”组合**。这里的“已接通”仍要求实际端点、模型声明、凭据、权限以及所需环境满足条件。
 
 | 序号 | 目录原名 | integration_id | 目录包名 | 已支持协议 | 执行路线 / 前置条件 |
 |---|---|---|---|---|---|
@@ -378,13 +378,14 @@ Context 只记录本次实际请求值和公开来源。Provider 返回的 reaso
 | 41 | ChatGreenNode | `chatgreennode` | `langchain-greennode` | `openai_chat` | 独立原生 SDK；完整依赖含 greennode；显式受控完成资源及根客户端 |
 | 42 | ChatEmpirioLabs | `chatempiriolabs` | `langchain-empiriolabs` | `openai_chat` | 独立原生 SDK；显式受控完成资源及根客户端，保留公开 reasoning |
 | 43 | ChatTelnyx | `chattelnyx` | `langchain-telnyx` | `openai_chat` | 独立原生 SDK；OpenAI 1.109.1/集成 1.1.9 专用锁；受控完成资源及根客户端 |
-| 44 | Auxen | `auxen` | `langchain-openai` | `openai_chat` | 复用所选协议的受控原生客户端 |
-| 45 | DaoXE | `daoxe` | `langchain-openai` | `openai_chat` | 复用所选协议的受控原生客户端 |
-| 46 | FuturMix | `futurmix` | `langchain-openai` | `openai_chat` | 复用所选协议的受控原生客户端 |
-| 47 | Snowflake Cortex REST API | `snowflake-cortex-rest-api` | `langchain-openai` | `openai_chat` | 复用所选协议的受控原生客户端 |
-| 48 | Synthorai | `synthorai` | `langchain-openai` | `openai_chat`、`anthropic_messages` | 复用所选协议的受控原生客户端 |
-| 49 | TokenMix | `tokenmix` | `langchain-openai` | `openai_chat` | 复用所选协议的受控原生客户端 |
-| 50 | Tuning Engines | `tuning-engines` | `langchain-openai` | `openai_chat` | 复用所选协议的受控原生客户端 |
+| 44 | 1Claw | `1claw` | `langchain-openai` | `openai_chat` | 核心 ChatOpenAI；显式 Shroud Agent ID/上游与专用认证；上游凭据/计费由网关预配置 |
+| 45 | Auxen | `auxen` | `langchain-openai` | `openai_chat` | 复用所选协议的受控原生客户端 |
+| 46 | DaoXE | `daoxe` | `langchain-openai` | `openai_chat` | 复用所选协议的受控原生客户端 |
+| 47 | FuturMix | `futurmix` | `langchain-openai` | `openai_chat` | 复用所选协议的受控原生客户端 |
+| 48 | Snowflake Cortex REST API | `snowflake-cortex-rest-api` | `langchain-openai` | `openai_chat` | 复用所选协议的受控原生客户端 |
+| 49 | Synthorai | `synthorai` | `langchain-openai` | `openai_chat`、`anthropic_messages` | 复用所选协议的受控原生客户端 |
+| 50 | TokenMix | `tokenmix` | `langchain-openai` | `openai_chat` | 复用所选协议的受控原生客户端 |
+| 51 | Tuning Engines | `tuning-engines` | `langchain-openai` | `openai_chat` | 复用所选协议的受控原生客户端 |
 
 ChatAnthropicTools 是显式历史别名，实际使用当前 ChatAnthropic。协议型服务复用已受控的 LangChain 客户端；vLLM 需要已运行的推理服务，不会安装 vLLM 服务端或下载模型权重。Synthorai 的两种协议分别使用对应原生客户端。
 
@@ -392,7 +393,9 @@ AzureChatOpenAI 已通过核心依赖接入传统带日期版本的部署 API，
 
 ModelScopeChatEndpoint 已接入独立原生 SDK，修正发行包名并补齐上游漏报的辅助依赖；固定版本只加载聊天模块，图片/公开思考/工具/结构化输出和原生进程已验证，见[ModelScope 接入](modelscope-sdk.md)。
 
-### 5.2 已内置登记、尚待适配的 33 项
+1Claw 通过核心 ChatOpenAI 接通 Shroud 网关，Agent 身份/上游参与冻结和激活，专用认证头逐次注入；配置与前置条件见[Shroud 接入](shroud-provider.md)。
+
+### 5.2 已内置登记、尚待适配的 32 项
 
 下表全部为 **`implementation_status=pending`**，`supported_protocols=[]`。当前不能通过选择这些 `integration_id` 创建一个可执行的原生接入，创建/修改会明确拒绝。若某厂商另有兼容三协议的端点，可显式作为自定义协议 Provider 使用；这不等于下表对应 SDK 已实现。
 
@@ -430,7 +433,6 @@ ModelScopeChatEndpoint 已接入独立原生 SDK，修正发行包名并补齐�
 | 30 | ChatPipeshift | `chatpipeshift` | `langchain-pipeshift` |
 | 31 | ChatSeekrFlow | `chatseekrflow` | `langchain-seekrflow` |
 | 32 | ChatKalibr | `chatkalibr` | `langchain-kalibr` |
-| 33 | 1Claw | `1claw` | `langchain-openai` |
 
 表中包名用于定位实现依赖，不是“将全部包装进 CoreService”的安装建议。部分 SDK 依赖旧版 LangChain，部分需要专用云身份、项目/区域/部署参数、本地推理服务或特定操作系统；例如 Azure AI 专用客户端、AWS/Google/OCI 身份、macOS 的 Apple Foundation Models，不能只填写一个通用 API key 就假定可用。完整构造证据见[前 33 项](provider-native-evidence.md)及[后 50 项](provider-community-evidence.md)，准确 `import_path` 以目录 API 为准。
 
@@ -458,7 +460,7 @@ Perplexity 可显式使用 Chat/Responses 两条路线，函数工具需 Respons
 
 ## 6. 全部公共业务 API：151 个操作
 
-以下完整列出当前 rc.53 的方法、路径、用途及 `operationId`。表中所有路径均为实际完整路径；点击操作名可跳转到请求体、响应、参数和错误说明。每个方法单独计数，不把同一路径的 GET/POST 合并成一个功能。
+以下完整列出当前 rc.54 的方法、路径、用途及 `operationId`。表中所有路径均为实际完整路径；点击操作名可跳转到请求体、响应、参数和错误说明。每个方法单独计数，不把同一路径的 GET/POST 合并成一个功能。
 
 通用约定：创建/执行类操作按规范提供 `Idempotency-Key`；修改/删除/决策类操作按各接口要求提供 `If-Match` 或版本字段。异步任务接受成功不等于执行成功，应继续读取 Job/Run 和 SSE。不要自行推导某个路径存在 DELETE、全局 Job 列表或通用工具执行入口。
 
@@ -733,7 +735,7 @@ Perplexity 可显式使用 Chat/Responses 两条路线，函数工具需 Respons
 | GET | `/api/v1/jobs/{job_id}` | 读取后台 Job 状态和结果 | [getJob](../api/api-reference.md#getjob) |
 | POST | `/api/v1/jobs/{job_id}/resume` | 显式恢复已核对的后台 Job | [resumeJob](../api/api-reference.md#resumejob) |
 
-机器规范：[模块化 OpenAPI YAML](../api/openapi/openapi.yaml)、[独立 OpenAPI JSON](../api/openapi/openapi.json)。补充参考：[303 个设计模型](../api/api-models.md)、[SSE 事件](../api/api-events.md)、[API 破坏性变更与迁移记录](../api/breaking-changes.md)。
+机器规范：[模块化 OpenAPI YAML](../api/openapi/openapi.yaml)、[独立 OpenAPI JSON](../api/openapi/openapi.json)。补充参考：[304 个设计模型](../api/api-models.md)、[SSE 事件](../api/api-events.md)、[API 破坏性变更与迁移记录](../api/breaking-changes.md)。
 
 <a id="operations"></a>
 
@@ -745,7 +747,7 @@ Perplexity 可显式使用 Chat/Responses 两条路线，函数工具需 Respons
 
 | 入口 | 能力 |
 |---|---|
-| `GET /openapi.json` | 当前进程生成的运行时 OpenAPI；本次核对的方法/路径/operationId 与 rc.53 设计操作集一致 |
+| `GET /openapi.json` | 当前进程生成的运行时 OpenAPI；本次核对的方法/路径/operationId 与 rc.54 设计操作集一致 |
 | `GET /readyz` | 存储就绪探针；不包含在业务 OpenAPI 中，不代表全部外部依赖就绪 |
 | `zeekagent` | 启动单 worker 本机服务，可设置 host、port、data-dir、allowed-origin |
 | `zeekagent --version` | 读取包版本 |
@@ -798,7 +800,7 @@ SDK 依赖支持在实际目标机器显式解析：`provider-runtime resolve` �
 
 | 项目 | 当前事实 | 追踪 |
 |---|---|---|
-| 全目录原生 Provider | 83 项目录完整，但 33 项原生执行尚未接通；专用参数、云认证、旧 SDK 依赖及平台组合需继续实现 | I07m2b–I07m4 |
+| 全目录原生 Provider | 83 项目录完整，但 32 项原生执行尚未接通；专用参数、云认证、旧 SDK 依赖及平台组合需继续实现 | I07m2b–I07m4 |
 | SDK 分发完整性 | 三十七个已接通 SDK 的 Windows 锁已验证；自动解析、其他平台锁和完整目录联合验收未完成 | I07m3b |
 | 整体联合验收 | I26g4 的配置/权限/恢复本机组合已完成；其余 SDK 接入后的全服务回归及完整需求终验仍须完成 | I25/I26、I07m4 |
 | 外部账号验收 | Provider、搜索、GitHub/Gist、MCP/OAuth 等真实服务需逐项记录；模拟或本机协议服务不替代真实账号验证 | I26/I27 |
@@ -815,7 +817,7 @@ SDK 依赖支持在实际目标机器显式解析：`provider-runtime resolve` �
 - 未交付：音视频与通用文件格式解析、常驻本地大模型/权重管理、完整跨平台独立可执行安装包。
 - 服务范围外：UI 会话布局、图形编辑器、状态/上下文依赖图的视觉呈现、IDE 面板。CoreService 提供相关数据和操作接口。
 
-本阶段后完整发布剩余暂估 **14%–26%、8–14 开发人日**（环境齐备，不含等待账号/平台）。I26g4 已完成，但仍有 33 项特殊 SDK、全服务回归及外部服务/跨平台终验；该估算不是目录或接口完成率。
+本阶段后完整发布剩余暂估 **14%–26%、8–14 开发人日**（环境齐备，不含等待账号/平台）。I26g4 已完成，但仍有 32 项特殊 SDK、全服务回归及外部服务/跨平台终验；该估算不是目录或接口完成率。
 
 ## 9. 盘点依据与后续维护
 
@@ -978,3 +980,12 @@ SDK 依赖支持在实际目标机器显式解析：`provider-runtime resolve` �
 - HTTP 仍为 rc.53、151/113/303，无新增字段/协议/迁移；目录包名、状态与版本限制见[兼容性记录](../api/breaking-changes.md)。其他 33 项、在线账号和其他平台仍待验收。
 - 正式发布暂估剩余 **12%–22%、7–12 开发人日**（环境齐备）：目标机器求解和本批原生兼容已交付，仍不能判定已达到用户要求的剩余 10% 以内；最终随联合验收结果复估。
 - 阶段提交标题：`feat(core): add isolated native ModelScope chat support`；前阶段提交 `a9af902`。
+
+### 2026-09-14 · I07m2d 1Claw Shroud 网关
+
+- 1Claw 由 pending 改为 available，当前 **51 available / 32 pending**、13 项核心客户端、38 个 SDK worker、54 条目/协议组合，目录修订 2026-09-14.10。
+- 新增类型化 shroud Agent ID/上游配置；使用核心 ChatOpenAI，专用头逐次认证与轮换，禁止 SDK 头覆盖，目标变更须重新激活且旧绑定仍拒绝。
+- API rc.54：151 操作/113 路径/304 Schema。旧 Provider 序列化和摘要不变，新字段的严格客户端升级要求见[兼容性记录](../api/breaking-changes.md)。
+- 65 个不同专项与既有回归场景通过，含持久 HTTP Run/Context；真实 Shroud 账号未验收，Vault/计费须由用户预配置。详见[Shroud 接入](shroud-provider.md)。
+- 正式发布仍暂估剩余 **12%–22%、7–12 开发人日**，本轮继续补齐其他接入与并发/完整验收，尚未认定达到剩余 10% 以内。
+- 阶段提交标题：`feat(core): add typed Shroud gateway authentication`；前阶段提交 `2aace2c`。

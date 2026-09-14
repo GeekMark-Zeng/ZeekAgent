@@ -162,6 +162,11 @@ class AzureOpenAIOptions(StrictModel):
         return value
 
 
+class ShroudOptions(StrictModel):
+    agent_id: Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,255}$")]
+    upstream_provider: Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")]
+
+
 class ProviderDefinition(StrictModel):
     model_config = ConfigDict(
         json_schema_extra={
@@ -180,7 +185,22 @@ class ProviderDefinition(StrictModel):
                         },
                     },
                     "else": {"properties": {"azure_openai": {"type": "null"}}},
-                }
+                },
+                {
+                    "if": {
+                        "required": ["integration_id"],
+                        "properties": {"integration_id": {"const": "1claw"}},
+                    },
+                    "then": {
+                        "required": ["shroud"],
+                        "properties": {
+                            "shroud": {"type": "object"},
+                            "protocol": {"const": "openai_chat"},
+                            "sdk_runtime_ref": {"type": "null"},
+                        },
+                    },
+                    "else": {"properties": {"shroud": {"type": "null"}}},
+                },
             ]
         }
     )
@@ -202,6 +222,11 @@ class ProviderDefinition(StrictModel):
         exclude_if=lambda value: value is None,
         description="Required only for AzureChatOpenAI. Model profile names identify deployments.",
     )
+    shroud: ShroudOptions | None = Field(
+        default=None,
+        exclude_if=lambda value: value is None,
+        description="Required only for 1Claw; credential_ref identifies its agent API key.",
+    )
     credential_ref: NonemptyString | None = None
     model_profiles: list[ModelProfile]
     embedding_profile: EmbeddingProfile | None = None
@@ -214,6 +239,8 @@ class ProviderDefinition(StrictModel):
         validate_integration_protocol(self.integration_id, self.protocol, self.sdk_runtime_ref)
         if (self.integration_id == "azurechatopenai") != (self.azure_openai is not None):
             raise ValueError("Azure options are required only for AzureChatOpenAI.")
+        if (self.integration_id == "1claw") != (self.shroud is not None):
+            raise ValueError("Shroud options are required only for 1Claw.")
         names = [profile.name for profile in self.model_profiles]
         if self.azure_openai is not None and any(
             name in {".", ".."} or re.search(r"[\s/\\?#%\x00-\x1f]", name) for name in names

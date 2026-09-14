@@ -80,8 +80,12 @@ async def test_builtin_catalog_covers_the_official_evidence_without_enabling_opt
         (item["id"], protocol) for item in items for protocol in item["supported_protocols"]
     } == set(AVAILABLE) | {
         (identifier, adapter[2]) for identifier, adapter in SDK_ADAPTERS.items()
-    } | {("chatperplexity", "openai_responses"), ("azurechatopenai", "openai_chat")}
-    assert sum(item["implementation_status"] == "pending" for item in items) == 33
+    } | {
+        ("chatperplexity", "openai_responses"),
+        ("azurechatopenai", "openai_chat"),
+        ("1claw", "openai_chat"),
+    }
+    assert sum(item["implementation_status"] == "pending" for item in items) == 32
     assert all("vision" not in item and "multimodal" not in item for item in items)
     assert (await client.get("/api/v1/providers")).json()["items"] == []
     assert not (app.state.settings.data_dir / "config.yaml").exists()

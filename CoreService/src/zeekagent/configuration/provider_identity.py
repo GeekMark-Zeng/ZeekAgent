@@ -26,6 +26,11 @@ def activation_digest(definition: ProviderDefinition, workspace_id: str | None) 
                 if definition.azure_openai is not None
                 else {}
             ),
+            **(
+                {"shroud": definition.shroud.model_dump(mode="json")}
+                if definition.shroud is not None
+                else {}
+            ),
             "embedding_base_url": embedding.base_url if embedding else None,
             "embedding_credential_ref": embedding.credential_ref if embedding else None,
             **(

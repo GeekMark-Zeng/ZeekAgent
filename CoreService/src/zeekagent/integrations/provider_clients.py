@@ -101,6 +101,7 @@ async def provider_clients(
     model_name: str | None = None,
 ) -> AsyncIterator[SDKClients]:
     azure = definition.azure_openai if not embedding else None
+    shroud = definition.shroud if not embedding else None
     if azure is not None and discovery:
         raise ServiceError(
             ErrorCode.MODEL_CAPABILITY_UNSUPPORTED,
@@ -175,10 +176,16 @@ async def provider_clients(
             "X-Goog-Api-Key",
             "Api-Subscription-Key",
             "Api-Key",
+            "X-Shroud-Agent-Key",
+            "X-Shroud-Api-Key",
+            "X-Shroud-Provider",
+            "X-Shroud-Model",
             "OpenAI-Organization",
             "OpenAI-Project",
         }:
             request.headers.pop(name, None)
+        if shroud is not None:
+            request.headers["X-Shroud-Provider"] = shroud.upstream_provider
         if definition.credential_ref is not None:
             value = await credentials.resolve(
                 definition.credential_ref, kind="provider_api_key", workspace_id=workspace_id
@@ -197,6 +204,9 @@ async def provider_clients(
                 header = "Api-Subscription-Key"
             elif azure is not None:
                 header = "Api-Key"
+            elif shroud is not None:
+                header = "X-Shroud-Agent-Key"
+                value = shroud.agent_id + ":" + value
             request.headers[header] = "Bearer " + value if header == "Authorization" else value
 
     if max_response_bytes is not None:

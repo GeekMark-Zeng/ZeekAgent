@@ -65,6 +65,7 @@
       - [x] I07m2a 83 项内置目录及两个只读 API；可选 integration_id 严格校验、11 条目/13 协议组合复用现有客户端，旧序列化兼容、冻结类型和项目重新激活验证；72 项 SDK 明确 pending。rc.50，84 项定向回归及实际 wheel 资源加载通过。
       - [ ] I07m2b 其余原生 SDK 的类型化业务配置、特殊客户端构造、平台/依赖诊断；不以目录存在代替可执行支持。
       - [x] I07m2c AzureChatOpenAI 复用核心原生客户端，接通显式资源根/API 版本/部署名与 API Key；图片、思考强度、工具续轮、结构化输出、取消、凭据轮换、工作区重新激活和 HTTP 对话已验证。当前 49 available / 34 pending、12 项核心客户端、37 个 SDK worker、52 种条目/协议组合。设计 API rc.53 新增可选 Azure 配置，旧类型序列化/激活摘要不变；119 个不同场景及静态、OpenAPI、wheel/CLI 核验通过，见[Azure 接入](azure-openai.md)。Entra、管理端部署发现与真实账号验收仍保留。
+      - [x] I07m2d 1Claw Shroud：类型化 Agent/上游、专用认证头与轮换、覆盖头清除、目标冻结/激活和持久 HTTP Run/Context；65 个不同定向场景通过。API rc.54 增加 ShroudOptions，旧配置保持兼容，见[网关接入](shroud-provider.md)。
     - [ ] I07m3 按需安装的独立 SDK 环境与原生模型桥接，兼容旧版 LangChain 依赖；覆盖流式消息、工具调用、结构化输出、取消、凭据和目标冻结。
       - [x] I07m3a 首个 ChatDeepSeek worker、完整哈希锁安装/复用、CLI、SDK 引用与就绪诊断；核心代发 HTTP 并逐请求授权，保留图片/公开 reasoning/工具/结构化输出和原生错误分类。97 项定向验证通过，详见[SDK 运行说明](sdk-runtimes.md)。
       - [x] I07m3c 常用原生接入：Gemini Developer API、Ollama、Groq、OpenRouter、Qwen/QwQ、Moonshot；新增七个原生类适配和平台哈希锁，复核已有 DeepSeek。177 个不同定向场景分批通过，实际安装/CLI/wheel 核验完成；当前 19 available / 64 pending。rc.52 新增两个原生协议值，兼容性影响及迁移见[API 记录](../api/breaking-changes.md)，每次能力/API 改动须在[清单文末](current-capabilities.md#10-能力与-api-变更记录持续追加)追加历史。真实账号、其他平台及其余 SDK 保留未完成。
@@ -217,7 +218,7 @@
   - [x] I25b 最新确认检查点的 continue、独立持久恢复队列、原 Invocation/新 Attempt、子图步骤与来源恢复、已有文件效果不重放；文件审批在 I08e 接入，历史 replay 继续实施；崩溃遗留 Attempt 由 I25c 接入。
   - [x] I25c 遗留 Attempt/部分消息封存、未知用量、同执行线检查点及问题等待恢复、过期检查点隔离、恢复副本就绪门槛和晚到未知效果阻塞；强制退出场景及 56 项相关运行回归通过，见[执行恢复](execution-recovery.md)。
   - [x] I25d 原生 MCP 检查点至业务问题的中断间隙恢复；按稳定 ID/Schema 补建待答问题，未知效果仍禁止自动继续，18 项 MCP/执行恢复验证通过。
-- [ ] I26 对齐全部 151 个 API 操作、303 个模型及 SSE 载荷；完成实现 OpenAPI 与设计规范差异检查、真实 Provider/MCP 联调及需求逐项验收。
+- [ ] I26 对齐全部 151 个 API 操作、304 个模型及 SSE 载荷；完成实现 OpenAPI 与设计规范差异检查、真实 Provider/MCP 联调及需求逐项验收。
   - [x] I26e API 字段和共用错误契约：209 个同名模型的共有字段基础类型、12 个可省略/null 边界、五类工作流能力报告、Git 诊断、OAuth 输入及 405/下载头。22 项字段/能力专项分批通过，133 项相关回归通过；rc.40 两份规范及 299 个 Schema 通过校验。见[契约验收](api-contract-audit.md)。
   - [x] I26f 补齐三协议原生工具参数流、消息/事件原子持久化、稳定 block_id 与最终结果补齐；联合验证重启/事件过期后的双客户端问题审批、冻结分页及执行归属。修复关闭直接取消业务收尾，晚到主 Agent/工作流准备不再启动执行。规范 rc.41，见 [SSE 恢复验收](sse-recovery.md)和本次实施记录。
   - [ ] I26g 按 122 项稳定需求核验复杂请求/响应、动态输入及权限/恢复边界，补齐可本地复现的缺口，并列明真实服务与平台验收证据缺项。

@@ -227,6 +227,22 @@ AzureOpenAIOptions:
   - api_version
   title: AzureOpenAIOptions
   type: object
+ShroudOptions:
+  additionalProperties: false
+  properties:
+    agent_id:
+      pattern: ^[A-Za-z0-9][A-Za-z0-9._-]{0,255}$
+      title: Agent Id
+      type: string
+    upstream_provider:
+      pattern: ^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$
+      title: Upstream Provider
+      type: string
+  required:
+  - agent_id
+  - upstream_provider
+  title: ShroudOptions
+  type: object
 ProviderDefinition:
   type: object
   allOf:
@@ -250,6 +266,26 @@ ProviderDefinition:
           type: 'null'
       required:
       - azure_openai
+  - else:
+      properties:
+        shroud:
+          type: 'null'
+    if:
+      properties:
+        integration_id:
+          const: 1claw
+      required:
+      - integration_id
+    then:
+      properties:
+        shroud:
+          type: object
+        protocol:
+          const: openai_chat
+        sdk_runtime_ref:
+          type: 'null'
+      required:
+      - shroud
   properties:
     name:
       type: string
@@ -303,6 +339,12 @@ ProviderDefinition:
       type: array
       items:
         type: string
+    shroud:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/ShroudOptions
+      - type: 'null'
+      default: null
+      description: Required only for 1Claw; credential_ref identifies its agent API key.
   required:
   - name
   - protocol

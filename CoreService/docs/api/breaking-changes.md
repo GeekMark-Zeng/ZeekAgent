@@ -182,3 +182,11 @@ apertis、chatamazonnova、chatsarvam 从 pending 变为 available，目录修�
 没有 HTTP 字段/路径/协议或数据库格式变化。ModelScopeChatEndpoint 由 pending 变为 available，目录 package 从初始记录的 langchain-modelscope 修正为实际发行包 langchain-modelscope-integration，修订 2026-09-14.9；稳定 integration_id 不变。客户端应以最新目录 package/constraints 为准，不根据旧包名安装。
 
 新类型要求不可变 SDK 引用、集成及辅助 SDK 的已核验版本，导入和运行都使用受控聊天入口。目标机器 resolve 明确请求强制辅助包，避免上游漏报依赖。旧自定义协议和其他内置配置不自动转换；退回不支持此类型的服务前须处理其配置/会话/运行引用。实际安装与 18 个专项场景结果见[接入说明](../implementation/modelscope-sdk.md)。
+
+## rc.53 → rc.54：1Claw Shroud 类型化认证（I07m2d）
+
+新增 ShroudOptions 及 ProviderDefinition 可选 shroud 字段；既有有效 Provider 不增加必填参数，151 操作/113 路径和协议枚举不变，设计模型变为 304 个。新 1claw 类型必须设置 Agent ID 和显式上游，credential_ref 表示 Shroud Agent API Key；不得把上游厂商 key 填作 Agent key，也不得设置 SDK 环境引用。专用路由/认证头由服务派发时覆盖，不能通过 SDK 请求头绕过冻结配置。
+
+旧类型省略/null 时不输出新字段，旧序列化和激活摘要不变；严格按 rc.53 的 additionalProperties=false 校验新 Shroud 资源会失败，使用新功能前须更新客户端类型。新对象随导出配置保存，旧服务不支持；回滚前须处理 1Claw 配置、会话和在途引用。没有数据库迁移，不回写旧自定义协议配置。Agent/上游变更后需重新激活，新绑定可用时旧绑定仍拒绝。
+
+目录修订 2026-09-14.10，51 available / 32 pending；目录 ETag 是动态内容，不属于固定数量契约。65 个不同配置/原生客户端/HTTP/旧兼容场景通过，具体前置条件与在线验证限制见[Shroud 接入](../implementation/shroud-provider.md)。
