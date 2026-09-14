@@ -206,6 +206,7 @@ async def test_native_worker_sends_images_effort_limits_and_owner_credentials(
         "chatmistralai",
         "chatbaseten",
         "chatclovax",
+        "chatnvidia",
     }:
         content = next(item["content"] for item in body["messages"] if item["role"] == "user")
         assert content == [
@@ -286,7 +287,7 @@ async def test_native_sdk_tool_result_returns_to_the_same_agent_loop(common_sdk,
         assert call["name"] == "double" and json.loads(call["arguments"]) == {"value": 6}
         assert output["call_id"] == call["call_id"] == "call_native"
         assert output["output"] == "12"
-    elif identifier in {"chatsambanova", "chatmistralai"}:
+    elif identifier in {"chatsambanova", "chatmistralai", "chatnvidia"}:
         assistant = next(item for item in sent[1]["messages"] if item.get("tool_calls"))
         output = next(item for item in sent[1]["messages"] if item["role"] == "tool")
         assert assistant["tool_calls"][0]["function"]["name"] == "double"
@@ -347,6 +348,8 @@ async def test_native_sdk_uses_its_schema_binding_for_structured_agent_output(
         assert sent[0]["format"]["required"] == ["result"]
     else:
         assert sent[0]["response_format"]["json_schema"]["schema"]["required"] == ["result"]
+    if identifier == "chatnvidia":
+        assert "strict" not in sent[0]
 
 
 async def test_revoked_sdk_target_is_rejected_before_process_or_http(common_sdk, credentials):
@@ -485,7 +488,7 @@ async def test_native_rate_limit_is_retryable_without_hidden_worker_retries(
     assert len(sent) == 1
 
 
-@pytest.mark.parametrize("common_sdk", ["chatgroq", "chatmistralai"], indirect=True)
+@pytest.mark.parametrize("common_sdk", ["chatgroq", "chatmistralai", "chatnvidia"], indirect=True)
 @pytest.mark.parametrize(
     "status,kind",
     [
@@ -584,6 +587,7 @@ async def test_native_public_reasoning_is_preserved_in_model_messages(common_sdk
         "chatmistralai",
         "chatbaseten",
         "chatclovax",
+        "chatnvidia",
     }:
         assert any(
             block.get("type") == "reasoning" and "Public reasoning" in block.get("reasoning", "")

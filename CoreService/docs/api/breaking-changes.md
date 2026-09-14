@@ -112,3 +112,14 @@ OpenAPI 仍为 rc.52，151 操作 / 113 路径 / 302 Schema。安装步骤、函
 结论：无新增公共字段/协议枚举、无删除或改名接口、无新增必填参数或数据库迁移；OpenAPI 保持 rc.52 的 151 操作 / 113 路径 / 302 Schema。本批没有针对既有有效 HTTP 请求的破坏性变更。新类型不能降级到仍标记其为 pending 的版本后继续恢复执行，应先结束相关任务并恢复旧版可读的模型/默认引用/工作流配置；不可变 SDK 环境不原地覆盖。
 
 Baseten 仅支持明确的 Model APIs/兼容部署基址，ClovaX 仅接入 /v1/openai 路线；NVIDIA 仍为 pending，不视为已安装或可执行。124 个不同定向场景及验证范围见[本批说明](../implementation/mistral-baseten-clova.md)。
+
+
+## 2026-09-14 · rc.52 / I07m3g：NVIDIA 原生接入
+
+chatnvidia 从 pending 变为 available，目录修订 2026-09-14.4；支持 openai_chat，要求明确模型/基址及已安装 sdk_runtime_ref。目录内容和 ETag 更新，客户端应重新读取。原自定义 NVIDIA 兼容端点不会自动迁移，原配置与冻结任务不被回写。
+
+本接入依赖 NVIDIA 1.4.3 的构造钩子，SDK 安装计划及实际运行均拒绝其他版本。只约束新 chatnvidia 类型，其他已支持 SDK 的版本规则不变。没有新增 HTTP 公共字段、协议枚举、路径、必填参数或数据库迁移，OpenAPI 保持 rc.52 的 151/113/302；没有针对既有有效 HTTP 请求的破坏性变更。
+
+新类型使用用户选择，不自动查询或改写模型/端点；仅支持标准 NIM Chat 路线，旧 VLM 资产和 HTTP 202 轮询不启用，重定向不跟随。完整用量不可得时保持 unavailable，不以原生补零冒充真实用量。这些边界、106 个不同定向场景及真实环境限制见[NVIDIA 接入](../implementation/nvidia-sdk.md)。
+
+降级到仍将 NVIDIA 标记为 pending 的版本前，应先结束对应活动任务，恢复旧版可读的模型/默认引用及工作流配置；不可变 SDK 环境不原地覆盖。升级 NVIDIA SDK 需要重新审核并更新适配，不能只编辑锁内版本。

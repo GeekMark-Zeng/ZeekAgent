@@ -28,7 +28,7 @@ from zeekagent.integrations.package_installation import (
     prepare_dependency_environment,
     require_plain_ancestors,
 )
-from zeekagent.sdk_catalog import SDK_ADAPTERS
+from zeekagent.sdk_catalog import SDK_ADAPTERS, SDK_PINNED_VERSIONS
 
 
 def worker_environment(home: Path) -> dict[str, str]:
@@ -60,6 +60,11 @@ class SDKRuntimePlan(StrictModel):
             raise ValueError(
                 "SDK plans require unique packages and the selected integration package."
             )
+        required_version = SDK_PINNED_VERSIONS.get(self.integration_id)
+        if required_version is not None:
+            root = self.requirements.packages[names.index(adapter[0])]
+            if root.version != required_version:
+                raise ValueError(f"This adapter requires SDK version {required_version}.")
         return self
 
     @property

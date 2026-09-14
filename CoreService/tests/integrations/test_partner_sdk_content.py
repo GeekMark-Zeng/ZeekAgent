@@ -122,6 +122,7 @@ async def test_cerebras_rejects_an_unsupported_native_effort_without_substitutio
         "chatmistralai",
         "chatbaseten",
         "chatclovax",
+        "chatnvidia",
     ],
     indirect=True,
 )

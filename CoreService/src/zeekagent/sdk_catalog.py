@@ -48,5 +48,13 @@ SDK_ADAPTERS = MappingProxyType(
         ),
         "chatbaseten": ("langchain-baseten", "langchain_baseten.ChatBaseten", "openai_chat"),
         "chatclovax": ("langchain-naver", "langchain_naver.ChatClovaX", "openai_chat"),
+        "chatnvidia": (
+            "langchain-nvidia-ai-endpoints",
+            "langchain_nvidia_ai_endpoints.ChatNVIDIA",
+            "openai_chat",
+        ),
     }
 )
+
+# Adapters using pinned internal construction hooks cannot accept arbitrary SDK versions.
+SDK_PINNED_VERSIONS = MappingProxyType({"chatnvidia": "1.4.3"})

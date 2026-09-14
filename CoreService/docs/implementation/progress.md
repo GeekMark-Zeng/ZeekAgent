@@ -4,6 +4,18 @@
 
 本文件按重要改动记录实现范围、验证、限制和提交标题。提交短哈希在后续记录中补充；本条记录与对应改动同次提交，可用标题在仓库 Git 历史中定位。
 
+## 2026-09-14 · I07m3g NVIDIA 原生模型与受控传输
+
+- 实现 ChatNVIDIA 标准 NIM Chat 接入，目录为 **31 available / 52 pending**、20 个 SDK worker、34 种条目/协议组合，修订 2026-09-14.4。NVIDIA 1.4.3 的 Windows x64 / Python 3.12 完整锁共 42 个 wheel，实际安装及导入检查通过；核心依赖不变，SDK 依赖按需下载。
+- 经 docs-langchain/reference-langchain 和实际 wheel 核对：构造默认 finalizer 会发现模型并应用别名/静态地址；原生没有构造前公共客户端注入。采用限于独立 worker 的短期版本绑定钩子，复用原生模型/低层客户端校验，排除发现/改址并恢复钩子。安装计划与实际运行均检查 1.4.3，不把该内部兼容点推广至未来版本。
+- 原生 async session 操作通过有界适配转为既有受控 HTTPX，SDK 继续解析流、思考、工具及 Schema；同步请求拒绝，真实密钥留在核心。每行上限 4 MiB，验证 UTF-8 分片、CRLF、无末尾换行、超限及关闭；202/307 不轮询或跟随，实际 HTTP 状态单独分类，流内未知错误不猜状态或暴露正文。
+- 首轮 13 个通用 NVIDIA 场景中 11 通过、图片格式和工具续轮元数据两项失败；复用官方消息转换修复，保留工具 ID/参数/结果。随后复现原生对部分用量补零，保留原始部分记录并让完整标准用量保持 unavailable；完整计数仍沿用原生转换。结构化输出验证真实 Schema，不要求框架默认省略的 strict 字段出现。
+- **106 个不同定向场景分批通过**：13 个 NVIDIA 通用运行/错误场景、13 个专用目标/传输/版本/用量场景、80 个 API/目录/环境/其他 SDK 内容场景。HTTP 验证包含 Run、Context、公开 reasoning、完整用量和显式发现 Job；失败后只复跑失败/受修复影响的场景，重复不累加。
+- [NVIDIA 接入](nvidia-sdk.md)、任务 I07m3g、安装矩阵、需求台账、能力正文及文末历史、API 兼容性记录同步。旧 NVIDIA 待办文档保留阶段证据并链接最新实现。无新 HTTP 字段、路径、协议值或数据库迁移，仍为 rc.52 的 151/113/302。
+- Ruff、5 个受影响源文件 mypy、4648 个文档本地链接/锚点、302 个 Schema 与 151 个 API 操作对齐检查通过。实际构建最终 wheel，目录/20 份 SDK 锁/桥接模块共 30 个文件与源码逐字节一致，独立解释器从 wheel 成功读取 NVIDIA 安装计划；SDK 依赖未打进核心 wheel。代码/数据保持英文且单文件小于 1500 行。未运行全量套件，本阶段覆盖新增 NVIDIA、共享目录/安装与相关原生 SDK HTTP 场景；用量兼容钩子完成后另复核工具续轮，重复场景不累加。
+- 模拟 HTTP 配合真实 SDK，不作为真实托管账号/自建 NIM/其他 OS/Docker 验收。旧 VLM 资产/202 接口、其余 52 项 SDK、特殊认证、旧依赖/平台锁及完整发布终验继续；正式发布剩余维持暂估 **14%–26%、8–14 开发人日**（环境齐备），父项不全部勾选。
+- 提交：`feat(core): add brokered NVIDIA SDK integration`。
+
 ## 2026-09-14 · I07m3f MistralAI、Baseten 与 ClovaX
 
 - 新增三个原生 SDK，目录现为 **30 available / 53 pending**、19 个 worker、33 种条目/协议组合，修订 2026-09-14.3。通过 docs-langchain/reference-langchain、官方文档及实际 wheel 核对 MistralAI 1.1.6、Baseten 0.2.4、ClovaX/langchain-naver 0.1.1。

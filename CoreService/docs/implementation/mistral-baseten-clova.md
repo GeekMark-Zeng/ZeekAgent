@@ -1,5 +1,7 @@
 # MistralAI、Baseten 与 ClovaX 原生接入
 
+后续更新：下方 NVIDIA 待办的标准 NIM Chat 构造/传输已在 I07m3g 完成，当前边界见[NVIDIA 接入](nvidia-sdk.md)；本文保留 I07m3f 的阶段记录。
+
 [返回索引](../README.md) · [SDK 安装与运行](sdk-runtimes.md) · [当前能力](current-capabilities.md) · [任务清单](task-list.md)
 
 2026-09-14，I07m3f：新增三个原生 SDK，目录修订为 2026-09-14.3。83 项内置条目中 **30 available / 53 pending**，19 项通过独立 SDK worker 执行，另外 11 项使用既有受控客户端，共 33 种条目/协议组合。该数字包含协议接入与历史别名，不等于厂商数量。

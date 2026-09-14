@@ -81,7 +81,7 @@ async def test_builtin_catalog_covers_the_official_evidence_without_enabling_opt
     } == set(AVAILABLE) | {
         (identifier, adapter[2]) for identifier, adapter in SDK_ADAPTERS.items()
     } | {("chatperplexity", "openai_responses")}
-    assert sum(item["implementation_status"] == "pending" for item in items) == 53
+    assert sum(item["implementation_status"] == "pending" for item in items) == 52
     assert all("vision" not in item and "multimodal" not in item for item in items)
     assert (await client.get("/api/v1/providers")).json()["items"] == []
     assert not (app.state.settings.data_dir / "config.yaml").exists()

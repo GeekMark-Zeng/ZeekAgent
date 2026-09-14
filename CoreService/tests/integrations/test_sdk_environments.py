@@ -58,6 +58,15 @@ def test_runtime_plan_requires_root_and_complete_hash_declarations(invalid):
         SDKRuntimePlan.model_validate(value)
 
 
+def test_nvidia_plan_rejects_an_unaudited_version_before_installation():
+    value = runtime_plan().model_dump(mode="json")
+    value["integration_id"] = "chatnvidia"
+    root = value["requirements"]["packages"][0]
+    root.update(name="langchain-nvidia-ai-endpoints", version="1.4.4")
+    with pytest.raises(ValidationError, match="requires SDK version 1.4.3"):
+        SDKRuntimePlan.model_validate(value)
+
+
 def test_incomplete_runtime_is_not_executable_and_cannot_escape_storage(tmp_path):
     storage = SDKEnvironments(tmp_path)
     plan = runtime_plan()

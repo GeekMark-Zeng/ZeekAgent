@@ -93,7 +93,8 @@ CoreService/docs/
 | [配置与恢复边界](implementation/configuration-continuation.md) | 活动/排队配置冻结、权限变化、重启恢复和 MCP 可写挂载修正 |
 | [后续四种原生 SDK](implementation/partner-sdk-adapters.md) | Fireworks、Together、xAI、Perplexity 的协议、按需安装及内容适配边界 |
 | [Cerebras、Nebius、SambaNova 与 Upstage](implementation/additional-sdk-adapters.md) | 独立依赖锁、原生结构化输出、图片/公开 reasoning 补充与验收边界 |
-| [MistralAI、Baseten 与 ClovaX](implementation/mistral-baseten-clova.md) | 原生 HTTPX、兼容端点、公开思考输出及 NVIDIA 传输待办 |
+| [MistralAI、Baseten 与 ClovaX](implementation/mistral-baseten-clova.md) | 原生 HTTPX、兼容端点、公开思考输出及该阶段适配边界 |
+| [NVIDIA 原生接入](implementation/nvidia-sdk.md) | 精确模型/端点、版本锁、受控异步传输、图片/工具转换及流边界 |
 | [权限判定核心](implementation/permissions.md) | D46/D47、强制限制交集、Plan 写目录和真实路径判定的已交付边界 |
 | [审批记录与授权](implementation/approvals.md) | 六个审批/Grant API、首个有效决定、撤销、快照与尚未接入的执行边界 |
 | [后台 Job 审批与续队列](implementation/job-approvals.md) | 非 Agent 作业持久等待、原子续队列和审批/线程收尾竞态 |

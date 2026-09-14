@@ -1,5 +1,7 @@
 # 前 33 个聊天模型集成核验
 
+2026-09-14 I07m3g 补充：NVIDIA 1.4.3 的受控构造/传输、标准消息和版本锁已接入，见[NVIDIA 说明](nvidia-sdk.md)。下方保留原始构造证据。
+
 2026-09-14 I07m3f 补充：MistralAI、Baseten 运行接入及 NVIDIA 构造/传输待办见[本批说明](mistral-baseten-clova.md)；下方保留原始证据。
 
 2026-09-14 I07m3e 补充：Cerebras、SambaNova 和 Upstage 的精确 SDK、原生客户端、内容兼容和 Windows 锁见[新增适配](additional-sdk-adapters.md)。以下保留原始目录核验记录。

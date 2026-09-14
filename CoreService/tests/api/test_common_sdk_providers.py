@@ -26,6 +26,7 @@ PUBLIC_REASONING_SDKS = {
     "chatmistralai",
     "chatbaseten",
     "chatclovax",
+    "chatnvidia",
 }
 
 
@@ -150,6 +151,7 @@ async def test_new_native_protocol_runs_and_discovers_through_http_jobs(
         ("chatmistralai", "openai_chat"),
         ("chatbaseten", "openai_chat"),
         ("chatclovax", "openai_chat"),
+        ("chatnvidia", "openai_chat"),
     ],
     indirect=["common_sdk"],
 )

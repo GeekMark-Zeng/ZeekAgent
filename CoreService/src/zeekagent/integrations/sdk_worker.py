@@ -82,6 +82,9 @@ async def invoke(channel: Channel, request: dict[str, Any]) -> None:
             model = model.bind_tools(options.pop("tools"), **options)
             options = {}
         messages = messages_module.messages_from_dict(request["messages"])
+        if integration_id == "chatnvidia":
+            adapter = importlib.import_module("sdk_worker_nvidia")
+            messages = adapter.nvidia_messages(messages)
         if integration_id in {"chatperplexity", "chatsambanova"}:
             content = importlib.import_module("sdk_worker_content")
             messages = content.openai_message_blocks(
