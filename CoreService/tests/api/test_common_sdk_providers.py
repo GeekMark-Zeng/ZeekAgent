@@ -13,6 +13,7 @@ from tests.api.test_providers import provider_service as provider_service
 from tests.api.test_run_execution import wait_status
 from tests.integrations.test_common_sdk_models import COMMON, native_response, selected_sdk
 from tests.integrations.test_common_sdk_models import common_sdk as common_sdk
+from tests.integrations.test_models import chat_stream
 from tests.integrations.test_sdk_models import isolate_sdk_storage
 from zeekagent.api.app import create_app
 from zeekagent.config import AppSettings
@@ -122,3 +123,106 @@ async def test_new_native_protocol_runs_and_discovers_through_http_jobs(
             models = await client.get(f"/api/v1/providers/{provider.json()['id']}/models")
             assert any(m.get("kind") == "discovered" for m in models.json()["items"])
             assert len(sent) == 2
+
+
+@pytest.mark.parametrize(
+    "common_sdk,protocol",
+    [
+        ("chatfireworks", "openai_chat"),
+        ("chattogether", "openai_chat"),
+        ("chatxai", "openai_chat"),
+        ("chatperplexity", "openai_chat"),
+        ("chatperplexity", "openai_responses"),
+    ],
+    indirect=["common_sdk"],
+)
+async def test_partner_sdk_completes_http_run_and_captures_native_context(
+    common_sdk, protocol, tmp_path, monkeypatch
+):
+    root, identifier, reference = common_sdk
+    sent = []
+
+    def respond(request):
+        sent.append(request)
+        if identifier == "chatperplexity" and protocol == "openai_chat":
+            return httpx2.Response(
+                200, headers={"content-type": "text/event-stream"}, text=chat_stream()
+            )
+        response = native_response(identifier)
+        if identifier == "chatperplexity":
+            return httpx2.Response(
+                200,
+                headers=response.headers,
+                text=response.text.replace(
+                    '"output": [',
+                    '"reasoning_steps": [{"text": "Public API reasoning"}], "output": [',
+                ),
+            )
+        return response
+
+    isolate_sdk_storage(monkeypatch, root)
+    app = create_app(AppSettings(data_dir=tmp_path), model_transport=httpx2.MockTransport(respond))
+    async with app.router.lifespan_context(app):
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app), base_url="http://127.0.0.1:8765"
+        ) as client:
+            definition = selected_sdk(identifier, reference).provider.model_dump(mode="json")
+            definition["protocol"] = protocol
+            if identifier == "chatperplexity" and protocol == "openai_chat":
+                definition["model_profiles"][0].update(name="sonar-pro", tool_calling=False)
+            created = await create(client, key="partner", definition=definition)
+            assert created.status_code == 201 and created.json()["diagnostics"] == [], created.text
+            assert_design_schema("Provider", created.json())
+            session = (
+                await client.post(
+                    "/api/v1/sessions",
+                    headers={"Idempotency-Key": "session"},
+                    json={
+                        "workspace_id": None,
+                        "execution_mode": "trusted_local",
+                        "model_ref": created.json()["id"]
+                        + "/"
+                        + definition["model_profiles"][0]["name"],
+                    },
+                )
+            ).json()
+            accepted = await client.post(
+                f"/api/v1/sessions/{session['id']}/turns",
+                headers={"Idempotency-Key": "turn"},
+                json={"input": {"content_blocks": [{"type": "text", "text": "Hello"}]}},
+            )
+            assert accepted.status_code == 202, accepted.text
+            run = await wait_status(
+                client,
+                accepted.json()["run_id"],
+                {"succeeded", "failed", "paused", "recovery_required"},
+                timeout_seconds=30,
+            )
+            assert run["status"] == "succeeded", run
+            assert run["usage"]["total_tokens"] == 5 and len(sent) == 1
+            context = (await client.get(f"/api/v1/sessions/{session['id']}/context")).json()
+            assert_design_schema("Context", context)
+            assert context["reasoning_effort"] == "high"
+            assert context["max_output_tokens"] == 128
+            assert context["model_ref"] == session["model_ref"]
+            if identifier == "chatperplexity" and protocol == "openai_responses":
+                history = (await client.get(f"/api/v1/sessions/{session['id']}/messages")).json()[
+                    "items"
+                ]
+                assert any(
+                    block["type"] == "reasoning" and "Public API reasoning" in block["text"]
+                    for message in history
+                    for block in message["content_blocks"]
+                )
+            expected = (
+                "/v1/responses"
+                if protocol == "openai_responses"
+                else (
+                    "/inference/v1/chat/completions"
+                    if identifier == "chatfireworks"
+                    else "/chat/completions"
+                    if identifier == "chatperplexity"
+                    else "/v1/chat/completions"
+                )
+            )
+            assert sent[0].url.path == expected

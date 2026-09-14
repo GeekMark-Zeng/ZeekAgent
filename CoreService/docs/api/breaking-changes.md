@@ -78,3 +78,15 @@
 已有 403 ErrorResponse、Job/Operation 和审批结构均未改变，无新增必填字段或路径。模块化 YAML、单文件 JSON 和运行时 OpenAPI 同步更新连接说明。13 个新增联合场景与相关回归见[配置恢复验收](../implementation/configuration-continuation.md)及[实施记录](../implementation/progress.md)。
 
 同键重试已接受请求仍返回原幂等响应；这里的 201→403 指需重新进行接受检查的新逻辑请求。缓存 201 不绕过现有 Job 真正启动前的权限复核。
+
+## 2026-09-14：四种新增原生 SDK（I07m3d，rc.52）
+
+新增 ChatFireworks、ChatTogether、ChatXAI、ChatPerplexity 的执行与平台锁；目录 revision 更新为 2026-09-14.1，23 available / 60 pending。没有删除/改名路径、增加必填字段、缩减枚举或改变既有有效请求的权限要求，**没有新的 HTTP 结构破坏性变更**；旧配置和核心依赖锁保持不变。
+
+- 新选择这些 integration_id 时必须提供已安装的 sdk_runtime_ref。它们此前处于 pending，不能作为可执行配置保存，因此没有把既有可用配置改成缺字段失败。
+- Perplexity 使用既有 openai_chat/openai_responses 枚举值，显式固定协议，不自动跳转。Fireworks 原生 base_url 使用 `/inference` 根，SDK 添加 `/v1`；已有自定义 OpenAI Fireworks 配置的 `/inference/v1` 语义不改变，不自动迁移两种接入。
+- Provider 目录状态、协议数组、默认端点和 ETag 会随修订变化。客户端应读取目录，不能把原 19 个 available 或单协议数组当固定契约。
+- 使用新 SDK 资源后降级到不认识这些执行类型的旧代码，不能期待恢复这些 Run；须先完成活动任务并恢复旧版本可读的配置。旧类型的运行不新增工具或协议权限。
+- Perplexity 公开 reasoning_steps 被原样投影到已有 reasoning 内容块；没有新增消息/SSE 类型。强制 tool_choice 不受锁定 SDK 支持时保留失败，不静默丢弃。
+
+OpenAPI 仍为 rc.52，151 操作 / 113 路径 / 302 Schema。安装步骤、函数工具/模型发现限制和实际验证见[接入说明](../implementation/partner-sdk-adapters.md)。提交：`feat(core): add Fireworks Together xAI and Perplexity SDK adapters`。

@@ -82,7 +82,14 @@ async def invoke(channel: Channel, request: dict[str, Any]) -> None:
             model = model.bind_tools(options.pop("tools"), **options)
             options = {}
         messages = messages_module.messages_from_dict(request["messages"])
+        if integration_id == "chatperplexity":
+            content = importlib.import_module("sdk_worker_content")
+            messages = content.perplexity_messages(
+                messages, responses=request["parameters"]["use_responses_api"]
+            )
         async for chunk in model.astream(messages, **options):
+            if integration_id == "chatperplexity":
+                chunk = content.perplexity_public_output(chunk)
             if chunk.type == "ai":
                 # Some native adapters intentionally disable streaming for JSON Schema output.
                 chunk = messages_module.AIMessageChunk(

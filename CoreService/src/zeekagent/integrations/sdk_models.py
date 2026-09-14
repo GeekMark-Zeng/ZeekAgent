@@ -254,6 +254,13 @@ class SDKSession:
             suffix = "/chat/completions"
             if self.provider.integration_id == "chatgroq":
                 suffix = "/openai/v1/chat/completions"
+            elif self.provider.integration_id == "chatfireworks":
+                suffix = "/v1/chat/completions"
+            elif (
+                self.provider.integration_id == "chatperplexity"
+                and self.provider.protocol == "openai_responses"
+            ):
+                suffix = "/v1/responses"
             elif self.provider.protocol == "ollama_chat":
                 suffix = "/api/chat"
             elif self.provider.protocol == "google_genai":
@@ -400,6 +407,8 @@ class SDKChatModel(BaseChatModel):
         }
         if binding.profile.reasoning_effort is not None:
             parameters["reasoning_effort"] = binding.profile.reasoning_effort
+        if binding.provider.integration_id == "chatperplexity":
+            parameters["use_responses_api"] = binding.provider.protocol == "openai_responses"
         if stop is not None:
             kwargs["stop"] = stop
         async for frame in self.session.stream(

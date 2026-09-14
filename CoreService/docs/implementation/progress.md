@@ -4,6 +4,18 @@
 
 本文件按重要改动记录实现范围、验证、限制和提交标题。提交短哈希在后续记录中补充；本条记录与对应改动同次提交，可用标题在仓库 Git 历史中定位。
 
+## 2026-09-14 · I07m3d Fireworks、Together、xAI 与 Perplexity
+
+- 新增四个原生 SDK worker 接入和 Windows x64/Python 3.12 完整哈希锁，实际安装成功。目录 revision=2026-09-14.1，现为 23 available / 60 pending，12 个 SDK、26 个条目/协议组合；Perplexity 显式支持 Chat/Responses 两路线，函数工具使用 Responses 模型。
+- 通过 docs-langchain/reference-langchain、PyPI 元数据及实际 wheel 源码核对构造和消息转换。Fireworks 1.6.1 使用 fireworks-ai 1.2.11；Together 0.4.0、xAI 1.3.0；Perplexity 1.4.1 使用 perplexityai 0.43.5。SDK 的 langchain-core 1.6.3 与核心环境隔离，未修改核心 uv.lock/requirements.lock.txt。
+- 首次原生测试发现 Fireworks SDK 会追加 /v1，收窄到正确的 /v1/chat/completions 路径并明确 inference 根；未扩大受控 HTTP 的主机/路径权限。Fireworks/Together 转换遗漏公开 reasoning、Perplexity 标准图片导致原生校验失败，先用真实 SDK 复现再补最小内容适配。Perplexity reasoning_steps 原生虽保留元数据但未进入公开消息块，再补标准 reasoning 投影并验证公共历史读回。原有流解析/工具绑定/JSON Schema/异常转换仍由 SDK 执行，没有重写 Agent 循环。
+- 新增四种 SDK 的 28 个运行场景分批通过；API/目录/环境及专用内容 54 项、原有 SDK 和 HTTP 回归 69 项通过，共 **151 个不同定向场景**。覆盖图片、思考强度、公开 reasoning、工具循环、结构化结果、取消、目标撤销、限流且无隐式重试、五种条目/协议 HTTP Run 与 Context；失败后只运行失败或相关变动集合。原 Ollama 测试的输入窗口断言改为使用配置值，适应 I16i 已调整的模拟模型额度。
+- 四份锁分别为 46/47/47/35 个 wheel，安装成功后从核心 wheel 中读取安装计划并核对引用。实际构建和检查 SDK 锁/辅助模块内容，SDK 本身和模型权重未打进核心 wheel。实际 SDK 调用使用模拟 Provider，不作为云账号、官方全部模型目录或其他平台验收；Fireworks 账号级/Perplexity 专用模型发现仍未新增。
+- 更新任务、[接入说明](partner-sdk-adapters.md)、当前能力正文/文末历史、安装矩阵和 API 兼容性记录。API 结构仍为 rc.52、151/113/302；没有新路径、公共字段或协议枚举，不自动迁移已有自定义端点配置。
+- Ruff、五个受影响源文件 mypy、4591 个本地文档链接/锚点、全部 302 个 Schema 与 API 操作对齐检查通过；最终 wheel 的目录、12 份 SDK 锁及桥接模块与源码逐字节一致。所有改动代码/数据保持英文且单文件小于 1500 行。全量套件未运行，本阶段覆盖新增和原有 SDK、公开 HTTP、目录与安装受影响集合。
+- 正式发布剩余暂估 **14%–26%、8–14 开发人日**（环境齐备）。其余 60 项特殊 SDK、其他平台锁、旧 LangChain 组合、真实服务及跨平台终验继续；I07m3d 完成，不勾选 I07m 全部范围。
+- 提交：`feat(core): add Fireworks Together xAI and Perplexity SDK adapters`。
+
 ## 2026-09-14 · I26g4d 配置、权限与重启恢复联合验收
 
 - 新增实际 FastAPI/LangGraph 组合验证：等待审批时排队旧任务，再修改会话模式/模型、模型 Profile 强度/窗口/输出额度并 clear；同进程和实际服务重启分别核对旧 Run 的线程/代次/配置摘要、真实请求、上下文来源及原始文件效果。已接受队列保持原配置，新接受 Turn 才使用新设置和 epoch。

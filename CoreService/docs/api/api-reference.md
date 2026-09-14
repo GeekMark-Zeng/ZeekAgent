@@ -2614,7 +2614,7 @@ ModelProfile 可设置 `reasoning: true` 和 `reasoning_effort`；可选 `reason
 
 无参数，一次返回随服务发布的完整有界目录，当前为 83 项；不分页、不导入可选 SDK、不发现远端模型、不创建已配置 Provider。返回目录 revision、来源链接与条目，ETag 为当前响应内容摘要。
 
-implementation_status=available 只表示适配器已实现，凭据、端点和实际模型能力仍需配置与验证。pending 表示尚无运行适配器，不能将其静默改走别的协议。当前 11 项复用核心客户端，ChatDeepSeek 通过独立 SDK worker 执行，其余 71 项仍待 SDK 工厂。available 不表示对应 SDK 环境已经安装。
+implementation_status=available 只表示适配器已实现，凭据、端点和实际模型能力仍需配置与验证。pending 表示尚无运行适配器，不能将其静默改走别的协议。当前 11 项复用核心客户端，12 项使用独立 SDK worker，共 23 available / 60 pending。新增 Fireworks、Together、xAI 与 Perplexity；后者可显式选择 openai_chat 或 openai_responses，函数工具须使用支持它们的 Responses 模型。available 不表示对应 SDK 环境已经安装，详见[新增接入](../implementation/partner-sdk-adapters.md)。
 
 | 状态码 | 数据模型 | 响应头 |
 |---|---|---|

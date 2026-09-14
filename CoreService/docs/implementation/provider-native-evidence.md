@@ -1,5 +1,7 @@
 # 前 33 个聊天模型集成核验
 
+2026-09-14 补充：Fireworks、Together、xAI 和 Perplexity 的实际 SDK、HTTP 注入、图片/公开 reasoning 补充及 Windows 安装锁见[I07m3d 接入说明](partner-sdk-adapters.md)。下方 JSON 保留初始构造证据；当前可执行协议和特殊客户端构造以已实现说明与目录为准。
+
 核验日期：2026-09-13。范围为官方 `All chat models` 表从 `AzureChatOpenAI` 到 `ChatUpstage` 的 33 个目录项。使用 `docs-langchain` MCP 核对目录、`reference-langchain` MCP 核对公开符号，并用官方集成详情、上游源码和维护者 PyPI 页面补充缺失信息。
 
 以下 JSON 是注册表的输入建议，不是安装验证结果。字段只表示对应构造参数名称；`null` 表示没有已核实的通用单字段映射，必须参考特殊工厂说明。`entry` 保留目录原名，`class` 为建议调用的当前真实类。`special_factory` 是本文的实现标签，不是上游 API。普通 HTTP 集成无需在本机安装推理服务器。能力应由实际模型与用户设置决定，目录的多模态 `false` 不可作为硬性拒绝依据。

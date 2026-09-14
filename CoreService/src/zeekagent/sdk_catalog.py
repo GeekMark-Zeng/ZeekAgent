@@ -2,7 +2,7 @@
 
 from types import MappingProxyType
 
-# Package, public import path, and native wire protocol. This is not the full UI catalog.
+# Package, public import path, and default wire protocol. This is not the full UI catalog.
 SDK_ADAPTERS = MappingProxyType(
     {
         "chatdeepseek": ("langchain-deepseek", "langchain_deepseek.ChatDeepSeek", "openai_chat"),
@@ -21,5 +21,17 @@ SDK_ADAPTERS = MappingProxyType(
             "google_genai",
         ),
         "chatollama": ("langchain-ollama", "langchain_ollama.ChatOllama", "ollama_chat"),
+        "chatfireworks": (
+            "langchain-fireworks",
+            "langchain_fireworks.ChatFireworks",
+            "openai_chat",
+        ),
+        "chattogether": ("langchain-together", "langchain_together.ChatTogether", "openai_chat"),
+        "chatxai": ("langchain-xai", "langchain_xai.ChatXAI", "openai_chat"),
+        "chatperplexity": (
+            "langchain-perplexity",
+            "langchain_perplexity.ChatPerplexity",
+            "openai_chat",
+        ),
     }
 )

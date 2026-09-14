@@ -14,7 +14,13 @@ from langchain_core.exceptions import ModelRateLimitError
 from langchain_core.messages import HumanMessage
 from pydantic import BaseModel
 
-from tests.integrations.test_models import binding, chat_stream, event, key_reference
+from tests.integrations.test_models import (
+    binding,
+    chat_stream,
+    event,
+    key_reference,
+    responses_stream,
+)
 from tests.integrations.test_models import credentials as credentials
 from tests.runtime.test_file_tools import tool_stream
 from zeekagent.domain.errors import ErrorCode, ServiceError
@@ -57,6 +63,11 @@ def selected_sdk(identifier, reference, credential_ref=None):
         value["base_url"] = "https://model.example.test"
     if identifier == "chatgooglegenerativeai":
         value["model_profiles"][0]["name"] = "gemini-3.1-pro-preview"
+    if identifier == "chatfireworks":
+        value["base_url"] = "https://model.example.test/inference"
+    if identifier == "chatperplexity":
+        value.update(protocol="openai_responses", base_url="https://model.example.test")
+        value["model_profiles"][0]["name"] = "openai/gpt-5"
     value["model_profiles"][0].update(reasoning=True, reasoning_effort="high")
     selected.provider = ProviderDefinition.model_validate(value)
     selected.profile = selected.provider.model_profiles[0]
@@ -65,6 +76,32 @@ def selected_sdk(identifier, reference, credential_ref=None):
 
 
 def native_response(identifier, text="Hello", tool=False):
+    if identifier == "chatperplexity":
+        if tool:
+            call = {
+                "type": "function_call",
+                "id": "function_native",
+                "call_id": "call_native",
+                "name": "double",
+                "arguments": '{"value":6}',
+                "status": "completed",
+            }
+            stream = event({"type": "response.output_item.done", "output_index": 0, "item": call})
+            stream += event(
+                {
+                    "type": "response.completed",
+                    "response": {
+                        "id": "resp_native",
+                        "object": "response",
+                        "status": "completed",
+                        "output": [call],
+                        "usage": {"input_tokens": 4, "output_tokens": 1, "total_tokens": 5},
+                    },
+                }
+            )
+        else:
+            stream = responses_stream().replace('"Hello"', json.dumps(text))
+        return httpx2.Response(200, headers={"content-type": "text/event-stream"}, text=stream)
     if identifier == "chatgroq" and not tool:
         stream = (
             chat_stream()
@@ -164,11 +201,19 @@ async def test_native_worker_sends_images_effort_limits_and_owner_credentials(
             assert sent[0].url.path == "/api/chat"
             assert body["think"] == "high"
             assert body["options"]["num_predict"] == 128
-            assert body["options"]["num_ctx"] == 2176
+            assert body["options"]["num_ctx"] == selected.profile.input_token_limit + 128
         elif identifier == "chatopenrouter":
             assert body["reasoning"]["effort"] == "high"
         else:
             assert body["reasoning_effort"] == "high"
+        if identifier == "chatperplexity":
+            assert sent[0].url.path == "/v1/responses"
+            assert body["max_output_tokens"] == 128
+            content = next(item["content"] for item in body["input"] if item["role"] == "user")
+            assert content == [
+                {"type": "input_text", "text": "Describe this image."},
+                {"type": "input_image", "image_url": "data:image/png;base64,AA=="},
+            ]
 
 
 async def test_native_sdk_tool_result_returns_to_the_same_agent_loop(common_sdk, credentials):
@@ -441,9 +486,13 @@ async def test_native_public_reasoning_is_preserved_in_model_messages(common_sdk
             text = text.replace(
                 '"content": "Hello"', '"content": "Hello", "thinking": "Public reasoning"'
             )
-        elif identifier in {"chatopenrouter", "chatgroq"}:
+        elif identifier in {"chatopenrouter", "chatgroq", "chattogether"}:
             text = text.replace(
                 '"content": "Hello"', '"content": "Hello", "reasoning": "Public reasoning"'
+            )
+        elif identifier == "chatperplexity":
+            text = text.replace(
+                '"output": [', '"reasoning_steps": [{"text": "Public reasoning"}], "output": ['
             )
         else:
             text = text.replace(
@@ -460,3 +509,8 @@ async def test_native_public_reasoning_is_preserved_in_model_messages(common_sdk
         answer = await model.ainvoke("Hello")
     assert answer.text == "Hello"
     assert "Public reasoning" in json.dumps(answer.model_dump())
+    if identifier in {"chatfireworks", "chattogether", "chatperplexity"}:
+        assert any(
+            block.get("type") == "reasoning" and "Public reasoning" in block.get("reasoning", "")
+            for block in answer.content_blocks
+        )

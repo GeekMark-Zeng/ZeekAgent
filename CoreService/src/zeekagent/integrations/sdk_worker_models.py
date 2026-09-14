@@ -13,6 +13,10 @@ else:
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
     SDK_ADAPTERS = importlib.import_module("sdk_catalog").SDK_ADAPTERS
 
+content_adapters = importlib.import_module(
+    "zeekagent.integrations.sdk_worker_content" if __package__ else "sdk_worker_content"
+)
+
 
 def native_class(integration_id: str) -> Any:
     module, name = SDK_ADAPTERS[integration_id][1].rsplit(".", 1)
@@ -37,6 +41,10 @@ async def native_model(
     timeout = parameters.pop("timeout")
     common = {"cache": False, "output_version": "v1"}
     model_class = native_class(integration_id)
+    if integration_id == "chattogether":
+        model_class = content_adapters.together_with_reasoning(model_class)
+    elif integration_id == "chatfireworks":
+        model_class = content_adapters.fireworks_with_reasoning(model_class)
     async with http.AsyncClient(transport=broker, trust_env=False) as async_http:
         with http.Client(transport=reject, trust_env=False) as sync_http:
             if integration_id == "chatgooglegenerativeai":
@@ -63,6 +71,40 @@ async def native_model(
                     yield model
                 finally:
                     await model.aclose()
+                return
+            if integration_id in {"chatfireworks", "chatperplexity"}:
+                sdk = importlib.import_module(
+                    "fireworks" if integration_id == "chatfireworks" else "perplexity"
+                )
+                sdk_name = "Fireworks" if integration_id == "chatfireworks" else "Perplexity"
+                client_parameters = {
+                    "api_key": "zeek-managed-credential",
+                    "base_url": parameters.pop("base_url"),
+                    "max_retries": 0,
+                    "timeout": timeout,
+                }
+                async with getattr(sdk, "Async" + sdk_name)(
+                    **client_parameters, http_client=async_http
+                ) as async_sdk:
+                    with getattr(sdk, sdk_name)(
+                        **client_parameters, http_client=sync_http
+                    ) as sync_sdk:
+                        model = model_class(
+                            **parameters,
+                            **common,
+                            api_key="zeek-managed-credential",
+                            client=sync_sdk.chat.completions
+                            if integration_id == "chatfireworks"
+                            else sync_sdk,
+                            async_client=content_adapters.FireworksReasoningClient(
+                                async_sdk.chat.completions
+                            )
+                            if integration_id == "chatfireworks"
+                            else async_sdk,
+                            max_retries=0,
+                            timeout=timeout,
+                        )
+                        yield model
                 return
             if integration_id == "chatollama":
                 parameters["num_predict"] = parameters.pop("max_tokens")

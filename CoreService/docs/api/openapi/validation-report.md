@@ -1,5 +1,7 @@
 # OpenAPI 文档验证记录
 
+2026-09-14 I07m3d：新增四个 SDK 接入及 Perplexity 显式 Chat/Responses 路线，使用既有字段和协议枚举，机器规范没有结构变化，仍为 rc.52、151 操作/113 路径/302 Schema。公开目录实际为 23 available / 60 pending；151 个不同 SDK/API/目录/环境场景分批通过，全部 Schema 与运行时操作再次核对。4591 个本地文档链接/锚点通过，新增 SDK 环境实际安装且 wheel 资源核验完成；未作为真实云账号或跨平台终验。
+
 2026-09-14 I26g4d：规范仍为 rc.52、151 操作/113 路径/302 模型。仅 createMcpConnection 的 description 补充活动 Run 冻结只读权限在接受和启动前的限制；JSON 与上一提交相比只改变该说明，并与模块化 YAML 的对应字段一致。两份规范通过 openapi-spec-validator，全部 302 个 Schema 通过 Draft 2020-12 校验，运行时操作目录对齐。部分新请求由 201 改为 403 的兼容性影响和迁移说明见[变更记录](../breaking-changes.md)；57 个定向场景分批通过，4575 个文档本地链接/锚点已核对。
 
 2026-09-14 I16i 即时记忆工具：没有公共 HTTP schema 变化，规范保持 rc.52、151 操作/113 路径/302 模型；与运行时操作目录核对通过。新增 remember_memory 属于模型工具，使用既有 Turn、Memory、Context、SSE 和恢复 API；来源含义与内部运行版本的回滚限制见[兼容性记录](../breaking-changes.md)。111 个不同定向场景分批通过，4551 个文档链接/锚点检查通过；未把本批工具参数新增为不存在的公共 HTTP 接口。

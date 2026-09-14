@@ -4,7 +4,7 @@
 
 ## 当前交付范围
 
-I07m3a 接入 ChatDeepSeek，I07m3c 增加 Gemini Developer API、Ollama、Groq、OpenRouter、Qwen/QwQ 和 Moonshot。原生 SDK、流式消息和工具绑定在独立 Python 环境中运行；原有三协议客户端继续可用。当前目录共 83 项，其中 11 项使用原受控客户端，8 项使用 worker，其余 64 项为 pending。
+I07m3a 接入 ChatDeepSeek，I07m3c 增加 Gemini Developer API、Ollama、Groq、OpenRouter、Qwen/QwQ 和 Moonshot。原生 SDK、流式消息和工具绑定在独立 Python 环境中运行；原有三协议客户端继续可用。I07m3d 继续加入 Fireworks、Together、xAI 和 Perplexity，后者支持显式 Chat/Responses 选择。当前目录共 83 项，其中 11 项使用原受控客户端，12 项使用 worker，其余 60 项为 pending；新增适配及必要内容兼容见[本批说明](partner-sdk-adapters.md)。
 
 ```mermaid
 flowchart LR
@@ -20,7 +20,7 @@ flowchart LR
 
 ## 安装
 
-本阶段随 wheel 提供八种接入的 Windows x64 / Python 3.12 完整哈希锁。核心 wheel 只包含小型锁文件和桥接代码；执行安装命令时才下载 SDK 及依赖。下面命令中的 chatdeepseek 可换为下表任一 integration_id。
+本阶段随 wheel 提供十二种接入的 Windows x64 / Python 3.12 完整哈希锁。核心 wheel 只包含小型锁文件和桥接代码；执行安装命令时才下载 SDK 及依赖。下面命令中的 chatdeepseek 可换为下表任一 integration_id。
 
 ```powershell
 zeekagent provider-runtime validate chatdeepseek
@@ -37,7 +37,7 @@ zeekagent provider-runtime install chatdeepseek --data-dir C:\path\to\service-da
 
 --proxy-env 仅影响安装进程，不改变模型连接策略。--verbose 将安装输出写到 stderr，stdout 仍输出 JSON。默认安装期限 600 秒，可覆盖；导入验证另有 30 秒上限。
 
-也可将第一个位置参数换成审核过的 JSON 锁文件路径。计划包含 schema_version、integration_id、system、machine、requirements；requirements 使用现有完整 wheel 哈希结构，每个包必须给出名称、精确版本和 SHA-256。安装只允许 wheel，缺失依赖哈希或不匹配时失败，不转源码构建。只接受已实现的八种 SDK 接入，不允许任意导入类；其他平台须提供对应平台锁，本阶段没有提供或验证 macOS/Linux 的 SDK 锁。
+也可将第一个位置参数换成审核过的 JSON 锁文件路径。计划包含 schema_version、integration_id、system、machine、requirements；requirements 使用现有完整 wheel 哈希结构，每个包必须给出名称、精确版本和 SHA-256。安装只允许 wheel，缺失依赖哈希或不匹配时失败，不转源码构建。只接受已实现的十二种 SDK 接入，不允许任意导入类；其他平台须提供对应平台锁，本阶段没有提供或验证 macOS/Linux 的 SDK 锁。
 
 | integration_id | 固定原生集成包 | 锁内 wheel 数 | protocol | base_url 示例 |
 |---|---|---|---|---|
@@ -49,8 +49,13 @@ zeekagent provider-runtime install chatdeepseek --data-dir C:\path\to\service-da
 | chatmoonshot | langchain-moonshot 0.1.0 | 39 | openai_chat | https://api.moonshot.ai/v1 |
 | chatgooglegenerativeai | langchain-google-genai 4.4.0 | 42 | google_genai | https://generativelanguage.googleapis.com |
 | chatollama | langchain-ollama 1.1.0 | 35 | ollama_chat | http://127.0.0.1:11434 |
+| chatfireworks | langchain-fireworks 1.6.1 | 46 | openai_chat | https://api.fireworks.ai/inference |
+| chattogether | langchain-together 0.4.0 | 47 | openai_chat | https://api.together.xyz/v1 |
+| chatxai | langchain-xai 1.3.0 | 47 | openai_chat | https://api.x.ai/v1 |
+| chatperplexity | langchain-perplexity 1.4.1 | 35 | openai_chat / openai_responses | https://api.perplexity.ai |
 
-示例地址不自动填写。Groq 的 SDK 自带 `/openai/v1`，base_url 应为服务根；Google 固定 Developer API `v1beta`，不自动选择 Vertex AI 或读取 ADC。Ollama 需要用户事先准备服务及模型，安装器不下载权重。Qwen/QwQ 使用同包的两个原生类，仍各自绑定明确环境身份。
+
+示例地址不自动填写。Fireworks 原生 SDK 添加 `/v1`，应使用 `/inference` 根；Perplexity 两种协议分别调用 `/chat/completions` 和 `/v1/responses`，不会自动切换。Groq 的 SDK 自带 `/openai/v1`，base_url 应为服务根；Google 固定 Developer API `v1beta`，不自动选择 Vertex AI 或读取 ADC。Ollama 需要用户事先准备服务及模型，安装器不下载权重。Qwen/QwQ 使用同包的两个原生类，仍各自绑定明确环境身份。
 
 OpenRouter 锁使用 openrouter 0.11.46，Google 使用 google-genai 2.23.0，Ollama 使用 ollama 0.6.2；根包约束与完整哈希锁共同确定传递依赖，不直接安装某个 SDK 的任意最新版本。核心 requirements.lock.txt/uv.lock 不因此变更。
 
@@ -107,3 +112,6 @@ I07m3c 已实际安装七个新增环境，并对全部新增接入验证图片/
 这些结果不等于真实云账号或本机 Ollama 推理服务联调，不证明 LangChain 0.3 或其他 64 项接入已经兼容，也不表示 macOS/Linux 已验收。自动依赖解析、更多平台锁、其他特殊工厂及完整发布验收继续由 I07m2b–m4 承接。精确验证数量和提交见[能力文档末尾记录](current-capabilities.md#10-能力与-api-变更记录持续追加)。
 
 框架依据通过 LangChain MCP 查询：[ChatGroq](https://reference.langchain.com/python/langchain-groq/langchain_groq/chat_models/ChatGroq)、[ChatGoogleGenerativeAI](https://reference.langchain.com/python/langchain-google-genai/langchain_google_genai/chat_models/ChatGoogleGenerativeAI)、[ChatOllama](https://reference.langchain.com/python/langchain-ollama/langchain_ollama/chat_models/ChatOllama)。同时检查锁内实际 wheel 源码并执行原生客户端，不根据类名猜测 HTTP 路径或 JSON 参数。
+
+
+I07m3d 更新：四个新增环境均实际安装；151 个不同定向场景分批通过，新增五个条目/协议 HTTP 运行、Context 和 Perplexity 公开 reasoning 历史读回已核验，实际 wheel 包含四份锁及内容辅助模块。核心依赖仍未升级，尚未接通的目录项为 60。Fireworks 和 Perplexity 通过各自 SDK 公共客户端参数注入受控 HTTP；Together/Fireworks 公开 reasoning、Perplexity 图片格式的锁定版本缺口已做局部兼容。此前段落中的 SDK 数量和“其他 64 项”保留原批次含义，当前范围以本页顶部和最新记录为准。
