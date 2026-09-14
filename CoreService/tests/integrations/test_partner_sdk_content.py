@@ -6,8 +6,8 @@ import httpx2
 import pytest
 from langchain_core.messages import HumanMessage
 
+from tests.integrations.test_common_sdk_models import EXPANDED_SDKS, native_response, selected_sdk
 from tests.integrations.test_common_sdk_models import common_sdk as common_sdk
-from tests.integrations.test_common_sdk_models import native_response, selected_sdk
 from tests.integrations.test_models import chat_stream
 from tests.integrations.test_models import credentials as credentials
 from zeekagent.domain.errors import ErrorCode, ServiceError
@@ -127,6 +127,7 @@ async def test_cerebras_rejects_an_unsupported_native_effort_without_substitutio
         "chatcrusoe",
         "chatfeatherlessai",
         "chatdoubleword",
+        *EXPANDED_SDKS,
     ],
     indirect=True,
 )

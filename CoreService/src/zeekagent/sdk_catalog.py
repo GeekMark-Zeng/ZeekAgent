@@ -65,6 +65,32 @@ SDK_ADAPTERS = MappingProxyType(
             "langchain_doubleword.ChatDoubleword",
             "openai_chat",
         ),
+        "chathubris": ("langchain-hubris", "langchain_hubris.ChatHubris", "openai_chat"),
+        "chatopenzoo": ("langchain-openzoo", "langchain_openzoo.ChatOpenZoo", "openai_chat"),
+        "chatbrainiall": (
+            "langchain-brainiall",
+            "langchain_brainiall.ChatBrainiall",
+            "openai_chat",
+        ),
+        "chatduel": ("langchain-duel", "langchain_duel.ChatDuel", "openai_chat"),
+        "chatnetmind": ("langchain-netmind", "langchain_netmind.ChatNetmind", "openai_chat"),
+        "chatneuralwatt": (
+            "langchain-neuralwatt",
+            "langchain_neuralwatt.ChatNeuralwatt",
+            "openai_chat",
+        ),
+        "chatthalam": ("langchain-thalam", "langchain_thalam.ChatThalam", "openai_chat"),
+        "chatgreennode": (
+            "langchain-greennode",
+            "langchain_greennode.ChatGreenNode",
+            "openai_chat",
+        ),
+        "chatempiriolabs": (
+            "langchain-empiriolabs",
+            "langchain_empiriolabs.ChatEmpirioLabs",
+            "openai_chat",
+        ),
+        "chattelnyx": ("langchain-telnyx", "langchain_telnyx.ChatTelnyx", "openai_chat"),
     }
 )
 

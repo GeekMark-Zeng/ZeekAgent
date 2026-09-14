@@ -31,6 +31,19 @@ from zeekagent.integrations.sdk_discovery import discover_sdk_models
 from zeekagent.integrations.sdk_environments import SDKEnvironments, SDKRuntimePlan
 from zeekagent.sdk_catalog import SDK_ADAPTERS
 
+EXPANDED_SDKS = [
+    "chathubris",
+    "chatopenzoo",
+    "chatbrainiall",
+    "chatduel",
+    "chatnetmind",
+    "chatneuralwatt",
+    "chatthalam",
+    "chatgreennode",
+    "chatempiriolabs",
+    "chattelnyx",
+]
+
 COMMON = tuple(identifier for identifier in SDK_ADAPTERS if identifier != "chatdeepseek")
 
 
@@ -198,6 +211,10 @@ async def test_native_worker_sends_images_effort_limits_and_owner_credentials(
     body = json.loads(sent[0].content)
     assert "AA==" in json.dumps(body)
     assert "scoped-test-key" not in json.dumps(body)
+    if identifier in EXPANDED_SDKS:
+        assert body["model"] == selected.profile.name
+    if identifier == "chatthalam":
+        assert sent[0].headers["x-thalam-provider-sdk"] == "langchain-thalam"
     if identifier in {
         "chatcerebras",
         "chatnebius",
@@ -211,6 +228,7 @@ async def test_native_worker_sends_images_effort_limits_and_owner_credentials(
         "chatcrusoe",
         "chatfeatherlessai",
         "chatdoubleword",
+        *EXPANDED_SDKS,
     }:
         content = next(item["content"] for item in body["messages"] if item["role"] == "user")
         assert content == [
@@ -304,6 +322,7 @@ async def test_native_sdk_tool_result_returns_to_the_same_agent_loop(common_sdk,
         "chatcrusoe",
         "chatfeatherlessai",
         "chatdoubleword",
+        *EXPANDED_SDKS,
     }:
         assistant = next(item for item in sent[1]["messages"] if item.get("tool_calls"))
         output = next(item for item in sent[1]["messages"] if item["role"] == "tool")
@@ -609,8 +628,14 @@ async def test_native_public_reasoning_is_preserved_in_model_messages(common_sdk
         "chatcrusoe",
         "chatfeatherlessai",
         "chatdoubleword",
+        *EXPANDED_SDKS,
     }:
         assert any(
             block.get("type") == "reasoning" and "Public reasoning" in block.get("reasoning", "")
             for block in answer.content_blocks
         )
+
+    if identifier == "chatempiriolabs":
+        assert [
+            block["reasoning"] for block in answer.content_blocks if block["type"] == "reasoning"
+        ] == ["Public reasoning"]

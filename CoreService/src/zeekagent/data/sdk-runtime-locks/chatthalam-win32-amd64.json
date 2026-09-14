@@ -1,0 +1,285 @@
+{
+  "schema_version": "1.0",
+  "integration_id": "chatthalam",
+  "system": "win32",
+  "machine": "AMD64",
+  "requirements": {
+    "python": "3.12",
+    "packages": [
+      {
+        "name": "langchain-thalam",
+        "version": "0.1.0",
+        "sha256": [
+          "5cb326f9d66408e96a8ea8b6a30e6c9c98ea6556d8306692bfcbe13e6eb809e9"
+        ]
+      },
+      {
+        "name": "langchain-core",
+        "version": "1.6.3",
+        "sha256": [
+          "114fe1868c9ed60606662b9dd0074bf3152cc6b0b1522ba37cbd6b04f55ca77d"
+        ]
+      },
+      {
+        "name": "langchain-openai",
+        "version": "1.6.2",
+        "sha256": [
+          "368e34ab3bdd30af422371b2f2f9346f21e79beae8b0823c253633819d1fd2f8"
+        ]
+      },
+      {
+        "name": "pydantic",
+        "version": "2.13.5",
+        "sha256": [
+          "346a034f080da3755d8e9cb5e00e8b07de1d39e4f6e2c87d8ab7cafa0b269a73"
+        ]
+      },
+      {
+        "name": "pydantic_core",
+        "version": "2.46.5",
+        "sha256": [
+          "5e81740c09e310f5aa5cbd3e434a01c154d4bef93241c7877b39f211d2b78ba8"
+        ]
+      },
+      {
+        "name": "annotated-types",
+        "version": "0.8.0",
+        "sha256": [
+          "f072f4d804ea359e4eaf198b1af7a8b0943881a87f31bb764f8bf219bb9419e0"
+        ]
+      },
+      {
+        "name": "certifi",
+        "version": "2026.7.22",
+        "sha256": [
+          "62f22742b58a1a33014a2b6b706588a8d7e2a88ae7bd1a6ebe8c992928483775"
+        ]
+      },
+      {
+        "name": "httpx",
+        "version": "0.28.1",
+        "sha256": [
+          "d909fcccc110f8c7faf814ca82a9a4d816bc5a6dbfea25d6591d6985b8ba59ad"
+        ]
+      },
+      {
+        "name": "httpcore",
+        "version": "1.0.9",
+        "sha256": [
+          "2d400746a40668fc9dec9810239072b40b4484b640a8c38fd654a024c7a1bf55"
+        ]
+      },
+      {
+        "name": "jsonpatch",
+        "version": "1.33",
+        "sha256": [
+          "0ae28c0cd062bbd8b8ecc26d7d164fbbea9652a1a3693f3b956c1eae5145dade"
+        ]
+      },
+      {
+        "name": "langchain-protocol",
+        "version": "0.0.19",
+        "sha256": [
+          "4cdf879a492a35980fd859ae792d3c65458ccaae504e183c9a10d7eac1f0720f"
+        ]
+      },
+      {
+        "name": "langsmith",
+        "version": "0.12.4",
+        "sha256": [
+          "b2edaa49baeec0c7347a84ca0f755039dcff9e9e52f0b9dc26423ec2a98a4dab"
+        ]
+      },
+      {
+        "name": "openai",
+        "version": "3.13.0",
+        "sha256": [
+          "e35b1f6fe99245e86e37504d9fad1ad2a363807307c424232c1d849bd0666c8e"
+        ]
+      },
+      {
+        "name": "packaging",
+        "version": "26.3",
+        "sha256": [
+          "d7193f7c8e4e93f444fde0262bf90af30e16fa0ad0ad44cb553c87339b23cd1c"
+        ]
+      },
+      {
+        "name": "PyYAML",
+        "version": "6.0.3",
+        "sha256": [
+          "5fcd34e47f6e0b794d17de1b4ff496c00986e1c83f7ab2fb8fcfe9616ff7477b"
+        ]
+      },
+      {
+        "name": "tenacity",
+        "version": "9.1.4",
+        "sha256": [
+          "6095a360c919085f28c6527de529e76a06ad89b23659fa881ae0649b867a9d55"
+        ]
+      },
+      {
+        "name": "tiktoken",
+        "version": "0.14.0",
+        "sha256": [
+          "087538c080e5ff421abd3a0785ed63c5111d06af98e6cd0d374dbe5969147ca3"
+        ]
+      },
+      {
+        "name": "typing_extensions",
+        "version": "4.16.0",
+        "sha256": [
+          "481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8"
+        ]
+      },
+      {
+        "name": "typing-inspection",
+        "version": "0.4.4",
+        "sha256": [
+          "65b8397ba37ccbce054456aaccddfc91e6e3083c92824df348d96ca832f3f147"
+        ]
+      },
+      {
+        "name": "uuid_utils",
+        "version": "0.17.1",
+        "sha256": [
+          "3d6ccaebaa3b2ff2e59d11d70c64e97ba572120162a00c25d6f8e5e0c1004b9a"
+        ]
+      },
+      {
+        "name": "anyio",
+        "version": "4.15.1",
+        "sha256": [
+          "6152fdbbf9a77fdec97731721bebf7c4c44f7c29b424b0065826173efc7ed101"
+        ]
+      },
+      {
+        "name": "distro",
+        "version": "1.9.0",
+        "sha256": [
+          "7bffd925d65168f85027d8da9af6bddab658135b840670a223589bc0c8ef02b2"
+        ]
+      },
+      {
+        "name": "httpx2",
+        "version": "2.12.0",
+        "sha256": [
+          "cc8b6eecb8661c146b8f89a60e97456ee086e91a784ed31ac450c3a9e613dd36"
+        ]
+      },
+      {
+        "name": "httpcore2",
+        "version": "2.12.0",
+        "sha256": [
+          "7e04258ce01013d7d615e5b910a3b27fac937d7a95038227e79652b4ba3b4ceb"
+        ]
+      },
+      {
+        "name": "idna",
+        "version": "3.19",
+        "sha256": [
+          "815e7be7a7806d54abb586dc943addc79e8b2ee16915059658cbeff4b1b43bf4"
+        ]
+      },
+      {
+        "name": "jiter",
+        "version": "0.17.0",
+        "sha256": [
+          "9bd3caac219df476dd0cc3fe01d2f1581ed588906feac767abd9614c1c12f8b3"
+        ]
+      },
+      {
+        "name": "jsonpointer",
+        "version": "3.1.1",
+        "sha256": [
+          "8ff8b95779d071ba472cf5bc913028df06031797532f08a7d5b602d8b2a488ca"
+        ]
+      },
+      {
+        "name": "orjson",
+        "version": "3.12.0",
+        "sha256": [
+          "010811c1b69773450a01cef97727a67b223242f350b77d4ca000e59a9ef2155a"
+        ]
+      },
+      {
+        "name": "requests",
+        "version": "2.34.2",
+        "sha256": [
+          "2a0d60c172f83ac6ab31e4554906c0f3b3588d37b5cb939b1c061f4907e278e0"
+        ]
+      },
+      {
+        "name": "requests-toolbelt",
+        "version": "1.0.0",
+        "sha256": [
+          "cccfdd665f0a24fcf4726e690f65639d272bb0637b9b92dfd91a5568ccf6bd06"
+        ]
+      },
+      {
+        "name": "sniffio",
+        "version": "1.3.1",
+        "sha256": [
+          "2f6da418d1f1e0fddd844478f41680e794e6051915791a034ff65e5f100525a2"
+        ]
+      },
+      {
+        "name": "websockets",
+        "version": "17.1",
+        "sha256": [
+          "617243e19a0992095956f406ee9cd3bc4ba92862d83cb1d83bb59ce574412bec"
+        ]
+      },
+      {
+        "name": "xxhash",
+        "version": "4.0.1",
+        "sha256": [
+          "5c2d525a3afabcd8e3549d85fc7e111fde6bc302d06a1893fe73adb79823415e"
+        ]
+      },
+      {
+        "name": "zstandard",
+        "version": "0.25.0",
+        "sha256": [
+          "ffef5a74088f1e09947aecf91011136665152e0b4b359c42be3373897fb39b01"
+        ]
+      },
+      {
+        "name": "regex",
+        "version": "2026.9.10",
+        "sha256": [
+          "4db7d00c4afbfbb55b8e17b1e371da11418ea9389b030acec63c1fa4c7ad4b86"
+        ]
+      },
+      {
+        "name": "charset-normalizer",
+        "version": "3.5.1",
+        "sha256": [
+          "3617ac3cfd8b9888f145ad89dd6e692285834b0201c6074a5eeaad3fd4d668c2"
+        ]
+      },
+      {
+        "name": "h11",
+        "version": "0.16.0",
+        "sha256": [
+          "63cf8bbe7522de3bf65932fda1d9c2772064ffb3dae62d55932da54b31cb6c86"
+        ]
+      },
+      {
+        "name": "truststore",
+        "version": "0.10.4",
+        "sha256": [
+          "adaeaecf1cbb5f4de3b1959b42d41f6fab57b2b1666adb59e89cb0b53361d981"
+        ]
+      },
+      {
+        "name": "urllib3",
+        "version": "2.7.0",
+        "sha256": [
+          "9fb4c81ebbb1ce9531cce37674bbc6f1360472bc18ca9a553ede278ef7276897"
+        ]
+      }
+    ],
+    "index_url": "https://pypi.org/simple"
+  }
+}

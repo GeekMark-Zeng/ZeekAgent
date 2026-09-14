@@ -4,6 +4,19 @@
 
 本文件按重要改动记录实现范围、验证、限制和提交标题。提交短哈希在后续记录中补充；本条记录与对应改动同次提交，可用标题在仓库 Git 历史中定位。
 
+## 2026-09-14 · I07m3i 十种社区 Provider 与完整依赖验证
+
+- 接入 Hubris、OpenZoo、Brainiall、Duel、NetMind、Neuralwatt、Thalam、GreenNode、EmpirioLabs、Telnyx，十份 Windows x64/Python 3.12 完整锁已实际安装；Duel/NetMind 复用隔离 LangChain 0.3，Telnyx 使用原生 OpenAI 1.109.1 依赖组合，核心依赖不变。当前 45 available / 38 pending、34 个 SDK worker、48 种条目/协议组合。目录修订 2026-09-14.6；代码、测试、锁和文档均只修改 CoreService。
+- docs-langchain MCP 核对目录，reference-langchain MCP 核对 BaseChatOpenAI；社区未收录类以同版本发布 wheel 补充证据。七个新环境使用 Core 1.6.3/OpenAI 集成 1.6.2/OpenAI 3.13.0；Duel/NetMind 使用 0.3.86/0.3.35/2.54.0；Telnyx 使用 1.6.3/1.1.9/1.109.1。
+- 源码发现 NetMind/GreenNode/EmpirioLabs 缺少 Schema 根客户端，Telnyx 的 before validator 忽略普通 HTTP 注入；通过现有受控资源分支显式提供完成与根客户端。原生模型、流/工具/Schema 解析继续复用；SDK 重试关闭，核心授权/凭据/冻结目标保持原边界。
+- 实际运行先复现 Brainiall/Duel 丢失公开 reasoning，再为同类原生缺口复用局部转换。EmpirioLabs 虽保留 additional_kwargs，但现代消息块缺少 reasoning；补齐标准投影并验证不重复。图片、明确模型与参数、工具续轮、结构化输出、取消、限流及 Thalam 归属头经真实 SDK/模拟 HTTP 检验。Duel/NetMind 的旧消息、原历史保持与孤立工具块拒绝另有专项验证。
+- NetMind 完整依赖为 122 个 wheel，GreenNode 为 69 个，其余八份为 39–41 个；保留发布包必需依赖，全部在独立环境实际安装，未降级核心或启动 Jupyter/模型服务。安装下载显式采用已有代理环境引用；最初直连过慢的安装已中止并通过正常安装入口重建，未将代理加入模型连接配置。
+- **202 个不同定向场景**分批通过：十家新增 SDK 的 70 个运行场景，以及 132 个旧消息/API/目录/安装/默认参数场景。失败后只复跑失败或受修复影响的集合，重复场景不累加；覆盖新增 SDK、全部受影响 HTTP/目录/安装入口、默认参数及旧消息语义。
+- 任务 I07m3i、[本批接入](expanded-community-sdk.md)、能力正文/文末历史、SDK 安装矩阵、需求台账、API 参考和兼容性记录同步，无新增 HTTP 字段/路径/协议或数据库迁移。
+- Ruff、2 个受影响源文件 mypy、4686 个文档本地链接/锚点、302 个 Schema 与 151 个 API 操作对齐检查通过。最终 wheel 的目录、34 份 SDK 锁及桥接模块共 44 个文件与源码逐字节一致；独立解释器从 wheel 成功读取十份新增安装计划，全部计划身份与已安装环境一致。代码/数据保持英文且单文件少于 1500 行；未运行全量测试，本阶段已覆盖新增 SDK 与受影响的模型、HTTP、目录和安装集合。
+- 测试使用实际安装 SDK 与模拟 HTTP，不代表真实账号、官方完整模型目录、macOS/Linux 或 Docker 验收。其余 38 项特殊 SDK/云身份、自动解析/平台锁及全服务/真实环境/跨平台终验继续；发布剩余仍暂估 **14%–26%、8–14 开发人日**（环境齐备），不以本批目录数量机械降低估算。
+- 提交：`feat(core): add ten native community SDK providers`。
+
 ## 2026-09-14 · I07m3h 社区 SDK 与首批 LangChain 0.3 兼容
 
 - AIMLAPI、Crusoe、Featherless AI、Doubleword 原生接入，四份 Windows x64/Python 3.12 完整哈希锁已安装；首批两个 LangChain 0.3 组合已验证，核心依赖不变。154 个不同定向场景分批通过；当前 35 available / 48 pending、24 个 SDK worker、38 种条目/协议组合，详见[接入说明](legacy-sdk-adapters.md)。目录修订 2026-09-14.5，SDK 较大依赖在安装阶段下载，不打进核心 wheel。

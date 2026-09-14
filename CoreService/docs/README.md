@@ -96,6 +96,7 @@ CoreService/docs/
 | [MistralAI、Baseten 与 ClovaX](implementation/mistral-baseten-clova.md) | 原生 HTTPX、兼容端点、公开思考输出及该阶段适配边界 |
 | [NVIDIA 原生接入](implementation/nvidia-sdk.md) | 精确模型/端点、版本锁、受控异步传输、图片/工具转换及流边界 |
 | [社区 SDK 与旧框架兼容](implementation/legacy-sdk-adapters.md) | AIMLAPI、Crusoe、Featherless、Doubleword 与首批 LangChain 0.3 隔离适配 |
+| [十种社区 Provider 接入](implementation/expanded-community-sdk.md) | Hubris 至 Telnyx 的原生桥接、完整依赖、旧消息与客户端适配 |
 | [权限判定核心](implementation/permissions.md) | D46/D47、强制限制交集、Plan 写目录和真实路径判定的已交付边界 |
 | [审批记录与授权](implementation/approvals.md) | 六个审批/Grant API、首个有效决定、撤销、快照与尚未接入的执行边界 |
 | [后台 Job 审批与续队列](implementation/job-approvals.md) | 非 Agent 作业持久等待、原子续队列和审批/线程收尾竞态 |

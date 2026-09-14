@@ -14,7 +14,7 @@ from tests.integrations.test_models import key_reference
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.integrations.models import ModelFactory
 
-LEGACY = ["chataimlapi", "chatfeatherlessai"]
+LEGACY = ["chataimlapi", "chatfeatherlessai", "chatduel", "chatnetmind"]
 
 
 async def authorize(binding):

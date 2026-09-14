@@ -133,3 +133,13 @@ chataimlapi、chatcrusoe、chatfeatherlessai、chatdoubleword 从 pending 变为
 AIMLAPI 不进入原生模拟回复模式；Crusoe 显式基址映射到原生字段；Featherless 使用已核验的 0.3 依赖组合；Doubleword 仅实时 Chat，不启用批处理及隐式凭据文件读取。缺失用量不补零。模型发现沿用现有受控 /models，具体模型能力依用户声明和端点支持。
 
 已有自定义端点不会自动迁移到新类型。降级至仍将这四项标记为 pending 的版本前，应先完成活动任务并恢复旧版可读的模型/默认引用和工作流配置；不可变 SDK 环境不原地替换。154 个不同定向场景与验证边界见[本批接入](../implementation/legacy-sdk-adapters.md)。提交：`feat(core): add community providers and legacy SDK compatibility`。
+
+## 2026-09-14 · rc.52 / I07m3i：十种社区 SDK
+
+Hubris、OpenZoo、Brainiall、Duel、NetMind、Neuralwatt、Thalam、GreenNode、EmpirioLabs、Telnyx 的既有目录 ID 从 pending 变为 available，目录修订 2026-09-14.6，现为 45 available / 38 pending。均沿用 openai_chat；需先显式安装对应完整锁并配置 sdk_runtime_ref，目录 ETag 改变，客户端应重新读取。
+
+没有新增/删除/改名公共路径、字段、必填参数、协议枚举或数据库迁移；OpenAPI 保持 rc.52 的 151/113/302。本批没有针对既有有效 HTTP 请求的破坏性变更。原自定义协议配置与冻结 Run 不自动转换为新类型，也不因原生 SDK 默认值改写模型、地址或权限。
+
+Duel/NetMind 使用独立 LangChain 0.3 环境，Telnyx 的 OpenAI 1.x 限制通过独立锁处理，不降级核心。旧消息投影仅应用于实际旧框架调用，不修改持久历史。公开 reasoning 仍使用现有内容块，没有新 SSE 类型。
+
+启用这些新类型后，降级至仍将其标记为 pending 的旧版本前，须结束活动任务并恢复旧版可读的 Provider、模型/默认引用和工作流配置；不可变 SDK 环境不原地覆盖。完整依赖体积、实际 SDK 与模拟 HTTP 验证及未完成范围见[十种接入说明](../implementation/expanded-community-sdk.md)。提交：`feat(core): add ten native community SDK providers`。

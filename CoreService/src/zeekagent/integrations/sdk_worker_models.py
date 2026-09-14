@@ -19,7 +19,16 @@ content_adapters = importlib.import_module(
 )
 
 OPENAI_RESOURCE_ADAPTERS = frozenset(
-    {"chatnebius", "chatcrusoe", "chataimlapi", "chatfeatherlessai"}
+    {
+        "chatnebius",
+        "chatcrusoe",
+        "chataimlapi",
+        "chatfeatherlessai",
+        "chatnetmind",
+        "chatgreennode",
+        "chatempiriolabs",
+        "chattelnyx",
+    }
 )
 
 
@@ -62,6 +71,15 @@ async def native_model(
         "chataimlapi",
         "chatcrusoe",
         "chatdoubleword",
+        "chathubris",
+        "chatopenzoo",
+        "chatbrainiall",
+        "chatduel",
+        "chatneuralwatt",
+        "chatthalam",
+        "chatgreennode",
+        "chattelnyx",
+        "chatempiriolabs",
     }:
         model_class = content_adapters.openai_delta_reasoning(model_class)
     elif integration_id == "chatfireworks":
@@ -220,7 +238,18 @@ async def native_model(
                 )
                 if integration_id == "chatsambanova":
                     extra["stream_options"] = {"include_usage": True}
-                elif integration_id in {"chatcerebras", "chatupstage", "chatbaseten", "chatclovax"}:
+                elif integration_id in {
+                    "chatcerebras",
+                    "chatupstage",
+                    "chatbaseten",
+                    "chatclovax",
+                    "chathubris",
+                    "chatopenzoo",
+                    "chatbrainiall",
+                    "chatduel",
+                    "chatneuralwatt",
+                    "chatthalam",
+                }:
                     extra["stream_usage"] = True
                 model = model_class(
                     **parameters,

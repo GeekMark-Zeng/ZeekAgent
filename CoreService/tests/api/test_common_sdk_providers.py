@@ -11,7 +11,12 @@ from tests.api.test_provider_tests import wait_job
 from tests.api.test_providers import create
 from tests.api.test_providers import provider_service as provider_service
 from tests.api.test_run_execution import wait_status
-from tests.integrations.test_common_sdk_models import COMMON, native_response, selected_sdk
+from tests.integrations.test_common_sdk_models import (
+    COMMON,
+    EXPANDED_SDKS,
+    native_response,
+    selected_sdk,
+)
 from tests.integrations.test_common_sdk_models import common_sdk as common_sdk
 from tests.integrations.test_models import chat_stream
 from tests.integrations.test_sdk_models import isolate_sdk_storage
@@ -31,6 +36,7 @@ PUBLIC_REASONING_SDKS = {
     "chatcrusoe",
     "chatfeatherlessai",
     "chatdoubleword",
+    *EXPANDED_SDKS,
 }
 
 
@@ -160,6 +166,7 @@ async def test_new_native_protocol_runs_and_discovers_through_http_jobs(
         ("chatcrusoe", "openai_chat"),
         ("chatfeatherlessai", "openai_chat"),
         ("chatdoubleword", "openai_chat"),
+        *((identifier, "openai_chat") for identifier in EXPANDED_SDKS),
     ],
     indirect=["common_sdk"],
 )
