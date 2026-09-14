@@ -207,6 +207,10 @@ async def test_native_worker_sends_images_effort_limits_and_owner_credentials(
         "chatbaseten",
         "chatclovax",
         "chatnvidia",
+        "chataimlapi",
+        "chatcrusoe",
+        "chatfeatherlessai",
+        "chatdoubleword",
     }:
         content = next(item["content"] for item in body["messages"] if item["role"] == "user")
         assert content == [
@@ -214,10 +218,15 @@ async def test_native_worker_sends_images_effort_limits_and_owner_credentials(
             {"type": "image_url", "image_url": {"url": "data:image/png;base64,AA=="}},
         ]
         assert body.get("max_completion_tokens", body.get("max_tokens")) == 128
-        if identifier != "chatmistralai":
+        if identifier not in {"chatmistralai", "chatdoubleword"}:
             assert body["stream_options"]["include_usage"] is True
         assert body["stream"] is True
-        assert not {"use_responses_api", "http_async_client", "profile"}.intersection(body)
+        assert not {
+            "use_responses_api",
+            "http_async_client",
+            "profile",
+            "output_version",
+        }.intersection(body)
         assert sent[0].url.path == (
             "/v1/solar/chat/completions"
             if identifier == "chatupstage"
@@ -287,7 +296,15 @@ async def test_native_sdk_tool_result_returns_to_the_same_agent_loop(common_sdk,
         assert call["name"] == "double" and json.loads(call["arguments"]) == {"value": 6}
         assert output["call_id"] == call["call_id"] == "call_native"
         assert output["output"] == "12"
-    elif identifier in {"chatsambanova", "chatmistralai", "chatnvidia"}:
+    elif identifier in {
+        "chatsambanova",
+        "chatmistralai",
+        "chatnvidia",
+        "chataimlapi",
+        "chatcrusoe",
+        "chatfeatherlessai",
+        "chatdoubleword",
+    }:
         assistant = next(item for item in sent[1]["messages"] if item.get("tool_calls"))
         output = next(item for item in sent[1]["messages"] if item["role"] == "tool")
         assert assistant["tool_calls"][0]["function"]["name"] == "double"
@@ -588,6 +605,10 @@ async def test_native_public_reasoning_is_preserved_in_model_messages(common_sdk
         "chatbaseten",
         "chatclovax",
         "chatnvidia",
+        "chataimlapi",
+        "chatcrusoe",
+        "chatfeatherlessai",
+        "chatdoubleword",
     }:
         assert any(
             block.get("type") == "reasoning" and "Public reasoning" in block.get("reasoning", "")

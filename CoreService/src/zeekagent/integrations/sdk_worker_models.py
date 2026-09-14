@@ -18,6 +18,10 @@ content_adapters = importlib.import_module(
     "zeekagent.integrations.sdk_worker_content" if __package__ else "sdk_worker_content"
 )
 
+OPENAI_RESOURCE_ADAPTERS = frozenset(
+    {"chatnebius", "chatcrusoe", "chataimlapi", "chatfeatherlessai"}
+)
+
 
 def native_class(integration_id: str) -> Any:
     module, name = SDK_ADAPTERS[integration_id][1].rsplit(".", 1)
@@ -42,12 +46,22 @@ async def native_model(
     timeout = parameters.pop("timeout")
     common = {"cache": False, "output_version": "v1"}
     model_class = native_class(integration_id)
+    core_fields = importlib.import_module(
+        "langchain_core.language_models"
+    ).BaseChatModel.model_fields
+    if "output_version" not in core_fields:
+        common.pop("output_version")
+    if "profile" not in core_fields:
+        parameters.pop("profile", None)
     if integration_id in {
         "chattogether",
         "chatcerebras",
         "chatnebius",
         "chatupstage",
         "chatclovax",
+        "chataimlapi",
+        "chatcrusoe",
+        "chatdoubleword",
     }:
         model_class = content_adapters.openai_delta_reasoning(model_class)
     elif integration_id == "chatfireworks":
@@ -107,12 +121,15 @@ async def native_model(
                 finally:
                     await model.aclose()
                 return
-            if integration_id in {"chatfireworks", "chatperplexity", "chatnebius"}:
-                sdk_module, sdk_name = {
-                    "chatfireworks": ("fireworks", "Fireworks"),
-                    "chatperplexity": ("perplexity", "Perplexity"),
-                    "chatnebius": ("openai", "OpenAI"),
-                }[integration_id]
+            if integration_id in {"chatfireworks", "chatperplexity"} | OPENAI_RESOURCE_ADAPTERS:
+                sdk_module, sdk_name = (
+                    ("openai", "OpenAI")
+                    if integration_id in OPENAI_RESOURCE_ADAPTERS
+                    else {
+                        "chatfireworks": ("fireworks", "Fireworks"),
+                        "chatperplexity": ("perplexity", "Perplexity"),
+                    }[integration_id]
+                )
                 sdk = importlib.import_module(sdk_module)
                 client_parameters = {
                     "api_key": "zeek-managed-credential",
@@ -120,14 +137,18 @@ async def native_model(
                     "max_retries": 0,
                     "timeout": timeout,
                 }
+                if integration_id == "chataimlapi":
+                    client_parameters["default_headers"] = model_class.model_fields[
+                        "default_headers"
+                    ].get_default(call_default_factory=True)
                 async with getattr(sdk, "Async" + sdk_name)(
                     **client_parameters, http_client=async_http
                 ) as async_sdk:
                     with getattr(sdk, sdk_name)(
                         **client_parameters, http_client=sync_http
                     ) as sync_sdk:
-                        if integration_id == "chatnebius":
-                            # Its pinned validator only populates completion resources.
+                        if integration_id in OPENAI_RESOURCE_ADAPTERS:
+                            # Supply controlled resources before native client construction.
                             # The inherited JSON Schema stream also needs the public roots.
                             parameters.update(
                                 root_client=sync_sdk,
@@ -136,6 +157,8 @@ async def native_model(
                                 stream_usage=True,
                                 base_url=client_parameters["base_url"],
                             )
+                            if integration_id == "chatcrusoe":
+                                parameters["crusoe_api_base"] = client_parameters["base_url"]
                         model = model_class(
                             **parameters,
                             **common,
@@ -148,7 +171,7 @@ async def native_model(
                             )
                             if integration_id == "chatfireworks"
                             else async_sdk.chat.completions
-                            if integration_id == "chatnebius"
+                            if integration_id in OPENAI_RESOURCE_ADAPTERS
                             else async_sdk,
                             max_retries=0,
                             timeout=timeout,

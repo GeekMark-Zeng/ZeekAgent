@@ -123,3 +123,13 @@ chatnvidia 从 pending 变为 available，目录修订 2026-09-14.4；支持 ope
 新类型使用用户选择，不自动查询或改写模型/端点；仅支持标准 NIM Chat 路线，旧 VLM 资产和 HTTP 202 轮询不启用，重定向不跟随。完整用量不可得时保持 unavailable，不以原生补零冒充真实用量。这些边界、106 个不同定向场景及真实环境限制见[NVIDIA 接入](../implementation/nvidia-sdk.md)。
 
 降级到仍将 NVIDIA 标记为 pending 的版本前，应先结束对应活动任务，恢复旧版可读的模型/默认引用及工作流配置；不可变 SDK 环境不原地覆盖。升级 NVIDIA SDK 需要重新审核并更新适配，不能只编辑锁内版本。
+
+## 2026-09-14 · rc.52 / I07m3h：社区 SDK 与 LangChain 0.3
+
+chataimlapi、chatcrusoe、chatfeatherlessai、chatdoubleword 从 pending 变为 available，目录修订 2026-09-14.5。四种接入均使用已有 openai_chat，须先安装完整哈希锁并配置 sdk_runtime_ref；目录内容和 ETag 更新，客户端应重新读取，不硬编码旧数量。
+
+没有新增或删除公共路径、字段、必填参数、协议枚举或数据库迁移，OpenAPI 保持 rc.52 的 151/113/302；本批没有针对既有有效 HTTP 请求的破坏性变更。旧版本兼容仅投影 worker 本次模型输入及内部参数，原始历史、工具调用 ID、API 内容块和冻结配置不被改写，核心环境不降级。
+
+AIMLAPI 不进入原生模拟回复模式；Crusoe 显式基址映射到原生字段；Featherless 使用已核验的 0.3 依赖组合；Doubleword 仅实时 Chat，不启用批处理及隐式凭据文件读取。缺失用量不补零。模型发现沿用现有受控 /models，具体模型能力依用户声明和端点支持。
+
+已有自定义端点不会自动迁移到新类型。降级至仍将这四项标记为 pending 的版本前，应先完成活动任务并恢复旧版可读的模型/默认引用和工作流配置；不可变 SDK 环境不原地替换。154 个不同定向场景与验证边界见[本批接入](../implementation/legacy-sdk-adapters.md)。提交：`feat(core): add community providers and legacy SDK compatibility`。

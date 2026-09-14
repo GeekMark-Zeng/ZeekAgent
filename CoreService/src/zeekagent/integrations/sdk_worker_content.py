@@ -132,3 +132,37 @@ def openai_message_blocks(messages: list[Any], *, responses: bool = False) -> li
             content = blocks
         result.append(message.model_copy(update={"content": content}))
     return result
+
+
+def legacy_openai_messages(messages: list[Any]) -> list[Any]:
+    """Project v1 input onto native LangChain 0.3 formats without rewriting history."""
+    convert = importlib.import_module("langchain_core.messages.utils").convert_to_openai_messages
+    result = []
+    for message in messages:
+        if not isinstance(message.content, list):
+            result.append(message)
+            continue
+        blocks = []
+        call_ids = (
+            {call["id"] for call in [*message.tool_calls, *message.invalid_tool_calls]}
+            if message.type == "ai"
+            else set()
+        )
+        for block in message.content:
+            if isinstance(block, dict):
+                if message.type == "ai" and block.get("type") == "reasoning":
+                    continue
+                if message.type == "ai" and block.get("type") == "tool_call":
+                    if block.get("id") not in call_ids:
+                        raise ValueError("A tool content block is missing its call metadata.")
+                    continue
+                if block.get("type") == "image" and "source_type" not in block:
+                    if "base64" in block:
+                        block = {**block, "source_type": "base64", "data": block["base64"]}
+                    elif "url" in block:
+                        block = {**block, "source_type": "url"}
+            blocks.append(block)
+        projected = message.model_copy(update={"content": blocks})
+        content = convert(projected, text_format="block")["content"]
+        result.append(message.model_copy(update={"content": content}))
+    return result

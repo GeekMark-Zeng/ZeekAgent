@@ -53,6 +53,18 @@ SDK_ADAPTERS = MappingProxyType(
             "langchain_nvidia_ai_endpoints.ChatNVIDIA",
             "openai_chat",
         ),
+        "chataimlapi": ("langchain-aimlapi", "langchain_aimlapi.ChatAimlapi", "openai_chat"),
+        "chatcrusoe": ("langchain-crusoe", "langchain_crusoe.ChatCrusoe", "openai_chat"),
+        "chatfeatherlessai": (
+            "langchain-featherless-ai",
+            "langchain_featherless_ai.ChatFeatherlessAi",
+            "openai_chat",
+        ),
+        "chatdoubleword": (
+            "langchain-doubleword",
+            "langchain_doubleword.ChatDoubleword",
+            "openai_chat",
+        ),
     }
 )
 

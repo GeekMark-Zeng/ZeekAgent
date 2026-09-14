@@ -66,3 +66,5 @@ I07m3c 阶段：新增 Gemini Developer API、Ollama、Groq、OpenRouter、Qwen/
 2026-09-14 I07m3f 阶段：接入 MistralAI、Baseten、ClovaX，实际安装三份 SDK 锁，124 个不同定向场景分批通过；补齐 Mistral HTTP 状态分类及 ClovaX 公开 reasoning。当前 30 available / 53 pending、19 SDK、33 条目/协议组合。NVIDIA 已核对源码，构造发现/地址改写和 aiohttp 仍需单独适配。发布剩余维持暂估 **14%–26%、8–14 开发人日**（环境齐备），继续专用 SDK/云身份、平台锁/旧依赖与全服务、真实环境及跨平台发布终验。
 
 2026-09-14 I07m3g 阶段：NVIDIA 标准 NIM Chat 原生接入，固定模型/端点、受控异步传输、版本门槛和图片/工具/用量兼容已验证；106 个不同定向场景分批通过，实际安装完整 Windows 锁。当前 31 available / 52 pending、20 SDK、34 条目/协议组合。正式发布剩余维持暂估 **14%–26%、8–14 开发人日**（环境齐备）；NVIDIA 旧 VLM/202 路线、其余特殊 SDK/云认证、平台锁和全服务/真实环境/跨平台终验继续。
+
+2026-09-14 I07m3h 阶段：AIMLAPI、Crusoe、Featherless AI、Doubleword 原生接入，四份 Windows x64/Python 3.12 完整哈希锁已安装；首批两个 LangChain 0.3 组合已验证，核心依赖不变。154 个不同定向场景分批通过；当前 35 available / 48 pending、24 个 SDK worker、38 种条目/协议组合，详见[接入说明](legacy-sdk-adapters.md)。正式发布剩余维持暂估 **14%–26%、8–14 开发人日**（环境齐备）；首批旧框架兼容已完成，其余特殊 SDK/云身份、自动解析/平台锁和完整服务、真实环境及跨平台发布验收继续，不按目录数量机械换算完成率。

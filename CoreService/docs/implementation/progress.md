@@ -4,6 +4,18 @@
 
 本文件按重要改动记录实现范围、验证、限制和提交标题。提交短哈希在后续记录中补充；本条记录与对应改动同次提交，可用标题在仓库 Git 历史中定位。
 
+## 2026-09-14 · I07m3h 社区 SDK 与首批 LangChain 0.3 兼容
+
+- AIMLAPI、Crusoe、Featherless AI、Doubleword 原生接入，四份 Windows x64/Python 3.12 完整哈希锁已安装；首批两个 LangChain 0.3 组合已验证，核心依赖不变。154 个不同定向场景分批通过；当前 35 available / 48 pending、24 个 SDK worker、38 种条目/协议组合，详见[接入说明](legacy-sdk-adapters.md)。目录修订 2026-09-14.5，SDK 较大依赖在安装阶段下载，不打进核心 wheel。
+- 通过 docs-langchain/reference-langchain 及实际发布 wheel 核对构造和版本：AIMLAPI 0.1.3、Featherless 0.1.2 使用 Core 0.3.86/OpenAI 集成 0.3.35；Crusoe 0.2.2、Doubleword 0.2.1 使用 Core 1.6.3/OpenAI 集成 1.6.2。四份锁分别 48/41/40/44 个 wheel，OpenAI SDK 均为 2.54.0；未修改核心 uv.lock/requirements.lock.txt。
+- 实际 SDK 首次测试复现旧 output_version/profile 参数、标准图片格式和 Schema 根客户端缺口。按原生字段选择内部参数，通过官方消息转换函数投影本次输入，保留工具 ID/参数/结果与源历史；为资源型客户端补齐受控 roots。Crusoe 显式映射原生基址字段，避免其构造绕过 HTTP 注入。
+- AIMLAPI 保留默认请求头，非模拟占位身份保证真实凭据即便等于 dummytoken 也必须派发并报告真实错误。AIMLAPI/Crusoe/Doubleword 公开 reasoning 缺失先复现再复用局部钩子；Featherless 原生转换直接复用。Doubleword 仅实时接口，不主动请求 stream_options；未返回用量保持 unknown。
+- **154 个不同定向场景分批通过**：28 个四种新 SDK 通用场景；98 个旧框架专用、API、目录、安装与伙伴内容场景；28 个 Fireworks/Perplexity/Nebius/Together 既有 SDK 回归。覆盖图片/思考强度/公开 reasoning、输出额度、工具续轮、Schema、取消/撤销、限流、HTTP Run/Context/发现和旧消息投影；失败后只复跑失败或受修复影响范围，不累加重复。
+- 任务 I07m3h、能力正文及文末历史、安装矩阵、索引、需求台账、API 参考及兼容性记录同步。无新公共字段/路径/协议值或数据库迁移，仍是 rc.52 的 151/113/302。
+- Ruff、4 个受影响源文件 mypy、4667 个文档本地链接/锚点、302 个 Schema 与 151 个 API 操作对齐检查通过。实际构建 wheel，目录/24 份 SDK 锁/桥接模块共 34 个文件与源码逐字节一致，独立解释器从 wheel 成功读取四份新增安装计划。代码/数据保持英文且单文件小于 1500 行；全量套件未运行，本阶段覆盖新增 SDK、共享构造/内容转换和 API/安装受影响范围。
+- 使用真实安装的 SDK 与模拟 HTTP，不代表真实账号、官方完整模型目录、macOS/Linux 或 Docker 已验收。其余 48 项接入、其他旧依赖组合/云身份、自动解析/平台锁和全服务/真实环境/跨平台终验继续；完整发布剩余维持暂估 **14%–26%、8–14 开发人日**（环境齐备），父项保持未完成。
+- 提交：`feat(core): add community providers and legacy SDK compatibility`。
+
 ## 2026-09-14 · I07m3g NVIDIA 原生模型与受控传输
 
 - 实现 ChatNVIDIA 标准 NIM Chat 接入，目录为 **31 available / 52 pending**、20 个 SDK worker、34 种条目/协议组合，修订 2026-09-14.4。NVIDIA 1.4.3 的 Windows x64 / Python 3.12 完整锁共 42 个 wheel，实际安装及导入检查通过；核心依赖不变，SDK 依赖按需下载。
