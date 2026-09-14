@@ -167,14 +167,17 @@ class SDKEnvironments:
 
             probe_home = target / "probe-home"
             await asyncio.to_thread(probe_home.mkdir)
-            module, symbol = SDK_ADAPTERS[plan.integration_id][1].rsplit(".", 1)
             probe = await NativeExecutor().run(
                 [
                     str(environment_python(target / "environment")),
                     "-I",
                     "-c",
-                    f"from {module} import {symbol}; "
-                    f"assert callable({symbol}.astream); assert callable({symbol}.bind_tools)",
+                    "import sys; sys.path.insert(0, sys.argv[1]); "
+                    "from sdk_worker_models import native_class; "
+                    "model = native_class(sys.argv[2]); "
+                    "assert callable(model.astream); assert callable(model.bind_tools)",
+                    str(Path(__file__).parent),
+                    plan.integration_id,
                 ],
                 target,
                 discard,

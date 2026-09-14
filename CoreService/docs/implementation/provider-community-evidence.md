@@ -1,5 +1,7 @@
 # 社区聊天集成证据（ChatMoonshot 至 Tuning Engines）
 
+2026-09-14 I07m3k 补充：ModelScopeChatEndpoint 已原生接通，实际发行包、上游漏报依赖与只加载聊天模块的固定版本入口见[ModelScope 说明](modelscope-sdk.md)。下方保留原始调查记录。
+
 2026-09-14 I07m3j 补充：Apertis、Amazon Nova、Sarvam 专用客户端、实际安装及流边界见[本批说明](native-client-sdk.md)。下方仍为初始构造核验记录。
 
 2026-09-14 I07m3i 补充：十种社区 SDK 的执行、实际依赖锁、消息兼容和真实环境限制见[本批说明](expanded-community-sdk.md)。下方保留原始构造核验记录。

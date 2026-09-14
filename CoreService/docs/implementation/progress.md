@@ -4,6 +4,15 @@
 
 本文件按重要改动记录实现范围、验证、限制和提交标题。提交短哈希在后续记录中补充；本条记录与对应改动同次提交，可用标题在仓库 Git 历史中定位。
 
+## 2026-09-14 · I07m3k ModelScope 原生聊天
+
+- 新增 ModelScopeChatEndpoint，修正真实发行包名；完整 Windows 锁 68 包实际安装，固定集成 0.1.1、Community 0.3.31、OpenAI 集成 0.2.14/SDK 1.109.1，独立 Core 0.3.86。当前 50 available / 33 pending、38 SDK、53 条目/协议组合。
+- 实际导入暴露上游漏报 Community 及连带初始化本地 embedding；通过固定版本、真实聊天模块加载和显式辅助依赖补齐，安装与执行复用同一工厂导入。已验证不初始化 torch/本地 pipeline，不下载模型权重。
+- 原生图片/强度/用量通过后，复现旧 OpenAI 直接流转换导致公开 reasoning 丢失；使用原生流观察与上下文管理，保留其 SSE/工具/Schema 处理。18 个不同专项场景分批通过，实际 HTTP Run/Context 与重新求解辅助依赖通过。
+- 核心 SDK/协议不变，API 保持 rc.53、151/113/303；源代码、目录、任务和能力页末尾历史同步。真实账号、其他平台及剩余 33 项继续，见[ModelScope 接入](modelscope-sdk.md)。完整回归另行记录，不把中断的单进程尝试算为全通过。
+- 正式发布暂估剩余 **12%–22%、7–12 开发人日**（环境齐备）。较上阶段减少目标机器依赖规划及一个旧框架专用接入，其他 SDK/云身份与最终验收仍占主要工作；尚未达到剩余 10% 以内。
+- 阶段提交标题：`feat(core): add isolated native ModelScope chat support`。
+
 ## 2026-09-14 · I07m3b1 SDK 目标机器依赖解析
 
 - 新增显式 provider-runtime resolve，复用 pip 公开 dry-run/report 与当前机器平台标记；以已有计划固定版本作为约束，重新求解本机闭包与 wheel 哈希，沿用 SDKRuntimePlan 和 require-hashes 安装。解析不安装 SDK、不创建 Provider、不激活环境；失败/取消清理受控临时目录。

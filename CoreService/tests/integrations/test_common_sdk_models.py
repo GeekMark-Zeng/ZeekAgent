@@ -232,6 +232,7 @@ async def test_native_worker_sends_images_effort_limits_and_owner_credentials(
         "chatdoubleword",
         *EXPANDED_SDKS,
         *CLIENT_SDKS,
+        "modelscopechatendpoint",
     }:
         content = next(item["content"] for item in body["messages"] if item["role"] == "user")
         assert content == [
@@ -331,6 +332,7 @@ async def test_native_sdk_tool_result_returns_to_the_same_agent_loop(common_sdk,
         "chatdoubleword",
         *EXPANDED_SDKS,
         *CLIENT_SDKS,
+        "modelscopechatendpoint",
     }:
         assistant = next(item for item in sent[1]["messages"] if item.get("tool_calls"))
         output = next(item for item in sent[1]["messages"] if item["role"] == "tool")
@@ -532,7 +534,11 @@ async def test_native_rate_limit_is_retryable_without_hidden_worker_retries(
     assert len(sent) == 1
 
 
-@pytest.mark.parametrize("common_sdk", ["chatgroq", "chatmistralai", "chatnvidia"], indirect=True)
+@pytest.mark.parametrize(
+    "common_sdk",
+    ["chatgroq", "chatmistralai", "chatnvidia", "modelscopechatendpoint"],
+    indirect=True,
+)
 @pytest.mark.parametrize(
     "status,kind",
     [

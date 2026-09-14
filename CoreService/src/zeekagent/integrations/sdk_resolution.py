@@ -23,7 +23,7 @@ from zeekagent.domain.installations import (
 from zeekagent.integrations.native_process import NativeExecutor, OutputSink, StreamName
 from zeekagent.integrations.package_installation import environment_python, require_plain_ancestors
 from zeekagent.integrations.sdk_environments import SDKRuntimePlan, worker_environment
-from zeekagent.sdk_catalog import SDK_ADAPTERS
+from zeekagent.sdk_catalog import SDK_ADAPTERS, SDK_PINNED_DEPENDENCIES
 
 
 def canonical_name(value: str) -> str:
@@ -178,6 +178,12 @@ class SDKResolver:
                     "-c",
                     str(constraints),
                     f"{root}=={version}",
+                    *[
+                        f"{package}=={required}"
+                        for package, required in SDK_PINNED_DEPENDENCIES.get(
+                            seed.integration_id, {}
+                        ).items()
+                    ],
                 ]
             )
 

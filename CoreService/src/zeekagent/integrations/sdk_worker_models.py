@@ -28,11 +28,17 @@ OPENAI_RESOURCE_ADAPTERS = frozenset(
         "chatgreennode",
         "chatempiriolabs",
         "chattelnyx",
+        "modelscopechatendpoint",
     }
 )
 
 
 def native_class(integration_id: str) -> Any:
+    if integration_id == "modelscopechatendpoint":
+        imports = importlib.import_module(
+            "zeekagent.integrations.sdk_worker_imports" if __package__ else "sdk_worker_imports"
+        )
+        return imports.modelscope_chat_class()
     module, name = SDK_ADAPTERS[integration_id][1].rsplit(".", 1)
     return getattr(importlib.import_module(module), name)
 
@@ -82,7 +88,7 @@ async def native_model(
         "chatempiriolabs",
     }:
         model_class = content_adapters.openai_delta_reasoning(model_class)
-    elif integration_id == "chatfireworks":
+    elif integration_id in {"chatfireworks", "modelscopechatendpoint"}:
         model_class = content_adapters.fireworks_with_reasoning(model_class)
     async with http.AsyncClient(transport=broker, trust_env=False) as async_http:
         with http.Client(transport=reject, trust_env=False) as sync_http:
@@ -188,6 +194,9 @@ async def native_model(
                             )
                             if integration_id == "chatcrusoe":
                                 parameters["crusoe_api_base"] = client_parameters["base_url"]
+                            elif integration_id == "modelscopechatendpoint":
+                                parameters.pop("use_responses_api")
+                                parameters["modelscope_sdk_token"] = "zeek-managed-credential"
                         model = model_class(
                             **parameters,
                             **common,
@@ -195,7 +204,11 @@ async def native_model(
                             client=sync_sdk.chat.completions
                             if integration_id != "chatperplexity"
                             else sync_sdk,
-                            async_client=content_adapters.FireworksReasoningClient(
+                            async_client=content_adapters.OpenAIReasoningClient(
+                                async_sdk.chat.completions
+                            )
+                            if integration_id == "modelscopechatendpoint"
+                            else content_adapters.FireworksReasoningClient(
                                 async_sdk.chat.completions
                             )
                             if integration_id == "chatfireworks"

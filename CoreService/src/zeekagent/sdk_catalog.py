@@ -98,16 +98,29 @@ SDK_ADAPTERS = MappingProxyType(
             "openai_chat",
         ),
         "chatsarvam": ("langchain-sarvamcloud", "langchain_sarvamcloud.ChatSarvam", "openai_chat"),
+        "modelscopechatendpoint": (
+            "langchain-modelscope-integration",
+            "langchain_modelscope.ModelScopeChatEndpoint",
+            "openai_chat",
+        ),
     }
 )
 
 # Adapters using pinned internal construction hooks cannot accept arbitrary SDK versions.
 SDK_PINNED_VERSIONS = MappingProxyType(
-    {"chatnvidia": "1.4.3", "apertis": "0.2.0", "chatsarvam": "0.1.2"}
+    {
+        "chatnvidia": "1.4.3",
+        "apertis": "0.2.0",
+        "chatsarvam": "0.1.2",
+        "modelscopechatendpoint": "0.1.1",
+    }
 )
 SDK_PINNED_DEPENDENCIES = MappingProxyType(
     {
         "apertis": MappingProxyType({"apertis": "0.3.0"}),
         "chatsarvam": MappingProxyType({"sarvamai": "0.1.33"}),
+        "modelscopechatendpoint": MappingProxyType(
+            {"langchain-community": "0.3.31", "langchain-openai": "0.2.14", "openai": "1.109.1"}
+        ),
     }
 )

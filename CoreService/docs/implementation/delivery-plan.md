@@ -76,3 +76,5 @@ I07m3c 阶段：新增 Gemini Developer API、Ollama、Groq、OpenRouter、Qwen/
 2026-09-14 I07m2c 阶段：AzureChatOpenAI 复用核心原生客户端，接通显式资源根/API 版本/部署名与 API Key；图片、思考强度、工具续轮、结构化输出、取消、凭据轮换、工作区重新激活和 HTTP 对话已验证。当前 49 available / 34 pending、12 项核心客户端、37 个 SDK worker、52 种条目/协议组合。API rc.53 新增可选 Azure 配置与一个 Schema，旧 Provider 无需迁移；119 个不同定向场景、静态/OpenAPI、实际 wheel/CLI 核验完成。正式发布剩余维持暂估 **14%–26%、8–14 开发人日**（环境齐备）；其余 34 项 Provider、Entra/其他云认证、平台锁与旧依赖组合、全服务回归及真实外部服务/跨平台终验继续。本阶段未把 API Key 接入当作云身份或管理部署发现已经完成；详见[Azure 接入](azure-openai.md)。
 
 2026-09-14 I07m3b1：目标机器 SDK 依赖解析已实现，33 项相关验证和 Windows 39 包真实解析/安装/原生调用通过；不再需要为每个目标机器手工拼接包闭包和哈希。本轮全服务回归进行中，其他平台实机与剩余 34 项 Provider 仍待处理，此阶段暂沿用剩余 **14%–26%、8–14 开发人日**，待后续联合验收重估。见[依赖解析](sdk-resolution.md)。
+
+2026-09-14 I07m3k：ModelScope 原生类、完整 68 包锁、公开思考与受控导入、18 个专项场景及实际安装/解析/HTTP 对话已验证。当前 50 available / 33 pending、38 SDK；正式发布剩余暂估 **12%–22%、7–12 开发人日**（环境齐备），目标机器依赖规划与本批旧框架兼容已收拢，其余 SDK/云身份和终验仍占主要工作；尚未达到剩余 10% 以内。详见[本批接入](modelscope-sdk.md)。

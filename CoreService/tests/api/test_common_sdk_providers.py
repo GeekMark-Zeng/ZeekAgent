@@ -39,6 +39,7 @@ PUBLIC_REASONING_SDKS = {
     "chatdoubleword",
     *EXPANDED_SDKS,
     *CLIENT_SDKS,
+    "modelscopechatendpoint",
 }
 
 
@@ -168,6 +169,7 @@ async def test_new_native_protocol_runs_and_discovers_through_http_jobs(
         ("chatcrusoe", "openai_chat"),
         ("chatfeatherlessai", "openai_chat"),
         ("chatdoubleword", "openai_chat"),
+        ("modelscopechatendpoint", "openai_chat"),
         *((identifier, "openai_chat") for identifier in EXPANDED_SDKS + CLIENT_SDKS),
     ],
     indirect=["common_sdk"],

@@ -64,6 +64,38 @@ class FireworksReasoningClient:
         return observe()
 
 
+class OpenAIReasoningClient:
+    """Observe old OpenAI streams that use a context manager around native iteration."""
+
+    def __init__(self, client: Any) -> None:
+        self.client = client
+        self.reasoning: str | None = None
+
+    async def create(self, **kwargs: Any) -> Any:
+        stream = await self.client.create(**kwargs)
+        if not kwargs.get("stream"):
+            return stream
+        owner = self
+
+        class ObservedStream:
+            async def __aenter__(self) -> Any:
+                await stream.__aenter__()
+                return self
+
+            async def __aexit__(self, *args: Any) -> Any:
+                return await stream.__aexit__(*args)
+
+            async def __aiter__(self) -> Any:
+                async for chunk in stream:
+                    value = chunk.model_dump()
+                    choices = value.get("choices") or []
+                    delta = (choices[0].get("delta") or {}) if choices else {}
+                    owner.reasoning = delta.get("reasoning_content") or delta.get("reasoning")
+                    yield chunk
+
+        return ObservedStream()
+
+
 def fireworks_with_reasoning(model_class: Any) -> Any:
     class FireworksWithReasoning(model_class):  # type: ignore[misc]
         async def _astream(self, *args: Any, **kwargs: Any) -> Any:

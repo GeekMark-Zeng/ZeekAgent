@@ -176,3 +176,9 @@ apertis、chatamazonnova、chatsarvam 从 pending 变为 available，目录修�
 ## 2026-09-14 · SDK 目标机器解析（I07m3b1，API 仍为 rc.53）
 
 无 HTTP 或数据格式破坏性变更。新增 CLI `provider-runtime resolve <integration_id|plan.json> --output <new-plan.json>`；validate/install 的参数、退出码和成功 JSON 的 action/sdk_runtime_ref 保持原有含义，新操作产生既有 SDKRuntimePlan 格式。输出文件必须不存在；resolve 必须指定 --output，其他操作不得带该参数。通用失败诊断文字扩展为包含解析失败，脚本应使用退出码而非匹配整段 stderr。解析成功不表示已安装或跨平台验收通过，见[使用与边界](../implementation/sdk-resolution.md)。
+
+## 2026-09-14 · ModelScope 原生接入（I07m3k，API 仍为 rc.53）
+
+没有 HTTP 字段/路径/协议或数据库格式变化。ModelScopeChatEndpoint 由 pending 变为 available，目录 package 从初始记录的 langchain-modelscope 修正为实际发行包 langchain-modelscope-integration，修订 2026-09-14.9；稳定 integration_id 不变。客户端应以最新目录 package/constraints 为准，不根据旧包名安装。
+
+新类型要求不可变 SDK 引用、集成及辅助 SDK 的已核验版本，导入和运行都使用受控聊天入口。目标机器 resolve 明确请求强制辅助包，避免上游漏报依赖。旧自定义协议和其他内置配置不自动转换；退回不支持此类型的服务前须处理其配置/会话/运行引用。实际安装与 18 个专项场景结果见[接入说明](../implementation/modelscope-sdk.md)。
