@@ -461,6 +461,7 @@ Cohere 原生 V2、完整工具 Schema、交错工具参数、实际 token 与�
 
 - 已有 **44 个原生 SDK 接入**：DeepSeek、Groq、OpenRouter、Qwen、QwQ、Moonshot、Gemini Developer API、Ollama、Fireworks、Together、xAI、Perplexity、Cerebras、Nebius、SambaNova、Upstage、MistralAI、Baseten、ClovaX、NVIDIA、AIMLAPI、Crusoe、Featherless AI、Doubleword、Hubris、OpenZoo、Brainiall、Duel、NetMind、Neuralwatt、Thalam、GreenNode、EmpirioLabs、Telnyx、Apertis、Amazon Nova、Sarvam、ModelScope、Interfaze、Writer、Yutori、Hugging Face、LiteLLM、Cohere。`provider-runtime validate/install <integration_id>` 校验/安装所选完整哈希锁，安装阶段下载依赖。
 - 四十四份 Windows x64 / Python 3.12 锁随包提供；核心和 SDK 环境独立，成功后原子发布并可复用。Gemini/云 SDK 凭据留在核心，Ollama 需要已有服务和模型；安装器不下载模型权重。
+- 同步 SDK 的线程到事件循环传输底座已接通，默认关闭，仅供逐项审核的接入使用；保留流、关闭和核心授权边界，见[同步传输](synchronous-sdk.md)。
 - 已验证原生 SDK 进程的文本、图片、思考参数、工具循环、结构化输出、取消、HTTP 错误分类和禁用隐式重试；Groq 的 Schema 输出使用原生非流式调用，完成后作为一个输出块转发。
 - Gemini/Ollama/Writer/Cohere 模型发现使用原生 SDK，只读列表请求复用核心授权；模型能力缺失继续保持未知。Gemini 本阶段支持 Developer API v1beta，不扩张为 Vertex AI、文件上传或远端缓存管理。
 - Apertis 0.2.0/apertis 0.3.0、Sarvam 0.1.2/sarvamai 0.1.33 的私有类型兼容同时校验集成包与底层版本；三种本批客户端仅结算完整一致用量，缺失/冲突保持不可用。
@@ -1054,3 +1055,9 @@ SDK 依赖支持在实际目标机器显式解析：`provider-runtime resolve` �
 - 三阶段后发布剩余暂估 **11%–20%、6–11 开发人日**（环境齐备）；仍有 26 项接入、云身份、联合回归及真实服务/平台终验，尚未达到剩余 10% 以内。
 - 构建/静态核对：548 项 wheel 源码/数据与工作区一致，包内 CLI、Ruff、三平台目标类型检查、两份规范及 4,937 个本地链接/锚点通过；没有将类型目标检查当作其他平台实机验收。
 - 阶段提交标题：`feat(core): add native Cohere V2 protocol support`。
+
+### 2026-09-15 · I07m3q 同步 SDK 传输
+
+- 新增同步线程受控 HTTP 底座，原异步路线继续可用；未新增可执行 Provider，目录仍为 57/26，API rc.55 和 151/113/304 不变。
+- 12 项专项及 72 项 SDK 关联场景通过，Ruff/mypy 通过；没有新增公共字段、数据库迁移或安装依赖。验证与限制见[说明](synchronous-sdk.md)。
+- 发布剩余仍暂估 **11%–20%、6–11 开发人日**（环境齐备）。上一阶段 Cohere 提交为 `8c81963`；本阶段提交标题：`feat(core): bridge synchronous SDK HTTP through the owner loop`。

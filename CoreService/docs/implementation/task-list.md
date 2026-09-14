@@ -81,6 +81,7 @@
       - [x] I07m3m Writer/Yutori 原生客户端、36/49 包完整 Windows 锁、图片/公开思考/工具/用量兼容及 Writer 原生模型列表；41 个不同新增场景与 41 个已有回归共 82 项分批验证，目录为 54/29、41 SDK，见[接入说明](writer-yutori-sdk.md)。
       - [x] I07m3n Hugging Face 远端原生模型、受控 HTTP factory、42 包锁、图片/思考/严格 usage；43 个不同新增与目录场景分批通过，见[接入说明](huggingface-sdk.md)。
       - [x] I07m3o LiteLLM 原生 Chat、75 包锁、固定模型/端点/协议和原始用量；48 个不同新增/目录场景分批验证，见[接入说明](litellm-sdk.md)。
+      - [x] I07m3q 同步 SDK 受控传输：原生线程执行器、增量字节流、主循环/并发保护及关闭释放；12 项新增与 72 项 SDK 回归通过。此阶段只完成底座，见[说明](synchronous-sdk.md)。
       - [x] I07m3p Cohere V2：46 包锁、完整工具 Schema、图片/公开思考/参数流、严格用量与原生模型分页；105 个不同新增/关联场景通过。API rc.55 新增 cohere_chat，严格枚举迁移已记录，见[接入说明](cohere-sdk.md)。
       - [ ] I07m3b 自动依赖解析、更多平台锁、其他旧 LangChain 0.3 组合、其他 SDK 客户端构造和完整联合验收；AIMLAPI/Featherless 及 Duel/NetMind 0.3 组合分别在 I07m3h/I07m3i 验证，其他组合继续承接。
         - [x] I07m3b1 目标机器原生 pip 解析、已有版本约束、完整 wheel 哈希计划、只生成/不激活、失败与取消清理；33 项相关测试及 Windows 39 包实际解析/安装/原生 worker 调用通过，见[依赖解析](sdk-resolution.md)。其他平台实机与其余 SDK 联合验收仍保留。

@@ -175,3 +175,5 @@ I07m3n 接入 Hugging Face 远端原生推理，依赖/图片/工具/Schema/传�
 I07m3o：LiteLLM 独立原生接入和模型/协议/用量边界见[接入说明](litellm-sdk.md)。
 
 I07m3p：Cohere 原生 V2、思考开关、完整工具参数和模型分页见[接入说明](cohere-sdk.md)；API rc.55 的协议枚举迁移见[兼容性记录](../api/breaking-changes.md)。
+
+I07m3q：同步原生 SDK 的线程传输底座已完成，默认关闭、逐适配器启用；原生执行器与关闭/并发边界见[说明](synchronous-sdk.md)。

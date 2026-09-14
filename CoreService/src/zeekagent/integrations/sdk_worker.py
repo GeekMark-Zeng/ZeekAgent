@@ -1,7 +1,6 @@
 """Standalone native SDK worker. Provider HTTP is delegated to the authenticated owner."""
 
 import asyncio
-import base64
 import importlib
 import os
 import sys
@@ -28,45 +27,28 @@ else:
 
 async def invoke(channel: Channel, request: dict[str, Any]) -> None:
     integration_id = request["integration_id"]
-    messages_module = importlib.import_module("langchain_core.messages")
     http_module = http_module_for(integration_id)
 
-    class RejectSync(http_module.BaseTransport):  # type: ignore[misc,name-defined]
-        def handle_request(self, request: Any) -> Any:
-            raise RuntimeError("Synchronous provider requests are unavailable.")
+    transport_module = importlib.import_module(
+        "zeekagent.integrations.sdk_worker_http" if __package__ else "sdk_worker_http"
+    )
+    transport = transport_module.WorkerHTTP(channel, http_module)
+    try:
+        await invoke_model(channel, request, transport)
+    finally:
+        transport.close()
 
-    class ResponseStream(http_module.AsyncByteStream):  # type: ignore[misc,name-defined]
-        async def __aiter__(self) -> Any:
-            while True:
-                frame = await channel.read()
-                if frame["kind"] == "http_end":
-                    return
-                if frame["kind"] != "http_chunk":
-                    raise RuntimeError("Provider transport ended without a response.")
-                yield base64.b64decode(frame["data"], validate=True)
 
-    class BrokerTransport(http_module.AsyncBaseTransport):  # type: ignore[misc,name-defined]
-        async def handle_async_request(self, request: Any) -> Any:
-            await channel.write(
-                {
-                    "kind": "http_request",
-                    "method": request.method,
-                    "url": str(request.url),
-                    "headers": list(request.headers.multi_items()),
-                    "body": base64.b64encode(await request.aread()).decode(),
-                }
-            )
-            frame = await channel.read()
-            if frame["kind"] != "http_response":
-                raise RuntimeError("Provider transport refused the request.")
-            return http_module.Response(
-                frame["status"], headers=frame["headers"], stream=ResponseStream()
-            )
-
+async def invoke_model(channel: Channel, request: dict[str, Any], transport: Any) -> None:
+    integration_id = request["integration_id"]
+    messages_module = importlib.import_module("langchain_core.messages")
     if request.get("action") == "discover":
         count = 0
         async for model in discover_models(
-            integration_id, request["parameters"], BrokerTransport(), RejectSync()
+            integration_id,
+            request["parameters"],
+            transport.async_transport,
+            transport.sync_transport,
         ):
             count += 1
             if count > 10000:
@@ -75,7 +57,7 @@ async def invoke(channel: Channel, request: dict[str, Any]) -> None:
         await channel.write({"kind": "complete"})
         return
     async with native_model(
-        integration_id, request["parameters"], BrokerTransport(), RejectSync()
+        integration_id, request["parameters"], transport.async_transport, transport.sync_transport
     ) as model:
         options = invocation_options(integration_id, request["options"])
         if "tools" in options:
