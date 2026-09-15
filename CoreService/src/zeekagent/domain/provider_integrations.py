@@ -18,6 +18,7 @@ ProviderProtocol = Literal[
     "cohere_chat",
     "contextual_generate",
     "runpod_jobs",
+    "kinetica_sql",
 ]
 IntegrationId = Annotated[str, Field(pattern=r"^[a-z0-9][a-z0-9-]{0,79}$")]
 SDKRuntimeRef = Annotated[str, Field(pattern=r"^sdk_[a-f0-9]{64}$")]
@@ -81,7 +82,14 @@ def validate_integration_protocol(
         raise ValueError("A locked SDK runtime is required only for native worker integrations.")
     if (
         protocol
-        in {"google_genai", "ollama_chat", "cohere_chat", "contextual_generate", "runpod_jobs"}
+        in {
+            "google_genai",
+            "ollama_chat",
+            "cohere_chat",
+            "contextual_generate",
+            "runpod_jobs",
+            "kinetica_sql",
+        }
         and integration_id not in SDK_ADAPTERS
     ):
         raise ValueError("This native protocol requires its installed builtin SDK integration.")

@@ -111,6 +111,17 @@ async def native_model(
         model_class = content_adapters.fireworks_with_reasoning(model_class)
     async with http.AsyncClient(transport=broker, trust_env=False) as async_http:
         with http.Client(transport=reject, trust_env=False) as sync_http:
+            if integration_id == "chatkinetica":
+                adapter = importlib.import_module(
+                    "zeekagent.integrations.sdk_worker_kinetica"
+                    if __package__
+                    else "sdk_worker_kinetica"
+                )
+                async with adapter.kinetica_model(
+                    model_class, parameters, common, async_http
+                ) as model:
+                    yield model
+                return
             if integration_id == "chatrunpod":
                 adapter = importlib.import_module(
                     "zeekagent.integrations.sdk_worker_runpod"

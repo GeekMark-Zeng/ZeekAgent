@@ -310,6 +310,7 @@ async def provider_clients(
             "cohere_chat",
             "contextual_generate",
             "runpod_jobs",
+            "kinetica_sql",
         }:
             yield SDKClients(None, None, async_http)
         elif definition.protocol == "anthropic_messages":

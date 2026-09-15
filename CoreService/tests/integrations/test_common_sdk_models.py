@@ -50,7 +50,7 @@ CLIENT_SDKS = ["apertis", "chatamazonnova", "chatsarvam"]
 COMMON = tuple(
     identifier
     for identifier in SDK_ADAPTERS
-    if identifier not in {"chatdeepseek", "chatcontextual", "chatrunpod"}
+    if identifier not in {"chatdeepseek", "chatcontextual", "chatrunpod", "chatkinetica"}
 )
 
 
@@ -638,6 +638,8 @@ async def test_native_rate_limit_is_retryable_without_hidden_worker_retries(
         "azureaichatcompletionsmodel",
         "chatdatabricks",
         "chatabso",
+        "chatrunpod",
+        "chatkinetica",
     ],
     indirect=True,
 )

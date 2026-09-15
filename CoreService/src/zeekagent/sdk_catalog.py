@@ -6,6 +6,7 @@ from types import MappingProxyType
 SDK_ADAPTERS = MappingProxyType(
     {
         "chatabso": ("langchain-abso", "langchain_abso.ChatAbso", "openai_chat"),
+        "chatkinetica": ("langchain-kinetica", "langchain_kinetica.ChatKinetica", "kinetica_sql"),
         "chatrunpod": ("langchain-runpod", "langchain_runpod.ChatRunPod", "runpod_jobs"),
         "chatcontextual": (
             "langchain-contextual",
@@ -180,6 +181,7 @@ SDK_ADAPTERS = MappingProxyType(
 SDK_PINNED_VERSIONS = MappingProxyType(
     {
         "chatabso": "0.1.3",
+        "chatkinetica": "1.3.0",
         "chatrunpod": "0.2.0",
         "chatcontextual": "0.4.5",
         "chatnvidia": "1.4.3",
@@ -207,6 +209,7 @@ SDK_PINNED_VERSIONS = MappingProxyType(
 SDK_PINNED_DEPENDENCIES = MappingProxyType(
     {
         "chatabso": MappingProxyType({"langchain-openai": "0.2.14"}),
+        "chatkinetica": MappingProxyType({"gpudb": "7.2.3.12", "langchain-openai": "1.6.2"}),
         "chatrunpod": MappingProxyType({"langchain-openai": "0.2.14"}),
         "chatcontextual": MappingProxyType(
             {"contextual-client": "0.4.0", "langchain-openai": "0.2.14"}

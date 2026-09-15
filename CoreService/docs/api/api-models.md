@@ -4449,3 +4449,8 @@ ProviderProtocol 增加 contextual_generate，须搭配 integration_id=chatconte
 ## rc.59：RunPod 队列协议
 
 ProviderProtocol 增加 runpod_jobs，搭配 integration_id=chatrunpod 和已安装 sdk_runtime_ref。base_url 为队列 API 根，Profile.name 是部署 endpoint ID，须匹配 ^[A-Za-z0-9_-]{1,200}$。目录协议数组与默认端点映射也包含该枚举，严格客户端须同步更新。
+
+
+## rc.60：Kinetica SQLAssist 协议
+
+ProviderProtocol 增加 kinetica_sql，搭配 integration_id=chatkinetica 与已安装 sdk_runtime_ref。base_url 为明确数据库 JSON API 根；credential_ref 指向 Bearer token；Profile.name 标识所配置服务端模型。SQLAssist 的模型发现返回明确不支持。严格客户端读取目录前同步更新协议枚举。

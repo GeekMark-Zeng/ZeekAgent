@@ -326,3 +326,10 @@ API rc.58 的 ProviderProtocol 新增 contextual_generate，包括 ProviderDefin
 接通原生输入构造、一次提交/同任务轮询、完整结果投影与核心取消；41 包完整锁已安装。未知用量不按字符估算，未确认远端取消记录诊断；真实 Worker 能力由用户配置。
 
 API rc.59 的 ProviderProtocol 新增 runpod_jobs，包括配置、目录协议数组与默认端点映射。严格枚举客户端必须升级生成代码；旧请求/序列化不变，151 操作/113 路径/306 Schema 不变，无数据库迁移。RunPod Profile.name 是部署 endpoint ID，允许 1–200 个字母、数字、下划线和连字符；客户端使用新类型时按此校验，不把任意模型名当作端点 ID。模型发现返回 422 model_capability_unsupported，改用显式 Profile 配置。
+
+
+## 2026-09-16：Kinetica 原生 SQLAssist 接入（兼容新增）
+
+复用原生消息转换和双层 SQLAssist 响应封装，明确端点/Bearer 凭据；52 包完整锁已安装。不隐式读取数据库 context 或执行 SQL，未知用量不补零，扩展能力按实际服务器声明。
+
+API rc.60 的 ProviderProtocol 增加 kinetica_sql，影响配置、目录协议数组及默认端点映射的枚举类型。严格客户端必须更新生成代码后再读取新目录或配置该接入。151 操作/113 路径/306 Schema 不变，旧请求和序列化不变，无数据库迁移。Kinetica 模型发现返回 422 model_capability_unsupported，用户显式配置 Profile；该生成接口不会自动执行 SQL。

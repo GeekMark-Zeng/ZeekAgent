@@ -367,6 +367,7 @@ ProviderDefinition:
       - cohere_chat
       - contextual_generate
       - runpod_jobs
+      - kinetica_sql
     integration_id:
       anyOf:
       - pattern: ^[a-z0-9][a-z0-9-]{0,79}$

@@ -86,7 +86,15 @@ async def test_common_configuration_roundtrips_and_rejects_protocol_substitution
 
 
 @pytest.mark.parametrize(
-    "protocol", ["google_genai", "ollama_chat", "cohere_chat", "contextual_generate", "runpod_jobs"]
+    "protocol",
+    [
+        "google_genai",
+        "ollama_chat",
+        "cohere_chat",
+        "contextual_generate",
+        "runpod_jobs",
+        "kinetica_sql",
+    ],
 )
 async def test_native_protocol_cannot_use_an_unregistered_custom_sdk(provider_service, protocol):
     app, client = provider_service

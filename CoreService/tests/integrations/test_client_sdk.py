@@ -85,6 +85,8 @@ async def test_sarvam_credentials_rotate_without_bearer_or_sdk_header_fallback(
         ("chatdatabricks", "openai"),
         ("chatabso", "langchain-openai"),
         ("chatrunpod", "langchain-openai"),
+        ("chatkinetica", "langchain-openai"),
+        ("chatkinetica", "gpudb"),
         ("chatcontextual", "langchain-openai"),
         ("chatcontextual", "contextual-client"),
         ("chatgradient", "pydo"),

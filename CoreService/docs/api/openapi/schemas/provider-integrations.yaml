@@ -51,6 +51,7 @@ ProviderIntegration:
         - cohere_chat
         - contextual_generate
         - runpod_jobs
+        - kinetica_sql
         type: string
       title: Supported Protocols
       type: array
@@ -69,6 +70,7 @@ ProviderIntegration:
         - cohere_chat
         - contextual_generate
         - runpod_jobs
+        - kinetica_sql
       title: Default Base Urls
       type: object
       description: Suggested public roots, never automatically contacted or substituted for explicit configuration.
