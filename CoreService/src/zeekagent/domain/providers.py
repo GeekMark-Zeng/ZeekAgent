@@ -194,10 +194,56 @@ class BedrockOptions(StrictModel):
     )
 
 
+class WatsonxOptions(StrictModel):
+    model_config = ConfigDict(
+        json_schema_extra={
+            "oneOf": [
+                {
+                    "required": ["project_id"],
+                    "properties": {"project_id": {"type": "string"}, "space_id": {"type": "null"}},
+                },
+                {
+                    "required": ["space_id"],
+                    "properties": {"space_id": {"type": "string"}, "project_id": {"type": "null"}},
+                },
+            ]
+        }
+    )
+    api_version: Annotated[str, Field(pattern=r"^\d{4}-\d{2}-\d{2}$")]
+    project_id: NonemptyString | None = Field(default=None, exclude_if=lambda value: value is None)
+    space_id: NonemptyString | None = Field(default=None, exclude_if=lambda value: value is None)
+    mode: Literal["foundation", "deployment"] = "foundation"
+    auth_mode: Literal["iam_api_key", "bearer"] = "iam_api_key"
+    iam_url: str = "https://iam.cloud.ibm.com/identity/token"
+    _validate_iam_url = field_validator("iam_url")(http_api_url)
+
+    @model_validator(mode="after")
+    def valid_target(self) -> Self:
+        date.fromisoformat(self.api_version)
+        if (self.project_id is None) == (self.space_id is None):
+            raise ValueError("Select exactly one Watsonx project or space.")
+        return self
+
+
 class ProviderDefinition(StrictModel):
     model_config = ConfigDict(
         json_schema_extra={
             "allOf": [
+                {
+                    "if": {
+                        "required": ["integration_id"],
+                        "properties": {"integration_id": {"const": "chatwatsonx"}},
+                    },
+                    "then": {
+                        "required": ["watsonx", "sdk_runtime_ref"],
+                        "properties": {
+                            "watsonx": {"type": "object"},
+                            "protocol": {"const": "watsonx_chat"},
+                            "sdk_runtime_ref": {"type": "string"},
+                        },
+                    },
+                    "else": {"properties": {"watsonx": {"type": "null"}}},
+                },
                 {
                     "if": {
                         "required": ["integration_id"],
@@ -343,6 +389,7 @@ class ProviderDefinition(StrictModel):
         description="Required only for Cloudflare Workers AI; identifies the account route.",
     )
     credential_ref: NonemptyString | None = None
+    watsonx: WatsonxOptions | None = Field(default=None, exclude_if=lambda value: value is None)
     bedrock: BedrockOptions | None = Field(
         default=None,
         exclude_if=lambda value: value is None,
@@ -376,6 +423,17 @@ class ProviderDefinition(StrictModel):
         if (self.integration_id == "chatcloudflareworkersai") != (self.cloudflare is not None):
             raise ValueError("Cloudflare account options are required only for Workers AI.")
         names = [profile.name for profile in self.model_profiles]
+        if (self.integration_id == "chatwatsonx") != (self.watsonx is not None):
+            raise ValueError("Watsonx options are required only for ChatWatsonx.")
+        if (
+            self.watsonx is not None
+            and self.watsonx.mode == "deployment"
+            and any(
+                not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}", name) or name in {".", ".."}
+                for name in names
+            )
+        ):
+            raise ValueError("Watsonx deployment names must be literal path segments.")
         if (self.integration_id == "chatbedrock") != (self.bedrock is not None):
             raise ValueError("Bedrock region options are required only for ChatBedrock.")
         if self.bedrock is not None and any(

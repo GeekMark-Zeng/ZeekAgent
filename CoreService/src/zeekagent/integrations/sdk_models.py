@@ -267,6 +267,12 @@ class SDKSession:
             suffix = "/chat/completions"
             if self.provider.bedrock is not None:
                 suffix = f"/model/{self.model_name}/converse-stream"
+            if self.provider.watsonx is not None:
+                suffix = (
+                    f"/ml/v1/deployments/{self.model_name}/text/chat_stream"
+                    if self.provider.watsonx.mode == "deployment"
+                    else "/ml/v1/text/chat_stream"
+                )
             if self.provider.vertex is not None:
                 vertex = self.provider.vertex
                 publisher, operation = (
@@ -313,7 +319,9 @@ class SDKSession:
             if self.model_name is None:
                 method = "GET"
                 suffix = (
-                    "/flow/pt-models"
+                    "/ml/v1/foundation_model_specs"
+                    if self.provider.watsonx is not None
+                    else "/flow/pt-models"
                     if self.provider.integration_id == "chatseekrflow"
                     else "/v1/models"
                     if self.provider.integration_id == "chatwriter"
@@ -466,6 +474,8 @@ class SDKChatModel(BaseChatModel):
             parameters["vertex"] = binding.provider.vertex.model_dump(mode="json")
         if binding.provider.bedrock is not None:
             parameters["bedrock"] = binding.provider.bedrock.model_dump(mode="json")
+        if binding.provider.watsonx is not None:
+            parameters["watsonx"] = binding.provider.watsonx.model_dump(mode="json")
         if binding.provider.integration_id == "chatperplexity":
             parameters["use_responses_api"] = binding.provider.protocol == "openai_responses"
         if stop is not None:

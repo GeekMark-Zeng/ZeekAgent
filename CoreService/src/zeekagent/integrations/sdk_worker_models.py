@@ -111,6 +111,17 @@ async def native_model(
         model_class = content_adapters.fireworks_with_reasoning(model_class)
     async with http.AsyncClient(transport=broker, trust_env=False) as async_http:
         with http.Client(transport=reject, trust_env=False) as sync_http:
+            if integration_id == "chatwatsonx":
+                adapter = importlib.import_module(
+                    "zeekagent.integrations.sdk_worker_watsonx"
+                    if __package__
+                    else "sdk_worker_watsonx"
+                )
+                async with adapter.watsonx_model(
+                    model_class, parameters, common, async_http, timeout
+                ) as model:
+                    yield model
+                return
             if integration_id == "chatbedrock":
                 adapter = importlib.import_module(
                     "zeekagent.integrations.sdk_worker_bedrock"
@@ -545,6 +556,14 @@ async def discover_models(
 ) -> Any:
     """List native model metadata without constructing a chat model or generating tokens."""
     http = http_module_for(integration_id)
+    if integration_id == "chatwatsonx":
+        adapter = importlib.import_module(
+            "zeekagent.integrations.sdk_worker_watsonx" if __package__ else "sdk_worker_watsonx"
+        )
+        async with http.AsyncClient(transport=broker, trust_env=False) as async_http:
+            async for model in adapter.discover(parameters, async_http):
+                yield model
+        return
     if integration_id == "chatseekrflow":
         adapter = importlib.import_module(
             "zeekagent.integrations.sdk_worker_seekrflow" if __package__ else "sdk_worker_seekrflow"

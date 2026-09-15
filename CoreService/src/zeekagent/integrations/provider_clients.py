@@ -14,6 +14,7 @@ from anyio import CancelScope
 from zeekagent.application.credentials import CredentialService
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.providers import ProviderDefinition
+from zeekagent.integrations.ibm_iam import IbmIAMToken
 
 
 class RejectSynchronousTransport(httpx2.BaseTransport):
@@ -103,6 +104,12 @@ async def provider_clients(
     azure = definition.azure_openai if not embedding else None
     shroud = definition.shroud if not embedding else None
     cloudflare = definition.cloudflare if not embedding else None
+    watsonx = definition.watsonx if not embedding else None
+    iam = (
+        IbmIAMToken(watsonx.iam_url, timeout_seconds, transport)
+        if watsonx is not None and watsonx.auth_mode == "iam_api_key"
+        else None
+    )
     if azure is not None and discovery:
         raise ServiceError(
             ErrorCode.MODEL_CAPABILITY_UNSUPPORTED,
@@ -167,6 +174,10 @@ async def provider_clients(
                 )
         if definition.integration_id == "chatseekrflow":
             listing = "/flow/pt-models"
+        if watsonx is not None:
+            listing = "/ml/v1/foundation_model_specs"
+            if request.url.params.get("version") != watsonx.api_version:
+                raise ServiceError(ErrorCode.PERMISSION_DENIED, "Watsonx API version changed.", 403)
         if discovery and (request.method != "GET" or request.url.path != path_prefix + listing):
             raise ServiceError(
                 ErrorCode.PERMISSION_DENIED,
@@ -239,6 +250,19 @@ async def provider_clients(
                     "This provider requires a string API key credential.",
                     503,
                 )
+            if iam is not None:
+                original = value
+                value = await iam.get(original)
+                await authorize()
+                current = await credentials.resolve(
+                    definition.credential_ref, kind="provider_api_key", workspace_id=workspace_id
+                )
+                if current != original:
+                    raise ServiceError(
+                        ErrorCode.CREDENTIAL_UNAVAILABLE,
+                        "Credential changed during IAM acquisition.",
+                        503,
+                    )
             header = {
                 "anthropic_messages": "X-Api-Key",
                 "google_genai": "X-Goog-Api-Key",
@@ -254,6 +278,12 @@ async def provider_clients(
                 "Bearer " + value
                 if header == "Authorization" and definition.integration_id != "chatseekrflow"
                 else value
+            )
+        elif iam is not None:
+            raise ServiceError(
+                ErrorCode.CREDENTIAL_UNAVAILABLE,
+                "Watsonx IAM requires an API key credential reference.",
+                503,
             )
 
     if max_response_bytes is not None:
@@ -314,6 +344,7 @@ async def provider_clients(
             "google_vertex",
             "anthropic_vertex",
             "bedrock_converse",
+            "watsonx_chat",
         }:
             yield SDKClients(None, None, async_http)
         elif definition.protocol == "anthropic_messages":
@@ -344,3 +375,5 @@ async def provider_clients(
         with CancelScope(shield=True):
             sync_http.close()
             await async_http.aclose()
+            if iam is not None:
+                await iam.close()

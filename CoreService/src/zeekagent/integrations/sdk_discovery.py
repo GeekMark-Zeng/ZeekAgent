@@ -26,7 +26,15 @@ async def discover_sdk_models(
             {
                 "action": "discover",
                 "integration_id": definition.integration_id,
-                "parameters": {"base_url": definition.base_url, "timeout": timeout_seconds},
+                "parameters": {
+                    "base_url": definition.base_url,
+                    "timeout": timeout_seconds,
+                    **(
+                        {"watsonx": definition.watsonx.model_dump(mode="json")}
+                        if definition.watsonx
+                        else {}
+                    ),
+                },
             }
         ):
             value = frame["model"]

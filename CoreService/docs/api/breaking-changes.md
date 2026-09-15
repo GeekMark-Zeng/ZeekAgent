@@ -352,3 +352,10 @@ API rc.62 新增 BedrockOptions、ProviderDefinition.bedrock 与 bedrock_convers
 ## 2026-09-16：SDK 锁格式 1.1（CLI 扩展）
 
 新增显式 source_builds 和 build_requirements，仅 1.1 锁使用；默认 1.0 的序列化、引用和 CLI JSON 输出不变。旧版核心无法读取 1.1，迁移步骤是先升级 CoreService，再执行 provider-runtime validate/resolve/install。使用 1.1 的 CLI 结果附带 source_builds，严格结果解析器须允许此字段。没有 HTTP API 字段、路径或数据库变化，仍为 rc.62、151 操作/113 路径/308 Schema。详见[源码构建](../implementation/source-builds.md)。
+
+
+## 2026-09-16：Watsonx 配置与协议（严格客户端需更新）
+
+API rc.63 新增 WatsonxOptions、ProviderDefinition.watsonx 和 watsonx_chat 协议枚举。Schema 308 → 309，151 操作/113 路径不变。严格字段/枚举客户端需重新生成后读取目录或使用新接入。旧配置省略新字段保持序列化与激活摘要兼容，无数据库迁移。
+
+Watsonx 必须配置日期版本与项目或空间；IAM API Key 和已有 Bearer 明确区分。基础模型支持目录发现，部署 ID 手动配置。SDK 依赖首次使用 1.1 源码锁，旧 CLI 应升级到支持 source_builds/build_requirements 的版本再安装，不得删除锁字段绕过验证。

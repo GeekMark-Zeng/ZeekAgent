@@ -77,7 +77,7 @@ async def invoke_model(channel: Channel, request: dict[str, Any], transport: Any
         if integration_id == "chatsarvam":
             content = importlib.import_module("sdk_worker_content")
             messages = content.openai_transport_messages(messages, text_format="string")
-        if integration_id in {"chathuggingface", "chatkinetica"}:
+        if integration_id in {"chathuggingface", "chatkinetica", "chatwatsonx"}:
             content = importlib.import_module("sdk_worker_content")
             messages = content.openai_transport_messages(messages)
         if integration_id == "chatcohere":

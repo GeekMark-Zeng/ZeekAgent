@@ -6,7 +6,7 @@
 
 ## 当前交付范围
 
-I07m3a 接入 ChatDeepSeek，I07m3c 增加 Gemini Developer API、Ollama、Groq、OpenRouter、Qwen/QwQ 和 Moonshot。原生 SDK、流式消息和工具绑定在独立 Python 环境中运行；原有三协议客户端继续可用。I07m3d 继续加入 Fireworks、Together、xAI 和 Perplexity，后者支持显式 Chat/Responses 选择。当前目录共 83 项，其中 13 项使用原受控客户端，64 项使用 worker，其余 6 项为 pending；I07m3e 新增 Cerebras、Nebius、SambaNova 和 Upstage，见[新增适配](additional-sdk-adapters.md)；此前四种见[原接入说明](partner-sdk-adapters.md)。I07m3f 新增 MistralAI、Baseten 和 ClovaX，见[接入说明](mistral-baseten-clova.md)。I07m3g 接入 NVIDIA 标准 NIM Chat，构造/传输与版本约束见[NVIDIA 说明](nvidia-sdk.md)。I07m3h 新增 AIMLAPI、Crusoe、Featherless AI、Doubleword 与首批 LangChain 0.3 兼容，见[接入说明](legacy-sdk-adapters.md)。I07m3i 新增十种社区接入及完整依赖锁，见[此前矩阵](expanded-community-sdk.md)。I07m3j 新增 Apertis、Amazon Nova 和 Sarvam，构造/认证/版本/消息边界见[本批说明](native-client-sdk.md)。
+I07m3a 接入 ChatDeepSeek，I07m3c 增加 Gemini Developer API、Ollama、Groq、OpenRouter、Qwen/QwQ 和 Moonshot。原生 SDK、流式消息和工具绑定在独立 Python 环境中运行；原有三协议客户端继续可用。I07m3d 继续加入 Fireworks、Together、xAI 和 Perplexity，后者支持显式 Chat/Responses 选择。当前目录共 83 项，其中 13 项使用原受控客户端，65 项使用 worker，其余 5 项为 pending；I07m3e 新增 Cerebras、Nebius、SambaNova 和 Upstage，见[新增适配](additional-sdk-adapters.md)；此前四种见[原接入说明](partner-sdk-adapters.md)。I07m3f 新增 MistralAI、Baseten 和 ClovaX，见[接入说明](mistral-baseten-clova.md)。I07m3g 接入 NVIDIA 标准 NIM Chat，构造/传输与版本约束见[NVIDIA 说明](nvidia-sdk.md)。I07m3h 新增 AIMLAPI、Crusoe、Featherless AI、Doubleword 与首批 LangChain 0.3 兼容，见[接入说明](legacy-sdk-adapters.md)。I07m3i 新增十种社区接入及完整依赖锁，见[此前矩阵](expanded-community-sdk.md)。I07m3j 新增 Apertis、Amazon Nova 和 Sarvam，构造/认证/版本/消息边界见[本批说明](native-client-sdk.md)。
 
 I07m2c 接通 AzureChatOpenAI，直接复用核心已有 langchain-openai/openai；无需 provider-runtime install，也不得指定 sdk_runtime_ref。部署路由、API 版本与 API Key 边界见[Azure 接入](azure-openai.md)。
 
@@ -43,7 +43,7 @@ zeekagent provider-runtime install chatdeepseek --data-dir C:\path\to\service-da
 
 --proxy-env 仅影响安装进程，不改变模型连接策略。--verbose 将安装输出写到 stderr，stdout 仍输出 JSON。默认安装期限 600 秒，可覆盖；导入验证另有 30 秒上限。
 
-也可将第一个位置参数换成审核过的 JSON 锁文件路径。计划包含 schema_version、integration_id、system、machine、requirements；requirements 使用现有完整 wheel 哈希结构，每个包必须给出名称、精确版本和 SHA-256。安装只允许 wheel，缺失依赖哈希或不匹配时失败，不转源码构建。只接受已实现的 64 种 SDK 接入，不允许任意导入类；其他平台须提供对应平台锁，本阶段没有提供或验证 macOS/Linux 的 SDK 锁。
+也可将第一个位置参数换成审核过的 JSON 锁文件路径。计划包含 schema_version、integration_id、system、machine、requirements；requirements 使用现有完整 wheel 哈希结构，每个包必须给出名称、精确版本和 SHA-256。安装只允许 wheel，缺失依赖哈希或不匹配时失败，不转源码构建。只接受已实现的 65 种 SDK 接入，不允许任意导入类；其他平台须提供对应平台锁，本阶段没有提供或验证 macOS/Linux 的 SDK 锁。
 
 | integration_id | 固定原生集成包 | 锁内 wheel 数 | protocol | base_url 示例 |
 |---|---|---|---|---|
@@ -111,6 +111,7 @@ zeekagent provider-runtime install chatdeepseek --data-dir C:\path\to\service-da
 | chatvertexai | langchain-google-vertexai 3.2.4 / google-cloud-aiplatform 1.165.1 | 72 | google_vertex | 用户明确给出 Vertex API 根 |
 | chatanthropicvertex | langchain-google-vertexai 3.2.4 / anthropic 0.125.0 | 72 | anthropic_vertex | 用户明确给出 Vertex API 根 |
 | chatbedrock | langchain-aws 1.7.6 / boto3、botocore 1.43.94 | 46 | bedrock_converse | 用户明确给出 Bedrock Runtime 根 |
+| chatwatsonx | langchain-ibm 1.1.0 / ibm-watsonx-ai 1.7.2 | 54 + 2 构建工具 | watsonx_chat | 用户明确给出 Watsonx 根、API 版本和项目/空间 |
 
 
 NVIDIA 依赖固定版本构造钩子，安装计划和运行时均拒绝其他版本；更新需重新审核，不可仅替换版本号。
@@ -211,7 +212,7 @@ I07m2e：Cloudflare Workers AI 固定版本、同步原生客户端及能力边�
 I07m3t：DigitalOcean Gradient 固定版本、同步原生客户端及能力边界见[接入说明](gradient-sdk.md)。
 
 
-2026-09-15 I07m3u：AlephantAI 原生 SDK、42 包 Windows 完整锁已安装；15 项原生/HTTP 场景和 22 项目录/契约回归通过。目录 77 available / 6 pending、49 SDK、65 条目/协议组合；API rc.56、151 操作/113 路径/305 Schema 不变。
+2026-09-15 I07m3u：AlephantAI 原生 SDK、42 包 Windows 完整锁已安装；15 项原生/HTTP 场景和 22 项目录/契约回归通过。目录 78 available / 5 pending、49 SDK、65 条目/协议组合；API rc.56、151 操作/113 路径/305 Schema 不变。
 
 
 2026-09-15 I07m3v：KServe 与 Parallel 原生接入。30 项原生/HTTP、32 项参数/来源/版本和 22 项目录契约回归通过。 目录 64 available / 19 pending、51 SDK、67 条目/协议组合；API rc.56、151 操作/113 路径/305 Schema 不变。
@@ -258,3 +259,6 @@ I07m3t：DigitalOcean Gradient 固定版本、同步原生客户端及能力边�
 
 
 2026-09-16 I07m3ah：Bedrock 原生 Converse 接入。17 项原生/错误场景、5 项 HTTP/协议/版本回归及 22 项目录契约回归通过。 目录 77 available / 6 pending、64 SDK、80 条目/协议组合；API rc.62 新增 BedrockOptions 和协议；151 操作/113 路径不变，308 Schema。
+
+
+2026-09-16 I07m3ai：Watsonx 原生接入与 IAM 认证。14 项原生/错误/分页场景、8 项 IAM 场景、10 项配置/API 场景及 22 项目录契约回归通过。 目录 78 available / 5 pending、65 SDK、81 条目/协议组合；API rc.63 新增 WatsonxOptions 和协议；151 操作/113 路径不变，309 Schema。

@@ -93,6 +93,15 @@ class ModelDiscovery:
                 "configure deployment names explicitly.",
                 422,
             )
+        if (
+            provider.definition.watsonx is not None
+            and provider.definition.watsonx.mode == "deployment"
+        ):
+            raise ServiceError(
+                ErrorCode.MODEL_CAPABILITY_UNSUPPORTED,
+                "Watsonx deployment IDs must be configured explicitly.",
+                422,
+            )
         if provider.definition.protocol == "contextual_generate":
             raise ServiceError(
                 ErrorCode.MODEL_CAPABILITY_UNSUPPORTED,
@@ -160,10 +169,12 @@ class ModelDiscovery:
                 assert clients.http is not None
                 models = await discover_cloudflare_models(provider.definition, clients.http)
                 page = None
-            elif (
-                provider.definition.protocol in {"google_genai", "ollama_chat", "cohere_chat"}
-                or provider.definition.integration_id in {"chatwriter", "chatseekrflow"}
-            ):
+            elif provider.definition.protocol in {
+                "google_genai",
+                "ollama_chat",
+                "cohere_chat",
+                "watsonx_chat",
+            } or provider.definition.integration_id in {"chatwriter", "chatseekrflow"}:
                 assert clients.http is not None
                 models = await discover_sdk_models(
                     provider.definition,

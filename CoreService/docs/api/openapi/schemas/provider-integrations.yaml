@@ -23,8 +23,7 @@ ProviderIntegration:
     package:
       title: Package
       type: string
-      description: Native integration package identity, not an installation instruction or proof of dependency
-        compatibility.
+      description: Native integration package identity, not an installation instruction or proof of dependency compatibility.
     import_path:
       title: Import Path
       type: string
@@ -38,8 +37,7 @@ ProviderIntegration:
       - pending
       title: Implementation Status
       type: string
-      description: Adapter implementation status, not installed credentials, service readiness, or online
-        verification.
+      description: Adapter implementation status, not installed credentials, service readiness, or online verification.
     supported_protocols:
       items:
         enum:
@@ -55,11 +53,11 @@ ProviderIntegration:
         - google_vertex
         - anthropic_vertex
         - bedrock_converse
+        - watsonx_chat
         type: string
       title: Supported Protocols
       type: array
-      description: Currently executable managed protocols. Empty for pending adapters; no silent protocol
-        substitution.
+      description: Currently executable managed protocols. Empty for pending adapters; no silent protocol substitution.
     default_base_urls:
       additionalProperties:
         type: string
@@ -77,6 +75,7 @@ ProviderIntegration:
         - google_vertex
         - anthropic_vertex
         - bedrock_converse
+        - watsonx_chat
       title: Default Base Urls
       type: object
       description: Suggested public roots, never automatically contacted or substituted for explicit configuration.
@@ -124,5 +123,4 @@ ProviderIntegrationCatalog:
   - items
   title: ProviderIntegrationCatalog
   type: object
-  description: Complete bounded builtin type catalog; no pagination, SDK import, model discovery, or network
-    request.
+  description: Complete bounded builtin type catalog; no pagination, SDK import, model discovery, or network request.

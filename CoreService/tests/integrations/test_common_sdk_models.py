@@ -59,6 +59,7 @@ COMMON = tuple(
         "chatkinetica",
         "chatvertexai",
         "chatanthropicvertex",
+        "chatwatsonx",
     }
 )
 
@@ -126,6 +127,13 @@ def selected_sdk(identifier, reference, credential_ref=None):
         value["bedrock"] = {"region": "us-east-1"}
         value["base_url"] = "https://model.example.test"
         value["model_profiles"][0]["name"] = "anthropic.claude-test"
+    if identifier == "chatwatsonx":
+        value["base_url"] = "https://model.example.test"
+        value["watsonx"] = {
+            "api_version": "2024-10-08",
+            "project_id": "test-project",
+            "auth_mode": "bearer",
+        }
     selected.provider = ProviderDefinition.model_validate(value)
     selected.profile = selected.provider.model_profiles[0]
     selected.model_ref = "test/" + selected.profile.name

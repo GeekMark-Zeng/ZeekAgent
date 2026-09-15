@@ -124,22 +124,21 @@ ModelProfile:
     context_window_tokens:
       type: integer
       minimum: 1
-      description: Shared input/output context window. Must exceed max_output_tokens. The available input
-        allowance is their difference.
+      description: Shared input/output context window. Must exceed max_output_tokens. The available input allowance is their
+        difference.
     max_input_tokens:
       type: integer
       minimum: 1
-      description: Legacy input-only allowance; mutually exclusive with context_window_tokens. No output
-        is subtracted again.
+      description: Legacy input-only allowance; mutually exclusive with context_window_tokens. No output is subtracted again.
     max_output_tokens:
       type: integer
       minimum: 1
-      description: Per-request output limit, reserved within context_window_tokens. Includes reasoning
-        tokens when the provider counts them as output.
+      description: Per-request output limit, reserved within context_window_tokens. Includes reasoning tokens when the provider
+        counts them as output.
     vision:
       type: boolean
-      description: User-declared image input capability. Takes precedence over static integration metadata;
-        directory-level multimodal flags cannot disable this model declaration.
+      description: User-declared image input capability. Takes precedence over static integration metadata; directory-level
+        multimodal flags cannot disable this model declaration.
     tool_calling:
       type: boolean
     structured_output:
@@ -154,8 +153,8 @@ ModelProfile:
         pattern: ^[a-z][a-z0-9_-]{0,31}$
       - type: 'null'
       default: null
-      description: Requested effort. Omission or null preserves the provider default and is omitted when
-        serialized. Requires reasoning=true; when levels are declared, must be a member of that list.
+      description: Requested effort. Omission or null preserves the provider default and is omitted when serialized. Requires
+        reasoning=true; when levels are declared, must be a member of that list.
     reasoning_effort_levels:
       type: array
       items:
@@ -163,8 +162,8 @@ ModelProfile:
         pattern: ^[a-z][a-z0-9_-]{0,31}$
       uniqueItems: true
       default: []
-      description: User-declared model effort levels. Empty means unknown and permits an explicit level;
-        the native adapter and endpoint still validate support. Empty is omitted when serialized.
+      description: User-declared model effort levels. Empty means unknown and permits an explicit level; the native adapter
+        and endpoint still validate support. Empty is omitted when serialized.
     image_media_types:
       type: array
       items:
@@ -205,8 +204,7 @@ EmbeddingProfile:
       - type: integer
         minimum: 1
       - type: 'null'
-      description: Optional API dimensions parameter. When set, must equal dimensions; omitted or null
-        sends no parameter.
+      description: Optional API dimensions parameter. When set, must equal dimensions; omitted or null sends no parameter.
     credential_ref:
       anyOf:
       - $ref: ../openapi.yaml#/components/schemas/Id
@@ -255,8 +253,29 @@ CloudflareOptions:
   title: CloudflareOptions
   type: object
 ProviderDefinition:
-  type: object
+  additionalProperties: false
   allOf:
+  - else:
+      properties:
+        watsonx:
+          type: 'null'
+    if:
+      properties:
+        integration_id:
+          const: chatwatsonx
+      required:
+      - integration_id
+    then:
+      properties:
+        watsonx:
+          type: object
+        protocol:
+          const: watsonx_chat
+        sdk_runtime_ref:
+          type: string
+      required:
+      - watsonx
+      - sdk_runtime_ref
   - else:
       properties:
         bedrock:
@@ -401,10 +420,10 @@ ProviderDefinition:
       - sdk_runtime_ref
   properties:
     name:
-      type: string
       minLength: 1
-    protocol:
+      title: Name
       type: string
+    protocol:
       enum:
       - openai_chat
       - openai_responses
@@ -418,6 +437,9 @@ ProviderDefinition:
       - google_vertex
       - anthropic_vertex
       - bedrock_converse
+      - watsonx_chat
+      title: Protocol
+      type: string
     integration_id:
       anyOf:
       - pattern: ^[a-z0-9][a-z0-9-]{0,79}$
@@ -435,30 +457,15 @@ ProviderDefinition:
       description: Immutable installed SDK environment reference for worker integrations.
       title: Sdk Runtime Ref
     base_url:
-      type: string
       format: uri
+      title: Base Url
+      type: string
     azure_openai:
       anyOf:
       - $ref: ../openapi.yaml#/components/schemas/AzureOpenAIOptions
       - type: 'null'
       default: null
       description: Required only for AzureChatOpenAI. Model profile names identify deployments.
-    credential_ref:
-      anyOf:
-      - $ref: ../openapi.yaml#/components/schemas/Id
-      - type: 'null'
-    model_profiles:
-      type: array
-      items:
-        $ref: ../openapi.yaml#/components/schemas/ModelProfile
-    embedding_profile:
-      anyOf:
-      - $ref: ../openapi.yaml#/components/schemas/EmbeddingProfile
-      - type: 'null'
-    fallback_model_refs:
-      type: array
-      items:
-        type: string
     shroud:
       anyOf:
       - $ref: ../openapi.yaml#/components/schemas/ShroudOptions
@@ -471,30 +478,58 @@ ProviderDefinition:
       - type: 'null'
       default: null
       description: Required only for Cloudflare Workers AI; identifies the account route.
-    abso:
+    credential_ref:
       anyOf:
-      - $ref: ../openapi.yaml#/components/schemas/AbsoOptions
+      - minLength: 1
+        type: string
       - type: 'null'
       default: null
-      description: Required only for ChatAbso; selects both upstream routing candidates.
-    vertex:
+      title: Credential Ref
+    watsonx:
       anyOf:
-      - $ref: ../openapi.yaml#/components/schemas/VertexOptions
+      - $ref: ../openapi.yaml#/components/schemas/WatsonxOptions
       - type: 'null'
       default: null
-      description: Required only for Vertex; freezes project, region, and API version.
     bedrock:
       anyOf:
       - $ref: ../openapi.yaml#/components/schemas/BedrockOptions
       - type: 'null'
       default: null
       description: Required only for ChatBedrock; selects the explicit AWS region.
+    vertex:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/VertexOptions
+      - type: 'null'
+      default: null
+      description: Required only for Vertex; freezes project, region, and API version.
+    abso:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/AbsoOptions
+      - type: 'null'
+      default: null
+      description: Required only for ChatAbso; selects both upstream routing candidates.
+    model_profiles:
+      items:
+        $ref: ../openapi.yaml#/components/schemas/ModelProfile
+      title: Model Profiles
+      type: array
+    embedding_profile:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/EmbeddingProfile
+      - type: 'null'
+      default: null
+    fallback_model_refs:
+      items:
+        type: string
+      title: Fallback Model Refs
+      type: array
   required:
   - name
   - protocol
   - base_url
   - model_profiles
-  additionalProperties: false
+  title: ProviderDefinition
+  type: object
 Provider:
   type: object
   properties:
@@ -587,8 +622,7 @@ OAuthTokenValue:
     expires_at:
       type: string
       format: date-time
-      description: An explicit timezone is required. Omit when unknown; null and numeric timestamps are
-        rejected.
+      description: An explicit timezone is required. Omit when unknown; null and numeric timestamps are rejected.
     scopes:
       type: array
       items:
@@ -1058,8 +1092,7 @@ NetworkTarget:
       minLength: 1
       title: Host
       type: string
-      description: Exact DNS hostname or IP address. URLs and wildcards are rejected; hostnames are normalized
-        before review.
+      description: Exact DNS hostname or IP address. URLs and wildcards are rejected; hostnames are normalized before review.
     port:
       maximum: 65535
       minimum: 1
@@ -1069,8 +1102,8 @@ NetworkTarget:
       default: false
       title: Allow Private
       type: boolean
-      description: Explicitly allow private or loopback addresses for this destination; isolated shell
-        requests require one-off high-risk review.
+      description: Explicitly allow private or loopback addresses for this destination; isolated shell requests require one-off
+        high-risk review.
   required:
   - host
   - port
@@ -1106,8 +1139,8 @@ StdioConnectionConfig:
       - workspace_readonly
       - workspace_full
       default: workspace_readonly
-      description: Isolated stdio mount ceiling; writable mounts require writable session and agent permissions.
-        Trusted host processes are not OS-sandboxed by this field.
+      description: Isolated stdio mount ceiling; writable mounts require writable session and agent permissions. Trusted host
+        processes are not OS-sandboxed by this field.
     network_targets:
       type: array
       items:
@@ -1517,4 +1550,62 @@ BedrockOptions:
   required:
   - region
   title: BedrockOptions
+  type: object
+WatsonxOptions:
+  additionalProperties: false
+  oneOf:
+  - properties:
+      project_id:
+        type: string
+      space_id:
+        type: 'null'
+    required:
+    - project_id
+  - properties:
+      space_id:
+        type: string
+      project_id:
+        type: 'null'
+    required:
+    - space_id
+  properties:
+    api_version:
+      pattern: ^\d{4}-\d{2}-\d{2}$
+      title: Api Version
+      type: string
+    project_id:
+      anyOf:
+      - minLength: 1
+        type: string
+      - type: 'null'
+      default: null
+      title: Project Id
+    space_id:
+      anyOf:
+      - minLength: 1
+        type: string
+      - type: 'null'
+      default: null
+      title: Space Id
+    mode:
+      default: foundation
+      enum:
+      - foundation
+      - deployment
+      title: Mode
+      type: string
+    auth_mode:
+      default: iam_api_key
+      enum:
+      - iam_api_key
+      - bearer
+      title: Auth Mode
+      type: string
+    iam_url:
+      default: https://iam.cloud.ibm.com/identity/token
+      title: Iam Url
+      type: string
+  required:
+  - api_version
+  title: WatsonxOptions
   type: object

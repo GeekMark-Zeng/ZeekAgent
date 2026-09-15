@@ -198,3 +198,12 @@ I11f：后续 SDK 安装中断时发现进程守卫把 Windows 的无符号 DWOR
 2026-09-16 I27e：显式 SDK 源码构建已完成。锁 1.1 明确 source_builds/build_requirements，来源和构建工具使用完整哈希；旧 1.0 行为/引用不变。43 项不同定向验证通过，64 个旧 SDK 引用保持有效；三个 IBM COS 2.14.3 源码包已实际构建，Watsonx 的 54 个运行依赖通过 pip check 和原生导入。目录仍为 77 available / 6 pending；HTTP API rc.62、151/113/308 不变。Watsonx 推理与最终发布验收继续实施。
 
 详见[源码构建](source-builds.md)。该阶段没有运行完整测试套件，开发范围为安装/解析模块；最终统一回归仍由 RLS02 承接。
+
+
+## 2026-09-16：Watsonx 原生接入与 IAM 认证
+
+2026-09-16 I07m3ai：Watsonx 原生接入与 IAM 认证。14 项原生/错误/分页场景、8 项 IAM 场景、10 项配置/API 场景及 22 项目录契约回归通过。 目录 78 available / 5 pending、65 SDK、81 条目/协议组合；API rc.63 新增 WatsonxOptions 和协议；151 操作/113 路径不变，309 Schema。
+
+接通基础模型和部署端点，原生消息/工具、图片、思考强度及 SSE；核心服务换取并缓存短期 IAM token，凭据变更重新校验。54 个运行依赖与独立构建工具锁已安装，基础模型目录按明确操作发现，部署 ID 手动配置。
+
+本批仅运行受影响测试；继续执行 RLS01–RLS04，尚有 5 项接入及完整发布验证未完成，不能将人工验收文档当作剩余代码已完成。见[Watsonx 原生接入与 IAM 认证](watsonx-sdk.md)。
