@@ -25,3 +25,8 @@
 ## UA11：Apple 本机框架
 
 需要 Apple Silicon/macOS 26+，当前环境未验收。逐步执行 [Apple 原生验收](apple-sdk.md#mac-验收步骤)，记录安装、完整对话、工具审批、Schema、取消回收和不支持输入诊断。不能把适配层测试替身结果写成原生通过。
+
+
+## UA12：包装型服务
+
+Kalibr 使用真实租户的 goal/candidate 路由配置测试，确认选择仅落在本地配置的模型引用中，且没有自动注册/埋点/AGENTS 同步。SpendGuard 使用真实 Unix socket Sidecar，验收握手、CONTINUE/STOP/DEGRADE/审批拒绝、预留与结算、失联和强制终止后的 TTL 回收。先核对 [包装接入配置](model-wrappers.md)，再分别记录服务端版本、租户、测试策略、原始/估算用量及结果；当前只完成原生 SDK 与可控替身验证。

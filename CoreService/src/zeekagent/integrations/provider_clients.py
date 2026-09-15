@@ -1,5 +1,6 @@
 """Own native SDK clients behind scoped credentials and bounded discovery responses."""
 
+import json
 import os
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
@@ -192,6 +193,27 @@ async def provider_clients(
                 )
             if definition.protocol == "oci_deployment":
                 request.headers["route"] = "/v1/chat/completions"
+        if definition.kalibr is not None and not embedding:
+            if (
+                request.method != "POST"
+                or request.url.path != path_prefix + "/api/v1/routing/decide"
+                or request.url.query
+            ):
+                raise ServiceError(
+                    ErrorCode.PERMISSION_DENIED,
+                    "Kalibr requests are restricted to explicit routing decisions.",
+                    403,
+                )
+            body = json.loads(request.content)
+            if body != {
+                "goal": definition.kalibr.goal,
+                "task_risk_level": "low",
+                "candidate_model_ids": list(definition.kalibr.paths),
+            }:
+                raise ServiceError(
+                    ErrorCode.PERMISSION_DENIED, "Kalibr routing candidates changed.", 403
+                )
+            request.headers["X-Tenant-ID"] = definition.kalibr.tenant_id
         if discovery and (request.method != "GET" or request.url.path != path_prefix + listing):
             raise ServiceError(
                 ErrorCode.PERMISSION_DENIED,
@@ -321,6 +343,8 @@ async def provider_clients(
             }.get(definition.protocol, "Authorization")
             if definition.integration_id == "chatsarvam" and not embedding:
                 header = "Api-Subscription-Key"
+            elif definition.kalibr is not None and not embedding:
+                header = "X-Api-Key"
             elif azure is not None:
                 header = "Api-Key"
             elif shroud is not None:
@@ -400,6 +424,8 @@ async def provider_clients(
             "oci_chat",
             "oci_deployment",
             "apple_foundation",
+            "kalibr_router",
+            "spendguard",
         }:
             yield SDKClients(None, None, async_http)
         elif definition.protocol == "anthropic_messages":

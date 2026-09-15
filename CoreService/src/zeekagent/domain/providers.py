@@ -8,6 +8,7 @@ from urllib.parse import urlsplit
 from pydantic import ConfigDict, Field, StrictBool, field_validator, model_validator
 
 from zeekagent.domain.configuration import ResourceSource, WriteScope
+from zeekagent.domain.model_wrappers import KalibrOptions, SpendGuardOptions
 from zeekagent.domain.models import Diagnostic, PositiveInt, StrictModel
 from zeekagent.domain.oci import OCIOptions
 from zeekagent.domain.provider_integrations import (
@@ -233,6 +234,43 @@ class ProviderDefinition(StrictModel):
                 {
                     "if": {
                         "required": ["integration_id"],
+                        "properties": {"integration_id": {"const": "chatkalibr"}},
+                    },
+                    "then": {
+                        "required": ["kalibr", "sdk_runtime_ref"],
+                        "properties": {
+                            "kalibr": {"type": "object"},
+                            "sdk_runtime_ref": {"type": "string"},
+                            "protocol": {"const": "kalibr_router"},
+                        },
+                    },
+                    "else": {"properties": {"kalibr": {"type": "null"}}},
+                },
+                {
+                    "if": {
+                        "required": ["integration_id"],
+                        "properties": {"integration_id": {"const": "spendguardchatmodel"}},
+                    },
+                    "then": {
+                        "required": ["spendguard", "sdk_runtime_ref"],
+                        "properties": {
+                            "spendguard": {"type": "object"},
+                            "sdk_runtime_ref": {"type": "string"},
+                            "protocol": {"const": "spendguard"},
+                            "base_url": {"const": "local://spendguard"},
+                            "credential_ref": {"type": "null"},
+                        },
+                    },
+                    "else": {
+                        "properties": {
+                            "spendguard": {"type": "null"},
+                            "base_url": {"not": {"const": "local://spendguard"}},
+                        }
+                    },
+                },
+                {
+                    "if": {
+                        "required": ["integration_id"],
                         "properties": {"integration_id": {"const": "chatapplefoundationmodels"}},
                     },
                     "then": {
@@ -434,6 +472,10 @@ class ProviderDefinition(StrictModel):
     credential_ref: NonemptyString | None = None
     watsonx: WatsonxOptions | None = Field(default=None, exclude_if=lambda value: value is None)
     oci: OCIOptions | None = Field(default=None, exclude_if=lambda value: value is None)
+    kalibr: KalibrOptions | None = Field(default=None, exclude_if=lambda value: value is None)
+    spendguard: SpendGuardOptions | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
     bedrock: BedrockOptions | None = Field(
         default=None,
         exclude_if=lambda value: value is None,
@@ -454,12 +496,27 @@ class ProviderDefinition(StrictModel):
     fallback_model_refs: list[str] = Field(default_factory=list)
 
     _validate_url = field_validator("base_url")(
-        lambda value: value if value == "local://apple-foundation-models" else http_api_url(value)
+        lambda value: (
+            value
+            if value in {"local://apple-foundation-models", "local://spendguard"}
+            else http_api_url(value)
+        )
     )
 
     @model_validator(mode="after")
     def model_names_are_unique(self) -> Self:
         validate_integration_protocol(self.integration_id, self.protocol, self.sdk_runtime_ref)
+        if (self.integration_id == "chatkalibr") != (self.kalibr is not None):
+            raise ValueError("Kalibr options are required only for ChatKalibr.")
+        if (self.integration_id == "spendguardchatmodel") != (self.spendguard is not None):
+            raise ValueError("SpendGuard options are required only for SpendGuardChatModel.")
+        if self.spendguard is not None:
+            if self.base_url != "local://spendguard" or self.credential_ref is not None:
+                raise ValueError(
+                    "SpendGuard uses its explicit local socket without API key credentials."
+                )
+        elif self.base_url == "local://spendguard":
+            raise ValueError("The SpendGuard URI is only valid for SpendGuardChatModel.")
         if self.integration_id == "chatapplefoundationmodels":
             if (
                 self.base_url != "local://apple-foundation-models"
@@ -617,3 +674,6 @@ class ModelBinding(StrictModel):
     provider_scope: Literal["user", "workspace"]
     workspace_id: str | None = None
     provider_resource_id: NonemptyString | None = None
+    dependencies: dict[str, "ModelBinding"] = Field(
+        default_factory=dict, exclude_if=lambda value: not value
+    )

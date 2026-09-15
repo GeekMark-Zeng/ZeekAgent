@@ -21,6 +21,12 @@ def activation_digest(definition: ProviderDefinition, workspace_id: str | None) 
             "protocol": definition.protocol,
             "base_url": definition.base_url,
             "credential_ref": definition.credential_ref,
+            **({"kalibr": definition.kalibr.model_dump(mode="json")} if definition.kalibr else {}),
+            **(
+                {"spendguard": definition.spendguard.model_dump(mode="json")}
+                if definition.spendguard
+                else {}
+            ),
             **({"oci": definition.oci.model_dump(mode="json")} if definition.oci else {}),
             **(
                 {"watsonx": definition.watsonx.model_dump(mode="json")}

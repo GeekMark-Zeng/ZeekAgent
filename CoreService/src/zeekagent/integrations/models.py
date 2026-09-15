@@ -196,6 +196,7 @@ class ModelFactory:
                 common["reasoning_effort"] = binding.profile.reasoning_effort
             if binding.provider.sdk_runtime_ref is not None:
                 from zeekagent.domain.errors import ErrorCode
+                from zeekagent.integrations.model_delegation import delegated_call
                 from zeekagent.integrations.sdk_environments import SDKEnvironments
                 from zeekagent.integrations.sdk_models import SDKChatModel, SDKSession
 
@@ -211,6 +212,9 @@ class ModelFactory:
                     clients.http,
                     timeout_seconds,
                     authorize,
+                    delegate=lambda target, messages, options: delegated_call(
+                        self, binding, target, messages, options, timeout_seconds
+                    ),
                 )
                 try:
                     yield SDKChatModel(

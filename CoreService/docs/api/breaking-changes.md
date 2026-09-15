@@ -373,3 +373,12 @@ OCI 必须配置 compartment 和明确认证模式；API Key/安全令牌使用 
 API rc.65 新增 apple_foundation 协议。该 Provider 的 base_url 使用 local://apple-foundation-models，模型名为 system、凭据为空。客户端若将全部端点强制校验为 HTTP(S)，需对本机协议增加分支；严格枚举客户端须重新生成。远程 Provider 仍限定 HTTP(S)。151 操作/113 路径/310 Schema 不变，无数据库迁移。
 
 Mac 原生运行与依赖安装待实机验收，不以 Windows 的适配层测试替代。能力和验收步骤见[Apple 接入](../implementation/apple-sdk.md)。
+
+
+## 2026-09-16：包装型 Provider 与冻结依赖（严格客户端需更新）
+
+API rc.66 新增 KalibrOptions、SpendGuardOptions、ProviderDefinition.kalibr/spendguard、kalibr_router/spendguard 协议；Schema 310 → 312，151 操作/113 路径不变。SpendGuard 使用 local://spendguard，不能用通用 HTTP(S) 端点校验器拒绝该本地协议。严格字段/枚举客户端须重新生成；旧远程 Provider 不变。
+
+运行/Job 的内部 ModelBinding 增加可省略的 dependencies，用于冻结底层模型；旧快照缺失该字段时按空集合读取，无数据库迁移。OpenAPI YAML 的 ProviderDefinition 与 Provider 选项拆入 provider-definition.yaml/provider-options.yaml，分发 YAML 契约时须同时包含；单文件 openapi.json 仍可使用。
+
+详见[包装型 Provider](../implementation/model-wrappers.md)。目录完成不代表外部 Sidecar 或 Mac 已验收，也不代表最终发布检查完成。

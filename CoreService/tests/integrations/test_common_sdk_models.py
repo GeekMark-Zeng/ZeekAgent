@@ -61,6 +61,8 @@ COMMON = tuple(
         "chatanthropicvertex",
         "chatwatsonx",
         "chatapplefoundationmodels",
+        "chatkalibr",
+        "spendguardchatmodel",
         "chatocigenerativeai",
         "chatocimodeldeployment",
     }

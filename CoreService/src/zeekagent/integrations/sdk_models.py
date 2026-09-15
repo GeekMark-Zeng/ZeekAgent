@@ -18,6 +18,7 @@ from langchain_core.language_models.chat_models import agenerate_from_stream
 from langchain_core.messages import (
     AIMessageChunk,
     BaseMessage,
+    message_to_dict,
     messages_from_dict,
 )
 from langchain_core.outputs import ChatGenerationChunk, ChatResult
@@ -42,6 +43,8 @@ class SDKSession:
         http: httpx2.AsyncClient,
         timeout: float,
         authorize: Callable[[], Awaitable[None]],
+        delegate: Callable[[str, list[BaseMessage], dict[str, Any]], AsyncIterator[AIMessageChunk]]
+        | None = None,
     ) -> None:
         self.environments = environments
         self.binding = binding.model_copy(deep=True)
@@ -54,6 +57,7 @@ class SDKSession:
         self.http = http
         self.timeout = timeout
         self.authorize = authorize
+        self.delegate = delegate
         self.closed = False
         self.tasks: set[asyncio.Task[Any]] = set()
         self.writers: set[asyncio.StreamWriter] = set()
@@ -113,6 +117,7 @@ class SDKSession:
         stop = asyncio.Event()
         process: asyncio.Task[Any] | None = None
         relay: asyncio.Task[None] | None = None
+        delegation_error: Exception | None = None
         runpod = (
             RunPodAttempt(self.http, definition.base_url, self.model_name or "")
             if definition.integration_id == "chatrunpod"
@@ -170,7 +175,33 @@ class SDKSession:
                             relay = asyncio.create_task(self._relay(channel, frame, runpod))
                             self.tasks.add(relay)
                             relay.add_done_callback(self.tasks.discard)
+                        elif frame.get("kind") == "delegate":
+                            if self.delegate is None:
+                                raise ValueError("This model cannot delegate inference.")
+                            if relay is not None:
+                                await relay
+                            try:
+                                async for delegated_chunk in self.delegate(
+                                    frame["target"],
+                                    messages_from_dict(frame["messages"]),
+                                    frame["options"],
+                                ):
+                                    await channel.write(
+                                        {
+                                            "kind": "delegate_chunk",
+                                            "message": message_to_dict(delegated_chunk),
+                                        }
+                                    )
+                                await channel.write({"kind": "delegate_end"})
+                            except Exception as error:
+                                delegation_error = error
+                                await channel.write({"kind": "delegate_error"})
+                        elif frame.get("kind") == "authorize_wrapper":
+                            await self.authorize()
+                            await channel.write({"kind": "wrapper_authorized"})
                         elif frame.get("kind") == "chunk":
+                            if delegation_error is not None:
+                                raise delegation_error
                             if request.get("action") == "discover":
                                 raise ValueError("Discovery cannot produce model messages.")
                             chunk = messages_from_dict([frame["message"]])[0]
@@ -184,10 +215,14 @@ class SDKSession:
                         ):
                             yield frame
                         elif frame.get("kind") == "complete":
+                            if delegation_error is not None:
+                                raise delegation_error
                             if relay is not None:
                                 await relay
                             return
                         elif frame.get("kind") == "error":
+                            if delegation_error is not None:
+                                raise delegation_error
                             if relay is not None:
                                 await relay
                             category = frame.get("error_type")
@@ -273,6 +308,8 @@ class SDKSession:
             url = httpx2.URL(frame["url"])
             endpoint = httpx2.URL(self.provider.base_url)
             suffix = "/chat/completions"
+            if self.provider.kalibr is not None:
+                suffix = "/api/v1/routing/decide"
             if self.provider.oci is not None:
                 suffix = (
                     "/20231130/actions/chat" if self.provider.protocol == "oci_chat" else "/predict"
@@ -499,6 +536,14 @@ class SDKChatModel(BaseChatModel):
                 "compartment_id": binding.provider.oci.compartment_id,
                 "dialect": binding.provider.oci.dialect,
             }
+        if binding.provider.kalibr is not None:
+            parameters["kalibr"] = binding.provider.kalibr.model_dump(mode="json")
+        if binding.provider.spendguard is not None:
+            parameters["spendguard"] = binding.provider.spendguard.model_dump(mode="json")
+        if binding.dependencies:
+            parameters["call_id"] = (
+                str(run_manager.run_id) if run_manager else secrets.token_hex(16)
+            )
         if binding.provider.cloudflare is not None:
             parameters["account_id"] = binding.provider.cloudflare.account_id
         if binding.provider.abso is not None:

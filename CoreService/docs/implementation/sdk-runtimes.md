@@ -6,7 +6,7 @@
 
 ## 当前交付范围
 
-I07m3a 接入 ChatDeepSeek，I07m3c 增加 Gemini Developer API、Ollama、Groq、OpenRouter、Qwen/QwQ 和 Moonshot。原生 SDK、流式消息和工具绑定在独立 Python 环境中运行；原有三协议客户端继续可用。I07m3d 继续加入 Fireworks、Together、xAI 和 Perplexity，后者支持显式 Chat/Responses 选择。当前目录共 83 项，其中 13 项使用原受控客户端，68 项使用 worker，其余 2 项为 pending；I07m3e 新增 Cerebras、Nebius、SambaNova 和 Upstage，见[新增适配](additional-sdk-adapters.md)；此前四种见[原接入说明](partner-sdk-adapters.md)。I07m3f 新增 MistralAI、Baseten 和 ClovaX，见[接入说明](mistral-baseten-clova.md)。I07m3g 接入 NVIDIA 标准 NIM Chat，构造/传输与版本约束见[NVIDIA 说明](nvidia-sdk.md)。I07m3h 新增 AIMLAPI、Crusoe、Featherless AI、Doubleword 与首批 LangChain 0.3 兼容，见[接入说明](legacy-sdk-adapters.md)。I07m3i 新增十种社区接入及完整依赖锁，见[此前矩阵](expanded-community-sdk.md)。I07m3j 新增 Apertis、Amazon Nova 和 Sarvam，构造/认证/版本/消息边界见[本批说明](native-client-sdk.md)。
+I07m3a 接入 ChatDeepSeek，I07m3c 增加 Gemini Developer API、Ollama、Groq、OpenRouter、Qwen/QwQ 和 Moonshot。原生 SDK、流式消息和工具绑定在独立 Python 环境中运行；原有三协议客户端继续可用。I07m3d 继续加入 Fireworks、Together、xAI 和 Perplexity，后者支持显式 Chat/Responses 选择。当前目录共 83 项，其中 13 项使用原受控客户端，70 项使用 worker，其余 0 项为 pending；I07m3e 新增 Cerebras、Nebius、SambaNova 和 Upstage，见[新增适配](additional-sdk-adapters.md)；此前四种见[原接入说明](partner-sdk-adapters.md)。I07m3f 新增 MistralAI、Baseten 和 ClovaX，见[接入说明](mistral-baseten-clova.md)。I07m3g 接入 NVIDIA 标准 NIM Chat，构造/传输与版本约束见[NVIDIA 说明](nvidia-sdk.md)。I07m3h 新增 AIMLAPI、Crusoe、Featherless AI、Doubleword 与首批 LangChain 0.3 兼容，见[接入说明](legacy-sdk-adapters.md)。I07m3i 新增十种社区接入及完整依赖锁，见[此前矩阵](expanded-community-sdk.md)。I07m3j 新增 Apertis、Amazon Nova 和 Sarvam，构造/认证/版本/消息边界见[本批说明](native-client-sdk.md)。
 
 I07m2c 接通 AzureChatOpenAI，直接复用核心已有 langchain-openai/openai；无需 provider-runtime install，也不得指定 sdk_runtime_ref。部署路由、API 版本与 API Key 边界见[Azure 接入](azure-openai.md)。
 
@@ -43,7 +43,7 @@ zeekagent provider-runtime install chatdeepseek --data-dir C:\path\to\service-da
 
 --proxy-env 仅影响安装进程，不改变模型连接策略。--verbose 将安装输出写到 stderr，stdout 仍输出 JSON。默认安装期限 600 秒，可覆盖；导入验证另有 30 秒上限。
 
-也可将第一个位置参数换成审核过的 JSON 锁文件路径。计划包含 schema_version、integration_id、system、machine、requirements；requirements 使用现有完整 wheel 哈希结构，每个包必须给出名称、精确版本和 SHA-256。安装只允许 wheel，缺失依赖哈希或不匹配时失败，不转源码构建。只接受已实现的 68 种 SDK 接入，不允许任意导入类；其他平台须提供对应平台锁，本阶段没有提供或验证 macOS/Linux 的 SDK 锁。
+也可将第一个位置参数换成审核过的 JSON 锁文件路径。计划包含 schema_version、integration_id、system、machine、requirements；requirements 使用现有完整 wheel 哈希结构，每个包必须给出名称、精确版本和 SHA-256。安装只允许 wheel，缺失依赖哈希或不匹配时失败，不转源码构建。只接受已实现的 70 种 SDK 接入，不允许任意导入类；其他平台须提供对应平台锁，本阶段没有提供或验证 macOS/Linux 的 SDK 锁。
 
 | integration_id | 固定原生集成包 | 锁内 wheel 数 | protocol | base_url 示例 |
 |---|---|---|---|---|
@@ -115,6 +115,8 @@ zeekagent provider-runtime install chatdeepseek --data-dir C:\path\to\service-da
 | chatocigenerativeai | langchain-oci 0.3.2 / oci 2.186.0 | 67 | oci_chat | 明确推理服务根与 compartment/dialect |
 | chatocimodeldeployment | langchain-oci 0.3.2 / oci 2.186.0 | 67 | oci_deployment | 明确部署根，固定 /predict 与 chat route |
 | chatapplefoundationmodels | langchain-apple-foundation-models 0.2.0 / apple-foundation-models 0.2.2 | 35（Mac） | apple_foundation | local://apple-foundation-models；仅 system 模型 |
+| chatkalibr | langchain-kalibr 0.1.0 / kalibr 1.14.4 | 59 | kalibr_router | 明确 Intelligence 根、tenant/goal/候选模型引用 |
+| spendguardchatmodel | spendguard-sdk 0.6.1 | 46 | spendguard | local://spendguard；明确本地 Unix socket 和模型引用 |
 
 
 NVIDIA 依赖固定版本构造钩子，安装计划和运行时均拒绝其他版本；更新需重新审核，不可仅替换版本号。
@@ -215,7 +217,7 @@ I07m2e：Cloudflare Workers AI 固定版本、同步原生客户端及能力边�
 I07m3t：DigitalOcean Gradient 固定版本、同步原生客户端及能力边界见[接入说明](gradient-sdk.md)。
 
 
-2026-09-15 I07m3u：AlephantAI 原生 SDK、42 包 Windows 完整锁已安装；15 项原生/HTTP 场景和 22 项目录/契约回归通过。目录 81 available / 2 pending、49 SDK、65 条目/协议组合；API rc.56、151 操作/113 路径/305 Schema 不变。
+2026-09-15 I07m3u：AlephantAI 原生 SDK、42 包 Windows 完整锁已安装；15 项原生/HTTP 场景和 22 项目录/契约回归通过。目录 83 available / 0 pending、49 SDK、65 条目/协议组合；API rc.56、151 操作/113 路径/305 Schema 不变。
 
 
 2026-09-15 I07m3v：KServe 与 Parallel 原生接入。30 项原生/HTTP、32 项参数/来源/版本和 22 项目录契约回归通过。 目录 64 available / 19 pending、51 SDK、67 条目/协议组合；API rc.56、151 操作/113 路径/305 Schema 不变。
@@ -271,3 +273,6 @@ I07m3t：DigitalOcean Gradient 固定版本、同步原生客户端及能力边�
 
 
 2026-09-16 I07m3ak：Apple 本机模型与外部工具执行桥接。9 项适配层场景、5 项配置/平台场景及 22 项目录契约回归通过；Mac 原生运行待用户实机验收。 目录 81 available / 2 pending、68 SDK、84 条目/协议组合；API rc.65 新增本机协议与 URI；151 操作/113 路径/310 Schema 不变。
+
+
+2026-09-16 I07m3al：Kalibr 与 SpendGuard 包装型 Provider。5 项 Kalibr 原生场景、4 项已安装 SpendGuard SDK/Sidecar 方法替身场景、5 项冻结解析场景、3 项 HTTP 场景及 22 项目录契约回归通过。 目录 83 available / 0 pending、70 SDK、86 条目/协议组合；API rc.66 新增包装选项和两种协议；151 操作/113 路径不变，312 Schema。

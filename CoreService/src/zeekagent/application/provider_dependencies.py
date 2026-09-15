@@ -1,5 +1,7 @@
 """Check current provider references before removing their writable definition."""
 
+from collections.abc import Iterator
+from typing import Any
 from urllib.parse import unquote
 
 from pydantic import JsonValue
@@ -14,6 +16,17 @@ from zeekagent.persistence.conversation_tables import sessions, workspaces
 from zeekagent.persistence.job_tables import jobs
 from zeekagent.persistence.run_tables import config_snapshots, runs
 from zeekagent.persistence.workflow_versions import require_no_workflow_references
+
+
+def binding_tree(values: list[Any]) -> Iterator[dict[str, Any]]:
+    pending = list(values)
+    while pending:
+        value = pending.pop()
+        if isinstance(value, dict):
+            yield value
+            children = value.get("dependencies", {})
+            if isinstance(children, dict):
+                pending.extend(children.values())
 
 
 async def check_provider_dependencies(
@@ -46,7 +59,7 @@ async def check_provider_dependencies(
         extraction_jobs = (
             await connection.execute(
                 select(jobs.c.id, jobs.c.payload_json).where(
-                    jobs.c.kind == "memory_extraction",
+                    jobs.c.kind.in_(["memory_extraction", "provider_test"]),
                     jobs.c.status.not_in(["succeeded", "failed", "cancelled"]),
                 )
             )
@@ -54,12 +67,13 @@ async def check_provider_dependencies(
         for job_id, payload in extraction_jobs:
             configuration = payload.get("configuration", {})
             bindings = [
+                payload.get("binding"),
                 configuration.get("extraction_binding"),
                 *configuration.get("extraction_fallback_bindings", []),
             ]
             if any(
                 isinstance(binding, dict) and binding.get("provider_resource_id") == resource.id
-                for binding in bindings
+                for binding in binding_tree(bindings)
             ):
                 dependencies.append("job:" + job_id)
         scope_ids = list((await connection.scalars(select(workspaces.c.id))).all())
@@ -112,7 +126,7 @@ async def check_provider_dependencies(
                         and matches(binding.get("model_ref"))
                     )
                 )
-                for binding in bindings
+                for binding in binding_tree(bindings)
             )
             if (
                 resource.source.scope_id is None
@@ -160,6 +174,17 @@ async def check_provider_dependencies(
             if isinstance(selected, str) and matches(selected):
                 dependencies.append("configuration:" + section + ":" + (scope_id or "user"))
         for provider in document.providers.values():
+            wrapper_refs = (
+                list(provider.definition.kalibr.paths.values())
+                if provider.definition.kalibr
+                else [provider.definition.spendguard.model_ref]
+                if provider.definition.spendguard
+                else []
+            )
+            if provider.definition.name != entry.definition.name and any(
+                matches(value) for value in wrapper_refs
+            ):
+                dependencies.append("wrapper:" + provider.definition.name)
             if provider.definition.name != entry.definition.name and any(
                 matches(value) for value in provider.definition.fallback_model_refs
             ):

@@ -100,6 +100,12 @@ class ModelDiscovery:
                 "configure model IDs explicitly.",
                 422,
             )
+        if provider.definition.kalibr is not None or provider.definition.spendguard is not None:
+            raise ServiceError(
+                ErrorCode.MODEL_CAPABILITY_UNSUPPORTED,
+                "Wrapper model targets are configured references, not a remote model catalog.",
+                422,
+            )
         if (
             provider.definition.watsonx is not None
             and provider.definition.watsonx.mode == "deployment"

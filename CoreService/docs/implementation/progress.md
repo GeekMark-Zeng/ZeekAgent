@@ -1822,3 +1822,12 @@
 接通本机 system 模型；完整历史显式编码，工具选择使用受限 JSON，工具执行留在核心。35 包 macOS arm64 哈希锁已解析，当前 Windows 未安装或运行 Apple 原生框架，不能写成实机通过。
 
 本批仅运行受影响测试；继续执行 RLS01–RLS04，尚有 2 项接入及完整发布验证未完成，不能将人工验收文档当作剩余代码已完成。见[Apple 本机模型与外部工具执行桥接](apple-sdk.md)。
+
+
+## 2026-09-16：Kalibr 与 SpendGuard 包装型 Provider
+
+2026-09-16 I07m3al：Kalibr 与 SpendGuard 包装型 Provider。5 项 Kalibr 原生场景、4 项已安装 SpendGuard SDK/Sidecar 方法替身场景、5 项冻结解析场景、3 项 HTTP 场景及 22 项目录契约回归通过。 目录 83 available / 0 pending、70 SDK、86 条目/协议组合；API rc.66 新增包装选项和两种协议；151 操作/113 路径不变，312 Schema。
+
+补齐两种包装型接入，底层模型从已配置引用冻结，逐次独立授权，原始图片/工具/强度/用量通过核心原生模型传递；活动 Job/Run 与当前配置均保护叶子 Provider 引用。禁止路由方扩展目标或工具，Sidecar 变更决策不会绕过核心权限。两份 59/46 包锁已安装。
+
+本批仅运行受影响测试；继续执行 RLS01–RLS04，尚有 0 项接入及完整发布验证未完成，不能将人工验收文档当作剩余代码已完成。见[Kalibr 与 SpendGuard 包装型 Provider](model-wrappers.md)。

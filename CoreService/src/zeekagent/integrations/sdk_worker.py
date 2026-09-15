@@ -43,7 +43,8 @@ async def invoke(channel: Channel, request: dict[str, Any]) -> None:
     transport = transport_module.WorkerHTTP(
         channel,
         http_module,
-        allow_sync=integration_id in {"chatai21", "chatpipeshift", "chatgradient", "chatbedrock"},
+        allow_sync=integration_id
+        in {"chatai21", "chatpipeshift", "chatgradient", "chatbedrock", "chatkalibr"},
     )
     try:
         await invoke_model(channel, request, transport)
@@ -69,7 +70,11 @@ async def invoke_model(channel: Channel, request: dict[str, Any], transport: Any
         await channel.write({"kind": "complete"})
         return
     async with native_model(
-        integration_id, request["parameters"], transport.async_transport, transport.sync_transport
+        integration_id,
+        request["parameters"],
+        transport.async_transport,
+        transport.sync_transport,
+        channel=channel,
     ) as model:
         options = invocation_options(integration_id, request["options"])
         if "tools" in options:

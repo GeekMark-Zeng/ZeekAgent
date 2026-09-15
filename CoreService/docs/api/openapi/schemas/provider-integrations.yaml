@@ -57,6 +57,8 @@ ProviderIntegration:
         - oci_chat
         - oci_deployment
         - apple_foundation
+        - kalibr_router
+        - spendguard
         type: string
       title: Supported Protocols
       type: array
@@ -82,6 +84,8 @@ ProviderIntegration:
         - oci_chat
         - oci_deployment
         - apple_foundation
+        - kalibr_router
+        - spendguard
       title: Default Base Urls
       type: object
       description: Suggested public roots, never automatically contacted or substituted for explicit configuration.

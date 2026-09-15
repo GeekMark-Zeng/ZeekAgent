@@ -36,6 +36,13 @@ OPENAI_RESOURCE_ADAPTERS = frozenset(
 
 
 def native_class(integration_id: str) -> Any:
+    if integration_id == "chatkalibr":
+        from types import ModuleType
+
+        os.environ["KALIBR_AUTO_INSTRUMENT"] = "false"
+        disabled = ModuleType("kalibr.agents_sync")
+        disabled.__dict__["sync_agents_md_background"] = lambda: None
+        sys.modules["kalibr.agents_sync"] = disabled
     if integration_id == "chatlitellm":
         os.environ["LITELLM_LOCAL_MODEL_COST_MAP"] = "True"
         sdk: Any = importlib.import_module("litellm")
@@ -65,7 +72,7 @@ def http_module_for(integration_id: str) -> Any:
 
 @asynccontextmanager
 async def native_model(
-    integration_id: str, parameters: dict[str, Any], broker: Any, reject: Any
+    integration_id: str, parameters: dict[str, Any], broker: Any, reject: Any, channel: Any = None
 ) -> Any:
     http = http_module_for(integration_id)
     parameters = dict(parameters)
@@ -111,6 +118,33 @@ async def native_model(
         model_class = content_adapters.fireworks_with_reasoning(model_class)
     async with http.AsyncClient(transport=broker, trust_env=False) as async_http:
         with http.Client(transport=reject, trust_env=False) as sync_http:
+            if integration_id in {"chatkalibr", "spendguardchatmodel"}:
+                guard_clients = importlib.import_module(
+                    "zeekagent.integrations.sdk_worker_clients"
+                    if __package__
+                    else "sdk_worker_clients"
+                )
+                guard_clients.verify_client_versions(integration_id)
+                if channel is None:
+                    raise ValueError("Wrapper execution requires an owned channel.")
+                if integration_id == "chatkalibr":
+                    wrapper = importlib.import_module(
+                        "zeekagent.integrations.sdk_worker_kalibr"
+                        if __package__
+                        else "sdk_worker_kalibr"
+                    )
+                    yield wrapper.kalibr_model(model_class, parameters, common, sync_http, channel)
+                else:
+                    wrapper = importlib.import_module(
+                        "zeekagent.integrations.sdk_worker_spendguard"
+                        if __package__
+                        else "sdk_worker_spendguard"
+                    )
+                    async with wrapper.spendguard_model(
+                        model_class, parameters, common, channel
+                    ) as model:
+                        yield model
+                return
             if integration_id in {"chatocigenerativeai", "chatocimodeldeployment"}:
                 adapter = importlib.import_module(
                     "zeekagent.integrations.sdk_worker_oci" if __package__ else "sdk_worker_oci"

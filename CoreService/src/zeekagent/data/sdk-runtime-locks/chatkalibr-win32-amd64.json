@@ -1,0 +1,425 @@
+{
+  "schema_version": "1.0",
+  "integration_id": "chatkalibr",
+  "system": "win32",
+  "machine": "AMD64",
+  "requirements": {
+    "python": "3.12",
+    "packages": [
+      {
+        "name": "annotated-doc",
+        "version": "0.0.5",
+        "sha256": [
+          "117bac03a25ede5df5440e855b32d556049ca169ead221505badf432fed4b101"
+        ]
+      },
+      {
+        "name": "annotated-types",
+        "version": "0.8.0",
+        "sha256": [
+          "f072f4d804ea359e4eaf198b1af7a8b0943881a87f31bb764f8bf219bb9419e0"
+        ]
+      },
+      {
+        "name": "anyio",
+        "version": "4.15.1",
+        "sha256": [
+          "6152fdbbf9a77fdec97731721bebf7c4c44f7c29b424b0065826173efc7ed101"
+        ]
+      },
+      {
+        "name": "certifi",
+        "version": "2026.7.22",
+        "sha256": [
+          "62f22742b58a1a33014a2b6b706588a8d7e2a88ae7bd1a6ebe8c992928483775"
+        ]
+      },
+      {
+        "name": "charset-normalizer",
+        "version": "3.5.1",
+        "sha256": [
+          "3617ac3cfd8b9888f145ad89dd6e692285834b0201c6074a5eeaad3fd4d668c2"
+        ]
+      },
+      {
+        "name": "click",
+        "version": "8.5.0",
+        "sha256": [
+          "255bc9599cf7748b4b1a446ccc735421bd08a2ae529a8b88597d3de5664ee360"
+        ]
+      },
+      {
+        "name": "colorama",
+        "version": "0.4.6",
+        "sha256": [
+          "4f1d9991f5acc0ca119f9d443620b77f9d6b33703e51011c16baf57afb285fc6"
+        ]
+      },
+      {
+        "name": "distro",
+        "version": "1.9.0",
+        "sha256": [
+          "7bffd925d65168f85027d8da9af6bddab658135b840670a223589bc0c8ef02b2"
+        ]
+      },
+      {
+        "name": "fastapi",
+        "version": "0.141.1",
+        "sha256": [
+          "bfb91aa2d334c61cb35ba9a116fc123b3d3df31640b801cf57a7a78ec3f603b3"
+        ]
+      },
+      {
+        "name": "googleapis-common-protos",
+        "version": "1.75.3",
+        "sha256": [
+          "a018d2bf098ca9fb6faa08d5bb780e2a2c2f73c566f069761331386c9596d3f2"
+        ]
+      },
+      {
+        "name": "grpcio",
+        "version": "1.84.0",
+        "sha256": [
+          "49717e857899f4136d7657bf5aded61ac479110a075438290923a4d86af7cd02"
+        ]
+      },
+      {
+        "name": "h11",
+        "version": "0.16.0",
+        "sha256": [
+          "63cf8bbe7522de3bf65932fda1d9c2772064ffb3dae62d55932da54b31cb6c86"
+        ]
+      },
+      {
+        "name": "httpcore",
+        "version": "1.0.9",
+        "sha256": [
+          "2d400746a40668fc9dec9810239072b40b4484b640a8c38fd654a024c7a1bf55"
+        ]
+      },
+      {
+        "name": "httpcore2",
+        "version": "2.13.0",
+        "sha256": [
+          "35ae5be347aa40467b4a5dc032ac67ebb6d27189fc97e8cebcf99616f6a1bb9e"
+        ]
+      },
+      {
+        "name": "httpx",
+        "version": "0.28.1",
+        "sha256": [
+          "d909fcccc110f8c7faf814ca82a9a4d816bc5a6dbfea25d6591d6985b8ba59ad"
+        ]
+      },
+      {
+        "name": "httpx2",
+        "version": "2.13.0",
+        "sha256": [
+          "fc12720cedf72faa26cca6b4ca394e05c894e7d7933fc45cafe767960804e49a"
+        ]
+      },
+      {
+        "name": "idna",
+        "version": "3.19",
+        "sha256": [
+          "815e7be7a7806d54abb586dc943addc79e8b2ee16915059658cbeff4b1b43bf4"
+        ]
+      },
+      {
+        "name": "jsonpatch",
+        "version": "1.33",
+        "sha256": [
+          "0ae28c0cd062bbd8b8ecc26d7d164fbbea9652a1a3693f3b956c1eae5145dade"
+        ]
+      },
+      {
+        "name": "jsonpointer",
+        "version": "3.1.1",
+        "sha256": [
+          "8ff8b95779d071ba472cf5bc913028df06031797532f08a7d5b602d8b2a488ca"
+        ]
+      },
+      {
+        "name": "kalibr",
+        "version": "1.14.4",
+        "sha256": [
+          "394469c70fa3232adcff20c196340dc4d0c52adcee4bd2bb77b1a6a2f58f82b0"
+        ]
+      },
+      {
+        "name": "langchain-core",
+        "version": "1.6.3",
+        "sha256": [
+          "114fe1868c9ed60606662b9dd0074bf3152cc6b0b1522ba37cbd6b04f55ca77d"
+        ]
+      },
+      {
+        "name": "langchain-kalibr",
+        "version": "0.1.0",
+        "sha256": [
+          "ec2233e143afb6f26b14750503a0694ffe08376c9f1daa69dc73df4722bbdbd3"
+        ]
+      },
+      {
+        "name": "langchain-protocol",
+        "version": "0.0.19",
+        "sha256": [
+          "4cdf879a492a35980fd859ae792d3c65458ccaae504e183c9a10d7eac1f0720f"
+        ]
+      },
+      {
+        "name": "langsmith",
+        "version": "0.12.5",
+        "sha256": [
+          "ad9fa911c6a002d8bb53daf1064fd0484560f33ac86f334060789258c989e043"
+        ]
+      },
+      {
+        "name": "markdown-it-py",
+        "version": "4.2.0",
+        "sha256": [
+          "9f7ebbcd14fe59494226453aed97c1070d83f8d24b6fc3a3bcf9a38092641c4a"
+        ]
+      },
+      {
+        "name": "mdurl",
+        "version": "0.1.2",
+        "sha256": [
+          "84008a41e51615a49fc9966191ff91509e3c40b939176e643fd50a5c2196b8f8"
+        ]
+      },
+      {
+        "name": "opentelemetry-api",
+        "version": "1.44.0",
+        "sha256": [
+          "94b98c893a91b88657eaac1e3ba89618cdb85be6918196705354f34728b2cdef"
+        ]
+      },
+      {
+        "name": "opentelemetry-exporter-otlp",
+        "version": "1.44.0",
+        "sha256": [
+          "4a498fa8d8fd8be9e8e2d175fe5524a3fe581ccffadd8509db86526a5fb97051"
+        ]
+      },
+      {
+        "name": "opentelemetry-exporter-otlp-proto-common",
+        "version": "1.44.0",
+        "sha256": [
+          "9a9fe61bba73d802904bc989f1d6b4a7b1ee40f06c40e98d6f85af65aaebb694"
+        ]
+      },
+      {
+        "name": "opentelemetry-exporter-otlp-proto-grpc",
+        "version": "1.44.0",
+        "sha256": [
+          "6a1a645ea182a2f59440c51fa8301d309f3324a8f9d65f8395584b064b67ee4e"
+        ]
+      },
+      {
+        "name": "opentelemetry-exporter-otlp-proto-http",
+        "version": "1.44.0",
+        "sha256": [
+          "838592fce774c1c8bb7b9a0a7facbfa82e17be5a8a4e94cef10cb84ae026bae3"
+        ]
+      },
+      {
+        "name": "opentelemetry-proto",
+        "version": "1.44.0",
+        "sha256": [
+          "898b155a0e1557afd867478fb6158e8122a46329ca0bb8dc53cc55e98f017f56"
+        ]
+      },
+      {
+        "name": "opentelemetry-sdk",
+        "version": "1.44.0",
+        "sha256": [
+          "df081c4c6bcfdb1211e3e86140376792643128a25f8d72d1d27675936e7e96ad"
+        ]
+      },
+      {
+        "name": "opentelemetry-semantic-conventions",
+        "version": "0.65b0",
+        "sha256": [
+          "1cacde7b0ad306f84c5ef08c3dbe1bbaf20165bba6f8bff43b670e555a086bcb"
+        ]
+      },
+      {
+        "name": "orjson",
+        "version": "3.12.0",
+        "sha256": [
+          "010811c1b69773450a01cef97727a67b223242f350b77d4ca000e59a9ef2155a"
+        ]
+      },
+      {
+        "name": "packaging",
+        "version": "26.3",
+        "sha256": [
+          "d7193f7c8e4e93f444fde0262bf90af30e16fa0ad0ad44cb553c87339b23cd1c"
+        ]
+      },
+      {
+        "name": "protobuf",
+        "version": "7.36.1",
+        "sha256": [
+          "51139351435d9b43d88a55eaa49fb6f737fbb478fb0cbf2cf694d1a04a9d3363"
+        ]
+      },
+      {
+        "name": "pydantic",
+        "version": "2.13.5",
+        "sha256": [
+          "346a034f080da3755d8e9cb5e00e8b07de1d39e4f6e2c87d8ab7cafa0b269a73"
+        ]
+      },
+      {
+        "name": "pydantic-core",
+        "version": "2.46.5",
+        "sha256": [
+          "5e81740c09e310f5aa5cbd3e434a01c154d4bef93241c7877b39f211d2b78ba8"
+        ]
+      },
+      {
+        "name": "pygments",
+        "version": "2.21.0",
+        "sha256": [
+          "2363c69b61c4a97c838da3b130dcd6468f4848992b21a82f2a63ec34377137d9"
+        ]
+      },
+      {
+        "name": "python-multipart",
+        "version": "0.0.32",
+        "sha256": [
+          "ff6d3f776f16878c894e52e107296ffc890e913c611b1a4ec6c44e2821fe2e23"
+        ]
+      },
+      {
+        "name": "pyyaml",
+        "version": "6.0.3",
+        "sha256": [
+          "5fcd34e47f6e0b794d17de1b4ff496c00986e1c83f7ab2fb8fcfe9616ff7477b"
+        ]
+      },
+      {
+        "name": "requests",
+        "version": "2.34.2",
+        "sha256": [
+          "2a0d60c172f83ac6ab31e4554906c0f3b3588d37b5cb939b1c061f4907e278e0"
+        ]
+      },
+      {
+        "name": "requests-toolbelt",
+        "version": "1.0.0",
+        "sha256": [
+          "cccfdd665f0a24fcf4726e690f65639d272bb0637b9b92dfd91a5568ccf6bd06"
+        ]
+      },
+      {
+        "name": "rich",
+        "version": "15.0.0",
+        "sha256": [
+          "33bd4ef74232fb73fe9279a257718407f169c09b78a87ad3d296f548e27de0bb"
+        ]
+      },
+      {
+        "name": "shellingham",
+        "version": "1.5.4",
+        "sha256": [
+          "7ecfff8f2fd72616f7481040475a65b2bf8af90a56c89140852d1120324e8686"
+        ]
+      },
+      {
+        "name": "sniffio",
+        "version": "1.3.1",
+        "sha256": [
+          "2f6da418d1f1e0fddd844478f41680e794e6051915791a034ff65e5f100525a2"
+        ]
+      },
+      {
+        "name": "starlette",
+        "version": "1.6.0",
+        "sha256": [
+          "a86dd39d14bb45f85a3d18525215a9ef0cfd1f192ac793220e72598c90335f0c"
+        ]
+      },
+      {
+        "name": "tenacity",
+        "version": "9.1.4",
+        "sha256": [
+          "6095a360c919085f28c6527de529e76a06ad89b23659fa881ae0649b867a9d55"
+        ]
+      },
+      {
+        "name": "truststore",
+        "version": "0.10.4",
+        "sha256": [
+          "adaeaecf1cbb5f4de3b1959b42d41f6fab57b2b1666adb59e89cb0b53361d981"
+        ]
+      },
+      {
+        "name": "typer",
+        "version": "0.27.2",
+        "sha256": [
+          "b3a5fc4342d5fc8fda8fc3010b1cf117e9249aab7fae800c2eff62fd3842d97d"
+        ]
+      },
+      {
+        "name": "typing-extensions",
+        "version": "4.16.0",
+        "sha256": [
+          "481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8"
+        ]
+      },
+      {
+        "name": "typing-inspection",
+        "version": "0.4.4",
+        "sha256": [
+          "65b8397ba37ccbce054456aaccddfc91e6e3083c92824df348d96ca832f3f147"
+        ]
+      },
+      {
+        "name": "urllib3",
+        "version": "2.8.0",
+        "sha256": [
+          "0cf3cae568d36aa9576b28dfb35f11328f1cb974ca7647d9475ebb86c75ac6e3"
+        ]
+      },
+      {
+        "name": "uuid-utils",
+        "version": "0.17.1",
+        "sha256": [
+          "3d6ccaebaa3b2ff2e59d11d70c64e97ba572120162a00c25d6f8e5e0c1004b9a"
+        ]
+      },
+      {
+        "name": "uvicorn",
+        "version": "0.53.0",
+        "sha256": [
+          "e8dca71ec86dce5f04e333f0d56cdedf942446e6643b9cea1af0d6d3a02cb03e"
+        ]
+      },
+      {
+        "name": "websockets",
+        "version": "17.1",
+        "sha256": [
+          "617243e19a0992095956f406ee9cd3bc4ba92862d83cb1d83bb59ce574412bec"
+        ]
+      },
+      {
+        "name": "xxhash",
+        "version": "4.0.1",
+        "sha256": [
+          "5c2d525a3afabcd8e3549d85fc7e111fde6bc302d06a1893fe73adb79823415e"
+        ]
+      },
+      {
+        "name": "zstandard",
+        "version": "0.25.0",
+        "sha256": [
+          "ffef5a74088f1e09947aecf91011136665152e0b4b359c42be3373897fb39b01"
+        ]
+      }
+    ],
+    "index_url": "https://pypi.org/simple"
+  }
+}

@@ -175,7 +175,7 @@ class ModelResolver:
                 "Declare the selected model and its capabilities first.",
                 404,
             )
-        return ModelBinding(
+        binding = ModelBinding(
             model_ref=reference,
             selection_source=source,
             provider=selected.definition,
@@ -186,3 +186,50 @@ class ModelResolver:
                 selected, workspace_id if scope == "workspace" else None
             ),
         )
+        definition = selected.definition
+        references = (
+            definition.kalibr.paths
+            if definition.kalibr
+            else {"inner": definition.spendguard.model_ref}
+            if definition.spendguard
+            else {}
+        )
+        for label, target in references.items():
+            key, separator, name = target.partition("/")
+            if not separator or not key or not name:
+                raise ServiceError(
+                    ErrorCode.INVALID_REQUEST,
+                    "Wrapper targets require provider/model references.",
+                    422,
+                )
+            child, _ = select_provider(user, workspace, workspace_id, key)
+            if child.definition.kalibr is not None or child.definition.spendguard is not None:
+                raise ServiceError(
+                    ErrorCode.DEPENDENCY_CONFLICT, "Nested model wrappers are not supported.", 409
+                )
+            dependency = self.resolve_documents(
+                user,
+                workspace,
+                workspace_id=workspace_id,
+                turn_model=target,
+                turn_model_present=True,
+                session_model=None,
+            )
+            if (
+                profile.input_token_limit > dependency.profile.input_token_limit
+                or profile.max_output_tokens > dependency.profile.max_output_tokens
+            ):
+                raise ServiceError(
+                    ErrorCode.MODEL_CAPABILITY_UNSUPPORTED,
+                    "Wrapper token limits exceed an underlying model.",
+                    422,
+                )
+            for capability in ("vision", "tool_calling", "structured_output", "reasoning"):
+                if getattr(profile, capability) and not getattr(dependency.profile, capability):
+                    raise ServiceError(
+                        ErrorCode.MODEL_CAPABILITY_UNSUPPORTED,
+                        "Wrapper capabilities exceed an underlying model.",
+                        422,
+                    )
+            binding.dependencies[label] = dependency
+        return binding.model_copy(deep=True)
