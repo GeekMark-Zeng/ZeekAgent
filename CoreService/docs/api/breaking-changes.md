@@ -249,3 +249,10 @@ I07m3t 同时修复原生流错误的可观察行为：AI21、Cloudflare、Gradi
 ## 2026-09-15：AlephantAI 接入（兼容新增）
 
 目录修订 2026-09-15.9；chatalephantai 从 pending 变为 available，支持 openai_chat 和 sdk_runtime_ref。无新增路径、字段、默认权限或数据迁移；API 保持 rc.56。必须安装显式 SDK 环境并配置端点和凭据；模型能力由用户声明与端点决定。
+
+
+## 2026-09-15：KServe 与 Parallel 原生接入（兼容新增）
+
+复用固定原生请求构造与受控 OpenAI SSE 解析，完整保留图片、工具、公开 reasoning、原始用量和 Parallel 来源信息。KServe 固定 openai_chat 并使用根下 /v1，不自动探测或回落张量协议；Parallel 端点可能忽略参数，不承诺服务端硬上限。
+
+新增可用目录条目，未新增 API 字段、路径、默认权限或数据迁移，API 保持 rc.56。

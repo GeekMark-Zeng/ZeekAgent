@@ -139,7 +139,13 @@ async def provider_clients(
             "ollama_chat": "/api/tags",
             "cohere_chat": "/v1/models",
         }.get(definition.protocol, "/models")
-        if definition.integration_id in {"chatgroq", "chatsarvam", "chatwriter", "chatgradient"}:
+        if definition.integration_id in {
+            "chatgroq",
+            "chatsarvam",
+            "chatwriter",
+            "chatgradient",
+            "chatkserve",
+        }:
             listing = (
                 "/openai/v1/models" if definition.integration_id == "chatgroq" else "/v1/models"
             )
@@ -269,7 +275,11 @@ async def provider_clients(
         }
         if discovery and definition.integration_id == "chatgroq":
             arguments["base_url"] = definition.base_url.rstrip("/") + "/openai/v1"
-        elif discovery and definition.integration_id in {"chatsarvam", "chatgradient"}:
+        elif discovery and definition.integration_id in {
+            "chatsarvam",
+            "chatgradient",
+            "chatkserve",
+        }:
             arguments["base_url"] = definition.base_url.rstrip("/") + "/v1"
         if azure is not None:
             arguments.pop("base_url")

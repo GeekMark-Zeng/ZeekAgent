@@ -256,7 +256,7 @@ class SDKSession:
                 suffix = f"/accounts/{self.provider.cloudflare.account_id}/ai/v1/chat/completions"
             elif self.provider.integration_id == "chatgroq":
                 suffix = "/openai/v1/chat/completions"
-            elif self.provider.integration_id in {"chatsarvam", "chatgradient"}:
+            elif self.provider.integration_id in {"chatsarvam", "chatgradient", "chatkserve"}:
                 suffix = "/v1/chat/completions"
             elif self.provider.integration_id == "chatfireworks":
                 suffix = "/v1/chat/completions"

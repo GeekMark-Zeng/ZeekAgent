@@ -17,7 +17,14 @@ from zeekagent.integrations.models import ModelFactory
 
 pytestmark = pytest.mark.parametrize(
     "common_sdk",
-    ["chatai21", "chatpipeshift", "chatcloudflareworkersai", "chatgradient"],
+    [
+        "chatai21",
+        "chatpipeshift",
+        "chatcloudflareworkersai",
+        "chatgradient",
+        "chatparallel",
+        "chatkserve",
+    ],
     indirect=True,
 )
 

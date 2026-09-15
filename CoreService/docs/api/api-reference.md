@@ -2618,7 +2618,7 @@ ModelProfile 可设置 `reasoning: true` 和 `reasoning_effort`；可选 `reason
 
 无参数，一次返回随服务发布的完整有界目录，当前为 83 项；不分页、不导入可选 SDK、不发现远端模型、不创建已配置 Provider。返回目录 revision、来源链接与条目，ETag 为当前响应内容摘要。
 
-implementation_status=available 只表示适配器已实现，凭据、端点和实际模型能力仍需配置与验证。pending 表示尚无运行适配器，不能将其静默改走别的协议。当前 13 项复用核心客户端，49 项使用独立 SDK worker，共 62 available / 21 pending。新增 Fireworks、Together、xAI 与 Perplexity；后者可显式选择 openai_chat 或 openai_responses，函数工具须使用支持它们的 Responses 模型。available 不表示对应 SDK 环境已经安装，I07m3e 另接入 Cerebras、Nebius、SambaNova 和 Upstage，协议均为 openai_chat，详见[四种接入](../implementation/additional-sdk-adapters.md)及[此前四种接入](../implementation/partner-sdk-adapters.md)。I07m3f 另接入 MistralAI、Baseten、ClovaX，沿用 openai_chat 和完整 SDK 锁；特殊基址与错误分类见[此前接入](../implementation/mistral-baseten-clova.md)。I07m3g 已接入 NVIDIA 标准 NIM Chat，使用固定 SDK 1.4.3、明确的模型和基址；不启用隐式发现/改址或 202 轮询，见[NVIDIA 接入](../implementation/nvidia-sdk.md)。I07m3h 新增 AIMLAPI、Crusoe、Featherless AI、Doubleword，首批 LangChain 0.3 组合已接通；沿用 openai_chat，安装和能力边界见[此前接入](../implementation/legacy-sdk-adapters.md)。I07m3i 增加十种社区 SDK，仍为 openai_chat；较大依赖、旧版本及 Telnyx 独立依赖组合见[此前说明](../implementation/expanded-community-sdk.md)。I07m3j 新增 Apertis、Amazon Nova 和 Sarvam，沿用 openai_chat；Sarvam 使用根地址和专用认证头，Apertis/Sarvam 有两层版本校验，详见[本批说明](../implementation/native-client-sdk.md)。
+implementation_status=available 只表示适配器已实现，凭据、端点和实际模型能力仍需配置与验证。pending 表示尚无运行适配器，不能将其静默改走别的协议。当前 13 项复用核心客户端，51 项使用独立 SDK worker，共 64 available / 19 pending。新增 Fireworks、Together、xAI 与 Perplexity；后者可显式选择 openai_chat 或 openai_responses，函数工具须使用支持它们的 Responses 模型。available 不表示对应 SDK 环境已经安装，I07m3e 另接入 Cerebras、Nebius、SambaNova 和 Upstage，协议均为 openai_chat，详见[四种接入](../implementation/additional-sdk-adapters.md)及[此前四种接入](../implementation/partner-sdk-adapters.md)。I07m3f 另接入 MistralAI、Baseten、ClovaX，沿用 openai_chat 和完整 SDK 锁；特殊基址与错误分类见[此前接入](../implementation/mistral-baseten-clova.md)。I07m3g 已接入 NVIDIA 标准 NIM Chat，使用固定 SDK 1.4.3、明确的模型和基址；不启用隐式发现/改址或 202 轮询，见[NVIDIA 接入](../implementation/nvidia-sdk.md)。I07m3h 新增 AIMLAPI、Crusoe、Featherless AI、Doubleword，首批 LangChain 0.3 组合已接通；沿用 openai_chat，安装和能力边界见[此前接入](../implementation/legacy-sdk-adapters.md)。I07m3i 增加十种社区 SDK，仍为 openai_chat；较大依赖、旧版本及 Telnyx 独立依赖组合见[此前说明](../implementation/expanded-community-sdk.md)。I07m3j 新增 Apertis、Amazon Nova 和 Sarvam，沿用 openai_chat；Sarvam 使用根地址和专用认证头，Apertis/Sarvam 有两层版本校验，详见[本批说明](../implementation/native-client-sdk.md)。
 
 | 状态码 | 数据模型 | 响应头 |
 |---|---|---|
@@ -5168,3 +5168,6 @@ I07m3t：DigitalOcean Gradient 通过已有 openai_chat、SDK 引用与 Provider
 
 
 2026-09-15 I07m3u：AlephantAI 原生 SDK、42 包 Windows 完整锁已安装；15 项原生/HTTP 场景和 22 项目录/契约回归通过。目录 62 available / 21 pending、49 SDK、65 条目/协议组合；API rc.56、151 操作/113 路径/305 Schema 不变。
+
+
+2026-09-15 I07m3v：KServe 与 Parallel 原生接入。30 项原生/HTTP、32 项参数/来源/版本和 22 项目录契约回归通过。 目录 64 available / 19 pending、51 SDK、67 条目/协议组合；API rc.56、151 操作/113 路径/305 Schema 不变。

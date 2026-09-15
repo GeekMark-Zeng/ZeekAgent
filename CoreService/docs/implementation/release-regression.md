@@ -67,3 +67,12 @@ I11f：后续 SDK 安装中断时发现进程守卫把 Windows 的无符号 DWOR
 2026-09-15 I07m3u：AlephantAI 原生 SDK、42 包 Windows 完整锁已安装；15 项原生/HTTP 场景和 22 项目录/契约回归通过。目录 62 available / 21 pending、49 SDK、65 条目/协议组合；API rc.56、151 操作/113 路径/305 Schema 不变。
 
 继续执行 RLS01–RLS04；完整发布验收尚未完成，当前不更新为可发布。实际账号、容器与平台项目见[用户验收](user-acceptance.md)。本阶段只运行受影响测试，最终全量按固定清单分组执行。
+
+
+## 2026-09-15：KServe 与 Parallel 原生接入
+
+2026-09-15 I07m3v：KServe 与 Parallel 原生接入。30 项原生/HTTP、32 项参数/来源/版本和 22 项目录契约回归通过。 目录 64 available / 19 pending、51 SDK、67 条目/协议组合；API rc.56、151 操作/113 路径/305 Schema 不变。
+
+复用固定原生请求构造与受控 OpenAI SSE 解析，完整保留图片、工具、公开 reasoning、原始用量和 Parallel 来源信息。KServe 固定 openai_chat 并使用根下 /v1，不自动探测或回落张量协议；Parallel 端点可能忽略参数，不承诺服务端硬上限。
+
+本批仅运行受影响测试；继续执行 RLS01–RLS04，尚有 19 项接入及完整发布验证未完成，不能将人工验收文档当作剩余代码已完成。见[KServe 与 Parallel 原生接入](kserve-parallel-sdk.md)。

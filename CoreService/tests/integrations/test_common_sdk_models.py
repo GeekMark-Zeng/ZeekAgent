@@ -82,6 +82,7 @@ def selected_sdk(identifier, reference, credential_ref=None):
         "chatwriter",
         "chatcohere",
         "chatgradient",
+        "chatkserve",
     }:
         value["base_url"] = "https://model.example.test"
     if identifier == "chatgooglegenerativeai":
@@ -592,6 +593,8 @@ async def test_native_rate_limit_is_retryable_without_hidden_worker_retries(
         "chatcloudflareworkersai",
         "chatgradient",
         "chatalephantai",
+        "chatparallel",
+        "chatkserve",
     ],
     indirect=True,
 )

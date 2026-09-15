@@ -105,6 +105,17 @@ async def native_model(
         model_class = content_adapters.fireworks_with_reasoning(model_class)
     async with http.AsyncClient(transport=broker, trust_env=False) as async_http:
         with http.Client(transport=reject, trust_env=False) as sync_http:
+            if integration_id in {"chatparallel", "chatkserve"}:
+                adapter = importlib.import_module(
+                    "zeekagent.integrations.sdk_worker_chat_builders"
+                    if __package__
+                    else "sdk_worker_chat_builders"
+                )
+                async with adapter.chat_builder_model(
+                    integration_id, model_class, parameters, common, async_http, timeout
+                ) as model:
+                    yield model
+                return
             if integration_id == "chatgradient":
                 adapter = importlib.import_module(
                     "zeekagent.integrations.sdk_worker_gradient"
