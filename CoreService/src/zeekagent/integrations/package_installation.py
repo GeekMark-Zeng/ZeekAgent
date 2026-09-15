@@ -2,6 +2,7 @@
 
 import asyncio
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -118,7 +119,16 @@ async def prepare_dependency_environment(
     *,
     output: OutputSink | None = None,
     proxy: str | None = None,
+    source_builds: frozenset[str] = frozenset(),
+    build_requirements: PluginRequirements | None = None,
 ) -> None:
+    if bool(source_builds) != (build_requirements is not None):
+        raise ValueError("Source builds require an explicit build dependency lock.")
+    if not source_builds <= {
+        re.sub(r"[-_.]+", "-", item.name).lower() for item in requirements.packages
+    }:
+        raise ValueError("Every source build must be listed in the package lock.")
+
     def prepare_root() -> None:
         require_plain_ancestors(root)
         root.parent.mkdir(parents=True, exist_ok=True)
@@ -158,23 +168,33 @@ async def prepare_dependency_environment(
         if result.exit_code != 0 or result.reason != "completed":
             raise ServiceError(
                 ErrorCode.DEPENDENCY_UNAVAILABLE,
-                "Dependency installation failed. Check wheel hashes, Python compatibility, "
+                "Dependency installation failed. Check artifact hashes, build dependencies, "
+                "Python compatibility, "
                 "and package index availability.",
                 503,
             )
 
     args = [sys.executable, "-I", "-m", "venv", "--without-pip"]
     await run([*args, str(root)])
-    if requirements.packages:
+    if source_builds:
+        environment["SOURCE_DATE_EPOCH"] = "315532800"
+        for name in ("HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "HOMEPATH"):
+            environment[name] = str(root)
+
+    async def install(
+        locked: PluginRequirements, filename: str, *, build_sources: bool = False
+    ) -> None:
+        if not locked.packages:
+            return
         lock_text = (
             "\n".join(
                 f"{item.name}=={item.version} "
                 + " ".join("--hash=sha256:" + digest for digest in item.sha256)
-                for item in requirements.packages
+                for item in locked.packages
             )
             + "\n"
         )
-        lock = root / "zeek-requirements.lock"
+        lock = root / filename
         await asyncio.to_thread(lock.write_text, lock_text, encoding="utf-8")
         await run(
             [
@@ -190,13 +210,26 @@ async def prepare_dependency_environment(
                 "--disable-pip-version-check",
                 "--no-cache-dir",
                 "--only-binary=:all:",
+                *(
+                    [
+                        "--no-binary=" + ",".join(sorted(source_builds)),
+                        "--no-build-isolation",
+                        "--check-build-dependencies",
+                    ]
+                    if build_sources
+                    else []
+                ),
                 "--require-hashes",
                 "--index-url",
-                requirements.index_url,
+                locked.index_url,
                 "-r",
                 str(lock),
             ]
         )
+
+    if build_requirements is not None:
+        await install(build_requirements, "zeek-build-requirements.lock")
+    await install(requirements, "zeek-requirements.lock", build_sources=bool(source_builds))
 
 
 def environment_python(root: Path) -> Path:

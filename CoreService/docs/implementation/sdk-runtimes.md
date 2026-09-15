@@ -1,5 +1,7 @@
 # 独立 SDK 环境与模型调用
 
+当前源码例外：显式 SDK 锁 1.1 支持带完整构建工具锁的源码包；1.0 默认仍仅 wheel。来源哈希、构建环境和兼容性见[源码构建](source-builds.md)。
+
 [返回索引](../README.md) · [模型配置](model-integration.md) · [API 兼容性记录](../api/breaking-changes.md)
 
 ## 当前交付范围

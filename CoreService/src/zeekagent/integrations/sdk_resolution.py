@@ -21,7 +21,11 @@ from zeekagent.domain.installations import (
     PluginRequirements,
 )
 from zeekagent.integrations.native_process import NativeExecutor, OutputSink, StreamName
-from zeekagent.integrations.package_installation import environment_python, require_plain_ancestors
+from zeekagent.integrations.package_installation import (
+    environment_python,
+    prepare_dependency_environment,
+    require_plain_ancestors,
+)
 from zeekagent.integrations.sdk_environments import SDKRuntimePlan, worker_environment
 from zeekagent.sdk_catalog import SDK_ADAPTERS, SDK_PINNED_DEPENDENCIES
 
@@ -55,6 +59,13 @@ def plan_from_report(seed: SDKRuntimePlan, report: Any) -> SDKRuntimePlan:
                 version=metadata["version"],
                 sha256=[info["archive_info"]["hashes"]["sha256"]],
             )
+            source = package.name in seed.source_builds
+            prefixes = (package.name.replace("-", "_"), package.name)
+            source_filename = any(
+                filename.lower() == f"{prefix}-{package.version.lower()}{suffix}"
+                for prefix in prefixes
+                for suffix in (".tar.gz", ".zip")
+            )
             if (
                 item.get("is_direct") is not False
                 or item.get("is_yanked", False) is not False
@@ -64,8 +75,9 @@ def plan_from_report(seed: SDKRuntimePlan, report: Any) -> SDKRuntimePlan:
                 or url.port not in {None, 443}
                 or url.query
                 or url.fragment
-                or not filename.endswith(".whl")
-                or not filename.lower().startswith(
+                or (not source_filename if source else not filename.endswith(".whl"))
+                or not source
+                and not filename.lower().startswith(
                     package.name.replace("-", "_") + "-" + package.version.lower() + "-"
                 )
                 or package.name in pinned
@@ -74,15 +86,18 @@ def plan_from_report(seed: SDKRuntimePlan, report: Any) -> SDKRuntimePlan:
                 raise ValueError("The report contains an unapproved artifact or version.")
             packages.append(package)
         return SDKRuntimePlan(
+            schema_version=seed.schema_version,
             integration_id=seed.integration_id,
             system=sys.platform,  # type: ignore[arg-type]
             machine=platform.machine(),
             requirements=PluginRequirements(packages=sorted(packages, key=lambda p: p.name)),
+            source_builds=seed.source_builds,
+            build_requirements=seed.build_requirements,
         )
     except (KeyError, TypeError, AttributeError, ValueError) as error:
         raise ServiceError(
             ErrorCode.DEPENDENCY_UNAVAILABLE,
-            "The resolver did not produce a complete, compatible PyPI wheel hash plan.",
+            "The resolver did not produce a complete, compatible PyPI artifact hash plan.",
             503,
         ) from error
 
@@ -105,7 +120,10 @@ class SDKResolver:
             raise ServiceError(
                 ErrorCode.DEPENDENCY_UNAVAILABLE, "Use a supported Python 3.12 host.", 503
             )
-        if seed.requirements.index_url != "https://pypi.org/simple":
+        if seed.requirements.index_url != "https://pypi.org/simple" or (
+            seed.build_requirements is not None
+            and seed.build_requirements.index_url != "https://pypi.org/simple"
+        ):
             raise ServiceError(
                 ErrorCode.INVALID_REQUEST, "Automatic resolution currently uses PyPI.", 422
             )
@@ -145,7 +163,13 @@ class SDKResolver:
 
         try:
             venv = stage / "environment"
-            await run([sys.executable, "-I", "-m", "venv", "--without-pip", str(venv)])
+            if seed.build_requirements is not None:
+                await prepare_dependency_environment(
+                    venv, seed.build_requirements, limits, output=output, proxy=proxy
+                )
+                environment["SOURCE_DATE_EPOCH"] = "315532800"
+            else:
+                await run([sys.executable, "-I", "-m", "venv", "--without-pip", str(venv)])
             constraints = stage / "constraints.txt"
             await asyncio.to_thread(
                 constraints.write_text,
@@ -171,6 +195,15 @@ class SDKResolver:
                     "--disable-pip-version-check",
                     "--no-cache-dir",
                     "--only-binary=:all:",
+                    *(
+                        [
+                            "--no-binary=" + ",".join(seed.source_builds),
+                            "--no-build-isolation",
+                            "--check-build-dependencies",
+                        ]
+                        if seed.source_builds
+                        else []
+                    ),
                     "--dry-run",
                     "--ignore-installed",
                     "--index-url",

@@ -1788,3 +1788,10 @@
 接通原生 Converse 消息/Schema 与 Boto 二进制事件流，受控 API Key、明确区域、ARN/基础模型提示；46 包完整锁已安装。不隐式创建管理客户端，不按未知模型名降级为非流式，自动 AWS 身份仍独立待办。
 
 本批仅运行受影响测试；继续执行 RLS01–RLS04，尚有 6 项接入及完整发布验证未完成，不能将人工验收文档当作剩余代码已完成。见[Bedrock 原生 Converse 接入](bedrock-sdk.md)。
+
+
+## I27e：受控源码构建
+
+2026-09-16 I27e：显式 SDK 源码构建已完成。锁 1.1 明确 source_builds/build_requirements，来源和构建工具使用完整哈希；旧 1.0 行为/引用不变。43 项不同定向验证通过，64 个旧 SDK 引用保持有效；三个 IBM COS 2.14.3 源码包已实际构建，Watsonx 的 54 个运行依赖通过 pip check 和原生导入。目录仍为 77 available / 6 pending；HTTP API rc.62、151/113/308 不变。Watsonx 推理与最终发布验收继续实施。
+
+详见[源码构建](source-builds.md)。该阶段没有运行完整测试套件，开发范围为安装/解析模块；最终统一回归仍由 RLS02 承接。

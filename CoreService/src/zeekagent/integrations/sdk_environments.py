@@ -11,7 +11,7 @@ from pathlib import Path
 from typing import Literal, Self
 
 from filelock import FileLock
-from pydantic import model_validator
+from pydantic import Field, model_validator
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.installations import InstallationSettings, PluginRequirements
@@ -46,11 +46,15 @@ def worker_environment(home: Path) -> dict[str, str]:
 
 
 class SDKRuntimePlan(StrictModel):
-    schema_version: Literal["1.0"] = "1.0"
+    schema_version: Literal["1.0", "1.1"] = "1.0"
     integration_id: str
     system: Literal["win32", "linux", "darwin"]
     machine: str
     requirements: PluginRequirements
+    source_builds: list[str] = Field(default_factory=list, exclude_if=lambda value: not value)
+    build_requirements: PluginRequirements | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
 
     @model_validator(mode="after")
     def root_and_unique_packages(self) -> Self:
@@ -68,6 +72,19 @@ class SDKRuntimePlan(StrictModel):
         versions = dict(
             zip(names, (item.version for item in self.requirements.packages), strict=True)
         )
+        if bool(self.source_builds) != (self.build_requirements is not None):
+            raise ValueError("Source builds require an explicit build dependency lock.")
+        if (self.schema_version == "1.1") != bool(self.source_builds):
+            raise ValueError("SDK plan 1.1 is required only for explicit source builds.")
+        if self.source_builds != sorted(set(self.source_builds)) or not set(
+            self.source_builds
+        ) <= set(names):
+            raise ValueError("Source build names must be canonical, unique, sorted, and locked.")
+        if self.build_requirements is not None:
+            for build_package in self.build_requirements.packages:
+                canonical = re.sub(r"[-_.]+", "-", build_package.name).lower()
+                if canonical in versions and versions[canonical] != build_package.version:
+                    raise ValueError("Build and runtime dependency versions must agree.")
         for package, version in SDK_PINNED_DEPENDENCIES.get(self.integration_id, {}).items():
             if versions.get(package) != version:
                 raise ValueError(f"This adapter requires {package} version {version}.")
@@ -159,7 +176,13 @@ class SDKEnvironments:
                 await asyncio.to_thread(shutil.rmtree, target)
             await asyncio.to_thread(target.mkdir)
             await prepare_dependency_environment(
-                target / "environment", plan.requirements, limits, output=output, proxy=proxy
+                target / "environment",
+                plan.requirements,
+                limits,
+                output=output,
+                proxy=proxy,
+                source_builds=frozenset(plan.source_builds),
+                build_requirements=plan.build_requirements,
             )
 
             async def discard(stream: StreamName, data: bytes) -> None:

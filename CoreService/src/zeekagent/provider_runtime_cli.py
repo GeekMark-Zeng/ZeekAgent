@@ -88,7 +88,15 @@ def main(arguments: list[str]) -> None:
                     proxy=proxy,
                 )
             )
-        print(json.dumps({"sdk_runtime_ref": plan.reference, "action": options.action}))
+        print(
+            json.dumps(
+                {
+                    "sdk_runtime_ref": plan.reference,
+                    "action": options.action,
+                    **({"source_builds": plan.source_builds} if plan.source_builds else {}),
+                }
+            )
+        )
     except (OSError, ValueError, ServiceError):
         parser.exit(
             1, "SDK resolution, validation or installation failed; check the plan and platform.\n"
