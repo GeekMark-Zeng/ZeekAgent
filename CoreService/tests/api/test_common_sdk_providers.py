@@ -51,6 +51,7 @@ PUBLIC_REASONING_SDKS = {
     "chatpipeshift",
     "chatcloudflareworkersai",
     "chatgradient",
+    "chatalephantai",
 }
 
 
@@ -191,6 +192,7 @@ async def test_new_native_protocol_runs_and_discovers_through_http_jobs(
         ("chatpipeshift", "openai_chat"),
         ("chatcloudflareworkersai", "openai_chat"),
         ("chatgradient", "openai_chat"),
+        ("chatalephantai", "openai_chat"),
         *((identifier, "openai_chat") for identifier in EXPANDED_SDKS + CLIENT_SDKS),
     ],
     indirect=["common_sdk"],

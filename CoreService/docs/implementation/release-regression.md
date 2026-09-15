@@ -60,3 +60,10 @@
 ## Windows 高位退出码补充
 
 I11f：后续 SDK 安装中断时发现进程守卫把 Windows 的无符号 DWORD 退出码直接交给只接受有符号 C int 的 os._exit，抛出 OverflowError 后又进入持有 stdin 锁的 daemon 线程收尾，命令可能拖到超时。三个真实子进程的 -1、最小 32 位整数及 Ctrl-C 状态均先复现失败；修复仅在守卫退出边界转换高位值，父进程仍读回相同 32 位 Windows 状态。新增测试和现有启动门槛、退出/输出、超时/取消、进程树测试共 11 项通过；不重复整个服务套件，其他平台路径未改。实现入口：[进程守卫](../../src/zeekagent/integrations/process_guard.py)，[真实退出码测试](../../tests/integrations/test_windows_exit_codes.py)。API、数据库与权限不变。
+
+
+## 2026-09-15：AlephantAI 与发布收尾
+
+2026-09-15 I07m3u：AlephantAI 原生 SDK、42 包 Windows 完整锁已安装；15 项原生/HTTP 场景和 22 项目录/契约回归通过。目录 62 available / 21 pending、49 SDK、65 条目/协议组合；API rc.56、151 操作/113 路径/305 Schema 不变。
+
+继续执行 RLS01–RLS04；完整发布验收尚未完成，当前不更新为可发布。实际账号、容器与平台项目见[用户验收](user-acceptance.md)。本阶段只运行受影响测试，最终全量按固定清单分组执行。

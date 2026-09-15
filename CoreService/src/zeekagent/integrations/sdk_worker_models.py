@@ -98,6 +98,7 @@ async def native_model(
         "chattelnyx",
         "chatempiriolabs",
         "chatyutorinavigator",
+        "chatalephantai",
     }:
         model_class = content_adapters.openai_delta_reasoning(model_class)
     elif integration_id in {"chatfireworks", "modelscopechatendpoint"}:
@@ -372,6 +373,7 @@ async def native_model(
                     "chatneuralwatt",
                     "chatthalam",
                     "chatyutorinavigator",
+                    "chatalephantai",
                 }:
                     extra["stream_usage"] = True
                 model = model_class(

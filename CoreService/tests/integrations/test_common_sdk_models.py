@@ -591,6 +591,7 @@ async def test_native_rate_limit_is_retryable_without_hidden_worker_retries(
         "chatpipeshift",
         "chatcloudflareworkersai",
         "chatgradient",
+        "chatalephantai",
     ],
     indirect=True,
 )

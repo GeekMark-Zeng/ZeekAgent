@@ -244,3 +244,8 @@ API 仍为 rc.56、151 操作/113 路径/305 Schema，无结构或数据库变�
 API 保持 rc.56、151 操作/113 路径/305 Schema，无新字段、协议值或数据库迁移。chatgradient 从 pending 转为 available，目录修订 2026-09-15.8、ETag 更新。使用时需安装完整 SDK 锁并提供 sdk_runtime_ref；旧版本无法执行该条目，降级前处理相应 Provider、会话与运行引用，不自动改用其他接入。现有自定义配置保持原意，模型能力与端点限制见[接入说明](../implementation/gradient-sdk.md)。
 
 I07m3t 同时修复原生流错误的可观察行为：AI21、Cloudflare、Gradient 的部分 HTTP 200 错误帧或无有效 Chat 响应的流，原先可能被当作空成功，现在明确失败；Pipeshift 相关回归保持正确拒绝。客户端应按已有 Attempt/Run 状态和错误处理流程显示失败，不能把空文本视为成功信号。不新增错误资源或 Schema，也不回写历史成功记录；触发条件、先失败后修复的测试及范围见[阶段说明](../implementation/gradient-sdk.md)。
+
+
+## 2026-09-15：AlephantAI 接入（兼容新增）
+
+目录修订 2026-09-15.9；chatalephantai 从 pending 变为 available，支持 openai_chat 和 sdk_runtime_ref。无新增路径、字段、默认权限或数据迁移；API 保持 rc.56。必须安装显式 SDK 环境并配置端点和凭据；模型能力由用户声明与端点决定。

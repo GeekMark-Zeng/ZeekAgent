@@ -3,6 +3,7 @@
 本目录包含 ZeekAgent 核心服务的需求、架构设计、API 规范与框架能力核验记录，不包含 UI 客户端。
 
 用户已于 2026-09-06 明确授权开始服务实现。D01–D74 及配套契约作为实现基线，进度见 [实现任务清单](implementation/task-list.md) 和 [实施记录](implementation/progress.md)。当前功能、全部 API 和内置 Provider 见[当前能力清单](implementation/current-capabilities.md)。rc.52 的设计与运行时操作目录已对齐；具体实现、环境就绪与发布验收范围仍须分别核对。
+| [用户执行的发布验收](implementation/user-acceptance.md) | 实机、真实账号、容器、钥匙环与结果记录要求 |
 
 ## 1. 快速入口与阅读顺序
 
@@ -82,6 +83,7 @@ CoreService/docs/
 | [同步 SDK 受控传输](implementation/synchronous-sdk.md) | 原生执行器、线程流、关闭及并发边界 |
 | [Cohere V2 原生接入](implementation/cohere-sdk.md) | 原生协议、思考开关、工具参数流、模型分页与 rc.55 迁移 |
 | [DigitalOcean Gradient 原生接入](implementation/gradient-sdk.md) | 固定 SDK、同步传输、工具/图片/用量边界 |
+| [AlephantAI 原生接入](implementation/alephant-sdk.md) | 网关、独立依赖锁及原生接口验证 |
 | [Cloudflare 官方模型列表](implementation/cloudflare-discovery.md) | 账号级分页、缓存、未知能力与取消/权限边界 |
 | [Cloudflare Workers AI 原生接入](implementation/cloudflare-sdk.md) | 固定 SDK、同步传输、工具/图片/用量边界 |
 | [Pipeshift 原生接入](implementation/pipeshift-sdk.md) | 固定 SDK、同步传输、工具/图片/用量边界 |

@@ -106,3 +106,10 @@ I07m3c 阶段：新增 Gemini Developer API、Ollama、Groq、OpenRouter、Qwen/
 2026-09-15 I07h2：Cloudflare 官方账号级模型发现已完成，33 项不同场景通过；API rc.56、60/23 目录数量不变，发布剩余仍暂估 11%–20%、6–11 开发人日（环境齐备）。见[说明](cloudflare-discovery.md)。
 
 2026-09-15 I07m3t：DigitalOcean Gradient 原生 SDK、55 包锁及参数/用量/工具验证完成，目录 61/22、48 SDK；40 个不同新增场景与 25 项关联回归，共 65 项通过。正式发布剩余仍暂估 **11%–20%、6–11 开发人日**（环境齐备），其余接入和云认证、全服务/真实账号/平台终验继续；见[说明](gradient-sdk.md)。
+
+
+## 2026-09-15：AlephantAI 与发布收尾
+
+2026-09-15 I07m3u：AlephantAI 原生 SDK、42 包 Windows 完整锁已安装；15 项原生/HTTP 场景和 22 项目录/契约回归通过。目录 62 available / 21 pending、49 SDK、65 条目/协议组合；API rc.56、151 操作/113 路径/305 Schema 不变。
+
+继续执行 RLS01–RLS04；完整发布验收尚未完成，当前不更新为可发布。实际账号、容器与平台项目见[用户验收](user-acceptance.md)。本阶段只运行受影响测试，最终全量按固定清单分组执行。

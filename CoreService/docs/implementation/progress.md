@@ -1657,3 +1657,10 @@
 - 先复现 workflow 根结果被当作子 Agent 消息过滤，导致后续模型输入遗漏。现在依据 parent_id 与 subagent 类型识别嵌套执行；根 workflow 保留为主对话，真正的子执行继续隔离。
 - 同步上下文、固定消息、导出、分叉、重放和记忆提取的来源筛选。默认导出不再遗漏根结果，也不把根工作流放进子 Agent 摘要。
 - `workflow-root-context-fix.log` 1 项 HTTP 链路通过；`workflow-root-visibility-regression.log` 29 项导出/固定/记忆/分叉/重放回归通过。ruff/mypy 通过，未运行完整套件。
+
+
+## 2026-09-15：AlephantAI 与发布收尾
+
+2026-09-15 I07m3u：AlephantAI 原生 SDK、42 包 Windows 完整锁已安装；15 项原生/HTTP 场景和 22 项目录/契约回归通过。目录 62 available / 21 pending、49 SDK、65 条目/协议组合；API rc.56、151 操作/113 路径/305 Schema 不变。
+
+继续执行 RLS01–RLS04；完整发布验收尚未完成，当前不更新为可发布。实际账号、容器与平台项目见[用户验收](user-acceptance.md)。本阶段只运行受影响测试，最终全量按固定清单分组执行。

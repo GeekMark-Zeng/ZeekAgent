@@ -132,6 +132,11 @@ SDK_ADAPTERS = MappingProxyType(
             "openai_chat",
         ),
         "chatgradient": ("langchain-gradient", "langchain_gradient.ChatGradient", "openai_chat"),
+        "chatalephantai": (
+            "langchain-alephantai",
+            "langchain_alephantai.ChatAlephantAI",
+            "openai_chat",
+        ),
         "chatcohere": ("langchain-cohere", "langchain_cohere.ChatCohere", "cohere_chat"),
     }
 )

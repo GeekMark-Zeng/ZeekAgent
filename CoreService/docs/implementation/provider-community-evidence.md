@@ -130,7 +130,7 @@
 ## 不确定项与需如实暴露的状态
 
 - Abso 0.1.3 固定明文 HTTP endpoint，直接读取全局 OPENAI_API_KEY，忽略构造凭证字段；本次没有找到可信 HTTPS 契约。应显示真实 transport/readiness 限制，不可原样当作安全凭证传输路径。见 [源码上游](https://github.com/lunary-ai/langchain-abso) 和 [发布物](https://pypi.org/project/langchain-abso/0.1.3/)。
-- Interfaze / AlephantAI 的默认 endpoint 来自各自依赖 SDK 常量；已验证 base_url 可显式传入，但本次未成功读取 SDK 常量，不应猜 URL。
+- Interfaze / AlephantAI 的默认 endpoint 来自各自依赖 SDK 常量；初始盘点未读取常量。I07m3u 已实际安装 alephantai 0.1.0 并确认 https://ai.alephant.io/v1；原生显式构造与受控调用见 [AlephantAI 接入](alephant-sdk.md)。
 - 没有做真实推理或判定任何服务永久停服；临时 DNS/抓取失败不能等同 deprecated/dead。42 个包均有发布元数据与源码。
 - Native SDK 的真实协议/平台限制需要准确报错；目录 multimodal false 不应变为全 provider 的能力硬限制。
 
