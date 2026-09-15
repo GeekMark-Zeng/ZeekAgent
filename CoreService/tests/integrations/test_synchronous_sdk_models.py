@@ -24,6 +24,7 @@ pytestmark = pytest.mark.parametrize(
         "chatgradient",
         "chatparallel",
         "chatkserve",
+        "chatpredictionguard",
     ],
     indirect=True,
 )
@@ -136,7 +137,8 @@ async def test_image_tool_history_and_nested_schema_remain_structured(common_sdk
     assert sent[0]["messages"][2]["tool_call_id"] == "original_call"
     assert sent[0]["tools"][0]["function"]["parameters"] == schema
     assert sent[0]["stop"] == ["END"]
-    assert sent[0]["max_tokens"] == 128
+    limit_field = "max_completion_tokens" if identifier == "chatpredictionguard" else "max_tokens"
+    assert sent[0][limit_field] == 128
     if identifier == "chatai21":
         assert "stream_options" not in sent[0]
     assert [message.model_dump() for message in history] == before

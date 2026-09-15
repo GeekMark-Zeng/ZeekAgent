@@ -256,3 +256,10 @@ I07m3t 同时修复原生流错误的可观察行为：AI21、Cloudflare、Gradi
 复用固定原生请求构造与受控 OpenAI SSE 解析，完整保留图片、工具、公开 reasoning、原始用量和 Parallel 来源信息。KServe 固定 openai_chat 并使用根下 /v1，不自动探测或回落张量协议；Parallel 端点可能忽略参数，不承诺服务端硬上限。
 
 新增可用目录条目，未新增 API 字段、路径、默认权限或数据迁移，API 保持 rc.56。
+
+
+## 2026-09-15：PredictionGuard 原生参数与完整流式接入（兼容新增）
+
+保留 ChatPredictionGuard 原生模型类与参数构造，复用受控 OpenAI 兼容传输补齐上游图片、工具和用量缺口。输出上限映射 max_completion_tokens，禁止构造时探测和 SDK 图片下载，官方 /models 可读；未新增 API 字段。
+
+新增可用目录条目，未新增 API 字段、路径、默认权限或数据迁移，API 保持 rc.56。

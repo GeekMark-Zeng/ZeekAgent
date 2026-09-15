@@ -2,7 +2,7 @@
 
 [返回文档索引](../README.md) · [任务清单](task-list.md) · [实施记录](progress.md) · [API 详细参考](../api/api-reference.md)
 
-核对日期：**2026-09-15**。实现基线：I11f + I25i/I26g5 + I07m3v + I07h2 + I26g4 + I16i（提交见文末变更记录），包版本 `0.1.0.dev0`，设计 API 版本 `1.0.0-rc.56`，内置接入目录修订 `2026-09-15.10`。本页描述该基线已经存在的服务能力；旧实施文档中的分阶段数字和“尚未接入”文字需结合其后续记录阅读。
+核对日期：**2026-09-15**。实现基线：I11f + I25i/I26g5 + I07m3w + I07h2 + I26g4 + I16i（提交见文末变更记录），包版本 `0.1.0.dev0`，设计 API 版本 `1.0.0-rc.56`，内置接入目录修订 `2026-09-15.11`。本页描述该基线已经存在的服务能力；旧实施文档中的分阶段数字和“尚未接入”文字需结合其后续记录阅读。
 
 ## 1. 范围与阅读方式
 
@@ -18,7 +18,7 @@ CoreService 是 **Python 3.12 + FastAPI + LangGraph/LangChain 的本机单用户
 | 内置命令 / 补全类别 | **12 个 / 5 类** | 服务提供执行与候选数据，客户端负责交互呈现 |
 | V1 工作流节点类型 | **5 类** | agent、branch、approval、mcp_tool、subgraph |
 | 内置 Provider 接入条目 | **83 项** | 包含 SDK、协议接入和历史别名，不能理解为 83 家独立厂商 |
-| 已接通 / 尚待适配的条目 | **64 / 19** | `available` 表示已有执行适配；不保证本机依赖、账号、模型和端点均已就绪 |
+| 已接通 / 尚待适配的条目 | **65 / 18** | `available` 表示已有执行适配；不保证本机依赖、账号、模型和端点均已就绪 |
 
 阅读入口：[功能清单](#features) → [内置 Agent、工具与命令](#agents-tools) → [模型配置](#models) → [全部 Provider](#providers) → [全部 API](#apis) → [运维与默认值](#operations) → [未完成及后续范围](#boundaries)。
 
@@ -331,9 +331,9 @@ Context 只记录本次实际请求值和公开来源。Provider 返回的 reaso
 
 目录 API：[GET /provider-integrations](../api/api-reference.md#listproviderintegrations)、[GET /provider-integrations/{integration_id}](../api/api-reference.md#getproviderintegration)。返回原名、稳定 ID、接入种类、包/导入类、文档链接、别名、协议、建议端点和依赖限制；目录有限且一次返回，不加载可选 SDK、不联网探测、不自动安装或创建 Provider。
 
-### 5.1 已接通的 64 项
+### 5.1 已接通的 65 项
 
-共 **67 种“接入条目 × 协议”组合**。这里的“已接通”仍要求实际端点、模型声明、凭据、权限以及所需环境满足条件。
+共 **68 种“接入条目 × 协议”组合**。这里的“已接通”仍要求实际端点、模型声明、凭据、权限以及所需环境满足条件。
 
 | 序号 | 目录原名 | integration_id | 目录包名 | 已支持协议 | 执行路线 / 前置条件 |
 |---|---|---|---|---|---|
@@ -377,30 +377,31 @@ Context 只记录本次实际请求值和公开来源。Provider 返回的 reaso
 | 38 | ChatInterfaze | `chatinterfaze` | `interfaze-langchain` | `openai_chat` | 独立原生 SDK；明确模型/端点及 sdk_runtime_ref；保留原生公开边带并投影 reasoning |
 | 39 | ChatCrusoe | `chatcrusoe` | `langchain-crusoe` | `openai_chat` | 独立原生 SDK；将明确 base_url 映射到 crusoe_api_base，完整客户端注入 |
 | 40 | ChatOpenZoo | `chatopenzoo` | `langchain-openzoo` | `openai_chat` | 独立原生 SDK；明确模型/基址及 sdk_runtime_ref；受控原生 HTTP |
-| 41 | ChatBrainiall | `chatbrainiall` | `langchain-brainiall` | `openai_chat` | 独立原生 SDK；明确模型/基址及 sdk_runtime_ref；受控原生 HTTP |
-| 42 | ChatSarvam | `chatsarvam` | `langchain-sarvamcloud` | `openai_chat` | 独立原生 SDK；集成 0.1.2/SDK 0.1.33 固定版本；服务根地址，核心管理专用认证头 |
-| 43 | ChatKServe | `chatkserve` | `langchain-kserve` | `openai_chat` | 独立原生 SDK；39 包锁、明确 OpenAI 模式、/v1 路由与原生请求构造 |
-| 44 | ChatFeatherlessAI | `chatfeatherlessai` | `langchain-featherless-ai` | `openai_chat` | 独立原生 SDK；LangChain 0.3 专用锁；标准图片/工具消息兼容 |
-| 45 | ChatYutoriNavigator | `chatyutorinavigator` | `langchain-yutori` | `openai_chat` | 独立原生 SDK；49 包固定锁，只调用 Navigator 聊天接口 |
-| 46 | ChatDoubleword | `chatdoubleword` | `langchain-doubleword` | `openai_chat` | 独立原生 SDK；仅实时 Chat 类，不启用批处理；不主动请求 stream_options |
-| 47 | ModelScopeChatEndpoint | `modelscopechatendpoint` | `langchain-modelscope-integration` | `openai_chat` | 独立原生 SDK；固定版本和完整辅助依赖；只加载聊天类，不初始化本地 embedding/pipeline |
-| 48 | ChatAlephantAI | `chatalephantai` | `langchain-alephantai` | `openai_chat` | 独立原生 SDK；42 包完整锁、显式网关和受控客户端；图片/工具/思考按实际模型配置 |
-| 49 | ChatPipeshift | `chatpipeshift` | `langchain-pipeshift` | `openai_chat` | 独立原生 SDK；63 包旧版锁，完整发送参数，保留原始用量与图片/工具 |
-| 50 | ChatDuel | `chatduel` | `langchain-duel` | `openai_chat` | 独立原生 SDK；LangChain 0.3 专用锁；明确选择模型，不使用默认路由模型 |
-| 51 | ChatNetmind | `chatnetmind` | `langchain-netmind` | `openai_chat` | 独立原生 SDK；LangChain 0.3 专用锁；完整依赖含 Jupyter，不启动 Notebook |
-| 52 | ChatNeuralwatt | `chatneuralwatt` | `langchain-neuralwatt` | `openai_chat` | 独立原生 SDK；明确模型/基址及 sdk_runtime_ref；受控原生 HTTP |
-| 53 | ChatThalam | `chatthalam` | `langchain-thalam` | `openai_chat` | 独立原生 SDK；明确模型/基址及 sdk_runtime_ref；受控原生 HTTP |
-| 54 | ChatGreenNode | `chatgreennode` | `langchain-greennode` | `openai_chat` | 独立原生 SDK；完整依赖含 greennode；显式受控完成资源及根客户端 |
-| 55 | ChatEmpirioLabs | `chatempiriolabs` | `langchain-empiriolabs` | `openai_chat` | 独立原生 SDK；显式受控完成资源及根客户端，保留公开 reasoning |
-| 56 | ChatTelnyx | `chattelnyx` | `langchain-telnyx` | `openai_chat` | 独立原生 SDK；OpenAI 1.109.1/集成 1.1.9 专用锁；受控完成资源及根客户端 |
-| 57 | 1Claw | `1claw` | `langchain-openai` | `openai_chat` | 核心 ChatOpenAI；显式 Shroud Agent ID/上游与专用认证；上游凭据/计费由网关预配置 |
-| 58 | Auxen | `auxen` | `langchain-openai` | `openai_chat` | 复用所选协议的受控原生客户端 |
-| 59 | DaoXE | `daoxe` | `langchain-openai` | `openai_chat` | 复用所选协议的受控原生客户端 |
-| 60 | FuturMix | `futurmix` | `langchain-openai` | `openai_chat` | 复用所选协议的受控原生客户端 |
-| 61 | Snowflake Cortex REST API | `snowflake-cortex-rest-api` | `langchain-openai` | `openai_chat` | 复用所选协议的受控原生客户端 |
-| 62 | Synthorai | `synthorai` | `langchain-openai` | `openai_chat`、`anthropic_messages` | 复用所选协议的受控原生客户端 |
-| 63 | TokenMix | `tokenmix` | `langchain-openai` | `openai_chat` | 复用所选协议的受控原生客户端 |
-| 64 | Tuning Engines | `tuning-engines` | `langchain-openai` | `openai_chat` | 复用所选协议的受控原生客户端 |
+| 41 | ChatPredictionGuard | `chatpredictionguard` | `langchain-predictionguard` | `openai_chat` | 独立原生 SDK；42 包旧 core 锁、原生参数及受控兼容流，图片/工具/用量完整 |
+| 42 | ChatBrainiall | `chatbrainiall` | `langchain-brainiall` | `openai_chat` | 独立原生 SDK；明确模型/基址及 sdk_runtime_ref；受控原生 HTTP |
+| 43 | ChatSarvam | `chatsarvam` | `langchain-sarvamcloud` | `openai_chat` | 独立原生 SDK；集成 0.1.2/SDK 0.1.33 固定版本；服务根地址，核心管理专用认证头 |
+| 44 | ChatKServe | `chatkserve` | `langchain-kserve` | `openai_chat` | 独立原生 SDK；39 包锁、明确 OpenAI 模式、/v1 路由与原生请求构造 |
+| 45 | ChatFeatherlessAI | `chatfeatherlessai` | `langchain-featherless-ai` | `openai_chat` | 独立原生 SDK；LangChain 0.3 专用锁；标准图片/工具消息兼容 |
+| 46 | ChatYutoriNavigator | `chatyutorinavigator` | `langchain-yutori` | `openai_chat` | 独立原生 SDK；49 包固定锁，只调用 Navigator 聊天接口 |
+| 47 | ChatDoubleword | `chatdoubleword` | `langchain-doubleword` | `openai_chat` | 独立原生 SDK；仅实时 Chat 类，不启用批处理；不主动请求 stream_options |
+| 48 | ModelScopeChatEndpoint | `modelscopechatendpoint` | `langchain-modelscope-integration` | `openai_chat` | 独立原生 SDK；固定版本和完整辅助依赖；只加载聊天类，不初始化本地 embedding/pipeline |
+| 49 | ChatAlephantAI | `chatalephantai` | `langchain-alephantai` | `openai_chat` | 独立原生 SDK；42 包完整锁、显式网关和受控客户端；图片/工具/思考按实际模型配置 |
+| 50 | ChatPipeshift | `chatpipeshift` | `langchain-pipeshift` | `openai_chat` | 独立原生 SDK；63 包旧版锁，完整发送参数，保留原始用量与图片/工具 |
+| 51 | ChatDuel | `chatduel` | `langchain-duel` | `openai_chat` | 独立原生 SDK；LangChain 0.3 专用锁；明确选择模型，不使用默认路由模型 |
+| 52 | ChatNetmind | `chatnetmind` | `langchain-netmind` | `openai_chat` | 独立原生 SDK；LangChain 0.3 专用锁；完整依赖含 Jupyter，不启动 Notebook |
+| 53 | ChatNeuralwatt | `chatneuralwatt` | `langchain-neuralwatt` | `openai_chat` | 独立原生 SDK；明确模型/基址及 sdk_runtime_ref；受控原生 HTTP |
+| 54 | ChatThalam | `chatthalam` | `langchain-thalam` | `openai_chat` | 独立原生 SDK；明确模型/基址及 sdk_runtime_ref；受控原生 HTTP |
+| 55 | ChatGreenNode | `chatgreennode` | `langchain-greennode` | `openai_chat` | 独立原生 SDK；完整依赖含 greennode；显式受控完成资源及根客户端 |
+| 56 | ChatEmpirioLabs | `chatempiriolabs` | `langchain-empiriolabs` | `openai_chat` | 独立原生 SDK；显式受控完成资源及根客户端，保留公开 reasoning |
+| 57 | ChatTelnyx | `chattelnyx` | `langchain-telnyx` | `openai_chat` | 独立原生 SDK；OpenAI 1.109.1/集成 1.1.9 专用锁；受控完成资源及根客户端 |
+| 58 | 1Claw | `1claw` | `langchain-openai` | `openai_chat` | 核心 ChatOpenAI；显式 Shroud Agent ID/上游与专用认证；上游凭据/计费由网关预配置 |
+| 59 | Auxen | `auxen` | `langchain-openai` | `openai_chat` | 复用所选协议的受控原生客户端 |
+| 60 | DaoXE | `daoxe` | `langchain-openai` | `openai_chat` | 复用所选协议的受控原生客户端 |
+| 61 | FuturMix | `futurmix` | `langchain-openai` | `openai_chat` | 复用所选协议的受控原生客户端 |
+| 62 | Snowflake Cortex REST API | `snowflake-cortex-rest-api` | `langchain-openai` | `openai_chat` | 复用所选协议的受控原生客户端 |
+| 63 | Synthorai | `synthorai` | `langchain-openai` | `openai_chat`、`anthropic_messages` | 复用所选协议的受控原生客户端 |
+| 64 | TokenMix | `tokenmix` | `langchain-openai` | `openai_chat` | 复用所选协议的受控原生客户端 |
+| 65 | Tuning Engines | `tuning-engines` | `langchain-openai` | `openai_chat` | 复用所选协议的受控原生客户端 |
 
 ChatAnthropicTools 是显式历史别名，实际使用当前 ChatAnthropic。协议型服务复用已受控的 LangChain 客户端；vLLM 需要已运行的推理服务，不会安装 vLLM 服务端或下载模型权重。Synthorai 的两种协议分别使用对应原生客户端。
 
@@ -412,7 +413,7 @@ ModelScopeChatEndpoint 已接入独立原生 SDK，修正发行包名并补齐�
 
 ChatInterfaze 已接入独立原生 SDK，公开 reasoning 与 precontext 按原生语义保留，分片标签不会泄入正文；见[Interfaze 接入](interfaze-sdk.md)。
 
-### 5.2 已内置登记、尚待适配的 19 项
+### 5.2 已内置登记、尚待适配的 18 项
 
 下表全部为 **`implementation_status=pending`**，`supported_protocols=[]`。当前不能通过选择这些 `integration_id` 创建一个可执行的原生接入，创建/修改会明确拒绝。若某厂商另有兼容三协议的端点，可显式作为自定义协议 Provider 使用；这不等于下表对应 SDK 已实现。
 
@@ -427,16 +428,15 @@ ChatInterfaze 已接入独立原生 SDK，公开 reasoning 与 precontext 按原
 | 7 | ChatOCIGenerativeAI | `chatocigenerativeai` | `langchain-oci` |
 | 8 | ChatOCIModelDeployment | `chatocimodeldeployment` | `langchain-oci` |
 | 9 | ChatContextual | `chatcontextual` | `langchain-contextual` |
-| 10 | ChatPredictionGuard | `chatpredictionguard` | `langchain-predictionguard` |
-| 11 | ChatXinference | `chatxinference` | `langchain-xinference` |
-| 12 | ChatKinetica | `chatkinetica` | `langchain-kinetica` |
-| 13 | ChatRunPod | `chatrunpod` | `langchain-runpod` |
-| 14 | ChatAbso | `chatabso` | `langchain-abso` |
-| 15 | ChatDiffbot | `chatdiffbot` | `langchain-diffbot` |
-| 16 | ChatAppleFoundationModels | `chatapplefoundationmodels` | `langchain-apple-foundation-models` |
-| 17 | SpendGuardChatModel | `spendguardchatmodel` | `spendguard-sdk[langchain]` |
-| 18 | ChatSeekrFlow | `chatseekrflow` | `langchain-seekrflow` |
-| 19 | ChatKalibr | `chatkalibr` | `langchain-kalibr` |
+| 10 | ChatXinference | `chatxinference` | `langchain-xinference` |
+| 11 | ChatKinetica | `chatkinetica` | `langchain-kinetica` |
+| 12 | ChatRunPod | `chatrunpod` | `langchain-runpod` |
+| 13 | ChatAbso | `chatabso` | `langchain-abso` |
+| 14 | ChatDiffbot | `chatdiffbot` | `langchain-diffbot` |
+| 15 | ChatAppleFoundationModels | `chatapplefoundationmodels` | `langchain-apple-foundation-models` |
+| 16 | SpendGuardChatModel | `spendguardchatmodel` | `spendguard-sdk[langchain]` |
+| 17 | ChatSeekrFlow | `chatseekrflow` | `langchain-seekrflow` |
+| 18 | ChatKalibr | `chatkalibr` | `langchain-kalibr` |
 
 表中包名用于定位实现依赖，不是“将全部包装进 CoreService”的安装建议。部分 SDK 依赖旧版 LangChain，部分需要专用云身份、项目/区域/部署参数、本地推理服务或特定操作系统；例如 Azure AI 专用客户端、AWS/Google/OCI 身份、macOS 的 Apple Foundation Models，不能只填写一个通用 API key 就假定可用。完整构造证据见[前 33 项](provider-native-evidence.md)及[后 50 项](provider-community-evidence.md)，准确 `import_path` 以目录 API 为准。
 
@@ -471,8 +471,8 @@ DigitalOcean Gradient 已接通原生 SDK，原生 pydo 与 Azure Core 受控传
 
 ### 5.3 已有的 SDK 按需安装能力
 
-- 已有 **51 个原生 SDK 接入**：DeepSeek、Groq、OpenRouter、Qwen、QwQ、Moonshot、Gemini Developer API、Ollama、Fireworks、Together、xAI、Perplexity、Cerebras、Nebius、SambaNova、Upstage、MistralAI、Baseten、ClovaX、NVIDIA、AIMLAPI、Crusoe、Featherless AI、Doubleword、Hubris、OpenZoo、Brainiall、Duel、NetMind、Neuralwatt、Thalam、GreenNode、EmpirioLabs、Telnyx、Apertis、Amazon Nova、Sarvam、ModelScope、Interfaze、Writer、Yutori、Hugging Face、LiteLLM、Cohere、AI21、Pipeshift、Cloudflare Workers AI、DigitalOcean Gradient、AlephantAI、KServe、Parallel。`provider-runtime validate/install <integration_id>` 校验/安装所选完整哈希锁，安装阶段下载依赖。
-- 51 份 Windows x64 / Python 3.12 锁随包提供；核心和 SDK 环境独立，成功后原子发布并可复用。Gemini/云 SDK 凭据留在核心，Ollama 需要已有服务和模型；安装器不下载模型权重。
+- 已有 **52 个原生 SDK 接入**：DeepSeek、Groq、OpenRouter、Qwen、QwQ、Moonshot、Gemini Developer API、Ollama、Fireworks、Together、xAI、Perplexity、Cerebras、Nebius、SambaNova、Upstage、MistralAI、Baseten、ClovaX、NVIDIA、AIMLAPI、Crusoe、Featherless AI、Doubleword、Hubris、OpenZoo、Brainiall、Duel、NetMind、Neuralwatt、Thalam、GreenNode、EmpirioLabs、Telnyx、Apertis、Amazon Nova、Sarvam、ModelScope、Interfaze、Writer、Yutori、Hugging Face、LiteLLM、Cohere、AI21、Pipeshift、Cloudflare Workers AI、DigitalOcean Gradient、AlephantAI、KServe、Parallel、PredictionGuard。`provider-runtime validate/install <integration_id>` 校验/安装所选完整哈希锁，安装阶段下载依赖。
+- 52 份 Windows x64 / Python 3.12 锁随包提供；核心和 SDK 环境独立，成功后原子发布并可复用。Gemini/云 SDK 凭据留在核心，Ollama 需要已有服务和模型；安装器不下载模型权重。
 - 同步 SDK 的线程到事件循环传输底座已接通，默认关闭，仅供逐项审核的接入使用；保留流、关闭和核心授权边界，见[同步传输](synchronous-sdk.md)。
 - 已验证原生 SDK 进程的文本、图片、思考参数、工具循环、结构化输出、取消、HTTP 错误分类和禁用隐式重试；Groq 的 Schema 输出使用原生非流式调用，完成后作为一个输出块转发。
 - Gemini/Ollama/Writer/Cohere 模型发现使用原生 SDK，只读列表请求复用核心授权；模型能力缺失继续保持未知。Gemini 本阶段支持 Developer API v1beta，不扩张为 Vertex AI、文件上传或远端缓存管理。
@@ -826,7 +826,7 @@ SDK 依赖支持在实际目标机器显式解析：`provider-runtime resolve` �
 
 | 项目 | 当前事实 | 追踪 |
 |---|---|---|
-| 全目录原生 Provider | 83 项目录完整，但 19 项原生执行尚未接通；专用参数、云认证、旧 SDK 依赖及平台组合需继续实现 | I07m2b–I07m4 |
+| 全目录原生 Provider | 83 项目录完整，但 18 项原生执行尚未接通；专用参数、云认证、旧 SDK 依赖及平台组合需继续实现 | I07m2b–I07m4 |
 | SDK 分发完整性 | 四十八个已接通 SDK 的 Windows 锁已验证，目标机器解析已实现；其他平台实机及完整目录联合验收未完成 | I07m3b |
 | 整体联合验收 | I26g4 的配置/权限/恢复本机组合已完成；其余 SDK 接入后的全服务回归及完整需求终验仍须完成 | I25/I26、I07m4 |
 | 外部账号验收 | Provider、搜索、GitHub/Gist、MCP/OAuth 等真实服务需逐项记录；模拟或本机协议服务不替代真实账号验证 | I26/I27 |
@@ -843,7 +843,7 @@ SDK 依赖支持在实际目标机器显式解析：`provider-runtime resolve` �
 - 未交付：音视频与通用文件格式解析、常驻本地大模型/权重管理、完整跨平台独立可执行安装包。
 - 服务范围外：UI 会话布局、图形编辑器、状态/上下文依赖图的视觉呈现、IDE 面板。CoreService 提供相关数据和操作接口。
 
-本阶段后完整发布剩余暂估 **11%–20%、6–11 开发人日**（环境齐备，不含等待账号/平台）。I26g4 已完成，但仍有 19 项特殊 SDK、最终联合验收及外部服务/跨平台终验；该估算不是目录或接口完成率。
+本阶段后完整发布剩余暂估 **11%–20%、6–11 开发人日**（环境齐备，不含等待账号/平台）。I26g4 已完成，但仍有 18 项特殊 SDK、最终联合验收及外部服务/跨平台终验；该估算不是目录或接口完成率。
 
 ## 9. 盘点依据与后续维护
 
@@ -1131,3 +1131,12 @@ SDK 依赖支持在实际目标机器显式解析：`provider-runtime resolve` �
 复用固定原生请求构造与受控 OpenAI SSE 解析，完整保留图片、工具、公开 reasoning、原始用量和 Parallel 来源信息。KServe 固定 openai_chat 并使用根下 /v1，不自动探测或回落张量协议；Parallel 端点可能忽略参数，不承诺服务端硬上限。
 
 能力正文同步，详见[接入说明](kserve-parallel-sdk.md)。真实账号和其他平台仍按[用户验收](user-acceptance.md)执行。
+
+
+### 2026-09-15：PredictionGuard 原生参数与完整流式接入
+
+2026-09-15 I07m3w：PredictionGuard 原生参数与完整流式接入。32 项原生/HTTP/参数/用量/版本场景和 24 项目录与共享适配回归通过。 目录 65 available / 18 pending、52 SDK、68 条目/协议组合；API rc.56、151 操作/113 路径/305 Schema 不变。
+
+保留 ChatPredictionGuard 原生模型类与参数构造，复用受控 OpenAI 兼容传输补齐上游图片、工具和用量缺口。输出上限映射 max_completion_tokens，禁止构造时探测和 SDK 图片下载，官方 /models 可读；未新增 API 字段。
+
+能力正文同步，详见[接入说明](predictionguard-sdk.md)。真实账号和其他平台仍按[用户验收](user-acceptance.md)执行。

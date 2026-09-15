@@ -69,6 +69,27 @@ async def chat_builder_model(
                     params = self._build_create_kwargs(
                         messages.convert_to_openai_messages(values), stop, stream=True, extra=extra
                     )
+                elif integration_id == "chatpredictionguard":
+                    params = {
+                        key: value
+                        for key, value in self._get_parameters(**extra).items()
+                        if value is not None
+                    }
+                    params.update(
+                        model=self.model,
+                        messages=messages.convert_to_openai_messages(values),
+                        stream=True,
+                    )
+                    params["max_completion_tokens"] = params.pop("max_tokens")
+                    custom = {
+                        key: params.pop(key)
+                        for key in ("top_k", "input", "output")
+                        if key in params
+                    }
+                    if custom:
+                        params["extra_body"] = custom
+                    if stop is not None:
+                        params["stop"] = stop
                 else:
                     native = importlib.import_module("langchain_kserve._openai_compat")
                     params = native.build_chat_request(
@@ -93,11 +114,14 @@ async def chat_builder_model(
                             yield item
                 yield state.finish()
 
-        yield OwnedChat(
-            **parameters,
-            **common,
-            api_key="zeek-managed-credential",
-            base_url=endpoint,
-            timeout=ceil(timeout_seconds),
-            max_retries=0,
+        constructor = (
+            {"predictionguard_api_key": "zeek-managed-credential"}
+            if integration_id == "chatpredictionguard"
+            else {
+                "api_key": "zeek-managed-credential",
+                "base_url": endpoint,
+                "timeout": ceil(timeout_seconds),
+                "max_retries": 0,
+            }
         )
+        yield OwnedChat(**parameters, **common, **constructor)

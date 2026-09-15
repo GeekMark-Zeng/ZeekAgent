@@ -54,6 +54,7 @@ PUBLIC_REASONING_SDKS = {
     "chatalephantai",
     "chatparallel",
     "chatkserve",
+    "chatpredictionguard",
 }
 
 
@@ -197,6 +198,7 @@ async def test_new_native_protocol_runs_and_discovers_through_http_jobs(
         ("chatalephantai", "openai_chat"),
         ("chatparallel", "openai_chat"),
         ("chatkserve", "openai_chat"),
+        ("chatpredictionguard", "openai_chat"),
         *((identifier, "openai_chat") for identifier in EXPANDED_SDKS + CLIENT_SDKS),
     ],
     indirect=["common_sdk"],

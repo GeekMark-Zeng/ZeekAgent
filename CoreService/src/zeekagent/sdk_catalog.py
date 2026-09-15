@@ -140,6 +140,11 @@ SDK_ADAPTERS = MappingProxyType(
         "chatcohere": ("langchain-cohere", "langchain_cohere.ChatCohere", "cohere_chat"),
         "chatparallel": ("langchain-parallel", "langchain_parallel.ChatParallel", "openai_chat"),
         "chatkserve": ("langchain-kserve", "langchain_kserve.ChatKServe", "openai_chat"),
+        "chatpredictionguard": (
+            "langchain-predictionguard",
+            "langchain_predictionguard.ChatPredictionGuard",
+            "openai_chat",
+        ),
     }
 )
 
@@ -160,6 +165,7 @@ SDK_PINNED_VERSIONS = MappingProxyType(
         "chatpipeshift": "0.1.1",
         "chatparallel": "0.5.0",
         "chatkserve": "0.2.3",
+        "chatpredictionguard": "0.3.0",
     }
 )
 SDK_PINNED_DEPENDENCIES = MappingProxyType(
@@ -181,5 +187,8 @@ SDK_PINNED_DEPENDENCIES = MappingProxyType(
         "chatcohere": MappingProxyType({"cohere": "5.21.1"}),
         "chatparallel": MappingProxyType({"langchain-openai": "1.0.0", "openai": "1.109.1"}),
         "chatkserve": MappingProxyType({"langchain-openai": "1.6.2"}),
+        "chatpredictionguard": MappingProxyType(
+            {"predictionguard": "2.11.2", "langchain-openai": "0.2.14", "openai": "1.109.1"}
+        ),
     }
 )
