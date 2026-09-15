@@ -3,6 +3,7 @@
 import importlib
 from contextlib import asynccontextmanager
 from math import ceil
+from types import SimpleNamespace
 from typing import Any
 
 clients = importlib.import_module(
@@ -69,6 +70,17 @@ async def chat_builder_model(
                     params = self._build_create_kwargs(
                         messages.convert_to_openai_messages(values), stop, stream=True, extra=extra
                     )
+                elif integration_id == "chatdiffbot":
+                    native = importlib.import_module("diffbot.ask")
+                    _, params = native._build_payload(
+                        SimpleNamespace(token="zeek-managed-credential"),
+                        messages.convert_to_openai_messages(values),
+                    )
+                    params.update(
+                        model=parameters["model"], max_tokens=parameters["max_tokens"], **extra
+                    )
+                    if stop is not None:
+                        params["stop"] = stop
                 elif integration_id == "chatpredictionguard":
                     params = {
                         key: value

@@ -270,3 +270,10 @@ I07m3t 同时修复原生流错误的可观察行为：AI21、Cloudflare、Gradi
 使用固定 xinference-client 原生 Chat handle 与 SSE 解码，明确 model UID、服务根和受控 HTTP，不构造集群发现客户端。49 包锁只安装客户端，不安装服务器/权重。复现并修复未读错误响应覆盖 HTTP 分类，7 项错误边界单独复验通过。
 
 新增可用目录条目，未新增 API 字段、路径、默认权限或数据迁移，API 保持 rc.56。
+
+
+## 2026-09-16：Diffbot RAG Chat 原生接入（兼容新增）
+
+保留 ChatDiffbot 与固定原生 RAG payload 构造，受控兼容客户端补齐模型选择、结构化消息和完整流投影。默认根来自已安装 diffbot-python 常量，不开启知识图谱/抓取管理 API。实际模型能力与端点支持仍须在线核实。
+
+新增可用目录条目，未新增 API 字段、路径、默认权限或数据迁移，API 保持 rc.56。

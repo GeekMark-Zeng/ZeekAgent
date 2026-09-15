@@ -1691,3 +1691,12 @@
 使用固定 xinference-client 原生 Chat handle 与 SSE 解码，明确 model UID、服务根和受控 HTTP，不构造集群发现客户端。49 包锁只安装客户端，不安装服务器/权重。复现并修复未读错误响应覆盖 HTTP 分类，7 项错误边界单独复验通过。
 
 本批仅运行受影响测试；继续执行 RLS01–RLS04，尚有 17 项接入及完整发布验证未完成，不能将人工验收文档当作剩余代码已完成。见[Xinference 远端原生客户端接入](xinference-sdk.md)。
+
+
+## 2026-09-16：Diffbot RAG Chat 原生接入
+
+2026-09-16 I07m3y：Diffbot RAG Chat 原生接入。31 项原生/HTTP/参数/用量/版本场景和 22 项目录契约回归通过。 目录 67 available / 16 pending、54 SDK、70 条目/协议组合；API rc.56、151 操作/113 路径/305 Schema 不变。
+
+保留 ChatDiffbot 与固定原生 RAG payload 构造，受控兼容客户端补齐模型选择、结构化消息和完整流投影。默认根来自已安装 diffbot-python 常量，不开启知识图谱/抓取管理 API。实际模型能力与端点支持仍须在线核实。
+
+本批仅运行受影响测试；继续执行 RLS01–RLS04，尚有 16 项接入及完整发布验证未完成，不能将人工验收文档当作剩余代码已完成。见[Diffbot RAG Chat 原生接入](diffbot-sdk.md)。

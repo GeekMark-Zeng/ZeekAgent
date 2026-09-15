@@ -116,7 +116,12 @@ async def native_model(
                 ) as model:
                     yield model
                 return
-            if integration_id in {"chatparallel", "chatkserve", "chatpredictionguard"}:
+            if integration_id in {
+                "chatparallel",
+                "chatkserve",
+                "chatpredictionguard",
+                "chatdiffbot",
+            }:
                 adapter = importlib.import_module(
                     "zeekagent.integrations.sdk_worker_chat_builders"
                     if __package__

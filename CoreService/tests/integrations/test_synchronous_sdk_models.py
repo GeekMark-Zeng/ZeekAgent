@@ -26,6 +26,7 @@ pytestmark = pytest.mark.parametrize(
         "chatkserve",
         "chatpredictionguard",
         "chatxinference",
+        "chatdiffbot",
     ],
     indirect=True,
 )
