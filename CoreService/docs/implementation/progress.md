@@ -1700,3 +1700,12 @@
 保留 ChatDiffbot 与固定原生 RAG payload 构造，受控兼容客户端补齐模型选择、结构化消息和完整流投影。默认根来自已安装 diffbot-python 常量，不开启知识图谱/抓取管理 API。实际模型能力与端点支持仍须在线核实。
 
 本批仅运行受影响测试；继续执行 RLS01–RLS04，尚有 16 项接入及完整发布验证未完成，不能将人工验收文档当作剩余代码已完成。见[Diffbot RAG Chat 原生接入](diffbot-sdk.md)。
+
+
+## 2026-09-16：SeekrFlow 原生请求与模型列表
+
+2026-09-16 I07m3z：SeekrFlow 原生请求与模型列表。31 项原生/HTTP/参数/版本、5 项专用列表和 33 项模型发现/目录契约回归通过。 目录 68 available / 15 pending、55 SDK、71 条目/协议组合；API rc.56、151 操作/113 路径/305 Schema 不变。
+
+使用固定 seekrai 的请求构造和 SSE 行解析，修正旧 LangChain 输入与工具/图片丢失路径。核心按原生契约发送原始 Authorization key；聊天 /inference/chat/completions，列表 /flow/pt-models，禁止管理写入。61 包锁已安装，实际账号能力仍需验收。
+
+本批仅运行受影响测试；继续执行 RLS01–RLS04，尚有 15 项接入及完整发布验证未完成，不能将人工验收文档当作剩余代码已完成。见[SeekrFlow 原生请求与模型列表](seekrflow-sdk.md)。

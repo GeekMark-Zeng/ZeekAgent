@@ -295,7 +295,9 @@ async def test_native_worker_sends_images_effort_limits_and_owner_credentials(
         assert "authorization" not in sent[0].headers
         assert body["reasoning_effort"] == "high"
     else:
-        assert sent[0].headers["authorization"] == "Bearer scoped-test-key"
+        assert sent[0].headers["authorization"] == (
+            "scoped-test-key" if identifier == "chatseekrflow" else "Bearer scoped-test-key"
+        )
         if identifier == "chatollama":
             assert sent[0].url.path == "/api/chat"
             assert body["think"] == "high"
@@ -599,6 +601,7 @@ async def test_native_rate_limit_is_retryable_without_hidden_worker_retries(
         "chatpredictionguard",
         "chatxinference",
         "chatdiffbot",
+        "chatseekrflow",
     ],
     indirect=True,
 )

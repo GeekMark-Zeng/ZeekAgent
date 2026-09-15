@@ -57,6 +57,7 @@ PUBLIC_REASONING_SDKS = {
     "chatpredictionguard",
     "chatxinference",
     "chatdiffbot",
+    "chatseekrflow",
 }
 
 
@@ -203,6 +204,7 @@ async def test_new_native_protocol_runs_and_discovers_through_http_jobs(
         ("chatpredictionguard", "openai_chat"),
         ("chatxinference", "openai_chat"),
         ("chatdiffbot", "openai_chat"),
+        ("chatseekrflow", "openai_chat"),
         *((identifier, "openai_chat") for identifier in EXPANDED_SDKS + CLIENT_SDKS),
     ],
     indirect=["common_sdk"],
@@ -235,7 +237,9 @@ async def test_partner_sdk_completes_http_run_and_captures_native_context(
                     200, json={"models": [{"id": "discovered", "name": "Discovered model"}]}
                 )
             assert request.url.path == (
-                "/v1/solar/models"
+                "/v1/flow/pt-models"
+                if identifier == "chatseekrflow"
+                else "/v1/solar/models"
                 if identifier == "chatupstage"
                 else "/v1/openai/models"
                 if identifier == "chatclovax"
@@ -354,7 +358,9 @@ async def test_partner_sdk_completes_http_run_and_captures_native_context(
                 "/v1/responses"
                 if protocol == "openai_responses"
                 else (
-                    "/inference/v1/chat/completions"
+                    "/v1/inference/chat/completions"
+                    if identifier == "chatseekrflow"
+                    else "/inference/v1/chat/completions"
                     if identifier == "chatfireworks"
                     else "/chat/completions"
                     if identifier == "chatperplexity"

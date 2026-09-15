@@ -76,6 +76,8 @@ async def test_sarvam_credentials_rotate_without_bearer_or_sdk_header_fallback(
         ("chatxinference", "langchain-openai"),
         ("chatdiffbot", "diffbot-python"),
         ("chatdiffbot", "langchain-openai"),
+        ("chatseekrflow", "seekrai"),
+        ("chatseekrflow", "langchain-openai"),
         ("chatgradient", "pydo"),
         ("chatgradient", "azure-core"),
         ("chatgradient", "langchain-openai"),

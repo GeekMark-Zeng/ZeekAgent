@@ -128,7 +128,7 @@ class ModelDiscovery:
                 page = None
             elif (
                 provider.definition.protocol in {"google_genai", "ollama_chat", "cohere_chat"}
-                or provider.definition.integration_id == "chatwriter"
+                or provider.definition.integration_id in {"chatwriter", "chatseekrflow"}
             ):
                 assert clients.http is not None
                 models = await discover_sdk_models(

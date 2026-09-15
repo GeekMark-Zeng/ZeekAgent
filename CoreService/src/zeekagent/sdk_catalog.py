@@ -146,6 +146,11 @@ SDK_ADAPTERS = MappingProxyType(
         ),
         "chatkserve": ("langchain-kserve", "langchain_kserve.ChatKServe", "openai_chat"),
         "chatdiffbot": ("langchain-diffbot", "langchain_diffbot.ChatDiffbot", "openai_chat"),
+        "chatseekrflow": (
+            "langchain-seekrflow",
+            "langchain_seekrflow.ChatSeekrFlow",
+            "openai_chat",
+        ),
         "chatpredictionguard": (
             "langchain-predictionguard",
             "langchain_predictionguard.ChatPredictionGuard",
@@ -174,6 +179,7 @@ SDK_PINNED_VERSIONS = MappingProxyType(
         "chatpredictionguard": "0.3.0",
         "chatxinference": "0.1.2",
         "chatdiffbot": "0.1.1",
+        "chatseekrflow": "0.1.0",
     }
 )
 SDK_PINNED_DEPENDENCIES = MappingProxyType(
@@ -202,5 +208,6 @@ SDK_PINNED_DEPENDENCIES = MappingProxyType(
             {"xinference-client": "1.16.0", "langchain-openai": "0.2.14"}
         ),
         "chatdiffbot": MappingProxyType({"diffbot-python": "0.2.3", "langchain-openai": "1.6.2"}),
+        "chatseekrflow": MappingProxyType({"seekrai": "0.4.4", "langchain-openai": "0.2.14"}),
     }
 )

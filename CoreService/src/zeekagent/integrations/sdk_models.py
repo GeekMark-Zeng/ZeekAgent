@@ -267,6 +267,8 @@ class SDKSession:
                 suffix = "/v1/chat/completions"
             elif self.provider.integration_id == "chatwriter":
                 suffix = "/v1/chat"
+            elif self.provider.integration_id == "chatseekrflow":
+                suffix = "/inference/chat/completions"
             elif (
                 self.provider.integration_id == "chatperplexity"
                 and self.provider.protocol == "openai_responses"
@@ -283,7 +285,9 @@ class SDKSession:
             if self.model_name is None:
                 method = "GET"
                 suffix = (
-                    "/v1/models"
+                    "/flow/pt-models"
+                    if self.provider.integration_id == "chatseekrflow"
+                    else "/v1/models"
                     if self.provider.integration_id == "chatwriter"
                     or self.provider.protocol == "cohere_chat"
                     else "/api/tags"

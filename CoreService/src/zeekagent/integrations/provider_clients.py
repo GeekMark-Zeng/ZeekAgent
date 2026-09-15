@@ -165,6 +165,8 @@ async def provider_clients(
                 raise ServiceError(
                     ErrorCode.PERMISSION_DENIED, "Cloudflare discovery parameters changed.", 403
                 )
+        if definition.integration_id == "chatseekrflow":
+            listing = "/flow/pt-models"
         if discovery and (request.method != "GET" or request.url.path != path_prefix + listing):
             raise ServiceError(
                 ErrorCode.PERMISSION_DENIED,
@@ -248,7 +250,11 @@ async def provider_clients(
             elif shroud is not None:
                 header = "X-Shroud-Agent-Key"
                 value = shroud.agent_id + ":" + value
-            request.headers[header] = "Bearer " + value if header == "Authorization" else value
+            request.headers[header] = (
+                "Bearer " + value
+                if header == "Authorization" and definition.integration_id != "chatseekrflow"
+                else value
+            )
 
     if max_response_bytes is not None:
         transport = BoundedTransport(
