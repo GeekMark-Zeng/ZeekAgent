@@ -29,6 +29,7 @@ from pydantic import Field
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.providers import ModelBinding, ProviderDefinition
 from zeekagent.integrations.native_process import NativeExecutor, StreamName
+from zeekagent.integrations.runpod_jobs import RunPodAttempt
 from zeekagent.integrations.sdk_environments import SDKEnvironments, worker_environment
 from zeekagent.integrations.sdk_wire import Channel
 
@@ -112,6 +113,11 @@ class SDKSession:
         stop = asyncio.Event()
         process: asyncio.Task[Any] | None = None
         relay: asyncio.Task[None] | None = None
+        runpod = (
+            RunPodAttempt(self.http, definition.base_url, self.model_name or "")
+            if definition.integration_id == "chatrunpod"
+            else None
+        )
         server = await asyncio.start_server(accept, "127.0.0.1", 0)
         self.servers.add(server)
         with tempfile.TemporaryDirectory(prefix="zeek-sdk-") as directory:
@@ -157,7 +163,7 @@ class SDKSession:
                         if frame.get("kind") == "http_request":
                             if relay is not None:
                                 await relay
-                            relay = asyncio.create_task(self._relay(channel, frame))
+                            relay = asyncio.create_task(self._relay(channel, frame, runpod))
                             self.tasks.add(relay)
                             relay.add_done_callback(self.tasks.discard)
                         elif frame.get("kind") == "chunk":
@@ -246,9 +252,16 @@ class SDKSession:
                         self.tasks.discard(process)
                     self.writers.difference_update(sockets)
                     self.servers.discard(server)
+                    if runpod is not None:
+                        await runpod.close()
 
-    async def _relay(self, channel: Channel, frame: dict[str, Any]) -> None:
+    async def _relay(
+        self, channel: Channel, frame: dict[str, Any], runpod: RunPodAttempt | None = None
+    ) -> None:
         try:
+            if runpod is not None:
+                await runpod.relay(channel, frame)
+                return
             url = httpx2.URL(frame["url"])
             endpoint = httpx2.URL(self.provider.base_url)
             suffix = "/chat/completions"

@@ -4444,3 +4444,8 @@ ProviderDefinition 新增可选 abso，仅 integration_id=chatabso 时必填。A
 ## rc.58：Contextual 专用协议
 
 ProviderProtocol 增加 contextual_generate，须搭配 integration_id=chatcontextual 和已安装 sdk_runtime_ref。base_url 是 Generate API 根，Profile.name 为用户配置的实际模型名称。内置目录的协议数组及默认端点映射增加此枚举，严格客户端应更新类型。
+
+
+## rc.59：RunPod 队列协议
+
+ProviderProtocol 增加 runpod_jobs，搭配 integration_id=chatrunpod 和已安装 sdk_runtime_ref。base_url 为队列 API 根，Profile.name 是部署 endpoint ID，须匹配 ^[A-Za-z0-9_-]{1,200}$。目录协议数组与默认端点映射也包含该枚举，严格客户端须同步更新。

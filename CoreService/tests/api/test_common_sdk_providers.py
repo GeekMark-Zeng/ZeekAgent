@@ -85,7 +85,9 @@ async def test_common_configuration_roundtrips_and_rejects_protocol_substitution
     assert (await client.get(created.headers["Location"])).json()["definition"] == value
 
 
-@pytest.mark.parametrize("protocol", ["google_genai", "ollama_chat", "cohere_chat"])
+@pytest.mark.parametrize(
+    "protocol", ["google_genai", "ollama_chat", "cohere_chat", "contextual_generate", "runpod_jobs"]
+)
 async def test_native_protocol_cannot_use_an_unregistered_custom_sdk(provider_service, protocol):
     app, client = provider_service
     value = selected_sdk("chatgroq", "sdk_" + "a" * 64).provider.model_dump(mode="json")

@@ -48,7 +48,9 @@ EXPANDED_SDKS = [
 CLIENT_SDKS = ["apertis", "chatamazonnova", "chatsarvam"]
 
 COMMON = tuple(
-    identifier for identifier in SDK_ADAPTERS if identifier not in {"chatdeepseek", "chatcontextual"}
+    identifier
+    for identifier in SDK_ADAPTERS
+    if identifier not in {"chatdeepseek", "chatcontextual", "chatrunpod"}
 )
 
 

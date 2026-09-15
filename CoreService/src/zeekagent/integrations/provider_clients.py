@@ -309,6 +309,7 @@ async def provider_clients(
             "ollama_chat",
             "cohere_chat",
             "contextual_generate",
+            "runpod_jobs",
         }:
             yield SDKClients(None, None, async_http)
         elif definition.protocol == "anthropic_messages":

@@ -183,6 +183,23 @@ class ProviderDefinition(StrictModel):
                 {
                     "if": {
                         "required": ["integration_id"],
+                        "properties": {"integration_id": {"const": "chatrunpod"}},
+                    },
+                    "then": {
+                        "properties": {
+                            "model_profiles": {
+                                "items": {
+                                    "properties": {
+                                        "name": {"pattern": r"^[A-Za-z0-9_-]{1,200}$"}
+                                    }
+                                }
+                            }
+                        }
+                    },
+                },
+                {
+                    "if": {
+                        "required": ["integration_id"],
                         "properties": {"integration_id": {"const": "chatabso"}},
                     },
                     "then": {
@@ -295,6 +312,10 @@ class ProviderDefinition(StrictModel):
         if (self.integration_id == "chatcloudflareworkersai") != (self.cloudflare is not None):
             raise ValueError("Cloudflare account options are required only for Workers AI.")
         names = [profile.name for profile in self.model_profiles]
+        if self.integration_id == "chatrunpod" and any(
+            not re.fullmatch(r"[A-Za-z0-9_-]{1,200}", name) for name in names
+        ):
+            raise ValueError("RunPod model names must identify literal endpoint IDs.")
         if self.azure_openai is not None and any(
             name in {".", ".."} or re.search(r"[\s/\\?#%\x00-\x1f]", name) for name in names
         ):

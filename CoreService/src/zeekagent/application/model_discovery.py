@@ -100,6 +100,12 @@ class ModelDiscovery:
                 "configure model names explicitly.",
                 422,
             )
+        if provider.definition.protocol == "runpod_jobs":
+            raise ServiceError(
+                ErrorCode.MODEL_CAPABILITY_UNSUPPORTED,
+                "RunPod job endpoints do not list models; configure endpoint IDs explicitly.",
+                422,
+            )
         payload = DiscoveryPayload(provider_id=provider_id, provider=provider)
         return await self.jobs.enqueue(
             "model_discovery",

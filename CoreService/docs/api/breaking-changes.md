@@ -319,3 +319,10 @@ API rc.57 新增 AbsoOptions 与可选 ProviderDefinition.abso，Schema 305 → 
 接通原生异步 Generate、系统指令/完整历史、完整响应及未知用量；41 包完整锁已安装。官方接口与用户声明的扩展能力分开说明，模型发现明确返回不支持。
 
 API rc.58 的 ProviderProtocol 新增 contextual_generate，包括 ProviderDefinition、内置目录 supported_protocols/default_base_urls。151 操作/113 路径/306 Schema 不变。严格枚举客户端必须更新协议类型后再读取新目录或创建该 Provider；旧请求与序列化不变，无数据库迁移。Contextual 的模型发现请求返回 422 model_capability_unsupported，应显式配置模型 Profile，不能重试期待一个空成功列表。
+
+
+## 2026-09-16：RunPod 原生队列端点接入（兼容新增）
+
+接通原生输入构造、一次提交/同任务轮询、完整结果投影与核心取消；41 包完整锁已安装。未知用量不按字符估算，未确认远端取消记录诊断；真实 Worker 能力由用户配置。
+
+API rc.59 的 ProviderProtocol 新增 runpod_jobs，包括配置、目录协议数组与默认端点映射。严格枚举客户端必须升级生成代码；旧请求/序列化不变，151 操作/113 路径/306 Schema 不变，无数据库迁移。RunPod Profile.name 是部署 endpoint ID，允许 1–200 个字母、数字、下划线和连字符；客户端使用新类型时按此校验，不把任意模型名当作端点 ID。模型发现返回 422 model_capability_unsupported，改用显式 Profile 配置。

@@ -1,4 +1,4 @@
-"""Contextual Generate runs through public HTTP without fabricated model discovery."""
+"""Complete-response native protocols run without fabricated model discovery."""
 
 import httpx
 import httpx2
@@ -13,10 +13,10 @@ from tests.integrations.test_sdk_models import isolate_sdk_storage
 from zeekagent.api.app import create_app
 from zeekagent.config import AppSettings
 
-pytestmark = pytest.mark.parametrize("common_sdk", ["chatcontextual"], indirect=True)
+pytestmark = pytest.mark.parametrize("common_sdk", ["chatcontextual", "chatrunpod"], indirect=True)
 
 
-async def test_contextual_http_run_context_and_unsupported_discovery(
+async def test_complete_response_provider_run_context_and_unsupported_discovery(
     common_sdk, tmp_path, monkeypatch
 ):
     root, identifier, runtime = common_sdk
@@ -24,6 +24,15 @@ async def test_contextual_http_run_context_and_unsupported_discovery(
 
     def respond(request):
         sent.append(request)
+        if identifier == "chatrunpod":
+            return httpx2.Response(
+                200,
+                json={
+                    "id": "runpod-http-job",
+                    "status": "COMPLETED",
+                    "output": "Grounded response",
+                },
+            )
         return httpx2.Response(200, json={"response": "Grounded response"})
 
     isolate_sdk_storage(monkeypatch, root)
@@ -62,7 +71,10 @@ async def test_contextual_http_run_context_and_unsupported_discovery(
                 timeout_seconds=30,
             )
             assert run["status"] == "succeeded", run
-            assert len(sent) == 1 and sent[0].url.path == "/v1/generate"
+            assert len(sent) == 1
+            assert sent[0].url.path == (
+                "/v1/test-model/run" if identifier == "chatrunpod" else "/v1/generate"
+            )
             context = (await client.get(f"/api/v1/sessions/{session['id']}/context")).json()
             assert_design_schema("Context", context)
             assert context["model_ref"] == session["model_ref"]
