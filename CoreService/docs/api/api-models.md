@@ -4439,3 +4439,8 @@ MemoryExtractionJobResult 新增 usage 与 diagnostics；重启前未确认的�
 ## rc.57：Abso 路由配置
 
 ProviderDefinition 新增可选 abso，仅 integration_id=chatabso 时必填。AbsoOptions 包含 fast_model、slow_model 两个非空字符串，表示路由的两个上游候选。Profile.name 是路由名称，不替代候选配置。两个候选都参与激活摘要和运行冻结；旧 Provider 不序列化这个未设置字段。
+
+
+## rc.58：Contextual 专用协议
+
+ProviderProtocol 增加 contextual_generate，须搭配 integration_id=chatcontextual 和已安装 sdk_runtime_ref。base_url 是 Generate API 根，Profile.name 为用户配置的实际模型名称。内置目录的协议数组及默认端点映射增加此枚举，严格客户端应更新类型。

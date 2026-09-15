@@ -308,6 +308,7 @@ async def provider_clients(
             "google_genai",
             "ollama_chat",
             "cohere_chat",
+            "contextual_generate",
         }:
             yield SDKClients(None, None, async_http)
         elif definition.protocol == "anthropic_messages":

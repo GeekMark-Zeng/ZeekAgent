@@ -278,6 +278,8 @@ class SDKSession:
                 suffix = "/api/chat"
             elif self.provider.protocol == "cohere_chat":
                 suffix = "/v2/chat"
+            elif self.provider.protocol == "contextual_generate":
+                suffix = "/generate"
             elif self.provider.protocol == "google_genai":
                 model = (self.model_name or "").removeprefix("models/")
                 suffix = f"/v1beta/models/{model}:streamGenerateContent"

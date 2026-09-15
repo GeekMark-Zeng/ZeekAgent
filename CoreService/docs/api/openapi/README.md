@@ -2,7 +2,9 @@
 
 [返回文档总索引](../../README.md)
 
-规范版本：OpenAPI 3.1.0；API 版本：1.0.0-rc.57。当前为完整的 V1 设计规范，尚不是从运行中的 FastAPI 服务导出的结果。
+规范版本：OpenAPI 3.1.0；API 版本：1.0.0-rc.58。当前为完整的 V1 设计规范，尚不是从运行中的 FastAPI 服务导出的结果。
+
+rc.58 新增 contextual_generate 协议，接通 Contextual Generate；151 操作/113 路径/306 Schema 不变。严格枚举客户端应更新类型，模型发现返回明确不支持，参见[兼容性记录](../breaking-changes.md)。
 
 rc.57 新增 AbsoOptions 与 ProviderDefinition.abso，要求明确双模型路由；151 操作/113 路径不变，306 Schema。旧配置可省略新字段，严格客户端使用新类型前更新生成代码，见[兼容性记录](../breaking-changes.md)。
 

@@ -312,3 +312,10 @@ I07m3t 同时修复原生流错误的可观察行为：AI21、Cloudflare、Gradi
 保留原生消息转换，接通明确 fast_model/slow_model、受控异步完整响应、图片/工具/思考/结构化输入和原始用量。40 包完整锁已安装；新增路由参与项目激活和运行冻结。
 
 API rc.57 新增 AbsoOptions 与可选 ProviderDefinition.abso，Schema 305 → 306；151 个操作、113 条路径及协议枚举不变。旧 Provider 省略新字段后的序列化和激活摘要保持不变。严格拒绝额外字段的客户端，在使用 ChatAbso 或读取其配置之前，必须重新生成/更新类型，接受 abso.fast_model 和 abso.slow_model。该配置只允许用于 ChatAbso，并要求两个非空名称。修改任一候选需重新激活项目 Provider；没有数据库迁移或默认权限变化。
+
+
+## 2026-09-16：Contextual 原生 Generate 接入（兼容新增）
+
+接通原生异步 Generate、系统指令/完整历史、完整响应及未知用量；41 包完整锁已安装。官方接口与用户声明的扩展能力分开说明，模型发现明确返回不支持。
+
+API rc.58 的 ProviderProtocol 新增 contextual_generate，包括 ProviderDefinition、内置目录 supported_protocols/default_base_urls。151 操作/113 路径/306 Schema 不变。严格枚举客户端必须更新协议类型后再读取新目录或创建该 Provider；旧请求与序列化不变，无数据库迁移。Contextual 的模型发现请求返回 422 model_capability_unsupported，应显式配置模型 Profile，不能重试期待一个空成功列表。

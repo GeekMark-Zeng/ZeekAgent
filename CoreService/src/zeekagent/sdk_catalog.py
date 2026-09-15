@@ -6,6 +6,11 @@ from types import MappingProxyType
 SDK_ADAPTERS = MappingProxyType(
     {
         "chatabso": ("langchain-abso", "langchain_abso.ChatAbso", "openai_chat"),
+        "chatcontextual": (
+            "langchain-contextual",
+            "langchain_contextual.ChatContextual",
+            "contextual_generate",
+        ),
         "chatdeepseek": ("langchain-deepseek", "langchain_deepseek.ChatDeepSeek", "openai_chat"),
         "chatgroq": ("langchain-groq", "langchain_groq.ChatGroq", "openai_chat"),
         "chatopenrouter": (
@@ -174,6 +179,7 @@ SDK_ADAPTERS = MappingProxyType(
 SDK_PINNED_VERSIONS = MappingProxyType(
     {
         "chatabso": "0.1.3",
+        "chatcontextual": "0.4.5",
         "chatnvidia": "1.4.3",
         "apertis": "0.2.0",
         "chatsarvam": "0.1.2",
@@ -199,6 +205,9 @@ SDK_PINNED_VERSIONS = MappingProxyType(
 SDK_PINNED_DEPENDENCIES = MappingProxyType(
     {
         "chatabso": MappingProxyType({"langchain-openai": "0.2.14"}),
+        "chatcontextual": MappingProxyType(
+            {"contextual-client": "0.4.0", "langchain-openai": "0.2.14"}
+        ),
         "chatdatabricks": MappingProxyType({"langchain-openai": "1.6.2", "openai": "3.14.0"}),
         "azureaichatcompletionsmodel": MappingProxyType(
             {"openai": "3.14.0", "azure-core": "1.41.0", "langchain-openai": "1.6.2"}

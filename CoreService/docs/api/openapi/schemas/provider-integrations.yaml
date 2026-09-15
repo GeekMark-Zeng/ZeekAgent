@@ -49,6 +49,7 @@ ProviderIntegration:
         - google_genai
         - ollama_chat
         - cohere_chat
+        - contextual_generate
         type: string
       title: Supported Protocols
       type: array
@@ -65,6 +66,7 @@ ProviderIntegration:
         - google_genai
         - ollama_chat
         - cohere_chat
+        - contextual_generate
       title: Default Base Urls
       type: object
       description: Suggested public roots, never automatically contacted or substituted for explicit configuration.
