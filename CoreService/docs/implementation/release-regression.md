@@ -2,6 +2,37 @@
 
 [返回索引](../README.md) · [任务清单](task-list.md) · [需求台账](acceptance-ledger.md) · [实施记录](progress.md)
 
+## 2026-09-16：当前发布候选结论
+
+2026-09-16 RLS02–RLS04 收尾：固定清单 3,442 项全部执行，合并结果 3,434 通过、8 项环境跳过；另新增 OpenAPI YAML/JSON 契约测试 1 项通过，共 3,435 个不同场景通过。无未执行项、无重复计数的基线场景、无未解决失败。组合执行的一项 5 秒等待超时已单独复核通过；首次失败和复核都保留，不写成一次零失败运行。
+
+原生 SDK 大组的 77,952 字符参数超出 Windows 启动限制，尚未执行测试就启动失败；该组按同一固定清单分为 7 个参数文件续跑。其余组没有重复，全量共使用 33 个 pytest 进程（不含定向复核和新增契约测试）。发布证据保留用例身份、初始状态、复核和跳过原因。
+
+复现时先运行 pytest --collect-only -q，只保留 tests/ 开头且含 :: 的用例 ID；将固定清单每约 100 项写入独立参数文件，再以 python -m pytest -q --tb=short -p no:cacheprovider --junitxml=result.xml @cases.args 分组执行。每行保持完整 ID（包括参数中的空格或 ::），不要展开成超长 Windows 命令行。设置 ZEEK_TEST_SDK_DATA 指向显式安装的 SDK 环境；比较所有结果 ID 与原清单后，只定向复核失败项。
+
+8 项跳过见下表，均属于用户已授权移交的实机条件；没有因缺少 SDK 安装而跳过内置接入。全部 69 个 Windows SDK 环境及核心基础/可选依赖检查通过。ruff 与 Windows/Linux/macOS 平台类型检查均通过（每种平台 534 个源码文件；类型检查不代表该 OS 实机运行）。
+
+| 跳过场景 | 原因 / 交接 |
+|---|---|
+| tests/integrations/test_container_external.py::test_real_container_duplex_stream_preserves_read_only_mount | 需要实际 Docker 引擎及不可变镜像；UA03 |
+| tests/integrations/test_container_external.py::test_real_container_has_only_copy_write_access_and_no_network | 需要实际 Docker 引擎及不可变镜像；UA03 |
+| tests/integrations/test_container_external.py::test_real_container_guard_ends_descendants_when_service_lease_expires | 需要实际 Docker 引擎及不可变镜像；UA03 |
+| tests/integrations/test_container_external.py::test_real_container_proxy_reaches_only_its_approved_host_target | 需要实际 Docker 引擎及不可变镜像；UA03 |
+| tests/integrations/test_file_reads.py::test_link_read_is_denied_and_search_never_traverses_it | 本机无创建符号链接权限；UA09 |
+| tests/persistence/test_workspace_capture.py::test_unexcluded_symlink_is_rejected | 本机无创建符号链接权限；UA09 |
+| tests/security/test_permissions.py::test_following_link_outside_workspace_differs_from_deleting_the_link | 本机无创建符号链接权限；UA09 |
+| tests/security/test_permissions.py::test_plan_directory_link_cannot_extend_the_plan_write_exception | 本机无创建符号链接权限；UA09 |
+
+API 为 rc.67：151 操作/113 路径/313 Schema；YAML/JSON 一致且有持续回归。122 个稳定需求 ID 顺序一致，77 个代表测试文件均纳入本次清单。83 项 Provider、70 个 SDK、18 种协议与文档对应，已有设计中的 V2/UI 范围没有改动。
+
+候选 wheel 8,530,769 字节，含 630 项源码/数据/原生资产及 70 份 SDK 锁。干净基础安装 123 包、sandbox extra 后 124 包的依赖检查通过；实际旧 wheel 升级、Store/会话保留、备份/恢复及安装后的原生 worker/ripgrep 已验证。sdist 可重新构建同内容 wheel；最终包与实际演练包仅 README 生成的 METADATA/RECORD 不同，全部运行代码/数据字节一致。
+
+本机可完成的开发与发布检查已收尾，没有已知未实现的 V1 代码任务。正式发布仍需[用户验收](user-acceptance.md)中适用的账号、设备、平台及许可确认；没有将这些项目标为通过，也未上传或发布到外部服务。材料与校验和见[候选版交付](../release/README.md)。
+
+## 历史记录
+
+以下内容按当时阶段保留；当前状态以上节为准，旧剩余百分比不再适用于当前交付。
+
 2026-09-14，I25i / I26g5。此页区分已获得的本地证据与仍需完成的发布工作，不改变 V1 范围。
 
 ## 本轮回归结果

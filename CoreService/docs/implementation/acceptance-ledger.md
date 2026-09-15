@@ -2,7 +2,9 @@
 
 [返回索引](../README.md) · [原始需求与决策](../requirements/requirements-coverage.md) · [任务清单](task-list.md) · [实施记录](progress.md)
 
-更新日期：2026-09-14。本表保留原清单全部 122 个稳定 ID，建立当前实现、既有测试入口和剩余证据之间的对应关系，不修改蓝图范围。
+更新日期：2026-09-16。本表保留原清单全部 122 个稳定 ID，建立当前实现、既有测试入口和剩余证据之间的对应关系，不修改蓝图范围。
+
+当前发布收尾已核对：122 个稳定 ID 顺序与需求清单一致，77 个代表测试文件全部纳入固定全量清单，83 项 Provider 接入/70 个 SDK 及云身份代码已完成，设计 API rc.67 的 313 个 Schema 均有字段章节。完整固定清单已执行并完成失败定向复核，结果见[本轮发布回归](release-regression.md)；真实账号、平台、钥匙环、容器等按[UA01–UA13](user-acceptance.md)移交验收，不能把本地替身测试写成真实服务通过。
 
 “已有证据”表示仓库中已有实现及对应阶段记录，**不表示本批重新运行该行所有测试，更不等于功能整体终验通过**。I26g1–g4c 分别补充 Gist/Git 核对、权限 API/动态工具、MCP 产物核对/提问恢复、接受变更/进程结果以及副本/外部文件工具证据与命令快照验证；实际测试范围和结果写入实施记录。各行测试是代表入口，其余场景沿实施文档追踪。
 
@@ -20,10 +22,10 @@ I07m3o 补充 [LiteLLM 原生接入](litellm-sdk.md)的固定端点/模型、原
 
 ## 发布前仍需取得的证据
 
-- **需求及复杂语义**：继续核对动态工具 Schema、工作流类型/拓扑、权限交集与撤销、保留/恢复/导出组合。不得仅凭端点数或本表行数宣布完成。
-- **真实外部服务**：三种 Provider、可选集成包、embedding、OAuth/MCP、Git 托管远端、GitHub Gist、Tavily/Brave；本地响应模拟不能替代在线账号联调。新增全目录接入的原生 SDK 和特殊工厂还须完成 I07m。
+- **本机实现与组合**：动态工具 Schema、工作流类型/拓扑、权限/撤销、保留/恢复/导出等已纳入本次全量；该范围没有已知未闭合代码项。大规模真实数据、模型效果与跨平台的实际表现仍由对应 UA 验收。
+- **真实外部服务**：三种 Provider、可选集成包、embedding、OAuth/MCP、Git 托管远端、GitHub Gist、Tavily/Brave；本地响应模拟不能替代在线账号联调。83 项接入的原生 SDK、特殊工厂和云身份代码均已完成；逐条真实结果记录在 Provider 验收矩阵。
 - **真实运行环境**：Docker Linux 容器及出网；Windows x64、macOS x64/arm64、Linux x64 的安装、钥匙环、路径/进程和 ripgrep。已有 Windows 开发/安装记录仍有效，其余不标通过。
-- **最终交付**：发布版本、干净安装/升级/恢复、运维说明及最终验收记录。
+- **最终交付**：0.1.0rc1 已完成本机干净安装、旧 wheel 升级与恢复，运维/人工步骤及来源材料已交付；最终发布等待适用的用户验收和许可确认。
 
 ## 逐项对应
 
@@ -58,7 +60,7 @@ I07m3o 补充 [LiteLLM 原生接入](litellm-sdk.md)的固定端点/模型、原
 | R03-06 | 内置 Python 注册；用户 YAML 定义主/子 Agent；可全新定义或 extends:builtin 补丁；tools 完全替换；项目>用户>内置 | V1 已有证据 | [agents](agents.md) · [代码](../../src/zeekagent/application/agents.py) | [test_agents](../../tests/api/test_agents.py) | 覆盖与实时撤销联合场景 |
 | R03-07 | 读取用户 ~/.zeek/AGENTS.md 和项目根 AGENTS.md；项目追加在用户之后；兼容 ~/.agents/AGENTS.md、.agent/AGENTS.md | V1 已有证据 | [context-provenance](context-provenance.md) · [代码](../../src/zeekagent/runtime/instruction_context.py) | [test_instructions](../../tests/runtime/test_instructions.py) | 实际目录作用域组合 |
 | R03-08 | AGENTS、System Prompt、Skill、记忆共同构成上下文并支持规则覆盖 | V1 已有证据 | [context-provenance](context-provenance.md) · [代码](../../src/zeekagent/runtime/instruction_context.py) | [test_instructions](../../tests/runtime/test_instructions.py) | 实际目录作用域组合 |
-| R04-01 | 使用 LangChain BaseChatModel；支持生态 Provider 与自定义 OpenAI Chat、OpenAI Responses、Anthropic Messages 三协议 | 83 项目录/13 项原客户端及四十八个 SDK worker 已有证据；22 项待适配 | [model-integration](model-integration.md) · [代码](../../src/zeekagent/integrations/models.py) | [test_models](../../tests/integrations/test_models.py) · [窗口配置](../../tests/api/test_model_context_window.py) · [内置目录](../../tests/api/test_provider_integrations.py)  · [Azure 部署](azure-openai.md) · [ModelScope](modelscope-sdk.md) · [Shroud](shroud-provider.md) · [Interfaze](interfaze-sdk.md) · [Cohere](cohere-sdk.md) | 22 项原生/特殊 SDK、其余旧依赖组合/其他平台及在线验证 |
+| R04-01 | 使用 LangChain BaseChatModel；支持生态 Provider 与自定义 OpenAI Chat、OpenAI Responses、Anthropic Messages 三协议 | 83 项目录/13 项核心客户端及 70 个 SDK worker 已实现；真实环境见 UA04/05/11/12 | [model-integration](model-integration.md) · [代码](../../src/zeekagent/integrations/models.py) | [test_models](../../tests/integrations/test_models.py) · [窗口配置](../../tests/api/test_model_context_window.py) · [内置目录](../../tests/api/test_provider_integrations.py)  · [Azure 部署](azure-openai.md) · [ModelScope](modelscope-sdk.md) · [Shroud](shroud-provider.md) · [Interfaze](interfaze-sdk.md) · [Cohere](cohere-sdk.md) | 代码与原生依赖已完成；其他平台/在线账号按 UA04/05/11/12 验收 |
 | R04-02 | Provider 名称、协议、Base URL、密钥/环境引用、模型列表、上下文/Vision/Tool Calling/Structured Output 能力 | V1 已有证据 | [model-integration](model-integration.md) · [代码](../../src/zeekagent/application/providers.py) | [test_providers](../../tests/api/test_providers.py) · [思考强度](../../tests/api/test_model_reasoning_settings.py) · [声明覆盖](../../tests/integrations/test_reasoning_effort.py) | 真实 Provider 探测及凭据 |
 | R04-03 | 自动探测 /v1/models，失败可手动输入；按协议最小请求测试连接并报告明确错误 | V1 已有证据 | [model-integration](model-integration.md) · [代码](../../src/zeekagent/application/model_discovery.py) | [test_model_discovery](../../tests/api/test_model_discovery.py) | 真实 /models 分页及异常 |
 | R04-04 | 可选 OpenAI compatible embedding endpoint，为长期记忆提供语义检索；不配置时功能仍可用 | V1 已有证据 | [semantic-memory](semantic-memory.md) · [代码](../../src/zeekagent/application/semantic_memory.py) | [test_semantic_memories](../../tests/api/test_semantic_memories.py) | 在线 embedding 与索引规模 |
@@ -183,3 +185,10 @@ I07m2e 补充：Cloudflare Workers AI 46 个不同新增场景与 54 项关联�
 2026-09-15 I07h2：Cloudflare 官方账号级模型发现已完成，33 项不同场景通过；API rc.56、60/23 目录数量不变，发布剩余仍暂估 11%–20%、6–11 开发人日（环境齐备）。见[说明](cloudflare-discovery.md)。
 
 I07m3t 补充：DigitalOcean Gradient 40 个不同新增场景与 25 项关联回归，共 65 项通过；当前目录 61/22、48 SDK，见[接入说明](gradient-sdk.md)。
+
+
+## RLS02 本机全量与交接结论
+
+2026-09-16 RLS02–RLS04 收尾：固定清单 3,442 项全部执行，合并结果 3,434 通过、8 项环境跳过；另新增 OpenAPI YAML/JSON 契约测试 1 项通过，共 3,435 个不同场景通过。无未执行项、无重复计数的基线场景、无未解决失败。组合执行的一项 5 秒等待超时已单独复核通过；首次失败和复核都保留，不写成一次零失败运行。
+
+全部 122 个需求 ID 与原始顺序保留，其中 103 项涉及 V1 证据/交付、18 项为既定 V2、1 项为 UI 边界。代表测试的 77 个文件全部纳入基线，没有通过删除需求或把未实现代码转成实机验收来闭合任务。表中“剩余核验”的真实效果、规模及跨平台项目对应 UA01–UA13；本地复杂组合已有本次全量证据，不表示穷举所有输入组合。
