@@ -2,7 +2,9 @@
 
 [返回文档总索引](../../README.md)
 
-规范版本：OpenAPI 3.1.0；API 版本：1.0.0-rc.60。当前为完整的 V1 设计规范，尚不是从运行中的 FastAPI 服务导出的结果。
+规范版本：OpenAPI 3.1.0；API 版本：1.0.0-rc.61。当前为完整的 V1 设计规范，尚不是从运行中的 FastAPI 服务导出的结果。
+
+rc.61 新增 VertexOptions、ProviderDefinition.vertex 和 google_vertex/anthropic_vertex 协议；151 操作/113 路径不变，307 Schema。项目/区域参与冻结与激活，严格客户端需升级，见[兼容性记录](../breaking-changes.md)。
 
 rc.60 新增 kinetica_sql 协议与原生 SQLAssist 生成接入；151 操作/113 路径/306 Schema 不变。严格枚举客户端应升级，参见[兼容性记录](../breaking-changes.md)。
 

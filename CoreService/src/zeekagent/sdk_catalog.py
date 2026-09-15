@@ -6,6 +6,16 @@ from types import MappingProxyType
 SDK_ADAPTERS = MappingProxyType(
     {
         "chatabso": ("langchain-abso", "langchain_abso.ChatAbso", "openai_chat"),
+        "chatvertexai": (
+            "langchain-google-vertexai",
+            "langchain_google_vertexai.ChatVertexAI",
+            "google_vertex",
+        ),
+        "chatanthropicvertex": (
+            "langchain-google-vertexai",
+            "langchain_google_vertexai.model_garden.ChatAnthropicVertex",
+            "anthropic_vertex",
+        ),
         "chatkinetica": ("langchain-kinetica", "langchain_kinetica.ChatKinetica", "kinetica_sql"),
         "chatrunpod": ("langchain-runpod", "langchain_runpod.ChatRunPod", "runpod_jobs"),
         "chatcontextual": (
@@ -181,6 +191,8 @@ SDK_ADAPTERS = MappingProxyType(
 SDK_PINNED_VERSIONS = MappingProxyType(
     {
         "chatabso": "0.1.3",
+        "chatvertexai": "3.2.4",
+        "chatanthropicvertex": "3.2.4",
         "chatkinetica": "1.3.0",
         "chatrunpod": "0.2.0",
         "chatcontextual": "0.4.5",
@@ -209,6 +221,12 @@ SDK_PINNED_VERSIONS = MappingProxyType(
 SDK_PINNED_DEPENDENCIES = MappingProxyType(
     {
         "chatabso": MappingProxyType({"langchain-openai": "0.2.14"}),
+        "chatvertexai": MappingProxyType(
+            {"google-cloud-aiplatform": "1.165.1", "httpx-sse": "0.4.3", "langchain-core": "1.6.3"}
+        ),
+        "chatanthropicvertex": MappingProxyType(
+            {"anthropic": "0.125.0", "langchain-core": "1.6.3"}
+        ),
         "chatkinetica": MappingProxyType({"gpudb": "7.2.3.12", "langchain-openai": "1.6.2"}),
         "chatrunpod": MappingProxyType({"langchain-openai": "0.2.14"}),
         "chatcontextual": MappingProxyType(

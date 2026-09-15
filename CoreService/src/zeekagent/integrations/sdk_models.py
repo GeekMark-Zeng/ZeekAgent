@@ -265,6 +265,17 @@ class SDKSession:
             url = httpx2.URL(frame["url"])
             endpoint = httpx2.URL(self.provider.base_url)
             suffix = "/chat/completions"
+            if self.provider.vertex is not None:
+                vertex = self.provider.vertex
+                publisher, operation = (
+                    ("google", "streamGenerateContent")
+                    if self.provider.integration_id == "chatvertexai"
+                    else ("anthropic", "streamRawPredict")
+                )
+                suffix = (
+                    f"/{vertex.api_version}/projects/{vertex.project}/locations/{vertex.location}"
+                    f"/publishers/{publisher}/models/{self.model_name}:{operation}"
+                )
             if self.provider.cloudflare is not None:
                 suffix = f"/accounts/{self.provider.cloudflare.account_id}/ai/v1/chat/completions"
             elif self.provider.integration_id == "chatgroq":
@@ -449,6 +460,8 @@ class SDKChatModel(BaseChatModel):
             parameters["account_id"] = binding.provider.cloudflare.account_id
         if binding.provider.abso is not None:
             parameters["abso"] = binding.provider.abso.model_dump(mode="json")
+        if binding.provider.vertex is not None:
+            parameters["vertex"] = binding.provider.vertex.model_dump(mode="json")
         if binding.provider.integration_id == "chatperplexity":
             parameters["use_responses_api"] = binding.provider.protocol == "openai_responses"
         if stop is not None:

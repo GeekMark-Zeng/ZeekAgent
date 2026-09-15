@@ -50,7 +50,17 @@ CLIENT_SDKS = ["apertis", "chatamazonnova", "chatsarvam"]
 COMMON = tuple(
     identifier
     for identifier in SDK_ADAPTERS
-    if identifier not in {"chatdeepseek", "chatcontextual", "chatrunpod", "chatkinetica"}
+    if identifier
+    not in {
+        "chatdeepseek",
+        "chatcontextual",
+        "chatrunpod",
+        "chatkinetica",
+        "chatvertexai",
+        "chatanthropicvertex",
+        "chatvertexai",
+        "chatanthropicvertex",
+    }
 )
 
 
@@ -110,6 +120,9 @@ def selected_sdk(identifier, reference, credential_ref=None):
         value["abso"] = {"fast_model": "fast-test", "slow_model": "slow-test"}
     if identifier == "chatcohere":
         value["model_profiles"][0]["reasoning_effort"] = "enabled"
+    if identifier in {"chatvertexai", "chatanthropicvertex"}:
+        value["vertex"] = {"project": "test-project", "location": "us-central1"}
+        value["base_url"] = "https://model.example.test"
     selected.provider = ProviderDefinition.model_validate(value)
     selected.profile = selected.provider.model_profiles[0]
     selected.model_ref = "test/" + selected.profile.name
@@ -640,6 +653,8 @@ async def test_native_rate_limit_is_retryable_without_hidden_worker_retries(
         "chatabso",
         "chatrunpod",
         "chatkinetica",
+        "chatvertexai",
+        "chatanthropicvertex",
     ],
     indirect=True,
 )

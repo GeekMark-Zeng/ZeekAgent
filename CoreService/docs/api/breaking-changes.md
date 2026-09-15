@@ -333,3 +333,10 @@ API rc.59 的 ProviderProtocol 新增 runpod_jobs，包括配置、目录协议�
 复用原生消息转换和双层 SQLAssist 响应封装，明确端点/Bearer 凭据；52 包完整锁已安装。不隐式读取数据库 context 或执行 SQL，未知用量不补零，扩展能力按实际服务器声明。
 
 API rc.60 的 ProviderProtocol 增加 kinetica_sql，影响配置、目录协议数组及默认端点映射的枚举类型。严格客户端必须更新生成代码后再读取新目录或配置该接入。151 操作/113 路径/306 Schema 不变，旧请求和序列化不变，无数据库迁移。Kinetica 模型发现返回 422 model_capability_unsupported，用户显式配置 Profile；该生成接口不会自动执行 SQL。
+
+
+## 2026-09-16：Vertex Gemini/Anthropic 明确云目标接入（兼容新增）
+
+接通两个原生入口、项目/区域/API 版本冻结与受控 Bearer、思考签名/公开思考/实际用量；两份 72 包完整锁已安装。Gemini 不删除思考签名，Anthropic 使用原生标准块转换；自动 ADC 和管理目录仍独立待办。
+
+API rc.61 新增 VertexOptions、ProviderDefinition.vertex，以及 google_vertex/anthropic_vertex 协议枚举。151 操作/113 路径不变，Schema 306 → 307。严格字段和枚举客户端必须更新生成代码，再读取新目录/配置新 Provider。VertexOptions.project/location 必填，api_version 为 v1（默认）或 v1beta1；模型名必须为单个 publisher model ID。修改云目标使工作区激活失效，旧运行保留原目标。旧类型省略新字段后的序列化和激活摘要不变，无数据库迁移。当前仅推理 token，不隐式获取 ADC 或管理模型目录。

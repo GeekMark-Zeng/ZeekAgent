@@ -10,7 +10,7 @@
 
 用户要求连续完成剩余可实现工作，不以阶段结束作为停止点；真实账号、实机和外部环境验收由用户按独立清单执行。未实现的 Provider 仍属于代码待办，不能转写为人工验收。
 
-- [ ] RLS01 补齐本轮起始的 22 个原生 Provider/特殊运行时、配置与依赖验证；本轮已完成 13 个，当前剩余 9 个。自动云身份与特殊运行时仍按具体能力跟踪，不能把已安装依赖写成已实现。
+- [ ] RLS01 补齐本轮起始的 22 个原生 Provider/特殊运行时、配置与依赖验证；本轮已完成 15 个，当前剩余 7 个。自动云身份与特殊运行时仍按具体能力跟踪，不能把已安装依赖写成已实现。
 - [ ] RLS02 收拢全部需求与 API、恢复/权限/并发验证，完成一次按固定清单分组的完整回归。
 - [ ] RLS03 完成发布包、干净环境安装与升级/恢复核对、版本和许可证/来源记录。
   - [x] I27d 固定核心 pip 26.2.1，隔离安装与解析使用明确目标解释器，修复版本式 extras 安装失败；真实本地 wheel 和 37 项定向验证通过，见[安装工具链](installer-toolchain.md)。
@@ -110,6 +110,7 @@
       - [x] I07m3ad Contextual 原生 Generate 接入；18 项原生/HTTP/版本/自定义端点场景及 22 项目录契约回归通过。见[接入说明](contextual-sdk.md)。
       - [x] I07m3ae RunPod 原生队列端点接入；27 项原生/HTTP/版本/任务边界场景及 22 项目录契约回归通过。见[接入说明](runpod-sdk.md)。
       - [x] I07m3af Kinetica 原生 SQLAssist 接入；11 项原生/HTTP/版本场景、14 项协议/错误回归及 22 项目录契约回归通过。见[接入说明](kinetica-sdk.md)。
+      - [x] I07m3ag Vertex Gemini/Anthropic 明确云目标接入；22 项原生场景、19 项 HTTP/协议/错误/版本回归及 22 项目录契约回归通过。见[接入说明](vertex-sdk.md)。
       - [ ] I07m3b 自动依赖解析、更多平台锁、其他旧 LangChain 0.3 组合、其他 SDK 客户端构造和完整联合验收；AIMLAPI/Featherless 及 Duel/NetMind 0.3 组合分别在 I07m3h/I07m3i 验证，其他组合继续承接。
         - [x] I07m3b1 目标机器原生 pip 解析、已有版本约束、完整 wheel 哈希计划、只生成/不激活、失败与取消清理；33 项相关测试及 Windows 39 包实际解析/安装/原生 worker 调用通过，见[依赖解析](sdk-resolution.md)。其他平台实机与其余 SDK 联合验收仍保留。
     - [ ] I07m4 全目录契约测试、可复现端点调用、安装/重启/撤销联合验证；特殊云认证、本地平台和真实账户验收分别记录，不伪造已验证状态。
@@ -253,7 +254,7 @@
   - [x] I25b 最新确认检查点的 continue、独立持久恢复队列、原 Invocation/新 Attempt、子图步骤与来源恢复、已有文件效果不重放；文件审批在 I08e 接入，历史 replay 继续实施；崩溃遗留 Attempt 由 I25c 接入。
   - [x] I25c 遗留 Attempt/部分消息封存、未知用量、同执行线检查点及问题等待恢复、过期检查点隔离、恢复副本就绪门槛和晚到未知效果阻塞；强制退出场景及 56 项相关运行回归通过，见[执行恢复](execution-recovery.md)。
   - [x] I25d 原生 MCP 检查点至业务问题的中断间隙恢复；按稳定 ID/Schema 补建待答问题，未知效果仍禁止自动继续，18 项 MCP/执行恢复验证通过。
-- [ ] I26 对齐全部 151 个 API 操作、305 个模型及 SSE 载荷；完成实现 OpenAPI 与设计规范差异检查、真实 Provider/MCP 联调及需求逐项验收。
+- [ ] I26 对齐全部 151 个 API 操作、307 个模型及 SSE 载荷；完成实现 OpenAPI 与设计规范差异检查、真实 Provider/MCP 联调及需求逐项验收。
   - [x] I26e API 字段和共用错误契约：209 个同名模型的共有字段基础类型、12 个可省略/null 边界、五类工作流能力报告、Git 诊断、OAuth 输入及 405/下载头。22 项字段/能力专项分批通过，133 项相关回归通过；rc.40 两份规范及 299 个 Schema 通过校验。见[契约验收](api-contract-audit.md)。
   - [x] I26f 补齐三协议原生工具参数流、消息/事件原子持久化、稳定 block_id 与最终结果补齐；联合验证重启/事件过期后的双客户端问题审批、冻结分页及执行归属。修复关闭直接取消业务收尾，晚到主 Agent/工作流准备不再启动执行。规范 rc.41，见 [SSE 恢复验收](sse-recovery.md)和本次实施记录。
   - [ ] I26g 按 122 项稳定需求核验复杂请求/响应、动态输入及权限/恢复边界，补齐可本地复现的缺口，并列明真实服务与平台验收证据缺项。
@@ -304,7 +305,7 @@ D40 范围更新：V1 保留 token／费用展示及估算/未知标记，token�
 | R18 V2 | 保留规划：Sim、市场/更新、C 记忆、二层委托、增量 checkpoint、压缩可视化、云同步；D29 代码节点亦属 V2 |
 | A19 补充工程约束 | I02–I06、I08–I09、I11、I25–I27 |
 
-当前进度：I07m3af 已完成。I07m3ae 已完成。I07m3ad 已完成。I07m3ac 已完成。I07m3ab 已完成。I07m3aa 已完成。I07m3z 已完成。I07m3y 已完成。I07m3x 已完成。I07m3w 已完成。I07m3v 已完成。I07m3u AlephantAI 接入已完成。I07m3t DigitalOcean Gradient 接入已完成。I07m2e Cloudflare Workers AI 接入已完成。I07m3s Pipeshift 接入已完成。I07m3r AI21 接入已完成。运行时与设计 rc.56 为 151 个操作、113 条路径，设计含 305 个模型。内置目录 83 项，74 available / 9 pending，61 个 SDK worker、13 项核心客户端、77 种条目/协议组合。I07m3b1 目标机器依赖解析及 I07m3k/I07m2d/I07m3l 三项接入完成，I07m3m 再接入 Writer/Yutori，I07m3n 接通 Hugging Face 远端推理，I07m3o 接入 LiteLLM、I07m3p 接通 Cohere V2；I25i/I26g5 记录业务写入排队和合并本地回归。九个父任务按现有实现证据更新，不把勾选当作新增工作量。正式发布剩余暂估 11%–20%、6–11 开发人日（环境齐备），尚未达到剩余 10% 以内；其余 Provider、真实服务、Docker/平台及最终发布继续，详见[回归与缺口](release-regression.md)和[连续实施计划](delivery-plan.md)。早期子项保留当时范围，当前状态以父项及最新记录为准。
+当前进度：I07m3ag 已完成。I07m3af 已完成。I07m3ae 已完成。I07m3ad 已完成。I07m3ac 已完成。I07m3ab 已完成。I07m3aa 已完成。I07m3z 已完成。I07m3y 已完成。I07m3x 已完成。I07m3w 已完成。I07m3v 已完成。I07m3u AlephantAI 接入已完成。I07m3t DigitalOcean Gradient 接入已完成。I07m2e Cloudflare Workers AI 接入已完成。I07m3s Pipeshift 接入已完成。I07m3r AI21 接入已完成。运行时与设计 rc.56 为 151 个操作、113 条路径，设计含 305 个模型。内置目录 83 项，76 available / 7 pending，63 个 SDK worker、13 项核心客户端、79 种条目/协议组合。I07m3b1 目标机器依赖解析及 I07m3k/I07m2d/I07m3l 三项接入完成，I07m3m 再接入 Writer/Yutori，I07m3n 接通 Hugging Face 远端推理，I07m3o 接入 LiteLLM、I07m3p 接通 Cohere V2；I25i/I26g5 记录业务写入排队和合并本地回归。九个父任务按现有实现证据更新，不把勾选当作新增工作量。正式发布剩余暂估 11%–20%、6–11 开发人日（环境齐备），尚未达到剩余 10% 以内；其余 Provider、真实服务、Docker/平台及最终发布继续，详见[回归与缺口](release-regression.md)和[连续实施计划](delivery-plan.md)。早期子项保留当时范围，当前状态以父项及最新记录为准。
 
 
 2026-09-15 I07m3u：AlephantAI 原生 SDK、42 包 Windows 完整锁已安装；15 项原生/HTTP 场景和 22 项目录/契约回归通过。目录 62 available / 21 pending、49 SDK、65 条目/协议组合；API rc.56、151 操作/113 路径/305 Schema 不变。
@@ -341,3 +342,6 @@ D40 范围更新：V1 保留 token／费用展示及估算/未知标记，token�
 
 
 2026-09-16 I07m3af：Kinetica 原生 SQLAssist 接入。11 项原生/HTTP/版本场景、14 项协议/错误回归及 22 项目录契约回归通过。 目录 74 available / 9 pending、61 SDK、77 条目/协议组合；API rc.60 新增 kinetica_sql；151 操作/113 路径/306 Schema 不变。
+
+
+2026-09-16 I07m3ag：Vertex Gemini/Anthropic 明确云目标接入。22 项原生场景、19 项 HTTP/协议/错误/版本回归及 22 项目录契约回归通过。 目录 76 available / 7 pending、63 SDK、79 条目/协议组合；API rc.61 新增 VertexOptions 和两个协议；151 操作/113 路径不变，307 Schema。

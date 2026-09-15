@@ -173,3 +173,12 @@ I11f：后续 SDK 安装中断时发现进程守卫把 Windows 的无符号 DWOR
 复用原生消息转换和双层 SQLAssist 响应封装，明确端点/Bearer 凭据；52 包完整锁已安装。不隐式读取数据库 context 或执行 SQL，未知用量不补零，扩展能力按实际服务器声明。
 
 本批仅运行受影响测试；继续执行 RLS01–RLS04，尚有 9 项接入及完整发布验证未完成，不能将人工验收文档当作剩余代码已完成。见[Kinetica 原生 SQLAssist 接入](kinetica-sdk.md)。
+
+
+## 2026-09-16：Vertex Gemini/Anthropic 明确云目标接入
+
+2026-09-16 I07m3ag：Vertex Gemini/Anthropic 明确云目标接入。22 项原生场景、19 项 HTTP/协议/错误/版本回归及 22 项目录契约回归通过。 目录 76 available / 7 pending、63 SDK、79 条目/协议组合；API rc.61 新增 VertexOptions 和两个协议；151 操作/113 路径不变，307 Schema。
+
+接通两个原生入口、项目/区域/API 版本冻结与受控 Bearer、思考签名/公开思考/实际用量；两份 72 包完整锁已安装。Gemini 不删除思考签名，Anthropic 使用原生标准块转换；自动 ADC 和管理目录仍独立待办。
+
+本批仅运行受影响测试；继续执行 RLS01–RLS04，尚有 7 项接入及完整发布验证未完成，不能将人工验收文档当作剩余代码已完成。见[Vertex Gemini/Anthropic 明确云目标接入](vertex-sdk.md)。

@@ -257,6 +257,32 @@ CloudflareOptions:
 ProviderDefinition:
   type: object
   allOf:
+  - else:
+      properties:
+        vertex:
+          type: 'null'
+    if:
+      properties:
+        integration_id:
+          enum:
+          - chatvertexai
+          - chatanthropicvertex
+      required:
+      - integration_id
+    then:
+      properties:
+        vertex:
+          type: object
+        sdk_runtime_ref:
+          type: string
+        model_profiles:
+          items:
+            properties:
+              name:
+                pattern: ^[A-Za-z0-9][A-Za-z0-9._@:-]{0,255}$
+      required:
+      - vertex
+      - sdk_runtime_ref
   - if:
       properties:
         integration_id:
@@ -368,6 +394,8 @@ ProviderDefinition:
       - contextual_generate
       - runpod_jobs
       - kinetica_sql
+      - google_vertex
+      - anthropic_vertex
     integration_id:
       anyOf:
       - pattern: ^[a-z0-9][a-z0-9-]{0,79}$
@@ -427,6 +455,12 @@ ProviderDefinition:
       - type: 'null'
       default: null
       description: Required only for ChatAbso; selects both upstream routing candidates.
+    vertex:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/VertexOptions
+      - type: 'null'
+      default: null
+      description: Required only for Vertex; freezes project, region, and API version.
   required:
   - name
   - protocol
@@ -1413,4 +1447,27 @@ AbsoOptions:
   - fast_model
   - slow_model
   title: AbsoOptions
+  type: object
+VertexOptions:
+  additionalProperties: false
+  properties:
+    project:
+      pattern: ^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$
+      title: Project
+      type: string
+    location:
+      pattern: ^[a-z0-9][a-z0-9-]{0,62}$
+      title: Location
+      type: string
+    api_version:
+      default: v1
+      enum:
+      - v1
+      - v1beta1
+      title: Api Version
+      type: string
+  required:
+  - project
+  - location
+  title: VertexOptions
   type: object

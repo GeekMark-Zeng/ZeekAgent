@@ -4454,3 +4454,8 @@ ProviderProtocol 增加 runpod_jobs，搭配 integration_id=chatrunpod 和已安
 ## rc.60：Kinetica SQLAssist 协议
 
 ProviderProtocol 增加 kinetica_sql，搭配 integration_id=chatkinetica 与已安装 sdk_runtime_ref。base_url 为明确数据库 JSON API 根；credential_ref 指向 Bearer token；Profile.name 标识所配置服务端模型。SQLAssist 的模型发现返回明确不支持。严格客户端读取目录前同步更新协议枚举。
+
+
+## rc.61：Vertex 云目标配置
+
+ProviderDefinition 增加可选 vertex，仅 chatvertexai/chatanthropicvertex 必填。VertexOptions.project 和 location 为非空路径段，api_version 为 v1（默认）或 v1beta1。Profile.name 为单个 publisher model ID，匹配 ^[A-Za-z0-9][A-Za-z0-9._@:-]{0,255}$。协议枚举分别 google_vertex/anthropic_vertex；云目标参与激活摘要和运行冻结。旧 Provider 省略字段保持序列化不变。

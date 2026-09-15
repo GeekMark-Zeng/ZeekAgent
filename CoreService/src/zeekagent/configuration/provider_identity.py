@@ -21,6 +21,7 @@ def activation_digest(definition: ProviderDefinition, workspace_id: str | None) 
             "protocol": definition.protocol,
             "base_url": definition.base_url,
             "credential_ref": definition.credential_ref,
+            **({"vertex": definition.vertex.model_dump(mode="json")} if definition.vertex else {}),
             **({"abso": definition.abso.model_dump(mode="json")} if definition.abso else {}),
             **(
                 {"azure_openai": definition.azure_openai.model_dump(mode="json")}

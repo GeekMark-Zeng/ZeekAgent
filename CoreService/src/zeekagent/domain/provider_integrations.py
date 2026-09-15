@@ -19,6 +19,8 @@ ProviderProtocol = Literal[
     "contextual_generate",
     "runpod_jobs",
     "kinetica_sql",
+    "google_vertex",
+    "anthropic_vertex",
 ]
 IntegrationId = Annotated[str, Field(pattern=r"^[a-z0-9][a-z0-9-]{0,79}$")]
 SDKRuntimeRef = Annotated[str, Field(pattern=r"^sdk_[a-f0-9]{64}$")]
@@ -89,6 +91,8 @@ def validate_integration_protocol(
             "contextual_generate",
             "runpod_jobs",
             "kinetica_sql",
+            "google_vertex",
+            "anthropic_vertex",
         }
         and integration_id not in SDK_ADAPTERS
     ):

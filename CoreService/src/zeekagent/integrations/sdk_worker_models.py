@@ -111,6 +111,20 @@ async def native_model(
         model_class = content_adapters.fireworks_with_reasoning(model_class)
     async with http.AsyncClient(transport=broker, trust_env=False) as async_http:
         with http.Client(transport=reject, trust_env=False) as sync_http:
+            if integration_id in {"chatvertexai", "chatanthropicvertex"}:
+                module = (
+                    "sdk_worker_vertex"
+                    if integration_id == "chatvertexai"
+                    else "sdk_worker_anthropic_vertex"
+                )
+                adapter = importlib.import_module(
+                    "zeekagent.integrations." + module if __package__ else module
+                )
+                async with adapter.vertex_model(
+                    model_class, parameters, common, async_http, sync_http, timeout
+                ) as model:
+                    yield model
+                return
             if integration_id == "chatkinetica":
                 adapter = importlib.import_module(
                     "zeekagent.integrations.sdk_worker_kinetica"
@@ -484,16 +498,27 @@ async def native_model(
 def invocation_options(integration_id: str, options: dict[str, Any]) -> dict[str, Any]:
     """Translate the core's native structured-output binding to each SDK's public arguments."""
     options = dict(options)
-    if integration_id in {"chatollama", "chatgooglegenerativeai", "chatgroq", "chatcohere"}:
+    if integration_id in {
+        "chatollama",
+        "chatgooglegenerativeai",
+        "chatgroq",
+        "chatcohere",
+        "chatvertexai",
+        "chatanthropicvertex",
+    }:
         options.pop("strict", None)
     response = options.pop("response_format", None)
     if response is None:
         return options
     if integration_id == "chatollama":
         options["format"] = response["json_schema"]["schema"]
-    elif integration_id == "chatgooglegenerativeai":
+    elif integration_id in {"chatgooglegenerativeai", "chatvertexai"}:
         options["response_mime_type"] = "application/json"
         options["response_schema"] = response["json_schema"]["schema"]
+    elif integration_id == "chatanthropicvertex":
+        options["output_config"] = {
+            "format": {"type": "json_schema", "schema": response["json_schema"]["schema"]}
+        }
     elif integration_id == "chatcohere":
         options["response_format"] = {
             "type": "json_object",

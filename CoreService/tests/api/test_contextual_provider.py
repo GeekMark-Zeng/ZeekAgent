@@ -1,4 +1,4 @@
-"""Complete-response native protocols run without fabricated model discovery."""
+"""Special native protocols run without fabricated model discovery."""
 
 import httpx
 import httpx2
@@ -11,15 +11,18 @@ from tests.integrations.test_common_sdk_models import common_sdk as common_sdk
 from tests.integrations.test_contextual_sdk import selected_contextual
 from tests.integrations.test_kinetica_sdk import kinetica_response
 from tests.integrations.test_sdk_models import isolate_sdk_storage
+from tests.integrations.test_vertex_sdk import vertex_response
 from zeekagent.api.app import create_app
 from zeekagent.config import AppSettings
 
 pytestmark = pytest.mark.parametrize(
-    "common_sdk", ["chatcontextual", "chatrunpod", "chatkinetica"], indirect=True
+    "common_sdk",
+    ["chatcontextual", "chatrunpod", "chatkinetica", "chatvertexai", "chatanthropicvertex"],
+    indirect=True,
 )
 
 
-async def test_complete_response_provider_run_context_and_unsupported_discovery(
+async def test_native_provider_run_context_and_unsupported_discovery(
     common_sdk, tmp_path, monkeypatch
 ):
     root, identifier, runtime = common_sdk
@@ -27,6 +30,8 @@ async def test_complete_response_provider_run_context_and_unsupported_discovery(
 
     def respond(request):
         sent.append(request)
+        if identifier in {"chatvertexai", "chatanthropicvertex"}:
+            return vertex_response(identifier, text="Grounded response")
         if identifier == "chatkinetica":
             return httpx2.Response(200, json=kinetica_response("Grounded response"))
         if identifier == "chatrunpod":
@@ -77,13 +82,18 @@ async def test_complete_response_provider_run_context_and_unsupported_discovery(
             )
             assert run["status"] == "succeeded", run
             assert len(sent) == 1
-            assert sent[0].url.path == (
-                "/v1/test-model/run"
-                if identifier == "chatrunpod"
-                else "/v1/chat/completions"
-                if identifier == "chatkinetica"
-                else "/v1/generate"
-            )
+            if identifier in {"chatvertexai", "chatanthropicvertex"}:
+                assert (
+                    "/projects/test-project/locations/us-central1/publishers/" in sent[0].url.path
+                )
+            else:
+                assert sent[0].url.path == (
+                    "/v1/test-model/run"
+                    if identifier == "chatrunpod"
+                    else "/v1/chat/completions"
+                    if identifier == "chatkinetica"
+                    else "/v1/generate"
+                )
             context = (await client.get(f"/api/v1/sessions/{session['id']}/context")).json()
             assert_design_schema("Context", context)
             assert context["model_ref"] == session["model_ref"]

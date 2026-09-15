@@ -311,6 +311,8 @@ async def provider_clients(
             "contextual_generate",
             "runpod_jobs",
             "kinetica_sql",
+            "google_vertex",
+            "anthropic_vertex",
         }:
             yield SDKClients(None, None, async_http)
         elif definition.protocol == "anthropic_messages":

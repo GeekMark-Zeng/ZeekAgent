@@ -176,10 +176,39 @@ class AbsoOptions(StrictModel):
     slow_model: NonemptyString
 
 
+class VertexOptions(StrictModel):
+    project: Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$")]
+    location: Annotated[str, Field(pattern=r"^[a-z0-9][a-z0-9-]{0,62}$")]
+    api_version: Literal["v1", "v1beta1"] = "v1"
+
+
 class ProviderDefinition(StrictModel):
     model_config = ConfigDict(
         json_schema_extra={
             "allOf": [
+                {
+                    "if": {
+                        "required": ["integration_id"],
+                        "properties": {
+                            "integration_id": {"enum": ["chatvertexai", "chatanthropicvertex"]}
+                        },
+                    },
+                    "then": {
+                        "required": ["vertex", "sdk_runtime_ref"],
+                        "properties": {
+                            "vertex": {"type": "object"},
+                            "sdk_runtime_ref": {"type": "string"},
+                            "model_profiles": {
+                                "items": {
+                                    "properties": {
+                                        "name": {"pattern": r"^[A-Za-z0-9][A-Za-z0-9._@:-]{0,255}$"}
+                                    }
+                                }
+                            },
+                        },
+                    },
+                    "else": {"properties": {"vertex": {"type": "null"}}},
+                },
                 {
                     "if": {
                         "required": ["integration_id"],
@@ -189,9 +218,7 @@ class ProviderDefinition(StrictModel):
                         "properties": {
                             "model_profiles": {
                                 "items": {
-                                    "properties": {
-                                        "name": {"pattern": r"^[A-Za-z0-9_-]{1,200}$"}
-                                    }
+                                    "properties": {"name": {"pattern": r"^[A-Za-z0-9_-]{1,200}$"}}
                                 }
                             }
                         }
@@ -289,6 +316,11 @@ class ProviderDefinition(StrictModel):
         description="Required only for Cloudflare Workers AI; identifies the account route.",
     )
     credential_ref: NonemptyString | None = None
+    vertex: VertexOptions | None = Field(
+        default=None,
+        exclude_if=lambda value: value is None,
+        description="Required only for Vertex; freezes project, region, and API version.",
+    )
     abso: AbsoOptions | None = Field(
         default=None,
         exclude_if=lambda value: value is None,
@@ -312,6 +344,14 @@ class ProviderDefinition(StrictModel):
         if (self.integration_id == "chatcloudflareworkersai") != (self.cloudflare is not None):
             raise ValueError("Cloudflare account options are required only for Workers AI.")
         names = [profile.name for profile in self.model_profiles]
+        if (self.integration_id in {"chatvertexai", "chatanthropicvertex"}) != (
+            self.vertex is not None
+        ):
+            raise ValueError("Vertex options are required only for Vertex native integrations.")
+        if self.vertex is not None and any(
+            not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._@:-]{0,255}", name) for name in names
+        ):
+            raise ValueError("Vertex model names must identify literal publisher model IDs.")
         if self.integration_id == "chatrunpod" and any(
             not re.fullmatch(r"[A-Za-z0-9_-]{1,200}", name) for name in names
         ):

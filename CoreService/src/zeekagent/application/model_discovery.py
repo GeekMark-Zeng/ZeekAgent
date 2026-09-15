@@ -114,6 +114,13 @@ class ModelDiscovery:
                 422,
             )
         payload = DiscoveryPayload(provider_id=provider_id, provider=provider)
+        if provider.definition.vertex is not None:
+            raise ServiceError(
+                ErrorCode.MODEL_CAPABILITY_UNSUPPORTED,
+                "Vertex model discovery requires separate catalog or management access; "
+                "configure publisher models explicitly.",
+                422,
+            )
         return await self.jobs.enqueue(
             "model_discovery",
             path,
