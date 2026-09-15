@@ -138,6 +138,7 @@ async def native_model(
                 "chatkserve",
                 "chatpredictionguard",
                 "chatdiffbot",
+                "chatdatabricks",
             }:
                 adapter = importlib.import_module(
                     "zeekagent.integrations.sdk_worker_chat_builders"

@@ -174,3 +174,12 @@ I07m3c 阶段：新增 Gemini Developer API、Ollama、Groq、OpenRouter、Qwen/
 目录历史类名在固定发行包中映射到 AzureAIOpenAIApiChatModel；使用当前官方 OpenAI API 类、明确资源端点和受控客户端，不依赖已退役 Inference SDK。72 包锁已安装，普通和结构化流均保留原始用量；自动 Entra 获取/刷新与项目管理仍未接入。
 
 本批仅运行受影响测试；继续执行 RLS01–RLS04，尚有 14 项接入及完整发布验证未完成，不能将人工验收文档当作剩余代码已完成。见[Azure AI 当前原生类接入](azure-ai-sdk.md)。
+
+
+## 2026-09-16：Databricks 明确端点原生接入
+
+2026-09-16 I07m3ab：Databricks 明确端点原生接入。33 项原生/HTTP/参数/版本/工作区隔离场景和 22 项目录契约回归通过。 目录 70 available / 13 pending、57 SDK、73 条目/协议组合；API rc.56、151 操作/113 路径/305 Schema 不变。
+
+使用 ChatDatabricks 的原生输入构造和受控 OpenAI 客户端，model 指定实际 serving endpoint，base_url 明确给出工作区 serving-endpoints 根。保留标准消息、公开 custom_outputs 和原始用量；不初始化默认 WorkspaceClient 或自动 OAuth/网关切换。155 包完整锁已安装。
+
+本批仅运行受影响测试；继续执行 RLS01–RLS04，尚有 13 项接入及完整发布验证未完成，不能将人工验收文档当作剩余代码已完成。见[Databricks 明确端点原生接入](databricks-sdk.md)。

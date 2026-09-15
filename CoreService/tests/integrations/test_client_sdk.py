@@ -81,6 +81,8 @@ async def test_sarvam_credentials_rotate_without_bearer_or_sdk_header_fallback(
         ("azureaichatcompletionsmodel", "openai"),
         ("azureaichatcompletionsmodel", "azure-core"),
         ("azureaichatcompletionsmodel", "langchain-openai"),
+        ("chatdatabricks", "langchain-openai"),
+        ("chatdatabricks", "openai"),
         ("chatgradient", "pydo"),
         ("chatgradient", "azure-core"),
         ("chatgradient", "langchain-openai"),

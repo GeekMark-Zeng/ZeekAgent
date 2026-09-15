@@ -298,3 +298,10 @@ I07m3t 同时修复原生流错误的可观察行为：AI21、Cloudflare、Gradi
 目录历史类名在固定发行包中映射到 AzureAIOpenAIApiChatModel；使用当前官方 OpenAI API 类、明确资源端点和受控客户端，不依赖已退役 Inference SDK。72 包锁已安装，普通和结构化流均保留原始用量；自动 Entra 获取/刷新与项目管理仍未接入。
 
 新增可用目录条目，未新增 API 字段、路径、默认权限或数据迁移，API 保持 rc.56。
+
+
+## 2026-09-16：Databricks 明确端点原生接入（兼容新增）
+
+使用 ChatDatabricks 的原生输入构造和受控 OpenAI 客户端，model 指定实际 serving endpoint，base_url 明确给出工作区 serving-endpoints 根。保留标准消息、公开 custom_outputs 和原始用量；不初始化默认 WorkspaceClient 或自动 OAuth/网关切换。155 包完整锁已安装。
+
+新增可用目录条目，未新增 API 字段、路径、默认权限或数据迁移，API 保持 rc.56。

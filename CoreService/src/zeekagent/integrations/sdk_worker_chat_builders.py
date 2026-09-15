@@ -70,6 +70,8 @@ async def chat_builder_model(
                     params = self._build_create_kwargs(
                         messages.convert_to_openai_messages(values), stop, stream=True, extra=extra
                     )
+                elif integration_id == "chatdatabricks":
+                    params = self._prepare_inputs(values, stop, stream=True, **extra)
                 elif integration_id == "chatdiffbot":
                     native = importlib.import_module("diffbot.ask")
                     _, params = native._build_payload(
@@ -120,7 +122,7 @@ async def chat_builder_model(
                         async for chunk in stream:
                             value = chunk.model_dump()
                             item = state.project(value)
-                            for key in ("basis", "interaction_id"):
+                            for key in ("basis", "interaction_id", "custom_outputs"):
                                 if value.get(key) is not None:
                                     item.message.response_metadata[key] = value[key]
                             yield item

@@ -59,6 +59,7 @@ PUBLIC_REASONING_SDKS = {
     "chatdiffbot",
     "chatseekrflow",
     "azureaichatcompletionsmodel",
+    "chatdatabricks",
 }
 
 
@@ -207,6 +208,7 @@ async def test_new_native_protocol_runs_and_discovers_through_http_jobs(
         ("chatdiffbot", "openai_chat"),
         ("chatseekrflow", "openai_chat"),
         ("azureaichatcompletionsmodel", "openai_chat"),
+        ("chatdatabricks", "openai_chat"),
         *((identifier, "openai_chat") for identifier in EXPANDED_SDKS + CLIENT_SDKS),
     ],
     indirect=["common_sdk"],

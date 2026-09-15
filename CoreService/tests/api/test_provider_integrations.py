@@ -85,7 +85,7 @@ async def test_builtin_catalog_covers_the_official_evidence_without_enabling_opt
         ("azurechatopenai", "openai_chat"),
         ("1claw", "openai_chat"),
     }
-    assert sum(item["implementation_status"] == "pending" for item in items) == 14
+    assert sum(item["implementation_status"] == "pending" for item in items) == 13
     assert all("vision" not in item and "multimodal" not in item for item in items)
     assert (await client.get("/api/v1/providers")).json()["items"] == []
     assert not (app.state.settings.data_dir / "config.yaml").exists()

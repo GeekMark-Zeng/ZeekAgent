@@ -29,6 +29,7 @@ pytestmark = pytest.mark.parametrize(
         "chatdiffbot",
         "chatseekrflow",
         "azureaichatcompletionsmodel",
+        "chatdatabricks",
     ],
     indirect=True,
 )
