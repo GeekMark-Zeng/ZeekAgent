@@ -145,6 +145,7 @@ async def provider_clients(
             "chatwriter",
             "chatgradient",
             "chatkserve",
+            "chatxinference",
         }:
             listing = (
                 "/openai/v1/models" if definition.integration_id == "chatgroq" else "/v1/models"
@@ -279,6 +280,7 @@ async def provider_clients(
             "chatsarvam",
             "chatgradient",
             "chatkserve",
+            "chatxinference",
         }:
             arguments["base_url"] = definition.base_url.rstrip("/") + "/v1"
         if azure is not None:

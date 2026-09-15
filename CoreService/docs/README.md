@@ -84,6 +84,7 @@ CoreService/docs/
 | [Cohere V2 原生接入](implementation/cohere-sdk.md) | 原生协议、思考开关、工具参数流、模型分页与 rc.55 迁移 |
 | [DigitalOcean Gradient 原生接入](implementation/gradient-sdk.md) | 固定 SDK、同步传输、工具/图片/用量边界 |
 | [AlephantAI 原生接入](implementation/alephant-sdk.md) | 网关、独立依赖锁及原生接口验证 |
+| [Xinference 远端原生客户端接入](implementation/xinference-sdk.md) | 原生构造、依赖锁、协议与验收边界 |
 | [PredictionGuard 原生参数与完整流式接入](implementation/predictionguard-sdk.md) | 原生构造、依赖锁、协议与验收边界 |
 | [KServe 与 Parallel 原生接入](implementation/kserve-parallel-sdk.md) | 原生构造、依赖锁、协议与验收边界 |
 | [Cloudflare 官方模型列表](implementation/cloudflare-discovery.md) | 账号级分页、缓存、未知能力与取消/权限边界 |

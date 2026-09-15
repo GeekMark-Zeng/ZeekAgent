@@ -131,3 +131,12 @@ I07m3c 阶段：新增 Gemini Developer API、Ollama、Groq、OpenRouter、Qwen/
 保留 ChatPredictionGuard 原生模型类与参数构造，复用受控 OpenAI 兼容传输补齐上游图片、工具和用量缺口。输出上限映射 max_completion_tokens，禁止构造时探测和 SDK 图片下载，官方 /models 可读；未新增 API 字段。
 
 本批仅运行受影响测试；继续执行 RLS01–RLS04，尚有 18 项接入及完整发布验证未完成，不能将人工验收文档当作剩余代码已完成。见[PredictionGuard 原生参数与完整流式接入](predictionguard-sdk.md)。
+
+
+## 2026-09-15：Xinference 远端原生客户端接入
+
+2026-09-15 I07m3x：Xinference 远端原生客户端接入。31 项原生/HTTP/参数/版本场景和 22 项目录契约回归通过。 目录 66 available / 17 pending、53 SDK、69 条目/协议组合；API rc.56、151 操作/113 路径/305 Schema 不变。
+
+使用固定 xinference-client 原生 Chat handle 与 SSE 解码，明确 model UID、服务根和受控 HTTP，不构造集群发现客户端。49 包锁只安装客户端，不安装服务器/权重。复现并修复未读错误响应覆盖 HTTP 分类，7 项错误边界单独复验通过。
+
+本批仅运行受影响测试；继续执行 RLS01–RLS04，尚有 17 项接入及完整发布验证未完成，不能将人工验收文档当作剩余代码已完成。见[Xinference 远端原生客户端接入](xinference-sdk.md)。
