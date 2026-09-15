@@ -160,6 +160,7 @@ class ModelFactory:
             transport=self.transport,
             timeout_seconds=timeout_seconds,
             model_name=binding.profile.name,
+            data_dir=self.data_dir,
         ) as clients:
             common: dict[str, Any] = {
                 "model": binding.profile.name,

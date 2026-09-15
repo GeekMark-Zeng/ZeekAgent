@@ -257,6 +257,31 @@ ProviderDefinition:
   allOf:
   - else:
       properties:
+        oci:
+          type: 'null'
+    if:
+      properties:
+        integration_id:
+          enum:
+          - chatocigenerativeai
+          - chatocimodeldeployment
+      required:
+      - integration_id
+    then:
+      properties:
+        oci:
+          type: object
+        sdk_runtime_ref:
+          type: string
+        protocol:
+          enum:
+          - oci_chat
+          - oci_deployment
+      required:
+      - oci
+      - sdk_runtime_ref
+  - else:
+      properties:
         watsonx:
           type: 'null'
     if:
@@ -438,6 +463,8 @@ ProviderDefinition:
       - anthropic_vertex
       - bedrock_converse
       - watsonx_chat
+      - oci_chat
+      - oci_deployment
       title: Protocol
       type: string
     integration_id:
@@ -488,6 +515,11 @@ ProviderDefinition:
     watsonx:
       anyOf:
       - $ref: ../openapi.yaml#/components/schemas/WatsonxOptions
+      - type: 'null'
+      default: null
+    oci:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/OCIOptions
       - type: 'null'
       default: null
     bedrock:
@@ -1608,4 +1640,45 @@ WatsonxOptions:
   required:
   - api_version
   title: WatsonxOptions
+  type: object
+OCIOptions:
+  additionalProperties: false
+  properties:
+    compartment_id:
+      minLength: 1
+      title: Compartment Id
+      type: string
+    dialect:
+      default: generic
+      enum:
+      - generic
+      - cohere
+      - google
+      - openai
+      - meta
+      title: Dialect
+      type: string
+    auth_mode:
+      default: api_key
+      enum:
+      - api_key
+      - security_token
+      - profile
+      title: Auth Mode
+      type: string
+    config_file:
+      anyOf:
+      - minLength: 1
+        type: string
+      - type: 'null'
+      default: null
+      title: Config File
+    profile:
+      default: DEFAULT
+      minLength: 1
+      title: Profile
+      type: string
+  required:
+  - compartment_id
+  title: OCIOptions
   type: object

@@ -2,7 +2,7 @@
 
 [返回文档总索引](../../README.md)
 
-规范版本：OpenAPI 3.1.0；API 版本：1.0.0-rc.63。当前为完整的 V1 设计规范，尚不是从运行中的 FastAPI 服务导出的结果。
+规范版本：OpenAPI 3.1.0；API 版本：1.0.0-rc.64。当前为完整的 V1 设计规范，尚不是从运行中的 FastAPI 服务导出的结果。
 
 rc.62 新增 BedrockOptions、ProviderDefinition.bedrock 与 bedrock_converse 协议；151 操作/113 路径不变，308 Schema。区域和基础模型提示参与冻结与激活，严格客户端需升级，见[兼容性记录](../breaking-changes.md)。
 

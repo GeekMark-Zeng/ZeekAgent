@@ -26,6 +26,14 @@ else:
 
 
 async def invoke(channel: Channel, request: dict[str, Any]) -> None:
+    if request.get("action") == "identity":
+        if request["integration_id"] not in {"chatocigenerativeai", "chatocimodeldeployment"}:
+            raise ValueError("Identity action is not supported by this runtime.")
+        identity = importlib.import_module("sdk_worker_identity")
+        headers = await asyncio.to_thread(identity.sign_oci, request["parameters"])
+        await channel.write({"kind": "identity", "headers": headers})
+        await channel.write({"kind": "complete"})
+        return
     integration_id = request["integration_id"]
     http_module = http_module_for(integration_id)
 
@@ -77,7 +85,13 @@ async def invoke_model(channel: Channel, request: dict[str, Any], transport: Any
         if integration_id == "chatsarvam":
             content = importlib.import_module("sdk_worker_content")
             messages = content.openai_transport_messages(messages, text_format="string")
-        if integration_id in {"chathuggingface", "chatkinetica", "chatwatsonx"}:
+        if integration_id in {
+            "chathuggingface",
+            "chatkinetica",
+            "chatwatsonx",
+            "chatocigenerativeai",
+            "chatocimodeldeployment",
+        }:
             content = importlib.import_module("sdk_worker_content")
             messages = content.openai_transport_messages(messages)
         if integration_id == "chatcohere":
@@ -143,8 +157,9 @@ async def main() -> None:
             if status is None:
                 # Direct HTTPX integrations attach HTTP status to their response object.
                 status = getattr(getattr(error, "response", None), "status_code", None)
-            if status is None and isinstance(getattr(error, "response", None), dict):
-                status = error.response.get("ResponseMetadata", {}).get("HTTPStatusCode")
+            response = getattr(error, "response", None)
+            if status is None and isinstance(response, dict):
+                status = response.get("ResponseMetadata", {}).get("HTTPStatusCode")
             await channel.write(
                 {
                     "kind": "error",

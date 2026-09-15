@@ -4,6 +4,7 @@ import os
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 import anthropic
@@ -100,6 +101,7 @@ async def provider_clients(
     discovery: bool = False,
     embedding: bool = False,
     model_name: str | None = None,
+    data_dir: Path | None = None,
 ) -> AsyncIterator[SDKClients]:
     azure = definition.azure_openai if not embedding else None
     shroud = definition.shroud if not embedding else None
@@ -178,6 +180,18 @@ async def provider_clients(
             listing = "/ml/v1/foundation_model_specs"
             if request.url.params.get("version") != watsonx.api_version:
                 raise ServiceError(ErrorCode.PERMISSION_DENIED, "Watsonx API version changed.", 403)
+        if definition.oci is not None and not embedding:
+            suffix = "/20231130/actions/chat" if definition.protocol == "oci_chat" else "/predict"
+            if (
+                request.method != "POST"
+                or request.url.path != path_prefix + suffix
+                or request.url.query
+            ):
+                raise ServiceError(
+                    ErrorCode.PERMISSION_DENIED, "OCI inference target changed.", 403
+                )
+            if definition.protocol == "oci_deployment":
+                request.headers["route"] = "/v1/chat/completions"
         if discovery and (request.method != "GET" or request.url.path != path_prefix + listing):
             raise ServiceError(
                 ErrorCode.PERMISSION_DENIED,
@@ -240,7 +254,45 @@ async def provider_clients(
             request.headers.pop(name, None)
         if shroud is not None:
             request.headers["X-Shroud-Provider"] = shroud.upstream_provider
-        if definition.credential_ref is not None:
+        if definition.oci is not None and not embedding:
+            from zeekagent.integrations.oci_identity import sign_request
+
+            if data_dir is None:
+                raise ServiceError(
+                    ErrorCode.DEPENDENCY_UNAVAILABLE, "OCI requires an installed SDK runtime.", 503
+                )
+            secret: str | None = None
+            if definition.oci.auth_mode != "profile":
+                if definition.credential_ref is None:
+                    raise ServiceError(
+                        ErrorCode.CREDENTIAL_UNAVAILABLE, "Select an OCI signing credential.", 503
+                    )
+                resolved = await credentials.resolve(
+                    definition.credential_ref, kind="provider_api_key", workspace_id=workspace_id
+                )
+                if not isinstance(resolved, str):
+                    raise ServiceError(
+                        ErrorCode.CREDENTIAL_UNAVAILABLE,
+                        "OCI requires a JSON signing credential.",
+                        503,
+                    )
+                secret = resolved
+            signed = await sign_request(
+                definition, data_dir, request, secret, authorize, timeout_seconds
+            )
+            await authorize()
+            if (
+                definition.credential_ref is not None
+                and await credentials.resolve(
+                    definition.credential_ref, kind="provider_api_key", workspace_id=workspace_id
+                )
+                != secret
+            ):
+                raise ServiceError(
+                    ErrorCode.CREDENTIAL_UNAVAILABLE, "OCI credential changed while signing.", 503
+                )
+            request.headers.update(signed)
+        elif definition.credential_ref is not None:
             value = await credentials.resolve(
                 definition.credential_ref, kind="provider_api_key", workspace_id=workspace_id
             )
@@ -345,6 +397,8 @@ async def provider_clients(
             "anthropic_vertex",
             "bedrock_converse",
             "watsonx_chat",
+            "oci_chat",
+            "oci_deployment",
         }:
             yield SDKClients(None, None, async_http)
         elif definition.protocol == "anthropic_messages":

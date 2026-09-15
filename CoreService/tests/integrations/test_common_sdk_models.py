@@ -60,6 +60,8 @@ COMMON = tuple(
         "chatvertexai",
         "chatanthropicvertex",
         "chatwatsonx",
+        "chatocigenerativeai",
+        "chatocimodeldeployment",
     }
 )
 
@@ -134,6 +136,9 @@ def selected_sdk(identifier, reference, credential_ref=None):
             "project_id": "test-project",
             "auth_mode": "bearer",
         }
+    if identifier in {"chatocigenerativeai", "chatocimodeldeployment"}:
+        value["base_url"] = "https://model.example.test"
+        value["oci"] = {"compartment_id": "ocid1.compartment.test", "dialect": "generic"}
     selected.provider = ProviderDefinition.model_validate(value)
     selected.profile = selected.provider.model_profiles[0]
     selected.model_ref = "test/" + selected.profile.name

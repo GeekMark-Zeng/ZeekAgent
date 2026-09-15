@@ -93,6 +93,13 @@ class ModelDiscovery:
                 "configure deployment names explicitly.",
                 422,
             )
+        if provider.definition.oci is not None:
+            raise ServiceError(
+                ErrorCode.MODEL_CAPABILITY_UNSUPPORTED,
+                "OCI catalog access requires a separate control-plane endpoint; "
+                "configure model IDs explicitly.",
+                422,
+            )
         if (
             provider.definition.watsonx is not None
             and provider.definition.watsonx.mode == "deployment"

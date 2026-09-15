@@ -7,6 +7,12 @@ SDK_ADAPTERS = MappingProxyType(
     {
         "chatabso": ("langchain-abso", "langchain_abso.ChatAbso", "openai_chat"),
         "chatwatsonx": ("langchain-ibm", "langchain_ibm.ChatWatsonx", "watsonx_chat"),
+        "chatocigenerativeai": ("langchain-oci", "langchain_oci.ChatOCIGenAI", "oci_chat"),
+        "chatocimodeldeployment": (
+            "langchain-oci",
+            "langchain_oci.ChatOCIModelDeployment",
+            "oci_deployment",
+        ),
         "chatbedrock": ("langchain-aws", "langchain_aws.ChatBedrock", "bedrock_converse"),
         "chatvertexai": (
             "langchain-google-vertexai",
@@ -194,6 +200,8 @@ SDK_PINNED_VERSIONS = MappingProxyType(
     {
         "chatabso": "0.1.3",
         "chatwatsonx": "1.1.0",
+        "chatocigenerativeai": "0.3.2",
+        "chatocimodeldeployment": "0.3.2",
         "chatbedrock": "1.7.6",
         "chatvertexai": "3.2.4",
         "chatanthropicvertex": "3.2.4",
@@ -226,6 +234,12 @@ SDK_PINNED_DEPENDENCIES = MappingProxyType(
     {
         "chatabso": MappingProxyType({"langchain-openai": "0.2.14"}),
         "chatwatsonx": MappingProxyType({"ibm-watsonx-ai": "1.7.2", "langchain-openai": "1.6.2"}),
+        "chatocigenerativeai": MappingProxyType(
+            {"oci": "2.186.0", "langchain-openai": "1.6.2", "httpx-sse": "0.4.3"}
+        ),
+        "chatocimodeldeployment": MappingProxyType(
+            {"oci": "2.186.0", "langchain-openai": "1.6.2", "httpx-sse": "0.4.3"}
+        ),
         "chatbedrock": MappingProxyType(
             {"boto3": "1.43.94", "botocore": "1.43.94", "langchain-core": "1.6.3"}
         ),

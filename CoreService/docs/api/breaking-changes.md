@@ -359,3 +359,10 @@ API rc.62 新增 BedrockOptions、ProviderDefinition.bedrock 与 bedrock_convers
 API rc.63 新增 WatsonxOptions、ProviderDefinition.watsonx 和 watsonx_chat 协议枚举。Schema 308 → 309，151 操作/113 路径不变。严格字段/枚举客户端需重新生成后读取目录或使用新接入。旧配置省略新字段保持序列化与激活摘要兼容，无数据库迁移。
 
 Watsonx 必须配置日期版本与项目或空间；IAM API Key 和已有 Bearer 明确区分。基础模型支持目录发现，部署 ID 手动配置。SDK 依赖首次使用 1.1 源码锁，旧 CLI 应升级到支持 source_builds/build_requirements 的版本再安装，不得删除锁字段绕过验证。
+
+
+## 2026-09-16：OCI 选项与协议（严格客户端需更新）
+
+API rc.64 新增 OCIOptions、ProviderDefinition.oci、oci_chat 与 oci_deployment 枚举；Schema 309 → 310，151 操作/113 路径不变。严格字段/枚举客户端须重新生成；旧配置省略新字段时保持序列化与激活摘要兼容，无数据库迁移。
+
+OCI 必须配置 compartment 和明确认证模式；API Key/安全令牌使用 JSON 凭据，外部 profile 必须显式给出配置文件。部署 base_url 为不含 /predict 的部署根，route 固定为 chat completions，不能通过 SDK 改写。模型发现不隐式获得控制平面权限，返回 422 并要求配置模型 ID。详见[OCI 接入](../implementation/oci-sdk.md)。

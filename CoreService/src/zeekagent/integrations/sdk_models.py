@@ -161,6 +161,10 @@ class SDKSession:
                     while True:
                         frame = await channel.read()
                         if frame.get("kind") == "http_request":
+                            if request.get("action") == "identity":
+                                raise ValueError(
+                                    "Identity workers cannot dispatch inference requests."
+                                )
                             if relay is not None:
                                 await relay
                             relay = asyncio.create_task(self._relay(channel, frame, runpod))
@@ -174,6 +178,10 @@ class SDKSession:
                                 raise ValueError("The SDK returned a non-assistant chunk.")
                             yield frame
                         elif frame.get("kind") == "models" and request.get("action") == "discover":
+                            yield frame
+                        elif (
+                            frame.get("kind") == "identity" and request.get("action") == "identity"
+                        ):
                             yield frame
                         elif frame.get("kind") == "complete":
                             if relay is not None:
@@ -265,6 +273,10 @@ class SDKSession:
             url = httpx2.URL(frame["url"])
             endpoint = httpx2.URL(self.provider.base_url)
             suffix = "/chat/completions"
+            if self.provider.oci is not None:
+                suffix = (
+                    "/20231130/actions/chat" if self.provider.protocol == "oci_chat" else "/predict"
+                )
             if self.provider.bedrock is not None:
                 suffix = f"/model/{self.model_name}/converse-stream"
             if self.provider.watsonx is not None:
@@ -466,6 +478,11 @@ class SDKChatModel(BaseChatModel):
         }
         if binding.profile.reasoning_effort is not None:
             parameters["reasoning_effort"] = binding.profile.reasoning_effort
+        if binding.provider.oci is not None:
+            parameters["oci"] = {
+                "compartment_id": binding.provider.oci.compartment_id,
+                "dialect": binding.provider.oci.dialect,
+            }
         if binding.provider.cloudflare is not None:
             parameters["account_id"] = binding.provider.cloudflare.account_id
         if binding.provider.abso is not None:

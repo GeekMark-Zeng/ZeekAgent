@@ -9,6 +9,7 @@ from pydantic import ConfigDict, Field, StrictBool, field_validator, model_valid
 
 from zeekagent.domain.configuration import ResourceSource, WriteScope
 from zeekagent.domain.models import Diagnostic, PositiveInt, StrictModel
+from zeekagent.domain.oci import OCIOptions
 from zeekagent.domain.provider_integrations import (
     IntegrationId,
     ProviderProtocol,
@@ -232,6 +233,25 @@ class ProviderDefinition(StrictModel):
                 {
                     "if": {
                         "required": ["integration_id"],
+                        "properties": {
+                            "integration_id": {
+                                "enum": ["chatocigenerativeai", "chatocimodeldeployment"]
+                            }
+                        },
+                    },
+                    "then": {
+                        "required": ["oci", "sdk_runtime_ref"],
+                        "properties": {
+                            "oci": {"type": "object"},
+                            "sdk_runtime_ref": {"type": "string"},
+                            "protocol": {"enum": ["oci_chat", "oci_deployment"]},
+                        },
+                    },
+                    "else": {"properties": {"oci": {"type": "null"}}},
+                },
+                {
+                    "if": {
+                        "required": ["integration_id"],
                         "properties": {"integration_id": {"const": "chatwatsonx"}},
                     },
                     "then": {
@@ -390,6 +410,7 @@ class ProviderDefinition(StrictModel):
     )
     credential_ref: NonemptyString | None = None
     watsonx: WatsonxOptions | None = Field(default=None, exclude_if=lambda value: value is None)
+    oci: OCIOptions | None = Field(default=None, exclude_if=lambda value: value is None)
     bedrock: BedrockOptions | None = Field(
         default=None,
         exclude_if=lambda value: value is None,
@@ -414,6 +435,16 @@ class ProviderDefinition(StrictModel):
     @model_validator(mode="after")
     def model_names_are_unique(self) -> Self:
         validate_integration_protocol(self.integration_id, self.protocol, self.sdk_runtime_ref)
+        if (self.integration_id in {"chatocigenerativeai", "chatocimodeldeployment"}) != (
+            self.oci is not None
+        ):
+            raise ValueError("OCI options are required only for OCI integrations.")
+        if (
+            self.oci is not None
+            and self.oci.auth_mode == "profile"
+            and self.credential_ref is not None
+        ):
+            raise ValueError("OCI profile authentication cannot also select an API key reference.")
         if (self.integration_id == "chatabso") != (self.abso is not None):
             raise ValueError("Abso routing options are required only for ChatAbso.")
         if (self.integration_id == "azurechatopenai") != (self.azure_openai is not None):

@@ -10,7 +10,7 @@
 
 用户要求连续完成剩余可实现工作，不以阶段结束作为停止点；真实账号、实机和外部环境验收由用户按独立清单执行。未实现的 Provider 仍属于代码待办，不能转写为人工验收。
 
-- [ ] RLS01 补齐本轮起始的 22 个原生 Provider/特殊运行时、配置与依赖验证；本轮已完成 17 个，当前剩余 5 个。自动云身份与特殊运行时仍按具体能力跟踪，不能把已安装依赖写成已实现。
+- [ ] RLS01 补齐本轮起始的 22 个原生 Provider/特殊运行时、配置与依赖验证；本轮已完成 19 个，当前剩余 3 个。自动云身份与特殊运行时仍按具体能力跟踪，不能把已安装依赖写成已实现。
 - [ ] RLS02 收拢全部需求与 API、恢复/权限/并发验证，完成一次按固定清单分组的完整回归。
 - [ ] RLS03 完成发布包、干净环境安装与升级/恢复核对、版本和许可证/来源记录。
   - [x] I27d 固定核心 pip 26.2.1，隔离安装与解析使用明确目标解释器，修复版本式 extras 安装失败；真实本地 wheel 和 37 项定向验证通过，见[安装工具链](installer-toolchain.md)。
@@ -114,6 +114,7 @@
       - [x] I07m3ag Vertex Gemini/Anthropic 明确云目标接入；22 项原生场景、19 项 HTTP/协议/错误/版本回归及 22 项目录契约回归通过。见[接入说明](vertex-sdk.md)。
       - [x] I07m3ah Bedrock 原生 Converse 接入；17 项原生/错误场景、5 项 HTTP/协议/版本回归及 22 项目录契约回归通过。见[接入说明](bedrock-sdk.md)。
       - [x] I07m3ai Watsonx 原生接入与 IAM 认证；14 项原生/错误/分页场景、8 项 IAM 场景、10 项配置/API 场景及 22 项目录契约回归通过。见[接入说明](watsonx-sdk.md)。
+      - [x] I07m3aj OCI 原生推理与独立签名；18 项原生/签名/错误/Schema 场景、8 项配置/API 场景及 22 项目录契约回归通过。见[接入说明](oci-sdk.md)。
       - [ ] I07m3b 自动依赖解析、更多平台锁、其他旧 LangChain 0.3 组合、其他 SDK 客户端构造和完整联合验收；AIMLAPI/Featherless 及 Duel/NetMind 0.3 组合分别在 I07m3h/I07m3i 验证，其他组合继续承接。
         - [x] I07m3b1 目标机器原生 pip 解析、已有版本约束、完整 wheel 哈希计划、只生成/不激活、失败与取消清理；33 项相关测试及 Windows 39 包实际解析/安装/原生 worker 调用通过，见[依赖解析](sdk-resolution.md)。其他平台实机与其余 SDK 联合验收仍保留。
     - [ ] I07m4 全目录契约测试、可复现端点调用、安装/重启/撤销联合验证；特殊云认证、本地平台和真实账户验收分别记录，不伪造已验证状态。
@@ -308,7 +309,7 @@ D40 范围更新：V1 保留 token／费用展示及估算/未知标记，token�
 | R18 V2 | 保留规划：Sim、市场/更新、C 记忆、二层委托、增量 checkpoint、压缩可视化、云同步；D29 代码节点亦属 V2 |
 | A19 补充工程约束 | I02–I06、I08–I09、I11、I25–I27 |
 
-当前进度：I07m3ai 已完成。I07m3ah 已完成。I07m3ag 已完成。I07m3af 已完成。I07m3ae 已完成。I07m3ad 已完成。I07m3ac 已完成。I07m3ab 已完成。I07m3aa 已完成。I07m3z 已完成。I07m3y 已完成。I07m3x 已完成。I07m3w 已完成。I07m3v 已完成。I07m3u AlephantAI 接入已完成。I07m3t DigitalOcean Gradient 接入已完成。I07m2e Cloudflare Workers AI 接入已完成。I07m3s Pipeshift 接入已完成。I07m3r AI21 接入已完成。运行时与设计 rc.63 为 151 个操作、113 条路径，设计含 309 个模型。内置目录 83 项，78 available / 5 pending，65 个 SDK worker、13 项核心客户端、81 种条目/协议组合。I07m3b1 目标机器依赖解析及 I07m3k/I07m2d/I07m3l 三项接入完成，I07m3m 再接入 Writer/Yutori，I07m3n 接通 Hugging Face 远端推理，I07m3o 接入 LiteLLM、I07m3p 接通 Cohere V2；I25i/I26g5 记录业务写入排队和合并本地回归。九个父任务按现有实现证据更新，不把勾选当作新增工作量。正式发布剩余暂估 11%–20%、6–11 开发人日（环境齐备），尚未达到剩余 10% 以内；其余 Provider、真实服务、Docker/平台及最终发布继续，详见[回归与缺口](release-regression.md)和[连续实施计划](delivery-plan.md)。早期子项保留当时范围，当前状态以父项及最新记录为准。
+当前进度：I07m3aj 已完成。I07m3ai 已完成。I07m3ah 已完成。I07m3ag 已完成。I07m3af 已完成。I07m3ae 已完成。I07m3ad 已完成。I07m3ac 已完成。I07m3ab 已完成。I07m3aa 已完成。I07m3z 已完成。I07m3y 已完成。I07m3x 已完成。I07m3w 已完成。I07m3v 已完成。I07m3u AlephantAI 接入已完成。I07m3t DigitalOcean Gradient 接入已完成。I07m2e Cloudflare Workers AI 接入已完成。I07m3s Pipeshift 接入已完成。I07m3r AI21 接入已完成。运行时与设计 rc.64 为 151 个操作、113 条路径，设计含 310 个模型。内置目录 83 项，80 available / 3 pending，67 个 SDK worker、13 项核心客户端、83 种条目/协议组合。I07m3b1 目标机器依赖解析及 I07m3k/I07m2d/I07m3l 三项接入完成，I07m3m 再接入 Writer/Yutori，I07m3n 接通 Hugging Face 远端推理，I07m3o 接入 LiteLLM、I07m3p 接通 Cohere V2；I25i/I26g5 记录业务写入排队和合并本地回归。九个父任务按现有实现证据更新，不把勾选当作新增工作量。正式发布剩余暂估 11%–20%、6–11 开发人日（环境齐备），尚未达到剩余 10% 以内；其余 Provider、真实服务、Docker/平台及最终发布继续，详见[回归与缺口](release-regression.md)和[连续实施计划](delivery-plan.md)。早期子项保留当时范围，当前状态以父项及最新记录为准。
 
 
 2026-09-15 I07m3u：AlephantAI 原生 SDK、42 包 Windows 完整锁已安装；15 项原生/HTTP 场景和 22 项目录/契约回归通过。目录 62 available / 21 pending、49 SDK、65 条目/协议组合；API rc.56、151 操作/113 路径/305 Schema 不变。
@@ -354,3 +355,6 @@ D40 范围更新：V1 保留 token／费用展示及估算/未知标记，token�
 
 
 2026-09-16 I07m3ai：Watsonx 原生接入与 IAM 认证。14 项原生/错误/分页场景、8 项 IAM 场景、10 项配置/API 场景及 22 项目录契约回归通过。 目录 78 available / 5 pending、65 SDK、81 条目/协议组合；API rc.63 新增 WatsonxOptions 和协议；151 操作/113 路径不变，309 Schema。
+
+
+2026-09-16 I07m3aj：OCI 原生推理与独立签名。18 项原生/签名/错误/Schema 场景、8 项配置/API 场景及 22 项目录契约回归通过。 目录 80 available / 3 pending、67 SDK、83 条目/协议组合；API rc.64 新增 OCIOptions 和两种协议；151 操作/113 路径不变，310 Schema。

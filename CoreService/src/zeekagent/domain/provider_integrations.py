@@ -23,6 +23,8 @@ ProviderProtocol = Literal[
     "anthropic_vertex",
     "bedrock_converse",
     "watsonx_chat",
+    "oci_chat",
+    "oci_deployment",
 ]
 IntegrationId = Annotated[str, Field(pattern=r"^[a-z0-9][a-z0-9-]{0,79}$")]
 SDKRuntimeRef = Annotated[str, Field(pattern=r"^sdk_[a-f0-9]{64}$")]
@@ -97,6 +99,8 @@ def validate_integration_protocol(
             "anthropic_vertex",
             "bedrock_converse",
             "watsonx_chat",
+            "oci_chat",
+            "oci_deployment",
         }
         and integration_id not in SDK_ADAPTERS
     ):

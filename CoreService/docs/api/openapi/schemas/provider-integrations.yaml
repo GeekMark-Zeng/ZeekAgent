@@ -54,6 +54,8 @@ ProviderIntegration:
         - anthropic_vertex
         - bedrock_converse
         - watsonx_chat
+        - oci_chat
+        - oci_deployment
         type: string
       title: Supported Protocols
       type: array
@@ -76,6 +78,8 @@ ProviderIntegration:
         - anthropic_vertex
         - bedrock_converse
         - watsonx_chat
+        - oci_chat
+        - oci_deployment
       title: Default Base Urls
       type: object
       description: Suggested public roots, never automatically contacted or substituted for explicit configuration.
