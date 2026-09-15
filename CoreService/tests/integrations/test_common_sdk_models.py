@@ -602,6 +602,7 @@ async def test_native_rate_limit_is_retryable_without_hidden_worker_retries(
         "chatxinference",
         "chatdiffbot",
         "chatseekrflow",
+        "azureaichatcompletionsmodel",
     ],
     indirect=True,
 )

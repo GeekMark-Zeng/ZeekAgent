@@ -291,3 +291,10 @@ I07m3t 同时修复原生流错误的可观察行为：AI21、Cloudflare、Gradi
 2026-09-16 I27d：固定 pip 26.2.1，通过 --python 管理不含 pip 的独立环境，修复版本式 extras 的安装失败。37 项定向验证、真实本地 wheel 安装及实际 SDK 依赖解析通过；其余核心锁定包版本未改变。
 
 不改变 HTTP/JSON 契约或 SDK 引用。核心依赖增加固定 pip，SDK 新环境不再附带 Python 自带的旧 pip；开发源码更新须同步依赖。详见[安装工具链](../implementation/installer-toolchain.md)。
+
+
+## 2026-09-16：Azure AI 当前原生类接入（兼容新增）
+
+目录历史类名在固定发行包中映射到 AzureAIOpenAIApiChatModel；使用当前官方 OpenAI API 类、明确资源端点和受控客户端，不依赖已退役 Inference SDK。72 包锁已安装，普通和结构化流均保留原始用量；自动 Entra 获取/刷新与项目管理仍未接入。
+
+新增可用目录条目，未新增 API 字段、路径、默认权限或数据迁移，API 保持 rc.56。

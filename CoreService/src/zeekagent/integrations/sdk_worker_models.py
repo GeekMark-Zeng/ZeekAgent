@@ -30,6 +30,7 @@ OPENAI_RESOURCE_ADAPTERS = frozenset(
         "chatempiriolabs",
         "chattelnyx",
         "modelscopechatendpoint",
+        "azureaichatcompletionsmodel",
     }
 )
 
@@ -79,6 +80,11 @@ async def native_model(
         common.pop("output_version")
     if "profile" not in core_fields:
         parameters.pop("profile", None)
+    if integration_id == "azureaichatcompletionsmodel":
+        adapter = importlib.import_module(
+            "zeekagent.integrations.sdk_worker_azure_ai" if __package__ else "sdk_worker_azure_ai"
+        )
+        model_class = adapter.azure_ai_class(model_class)
     if integration_id in {
         "chattogether",
         "chatcerebras",
@@ -331,6 +337,13 @@ async def native_model(
                             )
                             if integration_id == "chatcrusoe":
                                 parameters["crusoe_api_base"] = client_parameters["base_url"]
+                            elif integration_id == "azureaichatcompletionsmodel":
+                                parameters.update(
+                                    endpoint=client_parameters["base_url"],
+                                    credential="zeek-managed-credential",
+                                    project_endpoint=None,
+                                    api_version=None,
+                                )
                             elif integration_id == "modelscopechatendpoint":
                                 parameters.pop("use_responses_api")
                                 parameters["modelscope_sdk_token"] = "zeek-managed-credential"

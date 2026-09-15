@@ -146,6 +146,11 @@ SDK_ADAPTERS = MappingProxyType(
         ),
         "chatkserve": ("langchain-kserve", "langchain_kserve.ChatKServe", "openai_chat"),
         "chatdiffbot": ("langchain-diffbot", "langchain_diffbot.ChatDiffbot", "openai_chat"),
+        "azureaichatcompletionsmodel": (
+            "langchain-azure-ai",
+            "langchain_azure_ai.chat_models.AzureAIChatCompletionsModel",
+            "openai_chat",
+        ),
         "chatseekrflow": (
             "langchain-seekrflow",
             "langchain_seekrflow.ChatSeekrFlow",
@@ -180,10 +185,14 @@ SDK_PINNED_VERSIONS = MappingProxyType(
         "chatxinference": "0.1.2",
         "chatdiffbot": "0.1.1",
         "chatseekrflow": "0.1.0",
+        "azureaichatcompletionsmodel": "1.2.10",
     }
 )
 SDK_PINNED_DEPENDENCIES = MappingProxyType(
     {
+        "azureaichatcompletionsmodel": MappingProxyType(
+            {"openai": "3.14.0", "azure-core": "1.41.0", "langchain-openai": "1.6.2"}
+        ),
         "apertis": MappingProxyType({"apertis": "0.3.0"}),
         "chatsarvam": MappingProxyType({"sarvamai": "0.1.33"}),
         "modelscopechatendpoint": MappingProxyType(

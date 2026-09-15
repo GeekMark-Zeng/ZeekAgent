@@ -85,6 +85,7 @@ CoreService/docs/
 | [Cohere V2 原生接入](implementation/cohere-sdk.md) | 原生协议、思考开关、工具参数流、模型分页与 rc.55 迁移 |
 | [DigitalOcean Gradient 原生接入](implementation/gradient-sdk.md) | 固定 SDK、同步传输、工具/图片/用量边界 |
 | [AlephantAI 原生接入](implementation/alephant-sdk.md) | 网关、独立依赖锁及原生接口验证 |
+| [Azure AI 当前原生类接入](implementation/azure-ai-sdk.md) | 原生构造、依赖锁、协议与验收边界 |
 | [SeekrFlow 原生请求与模型列表](implementation/seekrflow-sdk.md) | 原生构造、依赖锁、协议与验收边界 |
 | [Diffbot RAG Chat 原生接入](implementation/diffbot-sdk.md) | 原生构造、依赖锁、协议与验收边界 |
 | [Xinference 远端原生客户端接入](implementation/xinference-sdk.md) | 原生构造、依赖锁、协议与验收边界 |
