@@ -19,3 +19,6 @@ Gemini 保留原生请求/响应转换，使用当前 beta 消息类型进行序
 API rc.61 新增 VertexOptions、ProviderDefinition.vertex 和两个协议枚举，Schema 306 → 307；151 操作、113 路径不变。严格字段/枚举客户端读取新目录或配置新类型前须更新生成代码，旧类型省略新字段后的序列化和激活摘要不变。没有数据库迁移。
 
 验证覆盖真实 SDK 进程、图片不另发请求、项目/区域/认证路径、签名工具续轮、结构化结果、公开 reasoning、实际及未知用量、流中断、取消、HTTP Run/Context、协议拒绝与 SDK 版本；真实 Google Cloud 项目和其他平台见[用户验收](user-acceptance.md)。来源：docs-langchain/reference-langchain 资料与固定包源码，以及 [Vertex 流式推理](https://docs.cloud.google.com/vertex-ai/generative-ai/docs/reference/rpc/google.cloud.aiplatform.v1)、[工具调用与思考签名](https://docs.cloud.google.com/vertex-ai/generative-ai/docs/multimodal/function-calling)、[Claude 请求路径](https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/partner-models/claude/use-claude)。本机模拟通过不代表真实账号验收通过。
+
+
+2026-09-16 后续更新：本页记录初始明确端点接入阶段；自动身份获取与刷新已由 [I07m3am](cloud-identity.md) 完成。当前 V1 继续使用明确推理端点，模型管理目录、项目连接发现和部署不由身份配置自动开启。

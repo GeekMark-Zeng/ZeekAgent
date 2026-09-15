@@ -263,19 +263,31 @@ SDK_PINNED_DEPENDENCIES = MappingProxyType(
             {"boto3": "1.43.94", "botocore": "1.43.94", "langchain-core": "1.6.3"}
         ),
         "chatvertexai": MappingProxyType(
-            {"google-cloud-aiplatform": "1.165.1", "httpx-sse": "0.4.3", "langchain-core": "1.6.3"}
+            {
+                "google-cloud-aiplatform": "1.165.1",
+                "httpx-sse": "0.4.3",
+                "langchain-core": "1.6.3",
+                "google-auth": "2.58.0",
+            }
         ),
         "chatanthropicvertex": MappingProxyType(
-            {"anthropic": "0.125.0", "langchain-core": "1.6.3"}
+            {"anthropic": "0.125.0", "langchain-core": "1.6.3", "google-auth": "2.58.0"}
         ),
         "chatkinetica": MappingProxyType({"gpudb": "7.2.3.12", "langchain-openai": "1.6.2"}),
         "chatrunpod": MappingProxyType({"langchain-openai": "0.2.14"}),
         "chatcontextual": MappingProxyType(
             {"contextual-client": "0.4.0", "langchain-openai": "0.2.14"}
         ),
-        "chatdatabricks": MappingProxyType({"langchain-openai": "1.6.2", "openai": "3.14.0"}),
+        "chatdatabricks": MappingProxyType(
+            {"langchain-openai": "1.6.2", "openai": "3.14.0", "databricks-sdk": "0.139.0"}
+        ),
         "azureaichatcompletionsmodel": MappingProxyType(
-            {"openai": "3.14.0", "azure-core": "1.41.0", "langchain-openai": "1.6.2"}
+            {
+                "openai": "3.14.0",
+                "azure-core": "1.41.0",
+                "langchain-openai": "1.6.2",
+                "azure-identity": "1.25.3",
+            }
         ),
         "apertis": MappingProxyType({"apertis": "0.3.0"}),
         "chatsarvam": MappingProxyType({"sarvamai": "0.1.33"}),

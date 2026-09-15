@@ -19,3 +19,6 @@ Profile.name 可为模型 ID 或 ARN，原生 Boto 执行 `POST /model/{modelId}
 API rc.62 新增 BedrockOptions、ProviderDefinition.bedrock 与 bedrock_converse 协议，Schema 307 → 308；151 操作/113 路径不变。严格字段/枚举客户端须更新生成代码后使用新接入或读取目录；旧类型省略新字段后的序列化和激活摘要保持不变，无数据库迁移。
 
 已验证原生二进制流、明确认证、图片、工具两轮、Schema、公开思考、实际/未知用量、取消、中断、ARN/显式基础模型提示、HTTP 错误和 Run/Context。依据固定 SDK 源码及官方 [Bedrock API Key](https://docs.aws.amazon.com/en_us/bedrock/latest/userguide/api-keys-use.html)、[ConverseStream](https://docs.aws.amazon.com/bedrock/latest/APIReference/API_runtime_ConverseStream.html)、[结构化输出](https://docs.aws.amazon.com/bedrock/latest/userguide/structured-output.html)。本机模拟验证不代表真实云账号验收通过。
+
+
+2026-09-16 后续更新：本页记录初始明确端点接入阶段；自动身份获取与刷新已由 [I07m3am](cloud-identity.md) 完成。当前 V1 继续使用明确推理端点，模型管理目录、项目连接发现和部署不由身份配置自动开启。

@@ -7,6 +7,7 @@ from urllib.parse import urlsplit
 
 from pydantic import ConfigDict, Field, StrictBool, field_validator, model_validator
 
+from zeekagent.domain.cloud_identity import CloudIdentityOptions, secret_identity
 from zeekagent.domain.configuration import ResourceSource, WriteScope
 from zeekagent.domain.model_wrappers import KalibrOptions, SpendGuardOptions
 from zeekagent.domain.models import Diagnostic, PositiveInt, StrictModel
@@ -472,6 +473,9 @@ class ProviderDefinition(StrictModel):
     credential_ref: NonemptyString | None = None
     watsonx: WatsonxOptions | None = Field(default=None, exclude_if=lambda value: value is None)
     oci: OCIOptions | None = Field(default=None, exclude_if=lambda value: value is None)
+    cloud_identity: CloudIdentityOptions | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
     kalibr: KalibrOptions | None = Field(default=None, exclude_if=lambda value: value is None)
     spendguard: SpendGuardOptions | None = Field(
         default=None, exclude_if=lambda value: value is None
@@ -506,6 +510,22 @@ class ProviderDefinition(StrictModel):
     @model_validator(mode="after")
     def model_names_are_unique(self) -> Self:
         validate_integration_protocol(self.integration_id, self.protocol, self.sdk_runtime_ref)
+        if self.cloud_identity is not None:
+            mode = self.cloud_identity.mode
+            allowed_ids = {
+                "azure": {"azurechatopenai", "azureaichatcompletionsmodel"},
+                "google": {"chatvertexai", "chatanthropicvertex"},
+                "aws": {"chatbedrock"},
+                "databricks": {"chatdatabricks"},
+            }[mode.split("_", 1)[0]]
+            if self.integration_id not in allowed_ids:
+                raise ValueError("Cloud identity mode does not match this provider.")
+            if self.cloud_identity.sdk_runtime_ref is None and self.sdk_runtime_ref is None:
+                raise ValueError("Cloud identity requires an installed authentication SDK runtime.")
+            if secret_identity(mode) != (self.credential_ref is not None):
+                raise ValueError(
+                    "Select a credential reference only for a secret-based cloud identity."
+                )
         if (self.integration_id == "chatkalibr") != (self.kalibr is not None):
             raise ValueError("Kalibr options are required only for ChatKalibr.")
         if (self.integration_id == "spendguardchatmodel") != (self.spendguard is not None):

@@ -268,3 +268,79 @@ SpendGuardOptions:
   - claim_amount_atomic
   title: SpendGuardOptions
   type: object
+CloudIdentityOptions:
+  additionalProperties: false
+  properties:
+    mode:
+      enum:
+      - azure_cli
+      - azure_client_secret
+      - azure_managed_identity
+      - google_adc
+      - google_service_account
+      - aws_profile
+      - aws_keys
+      - databricks_profile
+      - databricks_oauth
+      title: Mode
+      type: string
+    sdk_runtime_ref:
+      anyOf:
+      - pattern: ^sdk_[a-f0-9]{64}$
+        type: string
+      - type: 'null'
+      default: null
+      title: Sdk Runtime Ref
+    tenant_id:
+      anyOf:
+      - minLength: 1
+        type: string
+      - type: 'null'
+      default: null
+      title: Tenant Id
+    client_id:
+      anyOf:
+      - minLength: 1
+        type: string
+      - type: 'null'
+      default: null
+      title: Client Id
+    profile:
+      anyOf:
+      - minLength: 1
+        type: string
+      - type: 'null'
+      default: null
+      title: Profile
+    config_path:
+      anyOf:
+      - minLength: 1
+        type: string
+      - type: 'null'
+      default: null
+      title: Config Path
+    credentials_path:
+      anyOf:
+      - minLength: 1
+        type: string
+      - type: 'null'
+      default: null
+      title: Credentials Path
+    scope:
+      anyOf:
+      - pattern: ^https://[^\s]+/\.default$
+        type: string
+      - type: 'null'
+      default: null
+      title: Scope
+    authority:
+      anyOf:
+      - pattern: ^[a-z0-9][a-z0-9.-]+$
+        type: string
+      - type: 'null'
+      default: null
+      title: Authority
+  required:
+  - mode
+  title: CloudIdentityOptions
+  type: object

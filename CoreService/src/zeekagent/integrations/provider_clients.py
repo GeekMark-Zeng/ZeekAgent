@@ -276,7 +276,45 @@ async def provider_clients(
             request.headers.pop(name, None)
         if shroud is not None:
             request.headers["X-Shroud-Provider"] = shroud.upstream_provider
-        if definition.oci is not None and not embedding:
+        if definition.cloud_identity is not None and not embedding:
+            from zeekagent.integrations.cloud_identity import cloud_headers
+
+            if data_dir is None:
+                raise ServiceError(
+                    ErrorCode.DEPENDENCY_UNAVAILABLE,
+                    "Cloud authentication requires SDK runtime storage.",
+                    503,
+                )
+            cloud_secret: str | None = None
+            if definition.credential_ref is not None:
+                cloud_value = await credentials.resolve(
+                    definition.credential_ref, kind="provider_api_key", workspace_id=workspace_id
+                )
+                if not isinstance(cloud_value, str):
+                    raise ServiceError(
+                        ErrorCode.CREDENTIAL_UNAVAILABLE,
+                        "Cloud identity requires a string credential.",
+                        503,
+                    )
+                cloud_secret = cloud_value
+            identity_headers = await cloud_headers(
+                definition, data_dir, request, cloud_secret, authorize, timeout_seconds
+            )
+            await authorize()
+            if (
+                definition.credential_ref is not None
+                and await credentials.resolve(
+                    definition.credential_ref, kind="provider_api_key", workspace_id=workspace_id
+                )
+                != cloud_secret
+            ):
+                raise ServiceError(
+                    ErrorCode.CREDENTIAL_UNAVAILABLE,
+                    "Cloud credential changed during authentication.",
+                    503,
+                )
+            request.headers.update(identity_headers)
+        elif definition.oci is not None and not embedding:
             from zeekagent.integrations.oci_identity import sign_request
 
             if data_dir is None:

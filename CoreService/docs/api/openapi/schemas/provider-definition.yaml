@@ -348,6 +348,11 @@ ProviderDefinition:
       - $ref: ../openapi.yaml#/components/schemas/OCIOptions
       - type: 'null'
       default: null
+    cloud_identity:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/CloudIdentityOptions
+      - type: 'null'
+      default: null
     kalibr:
       anyOf:
       - $ref: ../openapi.yaml#/components/schemas/KalibrOptions

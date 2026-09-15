@@ -382,3 +382,12 @@ API rc.66 新增 KalibrOptions、SpendGuardOptions、ProviderDefinition.kalibr/s
 运行/Job 的内部 ModelBinding 增加可省略的 dependencies，用于冻结底层模型；旧快照缺失该字段时按空集合读取，无数据库迁移。OpenAPI YAML 的 ProviderDefinition 与 Provider 选项拆入 provider-definition.yaml/provider-options.yaml，分发 YAML 契约时须同时包含；单文件 openapi.json 仍可使用。
 
 详见[包装型 Provider](../implementation/model-wrappers.md)。目录完成不代表外部 Sidecar 或 Mac 已验收，也不代表最终发布检查完成。
+
+
+## 2026-09-16：云身份及配置路径（含收紧变更）
+
+API rc.67 新增 CloudIdentityOptions、ProviderDefinition.cloud_identity；Schema 312 → 313，151 操作/113 路径不变。严格字段客户端需更新。未选择云身份的既有 Provider 保持原认证行为，无数据库迁移。
+
+OCI 的 config_file 不再接受普通相对路径，以免重启后服务工作目录变化指向不同身份文件。升级前把该路径改成原文件的绝对路径或 ~/ 路径；新 cloud_identity 的 config_path/credentials_path 同样遵守此约定。
+
+云身份模式必须匹配 Provider；仅密钥型模式使用 credential_ref，profile/ADC/CLI/托管身份模式不能混用它。AzureChatOpenAI 必须另选已安装的 Azure 身份 SDK 引用。详情及模式表见[云身份](../implementation/cloud-identity.md)。

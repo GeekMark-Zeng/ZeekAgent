@@ -177,6 +177,7 @@ class ModelDiscovery:
             timeout_seconds=self.settings.limits.tool_timeout_seconds,
             max_response_bytes=self.settings.max_request_bytes,
             discovery=True,
+            data_dir=self.settings.data_dir,
         ) as clients:
             if provider.definition.cloudflare is not None:
                 assert clients.http is not None

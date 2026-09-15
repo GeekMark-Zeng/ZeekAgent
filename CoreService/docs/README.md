@@ -87,6 +87,7 @@ CoreService/docs/
 | [DigitalOcean Gradient 原生接入](implementation/gradient-sdk.md) | 固定 SDK、同步传输、工具/图片/用量边界 |
 | [AlephantAI 原生接入](implementation/alephant-sdk.md) | 网关、独立依赖锁及原生接口验证 |
 | [Kalibr 与 SpendGuard 包装型 Provider](implementation/model-wrappers.md) | 原生构造、依赖锁、协议与验收边界 |
+| [原生云身份](implementation/cloud-identity.md) | Azure/Google/AWS/Databricks 身份来源、安装和刷新 |
 | [Apple 本机模型与外部工具执行桥接](implementation/apple-sdk.md) | 原生构造、依赖锁、协议与验收边界 |
 | [OCI 原生推理与独立签名](implementation/oci-sdk.md) | 原生构造、依赖锁、协议与验收边界 |
 | [Watsonx 原生接入与 IAM 认证](implementation/watsonx-sdk.md) | 原生构造、依赖锁、协议与验收边界 |

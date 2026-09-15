@@ -1,5 +1,6 @@
 """Explicit OCI inference dialect and authentication selection."""
 
+from pathlib import Path
 from typing import Literal, Self
 
 from pydantic import Field, model_validator
@@ -19,4 +20,8 @@ class OCIOptions(StrictModel):
     def explicit_profile(self) -> Self:
         if (self.auth_mode == "profile") != (self.config_file is not None):
             raise ValueError("OCI profile authentication requires an explicit config file only.")
+        if self.config_file is not None and not (
+            Path(self.config_file).is_absolute() or self.config_file.startswith(("~/", "~\\"))
+        ):
+            raise ValueError("OCI config paths must be absolute or relative to the user's home.")
         return self

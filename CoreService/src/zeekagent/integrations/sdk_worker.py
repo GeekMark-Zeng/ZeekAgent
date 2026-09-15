@@ -27,10 +27,24 @@ else:
 
 async def invoke(channel: Channel, request: dict[str, Any]) -> None:
     if request.get("action") == "identity":
-        if request["integration_id"] not in {"chatocigenerativeai", "chatocimodeldeployment"}:
+        if request["integration_id"] not in {
+            "chatocigenerativeai",
+            "chatocimodeldeployment",
+            "azureaichatcompletionsmodel",
+            "chatvertexai",
+            "chatanthropicvertex",
+            "chatbedrock",
+            "chatdatabricks",
+        }:
             raise ValueError("Identity action is not supported by this runtime.")
-        identity = importlib.import_module("sdk_worker_identity")
-        headers = await asyncio.to_thread(identity.sign_oci, request["parameters"])
+        versions = importlib.import_module("sdk_worker_clients")
+        versions.verify_client_versions(request["integration_id"])
+        if "cloud" in request["parameters"]:
+            identity = importlib.import_module("sdk_worker_cloud")
+            headers = await asyncio.to_thread(identity.cloud_headers, request["parameters"])
+        else:
+            identity = importlib.import_module("sdk_worker_identity")
+            headers = await asyncio.to_thread(identity.sign_oci, request["parameters"])
         await channel.write({"kind": "identity", "headers": headers})
         await channel.write({"kind": "complete"})
         return
