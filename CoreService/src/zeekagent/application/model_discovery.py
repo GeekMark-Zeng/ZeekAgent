@@ -114,6 +114,13 @@ class ModelDiscovery:
                 422,
             )
         payload = DiscoveryPayload(provider_id=provider_id, provider=provider)
+        if provider.definition.bedrock is not None:
+            raise ServiceError(
+                ErrorCode.MODEL_CAPABILITY_UNSUPPORTED,
+                "Bedrock model discovery requires separate control-plane access; "
+                "configure model IDs explicitly.",
+                422,
+            )
         if provider.definition.vertex is not None:
             raise ServiceError(
                 ErrorCode.MODEL_CAPABILITY_UNSUPPORTED,

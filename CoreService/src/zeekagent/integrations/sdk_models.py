@@ -265,6 +265,8 @@ class SDKSession:
             url = httpx2.URL(frame["url"])
             endpoint = httpx2.URL(self.provider.base_url)
             suffix = "/chat/completions"
+            if self.provider.bedrock is not None:
+                suffix = f"/model/{self.model_name}/converse-stream"
             if self.provider.vertex is not None:
                 vertex = self.provider.vertex
                 publisher, operation = (
@@ -462,6 +464,8 @@ class SDKChatModel(BaseChatModel):
             parameters["abso"] = binding.provider.abso.model_dump(mode="json")
         if binding.provider.vertex is not None:
             parameters["vertex"] = binding.provider.vertex.model_dump(mode="json")
+        if binding.provider.bedrock is not None:
+            parameters["bedrock"] = binding.provider.bedrock.model_dump(mode="json")
         if binding.provider.integration_id == "chatperplexity":
             parameters["use_responses_api"] = binding.provider.protocol == "openai_responses"
         if stop is not None:

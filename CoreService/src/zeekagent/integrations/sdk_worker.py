@@ -35,7 +35,7 @@ async def invoke(channel: Channel, request: dict[str, Any]) -> None:
     transport = transport_module.WorkerHTTP(
         channel,
         http_module,
-        allow_sync=integration_id in {"chatai21", "chatpipeshift", "chatgradient"},
+        allow_sync=integration_id in {"chatai21", "chatpipeshift", "chatgradient", "chatbedrock"},
     )
     try:
         await invoke_model(channel, request, transport)
@@ -143,6 +143,8 @@ async def main() -> None:
             if status is None:
                 # Direct HTTPX integrations attach HTTP status to their response object.
                 status = getattr(getattr(error, "response", None), "status_code", None)
+            if status is None and isinstance(getattr(error, "response", None), dict):
+                status = error.response.get("ResponseMetadata", {}).get("HTTPStatusCode")
             await channel.write(
                 {
                     "kind": "error",

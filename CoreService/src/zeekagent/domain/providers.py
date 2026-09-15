@@ -182,10 +182,37 @@ class VertexOptions(StrictModel):
     api_version: Literal["v1", "v1beta1"] = "v1"
 
 
+class BedrockOptions(StrictModel):
+    region: Annotated[str, Field(pattern=r"^[a-z]{2}(?:-[a-z0-9]+)+-\d+$")]
+    base_model_id: NonemptyString | None = Field(
+        default=None,
+        exclude_if=lambda value: value is None,
+        description=(
+            "Optional known foundation model for opaque inference profile IDs; "
+            "no lookup is performed."
+        ),
+    )
+
+
 class ProviderDefinition(StrictModel):
     model_config = ConfigDict(
         json_schema_extra={
             "allOf": [
+                {
+                    "if": {
+                        "required": ["integration_id"],
+                        "properties": {"integration_id": {"const": "chatbedrock"}},
+                    },
+                    "then": {
+                        "required": ["bedrock", "sdk_runtime_ref"],
+                        "properties": {
+                            "bedrock": {"type": "object"},
+                            "protocol": {"const": "bedrock_converse"},
+                            "sdk_runtime_ref": {"type": "string"},
+                        },
+                    },
+                    "else": {"properties": {"bedrock": {"type": "null"}}},
+                },
                 {
                     "if": {
                         "required": ["integration_id"],
@@ -316,6 +343,11 @@ class ProviderDefinition(StrictModel):
         description="Required only for Cloudflare Workers AI; identifies the account route.",
     )
     credential_ref: NonemptyString | None = None
+    bedrock: BedrockOptions | None = Field(
+        default=None,
+        exclude_if=lambda value: value is None,
+        description="Required only for ChatBedrock; selects the explicit AWS region.",
+    )
     vertex: VertexOptions | None = Field(
         default=None,
         exclude_if=lambda value: value is None,
@@ -344,6 +376,14 @@ class ProviderDefinition(StrictModel):
         if (self.integration_id == "chatcloudflareworkersai") != (self.cloudflare is not None):
             raise ValueError("Cloudflare account options are required only for Workers AI.")
         names = [profile.name for profile in self.model_profiles]
+        if (self.integration_id == "chatbedrock") != (self.bedrock is not None):
+            raise ValueError("Bedrock region options are required only for ChatBedrock.")
+        if self.bedrock is not None and any(
+            not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9:/._-]{0,2047}", name)
+            or any(segment in {".", ".."} for segment in name.split("/"))
+            for name in names
+        ):
+            raise ValueError("Bedrock model identifiers must be literal IDs or ARNs.")
         if (self.integration_id in {"chatvertexai", "chatanthropicvertex"}) != (
             self.vertex is not None
         ):

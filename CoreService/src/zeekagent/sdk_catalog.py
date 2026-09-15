@@ -6,6 +6,7 @@ from types import MappingProxyType
 SDK_ADAPTERS = MappingProxyType(
     {
         "chatabso": ("langchain-abso", "langchain_abso.ChatAbso", "openai_chat"),
+        "chatbedrock": ("langchain-aws", "langchain_aws.ChatBedrock", "bedrock_converse"),
         "chatvertexai": (
             "langchain-google-vertexai",
             "langchain_google_vertexai.ChatVertexAI",
@@ -191,6 +192,7 @@ SDK_ADAPTERS = MappingProxyType(
 SDK_PINNED_VERSIONS = MappingProxyType(
     {
         "chatabso": "0.1.3",
+        "chatbedrock": "1.7.6",
         "chatvertexai": "3.2.4",
         "chatanthropicvertex": "3.2.4",
         "chatkinetica": "1.3.0",
@@ -221,6 +223,9 @@ SDK_PINNED_VERSIONS = MappingProxyType(
 SDK_PINNED_DEPENDENCIES = MappingProxyType(
     {
         "chatabso": MappingProxyType({"langchain-openai": "0.2.14"}),
+        "chatbedrock": MappingProxyType(
+            {"boto3": "1.43.94", "botocore": "1.43.94", "langchain-core": "1.6.3"}
+        ),
         "chatvertexai": MappingProxyType(
             {"google-cloud-aiplatform": "1.165.1", "httpx-sse": "0.4.3", "langchain-core": "1.6.3"}
         ),

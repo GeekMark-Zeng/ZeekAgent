@@ -1779,3 +1779,12 @@
 接通两个原生入口、项目/区域/API 版本冻结与受控 Bearer、思考签名/公开思考/实际用量；两份 72 包完整锁已安装。Gemini 不删除思考签名，Anthropic 使用原生标准块转换；自动 ADC 和管理目录仍独立待办。
 
 本批仅运行受影响测试；继续执行 RLS01–RLS04，尚有 7 项接入及完整发布验证未完成，不能将人工验收文档当作剩余代码已完成。见[Vertex Gemini/Anthropic 明确云目标接入](vertex-sdk.md)。
+
+
+## 2026-09-16：Bedrock 原生 Converse 接入
+
+2026-09-16 I07m3ah：Bedrock 原生 Converse 接入。17 项原生/错误场景、5 项 HTTP/协议/版本回归及 22 项目录契约回归通过。 目录 77 available / 6 pending、64 SDK、80 条目/协议组合；API rc.62 新增 BedrockOptions 和协议；151 操作/113 路径不变，308 Schema。
+
+接通原生 Converse 消息/Schema 与 Boto 二进制事件流，受控 API Key、明确区域、ARN/基础模型提示；46 包完整锁已安装。不隐式创建管理客户端，不按未知模型名降级为非流式，自动 AWS 身份仍独立待办。
+
+本批仅运行受影响测试；继续执行 RLS01–RLS04，尚有 6 项接入及完整发布验证未完成，不能将人工验收文档当作剩余代码已完成。见[Bedrock 原生 Converse 接入](bedrock-sdk.md)。

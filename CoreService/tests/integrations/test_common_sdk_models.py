@@ -53,11 +53,10 @@ COMMON = tuple(
     if identifier
     not in {
         "chatdeepseek",
+        "chatbedrock",
         "chatcontextual",
         "chatrunpod",
         "chatkinetica",
-        "chatvertexai",
-        "chatanthropicvertex",
         "chatvertexai",
         "chatanthropicvertex",
     }
@@ -123,6 +122,10 @@ def selected_sdk(identifier, reference, credential_ref=None):
     if identifier in {"chatvertexai", "chatanthropicvertex"}:
         value["vertex"] = {"project": "test-project", "location": "us-central1"}
         value["base_url"] = "https://model.example.test"
+    if identifier == "chatbedrock":
+        value["bedrock"] = {"region": "us-east-1"}
+        value["base_url"] = "https://model.example.test"
+        value["model_profiles"][0]["name"] = "anthropic.claude-test"
     selected.provider = ProviderDefinition.model_validate(value)
     selected.profile = selected.provider.model_profiles[0]
     selected.model_ref = "test/" + selected.profile.name
@@ -651,6 +654,7 @@ async def test_native_rate_limit_is_retryable_without_hidden_worker_retries(
         "azureaichatcompletionsmodel",
         "chatdatabricks",
         "chatabso",
+        "chatbedrock",
         "chatrunpod",
         "chatkinetica",
         "chatvertexai",

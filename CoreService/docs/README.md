@@ -85,6 +85,7 @@ CoreService/docs/
 | [Cohere V2 原生接入](implementation/cohere-sdk.md) | 原生协议、思考开关、工具参数流、模型分页与 rc.55 迁移 |
 | [DigitalOcean Gradient 原生接入](implementation/gradient-sdk.md) | 固定 SDK、同步传输、工具/图片/用量边界 |
 | [AlephantAI 原生接入](implementation/alephant-sdk.md) | 网关、独立依赖锁及原生接口验证 |
+| [Bedrock 原生 Converse 接入](implementation/bedrock-sdk.md) | 原生构造、依赖锁、协议与验收边界 |
 | [Vertex Gemini/Anthropic 明确云目标接入](implementation/vertex-sdk.md) | 原生构造、依赖锁、协议与验收边界 |
 | [Kinetica 原生 SQLAssist 接入](implementation/kinetica-sdk.md) | 原生构造、依赖锁、协议与验收边界 |
 | [RunPod 原生队列端点接入](implementation/runpod-sdk.md) | 原生构造、依赖锁、协议与验收边界 |

@@ -313,6 +313,7 @@ async def provider_clients(
             "kinetica_sql",
             "google_vertex",
             "anthropic_vertex",
+            "bedrock_converse",
         }:
             yield SDKClients(None, None, async_http)
         elif definition.protocol == "anthropic_messages":

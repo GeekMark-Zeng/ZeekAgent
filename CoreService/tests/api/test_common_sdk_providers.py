@@ -96,6 +96,7 @@ async def test_common_configuration_roundtrips_and_rejects_protocol_substitution
         "kinetica_sql",
         "google_vertex",
         "anthropic_vertex",
+        "bedrock_converse",
     ],
 )
 async def test_native_protocol_cannot_use_an_unregistered_custom_sdk(provider_service, protocol):

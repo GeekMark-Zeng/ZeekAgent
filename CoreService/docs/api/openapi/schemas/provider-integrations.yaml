@@ -54,6 +54,7 @@ ProviderIntegration:
         - kinetica_sql
         - google_vertex
         - anthropic_vertex
+        - bedrock_converse
         type: string
       title: Supported Protocols
       type: array
@@ -75,6 +76,7 @@ ProviderIntegration:
         - kinetica_sql
         - google_vertex
         - anthropic_vertex
+        - bedrock_converse
       title: Default Base Urls
       type: object
       description: Suggested public roots, never automatically contacted or substituted for explicit configuration.

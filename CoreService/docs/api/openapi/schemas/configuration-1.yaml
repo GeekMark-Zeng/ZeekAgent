@@ -259,6 +259,27 @@ ProviderDefinition:
   allOf:
   - else:
       properties:
+        bedrock:
+          type: 'null'
+    if:
+      properties:
+        integration_id:
+          const: chatbedrock
+      required:
+      - integration_id
+    then:
+      properties:
+        bedrock:
+          type: object
+        protocol:
+          const: bedrock_converse
+        sdk_runtime_ref:
+          type: string
+      required:
+      - bedrock
+      - sdk_runtime_ref
+  - else:
+      properties:
         vertex:
           type: 'null'
     if:
@@ -396,6 +417,7 @@ ProviderDefinition:
       - kinetica_sql
       - google_vertex
       - anthropic_vertex
+      - bedrock_converse
     integration_id:
       anyOf:
       - pattern: ^[a-z0-9][a-z0-9-]{0,79}$
@@ -461,6 +483,12 @@ ProviderDefinition:
       - type: 'null'
       default: null
       description: Required only for Vertex; freezes project, region, and API version.
+    bedrock:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/BedrockOptions
+      - type: 'null'
+      default: null
+      description: Required only for ChatBedrock; selects the explicit AWS region.
   required:
   - name
   - protocol
@@ -1470,4 +1498,23 @@ VertexOptions:
   - project
   - location
   title: VertexOptions
+  type: object
+BedrockOptions:
+  additionalProperties: false
+  properties:
+    region:
+      pattern: ^[a-z]{2}(?:-[a-z0-9]+)+-\d+$
+      title: Region
+      type: string
+    base_model_id:
+      anyOf:
+      - minLength: 1
+        type: string
+      - type: 'null'
+      default: null
+      description: Optional known foundation model for opaque inference profile IDs; no lookup is performed.
+      title: Base Model Id
+  required:
+  - region
+  title: BedrockOptions
   type: object

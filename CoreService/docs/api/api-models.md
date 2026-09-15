@@ -4459,3 +4459,8 @@ ProviderProtocol 增加 kinetica_sql，搭配 integration_id=chatkinetica 与已
 ## rc.61：Vertex 云目标配置
 
 ProviderDefinition 增加可选 vertex，仅 chatvertexai/chatanthropicvertex 必填。VertexOptions.project 和 location 为非空路径段，api_version 为 v1（默认）或 v1beta1。Profile.name 为单个 publisher model ID，匹配 ^[A-Za-z0-9][A-Za-z0-9._@:-]{0,255}$。协议枚举分别 google_vertex/anthropic_vertex；云目标参与激活摘要和运行冻结。旧 Provider 省略字段保持序列化不变。
+
+
+## rc.62：Bedrock Converse 配置
+
+ProviderDefinition 增加可选 bedrock，仅 chatbedrock 必填。BedrockOptions.region 为 AWS 区域；可选 base_model_id 指定已知基础模型，帮助映射不透明 profile 的参数，不触发自动查询。Profile.name 支持模型 ID/ARN，禁止路径跳转、空白、查询字符和百分号转义。协议为 bedrock_converse；严格客户端更新字段与枚举，旧类型序列化不变。

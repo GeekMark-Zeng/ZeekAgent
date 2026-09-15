@@ -7,6 +7,7 @@ import pytest
 from tests.api.contracts import assert_design_schema
 from tests.api.test_providers import create
 from tests.api.test_run_execution import wait_status
+from tests.integrations.test_bedrock_sdk import bedrock_response
 from tests.integrations.test_common_sdk_models import common_sdk as common_sdk
 from tests.integrations.test_contextual_sdk import selected_contextual
 from tests.integrations.test_kinetica_sdk import kinetica_response
@@ -17,7 +18,14 @@ from zeekagent.config import AppSettings
 
 pytestmark = pytest.mark.parametrize(
     "common_sdk",
-    ["chatcontextual", "chatrunpod", "chatkinetica", "chatvertexai", "chatanthropicvertex"],
+    [
+        "chatcontextual",
+        "chatrunpod",
+        "chatkinetica",
+        "chatvertexai",
+        "chatanthropicvertex",
+        "chatbedrock",
+    ],
     indirect=True,
 )
 
@@ -30,6 +38,8 @@ async def test_native_provider_run_context_and_unsupported_discovery(
 
     def respond(request):
         sent.append(request)
+        if identifier == "chatbedrock":
+            return bedrock_response(text="Grounded response")
         if identifier in {"chatvertexai", "chatanthropicvertex"}:
             return vertex_response(identifier, text="Grounded response")
         if identifier == "chatkinetica":
@@ -64,7 +74,7 @@ async def test_native_provider_run_context_and_unsupported_discovery(
                     json={
                         "workspace_id": None,
                         "execution_mode": "trusted_local",
-                        "model_ref": provider_id + "/test-model",
+                        "model_ref": provider_id + "/" + definition["model_profiles"][0]["name"],
                     },
                 )
             ).json()
@@ -88,7 +98,9 @@ async def test_native_provider_run_context_and_unsupported_discovery(
                 )
             else:
                 assert sent[0].url.path == (
-                    "/v1/test-model/run"
+                    "/model/anthropic.claude-test/converse-stream"
+                    if identifier == "chatbedrock"
+                    else "/v1/test-model/run"
                     if identifier == "chatrunpod"
                     else "/v1/chat/completions"
                     if identifier == "chatkinetica"
