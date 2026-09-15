@@ -171,10 +171,30 @@ class CloudflareOptions(StrictModel):
     account_id: Annotated[str, Field(pattern=r"^[a-f0-9]{32}$")]
 
 
+class AbsoOptions(StrictModel):
+    fast_model: NonemptyString
+    slow_model: NonemptyString
+
+
 class ProviderDefinition(StrictModel):
     model_config = ConfigDict(
         json_schema_extra={
             "allOf": [
+                {
+                    "if": {
+                        "required": ["integration_id"],
+                        "properties": {"integration_id": {"const": "chatabso"}},
+                    },
+                    "then": {
+                        "required": ["abso", "sdk_runtime_ref"],
+                        "properties": {
+                            "abso": {"type": "object"},
+                            "sdk_runtime_ref": {"type": "string"},
+                            "protocol": {"const": "openai_chat"},
+                        },
+                    },
+                    "else": {"properties": {"abso": {"type": "null"}}},
+                },
                 {
                     "if": {
                         "required": ["integration_id"],
@@ -252,6 +272,11 @@ class ProviderDefinition(StrictModel):
         description="Required only for Cloudflare Workers AI; identifies the account route.",
     )
     credential_ref: NonemptyString | None = None
+    abso: AbsoOptions | None = Field(
+        default=None,
+        exclude_if=lambda value: value is None,
+        description="Required only for ChatAbso; selects both upstream routing candidates.",
+    )
     model_profiles: list[ModelProfile]
     embedding_profile: EmbeddingProfile | None = None
     fallback_model_refs: list[str] = Field(default_factory=list)
@@ -261,6 +286,8 @@ class ProviderDefinition(StrictModel):
     @model_validator(mode="after")
     def model_names_are_unique(self) -> Self:
         validate_integration_protocol(self.integration_id, self.protocol, self.sdk_runtime_ref)
+        if (self.integration_id == "chatabso") != (self.abso is not None):
+            raise ValueError("Abso routing options are required only for ChatAbso.")
         if (self.integration_id == "azurechatopenai") != (self.azure_openai is not None):
             raise ValueError("Azure options are required only for AzureChatOpenAI.")
         if (self.integration_id == "1claw") != (self.shroud is not None):

@@ -5,6 +5,7 @@ from types import MappingProxyType
 # Package, public import path, and default wire protocol. This is not the full UI catalog.
 SDK_ADAPTERS = MappingProxyType(
     {
+        "chatabso": ("langchain-abso", "langchain_abso.ChatAbso", "openai_chat"),
         "chatdeepseek": ("langchain-deepseek", "langchain_deepseek.ChatDeepSeek", "openai_chat"),
         "chatgroq": ("langchain-groq", "langchain_groq.ChatGroq", "openai_chat"),
         "chatopenrouter": (
@@ -172,6 +173,7 @@ SDK_ADAPTERS = MappingProxyType(
 # Adapters using pinned internal construction hooks cannot accept arbitrary SDK versions.
 SDK_PINNED_VERSIONS = MappingProxyType(
     {
+        "chatabso": "0.1.3",
         "chatnvidia": "1.4.3",
         "apertis": "0.2.0",
         "chatsarvam": "0.1.2",
@@ -196,6 +198,7 @@ SDK_PINNED_VERSIONS = MappingProxyType(
 )
 SDK_PINNED_DEPENDENCIES = MappingProxyType(
     {
+        "chatabso": MappingProxyType({"langchain-openai": "0.2.14"}),
         "chatdatabricks": MappingProxyType({"langchain-openai": "1.6.2", "openai": "3.14.0"}),
         "azureaichatcompletionsmodel": MappingProxyType(
             {"openai": "3.14.0", "azure-core": "1.41.0", "langchain-openai": "1.6.2"}

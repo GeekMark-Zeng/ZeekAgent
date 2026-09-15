@@ -432,6 +432,8 @@ class SDKChatModel(BaseChatModel):
             parameters["reasoning_effort"] = binding.profile.reasoning_effort
         if binding.provider.cloudflare is not None:
             parameters["account_id"] = binding.provider.cloudflare.account_id
+        if binding.provider.abso is not None:
+            parameters["abso"] = binding.provider.abso.model_dump(mode="json")
         if binding.provider.integration_id == "chatperplexity":
             parameters["use_responses_api"] = binding.provider.protocol == "openai_responses"
         if stop is not None:

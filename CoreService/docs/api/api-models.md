@@ -4434,3 +4434,8 @@ MemoryExtractionJobResult 新增 usage 与 diagnostics；重启前未确认的�
 | `allowed_tools` | array<string> / null | 否 | null | null 不限制此层工具集合；空数组禁用全部工具；列表不允许重复 |
 
 用户与项目限制独立取交集；workspace configuration 的 effective.permissions 是项目本层设置，effective.permission_layers 分别返回 user/workspace，不把项目 full 表示成覆盖用户硬上限。
+
+
+## rc.57：Abso 路由配置
+
+ProviderDefinition 新增可选 abso，仅 integration_id=chatabso 时必填。AbsoOptions 包含 fast_model、slow_model 两个非空字符串，表示路由的两个上游候选。Profile.name 是路由名称，不替代候选配置。两个候选都参与激活摘要和运行冻结；旧 Provider 不序列化这个未设置字段。

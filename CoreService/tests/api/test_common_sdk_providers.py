@@ -60,6 +60,7 @@ PUBLIC_REASONING_SDKS = {
     "chatseekrflow",
     "azureaichatcompletionsmodel",
     "chatdatabricks",
+    "chatabso",
 }
 
 
@@ -209,6 +210,7 @@ async def test_new_native_protocol_runs_and_discovers_through_http_jobs(
         ("chatseekrflow", "openai_chat"),
         ("azureaichatcompletionsmodel", "openai_chat"),
         ("chatdatabricks", "openai_chat"),
+        ("chatabso", "openai_chat"),
         *((identifier, "openai_chat") for identifier in EXPANDED_SDKS + CLIENT_SDKS),
     ],
     indirect=["common_sdk"],
@@ -257,6 +259,10 @@ async def test_partner_sdk_completes_http_run_and_captures_native_context(
         if identifier == "chatcohere":
             return cohere_response(reasoning="Public API reasoning")
         response = native_response(identifier)
+        if identifier == "chatabso":
+            raw = response.json()
+            raw["choices"][0]["message"]["reasoning_content"] = "Public API reasoning"
+            return httpx2.Response(200, json=raw)
         if identifier == "chatmistralai":
             return httpx2.Response(
                 200,

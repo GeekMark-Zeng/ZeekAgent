@@ -102,6 +102,8 @@ def selected_sdk(identifier, reference, credential_ref=None):
         value.update(
             cloudflare={"account_id": "a" * 32}, base_url="https://model.example.test/client/v4"
         )
+    if identifier == "chatabso":
+        value["abso"] = {"fast_model": "fast-test", "slow_model": "slow-test"}
     if identifier == "chatcohere":
         value["model_profiles"][0]["reasoning_effort"] = "enabled"
     selected.provider = ProviderDefinition.model_validate(value)
@@ -111,6 +113,33 @@ def selected_sdk(identifier, reference, credential_ref=None):
 
 
 def native_response(identifier, text="Hello", tool=False):
+    if identifier == "chatabso":
+        message = {"role": "assistant", "content": text}
+        if tool:
+            message.update(
+                content=None,
+                tool_calls=[
+                    {
+                        "id": "call_native",
+                        "type": "function",
+                        "function": {"name": "double", "arguments": '{"value":6}'},
+                    }
+                ],
+            )
+        return httpx2.Response(
+            200,
+            json={
+                "id": "abso_reply",
+                "choices": [
+                    {
+                        "index": 0,
+                        "message": message,
+                        "finish_reason": "tool_calls" if tool else "stop",
+                    }
+                ],
+                "usage": {"prompt_tokens": 4, "completion_tokens": 1, "total_tokens": 5},
+            },
+        )
     if identifier == "chatcohere":
         return cohere_response(text, tool=tool)
     if identifier == "chatperplexity":
@@ -604,6 +633,7 @@ async def test_native_rate_limit_is_retryable_without_hidden_worker_retries(
         "chatseekrflow",
         "azureaichatcompletionsmodel",
         "chatdatabricks",
+        "chatabso",
     ],
     indirect=True,
 )
@@ -652,6 +682,10 @@ async def test_native_public_reasoning_is_preserved_in_model_messages(common_sdk
             return cohere_response(reasoning="Public reasoning")
         response = native_response(identifier)
         text = response.text
+        if identifier == "chatabso":
+            raw = response.json()
+            raw["choices"][0]["message"]["reasoning_content"] = "Public reasoning"
+            return httpx2.Response(200, json=raw)
         if identifier == "chatgooglegenerativeai":
             text = text.replace(
                 '"parts": [', '"parts": [{"text": "Public reasoning", "thought": true}, '

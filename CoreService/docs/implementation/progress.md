@@ -1734,3 +1734,12 @@
 使用 ChatDatabricks 的原生输入构造和受控 OpenAI 客户端，model 指定实际 serving endpoint，base_url 明确给出工作区 serving-endpoints 根。保留标准消息、公开 custom_outputs 和原始用量；不初始化默认 WorkspaceClient 或自动 OAuth/网关切换。155 包完整锁已安装。
 
 本批仅运行受影响测试；继续执行 RLS01–RLS04，尚有 13 项接入及完整发布验证未完成，不能将人工验收文档当作剩余代码已完成。见[Databricks 明确端点原生接入](databricks-sdk.md)。
+
+
+## 2026-09-16：Abso 明确双模型路由
+
+2026-09-16 I07m3ac：Abso 明确双模型路由。24 项原生/HTTP/路由/用量/版本场景及 22 项目录契约回归通过。 目录 71 available / 12 pending、58 SDK、74 条目/协议组合；API rc.57 新增 AbsoOptions；151 操作/113 路径不变，306 Schema。
+
+保留原生消息转换，接通明确 fast_model/slow_model、受控异步完整响应、图片/工具/思考/结构化输入和原始用量。40 包完整锁已安装；新增路由参与项目激活和运行冻结。
+
+本批仅运行受影响测试；继续执行 RLS01–RLS04，尚有 12 项接入及完整发布验证未完成，不能将人工验收文档当作剩余代码已完成。见[Abso 明确双模型路由](abso-sdk.md)。

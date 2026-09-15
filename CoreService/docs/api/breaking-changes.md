@@ -305,3 +305,10 @@ I07m3t 同时修复原生流错误的可观察行为：AI21、Cloudflare、Gradi
 使用 ChatDatabricks 的原生输入构造和受控 OpenAI 客户端，model 指定实际 serving endpoint，base_url 明确给出工作区 serving-endpoints 根。保留标准消息、公开 custom_outputs 和原始用量；不初始化默认 WorkspaceClient 或自动 OAuth/网关切换。155 包完整锁已安装。
 
 新增可用目录条目，未新增 API 字段、路径、默认权限或数据迁移，API 保持 rc.56。
+
+
+## 2026-09-16：Abso 明确双模型路由（兼容新增）
+
+保留原生消息转换，接通明确 fast_model/slow_model、受控异步完整响应、图片/工具/思考/结构化输入和原始用量。40 包完整锁已安装；新增路由参与项目激活和运行冻结。
+
+API rc.57 新增 AbsoOptions 与可选 ProviderDefinition.abso，Schema 305 → 306；151 个操作、113 条路径及协议枚举不变。旧 Provider 省略新字段后的序列化和激活摘要保持不变。严格拒绝额外字段的客户端，在使用 ChatAbso 或读取其配置之前，必须重新生成/更新类型，接受 abso.fast_model 和 abso.slow_model。该配置只允许用于 ChatAbso，并要求两个非空名称。修改任一候选需重新激活项目 Provider；没有数据库迁移或默认权限变化。
