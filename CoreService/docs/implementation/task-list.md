@@ -86,7 +86,7 @@
       - [x] I07m3r AI21 原生 SDK，49 包独立锁；标准图片保持结构、完整工具/Schema、并行参数流、明确强度和停止词、严格实际用量。26 个不同新增场景与 20 项目录回归，共 46 项通过，见[接入说明](ai21-sdk.md)。
       - [x] I07m3s Pipeshift 原生 SDK，63 包独立锁；受控同步原生客户端、完整输出上限/停止词/强度、图片与工具输入、实时参数流及原始用量校验。32 个不同新增场景与 22 项目录/API 回归，共 54 项通过，见[接入说明](pipeshift-sdk.md)。
       - [x] I07m2e Cloudflare Workers AI 原生 SDK，42 包独立锁；类型化账号与冻结校验、受控原生 REST、标准图片/工具/Schema、实时参数流、强度和严格用量。46 个不同新增场景与 54 项关联回归，共 100 项通过，见[接入说明](cloudflare-sdk.md)。
-      - [ ] I07h2 Cloudflare 官方模型列表：账号级只读路径、分页、真实元数据投影、错误/取消与发现 Job。
+      - [x] I07h2 Cloudflare 官方模型列表：账号级只读路径、分页、跨页大小预算、重复页/缓存/账号变化保护；21 项新增及 12 项回归共 33 项通过，见[说明](cloudflare-discovery.md)。
       - [ ] I07m3t DigitalOcean Gradient：原生 SDK、独立哈希锁、受控端点、消息/工具/用量和安装验证。
       - [ ] I07m3b 自动依赖解析、更多平台锁、其他旧 LangChain 0.3 组合、其他 SDK 客户端构造和完整联合验收；AIMLAPI/Featherless 及 Duel/NetMind 0.3 组合分别在 I07m3h/I07m3i 验证，其他组合继续承接。
         - [x] I07m3b1 目标机器原生 pip 解析、已有版本约束、完整 wheel 哈希计划、只生成/不激活、失败与取消清理；33 项相关测试及 Windows 39 包实际解析/安装/原生 worker 调用通过，见[依赖解析](sdk-resolution.md)。其他平台实机与其余 SDK 联合验收仍保留。

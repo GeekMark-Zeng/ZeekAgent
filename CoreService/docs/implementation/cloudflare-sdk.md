@@ -28,6 +28,6 @@ cloudflare.account_id 参与项目激活摘要和运行的冻结目标。账号�
 
 29 项原生/HTTP/通用参数场景、17 项账号配置/授权/特殊模型规则场景及 54 项旧 Provider/目录/API 回归，共 100 个不同场景通过。聊天查询参数保护先复现失败再修复，定向复验通过；Ruff/mypy 通过，未运行全服务测试套件。见[账号与契约测试](../../tests/api/test_cloudflare_provider.py)、[原生矩阵](../../tests/integrations/test_common_sdk_models.py)、[参数流与用量](../../tests/integrations/test_synchronous_sdk_models.py)。
 
-真实 SDK 使用受控模拟 HTTP；真实 Cloudflare 账号及其他平台仍待验收。本阶段模型发现明确返回暂不支持，后续 I07h2 接入官方账号级列表，不以错误的 /models 或静态名称冒充官方目录。
+真实 SDK 使用受控模拟 HTTP；真实 Cloudflare 账号及其他平台仍待验收。I07m2e 时模型发现暂不支持；后续 I07h2 已接入官方账号级列表和分页，当前边界见[模型发现](cloudflare-discovery.md)。
 
 API rc.56 新增 CloudflareOptions 和 ProviderDefinition.cloudflare；151 操作/113 路径不变，305 Schema。旧配置省略/null 保持原序列化；严格客户端使用新类型需升级，见[兼容性记录](../api/breaking-changes.md)。目录 60 available / 23 pending、47 SDK、63 条目/协议组合，修订 2026-09-15.6。正式发布剩余仍暂估 11%–20%、6–11 开发人日（环境齐备）。

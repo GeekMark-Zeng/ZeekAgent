@@ -143,6 +143,21 @@ async def provider_clients(
             listing = (
                 "/openai/v1/models" if definition.integration_id == "chatgroq" else "/v1/models"
             )
+        if cloudflare is not None and discovery:
+            listing = f"/accounts/{cloudflare.account_id}/ai/models/search"
+            pairs = request.url.params.multi_items()
+            if (
+                len(pairs) != 2
+                or dict(pairs).keys() != {"page", "per_page"}
+                or any(
+                    not value.isascii() or not value.isdecimal() or not 1 <= int(value) <= 10000
+                    for key, value in pairs
+                )
+                or request.url.params["per_page"] != "100"
+            ):
+                raise ServiceError(
+                    ErrorCode.PERMISSION_DENIED, "Cloudflare discovery parameters changed.", 403
+                )
         if discovery and (request.method != "GET" or request.url.path != path_prefix + listing):
             raise ServiceError(
                 ErrorCode.PERMISSION_DENIED,

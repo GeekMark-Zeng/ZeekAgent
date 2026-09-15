@@ -5161,3 +5161,5 @@ I07m3r：AI21 通过已有 openai_chat、SDK 引用与 Provider API 接入；路
 I07m3s：Pipeshift 通过已有 openai_chat、SDK 引用与 Provider API 接入；路径/字段不变，实际能力及发现限制见[说明](../implementation/pipeshift-sdk.md)。
 
 I07m2e：Cloudflare Workers AI 通过已有 openai_chat、SDK 引用与 Provider API 接入；路径/字段不变，实际能力及发现限制见[说明](../implementation/cloudflare-sdk.md)。
+
+I07h2：Cloudflare 的 discoverModels 现在返回 202 并执行官方账号级模型搜索；读取/分页/缓存沿用原契约，见[说明](../implementation/cloudflare-discovery.md)。

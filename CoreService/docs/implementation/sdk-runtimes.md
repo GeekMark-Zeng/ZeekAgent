@@ -186,3 +186,5 @@ I07m3r：AI21 固定版本、同步原生客户端及能力边界见[接入说�
 I07m3s：Pipeshift 固定版本、同步原生客户端及能力边界见[接入说明](pipeshift-sdk.md)。
 
 I07m2e：Cloudflare Workers AI 固定版本、同步原生客户端及能力边界见[接入说明](cloudflare-sdk.md)。
+
+2026-09-15 I07h2：Cloudflare 官方账号级模型发现已完成，33 项不同场景通过；API rc.56、60/23 目录数量不变，发布剩余仍暂估 11%–20%、6–11 开发人日（环境齐备）。见[说明](cloudflare-discovery.md)。

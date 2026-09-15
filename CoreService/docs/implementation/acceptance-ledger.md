@@ -179,3 +179,5 @@ I07m3r 补充：AI21 26 个不同新增场景与 20 项目录回归，共 46 项
 I07m3s 补充：Pipeshift 32 个不同新增场景与 22 项目录/API 回归，共 54 项通过；当前目录 59/24、46 SDK，见[接入说明](pipeshift-sdk.md)。
 
 I07m2e 补充：Cloudflare Workers AI 46 个不同新增场景与 54 项关联回归，共 100 项通过；当前目录 60/23、47 SDK，见[接入说明](cloudflare-sdk.md)。
+
+2026-09-15 I07h2：Cloudflare 官方账号级模型发现已完成，33 项不同场景通过；API rc.56、60/23 目录数量不变，发布剩余仍暂估 11%–20%、6–11 开发人日（环境齐备）。见[说明](cloudflare-discovery.md)。

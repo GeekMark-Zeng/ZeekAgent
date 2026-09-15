@@ -14,6 +14,7 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.jobs import JobResult, ModelDiscoveryJobResult
 from zeekagent.domain.models import Diagnostic, StrictModel
 from zeekagent.domain.providers import DiscoveredModel, ModelDiscover, Provider
+from zeekagent.integrations.cloudflare_models import discover_cloudflare_models
 from zeekagent.integrations.provider_clients import provider_clients
 from zeekagent.integrations.sdk_discovery import discover_sdk_models
 from zeekagent.persistence.discovery_tables import discoveries
@@ -85,13 +86,6 @@ class ModelDiscovery:
                 "Enable this provider before discovering its models.",
                 403,
             )
-        if provider.definition.cloudflare is not None:
-            raise ServiceError(
-                ErrorCode.MODEL_CAPABILITY_UNSUPPORTED,
-                "Cloudflare account model discovery is not yet available; "
-                "configure models explicitly.",
-                422,
-            )
         if provider.definition.azure_openai is not None:
             raise ServiceError(
                 ErrorCode.MODEL_CAPABILITY_UNSUPPORTED,
@@ -128,7 +122,11 @@ class ModelDiscovery:
             max_response_bytes=self.settings.max_request_bytes,
             discovery=True,
         ) as clients:
-            if (
+            if provider.definition.cloudflare is not None:
+                assert clients.http is not None
+                models = await discover_cloudflare_models(provider.definition, clients.http)
+                page = None
+            elif (
                 provider.definition.protocol in {"google_genai", "ollama_chat", "cohere_chat"}
                 or provider.definition.integration_id == "chatwriter"
             ):

@@ -49,6 +49,7 @@ PUBLIC_REASONING_SDKS = {
     "chatcohere",
     "chatai21",
     "chatpipeshift",
+    "chatcloudflareworkersai",
 }
 
 
@@ -201,6 +202,16 @@ async def test_partner_sdk_completes_http_run_and_captures_native_context(
     def respond(request):
         sent.append(request)
         if request.method == "GET":
+            if identifier == "chatcloudflareworkersai":
+                assert request.url.path == "/client/v4/accounts/" + "a" * 32 + "/ai/models/search"
+                return httpx2.Response(
+                    200,
+                    json={
+                        "success": True,
+                        "result": [{"name": "discovered"}],
+                        "result_info": {"page": 1, "total_pages": 1},
+                    },
+                )
             if identifier == "chatcohere":
                 assert request.url.path == "/v1/models"
                 return httpx2.Response(200, json={"models": [{"name": "discovered"}]})

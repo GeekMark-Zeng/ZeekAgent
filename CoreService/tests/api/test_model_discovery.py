@@ -10,6 +10,7 @@ import pytest
 from tests.api.contracts import assert_design_schema
 from tests.api.test_provider_tests import wait_job
 from tests.api.test_run_execution import create_turn
+from tests.integrations.test_common_sdk_models import selected_sdk
 from tests.integrations.test_models import binding
 from zeekagent.api.app import create_app
 from zeekagent.config import AppSettings
@@ -32,7 +33,11 @@ async def discovery_service(tmp_path, request):
         async with httpx.AsyncClient(
             transport=httpx.ASGITransport(app), base_url="http://127.0.0.1:8765"
         ) as client:
-            definition = binding(protocol).provider.model_dump(mode="json")
+            definition = (
+                selected_sdk("chatcloudflareworkersai", "sdk_" + "a" * 64).provider
+                if protocol == "cloudflare"
+                else binding(protocol).provider
+            ).model_dump(mode="json")
             definition["model_profiles"] = []
             provider = (
                 await client.post(

@@ -234,3 +234,7 @@ API 保持 rc.55、151 操作/113 路径/304 Schema，无新字段、协议值�
 账号变更要求重新激活，旧运行仍绑定旧账号，不能在新账号激活后悄悄改变请求目标。降级到旧服务前须处理 Cloudflare Provider、会话/运行和导出配置引用；旧服务不能解析新对象，不自动转成自定义 Chat。
 
 目录修订 2026-09-15.6，60 available / 23 pending，ETag 更新。100 个不同定向场景通过，实际账号/平台限制见[接入说明](../implementation/cloudflare-sdk.md)。
+
+## I07h2：Cloudflare 官方模型发现
+
+API 仍为 rc.56、151 操作/113 路径/305 Schema，无结构或数据库变更。Cloudflare 的 models/discover 由此前固定 422 改为正常接受 202 Job；客户端应按原有发现流程轮询 Job 后刷新列表，不能继续把该类型标为永久不支持。错误封装、模型列表和缓存结构不变；目录修订 2026-09-15.7，ETag 更新，数量不变。返回模型名称不等于自动生成可执行 Profile，详见[说明](../implementation/cloudflare-discovery.md)。
