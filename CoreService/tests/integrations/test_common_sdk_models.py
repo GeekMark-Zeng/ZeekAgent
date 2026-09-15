@@ -95,6 +95,10 @@ def selected_sdk(identifier, reference, credential_ref=None):
         value.update(protocol="openai_responses", base_url="https://model.example.test")
         value["model_profiles"][0]["name"] = "openai/gpt-5"
     value["model_profiles"][0].update(reasoning=True, reasoning_effort="high")
+    if identifier == "chatcloudflareworkersai":
+        value.update(
+            cloudflare={"account_id": "a" * 32}, base_url="https://model.example.test/client/v4"
+        )
     if identifier == "chatcohere":
         value["model_profiles"][0]["reasoning_effort"] = "enabled"
     selected.provider = ProviderDefinition.model_validate(value)
@@ -584,6 +588,7 @@ async def test_native_rate_limit_is_retryable_without_hidden_worker_retries(
         "chatcohere",
         "chatai21",
         "chatpipeshift",
+        "chatcloudflareworkersai",
     ],
     indirect=True,
 )

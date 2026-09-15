@@ -187,6 +187,7 @@ async def test_new_native_protocol_runs_and_discovers_through_http_jobs(
         ("chatcohere", "cohere_chat"),
         ("chatai21", "openai_chat"),
         ("chatpipeshift", "openai_chat"),
+        ("chatcloudflareworkersai", "openai_chat"),
         *((identifier, "openai_chat") for identifier in EXPANDED_SDKS + CLIENT_SDKS),
     ],
     indirect=["common_sdk"],
@@ -343,6 +344,8 @@ async def test_partner_sdk_completes_http_run_and_captures_native_context(
                     else "/v1/chat/completions"
                 )
             )
+            if identifier == "chatcloudflareworkersai":
+                expected = "/client/v4/accounts/" + "a" * 32 + "/ai/v1/chat/completions"
             assert sent[0].url.path == expected
             if identifier in PUBLIC_REASONING_SDKS:
                 discovery = await client.post(

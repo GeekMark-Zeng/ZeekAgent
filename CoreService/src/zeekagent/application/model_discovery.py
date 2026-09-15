@@ -85,6 +85,13 @@ class ModelDiscovery:
                 "Enable this provider before discovering its models.",
                 403,
             )
+        if provider.definition.cloudflare is not None:
+            raise ServiceError(
+                ErrorCode.MODEL_CAPABILITY_UNSUPPORTED,
+                "Cloudflare account model discovery is not yet available; "
+                "configure models explicitly.",
+                422,
+            )
         if provider.definition.azure_openai is not None:
             raise ServiceError(
                 ErrorCode.MODEL_CAPABILITY_UNSUPPORTED,

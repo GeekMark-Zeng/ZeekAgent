@@ -2,7 +2,9 @@
 
 [返回文档总索引](../../README.md)
 
-规范版本：OpenAPI 3.1.0；API 版本：1.0.0-rc.55。当前为完整的 V1 设计规范，尚不是从运行中的 FastAPI 服务导出的结果。
+规范版本：OpenAPI 3.1.0；API 版本：1.0.0-rc.56。当前为完整的 V1 设计规范，尚不是从运行中的 FastAPI 服务导出的结果。
+
+rc.56 新增 CloudflareOptions 和 ProviderDefinition.cloudflare；151 操作/113 路径不变，305 Schema。新类型与严格客户端迁移见[兼容性记录](../breaking-changes.md)。
 
 rc.55 新增 cohere_chat 协议枚举；151 个操作、113 条路径、304 个 Schema 不变。严格枚举客户端必须更新，包括目录读取，见[兼容性记录](../breaking-changes.md)。
 

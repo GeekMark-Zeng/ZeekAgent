@@ -1925,6 +1925,14 @@ ProviderProtocol 为 openai_chat / openai_responses / anthropic_messages / googl
 
 仅 integration_id=1claw 允许此对象；credential_ref 存 Agent API Key 引用。上游凭据/计费须预先配置，见 [Shroud 接入](../implementation/shroud-provider.md)。
 
+### `CloudflareOptions`
+
+| 字段 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| account_id | string | 是 | 32 位小写十六进制 Cloudflare 账号 ID；不是密钥，参与路径、激活和运行冻结 |
+
+拒绝未声明字段。仅 chatcloudflareworkersai 允许；凭据引用仍使用 ProviderDefinition.credential_ref。见[接入说明](../implementation/cloudflare-sdk.md)。
+
 ### `ProviderDefinition`
 
 | 字段 | 类型 | 必填 | 默认值 | 说明 |
@@ -1932,9 +1940,10 @@ ProviderProtocol 为 openai_chat / openai_responses / anthropic_messages / googl
 | `name` | string | 是 | - |  minLength=1 |
 | `protocol` | `openai_chat / openai_responses / anthropic_messages / google_genai / ollama_chat / cohere_chat` | 是 | - |  |
 | `integration_id` | string / null | 否 | null | 内置类型 ID；必须已实现并支持所选 protocol，省略/null 维持旧协议配置且不序列化该字段 |
-| `sdk_runtime_ref` | string / null | 否 | null | 独立 SDK worker 的已安装环境引用，格式 sdk_ 加 64 位小写十六进制；当前 46 项 worker 必填，列表见 [SDK 矩阵](../implementation/sdk-runtimes.md)。核心客户端含 AzureChatOpenAI 不得填写非空值；省略/null 不序列化 |
+| `sdk_runtime_ref` | string / null | 否 | null | 独立 SDK worker 的已安装环境引用，格式 sdk_ 加 64 位小写十六进制；当前 47 项 worker 必填，列表见 [SDK 矩阵](../implementation/sdk-runtimes.md)。核心客户端含 AzureChatOpenAI 不得填写非空值；省略/null 不序列化 |
 | `base_url` | string (uri) | 是 | - | 显式端点；目录默认地址不会自动覆盖 |
 | `azure_openai` | [AzureOpenAIOptions](#azureopenaioptions) / null | 条件必填 | null | integration_id=azurechatopenai 时必须为对象，其他类型仅允许省略/null；省略/null 不序列化。部署名与资源根/API 版本必须明确配置 |
+| `cloudflare` | [CloudflareOptions](#cloudflareoptions) / null | 条件必填 | null | 仅 chatcloudflareworkersai 必须为对象并配套 SDK 引用；其他类型只能省略/null；省略/null 不序列化 |
 | `shroud` | [ShroudOptions](#shroudoptions) / null | 条件必填 | null | 仅 1claw 必须为对象，其他类型仅可省略/null；省略/null 不序列化，参与目标冻结与项目激活 |
 | `credential_ref` | [Id](api-models.md#id) / null | 否 | - |  |
 | `model_profiles` | array<[ModelProfile](api-models.md#modelprofile)> | 是 | - |  |

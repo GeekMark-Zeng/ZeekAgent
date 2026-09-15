@@ -243,6 +243,17 @@ ShroudOptions:
   - upstream_provider
   title: ShroudOptions
   type: object
+CloudflareOptions:
+  additionalProperties: false
+  properties:
+    account_id:
+      pattern: ^[a-f0-9]{32}$
+      title: Account Id
+      type: string
+  required:
+  - account_id
+  title: CloudflareOptions
+  type: object
 ProviderDefinition:
   type: object
   allOf:
@@ -286,6 +297,27 @@ ProviderDefinition:
           type: 'null'
       required:
       - shroud
+  - else:
+      properties:
+        cloudflare:
+          type: 'null'
+    if:
+      properties:
+        integration_id:
+          const: chatcloudflareworkersai
+      required:
+      - integration_id
+    then:
+      properties:
+        cloudflare:
+          type: object
+        sdk_runtime_ref:
+          type: string
+        protocol:
+          const: openai_chat
+      required:
+      - cloudflare
+      - sdk_runtime_ref
   properties:
     name:
       type: string
@@ -305,7 +337,8 @@ ProviderDefinition:
         type: string
       - type: 'null'
       default: null
-      description: Optional builtin selection; omission keeps the custom protocol configuration.
+      description: Optional builtin selection; omission keeps the custom protocol
+        configuration.
       title: Integration Id
     sdk_runtime_ref:
       anyOf:
@@ -323,7 +356,8 @@ ProviderDefinition:
       - $ref: ../openapi.yaml#/components/schemas/AzureOpenAIOptions
       - type: 'null'
       default: null
-      description: Required only for AzureChatOpenAI. Model profile names identify deployments.
+      description: Required only for AzureChatOpenAI. Model profile names identify
+        deployments.
     credential_ref:
       anyOf:
       - $ref: ../openapi.yaml#/components/schemas/Id
@@ -345,7 +379,15 @@ ProviderDefinition:
       - $ref: ../openapi.yaml#/components/schemas/ShroudOptions
       - type: 'null'
       default: null
-      description: Required only for 1Claw; credential_ref identifies its agent API key.
+      description: Required only for 1Claw; credential_ref identifies its agent API
+        key.
+    cloudflare:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/CloudflareOptions
+      - type: 'null'
+      default: null
+      description: Required only for Cloudflare Workers AI; identifies the account
+        route.
   required:
   - name
   - protocol

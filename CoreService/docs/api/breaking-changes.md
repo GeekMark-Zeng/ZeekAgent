@@ -224,3 +224,13 @@ API 保持 rc.55、151 操作/113 路径/304 Schema，无新字段、协议值�
 ## I07m3s：Pipeshift 原生接入
 
 API 保持 rc.55、151 操作/113 路径/304 Schema，无新字段、协议值或数据库迁移。chatpipeshift 从 pending 转为 available，目录修订 2026-09-15.5、ETag 更新。使用时需安装完整 SDK 锁并提供 sdk_runtime_ref；旧版本无法执行该条目，降级前处理相应 Provider、会话与运行引用，不自动改用其他接入。现有自定义配置保持原意，模型能力与端点限制见[接入说明](../implementation/pipeshift-sdk.md)。
+
+## rc.55 → rc.56：Cloudflare 账号配置（I07m2e）
+
+新增 CloudflareOptions 及 ProviderDefinition.cloudflare。chatcloudflareworkersai 必须指定账号 ID、sdk_runtime_ref 和 openai_chat；其他类型不得填写非空 cloudflare。base_url 为明确 API 根，账号字段决定根下的路径，不允许把 SDK 的固定账号/端点当作默认值。
+
+现有 Provider 省略/null 时不序列化新字段，旧激活摘要保持不变；没有数据库迁移。严格使用 rc.55 的 additionalProperties=false 客户端在读取带 Cloudflare 配置的 Provider 或列表时会拒绝新字段，使用前须按 rc.56 更新类型和校验。151 操作/113 路径不变，模型从 304 增至 305；六种协议值不变。
+
+账号变更要求重新激活，旧运行仍绑定旧账号，不能在新账号激活后悄悄改变请求目标。降级到旧服务前须处理 Cloudflare Provider、会话/运行和导出配置引用；旧服务不能解析新对象，不自动转成自定义 Chat。
+
+目录修订 2026-09-15.6，60 available / 23 pending，ETag 更新。100 个不同定向场景通过，实际账号/平台限制见[接入说明](../implementation/cloudflare-sdk.md)。

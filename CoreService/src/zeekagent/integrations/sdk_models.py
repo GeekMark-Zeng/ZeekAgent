@@ -252,7 +252,9 @@ class SDKSession:
             url = httpx2.URL(frame["url"])
             endpoint = httpx2.URL(self.provider.base_url)
             suffix = "/chat/completions"
-            if self.provider.integration_id == "chatgroq":
+            if self.provider.cloudflare is not None:
+                suffix = f"/accounts/{self.provider.cloudflare.account_id}/ai/v1/chat/completions"
+            elif self.provider.integration_id == "chatgroq":
                 suffix = "/openai/v1/chat/completions"
             elif self.provider.integration_id == "chatsarvam":
                 suffix = "/v1/chat/completions"
@@ -419,6 +421,8 @@ class SDKChatModel(BaseChatModel):
         }
         if binding.profile.reasoning_effort is not None:
             parameters["reasoning_effort"] = binding.profile.reasoning_effort
+        if binding.provider.cloudflare is not None:
+            parameters["account_id"] = binding.provider.cloudflare.account_id
         if binding.provider.integration_id == "chatperplexity":
             parameters["use_responses_api"] = binding.provider.protocol == "openai_responses"
         if stop is not None:

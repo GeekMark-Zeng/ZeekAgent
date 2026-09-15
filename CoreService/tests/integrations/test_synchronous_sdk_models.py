@@ -14,7 +14,9 @@ from tests.integrations.test_models import event
 from zeekagent.domain.errors import ServiceError
 from zeekagent.integrations.models import ModelFactory
 
-pytestmark = pytest.mark.parametrize("common_sdk", ["chatai21", "chatpipeshift"], indirect=True)
+pytestmark = pytest.mark.parametrize(
+    "common_sdk", ["chatai21", "chatpipeshift", "chatcloudflareworkersai"], indirect=True
+)
 
 
 async def authorize(*args):

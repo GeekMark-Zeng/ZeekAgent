@@ -102,6 +102,7 @@ async def provider_clients(
 ) -> AsyncIterator[SDKClients]:
     azure = definition.azure_openai if not embedding else None
     shroud = definition.shroud if not embedding else None
+    cloudflare = definition.cloudflare if not embedding else None
     if azure is not None and discovery:
         raise ServiceError(
             ErrorCode.MODEL_CAPABILITY_UNSUPPORTED,
@@ -168,6 +169,23 @@ async def provider_clients(
                 "The Azure request does not match its configured deployment and API version.",
                 403,
             )
+        if (
+            cloudflare is not None
+            and not discovery
+            and (
+                request.url.query
+                or request.method != "POST"
+                or request.url.path
+                != path_prefix + f"/accounts/{cloudflare.account_id}/ai/v1/chat/completions"
+            )
+        ):
+            raise ServiceError(
+                ErrorCode.PERMISSION_DENIED, "The Cloudflare account route changed.", 403
+            )
+        if cloudflare is not None:
+            for name in list(request.headers):
+                if name.lower().startswith("cf-aig-") or name.lower() == "x-session-affinity":
+                    request.headers.pop(name, None)
         if max_response_bytes is not None:
             request.headers["Accept-Encoding"] = "identity"
         await authorize()
@@ -253,7 +271,11 @@ async def provider_clients(
                 openai.AsyncAzureOpenAI(**arguments, http_client=async_http),
                 async_http,
             )
-        elif definition.protocol in {"google_genai", "ollama_chat", "cohere_chat"}:
+        elif cloudflare is not None or definition.protocol in {
+            "google_genai",
+            "ollama_chat",
+            "cohere_chat",
+        }:
             yield SDKClients(None, None, async_http)
         elif definition.protocol == "anthropic_messages":
             headers: dict[str, Any] = {name: anthropic.Omit() for name in ambient_names}

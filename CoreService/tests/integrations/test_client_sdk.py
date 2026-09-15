@@ -66,6 +66,8 @@ async def test_sarvam_credentials_rotate_without_bearer_or_sdk_header_fallback(
         ("chatlitellm", "openai"),
         ("chatcohere", "langchain-cohere"),
         ("chatcohere", "cohere"),
+        ("chatcloudflareworkersai", "langchain-cloudflare"),
+        ("chatcloudflareworkersai", "langchain-openai"),
         ("chatpipeshift", "openai"),
         ("chatpipeshift", "langchain-openai"),
         ("chatai21", "ai21"),

@@ -1,5 +1,7 @@
 # 社区聊天集成证据（ChatMoonshot 至 Tuning Engines）
 
+2026-09-15 I07m2e：Cloudflare Workers AI 已通过受控原生 SDK 接通，当前边界见[说明](cloudflare-sdk.md)；下方保留初始盘点。
+
 2026-09-15 I07m3s：Pipeshift 已通过受控原生 SDK 接通，当前边界见[说明](pipeshift-sdk.md)；下方保留初始盘点。
 
 2026-09-15 I07m3r：AI21 已通过受控原生 SDK 接通，当前边界见[说明](ai21-sdk.md)；下方保留初始盘点。

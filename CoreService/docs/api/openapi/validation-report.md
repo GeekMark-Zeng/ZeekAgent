@@ -1,5 +1,7 @@
 # OpenAPI 文档验证记录
 
+2026-09-15 I07m2e：API rc.56 新增 CloudflareOptions/ProviderDefinition.cloudflare，151 操作/113 路径不变，305 Schema；模块化 YAML 与 JSON 展开一致，两份规范和全部 Schema 通过校验。46 个新增场景及 54 项既有回归共 100 项通过，旧序列化、账号激活/冻结与原生 HTTP Run 已验证；真实账号及跨平台终验仍待完成。
+
 2026-09-15 I07m3q–I07m3s：同步传输、AI21/Pipeshift 原生接入保持 API rc.55，无机器 Schema 变动；两份规范及全部 304 Schema 校验通过，模块化 YAML 展开与 JSON 一致。151 操作/113 路径盘点及共享类型回归通过；4,986 个文档本地链接/锚点和 122 项需求 ID 核对，原能力历史保留。完整构建及各阶段测试范围见最新实施记录；不作为真实账号或其他平台终验。
 
 2026-09-15 I07m3p：设计 API rc.55，新增 cohere_chat 协议枚举，151 操作/113 路径/304 Schema 不变。模块化 YAML 展开与 JSON 完全一致，两份规范及全部 Schema 校验通过，运行时操作盘点一致。40 个不同新增场景与 65 个已有协议/Provider/API 场景，共 105 项分批通过；真实账号/其他平台未验收。严格枚举迁移见[兼容性记录](../breaking-changes.md)。

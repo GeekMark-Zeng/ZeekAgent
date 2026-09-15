@@ -4,6 +4,15 @@
 
 本文件按重要改动记录实现范围、验证、限制和提交标题。提交短哈希在后续记录中补充；本条记录与对应改动同次提交，可用标题在仓库 Git 历史中定位。
 
+## 2026-09-15 · I07m2e Cloudflare Workers AI 原生接入
+
+- 目录由 59/24 变为 60 available / 23 pending、47 SDK、63 条目/协议组合，修订 2026-09-15.6；42 包完整 Windows 锁实际安装。
+- 类型化账号与冻结校验、受控原生 REST、标准图片/工具/Schema、实时参数流、强度和严格用量。46 个不同新增场景与 54 项关联回归，共 100 项通过；真实账号与其他平台未验收，见[说明](cloudflare-sdk.md)。
+- Ruff/mypy 通过；未运行全服务套件。
+- API rc.56 新增 CloudflareOptions/ProviderDefinition.cloudflare，151 操作/113 路径不变，305 Schema；无数据库迁移，旧配置序列化保持兼容；目录缓存/降级边界见[兼容性记录](../api/breaking-changes.md)。
+- 正式发布剩余仍暂估 **11%–20%、6–11 开发人日**（环境齐备）；其余 23 项接入、云身份、联合回归与外部服务/平台终验继续。
+- 上一阶段提交：`144cf96`；本阶段提交标题：`feat(core): add account-scoped Cloudflare Workers AI support`。
+
 ## 2026-09-15 · I07m3s Pipeshift 原生接入
 
 - 目录由 58/25 变为 59 available / 24 pending、46 SDK、62 条目/协议组合，修订 2026-09-15.5；63 包完整 Windows 锁实际安装。
