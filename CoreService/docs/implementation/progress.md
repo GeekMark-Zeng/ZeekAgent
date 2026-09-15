@@ -1709,3 +1709,10 @@
 使用固定 seekrai 的请求构造和 SSE 行解析，修正旧 LangChain 输入与工具/图片丢失路径。核心按原生契约发送原始 Authorization key；聊天 /inference/chat/completions，列表 /flow/pt-models，禁止管理写入。61 包锁已安装，实际账号能力仍需验收。
 
 本批仅运行受影响测试；继续执行 RLS01–RLS04，尚有 15 项接入及完整发布验证未完成，不能将人工验收文档当作剩余代码已完成。见[SeekrFlow 原生请求与模型列表](seekrflow-sdk.md)。
+
+
+## 2026-09-16：安装器修复
+
+2026-09-16 I27d：固定 pip 26.2.1，通过 --python 管理不含 pip 的独立环境，修复版本式 extras 的安装失败。37 项定向验证、真实本地 wheel 安装及实际 SDK 依赖解析通过；其余核心锁定包版本未改变。
+
+见[固定安装工具链](installer-toolchain.md)。未运行完整服务套件；剩余 15 项原生接入、最终联合回归和发布验证继续。

@@ -163,9 +163,7 @@ async def prepare_dependency_environment(
                 503,
             )
 
-    args = [sys.executable, "-I", "-m", "venv"]
-    if not requirements.packages:
-        args.append("--without-pip")
+    args = [sys.executable, "-I", "-m", "venv", "--without-pip"]
     await run([*args, str(root)])
     if requirements.packages:
         lock_text = (
@@ -180,10 +178,12 @@ async def prepare_dependency_environment(
         await asyncio.to_thread(lock.write_text, lock_text, encoding="utf-8")
         await run(
             [
-                str(environment_python(root)),
+                sys.executable,
                 "-I",
                 "-m",
                 "pip",
+                "--python",
+                str(environment_python(root)),
                 "install",
                 "--isolated",
                 "--no-input",

@@ -145,7 +145,7 @@ class SDKResolver:
 
         try:
             venv = stage / "environment"
-            await run([sys.executable, "-I", "-m", "venv", str(venv)])
+            await run([sys.executable, "-I", "-m", "venv", "--without-pip", str(venv)])
             constraints = stage / "constraints.txt"
             await asyncio.to_thread(
                 constraints.write_text,
@@ -159,10 +159,12 @@ class SDKResolver:
             )
             await run(
                 [
-                    str(environment_python(venv)),
+                    sys.executable,
                     "-I",
                     "-m",
                     "pip",
+                    "--python",
+                    str(environment_python(venv)),
                     "install",
                     "--isolated",
                     "--no-input",

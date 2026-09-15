@@ -284,3 +284,10 @@ I07m3t 同时修复原生流错误的可观察行为：AI21、Cloudflare、Gradi
 使用固定 seekrai 的请求构造和 SSE 行解析，修正旧 LangChain 输入与工具/图片丢失路径。核心按原生契约发送原始 Authorization key；聊天 /inference/chat/completions，列表 /flow/pt-models，禁止管理写入。61 包锁已安装，实际账号能力仍需验收。
 
 新增可用目录条目，未新增 API 字段、路径、默认权限或数据迁移，API 保持 rc.56。
+
+
+## 2026-09-16：依赖安装工具链（无业务 API 破坏性变更）
+
+2026-09-16 I27d：固定 pip 26.2.1，通过 --python 管理不含 pip 的独立环境，修复版本式 extras 的安装失败。37 项定向验证、真实本地 wheel 安装及实际 SDK 依赖解析通过；其余核心锁定包版本未改变。
+
+不改变 HTTP/JSON 契约或 SDK 引用。核心依赖增加固定 pip，SDK 新环境不再附带 Python 自带的旧 pip；开发源码更新须同步依赖。详见[安装工具链](../implementation/installer-toolchain.md)。

@@ -818,7 +818,7 @@ FastAPI 内嵌 `/docs` 和 `/redoc` 页面当前关闭。源码、wheel/sdist、
 
 <a id="boundaries"></a>
 
-SDK 依赖支持在实际目标机器显式解析：`provider-runtime resolve` 使用已核验版本约束生成完整哈希计划，再通过既有 install 安装；不自动激活或修改 Provider。Windows 实际解析/安装/调用已验证，其他 OS 实机结果仍待验收，见[依赖解析](sdk-resolution.md)。
+安装与解析使用核心固定 pip 26.2.1，通过 --python 管理独立环境，完整哈希校验保留；见[安装工具链](installer-toolchain.md)。SDK 依赖支持在实际目标机器显式解析：`provider-runtime resolve` 使用已核验版本约束生成完整哈希计划，再通过既有 install 安装；不自动激活或修改 Provider。Windows 实际解析/安装/调用已验证，其他 OS 实机结果仍待验收，见[依赖解析](sdk-resolution.md)。
 
 ## 8. 当前缺口、验证边界与 V2
 
@@ -1167,3 +1167,10 @@ SDK 依赖支持在实际目标机器显式解析：`provider-runtime resolve` �
 使用固定 seekrai 的请求构造和 SSE 行解析，修正旧 LangChain 输入与工具/图片丢失路径。核心按原生契约发送原始 Authorization key；聊天 /inference/chat/completions，列表 /flow/pt-models，禁止管理写入。61 包锁已安装，实际账号能力仍需验收。
 
 能力正文同步，详见[接入说明](seekrflow-sdk.md)。真实账号和其他平台仍按[用户验收](user-acceptance.md)执行。
+
+
+### 2026-09-16：固定依赖安装工具链
+
+2026-09-16 I27d：固定 pip 26.2.1，通过 --python 管理不含 pip 的独立环境，修复版本式 extras 的安装失败。37 项定向验证、真实本地 wheel 安装及实际 SDK 依赖解析通过；其余核心锁定包版本未改变。
+
+API rc.56、151 操作/113 路径/305 Schema，目录 68/15 不变。无业务接口或数据库迁移；已有 SDK 环境不变。源码部署需要同步核心依赖，详见[说明](installer-toolchain.md)。
