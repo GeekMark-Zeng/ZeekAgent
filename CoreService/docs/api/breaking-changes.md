@@ -238,3 +238,9 @@ API 保持 rc.55、151 操作/113 路径/304 Schema，无新字段、协议值�
 ## I07h2：Cloudflare 官方模型发现
 
 API 仍为 rc.56、151 操作/113 路径/305 Schema，无结构或数据库变更。Cloudflare 的 models/discover 由此前固定 422 改为正常接受 202 Job；客户端应按原有发现流程轮询 Job 后刷新列表，不能继续把该类型标为永久不支持。错误封装、模型列表和缓存结构不变；目录修订 2026-09-15.7，ETag 更新，数量不变。返回模型名称不等于自动生成可执行 Profile，详见[说明](../implementation/cloudflare-discovery.md)。
+
+## I07m3t：DigitalOcean Gradient 原生接入
+
+API 保持 rc.56、151 操作/113 路径/305 Schema，无新字段、协议值或数据库迁移。chatgradient 从 pending 转为 available，目录修订 2026-09-15.8、ETag 更新。使用时需安装完整 SDK 锁并提供 sdk_runtime_ref；旧版本无法执行该条目，降级前处理相应 Provider、会话与运行引用，不自动改用其他接入。现有自定义配置保持原意，模型能力与端点限制见[接入说明](../implementation/gradient-sdk.md)。
+
+I07m3t 同时修复原生流错误的可观察行为：AI21、Cloudflare、Gradient 的部分 HTTP 200 错误帧或无有效 Chat 响应的流，原先可能被当作空成功，现在明确失败；Pipeshift 相关回归保持正确拒绝。客户端应按已有 Attempt/Run 状态和错误处理流程显示失败，不能把空文本视为成功信号。不新增错误资源或 Schema，也不回写历史成功记录；触发条件、先失败后修复的测试及范围见[阶段说明](../implementation/gradient-sdk.md)。

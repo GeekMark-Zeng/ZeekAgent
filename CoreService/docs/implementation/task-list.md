@@ -87,7 +87,7 @@
       - [x] I07m3s Pipeshift 原生 SDK，63 包独立锁；受控同步原生客户端、完整输出上限/停止词/强度、图片与工具输入、实时参数流及原始用量校验。32 个不同新增场景与 22 项目录/API 回归，共 54 项通过，见[接入说明](pipeshift-sdk.md)。
       - [x] I07m2e Cloudflare Workers AI 原生 SDK，42 包独立锁；类型化账号与冻结校验、受控原生 REST、标准图片/工具/Schema、实时参数流、强度和严格用量。46 个不同新增场景与 54 项关联回归，共 100 项通过，见[接入说明](cloudflare-sdk.md)。
       - [x] I07h2 Cloudflare 官方模型列表：账号级只读路径、分页、跨页大小预算、重复页/缓存/账号变化保护；21 项新增及 12 项回归共 33 项通过，见[说明](cloudflare-discovery.md)。
-      - [ ] I07m3t DigitalOcean Gradient：原生 SDK、独立哈希锁、受控端点、消息/工具/用量和安装验证。
+      - [x] I07m3t DigitalOcean Gradient 原生 SDK，55 包独立锁；原生 pydo 与 Azure Core 受控传输、完整图片/工具/Schema/强度、严格用量及错误流保护。40 个不同新增场景与 25 项关联回归，共 65 项通过，见[接入说明](gradient-sdk.md)。
       - [ ] I07m3b 自动依赖解析、更多平台锁、其他旧 LangChain 0.3 组合、其他 SDK 客户端构造和完整联合验收；AIMLAPI/Featherless 及 Duel/NetMind 0.3 组合分别在 I07m3h/I07m3i 验证，其他组合继续承接。
         - [x] I07m3b1 目标机器原生 pip 解析、已有版本约束、完整 wheel 哈希计划、只生成/不激活、失败与取消清理；33 项相关测试及 Windows 39 包实际解析/安装/原生 worker 调用通过，见[依赖解析](sdk-resolution.md)。其他平台实机与其余 SDK 联合验收仍保留。
     - [ ] I07m4 全目录契约测试、可复现端点调用、安装/重启/撤销联合验证；特殊云认证、本地平台和真实账户验收分别记录，不伪造已验证状态。
@@ -282,4 +282,4 @@ D40 范围更新：V1 保留 token／费用展示及估算/未知标记，token�
 | R18 V2 | 保留规划：Sim、市场/更新、C 记忆、二层委托、增量 checkpoint、压缩可视化、云同步；D29 代码节点亦属 V2 |
 | A19 补充工程约束 | I02–I06、I08–I09、I11、I25–I27 |
 
-当前进度：I07m2e Cloudflare Workers AI 接入已完成。I07m3s Pipeshift 接入已完成。I07m3r AI21 接入已完成。运行时与设计 rc.56 为 151 个操作、113 条路径，设计含 305 个模型。内置目录 83 项，60 available / 23 pending，47 个 SDK worker、13 项核心客户端、63 种条目/协议组合。I07m3b1 目标机器依赖解析及 I07m3k/I07m2d/I07m3l 三项接入完成，I07m3m 再接入 Writer/Yutori，I07m3n 接通 Hugging Face 远端推理，I07m3o 接入 LiteLLM、I07m3p 接通 Cohere V2；I25i/I26g5 记录业务写入排队和合并本地回归。九个父任务按现有实现证据更新，不把勾选当作新增工作量。正式发布剩余暂估 11%–20%、6–11 开发人日（环境齐备），尚未达到剩余 10% 以内；其余 Provider、真实服务、Docker/平台及最终发布继续，详见[回归与缺口](release-regression.md)和[连续实施计划](delivery-plan.md)。早期子项保留当时范围，当前状态以父项及最新记录为准。
+当前进度：I07m3t DigitalOcean Gradient 接入已完成。I07m2e Cloudflare Workers AI 接入已完成。I07m3s Pipeshift 接入已完成。I07m3r AI21 接入已完成。运行时与设计 rc.56 为 151 个操作、113 条路径，设计含 305 个模型。内置目录 83 项，61 available / 22 pending，48 个 SDK worker、13 项核心客户端、64 种条目/协议组合。I07m3b1 目标机器依赖解析及 I07m3k/I07m2d/I07m3l 三项接入完成，I07m3m 再接入 Writer/Yutori，I07m3n 接通 Hugging Face 远端推理，I07m3o 接入 LiteLLM、I07m3p 接通 Cohere V2；I25i/I26g5 记录业务写入排队和合并本地回归。九个父任务按现有实现证据更新，不把勾选当作新增工作量。正式发布剩余暂估 11%–20%、6–11 开发人日（环境齐备），尚未达到剩余 10% 以内；其余 Provider、真实服务、Docker/平台及最终发布继续，详见[回归与缺口](release-regression.md)和[连续实施计划](delivery-plan.md)。早期子项保留当时范围，当前状态以父项及最新记录为准。

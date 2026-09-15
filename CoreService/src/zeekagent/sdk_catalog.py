@@ -131,6 +131,7 @@ SDK_ADAPTERS = MappingProxyType(
             "langchain_cloudflare.chat_models.ChatCloudflareWorkersAI",
             "openai_chat",
         ),
+        "chatgradient": ("langchain-gradient", "langchain_gradient.ChatGradient", "openai_chat"),
         "chatcohere": ("langchain-cohere", "langchain_cohere.ChatCohere", "cohere_chat"),
     }
 )
@@ -146,6 +147,7 @@ SDK_PINNED_VERSIONS = MappingProxyType(
         "chathuggingface": "1.2.2",
         "chatlitellm": "0.7.1",
         "chatcohere": "0.6.0",
+        "chatgradient": "1.0.0",
         "chatcloudflareworkersai": "0.3.9",
         "chatai21": "1.2.0",
         "chatpipeshift": "0.1.1",
@@ -164,6 +166,9 @@ SDK_PINNED_DEPENDENCIES = MappingProxyType(
         "chatpipeshift": MappingProxyType({"openai": "1.109.1", "langchain-openai": "0.2.14"}),
         "chatai21": MappingProxyType({"ai21": "3.3.0", "langchain-openai": "0.2.14"}),
         "chatcloudflareworkersai": MappingProxyType({"langchain-openai": "1.6.2"}),
+        "chatgradient": MappingProxyType(
+            {"pydo": "0.39.0", "azure-core": "1.41.0", "langchain-openai": "1.6.2"}
+        ),
         "chatcohere": MappingProxyType({"cohere": "5.21.1"}),
     }
 )

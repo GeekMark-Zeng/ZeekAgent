@@ -13,8 +13,17 @@ class SyncChatProjection:
         )._convert_delta_to_message_chunk
         self.usage: list[dict[str, Any]] = []
         self.identity: str | None = None
+        self.has_response = False
+
+    def failure(self) -> Exception:
+        error = getattr(
+            importlib.import_module("langchain_core.exceptions"), "ModelAPIError", RuntimeError
+        )
+        return error("The native stream failed or ended without a chat response.")
 
     def project(self, raw: dict[str, Any]) -> Any:
+        if raw.get("error") is not None:
+            raise self.failure()
         usage = raw.get("usage")
         if isinstance(usage, dict) and usage not in self.usage and len(self.usage) < 2:
             self.usage.append(usage)
@@ -27,6 +36,7 @@ class SyncChatProjection:
             elif identity != self.identity:
                 raise ValueError("The SDK stream identity changed during generation.")
         choices = raw.get("choices") or []
+        self.has_response = self.has_response or bool(choices)
         delta = choices[0].get("delta", {}) if choices else {}
         message = self.convert(delta, self.messages.AIMessageChunk)
         reason = delta.get("reasoning_content") or delta.get("reasoning")
@@ -46,6 +56,8 @@ class SyncChatProjection:
         return self.outputs.ChatGenerationChunk(message=message)
 
     def finish(self) -> Any:
+        if not self.has_response:
+            raise self.failure()
         usage = self.usage[0] if self.usage else {}
         fields = ("prompt_tokens", "completion_tokens", "total_tokens")
         complete = len(self.usage) == 1 and all(

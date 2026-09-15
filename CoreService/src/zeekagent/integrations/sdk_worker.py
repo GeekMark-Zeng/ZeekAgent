@@ -33,7 +33,9 @@ async def invoke(channel: Channel, request: dict[str, Any]) -> None:
         "zeekagent.integrations.sdk_worker_http" if __package__ else "sdk_worker_http"
     )
     transport = transport_module.WorkerHTTP(
-        channel, http_module, allow_sync=integration_id in {"chatai21", "chatpipeshift"}
+        channel,
+        http_module,
+        allow_sync=integration_id in {"chatai21", "chatpipeshift", "chatgradient"},
     )
     try:
         await invoke_model(channel, request, transport)

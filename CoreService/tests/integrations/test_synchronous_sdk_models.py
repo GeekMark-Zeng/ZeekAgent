@@ -5,6 +5,7 @@ import json
 
 import httpx2
 import pytest
+from langchain_core.exceptions import ModelAPIError
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
 from tests.integrations.test_common_sdk_models import common_sdk as common_sdk
@@ -15,12 +16,40 @@ from zeekagent.domain.errors import ServiceError
 from zeekagent.integrations.models import ModelFactory
 
 pytestmark = pytest.mark.parametrize(
-    "common_sdk", ["chatai21", "chatpipeshift", "chatcloudflareworkersai"], indirect=True
+    "common_sdk",
+    ["chatai21", "chatpipeshift", "chatcloudflareworkersai", "chatgradient"],
+    indirect=True,
 )
 
 
 async def authorize(*args):
     pass
+
+
+@pytest.mark.parametrize("with_choices", [False, True])
+async def test_streamed_error_cannot_become_a_successful_empty_answer(
+    common_sdk, credentials, with_choices
+):
+    root, identifier, reference = common_sdk
+    value = {"error": {"message": "private upstream detail"}}
+    if with_choices:
+        value.update(id="error_stream", choices=[])
+    factory = ModelFactory(
+        credentials,
+        authorize,
+        data_dir=root,
+        transport=httpx2.MockTransport(
+            lambda request: httpx2.Response(
+                200,
+                headers={"content-type": "text/event-stream"},
+                text=event(value) + "data: [DONE]\n\n",
+            )
+        ),
+    )
+    async with factory.open(selected_sdk(identifier, reference)) as model:
+        with pytest.raises((ServiceError, ModelAPIError)) as failure:
+            await model.ainvoke("Hello")
+    assert "private upstream detail" not in str(failure.value)
 
 
 @pytest.mark.parametrize("effort", [None, "none", "high"])
