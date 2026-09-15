@@ -257,6 +257,34 @@ ProviderDefinition:
   allOf:
   - else:
       properties:
+        base_url:
+          not:
+            const: local://apple-foundation-models
+    if:
+      properties:
+        integration_id:
+          const: chatapplefoundationmodels
+      required:
+      - integration_id
+    then:
+      properties:
+        sdk_runtime_ref:
+          type: string
+        protocol:
+          const: apple_foundation
+        base_url:
+          const: local://apple-foundation-models
+        credential_ref:
+          type: 'null'
+        model_profiles:
+          items:
+            properties:
+              name:
+                const: system
+      required:
+      - sdk_runtime_ref
+  - else:
+      properties:
         oci:
           type: 'null'
     if:
@@ -465,6 +493,7 @@ ProviderDefinition:
       - watsonx_chat
       - oci_chat
       - oci_deployment
+      - apple_foundation
       title: Protocol
       type: string
     integration_id:

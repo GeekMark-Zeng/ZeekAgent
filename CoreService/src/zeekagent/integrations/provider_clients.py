@@ -399,6 +399,7 @@ async def provider_clients(
             "watsonx_chat",
             "oci_chat",
             "oci_deployment",
+            "apple_foundation",
         }:
             yield SDKClients(None, None, async_http)
         elif definition.protocol == "anthropic_messages":

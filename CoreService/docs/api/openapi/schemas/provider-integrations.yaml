@@ -56,6 +56,7 @@ ProviderIntegration:
         - watsonx_chat
         - oci_chat
         - oci_deployment
+        - apple_foundation
         type: string
       title: Supported Protocols
       type: array
@@ -80,6 +81,7 @@ ProviderIntegration:
         - watsonx_chat
         - oci_chat
         - oci_deployment
+        - apple_foundation
       title: Default Base Urls
       type: object
       description: Suggested public roots, never automatically contacted or substituted for explicit configuration.

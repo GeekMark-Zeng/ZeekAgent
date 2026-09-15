@@ -120,6 +120,19 @@ async def native_model(
                 ) as model:
                     yield model
                 return
+            if integration_id == "chatapplefoundationmodels":
+                adapter = importlib.import_module(
+                    "zeekagent.integrations.sdk_worker_apple" if __package__ else "sdk_worker_apple"
+                )
+                identity_clients = importlib.import_module(
+                    "zeekagent.integrations.sdk_worker_clients"
+                    if __package__
+                    else "sdk_worker_clients"
+                )
+                identity_clients.verify_client_versions(integration_id)
+                afm = importlib.import_module("applefoundationmodels")
+                yield adapter.apple_model(model_class, parameters, common, afm.Session)
+                return
             if integration_id == "chatwatsonx":
                 adapter = importlib.import_module(
                     "zeekagent.integrations.sdk_worker_watsonx"
@@ -565,6 +578,12 @@ async def discover_models(
 ) -> Any:
     """List native model metadata without constructing a chat model or generating tokens."""
     http = http_module_for(integration_id)
+    if integration_id == "chatapplefoundationmodels":
+        afm = importlib.import_module("applefoundationmodels")
+        if afm.Session.check_availability() != afm.Availability.AVAILABLE:
+            raise ValueError("Enable Apple Intelligence and finish downloading the system model.")
+        yield {"name": "system", "display_name": "Apple Foundation Models"}
+        return
     if integration_id == "chatwatsonx":
         adapter = importlib.import_module(
             "zeekagent.integrations.sdk_worker_watsonx" if __package__ else "sdk_worker_watsonx"

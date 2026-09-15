@@ -366,3 +366,10 @@ Watsonx 必须配置日期版本与项目或空间；IAM API Key 和已有 Beare
 API rc.64 新增 OCIOptions、ProviderDefinition.oci、oci_chat 与 oci_deployment 枚举；Schema 309 → 310，151 操作/113 路径不变。严格字段/枚举客户端须重新生成；旧配置省略新字段时保持序列化与激活摘要兼容，无数据库迁移。
 
 OCI 必须配置 compartment 和明确认证模式；API Key/安全令牌使用 JSON 凭据，外部 profile 必须显式给出配置文件。部署 base_url 为不含 /predict 的部署根，route 固定为 chat completions，不能通过 SDK 改写。模型发现不隐式获得控制平面权限，返回 422 并要求配置模型 ID。详见[OCI 接入](../implementation/oci-sdk.md)。
+
+
+## 2026-09-16：Apple 本机协议与 URI（严格客户端需更新）
+
+API rc.65 新增 apple_foundation 协议。该 Provider 的 base_url 使用 local://apple-foundation-models，模型名为 system、凭据为空。客户端若将全部端点强制校验为 HTTP(S)，需对本机协议增加分支；严格枚举客户端须重新生成。远程 Provider 仍限定 HTTP(S)。151 操作/113 路径/310 Schema 不变，无数据库迁移。
+
+Mac 原生运行与依赖安装待实机验收，不以 Windows 的适配层测试替代。能力和验收步骤见[Apple 接入](../implementation/apple-sdk.md)。

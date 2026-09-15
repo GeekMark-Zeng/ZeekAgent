@@ -466,6 +466,22 @@ class SDKChatModel(BaseChatModel):
     ) -> AsyncIterator[ChatGenerationChunk]:
         binding = self.session.binding
         assert isinstance(binding, ModelBinding)
+        if binding.provider.integration_id == "chatapplefoundationmodels":
+            if binding.profile.reasoning_effort is not None or any(
+                isinstance(message.content, list)
+                and any(
+                    block.get("type") != "text"
+                    for block in message.content
+                    if isinstance(block, dict)
+                )
+                for message in messages
+            ):
+                raise ServiceError(
+                    ErrorCode.MODEL_CAPABILITY_UNSUPPORTED,
+                    "The installed Apple binding accepts text "
+                    "and has no reasoning-effort parameter.",
+                    422,
+                )
         parameters: dict[str, Any] = {
             "model": binding.profile.name,
             "base_url": binding.provider.base_url,

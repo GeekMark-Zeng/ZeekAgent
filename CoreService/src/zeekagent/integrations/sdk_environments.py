@@ -107,6 +107,14 @@ class SDKEnvironments:
         return target
 
     def resolve(self, reference: str, integration_id: str) -> Path:
+        if integration_id == "chatapplefoundationmodels" and (
+            sys.platform != "darwin" or platform.machine().lower() not in {"arm64", "aarch64"}
+        ):
+            raise ServiceError(
+                ErrorCode.DEPENDENCY_UNAVAILABLE,
+                "Apple Foundation Models requires macOS 26+ on Apple Silicon.",
+                503,
+            )
         root = self.directory(reference)
         manifest = root / "manifest.json"
         require_plain_ancestors(manifest)

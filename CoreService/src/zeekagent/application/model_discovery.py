@@ -181,6 +181,7 @@ class ModelDiscovery:
                 "ollama_chat",
                 "cohere_chat",
                 "watsonx_chat",
+                "apple_foundation",
             } or provider.definition.integration_id in {"chatwriter", "chatseekrflow"}:
                 assert clients.http is not None
                 models = await discover_sdk_models(

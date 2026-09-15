@@ -233,6 +233,29 @@ class ProviderDefinition(StrictModel):
                 {
                     "if": {
                         "required": ["integration_id"],
+                        "properties": {"integration_id": {"const": "chatapplefoundationmodels"}},
+                    },
+                    "then": {
+                        "required": ["sdk_runtime_ref"],
+                        "properties": {
+                            "sdk_runtime_ref": {"type": "string"},
+                            "protocol": {"const": "apple_foundation"},
+                            "base_url": {"const": "local://apple-foundation-models"},
+                            "credential_ref": {"type": "null"},
+                            "model_profiles": {
+                                "items": {"properties": {"name": {"const": "system"}}}
+                            },
+                        },
+                    },
+                    "else": {
+                        "properties": {
+                            "base_url": {"not": {"const": "local://apple-foundation-models"}}
+                        }
+                    },
+                },
+                {
+                    "if": {
+                        "required": ["integration_id"],
                         "properties": {
                             "integration_id": {
                                 "enum": ["chatocigenerativeai", "chatocimodeldeployment"]
@@ -430,11 +453,23 @@ class ProviderDefinition(StrictModel):
     embedding_profile: EmbeddingProfile | None = None
     fallback_model_refs: list[str] = Field(default_factory=list)
 
-    _validate_url = field_validator("base_url")(http_api_url)
+    _validate_url = field_validator("base_url")(
+        lambda value: value if value == "local://apple-foundation-models" else http_api_url(value)
+    )
 
     @model_validator(mode="after")
     def model_names_are_unique(self) -> Self:
         validate_integration_protocol(self.integration_id, self.protocol, self.sdk_runtime_ref)
+        if self.integration_id == "chatapplefoundationmodels":
+            if (
+                self.base_url != "local://apple-foundation-models"
+                or self.credential_ref is not None
+            ):
+                raise ValueError("Apple uses the local framework URI without credentials.")
+            if any(p.name != "system" for p in self.model_profiles):
+                raise ValueError("Apple exposes the single system model.")
+        elif self.base_url == "local://apple-foundation-models":
+            raise ValueError("The local framework URI is only valid for Apple.")
         if (self.integration_id in {"chatocigenerativeai", "chatocimodeldeployment"}) != (
             self.oci is not None
         ):
