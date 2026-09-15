@@ -1,5 +1,7 @@
 # CoreService 文档索引
 
+发布候选入口：[0.1.0rc1 交付与验收](release/README.md)。
+
 本目录包含 ZeekAgent 核心服务的需求、架构设计、API 规范与框架能力核验记录，不包含 UI 客户端。
 
 用户已于 2026-09-06 明确授权开始服务实现。D01–D74 及配套契约作为实现基线，进度见 [实现任务清单](implementation/task-list.md) 和 [实施记录](implementation/progress.md)。当前功能、全部 API 和内置 Provider 见[当前能力清单](implementation/current-capabilities.md)。rc.52 的设计与运行时操作目录已对齐；具体实现、环境就绪与发布验收范围仍须分别核对。

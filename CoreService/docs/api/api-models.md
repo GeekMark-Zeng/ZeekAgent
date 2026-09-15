@@ -6,6 +6,18 @@
 
 | Model | Group |
 |---|---|
+| [CloudIdentityOptions](#cloudidentityoptions) | configuration |
+| [SpendGuardOptions](#spendguardoptions) | configuration |
+| [KalibrOptions](#kalibroptions) | configuration |
+| [OCIOptions](#ocioptions) | configuration |
+| [WatsonxOptions](#watsonxoptions) | configuration |
+| [BedrockOptions](#bedrockoptions) | configuration |
+| [VertexOptions](#vertexoptions) | configuration |
+| [AbsoOptions](#absooptions) | configuration |
+| [RunInputPage](#runinputpage) | configuration |
+| [RunQuestionPage](#runquestionpage) | configuration |
+| [RunQuestion](#runquestion) | configuration |
+| [CloudflareOptions](#cloudflareoptions) | configuration |
 | [WorkflowNodeEventPayload](#workflownodeeventpayload) | events |
 | [WorkflowNodeEvent](#workflownodeevent) | events |
 | [ApplyFileResult](#applyfileresult) | changes |
@@ -1938,13 +1950,21 @@ ProviderProtocol 为 openai_chat / openai_responses / anthropic_messages / googl
 | 字段 | 类型 | 必填 | 默认值 | 说明 |
 |---|---|---|---|---|
 | `name` | string | 是 | - |  minLength=1 |
-| `protocol` | `openai_chat / openai_responses / anthropic_messages / google_genai / ollama_chat / cohere_chat` | 是 | - |  |
+| `protocol` | `openai_chat` / `openai_responses` / `anthropic_messages` / `google_genai` / `ollama_chat` / `cohere_chat` / `contextual_generate` / `runpod_jobs` / `kinetica_sql` / `google_vertex` / `anthropic_vertex` / `bedrock_converse` / `watsonx_chat` / `oci_chat` / `oci_deployment` / `apple_foundation` / `kalibr_router` / `spendguard` | 是 | - |  |
 | `integration_id` | string / null | 否 | null | 内置类型 ID；必须已实现并支持所选 protocol，省略/null 维持旧协议配置且不序列化该字段 |
-| `sdk_runtime_ref` | string / null | 否 | null | 独立 SDK worker 的已安装环境引用，格式 sdk_ 加 64 位小写十六进制；当前 48 项 worker 必填，列表见 [SDK 矩阵](../implementation/sdk-runtimes.md)。核心客户端含 AzureChatOpenAI 不得填写非空值；省略/null 不序列化 |
+| `sdk_runtime_ref` | string / null | 否 | null | 独立 SDK worker 的已安装环境引用，格式 sdk_ 加 64 位小写十六进制；当前 70 项 worker 必填，列表见 [SDK 矩阵](../implementation/sdk-runtimes.md)。核心客户端含 AzureChatOpenAI 不得填写非空值；省略/null 不序列化 |
 | `base_url` | string (uri) | 是 | - | 显式端点；目录默认地址不会自动覆盖 |
 | `azure_openai` | [AzureOpenAIOptions](#azureopenaioptions) / null | 条件必填 | null | integration_id=azurechatopenai 时必须为对象，其他类型仅允许省略/null；省略/null 不序列化。部署名与资源根/API 版本必须明确配置 |
 | `cloudflare` | [CloudflareOptions](#cloudflareoptions) / null | 条件必填 | null | 仅 chatcloudflareworkersai 必须为对象并配套 SDK 引用；其他类型只能省略/null；省略/null 不序列化 |
 | `shroud` | [ShroudOptions](#shroudoptions) / null | 条件必填 | null | 仅 1claw 必须为对象，其他类型仅可省略/null；省略/null 不序列化，参与目标冻结与项目激活 |
+| `abso` | [AbsoOptions](#absooptions) / null | 条件必填 | null | 仅适用于对应接入类型；省略/null 不序列化；参与冻结与目标授权，见字段说明 |
+| `vertex` | [VertexOptions](#vertexoptions) / null | 条件必填 | null | 仅适用于对应接入类型；省略/null 不序列化；参与冻结与目标授权，见字段说明 |
+| `bedrock` | [BedrockOptions](#bedrockoptions) / null | 条件必填 | null | 仅适用于对应接入类型；省略/null 不序列化；参与冻结与目标授权，见字段说明 |
+| `watsonx` | [WatsonxOptions](#watsonxoptions) / null | 条件必填 | null | 仅适用于对应接入类型；省略/null 不序列化；参与冻结与目标授权，见字段说明 |
+| `oci` | [OCIOptions](#ocioptions) / null | 条件必填 | null | 仅适用于对应接入类型；省略/null 不序列化；参与冻结与目标授权，见字段说明 |
+| `kalibr` | [KalibrOptions](#kalibroptions) / null | 条件必填 | null | 仅适用于对应接入类型；省略/null 不序列化；参与冻结与目标授权，见字段说明 |
+| `spendguard` | [SpendGuardOptions](#spendguardoptions) / null | 条件必填 | null | 仅适用于对应接入类型；省略/null 不序列化；参与冻结与目标授权，见字段说明 |
+| `cloud_identity` | [CloudIdentityOptions](#cloudidentityoptions) / null | 条件必填 | null | 仅适用于对应接入类型；省略/null 不序列化；参与冻结与目标授权，见字段说明 |
 | `credential_ref` | [Id](api-models.md#id) / null | 否 | - |  |
 | `model_profiles` | array<[ModelProfile](api-models.md#modelprofile)> | 是 | - |  |
 | `embedding_profile` | [EmbeddingProfile](api-models.md#embeddingprofile) / null | 否 | - |  |
@@ -4464,3 +4484,170 @@ ProviderDefinition 增加可选 vertex，仅 chatvertexai/chatanthropicvertex �
 ## rc.62：Bedrock Converse 配置
 
 ProviderDefinition 增加可选 bedrock，仅 chatbedrock 必填。BedrockOptions.region 为 AWS 区域；可选 base_model_id 指定已知基础模型，帮助映射不透明 profile 的参数，不触发自动查询。Profile.name 支持模型 ID/ARN，禁止路径跳转、空白、查询字符和百分号转义。协议为 bedrock_converse；严格客户端更新字段与枚举，旧类型序列化不变。
+
+## rc.67 补齐的模型字段
+
+以下与同版本机器规范保持对应；按模式的必填、认证和运行约束另见各模型的实现说明。
+
+### `AbsoOptions`
+
+| 字段 | 类型 | 必填 | 默认值 | 约束 |
+|---|---|---|---|---|
+| `fast_model` | string | 是 | - | minLength=1 |
+| `slow_model` | string | 是 | - | minLength=1 |
+
+拒绝未声明字段。
+
+具体行为与约束见[实现说明](../implementation/abso-sdk.md)。
+
+### `BedrockOptions`
+
+| 字段 | 类型 | 必填 | 默认值 | 约束 |
+|---|---|---|---|---|
+| `region` | string | 是 | - | pattern="^[a-z]{2}(?:-[a-z0-9]+)+-\\d+$" |
+| `base_model_id` | string / null | 否 | null |  |
+
+拒绝未声明字段。
+
+具体行为与约束见[实现说明](../implementation/bedrock-sdk.md)。
+
+### `CloudIdentityOptions`
+
+| 字段 | 类型 | 必填 | 默认值 | 约束 |
+|---|---|---|---|---|
+| `mode` | `azure_cli` / `azure_client_secret` / `azure_managed_identity` / `google_adc` / `google_service_account` / `aws_profile` / `aws_keys` / `databricks_profile` / `databricks_oauth` | 是 | - |  |
+| `sdk_runtime_ref` | string / null | 否 | null |  |
+| `tenant_id` | string / null | 否 | null |  |
+| `client_id` | string / null | 否 | null |  |
+| `profile` | string / null | 否 | null |  |
+| `config_path` | string / null | 否 | null |  |
+| `credentials_path` | string / null | 否 | null |  |
+| `scope` | string / null | 否 | null |  |
+| `authority` | string / null | 否 | null |  |
+
+拒绝未声明字段。
+
+具体行为与约束见[实现说明](../implementation/cloud-identity.md)。
+
+### `ContextSettings`
+
+| 字段 | 类型 | 必填 | 默认值 | 约束 |
+|---|---|---|---|---|
+| `automatic_compression` | boolean | 否 | true |  |
+| `trigger_fraction` | number | 否 | 0.85 |  |
+| `recent_turns` | integer | 否 | 20 | minimum=1 |
+| `fact_boundary_turns` | integer | 否 | 50 | minimum=1 |
+| `summary_model_ref` | string / null | 否 | null |  |
+| `summary_max_output_tokens` | integer | 否 | 2048 | minimum=1 |
+| `summary_chunk_tokens` | integer | 否 | 8192 | minimum=1 |
+| `tool_preview_chars` | integer | 否 | 2000 | minimum=1 |
+| `preview_ttl_seconds` | integer | 否 | 1800 | minimum=1 |
+
+拒绝未声明字段。
+
+具体行为与约束见[实现说明](../implementation/context-provenance.md)。
+
+### `KalibrOptions`
+
+| 字段 | 类型 | 必填 | 默认值 | 约束 |
+|---|---|---|---|---|
+| `goal` | string | 是 | - | minLength=1 |
+| `tenant_id` | string | 是 | - | minLength=1 |
+| `paths` | object | 是 | - |  |
+
+拒绝未声明字段。
+
+具体行为与约束见[实现说明](../implementation/model-wrappers.md)。
+
+### `OCIOptions`
+
+| 字段 | 类型 | 必填 | 默认值 | 约束 |
+|---|---|---|---|---|
+| `compartment_id` | string | 是 | - | minLength=1 |
+| `dialect` | `generic` / `cohere` / `google` / `openai` / `meta` | 否 | "generic" |  |
+| `auth_mode` | `api_key` / `security_token` / `profile` | 否 | "api_key" |  |
+| `config_file` | string / null | 否 | null |  |
+| `profile` | string | 否 | "DEFAULT" | minLength=1 |
+
+拒绝未声明字段。
+
+具体行为与约束见[实现说明](../implementation/oci-sdk.md)。
+
+### `SpendGuardOptions`
+
+| 字段 | 类型 | 必填 | 默认值 | 约束 |
+|---|---|---|---|---|
+| `model_ref` | string | 是 | - | minLength=1 |
+| `tenant_id` | string | 是 | - | minLength=1 |
+| `socket_path` | string | 是 | - | minLength=1 |
+| `budget_id` | string | 是 | - | minLength=1 |
+| `window_instance_id` | string | 是 | - | minLength=1 |
+| `unit` | object | 是 | - |  |
+| `pricing` | object | 是 | - |  |
+| `claim_amount_atomic` | string | 是 | - | pattern="^[1-9][0-9]{0,29}$" |
+
+拒绝未声明字段。
+
+具体行为与约束见[实现说明](../implementation/model-wrappers.md)。
+
+### `VertexOptions`
+
+| 字段 | 类型 | 必填 | 默认值 | 约束 |
+|---|---|---|---|---|
+| `project` | string | 是 | - | pattern="^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$" |
+| `location` | string | 是 | - | pattern="^[a-z0-9][a-z0-9-]{0,62}$" |
+| `api_version` | `v1` / `v1beta1` | 否 | "v1" |  |
+
+拒绝未声明字段。
+
+具体行为与约束见[实现说明](../implementation/vertex-sdk.md)。
+
+### `WatsonxOptions`
+
+| 字段 | 类型 | 必填 | 默认值 | 约束 |
+|---|---|---|---|---|
+| `api_version` | string | 是 | - | pattern="^\\d{4}-\\d{2}-\\d{2}$" |
+| `project_id` | string / null | 否 | null |  |
+| `space_id` | string / null | 否 | null |  |
+| `mode` | `foundation` / `deployment` | 否 | "foundation" |  |
+| `auth_mode` | `iam_api_key` / `bearer` | 否 | "iam_api_key" |  |
+| `iam_url` | string | 否 | "https://iam.cloud.ibm.com/identity/token" |  |
+
+拒绝未声明字段。
+
+具体行为与约束见[实现说明](../implementation/watsonx-sdk.md)。
+
+### `WorkflowNodeEvent`
+
+| 字段 | 类型 | 必填 | 默认值 | 约束 |
+|---|---|---|---|---|
+| `schema_version` | `1.0` | 是 | - |  |
+| `event_id` | [Id](#id) | 是 | - |  |
+| `sequence` | integer | 是 | - | minimum=1 |
+| `session_id` | [Id](#id) | 是 | - |  |
+| `turn_id` | [Id](#id) / null | 是 | - |  |
+| `run_id` | [Id](#id) | 是 | - |  |
+| `job_id` | [Id](#id) / null | 是 | - |  |
+| `generation` | integer | 是 | - | minimum=1 |
+| `invocation_id` | [Id](#id) / null | 是 | - |  |
+| `attempt_id` | [Id](#id) / null | 是 | - |  |
+| `timestamp` | string | 是 | - |  |
+| `type` | `workflow.node` | 是 | - |  |
+| `payload` | [WorkflowNodeEventPayload](#workflownodeeventpayload) | 是 | - |  |
+
+具体行为与约束见[实现说明](../implementation/workflow-runtime.md)。
+
+### `WorkflowNodeEventPayload`
+
+| 字段 | 类型 | 必填 | 默认值 | 约束 |
+|---|---|---|---|---|
+| `workflow_version_id` | [Id](#id) | 是 | - |  |
+| `graph_path` | array&lt;string&gt; | 是 | - |  |
+| `node_id` | string | 是 | - | minLength=1 |
+| `native_task_id` | string | 是 | - | minLength=1 |
+| `stage` | `execute` / `complete` | 是 | - |  |
+| `status` | `started` / `completed` / `waiting` / `failed` / `cancelled` | 是 | - |  |
+
+拒绝未声明字段。
+
+具体行为与约束见[实现说明](../implementation/workflow-runtime.md)。

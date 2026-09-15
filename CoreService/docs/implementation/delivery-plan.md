@@ -287,3 +287,8 @@ I07m3c 阶段：新增 Gemini Developer API、Ollama、Groq、OpenRouter、Qwen/
 2026-09-16 I07m3am：原生云身份获取与刷新完成；50 项针对性验证通过。API rc.67，151 操作/113 路径/313 Schema；83 项目录接入不变。真实账号与托管环境验收交由用户执行，最终完整回归和发布包检查继续。
 
 见[实现与身份模式](cloud-identity.md)。
+
+
+## 2026-09-16：候选包与验收交接
+
+2026-09-16 RLS03/RLS04：准备 0.1.0rc1 候选版；Windows 全新环境安装 123 个发行包且依赖检查通过，69 个 SDK 环境依赖检查通过。留存 0.1.0.dev0 wheel 创建真实工作区/会话/Store 记忆后升级，完成 HTTP、重启及 backup/validate/restore/activate 演练。源码包可独立重建 wheel，核对 630 项源码/数据/原生资产和 70 份 SDK 锁。新增 UA01–UA13 手册、83 项真实 Provider 矩阵及第三方来源记录。完整固定清单回归仍在执行；用户实机/账号验收未标通过。

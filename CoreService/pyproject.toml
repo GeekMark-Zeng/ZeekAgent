@@ -5,7 +5,7 @@ backend-path = ["."]
 
 [project]
 name = "zeekagent-core"
-version = "0.1.0.dev0"
+version = "0.1.0rc1"
 description = "Local LangGraph agent core service with HTTP and SSE interfaces"
 readme = "README.md"
 requires-python = ">=3.12,<3.13"

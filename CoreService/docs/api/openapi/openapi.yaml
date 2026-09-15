@@ -533,11 +533,11 @@ components:
     ProviderIntegrationCatalog:
       $ref: ./schemas/provider-integrations.yaml#/ProviderIntegrationCatalog
     AzureOpenAIOptions:
-      $ref: schemas/configuration-1.yaml#/AzureOpenAIOptions
+      $ref: schemas/provider-options.yaml#/AzureOpenAIOptions
     ShroudOptions:
-      $ref: schemas/configuration-1.yaml#/ShroudOptions
+      $ref: schemas/provider-options.yaml#/ShroudOptions
     CloudflareOptions:
-      $ref: schemas/configuration-1.yaml#/CloudflareOptions
+      $ref: schemas/provider-options.yaml#/CloudflareOptions
     ProviderDefinition:
       $ref: ./schemas/provider-definition.yaml#/ProviderDefinition
     Provider:
@@ -903,11 +903,11 @@ components:
     InstallationSettings:
       $ref: ./schemas/runtime-1.yaml#/InstallationSettings
     AbsoOptions:
-      $ref: schemas/configuration-1.yaml#/AbsoOptions
+      $ref: schemas/provider-options.yaml#/AbsoOptions
     VertexOptions:
-      $ref: schemas/configuration-1.yaml#/VertexOptions
+      $ref: schemas/provider-options.yaml#/VertexOptions
     BedrockOptions:
-      $ref: schemas/configuration-1.yaml#/BedrockOptions
+      $ref: schemas/provider-options.yaml#/BedrockOptions
     WatsonxOptions:
       $ref: ./schemas/provider-options.yaml#/WatsonxOptions
     OCIOptions:

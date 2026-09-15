@@ -8,7 +8,7 @@ import yaml
 from langchain_core.messages import HumanMessage
 
 from tests.api.contracts import assert_design_schema
-from tests.api.test_provider_tests import service as probe_service
+from tests.api.test_provider_tests import service
 from tests.api.test_providers import create, definition, register_workspace, resolve
 from tests.api.test_providers import provider_service as provider_service
 from tests.api.test_run_execution import create_turn, wait_status
@@ -17,6 +17,8 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.integrations.models import ModelFactory
 from zeekagent.integrations.provider_clients import provider_clients
 from zeekagent.runtime.policy import ModelTargetPolicy
+
+probe_service = service
 
 
 def shroud_definition():

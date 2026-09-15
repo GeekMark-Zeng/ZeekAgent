@@ -2,7 +2,7 @@
 
 [返回文档索引](../README.md) · [任务清单](task-list.md) · [实施记录](progress.md) · [API 详细参考](../api/api-reference.md)
 
-核对日期：**2026-09-16**。实现基线：I11f + I25i/I26g5 + I07m3al + I07h2 + I26g4 + I16i（提交见文末变更记录），包版本 `0.1.0.dev0`，设计 API 版本 `1.0.0-rc.67`，内置接入目录修订 `2026-09-16.14`。本页描述该基线已经存在的服务能力；旧实施文档中的分阶段数字和“尚未接入”文字需结合其后续记录阅读。
+核对日期：**2026-09-16**。实现基线：I11f + I25i/I26g5 + I07m3am + I07h2 + I26g4 + I16i（提交见文末变更记录），包版本 `0.1.0rc1`，设计 API 版本 `1.0.0-rc.67`，内置接入目录修订 `2026-09-16.15`。本页描述该基线已经存在的服务能力；旧实施文档中的分阶段数字和“尚未接入”文字需结合其后续记录阅读。
 
 ## 1. 范围与阅读方式
 
@@ -22,7 +22,7 @@ CoreService 是 **Python 3.12 + FastAPI + LangGraph/LangChain 的本机单用户
 
 阅读入口：[功能清单](#features) → [内置 Agent、工具与命令](#agents-tools) → [模型配置](#models) → [全部 Provider](#providers) → [全部 API](#apis) → [运维与默认值](#operations) → [未完成及后续范围](#boundaries)。
 
-接口已接入、原生框架/模拟端点测试通过、真实外部账号验收通过是不同状态。**当前仍是开发版本，尚未完成核心服务正式发布验收。** 本页不把接口数量或目录数量换算为完成率。
+接口已接入、原生框架/模拟端点测试通过、真实外部账号验收通过是不同状态。**当前为 0.1.0rc1 发布候选；本机安装/升级已验证，完整回归正在收尾，实机/账号验收由维护者执行。** 本页不把接口数量或目录数量换算为完成率。
 
 <a id="features"></a>
 
@@ -87,7 +87,7 @@ CoreService 是 **Python 3.12 + FastAPI + LangGraph/LangChain 的本机单用户
 | 能力 | 当前行为 | 相关 API / 说明 |
 |---|---|---|
 | 多模态输入 | V1 支持文本和图片；图片通过 Artifact 上传后按 ID 引用；支持 PNG/JPEG/GIF/WebP 的类型识别与模型格式声明检查 | [上传附件](../api/api-reference.md#uploadartifact)、[图片输入](artifacts.md) |
-| 实际模型投影 | 十二协议及已接入 SDK 使用原生消息转换，保持原始历史/图片；具体模型 `vision` 与用户设置决定资格，目录静态标注不作硬限制 | [模型配置](#models) |
+| 实际模型投影 | 十八协议及已接入 SDK 使用原生消息转换，保持原始历史/图片；具体模型 `vision` 与用户设置决定资格，目录静态标注不作硬限制 | [模型配置](#models) |
 | 模型切换 | 下一轮使用新模型；按新模型投影历史；不兼容历史内容有诊断，固定内容不能静默丢失；当前新图片不得悄悄省略 | [来源与兼容性](context-provenance.md) |
 | 附件与产物 | 不可变字节、SHA-256 校验、元数据、运行引用、下载及单区间 Range；文本文件和不透明导入/证据包可保存 | [元数据](../api/api-reference.md#getartifact)、[下载](../api/api-reference.md#getartifactcontent)、[产物列表](../api/api-reference.md#listrunartifacts) |
 | 环境与规则输入 | 按实际执行准备目录/运行环境信息、Agent 定义、用户/项目及子目录 AGENTS.md；只注入目标作用域的规则 | [Skill 与作用域指令](skills.md) |
@@ -289,7 +289,7 @@ Provider 是用户/项目配置的端点实例；ProviderIntegration 是随服�
 
 | 配置能力 | 当前支持 |
 |---|---|
-| 协议 | `openai_chat`、`openai_responses`、`anthropic_messages`、`google_genai`、`ollama_chat`、`cohere_chat`、`contextual_generate`、`runpod_jobs`、`kinetica_sql`、`google_vertex`、`anthropic_vertex`、`bedrock_converse`；ChatXXXX 类名不意味着只能使用 Chat Completions |
+| 协议 | `openai_chat`、`openai_responses`、`anthropic_messages`、`google_genai`、`ollama_chat`、`cohere_chat`、`contextual_generate`、`runpod_jobs`、`kinetica_sql`、`google_vertex`、`anthropic_vertex`、`bedrock_converse`、`watsonx_chat`、`oci_chat`、`oci_deployment`、`apple_foundation`、`kalibr_router`、`spendguard`；ChatXXXX 类名不限制底层 API |
 | 自定义端点 | 前三种协议可省略/null `integration_id`；Gemini/Ollama/Cohere 原生协议须选择对应内置 SDK；`base_url` 始终明确填写；内置目录建议地址不覆盖用户地址 |
 | 模型选择顺序 | 本轮显式 → 会话 → 主 Agent 显式 → 工作区 → 服务默认；本轮显式 null 跳过会话选择；完全缺失则提示配置 |
 | 能力声明 | 具体模型的 vision、图片格式、tool_calling、structured_output、reasoning 等；用户声明优先于过时的目录/SDK 资料 |
@@ -423,7 +423,7 @@ Context 只记录本次实际请求值和公开来源。Provider 返回的 reaso
 
 ChatAnthropicTools 是显式历史别名，实际使用当前 ChatAnthropic。协议型服务复用已受控的 LangChain 客户端；vLLM 需要已运行的推理服务，不会安装 vLLM 服务端或下载模型权重。Synthorai 的两种协议分别使用对应原生客户端。
 
-AzureChatOpenAI 已通过核心依赖接入传统带日期版本的部署 API，使用显式 API Key、`azure_openai.api_version` 和部署名；图片/思考强度按具体模型配置，Entra 与部署发现仍待实现。见[Azure 接入](azure-openai.md)。
+AzureChatOpenAI 已通过核心依赖接入传统带日期版本的部署 API，使用显式 API Key、`azure_openai.api_version` 和部署名；图片/思考强度按具体模型配置，通过 cloud_identity 支持 Entra CLI/应用密钥/托管与工作负载身份；不隐式查询管理端部署。见[Azure 接入](azure-openai.md)。
 
 ModelScopeChatEndpoint 已接入独立原生 SDK，修正发行包名并补齐上游漏报的辅助依赖；固定版本只加载聊天模块，图片/公开思考/工具/结构化输出和原生进程已验证，见[ModelScope 接入](modelscope-sdk.md)。
 
@@ -431,13 +431,9 @@ ModelScopeChatEndpoint 已接入独立原生 SDK，修正发行包名并补齐�
 
 ChatInterfaze 已接入独立原生 SDK，公开 reasoning 与 precontext 按原生语义保留，分片标签不会泄入正文；见[Interfaze 接入](interfaze-sdk.md)。
 
-### 5.2 已内置登记、尚待适配的 0 项
+### 5.2 接入状态与环境就绪
 
-下表全部为 **`implementation_status=pending`**，`supported_protocols=[]`。当前不能通过选择这些 `integration_id` 创建一个可执行的原生接入，创建/修改会明确拒绝。若某厂商另有兼容三协议的端点，可显式作为自定义协议 Provider 使用；这不等于下表对应 SDK 已实现。
-
-| 序号 | 目录原名 | integration_id | 目录包名 |
-|---|---|---|---|
-
+当前目录没有 pending 条目。available 表示代码适配已存在；需要对应的已安装依赖、真实端点/模型、身份以及平台才能调用。接入逐项人工结果另行记录。
 
 表中包名用于定位实现依赖，不是“将全部包装进 CoreService”的安装建议。部分 SDK 依赖旧版 LangChain，部分需要专用云身份、项目/区域/部署参数、本地推理服务或特定操作系统；例如 Azure AI 专用客户端、AWS/Google/OCI 身份、macOS 的 Apple Foundation Models，不能只填写一个通用 API key 就假定可用。完整构造证据见[前 33 项](provider-native-evidence.md)及[后 50 项](provider-community-evidence.md)，准确 `import_path` 以目录 API 为准。
 
@@ -447,7 +443,7 @@ AIMLAPI、Crusoe、Featherless AI 和 Doubleword 的构造、旧版消息兼容�
 
 本批十种社区接入、Telnyx 专用依赖组合和 NetMind/GreenNode 较大依赖见[完整安装与调用说明](expanded-community-sdk.md)。Thalam 原生归属头保留，SDK 内置示例模型和静态名称不替代用户选择或官方在线列表。
 
-Apertis、Amazon Nova、Sarvam 的专用构造、认证、分片工具及用量边界见[本批接入](native-client-sdk.md)。Nova 使用独立 API key，Bedrock 仍未接通；Sarvam 使用服务根地址与 api-subscription-key。
+Apertis、Amazon Nova、Sarvam 的专用构造、认证、分片工具及用量边界见[本批接入](native-client-sdk.md)。Nova 使用独立 API key；Bedrock Converse 已通过独立原生 SDK 接通；Sarvam 使用服务根地址与 api-subscription-key。
 
 
 Writer 与 Yutori 已接通原生客户端。Writer 使用根地址和专用聊天/模型列表路径，图片能力不按固定模型名限制，工具参数保持合法 JSON；Yutori 仅调用 Navigator 聊天，不提供浏览器执行端。公开 reasoning、用量和边界见[本批接入](writer-yutori-sdk.md)。
@@ -827,8 +823,8 @@ FastAPI 内嵌 `/docs` 和 `/redoc` 页面当前关闭。源码、wheel/sdist、
 
 | 项目 | 当前事实 | 追踪 |
 |---|---|---|
-| 全目录原生 Provider | 83 项目录完整，但 0 项原生执行尚未接通；专用参数、云认证、旧 SDK 依赖及平台组合需继续实现 | I07m2b–I07m4 |
-| SDK 分发完整性 | 四十八个已接通 SDK 的 Windows 锁已验证，目标机器解析已实现；其他平台实机及完整目录联合验收未完成 | I07m3b |
+| 全目录原生 Provider | 83 项代码接入及云身份已完成；真实账号、模型与服务端版本验收见人工清单 | [UA04/UA05](user-acceptance.md) |
+| SDK 分发完整性 | 70 个 SDK：69 份 Windows 锁与 1 份 macOS arm64 锁；目标机器解析已实现，其他平台实机须验收 | I07m3b |
 | 整体联合验收 | I26g4 的配置/权限/恢复本机组合已完成；其余 SDK 接入后的全服务回归及完整需求终验仍须完成 | I25/I26、I07m4 |
 | 外部账号验收 | Provider、搜索、GitHub/Gist、MCP/OAuth 等真实服务需逐项记录；模拟或本机协议服务不替代真实账号验证 | I26/I27 |
 | 正式分发验收 | 实际 Windows/macOS/Linux 安装运行、容器引擎、最终构建、恢复及运维交付未全部完成 | I27 |
@@ -844,7 +840,7 @@ FastAPI 内嵌 `/docs` 和 `/redoc` 页面当前关闭。源码、wheel/sdist、
 - 未交付：音视频与通用文件格式解析、常驻本地大模型/权重管理、完整跨平台独立可执行安装包。
 - 服务范围外：UI 会话布局、图形编辑器、状态/上下文依赖图的视觉呈现、IDE 面板。CoreService 提供相关数据和操作接口。
 
-本阶段后完整发布剩余暂估 **11%–20%、6–11 开发人日**（环境齐备，不含等待账号/平台）。I26g4 已完成，但仍有 0 项特殊 SDK、最终联合验收及外部服务/跨平台终验；该估算不是目录或接口完成率。
+旧阶段百分比估算已停止作为当前结论。83 项代码接入完成；当前按 RLS02 自动化收尾和[人工验收](user-acceptance.md)的具体门槛记录，不能用目录数量代替正式发布验收。
 
 ## 9. 盘点依据与后续维护
 
@@ -1328,3 +1324,15 @@ API rc.56、151 操作/113 路径/305 Schema，目录 68/15 不变。无业务�
 2026-09-16 I07m3am：原生云身份获取与刷新完成；50 项针对性验证通过。API rc.67，151 操作/113 路径/313 Schema；83 项目录接入不变。真实账号与托管环境验收交由用户执行，最终完整回归和发布包检查继续。
 
 新增 CloudIdentityOptions，收紧 OCI 相对配置路径；新旧行为及迁移见[兼容性记录](../api/breaking-changes.md)。
+
+
+### 2026-09-16：发布契约核对
+
+修复模块化 OpenAPI 中 AzureOpenAIOptions/ShroudOptions 指向已拆分旧文件的引用；新增持续测试保证 YAML 可展开且与 JSON 一致。补齐 API 模型参考中的新选项与十八种协议，目录修订升至 2026-09-16.15，云认证限制说明与实际代码对齐。API rc.67 的 JSON 语义、路径及字段未改变，无新的请求迁移。
+
+
+### 2026-09-16：候选版与人工验收交接
+
+2026-09-16 RLS03/RLS04：准备 0.1.0rc1 候选版；Windows 全新环境安装 123 个发行包且依赖检查通过，69 个 SDK 环境依赖检查通过。留存 0.1.0.dev0 wheel 创建真实工作区/会话/Store 记忆后升级，完成 HTTP、重启及 backup/validate/restore/activate 演练。源码包可独立重建 wheel，核对 630 项源码/数据/原生资产和 70 份 SDK 锁。新增 UA01–UA13 手册、83 项真实 Provider 矩阵及第三方来源记录。完整固定清单回归仍在执行；用户实机/账号验收未标通过。
+
+API 仍为 rc.67，151 操作/113 路径/313 Schema；包版本由 0.1.0.dev0 改为 0.1.0rc1，无新增数据库迁移。实际平台/账号状态见[验收手册](user-acceptance.md)，完整材料见[发布入口](../release/README.md)。
