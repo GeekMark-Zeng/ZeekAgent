@@ -74,6 +74,16 @@ export function CatalogDetails({
               </div>
               <p data-no-i18n>{text(definition.description)}</p>
               <MarkdownMessage text={text(definition.body)} />
+              {record(row.source).writable === false && (
+                <p className="inline-notice">
+                  This skill definition is read-only. You can change its enabled
+                  state or create an editable override.
+                </p>
+              )}
+              <p className="muted small">
+                Skill content is loaded when used. Disabling a skill affects new
+                runs; existing runs keep their frozen skill set.
+              </p>
               <DataView
                 value={{
                   when_to_use: definition.when_to_use,

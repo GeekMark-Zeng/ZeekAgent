@@ -128,3 +128,11 @@ S19 使用 `features/docking` 将会话内容与六个工具面板统一为 Dock
 工作流文档继续保存节点类型、绑定、连线与 `display.studio.nodes` 坐标。`WorkflowCanvas` 单独持有 React Flow 节点的测量尺寸和拖动状态，通过 `applyNodeChanges` 应用画布事件；文档或版本变更按节点 ID 更新语义字段和位置，保留已存在节点的运行时尺寸。新增节点正常测量，移除节点从画布及文档中移除。
 
 不能在每次拖动时丢弃测量尺寸，否则节点及其连线会被隐藏直到重新测量。运行状态、断点与选中样式只做展示叠加，不进入服务文档，也不触发保存操作。参考：[React Flow applyNodeChanges](https://reactflow.dev/api-reference/utils/apply-node-changes)。
+
+## 12. rc2 Context 与内置 Skill
+
+`ContextDiagnostics` 只投影 getSessionContext／getInvocationContext 返回的开放诊断对象，不访问工作区文件，也不自行估算账单。context_token_estimate 的消息分项与工具参数观察分别显示，旧字段缺失保持未知；project_brief 只展示实际捕获快照及来源，project_brief_omitted 不产生虚构环境信息。原始诊断仍可完整展开，主／子调用共用组件。
+
+`SkillStateControl` 将启禁与定义写权限分开。请求通过现有 Rust Channel，先读取资源版本，再以 If-Match 仅提交 enabled；不自动重试冲突，连接变化或卸载后不发送迟到更新。只读 Skill 的通用 patch 表单移除并锁定 definition，删除入口不可用，同名覆盖仍按用户／当前工作区创建。目录按 ID 和 source.writable 工作，不依赖内置 Skill 数量或排列顺序。
+
+Sidecar 打入 0.1.0rc2 的七角色规范及 Skill Markdown；资源完整性测试核对包版本、五项正文哈希及七角色版本标记。内部运行版本 34 由服务处理，客户端不把新提示或 Skill 强加到旧运行；降级见运行文档。

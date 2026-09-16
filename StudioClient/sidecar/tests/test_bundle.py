@@ -1,6 +1,8 @@
 """Verify that the packaged runtime remains relocatable and retains native Python features."""
 
 import json
+import hashlib
+import tomllib
 from pathlib import Path
 import queue
 import subprocess
@@ -16,6 +18,37 @@ LAUNCHER = STUDIO / "src-tauri/binaries/zeekagent-core-x86_64-pc-windows-msvc.ex
 
 
 class BundleTests(unittest.TestCase):
+    def test_bundled_coding_resources_match_the_current_service_source(self) -> None:
+        probe = """
+import hashlib, json
+from importlib.metadata import version
+from importlib.resources import files
+from zeekagent.builtin.agents import definitions
+root = files('zeekagent').joinpath('builtin/skills')
+print(json.dumps({
+    'version': version('zeekagent-core'),
+    'skills': {entry.name: hashlib.sha256(entry.joinpath('SKILL.md').read_bytes()).hexdigest() for entry in root.iterdir() if entry.joinpath('SKILL.md').is_file()},
+    'roles': {name: 'zeek.coding/1' in item.system_prompt for name, item in definitions().items()},
+}))
+"""
+        result = subprocess.run(
+            [str(RUNTIME / "python.exe"), "-I", "-c", probe],
+            cwd=RUNTIME, capture_output=True, text=True, timeout=30,
+            creationflags=subprocess.CREATE_NO_WINDOW,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        actual = json.loads(result.stdout)
+        source = STUDIO.parent / "CoreService"
+        expected = tomllib.loads((source / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
+        self.assertEqual(actual["version"], expected)
+        self.assertEqual(actual["skills"], {
+            path.parent.name: hashlib.sha256(path.read_bytes()).hexdigest()
+            for path in (source / "src/zeekagent/builtin/skills").glob("*/SKILL.md")
+        })
+        self.assertGreaterEqual(len(actual["skills"]), 5)
+        self.assertEqual(len(actual["roles"]), 7)
+        self.assertTrue(all(actual["roles"].values()))
+
     def test_interpreter_supports_plugin_venvs_native_processes_and_vendor_search(self) -> None:
         probe = """
 import asyncio, os, pathlib, subprocess, sys

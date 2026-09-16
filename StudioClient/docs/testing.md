@@ -239,3 +239,26 @@ cargo test --manifest-path src-tauri/Cargo.toml --no-default-features --test pro
 cargo test --manifest-path src-tauri/Cargo.toml --no-default-features --test provider_runtime managed_bridge_installs_a_real_sdk_and_core_accepts_its_reference -- --ignored
 npm run desktop:build
 ```
+
+## S23：rc2 Skill 与输入诊断（2026-09-16）
+
+- 先复现 9 项界面／请求缺口，再实现。新增用例覆盖只读 Skill 启禁、最新 ETag、禁止改定义／删除、同名覆盖、412 不重试、连接切换后禁止迟到写入；Context 覆盖主／子调用、分项、工具观察三态、项目简报省略／截减、旧记录与未知字段。
+- 定向 13 项通过；完整前端 35 文件／227 项通过（本批一次，因共享资源操作及国际化变动）。3 项 Node 契约通过；生成无漂移证实 API／SDK 契约未变，来源文档 127 份；TypeScript、650 项静态文案检查通过。
+- `live_core` 指向随包 rc2 解释器，14.54 秒通过：真实 Rust 请求修改 builtin Skill 状态不触碰定义，创建工作区、运行本机协议端点、观察 SSE 与最终消息；新诊断包含系统／对话分项、工具名、实际项目快照／清单摘要，保留原上下文窗口及思考参数断言。
+- 随包完整性新增 1 项通过（0.181 秒）：包版本与当前 CoreService 项目一致，五项 Skill 的正文 SHA-256 相同，七角色都包含 zeek.coding/1。没有执行第三方真实模型质量评测。
+- 原生生产 UI 通过 Rust Channel 启禁 zeek-debugging，版本 1→2→3 且 definition 不变；本地模型输入估算为系统 2028、对话 22、工具 3059、响应格式 0，与 Context 读回一致，Provider 模拟用量单独展示。
+- 初次截图发现 dl 继承全局双列样式，虽无横向溢出但长路径被挤入窄列；限定组件为逐行布局，后续只做构建与真实几何／截图验收，不重复业务测试套件。没有修改 Rust 生产库或 CoreService，未运行它们的全量套件。
+- 最终包几何断言：1440×1024 各行占满 503px，800×600 占满 207px，行左边界一致且 scrollWidth 不超过宽度。深浅主题、中文、展开原始来源通过；窗口退出 0，所有隔离健康端点停止，临时脚本及 profile 清理。最终安装包校验值见 [交付产物](release-artifacts.md)。
+
+```powershell
+npm test -- tests/builtin-skills.test.tsx tests/context-diagnostics.test.tsx tests/context-model-settings.test.tsx tests/operation-context.test.ts
+npm test
+npm run test:contracts
+npm run check:contracts
+npm run typecheck
+npm run check:locales
+$env:STUDIO_CORE_PYTHON = (Resolve-Path 'src-tauri/resources/core-runtime/python.exe').Path
+cargo test --manifest-path src-tauri/Cargo.toml --no-default-features --test live_core -- --ignored
+npm run test:sidecar -- BundleTests.test_bundled_coding_resources_match_the_current_service_source
+npm run desktop:build
+```

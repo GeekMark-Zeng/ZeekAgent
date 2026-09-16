@@ -12,6 +12,7 @@ import {
   defaultValue,
   editableValues,
   getOperation,
+  operations,
 } from "../../contracts/schema-tools";
 import {
   SectionTitle,
@@ -27,6 +28,7 @@ import { DataView } from "./DataView";
 import { Localized } from "../../i18n";
 import { CatalogDetails } from "./CatalogDetails";
 import { useModalFocus } from "./use-modal-focus";
+import { SkillStateControl } from "./SkillStateControl";
 interface CatalogConfig {
   title: string;
   group: string;
@@ -122,6 +124,16 @@ export function ResourceLibrary({ kind }: { kind: string }) {
     : { scope: "user" };
   const writable =
     kind === "memories" || record(detail.row.source).writable !== false;
+  const menuIds =
+    selected && kind === "skills" && !writable
+      ? operations
+          .filter(
+            (operation) =>
+              operation.group === config.group &&
+              operation.id !== config.remove,
+          )
+          .map((operation) => operation.id)
+      : undefined;
   const edit = () =>
     openAction({
       operation: config.patch,
@@ -142,6 +154,7 @@ export function ResourceLibrary({ kind }: { kind: string }) {
             <>
               <OperationMenu
                 groups={[config.group]}
+                ids={menuIds}
                 scope={{ [config.parameter]: selected || "" }}
               />
               {config.create && (
@@ -326,7 +339,14 @@ export function ResourceLibrary({ kind }: { kind: string }) {
                 )}
               </div>
               <footer>
-                <Button icon="edit" disabled={!writable} onClick={edit}>
+                {kind === "skills" && detail.loaded && !detail.error && (
+                  <SkillStateControl key={selected} skill={detail.row} />
+                )}
+                <Button
+                  icon="edit"
+                  disabled={!detail.loaded || !!detail.error || !writable}
+                  onClick={edit}
+                >
                   Edit
                 </Button>
                 {!writable && config.create && (
@@ -354,13 +374,14 @@ export function ResourceLibrary({ kind }: { kind: string }) {
                 )}
                 <OperationMenu
                   groups={[config.group]}
+                  ids={menuIds}
                   scope={{ [config.parameter]: selected }}
                 />
                 {config.remove && (
                   <Button
                     danger
                     icon="trash"
-                    disabled={!writable}
+                    disabled={!detail.loaded || !!detail.error || !writable}
                     onClick={() =>
                       openAction({
                         operation: config.remove!,

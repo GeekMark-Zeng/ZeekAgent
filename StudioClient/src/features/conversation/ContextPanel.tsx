@@ -10,6 +10,7 @@ import {
 import { Badge, Button, Glyph } from "../../ui";
 import { DataView } from "../shared/DataView";
 import { Localized } from "../../i18n";
+import { ContextDiagnostics } from "./ContextDiagnostics";
 export function ContextPanel({
   sessionId,
   invocationId,
@@ -116,6 +117,7 @@ export function ContextPanel({
         <p className="muted small">
           Sources included in the last model request. Actual billing may differ.
         </p>
+        <ContextDiagnostics diagnostics={records(row.diagnostics)} />
         <div className="context-rows">
           {groups.map(([key, label]) => (
             <div key={key}>
@@ -162,7 +164,10 @@ export function ContextPanel({
           </div>
         )}
         {records(row.diagnostics).length > 0 && (
-          <DataView value={row.diagnostics} />
+          <details className="context-raw-diagnostics">
+            <summary>All diagnostics</summary>
+            <DataView value={row.diagnostics} />
+          </details>
         )}
       </div>
     </Localized>

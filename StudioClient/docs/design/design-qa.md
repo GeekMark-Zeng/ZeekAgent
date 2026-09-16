@@ -135,3 +135,11 @@ S08 的原生窗口自动操作因 Computer Use 应用访问授权超时未完�
 [Azure 身份深色](provider-cloud-identity-dark.png) · [Watsonx 浅色](provider-watsonx-light.png) · [Apple 中文紧凑窗口](provider-local-compact.png)
 
 截图为隔离验证配置。1440×1024 和 800×600 均保持 700px 弹窗、内容内部滚动；小窗口左右各 50px，无页面横向溢出、scrollY=0。未调用云模型或执行云登录。
+
+## S23：rc2 Skill 与 Context
+
+内置 Skill 使用原资源库视觉，新增启禁图标，与定义编辑权限分开；启禁经服务读回版本 1→2→3，定义保持不变。Context 增加本地输入分项、具名工具和项目简报卡片；长路径逐行换行，实际来源 JSON 保留在展开区。
+
+[内置 Skill](rc2-builtin-skill-dark.png) · [深色输入分项](rc2-context-input-dark.png) · [浅色项目简报](rc2-project-brief-light.png) · [中文紧凑窗口](rc2-context-compact.png)
+
+初次截图发现继承的全局 dl 双列样式导致长路径挤列，修正后最终包中各行在 1440×1024 占满 503px，在 800×600 占满 207px；无横向溢出，根页面 scrollY=0。图中回复来自独立本机协议测试端点，Context 是实际 rc2 调用捕获，不能作为真实模型编码能力得分。

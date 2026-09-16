@@ -44,6 +44,8 @@ export function scopedAction(
       ? editableValues(operation.body, resource)
       : defaultValue(operation.body),
   );
+  if (id === "patchSkill" && record(resource?.source).writable === false)
+    delete body.definition;
   const props = record(resolveSchema(operation.body).properties);
   if (resource) {
     for (const [key, value] of Object.entries({
@@ -65,5 +67,8 @@ export function scopedAction(
       ...(resource ? { headers: versionHeaders(resource) } : {}),
     },
     ...(operation.body ? { initial: body } : {}),
+    ...(id === "patchSkill" && record(resource?.source).writable === false
+      ? { lockedFields: ["definition"] }
+      : {}),
   };
 }

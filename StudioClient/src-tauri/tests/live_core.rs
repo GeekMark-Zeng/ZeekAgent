@@ -196,7 +196,48 @@ async fn real_service_conversation_stream_and_versioned_resources() {
     let credential=call(&client,"createCredential",vec![],Some(json!({"source":"env","kind":"provider_api_key","env_var":"STUDIO_TEST_KEY","write_scope":{"scope":"user"}})),None).await.data;
     let provider=call(&client,"createProvider",vec![],Some(json!({"definition":{"name":"Studio protocol test","protocol":"openai_chat","base_url":model_url,"credential_ref":credential["id"],"model_profiles":[{"name":"studio-model","context_window_tokens":32768,"max_output_tokens":2048,"vision":false,"tool_calling":true,"structured_output":false,"reasoning":true,"reasoning_effort":"high","reasoning_effort_levels":["low","high"]}]},"write_scope":{"scope":"user"},"enabled":true})),None).await.data;
     let model_ref = format!("{}/studio-model", provider["id"].as_str().unwrap());
-    let session=call(&client,"createSession",vec![],Some(json!({"workspace_id":null,"execution_mode":"trusted_local","mode":"build","model_ref":model_ref,"title":"Studio native integration"})),None).await.data;
+    let skills = call(&client, "listSkills", vec![], None, None).await.data;
+    let skill = skills["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|item| item["definition"]["name"] == "zeek-debugging")
+        .unwrap();
+    assert_eq!(skill["source"]["scope"], "builtin");
+    assert_eq!(skill["source"]["writable"], false);
+    let disabled = call(
+        &client,
+        "patchSkill",
+        vec![("skill_id", skill["id"].as_str().unwrap().into())],
+        Some(json!({"enabled": false})),
+        skill["version"].as_u64(),
+    )
+    .await
+    .data;
+    assert_eq!(disabled["enabled"], false);
+    assert_eq!(disabled["definition"], skill["definition"]);
+    call(
+        &client,
+        "patchSkill",
+        vec![("skill_id", skill["id"].as_str().unwrap().into())],
+        Some(json!({"enabled": true})),
+        disabled["version"].as_u64(),
+    )
+    .await;
+    let project = directory.path().join("project");
+    std::fs::create_dir(&project).unwrap();
+    let manifest = br#"{"name":"studio-context-test","scripts":{"test":"echo verification"}}"#;
+    std::fs::write(project.join("package.json"), manifest).unwrap();
+    let workspace = call(
+        &client,
+        "createWorkspace",
+        vec![],
+        Some(json!({"root_path": project, "name": "Context verification"})),
+        None,
+    )
+    .await
+    .data;
+    let session=call(&client,"createSession",vec![],Some(json!({"workspace_id":workspace["id"],"execution_mode":"trusted_local","mode":"build","model_ref":model_ref,"title":"Studio native integration"})),None).await.data;
     let session_id = session["id"].as_str().unwrap().to_owned();
     let changed = call(
         &client,
@@ -263,6 +304,49 @@ async fn real_service_conversation_stream_and_versioned_resources() {
     assert_eq!(context["max_output_tokens"], 2048);
     assert_eq!(context["max_input_tokens"], 30720);
     assert_eq!(context["reasoning_effort"], "high");
+    let diagnostics = context["diagnostics"].as_array().unwrap();
+    let estimate = &diagnostics
+        .iter()
+        .find(|item| item["code"] == "context_token_estimate")
+        .unwrap()["details"];
+    assert_eq!(
+        estimate["message_tokens"].as_u64().unwrap(),
+        estimate["system_tokens"].as_u64().unwrap()
+            + estimate["conversation_tokens"].as_u64().unwrap()
+    );
+    assert_eq!(estimate["tools_parameter_present"], true);
+    assert!(
+        estimate["tool_names"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|name| name == "read_file")
+    );
+    let brief = &diagnostics
+        .iter()
+        .find(|item| item["code"] == "project_brief")
+        .expect("The actual input should include authorized project facts")["details"];
+    assert!(
+        brief["block_digest"]
+            .as_str()
+            .unwrap()
+            .starts_with("sha256:")
+    );
+    assert_eq!(brief["snapshot"]["execution_mode"], "trusted_local");
+    assert_eq!(brief["snapshot"]["shell_availability_probed"], false);
+    let captured = brief["snapshot"]["manifests"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|item| item["path"] == "package.json")
+        .unwrap();
+    assert_eq!(captured["declared_name"], "studio-context-test");
+    assert!(captured["digest"].as_str().unwrap().starts_with("sha256:"));
+    assert!(requests.lock().unwrap().iter().any(|request| {
+        request["messages"]
+            .to_string()
+            .contains("studio-context-test")
+    }));
     assert!(
         provider["definition"]["model_profiles"][0]
             .get("max_input_tokens")

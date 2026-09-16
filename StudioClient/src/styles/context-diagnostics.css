@@ -1,0 +1,54 @@
+.context-diagnostics {
+  display: grid;
+  gap: 12px;
+  margin-top: 18px;
+  min-width: 0;
+}
+.context-diagnostic-card {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.context-diagnostic-card .context-heading {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.context-diagnostic-card h4,
+.context-diagnostic-card h5 {
+  margin: 0 0 8px;
+}
+.context-facts {
+  display: block;
+  margin: 12px 0;
+}
+.context-facts > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 14px;
+  padding: 5px 0;
+  font-size: 12px;
+}
+.context-facts dt {
+  color: var(--muted);
+}
+.context-facts dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.context-tool-names {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.context-tool-names code {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  font-size: 11px;
+}
+.context-raw-diagnostics {
+  margin-top: 16px;
+}

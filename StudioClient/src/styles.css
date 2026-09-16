@@ -14,3 +14,4 @@
 @import "./styles/builtin-providers.css";
 @import "./styles/viewport.css";
 @import "./styles/docking.css";
+@import "./styles/context-diagnostics.css";
