@@ -14,6 +14,7 @@ import { Glyph, IconButton, Badge } from "../../ui";
 import { Localized, useTranslation } from "../../i18n";
 import { ComposerSettings } from "./ComposerSettings";
 import { MenuSelect } from "../shared/MenuSelect";
+import { menuControlIcons } from "../shared/menu-control-icons";
 const drafts = new Map<string, string>();
 export function Composer({
   session,
@@ -261,13 +262,13 @@ export function Composer({
                       value: "steer",
                       label: t("Steer"),
                       description: t("Guide the active run"),
-                      icon: "right",
+                      icon: menuControlIcons.steer,
                     },
                     {
                       value: "queue",
                       label: t("Queue"),
                       description: t("Queue a new turn"),
-                      icon: "clock",
+                      icon: menuControlIcons.queue,
                     },
                   ]}
                 />

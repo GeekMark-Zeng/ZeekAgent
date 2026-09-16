@@ -20,6 +20,11 @@ import { useTranslation } from "../../i18n";
 import { usePreferences } from "../../preferences";
 import { Glyph, IconButton } from "../../ui";
 import { MenuSelect } from "../shared/MenuSelect";
+import {
+  dockDirectionIcons,
+  menuControlIcons,
+  mergePanelIcon,
+} from "../shared/menu-control-icons";
 import { useFloatingDrag } from "./useFloatingDrag";
 import {
   panelTitles,
@@ -117,28 +122,36 @@ function HeaderActions({
         ...(["left", "right", "top", "bottom"] as const).map((value) => ({
           value,
           label: t(`Dock ${value}`),
-          icon: "sidebar" as const,
+          icon: dockDirectionIcons[value],
         })),
-        { value: "float", label: t("Float panel"), icon: "fit" },
+        {
+          value: "float",
+          label: t("Float panel"),
+          icon: menuControlIcons.float,
+        },
         {
           value: "maximize",
           label: t(
             api.hasMaximizedGroup() ? "Restore panel size" : "Maximize panel",
           ),
-          icon: "fit",
+          icon: api.hasMaximizedGroup()
+            ? menuControlIcons.restore
+            : menuControlIcons.maximize,
           disabled: activePanel.api.location.type !== "grid",
         },
         ...api.groups
-          .filter((target) => target.id !== group.id)
+          .filter(
+            (target) => target.id !== group.id && target.panels.length > 0,
+          )
           .map((target) => ({
             value: `merge:${target.id}`,
             label: `${t("Merge with")}: ${target.panels.map((panel) => t(panelTitles[panel.id as PanelId])).join(" / ")}`,
-            icon: "sidebar" as const,
+            icon: mergePanelIcon(target.panels[0].id as PanelId),
           })),
         {
           value: "close",
           label: t("Close panel"),
-          icon: "close",
+          icon: menuControlIcons.close,
           disabled: id === "conversation",
         },
       ]}
@@ -206,12 +219,12 @@ export function DockLayout({
             ...panelIds.map((id) => ({
               value: id,
               label: t(panelTitles[id]),
-              icon: "sidebar" as const,
+              icon: panelIcons[id],
             })),
             {
               value: "reset",
               label: t("Restore default layout"),
-              icon: "refresh",
+              icon: menuControlIcons.reset,
             },
           ]}
           onChange={(value) => {

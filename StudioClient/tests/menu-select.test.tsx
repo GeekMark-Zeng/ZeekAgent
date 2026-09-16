@@ -96,3 +96,52 @@ it("does not select an option when Enter is part of IME composition", () => {
   expect(select).not.toHaveBeenCalled();
   expect(screen.getByRole("listbox")).toBeTruthy();
 });
+
+it("dismisses on outside controls that stop pointer bubbling", () => {
+  const { select } = show();
+  render(
+    <button onPointerDown={(event) => event.stopPropagation()}>Outside</button>,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Agent mode" }));
+  fireEvent.pointerDown(screen.getByRole("button", { name: "Outside" }));
+  expect(screen.queryByRole("listbox")).toBeNull();
+  expect(select).not.toHaveBeenCalled();
+});
+
+it("closes when the window loses focus without changing the value", () => {
+  const { select } = show();
+  fireEvent.click(screen.getByRole("button", { name: "Agent mode" }));
+  fireEvent(window, new Event("blur"));
+  expect(screen.queryByRole("listbox")).toBeNull();
+  expect(select).not.toHaveBeenCalled();
+});
+
+it("does not repeat the trigger icon for options without reviewed icons", () => {
+  show();
+  fireEvent.click(screen.getByRole("button", { name: "Agent mode" }));
+  for (const option of screen.getAllByRole("option"))
+    expect(option.querySelector("[data-menu-icon]")).toBeNull();
+});
+
+it("uses a plain tooltip label when an action trigger has no selection", () => {
+  localStorage.setItem(
+    "zeek-studio-appearance",
+    JSON.stringify({ language: "en" }),
+  );
+  render(
+    <PreferencesProvider>
+      <MenuSelect
+        label="Panel actions"
+        icon="more"
+        value=""
+        options={[]}
+        onChange={vi.fn()}
+      />
+    </PreferencesProvider>,
+  );
+  expect(
+    screen
+      .getByRole("button", { name: "Panel actions" })
+      .getAttribute("data-tooltip"),
+  ).toBe("Panel actions");
+});

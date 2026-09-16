@@ -1,8 +1,8 @@
-import { useState } from "react";
 import { operations, humanize } from "../../contracts/schema-tools";
 import { useClient } from "../../state/client-context";
-import { IconButton } from "../../ui";
-import { Localized } from "../../i18n";
+import { useTranslation } from "../../i18n";
+import { MenuSelect } from "./MenuSelect";
+import { operationIcon } from "./operation-icons";
 import type { OperationId } from "../../contracts/operation-types";
 import { scopedAction, versionReader } from "./operation-context";
 import { record } from "../../state/records";
@@ -15,10 +15,9 @@ export function OperationMenu({
   scope?: Record<string, string>;
   ids?: OperationId[];
 }) {
-  const [open, setOpen] = useState(false);
+  const t = useTranslation();
   const { openAction, api, notice } = useClient();
   const select = async (id: OperationId) => {
-    setOpen(false);
     const operation = operations.find((operation) => operation.id === id)!;
     const reader = versionReader(operation);
     try {
@@ -54,27 +53,20 @@ export function OperationMenu({
       !["streamEvents", "completeAuthorizationCallback"].includes(operation.id),
   );
   return (
-    <Localized>
-      <div className="operation-menu">
-        <IconButton
-          icon="more"
-          label="More actions"
-          onClick={() => setOpen(!open)}
-        />
-        {open && (
-          <div className="operation-popover" role="menu">
-            {choices.map((operation) => (
-              <button
-                role="menuitem"
-                key={operation.id}
-                onClick={() => void select(operation.id)}
-              >
-                {humanize(operation.id)}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-    </Localized>
+    <div className="operation-menu">
+      <MenuSelect
+        label="More actions"
+        value=""
+        icon="more"
+        variant="action"
+        className="menu-icon-trigger"
+        options={choices.map((operation) => ({
+          value: operation.id,
+          label: t(humanize(operation.id)),
+          icon: operationIcon(operation.id),
+        }))}
+        onChange={(id) => void select(id as OperationId)}
+      />
+    </div>
   );
 }

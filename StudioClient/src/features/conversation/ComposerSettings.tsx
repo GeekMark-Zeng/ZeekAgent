@@ -13,6 +13,7 @@ import {
 import { useTranslation } from "../../i18n";
 import { Button } from "../../ui";
 import { MenuSelect, type MenuOption } from "../shared/MenuSelect";
+import { menuControlIcons } from "../shared/menu-control-icons";
 import { LoadMore } from "../shared/LoadMore";
 
 export function ComposerSettings({
@@ -44,7 +45,7 @@ export function ComposerSettings({
       value: "",
       label: t("Use default model"),
       description: t("Follow workspace and service defaults"),
-      icon: "sparkle",
+      icon: menuControlIcons.defaultModel,
     },
   ];
   providers.rows
@@ -76,13 +77,13 @@ export function ComposerSettings({
       value: "build",
       label: t("Build"),
       description: t("Implement and revise your project"),
-      icon: "code",
+      icon: menuControlIcons.build,
     },
     {
       value: "plan",
       label: t("Plan"),
       description: t("Explore and plan the work"),
-      icon: "tree",
+      icon: menuControlIcons.plan,
     },
   ];
   agents.rows
@@ -93,7 +94,7 @@ export function ComposerSettings({
     .forEach((agent) => {
       const name = text(record(agent.definition).name);
       if (!modes.some((option) => option.value === name))
-        modes.push({ value: name, label: name, icon: "person" });
+        modes.push({ value: name, label: name });
     });
   if (!modes.some((option) => option.value === mode))
     modes.push({

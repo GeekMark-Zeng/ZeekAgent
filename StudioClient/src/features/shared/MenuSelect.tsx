@@ -11,13 +11,14 @@ import {
 import { createPortal } from "react-dom";
 import { useTranslation } from "../../i18n";
 import { Glyph, type IconName } from "../../ui";
+import { MenuGlyph, uniqueMenuIcons, type MenuIcon } from "./MenuGlyph";
 
 export interface MenuOption {
   value: string;
   label: string;
   description?: string;
   group?: string;
-  icon?: IconName;
+  icon?: MenuIcon | null;
   disabled?: boolean;
 }
 
@@ -32,6 +33,7 @@ export function MenuSelect({
   disabled = false,
   className = "",
   footer,
+  variant = "select",
 }: {
   label: string;
   value: string;
@@ -43,6 +45,7 @@ export function MenuSelect({
   disabled?: boolean;
   className?: string;
   footer?: ReactNode;
+  variant?: "select" | "action";
 }) {
   const t = useTranslation();
   const id = useId();
@@ -59,6 +62,12 @@ export function MenuSelect({
   } | null>(null);
   const positioned = position !== null;
   const selected = options.find((option) => option.value === value);
+  const itemRole = variant === "action" ? "menuitem" : "option";
+  const itemSelector = `[role="${itemRole}"]:not(:disabled)`;
+  const optionIcons = useMemo(() => uniqueMenuIcons(options), [options]);
+  const iconsByValue = new Map(
+    options.map((option, index) => [option.value, optionIcons[index]]),
+  );
   const filtered = useMemo(
     () =>
       options.filter((option) =>
@@ -122,11 +131,8 @@ export function MenuSelect({
     else {
       const target =
         panel.current?.querySelector<HTMLElement>(
-          '[role="option"][aria-selected="true"]:not(:disabled)',
-        ) ||
-        panel.current?.querySelector<HTMLElement>(
-          '[role="option"]:not(:disabled)',
-        );
+          `${itemSelector}[aria-selected="true"]`,
+        ) || panel.current?.querySelector<HTMLElement>(itemSelector);
       target?.focus();
       target?.scrollIntoView?.({ block: "nearest" });
     }
@@ -144,17 +150,19 @@ export function MenuSelect({
       close();
     };
     const resize = () => close();
-    document.addEventListener("pointerdown", outside);
+    document.addEventListener("pointerdown", outside, true);
     document.addEventListener("focusin", outside);
     window.addEventListener("scroll", scroll, true);
     window.addEventListener("resize", resize);
+    window.addEventListener("blur", resize);
     return () => {
-      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("pointerdown", outside, true);
       document.removeEventListener("focusin", outside);
       window.removeEventListener("scroll", scroll, true);
       window.removeEventListener("resize", resize);
+      window.removeEventListener("blur", resize);
     };
-  }, [open, positioned]);
+  }, [open, positioned, itemSelector]);
   useEffect(() => {
     if (disabled && open) close();
   }, [disabled, open]);
@@ -168,15 +176,14 @@ export function MenuSelect({
     }
     const inSearch = event.target === search.current;
     const targets = [
-      ...(panel.current?.querySelectorAll<HTMLButtonElement>(
-        '[role="option"]:not(:disabled)',
-      ) || []),
+      ...(panel.current?.querySelectorAll<HTMLButtonElement>(itemSelector) ||
+        []),
     ];
     if (
       !inSearch &&
       ["Enter", " "].includes(event.key) &&
       event.target instanceof HTMLButtonElement &&
-      event.target.getAttribute("role") === "option"
+      event.target.getAttribute("role") === itemRole
     ) {
       event.preventDefault();
       event.target.click();
@@ -216,11 +223,13 @@ export function MenuSelect({
         className={`menu-select-trigger ${className}`}
         disabled={disabled}
         aria-label={t(label)}
-        aria-haspopup="listbox"
+        aria-haspopup={variant === "action" ? "menu" : "listbox"}
         aria-expanded={open}
         aria-controls={open ? `${id}-list` : undefined}
         data-tooltip={
-          open ? undefined : `${t(label)}: ${selected?.label ?? value}`
+          open
+            ? undefined
+            : `${t(label)}${selected?.label || value ? `: ${selected?.label || value}` : ""}`
         }
         aria-describedby="zeek-tooltip"
         onClick={() => (open ? close() : show())}
@@ -231,7 +240,10 @@ export function MenuSelect({
           }
         }}
       >
-        <Glyph name={selected?.icon || icon} size={14} />
+        <Glyph
+          name={typeof selected?.icon === "string" ? selected.icon : icon}
+          size={14}
+        />
         <span className="menu-select-value" data-no-i18n>
           {selected?.label || value || t(label)}
         </span>
@@ -241,7 +253,7 @@ export function MenuSelect({
         createPortal(
           <div
             ref={panel}
-            className="menu-select-popover"
+            className={`menu-select-popover ${variant === "action" ? "menu-select-action-menu" : ""}`}
             onKeyDown={keyDown}
             style={
               position
@@ -279,7 +291,7 @@ export function MenuSelect({
             <div
               id={`${id}-list`}
               className="menu-select-options"
-              role="listbox"
+              role={variant === "action" ? "menu" : "listbox"}
               aria-label={t(label)}
             >
               {filtered.map((option, index) => (
@@ -292,21 +304,27 @@ export function MenuSelect({
                     )}
                   <button
                     type="button"
-                    role="option"
+                    role={itemRole}
                     aria-label={option.label}
-                    aria-selected={option.value === value}
+                    aria-selected={
+                      variant === "select" ? option.value === value : undefined
+                    }
                     disabled={option.disabled}
                     className="menu-select-option"
                     onClick={() => choose(option)}
                   >
-                    <Glyph name={option.icon || icon} size={16} />
+                    {iconsByValue.get(option.value) ? (
+                      <MenuGlyph icon={iconsByValue.get(option.value)!} />
+                    ) : (
+                      <span className="menu-glyph" aria-hidden="true" />
+                    )}
                     <span className="menu-select-option-copy" data-no-i18n>
                       <strong>{option.label}</strong>
                       {option.description && (
                         <small>{option.description}</small>
                       )}
                     </span>
-                    {option.value === value && (
+                    {variant === "select" && option.value === value && (
                       <Glyph
                         name="check"
                         size={15}

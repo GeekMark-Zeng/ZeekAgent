@@ -74,7 +74,7 @@ Run 订阅使用冻结业务快照及其分页后，从 snapshot_cursor 继续�
 
 - 模式和默认模型变更只影响下一轮；活动 Run 使用冻结配置。
 - `ComposerSettings` 将模式／模型选择放入发送区，按会话的 workspace_id 查询 Provider 和主 Agent；使用最新缓存版本调用 `patchSession`，成功后同步会话缓存，保存期间阻止发送。连接或会话变化后丢弃迟到的结果。
-- `MenuSelect` 为模式、模型、引导／排队提供统一圆角菜单，通过 Portal 避免输入区裁剪，优先贴近按钮向上展开并限制在视口内；支持搜索、分组、焦点恢复、键盘导航和 IME 输入保护。显示内容沿用双主题与语言设置，模型／服务商名称保持原文。
+- `MenuSelect` 为模式、模型、引导／排队、面板菜单及通用操作提供统一圆角菜单，通过 Portal 避免输入区裁剪，优先贴近按钮向上展开并限制在视口内；选择菜单使用 listbox／option，操作菜单使用 menu／menuitem。支持搜索、分组、焦点恢复、键盘导航和 IME 输入保护，捕获外部指针事件并在窗口失焦时关闭。显示内容沿用双主题与语言设置，模型／服务商名称保持原文。
 - 忙碌时 queue 创建后续 Turn，steer 提交当前 Run 输入；accepted 与 applied 分开显示。
 - 批准需要当前版本及 action_digest；变更命令后重新提交审批决定；不自动扩大授权。
 - unknown 操作先核对证据，后显式恢复；取消订阅不是取消任务。退出桌面会停止其拥有的内置服务，未完成任务按 CoreService 中断／恢复语义处理，外部服务不受影响。
@@ -142,3 +142,9 @@ Sidecar 打入 0.1.0rc2 的七角色规范及 Skill Markdown；资源完整性�
 Tauri 的资源复制不清除旧目标文件。build.rs 在复制前通过 build-support/runtime_resources.rs 清理当前 Cargo profile 的 core-runtime；从规范 OUT_DIR 推导唯一目标，校验目录和实际路径，不跟随链接。未启用 desktop feature 的纯 Rust 传输测试不执行此步骤。资源源目录、不可变 SDK 数据和用户 profile 均不在清理范围内。运行时验证支持 STUDIO_TEST_RUNTIME_DIR，可直接检查 release 副本，防止只验证源目录而遗漏最终产物。
 
 文档索引的 SHA-256 使用 LF 标准化文本，消除 checkout 行尾差异；正文变更仍判为漂移。OpenAPI 原始摘要与请求校验规则不因此放宽。
+
+## 14. 菜单图标注册与例外
+
+`MenuGlyph` 提供普通图标及资源／动作组合图标，`operation-icons.ts` 对全部 OperationId 作穷尽映射，`menu-control-icons.ts` 维护固定菜单动作与合并目标。操作注册表完整性与实际渲染图形唯一性由测试验证；相同功能跨入口使用同一个图标。
+
+共享菜单不再把触发器图标当作所有条目的默认图标。未注册动态条目和重复配置留空；不为任意模型／Agent 名称猜测或随机分配图标。例外与原生表单选择器清单见 [菜单图标核对](menu-icon-audit.md)。业务调用继续由 OperationMenu 的原有作用域和版本读取路径进入 ActionDialog；视觉改动不改变 Rust Channel 边界。
