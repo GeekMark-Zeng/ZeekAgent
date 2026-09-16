@@ -202,6 +202,8 @@ button svg {
   align-items: center;
 }
 .brand-mark {
+  display: grid;
+  place-items: center;
   height: 57px;
   border: 0;
   background: none;

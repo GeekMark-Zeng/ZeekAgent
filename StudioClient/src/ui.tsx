@@ -1,4 +1,5 @@
 import { Localized } from "./i18n";
+import { BrandMark } from "./brand/BrandMark";
 import {
   Pulse,
   PencilSimple,
@@ -24,6 +25,7 @@ import {
   Check,
   CheckCircle,
   ChatCircleText,
+  ChatsCircle,
   Clock,
   ClockCounterClockwise,
   Code,
@@ -43,7 +45,6 @@ import {
   Graph,
   HardDrives,
   House,
-  Lightning,
   List,
   ListChecks,
   MagnifyingGlass,
@@ -95,6 +96,7 @@ export const icons = {
   check: Check,
   success: CheckCircle,
   chat: ChatCircleText,
+  sessions: ChatsCircle,
   clock: Clock,
   history: ClockCounterClockwise,
   code: Code,
@@ -114,7 +116,7 @@ export const icons = {
   graph: Graph,
   database: HardDrives,
   home: House,
-  logo: Lightning,
+  logo: BrandMark,
   menu: List,
   checklist: ListChecks,
   search: MagnifyingGlass,
@@ -154,7 +156,7 @@ export function Glyph({
     <Component
       size={size}
       className={className}
-      weight={name === "logo" ? "fill" : "regular"}
+      weight="regular"
       aria-hidden="true"
     />
   );

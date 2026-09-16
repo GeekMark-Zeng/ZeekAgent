@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit",
     "check:locales": "node scripts/check-locales.mjs",
     "tauri": "tauri",
+    "icons": "node scripts/generate-icon.mjs && tauri icon src-tauri/icons/source.svg --output src-tauri/icons",
     "contracts": "node scripts/generate-contracts.mjs && node scripts/generate-validators.mjs && node scripts/generate-provider-support.mjs",
     "check:contracts": "node scripts/generate-contracts.mjs --check && node scripts/generate-validators.mjs --check && node scripts/generate-provider-support.mjs --check",
     "test:contracts": "node --test tests/contracts.test.mjs tests/contract-generation.test.mjs",

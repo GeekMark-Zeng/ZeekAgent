@@ -30,7 +30,7 @@ const resourceNav: [Page, IconName, string][] = [
   ["memories", "brain", "Memory entries"],
 ];
 const rail: [Page, IconName, string][] = [
-  ["sessions", "copy", "Sessions"],
+  ["sessions", "sessions", "Sessions"],
   ["workflows", "tree", "Workflows"],
   ["agents", "book", "Library"],
   ["activity", "activity", "Activity"],

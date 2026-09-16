@@ -307,3 +307,10 @@ npm run desktop:build
 - 定向 31 项通过；新测试的 listChangeSets 参数由误写的 workspace_id 查询修正为 copy_id 路径后，只重跑该文件 5 项。因为修改共享组件，本批再运行唯一一次完整前端套件，37 文件／242 项通过（12.54 秒）。类型和 650 项静态中文文案检查通过。
 - 实际浏览器：三个标题组的按钮垂直偏移、图标相对按钮横纵偏移均为 0px；变更操作菜单 9 图标、面板动作 9 图标、布局菜单 8 图标均非重复。深色英文与浅色中文、阻止冒泡的外部按钮仍可关闭菜单、Esc 焦点返回、方向键／Enter 单次动作和草稿保留通过。
 - `npm run desktop:build` 通过 TypeScript、Vite、Rust release 和 NSIS 打包。ui-vendor 为 566.55kB／gzip 144.97kB，Vite 提示单块超过 500kB，但构建正常完成。没有修改 Rust／服务端实现，也没有重复它们的全量测试。浏览器验证使用独立界面夹具，不宣称新增原生桌面／云账号验收；临时页面已清理。
+
+## S29：品牌与会话图标（2026-09-17）
+
+- `npm run icons` 从统一几何数据生成 SVG 与 Tauri 图标集。查看原生 32px／128px PNG，留白 Z 正常；实际浏览器检查深浅主题下 16／21／28／42／96px、导航和助手头像，所有品牌实例路径一致。
+- 导航 Logo 水平／垂直中心偏移均为 0px；深色填充 rgb(87,183,247)，浅色 rgb(22,120,189)，根页面 scrollY=0。会话图标为双对话气泡，不再使用 Copy 的重叠矩形。
+- `npm test -- tests/presentation.test.tsx tests/menu-icons.test.tsx tests/window-controls.test.tsx`：3 文件／31 项通过。类型检查和 `npm run desktop:build` 的 TypeScript／Vite、Rust release、NSIS 打包通过。
+- 仅视觉和图标资产调整，未新增逻辑单元测试或重复前端／服务端全量套件。临时验证页面已清理；生成了既有其他平台图标，但没有执行那些平台的原生运行验收。

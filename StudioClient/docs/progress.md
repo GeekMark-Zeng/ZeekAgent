@@ -303,3 +303,11 @@ CoreService README 中旧统计与当前实现不一致；客户端统计以机�
 - 新增回归先复现外部点击不关闭、父层裁切与键盘入口失败三项。定向 31 项通过；一项新测试最初误写 listChangeSets 的作用域参数，按 copy_id 路径契约修正后只重跑对应 5 项。179 组固定图形渲染比较无重复，未知／重复配置保守留空。
 - 因修改跨页面共享菜单，本批完整前端套件执行一次，37 文件／242 项全部通过；类型检查、650 项中文文案覆盖、TypeScript／Vite、Tauri／NSIS 构建通过。Vite 对 ui-vendor 的体积给出非阻断提示，未调整或隐藏阈值。
 - 实际浏览器暗色英文、浅色中文、九项变更菜单、面板操作及布局图标、点击外部（含停止冒泡控件）、Esc、方向键／Enter和草稿保留通过。临时验证页面清理，安装包和哈希已更新；未改 CoreService、未创建或切换分支。提交主题：`fix(studio): unify menus and audit distinct action icons`。
+
+## S29：品牌标志与会话入口（2026-09-17）
+
+- 品牌改为蓝色圆角六角核心与留白 Z，保留现有色彩系统；主导航 Sessions 使用双圆形对话气泡，避免与窗口还原／复制图标混淆。
+- 以 mark.json 作为唯一几何来源，React BrandMark、导航、助手头像和空会话入口共用轮廓；图标生成脚本同步输出 SVG favicon 及 Tauri 源图。通过 `npm run icons` 更新现有桌面及其他平台图标资产，未新增依赖。
+- 实际浏览器检查 16／21／28／42／96px 与助手头像，所有实例使用同一路径；Logo 在导航中横纵中心偏移为 0，双主题颜色分别为 rgb(87,183,247) 与 rgb(22,120,189)。原生 32px／128px PNG 已查看，Z 留白正常。
+- 31 项既有展示、菜单图形唯一性和窗口控件测试通过；类型检查、Tauri 图标生成、TypeScript／Vite、Rust release 和 NSIS 构建通过。此轮为视觉与资产调整，未新增业务测试或重复全量套件，也未修改服务端。
+- 临时验证页面清理，产物哈希与 [品牌说明](design/brand.md) 更新；继续在 main 提交，未创建或切换分支。提交主题：`style(studio): introduce ZeekAgent brand mark and session navigation icon`。
