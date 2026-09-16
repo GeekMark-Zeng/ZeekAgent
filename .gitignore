@@ -13,6 +13,10 @@ dist/
 *.egg-info/
 *.egg
 
+# JavaScript dependencies and package-manager caches
+node_modules/
+.npm-cache/
+
 # Test, coverage, and analysis output
 .pytest_cache/
 .mypy_cache/
