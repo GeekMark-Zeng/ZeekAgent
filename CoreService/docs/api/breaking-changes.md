@@ -391,3 +391,8 @@ API rc.67 新增 CloudIdentityOptions、ProviderDefinition.cloud_identity；Sche
 OCI 的 config_file 不再接受普通相对路径，以免重启后服务工作目录变化指向不同身份文件。升级前把该路径改成原文件的绝对路径或 ~/ 路径；新 cloud_identity 的 config_path/credentials_path 同样遵守此约定。
 
 云身份模式必须匹配 Provider；仅密钥型模式使用 credential_ref，profile/ADC/CLI/托管身份模式不能混用它。AzureChatOpenAI 必须另选已安装的 Azure 身份 SDK 引用。详情及模式表见[云身份](../implementation/cloud-identity.md)。
+
+
+## 2026-09-16 CE03：运行快照版本 34
+
+HTTP 请求/响应结构不变，新增可扩展诊断字段。新 Run 冻结内部 file_tool_version=34；已有 <=33 的 Run 不加入项目简报。旧核心程序不识别 34，不应直接打开增强版创建了新 Run 的数据库；回滚使用升级前备份。提示规范仍随 AgentDefinition 冻结，显式自定义提示词保留覆盖权。

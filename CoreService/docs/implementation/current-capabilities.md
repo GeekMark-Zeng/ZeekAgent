@@ -90,6 +90,7 @@ CoreService 是 **Python 3.12 + FastAPI + LangGraph/LangChain 的本机单用户
 | 实际模型投影 | 十八协议及已接入 SDK 使用原生消息转换，保持原始历史/图片；具体模型 `vision` 与用户设置决定资格，目录静态标注不作硬限制 | [模型配置](#models) |
 | 模型切换 | 下一轮使用新模型；按新模型投影历史；不兼容历史内容有诊断，固定内容不能静默丢失；当前新图片不得悄悄省略 | [来源与兼容性](context-provenance.md) |
 | 附件与产物 | 不可变字节、SHA-256 校验、元数据、运行引用、下载及单区间 Range；文本文件和不透明导入/证据包可保存 | [元数据](../api/api-reference.md#getartifact)、[下载](../api/api-reference.md#getartifactcontent)、[产物列表](../api/api-reference.md#listrunartifacts) |
+| 项目简报 | 非问候请求按实际读权限注入有界目录/清单/Git 和执行环境事实；哈希及实际输入快照可查，空间不足明确省略 | [项目上下文](coding-context.md) |
 | 环境与规则输入 | 按实际执行准备目录/运行环境信息、Agent 定义、用户/项目及子目录 AGENTS.md；只注入目标作用域的规则 | [Skill 与作用域指令](skills.md) |
 | 输入分项诊断 | 系统/对话/工具/输出格式的本地 token 估算与实际观察到的工具名；区分缺失参数和空工具集，计费仍看 Provider 用量 | [增强说明](coding-context.md) |
 | 上下文读回 | 最近一次实际模型输入的来源、版本、摘要、记忆检索及 token 估算分项；主/子调用可分别查看；无捕获记录返回 404 | [会话 Context](../api/api-reference.md#getsessioncontext)、[调用 Context](../api/api-reference.md#getinvocationcontext) |
@@ -1355,3 +1356,8 @@ API 仍为 rc.67，151 操作/113 路径/313 Schema；包版本由 0.1.0.dev0 �
 ### 2026-09-16 CE02：七角色开发规范
 
 内置角色从简短职责扩展为版本化执行标准；不新增工具权限、不改已有 Run 的冻结提示。26 项相关测试通过，公共 API 结构不变。真实能力提升仍需 CE05 的模型评测。
+
+
+### 2026-09-16 CE03：项目与环境事实
+
+新 Run 版本 34 注入权限校验、有来源和预算的项目简报，13 个不同场景通过。Context 通过原有 diagnostics 开放对象增加 project_brief/project_brief_omitted；无新路径/Schema。旧运行保持原行为；容器环境不会使用宿主 OS/路径作为执行事实。

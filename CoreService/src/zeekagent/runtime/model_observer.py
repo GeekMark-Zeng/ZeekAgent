@@ -21,7 +21,7 @@ from zeekagent.domain.runs import CheckpointRef, Usage
 from zeekagent.domain.serialization import content_digest
 from zeekagent.runtime.context_limits import ContextInputLimit, estimate_input
 from zeekagent.runtime.memory_context import current_memory
-from zeekagent.runtime.skill_context import observed_skills, observed_sources
+from zeekagent.runtime.skill_context import observed_markers, observed_skills, observed_sources
 
 
 def public_blocks(message: AIMessage) -> list[ContentBlock]:
@@ -184,6 +184,15 @@ class ModelObserver(AsyncCallbackHandler):
                 *self.context_diagnostics,
                 *(injection.diagnostics if injection is not None else []),
                 estimate.diagnostic(),
+                *[
+                    Diagnostic(
+                        code="project_brief",
+                        severity="info",
+                        message="Bounded project facts included in this actual model input.",
+                        details=marker,
+                    )
+                    for marker in observed_markers(messages, "zeek_project_brief")
+                ],
             ],
         )
         source_ids = list(
