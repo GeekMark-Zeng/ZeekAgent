@@ -91,7 +91,7 @@ CoreService 是 **Python 3.12 + FastAPI + LangGraph/LangChain 的本机单用户
 | 模型切换 | 下一轮使用新模型；按新模型投影历史；不兼容历史内容有诊断，固定内容不能静默丢失；当前新图片不得悄悄省略 | [来源与兼容性](context-provenance.md) |
 | 附件与产物 | 不可变字节、SHA-256 校验、元数据、运行引用、下载及单区间 Range；文本文件和不透明导入/证据包可保存 | [元数据](../api/api-reference.md#getartifact)、[下载](../api/api-reference.md#getartifactcontent)、[产物列表](../api/api-reference.md#listrunartifacts) |
 | 环境与规则输入 | 按实际执行准备目录/运行环境信息、Agent 定义、用户/项目及子目录 AGENTS.md；只注入目标作用域的规则 | [Skill 与作用域指令](skills.md) |
-| 上下文读回 | 最近一次实际模型输入的来源、版本、摘要、记忆检索及 token 估算分项；主/子调用可分别查看；无捕获记录返回 404 | [会话 Context](../api/api-reference.md#getsessioncontext)、[调用 Context](../api/api-reference.md#getinvocationcontext) |
+| 输入分项诊断 | 系统/对话/工具/输出格式的本地 token 估算与实际观察到的工具名；区分缺失参数和空工具集，计费仍看 Provider 用量 | [增强说明](coding-context.md) |\n| 上下文读回 | 最近一次实际模型输入的来源、版本、摘要、记忆检索及 token 估算分项；主/子调用可分别查看；无捕获记录返回 404 | [会话 Context](../api/api-reference.md#getsessioncontext)、[调用 Context](../api/api-reference.md#getinvocationcontext) |
 | 自动摘要 | 原生摘要中间件、独立可选摘要模型、有界分段/合并、大历史处理、摘要产物与来源验证、兼容缓存复用 | [自动摘要](context-compression.md) |
 | 手动压缩 | 先生成精确预览，再按版本/摘要/有效期应用；应用不再调模型，不删除原历史；适用活动对话在后续调用边界采用 | [手动压缩](../api/api-reference.md#compresscontext) |
 | 固定和清空 | pin 保护消息及完整工具组；clear 清除有效上下文/激活状态而保留历史；原始来源和过去调用审计保留 | [固定](../api/api-reference.md#setcontextpins)、[清空](../api/api-reference.md#clearcontext) |
@@ -1343,3 +1343,4 @@ API 仍为 rc.67，151 操作/113 路径/313 Schema；包版本由 0.1.0.dev0 �
 2026-09-16 RLS02–RLS04 收尾：固定清单 3,442 项全部执行，合并结果 3,434 通过、8 项环境跳过；另新增 OpenAPI YAML/JSON 契约测试 1 项通过，共 3,435 个不同场景通过。无未执行项、无重复计数的基线场景、无未解决失败。组合执行的一项 5 秒等待超时已单独复核通过；首次失败和复核都保留，不写成一次零失败运行。
 
 没有新增 API 行为；设计 rc.67、包 0.1.0rc1、目录 2026-09-16.15。源码/契约/目录和验收记录已完成，真实设备/账号结果仍待维护者填写。[发布候选与材料](../release/README.md)。关键提交：原生云身份 9419c4d，候选版/文档修复 6fc8a91；最后的收尾提交见 release-manifest.json。
+\n\n### 2026-09-16 CE01：模型输入分项\n\n增加 context_token_estimate 的系统/对话分项、工具名和参数存在标志，保持原估算和 Provider 用量边界。15 项受影响测试通过，路径及 Schema 不变。CE02–CE06 继续，旧 rc1 归档不覆盖。\n

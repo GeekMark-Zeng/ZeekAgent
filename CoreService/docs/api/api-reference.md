@@ -5234,3 +5234,4 @@ I07m3t：DigitalOcean Gradient 通过已有 openai_chat、SDK 引用与 Provider
 
 
 2026-09-16 I07m3am：原生云身份获取与刷新完成；50 项针对性验证通过。API rc.67，151 操作/113 路径/313 Schema；83 项目录接入不变。真实账号与托管环境验收交由用户执行，最终完整回归和发布包检查继续。
+\n\n2026-09-16 CE01：Context.diagnostics 的 context_token_estimate 新增 system_tokens、conversation_tokens、tool_names、tools_parameter_present 与 accounting_scope。均为本地观察估算，Provider 用量单独读取；详见[统计口径](../implementation/coding-context.md)。\n

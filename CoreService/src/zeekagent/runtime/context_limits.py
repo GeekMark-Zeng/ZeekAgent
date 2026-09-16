@@ -98,6 +98,9 @@ class InputEstimate:
     message_tokens: int
     tool_tokens: int
     format_tokens: int
+    system_tokens: int = 0
+    tool_names: tuple[str, ...] = ()
+    tools_parameter_present: bool = False
 
     @property
     def total(self) -> int:
@@ -112,7 +115,12 @@ class InputEstimate:
             details={
                 "estimator": "langchain_count_tokens_approximately",
                 "message_tokens": self.message_tokens,
+                "system_tokens": self.system_tokens,
+                "conversation_tokens": self.message_tokens - self.system_tokens,
                 "tool_tokens": self.tool_tokens,
+                "tool_names": list(self.tool_names),
+                "tools_parameter_present": self.tools_parameter_present,
+                "accounting_scope": "observed_request_estimate_not_provider_billing",
                 "response_format_tokens": self.format_tokens,
                 "tokens_per_image": 85,
             },
@@ -131,6 +139,7 @@ def estimate_input(groups: list[list[BaseMessage]], parameters: dict[str, Any]) 
         else 0
     )
     message_tokens = 0
+    system_tokens = 0
     tool_tokens = 0
     totals = []
     for messages in groups:
@@ -155,6 +164,24 @@ def estimate_input(groups: list[list[BaseMessage]], parameters: dict[str, Any]) 
         plain = count_tokens_approximately(counted)
         complete = count_tokens_approximately(counted, tools=tools)
         message_tokens += plain
+        system = [message for message in counted if isinstance(message, SystemMessage)]
+        system_tokens += min(plain, count_tokens_approximately(system)) if system else 0
         tool_tokens += complete - plain
         totals.append(complete + format_tokens)
-    return InputEstimate(tuple(totals), message_tokens, tool_tokens, format_tokens * len(groups))
+    names = []
+    for tool in tools or []:
+        definition = tool.get("function", tool) if isinstance(tool, dict) else tool
+        name = (
+            definition.get("name") if isinstance(definition, dict) else getattr(tool, "name", None)
+        )
+        if isinstance(name, str) and name not in names:
+            names.append(name)
+    return InputEstimate(
+        tuple(totals),
+        message_tokens,
+        tool_tokens,
+        format_tokens * len(groups),
+        system_tokens,
+        tuple(names),
+        "tools" in parameters,
+    )

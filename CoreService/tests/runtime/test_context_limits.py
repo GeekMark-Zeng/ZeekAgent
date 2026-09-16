@@ -39,6 +39,35 @@ def test_estimate_includes_system_tools_and_response_schema():
     assert complete.total == complete.message_tokens + complete.tool_tokens + complete.format_tokens
 
 
+def test_input_diagnostic_separates_system_history_and_observed_tools():
+    group = [SystemMessage(content="Rules " * 30), HumanMessage(content="Explain this code.")]
+    result = estimate_input(
+        [group, group],
+        {
+            "tools": [
+                {"type": "function", "function": {"name": "read_file", "parameters": {}}},
+                {"name": "search_content", "description": "Search the working copy."},
+            ]
+        },
+    )
+    details = result.diagnostic().details
+    assert details["system_tokens"] > 0
+    assert details["conversation_tokens"] > 0
+    assert details["system_tokens"] + details["conversation_tokens"] == result.message_tokens
+    assert details["tool_names"] == ["read_file", "search_content"]
+    assert details["tools_parameter_present"] is True
+    assert details["accounting_scope"] == "observed_request_estimate_not_provider_billing"
+
+
+def test_unobserved_tools_are_distinct_from_an_explicitly_empty_tool_list():
+    group = [[HumanMessage(content="Hello")]]
+    unknown = estimate_input(group, {}).diagnostic().details
+    empty = estimate_input(group, {"tools": []}).diagnostic().details
+    assert unknown["tools_parameter_present"] is False
+    assert empty["tools_parameter_present"] is True
+    assert unknown["system_tokens"] == empty["system_tokens"] == 0
+
+
 def test_image_estimate_counts_images_without_counting_base64_payload_length():
     def image(size):
         return HumanMessage(
