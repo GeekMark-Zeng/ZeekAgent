@@ -254,3 +254,12 @@ CoreService README 中旧统计与当前实现不一致；客户端统计以机�
 - `.npm-cache`、node_modules、target、随包构建运行时等已有 StudioClient 忽略规则，但 76,709 个文件此前已进入索引，Git 不会用忽略规则自动取消暂存；其中 npm 缓存为 1,291 个。核对后确认这些文件均未存在于 HEAD，没有业务源码改动。
 - 在仓库根目录补充 `.npm-cache/` 和 `node_modules/`，仅取消现有忽略规则匹配的新增产物暂存。全部本地文件仍存在，大小和修改时间与操作前一致；索引恢复副本留在 `.git/codex-index-backups/`。没有删除磁盘缓存或改写提交历史。
 - 验证忽略规则生效、源码／依赖清单仍可跟踪，索引内没有已忽略文件。仅配置和索引维护，未重复业务测试或构建。提交主题：`chore(repo): ignore package caches and preserve local build artifacts`。
+
+## M02：main 整体构建与运行核验（2026-09-16）
+
+- 从 main／0c5bac7 开始，npm ci 重新安装 274 个锁定包；CoreService uv 锁定环境 141 个包兼容，Ruff 和 mypy 543 源文件通过，13 项兼容性测试通过。强制重新准备 CoreService rc2 wheel／完整 Sidecar，清理并重编译客户端 release，最终 TypeScript／Vite、MSVC 和 NSIS 安装包构建成功；未修改服务端代码。
+- 首次契约检查发现 Markdown 换行转换引起指纹漂移。新增回归先失败，再将文档哈希统一为 LF；正文变化仍会触发错误。5 项契约测试、151 操作／313 Schema／127 文档生成检查及 650 项静态文案检查通过。
+- 首轮桌面健康版本出现 dev0，定位到 Tauri 复制资源时保留旧 dist-info；源运行时和 NSIS 清单均只有 rc2。先用 release 副本复现包版本断言失败，再在 build.rs 清理经 Cargo OUT_DIR 校验的生成副本。4 项 Rust 回归验证旧文件清除、异常路径拒绝、源运行时／用户数据保护；构建辅助源码位于可跟踪的 build-support 目录。
+- 8 项真实 Rust／CoreService 联调通过：对话与诊断、资源安装／记忆／导出、工作副本审阅／应用、工作流调试及 Sidecar 生命周期。源运行时和最终 release 副本分别通过同一组 4 项包资源／命令／venv／退出检查，最终副本仅含 rc2 元数据。
+- 最终生产程序在独立 profile 下启动，健康接口返回 0.1.0rc2；通过真实 Tauri Channel 注册测试资源，再从界面发送消息。一请求观察到 8 次流式更新，Markdown 标题、TypeScript 高亮及 Context 输入分项正确；5 项 Skill 和 83 项内置 Provider 可读取。
+- 正常关闭退出码 0，隔离 Sidecar 全部停止；临时验证脚本和数据清理，保留截图、构建日志与安装包。此次修改集中在构建／校验逻辑，运行定向回归和真实联调，未重复前端业务及完整服务端套件。完整报告见 [main 构建验证](main-build-verification.md)。提交主题：`fix(studio): stabilize contract checks and runtime resource rebuilds`。

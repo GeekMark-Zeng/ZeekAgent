@@ -2,6 +2,7 @@
 
 import json
 import hashlib
+import os
 import tomllib
 from pathlib import Path
 import queue
@@ -13,7 +14,7 @@ import unittest
 import urllib.request
 
 STUDIO = Path(__file__).resolve().parents[2]
-RUNTIME = STUDIO / "src-tauri/resources/core-runtime"
+RUNTIME = Path(os.environ.get("STUDIO_TEST_RUNTIME_DIR", STUDIO / "src-tauri/resources/core-runtime"))
 LAUNCHER = STUDIO / "src-tauri/binaries/zeekagent-core-x86_64-pc-windows-msvc.exe"
 
 

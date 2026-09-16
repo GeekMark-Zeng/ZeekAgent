@@ -104,11 +104,11 @@ const linked = [...new Set([...index.matchAll(/\]\(([^)#]+\.md)(?:#[^)]*)?\)/g)]
 const rows = [];
 for (const file of linked) {
   const path = resolve(docsRoot,file);
-  const content = await readFile(path,"utf8");
+  const content = (await readFile(path,"utf8")).replaceAll("\r\n", "\n");
   const title = content.match(/^#\s+(.+)$/m)?.[1] || file;
   const headings = [...content.matchAll(/^##\s+(.+)$/gm)].slice(0,5).map(m=>m[1]).join("; ").replaceAll("|","/");
   rows.push(`| [${title}](../../CoreService/docs/${file}) | ${headings} | ${digest(content).slice(0,12)} |`);
 }
-await output("docs/source-documents.md", `# CoreService source document inventory\n\nAll ${linked.length} Markdown documents linked by CoreService/docs/README.md were read to build this index. Hashes identify the source baseline; exact request fields are generated from OpenAPI. Runtime constraints must also be checked against the service implementation.\n\n| Source | Main sections | SHA-256 prefix |\n|---|---|---|\n${rows.join("\n")}\n`);
+await output("docs/source-documents.md", `# CoreService source document inventory\n\nAll ${linked.length} Markdown documents linked by CoreService/docs/README.md were read to build this index. Hashes use LF-normalized text to identify the source baseline; exact request fields are generated from OpenAPI. Runtime constraints must also be checked against the service implementation.\n\n| Source | Main sections | SHA-256 prefix |\n|---|---|---|\n${rows.join("\n")}\n`);
 if (changed.length) throw new Error(`Generated contract drift: ${changed.join(", ")}`);
 console.log(`${check?"Verified":"Generated"} ${operations.length} operations, ${schemas.length} models, ${linked.length} linked documents (${relative(root,source)}).`);

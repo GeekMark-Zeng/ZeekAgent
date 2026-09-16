@@ -136,3 +136,9 @@ S19 使用 `features/docking` 将会话内容与六个工具面板统一为 Dock
 `SkillStateControl` 将启禁与定义写权限分开。请求通过现有 Rust Channel，先读取资源版本，再以 If-Match 仅提交 enabled；不自动重试冲突，连接变化或卸载后不发送迟到更新。只读 Skill 的通用 patch 表单移除并锁定 definition，删除入口不可用，同名覆盖仍按用户／当前工作区创建。目录按 ID 和 source.writable 工作，不依赖内置 Skill 数量或排列顺序。
 
 Sidecar 打入 0.1.0rc2 的七角色规范及 Skill Markdown；资源完整性测试核对包版本、五项正文哈希及七角色版本标记。内部运行版本 34 由服务处理，客户端不把新提示或 Skill 强加到旧运行；降级见运行文档。
+
+## 13. 构建副本与生成文档
+
+Tauri 的资源复制不清除旧目标文件。build.rs 在复制前通过 build-support/runtime_resources.rs 清理当前 Cargo profile 的 core-runtime；从规范 OUT_DIR 推导唯一目标，校验目录和实际路径，不跟随链接。未启用 desktop feature 的纯 Rust 传输测试不执行此步骤。资源源目录、不可变 SDK 数据和用户 profile 均不在清理范围内。运行时验证支持 STUDIO_TEST_RUNTIME_DIR，可直接检查 release 副本，防止只验证源目录而遗漏最终产物。
+
+文档索引的 SHA-256 使用 LF 标准化文本，消除 checkout 行尾差异；正文变更仍判为漂移。OpenAPI 原始摘要与请求校验规则不因此放宽。

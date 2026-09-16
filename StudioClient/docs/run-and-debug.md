@@ -148,6 +148,8 @@ Python IDE 使用解释器 `CoreService/.venv/Scripts/python.exe`、模块 `zeek
 
 ## 构建与分发
 
+切换分支后的完整构建记录见 [main 构建验证](main-build-verification.md)。构建脚本会在 Tauri 复制资源前清理当前 Cargo profile 的旧 core-runtime 副本，避免已删除模块或旧 dist-info 残留；源码运行时与用户数据不会删除。请先关闭使用该构建目录的 Studio 进程。
+
 ```powershell
 Set-Location C:\Repos\AgentExplorer\ZeekAgent\StudioClient
 npm run desktop:build

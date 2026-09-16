@@ -4,11 +4,13 @@
 
 | 产物 | 字节数 | SHA-256 |
 |---|---:|---|
-| `src-tauri/target/release/zeekagent-studio.exe` | 16663040 | `3f60da435fffcbc1b4cdcd7cbf0b1c1a329deb39ef92c471bb5f520f5721646a` |
-| `src-tauri/target/release/zeekagent-core.exe` | 232448 | `8434514f029f3534108cdb982800cf583a223f9ae55c236f4709a89f7f044e4e` |
-| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 56141920 | `756f9218ef425e9fd332d915ae74ef378b0064b288e365370ec7c07986db54ea` |
+| `src-tauri/target/release/zeekagent-studio.exe` | 16663040 | `a9cf02946452f6fbe547b377deab49e5e465c688725f9013563e2eae784bd159` |
+| `src-tauri/target/release/zeekagent-core.exe` | 232448 | `01073cb9d92d2596b6822bf520d0fa5a64e88dff935ca2634c0d63405f9c4cb9` |
+| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 56147008 | `a002ba53ac8cf8145038a9cae13f179c1b239edc9dbfcd006766e38f3010b173` |
 
 产物保留在本机构建目录，不提交二进制到 Git。使用 `npm run desktop:build` 可以重新构建；不同构建环境或构建时间可能产生不同二进制校验值。
+
+上述产物已在 M02 从 main 重新构建并运行验收，包含换行符无关的文档校验和构建运行时副本清理修复。最终桌面实际启动 rc2，流式回复、Markdown／高亮及正常关闭后 Sidecar 退出通过。完整范围和证据见 [main 整体构建验证](main-build-verification.md)。
 
 安装包包含 Sidecar 启动器、完整 Python 3.12.14 和 CoreService 运行依赖，默认自动启动服务。直接运行构建目录中的 Studio exe 时，需要保留同级 `zeekagent-core.exe` 和 `core-runtime/`。
 

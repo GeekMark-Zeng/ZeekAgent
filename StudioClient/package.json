@@ -11,7 +11,7 @@
     "tauri": "tauri",
     "contracts": "node scripts/generate-contracts.mjs && node scripts/generate-validators.mjs && node scripts/generate-provider-support.mjs",
     "check:contracts": "node scripts/generate-contracts.mjs --check && node scripts/generate-validators.mjs --check && node scripts/generate-provider-support.mjs --check",
-    "test:contracts": "node --test tests/contracts.test.mjs",
+    "test:contracts": "node --test tests/contracts.test.mjs tests/contract-generation.test.mjs",
     "test": "vitest run",
     "test:rust": "cargo test --manifest-path src-tauri/Cargo.toml --no-default-features",
     "prepare:sidecar": "node scripts/prepare-sidecar.mjs",

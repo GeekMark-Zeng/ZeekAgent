@@ -262,3 +262,13 @@ cargo test --manifest-path src-tauri/Cargo.toml --no-default-features --test liv
 npm run test:sidecar -- BundleTests.test_bundled_coding_resources_match_the_current_service_source
 npm run desktop:build
 ```
+
+## M02：main 两端重建与启动（2026-09-16）
+
+重新安装锁定依赖、构建 CoreService wheel／完整运行时、重编译 Studio release 并生成 NSIS 安装包。服务端 Ruff、mypy（543 文件）、依赖兼容性和 13 项兼容性测试通过；客户端 5 项契约测试、契约生成和 650 项文案检查通过。
+
+两个构建问题均先复现后修复：LF／CRLF 导致文档指纹误报；release 运行时副本遗留 dev0／rc1 元数据，实际健康接口版本错误。新增 2 项生成器回归和 4 项 Rust 构建清理回归。随包测试可通过 STUDIO_TEST_RUNTIME_DIR 指向实际发布副本，修复后源运行时、最终 release 副本各自的 4 项检查均通过。
+
+真实 Rust 联调 8 项通过，覆盖对话 SSE／模型参数／Context、资源／记忆／导出、工作副本、工作流及 Sidecar 生命周期。最终生产 GUI 健康版本 rc2、8 次流式界面更新、Markdown／代码高亮、目录和 Context 读取通过；正常关闭退出 0，Sidecar 停止。使用本机协议端点与独立 profile，没有调用用户云账号；临时脚本和数据已清理。
+
+本次没有修改前端业务或服务端源码，因此只执行构建相关定向回归和真实联调，未重复它们的全量业务套件。完整命令、检查范围与截图见 [main 整体构建验证](main-build-verification.md)。
