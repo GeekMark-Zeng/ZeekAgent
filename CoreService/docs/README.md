@@ -1,5 +1,7 @@
 # CoreService 文档索引
 
+当前增强：[编码行为与上下文](implementation/coding-context.md)。
+
 发布候选入口：[0.1.0rc1 交付与验收](release/README.md)。
 
 本目录包含 ZeekAgent 核心服务的需求、架构设计、API 规范与框架能力核验记录，不包含 UI 客户端。
