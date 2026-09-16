@@ -227,3 +227,14 @@ CoreService README 中旧统计与当前实现不一致；客户端统计以机�
 - 开发桌面验证：1920×1200 画布约 729.6px、1440×1024 约 553.6px、1200×900 约 435.6px，底部均为 16px；800×600 保留 320px 画布且调试栏可滚动到达，整页 scrollY=0。Document 区域内部内容高 1660px，可在约 729px 的视口内滚动。
 - 本次仅 CSS 调整，使用真实 WebView 几何及滚动验证，没有新增单元测试或重复业务全量测试。最终安装包验收完成。
 - 最终 Windows 生产程序再次验证四种视口的同一几何结果，双主题、中文紧凑窗口和 Document 滚动通过；TypeScript／Vite、Tauri／NSIS 构建完成。正常退出后 Sidecar 停止，隔离验证数据和脚本清理。提交主题：`fix(studio): expand workflow canvas to available height`。
+
+## S22：rc.67 云身份与 Provider 兼容（2026-09-16）
+
+- 核对 breaking-changes、current-capabilities、OpenAPI 和配置校验：151 个操作／113 条路径保留，Schema 302→313，协议 5→18，索引文档 76→124。先复现 19 项新配置／协议不兼容，再重新生成契约与 65 个 CSP 校验器。
+- 创建与连接编辑器支持 10 组目标／路由选项和 9 种云身份，保留原有 Key 流程；无密钥身份不混入凭据引用。AzureChatOpenAI 单独安装认证 SDK，身份路径只接受绝对路径或 ~/。模型发现按后端实际支持提供入口，本机 URI 和模型 ID 语义正确保留。
+- SDK 元数据从目录及锁生成，替换前后端旧的 8 项白名单；识别 70 种 SDK，Windows 可安装 69 种，Apple 明确平台限制。刷新 Sidecar 至 0.1.0rc1，复用未修改服务端的 1.1 源码锁与安装工具链。
+- 原有工具投影、source_ids、SSE／完整响应、MCP 403、ETag 和冻结运行处理继续兼容；不自动迁移用户配置或放宽旧 Run 权限。兼容性、功能、运行和使用文档已更新。
+- 本批唯一一次完整前端测试 33 文件／213 项通过；随后新增未知标识符回归并复现原型属性查找异常，修复后仅重跑身份／云表单 22 项。Apple 安装提示回归先失败，修复后仅重跑相关 18 项。3 项 Node 契约、生成无漂移、TypeScript 和 629 项静态文案检查通过。
+- Rust 首次全套编译发现新增测试 Value／String 比较类型错误，修正后只运行受影响 provider_runtime：6 项常规测试通过。真实 69 锁检查通过（39.12 秒）；真实 Groq 安装及服务接受引用通过（38.14 秒），均使用隔离目录，没有调用外部模型。
+- 生产桌面通过 Rust Channel 创建 Azure 目标与环境凭据并读回，身份切换、Watsonx 目标／源码构建提示、Apple URI、深浅主题和 800×600 中文窗口通过；弹窗宽 700px，无横向溢出且 scrollY=0。脚本曾使用错误的环境变量字段标签，修正后通过，未作为应用失败处理。
+- 最终安装包重新生成，复核 Apple 不再承诺在 Windows 自动安装、平台提示与高级引用入口、中文紧凑布局。嵌套 details 的脚本定位修正后通过；窗口退出 0，所有隔离 Sidecar 健康端点停止，验证数据和脚本已清理。安装包 SHA-256 及文档同步，提交主题：`feat(studio): adapt providers and cloud identities to CoreService rc.67`。

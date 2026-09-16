@@ -48,6 +48,7 @@ def execute(integration_id: str, action: str, data_dir: Path, proxy_env: str | N
         "packages": len(plan.requirements.packages),
         "system": plan.system,
         "machine": plan.machine,
+        "source_builds": plan.source_builds,
     }
 
 

@@ -40,3 +40,26 @@
 .provider-credential-saved code {
   color: var(--text);
 }
+.provider-target-fields {
+  min-width: 0;
+}
+.provider-target-section {
+  margin: 16px 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.provider-target-section > .field:first-child {
+  margin-top: 0;
+}
+.provider-target-fields > p {
+  margin: 12px 0;
+  line-height: 1.6;
+}
+.provider-create-advanced ul {
+  padding: 0 0 0 18px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.7;
+}

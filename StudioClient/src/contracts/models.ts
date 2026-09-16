@@ -120,6 +120,9 @@ export interface Schemas {
   EmbeddingProfile: import("./models/EmbeddingProfile").EmbeddingProfile;
   ProviderIntegration: import("./models/ProviderIntegration").ProviderIntegration;
   ProviderIntegrationCatalog: import("./models/ProviderIntegrationCatalog").ProviderIntegrationCatalog;
+  AzureOpenAIOptions: import("./models/AzureOpenAIOptions").AzureOpenAIOptions;
+  ShroudOptions: import("./models/ShroudOptions").ShroudOptions;
+  CloudflareOptions: import("./models/CloudflareOptions").CloudflareOptions;
   ProviderDefinition: import("./models/ProviderDefinition").ProviderDefinition;
   Provider: import("./models/Provider").Provider;
   ProviderCreate: import("./models/ProviderCreate").ProviderCreate;
@@ -302,4 +305,12 @@ export interface Schemas {
   WorkflowNodeEventPayload: import("./models/WorkflowNodeEventPayload").WorkflowNodeEventPayload;
   WorkflowNodeEvent: import("./models/WorkflowNodeEvent").WorkflowNodeEvent;
   InstallationSettings: import("./models/InstallationSettings").InstallationSettings;
+  AbsoOptions: import("./models/AbsoOptions").AbsoOptions;
+  VertexOptions: import("./models/VertexOptions").VertexOptions;
+  BedrockOptions: import("./models/BedrockOptions").BedrockOptions;
+  WatsonxOptions: import("./models/WatsonxOptions").WatsonxOptions;
+  OCIOptions: import("./models/OCIOptions").OCIOptions;
+  KalibrOptions: import("./models/KalibrOptions").KalibrOptions;
+  SpendGuardOptions: import("./models/SpendGuardOptions").SpendGuardOptions;
+  CloudIdentityOptions: import("./models/CloudIdentityOptions").CloudIdentityOptions;
 }

@@ -83,7 +83,8 @@ Run 订阅使用冻结业务快照及其分页后，从 snapshot_cursor 继续�
 - 模型配置采用共享上下文窗口与输出上限，思考强度及可选档位按模型保存；用户编辑旧模型时只转换该模型的草稿。通用模型表单与专用编辑器复用同一字段组件及语义校验，禁止同时提交新旧容量字段；观察上下文单独显示输出预留和实际请求强度。
 - Provider 连接与独立模型在 Settings；用途分配和 Memory 单独列出。创建服务商使用专用认证表单：`createCredential` 成功后把 ID 放入 `ProviderDefinition.credential_ref`，再调用 `createProvider`，两个请求均沿用 Rust／Channel 桥接。
 - `BuiltinProviders` 从实时接入目录读取状态、协议和建议地址；`builtin-presets` 保存经官方资料核对的可编辑声明。快速接入在保存前再读取具体目录项，拒绝 pending／不匹配协议；新增字段保留原有自定义配置与冻结语义。
-- 八类原生 SDK 的本机安装通过 `provider_runtime` Tauri 命令调用；Rust 绑定当前内置服务数据目录并持有取消令牌，原启动器复用进程树拥有关系。随包 Python 入口只接受固定 SDK ID，复用 CoreService 的锁校验和不可变安装实现，JSON 结果通过 Channel 返回；不新增 HTTP API。外部服务不使用内置安装路径。
+- SDK 本机安装通过 `provider_runtime` Tauri 命令调用；Rust 绑定当前内置服务数据目录并持有取消令牌，原启动器复用进程树拥有关系。前端与 Rust 使用同源生成的目录／锁元数据（70 种 SDK，69 种 Windows x64），拒绝平台不匹配。随包 Python 入口复用 CoreService 的 1.0／1.1 锁校验和不可变安装实现，结果及 source_builds 通过 Channel 返回；不新增 HTTP API，外部服务不使用内置安装路径。
+- 云身份与部署目标属于 ProviderDefinition，随已有条件更新提交。9 种身份按接入及模式限制字段；无密钥模式清除互斥 credential_ref，密钥模式通过已有 Credential API 加密。AzureChatOpenAI 的身份 SDK 独立写入 cloud_identity.sdk_runtime_ref。安装前仅在校验副本使用占位引用，只有 Rust 返回的真实引用才会持久化。CLI／profile 路径属于服务主机，不由 React 读取文件或解析身份。
 - 认证支持密码输入、环境引用、已有引用与无认证。密码独立于 Provider 草稿和 JSON 编辑区，仅保留于当前输入状态；凭据成功后清空，错误提示不回显输入值。凭据和服务商不属于一个后端事务：局部成功显示保存的引用，重试保留同一请求语义的幂等键，服务商失败不盲目撤销可能已被引用的凭据；连接切换会中止后续写入。
 - 工作区入口共用 Rust 原生目录选择与 Channel 回传。注册前读取全部分页以复用已有目录，创建冲突时只在找到同一目录后复用；请求失败仍显示真实错误。选择期间若切换连接或卸载入口，迟到结果不触发新连接的注册或选择。
 - 新建会话使用专用表单，完整保留 SessionCreate 的工作区、标题、Agent、模型和执行模式；省略默认 Agent／模型，让服务执行配置继承。成功后同步工作区筛选和会话选择。

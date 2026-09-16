@@ -188,3 +188,9 @@ cargo test --manifest-path src-tauri/Cargo.toml --no-default-features --test liv
 ```
 
 最后两条需要先准备 Sidecar；它们使用临时数据目录，验证真实内置运行时、进程清理和启动生命周期。其他模块与完整验收见 [测试说明](testing.md)。
+
+## rc.67 服务升级
+
+本次客户端已同步 rc.67 契约及 0.1.0rc1 CoreService。源码开发更新后运行 `npm run contracts`、`npm run prepare:sidecar`，重新启动 Studio；安装版使用更新后的安装包。只更新 React 不能让旧的 Sidecar 支持云身份或 SDK 1.1 锁。`npm run check:contracts` 同时检查接口、CSP 校验器、前后端 Provider 平台／锁元数据是否漂移。
+
+云身份的 CLI 登录、配置文件和环境变量都属于 **CoreService 进程所在主机**。OCI 的相对配置路径需改成绝对路径或 `~/`；不要依赖启动 Studio 时的工作目录。外部 CoreService 的 SDK 解析／安装在该主机执行，随后在客户端填写返回的不可变引用。详见 [兼容性报告](service-compatibility-audit.md)。

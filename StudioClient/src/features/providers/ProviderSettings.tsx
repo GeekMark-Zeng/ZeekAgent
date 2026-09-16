@@ -26,6 +26,8 @@ import { OperationMenu } from "../shared/OperationMenu";
 import { BuiltinProviders } from "./BuiltinProviders";
 import { DataView } from "../shared/DataView";
 import { LoadMore } from "../shared/LoadMore";
+import { providerDefinitionIssues } from "./provider-definition";
+import { modelIdentityHint, supportsModelDiscovery } from "./provider-options";
 export function ProviderSettings() {
   const { api, openAction, notice, workspaceId } = useClient();
   const listOptions = workspaceId
@@ -86,6 +88,8 @@ export function ProviderSettings() {
         model,
         editor.originalName,
       );
+      const issues = providerDefinitionIssues(next);
+      if (issues.length) throw new Error(issues.join("\n"));
       await request("patchProvider", {
         path: { provider_id: text(editor.base.id) },
         headers: versionHeaders(editor.base),
@@ -286,7 +290,9 @@ export function ProviderSettings() {
                             <div className="actions">
                               <Button
                                 icon="search"
-                                disabled={busy}
+                                disabled={
+                                  busy || !supportsModelDiscovery(definition)
+                                }
                                 onClick={() =>
                                   void execute("discoverProviderModels")
                                 }
@@ -307,6 +313,15 @@ export function ProviderSettings() {
                               </Button>
                             </div>
                           </div>
+                          <p className="muted small">
+                            {modelIdentityHint(definition)}
+                          </p>
+                          {!supportsModelDiscovery(definition) && (
+                            <p className="inline-notice">
+                              This integration requires explicit model or
+                              deployment IDs. Model discovery is not supported.
+                            </p>
+                          )}
                           {records(definition.model_profiles).map((model) => (
                             <article
                               className="configured-model"

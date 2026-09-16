@@ -34,7 +34,7 @@ npm run desktop:build
 - [CoreService 能力清单](docs/feature-coverage.md)：功能与客户端入口、验证状态。
 - [模型参数支持核对](docs/model-parameter-support.md)：思考强度、上下文窗口和输入／输出 Token 的服务端边界。
 - [接口清单](docs/api-coverage.md)：全部公共 HTTP 操作及契约版本。
-- [逐接口入口映射](docs/ui-operation-map.md)：149 个操作对应的界面或协议处理路径。
+- [逐接口入口映射](docs/ui-operation-map.md)：151 个操作对应的界面或协议处理路径。
 - [服务文档索引核对](docs/source-documents.md)：README 引用文档及内容摘要。
 - [运行与调试指南](docs/run-and-debug.md)、[开发与构建](docs/development.md)、[运行与故障处理](docs/operations.md)。
 - [测试与验收](docs/testing.md)、[视觉验收](docs/design/design-qa.md)。

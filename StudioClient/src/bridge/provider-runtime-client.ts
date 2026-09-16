@@ -7,6 +7,7 @@ export interface ProviderRuntimeInfo {
   packages: number;
   system: string;
   machine: string;
+  source_builds?: string[];
 }
 
 export async function providerRuntime(

@@ -4,7 +4,7 @@ use crate::{
 };
 use serde::Deserialize;
 use serde_json::Value;
-use std::{process::Stdio, time::Duration};
+use std::{collections::HashMap, process::Stdio, sync::OnceLock, time::Duration};
 use tokio::{io::AsyncReadExt, process::Command};
 use tokio_util::sync::CancellationToken;
 
@@ -25,18 +25,11 @@ pub struct RuntimeRequest {
 
 impl RuntimeRequest {
     pub fn validate(&self) -> Result<(), ClientError> {
-        if ![
-            "chatdeepseek",
-            "chatgroq",
-            "chatopenrouter",
-            "chatqwen",
-            "chatqwq",
-            "chatmoonshot",
-            "chatgooglegenerativeai",
-            "chatollama",
-        ]
-        .contains(&self.integration_id.as_str())
-        {
+        if !support(&self.integration_id).is_some_and(|entry| {
+            entry["sdkPlatforms"]
+                .as_array()
+                .is_some_and(|platforms| !platforms.is_empty())
+        }) {
             return Err(ClientError::new(
                 "sdk_not_supported",
                 "This integration has no bundled SDK installer.",
@@ -59,13 +52,29 @@ impl RuntimeRequest {
     }
 }
 
+fn support(id: &str) -> Option<&'static Value> {
+    static SUPPORT: OnceLock<HashMap<String, Value>> = OnceLock::new();
+    SUPPORT
+        .get_or_init(|| {
+            serde_json::from_str(include_str!("../contract/provider-support.json"))
+                .expect("Generated provider support")
+        })
+        .get(id)
+}
+
 pub async fn execute(
     paths: SidecarPaths,
     request: &RuntimeRequest,
     cancel: CancellationToken,
 ) -> Result<ServiceResponse, ClientError> {
     request.validate()?;
-    if !cfg!(windows) {
+    if !cfg!(windows)
+        || !support(&request.integration_id).is_some_and(|entry| {
+            entry["sdkPlatforms"]
+                .as_array()
+                .is_some_and(|platforms| platforms.iter().any(|platform| platform == "win32-amd64"))
+        })
+    {
         return Err(ClientError::new(
             "sdk_platform_unavailable",
             "Bundled SDK installation currently supports Windows x64. Install a matching platform lock with CoreService CLI.",

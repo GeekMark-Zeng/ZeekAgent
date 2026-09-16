@@ -7,11 +7,21 @@ import { SchemaFields } from "../shared/SchemaFields";
 import { LoadMore } from "../shared/LoadMore";
 import { useWorkspaceChoices } from "../workspaces/use-workspace-choices";
 import { providerProtocols } from "./provider-definition";
+import { ProviderTargetFields } from "./ProviderTargetFields";
+import { targetKeys } from "./provider-options";
 
-const connectionKeys = ["name", "protocol", "base_url", "credential_ref"];
+const connectionKeys = [
+  "name",
+  "protocol",
+  "base_url",
+  "credential_ref",
+  ...targetKeys,
+  "cloud_identity",
+];
 const providerSchema = record(schemas.ProviderDefinition);
 const advancedSchema = {
   ...providerSchema,
+  allOf: [],
   properties: Object.fromEntries(
     Object.entries(record(providerSchema.properties)).filter(
       ([key]) => !connectionKeys.includes(key),
@@ -61,13 +71,22 @@ export function ProviderCreateFields({
         </div>
         <Field label="Base URL">
           <input
-            type="url"
+            type={
+              text(definition.protocol) === "apple_foundation" ||
+              text(definition.protocol) === "spendguard"
+                ? "text"
+                : "url"
+            }
             value={text(definition.base_url)}
             required
             spellCheck={false}
             onChange={(event) => update("base_url", event.target.value)}
           />
         </Field>
+        <ProviderTargetFields
+          definition={definition}
+          onChange={(definition) => onChange({ ...value, definition })}
+        />
         {children}
         <div className="form-grid">
           <Field label="Save in">

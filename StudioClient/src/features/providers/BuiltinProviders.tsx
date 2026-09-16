@@ -5,7 +5,8 @@ import { record, text, type RecordValue } from "../../state/records";
 import { Badge, Button, Field, Glyph, IconButton, Tabs } from "../../ui";
 import { Localized, useTranslation } from "../../i18n";
 import { builtinPresets } from "./builtin-presets";
-import { sdkIntegrations } from "./provider-definition";
+import { canInstallSdk, sdkIntegrations } from "./provider-definition";
+import { initialTargetOptions } from "./provider-options";
 import { openExternal } from "../../bridge/channel-client";
 
 export function BuiltinProviders({
@@ -74,6 +75,7 @@ export function BuiltinProviders({
             "",
           credential_ref: null,
           model_profiles: structuredClone(preset?.models || []),
+          ...initialTargetOptions(id),
         },
         write_scope: workspaceId
           ? { scope: "workspace", workspace_id: workspaceId }
@@ -108,8 +110,9 @@ export function BuiltinProviders({
           onChange={setStatus}
         />
         <p className="muted small">
-          Choose an integration, then add your API key. Preset models can be
-          changed before or after connecting.
+          Choose an integration and configure its credentials or identity. Some
+          providers also require an explicit cloud target, deployment or local
+          runtime.
         </p>
         {catalog.error && (
           <p className="error-panel" role="alert">
@@ -146,7 +149,9 @@ export function BuiltinProviders({
                   {integration.implementation_status !== "available"
                     ? "This adapter is not executable in the current CoreService."
                     : sdkIntegrations.has(id)
-                      ? "Installs an isolated SDK on first connection."
+                      ? canInstallSdk(id)
+                        ? "Installs an isolated SDK on first connection."
+                        : "Requires a matching platform and installed SDK runtime."
                       : preset
                         ? "API key setup with ready-to-edit model presets."
                         : "Requires endpoint or model configuration."}

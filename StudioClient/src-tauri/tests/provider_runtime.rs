@@ -60,6 +60,31 @@ fn installer_ipc_does_not_accept_executable_paths_or_secret_values() {
         .is_err()
     );
 }
+#[test]
+fn installer_accepts_every_generated_sdk_identity_but_not_protocol_only_entries() {
+    let catalog: serde_json::Value =
+        serde_json::from_str(include_str!("../contract/provider-support.json")).unwrap();
+    for (id, entry) in catalog.as_object().unwrap() {
+        assert_eq!(
+            request(id, RuntimeAction::Inspect).validate().is_ok(),
+            !entry["sdkPlatforms"].as_array().unwrap().is_empty(),
+            "{id}"
+        );
+    }
+}
+#[cfg(windows)]
+#[tokio::test]
+async fn apple_runtime_is_not_installed_into_a_windows_service() {
+    let root = tempfile::tempdir().unwrap();
+    let result = execute(
+        paths(root.path()),
+        &request("chatapplefoundationmodels", RuntimeAction::Install),
+        CancellationToken::new(),
+    )
+    .await;
+    assert_eq!(result.unwrap_err().code, "sdk_platform_unavailable");
+    assert!(!root.path().join("data").exists());
+}
 #[tokio::test]
 async fn external_service_cannot_install_into_the_managed_data_directory() {
     let root = tempfile::tempdir().unwrap();
@@ -101,16 +126,17 @@ async fn bundled_catalog_plans_return_real_references_without_claiming_installat
     let root = tempfile::tempdir().unwrap();
     let selected_paths = paths(root.path());
     let mut references = std::collections::HashSet::new();
-    for id in [
-        "chatdeepseek",
-        "chatgroq",
-        "chatopenrouter",
-        "chatqwen",
-        "chatqwq",
-        "chatmoonshot",
-        "chatgooglegenerativeai",
-        "chatollama",
-    ] {
+    let catalog: serde_json::Value =
+        serde_json::from_str(include_str!("../contract/provider-support.json")).unwrap();
+    for (id, metadata) in catalog.as_object().unwrap() {
+        if !metadata["sdkPlatforms"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|platform| platform == "win32-amd64")
+        {
+            continue;
+        }
         let result = execute(
             selected_paths.clone(),
             &request(id, RuntimeAction::Inspect),
@@ -118,9 +144,10 @@ async fn bundled_catalog_plans_return_real_references_without_claiming_installat
         )
         .await
         .unwrap();
-        assert_eq!(result.data["integration_id"], id);
+        assert_eq!(result.data["integration_id"], id.as_str());
         assert_eq!(result.data["installed"], false);
         assert!(result.data["packages"].as_u64().unwrap() > 10);
+        assert_eq!(result.data["source_builds"], metadata["sourceBuilds"]);
         assert!(references.insert(result.data["sdk_runtime_ref"].as_str().unwrap().to_string()));
     }
     assert!(!selected_paths.data_dir.exists());

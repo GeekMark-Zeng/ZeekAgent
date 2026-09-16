@@ -3,7 +3,15 @@ import { Field, Glyph } from "../../ui";
 import { record, records, text, type RecordValue } from "../../state/records";
 import { Localized } from "../../i18n";
 import { ProviderCreateFields } from "./ProviderCreateFields";
-import { sdkIntegrations } from "./provider-definition";
+import {
+  canInstallSdk,
+  sdkIntegrations,
+  providerSupport,
+} from "./provider-definition";
+import {
+  optionForIntegration,
+  supportsModelDiscovery,
+} from "./provider-options";
 import { useClient } from "../../state/client-context";
 
 export function BuiltinProviderFields({
@@ -24,6 +32,7 @@ export function BuiltinProviderFields({
   const { serviceConnection } = useClient();
   const definition = record(value.definition);
   const needsSdk = sdkIntegrations.has(text(definition.integration_id));
+  const localSdk = canInstallSdk(text(definition.integration_id));
   const models = records(definition.model_profiles);
   return (
     <Localized>
@@ -54,12 +63,13 @@ export function BuiltinProviderFields({
             </>
           ) : (
             <p className="muted">
-              Add a model in advanced settings, or connect first and discover
-              the models available to your account.
+              {supportsModelDiscovery(definition)
+                ? "Add a model in advanced settings, or connect first and discover the models available to your account."
+                : "This integration requires explicit model or deployment IDs. Model discovery is not supported."}
             </p>
           )}
         </div>
-        {needsSdk && (
+        {needsSdk && (localSdk || serviceConnection?.mode !== "managed") && (
           <p className="builtin-sdk-note">
             <Glyph name="download" size={17} />
             {serviceConnection?.mode === "managed"
@@ -67,15 +77,43 @@ export function BuiltinProviderFields({
               : "For an external service, install its SDK with CoreService CLI and enter the resulting reference in advanced settings."}
           </p>
         )}
+        {needsSdk && !localSdk && serviceConnection?.mode === "managed" && (
+          <p className="inline-notice">
+            This SDK lock requires another platform. Use a matching CoreService
+            host and an installed runtime reference.
+          </p>
+        )}
+        {!!providerSupport[text(definition.integration_id)]?.sourceBuilds
+          .length && (
+          <p className="muted small">
+            This SDK includes explicitly locked source builds. CoreService
+            verifies the source and build-tool hashes during installation.
+          </p>
+        )}
+        {!!integration.constraints && (
+          <details className="provider-create-advanced">
+            <summary>Integration requirements</summary>
+            <ul data-no-i18n>
+              {(Array.isArray(integration.constraints)
+                ? integration.constraints
+                : []
+              ).map((constraint, index) => (
+                <li key={index}>{String(constraint)}</li>
+              ))}
+            </ul>
+          </details>
+        )}
         <details
           className="provider-create-advanced"
           open={
             !definition.base_url ||
-            (needsSdk && serviceConnection?.mode !== "managed")
+            !!optionForIntegration(text(definition.integration_id)) ||
+            !!definition.cloud_identity ||
+            (needsSdk && (!localSdk || serviceConnection?.mode !== "managed"))
           }
         >
           <summary>Advanced connection settings</summary>
-          {needsSdk && serviceConnection?.mode === "managed" && (
+          {needsSdk && localSdk && serviceConnection?.mode === "managed" && (
             <Field label="Installer proxy environment variable">
               <input
                 value={proxyEnv}

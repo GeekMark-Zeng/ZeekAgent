@@ -13,8 +13,11 @@ import {
 import { ProviderCreateFields } from "./ProviderCreateFields";
 import {
   providerDefinitionIssues,
-  sdkIntegrations,
+  providerUsesCredential,
+  runtimeInstalls,
+  validationRuntime,
 } from "./provider-definition";
+import { credentialHint } from "./provider-options";
 import { useQuery } from "../../state/queries";
 import { BuiltinProviderFields } from "./BuiltinProviderFields";
 import { providerRuntime } from "../../bridge/provider-runtime-client";
@@ -96,6 +99,22 @@ export function ProviderCreateDialog() {
   useModalFocus(panel, () => {
     if (!pending.current) closeDialog();
   });
+  const usesCredential = providerUsesCredential(record(body.definition));
+  const authentication = usesCredential ? (
+    <>
+      <ProviderAuthentication value={auth} onChange={setAuth} />
+      <Localized>
+        <p className="muted small">{credentialHint(record(body.definition))}</p>
+      </Localized>
+    </>
+  ) : (
+    <Localized>
+      <p className="inline-notice">
+        This identity source uses no stored API key. Credentials are resolved on
+        the CoreService host.
+      </p>
+    </Localized>
+  );
 
   const save = async () => {
     if (pending.current || connectionChanged) return;
@@ -114,13 +133,15 @@ export function ProviderCreateDialog() {
       definition: {
         ...record(body.definition),
         credential_ref:
-          auth.mode === "reference" ? auth.reference.trim() : null,
+          usesCredential && auth.mode === "reference"
+            ? auth.reference.trim()
+            : null,
       },
     };
-    const installSdk =
-      sdkIntegrations.has(text(submitted.definition.integration_id)) &&
-      !text(submitted.definition.sdk_runtime_ref) &&
-      serviceConnection?.mode === "managed";
+    const installs = runtimeInstalls(
+      submitted.definition,
+      serviceConnection?.mode === "managed",
+    );
     if (
       builtinId &&
       (!integration.loaded ||
@@ -139,14 +160,14 @@ export function ProviderCreateDialog() {
       return;
     }
     const credentialBody =
-      auth.mode === "key"
+      usesCredential && auth.mode === "key"
         ? {
             source: "system_keyring",
             kind: "provider_api_key",
             write_scope: body.write_scope,
             secret: auth.secret,
           }
-        : auth.mode === "env"
+        : usesCredential && auth.mode === "env"
           ? {
               source: "env",
               kind: "provider_api_key",
@@ -154,9 +175,23 @@ export function ProviderCreateDialog() {
               env_var: auth.envVar,
             }
           : null;
+    // Required SDK references are validated with local placeholders before
+    // installation; only the real references returned by Rust are submitted.
+    const checked = structuredClone(submitted);
+    for (const task of installs) {
+      if (task.target === "provider")
+        checked.definition.sdk_runtime_ref = validationRuntime;
+      else
+        checked.definition.cloud_identity = {
+          ...record(checked.definition.cloud_identity),
+          sdk_runtime_ref: validationRuntime,
+        };
+    }
+    if (credentialBody)
+      checked.definition.credential_ref = "credential_pending";
     const errors = [
-      ...validateBody("createProvider", submitted),
-      ...providerDefinitionIssues(submitted.definition, installSdk),
+      ...validateBody("createProvider", checked),
+      ...providerDefinitionIssues(checked.definition),
       ...(credentialBody
         ? validateBody("createCredential", credentialBody)
         : []),
@@ -168,12 +203,12 @@ export function ProviderCreateDialog() {
     const started = generation.current;
     const isCurrent = () => started === generation.current;
     try {
-      if (installSdk) {
+      for (const task of installs) {
         setPhase("Installing SDK…");
         const controller = new AbortController();
         installer.current = controller;
         const runtime = await providerRuntime(
-          text(submitted.definition.integration_id),
+          task.id,
           "install",
           proxyEnv.trim(),
           controller.signal,
@@ -181,12 +216,25 @@ export function ProviderCreateDialog() {
         if (!isCurrent()) return;
         if (!runtime.installed)
           throw new Error("The SDK environment did not become ready.");
-        submitted.definition.sdk_runtime_ref = runtime.sdk_runtime_ref;
+        if (task.target === "provider")
+          submitted.definition.sdk_runtime_ref = runtime.sdk_runtime_ref;
+        else
+          submitted.definition.cloud_identity = {
+            ...record(submitted.definition.cloud_identity),
+            sdk_runtime_ref: runtime.sdk_runtime_ref,
+          };
         setBody((current) => ({
           ...current,
           definition: {
             ...record(current.definition),
-            sdk_runtime_ref: runtime.sdk_runtime_ref,
+            ...(task.target === "provider"
+              ? { sdk_runtime_ref: runtime.sdk_runtime_ref }
+              : {
+                  cloud_identity: {
+                    ...record(record(current.definition).cloud_identity),
+                    sdk_runtime_ref: runtime.sdk_runtime_ref,
+                  },
+                }),
           },
         }));
       }
@@ -211,6 +259,8 @@ export function ProviderCreateDialog() {
         setAuth({ mode: "reference", reference: id, secret: "", envVar: "" });
       }
       if (!isCurrent()) return;
+      const finalIssues = providerDefinitionIssues(submitted.definition);
+      if (finalIssues.length) throw new Error(finalIssues.join("\n"));
       setPhase("Creating provider…");
       const signature = stableKey(submitted);
       if (providerAttempt.current.signature !== signature)
@@ -282,11 +332,11 @@ export function ProviderCreateDialog() {
                   proxyEnv={proxyEnv}
                   onProxyChange={setProxyEnv}
                 >
-                  <ProviderAuthentication value={auth} onChange={setAuth} />
+                  {authentication}
                 </BuiltinProviderFields>
               ) : (
                 <ProviderCreateFields value={body} onChange={setBody}>
-                  <ProviderAuthentication value={auth} onChange={setAuth} />
+                  {authentication}
                 </ProviderCreateFields>
               )}
             </fieldset>
@@ -338,9 +388,10 @@ export function ProviderCreateDialog() {
               {busy
                 ? phase
                 : builtinId
-                  ? sdkIntegrations.has(builtinId) &&
-                    !record(body.definition).sdk_runtime_ref &&
-                    serviceConnection?.mode === "managed"
+                  ? runtimeInstalls(
+                      record(body.definition),
+                      serviceConnection?.mode === "managed",
+                    ).length > 0
                     ? "Connect and install SDK"
                     : "Connect provider"
                   : "Create provider"}

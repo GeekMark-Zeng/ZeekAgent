@@ -12,6 +12,8 @@
 
 ## 服务商认证
 
+rc.67 新增的云部署、云身份、本机模型与包装接入在内置目录内配置。Azure／Vertex／Bedrock／Watsonx／OCI 等需要明确目标；「身份来源」可选 CLI、托管身份、ADC、profile 或密钥型模式。身份在 CoreService 所在主机解析，配置文件必须为绝对路径或 `~/`。AzureChatOpenAI 的认证 SDK 单独配置；Windows 不安装 Apple 的 Mac SDK。不支持发现的接入需手工填写模型或部署 ID，界面会说明。配置项对照见 [内置服务商](builtin-providers.md#云目标身份与本机接入)。
+
 - 默认 API Key 模式通过 CoreService 的系统钥匙环加密保存；Provider 配置只有凭据引用，界面不把密钥写入本地存储或模型配置。凭据保存成功后清空密码框，创建成功自动返回服务商设置。
 - 环境变量模式填写名称（例如 `OPENAI_API_KEY`），变量需存在于 CoreService 进程环境；内置 Sidecar 从启动 Studio 的进程继承环境，设置后需重新启动 Studio。此模式只保存变量名称。
 - 已有凭据模式填写之前注册得到的凭据 ID；CoreService 没有凭据枚举接口，客户端不会伪造可选凭据列表。无需认证用于本地或其他不要求 API Key 的端点。

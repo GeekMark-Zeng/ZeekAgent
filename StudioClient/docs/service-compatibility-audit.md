@@ -1,49 +1,68 @@
 # CoreService 兼容性与能力接入核对
 
-核对日期：2026-09-13。来源：[破坏性变更](../../CoreService/docs/api/breaking-changes.md)、[当前能力](../../CoreService/docs/implementation/current-capabilities.md)、设计 OpenAPI 和当前客户端源码。仅修改 StudioClient，不修改 CoreService。
+核对日期：2026-09-16。来源：[破坏性变更](../../CoreService/docs/api/breaking-changes.md)、[当前能力](../../CoreService/docs/implementation/current-capabilities.md)、设计 OpenAPI、后端配置校验和当前客户端源码。仅修改 StudioClient，没有修改 CoreService。
 
-## 接口与调用方式
+## 本次结论
 
-旧客户端基线为 rc.49（149 操作／111 路径／300 模型），本次同步 rc.52（151 操作／113 路径／302 模型，76 份索引来源文档）。逐项比较 operationId、HTTP 方法和路径：旧接口没有删除、改名或改路径；新增 listProviderIntegrations、getProviderIntegration。原有幂等、ETag、固定分页及 SSE 游标规则没有变化。
+需要适配。客户端此前为 rc.52，本次更新至 API **1.0.0-rc.67**、CoreService 包 **0.1.0rc1**。仍为 **151 个操作／113 条路径**，Schema 从 302 增至 **313**，索引关联文档更新至 **124** 份。
+
+没有发现已删除或改名的 API 调用。本次的主要不兼容是新协议枚举、Provider 的严格字段校验、SDK 安装范围，以及云身份路径和认证规则。内置目录当前修订为 `2026-09-16.15`，83 available／0 pending；界面仍读取实时目录，不把这些数量当固定契约。
 
 | 检查项 | 发现与处理 |
 |---|---|
-| 生成契约与 Rust 路由 | 缺少两个目录接口；已重新生成 TypeScript、Schema、CSP 校验器和 Rust 操作表 |
-| ProviderDefinition | 旧客户端拒绝 integration_id、sdk_runtime_ref 和两个新协议；已接收 rc.52 字段 |
-| 协议编辑 | 原生 Gemini 配置被原生 select 显示成首项 OpenAI Chat；先复现再修复五协议选项，编辑不丢失 SDK 身份 |
-| 新协议前置条件 | 保存前校验 Gemini／Ollama 对应 integration_id，以及八个 worker 类型的 SDK 引用；服务端继续执行最终验证 |
-| 旧自定义端点 | 不添加必填 SDK 字段，不替换 URL、协议或模型，不批量改写已有配置及冻结运行 |
-| 模型容量 | 继续使用 context_window_tokens 与 max_output_tokens；服务端仍接收旧模型输入额度，发现候选中的未知容量也保持未知 |
-| 单块输出 | useRunStream 在 message.completed 后读取最终消息，不要求必须先出现 token 增量；可以处理 Groq 结构化输出完成后才返回的结果，不伪造流式进度 |
-| 模型发现与连接测试 | 保持显式 Job；读取缓存不会隐式探测或调用计费模型，发现候选不等于可执行声明 |
-| Agent 工具 | 不把 effective_tools 当实际运行工具白名单；24 个固定工具由 Agent 执行，没有调用不存在的通用 tools/execute 接口 |
-| SSE／并发／副作用 | 原有 Rust Channel、签名游标、快照、条件更新、幂等和未知效果审核路径保留 |
+| HTTP 操作、方法、路径和必需头 | 逐项比较原操作目录，唯一差异为 createMcpConnection 的权限说明；无删除、方法／路径或必需头变化。生成契约、Rust 映射、ETag／幂等头检查通过 |
+| 协议枚举 | 5 扩至 18 种；重新生成 TypeScript、Schema、65 个 CSP 校验器，并补齐显示名称 |
+| Provider 新字段 | 新增 11 个选项 Schema；创建、编辑和模型保存保留新字段并检查条件约束 |
+| 云目标 | Azure 部署、Shroud、Cloudflare、Abso、Vertex、Bedrock、Watsonx、OCI、Kalibr、SpendGuard 配置均有入口 |
+| 云身份 | 接入 9 种模式，按 Provider 限制选项；密钥型模式走凭据资源，CLI／ADC／profile／托管身份不保存 API Key |
+| AzureChatOpenAI 身份 SDK | 原生接入本身不接受主 SDK 引用；单独安装 Azure 身份 SDK，保存到 cloud_identity.sdk_runtime_ref |
+| SDK 白名单 | 原先只允许 8 种，现按随包目录和锁生成前后端一致的元数据：70 种 SDK，其中 69 种有 Windows x64 锁 |
+| SDK 锁 1.1 | Sidecar 更新至新服务版本，安装入口复用 CoreService 的 source_builds／build_requirements 校验，返回 source_builds |
+| 本机协议 URI | Apple 的 local://apple-foundation-models、SpendGuard 的 local://spendguard 不再被 HTML URL 输入拦截；后端契约仍约束远程端点 |
+| OCI／云身份路径收紧 | 提交前拒绝普通相对路径；要求绝对路径或 ~/，路径属于 CoreService 所在主机，不按 Studio 工作目录猜测转换 |
+| 模型 ID 与发现 | 部署／Publisher／ARN／OCI／system 模型给出提示；禁用后端明确不支持的发现入口，Watsonx 部署手动填写，Apple 保留本机发现 |
+| 旧自定义配置 | 不自动转换为内置 SDK，不批量改地址、模型、凭据或冻结运行；旧三个自定义协议仍可保存 |
+| 窗口与思考参数 | 继续使用 context_window_tokens、max_output_tokens、reasoning_effort；不恢复输入上限编辑 |
+| 流式与完整响应 | 继续消费 SSE／最终消息，支持无 token 增量的完整响应，不伪造逐 token 流；工具、reasoning 和未知用量沿用原契约 |
+| MCP 冻结权限 | 403 permission_denied 原样呈现，mutate 不自动重试或重复批准；修改当前权限不能放宽旧 Run 的冻结上限 |
+| 即时记忆工具 | remember_memory 已属于 Build 的动态工具投影；不硬编码 25 个工具，不把 source_ids 假定为会话 ID；原记忆管理入口继续使用 |
+| Windows 退出码 | 数字输出保留完整值，不做 32 位有符号截断 |
+
+## 认证与配置迁移
+
+1. 旧 OCI profile 配置若使用相对 config_file，请修改为原身份文件的绝对路径或 ~/ 路径。客户端不会猜测旧文件位置，也不会自动重写用户配置。
+2. Azure CLI、托管身份、Google ADC、AWS profile 和 Databricks profile 在服务主机上解析身份。使用前应在那里完成登录或准备配置；Studio 不代替 CLI 发起登录。
+3. Azure 客户端密钥、Google 服务账号 JSON、AWS key JSON、Databricks OAuth 客户端密钥保存为凭据资源。Provider 只保存引用，正文不进入 Provider 导出。
+4. AzureChatOpenAI 的身份 SDK 引用单独保存；其他云 SDK 可复用主 SDK 环境。配置变更继续受 ETag 和项目激活规则约束，旧 Run 不被改写。
+5. 新协议、配置和内部冻结版本不能直接交给旧核心恢复。升级无业务数据库迁移；降级须按服务端文档先结束相关活动任务并使用兼容备份，不能覆盖不可变 SDK 环境。
 
 ## 当前能力与客户端位置
 
-以下覆盖对应当前能力文档 2.1–2.13；接口可用、客户端入口和外部服务实测分别记录，不能将操作数量当功能完成率。
+以下对应当前能力文档 2.1–2.13。客户端入口、接口契约与外部账号验收是不同层次。
 
-| 服务能力 | 客户端接入 | 补充与边界 |
+| 服务能力 | 客户端接入 | 边界 |
 |---|---|---|
-| 本机服务／配置／数据 | Sidecar、ConnectionDialog、SettingsPage、WorkspaceSettings | 数据库离线恢复仍按停服 CLI 流程 |
-| 工作区／会话／历史 | 文件夹入口、SessionFields、ConversationPage、搜索、会话树和分叉 | 归档管理，没有伪造永久删除 API |
-| 调度／对话／子 Agent | Composer、运行引导／排队、问题审批、调用和阶段详情 | Plan 硬限制由服务执行，模型设置影响新轮次 |
-| SSE／观测／恢复 | Rust SSE、useRunStream、RunDetails、OutputDrawer、OperationResult | 支持单块完成；真实账号及复杂恢复组合有独立验收边界 |
-| 上下文／附件 | ContextPanel、消息 pin／压缩、Rust 文件上传下载 | 未提供服务端不存在的音视频／PDF 通用解析 |
-| 长期记忆 | MemorySettings、Memory 资源库、Activity 索引／提取 | Agent 直接“记住”工具在服务端仍未实现 |
-| 副本／文件／变更 | ChangesPanel、逐文件决策、显式应用和恢复 | Agent 工具负责文件操作，没有绕过后台授权 |
-| Git／Shell／容器／网络 | 运行详情、进程、Git Job、能力诊断与设置 | Docker 镜像准备、已有 Ollama 服务与模型属于外部运行前置条件 |
-| 权限／审批／未知效果 | PendingDecisions、Grants、OperationResult、JobMonitor | 审核、撤销和恢复入口保留；不放宽服务端权限 |
-| Agent／Skill／Plugin | ResourceLibrary、安装预览与执行 | Extension 目前只有注册元数据，不伪装成第三方可执行插件 |
-| MCP／OAuth／凭据 | MCP 专用界面、外部授权、Credential 表单 | OAuth 回调由浏览器返回 CoreService，React 不自行调用回调 |
-| 工作流与调试 | WorkflowPage、图／YAML、版本、断点／单步／状态编辑 | 五类 V1 节点，不添加 Python／JS 节点 |
-| 导出／Gist 分享 | 会话操作、冻结预览、Job 和产物下载 | 发布仍需显式确认，不自动发往第三方 |
-| 内置 Provider／SDK | S17 单独目录与快速接入流程 | 目录没有完整模型声明；SDK 安装仅有 CLI，需要客户端本机桥接 |
+| 本机服务／配置／数据 | Sidecar、连接对话框、服务及工作区设置 | 数据库离线恢复仍按停服 CLI 流程 |
+| 工作区／会话／历史 | 文件夹入口、会话表单、搜索、归档、树和分叉 | 没有构造永久删除 API |
+| 调度／对话／子 Agent | 输入区、引导／排队、审批／问题、调用详情 | 模式权限由服务执行，模型选择影响新轮次 |
+| SSE／观测／恢复 | Rust SSE、运行详情、可停靠输出、Job／Operation 结果 | 支持单块完成、快照恢复与未知效果审核 |
+| 上下文／附件 | 上下文面板、固定／压缩、Rust 文件传输 | 不宣称服务端不存在的通用音视频／PDF 解析 |
+| 长期记忆 | Memory 设置、资源库、提取／索引、工具内容块 | remember_memory 来源和权限由 CoreService 校验 |
+| 副本／文件／变更 | 变更检查器、逐文件决策、显式应用 | Agent 工具负责文件操作，保留后台授权 |
+| Git／Shell／容器／网络 | 运行详情、进程、Git Job、能力诊断 | Docker 镜像、Ollama／Xinference 服务和模型权重属于外部前置条件 |
+| 权限／审批／未知效果 | 待处理决策、Grant、Operation／Job 监视 | 不放宽冻结权限，不自动重放未知副作用 |
+| Agent／Skill／Plugin | 资源库、安装预览与执行 | Extension 注册元数据不等于任意第三方执行插件 |
+| MCP／OAuth／凭据 | MCP 专用页、外部授权、凭据表单 | OAuth 回调由浏览器返回 CoreService；403 不自动重试 |
+| 工作流与调试 | 自适应画布、YAML、版本、断点／单步／状态编辑 | 五类 V1 节点；没有 Python／JS 节点 |
+| 导出／分享 | 冻结预览、Job 和产物下载 | 发布仍由用户明确触发 |
+| 内置 Provider／SDK | 独立实时目录、创建／连接配置、模型、SDK 安装 | 账号、部署、原生平台和真实模型能力需目标环境验证 |
 
-逐操作入口见 [ui-operation-map.md](ui-operation-map.md)，现有功能与验收边界见 [feature-coverage.md](feature-coverage.md)。内置目录的 available 只是适配状态，不表示依赖、地址、账号和模型都已就绪；pending 项不得启用，数量不写死为接口约束。
+## 平台和运维边界
 
-## 验证记录
+- Windows 客户端支持安装目录中有 Windows x64 锁的 69 种 SDK，按需安装，不预装全部依赖。平台信息从锁生成，不凭 available 状态假定可以安装。
+- Apple 需要兼容的 Mac、系统模型和 macOS arm64 SDK；Windows 端显示平台限制，禁止误装。服务端也没有宣称 Mac 原生实机已验收。
+- Watsonx 的 1.1 锁包含源码构建；安装工具和源码哈希由 CoreService 检查。本次不把计划检查当成所有依赖的实际安装。
+- provider-runtime resolve、数据库恢复、镜像准备等 CLI 运维没有虚构 HTTP API。外部服务在其主机安装／解析锁，再将不可变引用填入 Studio。
+- 模型目录没有完整能力声明；常用 9 项接入保留既有可编辑预设，其他接入要求显式模型或发现后配置。新增接入不靠猜测模型名来制造“一键可用”。
 
-S16：先复现三个兼容失败及目录路由缺失，再更新契约和表单。18 项定向前端测试通过；补充原生前置条件和旧配置不变用例后，兼容文件 6 项通过。3 项 Node 契约、生成无漂移、TypeScript 与 580 项静态文案检查通过。完整客户端套件与实际桌面验收在 S17 集成完成后执行，避免重复全套。
-
-S17 已完成：内置目录、模型预设、SDK 安装／检查、缓存模型发现与诊断均有实际入口。完整前端 163 项、Rust 常规 22 项通过；真实八锁检查、Groq 安装及服务引用验证、桌面 API Key 创建／凭据绑定和双主题／中文布局通过。详见 [测试说明](testing.md)和[内置 Provider 边界](builtin-providers.md)。离线数据库运维、容器镜像准备及服务端尚未实现的功能仍按表中边界保留，不宣称全部第三方账号／平台已经验证。
+逐操作入口见 [接口映射](ui-operation-map.md)，配置方法见 [内置 Provider](builtin-providers.md)，本次测试和桌面证据见 [测试说明](testing.md) S22。

@@ -1,12 +1,12 @@
 # Windows 交付产物
 
-构建日期：2026-09-14。平台：Windows x64。版本：0.1.0。
+构建日期：2026-09-16。平台：Windows x64。版本：0.1.0。随包 CoreService：0.1.0rc1／API rc.67。
 
 | 产物 | 字节数 | SHA-256 |
 |---|---:|---|
-| `src-tauri/target/release/zeekagent-studio.exe` | 16587264 | `c53edde4b00f87c287fbc335f7c530e98af6c471fd2c122fce3aa7c2f082b1f1` |
+| `src-tauri/target/release/zeekagent-studio.exe` | 16654848 | `41611205008f64d0bd887cb98a588033e9722be8ef972f2692ecdbe0f9d6df49` |
 | `src-tauri/target/release/zeekagent-core.exe` | 232448 | `8434514f029f3534108cdb982800cf583a223f9ae55c236f4709a89f7f044e4e` |
-| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 56254183 | `083f7b098c45c3a3aa2093f43b59fd536ef91554f3971af24dbd28470e53e988` |
+| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 57284734 | `5709c58002e31b561a75e1c2e5f75e544ea1e161a66db62d15456e0849316c73` |
 
 产物保留在本机构建目录，不提交二进制到 Git。使用 `npm run desktop:build` 可以重新构建；不同构建环境或构建时间可能产生不同二进制校验值。
 
@@ -33,3 +33,5 @@ Sidecar 基线已在 S09 验证自动启动、健康检查、真实工作区创�
 当前安装包包含 S20 的工作流拖动修复：保留节点测量尺寸和拖动状态，更新坐标时不再反复隐藏整图。最终程序 161 个采样帧没有节点隐藏或连线消失，Canvas／YAML、刷新和双主题验证通过。
 
 当前安装包包含 S21 的画布高度适配：Workflow 编辑区利用窗口剩余高度，调试栏下方仅保留 16px；小窗口保留最小画布并允许滚动查看下方内容。仅调整样式，工作流执行与节点拖动逻辑保持不变。
+
+当前安装包包含 S22 与 rc.67 Sidecar：18 协议、313 Schema、云部署和 9 种云身份、70 种 SDK 元数据、1.1 源码构建锁支持。Windows 按需安装 69 种 SDK；Apple 保留 Mac 平台限制。生产程序已验证真实 Azure 配置／凭据引用读回、身份切换、目标表单、双主题／中文、800×600 和正常退出后 Sidecar 停止。未使用真实外部云账号调用模型，未宣称所有 SDK 或 Mac 均已实际安装验收。此前 rc.52 等说明保留为分阶段历史。

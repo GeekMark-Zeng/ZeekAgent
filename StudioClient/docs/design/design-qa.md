@@ -127,3 +127,11 @@ S08 的原生窗口自动操作因 Computer Use 应用访问授权超时未完�
 [深色大画布](workflow-height-dark.png) · [浅色大画布](workflow-height-light.png) · [中文紧凑窗口](workflow-height-compact.png)
 
 截图使用隔离工作流草稿。节点位置未修改，紧凑窗口使用「适应视图」查看图形，Document 与节点属性仍在各自区域内滚动。
+
+## S22：云身份、目标与本机协议
+
+沿用既有弹窗布局和双主题；目标／身份使用独立圆角区块，长表单在内容区滚动。Azure CLI 切换后隐藏 Key，显示租户、路径及独立 SDK；Watsonx 保留日期、项目／空间二选一和认证模式；Apple 显示 Mac 平台要求，Windows 不出现自动安装承诺。
+
+[Azure 身份深色](provider-cloud-identity-dark.png) · [Watsonx 浅色](provider-watsonx-light.png) · [Apple 中文紧凑窗口](provider-local-compact.png)
+
+截图为隔离验证配置。1440×1024 和 800×600 均保持 700px 弹窗、内容内部滚动；小窗口左右各 50px，无页面横向溢出、scrollY=0。未调用云模型或执行云登录。

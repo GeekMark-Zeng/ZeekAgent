@@ -7,7 +7,7 @@ import { useClient } from "../../state/client-context";
 import { text, type RecordValue } from "../../state/records";
 import { Button, Field } from "../../ui";
 import { Localized } from "../../i18n";
-import { sdkIntegrations } from "./provider-definition";
+import { canInstallSdk, sdkIntegrations } from "./provider-definition";
 
 export function ProviderRuntimeSetup({
   definition,
@@ -61,7 +61,12 @@ export function ProviderRuntimeSetup({
     <Localized>
       <div className="provider-runtime-setup">
         <h4>Provider SDK</h4>
-        {serviceConnection?.mode === "managed" ? (
+        {serviceConnection?.mode === "managed" && !canInstallSdk(id) ? (
+          <p className="muted small">
+            This SDK lock requires another platform. Use a matching CoreService
+            host and an installed runtime reference.
+          </p>
+        ) : serviceConnection?.mode === "managed" ? (
           <>
             <p className="muted small">
               Install the reviewed SDK in the built-in service. Save the

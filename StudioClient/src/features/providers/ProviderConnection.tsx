@@ -15,7 +15,10 @@ import { ProviderRuntimeSetup } from "./ProviderRuntimeSetup";
 import {
   providerDefinitionIssues,
   providerProtocols,
+  providerUsesCredential,
 } from "./provider-definition";
+import { ProviderTargetFields } from "./ProviderTargetFields";
+import { credentialHint } from "./provider-options";
 export function ProviderConnection({
   provider,
   embedding = false,
@@ -153,15 +156,26 @@ export function ProviderConnection({
                 onChange={(e) => update("base_url", e.target.value)}
               />
             </Field>
-            <Field label="Credential reference">
-              <input
-                value={text(definition.credential_ref)}
-                placeholder="Environment or system keyring reference"
-                onChange={(e) =>
-                  update("credential_ref", e.target.value || null)
-                }
-              />
-            </Field>
+            <ProviderTargetFields
+              definition={definition}
+              onChange={setDefinition}
+            />
+            {providerUsesCredential(definition) && (
+              <Field label="Credential reference">
+                <input
+                  value={text(definition.credential_ref)}
+                  placeholder="Environment or system keyring reference"
+                  onChange={(e) =>
+                    update("credential_ref", e.target.value || null)
+                  }
+                />
+              </Field>
+            )}
+            <p className="muted small">
+              {providerUsesCredential(definition)
+                ? credentialHint(definition)
+                : "This identity source uses no stored API key. Credentials are resolved on the CoreService host."}
+            </p>
           </>
         )}
         {!embedding && (
@@ -171,7 +185,11 @@ export function ProviderConnection({
           />
         )}
         <div className="actions">
-          <Button icon="shield" onClick={credential}>
+          <Button
+            icon="shield"
+            disabled={!embedding && !providerUsesCredential(definition)}
+            onClick={credential}
+          >
             Register credential
           </Button>
           <Button

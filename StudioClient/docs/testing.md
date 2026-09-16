@@ -215,3 +215,27 @@ npm run desktop:build
 - 800×600 中画布保持 320px 最小高度，可以滚动工作流页到达调试栏；Document 的约 1660px 内容在编辑区域内独立滚动。深浅主题与中文紧凑窗口截图见 [视觉验收](design/design-qa.md)。
 - 本次只修改 CSS，按测试策略使用实际 WebView 几何、可见性和滚动验证，没有新增单元测试或执行前端／Rust／CoreService 全量套件。构建使用 `npm run desktop:build`，包含 TypeScript／Vite 和 Tauri／NSIS 检查。
 - 最终生产包重复通过上述四种视口检查；正常退出码 0，Sidecar 健康端点随之停止。临时验证数据与脚本清理，保留必要截图。
+
+## S22：rc.67 兼容、身份与 SDK（2026-09-16）
+
+- 先复现 19 个新协议／配置被旧契约拒绝的用例，再生成 151 操作、313 Schema、124 来源文档和 65 个校验器。新配置、9 种身份、凭据互斥、路径、安装顺序与编辑保留均有断言。
+- 因修改共享契约和国际化，完整前端套件执行一次：33 文件／213 项通过。后续只跑受影响测试：Apple 提示修复后的 18 项、未知标识符保护后的身份／云表单 22 项通过。另有 3 项 Node 契约、类型、629 项静态文案及生成无漂移检查通过。
+- Rust 全套首次停在新增测试的比较类型编译错误；修复后只运行受影响 `provider_runtime`，6 项常规测试通过。平台拒绝、参数白名单、取消和外部服务隔离均有覆盖，没有重复完整 Rust 或 CoreService 套件。
+- 真实随包 69 种 Windows SDK 锁逐一检查：39.12 秒，返回唯一引用，均未误报安装、不创建依赖目录；验证包含 Watsonx source_builds。Groq 真实隔离安装、再次检查和 CoreService 接受引用：38.14 秒。没有安装全部 69 套依赖，也没有使用真实云账号调用模型。
+- 生产桌面通过真实 Rust Channel 创建 AzureOpenAI 的 API 日期版本、环境变量凭据并读回正确引用；切换 Azure CLI 隐藏 Key、显示独立认证 SDK；Watsonx 配置和源码锁提示可见；Apple 本机 URI 有效、无凭据且拒绝 Windows 安装。双主题、中文 800×600：弹窗 x=50、宽 700px、无横向溢出、scrollY=0。
+- 窗口正常关闭退出 0，日志确认 Sidecar 完成关闭；验证使用独立 profile，没有访问用户 Provider 或钥匙环密钥。首次沙箱内 WebView 没有就绪，结束该测试进程后改用批准的隔离桌面启动；UI 验证脚本错误字段标签已修正。截图见 [视觉验收](design/design-qa.md)。
+- 最终包的 Apple 平台提示、中文紧凑窗口再验证通过；脚本区分外层连接设置与内层模型 details 后正确定位。所有隔离 Sidecar 健康端点均停止，临时数据及一次性脚本清理；发布产物校验值已更新。
+
+本批命令：
+
+```powershell
+npm test
+npm run test:contracts
+npm run check:contracts
+npm run typecheck
+npm run check:locales
+cargo test --manifest-path src-tauri/Cargo.toml --no-default-features --test provider_runtime
+cargo test --manifest-path src-tauri/Cargo.toml --no-default-features --test provider_runtime bundled_catalog_plans_return_real_references_without_claiming_installation -- --ignored
+cargo test --manifest-path src-tauri/Cargo.toml --no-default-features --test provider_runtime managed_bridge_installs_a_real_sdk_and_core_accepts_its_reference -- --ignored
+npm run desktop:build
+```
