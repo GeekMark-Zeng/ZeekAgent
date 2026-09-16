@@ -13,12 +13,12 @@ export const panelTitles = {
 export type PanelId = keyof typeof panelTitles;
 export const panelIcons: Record<PanelId, IconName> = {
   conversation: "chat",
-  changes: "review",
-  context: "brain",
-  run: "activity",
+  changes: "diff",
+  context: "files",
+  run: "checklist",
   output: "terminal",
   processes: "cpu",
-  checkpoints: "clock",
+  checkpoints: "history",
 };
 export const panelIds = Object.keys(panelTitles) as PanelId[];
 export const layoutStorageKey = "zeek-studio-dock-layout";

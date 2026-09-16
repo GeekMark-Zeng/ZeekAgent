@@ -75,7 +75,7 @@ function mount() {
   return { ...result, api: controller.current! };
 }
 
-it("closes an overflow panel and dismisses the menu without activating it", () => {
+function mountOverflowMenu() {
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
     function (this: HTMLElement) {
       if (this.classList.contains("dv-tabs-container"))
@@ -92,10 +92,27 @@ it("closes an overflow panel and dismisses the menu without activating it", () =
     group.element.querySelector(".dv-tabs-overflow-dropdown-default")!,
   );
   const menu = document.querySelector<HTMLElement>(".dv-tabs-overflow-container")!;
+  return { api, group, menu };
+}
+
+it("closes an overflow panel and dismisses the menu without activating it", () => {
+  const { api, group, menu } = mountOverflowMenu();
   fireEvent.click(
     within(menu).getByRole("button", { name: "Close panel: Processes" }),
   );
   expect(api.getPanel("processes")).toBeUndefined();
+  expect(group.activePanel?.id).toBe("output");
+  expect(document.querySelector(".dv-tabs-overflow-container")).toBeNull();
+});
+
+it.each(["Enter", " "])("closes an overflow panel with the %j key", (key) => {
+  const { api, group, menu } = mountOverflowMenu();
+  const close = within(menu).getByRole("button", {
+    name: "Close panel: Processes",
+  });
+  act(() => close.focus());
+  fireEvent.keyDown(close, { key });
+  expect(api.getPanel("processes")?.id).toBeUndefined();
   expect(group.activePanel?.id).toBe("output");
   expect(document.querySelector(".dv-tabs-overflow-container")).toBeNull();
 });

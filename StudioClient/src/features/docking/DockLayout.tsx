@@ -80,6 +80,12 @@ function Tab({ api, tabLocation }: IDockviewPanelHeaderProps) {
           icon="close"
           label={`${t("Close panel")}: ${title}`}
           onPointerDown={(event) => event.stopPropagation()}
+          onKeyDown={(event) => {
+            if (event.key !== "Enter" && event.key !== " ") return;
+            event.preventDefault();
+            event.stopPropagation();
+            event.currentTarget.click();
+          }}
           onClick={(event) => {
             event.preventDefault();
             // Let Dockview dismiss the overflow menu without activating its row.
