@@ -2,11 +2,14 @@
 
 当前增强：[编码行为与上下文](implementation/coding-context.md) · [编码评测操作手册](implementation/coding-evaluation.md)。
 
-发布候选入口：[0.1.0rc1 交付与验收](release/README.md)。
+发布候选入口：[0.1.0rc2 编码能力增强](release/rc2.md) · [0.1.0rc1 历史材料](release/README.md)。
 
 本目录包含 ZeekAgent 核心服务的需求、架构设计、API 规范与框架能力核验记录，不包含 UI 客户端。
 
-用户已于 2026-09-06 明确授权开始服务实现。D01–D74 及配套契约作为实现基线，进度见 [实现任务清单](implementation/task-list.md) 和 [实施记录](implementation/progress.md)。当前功能、全部 API 和内置 Provider 见[当前能力清单](implementation/current-capabilities.md)。rc.52 的设计与运行时操作目录已对齐；具体实现、环境就绪与发布验收范围仍须分别核对。
+用户已于 2026-09-06 明确授权开始服务实现。D01–D74 及配套契约作为实现基线，进度见 [实现任务清单](implementation/task-list.md) 和 [实施记录](implementation/progress.md)。当前功能、全部 API 和内置 Provider 见[当前能力清单](implementation/current-capabilities.md)。设计与运行时操作目录已对齐；具体实现、环境就绪与发布验收范围仍须分别核对。
+
+| 专项文档 | 内容 |
+|---|---|
 | [用户执行的发布验收](implementation/user-acceptance.md) | 实机、真实账号、容器、钥匙环与结果记录要求 |
 | [固定依赖安装工具链](implementation/installer-toolchain.md) | pip 版本、独立环境安装与 extras 兼容修复 |
 | [SDK 源码构建](implementation/source-builds.md) | 显式来源/构建锁、旧引用兼容与真实 IBM 安装证据 |

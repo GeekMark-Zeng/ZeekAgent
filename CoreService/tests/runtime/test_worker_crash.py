@@ -68,7 +68,7 @@ class CrashStream(httpx2.AsyncByteStream):
 async def respond(request):
     if mode == "delegate":
         payload = json.loads(request.content)
-        prompt = payload["messages"][0]["content"]
+        prompt = json.dumps(payload["messages"][0]["content"])
         if "Do not assume access to the parent conversation" not in prompt:
             calls = [("delegate_task", {"agent": "architect", "task": "Analyze the task"})]
             return httpx2.Response(

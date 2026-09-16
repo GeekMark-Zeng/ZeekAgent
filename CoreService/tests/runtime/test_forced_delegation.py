@@ -38,8 +38,8 @@ async def test_forced_specialists_run_before_the_main_model_and_reports_are_dura
     seen = []
 
     async def respond(payload):
-        child = (
-            "Do not assume access to the parent conversation" in payload["messages"][0]["content"]
+        child = "Do not assume access to the parent conversation" in json.dumps(
+            payload["messages"][0]["content"]
         )
         seen.append("child" if child else "main")
         if child:
@@ -145,9 +145,9 @@ async def test_forced_question_resumes_same_specialist_and_publishes_one_report(
     )
 
     async def respond(payload):
-        if "Do not assume access to the parent conversation" in payload["messages"][0][
-            "content"
-        ] and not any(message["role"] == "tool" for message in payload["messages"]):
+        if "Do not assume access to the parent conversation" in json.dumps(
+            payload["messages"][0]["content"]
+        ) and not any(message["role"] == "tool" for message in payload["messages"]):
             return tool_stream([("ask_user", {"prompt": "Which storage?"})])
         return chat_stream()
 

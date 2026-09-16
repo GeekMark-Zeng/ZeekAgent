@@ -68,7 +68,9 @@ async def test_parallel_specialists_have_independent_inputs_events_and_context_s
     children = []
 
     async def respond(payload):
-        if "Do not assume access to the parent conversation" in payload["messages"][0]["content"]:
+        if "Do not assume access to the parent conversation" in json.dumps(
+            payload["messages"][0]["content"]
+        ):
             children.append(payload)
             if len(children) == 2:
                 both.set()
@@ -139,8 +141,8 @@ async def test_specialist_file_writes_stay_inside_declared_paths(execution, tmp_
     session = await workspace_session(execution, tmp_path / "project")
 
     async def respond(payload):
-        is_child = (
-            "Do not assume access to the parent conversation" in payload["messages"][0]["content"]
+        is_child = "Do not assume access to the parent conversation" in json.dumps(
+            payload["messages"][0]["content"]
         )
         has_tools = any(message["role"] == "tool" for message in payload["messages"])
         if is_child and not has_tools:
@@ -206,8 +208,8 @@ async def test_specialist_question_resumes_original_invocation_without_repeating
     child_requests = []
 
     async def respond(payload):
-        is_child = (
-            "Do not assume access to the parent conversation" in payload["messages"][0]["content"]
+        is_child = "Do not assume access to the parent conversation" in json.dumps(
+            payload["messages"][0]["content"]
         )
         has_tools = any(message["role"] == "tool" for message in payload["messages"])
         if is_child:
@@ -275,7 +277,9 @@ async def test_delegate_concurrency_limit_is_shared_by_parallel_tool_calls(execu
 
     async def respond(payload):
         nonlocal active, maximum, completed
-        if "Do not assume access to the parent conversation" in payload["messages"][0]["content"]:
+        if "Do not assume access to the parent conversation" in json.dumps(
+            payload["messages"][0]["content"]
+        ):
             active += 1
             maximum = max(maximum, active)
             await asyncio.wait_for(pair.wait(), 5)
@@ -318,8 +322,8 @@ async def test_plan_parent_cannot_lend_its_plan_write_exception_to_a_specialist(
     )
 
     async def respond(payload):
-        is_child = (
-            "Do not assume access to the parent conversation" in payload["messages"][0]["content"]
+        is_child = "Do not assume access to the parent conversation" in json.dumps(
+            payload["messages"][0]["content"]
         )
         has_tools = any(message["role"] == "tool" for message in payload["messages"])
         if is_child and not has_tools:
@@ -368,8 +372,8 @@ async def test_specialist_uses_its_frozen_model_and_model_capabilities(execution
     )
 
     async def respond(payload):
-        is_child = (
-            "Do not assume access to the parent conversation" in payload["messages"][0]["content"]
+        is_child = "Do not assume access to the parent conversation" in json.dumps(
+            payload["messages"][0]["content"]
         )
         if not is_child and not any(message["role"] == "tool" for message in payload["messages"]):
             return tool_stream([("delegate_task", {"agent": "architect", "task": "Analyze"})])
@@ -406,8 +410,8 @@ async def test_live_parent_tool_removal_prevents_an_inflight_specialist_write(ex
     ).body
 
     async def respond(payload):
-        is_child = (
-            "Do not assume access to the parent conversation" in payload["messages"][0]["content"]
+        is_child = "Do not assume access to the parent conversation" in json.dumps(
+            payload["messages"][0]["content"]
         )
         has_tools = any(message["role"] == "tool" for message in payload["messages"])
         if is_child and not has_tools:
@@ -515,8 +519,8 @@ async def test_cancelling_parent_stops_specialist_background_process_and_waits_f
         )
 
     async def respond(payload):
-        is_child = (
-            "Do not assume access to the parent conversation" in payload["messages"][0]["content"]
+        is_child = "Do not assume access to the parent conversation" in json.dumps(
+            payload["messages"][0]["content"]
         )
         has_tools = any(message["role"] == "tool" for message in payload["messages"])
         if is_child and not has_tools:

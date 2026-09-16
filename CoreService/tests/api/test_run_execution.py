@@ -337,7 +337,7 @@ async def test_explicit_plan_switch_affects_the_next_turn_only(running_service):
     )
     assert patched.status_code == 200
     second = (await create_turn(client, session_id, "plan")).json()
-    assert "Build mode" in probe.requests[0]["messages"][0]["content"]
+    assert "Build mode" in json.dumps(probe.requests[0]["messages"][0]["content"])
     probe.hold = False
     probe.releases[0].set()
     assert (await wait_status(client, first["run_id"], {"succeeded", "failed"}))[
@@ -345,7 +345,7 @@ async def test_explicit_plan_switch_affects_the_next_turn_only(running_service):
     ] == "succeeded"
     final = await wait_status(client, second["run_id"], {"succeeded", "failed"})
     assert final["status"] == "succeeded"
-    assert "Plan mode" in probe.requests[1]["messages"][0]["content"]
+    assert "Plan mode" in json.dumps(probe.requests[1]["messages"][0]["content"])
     assert (
         next(phase for phase in final["phases"] if phase["phase"] == "plan")["status"]
         == "completed"

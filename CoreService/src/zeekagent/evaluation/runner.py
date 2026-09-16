@@ -13,7 +13,7 @@ import httpx
 
 from zeekagent.evaluation import SUITE_VERSION
 from zeekagent.evaluation.cases import CASES, Case
-from zeekagent.evaluation.grading import grade
+from zeekagent.evaluation.grading import expected_inventory, grade, inventory
 
 TERMINAL = {"succeeded", "failed", "cancelled"}
 BLOCKED = {"waiting_approval", "waiting_input", "paused", "recovery_required"}
@@ -161,6 +161,9 @@ class Runner:
                 root = await asyncio.to_thread(Path(copy["root_path"]).resolve, strict=True)
                 if root == original or root.is_relative_to(original):
                     raise ValueError("Evaluation requires an independent working copy")
+                if await asyncio.to_thread(inventory, root) != expected_inventory(case):
+                    result["status"] = "invalid_working_copy"
+                    raise ValueError("The working copy does not match the evaluation fixture")
                 result["turn_request_key"] = str(uuid.uuid4())
                 result["status"] = "dispatch_unconfirmed"
                 accepted = await self.request(

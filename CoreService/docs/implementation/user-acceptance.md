@@ -1,10 +1,10 @@
 # 用户执行的发布验收
 
-[返回索引](../README.md) · [候选版交付](../release/README.md) · [任务清单](task-list.md) · [能力清单](current-capabilities.md)
+[返回索引](../README.md) · [候选版交付](../release/rc2.md) · [任务清单](task-list.md) · [能力清单](current-capabilities.md)
 
-适用版本：0.1.0rc1；设计 API：1.0.0-rc.67；目录修订：2026-09-16.15。代码、自动化测试和实际账号/设备验收分别记录。本页用于当前环境无法执行的验收，不把尚未实现的功能移交用户开发。
+适用版本：0.1.0rc2；设计 API：1.0.0-rc.67；目录修订：2026-09-16.15。代码、自动化测试和实际账号/设备验收分别记录。本页用于当前环境无法执行的验收，不把尚未实现的功能移交用户开发。
 
-Windows x64 的独立 wheel 安装、旧版升级、真实 HTTP 资源读写、停止/重启和离线数据库恢复已在本机验证。Linux/macOS、Windows 符号链接权限、真实系统钥匙环、Docker、供应商账号、真实 OAuth/Gist/搜索及 Apple/Sidecar 尚需下面的验收。完整自动化结果以[发布回归](release-regression.md)最新记录为准。
+Windows x64 的旧版升级、真实 HTTP 资源读写、停止/重启和离线数据库恢复已在 rc1 基线验证；rc2 追加独立安装和编码增强验证，见[rc2 结果](../release/rc2.md)。Linux/macOS、Windows 符号链接权限、真实系统钥匙环、Docker、供应商账号、真实 OAuth/Gist/搜索及 Apple/Sidecar 尚需下面的验收。旧基线完整自动化结果见[发布回归](release-regression.md)。
 
 ## 开始前
 
@@ -13,9 +13,9 @@ Windows x64 的独立 wheel 安装、旧版升级、真实 HTTP 资源读写、�
 Windows PowerShell：
 
 ~~~powershell
-Get-FileHash .\zeekagent_core-0.1.0rc1-py3-none-any.whl -Algorithm SHA256
+Get-FileHash .\zeekagent_core-0.1.0rc2-py3-none-any.whl -Algorithm SHA256
 uv venv .acceptance --python 3.12
-uv pip install --python .acceptance\Scripts\python.exe -c requirements.lock.txt .\zeekagent_core-0.1.0rc1-py3-none-any.whl
+uv pip install --python .acceptance\Scripts\python.exe -c requirements.lock.txt .\zeekagent_core-0.1.0rc2-py3-none-any.whl
 uv pip check --python .acceptance\Scripts\python.exe
 .acceptance\Scripts\zeekagent.exe --version
 .acceptance\Scripts\zeekagent.exe --data-dir .\acceptance-data --port 8765
@@ -24,9 +24,9 @@ uv pip check --python .acceptance\Scripts\python.exe
 macOS/Linux：
 
 ~~~sh
-shasum -a 256 zeekagent_core-0.1.0rc1-py3-none-any.whl
+shasum -a 256 zeekagent_core-0.1.0rc2-py3-none-any.whl
 uv venv .acceptance --python 3.12
-uv pip install --python .acceptance/bin/python -c requirements.lock.txt ./zeekagent_core-0.1.0rc1-py3-none-any.whl
+uv pip install --python .acceptance/bin/python -c requirements.lock.txt ./zeekagent_core-0.1.0rc2-py3-none-any.whl
 uv pip check --python .acceptance/bin/python
 .acceptance/bin/zeekagent --version
 .acceptance/bin/zeekagent --data-dir ./acceptance-data --port 8765
@@ -51,6 +51,7 @@ Linux 也可使用 sha256sum。下文的 zeekagent 指该环境内的命令，�
 | UA11 | Apple Silicon/macOS 26+ | 待执行 | 实际框架、模型可用性和外部工具执行桥接通过 |
 | UA12 | Kalibr 租户及 SpendGuard Unix Sidecar | 待执行 | 冻结路由、真实预留/结算/拒绝与失联回收通过 |
 | UA13 | 项目维护者 | 待确认 | 确定项目许可、发布平台范围并签署验收结论 |
+| UA14 | 用户选择的真实编码模型 | 用户明确自行执行 | 同模型条件下运行基线/增强任务集，保留自动结果与人工代码审查 |
 
 ## UA01：安装与核心 API
 
@@ -64,7 +65,7 @@ curl http://127.0.0.1:8765/api/v1/provider-integrations
 curl http://127.0.0.1:8765/openapi.json
 ~~~
 
-Windows 使用 curl.exe。health 的 service_version 应为 0.1.0rc1，storage 为 ready；readyz 为 200，目录应有 83 项。运行时 OpenAPI 应包含 151 个业务操作/113 条路径；不能要求生成器内部 Schema 数与设计的 313 完全相等。
+Windows 使用 curl.exe。health 的 service_version 应为 0.1.0rc2，storage 为 ready；readyz 为 200，目录应有 83 项。运行时 OpenAPI 应包含 151 个业务操作/113 条路径；不能要求生成器内部 Schema 数与设计的 313 完全相等。
 
 PowerShell 创建临时项目与会话：
 
@@ -203,3 +204,8 @@ SpendGuard 使用真实 Unix socket Sidecar，验证握手、CONTINUE/STOP/DEGRA
 | 处置 | 缺陷、重新验证结果、签署人 |
 
 本页全部适用项取得结果后，维护者决定正式发布。当前交付为候选包；没有在此任务中向包仓库、GitHub Release 或生产环境发布。
+
+
+## UA14：编码行为与上下文增强
+
+按[编码评测手册](coding-evaluation.md)执行六题任务及你自己的实际仓库任务。保持模型版本、思考强度、工具、权限和记忆条件一致；保存 baseline/enhanced/compare 报告、构建标签和失败原因。检查 Context 分项、项目简报来源、Skill 按需加载，并人工审阅根因修复、兼容性、测试质量和最终报告真实性。工程自动化通过不等于真实模型质量通过，不预填效果分数。

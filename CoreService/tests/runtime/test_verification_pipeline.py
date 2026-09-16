@@ -193,7 +193,10 @@ async def test_automatic_repair_cannot_write_outside_the_original_change_set(exe
                 return tool_stream([("read_file", {"path": "app.py"})])
             reviews += 1
             return json_stream(report("failed" if reviews == 1 else "passed"))
-        if "Repair the demonstrated defects" in payload["messages"][0]["content"] and not repaired:
+        if (
+            "Repair the demonstrated defects" in json.dumps(payload["messages"][0]["content"])
+            and not repaired
+        ):
             repaired = True
             assert not {"run_shell", "delegate_task"}.intersection(
                 item["function"]["name"] for item in payload.get("tools", [])

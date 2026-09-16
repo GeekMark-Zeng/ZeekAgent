@@ -3,12 +3,27 @@
 from typing import Any
 
 from zeekagent.evaluation import SUITE_VERSION
+from zeekagent.evaluation.cases import CASES
 
 
 def indexed(report: dict[str, Any]) -> dict[tuple[str, int], dict[str, Any]]:
     if report.get("suite") != SUITE_VERSION:
         raise ValueError("Unsupported evaluation suite")
     cases, repeats = report["cases"], report["repeats"]
+    if (
+        type(repeats) is not int
+        or not 1 <= repeats <= 20
+        or not isinstance(cases, list)
+        or not cases
+        or any(not isinstance(name, str) or name not in CASES for name in cases)
+        or len(cases) != len(set(cases))
+    ):
+        raise ValueError("Report must contain distinct known cases and 1..20 repeats")
+    for item in report["results"]:
+        if type(item.get("passed")) is not bool or (
+            item["passed"] and item.get("status") != "succeeded"
+        ):
+            raise ValueError("Only a succeeded trial with a boolean grade may pass")
     expected = {(name, repeat) for name in cases for repeat in range(1, repeats + 1)}
     result = {(item["case"], item["repeat"]): item for item in report["results"]}
     if len(result) != len(report["results"]) or set(result) != expected:

@@ -13,6 +13,10 @@ from tests.persistence.test_workflow_versions import approval_document as approv
 from zeekagent.domain.errors import ErrorCode, ServiceError
 
 
+async def skill_ids(client):
+    return {item["id"] for item in (await client.get("/api/v1/skills")).json()["items"]}
+
+
 async def create_plan(client, path, kind="skill", key="plan", **extra):
     return await client.post(
         f"/api/v1/{'skills' if kind == 'skill' else 'plugins'}/import-plans",
@@ -115,6 +119,7 @@ async def test_multiple_plugins_preserve_namespaces_and_independent_activation(
     running_service, tmp_path
 ):
     _, client, _, _ = running_service
+    baseline = await skill_ids(client)
     identifiers = []
     for name in ["first", "second"]:
         source = tmp_path / name
@@ -129,7 +134,11 @@ async def test_multiple_plugins_preserve_namespaces_and_independent_activation(
     plugins = await client.get("/api/v1/plugins")
     assert_design_schema("PluginPage", plugins.json())
     assert len(plugins.json()["items"]) == 2
-    skills = (await client.get("/api/v1/skills")).json()["items"]
+    skills = [
+        item
+        for item in (await client.get("/api/v1/skills")).json()["items"]
+        if item["id"] not in baseline
+    ]
     assert len(skills) == 2
     assert {item["source"]["qualified_name"] for item in skills} == {
         "plugin:user:first/sample",
@@ -144,6 +153,7 @@ async def test_multiple_plugins_preserve_namespaces_and_independent_activation(
     states = {
         item["source"]["qualified_name"]: item["enabled"]
         for item in (await client.get("/api/v1/skills")).json()["items"]
+        if item["id"] not in baseline
     }
     assert states == {"plugin:user:first/sample": False, "plugin:user:second/sample": True}
     enabled = await client.patch(
@@ -153,7 +163,11 @@ async def test_multiple_plugins_preserve_namespaces_and_independent_activation(
     removed = await client.delete("/api/v1/plugins/" + identifiers[0], headers={"If-Match": '"3"'})
     assert removed.status_code == 204, removed.text
     assert (await client.get("/api/v1/plugins/" + identifiers[0])).status_code == 404
-    assert len((await client.get("/api/v1/skills")).json()["items"]) == 1
+    assert await skill_ids(client) == baseline | {
+        item["id"]
+        for item in skills
+        if item["source"]["qualified_name"] == "plugin:user:second/sample"
+    }
 
 
 async def test_dependency_failure_never_publishes_plugin_components(
@@ -163,6 +177,7 @@ async def test_dependency_failure_never_publishes_plugin_components(
 
     _, client, _, _ = running_service
     source = tmp_path / "python-plugin"
+    baseline = await skill_ids(client)
     write_plugin(source, python=True)
 
     async def fail(*args):
@@ -175,7 +190,7 @@ async def test_dependency_failure_never_publishes_plugin_components(
     job = await finished(client, accepted.json()["job_id"])
     assert job["status"] == "failed", job
     assert (await client.get("/api/v1/plugins")).json()["items"] == []
-    assert (await client.get("/api/v1/skills")).json()["items"] == []
+    assert await skill_ids(client) == baseline
     assert (await client.get("/api/v1/mcp-servers")).json()["items"] == []
     plan = (await client.get("/api/v1/installation-plans/" + response.json()["id"])).json()
     assert plan["status"] == "failed"
@@ -258,6 +273,7 @@ async def test_publication_failure_keeps_a_moved_skill_inactive_until_explicit_j
 
     _, client, _, _ = running_service
     source = tmp_path / "publication-gap"
+    baseline = await skill_ids(client)
     source.mkdir()
     (source / "SKILL.md").write_bytes(skill())
     plan = (await create_plan(client, source)).json()
@@ -270,7 +286,7 @@ async def test_publication_failure_keeps_a_moved_skill_inactive_until_explicit_j
     accepted = await execute(client, plan)
     job = await finished(client, accepted.json()["job_id"])
     assert job["status"] == "failed", job
-    assert (await client.get("/api/v1/skills")).json()["items"] == []
+    assert await skill_ids(client) == baseline
     monkeypatch.setattr(implementation, "publish_components", original)
     resumed = await client.post(
         f"/api/v1/jobs/{job['id']}/resume",
@@ -280,7 +296,7 @@ async def test_publication_failure_keeps_a_moved_skill_inactive_until_explicit_j
     assert resumed.status_code == 202, resumed.text
     completed = await finished(client, job["id"])
     assert completed["status"] == "succeeded", completed
-    assert len((await client.get("/api/v1/skills")).json()["items"]) == 1
+    assert await skill_ids(client) == baseline | {completed["result"]["installed_resource_id"]}
 
 
 async def test_plugin_workflow_template_is_readable_compilable_and_explicitly_enabled(
@@ -421,6 +437,7 @@ async def test_installation_requires_the_current_unexpired_reviewed_plan(
 
     _, client, _, _ = running_service
     source = tmp_path / "reviewed"
+    baseline = await skill_ids(client)
     source.mkdir()
     (source / "SKILL.md").write_bytes(skill())
     response = await create_plan(client, source)
@@ -435,4 +452,4 @@ async def test_installation_requires_the_current_unexpired_reviewed_plan(
         monkeypatch.setattr(implementation, "utc_now", lambda: after)
     refused = await execute(client, plan)
     assert refused.status_code == expected, refused.text
-    assert (await client.get("/api/v1/skills")).json()["items"] == []
+    assert await skill_ids(client) == baseline

@@ -2,7 +2,7 @@
 
 Python 3.12 + FastAPI + LangGraph/LangChain 的本机单用户 Agent 核心服务，提供 HTTP API 与 SSE，不包含 UI 客户端。一个服务管理多个工作区和会话，客户端断开后已接受任务继续执行。
 
-当前包版本为 **0.1.0rc1**。已实现 151 个业务 API 操作、113 条路径、83 项内置 Provider 接入、对话/子 Agent/工作流、权限审批、文件副本审核、记忆、MCP、导出和恢复。完整边界见[能力清单](docs/implementation/current-capabilities.md)，候选包与人工验收见[发布入口](docs/release/README.md)。
+当前包版本为 **0.1.0rc2**。已实现 151 个业务 API 操作、113 条路径、83 项内置 Provider 接入、对话/子 Agent/工作流、权限审批、文件副本审核、记忆、MCP、导出和恢复。本版补齐开发规范、项目简报、内置开发 Skill 与编码评测工具。完整边界见[能力清单](docs/implementation/current-capabilities.md)，候选包与人工验收见[发布入口](docs/release/rc2.md)。
 
 ## 文档
 
@@ -17,7 +17,7 @@ Python 3.12 + FastAPI + LangGraph/LangChain 的本机单用户 Agent 核心服�
 
 ~~~sh
 uv venv --python 3.12
-uv pip install -c requirements.lock.txt ./zeekagent_core-0.1.0rc1-py3-none-any.whl
+uv pip install -c requirements.lock.txt ./zeekagent_core-0.1.0rc2-py3-none-any.whl
 uv pip check
 ~~~
 

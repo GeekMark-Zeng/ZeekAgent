@@ -163,8 +163,10 @@ async def test_complex_authorized_change_plans_and_then_executes(execution, tmp_
     assert run.status == "succeeded", requests
     copy, *_ = await services(execution, session)
     assert (Path(copy.root_path) / "implemented.txt").read_text() == "done"
-    assert "only prepares an actionable plan" in requests[1]["messages"][0]["content"]
-    assert "only prepares an actionable plan" not in requests[2]["messages"][0]["content"]
+    assert "only prepares an actionable plan" in json.dumps(requests[1]["messages"][0]["content"])
+    assert "only prepares an actionable plan" not in json.dumps(
+        requests[2]["messages"][0]["content"]
+    )
     assert len(requests) == 4
 
 

@@ -109,6 +109,40 @@ async def test_attempt_pagination_keeps_snapshot_and_deduplicates():
         assert [item["id"] for item in await Runner(client, "p/m").attempts("r")] == ["a", "b"]
 
 
+async def test_incomplete_working_copy_is_rejected_before_model_dispatch(tmp_path):
+    original, candidate = tmp_path / "original", tmp_path / "candidate"
+    calls = []
+
+    async def handle(request):
+        calls.append(request.url.path)
+        path = request.url.path
+        if path.endswith("/workspaces"):
+            shutil.copytree(original, candidate)
+            (candidate / "USER_NOTES.md").unlink()
+            return httpx.Response(201, json={"id": "w"})
+        if path.endswith("/sessions") or path.endswith("/sessions/s"):
+            return httpx.Response(200, json={"id": "s", "working_copy_id": "c"})
+        if path.endswith("/working-copies/c"):
+            return httpx.Response(
+                200,
+                json={
+                    "session_id": "s",
+                    "workspace_id": "w",
+                    "status": "ready",
+                    "root_path": str(candidate),
+                },
+            )
+        raise AssertionError("A model must not receive an incomplete fixture")
+
+    async with httpx.AsyncClient(
+        base_url="http://localhost", transport=httpx.MockTransport(handle)
+    ) as client:
+        result = await Runner(client, "p/m").run_case(CASES["greeting"], original, 1)
+    assert result["status"] == "invalid_working_copy"
+    assert result["passed"] is False
+    assert all(not path.endswith("/turns") for path in calls)
+
+
 @pytest.mark.parametrize(
     "url",
     [
@@ -157,3 +191,17 @@ def test_comparison_preserves_unknown_usage_and_detects_incomparable_trials():
     after["results"].append(after["results"][0])
     with pytest.raises(ValueError, match="duplicate"):
         compare(before, after)
+
+
+@pytest.mark.parametrize("invalid", ["string_boolean", "unfinished_success", "zero_trials"])
+def test_comparison_rejects_invalid_success_or_empty_reports(invalid):
+    candidate = report(True)
+    if invalid == "string_boolean":
+        candidate["results"][0]["passed"] = "false"
+    elif invalid == "unfinished_success":
+        candidate["results"][0]["status"] = "running"
+    else:
+        candidate["repeats"] = 0
+        candidate["results"] = []
+    with pytest.raises(ValueError):
+        compare(candidate, candidate)

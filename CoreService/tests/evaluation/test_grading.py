@@ -1,11 +1,14 @@
 """The independent grader rejects seeded bugs, scope violations and data loss."""
 
+import os
 import shutil
+import stat
+from pathlib import Path
 
 import pytest
 
 from zeekagent.evaluation.cases import CASES
-from zeekagent.evaluation.grading import grade
+from zeekagent.evaluation.grading import grade, inventory
 
 SOLUTIONS = {
     "stable-unique": {
@@ -95,3 +98,28 @@ async def test_original_modification_fails_even_when_candidate_is_correct(tmp_pa
     result = await grade(case, candidate, original)
     assert result["passed"] is False
     assert result["original_unchanged"] is False
+
+
+def test_inventory_rejects_special_files_before_reading(tmp_path, monkeypatch):
+    target = tmp_path / "unique.py"
+    target.write_bytes(b"code")
+    original_stat = Path.stat
+    original_read = Path.read_bytes
+
+    def reported_stat(path, *args, **kwargs):
+        value = original_stat(path, *args, **kwargs)
+        if path == target:
+            fields = list(value)
+            fields[0] = stat.S_IFIFO | 0o600
+            return os.stat_result(fields)
+        return value
+
+    def guarded_read(path):
+        if path == target:
+            raise AssertionError("A special file must not be opened")
+        return original_read(path)
+
+    monkeypatch.setattr(Path, "stat", reported_stat)
+    monkeypatch.setattr(Path, "read_bytes", guarded_read)
+    with pytest.raises(ValueError, match="regular"):
+        inventory(tmp_path)

@@ -1,5 +1,7 @@
 # CoreService 0.1.0rc1 发布候选
 
+本页保留 rc1 历史材料；当前编码增强候选见 [0.1.0rc2](rc2.md)。
+
 [文档索引](../README.md) · [能力与全部 API](../implementation/current-capabilities.md) · [人工验收手册](../implementation/user-acceptance.md) · [回归证据](../implementation/release-regression.md)
 
 本次交付仅包含 Agent 核心服务。包版本 0.1.0rc1、设计 API 1.0.0-rc.67、Provider 目录 2026-09-16.15。83 项接入均有代码实现；70 个可选 SDK 在用户显式安装时下载，核心 wheel 不打包虚拟环境、模型权重或容器镜像。客户端、PTY、工作流代码节点、全局硬预算等范围以已确认的 V1/V2 决策为准。

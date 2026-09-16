@@ -132,7 +132,7 @@ async def test_review_and_queued_runs_keep_models_modes_and_epochs_after_default
         assert "FUTURE_CONTEXT" in json.dumps(next_request)
         assert "OLD_CONTEXT" not in json.dumps(next_request)
         assert "QUEUED_CONTEXT" not in json.dumps(next_request)
-        assert "Prepare an actionable plan" in json.dumps(next_request["messages"])
+        assert "You are in Plan mode" in json.dumps(next_request["messages"])
         assert "edit_file" not in {
             tool["function"]["name"] for tool in next_request.get("tools", [])
         }

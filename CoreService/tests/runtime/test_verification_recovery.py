@@ -73,7 +73,10 @@ async def test_verifier_generated_files_do_not_enter_repair_scope_after_question
             ):
                 return tool_stream([("read_file", {"path": "app.py"})])
             return json_stream(report("passed" if repaired else "failed"))
-        if "Repair the demonstrated defects" in payload["messages"][0]["content"] and not repaired:
+        if (
+            "Repair the demonstrated defects" in json.dumps(payload["messages"][0]["content"])
+            and not repaired
+        ):
             repaired = True
             return tool_stream(
                 [

@@ -3,6 +3,7 @@
 import asyncio
 import hashlib
 import os
+import stat
 import sys
 from pathlib import Path
 from typing import Any
@@ -26,7 +27,10 @@ def inventory(root: Path) -> dict[str, str]:
                 raise ValueError("Evaluation tree has too many entries or contains links")
         for name in files:
             path = Path(directory) / name
-            if path.stat().st_size > 1024 * 1024:
+            attributes = path.stat()
+            if not stat.S_ISREG(attributes.st_mode):
+                raise ValueError("Evaluation entries must be regular files")
+            if attributes.st_size > 1024 * 1024:
                 raise ValueError("Evaluation file exceeds 1 MiB")
             data = path.read_bytes()
             total += len(data)
