@@ -4,13 +4,13 @@
 
 | 产物 | 字节数 | SHA-256 |
 |---|---:|---|
-| `src-tauri/target/release/zeekagent-studio.exe` | 16663040 | `83e85e33b89eb8029614096d4839081937b305aa7142b716e584ea12ff03e14e` |
+| `src-tauri/target/release/zeekagent-studio.exe` | 16663040 | `74c3971fd8166de003a53e4e884d861e027f444873d0bbd870f6fd6b6d79b0f0` |
 | `src-tauri/target/release/zeekagent-core.exe` | 232448 | `01073cb9d92d2596b6822bf520d0fa5a64e88dff935ca2634c0d63405f9c4cb9` |
-| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 56186919 | `43e2448fc1a049fbf20edfcd6ad0806d96fb9d5a4ed6215bd9e17ccb874a8563` |
+| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 56192816 | `96530d4de47b9ee652c4d852b4e2d3ae02b9b5387e1dc49fffbfb87954eaafc7` |
 
 产物保留在本机构建目录，不提交二进制到 Git。使用 `npm run desktop:build` 可以重新构建；不同构建环境或构建时间可能产生不同二进制校验值。
 
-上述产物在 S25 从 main 重新构建，包含隐藏标签菜单层级修复和最新紧凑列表样式；真实浏览器中的双主题、中英文、选中标记和浮动面板交互已验证。M02 的两端整体运行验收及构建修复继续保留，其当时的桌面启动、流式回复与 Sidecar 退出证据见 [main 整体构建验证](main-build-verification.md)。
+上述产物在 S26 从 main 重新构建，包含面板前置图标、标题与关闭按钮左右对齐、菜单关闭按钮恢复及关闭后菜单清理；8 项停靠回归和真实浏览器双主题／中英文／浮动面板交互通过。M02 的两端整体运行验收及构建修复继续保留，其当时的桌面启动、流式回复与 Sidecar 退出证据见 [main 整体构建验证](main-build-verification.md)。
 
 安装包包含 Sidecar 启动器、完整 Python 3.12.14 和 CoreService 运行依赖，默认自动启动服务。直接运行构建目录中的 Studio exe 时，需要保留同级 `zeekagent-core.exe` 和 `core-runtime/`。
 

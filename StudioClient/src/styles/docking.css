@@ -45,7 +45,14 @@
 .dockview-theme-studio .dv-tabs-and-actions-container {
   border-bottom: 1px solid var(--line);
 }
+.dockview-theme-studio .dv-tabs-container .dv-tab {
+  padding: 0;
+}
+.dockview-theme-studio .dv-tabs-container .studio-dock-tab {
+  min-width: 140px;
+}
 .studio-dock-tab {
+  width: 100%;
   height: 100%;
   display: flex;
   align-items: center;
@@ -56,8 +63,18 @@
   cursor: grab;
 }
 .studio-dock-tab > span {
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+  text-align: left;
+}
+.studio-dock-tab-icon {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+.dv-active-tab .studio-dock-tab-icon {
+  color: inherit;
 }
 .studio-dock-tab:active {
   cursor: grabbing;
@@ -66,6 +83,8 @@
   width: 22px;
   height: 22px;
   min-width: 22px;
+  flex-shrink: 0;
+  margin-left: auto;
   opacity: 0;
 }
 .studio-dock-tab:hover .icon-button,
@@ -97,14 +116,17 @@
 .dockview-theme-studio .dv-tabs-overflow-container .studio-dock-tab {
   height: 34px;
   padding: 0 10px;
-  gap: 12px;
+  gap: 8px;
   cursor: pointer;
 }
-.dockview-theme-studio .dv-tabs-overflow-container .studio-dock-tab > span {
-  flex: 1;
-}
 .dockview-theme-studio .dv-tabs-overflow-container .icon-button {
-  display: none;
+  order: 2;
+  margin-left: 0;
+  opacity: 1;
+  color: var(--muted);
+}
+.dockview-theme-studio .dv-tabs-overflow-container .icon-button:hover {
+  color: var(--text);
 }
 .dockview-theme-studio .dv-tabs-overflow-container .dv-tab {
   padding: 0;
@@ -126,6 +148,8 @@
 }
 .dockview-theme-studio .dv-tabs-overflow-container .dv-active-tab .studio-dock-tab::after {
   content: "";
+  order: 1;
+  flex-shrink: 0;
   width: 5px;
   height: 9px;
   margin: 0 4px 3px;

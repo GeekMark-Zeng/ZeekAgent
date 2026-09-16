@@ -8,6 +8,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import type { DockviewApi } from "dockview-react";
 import { DockLayout } from "../src/features/docking/DockLayout";
@@ -73,6 +74,31 @@ function mount() {
   act(() => controller.current!.layout(1100, 750));
   return { ...result, api: controller.current! };
 }
+
+it("closes an overflow panel and dismisses the menu without activating it", () => {
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
+    function (this: HTMLElement) {
+      if (this.classList.contains("dv-tabs-container"))
+        return new DOMRect(0, 0, 100, 38);
+      if (this.classList.contains("dv-tab"))
+        return new DOMRect(200, 0, 140, 38);
+      return new DOMRect(0, 0, 1100, 750);
+    },
+  );
+  const { api } = mount();
+  const group = api.getPanel("output")!.group;
+  fireEvent.scroll(group.element.querySelector(".dv-tabs-container")!);
+  fireEvent.click(
+    group.element.querySelector(".dv-tabs-overflow-dropdown-default")!,
+  );
+  const menu = document.querySelector<HTMLElement>(".dv-tabs-overflow-container")!;
+  fireEvent.click(
+    within(menu).getByRole("button", { name: "Close panel: Processes" }),
+  );
+  expect(api.getPanel("processes")).toBeUndefined();
+  expect(group.activePanel?.id).toBe("output");
+  expect(document.querySelector(".dv-tabs-overflow-container")).toBeNull();
+});
 
 it("moves panels across groups, resizes and floats them, then restores that layout", async () => {
   const { api, unmount } = mount();

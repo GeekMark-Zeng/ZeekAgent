@@ -1,4 +1,5 @@
 import type { DockviewApi, SerializedDockview } from "dockview-react";
+import type { IconName } from "../../ui";
 
 export const panelTitles = {
   conversation: "Conversation",
@@ -10,6 +11,15 @@ export const panelTitles = {
   checkpoints: "Checkpoints",
 } as const;
 export type PanelId = keyof typeof panelTitles;
+export const panelIcons: Record<PanelId, IconName> = {
+  conversation: "chat",
+  changes: "review",
+  context: "brain",
+  run: "activity",
+  output: "terminal",
+  processes: "cpu",
+  checkpoints: "clock",
+};
 export const panelIds = Object.keys(panelTitles) as PanelId[];
 export const layoutStorageKey = "zeek-studio-dock-layout";
 type Translate = (value: string) => string;

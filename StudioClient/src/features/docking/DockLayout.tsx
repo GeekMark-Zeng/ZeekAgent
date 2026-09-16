@@ -18,11 +18,12 @@ import {
 } from "dockview-react";
 import { useTranslation } from "../../i18n";
 import { usePreferences } from "../../preferences";
-import { IconButton } from "../../ui";
+import { Glyph, IconButton } from "../../ui";
 import { MenuSelect } from "../shared/MenuSelect";
 import { useFloatingDrag } from "./useFloatingDrag";
 import {
   panelTitles,
+  panelIcons,
   panelIds,
   defaultLayout,
   restoreLayout,
@@ -51,19 +52,28 @@ const theme = {
   dndTabIndicator: "line" as const,
 };
 
-function Tab({ api }: IDockviewPanelHeaderProps) {
+function Tab({ api, tabLocation }: IDockviewPanelHeaderProps) {
   const t = useTranslation();
   const title = t(panelTitles[api.id as PanelId]);
   return (
     <div
       className="studio-dock-tab"
       data-dock-tab={api.id}
-      data-tooltip={t("Drag to dock. Shift-drag to float.")}
+      data-tooltip={
+        tabLocation === "header"
+          ? t("Drag to dock. Shift-drag to float.")
+          : undefined
+      }
       onKeyDown={(event) => {
         if (event.target !== event.currentTarget) return;
         if (event.key === "Enter" || event.key === " ") api.setActive();
       }}
     >
+      <Glyph
+        name={panelIcons[api.id as PanelId]}
+        size={16}
+        className="studio-dock-tab-icon"
+      />
       <span>{title}</span>
       {api.id !== "conversation" && (
         <IconButton
@@ -71,7 +81,9 @@ function Tab({ api }: IDockviewPanelHeaderProps) {
           label={`${t("Close panel")}: ${title}`}
           onPointerDown={(event) => event.stopPropagation()}
           onClick={(event) => {
-            event.stopPropagation();
+            event.preventDefault();
+            // Let Dockview dismiss the overflow menu without activating its row.
+            if (tabLocation !== "headerOverflow") event.stopPropagation();
             api.close();
           }}
         />
