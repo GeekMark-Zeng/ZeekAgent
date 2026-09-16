@@ -8,6 +8,7 @@
 }
 .dockview-theme-studio {
   height: 100%;
+  --dv-overlay-z-index: 999;
   --dv-group-view-background-color: var(--base);
   --dv-tabs-and-actions-container-background-color: var(--base);
   --dv-activegroup-visiblepanel-tab-background-color: var(--surface);
@@ -84,6 +85,24 @@
 }
 .dockview-theme-studio .dv-resize-container {
   border-radius: 8px;
+}
+.dockview-theme-studio .dv-tabs-overflow-container {
+  min-width: 180px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--raised);
+  box-shadow: var(--shadow);
+}
+.dockview-theme-studio .dv-tabs-overflow-container .studio-dock-tab {
+  min-height: 32px;
+  cursor: pointer;
+}
+.dockview-theme-studio .dv-tabs-overflow-container .dv-tab {
+  border-radius: 4px;
+}
+.dockview-theme-studio .dv-tabs-overflow-container .dv-tab:hover {
+  background: var(--hover);
 }
 .studio-dock-content,
 .dock-changes-panel,

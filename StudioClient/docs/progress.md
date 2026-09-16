@@ -263,3 +263,10 @@ CoreService README 中旧统计与当前实现不一致；客户端统计以机�
 - 8 项真实 Rust／CoreService 联调通过：对话与诊断、资源安装／记忆／导出、工作副本审阅／应用、工作流调试及 Sidecar 生命周期。源运行时和最终 release 副本分别通过同一组 4 项包资源／命令／venv／退出检查，最终副本仅含 rc2 元数据。
 - 最终生产程序在独立 profile 下启动，健康接口返回 0.1.0rc2；通过真实 Tauri Channel 注册测试资源，再从界面发送消息。一请求观察到 8 次流式更新，Markdown 标题、TypeScript 高亮及 Context 输入分项正确；5 项 Skill 和 83 项内置 Provider 可读取。
 - 正常关闭退出码 0，隔离 Sidecar 全部停止；临时验证脚本和数据清理，保留截图、构建日志与安装包。此次修改集中在构建／校验逻辑，运行定向回归和真实联调，未重复前端业务及完整服务端套件。完整报告见 [main 构建验证](main-build-verification.md)。提交主题：`fix(studio): stabilize contract checks and runtime resource rebuilds`。
+
+## S24：隐藏标签列表被内容遮挡（2026-09-17）
+
+- 标签栏右侧「向下箭头＋数字」是 Dockview 隐藏标签列表入口，数字表示未完整显示的标签数。先在真实浏览器加载生产 DockLayout 和样式，将 6 个工具标签合并到 290px 面板：点击「4」已生成菜单，但菜单的 4 项鼠标命中断言全部失败。
+- 根因是自定义主题缺少 `--dv-overlay-z-index`，弹层 z-index 计算为 auto，被之后绘制的面板覆盖。补齐该变量，并采用现有主题的圆角、边框、背景和阴影。只改客户端 CSS，不改停靠状态、服务端或依赖代码。
+- 相同浏览器断言修复后 4 项全部通过；实际点击可切换到执行详情和检查点，草稿保持不变。浅色中文 6 项及浮动组 3 项均可命中，Esc 关闭成功，页面 scrollY=0；菜单重开后完整落在停靠区域内。
+- TypeScript／Vite、Tauri release 和 NSIS 构建通过。仅样式修复，使用实际浏览器命中、点击和几何验证，未新增重复单元测试或运行业务全量套件。临时验证页面清理；继续在 main 工作，未创建或切换分支。提交主题：`fix(studio): keep hidden tab menus above panel content`。
