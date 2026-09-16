@@ -22,3 +22,10 @@ CE02 增强版本化七角色规范；CE03 项目简报采用有界只读数据�
 
 - https://docs.langchain.com/oss/python/langchain/middleware/custom#dynamic-prompt
 - https://reference.langchain.com/python/langchain/agents/middleware/types/ModelRequest
+
+
+## CE02：版本化执行规范
+
+七个内置角色使用 zeek.coding/1。Build 补齐代码/调用方探索、保护用户改动、根因修复、工具分页、失败诊断、必要验证、委托边界、完成标准和外部操作授权；其他角色具有各自检查与输出标准。普通问候明确直接回复，不额外制造开发任务。
+
+规范仍通过 AgentDefinition 保存并在接受 Run 时冻结，后续升级不改写已接受运行的提示词；显式自定义提示词继续覆盖内置规范。新规范没有扩大工具权限。26 项角色 API、真实模型请求投影、冻结及 Skill 运行回归通过；这是执行契约验证，尚不是模型任务成功率评测。

@@ -159,6 +159,7 @@ CoreService 是 **Python 3.12 + FastAPI + LangGraph/LangChain 的本机单用户
 
 | 能力 | 当前行为 | 相关 API / 说明 |
 |---|---|---|
+| 默认开发规范 | 七角色采用 zeek.coding/1，补齐探索、修改、验证、审查和交付标准；随 Run 冻结，自定义定义保留覆盖 | [执行规范](coding-context.md) |
 | Agent 定义 | 内置 Python + 用户/项目 YAML；自定义主/子 Agent；同名 `extends: builtin` 补未声明字段，工具/Skill/子 Agent 列表整项替换 | [Agent CRUD](../api/api-reference.md#listagents)、[继承规则](agents.md) |
 | Skill 标准 | 目录/SKILL.md、frontmatter、正文及资源；新导入严格校验，已存在生态文件可诊断宽容读取 | [Skill CRUD/校验](../api/api-reference.md#listskills)、[来源](skills.md) |
 | 渐进加载 | 初次只注入适用名称/描述；`use_skill` 或 `read_file` 读取 Skill 入口加载正文，资源进一步按需读取；allowed-tools 不授予权限 | [Skill 运行](skills.md) |
@@ -1349,3 +1350,8 @@ API 仍为 rc.67，151 操作/113 路径/313 Schema；包版本由 0.1.0.dev0 �
 ### 2026-09-16 CE01：模型输入分项
 
 增加 context_token_estimate 的系统/对话分项、工具名和参数存在标志，保持原估算和 Provider 用量边界。15 项受影响测试通过，路径及 Schema 不变。CE02–CE06 继续，旧 rc1 归档不覆盖。
+
+
+### 2026-09-16 CE02：七角色开发规范
+
+内置角色从简短职责扩展为版本化执行标准；不新增工具权限、不改已有 Run 的冻结提示。26 项相关测试通过，公共 API 结构不变。真实能力提升仍需 CE05 的模型评测。
