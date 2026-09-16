@@ -1,6 +1,6 @@
 # CoreService 文档索引
 
-当前增强：[编码行为与上下文](implementation/coding-context.md)。
+当前增强：[编码行为与上下文](implementation/coding-context.md) · [编码评测操作手册](implementation/coding-evaluation.md)。
 
 发布候选入口：[0.1.0rc1 交付与验收](release/README.md)。
 

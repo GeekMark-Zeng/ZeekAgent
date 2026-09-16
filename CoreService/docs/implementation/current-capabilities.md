@@ -19,6 +19,7 @@ CoreService 是 **Python 3.12 + FastAPI + LangGraph/LangChain 的本机单用户
 | V1 工作流节点类型 | **5 类** | agent、branch、approval、mcp_tool、subgraph |
 | 内置 Provider 接入条目 | **83 项** | 包含 SDK、协议接入和历史别名，不能理解为 83 家独立厂商 |
 | 已接通 / 尚待适配的条目 | **83 / 0** | `available` 表示已有执行适配；不保证本机依赖、账号、模型和端点均已就绪 |
+| 编码评测工具 | **6 个诊断任务** | 独立验收、真实 HTTP 运行器、成对报告比较；[操作手册](coding-evaluation.md)，不将本地替身测试算真实模型得分 |
 
 阅读入口：[功能清单](#features) → [内置 Agent、工具与命令](#agents-tools) → [模型配置](#models) → [全部 Provider](#providers) → [全部 API](#apis) → [运维与默认值](#operations) → [未完成及后续范围](#boundaries)。
 
@@ -1366,3 +1367,7 @@ API 仍为 rc.67，151 操作/113 路径/313 Schema；包版本由 0.1.0.dev0 �
 ### 2026-09-16 CE04：五个内置开发 Skill
 
 五项开发 Skill 随包分发，沿用现有只读、启禁、分层覆盖和冻结/渐进加载语义；内置身份跨安装目录稳定，兼容包安装硬链接。27 项相关测试通过。GET skills 的新安装目录现在包含五项 builtin，API 结构不变，客户端不应假设空目录或按列表首项定位用户资源。
+
+### 2026-09-16 CE05：可重现编码评测
+
+增加 `python -m zeekagent.evaluation` 的 list/run/compare 命令，六个独立任务、权限阻塞/超时清理、原目录保护和未知用量保留。18 项本地测试通过；真实模型效果由用户执行。只消费已有 HTTP API，没有新增或破坏 API；提交以本节同批 Git 记录为准。
