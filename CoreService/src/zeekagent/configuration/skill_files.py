@@ -150,18 +150,20 @@ def render_skill(definition: SkillDefinition) -> bytes:
     ).encode("utf-8")
 
 
-def read_skill(directory: Path, *, strict: bool = False) -> ParsedSkill:
+def read_skill(
+    directory: Path, *, strict: bool = False, allow_shared_inodes: bool = False
+) -> ParsedSkill:
     path = resource_path(directory, "SKILL.md")
     if not path.is_file():
         raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "The directory has no SKILL.md.", 404)
-    if path.stat().st_nlink != 1:
+    if not allow_shared_inodes and path.stat().st_nlink != 1:
         raise ServiceError(
             ErrorCode.PERMISSION_DENIED, "Skill definitions cannot share inodes.", 403
         )
     data = ReadOnlyFiles(directory, max_file_bytes=MAX_CONFIG_BYTES).bytes(
         "SKILL.md", CaptureControl(10)
     )
-    if path.stat().st_nlink != 1:
+    if not allow_shared_inodes and path.stat().st_nlink != 1:
         raise ServiceError(
             ErrorCode.PERMISSION_DENIED, "The skill definition identity changed.", 403
         )
@@ -174,6 +176,7 @@ def skill_resources(
     max_files: int = 10000,
     max_depth: int = 16,
     on_entry: Callable[[], None] | None = None,
+    allow_shared_inodes: bool = False,
 ) -> list[str]:
     if min(max_files, max_depth) < 1:
         raise ValueError("Skill resource limits must be positive.")
@@ -203,7 +206,7 @@ def skill_resources(
                         )
                     pending.append((path, depth + 1))
                 elif stat.S_ISREG(mode):
-                    if path.stat().st_nlink != 1:
+                    if not allow_shared_inodes and path.stat().st_nlink != 1:
                         raise ServiceError(
                             ErrorCode.PERMISSION_DENIED, "Skill resources cannot share inodes.", 403
                         )

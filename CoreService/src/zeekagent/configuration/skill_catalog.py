@@ -161,6 +161,7 @@ class SkillCatalog:
                 self.settings.data_dir,
                 root,
                 workspace_id,
+                builtin=Path(__file__).parents[1] / "builtin" / "skills",
             ),
         )
         await exclude_pending_skills(self.database, discovered)

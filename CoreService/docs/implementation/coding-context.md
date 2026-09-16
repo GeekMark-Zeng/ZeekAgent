@@ -40,3 +40,12 @@ CE02 增强版本化七角色规范；CE03 项目简报采用有界只读数据�
 Context.diagnostics 的 project_brief 保存实际进入模型的 snapshot 与 block_digest；各清单附真实字节 SHA-256。模型没有收到的块不会记为已注入；无需为读取 Context 再访问项目。旧 Run（版本 <34）不增加简报。
 
 13 个不同场景通过，包含真实模型输入/来源读回、权限拒绝与读取中撤销、清单变化、大文件/预算边界、问候/图片以及真实 Git 副本状态；没有新增 HTTP 路径或 Schema。
+
+
+## CE04：随包开发 Skill
+
+新增五项：zeek-debugging、zeek-code-review、zeek-api-changes、zeek-data-migrations、zeek-verification。复用既有 Skill 目录、作用域覆盖、Run 冻结和 use_skill/read_file 加载；只注入目录摘要，正文仍在实际使用后加入。没有自动授予权限或执行脚本。
+
+内置定义为只读，可通过原有 enabled PATCH 禁用，或在用户/项目层同名覆盖。builtin ID 不依赖 Python 安装目录，升级/迁移安装位置不改变身份。仅受信任的随包 builtin 来源允许安装器硬链接；普通用户/项目/Plugin 的共享 inode 限制不放宽，所有来源继续拒绝符号链接/越界。
+
+27 个不同场景通过。新增测试先观察到四项未接入行为失败，再通过实现闭合；三个旧 API 测试改为核对被操作的用户资源，不再假设整个目录为空或首项必为用户 Skill。验证包含权限、覆盖、稳定身份、硬链接、渐进加载及工作流冻结。wheel/sdist 资源核对归 CE06。

@@ -5240,3 +5240,6 @@ I07m3t：DigitalOcean Gradient 通过已有 openai_chat、SDK 引用与 Provider
 
 
 2026-09-16 CE03：Context.diagnostics 可包含 project_brief（实际注入快照、清单字节摘要、block_digest）和 project_brief_omitted（预算/权限/依赖省略）。原路径/Schema 不变，详见[简报边界](../implementation/coding-context.md)。
+
+
+2026-09-16 CE04：新安装服务的 GET skills 默认包含五个只读 builtin 开发 Skill。enabled 可修改，definition 不可原地修改；用户/项目同名定义按既有优先级覆盖。目录客户端按 ID/名称定位，不依赖旧的空列表或顺序假设。

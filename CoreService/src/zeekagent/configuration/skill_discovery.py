@@ -52,7 +52,9 @@ class DiscoveredSkill:
             + sha256_hex(
                 {
                     "scope": self.root.scope,
-                    "root": str(self.root.path.absolute()),
+                    "root": "builtin"
+                    if self.root.scope == "builtin"
+                    else str(self.root.path.absolute()),
                     "workspace_id": self.root.workspace_id,
                     "plugin": self.root.plugin_namespace,
                     "directory": self.directory.name,
@@ -149,7 +151,9 @@ def discover_skills(
                 try:
                     if not (directory / "SKILL.md").exists():
                         continue
-                    parsed = read_skill(directory, strict=False)
+                    parsed = read_skill(
+                        directory, strict=False, allow_shared_inodes=root.scope == "builtin"
+                    )
                     definition_bytes += parsed.byte_length
                     if definition_bytes > max_definition_bytes:
                         raise ServiceError(
@@ -162,7 +166,12 @@ def discover_skills(
                             root,
                             directory,
                             parsed,
-                            skill_resources(directory, max_files=max_entries, on_entry=count_entry),
+                            skill_resources(
+                                directory,
+                                max_files=max_entries,
+                                on_entry=count_entry,
+                                allow_shared_inodes=root.scope == "builtin",
+                            ),
                         )
                     )
                 except (OSError, ServiceError) as error:

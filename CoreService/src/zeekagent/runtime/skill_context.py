@@ -142,7 +142,10 @@ class SkillContext:
         control = CaptureControl(10)
 
         def read_resource() -> dict[str, Any]:
-            if read_skill(root).digest != skill.source.digest:
+            if (
+                read_skill(root, allow_shared_inodes=skill.source.scope == "builtin").digest
+                != skill.source.digest
+            ):
                 raise ServiceError(
                     ErrorCode.DEPENDENCY_CONFLICT,
                     "The skill source changed; start a new run before reading its resources.",

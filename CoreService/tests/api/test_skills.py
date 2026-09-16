@@ -69,7 +69,10 @@ async def test_skill_creation_patch_and_delete_are_versioned_and_preserve_assets
     archives = list((settings.data_dir / "skills" / ".trash").glob("*/asset.txt"))
     assert len(archives) == 1 and archives[0].read_text() == "Retain deleted resources"
     assert (await client.get(created.headers["Location"])).status_code == 404
-    assert (await client.get("/api/v1/skills")).json()["items"] == []
+    assert all(
+        item["source"]["scope"] == "builtin"
+        for item in (await client.get("/api/v1/skills")).json()["items"]
+    )
 
 
 async def test_common_skill_is_read_only_and_managed_override_is_explicit(skills):
@@ -78,7 +81,11 @@ async def test_common_skill_is_read_only_and_managed_override_is_explicit(skills
     directory.mkdir(parents=True)
     raw = render_skill(SkillDefinition.model_validate(body()["definition"]))
     (directory / "SKILL.md").write_bytes(raw)
-    common = (await client.get("/api/v1/skills")).json()["items"][0]
+    common = next(
+        item
+        for item in (await client.get("/api/v1/skills")).json()["items"]
+        if item["definition"]["name"] == "example"
+    )
     assert common["source"]["scope"] == "user_common" and common["source"]["writable"] is False
     rejected = await client.patch(
         f"/api/v1/skills/{common['id']}",
@@ -90,7 +97,11 @@ async def test_common_skill_is_read_only_and_managed_override_is_explicit(skills
         "/api/v1/skills", json=body(), headers={"Idempotency-Key": "override"}
     )
     assert created.status_code == 201
-    effective = (await client.get("/api/v1/skills")).json()["items"]
+    effective = [
+        item
+        for item in (await client.get("/api/v1/skills")).json()["items"]
+        if item["definition"]["name"] == "example"
+    ]
     assert len(effective) == 1 and effective[0]["source"]["scope"] == "user_zeek"
     assert effective[0]["overridden_sources"][0]["scope"] == "user_common"
     assert (directory / "SKILL.md").read_bytes() == raw
@@ -184,6 +195,9 @@ async def test_archived_skill_deletion_resumes_after_database_publication_failur
     monkeypatch.setattr(app.state.skills, "finalize", original)
     await app.state.skills.recover()
     assert (await client.get(created.headers["Location"])).status_code == 404
-    assert (await client.get("/api/v1/skills")).json()["items"] == []
+    assert all(
+        item["source"]["scope"] == "builtin"
+        for item in (await client.get("/api/v1/skills")).json()["items"]
+    )
     archives = list((settings.data_dir / "skills" / ".trash").glob("*/asset.txt"))
     assert len(archives) == 1 and archives[0].read_text() == "Preserved asset"

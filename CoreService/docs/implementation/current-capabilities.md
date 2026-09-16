@@ -170,7 +170,7 @@ CoreService 是 **Python 3.12 + FastAPI + LangGraph/LangChain 的本机单用户
 | Plugin 依赖与生命周期 | 完整 wheel 哈希锁、独立 Python 环境、失败不激活、重启发布恢复；总开关与组件开关相交，移除受引用资源有保护 | [安装与依赖](plugins.md) |
 | 开发者 Extension | 四类声明：tool、agent_mode、command、workflow_node；Python entry point 元数据发现、命名空间及 Schema 校验 | [扩展边界](extensions.md) |
 
-Extension 当前只提供声明注册，不会自动加载第三方实现，不会因此新增可执行工具、命令、Agent 模式或工作流节点。本次基线没有随包提供内置 Skill 内容包；用户/项目和 Plugin 中实际可用的 Skill 通过 `GET /api/v1/skills` 查询。
+Extension 当前只提供声明注册，不会自动加载第三方实现，不会因此新增可执行工具、命令、Agent 模式或工作流节点。现随包提供调试、审查、API 变更、数据迁移及验证五个开发 Skill，支持禁用/同名覆盖和按需正文加载；实际可用 Skill 通过 `GET /api/v1/skills` 查询。
 
 ### 2.11 MCP 与外部凭据
 
@@ -1361,3 +1361,8 @@ API 仍为 rc.67，151 操作/113 路径/313 Schema；包版本由 0.1.0.dev0 �
 ### 2026-09-16 CE03：项目与环境事实
 
 新 Run 版本 34 注入权限校验、有来源和预算的项目简报，13 个不同场景通过。Context 通过原有 diagnostics 开放对象增加 project_brief/project_brief_omitted；无新路径/Schema。旧运行保持原行为；容器环境不会使用宿主 OS/路径作为执行事实。
+
+
+### 2026-09-16 CE04：五个内置开发 Skill
+
+五项开发 Skill 随包分发，沿用现有只读、启禁、分层覆盖和冻结/渐进加载语义；内置身份跨安装目录稳定，兼容包安装硬链接。27 项相关测试通过。GET skills 的新安装目录现在包含五项 builtin，API 结构不变，客户端不应假设空目录或按列表首项定位用户资源。
