@@ -3,8 +3,9 @@ import { schemas } from "../../contracts/schemas";
 import { resolveSchema } from "../../contracts/schema-tools";
 import { Localized } from "../../i18n";
 import { record, text, type RecordValue } from "../../state/records";
-import { Badge, Glyph, IconButton, type IconName } from "../../ui";
+import { Glyph, IconButton, type IconName } from "../../ui";
 import { SchemaFields } from "../shared/SchemaFields";
+import { NodeIdentity } from "./NodeIdentity";
 import { nodeKinds, type NodeKind } from "./workflow-model";
 
 const dataFields = [
@@ -33,6 +34,7 @@ export function NodeInspector({
   onChange,
   onSetEntry,
   onRemove,
+  onRename,
 }: {
   id: string;
   node: RecordValue;
@@ -40,6 +42,7 @@ export function NodeInspector({
   onChange: (node: RecordValue) => void;
   onSetEntry: () => void;
   onRemove: () => void;
+  onRename: (id: string) => void;
 }) {
   const [json, setJson] = useState(false);
   const kind = nodeKinds[text(node.type) as NodeKind];
@@ -92,30 +95,17 @@ export function NodeInspector({
           onClick={() => setJson(!json)}
         />
       </header>
-      <div className="node-identity">
-        <div>
-          <span>Node ID</span>
-          <code data-no-i18n>{id}</code>
-        </div>
-        <div className="node-identity-actions">
-          {isEntry ? (
-            <Badge tone="blue">Entry node</Badge>
-          ) : (
-            <IconButton
-              icon="play"
-              label="Set entry node"
-              onClick={onSetEntry}
-            />
-          )}
-          <IconButton
-            icon="trash"
-            className="icon-button node-remove"
-            label="Remove node"
-            onClick={onRemove}
-          />
-        </div>
-      </div>
-      <div className="node-inspector-body">
+      <NodeIdentity
+        key={id}
+        id={id}
+        isEntry={isEntry}
+        onRename={onRename}
+        onSetEntry={onSetEntry}
+        onRemove={onRemove}
+      />
+      <div
+        className={`node-inspector-body ${json ? "node-inspector-code" : ""}`}
+      >
         {json ? (
           <SchemaFields
             schema={{ type: "object" }}

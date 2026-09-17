@@ -321,3 +321,13 @@ CoreService README 中旧统计与当前实现不一致；客户端统计以机�
 - 20 项不同的相关测试全部通过：画布 7、工作流模型 7、属性栏 3、菜单图形 3。类型检查与 657 项中文文案检查通过。本批集中于工作流及图标注册，未重复完整前端／服务端套件。
 - 独立浏览器夹具验证真实 React Flow 选线、Delete／Backspace／垃圾桶删除、节点与关联线删除、分支规则入口、深色中文和浅色英文；720px 断点无横向溢出，属性栏宽 688px，可内部滚动。无服务调用，未改动用户工作流，不宣称原生应用联调。
 - TypeScript／Vite、Rust release、NSIS 构建通过，安装包哈希更新，临时夹具清理。继续在 main 提交，未创建／切换分支，未修改 CoreService。提交主题：`fix(studio): clarify workflow actions and refine node editing`。
+
+## S31：节点重命名、属性栏宽度与 JSON 高亮（2026-09-17）
+
+- 先以失败测试复现 Node ID 没有输入入口。NodeIdentity 现在支持输入后 Enter／勾号应用、Escape／取消按钮撤回，重名、空名称和引擎保留名明确报错；尚未应用的 ID 会阻止保存旧值。
+- 只读核对服务端 workflows 契约、workflow_structure 和 workflow_bindings 实现。renameNode 一次更新节点字典、entry、普通边、分支目标、循环入口／回边、Binding from 指针、state_writes、output_bindings 与坐标索引；正确处理 JSON Pointer 的 / 和 ~ 转义，不替换常量、Schema、提示词和外部资源引用，不修改已冻结运行。
+- ResizableInspector 左边界可拖动、双击复位，键盘左右键／Home／End 可调宽。本机记录偏好宽度，窗口变化限制最大宽度并为画布留出空间；拖动取消保留原偏好，小窗口沿用上下排列。
+- 共用 SchemaFields 的 JSON 输入增加 HighlightedTextarea，复用现有 highlight.js。保留原生 textarea、光标、选区、滚动、撤销和 JSON 有效性校验；高亮层不可聚焦且不参与无障碍朗读，脚本文字按文本转义。节点完整 JSON 模式占用属性栏剩余高度，深浅主题和代码字体共用设置。
+- 68 项不同的定向测试通过：重命名 10、节点属性 5、调宽 2、Schema 表单 7，以及画布／模型／Provider／会话／连接表单回归 44。新增高亮层导致两项标签查询失配，补充明确且本地化的 textarea 名称后，仅重跑受影响文件并通过。
+- 实际浏览器确认 start→draft 后入口、边和下游绑定更新；重名拒绝、Escape 取消，328→522px 实际拖动及刷新保留、双击复位，JSON 滚动同步、无效输入和 Ctrl+Z 恢复，深色英文／浅色中文显示通过。隔离页面仅使用内存数据，无服务请求；不宣称原生程序联调。
+- TypeScript、662 项静态中文文案检查、Vite、Rust release 与 NSIS 构建通过；临时页面清理，操作指南、架构、测试及产物哈希同步。未改 CoreService、未新增依赖、未创建或切换分支。提交主题：`feat(studio): support node renaming resizable inspectors and JSON highlighting`。

@@ -1,5 +1,5 @@
 .node-inspector {
-  width: clamp(280px, 25vw, 328px);
+  width: var(--inspector-width, clamp(280px, 25vw, 328px));
   flex-shrink: 0;
   padding: 0;
 }
@@ -48,6 +48,104 @@
 .node-identity code {
   font-size: 11px;
   overflow-wrap: anywhere;
+}
+.node-id-label {
+  display: grid;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 10px;
+}
+.node-id-input {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.node-id-input input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  min-height: 30px;
+  font: 11px var(--code-font, Consolas, monospace);
+  border-radius: 6px;
+}
+.node-id-input .icon-button {
+  flex-shrink: 0;
+  width: 25px;
+  height: 28px;
+}
+.node-id-hint {
+  display: block;
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.5;
+}
+.node-identity .error-text {
+  display: block;
+  margin-top: 8px;
+  font-size: 10px;
+  line-height: 1.5;
+}
+.workflow-inspector-resizer {
+  position: relative;
+  flex: 0 0 6px;
+  min-width: 6px;
+  cursor: col-resize;
+  touch-action: none;
+  outline: none;
+}
+.workflow-inspector-resizer::after {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--line);
+  transition: background 120ms;
+}
+.workflow-inspector-resizer:hover::after,
+.workflow-inspector-resizer:focus-visible::after,
+.workflow-inspector-resizer.dragging::after {
+  background: var(--blue);
+}
+.workflow-layout:has(.workflow-inspector-resizer.dragging) {
+  user-select: none;
+  cursor: col-resize;
+}
+.workflow-inspector-resizer + .node-inspector {
+  border-left: 0;
+}
+.node-inspector:has(.node-inspector-code) {
+  display: flex;
+  flex-direction: column;
+}
+.node-inspector:has(.node-inspector-code) > :not(.node-inspector-code) {
+  flex-shrink: 0;
+}
+.node-inspector-code {
+  flex: 1;
+  min-height: 260px;
+  display: flex;
+  flex-direction: column;
+}
+.node-inspector-code > div {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.node-inspector-code .field {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.node-inspector-code .highlighted-textarea {
+  flex: 1;
+  min-height: 210px;
+  height: auto;
+  resize: none;
 }
 .node-identity-actions {
   display: flex;
@@ -223,6 +321,9 @@
   stroke-width: 2.2;
 }
 @media (max-width: 760px) {
+  .workflow-inspector-resizer {
+    display: none;
+  }
   .workflow-layout {
     flex-direction: column;
   }

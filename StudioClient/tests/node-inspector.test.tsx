@@ -13,9 +13,11 @@ afterEach(cleanup);
 function Editor({
   initial,
   onChange,
+  onRename = () => {},
 }: {
   initial: RecordValue;
   onChange: (node: RecordValue) => void;
+  onRename?: (id: string) => void;
 }) {
   const [node, setNode] = useState(initial);
   return (
@@ -29,6 +31,7 @@ function Editor({
       }}
       onSetEntry={() => {}}
       onRemove={() => {}}
+      onRename={onRename}
     />
   );
 }
@@ -54,6 +57,50 @@ it("edits common fields while preserving schemas, permissions, bindings and exte
   expect(
     screen.getAllByText("Execution & safety")[0].closest("details")?.open,
   ).toBe(false);
+});
+
+it("lets the user rename the node explicitly with Enter", () => {
+  const onRename = vi.fn();
+  render(
+    <Editor
+      initial={newNode("agent")}
+      onChange={() => {}}
+      onRename={onRename}
+    />,
+  );
+  const input = screen.getByRole("textbox", { name: "Node ID" });
+  fireEvent.change(input, { target: { value: "review" } });
+  expect(onRename).not.toHaveBeenCalled();
+  fireEvent.keyDown(input, { key: "Enter" });
+  expect(onRename).toHaveBeenCalledWith("review");
+});
+
+it("shows rejected IDs and lets Escape cancel without changing the node", () => {
+  const onRename = vi.fn(() => {
+    throw new Error("A node with this ID already exists.");
+  });
+  render(
+    <Editor
+      initial={newNode("agent")}
+      onChange={() => {}}
+      onRename={onRename}
+    />,
+  );
+  const input = screen.getByRole("textbox", {
+    name: "Node ID",
+  }) as HTMLInputElement;
+  fireEvent.change(input, { target: { value: "existing" } });
+  expect(input.checkValidity()).toBe(false);
+  fireEvent.click(screen.getByRole("button", { name: "Rename node" }));
+  expect(screen.getByRole("alert").textContent).toBe(
+    "A node with this ID already exists.",
+  );
+  expect(input.value).toBe("existing");
+  fireEvent.keyDown(input, { key: "Escape" });
+  expect(input.value).toBe("start");
+  expect(input.checkValidity()).toBe(true);
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(onRename).toHaveBeenCalledTimes(1);
 });
 it("updates data bindings without losing fields in other groups", () => {
   const initial = newNode("agent"),

@@ -22,6 +22,8 @@ import { SchemaFields } from "../shared/SchemaFields";
 import { DataView } from "../shared/DataView";
 import { JobMonitor } from "../shared/JobMonitor";
 import { Localized } from "../../i18n";
+import { ResizableInspector } from "./ResizableInspector";
+import { renameNode } from "./rename-node";
 import { NodeInspector } from "./NodeInspector";
 import { WorkflowCanvas } from "./WorkflowCanvas";
 import { WorkflowDebugger, type Decorations } from "./WorkflowDebugger";
@@ -444,9 +446,11 @@ function WorkflowEditor({
             setTab(value);
           }}
         />
-        <span className="muted small">
-          Drag nodes · Connect handles · Select a line to delete it
-        </span>
+        <Localized>
+          <span className="muted small">
+            Drag nodes · Connect handles · Select a line to delete it
+          </span>
+        </Localized>
       </div>
       <div className="workflow-layout">
         <div className="workflow-canvas">
@@ -521,7 +525,7 @@ function WorkflowEditor({
               </div>
             ))}
         </div>
-        <aside className="node-inspector" ref={inspector}>
+        <ResizableInspector ref={inspector}>
           <NodeInspector
             key={selected}
             id={selected}
@@ -531,6 +535,12 @@ function WorkflowEditor({
               document &&
               update({ ...document, nodes: { ...current, [selected]: value } })
             }
+            onRename={(nextId) => {
+              if (document) {
+                update(renameNode(document, selected, nextId));
+                setSelected(nextId);
+              }
+            }}
             onSetEntry={() =>
               document && update({ ...document, entry: selected })
             }
@@ -539,7 +549,7 @@ function WorkflowEditor({
               setSelected("");
             }}
           />
-        </aside>
+        </ResizableInspector>
       </div>
       {diagnostics !== undefined && (
         <div className="workflow-diagnostics">

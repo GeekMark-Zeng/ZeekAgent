@@ -148,3 +148,12 @@ Tauri 的资源复制不清除旧目标文件。build.rs 在复制前通过 buil
 `MenuGlyph` 提供普通图标及资源／动作组合图标，`operation-icons.ts` 对全部 OperationId 作穷尽映射，`menu-control-icons.ts` 维护固定菜单动作与合并目标。操作注册表完整性与实际渲染图形唯一性由测试验证；相同功能跨入口使用同一个图标。
 
 共享菜单不再把触发器图标当作所有条目的默认图标。未注册动态条目和重复配置留空；不为任意模型／Agent 名称猜测或随机分配图标。例外与原生表单选择器清单见 [菜单图标核对](menu-icon-audit.md)。业务调用继续由 OperationMenu 的原有作用域和版本读取路径进入 ActionDialog；视觉改动不改变 Rust Channel 边界。
+
+
+## 工作流节点身份与编辑状态（S31）
+
+Node ID 的改名由纯函数 `features/workflows/rename-node.ts` 处理，以新 WorkflowDocument 原子替换草稿。只更新契约定义的节点引用和 `display.studio.nodes` 键；Binding 的 `from` 使用 JSON Pointer token 转义，`value` 常量、提示词、Schema 和外部资源引用不遍历替换。约束依据 CoreService 的工作流结构与绑定校验，服务端代码未修改。NodeIdentity 负责输入、错误、取消和待应用有效性，运行时冻结的版本与调试检查点不重命名。
+
+ResizableInspector 把栏宽作为客户端外观状态存入 `zeek-studio-workflow-inspector-width`，不写入服务文档。Pointer Capture 保持拖动，ResizeObserver 根据容器宽度收紧上限；释放指针后持久化，取消拖动恢复偏好。节点属性查询校验仍通过原来的 aside 引用执行。
+
+HighlightedTextarea 是共用 JSON 表单的展示适配：原生 textarea 负责所有输入和焦点，aria-hidden 的高亮层只展示 highlight.js 转义后的标记，滚动位置同步。SchemaFields 保留 JSON draft、最后成功提交值与自定义有效性；高亮不参与数据序列化或 CoreService 请求。未引入新的编辑器依赖。

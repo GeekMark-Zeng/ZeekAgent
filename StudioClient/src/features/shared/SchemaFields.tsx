@@ -10,7 +10,8 @@ import {
 } from "../../contracts/schema-tools";
 import { record, text } from "../../state/records";
 import { Field, IconButton } from "../../ui";
-import { Localized } from "../../i18n";
+import { Localized, useTranslation } from "../../i18n";
+import { HighlightedTextarea } from "./HighlightedTextarea";
 import { ModelProfileFields } from "../providers/ModelProfileFields";
 
 function JsonEditor({
@@ -22,6 +23,7 @@ function JsonEditor({
   onChange: (value: unknown) => void;
   label: string;
 }) {
+  const t = useTranslation();
   const [draft, setDraft] = useState(() =>
     JSON.stringify(value ?? {}, null, 2),
   );
@@ -38,8 +40,9 @@ function JsonEditor({
   }, [serialized]);
   return (
     <Field label={label}>
-      <textarea
+      <HighlightedTextarea
         ref={input}
+        aria-label={t(label)}
         className="code-editor"
         rows={7}
         value={draft}

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { useState } from "react";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { SchemaFields } from "../src/features/shared/SchemaFields";
 import { schemas } from "../src/contracts/schemas";
@@ -120,4 +120,31 @@ it("preserves multiline agent instructions in an editable text area", () => {
   const editor = screen.getByRole("textbox") as HTMLTextAreaElement;
   expect(editor.tagName).toBe("TEXTAREA");
   expect(editor.value).toBe("First instruction\nSecond instruction");
+});
+
+it("highlights editable JSON without executing markup or committing invalid drafts", () => {
+  const onChange = vi.fn();
+  const { container } = render(
+    <SchemaFields
+      schema={{ type: "object" }}
+      value={{ count: 4, enabled: true, html: "<img src=x onerror=alert(1)>" }}
+      onChange={onChange}
+      label="Node JSON"
+    />,
+  );
+  const input = screen.getByRole("textbox") as HTMLTextAreaElement;
+  expect(container.querySelector(".hljs-number")?.textContent).toBe("4");
+  expect(container.querySelector(".hljs-literal")?.textContent).toBe("true");
+  expect(container.querySelector("pre img")).toBeNull();
+  expect(container.querySelector("pre")?.getAttribute("aria-hidden")).toBe(
+    "true",
+  );
+  fireEvent.change(input, { target: { value: '{"count":' } });
+  expect(input.value).toBe('{"count":');
+  expect(input.checkValidity()).toBe(false);
+  expect(onChange).not.toHaveBeenCalled();
+  fireEvent.change(input, { target: { value: '{"count": 8}' } });
+  expect(onChange).toHaveBeenLastCalledWith({ count: 8 });
+  expect(container.querySelector(".hljs-number")?.textContent).toBe("8");
+  expect(input.checkValidity()).toBe(true);
 });

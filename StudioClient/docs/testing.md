@@ -322,3 +322,12 @@ npm run desktop:build
 - 类型检查、657 项中文文案检查以及 `npm run desktop:build` 通过。ui-vendor 为 572.95kB，保留 Vite 非阻断体积提示。
 - 隔离浏览器夹具复用生产组件，验证指针选线、Delete、Backspace、垃圾桶删除、分支规则入口、节点与连线同时删除，深色中文／浅色英文与 720px 断点；验证后清理。不把本次检查描述为原生桌面或服务端联调。
 - 改动集中于工作流交互／样式及新增图标，未重复前端全量和未受影响的 Rust／CoreService 测试。
+
+## S31：节点编辑与 JSON 高亮（2026-09-17）
+
+- `node-inspector.test.tsx` 新增失败回归先确认缺少 Node ID 输入。最终 5 项通过，覆盖显式改名、重复名称反馈及取消；待提交 ID 会阻止旧文档误保存。
+- `rename-node.test.ts` 10 项验证入口／边／分支／循环／嵌套绑定／输出／坐标的完整重命名、Pointer 转义及非引用数据不变，拒绝重复／空／四种保留名称；源文档保持不变。
+- `inspector-resize.test.tsx` 2 项覆盖实际指针事件、键盘、宽度边界、持久化和双击复位；`schema-fields.test.tsx` 7 项覆盖 JSON 高亮、HTML 转义、无效草稿、错误恢复、外部更新以及既有表单语义。两项属性栏标签回归通过明确的本地化 aria-label 修复。
+- 其余 `workflow-canvas`、`workflow-model`、`provider-creation`、`provider-cloud-ui`、`provider-compatibility`、`service-bindings`、`session-creation`、`connection-dialog` 八文件／44 项通过。本批合计 68 个不同用例；采用受影响组件及表单定向回归，未重复完整前端或未变更的 Rust／CoreService 套件。
+- 浏览器验证实际拖动到 522px、刷新保持、双击恢复 328px，改名后边与下游 from 读回更新、重名错误不改图；JSON 输入层与高亮层 scrollTop 均为 92px，原生 Ctrl+Z 可恢复缺失括号并清除错误。双主题双语言通过，浏览器错误日志为空。
+- `npm run desktop:build` 的类型检查、Vite、Rust release 和 NSIS 打包通过，另有 662 项静态中文文案检查。浏览器测试为隔离夹具，无生产工作流改写、无新增服务端联调。
