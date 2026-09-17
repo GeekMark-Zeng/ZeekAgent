@@ -314,3 +314,11 @@ npm run desktop:build
 - 导航 Logo 水平／垂直中心偏移均为 0px；深色填充 rgb(87,183,247)，浅色 rgb(22,120,189)，根页面 scrollY=0。会话图标为双对话气泡，不再使用 Copy 的重叠矩形。
 - `npm test -- tests/presentation.test.tsx tests/menu-icons.test.tsx tests/window-controls.test.tsx`：3 文件／31 项通过。类型检查和 `npm run desktop:build` 的 TypeScript／Vite、Rust release、NSIS 打包通过。
 - 仅视觉和图标资产调整，未新增逻辑单元测试或重复前端／服务端全量套件。临时验证页面已清理；生成了既有其他平台图标，但没有执行那些平台的原生运行验收。
+
+## S30：连线删除与节点属性（2026-09-17）
+
+- 先确认两个回归失败：边选中状态未保留；节点与关联边删除回调覆盖。`workflow-canvas.test.tsx` 的 7 项最终通过，覆盖尺寸保留、删除选择清理、分支路由和原子删除。
+- `workflow-model.test.ts` 7 项、`node-inspector.test.tsx` 3 项、`menu-icons.test.tsx` 3 项通过，共 20 项不同测试。属性编辑保留 Schema、权限、绑定和额外字段，JSON 与分组表单可往返。
+- 类型检查、657 项中文文案检查以及 `npm run desktop:build` 通过。ui-vendor 为 572.95kB，保留 Vite 非阻断体积提示。
+- 隔离浏览器夹具复用生产组件，验证指针选线、Delete、Backspace、垃圾桶删除、分支规则入口、节点与连线同时删除，深色中文／浅色英文与 720px 断点；验证后清理。不把本次检查描述为原生桌面或服务端联调。
+- 改动集中于工作流交互／样式及新增图标，未重复前端全量和未受影响的 Rust／CoreService 测试。

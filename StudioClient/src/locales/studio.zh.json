@@ -430,5 +430,18 @@
   "Drag to dock. Shift-drag to float.": "\u62d6\u52a8\u6807\u7b7e\u4ee5\u505c\u9760\uff1b\u6309\u4f4f Shift \u62d6\u52a8\u4ee5\u6d6e\u52a8\u3002",
   "Opened panel": "\u5df2\u6253\u5f00\u9762\u677f",
   "Closed panel": "\u5df2\u5173\u95ed\u9762\u677f",
-  "Docked panel": "\u5df2\u505c\u9760\u9762\u677f"
+  "Docked panel": "\u5df2\u505c\u9760\u9762\u677f",
+  "Drag nodes \u00b7 Connect handles \u00b7 Select a line to delete it": "\u62d6\u52a8\u8282\u70b9 \u00b7 \u8fde\u63a5\u7aef\u70b9 \u00b7 \u9009\u4e2d\u8fde\u7ebf\u540e\u53ef\u5220\u9664",
+  "connections selected": "\u6761\u8fde\u7ebf\u5df2\u9009\u4e2d",
+  "Delete selected connections": "\u5220\u9664\u9009\u4e2d\u7684\u8fde\u7ebf",
+  "Edit branch routing rules": "\u7f16\u8f91\u5206\u652f\u8def\u7531\u89c4\u5219",
+  "Select a node": "\u9009\u62e9\u4e00\u4e2a\u8282\u70b9",
+  "Configure workflow outputs in the Document tab.": "\u5728\u300c\u6587\u6863\u300d\u6807\u7b7e\u4e2d\u914d\u7f6e\u5de5\u4f5c\u6d41\u8f93\u51fa\u3002",
+  "Click a node on the canvas to configure its behavior.": "\u70b9\u51fb\u753b\u5e03\u4e0a\u7684\u8282\u70b9\uff0c\u67e5\u770b\u548c\u8c03\u6574\u5b83\u7684\u884c\u4e3a\u3002",
+  "Edit node JSON": "\u7f16\u8f91\u8282\u70b9 JSON",
+  "Node JSON": "\u8282\u70b9 JSON",
+  "Entry node": "\u5165\u53e3\u8282\u70b9",
+  "Data & bindings": "\u6570\u636e\u4e0e\u7ed1\u5b9a",
+  "Execution & safety": "\u6267\u884c\u4e0e\u5b89\u5168",
+  "Node permissions stay within the workflow permissions.": "\u8282\u70b9\u6743\u9650\u53d7\u5de5\u4f5c\u6d41\u6743\u9650\u7ea6\u675f\u3002"
 }

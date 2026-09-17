@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 import { useState } from "react";
-import { act, cleanup, render } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  render,
+  fireEvent,
+  screen,
+} from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { ReactFlowProps } from "@xyflow/react";
 import type { CanvasNode } from "../src/features/workflows/workflow-model";
@@ -9,21 +15,31 @@ vi.mock("@xyflow/react", async () => ({
   ...(await vi.importActual<typeof import("@xyflow/react")>("@xyflow/react")),
   ReactFlow: (props: ReactFlowProps<CanvasNode>) => {
     flow.props = props;
-    return null;
+    return props.children;
   },
+}));
+vi.mock("../src/preferences", () => ({
+  usePreferences: () => ({ preferences: { language: "en" } }),
 }));
 import { WorkflowCanvas } from "../src/features/workflows/WorkflowCanvas";
 import { newDocument, newNode } from "../src/features/workflows/workflow-model";
 import type { RecordValue } from "../src/state/records";
 afterEach(cleanup);
 
-function Editor({ onChange }: { onChange: (document: RecordValue) => void }) {
-  const [document, setDocument] = useState(newDocument);
+function Editor({
+  onChange,
+  initial = newDocument(),
+}: {
+  onChange: (document: RecordValue) => void;
+  initial?: RecordValue;
+}) {
+  const [document, setDocument] = useState(initial);
+  const [selected, onSelect] = useState("start");
   return (
     <WorkflowCanvas
       document={document}
-      selected="start"
-      onSelect={() => {}}
+      selected={selected}
+      onSelect={onSelect}
       onChange={(next) => {
         setDocument(next);
         onChange(next);
@@ -139,7 +155,12 @@ it("applies external document edits and debugger decorations while retaining nod
 it("removes a selected node and its connected edges from both the canvas and workflow document", () => {
   const onChange = vi.fn();
   render(<Editor onChange={onChange} />);
-  act(() => flow.props.onNodesChange!([{ type: "remove", id: "start" }]));
+  act(() =>
+    flow.props.onDelete!({
+      nodes: [flow.props.nodes![0]],
+      edges: flow.props.edges!,
+    }),
+  );
   expect(flow.props.nodes?.map((node) => node.id)).toEqual(["END"]);
   expect(flow.props.edges).toEqual([]);
   expect(onChange.mock.lastCall![0]).toMatchObject({
@@ -147,4 +168,96 @@ it("removes a selected node and its connected edges from both the canvas and wor
     edges: [],
     entry: "",
   });
+});
+
+it("retains edge selection without saving it as workflow data", () => {
+  const onChange = vi.fn();
+  render(<Editor onChange={onChange} />);
+  act(() =>
+    flow.props.onEdgesChange!([
+      { type: "select", id: "edge:0", selected: true },
+    ]),
+  );
+  expect(flow.props.edges?.[0].selected).toBe(true);
+  expect(flow.props.nodes?.every((node) => !node.selected)).toBe(true);
+  expect(onChange).not.toHaveBeenCalled();
+});
+
+it("deletes only selected connections and clears selection when edge indices shift", () => {
+  const initial = {
+    ...newDocument(),
+    nodes: { start: newNode("agent"), next: newNode("agent") },
+    edges: [
+      { from: "start", to: "END" },
+      { from: "start", to: "next" },
+    ],
+  };
+  const onChange = vi.fn();
+  render(<Editor initial={initial} onChange={onChange} />);
+  act(() =>
+    flow.props.onEdgesChange!([
+      { type: "select", id: "edge:0", selected: true },
+    ]),
+  );
+  fireEvent.click(
+    screen.getByRole("button", { name: "Delete selected connections" }),
+  );
+  expect(onChange.mock.lastCall![0]).toEqual({
+    ...initial,
+    edges: [{ from: "start", to: "next" }],
+  });
+  expect(flow.props.edges?.[0]).toMatchObject({
+    source: "start",
+    target: "next",
+    selected: false,
+  });
+  expect(
+    screen.queryByRole("button", { name: "Delete selected connections" }),
+  ).toBeNull();
+});
+
+it("opens branch rules instead of deleting a derived route", () => {
+  const onChange = vi.fn();
+  render(
+    <Editor
+      initial={{
+        ...newDocument(),
+        nodes: { start: newNode("branch") },
+        edges: [],
+      }}
+      onChange={onChange}
+    />,
+  );
+  act(() =>
+    flow.props.onEdgesChange!([
+      { type: "select", id: "route:start:0", selected: true },
+    ]),
+  );
+  expect(
+    screen.queryByRole("button", { name: "Delete selected connections" }),
+  ).toBeNull();
+  fireEvent.click(
+    screen.getByRole("button", { name: "Edit branch routing rules" }),
+  );
+  expect(flow.props.nodes?.find((node) => node.id === "start")?.selected).toBe(
+    true,
+  );
+  expect(onChange).not.toHaveBeenCalled();
+});
+
+it("removes a node and its connections atomically when the canvas deletes both", () => {
+  const onChange = vi.fn();
+  render(<Editor onChange={onChange} />);
+  const deleted = { nodes: [flow.props.nodes![0]], edges: flow.props.edges! };
+  act(() => {
+    flow.props.onNodesChange!([{ type: "remove", id: "start" }]);
+    flow.props.onEdgesChange!([{ type: "remove", id: "edge:0" }]);
+    flow.props.onDelete?.(deleted);
+  });
+  expect(onChange.mock.lastCall![0]).toMatchObject({
+    nodes: {},
+    edges: [],
+    entry: "",
+  });
+  expect(onChange.mock.lastCall![0].nodes).toEqual({});
 });

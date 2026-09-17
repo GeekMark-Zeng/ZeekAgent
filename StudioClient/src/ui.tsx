@@ -2,6 +2,8 @@ import { Localized } from "./i18n";
 import { BrandMark } from "./brand/BrandMark";
 import {
   Pulse,
+  FloppyDisk,
+  Bug,
   PencilSimple,
   Translate,
   User,
@@ -73,6 +75,8 @@ import {
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 export const icons = {
   activity: Pulse,
+  save: FloppyDisk,
+  bug: Bug,
   edit: PencilSimple,
   language: Translate,
   person: User,

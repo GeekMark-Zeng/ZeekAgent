@@ -16,12 +16,13 @@ import {
   resolveSchema,
   validateBody,
 } from "../../contracts/schema-tools";
-import { Badge, Button, Field, Glyph, SectionTitle, Tabs } from "../../ui";
+import { Badge, Button, Glyph, SectionTitle, Tabs } from "../../ui";
 import { OperationMenu } from "../shared/OperationMenu";
 import { SchemaFields } from "../shared/SchemaFields";
 import { DataView } from "../shared/DataView";
 import { JobMonitor } from "../shared/JobMonitor";
 import { Localized } from "../../i18n";
+import { NodeInspector } from "./NodeInspector";
 import { WorkflowCanvas } from "./WorkflowCanvas";
 import { WorkflowDebugger, type Decorations } from "./WorkflowDebugger";
 import {
@@ -317,31 +318,6 @@ function WorkflowEditor({
     });
   const current = record(record(document).nodes),
     active = record(current[selected]);
-  const kind = nodeKinds[text(active.type) as NodeKind];
-  const nodeSchema = resolveSchema(kind ? schemas[kind.schema] : {});
-  const primaryNodeFields = [
-    "prompt",
-    "agent_ref",
-    "model_ref",
-    "server_ref",
-    "tool_name",
-    "workflow_ref",
-    "workflow_digest",
-    "permission",
-    "on_error",
-  ];
-  const nodeEditorSchema = {
-    ...nodeSchema,
-    properties: Object.fromEntries(
-      Object.entries(record(nodeSchema.properties)).sort(([left], [right]) => {
-        const order = (key: string) =>
-          primaryNodeFields.includes(key)
-            ? primaryNodeFields.indexOf(key)
-            : primaryNodeFields.length;
-        return order(left) - order(right);
-      }),
-    ),
-  };
   const available = Array.isArray(capabilities.row.workflow_node_types)
     ? capabilities.row.workflow_node_types
     : [];
@@ -421,11 +397,15 @@ function WorkflowEditor({
           ))}
         </select>
         <div className="spacer" />
-        <Button disabled={busy || !document} onClick={() => void validate()}>
+        <Button
+          icon="success"
+          disabled={busy || !document}
+          onClick={() => void validate()}
+        >
           Validate
         </Button>
         <Button
-          icon="check"
+          icon="save"
           disabled={
             busy ||
             !document ||
@@ -446,7 +426,7 @@ function WorkflowEditor({
         </Button>
         <Button
           primary
-          icon="play"
+          icon="bug"
           disabled={
             !saved || !workflow.row.current_version_id || !workflow.row.enabled
           }
@@ -465,7 +445,7 @@ function WorkflowEditor({
           }}
         />
         <span className="muted small">
-          Drag nodes · Connect handles · Delete selected edges
+          Drag nodes · Connect handles · Select a line to delete it
         </span>
       </div>
       <div className="workflow-layout">
@@ -542,56 +522,23 @@ function WorkflowEditor({
             ))}
         </div>
         <aside className="node-inspector" ref={inspector}>
-          <div className="eyebrow">NODE PROPERTIES</div>
-          {kind && document ? (
-            <>
-              <h3>
-                <Glyph name={kind.icon} />
-                {kind.label}
-              </h3>
-              <Field label="Node ID">
-                <input value={selected} readOnly />
-              </Field>
-              <Button
-                icon="play"
-                onClick={() => update({ ...document, entry: selected })}
-                disabled={document.entry === selected}
-              >
-                Set entry node
-              </Button>
-              <SchemaFields
-                key={selected}
-                schema={nodeEditorSchema}
-                value={active}
-                onChange={(value) =>
-                  update({
-                    ...document,
-                    nodes: { ...current, [selected]: value },
-                  })
-                }
-                label="Node configuration"
-              />
-              <Button
-                icon="trash"
-                danger
-                onClick={() => {
-                  update(removeNode(document, selected));
-                  setSelected("");
-                }}
-              >
-                Remove node
-              </Button>
-            </>
-          ) : (
-            <p className="muted">Select a node to edit its properties.</p>
-          )}
-          <div className="inline-notice">
-            <Glyph name="shield" />
-            <span>
-              V1 supports five node types. Permissions cannot exceed the parent
-              workflow.
-            </span>
-          </div>
+          <NodeInspector
+            key={selected}
+            id={selected}
+            node={active}
+            isEntry={document?.entry === selected}
+            onChange={(value) =>
+              document &&
+              update({ ...document, nodes: { ...current, [selected]: value } })
+            }
+            onSetEntry={() =>
+              document && update({ ...document, entry: selected })
+            }
+            onRemove={() => {
+              if (document) update(removeNode(document, selected));
+              setSelected("");
+            }}
+          />
         </aside>
       </div>
       {diagnostics !== undefined && (

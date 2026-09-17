@@ -69,6 +69,9 @@ export function WorkflowCanvas({
 }) {
   const sourceNodes = useMemo(() => graphNodes(document), [document]);
   const [nodes, setNodes] = useState(sourceNodes);
+  const [edgeSelection, setEdgeSelection] = useState<Record<string, string>>(
+    {},
+  );
   // Document edits replace semantic data and positions, while the canvas keeps
   // its measured dimensions and drag state. Dropping measurements hides nodes
   // until React Flow can measure them again on the next animation frame.
@@ -82,7 +85,7 @@ export function WorkflowCanvas({
     () =>
       nodes.map((node) => ({
         ...node,
-        selected: node.id === selected,
+        selected: node.id === selected && !Object.keys(edgeSelection).length,
         data: {
           ...node.data,
           status: statuses[node.id],
@@ -94,9 +97,34 @@ export function WorkflowCanvas({
           ),
         },
       })),
-    [nodes, selected, statuses, breakpoints],
+    [nodes, selected, statuses, breakpoints, edgeSelection],
   );
-  const edges = useMemo(() => graphEdges(document), [document]);
+  const edges = useMemo(
+    () =>
+      graphEdges(document).map((edge) => ({
+        ...edge,
+        selected:
+          edgeSelection[edge.id] ===
+          JSON.stringify([edge.source, edge.target, edge.label]),
+      })),
+    [document, edgeSelection],
+  );
+  const selectedEdges = edges.filter((edge) => edge.selected);
+  const deleteEdges = (ids: Set<string>) => {
+    const removable = new Set(
+      edges
+        .filter((edge) => ids.has(edge.id) && edge.deletable !== false)
+        .map((edge) => edge.id),
+    );
+    if (!removable.size) return;
+    setEdgeSelection({});
+    onChange({
+      ...document,
+      edges: records(document.edges).filter(
+        (_, index) => !removable.has(`edge:${index}`),
+      ),
+    });
+  };
   return (
     <ReactFlowProvider>
       <ReactFlow
@@ -111,23 +139,51 @@ export function WorkflowCanvas({
               next = moveNodes(next, [
                 { id: change.id, position: change.position },
               ]);
-            if (change.type === "remove") next = removeNode(next, change.id);
           }
           if (next !== document) onChange(next);
         }}
         onEdgesChange={(changes) => {
-          const deleted = new Set(
-            changes
-              .filter((change) => change.type === "remove")
-              .map((change) => change.id),
+          setEdgeSelection((current) => {
+            const next = { ...current };
+            for (const change of changes) {
+              if (change.type !== "select") continue;
+              const edge = edges.find((edge) => edge.id === change.id);
+              if (change.selected && edge)
+                next[edge.id] = JSON.stringify([
+                  edge.source,
+                  edge.target,
+                  edge.label,
+                ]);
+              else delete next[change.id];
+            }
+            return next;
+          });
+          if (
+            changes.some(
+              (change) => change.type === "select" && change.selected,
+            )
+          )
+            onSelect("");
+        }}
+        onDelete={({ nodes: deletedNodes, edges: deletedEdges }) => {
+          // React Flow reports node and edge removals separately. Persist one
+          // combined edit so an edge callback cannot restore a deleted node.
+          const ids = new Set(
+            deletedEdges
+              .filter((edge) => edge.deletable !== false)
+              .map((edge) => edge.id),
           );
-          if (deleted.size)
-            onChange({
-              ...document,
-              edges: records(document.edges).filter(
-                (_, index) => !deleted.has(`edge:${index}`),
-              ),
-            });
+          let next = {
+            ...document,
+            edges: records(document.edges).filter(
+              (_, index) => !ids.has(`edge:${index}`),
+            ),
+          };
+          for (const node of deletedNodes)
+            next = removeNode(next, node.id) as typeof next;
+          setEdgeSelection({});
+          if (deletedNodes.some((node) => node.id === selected)) onSelect("");
+          onChange(next);
         }}
         onConnect={(connection) => {
           if (
@@ -151,16 +207,59 @@ export function WorkflowCanvas({
               ],
             });
         }}
-        onNodeClick={(_, node) => onSelect(node.id)}
+        onNodeClick={(_, node) => {
+          setEdgeSelection({});
+          onSelect(node.id);
+        }}
+        onPaneClick={() => {
+          setEdgeSelection({});
+          onSelect("");
+        }}
+        deleteKeyCode={["Backspace", "Delete"]}
         fitView
         fitViewOptions={{ padding: 0.17 }}
         minZoom={0.2}
         maxZoom={1.4}
-        defaultEdgeOptions={{ type: "smoothstep" }}
+        defaultEdgeOptions={{ type: "smoothstep", interactionWidth: 24 }}
         aria-label="Workflow canvas"
       >
         <Background gap={22} size={1} />
         <FlowControls />
+        {!!selectedEdges.length && (
+          <Panel position="bottom-center">
+            <Localized>
+              <div className="flow-edge-actions">
+                <Glyph name="graph" size={16} />
+                <span>
+                  {selectedEdges.length} <span>connections selected</span>
+                </span>
+                {selectedEdges.some((edge) => edge.deletable !== false) ? (
+                  <>
+                    <kbd data-no-i18n>Del</kbd>
+                    <IconButton
+                      icon="trash"
+                      label="Delete selected connections"
+                      onClick={() =>
+                        deleteEdges(
+                          new Set(selectedEdges.map((edge) => edge.id)),
+                        )
+                      }
+                    />
+                  </>
+                ) : (
+                  <IconButton
+                    icon="edit"
+                    label="Edit branch routing rules"
+                    onClick={() => {
+                      onSelect(selectedEdges[0].source);
+                      setEdgeSelection({});
+                    }}
+                  />
+                )}
+              </div>
+            </Localized>
+          </Panel>
+        )}
       </ReactFlow>
     </ReactFlowProvider>
   );
