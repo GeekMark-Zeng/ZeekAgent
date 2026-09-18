@@ -205,10 +205,10 @@ cargo test --manifest-path src-tauri/Cargo.toml --no-default-features --test liv
 
 真实模型编码评测使用服务端 [list/run/compare 操作手册](../../CoreService/docs/implementation/coding-evaluation.md)。该工具消费现有 API 并执行验收程序，应由用户明确选择专门环境和模型；客户端的本地协议替身验证只证明请求、流和诊断接通，不代表模型能力提升。
 
-## rc.68 首条消息创建升级
+## rc.69 首轮优先与异步标题升级
 
-本版 Studio 需要支持 API rc.68 的 CoreService。旧 `createSession` 已移除，创建必须携带 input，服务先生成标题并一次返回会话和首轮；客户端不会兼容回退为旧的两次请求。请先配置有效模型，再发送新会话首条消息。标题生成失败不会保留空会话，客户端保留草稿供重试。
+本版 Studio 配套 API rc.69。POST sessions 仍携带完整首条 input，立即返回会话、首轮和持久标题 Job。先显示临时标题，主任务开始；后台标题在首轮结束或等待人工处理后生成。标题失败不影响主任务，Context 可查看标题 Job 并显式恢复；重新打开会话通过 getSessionTitleJob 找回它，历史 404 正常。
 
-服务包名仍是 0.1.0rc2，旧 rc2 安装包不包含此次源码更新。内置模式通过 `npm run desktop:dev`／`npm run desktop:build` 按源码指纹重建运行时；更新后的安装包已包含 rc.68。外部模式需要同步更新运行服务的环境，仅替换客户端不能升级外部 CoreService。构建和哈希见 [交付产物](release-artifacts.md)。
+服务包名仍为 0.1.0rc2，旧 rc2／rc.68 包不包含本次新接口。内置模式通过 `npm run desktop:dev`／`npm run desktop:build` 按源码指纹更新运行时；安装版使用更新包。外部模式必须同步升级服务，不能仅更新 React。当前产物见 [构建清单](release-artifacts.md)。
 
-Rust 对首条消息创建等待最多 90 秒，普通请求和 SSE 不变。网络中断、响应未知时请用保留的原请求重试；不要改键重复创建。成功持久化的请求可幂等重放，提交前服务中断仍可能产生远端标题计费。无业务数据库迁移；现有会话可继续追加消息及手动重命名。
+客户端保留创建请求 90 秒传输上限，但不主动等标题；标题 Job 的 60 秒上限由服务执行。未知创建响应使用原幂等键重试，重放可能仍返回旧临时标题，客户端会重新 GET 最新 Session。手动改名优先，未知用量不补零。没有数据库迁移，现有会话的后续消息／分叉／导入继续使用各自入口。

@@ -158,22 +158,30 @@ ResizableInspector 把栏宽作为客户端外观状态存入 `zeek-studio-workf
 
 HighlightedTextarea 是共用 JSON 表单的展示适配：原生 textarea 负责所有输入和焦点，aria-hidden 的高亮层只展示 highlight.js 转义后的标记，滚动位置同步。SchemaFields 保留 JSON draft、最后成功提交值与自定义有效性；高亮不参与数据序列化或 CoreService 请求。未引入新的编辑器依赖。
 
-## 空白对话与首条消息（S34，S35 迁移至 rc.68）
+## 空白对话与首条消息（S34–S37，当前 rc.69）
 
 App 的新建入口只清空 selectedSessionId、生成草稿标识并打开对话页。空白页始终呈现 Composer，不以列表首项替代草稿。工作区、执行方式、Agent 与模型先在本地编辑，未指定 mode 时省略字段，让服务解析默认 Agent。
 
 首次发送现在只调用 createSessionFromMessage，完整 UserInput 一并提交，不传 title，也不再随后调用 createTurn。服务返回 SessionStarted：从 session 读取 ID／标题／版本，从 run.run_id 启动现有快照与 SSE 流；后续消息继续 createTurn。Session 的 ETag 与 Run 的版本分开使用。主输入框和高级表单共用 DraftSessionCreation，将一次逻辑创建的完整正文与 requestId 固定，失败重试保持相同输入；成功接受后清除草稿。旧的首行标题算法及 SessionCreate 公共类型已删除。
 
-CoreApi.acceptSessionStart 仅缓存真实 session 对象，同时在独立内存表中保存创建回执。ConversationPage 保留草稿转为会话时的组件身份，使用返回的首轮 ID；重新进入该会话也能从回执找回 Run。SessionTitleUsage 单独展示回执中的 title_usage，不并入 Run 用量、不把 null 转成零。连接清理同步移除回执；该接口没有标题用量历史查询，客户端不承诺重启后仍可读。
+CoreApi.acceptSessionStart 保存原接受回执并登记 title_job_id，但不会用旧版本 session 覆盖更新的缓存。接受／幂等重放后额外 GET 当前 Session，避免临时标题覆盖正式或手动标题。ConversationPage 保留草稿转换时的组件身份，直接使用返回首轮 ID，不等待标题任务完成。
 
-Rust CoreClient 对 createSessionFromMessage 使用 90 秒读取／总请求上限，给服务端 60 秒标题调用和提交留出响应时间。常规请求和 SSE 保持原有 Client 与超时；两者共用端点校验、禁止重定向、回环解析、错误解码和取消语义。Tauri Channel 传输边界不变，React 不直接调用服务。
+Rust CoreClient 保留 createSessionFromMessage 的 90 秒读取／总上限，rc.69 正常接受不会等待标题调用。常规请求和 SSE 保持原有 Client 与超时；两者共用端点校验、禁止重定向、回环解析、错误解码和取消语义。Tauri Channel 传输边界不变，React 不直接调用服务。
 
 附件可在会话创建前上传且不带 session_id。创建请求携带 artifact ID、图片 detail 和 mentioned_agents；服务负责标题模型能力、配置一致性及业务事务。空白页不为 `/plan` 等会话命令创建新运行；不需要会话的目录／帮助命令仍走 executeCommand。已发起的创建完成时不抢占用户新打开的页面。
 
-标题生成与其输入裁剪、结构化输出、失败和远端计费边界均由服务控制，见 CoreService 的 [首条消息契约](../../CoreService/docs/implementation/session-start.md)。成功接受后同键重放不会重复生成标题；提交前进程中断可能已产生远端调用，客户端不承诺模型恰好调用一次。
+标题生成与输入裁剪、结构化输出及计费边界由服务控制，见 [首条消息契约](../../CoreService/docs/implementation/session-start.md)。rc.69 接受请求只保存首轮与标题 Job，幂等重放不重复派发首轮；后台任务中断恢复时仍不保证远端模型恰好调用一次。
 
 ## 工作副本准备状态（S36）
 
 工作副本 Job 的 job.status 事件含 session_id／job_id，但没有 run_id；仅依赖按 Run 过滤的 SSE 无法得知准备失败。ConversationPage 使用独立 getWorkingCopy 查询，在 preparing 时每 1.2 秒强制刷新，终态、断连或卸载即清理定时器。读取仍通过 Rust／Tauri Channel，不新增浏览器 HTTP。ChangesPanel 共享缓存，只在 ready 时读取变更列表并显示捕获入口。
 
 WorkingCopyNotice 在对话和变更区域共享状态呈现及 Job 定位。JobMonitor 支持 failed／recovery_required 的显式恢复，只有 Operation 全为 succeeded／not_started 才放行；服务继续完成最终版本和副作用核验。工作副本／分叉 Job 状态变化会刷新 getWorkingCopy，恢复后的准备和后续 Run 使用原流程。此层不自动更换工作区路径、修改目录身份或构造成功状态。
+
+## 异步标题观察（S37）
+
+useSessionTitleJob 在 ConversationPage 观察 getSessionTitleJob，与 Run 的生命周期和 Context 标签是否显示无关。queued／running／waiting_approval 每 1.5 秒读取；终态、断连或离开会话页清理定时器。再次打开或重连时刷新已缓存任务，能发现其他客户端恢复后的结果。历史 404 表示无标题 Job，停止观察，不显示错误或反复轮询。
+
+ClientProvider 原有服务级 SSE 在 run.finished 后继续存在，job.status／configuration.changed 会刷新已观察的会话与列表，标题变化不依赖 Run 订阅是否结束。标题 Job 成功时还会主动 GET Session 并刷新 listSessions，覆盖晚订阅／丢失创建回执的情况。绝不将 Job.result.title 直接 PATCH 或写入 Session：applied=false 时以实际 Session 为准，尊重服务端的手动改名保护。
+
+SessionTitleUsage 读取 Job.result.usage，保持独立账单与未知值；旧 rc.68 接受回执没有 title_job_id 时保留其同步 title_usage。新的 getSessionTitleJob 在更多操作中有独立图标，并进入原有 JobMonitor，复用诊断、版本绑定和显式恢复流程。所有新读取仍由 Rust／Tauri Channel 处理。

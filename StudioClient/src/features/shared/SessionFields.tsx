@@ -77,7 +77,7 @@ export function SessionFields({
         <LoadMore operation="listWorkspaces" data={workspaces.data} />
         <Field
           label="First message"
-          hint="CoreService generates the title and starts the first run from this message."
+          hint="The conversation starts immediately. Its title will update in the background."
         >
           <textarea
             aria-label="First message"

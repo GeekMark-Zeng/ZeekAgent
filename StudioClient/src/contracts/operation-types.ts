@@ -15,6 +15,7 @@ export interface Operations {
   exportWorkspace: { path: { "workspace_id": Schemas["Id"] }; query: {  }; body: Schemas["WorkspaceExport"]; response: Schemas["JobAccepted"] };
   listSessions: { path: {  }; query: { "limit"?: number; "cursor"?: Schemas["Cursor"]; "snapshot_cursor"?: Schemas["Cursor"]; "workspace_id"?: Schemas["Id"]; "archived"?: boolean; "parent_session_id"?: Schemas["Id"] }; body: never; response: Schemas["SessionPage"] };
   createSessionFromMessage: { path: {  }; query: {  }; body: Schemas["SessionFromMessage"]; response: Schemas["SessionStarted"] };
+  getSessionTitleJob: { path: { "session_id": Schemas["Id"] }; query: {  }; body: never; response: Schemas["Job"] };
   getSession: { path: { "session_id": Schemas["Id"] }; query: {  }; body: never; response: Schemas["Session"] };
   patchSession: { path: { "session_id": Schemas["Id"] }; query: {  }; body: Schemas["SessionPatch"]; response: Schemas["Session"] };
   getSessionTree: { path: { "session_id": Schemas["Id"] }; query: {  }; body: never; response: Schemas["SessionTree"] };

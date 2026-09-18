@@ -408,7 +408,7 @@ export function Composer({
         </div>
         {!sessionId && sending && creationStarted && (
           <p className="composer-retry-note" role="status">
-            Generating a title and starting your conversation…
+            Starting your conversation…
           </p>
         )}
         {!sessionId && creationStarted && !sending && (

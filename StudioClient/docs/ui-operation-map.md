@@ -1,6 +1,6 @@
 # 逐接口入口映射
 
-当前契约共 151 个操作。以下是代码接入映射；真实环境验收范围见 [测试说明](testing.md)。
+当前契约共 152 个操作。以下是代码接入映射；真实环境验收范围见 [测试说明](testing.md)。
 
 专用页面中没有常驻按钮的低频操作，通过相同功能区域的「更多操作」访问完整 Schema 表单；确认结果由共用 OperationResult／JobMonitor 继续处理。全部主动 CoreService 请求、响应和 SSE 均由 Rust 处理，再通过 Tauri Channel 交给 React。
 
@@ -21,7 +21,8 @@
 | Workspaces | `importWorkspace` | `POST /api/v1/workspaces/{workspace_id}/imports` | [设置 → 工作区](../src/features/settings/WorkspaceSettings.tsx) | 已接入 |
 | Workspaces | `exportWorkspace` | `POST /api/v1/workspaces/{workspace_id}/exports` | [设置 → 工作区](../src/features/settings/WorkspaceSettings.tsx) | 已接入 |
 | Sessions | `listSessions` | `GET /api/v1/sessions` | [会话栏／会话更多操作](../src/App.tsx) | 已接入 |
-| Sessions | `createSessionFromMessage` | `POST /api/v1/sessions` | [首条消息输入／高级创建表单](../src/features/conversation/draft-session.ts) | 已接入；返回 session/run/title_usage，不重复创建轮次 |
+| Sessions | `createSessionFromMessage` | `POST /api/v1/sessions` | [首条消息输入／高级创建表单](../src/features/conversation/draft-session.ts) | 已接入；返回 session/run/title_usage/title_job_id，立即开始首轮 |
+| Sessions | `getSessionTitleJob` | `GET /api/v1/sessions/{session_id}/title-job` | [独立标题观察／Context 用量／Job 详情](../src/state/use-session-title-job.ts) | 已接入；历史 404 正常，成功后读取 Session |
 | Sessions | `getSession` | `GET /api/v1/sessions/{session_id}` | [会话栏／会话更多操作](../src/App.tsx) | 已接入 |
 | Sessions | `patchSession` | `PATCH /api/v1/sessions/{session_id}` | [会话栏／会话更多操作](../src/App.tsx) | 已接入 |
 | Sessions | `getSessionTree` | `GET /api/v1/sessions/{session_id}/tree` | [会话栏／会话更多操作](../src/App.tsx) | 已接入 |

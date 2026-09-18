@@ -60,7 +60,7 @@ export function OperationResult({
       />
       {row.job_id ? (
         <JobMonitor id={text(row.job_id)} />
-      ) : operation === "getJob" && row.id ? (
+      ) : ["getJob", "getSessionTitleJob"].includes(operation) && row.id ? (
         <JobMonitor id={text(row.id)} />
       ) : (
         <DataView value={value} />

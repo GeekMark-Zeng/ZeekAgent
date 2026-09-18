@@ -284,6 +284,7 @@ export interface Schemas {
   ProviderTestJobResult: import("./models/ProviderTestJobResult").ProviderTestJobResult;
   ModelDiscoveryJobResult: import("./models/ModelDiscoveryJobResult").ModelDiscoveryJobResult;
   WorkflowConversionJobResult: import("./models/WorkflowConversionJobResult").WorkflowConversionJobResult;
+  SessionTitleJobResult: import("./models/SessionTitleJobResult").SessionTitleJobResult;
   JobResult: import("./models/JobResult").JobResult;
   RunQuestion: import("./models/RunQuestion").RunQuestion;
   RunQuestionPage: import("./models/RunQuestionPage").RunQuestionPage;

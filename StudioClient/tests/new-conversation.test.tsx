@@ -49,7 +49,8 @@ const session = {
   version: 1,
 };
 const started = {
-  session: { ...session, title: "Repair the build pipeline" },
+  title_job_id: "title-job",
+  session: { ...session, title: "Fix the build" },
   run: {
     run_id: "first-run",
     turn_id: "first-turn",
@@ -58,11 +59,11 @@ const started = {
     version: 1,
   },
   title_usage: {
-    input_tokens: 20,
-    output_tokens: 6,
-    total_tokens: 26,
+    input_tokens: null,
+    output_tokens: null,
+    total_tokens: null,
     estimated: false,
-    source: "provider",
+    source: "unavailable",
   },
 };
 const response = (data: unknown) => ({ status: 200, headers: {}, data });
@@ -157,7 +158,7 @@ it("creates a titled session only on first send and starts its first turn", asyn
     context.api.snapshot(
       context.api.key("getSession", { path: { session_id: session.id } }),
     ).data,
-  ).toMatchObject({ title: "Repair the build pipeline" });
+  ).toMatchObject({ title: "Fix the build" });
   await waitFor(() =>
     expect(
       (screen.getByRole("textbox", { name: "Message" }) as HTMLTextAreaElement)

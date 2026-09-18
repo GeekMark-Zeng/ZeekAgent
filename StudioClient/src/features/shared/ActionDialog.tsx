@@ -315,7 +315,7 @@ function ActionForm() {
                     {sessionAttempted && (
                       <p className="muted small" role="status">
                         {busy
-                          ? "Generating a title and starting your conversation…"
+                          ? "Starting your conversation…"
                           : "Retry the first message to finish creating this session, or start a new session to change its setup."}
                       </p>
                     )}

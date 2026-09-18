@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useQuery, useCurrentSession } from "../../state/queries";
 import { useClient } from "../../state/client-context";
 import { useRunStream } from "../../state/use-run-stream";
+import { useSessionTitleJob } from "../../state/use-session-title-job";
 import {
   record,
   records,
@@ -35,6 +36,7 @@ export function ConversationPage({
   const { selectedSessionId, selectSession, workspaceId, endpoint } =
     useClient();
   const [promoted, setPromoted] = useState<{ id: string; key: string }>();
+  useSessionTitleJob(selectedSessionId, true);
   // Preserve the composer while a draft becomes a session, but never reuse
   // that session's component state when returning to an empty conversation.
   const blankKey = `draft:${endpoint}:${workspaceId}:${draftKey}:${promoted?.id || ""}`;

@@ -1,6 +1,6 @@
 # CoreService HTTP operation inventory
 
-Generated from OpenAPI 1.0.0-rc.68; 151 operations, 113 paths, 314 models.
+Generated from OpenAPI 1.0.0-rc.69; 152 operations, 114 paths, 315 models.
 
 This inventory proves contract availability, not feature implementation or acceptance. See feature-coverage.md and tasks.md.
 
@@ -20,6 +20,7 @@ This inventory proves contract availability, not feature implementation or accep
 | exportWorkspace | POST | `/api/v1/workspaces/{workspace_id}/exports` | Workspaces |
 | listSessions | GET | `/api/v1/sessions` | Sessions |
 | createSessionFromMessage | POST | `/api/v1/sessions` | Sessions |
+| getSessionTitleJob | GET | `/api/v1/sessions/{session_id}/title-job` | Jobs |
 | getSession | GET | `/api/v1/sessions/{session_id}` | Sessions |
 | patchSession | PATCH | `/api/v1/sessions/{session_id}` | Sessions |
 | getSessionTree | GET | `/api/v1/sessions/{session_id}/tree` | Sessions |

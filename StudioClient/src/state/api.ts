@@ -2,7 +2,14 @@ import { request, type RequestOptions } from "../bridge/channel-client";
 import type { ServiceResponse } from "../bridge/protocol";
 import type { OperationId } from "../contracts/operation-types";
 import operations from "../contracts/operations.json";
-import { record, records, stableKey, text, type RecordValue } from "./records";
+import {
+  record,
+  records,
+  stableKey,
+  text,
+  number,
+  type RecordValue,
+} from "./records";
 import { JobRegistry } from "./job-registry";
 
 export interface QueryState {
@@ -31,8 +38,18 @@ export class CoreApi {
         "CoreService did not return the new session and first run.",
       );
     this.sessionStarts.set(text(session.id), started);
-    this.set("getSession", { path: { session_id: text(session.id) } }, session);
-    return session;
+    if (started.title_job_id)
+      this.jobs.observe({ job_id: started.title_job_id, status: "queued" });
+    const options = { path: { session_id: text(session.id) } };
+    const cached = record(this.snapshot(this.key("getSession", options)).data);
+    const current =
+      number(cached.version) >= number(session.version) && cached.id
+        ? cached
+        : session;
+    this.set("getSession", options, current);
+    // An idempotent replay is the original acceptance snapshot, not the latest session.
+    void this.read("getSession", options, true).catch(() => {});
+    return current;
   }
   private queries = new Map<
     string,

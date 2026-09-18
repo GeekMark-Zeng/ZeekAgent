@@ -473,5 +473,15 @@
   "The reply cannot start until the workspace copy is ready. Check that the original project folder still exists and is accessible.": "\u5de5\u4f5c\u533a\u526f\u672c\u51c6\u5907\u5b8c\u6210\u524d\u65e0\u6cd5\u5f00\u59cb\u56de\u590d\u3002\u8bf7\u68c0\u67e5\u539f\u9879\u76ee\u6587\u4ef6\u5939\u662f\u5426\u4ecd\u5b58\u5728\u4e14\u53ef\u4ee5\u8bbf\u95ee\u3002",
   "The reply is queued while CoreService prepares the workspace copy.": "CoreService \u6b63\u5728\u51c6\u5907\u5de5\u4f5c\u533a\u526f\u672c\uff0c\u56de\u590d\u4efb\u52a1\u6b63\u5728\u6392\u961f\u7b49\u5f85\u3002",
   "View preparation job": "\u67e5\u770b\u51c6\u5907\u4efb\u52a1",
-  "After fixing the cause, resume the preparation job explicitly. You can also open an existing folder for a new session.": "\u6392\u9664\u539f\u56e0\u540e\uff0c\u8bf7\u663e\u5f0f\u6062\u590d\u51c6\u5907\u4efb\u52a1\u3002\u4e5f\u53ef\u4ee5\u6253\u5f00\u73b0\u5b58\u6587\u4ef6\u5939\u521b\u5efa\u65b0\u4f1a\u8bdd\u3002"
+  "After fixing the cause, resume the preparation job explicitly. You can also open an existing folder for a new session.": "\u6392\u9664\u539f\u56e0\u540e\uff0c\u8bf7\u663e\u5f0f\u6062\u590d\u51c6\u5907\u4efb\u52a1\u3002\u4e5f\u53ef\u4ee5\u6253\u5f00\u73b0\u5b58\u6587\u4ef6\u5939\u521b\u5efa\u65b0\u4f1a\u8bdd\u3002",
+  "Starting your conversation\u2026": "\u6b63\u5728\u5f00\u59cb\u5bf9\u8bdd\u2026",
+  "The conversation starts immediately. Its title will update in the background.": "\u5bf9\u8bdd\u4f1a\u7acb\u5373\u5f00\u59cb\uff0c\u6807\u9898\u968f\u540e\u5728\u540e\u53f0\u66f4\u65b0\u3002",
+  "Separate from run usage. Unreported values remain unknown.": "\u4e0e\u4efb\u52a1\u7528\u91cf\u72ec\u7acb\u7edf\u8ba1\uff0c\u672a\u62a5\u544a\u7684\u503c\u4fdd\u6301\u672a\u77e5\u3002",
+  "The title updates in the background after the first reply or when the run waits for you.": "\u9996\u8f6e\u56de\u590d\u7ed3\u675f\u6216\u4efb\u52a1\u7b49\u5f85\u4eba\u5de5\u5904\u7406\u65f6\uff0c\u6807\u9898\u4f1a\u5728\u540e\u53f0\u66f4\u65b0\u3002",
+  "Title generation failed. Your conversation is unaffected.": "\u6807\u9898\u751f\u6210\u5931\u8d25\uff0c\u5bf9\u8bdd\u4e0d\u53d7\u5f71\u54cd\u3002",
+  "Your manually edited title was kept.": "\u5df2\u4fdd\u7559\u4f60\u624b\u52a8\u4fee\u6539\u7684\u6807\u9898\u3002",
+  "View title job": "\u67e5\u770b\u6807\u9898\u4efb\u52a1",
+  "Refresh title job": "\u5237\u65b0\u6807\u9898\u4efb\u52a1",
+  "Get Session Title Job": "\u67e5\u770b\u4f1a\u8bdd\u6807\u9898\u4efb\u52a1",
+  "session_title": "\u4f1a\u8bdd\u6807\u9898"
 }

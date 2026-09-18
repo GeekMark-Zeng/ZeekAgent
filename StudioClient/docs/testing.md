@@ -372,3 +372,12 @@ npm run desktop:build
 - 修复后执行 `npm test -- tests/working-copy-status.test.tsx tests/new-conversation.test.tsx tests/ui-contracts.test.ts tests/job-registry.test.ts`：4 文件／20 项通过。准备状态模块 7 项包括精确 Job 定位、禁用未就绪捕获、无 Run 事件时刷新／终态停止、版本绑定恢复，以及 running／aborted／failed Operation 阻止恢复。语言夹具修正后通过。
 - `npm run typecheck`、`npm run check:locales`（673 项）和 `npm run desktop:build` 通过。变更集中于副本状态呈现和已有恢复入口，未重复全量前端／Rust／CoreService 套件。
 - 故障诊断通过只读数据库和文件路径检查完成，没有修改用户会话、创建目录、调用付费模型或改服务端。诊断仅有通用 job_failed，无异常栈；已确认排队 Run、失败副本／Job 与当前原目录缺失，不声称曾执行自动恢复。
+
+## S37：异步标题与首轮优先（2026-09-19）
+
+- `async-session-title.test.tsx` 最初 5 项全部失败，复现标题 Job 不发现／不更新、旧回执覆盖新标题等问题；迁移后通过。新增重开失败缓存和断线停止轮询后共 7 项通过，覆盖 Run 已结束仍能发布、lost receipt 查询、applied=false 保护、历史 404、旧 rc.68 用量、标题失败不重发和缓存版本保护。
+- `npm test -- tests/async-session-title.test.tsx tests/session-title-usage.test.tsx tests/new-conversation.test.tsx tests/session-start-contract.test.ts tests/session-creation.test.tsx tests/state-api.test.ts tests/menu-icons.test.tsx tests/operation-menu.test.tsx tests/ui-contracts.test.ts tests/working-copy-status.test.tsx`：首批 48 项通过；最后两项新增后只重跑标题文件，总计 10 文件／50 个不同测试通过。工作副本失败提示继续正常。
+- 类型检查、679 项静态中文文案检查、生成漂移检查通过；`npm run test:contracts` 五项通过。契约为 rc.69／152 操作／114 路径／315 Schema，Rust 与前端映射一致，新增菜单图形未与旧菜单重复。
+- `cargo test --manifest-path src-tauri/Cargo.toml --no-default-features --test live_core -- --ignored` 通过，使用仓库 CoreService/src 和独立临时 profile。验证原子首轮和 SSE 输出、临时标题、后台 Job 查询／正式标题／最终用量、原幂等回执与 Session 最新值区别、人工重命名。模型为本地 OpenAI 协议替身，不声称外部模型质量。
+- `npm run desktop:build` 完成新 Sidecar、前端、Rust release 和 NSIS。最终 release Python 以 -I 隔离启动，确认 getSessionTitleJob、SessionStarted.title_job_id、SessionTitleJobResult 均存在；六个关键服务模块与源码逐字节一致。
+- 未修改 Rust 传输超时或服务端实现，故未重复 61 秒传输测试和无关前端／Rust／CoreService 全量套件；未新增原生 UI 实机验收。构建保留 Vite ui-vendor 大块和 LangChain MCP beta 的非阻断提示。

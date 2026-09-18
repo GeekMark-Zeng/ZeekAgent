@@ -2,7 +2,25 @@
 
 核对日期：2026-09-19。来源：[破坏性变更](../../CoreService/docs/api/breaking-changes.md)、[当前能力](../../CoreService/docs/implementation/current-capabilities.md)、设计 OpenAPI、后端配置校验和当前客户端源码。仅修改 StudioClient，没有修改 CoreService。
 
-## 本次结论：rc.68 首条消息创建（S35）
+## 本次结论：rc.69 首轮优先与异步标题（S37）
+
+核对服务端提交 `0ea79ac`：**152 操作／114 路径／315 Schema**，关联文档 128 份。Provider／SDK 目录未变。本次没有修改 CoreService，也不保留旧的空会话创建方式。
+
+| 服务端变化 | 客户端处理 |
+|---|---|
+| 201 立即接受，title 为临时摘要 | 立即接入 run.run_id，不额外等待标题；等待文案改为开始对话 |
+| 可选 title_job_id | 登记后台 Job，严格模型同步；不要求旧 rc.68 接受回执存在此字段 |
+| 新 getSessionTitleJob | 打开会话后发现任务；重启／丢失回执仍可恢复状态和用量；历史 404 不报错、不反复观察 |
+| 标题可晚于 run.finished | 独立 Job 查询及 1.5 秒轮询，不受 Run 结束或 Context 标签隐藏影响；沿用服务级 SSE 刷新会话列表 |
+| 最终用量位于 Job.result.usage | Context 显示真实结果，null 不转零、与 Run 分离；旧回执同步用量继续按旧语义显示 |
+| failed／recovery_required | 显示标题任务错误，对话不受影响；原 JobMonitor 显式恢复，不重发首条消息 |
+| 用户改名和 applied=false | 读取实际 Session，绝不将 Job.result.title 当作一定已发布；保留用户标题 |
+| 原幂等回执可包含过时标题 | 不覆盖更新版本的 Session 缓存，接受／重放后强制读取当前 Session |
+| session_title Job/result 类型 | 生成 TypeScript、Rust 操作目录及 Schema，新增唯一菜单图标和 JobMonitor 入口 |
+
+50 项前端定向、5 项生成／契约检查和真实 Rust／CoreService 会话联调通过。真实服务验证首轮输出后标题完成、任务找回／最终用量、同键原始回执和最新 Session 的区别；本机模型协议替身不代表外部标题质量。Sidecar 按当前源码重建，详细证据见测试说明 S37。
+
+## rc.68 首条消息创建的既有适配（S35）
 
 本次只跟进服务端提交 `252bf8b` 及验收提交 `86f56ce`。契约为 **151 操作／113 路径／314 Schema**，关联文档 **128** 份。API 参考开头仍写 313 个模型，其 current-capabilities 和机器规范均为 314；客户端按机器规范生成，没有改动服务文档。
 

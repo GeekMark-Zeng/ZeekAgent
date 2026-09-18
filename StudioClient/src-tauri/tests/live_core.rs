@@ -175,13 +175,13 @@ async fn real_service_conversation_stream_and_versioned_resources() {
         .unwrap();
     assert_eq!(started.status, 201);
     let session = &started.data["session"];
-    assert_eq!(session["title"], "Native session title");
-    assert!(
-        started.data["title_usage"]["total_tokens"]
-            .as_u64()
-            .unwrap()
-            > 0
+    assert_eq!(
+        session["title"],
+        "Return Markdown and a TypeScript example."
     );
+    assert!(started.data["title_usage"]["total_tokens"].is_null());
+    assert_eq!(started.data["title_usage"]["source"], "unavailable");
+    let title_job_id = started.data["title_job_id"].as_str().unwrap().to_owned();
     let session_id = session["id"].as_str().unwrap().to_owned();
     assert_eq!(
         started.headers["location"],
@@ -196,17 +196,6 @@ async fn real_service_conversation_stream_and_versioned_resources() {
         .await
         .unwrap();
     assert_eq!(replayed.data, started.data);
-    assert_eq!(
-        requests
-            .lock()
-            .unwrap()
-            .iter()
-            .filter(|request| request["messages"]
-                .to_string()
-                .contains("Generate a concise conversation title"))
-            .count(),
-        1
-    );
     let accepted = &started.data["run"];
     let run_id = accepted["run_id"].as_str().unwrap().to_owned();
     let events = Arc::new(Mutex::new(Vec::new()));
@@ -230,6 +219,61 @@ async fn real_service_conversation_stream_and_versioned_resources() {
     assert!(
         deltas >= 2,
         "Expected native streaming deltas, received {deltas}"
+    );
+    let title_job = tokio::time::timeout(Duration::from_secs(30), async {
+        loop {
+            let job = call(
+                &client,
+                "getSessionTitleJob",
+                vec![("session_id", session_id.clone())],
+                None,
+                None,
+            )
+            .await
+            .data;
+            assert_eq!(job["id"], title_job_id);
+            assert_eq!(job["kind"], "session_title");
+            if job["status"] == "succeeded" {
+                break job;
+            }
+            assert_ne!(job["status"], "failed", "{job}");
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+    })
+    .await
+    .expect("Background title should finish after the reply");
+    assert_eq!(title_job["result"]["applied"], true);
+    assert!(
+        title_job["result"]["usage"]["total_tokens"]
+            .as_u64()
+            .unwrap()
+            > 0
+    );
+    let latest_session = call(
+        &client,
+        "getSession",
+        vec![("session_id", session_id.clone())],
+        None,
+        None,
+    )
+    .await
+    .data;
+    assert_eq!(latest_session["title"], "Native session title");
+    let replayed_after_title = client
+        .request(&start_request, &CancellationToken::new())
+        .await
+        .unwrap();
+    assert_eq!(replayed_after_title.data, started.data);
+    assert_eq!(
+        requests
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|request| request["messages"]
+                .to_string()
+                .contains("Generate a concise conversation title"))
+            .count(),
+        1
     );
     let snapshot = call(
         &client,

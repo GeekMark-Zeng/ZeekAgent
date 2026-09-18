@@ -381,3 +381,14 @@ CoreService README 中旧统计与当前实现不一致；客户端统计以机�
 - TypeScript／Vite、Rust release 和 NSIS 构建通过，沿用 rc.68 Sidecar。未修改网络协议或服务实现，未重跑无关完整套件，也未将组件测试宣称为原生 UI 或新服务联调。文档和产物同步；继续在 main 提交，无分支创建／切换。提交主题：`fix(studio): surface workspace preparation failures and job recovery`。
 
 - S36 收尾时检测到 CoreService 中有其他开发产生的未提交改动；本次没有覆盖、暂存或提交它们。构建日志确认复用 sourceHash `9249703bdd51aca980debfdfce39859045612ac59a7d2adece28570387690e12` 的已验证 rc.68 Sidecar，不把并行服务端开发计入本次验收。
+
+## S37：rc.69 首轮优先与异步标题（2026-09-19）
+
+- 对照 current-capabilities、breaking-changes 及服务端提交 0ea79ac：接受请求立即返回临时标题和首轮，新增持久 session_title Job、可选 title_job_id、getSessionTitleJob 和最终 usage/applied。同步 152 操作、114 路径、315 Schema 与 128 份来源文档；新增文字标题菜单图标，180 组固定图形检查无重复。
+- 主输入框／高级表单改为开始对话提示，不等待标题模型，也不重复首发。独立标题观察在 Run 结束后继续，打开会话可找回 Job；旧会话 404 不显示错误且停止观察，重新进入或断线恢复后读取最新状态。
+- Context 展示标题任务状态、诊断与 Job.result.usage；失败说明仅影响标题，通过原有 JobMonitor 显式恢复。未知值保持 null，旧 rc.68 回执无 title_job_id 时保留同步用量语义。
+- 正式标题或 applied=false 均重新 GET Session，不将生成结果直接写入会话。接受／幂等回执不覆盖更高版本缓存，并强制读取最新 Session，保护后台正式标题和用户手动改名。服务级 SSE 沿用现有配置／Job 事件刷新，独立轮询在终态、断连或页面卸载时停止。
+- 先确认 5 项新行为回归失败。随后 10 文件／48 项通过，补充重新打开已缓存失败 Job、离线停止轮询两项后，仅重跑 7 项标题用例，本批共 50 个不同前端测试通过。5 项生成／契约测试、类型检查与 679 项静态中文文案检查通过。
+- 真实 CoreService＋Rust 联调通过：立即返回临时标题／未知用量、首轮流式输出后标题 Job 完成、getSessionTitleJob 找回正式结果与用量、最新 Session 及旧幂等接受快照保持各自语义。仅本机模型协议替身，无付费模型调用或真实标题质量宣称。
+- Sidecar 按当前源码重新构建，TypeScript／Vite、Rust release 和 NSIS 通过。最终 release 解释器读回新标题查询与 Schema，六个关键服务模块字节与源码一致；runtime sourceHash 为 f8887fdb6b06ab69bd6df72d02baaee34c29e50145e1289aea3878dae3619198。
+- 更新架构、使用／调试指南、兼容性与功能清单、图标审计和产物哈希。未改 CoreService、未重跑无关全量套件、未创建或切换分支；继续在 main 自动提交。提交主题：`feat(studio): follow asynchronous session titles in rc69`。
