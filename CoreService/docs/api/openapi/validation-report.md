@@ -162,3 +162,6 @@ Context 增加可选 `skill_sources`、`instruction_sources`，分别指向实�
 ### rc.25：OAuth 回调与状态引用
 
 Authorization 增加 callback_url；回调支持稳定别名及可选 RFC 9207 iss，明确参数上限与单次 state。McpStatusEventPayload 补充 authorization_id/tool_id。设计保持 146 操作、109 路径、293 模型；运行时三个授权 API 已接入，达到 111 操作、84 路径。原生 OAuth 协议与本地 MCP 服务的测试不代表外部账户或全部平台已验收。
+
+
+2026-09-19 ST04：rc.68 全量固定清单收尾，3,494 通过、8 环境跳过、0 失败。Schema、示例、模块化一致性、运行时调用契约均通过；源代码提交 252bf8b，具体分组过程及人工补验范围见[实施记录](../../implementation/progress.md#2026-09-19st04-契约与完整回归收尾)。
