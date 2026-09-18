@@ -85,6 +85,15 @@
   color: var(--blue);
   border: 1px solid var(--blue);
 }
+.avatar.assistant > svg {
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+}
+.welcome > svg {
+  width: 64px;
+  height: 64px;
+}
 .message-content {
   min-width: 0;
   flex: 1;

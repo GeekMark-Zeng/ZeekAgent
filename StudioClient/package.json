@@ -17,6 +17,7 @@
     "test:rust": "cargo test --manifest-path src-tauri/Cargo.toml --no-default-features",
     "prepare:sidecar": "node scripts/prepare-sidecar.mjs",
     "test:sidecar": "node scripts/test-sidecar.mjs",
+    "test:windows-icon": "node --test tests/windows-icon.test.mjs",
     "desktop:dev": "tauri dev",
     "desktop:build": "tauri build"
   },

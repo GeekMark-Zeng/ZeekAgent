@@ -340,3 +340,12 @@ CoreService README 中旧统计与当前实现不一致；客户端统计以机�
 - workspace-picker、workspace-entry、menu-select、composer-selection、operation-menu 五文件／24 项通过；类型检查与 661 项静态中文文案检查通过。仅新增工作区呈现适配及可选定位参数，未重复全量套件。
 - 实际浏览器深色中文／浅色英文检查通过，搜索 Beta 后 Enter 选择对应 ID，目录读回 C:/Projects/Beta；外部点击关闭、Esc 关闭并返回焦点通过。临时隔离夹具无服务调用，验证后清理。
 - TypeScript／Vite、Rust release 与 NSIS 构建通过，产物哈希同步，继续在当前 main 提交，未修改 CoreService 或创建／切换分支。提交主题：`style(studio): unify workspace picker with rounded selection menus`。
+
+## S33：采用用户 SVG 品牌标志（2026-09-18）
+
+- 从用户提供的 SVG 提取 viewBox、两条路径、渐变和描边，替代六角 Z。界面与桌面图标共用数据，保留蓝青品牌色和透明留白；导航／头像／欢迎页分别使用 42／30／64px 显示框。
+- `npm run icons` 重生成 favicon、Tauri SVG、ICO 和既有 PNG／ICNS 资产。实际查看 32px／128px PNG，浏览器深浅主题、小尺寸及头像显示通过，同页 8 个标志均有独立且有效的渐变引用。
+- 首次构建后检查 EXE，发现未包含新 ICO 图像；构建缓存中的 Windows resource.lib 仍为 9/16 产物。核对本地 tauri-build 2.6.3，确认其读取 ICO 但未输出该文件的 Cargo 变更依赖。
+- 新增 `windows-icon.test.mjs`，修复前确认失败；build.rs 显式追踪 icons/icon.ico，重新构建后检查 EXE 中全部六种尺寸的图像数据。无需清空第三方依赖缓存或修改服务端。
+- 31 项展示／菜单图形／窗口控件测试及类型检查通过；Windows 图标产物回归、TypeScript／Vite、Rust release 和 NSIS 构建通过。纯资产与构建依赖调整，未重复业务全量测试。
+- 品牌说明、进度、测试和安装包哈希已更新，临时验证页面清理；继续在 main 提交，未创建或切换分支。提交主题：`fix(studio): adopt supplied brand mark and refresh executable icons`。

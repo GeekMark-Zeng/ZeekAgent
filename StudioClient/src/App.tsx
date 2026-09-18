@@ -118,7 +118,7 @@ export default function App() {
             data-tooltip="ZeekAgent home"
             onClick={() => navigate("sessions")}
           >
-            <Glyph name="logo" size={28} />
+            <Glyph name="logo" size={42} />
           </button>
           {rail.map(([key, icon, label]) => (
             <button

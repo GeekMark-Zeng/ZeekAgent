@@ -338,3 +338,11 @@ npm run desktop:build
 - `npm run typecheck` 和 `npm run check:locales`（661 项静态 UI 文案）通过；`npm run desktop:build` 完成前端、Rust release 和 Windows NSIS 打包。
 - 实际浏览器检查深色中文和浅色英文菜单，圆角、阴影、路径与当前项勾选一致；按 Beta 路径搜索后 Enter 切换成功，外部点击和 Esc 关闭正常，焦点回到触发按钮。
 - 验证为临时隔离 UI 夹具，不调用服务，完成后关闭并清理。共享菜单新增参数为可选项，既有消费者回归通过；未运行无关全量前端／Rust／服务端套件。
+
+## S33：用户 SVG 与进程图标（2026-09-18）
+
+- `npm run icons` 更新图标集，查看 32px／128px PNG。浏览器检查暗色和浅色下原始 #1779E1→#00BAD1 渐变、16／21／32／42／96px、导航／头像／欢迎页，8 个渐变 ID 唯一且引用有效。
+- `npm test -- tests/presentation.test.tsx tests/menu-icons.test.tsx tests/window-controls.test.tsx`：3 文件／31 项通过；类型检查通过。
+- 首次 Windows 构建后，新增 `npm run test:windows-icon` 回归先失败：EXE 未包含新图像。resource.lib 的时间仍为旧构建，tauri-build 未追踪 ICO 变更。补充 Cargo 图标依赖后重建，产物测试逐一检查 16／24／32／48／64／256px 的全部 ICO 图像，确认进入 Windows EXE。
+- `npm run desktop:build` 完成 Vite、Rust release、NSIS；图标检查需要先构建 Windows release，独立于通用 Vitest 套件。未运行无关前端业务／Rust 网络／CoreService 全量测试，也未声称重新执行原生桌面操作流程。
+- 临时浏览器夹具与页面已清理。原始用户 SVG 文件未修改；同源生成的其他平台资产未做跨平台安装验证。
