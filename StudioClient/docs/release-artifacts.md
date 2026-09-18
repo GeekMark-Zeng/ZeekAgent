@@ -4,13 +4,14 @@
 
 | 产物 | 字节数 | SHA-256 |
 |---|---:|---|
-| `src-tauri/target/release/zeekagent-studio.exe` | 16771072 | `e06e4839b27837a3bd9b2095dfaa75369b024657aebd44d54aa554ac846f7712` |
+| `src-tauri/target/release/zeekagent-studio.exe` | 16771072 | `3711578dd7fa4e0b4a03cc4b035f0167239d6b7be9d4bf6aed39252db3392750` |
 | `src-tauri/target/release/zeekagent-core.exe` | 232448 | `01073cb9d92d2596b6822bf520d0fa5a64e88dff935ca2634c0d63405f9c4cb9` |
-| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 56267317 | `36bfa61119fd700350bd33fa12a6f637be779e8c2ae955360e5713e1cc3dfe28` |
+| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 56270992 | `419aa252acc50d6101f178c1007d04808cb090e855eff8d3d9d33153919f6473` |
 
 产物保留在本机构建目录，不提交二进制到 Git。使用 `npm run desktop:build` 可以重新构建；不同构建环境或构建时间可能产生不同二进制校验值。
 
-上述产物在 S35 从 main 重新构建。首次消息使用 rc.68 的原子会话创建接口，采用服务端生成的标题、直接订阅首轮 Run，并保留独立标题用量和幂等重试；不再使用 S34 的本地标题／两步调用。42 项前端定向、13 项 Rust 传输、5 项契约及 4 项真实服务联调通过。最终随包 Python 的新接口／五个关键源码哈希与 EXE 图标检查通过，保留已有客户端功能。
+上述产物在 S36 从 main 重新构建。新增工作副本准备／失败提示、独立状态刷新、准备 Job 入口和 failed Job 显式恢复，避免排队任务表现为无响应；准备未完成时不提供捕获变更。20 项定向测试、类型／文案检查和桌面构建通过，保留 S35 的 rc.68 首条消息创建及之前功能。构建复用已验证的 rc.68 Sidecar；收尾时出现的其他未提交服务端开发不包含在本安装包中。
+
 
 服务包版本仍为 0.1.0rc2，不能据此把旧 rc2 产物当作 API rc.68。本次 runtime 的 sourceHash 为 `9249703bdd51aca980debfdfce39859045612ac59a7d2adece28570387690e12`。外部服务模式也需更新服务，见 [升级说明](run-and-debug.md#rc68-首条消息创建升级)。
 

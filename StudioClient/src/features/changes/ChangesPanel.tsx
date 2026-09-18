@@ -15,6 +15,7 @@ import { Localized } from "../../i18n";
 import { OperationMenu } from "../shared/OperationMenu";
 import { applyRequest } from "./change-requests";
 import { unifiedDiffLines } from "./unified-diff";
+import { WorkingCopyNotice } from "./WorkingCopyNotice";
 export function ChangesPanel({ session }: { session: RecordValue }) {
   const copyId = text(session.working_copy_id);
   const { api, notice, openAction } = useClient();
@@ -26,7 +27,7 @@ export function ChangesPanel({ session }: { session: RecordValue }) {
   const proposals = useQuery(
     "listChangeSets",
     { path: { copy_id: copyId } },
-    !!copyId,
+    !!copyId && copy.row.status === "ready",
   );
   const [selection, setSelection] = useState("");
   const [fileId, setFileId] = useState("");
@@ -116,6 +117,12 @@ export function ChangesPanel({ session }: { session: RecordValue }) {
           </p>
         </div>
       </Localized>
+    );
+  if (copy.row.status !== "ready" || copy.error)
+    return (
+      <div className="inspector-scroll">
+        <WorkingCopyNotice copyId={copyId} copy={copy.row} error={copy.error} />
+      </div>
     );
   return (
     <Localized>

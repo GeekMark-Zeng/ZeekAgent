@@ -171,3 +171,9 @@ Rust CoreClient 对 createSessionFromMessage 使用 90 秒读取／总请求上�
 附件可在会话创建前上传且不带 session_id。创建请求携带 artifact ID、图片 detail 和 mentioned_agents；服务负责标题模型能力、配置一致性及业务事务。空白页不为 `/plan` 等会话命令创建新运行；不需要会话的目录／帮助命令仍走 executeCommand。已发起的创建完成时不抢占用户新打开的页面。
 
 标题生成与其输入裁剪、结构化输出、失败和远端计费边界均由服务控制，见 CoreService 的 [首条消息契约](../../CoreService/docs/implementation/session-start.md)。成功接受后同键重放不会重复生成标题；提交前进程中断可能已产生远端调用，客户端不承诺模型恰好调用一次。
+
+## 工作副本准备状态（S36）
+
+工作副本 Job 的 job.status 事件含 session_id／job_id，但没有 run_id；仅依赖按 Run 过滤的 SSE 无法得知准备失败。ConversationPage 使用独立 getWorkingCopy 查询，在 preparing 时每 1.2 秒强制刷新，终态、断连或卸载即清理定时器。读取仍通过 Rust／Tauri Channel，不新增浏览器 HTTP。ChangesPanel 共享缓存，只在 ready 时读取变更列表并显示捕获入口。
+
+WorkingCopyNotice 在对话和变更区域共享状态呈现及 Job 定位。JobMonitor 支持 failed／recovery_required 的显式恢复，只有 Operation 全为 succeeded／not_started 才放行；服务继续完成最终版本和副作用核验。工作副本／分叉 Job 状态变化会刷新 getWorkingCopy，恢复后的准备和后续 Run 使用原流程。此层不自动更换工作区路径、修改目录身份或构造成功状态。

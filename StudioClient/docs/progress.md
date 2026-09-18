@@ -370,3 +370,14 @@ CoreService README 中旧统计与当前实现不一致；客户端统计以机�
 - 4 项真实 CoreService 联调通过，包含生成标题、同键重放只调用一次标题模型、首轮仅一条用户消息、SSE、后续人工改名、工作副本／资源／工作流。使用本机 OpenAI 协议替身，不调用付费模型，不将协议通过宣称为真实标题质量。
 - 当前服务包版本仍为 0.1.0rc2；按源码指纹重建 Sidecar，完成 TypeScript／Vite、Rust release 和 NSIS。最终 release 运行时在隔离解释器中读回新的 operationId／SessionStarted，并核对五个关键服务源码文件字节一致，EXE 图标回归通过。
 - 当前范围是会话协议和传输等待，未重复完整前端／Rust／CoreService 套件，也没有新增原生 UI 实机验收。更新架构、运行指南、能力清单、任务、兼容性说明与产物哈希；未修改 CoreService，未创建或切换分支。提交主题：`feat(studio): migrate session starts to CoreService rc68`。
+
+## S36：工作区准备失败不再表现为无响应（2026-09-19）
+
+- 用户截图中的会话标题已生成而没有回答。以只读 SQLite 查询确认其首轮 Run 始终 queued、phases 为空；对应 working_copy Job 与副本均 failed，诊断为 job_failed。该 Job 的事件没有 run_id，不会出现在客户端现有按 Run 订阅的事件流中。
+- 只读核验发现登记的原项目目录当前不存在，符合准备阶段读取根目录失败的情形；服务只持久化通用错误，没有原始异常栈，因此不伪造更细的历史故障结论。原目录、用户数据库、任务与服务端代码均未修改，没有自动创建同名空文件夹或重试模型请求。
+- 新增 WorkingCopyNotice，在对话和变更面板展示准备中、失败／不可用和读取错误，提供精确 Job 入口与手动刷新。准备未就绪时不再显示「没有变更」或提供捕获操作。ConversationPage 独立观察副本，preparing 时每 1.2 秒读取，离开页面、断开连接或到达终态即停止。
+- JobMonitor 显示实际诊断，允许 failed 与 recovery_required 的任务进入显式恢复表单，绑定当前 Job ETag／expected_version。未知、在途、已中止和其他不可恢复 Operation 阻止恢复，读取失败也不放行；工作副本／分叉 Job 状态更新会刷新对应副本缓存。
+- 四项问题先以失败回归复现。新增 7 项准备／恢复用例，加既有首条消息、UI 请求契约与 Job 登记回归，4 文件／20 项全部通过；修正测试夹具未明确英文语言导致的一处标签查询失败后只重跑受影响范围。类型检查与 673 项静态文案检查通过。
+- TypeScript／Vite、Rust release 和 NSIS 构建通过，沿用 rc.68 Sidecar。未修改网络协议或服务实现，未重跑无关完整套件，也未将组件测试宣称为原生 UI 或新服务联调。文档和产物同步；继续在 main 提交，无分支创建／切换。提交主题：`fix(studio): surface workspace preparation failures and job recovery`。
+
+- S36 收尾时检测到 CoreService 中有其他开发产生的未提交改动；本次没有覆盖、暂存或提交它们。构建日志确认复用 sourceHash `9249703bdd51aca980debfdfce39859045612ac59a7d2adece28570387690e12` 的已验证 rc.68 Sidecar，不把并行服务端开发计入本次验收。

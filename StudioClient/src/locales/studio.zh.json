@@ -465,5 +465,13 @@
   "Generating a title and starting your conversation\u2026": "\u6b63\u5728\u751f\u6210\u6807\u9898\u5e76\u5f00\u59cb\u5bf9\u8bdd\u2026",
   "Send your first message before using session commands.": "\u8bf7\u5148\u53d1\u9001\u9996\u6761\u6d88\u606f\uff0c\u518d\u4f7f\u7528\u4f1a\u8bdd\u547d\u4ee4\u3002",
   "Title generation usage": "\u6807\u9898\u751f\u6210\u7528\u91cf",
-  "Separate from run usage. Unreported values remain unknown. Available for sessions started during this connection.": "\u4e0e\u4efb\u52a1\u7528\u91cf\u72ec\u7acb\u7edf\u8ba1\uff0c\u672a\u62a5\u544a\u7684\u503c\u4fdd\u6301\u672a\u77e5\u3002\u4ec5\u663e\u793a\u672c\u6b21\u8fde\u63a5\u671f\u95f4\u521b\u5efa\u4f1a\u8bdd\u7684\u8bb0\u5f55\u3002"
+  "Separate from run usage. Unreported values remain unknown. Available for sessions started during this connection.": "\u4e0e\u4efb\u52a1\u7528\u91cf\u72ec\u7acb\u7edf\u8ba1\uff0c\u672a\u62a5\u544a\u7684\u503c\u4fdd\u6301\u672a\u77e5\u3002\u4ec5\u663e\u793a\u672c\u6b21\u8fde\u63a5\u671f\u95f4\u521b\u5efa\u4f1a\u8bdd\u7684\u8bb0\u5f55\u3002",
+  "Unable to read workspace preparation": "\u65e0\u6cd5\u8bfb\u53d6\u5de5\u4f5c\u533a\u51c6\u5907\u72b6\u6001",
+  "Workspace preparation failed": "\u5de5\u4f5c\u533a\u51c6\u5907\u5931\u8d25",
+  "Preparing workspace": "\u6b63\u5728\u51c6\u5907\u5de5\u4f5c\u533a",
+  "Refresh workspace preparation": "\u5237\u65b0\u5de5\u4f5c\u533a\u51c6\u5907\u72b6\u6001",
+  "The reply cannot start until the workspace copy is ready. Check that the original project folder still exists and is accessible.": "\u5de5\u4f5c\u533a\u526f\u672c\u51c6\u5907\u5b8c\u6210\u524d\u65e0\u6cd5\u5f00\u59cb\u56de\u590d\u3002\u8bf7\u68c0\u67e5\u539f\u9879\u76ee\u6587\u4ef6\u5939\u662f\u5426\u4ecd\u5b58\u5728\u4e14\u53ef\u4ee5\u8bbf\u95ee\u3002",
+  "The reply is queued while CoreService prepares the workspace copy.": "CoreService \u6b63\u5728\u51c6\u5907\u5de5\u4f5c\u533a\u526f\u672c\uff0c\u56de\u590d\u4efb\u52a1\u6b63\u5728\u6392\u961f\u7b49\u5f85\u3002",
+  "View preparation job": "\u67e5\u770b\u51c6\u5907\u4efb\u52a1",
+  "After fixing the cause, resume the preparation job explicitly. You can also open an existing folder for a new session.": "\u6392\u9664\u539f\u56e0\u540e\uff0c\u8bf7\u663e\u5f0f\u6062\u590d\u51c6\u5907\u4efb\u52a1\u3002\u4e5f\u53ef\u4ee5\u6253\u5f00\u73b0\u5b58\u6587\u4ef6\u5939\u521b\u5efa\u65b0\u4f1a\u8bdd\u3002"
 }

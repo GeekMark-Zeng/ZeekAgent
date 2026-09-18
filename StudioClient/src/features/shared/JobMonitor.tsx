@@ -4,6 +4,7 @@ import { useQuery } from "../../state/queries";
 import {
   text,
   record,
+  records,
   versionHeaders,
   type RecordValue,
 } from "../../state/records";
@@ -24,10 +25,14 @@ export function JobMonitor({
   const operations = useQuery(
     "listJobOperations",
     { path: { job_id: id } },
-    !!id && status === "recovery_required",
+    !!id && ["failed", "recovery_required"].includes(status),
   );
   const unknown = operations.rows.filter(
     (operation) => operation.status === "unknown",
+  );
+  const blocked = operations.rows.some(
+    (operation) =>
+      !["succeeded", "not_started"].includes(text(operation.status)),
   );
   const result = record(job.row.result),
     draft = record(record(result.draft).document);
@@ -45,6 +50,10 @@ export function JobMonitor({
   useEffect(() => {
     if (status === "succeeded") onComplete?.(result);
   }, [id, status]);
+  useEffect(() => {
+    if (["working_copy", "fork"].includes(text(job.row.kind)) && status)
+      api.refresh("getWorkingCopy");
+  }, [api, id, status, job.row.kind]);
   return (
     <Localized>
       <div className="job-monitor" role="status">
@@ -56,6 +65,15 @@ export function JobMonitor({
           <Badge>{status || "Loading…"}</Badge>
         </div>
         {job.error && <p className="error-panel">{job.error.message}</p>}
+        {records(job.row.diagnostics).map((diagnostic, index) => (
+          <p
+            className="error-panel"
+            data-no-i18n
+            key={`${diagnostic.code}:${index}`}
+          >
+            {text(diagnostic.message)}
+          </p>
+        ))}
         {(Array.isArray(job.row.approval_ids) ? job.row.approval_ids : []).map(
           (id) => (
             <ApprovalById key={String(id)} id={String(id)} />
@@ -64,10 +82,10 @@ export function JobMonitor({
         {unknown.map((operation) => (
           <OperationResolution key={text(operation.id)} operation={operation} />
         ))}
-        {status === "recovery_required" && (
+        {["failed", "recovery_required"].includes(status) && (
           <Button
             icon="play"
-            disabled={!operations.loaded || unknown.length > 0}
+            disabled={!operations.loaded || !!operations.error || blocked}
             onClick={() =>
               openAction({
                 operation: "resumeJob",

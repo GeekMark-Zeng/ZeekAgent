@@ -365,3 +365,10 @@ npm run desktop:build
 - 设置 PYTHONPATH 为仓库 CoreService/src，运行 `cargo test --manifest-path src-tauri/Cargo.toml --no-default-features --test live_core --test live_resources --test live_workflow -- --ignored`：4 项通过。隔离临时 profile，真实 Python 服务与 Rust HTTP／SSE；模型响应由本机协议替身提供。确认新标题、Location／Session ETag、标题用量、幂等重放只生成一次标题、历史仅一条首发用户消息、消息增量、人工改名、资源／工作副本与工作流完整路径；无付费或外部模型调用。
 - `npm run desktop:build` 重新打包当前服务源码的 Sidecar，并完成 TypeScript／Vite、Rust release、NSIS。构建仍显示 Vite ui-vendor 体积与 LangChain MCP beta 的非阻断提示。
 - 最终 `target/release/core-runtime/python.exe -I` 检查实际随包接口 operationId 为 createSessionFromMessage、201 为 SessionStarted、input 必填且没有 title；五个关键源码文件与仓库字节一致。`npm run test:windows-icon` 通过。没有将源码环境联调描述为原生 UI 验收，也未重复无关完整套件。
+
+## S36：准备失败与排队可见性（2026-09-19）
+
+- 先运行 `working-copy-status.test.tsx`，4 项失败确认缺少对话失败提示、错误的空变更状态、无准备状态刷新和缺少 failed Job 恢复入口。
+- 修复后执行 `npm test -- tests/working-copy-status.test.tsx tests/new-conversation.test.tsx tests/ui-contracts.test.ts tests/job-registry.test.ts`：4 文件／20 项通过。准备状态模块 7 项包括精确 Job 定位、禁用未就绪捕获、无 Run 事件时刷新／终态停止、版本绑定恢复，以及 running／aborted／failed Operation 阻止恢复。语言夹具修正后通过。
+- `npm run typecheck`、`npm run check:locales`（673 项）和 `npm run desktop:build` 通过。变更集中于副本状态呈现和已有恢复入口，未重复全量前端／Rust／CoreService 套件。
+- 故障诊断通过只读数据库和文件路径检查完成，没有修改用户会话、创建目录、调用付费模型或改服务端。诊断仅有通用 job_failed，无异常栈；已确认排队 Run、失败副本／Job 与当前原目录缺失，不声称曾执行自动恢复。

@@ -18,6 +18,8 @@ import { MessageView } from "./MessageView";
 import { ApprovalCard, QuestionCard } from "./PendingDecisions";
 import { ContextPanel } from "./ContextPanel";
 import { ChangesPanel } from "../changes/ChangesPanel";
+import { useWorkingCopy } from "../changes/use-working-copy";
+import { WorkingCopyNotice } from "../changes/WorkingCopyNotice";
 import { RunDetails } from "./RunDetails";
 import { RunOutputPanel } from "./RunOutputPanel";
 import { DockLayout } from "../docking/DockLayout";
@@ -80,6 +82,8 @@ function SessionConversation({
       text(record(api.sessionStart(selectedSessionId)?.run).run_id),
   );
   const dock = useRef<DockviewApi | null>(null);
+  const copyId = text(session.working_copy_id);
+  const copy = useWorkingCopy(copyId);
   const t = useTranslation();
   const messages = useQuery(
     "listMessages",
@@ -264,6 +268,11 @@ function SessionConversation({
                         <MessageView key={text(message.id)} message={message} />
                       ))
                     )}
+                    <WorkingCopyNotice
+                      copyId={copyId}
+                      copy={copy.row}
+                      error={copy.error}
+                    />
                     {view.invocations
                       .filter((invocation) => invocation.parent_invocation_id)
                       .map((invocation) => (

@@ -96,6 +96,28 @@
   font-size: 11px;
   line-height: 1.6;
 }
+.working-copy-notice {
+  margin: 12px 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.working-copy-notice.blocked {
+  border-color: var(--amber);
+}
+.working-copy-notice-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.working-copy-notice-heading .icon-button {
+  margin-left: auto;
+}
+.working-copy-notice p {
+  margin: 10px 0;
+  line-height: 1.6;
+}
 @media (max-width: 760px) {
   .message.user {
     max-width: 95%;
