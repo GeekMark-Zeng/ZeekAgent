@@ -388,3 +388,12 @@ npm run desktop:build
 - `npm test -- tests/new-conversation.test.tsx tests/session-creation.test.tsx tests/composer-selection.test.tsx`：三文件／21 项通过。按真实 Rust 错误封装构造 503＋details.service.configuration_required，验证输入、删除附件入口、执行方式、Agent／模型恢复可操作；修改文字并选择模型后，新请求带新正文／新模型／新键，原附件保留。高级表单同样可纠正并重发。
 - 普通 503、408 和 idempotency_conflict 保留原请求身份，既有连接中断重试与防重复提交回归继续通过。
 - `npm run typecheck` 和 `npm run desktop:build` 的前端／Rust release／NSIS 通过。Toast 仅添加不拦截点击的样式，未新增无意义样式单测。改动局限于创建失败状态，未重复前端、Rust 或服务端全量套件，未宣称进行了新的原生 UI 联调。
+
+## S39：通知与侧栏管理（2026-09-19）
+
+- 先复现五项失败回归：通知无关闭按钮、单条会话无归档／恢复及错误处理入口、缺失目录未分组禁选。
+- 定向执行 sidebar-actions、new-session-entry、workspace-picker、menu-select、workspace-entry、workspace-availability、menu-icons 七个前端文件，共 27 个不同测试通过。覆盖新鲜 ETag、并发错误保留原条目、不误选会话、恢复入口、焦点重查、连接切换丢弃迟到结果及原菜单键盘／搜索行为；开发中仅重跑受影响范围。
+- `cargo test --manifest-path src-tauri/Cargo.toml --no-default-features --test workspace_directories`：4 项通过。使用临时真实目录，验证现存／缺失／文件替代目录、恢复后重新识别、相对路径未知及批量上限；验证被检目录和文件没有被改写。
+- 类型检查、682 项静态中文文案检查通过。桌面构建首次发现 Tauri 异步命令持有 State 需返回 Result，修正签名后前端、Rust release 与 NSIS 完整构建通过，复用既有 rc.69 Sidecar。
+- 隔离浏览器夹具复用正式组件，验证深浅主题／中英文、缺失分组与分隔、归档分类、通知显示时可编辑及关闭后状态节点移除；夹具和预览服务已清理。浏览器证据不等同于原生文件检查或真实服务归档联调。
+- 未修改 CoreService 契约及传输逻辑，未重复无关完整前端、Rust、服务端套件。工作区删除因当前无 API 且有不改服务端的既有约束，未计为已完成或已验证。

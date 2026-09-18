@@ -4,13 +4,13 @@
 
 | 产物 | 字节数 | SHA-256 |
 |---|---:|---|
-| `src-tauri/target/release/zeekagent-studio.exe` | 16779264 | `7b6ae85161d7f83cede0f6b2260b274426281080c405d2e64fac7f4120e33081` |
+| `src-tauri/target/release/zeekagent-studio.exe` | 16872448 | `675a48acdd33a6760b826993b97478347574ece5fd9667c32c2a77d2b15e90e7` |
 | `src-tauri/target/release/zeekagent-core.exe` | 232448 | `01073cb9d92d2596b6822bf520d0fa5a64e88dff935ca2634c0d63405f9c4cb9` |
-| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 56277926 | `4d150f95abb69ecad9714a90c3d2c4ea15882c917ea484db9f74d2f0a0e98c36` |
+| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 56296463 | `334a641a6d2b7f0f66dcb82217409575bcef8335c6a96cb24e3c2a8115320b29` |
 
 产物保留在本机构建目录，不提交二进制到 Git。使用 `npm run desktop:build` 可以重新构建；不同构建环境或构建时间可能产生不同二进制校验值。
 
-上述产物在 S38 从 main 重新构建。修复「未配置主模型」及明确校验拒绝后输入区／高级表单仍锁定的问题：保留消息和附件，允许直接修改文字、选择模型并重新发送；Toast 不拦截点击。不确定响应仍使用原请求重试，保留 S37 的 rc.69 异步标题及 S36 的副本状态提示。21 项定向回归、类型检查和桌面构建通过，内置 Sidecar 继续使用已验证的 rc.69 基线。
+上述产物在 S39 从 main 重新构建。新增可关闭通知、单条会话归档／恢复和缺失工作区目录的置灰分组，保留 S38 的拒绝后编辑解锁及 rc.69 异步标题。27 项前端、4 项 Rust 定向回归、类型／中文文案检查、双主题浏览器验证和桌面构建通过。工作区删除当前无服务端接口，未计为已完成；内置 Sidecar 继续使用已验证的 rc.69 基线。
 
 服务包版本仍为 0.1.0rc2，旧包不代表拥有 rc.69。本次 runtime sourceHash 为 `f8887fdb6b06ab69bd6df72d02baaee34c29e50145e1289aea3878dae3619198`。外部服务模式也需同步升级，见 [运行升级说明](run-and-debug.md#rc69-首轮优先与异步标题升级)。
 

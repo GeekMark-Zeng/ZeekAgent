@@ -1,0 +1,193 @@
+import { useEffect, useRef, useState } from "react";
+import { request } from "../../bridge/channel-client";
+import { Localized } from "../../i18n";
+import { useClient } from "../../state/client-context";
+import { useQuery } from "../../state/queries";
+import {
+  nameOf,
+  record,
+  text,
+  versionHeaders,
+  type RecordValue,
+} from "../../state/records";
+import { Button, Glyph, IconButton } from "../../ui";
+import { LoadMore } from "../shared/LoadMore";
+
+export function SessionNavigation({
+  workspaces,
+}: {
+  workspaces: RecordValue[];
+}) {
+  const client = useClient();
+  const { api, workspaceId, selectedSessionId, page, connected } = client;
+  const current = useRef(client);
+  current.current = client;
+  const [archived, setArchived] = useState(false);
+  const [filter, setFilter] = useState("");
+  const [busy, setBusy] = useState<string[]>([]);
+  const options = {
+    query: { archived, ...(workspaceId ? { workspace_id: workspaceId } : {}) },
+  };
+  const sessions = useQuery("listSessions", options);
+  // Reopening a category must not reuse a snapshot from before an archive action.
+  useEffect(() => {
+    if (connected) void api.read("listSessions", options, true).catch(() => {});
+  }, [api, archived, workspaceId, connected]);
+  const rows = sessions.rows.filter((row) =>
+    nameOf(row).toLocaleLowerCase().includes(filter.trim().toLocaleLowerCase()),
+  );
+  const changeArchive = async (row: RecordValue) => {
+    const id = text(row.id);
+    if (busy.includes(id)) return;
+    setBusy((ids) => [...ids, id]);
+    const endpoint = client.endpoint;
+    const path = { session_id: id };
+    try {
+      const fresh = await request("getSession", { path });
+      if (current.current.endpoint !== endpoint || !current.current.connected)
+        return;
+      const response = await api.mutate("patchSession", {
+        path,
+        headers: versionHeaders(record(fresh.data), fresh.headers.etag),
+        body: { archived: !archived },
+      });
+      if (current.current.endpoint !== endpoint) return;
+      api.set("getSession", { path }, response.data);
+      // Remove only this row from the current snapshot; retain its pagination cursor.
+      const cached = record(
+        api.snapshot(api.key("listSessions", options)).data,
+      );
+      if (Array.isArray(cached.items))
+        api.set("listSessions", options, {
+          ...cached,
+          items: cached.items.filter((item) => record(item).id !== id),
+        });
+      if (!archived && current.current.selectedSessionId === id)
+        current.current.selectSession("");
+      client.notice(archived ? "Session restored." : "Session archived.");
+    } catch (error) {
+      if (current.current.endpoint === endpoint)
+        client.notice(error instanceof Error ? error.message : String(error));
+    } finally {
+      setBusy((ids) => ids.filter((item) => item !== id));
+    }
+  };
+  return (
+    <Localized>
+      <div className="explorer-label">Sessions</div>
+      <div
+        className="session-list-tabs"
+        role="tablist"
+        aria-label="Session list"
+      >
+        <button
+          role="tab"
+          aria-selected={!archived}
+          onClick={() => setArchived(false)}
+        >
+          <Glyph name="sessions" size={14} />
+          Active
+        </button>
+        <button
+          role="tab"
+          aria-selected={archived}
+          onClick={() => setArchived(true)}
+        >
+          <Glyph name="archive" size={14} />
+          Archived
+        </button>
+      </div>
+      <div className="session-list-search">
+        <Glyph name="search" size={14} />
+        <input
+          className="session-filter"
+          aria-label="Filter sessions"
+          placeholder="Filter sessions…"
+          value={filter}
+          onChange={(event) => setFilter(event.target.value)}
+        />
+      </div>
+      <div className="session-list" aria-label="Sessions">
+        {rows.map((row) => (
+          <div
+            key={text(row.id)}
+            role="group"
+            aria-label={nameOf(row)}
+            data-no-i18n
+            className={`session-item ${selectedSessionId === row.id && page === "sessions" ? "selected" : ""}`}
+          >
+            <button
+              className="session-open"
+              aria-current={
+                selectedSessionId === row.id && page === "sessions"
+                  ? "page"
+                  : undefined
+              }
+              onClick={() => client.selectSession(text(row.id))}
+            >
+              <Glyph name={row.parent_session_id ? "fork" : "chat"} size={16} />
+              <span className="session-copy">
+                <strong>{nameOf(row)}</strong>
+                <small>
+                  {row.workspace_id ? (
+                    nameOf(
+                      workspaces.find(
+                        (workspace) => workspace.id === row.workspace_id,
+                      ),
+                    )
+                  ) : (
+                    <Localized>No workspace</Localized>
+                  )}
+                  {!!row.mode && (
+                    <> · {text(row.mode).replace("builtin:", "")}</>
+                  )}
+                </small>
+              </span>
+              {!!row.active_run_id && (
+                <Localized>
+                  <span
+                    className="status-dot running"
+                    aria-label="Running"
+                    data-tooltip="Running"
+                  />
+                </Localized>
+              )}
+            </button>
+            <IconButton
+              className="icon-button session-row-action"
+              icon={archived ? "unarchive" : "archive"}
+              label={archived ? "Restore session" : "Archive session"}
+              disabled={!connected || busy.includes(text(row.id))}
+              onClick={() => void changeArchive(row)}
+            />
+          </div>
+        ))}
+        {sessions.error && (
+          <p role="alert" className="muted small">
+            {sessions.error.message}
+            <Button
+              icon="refresh"
+              onClick={() => void sessions.reload().catch(() => {})}
+            >
+              Refresh
+            </Button>
+          </p>
+        )}
+        {sessions.loaded && !rows.length && (
+          <p className="session-list-empty">
+            {filter
+              ? "No matching sessions."
+              : archived
+                ? "No archived sessions."
+                : "Your conversations will appear here."}
+          </p>
+        )}
+        <LoadMore
+          operation="listSessions"
+          options={options}
+          data={sessions.data}
+        />
+      </div>
+    </Localized>
+  );
+}

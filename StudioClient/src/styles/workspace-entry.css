@@ -111,3 +111,7 @@
     flex-basis: 100%;
   }
 }
+.workspace-missing { color: var(--faint); }
+.workspace-availability { display: flex; align-items: center; gap: 6px; color: var(--faint); font-size: 11px; }
+.menu-select-options > div:has(> .menu-select-group):not(:first-child) { border-top: 1px solid var(--line); margin-top: 5px; padding-top: 3px; }
+.menu-select-option:disabled { opacity: 0.45; cursor: not-allowed; }

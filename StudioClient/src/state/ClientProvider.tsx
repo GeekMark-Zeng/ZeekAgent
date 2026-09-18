@@ -14,6 +14,7 @@ import {
 import { CoreApi } from "./api";
 import { Context, type Page, type ActionDialog } from "./client-context";
 import { Localized } from "../i18n";
+import { IconButton } from "../ui";
 import type { ConnectionInfo, ConnectionMode } from "../bridge/protocol";
 
 export function ClientProvider({ children }: { children: ReactNode }) {
@@ -170,7 +171,14 @@ export function ClientProvider({ children }: { children: ReactNode }) {
       {children}
       {message && (
         <div className="toast" role="status">
-          <Localized>{message}</Localized>
+          <span>
+            <Localized>{message}</Localized>
+          </span>
+          <IconButton
+            icon="close"
+            label="Dismiss notification"
+            onClick={() => notice("")}
+          />
         </div>
       )}
     </Context.Provider>

@@ -401,3 +401,12 @@ CoreService README 中旧统计与当前实现不一致；客户端统计以机�
 - 纯文本 Toast 设置 pointer-events:none，不拦截其下方输入区或弹出菜单的点击；不改其自动消失与无障碍状态提示。
 - 先以两项失败回归复现主输入框及高级表单锁未释放。修复后 new-conversation、session-creation、composer-selection 三文件／21 项全部通过，包含模型更换后成功重发、正文修改、附件保留和三类不确定结果的同键保护；TypeScript 与前端／Rust release／NSIS 构建通过。
 - 文档及产物同步，未修改 CoreService 或用户模型配置，未创建或切换分支；没有重复无关全量套件。继续在 main 自动提交。提交主题：`fix(studio): unlock session drafts after rejected creation`。
+
+## S39：可关闭通知与侧栏管理（2026-09-19）
+
+- 通知增加独立关闭按钮，正文继续指针穿透，保留五秒自动消失。会话列表改为清晰的当前／已归档分类、搜索与独立行操作，归档／恢复按钮在悬停或键盘聚焦时显示，触摸环境保持可见。
+- 归档使用 getSession 的最新 ETag 执行 patchSession，仅变更 archived；错误保留原条目，连接变化后不更新新连接状态。成功移除当前列表条目，分类重新打开时刷新，避免恢复旧缓存；聊天内容不删除、Run 不自动取消。
+- Rust 新增只读目录元数据检查，经 Tauri Channel 返回四种状态。缺失目录分组置底禁选，菜单打开及应用回焦重查；权限／超时等未知状态不冒充删除，过期连接结果丢弃。文件系统检查不代替 CoreService 的目录身份校验。
+- 五项新行为先失败再实现。27 项前端、4 项 Rust 定向测试、类型检查、682 项静态文案检查通过；浏览器隔离预览确认深浅主题／中文、提示关闭与输入穿透，临时文件已删除。修正一次 Tauri 命令返回签名的编译错误后，桌面与安装包构建成功。
+- rc.69 没有工作区删除 API，遵守此前不改服务端的要求，S40 等待用户确认是否补充接口；未伪造客户端删除，未改用户数据库／目录。文档如实列出未完成项。
+- 保持 main，不创建或切换分支；自动提交本部分。提交主题：`feat(studio): add session archive actions and workspace availability`。

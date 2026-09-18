@@ -191,3 +191,11 @@ SessionTitleUsage 读取 Job.result.usage，保持独立账单与未知值；旧
 DraftSessionCreation 的请求快照只在结果不确定时保留。明确 4xx 校验／权限／资源拒绝，以及 dependency_unavailable 503 且 Rust 透传的 details.service.configuration_required=model_ref，表示本次创建未被接受，清除快照并让 Composer／ActionDialog 恢复编辑。判断不依赖本地化错误文字。
 
 网络中断、普通 5xx、408、idempotency_conflict 和 operation_result_unknown 继续保留原键／正文；不以更换键的方式掩盖未知结果。解除编辑锁不会清除消息或附件；重新发送使用修改后的参数和新请求身份。Toast 只呈现状态，pointer-events:none 保证不成为输入遮罩。
+
+## 侧栏生命周期（S39）
+
+SessionNavigation 独立管理筛选、归档分类与行操作。单条归档／恢复通过 Rust 传输执行 getSession → 带 If-Match 的 patchSession，仅提交 archived；成功后移除当前快照中的对应条目并保留分页游标，重新进入分类或切换工作区会刷新列表。错误不触发本地假成功，切换连接后丢弃旧操作反馈。通知容器继续穿透指针，仅关闭按钮允许交互。
+
+新增 inspect_workspace_directories 原生命令：React 传入从服务 Workspace 读取的根路径，Rust 仅读取文件系统元数据，经既有 Tauri Channel 返回 available／missing／inaccessible／unknown。每批最多 200 项、并发 8 项，每项两秒超时，连接切换与卸载可取消。相对路径、读取失败和权限不足不会标成 missing，不读取项目文件内容、不创建目录。前端按连接和目录集合隔离结果，监听焦点／可见性变化及菜单打开，丢弃旧检查的迟到结果。
+
+缺失项在工作区选择菜单底部分隔、禁用；选中的失效工作区另有状态提示。此原生检查不是服务端目录身份验证，也不能保证工作副本准备成功。rc.69 只有工作区注册／读取／改名／配置／导入导出等接口，没有删除；S40 需明确新增服务端接口的授权与关联会话策略，未擅自修改服务或将本地隐藏当作删除。

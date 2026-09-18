@@ -1,6 +1,8 @@
 import { Localized } from "./i18n";
 import { BrandMark } from "./brand/BrandMark";
 import {
+  Archive,
+  ArrowUUpLeft,
   Pulse,
   FloppyDisk,
   Bug,
@@ -74,6 +76,8 @@ import {
 } from "@phosphor-icons/react";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 export const icons = {
+  archive: Archive,
+  unarchive: ArrowUUpLeft,
   activity: Pulse,
   save: FloppyDisk,
   bug: Bug,

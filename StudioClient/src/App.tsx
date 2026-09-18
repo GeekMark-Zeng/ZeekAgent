@@ -5,6 +5,7 @@ import { nameOf, record, text } from "./state/records";
 import { usePreferences } from "./preferences";
 import { Localized } from "./i18n";
 import { Button, Glyph, IconButton, type IconName } from "./ui";
+import { SessionNavigation } from "./features/conversation/SessionNavigation";
 import { ConversationPage } from "./features/conversation/ConversationPage";
 import { ResourceLibrary } from "./features/shared/ResourceLibrary";
 import { SettingsPage } from "./features/settings/SettingsPage";
@@ -54,15 +55,9 @@ export default function App() {
     () => localStorage.getItem("zeek-studio-theme") || "dark",
   );
   const [explorer, setExplorer] = useState(true);
-  const [filter, setFilter] = useState("");
-  const [archived, setArchived] = useState(false);
   const [draftKey, setDraftKey] = useState(() => crypto.randomUUID());
   const workspaces = useWorkspaceChoices(workspaceId);
   const session = useCurrentSession();
-  const sessionOptions = {
-    query: { archived, ...(workspaceId ? { workspace_id: workspaceId } : {}) },
-  };
-  const sessions = useQuery("listSessions", sessionOptions);
   const context = useQuery(
     "getSessionContext",
     { path: { session_id: selectedSessionId } },
@@ -150,6 +145,8 @@ export default function App() {
             <WorkspacePicker
               value={workspaceId}
               workspaces={workspaces.rows}
+              availability={workspaces.availability}
+              onOpen={workspaces.refreshAvailability}
               onChange={(id) => {
                 selectWorkspace(id);
                 selectSession("");
@@ -158,6 +155,12 @@ export default function App() {
             {workspaceId && (
               <p className="workspace-path" data-no-i18n>
                 {text(workspaces.selected?.root_path)}
+              </p>
+            )}
+            {workspaces.availability[workspaceId] === "missing" && (
+              <p className="workspace-availability" role="status">
+                <Glyph name="warning" size={14} />
+                Directory not found
               </p>
             )}
             <LoadMore operation="listWorkspaces" data={workspaces.data} />
@@ -206,75 +209,7 @@ export default function App() {
             </>
           ) : (
             <>
-              <div className="explorer-label">
-                {archived ? "ARCHIVE" : "RECENT SESSIONS"}
-                <button onClick={() => setArchived(!archived)}>
-                  {archived ? "Back" : "Archive"}
-                </button>
-              </div>
-              <input
-                className="session-filter"
-                aria-label="Filter sessions"
-                placeholder="Filter sessions…"
-                value={filter}
-                onChange={(e) => setFilter(e.target.value)}
-              />
-              <div className="session-list">
-                {sessions.rows
-                  .filter((row) =>
-                    nameOf(row).toLowerCase().includes(filter.toLowerCase()),
-                  )
-                  .map((row) => (
-                    <button
-                      key={text(row.id)}
-                      className={`session-item ${row.parent_session_id ? "nested" : ""} ${selectedSessionId === row.id && page === "sessions" ? "selected" : ""}`}
-                      onClick={() => {
-                        selectSession(text(row.id));
-                        navigate("sessions");
-                      }}
-                    >
-                      <span
-                        className={`status-dot ${row.active_run_id ? "running" : "idle"}`}
-                      />
-                      <span>
-                        <strong data-no-i18n>{nameOf(row)}</strong>
-                        <small>
-                          {row.parent_session_id
-                            ? "Forked session"
-                            : row.workspace_id
-                              ? nameOf(
-                                  workspaces.rows.find(
-                                    (w) => w.id === row.workspace_id,
-                                  ),
-                                )
-                              : "No workspace"}{" "}
-                          · {text(row.mode)}
-                        </small>
-                      </span>
-                    </button>
-                  ))}
-                {sessions.loaded && !sessions.rows.length && (
-                  <p className="muted small">No matching sessions.</p>
-                )}
-                {!!sessions.row.next_cursor && (
-                  <Button
-                    onClick={() =>
-                      void api
-                        .list("listSessions", sessionOptions)
-                        .then((rows) =>
-                          api.set("listSessions", sessionOptions, {
-                            ...sessions.row,
-                            items: rows,
-                            next_cursor: null,
-                          }),
-                        )
-                        .catch((error) => notice(error.message))
-                    }
-                  >
-                    Load more
-                  </Button>
-                )}
-              </div>
+              <SessionNavigation workspaces={workspaces.rows} />
               <button
                 className="explorer-nav tree-link"
                 onClick={() =>

@@ -5,6 +5,25 @@ use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
 
 #[tauri::command]
+pub async fn inspect_workspace_directories(
+    request_id: String,
+    directories: Vec<crate::workspace_directories::WorkspaceDirectory>,
+    on_event: Channel<BridgeEvent>,
+    state: State<'_, BridgeState>,
+) -> Result<(), ()> {
+    let result = match state.begin(&request_id) {
+        Ok((_, cancel)) => {
+            let result = crate::workspace_directories::inspect(directories, cancel).await;
+            state.finish(&request_id);
+            result
+        }
+        Err(error) => Err(error),
+    };
+    send_result(request_id, result, &on_event);
+    Ok(())
+}
+
+#[tauri::command]
 pub async fn upload_file(
     app: AppHandle,
     request_id: String,

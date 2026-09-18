@@ -27,6 +27,7 @@ export function MenuSelect({
   value,
   options,
   onChange,
+  onOpen,
   icon,
   searchLabel,
   hint,
@@ -40,6 +41,7 @@ export function MenuSelect({
   value: string;
   options: MenuOption[];
   onChange: (value: string) => void;
+  onOpen?: () => void;
   icon: IconName;
   searchLabel?: string;
   hint?: string;
@@ -88,6 +90,7 @@ export function MenuSelect({
   };
   const show = () => {
     if (!disabled) {
+      if (!open) onOpen?.();
       setQuery("");
       setOpen(true);
     }
