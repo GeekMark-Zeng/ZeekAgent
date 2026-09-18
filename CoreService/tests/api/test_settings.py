@@ -9,6 +9,7 @@ import yaml
 from tests.api.contracts import assert_design_schema
 from tests.api.test_workflow_conversion import app as app
 from tests.api.test_workflow_conversion import client as client
+from tests.session_seeds import seed_session
 from zeekagent.api.app import create_app
 from zeekagent.config import AppSettings
 from zeekagent.domain.errors import ErrorCode, ServiceError
@@ -144,15 +145,15 @@ async def test_workspace_settings_inherit_user_values_and_preserve_unrelated_fie
         json={"memory": {"embedding_provider_ref": "project-provider"}},
     )
     assert forbidden.status_code == 422
-    created = await client.post(
-        "/api/v1/sessions",
+    created = await seed_session(
+        client,
         headers={"Idempotency-Key": "inherited-agent"},
         json={"workspace_id": identifier, "execution_mode": "trusted_local"},
     )
     assert created.status_code == 201, created.text
     assert created.json()["mode"] == "plan"
-    explicit = await client.post(
-        "/api/v1/sessions",
+    explicit = await seed_session(
+        client,
         headers={"Idempotency-Key": "explicit-agent"},
         json={"workspace_id": identifier, "execution_mode": "trusted_local", "mode": "build"},
     )

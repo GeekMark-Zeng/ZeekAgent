@@ -15,6 +15,7 @@ from tests.integrations.test_models import binding, chat_stream
 from tests.persistence.test_workflow_versions import approval_document as approval_document
 from tests.runtime.test_file_tools import tool_stream
 from tests.runtime.test_intent_pipeline import json_stream
+from tests.session_seeds import seed_session
 from zeekagent.api.app import create_app
 from zeekagent.config import AppSettings
 
@@ -89,8 +90,8 @@ async def workflow_tool_service(tmp_path, approval_document):
         assert created.status_code == 201, created.text
         selected.update(created.json())
         session = (
-            await client.post(
-                "/api/v1/sessions",
+            await seed_session(
+                client,
                 headers={"Idempotency-Key": "workflow-tool-session"},
                 json={"workspace_id": None, "execution_mode": "trusted_local"},
             )

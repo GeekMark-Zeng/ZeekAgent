@@ -15,6 +15,7 @@ from tests.api.test_exports import client as client
 from tests.api.test_exports import message
 from tests.api.test_workflow_conversion import document as document
 from tests.persistence.test_workflow_versions import approval_document as approval_document
+from tests.session_seeds import seed_session
 from zeekagent.application.history import HistoryService
 from zeekagent.domain.resources import ContentBlock
 from zeekagent.integrations.workspace_bundle import read_bundle
@@ -56,8 +57,8 @@ async def execute(app):
 
 async def test_history_images_and_memory_are_frozen_at_acceptance(app, client, workspace):
     _, identifier = workspace
-    session = await client.post(
-        "/api/v1/sessions",
+    session = await seed_session(
+        client,
         json={"workspace_id": identifier, "execution_mode": "trusted_local"},
         headers={"Idempotency-Key": "session"},
     )
@@ -208,8 +209,8 @@ async def test_workspace_bundle_rejects_inconsistent_manifest_and_bytes(
     from zeekagent.domain.errors import ServiceError
 
     _, identifier = workspace
-    session = await client.post(
-        "/api/v1/sessions",
+    session = await seed_session(
+        client,
         json={"workspace_id": identifier, "execution_mode": "trusted_local"},
         headers={"Idempotency-Key": "session"},
     )

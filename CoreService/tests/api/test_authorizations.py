@@ -16,6 +16,7 @@ from pydantic import SecretStr
 
 from tests.api.contracts import assert_design_schema
 from tests.persistence.test_credentials import MemoryVault
+from tests.session_seeds import seed_session
 from zeekagent.api.app import create_app
 from zeekagent.application.job_approvals import JobSuspended
 from zeekagent.config import AppSettings
@@ -297,8 +298,8 @@ async def test_mcp_connection_uses_saved_oauth_refreshes_once_and_honors_revocat
     assert result.status_code == 200 and result.json()["status"] == "authorized"
     authorization = await app.state.authorizations.get(value["id"])
     session = (
-        await client.post(
-            "/api/v1/sessions",
+        await seed_session(
+            client,
             json={"workspace_id": None, "execution_mode": "trusted_local"},
             headers={"Idempotency-Key": "session"},
         )

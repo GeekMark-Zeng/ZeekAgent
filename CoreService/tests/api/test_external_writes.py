@@ -10,6 +10,7 @@ from tests.api.test_external_reads import decision
 from tests.api.test_run_execution import create_turn, wait_status
 from tests.api.test_run_execution import running_service as running_service
 from tests.runtime.test_file_tools import tool_stream
+from tests.session_seeds import seed_session
 from zeekagent.integrations.file_reads import ReadOnlyFiles
 from zeekagent.integrations.file_writes import FileWrites
 from zeekagent.persistence.blobs import content_digest
@@ -41,8 +42,8 @@ async def external_writer(running_service, tmp_path_factory, monkeypatch):
         },
     )
     assert agent.status_code == 201, agent.text
-    response = await client.post(
-        "/api/v1/sessions",
+    response = await seed_session(
+        client,
         headers={"Idempotency-Key": "writer-session"},
         json={
             "workspace_id": None,
@@ -206,8 +207,8 @@ async def test_unknown_external_effect_stops_followup_model(external_writer, mon
     assert len(probe.requests) == 1
     operations = (await client.get(f"/api/v1/runs/{run['id']}/operations")).json()["items"]
     assert len(operations) == 1 and operations[0]["status"] == "unknown"
-    response = await client.post(
-        "/api/v1/sessions",
+    response = await seed_session(
+        client,
         headers={"Idempotency-Key": "another-writer"},
         json={
             "workspace_id": None,
@@ -372,8 +373,8 @@ async def test_external_writes_from_two_sessions_serialize_and_check_content(
     config = json.loads(path.read_text())
     config["settings"]["permissions"] = {"automatic_level": "full"}
     path.write_text(json.dumps(config))
-    response = await client.post(
-        "/api/v1/sessions",
+    response = await seed_session(
+        client,
         headers={"Idempotency-Key": "concurrent-writer"},
         json={
             "workspace_id": None,
@@ -422,8 +423,8 @@ async def test_external_writes_from_two_sessions_serialize_and_check_content(
 
 async def test_default_build_without_workspace_does_not_offer_unusable_write_tools(external_writer):
     _, client, probe, _, target, reads = external_writer
-    response = await client.post(
-        "/api/v1/sessions",
+    response = await seed_session(
+        client,
         headers={"Idempotency-Key": "default-build"},
         json={"workspace_id": None, "execution_mode": "trusted_local"},
     )

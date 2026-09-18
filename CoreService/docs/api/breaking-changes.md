@@ -401,3 +401,23 @@ HTTP 请求/响应结构不变，新增可扩展诊断字段。新 Run 冻结内
 ## 2026-09-16 CE04：内置 Skill 的目录行为
 
 新安装 GET /api/v1/skills 不再默认为空，增加五项 builtin 资源；结构及原路径不变。按资源 ID 或名称处理目录，不应假设第一项为用户来源或删除一个自定义 Skill 后目录必为空。内置定义只读，enabled 仍可 PATCH，用户/项目同名覆盖保留。旧 Run 继续使用接受时冻结的 Skill 集合。
+
+
+## rc.67 → rc.68：首条消息创建会话
+
+**破坏性变更。旧的空会话创建方式已移除，没有兼容别名。** 用户明确要求只保留通过首条消息创建会话；候选阶段在 `/api/v1` 内替换此契约，客户端须同步升级。
+
+| 位置 | 旧行为 | rc.68 行为 / 迁移要求 |
+|---|---|---|
+| POST sessions | SessionCreate，title 可自填 | SessionFromMessage，input 必填、title 禁止；旧正文返回 422 |
+| operationId | createSession | createSessionFromMessage；重新生成 SDK |
+| 201 响应 | 直接返回 Session | 返回 `{session,run,title_usage}`；ID/标题从 session 读取 |
+| 首条消息 | 创建后再 POST turns | 创建时一并提交，使用响应 run 订阅；重复发送会形成额外一轮 |
+| 模型依赖 | 创建无需模型调用 | 须有可用模型；标题调用上限 60 秒，失败不保存会话/Run |
+| 首条图片 | 创建后绑定会话上传 | 先上传 Artifact，不传 session_id，再引用 artifact_id |
+| 幂等 | 空会话创建结果 | 成功后重放 SessionStarted；新版动作不要复用已用于旧正文的键 |
+| 评测工具 | 创建后核验副本再派发 | 校验源任务后一次创建；不能再保证副本核验早于模型执行 |
+
+标题复用 LangChain 原生调用、结构化输出、Provider 适配和并发控制，不新增收费端点。title_usage 与 Run 用量独立，未知值不填零。提交前中断可能留下远端已计费请求，但不会留下半个业务会话；只有已持久化接受结果能保证同键重放不重复调用。响应不确定时用相同键和正文重试，勿换键。
+
+现存会话 GET/PATCH、后续 turns、历史导入和分叉保持各自用途；内部种子不对 HTTP 暴露。无数据库迁移。**本次仅修改 CoreService；StudioClient 及其他客户端的旧两步调用必须迁移后使用。** 已发布 rc2 产物不会因源码修改而更新。

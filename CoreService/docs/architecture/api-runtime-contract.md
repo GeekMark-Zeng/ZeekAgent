@@ -2,7 +2,7 @@
 
 [返回文档总索引](../README.md)
 
-> 版本：0.5；修订日期：2026-09-10；状态：运行语义基线，当前实现和验收范围见[任务清单](../implementation/task-list.md)。
+> 版本：0.6；修订日期：2026-09-18；状态：运行语义基线，当前实现和验收范围见[任务清单](../implementation/task-list.md)。
 > 依据：[架构设计](architecture-design.md)、[架构决策记录](architecture-decisions.md) 的 D01–D35 及最新用户答复。D29 已将 Python／JS 工作流代码节点移至 V2；V1 Shell 能力继续保留。
 > 范围：核心服务公共协议；采用 LangGraph／LangChain 本体，不引入 DeepAgents。服务代码、依赖锁和阶段验收已建立，正式发布仍需整体及真实环境验收。
 
@@ -36,6 +36,10 @@
 | `412/428` | `version_conflict`、`version_required` | 重新读取，不覆盖其他客户端决定 |
 | `429/503` | `capacity_exceeded`、`dependency_unavailable` | 按 `Retry-After` 或依赖诊断处理 |
 
+### 首条消息与创建会话
+
+rc.68 起，POST sessions 必须带首条 input，禁止 title，旧空会话方式不可用。先使用 LangChain 结构化调用生成标题，再原子提交会话/消息/首轮任务；返回 201 SessionStarted。标题失败或配置变化不留下空会话；成功后客户端不可再重复发送首条消息。[完整语义](../implementation/session-start.md)。
+
 ## 2. 身份与不可混淆的边界
 
 | 标识 | 生命周期与关系 |
@@ -67,7 +71,7 @@
 | `/workspaces/{id}/configuration` | GET | `effective,source_layers,diagnostics,config_digest` |
 | `/workspaces/{id}/configuration` | PATCH | 版本化修改项目配置层；省略/null/列表替换遵循配置契约 |
 | `/workspaces/{id}/imports`、`/workspaces/{id}/exports` | POST | 工作区配置／可移植会话资料；`source_ref,selection`，返回 `job_id` |
-| `/sessions`、`/sessions/{id}` | GET/POST、GET/PATCH | `workspace_id,title,mode,model_ref,execution_mode`；含 `parent_session_id,working_copy_id,active_run_id` |
+| `/sessions`、`/sessions/{id}` | GET/POST、GET/PATCH | POST 使用 `workspace_id,input,mode,model_ref,execution_mode`，生成标题并原子接受首轮，返回 `SessionStarted`；GET/PATCH 仍为 Session |
 | `/sessions/{id}/tree`、`/sessions/{id}/messages` | GET | 会话树；分页消息 `content_blocks,agent_name,attempt_id,status,source_ids` |
 | `/messages/search` | GET | `query,workspace_id,session_id,role,agent_name`；返回命中片段与消息引用 |
 | `/messages/{id}` | GET | 读取单条持久消息及其状态、版本和来源 |

@@ -13,6 +13,7 @@ from tests.api.test_providers import create, register_workspace, resolve
 from tests.api.test_providers import provider_service as provider_service
 from tests.api.test_run_execution import create_turn, wait_status
 from tests.integrations.test_azure_models import azure_definition, reply
+from tests.session_seeds import seed_session
 from zeekagent.api.app import create_app
 from zeekagent.config import AppSettings
 from zeekagent.domain.errors import ErrorCode, ServiceError
@@ -137,8 +138,8 @@ async def test_azure_probe_and_run_use_the_same_deployment_and_context_binding(t
             assert probe.status_code == 202, probe.text
             job = await wait_job(client, probe.json()["job_id"])
             assert job["status"] == "succeeded" and job["result"]["valid"] is True
-            session = await client.post(
-                "/api/v1/sessions",
+            session = await seed_session(
+                client,
                 json={"workspace_id": None, "execution_mode": "trusted_local"},
                 headers={"Idempotency-Key": "session"},
             )

@@ -7,6 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from tests.api.contracts import assert_design_schema
+from tests.session_seeds import seed_session
 from zeekagent.api.app import create_app
 from zeekagent.application.history import HistoryService
 from zeekagent.application.resources import ResourceService
@@ -16,8 +17,8 @@ from zeekagent.persistence.connections import Connections
 
 
 def create_session(client: TestClient, key: str = "create-session", **overrides):
-    return client.post(
-        "/api/v1/sessions",
+    return seed_session(
+        client,
         headers={"Idempotency-Key": key},
         json={"workspace_id": None, "execution_mode": "trusted_local", **overrides},
     )
@@ -43,7 +44,7 @@ def test_workspace_registration_canonicalizes_paths_and_replays_without_filesyst
     assert client.get(first.headers["location"]).json() == first.json()
 
 
-def test_session_can_be_created_without_a_workspace_and_persists_across_restart(settings):
+def test_preexisting_workspace_free_session_persists_across_restart(settings):
     with TestClient(
         create_app(settings), base_url="http://127.0.0.1:8765", client=("127.0.0.1", 50000)
     ) as client:

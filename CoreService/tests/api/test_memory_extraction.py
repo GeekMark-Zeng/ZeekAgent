@@ -12,6 +12,7 @@ from tests.api.test_run_execution import create_turn, wait_status
 from tests.integrations.test_models import binding, chat_stream
 from tests.runtime.test_file_tools import tool_stream
 from tests.runtime.test_intent_pipeline import json_stream
+from tests.session_seeds import seed_session
 from zeekagent.api.app import create_app
 from zeekagent.config import AppSettings
 
@@ -103,8 +104,8 @@ async def extractor(tmp_path, request):
             transport=httpx.ASGITransport(app), base_url="http://127.0.0.1:8765"
         ) as client:
             session = (
-                await client.post(
-                    "/api/v1/sessions",
+                await seed_session(
+                    client,
                     json={"workspace_id": None, "execution_mode": "trusted_local"},
                     headers={"Idempotency-Key": "session"},
                 )

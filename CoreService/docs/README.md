@@ -19,7 +19,8 @@
 | 阅读目的 | 建议顺序 |
 |---|---|
 | 了解当前服务能做什么 | [当前能力、全部 API 与内置 Provider](implementation/current-capabilities.md) |
-| 查看实现任务与提交进度 | [任务清单](implementation/task-list.md) → [实施记录](implementation/progress.md) |
+| 查看实现任务与提交进度 | [首条消息创建会话](implementation/session-start.md) | 自动标题、原子首轮、LangChain 复用与客户端迁移 |
+| [任务清单](implementation/task-list.md) → [实施记录](implementation/progress.md) |
 | 审阅完整方案 | [架构总览](architecture/architecture-design.md) → [已确认决策](architecture/architecture-decisions.md) → [需求覆盖矩阵](requirements/requirements-coverage.md) |
 | 了解原始需求及范围变化 | [功能设计蓝图](requirements/pre-design.md) → [已确认决策](architecture/architecture-decisions.md) → [需求覆盖矩阵](requirements/requirements-coverage.md) |
 | 准备实现核心服务 | [技术栈](architecture/technical-stack.md) → [架构总览](architecture/architecture-design.md) → [运行契约](architecture/api-runtime-contract.md) → [存储与工作流契约](architecture/storage-workflow-contract.md) |
@@ -49,7 +50,7 @@ CoreService/docs/
 
 | 文档 | 内容与用途 |
 |---|---|
-| [当前能力、API 与内置 Provider](implementation/current-capabilities.md) | 按 rc.52 代码盘点已有功能、151 个操作、83 项接入状态、工具/命令及实际缺口 |
+| [当前能力、API 与内置 Provider](implementation/current-capabilities.md) | 按 rc.68 代码盘点已有功能、151 个操作、83 项接入状态、工具/命令及实际缺口 |
 | [实现任务清单](implementation/task-list.md) | 重要改动、依赖顺序、验收标准、任务状态与需求追踪分配 |
 | [剩余 V1 连续实施计划](implementation/delivery-plan.md) | 完整范围、依赖顺序与最终交付判定 |
 | [API 契约阶段验收](implementation/api-contract-audit.md) | 调用契约、基础字段类型与 null 边界、错误/下载头及尚未覆盖的语义 |
@@ -181,7 +182,7 @@ CoreService/docs/
 | [API 数据模型](api/api-models.md) | 302 个设计模型的字段、联合类型、条件约束与示例 |
 | [SSE 事件参考](api/api-events.md) | 事件格式、载荷、关联字段、订阅与断线重连行为 |
 | [OpenAPI 使用说明](api/openapi/README.md) | 模块化规范与单文件规范的使用、维护和校验方式 |
-| [OpenAPI YAML 主入口](api/openapi/openapi.yaml) | OpenAPI 3.1.0 / API 1.0.0-rc.52 的模块化源规范，依赖同目录下的 `paths/` 与 `schemas/` |
+| [OpenAPI YAML 主入口](api/openapi/openapi.yaml) | OpenAPI 3.1.0 / API 1.0.0-rc.68 的模块化源规范，依赖同目录下的 `paths/` 与 `schemas/` |
 | [OpenAPI JSON 单文件](api/openapi/openapi.json) | 与模块化规范等价的分发副本，可单独导入支持 OpenAPI 3.1 的工具 |
 | [规范验证记录](api/openapi/validation-report.md) | 规范、引用、示例及目录迁移检查结果，以及实现阶段仍需验证的事项 |
 
@@ -202,4 +203,4 @@ CoreService/docs/
 - 新文档放入对应分类目录，并更新本索引。跨文档链接使用相对路径；移动 OpenAPI 文件时同步检查 `$ref` 与 discriminator mapping。
 - 文档和规范检查不能替代服务实现后的功能、兼容性与故障恢复测试。当前完成度按实施清单和验收记录判断，不以接口数量代替可交付状态。
 
-最近盘点日期：2026-09-14。
+最近盘点日期：2026-09-18。

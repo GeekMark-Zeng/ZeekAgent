@@ -81,13 +81,15 @@
   post:
     tags:
     - Sessions
-    operationId: createSession
-    summary: Create a session
-    description: Workspace-free chat has no copy. Workspace sessions, including Plan,
-      allocate a preparing WorkingCopy and working_copy Job atomically. Stable background
-      capture determines the baseline time. Runs wait for ready; failed preparation
-      keeps the session and supports explicit Job resume. Idempotency-Key is required;
-      conflicting reuse returns 409.
+    operationId: createSessionFromMessage
+    summary: Create a session from its first message
+    description: Generate a title from the required first message using the selected model, then atomically
+      persist the session, original message, first turn and queued run. Returns SessionStarted, not
+      Session. Empty creation and client-supplied titles are rejected. Title generation has a 60-second
+      timeout and no tools; failure leaves no session or run. Successful idempotent retries return the
+      same result without generating another title. Workspace copies are prepared in the background
+      and the run waits for readiness. Title token usage is separate from Run usage; unknown counts
+      remain null.
     responses:
       '201':
         description: Resource created.
@@ -101,21 +103,38 @@
         content:
           application/json:
             schema:
-              $ref: ../openapi.yaml#/components/schemas/Session
+              $ref: ../openapi.yaml#/components/schemas/SessionStarted
             example:
-              id: resource_01
-              version: 1
-              created_at: '2026-09-06T00:00:00Z'
-              updated_at: '2026-09-06T00:00:00Z'
-              workspace_id: null
-              title: example
-              mode: build
-              execution_mode: trusted_local
-              parent_session_id: null
-              working_copy_id: null
-              active_run_id: null
-              archived: false
-              context_epoch: 1
+              session:
+                id: session_01
+                version: 1
+                created_at: '2026-09-18T00:00:00Z'
+                updated_at: '2026-09-18T00:00:00Z'
+                workspace_id: null
+                title: Repair account lookup
+                mode: build
+                execution_mode: trusted_local
+                parent_session_id: null
+                working_copy_id: null
+                active_run_id: null
+                archived: false
+                context_epoch: 1
+              run:
+                run_id: run_01
+                turn_id: turn_01
+                status: queued
+                generation: 1
+                version: 1
+                links:
+                  run: /api/v1/runs/run_01
+                  events: /api/v1/events?run_id=run_01
+                  snapshot: /api/v1/runs/run_01/snapshot
+              title_usage:
+                estimated: false
+                input_tokens: null
+                output_tokens: null
+                total_tokens: null
+                source: provider
       '400':
         $ref: ../openapi.yaml#/components/responses/Error400
       '403':
@@ -146,12 +165,14 @@
       content:
         application/json:
           schema:
-            $ref: ../openapi.yaml#/components/schemas/SessionCreate
+            $ref: ../openapi.yaml#/components/schemas/SessionFromMessage
           example:
             workspace_id: null
             execution_mode: trusted_local
-            title: New session
-            mode: build
+            input:
+              content_blocks:
+              - type: text
+                text: Fix the account lookup bug.
 /api/v1/sessions/{session_id}:
   get:
     tags:

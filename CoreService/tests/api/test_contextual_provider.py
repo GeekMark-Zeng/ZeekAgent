@@ -13,6 +13,7 @@ from tests.integrations.test_contextual_sdk import selected_contextual
 from tests.integrations.test_kinetica_sdk import kinetica_response
 from tests.integrations.test_sdk_models import isolate_sdk_storage
 from tests.integrations.test_vertex_sdk import vertex_response
+from tests.session_seeds import seed_session
 from zeekagent.api.app import create_app
 from zeekagent.config import AppSettings
 
@@ -68,8 +69,8 @@ async def test_native_provider_run_context_and_unsupported_discovery(
             assert created.json()["definition"] == definition
             provider_id = created.json()["id"]
             session = (
-                await client.post(
-                    "/api/v1/sessions",
+                await seed_session(
+                    client,
                     headers={"Idempotency-Key": "session"},
                     json={
                         "workspace_id": None,

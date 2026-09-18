@@ -13,6 +13,7 @@ from tests.api.test_mcp_container_connections import container_api as container_
 from tests.api.test_run_execution import create_turn, wait_status
 from tests.integrations.test_models import binding, chat_stream
 from tests.runtime.test_file_tools import tool_stream
+from tests.session_seeds import seed_session
 from zeekagent.domain.resources import Message
 
 
@@ -75,8 +76,8 @@ async def test_writable_container_tool_finishes_without_reentering_the_copy_lock
         headers={"Idempotency-Key": "workspace"},
     )
     assert workspace.status_code == 201, workspace.text
-    response = await client.post(
-        "/api/v1/sessions",
+    response = await seed_session(
+        client,
         json={
             "workspace_id": workspace.json()["id"],
             "execution_mode": "isolated",

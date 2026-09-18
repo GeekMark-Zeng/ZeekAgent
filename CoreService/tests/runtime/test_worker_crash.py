@@ -12,6 +12,7 @@ import pytest
 
 from tests.api.test_run_execution import create_turn, wait_status
 from tests.integrations.test_models import binding, chat_stream
+from tests.session_seeds import seed_session
 from zeekagent.api.app import create_app
 from zeekagent.config import AppSettings
 from zeekagent.integrations.process_flags import creation_flags
@@ -22,6 +23,7 @@ CHILD = r"""
 import asyncio, json, os, sys
 from pathlib import Path
 import httpx, httpx2
+from tests.session_seeds import seed_session
 from tests.integrations.test_models import event
 from tests.runtime.test_file_tools import tool_stream
 from zeekagent.api.app import create_app
@@ -108,8 +110,8 @@ async def main():
         ) as instance:
             client = instance
             session = (
-                await client.post(
-                    "/api/v1/sessions",
+                await seed_session(
+                    client,
                     headers={"Idempotency-Key": "session"},
                     json={"workspace_id": None, "execution_mode": "trusted_local"},
                 )
@@ -193,8 +195,8 @@ async def test_hard_worker_exit_preserves_history_and_can_continue_same_run(tmp_
                 assert run["status"] == "recovery_required"
                 assert (await client.get("/api/v1/health")).json()["status"] == "ok"
                 session = (
-                    await client.post(
-                        "/api/v1/sessions",
+                    await seed_session(
+                        client,
                         headers={"Idempotency-Key": "another"},
                         json={"workspace_id": None, "execution_mode": "trusted_local"},
                     )

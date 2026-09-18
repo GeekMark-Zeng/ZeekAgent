@@ -16,6 +16,7 @@ from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_mutations import services
 from tests.runtime.test_file_tools import install_transport, messages, workspace_session
+from tests.session_seeds import seed_session
 from zeekagent.api.app import create_app
 from zeekagent.application.contexts import ContextService
 from zeekagent.config import AppSettings
@@ -209,8 +210,8 @@ async def test_memory_is_included_before_each_protocol_budget_check(tmp_path, pr
             transport=httpx.ASGITransport(app), base_url="http://127.0.0.1:8765"
         ) as client:
             session = (
-                await client.post(
-                    "/api/v1/sessions",
+                await seed_session(
+                    client,
                     json={"workspace_id": None, "execution_mode": "trusted_local"},
                     headers={"Idempotency-Key": "session"},
                 )

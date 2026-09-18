@@ -4,6 +4,7 @@ import pytest
 
 from tests.api.test_workflow_conversion import app as app
 from tests.api.test_workflow_conversion import client as client
+from tests.session_seeds import seed_session
 from zeekagent.configuration.runtime import RunConfigurationResolver
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.resources import Session
@@ -11,8 +12,8 @@ from zeekagent.domain.runs import TurnCreate
 
 
 async def prepare(app, client, require_model):
-    response = await client.post(
-        "/api/v1/sessions",
+    response = await seed_session(
+        client,
         headers={"Idempotency-Key": "workflow-session"},
         json={"workspace_id": None, "execution_mode": "trusted_local"},
     )

@@ -15,6 +15,7 @@ from tests.api.test_working_copies import create_session
 from tests.integrations.test_models import binding, chat_stream
 from tests.runtime.test_file_tools import tool_stream
 from tests.runtime.test_native_approvals import decide
+from tests.session_seeds import seed_session
 from zeekagent.api.app import create_app
 from zeekagent.application.run_snapshots import RunSnapshotService
 from zeekagent.config import AppSettings
@@ -114,8 +115,8 @@ async def test_restarted_run_recovers_questions_and_approval_after_sse_expiry(tm
         }
         assert len(calls) == 1
         other_session = (
-            await client.post(
-                "/api/v1/sessions",
+            await seed_session(
+                client,
                 headers={"Idempotency-Key": "other-session"},
                 json={"workspace_id": None, "execution_mode": "trusted_local"},
             )

@@ -2,7 +2,7 @@
 
 [返回文档总索引](../README.md)
 
-> 接口规范版本：1.0.0-rc.67；日期：2026-09-15。状态：V1 设计与实施契约；验收范围见实施记录，运行时另行导出 OpenAPI。
+> 接口规范版本：1.0.0-rc.68；日期：2026-09-18。状态：V1 设计与实施契约；验收范围见实施记录，运行时另行导出 OpenAPI。
 > 本文依据已确认的 D01–D74 和运行/存储契约展开；不代表业务实现或端到端验收已完成。
 
 本规范定义 **151 个操作、113 个路径、313 个数据模型**。OpenAPI 采用 3.1.0，以便使用 JSON Schema 2020-12 的联合类型和条件约束，并兼顾工具兼容性。
@@ -551,7 +551,7 @@ permissions 只修改项目层，不能覆盖用户层硬限制；effective.perm
 | 方法 | 路径 | 操作标识 |
 |---|---|---|
 | `GET` | `/sessions` | [listSessions](#listsessions) |
-| `POST` | `/sessions` | [createSession](#createsession) |
+| `POST` | `/sessions` | [createSessionFromMessage](#createsessionfrommessage) |
 | `GET` | `/sessions/{session_id}` | [getSession](#getsession) |
 | `PATCH` | `/sessions/{session_id}` | [patchSession](#patchsession) |
 | `GET` | `/sessions/{session_id}/tree` | [getSessionTree](#getsessiontree) |
@@ -591,11 +591,19 @@ permissions 只修改项目层，不能覆盖用户层硬限制；effective.perm
 | 500 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID` |
 | 503 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID`, `Retry-After` |
 
-### `createSession`
+### `createSessionFromMessage`
 
-`POST /api/v1/sessions` — 创建会话
+`POST /api/v1/sessions` — 通过首条消息创建会话并开始执行
 
-workspace_id=null 创建无工作区会话。工作区会话（包括 Plan）在同一事务中分配 preparing 状态的 WorkingCopy 和后台 working_copy 作业。基线对应稳定采集时间，不是 HTTP 接受时间；可读取副本的 job_id、captured_at 和 diagnostics。后续运行等待副本 ready；准备失败时保留会话，并支持显式恢复作业。 必须提供 Idempotency-Key。同一幂等键对应不同语义输入时返回 409。
+请求必须包含首条 `input`，不接受 `title`，不再支持创建空会话。服务用解析后的主模型和 LangChain 原生结构化输出生成标题，再在同一事务中保存 Session、原始消息、Turn 和 queued Run。成功返回 `201 SessionStarted`，从 `session.title` 读取标题，从 `run.run_id` 订阅执行；**不要再次将首条消息提交到 `/turns`**。
+
+标题按首条消息语言生成，最多 80 字符且只有一行；文本取前 4,000 字符，历史保留完整输入。图片先通过 `/artifacts` 无 session_id 上传，再在 input 中引用；标题模型须支持图片。普通附件仅向标题模型提供文件名与媒体类型。标题调用不启用工具，也不注入项目文件或记忆；`title_usage` 单独统计，Provider 未报告时保持 null。
+
+须已配置可用模型；标题生成最多等待 60 秒，失败不会创建会话或首轮任务，不回退为占位标题。生成期间配置变化返回 409。`Idempotency-Key` 必填：成功后同键同请求返回原结果；同键不同请求返回 409。数据库提交前若进程崩溃，远端标题调用可能已经计费，不能保证模型调用恰好一次。
+
+`workspace_id=null` 创建无工作区会话；工作区会话（包括 Plan）同时分配 preparing WorkingCopy 和后台 Job，首轮等待副本 ready。副本失败后保留已接受会话/Run，可按原恢复流程处理。`Location`/`ETag` 指向 Session；响应中的 Run 另有自己的版本与链接。后续消息仍用 `/sessions/{id}/turns`，手动重命名仍用 PATCH。
+
+这是 rc.68 的破坏性变更，迁移步骤见[兼容性记录](breaking-changes.md#rc67--rc68首条消息创建会话)。
 
 **参数**
 
@@ -603,17 +611,17 @@ workspace_id=null 创建无工作区会话。工作区会话（包括 Plan）在
 |---|---|---|---|---|
 | `Idempotency-Key` | 请求头 | 是 | 字符串 | 标识一次逻辑动作的稳定键；语义输入不变时，重试须复用此键。 |
 
-**请求正文**：`application/json` → [SessionCreate](api-models.md#sessioncreate)
+**请求正文**：`application/json` → [SessionFromMessage](api-models.md#sessionfrommessage)
 
 ```json
-{"workspace_id":null,"execution_mode":"trusted_local","title":"New session","mode":"build"}
+{"workspace_id":null,"execution_mode":"trusted_local","input":{"content_blocks":[{"type":"text","text":"修复账户查询的问题"}]},"mode":"build"}
 ```
 
 **响应**
 
 | 状态码 | 数据模型 | 响应头 |
 |---|---|---|
-| 201 | `application/json` [Session](api-models.md#session) | `X-Request-ID`, `Location`, `ETag` |
+| 201 | `application/json` [SessionStarted](api-models.md#sessionstarted) | `X-Request-ID`, `Location`, `ETag` |
 | 400 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID` |
 | 403 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID` |
 | 404 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID` |

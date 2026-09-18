@@ -6,6 +6,15 @@
 
 设计基线为 [架构](../architecture/architecture-design.md)、D01–D74、[122 项需求](../requirements/requirements-coverage.md)、[运行契约](../architecture/api-runtime-contract.md)、[存储与工作流契约](../architecture/storage-workflow-contract.md) 和 [OpenAPI](../api/openapi/README.md)。历史文档中“待授权实现”的文字描述设计阶段，本次明确授权已满足该门槛。
 
+## ST：首条消息创建会话（2026-09-18）
+
+用户明确要求移除旧的空会话创建 API。本轮仅修改 CoreService，继续在用户当前检出的 main 分支工作。
+
+- [x] ST01 通过 docs-langchain / reference-langchain 核对能力：LangSmith 平台的自动标题不是本地 OSS 库可直接调用的会话创建接口；复用 LangChain 原生结构化模型调用，业务事务由本服务负责。
+- [x] ST02 重定义 POST /sessions：首条消息必填、标题由服务生成；会话、消息、首轮任务与工作副本分配原子保存，支持幂等重放。
+- [x] ST03 验证标题失败/取消、并发幂等、首轮执行、附件与旧请求拒绝；迁移现有测试和评测工具的创建入口。
+- [ ] ST04 更新 OpenAPI、API/能力文档、破坏性变更和客户端迁移说明；完成必要检查并提交。
+
 ## CE：编码行为与上下文增强（2026-09-16）
 
 本轮由用户明确授权。保留 0.1.0rc1 已生成候选材料的原始身份，增强另行记录；不将服务测试通过当作真实模型能力提升的证据。

@@ -22,6 +22,7 @@ from tests.integrations.test_common_sdk_models import (
 from tests.integrations.test_common_sdk_models import common_sdk as common_sdk
 from tests.integrations.test_models import chat_stream
 from tests.integrations.test_sdk_models import isolate_sdk_storage
+from tests.session_seeds import seed_session
 from zeekagent.api.app import create_app
 from zeekagent.config import AppSettings
 
@@ -144,8 +145,8 @@ async def test_new_native_protocol_runs_and_discovers_through_http_jobs(
             assert provider.status_code == 201, provider.text
             assert provider.json()["diagnostics"] == []
             name = definition["model_profiles"][0]["name"]
-            session = await client.post(
-                "/api/v1/sessions",
+            session = await seed_session(
+                client,
                 headers={"Idempotency-Key": unique},
                 json={
                     "workspace_id": None,
@@ -333,8 +334,8 @@ async def test_partner_sdk_completes_http_run_and_captures_native_context(
             assert created.status_code == 201 and created.json()["diagnostics"] == [], created.text
             assert_design_schema("Provider", created.json())
             session = (
-                await client.post(
-                    "/api/v1/sessions",
+                await seed_session(
+                    client,
                     headers={"Idempotency-Key": "session"},
                     json={
                         "workspace_id": None,

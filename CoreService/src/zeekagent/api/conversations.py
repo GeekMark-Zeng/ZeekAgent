@@ -2,7 +2,7 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Query, Response
+from fastapi import APIRouter, Query, Request, Response
 from fastapi.responses import JSONResponse
 
 from zeekagent.api.dependencies import (
@@ -15,13 +15,13 @@ from zeekagent.api.dependencies import (
     ResourceVersion,
     mutation_response,
 )
+from zeekagent.api.runs import Dispatch
 from zeekagent.domain.resources import (
     Message,
     MessageHitPage,
     MessagePage,
     MessageRole,
     Session,
-    SessionCreate,
     SessionPage,
     SessionPatch,
     Turn,
@@ -31,6 +31,7 @@ from zeekagent.domain.resources import (
     WorkspacePage,
     WorkspacePatch,
 )
+from zeekagent.domain.session_starts import SessionFromMessage, SessionStarted
 
 router = APIRouter(prefix="/api/v1")
 
@@ -101,16 +102,26 @@ async def list_sessions(
 
 @router.post(
     "/sessions",
-    operation_id="createSession",
-    response_model=Session,
+    operation_id="createSessionFromMessage",
+    summary="Create a session from its first message",
+    description=(
+        "Generate a title using the selected model, then atomically persist the session, "
+        "first message and queued run. Empty creation and client-supplied titles are rejected. "
+        "Read the title from session.title and subscribe using run.run_id; do not send the "
+        "first message again. Title generation has a 60-second timeout and separate usage. "
+        "Successful idempotent retries return the original result."
+    ),
+    response_model=SessionStarted,
     status_code=201,
     tags=["Sessions"],
     openapi_extra=IDEMPOTENT,
 )
-async def create_session(
-    body: SessionCreate, service: Resources, key: IdempotencyKey
+async def create_session_from_message(
+    body: SessionFromMessage, request: Request, queue: Dispatch, key: IdempotencyKey
 ) -> JSONResponse:
-    return mutation_response(await service.create_session(body, key))
+    result = await request.app.state.session_starts.create(body, key)
+    queue.notify()
+    return mutation_response(result)
 
 
 @router.get("/sessions/{session_id}", operation_id="getSession", tags=["Sessions"])

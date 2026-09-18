@@ -8,6 +8,7 @@ from sqlalchemy import text
 
 from tests.api.contracts import assert_design_schema
 from tests.api.test_events import app as app
+from tests.session_seeds import seed_session
 from zeekagent.api.app import create_app
 from zeekagent.application.memory_journal import namespace
 from zeekagent.config import AppSettings
@@ -64,8 +65,8 @@ async def test_memory_scope_derives_from_session_and_search_is_isolated(app, cli
         )
     ).json()
     session = (
-        await client.post(
-            "/api/v1/sessions",
+        await seed_session(
+            client,
             json={"workspace_id": workspace["id"], "execution_mode": "trusted_local"},
             headers={"Idempotency-Key": "session"},
         )

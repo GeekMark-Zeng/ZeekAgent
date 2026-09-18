@@ -133,7 +133,12 @@ class Runner:
                     },
                 )
                 result["workspace_id"] = workspace["id"]
-                session = await self.request(
+                if await asyncio.to_thread(inventory, original) != expected_inventory(case):
+                    result["status"] = "invalid_fixture"
+                    raise ValueError("The source fixture changed before session creation")
+                result["session_request_key"] = str(uuid.uuid4())
+                result["status"] = "dispatch_unconfirmed"
+                started_session = await self.request(
                     "POST",
                     "/api/v1/sessions",
                     {
@@ -141,9 +146,14 @@ class Runner:
                         "execution_mode": "trusted_local",
                         "mode": "build",
                         "model_ref": self.model_ref,
-                        "title": f"Eval {case.id}",
+                        "input": {"content_blocks": [{"type": "text", "text": case.prompt}]},
                     },
+                    key=result["session_request_key"],
                 )
+                session = started_session["session"]
+                run_id = str(started_session["run"]["run_id"])
+                result["run_id"] = run_id
+                result["title_usage"] = started_session["title_usage"]
                 result["session_id"] = session["id"]
                 while True:
                     session = await self.request("GET", f"/api/v1/sessions/{session['id']}")
@@ -161,24 +171,6 @@ class Runner:
                 root = await asyncio.to_thread(Path(copy["root_path"]).resolve, strict=True)
                 if root == original or root.is_relative_to(original):
                     raise ValueError("Evaluation requires an independent working copy")
-                if await asyncio.to_thread(inventory, root) != expected_inventory(case):
-                    result["status"] = "invalid_working_copy"
-                    raise ValueError("The working copy does not match the evaluation fixture")
-                result["turn_request_key"] = str(uuid.uuid4())
-                result["status"] = "dispatch_unconfirmed"
-                accepted = await self.request(
-                    "POST",
-                    f"/api/v1/sessions/{session['id']}/turns",
-                    {
-                        "input": {"content_blocks": [{"type": "text", "text": case.prompt}]},
-                        "model_ref": self.model_ref,
-                        "mode": "build",
-                        "busy_action": "reject",
-                    },
-                    key=result["turn_request_key"],
-                )
-                run_id = str(accepted["run_id"])
-                result["run_id"] = run_id
                 result["status"] = "running"
                 while True:
                     run = await self.request("GET", f"/api/v1/runs/{run_id}")

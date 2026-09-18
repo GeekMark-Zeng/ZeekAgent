@@ -8,6 +8,7 @@ from tests.api.contracts import assert_design_schema
 from tests.api.test_artifacts import app as app
 from tests.api.test_artifacts import client as client
 from tests.api.test_working_copies import create_session, finish_copy
+from tests.session_seeds import seed_session
 from zeekagent.application.history import HistoryService
 from zeekagent.domain.resources import ContentBlock
 
@@ -54,8 +55,8 @@ async def test_workspace_free_fork_keeps_frozen_partial_history_and_excludes_fut
     app, client
 ):
     source = (
-        await client.post(
-            "/api/v1/sessions",
+        await seed_session(
+            client,
             json={"workspace_id": None, "execution_mode": "trusted_local"},
             headers={"Idempotency-Key": "source"},
         )
@@ -132,8 +133,8 @@ async def test_fork_materializes_selected_snapshot_without_overwriting_source_or
 @pytest.mark.parametrize("change", ["digest", "snapshot", "session"])
 async def test_fork_rejects_changed_preview_inputs_and_source_configuration(app, client, change):
     source = (
-        await client.post(
-            "/api/v1/sessions",
+        await seed_session(
+            client,
             json={"workspace_id": None, "execution_mode": "trusted_local"},
             headers={"Idempotency-Key": "source"},
         )
@@ -167,8 +168,8 @@ async def test_fork_rejects_changed_preview_inputs_and_source_configuration(app,
 
 async def test_unclosed_tool_group_stays_in_history_but_is_omitted_from_fork_input(app, client):
     source = (
-        await client.post(
-            "/api/v1/sessions",
+        await seed_session(
+            client,
             json={"workspace_id": None, "execution_mode": "trusted_local"},
             headers={"Idempotency-Key": "source"},
         )
@@ -199,8 +200,8 @@ async def test_unclosed_tool_group_stays_in_history_but_is_omitted_from_fork_inp
 
 async def test_empty_effective_prefix_has_a_null_projection_boundary(app, client):
     source = (
-        await client.post(
-            "/api/v1/sessions",
+        await seed_session(
+            client,
             json={"workspace_id": None, "execution_mode": "trusted_local"},
             headers={"Idempotency-Key": "source"},
         )

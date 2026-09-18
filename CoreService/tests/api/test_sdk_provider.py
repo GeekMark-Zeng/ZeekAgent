@@ -13,6 +13,7 @@ from tests.api.test_run_execution import wait_status
 from tests.integrations.test_models import chat_stream
 from tests.integrations.test_sdk_models import isolate_sdk_storage, selected_runtime
 from tests.integrations.test_sdk_models import sdk_runtime as sdk_runtime
+from tests.session_seeds import seed_session
 from zeekagent.api.app import create_app
 from zeekagent.config import AppSettings
 from zeekagent.domain.errors import ErrorCode, ServiceError
@@ -69,8 +70,8 @@ async def test_http_turn_uses_the_installed_sdk_and_retains_observed_context(
             provider = await create(client, key=unique, definition=value)
             assert provider.status_code == 201, provider.text
             assert provider.json()["diagnostics"] == []
-            session = await client.post(
-                "/api/v1/sessions",
+            session = await seed_session(
+                client,
                 headers={"Idempotency-Key": unique},
                 json={
                     "workspace_id": None,

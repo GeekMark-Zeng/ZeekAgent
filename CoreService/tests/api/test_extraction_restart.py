@@ -6,6 +6,7 @@ import httpx
 
 from tests.api.test_memory_extraction import extraction_app, extraction_job
 from tests.api.test_run_execution import create_turn
+from tests.session_seeds import seed_session
 
 
 async def test_service_restart_resumes_frozen_extraction_without_replaying_the_main_run(tmp_path):
@@ -16,8 +17,8 @@ async def test_service_restart_resumes_frozen_extraction_without_replaying_the_m
             transport=httpx.ASGITransport(app), base_url="http://127.0.0.1:8765"
         ) as client:
             session = (
-                await client.post(
-                    "/api/v1/sessions",
+                await seed_session(
+                    client,
                     json={"workspace_id": None, "execution_mode": "trusted_local"},
                     headers={"Idempotency-Key": "session"},
                 )

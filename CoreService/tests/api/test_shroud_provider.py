@@ -13,6 +13,7 @@ from tests.api.test_providers import create, definition, register_workspace, res
 from tests.api.test_providers import provider_service as provider_service
 from tests.api.test_run_execution import create_turn, wait_status
 from tests.integrations.test_models import chat_stream, key_reference
+from tests.session_seeds import seed_session
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.integrations.models import ModelFactory
 from zeekagent.integrations.provider_clients import provider_clients
@@ -40,8 +41,8 @@ async def test_shroud_configuration_is_used_by_a_persisted_http_run(probe_servic
         headers={"If-Match": f'"{provider["version"]}"'},
     )
     assert changed.status_code == 200, changed.text
-    session = await client.post(
-        "/api/v1/sessions",
+    session = await seed_session(
+        client,
         json={"workspace_id": None, "execution_mode": "trusted_local"},
         headers={"Idempotency-Key": "shroud-session"},
     )

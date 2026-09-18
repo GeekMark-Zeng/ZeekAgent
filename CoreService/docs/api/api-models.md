@@ -74,7 +74,8 @@
 | [WorkspaceImport](#workspaceimport) | runtime |
 | [WorkspaceExport](#workspaceexport) | runtime |
 | [Session](#session) | runtime |
-| [SessionCreate](#sessioncreate) | runtime |
+| [SessionFromMessage](#sessionfrommessage) | runtime |
+| [SessionStarted](#sessionstarted) | runtime |
 | [SessionPatch](#sessionpatch) | runtime |
 | [SessionTree](#sessiontree) | runtime |
 | [Message](#message) | runtime |
@@ -840,17 +841,27 @@ object
 
 允许额外字段
 
-### `SessionCreate`
+### `SessionFromMessage`
 
 | 字段 | 类型 | 必填 | 默认值 | 说明 |
 |---|---|---|---|---|
-| `workspace_id` | [Id](api-models.md#id) / null | 是 | - |  |
-| `title` | string | 否 | "New session" |  |
-| `mode` | string | 否 | "build" |  |
-| `model_ref` | string / null | 否 | - |  |
-| `execution_mode` | [ExecutionMode](api-models.md#executionmode) | 是 | - |  |
+| `workspace_id` | [Id](#id) / null | 是 | - | null 表示无工作区 |
+| `execution_mode` | [ExecutionMode](#executionmode) | 是 | - | 原有执行隔离语义 |
+| `input` | [UserInput](#userinput) | 是 | - | 必须有非空白文本、图片或附件 |
+| `mode` | string / null | 否 | null | 省略/null 使用工作区默认主 Agent，否则使用 build |
+| `model_ref` | string / null | 否 | null | 指定会话模型；null 按 Agent、工作区、服务默认值解析 |
 
-拒绝未声明字段
+拒绝未声明字段，包括 `title`。旧 `SessionCreate` 已从公共 API 移除。
+
+### `SessionStarted`
+
+| 字段 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| `session` | [Session](#session) | 是 | 已保存会话，title 为首条消息生成的标题 |
+| `run` | [RunAccepted](#runaccepted) | 是 | 首轮已接受，不需再次提交首条消息 |
+| `title_usage` | [Usage](#usage) | 是 | 标题调用独立用量；未知计数为 null，不并入 Run |
+
+拒绝未声明字段。Location 与 ETag 属于 session，run 有独立版本与链接。
 
 ### `SessionPatch`
 

@@ -65,21 +65,25 @@ curl http://127.0.0.1:8765/api/v1/provider-integrations
 curl http://127.0.0.1:8765/openapi.json
 ~~~
 
-Windows 使用 curl.exe。health 的 service_version 应为 0.1.0rc2，storage 为 ready；readyz 为 200，目录应有 83 项。运行时 OpenAPI 应包含 151 个业务操作/113 条路径；不能要求生成器内部 Schema 数与设计的 313 完全相等。
+Windows 使用 curl.exe。health 的 service_version 应为 0.1.0rc2，storage 为 ready；readyz 为 200，目录应有 83 项。运行时 OpenAPI 应包含 151 个业务操作/113 条路径；不能要求生成器内部 Schema 数与设计的 314 完全相等。
 
-PowerShell 创建临时项目与会话：
+以下为 rc.68 源码的新流程；旧 rc2 安装包不包含它。先通过 UA04 配置模型，再在 PowerShell 创建临时项目与首轮会话：
 
 ~~~powershell
 $api = "http://127.0.0.1:8765/api/v1"
 New-Item -ItemType Directory -Force .\acceptance-project
 $workspace = Invoke-RestMethod -Method Post -Uri "$api/workspaces" -Headers @{"Idempotency-Key"="acceptance-workspace"} -ContentType "application/json" -Body (@{root_path=(Resolve-Path .\acceptance-project).Path;name="Acceptance"} | ConvertTo-Json)
-$session = Invoke-RestMethod -Method Post -Uri "$api/sessions" -Headers @{"Idempotency-Key"="acceptance-session"} -ContentType "application/json" -Body (@{workspace_id=$workspace.id;execution_mode="trusted_local";title="Acceptance"} | ConvertTo-Json)
+$first = @{workspace_id=$workspace.id;execution_mode="trusted_local";input=@{content_blocks=@(@{type="text";text="Describe the project."})}}
+$started = Invoke-RestMethod -Method Post -Uri "$api/sessions" -Headers @{"Idempotency-Key"="acceptance-session-v2"} -ContentType "application/json" -Body ($first | ConvertTo-Json -Depth 8)
+$session = $started.session
+$session.title
+$started.run.run_id
 Invoke-RestMethod "$api/sessions/$($session.id)"
 ~~~
 
 其他系统发送相同 JSON；root_path 使用该机器的真实绝对目录。相同 Idempotency-Key/内容应回放相同资源，不产生副本；修改资源使用最新响应 ETag 作为 If-Match，旧版本返回 412。
 
-通过 UA04 配置模型后创建 Turn；断开客户端再读取 Run，任务应继续。取消与排队按各自入口操作；同会话不同时运行两个主任务，另一个会话可并行。停止服务后再次以相同 data-dir 启动，历史及记忆仍可读回。SSE 首次 run_id 订阅应回放；重连 Last-Event-ID 优先，过期返回 410 并可从快照恢复问题/输入/审批。
+创建响应应含生成标题与首轮 Run，空会话/自填标题请求应拒绝；首条不要重复 POST turns。断开客户端再读取 Run，任务应继续。取消与排队按各自入口操作；同会话不同时运行两个主任务，另一个会话可并行。停止服务后再次以相同 data-dir 启动，历史及记忆仍可读回。SSE 首次 run_id 订阅应回放；重连 Last-Event-ID 优先，过期返回 410 并可从快照恢复问题/输入/审批。
 
 跨平台搜索应使用随包 ripgrep 15.2.0 并通过校验；测试中文目录、空格路径、忽略规则。发送不允许的 Origin/Host 应被拒绝；需要浏览器访问时只添加准确的本机 allowed-origin，不能用 *。
 

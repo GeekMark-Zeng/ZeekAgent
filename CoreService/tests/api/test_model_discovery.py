@@ -12,6 +12,7 @@ from tests.api.test_provider_tests import wait_job
 from tests.api.test_run_execution import create_turn
 from tests.integrations.test_common_sdk_models import selected_sdk
 from tests.integrations.test_models import binding
+from tests.session_seeds import seed_session
 from zeekagent.api.app import create_app
 from zeekagent.config import AppSettings
 
@@ -110,8 +111,8 @@ async def test_name_only_discovery_preserves_unknowns_and_requires_execution_con
     assert requests[0].method == "GET"
     assert path.read_bytes() == original
     session = (
-        await client.post(
-            "/api/v1/sessions",
+        await seed_session(
+            client,
             json={
                 "workspace_id": None,
                 "execution_mode": "trusted_local",

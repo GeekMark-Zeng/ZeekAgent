@@ -242,15 +242,14 @@ class ResourceService:
             raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Session not found.", 404)
         return session_record(row)
 
-    async def create_session(self, request: SessionCreate, key: str | None) -> MutationResult:
+    async def prepare_session(self, request: SessionCreate) -> Session:
+        """Prepare an internal session seed without making it externally visible."""
         effective_mode = request.mode
-
-        async def prepare() -> None:
-            nonlocal effective_mode
-            if request.workspace_id is not None and "mode" not in request.model_fields_set:
+        if request.workspace_id is not None:
+            workspace = await self.get_workspace(request.workspace_id)
+            if "mode" not in request.model_fields_set:
                 from zeekagent.configuration.files import load_document
 
-                workspace = await self.get_workspace(request.workspace_id)
                 document = await load_document(Path(workspace.root_path), workspace=True)
                 configured = document.settings.get("default_agent", "build")
                 if not isinstance(configured, str) or not configured.strip():
@@ -258,57 +257,69 @@ class ResourceService:
                         ErrorCode.INVALID_REQUEST, "The workspace default Agent is invalid.", 422
                     )
                 effective_mode = configured
-            if self.verify_agent is not None:
-                await self.verify_agent(effective_mode, request.workspace_id)
+        if self.verify_agent is not None:
+            await self.verify_agent(effective_mode, request.workspace_id)
+        elif effective_mode not in {"build", "plan"}:
+            raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "The main agent is unavailable.", 404)
+        now = utc_now()
+        return Session(
+            id=new_id("session"),
+            created_at=now,
+            updated_at=now,
+            **{**request.model_dump(), "mode": effective_mode},
+        )
+
+    async def insert_session(self, transaction: Transaction, resource: Session) -> Session:
+        """Persist a prepared seed inside an import, fork, or first-message transaction."""
+        if (
+            resource.workspace_id is not None
+            and await transaction.connection.scalar(
+                select(tables.workspaces.c.id).where(
+                    tables.workspaces.c.id == resource.workspace_id
+                )
+            )
+            is None
+        ):
+            raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Workspace not found.", 404)
+        await transaction.connection.execute(
+            insert(tables.sessions).values(
+                id=resource.id,
+                version=1,
+                created_at=resource.created_at.isoformat(),
+                updated_at=resource.updated_at.isoformat(),
+                workspace_id=resource.workspace_id,
+                title=resource.title,
+                default_agent=resource.mode,
+                model_ref=resource.model_ref,
+                execution_mode=resource.execution_mode,
+                context_epoch=0,
+            )
+        )
+        if self.prepare_copy is not None:
+            resource.working_copy_id = await self.prepare_copy(transaction, resource)
+        await configuration_event(transaction, "session", resource)
+        return resource
+
+    async def create_session(self, request: SessionCreate, key: str | None) -> MutationResult:
+        """Internal seed entry point; public creation requires a first message."""
+        resource: Session | None = None
+
+        async def prepare() -> None:
+            nonlocal resource
+            resource = await self.prepare_session(request)
 
         async def create(transaction: Transaction) -> MutationResult:
-            if self.verify_agent is None and effective_mode not in {"build", "plan"}:
-                raise ServiceError(
-                    ErrorCode.RESOURCE_NOT_FOUND, "The main agent is not available.", 404
-                )
-            if (
-                request.workspace_id is not None
-                and await transaction.connection.scalar(
-                    select(tables.workspaces.c.id).where(
-                        tables.workspaces.c.id == request.workspace_id
-                    )
-                )
-                is None
-            ):
-                raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Workspace not found.", 404)
-            now = utc_now()
-            resource = Session(
-                id=new_id("session"),
-                created_at=now,
-                updated_at=now,
-                **{**request.model_dump(), "mode": effective_mode},
-            )
-            await transaction.connection.execute(
-                insert(tables.sessions).values(
-                    id=resource.id,
-                    version=1,
-                    created_at=now.isoformat(),
-                    updated_at=now.isoformat(),
-                    workspace_id=request.workspace_id,
-                    title=request.title,
-                    default_agent=effective_mode,
-                    model_ref=request.model_ref,
-                    execution_mode=request.execution_mode,
-                    context_epoch=0,
-                )
-            )
-            if self.prepare_copy is not None:
-                resource.working_copy_id = await self.prepare_copy(transaction, resource)
-            await configuration_event(transaction, "session", resource)
+            assert resource is not None
+            saved = await self.insert_session(transaction, resource)
             return MutationResult(
                 status_code=201,
-                body=resource.model_dump(mode="json"),
-                headers={"Location": f"/api/v1/sessions/{resource.id}", "ETag": '"1"'},
+                body=saved.model_dump(mode="json"),
+                headers={"Location": f"/api/v1/sessions/{saved.id}", "ETag": '"1"'},
             )
 
         return await self.database.mutate(
             "POST",
-            "/api/v1/sessions",
+            "/internal/session-seeds",
             key,
             request.model_dump(mode="json", exclude_unset=True),
             create,

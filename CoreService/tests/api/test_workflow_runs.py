@@ -10,6 +10,7 @@ from tests.api.test_run_execution import wait_status
 from tests.api.test_workflow_conversion import document as document
 from tests.api.test_workflows import create
 from tests.persistence.test_workflow_versions import approval_document as approval_document
+from tests.session_seeds import seed_session
 from zeekagent.api.app import create_app
 from zeekagent.config import AppSettings
 
@@ -31,8 +32,8 @@ async def start(client, document, *, key="run", debug=False):
     assert created.status_code == 201, created.text
     workflow = created.json()
     session = (
-        await client.post(
-            "/api/v1/sessions",
+        await seed_session(
+            client,
             headers={"Idempotency-Key": "workflow-session"},
             json={"workspace_id": None, "execution_mode": "trusted_local"},
         )

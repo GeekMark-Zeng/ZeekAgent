@@ -4,11 +4,12 @@ from tests.api.contracts import assert_design_schema
 from tests.api.test_artifacts import app as app
 from tests.api.test_artifacts import client as client
 from tests.api.test_forks import record
+from tests.session_seeds import seed_session
 
 
 async def session(client, key="session"):
-    response = await client.post(
-        "/api/v1/sessions",
+    response = await seed_session(
+        client,
         json={"workspace_id": None, "execution_mode": "trusted_local"},
         headers={"Idempotency-Key": key},
     )

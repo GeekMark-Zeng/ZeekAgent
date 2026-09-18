@@ -9,6 +9,7 @@ import pytest
 from tests.api.contracts import assert_design_schema
 from tests.api.test_installations import finished
 from tests.api.test_run_execution import running_service as running_service
+from tests.session_seeds import seed_session
 
 
 def git(root, *args):
@@ -208,8 +209,8 @@ async def test_copy_commit_includes_eligible_changes_without_deleting_excluded_t
     git(root, "add", "-f", ".env")
     git(root, "commit", "-m", "Tracked excluded fixture")
     head = git(root, "rev-parse", "HEAD")
-    session = await client.post(
-        "/api/v1/sessions",
+    session = await seed_session(
+        client,
         json={"workspace_id": workspace, "execution_mode": "trusted_local"},
         headers={"Idempotency-Key": "copy-session"},
     )

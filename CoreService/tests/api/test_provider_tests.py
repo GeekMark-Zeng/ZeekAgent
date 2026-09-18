@@ -10,6 +10,7 @@ import pytest
 from tests.api.contracts import assert_design_schema
 from tests.api.test_run_execution import create_turn, wait_status
 from tests.integrations.test_models import anthropic_stream, binding, chat_stream, responses_stream
+from tests.session_seeds import seed_session
 from zeekagent.api.app import create_app
 from zeekagent.config import AppSettings
 
@@ -154,8 +155,8 @@ async def test_conversation_and_probe_share_one_model_request_limit(service):
     _, client, probe, provider = service
     probe.release.clear()
     session = (
-        await client.post(
-            "/api/v1/sessions",
+        await seed_session(
+            client,
             headers={"Idempotency-Key": "session"},
             json={
                 "workspace_id": None,

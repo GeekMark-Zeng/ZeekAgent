@@ -9,6 +9,7 @@ import yaml
 
 from tests.api.contracts import assert_design_schema
 from tests.integrations.test_models import binding
+from tests.session_seeds import seed_session
 from zeekagent.api.app import create_app
 from zeekagent.config import AppSettings
 from zeekagent.configuration.model_selection import ModelResolver
@@ -156,8 +157,8 @@ async def test_deletion_preserves_the_original_creation_replay(provider_service)
 async def test_current_session_reference_prevents_provider_deletion(provider_service):
     _, client = provider_service
     created = await create(client)
-    session = await client.post(
-        "/api/v1/sessions",
+    session = await seed_session(
+        client,
         json={
             "workspace_id": None,
             "execution_mode": "trusted_local",

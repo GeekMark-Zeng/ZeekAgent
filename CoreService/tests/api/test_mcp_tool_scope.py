@@ -3,6 +3,7 @@
 from tests.api.test_approvals import decide
 from tests.api.test_mcp_connections import connect, finish_connection, wait_review
 from tests.api.test_mcp_connections import connections_api as connections_api
+from tests.session_seeds import seed_session
 
 
 async def test_session_tool_filter_requires_its_own_connection_and_freezes_paging(connections_api):
@@ -17,8 +18,8 @@ async def test_session_tool_filter_requires_its_own_connection_and_freezes_pagin
     review = await wait_review(connections_api)
     assert (await decide(client, review)).status_code == 200
     connection = await finish_connection(connections_api)
-    other = await client.post(
-        "/api/v1/sessions",
+    other = await seed_session(
+        client,
         json={"workspace_id": None, "execution_mode": "trusted_local"},
         headers={"Idempotency-Key": "other-session"},
     )

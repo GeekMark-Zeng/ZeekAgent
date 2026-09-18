@@ -10,6 +10,7 @@ from tests.api.test_run_execution import create_turn, wait_status
 from tests.api.test_run_execution import running_service as running_service
 from tests.api.test_working_copies import create_session
 from tests.runtime.test_file_tools import tool_stream
+from tests.session_seeds import seed_session
 from zeekagent.integrations.file_reads import ReadOnlyFiles
 
 
@@ -35,8 +36,8 @@ async def external(running_service, tmp_path_factory, monkeypatch):
         },
     )
     assert response.status_code == 201, response.text
-    response = await client.post(
-        "/api/v1/sessions",
+    response = await seed_session(
+        client,
         headers={"Idempotency-Key": "external-session"},
         json={
             "workspace_id": None,
@@ -166,8 +167,8 @@ async def test_directory_read_tools_use_the_explicit_external_root(external, nam
 
 async def test_workspace_ceiling_cannot_be_overridden_by_an_external_request(external):
     app, client, probe, _, target, reads = external
-    response = await client.post(
-        "/api/v1/sessions",
+    response = await seed_session(
+        client,
         headers={"Idempotency-Key": "bounded"},
         json={"workspace_id": None, "execution_mode": "trusted_local"},
     )

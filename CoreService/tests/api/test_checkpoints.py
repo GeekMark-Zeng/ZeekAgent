@@ -3,6 +3,7 @@
 from tests.api.contracts import assert_design_schema
 from tests.api.test_run_execution import create_turn, wait_status
 from tests.api.test_run_execution import running_service as running_service
+from tests.session_seeds import seed_session
 
 
 async def test_catalog_is_session_scoped_frozen_and_does_not_expose_state(running_service):
@@ -30,8 +31,8 @@ async def test_catalog_is_session_scoped_frozen_and_does_not_expose_state(runnin
     assert identifiers == {first_run}
     fresh = (await client.get(path)).json()
     assert {item["source_run_id"] for item in fresh["items"]} == {first_run, second_run}
-    other = await client.post(
-        "/api/v1/sessions",
+    other = await seed_session(
+        client,
         json={"workspace_id": None, "execution_mode": "trusted_local"},
         headers={"Idempotency-Key": "other"},
     )

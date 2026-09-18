@@ -12,6 +12,7 @@ from tests.api.test_memory_context import run_query
 from tests.api.test_run_execution import create_turn, wait_status
 from tests.integrations.test_models import anthropic_stream, binding, responses_stream
 from tests.runtime.test_model_fallback import fallback_service as fallback_service
+from tests.session_seeds import seed_session
 from zeekagent.api.app import create_app
 from zeekagent.config import AppSettings
 from zeekagent.persistence.context_tables import contexts
@@ -44,8 +45,8 @@ async def test_native_protocols_receive_memory_system_content(tmp_path, protocol
             transport=httpx.ASGITransport(app), base_url="http://127.0.0.1:8765"
         ) as client:
             session = (
-                await client.post(
-                    "/api/v1/sessions",
+                await seed_session(
+                    client,
                     json={"workspace_id": None, "execution_mode": "trusted_local"},
                     headers={"Idempotency-Key": "session"},
                 )

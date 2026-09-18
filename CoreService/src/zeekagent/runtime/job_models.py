@@ -76,6 +76,8 @@ class StructuredJobModel:
         schema: type[T],
         configuration: RunConfiguration,
         prompt: str,
+        *,
+        image_blocks: list[dict[str, Any]] | None = None,
     ) -> tuple[T, Usage]:
         assert configuration.model_binding is not None
         native = all(
@@ -104,7 +106,10 @@ class StructuredJobModel:
                     ],
                     name="structured_background_job",
                 )
-                inputs: Any = {"messages": [HumanMessage(content=prompt)]}
+                content: Any = (
+                    [{"type": "text", "text": prompt}, *image_blocks] if image_blocks else prompt
+                )
+                inputs: Any = {"messages": [HumanMessage(content=content)]}
                 async with self.capacity:
                     result: dict[str, Any] = await agent.ainvoke(inputs, {"recursion_limit": 8})
                 value = (

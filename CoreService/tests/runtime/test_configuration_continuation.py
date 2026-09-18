@@ -17,6 +17,7 @@ from tests.integrations.test_models import binding, chat_stream
 from tests.runtime.test_file_tools import tool_stream
 from tests.runtime.test_native_approvals import decide
 from tests.runtime.test_snapshot_continuation import answer
+from tests.session_seeds import seed_session
 from zeekagent.api.app import create_app
 from zeekagent.config import AppSettings
 
@@ -205,8 +206,8 @@ async def test_session_change_during_admission_rejects_without_caching_a_stale_t
     configure(tmp_path, reviewed=False)
     probe = ModelProbe()
     async with service(tmp_path, probe) as (app, client):
-        created = await client.post(
-            "/api/v1/sessions",
+        created = await seed_session(
+            client,
             json={"workspace_id": None, "execution_mode": "trusted_local"},
             headers={"Idempotency-Key": "session"},
         )
@@ -265,8 +266,8 @@ async def test_explicit_null_skips_session_model_and_freezes_selected_default(tm
             assert configured.status_code == 200, configured.text
         else:
             session = (
-                await client.post(
-                    "/api/v1/sessions",
+                await seed_session(
+                    client,
                     json={"workspace_id": None, "execution_mode": "trusted_local"},
                     headers={"Idempotency-Key": "session"},
                 )
@@ -301,8 +302,8 @@ async def test_provider_revocation_after_restart_blocks_resume_without_fallback(
     probe = ModelProbe([("ask_user", {"prompt": "Choose the database."})])
     async with service(tmp_path, probe) as (_, client):
         session = (
-            await client.post(
-                "/api/v1/sessions",
+            await seed_session(
+                client,
                 json={"workspace_id": None, "execution_mode": "trusted_local"},
                 headers={"Idempotency-Key": "session"},
             )

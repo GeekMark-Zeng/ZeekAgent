@@ -8,6 +8,7 @@ from tests.api.test_forks import app as app
 from tests.api.test_forks import client as client
 from tests.api.test_forks import finish_fork, fork, preview, record
 from tests.api.test_working_copies import create_session, finish_copy
+from tests.session_seeds import seed_session
 from zeekagent.application.grants import active_chain
 from zeekagent.domain.approvals import ApprovalDecision
 from zeekagent.domain.operations import ExecutionContext
@@ -50,8 +51,8 @@ async def test_running_file_effect_cannot_mislabel_an_old_snapshot_as_exact(app,
 
 async def test_expired_fork_preview_is_not_silently_replaced(app, client, monkeypatch):
     source = (
-        await client.post(
-            "/api/v1/sessions",
+        await seed_session(
+            client,
             json={"workspace_id": None, "execution_mode": "trusted_local"},
             headers={"Idempotency-Key": "source"},
         )
@@ -78,8 +79,8 @@ async def test_network_grant_inheritance_preserves_environment_and_ancestor_revo
     app, client, copy_bound
 ):
     source = (
-        await client.post(
-            "/api/v1/sessions",
+        await seed_session(
+            client,
             json={"workspace_id": None, "execution_mode": "trusted_local"},
             headers={"Idempotency-Key": "source"},
         )

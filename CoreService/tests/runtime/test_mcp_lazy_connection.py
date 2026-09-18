@@ -13,6 +13,7 @@ from tests.runtime.test_file_tools import tool_stream
 from tests.runtime.test_mcp_tools import ModelTransport
 from tests.runtime.test_mcp_tools import connections_api as connections_api
 from tests.runtime.test_mcp_tools import mcp_agent as mcp_agent
+from tests.session_seeds import seed_session
 
 
 @pytest.mark.parametrize("connections_api", [{"model_transport": ModelTransport()}], indirect=True)
@@ -38,8 +39,8 @@ async def test_first_tool_use_requests_connection_job_and_preserves_startup_revi
         assert response.status_code == 204, response.text
     else:
         session = (
-            await client.post(
-                "/api/v1/sessions",
+            await seed_session(
+                client,
                 headers={"Idempotency-Key": "lazy-session"},
                 json={"workspace_id": None, "execution_mode": "trusted_local"},
             )
@@ -125,8 +126,8 @@ async def test_invalid_tool_arguments_do_not_start_a_lazy_connection_job(mcp_age
     fixture, _ = mcp_agent
     _, client, server, _, sent, _ = fixture
     session = (
-        await client.post(
-            "/api/v1/sessions",
+        await seed_session(
+            client,
             headers={"Idempotency-Key": "invalid-session"},
             json={"workspace_id": None, "execution_mode": "trusted_local"},
         )
@@ -187,8 +188,8 @@ async def test_lazy_connection_does_not_follow_a_changed_frozen_server_target(
     else:
         app.state.mcp_test_transport.change = change
     session = (
-        await client.post(
-            "/api/v1/sessions",
+        await seed_session(
+            client,
             headers={"Idempotency-Key": "changed-session"},
             json={"workspace_id": None, "execution_mode": "trusted_local"},
         )

@@ -12,6 +12,7 @@ from tests.integrations.test_models import STREAMS, binding
 from tests.runtime.test_context_overflow_fallback import fallback_service as fallback_service
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
+from tests.session_seeds import seed_session
 from zeekagent.api.app import create_app
 from zeekagent.config import AppSettings
 from zeekagent.domain.errors import ServiceError
@@ -70,8 +71,8 @@ async def test_protocol_dispatch_and_observed_context_share_the_output_reservati
             transport=httpx.ASGITransport(app), base_url="http://127.0.0.1:8765"
         ) as client:
             session = (
-                await client.post(
-                    "/api/v1/sessions",
+                await seed_session(
+                    client,
                     headers={"Idempotency-Key": "session"},
                     json={"workspace_id": None, "execution_mode": "trusted_local"},
                 )

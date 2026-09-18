@@ -11,6 +11,7 @@ from tests.api.contracts import assert_design_schema
 from tests.api.test_events import app as app
 from tests.api.test_run_execution import wait_status
 from tests.integrations.test_models import anthropic_stream, binding, chat_stream, responses_stream
+from tests.session_seeds import seed_session
 from zeekagent.api.app import create_app
 from zeekagent.config import AppSettings
 
@@ -180,8 +181,8 @@ async def test_uploaded_image_obeys_declared_types_and_reaches_native_provider(
         ) as client:
             artifact = (await upload(client)).json()
             session = (
-                await client.post(
-                    "/api/v1/sessions",
+                await seed_session(
+                    client,
                     json={"workspace_id": None, "execution_mode": "trusted_local"},
                     headers={"Idempotency-Key": "session"},
                 )

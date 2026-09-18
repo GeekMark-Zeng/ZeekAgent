@@ -12,6 +12,7 @@ from tests.integrations.test_models import binding, chat_stream
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import tool_stream
+from tests.session_seeds import seed_session
 from zeekagent.api.app import create_app
 from zeekagent.application.run_collections import RunCollectionService
 from zeekagent.application.run_continuations import RunContinuationService
@@ -54,8 +55,8 @@ async def service(tmp_path):
             transport=httpx.ASGITransport(app), base_url="http://127.0.0.1:8765"
         ) as client:
             session = (
-                await client.post(
-                    "/api/v1/sessions",
+                await seed_session(
+                    client,
                     json={"workspace_id": None, "execution_mode": "trusted_local"},
                     headers={"Idempotency-Key": "session"},
                 )
@@ -224,8 +225,8 @@ async def test_saved_answer_is_queued_after_service_restart(tmp_path):
             transport=httpx.ASGITransport(app), base_url="http://127.0.0.1:8765"
         ) as client:
             session = (
-                await client.post(
-                    "/api/v1/sessions",
+                await seed_session(
+                    client,
                     json={"workspace_id": None, "execution_mode": "trusted_local"},
                     headers={"Idempotency-Key": "session"},
                 )

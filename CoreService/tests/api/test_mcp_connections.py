@@ -9,6 +9,7 @@ from fastmcp import FastMCP
 
 from tests.api.contracts import assert_design_schema
 from tests.api.test_approvals import decide
+from tests.session_seeds import seed_session
 from zeekagent.api.app import create_app
 from zeekagent.application.job_approvals import JobSuspended
 from zeekagent.config import AppSettings
@@ -77,8 +78,8 @@ async def connections_api(tmp_path, request):
                 )
             ).json()
             session = (
-                await client.post(
-                    "/api/v1/sessions",
+                await seed_session(
+                    client,
                     json={"workspace_id": None, "execution_mode": "trusted_local"},
                     headers={"Idempotency-Key": "session"},
                 )

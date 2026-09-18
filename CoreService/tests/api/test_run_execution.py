@@ -9,6 +9,7 @@ import pytest
 
 from tests.api.contracts import assert_design_schema
 from tests.integrations.test_models import binding, chat_stream
+from tests.session_seeds import seed_session
 from zeekagent.api.app import create_app
 from zeekagent.config import AppSettings
 
@@ -74,8 +75,8 @@ async def running_service(tmp_path, request):
         async with httpx.AsyncClient(
             transport=httpx.ASGITransport(app), base_url="http://127.0.0.1:8765"
         ) as client:
-            response = await client.post(
-                "/api/v1/sessions",
+            response = await seed_session(
+                client,
                 json={"workspace_id": None, "execution_mode": "trusted_local"},
                 headers={"Idempotency-Key": "session"},
             )
@@ -362,8 +363,8 @@ async def test_configured_service_capacity_applies_across_sessions(running_servi
     async with asyncio.timeout(5):
         await probe.started.get()
     other = (
-        await client.post(
-            "/api/v1/sessions",
+        await seed_session(
+            client,
             headers={"Idempotency-Key": "other"},
             json={"workspace_id": None, "execution_mode": "trusted_local"},
         )
@@ -386,8 +387,8 @@ async def test_different_sessions_can_have_model_requests_in_flight_together(run
     probe.hold = True
     first = (await create_turn(client, session_id, "first")).json()
     other = (
-        await client.post(
-            "/api/v1/sessions",
+        await seed_session(
+            client,
             headers={"Idempotency-Key": "other"},
             json={"workspace_id": None, "execution_mode": "trusted_local"},
         )

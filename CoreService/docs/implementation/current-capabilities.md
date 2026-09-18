@@ -2,7 +2,7 @@
 
 [返回文档索引](../README.md) · [任务清单](task-list.md) · [实施记录](progress.md) · [API 详细参考](../api/api-reference.md)
 
-核对日期：**2026-09-16**。实现基线：RLS01–RLS04 加 CE 编码增强（提交见文末变更记录），包版本 `0.1.0rc2`，设计 API 版本 `1.0.0-rc.67`，内置接入目录修订 `2026-09-16.15`。本页描述当前源码能力；旧实施文档中的分阶段数字和“尚未接入”文字需结合其后续记录阅读。
+核对日期：**2026-09-18**。实现基线：RLS01–RLS04 加 CE 编码增强（提交见文末变更记录），包版本 `0.1.0rc2`，设计 API 版本 `1.0.0-rc.68`，内置接入目录修订 `2026-09-16.15`。本页描述当前源码能力；旧实施文档中的分阶段数字和“尚未接入”文字需结合其后续记录阅读。
 
 ## 1. 范围与阅读方式
 
@@ -11,7 +11,7 @@ CoreService 是 **Python 3.12 + FastAPI + LangGraph/LangChain 的本机单用户
 | 盘点项目 | 当前结果 | 含义 |
 |---|---|---|
 | 公共业务 API | **151 个操作，113 条路径** | 按 HTTP 方法与完整路径计数；已与运行时 OpenAPI 逐项比对 |
-| 设计数据模型 | **313 个 Schema** | 设计规范中的模型数，不等于业务功能数；运行时生成模型的拆分方式可能不同 |
+| 设计数据模型 | **314 个 Schema** | 设计规范中的模型数，不等于业务功能数；运行时生成模型的拆分方式可能不同 |
 | 内置主 Agent | **2 个** | Build、Plan；另支持自定义主 Agent |
 | 内置子 Agent | **5 个** | code-reviewer、architect、tester、researcher、devops |
 | 已实现的固定名称 Agent 工具 | **25 个** | 实际暴露受 Agent、模型能力、工作区、权限及运行版本约束；MCP 动态工具另计 |
@@ -28,6 +28,8 @@ CoreService 是 **Python 3.12 + FastAPI + LangGraph/LangChain 的本机单用户
 <a id="features"></a>
 
 ## 2. 已有功能清单
+
+新增会话使用首条消息一次创建，服务生成标题并返回首轮 Run；旧空会话创建已移除。[迁移要求](../api/breaking-changes.md#rc67--rc68首条消息创建会话)。当前源码包含 rc2 之后的此项变更，旧 rc2 分发包不包含它。
 
 ### 2.1 本机服务、配置与数据
 
@@ -518,7 +520,7 @@ Perplexity 可显式使用 Chat/Responses 两条路线，函数工具需 Respons
 | 方法 | 完整路径 | 用途 | operationId / 详情 |
 |---|---|---|---|
 | GET | `/api/v1/sessions` | 列出会话 | [listSessions](../api/api-reference.md#listsessions) |
-| POST | `/api/v1/sessions` | 创建会话 | [createSession](../api/api-reference.md#createsession) |
+| POST | `/api/v1/sessions` | 首条消息生成标题并创建会话/首轮 | [createSessionFromMessage](../api/api-reference.md#createsessionfrommessage) |
 | GET | `/api/v1/sessions/{session_id}` | 读取会话 | [getSession](../api/api-reference.md#getsession) |
 | PATCH | `/api/v1/sessions/{session_id}` | 更新会话默认值或归档状态 | [patchSession](../api/api-reference.md#patchsession) |
 | GET | `/api/v1/sessions/{session_id}/tree` | 读取会话树 | [getSessionTree](../api/api-reference.md#getsessiontree) |
@@ -1375,3 +1377,10 @@ API 仍为 rc.67，151 操作/113 路径/313 Schema；包版本由 0.1.0.dev0 �
 ### 2026-09-16 CE06：rc2 集成验证与评测边界
 
 补齐评测报告有效性、副本完整性和特殊文件拒绝，新增 5 项回归通过。固定全量清单最终 3,470 通过、8 环境跳过；14 项初始失败定向复验通过。三平台类型检查、lint、真实安装、五项 Skill 资源/硬链接及源码包重建完成，详见[rc2 记录](../release/rc2.md)。HTTP API 仍为 rc.67 / 151 操作 / 113 路径 / 313 Schema，没有新增请求迁移；运行版本与目录行为变化仍以兼容性文档为准。用户自行执行 UA14，未宣称真实模型效果已提升。提交标题：`release(core): validate coding context enhancement candidate`，完整提交身份见产物 manifest。
+
+
+### 2026-09-18 ST：首条消息创建会话与标题生成
+
+POST sessions 要求首条 input；复用 LangChain 原生结构化调用生成标题，原子保存 Session、Message、Turn、Run 和副本准备任务。201 返回 session/run/title_usage，旧空会话正文及自填 title 返回 422。首条图片可引用无会话绑定的上传产物。标题与主任务用量分开，失败不留下会话，成功幂等重放不重复调用。API rc.68，151 操作/113 路径/314 Schema。Provider 目录未变。评测工具已迁移；验证见[实施记录](progress.md)，客户端迁移见[破坏性变更](../api/breaking-changes.md#rc67--rc68首条消息创建会话)。
+
+ST 初步验证：19 个新增场景分批通过，34 项关联回归通过（有重叠），静态规范与类型检查通过。完整回归续跑中；实现提交标题 `feat(core)!: create titled sessions from first messages`，最终验证另行追加。

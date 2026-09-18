@@ -7,6 +7,7 @@ import httpx2
 
 from tests.api.test_run_execution import create_turn, wait_status
 from tests.integrations.test_models import binding, chat_stream
+from tests.session_seeds import seed_session
 from zeekagent.api.app import create_app
 from zeekagent.config import AppSettings
 
@@ -50,8 +51,8 @@ async def test_custom_main_agent_can_be_selected_by_qualified_name_and_executed(
                 },
             )
             assert agent.status_code == 201, agent.text
-            session = await client.post(
-                "/api/v1/sessions",
+            session = await seed_session(
+                client,
                 headers={"Idempotency-Key": "session"},
                 json={
                     "workspace_id": None,

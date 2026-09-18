@@ -13,6 +13,7 @@ from tests.api.test_workflow_conversion import document as document
 from tests.api.test_workspace_export import accept as export
 from tests.api.test_workspace_export import workspace as workspace
 from tests.persistence.test_workflow_versions import approval_document as approval_document
+from tests.session_seeds import seed_session
 
 
 async def export_source(app, client, workspace_id, selection):
@@ -102,8 +103,8 @@ async def test_all_six_categories_import_as_data_and_disabled_declarations(
         },
     )
     assert agent.status_code == 201, agent.text
-    session = await client.post(
-        "/api/v1/sessions",
+    session = await seed_session(
+        client,
         json={"workspace_id": source_id, "execution_mode": "trusted_local"},
         headers={"Idempotency-Key": "session"},
     )
@@ -220,8 +221,8 @@ async def test_recovery_reuses_declaration_and_memory_steps_and_publishes_histor
 ):
     _, source_id = workspace
     _, destination = target
-    session = await client.post(
-        "/api/v1/sessions",
+    session = await seed_session(
+        client,
         json={"workspace_id": source_id, "execution_mode": "trusted_local"},
         headers={"Idempotency-Key": "session"},
     )

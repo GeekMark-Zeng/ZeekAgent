@@ -6,6 +6,7 @@ import pytest
 from tests.api.test_approvals import decide
 from tests.integrations.mcp_container_engine import DuplexEngine
 from tests.integrations.test_container_mcp import SERVER
+from tests.session_seeds import seed_session
 from zeekagent.api.app import create_app
 from zeekagent.application.job_approvals import JobSuspended
 from zeekagent.config import AppSettings
@@ -68,8 +69,8 @@ async def create_resources(
         headers={"Idempotency-Key": "server"},
     )
     assert response.status_code == 201, response.text
-    session = await client.post(
-        "/api/v1/sessions",
+    session = await seed_session(
+        client,
         json={
             "workspace_id": None,
             "execution_mode": "isolated",

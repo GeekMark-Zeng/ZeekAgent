@@ -10,6 +10,7 @@ from sqlalchemy import func, select
 from tests.api.contracts import assert_design_schema
 from tests.api.test_artifacts import app as app
 from tests.api.test_artifacts import client as client
+from tests.session_seeds import seed_session
 from zeekagent.api.app import create_app
 from zeekagent.application.working_copies import owned_thread
 from zeekagent.config import AppSettings
@@ -32,7 +33,7 @@ async def create_session(client, root: Path, key="session", mode="build"):
         "execution_mode": "trusted_local",
         "mode": mode,
     }
-    response = await client.post("/api/v1/sessions", json=request, headers={"Idempotency-Key": key})
+    response = await seed_session(client, json=request, headers={"Idempotency-Key": key})
     assert response.status_code == 201, response.text
     return response, request
 
@@ -51,9 +52,7 @@ async def test_session_acceptance_is_idempotent_and_plan_copy_uses_background_ca
     root.mkdir()
     (root / "file").write_text("at acceptance")
     response, request = await create_session(client, root, mode="plan")
-    replay = await client.post(
-        "/api/v1/sessions", json=request, headers={"Idempotency-Key": "session"}
-    )
+    replay = await seed_session(client, json=request, headers={"Idempotency-Key": "session"})
     assert replay.json() == response.json()
     copy_id = response.json()["working_copy_id"]
     copy = (await client.get(f"/api/v1/working-copies/{copy_id}")).json()
@@ -207,8 +206,8 @@ async def test_cancelled_thread_finishes_before_cancellation_is_returned():
 
 
 async def test_workspace_less_session_has_no_copy_or_preparation_job(app, client):
-    response = await client.post(
-        "/api/v1/sessions",
+    response = await seed_session(
+        client,
         json={"execution_mode": "trusted_local", "workspace_id": None},
         headers={"Idempotency-Key": "chat"},
     )

@@ -7,6 +7,7 @@ import httpx
 import pytest
 
 from tests.api.test_run_execution import running_service as running_service
+from tests.runtime.test_intent_pipeline import json_stream
 from zeekagent.evaluation.cases import CASES
 from zeekagent.evaluation.reports import compare
 from zeekagent.evaluation.runner import Runner, local_url, run_suite
@@ -14,6 +15,7 @@ from zeekagent.evaluation.runner import Runner, local_url, run_suite
 
 async def test_real_service_greeting_is_graded_and_context_is_recorded(running_service, tmp_path):
     _, client, probe, _ = running_service
+    probe.outputs.append(json_stream({"title": "Greeting"}))
     report = await run_suite(
         Runner(client, "test/test-model", 30),
         tmp_path / "eval",
@@ -32,7 +34,8 @@ async def test_real_service_greeting_is_graded_and_context_is_recorded(running_s
     assert any(
         item["code"] == "context_token_estimate" for item in result["context"]["diagnostics"]
     )
-    assert len(probe.requests) == 1
+    assert len(probe.requests) == 2
+    assert result["title_usage"]["total_tokens"] is None
     assert json.loads((tmp_path / "eval/progress.json").read_text())["results"] == [result]
 
 
@@ -49,7 +52,17 @@ async def test_blocked_or_timed_out_run_is_cancelled_without_approval(tmp_path, 
         if path.endswith("/workspaces"):
             shutil.copytree(original, candidate)
             return httpx.Response(201, json={"id": "w"})
-        if path.endswith("/sessions") or path.endswith("/sessions/s"):
+        if path.endswith("/sessions"):
+            assert "input" in json.loads(request.content)
+            return httpx.Response(
+                201,
+                json={
+                    "session": {"id": "s", "working_copy_id": "c"},
+                    "run": {"run_id": "r"},
+                    "title_usage": {"total_tokens": None},
+                },
+            )
+        if path.endswith("/sessions/s"):
             return httpx.Response(200, json={"id": "s", "working_copy_id": "c"})
         if path.endswith("/working-copies/c"):
             return httpx.Response(
@@ -61,8 +74,6 @@ async def test_blocked_or_timed_out_run_is_cancelled_without_approval(tmp_path, 
                     "root_path": str(candidate),
                 },
             )
-        if path.endswith("/turns"):
-            return httpx.Response(202, json={"run_id": "r"})
         if path.endswith("/cancel"):
             assert request.headers["If-Match"] == '"2"'
             assert json.loads(request.content)["expected_generation"] == 1
@@ -109,38 +120,23 @@ async def test_attempt_pagination_keeps_snapshot_and_deduplicates():
         assert [item["id"] for item in await Runner(client, "p/m").attempts("r")] == ["a", "b"]
 
 
-async def test_incomplete_working_copy_is_rejected_before_model_dispatch(tmp_path):
-    original, candidate = tmp_path / "original", tmp_path / "candidate"
+async def test_changed_source_fixture_is_rejected_before_session_dispatch(tmp_path):
+    original = tmp_path / "original"
     calls = []
 
     async def handle(request):
         calls.append(request.url.path)
-        path = request.url.path
-        if path.endswith("/workspaces"):
-            shutil.copytree(original, candidate)
-            (candidate / "USER_NOTES.md").unlink()
-            return httpx.Response(201, json={"id": "w"})
-        if path.endswith("/sessions") or path.endswith("/sessions/s"):
-            return httpx.Response(200, json={"id": "s", "working_copy_id": "c"})
-        if path.endswith("/working-copies/c"):
-            return httpx.Response(
-                200,
-                json={
-                    "session_id": "s",
-                    "workspace_id": "w",
-                    "status": "ready",
-                    "root_path": str(candidate),
-                },
-            )
-        raise AssertionError("A model must not receive an incomplete fixture")
+        assert request.url.path.endswith("/workspaces")
+        (original / "USER_NOTES.md").unlink()
+        return httpx.Response(201, json={"id": "w"})
 
     async with httpx.AsyncClient(
         base_url="http://localhost", transport=httpx.MockTransport(handle)
     ) as client:
         result = await Runner(client, "p/m").run_case(CASES["greeting"], original, 1)
-    assert result["status"] == "invalid_working_copy"
+    assert result["status"] == "invalid_fixture"
     assert result["passed"] is False
-    assert all(not path.endswith("/turns") for path in calls)
+    assert calls == ["/api/v1/workspaces"]
 
 
 @pytest.mark.parametrize(

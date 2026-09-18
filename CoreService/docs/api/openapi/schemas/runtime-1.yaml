@@ -501,30 +501,58 @@ Session:
   - archived
   - context_epoch
   additionalProperties: true
-SessionCreate:
-  type: object
+SessionFromMessage:
+  additionalProperties: false
   properties:
     workspace_id:
       anyOf:
-      - $ref: ../openapi.yaml#/components/schemas/Id
+      - minLength: 1
+        type: string
       - type: 'null'
-    title:
+      title: Workspace Id
+    execution_mode:
+      enum:
+      - trusted_local
+      - isolated
+      title: Execution Mode
       type: string
-      default: New session
+    input:
+      $ref: ../openapi.yaml#/components/schemas/UserInput
     mode:
-      type: string
-      default: build
-      description: An explicit main Agent takes precedence. When omitted, use workspace default_agent, then build.
+      anyOf:
+      - minLength: 1
+        type: string
+      - type: 'null'
+      default: null
+      title: Mode
     model_ref:
       anyOf:
-      - type: string
+      - minLength: 1
+        type: string
       - type: 'null'
-    execution_mode:
-      $ref: ../openapi.yaml#/components/schemas/ExecutionMode
+      default: null
+      title: Model Ref
   required:
   - workspace_id
   - execution_mode
+  - input
+  title: SessionFromMessage
+  type: object
+SessionStarted:
   additionalProperties: false
+  properties:
+    session:
+      $ref: ../openapi.yaml#/components/schemas/Session
+    run:
+      $ref: ../openapi.yaml#/components/schemas/RunAccepted
+    title_usage:
+      $ref: ../openapi.yaml#/components/schemas/Usage
+  required:
+  - session
+  - run
+  - title_usage
+  title: SessionStarted
+  type: object
 SessionPatch:
   type: object
   properties:

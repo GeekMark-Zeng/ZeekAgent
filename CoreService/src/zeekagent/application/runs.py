@@ -208,144 +208,14 @@ class RunService:
                 prepared = await preparer(session, request)
 
         async def create(transaction: Transaction) -> MutationResult:
-            if admission is not None and admission.guard is not None:
-                await admission.guard(transaction)
-            session = (
-                (
-                    await transaction.connection.execute(
-                        select(history.sessions).where(history.sessions.c.id == session_id)
-                    )
-                )
-                .mappings()
-                .one_or_none()
+            return await self.admit_turn(
+                transaction,
+                session_id,
+                request,
+                prepared=prepared,
+                prepared_version=prepared_version,
+                admission=admission,
             )
-            if session is None:
-                raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Session not found.", 404)
-            if prepared_version is not None and session["version"] != prepared_version:
-                raise ServiceError(
-                    ErrorCode.DEPENDENCY_CONFLICT,
-                    "Session defaults changed while preparing the turn. Retry the request.",
-                    409,
-                    retryable=True,
-                )
-            if request.busy_action == "reject":
-                queued = await transaction.connection.scalar(
-                    select(tables.runs.c.id)
-                    .where(tables.runs.c.session_id == session_id, tables.runs.c.status == "queued")
-                    .limit(1)
-                )
-                if session["active_run_id"] is not None or queued is not None:
-                    raise ServiceError(
-                        ErrorCode.SESSION_BUSY,
-                        "The session already has active or queued work.",
-                        409,
-                        details={
-                            "active_run_id": session["active_run_id"],
-                            "queued_run_id": queued,
-                        },
-                    )
-            mode = request.mode or session["default_agent"]
-            if mode not in {"build", "plan"} and (
-                prepared is None or prepared.agent_binding is None
-            ):
-                raise ServiceError(
-                    ErrorCode.RESOURCE_NOT_FOUND, "The main agent is unavailable.", 404
-                )
-            model_ref = (
-                request.model_ref
-                if "model_ref" in request.model_fields_set
-                else session["model_ref"]
-            )
-            configuration = prepared or RunConfiguration(
-                mode=mode,
-                model_ref=model_ref,
-                execution_mode=session["execution_mode"],
-                workspace_id=session["workspace_id"],
-                context_epoch=session["context_epoch"],
-                limits=self.settings.limits.model_dump(mode="json"),
-            )
-            digest = content_digest(configuration.model_dump(mode="json"))
-            if admission is not None and admission.existing_turn is not None:
-                turn = admission.existing_turn
-                await self.history.record_message(
-                    transaction,
-                    session_id,
-                    "user",
-                    [
-                        ContentBlock(
-                            type="text",
-                            text="Retry this task using the current workspace "
-                            "and the preceding results. "
-                            "Reassess completed work before repeating any effects.",
-                        )
-                    ],
-                    turn_id=turn.id,
-                    source_ids=[admission.retry_of_run_id] if admission.retry_of_run_id else [],
-                )
-            else:
-                turn = await self.history.record_turn(transaction, session_id, request.input)
-            now = utc_now()
-            config_id = new_id("config")
-            run = Run(
-                id=new_id("run"),
-                created_at=now,
-                updated_at=now,
-                turn_id=turn.id,
-                session_id=session_id,
-                status="queued",
-                thread_id=new_id("thread"),
-                config_digest=digest,
-                graph_version=admission.graph_version if admission else GRAPH_VERSION,
-                workflow_version_id=admission.workflow_version_id if admission else None,
-                retry_of_run_id=admission.retry_of_run_id if admission else None,
-            )
-            await transaction.connection.execute(
-                insert(tables.config_snapshots).values(
-                    id=config_id,
-                    digest=digest,
-                    snapshot_json=configuration.model_dump(mode="json"),
-                    created_at=now.isoformat(),
-                )
-            )
-            await transaction.connection.execute(
-                insert(tables.graph_threads).values(
-                    thread_id=run.thread_id,
-                    session_id=session_id,
-                    graph_version=run.graph_version,
-                    config_digest=digest,
-                    status="queued",
-                )
-            )
-            await transaction.connection.execute(
-                insert(tables.runs).values(
-                    id=run.id,
-                    version=1,
-                    created_at=now.isoformat(),
-                    updated_at=now.isoformat(),
-                    session_id=session_id,
-                    turn_id=turn.id,
-                    thread_id=run.thread_id,
-                    config_snapshot_id=config_id,
-                    generation=1,
-                    status="queued",
-                    snapshot_json=run.model_dump(mode="json"),
-                )
-            )
-            if admission is not None and admission.existing_turn is not None:
-                await transaction.update_versioned(
-                    history.turns,
-                    turn.id,
-                    turn.version,
-                    {"effective_run_id": run.id, "status": "queued", "updated_at": now.isoformat()},
-                )
-            else:
-                await transaction.connection.execute(
-                    update(history.turns)
-                    .where(history.turns.c.id == turn.id)
-                    .values(effective_run_id=run.id)
-                )
-            await run_event(transaction, run, "run.created", {"status": "queued", "version": 1})
-            return accepted(run)
 
         return await self.database.mutate(
             "POST",
@@ -357,6 +227,150 @@ class RunService:
             create,
             prepare=prepare if preparer is not None else None,
         )
+
+    async def admit_turn(
+        self,
+        transaction: Transaction,
+        session_id: str,
+        request: TurnCreate,
+        *,
+        prepared: RunConfiguration | None = None,
+        prepared_version: int | None = None,
+        admission: RunAdmission | None = None,
+    ) -> MutationResult:
+        """Persist one accepted turn inside the caller's business transaction."""
+        if admission is not None and admission.guard is not None:
+            await admission.guard(transaction)
+        session = (
+            (
+                await transaction.connection.execute(
+                    select(history.sessions).where(history.sessions.c.id == session_id)
+                )
+            )
+            .mappings()
+            .one_or_none()
+        )
+        if session is None:
+            raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Session not found.", 404)
+        if prepared_version is not None and session["version"] != prepared_version:
+            raise ServiceError(
+                ErrorCode.DEPENDENCY_CONFLICT,
+                "Session defaults changed while preparing the turn. Retry the request.",
+                409,
+                retryable=True,
+            )
+        if request.busy_action == "reject":
+            queued = await transaction.connection.scalar(
+                select(tables.runs.c.id)
+                .where(tables.runs.c.session_id == session_id, tables.runs.c.status == "queued")
+                .limit(1)
+            )
+            if session["active_run_id"] is not None or queued is not None:
+                raise ServiceError(
+                    ErrorCode.SESSION_BUSY,
+                    "The session already has active or queued work.",
+                    409,
+                    details={
+                        "active_run_id": session["active_run_id"],
+                        "queued_run_id": queued,
+                    },
+                )
+        mode = request.mode or session["default_agent"]
+        if mode not in {"build", "plan"} and (prepared is None or prepared.agent_binding is None):
+            raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "The main agent is unavailable.", 404)
+        model_ref = (
+            request.model_ref if "model_ref" in request.model_fields_set else session["model_ref"]
+        )
+        configuration = prepared or RunConfiguration(
+            mode=mode,
+            model_ref=model_ref,
+            execution_mode=session["execution_mode"],
+            workspace_id=session["workspace_id"],
+            context_epoch=session["context_epoch"],
+            limits=self.settings.limits.model_dump(mode="json"),
+        )
+        digest = content_digest(configuration.model_dump(mode="json"))
+        if admission is not None and admission.existing_turn is not None:
+            turn = admission.existing_turn
+            await self.history.record_message(
+                transaction,
+                session_id,
+                "user",
+                [
+                    ContentBlock(
+                        type="text",
+                        text="Retry this task using the current workspace "
+                        "and the preceding results. "
+                        "Reassess completed work before repeating any effects.",
+                    )
+                ],
+                turn_id=turn.id,
+                source_ids=[admission.retry_of_run_id] if admission.retry_of_run_id else [],
+            )
+        else:
+            turn = await self.history.record_turn(transaction, session_id, request.input)
+        now = utc_now()
+        config_id = new_id("config")
+        run = Run(
+            id=new_id("run"),
+            created_at=now,
+            updated_at=now,
+            turn_id=turn.id,
+            session_id=session_id,
+            status="queued",
+            thread_id=new_id("thread"),
+            config_digest=digest,
+            graph_version=admission.graph_version if admission else GRAPH_VERSION,
+            workflow_version_id=admission.workflow_version_id if admission else None,
+            retry_of_run_id=admission.retry_of_run_id if admission else None,
+        )
+        await transaction.connection.execute(
+            insert(tables.config_snapshots).values(
+                id=config_id,
+                digest=digest,
+                snapshot_json=configuration.model_dump(mode="json"),
+                created_at=now.isoformat(),
+            )
+        )
+        await transaction.connection.execute(
+            insert(tables.graph_threads).values(
+                thread_id=run.thread_id,
+                session_id=session_id,
+                graph_version=run.graph_version,
+                config_digest=digest,
+                status="queued",
+            )
+        )
+        await transaction.connection.execute(
+            insert(tables.runs).values(
+                id=run.id,
+                version=1,
+                created_at=now.isoformat(),
+                updated_at=now.isoformat(),
+                session_id=session_id,
+                turn_id=turn.id,
+                thread_id=run.thread_id,
+                config_snapshot_id=config_id,
+                generation=1,
+                status="queued",
+                snapshot_json=run.model_dump(mode="json"),
+            )
+        )
+        if admission is not None and admission.existing_turn is not None:
+            await transaction.update_versioned(
+                history.turns,
+                turn.id,
+                turn.version,
+                {"effective_run_id": run.id, "status": "queued", "updated_at": now.isoformat()},
+            )
+        else:
+            await transaction.connection.execute(
+                update(history.turns)
+                .where(history.turns.c.id == turn.id)
+                .values(effective_run_id=run.id)
+            )
+        await run_event(transaction, run, "run.created", {"status": "queued", "version": 1})
+        return accepted(run)
 
     async def claim(self, worker_owner: str, excluded_run_ids: tuple[str, ...] = ()) -> Run | None:
         from zeekagent.application.run_continuations import claim_continuation

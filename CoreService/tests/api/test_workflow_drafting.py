@@ -14,6 +14,7 @@ from tests.api.test_workflow_conversion import document as document
 from tests.integrations.test_models import binding, chat_stream
 from tests.persistence.test_workflow_versions import approval_document as approval_document
 from tests.runtime.test_intent_pipeline import json_stream
+from tests.session_seeds import seed_session
 from zeekagent.api.app import create_app
 from zeekagent.config import AppSettings
 from zeekagent.domain.workflows import WorkflowConversion
@@ -64,8 +65,8 @@ async def drafting(tmp_path, approval_document):
         ) as client,
     ):
         session = (
-            await client.post(
-                "/api/v1/sessions",
+            await seed_session(
+                client,
                 headers={"Idempotency-Key": "session"},
                 json={"workspace_id": None, "execution_mode": "trusted_local"},
             )

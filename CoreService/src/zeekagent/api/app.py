@@ -85,6 +85,7 @@ from zeekagent.application.resources import ResourceService
 from zeekagent.application.run_continuations import RunContinuationService
 from zeekagent.application.runs import RunService
 from zeekagent.application.semantic_memory import SemanticMemoryIndex
+from zeekagent.application.session_starts import SessionStartService
 from zeekagent.application.settings import SettingsService
 from zeekagent.application.share_previews import SharePreviewService
 from zeekagent.application.shares import SharePublisher
@@ -280,6 +281,20 @@ def create_app(
                 ),
             )
             app.state.runs.on_success = app.state.memory_extraction.accept_finished
+            app.state.session_starts = SessionStartService(
+                ResourceService(
+                    connections.business,
+                    app.state.working_copies.allocate,
+                    verify_agent=app.state.agents.validate_main,
+                ),
+                app.state.runs,
+                RunConfigurationResolver(
+                    connections.business,
+                    settings,
+                    bind_agent=app.state.agents.bind_main,
+                ),
+                app.state.memory_extraction.model,
+            )
             app.state.index_rebuild = IndexRebuildService(app.state.jobs, app.state.memories)
             app.state.commands = CommandService(
                 connections.business,
