@@ -20,10 +20,12 @@ export function ComposerSettings({
   session,
   disabled,
   onBusyChange,
+  onDraftChange,
 }: {
   session: RecordValue;
   disabled: boolean;
   onBusyChange: (busy: boolean) => void;
+  onDraftChange?: (value: RecordValue) => void;
 }) {
   const { api, notice, connected, endpoint } = useClient();
   const t = useTranslation();
@@ -71,7 +73,7 @@ export function ComposerSettings({
       disabled: true,
     });
   }
-  const mode = text(session.mode, "build");
+  const mode = text(session.mode, onDraftChange ? "" : "build");
   const modes: MenuOption[] = [
     {
       value: "build",
@@ -96,6 +98,12 @@ export function ComposerSettings({
       if (!modes.some((option) => option.value === name))
         modes.push({ value: name, label: name });
     });
+  if (onDraftChange)
+    modes.unshift({
+      value: "",
+      label: t("Use workspace default"),
+      icon: "home",
+    });
   if (!modes.some((option) => option.value === mode))
     modes.push({
       value: mode,
@@ -105,6 +113,10 @@ export function ComposerSettings({
     });
   const change = async (body: RecordValue) => {
     if (disabled || pending.current || !connected) return;
+    if (onDraftChange) {
+      onDraftChange({ ...session, ...body });
+      return;
+    }
     pending.current = true;
     setBusy(true);
     onBusyChange(true);

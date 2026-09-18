@@ -56,6 +56,7 @@ export default function App() {
   const [explorer, setExplorer] = useState(true);
   const [filter, setFilter] = useState("");
   const [archived, setArchived] = useState(false);
+  const [draftKey, setDraftKey] = useState(() => crypto.randomUUID());
   const workspaces = useWorkspaceChoices(workspaceId);
   const session = useCurrentSession();
   const sessionOptions = {
@@ -73,10 +74,6 @@ export default function App() {
     localStorage.setItem("zeek-studio-theme", theme);
   }, [theme]);
   useEffect(() => {
-    if (!selectedSessionId && sessions.rows.length)
-      selectSession(text(sessions.rows[0].id));
-  }, [selectedSessionId, sessions.data]);
-  useEffect(() => {
     const handle = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key === "k") {
         event.preventDefault();
@@ -93,19 +90,11 @@ export default function App() {
     window.addEventListener("keydown", handle);
     return () => window.removeEventListener("keydown", handle);
   }, [workspaceId]);
-  const newSession = () =>
-    openAction({
-      operation: "createSession",
-      initial: {
-        title: "New session",
-        workspace_id: workspaceId || null,
-        execution_mode: "trusted_local",
-      },
-      onSuccess: (row) => {
-        selectSession(text(row.id));
-        navigate("sessions");
-      },
-    });
+  const newSession = () => {
+    setDraftKey(crypto.randomUUID());
+    selectSession("");
+    navigate("sessions");
+  };
   return (
     <Localized>
       <div
@@ -337,9 +326,12 @@ export default function App() {
               />
               <span data-tauri-drag-region>ZeekAgent</span>
               <span data-tauri-drag-region>/</span>
-              <strong data-no-i18n={page === "sessions"} data-tauri-drag-region>
+              <strong
+                data-no-i18n={page === "sessions" && !!selectedSessionId}
+                data-tauri-drag-region
+              >
                 {page === "sessions"
-                  ? nameOf(session.row) || "Studio"
+                  ? nameOf(session.row) || "New session"
                   : page === "settings"
                     ? "Settings"
                     : resourceNav.find(([key]) => key === page)?.[2] ||
@@ -386,7 +378,7 @@ export default function App() {
           </header>
           <div className="page-content">
             {page === "sessions" ? (
-              <ConversationPage />
+              <ConversationPage draftKey={draftKey} />
             ) : page === "settings" ? (
               <SettingsPage theme={theme} setTheme={setTheme} />
             ) : page === "workflows" ? (

@@ -1,0 +1,49 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import App from "../src/App";
+import { PreferencesProvider } from "../src/preferences";
+import { ClientTestContext, clientContext } from "./client-test-context";
+vi.mock("../src/features/conversation/ConversationPage", () => ({
+  ConversationPage: () => <div>Conversation</div>,
+}));
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+});
+
+it("opens a blank conversation instead of the session configuration dialog", () => {
+  localStorage.setItem(
+    "zeek-studio-appearance",
+    JSON.stringify({ language: "en" }),
+  );
+  const context = clientContext({ connected: false });
+  render(
+    <PreferencesProvider>
+      <ClientTestContext value={context}>
+        <App />
+      </ClientTestContext>
+    </PreferencesProvider>,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "New session" }));
+  expect(context.openAction).not.toHaveBeenCalled();
+  expect(context.selectSession).toHaveBeenCalledWith("");
+  expect(context.navigate).toHaveBeenCalledWith("sessions");
+});
+
+it("does not replace a blank draft with the first session after a list refresh", () => {
+  const context = clientContext({ connected: false, selectedSessionId: "" });
+  context.api.set(
+    "listSessions",
+    { query: { archived: false } },
+    { items: [{ id: "existing", title: "Existing" }] },
+  );
+  render(
+    <PreferencesProvider>
+      <ClientTestContext value={context}>
+        <App />
+      </ClientTestContext>
+    </PreferencesProvider>,
+  );
+  expect(context.selectSession).not.toHaveBeenCalled();
+});

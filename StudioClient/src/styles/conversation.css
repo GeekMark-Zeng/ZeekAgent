@@ -66,6 +66,41 @@
   gap: 12px;
   margin-bottom: 25px;
 }
+.message.user {
+  flex-direction: row-reverse;
+  width: fit-content;
+  max-width: min(85%, 820px);
+  margin-left: auto;
+}
+.message.user .message-content {
+  flex: 0 1 auto;
+  padding: 10px 14px;
+  background: var(--blue-soft);
+  border: 1px solid var(--line);
+  border-radius: 12px 4px 12px 12px;
+}
+.message.user .message-content header {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+.message.user .message-actions {
+  order: -1;
+  margin: 0 auto 0 0;
+}
+.message.user .markdown-body > :last-child {
+  margin-bottom: 0;
+}
+.composer-retry-note {
+  margin: 8px 12px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.6;
+}
+@media (max-width: 760px) {
+  .message.user {
+    max-width: 95%;
+  }
+}
 .avatar {
   border-radius: 50%;
   width: 30px;

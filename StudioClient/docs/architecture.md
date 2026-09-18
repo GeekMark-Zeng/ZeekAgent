@@ -157,3 +157,13 @@ Node ID 的改名由纯函数 `features/workflows/rename-node.ts` 处理，以�
 ResizableInspector 把栏宽作为客户端外观状态存入 `zeek-studio-workflow-inspector-width`，不写入服务文档。Pointer Capture 保持拖动，ResizeObserver 根据容器宽度收紧上限；释放指针后持久化，取消拖动恢复偏好。节点属性查询校验仍通过原来的 aside 引用执行。
 
 HighlightedTextarea 是共用 JSON 表单的展示适配：原生 textarea 负责所有输入和焦点，aria-hidden 的高亮层只展示 highlight.js 转义后的标记，滚动位置同步。SchemaFields 保留 JSON draft、最后成功提交值与自定义有效性；高亮不参与数据序列化或 CoreService 请求。未引入新的编辑器依赖。
+
+## 空白对话与首条消息（S34）
+
+App 的新建入口只清空 selectedSessionId、生成新的草稿标识并打开对话页。空白页始终呈现 Composer，不以会话列表首项替代当前草稿。工作区、执行方式、Agent 与模型先在本地编辑，未指定 mode 时省略该字段，让服务解析工作区默认 Agent。
+
+首次发送顺序为 createSession → 缓存真实返回对象 → 将草稿转为该会话 → createTurn → 现有 Run 流订阅。ConversationPage 保持转换前后的组件标识，避免输入框被卸载导致消息或发送状态丢失；之后再次打开空白页使用独立标识。用户切到另一会话时，已发起的发送继续完成，但不抢回当前页面。
+
+DraftSessionCreation 固定一次创建的请求体与 requestId；响应未确认时复用同一请求。创建已确认后不再创建同一会话，首轮请求按完整请求参数复用失败重试的 requestId，成功才清除。Rust 仍负责将 requestId 映射到 Idempotency-Key，以及所有 HTTP／SSE／附件传输；React 不直接访问服务。草稿和重试标识保存在内存，不承诺关闭程序后的恢复。仅上传附件不创建会话，首次消息引用已返回的 artifact ID。
+
+标题采用客户端确定性摘取：首个非空且非代码围栏行、常见 Markdown 前缀清理、空白归一化、最多 40 个 Unicode grapheme，必要时添加省略号；没有文本时使用附件名或本地化默认标题。这不是模型摘要。能力依据为 CoreService `domain/resources.py` 的 SessionCreate、`application/resources.py` 的 create_session 与 `application/runs.py` 的 create_turn；服务端没有自动命名实现，本次仅使用既有 title 字段，不修改服务代码。

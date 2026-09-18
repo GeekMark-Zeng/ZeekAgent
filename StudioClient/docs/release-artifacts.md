@@ -4,13 +4,13 @@
 
 | 产物 | 字节数 | SHA-256 |
 |---|---:|---|
-| `src-tauri/target/release/zeekagent-studio.exe` | 16765440 | `7d9885bec3a072dc4b2b330e252603acbfb6d40b6262388c08339126944c4c43` |
+| `src-tauri/target/release/zeekagent-studio.exe` | 16769536 | `93e81123907884d57ba54483aed86f4cb28bb06825dd539299c8d62fe62f8f12` |
 | `src-tauri/target/release/zeekagent-core.exe` | 232448 | `01073cb9d92d2596b6822bf520d0fa5a64e88dff935ca2634c0d63405f9c4cb9` |
-| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 56296829 | `b40785d3842141e64bf01c222ec1904322fa083bbaf4d0b5bcd6f90ea5321843` |
+| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 56296638 | `f4935d35a1404ca0623f38226bdc26638c326d1f6346354bc6dcb951cff5f45d` |
 
 产物保留在本机构建目录，不提交二进制到 Git。使用 `npm run desktop:build` 可以重新构建；不同构建环境或构建时间可能产生不同二进制校验值。
 
-上述产物在 S33 从 main 重新构建，统一采用用户提供的蓝青渐变 SVG 品牌标志，更新界面、favicon、Windows 应用／进程和安装包图标。已修复 ICO 变更未触发 Windows 资源重编译的问题；31 项展示测试及 EXE 内六种图像尺寸的产物回归通过。保留截至 S32 的所有客户端功能。品牌来源与维护步骤见 [品牌说明](design/brand.md)，历史运行验收见 [main 整体构建验证](main-build-verification.md)。
+上述产物在 S34 从 main 重新构建，包含用户消息右对齐、直接进入空白对话、首次发送创建会话及首行短标题。24 项会话相关测试、双主题浏览器检查及 EXE 内六种图像尺寸的产物回归通过；保留截至 S33 的客户端功能和用户提供的蓝青渐变品牌。标题由客户端提取，未修改 CoreService，也未额外调用模型。操作说明见 [使用指南](user-guide.md)，品牌维护见 [品牌说明](design/brand.md)，历史运行验收见 [main 整体构建验证](main-build-verification.md)。
 
 安装包包含 Sidecar 启动器、完整 Python 3.12.14 和 CoreService 运行依赖，默认自动启动服务。直接运行构建目录中的 Studio exe 时，需要保留同级 `zeekagent-core.exe` 和 `core-runtime/`。
 

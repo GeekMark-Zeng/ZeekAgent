@@ -346,3 +346,12 @@ npm run desktop:build
 - 首次 Windows 构建后，新增 `npm run test:windows-icon` 回归先失败：EXE 未包含新图像。resource.lib 的时间仍为旧构建，tauri-build 未追踪 ICO 变更。补充 Cargo 图标依赖后重建，产物测试逐一检查 16／24／32／48／64／256px 的全部 ICO 图像，确认进入 Windows EXE。
 - `npm run desktop:build` 完成 Vite、Rust release、NSIS；图标检查需要先构建 Windows release，独立于通用 Vitest 套件。未运行无关前端业务／Rust 网络／CoreService 全量测试，也未声称重新执行原生桌面操作流程。
 - 临时浏览器夹具与页面已清理。原始用户 SVG 文件未修改；同源生成的其他平台资产未做跨平台安装验证。
+
+## S34：消息位置与首次发送创建（2026-09-18）
+
+- `new-session-entry.test.tsx` 的两项回归先失败，确认新建仍弹出表单、空白草稿被第一条会话替代；修改后通过。
+- `new-conversation.test.tsx` 7 项覆盖首次发送才创建／启动、首轮失败复用会话及请求标识、创建响应未确认时原请求重试、连续发送与切换保护、草稿参数预选、返回空白页和附件首发。测试通过真实 ConversationPage／Composer 驱动公共桥接，不直接测试私有方法。
+- `session-title.test.ts` 3 项覆盖首行清理、长标题 grapheme 边界、附件默认值。既有 `composer-selection` 5 项、`session-creation` 2 项、`ui-contracts` 1 项与 `conversation-actions` 4 项通过；本批共 7 文件／24 个不同用例。测试夹具最初将 randomUUID 直接作为状态初始化函数导致 Crypto this 绑定错误，修正后仅重跑该文件，之后新增场景只运行受影响文件。
+- 类型检查、662 项本地化静态检查、`npm run desktop:build` 的 TypeScript／Vite／Rust release／NSIS 构建，以及 `npm run test:windows-icon` 通过。Vite 保留 ui-vendor 体积的非阻断提示。
+- 实际浏览器通过临时内存服务替身加载生产 App、Dockview、样式和 Composer。确认首次 Enter 后创建短标题并同步顶部与列表，用户头像／消息在右、助手在左，新建无弹窗、输入聚焦及再次新建恢复空白，深色英文与浅色中文通过。临时验证页及脚本清理，没有真实会话或模型调用，不替代原生 Tauri／CoreService 联调。
+- 未修改服务端和 Rust 网络层，改动集中于会话交互及布局，故只运行上述定向回归与生产构建，未重复无关全量套件。

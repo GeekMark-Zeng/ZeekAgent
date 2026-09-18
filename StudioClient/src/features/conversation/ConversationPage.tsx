@@ -18,12 +18,44 @@ import { DockLayout } from "../docking/DockLayout";
 import { showPanel } from "../docking/layout";
 import type { DockviewApi } from "dockview-react";
 
-export function ConversationPage() {
+export function ConversationPage({
+  draftKey = "initial",
+}: {
+  draftKey?: string;
+}) {
   const session = useCurrentSession();
-  const { selectedSessionId } = useClient();
-  return <SessionConversation key={selectedSessionId} session={session.row} />;
+  const { selectedSessionId, selectSession, workspaceId, endpoint } =
+    useClient();
+  const [promoted, setPromoted] = useState<{ id: string; key: string }>();
+  // Preserve the composer while a draft becomes a session, but never reuse
+  // that session's component state when returning to an empty conversation.
+  const blankKey = `draft:${endpoint}:${workspaceId}:${draftKey}:${promoted?.id || ""}`;
+  const viewKey = selectedSessionId
+    ? promoted?.id === selectedSessionId
+      ? promoted.key
+      : `session:${endpoint}:${selectedSessionId}`
+    : blankKey;
+  return (
+    <SessionConversation
+      key={viewKey}
+      draftKey={viewKey}
+      session={session.row}
+      onSessionCreated={(created) => {
+        setPromoted({ id: text(created.id), key: viewKey });
+        selectSession(text(created.id));
+      }}
+    />
+  );
 }
-function SessionConversation({ session }: { session: RecordValue }) {
+function SessionConversation({
+  session,
+  draftKey,
+  onSessionCreated,
+}: {
+  session: RecordValue;
+  draftKey: string;
+  onSessionCreated: (session: RecordValue) => void;
+}) {
   const {
     api,
     selectedSessionId,
@@ -31,7 +63,12 @@ function SessionConversation({ session }: { session: RecordValue }) {
     connected,
     setShowConnection,
     notice,
+    workspaceId,
   } = useClient();
+  const [draftSettings, setDraftSettings] = useState<RecordValue>(() => ({
+    workspace_id: workspaceId || null,
+    execution_mode: "trusted_local",
+  }));
   const [runId, setRunId] = useState(text(session.active_run_id));
   const dock = useRef<DockviewApi | null>(null);
   const t = useTranslation();
@@ -210,15 +247,6 @@ function SessionConversation({ session }: { session: RecordValue }) {
                         {connected && !selectedSessionId && (
                           <div className="welcome-actions">
                             <OpenWorkspaceButton primary />
-                            <Button
-                              icon="plus"
-                              iconOnly={false}
-                              onClick={() =>
-                                openAction({ operation: "createSession" })
-                              }
-                            >
-                              New session
-                            </Button>
                           </div>
                         )}
                       </div>
@@ -336,8 +364,17 @@ function SessionConversation({ session }: { session: RecordValue }) {
                       Jump to latest
                     </button>
                   )}
-                  {selectedSessionId && !!session.id && (
-                    <Composer session={session} run={run} onRun={setRunId} />
+                  {(!selectedSessionId || !!session.id) && (
+                    <Composer
+                      session={selectedSessionId ? session : draftSettings}
+                      run={run}
+                      onRun={setRunId}
+                      draftKey={draftKey}
+                      onSessionCreated={onSessionCreated}
+                      onDraftChange={
+                        !selectedSessionId ? setDraftSettings : undefined
+                      }
+                    />
                   )}
                 </section>
               </Localized>

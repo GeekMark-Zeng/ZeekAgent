@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useClient } from "../../state/client-context";
 import { useQuery } from "../../state/queries";
 import {
@@ -7,32 +7,62 @@ import {
   text,
   number,
   versionHeaders,
+  stableKey,
   type RecordValue,
 } from "../../state/records";
-import { request, uploadFile } from "../../bridge/channel-client";
+import {
+  request,
+  uploadFile,
+  type RequestOptions,
+} from "../../bridge/channel-client";
 import { Glyph, IconButton, Badge } from "../../ui";
 import { Localized, useTranslation } from "../../i18n";
 import { ComposerSettings } from "./ComposerSettings";
 import { MenuSelect } from "../shared/MenuSelect";
 import { menuControlIcons } from "../shared/menu-control-icons";
+import { DraftSessionCreation, initialSessionTitle } from "./draft-session";
+const creations = new Map<string, DraftSessionCreation>();
+const requestIds = new Map<string, string>();
 const drafts = new Map<string, string>();
 export function Composer({
-  session,
+  session: providedSession,
   run,
   onRun,
+  draftKey = "new",
+  onDraftChange,
+  onSessionCreated,
 }: {
   session: RecordValue;
   run: RecordValue;
   onRun: (id: string) => void;
+  draftKey?: string;
+  onDraftChange?: (value: RecordValue) => void;
+  onSessionCreated?: (session: RecordValue) => void;
 }) {
-  const { api, notice, openAction } = useClient();
-  const sessionId = text(session.id);
+  const { api, notice, openAction, endpoint, connected } = useClient();
+  const sessionId = text(providedSession.id);
   const t = useTranslation();
+  const storageKey = `${endpoint}:${sessionId || draftKey}`;
+  const session =
+    (!sessionId && creations.get(storageKey)?.settings) || providedSession;
+  const storage = useRef(storageKey);
+  storage.current = storageKey;
+  const alive = useRef(true);
+  const pending = useRef(false);
+  const [creationStarted, setCreationStarted] = useState(
+    () => !sessionId && creations.has(storageKey),
+  );
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, [endpoint]);
   const [updatingSettings, setUpdatingSettings] = useState(false);
-  const [draft, setDraftValue] = useState(() => drafts.get(sessionId) || "");
+  const [draft, setDraftValue] = useState(() => drafts.get(storageKey) || "");
   const setDraft = (value: string) => {
     setDraftValue(value);
-    drafts.set(sessionId, value);
+    drafts.set(storage.current, value);
   };
   const [attachments, setAttachments] = useState<RecordValue[]>([]);
   const [busyAction, setBusyAction] = useState("steer");
@@ -53,27 +83,50 @@ export function Composer({
     "getCatalog",
     {
       path: { kind: mention !== undefined ? "agents" : "commands" },
-      query: { session_id: sessionId, query: mention ?? commandName },
+      query: {
+        ...(sessionId ? { session_id: sessionId } : {}),
+        query: mention ?? commandName,
+      },
     },
     mention !== undefined || draft.startsWith("/"),
   );
-  const requestId = useMemo(
-    () => crypto.randomUUID(),
-    [
-      draft,
-      attachments,
-      busyAction,
-      sessionId,
-      session.mode,
-      session.model_ref,
-      run.version,
-    ],
-  );
   const send = async () => {
-    if (sending || updatingSettings || (!draft.trim() && !attachments.length))
+    if (
+      pending.current ||
+      !connected ||
+      uploading ||
+      updatingSettings ||
+      (!draft.trim() && !attachments.length)
+    )
       return;
+    pending.current = true;
     setSending(true);
+    const wasDraft = !sessionId;
+    let target = session;
     try {
+      if (wasDraft) {
+        setCreationStarted(true);
+        let creation = creations.get(storageKey);
+        if (!creation) {
+          creation = new DraftSessionCreation();
+          creations.set(storageKey, creation);
+        }
+        target = await creation.ensure(
+          api,
+          session,
+          initialSessionTitle(
+            draft,
+            text(attachments[0]?.filename) || t("New session"),
+          ),
+        );
+        const path = { session_id: text(target.id) };
+        api.set("getSession", { path }, target);
+        drafts.set(`${endpoint}:${text(target.id)}`, draft);
+        drafts.delete(storageKey);
+        creations.delete(storageKey);
+        if (alive.current) onSessionCreated?.(target);
+      }
+      const targetId = text(target.id);
       if (draft.trim().startsWith("/")) {
         const [name, ...rest] = draft.trim().slice(1).split(/\s+/);
         const args =
@@ -82,15 +135,16 @@ export function Composer({
             : rest.length
               ? { command: rest.join(" ") }
               : {};
-        openAction({
-          operation: "executeCommand",
-          initial: {
-            name,
-            args,
-            session_id: sessionId,
-            expected_version: number(session.version, 1),
-          },
-        });
+        if (alive.current)
+          openAction({
+            operation: "executeCommand",
+            initial: {
+              name,
+              args,
+              session_id: targetId,
+              expected_version: number(target.version, 1),
+            },
+          });
         return;
       }
       const input = {
@@ -108,9 +162,9 @@ export function Composer({
         ],
       };
       const steering = busy && busyAction === "steer";
-      const response = steering
-        ? await request("submitRunInput", {
-            requestId,
+      const operation = steering ? "submitRunInput" : "createTurn";
+      const options: RequestOptions = steering
+        ? {
             path: { run_id: text(run.id) },
             headers: versionHeaders(run),
             body: {
@@ -118,34 +172,47 @@ export function Composer({
               input,
               expected_generation: number(run.generation, 1),
             },
-          })
-        : await request("createTurn", {
-            requestId,
-            path: { session_id: sessionId },
+          }
+        : {
+            path: { session_id: targetId },
             body: {
               input,
-              mode: session.mode,
-              model_ref: session.model_ref ?? null,
+              mode: target.mode,
+              model_ref: target.model_ref ?? null,
               busy_action: busy ? "queue" : "reject",
             },
-          });
+          };
+      const identity = `${endpoint}:${operation}:${stableKey(options)}`;
+      const requestId = requestIds.get(identity) || crypto.randomUUID();
+      requestIds.set(identity, requestId);
+      const response = wasDraft
+        ? await api.mutate(operation, { ...options, requestId })
+        : await request(operation, { ...options, requestId });
+      requestIds.delete(identity);
       const accepted = record(response.data);
-      if (accepted.run_id && !busy) onRun(text(accepted.run_id));
-      setDraft("");
-      setAttachments([]);
+      drafts.delete(storageKey);
+      drafts.delete(`${endpoint}:${targetId}`);
+      creations.delete(storageKey);
+      if (alive.current) {
+        if (accepted.run_id && !busy) onRun(text(accepted.run_id));
+        setDraft("");
+        setAttachments([]);
+      }
       api.refresh();
       if (steering) notice("Guidance accepted; waiting for a safe boundary.");
       else if (busy) notice("Turn queued.");
     } catch (error) {
-      notice(error instanceof Error ? error.message : String(error));
+      if (alive.current)
+        notice(error instanceof Error ? error.message : String(error));
     } finally {
-      setSending(false);
+      pending.current = false;
+      if (alive.current) setSending(false);
     }
   };
   const attach = async () => {
     setUploading(true);
     try {
-      const response = await uploadFile("message", sessionId);
+      const response = await uploadFile("message", sessionId || undefined);
       setAttachments((current) => [...current, record(response.data)]);
     } catch (error) {
       notice(error instanceof Error ? error.message : String(error));
@@ -199,6 +266,8 @@ export function Composer({
         <div className="composer">
           <textarea
             aria-label="Message"
+            autoFocus={!sessionId}
+            readOnly={sending || (!sessionId && creationStarted)}
             placeholder={
               busy
                 ? "Ask a follow-up or steer the task…"
@@ -225,6 +294,7 @@ export function Composer({
                   <IconButton
                     icon="close"
                     label="Remove attachment"
+                    disabled={sending || (!sessionId && creationStarted)}
                     onClick={() =>
                       setAttachments((current) =>
                         current.filter((item) => item.id !== a.id),
@@ -240,7 +310,12 @@ export function Composer({
               <IconButton
                 icon="attach"
                 label={uploading ? "Uploading…" : "Attach text or images"}
-                disabled={uploading}
+                disabled={
+                  uploading ||
+                  sending ||
+                  !connected ||
+                  (!sessionId && creationStarted)
+                }
                 onClick={() => void attach()}
               />
               <span className="workspace-chip">
@@ -249,6 +324,27 @@ export function Composer({
               </span>
             </div>
             <div className="composer-actions">
+              {onDraftChange && (
+                <MenuSelect
+                  label="Execution mode"
+                  icon="shield"
+                  value={text(session.execution_mode, "trusted_local")}
+                  className="execution-picker"
+                  disabled={sending || creationStarted}
+                  options={[
+                    {
+                      value: "trusted_local",
+                      label: t("Trusted local"),
+                      icon: "folder",
+                    },
+                    { value: "isolated", label: t("Isolated"), icon: "shield" },
+                  ]}
+                  onChange={(value) =>
+                    onDraftChange({ ...session, execution_mode: value })
+                  }
+                />
+              )}
+
               {busy && (
                 <MenuSelect
                   label="Message action while running"
@@ -275,8 +371,9 @@ export function Composer({
               )}
               <ComposerSettings
                 session={session}
-                disabled={sending}
+                disabled={sending || (!sessionId && creationStarted)}
                 onBusyChange={setUpdatingSettings}
+                onDraftChange={onDraftChange}
               />
               {busy && (
                 <IconButton
@@ -291,6 +388,7 @@ export function Composer({
                 label="Send message"
                 disabled={
                   sending ||
+                  !connected ||
                   updatingSettings ||
                   uploading ||
                   (!draft.trim() && !attachments.length) ||
@@ -305,11 +403,20 @@ export function Composer({
             </div>
           </div>
         </div>
+        {!sessionId && creationStarted && !sending && (
+          <p className="composer-retry-note">
+            Retry the first message to finish creating this session, or start a
+            new session to change its setup.
+          </p>
+        )}
         <div className="composer-help">
           <span>
             <kbd>/</kbd> Commands <kbd>@</kbd> Agents
           </span>
-          <span>{text(session.mode)} · applies to next turn</span>
+          <span>
+            {text(session.mode) || t("Use workspace default")} · applies to next
+            turn
+          </span>
         </div>
       </div>
     </Localized>
