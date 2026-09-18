@@ -392,3 +392,12 @@ CoreService README 中旧统计与当前实现不一致；客户端统计以机�
 - 真实 CoreService＋Rust 联调通过：立即返回临时标题／未知用量、首轮流式输出后标题 Job 完成、getSessionTitleJob 找回正式结果与用量、最新 Session 及旧幂等接受快照保持各自语义。仅本机模型协议替身，无付费模型调用或真实标题质量宣称。
 - Sidecar 按当前源码重新构建，TypeScript／Vite、Rust release 和 NSIS 通过。最终 release 解释器读回新标题查询与 Schema，六个关键服务模块字节与源码一致；runtime sourceHash 为 f8887fdb6b06ab69bd6df72d02baaee34c29e50145e1289aea3878dae3619198。
 - 更新架构、使用／调试指南、兼容性与功能清单、图标审计和产物哈希。未改 CoreService、未重跑无关全量套件、未创建或切换分支；继续在 main 自动提交。提交主题：`feat(studio): follow asynchronous session titles in rc69`。
+
+## S38：创建被拒绝后恢复编辑（2026-09-19）
+
+- 用户截图中的「未配置主模型」来自服务端 503 dependency_unavailable，细节包含 configuration_required=model_ref；此错误在首轮接受前发生。原客户端将所有创建错误都保留为未确认请求，使 creationStarted／sessionAttempted 持续禁用输入、附件与选择器。
+- DraftSessionCreation 现在区分明确拒绝与不确定结果：参数／权限／资源校验拒绝，以及带模型配置标记的特定 503，清除失败请求快照；主输入框和高级表单释放只读锁，保留原消息、附件及草稿设置。用户修改后发送建立新的请求身份，确实使用新参数。
+- 未确认网络响应、普通 503、408、幂等冲突与未知副作用不因此解锁或改键；继续重试原正文／原键，避免误创建重复会话。判断使用 Rust 转发的结构化 details.service，不依赖英文报错文案。
+- 纯文本 Toast 设置 pointer-events:none，不拦截其下方输入区或弹出菜单的点击；不改其自动消失与无障碍状态提示。
+- 先以两项失败回归复现主输入框及高级表单锁未释放。修复后 new-conversation、session-creation、composer-selection 三文件／21 项全部通过，包含模型更换后成功重发、正文修改、附件保留和三类不确定结果的同键保护；TypeScript 与前端／Rust release／NSIS 构建通过。
+- 文档及产物同步，未修改 CoreService 或用户模型配置，未创建或切换分支；没有重复无关全量套件。继续在 main 自动提交。提交主题：`fix(studio): unlock session drafts after rejected creation`。

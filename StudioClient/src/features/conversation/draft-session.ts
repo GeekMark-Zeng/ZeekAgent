@@ -1,5 +1,26 @@
 import type { CoreApi } from "../../state/api";
+import { ServiceError } from "../../bridge/protocol";
 import { record, text, type RecordValue } from "../../state/records";
+
+function creationWasRejected(error: unknown): boolean {
+  if (!(error instanceof ServiceError)) return false;
+  const { status, code, details } = error.detail;
+  if (["idempotency_conflict", "operation_result_unknown"].includes(code))
+    return false;
+  if (
+    [400, 401, 403, 404, 405, 406, 410, 412, 413, 415, 422, 428, 429].includes(
+      status ?? 0,
+    )
+  )
+    return true;
+  // Rust preserves service diagnostics under details.service. This preflight
+  // rejection means no session was accepted, despite its HTTP 503 status.
+  return (
+    status === 503 &&
+    code === "dependency_unavailable" &&
+    record(record(details).service).configuration_required === "model_ref"
+  );
+}
 
 export class DraftSessionCreation {
   private attempt?: { requestId: string; body: RecordValue };
@@ -24,7 +45,13 @@ export class DraftSessionCreation {
         input,
       }),
     };
-    const response = await api.mutate("createSessionFromMessage", this.attempt);
+    let response;
+    try {
+      response = await api.mutate("createSessionFromMessage", this.attempt);
+    } catch (error) {
+      if (creationWasRejected(error)) this.attempt = undefined;
+      throw error;
+    }
     const started = record(response.data);
     if (!text(record(started.session).id) || !text(record(started.run).run_id))
       throw new Error(

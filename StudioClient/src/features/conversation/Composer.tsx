@@ -205,6 +205,10 @@ export function Composer({
       if (steering) notice("Guidance accepted; waiting for a safe boundary.");
       else if (busy) notice("Turn queued.");
     } catch (error) {
+      if (wasDraft && !creations.get(storageKey)?.settings) {
+        creations.delete(storageKey);
+        if (alive.current) setCreationStarted(false);
+      }
       if (alive.current)
         notice(error instanceof Error ? error.message : String(error));
     } finally {

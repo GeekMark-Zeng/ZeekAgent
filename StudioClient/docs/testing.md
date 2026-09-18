@@ -381,3 +381,10 @@ npm run desktop:build
 - `cargo test --manifest-path src-tauri/Cargo.toml --no-default-features --test live_core -- --ignored` 通过，使用仓库 CoreService/src 和独立临时 profile。验证原子首轮和 SSE 输出、临时标题、后台 Job 查询／正式标题／最终用量、原幂等回执与 Session 最新值区别、人工重命名。模型为本地 OpenAI 协议替身，不声称外部模型质量。
 - `npm run desktop:build` 完成新 Sidecar、前端、Rust release 和 NSIS。最终 release Python 以 -I 隔离启动，确认 getSessionTitleJob、SessionStarted.title_job_id、SessionTitleJobResult 均存在；六个关键服务模块与源码逐字节一致。
 - 未修改 Rust 传输超时或服务端实现，故未重复 61 秒传输测试和无关前端／Rust／CoreService 全量套件；未新增原生 UI 实机验收。构建保留 Vite ui-vendor 大块和 LangChain MCP beta 的非阻断提示。
+
+## S38：配置错误后的编辑解锁（2026-09-19）
+
+- 两项新增回归在修复前失败：缺少模型后 Message.readOnly 仍为 true，高级表单在 422 后 fieldset 仍禁用。
+- `npm test -- tests/new-conversation.test.tsx tests/session-creation.test.tsx tests/composer-selection.test.tsx`：三文件／21 项通过。按真实 Rust 错误封装构造 503＋details.service.configuration_required，验证输入、删除附件入口、执行方式、Agent／模型恢复可操作；修改文字并选择模型后，新请求带新正文／新模型／新键，原附件保留。高级表单同样可纠正并重发。
+- 普通 503、408 和 idempotency_conflict 保留原请求身份，既有连接中断重试与防重复提交回归继续通过。
+- `npm run typecheck` 和 `npm run desktop:build` 的前端／Rust release／NSIS 通过。Toast 仅添加不拦截点击的样式，未新增无意义样式单测。改动局限于创建失败状态，未重复前端、Rust 或服务端全量套件，未宣称进行了新的原生 UI 联调。

@@ -15,6 +15,7 @@ import { ClientTestContext, clientContext } from "./client-test-context";
 import type { RequestOptions } from "../src/bridge/channel-client";
 import type { OperationId } from "../src/contracts/operation-types";
 import type { ReactNode } from "react";
+import { ServiceError } from "../src/bridge/protocol";
 const bridge = vi.hoisted(() => ({ request: vi.fn(), uploadFile: vi.fn() }));
 vi.mock("../src/bridge/channel-client", () => bridge);
 vi.mock("../src/features/docking/DockLayout", () => ({
@@ -333,3 +334,124 @@ it("does not create a conversation to execute a session-only slash command", asy
   expect(calls("createSessionFromMessage")).toHaveLength(0);
   expect(context.openAction).not.toHaveBeenCalled();
 });
+
+it("unlocks a rejected first message so the user can edit content and choose a model", async () => {
+  let attempts = 0;
+  const context = setup((operation) => {
+    if (operation === "createSessionFromMessage" && attempts++ === 0)
+      return Promise.reject(
+        new ServiceError({
+          code: "dependency_unavailable",
+          status: 503,
+          retryable: false,
+          message: "No main model is configured.",
+          details: {
+            service: { configuration_required: "model_ref" },
+            headers: {},
+          },
+        }),
+      );
+    if (operation === "listProviders")
+      return Promise.resolve(
+        response({
+          items: [
+            {
+              id: "provider",
+              enabled: true,
+              definition: {
+                name: "Provider",
+                model_profiles: [{ name: "chat-model" }],
+              },
+            },
+          ],
+        }),
+      );
+    return undefined;
+  });
+  bridge.uploadFile.mockResolvedValue(
+    response({ id: "notes", filename: "notes.txt", media_type: "text/plain" }),
+  );
+  fireEvent.click(
+    screen.getByRole("button", { name: "Attach text or images" }),
+  );
+  await waitFor(() => expect(screen.getByText("notes.txt")).toBeTruthy());
+  typeMessage();
+  fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+  await waitFor(() =>
+    expect(context.notice).toHaveBeenCalledWith("No main model is configured."),
+  );
+  const input = screen.getByRole("textbox", {
+    name: "Message",
+  }) as HTMLTextAreaElement;
+  expect(input.readOnly).toBe(false);
+  expect(input.value).toBe("Fix the build");
+  expect(screen.getByText("notes.txt")).toBeTruthy();
+  for (const name of [
+    "Execution mode",
+    "Agent mode",
+    "Session model",
+    "Attach text or images",
+    "Remove attachment",
+  ])
+    expect(
+      (screen.getByRole("button", { name }) as HTMLButtonElement).disabled,
+    ).toBe(false);
+  fireEvent.change(input, { target: { value: "Fix the corrected task" } });
+  fireEvent.click(screen.getByRole("button", { name: "Session model" }));
+  fireEvent.click(screen.getByRole("option", { name: "chat-model" }));
+  fireEvent.click(screen.getByRole("button", { name: "Agent mode" }));
+  fireEvent.click(screen.getByRole("option", { name: "Plan" }));
+  fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+  await waitFor(() =>
+    expect(calls("createSessionFromMessage")).toHaveLength(2),
+  );
+  const [first, corrected] = calls("createSessionFromMessage");
+  expect(corrected[1].requestId).not.toBe(first[1].requestId);
+  expect(corrected[1].body).toMatchObject({
+    model_ref: "provider/chat-model",
+    mode: "plan",
+    input: {
+      content_blocks: [{ type: "text", text: "Fix the corrected task" }],
+      attachments: ["notes"],
+    },
+  });
+});
+
+it.each([
+  { status: 503, code: "dependency_unavailable" },
+  { status: 408, code: "request_timeout" },
+  { status: 409, code: "idempotency_conflict" },
+])(
+  "keeps the original request for an uncertain $status / $code result",
+  async ({ status, code }) => {
+    let attempts = 0;
+    const context = setup((operation) =>
+      operation === "createSessionFromMessage" && attempts++ === 0
+        ? Promise.reject(
+            new ServiceError({
+              status,
+              code,
+              message: "Result not confirmed",
+              retryable: true,
+            }),
+          )
+        : undefined,
+    );
+    typeMessage();
+    fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+    await waitFor(() =>
+      expect(context.notice).toHaveBeenCalledWith("Result not confirmed"),
+    );
+    expect(
+      (screen.getByRole("textbox", { name: "Message" }) as HTMLTextAreaElement)
+        .readOnly,
+    ).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+    await waitFor(() =>
+      expect(calls("createSessionFromMessage")).toHaveLength(2),
+    );
+    expect(calls("createSessionFromMessage")[1][1]).toEqual(
+      calls("createSessionFromMessage")[0][1],
+    );
+  },
+);

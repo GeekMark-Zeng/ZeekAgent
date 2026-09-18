@@ -10,6 +10,7 @@ import {
 import { ActionDialog } from "../src/features/shared/ActionDialog";
 import { PreferencesProvider } from "../src/preferences";
 import { ClientTestContext, clientContext } from "./client-test-context";
+import { ServiceError } from "../src/bridge/protocol";
 
 afterEach(() => {
   cleanup();
@@ -199,4 +200,61 @@ it("retries the advanced first-message form with the original body and identity"
     expect(context.selectSession).toHaveBeenCalledWith("retried"),
   );
   expect(mutate.mock.calls[1]).toEqual(mutate.mock.calls[0]);
+});
+
+it("allows correction of the advanced form after a validation rejection", async () => {
+  localStorage.setItem(
+    "zeek-studio-appearance",
+    JSON.stringify({ language: "en" }),
+  );
+  const context = clientContext({
+    connected: false,
+    dialog: { operation: "createSessionFromMessage" },
+  });
+  const mutate = vi
+    .spyOn(context.api, "mutate")
+    .mockRejectedValueOnce(
+      new ServiceError({
+        code: "model_capability_unsupported",
+        status: 422,
+        retryable: false,
+        message: "Choose a supported model",
+      }),
+    )
+    .mockResolvedValueOnce({
+      status: 201,
+      headers: {},
+      data: { session: { id: "corrected" }, run: { run_id: "first" } },
+    });
+  render(
+    <PreferencesProvider>
+      <ClientTestContext value={context}>
+        <ActionDialog />
+      </ClientTestContext>
+    </PreferencesProvider>,
+  );
+  fireEvent.change(screen.getByRole("textbox", { name: "First message" }), {
+    target: { value: "Original task" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Start conversation" }));
+  await waitFor(() =>
+    expect(screen.getByText("Choose a supported model")).toBeTruthy(),
+  );
+  const input = screen.getByRole("textbox", { name: "First message" });
+  expect(input.closest("fieldset")?.disabled).toBe(false);
+  fireEvent.change(input, { target: { value: "Corrected task" } });
+  fireEvent.change(screen.getByLabelText(/^Model/), {
+    target: { value: "provider/model" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Start conversation" }));
+  await waitFor(() =>
+    expect(context.selectSession).toHaveBeenCalledWith("corrected"),
+  );
+  expect(mutate.mock.calls[1][1]?.requestId).not.toBe(
+    mutate.mock.calls[0][1]?.requestId,
+  );
+  expect(mutate.mock.calls[1][1]?.body).toMatchObject({
+    model_ref: "provider/model",
+    input: { content_blocks: [{ type: "text", text: "Corrected task" }] },
+  });
 });

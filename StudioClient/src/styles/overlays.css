@@ -305,6 +305,7 @@ input[type="checkbox"] {
   flex: 1;
 }
 .toast {
+  pointer-events: none;
   position: fixed;
   bottom: 47px;
   left: 50%;

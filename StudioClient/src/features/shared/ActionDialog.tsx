@@ -169,6 +169,11 @@ function ActionForm() {
       }
       notice(spec.method === "GET" ? "Loaded." : "Operation accepted.");
     } catch (error) {
+      if (
+        spec.id === "createSessionFromMessage" &&
+        !sessionCreation.current.settings
+      )
+        setSessionAttempted(false);
       setError(error instanceof Error ? error : new Error(String(error)));
     } finally {
       setBusy(false);

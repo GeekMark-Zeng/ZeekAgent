@@ -185,3 +185,9 @@ useSessionTitleJob 在 ConversationPage 观察 getSessionTitleJob，与 Run 的�
 ClientProvider 原有服务级 SSE 在 run.finished 后继续存在，job.status／configuration.changed 会刷新已观察的会话与列表，标题变化不依赖 Run 订阅是否结束。标题 Job 成功时还会主动 GET Session 并刷新 listSessions，覆盖晚订阅／丢失创建回执的情况。绝不将 Job.result.title 直接 PATCH 或写入 Session：applied=false 时以实际 Session 为准，尊重服务端的手动改名保护。
 
 SessionTitleUsage 读取 Job.result.usage，保持独立账单与未知值；旧 rc.68 接受回执没有 title_job_id 时保留其同步 title_usage。新的 getSessionTitleJob 在更多操作中有独立图标，并进入原有 JobMonitor，复用诊断、版本绑定和显式恢复流程。所有新读取仍由 Rust／Tauri Channel 处理。
+
+## 创建失败的编辑锁（S38）
+
+DraftSessionCreation 的请求快照只在结果不确定时保留。明确 4xx 校验／权限／资源拒绝，以及 dependency_unavailable 503 且 Rust 透传的 details.service.configuration_required=model_ref，表示本次创建未被接受，清除快照并让 Composer／ActionDialog 恢复编辑。判断不依赖本地化错误文字。
+
+网络中断、普通 5xx、408、idempotency_conflict 和 operation_result_unknown 继续保留原键／正文；不以更换键的方式掩盖未知结果。解除编辑锁不会清除消息或附件；重新发送使用修改后的参数和新请求身份。Toast 只呈现状态，pointer-events:none 保证不成为输入遮罩。
