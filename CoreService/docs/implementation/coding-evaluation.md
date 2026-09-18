@@ -49,7 +49,7 @@ python -m zeekagent.evaluation compare ./baseline.json ./enhanced.json --output 
 - 审批、提问、暂停或待核对状态视为阻塞，不自动回答或批准；取消本次 Run，保留原阻塞状态和取消结果。不能把阻塞算通过。
 - 创建会话前逐文件验证源任务，异常报告 invalid_fixture。rc.68 使用首条消息一次创建，副本 ready 后核对归属和独立目录；不能保证模型尚未执行，不再把可能已改变的副本与初始内容直接比较。最终评分仍检查修改范围、保护文件和原目录。
 - 超时或 HTTP 错误不盲目重发。创建前记录 session_request_key；dispatch_unconfirmed 且无 Run ID 时，使用相同首条请求和幂等键恢复结果。已有 Run ID 的失败执行尝试取消；取消 unconfirmed 时人工核对。
-- title_usage 单独展示标题调用用量，不并入任务 Run 用量；不同 API 版本不能直接比较总调用数。
+- rc.69 的 title_usage 在接受时为未知，报告记录 title_job_id 以便后续 GET Job 查看最终用量；评分不等待标题完成，不将标题请求混入主 Run 调用计数。不同 API 版本不能直接比较总调用数。
 - 每完成一个试次写入工作根目录的 `progress.json`，最终写入指定输出。中断时最终文件标记 `incomplete`，已完成试次仍可从进度文件恢复查看；不把部分报告拿来做完整比较。
 - Context 只读取实际模型输入记录；404 表示没有捕获，报告不额外调用模型补造。诊断与项目路径可能包含本机信息，报告应按本地开发记录保存。
 

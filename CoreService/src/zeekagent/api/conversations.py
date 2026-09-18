@@ -16,6 +16,7 @@ from zeekagent.api.dependencies import (
     mutation_response,
 )
 from zeekagent.api.runs import Dispatch
+from zeekagent.domain.jobs import Job
 from zeekagent.domain.resources import (
     Message,
     MessageHitPage,
@@ -105,11 +106,12 @@ async def list_sessions(
     operation_id="createSessionFromMessage",
     summary="Create a session from its first message",
     description=(
-        "Generate a title using the selected model, then atomically persist the session, "
-        "first message and queued run. Empty creation and client-supplied titles are rejected. "
-        "Read the title from session.title and subscribe using run.run_id; do not send the "
-        "first message again. Title generation has a 60-second timeout and separate usage. "
-        "Successful idempotent retries return the original result."
+        "Atomically persist the session, first message, queued run and title job. "
+        "Return immediately with a provisional first-message title and title_job_id. "
+        "The first run takes priority; a durable job later updates session.title. "
+        "Read final title usage from the job result. Title failure does not affect the run. "
+        "Empty creation and client-supplied titles are rejected. "
+        "Do not send the first message again."
     ),
     response_model=SessionStarted,
     status_code=201,
@@ -127,6 +129,15 @@ async def create_session_from_message(
 @router.get("/sessions/{session_id}", operation_id="getSession", tags=["Sessions"])
 async def get_session(session_id: str, service: Resources, response: Response) -> Session:
     resource = await service.get_session(session_id)
+    response.headers["ETag"] = f'"{resource.version}"'
+    return resource
+
+
+@router.get(
+    "/sessions/{session_id}/title-job", operation_id="getSessionTitleJob", tags=["Sessions"]
+)
+async def get_session_title_job(session_id: str, request: Request, response: Response) -> Job:
+    resource: Job = await request.app.state.session_starts.title_job(session_id)
     response.headers["ETag"] = f'"{resource.version}"'
     return resource
 

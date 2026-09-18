@@ -421,3 +421,24 @@ HTTP 请求/响应结构不变，新增可扩展诊断字段。新 Run 冻结内
 标题复用 LangChain 原生调用、结构化输出、Provider 适配和并发控制，不新增收费端点。title_usage 与 Run 用量独立，未知值不填零。提交前中断可能留下远端已计费请求，但不会留下半个业务会话；只有已持久化接受结果能保证同键重放不重复调用。响应不确定时用相同键和正文重试，勿换键。
 
 现存会话 GET/PATCH、后续 turns、历史导入和分叉保持各自用途；内部种子不对 HTTP 暴露。无数据库迁移。**本次仅修改 CoreService；StudioClient 及其他客户端的旧两步调用必须迁移后使用。** 已发布 rc2 产物不会因源码修改而更新。
+
+
+## rc.68 → rc.69：首轮优先与异步标题
+
+**行为兼容性变更，客户端须更新。** POST sessions 的输入、201 状态及 session/run 包装保留；旧空会话和自填 title 仍拒绝。
+
+| 位置 | rc.68 | rc.69 / 迁移要求 |
+|---|---|---|
+| 创建延迟 | 等待标题模型完成后才创建首轮 | 接受首轮和持久标题 Job 后立即返回 |
+| session.title | 模型生成的最终标题 | 首先为临时摘要；GET session 获取后台发布后的标题 |
+| title_job_id | 不存在 | 新接受响应提供 ID；旧幂等缓存可能缺失 |
+| title_usage | 同步最终用量 | 新接受结果为 unavailable/null，最终值在 Job.result.usage |
+| 标题失败 | 创建整体失败 | 仅标题 Job failed，保留临时标题与首轮；可显式 resume Job |
+| Job.kind / JobResult | 无标题类别 | 新增 session_title / SessionTitleJobResult；严格枚举客户端更新类型 |
+| 事件监听 | 主任务结束即可停止 | 标题可能在 run.finished 后发布；继续观察 Job/会话 configuration.changed，或轮询 Job |
+
+标题 Job 等首轮离开 queued/running/cancelling 后才领取；等待不占 worker/模型额度。正式标题发布与 Job 成功在同一事务中完成。用户手动改名始终优先，包括改名后又恢复相同文本。幂等重放保持原接受快照，不能用它代替读取最新 Session。重启恢复和 Job 显式重试沿用现有入口，远端模型计费不承诺恰好一次；没有数据库迁移。
+
+本次仅修改 CoreService。客户端应使用 title_job_id 获取最终标题状态/用量；历史 rc.68 重放无该字段时，保留旧结果含义。评测工具记录该 ID，不阻塞主任务评分等待标题。
+
+可通过新增只读 API `GET /sessions/{session_id}/title-job` 找回标题任务，无需依赖创建响应或尚未过期的 SSE；历史会话没有此任务时返回 404。

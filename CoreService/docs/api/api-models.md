@@ -76,6 +76,7 @@
 | [Session](#session) | runtime |
 | [SessionFromMessage](#sessionfrommessage) | runtime |
 | [SessionStarted](#sessionstarted) | runtime |
+| [SessionTitleJobResult](#sessiontitlejobresult) | jobs |
 | [SessionPatch](#sessionpatch) | runtime |
 | [SessionTree](#sessiontree) | runtime |
 | [Message](#message) | runtime |
@@ -857,11 +858,24 @@ object
 
 | 字段 | 类型 | 必填 | 说明 |
 |---|---|---|---|
-| `session` | [Session](#session) | 是 | 已保存会话，title 为首条消息生成的标题 |
-| `run` | [RunAccepted](#runaccepted) | 是 | 首轮已接受，不需再次提交首条消息 |
-| `title_usage` | [Usage](#usage) | 是 | 标题调用独立用量；未知计数为 null，不并入 Run |
+| session | [Session](#session) | 是 | 已保存会话，title 先为首条消息的临时摘要 |
+| run | [RunAccepted](#runaccepted) | 是 | 首轮已接受，无需再次提交首条消息 |
+| title_usage | [Usage](#usage) | 是 | rc.69 新建接受结果为 unavailable/null；最终用量读取标题 Job |
+| title_job_id | [Id](#id) / null | 否 | rc.69 新建时始终提供；旧幂等记录可能缺失 |
 
-拒绝未声明字段。Location 与 ETag 属于 session，run 有独立版本与链接。
+拒绝未声明字段。Location 与 ETag 属于 session，run/job 有独立版本。幂等重放不会刷新原响应中的临时标题。
+
+### `SessionTitleJobResult`
+
+| 字段 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| kind | `session_title` | 否 | 固定结果种类 |
+| session_id | [Id](#id) | 是 | 目标会话 |
+| title | string | 是 | 生成的标题；跳过生成时为用户标题 |
+| applied | boolean | 否 | 默认 false；只有自动标题实际发布时为 true |
+| usage | [Usage](#usage) | 否 | 独立标题调用用量，未知保持 null |
+
+Job.kind / JobResult 联合类型加入 session_title；Job 失败时由 diagnostics 提供原因。手动改名会阻止自动覆盖，applied=false 不代表主任务失败。
 
 ### `SessionPatch`
 
@@ -1183,7 +1197,7 @@ object
 | `version` | integer | 是 | - |  minimum=1 |
 | `created_at` | string (date-time) | 是 | - |  |
 | `updated_at` | string (date-time) | 是 | - |  |
-| `kind` | `workspace_import / workspace_export / fork / export / share / installation / git / apply / memory_extraction / mcp_connection / index_rebuild / provider_test / model_discovery / workflow_conversion / working_copy / changeset` | 是 | - |  |
+| `kind` | `session_title / workspace_import / workspace_export / fork / export / share / installation / git / apply / memory_extraction / mcp_connection / index_rebuild / provider_test / model_discovery / workflow_conversion / working_copy / changeset` | 是 | - |  |
 | `status` | [JobStatus](api-models.md#jobstatus) | 是 | - |  |
 | `run_id` | [Id](api-models.md#id) / null | 否 | - |  |
 | `attempts` | integer | 是 | - |  minimum=0 |
@@ -4201,6 +4215,8 @@ One JSON data object inside an SSE frame. The transport remains text/event-strea
 
 **联合类型分支**: oneOf([McpConnectionJobResult](#mcpconnectionjobresult), [WorkspaceImportJobResult](api-models.md#workspaceimportjobresult), [WorkspaceExportJobResult](api-models.md#workspaceexportjobresult), [ForkJobResult](api-models.md#forkjobresult), [ExportJobResult](api-models.md#exportjobresult), [ShareJobResult](api-models.md#sharejobresult), [InstallationJobResult](api-models.md#installationjobresult), [GitJobResult](api-models.md#gitjobresult), [ApplyJobResult](api-models.md#applyjobresult), [MemoryExtractionJobResult](api-models.md#memoryextractionjobresult), [IndexRebuildJobResult](api-models.md#indexrebuildjobresult), [ProviderTestJobResult](api-models.md#providertestjobresult), [ModelDiscoveryJobResult](api-models.md#modeldiscoveryjobresult), [WorkflowConversionJobResult](api-models.md#workflowconversionjobresult), [WorkingCopyJobResult](#workingcopyjobresult), [ChangeSetJobResult](#changesetjobresult))
 
+
+新增联合分支：[SessionTitleJobResult](#sessiontitlejobresult)，kind=session_title。
 
 ### `JobResume`
 

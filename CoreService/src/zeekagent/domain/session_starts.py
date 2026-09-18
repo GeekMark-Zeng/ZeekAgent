@@ -42,3 +42,4 @@ class SessionStarted(StrictModel):
     session: Session
     run: RunAccepted
     title_usage: Usage
+    title_job_id: NonemptyString | None = None

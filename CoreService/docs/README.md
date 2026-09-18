@@ -50,7 +50,7 @@ CoreService/docs/
 
 | 文档 | 内容与用途 |
 |---|---|
-| [当前能力、API 与内置 Provider](implementation/current-capabilities.md) | 按 rc.68 代码盘点已有功能、151 个操作、83 项接入状态、工具/命令及实际缺口 |
+| [当前能力、API 与内置 Provider](implementation/current-capabilities.md) | 按 rc.69 代码盘点已有功能、152 个操作、83 项接入状态、工具/命令及实际缺口 |
 | [实现任务清单](implementation/task-list.md) | 重要改动、依赖顺序、验收标准、任务状态与需求追踪分配 |
 | [剩余 V1 连续实施计划](implementation/delivery-plan.md) | 完整范围、依赖顺序与最终交付判定 |
 | [API 契约阶段验收](implementation/api-contract-audit.md) | 调用契约、基础字段类型与 null 边界、错误/下载头及尚未覆盖的语义 |
@@ -182,7 +182,7 @@ CoreService/docs/
 | [API 数据模型](api/api-models.md) | 302 个设计模型的字段、联合类型、条件约束与示例 |
 | [SSE 事件参考](api/api-events.md) | 事件格式、载荷、关联字段、订阅与断线重连行为 |
 | [OpenAPI 使用说明](api/openapi/README.md) | 模块化规范与单文件规范的使用、维护和校验方式 |
-| [OpenAPI YAML 主入口](api/openapi/openapi.yaml) | OpenAPI 3.1.0 / API 1.0.0-rc.68 的模块化源规范，依赖同目录下的 `paths/` 与 `schemas/` |
+| [OpenAPI YAML 主入口](api/openapi/openapi.yaml) | OpenAPI 3.1.0 / API 1.0.0-rc.69 的模块化源规范，依赖同目录下的 `paths/` 与 `schemas/` |
 | [OpenAPI JSON 单文件](api/openapi/openapi.json) | 与模块化规范等价的分发副本，可单独导入支持 OpenAPI 3.1 的工具 |
 | [规范验证记录](api/openapi/validation-report.md) | 规范、引用、示例及目录迁移检查结果，以及实现阶段仍需验证的事项 |
 

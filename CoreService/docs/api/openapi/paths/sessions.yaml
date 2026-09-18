@@ -83,13 +83,15 @@
     - Sessions
     operationId: createSessionFromMessage
     summary: Create a session from its first message
-    description: Generate a title from the required first message using the selected model, then atomically
-      persist the session, original message, first turn and queued run. Returns SessionStarted, not
-      Session. Empty creation and client-supplied titles are rejected. Title generation has a 60-second
-      timeout and no tools; failure leaves no session or run. Successful idempotent retries return the
-      same result without generating another title. Workspace copies are prepared in the background
-      and the run waits for readiness. Title token usage is separate from Run usage; unknown counts
-      remain null.
+    description: Atomically accept the first message, session, queued run and durable title job.
+      Return immediately with a provisional title derived from the first message. The title
+      job waits until the first run finishes or yields to a human, then generates a title
+      using the frozen model configuration with a 60-second execution timeout. Title failure
+      never fails or retries the first run. Manual renames are never overwritten. Read final
+      title and usage via title_job_id and GET session; observe job.status/configuration.changed
+      events or poll the job beyond run.finished. title_usage in this acceptance response is
+      unavailable, not the final title usage. Idempotent replays retain the original response.
+      Empty creation and client-supplied titles remain forbidden.
     responses:
       '201':
         description: Resource created.
@@ -111,7 +113,7 @@
                 created_at: '2026-09-18T00:00:00Z'
                 updated_at: '2026-09-18T00:00:00Z'
                 workspace_id: null
-                title: Repair account lookup
+                title: Fix the account lookup bug.
                 mode: build
                 execution_mode: trusted_local
                 parent_session_id: null
@@ -129,12 +131,13 @@
                   run: /api/v1/runs/run_01
                   events: /api/v1/events?run_id=run_01
                   snapshot: /api/v1/runs/run_01/snapshot
+              title_job_id: job_title_01
               title_usage:
                 estimated: false
                 input_tokens: null
                 output_tokens: null
                 total_tokens: null
-                source: provider
+                source: unavailable
       '400':
         $ref: ../openapi.yaml#/components/responses/Error400
       '403':
@@ -580,3 +583,64 @@
       schema:
         $ref: ../openapi.yaml#/components/schemas/Cursor
       description: Filter by snapshot cursor.
+/api/v1/sessions/{session_id}/title-job:
+  get:
+    tags:
+    - Jobs
+    operationId: getSessionTitleJob
+    summary: Read the title job of a session
+    description: Recover the durable title job using only the session ID. Returns 404 for sessions
+      without a title job, including legacy sessions. ETag belongs to the job. The generated title
+      and usage are in the job result; session.title is updated only when applied is true.
+    responses:
+      '200':
+        description: Successful response.
+        headers:
+          X-Request-ID:
+            $ref: ../openapi.yaml#/components/headers/RequestId
+          ETag:
+            $ref: ../openapi.yaml#/components/headers/ETag
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/Job
+            example:
+              id: job_title_01
+              version: 1
+              created_at: '2026-09-06T00:00:00Z'
+              updated_at: '2026-09-06T00:00:00Z'
+              kind: session_title
+              status: queued
+              attempts: 0
+              result: null
+              artifact_ids: []
+              approval_ids: []
+              diagnostics: []
+              run_id: run_01
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error400
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error403
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error404
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Error409
+      '410':
+        $ref: ../openapi.yaml#/components/responses/Error410
+      '422':
+        $ref: ../openapi.yaml#/components/responses/Error422
+      '429':
+        $ref: ../openapi.yaml#/components/responses/Error429
+      '500':
+        $ref: ../openapi.yaml#/components/responses/Error500
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error503
+    security: []
+    parameters:
+    - name: session_id
+      in: path
+      required: true
+      description: Session identity.
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Id
+      example: job_01

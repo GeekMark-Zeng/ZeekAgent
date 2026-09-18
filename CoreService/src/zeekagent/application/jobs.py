@@ -252,6 +252,15 @@ class JobService:
                         select(jobs)
                         .where(jobs.c.status == "queued", jobs.c.kind.in_(supported))
                         .where(jobs.c.id.not_in(exclude_ids or set()))
+                        .where(
+                            (jobs.c.kind != "session_title")
+                            | select(runs.c.id)
+                            .where(
+                                runs.c.id == jobs.c.run_id,
+                                runs.c.status.not_in(["queued", "running", "cancelling"]),
+                            )
+                            .exists()
+                        )
                         .order_by(jobs.c.ordinal)
                         .limit(1)
                     )

@@ -2,7 +2,7 @@
 
 [返回文档总索引](../../README.md)
 
-规范版本：OpenAPI 3.1.0；API 版本：1.0.0-rc.68。当前为完整的 V1 设计规范，尚不是从运行中的 FastAPI 服务导出的结果。
+规范版本：OpenAPI 3.1.0；API 版本：1.0.0-rc.69。当前为完整的 V1 设计规范，尚不是从运行中的 FastAPI 服务导出的结果。
 
 rc.62 新增 BedrockOptions、ProviderDefinition.bedrock 与 bedrock_converse 协议；151 操作/113 路径不变，308 Schema。区域和基础模型提示参与冻结与激活，严格客户端需升级，见[兼容性记录](../breaking-changes.md)。
 
@@ -55,3 +55,5 @@ python -m openapi_spec_validator CoreService/docs/api/openapi/openapi.json
 
 
 2026-09-18 ST：POST sessions 必须提交首条 input，标题由 LangChain 模型生成，201 改为 SessionStarted；移除 SessionCreate，新增 SessionFromMessage/SessionStarted。151 操作、113 路径、314 Schema。旧创建方式不可用，详见[破坏性变更](../breaking-changes.md#rc67--rc68首条消息创建会话)。
+
+2026-09-19 STA：首轮优先、后台 session_title Job；SessionStarted 新增 title_job_id，title_usage 的初始值改为 unavailable。152 操作/114 路径/315 Schema，客户端迁移见[兼容性记录](../breaking-changes.md#rc68--rc69首轮优先与异步标题)。

@@ -65,6 +65,7 @@ Job:
       - workflow_conversion
       - working_copy
       - changeset
+      - session_title
     status:
       $ref: ../openapi.yaml#/components/schemas/JobStatus
     run_id:
@@ -298,12 +299,25 @@ Job:
       properties:
         kind:
           const: mcp_connection
-      required: [kind]
+      required:
+      - kind
     then:
       properties:
         result:
           anyOf:
           - $ref: ../openapi.yaml#/components/schemas/McpConnectionJobResult
+          - type: 'null'
+  - if:
+      properties:
+        kind:
+          const: session_title
+      required:
+      - kind
+    then:
+      properties:
+        result:
+          anyOf:
+          - $ref: ../openapi.yaml#/components/schemas/SessionTitleJobResult
           - type: 'null'
 Artifact:
   type: object

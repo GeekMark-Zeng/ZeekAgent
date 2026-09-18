@@ -38,7 +38,7 @@
 
 ### 首条消息与创建会话
 
-rc.68 起，POST sessions 必须带首条 input，禁止 title，旧空会话方式不可用。先使用 LangChain 结构化调用生成标题，再原子提交会话/消息/首轮任务；返回 201 SessionStarted。标题失败或配置变化不留下空会话；成功后客户端不可再重复发送首条消息。[完整语义](../implementation/session-start.md)。
+rc.69 起，POST sessions 以首条 input 原子保存会话、首轮和标题 Job，201 立即返回。初始标题是临时摘要，后台模型生成后更新；title_job_id 用于读取状态和最终用量。标题 Job 失败不影响首轮，手动改名优先。成功后不要重复发送首条消息；旧空会话正文仍不可用。[完整语义](../implementation/session-start.md)。
 
 ## 2. 身份与不可混淆的边界
 

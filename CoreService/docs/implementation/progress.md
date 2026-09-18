@@ -1893,3 +1893,16 @@ Windows 干净安装、旧版本升级、恢复、源码包重建和安装后 wo
 | `test_file_reads` / `test_workspace_capture` / `test_permissions` 中符号链接场景 | 4 | Windows 当前权限不能创建测试符号链接；在具备权限的环境补验 |
 
 API 规范为 rc.68，151 操作/113 路径/314 Schema；旧 SessionCreate 从公共契约移除。设计/运行时 OpenAPI 校验、YAML/JSON 一致性、Schema 和示例校验、静态类型、lint 及代码文件行数检查通过。任务清单 ST01–ST04 全部完成；能力清单、迁移文档、调用示例和人工验收步骤已同步。没有数据库迁移，也没有额外待实现的本次 CoreService 功能。StudioClient 须按新版请求/响应迁移；真实模型标题质量按用户安排验收。旧 rc2 产物和其历史验收记录保留，本轮没有重新发布安装包。
+
+
+## 2026-09-19：STA 首轮优先与异步标题
+
+用户报告首条消息无回复及标题生成慢。原服务已停止、无 run_id，用户授权按代码检查。已先用阻塞标题模型的测试复现：rc.68 在标题返回前不创建 Run，慢标题会挡住 Agent 首轮。未复现接受后的消息丢失；正常首轮、工作副本就绪后执行、历史落库和 Run SSE 晚订阅补发均通过本地测试，不将其等同于确认原现场根因。
+
+改为同一事务接受 Session、原始首条消息、Run 与持久 session_title Job，201 不再等待标题模型；临时标题取首条文本摘要。标题 Job 等首轮结束或让出人工处理后领取，等待不占 worker/模型额度，即使总模型并发为 1 也优先执行本轮。后台成功后原子更新 Session、Job 与事件；失败只记录 Job 诊断，不影响首轮，支持中断恢复和显式重试。手动改名在事务中留下保护标记，避免后台覆盖，包括相同文本的改名；尚未开始时可直接跳过模型调用。沿用 LangChain StructuredJobModel 与原生结构化输出，不引入新框架或依赖。
+
+SessionStarted 增加 title_job_id；接受时 title_usage 为 unavailable/null，最终用量在 Job.result.usage。新增 GET sessions/{session_id}/title-job，丢失创建响应后仍可发现标题任务；无任务历史会话返回 404。复用 job.status / configuration.changed；客户端不能在 run.finished 后停止所有标题观察。API rc.69：152 操作、114 路径、315 Schema，无数据库结构迁移；兼容性、能力清单、OpenAPI、API 模型/参考与验收示例同步。评测工具记录标题 Job ID，不等待标题完成才评分。
+
+验证去重后 **114 项通过，无失败/跳过**：首条消息/标题 25 项，Job 调度与恢复、Provider 依赖、评测和契约 52 项，SSE/Run/工作副本关联回归 37 项。分批原始输出为 22、2、52、38、4 个通过（包含已统计的重复元数据/契约检查，不直接相加）。初始失败复现日志保留，修复后通过；没有重复整套测试。因变更集中于标题 Job 与创建契约，运行受影响的定向集合，未重新运行 3,500 余项全量测试。
+
+mypy 检查 547 个源码文件通过，ruff、设计与运行时 OpenAPI、315 个 Schema、示例、模块化 YAML/JSON 一致性及修改文档本地文件链接检查通过。没有使用真实付费模型，真实标题质量仍由用户验收。实现/记录提交标题：`fix(core): prioritize first replies and generate session titles asynchronously`。所有改动限于 CoreService，没有修改客户端工作区内容。

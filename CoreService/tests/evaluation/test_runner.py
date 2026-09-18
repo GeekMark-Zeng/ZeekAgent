@@ -7,6 +7,8 @@ import httpx
 import pytest
 
 from tests.api.test_run_execution import running_service as running_service
+from tests.api.test_session_starts import wait_job
+from tests.integrations.test_models import chat_stream
 from tests.runtime.test_intent_pipeline import json_stream
 from zeekagent.evaluation.cases import CASES
 from zeekagent.evaluation.reports import compare
@@ -15,7 +17,7 @@ from zeekagent.evaluation.runner import Runner, local_url, run_suite
 
 async def test_real_service_greeting_is_graded_and_context_is_recorded(running_service, tmp_path):
     _, client, probe, _ = running_service
-    probe.outputs.append(json_stream({"title": "Greeting"}))
+    probe.outputs.extend([chat_stream(), json_stream({"title": "Greeting"})])
     report = await run_suite(
         Runner(client, "test/test-model", 30),
         tmp_path / "eval",
@@ -34,6 +36,8 @@ async def test_real_service_greeting_is_graded_and_context_is_recorded(running_s
     assert any(
         item["code"] == "context_token_estimate" for item in result["context"]["diagnostics"]
     )
+    title = await wait_job(client, result["title_job_id"])
+    assert title["status"] == "succeeded", title
     assert len(probe.requests) == 2
     assert result["title_usage"]["total_tokens"] is None
     assert json.loads((tmp_path / "eval/progress.json").read_text())["results"] == [result]

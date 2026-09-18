@@ -1,30 +1,31 @@
-"""Generate a title, then atomically admit a new conversation and its first run."""
+"""Atomically admit a first run and schedule its independent title job."""
 
 import asyncio
 from typing import Any
 from weakref import WeakValueDictionary
 
-from langsmith import tracing_context
 from pydantic import JsonValue
+from sqlalchemy import select
 
 from zeekagent.application.artifacts import ArtifactService
+from zeekagent.application.jobs import JobService
 from zeekagent.application.resources import ResourceService
 from zeekagent.application.runs import RunService
 from zeekagent.configuration.runtime import RunConfigurationResolver
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.jobs import Job
 from zeekagent.domain.resources import SessionCreate
-from zeekagent.domain.runs import RunAccepted, RunConfiguration, TurnCreate
-from zeekagent.domain.serialization import canonical_json, content_digest
+from zeekagent.domain.runs import RunAccepted, RunConfiguration, TurnCreate, Usage
+from zeekagent.domain.serialization import canonical_json
 from zeekagent.domain.session_starts import (
-    GeneratedSessionTitle,
     SessionFromMessage,
     SessionStarted,
 )
+from zeekagent.persistence.job_tables import jobs
 from zeekagent.persistence.transactions import MutationResult, Transaction
 from zeekagent.runtime.job_models import StructuredJobModel
 
 PATH = "/api/v1/sessions"
-TITLE_TIMEOUT_SECONDS = 60
 
 
 class SessionStartService:
@@ -39,6 +40,22 @@ class SessionStartService:
         self.database = resources.database
         self.artifacts = ArtifactService(self.database, runs.settings)
         self._locks: WeakValueDictionary[str, asyncio.Lock] = WeakValueDictionary()
+
+    async def title_job(self, session_id: str) -> Job:
+        await self.resources.get_session(session_id)
+        async with self.database.engine.connect() as connection:
+            identifier = await connection.scalar(
+                select(jobs.c.id)
+                .where(
+                    jobs.c.kind == "session_title",
+                    jobs.c.payload_json["session_id"].as_string() == session_id,
+                )
+                .order_by(jobs.c.ordinal.desc())
+                .limit(1)
+            )
+        if identifier is None:
+            raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "This session has no title job.", 404)
+        return await JobService(self.database).get(identifier)
 
     async def title_input(
         self,
@@ -102,40 +119,10 @@ class SessionStartService:
             session = await self.resources.prepare_session(seed)
             turn = TurnCreate(input=request.input, busy_action="reject")
             configuration = await self.resolver.prepare(session, turn)
-            prompt, images, title_configuration = await self.title_input(request, configuration)
-            try:
-                async with asyncio.timeout(TITLE_TIMEOUT_SECONDS):
-                    options = {"image_blocks": images} if images else {}
-                    with tracing_context(enabled=False):
-                        title, usage = await self.model.generate(
-                            GeneratedSessionTitle,
-                            title_configuration,
-                            prompt,
-                            **options,
-                        )
-                    title = GeneratedSessionTitle.model_validate(title.model_dump())
-            except ServiceError:
-                raise
-            except Exception:
-                raise ServiceError(
-                    ErrorCode.DEPENDENCY_UNAVAILABLE,
-                    "Title generation failed; no session or first run was created.",
-                    503,
-                    retryable=True,
-                    details={"stage": "session_title"},
-                ) from None
-            latest_session = await self.resources.prepare_session(seed)
-            latest = await self.resolver.prepare(latest_session, turn)
-            if content_digest(configuration.model_dump(mode="json")) != content_digest(
-                latest.model_dump(mode="json")
-            ):
-                raise ServiceError(
-                    ErrorCode.DEPENDENCY_CONFLICT,
-                    "Configuration changed while generating the title; retry creation.",
-                    409,
-                    retryable=True,
-                )
-            session.title = title.title
+            text = " ".join(
+                block.text for block in request.input.content_blocks if block.type == "text"
+            )
+            session.title = " ".join(text.split())[:80] or "Image or attachment conversation"
 
             async def save(transaction: Transaction) -> MutationResult:
                 saved = await self.resources.insert_session(transaction, session)
@@ -146,10 +133,22 @@ class SessionStartService:
                     prepared=configuration,
                     prepared_version=saved.version,
                 )
+                title_job = await JobService(self.database).enqueue_in_transaction(
+                    transaction,
+                    "session_title",
+                    {
+                        "request": request.model_dump(mode="json"),
+                        "session_id": saved.id,
+                        "configuration": configuration.model_dump(mode="json"),
+                    },
+                    recovery_policy="restart",
+                    run_id=str(accepted.body["run_id"]),
+                )
                 result = SessionStarted(
                     session=saved,
                     run=RunAccepted.model_validate(accepted.body),
-                    title_usage=usage,
+                    title_usage=Usage(),
+                    title_job_id=str(title_job.body["job_id"]),
                 )
                 return MutationResult(
                     status_code=201,

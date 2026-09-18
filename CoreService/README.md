@@ -51,7 +51,7 @@ curl http://127.0.0.1:8765/openapi.json
 
 Windows 使用 curl.exe。运行时 /openapi.json 由实际 FastAPI 路由生成；docs/api/openapi 是版本化设计契约，两者操作与调用约束受测试核对。不提供 Swagger/ReDoc UI。
 
-创建资源使用 Idempotency-Key，修改资源使用响应 ETag 对应的 If-Match。通过 Provider 管理接口配置具体模型、端点及凭据后，POST sessions 携带首条 input 生成标题并返回 session/run/title_usage；后续 POST sessions/{id}/turns 接受后台任务，GET runs/{id}/snapshot 读回一致状态，GET events 订阅 SSE。完整示例见[模型接入](docs/implementation/model-integration.md)和[人工验收准备](docs/implementation/user-acceptance.md)。
+创建资源使用 Idempotency-Key，修改资源使用响应 ETag 对应的 If-Match。通过 Provider 管理接口配置具体模型、端点及凭据后，POST sessions 携带首条 input 立即返回 session/run/title_usage/title_job_id，标题在后台生成；后续 POST sessions/{id}/turns 接受后台任务，GET runs/{id}/snapshot 读回一致状态，GET events 订阅 SSE。完整示例见[模型接入](docs/implementation/model-integration.md)和[人工验收准备](docs/implementation/user-acceptance.md)。
 
 同会话主任务串行，不同会话可并行；模型/模式下一轮生效，引导在安全边界采用。首次 Run SSE 订阅回放仍保留的事件，服务/会话订阅从当前时刻开始；重连优先 Last-Event-ID，过期后通过快照恢复。图片依据具体模型声明处理，目录静态标注不是硬限制。
 

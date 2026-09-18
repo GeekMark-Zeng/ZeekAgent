@@ -547,6 +547,13 @@ SessionStarted:
       $ref: ../openapi.yaml#/components/schemas/RunAccepted
     title_usage:
       $ref: ../openapi.yaml#/components/schemas/Usage
+    title_job_id:
+      anyOf:
+      - minLength: 1
+        type: string
+      - type: 'null'
+      default: null
+      title: Title Job Id
   required:
   - session
   - run

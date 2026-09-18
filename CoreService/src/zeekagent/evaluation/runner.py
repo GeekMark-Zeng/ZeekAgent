@@ -154,6 +154,7 @@ class Runner:
                 run_id = str(started_session["run"]["run_id"])
                 result["run_id"] = run_id
                 result["title_usage"] = started_session["title_usage"]
+                result["title_job_id"] = started_session.get("title_job_id")
                 result["session_id"] = session["id"]
                 while True:
                     session = await self.request("GET", f"/api/v1/sessions/{session['id']}")

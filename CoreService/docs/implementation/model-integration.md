@@ -98,7 +98,7 @@ $session.title
 curl.exe -N "$base/events?run_id=$($accepted.run_id)"
 ```
 
-首条消息创建响应为 201 SessionStarted，包含生成的 session.title 和已接受的 run；后续 turns 才返回 202。不要重复发送首条消息。后台工作由服务持有。重复相同幂等键及请求只返回原接受结果；断开 SSE 或创建请求的客户端不取消工作。可通过 Run 与 snapshot 读回完整状态。`cancel` 和 `inputs` 同时需要 `Idempotency-Key`、读取到的 `ETag` 作为 `If-Match`，以及请求中的目标 generation；精确字段见 [API 文档](../api/api-reference.md)。
+首条消息创建响应为 201 SessionStarted，包含临时 session.title、已接受的 run 和后台 title_job_id；正式标题及独立用量通过 Job/Session 读取；后续 turns 才返回 202。不要重复发送首条消息。后台工作由服务持有。重复相同幂等键及请求只返回原接受结果；断开 SSE 或创建请求的客户端不取消工作。可通过 Run 与 snapshot 读回完整状态。`cancel` 和 `inputs` 同时需要 `Idempotency-Key`、读取到的 `ETag` 作为 `If-Match`，以及请求中的目标 generation；精确字段见 [API 文档](../api/api-reference.md)。
 
 当前外层 StateGraph 负责上下文、阶段记录和 checkpoint，内层原生 create_agent 负责模型及工具调用。I10a/I10b 已在就绪的受信任本机会话副本中注册普通文件读写工具，见[交付边界](file-tools.md)；意图分类、验证和修复仍按原因跳过。Plan 可读取文件、将计划写入 .plan；实现其他文件修改前仍须显式切换到 Build。服务 Artifact 图片解析已接入三种模型协议，按主模型/备用模型能力验证。
 

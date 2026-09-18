@@ -8,23 +8,24 @@
 
 复用现有 `StructuredJobModel`，底层使用 LangChain `create_agent`、原生结构化输出和异步调用；不引入 Deep Agents 或远端 LangSmith 服务。引用：[平台发布记录](https://docs.langchain.com/langsmith/self-hosted-changelog)、[create_agent](https://reference.langchain.com/python/langchain/agents/factory/create_agent)、[异步模型调用](https://reference.langchain.com/python/langchain-core/language_models/chat_models/BaseChatModel/ainvoke)。
 
-## 新契约
+## 当前契约（rc.69）
 
-POST `/api/v1/sessions` 改为 `createSessionFromMessage`，请求必须包含 `input: UserInput`；客户端不再传 `title`。工作区、执行模式、主 Agent 和模型选择保持原有配置语义。
+POST /api/v1/sessions 接收首条 input，不允许空会话或自填 title。原子保存 Session、原始消息、Turn、Run、副本准备任务和 session_title Job，201 立即返回 session/run/title_usage/title_job_id。没有同步标题模型调用。
 
-服务先用选定模型根据首条消息生成短标题，再在同一业务事务中保存 Session、原始首条消息、Turn、排队 Run、冻结配置、工作副本 Job 和幂等响应。返回 201，响应为 `session`、`run` 与 `title_usage`。`session.title` 为生成的标题，客户端直接使用 `run.run_id` 订阅执行；不得再次发送同一首条消息。
+session.title 先显示首条文本的单行摘要（最多 80 字符），仅图片/附件使用临时说明。主任务正常执行，等首轮结束或进入人工等待/暂停/待恢复状态后，JobDispatcher 才领取标题 Job；排队不占 worker 或模型额度，也不会在并发额度为 1 时抢先阻塞本轮。标题继续复用 StructuredJobModel、原生 LangChain 结构化输出和模型适配，执行超时 60 秒；文本最多 4,000 字符，支持图片，普通附件仅提供文件名和类型，不启用业务工具/项目记忆/远程 tracing。
 
-标题生成显式关闭远程 tracing，不调用工具，不写入聊天历史，不向标题模型注入项目文件或记忆。模型不可用、超时、无效标题、准备期间配置变化均使请求失败，不留下空会话或半条任务；不会悄悄退回客户端截断标题。标题调用的实际/未知用量单独返回，不混入首轮 Run 的用量。保存成功后的同键重放不再次调用模型。
+后台成功发布会增加 Session.version，并发送会话范围 configuration.changed；Job.status 含所属 run_id。客户端继续监听会话事件或轮询 GET jobs/{title_job_id}，最终读取 Session 和 Job.result.usage，不能随 run.finished 一同停止所有标题观察。新接受结果 title_usage 为 unknown/unavailable，历史 rc.68 幂等记录保留旧结构和语义。
 
-保留内部会话种子操作用于历史导入、分叉和测试准备；不暴露可跳过首条消息的 HTTP 入口。旧 POST 空会话请求和客户端提供标题的请求被拒绝。已有会话的 GET、PATCH、追加 turns、历史导入和分叉语义保持各自用途。
+标题失败仅记录 Job diagnostics，保留临时标题，不影响首轮消息；通过 Job resume 显式重试。进程中断后标题任务可恢复，但远端已发生调用的计费不能保证恰好一次。PATCH title 会在同一事务内标记用户改名，后台发布时重新校验，永不覆盖用户标题；包括改名后恢复相同文本的情况。未开始的标题任务遇到用户改名会直接跳过模型调用。
 
-## 交付边界
+## 首轮无消息的检查结论
 
-本轮代码只在 CoreService 内修改。StudioClient 的旧两步创建流程必须按新契约迁移；不保留旧协议兼容分支。人工改名仍可使用 PATCH session，标题不会被后续消息自动覆盖。
+旧同步标题流程确实会阻塞首轮入队，慢标题/失败标题可导致 Agent 没有机会回复，已先复现再修复。新测试验证会话/首条消息/Run 原子保存、正常首轮回复、工作副本 ready 后执行以及 Run 范围 SSE 晚订阅补发。用户原服务已停止，没有那次运行记录，不能断言其具体原因；正常接受后的消息丢失未复现。
 
+工作区会话仍需等待副本 ready；准备失败的诊断通过 WorkingCopy/Job 获取和恢复，不绕过隔离直接运行。纯会话范围 SSE 首次订阅不会历史回放，客户端应读取历史/快照，或按 run_id 订阅以回放首轮输出。
 
-标题调用仅接收最多 4,000 字符的文本前缀、图片及附件文件名/媒体类型；原始首条消息完整保存。超时 60 秒，标题非空单行、最多 80 字符，不回退为占位标题。图片可先无 session_id 上传；主要标题模型须具备 vision，标题回退候选筛掉无 vision 的模型。用量独立返回，未知计数保持 null。
+## 交付与验证
 
-同一进程同一幂等键串行处理，接受响应在事务内保存；成功重放不会重复生成标题。生成期间配置变化返回 409。提交前崩溃/取消不会留下会话，但远端调用可能计费，不能承诺远端恰好一次；提交后的 Run 由服务拥有。失败的副本准备沿用显式 Job 恢复。
+仅修改 CoreService；StudioClient 由调用方按 [API 参考](../api/api-reference.md#createsessionfrommessage) 和 [rc.69 迁移](../api/breaking-changes.md#rc68--rc69首轮优先与异步标题) 适配。原始 rc.68 决策和同步标题验收留在实施/兼容性历史中，以本节现行行为为准。最终测试结果见[实施记录](progress.md)。
 
-详见 [API 参考](../api/api-reference.md#createsessionfrommessage) 和 [破坏性变更](../api/breaking-changes.md#rc67--rc68首条消息创建会话)。
+可通过新增只读 API `GET /sessions/{session_id}/title-job` 找回标题任务，无需依赖创建响应或尚未过期的 SSE；历史会话没有此任务时返回 404。

@@ -6,6 +6,12 @@
 
 设计基线为 [架构](../architecture/architecture-design.md)、D01–D74、[122 项需求](../requirements/requirements-coverage.md)、[运行契约](../architecture/api-runtime-contract.md)、[存储与工作流契约](../architecture/storage-workflow-contract.md) 和 [OpenAPI](../api/openapi/README.md)。历史文档中“待授权实现”的文字描述设计阶段，本次明确授权已满足该门槛。
 
+## STA：首轮优先与异步标题（2026-09-19）
+
+- [x] STA01 复现标题阻塞首轮，并检查首轮消息、SSE 回放和工作副本等待链路。
+- [x] STA02 首轮原子接受后立即返回；复用持久 Job 后台生成标题，支持重启、失败诊断和用户改名保护。
+- [x] STA03 定向回归、同步 OpenAPI/兼容性/能力文档并提交；原服务已停止，以代码审查和本地复现为依据，不推断现场根因。
+
 ## ST：首条消息创建会话（2026-09-18）
 
 用户明确要求移除旧的空会话创建 API。本轮仅修改 CoreService，继续在用户当前检出的 main 分支工作。

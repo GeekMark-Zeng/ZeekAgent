@@ -2,7 +2,7 @@
 
 [返回文档索引](../README.md) · [任务清单](task-list.md) · [实施记录](progress.md) · [API 详细参考](../api/api-reference.md)
 
-核对日期：**2026-09-18**。实现基线：RLS01–RLS04 加 CE 编码增强（提交见文末变更记录），包版本 `0.1.0rc2`，设计 API 版本 `1.0.0-rc.68`，内置接入目录修订 `2026-09-16.15`。本页描述当前源码能力；旧实施文档中的分阶段数字和“尚未接入”文字需结合其后续记录阅读。
+核对日期：**2026-09-19**。实现基线：RLS01–RLS04 加 CE 编码增强（提交见文末变更记录），包版本 `0.1.0rc2`，设计 API 版本 `1.0.0-rc.69`，内置接入目录修订 `2026-09-16.15`。本页描述当前源码能力；旧实施文档中的分阶段数字和“尚未接入”文字需结合其后续记录阅读。
 
 ## 1. 范围与阅读方式
 
@@ -10,8 +10,8 @@ CoreService 是 **Python 3.12 + FastAPI + LangGraph/LangChain 的本机单用户
 
 | 盘点项目 | 当前结果 | 含义 |
 |---|---|---|
-| 公共业务 API | **151 个操作，113 条路径** | 按 HTTP 方法与完整路径计数；已与运行时 OpenAPI 逐项比对 |
-| 设计数据模型 | **314 个 Schema** | 设计规范中的模型数，不等于业务功能数；运行时生成模型的拆分方式可能不同 |
+| 公共业务 API | **152 个操作，114 条路径** | 按 HTTP 方法与完整路径计数；已与运行时 OpenAPI 逐项比对 |
+| 设计数据模型 | **315 个 Schema** | 设计规范中的模型数，不等于业务功能数；运行时生成模型的拆分方式可能不同 |
 | 内置主 Agent | **2 个** | Build、Plan；另支持自定义主 Agent |
 | 内置子 Agent | **5 个** | code-reviewer、architect、tester、researcher、devops |
 | 已实现的固定名称 Agent 工具 | **25 个** | 实际暴露受 Agent、模型能力、工作区、权限及运行版本约束；MCP 动态工具另计 |
@@ -29,7 +29,7 @@ CoreService 是 **Python 3.12 + FastAPI + LangGraph/LangChain 的本机单用户
 
 ## 2. 已有功能清单
 
-新增会话使用首条消息一次创建，服务生成标题并返回首轮 Run；旧空会话创建已移除。[迁移要求](../api/breaking-changes.md#rc67--rc68首条消息创建会话)。当前源码包含 rc2 之后的此项变更，旧 rc2 分发包不包含它。
+新增会话使用首条消息一次创建，立即返回首轮 Run、临时标题及 title_job_id；后台标题不阻塞主任务，手动改名优先。旧空会话创建已移除。[迁移要求](../api/breaking-changes.md#rc67--rc68首条消息创建会话)。当前源码包含 rc2 之后的此项变更，旧 rc2 分发包不包含它。
 
 ### 2.1 本机服务、配置与数据
 
@@ -520,8 +520,9 @@ Perplexity 可显式使用 Chat/Responses 两条路线，函数工具需 Respons
 | 方法 | 完整路径 | 用途 | operationId / 详情 |
 |---|---|---|---|
 | GET | `/api/v1/sessions` | 列出会话 | [listSessions](../api/api-reference.md#listsessions) |
-| POST | `/api/v1/sessions` | 首条消息生成标题并创建会话/首轮 | [createSessionFromMessage](../api/api-reference.md#createsessionfrommessage) |
+| POST | `/api/v1/sessions` | 首条消息立即创建会话/首轮，标题后台生成 | [createSessionFromMessage](../api/api-reference.md#createsessionfrommessage) |
 | GET | `/api/v1/sessions/{session_id}` | 读取会话 | [getSession](../api/api-reference.md#getsession) |
+| GET | `/api/v1/sessions/{session_id}/title-job` | 找回会话标题任务 | [getSessionTitleJob](../api/api-reference.md#getsessiontitlejob) |
 | PATCH | `/api/v1/sessions/{session_id}` | 更新会话默认值或归档状态 | [patchSession](../api/api-reference.md#patchsession) |
 | GET | `/api/v1/sessions/{session_id}/tree` | 读取会话树 | [getSessionTree](../api/api-reference.md#getsessiontree) |
 | POST | `/api/v1/sessions/{session_id}/fork-previews` | 预览消息边界分叉 | [previewFork](../api/api-reference.md#previewfork) |
@@ -1389,3 +1390,12 @@ ST 初步验证：19 个新增场景分批通过，34 项关联回归通过（�
 ### 2026-09-19 ST04：首条消息接口验收完成
 
 实现提交 `252bf8b`。固定清单 3,502 项全部得到结果，3,494 通过、8 环境跳过、0 失败；19 个新接口场景已包含其中。8 项分别为 4 个真实容器场景和 4 个 Windows 符号链接权限场景，交由用户按环境补验。API rc.68、151 操作/113 路径/314 Schema；本轮能力没有进一步扩展，完成的是整个首条消息契约及关联运行逻辑的验证。静态类型、lint、两份 OpenAPI 与文档检查通过。[完整过程](progress.md#2026-09-19st04-契约与完整回归收尾)。本项 CoreService 工作已完成，旧客户端调用须迁移；没有将测试替身结果当作真实标题质量，也没有替换旧 rc2 安装包。
+
+
+### 2026-09-19 STA：首轮优先、持久异步标题
+
+修复同步标题阻塞首轮的问题：立即原子接受会话/消息/Run/标题 Job，临时标题先展示，等首轮结束或让出人工处理后生成正式标题。超时/无效标题仅失败 Job，首轮回复保留；重启恢复、显式 Job 重试和用户改名保护均已接入。SessionStarted 新增可选 title_job_id，title_usage 初始为 unavailable，最终用量读取 Job.result.usage。复用 job.status/configuration.changed，无新增 SSE 名称。API rc.69，152 操作/114 路径/315 Schema；JobKind/JobResult 新增 session_title，详见[迁移说明](../api/breaking-changes.md#rc68--rc69首轮优先与异步标题)。原服务已停止，正常首轮丢消息未复现，工作区就绪及 SSE 晚订阅已补测。验证与提交见实施记录后续条目。
+
+另新增 GET sessions/{session_id}/title-job，丢失创建响应后仍可找回标题任务及失败诊断；历史无标题任务会话返回 404。
+
+STA 验证完成：114 项不同场景通过（标题/创建 25、Job/Provider/评测/契约 52、SSE/Run/副本 37），未跑全量；类型检查、lint 和 OpenAPI 校验通过。任务清单 STA01–STA03 完成，提交标题 `fix(core): prioritize first replies and generate session titles asynchronously`。正常首轮丢失未复现，确认并修复的是同步标题阻塞首轮；未宣称恢复了已停止服务的具体故障现场。

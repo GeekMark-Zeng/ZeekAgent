@@ -86,6 +86,7 @@ from zeekagent.application.run_continuations import RunContinuationService
 from zeekagent.application.runs import RunService
 from zeekagent.application.semantic_memory import SemanticMemoryIndex
 from zeekagent.application.session_starts import SessionStartService
+from zeekagent.application.session_titles import SessionTitleService
 from zeekagent.application.settings import SettingsService
 from zeekagent.application.share_previews import SharePreviewService
 from zeekagent.application.shares import SharePublisher
@@ -396,9 +397,11 @@ def create_app(
                         capacity,
                     ),
                 )
+                titles = SessionTitleService(app.state.session_starts)
                 job_dispatcher = JobDispatcher(
                     app.state.jobs,
                     {
+                        "session_title": JobHandler(titles.execute, 60, titles.publish),
                         "model_discovery": JobHandler(
                             app.state.model_discovery.execute,
                             settings.limits.tool_timeout_seconds,

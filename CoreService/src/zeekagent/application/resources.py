@@ -357,6 +357,10 @@ class ResourceService:
         values["updated_at"] = utc_now().isoformat()
 
         async def change(transaction: Transaction) -> MutationResult:
+            if "title" in values:
+                from zeekagent.persistence.session_titles import protect_manual_title
+
+                await protect_manual_title(transaction, resource_id)
             await transaction.update_versioned(tables.sessions, resource_id, version, values)
             row = (
                 (

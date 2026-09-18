@@ -314,6 +314,7 @@ WorkflowConversionJobResult:
   additionalProperties: true
 JobResult:
   oneOf:
+  - $ref: ../openapi.yaml#/components/schemas/SessionTitleJobResult
   - $ref: ../openapi.yaml#/components/schemas/McpConnectionJobResult
   - $ref: ../openapi.yaml#/components/schemas/WorkspaceImportJobResult
   - $ref: ../openapi.yaml#/components/schemas/WorkspaceExportJobResult
@@ -333,6 +334,7 @@ JobResult:
   discriminator:
     propertyName: kind
     mapping:
+      session_title: ../openapi.yaml#/components/schemas/SessionTitleJobResult
       workspace_import: ../openapi.yaml#/components/schemas/WorkspaceImportJobResult
       workspace_export: ../openapi.yaml#/components/schemas/WorkspaceExportJobResult
       fork: ../openapi.yaml#/components/schemas/ForkJobResult
@@ -500,4 +502,30 @@ IndexRebuildCancel:
   required:
   - expected_version
   title: IndexRebuildCancel
+  type: object
+SessionTitleJobResult:
+  additionalProperties: false
+  properties:
+    kind:
+      const: session_title
+      default: session_title
+      title: Kind
+      type: string
+    session_id:
+      minLength: 1
+      title: Session Id
+      type: string
+    title:
+      title: Title
+      type: string
+    applied:
+      default: false
+      title: Applied
+      type: boolean
+    usage:
+      $ref: ../openapi.yaml#/components/schemas/Usage
+  required:
+  - session_id
+  - title
+  title: SessionTitleJobResult
   type: object

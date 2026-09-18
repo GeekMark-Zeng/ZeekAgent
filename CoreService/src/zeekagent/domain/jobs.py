@@ -13,6 +13,7 @@ from zeekagent.domain.runs import NonnegativeInt, Usage
 from zeekagent.domain.workflows import WorkflowConversionResult
 
 JobKind = Literal[
+    "session_title",
     "provider_test",
     "model_discovery",
     "export",
@@ -33,6 +34,14 @@ JobKind = Literal[
 JobStatus = Literal[
     "queued", "running", "waiting_approval", "succeeded", "failed", "cancelled", "recovery_required"
 ]
+
+
+class SessionTitleJobResult(StrictModel):
+    kind: Literal["session_title"] = "session_title"
+    session_id: NonemptyString
+    title: str
+    applied: bool = False
+    usage: Usage = Field(default_factory=Usage)
 
 
 class ProviderTestJobResult(StrictModel):
@@ -169,7 +178,8 @@ class ApplyJobResult(StrictModel):
 
 
 JobResult = Annotated[
-    ProviderTestJobResult
+    SessionTitleJobResult
+    | ProviderTestJobResult
     | ModelDiscoveryJobResult
     | ExportJobResult
     | ShareJobResult

@@ -2,7 +2,7 @@
 
 [返回文档总索引](../README.md)
 
-> 接口规范版本：1.0.0-rc.68；日期：2026-09-18。状态：V1 设计与实施契约；验收范围见实施记录，运行时另行导出 OpenAPI。
+> 接口规范版本：1.0.0-rc.69；日期：2026-09-19。状态：V1 设计与实施契约；验收范围见实施记录，运行时另行导出 OpenAPI。
 > 本文依据已确认的 D01–D74 和运行/存储契约展开；不代表业务实现或端到端验收已完成。
 
 本规范定义 **151 个操作、113 个路径、313 个数据模型**。OpenAPI 采用 3.1.0，以便使用 JSON Schema 2020-12 的联合类型和条件约束，并兼顾工具兼容性。
@@ -553,6 +553,7 @@ permissions 只修改项目层，不能覆盖用户层硬限制；effective.perm
 | `GET` | `/sessions` | [listSessions](#listsessions) |
 | `POST` | `/sessions` | [createSessionFromMessage](#createsessionfrommessage) |
 | `GET` | `/sessions/{session_id}` | [getSession](#getsession) |
+| `GET` | `/sessions/{session_id}/title-job` | [getSessionTitleJob](#getsessiontitlejob) |
 | `PATCH` | `/sessions/{session_id}` | [patchSession](#patchsession) |
 | `GET` | `/sessions/{session_id}/tree` | [getSessionTree](#getsessiontree) |
 | `POST` | `/sessions/{session_id}/fork-previews` | [previewFork](#previewfork) |
@@ -593,17 +594,19 @@ permissions 只修改项目层，不能覆盖用户层硬限制；effective.perm
 
 ### `createSessionFromMessage`
 
-`POST /api/v1/sessions` — 通过首条消息创建会话并开始执行
+`POST /api/v1/sessions` — 通过首条消息创建会话并立即接受执行
 
-请求必须包含首条 `input`，不接受 `title`，不再支持创建空会话。服务用解析后的主模型和 LangChain 原生结构化输出生成标题，再在同一事务中保存 Session、原始消息、Turn 和 queued Run。成功返回 `201 SessionStarted`，从 `session.title` 读取标题，从 `run.run_id` 订阅执行；**不要再次将首条消息提交到 `/turns`**。
+请求必须包含首条 input，不接受 title，不支持空会话。服务在一个事务中保存 Session、原始首条消息、Turn、queued Run、工作副本准备 Job（如需要）和 session_title Job，**不等待任何标题模型调用**，立即返回 201 SessionStarted。客户端直接使用 run.run_id 读取快照或订阅 SSE，不能再重复提交首条消息。
 
-标题按首条消息语言生成，最多 80 字符且只有一行；文本取前 4,000 字符，历史保留完整输入。图片先通过 `/artifacts` 无 session_id 上传，再在 input 中引用；标题模型须支持图片。普通附件仅向标题模型提供文件名与媒体类型。标题调用不启用工具，也不注入项目文件或记忆；`title_usage` 单独统计，Provider 未报告时保持 null。
+session.title 首先是首条文本的单行摘要（最多 80 字符）；仅图片/附件时使用临时说明。title_job_id 是持久标题任务 ID。为了避免并发额度为 1 时标题抢在首轮前，标题 Job 等首轮结束、暂停或等待人工输入/审批后才领取；排队等待不占 Job worker 或模型额度。正式标题继续使用 LangChain 原生结构化调用及首轮冻结的模型配置，执行超时 60 秒，失败只影响 Job，不撤销会话、不失败或重试首轮。
 
-须已配置可用模型；标题生成最多等待 60 秒，失败不会创建会话或首轮任务，不回退为占位标题。生成期间配置变化返回 409。`Idempotency-Key` 必填：成功后同键同请求返回原结果；同键不同请求返回 409。数据库提交前若进程崩溃，远端标题调用可能已经计费，不能保证模型调用恰好一次。
+刷新后可通过 `GET /sessions/{session_id}/title-job` 找回任务。通过 `GET /jobs/{title_job_id}` 获取标题状态、诊断与 result 中的 title/applied/usage；正式标题写入 Session 后发出 configuration.changed，会话及服务级 SSE 可通知刷新。job.status 也携带首轮 run_id。**不能在 run.finished 后停止所有标题观察**：继续监听会话/服务事件或轮询标题 Job，再 GET session。断线后直接读 Session/Job 即可恢复；生成期间手动 PATCH title 始终优先，Job.result.applied=false 表示未覆盖用户标题。
 
-`workspace_id=null` 创建无工作区会话；工作区会话（包括 Plan）同时分配 preparing WorkingCopy 和后台 Job，首轮等待副本 ready。副本失败后保留已接受会话/Run，可按原恢复流程处理。`Location`/`ETag` 指向 Session；响应中的 Run 另有自己的版本与链接。后续消息仍用 `/sessions/{id}/turns`，手动重命名仍用 PATCH。
+新的接受响应 title_usage 为 source=unavailable、计数 null；最终标题用量从 Job.result.usage 读取，且不并入 Run 用量。成功的幂等重放仍返回原接受快照（可能仍是临时标题），需要 GET 获取最新标题。历史 rc.68 幂等记录可以没有 title_job_id，保留当时的同步标题及用量。
 
-这是 rc.68 的破坏性变更，迁移步骤见[兼容性记录](breaking-changes.md#rc67--rc68首条消息创建会话)。
+模型配置仍须有效；workspace_id=null 创建无工作区会话，工作区首轮等待副本 ready，准备失败需核对 WorkingCopy/Job 诊断并恢复，不绕过隔离直接执行。首条图片仍先无 session_id 上传 Artifact 后引用。标题不启用业务工具，不注入项目文件/记忆，不开启远程 tracing；文本取前 4,000 字符，附件仅使用文件名/类型，原始历史完整保留。重启可恢复未完成标题 Job，但远端调用不能承诺恰好一次；失败 Job 可通过既有 resume 接口显式重试。
+
+Idempotency-Key 必填，同键不同请求返回 409。Location/ETag 指向 Session，Run 和 Job 各有独立版本。详见 [rc.69 迁移](breaking-changes.md#rc68--rc69首轮优先与异步标题)。
 
 **参数**
 
@@ -660,6 +663,12 @@ permissions 只修改项目层，不能覆盖用户层硬限制；effective.perm
 | 429 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID`, `Retry-After` |
 | 500 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID` |
 | 503 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID`, `Retry-After` |
+
+### `getSessionTitleJob`
+
+`GET /api/v1/sessions/{session_id}/title-job` — 通过会话 ID 找回标题 Job
+
+只读接口，无需创建时的幂等键或原始响应。返回 `200 Job`，ETag 为 Job.version；可读取 status、diagnostics 及 result.title/applied/usage，失败后用 Job.id 调用既有 resume 接口。会话不存在或没有标题 Job（例如历史同步会话、导入/分叉）返回 404。session_id 为必填路径参数，无请求体。常规错误使用 ErrorResponse。
 
 ### `patchSession`
 

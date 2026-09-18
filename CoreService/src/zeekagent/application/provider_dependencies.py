@@ -58,16 +58,18 @@ async def check_provider_dependencies(
         dependencies.extend("job:" + job_id for job_id in pending_jobs)
         extraction_jobs = (
             await connection.execute(
-                select(jobs.c.id, jobs.c.payload_json).where(
-                    jobs.c.kind.in_(["memory_extraction", "provider_test"]),
+                select(jobs.c.id, jobs.c.kind, jobs.c.payload_json).where(
+                    jobs.c.kind.in_(["memory_extraction", "provider_test", "session_title"]),
                     jobs.c.status.not_in(["succeeded", "failed", "cancelled"]),
                 )
             )
         ).all()
-        for job_id, payload in extraction_jobs:
+        for job_id, kind, payload in extraction_jobs:
             configuration = payload.get("configuration", {})
             bindings = [
                 payload.get("binding"),
+                configuration.get("model_binding") if kind == "session_title" else None,
+                *(configuration.get("fallback_bindings", []) if kind == "session_title" else []),
                 configuration.get("extraction_binding"),
                 *configuration.get("extraction_fallback_bindings", []),
             ]
