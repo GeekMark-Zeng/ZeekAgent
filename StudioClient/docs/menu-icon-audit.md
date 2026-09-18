@@ -1,6 +1,6 @@
 # 菜单交互与图标核对
 
-日期：2026-09-17，S28，当前 main。范围为客户端自定义弹出菜单和选择菜单，并核对原生表单选择器的图标限制。没有修改 CoreService。
+更新日期：2026-09-18，S28–S32，当前 main。范围为客户端自定义弹出菜单和选择菜单，并核对原生表单选择器的图标限制。没有修改 CoreService。
 
 ## 两处界面问题
 
@@ -25,6 +25,7 @@
 | Agent 模式 | Build／Plan 使用不同图标；自定义项目见例外 | 输入区 |
 | 模型选择 | 默认模型使用独立图标；动态项目见例外 | 输入区 |
 | 运行中消息动作 | Steer／Queue 图标不同 | 输入区 |
+| 工作区选择 | 全部工作区使用独立图标；动态条目显示名称／目录，不重复文件夹图标 | 左侧栏 |
 
 ## 未展示图标的项目与原因
 
@@ -33,6 +34,7 @@
 | 动态模型条目、失效的当前模型引用 | 服务可返回任意名称，没有可靠的逐模型唯一图标；保留名称和 Provider 分组，图标位留空，不重复 CPU 图标 | ComposerSettings 的 Session model |
 | 自定义主 Agent、失效的当前模式 | 名称和职责由用户定义，不能仅凭名称臆造图标；不再全部使用同一个人物图标 | ComposerSettings 的 Agent mode |
 | 原生表单 select 的选项 | 当前使用系统原生 option，不支持同一套 SVG 菜单图标；保留系统选择器的文本和键盘行为，下文逐文件列出 | 工作区／资源选择、配置枚举、语言／字体等表单 |
+| 动态工作区条目 | 用户任意命名，不能分配稳定且唯一的语义图标；通过目录路径区分，图标位留空 | WorkspacePicker |
 | 未注册的新菜单图标或重复配置 | 默认留空；必须补充语义明确且不冲突的分配后才显示 | 共享 MenuSelect 防重复规则 |
 
 当前固定操作菜单没有缺失图标；上述动态项目与原生表单选项是明确保留的例外，没有拿相同默认图标代替。
@@ -202,11 +204,12 @@
 | getJob | jobs | read | Available |
 | resumeJob | jobs | resume | Available |
 
+S32 已将 App 侧栏工作区筛选移至自定义菜单，以下原生选择器清单同步移除该项。
+
 ## Native form selectors
 
 | Source | Select controls |
 |---|---:|
-| `src/App.tsx` | 1 |
 | `src/AppearanceSettings.tsx` | 4 |
 | `src/features/activity/ActivityLists.tsx` | 1 |
 | `src/features/changes/ChangesPanel.tsx` | 1 |

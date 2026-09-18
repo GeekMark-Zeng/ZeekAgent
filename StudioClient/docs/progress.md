@@ -331,3 +331,12 @@ CoreService README 中旧统计与当前实现不一致；客户端统计以机�
 - 68 项不同的定向测试通过：重命名 10、节点属性 5、调宽 2、Schema 表单 7，以及画布／模型／Provider／会话／连接表单回归 44。新增高亮层导致两项标签查询失配，补充明确且本地化的 textarea 名称后，仅重跑受影响文件并通过。
 - 实际浏览器确认 start→draft 后入口、边和下游绑定更新；重名拒绝、Escape 取消，328→522px 实际拖动及刷新保留、双击复位，JSON 滚动同步、无效输入和 Ctrl+Z 恢复，深色英文／浅色中文显示通过。隔离页面仅使用内存数据，无服务请求；不宣称原生程序联调。
 - TypeScript、662 项静态中文文案检查、Vite、Rust release 与 NSIS 构建通过；临时页面清理，操作指南、架构、测试及产物哈希同步。未改 CoreService、未新增依赖、未创建或切换分支。提交主题：`feat(studio): support node renaming resizable inspectors and JSON highlighting`。
+
+## S32：Workspace 选择菜单统一（2026-09-18）
+
+- 侧栏工作区筛选从原生 select 切换到 WorkspacePicker，复用 MenuSelect 的圆角、阴影、选中标记、Portal 和关闭／键盘行为，触发按钮保留整行宽度。当前菜单左侧与触发按钮对齐，其余调用默认仍为原有右对齐。
+- 固定「全部工作区」本地化，用户工作区名称和路径保持原文；支持名称／目录路径搜索，路径用作同名工作区的区分依据。保留原有列表分页、当前工作区补全、选择后清空原会话和打开文件夹入口。
+- 菜单内只有固定「全部工作区」使用独立图标，动态工作区不重复填充相同文件夹图标；更新图标例外记录，App 不再列为原生 select 来源。
+- workspace-picker、workspace-entry、menu-select、composer-selection、operation-menu 五文件／24 项通过；类型检查与 661 项静态中文文案检查通过。仅新增工作区呈现适配及可选定位参数，未重复全量套件。
+- 实际浏览器深色中文／浅色英文检查通过，搜索 Beta 后 Enter 选择对应 ID，目录读回 C:/Projects/Beta；外部点击关闭、Esc 关闭并返回焦点通过。临时隔离夹具无服务调用，验证后清理。
+- TypeScript／Vite、Rust release 与 NSIS 构建通过，产物哈希同步，继续在当前 main 提交，未修改 CoreService 或创建／切换分支。提交主题：`style(studio): unify workspace picker with rounded selection menus`。

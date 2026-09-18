@@ -145,3 +145,54 @@ it("uses a plain tooltip label when an action trigger has no selection", () => {
       .getAttribute("data-tooltip"),
   ).toBe("Panel actions");
 });
+
+it("aligns a sidebar menu to the beginning of its trigger", () => {
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
+    function (this: HTMLElement) {
+      return this.classList.contains("menu-select-trigger")
+        ? {
+            x: 82,
+            y: 100,
+            left: 82,
+            right: 275,
+            top: 100,
+            bottom: 136,
+            width: 193,
+            height: 36,
+            toJSON() {},
+          }
+        : {
+            x: 0,
+            y: 0,
+            left: 0,
+            right: 320,
+            top: 0,
+            bottom: 280,
+            width: 320,
+            height: 280,
+            toJSON() {},
+          };
+    },
+  );
+  localStorage.setItem(
+    "zeek-studio-appearance",
+    JSON.stringify({ language: "en" }),
+  );
+  render(
+    <PreferencesProvider>
+      <MenuSelect
+        label="Workspace filter"
+        icon="folder"
+        align="start"
+        searchLabel="Search workspaces"
+        value="build"
+        options={options}
+        onChange={vi.fn()}
+      />
+    </PreferencesProvider>,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Workspace filter" }));
+  const popover = screen.getByRole("listbox").parentElement!;
+  expect(popover.style.left).toBe("82px");
+  expect(popover.style.top).toBe("144px");
+});

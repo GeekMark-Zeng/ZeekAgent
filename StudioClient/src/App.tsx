@@ -14,6 +14,7 @@ import { ConnectionDialog } from "./features/shared/ConnectionDialog";
 import { OperationMenu } from "./features/shared/OperationMenu";
 import { OpenWorkspaceButton } from "./features/workspaces/OpenWorkspaceButton";
 import { useWorkspaceChoices } from "./features/workspaces/use-workspace-choices";
+import { WorkspacePicker } from "./features/workspaces/WorkspacePicker";
 import { LoadMore } from "./features/shared/LoadMore";
 import { WindowControls } from "./WindowControls";
 import { desktopAvailable } from "./bridge/channel-client";
@@ -154,25 +155,17 @@ export default function App() {
           </div>
           <div className="workspace-label">
             <div className="workspace-heading">
-              <label htmlFor="workspace-filter">Workspace</label>
+              <span>Workspace</span>
               <OpenWorkspaceButton compact />
             </div>
-            <select
-              id="workspace-filter"
-              aria-label="Workspace filter"
+            <WorkspacePicker
               value={workspaceId}
-              onChange={(e) => {
-                selectWorkspace(e.target.value);
+              workspaces={workspaces.rows}
+              onChange={(id) => {
+                selectWorkspace(id);
                 selectSession("");
               }}
-            >
-              <option value="">All workspaces</option>
-              {workspaces.rows.map((row) => (
-                <option data-no-i18n key={text(row.id)} value={text(row.id)}>
-                  {nameOf(row)}
-                </option>
-              ))}
-            </select>
+            />
             {workspaceId && (
               <p className="workspace-path" data-no-i18n>
                 {text(workspaces.selected?.root_path)}

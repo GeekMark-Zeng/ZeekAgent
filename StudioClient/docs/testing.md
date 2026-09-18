@@ -331,3 +331,10 @@ npm run desktop:build
 - 其余 `workflow-canvas`、`workflow-model`、`provider-creation`、`provider-cloud-ui`、`provider-compatibility`、`service-bindings`、`session-creation`、`connection-dialog` 八文件／44 项通过。本批合计 68 个不同用例；采用受影响组件及表单定向回归，未重复完整前端或未变更的 Rust／CoreService 套件。
 - 浏览器验证实际拖动到 522px、刷新保持、双击恢复 328px，改名后边与下游 from 读回更新、重名错误不改图；JSON 输入层与高亮层 scrollTop 均为 92px，原生 Ctrl+Z 可恢复缺失括号并清除错误。双主题双语言通过，浏览器错误日志为空。
 - `npm run desktop:build` 的类型检查、Vite、Rust release 和 NSIS 打包通过，另有 662 项静态中文文案检查。浏览器测试为隔离夹具，无生产工作流改写、无新增服务端联调。
+
+## S32：Workspace 选择菜单（2026-09-18）
+
+- `npm test -- tests/workspace-picker.test.tsx tests/workspace-entry.test.tsx tests/menu-select.test.tsx tests/composer-selection.test.tsx tests/operation-menu.test.tsx`：五文件／24 项通过。新增路径搜索、同名工作区准确选择、全部工作区／重复选择、固定文案翻译与用户名称保留，以及左侧锚点定位验证。
+- `npm run typecheck` 和 `npm run check:locales`（661 项静态 UI 文案）通过；`npm run desktop:build` 完成前端、Rust release 和 Windows NSIS 打包。
+- 实际浏览器检查深色中文和浅色英文菜单，圆角、阴影、路径与当前项勾选一致；按 Beta 路径搜索后 Enter 切换成功，外部点击和 Esc 关闭正常，焦点回到触发按钮。
+- 验证为临时隔离 UI 夹具，不调用服务，完成后关闭并清理。共享菜单新增参数为可选项，既有消费者回归通过；未运行无关全量前端／Rust／服务端套件。

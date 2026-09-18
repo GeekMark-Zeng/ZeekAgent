@@ -1,16 +1,16 @@
 # Windows 交付产物
 
-构建日期：2026-09-17。平台：Windows x64。版本：0.1.0。随包 CoreService：0.1.0rc2／API rc.67。
+构建日期：2026-09-18。平台：Windows x64。版本：0.1.0。随包 CoreService：0.1.0rc2／API rc.67。
 
 | 产物 | 字节数 | SHA-256 |
 |---|---:|---|
-| `src-tauri/target/release/zeekagent-studio.exe` | 16765440 | `df7acb9adcd986c38257157b8b5d68e19da057f5273d5bf41e972bf969e25139` |
+| `src-tauri/target/release/zeekagent-studio.exe` | 16765440 | `e054e86999c8ba63a6c284cea9871f6f97f047f7cb97c72f7ea5b68f5b6fff59` |
 | `src-tauri/target/release/zeekagent-core.exe` | 232448 | `01073cb9d92d2596b6822bf520d0fa5a64e88dff935ca2634c0d63405f9c4cb9` |
-| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 56299443 | `1f2a743fae571f07ebf8a23db7d0c447bd4d0526ca727554ad61bb2b859a1259` |
+| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 56296596 | `94deedf04b9c444295642542027efddffc2e31d05625ada807cc1992fc1c376f` |
 
 产物保留在本机构建目录，不提交二进制到 Git。使用 `npm run desktop:build` 可以重新构建；不同构建环境或构建时间可能产生不同二进制校验值。
 
-上述产物在 S31 从 main 重新构建，新增 Node ID 重命名及引用同步、可拖动并记忆宽度的属性栏、可编辑 JSON 高亮；68 项定向测试及双主题／双语言浏览器检查通过。保留 S30 的连线删除和分组属性栏。保留 S29 的六角 Z 品牌标志、会话入口与应用图标。既有菜单改进及图标例外保留，见 [核对清单](menu-icon-audit.md)。M02 的两端整体运行验收及构建修复继续保留，其当时的桌面启动、流式回复与 Sidecar 退出证据见 [main 整体构建验证](main-build-verification.md)。
+上述产物在 S32 从 main 重新构建，Workspace 筛选统一为圆角选择菜单，支持名称／路径搜索、路径区分同名工作区和键盘操作；24 项定向测试及双主题／双语言浏览器检查通过。保留 S31 的节点重命名、属性栏调宽与 JSON 高亮。保留 S30 的连线删除和分组属性栏。保留 S29 的六角 Z 品牌标志、会话入口与应用图标。既有菜单改进及图标例外保留，见 [核对清单](menu-icon-audit.md)。M02 的两端整体运行验收及构建修复继续保留，其当时的桌面启动、流式回复与 Sidecar 退出证据见 [main 整体构建验证](main-build-verification.md)。
 
 安装包包含 Sidecar 启动器、完整 Python 3.12.14 和 CoreService 运行依赖，默认自动启动服务。直接运行构建目录中的 Studio exe 时，需要保留同级 `zeekagent-core.exe` 和 `core-runtime/`。
 

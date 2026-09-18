@@ -34,6 +34,7 @@ export function MenuSelect({
   className = "",
   footer,
   variant = "select",
+  align = "end",
 }: {
   label: string;
   value: string;
@@ -46,6 +47,7 @@ export function MenuSelect({
   className?: string;
   footer?: ReactNode;
   variant?: "select" | "action";
+  align?: "start" | "end";
 }) {
   const t = useTranslation();
   const id = useId();
@@ -109,7 +111,10 @@ export function MenuSelect({
       maxHeight,
       left: Math.max(
         8,
-        Math.min(anchor.right - width, window.innerWidth - width - 8),
+        Math.min(
+          align === "start" ? anchor.left : anchor.right - width,
+          window.innerWidth - width - 8,
+        ),
       ),
       top: upward
         ? Math.max(8, anchor.top - 8 - Math.min(height, maxHeight))
@@ -124,7 +129,7 @@ export function MenuSelect({
         ? previous
         : next,
     );
-  }, [open, filtered, searchLabel, footer]);
+  }, [open, filtered, searchLabel, footer, align]);
   useEffect(() => {
     if (!open || !positioned) return;
     if (search.current) search.current.focus();
