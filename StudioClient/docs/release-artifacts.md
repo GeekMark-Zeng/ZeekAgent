@@ -1,16 +1,18 @@
 # Windows 交付产物
 
-构建日期：2026-09-18。平台：Windows x64。版本：0.1.0。随包 CoreService：0.1.0rc2／API rc.67。
+构建日期：2026-09-19。平台：Windows x64。版本：0.1.0。随包 CoreService：0.1.0rc2 当前源码（252bf8b／86f56ce）／API rc.68。
 
 | 产物 | 字节数 | SHA-256 |
 |---|---:|---|
-| `src-tauri/target/release/zeekagent-studio.exe` | 16769536 | `93e81123907884d57ba54483aed86f4cb28bb06825dd539299c8d62fe62f8f12` |
+| `src-tauri/target/release/zeekagent-studio.exe` | 16771072 | `e06e4839b27837a3bd9b2095dfaa75369b024657aebd44d54aa554ac846f7712` |
 | `src-tauri/target/release/zeekagent-core.exe` | 232448 | `01073cb9d92d2596b6822bf520d0fa5a64e88dff935ca2634c0d63405f9c4cb9` |
-| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 56296638 | `f4935d35a1404ca0623f38226bdc26638c326d1f6346354bc6dcb951cff5f45d` |
+| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 56267317 | `36bfa61119fd700350bd33fa12a6f637be779e8c2ae955360e5713e1cc3dfe28` |
 
 产物保留在本机构建目录，不提交二进制到 Git。使用 `npm run desktop:build` 可以重新构建；不同构建环境或构建时间可能产生不同二进制校验值。
 
-上述产物在 S34 从 main 重新构建，包含用户消息右对齐、直接进入空白对话、首次发送创建会话及首行短标题。24 项会话相关测试、双主题浏览器检查及 EXE 内六种图像尺寸的产物回归通过；保留截至 S33 的客户端功能和用户提供的蓝青渐变品牌。标题由客户端提取，未修改 CoreService，也未额外调用模型。操作说明见 [使用指南](user-guide.md)，品牌维护见 [品牌说明](design/brand.md)，历史运行验收见 [main 整体构建验证](main-build-verification.md)。
+上述产物在 S35 从 main 重新构建。首次消息使用 rc.68 的原子会话创建接口，采用服务端生成的标题、直接订阅首轮 Run，并保留独立标题用量和幂等重试；不再使用 S34 的本地标题／两步调用。42 项前端定向、13 项 Rust 传输、5 项契约及 4 项真实服务联调通过。最终随包 Python 的新接口／五个关键源码哈希与 EXE 图标检查通过，保留已有客户端功能。
+
+服务包版本仍为 0.1.0rc2，不能据此把旧 rc2 产物当作 API rc.68。本次 runtime 的 sourceHash 为 `9249703bdd51aca980debfdfce39859045612ac59a7d2adece28570387690e12`。外部服务模式也需更新服务，见 [升级说明](run-and-debug.md#rc68-首条消息创建升级)。
 
 安装包包含 Sidecar 启动器、完整 Python 3.12.14 和 CoreService 运行依赖，默认自动启动服务。直接运行构建目录中的 Studio exe 时，需要保留同级 `zeekagent-core.exe` 和 `core-runtime/`。
 

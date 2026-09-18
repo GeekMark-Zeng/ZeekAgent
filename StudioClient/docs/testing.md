@@ -355,3 +355,13 @@ npm run desktop:build
 - 类型检查、662 项本地化静态检查、`npm run desktop:build` 的 TypeScript／Vite／Rust release／NSIS 构建，以及 `npm run test:windows-icon` 通过。Vite 保留 ui-vendor 体积的非阻断提示。
 - 实际浏览器通过临时内存服务替身加载生产 App、Dockview、样式和 Composer。确认首次 Enter 后创建短标题并同步顶部与列表，用户头像／消息在右、助手在左，新建无弹窗、输入聚焦及再次新建恢复空白，深色英文与浅色中文通过。临时验证页及脚本清理，没有真实会话或模型调用，不替代原生 Tauri／CoreService 联调。
 - 未修改服务端和 Rust 网络层，改动集中于会话交互及布局，故只运行上述定向回归与生产构建，未重复无关全量套件。
+
+## S35：rc.68 会话创建与标题（2026-09-19）
+
+- 先修改 `new-conversation.test.tsx` 的新契约断言，8 项在旧两步实现上失败。迁移后通过，验证只调用 createSessionFromMessage、完整 input、不传 title、不调用首条 createTurn、服务端标题缓存、首轮 Run、失败不选中假会话、同键重试和切换保护。额外验证无会话时不执行会话专用命令。
+- 定向范围：new-conversation、new-session-entry、session-creation、session-start-contract、session-title-usage、state-api、composer-selection、conversation-actions、ui-contracts、menu-icons，共 10 文件／42 个不同用例全部通过。新增高级表单原请求重试、标题用量显示／清理；旧标题截取测试随算法移除。未重复完整前端套件；失败表单仅重跑对应文件。
+- `npm run typecheck`、`npm run check:locales`（668 项）和 `npm run check:contracts` 通过。`npm run test:contracts` 五项通过；TypeScript／Rust 目录与服务一致，151 操作、113 路径、314 Schema、128 份来源文档。
+- `cargo test --manifest-path src-tauri/Cargo.toml --no-default-features --test transport`：13 项通过。新延迟回归在修复前 60 秒收到 connection_failed，修复后真实 TCP 响应延迟 61 秒仍能正确解析 session/run/title_usage。普通请求及 SSE 保持原有 60 秒 Client，只有创建使用 90 秒读取与总上限。
+- 设置 PYTHONPATH 为仓库 CoreService/src，运行 `cargo test --manifest-path src-tauri/Cargo.toml --no-default-features --test live_core --test live_resources --test live_workflow -- --ignored`：4 项通过。隔离临时 profile，真实 Python 服务与 Rust HTTP／SSE；模型响应由本机协议替身提供。确认新标题、Location／Session ETag、标题用量、幂等重放只生成一次标题、历史仅一条首发用户消息、消息增量、人工改名、资源／工作副本与工作流完整路径；无付费或外部模型调用。
+- `npm run desktop:build` 重新打包当前服务源码的 Sidecar，并完成 TypeScript／Vite、Rust release、NSIS。构建仍显示 Vite ui-vendor 体积与 LangChain MCP beta 的非阻断提示。
+- 最终 `target/release/core-runtime/python.exe -I` 检查实际随包接口 operationId 为 createSessionFromMessage、201 为 SessionStarted、input 必填且没有 title；五个关键源码文件与仓库字节一致。`npm run test:windows-icon` 通过。没有将源码环境联调描述为原生 UI 验收，也未重复无关完整套件。

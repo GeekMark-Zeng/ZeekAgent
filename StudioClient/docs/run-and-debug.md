@@ -1,6 +1,6 @@
 # 运行与调试指南
 
-适用于 Windows x64，更新日期：2026-09-12。命令以仓库位于 `C:\Repos\AgentExplorer\ZeekAgent` 为例。
+适用于 Windows x64，更新日期：2026-09-19。命令以仓库位于 `C:\Repos\AgentExplorer\ZeekAgent` 为例。
 
 ## 客户端会一起启动 CoreService 吗？
 
@@ -204,3 +204,11 @@ cargo test --manifest-path src-tauri/Cargo.toml --no-default-features --test liv
 新运行冻结内部执行版本 34，旧核心无法识别；如需回滚，请停止服务并使用升级前的数据备份，不能让 rc1 直接打开已创建新运行的数据库。升级不强制改变旧 Run 的提示与 Skill，也不新增数据库迁移。
 
 真实模型编码评测使用服务端 [list/run/compare 操作手册](../../CoreService/docs/implementation/coding-evaluation.md)。该工具消费现有 API 并执行验收程序，应由用户明确选择专门环境和模型；客户端的本地协议替身验证只证明请求、流和诊断接通，不代表模型能力提升。
+
+## rc.68 首条消息创建升级
+
+本版 Studio 需要支持 API rc.68 的 CoreService。旧 `createSession` 已移除，创建必须携带 input，服务先生成标题并一次返回会话和首轮；客户端不会兼容回退为旧的两次请求。请先配置有效模型，再发送新会话首条消息。标题生成失败不会保留空会话，客户端保留草稿供重试。
+
+服务包名仍是 0.1.0rc2，旧 rc2 安装包不包含此次源码更新。内置模式通过 `npm run desktop:dev`／`npm run desktop:build` 按源码指纹重建运行时；更新后的安装包已包含 rc.68。外部模式需要同步更新运行服务的环境，仅替换客户端不能升级外部 CoreService。构建和哈希见 [交付产物](release-artifacts.md)。
+
+Rust 对首条消息创建等待最多 90 秒，普通请求和 SSE 不变。网络中断、响应未知时请用保留的原请求重试；不要改键重复创建。成功持久化的请求可幂等重放，提交前服务中断仍可能产生远端标题计费。无业务数据库迁移；现有会话可继续追加消息及手动重命名。

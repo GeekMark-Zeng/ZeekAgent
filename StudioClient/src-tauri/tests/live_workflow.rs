@@ -5,7 +5,7 @@ use support::CoreFixture;
 #[tokio::test]
 #[ignore = "Starts an isolated installed CoreService"]
 async fn workflow_conversion_version_debug_state_and_human_answer() {
-    let core = CoreFixture::start().await;
+    let mut core = CoreFixture::start().await;
     let empty = json!({"type":"object","properties":{},"additionalProperties":false});
     let decision = json!({"type":"object","properties":{"approved":{"type":"boolean"}},"required":["approved"],"additionalProperties":false});
     let document = json!({"schema_version":"zeek.workflow/1","id":"studio-review","version":"1.0.0","input_schema":empty,"output_schema":decision,"state_schema":{"type":"object","properties":{"count":{"type":"integer"}},"required":["count"],"additionalProperties":false},"initial_state":{"count":0},"entry":"route","nodes":{
@@ -58,7 +58,9 @@ async fn workflow_conversion_version_debug_state_and_human_answer() {
             .unwrap()
             .starts_with("sha256:")
     );
-    let session=core.call("createSession",vec![],Some(json!({"workspace_id":null,"execution_mode":"trusted_local","title":"Workflow verification"})),None).await;
+    let session = core
+        .start_session(serde_json::Value::Null, "Workflow verification")
+        .await;
     let accepted=core.call("runWorkflow",vec![("workflow_id",workflow_id)],Some(json!({"version_id":version["id"],"session_id":session["id"],"input":{},"debug":true})),None).await;
     let run_id = accepted["run_id"].as_str().unwrap();
     let mut run = core.settled_run(run_id).await;

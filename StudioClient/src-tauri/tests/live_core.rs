@@ -1,3 +1,4 @@
+mod support;
 use serde_json::{Value, json};
 use std::{
     collections::BTreeMap,
@@ -7,10 +8,7 @@ use std::{
     time::Duration,
 };
 use studio_client::transport::*;
-use tokio::{
-    io::{AsyncReadExt, AsyncWriteExt},
-    net::TcpListener,
-};
+use support::model::model_server;
 use tokio_util::sync::CancellationToken;
 
 struct CoreProcess(Child);
@@ -43,82 +41,6 @@ async fn call(
         )
         .await
         .unwrap_or_else(|error| panic!("{operation}: {error:?}"))
-}
-async fn model_server(requests: Arc<Mutex<Vec<Value>>>) -> (String, tokio::task::JoinHandle<()>) {
-    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let endpoint = format!("http://{}/v1", listener.local_addr().unwrap());
-    let task = tokio::spawn(async move {
-        loop {
-            let Ok((mut stream, _)) = listener.accept().await else {
-                break;
-            };
-            let requests = requests.clone();
-            tokio::spawn(async move {
-                let mut input = Vec::new();
-                let mut length = None;
-                loop {
-                    let mut bytes = [0; 8192];
-                    let Ok(count) = stream.read(&mut bytes).await else {
-                        return;
-                    };
-                    if count == 0 {
-                        return;
-                    }
-                    input.extend_from_slice(&bytes[..count]);
-                    if let Some(end) = input.windows(4).position(|b| b == b"\r\n\r\n") {
-                        let header = String::from_utf8_lossy(&input[..end]).to_lowercase();
-                        length = Some((
-                            end,
-                            header
-                                .lines()
-                                .find_map(|line| {
-                                    line.strip_prefix("content-length:")
-                                        .and_then(|v| v.trim().parse::<usize>().ok())
-                                })
-                                .unwrap_or(0),
-                        ));
-                    }
-                    if let Some((end, size)) = length {
-                        if input.len() >= end + 4 + size {
-                            break;
-                        }
-                    }
-                }
-                let (end, _) = length.unwrap();
-                let request: Value =
-                    serde_json::from_slice(&input[end + 4..]).unwrap_or(Value::Null);
-                requests.lock().unwrap().push(request.clone());
-                if request["stream"] == true {
-                    let _=stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nConnection: close\r\n\r\n").await;
-                    for chunk in [
-                        "## Native channel\n\n",
-                        "A real CoreService response.\n\n",
-                        "```typescript\n",
-                        "const verified = true;\n",
-                        "```\n",
-                    ] {
-                        let data=json!({"id":"chatcmpl-studio","object":"chat.completion.chunk","created":1789171200,"model":"studio-model","choices":[{"index":0,"delta":{"role":"assistant","content":chunk},"finish_reason":null}]}).to_string();
-                        if stream
-                            .write_all(format!("data: {data}\n\n").as_bytes())
-                            .await
-                            .is_err()
-                        {
-                            return;
-                        }
-                        tokio::time::sleep(Duration::from_millis(120)).await;
-                    }
-                    let end = json!({"id":"chatcmpl-studio","object":"chat.completion.chunk","created":1789171200,"model":"studio-model","choices":[{"index":0,"delta":{},"finish_reason":"stop"}],"usage":{"prompt_tokens":50,"completion_tokens":25,"total_tokens":75}});
-                    let _ = stream
-                        .write_all(format!("data: {end}\n\ndata: [DONE]\n\n").as_bytes())
-                        .await;
-                } else {
-                    let body=json!({"id":"chatcmpl-studio","object":"chat.completion","created":1789171200,"model":"studio-model","choices":[{"index":0,"message":{"role":"assistant","content":"Connected"},"finish_reason":"stop"}],"usage":{"prompt_tokens":5,"completion_tokens":2,"total_tokens":7}}).to_string();
-                    let _=stream.write_all(format!("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",body.len()).as_bytes()).await;
-                }
-            });
-        }
-    });
-    (endpoint, task)
 }
 
 #[tokio::test]
@@ -194,7 +116,7 @@ async fn real_service_conversation_stream_and_versioned_resources() {
     )
     .await;
     let credential=call(&client,"createCredential",vec![],Some(json!({"source":"env","kind":"provider_api_key","env_var":"STUDIO_TEST_KEY","write_scope":{"scope":"user"}})),None).await.data;
-    let provider=call(&client,"createProvider",vec![],Some(json!({"definition":{"name":"Studio protocol test","protocol":"openai_chat","base_url":model_url,"credential_ref":credential["id"],"model_profiles":[{"name":"studio-model","context_window_tokens":32768,"max_output_tokens":2048,"vision":false,"tool_calling":true,"structured_output":false,"reasoning":true,"reasoning_effort":"high","reasoning_effort_levels":["low","high"]}]},"write_scope":{"scope":"user"},"enabled":true})),None).await.data;
+    let provider=call(&client,"createProvider",vec![],Some(json!({"definition":{"name":"Studio protocol test","protocol":"openai_chat","base_url":model_url,"credential_ref":credential["id"],"model_profiles":[{"name":"studio-model","context_window_tokens":32768,"max_output_tokens":2048,"vision":false,"tool_calling":true,"structured_output":true,"reasoning":true,"reasoning_effort":"high","reasoning_effort_levels":["low","high"]}]},"write_scope":{"scope":"user"},"enabled":true})),None).await.data;
     let model_ref = format!("{}/studio-model", provider["id"].as_str().unwrap());
     let skills = call(&client, "listSkills", vec![], None, None).await.data;
     let skill = skills["items"]
@@ -237,18 +159,55 @@ async fn real_service_conversation_stream_and_versioned_resources() {
     )
     .await
     .data;
-    let session=call(&client,"createSession",vec![],Some(json!({"workspace_id":workspace["id"],"execution_mode":"trusted_local","mode":"build","model_ref":model_ref,"title":"Studio native integration"})),None).await.data;
+    let start_request = ServiceRequest {
+        request_id: uuid::Uuid::new_v4().to_string(),
+        operation: "createSessionFromMessage".into(),
+        path: BTreeMap::new(),
+        query: BTreeMap::new(),
+        headers: BTreeMap::new(),
+        body: Some(
+            json!({"workspace_id":workspace["id"],"execution_mode":"trusted_local","mode":"build","model_ref":model_ref,"input":{"content_blocks":[{"type":"text","text":"Return Markdown and a TypeScript example."}]}}),
+        ),
+    };
+    let started = client
+        .request(&start_request, &CancellationToken::new())
+        .await
+        .unwrap();
+    assert_eq!(started.status, 201);
+    let session = &started.data["session"];
+    assert_eq!(session["title"], "Native session title");
+    assert!(
+        started.data["title_usage"]["total_tokens"]
+            .as_u64()
+            .unwrap()
+            > 0
+    );
     let session_id = session["id"].as_str().unwrap().to_owned();
-    let changed = call(
-        &client,
-        "patchSession",
-        vec![("session_id", session_id.clone())],
-        Some(json!({"title":"Verified native transport"})),
-        session["version"].as_u64(),
-    )
-    .await;
-    assert_eq!(changed.data["title"], "Verified native transport");
-    let accepted=call(&client,"createTurn",vec![("session_id",session_id.clone())],Some(json!({"input":{"content_blocks":[{"type":"text","text":"Return Markdown and a TypeScript example."}]},"busy_action":"reject"})),None).await.data;
+    assert_eq!(
+        started.headers["location"],
+        format!("/api/v1/sessions/{session_id}")
+    );
+    assert_eq!(
+        started.headers["etag"],
+        format!("\"{}\"", session["version"])
+    );
+    let replayed = client
+        .request(&start_request, &CancellationToken::new())
+        .await
+        .unwrap();
+    assert_eq!(replayed.data, started.data);
+    assert_eq!(
+        requests
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|request| request["messages"]
+                .to_string()
+                .contains("Generate a concise conversation title"))
+            .count(),
+        1
+    );
+    let accepted = &started.data["run"];
     let run_id = accepted["run_id"].as_str().unwrap().to_owned();
     let events = Arc::new(Mutex::new(Vec::new()));
     let observed = events.clone();
@@ -282,6 +241,13 @@ async fn real_service_conversation_stream_and_versioned_resources() {
     .await
     .data;
     let messages = snapshot["messages"].as_array().unwrap();
+    assert_eq!(
+        messages
+            .iter()
+            .filter(|message| message["role"] == "user")
+            .count(),
+        1
+    );
     let answer = messages.iter().find(|m| m["role"] == "assistant").unwrap();
     assert_eq!(answer["status"], "completed");
     assert!(answer["content_blocks"].to_string().contains("typescript"));
@@ -360,5 +326,24 @@ async fn real_service_conversation_stream_and_versioned_resources() {
             .any(|request| request["reasoning_effort"] == "high"
                 && (request["max_completion_tokens"] == 2048 || request["max_tokens"] == 2048))
     );
+    let current = call(
+        &client,
+        "getSession",
+        vec![("session_id", session["id"].as_str().unwrap().into())],
+        None,
+        None,
+    )
+    .await
+    .data;
+    let renamed = call(
+        &client,
+        "patchSession",
+        vec![("session_id", current["id"].as_str().unwrap().into())],
+        Some(json!({"title":"Verified native transport"})),
+        current["version"].as_u64(),
+    )
+    .await
+    .data;
+    assert_eq!(renamed["title"], "Verified native transport");
     model.abort();
 }

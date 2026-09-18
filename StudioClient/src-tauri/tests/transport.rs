@@ -83,6 +83,35 @@ fn rejects_remote_endpoints_and_embedded_credentials() {
         assert!(validate_endpoint(endpoint).is_ok(), "{endpoint}");
     }
 }
+
+#[tokio::test]
+async fn waits_for_session_start_beyond_the_standard_request_deadline() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let client = CoreClient::new(&format!("http://{}", listener.local_addr().unwrap())).unwrap();
+    let server = tokio::spawn(async move {
+        let (mut stream, _) = listener.accept().await.unwrap();
+        let mut buffer = [0u8; 4096];
+        stream.read(&mut buffer).await.unwrap();
+        tokio::time::sleep(Duration::from_secs(61)).await;
+        let body = r#"{"session":{"id":"s1","title":"Generated title"},"run":{"run_id":"r1"},"title_usage":{"total_tokens":null}}"#;
+        stream
+            .write_all(response(201, "application/json", body).as_bytes())
+            .await
+            .unwrap();
+    });
+    let mut input = request("createSessionFromMessage");
+    input.body = Some(
+        json!({"workspace_id":null,"execution_mode":"trusted_local","input":{"content_blocks":[{"type":"text","text":"Review the module"}]}}),
+    );
+    let result = client.request(&input, &CancellationToken::new()).await;
+    server.abort();
+    let result = result.expect(
+        "The client must allow the server's 60-second title deadline plus response overhead",
+    );
+    assert_eq!(result.data["session"]["title"], "Generated title");
+    assert_eq!(result.data["run"]["run_id"], "r1");
+    assert!(result.data["title_usage"]["total_tokens"].is_null());
+}
 #[test]
 fn encodes_resource_ids_and_repeats_array_queries() {
     let mut input = request("getDebugState");

@@ -27,8 +27,12 @@ describe("CoreService resource cache", () => {
         }),
     );
     const api = new CoreApi();
-    const pending = api.mutate("createSession", {
-      body: { title: "Old service" },
+    const pending = api.mutate("createSessionFromMessage", {
+      body: {
+        workspace_id: null,
+        execution_mode: "trusted_local",
+        input: { content_blocks: [{ type: "text", text: "Old service" }] },
+      },
     });
     api.clear();
     complete(response({ id: "old-session" }));

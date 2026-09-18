@@ -1,6 +1,6 @@
 # CoreService 功能实现清单
 
-基线：CoreService 包 `0.1.0rc2`，OpenAPI `1.0.0-rc.67`，151 个操作、113 条路径、313 个模型；README 引用的 127 份文档已建立可核对的来源清单。
+基线：CoreService 包 `0.1.0rc2`，OpenAPI `1.0.0-rc.68`，151 个操作、113 条路径、314 个模型；README 引用的 128 份文档已建立可核对的来源清单。
 
 客户端已接入全部 151 个契约操作的处理路径。149 个操作可从专用界面或所在功能的「更多操作」表单访问；`streamEvents` 由 Rust 自动订阅，OAuth `completeAuthorizationCallback` 是浏览器返回 CoreService 的回调，不由 React 发起。逐项对应关系见 [接口入口映射](ui-operation-map.md)。本轮核对见 [兼容性与能力报告](service-compatibility-audit.md)。
 
@@ -15,7 +15,7 @@
 | CoreService Sidecar 分发与生命周期 | 默认内置模式；可选外部模式 | 已实现 | 完整 Python／锁定依赖随包分发；就绪身份、独立目录、退出／父进程异常清理、原生命令及插件 venv 验证；Windows x64 |
 | 工作区注册、改名、分层配置、导入导出 | 首页／侧栏打开文件夹、新建会话、设置 → 工作区 | 已实现 | 真实 Rust 注册及会话绑定，目录复用／取消／连接过期定向测试；原生选择自动确认的焦点限制见测试说明 |
 | 会话、归档、树、搜索、消息与轮次 | 左侧会话栏、对话、更多操作 | 已实现 | 真实会话／版本化修改／消息读回；界面请求契约检查 |
-| 空白会话与首条消息标题 | 新建会话直接输入，首次发送调用 createSession → createTurn | 已实现 | 客户端提取首行短标题，沿用现有 title 字段；延迟创建、重试和草稿切换定向测试通过，不宣称服务端自动命名 |
+| 首条消息创建、服务端标题与独立用量 | 新建空白页首次发送调用 createSessionFromMessage，直接订阅返回 Run；Context 显示 title_usage | 已实现 | 不传 title、不重复首轮；同键重试、未知用量和 90 秒客户端等待；真实 Rust／CoreService 联调通过，本地模型协议替身不代表真实标题质量 |
 | Agent 流式回复、Markdown、代码、公开推理 | 对话消息、工具内容块 | 已实现 | 真实服务多个 SSE 增量及最终 Markdown；展示／高亮测试 |
 | 发送、排队、引导、回答、取消、重试 | 输入框、待回答卡片、运行操作 | 已实现 | 4 项会话操作用例；真实结构化工作流回答 |
 | SSE 重连、重复增量、过期快照恢复 | Rust 订阅、RunProjection、冻结分页 | 已实现 | UTF-8 分片、SSE 游标重连、410、增量去重和最终状态回归 |
@@ -44,7 +44,6 @@
 
 ## 不属于当前后端能力的项目
 
-- 当前服务端没有首条消息自动生成会话标题的实现：SessionCreate 默认 title 为 `New session`，create_session 直接保存传入值，create_turn 不改标题。Studio 在首次创建请求中传入首行摘取标题；没有修改服务端或额外调用模型。
 - V2 Python／JavaScript 工作流节点、PTY、主口令、市场和云同步未作为可执行功能提供。
 - 离线数据库恢复及容器镜像准备遵循 CoreService CLI 文档，客户端没有编造对应在线端点。
 - rc2 的六题编码评测由服务端 CLI 提供，不是缺失的 HTTP 接口；操作和对照规则见 [编码评测](../../CoreService/docs/implementation/coding-evaluation.md)。真实模型效果未由客户端协议测试代替。

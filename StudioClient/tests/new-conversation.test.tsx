@@ -48,6 +48,23 @@ const session = {
   workspace_id: "workspace",
   version: 1,
 };
+const started = {
+  session: { ...session, title: "Repair the build pipeline" },
+  run: {
+    run_id: "first-run",
+    turn_id: "first-turn",
+    status: "queued",
+    generation: 1,
+    version: 1,
+  },
+  title_usage: {
+    input_tokens: 20,
+    output_tokens: 6,
+    total_tokens: 26,
+    estimated: false,
+    source: "provider",
+  },
+};
 const response = (data: unknown) => ({ status: 200, headers: {}, data });
 
 function setup(
@@ -67,8 +84,8 @@ function setup(
   bridge.request.mockImplementation(async (operation, options) => {
     const overridden = override?.(operation, options);
     if (overridden) return overridden;
-    if (operation === "createSession" || operation === "getSession")
-      return response(session);
+    if (operation === "createSessionFromMessage") return response(started);
+    if (operation === "getSession") return response(started.session);
     if (operation === "createTurn")
       return response({ run_id: "first-run", turn_id: "first-turn" });
     if (operation === "getRun")
@@ -117,27 +134,30 @@ const typeMessage = () =>
 
 it("creates a titled session only on first send and starts its first turn", async () => {
   const context = setup();
-  expect(calls("createSession")).toHaveLength(0);
+  expect(calls("createSessionFromMessage")).toHaveLength(0);
   expect(screen.getByRole("textbox", { name: "Message" })).toBe(
     document.activeElement,
   );
   typeMessage();
   fireEvent.click(screen.getByRole("button", { name: "Send message" }));
-  await waitFor(() => expect(calls("createTurn")).toHaveLength(1));
-  expect(calls("createSession")[0][1].body).toEqual({
+  await waitFor(() => expect(calls("getRun").length).toBeGreaterThan(0));
+  expect(calls("createSessionFromMessage")).toHaveLength(1);
+  expect(calls("createSessionFromMessage")[0][1].body).toEqual({
     workspace_id: "workspace",
     execution_mode: "trusted_local",
-    title: "Fix the build",
     model_ref: null,
-  });
-  expect(calls("createTurn")[0][1]).toMatchObject({
-    path: { session_id: session.id },
-    body: {
-      input: { content_blocks: [{ type: "text", text: "Fix the build" }] },
-      mode: "build",
-      busy_action: "reject",
+    input: {
+      content_blocks: [{ type: "text", text: "Fix the build" }],
+      attachments: [],
+      mentioned_agents: [],
     },
   });
+  expect(calls("createTurn")).toHaveLength(0);
+  expect(
+    context.api.snapshot(
+      context.api.key("getSession", { path: { session_id: session.id } }),
+    ).data,
+  ).toMatchObject({ title: "Repair the build pipeline" });
   await waitFor(() =>
     expect(
       (screen.getByRole("textbox", { name: "Message" }) as HTMLTextAreaElement)
@@ -154,38 +174,35 @@ it("creates a titled session only on first send and starts its first turn", asyn
   );
 });
 
-it("keeps the message after first-turn failure and retries in the same session with the same identity", async () => {
-  let attempts = 0;
+it("keeps the draft and does not select a session when title generation fails", async () => {
   const context = setup((operation) =>
-    operation === "createTurn" && attempts++ === 0
-      ? Promise.reject(new Error("Temporary send failure"))
+    operation === "createSessionFromMessage"
+      ? Promise.reject(
+          new Error(
+            "Title generation failed; no session or first run was created.",
+          ),
+        )
       : undefined,
   );
   typeMessage();
   fireEvent.click(screen.getByRole("button", { name: "Send message" }));
   await waitFor(() =>
-    expect(context.notice).toHaveBeenCalledWith("Temporary send failure"),
+    expect(context.notice).toHaveBeenCalledWith(
+      "Title generation failed; no session or first run was created.",
+    ),
   );
+  expect(context.selectSession).not.toHaveBeenCalled();
+  expect(calls("createTurn")).toHaveLength(0);
   expect(
     (screen.getByRole("textbox", { name: "Message" }) as HTMLTextAreaElement)
       .value,
   ).toBe("Fix the build");
-  fireEvent.click(screen.getByRole("button", { name: "Send message" }));
-  await waitFor(() => expect(calls("createTurn")).toHaveLength(2));
-  expect(calls("createSession")).toHaveLength(1);
-  expect(calls("createTurn")[1][1]).toEqual(calls("createTurn")[0][1]);
-  await waitFor(() =>
-    expect(
-      (screen.getByRole("textbox", { name: "Message" }) as HTMLTextAreaElement)
-        .value,
-    ).toBe(""),
-  );
 });
 
 it("reuses the creation identity after an unconfirmed response", async () => {
   let attempts = 0;
   const context = setup((operation) =>
-    operation === "createSession" && attempts++ === 0
+    operation === "createSessionFromMessage" && attempts++ === 0
       ? Promise.reject(new Error("Connection interrupted"))
       : undefined,
   );
@@ -200,14 +217,16 @@ it("reuses the creation identity after an unconfirmed response", async () => {
       .readOnly,
   ).toBe(true);
   fireEvent.click(screen.getByRole("button", { name: "Send message" }));
-  await waitFor(() => expect(calls("createTurn")).toHaveLength(1));
-  expect(calls("createSession")[1][1]).toEqual(calls("createSession")[0][1]);
+  await waitFor(() => expect(calls("getRun").length).toBeGreaterThan(0));
+  expect(calls("createSessionFromMessage")[1][1]).toEqual(
+    calls("createSessionFromMessage")[0][1],
+  );
 });
 
 it("prevents duplicate submissions and keeps a newer blank conversation selected", async () => {
   let finish!: (value: unknown) => void;
   const context = setup((operation) =>
-    operation === "createSession"
+    operation === "createSessionFromMessage"
       ? new Promise((resolve) => {
           finish = resolve;
         })
@@ -217,10 +236,10 @@ it("prevents duplicate submissions and keeps a newer blank conversation selected
   const input = screen.getByRole("textbox", { name: "Message" });
   fireEvent.keyDown(input, { key: "Enter" });
   fireEvent.keyDown(input, { key: "Enter" });
-  expect(calls("createSession")).toHaveLength(1);
+  expect(calls("createSessionFromMessage")).toHaveLength(1);
   fireEvent.click(screen.getByRole("button", { name: "Blank conversation" }));
-  await act(async () => finish(response(session)));
-  await waitFor(() => expect(calls("createTurn")).toHaveLength(1));
+  await act(async () => finish(response(started)));
+  expect(calls("createTurn")).toHaveLength(0);
   expect(context.selectSession).not.toHaveBeenCalled();
   expect(screen.getByRole("status").textContent).toBe("blank");
   expect(
@@ -235,12 +254,14 @@ it("edits draft model and execution preferences without creating or patching a s
   fireEvent.click(screen.getByRole("option", { name: "Plan" }));
   fireEvent.click(screen.getByRole("button", { name: "Execution mode" }));
   fireEvent.click(screen.getByRole("option", { name: "Isolated" }));
-  expect(calls("createSession")).toHaveLength(0);
+  expect(calls("createSessionFromMessage")).toHaveLength(0);
   expect(calls("patchSession")).toHaveLength(0);
   typeMessage();
   fireEvent.click(screen.getByRole("button", { name: "Send message" }));
-  await waitFor(() => expect(calls("createSession")).toHaveLength(1));
-  expect(calls("createSession")[0][1].body).toMatchObject({
+  await waitFor(() =>
+    expect(calls("createSessionFromMessage")).toHaveLength(1),
+  );
+  expect(calls("createSessionFromMessage")[0][1].body).toMatchObject({
     mode: "plan",
     execution_mode: "isolated",
   });
@@ -250,7 +271,7 @@ it("starts with editable blank input when leaving a previously promoted draft se
   setup();
   typeMessage();
   fireEvent.click(screen.getByRole("button", { name: "Send message" }));
-  await waitFor(() => expect(calls("createTurn")).toHaveLength(1));
+  await waitFor(() => expect(calls("getRun").length).toBeGreaterThan(0));
   await waitFor(() =>
     expect(
       (screen.getByRole("textbox", { name: "Message" }) as HTMLTextAreaElement)
@@ -265,7 +286,9 @@ it("starts with editable blank input when leaving a previously promoted draft se
   expect(input.value).toBe("");
   typeMessage();
   fireEvent.click(screen.getByRole("button", { name: "Send message" }));
-  await waitFor(() => expect(calls("createSession")).toHaveLength(2));
+  await waitFor(() =>
+    expect(calls("createSessionFromMessage")).toHaveLength(2),
+  );
 });
 
 it("uploads attachments without creating a session and includes them in the first turn", async () => {
@@ -282,12 +305,30 @@ it("uploads attachments without creating a session and includes them in the firs
   );
   await waitFor(() => expect(screen.getByText("design.png")).toBeTruthy());
   expect(bridge.uploadFile).toHaveBeenCalledWith("message", undefined);
-  expect(calls("createSession")).toHaveLength(0);
+  expect(calls("createSessionFromMessage")).toHaveLength(0);
   fireEvent.click(screen.getByRole("button", { name: "Send message" }));
-  await waitFor(() => expect(calls("createTurn")).toHaveLength(1));
-  expect(calls("createSession")[0][1].body.title).toBe("design.png");
-  expect(calls("createTurn")[0][1].body.input).toMatchObject({
+  await waitFor(() => expect(calls("getRun").length).toBeGreaterThan(0));
+  expect(calls("createSessionFromMessage")[0][1].body).not.toHaveProperty(
+    "title",
+  );
+  expect(calls("createTurn")).toHaveLength(0);
+  expect(calls("createSessionFromMessage")[0][1].body.input).toMatchObject({
     content_blocks: [{ type: "image", artifact_id: "image-1", detail: "auto" }],
     attachments: ["image-1"],
   });
+});
+
+it("does not create a conversation to execute a session-only slash command", async () => {
+  const context = setup();
+  fireEvent.change(screen.getByRole("textbox", { name: "Message" }), {
+    target: { value: "/plan" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+  await waitFor(() =>
+    expect(context.notice).toHaveBeenCalledWith(
+      "Send your first message before using session commands.",
+    ),
+  );
+  expect(calls("createSessionFromMessage")).toHaveLength(0);
+  expect(context.openAction).not.toHaveBeenCalled();
 });

@@ -11,6 +11,7 @@ import { Badge, Button, Glyph } from "../../ui";
 import { DataView } from "../shared/DataView";
 import { Localized } from "../../i18n";
 import { ContextDiagnostics } from "./ContextDiagnostics";
+import { SessionTitleUsage } from "./SessionTitleUsage";
 export function ContextPanel({
   sessionId,
   invocationId,
@@ -145,6 +146,7 @@ export function ContextPanel({
         )}
         <h4>Provider usage</h4>
         <DataView value={row.usage} />
+        {!invocationId && <SessionTitleUsage sessionId={sessionId} />}
         {!invocationId && (
           <div className="actions">
             <Button

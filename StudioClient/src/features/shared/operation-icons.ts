@@ -16,7 +16,7 @@ export const operationIconPlans = {
   importWorkspace: ["workspaces", "import"],
   exportWorkspace: ["workspaces", "export"],
   listSessions: ["sessions", "list"],
-  createSession: ["sessions", "create"],
+  createSessionFromMessage: ["sessions", "create"],
   getSession: ["sessions", "read"],
   patchSession: ["sessions", "edit"],
   getSessionTree: ["sessionTree", "read"],

@@ -11,6 +11,7 @@ import { Localized } from "../../i18n";
 import { Field } from "../../ui";
 import { OpenWorkspaceButton } from "../workspaces/OpenWorkspaceButton";
 import { useWorkspaceChoices } from "../workspaces/use-workspace-choices";
+import { SchemaFields } from "./SchemaFields";
 import { LoadMore } from "./LoadMore";
 
 export function SessionFields({
@@ -74,14 +75,39 @@ export function SessionFields({
           </p>
         )}
         <LoadMore operation="listWorkspaces" data={workspaces.data} />
-        <Field label="Title">
-          <input
-            value={text(value.title)}
-            placeholder="New session"
-            onChange={(event) => optional("title", event.target.value)}
-            autoComplete="off"
+        <Field
+          label="First message"
+          hint="CoreService generates the title and starts the first run from this message."
+        >
+          <textarea
+            aria-label="First message"
+            value={text(
+              records(record(value.input).content_blocks).find(
+                (block) => block.type === "text",
+              )?.text,
+            )}
+            onChange={(event) =>
+              change("input", {
+                ...record(value.input),
+                content_blocks: [
+                  { type: "text", text: event.target.value },
+                  ...records(record(value.input).content_blocks).filter(
+                    (block) => block.type !== "text",
+                  ),
+                ],
+              })
+            }
           />
         </Field>
+        <details className="session-advanced">
+          <summary>Structured first message</summary>
+          <SchemaFields
+            label="Input"
+            schema={{ $ref: "#/components/schemas/UserInput" }}
+            value={value.input || { content_blocks: [] }}
+            onChange={(input) => change("input", input)}
+          />
+        </details>
         <Field label="Execution mode">
           <select
             value={text(value.execution_mode, "trusted_local")}

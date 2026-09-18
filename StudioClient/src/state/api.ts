@@ -2,7 +2,7 @@ import { request, type RequestOptions } from "../bridge/channel-client";
 import type { ServiceResponse } from "../bridge/protocol";
 import type { OperationId } from "../contracts/operation-types";
 import operations from "../contracts/operations.json";
-import { record, records, stableKey, text } from "./records";
+import { record, records, stableKey, text, type RecordValue } from "./records";
 import { JobRegistry } from "./job-registry";
 
 export interface QueryState {
@@ -21,6 +21,19 @@ export class CoreApi {
   private revisions = new Map<string, number>();
   private dirty = new Set<string>();
   private epoch = 0;
+  private sessionStarts = new Map<string, RecordValue>();
+  sessionStart = (id: string) => this.sessionStarts.get(id);
+  acceptSessionStart(value: unknown) {
+    const started = record(value);
+    const session = record(started.session);
+    if (!text(session.id) || !text(record(started.run).run_id))
+      throw new Error(
+        "CoreService did not return the new session and first run.",
+      );
+    this.sessionStarts.set(text(session.id), started);
+    this.set("getSession", { path: { session_id: text(session.id) } }, session);
+    return session;
+  }
   private queries = new Map<
     string,
     { operation: OperationId; options: RequestOptions; count: number }
@@ -55,6 +68,7 @@ export class CoreApi {
   }
   clear() {
     this.epoch++;
+    this.sessionStarts.clear();
     this.cache.clear();
     this.pending.clear();
     this.revisions.clear();

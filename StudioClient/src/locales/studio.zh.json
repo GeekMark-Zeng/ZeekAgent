@@ -456,5 +456,14 @@
   "Drag to resize. Double-click to reset.": "\u62d6\u52a8\u4ee5\u8c03\u6574\u5bbd\u5ea6\uff0c\u53cc\u51fb\u6062\u590d\u9ed8\u8ba4\u5bbd\u5ea6\u3002",
   "Apply or cancel the node ID change before saving.": "\u8bf7\u5148\u5e94\u7528\u6216\u53d6\u6d88\u8282\u70b9 ID \u7684\u4fee\u6539\uff0c\u518d\u4fdd\u5b58\u5de5\u4f5c\u6d41\u3002",
   "Search workspaces": "\u641c\u7d22\u5de5\u4f5c\u533a",
-  "Retry the first message to finish creating this session, or start a new session to change its setup.": "\u91cd\u8bd5\u9996\u6761\u6d88\u606f\u4ee5\u5b8c\u6210\u4f1a\u8bdd\u521b\u5efa\uff1b\u5982\u9700\u4fee\u6539\u8bbe\u7f6e\uff0c\u8bf7\u65b0\u5efa\u4f1a\u8bdd\u3002"
+  "Retry the first message to finish creating this session, or start a new session to change its setup.": "\u91cd\u8bd5\u9996\u6761\u6d88\u606f\u4ee5\u5b8c\u6210\u4f1a\u8bdd\u521b\u5efa\uff1b\u5982\u9700\u4fee\u6539\u8bbe\u7f6e\uff0c\u8bf7\u65b0\u5efa\u4f1a\u8bdd\u3002",
+  "Create Session From Message": "\u901a\u8fc7\u9996\u6761\u6d88\u606f\u521b\u5efa\u4f1a\u8bdd",
+  "Start conversation": "\u5f00\u59cb\u5bf9\u8bdd",
+  "First message": "\u9996\u6761\u6d88\u606f",
+  "Structured first message": "\u7ed3\u6784\u5316\u9996\u6761\u6d88\u606f",
+  "CoreService generates the title and starts the first run from this message.": "CoreService \u6839\u636e\u8fd9\u6761\u6d88\u606f\u751f\u6210\u6807\u9898\u5e76\u542f\u52a8\u9996\u8f6e\u4efb\u52a1\u3002",
+  "Generating a title and starting your conversation\u2026": "\u6b63\u5728\u751f\u6210\u6807\u9898\u5e76\u5f00\u59cb\u5bf9\u8bdd\u2026",
+  "Send your first message before using session commands.": "\u8bf7\u5148\u53d1\u9001\u9996\u6761\u6d88\u606f\uff0c\u518d\u4f7f\u7528\u4f1a\u8bdd\u547d\u4ee4\u3002",
+  "Title generation usage": "\u6807\u9898\u751f\u6210\u7528\u91cf",
+  "Separate from run usage. Unreported values remain unknown. Available for sessions started during this connection.": "\u4e0e\u4efb\u52a1\u7528\u91cf\u72ec\u7acb\u7edf\u8ba1\uff0c\u672a\u62a5\u544a\u7684\u503c\u4fdd\u6301\u672a\u77e5\u3002\u4ec5\u663e\u793a\u672c\u6b21\u8fde\u63a5\u671f\u95f4\u521b\u5efa\u4f1a\u8bdd\u7684\u8bb0\u5f55\u3002"
 }

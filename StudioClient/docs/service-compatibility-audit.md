@@ -1,8 +1,26 @@
 # CoreService 兼容性与能力接入核对
 
-核对日期：2026-09-16。来源：[破坏性变更](../../CoreService/docs/api/breaking-changes.md)、[当前能力](../../CoreService/docs/implementation/current-capabilities.md)、设计 OpenAPI、后端配置校验和当前客户端源码。仅修改 StudioClient，没有修改 CoreService。
+核对日期：2026-09-19。来源：[破坏性变更](../../CoreService/docs/api/breaking-changes.md)、[当前能力](../../CoreService/docs/implementation/current-capabilities.md)、设计 OpenAPI、后端配置校验和当前客户端源码。仅修改 StudioClient，没有修改 CoreService。
 
-## 本次结论
+## 本次结论：rc.68 首条消息创建（S35）
+
+本次只跟进服务端提交 `252bf8b` 及验收提交 `86f56ce`。契约为 **151 操作／113 路径／314 Schema**，关联文档 **128** 份。API 参考开头仍写 313 个模型，其 current-capabilities 和机器规范均为 314；客户端按机器规范生成，没有改动服务文档。
+
+| 破坏性变化 | 客户端适配 |
+|---|---|
+| createSession 删除，无兼容别名 | TypeScript、Rust 操作表、验证器、菜单与联调脚本均改为 createSessionFromMessage；移除旧类型／校验器 |
+| input 必填、title 禁止 | 主输入框及高级表单提交完整首条 UserInput；删除本地截取标题算法，保留工作区、执行方式、Agent、模型选择 |
+| 响应改为 SessionStarted | 从 session 读取标题、ID 和版本，从 run.run_id 接入现有流；不再重复调用 createTurn |
+| 模型生成标题 | 显示等待状态，失败保留草稿和原请求标识，不创建占位会话、不本地降级命名 |
+| 首条图片 | 上传不传 session_id，再引用 artifact ID；保留图片 detail、附件和 Agent mentions，模型能力错误原样展示 |
+| 60 秒生成上限 | 新创建专用 Rust HTTP Client 的读取／总超时为 90 秒，其他 HTTP 和 SSE 保持原设置；先复现 60 秒提前中断再修复 |
+| title_usage 独立且可未知 | Context 独立展示原始回执，不合并 Run 账单，null 保持未知；只在当前连接内保留，断开清除 |
+| 幂等与配置变化 | 冻结完整创建正文及 requestId，重试同键同输入；成功回执复用、409 显示真实原因；不承诺提交前远端计费恰好一次 |
+| 旧发布包仍为 rc.67 | 重新按当前源码构建 Sidecar，不能只凭包版本 0.1.0rc2 判断契约；外部服务需同步更新源码／安装 |
+
+现存会话 GET／PATCH、后续 turns、分叉和历史导入未改变。其余 Provider、SDK 目录和协议本批没有变化，现有接入继续保留。40 项首批定向回归加两项新增表单／用量测试通过，共 42 项；13 项 Rust 传输、5 项契约检查、4 项真实 CoreService 联调通过。模型为本机协议替身，不宣称外部标题质量或付费 Provider 实际验收。详细构建及产物验证见 [测试说明](testing.md) S35。
+
+## rc2 编码增强的既有适配（S23）
 
 本轮跟进 CoreService **0.1.0rc2**（CE01–CE06）。HTTP 设计契约仍为 **1.0.0-rc.67／151 操作／113 路径／313 Schema**，OpenAPI 文件摘要也未改变，没有失效路径或新增请求迁移。索引关联文档更新至 **127** 份。需要更新的是内置 Skill 操作、Context 展示及实际随包服务，不能只因 API 版本不变就继续分发 rc1。
 

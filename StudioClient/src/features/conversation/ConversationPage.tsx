@@ -2,7 +2,13 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useQuery, useCurrentSession } from "../../state/queries";
 import { useClient } from "../../state/client-context";
 import { useRunStream } from "../../state/use-run-stream";
-import { records, text, number, type RecordValue } from "../../state/records";
+import {
+  record,
+  records,
+  text,
+  number,
+  type RecordValue,
+} from "../../state/records";
 import { Button, Glyph, IconButton, Badge } from "../../ui";
 import { OperationMenu } from "../shared/OperationMenu";
 import { Localized, useTranslation } from "../../i18n";
@@ -69,7 +75,10 @@ function SessionConversation({
     workspace_id: workspaceId || null,
     execution_mode: "trusted_local",
   }));
-  const [runId, setRunId] = useState(text(session.active_run_id));
+  const [runId, setRunId] = useState(
+    text(session.active_run_id) ||
+      text(record(api.sessionStart(selectedSessionId)?.run).run_id),
+  );
   const dock = useRef<DockviewApi | null>(null);
   const t = useTranslation();
   const messages = useQuery(

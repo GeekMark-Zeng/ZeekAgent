@@ -10,6 +10,7 @@ import {
 import { record, text } from "../../state/records";
 import { Button, Field, IconButton } from "../../ui";
 import { SessionFields } from "./SessionFields";
+import { DraftSessionCreation } from "../conversation/draft-session";
 import { ProviderCreateDialog } from "../providers/ProviderCreateDialog";
 import { SchemaFields } from "./SchemaFields";
 import { DataView } from "./DataView";
@@ -51,7 +52,7 @@ function ActionForm() {
   const dialog = active!;
   const spec = getOperation(dialog.operation);
   const [body, setBody] = useState<unknown>(() =>
-    spec.id === "createSession"
+    spec.id === "createSessionFromMessage"
       ? {
           workspace_id: workspaceId || null,
           execution_mode: "trusted_local",
@@ -66,6 +67,8 @@ function ActionForm() {
   const [headers, setHeaders] = useState(dialog.options?.headers || {});
   const [busy, setBusy] = useState(false);
   const [choosingFolder, setChoosingFolder] = useState(false);
+  const sessionCreation = useRef(new DraftSessionCreation());
+  const [sessionAttempted, setSessionAttempted] = useState(false);
   const blocked = busy || choosingFolder;
   const [result, setResult] = useState<unknown>();
   const [error, setError] = useState<Error | null>(null);
@@ -133,23 +136,35 @@ function ActionForm() {
         return;
       }
       const response =
-        spec.id === "uploadArtifact"
-          ? await uploadFile(
-              text(record(body).purpose, "message") as "message",
-              text(record(body).session_id) || undefined,
-            )
-          : await api.mutate(spec.id, {
-              path,
-              query,
-              headers,
-              body: submitted,
-              requestId,
-            });
+        spec.id === "createSessionFromMessage"
+          ? await (async () => {
+              setSessionAttempted(true);
+              return {
+                data: await sessionCreation.current.ensure(
+                  api,
+                  record(submitted),
+                  record(record(submitted).input),
+                ),
+              };
+            })()
+          : spec.id === "uploadArtifact"
+            ? await uploadFile(
+                text(record(body).purpose, "message") as "message",
+                text(record(body).session_id) || undefined,
+              )
+            : await api.mutate(spec.id, {
+                path,
+                query,
+                headers,
+                body: submitted,
+                requestId,
+              });
       setResult(response.data);
       dialog.onSuccess?.(record(response.data));
-      if (spec.id === "createSession") {
+      if (spec.id === "createSessionFromMessage") {
         selectWorkspace(text(record(submitted).workspace_id));
-        selectSession(text(record(response.data).id));
+        const session = api.acceptSessionStart(response.data);
+        selectSession(text(session.id));
         closeDialog();
       }
       notice(spec.method === "GET" ? "Loaded." : "Operation accepted.");
@@ -169,7 +184,7 @@ function ActionForm() {
       >
         <section
           ref={panel}
-          className={`modal ${spec.id === "createSession" ? "session-dialog" : "large"}`}
+          className={`modal ${spec.id === "createSessionFromMessage" ? "session-dialog" : "large"}`}
           role="dialog"
           aria-modal="true"
           aria-label={dialog.title || humanize(spec.id)}
@@ -286,12 +301,25 @@ function ActionForm() {
                     />
                   </Field>
                 )}
-                {spec.id === "createSession" && !protectedFields.length ? (
-                  <SessionFields
-                    value={record(body)}
-                    onChange={setBody}
-                    onBusyChange={setChoosingFolder}
-                  />
+                {spec.id === "createSessionFromMessage" &&
+                !protectedFields.length ? (
+                  <fieldset
+                    disabled={sessionAttempted}
+                    style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}
+                  >
+                    <SessionFields
+                      value={record(body)}
+                      onChange={setBody}
+                      onBusyChange={setChoosingFolder}
+                    />
+                    {sessionAttempted && (
+                      <p className="muted small" role="status">
+                        {busy
+                          ? "Generating a title and starting your conversation…"
+                          : "Retry the first message to finish creating this session, or start a new session to change its setup."}
+                      </p>
+                    )}
+                  </fieldset>
                 ) : (
                   spec.body &&
                   (!protectedFields.length ||
@@ -420,8 +448,8 @@ function ActionForm() {
                   ? "Working…"
                   : spec.method === "GET"
                     ? "Load"
-                    : spec.id === "createSession"
-                      ? "Create session"
+                    : spec.id === "createSessionFromMessage"
+                      ? "Start conversation"
                       : "Confirm"}
               </Button>
             ) : (

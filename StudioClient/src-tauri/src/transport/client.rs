@@ -13,25 +13,30 @@ pub const MAX_RESPONSE_BYTES: usize = 32 * 1024 * 1024;
 #[derive(Clone)]
 pub struct CoreClient {
     pub(crate) http: Client,
+    session_http: Client,
     pub(crate) endpoint: Url,
 }
 impl CoreClient {
     pub fn new(endpoint: &str) -> Result<Self, ClientError> {
         let endpoint = validate_endpoint(endpoint)?;
+        Ok(Self {
+            http: Self::build_http(&endpoint, Duration::from_secs(60))?,
+            session_http: Self::build_http(&endpoint, Duration::from_secs(90))?,
+            endpoint,
+        })
+    }
+    fn build_http(endpoint: &Url, read_timeout: Duration) -> Result<Client, ClientError> {
         let mut builder = Client::builder()
             .no_proxy()
             .redirect(reqwest::redirect::Policy::none())
             .connect_timeout(Duration::from_secs(5))
-            .read_timeout(Duration::from_secs(60))
+            .read_timeout(read_timeout)
             .user_agent("ZeekAgent-Studio/0.1.0");
         if endpoint.host_str() == Some("localhost") {
             let port = endpoint.port_or_known_default().unwrap_or(8765);
             builder = builder.resolve("localhost", ([127, 0, 0, 1], port).into());
         }
-        Ok(Self {
-            endpoint,
-            http: builder.build().map_err(ClientError::network)?,
-        })
+        builder.build().map_err(ClientError::network)
     }
     pub fn endpoint(&self) -> &str {
         self.endpoint.as_str()
@@ -51,13 +56,19 @@ impl CoreClient {
                 "Use the stream or file-transfer command for this operation.",
             ));
         }
-        let mut request = self
-            .http
+        // Session admission can spend 60 seconds generating its title before
+        // committing. Keep the normal request and SSE deadlines unchanged.
+        let (http, timeout) = if input.operation == "createSessionFromMessage" {
+            (&self.session_http, Duration::from_secs(90))
+        } else {
+            (&self.http, Duration::from_secs(60))
+        };
+        let mut request = http
             .request(
                 Method::from_bytes(spec.method.as_bytes()).expect("Generated HTTP method"),
                 url,
             )
-            .timeout(Duration::from_secs(60));
+            .timeout(timeout);
         for (name, value) in &input.headers {
             request = request.header(name, value);
         }

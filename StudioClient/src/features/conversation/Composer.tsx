@@ -20,7 +20,7 @@ import { Localized, useTranslation } from "../../i18n";
 import { ComposerSettings } from "./ComposerSettings";
 import { MenuSelect } from "../shared/MenuSelect";
 import { menuControlIcons } from "../shared/menu-control-icons";
-import { DraftSessionCreation, initialSessionTitle } from "./draft-session";
+import { DraftSessionCreation } from "./draft-session";
 const creations = new Map<string, DraftSessionCreation>();
 const requestIds = new Map<string, string>();
 const drafts = new Map<string, string>();
@@ -102,33 +102,16 @@ export function Composer({
     pending.current = true;
     setSending(true);
     const wasDraft = !sessionId;
-    let target = session;
     try {
-      if (wasDraft) {
-        setCreationStarted(true);
-        let creation = creations.get(storageKey);
-        if (!creation) {
-          creation = new DraftSessionCreation();
-          creations.set(storageKey, creation);
-        }
-        target = await creation.ensure(
-          api,
-          session,
-          initialSessionTitle(
-            draft,
-            text(attachments[0]?.filename) || t("New session"),
-          ),
-        );
-        const path = { session_id: text(target.id) };
-        api.set("getSession", { path }, target);
-        drafts.set(`${endpoint}:${text(target.id)}`, draft);
-        drafts.delete(storageKey);
-        creations.delete(storageKey);
-        if (alive.current) onSessionCreated?.(target);
-      }
-      const targetId = text(target.id);
       if (draft.trim().startsWith("/")) {
         const [name, ...rest] = draft.trim().slice(1).split(/\s+/);
+        if (
+          wasDraft &&
+          !["help", "agents", "skills", "mcp", "permissions"].includes(name)
+        ) {
+          notice("Send your first message before using session commands.");
+          return;
+        }
         const args =
           name === "model"
             ? { model_ref: rest.join(" ") }
@@ -141,8 +124,12 @@ export function Composer({
             initial: {
               name,
               args,
-              session_id: targetId,
-              expected_version: number(target.version, 1),
+              ...(!wasDraft
+                ? {
+                    session_id: sessionId,
+                    expected_version: number(session.version, 1),
+                  }
+                : {}),
             },
           });
         return;
@@ -161,6 +148,25 @@ export function Composer({
           ),
         ],
       };
+      if (wasDraft) {
+        setCreationStarted(true);
+        let creation = creations.get(storageKey);
+        if (!creation) {
+          creation = new DraftSessionCreation();
+          creations.set(storageKey, creation);
+        }
+        const started = await creation.ensure(api, session, input);
+        const target = api.acceptSessionStart(started);
+        drafts.delete(storageKey);
+        creations.delete(storageKey);
+        if (alive.current) {
+          setDraft("");
+          setAttachments([]);
+          onSessionCreated?.(target);
+          onRun(text(record(started.run).run_id));
+        }
+        return;
+      }
       const steering = busy && busyAction === "steer";
       const operation = steering ? "submitRunInput" : "createTurn";
       const options: RequestOptions = steering
@@ -174,24 +180,21 @@ export function Composer({
             },
           }
         : {
-            path: { session_id: targetId },
+            path: { session_id: sessionId },
             body: {
               input,
-              mode: target.mode,
-              model_ref: target.model_ref ?? null,
+              mode: session.mode,
+              model_ref: session.model_ref ?? null,
               busy_action: busy ? "queue" : "reject",
             },
           };
       const identity = `${endpoint}:${operation}:${stableKey(options)}`;
       const requestId = requestIds.get(identity) || crypto.randomUUID();
       requestIds.set(identity, requestId);
-      const response = wasDraft
-        ? await api.mutate(operation, { ...options, requestId })
-        : await request(operation, { ...options, requestId });
+      const response = await request(operation, { ...options, requestId });
       requestIds.delete(identity);
       const accepted = record(response.data);
       drafts.delete(storageKey);
-      drafts.delete(`${endpoint}:${targetId}`);
       creations.delete(storageKey);
       if (alive.current) {
         if (accepted.run_id && !busy) onRun(text(accepted.run_id));
@@ -403,6 +406,11 @@ export function Composer({
             </div>
           </div>
         </div>
+        {!sessionId && sending && creationStarted && (
+          <p className="composer-retry-note" role="status">
+            Generating a title and starting your conversation…
+          </p>
+        )}
         {!sessionId && creationStarted && !sending && (
           <p className="composer-retry-note">
             Retry the first message to finish creating this session, or start a

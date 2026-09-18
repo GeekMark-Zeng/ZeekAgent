@@ -1,5 +1,6 @@
 #![allow(dead_code)]
-use serde_json::Value;
+pub mod model;
+use serde_json::{Value, json};
 use std::{
     collections::BTreeMap,
     path::PathBuf,
@@ -12,10 +13,14 @@ use tokio_util::sync::CancellationToken;
 pub struct CoreFixture {
     pub client: CoreClient,
     process: Child,
+    model: Option<tokio::task::JoinHandle<()>>,
     _directory: tempfile::TempDir,
 }
 impl Drop for CoreFixture {
     fn drop(&mut self) {
+        if let Some(model) = &self.model {
+            model.abort();
+        }
         let _ = self.process.kill();
         let _ = self.process.wait();
     }
@@ -46,6 +51,7 @@ impl CoreFixture {
                 "--data-dir",
             ])
             .arg(directory.path())
+            .env("STUDIO_TEST_KEY", "local-test-value")
             .stdout(Stdio::null())
             .stderr(Stdio::null());
         #[cfg(windows)]
@@ -56,6 +62,7 @@ impl CoreFixture {
         let fixture = Self {
             client: CoreClient::new(&format!("http://127.0.0.1:{port}")).unwrap(),
             process: command.spawn().unwrap(),
+            model: None,
             _directory: directory,
         };
         tokio::time::timeout(Duration::from_secs(45), async {
@@ -77,6 +84,23 @@ impl CoreFixture {
         .await
         .expect("CoreService startup");
         fixture
+    }
+    pub async fn start_session(&mut self, workspace_id: Value, message: &str) -> Value {
+        if self.model.is_none() {
+            let (url, task) =
+                model::model_server(std::sync::Arc::new(std::sync::Mutex::new(Vec::new()))).await;
+            self.model = Some(task);
+            let credential = self.call("createCredential", vec![], Some(json!({"source":"env","kind":"provider_api_key","env_var":"STUDIO_TEST_KEY","write_scope":{"scope":"user"}})), None).await;
+            let provider = self.call("createProvider", vec![], Some(json!({"definition":{"name":"Local protocol fixture","protocol":"openai_chat","base_url":url,"credential_ref":credential["id"],"model_profiles":[{"name":"studio-model","context_window_tokens":32768,"max_output_tokens":2048,"vision":false,"tool_calling":true,"structured_output":true,"reasoning":false}]},"write_scope":{"scope":"user"},"enabled":true})), None).await;
+            let settings = self.call("getServiceSettings", vec![], None, None).await;
+            self.call("patchServiceSettings", vec![], Some(json!({"default_model_ref":format!("{}/studio-model", provider["id"].as_str().unwrap()),"pipeline":{"enabled":false}})), settings["version"].as_u64()).await;
+        }
+        let started = self.call("createSessionFromMessage", vec![], Some(json!({"workspace_id":workspace_id,"execution_mode":"trusted_local","input":{"content_blocks":[{"type":"text","text":message}]}})), None).await;
+        let run = self
+            .settled_run(started["run"]["run_id"].as_str().unwrap())
+            .await;
+        assert_eq!(run["status"], "succeeded", "{run}");
+        started["session"].clone()
     }
     pub async fn call(
         &self,

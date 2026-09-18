@@ -132,7 +132,7 @@ async fn installation_memory_and_workspace_export_are_reviewable_jobs() {
 #[tokio::test]
 #[ignore = "Starts an isolated installed CoreService and temporary workspace"]
 async fn working_copy_review_keeps_original_unchanged_until_apply() {
-    let core = CoreFixture::start().await;
+    let mut core = CoreFixture::start().await;
     let root = tempfile::tempdir().unwrap();
     std::fs::write(root.path().join("note.txt"), "before\n").unwrap();
     let workspace = core
@@ -143,7 +143,9 @@ async fn working_copy_review_keeps_original_unchanged_until_apply() {
             None,
         )
         .await;
-    let session=core.call("createSession",vec![],Some(json!({"workspace_id":workspace["id"],"execution_mode":"trusted_local","title":"Review files"})),None).await;
+    let session = core
+        .start_session(workspace["id"].clone(), "Review files")
+        .await;
     let copy_id = session["working_copy_id"].as_str().unwrap();
     let copy = core
         .call(

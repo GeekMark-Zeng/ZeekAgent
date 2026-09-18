@@ -158,12 +158,16 @@ ResizableInspector 把栏宽作为客户端外观状态存入 `zeek-studio-workf
 
 HighlightedTextarea 是共用 JSON 表单的展示适配：原生 textarea 负责所有输入和焦点，aria-hidden 的高亮层只展示 highlight.js 转义后的标记，滚动位置同步。SchemaFields 保留 JSON draft、最后成功提交值与自定义有效性；高亮不参与数据序列化或 CoreService 请求。未引入新的编辑器依赖。
 
-## 空白对话与首条消息（S34）
+## 空白对话与首条消息（S34，S35 迁移至 rc.68）
 
-App 的新建入口只清空 selectedSessionId、生成新的草稿标识并打开对话页。空白页始终呈现 Composer，不以会话列表首项替代当前草稿。工作区、执行方式、Agent 与模型先在本地编辑，未指定 mode 时省略该字段，让服务解析工作区默认 Agent。
+App 的新建入口只清空 selectedSessionId、生成草稿标识并打开对话页。空白页始终呈现 Composer，不以列表首项替代草稿。工作区、执行方式、Agent 与模型先在本地编辑，未指定 mode 时省略字段，让服务解析默认 Agent。
 
-首次发送顺序为 createSession → 缓存真实返回对象 → 将草稿转为该会话 → createTurn → 现有 Run 流订阅。ConversationPage 保持转换前后的组件标识，避免输入框被卸载导致消息或发送状态丢失；之后再次打开空白页使用独立标识。用户切到另一会话时，已发起的发送继续完成，但不抢回当前页面。
+首次发送现在只调用 createSessionFromMessage，完整 UserInput 一并提交，不传 title，也不再随后调用 createTurn。服务返回 SessionStarted：从 session 读取 ID／标题／版本，从 run.run_id 启动现有快照与 SSE 流；后续消息继续 createTurn。Session 的 ETag 与 Run 的版本分开使用。主输入框和高级表单共用 DraftSessionCreation，将一次逻辑创建的完整正文与 requestId 固定，失败重试保持相同输入；成功接受后清除草稿。旧的首行标题算法及 SessionCreate 公共类型已删除。
 
-DraftSessionCreation 固定一次创建的请求体与 requestId；响应未确认时复用同一请求。创建已确认后不再创建同一会话，首轮请求按完整请求参数复用失败重试的 requestId，成功才清除。Rust 仍负责将 requestId 映射到 Idempotency-Key，以及所有 HTTP／SSE／附件传输；React 不直接访问服务。草稿和重试标识保存在内存，不承诺关闭程序后的恢复。仅上传附件不创建会话，首次消息引用已返回的 artifact ID。
+CoreApi.acceptSessionStart 仅缓存真实 session 对象，同时在独立内存表中保存创建回执。ConversationPage 保留草稿转为会话时的组件身份，使用返回的首轮 ID；重新进入该会话也能从回执找回 Run。SessionTitleUsage 单独展示回执中的 title_usage，不并入 Run 用量、不把 null 转成零。连接清理同步移除回执；该接口没有标题用量历史查询，客户端不承诺重启后仍可读。
 
-标题采用客户端确定性摘取：首个非空且非代码围栏行、常见 Markdown 前缀清理、空白归一化、最多 40 个 Unicode grapheme，必要时添加省略号；没有文本时使用附件名或本地化默认标题。这不是模型摘要。能力依据为 CoreService `domain/resources.py` 的 SessionCreate、`application/resources.py` 的 create_session 与 `application/runs.py` 的 create_turn；服务端没有自动命名实现，本次仅使用既有 title 字段，不修改服务代码。
+Rust CoreClient 对 createSessionFromMessage 使用 90 秒读取／总请求上限，给服务端 60 秒标题调用和提交留出响应时间。常规请求和 SSE 保持原有 Client 与超时；两者共用端点校验、禁止重定向、回环解析、错误解码和取消语义。Tauri Channel 传输边界不变，React 不直接调用服务。
+
+附件可在会话创建前上传且不带 session_id。创建请求携带 artifact ID、图片 detail 和 mentioned_agents；服务负责标题模型能力、配置一致性及业务事务。空白页不为 `/plan` 等会话命令创建新运行；不需要会话的目录／帮助命令仍走 executeCommand。已发起的创建完成时不抢占用户新打开的页面。
+
+标题生成与其输入裁剪、结构化输出、失败和远端计费边界均由服务控制，见 CoreService 的 [首条消息契约](../../CoreService/docs/implementation/session-start.md)。成功接受后同键重放不会重复生成标题；提交前进程中断可能已产生远端调用，客户端不承诺模型恰好调用一次。
