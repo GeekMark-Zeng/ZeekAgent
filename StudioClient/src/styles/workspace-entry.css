@@ -115,3 +115,11 @@
 .workspace-availability { display: flex; align-items: center; gap: 6px; color: var(--faint); font-size: 11px; }
 .menu-select-options > div:has(> .menu-select-group):not(:first-child) { border-top: 1px solid var(--line); margin-top: 5px; padding-top: 3px; }
 .menu-select-option:disabled { opacity: 0.45; cursor: not-allowed; }
+.menu-select-popover[data-menu-trigger~="workspace-picker"] .menu-select-options > div + div:not(:has(> .menu-select-group)) {
+  margin-top: 5px;
+}
+.menu-select-popover[data-menu-trigger~="workspace-picker"] .menu-select-options > div[data-option-value=""] + div:not(:has(> .menu-select-group)) {
+  margin-top: 7px;
+  padding-top: 7px;
+  border-top: 1px solid var(--line);
+}

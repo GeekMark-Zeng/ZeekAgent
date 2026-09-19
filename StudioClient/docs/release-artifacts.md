@@ -4,13 +4,13 @@
 
 | 产物 | 字节数 | SHA-256 |
 |---|---:|---|
-| `src-tauri/target/release/zeekagent-studio.exe` | 16872448 | `675a48acdd33a6760b826993b97478347574ece5fd9667c32c2a77d2b15e90e7` |
+| `src-tauri/target/release/zeekagent-studio.exe` | 16872448 | `15507b35ed037b7d07cc865f059ae86df48bbd458dd518575b10b75a53c333fb` |
 | `src-tauri/target/release/zeekagent-core.exe` | 232448 | `01073cb9d92d2596b6822bf520d0fa5a64e88dff935ca2634c0d63405f9c4cb9` |
-| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 56296463 | `334a641a6d2b7f0f66dcb82217409575bcef8335c6a96cb24e3c2a8115320b29` |
+| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 56298822 | `0bfca9b206c1a5d5701362a55465d45bec3ddb4b299d1b332a190a6956e45ba2` |
 
 产物保留在本机构建目录，不提交二进制到 Git。使用 `npm run desktop:build` 可以重新构建；不同构建环境或构建时间可能产生不同二进制校验值。
 
-上述产物在 S39 从 main 重新构建。新增可关闭通知、单条会话归档／恢复和缺失工作区目录的置灰分组，保留 S38 的拒绝后编辑解锁及 rc.69 异步标题。27 项前端、4 项 Rust 定向回归、类型／中文文案检查、双主题浏览器验证和桌面构建通过。工作区删除当前无服务端接口，未计为已完成；内置 Sidecar 继续使用已验证的 rc.69 基线。
+上述产物在 S41 从 main 重新构建，增加工作区总览与目录之间的留白、细分隔线及普通目录条目间距；13 项菜单回归、深浅主题／中英文视觉检查及前端／Rust release／NSIS 构建通过。保留 S39 的可关闭通知、单条会话归档／恢复和缺失目录分组，以及 rc.69 异步标题等既有功能。工作区删除当前无服务端接口，未计为已完成；内置 Sidecar 继续使用已验证的 rc.69 基线。
 
 服务包版本仍为 0.1.0rc2，旧包不代表拥有 rc.69。本次 runtime sourceHash 为 `f8887fdb6b06ab69bd6df72d02baaee34c29e50145e1289aea3878dae3619198`。外部服务模式也需同步升级，见 [运行升级说明](run-and-debug.md#rc69-首轮优先与异步标题升级)。
 

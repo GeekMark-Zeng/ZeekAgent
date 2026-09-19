@@ -262,6 +262,7 @@ export function MenuSelect({
           <div
             ref={panel}
             className={`menu-select-popover ${variant === "action" ? "menu-select-action-menu" : ""}`}
+            data-menu-trigger={className}
             onKeyDown={keyDown}
             style={
               position
@@ -303,7 +304,11 @@ export function MenuSelect({
               aria-label={t(label)}
             >
               {filtered.map((option, index) => (
-                <div key={option.value} role="presentation">
+                <div
+                  key={option.value}
+                  role="presentation"
+                  data-option-value={option.value}
+                >
                   {option.group &&
                     filtered[index - 1]?.group !== option.group && (
                       <div className="menu-select-group" data-no-i18n>
