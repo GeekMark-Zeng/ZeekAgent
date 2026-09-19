@@ -447,3 +447,9 @@ CoreService README 中旧统计与当前实现不一致；客户端统计以机�
 - 四项新增回归先在原实现全部失败，再修复；最终 conversation-failure、conversation-actions、run-projection、new-conversation 四文件／28 项通过。覆盖第二轮失败／第三轮新发、原历史保留、重新打开、诊断目标、缺失原因及旧代次隔离。类型检查和 717 项静态文案检查通过。
 - 新增 live_followup 原生传输联调：临时 CoreService 和本机模型协议夹具完成首轮后，使用正式 createTurn 接受第二轮，断言 202、不同 Turn、多个 Rust 流式增量、succeeded 及两条用户／两条完整助手消息。该测试不调用外部付费模型，不代表用户模型能力已经修正。
 - 深色英文、浅色中文及窄面板验证通过，失败卡片不覆盖输入；临时预览和文件已清理。TypeScript／Vite、Rust release、NSIS 构建成功，保留 rc.70 Sidecar，更新产物哈希与排错说明。保持 main 自动提交，不创建或切换分支。提交主题：`fix(studio): surface failed conversation runs and diagnostics`。
+
+## S45：模型卡片留白（2026-09-19）
+
+- 调整模型卡片为 10px 圆角和 16px 内边距，能力标签间距 8px，标签区域上下各 14px；Token 字段允许换行，测试按钮不再紧贴能力标签。
+- 浏览器深色英文／浅色中文验证能力标签至测试按钮的间隔为 14px。仅修改样式，没有新增重复断言 CSS 的单元测试；本批桌面构建通过，最终产物随 S46 登记。
+- 保持 main 自动提交。提交主题：`style(studio): improve model card spacing`。

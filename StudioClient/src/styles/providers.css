@@ -117,9 +117,9 @@
 }
 .configured-model {
   border: 1px solid var(--line);
-  border-radius: 5px;
+  border-radius: 10px;
   background: var(--surface);
-  padding: 15px;
+  padding: 16px;
   margin-bottom: 13px;
 }
 .configured-model-main {
@@ -148,6 +148,7 @@
 }
 .model-limits {
   display: flex;
+  flex-wrap: wrap;
   gap: 24px;
   font-size: 11px;
   color: var(--muted);
@@ -162,8 +163,8 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 6px;
-  padding-top: 12px;
+  gap: 8px;
+  padding: 14px 0;
   border-top: 1px solid var(--line-soft);
 }
 .model-editor-heading {
