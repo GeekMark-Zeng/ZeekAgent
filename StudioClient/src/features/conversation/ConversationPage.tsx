@@ -27,6 +27,7 @@ import { DockLayout } from "../docking/DockLayout";
 import { showPanel } from "../docking/layout";
 import type { DockviewApi } from "dockview-react";
 import { resourceUnavailable } from "../../state/resource-errors";
+import { RunFailureNotice } from "./RunFailureNotice";
 
 export function ConversationPage({
   draftKey = "initial",
@@ -177,15 +178,19 @@ function SessionConversation({
                         className={
                           status === "completed"
                             ? "done"
-                            : status === "started"
-                              ? "current"
-                              : ""
+                            : status === "failed"
+                              ? "failed"
+                              : status === "started"
+                                ? "current"
+                                : ""
                         }
                         title={text(phase?.reason)}
                       >
                         {label}
                         {status === "completed" ? (
                           <Glyph name="check" size={13} />
+                        ) : status === "failed" ? (
+                          <Glyph name="warning" size={13} />
                         ) : status === "skipped" ? (
                           <Glyph name="minus" size={12} />
                         ) : (
@@ -357,6 +362,7 @@ function SessionConversation({
                     {messages.error && (
                       <p className="error-panel">{messages.error.message}</p>
                     )}
+                    <RunFailureNotice run={run} />
                     {!view.loaded && !!messages.row.next_cursor && (
                       <Button
                         onClick={() =>

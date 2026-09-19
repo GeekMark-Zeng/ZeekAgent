@@ -438,3 +438,12 @@ CoreService README 中旧统计与当前实现不一致；客户端统计以机�
 - 六项高度回归及十九项既有模型选择／新会话回归通过，类型检查通过。临时浏览器夹具复用正式 Composer 和样式，确认深浅主题、字体切换、窄面板、长草稿内部滚动及清空恢复单行；错误日志为空，临时页面、服务和文件已清理。
 - TypeScript／Vite、Rust release 和 NSIS 构建通过，安装包与产物校验值更新，复用未变更的 rc.70 Sidecar。仅运行受影响的测试，未重复前端、Rust 和 CoreService 全量套件。
 - 本次仅修改客户端输入区，在 main 完成，不创建或切换分支。提交主题：`fix(studio): resize the composer to fit message content`。
+
+## S44：后续消息诊断与运行失败可见性（2026-09-19）
+
+- 只读核对用户截图对应的已关闭 Sidecar 数据库及服务源码：第二轮在北京时间 20:51:45 创建，20:51:47 以 failed 结束，并非未发送或 API 无效。run.finished 原因是 `This stage requires structured output or tool calling support.`；冻结的意图模型为 AIHubMix／deepseek-v4.1-flash，tool_calling 与 structured_output 均为 false。首轮问候明确跳过独立意图分析，第二轮开发任务在该阶段失败。
+- 未修改用户数据库、模型能力声明、Provider 凭据或 CoreService。真实接入是否具备对应能力需按 Provider 支持情况配置，不能通过客户端擅自声明为 true。
+- 客户端原先没有对话内失败提示。新增持久的运行失败卡片：实时显示终态原因，重新打开时回退到当前代次的失败阶段原因，无详细原因时明确提示失败，并通过既有 listAttempts 打开对应执行诊断。能力错误提供设置提示；阶段栏用红色图标标出失败。没有自动重试或重复发送，原消息与输入框保留。
+- 四项新增回归先在原实现全部失败，再修复；最终 conversation-failure、conversation-actions、run-projection、new-conversation 四文件／28 项通过。覆盖第二轮失败／第三轮新发、原历史保留、重新打开、诊断目标、缺失原因及旧代次隔离。类型检查和 717 项静态文案检查通过。
+- 新增 live_followup 原生传输联调：临时 CoreService 和本机模型协议夹具完成首轮后，使用正式 createTurn 接受第二轮，断言 202、不同 Turn、多个 Rust 流式增量、succeeded 及两条用户／两条完整助手消息。该测试不调用外部付费模型，不代表用户模型能力已经修正。
+- 深色英文、浅色中文及窄面板验证通过，失败卡片不覆盖输入；临时预览和文件已清理。TypeScript／Vite、Rust release、NSIS 构建成功，保留 rc.70 Sidecar，更新产物哈希与排错说明。保持 main 自动提交，不创建或切换分支。提交主题：`fix(studio): surface failed conversation runs and diagnostics`。

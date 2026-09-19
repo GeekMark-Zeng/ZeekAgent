@@ -494,5 +494,9 @@
   "Session restored.": "\u4f1a\u8bdd\u5df2\u6062\u590d\u3002",
   "No archived sessions.": "\u6682\u65e0\u5df2\u5f52\u6863\u4f1a\u8bdd\u3002",
   "Your conversations will appear here.": "\u65b0\u5bf9\u8bdd\u5c06\u663e\u793a\u5728\u8fd9\u91cc\u3002",
-  "Directory not found": "\u76ee\u5f55\u4e0d\u5b58\u5728"
+  "Directory not found": "\u76ee\u5f55\u4e0d\u5b58\u5728",
+  "Run failed": "\u8fd0\u884c\u5931\u8d25",
+  "View failure details": "\u67e5\u770b\u5931\u8d25\u8be6\u60c5",
+  "The run failed. Open the failure details to inspect the execution attempts.": "\u8fd0\u884c\u5931\u8d25\u3002\u8bf7\u6253\u5f00\u5931\u8d25\u8be6\u60c5\u67e5\u770b\u6267\u884c\u8bb0\u5f55\u3002",
+  "Review model capabilities and the intent model in Settings, then send again.": "\u8bf7\u5728\u8bbe\u7f6e\u4e2d\u6838\u5bf9\u6a21\u578b\u80fd\u529b\u548c\u610f\u56fe\u5206\u6790\u6a21\u578b\uff0c\u4fee\u6b63\u540e\u518d\u6b21\u53d1\u9001\u3002"
 }

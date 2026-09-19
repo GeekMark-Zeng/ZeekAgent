@@ -118,6 +118,27 @@
   margin: 10px 0;
   line-height: 1.6;
 }
+.run-failure-notice {
+  margin: 16px 0;
+  padding: 16px;
+  border: 1px solid color-mix(in srgb, var(--red) 45%, var(--line));
+  border-radius: 12px;
+  background: var(--surface);
+  overflow-wrap: anywhere;
+}
+.run-failure-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--red);
+}
+.run-failure-notice p {
+  margin: 10px 0 14px;
+  line-height: 1.6;
+}
+.phase-strip .failed {
+  color: var(--red);
+}
 @media (max-width: 760px) {
   .message.user {
     max-width: 95%;

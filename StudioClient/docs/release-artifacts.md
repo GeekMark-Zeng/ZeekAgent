@@ -4,13 +4,13 @@
 
 | 产物 | 字节数 | SHA-256 |
 |---|---:|---|
-| `src-tauri/target/release/zeekagent-studio.exe` | 16888832 | `a7014245f59947b4a273d1d432ee3e5f6d34b9c8633501f1dbb2b46c229caedc` |
+| `src-tauri/target/release/zeekagent-studio.exe` | 16888832 | `f5720fe4d2b38ed7416f892f1efc20677b87f4c891b6e75b072e4317b6bc989d` |
 | `src-tauri/target/release/zeekagent-core.exe` | 232448 | `01073cb9d92d2596b6822bf520d0fa5a64e88dff935ca2634c0d63405f9c4cb9` |
-| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 56338204 | `f8a83e1f0f7d39d8a2110253619ab483f6f0ca5a577366796ef969bca4765234` |
+| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 56333070 | `4549542bef519bc7e336b160794c4ded6ce9192d4ad6734b3baef3bccf73fa75` |
 
 产物保留在本机构建目录，不提交二进制到 Git。使用 `npm run desktop:build` 可以重新构建；不同构建环境或构建时间可能产生不同二进制校验值。
 
-上述产物在 S43 从 main 重新构建，新增随文字内容自适应的消息输入框，支持增高／收回、长草稿内部滚动及面板／字体变化重新测量。25 项定向测试、深浅主题浏览器验证和桌面构建通过。保留 S40／S42 的 rc.70 工作区与会话生命周期功能及对应联调证据，本次未改动服务端。
+上述产物在 S44 从 main 重新构建，补充对话内运行失败原因、当前代次失败阶段和执行诊断入口。28 项前端、1 项真实 Rust／CoreService 后续轮次联调、双主题浏览器验证及桌面构建通过。保留自适应输入框、rc.70 工作区与会话生命周期等既有功能；本次未改动服务端或用户模型配置。
 
 服务包版本仍为 0.1.0rc2，旧包不代表拥有 rc.70。本次 runtime sourceHash 为 `c383fec889f8110e0b084346f8e4235462bf3c91cfed3ec2d4598fcad8ab868a`。外部服务模式也需同步升级；数据库升级及回滚约束见 [运行升级说明](run-and-debug.md#rc70-工作区删除与会话清理升级)。
 

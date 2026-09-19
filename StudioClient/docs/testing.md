@@ -414,3 +414,12 @@ npm run desktop:build
 - 隔离浏览器预览使用生产 Composer 与样式，无模型调用：三行文本高度 74px；660px 面板收窄至 340px 后按软换行增长；40 行长文本在 600px／300px 面板内分别限制为约 239px／119px，末尾粘贴光标可见。清空后回到 36px、无内部滚动，页面滚动位置为 0。深浅主题和系统／衬线字体正常，浏览器错误日志为空。
 - `npm run desktop:build` 通过 TypeScript、Vite、Rust release 和 NSIS 打包。既有 ui-vendor 大块提示不阻断构建；Sidecar 源码未变更，复用 rc.70 运行时。
 - 改动限于输入区尺寸与滚动行为，没有修改请求协议、Rust 或 CoreService，因此未运行全量套件。浏览器验证不等同于新增原生桌面端到端验收；临时夹具及服务已清理。
+
+## S44：后续轮次与失败反馈（2026-09-19）
+
+- 先运行 conversation-failure，四项全部失败，确认对话区缺少失败提示。修复后执行 `npm test -- tests/conversation-failure.test.tsx tests/conversation-actions.test.tsx tests/run-projection.test.ts tests/new-conversation.test.tsx`，四文件／28 项通过。
+- 新测试使用实际 ConversationPage、Composer、useRunStream 和 RunProjection，通过桥接夹具模拟第二轮被接受、终态失败、第三轮正常发送；断言原因可见、历史保留、不误提交 steer，重新打开能读取当前代次阶段原因。缺失原因和旧代次原因也有独立断言。
+- `cargo test --manifest-path src-tauri/Cargo.toml --no-default-features --test live_followup -- --ignored`：一项通过。正式 Rust CoreClient 对临时 CoreService 提交第二轮，验证 HTTP 202、独立 Turn、SSE 多个增量、终态 succeeded 和两轮完整消息。使用本机协议模型及关闭独立分析流水线的既有夹具，验证后续轮次协议，不验证外部 Provider 能力。
+- 对真实故障仅只读检查已关闭服务的持久状态，确认第二轮因模型能力声明失败；没有改写真实会话或模型配置。没有为诊断启动真实用户 profile，也没有外部模型调用。
+- 深色英文、浅色中文／窄面板浏览器验证通过，输入框可继续编辑，浏览器错误日志为空；临时页面与服务清理完成。类型检查、717 项静态文案检查和完整桌面构建通过，未新增原生窗口端到端验收。
+- 只运行受影响前端模块及一项原生 API 联调，未执行全量前端、Rust 或 CoreService 套件；服务实现与请求协议没有修改。

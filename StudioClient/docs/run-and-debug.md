@@ -229,3 +229,17 @@ rc.69 适配的 Studio 在 POST sessions 时携带完整首条 input，立即返
 服务包名仍为 0.1.0rc2，旧 rc2／rc.68 包不包含本次新接口。内置模式通过 `npm run desktop:dev`／`npm run desktop:build` 按源码指纹更新运行时；安装版使用更新包。外部模式必须同步升级服务，不能仅更新 React。当前产物见 [构建清单](release-artifacts.md)。
 
 客户端保留创建请求 90 秒传输上限，但不主动等标题；标题 Job 的 60 秒上限由服务执行。未知创建响应使用原幂等键重试，重放可能仍返回旧临时标题，客户端会重新 GET 最新 Session。手动改名优先，未知用量不补零。没有数据库迁移，现有会话的后续消息／分叉／导入继续使用各自入口。
+
+## 首轮有回复，后续消息没有回复
+
+后续消息仍调用 `POST /api/v1/sessions/{session_id}/turns`。202 仅表示已接受；应继续检查该响应的 Run、流式终态与失败阶段，不能把“已发送”当作“已成功回复”。新版 Studio 会在对话区显示失败卡片和诊断入口，失败后可继续编辑消息。
+
+如果原因是 `This stage requires structured output or tool calling support.`，请到「设置 → 服务商与模型」核对该模型的工具调用／结构化输出声明，并检查「模型用途」中意图分析使用的模型。对应阶段至少需要其中一种能力；只启用接入方真实支持的能力，否则选择兼容模型。保存后发送新一轮，已有失败 Run 的配置快照不会随设置变化。
+
+2026-09-19 的实际排查中，问候首轮跳过了独立意图分析；下一轮开发请求需要该阶段，但冻结模型的两项能力都为 false，因此被服务明确终止。这属于运行配置不满足阶段要求，客户端此前未显示失败原因进一步造成了“没有响应”的误解。客户端修复不会自动修改模型声明。
+
+可以在 StudioClient 目录使用以下命令验证后续轮次与 Rust SSE；测试启动临时 profile 和本机协议模型，不使用真实 Provider：
+
+```powershell
+cargo test --manifest-path src-tauri/Cargo.toml --no-default-features --test live_followup -- --ignored
+```
