@@ -181,7 +181,17 @@ class EventLog:
         async with self._snapshot() as connection:
             window = await event_window(connection)
             position = window.position(scope, cursor)
-            query = select(tables.events).where(tables.events.c.sequence > position)
+            from zeekagent.persistence.conversation_tables import sessions
+
+            query = select(tables.events).where(
+                tables.events.c.sequence > position,
+                (tables.events.c.type == "configuration.changed")
+                | ~select(sessions.c.id)
+                .where(
+                    sessions.c.id == tables.events.c.session_id, sessions.c.deleted_at.is_not(None)
+                )
+                .exists(),
+            )
             if scope.session_id is not None:
                 query = query.where(tables.events.c.session_id == scope.session_id)
             if scope.run_id is not None:

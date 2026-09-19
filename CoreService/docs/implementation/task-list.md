@@ -6,6 +6,16 @@
 
 设计基线为 [架构](../architecture/architecture-design.md)、D01–D74、[122 项需求](../requirements/requirements-coverage.md)、[运行契约](../architecture/api-runtime-contract.md)、[存储与工作流契约](../architecture/storage-workflow-contract.md) 和 [OpenAPI](../api/openapi/README.md)。历史文档中“待授权实现”的文字描述设计阶段，本次明确授权已满足该门槛。
 
+## RLC：工作区与会话生命周期（2026-09-19）
+
+- [x] RLC01 确认删除语义：工作区逻辑删除并级联隐藏所属会话；单独会话删除物理清理消息/可回收数据，保留其他会话引用。
+- [x] RLC02 工作区归档/恢复、过滤、数据库升级及新任务准入约束。
+- [x] RLC03 工作区删除、会话删除与后台清理；活动任务/待核对操作保护、共享数据保留。
+- [x] RLC04 删除后的访问与搜索控制、分页/幂等/事件处理和定向验证。
+- [x] RLC05 同步 API/OpenAPI、能力/兼容性/实施文档并提交。
+
+RLC 验收：134 项不同定向场景全部通过；ruff、mypy、OpenAPI/运行时目录及 4,922 个本地文档路径检查通过。未运行全量套件；所有删除测试仅操作临时数据。提交标题 `feat(core): add workspace archive and durable session deletion`，详见[生命周期说明](resource-lifecycle.md)和[实施记录](progress.md)。
+
 ## STA：首轮优先与异步标题（2026-09-19）
 
 - [x] STA01 复现标题阻塞首轮，并检查首轮消息、SSE 回放和工作副本等待链路。

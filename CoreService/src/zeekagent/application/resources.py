@@ -20,11 +20,13 @@ from zeekagent.domain.resources import (
     SessionPatch,
     Workspace,
     WorkspaceCreate,
+    WorkspacePatch,
 )
 from zeekagent.domain.serialization import content_digest, new_id, utc_now
 from zeekagent.integrations.process_flags import creation_flags
 from zeekagent.persistence import conversation_tables as tables
 from zeekagent.persistence.pagination import Paginator
+from zeekagent.persistence.resource_scope import require_session, require_workspace
 from zeekagent.persistence.transactions import Database, MutationResult, Transaction
 
 
@@ -38,6 +40,8 @@ def workspace_record(row: RowMapping) -> Workspace:
         name=row["display_name"],
         vcs_kind=row["vcs_kind"],
         configuration_version=row["configuration_version"],
+        archived=row["archived_at"] is not None,
+        deleted_at=row["deleted_at"],
     )
 
 
@@ -57,6 +61,9 @@ def session_record(row: RowMapping) -> Session:
         active_run_id=row["active_run_id"],
         archived=row["archived_at"] is not None,
         context_epoch=row["context_epoch"],
+        deleted_at=row["deleted_at"],
+        purged_at=row["purged_at"],
+        deletion_job_id=row["deletion_job_id"],
     )
 
 
@@ -119,18 +126,7 @@ class ResourceService:
 
     async def get_workspace(self, resource_id: str) -> Workspace:
         async with self.database.engine.connect() as connection:
-            row = (
-                (
-                    await connection.execute(
-                        select(tables.workspaces).where(tables.workspaces.c.id == resource_id)
-                    )
-                )
-                .mappings()
-                .one_or_none()
-            )
-        if row is None:
-            raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Workspace not found.", 404)
-        return workspace_record(row)
+            return workspace_record(await require_workspace(connection, resource_id))
 
     async def create_workspace(self, request: WorkspaceCreate, key: str | None) -> MutationResult:
         prepared: tuple[Path, Literal["git", "none"], dict[str, JsonValue]] | None = None
@@ -186,13 +182,20 @@ class ResourceService:
         )
 
     async def rename_workspace(self, resource_id: str, name: str, version: int) -> Workspace:
+        return await self.update_workspace(resource_id, WorkspacePatch(name=name), version)
+
+    async def update_workspace(
+        self, resource_id: str, request: WorkspacePatch, version: int
+    ) -> Workspace:
+        values = request.model_dump(exclude_unset=True)
+        if "name" in values:
+            values["display_name"] = values.pop("name")
+        if "archived" in values:
+            values["archived_at"] = utc_now().isoformat() if values.pop("archived") else None
+        values["updated_at"] = utc_now().isoformat()
         async with self.database.transaction() as transaction:
-            await transaction.update_versioned(
-                tables.workspaces,
-                resource_id,
-                version,
-                {"display_name": name, "updated_at": utc_now().isoformat()},
-            )
+            await require_workspace(transaction.connection, resource_id)
+            await transaction.update_versioned(tables.workspaces, resource_id, version, values)
             row = (
                 (
                     await transaction.connection.execute(
@@ -207,20 +210,34 @@ class ResourceService:
         return resource
 
     async def list_workspaces(
-        self, limit: int, cursor: str | None, snapshot_cursor: str | None
+        self,
+        limit: int,
+        cursor: str | None,
+        snapshot_cursor: str | None,
+        archived: bool | None = None,
+        deleted: bool = False,
     ) -> SnapshotPage:
         async def reader(transaction: Transaction) -> list[dict[str, JsonValue]]:
+            statement = select(tables.workspaces).where(
+                tables.workspaces.c.deleted_at.is_not(None)
+                if deleted
+                else tables.workspaces.c.deleted_at.is_(None)
+            )
+            if archived is not None:
+                statement = statement.where(
+                    tables.workspaces.c.archived_at.is_not(None)
+                    if archived
+                    else tables.workspaces.c.archived_at.is_(None)
+                )
             rows = (
                 await transaction.connection.execute(
-                    select(tables.workspaces).order_by(
-                        tables.workspaces.c.created_at, tables.workspaces.c.id
-                    )
+                    statement.order_by(tables.workspaces.c.created_at, tables.workspaces.c.id)
                 )
             ).mappings()
             return [workspace_record(row).model_dump(mode="json") for row in rows]
 
         return await self.paginator.page(
-            {"resource": "workspaces"},
+            {"resource": "workspaces", "archived": archived, "deleted": deleted},
             reader,
             limit=limit,
             cursor=cursor,
@@ -229,24 +246,16 @@ class ResourceService:
 
     async def get_session(self, resource_id: str) -> Session:
         async with self.database.engine.connect() as connection:
-            row = (
-                (
-                    await connection.execute(
-                        select(tables.sessions).where(tables.sessions.c.id == resource_id)
-                    )
-                )
-                .mappings()
-                .one_or_none()
-            )
-        if row is None:
-            raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Session not found.", 404)
-        return session_record(row)
+            return session_record(await require_session(connection, resource_id))
 
     async def prepare_session(self, request: SessionCreate) -> Session:
         """Prepare an internal session seed without making it externally visible."""
         effective_mode = request.mode
         if request.workspace_id is not None:
-            workspace = await self.get_workspace(request.workspace_id)
+            async with self.database.engine.connect() as connection:
+                workspace = workspace_record(
+                    await require_workspace(connection, request.workspace_id, writable=True)
+                )
             if "mode" not in request.model_fields_set:
                 from zeekagent.configuration.files import load_document
 
@@ -271,16 +280,8 @@ class ResourceService:
 
     async def insert_session(self, transaction: Transaction, resource: Session) -> Session:
         """Persist a prepared seed inside an import, fork, or first-message transaction."""
-        if (
-            resource.workspace_id is not None
-            and await transaction.connection.scalar(
-                select(tables.workspaces.c.id).where(
-                    tables.workspaces.c.id == resource.workspace_id
-                )
-            )
-            is None
-        ):
-            raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Workspace not found.", 404)
+        if resource.workspace_id is not None:
+            await require_workspace(transaction.connection, resource.workspace_id, writable=True)
         await transaction.connection.execute(
             insert(tables.sessions).values(
                 id=resource.id,
@@ -357,6 +358,7 @@ class ResourceService:
         values["updated_at"] = utc_now().isoformat()
 
         async def change(transaction: Transaction) -> MutationResult:
+            await require_session(transaction.connection, resource_id)
             if "title" in values:
                 from zeekagent.persistence.session_titles import protect_manual_title
 
@@ -399,16 +401,22 @@ class ResourceService:
         workspace_id: str | None,
         archived: bool | None,
         parent_session_id: str | None,
+        deleted: bool = False,
     ) -> SnapshotPage:
         query: dict[str, JsonValue] = {
             "resource": "sessions",
+            "deleted": deleted,
             "workspace_id": workspace_id,
             "archived": archived,
             "parent_session_id": parent_session_id,
         }
 
         async def reader(transaction: Transaction) -> list[dict[str, JsonValue]]:
-            statement = select(tables.sessions)
+            statement = select(tables.sessions).where(
+                tables.sessions.c.deleted_at.is_not(None)
+                if deleted
+                else tables.sessions.c.deleted_at.is_(None)
+            )
             if workspace_id is not None:
                 statement = statement.where(tables.sessions.c.workspace_id == workspace_id)
             if parent_session_id is not None:

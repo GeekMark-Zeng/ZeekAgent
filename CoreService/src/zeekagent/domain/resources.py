@@ -70,11 +70,14 @@ class WorkspaceCreate(StrictModel):
         return value
 
 
-class WorkspacePatch(StrictModel):
-    name: NonemptyString
+class WorkspacePatch(PatchModel):
+    name: NonemptyString | None = None
+    archived: StrictBool | None = None
 
 
 class Workspace(Resource):
+    archived: bool = False
+    deleted_at: datetime | None = None
     root_path: str
     name: str
     vcs_kind: Literal["git", "none"]
@@ -100,6 +103,9 @@ class SessionPatch(PatchModel):
 
 
 class Session(Resource):
+    deleted_at: datetime | None = None
+    purged_at: datetime | None = None
+    deletion_job_id: NonemptyString | None = None
     workspace_id: NonemptyString | None
     title: str
     mode: str

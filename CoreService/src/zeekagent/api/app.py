@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager, suppress
 
 import httpx
 import httpx2
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
@@ -28,6 +28,7 @@ from zeekagent.api.forks import router as forks_router
 from zeekagent.api.git_operations import router as git_operations_router
 from zeekagent.api.installations import router as installations_router
 from zeekagent.api.jobs import router as jobs_router
+from zeekagent.api.lifecycle import LifecycleGateMiddleware, visible_resources
 from zeekagent.api.mcp_connections import router as mcp_connections_router
 from zeekagent.api.mcp_servers import router as mcp_servers_router
 from zeekagent.api.memories import router as memories_router
@@ -81,6 +82,7 @@ from zeekagent.application.plugins import PluginService
 from zeekagent.application.processes import ProcessService
 from zeekagent.application.provider_tests import ProviderTests
 from zeekagent.application.providers import ProviderService
+from zeekagent.application.resource_lifecycle import ResourceLifecycle
 from zeekagent.application.resources import ResourceService
 from zeekagent.application.run_continuations import RunContinuationService
 from zeekagent.application.runs import RunService
@@ -163,6 +165,14 @@ def create_app(
             )
             await app.state.providers.recover()
             app.state.jobs = JobService(connections.business)
+            assert connections.saver is not None
+            app.state.lifecycle = ResourceLifecycle(
+                connections.business,
+                app.state.jobs,
+                app.state.artifacts,
+                connections.saver,
+                settings,
+            )
             app.state.plugins = PluginService(connections.business, settings)
             app.state.installation_plans = InstallationPlanService(
                 app.state.artifacts, app.state.jobs, settings
@@ -402,6 +412,9 @@ def create_app(
                     app.state.jobs,
                     {
                         "session_title": JobHandler(titles.execute, 60, titles.publish),
+                        "session_delete": JobHandler(
+                            app.state.lifecycle.execute, 900, app.state.lifecycle.publish
+                        ),
                         "model_discovery": JobHandler(
                             app.state.model_discovery.execute,
                             settings.limits.tool_timeout_seconds,
@@ -531,6 +544,7 @@ def create_app(
         version=__version__,
         description="Implemented core service endpoints. See the design documents for V1 scope.",
         lifespan=lifespan,
+        dependencies=[Depends(visible_resources)],
         docs_url=None,
         redoc_url=None,
         responses={
@@ -540,6 +554,7 @@ def create_app(
     )
     app.state.settings = settings
     app.state.connections = connections
+    app.add_middleware(LifecycleGateMiddleware)
     app.add_middleware(JSONBodyMiddleware, max_bytes=settings.max_request_bytes)
     app.add_middleware(LocalAccessMiddleware, settings=settings)
     app.include_router(conversations_router)

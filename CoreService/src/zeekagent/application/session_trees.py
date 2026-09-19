@@ -37,6 +37,11 @@ async def read_tree(database: Database, session_id: str, max_sessions: int) -> S
             root = session_record(row)
             if root.parent_session_id is None:
                 break
+            parent_deleted = await transaction.connection.scalar(
+                select(sessions.c.deleted_at).where(sessions.c.id == root.parent_session_id)
+            )
+            if parent_deleted is not None:
+                break
             identifier = root.parent_session_id
         result, frontier, seen = [root], [root.id], {root.id}
         while frontier:
@@ -46,6 +51,7 @@ async def read_tree(database: Database, session_id: str, max_sessions: int) -> S
                         select(sessions)
                         .where(
                             sessions.c.parent_session_id.in_(frontier),
+                            sessions.c.deleted_at.is_(None),
                         )
                         .order_by(sessions.c.id)
                     )

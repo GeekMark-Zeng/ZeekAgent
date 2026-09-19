@@ -77,6 +77,7 @@
 | [SessionFromMessage](#sessionfrommessage) | runtime |
 | [SessionStarted](#sessionstarted) | runtime |
 | [SessionTitleJobResult](#sessiontitlejobresult) | jobs |
+| [SessionDeleteJobResult](#sessiondeletejobresult) | jobs |
 | [SessionPatch](#sessionpatch) | runtime |
 | [SessionTree](#sessiontree) | runtime |
 | [Message](#message) | runtime |
@@ -758,8 +759,10 @@ object
 | `configuration_version` | integer | 是 | - |  minimum=1 |
 | `execution_backends` | array<[ExecutionMode](api-models.md#executionmode)> | 否 | - |  |
 | `diagnostics` | array<[Diagnostic](api-models.md#diagnostic)> | 否 | - |  |
+| `archived` | boolean | 否 | false | 当前归档状态。 |
+| `deleted_at` | date-time / null | 否 | null | 逻辑删除时间，仅维护列表可见。 |
 
-允许额外字段
+拒绝未声明字段
 
 ### `WorkspaceCreate`
 
@@ -774,9 +777,10 @@ object
 
 | 字段 | 类型 | 必填 | 默认值 | 说明 |
 |---|---|---|---|---|
-| `name` | string | 是 | - |  minLength=1 |
+| `name` | string | 否 | - |  minLength=1 |
+| `archived` | boolean | 否 | - | true 归档，false 恢复。 |
 
-拒绝未声明字段
+至少提供一个字段；不接受 null。拒绝未声明字段
 
 ### `EffectiveConfiguration`
 
@@ -841,6 +845,8 @@ object
 | `context_epoch` | integer | 是 | - |  minimum=0 |
 
 允许额外字段
+
+新增生命周期字段：`deleted_at`、`purged_at`（date-time/null），以及 `deletion_job_id`（string/null）；均默认 null。普通访问不返回已删除会话，维护列表 deleted=true 可读取这些字段。
 
 ### `SessionFromMessage`
 
@@ -4678,3 +4684,19 @@ ProviderDefinition 增加可选 bedrock，仅 chatbedrock 必填。BedrockOption
 拒绝未声明字段。
 
 具体行为与约束见[实现说明](../implementation/workflow-runtime.md)。
+
+
+### `SessionDeleteJobResult`
+
+JobResult 新增 kind=session_delete 分支，Job.kind 同步新增该枚举。
+
+| 字段 | 类型 | 含义 |
+|---|---|---|
+| kind | session_delete | 固定判别字段 |
+| session_id | string | 被清理会话 |
+| deleted_messages | integer ≥ 0 | 删除的无剩余引用消息数 |
+| retained_shared_messages | integer ≥ 0 | 仍被引用而保留的消息数 |
+| deleted_artifacts | integer ≥ 0 | 回收产物记录数 |
+| deleted_snapshots | integer ≥ 0 | 回收文件快照数 |
+| deleted_blobs | integer ≥ 0 | 最终确认无引用并清理的 digest 数，重试包含已不存在文件 |
+| deleted_working_copies | integer ≥ 0 | 完成清理的托管副本数 |

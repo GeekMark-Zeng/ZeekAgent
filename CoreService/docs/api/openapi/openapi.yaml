@@ -1,11 +1,11 @@
 openapi: 3.1.0
 info:
   title: ZeekAgent CoreService API
-  version: 1.0.0-rc.69
-  description: Design contract for the local single-user ZeekAgent core service. The running service exports its implemented
-    subset separately at /openapi.json. Client authentication is not used; loopback, Host and browser Origin restrictions
-    still apply. Python/JS workflow code nodes, PTY, master-password unlock, marketplaces and cloud synchronization are not
-    V1 endpoints.
+  version: 1.0.0-rc.70
+  description: Design contract for the local single-user ZeekAgent core service. The running service exports its
+    implemented subset separately at /openapi.json. Client authentication is not used; loopback, Host and browser
+    Origin restrictions still apply. Python/JS workflow code nodes, PTY, master-password unlock, marketplaces and
+    cloud synchronization are not V1 endpoints.
 jsonSchemaDialect: https://spec.openapis.org/oas/3.1/dialect/base
 servers:
 - url: http://127.0.0.1:{port}
@@ -924,6 +924,8 @@ components:
       $ref: ./schemas/provider-options.yaml#/SpendGuardOptions
     CloudIdentityOptions:
       $ref: ./schemas/provider-options.yaml#/CloudIdentityOptions
+    SessionDeleteJobResult:
+      $ref: schemas/jobs.yaml#/SessionDeleteJobResult
   parameters:
     IfMatch:
       name: If-Match

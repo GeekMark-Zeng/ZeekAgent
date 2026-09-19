@@ -22,6 +22,7 @@ from zeekagent.persistence.fork_anchors import anchor_message
 from zeekagent.persistence.history_queries import message_view
 from zeekagent.persistence.message_epochs import message_epoch
 from zeekagent.persistence.pagination import Paginator
+from zeekagent.persistence.resource_scope import require_session
 from zeekagent.persistence.search import match_expression, search_tokens
 from zeekagent.persistence.transactions import Database, Transaction
 
@@ -43,8 +44,7 @@ class HistoryService:
             .mappings()
             .one_or_none()
         )
-        if session is None:
-            raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Session not found.", 404)
+        session = await require_session(transaction.connection, session_id)
         if session["archived_at"] is not None:
             raise ServiceError(ErrorCode.PERMISSION_DENIED, "The session is archived.", 403)
         ordinal = 1 + int(
@@ -111,8 +111,7 @@ class HistoryService:
             .mappings()
             .one_or_none()
         )
-        if session is None:
-            raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Session not found.", 404)
+        session = await require_session(transaction.connection, session_id)
         if (
             turn_id is not None
             and await transaction.connection.scalar(
@@ -253,12 +252,29 @@ class HistoryService:
         async with self.database.engine.connect() as connection:
             value = await connection.scalar(
                 select(tables.message_versions.c.snapshot_json)
-                .join(
-                    tables.messages,
-                    (tables.messages.c.id == tables.message_versions.c.message_id)
-                    & (tables.messages.c.version == tables.message_versions.c.version),
+                .select_from(
+                    tables.session_messages.join(
+                        tables.sessions,
+                        tables.sessions.c.id == tables.session_messages.c.session_id,
+                    )
+                    .join(
+                        tables.messages,
+                        tables.messages.c.id == tables.session_messages.c.message_id,
+                    )
+                    .join(
+                        tables.message_versions,
+                        (tables.message_versions.c.message_id == tables.messages.c.id)
+                        & (
+                            tables.message_versions.c.version
+                            == func.coalesce(
+                                tables.session_messages.c.frozen_version, tables.messages.c.version
+                            )
+                        ),
+                    )
                 )
-                .where(tables.messages.c.id == message_id)
+                .where(tables.messages.c.id == message_id, tables.sessions.c.deleted_at.is_(None))
+                .order_by(tables.message_versions.c.version.desc())
+                .limit(1)
             )
         if value is None:
             raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Message not found.", 404)
@@ -305,13 +321,7 @@ class HistoryService:
         )
 
     async def _require_session(self, transaction: Transaction, session_id: str) -> None:
-        if (
-            await transaction.connection.scalar(
-                select(tables.sessions.c.id).where(tables.sessions.c.id == session_id)
-            )
-            is None
-        ):
-            raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Session not found.", 404)
+        await require_session(transaction.connection, session_id)
 
     async def list_messages(
         self,
@@ -363,7 +373,7 @@ class HistoryService:
             ) from exc
 
         async def reader(transaction: Transaction) -> list[dict[str, JsonValue]]:
-            filters = ["zeek_message_search MATCH :match"]
+            filters = ["zeek_message_search MATCH :match", "s.deleted_at IS NULL"]
             parameters: dict[str, str] = {"match": expression}
             for column, name, value in (
                 ("s.workspace_id", "workspace_id", workspace_id),

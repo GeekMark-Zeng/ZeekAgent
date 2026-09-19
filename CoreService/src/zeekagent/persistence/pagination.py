@@ -110,6 +110,9 @@ class Paginator:
                 )
             )
             items = await reader(transaction)
+            from zeekagent.persistence.resource_visibility import filter_items
+
+            items = await filter_items(connection, items, deleted=query.get("deleted") is True)
             if items:
                 await connection.execute(
                     insert(tables.list_snapshot_items),

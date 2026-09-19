@@ -19,8 +19,9 @@
 | 阅读目的 | 建议顺序 |
 |---|---|
 | 了解当前服务能做什么 | [当前能力、全部 API 与内置 Provider](implementation/current-capabilities.md) |
-| 查看实现任务与提交进度 | [首条消息创建会话](implementation/session-start.md) | 自动标题、原子首轮、LangChain 复用与客户端迁移 |
-| [任务清单](implementation/task-list.md) → [实施记录](implementation/progress.md) |
+| 首条消息创建会话 | [自动标题、原子首轮与客户端迁移](implementation/session-start.md) |
+| 查看实现任务与提交进度 | [任务清单](implementation/task-list.md) → [实施记录](implementation/progress.md) |
+| 归档、删除与物理清理 | [工作区与会话生命周期](implementation/resource-lifecycle.md) |
 | 审阅完整方案 | [架构总览](architecture/architecture-design.md) → [已确认决策](architecture/architecture-decisions.md) → [需求覆盖矩阵](requirements/requirements-coverage.md) |
 | 了解原始需求及范围变化 | [功能设计蓝图](requirements/pre-design.md) → [已确认决策](architecture/architecture-decisions.md) → [需求覆盖矩阵](requirements/requirements-coverage.md) |
 | 准备实现核心服务 | [技术栈](architecture/technical-stack.md) → [架构总览](architecture/architecture-design.md) → [运行契约](architecture/api-runtime-contract.md) → [存储与工作流契约](architecture/storage-workflow-contract.md) |

@@ -78,6 +78,10 @@ class RunDispatcher:
             run = Run.model_validate(value)
             await self.runs.finish(run.id, run.generation, "cancelled")
 
+    async def _execute(self, run: Run) -> None:
+        async with self.runs.database.maintenance.use():
+            await self.driver.execute(run)
+
     async def _loop(self) -> None:
         while not self.stopping:
             self.wake.clear()
@@ -94,7 +98,7 @@ class RunDispatcher:
                     run = await self.runs.claim(self.owner, tuple(self.workers))
                     if run is None:
                         break
-                    worker = asyncio.create_task(self.driver.execute(run))
+                    worker = asyncio.create_task(self._execute(run))
                     self.workers[run.id] = worker
                     worker.add_done_callback(lambda _: self.notify())
             except Exception:

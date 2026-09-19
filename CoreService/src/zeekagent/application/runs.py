@@ -250,8 +250,9 @@ class RunService:
             .mappings()
             .one_or_none()
         )
-        if session is None:
-            raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Session not found.", 404)
+        from zeekagent.persistence.resource_scope import require_session
+
+        session = await require_session(transaction.connection, session_id, writable=True)
         if prepared_version is not None and session["version"] != prepared_version:
             raise ServiceError(
                 ErrorCode.DEPENDENCY_CONFLICT,

@@ -43,6 +43,13 @@ TRANSITIONS: dict[RunStatus, frozenset[str]] = {
 
 
 async def run_row(connection: AsyncConnection, run_id: str) -> RowMapping:
+    from zeekagent.persistence.resource_scope import require_session
+
+    owner = await connection.scalar(
+        select(tables.runs.c.session_id).where(tables.runs.c.id == run_id)
+    )
+    if owner is not None:
+        await require_session(connection, owner)
     row = await connection.execute(select(tables.runs).where(tables.runs.c.id == run_id))
     value = row.mappings().one_or_none()
     if value is None:

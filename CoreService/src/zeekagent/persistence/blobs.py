@@ -64,3 +64,7 @@ class BlobStore:
                 "The artifact bytes are missing or failed integrity verification.",
                 503,
             ) from exc
+
+    def remove(self, digest: str) -> None:
+        """Called only with the exclusive maintenance gate and proven zero references."""
+        self._path(digest).unlink(missing_ok=True)

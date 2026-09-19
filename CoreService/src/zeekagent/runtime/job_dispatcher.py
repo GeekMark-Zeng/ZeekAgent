@@ -53,6 +53,13 @@ class JobDispatcher:
         self.wake.set()
 
     async def _execute(self, lease: JobLease) -> None:
+        if lease.job.kind == "session_delete":
+            await self._execute_guarded(lease)
+        else:
+            async with self.jobs.database.maintenance.use():
+                await self._execute_guarded(lease)
+
+    async def _execute_guarded(self, lease: JobLease) -> None:
         handler = self.handlers[lease.job.kind]
         try:
             with tracing_context(enabled=False):

@@ -72,6 +72,9 @@ class ForkService:
             )
             if source_row is None:
                 raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Source session not found.", 404)
+            from zeekagent.persistence.resource_scope import require_session
+
+            await require_session(transaction.connection, source_id, writable=True)
             source = session_record(source_row)
             if preview.expires_at <= utc_now():
                 raise ServiceError(ErrorCode.PREVIEW_EXPIRED, "The fork preview expired.", 410)

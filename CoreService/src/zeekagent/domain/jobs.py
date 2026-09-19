@@ -13,6 +13,7 @@ from zeekagent.domain.runs import NonnegativeInt, Usage
 from zeekagent.domain.workflows import WorkflowConversionResult
 
 JobKind = Literal[
+    "session_delete",
     "session_title",
     "provider_test",
     "model_discovery",
@@ -34,6 +35,17 @@ JobKind = Literal[
 JobStatus = Literal[
     "queued", "running", "waiting_approval", "succeeded", "failed", "cancelled", "recovery_required"
 ]
+
+
+class SessionDeleteJobResult(StrictModel):
+    kind: Literal["session_delete"] = "session_delete"
+    session_id: NonemptyString
+    deleted_messages: NonnegativeInt = 0
+    retained_shared_messages: NonnegativeInt = 0
+    deleted_artifacts: NonnegativeInt = 0
+    deleted_snapshots: NonnegativeInt = 0
+    deleted_blobs: NonnegativeInt = 0
+    deleted_working_copies: NonnegativeInt = 0
 
 
 class SessionTitleJobResult(StrictModel):
@@ -179,6 +191,7 @@ class ApplyJobResult(StrictModel):
 
 JobResult = Annotated[
     SessionTitleJobResult
+    | SessionDeleteJobResult
     | ProviderTestJobResult
     | ModelDiscoveryJobResult
     | ExportJobResult

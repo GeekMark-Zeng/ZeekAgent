@@ -2,7 +2,7 @@
 
 [返回文档索引](../README.md) · [任务清单](task-list.md) · [实施记录](progress.md) · [API 详细参考](../api/api-reference.md)
 
-核对日期：**2026-09-19**。实现基线：RLS01–RLS04 加 CE 编码增强（提交见文末变更记录），包版本 `0.1.0rc2`，设计 API 版本 `1.0.0-rc.69`，内置接入目录修订 `2026-09-16.15`。本页描述当前源码能力；旧实施文档中的分阶段数字和“尚未接入”文字需结合其后续记录阅读。
+核对日期：**2026-09-19**。实现基线：RLS01–RLS04 加 CE 编码增强（提交见文末变更记录），包版本 `0.1.0rc2`，设计 API 版本 `1.0.0-rc.70`，内置接入目录修订 `2026-09-16.15`。本页描述当前源码能力；旧实施文档中的分阶段数字和“尚未接入”文字需结合其后续记录阅读。
 
 ## 1. 范围与阅读方式
 
@@ -10,8 +10,8 @@ CoreService 是 **Python 3.12 + FastAPI + LangGraph/LangChain 的本机单用户
 
 | 盘点项目 | 当前结果 | 含义 |
 |---|---|---|
-| 公共业务 API | **152 个操作，114 条路径** | 按 HTTP 方法与完整路径计数；已与运行时 OpenAPI 逐项比对 |
-| 设计数据模型 | **315 个 Schema** | 设计规范中的模型数，不等于业务功能数；运行时生成模型的拆分方式可能不同 |
+| 公共业务 API | **154 个操作，114 条路径** | 按 HTTP 方法与完整路径计数；已与运行时 OpenAPI 逐项比对 |
+| 设计数据模型 | **316 个 Schema** | 设计规范中的模型数，不等于业务功能数；运行时生成模型的拆分方式可能不同 |
 | 内置主 Agent | **2 个** | Build、Plan；另支持自定义主 Agent |
 | 内置子 Agent | **5 个** | code-reviewer、architect、tester、researcher、devops |
 | 已实现的固定名称 Agent 工具 | **25 个** | 实际暴露受 Agent、模型能力、工作区、权限及运行版本约束；MCP 动态工具另计 |
@@ -47,7 +47,7 @@ CoreService 是 **Python 3.12 + FastAPI + LangGraph/LangChain 的本机单用户
 
 | 能力 | 当前行为 | 相关 API / 说明 |
 |---|---|---|
-| 工作区管理 | 注册本地项目目录、列表、查询和元数据更新；多个会话共享项目配置 | [工作区管理](../api/api-reference.md#listworkspaces) |
+| 工作区管理 | 注册、查询、改名、归档/恢复；删除工作区级联逻辑删除会话；单独会话删除后台清理私有数据并保留共享引用 | [工作区管理](../api/api-reference.md#listworkspaces) |
 | 会话管理 | 创建、列表、查询、标题/归档状态及默认模型/模式更新；支持有工作区和无工作区会话 | [会话管理](../api/api-reference.md#createsession) |
 | 配置生效边界 | 模型、模式、思考强度、窗口及上下文 epoch 在接受时冻结；活动/排队/重启续跑不受之后默认值修改影响，权限收紧与目标撤销仍即时复核 | [配置恢复验收](configuration-continuation.md) |
 | 会话树 | 保存父子分叉关系，返回可供客户端展示的树 | [会话树](../api/api-reference.md#getsessiontree) |
@@ -509,7 +509,8 @@ Perplexity 可显式使用 Chat/Responses 两条路线，函数工具需 Respons
 | GET | `/api/v1/workspaces` | 列出已注册工作区 | [listWorkspaces](../api/api-reference.md#listworkspaces) |
 | POST | `/api/v1/workspaces` | 注册工作区 | [createWorkspace](../api/api-reference.md#createworkspace) |
 | GET | `/api/v1/workspaces/{workspace_id}` | 读取工作区 | [getWorkspace](../api/api-reference.md#getworkspace) |
-| PATCH | `/api/v1/workspaces/{workspace_id}` | 更新工作区元数据 | [patchWorkspace](../api/api-reference.md#patchworkspace) |
+| PATCH | `/api/v1/workspaces/{workspace_id}` | 改名、归档或恢复工作区 | [patchWorkspace](../api/api-reference.md#patchworkspace) |
+| DELETE | `/api/v1/workspaces/{workspace_id}` | 逻辑删除工作区及所属会话 | [deleteWorkspace](../api/api-reference.md#deleteworkspace) |
 | GET | `/api/v1/workspaces/{workspace_id}/configuration` | 读取解析后的工作区配置 | [getWorkspaceConfiguration](../api/api-reference.md#getworkspaceconfiguration) |
 | PATCH | `/api/v1/workspaces/{workspace_id}/configuration` | 更新工作区配置 | [patchWorkspaceConfiguration](../api/api-reference.md#patchworkspaceconfiguration) |
 | POST | `/api/v1/workspaces/{workspace_id}/imports` | 导入可移植工作区资料 | [importWorkspace](../api/api-reference.md#importworkspace) |
@@ -524,6 +525,7 @@ Perplexity 可显式使用 Chat/Responses 两条路线，函数工具需 Respons
 | GET | `/api/v1/sessions/{session_id}` | 读取会话 | [getSession](../api/api-reference.md#getsession) |
 | GET | `/api/v1/sessions/{session_id}/title-job` | 找回会话标题任务 | [getSessionTitleJob](../api/api-reference.md#getsessiontitlejob) |
 | PATCH | `/api/v1/sessions/{session_id}` | 更新会话默认值或归档状态 | [patchSession](../api/api-reference.md#patchsession) |
+| DELETE | `/api/v1/sessions/{session_id}` | 隐藏会话并提交物理清理 Job | [deleteSession](../api/api-reference.md#deletesession) |
 | GET | `/api/v1/sessions/{session_id}/tree` | 读取会话树 | [getSessionTree](../api/api-reference.md#getsessiontree) |
 | POST | `/api/v1/sessions/{session_id}/fork-previews` | 预览消息边界分叉 | [previewFork](../api/api-reference.md#previewfork) |
 | POST | `/api/v1/sessions/{session_id}/forks` | 创建独立消息分叉 | [createFork](../api/api-reference.md#createfork) |
@@ -1399,3 +1401,10 @@ ST 初步验证：19 个新增场景分批通过，34 项关联回归通过（�
 另新增 GET sessions/{session_id}/title-job，丢失创建响应后仍可找回标题任务及失败诊断；历史无标题任务会话返回 404。
 
 STA 验证完成：114 项不同场景通过（标题/创建 25、Job/Provider/评测/契约 52、SSE/Run/副本 37），未跑全量；类型检查、lint 和 OpenAPI 校验通过。任务清单 STA01–STA03 完成，提交标题 `fix(core): prioritize first replies and generate session titles asynchronously`。正常首轮丢失未复现，确认并修复的是同步标题阻塞首轮；未宣称恢复了已停止服务的具体故障现场。
+
+
+### 2026-09-19 · RLC：工作区和会话生命周期（rc.70）
+
+新增工作区归档/恢复与删除、会话物理清理 Job；工作区删除按用户选择级联逻辑删除会话，原目录保留。独立会话清理保留共享历史版本、附件和快照，清理失败可恢复。新增两个 DELETE，现为 154 操作/114 路径/316 Schema；内置 Provider 仍为 83 项，本次未修改 Provider 能力。
+
+Workspace/Session 增加生命周期字段，Job.kind 增加 session_delete；列表支持 deleted 维护过滤，工作区另支持 archived。删除会使旧分页快照失效并使相关旧创建幂等响应返回 410；普通访问隐藏已删除资源。数据库升级 0034，严格客户端与回滚要求见[兼容性记录](../api/breaking-changes.md)，实现边界见[生命周期说明](resource-lifecycle.md)。本记录与实现同批提交，实际验证结果见[实施记录](progress.md)。

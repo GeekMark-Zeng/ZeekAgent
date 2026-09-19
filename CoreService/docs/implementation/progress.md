@@ -1906,3 +1906,18 @@ SessionStarted 增加 title_job_id；接受时 title_usage 为 unavailable/null�
 验证去重后 **114 项通过，无失败/跳过**：首条消息/标题 25 项，Job 调度与恢复、Provider 依赖、评测和契约 52 项，SSE/Run/工作副本关联回归 37 项。分批原始输出为 22、2、52、38、4 个通过（包含已统计的重复元数据/契约检查，不直接相加）。初始失败复现日志保留，修复后通过；没有重复整套测试。因变更集中于标题 Job 与创建契约，运行受影响的定向集合，未重新运行 3,500 余项全量测试。
 
 mypy 检查 547 个源码文件通过，ruff、设计与运行时 OpenAPI、315 个 Schema、示例、模块化 YAML/JSON 一致性及修改文档本地文件链接检查通过。没有使用真实付费模型，真实标题质量仍由用户验收。实现/记录提交标题：`fix(core): prioritize first replies and generate session titles asynchronously`。所有改动限于 CoreService，没有修改客户端工作区内容。
+
+
+## 2026-09-19 · RLC01–RLC05 工作区与会话生命周期
+
+实现工作区归档/恢复与逻辑删除，删除工作区级联逻辑删除所属会话；单独会话删除立即隐藏并接受 session_delete Job，清理私有消息版本、索引、上下文/运行记录、原生 LangGraph checkpoints/writes、无剩余引用附件及托管工作副本。保留共享分叉历史、文件快照与原目录，支持同一路径重新登记；升级到 0034 前自动备份并验证外键。
+
+清理计划与数据库变更持久化后，再清理文件与框架检查点；失败 Job 使用既有恢复入口。读写门禁覆盖 HTTP、Run 和 Job 执行，等待期间查询/取消可通行，防止未登记的共享 blob 被回收。工作区级任务的未知 Operation 也阻止删除；此分支先用失败测试复现，再修正。SSE 非法作用域继续返回原 400，删除状态过滤不改变参数校验顺序。
+
+API rc.70：154 操作、114 路径、316 Schema。新增两个 DELETE；WorkspacePatch 支持 archived，列表支持 deleted 维护过滤；生命周期字段、新 Job 联合分支、分页失效、旧创建幂等响应 410 和数据库回退影响都已写入[兼容性文档](../api/breaking-changes.md)。能力清单末尾已追加本次变更，Provider 目录未改变。
+
+验证为 **134 项不同定向场景，全部通过，无遗留失败或跳过**。包括 14 项会话/工作区生命周期、1 项旧库迁移、2 项托管文件/Git 清理场景，以及 117 项既有会话、分叉、Job、执行、字段契约、数据库恢复、checkpoint 取消、SSE 与 OpenAPI 回归。测试开发中的失败仅重跑失败项；没有运行完整测试套件。
+
+全量 ruff、mypy 通过；模块化规范与紧凑 JSON 一致，OpenAPI 和全部 316 Schema 校验通过，154 个 operationId/方法/路径与运行时一致，4,922 个本地文档路径有效。源代码文件均不超过 1,500 行，改动仅位于 CoreService。Windows 临时 Git 仓库确认只注销托管 worktree 并保留原文件；真实用户数据未执行删除。旧 rc2 发布包未重建或替换。
+
+提交标题：`feat(core): add workspace archive and durable session deletion`。本记录与实现同次提交，可按标题定位。

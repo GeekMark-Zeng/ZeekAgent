@@ -2,7 +2,17 @@
 
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, Column, ForeignKey, Integer, String, Table, UniqueConstraint
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    Column,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Table,
+    UniqueConstraint,
+)
 
 from zeekagent.persistence.tables import metadata
 
@@ -20,11 +30,20 @@ workspaces = Table(
     "zeek_workspaces",
     metadata,
     *resource_columns(),
-    Column("canonical_root", String, nullable=False, unique=True),
+    Column("canonical_root", String, nullable=False),
     Column("display_name", String, nullable=False),
     Column("vcs_kind", String, nullable=False),
     Column("root_identity", JSON, nullable=False),
     Column("configuration_version", Integer, nullable=False, server_default="1"),
+    Column("archived_at", String),
+    Column("deleted_at", String),
+)
+
+Index(
+    "uq_zeek_workspace_active_root",
+    workspaces.c.canonical_root,
+    unique=True,
+    sqlite_where=workspaces.c.deleted_at.is_(None),
 )
 
 sessions = Table(
@@ -40,6 +59,9 @@ sessions = Table(
     Column("working_copy_id", String),
     Column("active_run_id", String),
     Column("archived_at", String),
+    Column("deleted_at", String),
+    Column("purged_at", String),
+    Column("deletion_job_id", String),
     Column("context_epoch", Integer, nullable=False, server_default="0"),
     Column("pin_version", Integer, nullable=False, server_default="1"),
     Column("context_revision", Integer, nullable=False, server_default="0"),

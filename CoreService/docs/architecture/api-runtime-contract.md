@@ -344,3 +344,8 @@ apply 仅处理已接受、未应用且依赖齐全的项。先预检全部选�
 POST /changesets/{id}/abandon 是新增的补齐接口：只有中断的合入 Job 且全部 Operation 已核对，才取消旧 Job 并创建只结算成功项的后台任务。仍有 unknown/running 或 Job 正在运行则拒绝；不能通过放弃绕过未知效果。原 Job resume 继续复用相同身份和冻结动作。
 
 changeset.changed 可以来自无 Run 的会话/Job，因此 run_id 和 generation 可空；job.status 与 changeset.changed 都用于通知读回最新版本。规范 rc.13 为 146 操作/109 路径/284 模型；完整实现与平台边界见[审核实施说明](../implementation/changesets.md)。
+
+
+## 2026-09-19 生命周期补充（rc.70）
+
+工作区归档阻止新会话/分叉/Run，已接受执行继续。工作区 DELETE 级联逻辑删除会话；会话 DELETE 接受 session_delete Job 并物理清理可回收记录及托管文件。两者均需要版本和幂等头，活动依赖和未知 Operation 拒绝删除。共享版本/内容按引用保留，普通入口隐藏删除状态，维护列表 deleted=true 允许查询清理信息。删除会使既有分页快照失效，并使相关已退役创建幂等响应返回 410。原生检查点使用 LangGraph adelete_thread。实现及升级边界见[生命周期说明](../implementation/resource-lifecycle.md)。

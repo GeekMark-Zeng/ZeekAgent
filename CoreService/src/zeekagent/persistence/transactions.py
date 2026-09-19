@@ -18,6 +18,7 @@ from zeekagent.domain.events import EventDraft, StoredEvent
 from zeekagent.domain.models import StrictModel
 from zeekagent.domain.serialization import new_id, sha256_hex, utc_now
 from zeekagent.persistence import tables
+from zeekagent.persistence.maintenance_gate import MaintenanceGate
 
 
 class MutationResult(StrictModel):
@@ -113,6 +114,12 @@ def _replay_result(existing: RowMapping | None, request_hash: str) -> MutationRe
             "This idempotency key was already used for a different request.",
             409,
         )
+    if existing["response_json"].get("body", {}).get("deleted_resource"):
+        raise ServiceError(
+            ErrorCode.RESOURCE_NOT_FOUND,
+            "The resource for this idempotent request was deleted.",
+            410,
+        )
     return MutationResult.model_validate(existing["response_json"])
 
 
@@ -131,6 +138,7 @@ _write_scopes: ContextVar[tuple[object, ...]] = ContextVar("zeek_write_scopes", 
 class Database:
     def __init__(self, engine: AsyncEngine) -> None:
         self.engine = engine
+        self.maintenance = MaintenanceGate()
         self.changed = asyncio.Event()
         self.events_committed = asyncio.Event()
         self._write_lock = asyncio.Lock()
@@ -223,6 +231,9 @@ class Database:
                 cached = _replay_result(existing, request_hash)
                 assert cached is not None
                 return cached
+            from zeekagent.persistence.resource_visibility import guard_mutation
+
+            await guard_mutation(transaction.connection, method, path, request)
             result = await handler(transaction)
             await transaction.connection.execute(
                 insert(tables.idempotency).values(

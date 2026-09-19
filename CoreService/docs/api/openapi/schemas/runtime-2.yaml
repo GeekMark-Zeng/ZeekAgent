@@ -66,6 +66,7 @@ Job:
       - working_copy
       - changeset
       - session_title
+      - session_delete
     status:
       $ref: ../openapi.yaml#/components/schemas/JobStatus
     run_id:
@@ -319,6 +320,18 @@ Job:
           anyOf:
           - $ref: ../openapi.yaml#/components/schemas/SessionTitleJobResult
           - type: 'null'
+  - if:
+      properties:
+        kind:
+          const: session_delete
+      required:
+      - kind
+    then:
+      properties:
+        result:
+          anyOf:
+          - $ref: ../openapi.yaml#/components/schemas/SessionDeleteJobResult
+          - type: 'null'
 Artifact:
   type: object
   properties:
@@ -358,9 +371,9 @@ Artifact:
     origin:
       $ref: ../openapi.yaml#/components/schemas/JsonObject
       description: External file artifacts identify operation_id, run_id and file_stage=before/after. Canonical
-        artifacts published from uploaded evidence also identify reconciled_from. Snapshot artifacts identify
-        snapshot_id and run_id. New records also include snapshot_role
-        as manifest or file; this optional metadata does not alter immutable content digests.
+        artifacts published from uploaded evidence also identify reconciled_from. Snapshot artifacts identify snapshot_id
+        and run_id. New records also include snapshot_role as manifest or file; this optional metadata does not
+        alter immutable content digests.
   required:
   - id
   - version

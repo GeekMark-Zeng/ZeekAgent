@@ -245,7 +245,7 @@ async def test_legacy_manifest_and_unversioned_backup_migrate_before_replacement
     maintenance = DatabaseMaintenance(AppSettings(data_dir=directory))
     restored = await asyncio.to_thread(maintenance.restore, source)
     assert restored.report.source_revision is None
-    assert restored.report.restored_revision == "0033_installations"
+    assert restored.report.restored_revision == "0034_resource_lifecycle"
     with closing(sqlite3.connect(database)) as connection:
         assert connection.execute("SELECT value FROM legacy_data").fetchall() == [
             ("retained legacy content",)

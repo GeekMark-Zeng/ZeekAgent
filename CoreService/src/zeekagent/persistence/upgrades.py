@@ -104,9 +104,22 @@ async def migrate(engine: AsyncEngine, database: Path) -> None:
     if existing:
         await create_backup(database, current)
     async with engine.connect() as connection:
-        await connection.exec_driver_sql("BEGIN IMMEDIATE")
-        await connection.run_sync(_migrate)
+        # SQLite table rebuilds require disabling FK enforcement outside the transaction.
+        # Validate the complete graph before committing, then restore enforcement.
+        await connection.exec_driver_sql("PRAGMA foreign_keys=OFF")
         await connection.commit()
+        try:
+            await connection.exec_driver_sql("BEGIN IMMEDIATE")
+            await connection.run_sync(_migrate)
+            violations = (await connection.exec_driver_sql("PRAGMA foreign_key_check")).all()
+            if violations:
+                raise RuntimeError("The upgraded database contains invalid foreign keys.")
+            await connection.commit()
+        finally:
+            if connection.in_transaction():
+                await connection.rollback()
+            await connection.exec_driver_sql("PRAGMA foreign_keys=ON")
+            await connection.commit()
 
 
 def prune_upgrade_backups(database: Path, retain: int) -> None:

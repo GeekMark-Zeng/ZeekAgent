@@ -8,6 +8,7 @@ from fastapi.responses import JSONResponse
 from zeekagent.api.dependencies import (
     IDEMPOTENT,
     VERSIONED,
+    VERSIONED_IDEMPOTENT,
     History,
     IdempotencyKey,
     Paging,
@@ -16,7 +17,7 @@ from zeekagent.api.dependencies import (
     mutation_response,
 )
 from zeekagent.api.runs import Dispatch
-from zeekagent.domain.jobs import Job
+from zeekagent.domain.jobs import Job, JobAccepted
 from zeekagent.domain.resources import (
     Message,
     MessageHitPage,
@@ -38,8 +39,12 @@ router = APIRouter(prefix="/api/v1")
 
 
 @router.get("/workspaces", operation_id="listWorkspaces", tags=["Workspaces"])
-async def list_workspaces(service: Resources, page: Paging) -> WorkspacePage:
-    result = await service.list_workspaces(page.limit, page.cursor, page.snapshot_cursor)
+async def list_workspaces(
+    service: Resources, page: Paging, archived: bool | None = None, deleted: bool = False
+) -> WorkspacePage:
+    result = await service.list_workspaces(
+        page.limit, page.cursor, page.snapshot_cursor, archived, deleted
+    )
     return WorkspacePage.model_validate(result.model_dump())
 
 
@@ -77,7 +82,7 @@ async def patch_workspace(
     version: ResourceVersion,
     response: Response,
 ) -> Workspace:
-    resource = await service.rename_workspace(workspace_id, body.name, version)
+    resource = await service.update_workspace(workspace_id, body, version)
     response.headers["ETag"] = f'"{resource.version}"'
     return resource
 
@@ -89,6 +94,7 @@ async def list_sessions(
     workspace_id: str | None = None,
     archived: bool | None = None,
     parent_session_id: str | None = None,
+    deleted: bool = False,
 ) -> SessionPage:
     result = await service.list_sessions(
         limit=page.limit,
@@ -97,6 +103,7 @@ async def list_sessions(
         workspace_id=workspace_id,
         archived=archived,
         parent_session_id=parent_session_id,
+        deleted=deleted,
     )
     return SessionPage.model_validate(result.model_dump())
 
@@ -220,3 +227,35 @@ async def get_turn(turn_id: str, service: History, response: Response) -> Turn:
     resource = await service.get_turn(turn_id)
     response.headers["ETag"] = f'"{resource.version}"'
     return resource
+
+
+@router.delete(
+    "/workspaces/{workspace_id}",
+    operation_id="deleteWorkspace",
+    status_code=204,
+    tags=["Workspaces"],
+    openapi_extra=VERSIONED_IDEMPOTENT,
+)
+async def delete_workspace(
+    workspace_id: str, request: Request, version: ResourceVersion, key: IdempotencyKey
+) -> Response:
+    result = await request.app.state.lifecycle.delete_workspace(workspace_id, version, key)
+    return Response(status_code=result.status_code, headers=result.headers)
+
+
+@router.delete(
+    "/sessions/{session_id}",
+    operation_id="deleteSession",
+    status_code=202,
+    response_model=JobAccepted,
+    tags=["Sessions"],
+    openapi_extra=VERSIONED_IDEMPOTENT,
+)
+async def delete_session(
+    session_id: str, request: Request, version: ResourceVersion, key: IdempotencyKey
+) -> JSONResponse:
+    result = await request.app.state.lifecycle.delete_session(session_id, version, key)
+    dispatcher = getattr(request.app.state, "job_dispatcher", None)
+    if dispatcher is not None:
+        dispatcher.notify()
+    return mutation_response(result)

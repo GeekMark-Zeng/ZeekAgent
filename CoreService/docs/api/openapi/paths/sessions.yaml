@@ -78,20 +78,25 @@
       schema:
         $ref: ../openapi.yaml#/components/schemas/Id
       description: Filter by parent session id.
+    - name: deleted
+      in: query
+      required: false
+      schema:
+        type: boolean
+        default: false
+      description: Return deleted maintenance metadata only.
   post:
     tags:
     - Sessions
     operationId: createSessionFromMessage
     summary: Create a session from its first message
-    description: Atomically accept the first message, session, queued run and durable title job.
-      Return immediately with a provisional title derived from the first message. The title
-      job waits until the first run finishes or yields to a human, then generates a title
-      using the frozen model configuration with a 60-second execution timeout. Title failure
-      never fails or retries the first run. Manual renames are never overwritten. Read final
-      title and usage via title_job_id and GET session; observe job.status/configuration.changed
-      events or poll the job beyond run.finished. title_usage in this acceptance response is
-      unavailable, not the final title usage. Idempotent replays retain the original response.
-      Empty creation and client-supplied titles remain forbidden.
+    description: Atomically accept the first message, session, queued run and durable title job. Return immediately
+      with a provisional title derived from the first message. The title job waits until the first run finishes
+      or yields to a human, then generates a title using the frozen model configuration with a 60-second execution
+      timeout. Title failure never fails or retries the first run. Manual renames are never overwritten. Read final
+      title and usage via title_job_id and GET session; observe job.status/configuration.changed events or poll
+      the job beyond run.finished. title_usage in this acceptance response is unavailable, not the final title usage.
+      Idempotent replays retain the original response. Empty creation and client-supplied titles remain forbidden.
     responses:
       '201':
         description: Resource created.
@@ -241,12 +246,10 @@
     - Sessions
     operationId: patchSession
     summary: Update session defaults or archive state
-    description: Mode and model changes affect the next turn. Archiving does not delete
-      messages or implicitly cancel the active run. Plan cannot silently become Build.
-      If-Match must match the resource version; expected_version in the body must
-      agree unless this is an approval request_version check, which is independent.
-      The version target is the resource named by this operation, not automatically
-      the parent session.
+    description: Mode and model changes affect the next turn. Archiving does not delete messages or implicitly cancel
+      the active run. Plan cannot silently become Build. If-Match must match the resource version; expected_version
+      in the body must agree unless this is an approval request_version check, which is independent. The version
+      target is the resource named by this operation, not automatically the parent session.
     responses:
       '200':
         description: Successful response.
@@ -317,6 +320,206 @@
             $ref: ../openapi.yaml#/components/schemas/SessionPatch
           example:
             title: example
+  delete:
+    tags:
+    - Sessions
+    summary: Delete Session
+    operationId: deleteSession
+    parameters:
+    - name: session_id
+      in: path
+      required: true
+      schema:
+        type: string
+        title: Session Id
+    - name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 200
+      description: Stable key for retries of the same mutation.
+    - name: If-Match
+      in: header
+      required: true
+      schema:
+        type: string
+        pattern: ^"[1-9][0-9]*"$
+      description: Strong ETag of the resource being modified.
+    responses:
+      '202':
+        description: Successful Response
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/JobAccepted
+        headers:
+          X-Request-ID:
+            description: Service-generated identity of this HTTP request.
+            schema:
+              type: string
+              minLength: 1
+      '400':
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/ErrorResponse
+        description: Bad Request
+        headers:
+          X-Request-ID:
+            description: Service-generated identity of this HTTP request.
+            schema:
+              type: string
+              minLength: 1
+      '403':
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/ErrorResponse
+        description: Forbidden
+        headers:
+          X-Request-ID:
+            description: Service-generated identity of this HTTP request.
+            schema:
+              type: string
+              minLength: 1
+      '404':
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/ErrorResponse
+        description: Not Found
+        headers:
+          X-Request-ID:
+            description: Service-generated identity of this HTTP request.
+            schema:
+              type: string
+              minLength: 1
+      '409':
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/ErrorResponse
+        description: Conflict
+        headers:
+          X-Request-ID:
+            description: Service-generated identity of this HTTP request.
+            schema:
+              type: string
+              minLength: 1
+      '410':
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/ErrorResponse
+        description: Gone
+        headers:
+          X-Request-ID:
+            description: Service-generated identity of this HTTP request.
+            schema:
+              type: string
+              minLength: 1
+      '412':
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/ErrorResponse
+        description: Precondition Failed
+        headers:
+          X-Request-ID:
+            description: Service-generated identity of this HTTP request.
+            schema:
+              type: string
+              minLength: 1
+      '413':
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/ErrorResponse
+        description: Request Entity Too Large
+        headers:
+          X-Request-ID:
+            description: Service-generated identity of this HTTP request.
+            schema:
+              type: string
+              minLength: 1
+      '415':
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/ErrorResponse
+        description: Unsupported Media Type
+        headers:
+          X-Request-ID:
+            description: Service-generated identity of this HTTP request.
+            schema:
+              type: string
+              minLength: 1
+      '422':
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/ErrorResponse
+        description: Unprocessable Entity
+        headers:
+          X-Request-ID:
+            description: Service-generated identity of this HTTP request.
+            schema:
+              type: string
+              minLength: 1
+      '428':
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/ErrorResponse
+        description: Precondition Required
+        headers:
+          X-Request-ID:
+            description: Service-generated identity of this HTTP request.
+            schema:
+              type: string
+              minLength: 1
+      '429':
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/ErrorResponse
+        description: Too Many Requests
+        headers:
+          X-Request-ID:
+            description: Service-generated identity of this HTTP request.
+            schema:
+              type: string
+              minLength: 1
+      '500':
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/ErrorResponse
+        description: Internal Server Error
+        headers:
+          X-Request-ID:
+            description: Service-generated identity of this HTTP request.
+            schema:
+              type: string
+              minLength: 1
+      '503':
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/ErrorResponse
+        description: Service Unavailable
+        headers:
+          X-Request-ID:
+            description: Service-generated identity of this HTTP request.
+            schema:
+              type: string
+              minLength: 1
+    security: []
+    description: Hide the session immediately and accept a durable cleanup job. Reclaim unshared history, checkpoints,
+      artifacts and managed copies; preserve shared references. Requires idle dependents. Deleted maintenance metadata
+      is available through listSessions with deleted=true.
 /api/v1/sessions/{session_id}/tree:
   get:
     tags:
@@ -371,8 +574,8 @@
     - Sessions
     operationId: previewFork
     summary: Preview a message-boundary fork
-    description: Preview a message-boundary fork. Idempotency-Key is required. Same
-      key and different semantic input returns 409.
+    description: Preview a message-boundary fork. Idempotency-Key is required. Same key and different semantic input
+      returns 409.
     responses:
       '201':
         description: Resource created.
@@ -450,10 +653,9 @@
     - Sessions
     operationId: createFork
     summary: Create an isolated message fork
-    description: Create a session from the frozen preview and explicitly selected
-      file boundary. Workspace-free forks require file_snapshot_ref=null. Retain original
-      history and rebuild effective context; do not clone active tools or approvals.
-      Idempotency-Key is required.
+    description: Create a session from the frozen preview and explicitly selected file boundary. Workspace-free
+      forks require file_snapshot_ref=null. Retain original history and rebuild effective context; do not clone
+      active tools or approvals. Idempotency-Key is required.
     responses:
       '202':
         description: Accepted for background processing.
@@ -589,9 +791,9 @@
     - Jobs
     operationId: getSessionTitleJob
     summary: Read the title job of a session
-    description: Recover the durable title job using only the session ID. Returns 404 for sessions
-      without a title job, including legacy sessions. ETag belongs to the job. The generated title
-      and usage are in the job result; session.title is updated only when applied is true.
+    description: Recover the durable title job using only the session ID. Returns 404 for sessions without a title
+      job, including legacy sessions. ETag belongs to the job. The generated title and usage are in the job result;
+      session.title is updated only when applied is true.
     responses:
       '200':
         description: Successful response.

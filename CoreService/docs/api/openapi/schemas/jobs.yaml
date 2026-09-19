@@ -331,6 +331,7 @@ JobResult:
   - $ref: ../openapi.yaml#/components/schemas/WorkflowConversionJobResult
   - $ref: ../openapi.yaml#/components/schemas/WorkingCopyJobResult
   - $ref: ../openapi.yaml#/components/schemas/ChangeSetJobResult
+  - $ref: ../openapi.yaml#/components/schemas/SessionDeleteJobResult
   discriminator:
     propertyName: kind
     mapping:
@@ -351,6 +352,7 @@ JobResult:
       workflow_conversion: ../openapi.yaml#/components/schemas/WorkflowConversionJobResult
       working_copy: ../openapi.yaml#/components/schemas/WorkingCopyJobResult
       changeset: ../openapi.yaml#/components/schemas/ChangeSetJobResult
+      session_delete: ../openapi.yaml#/components/schemas/SessionDeleteJobResult
 JobResume:
   type: object
   properties:
@@ -369,9 +371,14 @@ McpConnectionJobResult:
       $ref: ../openapi.yaml#/components/schemas/Id
     status:
       type: string
-      enum: [ready, disconnected]
+      enum:
+      - ready
+      - disconnected
       description: A reconciled historical startup can finish disconnected without repeating it.
-  required: [kind, connection_id, status]
+  required:
+  - kind
+  - connection_id
+  - status
   additionalProperties: false
 WorkingCopyJobResult:
   additionalProperties: false
@@ -442,7 +449,6 @@ ChangeSetJobResult:
   - kind
   title: ChangeSetJobResult
   type: object
-
 IndexRebuild:
   additionalProperties: false
   allOf:
@@ -528,4 +534,50 @@ SessionTitleJobResult:
   - session_id
   - title
   title: SessionTitleJobResult
+  type: object
+SessionDeleteJobResult:
+  additionalProperties: false
+  properties:
+    kind:
+      const: session_delete
+      default: session_delete
+      title: Kind
+      type: string
+    session_id:
+      minLength: 1
+      title: Session Id
+      type: string
+    deleted_messages:
+      default: 0
+      minimum: 0
+      title: Deleted Messages
+      type: integer
+    retained_shared_messages:
+      default: 0
+      minimum: 0
+      title: Retained Shared Messages
+      type: integer
+    deleted_artifacts:
+      default: 0
+      minimum: 0
+      title: Deleted Artifacts
+      type: integer
+    deleted_snapshots:
+      default: 0
+      minimum: 0
+      title: Deleted Snapshots
+      type: integer
+    deleted_blobs:
+      default: 0
+      minimum: 0
+      title: Deleted Blobs
+      type: integer
+    deleted_working_copies:
+      default: 0
+      minimum: 0
+      title: Deleted Working Copies
+      type: integer
+  required:
+  - session_id
+  title: SessionDeleteJobResult
   type: object

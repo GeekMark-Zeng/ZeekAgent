@@ -2,10 +2,10 @@
 
 [返回文档总索引](../README.md)
 
-> 接口规范版本：1.0.0-rc.69；日期：2026-09-19。状态：V1 设计与实施契约；验收范围见实施记录，运行时另行导出 OpenAPI。
+> 接口规范版本：1.0.0-rc.70；日期：2026-09-19。状态：V1 设计与实施契约；验收范围见实施记录，运行时另行导出 OpenAPI。
 > 本文依据已确认的 D01–D74 和运行/存储契约展开；不代表业务实现或端到端验收已完成。
 
-本规范定义 **151 个操作、113 个路径、313 个数据模型**。OpenAPI 采用 3.1.0，以便使用 JSON Schema 2020-12 的联合类型和条件约束，并兼顾工具兼容性。
+本规范定义 **154 个操作、114 个路径、316 个数据模型**。OpenAPI 采用 3.1.0，以便使用 JSON Schema 2020-12 的联合类型和条件约束，并兼顾工具兼容性。
 
 rc.62 新增 BedrockOptions、ProviderDefinition.bedrock 与 bedrock_converse 协议；151 操作/113 路径不变，308 Schema。区域和基础模型提示参与冻结与激活，严格客户端需升级，见[兼容性记录](breaking-changes.md)。
 
@@ -272,12 +272,15 @@ permissions 支持 automatic_level、max_level、allowed_tools 的部分更新�
 | `POST` | `/workspaces` | [createWorkspace](#createworkspace) |
 | `GET` | `/workspaces/{workspace_id}` | [getWorkspace](#getworkspace) |
 | `PATCH` | `/workspaces/{workspace_id}` | [patchWorkspace](#patchworkspace) |
+| `DELETE` | `/workspaces/{workspace_id}` | [deleteWorkspace](#deleteworkspace) |
 | `GET` | `/workspaces/{workspace_id}/configuration` | [getWorkspaceConfiguration](#getworkspaceconfiguration) |
 | `PATCH` | `/workspaces/{workspace_id}/configuration` | [patchWorkspaceConfiguration](#patchworkspaceconfiguration) |
 | `POST` | `/workspaces/{workspace_id}/imports` | [importWorkspace](#importworkspace) |
 | `POST` | `/workspaces/{workspace_id}/exports` | [exportWorkspace](#exportworkspace) |
 
 ### `listWorkspaces`
+
+新增可选查询 archived（布尔）和 deleted（布尔，默认 false）。deleted=true 返回维护用删除记录；默认不包含这些记录。
 
 `GET /api/v1/workspaces` — 列出已注册工作区
 
@@ -369,6 +372,8 @@ permissions 支持 automatic_level、max_level、allowed_tools 的部分更新�
 | 503 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID`, `Retry-After` |
 
 ### `patchWorkspace`
+
+请求可包含 name、archived 中的一个或两个字段；不接受空对象或显式 null。archived=true 归档，false 恢复；归档后阻止新会话、分叉和新 Run，已接受运行继续。
 
 `PATCH /api/v1/workspaces/{workspace_id}` — 更新工作区元数据
 
@@ -555,12 +560,15 @@ permissions 只修改项目层，不能覆盖用户层硬限制；effective.perm
 | `GET` | `/sessions/{session_id}` | [getSession](#getsession) |
 | `GET` | `/sessions/{session_id}/title-job` | [getSessionTitleJob](#getsessiontitlejob) |
 | `PATCH` | `/sessions/{session_id}` | [patchSession](#patchsession) |
+| `DELETE` | `/sessions/{session_id}` | [deleteSession](#deletesession) |
 | `GET` | `/sessions/{session_id}/tree` | [getSessionTree](#getsessiontree) |
 | `POST` | `/sessions/{session_id}/fork-previews` | [previewFork](#previewfork) |
 | `POST` | `/sessions/{session_id}/forks` | [createFork](#createfork) |
 | `GET` | `/sessions/{session_id}/checkpoints` | [listCheckpoints](#listcheckpoints) |
 
 ### `listSessions`
+
+新增可选查询 deleted（布尔，默认 false）；deleted=true 可获取已删除会话的最新版本及清理 Job，用于后续物理清理或查询。
 
 `GET /api/v1/sessions` — 列出会话
 
@@ -5260,3 +5268,18 @@ I07m3t：DigitalOcean Gradient 通过已有 openai_chat、SDK 引用与 Provider
 
 
 2026-09-16 CE04：新安装服务的 GET skills 默认包含五个只读 builtin 开发 Skill。enabled 可修改，definition 不可原地修改；用户/项目同名定义按既有优先级覆盖。目录客户端按 ID/名称定位，不依赖旧的空列表或顺序假设。
+
+
+### `deleteWorkspace`
+
+`DELETE /api/v1/workspaces/{workspace_id}`：逻辑删除工作区并级联逻辑删除所属会话，不删除原始项目目录。
+
+必须提供最新强 ETag 的 `If-Match` 和稳定 `Idempotency-Key`；无请求正文。成功返回 `204`，无正文。相同请求重试返回原结果。活动 Run/Job、未知 Operation、存活进程或 MCP 连接返回 `409` 和阻塞资源清单；版本过期为 `412`，缺少版本为 `428`，资源不存在为 `404`。删除后可以重新登记相同路径并获得新 ID。
+
+### `deleteSession`
+
+`DELETE /api/v1/sessions/{session_id}`：立即隐藏会话，并提交物理清理任务。
+
+必须提供 `If-Match` 和 `Idempotency-Key`；无正文。返回 `202 JobAccepted`，Location 指向 `GET /api/v1/jobs/{job_id}`。Job.kind 为 `session_delete`，成功结果为 [SessionDeleteJobResult](api-models.md#sessiondeletejobresult)。共享消息版本、附件和快照保留；原目录不删除。前置错误与 deleteWorkspace 相同。
+
+工作区级联删除的会话仍可提交这个 DELETE：先从 `GET /api/v1/sessions?deleted=true` 获取当前 version。已有清理 Job 时返回 `409` 和 job_id；失败可用既有 Job resume 接口继续，不另建删除任务。删除资源普通入口返回 `404`，维护列表保留必要元数据。删除会使已有服务分页游标失效，需重新列举；相关旧创建幂等请求返回 `410`。完整边界见[生命周期说明](../implementation/resource-lifecycle.md)。
