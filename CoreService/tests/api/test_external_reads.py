@@ -165,12 +165,16 @@ async def test_directory_read_tools_use_the_explicit_external_root(external, nam
     assert "document.txt" in json.dumps(probe.requests[-1]["messages"])
 
 
-async def test_workspace_ceiling_cannot_be_overridden_by_an_external_request(external):
+async def test_session_workspace_permission_cannot_be_overridden_by_an_external_request(external):
     app, client, probe, _, target, reads = external
     response = await seed_session(
         client,
         headers={"Idempotency-Key": "bounded"},
-        json={"workspace_id": None, "execution_mode": "trusted_local"},
+        json={
+            "workspace_id": None,
+            "execution_mode": "trusted_local",
+            "permission_level": "workspace_full",
+        },
     )
     assert response.status_code == 201
     bounded = (app, client, probe, response.json()["id"], target, reads)

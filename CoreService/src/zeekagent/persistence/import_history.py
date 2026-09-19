@@ -59,6 +59,7 @@ async def publish_history(
                 title=original.title,
                 default_agent=original.mode if original.mode in {"build", "plan"} else "build",
                 model_ref=None,
+                permission_level="workspace_readonly",
                 execution_mode=original.execution_mode,
                 context_epoch=original.context_epoch,
                 parent_session_id=None,
@@ -81,6 +82,7 @@ async def publish_history(
             title=original.title,
             mode=original.mode if original.mode in {"build", "plan"} else "build",
             execution_mode=original.execution_mode,
+            permission_level="workspace_readonly",
             context_epoch=original.context_epoch,
             archived=original.archived,
         )

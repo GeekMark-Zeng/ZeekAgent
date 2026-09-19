@@ -479,3 +479,12 @@ HTTP 请求/响应结构不变，新增可扩展诊断字段。新 Run 冻结内
 ## rc.72 → rc.73：直接工作区
 
 新会话与分叉直接使用注册工作区原目录，不再准备独立工作树。WorkingCopy新增storage_mode，缺省managed兼容历史记录，新会话为workspace；同一工作区Run排队，删除会话保留原文件。直接工作区的ChangeSet apply返回409；分叉file_snapshot_ref必须为null，非空历史文件恢复请求返回422。操作数154、路径114、Schema316不变，无数据库迁移。客户端应移除新会话应用按钮，保留历史恢复入口，不能从kind=worktree推断detached。完整语义与旧数据迁移见[实施说明](../implementation/direct-workspace.md)。
+
+
+## rc.73 → rc.74：会话权限即时生效
+
+新增 `SessionFromMessage.permission_level`（默认 workspace_full）、Session 响应字段及 SessionPatch 同名非空字段。三个值保持 workspace_readonly/workspace_full/full。PATCH 仍要求 If-Match；运行中可改，不等待下一轮，不改变其他会话。客户端需要更新严格字段校验器，并将权限入口放到当前会话。
+
+会话已选择权限时，旧 service/workspace 权限不再是运行权限上限。内置 Build、Tester、DevOps 使用会话授权，full 允许本机 Shell 直接执行；Plan、工具声明、委派文件范围、Git/网络专用审批与未知效果核对继续适用。旧冻结快照不被重写；迁移与即时生效边界见[会话权限](../implementation/session-permissions.md)。导入会话使用独立只读权限，新分叉复制父会话当前等级。
+
+数据库迁移0035后不能直接用旧服务打开数据库，回滚需恢复升级前的已验证备份。仍是154操作、114路径、316 Schema。验证问题新增可选 x-zeek-decision schema 扩展，旧客户端仍可提交文本答案。

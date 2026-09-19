@@ -11,6 +11,7 @@ from zeekagent.config import AppSettings
 from zeekagent.configuration.agent_catalog import AgentCatalog, resolve_reference
 from zeekagent.configuration.agent_definitions import resolve_definition
 from zeekagent.configuration.model_selection import ModelResolver
+from zeekagent.configuration.session_permissions import current_permissions
 from zeekagent.configuration.tool_permissions import tool_permissions
 from zeekagent.domain.container_network import NetworkTarget
 from zeekagent.domain.errors import ErrorCode, ServiceError
@@ -72,7 +73,7 @@ async def live_scope(
             503,
         )
     if definition.workspace_access == "workspace_full":
-        permissions = tool_permissions(user, project)
+        permissions = tool_permissions(user, project, session.permission_level)
         limits = permissions.limits("live")
         if session.active_run_id is not None:
             from zeekagent.application.runs import RunService
@@ -82,6 +83,9 @@ async def live_scope(
                 session.active_run_id
             )
             frozen = ToolPermissionSnapshot.model_validate(configuration.tool_permissions or {})
+            await current_permissions(
+                ModelResolver(database, settings), configuration, session.id, frozen
+            )
             limits += frozen.limits("frozen")
             limit = await AgentPolicy(database, settings, configuration).current_limit()
             read_only = (

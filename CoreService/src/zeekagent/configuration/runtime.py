@@ -192,7 +192,7 @@ class RunConfigurationResolver:
             raise ServiceError(
                 ErrorCode.INVALID_REQUEST, "The effective run settings are invalid.", 422
             ) from None
-        permissions = tool_permissions(user, workspace)
+        permissions = tool_permissions(user, workspace, session.permission_level)
         permissions.agent = AgentToolLimit(
             permission=agent.definition.permission,
             allowed_tools=agent.definition.tools,
@@ -389,7 +389,7 @@ class RunConfigurationResolver:
             or any(item.definition.skills for item in [agent, *(child.agent for child in children)])
             else [],
             mcp_tools=await freeze_tools(self.mcp_catalog, session.workspace_id),
-            file_tool_version=34,
+            file_tool_version=35,
             workflow_tools=await freeze_workflows(
                 self.database, self.settings, session.workspace_id
             )

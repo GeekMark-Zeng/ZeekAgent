@@ -33,7 +33,7 @@ from zeekagent.application.skills import SkillService
 from zeekagent.application.working_copies import owned_thread
 from zeekagent.config import AppSettings
 from zeekagent.configuration.model_selection import ModelResolver
-from zeekagent.configuration.tool_permissions import tool_permissions
+from zeekagent.configuration.session_permissions import current_permissions
 from zeekagent.domain.content_search import ContentSearchInput
 from zeekagent.domain.contexts import ContextSource
 from zeekagent.domain.encoded_files import EncodedReadFileInput, EncodedWriteFileInput
@@ -193,6 +193,9 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
         )
 
     async def prepare(self) -> None:
+        await current_permissions(
+            self.resolver, self.configuration, self.run.session_id, self.frozen
+        )
         if self.mcp is not None:
             for binding in self.mcp_bindings.values():
                 if self.mcp.eligible(binding):
@@ -465,7 +468,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                 (
                     "run_shell",
                     "Run a noninteractive command in the session's selected execution backend. "
-                    "Requires one-off approval and full host execution ceilings. "
+                    "Native shell requires Full access for this session. "
                     "stdout/stderr are streamed "
                     "and saved as artifacts; background returns a managed process ID. "
                     "Timeout defaults to the run's tool limit; descendants stop with their owner.",
@@ -723,8 +726,9 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             name in {"ask_user", "get_process", "stop_process", "read_artifact", *self.external}
             or skill_read
         ):
-            user, workspace = await self.resolver.documents(self.configuration.workspace_id)
-            live = tool_permissions(user, workspace)
+            live = await current_permissions(
+                self.resolver, self.configuration, self.run.session_id, self.frozen
+            )
             if name not in {tool.name for tool in self.tools} or any(
                 limit.allowed_tools is not None and name not in limit.allowed_tools
                 for limit in (*self.frozen.limits("frozen"), *live.limits("live"))
@@ -752,8 +756,9 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             raise ServiceError(
                 ErrorCode.PERMISSION_DENIED, "The copy binding is no longer current.", 403
             )
-        user, workspace = await self.resolver.documents(self.configuration.workspace_id)
-        live = tool_permissions(user, workspace)
+        live = await current_permissions(
+            self.resolver, self.configuration, self.run.session_id, self.frozen
+        )
         live.agent = agent_limit
         path = arguments.get("path", ".")
         if not isinstance(path, str):
@@ -785,7 +790,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
         )
         needs_review = False
         high_risk = False
-        for settings in (self.frozen.user, self.frozen.workspace, live.user, live.workspace):
+        for settings in (*self.frozen.automatic_settings(frozen=True), *live.automatic_settings()):
             decision = await asyncio.to_thread(
                 PermissionPolicy().evaluate,
                 action,
@@ -876,6 +881,9 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                     if isinstance(tool, BaseTool) and tool.name in limit.allowed_tools
                 ]
             )
+        from zeekagent.runtime.session_capability import apply_session_capability
+
+        request = await apply_session_capability(self, request)
         request = await apply_shell_capability(self, request, limit)
         request = await append_project_context(self, request)
         return await handler(request)

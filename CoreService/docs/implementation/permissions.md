@@ -1,5 +1,7 @@
 # 权限判定核心
 
+> rc.74 当前行为以[会话权限与运行体验](session-permissions.md)为准。旧权限冻结/工作区联动说明仅供历史兼容参考。
+
 [返回索引](../README.md) · [审批与 Grant](approvals.md) · [任务清单](task-list.md)
 
 ## 已交付：I08c

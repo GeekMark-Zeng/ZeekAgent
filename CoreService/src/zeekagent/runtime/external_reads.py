@@ -13,7 +13,7 @@ from zeekagent.application.approvals import ApprovalService
 from zeekagent.application.grants import GrantService
 from zeekagent.application.operations import OperationService
 from zeekagent.application.working_copies import owned_thread
-from zeekagent.configuration.tool_permissions import tool_permissions
+from zeekagent.configuration.session_permissions import current_permissions
 from zeekagent.domain.approvals import GrantScope
 from zeekagent.domain.content_search import ContentSearchInput
 from zeekagent.domain.encoded_files import EncodedReadFileInput
@@ -213,8 +213,9 @@ class ExternalReads:
                 raise ServiceError(
                     ErrorCode.PERMISSION_DENIED, "The execution directory binding changed.", 403
                 )
-        user, workspace = await parent.resolver.documents(parent.configuration.workspace_id)
-        live = tool_permissions(user, workspace)
+        live = await current_permissions(
+            parent.resolver, parent.configuration, parent.run.session_id, parent.frozen
+        )
         live.agent = agent_limit or await parent.agent_policy.current_limit(name)
         limits = (
             HardLimit(
@@ -243,8 +244,8 @@ class ExternalReads:
         ask, high_risk = False, False
         settings_to_check = (
             (parent.frozen.user, live.user)
-            if parent.configuration.workspace_id is None
-            else (parent.frozen.user, parent.frozen.workspace, live.user, live.workspace)
+            if live.session is None and parent.configuration.workspace_id is None
+            else (*parent.frozen.automatic_settings(frozen=True), *live.automatic_settings())
         )
         for settings in settings_to_check:
             decision = await asyncio.to_thread(

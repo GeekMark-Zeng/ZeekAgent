@@ -17,6 +17,7 @@ from zeekagent.application.credentials import CredentialService
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.providers import ProviderDefinition
 from zeekagent.integrations.ibm_iam import IbmIAMToken
+from zeekagent.integrations.threads import joined_thread
 
 
 class RejectSynchronousTransport(httpx2.BaseTransport):
@@ -400,24 +401,35 @@ async def provider_clients(
                 503,
             )
 
-    if max_response_bytes is not None:
-        transport = BoundedTransport(
-            transport or httpx2.AsyncHTTPTransport(trust_env=False), max_response_bytes
+    sync_http: httpx2.Client | None = None
+    async_http: httpx2.AsyncClient | None = None
+
+    def prepare_http() -> None:
+        nonlocal sync_http, async_http
+        effective_transport = transport
+        if max_response_bytes is not None:
+            effective_transport = BoundedTransport(
+                effective_transport or httpx2.AsyncHTTPTransport(trust_env=False),
+                max_response_bytes,
+            )
+        sync_http = httpx2.Client(
+            follow_redirects=False,
+            trust_env=False,
+            timeout=timeout_seconds,
+            transport=RejectSynchronousTransport(),
         )
-    sync_http = httpx2.Client(
-        follow_redirects=False,
-        trust_env=False,
-        timeout=timeout_seconds,
-        transport=RejectSynchronousTransport(),
-    )
-    async_http = httpx2.AsyncClient(
-        follow_redirects=False,
-        trust_env=False,
-        timeout=timeout_seconds,
-        transport=transport,
-        event_hooks={"request": [before_request]},
-    )
+        async_http = httpx2.AsyncClient(
+            follow_redirects=False,
+            trust_env=False,
+            timeout=timeout_seconds,
+            transport=effective_transport,
+            event_hooks={"request": [before_request]},
+        )
+
     try:
+        # SSL and SDK initialization can be slow on a cold Windows profile.
+        await joined_thread(prepare_http)
+        assert sync_http is not None and async_http is not None
         arguments: dict[str, Any] = {
             "api_key": "zeek-managed-credential",
             "base_url": definition.base_url,
@@ -443,10 +455,12 @@ async def provider_clients(
                 organization="",
                 project="",
             )
-            yield SDKClients(
-                openai.AzureOpenAI(**arguments, http_client=sync_http),
-                openai.AsyncAzureOpenAI(**arguments, http_client=async_http),
-                async_http,
+            yield await joined_thread(
+                lambda: SDKClients(
+                    openai.AzureOpenAI(**arguments, http_client=sync_http),
+                    openai.AsyncAzureOpenAI(**arguments, http_client=async_http),
+                    async_http,
+                )
             )
         elif cloudflare is not None or definition.protocol in {
             "google_genai",
@@ -470,10 +484,12 @@ async def provider_clients(
             headers: dict[str, Any] = {name: anthropic.Omit() for name in ambient_names}
             headers.update({"Authorization": anthropic.Omit(), "X-Api-Key": anthropic.Omit()})
             arguments.update(auth_token="", webhook_key="", default_headers=headers)
-            yield SDKClients(
-                anthropic.Anthropic(**arguments, http_client=sync_http),
-                anthropic.AsyncAnthropic(**arguments, http_client=async_http),
-                async_http,
+            yield await joined_thread(
+                lambda: SDKClients(
+                    anthropic.Anthropic(**arguments, http_client=sync_http),
+                    anthropic.AsyncAnthropic(**arguments, http_client=async_http),
+                    async_http,
+                )
             )
         else:
             arguments.update(
@@ -485,14 +501,18 @@ async def provider_clients(
                     name: openai.Omit() for name in ("OpenAI-Organization", "OpenAI-Project")
                 },
             )
-            yield SDKClients(
-                openai.OpenAI(**arguments, http_client=sync_http),
-                openai.AsyncOpenAI(**arguments, http_client=async_http),
-                async_http,
+            yield await joined_thread(
+                lambda: SDKClients(
+                    openai.OpenAI(**arguments, http_client=sync_http),
+                    openai.AsyncOpenAI(**arguments, http_client=async_http),
+                    async_http,
+                )
             )
     finally:
         with CancelScope(shield=True):
-            sync_http.close()
-            await async_http.aclose()
+            if sync_http is not None:
+                sync_http.close()
+            if async_http is not None:
+                await async_http.aclose()
             if iam is not None:
                 await iam.close()

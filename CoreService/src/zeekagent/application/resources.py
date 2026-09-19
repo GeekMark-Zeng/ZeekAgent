@@ -55,6 +55,7 @@ def session_record(row: RowMapping) -> Session:
         title=row["title"],
         mode=row["default_agent"],
         model_ref=row["model_ref"],
+        permission_level=row["permission_level"],
         execution_mode=row["execution_mode"],
         parent_session_id=row["parent_session_id"],
         working_copy_id=row["working_copy_id"],
@@ -292,6 +293,7 @@ class ResourceService:
                 title=resource.title,
                 default_agent=resource.mode,
                 model_ref=resource.model_ref,
+                permission_level=resource.permission_level,
                 execution_mode=resource.execution_mode,
                 context_epoch=0,
             )

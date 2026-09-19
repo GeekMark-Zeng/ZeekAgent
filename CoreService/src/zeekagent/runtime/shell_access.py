@@ -6,7 +6,7 @@ from langchain.agents.middleware import ModelRequest
 from langchain_core.messages import SystemMessage
 from langchain_core.tools import BaseTool
 
-from zeekagent.configuration.tool_permissions import tool_permissions
+from zeekagent.configuration.session_permissions import current_permissions
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.runs import RunConfiguration
@@ -60,9 +60,9 @@ def shell_access_error(
                     "at every scope, including the agent and its parents; workspace_full only "
                     "authorizes workspace file tools. "
                 )
-                + "Change the relevant permission configuration and start a new run, or use an "
-                "authorized isolated backend. Changing automatic_level alone cannot raise a "
-                "permission ceiling. Do not retry the command under the same settings.",
+                + "Change Session permissions in the composer, or use an "
+                "authorized isolated backend. Custom agent policies can further restrict a "
+                "tool. Do not retry the command under the same settings.",
                 403,
                 details={
                     "reason": "shell_tool_excluded" if denied_tool else "shell_permission_ceiling",
@@ -84,8 +84,9 @@ async def apply_shell_capability(
     ]
     if not any(tool.name == "run_shell" for tool in source.tools):
         return request
-    user, workspace = await source.resolver.documents(source.configuration.workspace_id)
-    live = tool_permissions(user, workspace)
+    live = await current_permissions(
+        source.resolver, source.configuration, source.run.session_id, source.frozen
+    )
     live.agent = agent_limit
     error = shell_access_error(
         source.configuration, (*source.frozen.limits("frozen"), *live.limits("live"))

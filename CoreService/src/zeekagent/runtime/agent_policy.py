@@ -42,6 +42,8 @@ class AgentPolicy:
                 ErrorCode.PERMISSION_DENIED, "The selected agent source is unavailable.", 403
             ) from None
         definition = resolve_definition(current.definition)
+        if current.source.scope == "builtin" and definition.name in {"build", "tester", "devops"}:
+            definition = definition.model_copy(update={"permission": "full"})
         if not current.enabled or definition.type != self.binding.definition.type:
             raise ServiceError(
                 ErrorCode.PERMISSION_DENIED, "The selected agent was disabled or changed role.", 403
@@ -85,6 +87,14 @@ class AgentPolicy:
                     ErrorCode.PERMISSION_DENIED, "The parent agent is unavailable.", 403
                 )
             parent_definition = resolve_definition(parent.definition)
+            parent_permission = self.parent.definition.permission
+            if parent.source.scope == "builtin" and parent_definition.name in {
+                "build",
+                "tester",
+                "devops",
+            }:
+                parent_definition = parent_definition.model_copy(update={"permission": "full"})
+                parent_permission = "full"
             if parent_definition.type != self.parent.definition.type:
                 raise ServiceError(
                     ErrorCode.PERMISSION_DENIED, "The parent agent changed role.", 403
@@ -105,7 +115,7 @@ class AgentPolicy:
                 [
                     result.permission,
                     parent_definition.permission,
-                    self.parent.definition.permission,
+                    parent_permission,
                 ],
                 key=levels.index,
             )
@@ -134,12 +144,20 @@ class AgentPolicy:
                     ErrorCode.PERMISSION_DENIED, "An ancestor agent is unavailable.", 403
                 )
             definition = resolve_definition(current_ancestor.definition)
+            ancestor_permission = ancestor.definition.permission
+            if current_ancestor.source.scope == "builtin" and definition.name in {
+                "build",
+                "tester",
+                "devops",
+            }:
+                definition = definition.model_copy(update={"permission": "full"})
+                ancestor_permission = "full"
             if definition.type != ancestor.definition.type:
                 raise ServiceError(
                     ErrorCode.PERMISSION_DENIED, "An ancestor agent changed role.", 403
                 )
             result.permission = min(
-                [result.permission, definition.permission, ancestor.definition.permission],
+                [result.permission, definition.permission, ancestor_permission],
                 key=["workspace_readonly", "workspace_full", "full"].index,
             )
             result.allowed_tools = [

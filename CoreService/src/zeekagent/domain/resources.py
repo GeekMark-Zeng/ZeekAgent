@@ -9,6 +9,7 @@ from pydantic_core import CoreSchema
 
 from zeekagent.domain.models import Diagnostic, PositiveInt, StrictModel
 from zeekagent.domain.serialization import new_id
+from zeekagent.security.permissions import PermissionLevel
 
 NonemptyString = Annotated[str, Field(min_length=1)]
 ExecutionMode = Literal["trusted_local", "isolated"]
@@ -92,6 +93,7 @@ class SessionCreate(StrictModel):
     title: str = "New session"
     mode: str = "build"
     model_ref: str | None = None
+    permission_level: PermissionLevel | None = None
 
 
 class SessionPatch(PatchModel):
@@ -100,6 +102,7 @@ class SessionPatch(PatchModel):
     mode: str | None = None
     model_ref: str | None = None
     archived: StrictBool | None = None
+    permission_level: PermissionLevel | None = None
 
 
 class Session(Resource):
@@ -110,6 +113,7 @@ class Session(Resource):
     title: str
     mode: str
     model_ref: str | None = None
+    permission_level: PermissionLevel | None = None
     execution_mode: ExecutionMode
     parent_session_id: NonemptyString | None = None
     working_copy_id: NonemptyString | None = None

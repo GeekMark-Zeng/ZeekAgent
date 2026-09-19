@@ -16,7 +16,7 @@ from zeekagent.application.job_approvals import JobApprovalService
 from zeekagent.application.jobs import JobService
 from zeekagent.application.operations import OperationService
 from zeekagent.application.working_copies import WorkingCopyService
-from zeekagent.configuration.tool_permissions import tool_permissions
+from zeekagent.configuration.session_permissions import current_permissions
 from zeekagent.domain.artifacts import Artifact
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.git_operations import GitJobPayload, GitOperationCreate, GitTarget
@@ -110,8 +110,9 @@ class GitTools:
     async def authorize(self, name: str, call: FileMutationCall) -> WorkingCopy:
         parent = self.parent
         await parent.authorize(name, {})
-        user, project = await parent.resolver.documents(parent.configuration.workspace_id)
-        live = tool_permissions(user, project)
+        live = await current_permissions(
+            parent.resolver, parent.configuration, parent.run.session_id, parent.frozen
+        )
         live.agent = await parent.agent_policy.current_limit(name)
         if any(
             limit.permission not in {"workspace_full", "full"}

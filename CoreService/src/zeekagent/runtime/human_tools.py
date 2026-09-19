@@ -41,6 +41,8 @@ async def ask_user(
     generation: int,
     logical_key: str,
     arguments: dict[str, Any],
+    *,
+    decision_kind: str | None = None,
 ) -> dict[str, Any]:
     request = AskUserInput.model_validate(arguments)
     identifier = await inputs.request_question(
@@ -48,6 +50,7 @@ async def ask_user(
         generation,
         request.prompt,
         {
+            **({"x-zeek-decision": decision_kind} if decision_kind else {}),
             "type": "object",
             "required": ["content_blocks"],
             "properties": {

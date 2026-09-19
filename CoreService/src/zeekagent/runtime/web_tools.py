@@ -20,7 +20,7 @@ from zeekagent.application.tool_artifacts import publish_tool_artifact
 from zeekagent.config import AppSettings
 from zeekagent.configuration.model_selection import ModelResolver
 from zeekagent.configuration.runtime import overlay
-from zeekagent.configuration.tool_permissions import tool_permissions
+from zeekagent.configuration.session_permissions import current_permissions
 from zeekagent.domain.approvals import GrantScope
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.models import Limits, SearchSettings
@@ -65,8 +65,9 @@ class WebTools:
         self.agent_policy = AgentPolicy(self.database, settings, configuration)
 
     async def authorize(self, name: str) -> None:
-        user, workspace = await self.resolver.documents(self.configuration.workspace_id)
-        live = tool_permissions(user, workspace)
+        live = await current_permissions(
+            self.resolver, self.configuration, self.run.session_id, self.frozen
+        )
         live.agent = await self.agent_policy.current_limit(name)
         if any(
             limit.allowed_tools is not None and name not in limit.allowed_tools

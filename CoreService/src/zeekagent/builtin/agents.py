@@ -22,6 +22,7 @@ def definitions() -> dict[str, AgentDefinition]:
     declarations = [
         AgentDefinition(
             name="build",
+            permission="full",
             type="main",
             description="Complete development tasks in the workspace.",
             system_prompt=role_prompt("build"),
@@ -73,6 +74,7 @@ def definitions() -> dict[str, AgentDefinition]:
         ),
         AgentDefinition(
             name="tester",
+            permission="full",
             type="sub",
             description="Write and run relevant tests and analyze failures.",
             system_prompt=role_prompt("tester"),
@@ -95,6 +97,7 @@ def definitions() -> dict[str, AgentDefinition]:
         ),
         AgentDefinition(
             name="devops",
+            permission="full",
             type="sub",
             description="Develop deployment, CI, scripts, and operational documentation.",
             system_prompt=role_prompt("devops"),

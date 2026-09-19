@@ -179,7 +179,11 @@ class CommandService:
             ]
         return CommandResult(
             data={
-                "configured_ceilings": tool_permissions(user, workspace).model_dump(mode="json"),
+                "configured_ceilings": tool_permissions(
+                    user, workspace, session.permission_level if session else None
+                ).model_dump(mode="json"),
+                "session_permission_level": session.permission_level if session else None,
+                "authority": "session" if session and session.permission_level else "legacy",
                 "grants": selected,
                 "session_mode": session.mode if session else None,
                 "execution_mode": session.execution_mode if session else None,

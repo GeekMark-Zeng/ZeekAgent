@@ -11,7 +11,7 @@ from zeekagent.application.artifacts import ArtifactService
 from zeekagent.application.context_artifacts import publish_context_artifact
 from zeekagent.application.file_mutations import FileMutationCall
 from zeekagent.application.workflow_schemas import validate_value
-from zeekagent.configuration.tool_permissions import tool_permissions
+from zeekagent.configuration.session_permissions import current_permissions
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.resources import ContentBlock
 from zeekagent.domain.serialization import canonical_json, new_id
@@ -136,10 +136,16 @@ class WorkflowTools(Delegation):
         async def authorize(version_id: str) -> None:
             await parent.check_generation()
             await self.parent.agent_policy.current_limit("run_workflow")
-            user, project = await self.parent.resolver.documents(configuration.workspace_id)
-            live = tool_permissions(user, project)
+            live = await current_permissions(
+                self.parent.resolver,
+                self.parent.configuration,
+                self.parent.run.session_id,
+                self.parent.frozen,
+            )
             if any(
-                limit.allowed_tools is not None and "run_workflow" not in limit.allowed_tools
+                limit.permission == "workspace_readonly"
+                or limit.allowed_tools is not None
+                and "run_workflow" not in limit.allowed_tools
                 for limit in (*self.parent.frozen.limits("frozen"), *live.limits("live"))
             ):
                 raise ServiceError(

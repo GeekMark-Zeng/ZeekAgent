@@ -135,6 +135,7 @@ class ForkService:
                 mode=source.mode,
                 model_ref=source.model_ref,
                 execution_mode=source.execution_mode,
+                permission_level=source.permission_level,
                 parent_session_id=source.id,
                 context_epoch=payload["context_epoch"],
             )
@@ -149,6 +150,7 @@ class ForkService:
                     default_agent=child.mode,
                     model_ref=child.model_ref,
                     execution_mode=child.execution_mode,
+                    permission_level=child.permission_level,
                     parent_session_id=child.parent_session_id,
                     context_epoch=child.context_epoch,
                 )

@@ -16,7 +16,7 @@ from zeekagent.application.mcp_connections import McpConnectionService
 from zeekagent.application.tool_artifacts import publish_tool_artifact
 from zeekagent.configuration.mcp_bindings import permits
 from zeekagent.configuration.model_selection import ModelResolver
-from zeekagent.configuration.tool_permissions import tool_permissions
+from zeekagent.configuration.session_permissions import current_permissions
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.mcp import McpConnection, McpConnectionCreate, McpTool, McpToolBinding
 from zeekagent.domain.models import Limits
@@ -91,8 +91,9 @@ class McpTools:
                 ErrorCode.PERMISSION_DENIED, "This agent cannot use the MCP tool.", 403
             )
         limit = await self.policy.current_limit(binding.tool.id)
-        user, project = await self.resolver.documents(self.configuration.workspace_id)
-        live = tool_permissions(user, project)
+        live = await current_permissions(
+            self.resolver, self.configuration, self.run.session_id, self.frozen
+        )
         live.agent = limit
         if any(not permits(item.allowed_tools, binding.tool) for item in live.limits("live")):
             raise ServiceError(

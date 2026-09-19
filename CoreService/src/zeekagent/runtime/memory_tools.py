@@ -6,7 +6,7 @@ from langchain_core.tools import StructuredTool
 
 from zeekagent.application.file_mutations import FileMutationCall
 from zeekagent.application.memories import MemoryService
-from zeekagent.configuration.tool_permissions import tool_permissions
+from zeekagent.configuration.session_permissions import current_permissions
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.memories import MemoryCreate
 from zeekagent.domain.memory_tools import RememberMemoryInput
@@ -61,20 +61,22 @@ class MemoryTools:
 
     async def authorize(self) -> None:
         await self.parent.authorize(TOOL_NAME, {})
-        user, workspace = await self.parent.resolver.documents(
-            self.parent.configuration.workspace_id
+        live = await current_permissions(
+            self.parent.resolver,
+            self.parent.configuration,
+            self.parent.run.session_id,
+            self.parent.frozen,
         )
-        live = tool_permissions(user, workspace)
         live.agent = await self.parent.agent_policy.current_limit(TOOL_NAME)
         snapshots = (self.parent.frozen, live)
         if any(
             limit.permission == "workspace_readonly"
             for snapshot in snapshots
-            for limit in snapshot.limits("memory")
+            for limit in snapshot.limits("frozen" if snapshot is self.parent.frozen else "live")
         ) or any(
             settings.automatic_level == "workspace_readonly"
             for snapshot in snapshots
-            for settings in (snapshot.user, snapshot.workspace)
+            for settings in snapshot.automatic_settings(frozen=snapshot is self.parent.frozen)
         ):
             raise ServiceError(
                 ErrorCode.PERMISSION_DENIED,

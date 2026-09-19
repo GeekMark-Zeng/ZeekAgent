@@ -426,7 +426,11 @@ async def test_default_build_without_workspace_does_not_offer_unusable_write_too
     response = await seed_session(
         client,
         headers={"Idempotency-Key": "default-build"},
-        json={"workspace_id": None, "execution_mode": "trusted_local"},
+        json={
+            "workspace_id": None,
+            "execution_mode": "trusted_local",
+            "permission_level": "workspace_full",
+        },
     )
     assert response.status_code == 201, response.text
     default = (*external_writer[:3], response.json()["id"], *external_writer[4:])

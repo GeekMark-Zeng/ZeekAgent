@@ -62,6 +62,20 @@ async def test_read_commands_return_contract_data_without_starting_a_run(running
     assert not probe.requests
 
 
+async def test_permissions_command_reports_the_current_session_authority(running_service):
+    _, client, _, session_id = running_service
+    path = f"/api/v1/sessions/{session_id}"
+    session = await client.get(path)
+    changed = await client.patch(
+        path, json={"permission_level": "full"}, headers={"If-Match": session.headers["etag"]}
+    )
+    assert changed.status_code == 200, changed.text
+    response = await command(client, "permissions", "session-authority", session_id)
+    assert response.status_code == 200, response.text
+    assert response.json()["data"]["session_permission_level"] == "full"
+    assert response.json()["data"]["authority"] == "session"
+
+
 @pytest.mark.parametrize(
     "name,args", [("plan", {}), ("build", {}), ("model", {"model_ref": "test/test-model"})]
 )

@@ -184,12 +184,13 @@ class VerificationStage:
             self.parent.run.generation,
             f"verification:{self.parent.run.id}:{self.parent.run.generation}:{state['repairs']}",
             {
-                "prompt": reason + " The recorded verification is incomplete. "
-                "Reply to finish this run with the recorded limitations, or cancel and submit "
-                "a new task with revised scope or prerequisites. "
-                "Automatic repairs will not restart.",
+                "prompt": reason + " Your files are saved, but these checks are unverified. "
+                "Finish to receive a summary that lists the missing checks. "
+                "To retry, finish this run, change the session permissions or fix the "
+                "required environment, then ask the agent to run verification again.",
                 "options": ["Finish with the recorded limitations"],
             },
+            decision_kind="verification_incomplete",
         )
         return [
             *state["messages"],

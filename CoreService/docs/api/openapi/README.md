@@ -2,7 +2,9 @@
 
 [返回文档总索引](../../README.md)
 
-规范版本：OpenAPI 3.1.0；API 版本：1.0.0-rc.73。当前为完整的 V1 设计规范，尚不是从运行中的 FastAPI 服务导出的结果。
+规范版本：OpenAPI 3.1.0；API 版本：1.0.0-rc.74。当前为完整的 V1 设计规范，尚不是从运行中的 FastAPI 服务导出的结果。
+
+rc.74 新增会话 permission_level，支持运行中即时修改；见[会话权限](../../implementation/session-permissions.md)与[兼容记录](../breaking-changes.md)。
 
 rc.73 改为直接工作区执行，WorkingCopy新增storage_mode；分叉共享当前文件，新任务不再应用变更。见[实施说明](../../implementation/direct-workspace.md)。
 

@@ -6,6 +6,14 @@
 
 设计基线为 [架构](../architecture/architecture-design.md)、D01–D74、[122 项需求](../requirements/requirements-coverage.md)、[运行契约](../architecture/api-runtime-contract.md)、[存储与工作流契约](../architecture/storage-workflow-contract.md) 和 [OpenAPI](../api/openapi/README.md)。历史文档中“待授权实现”的文字描述设计阶段，本次明确授权已满足该门槛。
 
+## SP01：会话权限与交互修复（2026-09-20）
+
+- [x] rc.74 会话 permission_level 创建、读取、版本化更新和迁移，活动主/子 Agent 工具实时复判。
+- [x] 内置可执行角色由会话授权，完整权限执行本机 Shell；保留 Plan、委派范围和专用操作规则。
+- [x] 模型、SDK、HTTP 客户端冷启动移出服务事件循环，补充并发响应回归。
+- [x] 验证未完成的原因、结构化用途标记与结束选项，文档同步。
+- [x] 228个不同服务端场景通过，失败项仅定向复跑；客户端独立契约和交付验证由S52记录。
+
 ## WS01：直接工作区执行（2026-09-20）
 
 - [x] 新会话绑定原目录，保留文件快照与回执，取消新任务项目复制和 Git worktree 创建。

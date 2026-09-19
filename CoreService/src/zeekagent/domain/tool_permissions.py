@@ -38,6 +38,7 @@ class AgentToolLimit(StrictModel):
 
 
 class ToolPermissionSnapshot(StrictModel):
+    session: ToolPermissionSettings | None = None
     user: ToolPermissionSettings = Field(default_factory=ToolPermissionSettings)
     workspace: ToolPermissionSettings = Field(default_factory=ToolPermissionSettings)
     agent: AgentToolLimit | None = None
@@ -47,10 +48,19 @@ class ToolPermissionSnapshot(StrictModel):
     )
 
     def limits(self, prefix: str) -> tuple[HardLimit, ...]:
+        configured = (
+            (() if prefix == "frozen" else (self.session.limit("session"),))
+            if self.session is not None
+            else (self.user.limit(prefix + " user"), self.workspace.limit(prefix + " workspace"))
+        )
         return (
-            self.user.limit(prefix + " user"),
-            self.workspace.limit(prefix + " workspace"),
+            *configured,
             *((self.agent.limit(prefix + " agent"),) if self.agent is not None else ()),
             *((self.parent.limit(prefix + " parent"),) if self.parent is not None else ()),
             *(item.limit(prefix + " ancestor") for item in self.ancestors),
         )
+
+    def automatic_settings(self, *, frozen: bool = False) -> tuple[ToolPermissionSettings, ...]:
+        if self.session is not None:
+            return () if frozen else (self.session,)
+        return self.user, self.workspace

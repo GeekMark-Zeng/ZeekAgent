@@ -19,7 +19,7 @@ from zeekagent.application.working_copies import owned_thread
 from zeekagent.config import AppSettings
 from zeekagent.configuration.model_selection import ModelResolver
 from zeekagent.configuration.runtime import overlay
-from zeekagent.configuration.tool_permissions import tool_permissions
+from zeekagent.configuration.session_permissions import current_permissions
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.models import Limits
 from zeekagent.domain.operation_receipts import process_receipt
@@ -89,13 +89,15 @@ class ShellTools:
         self.agent_policy = AgentPolicy(service.database, settings, configuration)
 
     async def authorize(self) -> None:
-        if error := shell_access_error(self.configuration, self.frozen.limits("frozen")):
-            raise error
         user, workspace = await self.resolver.documents(self.configuration.workspace_id)
-        live = tool_permissions(user, workspace)
+        live = await current_permissions(
+            self.resolver, self.configuration, self.run.session_id, self.frozen
+        )
         live.agent = await self.agent_policy.current_limit("run_shell")
         isolated = self.configuration.execution_mode == "isolated"
-        if error := shell_access_error(self.configuration, live.limits("live")):
+        if error := shell_access_error(
+            self.configuration, (*self.frozen.limits("frozen"), *live.limits("live"))
+        ):
             raise error
         if isolated:
             current_settings = SandboxSettings.model_validate(
@@ -287,11 +289,17 @@ class ShellTools:
         else:
             before_id = str(previous.normalized_action["before_snapshot_id"])
             after_id = str(previous.normalized_action["after_snapshot_id"])
-        user, project = await self.resolver.documents(self.configuration.workspace_id)
-        live = tool_permissions(user, project)
-        needs_review = not isolated or any(
+        live = await current_permissions(
+            self.resolver, self.configuration, self.run.session_id, self.frozen
+        )
+        needs_review = (
+            not isolated and (live.session is None or live.session.automatic_level != "full")
+        ) or any(
             settings.automatic_level == "workspace_readonly"
-            for settings in (self.frozen.user, self.frozen.workspace, live.user, live.workspace)
+            for settings in (
+                *self.frozen.automatic_settings(frozen=True),
+                *live.automatic_settings(),
+            )
         )
         async with self.service.database.engine.connect() as connection:
             existing_review = await connection.scalar(
