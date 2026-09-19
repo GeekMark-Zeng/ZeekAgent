@@ -177,7 +177,9 @@ export function SettingsPage({
             <div className="setting-row">
               <div>
                 <strong>CoreService connection</strong>
-                <p>Use bundled CoreService or connect to an external service.</p>
+                <p>
+                  Use bundled CoreService or connect to an external service.
+                </p>
               </div>
               <Button onClick={() => setShowConnection(true)}>
                 Manage connection
@@ -203,6 +205,22 @@ export function SettingsPage({
               />
             ) : (
               <>
+                {tab === "Permissions" && (
+                  <div className="inline-notice">
+                    <p>
+                      Workspace full permits file changes in the working copy.
+                      Full permits host access; the automatic level does not
+                      override any maximum or Agent ceiling.
+                    </p>
+                    <p>
+                      Native shell commands require full permission on the
+                      selected Agent and its parents, and still require command
+                      approval. Use Agents / Create editable override to
+                      configure a built-in Agent for the selected workspace.
+                      Start a new run after changing permissions.
+                    </p>
+                  </div>
+                )}
                 {(schemaGroups[tab] || []).map(([key, label]) => (
                   <SchemaFields
                     key={key}

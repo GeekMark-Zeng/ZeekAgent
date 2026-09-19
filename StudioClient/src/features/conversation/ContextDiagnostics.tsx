@@ -158,11 +158,29 @@ export function ContextDiagnostics({
 }: {
   diagnostics: RecordValue[];
 }) {
+  const t = useTranslation();
   return (
     <Localized>
       <div className="context-diagnostics">
         {diagnostics.map((diagnostic, index) => {
           const details = record(diagnostic.details);
+          if (diagnostic.code === "shell_unavailable")
+            return (
+              <section
+                className="context-diagnostic-card"
+                key={index}
+                aria-label={t("Command execution unavailable")}
+              >
+                <h4>Command execution unavailable</h4>
+                <p className="muted small" data-no-i18n>
+                  {text(diagnostic.message)}
+                </p>
+                <p className="muted small">
+                  Check Settings / Permissions and the selected Agent's
+                  permission. Existing runs keep their frozen ceilings.
+                </p>
+              </section>
+            );
           if (diagnostic.code === "context_token_estimate")
             return <InputEstimate key={index} details={details} />;
           if (diagnostic.code === "project_brief")

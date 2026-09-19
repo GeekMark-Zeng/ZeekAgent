@@ -1,6 +1,6 @@
 # CoreService source document inventory
 
-All 130 Markdown documents linked by CoreService/docs/README.md were read to build this index. Hashes use LF-normalized text to identify the source baseline; exact request fields are generated from OpenAPI. Runtime constraints must also be checked against the service implementation.
+All 131 Markdown documents linked by CoreService/docs/README.md were read to build this index. Hashes use LF-normalized text to identify the source baseline; exact request fields are generated from OpenAPI. Runtime constraints must also be checked against the service implementation.
 
 | Source | Main sections | SHA-256 prefix |
 |---|---|---|
@@ -9,8 +9,8 @@ All 130 Markdown documents linked by CoreService/docs/README.md were read to bui
 | [CoreService 0.1.0rc2 编码能力增强候选](../../CoreService/docs/release/rc2.md) | 兼容性; 安装和交付; 验证与待验收 | 39afc18e6dd4 |
 | [CoreService 0.1.0rc1 发布候选](../../CoreService/docs/release/README.md) | 候选版与正式发布; 构建与安装; 数据升级与恢复; 材料导航; 候选文件摘要 | a99fd22cbe52 |
 | [CoreService 实现任务清单](../../CoreService/docs/implementation/task-list.md) | RLC：工作区与会话生命周期（2026-09-19）; STA：首轮优先与异步标题（2026-09-19）; ST：首条消息创建会话（2026-09-18）; CE：编码行为与上下文增强（2026-09-16）; 本轮发布收尾 | f3fcabce0258 |
-| [CoreService 实施记录](../../CoreService/docs/implementation/progress.md) | 2026-09-16 · CE01–CE05 编码行为与上下文增强; 2026-09-16 · CE06 rc2 集成收尾; 2026-09-15 · I07m3t DigitalOcean Gradient 原生接入; 2026-09-15 · I07h2 Cloudflare 官方模型发现; 2026-09-15 · I07m2e Cloudflare Workers AI 原生接入 | 96a1d261d19d |
-| [CoreService 当前能力、API 与内置 Provider 清单](../../CoreService/docs/implementation/current-capabilities.md) | 1. 范围与阅读方式; 2. 已有功能清单; 3. 内置 Agent、工具与命令; 4. 模型配置、思考强度与多模态; 5. 全部内置 Provider 接入目录 | 8fbc23e33330 |
+| [CoreService 实施记录](../../CoreService/docs/implementation/progress.md) | 2026-09-16 · CE01–CE05 编码行为与上下文增强; 2026-09-16 · CE06 rc2 集成收尾; 2026-09-15 · I07m3t DigitalOcean Gradient 原生接入; 2026-09-15 · I07h2 Cloudflare 官方模型发现; 2026-09-15 · I07m2e Cloudflare Workers AI 原生接入 | 50df55708c9d |
+| [CoreService 当前能力、API 与内置 Provider 清单](../../CoreService/docs/implementation/current-capabilities.md) | 1. 范围与阅读方式; 2. 已有功能清单; 3. 内置 Agent、工具与命令; 4. 模型配置、思考强度与多模态; 5. 全部内置 Provider 接入目录 | 55689150c10f |
 | [用户执行的发布验收](../../CoreService/docs/implementation/user-acceptance.md) | 开始前; 验收矩阵; UA01：安装与核心 API; UA02：凭据; UA03：Docker 隔离 | 42ea0e77f5f0 |
 | [固定依赖安装工具链](../../CoreService/docs/implementation/installer-toolchain.md) |  | 4d13f47cf994 |
 | [按需 SDK 的显式源码构建](../../CoreService/docs/implementation/source-builds.md) |  | 644ad342ac4a |
@@ -134,3 +134,4 @@ All 130 Markdown documents linked by CoreService/docs/README.md were read to bui
 | [终止任务的显式重试](../../CoreService/docs/implementation/run-retries.md) |  | 4afa7ecc7f31 |
 | [开发者扩展注册边界](../../CoreService/docs/implementation/extensions.md) |  | 0687154366d7 |
 | [限制、额度与竞品依据](../../CoreService/docs/implementation/limits-and-budgets.md) | 本次决定; 竞品公开证据; 本项目主要限制清单; 文件位置与权限 | e5baf5fdc4da |
+| [Shell 权限、工作副本与消息封存排查](../../CoreService/docs/implementation/shell-permissions.md) | 当前现场; 在客户端修改的位置; 工作文件删除语义; 本次修复 | abf39292f8ec |

@@ -493,3 +493,12 @@ CoreService README 中旧统计与当前实现不一致；客户端统计以机�
 - 新回归先失败，再实现修复；34个不同定向前端用例、5项契约用例通过；类型检查、752项静态中文文案覆盖和生成一致性通过。服务端29项定向通过。未跑全量套件，避免重复覆盖不受影响模块；Rust传输未改动。桌面构建与最终产物结果见release-artifacts.md。
 
 S49交付补充：TypeScript/Vite、Rust release和NSIS成功，4项随包运行时测试通过，随包意图配置/路由文件与CoreService源码一致；校验值已更新到release-artifacts.md。临时预览页面、服务、独立缓存全部清理。按已有规则在main单独提交客户端，未新建或切换分支。
+
+## S50：Shell权限解释与消息封存故障（2026-09-19）
+
+- 核对用户Run的两类Shell拒绝：空委派写入范围，以及trusted_local下Build/tester/父Agent的workspace_full上限；全局与工作区max_level已经为full。未修改真实权限，也未重试真实Run。准确入口为设置/权限、工作区配置，以及Agents内置资源的“创建可编辑的覆盖配置”。
+- Context直接显示公开shell_unavailable诊断，说明阻塞层，不再要求展开全部原始诊断；设置权限页解释工作副本权限、主机权限、Agent/父Agent上限与旧Run冻结。修正Max level被误译为“最大深度”的文案，现为“权限上限”。仍只消费CoreService公开API，不自行提升或推断权限。
+- 服务端独立提交a921e5d：模型请求省略已知被禁止的Shell并提供原因；实际调用继续校验。GraphEventProjection排空缓冲并串行化封存，修复已完成消息仍追加导致整个Run失败；持久层封存保护保留。API仍为rc.72，更新文档摘要索引至131份。
+- 新增诊断显示回归先失败，再完成修复；客户端Context/模型配置22项、类型和756项中文静态文案检查通过。服务端58项定向通过，含4项先失败的故障复现、真实本地Shell审批后执行、子Agent/验证、原生流式图和上下文窗口。没有运行全量套件或真实付费模型；本次范围不涉及Rust传输变更。交付构建及运行时验证见release-artifacts.md。
+
+S50交付补充：5项契约与生成一致性、4项随包运行时通过，TypeScript/Vite、Rust release和NSIS构建成功；随包4个修复源码文件与CoreService一致，校验值已更新release-artifacts.md。保持main，前后端分别提交，未新建或切换分支。

@@ -255,3 +255,9 @@ cargo test --manifest-path src-tauri/Cargo.toml --no-default-features --test liv
 新版服务省略或null的intent_max_output_tokens继承模型输出配置，显式正整数仍生效但不再受额外4096限制。旧Run的512/4096等冻结值不会自动替换；使用新默认需重启更新后的服务并发起新一轮，外部服务模式也要升级。needs_plan=false不再被复杂度强制覆盖，避免继续既有计划又进入受限规划。
 
 运行胶囊和工具卡片现在用真实工具事件更新；全局减少动态效果不再让执行反馈完全静止。Context提供分组来源摘要与版本校验，原始身份在详情中。额度及竞品依据由[CoreService限制说明](../../CoreService/docs/implementation/limits-and-budgets.md)维护。
+
+## Shell拒绝与消息已经封存
+
+Shell的whole-copy错误表示委派writable_paths不是["."]；本机权限上限错误需同时检查用户/工作区max_level与Agent/父Agent.permission，不能仅改automatic_level。新版Context直接显示阻塞层，模型不再收到已知不可用的Shell能力。
+
+The model message is already sealed是流式投影与收尾封存冲突，CoreService源码a921e5d已修复，API版本仍为rc.72。升级内置运行时或外部服务后再发起新一轮；旧失败记录不会被改写。工作副本与删除规则、权限操作步骤见[专项说明](../../CoreService/docs/implementation/shell-permissions.md)。

@@ -148,6 +148,24 @@ it("does not infer a project brief from a legacy context or discard unknown diag
   expect(screen.queryByText("Project brief omitted")).toBeNull();
   expect(document.body.textContent).toContain("retained-evidence");
 });
+it("shows the service's shell permission explanation without opening raw diagnostics", () => {
+  show([
+    {
+      code: "shell_unavailable",
+      severity: "warning",
+      message: "Shell is blocked by frozen agent (permission=workspace_full).",
+      details: { reason: "shell_permission_ceiling" },
+    },
+  ]);
+  const panel = screen.getByRole("region", {
+    name: "Command execution unavailable",
+  });
+  expect(
+    within(panel).getByText(
+      "Shell is blocked by frozen agent (permission=workspace_full).",
+    ),
+  ).toBeTruthy();
+});
 it.each([true, false])(
   "shows source previews only when the captured version matches: %s",
   (matches) => {
