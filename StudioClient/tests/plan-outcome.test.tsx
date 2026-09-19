@@ -91,29 +91,51 @@ function setup(
     reconnect: (connected: boolean) => view.rerender(tree(connected)),
   };
 }
-it("starts a new Build turn after refreshing and switching the completed Plan session", async () => {
-  const { onRun } = setup();
-  fireEvent.click(screen.getByRole("button", { name: "Build this plan" }));
-  await waitFor(() => expect(onRun).toHaveBeenCalledWith("build-run"));
-  expect(bridge.request).toHaveBeenCalledWith(
-    "patchSession",
-    expect.objectContaining({
-      headers: { "If-Match": '"7"' },
-      body: { mode: "build" },
-    }),
-  );
-  expect(bridge.request).toHaveBeenCalledWith(
-    "createTurn",
-    expect.objectContaining({
-      requestId: expect.any(String),
-      body: expect.objectContaining({ mode: "build", busy_action: "reject" }),
-    }),
-  );
-  expect(
-    bridge.request.mock.calls.filter(
-      ([operation]) => operation === "createTurn",
-    ),
-  ).toHaveLength(1);
+it.each(["completed", "skipped"])(
+  "starts a new Build turn from a completed Plan with %s intent analysis",
+  async (intentStatus) => {
+    const { onRun } = setup({
+      phases: [
+        {
+          phase: "intent",
+          generation: 2,
+          status: intentStatus,
+          intent: { intent: "plan" },
+        },
+        { phase: "plan", generation: 2, status: "completed" },
+      ],
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Build this plan" }));
+    await waitFor(() => expect(onRun).toHaveBeenCalledWith("build-run"));
+    expect(bridge.request).toHaveBeenCalledWith(
+      "patchSession",
+      expect.objectContaining({
+        headers: { "If-Match": '"7"' },
+        body: { mode: "build" },
+      }),
+    );
+    expect(bridge.request).toHaveBeenCalledWith(
+      "createTurn",
+      expect.objectContaining({
+        requestId: expect.any(String),
+        body: expect.objectContaining({ mode: "build", busy_action: "reject" }),
+      }),
+    );
+    expect(
+      bridge.request.mock.calls.filter(
+        ([operation]) => operation === "createTurn",
+      ),
+    ).toHaveLength(1);
+  },
+);
+it("does not offer Build for skipped intent analysis without a Plan decision", () => {
+  setup({
+    phases: [
+      { phase: "intent", generation: 2, status: "skipped" },
+      { phase: "plan", generation: 2, status: "completed" },
+    ],
+  });
+  expect(screen.queryByRole("button", { name: "Build this plan" })).toBeNull();
 });
 it("does not offer a mode switch for an internal Build planning stage", async () => {
   setup({

@@ -40,3 +40,9 @@
 run_d91992d032184617bc4e7cce108f4615 最终 cancelled；run_29a1235fa55b4b4e869c05eccab770e0 在规划 completed 后 execute started，服务关闭时变为 recovery_required（version 72）。助手规划回复不是 Run 终态，不能由客户端猜测“已经停止”。
 
 .plan/snake-game.md 两轮均有成功写入回执，最新 after_file_artifact_id=artifact_31696a1992f24c0bbad20fbf02154352，实际文件为7950字节。位于 core-dev/workspaces/<workspace>/copies/<copy>/<attempt>/.plan/snake-game.md，原项目尚未应用变更。S47 在界面提供公开 Artifact 预览/下载入口；没有自动合入原目录、修改用户计划、放开 shell 权限或恢复历史 Run。
+
+## 2026-09-19：run_e895818b5e5a4f1580fa52ce2cfaa379 的意图分析失败
+
+公共API显示status=failed/version=11，Context完成，Intent失败，尚未进入本轮规划与执行。检查点错误为StructuredOutputValidationError：response_format未取得可解析JSON。意图调用使用模型deepseek-v4.1-flash，冻结pipeline.intent_max_output_tokens=512，模型自身max_output_tokens=384000；独立阶段上限仍取512。Provider回报input=1138/output=512/total=1650，公开输出仅一个2525字符的reasoning块，没有text JSON。没有用异常字符串或模型内部内容作为客户端的新依赖。
+
+用户配置未显式指定pipeline。rc.71改用4096默认并保持其他上限，错误通过公开Run/阶段/Attempt解释类别与阶段预算；旧失败记录不会追溯重写。升级后新一轮重新冻结预算；不能用恢复旧Run假定已经增大额度。本次只读现场，没有取消/重发任务、修改配置或直接编辑数据库。

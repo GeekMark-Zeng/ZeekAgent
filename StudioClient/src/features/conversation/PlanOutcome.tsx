@@ -41,7 +41,7 @@ export function PlanOutcome({
   const planOnly = phases.some(
     (phase) =>
       phase.phase === "intent" &&
-      phase.status === "completed" &&
+      (phase.status === "completed" || phase.status === "skipped") &&
       record(phase.intent).intent === "plan",
   );
   const ready =

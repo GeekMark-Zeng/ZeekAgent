@@ -1,6 +1,6 @@
 # CoreService 功能实现清单
 
-基线：CoreService 包 `0.1.0rc2`，OpenAPI `1.0.0-rc.70`，154 个操作、114 条路径、316 个模型；README 引用的 129 份文档已建立可核对的来源清单。
+基线：CoreService 包 `0.1.0rc2`，OpenAPI `1.0.0-rc.71`，154 个操作、114 条路径、316 个模型；README 引用的 129 份文档已建立可核对的来源清单。
 
 客户端已接入全部 154 个契约操作的处理路径。152 个操作可从专用界面或所在功能的「更多操作」表单访问；`streamEvents` 由 Rust 自动订阅，OAuth `completeAuthorizationCallback` 是浏览器返回 CoreService 的回调，不由 React 发起。逐项对应关系见 [接口入口映射](ui-operation-map.md)。本轮核对见 [兼容性与能力报告](service-compatibility-audit.md)。
 

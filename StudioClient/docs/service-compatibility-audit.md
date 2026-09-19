@@ -2,7 +2,13 @@
 
 核对日期：2026-09-19。来源：[破坏性变更](../../CoreService/docs/api/breaking-changes.md)、[当前能力](../../CoreService/docs/implementation/current-capabilities.md)、设计 OpenAPI、后端配置校验和当前客户端源码。仅修改 StudioClient，没有修改 CoreService。
 
-## 本次结论：rc.70 资源生命周期（S40、S42）
+## 当前补充：rc.71 意图预算与诊断（S48）
+
+契约仍为154操作/114路径/316模型；仅将省略配置时的意图输出默认值从512同步为4096。已有字段、显式上限和冻结Run不变；客户端只更新生成契约、源文档摘要和内置服务，不判断模型预算或调用服务私有实现。新失败原因及阶段详情通过既有公共Run/Attempt接口显示。
+
+同时补齐明确Plan模式的确定性意图分支：服务以intent阶段skipped并携带intent=plan表示无需调用分类模型；计划完成且Run成功后，同样显示Build入口。缺少明确Plan决策、旧代次或活动运行仍不能触发交接。
+
+## rc.70 资源生命周期（S40、S42）
 
 核对服务端提交 `e805cef`、breaking-changes、current-capabilities 及 resource-lifecycle：**154 操作／114 路径／316 Schema**，129 份来源文档。没有删除既有 API；新增两个 DELETE 和生命周期字段。客户端未修改服务端，Provider／SDK 接入能力保持原样。
 
