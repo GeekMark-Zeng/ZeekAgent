@@ -21,11 +21,12 @@ PipelineSettings:
       default: null
       title: Intent Model Ref
     intent_max_output_tokens:
-      default: 4096
-      maximum: 4096
-      minimum: 64
+      anyOf:
+      - minimum: 1
+        type: integer
+      - type: 'null'
+      default: null
       title: Intent Max Output Tokens
-      type: integer
     verification:
       $ref: ../openapi.yaml#/components/schemas/VerificationSettings
   title: PipelineSettings

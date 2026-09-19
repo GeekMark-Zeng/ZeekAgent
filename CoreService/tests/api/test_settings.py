@@ -15,6 +15,22 @@ from zeekagent.config import AppSettings
 from zeekagent.domain.errors import ErrorCode, ServiceError
 
 
+async def test_intent_output_override_can_be_set_above_4096_and_cleared(client):
+    current = await client.get("/api/v1/service/settings")
+    assert current.json()["pipeline"]["intent_max_output_tokens"] is None
+    for index, value in enumerate([16000, None]):
+        current = await client.patch(
+            "/api/v1/service/settings",
+            json={"pipeline": {"intent_max_output_tokens": value}},
+            headers={"If-Match": current.headers["ETag"], "Idempotency-Key": f"intent-{index}"},
+        )
+        assert current.status_code == 200, current.text
+        assert_design_schema("ServiceSettings", current.json())
+        assert current.json()["pipeline"]["intent_max_output_tokens"] == value
+        loaded = await client.get("/api/v1/service/settings")
+        assert loaded.json()["pipeline"]["intent_max_output_tokens"] == value
+
+
 async def test_installation_limits_are_configurable_and_report_restart_boundary(client, app):
     before = await client.get("/api/v1/service/settings")
     changed = await client.patch(

@@ -4329,12 +4329,12 @@ One JSON data object inside an SSE frame. The transport remains text/event-strea
 | enabled | boolean | true | 关闭时使用基础对话图，不解析独立意图模型配置 |
 | intent | auto / always / off | auto | auto 对无工作区对话或简单问候跳过独立分类；always 要求分类；off 由主 Agent 直接处理 |
 | intent_model_ref | string / null | null | 独立意图模型；未配置时使用本轮已冻结主模型 |
-| intent_max_output_tokens | integer | 4096 | 64–4096；不超过该模型自身 max_output_tokens；Provider 推理 token 可能共同消耗输出预算 |
+| intent_max_output_tokens | integer/null | null | null 继承模型输出上限；显式正整数与模型上限取小；不再限制 4096；推理可能消耗输出预算 |
 | verification | VerificationSettings | 默认配置 | 自动检查、项目检查规则和最多三次修复 |
 
 用户/工作区 config.yaml 的 settings.pipeline 按覆盖顺序读取并在接受时冻结。对应配置管理 HTTP 路由的实际交付仍以实施记录为准。
 
-rc.71 将未显式配置的意图输出默认预算由 512 修正为 4096。显式配置和已接受 Run 的冻结值保留；恢复旧 Run 不会自动提高预算。无字段或取值范围变更，迁移边界见[兼容性记录](breaking-changes.md)。
+rc.72 将意图阶段额外预算改为可选，默认 null 继承模型配置；显式正整数不再有 4096 上限。旧 Run 和显式配置继续保留，迁移边界见[兼容性记录](breaking-changes.md)。
 
 ### `IntentDecision`
 

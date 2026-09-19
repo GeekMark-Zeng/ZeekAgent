@@ -2,9 +2,9 @@
 
 [返回文档总索引](../../README.md)
 
-规范版本：OpenAPI 3.1.0；API 版本：1.0.0-rc.71。当前为完整的 V1 设计规范，尚不是从运行中的 FastAPI 服务导出的结果。
+规范版本：OpenAPI 3.1.0；API 版本：1.0.0-rc.72。当前为完整的 V1 设计规范，尚不是从运行中的 FastAPI 服务导出的结果。
 
-rc.71 将 `PipelineSettings.intent_max_output_tokens` 默认值从 512 修正为 4096；字段形状和 64–4096 范围保留，仍为 154 操作/114 路径/316 Schema。显式配置和已接受 Run 不自动变更，见[兼容性记录](../breaking-changes.md)。
+rc.72 将 `PipelineSettings.intent_max_output_tokens` 改为可空正整数，默认 null 继承模型输出配置，移除额外 4096 上限；154 操作/114 路径/316 Schema 不变。显式配置和已接受 Run 不自动变更，见[兼容性记录](../breaking-changes.md)。
 
 rc.70 新增工作区/会话 DELETE、工作区归档、维护列表与 session_delete Job；154 操作/114 路径/316 Schema。字段、枚举、分页失效和数据库升级影响见[兼容性记录](../breaking-changes.md)。
 

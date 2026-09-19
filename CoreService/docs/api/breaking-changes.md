@@ -467,3 +467,11 @@ HTTP 请求/响应结构不变，新增可扩展诊断字段。新 Run 冻结内
 - 客户端已有字段和有效请求保持兼容。重新生成契约可同步默认值与源文件摘要，无需添加私有服务调用或客户端业务判断；以服务端公开错误和阶段结果为准。
 
 本次仅修正默认值，不承诺任何 Provider 在 4096 token 内一定返回合法结果；缺少结构化响应继续失败，不能自动放宽权限或绕过分类。实现与验证见[意图与规划路由](../implementation/conversation-pipeline.md)及[实施记录](../implementation/progress.md)。
+
+## rc.71 → rc.72：意图阶段可选输出额度
+
+`PipelineSettings.intent_max_output_tokens` 由 integer/默认4096/64–4096 改为 integer|null/默认null/正整数。未配置或显式null继承当前候选模型 max_output_tokens；显式正整数仍与模型上限取小。严格非空类型客户端必须重新生成契约；服务设置可以用 null 清除显式额度。公开路由和 Schema 数量不变，无数据库迁移。
+
+历史接受的 Run 保留冻结的旧数值；不回写用户配置、不提高模型自身上限、不重试用户任务。不额外限额可能允许更长的推理与输出，有成本目标时应显式配置意图预算或独立轻量意图模型。结构化结果校验仍须通过。
+
+同时修正路由行为：needs_plan=false 的 code_change 不再因 complexity 非 simple 强制重走规划；真实 intent=plan 和 needs_plan=true 路由保留。此修复不扩大文件或 Shell 权限。

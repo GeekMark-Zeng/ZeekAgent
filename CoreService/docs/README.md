@@ -51,7 +51,7 @@ CoreService/docs/
 
 | 文档 | 内容与用途 |
 |---|---|
-| [当前能力、API 与内置 Provider](implementation/current-capabilities.md) | 按 rc.71 代码盘点已有功能、154 个操作、83 项接入状态、工具/命令及实际缺口 |
+| [当前能力、API 与内置 Provider](implementation/current-capabilities.md) | 按 rc.72 代码盘点已有功能、154 个操作、83 项接入状态、工具/命令及实际缺口 |
 | [实现任务清单](implementation/task-list.md) | 重要改动、依赖顺序、验收标准、任务状态与需求追踪分配 |
 | [剩余 V1 连续实施计划](implementation/delivery-plan.md) | 完整范围、依赖顺序与最终交付判定 |
 | [API 契约阶段验收](implementation/api-contract-audit.md) | 调用契约、基础字段类型与 null 边界、错误/下载头及尚未覆盖的语义 |
@@ -205,3 +205,5 @@ CoreService/docs/
 - 文档和规范检查不能替代服务实现后的功能、兼容性与故障恢复测试。当前完成度按实施清单和验收记录判断，不以接口数量代替可交付状态。
 
 最近盘点日期：2026-09-18。
+
+- [限制、额度与竞品依据](implementation/limits-and-budgets.md)：区分模型容量、阶段策略、资源限制和文件权限；记录默认值及本次取消的意图硬上限。

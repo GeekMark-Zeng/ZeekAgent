@@ -80,9 +80,12 @@ async def test_default_intent_budget_leaves_room_for_the_structured_decision(exe
     assert run.status == "succeeded"
     assert next(p for p in run.phases if p.phase == "intent").intent.intent == "code_change"
     assert len(requests) == 2
+    assert requests[0].get("max_completion_tokens", requests[0].get("max_tokens")) == 8192
 
 
-@pytest.mark.parametrize("stage_limit,model_limit,expected", [(512, 8192, 512), (4096, 128, 128)])
+@pytest.mark.parametrize(
+    "stage_limit,model_limit,expected", [(512, 8192, 512), (4096, 128, 128), (16000, 32000, 16000)]
+)
 async def test_explicit_and_model_output_caps_stay_frozen(
     execution, tmp_path, stage_limit, model_limit, expected
 ):

@@ -170,6 +170,34 @@ async def test_complex_authorized_change_plans_and_then_executes(execution, tmp_
     assert len(requests) == 4
 
 
+async def test_continuing_an_existing_plan_does_not_repeat_planning(execution, tmp_path):
+    runs, driver, _, requests, *_ = execution
+    session = await workspace_session(execution, tmp_path / "project")
+
+    async def respond(payload):
+        if len(requests) == 1:
+            return json_stream({**decision(complexity="moderate"), "needs_plan": False})
+        if len(requests) == 2:
+            return tool_stream([("write_file", {"path": "main.py", "content": "print('ready')"})])
+        return chat_stream()
+
+    transport(execution, respond)
+    accepted = await runs.create_turn(
+        session,
+        TurnCreate(
+            input={"content_blocks": [{"type": "text", "text": "Continue the agreed plan."}]}
+        ),
+        "continue-plan",
+    )
+    await driver.execute(await runs.claim("continue-plan"))
+    run = await runs.get(accepted.body["run_id"])
+    assert run.status == "succeeded"
+    assert next(phase for phase in run.phases if phase.phase == "plan").status == "skipped"
+    copy, *_ = await services(execution, session)
+    assert (Path(copy.root_path) / "main.py").read_text() == "print('ready')"
+    assert len(requests) == 3
+
+
 @pytest.mark.parametrize("failure", ["unsupported", "invalid_schema"])
 async def test_required_intent_failure_prevents_execution(execution, tmp_path, failure):
     runs, driver, _, requests, path, document = execution

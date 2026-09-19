@@ -164,7 +164,9 @@ class IntentStage:
                         update={
                             "max_output_tokens": min(
                                 item.profile.max_output_tokens,
-                                self.settings.intent_max_output_tokens,
+                                self.settings.intent_max_output_tokens
+                                if self.settings.intent_max_output_tokens is not None
+                                else item.profile.max_output_tokens,
                             )
                         }
                     )
@@ -268,8 +270,9 @@ class IntentStage:
                     reason = "output_budget_exhausted"
                     message = (
                         "The intent model used its output token budget without returning a valid "
-                        "structured decision. Increase pipeline.intent_max_output_tokens within "
-                        "the model's output limit, or choose another intent model."
+                        "structured decision. Review the model output limit and any explicit "
+                        "pipeline.intent_max_output_tokens override, or choose another "
+                        "intent model."
                     )
                 failure = Diagnostic(
                     code="model_structured_output_invalid",

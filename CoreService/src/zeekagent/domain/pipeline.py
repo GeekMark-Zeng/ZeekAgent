@@ -12,7 +12,7 @@ class PipelineSettings(StrictModel):
     enabled: StrictBool = True
     intent: Literal["auto", "always", "off"] = "auto"
     intent_model_ref: Annotated[str, Field(min_length=1)] | None = None
-    intent_max_output_tokens: Annotated[int, Field(strict=True, ge=64, le=4096)] = 4096
+    intent_max_output_tokens: Annotated[int, Field(strict=True, ge=1)] | None = None
     verification: VerificationSettings = Field(default_factory=VerificationSettings)
 
 
@@ -31,6 +31,4 @@ class IntentDecision(StrictModel):
 
     @property
     def plan_first(self) -> bool:
-        return self.plan_only or (
-            self.intent == "code_change" and (self.needs_plan or self.complexity != "simple")
-        )
+        return self.plan_only or (self.intent == "code_change" and self.needs_plan)
