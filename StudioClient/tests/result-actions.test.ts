@@ -21,7 +21,7 @@ describe("reviewed operation continuations", () => {
     });
     expect(validateBody(action.operation, action.initial)).toEqual([]);
   });
-  it("keeps the frozen fork prefix and supports only listed file snapshots", () => {
+  it("keeps the frozen fork prefix and shares current workspace files", () => {
     const action = previewAction(
       "previewFork",
       {
@@ -38,7 +38,8 @@ describe("reviewed operation continuations", () => {
       file_snapshot_ref: null,
       title: "",
     });
-    expect(action.fieldChoices?.file_snapshot_ref).toEqual([null, "files-1"]);
+    expect(action.fieldChoices?.file_snapshot_ref).toEqual([null]);
+    expect(action.lockedFields).toContain("file_snapshot_ref");
     expect(validateBody(action.operation, action.initial)).toEqual([]);
   });
   it("replays the source run with the preview version, generation and impact digest", () => {

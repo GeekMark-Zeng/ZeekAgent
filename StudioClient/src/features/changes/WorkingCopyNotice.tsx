@@ -42,8 +42,8 @@ export function WorkingCopyNotice({
         </div>
         <p>
           {blocked
-            ? "The reply cannot start until the workspace copy is ready. Check that the original project folder still exists and is accessible."
-            : "The reply is queued while CoreService prepares the workspace copy."}
+            ? "The reply cannot start until the workspace is ready. Check that the project folder still exists and is accessible."
+            : "The reply is queued while CoreService records the workspace baseline."}
         </p>
         {error && <p data-no-i18n>{error.message}</p>}
         {records(copy.diagnostics).map((diagnostic, index) => (

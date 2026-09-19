@@ -34,6 +34,7 @@ export function ChangesPanel({ session }: { session: RecordValue }) {
   const [review, setReview] = useState(false);
   const [diff, setDiff] = useState("");
   const [busy, setBusy] = useState(false);
+  const direct = copy.row.storage_mode === "workspace";
   const latest = proposals.rows.at(-1);
   const proposalId = selection || text(latest?.id);
   const proposal = useQuery(
@@ -128,22 +129,30 @@ export function ChangesPanel({ session }: { session: RecordValue }) {
     <Localized>
       <>
         <div className="inspector-caption">
-          Frozen proposal · Working copy only<Badge>{files.rows.length}</Badge>
+          <span>{direct ? "Workspace changes" : "Historical task files"}</span>
+          <Badge>{files.rows.length}</Badge>
           <IconButton
             icon="refresh"
             label="Capture changes"
             disabled={!copy.loaded}
             onClick={capture}
           />
-          <OperationMenu
-            groups={["Changes"]}
-            scope={{
-              copy_id: copyId,
-              changeset_id: proposalId,
-              workspace_id: text(session.workspace_id),
-            }}
-          />
+          {!direct && (
+            <OperationMenu
+              groups={["Changes"]}
+              scope={{
+                copy_id: copyId,
+                changeset_id: proposalId,
+                workspace_id: text(session.workspace_id),
+              }}
+            />
+          )}
         </div>
+        {direct && (
+          <p className="muted small">
+            Files are saved directly to the workspace.
+          </p>
+        )}
         {proposals.rows.length > 1 && (
           <select
             aria-label="Change proposal"
@@ -169,7 +178,9 @@ export function ChangesPanel({ session }: { session: RecordValue }) {
             >
               <Glyph name="file" size={16} />
               <span>{text(file.path).split("/").pop()}</span>
-              {file.applied ? (
+              {direct ? (
+                <Badge>Recorded</Badge>
+              ) : file.applied ? (
                 <Badge tone="green">Applied</Badge>
               ) : (
                 <Badge>{text(file.decision, "pending")}</Badge>
@@ -258,89 +269,91 @@ export function ChangesPanel({ session }: { session: RecordValue }) {
             Load more
           </Button>
         )}
-        <div className="review-footer">
-          {review ? (
-            <>
-              <div className="actions">
+        {!direct && (
+          <div className="review-footer">
+            {review ? (
+              <>
+                <div className="actions">
+                  <Button
+                    icon="check"
+                    disabled={busy || !selected || !!selected.applied}
+                    onClick={() => void decide("accept")}
+                  >
+                    Accept file
+                  </Button>
+                  <Button
+                    disabled={busy || !selected || !!selected.applied}
+                    onClick={() => void decide("reject")}
+                  >
+                    Reject file
+                  </Button>
+                  <Button
+                    disabled={busy || !files.rows.length}
+                    onClick={() => void decide("accept", true)}
+                  >
+                    Accept all
+                  </Button>
+                </div>
                 <Button
-                  icon="check"
-                  disabled={busy || !selected || !!selected.applied}
-                  onClick={() => void decide("accept")}
-                >
-                  Accept file
-                </Button>
-                <Button
-                  disabled={busy || !selected || !!selected.applied}
-                  onClick={() => void decide("reject")}
-                >
-                  Reject file
-                </Button>
-                <Button
-                  disabled={busy || !files.rows.length}
-                  onClick={() => void decide("accept", true)}
-                >
-                  Accept all
-                </Button>
-              </div>
-              <Button
-                primary
-                disabled={
-                  busy ||
-                  !files.rows.some(
-                    (file) => file.decision === "accepted" && !file.applied,
-                  )
-                }
-                onClick={async () => {
-                  setBusy(true);
-                  try {
-                    const allFiles = files.row.next_cursor
-                      ? await api.list("listChangeFiles", {
-                          path: { changeset_id: proposalId },
-                        })
-                      : files.rows;
-                    openAction({
-                      operation: "applyChanges",
-                      options: {
-                        path: { changeset_id: proposalId },
-                        headers: versionHeaders(
-                          proposal.row,
-                          proposal.response?.headers.etag,
-                        ),
-                      },
-                      initial: applyRequest(proposal.row, allFiles),
-                    });
-                  } catch (error) {
-                    notice(
-                      error instanceof Error ? error.message : String(error),
-                    );
-                  } finally {
-                    setBusy(false);
+                  primary
+                  disabled={
+                    busy ||
+                    !files.rows.some(
+                      (file) => file.decision === "accepted" && !file.applied,
+                    )
                   }
-                }}
-              >
-                Apply accepted files
-              </Button>
-              <p className="small muted">
-                Applies reviewed files to the original workspace. No commit or
-                push.
-              </p>
-            </>
-          ) : (
-            <>
-              <span className="muted small">
-                {files.rows.filter((f) => f.applied).length} /{" "}
-                {number(proposal.row.file_count)} applied
-              </span>
-              <Button
-                icon="review"
-                disabled={!files.rows.length}
-                onClick={() => setReview(true)}
-              >
-                Review changes
-              </Button>
-            </>
-          )}
-        </div>
+                  onClick={async () => {
+                    setBusy(true);
+                    try {
+                      const allFiles = files.row.next_cursor
+                        ? await api.list("listChangeFiles", {
+                            path: { changeset_id: proposalId },
+                          })
+                        : files.rows;
+                      openAction({
+                        operation: "applyChanges",
+                        options: {
+                          path: { changeset_id: proposalId },
+                          headers: versionHeaders(
+                            proposal.row,
+                            proposal.response?.headers.etag,
+                          ),
+                        },
+                        initial: applyRequest(proposal.row, allFiles),
+                      });
+                    } catch (error) {
+                      notice(
+                        error instanceof Error ? error.message : String(error),
+                      );
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}
+                >
+                  Apply accepted files
+                </Button>
+                <p className="small muted">
+                  Applies reviewed files to the original workspace. No commit or
+                  push.
+                </p>
+              </>
+            ) : (
+              <>
+                <span className="muted small">
+                  {files.rows.filter((f) => f.applied).length} /{" "}
+                  {number(proposal.row.file_count)} applied
+                </span>
+                <Button
+                  icon="review"
+                  disabled={!files.rows.length}
+                  onClick={() => setReview(true)}
+                >
+                  Review changes
+                </Button>
+              </>
+            )}
+          </div>
+        )}
       </>
     </Localized>
   );

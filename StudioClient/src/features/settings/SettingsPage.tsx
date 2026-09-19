@@ -90,7 +90,7 @@ export function SettingsPage({
       ["pipeline", "Conversation pipeline"],
       ["context", "Context management"],
       ["search", "Web search"],
-      ["working_copies", "Working copies"],
+      ["working_copies", "File snapshots"],
     ],
     Retention: [
       ["limits", "Retention limits"],
@@ -208,7 +208,7 @@ export function SettingsPage({
                 {tab === "Permissions" && (
                   <div className="inline-notice">
                     <p>
-                      Workspace full permits file changes in the working copy.
+                      Workspace full permits file changes in the workspace.
                       Full permits host access; the automatic level does not
                       override any maximum or Agent ceiling.
                     </p>

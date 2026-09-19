@@ -364,7 +364,7 @@ export default function App() {
               }
             >
               <Glyph name="branch" size={14} />
-              {text(record(session.row.working_copy).branch, "Working copy")}
+              {text(record(session.row.working_copy).branch, "Workspace")}
             </button>
             <button
               onClick={() =>

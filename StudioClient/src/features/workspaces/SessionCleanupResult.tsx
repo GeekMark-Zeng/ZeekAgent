@@ -8,7 +8,7 @@ export function SessionCleanupResult({ result }: { result: RecordValue }) {
     ["deleted_artifacts", "Artifacts removed"],
     ["deleted_snapshots", "Snapshots removed"],
     ["deleted_blobs", "Stored blobs removed"],
-    ["deleted_working_copies", "Managed copies removed"],
+    ["deleted_working_copies", "File tracking records removed"],
   ];
   return (
     <Localized>

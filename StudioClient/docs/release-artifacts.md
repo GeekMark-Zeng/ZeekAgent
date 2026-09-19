@@ -1,16 +1,16 @@
 # Windows 交付产物
 
-构建日期：2026-09-19。平台：Windows x64。版本：0.1.0。随包 CoreService：0.1.0rc2 当前源码（a921e5d）／API rc.72。
+构建日期：2026-09-20。平台：Windows x64。版本：0.1.0。随包 CoreService：0.1.0rc2 当前源码（c5cebc7）／API rc.73。
 
 | 产物 | 字节数 | SHA-256 |
 |---|---:|---|
-| `src-tauri/target/release/zeekagent-studio.exe` | 16909312 | `815a3cd4f8b30e1363cad62792a9b8457ec60c7c32a319877d889cce4d412eaa` |
+| `src-tauri/target/release/zeekagent-studio.exe` | 16909312 | `a40ecb45364ae2f8f31014860b72cc6ebacd0e7eec011a74907f0a4e3455066c` |
 | `src-tauri/target/release/zeekagent-core.exe` | 232448 | `01073cb9d92d2596b6822bf520d0fa5a64e88dff935ca2634c0d63405f9c4cb9` |
-| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 56360625 | `09ad974f73caaa5a266ad3d9f279c2dacb284fe859339114785ac75ff66de279` |
+| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 56374884 | `156b0408e6380d415006c1a6ed6fd7c05c75dc5943cf64bb17354edda88710a2` |
 
-产物保留在本机构建目录，不提交二进制到 Git。使用 `npm run desktop:build` 可以重新构建；不同构建环境或构建时间可能产生不同二进制校验值。
+产物保留在本机构建目录，不提交二进制到 Git。使用 `npm run desktop:build` 可重新构建。
 
-最新产物为 S50：Shell权限说明、Context阻塞原因、权限上限译名，以及服务端消息封存竞态修复。TypeScript/Vite、Rust release与NSIS构建通过；22项定向前端、5项契约、58项服务端和4项随包运行时测试通过。随包event_projection.py、shell_access.py、shell_tools.py、file_tools.py与服务源码逐字一致，runtime sourceHash为 `b3fba3f49aac113833d5eb7cf2e2616b863c316d42a00c95612e13e66eaa9501`。未改变用户权限或重试真实任务，未运行全量套件。
+最新产物为 S51：原工作区直接执行、历史文件安全衔接、共享目录分叉与变更展示。TypeScript/Vite、Rust release、NSIS构建成功；31项前端、5项契约与4项最终随包运行时检查通过。服务端固定全量清单及新增回归合计2479通过、1086环境跳过，初次失败均定向修复复测。两份随包运行时的26个修改模块均与当前CoreService源码逐字一致，sourceHash为 `09036b2f1362cd2acf5fc0d22e0db0b9b8b31b9ec2bd031652447f2e43d9774b`。新版本需重启服务生效，旧会话在下一轮核验历史文件后切换目录；没有自动提升用户权限或重试真实模型任务。
 
 ## 历史阶段验收记录
 

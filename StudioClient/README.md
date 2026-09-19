@@ -2,6 +2,8 @@
 
 正式桌面客户端，采用 Tauri 2、Rust、React、TypeScript 和 Vite。界面以已确认的 Precision Console Demo 为基准，默认通过 Sidecar 启动随客户端打包的 CoreService。
 
+当前任务直接读写注册的工作区目录，“变更”用于查看差异。旧会话文件的恢复、权限与删除语义见[直接工作区说明](../CoreService/docs/implementation/direct-workspace.md)。
+
 **启动 Studio 会自动启动并连接内置 CoreService，退出时关闭自己启动的服务。** 外部服务模式仍可手动选择。启动、打包和前端／Rust／Python 调试方法见 [运行与调试指南](docs/run-and-debug.md)。
 
 ## 使用

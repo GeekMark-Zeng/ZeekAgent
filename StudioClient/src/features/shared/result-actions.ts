@@ -37,24 +37,11 @@ export function previewAction(
       initial: {
         preview_id: previewId,
         history_prefix_hash: result.history_prefix_hash,
-        file_snapshot_ref: result.file_snapshot_ref ?? null,
+        file_snapshot_ref: null,
         title: "",
       },
-      lockedFields: ["preview_id", "history_prefix_hash"],
-      fieldChoices: {
-        file_snapshot_ref: [
-          ...new Set([
-            null,
-            result.file_snapshot_ref,
-            ...(Array.isArray(result.available_snapshot_ids)
-              ? result.available_snapshot_ids
-              : []),
-          ]),
-        ].filter(
-          (value): value is string | null =>
-            value === null || typeof value === "string",
-        ),
-      },
+      lockedFields: ["preview_id", "history_prefix_hash", "file_snapshot_ref"],
+      fieldChoices: { file_snapshot_ref: [null] },
     };
   if (operation === "previewShare")
     return {

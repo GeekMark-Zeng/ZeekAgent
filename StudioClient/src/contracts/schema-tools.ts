@@ -173,6 +173,9 @@ export function validateBody(operation: OperationId, body: unknown): string[] {
   ];
 }
 export function humanize(value: string) {
+  if (value === "getWorkingCopy") return "Working directory";
+  if (value === "working_copy_id" || value === "copy_id")
+    return "File tracking id";
   return value
     .replace(/([a-z])([A-Z])/g, "$1 $2")
     .replaceAll("_", " ")

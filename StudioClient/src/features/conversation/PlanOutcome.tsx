@@ -32,6 +32,13 @@ export function PlanOutcome({
 }) {
   const { api, connected, endpoint, notice } = useClient();
   const t = useTranslation();
+  const directory = useQuery(
+    "getWorkingCopy",
+    {
+      path: { copy_id: text(session.working_copy_id) },
+    },
+    !!session.working_copy_id,
+  );
   const phases = records(run.phases).filter(
     (phase) => !phase.generation || phase.generation === run.generation,
   );
@@ -257,8 +264,9 @@ export function PlanOutcome({
         {!!files.size && (
           <>
             <p>
-              Saved in this session's working copy. Changes reach the original
-              project only after review and apply.
+              {directory.row.storage_mode === "workspace"
+                ? "Plan files are saved directly to the workspace."
+                : "Plan files were saved to the execution directory shown in Context."}
             </p>
             {[...files.values()].map((file) => (
               <div className="plan-file-row" key={file.path}>
