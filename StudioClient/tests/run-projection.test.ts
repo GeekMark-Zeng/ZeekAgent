@@ -37,6 +37,33 @@ const ready = () => {
   return projection;
 };
 describe("Authoritative run projection", () => {
+  it("keeps active tools across the event buffer and clears them on completion", () => {
+    const p = ready();
+    const event = {
+      ...delta(11, 0, ""),
+      type: "tool.execution",
+      generation: 1,
+      invocation_id: "main",
+      payload: {
+        tool_call_id: "call",
+        tool_name: "run_shell",
+        status: "running",
+      },
+    };
+    p.apply(event, "started");
+    for (let i = 0; i < 1001; i++) p.apply(delta(12 + i, i, "x"), "later");
+    expect(p.snapshot().activeTools).toHaveLength(1);
+    p.apply(
+      {
+        ...event,
+        sequence: 1013,
+        payload: { ...event.payload, status: "succeeded" },
+      },
+      "done",
+    );
+    expect(p.snapshot().activeTools).toEqual([]);
+    p.dispose();
+  });
   it("strips reasoning text from restored and completed messages while preserving answers", () => {
     const p = ready();
     const message = {

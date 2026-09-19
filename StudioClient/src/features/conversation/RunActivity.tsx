@@ -1,15 +1,20 @@
 import { Glyph } from "../../ui";
 import { Localized } from "../../i18n";
 import { records, text, type RecordValue } from "../../state/records";
+import type { ServiceEvent } from "../../bridge/protocol";
+import { ActivityIndicator } from "./ActivityIndicator";
+import { currentTools, toolPresentation } from "./tool-presentation";
 
 export function RunActivity({
   run,
   messages,
   streamState,
+  activeTools = [],
 }: {
   run: RecordValue;
   messages: RecordValue[];
   streamState?: string;
+  activeTools?: ServiceEvent[];
 }) {
   const labels: Record<string, string> = {
     queued: "Waiting to start",
@@ -39,6 +44,29 @@ export function RunActivity({
     !uncertain &&
     status === "running" &&
     records(latest?.content_blocks).at(-1)?.type === "reasoning";
+  const tools = currentTools(run, activeTools, streamState);
+  const phases: Record<string, string> = {
+    context: "Preparing context",
+    intent: "Understanding your request",
+    plan: "Planning",
+    execute: "Working",
+    verify: "Verifying",
+    repair: "Repairing",
+  };
+  const phase = records(run.phases)
+    .filter(
+      (item) => item.generation === run.generation && item.status === "started",
+    )
+    .at(-1);
+  const detail = tools.length
+    ? toolPresentation(text(tools[0].payload.tool_name))[0]
+    : thinking
+      ? "Thinking..."
+      : latest
+        ? records(latest.content_blocks).at(-1)?.type === "tool_call"
+          ? "Preparing tool call"
+          : "Writing response"
+        : phases[text(phase?.phase)];
   return (
     <Localized>
       <div
@@ -48,12 +76,7 @@ export function RunActivity({
         aria-atomic="true"
       >
         {active ? (
-          <span className="run-activity-wave" aria-hidden="true">
-            <i />
-            <i />
-            <i />
-            <i />
-          </span>
+          <ActivityIndicator tool={tools.length > 0} />
         ) : (
           <Glyph
             name={
@@ -73,7 +96,10 @@ export function RunActivity({
               ? "Reconnecting to run updates"
               : labels[status]}
         </strong>
-        {thinking && <span className="thinking-indicator">Thinking...</span>}
+        {!uncertain && status === "running" && detail && (
+          <span className="thinking-indicator">{detail}</span>
+        )}
+        {tools.length > 1 && <span data-no-i18n>+{tools.length - 1}</span>}
       </div>
     </Localized>
   );

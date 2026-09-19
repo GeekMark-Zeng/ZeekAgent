@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it } from "vitest";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
 import { ContextPanel } from "../src/features/conversation/ContextPanel";
 import { ClientTestContext, clientContext } from "./client-test-context";
 import { PreferencesProvider } from "../src/preferences";
@@ -142,3 +148,53 @@ it("does not infer a project brief from a legacy context or discard unknown diag
   expect(screen.queryByText("Project brief omitted")).toBeNull();
   expect(document.body.textContent).toContain("retained-evidence");
 });
+it.each([true, false])(
+  "shows source previews only when the captured version matches: %s",
+  (matches) => {
+    localStorage.setItem(
+      "zeek-studio-appearance",
+      JSON.stringify({ language: "en" }),
+    );
+    const context = clientContext({ connected: false });
+    context.api.set(
+      "getSessionContext",
+      { path: { session_id: "s" } },
+      {
+        message_sources: [
+          { id: "msg_opaque", version: 2, digest: "sha256:exact" },
+        ],
+        diagnostics: [],
+        usage: {},
+      },
+    );
+    context.api.set(
+      "getMessage",
+      { path: { message_id: "msg_opaque" } },
+      {
+        id: "msg_opaque",
+        version: matches ? 2 : 3,
+        content_digest: "sha256:exact",
+        role: "user",
+        content_blocks: [{ type: "text", text: "Implement the agreed plan." }],
+      },
+    );
+    render(
+      <PreferencesProvider>
+        <ClientTestContext value={context}>
+          <ContextPanel sessionId="s" />
+        </ClientTestContext>
+      </PreferencesProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Conversation.*1/ }));
+    if (matches) {
+      expect(screen.getByText("Implement the agreed plan.")).toBeTruthy();
+      expect(screen.getByText("You")).toBeTruthy();
+    } else {
+      expect(screen.queryByText("Implement the agreed plan.")).toBeNull();
+      expect(
+        screen.getByText(/This source has changed since capture/),
+      ).toBeTruthy();
+    }
+    expect(screen.queryByText("Conversation · msg_opaque")).toBeNull();
+  },
+);

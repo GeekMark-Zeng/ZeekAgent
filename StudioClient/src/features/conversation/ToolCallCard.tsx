@@ -1,32 +1,27 @@
 import { memo, useState } from "react";
 import { CodeBlock } from "../../MarkdownMessage";
-import { Glyph, type IconName } from "../../ui";
+import { Glyph } from "../../ui";
 import { Localized, useTranslation } from "../../i18n";
 import { record, text, type RecordValue } from "../../state/records";
 
-const tools: Record<string, [string, IconName]> = {
-  read_file: ["Read file", "file"],
-  write_file: ["Write file", "edit"],
-  list_directory: ["List directory", "folder"],
-  search_files: ["Search files", "search"],
-  run_shell: ["Run shell", "terminal"],
-  read_artifact: ["Read artifact", "files"],
-  use_skill: ["Use skill", "book"],
-};
+import { ActivityIndicator } from "./ActivityIndicator";
+import { toolPresentation } from "./tool-presentation";
 
 export const ToolCallCard = memo(function ToolCallCard({
   block,
   streaming,
+  running = false,
 }: {
   block: RecordValue;
   streaming: boolean;
+  running?: boolean;
 }) {
   const [expanded, setExpanded] = useState(false);
   const t = useTranslation();
   const result = block.type === "tool_result";
   const data = record(block.data);
   const name = text(block.tool_name) || text(block.type);
-  const [label, icon] = tools[name] || [name, "plug"];
+  const [label, icon] = toolPresentation(name);
   const failed = ["error", "failed"].includes(text(data.status));
   const succeeded = ["success", "succeeded", "completed"].includes(
     text(data.status),
@@ -37,16 +32,20 @@ export const ToolCallCard = memo(function ToolCallCard({
       : succeeded
         ? "Succeeded"
         : "Result received"
-    : streaming
-      ? "Preparing"
-      : "Requested";
+    : running
+      ? "Running"
+      : streaming
+        ? "Preparing"
+        : "Requested";
   const detail = result
     ? text(block.text)
     : text(data.command) || text(data.path) || text(data.query);
   const preview = detail.trim().split("\n")[0]?.slice(0, 180);
   return (
     <Localized>
-      <div className={`tool-card ${failed ? "failed" : ""}`}>
+      <div
+        className={`tool-card ${failed ? "failed" : ""} ${running && !result ? "active" : ""}`}
+      >
         <button
           type="button"
           className="tool-card-toggle"
@@ -55,7 +54,11 @@ export const ToolCallCard = memo(function ToolCallCard({
           onClick={() => setExpanded((value) => !value)}
         >
           <span className="tool-card-icon">
-            <Glyph name={icon} size={18} />
+            {running && !result ? (
+              <ActivityIndicator tool />
+            ) : (
+              <Glyph name={icon} size={18} />
+            )}
           </span>
           <span className="tool-card-heading">
             <span className="tool-card-kind">
@@ -73,12 +76,12 @@ export const ToolCallCard = memo(function ToolCallCard({
             {status}
           </span>
           <Glyph name={expanded ? "caret" : "chevron"} size={14} />
+          {preview && (
+            <span className="tool-card-preview" data-no-i18n>
+              {preview}
+            </span>
+          )}
         </button>
-        {preview && (
-          <p className="tool-card-preview" data-no-i18n>
-            {preview}
-          </p>
-        )}
         {expanded && (
           <div className="tool-card-body">
             <code className="muted small" data-no-i18n>

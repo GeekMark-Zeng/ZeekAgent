@@ -21,6 +21,7 @@ export interface RunView {
   inputs: RecordValue[];
   invocations: RecordValue[];
   events: ServiceEvent[];
+  activeTools: ServiceEvent[];
   cursor: string;
   revision: number;
 }
@@ -34,6 +35,7 @@ export class RunProjection {
     inputs: [],
     invocations: [],
     events: [],
+    activeTools: [],
     cursor: "",
     revision: 0,
   };
@@ -75,6 +77,7 @@ export class RunProjection {
       invocations: records(snapshot.invocations),
       cursor: text(snapshot.snapshot_cursor),
       events: [],
+      activeTools: [],
     });
   }
   replaceMessage(message: RecordValue) {
@@ -111,6 +114,30 @@ export class RunProjection {
         ? this.view.events
         : [...this.view.events, event].slice(-1000),
     };
+    if (event.type === "tool.execution") {
+      const remaining = this.view.activeTools.filter(
+        (item) =>
+          item.generation !== event.generation ||
+          item.invocation_id !== event.invocation_id ||
+          item.payload.tool_call_id !== payload.tool_call_id,
+      );
+      patch.activeTools =
+        payload.status === "running"
+          ? [
+              ...remaining,
+              {
+                ...event,
+                payload: {
+                  tool_call_id: payload.tool_call_id,
+                  tool_name: payload.tool_name,
+                  status: payload.status,
+                },
+              },
+            ]
+          : remaining;
+    }
+    if (event.type === "run.finished" || event.type === "recovery.required")
+      patch.activeTools = [];
     if (
       ["message.delta", "reasoning.delta", "tool_call.delta"].includes(
         event.type,

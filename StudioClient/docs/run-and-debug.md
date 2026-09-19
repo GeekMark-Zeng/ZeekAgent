@@ -249,3 +249,9 @@ cargo test --manifest-path src-tauri/Cargo.toml --no-default-features --test liv
 客户端对高频文本增量合并刷新，对话隐藏思考正文并保留运行动画；这些显示策略不会更改服务任务或自动重试。页面渲染异常时，侧栏仍可使用，可点击「重新打开页面」并展开「错误详情」记录具体错误。原生窗口冻结、渲染错误与后台 Run 失败需分别诊断，不能仅凭 UI 是否更新推断服务状态。
 
 一次实际排查的模型 JSON 解析失败、Shell 权限边界及窗口压力验证见 [运行界面诊断](runtime-ui-diagnostics.md)。浏览器验证页必须使用独立的 Vite cacheDir，避免与正在运行的桌面开发服务共享依赖预构建缓存。
+
+## rc.72 意图预算与已有计划继续
+
+新版服务省略或null的intent_max_output_tokens继承模型输出配置，显式正整数仍生效但不再受额外4096限制。旧Run的512/4096等冻结值不会自动替换；使用新默认需重启更新后的服务并发起新一轮，外部服务模式也要升级。needs_plan=false不再被复杂度强制覆盖，避免继续既有计划又进入受限规划。
+
+运行胶囊和工具卡片现在用真实工具事件更新；全局减少动态效果不再让执行反馈完全静止。Context提供分组来源摘要与版本校验，原始身份在详情中。额度及竞品依据由[CoreService限制说明](../../CoreService/docs/implementation/limits-and-budgets.md)维护。

@@ -51,22 +51,27 @@ function InputEstimate({ details }: { details: RecordValue }) {
           Observed input estimates are separate from provider billing. Image
           costs use a fixed estimate.
         </p>
-        <h5>Observed tools</h5>
-        {details.tools_parameter_present === true && names?.length ? (
-          <div className="context-tool-names" data-no-i18n>
-            {names.map((name, index) => (
-              <code key={`${name}:${index}`}>{name}</code>
-            ))}
-          </div>
-        ) : (
-          <p className="muted small">
-            {details.tools_parameter_present === false
-              ? "The observer did not receive tool parameters. The request may still contain tools."
-              : details.tools_parameter_present === true && names
-                ? "No named tools were observed in the supplied parameters."
-                : "Tool parameter observation is unavailable."}
-          </p>
-        )}
+        <details className="context-tool-list">
+          <summary>
+            Observed tools{" "}
+            {names ? <span data-no-i18n>({names.length})</span> : null}
+          </summary>
+          {details.tools_parameter_present === true && names?.length ? (
+            <div className="context-tool-names" data-no-i18n>
+              {names.map((name, index) => (
+                <code key={`${name}:${index}`}>{name}</code>
+              ))}
+            </div>
+          ) : (
+            <p className="muted small">
+              {details.tools_parameter_present === false
+                ? "The observer did not receive tool parameters. The request may still contain tools."
+                : details.tools_parameter_present === true && names
+                  ? "No named tools were observed in the supplied parameters."
+                  : "Tool parameter observation is unavailable."}
+            </p>
+          )}
+        </details>
       </section>
     </Localized>
   );
@@ -80,46 +85,68 @@ function ProjectBrief({ details }: { details: RecordValue }) {
     ["execution_os", "Execution OS"],
     ["host_os", "Host OS"],
     ["shell_default", "Default shell"],
-    ["shell_working_directory", "Shell working directory"],
-    ["file_tool_root", "File tool root"],
   ];
+  const directory = text(snapshot.shell_working_directory);
+  const fileRoot = text(snapshot.file_tool_root);
   return (
     <Localized>
       <section
         className="context-diagnostic-card"
         aria-label={t("Project brief")}
       >
-        <div className="context-heading">
-          <h4>Project brief</h4>
-          <Badge>Included in model input</Badge>
-        </div>
-        <dl className="context-facts">
-          {fields
-            .filter(([key]) => snapshot[key] !== undefined)
-            .map(([key, label]) => (
-              <div key={key}>
-                <dt>{label}</dt>
-                <dd data-no-i18n>{text(snapshot[key]) || "—"}</dd>
-              </div>
-            ))}
-        </dl>
-        {snapshot.shell_availability_probed === false && (
-          <p className="muted small">Shell availability was not probed.</p>
-        )}
-        {(snapshot.budget_truncated === true ||
-          snapshot.directory_truncated === true ||
-          records(snapshot.omissions).length > 0) && (
-          <p className="inline-notice">
-            Some project facts were omitted or truncated.
+        <details className="context-environment">
+          <summary className="context-heading">
+            <strong>Execution environment</strong>
+            <Badge>Included in model input</Badge>
+          </summary>
+          <dl className="context-facts">
+            {fields
+              .filter(([key]) => snapshot[key] !== undefined)
+              .map(([key, label]) => (
+                <div key={key}>
+                  <dt>{label}</dt>
+                  <dd data-no-i18n>{text(snapshot[key]) || "—"}</dd>
+                </div>
+              ))}
+          </dl>
+          {(directory || fileRoot) && (
+            <div className="context-location">
+              <strong>
+                {directory === fileRoot
+                  ? "Working directory"
+                  : "Shell working directory"}
+              </strong>
+              <code data-no-i18n>{directory || "—"}</code>
+              {fileRoot && fileRoot !== directory && (
+                <>
+                  <strong>File tool root</strong>
+                  <code data-no-i18n>{fileRoot}</code>
+                </>
+              )}
+              <p className="muted small">
+                Changes are saved in the session working copy. Use Changes to
+                review and apply them to the original workspace.
+              </p>
+            </div>
+          )}
+          {snapshot.shell_availability_probed === false && (
+            <p className="muted small">Shell availability was not probed.</p>
+          )}
+          {(snapshot.budget_truncated === true ||
+            snapshot.directory_truncated === true ||
+            records(snapshot.omissions).length > 0) && (
+            <p className="inline-notice">
+              Some project facts were omitted or truncated.
+            </p>
+          )}
+          <p className="muted small">
+            Captured facts from this model input. They do not grant permissions
+            or verify project commands.
           </p>
-        )}
-        <p className="muted small">
-          Captured facts from this model input. They do not grant permissions or
-          verify project commands.
-        </p>
-        <details>
-          <summary>Snapshot and provenance</summary>
-          <DataView value={details} />
+          <details>
+            <summary>Snapshot and provenance</summary>
+            <DataView value={details} />
+          </details>
         </details>
       </section>
     </Localized>

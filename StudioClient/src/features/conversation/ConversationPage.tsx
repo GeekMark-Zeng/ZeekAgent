@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useCurrentSession } from "../../state/queries";
 import { useClient } from "../../state/client-context";
 import { useRunStream } from "../../state/use-run-stream";
@@ -29,6 +29,7 @@ import type { DockviewApi } from "dockview-react";
 import { resourceUnavailable } from "../../state/resource-errors";
 import { RunFailureNotice } from "./RunFailureNotice";
 import { RunActivity } from "./RunActivity";
+import { currentTools } from "./tool-presentation";
 import { PlanOutcome } from "./PlanOutcome";
 
 export function ConversationPage({
@@ -116,6 +117,10 @@ function SessionConversation({
       ? runQuery.row
       : view.run;
   const history = view.loaded ? view.messages : messages.rows;
+  const activeTools = useMemo(
+    () => currentTools(run, view.activeTools || [], view.streamState),
+    [run.id, run.generation, run.status, view.activeTools, view.streamState],
+  );
   const scroll = useRef<HTMLDivElement>(null);
   const follow = useRef(true);
   const [showLatest, setShowLatest] = useState(false);
@@ -288,7 +293,11 @@ function SessionConversation({
                       </div>
                     ) : (
                       history.map((message) => (
-                        <MessageView key={text(message.id)} message={message} />
+                        <MessageView
+                          key={text(message.id)}
+                          message={message}
+                          activeTools={activeTools}
+                        />
                       ))
                     )}
                     <WorkingCopyNotice
@@ -411,6 +420,7 @@ function SessionConversation({
                     run={run}
                     messages={history}
                     streamState={view.streamState}
+                    activeTools={activeTools}
                   />
                   {(!selectedSessionId || !!session.id) && (
                     <Composer

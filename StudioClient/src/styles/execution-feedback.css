@@ -72,7 +72,8 @@
   border-color: color-mix(in srgb, var(--red) 40%, var(--line));
 }
 .tool-card-toggle {
-  display: flex;
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto 14px;
   align-items: center;
   gap: 10px;
   width: 100%;
@@ -127,8 +128,9 @@
   color: var(--green);
 }
 .tool-card-preview {
+  grid-column: 2 / -1;
   margin: 0;
-  padding: 0 14px 12px 54px;
+  padding: 0;
   font-family: var(--code-font);
   font-size: 11px;
   line-height: 1.6;
@@ -178,8 +180,37 @@
 .view-error details {
   margin-top: 18px;
 }
-@media (prefers-reduced-motion: reduce) {
-  .run-activity-wave i {
-    animation: none;
+.tool-card.active {
+  border-color: color-mix(in srgb, var(--blue) 45%, var(--line));
+}
+.tool-card.active .tool-card-status {
+  color: var(--blue);
+}
+.tool-orbit {
+  display: inline-block;
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+  border: 2px solid color-mix(in srgb, currentColor 20%, transparent);
+  border-top-color: currentColor;
+  border-right-color: currentColor;
+  border-radius: 50%;
+  animation: tool-orbit 900ms linear infinite;
+}
+.tool-orbit i {
+  display: none;
+}
+@keyframes tool-orbit {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes activity-fade {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
   }
 }

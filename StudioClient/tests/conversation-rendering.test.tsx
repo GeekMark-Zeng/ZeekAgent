@@ -12,6 +12,7 @@ import { MarkdownMessage } from "../src/MarkdownMessage";
 import { PreferencesProvider } from "../src/preferences";
 import { ClientTestContext, clientContext } from "./client-test-context";
 import type { RecordValue } from "../src/state/records";
+import { ToolCallCard } from "../src/features/conversation/ToolCallCard";
 afterEach(() => {
   cleanup();
   localStorage.clear();
@@ -80,6 +81,28 @@ it("keeps expensive tool arguments collapsed until requested", () => {
   expect(screen.queryByLabelText("Copy code")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: /Read file/ }));
   expect(screen.getByRole("button", { name: "Copy code" })).toBeTruthy();
+});
+it("shows a running tool until its execution ends", () => {
+  localStorage.setItem(
+    "zeek-studio-appearance",
+    JSON.stringify({ language: "en" }),
+  );
+  const block = {
+    type: "tool_call",
+    tool_name: "run_shell",
+    data: { command: "npm test" },
+  };
+  const view = (running: boolean) => (
+    <PreferencesProvider>
+      <ToolCallCard block={block} streaming={false} running={running} />
+    </PreferencesProvider>
+  );
+  const { rerender } = render(view(true));
+  expect(
+    screen.getByRole("button", { name: "Run shell · Running" }),
+  ).toBeTruthy();
+  rerender(view(false));
+  expect(screen.queryByText("Running")).toBeNull();
 });
 it("retains a code block's copy state as more streamed prose arrives", async () => {
   localStorage.setItem(

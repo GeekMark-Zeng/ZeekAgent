@@ -15,10 +15,15 @@ import { useQuery } from "../../state/queries";
 import { request } from "../../bridge/channel-client";
 import { ArtifactPreview } from "./ArtifactPreview";
 import { Localized } from "../../i18n";
+import type { ServiceEvent } from "../../bridge/protocol";
+import { messageToolIsRunning } from "./tool-presentation";
+const noTools: ServiceEvent[] = [];
 export const MessageView = memo(function MessageView({
   message,
+  activeTools = noTools,
 }: {
   message: RecordValue;
+  activeTools?: ServiceEvent[];
 }) {
   const { api, openAction, notice } = useClient();
   const sessionId = text(message.session_id);
@@ -135,6 +140,7 @@ export const MessageView = memo(function MessageView({
                 <ToolCallCard
                   block={block}
                   streaming={message.status === "streaming"}
+                  running={messageToolIsRunning(message, block, activeTools)}
                 />
               )}
             </div>

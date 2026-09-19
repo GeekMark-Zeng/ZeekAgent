@@ -3,9 +3,50 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
 import { RunActivity } from "../src/features/conversation/RunActivity";
 import { PreferencesProvider } from "../src/preferences";
+import type { ServiceEvent } from "../src/bridge/protocol";
 afterEach(() => {
   cleanup();
   localStorage.clear();
+});
+it("shows the executing tool and excludes previous generations and disconnected activity", () => {
+  localStorage.setItem(
+    "zeek-studio-appearance",
+    JSON.stringify({ language: "en" }),
+  );
+  const run = { id: "run", status: "running", generation: 2 };
+  const activeTools: ServiceEvent[] = [
+    {
+      event_id: "e",
+      sequence: 1,
+      timestamp: "",
+      type: "tool.execution",
+      run_id: "run",
+      generation: 2,
+      payload: {
+        tool_name: "write_file",
+        tool_call_id: "c",
+        status: "running",
+      },
+    },
+  ];
+  const view = (tools: ServiceEvent[], streamState = "live") => (
+    <PreferencesProvider>
+      <RunActivity
+        run={run}
+        messages={[]}
+        activeTools={tools}
+        streamState={streamState}
+      />
+    </PreferencesProvider>
+  );
+  const { rerender } = render(view(activeTools));
+  expect(screen.getByRole("status").textContent).toContain("Write file");
+  rerender(view([{ ...activeTools[0], generation: 1 }]));
+  expect(screen.getByRole("status").textContent).not.toContain("Write file");
+  rerender(view(activeTools, "disconnected"));
+  expect(screen.getByRole("status").textContent).toBe(
+    "Run updates unavailable",
+  );
 });
 it("shows thinking during reasoning and removes it when the run completes", () => {
   localStorage.setItem(

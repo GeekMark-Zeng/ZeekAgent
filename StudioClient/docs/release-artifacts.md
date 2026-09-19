@@ -1,14 +1,18 @@
 # Windows 交付产物
 
-构建日期：2026-09-19。平台：Windows x64。版本：0.1.0。随包 CoreService：0.1.0rc2 当前源码（05ed7ec）／API rc.71。
+构建日期：2026-09-19。平台：Windows x64。版本：0.1.0。随包 CoreService：0.1.0rc2 当前源码（5fda1b0）／API rc.72。
 
 | 产物 | 字节数 | SHA-256 |
 |---|---:|---|
-| `src-tauri/target/release/zeekagent-studio.exe` | 16901120 | `f3ed798ed86ab2e965ce7008c368c9a3a0ae8c6eefbc5e02037c7951a60c5d0b` |
+| `src-tauri/target/release/zeekagent-studio.exe` | 16905216 | `82c458f7ec7ae1c96a28e75a63a4de4c44ce59ac7816c2148018cbc76b88707c` |
 | `src-tauri/target/release/zeekagent-core.exe` | 232448 | `01073cb9d92d2596b6822bf520d0fa5a64e88dff935ca2634c0d63405f9c4cb9` |
-| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 56396858 | `9469cebcc4ab52a54ea8a9cc14c4a234b82e4e7a8e01acf6117df369ba4ac63c` |
+| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 56358916 | `44cc5a6a86a0adf2ce4cfda9f9ae725338a71e2c9dc78b683e269113d8db9b5b` |
 
 产物保留在本机构建目录，不提交二进制到 Git。使用 `npm run desktop:build` 可以重新构建；不同构建环境或构建时间可能产生不同二进制校验值。
+
+最新产物为 S49：真实工具执行动画、减少动态效果时的亮度反馈、完整工具悬停、Context来源摘要及rc.72意图预算/继续计划路由。TypeScript/Vite、Rust release与NSIS构建通过；34项定向前端、5项契约、29项服务端和4项随包运行时测试通过。随包pipeline.py、intent.py与服务源码逐字一致，runtime sourceHash为 `62d2e2f2695645a5be7c270f9ae8f2bf5bcbaa3e804119b2489644f43173e85f`。没有运行全量套件或调用真实付费模型。
+
+## 历史阶段验收记录
 
 上述产物在 S45–S46 从 main 重新构建，包含模型卡片留白、隐藏思考正文与 Thinking 动画、运行状态、工具结果卡片、流式刷新优化和页面错误恢复。346 个不同前端用例经完整检查及定向补跑通过，双主题浏览器压力与桌面构建通过；原生窗口错误页复现边界见 [诊断报告](runtime-ui-diagnostics.md)。保留既有 rc.70 Sidecar，本次未修改服务端、模型或权限配置。
 
