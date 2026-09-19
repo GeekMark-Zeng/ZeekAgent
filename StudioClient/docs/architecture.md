@@ -210,3 +210,11 @@ SessionNavigation 独立管理筛选、归档分类与行操作。单条归档�
 - 普通分页遭遇 snapshot_expired 时最多从第一页重试一次，丢弃已累计旧页并保留筛选条件；Run 快照的续页失效则重新获取整个快照，不能拼接两个快照。写请求及其他 410 不进入分页恢复。首轮创建收到退役回执 410 后记录终态，不自动换键重建，保留可编辑草稿并要求显式新会话。
 
 仅新增／调整客户端逻辑和生成契约，未修改 CoreService。原目录、共享引用、数据库升级及清理事务由服务端负责。
+
+## 规划结果与 Build 交接（S47）
+
+PlanOutcome 只使用当前代次 PhaseSummary.intent 和 Run.status 判断规划是否完成，不解析助手自然语言。Build 的内部 planning 阶段不代表用户切换为 Plan。只有 planning-only 的成功 Run 才展示新 Build 入口；页面上的状态继续服从 Run/SSE，断线时明确标记更新不可用。
+
+计划文件来自公共 listRunOperations 的成功文件回执。完整分页后按操作时间处理同路径更新和删除，以 after_file_artifact_id 通过 Rust Channel 获取不可变内容或下载；不直接访问工作副本路径、数据库或 Python 类。预览有大小上限。源文件仍在服务管理的工作副本，进入原项目需要现有审核/应用流程。
+
+Build 按钮读取新 Run/Session 状态，使用最新 ETag PATCH mode，然后固定幂等身份和 mode=build 请求接受新 Turn。连接变化不把未知结果当拒绝，迟到成功仍保留请求以便同键读回。普通历史页面切换不能隐式重发任务。

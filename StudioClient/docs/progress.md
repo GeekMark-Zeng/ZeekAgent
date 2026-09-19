@@ -462,3 +462,14 @@ CoreService README 中旧统计与当前实现不一致；客户端统计以机�
 - 六项新增回归先失败；完整前端 343 项中 330 项通过，修正三个旧测试夹具后仅重跑失败的 13 项并通过。之后两项页面恢复、一项快照裁剪定向通过，本批 346 个不同用例通过。类型与 725 项文案检查通过。
 - 正式 App／Dockview／消息组件的隔离压力夹具完成 119,500 条增量、449 次通知；六次 980×620／1280×720 尺寸往返、运行中设置／模型页导航、深浅主题／中文／工具展开通过，错误日志为空。使用独立 Vite 缓存，临时夹具和服务已清理。用户原生设置错误页没有可用报错文字，未复现，不把浏览器结果声明为完整原生窗口验收。
 - TypeScript／Vite、Rust release／NSIS 成功，更新安装包与文档。未重复 Rust 或服务端全量测试。保持 main 自动提交，不创建或切换分支。提交主题：`fix(studio): keep streaming conversations responsive and show agent activity`。
+
+## S47：运行控件、规划模式与计划交接（2026-09-19）
+
+- 根据用户截图只读检查已停止的开发数据目录，没有启动用户 profile、恢复任务或修改其文件。贪吃蛇两轮实际均冻结为 Build / policy_mode=build，意图都是 code_change；内部规划完成后 execute 仍在运行。前一轮最终取消，后一轮因服务关闭进入 recovery_required，不能依据模型的“等待切 Build”文字判为任务完成。
+- 服务根因为内部 planner 固定使用 Plan 提示。CoreService 独立修正为本轮冻结模式，并明确临时规划工具范围不等于切换模式，Build 不受历史助手 Plan 声明约束；真实 Plan 和权限仍保留。API 继续 rc.70，没有跨端内部调用。
+- .plan/snake-game.md 有成功 write_file Operation、after_file_artifact_id 和实际托管文件（7950 字节），位于会话工作副本而非原目录。新增 PlanOutcome，通过 listRunOperations 完整分页、按操作时间选择最新成功回执、处理删除，以 Artifact 公共接口预览和下载；不读取用户本机文件系统或服务数据库作为产品功能。预览限制 256 KiB，长文件可下载。
+- 真正规划任务 succeeded 后，依据同代次公开 IntentDecision.intent=plan 显示“按此计划开始构建”。点击先读取当前 Run/Session，以最新 ETag 切换模式，再以稳定请求身份提交一个 mode=build 的新 Turn。未知结果重试和断线后迟到成功保留同键正文，不自动重建；内部 Build 规划不显示多余切换按钮。
+- 运行状态改为适应文字宽度的四段波形胶囊；减少动画设置保留静态指示。停止替代发送按钮，Enter 保留引导/排队，并防止重复取消和无效引导。断线时 useRunStream 正确暴露 disconnected，显示更新不可用而非继续声称 Agent 正在运行。
+- 新回归先复现旧规划提示、断线状态和控件问题；计划卡片开发中另复现并修复回执顺序、分页、删除和迟到接受身份四项。服务端规划/意图/配置续跑 22 项定向通过；客户端本批一次完整前端套件 60 文件 / 366 项全部通过，5 项生成/契约测试、类型检查及 737 项静态中文文案覆盖通过。未重复 CoreService 或 Rust 全量套件。
+- 隔离 Vite 页面复用正式组件和仅用于该页面的模拟 Channel：深色英文 1200px 状态/单一停止按钮、浅色中文 480px 计划卡片/正文预览/Build 接受、深色中文 380px 离线提示均完成可视检查。它不代表真实外部模型质量或完整原生窗口验收。
+- Windows Sidecar 与桌面安装包按本次源码重新构建，EXE/NSIS 成功；最终 release 运行时4项测试通过，main_graph.py 与服务源码摘要一致。服务端提交1328371，客户端提交主题为 `fix(studio): clarify run controls and hand off completed plans`，最终校验值见 release-artifacts.md。临时预览进程和文件已清理；按现有规则留在 main，源码归属分别维护。

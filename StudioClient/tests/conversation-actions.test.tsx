@@ -52,7 +52,9 @@ it("queues a new turn without changing the displayed active run", async () => {
     screen.getByRole("button", { name: t("Message action while running") }),
   );
   fireEvent.click(screen.getByRole("option", { name: t("Queue") }));
-  fireEvent.click(screen.getByRole("button", { name: t("Send message") }));
+  fireEvent.keyDown(screen.getByRole("textbox", { name: t("Message") }), {
+    key: "Enter",
+  });
   await waitFor(() =>
     expect(bridge.request).toHaveBeenCalledWith(
       "createTurn",
@@ -81,7 +83,9 @@ it("binds steering to the active run version and generation", async () => {
   fireEvent.change(screen.getByRole("textbox", { name: t("Message") }), {
     target: { value: "Keep the public API stable" },
   });
-  fireEvent.click(screen.getByRole("button", { name: t("Send message") }));
+  fireEvent.keyDown(screen.getByRole("textbox", { name: t("Message") }), {
+    key: "Enter",
+  });
   await waitFor(() =>
     expect(bridge.request).toHaveBeenCalledWith(
       "submitRunInput",

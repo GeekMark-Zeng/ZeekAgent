@@ -17,6 +17,7 @@ import fields from "./locales/fields.zh.json";
 import providers from "./locales/providers.zh.json";
 import context from "./locales/context.zh.json";
 import lifecycle from "./locales/lifecycle.zh.json";
+import planning from "./locales/planning.zh.json";
 
 const dictionary: Record<string, string> = {
   ...core,
@@ -28,6 +29,7 @@ const dictionary: Record<string, string> = {
   ...providers,
   ...context,
   ...lifecycle,
+  ...planning,
 };
 const patterns: [RegExp, string][] = [
   [/^(\d+) configured models$/, "{1} configured models"],

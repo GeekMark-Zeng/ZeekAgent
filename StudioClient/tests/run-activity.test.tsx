@@ -63,3 +63,35 @@ it("distinguishes approval waiting from active thinking and earlier turns", () =
   );
   expect(screen.queryByText("Thinking...")).toBeNull();
 });
+
+it.each(["disconnected", "failed", "reconnecting", "recovering"])(
+  "reports unavailable updates instead of running certainty when %s",
+  (streamState) => {
+    localStorage.setItem(
+      "zeek-studio-appearance",
+      JSON.stringify({ language: "en" }),
+    );
+    render(
+      <PreferencesProvider>
+        <RunActivity
+          run={{ status: "running", turn_id: "turn" }}
+          messages={[
+            {
+              turn_id: "turn",
+              status: "streaming",
+              content_blocks: [{ type: "reasoning" }],
+            },
+          ]}
+          streamState={streamState}
+        />
+      </PreferencesProvider>,
+    );
+    expect(screen.getByRole("status").textContent).toBe(
+      ["disconnected", "failed"].includes(streamState)
+        ? "Run updates unavailable"
+        : "Reconnecting to run updates",
+    );
+    expect(screen.queryByText("Agent is running")).toBeNull();
+    expect(screen.queryByText("Thinking...")).toBeNull();
+  },
+);

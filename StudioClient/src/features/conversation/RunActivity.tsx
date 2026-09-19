@@ -22,7 +22,13 @@ export function RunActivity({
   };
   const status = text(run.status);
   if (!labels[status]) return null;
-  const active = ["queued", "running", "cancelling"].includes(status);
+  const unavailable = ["disconnected", "failed"].includes(streamState || "");
+  const reconnecting = ["reconnecting", "recovering"].includes(
+    streamState || "",
+  );
+  const uncertain = unavailable || reconnecting;
+  const active =
+    !uncertain && ["queued", "running", "cancelling"].includes(status);
   const latest = messages
     .filter(
       (message) =>
@@ -30,33 +36,44 @@ export function RunActivity({
     )
     .at(-1);
   const thinking =
+    !uncertain &&
     status === "running" &&
     records(latest?.content_blocks).at(-1)?.type === "reasoning";
   return (
     <Localized>
-      <div className="run-activity" role="status" aria-label="Agent activity">
+      <div
+        className="run-activity"
+        role="status"
+        aria-label="Agent activity"
+        aria-atomic="true"
+      >
         {active ? (
-          <span className="run-spinner" aria-hidden="true" />
+          <span className="run-activity-wave" aria-hidden="true">
+            <i />
+            <i />
+            <i />
+            <i />
+          </span>
         ) : (
           <Glyph
-            name={status === "waiting_approval" ? "shield" : "pause"}
+            name={
+              uncertain
+                ? "plug"
+                : status === "waiting_approval"
+                  ? "shield"
+                  : "pause"
+            }
             size={15}
           />
         )}
-        <strong>{labels[status]}</strong>
-        {thinking && (
-          <span className="thinking-indicator">
-            Thinking...
-            <span className="thinking-dots" aria-hidden="true">
-              <i />
-              <i />
-              <i />
-            </span>
-          </span>
-        )}
-        {["failed", "reconnecting", "recovering"].includes(
-          streamState || "",
-        ) && <span className="muted">Reconnecting to run updates</span>}
+        <strong>
+          {unavailable
+            ? "Run updates unavailable"
+            : reconnecting
+              ? "Reconnecting to run updates"
+              : labels[status]}
+        </strong>
+        {thinking && <span className="thinking-indicator">Thinking...</span>}
       </div>
     </Localized>
   );

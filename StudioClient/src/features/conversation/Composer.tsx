@@ -57,6 +57,7 @@ export function Composer({
   storage.current = storageKey;
   const alive = useRef(true);
   const pending = useRef(false);
+  const pendingCancellation = useRef("");
   const [creationStarted, setCreationStarted] = useState(
     () => !sessionId && creations.has(storageKey),
   );
@@ -76,6 +77,7 @@ export function Composer({
   const [attachments, setAttachments] = useState<RecordValue[]>([]);
   const [busyAction, setBusyAction] = useState("steer");
   const [sending, setSending] = useState(false);
+  const [cancellingRunId, setCancellingRunId] = useState("");
   const [uploading, setUploading] = useState(false);
   const busy = [
     "queued",
@@ -87,6 +89,21 @@ export function Composer({
     "recovery_required",
   ].includes(text(run.status));
   const archiveBlocked = archived && !(busy && busyAction === "steer");
+  const cancelling = !!run.id && cancellingRunId === text(run.id);
+  const steeringBlocked =
+    busy &&
+    busyAction === "steer" &&
+    (cancelling ||
+      ["queued", "cancelling", "recovery_required"].includes(text(run.status)));
+  const sendBlocked =
+    sending ||
+    retired ||
+    archiveBlocked ||
+    !connected ||
+    uploading ||
+    updatingSettings ||
+    steeringBlocked ||
+    (!draft.trim() && !attachments.length);
   const commandName = draft.trim().split(/\s+/)[0].slice(1);
   const mention = draft.match(/@([\w-]*)$/)?.[1];
   const catalog = useQuery(
@@ -101,16 +118,7 @@ export function Composer({
     mention !== undefined || draft.startsWith("/"),
   );
   const send = async () => {
-    if (
-      pending.current ||
-      retired ||
-      archiveBlocked ||
-      !connected ||
-      uploading ||
-      updatingSettings ||
-      (!draft.trim() && !attachments.length)
-    )
-      return;
+    if (pending.current || sendBlocked) return;
     pending.current = true;
     setSending(true);
     const wasDraft = !sessionId;
@@ -240,9 +248,20 @@ export function Composer({
     }
   };
   const cancel = async () => {
+    const runId = text(run.id);
+    if (
+      !runId ||
+      !busy ||
+      !connected ||
+      run.status === "cancelling" ||
+      pendingCancellation.current === runId
+    )
+      return;
+    pendingCancellation.current = runId;
+    setCancellingRunId(runId);
     try {
       await request("cancelRun", {
-        path: { run_id: text(run.id) },
+        path: { run_id: runId },
         headers: versionHeaders(run),
         body: {
           expected_version: number(run.version),
@@ -252,6 +271,11 @@ export function Composer({
       api.refresh();
     } catch (error) {
       notice(error instanceof Error ? error.message : String(error));
+    } finally {
+      if (pendingCancellation.current === runId) {
+        pendingCancellation.current = "";
+        if (alive.current) setCancellingRunId("");
+      }
     }
   };
   return (
@@ -396,33 +420,25 @@ export function Composer({
                 onBusyChange={setUpdatingSettings}
                 onDraftChange={onDraftChange}
               />
-              {busy && (
+              {busy ? (
                 <IconButton
+                  className="send-button stop-button"
                   icon="stop"
                   label="Cancel run"
+                  disabled={
+                    !connected || cancelling || run.status === "cancelling"
+                  }
                   onClick={() => void cancel()}
                 />
+              ) : (
+                <IconButton
+                  className="send-button"
+                  icon="send"
+                  label="Send message"
+                  disabled={sendBlocked}
+                  onClick={() => void send()}
+                />
               )}
-              <IconButton
-                className="send-button"
-                icon="send"
-                label="Send message"
-                disabled={
-                  sending ||
-                  retired ||
-                  archiveBlocked ||
-                  !connected ||
-                  updatingSettings ||
-                  uploading ||
-                  (!draft.trim() && !attachments.length) ||
-                  (busy &&
-                    busyAction === "steer" &&
-                    ["queued", "cancelling", "recovery_required"].includes(
-                      text(run.status),
-                    ))
-                }
-                onClick={() => void send()}
-              />
             </div>
           </div>
         </div>
@@ -452,6 +468,13 @@ export function Composer({
           <span>
             <kbd>/</kbd> Commands <kbd>@</kbd> Agents
           </span>
+          {busy && connected && !steeringBlocked && (
+            <span className="composer-running-hint">
+              {busyAction === "steer"
+                ? "Press Enter to steer the running task"
+                : "Press Enter to queue the next turn"}
+            </span>
+          )}
           <span>
             {text(session.mode) || t("Use workspace default")} · applies to next
             turn

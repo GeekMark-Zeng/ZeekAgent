@@ -1,0 +1,55 @@
+// @vitest-environment jsdom
+import type { ReactNode } from "react";
+import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import type { BridgeEvent } from "../src/bridge/protocol";
+import { useRunStream } from "../src/state/use-run-stream";
+import { ClientTestContext, clientContext } from "./client-test-context";
+
+const bridge = vi.hoisted(() => ({ request: vi.fn(), subscribe: vi.fn() }));
+vi.mock("../src/bridge/channel-client", () => bridge);
+
+afterEach(() => {
+  cleanup();
+  vi.resetAllMocks();
+});
+
+it("marks retained run status as disconnected when the client connection drops", async () => {
+  let context = clientContext();
+  let onEvent!: (event: BridgeEvent) => void;
+  const unsubscribe = vi.fn();
+  bridge.subscribe.mockImplementation((_scope, callback) => {
+    onEvent = callback;
+    return unsubscribe;
+  });
+  bridge.request.mockResolvedValue({
+    status: 200,
+    headers: {},
+    data: {
+      run: { id: "run", status: "running", version: 2, generation: 1 },
+      snapshot_version: 10,
+      snapshot_cursor: "snapshot",
+    },
+  });
+  const { result, rerender } = renderHook(() => useRunStream("run"), {
+    wrapper: ({ children }: { children: ReactNode }) => (
+      <ClientTestContext value={context}>{children}</ClientTestContext>
+    ),
+  });
+  await waitFor(() => expect(result.current.loaded).toBe(true));
+  act(() =>
+    onEvent({
+      type: "stream_state",
+      subscription_id: "subscription",
+      state: "connected",
+    }),
+  );
+  expect(result.current.streamState).toBe("connected");
+
+  context = { ...context, connected: false };
+  rerender();
+
+  expect(result.current.streamState).toBe("disconnected");
+  expect(result.current.run).toMatchObject({ status: "running", version: 2 });
+  expect(unsubscribe).toHaveBeenCalledOnce();
+});

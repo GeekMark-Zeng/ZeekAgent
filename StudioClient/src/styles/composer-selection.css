@@ -33,6 +33,21 @@
   border-radius: 9px;
   margin-left: 2px;
 }
+.composer .stop-button {
+  background: var(--text);
+  color: var(--surface);
+}
+.composer .stop-button > svg {
+  width: 14px;
+  height: 14px;
+}
+.composer-help {
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+.composer-running-hint {
+  color: var(--muted);
+}
 .menu-select-trigger {
   display: inline-flex;
   align-items: center;
@@ -89,7 +104,9 @@
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--surface);
-  box-shadow: 0 12px 32px #0003, 0 2px 8px #0002;
+  box-shadow:
+    0 12px 32px #0003,
+    0 2px 8px #0002;
   color: var(--text);
 }
 .menu-select-heading {

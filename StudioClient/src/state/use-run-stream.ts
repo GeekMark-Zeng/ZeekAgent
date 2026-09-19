@@ -97,5 +97,8 @@ export function useRunStream(runId: string) {
       projection.dispose();
     };
   }, [api, runId, projection, connected]);
-  return { ...view, streamState };
+  return {
+    ...view,
+    streamState: runId && !connected ? "disconnected" : streamState,
+  };
 }

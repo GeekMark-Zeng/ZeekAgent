@@ -1,12 +1,12 @@
 # Windows 交付产物
 
-构建日期：2026-09-19。平台：Windows x64。版本：0.1.0。随包 CoreService：0.1.0rc2 当前源码（e805cef）／API rc.70。
+构建日期：2026-09-19。平台：Windows x64。版本：0.1.0。随包 CoreService：0.1.0rc2 当前源码（1328371）／API rc.70。
 
 | 产物 | 字节数 | SHA-256 |
 |---|---:|---|
-| `src-tauri/target/release/zeekagent-studio.exe` | 16892928 | `efb896d17bf956e70603b96cee975d5c514ec8b0859538cfb674f00084ec18ce` |
+| `src-tauri/target/release/zeekagent-studio.exe` | 16901120 | `2828fc389e6d65e62638110af92a07d97cbc5695389d5dcd6dde902795381a49` |
 | `src-tauri/target/release/zeekagent-core.exe` | 232448 | `01073cb9d92d2596b6822bf520d0fa5a64e88dff935ca2634c0d63405f9c4cb9` |
-| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 56341780 | `73103028f684e9ee0c5a4d39bb4ea4eac4f90c3dbc9a34c6edcbdc555733261b` |
+| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 56343025 | `f4e04caccdf74842c4040480a205a24f40f67556f5ee1fd3508a7326950b42bd` |
 
 产物保留在本机构建目录，不提交二进制到 Git。使用 `npm run desktop:build` 可以重新构建；不同构建环境或构建时间可能产生不同二进制校验值。
 
@@ -41,3 +41,5 @@ Sidecar 基线已在 S09 验证自动启动、健康检查、真实工作区创�
 当前安装包包含 S22 与 rc.67 Sidecar：18 协议、313 Schema、云部署和 9 种云身份、70 种 SDK 元数据、1.1 源码构建锁支持。Windows 按需安装 69 种 SDK；Apple 保留 Mac 平台限制。生产程序已验证真实 Azure 配置／凭据引用读回、身份切换、目标表单、双主题／中文、800×600 和正常退出后 Sidecar 停止。未使用真实外部云账号调用模型，未宣称所有 SDK 或 Mac 均已实际安装验收。此前 rc.52 等说明保留为分阶段历史。
 
 当前安装包包含 S23 与 0.1.0rc2 Sidecar：五项内置开发 Skill、七角色规范、项目简报与输入分项。客户端支持只读 Skill 的独立启禁、最新 ETag、同名覆盖，以及主／子调用的诊断卡片和完整来源。最终程序的实际状态／Context 读回、双主题、中文、800×600 行布局与正常退出已验证。API 仍为 rc.67；内部运行版本 34 的回滚限制见 [运行指南](run-and-debug.md#rc2-编码增强升级)。
+
+本次 S47 构建包含紧凑动态状态、停止替代发送、计划 Artifact 预览/下载、Plan 完成后显式 Build 新轮次，以及 CoreService 1328371 的内部规划模式修复。运行时 sourceHash 为 `31cc8f0abc73d48950d9416ced5516fa8a3e9d2034f6a45fdd6d94cbc178e2f9`。最终 release/core-runtime 的四项隔离运行时测试通过，包内 main_graph.py 与当前服务源码 SHA-256 完全一致。前端366项、契约5项、服务22项相关测试及类型检查通过，Windows EXE/NSIS构建成功；Vite 原有大块体积提示未被隐藏。原用户 profile 未启动，测试仅使用临时目录；临时浏览器夹具已清理。

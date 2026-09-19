@@ -9,8 +9,8 @@ All 129 Markdown documents linked by CoreService/docs/README.md were read to bui
 | [CoreService 0.1.0rc2 编码能力增强候选](../../CoreService/docs/release/rc2.md) | 兼容性; 安装和交付; 验证与待验收 | 39afc18e6dd4 |
 | [CoreService 0.1.0rc1 发布候选](../../CoreService/docs/release/README.md) | 候选版与正式发布; 构建与安装; 数据升级与恢复; 材料导航; 候选文件摘要 | a99fd22cbe52 |
 | [CoreService 实现任务清单](../../CoreService/docs/implementation/task-list.md) | RLC：工作区与会话生命周期（2026-09-19）; STA：首轮优先与异步标题（2026-09-19）; ST：首条消息创建会话（2026-09-18）; CE：编码行为与上下文增强（2026-09-16）; 本轮发布收尾 | f3fcabce0258 |
-| [CoreService 实施记录](../../CoreService/docs/implementation/progress.md) | 2026-09-16 · CE01–CE05 编码行为与上下文增强; 2026-09-16 · CE06 rc2 集成收尾; 2026-09-15 · I07m3t DigitalOcean Gradient 原生接入; 2026-09-15 · I07h2 Cloudflare 官方模型发现; 2026-09-15 · I07m2e Cloudflare Workers AI 原生接入 | 728b90a2aa02 |
-| [CoreService 当前能力、API 与内置 Provider 清单](../../CoreService/docs/implementation/current-capabilities.md) | 1. 范围与阅读方式; 2. 已有功能清单; 3. 内置 Agent、工具与命令; 4. 模型配置、思考强度与多模态; 5. 全部内置 Provider 接入目录 | b6aca4a8d8d1 |
+| [CoreService 实施记录](../../CoreService/docs/implementation/progress.md) | 2026-09-16 · CE01–CE05 编码行为与上下文增强; 2026-09-16 · CE06 rc2 集成收尾; 2026-09-15 · I07m3t DigitalOcean Gradient 原生接入; 2026-09-15 · I07h2 Cloudflare 官方模型发现; 2026-09-15 · I07m2e Cloudflare Workers AI 原生接入 | d5bf645db7b9 |
+| [CoreService 当前能力、API 与内置 Provider 清单](../../CoreService/docs/implementation/current-capabilities.md) | 1. 范围与阅读方式; 2. 已有功能清单; 3. 内置 Agent、工具与命令; 4. 模型配置、思考强度与多模态; 5. 全部内置 Provider 接入目录 | 0f6dce63e166 |
 | [用户执行的发布验收](../../CoreService/docs/implementation/user-acceptance.md) | 开始前; 验收矩阵; UA01：安装与核心 API; UA02：凭据; UA03：Docker 隔离 | 42ea0e77f5f0 |
 | [固定依赖安装工具链](../../CoreService/docs/implementation/installer-toolchain.md) |  | 4d13f47cf994 |
 | [按需 SDK 的显式源码构建](../../CoreService/docs/implementation/source-builds.md) |  | 644ad342ac4a |
@@ -49,7 +49,7 @@ All 129 Markdown documents linked by CoreService/docs/README.md were read to bui
 | [Skill 导入、Plugin 与安装计划](../../CoreService/docs/implementation/plugins.md) | 来源与冻结; Plugin 格式; 发布、恢复与命名空间; 服务额度 | f61f39936a13 |
 | [MCP 原生连接底座](../../CoreService/docs/implementation/mcp-connections.md) | 服务器配置管理; stdio 实际生命周期验证; 原生传输与实时凭据; 持久连接、后台审批与目录确认; 主 Agent 工具与持久询问（I19f） | dd956ae859de |
 | [原生子 Agent 委派](../../CoreService/docs/implementation/subagents.md) | 选择与独立输入; 用户强制提及; 权限与并发; 记录与恢复 | 73f765a6e7e1 |
-| [意图分析与规划路由](../../CoreService/docs/implementation/conversation-pipeline.md) | 配置; 原生结构化调用; 路由与权限 | dd1c5fe4c6ac |
+| [意图分析与规划路由](../../CoreService/docs/implementation/conversation-pipeline.md) | 配置; 原生结构化调用; 路由与权限; 2026-09-19：规划阶段与会话模式分离 | 0bf8f887dd9d |
 | [自动验证与受限修复](../../CoreService/docs/implementation/verification.md) | 检查选择; 证据与失效; 修复与暂停 | a456da2659f8 |
 | [自动摘要与工具输出预览](../../CoreService/docs/implementation/context-compression.md) | 当前行为; 配置; 验证与剩余边界; 大历史手动预览（版本 30） | 1a37f1963f48 |
 | [工作区外文件访问](../../CoreService/docs/implementation/external-files.md) | 路径和权限; 搜索范围与记录; 外部普通文件修改（版本 31）; 外部文件成功核对（I26g4c） | c9489568fd26 |

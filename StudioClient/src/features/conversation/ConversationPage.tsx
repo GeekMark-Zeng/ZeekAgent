@@ -29,6 +29,7 @@ import type { DockviewApi } from "dockview-react";
 import { resourceUnavailable } from "../../state/resource-errors";
 import { RunFailureNotice } from "./RunFailureNotice";
 import { RunActivity } from "./RunActivity";
+import { PlanOutcome } from "./PlanOutcome";
 
 export function ConversationPage({
   draftKey = "initial",
@@ -364,6 +365,7 @@ function SessionConversation({
                       <p className="error-panel">{messages.error.message}</p>
                     )}
                     <RunFailureNotice run={run} />
+                    <PlanOutcome session={session} run={run} onRun={setRunId} />
                     {!view.loaded && !!messages.row.next_cursor && (
                       <Button
                         onClick={() =>

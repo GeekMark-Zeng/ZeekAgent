@@ -32,3 +32,11 @@
 类型检查、725 项静态中文文案检查、TypeScript／Vite、Rust release 与 NSIS 构建通过。没有重复全量 Rust 或 CoreService 测试，服务协议和实现未改动。
 
 用户当时的设置错误页没有具体报错文本，本次未复现该错误页，也未新增原生 Windows 最大化／还原的自动化验收。已修复有证据的高频渲染和代码块重建问题；浏览器压力结果不能等同于已经确认所有原生窗口问题消失。
+
+## 2026-09-19：Build 被内部规划提示误导
+
+用户截图对应 session_4149a252dc8c42c7b7c094518e9ae636。只读检查停止后的数据库确认，两次 Run 的 mode 与 agent_binding.policy_mode 均为 build，IntentDecision.intent=code_change。planner 固定注入 system_prompt("plan")，错误要求等待用户切换 Build；现已在 CoreService 修正，不修改权限上限或任务路由。
+
+run_d91992d032184617bc4e7cce108f4615 最终 cancelled；run_29a1235fa55b4b4e869c05eccab770e0 在规划 completed 后 execute started，服务关闭时变为 recovery_required（version 72）。助手规划回复不是 Run 终态，不能由客户端猜测“已经停止”。
+
+.plan/snake-game.md 两轮均有成功写入回执，最新 after_file_artifact_id=artifact_31696a1992f24c0bbad20fbf02154352，实际文件为7950字节。位于 core-dev/workspaces/<workspace>/copies/<copy>/<attempt>/.plan/snake-game.md，原项目尚未应用变更。S47 在界面提供公开 Artifact 预览/下载入口；没有自动合入原目录、修改用户计划、放开 shell 权限或恢复历史 Run。
