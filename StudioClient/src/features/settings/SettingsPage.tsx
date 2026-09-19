@@ -208,16 +208,15 @@ export function SettingsPage({
                 {tab === "Permissions" && (
                   <div className="inline-notice">
                     <p>
-                      Workspace full permits file changes in the workspace.
-                      Full permits host access; the automatic level does not
-                      override any maximum or Agent ceiling.
+                      Set permissions in the conversation composer. Each session
+                      has its own choice, which applies immediately to
+                      subsequent tool calls.
                     </p>
                     <p>
-                      Native shell commands require full permission on the
-                      selected Agent and its parents, and still require command
-                      approval. Use Agents / Create editable override to
-                      configure a built-in Agent for the selected workspace.
-                      Start a new run after changing permissions.
+                      These legacy defaults apply only to imported
+                      configurations without a session permission choice.
+                      Workspace overrides do not control sessions with their own
+                      permissions.
                     </p>
                   </div>
                 )}

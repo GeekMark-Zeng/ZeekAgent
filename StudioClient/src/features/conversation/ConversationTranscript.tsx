@@ -1,0 +1,228 @@
+import { useEffect, useMemo, useState } from "react";
+import { useClient } from "../../state/client-context";
+import { number, record, text, type RecordValue } from "../../state/records";
+import { useTranslation } from "../../i18n";
+import { IconButton } from "../../ui";
+import { MessageView } from "./MessageView";
+import type { ServiceEvent } from "../../bridge/protocol";
+
+function nestedInvocation(invocation: RecordValue) {
+  return !!invocation.parent_id || invocation.kind === "subagent";
+}
+
+function invocationRunning(invocation: RecordValue) {
+  return !["succeeded", "failed", "cancelled"].includes(
+    text(invocation.status),
+  );
+}
+
+function AgentStatus({ running }: { running: boolean }) {
+  const t = useTranslation();
+  return (
+    <>
+      <span
+        className={running ? "agent-spinner" : "agent-finished"}
+        aria-hidden="true"
+      />
+      {t(running ? "Running" : "Finished")}
+    </>
+  );
+}
+
+export function ConversationTranscript({
+  messages,
+  invocations,
+  activeTools = [],
+  run,
+  onViewChange,
+}: {
+  messages: RecordValue[];
+  invocations: RecordValue[];
+  activeTools?: ServiceEvent[];
+  run: RecordValue;
+  onViewChange?: (invocationId: string) => void;
+}) {
+  const { api, connected } = useClient();
+  const t = useTranslation();
+  const [resolved, setResolved] = useState<Record<string, RecordValue>>({});
+  const [failed, setFailed] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const [tabs, setTabs] = useState<string[]>([]);
+  const [selected, setSelected] = useState("");
+  useEffect(() => {
+    onViewChange?.(selected);
+  }, [selected, onViewChange]);
+  const known = useMemo(() => {
+    const result = { ...resolved };
+    for (const item of invocations) {
+      const id = text(item.id);
+      if (!result[id] || number(item.version) >= number(result[id].version))
+        result[id] = item;
+    }
+    return result;
+  }, [resolved, invocations]);
+  const missing = [
+    ...new Set(
+      messages
+        .map((message) => text(message.invocation_id))
+        .filter((id) => id && !known[id]),
+    ),
+  ]
+    .sort()
+    .join("|");
+  useEffect(() => {
+    if (!connected || !missing) return;
+    let disposed = false;
+    setFailed(false);
+    void Promise.allSettled(
+      missing.split("|").map(
+        async (id) =>
+          [
+            id,
+            record(
+              await api.read("getInvocation", {
+                path: { invocation_id: id },
+              }),
+            ),
+          ] as const,
+      ),
+    ).then((results) => {
+      if (disposed) return;
+      const found = Object.fromEntries(
+        results.flatMap((result) =>
+          result.status === "fulfilled" ? [result.value] : [],
+        ),
+      );
+      setResolved((previous) => ({ ...previous, ...found }));
+      setFailed(results.some((result) => result.status === "rejected"));
+    });
+    return () => {
+      disposed = true;
+    };
+  }, [api, connected, missing, retry]);
+  const children = Object.values(known)
+    .filter(nestedInvocation)
+    .sort((a, b) => text(a.created_at).localeCompare(text(b.created_at)));
+  const selectedInvocation = known[selected];
+  const running = (item: RecordValue) =>
+    invocationRunning(item) &&
+    !(
+      item.run_id === run.id &&
+      ["succeeded", "failed", "cancelled"].includes(text(run.status))
+    );
+  const name = (item: RecordValue) =>
+    text(item.agent_ref, "Agent").replace(/^builtin:/, "");
+  const open = (id: string) => {
+    setTabs((previous) =>
+      previous.includes(id) ? previous : [...previous, id],
+    );
+    setSelected(id);
+  };
+  const visible = messages.filter((message) => {
+    const id = text(message.invocation_id);
+    if (selected) return id === selected;
+    if (!id) return true;
+    return !!known[id] && !nestedInvocation(known[id]);
+  });
+  return (
+    <div className="conversation-transcript">
+      {tabs.length > 0 && (
+        <div
+          className="agent-tabs"
+          role="tablist"
+          aria-label={t("Conversation tabs")}
+        >
+          <button
+            role="tab"
+            aria-selected={!selected}
+            onClick={() => setSelected("")}
+          >
+            {t("Conversation")}
+          </button>
+          {tabs.map((id) => (
+            <div className="agent-tab" key={id}>
+              <button
+                role="tab"
+                aria-selected={selected === id}
+                onClick={() => setSelected(id)}
+              >
+                {known[id] && (
+                  <span
+                    className={
+                      running(known[id]) ? "agent-spinner" : "agent-finished"
+                    }
+                    aria-hidden="true"
+                  />
+                )}
+                {name(known[id] || {})}
+              </button>
+              <IconButton
+                icon="close"
+                label={`${t("Close panel")}: ${name(known[id] || {})}`}
+                onClick={() => {
+                  setTabs((previous) =>
+                    previous.filter((value) => value !== id),
+                  );
+                  if (selected === id) setSelected("");
+                }}
+              />
+            </div>
+          ))}
+        </div>
+      )}
+      <div
+        role="tabpanel"
+        aria-label={
+          selected ? name(selectedInvocation || {}) : t("Conversation")
+        }
+      >
+        {selectedInvocation && (
+          <div className="agent-output-heading">
+            <AgentStatus running={running(selectedInvocation)} />
+            {["failed", "cancelled"].includes(
+              text(selectedInvocation.status),
+            ) && (
+              <span className="muted">
+                {t(text(selectedInvocation.status))}
+              </span>
+            )}
+          </div>
+        )}
+        {visible.map((message) => (
+          <MessageView
+            key={text(message.id)}
+            message={message}
+            activeTools={activeTools}
+            hideDelegations={!selected}
+          />
+        ))}
+        {selected && !visible.length && (
+          <p className="muted small">{t("Waiting for agent output…")}</p>
+        )}
+        {!selected && children.length > 0 && (
+          <div className="delegation-chips">
+            {children.map((item) => (
+              <button
+                className="delegation-chip"
+                key={text(item.id)}
+                onClick={() => open(text(item.id))}
+                aria-label={`${t("Open agent output")}: ${name(item)}`}
+                data-tooltip={`${name(item)} · ${t(text(item.status))}`}
+              >
+                <AgentStatus running={running(item)} />
+              </button>
+            ))}
+          </div>
+        )}
+        {failed && (
+          <button
+            className="link-button"
+            onClick={() => setRetry((value) => value + 1)}
+          >
+            {t("Retry loading agent messages")}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}

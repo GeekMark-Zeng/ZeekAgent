@@ -1,7 +1,7 @@
 import { memo } from "react";
 import { MarkdownMessage } from "../../MarkdownMessage";
 import { ToolCallCard } from "./ToolCallCard";
-import { Badge, Glyph, IconButton } from "../../ui";
+import { Badge, IconButton } from "../../ui";
 import { useClient } from "../../state/client-context";
 import {
   record,
@@ -21,9 +21,11 @@ const noTools: ServiceEvent[] = [];
 export const MessageView = memo(function MessageView({
   message,
   activeTools = noTools,
+  hideDelegations = false,
 }: {
   message: RecordValue;
   activeTools?: ServiceEvent[];
+  hideDelegations?: boolean;
 }) {
   const { api, openAction, notice } = useClient();
   const sessionId = text(message.session_id);
@@ -37,7 +39,9 @@ export const MessageView = memo(function MessageView({
     : [];
   const pinned = ids.includes(message.id);
   const blocks = records(message.content_blocks).filter(
-    (block) => block.type !== "reasoning",
+    (block) =>
+      block.type !== "reasoning" &&
+      !(hideDelegations && text(block.tool_name) === "delegate_task"),
   );
   const togglePin = async () => {
     try {
@@ -56,7 +60,7 @@ export const MessageView = memo(function MessageView({
       notice(error instanceof Error ? error.message : String(error));
     }
   };
-  if (!blocks.length && message.role === "assistant") return null;
+  if (!blocks.length) return null;
   return (
     <Localized>
       <article
@@ -64,18 +68,6 @@ export const MessageView = memo(function MessageView({
         aria-busy={message.status === "streaming"}
         data-message-id={text(message.id)}
       >
-        <div className={`avatar ${text(message.role)}`}>
-          <Glyph
-            name={
-              message.role === "assistant"
-                ? "logo"
-                : message.role === "tool"
-                  ? "terminal"
-                  : "person"
-            }
-            size={21}
-          />
-        </div>
         <div className="message-content">
           <header>
             <strong>

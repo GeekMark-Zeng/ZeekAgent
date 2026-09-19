@@ -10,12 +10,13 @@ import {
   number,
   type RecordValue,
 } from "../../state/records";
-import { Button, Glyph, IconButton, Badge } from "../../ui";
+import { Button, Glyph, IconButton } from "../../ui";
 import { OperationMenu } from "../shared/OperationMenu";
 import { Localized, useTranslation } from "../../i18n";
 import { OpenWorkspaceButton } from "../workspaces/OpenWorkspaceButton";
 import { Composer } from "./Composer";
-import { MessageView } from "./MessageView";
+import { ConversationTranscript } from "./ConversationTranscript";
+import { PendingConversation } from "./PendingConversation";
 import { ApprovalCard, QuestionCard } from "./PendingDecisions";
 import { ContextPanel } from "./ContextPanel";
 import { ChangesPanel } from "../changes/ChangesPanel";
@@ -97,6 +98,8 @@ function SessionConversation({
     workspace_id: workspaceId || null,
     execution_mode: "trusted_local",
   }));
+  const [pendingInput, setPendingInput] = useState<RecordValue | null>(null);
+  const [viewingAgent, setViewingAgent] = useState("");
   const [runId, setRunId] = useState(
     text(session.active_run_id) ||
       text(record(api.sessionStart(selectedSessionId)?.run).run_id),
@@ -268,7 +271,9 @@ function SessionConversation({
                       }
                     }}
                   >
-                    {!history.length ? (
+                    {!selectedSessionId && pendingInput ? (
+                      <PendingConversation input={pendingInput} />
+                    ) : !history.length ? (
                       <div className="welcome">
                         <Glyph name="logo" size={42} />
                         <h1>What are we building?</h1>
@@ -292,113 +297,95 @@ function SessionConversation({
                         )}
                       </div>
                     ) : (
-                      history.map((message) => (
-                        <MessageView
-                          key={text(message.id)}
-                          message={message}
-                          activeTools={activeTools}
-                        />
-                      ))
+                      <ConversationTranscript
+                        key={selectedSessionId}
+                        messages={history}
+                        invocations={view.invocations}
+                        activeTools={activeTools}
+                        run={run}
+                        onViewChange={setViewingAgent}
+                      />
                     )}
-                    <WorkingCopyNotice
-                      copyId={copyId}
-                      copy={copy.row}
-                      error={copy.error}
-                    />
-                    {view.invocations
-                      .filter((invocation) => invocation.parent_invocation_id)
-                      .map((invocation) => (
-                        <button
-                          className="delegation-row"
-                          key={text(invocation.id)}
+                    <div hidden={!!viewingAgent}>
+                      <WorkingCopyNotice
+                        copyId={copyId}
+                        copy={copy.row}
+                        error={copy.error}
+                      />
+                      {view.approvals
+                        .filter((approval) => approval.status === "pending")
+                        .map((approval) => (
+                          <ApprovalCard
+                            key={text(approval.id)}
+                            approval={approval}
+                          />
+                        ))}
+                      {view.questions
+                        .filter((question) => question.status === "pending")
+                        .map((question) => (
+                          <QuestionCard
+                            key={text(question.id)}
+                            question={question}
+                            run={run}
+                          />
+                        ))}
+                      {view.inputs
+                        .filter((input) => input.status === "pending")
+                        .map((input) => (
+                          <p className="inline-result" key={text(input.id)}>
+                            Guidance accepted; waiting for a safe boundary.
+                          </p>
+                        ))}
+                      {run.status === "recovery_required" && (
+                        <div className="error-panel">
+                          <strong>Recovery required</strong>
+                          <p>
+                            Reconcile unknown effects before resuming this run.
+                          </p>
+                          <Button
+                            onClick={() => {
+                              if (dock.current)
+                                showPanel(dock.current, "run", t);
+                            }}
+                          >
+                            Review evidence
+                          </Button>
+                        </div>
+                      )}
+                      {messages.error && (
+                        <p className="error-panel">{messages.error.message}</p>
+                      )}
+                      <RunFailureNotice run={run} />
+                      <PlanOutcome
+                        session={session}
+                        run={run}
+                        onRun={setRunId}
+                      />
+                      {!view.loaded && !!messages.row.next_cursor && (
+                        <Button
                           onClick={() =>
-                            openAction({
-                              operation: "getInvocation",
-                              options: {
-                                path: { invocation_id: text(invocation.id) },
-                              },
-                            })
+                            void api
+                              .list("listMessages", {
+                                path: { session_id: selectedSessionId },
+                              })
+                              .then((rows) =>
+                                api.set(
+                                  "listMessages",
+                                  { path: { session_id: selectedSessionId } },
+                                  {
+                                    ...messages.row,
+                                    items: rows,
+                                    next_cursor: null,
+                                  },
+                                ),
+                              )
+                              .catch((error) => notice(error.message))
                           }
                         >
-                          <span
-                            className={`status-dot ${text(invocation.status)}`}
-                          />
-                          <strong>
-                            {text(invocation.agent_name) || text(invocation.id)}
-                          </strong>
-                          <span>{text(invocation.role)}</span>
-                          <Badge>{text(invocation.status)}</Badge>
-                          <Glyph name="chevron" size={14} />
-                        </button>
-                      ))}
-                    {view.approvals
-                      .filter((approval) => approval.status === "pending")
-                      .map((approval) => (
-                        <ApprovalCard
-                          key={text(approval.id)}
-                          approval={approval}
-                        />
-                      ))}
-                    {view.questions
-                      .filter((question) => question.status === "pending")
-                      .map((question) => (
-                        <QuestionCard
-                          key={text(question.id)}
-                          question={question}
-                          run={run}
-                        />
-                      ))}
-                    {view.inputs
-                      .filter((input) => input.status === "pending")
-                      .map((input) => (
-                        <p className="inline-result" key={text(input.id)}>
-                          Guidance accepted; waiting for a safe boundary.
-                        </p>
-                      ))}
-                    {run.status === "recovery_required" && (
-                      <div className="error-panel">
-                        <strong>Recovery required</strong>
-                        <p>
-                          Reconcile unknown effects before resuming this run.
-                        </p>
-                        <Button
-                          onClick={() => {
-                            if (dock.current) showPanel(dock.current, "run", t);
-                          }}
-                        >
-                          Review evidence
+                          Load more
                         </Button>
-                      </div>
-                    )}
-                    {messages.error && (
-                      <p className="error-panel">{messages.error.message}</p>
-                    )}
-                    <RunFailureNotice run={run} />
-                    <PlanOutcome session={session} run={run} onRun={setRunId} />
-                    {!view.loaded && !!messages.row.next_cursor && (
-                      <Button
-                        onClick={() =>
-                          void api
-                            .list("listMessages", {
-                              path: { session_id: selectedSessionId },
-                            })
-                            .then((rows) =>
-                              api.set(
-                                "listMessages",
-                                { path: { session_id: selectedSessionId } },
-                                {
-                                  ...messages.row,
-                                  items: rows,
-                                  next_cursor: null,
-                                },
-                              ),
-                            )
-                            .catch((error) => notice(error.message))
-                        }
-                      >
-                        Load more
-                      </Button>
-                    )}
+                      )}
+                    </div>
                   </div>
                   {showLatest && (
                     <button
@@ -416,24 +403,27 @@ function SessionConversation({
                       Jump to latest
                     </button>
                   )}
-                  <RunActivity
-                    run={run}
-                    messages={history}
-                    streamState={view.streamState}
-                    activeTools={activeTools}
-                  />
-                  {(!selectedSessionId || !!session.id) && (
-                    <Composer
-                      session={selectedSessionId ? session : draftSettings}
+                  <div hidden={!!viewingAgent}>
+                    <RunActivity
                       run={run}
-                      onRun={setRunId}
-                      draftKey={draftKey}
-                      onSessionCreated={onSessionCreated}
-                      onDraftChange={
-                        !selectedSessionId ? setDraftSettings : undefined
-                      }
+                      messages={history}
+                      streamState={view.streamState}
+                      activeTools={activeTools}
                     />
-                  )}
+                    {(!selectedSessionId || !!session.id) && (
+                      <Composer
+                        session={selectedSessionId ? session : draftSettings}
+                        run={run}
+                        onRun={setRunId}
+                        draftKey={draftKey}
+                        onSessionCreated={onSessionCreated}
+                        onPendingInput={setPendingInput}
+                        onDraftChange={
+                          !selectedSessionId ? setDraftSettings : undefined
+                        }
+                      />
+                    )}
+                  </div>
                 </section>
               </Localized>
             ),

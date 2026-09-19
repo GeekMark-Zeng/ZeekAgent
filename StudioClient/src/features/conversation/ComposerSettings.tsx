@@ -158,6 +158,45 @@ export function ComposerSettings({
   return (
     <div className="composer-settings">
       <MenuSelect
+        label="Session permissions"
+        icon="shield"
+        className="permission-picker"
+        value={text(
+          session.permission_level,
+          onDraftChange ? "workspace_full" : "",
+        )}
+        disabled={unavailable}
+        hint="Takes effect immediately for subsequent tool calls"
+        options={[
+          ...(!onDraftChange && !session.permission_level
+            ? [{ value: "", label: t("Choose permissions"), disabled: true }]
+            : []),
+          {
+            value: "workspace_readonly",
+            label: t("Read only"),
+            description: t("Read workspace files without changing them"),
+            icon: "book",
+          },
+          {
+            value: "workspace_full",
+            label: t("Workspace access"),
+            description: t(
+              "Edit workspace files. Shell requires isolated execution or Full access.",
+            ),
+            icon: "folder",
+          },
+          {
+            value: "full",
+            label: t("Full access"),
+            description: t(
+              "Allow local file changes and native shell commands for this session",
+            ),
+            icon: "shield",
+          },
+        ]}
+        onChange={(value) => void change({ permission_level: value })}
+      />
+      <MenuSelect
         label="Agent mode"
         icon="code"
         className="agent-picker"

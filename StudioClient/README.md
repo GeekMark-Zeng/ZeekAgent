@@ -1,5 +1,7 @@
 # ZeekAgent StudioClient
 
+当前交互更新：会话输入框可独立修改权限并立即影响后续工具调用；子 Agent 输出通过运行标签打开独立页签。主对话不再混排子 Agent 消息，用户与 Agent 头像已取消。服务端契约为 rc.74，前端继续只通过 Rust HTTP/SSE 与公开 API 交互。
+
 正式桌面客户端，采用 Tauri 2、Rust、React、TypeScript 和 Vite。界面以已确认的 Precision Console Demo 为基准，默认通过 Sidecar 启动随客户端打包的 CoreService。
 
 当前任务直接读写注册的工作区目录，“变更”用于查看差异。旧会话文件的恢复、权限与删除语义见[直接工作区说明](../CoreService/docs/implementation/direct-workspace.md)。

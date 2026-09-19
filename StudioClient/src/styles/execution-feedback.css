@@ -151,10 +151,7 @@
   max-height: 300px;
   overflow: auto;
 }
-.message.tool .avatar {
-  color: var(--muted);
-  background: var(--surface);
-}
+
 .view-error {
   max-width: 680px;
   margin: 32px;

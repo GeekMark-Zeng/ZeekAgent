@@ -21,6 +21,7 @@ import { Localized } from "../../i18n";
 import { ServiceError } from "../../bridge/protocol";
 import { ResourceDeleteDialog } from "../workspaces/ResourceDeleteDialog";
 import { WorkspaceManager } from "../workspaces/WorkspaceManager";
+import { WorkspaceEditDialog } from "../workspaces/WorkspaceEditDialog";
 import {
   chooseDirectory,
   uploadFile,
@@ -30,6 +31,11 @@ import {
 export function ActionDialog() {
   const { dialog } = useClient();
   if (dialog?.operation === "listWorkspaces") return <WorkspaceManager />;
+  if (
+    dialog?.operation === "patchWorkspace" &&
+    dialog.options?.path?.workspace_id
+  )
+    return <WorkspaceEditDialog key={dialog.options.path.workspace_id} />;
   if (
     dialog?.operation === "deleteWorkspace" ||
     dialog?.operation === "deleteSession"
@@ -442,7 +448,13 @@ function ActionForm() {
             {error && (
               <div className="error-panel" role="alert">
                 <strong>{error.message}</strong>
-                {spec.id === "createSessionFromMessage" && sessionCreation.current.retired && <p>This conversation was deleted. Choose New session to start again.</p>}
+                {spec.id === "createSessionFromMessage" &&
+                  sessionCreation.current.retired && (
+                    <p>
+                      This conversation was deleted. Choose New session to start
+                      again.
+                    </p>
+                  )}
                 {error instanceof ServiceError && (
                   <details>
                     <summary>Request details</summary>

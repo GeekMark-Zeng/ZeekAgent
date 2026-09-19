@@ -1,16 +1,18 @@
 # Windows 交付产物
 
-构建日期：2026-09-20。平台：Windows x64。版本：0.1.0。随包 CoreService：0.1.0rc2 当前源码（c5cebc7）／API rc.73。
+构建日期：2026-09-20。平台：Windows x64。版本：0.1.0。随包 CoreService：0.1.0rc2 当前源码（55d6c7b）／API rc.74。
 
 | 产物 | 字节数 | SHA-256 |
 |---|---:|---|
-| `src-tauri/target/release/zeekagent-studio.exe` | 16909312 | `a40ecb45364ae2f8f31014860b72cc6ebacd0e7eec011a74907f0a4e3455066c` |
+| `src-tauri/target/release/zeekagent-studio.exe` | 16917504 | `6880057261d9decb6fbcde439e3e40f51658f8eb86639a2c521d9642820a53f4` |
 | `src-tauri/target/release/zeekagent-core.exe` | 232448 | `01073cb9d92d2596b6822bf520d0fa5a64e88dff935ca2634c0d63405f9c4cb9` |
-| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 56374884 | `156b0408e6380d415006c1a6ed6fd7c05c75dc5943cf64bb17354edda88710a2` |
+| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 56554089 | `7ecff1f2946f78260e1aaae764afa81e6e258983d3f11270d40ea66ce5815d59` |
 
 产物保留在本机构建目录，不提交二进制到 Git。使用 `npm run desktop:build` 可重新构建。
 
-最新产物为 S51：原工作区直接执行、历史文件安全衔接、共享目录分叉与变更展示。TypeScript/Vite、Rust release、NSIS构建成功；31项前端、5项契约与4项最终随包运行时检查通过。服务端固定全量清单及新增回归合计2479通过、1086环境跳过，初次失败均定向修复复测。两份随包运行时的26个修改模块均与当前CoreService源码逐字一致，sourceHash为 `09036b2f1362cd2acf5fc0d22e0db0b9b8b31b9ec2bd031652447f2e43d9774b`。新版本需重启服务生效，旧会话在下一轮核验历史文件后切换目录；没有自动提升用户权限或重试真实模型任务。
+最新产物为S52：会话独立权限与即时生效、子Agent独立输出页签及动画、移除消息头像、专用工作区编辑表单、验证说明和一键结束选项，以及首发消息提交反馈。TypeScript/Vite、Rust release和NSIS最终构建成功；51个不同前端场景、5项契约、4项随包运行时检查通过。服务端228个定向场景最终通过，失败仅定向修复复跑，未再次运行全量套件。深/浅主题、中/英文与620px宽浏览器布局已检查，减少动态效果模式下的状态动画也确认在播放。
+
+两份随包运行时的30个修改模块与当前CoreService源码逐字一致，sourceHash为 `6788865f299cd97305a0c76fd08ce4eb55ece55defad258b0456e00c10fb14bd`。开发用户重启 `npm run desktop:dev` 后继续使用core-dev历史；release模式使用独立core目录。服务升级自动备份并执行0035迁移；没有自动更改真实会话的权限选择或重试真实模型任务。会话权限在输入框修改，模式/模型仍在新轮次生效。
 
 ## 历史阶段验收记录
 

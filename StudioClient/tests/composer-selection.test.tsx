@@ -245,3 +245,35 @@ it("saves the default model as null using the latest session version", async () 
     ),
   );
 });
+
+it("changes the current session permission immediately without patching workspace configuration", async () => {
+  const { mutate, context } = setup();
+  fireEvent.click(screen.getByRole("button", { name: "Session permissions" }));
+  fireEvent.click(screen.getByRole("option", { name: /Full access/ }));
+  await waitFor(() =>
+    expect(mutate).toHaveBeenCalledWith(
+      "patchSession",
+      expect.objectContaining({
+        path: { session_id: "s1" },
+        body: { permission_level: "full" },
+      }),
+    ),
+  );
+  expect(
+    (
+      context.api.snapshot(
+        context.api.key("getSession", { path: { session_id: "s1" } }),
+      ).data as Record<string, unknown>
+    ).permission_level,
+  ).toBe("full");
+  expect(
+    mutate.mock.calls.every(([operation]) => operation === "patchSession"),
+  ).toBe(true);
+});
+
+it("does not invent a permission choice when an older session omits it", () => {
+  setup();
+  expect(
+    screen.getByRole("button", { name: "Session permissions" }).textContent,
+  ).toContain("Choose permissions");
+});

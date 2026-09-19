@@ -56,8 +56,8 @@ impl CoreClient {
                 "Use the stream or file-transfer command for this operation.",
             ));
         }
-        // Session admission can spend 60 seconds generating its title before
-        // committing. Keep the normal request and SSE deadlines unchanged.
+        // First-message admission has its own deadline for configuration setup
+        // and idempotent recovery. Title generation runs independently after acceptance.
         let (http, timeout) = if input.operation == "createSessionFromMessage" {
             (&self.session_http, Duration::from_secs(90))
         } else {

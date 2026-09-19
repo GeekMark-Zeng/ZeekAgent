@@ -144,30 +144,6 @@
     max-width: 95%;
   }
 }
-.avatar {
-  border-radius: 50%;
-  width: 30px;
-  height: 30px;
-  min-width: 30px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 13px;
-}
-.avatar.user {
-  background: #514b93;
-  color: #f0ecff;
-}
-.avatar.assistant {
-  background: transparent;
-  color: var(--blue);
-  border: 1px solid var(--blue);
-}
-.avatar.assistant > svg {
-  width: 30px;
-  height: 30px;
-  flex-shrink: 0;
-}
 .welcome > svg {
   width: 64px;
   height: 64px;

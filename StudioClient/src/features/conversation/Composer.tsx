@@ -32,6 +32,7 @@ export function Composer({
   draftKey = "new",
   onDraftChange,
   onSessionCreated,
+  onPendingInput,
 }: {
   session: RecordValue;
   run: RecordValue;
@@ -39,6 +40,7 @@ export function Composer({
   draftKey?: string;
   onDraftChange?: (value: RecordValue) => void;
   onSessionCreated?: (session: RecordValue) => void;
+  onPendingInput?: (input: RecordValue | null) => void;
 }) {
   const { api, notice, openAction, endpoint, connected } = useClient();
   const sessionId = text(providedSession.id);
@@ -170,6 +172,7 @@ export function Composer({
       };
       if (wasDraft) {
         setCreationStarted(true);
+        onPendingInput?.(input);
         let creation = creations.get(storageKey);
         if (!creation) {
           creation = new DraftSessionCreation();
@@ -233,6 +236,7 @@ export function Composer({
         notice(error instanceof Error ? error.message : String(error));
     } finally {
       pending.current = false;
+      if (wasDraft && alive.current) onPendingInput?.(null);
       if (alive.current) setSending(false);
     }
   };
@@ -364,7 +368,7 @@ export function Composer({
                 onClick={() => void attach()}
               />
               <span className="workspace-chip">
-                <Glyph name="shield" size={14} />
+                <Glyph name="folder" size={14} />
                 {session.workspace_id ? "Workspace" : "No workspace"}
               </span>
             </div>
@@ -442,7 +446,7 @@ export function Composer({
             </div>
           </div>
         </div>
-        {!sessionId && sending && creationStarted && (
+        {!sessionId && sending && creationStarted && !onPendingInput && (
           <p className="composer-retry-note" role="status">
             Starting your conversation…
           </p>
@@ -476,8 +480,8 @@ export function Composer({
             </span>
           )}
           <span>
-            {text(session.mode) || t("Use workspace default")} · applies to next
-            turn
+            {t("Mode")}: {text(session.mode) || t("Use workspace default")} ·{" "}
+            {t("Applies to new turns")}
           </span>
         </div>
       </div>

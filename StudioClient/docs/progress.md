@@ -514,3 +514,18 @@ S50交付补充：5项契约与生成一致性、4项随包运行时通过，Typ
 S51服务端收尾：独立提交c5cebc7。固定全量清单分批完成并追加必要回归，2479个不同场景通过、1086项环境条件跳过，所有初次失败均已定向修复复测。除直接目录外，补齐原仓库Git只读工具、评测直写支持、空ID和Job可见性历史问题及导出Schema；未新增前后端内部依赖。当前客户端文案将兼容资源标识解释为执行目录/文件跟踪，Shell委派说明统一为工作区。
 
 S51交付补充：最终TypeScript/Vite、Rust release、NSIS构建与4项随包运行时测试通过；resources与release两份运行时的26个修改模块均与CoreService源码逐字一致。sourceHash为09036b2f1362cd2acf5fc0d22e0db0b9b8b31b9ec2bd031652447f2e43d9774b，最终产物字节数和SHA-256见release-artifacts.md。开发版继续使用core-dev，安装版使用core；按原启动方式重启后，旧会话下一轮核验并切换目录。保持main，客户端独立提交。
+
+
+## 2026-09-20：S52 会话权限与主/子 Agent 输出
+
+首发阶段立即显示本地消息、经过时间和动画，未确认前明确等待CoreService接受；继续复用幂等键并保留草稿。移除用户/Agent/工具消息头像，按公开Invocation.parent_id、kind及Message.invocation_id分流，纠正此前误用parent_invocation_id导致标签不出现。主对话只展示根Agent输出，子任务使用Running/Finished标签，点击打开顶部独立输出页签；历史归属通过公开getInvocation补齐，流式更新和终态同步。子页签隐藏主对话输入控件，返回后保留草稿。
+
+工作区编辑改为专用表单：名称、可读项目路径、归档开关，内部ID/ETag不再混入表单，提交仍保留版本前置条件。验证暂停显示用途和原因，已有建议选项成为可直接提交的按钮。输入区提供会话权限三档选择，PATCH当前Session后对运行中后续工具调用立即生效；模式/模型仍标注新轮次生效。
+
+51个不同前端场景和5项契约检查通过；TypeScript、775项静态中文文案覆盖通过。浏览器使用明确标识的测试数据检查深/浅主题、中/英文、620px宽布局，未发生横向溢出。发现系统减少动态效果规则禁用了新动画，补齐低动态明暗变化，实测computed animation为activity-fade、1.8s、running。回归覆盖主/子分流、页签/终态、权限选择、工作区版本化编辑、首发与重试、停止按钮、Plan交接和流更新。
+
+服务端记录见SP01，API为rc.74（154操作/316模型/133关联文档）。保持Rust网络层及Tauri Channel边界；未增加React直连HTTP或服务端对客户端的依赖。安装包和随包运行时核验结果见release-artifacts.md。
+
+S52收尾：旧会话未返回permission_level时显示“选择会话权限”，避免虚构当前权限；专用工作区表单取消按钮显式使用button类型，回归确认取消不发送PATCH。两项先复现失败后修复，前端不同场景总计51项通过。
+
+S52最终交付：Windows release/NSIS构建完成，4项最终随包服务测试通过；30个修改模块在resources和release运行时中均与源码一致，sourceHash `6788865f299cd97305a0c76fd08ce4eb55ece55defad258b0456e00c10fb14bd`。最终二进制大小和SHA-256见[交付产物](release-artifacts.md)。本轮按影响范围回归，未重新执行全项目完整套件。

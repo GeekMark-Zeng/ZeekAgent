@@ -134,6 +134,36 @@ const typeMessage = () =>
     target: { value: "Fix the build" },
   });
 
+it("shows the first message and animated submission state while session admission is pending", async () => {
+  let finish!: (value: unknown) => void;
+  setup((operation) =>
+    operation === "createSessionFromMessage"
+      ? new Promise((resolve) => {
+          finish = resolve;
+        })
+      : undefined,
+  );
+  typeMessage();
+  fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+  const pending = await screen.findByRole("status", {
+    name: "Submitting first message",
+  });
+  expect(pending.textContent).toContain(
+    "Waiting for CoreService to accept the message",
+  );
+  expect(
+    document.querySelector(".pending-first-message .markdown-body")
+      ?.textContent,
+  ).toContain("Fix the build");
+  expect(pending.querySelector(".agent-spinner")).not.toBeNull();
+  await act(async () => finish(response(started)));
+  await waitFor(() =>
+    expect(
+      screen.queryByRole("status", { name: "Submitting first message" }),
+    ).toBeNull(),
+  );
+});
+
 it("requires an explicit new conversation after its original creation was deleted", async () => {
   setup((operation) =>
     operation === "createSessionFromMessage"
@@ -210,6 +240,7 @@ it("creates a titled session only on first send and starts its first turn", asyn
     workspace_id: "workspace",
     execution_mode: "trusted_local",
     model_ref: null,
+    permission_level: "workspace_full",
     input: {
       content_blocks: [{ type: "text", text: "Fix the build" }],
       attachments: [],

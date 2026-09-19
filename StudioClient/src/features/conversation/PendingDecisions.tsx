@@ -128,6 +128,18 @@ export function QuestionCard({
   run: RecordValue;
 }) {
   const schema = record(question.input_schema);
+  const examples = record(
+    record(record(record(schema.properties).content_blocks).items).properties,
+  ).text;
+  const choices = Array.isArray(record(examples).examples)
+    ? (record(examples).examples as unknown[]).filter(
+        (value): value is string => typeof value === "string",
+      )
+    : [];
+  const verification =
+    schema["x-zeek-decision"] === "verification_incomplete" ||
+    (text(question.prompt).startsWith("Verification ") &&
+      choices.includes("Finish with the recorded limitations"));
   const panel = useRef<HTMLDivElement>(null);
   const structured =
     schema["x-zeek-mcp-resume-schema"] ||
@@ -136,8 +148,10 @@ export function QuestionCard({
     structured ? defaultValue(structured) : "",
   );
   const [busy, setBusy] = useState(false);
+  const pending = useRef(false);
   const { api, notice } = useClient();
-  const submit = async () => {
+  const submit = async (selection?: string) => {
+    if (pending.current) return;
     const invalid = [
       ...(panel.current?.querySelectorAll<
         HTMLInputElement | HTMLTextAreaElement
@@ -147,6 +161,7 @@ export function QuestionCard({
       invalid.reportValidity();
       return;
     }
+    pending.current = true;
     setBusy(true);
     try {
       await request("submitRunInput", {
@@ -160,7 +175,9 @@ export function QuestionCard({
             content_blocks: [
               {
                 type: "text",
-                text: structured ? JSON.stringify(answer) : String(answer),
+                text:
+                  selection ??
+                  (structured ? JSON.stringify(answer) : String(answer)),
               },
             ],
             attachments: [],
@@ -172,14 +189,52 @@ export function QuestionCard({
     } catch (error) {
       notice(error instanceof Error ? error.message : String(error));
     } finally {
+      pending.current = false;
       setBusy(false);
     }
   };
   return (
     <Localized>
       <div className="question-card" ref={panel}>
-        <strong>Input required</strong>
-        <MarkdownMessage text={text(question.prompt)} />
+        <div className="decision-heading">
+          <Glyph name="warning" size={18} />
+          <strong>
+            {verification ? "Verification needs attention" : "Input required"}
+          </strong>
+        </div>
+        {verification ? (
+          <>
+            <p>
+              The work is saved, but some checks could not be completed.
+              Finishing keeps the results and records the unverified checks.
+            </p>
+            <p className="muted small">
+              To run the checks again, finish this run, adjust session
+              permissions or the required environment, then ask the agent to
+              verify again.
+            </p>
+            <details>
+              <summary>Why verification stopped</summary>
+              <MarkdownMessage text={text(question.prompt)} />
+            </details>
+          </>
+        ) : (
+          <MarkdownMessage text={text(question.prompt)} />
+        )}
+        {!structured && choices.length > 0 && (
+          <div className="decision-actions">
+            {choices.map((choice) => (
+              <Button
+                key={choice}
+                primary
+                disabled={busy}
+                onClick={() => void submit(choice)}
+              >
+                {choice}
+              </Button>
+            ))}
+          </div>
+        )}
         {structured ? (
           <SchemaFields
             schema={structured}
@@ -187,20 +242,24 @@ export function QuestionCard({
             onChange={setAnswer}
             label="Your answer"
           />
-        ) : (
+        ) : !verification ? (
           <textarea
             aria-label="Your answer"
             value={String(answer)}
             onChange={(e) => setAnswer(e.target.value)}
           />
+        ) : null}
+        {!verification && (
+          <div className="decision-actions">
+            <Button
+              primary
+              disabled={busy || (!structured && !String(answer).trim())}
+              onClick={() => void submit()}
+            >
+              Submit answer
+            </Button>
+          </div>
         )}
-        <Button
-          primary
-          disabled={busy || (!structured && !String(answer).trim())}
-          onClick={() => void submit()}
-        >
-          Submit answer
-        </Button>
       </div>
     </Localized>
   );
