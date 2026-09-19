@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { RunProjection } from "../src/state/run-projection";
 import type { ServiceEvent } from "../src/bridge/protocol";
 const delta = (
@@ -37,6 +37,73 @@ const ready = () => {
   return projection;
 };
 describe("Authoritative run projection", () => {
+  it("strips reasoning text from restored and completed messages while preserving answers", () => {
+    const p = ready();
+    const message = {
+      id: "m",
+      content_blocks: [
+        { type: "reasoning", text: "Hidden reasoning" },
+        { type: "text", text: "Public reply" },
+      ],
+    };
+    p.restore({ run: { id: "r1" }, snapshot_version: 10, messages: [message] });
+    expect(JSON.stringify(p.snapshot())).not.toContain("Hidden reasoning");
+    p.replaceMessage({ ...message, version: 2, status: "completed" });
+    expect(JSON.stringify(p.snapshot())).not.toContain("Hidden reasoning");
+    expect(p.snapshot().messages[0]).toMatchObject({
+      status: "completed",
+      content_blocks: [
+        { type: "reasoning" },
+        { type: "text", text: "Public reply" },
+      ],
+    });
+  });
+  it("tracks reasoning activity without retaining or publishing each reasoning fragment", () => {
+    const p = ready();
+    const listener = vi.fn();
+    p.subscribe(listener);
+    for (let i = 0; i < 1000; i++)
+      p.apply(
+        delta(11 + i, i, "Hidden working notes", "reasoning.delta"),
+        `c${i}`,
+      );
+    expect(JSON.stringify(p.snapshot())).not.toContain("Hidden working notes");
+    expect(p.snapshot().messages[0]).toMatchObject({
+      content_blocks: [{ type: "reasoning" }],
+    });
+    expect(listener.mock.calls.length).toBeLessThanOrEqual(1);
+    p.dispose();
+  });
+  it("batches streamed text notifications but flushes a terminal event immediately", () => {
+    vi.useFakeTimers();
+    try {
+      const p = ready();
+      const listener = vi.fn();
+      p.subscribe(listener);
+      for (let i = 0; i < 100; i++) p.apply(delta(11 + i, i, "x"), `c${i}`);
+      expect(listener).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(50);
+      expect(listener).toHaveBeenCalledTimes(1);
+      expect(p.snapshot().messages[0]).toMatchObject({
+        content_blocks: [{ text: "x".repeat(100) }],
+      });
+      p.apply(delta(111, 100, "last"), "c111");
+      p.apply(
+        {
+          ...delta(112, 101, ""),
+          type: "run.finished",
+          payload: { status: "succeeded", version: 3 },
+        },
+        "done",
+      );
+      expect(listener).toHaveBeenCalledTimes(2);
+      expect(p.snapshot().run.status).toBe("succeeded");
+      vi.advanceTimersByTime(50);
+      expect(listener).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
   it("does not resurrect a resolved approval from a slower collection read", () => {
     const p = ready();
     p.replaceCollection("approvals", [

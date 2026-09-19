@@ -243,3 +243,9 @@ rc.69 适配的 Studio 在 POST sessions 时携带完整首条 input，立即返
 ```powershell
 cargo test --manifest-path src-tauri/Cargo.toml --no-default-features --test live_followup -- --ignored
 ```
+
+## 运行中界面卡顿或页面异常
+
+客户端对高频文本增量合并刷新，对话隐藏思考正文并保留运行动画；这些显示策略不会更改服务任务或自动重试。页面渲染异常时，侧栏仍可使用，可点击「重新打开页面」并展开「错误详情」记录具体错误。原生窗口冻结、渲染错误与后台 Run 失败需分别诊断，不能仅凭 UI 是否更新推断服务状态。
+
+一次实际排查的模型 JSON 解析失败、Shell 权限边界及窗口压力验证见 [运行界面诊断](runtime-ui-diagnostics.md)。浏览器验证页必须使用独立的 Vite cacheDir，避免与正在运行的桌面开发服务共享依赖预构建缓存。

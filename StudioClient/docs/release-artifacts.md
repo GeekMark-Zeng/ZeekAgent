@@ -4,13 +4,13 @@
 
 | 产物 | 字节数 | SHA-256 |
 |---|---:|---|
-| `src-tauri/target/release/zeekagent-studio.exe` | 16888832 | `f5720fe4d2b38ed7416f892f1efc20677b87f4c891b6e75b072e4317b6bc989d` |
+| `src-tauri/target/release/zeekagent-studio.exe` | 16892928 | `efb896d17bf956e70603b96cee975d5c514ec8b0859538cfb674f00084ec18ce` |
 | `src-tauri/target/release/zeekagent-core.exe` | 232448 | `01073cb9d92d2596b6822bf520d0fa5a64e88dff935ca2634c0d63405f9c4cb9` |
-| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 56333070 | `4549542bef519bc7e336b160794c4ded6ce9192d4ad6734b3baef3bccf73fa75` |
+| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 56341780 | `73103028f684e9ee0c5a4d39bb4ea4eac4f90c3dbc9a34c6edcbdc555733261b` |
 
 产物保留在本机构建目录，不提交二进制到 Git。使用 `npm run desktop:build` 可以重新构建；不同构建环境或构建时间可能产生不同二进制校验值。
 
-上述产物在 S44 从 main 重新构建，补充对话内运行失败原因、当前代次失败阶段和执行诊断入口。28 项前端、1 项真实 Rust／CoreService 后续轮次联调、双主题浏览器验证及桌面构建通过。保留自适应输入框、rc.70 工作区与会话生命周期等既有功能；本次未改动服务端或用户模型配置。
+上述产物在 S45–S46 从 main 重新构建，包含模型卡片留白、隐藏思考正文与 Thinking 动画、运行状态、工具结果卡片、流式刷新优化和页面错误恢复。346 个不同前端用例经完整检查及定向补跑通过，双主题浏览器压力与桌面构建通过；原生窗口错误页复现边界见 [诊断报告](runtime-ui-diagnostics.md)。保留既有 rc.70 Sidecar，本次未修改服务端、模型或权限配置。
 
 服务包版本仍为 0.1.0rc2，旧包不代表拥有 rc.70。本次 runtime sourceHash 为 `c383fec889f8110e0b084346f8e4235462bf3c91cfed3ec2d4598fcad8ab868a`。外部服务模式也需同步升级；数据库升级及回滚约束见 [运行升级说明](run-and-debug.md#rc70-工作区删除与会话清理升级)。
 

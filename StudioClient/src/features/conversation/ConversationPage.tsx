@@ -28,6 +28,7 @@ import { showPanel } from "../docking/layout";
 import type { DockviewApi } from "dockview-react";
 import { resourceUnavailable } from "../../state/resource-errors";
 import { RunFailureNotice } from "./RunFailureNotice";
+import { RunActivity } from "./RunActivity";
 
 export function ConversationPage({
   draftKey = "initial",
@@ -404,6 +405,11 @@ function SessionConversation({
                       Jump to latest
                     </button>
                   )}
+                  <RunActivity
+                    run={run}
+                    messages={history}
+                    streamState={view.streamState}
+                  />
                   {(!selectedSessionId || !!session.id) && (
                     <Composer
                       session={selectedSessionId ? session : draftSettings}

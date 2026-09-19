@@ -94,6 +94,7 @@ export function useRunStream(runId: string) {
     return () => {
       disposed = true;
       unsubscribe();
+      projection.dispose();
     };
   }, [api, runId, projection, connected]);
   return { ...view, streamState };

@@ -20,6 +20,7 @@ import { LoadMore } from "./features/shared/LoadMore";
 import { WindowControls } from "./WindowControls";
 import { desktopAvailable } from "./bridge/channel-client";
 import { resourceUnavailable } from "./state/resource-errors";
+import { ViewErrorBoundary } from "./ViewErrorBoundary";
 const WorkflowPage = lazy(() =>
   import("./features/workflows/WorkflowPage").then((module) => ({
     default: module.WorkflowPage,
@@ -324,25 +325,29 @@ export default function App() {
             <WindowControls onError={notice} />
           </header>
           <div className="page-content">
-            {page === "sessions" ? (
-              <ConversationPage draftKey={draftKey} />
-            ) : page === "settings" ? (
-              <SettingsPage theme={theme} setTheme={setTheme} />
-            ) : page === "workflows" ? (
-              <Suspense
-                fallback={
-                  <Localized>
-                    <p className="empty">Loading…</p>
-                  </Localized>
-                }
-              >
-                <WorkflowPage />
-              </Suspense>
-            ) : page === "activity" ? (
-              <ActivityPage />
-            ) : (
-              <ResourceLibrary kind={page} key={page} />
-            )}
+            <ViewErrorBoundary
+              resetKey={`${page}:${selectedSessionId}:${draftKey}`}
+            >
+              {page === "sessions" ? (
+                <ConversationPage draftKey={draftKey} />
+              ) : page === "settings" ? (
+                <SettingsPage theme={theme} setTheme={setTheme} />
+              ) : page === "workflows" ? (
+                <Suspense
+                  fallback={
+                    <Localized>
+                      <p className="empty">Loading…</p>
+                    </Localized>
+                  }
+                >
+                  <WorkflowPage />
+                </Suspense>
+              ) : page === "activity" ? (
+                <ActivityPage />
+              ) : (
+                <ResourceLibrary kind={page} key={page} />
+              )}
+            </ViewErrorBoundary>
           </div>
           <footer className="statusbar">
             <button

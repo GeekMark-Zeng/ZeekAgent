@@ -34,7 +34,9 @@ beforeEach(() =>
     data:
       operation === "getRun"
         ? { id: "source", version: 10, generation: 5 }
-        : { items: [] },
+        : operation === "getWorkingCopy"
+          ? { id: "copy", version: 1, status: "ready" }
+          : { items: [] },
   })),
 );
 afterEach(() => {
@@ -46,7 +48,7 @@ it("shows source file line numbers from unified diff hunks", async () => {
   context.api.set(
     "getWorkingCopy",
     { path: { copy_id: "copy" } },
-    { id: "copy", version: 1 },
+    { id: "copy", version: 1, status: "ready" },
   );
   context.api.set(
     "listChangeSets",

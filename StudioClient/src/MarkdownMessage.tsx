@@ -1,5 +1,11 @@
-import { isValidElement, type ReactElement, useState } from "react";
-import ReactMarkdown from "react-markdown";
+import {
+  isValidElement,
+  type ReactElement,
+  useState,
+  memo,
+  useMemo,
+} from "react";
+import ReactMarkdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import {
   highlightCode,
@@ -10,7 +16,7 @@ import { Glyph } from "./ui";
 import { useTranslation } from "./i18n";
 import { openExternal, downloadFile } from "./bridge/channel-client";
 
-export function CodeBlock({
+export const CodeBlock = memo(function CodeBlock({
   code,
   language = "plaintext",
 }: {
@@ -20,6 +26,10 @@ export function CodeBlock({
   const t = useTranslation();
   const [copied, setCopied] = useState(false);
   const normalized = normalizeLanguage(language);
+  const highlighted = useMemo(
+    () => highlightCode(code, normalized),
+    [code, normalized],
+  );
   return (
     <div className="code-block" translate="no">
       <div className="code-block-toolbar">
@@ -48,13 +58,57 @@ export function CodeBlock({
       <pre>
         <code
           className={`hljs language-${normalized}`}
-          dangerouslySetInnerHTML={{ __html: highlightCode(code, normalized) }}
+          dangerouslySetInnerHTML={{ __html: highlighted }}
         />
       </pre>
     </div>
   );
-}
-export function MarkdownMessage({
+});
+const markdownComponents: Components = {
+  pre: ({ children }) => {
+    const child = isValidElement(children)
+      ? (children as ReactElement<{
+          className?: string;
+          children?: string;
+        }>)
+      : null;
+    const language =
+      child?.props.className?.match(/language-([^ ]+)/)?.[1] || "plaintext";
+    return (
+      <CodeBlock
+        language={language}
+        code={String(child?.props.children ?? "").replace(/\n$/, "")}
+      />
+    );
+  },
+  a: ({ children, node: _node, ...props }) => (
+    <a
+      {...props}
+      target="_blank"
+      rel="noopener noreferrer"
+      onClick={(event) => {
+        event.preventDefault();
+        const href = props.href || "";
+        const artifact = href.match(/^\/api\/v1\/artifacts\/([^/]+)\/content$/);
+        if (artifact)
+          void downloadFile(decodeURIComponent(artifact[1]), "artifact").catch(
+            () => {},
+          );
+        else if (/^https?:\/\//.test(href))
+          void openExternal(href).catch(() => {});
+      }}
+    >
+      {children}
+    </a>
+  ),
+  table: ({ children, node: _node, ...props }) => (
+    <div className="markdown-table-scroll">
+      <table {...props}>{children}</table>
+    </div>
+  ),
+  img: ({ alt }) => <span className="muted">{alt || "Image"}</span>,
+};
+export const MarkdownMessage = memo(function MarkdownMessage({
   text,
   streaming = false,
 }: {
@@ -69,58 +123,11 @@ export function MarkdownMessage({
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         skipHtml
-        components={{
-          pre: ({ children }) => {
-            const child = isValidElement(children)
-              ? (children as ReactElement<{
-                  className?: string;
-                  children?: string;
-                }>)
-              : null;
-            const language =
-              child?.props.className?.match(/language-([^ ]+)/)?.[1] ||
-              "plaintext";
-            return (
-              <CodeBlock
-                language={language}
-                code={String(child?.props.children ?? "").replace(/\n$/, "")}
-              />
-            );
-          },
-          a: ({ children, node: _node, ...props }) => (
-            <a
-              {...props}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={(event) => {
-                event.preventDefault();
-                const href = props.href || "";
-                const artifact = href.match(
-                  /^\/api\/v1\/artifacts\/([^/]+)\/content$/,
-                );
-                if (artifact)
-                  void downloadFile(
-                    decodeURIComponent(artifact[1]),
-                    "artifact",
-                  ).catch(() => {});
-                else if (/^https?:\/\//.test(href))
-                  void openExternal(href).catch(() => {});
-              }}
-            >
-              {children}
-            </a>
-          ),
-          table: ({ children, node: _node, ...props }) => (
-            <div className="markdown-table-scroll">
-              <table {...props}>{children}</table>
-            </div>
-          ),
-          img: ({ alt }) => <span className="muted">{alt || "Image"}</span>,
-        }}
+        components={markdownComponents}
       >
         {text}
       </ReactMarkdown>
       {streaming && <span className="stream-caret" aria-hidden="true" />}
     </div>
   );
-}
+});

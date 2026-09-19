@@ -19,6 +19,7 @@ import { ClientTestContext, clientContext } from "./client-test-context";
 import { PreferencesProvider } from "../src/preferences";
 
 const bridge = vi.hoisted(() => ({
+  desktopAvailable: () => false,
   request: vi.fn(),
   openExternal: vi.fn(),
   downloadFile: vi.fn(),

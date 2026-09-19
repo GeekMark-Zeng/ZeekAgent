@@ -1,5 +1,17 @@
 import type { ServiceEvent } from "../bridge/protocol";
 import { record, records, text, number, type RecordValue } from "./records";
+function visibleMessage(message: RecordValue): RecordValue {
+  const blocks = records(message.content_blocks);
+  if (!blocks.some((block) => block.type === "reasoning")) return message;
+  return {
+    ...message,
+    content_blocks: blocks.map((block) =>
+      block.type === "reasoning"
+        ? { type: "reasoning", block_id: block.block_id }
+        : block,
+    ),
+  };
+}
 export interface RunView {
   loaded: boolean;
   run: RecordValue;
@@ -28,6 +40,7 @@ export class RunProjection {
   private listeners = new Set<() => void>();
   private sequence = 0;
   private deltas = new Map<string, number>();
+  private notification: ReturnType<typeof setTimeout> | undefined;
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);
     return () => {
@@ -35,9 +48,19 @@ export class RunProjection {
     };
   };
   snapshot = () => this.view;
-  private publish(patch: Partial<RunView>) {
-    this.view = { ...this.view, ...patch, revision: this.view.revision + 1 };
+  dispose() {
+    clearTimeout(this.notification);
+    this.notification = undefined;
+  }
+  private notify = () => {
+    this.dispose();
     for (const listener of this.listeners) listener();
+  };
+  private publish(patch: Partial<RunView>, deferred = false) {
+    this.view = { ...this.view, ...patch, revision: this.view.revision + 1 };
+    if (!deferred) this.notify();
+    else if (!this.notification)
+      this.notification = setTimeout(this.notify, 50);
   }
   restore(snapshot: RecordValue) {
     this.sequence = number(snapshot.snapshot_version);
@@ -45,7 +68,7 @@ export class RunProjection {
     this.publish({
       loaded: true,
       run: record(snapshot.run),
-      messages: records(snapshot.messages),
+      messages: records(snapshot.messages).map(visibleMessage),
       approvals: records(snapshot.approvals),
       questions: records(snapshot.questions),
       inputs: records(snapshot.inputs),
@@ -55,6 +78,7 @@ export class RunProjection {
     });
   }
   replaceMessage(message: RecordValue) {
+    message = visibleMessage(message);
     const existing = this.view.messages.find((m) => m.id === message.id);
     if (existing && number(existing.version) > number(message.version)) return;
     this.publish({
@@ -80,9 +104,12 @@ export class RunProjection {
       return false;
     this.sequence = event.sequence;
     const payload = event.payload;
+    const reasoning = event.type === "reasoning.delta";
     const patch: Partial<RunView> = {
       cursor,
-      events: [...this.view.events, event].slice(-1000),
+      events: reasoning
+        ? this.view.events
+        : [...this.view.events, event].slice(-1000),
     };
     if (
       ["message.delta", "reasoning.delta", "tool_call.delta"].includes(
@@ -126,6 +153,11 @@ export class RunProjection {
       };
       const blocks = records(message.content_blocks);
       const previous = blocks.find((block) => block.block_id === blockId);
+      if (reasoning && previous) {
+        // Only the activity marker matters to the UI, not thousands of hidden fragments.
+        this.view = { ...this.view, cursor };
+        return true;
+      }
       const isTool = event.type === "tool_call.delta";
       const block = {
         ...previous,
@@ -135,9 +167,10 @@ export class RunProjection {
           : event.type === "reasoning.delta"
             ? "reasoning"
             : "text",
-        text:
-          (isTool && payload.arguments_reset ? "" : text(previous?.text)) +
-          text(isTool ? payload.arguments_delta : payload.text),
+        text: reasoning
+          ? ""
+          : (isTool && payload.arguments_reset ? "" : text(previous?.text)) +
+            text(isTool ? payload.arguments_delta : payload.text),
         ...(isTool
           ? {
               tool_name: payload.tool_name,
@@ -209,7 +242,7 @@ export class RunProjection {
           generation: payload.applied_generation,
         };
     }
-    this.publish(patch);
+    this.publish(patch, event.type.endsWith(".delta"));
     return true;
   }
 }

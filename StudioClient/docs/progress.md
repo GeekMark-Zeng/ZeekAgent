@@ -453,3 +453,12 @@ CoreService README 中旧统计与当前实现不一致；客户端统计以机�
 - 调整模型卡片为 10px 圆角和 16px 内边距，能力标签间距 8px，标签区域上下各 14px；Token 字段允许换行，测试按钮不再紧贴能力标签。
 - 浏览器深色英文／浅色中文验证能力标签至测试按钮的间隔为 14px。仅修改样式，没有新增重复断言 CSS 的单元测试；本批桌面构建通过，最终产物随 S46 登记。
 - 保持 main 自动提交。提交主题：`style(studio): improve model card spacing`。
+
+## S46：流式运行体验与故障诊断（2026-09-19）
+
+- 核对指定 Run：Verify／builtin:tester 在解析原生结构化输出时触发 StructuredOutputValidationError，根与两层子图检查点错误一致；多次 run_shell 则因 trusted_local 下 Agent 的 workspace_full 上限被拒绝。没有更改服务端、模型或权限；详细证据及公开 API 的错误信息边界见 [诊断报告](runtime-ui-diagnostics.md)。
+- 该 Run 有 18,457 条 reasoning.delta、2,986 条 message.delta 和 719 条 tool_call.delta。修复逐增量通知及历史高亮重建：显示投影不保存思考正文，同一思考块不重复通知，其他增量以 50ms 合并，终态与决定事件立即发布；Markdown 组件和代码高亮复用，卸载清理定时通知。
+- 对话显示明确运行状态和 Thinking 动画，等待状态独立；工具调用／结果卡片显示语义图标、状态、错误摘要和按需展开的完整详情。页面异常保留导航并可重新打开，避免整页失效后缺少错误文字。
+- 六项新增回归先失败；完整前端 343 项中 330 项通过，修正三个旧测试夹具后仅重跑失败的 13 项并通过。之后两项页面恢复、一项快照裁剪定向通过，本批 346 个不同用例通过。类型与 725 项文案检查通过。
+- 正式 App／Dockview／消息组件的隔离压力夹具完成 119,500 条增量、449 次通知；六次 980×620／1280×720 尺寸往返、运行中设置／模型页导航、深浅主题／中文／工具展开通过，错误日志为空。使用独立 Vite 缓存，临时夹具和服务已清理。用户原生设置错误页没有可用报错文字，未复现，不把浏览器结果声明为完整原生窗口验收。
+- TypeScript／Vite、Rust release／NSIS 成功，更新安装包与文档。未重复 Rust 或服务端全量测试。保持 main 自动提交，不创建或切换分支。提交主题：`fix(studio): keep streaming conversations responsive and show agent activity`。

@@ -21,7 +21,10 @@ import {
   targetOptions,
 } from "../src/features/providers/provider-options";
 import type { RecordValue } from "../src/state/records";
-const bridge = vi.hoisted(() => ({ request: vi.fn() }));
+const bridge = vi.hoisted(() => ({
+  request: vi.fn(),
+  desktopAvailable: () => false,
+}));
 const runtime = vi.hoisted(() => ({ providerRuntime: vi.fn() }));
 vi.mock("../src/bridge/channel-client", () => bridge);
 vi.mock("../src/bridge/provider-runtime-client", () => runtime);
