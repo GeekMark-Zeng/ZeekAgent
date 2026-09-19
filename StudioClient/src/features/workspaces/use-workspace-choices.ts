@@ -18,5 +18,6 @@ export function useWorkspaceChoices(id: string) {
     ...workspaces,
     rows,
     selected: rows.find((row) => text(row.id) === id),
+    selectedError: selected.error,
   };
 }

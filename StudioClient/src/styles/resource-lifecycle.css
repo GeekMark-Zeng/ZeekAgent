@@ -1,0 +1,122 @@
+.resource-delete-dialog {
+  width: 660px;
+}
+.lifecycle-target {
+  padding: 16px;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  margin-bottom: 18px;
+}
+.lifecycle-target strong,
+.lifecycle-target small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.lifecycle-target small {
+  color: var(--muted);
+  margin-top: 6px;
+  font-size: 11px;
+}
+.lifecycle-explanation {
+  font-size: 12px;
+  line-height: 1.8;
+  margin: 12px 0;
+}
+.lifecycle-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 18px 0;
+}
+.lifecycle-toolbar input {
+  flex: 1;
+  min-width: 0;
+}
+.lifecycle-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  margin: 10px 0;
+}
+.lifecycle-copy,
+.lifecycle-row > span:first-child {
+  flex: 1;
+  min-width: 0;
+}
+.lifecycle-row strong,
+.lifecycle-row small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.lifecycle-row small {
+  color: var(--muted);
+  font-size: 11px;
+  margin: 4px 0;
+}
+.lifecycle-row .actions {
+  flex-shrink: 0;
+  gap: 4px;
+}
+.directory-missing > svg,
+.directory-missing .lifecycle-copy {
+  color: var(--faint);
+}
+.workspace-manager .tabs {
+  overflow-x: auto;
+}
+.workspace-manager .tabs button {
+  flex-shrink: 0;
+}
+.session-row-action {
+  right: 29px;
+}
+.session-row-delete {
+  position: absolute;
+  right: 3px;
+  top: 6px;
+  width: 26px;
+  height: 26px;
+  opacity: 0;
+  pointer-events: none;
+}
+.session-row-delete svg {
+  width: 15px;
+  height: 15px;
+}
+.session-item:hover .session-row-delete,
+.session-item:focus-within .session-row-delete {
+  opacity: 1;
+  pointer-events: auto;
+}
+.session-item:has(.session-row-delete) .session-open {
+  padding-right: 57px;
+}
+.cleanup-counts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 16px 0;
+}
+.cleanup-counts div {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.cleanup-counts dt {
+  font-size: 11px;
+  color: var(--muted);
+}
+.cleanup-counts dd {
+  margin: 5px 0 0;
+  font-size: 18px;
+}
+@media (hover: none) {
+  .session-row-delete {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}

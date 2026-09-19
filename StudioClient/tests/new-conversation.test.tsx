@@ -134,6 +134,68 @@ const typeMessage = () =>
     target: { value: "Fix the build" },
   });
 
+it("requires an explicit new conversation after its original creation was deleted", async () => {
+  setup((operation) =>
+    operation === "createSessionFromMessage"
+      ? Promise.reject(
+          new ServiceError({
+            code: "resource_not_found",
+            status: 410,
+            retryable: false,
+            message: "The original session was deleted.",
+          }),
+        )
+      : undefined,
+  );
+  typeMessage();
+  fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+  expect(
+    await screen.findByText(
+      "This conversation was deleted. Choose New session to start again.",
+    ),
+  ).toBeTruthy();
+  expect(
+    (screen.getByRole("button", { name: "Send message" }) as HTMLButtonElement)
+      .disabled,
+  ).toBe(true);
+  expect(
+    (screen.getByRole("textbox", { name: "Message" }) as HTMLTextAreaElement)
+      .readOnly,
+  ).toBe(false);
+  fireEvent.keyDown(screen.getByRole("textbox", { name: "Message" }), {
+    key: "Enter",
+  });
+  expect(calls("createSessionFromMessage")).toHaveLength(1);
+  fireEvent.click(screen.getByRole("button", { name: "Blank conversation" }));
+  typeMessage();
+  expect(
+    (screen.getByRole("button", { name: "Send message" }) as HTMLButtonElement)
+      .disabled,
+  ).toBe(false);
+});
+
+it("blocks new turns in archived workspaces while keeping the draft editable", async () => {
+  setup((operation) =>
+    operation === "getWorkspace"
+      ? Promise.resolve(response({ id: "workspace", archived: true }))
+      : undefined,
+  );
+  typeMessage();
+  expect(
+    await screen.findByText(
+      "Restore the archived workspace or session before starting a new turn.",
+    ),
+  ).toBeTruthy();
+  fireEvent.keyDown(screen.getByRole("textbox", { name: "Message" }), {
+    key: "Enter",
+  });
+  expect(calls("createSessionFromMessage")).toHaveLength(0);
+  expect(
+    (screen.getByRole("textbox", { name: "Message" }) as HTMLTextAreaElement)
+      .readOnly,
+  ).toBe(false);
+});
+
 it("creates a titled session only on first send and starts its first turn", async () => {
   const context = setup();
   expect(calls("createSessionFromMessage")).toHaveLength(0);

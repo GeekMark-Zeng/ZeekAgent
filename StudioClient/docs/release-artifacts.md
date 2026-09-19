@@ -1,18 +1,18 @@
 # Windows 交付产物
 
-构建日期：2026-09-19。平台：Windows x64。版本：0.1.0。随包 CoreService：0.1.0rc2 当前源码（0ea79ac）／API rc.69。
+构建日期：2026-09-19。平台：Windows x64。版本：0.1.0。随包 CoreService：0.1.0rc2 当前源码（e805cef）／API rc.70。
 
 | 产物 | 字节数 | SHA-256 |
 |---|---:|---|
-| `src-tauri/target/release/zeekagent-studio.exe` | 16872448 | `15507b35ed037b7d07cc865f059ae86df48bbd458dd518575b10b75a53c333fb` |
+| `src-tauri/target/release/zeekagent-studio.exe` | 16884736 | `421a647c7d743aefa318d40d7283e687780bc3cde9ee4e2fd1d00a09f69ab3be` |
 | `src-tauri/target/release/zeekagent-core.exe` | 232448 | `01073cb9d92d2596b6822bf520d0fa5a64e88dff935ca2634c0d63405f9c4cb9` |
-| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 56298822 | `0bfca9b206c1a5d5701362a55465d45bec3ddb4b299d1b332a190a6956e45ba2` |
+| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 56336296 | `4bf23a623bf511469a1619222376b4e269a1ade45997d8c18e7c556d565f2e72` |
 
 产物保留在本机构建目录，不提交二进制到 Git。使用 `npm run desktop:build` 可以重新构建；不同构建环境或构建时间可能产生不同二进制校验值。
 
-上述产物在 S41 从 main 重新构建，增加工作区总览与目录之间的留白、细分隔线及普通目录条目间距；13 项菜单回归、深浅主题／中英文视觉检查及前端／Rust release／NSIS 构建通过。保留 S39 的可关闭通知、单条会话归档／恢复和缺失目录分组，以及 rc.69 异步标题等既有功能。工作区删除当前无服务端接口，未计为已完成；内置 Sidecar 继续使用已验证的 rc.69 基线。
+上述产物在 S40／S42 从 main 重新构建，接入 rc.70 工作区归档／恢复／级联逻辑删除，以及会话清理 Job、维护视图、版本与幂等重试、快照失效及删除后缓存处理。61 项前端、5 项契约、真实 Rust／CoreService 临时项目联调、深浅主题／中英文界面检查和桌面构建通过，保留既有功能。
 
-服务包版本仍为 0.1.0rc2，旧包不代表拥有 rc.69。本次 runtime sourceHash 为 `f8887fdb6b06ab69bd6df72d02baaee34c29e50145e1289aea3878dae3619198`。外部服务模式也需同步升级，见 [运行升级说明](run-and-debug.md#rc69-首轮优先与异步标题升级)。
+服务包版本仍为 0.1.0rc2，旧包不代表拥有 rc.70。本次 runtime sourceHash 为 `c383fec889f8110e0b084346f8e4235462bf3c91cfed3ec2d4598fcad8ab868a`。外部服务模式也需同步升级；数据库升级及回滚约束见 [运行升级说明](run-and-debug.md#rc70-工作区删除与会话清理升级)。
 
 安装包包含 Sidecar 启动器、完整 Python 3.12.14 和 CoreService 运行依赖，默认自动启动服务。直接运行构建目录中的 Studio exe 时，需要保留同级 `zeekagent-core.exe` 和 `core-runtime/`。
 

@@ -19,6 +19,8 @@ import { lockedBody } from "./result-actions";
 import { useModalFocus } from "./use-modal-focus";
 import { Localized } from "../../i18n";
 import { ServiceError } from "../../bridge/protocol";
+import { ResourceDeleteDialog } from "../workspaces/ResourceDeleteDialog";
+import { WorkspaceManager } from "../workspaces/WorkspaceManager";
 import {
   chooseDirectory,
   uploadFile,
@@ -27,6 +29,16 @@ import {
 
 export function ActionDialog() {
   const { dialog } = useClient();
+  if (dialog?.operation === "listWorkspaces") return <WorkspaceManager />;
+  if (
+    dialog?.operation === "deleteWorkspace" ||
+    dialog?.operation === "deleteSession"
+  )
+    return (
+      <ResourceDeleteDialog
+        key={`${dialog.operation}:${JSON.stringify(dialog.options)}`}
+      />
+    );
   if (dialog?.operation === "createProvider" && !dialog.lockedFields?.length)
     return (
       <ProviderCreateDialog
@@ -430,6 +442,7 @@ function ActionForm() {
             {error && (
               <div className="error-panel" role="alert">
                 <strong>{error.message}</strong>
+                {spec.id === "createSessionFromMessage" && sessionCreation.current.retired && <p>This conversation was deleted. Choose New session to start again.</p>}
                 {error instanceof ServiceError && (
                   <details>
                     <summary>Request details</summary>
@@ -448,7 +461,15 @@ function ActionForm() {
               Close
             </Button>
             {result === undefined ? (
-              <Button primary disabled={blocked} onClick={() => void execute()}>
+              <Button
+                primary
+                disabled={
+                  blocked ||
+                  (spec.id === "createSessionFromMessage" &&
+                    sessionCreation.current.retired)
+                }
+                onClick={() => void execute()}
+              >
                 {busy
                   ? "Working…"
                   : spec.method === "GET"

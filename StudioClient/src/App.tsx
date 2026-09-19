@@ -19,6 +19,7 @@ import { WorkspacePicker } from "./features/workspaces/WorkspacePicker";
 import { LoadMore } from "./features/shared/LoadMore";
 import { WindowControls } from "./WindowControls";
 import { desktopAvailable } from "./bridge/channel-client";
+import { resourceUnavailable } from "./state/resource-errors";
 const WorkflowPage = lazy(() =>
   import("./features/workflows/WorkflowPage").then((module) => ({
     default: module.WorkflowPage,
@@ -57,6 +58,10 @@ export default function App() {
   const [explorer, setExplorer] = useState(true);
   const [draftKey, setDraftKey] = useState(() => crypto.randomUUID());
   const workspaces = useWorkspaceChoices(workspaceId);
+  useEffect(() => {
+    if (workspaceId && resourceUnavailable(workspaces.selectedError))
+      selectWorkspace("");
+  }, [workspaceId, workspaces.selectedError]);
   const session = useCurrentSession();
   const context = useQuery(
     "getSessionContext",
@@ -140,7 +145,14 @@ export default function App() {
           <div className="workspace-label">
             <div className="workspace-heading">
               <span>Workspace</span>
-              <OpenWorkspaceButton compact />
+              <div className="actions">
+                <IconButton
+                  icon="settings"
+                  label="Manage workspaces"
+                  onClick={() => openAction({ operation: "listWorkspaces" })}
+                />
+                <OpenWorkspaceButton compact />
+              </div>
             </div>
             <WorkspacePicker
               value={workspaceId}

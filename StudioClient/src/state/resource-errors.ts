@@ -1,0 +1,24 @@
+import { ServiceError } from "../bridge/protocol";
+import type { RequestOptions } from "../bridge/channel-client";
+
+export function snapshotExpired(error: unknown) {
+  return (
+    error instanceof ServiceError &&
+    error.detail.status === 410 &&
+    error.code === "snapshot_expired"
+  );
+}
+export function resourceUnavailable(error: unknown) {
+  return (
+    error instanceof ServiceError &&
+    [404, 410].includes(error.detail.status ?? 0)
+  );
+}
+export function firstPage(options: RequestOptions): RequestOptions {
+  const {
+    cursor: _cursor,
+    snapshot_cursor: _snapshot,
+    ...query
+  } = options.query || {};
+  return { ...options, ...(options.query ? { query } : {}) };
+}

@@ -1,6 +1,6 @@
 # CoreService HTTP operation inventory
 
-Generated from OpenAPI 1.0.0-rc.69; 152 operations, 114 paths, 315 models.
+Generated from OpenAPI 1.0.0-rc.70; 154 operations, 114 paths, 316 models.
 
 This inventory proves contract availability, not feature implementation or acceptance. See feature-coverage.md and tasks.md.
 
@@ -14,6 +14,7 @@ This inventory proves contract availability, not feature implementation or accep
 | createWorkspace | POST | `/api/v1/workspaces` | Workspaces |
 | getWorkspace | GET | `/api/v1/workspaces/{workspace_id}` | Workspaces |
 | patchWorkspace | PATCH | `/api/v1/workspaces/{workspace_id}` | Workspaces |
+| deleteWorkspace | DELETE | `/api/v1/workspaces/{workspace_id}` | Workspaces |
 | getWorkspaceConfiguration | GET | `/api/v1/workspaces/{workspace_id}/configuration` | Workspaces |
 | patchWorkspaceConfiguration | PATCH | `/api/v1/workspaces/{workspace_id}/configuration` | Workspaces |
 | importWorkspace | POST | `/api/v1/workspaces/{workspace_id}/imports` | Workspaces |
@@ -23,6 +24,7 @@ This inventory proves contract availability, not feature implementation or accep
 | getSessionTitleJob | GET | `/api/v1/sessions/{session_id}/title-job` | Jobs |
 | getSession | GET | `/api/v1/sessions/{session_id}` | Sessions |
 | patchSession | PATCH | `/api/v1/sessions/{session_id}` | Sessions |
+| deleteSession | DELETE | `/api/v1/sessions/{session_id}` | Sessions |
 | getSessionTree | GET | `/api/v1/sessions/{session_id}/tree` | Sessions |
 | previewFork | POST | `/api/v1/sessions/{session_id}/fork-previews` | Sessions |
 | createFork | POST | `/api/v1/sessions/{session_id}/forks` | Sessions |

@@ -315,4 +315,5 @@ export interface Schemas {
   KalibrOptions: import("./models/KalibrOptions").KalibrOptions;
   SpendGuardOptions: import("./models/SpendGuardOptions").SpendGuardOptions;
   CloudIdentityOptions: import("./models/CloudIdentityOptions").CloudIdentityOptions;
+  SessionDeleteJobResult: import("./models/SessionDeleteJobResult").SessionDeleteJobResult;
 }

@@ -11,6 +11,7 @@
 | `upload_file` | request_id、purpose、可选 session_id | transfer_progress、response／error |
 | `download_file` | request_id、artifact_id、建议 filename | transfer_progress、file_saved／error |
 | `choose_directory` | request_id | selection，用户取消时 path 为 null |
+| `inspect_workspace_directories` | request_id、directories（workspace_id／root_path） | response.items 中的 available／missing／inaccessible／unknown；仅读取目录元数据 |
 | `open_external` | request_id、用户选择的 HTTP(S) URL | response／error |
 
 所有业务结果经命令传入的 `Channel<BridgeEvent>`。invoke 的完成只表示调用结束，不从返回值取业务数据。前端持续持有 Channel 至请求完成或订阅清理，忽略不匹配 request_id 的响应。
@@ -24,6 +25,8 @@
 response 包含 status、headers、data，以及非 JSON 内容的可选 body_base64。ETag、Location、X-Request-ID 等响应头保持原值。error 包含 code、message、retryable、status、服务 request_id、服务 details 与响应头。普通响应最多 32MiB；大文件通过原生下载直接保存，避免进入 React 堆。
 
 Rust 操作目录与前端类型均来自 OpenAPI；未列出的 URL／头／参数不能穿透。必填版本头缺失时在发请求前报错；规范要求幂等键且调用者未提供时，使用本次 UUID 请求身份作为键。写请求没有自动重试。
+
+rc.70 的 deleteWorkspace／deleteSession 均使用 service_request，无请求正文，必须有 If-Match 和稳定幂等键。前者 204 映射为 data=null，后者 202 返回 JobAccepted；重试沿用同一 requestId 和版本，不能用 invoke 返回值推断删除或清理已完成。依赖冲突细节继续保留在 error.details.service 中。
 
 ## Provider SDK 本机命令
 

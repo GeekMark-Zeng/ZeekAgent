@@ -160,6 +160,18 @@ export function SessionNavigation({
               disabled={!connected || busy.includes(text(row.id))}
               onClick={() => void changeArchive(row)}
             />
+            <IconButton
+              className="icon-button session-row-delete"
+              icon="trash"
+              label="Delete session"
+              disabled={!connected || busy.includes(text(row.id))}
+              onClick={() =>
+                client.openAction({
+                  operation: "deleteSession",
+                  options: { path: { session_id: text(row.id) } },
+                })
+              }
+            />
           </div>
         ))}
         {sessions.error && (

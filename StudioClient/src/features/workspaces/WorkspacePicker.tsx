@@ -18,10 +18,19 @@ export function WorkspacePicker({
 }) {
   const t = useTranslation();
   const available = workspaces.filter(
-    (row) => availability[text(row.id)] !== "missing",
+    (row) =>
+      !row.deleted_at &&
+      !row.archived &&
+      availability[text(row.id)] !== "missing",
+  );
+  const archived = workspaces.filter(
+    (row) =>
+      !row.deleted_at &&
+      row.archived &&
+      availability[text(row.id)] !== "missing",
   );
   const missing = workspaces.filter(
-    (row) => availability[text(row.id)] === "missing",
+    (row) => !row.deleted_at && availability[text(row.id)] === "missing",
   );
   return (
     <MenuSelect
@@ -33,14 +42,16 @@ export function WorkspacePicker({
       searchLabel="Search workspaces"
       options={[
         { value: "", label: t("All workspaces"), icon: "files" },
-        ...[...available, ...missing].map((row) => ({
+        ...[...available, ...archived, ...missing].map((row) => ({
           value: text(row.id),
           label: nameOf(row),
           description: text(row.root_path),
           group:
             availability[text(row.id)] === "missing"
               ? t("Directory not found")
-              : undefined,
+              : row.archived
+                ? t("Archived workspaces")
+                : undefined,
           disabled: availability[text(row.id)] === "missing",
         })),
       ]}

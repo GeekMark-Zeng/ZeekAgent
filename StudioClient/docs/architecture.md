@@ -198,4 +198,15 @@ SessionNavigation 独立管理筛选、归档分类与行操作。单条归档�
 
 新增 inspect_workspace_directories 原生命令：React 传入从服务 Workspace 读取的根路径，Rust 仅读取文件系统元数据，经既有 Tauri Channel 返回 available／missing／inaccessible／unknown。每批最多 200 项、并发 8 项，每项两秒超时，连接切换与卸载可取消。相对路径、读取失败和权限不足不会标成 missing，不读取项目文件内容、不创建目录。前端按连接和目录集合隔离结果，监听焦点／可见性变化及菜单打开，丢弃旧检查的迟到结果。
 
-缺失项在工作区选择菜单底部分隔、禁用；选中的失效工作区另有状态提示。此原生检查不是服务端目录身份验证，也不能保证工作副本准备成功。rc.69 只有工作区注册／读取／改名／配置／导入导出等接口，没有删除；S40 需明确新增服务端接口的授权与关联会话策略，未擅自修改服务或将本地隐藏当作删除。
+缺失项在工作区选择菜单底部分隔、禁用；选中的失效工作区另有状态提示。此原生检查不是服务端目录身份验证，也不能保证工作副本准备成功。rc.69 时删除接口尚不可用；rc.70 的正式接入见下节，客户端仍不直接修改服务数据库或项目目录。
+
+## rc.70 资源生命周期（S40、S42）
+
+- WorkspaceManager 通过 listWorkspaces 的 archived／deleted 过滤，以及 listSessions(deleted=true) 提供维护视图。归档读取当前 Workspace 再使用 If-Match，仅提交 archived；Composer 阻止归档后的新任务，仍允许引导已经接受的活动运行。删除记录只有查看／清理入口，不能通过 PATCH 恢复。
+- ActionDialog 对两个 DELETE 使用专用 ResourceDeleteDialog，所有入口共享范围确认、最新元数据与版本绑定。普通 GET 无法读取已删除 Session 时，从维护列表找回其最新版本；已有 deletion_job_id 直接交给 JobMonitor。两个 DELETE 无请求正文，Rust 使用稳定 requestId 提供 Idempotency-Key。
+- 一个删除尝试冻结路径、ETag 和请求标识；不确定响应保留原尝试供手动重试，明确 4xx 拒绝要求刷新并重新确认。409 的 blocking_resources 以结构化列表展示；409 的 job_id 找回已有清理任务，不新建替代 Job。
+- 204 Workspace 删除确认后清除对应选择；202 Session 删除只表示已接受，显示 session_delete Job 状态、清理／保留共享内容计数，复用带版本和 Operation 核对的显式恢复。Job 注册保留在当前连接下，关闭确认窗不取消后台任务。
+- CoreApi 接受 DELETE 后清除资源缓存与首轮回执，并使旧在途读取不能回填失效数据；会话 GET 的 404／410 不保留旧内容，ConversationPage 以不可访问占位替代旧对话。生命周期事件仍通过服务级 SSE 刷新界面。
+- 普通分页遭遇 snapshot_expired 时最多从第一页重试一次，丢弃已累计旧页并保留筛选条件；Run 快照的续页失效则重新获取整个快照，不能拼接两个快照。写请求及其他 410 不进入分页恢复。首轮创建收到退役回执 410 后记录终态，不自动换键重建，保留可编辑草稿并要求显式新会话。
+
+仅新增／调整客户端逻辑和生成契约，未修改 CoreService。原目录、共享引用、数据库升级及清理事务由服务端负责。

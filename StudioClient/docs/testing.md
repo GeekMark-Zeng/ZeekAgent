@@ -397,3 +397,12 @@ npm run desktop:build
 - 类型检查、682 项静态中文文案检查通过。桌面构建首次发现 Tauri 异步命令持有 State 需返回 Result，修正签名后前端、Rust release 与 NSIS 完整构建通过，复用既有 rc.69 Sidecar。
 - 隔离浏览器夹具复用正式组件，验证深浅主题／中英文、缺失分组与分隔、归档分类、通知显示时可编辑及关闭后状态节点移除；夹具和预览服务已清理。浏览器证据不等同于原生文件检查或真实服务归档联调。
 - 未修改 CoreService 契约及传输逻辑，未重复无关完整前端、Rust、服务端套件。工作区删除因当前无 API 且有不改服务端的既有约束，未计为已完成或已验证。
+
+## S40、S42：rc.70 生命周期（2026-09-19）
+
+- 首批 5 项生命周期缓存测试和 3 项删除界面测试在适配前失败。随后执行 lifecycle-cache、lifecycle-dialog、workspace-lifecycle、new-conversation、state-api、working-copy-status、sidebar-actions、workspace-picker、session-creation、menu-icons，共 10 文件／61 项通过；覆盖新鲜 ETag、204 无正文、202 Job、原键重试、依赖冲突、归档／恢复、维护元数据、缓存过期与首轮退役。
+- `npm run typecheck`、`npm run check:locales`（713 项静态文案）、`npm run check:contracts` 通过；`npm run test:contracts` 五项通过，154 操作／114 路径／316 Schema，删除的 If-Match／Idempotency-Key 前后端一致。
+- `cargo test --manifest-path src-tauri/Cargo.toml --no-default-features --test live_lifecycle -- --ignored` 一项完整临时环境用例通过。实际启动 CoreService，使用客户端 CoreClient 执行归档、恢复、级联逻辑删除和私有会话清理；重复 DELETE 返回原回执、旧游标拒绝为 410、普通访问 404、deleted=true 返回维护版本、清理结果和原目录保留均有明确断言。重登记同一路径产生新 ID，旧删除回执不影响新注册。
+- 浏览器隔离夹具复用正式组件，验证深色英文／浅色中文管理页、删除说明、维护入口和计数呈现。仅使用临时数据；未删除用户实际项目或会话，未宣称原生窗口端到端操作。
+- 更新后 Sidecar／TypeScript／Vite／Rust release／NSIS 构建成功。最终 release 解释器确认带 /api/v1 前缀的两条 DELETE、新增生命周期字段和 SessionDeleteJobResult；28 个变更服务模块与源码字节一致。首次临时检查遗漏路由前缀导致断言失败，按实际前缀修正后通过，未修改服务实现。
+- 按影响范围运行前端和真实 Rust 联调，未重复全量前端、Rust或 CoreService 套件；没有新增用户数据操作或外部付费模型调用。

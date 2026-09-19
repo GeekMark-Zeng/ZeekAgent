@@ -25,6 +25,10 @@ function creationWasRejected(error: unknown): boolean {
 export class DraftSessionCreation {
   private attempt?: { requestId: string; body: RecordValue };
   private started?: RecordValue;
+  private gone?: ServiceError;
+  get retired() {
+    return !!this.gone;
+  }
   get settings() {
     return this.attempt?.body;
   }
@@ -34,6 +38,7 @@ export class DraftSessionCreation {
     settings: RecordValue,
     input: RecordValue,
   ): Promise<RecordValue> {
+    if (this.gone) throw this.gone;
     if (this.started) return this.started;
     this.attempt ??= {
       requestId: crypto.randomUUID(),
@@ -49,6 +54,8 @@ export class DraftSessionCreation {
     try {
       response = await api.mutate("createSessionFromMessage", this.attempt);
     } catch (error) {
+      if (error instanceof ServiceError && error.detail.status === 410)
+        this.gone = error;
       if (creationWasRejected(error)) this.attempt = undefined;
       throw error;
     }

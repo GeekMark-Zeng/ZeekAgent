@@ -11,6 +11,11 @@ import {
   type RecordValue,
 } from "./records";
 import { JobRegistry } from "./job-registry";
+import {
+  firstPage,
+  resourceUnavailable,
+  snapshotExpired,
+} from "./resource-errors";
 
 export interface QueryState {
   data?: unknown;
@@ -28,6 +33,7 @@ export class CoreApi {
   private revisions = new Map<string, number>();
   private dirty = new Set<string>();
   private epoch = 0;
+  private inventoryRevision = 0;
   private sessionStarts = new Map<string, RecordValue>();
   sessionStart = (id: string) => this.sessionStarts.get(id);
   acceptSessionStart(value: unknown) {
@@ -128,7 +134,7 @@ export class CoreApi {
       .catch((error) => {
         if (epoch === this.epoch && revision === (this.revisions.get(key) || 0))
           this.publish(key, {
-            ...existing,
+            ...(resourceUnavailable(error) ? {} : existing),
             loaded: true,
             loading: false,
             error: error instanceof Error ? error : new Error(String(error)),
@@ -167,35 +173,54 @@ export class CoreApi {
         "The service connection changed. Check the previous service for this operation's result before retrying.",
       );
     if (epoch === this.epoch) this.jobs.observe(response.data);
+    if (operation === "deleteWorkspace" || operation === "deleteSession") {
+      this.inventoryRevision++;
+      this.sessionStarts.clear();
+      for (const key of this.cache.keys()) {
+        this.revisions.set(key, (this.revisions.get(key) || 0) + 1);
+        this.publish(key, empty);
+      }
+    }
     this.refresh();
     return response;
   }
   async list(operation: OperationId, options: RequestOptions = {}) {
-    let page = record((await request(operation, options)).data);
-    const combined = records(page.items);
-    let cursor = text(page.next_cursor);
-    const snapshot = text(page.snapshot_cursor);
-    const seen = new Set<string>();
-    while (cursor) {
-      if (seen.has(cursor))
-        throw new Error("CoreService repeated a pagination cursor.");
-      seen.add(cursor);
-      page = record(
-        (
-          await request(operation, {
-            ...options,
+    const epoch = this.epoch,
+      revision = this.inventoryRevision;
+    const readPage = async (pageOptions: RequestOptions) => {
+      const response = await request(operation, pageOptions);
+      if (epoch !== this.epoch || revision !== this.inventoryRevision)
+        throw new Error("The resource list changed. Refresh and try again.");
+      return record(response.data);
+    };
+    for (let attempt = 0; ; attempt++) {
+      try {
+        const start = attempt ? firstPage(options) : options;
+        let page = await readPage(start);
+        const combined = records(page.items),
+          snapshot = text(page.snapshot_cursor);
+        const seen = new Set<string>();
+        let cursor = text(page.next_cursor);
+        while (cursor) {
+          if (seen.has(cursor))
+            throw new Error("CoreService repeated a pagination cursor.");
+          seen.add(cursor);
+          page = await readPage({
+            ...start,
             query: {
-              ...options.query,
+              ...start.query,
               cursor,
               ...(snapshot ? { snapshot_cursor: snapshot } : {}),
             },
-          })
-        ).data,
-      );
-      combined.push(...records(page.items));
-      cursor = text(page.next_cursor);
+          });
+          combined.push(...records(page.items));
+          cursor = text(page.next_cursor);
+        }
+        return combined;
+      } catch (error) {
+        if (attempt || !snapshotExpired(error)) throw error;
+      }
     }
-    return combined;
   }
   async follow(link: string) {
     if (!link.startsWith("/api/v1/"))

@@ -45,6 +45,13 @@ export function Composer({
   const storageKey = `${endpoint}:${sessionId || draftKey}`;
   const session =
     (!sessionId && creations.get(storageKey)?.settings) || providedSession;
+  const retired = !sessionId && !!creations.get(storageKey)?.retired;
+  const workspace = useQuery(
+    "getWorkspace",
+    { path: { workspace_id: text(session.workspace_id) } },
+    !!session.workspace_id,
+  );
+  const archived = !!session.archived || !!workspace.row.archived;
   const storage = useRef(storageKey);
   storage.current = storageKey;
   const alive = useRef(true);
@@ -77,6 +84,7 @@ export function Composer({
     "cancelling",
     "recovery_required",
   ].includes(text(run.status));
+  const archiveBlocked = archived && !(busy && busyAction === "steer");
   const commandName = draft.trim().split(/\s+/)[0].slice(1);
   const mention = draft.match(/@([\w-]*)$/)?.[1];
   const catalog = useQuery(
@@ -93,6 +101,8 @@ export function Composer({
   const send = async () => {
     if (
       pending.current ||
+      retired ||
+      archiveBlocked ||
       !connected ||
       uploading ||
       updatingSettings ||
@@ -206,7 +216,7 @@ export function Composer({
       else if (busy) notice("Turn queued.");
     } catch (error) {
       if (wasDraft && !creations.get(storageKey)?.settings) {
-        creations.delete(storageKey);
+        if (!creations.get(storageKey)?.retired) creations.delete(storageKey);
         if (alive.current) setCreationStarted(false);
       }
       if (alive.current)
@@ -395,6 +405,8 @@ export function Composer({
                 label="Send message"
                 disabled={
                   sending ||
+                  retired ||
+                  archiveBlocked ||
                   !connected ||
                   updatingSettings ||
                   uploading ||
@@ -415,7 +427,18 @@ export function Composer({
             Starting your conversation…
           </p>
         )}
-        {!sessionId && creationStarted && !sending && (
+        {retired && (
+          <p className="composer-retry-note" role="status">
+            This conversation was deleted. Choose New session to start again.
+          </p>
+        )}
+        {archiveBlocked && (
+          <p className="composer-retry-note" role="status">
+            Restore the archived workspace or session before starting a new
+            turn.
+          </p>
+        )}
+        {!retired && !sessionId && creationStarted && !sending && (
           <p className="composer-retry-note">
             Retry the first message to finish creating this session, or start a
             new session to change its setup.

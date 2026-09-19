@@ -1,0 +1,155 @@
+import { beforeEach, expect, it, vi } from "vitest";
+import { request } from "../src/bridge/channel-client";
+import { ServiceError } from "../src/bridge/protocol";
+import { CoreApi } from "../src/state/api";
+import { DraftSessionCreation } from "../src/features/conversation/draft-session";
+import { loadRunSnapshot } from "../src/state/run-snapshot";
+vi.mock("../src/bridge/channel-client", () => ({ request: vi.fn() }));
+beforeEach(() => vi.resetAllMocks());
+const ok = (data: unknown, status = 200) => ({ status, headers: {}, data });
+const expired = () =>
+  new ServiceError({
+    code: "snapshot_expired",
+    status: 410,
+    message: "Expired",
+    retryable: false,
+  });
+
+it("restarts expired pagination without retaining rows from the deleted snapshot", async () => {
+  vi.mocked(request)
+    .mockResolvedValueOnce(
+      ok({
+        items: [{ id: "deleted" }],
+        next_cursor: "old-page",
+        snapshot_cursor: "old",
+      }),
+    )
+    .mockRejectedValueOnce(expired())
+    .mockResolvedValueOnce(
+      ok({
+        items: [{ id: "kept" }],
+        next_cursor: null,
+        snapshot_cursor: "new",
+      }),
+    );
+  const rows = await new CoreApi().list("listSessions", {
+    query: { workspace_id: "w1", archived: false },
+  });
+  expect(rows).toEqual([{ id: "kept" }]);
+  expect(vi.mocked(request).mock.calls[2][1]?.query).toEqual({
+    workspace_id: "w1",
+    archived: false,
+  });
+});
+
+it("does not loop indefinitely when a replacement snapshot also expires", async () => {
+  vi.mocked(request).mockRejectedValue(expired());
+  await expect(new CoreApi().list("listSessions")).rejects.toMatchObject({
+    detail: { status: 410 },
+  });
+  expect(request).toHaveBeenCalledTimes(2);
+});
+
+it("clears cached private resources after an accepted deletion and tracks cleanup", async () => {
+  const api = new CoreApi();
+  api.set(
+    "getSession",
+    { path: { session_id: "s1" } },
+    { id: "s1", title: "Private" },
+  );
+  api.set(
+    "listMessages",
+    { path: { session_id: "s1" } },
+    { items: [{ id: "secret" }] },
+  );
+  vi.mocked(request).mockResolvedValue(
+    ok({ job_id: "cleanup", status: "queued", version: 1 }, 202),
+  );
+  await api.mutate("deleteSession", {
+    path: { session_id: "s1" },
+    headers: { "If-Match": '"1"' },
+  });
+  expect(
+    api.snapshot(api.key("getSession", { path: { session_id: "s1" } })).data,
+  ).toBeUndefined();
+  expect(
+    api.snapshot(api.key("listMessages", { path: { session_id: "s1" } })).data,
+  ).toBeUndefined();
+  expect(api.jobs.snapshot()[0].id).toBe("cleanup");
+});
+
+it("removes stale content when a resource is deleted in another client", async () => {
+  const api = new CoreApi(),
+    options = { path: { session_id: "s1" } };
+  api.set("getSession", options, { id: "s1", title: "Private" });
+  vi.mocked(request).mockRejectedValue(
+    new ServiceError({
+      code: "resource_not_found",
+      status: 404,
+      message: "Deleted",
+      retryable: false,
+    }),
+  );
+  await expect(api.read("getSession", options, true)).rejects.toThrow(
+    "Deleted",
+  );
+  expect(api.snapshot(api.key("getSession", options)).data).toBeUndefined();
+});
+
+it("does not recreate a deleted session with a new key after a retired creation replay", async () => {
+  const api = new CoreApi(),
+    creation = new DraftSessionCreation();
+  const gone = new ServiceError({
+    code: "resource_not_found",
+    status: 410,
+    message: "Deleted",
+    retryable: false,
+  });
+  vi.spyOn(api, "mutate").mockRejectedValue(gone);
+  const input = {
+    content_blocks: [{ type: "text", text: "Original message" }],
+  };
+  await expect(creation.ensure(api, {}, input)).rejects.toBe(gone);
+  await expect(creation.ensure(api, {}, input)).rejects.toBe(gone);
+  expect(api.mutate).toHaveBeenCalledTimes(1);
+});
+
+it("reloads the whole run snapshot when a continuation expires", async () => {
+  const api = new CoreApi();
+  vi.mocked(request)
+    .mockResolvedValueOnce(
+      ok({
+        messages: [{ id: "stale" }],
+        page_links: { messages: "/api/v1/sessions/s/messages?cursor=old" },
+      }),
+    )
+    .mockResolvedValueOnce(
+      ok({
+        messages: [{ id: "current" }],
+        page_links: {},
+        snapshot_cursor: "fresh",
+      }),
+    );
+  vi.spyOn(api, "follow").mockRejectedValueOnce(expired());
+  expect(await loadRunSnapshot(api, "run")).toMatchObject({
+    messages: [{ id: "current" }],
+    snapshot_cursor: "fresh",
+  });
+});
+
+it("does not let a list response started before deletion repopulate the sidebar", async () => {
+  const api = new CoreApi();
+  let complete!: (value: ReturnType<typeof ok>) => void;
+  vi.mocked(request)
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          complete = resolve;
+        }),
+    )
+    .mockResolvedValueOnce(ok(null, 204));
+  const list = api.list("listWorkspaces");
+  await api.mutate("deleteWorkspace");
+  complete(ok({ items: [{ id: "removed" }] }));
+  await expect(list).rejects.toThrow("resource list changed");
+});

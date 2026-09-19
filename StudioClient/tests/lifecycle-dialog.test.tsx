@@ -1,0 +1,156 @@
+// @vitest-environment jsdom
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { ActionDialog } from "../src/features/shared/ActionDialog";
+import { PreferencesProvider } from "../src/preferences";
+import { request } from "../src/bridge/channel-client";
+import { ServiceError } from "../src/bridge/protocol";
+import { ClientTestContext, clientContext } from "./client-test-context";
+vi.mock("../src/bridge/channel-client", async (load) => ({
+  ...(await load<object>()),
+  request: vi.fn(),
+}));
+beforeEach(() =>
+  localStorage.setItem(
+    "zeek-studio-appearance",
+    JSON.stringify({ language: "en" }),
+  ),
+);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  localStorage.clear();
+});
+const response = (data: unknown, status = 200) => ({
+  status,
+  headers: { etag: '"7"' },
+  data,
+});
+function setup(operation: "deleteWorkspace" | "deleteSession") {
+  const workspace = operation === "deleteWorkspace";
+  const context = clientContext({
+    workspaceId: "w1",
+    dialog: {
+      operation,
+      options: {
+        path: workspace ? { workspace_id: "w1" } : { session_id: "s1" },
+      },
+    },
+  });
+  vi.mocked(request).mockImplementation(async (op) =>
+    response(
+      op === "getJob"
+        ? { id: "job1", kind: "session_delete", status: "queued" }
+        : {
+            id: workspace ? "w1" : "s1",
+            name: "Project",
+            title: "Conversation",
+            version: 7,
+            workspace_id: "w1",
+          },
+    ),
+  );
+  const mutation = vi.spyOn(context.api, "mutate");
+  render(
+    <PreferencesProvider>
+      <ClientTestContext value={context}>
+        <ActionDialog />
+      </ClientTestContext>
+    </PreferencesProvider>,
+  );
+  return { context, mutation };
+}
+
+it("explains workspace cascade scope and accepts a bodyless 204 response", async () => {
+  const { context, mutation } = setup("deleteWorkspace");
+  mutation.mockResolvedValue(response(null, 204));
+  expect(
+    screen.getByText(/All sessions in this workspace will also be hidden/),
+  ).toBeTruthy();
+  const confirm = await screen.findByRole("button", {
+    name: "Delete workspace",
+  });
+  await waitFor(() =>
+    expect((confirm as HTMLButtonElement).disabled).toBe(false),
+  );
+  fireEvent.click(confirm);
+  await waitFor(() =>
+    expect(mutation).toHaveBeenCalledWith(
+      "deleteWorkspace",
+      expect.objectContaining({
+        path: { workspace_id: "w1" },
+        headers: { "If-Match": '"7"' },
+        requestId: expect.any(String),
+      }),
+    ),
+  );
+  expect(mutation.mock.calls[0][1]?.body).toBeUndefined();
+  await waitFor(() => expect(context.selectWorkspace).toHaveBeenCalledWith(""));
+  expect(context.selectSession).toHaveBeenCalledWith("");
+  expect(
+    screen.getByText("Workspace deleted. The project folder was kept."),
+  ).toBeTruthy();
+});
+
+it("retries uncertain deletion with the original request identity and version", async () => {
+  const { mutation } = setup("deleteSession");
+  mutation
+    .mockRejectedValueOnce(
+      new ServiceError({
+        code: "connection_failed",
+        message: "Connection lost",
+        retryable: true,
+      }),
+    )
+    .mockResolvedValueOnce(response({ job_id: "job1", status: "queued" }, 202));
+  const confirm = await screen.findByRole("button", { name: "Delete session" });
+  await waitFor(() =>
+    expect((confirm as HTMLButtonElement).disabled).toBe(false),
+  );
+  fireEvent.click(confirm);
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Retry deletion" }),
+  );
+  await waitFor(() => expect(mutation).toHaveBeenCalledTimes(2));
+  expect(mutation.mock.calls[1]).toEqual(mutation.mock.calls[0]);
+  expect(
+    await screen.findByText(
+      "Session hidden. Cleanup continues in the background.",
+    ),
+  ).toBeTruthy();
+});
+
+it("shows blocking resources and keeps the selected workspace on conflict", async () => {
+  const { context, mutation } = setup("deleteWorkspace");
+  mutation.mockRejectedValue(
+    new ServiceError({
+      code: "dependency_conflict",
+      status: 409,
+      message: "Finish active work first.",
+      retryable: false,
+      details: {
+        service: {
+          blocking_resources: [{ kind: "run", id: "r1", status: "running" }],
+        },
+      },
+    }),
+  );
+  const confirm = await screen.findByRole("button", {
+    name: "Delete workspace",
+  });
+  await waitFor(() =>
+    expect((confirm as HTMLButtonElement).disabled).toBe(false),
+  );
+  fireEvent.click(confirm);
+  expect(await screen.findByText("r1")).toBeTruthy();
+  expect(context.selectWorkspace).not.toHaveBeenCalled();
+  expect(
+    screen.getByRole("button", { name: "Refresh and review" }),
+  ).toBeTruthy();
+});

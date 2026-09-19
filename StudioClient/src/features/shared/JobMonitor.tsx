@@ -12,6 +12,7 @@ import { Badge, Button, Glyph } from "../../ui";
 import { DataView } from "./DataView";
 import { ApprovalById, OperationResolution } from "./ResourceDecisions";
 import { Localized } from "../../i18n";
+import { SessionCleanupResult } from "../workspaces/SessionCleanupResult";
 export function JobMonitor({
   id,
   onComplete,
@@ -19,7 +20,7 @@ export function JobMonitor({
   id: string;
   onComplete?: (result: RecordValue) => void;
 }) {
-  const { api, openAction, workspaceId } = useClient();
+  const { api, openAction, workspaceId, connected } = useClient();
   const job = useQuery("getJob", { path: { job_id: id } }, !!id);
   const status = text(job.row.status);
   const operations = useQuery(
@@ -39,6 +40,7 @@ export function JobMonitor({
   useEffect(() => {
     if (
       !id ||
+      !connected ||
       ["succeeded", "failed", "cancelled", "recovery_required"].includes(status)
     )
       return;
@@ -46,7 +48,7 @@ export function JobMonitor({
       void api.read("getJob", { path: { job_id: id } }, true).catch(() => {});
     }, 1200);
     return () => clearInterval(timer);
-  }, [api, id, status]);
+  }, [api, id, status, connected]);
   useEffect(() => {
     if (status === "succeeded") onComplete?.(result);
   }, [id, status]);
@@ -60,7 +62,9 @@ export function JobMonitor({
         <div className="schema-heading">
           <strong>
             <Glyph name="activity" size={15} />
-            {text(job.row.kind, "Background job")}
+            {job.row.kind === "session_delete"
+              ? "Session cleanup"
+              : text(job.row.kind, "Background job")}
           </strong>
           <Badge>{status || "Loading…"}</Badge>
         </div>
@@ -120,9 +124,13 @@ export function JobMonitor({
               Cancel indexing
             </Button>
           )}
-        {job.row.result !== undefined && job.row.result !== null && (
-          <DataView value={job.row.result} />
-        )}
+        {job.row.result !== undefined &&
+          job.row.result !== null &&
+          (job.row.kind === "session_delete" && status === "succeeded" ? (
+            <SessionCleanupResult result={result} />
+          ) : (
+            <DataView value={job.row.result} />
+          ))}
         {draft.schema_version === "zeek.workflow/1" && (
           <Button
             primary

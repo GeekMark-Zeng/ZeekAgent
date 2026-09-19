@@ -27,6 +27,12 @@ export function WorkspaceSettings() {
         <div className="schema-heading">
           <h3>Workspaces</h3>
           <Button
+            icon="settings"
+            onClick={() => openAction({ operation: "listWorkspaces" })}
+          >
+            Manage workspaces
+          </Button>
+          <Button
             icon="plus"
             onClick={() =>
               openAction({

@@ -53,7 +53,16 @@ export function SessionFields({
             >
               <option value="">No workspace</option>
               {workspaces.rows.map((row) => (
-                <option data-no-i18n key={text(row.id)} value={text(row.id)}>
+                <option
+                  data-no-i18n
+                  key={text(row.id)}
+                  value={text(row.id)}
+                  disabled={
+                    !!row.archived ||
+                    !!row.deleted_at ||
+                    workspaces.availability[text(row.id)] === "missing"
+                  }
+                >
                   {nameOf(row)}
                 </option>
               ))}

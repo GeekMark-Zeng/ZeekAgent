@@ -1,6 +1,6 @@
 # 逐接口入口映射
 
-当前契约共 152 个操作。以下是代码接入映射；真实环境验收范围见 [测试说明](testing.md)。
+当前契约共 154 个操作。以下是代码接入映射；真实环境验收范围见 [测试说明](testing.md)。
 
 专用页面中没有常驻按钮的低频操作，通过相同功能区域的「更多操作」访问完整 Schema 表单；确认结果由共用 OperationResult／JobMonitor 继续处理。全部主动 CoreService 请求、响应和 SSE 均由 Rust 处理，再通过 Tauri Channel 交给 React。
 
@@ -16,6 +16,7 @@
 | Workspaces | `createWorkspace` | `POST /api/v1/workspaces` | [设置 → 工作区](../src/features/settings/WorkspaceSettings.tsx) | 已接入 |
 | Workspaces | `getWorkspace` | `GET /api/v1/workspaces/{workspace_id}` | [设置 → 工作区](../src/features/settings/WorkspaceSettings.tsx) | 已接入 |
 | Workspaces | `patchWorkspace` | `PATCH /api/v1/workspaces/{workspace_id}` | [设置 → 工作区](../src/features/settings/WorkspaceSettings.tsx) | 已接入 |
+| Workspaces | `deleteWorkspace` | `DELETE /api/v1/workspaces/{workspace_id}` | [管理工作区 → 删除确认](../src/features/workspaces/ResourceDeleteDialog.tsx) | 已接入 |
 | Workspaces | `getWorkspaceConfiguration` | `GET /api/v1/workspaces/{workspace_id}/configuration` | [设置 → 工作区](../src/features/settings/WorkspaceSettings.tsx) | 已接入 |
 | Workspaces | `patchWorkspaceConfiguration` | `PATCH /api/v1/workspaces/{workspace_id}/configuration` | [设置 → 工作区](../src/features/settings/WorkspaceSettings.tsx) | 已接入 |
 | Workspaces | `importWorkspace` | `POST /api/v1/workspaces/{workspace_id}/imports` | [设置 → 工作区](../src/features/settings/WorkspaceSettings.tsx) | 已接入 |
@@ -25,6 +26,7 @@
 | Sessions | `getSessionTitleJob` | `GET /api/v1/sessions/{session_id}/title-job` | [独立标题观察／Context 用量／Job 详情](../src/state/use-session-title-job.ts) | 已接入；历史 404 正常，成功后读取 Session |
 | Sessions | `getSession` | `GET /api/v1/sessions/{session_id}` | [会话栏／会话更多操作](../src/App.tsx) | 已接入 |
 | Sessions | `patchSession` | `PATCH /api/v1/sessions/{session_id}` | [会话栏／会话更多操作](../src/App.tsx) | 已接入 |
+| Sessions | `deleteSession` | `DELETE /api/v1/sessions/{session_id}` | [会话行／已删除会话 → 确认与清理 Job](../src/features/workspaces/ResourceDeleteDialog.tsx) | 已接入 |
 | Sessions | `getSessionTree` | `GET /api/v1/sessions/{session_id}/tree` | [会话栏／会话更多操作](../src/App.tsx) | 已接入 |
 | Sessions | `previewFork` | `POST /api/v1/sessions/{session_id}/fork-previews` | [会话栏／会话更多操作](../src/App.tsx) | 已接入 |
 | Sessions | `createFork` | `POST /api/v1/sessions/{session_id}/forks` | [会话栏／会话更多操作](../src/App.tsx) | 已接入 |

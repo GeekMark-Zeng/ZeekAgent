@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { request, subscribe } from "../bridge/channel-client";
 import { useClient } from "./client-context";
 import { RunProjection } from "./run-projection";
-import { record, records, text } from "./records";
+import { record, text } from "./records";
+import { loadRunSnapshot } from "./run-snapshot";
 export function useRunStream(runId: string) {
   const { api, connected, notice } = useClient();
   const projection = useMemo(() => new RunProjection(), [runId]);
@@ -19,31 +20,7 @@ export function useRunStream(runId: string) {
       unsubscribe();
       setStreamState("recovering");
       try {
-        const snapshot = record(
-          (await request("getRunSnapshot", { path: { run_id: runId } })).data,
-        );
-        for (const [key, initialLink] of Object.entries(
-          record(snapshot.page_links),
-        )) {
-          let link = text(initialLink);
-          const rows = records(snapshot[key]);
-          const seen = new Set<string>();
-          while (link) {
-            if (seen.has(link)) throw new Error("Repeated snapshot page link.");
-            seen.add(link);
-            const page = record((await api.follow(link)).data);
-            rows.push(...records(page.items));
-            const cursor = text(page.next_cursor);
-            if (!cursor) {
-              link = "";
-              continue;
-            }
-            const next = new URL(link, "http://core.local");
-            next.searchParams.set("cursor", cursor);
-            link = next.pathname + next.search;
-          }
-          snapshot[key] = rows;
-        }
+        const snapshot = await loadRunSnapshot(api, runId);
         if (disposed) return;
         projection.restore(snapshot);
         unsubscribe = subscribe(

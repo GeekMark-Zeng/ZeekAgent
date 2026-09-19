@@ -26,6 +26,7 @@ import { RunOutputPanel } from "./RunOutputPanel";
 import { DockLayout } from "../docking/DockLayout";
 import { showPanel } from "../docking/layout";
 import type { DockviewApi } from "dockview-react";
+import { resourceUnavailable } from "../../state/resource-errors";
 
 export function ConversationPage({
   draftKey = "initial",
@@ -45,6 +46,19 @@ export function ConversationPage({
       ? promoted.key
       : `session:${endpoint}:${selectedSessionId}`
     : blankKey;
+  if (selectedSessionId && resourceUnavailable(session.error))
+    return (
+      <Localized>
+        <div className="empty">
+          <Glyph name="archive" size={28} />
+          <h3>Conversation unavailable</h3>
+          <p>The session was deleted or is no longer accessible.</p>
+          <Button primary icon="plus" onClick={() => selectSession("")}>
+            New session
+          </Button>
+        </div>
+      </Localized>
+    );
   return (
     <SessionConversation
       key={viewKey}

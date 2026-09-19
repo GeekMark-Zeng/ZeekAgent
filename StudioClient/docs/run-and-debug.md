@@ -205,9 +205,26 @@ cargo test --manifest-path src-tauri/Cargo.toml --no-default-features --test liv
 
 真实模型编码评测使用服务端 [list/run/compare 操作手册](../../CoreService/docs/implementation/coding-evaluation.md)。该工具消费现有 API 并执行验收程序，应由用户明确选择专门环境和模型；客户端的本地协议替身验证只证明请求、流和诊断接通，不代表模型能力提升。
 
-## rc.69 首轮优先与异步标题升级
+## rc.70 工作区删除与会话清理升级
 
-本版 Studio 配套 API rc.69。POST sessions 仍携带完整首条 input，立即返回会话、首轮和持久标题 Job。先显示临时标题，主任务开始；后台标题在首轮结束或等待人工处理后生成。标题失败不影响主任务，Context 可查看标题 Job 并显式恢复；重新打开会话通过 getSessionTitleJob 找回它，历史 404 正常。
+当前客户端配套服务端提交 `e805cef`／API rc.70，仍显示包版本 0.1.0rc2；不能仅通过包版本判断是否包含新接口。
+
+1. 结束当前需要保留的操作，正常退出旧客户端，再运行新构建或安装包。内置模式随客户端启动更新后的 CoreService；开发模式使用 `npm run desktop:dev`。仅刷新浏览器不会替换已运行的服务进程。
+2. 外部服务模式需自行升级外部 CoreService。新版本包含工作区归档、两个 DELETE 和 session_delete Job，旧服务不支持这些入口。
+3. 服务将数据库升级至 `0034_resource_lifecycle`，升级前由服务自动备份。不要直接用旧服务打开已升级数据库；如需降级，停服并恢复兼容备份，遵循服务端的恢复流程。
+4. 侧栏 Workspace 标题右侧齿轮／设置的「管理工作区」提供生命周期入口；会话行提供单条删除，任务进度也可在 Activity 查看。具体删除范围见 [使用指南](user-guide.md#工作区选择菜单)。
+
+维护查询使用 deleted=true，只显示版本、删除时间与清理 Job 等元数据。删除后普通访问 404 是预期行为；旧列表游标 410 会重新列举；旧创建回执 410 不应通过改键重试来复活资源。遇到 dependency_conflict，先查看弹窗的阻塞资源并处理，再刷新确认。
+
+可用以下命令在**临时 profile 和临时项目**验证客户端 Rust 传输；不会删除真实项目：
+
+```powershell
+cargo test --manifest-path src-tauri/Cargo.toml --no-default-features --test live_lifecycle -- --ignored
+```
+
+## rc.69 首轮优先与异步标题升级（历史说明）
+
+rc.69 适配的 Studio 在 POST sessions 时携带完整首条 input，立即返回会话、首轮和持久标题 Job。先显示临时标题，主任务开始；后台标题在首轮结束或等待人工处理后生成。标题失败不影响主任务，Context 可查看标题 Job 并显式恢复；重新打开会话通过 getSessionTitleJob 找回它，历史 404 正常。当前 rc.70 保留这些行为。
 
 服务包名仍为 0.1.0rc2，旧 rc2／rc.68 包不包含本次新接口。内置模式通过 `npm run desktop:dev`／`npm run desktop:build` 按源码指纹更新运行时；安装版使用更新包。外部模式必须同步升级服务，不能仅更新 React。当前产物见 [构建清单](release-artifacts.md)。
 
