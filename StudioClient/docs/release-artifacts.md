@@ -4,13 +4,13 @@
 
 | 产物 | 字节数 | SHA-256 |
 |---|---:|---|
-| `src-tauri/target/release/zeekagent-studio.exe` | 16884736 | `421a647c7d743aefa318d40d7283e687780bc3cde9ee4e2fd1d00a09f69ab3be` |
+| `src-tauri/target/release/zeekagent-studio.exe` | 16888832 | `a7014245f59947b4a273d1d432ee3e5f6d34b9c8633501f1dbb2b46c229caedc` |
 | `src-tauri/target/release/zeekagent-core.exe` | 232448 | `01073cb9d92d2596b6822bf520d0fa5a64e88dff935ca2634c0d63405f9c4cb9` |
-| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 56336296 | `4bf23a623bf511469a1619222376b4e269a1ade45997d8c18e7c556d565f2e72` |
+| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 56338204 | `f8a83e1f0f7d39d8a2110253619ab483f6f0ca5a577366796ef969bca4765234` |
 
 产物保留在本机构建目录，不提交二进制到 Git。使用 `npm run desktop:build` 可以重新构建；不同构建环境或构建时间可能产生不同二进制校验值。
 
-上述产物在 S40／S42 从 main 重新构建，接入 rc.70 工作区归档／恢复／级联逻辑删除，以及会话清理 Job、维护视图、版本与幂等重试、快照失效及删除后缓存处理。61 项前端、5 项契约、真实 Rust／CoreService 临时项目联调、深浅主题／中英文界面检查和桌面构建通过，保留既有功能。
+上述产物在 S43 从 main 重新构建，新增随文字内容自适应的消息输入框，支持增高／收回、长草稿内部滚动及面板／字体变化重新测量。25 项定向测试、深浅主题浏览器验证和桌面构建通过。保留 S40／S42 的 rc.70 工作区与会话生命周期功能及对应联调证据，本次未改动服务端。
 
 服务包版本仍为 0.1.0rc2，旧包不代表拥有 rc.70。本次 runtime sourceHash 为 `c383fec889f8110e0b084346f8e4235462bf3c91cfed3ec2d4598fcad8ab868a`。外部服务模式也需同步升级；数据库升级及回滚约束见 [运行升级说明](run-and-debug.md#rc70-工作区删除与会话清理升级)。
 

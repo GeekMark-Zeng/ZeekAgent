@@ -406,3 +406,11 @@ npm run desktop:build
 - 浏览器隔离夹具复用正式组件，验证深色英文／浅色中文管理页、删除说明、维护入口和计数呈现。仅使用临时数据；未删除用户实际项目或会话，未宣称原生窗口端到端操作。
 - 更新后 Sidecar／TypeScript／Vite／Rust release／NSIS 构建成功。最终 release 解释器确认带 /api/v1 前缀的两条 DELETE、新增生命周期字段和 SessionDeleteJobResult；28 个变更服务模块与源码字节一致。首次临时检查遗漏路由前缀导致断言失败，按实际前缀修正后通过，未修改服务实现。
 - 按影响范围运行前端和真实 Rust 联调，未重复全量前端、Rust或 CoreService 套件；没有新增用户数据操作或外部付费模型调用。
+
+## S43：输入框高度自适应（2026-09-19）
+
+- `composer-height.test.tsx`：六项回归，验证多行增长／删除收回、长草稿高度上限与内部滚动、末尾光标可见、面板调整与中间编辑保留阅读位置、宽高变化重新换行、发送清空恢复单行。最初四项在固定高度实现上失败；末尾光标用例也先确认失败后修正。
+- `npm test -- tests/composer-height.test.tsx tests/composer-selection.test.tsx tests/new-conversation.test.tsx` 首批三文件／23 项通过；补充光标回归后仅重跑高度文件六项。共 25 个不同用例通过，`npm run typecheck` 通过。
+- 隔离浏览器预览使用生产 Composer 与样式，无模型调用：三行文本高度 74px；660px 面板收窄至 340px 后按软换行增长；40 行长文本在 600px／300px 面板内分别限制为约 239px／119px，末尾粘贴光标可见。清空后回到 36px、无内部滚动，页面滚动位置为 0。深浅主题和系统／衬线字体正常，浏览器错误日志为空。
+- `npm run desktop:build` 通过 TypeScript、Vite、Rust release 和 NSIS 打包。既有 ui-vendor 大块提示不阻断构建；Sidecar 源码未变更，复用 rc.70 运行时。
+- 改动限于输入区尺寸与滚动行为，没有修改请求协议、Rust 或 CoreService，因此未运行全量套件。浏览器验证不等同于新增原生桌面端到端验收；临时夹具及服务已清理。

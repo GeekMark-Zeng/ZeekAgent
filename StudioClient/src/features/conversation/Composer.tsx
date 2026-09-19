@@ -21,6 +21,7 @@ import { ComposerSettings } from "./ComposerSettings";
 import { MenuSelect } from "../shared/MenuSelect";
 import { menuControlIcons } from "../shared/menu-control-icons";
 import { DraftSessionCreation } from "./draft-session";
+import { useComposerHeight } from "./use-composer-height";
 const creations = new Map<string, DraftSessionCreation>();
 const requestIds = new Map<string, string>();
 const drafts = new Map<string, string>();
@@ -67,6 +68,7 @@ export function Composer({
   }, [endpoint]);
   const [updatingSettings, setUpdatingSettings] = useState(false);
   const [draft, setDraftValue] = useState(() => drafts.get(storageKey) || "");
+  const input = useComposerHeight(draft);
   const setDraft = (value: string) => {
     setDraftValue(value);
     drafts.set(storage.current, value);
@@ -282,6 +284,8 @@ export function Composer({
           )}
         <div className="composer">
           <textarea
+            ref={input}
+            rows={1}
             aria-label="Message"
             autoFocus={!sessionId}
             readOnly={sending || (!sessionId && creationStarted)}
