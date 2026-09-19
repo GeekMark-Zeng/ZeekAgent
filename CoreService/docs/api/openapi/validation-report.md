@@ -1,5 +1,7 @@
 # OpenAPI 文档验证记录
 
+2026-09-19 意图预算修复：API rc.71，154 操作/114 路径/316 Schema 不变；`PipelineSettings.intent_max_output_tokens` 默认值同步为 4096，64–4096 范围保留。模块化 YAML/分发 JSON 一致性测试 1 项通过，`openapi_spec_validator` 校验单文件 JSON 通过；运行时与设计 Schema 的预算属性逐项相同。显式配置和历史 Run 冻结值保留，无数据库迁移。运行行为回归及打包结果见[实施记录](../../implementation/progress.md)。
+
 2026-09-19 RLC：API rc.70，154 操作/114 路径/316 Schema。工作区/会话 DELETE、归档和维护列表、session_delete 结果已同步；模块化 YAML 与紧凑单文件 JSON 一致，OpenAPI 和全部 Schema 验证通过，运行时方法/路径/operationId 完全对齐。134 项不同定向测试通过（包含新增生命周期与原生检查点清理），ruff/mypy 通过；4,922 个本地文档路径有效。未运行全量套件，未操作真实用户数据；兼容性与升级边界见[变更记录](../breaking-changes.md)。
 
 2026-09-18 ST：API rc.68，151 操作/113 路径/314 Schema。首条消息创建替换旧空会话请求；设计与运行时 OpenAPI 均通过规范校验，314 个 Schema 合法，两个新请求/响应示例通过验证。模块化 YAML 与 468 行 JSON 等价；本次完整测试结果见[实施记录](../../implementation/progress.md)。

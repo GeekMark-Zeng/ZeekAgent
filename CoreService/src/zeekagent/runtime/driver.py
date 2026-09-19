@@ -8,7 +8,6 @@ from time import monotonic
 from typing import Any, Literal
 
 import httpx
-from langchain_core.exceptions import ModelError
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.stream.run_stream import AsyncGraphRunStream
 from langgraph.types import Command, Overwrite, StateSnapshot
@@ -42,11 +41,12 @@ from zeekagent.persistence.connections import Connections
 from zeekagent.runtime.agent_policy import AgentDispatchGate, AgentPolicy
 from zeekagent.runtime.context import ContextAssembler
 from zeekagent.runtime.context_compression_middleware import ContextCompressionMiddleware
-from zeekagent.runtime.context_limits import is_context_overflow, overflow_diagnostic
+from zeekagent.runtime.context_limits import is_context_overflow
 from zeekagent.runtime.context_tool_middleware import ContextToolMiddleware
 from zeekagent.runtime.continuation import consume_continuation, read_continuation, restore_observer
 from zeekagent.runtime.delegation import Delegation
 from zeekagent.runtime.event_projection import GraphEventProjection
+from zeekagent.runtime.failure_diagnostics import execution_failure_diagnostic
 from zeekagent.runtime.file_tools import FileContextMiddleware, FileToolMiddleware
 from zeekagent.runtime.forced_delegation import ForcedDelegation, forced_request
 from zeekagent.runtime.history_preflight import HistoryPreflight
@@ -530,14 +530,14 @@ class RunDriver:
                 "cancelled" if cancelled else ("failed" if error else "succeeded")
             )
             diagnostic = (
-                overflow_diagnostic(error)
-                if error is not None and not cancelled and is_context_overflow(error)
-                else Diagnostic(
-                    code="graph_interrupted" if cancelled else "graph_failed",
+                Diagnostic(
+                    code="graph_interrupted",
                     severity="error",
                     message="Graph execution did not finish normally.",
                 )
-                if status != "succeeded"
+                if cancelled
+                else execution_failure_diagnostic(error)
+                if error is not None
                 else None
             )
             await self.journal.finish_attempt(attempt.id, status, error=diagnostic)
@@ -647,17 +647,7 @@ class RunDriver:
             if current.status == "cancelling":
                 await self.runs.finish(run.id, current.generation, "cancelled")
             elif current.status == "running":
-                reason = (
-                    overflow_diagnostic(error).message
-                    if is_context_overflow(error)
-                    else error.message
-                    if isinstance(error, ServiceError)
-                    else (
-                        "The model request failed."
-                        if isinstance(error, ModelError)
-                        else "Graph execution failed."
-                    )
-                )
+                reason = execution_failure_diagnostic(error).message
                 for phase in reversed(current.phases):
                     if phase.status == "started":
                         await self.journal.phase(

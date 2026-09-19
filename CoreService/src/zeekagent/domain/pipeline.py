@@ -12,7 +12,7 @@ class PipelineSettings(StrictModel):
     enabled: StrictBool = True
     intent: Literal["auto", "always", "off"] = "auto"
     intent_model_ref: Annotated[str, Field(min_length=1)] | None = None
-    intent_max_output_tokens: Annotated[int, Field(strict=True, ge=64, le=4096)] = 512
+    intent_max_output_tokens: Annotated[int, Field(strict=True, ge=64, le=4096)] = 4096
     verification: VerificationSettings = Field(default_factory=VerificationSettings)
 
 

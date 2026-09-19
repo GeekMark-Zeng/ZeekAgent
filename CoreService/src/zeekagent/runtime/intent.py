@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING, Any, Literal
 from langchain.agents import create_agent
 from langchain.agents.structured_output import AutoStrategy
 from langchain_core.messages import AIMessage, HumanMessage
+from pydantic import ValidationError
 
 from zeekagent.application.usage import aggregate_usage
 from zeekagent.domain.errors import ErrorCode, ServiceError
@@ -16,6 +17,10 @@ from zeekagent.integrations.models import ModelFactory, model_retry_middleware
 from zeekagent.persistence.conversation_tables import messages as message_table
 from zeekagent.persistence.history_queries import message_view
 from zeekagent.runtime.agent_policy import AgentDispatchGate, AgentPolicy
+from zeekagent.runtime.failure_diagnostics import (
+    StructuredStageFailure,
+    execution_failure_diagnostic,
+)
 from zeekagent.runtime.model_fallback import open_run_models
 from zeekagent.runtime.model_observer import ModelObserver, public_blocks, reported_usage
 from zeekagent.runtime.model_scope import ModelCallScope
@@ -189,6 +194,7 @@ class IntentStage:
             )
         ]
         decision: IntentDecision | None = None
+        failure: Diagnostic | None = None
         succeeded = False
         try:
             async with open_run_models(self.factory, prepared, [observer]) as (model, fallback):
@@ -236,8 +242,48 @@ class IntentStage:
                         "The intent model returned no schema-validated decision.",
                         422,
                     )
-                decision = IntentDecision.model_validate(result["structured_response"])
+                try:
+                    decision = IntentDecision.model_validate(result["structured_response"])
+                except ValidationError:
+                    raise ServiceError(
+                        ErrorCode.MODEL_CAPABILITY_UNSUPPORTED,
+                        "The intent model returned a decision that does not satisfy its schema.",
+                        422,
+                        details={"stage": "intent", "reason": "invalid_response"},
+                    ) from None
                 succeeded = True
+        except Exception as error:
+            failure = execution_failure_diagnostic(error)
+            if failure.code == "model_structured_output_invalid":
+                reason = failure.details.get("reason", "invalid_response")
+                message = "Intent analysis failed. " + failure.message
+                # A gateway can report a normal stop after consuming the entire budget.
+                # Compare against every candidate cap rather than guessing which fallback ran.
+                largest_cap = max(item.profile.max_output_tokens for item in candidates)
+                if any(
+                    call.output is not None
+                    and (reported_usage(call.output).output_tokens or 0) >= largest_cap
+                    for call in observer.calls.values()
+                ):
+                    reason = "output_budget_exhausted"
+                    message = (
+                        "The intent model used its output token budget without returning a valid "
+                        "structured decision. Increase pipeline.intent_max_output_tokens within "
+                        "the model's output limit, or choose another intent model."
+                    )
+                failure = Diagnostic(
+                    code="model_structured_output_invalid",
+                    severity="error",
+                    message=message,
+                    details={
+                        "stage": "intent",
+                        "reason": reason,
+                        "intent_max_output_tokens": self.settings.intent_max_output_tokens,
+                        "largest_candidate_output_tokens": largest_cap,
+                    },
+                )
+                raise StructuredStageFailure(failure) from error
+            raise
         finally:
             await observer.finalize(cancelled=not succeeded)
             current = await self.driver.runs.get(self.run.id)
@@ -251,6 +297,8 @@ class IntentStage:
                         status="completed" if succeeded else "failed",
                         reason=decision.reason
                         if decision is not None
+                        else failure.message
+                        if failure is not None
                         else "Intent analysis did not return a valid decision.",
                         intent=decision,
                         usage=aggregate_usage(
@@ -261,6 +309,7 @@ class IntentStage:
                         ),
                         details={
                             "source": "model",
+                            **({"error": failure.model_dump(mode="json")} if failure else {}),
                             "public_outputs": [
                                 {
                                     "attempt_id": call.attempt_id,

@@ -21,7 +21,7 @@ PipelineSettings:
       default: null
       title: Intent Model Ref
     intent_max_output_tokens:
-      default: 512
+      default: 4096
       maximum: 4096
       minimum: 64
       title: Intent Max Output Tokens

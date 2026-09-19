@@ -12,10 +12,12 @@ settings:
     enabled: true
     intent: auto
     intent_model_ref: null
-    intent_max_output_tokens: 512
+    intent_max_output_tokens: 4096
 ```
 
 用户和项目配置按既有覆盖规则读取，接受 Run 时冻结；默认复用主模型，也可选择独立轻量模型及其已配置备用链。禁用阶段图或将 intent 设为 off 时不解析独立意图模型。服务配置管理 HTTP 接口的完整交付继续由 I21 承接，当前使用上述 YAML 配置。
+
+意图调用输出上限默认为 4096，接受 64–4096；实际发送值取此配置与该候选模型自身 `max_output_tokens` 的较小值。输出预算也可能被 Provider 计入的推理 token 消耗，不能只按最终 JSON 的长度估算。用户或项目显式配置的较低上限继续生效，运行时不会自动扩大或反复提高预算。
 
 auto 对没有工作区的会话和简单问候跳过单独分类，避免所有问答多付一次模型成本；always 用于要求每轮分类的场景。明确选择 Plan 模式时，规划边界已经确定，不通过额外分类把它改成 Build。所有跳过均记录理由。
 
@@ -40,5 +42,11 @@ auto 对没有工作区的会话和简单问候跳过单独分类，避免所有
 计划文件的 `write_file` 成功回执指向会话托管工作副本，并提供 `after_file_artifact_id`；原始项目目录不会自动出现该文件。客户端应通过公开 Operation/Artifact 接口展示已确认的计划及内容，不能仅凭助手提到文件名就声称文件已落地。
 
 本次不改变 HTTP/SSE 结构、冻结配置或现有规划/执行路由。验证与提交记录见[实施记录](progress.md)。
+
+## 2026-09-19：意图输出预算与冻结兼容性（rc.71）
+
+现场 `run_e895818b5e5a4f1580fa52ce2cfaa379` 在意图分析时耗尽旧默认 512 token，仅收到推理内容，没有可校验的 JSON 决策，因此尚未进入本轮实现。将默认上限修正为 4096，使未显式指定预算的新 Run 留出结构化结果空间；模型上限、显式预算和原生结构化校验继续有效，不把无效回复猜测为某个意图。
+
+此修复不回写用户或项目配置，不迁移历史 Run。已经接受的 Run 仍使用原冻结值，包括 512；同一 Run 的恢复不会换成新默认。升级服务后，新一轮才会按当前配置重新冻结预算。显式设置 512 的配置仍保持 512，可按需要由用户调整。API 字段、范围和 HTTP/SSE 形状不变，机器规范仅同步默认值及 rc.71 版本，详见[兼容性记录](../api/breaking-changes.md)。
 
 规划仍使用原生 create_agent；外层 StateGraph 根据结构化结果选择节点。没有写第二套 Agent 循环，也没有引入 Deep Agents。框架核验使用 docs-langchain/reference-langchain MCP，公开接口见 [结构化输出](https://docs.langchain.com/oss/python/langchain/structured-output)、[AutoStrategy](https://reference.langchain.com/python/langchain/agents/structured_output/AutoStrategy)、[ProviderStrategy](https://reference.langchain.com/python/langchain/agents/structured_output/ProviderStrategy) 和 [ToolStrategy](https://reference.langchain.com/python/langchain/agents/structured_output/ToolStrategy)。
