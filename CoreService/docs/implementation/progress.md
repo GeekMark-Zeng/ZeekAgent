@@ -1947,3 +1947,13 @@ Run、图 Attempt 和阶段错误统一使用安全诊断：区分结构化响�
 只读核对新截图所在 Run，needs_plan=false 被 moderate 复杂度覆盖，导致重复规划和实现文件拒写。IntentDecision.plan_first 现在尊重 needs_plan，复杂度不再覆盖；intent=plan、需要规划的新变更及真实 Plan 权限继续保留。Shell 的其他权限拒绝未被绕过，未重试真实用户任务。
 
 3项回归先失败：默认预算仍被限4096、显式16000配置拒绝、已有计划仍进入planner。修正后预算/路由15项、规划模式/冻结续跑及公开设置13项、OpenAPI一致性1项，共29个不同定向用例通过。受影响源码ruff/格式、mypy通过；未运行全量套件，测试集中于修改的配置、模型请求和图路由。两端通过公开API与生成契约协作，没有新增跨端内部调用。
+
+## 2026-09-19：Shell能力声明与流式消息封存修复
+
+只读核对run_48ded1a6d4a44598a19b69ead12db2b8：全局/工作区max_level=full，而Build与tester为workspace_full；初次委派writable_paths=[]，后续为["."]。前者没有整份副本执行范围，后者仍不满足本机Shell的Agent/父Agent上限。没有进程回执，不应把这些拒绝称为测试执行失败。没有修改真实权限配置或重试用户任务；修改入口与清理语义见[专项说明](shell-permissions.md)。
+
+新增统一Shell权限诊断：模型请求省略已知被硬上限/委派范围禁止的run_shell，并注入可读原因，Context记录shell_unavailable；实际工具执行继续重新校验冻结与实时权限、后端、Run状态等，未削弱审批或委派隔离。
+
+最后一个模型Attempt已成功、消息已completed，但子图/Run随后报The model message is already sealed。两项回归分别复现缓冲增量残留在最终消息封存之后，以及并发收尾在消息追加途中封存。GraphEventProjection统一锁定消费/flush/finalize，先排空缓冲再封存，已流式输出不重复追加全文。MessageStreams的不可变终态保护保持原样。
+
+4项新增服务回归先失败，修复后全部通过；本批共58个不同定向用例：投影/能力/流式图12项，Shell/委派/验证/工具消息28项，项目上下文与窗口18项。受影响源码及测试ruff、格式与4个源码文件mypy通过。未跑完整套件，验证集中于修改路径及共享中间件的上下文影响；未调用真实付费模型。HTTP/SSE结构仍为rc.72，无数据库迁移。

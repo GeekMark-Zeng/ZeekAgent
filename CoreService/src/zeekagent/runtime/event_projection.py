@@ -23,6 +23,7 @@ class GraphEventProjection:
         self.flush_seconds = flush_seconds
         self.pending: dict[str, list[StreamFragment | ToolCallFragment]] = {}
         self.last_flush: dict[str, float] = {}
+        self.streamed: set[str] = set()
         self.lock = asyncio.Lock()
 
     async def consume(self, event: dict[str, Any]) -> None:
@@ -57,6 +58,7 @@ class GraphEventProjection:
             return
         event_type = payload.get("event")
         if part := tool_fragment(payload, event["seq"]):
+            self.streamed.add(native_id)
             self.pending.setdefault(native_id, []).append(part)
             await self._flush_if_ready(native_id)
         elif event_type in {"content-block-delta", "content-block-start"}:
@@ -74,6 +76,7 @@ class GraphEventProjection:
                 return
             if not text:
                 return
+            self.streamed.add(native_id)
             parts = self.pending.setdefault(native_id, [])
             parts.append(
                 StreamFragment(
@@ -85,7 +88,7 @@ class GraphEventProjection:
             )
             await self._flush_if_ready(native_id)
         elif event_type == "message-finish":
-            await self.flush(native_id)
+            await self._flush(native_id)
             if call.completed.is_set() and not call.sealed:
                 await self.observer.streams.seal(
                     call.attempt_id,
@@ -98,7 +101,7 @@ class GraphEventProjection:
             len(self.pending[native_id]) >= self.batch_size
             or monotonic() - self.last_flush.get(native_id, 0) >= self.flush_seconds
         ):
-            await self.flush(native_id)
+            await self._flush(native_id)
 
     async def _complete_message(self, message: AIMessage, sequence: int) -> None:
         native_id = next(
@@ -114,6 +117,7 @@ class GraphEventProjection:
         call = self.observer.calls[native_id]
         if call.sealed:
             return
+        await self._flush(native_id)
         blocks = public_blocks(message)
         parts = [
             StreamFragment(
@@ -125,13 +129,17 @@ class GraphEventProjection:
             for index, block in enumerate(blocks)
             if block.type in {"text", "reasoning"} and block.text
         ]
-        if parts:
+        if parts and native_id not in self.streamed:
             await self.observer.streams.append(call.attempt_id, parts)
         if call.completed.is_set() and not call.sealed:
             await self.observer.streams.seal(call.attempt_id, blocks)
             call.sealed = True
 
     async def flush(self, native_id: str | None = None) -> None:
+        async with self.lock:
+            await self._flush(native_id)
+
+    async def _flush(self, native_id: str | None = None) -> None:
         for key in [native_id] if native_id is not None else list(self.pending):
             if parts := self.pending.get(key):
                 await self.observer.streams.append(self.observer.calls[key].attempt_id, parts)
@@ -139,13 +147,14 @@ class GraphEventProjection:
                 self.last_flush[key] = monotonic()
 
     async def finalize(self, *, cancelled: bool = False) -> None:
-        await self.flush()
-        await self.observer.finalize(cancelled=cancelled)
+        async with self.lock:
+            await self._flush()
+            await self.observer.finalize(cancelled=cancelled)
 
     async def settle_completed(self) -> None:
         """Seal prior complete outputs before another model request uses them."""
         async with self.lock:
-            await self.flush()
+            await self._flush()
             for call in self.observer.calls.values():
                 if call.output is None or not call.completed.is_set():
                     continue

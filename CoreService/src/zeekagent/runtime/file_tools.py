@@ -85,6 +85,7 @@ from zeekagent.runtime.policy import SteeringBoundary
 from zeekagent.runtime.process_tools import process_tool
 from zeekagent.runtime.project_context import append_project_context
 from zeekagent.runtime.review_dispatch import prepare_reviewed_call, reviewed_result
+from zeekagent.runtime.shell_access import apply_shell_capability
 from zeekagent.runtime.shell_tools import ShellTools
 from zeekagent.runtime.skill_context import SkillContext, SkillState, UseSkillInput
 from zeekagent.runtime.web_tools import WebTools
@@ -872,6 +873,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                     if isinstance(tool, BaseTool) and tool.name in limit.allowed_tools
                 ]
             )
+        request = await apply_shell_capability(self, request, limit)
         request = await append_project_context(self, request)
         return await handler(request)
 

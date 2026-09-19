@@ -207,3 +207,5 @@ CoreService/docs/
 最近盘点日期：2026-09-18。
 
 - [限制、额度与竞品依据](implementation/limits-and-budgets.md)：区分模型容量、阶段策略、资源限制和文件权限；记录默认值及本次取消的意图硬上限。
+
+- [Shell权限与消息封存排查](implementation/shell-permissions.md)：权限入口、持久工作副本删除语义、不可用工具声明与封存竞态修复。

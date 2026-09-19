@@ -43,6 +43,7 @@ from zeekagent.runtime.agent_policy import AgentPolicy
 from zeekagent.runtime.human_tools import review_operation
 from zeekagent.runtime.policy import SteeringBoundary
 from zeekagent.runtime.process_tools import process_summary
+from zeekagent.runtime.shell_access import shell_access_error
 
 
 def shell_command(request: ShellInput) -> list[str]:
@@ -88,36 +89,14 @@ class ShellTools:
         self.agent_policy = AgentPolicy(service.database, settings, configuration)
 
     async def authorize(self) -> None:
-        if (
-            self.configuration.delegated_write_paths is not None
-            and self.configuration.delegated_write_paths != ["."]
-        ):
-            raise ServiceError(
-                ErrorCode.PERMISSION_DENIED,
-                "A delegated shell requires an explicit whole-copy write scope.",
-                403,
-            )
+        if error := shell_access_error(self.configuration, self.frozen.limits("frozen")):
+            raise error
         user, workspace = await self.resolver.documents(self.configuration.workspace_id)
         live = tool_permissions(user, workspace)
         live.agent = await self.agent_policy.current_limit("run_shell")
         isolated = self.configuration.execution_mode == "isolated"
-        if self.configuration.policy_mode != "build" or (
-            isolated and self.configuration.file_tool_version < 9
-        ):
-            raise ServiceError(
-                ErrorCode.PERMISSION_DENIED,
-                "Shell requires a supported Build execution backend.",
-                403,
-            )
-        for limit in (*self.frozen.limits("frozen"), *live.limits("live")):
-            if limit.permission not in ({"workspace_full", "full"} if isolated else {"full"}) or (
-                limit.allowed_tools is not None and "run_shell" not in limit.allowed_tools
-            ):
-                raise ServiceError(
-                    ErrorCode.PERMISSION_DENIED,
-                    "Native shell exceeds the current tool or filesystem ceiling.",
-                    403,
-                )
+        if error := shell_access_error(self.configuration, live.limits("live")):
+            raise error
         if isolated:
             current_settings = SandboxSettings.model_validate(
                 overlay(self.settings.sandbox, user.settings.get("sandbox", {}))
