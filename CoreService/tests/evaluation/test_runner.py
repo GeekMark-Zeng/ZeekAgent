@@ -29,6 +29,7 @@ async def test_real_service_greeting_is_graded_and_context_is_recorded(running_s
     result = report["results"][0]
     assert result["status"] == "succeeded", result
     assert result["passed"] is True, result
+    assert result["storage_mode"] == "workspace"
     assert result["tool_calls"] == 0
     assert result["model_calls"] == 1
     assert result["usage"]["total_tokens"] == 5

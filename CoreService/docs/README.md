@@ -1,5 +1,7 @@
 # CoreService 文档索引
 
+当前文件执行方式：[直接使用工作区文件（rc.73）](implementation/direct-workspace.md)。旧文档中的独立工作副本流程仅适用于历史数据恢复。
+
 当前增强：[编码行为与上下文](implementation/coding-context.md) · [编码评测操作手册](implementation/coding-evaluation.md)。
 
 发布候选入口：[0.1.0rc2 编码能力增强](release/rc2.md) · [0.1.0rc1 历史材料](release/README.md)。

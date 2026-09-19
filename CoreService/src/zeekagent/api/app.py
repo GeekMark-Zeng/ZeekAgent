@@ -100,8 +100,8 @@ from zeekagent.application.workflow_runs import WorkflowRunService
 from zeekagent.application.workflow_state_edits import WorkflowStateEdits
 from zeekagent.application.workflow_versions import WorkflowVersionService
 from zeekagent.application.workflows import WorkflowService
-from zeekagent.application.working_copies import WorkingCopyService
 from zeekagent.application.workspace_export import WorkspaceExportService
+from zeekagent.application.workspace_files import WorkspaceFileService
 from zeekagent.application.workspace_import import WorkspaceImportService
 from zeekagent.config import AppSettings
 from zeekagent.configuration.model_selection import ModelResolver
@@ -178,7 +178,7 @@ def create_app(
                 app.state.artifacts, app.state.jobs, settings
             )
             app.state.installations = InstallationWorker(app.state.installation_plans)
-            app.state.working_copies = WorkingCopyService(
+            app.state.working_copies = WorkspaceFileService(
                 connections.business, settings, app.state.jobs, app.state.artifacts
             )
             await app.state.working_copies.prepare_legacy_sessions()
@@ -269,6 +269,7 @@ def create_app(
                 ).prepare
                 if start_executor
                 else None,
+                prepare_workspace=app.state.working_copies.prepare_session,
             )
             app.state.workflow_runs = WorkflowRunService(
                 app.state.runs, app.state.workflow_versions

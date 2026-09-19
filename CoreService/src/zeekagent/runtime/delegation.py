@@ -141,7 +141,8 @@ class Delegation:
                 name="delegate_task",
                 description="Delegate a bounded task to a specialist with independent context. "
                 "Supply only necessary context; declare exact writable file paths, or ['.'] for a "
-                "whole-copy task including shell. Empty paths mean no writes. Specialists cannot "
+                "whole-workspace task including shell. Empty paths mean no writes. "
+                "Specialists cannot "
                 "delegate again and inherit all parent restrictions. Available: " + available,
                 args_schema=DelegateInput
                 if self.configuration.file_tool_version >= 12

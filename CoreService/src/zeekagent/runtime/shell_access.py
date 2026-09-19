@@ -23,7 +23,7 @@ def shell_access_error(
     if configuration.delegated_write_paths not in (None, ["."]):
         return ServiceError(
             ErrorCode.PERMISSION_DENIED,
-            "A delegated shell requires an explicit whole-copy write scope. "
+            "A delegated shell requires an explicit whole-workspace write scope. "
             "The parent must delegate writable_paths=['.'] when command execution is authorized; "
             "empty or individual file scopes cannot contain arbitrary command effects. "
             "Do not retry run_shell within this assignment.",

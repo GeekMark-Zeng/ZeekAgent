@@ -299,8 +299,19 @@ async def test_queued_index_provider_remains_protected_after_default_selection_i
         {"index_name": "memory_keyword", "scope": "user", "workspace_id": "not-a-workspace"},
     ],
 )
-async def test_invalid_index_scope_does_not_create_a_job(semantic, body):
+async def test_invalid_index_scope_does_not_create_a_job(semantic, body, tmp_path):
     _, client, calls, *_ = semantic
+    if "workspace_id" in body:
+        # A visible resource reaches scope validation instead of the lifecycle 404 guard.
+        root = tmp_path / "scope-project"
+        root.mkdir()
+        workspace = await client.post(
+            "/api/v1/workspaces",
+            json={"root_path": str(root)},
+            headers={"Idempotency-Key": "scope-workspace"},
+        )
+        assert workspace.status_code == 201
+        body = {**body, "workspace_id": workspace.json()["id"]}
     result = await client.post(
         "/api/v1/memory-index-jobs", json=body, headers={"Idempotency-Key": "invalid-scope"}
     )

@@ -381,7 +381,7 @@ async def test_unknown_operation_prevents_purge_even_after_job_failed(app, clien
     assert (await client.get(f"/api/v1/sessions/{source['id']}")).status_code == 200
 
 
-async def test_purge_removes_parent_copy_but_preserves_shared_snapshot_and_original(
+async def test_purge_removes_parent_tracking_but_preserves_workspace_and_shared_snapshot(
     app, client, tmp_path
 ):
     root = tmp_path / "project"
@@ -393,12 +393,12 @@ async def test_purge_removes_parent_copy_but_preserves_shared_snapshot_and_origi
     copy = await app.state.working_copies.get(parent["working_copy_id"])
     message = await record(app, parent["id"])
     frozen = await preview(client, parent["id"], message)
-    await fork(client, parent["id"], frozen, frozen["file_snapshot_ref"])
+    await fork(client, parent["id"], frozen)
     child = (await finish_fork(app)).result
     await remove(client, parent["id"])
     result = await finish_delete(app)
     assert result.result.deleted_working_copies == 1
-    assert not await asyncio.to_thread(Path(copy.root_path).exists)
+    assert await asyncio.to_thread(Path(copy.root_path).exists)
     child_copy = await app.state.working_copies.get(child.working_copy_id)
     assert (Path(child_copy.root_path) / "file.txt").read_text(
         encoding="utf-8"

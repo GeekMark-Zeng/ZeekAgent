@@ -1,5 +1,7 @@
 # OpenAPI 文档验证记录
 
+2026-09-20 rc.73：WorkingCopy新增storage_mode，直接工作区与分叉/应用语义更新；154操作、114路径、316Schema。模块化YAML/JSON一致性通过，单文件标准校验通过。workspace-bundle发布Schema补齐已有生命周期字段，真实编辑审批导出包验证通过。详细回归结果见[实施记录](../../implementation/progress.md)。
+
 2026-09-19 rc.72：意图输出额度改为可空正整数，默认null继承模型配置；公开设置API验证16000/null往返及设计Schema通过，模块化YAML/分发JSON一致性通过。仍为154操作/114路径/316Schema，无数据库迁移；路由与预算回归见[实施记录](../../implementation/progress.md)。
 
 2026-09-19 意图预算修复：API rc.71，154 操作/114 路径/316 Schema 不变；`PipelineSettings.intent_max_output_tokens` 默认值同步为 4096，64–4096 范围保留。模块化 YAML/分发 JSON 一致性测试 1 项通过，`openapi_spec_validator` 校验单文件 JSON 通过；运行时与设计 Schema 的预算属性逐项相同。显式配置和历史 Run 冻结值保留，无数据库迁移。运行行为回归及打包结果见[实施记录](../../implementation/progress.md)。

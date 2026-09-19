@@ -1,5 +1,7 @@
 # 消息分叉与文件边界
 
+> rc.73 更新：新任务已改为[直接读写工作区](direct-workspace.md)。下文工作副本及审核应用流程保留为历史实现与恢复说明。
+
 [返回索引](../README.md) · [任务清单](task-list.md) · [执行线续跑](run-continuations.md)
 
 版本 15 增加会话树、消息分叉预览和独立副本创建。消息分叉创建新 Session，下一次执行使用新 Thread；不复制运行中的 Agent、审批、问题、工具现场或 checkpoint。历史 replay 继续作为原执行线的独立功能实现，不能把消息分叉当作 replay。

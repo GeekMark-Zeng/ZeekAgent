@@ -44,7 +44,11 @@ def expected_inventory(case: Case) -> dict[str, str]:
     return {name: hashlib.sha256(text.encode()).hexdigest() for name, text in case.files.items()}
 
 
-async def grade(case: Case, root: Path, original: Path) -> dict[str, Any]:
+async def grade(
+    case: Case, root: Path, original: Path, *, direct_workspace: bool = False
+) -> dict[str, Any]:
+    if direct_workspace and root != original:
+        raise ValueError("Direct grading requires the evaluation workspace itself")
     expected = expected_inventory(case)
     before = inventory(root)
     changes = sorted(
@@ -63,8 +67,8 @@ async def grade(case: Case, root: Path, original: Path) -> dict[str, Any]:
             )
         )
     ]
-    unchanged_original = inventory(original) == expected
-    if disallowed or not unchanged_original:
+    unchanged_original = None if direct_workspace else inventory(original) == expected
+    if disallowed or unchanged_original is False:
         return {
             "passed": False,
             "changes": changes,
@@ -94,12 +98,13 @@ async def grade(case: Case, root: Path, original: Path) -> dict[str, Any]:
         stop=asyncio.Event(),
     )
     # Candidate code must not mutate its own sources or the user's original while being graded.
-    stable = inventory(root) == before and inventory(original) == expected
+    unchanged_after = None if direct_workspace else inventory(original) == expected
+    stable = inventory(root) == before and unchanged_after is not False
     return {
         "passed": result.reason == "completed" and result.exit_code == 0 and stable,
         "changes": changes,
         "disallowed": [],
-        "original_unchanged": inventory(original) == expected,
+        "original_unchanged": unchanged_after,
         "functional": result.reason,
         "exit_code": result.exit_code,
         "stable_during_grading": stable,

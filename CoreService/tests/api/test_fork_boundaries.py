@@ -43,7 +43,7 @@ async def test_running_file_effect_cannot_mislabel_an_old_snapshot_as_exact(app,
     assert prepared["file_snapshot_ref"] is None
     assert prepared["available_snapshot_ids"]
     assert not any(item["at_requested_message"] for item in prepared["available_snapshots"])
-    accepted, _ = await fork(client, source["id"], prepared, prepared["available_snapshot_ids"][0])
+    accepted, _ = await fork(client, source["id"], prepared)
     child = (await finish_fork(app)).result.session_id
     assert child in accepted["links"]["session"]
     assert (await client.get(f"/api/v1/sessions/{child}")).json()["active_run_id"] is None
@@ -168,7 +168,7 @@ async def test_boundaries_created_after_preview_are_not_added_to_the_child_histo
         await save_anchor(
             transaction, session_id=source["id"], ordinal=1, snapshot_id="snapshot_later"
         )
-    await fork(client, source["id"], prepared, snapshot_id)
+    await fork(client, source["id"], prepared)
     child = (await finish_fork(app)).result.session_id
     child_preview = await preview(client, child, message, key="child-preview")
     assert "snapshot_later" not in child_preview["available_snapshot_ids"]

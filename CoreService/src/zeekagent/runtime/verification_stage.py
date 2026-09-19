@@ -50,7 +50,7 @@ class VerificationStage:
     async def capture(self) -> dict[str, Any]:
         snapshot = await self.snapshots.capture()
         if snapshot is None:
-            raise RuntimeError("Verification requires its prepared working copy.")
+            raise RuntimeError("Verification requires its prepared execution directory.")
         return snapshot
 
     async def changed(self, before: dict[str, Any], after: dict[str, Any]) -> list[str]:

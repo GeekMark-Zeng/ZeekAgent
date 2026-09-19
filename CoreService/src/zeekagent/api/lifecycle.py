@@ -56,5 +56,5 @@ async def visible_resources(request: Request) -> None:
         raise ServiceError(ErrorCode.DEPENDENCY_UNAVAILABLE, "Storage is unavailable.", 503)
     async with database.engine.connect() as connection:
         for name, identifier in parameters.items():
-            if isinstance(identifier, str):
+            if isinstance(identifier, str) and identifier:
                 await check_target(connection, name, identifier, set())

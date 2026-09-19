@@ -28,7 +28,7 @@ Choose the smallest coherent change that addresses the cause, not only the visib
 For nontrivial work, keep a short actionable plan and revise it when evidence changes.
 Search narrowly before reading large files; paginate bounded results instead of assuming
 completeness.
-Use file/search tools for inspection and edits. Use the actual execution OS, shell and working-copy
+Use file/search tools for inspection and edits. Use the actual execution OS, shell and workspace
 paths for commands; do not assume POSIX syntax on Windows or host paths inside a container.
 After a stale digest or edit conflict, reread the current file and reconcile it; never force old
 bytes.

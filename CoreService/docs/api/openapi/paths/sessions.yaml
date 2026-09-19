@@ -652,10 +652,11 @@
     tags:
     - Sessions
     operationId: createFork
-    summary: Create an isolated message fork
-    description: Create a session from the frozen preview and explicitly selected file boundary. Workspace-free
-      forks require file_snapshot_ref=null. Retain original history and rebuild effective context; do not clone
-      active tools or approvals. Idempotency-Key is required.
+    summary: Fork conversation history using current workspace files
+    description: Create a session from the frozen history preview. All new forks require file_snapshot_ref=null
+      and share the registered workspace's current files; historical file restoration is rejected.
+      Retain original history and rebuild effective context; do not clone active tools or approvals.
+      Idempotency-Key is required.
     responses:
       '202':
         description: Accepted for background processing.
@@ -715,7 +716,7 @@
           example:
             preview_id: resource_01
             history_prefix_hash: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-            file_snapshot_ref: resource_01
+            file_snapshot_ref: null
 /api/v1/sessions/{session_id}/checkpoints:
   get:
     tags:

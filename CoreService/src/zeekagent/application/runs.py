@@ -63,6 +63,7 @@ class RunService:
         *,
         clock_ns: Callable[[], int] = monotonic_ns,
         prepare_configuration: RunPreparer | None = None,
+        prepare_workspace: Callable[[Session], Awaitable[None]] | None = None,
     ) -> None:
         self.database = database
         self.settings = settings
@@ -71,6 +72,7 @@ class RunService:
         self.clock_ns = clock_ns
         self.clock_epoch = new_id("clock")
         self.prepare_configuration = prepare_configuration
+        self.prepare_workspace = prepare_workspace
         self.on_success: Callable[[Transaction, Run], Awaitable[None]] | None = None
 
     def _elapsed_delta(self, row: RowMapping, now_ns: int) -> int:
@@ -202,6 +204,10 @@ class RunService:
 
         async def prepare() -> None:
             nonlocal prepared, prepared_version
+            if self.prepare_workspace is not None:
+                await self.prepare_workspace(
+                    await ResourceService(self.database).get_session(session_id)
+                )
             if preparer is not None:
                 session = await ResourceService(self.database).get_session(session_id)
                 prepared_version = session.version
@@ -225,7 +231,7 @@ class RunService:
             if admission
             else request.model_dump(mode="json", exclude_unset=True),
             create,
-            prepare=prepare if preparer is not None else None,
+            prepare=prepare if preparer is not None or self.prepare_workspace is not None else None,
         )
 
     async def admit_turn(
@@ -415,12 +421,27 @@ class RunService:
                     history.sessions.c.working_copy_id.is_(None) | copy_ready,
                 )
                 .order_by(history.turns.c.created_at, history.turns.c.ordinal, tables.runs.c.id)
-                .limit(1)
             )
-            row = (await transaction.connection.execute(candidates)).mappings().one_or_none()
-            if row is None:
-                return None
-            return await self._transition(transaction, row, "running", worker_owner=worker_owner)
+            from zeekagent.persistence.workspace_access import workspace_busy
+
+            for row in (await transaction.connection.execute(candidates)).mappings():
+                binding = await transaction.connection.scalar(
+                    select(working_copies.c.snapshot_json).where(
+                        working_copies.c.session_id == row["session_id"]
+                    )
+                )
+                if (
+                    binding
+                    and binding.get("storage_mode") == "workspace"
+                    and await workspace_busy(
+                        transaction.connection, binding["workspace_id"], binding_id=binding["id"]
+                    )
+                ):
+                    continue
+                return await self._transition(
+                    transaction, row, "running", worker_owner=worker_owner
+                )
+            return None
 
     async def cancel(
         self, run_id: str, request: RunCancel, version: int, key: str

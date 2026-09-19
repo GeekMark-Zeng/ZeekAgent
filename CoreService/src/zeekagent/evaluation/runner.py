@@ -165,13 +165,18 @@ class Runner:
                         if copy["status"] == "ready":
                             break
                         if copy["status"] in {"failed", "unavailable"}:
-                            raise ValueError("Working copy preparation failed")
+                            raise ValueError("Execution directory preparation failed")
                     await asyncio.sleep(0.1)
                 if copy["session_id"] != session["id"] or copy["workspace_id"] != workspace["id"]:
-                    raise ValueError("Working copy ownership mismatch")
+                    raise ValueError("Execution directory ownership mismatch")
                 root = await asyncio.to_thread(Path(copy["root_path"]).resolve, strict=True)
-                if root == original or root.is_relative_to(original):
-                    raise ValueError("Evaluation requires an independent working copy")
+                direct = copy.get("storage_mode") == "workspace"
+                if direct:
+                    if root != original:
+                        raise ValueError("The direct workspace must match the evaluation fixture")
+                elif root == original or root.is_relative_to(original):
+                    raise ValueError("Historical evaluation requires an independent directory")
+                result["storage_mode"] = "workspace" if direct else "managed"
                 result["status"] = "running"
                 while True:
                     run = await self.request("GET", f"/api/v1/runs/{run_id}")
@@ -211,7 +216,7 @@ class Runner:
                         )
                     }
                 if run["status"] == "succeeded":
-                    result["grading"] = await grade(case, root, original)
+                    result["grading"] = await grade(case, root, original, direct_workspace=direct)
                     result["passed"] = result["grading"]["passed"] and (
                         case.id != "greeting" or result["tool_calls"] == 0
                     )

@@ -212,3 +212,21 @@ async def test_live_git_brief_reports_the_managed_copy_changes(repository):
     assert facts["git_branch"] == "detached"
     assert facts["git_status"]["entries"] == [{"status": " M", "path": "file.txt"}]
     assert (original / "file.txt").read_text() == "first\n"
+
+
+@pytest.mark.parametrize("packed", [False, True])
+async def test_direct_workspace_brief_reports_the_existing_branch(repository, packed):
+    from tests.persistence.test_workspace_capture import native
+
+    original, _, _ = repository
+    if packed:
+        native(original, "pack-refs", "--all", "--prune")
+
+    async def authorize(name, arguments):
+        pass
+
+    copy = copy_at(original).model_copy(update={"kind": "worktree", "storage_mode": "workspace"})
+    facts = await collect_brief(copy, "trusted_local", {"list_directory", "git_status"}, authorize)
+    assert facts["git_branch"] == native(original, "branch", "--show-current").decode().strip()
+    assert facts["storage_mode"] == "workspace"
+    assert facts["git_status"]["scope"] == "workspace"

@@ -96,6 +96,15 @@ async def sync_change_job(transaction: Transaction, job: Job) -> str | None:
             )
         )
     )
+    if job.status in {"queued", "running"}:
+        from zeekagent.persistence.workspace_access import workspace_busy
+
+        if (copy.storage_mode == "workspace" or job.kind == "apply") and await workspace_busy(
+            transaction.connection, copy.workspace_id, job_id=job.id
+        ):
+            raise ServiceError(
+                ErrorCode.SESSION_BUSY, "The workspace must be idle for file jobs.", 409
+            )
     if job.kind == "changeset":
         if job.status in {"queued", "running"}:
             active = await transaction.connection.scalar(

@@ -475,3 +475,7 @@ HTTP 请求/响应结构不变，新增可扩展诊断字段。新 Run 冻结内
 历史接受的 Run 保留冻结的旧数值；不回写用户配置、不提高模型自身上限、不重试用户任务。不额外限额可能允许更长的推理与输出，有成本目标时应显式配置意图预算或独立轻量意图模型。结构化结果校验仍须通过。
 
 同时修正路由行为：needs_plan=false 的 code_change 不再因 complexity 非 simple 强制重走规划；真实 intent=plan 和 needs_plan=true 路由保留。此修复不扩大文件或 Shell 权限。
+
+## rc.72 → rc.73：直接工作区
+
+新会话与分叉直接使用注册工作区原目录，不再准备独立工作树。WorkingCopy新增storage_mode，缺省managed兼容历史记录，新会话为workspace；同一工作区Run排队，删除会话保留原文件。直接工作区的ChangeSet apply返回409；分叉file_snapshot_ref必须为null，非空历史文件恢复请求返回422。操作数154、路径114、Schema316不变，无数据库迁移。客户端应移除新会话应用按钮，保留历史恢复入口，不能从kind=worktree推断detached。完整语义与旧数据迁移见[实施说明](../implementation/direct-workspace.md)。

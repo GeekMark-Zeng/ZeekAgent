@@ -56,4 +56,4 @@ async def test_readonly_delegation_does_not_advertise_a_shell(execution, tmp_pat
         in json.dumps(payload["messages"][0]["content"])
     )
     assert "run_shell" not in {tool["function"]["name"] for tool in child["tools"]}
-    assert "whole-copy write scope" in json.dumps(child["messages"][0]["content"])
+    assert "whole-workspace write scope" in json.dumps(child["messages"][0]["content"])

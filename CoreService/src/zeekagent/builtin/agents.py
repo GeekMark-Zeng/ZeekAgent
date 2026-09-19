@@ -23,7 +23,7 @@ def definitions() -> dict[str, AgentDefinition]:
         AgentDefinition(
             name="build",
             type="main",
-            description="Complete development tasks in the working copy.",
+            description="Complete development tasks in the workspace.",
             system_prompt=role_prompt("build"),
             tools=[
                 *READ_TOOLS,

@@ -1,5 +1,7 @@
 # CoreService API 数据模型
 
+rc.73：WorkingCopy新增storage_mode（workspace / managed），新会话root_path为原工作区目录。历史兼容和字段语义见[直接工作区](../implementation/direct-workspace.md)。
+
 [返回文档总索引](../README.md)
 
 本文列出 OpenAPI 中所有请求、响应和事件模型。字段名及规范说明保留英文，便于与机器规范逐项对照。关联行为与调用流程见 [API 参考](api-reference.md)，事件传输见 [SSE 参考](api-events.md)。联合类型的分支互斥性与 if/then 条件以 OpenAPI 为准；单张字段表不能替代这些约束。

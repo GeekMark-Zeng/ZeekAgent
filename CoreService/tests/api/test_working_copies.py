@@ -59,7 +59,7 @@ async def test_session_acceptance_is_idempotent_and_plan_copy_uses_background_ca
     assert_design_schema("WorkingCopy", copy)
     assert copy["status"] == "preparing"
     assert copy["captured_at"] is None
-    assert not await asyncio.to_thread(Path(copy["root_path"]).exists)
+    assert Path(copy["root_path"]) == root.resolve()
     (root / "file").write_text("at capture")
     job = await finish_copy(app)
     assert_design_schema("Job", job.model_dump(mode="json"))
@@ -70,8 +70,8 @@ async def test_session_acceptance_is_idempotent_and_plan_copy_uses_background_ca
     assert ready["captured_at"] is not None
     assert Path(ready["root_path"]).is_relative_to(app.state.settings.data_dir)
     assert (Path(ready["root_path"]) / "file").read_text() == "at capture"
-    (Path(ready["root_path"]) / "file").write_text("independent")
-    assert (root / "file").read_text() == "at capture"
+    (Path(ready["root_path"]) / "file").write_text("direct edit")
+    assert (root / "file").read_text() == "direct edit"
     async with app.state.connections.business.engine.connect() as connection:
         assert await connection.scalar(select(func.count()).select_from(file_snapshots)) == 1
         assert (
@@ -145,7 +145,7 @@ async def test_failed_copy_keeps_session_and_can_be_explicitly_resumed(app, clie
         await dispatcher.stop()
 
 
-async def test_restart_reuses_frozen_baseline_after_interrupted_materialization(tmp_path):
+async def test_restart_keeps_current_workspace_files_after_interrupted_capture(tmp_path):
     settings = AppSettings(data_dir=tmp_path / "data")
     root = tmp_path / "project"
     root.mkdir()
@@ -168,8 +168,8 @@ async def test_restart_reuses_frozen_baseline_after_interrupted_materialization(
         await restarted.state.jobs.recover_interrupted()
         await finish_copy(restarted)
         copy = await restarted.state.working_copies.get(copy_id)
-        assert copy.root_path != previous_root
-        assert (Path(copy.root_path) / "file").read_text() == "frozen"
+        assert copy.root_path == previous_root
+        assert (Path(copy.root_path) / "file").read_text() == "later"
 
 
 async def test_projects_cannot_relax_user_exclusion_policy(app, client, tmp_path):

@@ -1,0 +1,50 @@
+"""Coordinate sessions that operate on the same physical workspace."""
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncConnection
+
+from zeekagent.persistence.change_tables import apply_owners
+from zeekagent.persistence.conversation_tables import sessions
+from zeekagent.persistence.operation_tables import operations
+from zeekagent.persistence.process_tables import processes
+from zeekagent.persistence.working_copy_tables import working_copies
+
+
+async def workspace_busy(
+    connection: AsyncConnection,
+    workspace_id: str,
+    *,
+    job_id: str | None = None,
+    binding_id: str | None = None,
+) -> bool:
+    active = select(sessions.c.id).where(
+        sessions.c.workspace_id == workspace_id,
+        sessions.c.active_run_id.is_not(None),
+    )
+    capture = select(working_copies.c.id).where(
+        working_copies.c.workspace_id == workspace_id,
+        working_copies.c.capture_job_id.is_not(None),
+    )
+    owner = select(apply_owners.c.job_id).where(apply_owners.c.workspace_id == workspace_id)
+    if job_id is not None:
+        capture = capture.where(working_copies.c.capture_job_id != job_id)
+        owner = owner.where(apply_owners.c.job_id != job_id)
+    bindings = select(working_copies.c.id).where(working_copies.c.workspace_id == workspace_id)
+    if binding_id is not None:
+        bindings = bindings.where(working_copies.c.id != binding_id)
+    pending = select(operations.c.id).where(
+        operations.c.snapshot_json["execution_context"]["working_copy_id"]
+        .as_string()
+        .in_(bindings),
+        operations.c.status.in_(["running", "unknown"]),
+    )
+    process = select(processes.c.id).where(
+        processes.c.snapshot_json["execution_context"]["working_copy_id"].as_string().in_(bindings),
+        processes.c.status.in_(["starting", "running", "stopping", "recovery_required"]),
+    )
+    if job_id is not None:
+        pending = pending.where(operations.c.job_id.is_(None) | (operations.c.job_id != job_id))
+    for query in (active, capture, owner, pending, process):
+        if await connection.scalar(query.limit(1)) is not None:
+            return True
+    return False

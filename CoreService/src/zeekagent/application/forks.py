@@ -96,13 +96,16 @@ class ForkService:
                         "Workspace-free forks require a null file boundary.",
                         422,
                     )
-            elif request.file_snapshot_ref not in preview.available_snapshot_ids:
+            elif (
+                request.file_snapshot_ref is not None
+                and request.file_snapshot_ref not in preview.available_snapshot_ids
+            ):
                 raise ServiceError(
                     ErrorCode.DEPENDENCY_CONFLICT,
                     "Select an available file boundary explicitly.",
                     409,
                 )
-            else:
+            elif request.file_snapshot_ref is not None:
                 expected = next(
                     (
                         boundary.digest

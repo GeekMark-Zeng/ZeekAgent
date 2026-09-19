@@ -6,7 +6,7 @@ from pathlib import Path
 from tests.api.contracts import assert_design_schema
 from tests.api.test_artifacts import app as app
 from tests.api.test_artifacts import client as client
-from tests.api.test_working_copies import create_session, finish_copy
+from tests.api.test_direct_workspace import legacy_session
 
 
 async def prepare_project(app, client, tmp_path, files=None):
@@ -15,9 +15,8 @@ async def prepare_project(app, client, tmp_path, files=None):
     for path, data in (files or {"a": b"old-a", "b": b"old-b"}).items():
         (root / path).parent.mkdir(parents=True, exist_ok=True)
         (root / path).write_bytes(data)
-    response, _ = await create_session(client, root)
-    await finish_copy(app)
-    copy = await app.state.working_copies.get(response.json()["working_copy_id"])
+    # These tests exercise recovery of pre-upgrade managed files.
+    _, copy = await legacy_session(app, client, root)
     return root, Path(copy.root_path), copy
 
 

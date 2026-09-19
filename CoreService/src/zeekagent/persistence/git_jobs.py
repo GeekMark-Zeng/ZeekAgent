@@ -28,6 +28,12 @@ async def sync_git_job(transaction: Transaction, job: Job) -> str | None:
         select(apply_owners.c.job_id).where(apply_owners.c.workspace_id == target.workspace_id)
     )
     if held:
+        from zeekagent.persistence.workspace_access import workspace_busy
+
+        if await workspace_busy(transaction.connection, target.workspace_id, job_id=job.id):
+            raise ServiceError(
+                ErrorCode.SESSION_BUSY, "The workspace must be idle for Git jobs.", 409
+            )
         capture = await transaction.connection.scalar(
             select(working_copies.c.capture_job_id)
             .where(

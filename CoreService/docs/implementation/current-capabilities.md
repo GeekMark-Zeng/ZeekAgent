@@ -2,7 +2,9 @@
 
 [返回文档索引](../README.md) · [任务清单](task-list.md) · [实施记录](progress.md) · [API 详细参考](../api/api-reference.md)
 
-核对日期：**2026-09-19**。实现基线：RLS01–RLS04 加 CE 编码增强（提交见文末变更记录），包版本 `0.1.0rc2`，设计 API 版本 `1.0.0-rc.72`，内置接入目录修订 `2026-09-16.15`。本页描述当前源码能力；旧实施文档中的分阶段数字和“尚未接入”文字需结合其后续记录阅读。
+核对日期：**2026-09-19**。实现基线：RLS01–RLS04 加 CE 编码增强（提交见文末变更记录），包版本 `0.1.0rc2`，设计 API 版本 `1.0.0-rc.73`，内置接入目录修订 `2026-09-16.15`。本页描述当前源码能力；旧实施文档中的分阶段数字和“尚未接入”文字需结合其后续记录阅读。
+
+> 文件执行方式以[直接工作区](direct-workspace.md)为准，旧工作副本仅保留恢复兼容。
 
 ## 1. 范围与阅读方式
 
@@ -52,8 +54,8 @@ CoreService 是 **Python 3.12 + FastAPI + LangGraph/LangChain 的本机单用户
 | 配置生效边界 | 模型、模式、思考强度、窗口及上下文 epoch 在接受时冻结；活动/排队/重启续跑不受之后默认值修改影响，权限收紧与目标撤销仍即时复核 | [配置恢复验收](configuration-continuation.md) |
 | 会话树 | 保存父子分叉关系，返回可供客户端展示的树 | [会话树](../api/api-reference.md#getsessiontree) |
 | 完整历史 | 保存消息版本、角色、主/子调用关联、工具记录及用量；按会话分页、按 ID 读取、中英文搜索 | [历史消息](../api/api-reference.md#listmessages)、[搜索](../api/api-reference.md#searchmessages) |
-| 消息分叉 | 先预览，冻结已保存消息边界、历史和文件恢复选项，再创建独立会话/副本；检查内容完整性和继承授权 | [分叉预览](../api/api-reference.md#previewfork)、[创建分叉](../api/api-reference.md#createfork) |
-| 分叉边界 | 文件恢复发生在新副本；不覆盖原目录，不克隆正在执行的工具、审批或子图现场；缺失历史文件证据时明确报告 | [分叉语义](forks.md) |
+| 消息分叉 | 先预览并冻结已保存消息边界，再创建独立会话历史；共享当前工作区文件，检查内容完整性和继承授权 | [分叉预览](../api/api-reference.md#previewfork)、[创建分叉](../api/api-reference.md#createfork) |
+| 分叉边界 | 新分叉file_snapshot_ref必须为null，不恢复历史文件；不克隆正在执行的工具、审批或子图现场 | [分叉语义](forks.md) |
 | 资料迁移 | 工作区配置、会话、记忆、Agent、Skill、工作流六类资料可选导出/导入；冻结 ZIP、摘要校验、冲突处理和分步恢复 | [导出](../api/api-reference.md#exportworkspace)、[导入](../api/api-reference.md#importworkspace)、[迁移内容](workspace-transfer.md) |
 
 无工作区会话也可在满足权限时通过受控工具读写外部普通文件；不能沿用早期“无工作区一律不能操作文件”的描述。会话目前通过归档管理，API 清单中没有永久删除会话或删除工作区的操作。
@@ -123,19 +125,19 @@ CoreService 是 **Python 3.12 + FastAPI + LangGraph/LangChain 的本机单用户
 
 | 能力 | 当前行为 | 相关 API / 说明 |
 |---|---|---|
-| 独立可写副本 | Git 项目优先 worktree，非 Git 项目受控快照；包含有效已跟踪改动与未忽略的未跟踪文件；默认排除缓存/依赖/敏感材料 | [工作副本](../api/api-reference.md#getworkingcopy)、[快照](file-snapshots.md) |
+| 直接工作区 | 原目录直接执行，不创建项目副本或Git工作树；保留受控快照与文件回执 | [执行目录](../api/api-reference.md#getworkingcopy)、[快照](file-snapshots.md) |
 | 文件读取与搜索 | 分页读取、目录列表、路径 glob、内容搜索；嵌套 gitignore、真实路径/文件身份和有界输出校验 | [文件工具](file-tools.md)、[内容搜索](content-search.md) |
-| 文件写入 | 写入、精确编辑、删除普通文件及副本子目录；摘要前置条件、前后快照、空目录/执行位、文本编码和 Base64 二进制 | [写入](file-mutations.md)、[编码](encoded-files.md) |
-| 外部文件 | 无工作区或副本外普通文件可受控读取/修改；精确授权、撤销、参数编辑、跨会话协调与未知结果核对 | [外部文件](external-files.md) |
+| 文件写入 | 写入、精确编辑、删除普通文件及工作区子目录；摘要前置条件、前后快照、空目录/执行位、文本编码和 Base64 二进制 | [写入](file-mutations.md)、[编码](encoded-files.md) |
+| 外部文件 | 无工作区或工作区外普通文件可受控读取/修改；精确授权、撤销、参数编辑、跨会话协调与未知结果核对 | [外部文件](external-files.md) |
 | 变更提案 | 异步冻结新增、修改、删除、唯一内容重命名、二进制及结构依赖；每文件 diff/前后产物可查 | [生成提案](../api/api-reference.md#createchangeset)、[文件变化](../api/api-reference.md#listchangefiles) |
-| 接受/拒绝与合入 | 逐文件或整批决策；原目录预检、冲突暂停、成功项结算、显式中断放弃；副本改动不会自动覆盖原目录 | [审核](../api/api-reference.md#decidechanges)、[应用](../api/api-reference.md#applychanges)、[放弃](../api/api-reference.md#abandonchangeapply) |
+| 接受/拒绝与合入 | 仅用于历史任务文件恢复；原目录预检、冲突暂停、成功项结算、显式中断放弃。直接工作区禁止重复应用 | [审核](../api/api-reference.md#decidechanges)、[应用](../api/api-reference.md#applychanges)、[放弃](../api/api-reference.md#abandonchangeapply) |
 | 文件效果核对 | 不可变前后证据；无法证明时保留未知，明确快照缺口；确认收据后恢复避免重复写入 | [操作核对](../api/api-reference.md#resolveoperation) |
 
 ### 2.8 Git、Shell、容器与网络工具
 
 | 能力 | 当前行为 | 相关 API / 说明 |
 |---|---|---|
-| Git 读取 | 会话副本的状态、差异、本地历史；隔离临时索引/配置，禁用外部程序和隐式联网 | [Git 只读工具](git-reads.md) |
+| Git 读取 | 工作区的状态、差异、本地历史与当前分支；隔离临时索引/配置，禁用外部程序和隐式联网 | [Git 只读工具](git-reads.md) |
 | Git 写入 | 显式 Git Job 和 Agent 的 commit/push/pull；绑定仓库、HEAD、远端及预期结果，强推等逐次确认；受控入口执行 | [Git 写操作](../api/api-reference.md#creategitoperation)、[Git 写入](git-writes.md) |
 | 本机命令 | `run_shell` 前台/后台执行、超时、输出产物、受控进程 ID、查询/停止及进程树收束 | [进程查询](../api/api-reference.md#listrunprocesses)、[停止](../api/api-reference.md#stopprocess)、[命令执行](processes.md) |
 | 隔离执行 | `isolated` 使用 Linux 容器；可选 Docker 依赖、镜像准备、非 root 执行、资源/挂载/出网限制、租约与遗留容器核对 | [容器执行](containers.md)、[CLI](#operations) |
@@ -242,14 +244,14 @@ V1 普通子 Agent 不获得 MCP；Plan 禁止 MCP，即使某个远端工具声
 | `write_file` | 创建或覆盖文本/二进制文件 | 摘要前置条件、快照；Plan 仅 `.plan/` 文档 |
 | `edit_file` | 精确文本替换 | 冲突检测，Plan 不开放此写例外 |
 | `delete_file` | 删除普通文件 | 前后证据与权限 |
-| `delete_directory` | 删除工作副本中的子目录 | 全树盘点、规则加载、摘要和逐项效果记录 |
+| `delete_directory` | 删除工作区中的子目录 | 全树盘点、规则加载、摘要和逐项效果记录 |
 | `list_directory` | 列出目录内容 | 路径/身份及条目上限 |
 | `search_files` | 按路径模式搜索 | 作用域与 gitignore |
 | `search_content` | 内容/正则搜索 | ripgrep；回退能力明确报告 |
-| `git_status` | 查看副本 Git 状态 | 受控只读入口 |
+| `git_status` | 查看工作区 Git 状态 | 受控只读入口 |
 | `git_diff` | 查看 Git 差异 | 工作树/索引/提交比较按工具 Schema |
 | `git_log` | 查看本地提交历史 | 不隐式访问远端 |
-| `git_commit` | 显式提交副本变更 | 冻结 HEAD、索引和授权 |
+| `git_commit` | 显式提交工作区变更 | 冻结 HEAD、索引和授权 |
 | `git_push` | 向明确远端推送 | 目标复核、高危确认与未知结果核对 |
 | `git_pull` | 从明确远端拉取 | 干净目录和快进等契约限制 |
 | `run_shell` | 前台/后台命令 | 本机或隔离环境、审批、超时、输出产物 |
@@ -264,7 +266,7 @@ V1 普通子 Agent 不获得 MCP；Plan 禁止 MCP，即使某个远端工具声
 | `run_workflow` | 调用已配置工作流版本 | 固定依赖、父权限与原生嵌套恢复 |
 | `remember_memory` | 用户明确要求后即时写入长期记忆 | Build/可写自定义主 Agent；真实用户引用、当前作用域、Store 日志和版本 33 |
 
-**目录读回语义：** `Agent.effective_tools` 已正确包含声明中的 `git_commit`、`git_push`、`git_pull`、`run_workflow`，不再为这四项产生未实现告警；未知工具仍单独报告，继承定义和显式空列表按原规则处理。该字段说明声明中哪些工具已经登记，实际调用仍受模型能力、冻结版本、角色、工作副本、授权和实时限制约束，不能作为执行许可。
+**目录读回语义：** `Agent.effective_tools` 已正确包含声明中的 `git_commit`、`git_push`、`git_pull`、`run_workflow`，不再为这四项产生未实现告警；未知工具仍单独报告，继承定义和显式空列表按原规则处理。该字段说明声明中哪些工具已经登记，实际调用仍受模型能力、冻结版本、角色、工作区、授权和实时限制约束，不能作为执行许可。
 
 ### 3.3 十二个内置命令
 
@@ -615,13 +617,13 @@ Perplexity 可显式使用 Chat/Responses 两条路线，函数工具需 Respons
 
 | 方法 | 完整路径 | 用途 | operationId / 详情 |
 |---|---|---|---|
-| GET | `/api/v1/working-copies/{copy_id}` | 读取会话工作副本 | [getWorkingCopy](../api/api-reference.md#getworkingcopy) |
-| GET | `/api/v1/working-copies/{copy_id}/changesets` | 列出副本变更提案 | [listChangeSets](../api/api-reference.md#listchangesets) |
+| GET | `/api/v1/working-copies/{copy_id}` | 读取会话执行目录 | [getWorkingCopy](../api/api-reference.md#getworkingcopy) |
+| GET | `/api/v1/working-copies/{copy_id}/changesets` | 列出记录的文件变更 | [listChangeSets](../api/api-reference.md#listchangesets) |
 | POST | `/api/v1/working-copies/{copy_id}/changesets` | 冻结可供审核的变更提案 | [createChangeSet](../api/api-reference.md#createchangeset) |
 | GET | `/api/v1/changesets/{changeset_id}` | 读取变更提案 | [getChangeSet](../api/api-reference.md#getchangeset) |
 | GET | `/api/v1/changesets/{changeset_id}/files` | 列出逐文件变更 | [listChangeFiles](../api/api-reference.md#listchangefiles) |
 | POST | `/api/v1/changesets/{changeset_id}/decisions` | 接受或拒绝所选变更 | [decideChanges](../api/api-reference.md#decidechanges) |
-| POST | `/api/v1/changesets/{changeset_id}/apply` | 将已接受变更应用至原目录 | [applyChanges](../api/api-reference.md#applychanges) |
+| POST | `/api/v1/changesets/{changeset_id}/apply` | 恢复已审核的历史任务文件至原目录 | [applyChanges](../api/api-reference.md#applychanges) |
 | POST | `/api/v1/workspaces/{workspace_id}/git-operations` | 执行明确的 Git 写操作 | [createGitOperation](../api/api-reference.md#creategitoperation) |
 | POST | `/api/v1/changesets/{changeset_id}/abandon` | 放弃已核对的中断合入 | [abandonChangeApply](../api/api-reference.md#abandonchangeapply) |
 

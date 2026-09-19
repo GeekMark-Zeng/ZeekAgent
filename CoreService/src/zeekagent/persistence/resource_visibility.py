@@ -127,6 +127,8 @@ async def check_target(
     if table_name == "zeek_jobs":
         payload = values["payload_json"]
         for source in (payload, payload.get("target", {}), payload.get("capture", {})):
+            if not isinstance(source, dict):
+                continue
             for parent in ("session_id", "workspace_id", "working_copy_id"):
                 value = source.get(parent)
                 if isinstance(value, str):

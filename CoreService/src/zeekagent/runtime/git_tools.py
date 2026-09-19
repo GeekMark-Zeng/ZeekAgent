@@ -65,19 +65,22 @@ class GitTools:
             (
                 "git_commit",
                 GitCommitInput,
-                "Commit the current managed copy's eligible files after explicit user review. "
-                "Use branch HEAD for a detached copy. The original workspace is not modified.",
+                "Commit eligible files in the current working directory "
+                "after explicit user review. "
+                "Use the actual current branch, or HEAD only when detached.",
             ),
             (
                 "git_push",
                 GitPushInput,
-                "Push this copy's exact HEAD to an explicit configured remote and named branch "
+                "Push the current repository's exact HEAD to an explicit configured remote "
+                "and named branch "
                 "after user review. Force uses an exact remote-head lease.",
             ),
             (
                 "git_pull",
                 GitPullInput,
-                "Fetch and fast-forward this clean copy to an explicit configured remote branch "
+                "Fetch and fast-forward the clean repository "
+                "to an explicit configured remote branch "
                 "after user review. Conflicts and dirty files stop the operation.",
             ),
         ):
@@ -194,6 +197,21 @@ class GitTools:
                 )
             )
             common = (raw if raw.is_absolute() else root / raw).resolve()
+            if copy.storage_mode == "workspace":
+                actual = Path(
+                    os.fsdecode(
+                        git(root, ["rev-parse", "--absolute-git-dir"], CaptureControl(20)).strip()
+                    )
+                )
+                if (
+                    Path(copy.root_path) != root
+                    or common != Path(target.common_directory)
+                    or actual.resolve() != Path(target.git_directory).resolve()
+                ):
+                    raise ServiceError(
+                        ErrorCode.PERMISSION_DENIED, "The workspace Git metadata changed.", 403
+                    )
+                return
             backlink = Path(
                 os.fsdecode(metadata_bytes(Path(target.git_directory) / "gitdir", 4096).strip())
             )

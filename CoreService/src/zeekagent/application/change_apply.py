@@ -70,6 +70,13 @@ class ChangeApplyService:
                         )
                     )
                 )
+                if copy.storage_mode == "workspace":
+                    raise ServiceError(
+                        ErrorCode.DEPENDENCY_CONFLICT,
+                        "These changes are already in the workspace. "
+                        "Applying a frozen snapshot is disabled.",
+                        409,
+                    )
                 value = await transaction.connection.scalar(
                     select(file_snapshots.c.snapshot_json).where(
                         file_snapshots.c.id == copy.base_snapshot_id

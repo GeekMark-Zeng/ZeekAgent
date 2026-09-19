@@ -211,7 +211,7 @@ class ExternalReads:
                 or Path(copy.root_path) != parent.files.root
             ):
                 raise ServiceError(
-                    ErrorCode.PERMISSION_DENIED, "The working copy binding changed.", 403
+                    ErrorCode.PERMISSION_DENIED, "The execution directory binding changed.", 403
                 )
         user, workspace = await parent.resolver.documents(parent.configuration.workspace_id)
         live = tool_permissions(user, workspace)

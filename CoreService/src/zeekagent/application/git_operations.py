@@ -106,7 +106,10 @@ class GitOperationService:
             copy_id=copy.id if copy else None,
             session_id=copy.session_id if copy else None,
         )
-        if copy is None and (result[0].device, result[0].inode) != (
+        if (copy is None or copy.storage_mode == "workspace") and (
+            result[0].device,
+            result[0].inode,
+        ) != (
             workspace["root_identity"]["device"],
             workspace["root_identity"]["inode"],
         ):

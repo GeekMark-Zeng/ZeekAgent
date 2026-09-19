@@ -532,7 +532,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
         copy = WorkingCopy.model_validate(row["snapshot_json"])
         if copy.status != "ready" or row["capture_job_id"] is not None:
             raise ServiceError(
-                ErrorCode.DEPENDENCY_CONFLICT, "The working copy is not available.", 409
+                ErrorCode.DEPENDENCY_CONFLICT, "The execution directory is not available.", 409
             )
         return copy
 
@@ -643,7 +643,10 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                     ),
                 )
             elif name in GIT_READ_TOOLS:
-                git_reads = GitReads(files)
+                copy = await self.copy()
+                git_reads = GitReads(
+                    files, workspace=copy is not None and copy.storage_mode == "workspace"
+                )
                 result = await owned_thread(
                     lambda: git_reads.execute(name, arguments, control), control
                 )

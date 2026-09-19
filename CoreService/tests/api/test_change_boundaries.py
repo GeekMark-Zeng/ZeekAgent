@@ -32,7 +32,13 @@ async def test_preview_has_downloadable_full_contents_and_text_diff(app, client,
 
 
 async def test_capture_reservation_blocks_run_claim_and_replays_acceptance(app, client, tmp_path):
-    _, _, copy = await prepare_project(app, client, tmp_path)
+    from tests.api.test_working_copies import create_session, finish_copy
+
+    root = tmp_path / "project"
+    root.mkdir()
+    session, _ = await create_session(client, root)
+    await finish_copy(app)
+    copy = await app.state.working_copies.get(session.json()["working_copy_id"])
     headers = {"If-Match": f'"{copy.version}"', "Idempotency-Key": "capture"}
     url = f"/api/v1/working-copies/{copy.id}/changesets"
     first = await client.post(url, json={}, headers=headers)
@@ -132,8 +138,7 @@ async def test_git_proposals_include_untracked_empty_directories(app, client, tm
         ("empty", "directory")
     ]
     resource = await review(client, resource)
-    assert (await submit_apply(client, resource, files)).status_code == 202
-    assert (await finish_job(app, "apply")).status == "applied"
+    assert (await submit_apply(client, resource, files)).status_code == 409
     assert await asyncio.to_thread((root / "empty").is_dir)
 
 

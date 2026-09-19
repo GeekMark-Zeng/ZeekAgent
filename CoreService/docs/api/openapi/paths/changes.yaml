@@ -3,8 +3,9 @@
     tags:
     - Changes
     operationId: getWorkingCopy
-    summary: Read a session working copy
-    description: Read a session working copy.
+    summary: Read the session execution directory
+    description: Read the session file binding. New sessions use storage_mode=workspace and root_path
+      is the registered workspace directory. The resource path is retained for historical compatibility.
     responses:
       '200':
         description: Successful response.

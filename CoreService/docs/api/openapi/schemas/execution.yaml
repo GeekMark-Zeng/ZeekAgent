@@ -541,6 +541,11 @@ WorkingCopy:
       $ref: ../openapi.yaml#/components/schemas/Id
     root_path:
       type: string
+    storage_mode:
+      type: string
+      enum: [managed, workspace]
+      default: managed
+      description: New sessions use the registered workspace directly. Managed is retained for historical file recovery only.
     kind:
       type: string
       enum:

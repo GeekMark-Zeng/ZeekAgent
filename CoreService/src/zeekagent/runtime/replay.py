@@ -51,7 +51,7 @@ async def replay_context(
         prepared.messages[0] = HumanMessage(
             id=prepared.messages[0].id,
             content="Resume the task from the selected historical checkpoint. "
-            "Current working-copy files are retained. Review existing results before "
+            "Files in the current execution directory are retained. Review existing results before "
             "repeating effects; follow the current user goal and any new guidance.",
         )
     from zeekagent.domain.serialization import canonical_json

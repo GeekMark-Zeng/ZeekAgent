@@ -2,7 +2,9 @@
 
 [返回文档总索引](../../README.md)
 
-规范版本：OpenAPI 3.1.0；API 版本：1.0.0-rc.72。当前为完整的 V1 设计规范，尚不是从运行中的 FastAPI 服务导出的结果。
+规范版本：OpenAPI 3.1.0；API 版本：1.0.0-rc.73。当前为完整的 V1 设计规范，尚不是从运行中的 FastAPI 服务导出的结果。
+
+rc.73 改为直接工作区执行，WorkingCopy新增storage_mode；分叉共享当前文件，新任务不再应用变更。见[实施说明](../../implementation/direct-workspace.md)。
 
 rc.72 将 `PipelineSettings.intent_max_output_tokens` 改为可空正整数，默认 null 继承模型输出配置，移除额外 4096 上限；154 操作/114 路径/316 Schema 不变。显式配置和已接受 Run 不自动变更，见[兼容性记录](../breaking-changes.md)。
 

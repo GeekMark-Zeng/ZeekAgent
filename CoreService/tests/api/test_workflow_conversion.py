@@ -160,7 +160,15 @@ async def test_extra_source_fields_produce_a_visible_diagnostic(client, document
 
 
 async def test_conversation_inference_is_not_faked(client):
-    response = await convert(client, source="conversation", session_id="session")
+    from tests.session_seeds import seed_session
+
+    session = await seed_session(
+        client,
+        json={"workspace_id": None, "execution_mode": "trusted_local"},
+        headers={"Idempotency-Key": "source-session"},
+    )
+    assert session.status_code == 201
+    response = await convert(client, source="conversation", session_id=session.json()["id"])
     assert response.status_code == 503
     assert response.json()["error"]["code"] == "dependency_unavailable"
 

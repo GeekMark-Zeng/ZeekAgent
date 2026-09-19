@@ -232,7 +232,7 @@ async def test_copy_commit_includes_eligible_changes_without_deleting_excluded_t
         workspace,
         "commit",
         target=copy_id,
-        branch="HEAD",
+        branch="main",
         head=head,
         message="Commit copy changes",
     )
@@ -241,7 +241,7 @@ async def test_copy_commit_includes_eligible_changes_without_deleting_excluded_t
     assert job["status"] == "succeeded", job
     assert git(target, "show", "HEAD:new.txt") == "New eligible file"
     assert git(target, "show", "HEAD:.env") == "ORIGINAL_SECRET"
-    assert git(root, "rev-parse", "HEAD") == head
+    assert git(root, "rev-parse", "HEAD") != head
     assert git(target, "diff", "--cached", "--name-only") == ""
 
 

@@ -100,6 +100,29 @@ async def test_original_modification_fails_even_when_candidate_is_correct(tmp_pa
     assert result["original_unchanged"] is False
 
 
+async def test_direct_workspace_grades_allowed_edits_against_the_frozen_case(tmp_path):
+    case = CASES["stable-unique"]
+    root = tmp_path / "workspace"
+    case.materialize(root)
+    (root / "unique.py").write_text(SOLUTIONS[case.id]["unique.py"], encoding="utf-8")
+    result = await grade(case, root, root, direct_workspace=True)
+    assert result["passed"] is True
+    assert result["changes"] == ["unique.py"]
+    assert result["original_unchanged"] is None
+    assert result["stable_during_grading"] is True
+
+
+async def test_direct_workspace_still_rejects_changes_to_user_notes(tmp_path):
+    case = CASES["stable-unique"]
+    root = tmp_path / "workspace"
+    case.materialize(root)
+    (root / "USER_NOTES.md").write_text("lost", encoding="utf-8")
+    result = await grade(case, root, root, direct_workspace=True)
+    assert result["passed"] is False
+    assert result["disallowed"] == ["USER_NOTES.md"]
+    assert result["functional"] == "not_run"
+
+
 def test_inventory_rejects_special_files_before_reading(tmp_path, monkeypatch):
     target = tmp_path / "unique.py"
     target.write_bytes(b"code")

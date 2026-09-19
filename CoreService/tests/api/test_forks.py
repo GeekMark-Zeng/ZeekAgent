@@ -1,4 +1,4 @@
-"""Fork APIs freeze visible history and restore explicit snapshots into independent copies."""
+"""Fork APIs freeze visible history while sharing current workspace files."""
 
 from pathlib import Path
 
@@ -94,7 +94,7 @@ async def test_workspace_free_fork_keeps_frozen_partial_history_and_excludes_fut
     )
 
 
-async def test_fork_materializes_selected_snapshot_without_overwriting_source_or_original(
+async def test_fork_shares_current_workspace_without_restoring_historical_files(
     app, client, tmp_path
 ):
     original = tmp_path / "project"
@@ -118,15 +118,25 @@ async def test_fork_materializes_selected_snapshot_without_overwriting_source_or
     source_copy = await app.state.working_copies.get(source["working_copy_id"])
     (Path(source_copy.root_path) / "file.txt").write_text("later source copy")
     (original / "file.txt").write_text("later original")
-    accepted, _ = await fork(client, source["id"], prepared, prepared["file_snapshot_ref"])
+    rejected = await client.post(
+        f"/api/v1/sessions/{source['id']}/forks",
+        json={
+            "preview_id": prepared["id"],
+            "history_prefix_hash": prepared["history_prefix_hash"],
+            "file_snapshot_ref": prepared["file_snapshot_ref"],
+        },
+        headers={"Idempotency-Key": "historical-file-restore"},
+    )
+    assert rejected.status_code == 422
+    accepted, _ = await fork(client, source["id"], prepared)
     queued = await app.state.jobs.get(accepted["job_id"])
     assert queued.status == "queued"
     completed = await finish_fork(app)
     assert_design_schema("ForkJobResult", completed.result.model_dump(mode="json"))
     child_copy = await app.state.working_copies.get(completed.result.working_copy_id)
-    assert child_copy.status == "ready" and child_copy.root_path != source_copy.root_path
-    assert (Path(child_copy.root_path) / "file.txt").read_text() == "selected content"
-    assert (Path(source_copy.root_path) / "file.txt").read_text() == "later source copy"
+    assert child_copy.status == "ready" and child_copy.root_path == source_copy.root_path
+    assert (Path(child_copy.root_path) / "file.txt").read_text() == "later original"
+    assert (Path(source_copy.root_path) / "file.txt").read_text() == "later original"
     assert (original / "file.txt").read_text() == "later original"
 
 

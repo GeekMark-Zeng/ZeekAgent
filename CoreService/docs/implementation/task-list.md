@@ -6,6 +6,13 @@
 
 设计基线为 [架构](../architecture/architecture-design.md)、D01–D74、[122 项需求](../requirements/requirements-coverage.md)、[运行契约](../architecture/api-runtime-contract.md)、[存储与工作流契约](../architecture/storage-workflow-contract.md) 和 [OpenAPI](../api/openapi/README.md)。历史文档中“待授权实现”的文字描述设计阶段，本次明确授权已满足该门槛。
 
+## WS01：直接工作区执行（2026-09-20）
+
+- [x] 新会话绑定原目录，保留文件快照与回执，取消新任务项目复制和 Git worktree 创建。
+- [x] 原会话安全衔接、共享目录运行/捕获/Git 并发约束、删除会话保留工作区代码。
+- [x] 文件/Plan/Shell/Git 原目录执行回归，API rc.73 与分叉/变更语义同步。
+- [x] 完整回归收尾：2479通过、1086环境跳过；9个初次失败定向复测通过，交付记录与独立提交同步。
+
 ## RLC：工作区与会话生命周期（2026-09-19）
 
 - [x] RLC01 确认删除语义：工作区逻辑删除并级联隐藏所属会话；单独会话删除物理清理消息/可回收数据，保留其他会话引用。

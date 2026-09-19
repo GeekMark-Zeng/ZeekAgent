@@ -1,5 +1,7 @@
 # ZeekAgent CoreService V1 API 参考
 
+rc.73：新会话直接读写工作区，changeset apply仅用于历史文件恢复；分叉file_snapshot_ref必须为null。详见[兼容性说明](breaking-changes.md)。
+
 [返回文档总索引](../README.md)
 
 > 接口规范版本：1.0.0-rc.71；日期：2026-09-19。状态：V1 设计与实施契约；验收范围见实施记录，运行时另行导出 OpenAPI。

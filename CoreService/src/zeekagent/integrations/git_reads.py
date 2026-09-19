@@ -18,8 +18,9 @@ def preview(data: bytes, limit: int = 48 * 1024) -> tuple[str, bool]:
 
 
 class GitReads:
-    def __init__(self, files: ReadOnlyFiles) -> None:
+    def __init__(self, files: ReadOnlyFiles, *, workspace: bool = False) -> None:
         self.files = files
+        self.workspace = workspace
 
     def execute(
         self, name: str, arguments: dict[str, Any], control: CaptureControl
@@ -32,12 +33,14 @@ class GitReads:
         request = schemas[name].model_validate(arguments)
         self.files.target(request.path)
         scope = ["--", "./" + request.path] if request.path != "." else ["--", "."]
-        with isolated_view(self.files, control) as view:
+        with isolated_view(self.files, control, workspace=self.workspace) as view:
             result: dict[str, Any] = {
                 "path": request.path,
                 "head": view.head,
-                "scope": "session_copy",
+                "scope": "workspace" if self.workspace else "session_copy",
             }
+            if self.workspace:
+                result["branch"] = view.branch
             if isinstance(request, GitStatusInput):
                 raw = view.run(
                     [
