@@ -60,6 +60,8 @@ def system_prompt(mode: str) -> str:
         )
     return (
         common + " You are in Build mode: complete the request within your available capabilities."
+        " This current mode is authoritative; prior assistant statements about Plan mode or "
+        "waiting for a mode switch do not restrict this Build invocation."
     )
 
 
@@ -208,9 +210,12 @@ def build_main_graph(
                 model,
                 tools=[],
                 middleware=planning_middleware or [],
-                system_prompt=system_prompt("plan")
+                system_prompt=system_prompt(configuration.policy_mode)
                 + "\nThis stage only prepares an actionable plan. "
+                "This temporary tool scope does not change the current run mode. "
                 "The service alone selects whether an authorized Build execution follows. "
+                "When the current mode is Build, do not ask the user to switch to Build "
+                "or claim that the task is in Plan mode. "
                 "Use write_file only for .plan/ documents; "
                 "do not implement changes in this stage.\n"
                 + (

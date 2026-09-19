@@ -1921,3 +1921,11 @@ API rc.70：154 操作、114 路径、316 Schema。新增两个 DELETE；Workspa
 全量 ruff、mypy 通过；模块化规范与紧凑 JSON 一致，OpenAPI 和全部 316 Schema 校验通过，154 个 operationId/方法/路径与运行时一致，4,922 个本地文档路径有效。源代码文件均不超过 1,500 行，改动仅位于 CoreService。Windows 临时 Git 仓库确认只注销托管 worktree 并保留原文件；真实用户数据未执行删除。旧 rc2 发布包未重建或替换。
 
 提交标题：`feat(core): add workspace archive and durable session deletion`。本记录与实现同次提交，可按标题定位。
+
+## 2026-09-19：Build 内部规划阶段错误声明 Plan 模式
+
+用户反馈选择 Build 后助手仍称自己处于 Plan，并要求再次切换。真实持久记录显示本轮冻结配置为 Build，意图为 `code_change` 且 `needs_plan=true`，规划已完成并进入执行；规划文件有成功写入回执。代码确认内部 planner 使用固定 `system_prompt("plan")`，将临时工具限制错误描述为本轮模式，并要求等待切换。先新增真实模型请求回归确认旧实现失败，再使 planner 使用 `configuration.policy_mode`，显式区分内部规划阶段和用户模式；Build 主指令同时明确覆盖旧助手消息中的 Plan 声明。
+
+不修改模式接受/冻结、意图分类、LangGraph 路由、规划写入权限或 HTTP/SSE 结构。实际 Plan 仍等待明确切换 Build；已接受和排队的 Run 不因会话默认模式变化而改写。文件写入仍通过原有回执和 Artifact 保留证据；计划位于托管副本，客户端应通过公开接口展示。本次没有写入用户真实数据，也没有重新执行用户任务。
+
+验证命令：`.venv/Scripts/python.exe -m pytest tests/runtime/test_planning_mode.py tests/runtime/test_intent_pipeline.py tests/runtime/test_configuration_continuation.py -q`，**22 项通过**。覆盖 Build/Plan 模型输入、只规划写入范围、先规划后执行、提问续跑，以及审批/重启/排队的冻结配置边界。受影响 Python 文件 `ruff check` 和 `ruff format --check` 通过；因改动集中于规划系统指令，未运行全量套件。提交待本批次统一处理。

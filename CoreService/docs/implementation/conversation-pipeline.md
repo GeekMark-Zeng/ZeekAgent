@@ -33,4 +33,12 @@ auto 对没有工作区的会话和简单问候跳过单独分类，避免所有
 - 规划工具视图只允许受控读取及 `.plan/` 的 write_file 例外；可委派目录只保留只读定义。用户强制指定与该范围冲突的可写 Agent 时，在实际子派发前拒绝。
 - 复杂 Build 的强制子任务在规划后进入执行范围；纯规划的强制只读子任务先提供报告再产出计划。父级权限、实时禁用及当前执行代次继续校验。
 
+## 2026-09-19：规划阶段与会话模式分离
+
+修复 Build 任务的内部规划阶段错误注入「当前是 Plan 模式，等待用户切换 Build」指令的问题。规划节点现在向模型声明本轮冻结的真实模式，同时保留只读及 `.plan/` 写入限制；复杂 Build 完成规划后仍由服务自动进入执行。执行节点明确以当前 Build 模式为准，避免历史助手消息中的 Plan 描述继续阻止实现。实际 Plan 任务仍等待用户明确切换，不因此扩大权限。
+
+计划文件的 `write_file` 成功回执指向会话托管工作副本，并提供 `after_file_artifact_id`；原始项目目录不会自动出现该文件。客户端应通过公开 Operation/Artifact 接口展示已确认的计划及内容，不能仅凭助手提到文件名就声称文件已落地。
+
+本次不改变 HTTP/SSE 结构、冻结配置或现有规划/执行路由。验证与提交记录见[实施记录](progress.md)。
+
 规划仍使用原生 create_agent；外层 StateGraph 根据结构化结果选择节点。没有写第二套 Agent 循环，也没有引入 Deep Agents。框架核验使用 docs-langchain/reference-langchain MCP，公开接口见 [结构化输出](https://docs.langchain.com/oss/python/langchain/structured-output)、[AutoStrategy](https://reference.langchain.com/python/langchain/agents/structured_output/AutoStrategy)、[ProviderStrategy](https://reference.langchain.com/python/langchain/agents/structured_output/ProviderStrategy) 和 [ToolStrategy](https://reference.langchain.com/python/langchain/agents/structured_output/ToolStrategy)。
