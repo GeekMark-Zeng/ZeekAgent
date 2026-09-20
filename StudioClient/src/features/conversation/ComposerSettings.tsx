@@ -15,6 +15,8 @@ import { Button } from "../../ui";
 import { MenuSelect, type MenuOption } from "../shared/MenuSelect";
 import { menuControlIcons } from "../shared/menu-control-icons";
 import { LoadMore } from "../shared/LoadMore";
+import { SessionReasoningControl } from "./SessionReasoningControl";
+import { SessionSettingsDialog } from "./SessionSettingsDialog";
 
 export function ComposerSettings({
   session,
@@ -22,11 +24,23 @@ export function ComposerSettings({
   onBusyChange,
   onDraftChange,
   children,
+  settingsOpen,
+  onSettingsClose,
+  workspaceName,
+  running,
+  busyAction,
+  onBusyActionChange,
 }: {
   session: RecordValue;
   disabled: boolean;
   onBusyChange: (busy: boolean) => void;
   onDraftChange?: (value: RecordValue) => void;
+  settingsOpen: boolean;
+  onSettingsClose: () => void;
+  workspaceName: string;
+  running: boolean;
+  busyAction: string;
+  onBusyActionChange: (value: string) => void;
   children: (slots: {
     permissions: ReactNode;
     controls: ReactNode;
@@ -67,6 +81,14 @@ export function ComposerSettings({
       );
     });
   const modelRef = text(session.model_ref);
+  const provider = providers.rows.find((row) =>
+    modelRef.startsWith(`${row.id}/`),
+  );
+  const selectedProfile = records(
+    record(provider?.definition).model_profiles,
+  ).find(
+    (profile) => `${text(provider?.id)}/${text(profile.name)}` === modelRef,
+  );
   if (modelRef && !models.some((option) => option.value === modelRef)) {
     const provider = providers.rows.find((row) =>
       modelRef.startsWith(`${row.id}/`),
@@ -203,47 +225,26 @@ export function ComposerSettings({
     />
   );
   const controls = (
-    <div className="composer-settings">
-      <MenuSelect
-        label="Agent mode"
-        icon="code"
-        className="agent-picker"
-        value={mode}
-        options={modes}
-        disabled={unavailable}
-        onChange={(value) => void change({ mode: value })}
-        hint="Applies to new turns"
-        footer={
-          agents.error ? (
-            <Button
-              icon="refresh"
-              onClick={() =>
-                void agents.reload().catch((error) => notice(error.message))
-              }
-            >
-              Retry
-            </Button>
-          ) : (
-            <LoadMore
-              operation="listAgents"
-              options={options}
-              data={agents.data}
-            />
-          )
-        }
-      />
-      <MenuSelect
-        label="Session model"
-        icon="cpu"
-        className="model-picker"
-        value={modelRef}
-        options={models}
-        disabled={unavailable}
-        onChange={(value) => void change({ model_ref: value || null })}
-        searchLabel="Search models"
-        hint="Applies to new turns"
-        footer={
-          providers.error ? (
+    <MenuSelect
+      label="Session model"
+      icon="cpu"
+      className="model-picker"
+      value={modelRef}
+      options={models}
+      disabled={unavailable}
+      onChange={(value) =>
+        void change({ model_ref: value || null, reasoning_effort: null })
+      }
+      searchLabel="Search models"
+      footer={
+        <div className="model-settings-footer">
+          <SessionReasoningControl
+            profile={selectedProfile}
+            effort={text(session.reasoning_effort)}
+            disabled={unavailable}
+            onChange={(value) => void change({ reasoning_effort: value })}
+          />
+          {providers.error ? (
             <Button
               icon="refresh"
               onClick={() =>
@@ -258,10 +259,47 @@ export function ComposerSettings({
               options={options}
               data={providers.data}
             />
-          )
-        }
-      />
-    </div>
+          )}
+        </div>
+      }
+    />
   );
-  return children({ permissions, controls });
+  return (
+    <>
+      {children({ permissions, controls })}
+      {settingsOpen && (
+        <SessionSettingsDialog
+          session={session}
+          modes={modes}
+          mode={mode}
+          draft={!!onDraftChange}
+          disabled={unavailable}
+          workspaceName={workspaceName}
+          running={running}
+          busyAction={busyAction}
+          onBusyActionChange={onBusyActionChange}
+          onChange={(body) => void change(body)}
+          onClose={onSettingsClose}
+          agentFooter={
+            agents.error ? (
+              <Button
+                icon="refresh"
+                onClick={() =>
+                  void agents.reload().catch((error) => notice(error.message))
+                }
+              >
+                Retry
+              </Button>
+            ) : (
+              <LoadMore
+                operation="listAgents"
+                options={options}
+                data={agents.data}
+              />
+            )
+          }
+        />
+      )}
+    </>
+  );
 }

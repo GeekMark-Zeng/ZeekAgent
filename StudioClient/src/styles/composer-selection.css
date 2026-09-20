@@ -1,9 +1,11 @@
 .composer {
   border-radius: 12px;
+  container-type: inline-size;
 }
 .composer-toolbar {
-  flex-wrap: wrap;
-  gap: 8px 10px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
 }
 .composer-context,
 .composer-actions,
@@ -14,13 +16,14 @@
   min-width: 0;
 }
 .composer-context {
-  flex: 0 0 auto;
-  flex-wrap: wrap;
+  flex: 1 1 auto;
+  flex-wrap: nowrap;
   max-width: 100%;
-  gap: 8px;
+  gap: 6px;
 }
 .composer-actions {
-  margin-left: auto;
+  justify-content: flex-end;
+  width: 100%;
   max-width: 100%;
   flex: 0 1 auto;
 }
@@ -28,7 +31,8 @@
   flex: 1 1 auto;
 }
 .composer-actions > .icon-button,
-.composer-actions > .send-button {
+.composer-actions > .send-button,
+.composer-context > .icon-button {
   flex-shrink: 0;
 }
 .composer .send-button {
@@ -93,9 +97,63 @@
   flex: 0 1 auto;
 }
 .model-picker {
-  max-width: 195px;
+  max-width: 230px;
   flex: 1 1 auto;
   color: var(--text);
+}
+.model-settings-footer {
+  width: 100%;
+  min-width: 0;
+}
+.menu-select-popover[data-menu-trigger="model-picker"] .menu-select-footer {
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: 65%;
+  overflow-y: auto;
+}
+.session-reasoning-control .field {
+  margin: 0;
+}
+.session-reasoning-control .field > span {
+  color: var(--text);
+}
+.session-reasoning-control select,
+.session-reasoning-control input {
+  width: 100%;
+  min-height: 32px;
+}
+.session-reasoning-control form > .button {
+  margin-top: 8px;
+}
+.session-reasoning-control p {
+  margin: 8px 0 0;
+  line-height: 1.5;
+}
+.session-settings-dialog {
+  width: min(480px, calc(100vw - 32px));
+}
+.session-toolbar > .actions > .icon-button.session-settings-trigger {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+.session-settings-workspace {
+  overflow-wrap: anywhere;
+  margin: 0;
+  color: var(--text);
+}
+@container (max-width: 340px) {
+  .composer-toolbar {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .permission-picker {
+    width: 29px;
+    min-width: 29px;
+    padding: 0;
+  }
+  .permission-picker .menu-select-value,
+  .permission-picker > svg:last-child {
+    display: none;
+  }
 }
 .running-action-picker {
   max-width: 95px;

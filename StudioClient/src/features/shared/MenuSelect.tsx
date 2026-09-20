@@ -182,6 +182,11 @@ export function MenuSelect({
       close(true);
       return;
     }
+    if (
+      event.target instanceof HTMLElement &&
+      event.target.closest(".menu-select-footer")
+    )
+      return;
     const inSearch = event.target === search.current;
     const targets = [
       ...(panel.current?.querySelectorAll<HTMLButtonElement>(itemSelector) ||

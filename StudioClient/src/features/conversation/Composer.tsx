@@ -16,10 +16,8 @@ import {
   type RequestOptions,
 } from "../../bridge/channel-client";
 import { Glyph, IconButton, Badge } from "../../ui";
-import { Localized, useTranslation } from "../../i18n";
+import { Localized } from "../../i18n";
 import { ComposerSettings } from "./ComposerSettings";
-import { MenuSelect } from "../shared/MenuSelect";
-import { menuControlIcons } from "../shared/menu-control-icons";
 import { DraftSessionCreation } from "./draft-session";
 import { useComposerHeight } from "./use-composer-height";
 const creations = new Map<string, DraftSessionCreation>();
@@ -33,6 +31,8 @@ export function Composer({
   onDraftChange,
   onSessionCreated,
   onPendingInput,
+  settingsOpen = false,
+  onSettingsClose = () => {},
 }: {
   session: RecordValue;
   run: RecordValue;
@@ -41,10 +41,11 @@ export function Composer({
   onDraftChange?: (value: RecordValue) => void;
   onSessionCreated?: (session: RecordValue) => void;
   onPendingInput?: (input: RecordValue | null) => void;
+  settingsOpen?: boolean;
+  onSettingsClose?: () => void;
 }) {
   const { api, notice, openAction, endpoint, connected } = useClient();
   const sessionId = text(providedSession.id);
-  const t = useTranslation();
   const storageKey = `${endpoint}:${sessionId || draftKey}`;
   const session =
     (!sessionId && creations.get(storageKey)?.settings) || providedSession;
@@ -359,6 +360,12 @@ export function Composer({
             disabled={sending || (!sessionId && creationStarted)}
             onBusyChange={setUpdatingSettings}
             onDraftChange={onDraftChange}
+            settingsOpen={settingsOpen}
+            onSettingsClose={onSettingsClose}
+            workspaceName={text(workspace.row.name)}
+            running={busy}
+            busyAction={busyAction}
+            onBusyActionChange={setBusyAction}
           >
             {({ permissions, controls }) => (
               <div className="composer-toolbar">
@@ -374,62 +381,9 @@ export function Composer({
                     }
                     onClick={() => void attach()}
                   />
-                  <span className="workspace-chip">
-                    <Glyph name="folder" size={14} />
-                    {session.workspace_id ? "Workspace" : "No workspace"}
-                  </span>
                   {permissions}
                 </div>
                 <div className="composer-actions">
-                  {onDraftChange && (
-                    <MenuSelect
-                      label="Execution mode"
-                      icon="shield"
-                      value={text(session.execution_mode, "trusted_local")}
-                      className="execution-picker"
-                      disabled={sending || creationStarted}
-                      options={[
-                        {
-                          value: "trusted_local",
-                          label: t("Trusted local"),
-                          icon: "folder",
-                        },
-                        {
-                          value: "isolated",
-                          label: t("Isolated"),
-                          icon: "shield",
-                        },
-                      ]}
-                      onChange={(value) =>
-                        onDraftChange({ ...session, execution_mode: value })
-                      }
-                    />
-                  )}
-
-                  {busy && (
-                    <MenuSelect
-                      label="Message action while running"
-                      value={busyAction}
-                      icon="right"
-                      className="running-action-picker"
-                      disabled={sending}
-                      onChange={setBusyAction}
-                      options={[
-                        {
-                          value: "steer",
-                          label: t("Steer"),
-                          description: t("Guide the active run"),
-                          icon: menuControlIcons.steer,
-                        },
-                        {
-                          value: "queue",
-                          label: t("Queue"),
-                          description: t("Queue a new turn"),
-                          icon: menuControlIcons.queue,
-                        },
-                      ]}
-                    />
-                  )}
                   {controls}
                   {busy ? (
                     <IconButton
@@ -488,10 +442,6 @@ export function Composer({
                 : "Press Enter to queue the next turn"}
             </span>
           )}
-          <span>
-            {t("Mode")}: {text(session.mode) || t("Use workspace default")} ·{" "}
-            {t("Applies to new turns")}
-          </span>
         </div>
       </div>
     </Localized>

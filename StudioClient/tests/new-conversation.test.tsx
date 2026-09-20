@@ -19,8 +19,18 @@ import { ServiceError } from "../src/bridge/protocol";
 const bridge = vi.hoisted(() => ({ request: vi.fn(), uploadFile: vi.fn() }));
 vi.mock("../src/bridge/channel-client", () => bridge);
 vi.mock("../src/features/docking/DockLayout", () => ({
-  DockLayout: ({ panels }: { panels: { conversation: ReactNode } }) =>
-    panels.conversation,
+  DockLayout: ({
+    panels,
+    toolbar,
+  }: {
+    panels: { conversation: ReactNode };
+    toolbar: ReactNode;
+  }) => (
+    <>
+      {toolbar}
+      {panels.conversation}
+    </>
+  ),
 }));
 vi.mock("../src/state/use-run-stream", () => ({
   useRunStream: () => ({
@@ -240,6 +250,7 @@ it("creates a titled session only on first send and starts its first turn", asyn
     workspace_id: "workspace",
     execution_mode: "trusted_local",
     model_ref: null,
+    reasoning_effort: null,
     permission_level: "workspace_full",
     input: {
       content_blocks: [{ type: "text", text: "Fix the build" }],
@@ -345,10 +356,14 @@ it("prevents duplicate submissions and keeps a newer blank conversation selected
 
 it("edits draft model and execution preferences without creating or patching a session", async () => {
   setup();
-  fireEvent.click(screen.getByRole("button", { name: "Agent mode" }));
-  fireEvent.click(screen.getByRole("option", { name: "Plan" }));
-  fireEvent.click(screen.getByRole("button", { name: "Execution mode" }));
-  fireEvent.click(screen.getByRole("option", { name: "Isolated" }));
+  fireEvent.click(screen.getByRole("button", { name: "Session settings" }));
+  fireEvent.change(screen.getByRole("combobox", { name: "Agent mode" }), {
+    target: { value: "plan" },
+  });
+  fireEvent.change(screen.getByRole("combobox", { name: "Execution mode" }), {
+    target: { value: "isolated" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Close dialog" }));
   expect(calls("createSessionFromMessage")).toHaveLength(0);
   expect(calls("patchSession")).toHaveLength(0);
   typeMessage();
@@ -453,7 +468,13 @@ it("unlocks a rejected first message so the user can edit content and choose a m
               enabled: true,
               definition: {
                 name: "Provider",
-                model_profiles: [{ name: "chat-model" }],
+                model_profiles: [
+                  {
+                    name: "chat-model",
+                    reasoning: true,
+                    reasoning_effort_levels: ["low", "high"],
+                  },
+                ],
               },
             },
           ],
@@ -480,8 +501,6 @@ it("unlocks a rejected first message so the user can edit content and choose a m
   expect(input.value).toBe("Fix the build");
   expect(screen.getByText("notes.txt")).toBeTruthy();
   for (const name of [
-    "Execution mode",
-    "Agent mode",
     "Session model",
     "Attach text or images",
     "Remove attachment",
@@ -492,8 +511,26 @@ it("unlocks a rejected first message so the user can edit content and choose a m
   fireEvent.change(input, { target: { value: "Fix the corrected task" } });
   fireEvent.click(screen.getByRole("button", { name: "Session model" }));
   fireEvent.click(screen.getByRole("option", { name: "chat-model" }));
-  fireEvent.click(screen.getByRole("button", { name: "Agent mode" }));
-  fireEvent.click(screen.getByRole("option", { name: "Plan" }));
+  fireEvent.click(screen.getByRole("button", { name: "Session model" }));
+  fireEvent.change(screen.getByRole("combobox", { name: "Reasoning effort" }), {
+    target: { value: "high" },
+  });
+  fireEvent.keyDown(
+    screen.getByRole("combobox", { name: "Reasoning effort" }),
+    { key: "Escape" },
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Session settings" }));
+  expect(
+    (
+      screen.getByRole("combobox", {
+        name: "Execution mode",
+      }) as HTMLSelectElement
+    ).disabled,
+  ).toBe(false);
+  fireEvent.change(screen.getByRole("combobox", { name: "Agent mode" }), {
+    target: { value: "plan" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Close dialog" }));
   fireEvent.click(screen.getByRole("button", { name: "Send message" }));
   await waitFor(() =>
     expect(calls("createSessionFromMessage")).toHaveLength(2),
@@ -502,6 +539,7 @@ it("unlocks a rejected first message so the user can edit content and choose a m
   expect(corrected[1].requestId).not.toBe(first[1].requestId);
   expect(corrected[1].body).toMatchObject({
     model_ref: "provider/chat-model",
+    reasoning_effort: "high",
     mode: "plan",
     input: {
       content_blocks: [{ type: "text", text: "Fix the corrected task" }],

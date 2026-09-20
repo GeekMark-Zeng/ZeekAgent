@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from "vitest";
+import { useState } from "react";
 import {
   act,
   cleanup,
@@ -22,7 +23,19 @@ afterEach(() => {
 });
 function Harness() {
   const session = useCurrentSession();
-  return <Composer session={session.row} run={{}} onRun={vi.fn()} />;
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  return (
+    <>
+      <button onClick={() => setSettingsOpen(true)}>Session settings</button>
+      <Composer
+        session={session.row}
+        run={{}}
+        onRun={vi.fn()}
+        settingsOpen={settingsOpen}
+        onSettingsClose={() => setSettingsOpen(false)}
+      />
+    </>
+  );
 }
 function setup() {
   localStorage.setItem(
@@ -48,7 +61,15 @@ function setup() {
           enabled: true,
           definition: {
             name: "Local models",
-            model_profiles: [{ name: "fast-model" }, { name: "code-model" }],
+            model_profiles: [
+              {
+                name: "fast-model",
+                reasoning: true,
+                reasoning_effort: "medium",
+                reasoning_effort_levels: ["low", "medium", "high"],
+              },
+              { name: "code-model", reasoning: false },
+            ],
           },
         },
       ],
@@ -98,14 +119,14 @@ function setup() {
   return { ...view, context, session, mutate };
 }
 
-it("places searchable model and agent selectors beside send and saves the session model", async () => {
+it("keeps only permissions and a searchable model selector beside send", async () => {
   const { container, mutate } = setup();
   const toolbar = container.querySelector(".composer-toolbar")!;
   const model = screen.getByRole("button", { name: "Session model" });
   expect(toolbar.contains(model)).toBe(true);
-  expect(
-    toolbar.contains(screen.getByRole("button", { name: "Agent mode" })),
-  ).toBe(true);
+  expect(screen.queryByRole("button", { name: "Agent mode" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Execution mode" })).toBeNull();
+  expect(toolbar.querySelector(".workspace-chip")).toBeNull();
   expect(
     toolbar.contains(screen.getByRole("button", { name: "Send message" })),
   ).toBe(true);
@@ -120,7 +141,7 @@ it("places searchable model and agent selectors beside send and saves the sessio
       expect.objectContaining({
         path: { session_id: "s1" },
         headers: { "If-Match": '"7"' },
-        body: { model_ref: "p1/code-model" },
+        body: { model_ref: "p1/code-model", reasoning_effort: null },
       }),
     ),
   );
@@ -215,11 +236,13 @@ it("uses the current session workspace and includes custom main agents", async (
       ],
     },
   );
-  fireEvent.click(screen.getByRole("button", { name: "Agent mode" }));
+  fireEvent.click(screen.getByRole("button", { name: "Session settings" }));
   expect(
     screen.queryByRole("option", { name: "other-workspace-agent" }),
   ).toBeNull();
-  fireEvent.click(screen.getByRole("option", { name: "architect" }));
+  fireEvent.change(screen.getByRole("combobox", { name: "Agent mode" }), {
+    target: { value: "architect" },
+  });
   await waitFor(() =>
     expect(mutate).toHaveBeenCalledWith(
       "patchSession",
@@ -246,7 +269,7 @@ it("saves the default model as null using the latest session version", async () 
     expect(mutate).toHaveBeenCalledWith(
       "patchSession",
       expect.objectContaining({
-        body: { model_ref: null },
+        body: { model_ref: null, reasoning_effort: null },
         headers: { "If-Match": '"12"' },
       }),
     ),
@@ -289,4 +312,142 @@ it("does not invent a permission choice when an older session omits it", () => {
   expect(
     screen.getByRole("button", { name: "Session permissions" }).textContent,
   ).toContain("Choose permissions");
+});
+
+it("offers declared reasoning levels inside the model menu and saves only this session", async () => {
+  const { mutate } = setup();
+  expect(
+    screen.queryByRole("combobox", { name: "Reasoning effort" }),
+  ).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Session model" }));
+  const effort = screen.getByRole("combobox", { name: "Reasoning effort" });
+  expect(effort.querySelectorAll("option")).toHaveLength(4);
+  fireEvent.change(effort, { target: { value: "high" } });
+  await waitFor(() =>
+    expect(mutate).toHaveBeenCalledWith(
+      "patchSession",
+      expect.objectContaining({
+        path: { session_id: "s1" },
+        body: { reasoning_effort: "high" },
+        headers: { "If-Match": '"7"' },
+      }),
+    ),
+  );
+  expect(
+    mutate.mock.calls.every(([operation]) => operation === "patchSession"),
+  ).toBe(true);
+});
+
+it("restores the model reasoning default with an explicit null", async () => {
+  const { context, session, mutate } = setup();
+  act(() =>
+    context.api.set(
+      "getSession",
+      { path: { session_id: "s1" } },
+      { ...session, reasoning_effort: "high" },
+    ),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Session model" }));
+  fireEvent.change(screen.getByRole("combobox", { name: "Reasoning effort" }), {
+    target: { value: "" },
+  });
+  await waitFor(() =>
+    expect(mutate).toHaveBeenCalledWith(
+      "patchSession",
+      expect.objectContaining({ body: { reasoning_effort: null } }),
+    ),
+  );
+});
+
+it("keeps reasoning when reselecting the current model", () => {
+  const { context, session, mutate } = setup();
+  act(() =>
+    context.api.set(
+      "getSession",
+      { path: { session_id: "s1" } },
+      { ...session, reasoning_effort: "high" },
+    ),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Session model" }));
+  fireEvent.click(screen.getByRole("option", { name: "fast-model" }));
+  expect(mutate).not.toHaveBeenCalled();
+});
+
+it("preserves native keyboard control inside the model reasoning selector", () => {
+  setup();
+  fireEvent.click(screen.getByRole("button", { name: "Session model" }));
+  const effort = screen.getByRole("combobox", { name: "Reasoning effort" });
+  effort.focus();
+  expect(fireEvent.keyDown(effort, { key: "ArrowDown" })).toBe(true);
+  expect(document.activeElement).toBe(effort);
+  fireEvent.keyDown(effort, { key: "Escape" });
+  expect(screen.queryByRole("listbox")).toBeNull();
+  expect(document.activeElement).toBe(
+    screen.getByRole("button", { name: "Session model" }),
+  );
+});
+
+it("accepts a custom reasoning level when the model does not declare its supported levels", async () => {
+  const { context, mutate } = setup();
+  act(() =>
+    context.api.set(
+      "listProviders",
+      { query: { workspace_id: "ws_session" } },
+      {
+        items: [
+          {
+            id: "p1",
+            definition: {
+              name: "Local models",
+              model_profiles: [
+                {
+                  name: "fast-model",
+                  reasoning: true,
+                  reasoning_effort_levels: [],
+                },
+              ],
+            },
+          },
+        ],
+      },
+    ),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Session model" }));
+  fireEvent.change(screen.getByRole("textbox", { name: "Reasoning effort" }), {
+    target: { value: "custom-level" },
+  });
+  fireEvent.click(
+    screen.getByRole("button", { name: "Apply reasoning effort" }),
+  );
+  await waitFor(() =>
+    expect(mutate).toHaveBeenCalledWith(
+      "patchSession",
+      expect.objectContaining({ body: { reasoning_effort: "custom-level" } }),
+    ),
+  );
+});
+
+it("can clear saved reasoning if the model no longer supports it", async () => {
+  const { context, session, mutate } = setup();
+  act(() =>
+    context.api.set(
+      "getSession",
+      { path: { session_id: "s1" } },
+      { ...session, model_ref: "p1/code-model", reasoning_effort: "high" },
+    ),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Session model" }));
+  expect(
+    screen.queryByRole("combobox", { name: "Reasoning effort" }),
+  ).toBeNull();
+  expect(
+    screen.getByText("Reasoning is not enabled for this model."),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Use model default" }));
+  await waitFor(() =>
+    expect(mutate).toHaveBeenCalledWith(
+      "patchSession",
+      expect.objectContaining({ body: { reasoning_effort: null } }),
+    ),
+  );
 });

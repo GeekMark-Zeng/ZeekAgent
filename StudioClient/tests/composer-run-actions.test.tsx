@@ -7,6 +7,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { useState } from "react";
 import { Composer } from "../src/features/conversation/Composer";
 import { PreferencesProvider } from "../src/preferences";
 import { type RecordValue } from "../src/state/records";
@@ -32,10 +33,25 @@ function setup(status = "running") {
   const context = clientContext();
   const session = { id: crypto.randomUUID(), version: 1, mode: "build" };
   const run = { id: "run-1", status, version: 4, generation: 2 };
+  function Harness({ current }: { current: RecordValue }) {
+    const [settingsOpen, setSettingsOpen] = useState(false);
+    return (
+      <>
+        <button onClick={() => setSettingsOpen(true)}>Session settings</button>
+        <Composer
+          session={session}
+          run={current}
+          onRun={vi.fn()}
+          settingsOpen={settingsOpen}
+          onSettingsClose={() => setSettingsOpen(false)}
+        />
+      </>
+    );
+  }
   const view = (current: RecordValue) => (
     <PreferencesProvider>
       <ClientTestContext value={context}>
-        <Composer session={session} run={current} onRun={vi.fn()} />
+        <Harness current={current} />
       </ClientTestContext>
     </PreferencesProvider>
   );
@@ -124,10 +140,12 @@ it("blocks Enter steering and repeated cancellation while the run is stopping", 
 
 it("keeps Enter available to queue a new turn while the current run is active", async () => {
   setup();
-  fireEvent.click(
-    screen.getByRole("button", { name: "Message action while running" }),
+  fireEvent.click(screen.getByRole("button", { name: "Session settings" }));
+  fireEvent.change(
+    screen.getByRole("combobox", { name: "Message action while running" }),
+    { target: { value: "queue" } },
   );
-  fireEvent.click(screen.getByRole("option", { name: /Queue/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Close dialog" }));
   expect(screen.getByText("Press Enter to queue the next turn")).toBeTruthy();
   const input = screen.getByRole("textbox", { name: "Message" });
   fireEvent.change(input, { target: { value: "Then update the docs" } });

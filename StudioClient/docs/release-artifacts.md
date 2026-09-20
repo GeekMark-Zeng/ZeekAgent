@@ -1,18 +1,18 @@
 # Windows 交付产物
 
-构建日期：2026-09-20。平台：Windows x64。版本：0.1.0。随包 CoreService：0.1.0rc2 当前源码（55d6c7b）／API rc.74。
+构建日期：2026-09-20。平台：Windows x64。版本：0.1.0。随包 CoreService：0.1.0rc2 当前源码（d745ed8）／API rc.75。
 
 | 产物 | 字节数 | SHA-256 |
 |---|---:|---|
-| `src-tauri/target/release/zeekagent-studio.exe` | 16917504 | `6c2a8656962d9f10ecb158d19cfa35d897481f7709ab6364e149faa24240bc76` |
+| `src-tauri/target/release/zeekagent-studio.exe` | 16921600 | `3494eaa1e26c3267855b0732ccd412e3b85505367f23b95fb31c23f2f8e848d0` |
 | `src-tauri/target/release/zeekagent-core.exe` | 232448 | `01073cb9d92d2596b6822bf520d0fa5a64e88dff935ca2634c0d63405f9c4cb9` |
-| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 56552344 | `a9b0a81e8df1c4c6da6f1cc22dea9c465869ebe05842425ce56b94fbfa61541e` |
+| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 56395483 | `51bc16ba78303da84177035197dec0558b88bdb895d0667e0b5e8c24cd003a87` |
 
 产物保留在本机构建目录，不提交二进制到 Git。使用 `npm run desktop:build` 可重新构建。
 
-最新产物为S53：权限选择移至输入框左侧，工作区权限与完全权限分别使用盾牌和钥匙图标；消息标题隐藏Agent身份，保留时间、状态和操作。32项定向前端回归、TypeScript及775项静态中文文案检查通过，深色英文宽布局、浅色中文390px面板与权限菜单展开已检查。TypeScript/Vite、Rust release和NSIS构建完成，最终校验值见上表。本轮只修改客户端展示，未运行全量套件或重复未变化的服务/Rust运行时测试。
+最新产物为S54：输入框仅保留权限/模型设置，其他选项移至顶部会话设置；模型菜单支持会话独立思考强度。42项前端定向回归、5项契约、TypeScript及783项静态中文文案检查通过；CoreService的64项定向检查通过。正式组件的深浅主题、中英文、窄窗口与184px宽输入区已检查。TypeScript/Vite、Rust release和NSIS构建完成，最终校验值见上表。按影响范围验证，未运行全量套件。
 
-内置CoreService沿用S52运行时，构建脚本确认内容仍为最新。S52已验证两份随包运行时的30个修改模块与当前CoreService源码逐字一致，sourceHash为 `6788865f299cd97305a0c76fd08ce4eb55ece55defad258b0456e00c10fb14bd`；当时51项前端、5项契约、4项随包运行时及228项服务端定向检查最终通过。开发用户重启 `npm run desktop:dev` 后继续使用core-dev历史；release模式使用独立core目录。服务升级自动备份并执行0035迁移；没有自动更改真实会话的权限选择或重试真实模型任务。会话权限在输入框修改，模式/模型仍在新轮次生效。
+内置CoreService已重新构建；resources与release两份运行时的11个修改模块均与源码逐字一致，sourceHash为 `045a86db2a59a818ee733ef7750ce6db056719bd8fb9447e349aa91dc3f55981`。最终release运行时4项启动/原生进程/依赖检查通过。开发用户需重启 `npm run desktop:dev` 加载rc.75，继续使用core-dev历史；安装版使用独立core目录。服务升级自动备份并执行0036迁移，旧会话思考强度默认null；权限仍对后续工具调用即时生效，思考强度/模式/模型在新轮次生效。
 
 ## 历史阶段验收记录
 

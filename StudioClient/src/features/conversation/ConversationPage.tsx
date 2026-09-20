@@ -100,6 +100,7 @@ function SessionConversation({
   }));
   const [pendingInput, setPendingInput] = useState<RecordValue | null>(null);
   const [viewingAgent, setViewingAgent] = useState("");
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [runId, setRunId] = useState(
     text(session.active_run_id) ||
       text(record(api.sessionStart(selectedSessionId)?.run).run_id),
@@ -211,6 +212,12 @@ function SessionConversation({
                   })}
                 </div>
                 <div className="actions">
+                  <IconButton
+                    className="icon-button session-settings-trigger"
+                    icon="settings"
+                    label="Session settings"
+                    onClick={() => setSettingsOpen(true)}
+                  />
                   <IconButton
                     icon="fork"
                     label="Fork this session"
@@ -418,6 +425,8 @@ function SessionConversation({
                         draftKey={draftKey}
                         onSessionCreated={onSessionCreated}
                         onPendingInput={setPendingInput}
+                        settingsOpen={settingsOpen}
+                        onSettingsClose={() => setSettingsOpen(false)}
                         onDraftChange={
                           !selectedSessionId ? setDraftSettings : undefined
                         }
