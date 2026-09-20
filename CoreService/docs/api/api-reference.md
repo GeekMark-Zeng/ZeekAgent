@@ -1,10 +1,12 @@
 # ZeekAgent CoreService V1 API 参考
 
+rc.75：会话创建、读取与 PATCH 支持 reasoning_effort，null 恢复模型默认，已接受 Run 保留冻结参数；见[会话模型设置](../implementation/session-model-settings.md)。
+
 rc.73：新会话直接读写工作区，changeset apply仅用于历史文件恢复；分叉file_snapshot_ref必须为null。详见[兼容性说明](breaking-changes.md)。
 
 [返回文档总索引](../README.md)
 
-> 接口规范版本：1.0.0-rc.71；日期：2026-09-19。状态：V1 设计与实施契约；验收范围见实施记录，运行时另行导出 OpenAPI。
+> 接口规范版本：1.0.0-rc.75；日期：2026-09-20。状态：V1 设计与实施契约；验收范围见实施记录，运行时另行导出 OpenAPI。
 > 本文依据已确认的 D01–D74 和运行/存储契约展开；不代表业务实现或端到端验收已完成。
 
 本规范定义 **154 个操作、114 个路径、316 个数据模型**。OpenAPI 采用 3.1.0，以便使用 JSON Schema 2020-12 的联合类型和条件约束，并兼顾工具兼容性。

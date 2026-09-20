@@ -7,7 +7,7 @@ from pydantic import Field, GetJsonSchemaHandler, JsonValue, StrictBool, model_v
 from pydantic.json_schema import JsonSchemaValue
 from pydantic_core import CoreSchema
 
-from zeekagent.domain.models import Diagnostic, PositiveInt, StrictModel
+from zeekagent.domain.models import Diagnostic, PositiveInt, ReasoningEffort, StrictModel
 from zeekagent.domain.serialization import new_id
 from zeekagent.security.permissions import PermissionLevel
 
@@ -93,14 +93,16 @@ class SessionCreate(StrictModel):
     title: str = "New session"
     mode: str = "build"
     model_ref: str | None = None
+    reasoning_effort: ReasoningEffort | None = None
     permission_level: PermissionLevel | None = None
 
 
 class SessionPatch(PatchModel):
-    nullable_fields: ClassVar[frozenset[str]] = frozenset({"model_ref"})
+    nullable_fields: ClassVar[frozenset[str]] = frozenset({"model_ref", "reasoning_effort"})
     title: str | None = None
     mode: str | None = None
     model_ref: str | None = None
+    reasoning_effort: ReasoningEffort | None = None
     archived: StrictBool | None = None
     permission_level: PermissionLevel | None = None
 
@@ -113,6 +115,7 @@ class Session(Resource):
     title: str
     mode: str
     model_ref: str | None = None
+    reasoning_effort: ReasoningEffort | None = None
     permission_level: PermissionLevel | None = None
     execution_mode: ExecutionMode
     parent_session_id: NonemptyString | None = None

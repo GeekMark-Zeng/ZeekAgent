@@ -4,7 +4,7 @@ from typing import Self
 
 from pydantic import Field, field_validator, model_validator
 
-from zeekagent.domain.models import StrictModel
+from zeekagent.domain.models import ReasoningEffort, StrictModel
 from zeekagent.domain.resources import ExecutionMode, NonemptyString, Session, UserInput
 from zeekagent.domain.runs import RunAccepted, Usage
 from zeekagent.security.permissions import PermissionLevel
@@ -16,6 +16,7 @@ class SessionFromMessage(StrictModel):
     input: UserInput
     mode: NonemptyString | None = None
     model_ref: NonemptyString | None = None
+    reasoning_effort: ReasoningEffort | None = None
     permission_level: PermissionLevel = "workspace_full"
 
     @model_validator(mode="after")

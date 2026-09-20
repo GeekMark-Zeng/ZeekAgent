@@ -4,9 +4,8 @@ from typing import Literal
 
 from pydantic import Field
 
-from zeekagent.domain.models import Diagnostic, PositiveInt, StrictModel
+from zeekagent.domain.models import Diagnostic, PositiveInt, ReasoningEffort, StrictModel
 from zeekagent.domain.operations import Digest
-from zeekagent.domain.providers import ReasoningEffort
 from zeekagent.domain.resources import Resource
 from zeekagent.domain.runs import CheckpointRef, NonnegativeInt, Usage
 

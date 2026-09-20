@@ -13,6 +13,7 @@ from zeekagent.configuration.files import document_digest, load_document
 from zeekagent.configuration.mcp_bindings import freeze_tools
 from zeekagent.configuration.mcp_catalog import McpCatalog
 from zeekagent.configuration.model_selection import ModelResolver
+from zeekagent.configuration.reasoning import with_reasoning_effort
 from zeekagent.configuration.skill_catalog import SkillCatalog
 from zeekagent.configuration.tool_permissions import tool_permissions
 from zeekagent.configuration.workflow_tools import freeze_workflows
@@ -133,6 +134,8 @@ class RunConfigurationResolver:
         except ServiceError as error:
             if require_model or error.details.get("configuration_required") != "model_ref":
                 raise
+        if binding is not None:
+            binding = with_reasoning_effort(binding, session.reasoning_effort)
         fallback_bindings = []
         seen = {(binding.provider_resource_id, binding.profile.name)} if binding else set()
         for reference in binding.provider.fallback_model_refs if binding else []:

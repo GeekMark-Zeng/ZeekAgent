@@ -10,7 +10,7 @@ from pydantic import ConfigDict, Field, StrictBool, field_validator, model_valid
 from zeekagent.domain.cloud_identity import CloudIdentityOptions, secret_identity
 from zeekagent.domain.configuration import ResourceSource, WriteScope
 from zeekagent.domain.model_wrappers import KalibrOptions, SpendGuardOptions
-from zeekagent.domain.models import Diagnostic, PositiveInt, StrictModel
+from zeekagent.domain.models import Diagnostic, PositiveInt, ReasoningEffort, StrictModel
 from zeekagent.domain.oci import OCIOptions
 from zeekagent.domain.provider_integrations import (
     IntegrationId,
@@ -27,7 +27,6 @@ from zeekagent.domain.resources import (
 )
 
 ModelSource = Literal["turn", "session", "agent", "workspace", "service"]
-ReasoningEffort = Annotated[str, Field(pattern=r"^[a-z][a-z0-9_-]{0,31}$")]
 
 
 def http_api_url(value: str) -> str:

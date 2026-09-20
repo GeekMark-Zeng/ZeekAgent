@@ -1,5 +1,7 @@
 # OpenAPI 文档验证记录
 
+2026-09-20 rc.75：会话reasoning_effort、首轮输入、PATCH空值语义及工作区导出Schema同步。154操作/114路径/316模型不变，模块化YAML与分发JSON一致，两个入口均通过openapi-spec-validator。首轮/PATCH实际响应、导出数据按发布Schema验证通过；64项服务端定向结果见[实施记录](../../implementation/progress.md)。
+
 2026-09-20 rc.73：WorkingCopy新增storage_mode，直接工作区与分叉/应用语义更新；154操作、114路径、316Schema。模块化YAML/JSON一致性通过，单文件标准校验通过。workspace-bundle发布Schema补齐已有生命周期字段，真实编辑审批导出包验证通过。详细回归结果见[实施记录](../../implementation/progress.md)。
 
 2026-09-19 rc.72：意图输出额度改为可空正整数，默认null继承模型配置；公开设置API验证16000/null往返及设计Schema通过，模块化YAML/分发JSON一致性通过。仍为154操作/114路径/316Schema，无数据库迁移；路由与预算回归见[实施记录](../../implementation/progress.md)。

@@ -6,6 +6,13 @@
 
 设计基线为 [架构](../architecture/architecture-design.md)、D01–D74、[122 项需求](../requirements/requirements-coverage.md)、[运行契约](../architecture/api-runtime-contract.md)、[存储与工作流契约](../architecture/storage-workflow-contract.md) 和 [OpenAPI](../api/openapi/README.md)。历史文档中“待授权实现”的文字描述设计阶段，本次明确授权已满足该门槛。
 
+## SM01：会话模型思考强度（2026-09-20）
+
+- [x] rc.75 首轮创建、Session读取/版本化更新和0036迁移；null继承模型默认。
+- [x] 新轮次能力校验与配置冻结，实际模型请求/Context记录、独立会话、分叉及导出/导入边界。
+- [x] 64个不同服务定向场景通过；Ruff、受影响源码类型检查、YAML/JSON标准校验及发布Schema同步。
+- [x] 客户端独立消费公开HTTP API，界面入口与交付由S54记录；未修改真实会话或发起付费模型请求。
+
 ## SP01：会话权限与交互修复（2026-09-20）
 
 - [x] rc.74 会话 permission_level 创建、读取、版本化更新和迁移，活动主/子 Agent 工具实时复判。

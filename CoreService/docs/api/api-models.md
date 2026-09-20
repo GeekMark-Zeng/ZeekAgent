@@ -829,6 +829,8 @@ object
 
 ### `Session`
 
+rc.75 新增可选 `reasoning_effort: string | null`，默认 null。非空值仅覆盖当前选中主模型的思考强度，在新轮次生效；格式、能力校验和冻结语义见[会话模型设置](../implementation/session-model-settings.md)。
+
 | 字段 | 类型 | 必填 | 默认值 | 说明 |
 |---|---|---|---|---|
 | `id` | string | 是 | - | Opaque resource identifier. minLength=1 |
@@ -859,6 +861,7 @@ object
 | `input` | [UserInput](#userinput) | 是 | - | 必须有非空白文本、图片或附件 |
 | `mode` | string / null | 否 | null | 省略/null 使用工作区默认主 Agent，否则使用 build |
 | `model_ref` | string / null | 否 | null | 指定会话模型；null 按 Agent、工作区、服务默认值解析 |
+| `reasoning_effort` | string / null | 否 | null | 会话主模型思考强度；null 继承模型配置的默认值 |
 
 拒绝未声明字段，包括 `title`。旧 `SessionCreate` 已从公共 API 移除。
 
@@ -886,6 +889,8 @@ object
 Job.kind / JobResult 联合类型加入 session_title；Job 失败时由 diagnostics 提供原因。手动改名会阻止自动覆盖，applied=false 不代表主任务失败。
 
 ### `SessionPatch`
+
+rc.75 新增 `reasoning_effort: string | null`：省略保持原值，null 恢复模型默认。仍要求最新 If-Match；之后接受的 Run 冻结该设置，不回写活动或已排队 Run。
 
 | 字段 | 类型 | 必填 | 默认值 | 说明 |
 |---|---|---|---|---|

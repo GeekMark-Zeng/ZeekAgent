@@ -2,7 +2,9 @@
 
 [返回文档总索引](../../README.md)
 
-规范版本：OpenAPI 3.1.0；API 版本：1.0.0-rc.74。当前为完整的 V1 设计规范，尚不是从运行中的 FastAPI 服务导出的结果。
+规范版本：OpenAPI 3.1.0；API 版本：1.0.0-rc.75。当前为完整的 V1 设计规范，尚不是从运行中的 FastAPI 服务导出的结果。
+
+rc.75 新增会话 reasoning_effort，可在首轮指定或版本化更新，null 恢复模型默认；只影响之后接受的新轮次。见[会话模型设置](../../implementation/session-model-settings.md)。
 
 rc.74 新增会话 permission_level，支持运行中即时修改；见[会话权限](../../implementation/session-permissions.md)与[兼容记录](../breaking-changes.md)。
 

@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 import yaml
+from jsonschema import Draft202012Validator
 
 from tests.api.contracts import assert_design_schema
 from tests.api.test_artifacts import PNG, upload
@@ -59,7 +60,11 @@ async def test_history_images_and_memory_are_frozen_at_acceptance(app, client, w
     _, identifier = workspace
     session = await seed_session(
         client,
-        json={"workspace_id": identifier, "execution_mode": "trusted_local"},
+        json={
+            "workspace_id": identifier,
+            "execution_mode": "trusted_local",
+            "reasoning_effort": "high",
+        },
         headers={"Idempotency-Key": "session"},
     )
     assert session.status_code == 201, session.text
@@ -93,6 +98,13 @@ async def test_history_images_and_memory_are_frozen_at_acceptance(app, client, w
     assert changed.status_code == 200, changed.text
     assert (await accept(client, identifier, ["sessions", "memories"])).json() == accepted.json()
     document, files = await execute(app)
+    assert document["sessions"][0]["session"]["reasoning_effort"] == "high"
+    schema = json.loads(
+        (Path(__file__).parents[2] / "docs/api/workspace-bundle.schema.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    Draft202012Validator(schema).validate(document)
     text = files["workspace.json"].decode()
     assert "Before export" in text and "After export" not in text and "Later memory" not in text
     assert document["memories"][0]["never_forget"] is True

@@ -4,6 +4,8 @@
 
 当前会话权限：[会话独立权限与即时生效（rc.74）](implementation/session-permissions.md)。在输入框修改权限，适用于活动运行后续工具调用。
 
+当前模型设置：[会话独立思考强度（rc.75）](implementation/session-model-settings.md)。在新轮次生效，保留模型默认值和已接受运行的冻结配置。
+
 当前增强：[编码行为与上下文](implementation/coding-context.md) · [编码评测操作手册](implementation/coding-evaluation.md)。
 
 发布候选入口：[0.1.0rc2 编码能力增强](release/rc2.md) · [0.1.0rc1 历史材料](release/README.md)。
