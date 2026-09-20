@@ -354,97 +354,106 @@ export function Composer({
               ))}
             </div>
           )}
-          <div className="composer-toolbar">
-            <div className="composer-context">
-              <IconButton
-                icon="attach"
-                label={uploading ? "Uploading…" : "Attach text or images"}
-                disabled={
-                  uploading ||
-                  sending ||
-                  !connected ||
-                  (!sessionId && creationStarted)
-                }
-                onClick={() => void attach()}
-              />
-              <span className="workspace-chip">
-                <Glyph name="folder" size={14} />
-                {session.workspace_id ? "Workspace" : "No workspace"}
-              </span>
-            </div>
-            <div className="composer-actions">
-              {onDraftChange && (
-                <MenuSelect
-                  label="Execution mode"
-                  icon="shield"
-                  value={text(session.execution_mode, "trusted_local")}
-                  className="execution-picker"
-                  disabled={sending || creationStarted}
-                  options={[
-                    {
-                      value: "trusted_local",
-                      label: t("Trusted local"),
-                      icon: "folder",
-                    },
-                    { value: "isolated", label: t("Isolated"), icon: "shield" },
-                  ]}
-                  onChange={(value) =>
-                    onDraftChange({ ...session, execution_mode: value })
-                  }
-                />
-              )}
+          <ComposerSettings
+            session={session}
+            disabled={sending || (!sessionId && creationStarted)}
+            onBusyChange={setUpdatingSettings}
+            onDraftChange={onDraftChange}
+          >
+            {({ permissions, controls }) => (
+              <div className="composer-toolbar">
+                <div className="composer-context">
+                  <IconButton
+                    icon="attach"
+                    label={uploading ? "Uploading…" : "Attach text or images"}
+                    disabled={
+                      uploading ||
+                      sending ||
+                      !connected ||
+                      (!sessionId && creationStarted)
+                    }
+                    onClick={() => void attach()}
+                  />
+                  <span className="workspace-chip">
+                    <Glyph name="folder" size={14} />
+                    {session.workspace_id ? "Workspace" : "No workspace"}
+                  </span>
+                  {permissions}
+                </div>
+                <div className="composer-actions">
+                  {onDraftChange && (
+                    <MenuSelect
+                      label="Execution mode"
+                      icon="shield"
+                      value={text(session.execution_mode, "trusted_local")}
+                      className="execution-picker"
+                      disabled={sending || creationStarted}
+                      options={[
+                        {
+                          value: "trusted_local",
+                          label: t("Trusted local"),
+                          icon: "folder",
+                        },
+                        {
+                          value: "isolated",
+                          label: t("Isolated"),
+                          icon: "shield",
+                        },
+                      ]}
+                      onChange={(value) =>
+                        onDraftChange({ ...session, execution_mode: value })
+                      }
+                    />
+                  )}
 
-              {busy && (
-                <MenuSelect
-                  label="Message action while running"
-                  value={busyAction}
-                  icon="right"
-                  className="running-action-picker"
-                  disabled={sending}
-                  onChange={setBusyAction}
-                  options={[
-                    {
-                      value: "steer",
-                      label: t("Steer"),
-                      description: t("Guide the active run"),
-                      icon: menuControlIcons.steer,
-                    },
-                    {
-                      value: "queue",
-                      label: t("Queue"),
-                      description: t("Queue a new turn"),
-                      icon: menuControlIcons.queue,
-                    },
-                  ]}
-                />
-              )}
-              <ComposerSettings
-                session={session}
-                disabled={sending || (!sessionId && creationStarted)}
-                onBusyChange={setUpdatingSettings}
-                onDraftChange={onDraftChange}
-              />
-              {busy ? (
-                <IconButton
-                  className="send-button stop-button"
-                  icon="stop"
-                  label="Cancel run"
-                  disabled={
-                    !connected || cancelling || run.status === "cancelling"
-                  }
-                  onClick={() => void cancel()}
-                />
-              ) : (
-                <IconButton
-                  className="send-button"
-                  icon="send"
-                  label="Send message"
-                  disabled={sendBlocked}
-                  onClick={() => void send()}
-                />
-              )}
-            </div>
-          </div>
+                  {busy && (
+                    <MenuSelect
+                      label="Message action while running"
+                      value={busyAction}
+                      icon="right"
+                      className="running-action-picker"
+                      disabled={sending}
+                      onChange={setBusyAction}
+                      options={[
+                        {
+                          value: "steer",
+                          label: t("Steer"),
+                          description: t("Guide the active run"),
+                          icon: menuControlIcons.steer,
+                        },
+                        {
+                          value: "queue",
+                          label: t("Queue"),
+                          description: t("Queue a new turn"),
+                          icon: menuControlIcons.queue,
+                        },
+                      ]}
+                    />
+                  )}
+                  {controls}
+                  {busy ? (
+                    <IconButton
+                      className="send-button stop-button"
+                      icon="stop"
+                      label="Cancel run"
+                      disabled={
+                        !connected || cancelling || run.status === "cancelling"
+                      }
+                      onClick={() => void cancel()}
+                    />
+                  ) : (
+                    <IconButton
+                      className="send-button"
+                      icon="send"
+                      label="Send message"
+                      disabled={sendBlocked}
+                      onClick={() => void send()}
+                    />
+                  )}
+                </div>
+              </div>
+            )}
+          </ComposerSettings>
         </div>
         {!sessionId && sending && creationStarted && !onPendingInput && (
           <p className="composer-retry-note" role="status">

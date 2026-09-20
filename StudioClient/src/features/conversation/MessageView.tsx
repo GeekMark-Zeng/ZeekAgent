@@ -70,11 +70,7 @@ export const MessageView = memo(function MessageView({
       >
         <div className="message-content">
           <header>
-            <strong>
-              {message.role === "user"
-                ? "You"
-                : text(message.agent_name, "ZeekAgent")}
-            </strong>
+            {message.role === "user" && <strong>You</strong>}
             <time>
               {text(message.created_at)
                 ? new Date(text(message.created_at)).toLocaleTimeString([], {

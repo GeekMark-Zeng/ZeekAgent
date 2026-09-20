@@ -4,15 +4,15 @@
 
 | 产物 | 字节数 | SHA-256 |
 |---|---:|---|
-| `src-tauri/target/release/zeekagent-studio.exe` | 16917504 | `6880057261d9decb6fbcde439e3e40f51658f8eb86639a2c521d9642820a53f4` |
+| `src-tauri/target/release/zeekagent-studio.exe` | 16917504 | `6c2a8656962d9f10ecb158d19cfa35d897481f7709ab6364e149faa24240bc76` |
 | `src-tauri/target/release/zeekagent-core.exe` | 232448 | `01073cb9d92d2596b6822bf520d0fa5a64e88dff935ca2634c0d63405f9c4cb9` |
-| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 56554089 | `7ecff1f2946f78260e1aaae764afa81e6e258983d3f11270d40ea66ce5815d59` |
+| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 56552344 | `a9b0a81e8df1c4c6da6f1cc22dea9c465869ebe05842425ce56b94fbfa61541e` |
 
 产物保留在本机构建目录，不提交二进制到 Git。使用 `npm run desktop:build` 可重新构建。
 
-最新产物为S52：会话独立权限与即时生效、子Agent独立输出页签及动画、移除消息头像、专用工作区编辑表单、验证说明和一键结束选项，以及首发消息提交反馈。TypeScript/Vite、Rust release和NSIS最终构建成功；51个不同前端场景、5项契约、4项随包运行时检查通过。服务端228个定向场景最终通过，失败仅定向修复复跑，未再次运行全量套件。深/浅主题、中/英文与620px宽浏览器布局已检查，减少动态效果模式下的状态动画也确认在播放。
+最新产物为S53：权限选择移至输入框左侧，工作区权限与完全权限分别使用盾牌和钥匙图标；消息标题隐藏Agent身份，保留时间、状态和操作。32项定向前端回归、TypeScript及775项静态中文文案检查通过，深色英文宽布局、浅色中文390px面板与权限菜单展开已检查。TypeScript/Vite、Rust release和NSIS构建完成，最终校验值见上表。本轮只修改客户端展示，未运行全量套件或重复未变化的服务/Rust运行时测试。
 
-两份随包运行时的30个修改模块与当前CoreService源码逐字一致，sourceHash为 `6788865f299cd97305a0c76fd08ce4eb55ece55defad258b0456e00c10fb14bd`。开发用户重启 `npm run desktop:dev` 后继续使用core-dev历史；release模式使用独立core目录。服务升级自动备份并执行0035迁移；没有自动更改真实会话的权限选择或重试真实模型任务。会话权限在输入框修改，模式/模型仍在新轮次生效。
+内置CoreService沿用S52运行时，构建脚本确认内容仍为最新。S52已验证两份随包运行时的30个修改模块与当前CoreService源码逐字一致，sourceHash为 `6788865f299cd97305a0c76fd08ce4eb55ece55defad258b0456e00c10fb14bd`；当时51项前端、5项契约、4项随包运行时及228项服务端定向检查最终通过。开发用户重启 `npm run desktop:dev` 后继续使用core-dev历史；release模式使用独立core目录。服务升级自动备份并执行0035迁移；没有自动更改真实会话的权限选择或重试真实模型任务。会话权限在输入框修改，模式/模型仍在新轮次生效。
 
 ## 历史阶段验收记录
 

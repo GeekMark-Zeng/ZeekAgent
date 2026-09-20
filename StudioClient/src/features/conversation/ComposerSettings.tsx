@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "../../state/queries";
 import { useClient } from "../../state/client-context";
 import {
@@ -21,11 +21,16 @@ export function ComposerSettings({
   disabled,
   onBusyChange,
   onDraftChange,
+  children,
 }: {
   session: RecordValue;
   disabled: boolean;
   onBusyChange: (busy: boolean) => void;
   onDraftChange?: (value: RecordValue) => void;
+  children: (slots: {
+    permissions: ReactNode;
+    controls: ReactNode;
+  }) => ReactNode;
 }) {
   const { api, notice, connected, endpoint } = useClient();
   const t = useTranslation();
@@ -155,47 +160,50 @@ export function ComposerSettings({
     }
   };
   const unavailable = disabled || busy || !connected;
-  return (
+  const permissions = (
+    <MenuSelect
+      label="Session permissions"
+      icon="shield"
+      className="permission-picker"
+      align="start"
+      value={text(
+        session.permission_level,
+        onDraftChange ? "workspace_full" : "",
+      )}
+      disabled={unavailable}
+      hint="Takes effect immediately for subsequent tool calls"
+      options={[
+        ...(!onDraftChange && !session.permission_level
+          ? [{ value: "", label: t("Choose permissions"), disabled: true }]
+          : []),
+        {
+          value: "workspace_readonly",
+          label: t("Read only"),
+          description: t("Read workspace files without changing them"),
+          icon: "book",
+        },
+        {
+          value: "workspace_full",
+          label: t("Workspace access"),
+          description: t(
+            "Edit workspace files. Shell requires isolated execution or Full access.",
+          ),
+          icon: "shield",
+        },
+        {
+          value: "full",
+          label: t("Full access"),
+          description: t(
+            "Allow local file changes and native shell commands for this session",
+          ),
+          icon: "key",
+        },
+      ]}
+      onChange={(value) => void change({ permission_level: value })}
+    />
+  );
+  const controls = (
     <div className="composer-settings">
-      <MenuSelect
-        label="Session permissions"
-        icon="shield"
-        className="permission-picker"
-        value={text(
-          session.permission_level,
-          onDraftChange ? "workspace_full" : "",
-        )}
-        disabled={unavailable}
-        hint="Takes effect immediately for subsequent tool calls"
-        options={[
-          ...(!onDraftChange && !session.permission_level
-            ? [{ value: "", label: t("Choose permissions"), disabled: true }]
-            : []),
-          {
-            value: "workspace_readonly",
-            label: t("Read only"),
-            description: t("Read workspace files without changing them"),
-            icon: "book",
-          },
-          {
-            value: "workspace_full",
-            label: t("Workspace access"),
-            description: t(
-              "Edit workspace files. Shell requires isolated execution or Full access.",
-            ),
-            icon: "folder",
-          },
-          {
-            value: "full",
-            label: t("Full access"),
-            description: t(
-              "Allow local file changes and native shell commands for this session",
-            ),
-            icon: "shield",
-          },
-        ]}
-        onChange={(value) => void change({ permission_level: value })}
-      />
       <MenuSelect
         label="Agent mode"
         icon="code"
@@ -255,4 +263,5 @@ export function ComposerSettings({
       />
     </div>
   );
+  return children({ permissions, controls });
 }

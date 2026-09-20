@@ -153,6 +153,13 @@ it("keeps a draft and waits for the model update before sending with the new sel
     (screen.getByRole("button", { name: "Send message" }) as HTMLButtonElement)
       .disabled,
   ).toBe(true);
+  expect(
+    (
+      screen.getByRole("button", {
+        name: "Session permissions",
+      }) as HTMLButtonElement
+    ).disabled,
+  ).toBe(true);
   fireEvent.keyDown(screen.getByRole("textbox", { name: "Message" }), {
     key: "Enter",
   });
@@ -247,8 +254,14 @@ it("saves the default model as null using the latest session version", async () 
 });
 
 it("changes the current session permission immediately without patching workspace configuration", async () => {
-  const { mutate, context } = setup();
-  fireEvent.click(screen.getByRole("button", { name: "Session permissions" }));
+  const { mutate, context, container } = setup();
+  const permissions = screen.getByRole("button", {
+    name: "Session permissions",
+  });
+  expect(
+    container.querySelector(".composer-context")?.contains(permissions),
+  ).toBe(true);
+  fireEvent.click(permissions);
   fireEvent.click(screen.getByRole("option", { name: /Full access/ }));
   await waitFor(() =>
     expect(mutate).toHaveBeenCalledWith(

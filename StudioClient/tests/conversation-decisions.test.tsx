@@ -54,6 +54,46 @@ it("renders user and agent messages without role-dependent avatars", () => {
   expect(container.querySelector(".avatar")).toBeNull();
 });
 
+it("keeps message timing and actions without showing agent identity labels", () => {
+  const createdAt = "2026-09-20T00:58:00Z";
+  const { container } = show(
+    <>
+      {[
+        { role: "assistant", agent_name: "builtin:build" },
+        { role: "tool", agent_name: "builtin:tester" },
+        { role: "assistant" },
+      ].map((author, index) => (
+        <MessageView
+          key={index}
+          message={{
+            id: `m${index}`,
+            ...author,
+            created_at: createdAt,
+            content_blocks: [{ type: "text", text: "Task output" }],
+          }}
+        />
+      ))}
+    </>,
+  );
+  expect(screen.queryByText("builtin:build")).toBeNull();
+  expect(screen.queryByText("builtin:tester")).toBeNull();
+  expect(screen.queryByText("ZeekAgent")).toBeNull();
+  const times = [...container.querySelectorAll("time")];
+  expect(times).toHaveLength(3);
+  expect(times.map((time) => time.textContent)).toEqual(
+    Array(3).fill(
+      new Date(createdAt).toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+      }),
+    ),
+  );
+  expect(
+    screen.getAllByRole("button", { name: "Fork from message" }),
+  ).toHaveLength(3);
+  expect(screen.getAllByText("Task output")).toHaveLength(3);
+});
+
 it("submits a suggested answer without making the user type it again", async () => {
   show(
     <QuestionCard
