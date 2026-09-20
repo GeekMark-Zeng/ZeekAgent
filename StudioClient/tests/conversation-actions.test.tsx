@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { useState, type ComponentProps } from "react";
 import {
   act,
   cleanup,
@@ -23,6 +24,17 @@ import {
 import { ClientTestContext, clientContext } from "./client-test-context";
 import { translate } from "../src/i18n";
 const t = (label: string) => translate(label, "zh-CN");
+function ComposerWithToolbar(props: ComponentProps<typeof Composer>) {
+  const [toolbarTarget, setToolbarTarget] = useState<HTMLDivElement | null>(
+    null,
+  );
+  return (
+    <>
+      <div ref={setToolbarTarget} />
+      <Composer {...props} toolbarTarget={toolbarTarget} />
+    </>
+  );
+}
 beforeEach(() =>
   bridge.request.mockResolvedValue({
     status: 202,
@@ -38,7 +50,7 @@ it("queues a new turn without changing the displayed active run", async () => {
   const onRun = vi.fn();
   render(
     <ClientTestContext value={clientContext()}>
-      <Composer
+      <ComposerWithToolbar
         session={{ id: "s1", mode: "plan", model_ref: "p/m" }}
         run={{ id: "r1", version: 7, generation: 3, status: "running" }}
         onRun={onRun}

@@ -100,7 +100,9 @@ function SessionConversation({
   }));
   const [pendingInput, setPendingInput] = useState<RecordValue | null>(null);
   const [viewingAgent, setViewingAgent] = useState("");
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [toolbarTarget, setToolbarTarget] = useState<HTMLDivElement | null>(
+    null,
+  );
   const [runId, setRunId] = useState(
     text(session.active_run_id) ||
       text(record(api.sessionStart(selectedSessionId)?.run).run_id),
@@ -212,11 +214,9 @@ function SessionConversation({
                   })}
                 </div>
                 <div className="actions">
-                  <IconButton
-                    className="icon-button session-settings-trigger"
-                    icon="settings"
-                    label="Session settings"
-                    onClick={() => setSettingsOpen(true)}
+                  <div
+                    className="session-runtime-controls"
+                    ref={setToolbarTarget}
                   />
                   <IconButton
                     icon="fork"
@@ -425,8 +425,7 @@ function SessionConversation({
                         draftKey={draftKey}
                         onSessionCreated={onSessionCreated}
                         onPendingInput={setPendingInput}
-                        settingsOpen={settingsOpen}
-                        onSettingsClose={() => setSettingsOpen(false)}
+                        toolbarTarget={toolbarTarget}
                         onDraftChange={
                           !selectedSessionId ? setDraftSettings : undefined
                         }

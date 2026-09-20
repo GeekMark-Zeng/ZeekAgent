@@ -23,16 +23,17 @@ afterEach(() => {
 });
 function Harness() {
   const session = useCurrentSession();
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [toolbarTarget, setToolbarTarget] = useState<HTMLDivElement | null>(
+    null,
+  );
   return (
     <>
-      <button onClick={() => setSettingsOpen(true)}>Session settings</button>
+      <div className="session-runtime-controls" ref={setToolbarTarget} />
       <Composer
         session={session.row}
         run={{}}
         onRun={vi.fn()}
-        settingsOpen={settingsOpen}
-        onSettingsClose={() => setSettingsOpen(false)}
+        toolbarTarget={toolbarTarget}
       />
     </>
   );
@@ -119,13 +120,19 @@ function setup() {
   return { ...view, context, session, mutate };
 }
 
-it("keeps only permissions and a searchable model selector beside send", async () => {
+it("places agent mode beside permissions and keeps the searchable model selector beside send", async () => {
   const { container, mutate } = setup();
   const toolbar = container.querySelector(".composer-toolbar")!;
   const model = screen.getByRole("button", { name: "Session model" });
   expect(toolbar.contains(model)).toBe(true);
-  expect(screen.queryByRole("button", { name: "Agent mode" })).toBeNull();
-  expect(screen.queryByRole("button", { name: "Execution mode" })).toBeNull();
+  expect(
+    container
+      .querySelector(".composer-context")
+      ?.contains(screen.getByRole("button", { name: "Agent mode" })),
+  ).toBe(true);
+  expect(
+    toolbar.contains(screen.getByRole("button", { name: "Execution mode" })),
+  ).toBe(false);
   expect(toolbar.querySelector(".workspace-chip")).toBeNull();
   expect(
     toolbar.contains(screen.getByRole("button", { name: "Send message" })),
@@ -301,13 +308,11 @@ it("uses the current session workspace and includes custom main agents", async (
       ],
     },
   );
-  fireEvent.click(screen.getByRole("button", { name: "Session settings" }));
+  fireEvent.click(screen.getByRole("button", { name: "Agent mode" }));
   expect(
     screen.queryByRole("option", { name: "other-workspace-agent" }),
   ).toBeNull();
-  fireEvent.change(screen.getByRole("combobox", { name: "Agent mode" }), {
-    target: { value: "architect" },
-  });
+  fireEvent.click(screen.getByRole("option", { name: "architect" }));
   await waitFor(() =>
     expect(mutate).toHaveBeenCalledWith(
       "patchSession",

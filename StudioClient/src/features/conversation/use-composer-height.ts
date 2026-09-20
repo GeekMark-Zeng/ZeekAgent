@@ -6,7 +6,7 @@ export function useComposerHeight(value: string) {
     const input = ref.current;
     if (!input) return;
     const pane = input.closest<HTMLElement>(".chat-pane");
-    const minimum = parseFloat(getComputedStyle(input).minHeight) || 36;
+    const minimum = parseFloat(getComputedStyle(input).minHeight) || 76;
     const maximum = Math.max(
       minimum,
       Math.min(

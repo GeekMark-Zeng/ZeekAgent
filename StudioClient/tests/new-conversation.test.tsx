@@ -166,6 +166,17 @@ it("shows the first message and animated submission state while session admissio
       ?.textContent,
   ).toContain("Fix the build");
   expect(pending.querySelector(".agent-spinner")).not.toBeNull();
+  expect(
+    (
+      screen.getByRole("button", {
+        name: "Execution mode",
+      }) as HTMLButtonElement
+    ).disabled,
+  ).toBe(true);
+  expect(
+    (screen.getByRole("button", { name: "Agent mode" }) as HTMLButtonElement)
+      .disabled,
+  ).toBe(true);
   await act(async () => finish(response(started)));
   await waitFor(() =>
     expect(
@@ -322,6 +333,13 @@ it("reuses the creation identity after an unconfirmed response", async () => {
     (screen.getByRole("textbox", { name: "Message" }) as HTMLTextAreaElement)
       .readOnly,
   ).toBe(true);
+  expect(
+    (
+      screen.getByRole("button", {
+        name: "Execution mode",
+      }) as HTMLButtonElement
+    ).disabled,
+  ).toBe(true);
   fireEvent.click(screen.getByRole("button", { name: "Send message" }));
   await waitFor(() => expect(calls("getRun").length).toBeGreaterThan(0));
   expect(calls("createSessionFromMessage")[1][1]).toEqual(
@@ -354,16 +372,16 @@ it("prevents duplicate submissions and keeps a newer blank conversation selected
   ).toBe("");
 });
 
-it("edits draft model and execution preferences without creating or patching a session", async () => {
+it("selects execution from the header and agent mode from the composer before creating a session", async () => {
   setup();
-  fireEvent.click(screen.getByRole("button", { name: "Session settings" }));
-  fireEvent.change(screen.getByRole("combobox", { name: "Agent mode" }), {
-    target: { value: "plan" },
-  });
-  fireEvent.change(screen.getByRole("combobox", { name: "Execution mode" }), {
-    target: { value: "isolated" },
-  });
-  fireEvent.click(screen.getByRole("button", { name: "Close dialog" }));
+  expect(screen.queryByRole("button", { name: "Session settings" })).toBeNull();
+  const execution = screen.getByRole("button", { name: "Execution mode" });
+  expect(execution.closest(".session-runtime-controls")).toBeTruthy();
+  expect(execution.closest(".composer")).toBeNull();
+  fireEvent.click(execution);
+  fireEvent.click(screen.getByRole("option", { name: "Isolated" }));
+  fireEvent.click(screen.getByRole("button", { name: "Agent mode" }));
+  fireEvent.click(screen.getByRole("option", { name: "Plan" }));
   expect(calls("createSessionFromMessage")).toHaveLength(0);
   expect(calls("patchSession")).toHaveLength(0);
   typeMessage();
@@ -375,6 +393,15 @@ it("edits draft model and execution preferences without creating or patching a s
     mode: "plan",
     execution_mode: "isolated",
   });
+  await waitFor(() =>
+    expect(
+      (
+        screen.getByRole("button", {
+          name: "Execution mode",
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true),
+  );
 });
 
 it("starts with editable blank input when leaving a previously promoted draft session", async () => {
@@ -519,18 +546,15 @@ it("unlocks a rejected first message so the user can edit content and choose a m
   fireEvent.keyDown(screen.getByRole("slider", { name: "Reasoning effort" }), {
     key: "Escape",
   });
-  fireEvent.click(screen.getByRole("button", { name: "Session settings" }));
   expect(
     (
-      screen.getByRole("combobox", {
+      screen.getByRole("button", {
         name: "Execution mode",
-      }) as HTMLSelectElement
+      }) as HTMLButtonElement
     ).disabled,
   ).toBe(false);
-  fireEvent.change(screen.getByRole("combobox", { name: "Agent mode" }), {
-    target: { value: "plan" },
-  });
-  fireEvent.click(screen.getByRole("button", { name: "Close dialog" }));
+  fireEvent.click(screen.getByRole("button", { name: "Agent mode" }));
+  fireEvent.click(screen.getByRole("option", { name: "Plan" }));
   fireEvent.click(screen.getByRole("button", { name: "Send message" }));
   await waitFor(() =>
     expect(calls("createSessionFromMessage")).toHaveLength(2),

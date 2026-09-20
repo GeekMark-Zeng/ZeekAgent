@@ -105,12 +105,16 @@ function setup() {
 
 it("grows with multiline input and shrinks after deleting text", () => {
   const input = setup();
-  fireEvent.change(input, {
-    target: { value: "First line\nSecond line\nThird line" },
-  });
+  expect(input.rows).toBe(3);
   expect(input.style.height).toBe("76px");
+  fireEvent.change(input, {
+    target: {
+      value: "First line\nSecond line\nThird line\nFourth line\nFifth line",
+    },
+  });
+  expect(input.style.height).toBe("116px");
   fireEvent.change(input, { target: { value: "Short" } });
-  expect(input.style.height).toBe("36px");
+  expect(input.style.height).toBe("76px");
   expect(input.style.overflowY).toBe("hidden");
 });
 
@@ -122,7 +126,7 @@ it("caps long drafts within the conversation pane and scrolls only the input", (
   expect(input.style.height).toBe("200px");
   expect(input.style.overflowY).toBe("auto");
   fireEvent.change(input, { target: { value: "" } });
-  expect(input.style.height).toBe("36px");
+  expect(input.style.height).toBe("76px");
   expect(input.style.overflowY).toBe("hidden");
 });
 
@@ -161,7 +165,7 @@ it("preserves the reading position on pane resize and edits earlier in a long dr
 it("remeasures wrapped text when the docked pane changes width or height", () => {
   const input = setup();
   fireEvent.change(input, { target: { value: "x".repeat(90) } });
-  expect(input.style.height).toBe("56px");
+  expect(input.style.height).toBe("76px");
   width = 200;
   act(() =>
     observers.forEach((callback) => callback([], {} as ResizeObserver)),
@@ -175,11 +179,11 @@ it("remeasures wrapped text when the docked pane changes width or height", () =>
   expect(input.style.overflowY).toBe("auto");
 });
 
-it("returns to one line after a successful send clears the draft", async () => {
+it("retains room for three lines after a successful send clears the draft", async () => {
   const input = setup();
   fireEvent.change(input, { target: { value: "First\nSecond\nThird" } });
   expect(input.style.height).toBe("76px");
   fireEvent.click(screen.getByRole("button", { name: "Send message" }));
   await waitFor(() => expect(input.value).toBe(""));
-  expect(input.style.height).toBe("36px");
+  expect(input.style.height).toBe("76px");
 });

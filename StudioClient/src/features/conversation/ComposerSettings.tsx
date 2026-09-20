@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { useQuery } from "../../state/queries";
 import { useClient } from "../../state/client-context";
 import {
@@ -16,7 +17,7 @@ import { MenuSelect, type MenuOption } from "../shared/MenuSelect";
 import { menuControlIcons } from "../shared/menu-control-icons";
 import { LoadMore } from "../shared/LoadMore";
 import { SessionReasoningControl } from "./SessionReasoningControl";
-import { SessionSettingsDialog } from "./SessionSettingsDialog";
+import { ConversationRuntimeControls } from "./ConversationRuntimeControls";
 
 export function ComposerSettings({
   session,
@@ -24,9 +25,7 @@ export function ComposerSettings({
   onBusyChange,
   onDraftChange,
   children,
-  settingsOpen,
-  onSettingsClose,
-  workspaceName,
+  toolbarTarget,
   running,
   busyAction,
   onBusyActionChange,
@@ -35,14 +34,13 @@ export function ComposerSettings({
   disabled: boolean;
   onBusyChange: (busy: boolean) => void;
   onDraftChange?: (value: RecordValue) => void;
-  settingsOpen: boolean;
-  onSettingsClose: () => void;
-  workspaceName: string;
+  toolbarTarget?: HTMLElement | null;
   running: boolean;
   busyAction: string;
   onBusyActionChange: (value: string) => void;
   children: (slots: {
     permissions: ReactNode;
+    agentMode: ReactNode;
     controls: ReactNode;
   }) => ReactNode;
 }) {
@@ -127,7 +125,8 @@ export function ComposerSettings({
   if (onDraftChange)
     modes.unshift({
       value: "",
-      label: t("Use workspace default"),
+      label: t("Default"),
+      description: t("Use workspace default"),
       icon: "home",
     });
   if (!modes.some((option) => option.value === mode))
@@ -267,42 +266,53 @@ export function ComposerSettings({
       }
     />
   );
+  const agentMode = (
+    <MenuSelect
+      label="Agent mode"
+      icon="code"
+      className="agent-picker"
+      align="start"
+      value={mode}
+      options={modes}
+      disabled={unavailable}
+      hint="Applies to new turns"
+      onChange={(value) => void change({ mode: value })}
+      footer={
+        agents.error ? (
+          <Button
+            icon="refresh"
+            onClick={() =>
+              void agents.reload().catch((error) => notice(error.message))
+            }
+          >
+            Retry
+          </Button>
+        ) : (
+          <LoadMore
+            operation="listAgents"
+            options={options}
+            data={agents.data}
+          />
+        )
+      }
+    />
+  );
   return (
     <>
-      {children({ permissions, controls })}
-      {settingsOpen && (
-        <SessionSettingsDialog
-          session={session}
-          modes={modes}
-          mode={mode}
-          draft={!!onDraftChange}
-          disabled={unavailable}
-          workspaceName={workspaceName}
-          running={running}
-          busyAction={busyAction}
-          onBusyActionChange={onBusyActionChange}
-          onChange={(body) => void change(body)}
-          onClose={onSettingsClose}
-          agentFooter={
-            agents.error ? (
-              <Button
-                icon="refresh"
-                onClick={() =>
-                  void agents.reload().catch((error) => notice(error.message))
-                }
-              >
-                Retry
-              </Button>
-            ) : (
-              <LoadMore
-                operation="listAgents"
-                options={options}
-                data={agents.data}
-              />
-            )
-          }
-        />
-      )}
+      {children({ permissions, agentMode, controls })}
+      {toolbarTarget &&
+        createPortal(
+          <ConversationRuntimeControls
+            session={session}
+            draft={!!onDraftChange}
+            disabled={unavailable}
+            running={running}
+            busyAction={busyAction}
+            onBusyActionChange={onBusyActionChange}
+            onChange={(body) => void change(body)}
+          />,
+          toolbarTarget,
+        )}
     </>
   );
 }

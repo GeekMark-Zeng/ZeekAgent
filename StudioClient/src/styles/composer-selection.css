@@ -2,9 +2,12 @@
   border-radius: 12px;
   container-type: inline-size;
 }
+.composer textarea {
+  min-height: calc(4.8em + 16px);
+}
 .composer-toolbar {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 8px;
 }
 .composer-context,
@@ -95,6 +98,14 @@
 .permission-picker {
   max-width: 180px;
   flex: 0 1 auto;
+}
+.permission-picker,
+.agent-picker,
+.execution-picker,
+.running-action-picker {
+  border: 0;
+  background: transparent;
+  padding: 0 6px;
 }
 .model-picker {
   max-width: 190px;
@@ -204,19 +215,31 @@
 .reasoning-slider input[aria-disabled="true"] {
   cursor: default;
 }
-.session-settings-dialog {
-  width: min(480px, calc(100vw - 32px));
-}
-.session-toolbar > .actions > .icon-button.session-settings-trigger {
+.session-runtime-controls,
+.execution-mode-control {
   display: inline-flex;
+  align-items: center;
+  gap: 4px;
   flex-shrink: 0;
 }
-.session-settings-workspace {
-  overflow-wrap: anywhere;
-  margin: 0;
-  color: var(--text);
+.execution-picker {
+  max-width: 155px;
 }
-@container (max-width: 340px) {
+.execution-picker:disabled {
+  opacity: 0.8;
+  pointer-events: none;
+}
+.dock-toolbar .phase-strip > span {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+.dock-toolbar .phase-strip {
+  scrollbar-width: none;
+}
+.dock-toolbar .phase-strip::-webkit-scrollbar {
+  display: none;
+}
+@container (max-width: 520px) {
   .composer-toolbar {
     grid-template-columns: auto minmax(0, 1fr);
   }
@@ -228,6 +251,12 @@
   .permission-picker .menu-select-value,
   .permission-picker > svg:last-child {
     display: none;
+  }
+}
+@container (max-width: 300px) {
+  .composer-toolbar {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 2px;
   }
 }
 .running-action-picker {

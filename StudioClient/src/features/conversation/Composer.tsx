@@ -31,8 +31,7 @@ export function Composer({
   onDraftChange,
   onSessionCreated,
   onPendingInput,
-  settingsOpen = false,
-  onSettingsClose = () => {},
+  toolbarTarget,
 }: {
   session: RecordValue;
   run: RecordValue;
@@ -41,8 +40,7 @@ export function Composer({
   onDraftChange?: (value: RecordValue) => void;
   onSessionCreated?: (session: RecordValue) => void;
   onPendingInput?: (input: RecordValue | null) => void;
-  settingsOpen?: boolean;
-  onSettingsClose?: () => void;
+  toolbarTarget?: HTMLElement | null;
 }) {
   const { api, notice, openAction, endpoint, connected } = useClient();
   const sessionId = text(providedSession.id);
@@ -314,7 +312,7 @@ export function Composer({
         <div className="composer">
           <textarea
             ref={input}
-            rows={1}
+            rows={3}
             aria-label="Message"
             autoFocus={!sessionId}
             readOnly={sending || (!sessionId && creationStarted)}
@@ -360,14 +358,12 @@ export function Composer({
             disabled={sending || (!sessionId && creationStarted)}
             onBusyChange={setUpdatingSettings}
             onDraftChange={onDraftChange}
-            settingsOpen={settingsOpen}
-            onSettingsClose={onSettingsClose}
-            workspaceName={text(workspace.row.name)}
+            toolbarTarget={toolbarTarget}
             running={busy}
             busyAction={busyAction}
             onBusyActionChange={setBusyAction}
           >
-            {({ permissions, controls }) => (
+            {({ permissions, agentMode, controls }) => (
               <div className="composer-toolbar">
                 <div className="composer-context">
                   <IconButton
@@ -382,6 +378,7 @@ export function Composer({
                     onClick={() => void attach()}
                   />
                   {permissions}
+                  {agentMode}
                 </div>
                 <div className="composer-actions">
                   {controls}

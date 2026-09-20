@@ -34,16 +34,17 @@ function setup(status = "running") {
   const session = { id: crypto.randomUUID(), version: 1, mode: "build" };
   const run = { id: "run-1", status, version: 4, generation: 2 };
   function Harness({ current }: { current: RecordValue }) {
-    const [settingsOpen, setSettingsOpen] = useState(false);
+    const [toolbarTarget, setToolbarTarget] = useState<HTMLDivElement | null>(
+      null,
+    );
     return (
       <>
-        <button onClick={() => setSettingsOpen(true)}>Session settings</button>
+        <div className="session-runtime-controls" ref={setToolbarTarget} />
         <Composer
           session={session}
           run={current}
           onRun={vi.fn()}
-          settingsOpen={settingsOpen}
-          onSettingsClose={() => setSettingsOpen(false)}
+          toolbarTarget={toolbarTarget}
         />
       </>
     );
@@ -140,12 +141,12 @@ it("blocks Enter steering and repeated cancellation while the run is stopping", 
 
 it("keeps Enter available to queue a new turn while the current run is active", async () => {
   setup();
-  fireEvent.click(screen.getByRole("button", { name: "Session settings" }));
-  fireEvent.change(
-    screen.getByRole("combobox", { name: "Message action while running" }),
-    { target: { value: "queue" } },
-  );
-  fireEvent.click(screen.getByRole("button", { name: "Close dialog" }));
+  const action = screen.getByRole("button", {
+    name: "Message action while running",
+  });
+  expect(action.closest(".session-runtime-controls")).toBeTruthy();
+  fireEvent.click(action);
+  fireEvent.click(screen.getByRole("option", { name: "Queue" }));
   expect(screen.getByText("Press Enter to queue the next turn")).toBeTruthy();
   const input = screen.getByRole("textbox", { name: "Message" });
   fireEvent.change(input, { target: { value: "Then update the docs" } });

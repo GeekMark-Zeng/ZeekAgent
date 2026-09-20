@@ -4,13 +4,13 @@
 
 | 产物 | 字节数 | SHA-256 |
 |---|---:|---|
-| `src-tauri/target/release/zeekagent-studio.exe` | 16925696 | `8430105f5bc38b7bbe62e9e183f2d86d63ffa9c453d64703a0c5c7c16252bc59` |
+| `src-tauri/target/release/zeekagent-studio.exe` | 16925696 | `bbe006a73a143a9a162ad04fd4ad1cdb749b1a4ac943f1fd7a8c81f993b315d1` |
 | `src-tauri/target/release/zeekagent-core.exe` | 232448 | `01073cb9d92d2596b6822bf520d0fa5a64e88dff935ca2634c0d63405f9c4cb9` |
-| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 56396186 | `6e19af1e34af90a7b9e4e9f970c4ae1b9de00f2b40fd556e4890da9207dfc682` |
+| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 56391180 | `48c3f35645237092a5889d734edd6ee4d206ef99e958ec886e4a9ebe07cdab50` |
 
 产物保留在本机构建目录，不提交二进制到 Git。使用 `npm run desktop:build` 可重新构建。
 
-最新产物为S57：模型面板由320px收窄至260px，推理控件压缩为40px高，移除重复档位和底部提示。选模型、保存强度和保存失败后保持菜单打开，可连续操作；保存期间阻止重复提交并保留滑块键盘焦点。48个不同前端定向场景、类型检查和780项静态中文文案检查通过；真实鼠标切换及拖动、连续键盘调整、深浅主题与300px输入区完成验证。最终TypeScript/Vite、Rust release和NSIS构建成功。本次只修改客户端控件，未重复执行服务端/运行时测试或全量套件。
+最新产物为S58：执行环境和运行中消息行为直接放在顶部，权限与Agent模式并排位于输入框左侧，采用无边框设计；取消会话设置中间弹窗。输入区默认至少三行，保留自动增高与局部滚动；环境创建冻结与设置版本保护保持原有规则。44项前端定向回归、类型检查、776项静态中文文案检查通过，正式组件完成双主题及宽窄分栏验证。最终TypeScript/Vite、Rust release和NSIS构建成功。模型列表左侧结构本轮仅提供设计方案，未替换生产UI；仍保留S57紧凑模型菜单和连续设置行为。未运行全量套件或重复服务端/运行时测试。
 
 内置CoreService沿用S54运行时，构建脚本确认内容仍为最新，sourceHash为 `045a86db2a59a818ee733ef7750ce6db056719bd8fb9447e349aa91dc3f55981`。S54已验证两份运行时11个修改模块与源码逐字一致，并通过4项运行时检查、42项前端、5项契约及64项服务端定向测试。尚未升级到rc.75的开发用户需重启 `npm run desktop:dev`，继续使用core-dev历史；安装版使用独立core目录。0036迁移将旧会话思考强度设为null；权限对后续工具调用即时生效，思考强度/模式/模型在新轮次生效。
 
