@@ -240,6 +240,7 @@ export function ComposerSettings({
         <div className="model-settings-footer">
           <SessionReasoningControl
             profile={selectedProfile}
+            protocol={text(record(provider?.definition).protocol)}
             effort={text(session.reasoning_effort)}
             disabled={unavailable}
             onChange={(value) => void change({ reasoning_effort: value })}

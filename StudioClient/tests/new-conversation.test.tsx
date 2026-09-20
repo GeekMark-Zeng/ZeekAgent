@@ -512,13 +512,13 @@ it("unlocks a rejected first message so the user can edit content and choose a m
   fireEvent.click(screen.getByRole("button", { name: "Session model" }));
   fireEvent.click(screen.getByRole("option", { name: "chat-model" }));
   fireEvent.click(screen.getByRole("button", { name: "Session model" }));
-  fireEvent.change(screen.getByRole("combobox", { name: "Reasoning effort" }), {
-    target: { value: "high" },
+  fireEvent.change(screen.getByRole("slider", { name: "Reasoning effort" }), {
+    target: { value: "2" },
   });
-  fireEvent.keyDown(
-    screen.getByRole("combobox", { name: "Reasoning effort" }),
-    { key: "Escape" },
-  );
+  fireEvent.pointerUp(screen.getByRole("slider", { name: "Reasoning effort" }));
+  fireEvent.keyDown(screen.getByRole("slider", { name: "Reasoning effort" }), {
+    key: "Escape",
+  });
   fireEvent.click(screen.getByRole("button", { name: "Session settings" }));
   expect(
     (

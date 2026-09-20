@@ -316,13 +316,15 @@ it("does not invent a permission choice when an older session omits it", () => {
 
 it("offers declared reasoning levels inside the model menu and saves only this session", async () => {
   const { mutate } = setup();
-  expect(
-    screen.queryByRole("combobox", { name: "Reasoning effort" }),
-  ).toBeNull();
+  expect(screen.queryByRole("slider", { name: "Reasoning effort" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Session model" }));
-  const effort = screen.getByRole("combobox", { name: "Reasoning effort" });
-  expect(effort.querySelectorAll("option")).toHaveLength(4);
-  fireEvent.change(effort, { target: { value: "high" } });
+  const effort = screen.getByRole("slider", { name: "Reasoning effort" });
+  expect(effort.getAttribute("max")).toBe("3");
+  fireEvent.change(effort, { target: { value: "1" } });
+  fireEvent.change(effort, { target: { value: "3" } });
+  expect(mutate).not.toHaveBeenCalled();
+  expect(effort.getAttribute("aria-valuetext")).toBe("High");
+  fireEvent.pointerUp(effort);
   await waitFor(() =>
     expect(mutate).toHaveBeenCalledWith(
       "patchSession",
@@ -336,6 +338,7 @@ it("offers declared reasoning levels inside the model menu and saves only this s
   expect(
     mutate.mock.calls.every(([operation]) => operation === "patchSession"),
   ).toBe(true);
+  expect(mutate).toHaveBeenCalledTimes(1);
 });
 
 it("restores the model reasoning default with an explicit null", async () => {
@@ -348,9 +351,9 @@ it("restores the model reasoning default with an explicit null", async () => {
     ),
   );
   fireEvent.click(screen.getByRole("button", { name: "Session model" }));
-  fireEvent.change(screen.getByRole("combobox", { name: "Reasoning effort" }), {
-    target: { value: "" },
-  });
+  const effort = screen.getByRole("slider", { name: "Reasoning effort" });
+  fireEvent.change(effort, { target: { value: "0" } });
+  fireEvent.pointerUp(effort);
   await waitFor(() =>
     expect(mutate).toHaveBeenCalledWith(
       "patchSession",
@@ -373,10 +376,10 @@ it("keeps reasoning when reselecting the current model", () => {
   expect(mutate).not.toHaveBeenCalled();
 });
 
-it("preserves native keyboard control inside the model reasoning selector", () => {
+it("preserves native keyboard control inside the model reasoning slider", () => {
   setup();
   fireEvent.click(screen.getByRole("button", { name: "Session model" }));
-  const effort = screen.getByRole("combobox", { name: "Reasoning effort" });
+  const effort = screen.getByRole("slider", { name: "Reasoning effort" });
   effort.focus();
   expect(fireEvent.keyDown(effort, { key: "ArrowDown" })).toBe(true);
   expect(document.activeElement).toBe(effort);
@@ -387,7 +390,7 @@ it("preserves native keyboard control inside the model reasoning selector", () =
   );
 });
 
-it("accepts a custom reasoning level when the model does not declare its supported levels", async () => {
+it("offers common slider levels when the model does not declare its supported levels", async () => {
   const { context, mutate } = setup();
   act(() =>
     context.api.set(
@@ -413,16 +416,19 @@ it("accepts a custom reasoning level when the model does not declare its support
     ),
   );
   fireEvent.click(screen.getByRole("button", { name: "Session model" }));
-  fireEvent.change(screen.getByRole("textbox", { name: "Reasoning effort" }), {
-    target: { value: "custom-level" },
-  });
-  fireEvent.click(
-    screen.getByRole("button", { name: "Apply reasoning effort" }),
-  );
+  const effort = screen.getByRole("slider", { name: "Reasoning effort" });
+  fireEvent.change(effort, { target: { value: "2" } });
+  fireEvent.keyUp(effort, { key: "ArrowRight" });
+  expect(
+    screen.queryByRole("textbox", { name: "Reasoning effort" }),
+  ).toBeNull();
+  expect(
+    screen.queryByRole("button", { name: "Apply reasoning effort" }),
+  ).toBeNull();
   await waitFor(() =>
     expect(mutate).toHaveBeenCalledWith(
       "patchSession",
-      expect.objectContaining({ body: { reasoning_effort: "custom-level" } }),
+      expect.objectContaining({ body: { reasoning_effort: "medium" } }),
     ),
   );
 });
@@ -437,9 +443,7 @@ it("can clear saved reasoning if the model no longer supports it", async () => {
     ),
   );
   fireEvent.click(screen.getByRole("button", { name: "Session model" }));
-  expect(
-    screen.queryByRole("combobox", { name: "Reasoning effort" }),
-  ).toBeNull();
+  expect(screen.queryByRole("slider", { name: "Reasoning effort" })).toBeNull();
   expect(
     screen.getByText("Reasoning is not enabled for this model."),
   ).toBeTruthy();
