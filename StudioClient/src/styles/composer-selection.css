@@ -97,8 +97,11 @@
   flex: 0 1 auto;
 }
 .model-picker {
-  max-width: 230px;
-  flex: 1 1 auto;
+  max-width: 190px;
+  flex: 0 1 auto;
+  padding: 0 6px;
+  border: 0;
+  background: transparent;
   color: var(--text);
 }
 .model-settings-footer {

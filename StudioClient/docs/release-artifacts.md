@@ -4,15 +4,15 @@
 
 | 产物 | 字节数 | SHA-256 |
 |---|---:|---|
-| `src-tauri/target/release/zeekagent-studio.exe` | 16921600 | `3494eaa1e26c3267855b0732ccd412e3b85505367f23b95fb31c23f2f8e848d0` |
+| `src-tauri/target/release/zeekagent-studio.exe` | 16921600 | `ccf9bff5c26f35c5c043e803bd024e962cc56dd6259e9ad2c58775ebdc1c34d2` |
 | `src-tauri/target/release/zeekagent-core.exe` | 232448 | `01073cb9d92d2596b6822bf520d0fa5a64e88dff935ca2634c0d63405f9c4cb9` |
-| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 56395483 | `51bc16ba78303da84177035197dec0558b88bdb895d0667e0b5e8c24cd003a87` |
+| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 56387777 | `c5c110c888aa61146472ec23a94ea4f4a32a0d26abb696095bf91c2ba4271b0c` |
 
 产物保留在本机构建目录，不提交二进制到 Git。使用 `npm run desktop:build` 可重新构建。
 
-最新产物为S54：输入框仅保留权限/模型设置，其他选项移至顶部会话设置；模型菜单支持会话独立思考强度。42项前端定向回归、5项契约、TypeScript及783项静态中文文案检查通过；CoreService的64项定向检查通过。正式组件的深浅主题、中英文、窄窗口与184px宽输入区已检查。TypeScript/Vite、Rust release和NSIS构建完成，最终校验值见上表。按影响范围验证，未运行全量套件。
+最新产物为S55：模型按钮按名称收紧，取消横向扩张、常态底色与边框；保留悬停/展开反馈和键盘焦点轮廓。22项既有前端回归通过，深浅主题与窄输入区完成检查，示例按钮宽146.86px/127px且边框为0px。TypeScript/Vite、Rust release和NSIS构建成功。本次为纯样式调整，未新增测试或运行全量套件。
 
-内置CoreService已重新构建；resources与release两份运行时的11个修改模块均与源码逐字一致，sourceHash为 `045a86db2a59a818ee733ef7750ce6db056719bd8fb9447e349aa91dc3f55981`。最终release运行时4项启动/原生进程/依赖检查通过。开发用户需重启 `npm run desktop:dev` 加载rc.75，继续使用core-dev历史；安装版使用独立core目录。服务升级自动备份并执行0036迁移，旧会话思考强度默认null；权限仍对后续工具调用即时生效，思考强度/模式/模型在新轮次生效。
+内置CoreService沿用S54运行时，构建脚本确认内容仍为最新，sourceHash为 `045a86db2a59a818ee733ef7750ce6db056719bd8fb9447e349aa91dc3f55981`。S54已验证两份运行时11个修改模块与源码逐字一致，并通过4项运行时检查、42项前端、5项契约及64项服务端定向测试。尚未升级到rc.75的开发用户需重启 `npm run desktop:dev`，继续使用core-dev历史；安装版使用独立core目录。0036迁移将旧会话思考强度设为null；权限对后续工具调用即时生效，思考强度/模式/模型在新轮次生效。
 
 ## 历史阶段验收记录
 
