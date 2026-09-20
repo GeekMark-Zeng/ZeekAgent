@@ -27,6 +27,10 @@ import {
 } from "../shared/menu-control-icons";
 import { useFloatingDrag } from "./useFloatingDrag";
 import {
+  ResponsiveInspector,
+  type InspectorState,
+} from "./responsive-inspector";
+import {
   panelTitles,
   panelIcons,
   panelIds,
@@ -40,6 +44,7 @@ import {
 } from "./layout";
 
 const ContentContext = createContext<Partial<Record<PanelId, ReactNode>>>({});
+const InspectorContext = createContext({ transient: false, close: () => {} });
 function Panel({ api }: IDockviewPanelProps) {
   const content = useContext(ContentContext);
   return (
@@ -59,6 +64,7 @@ const theme = {
 
 function Tab({ api, tabLocation }: IDockviewPanelHeaderProps) {
   const t = useTranslation();
+  const { transient } = useContext(InspectorContext);
   const title = t(panelTitles[api.id as PanelId]);
   return (
     <div
@@ -80,7 +86,7 @@ function Tab({ api, tabLocation }: IDockviewPanelHeaderProps) {
         className="studio-dock-tab-icon"
       />
       <span>{title}</span>
-      {api.id !== "conversation" && (
+      {api.id !== "conversation" && !transient && (
         <IconButton
           icon="close"
           label={`${t("Close panel")}: ${title}`}
@@ -109,7 +115,16 @@ function HeaderActions({
   group,
 }: IDockviewHeaderActionsProps) {
   const t = useTranslation();
+  const inspector = useContext(InspectorContext);
   if (!activePanel) return null;
+  if (inspector.transient)
+    return activePanel.id === "conversation" ? null : (
+      <IconButton
+        icon="close"
+        label="Close inspector"
+        onClick={inspector.close}
+      />
+    );
   const id = activePanel.id as PanelId;
   return (
     <MenuSelect
@@ -182,6 +197,14 @@ export function DockLayout({
   const t = useTranslation();
   const { preferences } = usePreferences();
   const [api, setApi] = useState<DockviewApi | null>(null);
+  const responsive = useRef<ResponsiveInspector | null>(null);
+  const translator = useRef(t);
+  translator.current = t;
+  const [inspector, setInspector] = useState<InspectorState>({
+    compact: false,
+    open: true,
+    transient: false,
+  });
   const floatingDrag = useFloatingDrag(api);
   const defaults = useRef<SerializedDockview | null>(null);
   const cleanup = useRef<() => void>(() => {});
@@ -189,13 +212,24 @@ export function DockLayout({
     controller.current = next;
     defaults.current = defaultLayout(next, t);
     restoreLayout(next, defaults.current, t);
-    const save = () => saveLayout(next);
+    const sidebar = new ResponsiveInspector(
+      next,
+      (value) => translator.current(value),
+      setInspector,
+    );
+    responsive.current = sidebar;
+    const save = () => {
+      sidebar.sync();
+      saveLayout(next, sidebar.persistence());
+    };
     const listener = next.onDidLayoutChange(save);
     window.addEventListener("pagehide", save);
     cleanup.current = () => {
       listener.dispose();
+      sidebar.dispose();
       window.removeEventListener("pagehide", save);
       controller.current = null;
+      responsive.current = null;
     };
     setApi(next);
   };
@@ -204,68 +238,108 @@ export function DockLayout({
     for (const panel of api?.panels || [])
       panel.api.setTitle(t(panelTitles[panel.id as PanelId]));
   }, [api, preferences.language]);
+  useEffect(() => {
+    if (!inspector.compact || !inspector.open) return;
+    const outside = (event: PointerEvent) => {
+      if (
+        event.target instanceof Element &&
+        !event.target.closest(
+          ".dv-resize-container, .inspector-toggle, .menu-select-popover, .dv-tabs-overflow-container",
+        )
+      )
+        responsive.current?.close();
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (
+        event.key === "Escape" &&
+        !event.defaultPrevented &&
+        !document.querySelector('[aria-modal="true"]')
+      ) {
+        responsive.current?.close();
+        document.querySelector<HTMLButtonElement>(".inspector-toggle")?.focus();
+      }
+    };
+    document.addEventListener("pointerdown", outside, true);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", outside, true);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [inspector.compact, inspector.open]);
   return (
     <ContentContext.Provider value={panels}>
-      <div className="session-toolbar dock-toolbar">
-        {toolbar}
-        <MenuSelect
-          label="Panel layout"
-          value=""
-          icon="sidebar"
-          className="dock-icon-menu"
-          disabled={!api}
-          hint="Drag to dock. Shift-drag to float."
-          options={[
-            ...panelIds.map((id) => ({
-              value: id,
-              label: t(panelTitles[id]),
-              icon: panelIcons[id],
-            })),
-            {
-              value: "reset",
-              label: t("Restore default layout"),
-              icon: menuControlIcons.reset,
-            },
-          ]}
-          onChange={(value) => {
-            if (!api) return;
-            if (value === "reset" && defaults.current) {
-              api.exitMaximizedGroup();
-              api.fromJSON(defaults.current, { reuseExistingPanels: true });
-              for (const panel of api.panels)
-                panel.api.setTitle(t(panelTitles[panel.id as PanelId]));
-            } else showPanel(api, value as PanelId, t);
-          }}
-        />
-      </div>
-      <div
-        className="studio-dock"
-        aria-label={t("Panel layout")}
-        onPointerDownCapture={floatingDrag}
+      <InspectorContext.Provider
+        value={{
+          transient: inspector.transient,
+          close: () => responsive.current?.close(),
+        }}
       >
-        <DockviewReact
-          components={components}
-          onReady={ready}
-          theme={theme}
-          defaultTabComponent={Tab}
-          rightHeaderActionsComponent={HeaderActions}
-          defaultRenderer="always"
-          messages={{
-            panelOpened: (title) => `${t("Opened panel")}: ${title}`,
-            panelClosed: (title) => `${t("Closed panel")}: ${title}`,
-            groupMaximized: (title) => `${t("Maximize panel")}: ${title}`,
-            groupRestored: (title) => `${t("Restore panel size")}: ${title}`,
-            groupFloated: (title) => `${t("Float panel")}: ${title}`,
-            groupDocked: (title) => `${t("Docked panel")}: ${title}`,
-            closeTab: (title) => `${t("Close panel")}: ${title}`,
-            closeTabPlain: () => t("Close panel"),
-          }}
-          dndStrategy="pointer"
-          floatingGroupBounds="boundedWithinViewport"
-          noPanelsOverlay="emptyGroup"
-          disableAutoResizing={false}
-        />
-      </div>
+        <div className="session-toolbar dock-toolbar">
+          {toolbar}
+          <IconButton
+            className="icon-button inspector-toggle"
+            icon="sidebar"
+            label="Toggle inspector"
+            aria-expanded={inspector.open}
+            disabled={!api}
+            onClick={() => responsive.current?.toggle()}
+          />
+          <MenuSelect
+            label="Panel layout"
+            value=""
+            icon="sidebar"
+            className="dock-icon-menu"
+            disabled={!api}
+            hint="Drag to dock. Shift-drag to float."
+            options={[
+              ...panelIds.map((id) => ({
+                value: id,
+                label: t(panelTitles[id]),
+                icon: panelIcons[id],
+              })),
+              {
+                value: "reset",
+                label: t("Restore default layout"),
+                icon: menuControlIcons.reset,
+              },
+            ]}
+            onChange={(value) => {
+              if (!api) return;
+              if (value === "reset" && defaults.current) {
+                responsive.current?.reset(defaults.current);
+              } else showPanel(api, value as PanelId, t);
+            }}
+          />
+        </div>
+        <div
+          className={`studio-dock ${inspector.transient ? "inspector-collapsed" : ""}`}
+          aria-label={t("Panel layout")}
+          onPointerDownCapture={inspector.transient ? undefined : floatingDrag}
+        >
+          <DockviewReact
+            components={components}
+            onReady={ready}
+            theme={theme}
+            defaultTabComponent={Tab}
+            rightHeaderActionsComponent={HeaderActions}
+            defaultRenderer="always"
+            messages={{
+              panelOpened: (title) => `${t("Opened panel")}: ${title}`,
+              panelClosed: (title) => `${t("Closed panel")}: ${title}`,
+              groupMaximized: (title) => `${t("Maximize panel")}: ${title}`,
+              groupRestored: (title) => `${t("Restore panel size")}: ${title}`,
+              groupFloated: (title) => `${t("Float panel")}: ${title}`,
+              groupDocked: (title) => `${t("Docked panel")}: ${title}`,
+              closeTab: (title) => `${t("Close panel")}: ${title}`,
+              closeTabPlain: () => t("Close panel"),
+            }}
+            dndStrategy="pointer"
+            floatingGroupBounds="boundedWithinViewport"
+            noPanelsOverlay="emptyGroup"
+            disableAutoResizing={false}
+          />
+        </div>
+      </InspectorContext.Provider>
     </ContentContext.Provider>
   );
 }

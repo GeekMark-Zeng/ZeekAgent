@@ -1,15 +1,17 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import App from "../src/App";
 import { PreferencesProvider } from "../src/preferences";
 import { ClientTestContext, clientContext } from "./client-test-context";
 vi.mock("../src/features/conversation/ConversationPage", () => ({
   ConversationPage: () => <div>Conversation</div>,
 }));
+beforeEach(() => vi.stubGlobal("innerWidth", 1440));
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  vi.unstubAllGlobals();
 });
 
 it("opens a blank conversation instead of the session configuration dialog", () => {

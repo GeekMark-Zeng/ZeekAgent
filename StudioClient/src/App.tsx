@@ -21,6 +21,7 @@ import { WindowControls } from "./WindowControls";
 import { desktopAvailable } from "./bridge/channel-client";
 import { resourceUnavailable } from "./state/resource-errors";
 import { ViewErrorBoundary } from "./ViewErrorBoundary";
+import { useResponsiveExplorer } from "./layout/use-responsive-explorer";
 const WorkflowPage = lazy(() =>
   import("./features/workflows/WorkflowPage").then((module) => ({
     default: module.WorkflowPage,
@@ -56,8 +57,14 @@ export default function App() {
   const [theme, setTheme] = useState(
     () => localStorage.getItem("zeek-studio-theme") || "dark",
   );
-  const [explorer, setExplorer] = useState(true);
+  const explorer = useResponsiveExplorer();
   const [draftKey, setDraftKey] = useState(() => crypto.randomUUID());
+  useEffect(explorer.closeOverlay, [
+    page,
+    selectedSessionId,
+    draftKey,
+    explorer.closeOverlay,
+  ]);
   const workspaces = useWorkspaceChoices(workspaceId);
   useEffect(() => {
     if (workspaceId && resourceUnavailable(workspaces.selectedError))
@@ -84,6 +91,7 @@ export default function App() {
         });
       }
       if (event.key === "Escape") {
+        explorer.closeOverlay();
         client.closeDialog();
         client.setShowConnection(false);
       }
@@ -99,7 +107,7 @@ export default function App() {
   return (
     <Localized>
       <div
-        className={`app ${desktopAvailable() ? "desktop-window" : ""} ${explorer ? "" : "explorer-hidden"}`}
+        className={`app ${desktopAvailable() ? "desktop-window" : ""} ${explorer.compact || !explorer.visible ? "explorer-hidden" : ""}`}
       >
         <nav className="rail" aria-label="Main navigation">
           <button
@@ -139,7 +147,18 @@ export default function App() {
             </button>
           </div>
         </nav>
-        <aside className="explorer">
+        {explorer.overlay && (
+          <button
+            className="explorer-backdrop"
+            aria-label="Close session explorer"
+            onClick={explorer.closeOverlay}
+          />
+        )}
+        <aside
+          id="session-explorer"
+          className={`explorer ${explorer.overlay ? "explorer-overlay" : ""}`}
+          hidden={!explorer.visible}
+        >
           <div className="wordmark" data-tauri-drag-region>
             ZeekAgent<span data-tauri-drag-region>CORE</span>
           </div>
@@ -270,7 +289,9 @@ export default function App() {
               <IconButton
                 icon="sidebar"
                 label="Toggle session explorer"
-                onClick={() => setExplorer(!explorer)}
+                aria-expanded={explorer.visible}
+                aria-controls="session-explorer"
+                onClick={explorer.toggle}
               />
               <span data-tauri-drag-region>ZeekAgent</span>
               <span data-tauri-drag-region>/</span>

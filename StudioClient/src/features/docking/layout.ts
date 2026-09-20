@@ -23,20 +23,29 @@ export const panelIcons: Record<PanelId, IconName> = {
 export const panelIds = Object.keys(panelTitles) as PanelId[];
 export const layoutStorageKey = "zeek-studio-dock-layout";
 type Translate = (value: string) => string;
+export interface PersistedDockLayout {
+  layout: SerializedDockview;
+  openPanels: PanelId[];
+  activeInspector?: PanelId;
+}
 
 export function addPanel(api: DockviewApi, id: PanelId, t: Translate) {
   const existing = api.getPanel(id);
   if (existing) return existing;
+  const inspector = api.panels.find((panel) => panel.id !== "conversation");
   return api.addPanel({
     id,
     component: "studio",
     title: t(panelTitles[id]),
     renderer: "always",
-    minimumWidth: 0,
+    minimumWidth: id === "conversation" ? 440 : 0,
     minimumHeight: 0,
-    position: api.getPanel("conversation")
-      ? { referencePanel: "conversation", direction: "right" }
-      : undefined,
+    position:
+      inspector && id !== "conversation"
+        ? { referencePanel: inspector.id, direction: "within" }
+        : api.getPanel("conversation")
+          ? { referencePanel: "conversation", direction: "right" }
+          : undefined,
   });
 }
 
@@ -46,17 +55,17 @@ export function defaultLayout(
 ): SerializedDockview {
   addPanel(api, "conversation", t);
   addPanel(api, "changes", t);
-  for (const id of ["context", "run"] as const) {
+  for (const id of [
+    "context",
+    "run",
+    "output",
+    "processes",
+    "checkpoints",
+  ] as const) {
     addPanel(api, id, t).api.moveTo({ group: api.getPanel("changes")!.group });
   }
-  addPanel(api, "output", t);
-  movePanel(api, "output", "bottom");
-  for (const id of ["processes", "checkpoints"] as const) {
-    addPanel(api, id, t).api.moveTo({ group: api.getPanel("output")!.group });
-  }
   api.getPanel("changes")!.api.setActive();
-  api.getPanel("output")!.api.setActive();
-  api.getPanel("output")!.api.setSize({ height: 170 });
+  api.getPanel("changes")!.api.setSize({ width: 360 });
   api.getPanel("conversation")!.api.setActive();
   return api.toJSON();
 }
@@ -102,12 +111,24 @@ export function decodeLayout(raw: string | null): SerializedDockview | null {
     const saved = JSON.parse(raw);
     const layout = saved.layout as SerializedDockview;
     if (
-      saved.version !== 1 ||
+      ![1, 2].includes(saved.version) ||
       !layout?.grid ||
       !layout.panels ||
       !layout.panels.conversation ||
       layout.popoutGroups?.length ||
       layout.edgeGroups
+    )
+      return null;
+    if (
+      saved.version === 2 &&
+      (!Array.isArray(saved.openPanels) ||
+        !saved.openPanels.includes("conversation") ||
+        saved.openPanels.some(
+          (id: unknown) => !panelIds.includes(id as PanelId),
+        ) ||
+        new Set(saved.openPanels).size !== saved.openPanels.length ||
+        (saved.activeInspector !== undefined &&
+          !panelIds.includes(saved.activeInspector)))
     )
       return null;
     const ids = Object.keys(layout.panels);
@@ -124,7 +145,7 @@ export function decodeLayout(raw: string | null): SerializedDockview | null {
         id,
         contentComponent: "studio",
         renderer: "always",
-        minimumWidth: 0,
+        minimumWidth: id === "conversation" ? 440 : 0,
         minimumHeight: 0,
       };
     }
@@ -140,8 +161,18 @@ export function restoreLayout(
   t: Translate,
 ) {
   try {
-    const saved = decodeLayout(localStorage.getItem(layoutStorageKey));
-    if (saved) api.fromJSON(saved, { reuseExistingPanels: true });
+    const raw = localStorage.getItem(layoutStorageKey);
+    const saved = decodeLayout(raw);
+    if (saved) {
+      api.fromJSON(saved, { reuseExistingPanels: true });
+      const metadata = JSON.parse(raw!);
+      if (metadata.version === 2) {
+        for (const panel of [...api.panels])
+          if (!metadata.openPanels.includes(panel.id)) panel.api.close();
+        for (const id of metadata.openPanels) addPanel(api, id, t);
+        api.getPanel(metadata.activeInspector)?.api.setActive();
+      }
+    }
   } catch {
     api.fromJSON(fallback, { reuseExistingPanels: true });
   }
@@ -151,11 +182,20 @@ export function restoreLayout(
     panel.api.setTitle(t(panelTitles[panel.id as PanelId]));
 }
 
-export function saveLayout(api: DockviewApi): boolean {
+export function saveLayout(
+  api: DockviewApi,
+  state?: PersistedDockLayout,
+): boolean {
   try {
     localStorage.setItem(
       layoutStorageKey,
-      JSON.stringify({ version: 1, layout: api.toJSON() }),
+      JSON.stringify({
+        version: 2,
+        ...(state || {
+          layout: api.toJSON(),
+          openPanels: api.panels.map((panel) => panel.id),
+        }),
+      }),
     );
     return true;
   } catch {

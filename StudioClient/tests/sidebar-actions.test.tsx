@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -23,16 +24,18 @@ vi.mock("../src/bridge/channel-client", async (load) => ({
   desktopAvailable: () => false,
   request: vi.fn(),
 }));
-beforeEach(() =>
+beforeEach(() => {
+  vi.stubGlobal("innerWidth", 1440);
   localStorage.setItem(
     "zeek-studio-appearance",
     JSON.stringify({ language: "en" }),
-  ),
-);
+  );
+});
 afterEach(() => {
   cleanup();
   localStorage.clear();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 it("lets the user dismiss a notification and continue editing", () => {
@@ -92,13 +95,11 @@ function sidebar() {
     headers: { etag: '"7"' },
     data: { ...session, version: 7 },
   });
-  const mutate = vi
-    .spyOn(context.api, "mutate")
-    .mockResolvedValue({
-      status: 200,
-      headers: {},
-      data: { ...session, version: 8, archived: true },
-    });
+  const mutate = vi.spyOn(context.api, "mutate").mockResolvedValue({
+    status: 200,
+    headers: {},
+    data: { ...session, version: 8, archived: true },
+  });
   render(
     <PreferencesProvider>
       <ClientTestContext value={context}>
@@ -108,6 +109,34 @@ function sidebar() {
   );
   return { context, mutate };
 }
+
+it("collapses the explorer first and opens it as an overlay without shrinking the conversation", () => {
+  sidebar();
+  const toggle = screen.getByRole("button", {
+    name: "Toggle session explorer",
+  });
+  expect(toggle.getAttribute("aria-expanded")).toBe("true");
+  act(() => {
+    window.innerWidth = 1050;
+    window.dispatchEvent(new Event("resize"));
+  });
+  expect(toggle.getAttribute("aria-expanded")).toBe("false");
+  expect(screen.queryByRole("group", { name: "Fix login" })).toBeNull();
+  fireEvent.click(toggle);
+  expect(screen.getByRole("group", { name: "Fix login" })).toBeTruthy();
+  expect(
+    screen.getByRole("button", { name: "Close session explorer" }),
+  ).toBeTruthy();
+  fireEvent.click(
+    screen.getByRole("button", { name: "Close session explorer" }),
+  );
+  act(() => {
+    window.innerWidth = 1440;
+    window.dispatchEvent(new Event("resize"));
+  });
+  expect(toggle.getAttribute("aria-expanded")).toBe("true");
+  expect(screen.getByRole("group", { name: "Fix login" })).toBeTruthy();
+});
 
 it("archives one session using its fresh version without selecting it", async () => {
   const { context, mutate } = sidebar();

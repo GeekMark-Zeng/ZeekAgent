@@ -1,0 +1,59 @@
+.app {
+  --rail-width: 64px;
+  --explorer-width: 220px;
+  grid-template-columns: var(--rail-width) var(--explorer-width) minmax(0, 1fr);
+}
+.app.explorer-hidden {
+  grid-template-columns: var(--rail-width) minmax(0, 1fr);
+}
+.app .explorer[hidden] {
+  display: none;
+}
+.app.explorer-hidden .explorer-overlay {
+  position: fixed;
+  display: flex;
+  inset: 0 auto 0 var(--rail-width);
+  width: 240px;
+  z-index: 72;
+  box-shadow: 12px 0 32px #0003;
+}
+.explorer-backdrop {
+  position: fixed;
+  inset: 0 0 0 var(--rail-width);
+  z-index: 71;
+  border: 0;
+  border-radius: 0;
+  background: #0004;
+}
+.breadcrumb > .icon-button {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+.studio-dock-content .composer-toolbar,
+.composer-context,
+.composer-actions {
+  flex-wrap: nowrap;
+}
+@media (min-width: 1700px) {
+  .app {
+    --rail-width: 68px;
+    --explorer-width: 250px;
+  }
+}
+@media (max-width: 1200px) {
+  .app {
+    --rail-width: 57px;
+    --explorer-width: 195px;
+  }
+}
+@media (max-width: 1000px) {
+  .app {
+    --rail-width: 56px;
+    --explorer-width: 180px;
+  }
+}
+@media (max-width: 760px) {
+  .app {
+    --rail-width: 50px;
+  }
+}

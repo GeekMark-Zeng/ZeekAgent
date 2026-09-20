@@ -135,6 +135,11 @@
 .menu-select-popover[data-menu-trigger="model-picker"] .menu-select-group {
   padding: 7px 8px 4px;
 }
+.menu-select-popover[data-menu-trigger="model-picker"]
+  .menu-select-option
+  > .menu-glyph {
+  display: none;
+}
 .session-reasoning-control p {
   margin: 8px 0 0;
   line-height: 1.5;
@@ -251,12 +256,6 @@
   .permission-picker .menu-select-value,
   .permission-picker > svg:last-child {
     display: none;
-  }
-}
-@container (max-width: 300px) {
-  .composer-toolbar {
-    grid-template-columns: minmax(0, 1fr);
-    row-gap: 2px;
   }
 }
 .running-action-picker {

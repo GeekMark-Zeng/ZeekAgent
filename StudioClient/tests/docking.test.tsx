@@ -20,8 +20,19 @@ import {
   saveLayout,
 } from "../src/features/docking/layout";
 import { PreferencesProvider } from "../src/preferences";
+import { readFileSync } from "node:fs";
+
+const dockStyles = readFileSync(
+  "node_modules/dockview-react/dist/styles/dockview.css",
+  "utf8",
+);
+
+let style: HTMLStyleElement;
 
 beforeEach(() => {
+  style = document.createElement("style");
+  style.textContent = dockStyles;
+  document.head.append(style);
   localStorage.clear();
   localStorage.setItem(
     "zeek-studio-appearance",
@@ -38,8 +49,36 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  style.remove();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+});
+
+it("keeps the inspector visually hidden when an already compact window shrinks again", async () => {
+  const { api } = mount();
+  act(() => api.layout(760, 600));
+  await waitFor(() =>
+    expect(api.getPanel("changes")!.group.api.isVisible).toBe(false),
+  );
+  expect(screen.queryByRole("tab", { name: "Changes" })).toBeNull();
+  act(() => api.layout(510, 560));
+  await waitFor(() =>
+    expect(api.getPanel("conversation")!.api.width).toBe(510),
+  );
+  expect(screen.queryByRole("tab", { name: "Changes" })).toBeNull();
+});
+
+it("restores a usable sidebar width after shrinking directly to the minimum window", async () => {
+  const { api } = mount();
+  act(() => api.layout(510, 560));
+  await waitFor(() =>
+    expect(api.getPanel("changes")!.group.api.isVisible).toBe(false),
+  );
+  act(() => api.layout(1100, 750));
+  await waitFor(() =>
+    expect(api.getPanel("changes")!.api.location.type).toBe("grid"),
+  );
+  expect(api.getPanel("changes")!.api.width).toBeGreaterThanOrEqual(280);
 });
 
 function Draft() {
@@ -86,14 +125,64 @@ function mountOverflowMenu() {
     },
   );
   const { api } = mount();
+  act(() => api.getPanel("output")!.api.setActive());
   const group = api.getPanel("output")!.group;
   fireEvent.scroll(group.element.querySelector(".dv-tabs-container")!);
   fireEvent.click(
     group.element.querySelector(".dv-tabs-overflow-dropdown-default")!,
   );
-  const menu = document.querySelector<HTMLElement>(".dv-tabs-overflow-container")!;
+  const menu = document.querySelector<HTMLElement>(
+    ".dv-tabs-overflow-container",
+  )!;
   return { api, group, menu };
 }
+
+it("keeps all inspection tabs in one right sidebar by default", () => {
+  const { api } = mount();
+  expect(api.groups).toHaveLength(2);
+  const sidebar = api.getPanel("changes")!.group;
+  expect(sidebar.panels.map((panel) => panel.id)).toEqual(
+    panelIds.filter((id) => id !== "conversation"),
+  );
+  expect(api.getPanel("conversation")!.group).not.toBe(sidebar);
+});
+
+it("collapses the inspector before the composer becomes narrow and peeks without resizing the conversation", async () => {
+  const { api } = mount();
+  const draft = screen.getByLabelText("Draft") as HTMLTextAreaElement;
+  fireEvent.change(draft, {
+    target: { value: "Keep this draft while resizing" },
+  });
+  act(() => api.layout(760, 600));
+  await waitFor(() =>
+    expect(api.getPanel("conversation")!.api.width).toBeGreaterThanOrEqual(750),
+  );
+  expect(api.getPanel("changes")!.group.api.isVisible).toBe(false);
+  const toggle = screen.getByRole("button", { name: "Toggle inspector" });
+  fireEvent.click(toggle);
+  expect(api.getPanel("changes")!.api.isVisible).toBe(true);
+  expect(api.getPanel("conversation")!.api.width).toBeGreaterThanOrEqual(750);
+  expect(api.getPanel("changes")!.api.location.type).toBe("floating");
+  act(() => api.getPanel("context")!.api.setActive());
+  fireEvent.click(toggle);
+  act(() => api.layout(1100, 750));
+  await waitFor(() =>
+    expect({
+      width: api.width,
+      location: api.getPanel("context")!.api.location.type,
+      expanded: toggle.getAttribute("aria-expanded"),
+    }).toEqual({ width: 1100, location: "grid", expanded: "true" }),
+  );
+  expect(api.getPanel("context")!.api.isVisible).toBe(true);
+  expect(screen.getByLabelText("Draft")).toBe(draft);
+  expect(draft.value).toBe("Keep this draft while resizing");
+  await waitFor(() =>
+    expect(
+      decodeLayout(localStorage.getItem(layoutStorageKey))?.floatingGroups ||
+        [],
+    ).toHaveLength(0),
+  );
+});
 
 it("closes an overflow panel and dismisses the menu without activating it", () => {
   const { api, group, menu } = mountOverflowMenu();
@@ -119,7 +208,7 @@ it.each(["Enter", " "])("closes an overflow panel with the %j key", (key) => {
 
 it("moves panels across groups, resizes and floats them, then restores that layout", async () => {
   const { api, unmount } = mount();
-  expect(api.groups).toHaveLength(3);
+  expect(api.groups).toHaveLength(2);
   expect(api.panels.map((panel) => panel.id).sort()).toEqual(
     [...panelIds].sort(),
   );
@@ -136,7 +225,7 @@ it("moves panels across groups, resizes and floats them, then restores that layo
   );
   expect(
     api.getPanel("changes")!.group.panels.map((panel) => panel.id),
-  ).toEqual(["changes", "processes", "run"]);
+  ).toEqual(["changes", "processes", "run", "checkpoints"]);
   expect(api.getPanel("output")!.api.width).toBeCloseTo(230, -1);
   expect(api.getPanel("context")!.api.location.type).toBe("floating");
   await waitFor(() =>
@@ -150,7 +239,7 @@ it("moves panels across groups, resizes and floats them, then restores that layo
   expect(restored.getPanel("context")!.api.location.type).toBe("floating");
   expect(
     restored.getPanel("changes")!.group.panels.map((panel) => panel.id),
-  ).toEqual(["changes", "processes", "run"]);
+  ).toEqual(["changes", "processes", "run", "checkpoints"]);
   const structure = (value: unknown) =>
     JSON.parse(
       JSON.stringify(value, (key, item) => (key === "size" ? undefined : item)),
@@ -180,7 +269,7 @@ it("preserves an unsent draft during moves and reset, and reopens a closed tool 
   fireEvent.click(
     screen.getByRole("option", { name: "Restore default layout" }),
   );
-  expect(api.groups).toHaveLength(3);
+  expect(api.groups).toHaveLength(2);
   expect(api.toJSON().floatingGroups || []).toHaveLength(0);
   expect(screen.getByLabelText("Draft")).toBe(draft);
   expect(draft.value).toBe("Keep this unsent message");
@@ -191,6 +280,7 @@ it("preserves an unsent draft during moves and reset, and reopens a closed tool 
 
 it("offers keyboard-operable placement, grouping and floating actions for each active panel", () => {
   const { api } = mount();
+  act(() => api.getPanel("output")!.api.setActive());
   const menu = () => {
     const group = api.getPanel("output")!.group.element;
     fireEvent.click(
@@ -220,6 +310,14 @@ it("recovers from broken saved layouts and refuses unknown panels and external w
   const saved = { version: 1, layout: first.api.toJSON() };
   first.unmount();
   expect(decodeLayout(JSON.stringify({ ...saved, version: 9 }))).toBeNull();
+  for (const openPanels of [
+    ["unknown"],
+    ["context"],
+    ["conversation", "conversation"],
+  ])
+    expect(
+      decodeLayout(JSON.stringify({ ...saved, version: 2, openPanels })),
+    ).toBeNull();
   expect(
     decodeLayout(
       JSON.stringify({
@@ -274,18 +372,84 @@ it("restores floating panels with usable dimensions on the first render", () => 
   expect(restored.height).toBeGreaterThanOrEqual(300);
 });
 
-it("keeps split columns within the available width when the window becomes narrow", () => {
+it("restores custom split columns after temporarily collecting their tools in the sidebar", async () => {
   const { api } = mount();
   act(() => {
     movePanel(api, "changes", "left");
     api.layout(564, 470);
   });
-  const columns = ["changes", "conversation", "context"].map(
-    (id) => api.getPanel(id)!.api.width,
+  await waitFor(() =>
+    expect(api.getPanel("conversation")!.api.width).toBeGreaterThanOrEqual(560),
   );
-  expect(columns.reduce((sum, width) => sum + width, 0)).toBeLessThanOrEqual(
-    564,
+  expect(api.getPanel("changes")!.group).toBe(api.getPanel("context")!.group);
+  act(() => api.layout(1100, 750));
+  await waitFor(() =>
+    expect(api.getPanel("changes")!.group).not.toBe(
+      api.getPanel("context")!.group,
+    ),
   );
+});
+
+it("keeps a manually hidden inspector closed after a narrow-window round trip", async () => {
+  const { api } = mount();
+  const toggle = screen.getByRole("button", { name: "Toggle inspector" });
+  fireEvent.click(toggle);
+  expect(toggle.getAttribute("aria-expanded")).toBe("false");
+  act(() => api.layout(760, 600));
+  await waitFor(() =>
+    expect(api.getPanel("conversation")!.api.width).toBeGreaterThanOrEqual(750),
+  );
+  act(() => api.layout(1100, 750));
+  await waitFor(() =>
+    expect(api.getPanel("conversation")!.api.width).toBeGreaterThanOrEqual(
+      1090,
+    ),
+  );
+  expect(toggle.getAttribute("aria-expanded")).toBe("false");
+  fireEvent.click(toggle);
+  expect(api.getPanel("changes")!.api.location.type).toBe("grid");
+});
+
+it("resets the default tool selection while the inspector is collapsed", async () => {
+  const { api } = mount();
+  act(() => api.getPanel("context")!.api.setActive());
+  act(() => api.layout(760, 600));
+  await waitFor(() =>
+    expect(api.getPanel("conversation")!.api.width).toBeGreaterThanOrEqual(750),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Panel layout" }));
+  fireEvent.click(
+    screen.getByRole("option", { name: "Restore default layout" }),
+  );
+  act(() => api.layout(1100, 750));
+  await waitFor(() =>
+    expect(api.getPanel("changes")!.api.location.type).toBe("grid"),
+  );
+  expect(api.getPanel("changes")!.group.activePanel?.id).toBe("changes");
+});
+
+it("persists tools reopened in compact view without persisting the temporary floating layout", async () => {
+  const { api, unmount } = mount();
+  act(() => api.getPanel("context")!.api.close());
+  act(() => api.layout(760, 600));
+  await waitFor(() =>
+    expect(api.getPanel("conversation")!.api.width).toBeGreaterThanOrEqual(750),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Panel layout" }));
+  fireEvent.click(screen.getByRole("option", { name: "Context" }));
+  await waitFor(() =>
+    expect(api.getPanel("context")!.group.api.isVisible).toBe(true),
+  );
+  act(() => window.dispatchEvent(new Event("pagehide")));
+  expect(
+    decodeLayout(localStorage.getItem(layoutStorageKey))?.floatingGroups || [],
+  ).toHaveLength(0);
+  unmount();
+  const restored = mount().api;
+  await waitFor(() =>
+    expect(restored.getPanel("context")!.api.location.type).toBe("grid"),
+  );
+  expect(restored.getPanel("context")!.api.isVisible).toBe(true);
 });
 
 it("moves a floating window by its title bar even when the first mouse movement is large", () => {
