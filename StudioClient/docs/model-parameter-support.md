@@ -10,8 +10,10 @@
 | 最大输出 Token | `max_output_tokens`，在总窗口内预留；提供方计入输出的思考 Token 包含在此额度中 | 与总窗口分别填写，不额外重复预留思考 Token |
 | 思考强度 | 模型 Profile 的 `reasoning_effort`，省略或 null 使用 Provider 默认 | 启用思考能力后选择或填写；留空时不提交强度 |
 | 支持的思考档位 | `reasoning_effort_levels`，用户声明，非空时强度必须属于列表 | 用逗号分隔声明后提供下拉选择；空列表允许填写明确档位，不推测厂商支持情况 |
-| 会话独立强度覆盖 | SessionFromMessage/Session/SessionPatch 的 `reasoning_effort`；null继承模型默认 | 输入区模型菜单用分档滑块选择，松开后保存；声明档位优先，未知时显示常用档位及支持提示。仅更新当前会话，在新轮次生效；切换模型时恢复默认，不修改Provider或其他会话 |
+| 会话独立强度覆盖 | SessionFromMessage/Session/SessionPatch 的 `reasoning_effort`；null继承模型默认 | 输入区模型菜单用紧凑分档滑块选择，松开后保存且菜单保持打开；声明档位优先，未知时提供常用档位，支持说明仅放在悬停/辅助文本。仅更新当前会话，在新轮次生效；切换模型时恢复默认，不修改Provider或其他会话 |
 | 旧输入上限 | `max_input_tokens` 仅供兼容，与总窗口互斥 | 不显示为可编辑字段；旧模型被编辑时转换草稿，保存前提示确认 |
+
+“Use default model（使用默认模型）”清除会话模型覆盖，交给服务按已有配置解析。全局默认在“设置 → Model assignments（模型分配）→ Default conversation model（默认会话模型）”中设置并保存；Agent显式模型和工作区模型优先于服务全局默认。完整顺序为本轮指定 → 会话指定 → 主Agent指定 → 工作区配置 → 服务默认；没有配置时明确报错，不自动选择列表第一项。来源见[模型选择契约](../../CoreService/docs/implementation/model-integration.md)。
 
 ## 服务端证据
 

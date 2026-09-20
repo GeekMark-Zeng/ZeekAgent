@@ -32,6 +32,9 @@ export function MenuSelect({
   searchLabel,
   hint,
   disabled = false,
+  busy = false,
+  closeOnSelect = true,
+  panelWidth,
   className = "",
   footer,
   variant = "select",
@@ -46,6 +49,9 @@ export function MenuSelect({
   searchLabel?: string;
   hint?: string;
   disabled?: boolean;
+  busy?: boolean;
+  closeOnSelect?: boolean;
+  panelWidth?: number;
   className?: string;
   footer?: ReactNode;
   variant?: "select" | "action";
@@ -65,6 +71,7 @@ export function MenuSelect({
     maxHeight: number;
   } | null>(null);
   const positioned = position !== null;
+  const preferredWidth = panelWidth ?? (searchLabel ? 320 : 260);
   const selected = options.find((option) => option.value === value);
   const itemRole = variant === "action" ? "menuitem" : "option";
   const itemSelector = `[role="${itemRole}"]:not(:disabled)`;
@@ -96,15 +103,15 @@ export function MenuSelect({
     }
   };
   const choose = (option: MenuOption) => {
-    if (disabled || option.disabled) return;
-    close(true);
+    if (disabled || busy || option.disabled) return;
+    if (closeOnSelect) close(true);
     if (option.value !== value) onChange(option.value);
   };
   useLayoutEffect(() => {
     if (!open || !trigger.current || !panel.current) return;
     const anchor = trigger.current.getBoundingClientRect();
     const height = panel.current.getBoundingClientRect().height;
-    const width = Math.min(searchLabel ? 320 : 260, window.innerWidth - 16);
+    const width = Math.min(preferredWidth, window.innerWidth - 16);
     const above = Math.max(0, anchor.top - 16);
     const below = Math.max(0, window.innerHeight - anchor.bottom - 16);
     const upward = above >= Math.min(height, 240) || above >= below;
@@ -132,7 +139,7 @@ export function MenuSelect({
         ? previous
         : next,
     );
-  }, [open, filtered, searchLabel, footer, align]);
+  }, [open, filtered, preferredWidth, footer, align]);
   useEffect(() => {
     if (!open || !positioned) return;
     if (search.current) search.current.focus();
@@ -268,6 +275,7 @@ export function MenuSelect({
             ref={panel}
             className={`menu-select-popover ${variant === "action" ? "menu-select-action-menu" : ""}`}
             data-menu-trigger={className}
+            aria-busy={busy || undefined}
             onKeyDown={keyDown}
             style={
               position
@@ -275,10 +283,7 @@ export function MenuSelect({
                 : {
                     left: 0,
                     top: 0,
-                    width: Math.min(
-                      searchLabel ? 320 : 260,
-                      window.innerWidth - 16,
-                    ),
+                    width: Math.min(preferredWidth, window.innerWidth - 16),
                     maxHeight: 380,
                     visibility: "hidden",
                   }
@@ -328,6 +333,7 @@ export function MenuSelect({
                       variant === "select" ? option.value === value : undefined
                     }
                     disabled={option.disabled}
+                    aria-disabled={busy || option.disabled || undefined}
                     className="menu-select-option"
                     onClick={() => choose(option)}
                   >

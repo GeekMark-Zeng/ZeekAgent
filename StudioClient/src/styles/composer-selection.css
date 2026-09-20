@@ -113,13 +113,23 @@
   min-height: 0;
   max-height: 65%;
   overflow-y: auto;
+  padding: 7px 12px;
+}
+.menu-select-popover[data-menu-trigger="model-picker"] .menu-select-heading {
+  padding: 10px 12px 8px;
+}
+.menu-select-popover[data-menu-trigger="model-picker"] .menu-select-option {
+  padding: 7px 8px;
+}
+.menu-select-popover[data-menu-trigger="model-picker"] .menu-select-group {
+  padding: 7px 8px 4px;
 }
 .session-reasoning-control p {
   margin: 8px 0 0;
   line-height: 1.5;
 }
 .reasoning-slider {
-  padding: 2px 1px;
+  padding: 0 1px;
 }
 .reasoning-slider-heading {
   display: flex;
@@ -128,15 +138,13 @@
   gap: 12px;
   color: var(--text);
   font-size: 11px;
+  line-height: 16px;
 }
 .reasoning-slider-heading label {
   font-weight: 500;
 }
 .reasoning-slider-heading output {
   max-width: 50%;
-  padding: 2px 6px;
-  border-radius: 5px;
-  background: var(--blue-soft);
   color: var(--blue);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -146,9 +154,9 @@
   appearance: none;
   display: block;
   width: 100%;
-  height: 28px;
-  min-height: 28px;
-  margin: 5px 0 0;
+  height: 24px;
+  min-height: 24px;
+  margin: 0;
   padding: 0;
   border: 0;
   background: transparent;
@@ -193,34 +201,8 @@
 .reasoning-slider[data-disabled="true"] {
   opacity: 0.55;
 }
-.reasoning-slider input:disabled {
+.reasoning-slider input[aria-disabled="true"] {
   cursor: default;
-}
-.reasoning-slider-scale {
-  position: relative;
-  height: 16px;
-  margin: 0 6px;
-  color: var(--muted);
-  font-size: 10px;
-}
-.reasoning-slider-scale span {
-  position: absolute;
-  max-width: 25%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  transform: translateX(-50%);
-}
-.reasoning-slider-scale .first {
-  transform: none;
-}
-.reasoning-slider-scale .last {
-  transform: translateX(-100%);
-}
-.reasoning-slider .reasoning-slider-hint {
-  margin: 6px 0 0;
-  color: var(--faint);
-  font-size: 10px;
 }
 .session-settings-dialog {
   width: min(480px, calc(100vw - 32px));
@@ -397,6 +379,10 @@
 }
 .menu-select-option[aria-selected="true"] {
   background: var(--blue-soft);
+}
+.menu-select-option[aria-disabled="true"] {
+  cursor: default;
+  opacity: 0.55;
 }
 .menu-select-option .menu-select-check {
   color: var(--blue);

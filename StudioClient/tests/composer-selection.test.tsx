@@ -170,6 +170,14 @@ it("keeps a draft and waits for the model update before sending with the new sel
   });
   fireEvent.click(screen.getByRole("button", { name: "Session model" }));
   fireEvent.click(screen.getByRole("option", { name: "code-model" }));
+  expect(screen.getByRole("listbox", { name: "Session model" })).toBeTruthy();
+  expect(
+    screen
+      .getByRole("option", { name: "fast-model" })
+      .getAttribute("aria-disabled"),
+  ).toBe("true");
+  fireEvent.click(screen.getByRole("option", { name: "fast-model" }));
+  expect(mutate).toHaveBeenCalledTimes(1);
   expect(
     (screen.getByRole("button", { name: "Send message" }) as HTMLButtonElement)
       .disabled,
@@ -220,6 +228,63 @@ it("restores the confirmed selection and reports a rejected settings change", as
   expect(
     screen.getByRole("button", { name: "Session model" }).textContent,
   ).toContain("fast-model");
+  expect(screen.getByRole("listbox", { name: "Session model" })).toBeTruthy();
+  expect(
+    screen
+      .getByRole("option", { name: "fast-model" })
+      .getAttribute("aria-selected"),
+  ).toBe("true");
+  fireEvent.click(screen.getByRole("option", { name: "code-model" }));
+  await waitFor(() =>
+    expect(
+      screen
+        .getByRole("option", { name: "code-model" })
+        .getAttribute("aria-selected"),
+    ).toBe("true"),
+  );
+  expect(mutate).toHaveBeenCalledTimes(2);
+});
+
+it("keeps the model panel open for consecutive model and reasoning changes", async () => {
+  const { mutate } = setup();
+  fireEvent.click(screen.getByRole("button", { name: "Session model" }));
+  fireEvent.click(screen.getByRole("option", { name: "code-model" }));
+  await waitFor(() =>
+    expect(
+      screen
+        .getByRole("option", { name: "code-model" })
+        .getAttribute("aria-selected"),
+    ).toBe("true"),
+  );
+  fireEvent.click(screen.getByRole("option", { name: "fast-model" }));
+  await waitFor(() =>
+    expect(
+      screen
+        .getByRole("slider", { name: "Reasoning effort" })
+        .getAttribute("aria-disabled"),
+    ).not.toBe("true"),
+  );
+  const slider = screen.getByRole("slider", { name: "Reasoning effort" });
+  fireEvent.change(slider, { target: { value: "3" } });
+  fireEvent.pointerUp(slider);
+  await waitFor(() =>
+    expect(slider.getAttribute("aria-disabled")).not.toBe("true"),
+  );
+  expect(screen.getByRole("listbox", { name: "Session model" })).toBeTruthy();
+  expect(slider.getAttribute("aria-valuetext")).toBe("High");
+  expect(
+    mutate.mock.calls.map(([, options]) => [options?.headers, options?.body]),
+  ).toEqual([
+    [
+      { "If-Match": '"7"' },
+      { model_ref: "p1/code-model", reasoning_effort: null },
+    ],
+    [
+      { "If-Match": '"8"' },
+      { model_ref: "p1/fast-model", reasoning_effort: null },
+    ],
+    [{ "If-Match": '"9"' }, { reasoning_effort: "high" }],
+  ]);
 });
 
 it("uses the current session workspace and includes custom main agents", async () => {
@@ -374,6 +439,11 @@ it("keeps reasoning when reselecting the current model", () => {
   fireEvent.click(screen.getByRole("button", { name: "Session model" }));
   fireEvent.click(screen.getByRole("option", { name: "fast-model" }));
   expect(mutate).not.toHaveBeenCalled();
+  expect(
+    screen
+      .getByRole("slider", { name: "Reasoning effort" })
+      .getAttribute("aria-valuetext"),
+  ).toBe("High");
 });
 
 it("preserves native keyboard control inside the model reasoning slider", () => {

@@ -511,7 +511,7 @@ it("unlocks a rejected first message so the user can edit content and choose a m
   fireEvent.change(input, { target: { value: "Fix the corrected task" } });
   fireEvent.click(screen.getByRole("button", { name: "Session model" }));
   fireEvent.click(screen.getByRole("option", { name: "chat-model" }));
-  fireEvent.click(screen.getByRole("button", { name: "Session model" }));
+  expect(screen.getByRole("listbox", { name: "Session model" })).toBeTruthy();
   fireEvent.change(screen.getByRole("slider", { name: "Reasoning effort" }), {
     target: { value: "2" },
   });

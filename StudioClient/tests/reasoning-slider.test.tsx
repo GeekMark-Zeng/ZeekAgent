@@ -80,6 +80,25 @@ it("restores a rejected setting and allows retry after saving finishes", () => {
   expect(change.mock.calls).toEqual([["high"], ["high"]]);
 });
 
+it("keeps the current preview and keyboard focus while a setting is saving", () => {
+  const { slider, change, rerender, view } = setup(undefined, "low");
+  slider.focus();
+  fireEvent.change(slider, { target: { value: "2" } });
+  fireEvent.keyUp(slider, { key: "ArrowRight" });
+  rerender(view(true));
+  expect(slider.getAttribute("aria-disabled")).toBe("true");
+  expect(fireEvent.keyDown(slider, { key: "ArrowLeft" })).toBe(false);
+  fireEvent.change(slider, { target: { value: "0" } });
+  fireEvent.keyUp(slider, { key: "Home" });
+  expect(slider.getAttribute("aria-valuetext")).toBe("High");
+  expect(change.mock.calls).toEqual([["high"]]);
+  rerender(view(false, "high"));
+  expect(document.activeElement).toBe(slider);
+  fireEvent.change(slider, { target: { value: "1" } });
+  fireEvent.keyUp(slider, { key: "ArrowLeft" });
+  expect(change.mock.calls).toEqual([["high"], ["low"]]);
+});
+
 it("uses the Cohere protocol's none and enabled values when levels are undeclared", () => {
   const { slider, change } = setup({ reasoning: true }, "", "cohere_chat");
   expect(slider.max).toBe("2");

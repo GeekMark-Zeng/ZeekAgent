@@ -119,20 +119,26 @@ export function ReasoningSlider({
         value={current}
         aria-label={t("Reasoning effort")}
         aria-valuetext={description}
-        aria-describedby={`${id}-hint`}
-        disabled={disabled}
+        aria-describedby={commonLevels ? `${id}-hint` : undefined}
+        aria-disabled={disabled || undefined}
+        tabIndex={disabled ? -1 : 0}
         style={
           {
             "--reasoning-position": `${(current / (stops.length - 1)) * 100}%`,
           } as CSSProperties
         }
         onChange={(event) => {
+          if (disabled) return;
           cancelled.current = false;
           setDraft(stops[Number(event.target.value)]);
+        }}
+        onPointerDown={(event) => {
+          if (disabled) event.preventDefault();
         }}
         onPointerUp={(event) => commit(event.currentTarget.value)}
         onPointerCancel={cancel}
         onKeyDown={(event) => {
+          if (disabled && adjustmentKeys.has(event.key)) event.preventDefault();
           if (event.key === "Escape") cancel();
         }}
         onKeyUp={(event) => {
@@ -140,37 +146,11 @@ export function ReasoningSlider({
         }}
         onBlur={(event) => commit(event.currentTarget.value)}
       />
-      <div className="reasoning-slider-scale" aria-hidden="true">
-        {stops.map(
-          (value, index) =>
-            (stops.length <= 5 ||
-              index === 0 ||
-              index === stops.length - 1) && (
-              <span
-                key={value}
-                data-no-i18n
-                style={{ left: `${(index / (stops.length - 1)) * 100}%` }}
-                className={
-                  index === 0
-                    ? "first"
-                    : index === stops.length - 1
-                      ? "last"
-                      : ""
-                }
-              >
-                {label(value)}
-              </span>
-            ),
-        )}
-      </div>
-      <p id={`${id}-hint`} className="reasoning-slider-hint">
-        {t("Applies to new turns")}
-        {commonLevels && (
-          <span className="sr-only">
-            . {t("Common effort levels; support depends on the model.")}
-          </span>
-        )}
-      </p>
+      {commonLevels && (
+        <span id={`${id}-hint`} className="sr-only">
+          {t("Common effort levels; support depends on the model.")}
+        </span>
+      )}
     </div>
   );
 }

@@ -65,7 +65,6 @@ export function ComposerSettings({
     {
       value: "",
       label: t("Use default model"),
-      description: t("Follow workspace and service defaults"),
       icon: menuControlIcons.defaultModel,
     },
   ];
@@ -231,7 +230,10 @@ export function ComposerSettings({
       className="model-picker"
       value={modelRef}
       options={models}
-      disabled={unavailable}
+      disabled={disabled || !connected}
+      busy={busy}
+      closeOnSelect={false}
+      panelWidth={260}
       onChange={(value) =>
         void change({ model_ref: value || null, reasoning_effort: null })
       }
