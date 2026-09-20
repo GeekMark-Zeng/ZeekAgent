@@ -171,8 +171,13 @@ export class ResponsiveInspector {
     if (!tools.length) return;
     if (!this.group || !this.api.groups.includes(this.group))
       this.group = this.api.addGroup({ direction: "right" });
-    for (const panel of tools)
+    for (const panel of tools) {
       if (panel.group !== this.group) panel.api.moveTo({ group: this.group });
+      // Keep transient content inside its group so hiding it also hides the
+      // body. The always renderer uses an independent overlay that can retain
+      // stale visible geometry after the floating group has been hidden.
+      panel.api.setRenderer("onlyWhenVisible");
+    }
     if (this.group.activePanel?.id !== this.selected)
       this.api.getPanel(this.selected)?.api.setActive();
     if (!this.peeking && this.api.activePanel?.id !== "conversation")

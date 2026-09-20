@@ -287,7 +287,7 @@ export function DockLayout({
           <MenuSelect
             label="Panel layout"
             value=""
-            icon="sidebar"
+            icon="layout"
             className="dock-icon-menu"
             disabled={!api}
             hint="Drag to dock. Shift-drag to float."

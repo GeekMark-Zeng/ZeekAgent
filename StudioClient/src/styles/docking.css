@@ -119,7 +119,9 @@
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--surface);
-  box-shadow: 0 12px 32px #0003, 0 2px 8px #0002;
+  box-shadow:
+    0 12px 32px #0003,
+    0 2px 8px #0002;
 }
 .dockview-theme-studio .dv-tabs-overflow-container .studio-dock-tab {
   position: relative;
@@ -154,7 +156,10 @@
   background: var(--blue-soft);
   color: var(--blue);
 }
-.dockview-theme-studio .dv-tabs-overflow-container .dv-active-tab .studio-dock-tab::after {
+.dockview-theme-studio
+  .dv-tabs-overflow-container
+  .dv-active-tab
+  .studio-dock-tab::after {
   content: "";
   position: absolute;
   right: 17px;
@@ -166,8 +171,14 @@
   transform: translateY(-65%) rotate(45deg);
   pointer-events: none;
 }
-.dockview-theme-studio .dv-tabs-overflow-container .dv-active-tab .studio-dock-tab:hover::after,
-.dockview-theme-studio .dv-tabs-overflow-container .dv-active-tab:focus-within .studio-dock-tab::after {
+.dockview-theme-studio
+  .dv-tabs-overflow-container
+  .dv-active-tab
+  .studio-dock-tab:hover::after,
+.dockview-theme-studio
+  .dv-tabs-overflow-container
+  .dv-active-tab:focus-within
+  .studio-dock-tab::after {
   opacity: 0;
 }
 .studio-dock-content,
@@ -250,6 +261,9 @@
 }
 .dock-icon-menu:hover {
   background: var(--hover);
+}
+.inspector-toggle > svg {
+  transform: scaleX(-1);
 }
 .studio-dock-content .composer-toolbar {
   flex-wrap: wrap;

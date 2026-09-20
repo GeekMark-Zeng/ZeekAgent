@@ -54,6 +54,44 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+it.each(["manual", "responsive"] as const)(
+  "hides the inspector body as well as its tabs after %s collapse",
+  async (collapse) => {
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
+      function (this: HTMLElement) {
+        return this.isConnected && !this.closest(".dv-hidden")
+          ? new DOMRect(0, 0, 1100, 750)
+          : new DOMRect();
+      },
+    );
+    const { api } = mount();
+    act(() => api.getPanel("context")!.api.setActive());
+    const visibleContent = () =>
+      screen.queryAllByRole("paragraph").map((element) => element.textContent);
+    await waitFor(() => expect(visibleContent()).toEqual(["Context content"]));
+    const context = screen.getByText("Context content");
+    if (collapse === "manual")
+      fireEvent.click(screen.getByRole("button", { name: "Toggle inspector" }));
+    else act(() => api.layout(760, 600));
+    await act(async () => {
+      await new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      );
+    });
+    expect(visibleContent()).toEqual([]);
+    expect(screen.queryByRole("tab", { name: "Context" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Toggle inspector" }));
+    await waitFor(() => expect(visibleContent()).toEqual(["Context content"]));
+    expect(screen.getByText("Context content")).toBe(context);
+    fireEvent.pointerDown(context);
+    expect(
+      screen
+        .getByRole("button", { name: "Toggle inspector" })
+        .getAttribute("aria-expanded"),
+    ).toBe("true");
+  },
+);
+
 it("keeps the inspector visually hidden when an already compact window shrinks again", async () => {
   const { api } = mount();
   act(() => api.layout(760, 600));

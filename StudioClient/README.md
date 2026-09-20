@@ -4,6 +4,8 @@
 
 S59：模型列表采用纯文字齐左方案，取消空图标列。窗口缩小时先收起左侧会话栏，再收起右侧工具栏；变更、上下文、执行详情、输出、进程和检查点默认集中在右侧。收起后可临时覆盖展开，放大窗口恢复布局和选中Tab；输入工具栏始终单行，桌面窗口最小宽度560px。详见[面板布局](docs/panel-layout.md)及[本轮视觉验收](design-qa.md)。
 
+S60修复右栏收起后正文残留，标签与内容会一起隐藏；检查器开关和面板布局菜单采用不同图标。
+
 正式桌面客户端，采用 Tauri 2、Rust、React、TypeScript 和 Vite。界面以已确认的 Precision Console Demo 为基准，默认通过 Sidecar 启动随客户端打包的 CoreService。
 
 当前任务直接读写注册的工作区目录，“变更”用于查看差异。旧会话文件的恢复、权限与删除语义见[直接工作区说明](../CoreService/docs/implementation/direct-workspace.md)。
