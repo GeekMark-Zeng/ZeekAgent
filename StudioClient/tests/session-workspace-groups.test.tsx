@@ -1,0 +1,163 @@
+// @vitest-environment jsdom
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import { SessionNavigation } from "../src/features/conversation/SessionNavigation";
+import { PreferencesProvider } from "../src/preferences";
+import { ClientTestContext, clientContext } from "./client-test-context";
+
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+  vi.restoreAllMocks();
+});
+const workspaces = [
+  { id: "zeek", name: "ZeekAgent", root_path: "C:/Projects/ZeekAgent" },
+  { id: "coffee", name: "CoffeePI", root_path: "C:/Projects/CoffeePI" },
+];
+const sessions = [
+  { id: "z1", title: "Fix tabs", workspace_id: "zeek", mode: "builtin:build" },
+  {
+    id: "c1",
+    title: "Design editor",
+    workspace_id: "coffee",
+    mode: "builtin:plan",
+  },
+  {
+    id: "z2",
+    title: "Review service",
+    workspace_id: "zeek",
+    mode: "builtin:tester",
+  },
+  {
+    id: "n1",
+    title: "Quick question",
+    workspace_id: null,
+    mode: "builtin:build",
+  },
+];
+function setup(rows = sessions) {
+  localStorage.setItem(
+    "zeek-studio-appearance",
+    JSON.stringify({ language: "en" }),
+  );
+  const context = clientContext({ selectedSessionId: "z1", connected: false });
+  context.api.set(
+    "listSessions",
+    { query: { archived: false } },
+    { items: rows },
+  );
+  render(
+    <PreferencesProvider>
+      <ClientTestContext value={context}>
+        <SessionNavigation workspaces={workspaces} />
+      </ClientTestContext>
+    </PreferencesProvider>,
+  );
+  return context;
+}
+
+it("groups interleaved sessions under workspace headings without row metadata", () => {
+  setup();
+  const zeek = screen.getByRole("group", { name: "ZeekAgent" });
+  expect(within(zeek).getByRole("button", { name: "Fix tabs" })).toBeTruthy();
+  expect(
+    within(zeek).getByRole("button", { name: "Review service" }),
+  ).toBeTruthy();
+  expect(
+    within(zeek).queryByRole("button", { name: "Design editor" }),
+  ).toBeNull();
+  const coffee = screen.getByRole("group", { name: "CoffeePI" });
+  expect(
+    within(coffee).getByRole("button", { name: "Design editor" }),
+  ).toBeTruthy();
+  expect(screen.queryByText(/builtin:|· build|· plan|· tester/)).toBeNull();
+  expect(
+    screen.getAllByRole("heading", { level: 3 }).map((el) => el.textContent),
+  ).toEqual(["ZeekAgent", "CoffeePI", "No workspace"]);
+});
+
+it("keeps workspace-free sessions in their own group", () => {
+  setup();
+  const group = screen.getByRole("group", { name: "No workspace" });
+  expect(
+    within(group).getByRole("button", { name: "Quick question" }),
+  ).toBeTruthy();
+  expect(within(group).queryByRole("button", { name: "Fix tabs" })).toBeNull();
+});
+
+it("filters sessions without leaving empty workspace headings", () => {
+  setup();
+  fireEvent.change(screen.getByRole("textbox", { name: "Filter sessions" }), {
+    target: { value: "service" },
+  });
+  expect(screen.getByRole("heading", { name: "ZeekAgent" })).toBeTruthy();
+  expect(screen.queryByRole("heading", { name: "CoffeePI" })).toBeNull();
+  expect(screen.queryByRole("heading", { name: "No workspace" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Review service" })).toBeTruthy();
+});
+
+it("opens a grouped session while retaining selection and workspace filtering semantics", () => {
+  const context = setup();
+  expect(
+    screen
+      .getByRole("button", { name: "Fix tabs" })
+      .getAttribute("aria-current"),
+  ).toBe("page");
+  fireEvent.click(screen.getByRole("button", { name: "Design editor" }));
+  expect(context.selectSession).toHaveBeenCalledWith("c1");
+  expect(context.selectWorkspace).not.toHaveBeenCalled();
+});
+
+it("merges later session pages into existing workspace groups", () => {
+  const context = setup(sessions.slice(0, 2));
+  act(() =>
+    context.api.set(
+      "listSessions",
+      { query: { archived: false } },
+      { items: sessions },
+    ),
+  );
+  expect(screen.getAllByRole("heading", { name: "ZeekAgent" })).toHaveLength(1);
+  expect(
+    within(screen.getByRole("group", { name: "ZeekAgent" })).getByRole(
+      "button",
+      { name: "Review service" },
+    ),
+  ).toBeTruthy();
+});
+
+it("resolves a workspace not present on the current workspace list page", () => {
+  const context = setup([
+    {
+      id: "other",
+      title: "Remote work",
+      workspace_id: "unlisted",
+      mode: "build",
+    },
+  ]);
+  act(() =>
+    context.api.set(
+      "getWorkspace",
+      { path: { workspace_id: "unlisted" } },
+      {
+        id: "unlisted",
+        name: "Another project",
+        root_path: "C:/Projects/Other",
+      },
+    ),
+  );
+  expect(
+    within(screen.getByRole("group", { name: "Another project" })).getByRole(
+      "button",
+      { name: "Remote work" },
+    ),
+  ).toBeTruthy();
+  expect(screen.queryByRole("heading", { name: "No workspace" })).toBeNull();
+});

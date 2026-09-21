@@ -45,6 +45,10 @@
 .dockview-theme-studio .dv-tabs-and-actions-container {
   border-bottom: 1px solid var(--line);
 }
+.dockview-theme-studio .dv-tabs-and-actions-container .dv-scrollbar-horizontal {
+  /* The overflow menu exposes hidden tabs without covering the active underline. */
+  display: none;
+}
 .dockview-theme-studio .dv-right-actions-container > .dv-react-part {
   display: flex;
   align-items: center;

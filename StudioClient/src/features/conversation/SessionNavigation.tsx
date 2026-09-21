@@ -12,6 +12,7 @@ import {
 } from "../../state/records";
 import { Button, Glyph, IconButton } from "../../ui";
 import { LoadMore } from "../shared/LoadMore";
+import { WorkspaceSessionGroup } from "./WorkspaceSessionGroup";
 
 export function SessionNavigation({
   workspaces,
@@ -36,6 +37,13 @@ export function SessionNavigation({
   const rows = sessions.rows.filter((row) =>
     nameOf(row).toLocaleLowerCase().includes(filter.trim().toLocaleLowerCase()),
   );
+  const groups = new Map<string, RecordValue[]>();
+  for (const row of rows) {
+    const id = text(row.workspace_id);
+    const group = groups.get(id) || [];
+    group.push(row);
+    groups.set(id, group);
+  }
   const changeArchive = async (row: RecordValue) => {
     const id = text(row.id);
     if (busy.includes(id)) return;
@@ -108,71 +116,67 @@ export function SessionNavigation({
         />
       </div>
       <div className="session-list" aria-label="Sessions">
-        {rows.map((row) => (
-          <div
-            key={text(row.id)}
-            role="group"
-            aria-label={nameOf(row)}
-            data-no-i18n
-            className={`session-item ${selectedSessionId === row.id && page === "sessions" ? "selected" : ""}`}
+        {[...groups].map(([id, group]) => (
+          <WorkspaceSessionGroup
+            key={id}
+            workspaceId={id}
+            workspace={workspaces.find((workspace) => workspace.id === id)}
           >
-            <button
-              className="session-open"
-              aria-current={
-                selectedSessionId === row.id && page === "sessions"
-                  ? "page"
-                  : undefined
-              }
-              onClick={() => client.selectSession(text(row.id))}
-            >
-              <Glyph name={row.parent_session_id ? "fork" : "chat"} size={16} />
-              <span className="session-copy">
-                <strong>{nameOf(row)}</strong>
-                <small>
-                  {row.workspace_id ? (
-                    nameOf(
-                      workspaces.find(
-                        (workspace) => workspace.id === row.workspace_id,
-                      ),
-                    )
-                  ) : (
-                    <Localized>No workspace</Localized>
+            {group.map((row) => (
+              <div
+                key={text(row.id)}
+                role="group"
+                aria-label={nameOf(row)}
+                data-no-i18n
+                className={`session-item ${selectedSessionId === row.id && page === "sessions" ? "selected" : ""}`}
+              >
+                <button
+                  className="session-open"
+                  data-tooltip={nameOf(row)}
+                  aria-describedby="zeek-tooltip"
+                  aria-current={
+                    selectedSessionId === row.id && page === "sessions"
+                      ? "page"
+                      : undefined
+                  }
+                  onClick={() => client.selectSession(text(row.id))}
+                >
+                  {!!row.parent_session_id && <Glyph name="fork" size={14} />}
+                  <span className="session-copy">
+                    <strong>{nameOf(row)}</strong>
+                  </span>
+                  {!!row.active_run_id && (
+                    <Localized>
+                      <span
+                        className="status-dot running"
+                        aria-label="Running"
+                        data-tooltip="Running"
+                      />
+                    </Localized>
                   )}
-                  {!!row.mode && (
-                    <> · {text(row.mode).replace("builtin:", "")}</>
-                  )}
-                </small>
-              </span>
-              {!!row.active_run_id && (
-                <Localized>
-                  <span
-                    className="status-dot running"
-                    aria-label="Running"
-                    data-tooltip="Running"
-                  />
-                </Localized>
-              )}
-            </button>
-            <IconButton
-              className="icon-button session-row-action"
-              icon={archived ? "unarchive" : "archive"}
-              label={archived ? "Restore session" : "Archive session"}
-              disabled={!connected || busy.includes(text(row.id))}
-              onClick={() => void changeArchive(row)}
-            />
-            <IconButton
-              className="icon-button session-row-delete"
-              icon="trash"
-              label="Delete session"
-              disabled={!connected || busy.includes(text(row.id))}
-              onClick={() =>
-                client.openAction({
-                  operation: "deleteSession",
-                  options: { path: { session_id: text(row.id) } },
-                })
-              }
-            />
-          </div>
+                </button>
+                <IconButton
+                  className="icon-button session-row-action"
+                  icon={archived ? "unarchive" : "archive"}
+                  label={archived ? "Restore session" : "Archive session"}
+                  disabled={!connected || busy.includes(text(row.id))}
+                  onClick={() => void changeArchive(row)}
+                />
+                <IconButton
+                  className="icon-button session-row-delete"
+                  icon="trash"
+                  label="Delete session"
+                  disabled={!connected || busy.includes(text(row.id))}
+                  onClick={() =>
+                    client.openAction({
+                      operation: "deleteSession",
+                      options: { path: { session_id: text(row.id) } },
+                    })
+                  }
+                />
+              </div>
+            ))}
+          </WorkspaceSessionGroup>
         ))}
         {sessions.error && (
           <p role="alert" className="muted small">

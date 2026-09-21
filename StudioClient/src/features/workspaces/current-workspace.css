@@ -1,0 +1,35 @@
+.current-workspace {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 1 auto;
+  gap: 7px;
+  min-width: 0;
+  max-width: min(360px, 50%);
+  color: var(--text);
+  font-weight: 600;
+  cursor: default;
+}
+.current-workspace > svg {
+  flex: 0 0 auto;
+  color: var(--blue);
+}
+.current-workspace-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.current-workspace:focus-visible {
+  outline: 1px solid var(--blue);
+  outline-offset: 4px;
+  border-radius: 3px;
+}
+.breadcrumb > .current-workspace + .slash {
+  display: inline;
+  flex: 0 0 auto;
+}
+@media (max-width: 700px) {
+  .current-workspace {
+    gap: 5px;
+  }
+}

@@ -4,13 +4,15 @@
 
 | 产物 | 字节数 | SHA-256 |
 |---|---:|---|
-| `src-tauri/target/release/zeekagent-studio.exe` | 16933888 | `64c14c51fa3018aead89af7d267c36e4c09dc1e232d3cbf42f121e08a38f877b` |
+| `src-tauri/target/release/zeekagent-studio.exe` | 16933888 | `b4b6a4b455bedf0c08cdf47142f3c555b9887e5a187c6e477c571119b014e55a` |
 | `src-tauri/target/release/zeekagent-core.exe` | 232448 | `01073cb9d92d2596b6822bf520d0fa5a64e88dff935ca2634c0d63405f9c4cb9` |
-| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 56503959 | `35f62b3d90a881b3bd3b1b1240a808697b669d5661a058298a34c001402075fb` |
+| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 56503735 | `c120a45e0bf05cad061d490df691c183889023eb6ea58ccae0d6b1224c24e0bb` |
 
 产物保留在本机构建目录，不提交二进制到 Git。使用 `npm run desktop:build` 可重新构建。
 
-最新产物为S62：欢迎页Connect、连接动画和Open folder原位切换，初始化完成前不显示操作按钮，失败后恢复连接入口。23项定向回归、类型检查和778项静态中文文案检查通过；隔离浏览器验证1440px深色英文与560px浅色中文的状态切换、动画和位置稳定，错误日志为空。最终TypeScript/Vite、Rust release与NSIS构建成功。本轮仅修改客户端展示，未修改CoreService业务、公开API或网络层，未重复全量、服务端或原生端到端测试。
+最新产物为S63：左侧会话按工作区分组，移除逐条工作区/Agent副标题，顶部显示当前会话的实际工作区；修复Workspace切换时标签滚动条覆盖下划线。49项定向检查、类型检查和778项静态中文文案检查通过；隔离浏览器验证1440px深色英文、560px浅色中文、分组筛选、跨项目切换和键盘操作，错误日志为空。最终TypeScript/Vite、Rust release与NSIS构建成功。本轮继续使用既有公开API与Rust IPC，未修改CoreService或通信协议，未重复全量、服务端或原生端到端测试。
+
+S62的欢迎页连接状态优化已保留：Connect、连接动画和Open folder原位切换，初始化完成前不显示操作按钮，失败后恢复连接入口；该批23项定向回归通过。
 
 S61主要界面与通信审计已随本安装包保留：工作流窄屏重叠、HTTP MCP分支识别、已关闭订阅的迟到IPC错误，以及设置分组、间距、本地化和操作入口。该批419个不同前端用例、33项Rust常规、10项真实服务联调、5项契约测试通过；前端及Rust全量各执行一次。原生截图授权超时，完整覆盖与限制见[UI与通信检查](ui-communication-audit.md)。
 

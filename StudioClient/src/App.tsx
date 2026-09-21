@@ -16,6 +16,7 @@ import { OperationMenu } from "./features/shared/OperationMenu";
 import { OpenWorkspaceButton } from "./features/workspaces/OpenWorkspaceButton";
 import { useWorkspaceChoices } from "./features/workspaces/use-workspace-choices";
 import { WorkspacePicker } from "./features/workspaces/WorkspacePicker";
+import { CurrentWorkspace } from "./features/workspaces/CurrentWorkspace";
 import { LoadMore } from "./features/shared/LoadMore";
 import { WindowControls } from "./WindowControls";
 import { desktopAvailable } from "./bridge/channel-client";
@@ -293,7 +294,7 @@ export default function App() {
                 aria-controls="session-explorer"
                 onClick={explorer.toggle}
               />
-              <span data-tauri-drag-region>ZeekAgent</span>
+              <CurrentWorkspace workspaces={workspaces.rows} />
               <span className="slash" data-tauri-drag-region>
                 /
               </span>
