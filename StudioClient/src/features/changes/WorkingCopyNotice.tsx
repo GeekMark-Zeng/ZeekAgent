@@ -13,7 +13,8 @@ export function WorkingCopyNotice({
   error?: Error;
 }) {
   const { api, notice, openAction } = useClient();
-  if (!copyId || (!error && copy.status === "ready")) return null;
+  if (!copyId || (!error && (!copy.status || copy.status === "ready")))
+    return null;
   const blocked =
     !!error || ["failed", "unavailable"].includes(text(copy.status));
   const title = error

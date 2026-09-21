@@ -8,6 +8,8 @@ S60修复右栏收起后正文残留，标签与内容会一起隐藏；检查�
 
 S61完成主要界面和通信链路审计：修复窄屏工作流重叠、MCP配置类型识别、关闭订阅后的迟到错误，以及设置分组、间距和文案问题。完整范围、验证证据和原生窗口验收限制见[UI与通信检查](docs/ui-communication-audit.md)。
 
+S64使用Computer Use完成NewTes工作区的真实坦克大战开发会话；实际产物、权限边界、发现的问题及修复证据见[实机冒烟测试](docs/tank-battle-smoke.md)。
+
 正式桌面客户端，采用 Tauri 2、Rust、React、TypeScript 和 Vite。界面以已确认的 Precision Console Demo 为基准，默认通过 Sidecar 启动随客户端打包的 CoreService。
 
 当前任务直接读写注册的工作区目录，“变更”用于查看差异。旧会话文件的恢复、权限与删除语义见[直接工作区说明](../CoreService/docs/implementation/direct-workspace.md)。

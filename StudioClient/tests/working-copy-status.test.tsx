@@ -11,6 +11,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { ConversationPage } from "../src/features/conversation/ConversationPage";
 import { ChangesPanel } from "../src/features/changes/ChangesPanel";
 import { JobMonitor } from "../src/features/shared/JobMonitor";
+import { WorkingCopyNotice } from "../src/features/changes/WorkingCopyNotice";
 import { PreferencesProvider } from "../src/preferences";
 import { ClientTestContext, clientContext } from "./client-test-context";
 
@@ -75,6 +76,16 @@ function setup(child: ReactNode, copy = failed, connected = false) {
   );
   return { context, ...view };
 }
+
+it("does not claim a reply is queued before workspace state is known", () => {
+  setup(<WorkingCopyNotice copyId="copy" copy={{}} />);
+  expect(screen.queryByText("Preparing workspace")).toBeNull();
+  expect(
+    screen.queryByText(
+      "The reply is queued while CoreService records the workspace baseline.",
+    ),
+  ).toBeNull();
+});
 
 it("explains the failed preparation in the conversation and opens the exact job", () => {
   const { context } = setup(<ConversationPage />);

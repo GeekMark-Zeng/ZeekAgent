@@ -177,8 +177,9 @@ export function ContextDiagnostics({
                   {text(diagnostic.message)}
                 </p>
                 <p className="muted small">
-                  Check Settings / Permissions and the selected Agent's
-                  permission. Existing runs keep their frozen ceilings.
+                  Change Session permissions in the message box. Changes apply
+                  from the next tool call, including during a run. Plan mode and
+                  existing agent and tool restrictions still apply.
                 </p>
               </section>
             );
