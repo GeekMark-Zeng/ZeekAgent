@@ -74,3 +74,67 @@ async def test_finalize_serializes_with_inflight_final_message(app, observed, mo
     assert len(messages) == 1
     assert messages[0]["status"] == "completed"
     assert messages[0]["content_blocks"][0]["text"] == "ABC"
+
+
+async def test_native_finish_before_model_callback_completes_message_before_graph_finalization(
+    app, observed
+):
+    run, observer, projection = observed
+    identifier = uuid4()
+    await observer.on_chat_model_start({}, [[HumanMessage(content="Hello")]], run_id=identifier)
+    for sequence, value in enumerate(["A", "B"]):
+        await projection.consume(
+            event(
+                identifier,
+                sequence,
+                {
+                    "event": "content-block-delta",
+                    "index": 0,
+                    "delta": {"type": "text-delta", "text": value},
+                },
+            )
+        )
+    await projection.consume(event(identifier, 2, {"event": "message-finish"}))
+    assert (await assistant_messages(app, run))[0]["status"] == "streaming"
+
+    await observer.on_llm_end(
+        LLMResult(generations=[[ChatGeneration(message=AIMessage(content="ABC"))]]),
+        run_id=identifier,
+    )
+
+    messages = await assistant_messages(app, run)
+    assert messages[0]["status"] == "completed"
+    assert messages[0]["content_blocks"][0]["text"] == "ABC"
+
+
+async def test_model_callback_does_not_seal_before_queued_native_chunks_drain(app, observed):
+    run, observer, projection = observed
+    identifier, _ = await completed_model(observer)
+    for sequence, value in enumerate(["A", "B", "C"]):
+        await projection.consume(
+            event(
+                identifier,
+                sequence,
+                {
+                    "event": "content-block-delta",
+                    "index": 0,
+                    "delta": {"type": "text-delta", "text": value},
+                },
+            )
+        )
+    assert (await assistant_messages(app, run))[0]["status"] == "streaming"
+    await projection.consume(event(identifier, 3, {"event": "message-finish"}))
+    await projection.consume(
+        event(
+            identifier,
+            4,
+            {
+                "event": "content-block-delta",
+                "index": 0,
+                "delta": {"type": "text-delta", "text": "duplicate"},
+            },
+        )
+    )
+    messages = await assistant_messages(app, run)
+    assert messages[0]["status"] == "completed"
+    assert messages[0]["content_blocks"][0]["text"] == "ABC"

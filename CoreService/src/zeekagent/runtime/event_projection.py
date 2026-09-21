@@ -24,7 +24,9 @@ class GraphEventProjection:
         self.pending: dict[str, list[StreamFragment | ToolCallFragment]] = {}
         self.last_flush: dict[str, float] = {}
         self.streamed: set[str] = set()
+        self.finished: set[str] = set()
         self.lock = asyncio.Lock()
+        observer.completion_callback = self.complete
 
     async def consume(self, event: dict[str, Any]) -> None:
         async with self.lock:
@@ -88,13 +90,24 @@ class GraphEventProjection:
             )
             await self._flush_if_ready(native_id)
         elif event_type == "message-finish":
-            await self._flush(native_id)
-            if call.completed.is_set() and not call.sealed:
-                await self.observer.streams.seal(
-                    call.attempt_id,
-                    public_blocks(call.output) if call.output is not None else None,
-                )
-                call.sealed = True
+            self.finished.add(native_id)
+            await self._seal_completed(native_id)
+
+    async def complete(self, native_id: str) -> None:
+        """Join the model callback with the independently consumed stream boundary."""
+        async with self.lock:
+            if native_id in self.finished:
+                await self._seal_completed(native_id)
+
+    async def _seal_completed(self, native_id: str) -> None:
+        await self._flush(native_id)
+        call = self.observer.calls[native_id]
+        if call.completed.is_set() and not call.sealed:
+            await self.observer.streams.seal(
+                call.attempt_id,
+                public_blocks(call.output) if call.output is not None else None,
+            )
+            call.sealed = True
 
     async def _flush_if_ready(self, native_id: str) -> None:
         if (

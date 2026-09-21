@@ -62,6 +62,7 @@ from zeekagent.runtime.planning import planning_tools, replace_tool_middleware
 from zeekagent.runtime.policy import ModelDispatchGate, ModelTargetPolicy, SteeringBoundary
 from zeekagent.runtime.repair import RepairRunner
 from zeekagent.runtime.summary_runner import SummaryRunner
+from zeekagent.runtime.verification_baseline import steered_baseline
 from zeekagent.runtime.verification_stage import VerificationStage
 
 StopReason = Literal["cancelled", "time_limit", "shutdown"]
@@ -434,7 +435,9 @@ class RunDriver:
                         "delegated_results": Overwrite([]),
                         "plan_finished": False,
                         "verification_performed": False,
-                        "verification_baseline": None,
+                        "verification_baseline": await steered_baseline(graph, run)
+                        if resume is None and verification_stage is not None
+                        else None,
                         "execution_finished": False,
                     }
                     graph_config: Any = {"configurable": {"thread_id": run.thread_id}}

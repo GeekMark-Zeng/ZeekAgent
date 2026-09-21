@@ -1,0 +1,117 @@
+"""Steering keeps the run's original change scope without carrying prior verification results."""
+
+import json
+from pathlib import Path
+
+import pytest
+
+from tests.integrations.test_models import chat_stream
+from tests.runtime.test_delegation import transport
+from tests.runtime.test_driver import accept
+from tests.runtime.test_driver import execution as execution
+from tests.runtime.test_file_mutations import services
+from tests.runtime.test_file_tools import tool_stream
+from tests.runtime.test_intent_pipeline import json_stream
+from tests.runtime.test_verification_graph import report
+from tests.runtime.test_verification_pipeline import configure, schema_name
+from zeekagent.application.run_inputs import RunInputService
+from zeekagent.domain.runs import RunInputCreate
+from zeekagent.persistence.blobs import content_digest
+
+
+@pytest.mark.parametrize("revert", [False, True], ids=["retained-change", "reverted-change"])
+async def test_verification_after_steering_compares_against_the_original_run_tree(
+    execution, tmp_path, revert
+):
+    runs, driver, *_ = execution
+    session = await configure(
+        execution,
+        tmp_path,
+        checks=[
+            {
+                "name": "review",
+                "agent": "code-reviewer",
+                "stage": "review",
+                "instructions": "Review the changed files.",
+            }
+        ],
+    )
+    copy, *_ = await services(execution, session)
+    target = Path(copy.root_path) / "app.py"
+    target.write_bytes(b"original\n")
+    accepted = await accept(runs, session)
+    main_calls = 0
+    review_prompts = []
+
+    async def respond(payload):
+        nonlocal main_calls
+        if schema_name(payload) == "VerificationReport":
+            review_prompts.append(json.dumps(payload["messages"]))
+            if not any(message["role"] == "tool" for message in payload["messages"]):
+                return tool_stream([("read_file", {"path": "app.py"})])
+            return json_stream(report(dependencies=["app.py"]))
+        main_calls += 1
+        if main_calls == 1:
+            return tool_stream(
+                [
+                    (
+                        "write_file",
+                        {
+                            "path": "app.py",
+                            "content": "changed\n",
+                            "expected_digest": content_digest(b"original\n"),
+                        },
+                    )
+                ]
+            )
+        if main_calls == 2:
+            current = await runs.get(accepted.id)
+            await RunInputService(runs.database).submit(
+                current.id,
+                RunInputCreate(
+                    kind="steer",
+                    expected_generation=current.generation,
+                    input={"content_blocks": [{"type": "text", "text": "Finish this task."}]},
+                ),
+                current.version,
+                "finish-task",
+            )
+        if main_calls == 3 and revert:
+            return tool_stream(
+                [
+                    (
+                        "write_file",
+                        {
+                            "path": "app.py",
+                            "content": "original\n",
+                            "expected_digest": content_digest(b"changed\n"),
+                        },
+                    )
+                ]
+            )
+        return chat_stream()
+
+    transport(execution, respond)
+    await driver.execute(await runs.claim("steered-verification"))
+    final = await runs.get(accepted.id)
+    assert final.status == "succeeded", final
+    assert final.generation == 2
+    assert target.read_bytes() == (b"original\n" if revert else b"changed\n")
+    phase = next(
+        phase for phase in final.phases if phase.phase == "verify" and phase.generation == 2
+    )
+    if revert:
+        assert phase.status == "skipped"
+        assert not review_prompts
+    else:
+        assert phase.status == "completed"
+        assert phase.details["original_paths"] == ["app.py"]
+        assert any('Changed paths: [\\"app.py\\"]' in prompt for prompt in review_prompts)
+
+    review_prompts.clear()
+    next_run = await accept(runs, session, "fresh-run")
+    await driver.execute(await runs.claim("fresh-verification"))
+    finished = await runs.get(next_run.id)
+    assert finished.status == "succeeded", finished
+    assert next(phase for phase in finished.phases if phase.phase == "verify").status == "skipped"
+    assert not review_prompts

@@ -1,6 +1,7 @@
 """Observe native model attempts without replacing provider message conversion."""
 
 import asyncio
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any
 from uuid import UUID
@@ -101,6 +102,7 @@ class ModelObserver(AsyncCallbackHandler):
         self.contexts = ContextService(journal.database)
         self.calls: dict[str, ObservedModelCall] = {}
         self.stream_outputs = stream_outputs
+        self.completion_callback: Callable[[str], Awaitable[None]] | None = None
 
     async def on_chat_model_start(
         self,
@@ -231,6 +233,8 @@ class ModelObserver(AsyncCallbackHandler):
             )
             await self.contexts.usage(call.attempt_id, reported_usage(call.output))
             call.completed.set()
+        if self.completion_callback is not None:
+            await self.completion_callback(str(run_id))
 
     async def on_llm_error(
         self,

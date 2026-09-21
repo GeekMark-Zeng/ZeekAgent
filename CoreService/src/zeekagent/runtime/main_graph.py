@@ -106,7 +106,9 @@ def build_main_graph(
         observer.context_diagnostics = [*observer.context_diagnostics, *prepared.diagnostics]
         await phase("context", "completed")
         return {
-            "verification_baseline": await verification_stage.baseline()
+            "verification_baseline": (
+                state.get("verification_baseline") or await verification_stage.baseline()
+            )
             if verification_stage is not None
             else None,
             "messages": prepared.messages,
