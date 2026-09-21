@@ -89,9 +89,16 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  flex-wrap: wrap;
-  gap: 12px;
+  min-height: 34px;
   margin-top: 24px;
+}
+.welcome-connection-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--blue);
+  font-size: 12px;
+  line-height: 18px;
 }
 @media (max-width: 600px) {
   .modal-backdrop {

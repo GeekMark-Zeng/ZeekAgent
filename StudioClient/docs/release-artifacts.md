@@ -1,16 +1,18 @@
 # Windows 交付产物
 
-构建日期：2026-09-21。平台：Windows x64。版本：0.1.0。随包 CoreService：0.1.0rc2 当前源码（d745ed8）／API rc.75。
+构建日期：2026-09-22。平台：Windows x64。版本：0.1.0。随包 CoreService：0.1.0rc2 当前源码（d745ed8）／API rc.75。
 
 | 产物 | 字节数 | SHA-256 |
 |---|---:|---|
-| `src-tauri/target/release/zeekagent-studio.exe` | 16933888 | `09a96037d61f4f045c3cd9edfdfa06c25389ec5248c31b84cc2678b1dc35c28d` |
+| `src-tauri/target/release/zeekagent-studio.exe` | 16933888 | `64c14c51fa3018aead89af7d267c36e4c09dc1e232d3cbf42f121e08a38f877b` |
 | `src-tauri/target/release/zeekagent-core.exe` | 232448 | `01073cb9d92d2596b6822bf520d0fa5a64e88dff935ca2634c0d63405f9c4cb9` |
-| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 56503755 | `d6229531a26fe168fe06bff3815f9aa3a8bab9ee51898f74a77d4b5f4ef06d21` |
+| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 56503959 | `35f62b3d90a881b3bd3b1b1240a808697b669d5661a058298a34c001402075fb` |
 
 产物保留在本机构建目录，不提交二进制到 Git。使用 `npm run desktop:build` 可重新构建。
 
-最新产物为S61：修复工作流窄屏重叠、HTTP MCP分支识别、已关闭订阅的迟到IPC错误，以及设置分组、间距、本地化和操作入口。419个不同前端用例、33项Rust常规、10项真实服务联调、5项契约测试通过；类型检查、契约同步和779项静态中文文案检查通过。前端及Rust全量各执行一次，修正旧断言和后续发现后仅定向复跑。最终TypeScript/Vite、Rust release与NSIS构建成功。浏览器主要界面完成双主题和560–1440px检查；原生截图授权超时，未完成本轮原生窗口端到端复验，完整范围和限制见[UI与通信检查](ui-communication-audit.md)。本轮未修改CoreService业务或API，未运行其全量套件。
+最新产物为S62：欢迎页Connect、连接动画和Open folder原位切换，初始化完成前不显示操作按钮，失败后恢复连接入口。23项定向回归、类型检查和778项静态中文文案检查通过；隔离浏览器验证1440px深色英文与560px浅色中文的状态切换、动画和位置稳定，错误日志为空。最终TypeScript/Vite、Rust release与NSIS构建成功。本轮仅修改客户端展示，未修改CoreService业务、公开API或网络层，未重复全量、服务端或原生端到端测试。
+
+S61主要界面与通信审计已随本安装包保留：工作流窄屏重叠、HTTP MCP分支识别、已关闭订阅的迟到IPC错误，以及设置分组、间距、本地化和操作入口。该批419个不同前端用例、33项Rust常规、10项真实服务联调、5项契约测试通过；前端及Rust全量各执行一次。原生截图授权超时，完整覆盖与限制见[UI与通信检查](ui-communication-audit.md)。
 
 内置CoreService沿用S54运行时，构建脚本确认内容仍为最新，sourceHash为 `045a86db2a59a818ee733ef7750ce6db056719bd8fb9447e349aa91dc3f55981`。S54已验证两份运行时11个修改模块与源码逐字一致，并通过4项运行时检查、42项前端、5项契约及64项服务端定向测试。尚未升级到rc.75的开发用户需重启 `npm run desktop:dev`，继续使用core-dev历史；安装版使用独立core目录。0036迁移将旧会话思考强度设为null；权限对后续工具调用即时生效，思考强度/模式/模型在新轮次生效。
 

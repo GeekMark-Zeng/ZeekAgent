@@ -32,6 +32,7 @@ import { RunFailureNotice } from "./RunFailureNotice";
 import { RunActivity } from "./RunActivity";
 import { currentTools } from "./tool-presentation";
 import { PlanOutcome } from "./PlanOutcome";
+import { ActivityIndicator } from "./ActivityIndicator";
 
 export function ConversationPage({
   draftKey = "initial",
@@ -90,6 +91,7 @@ function SessionConversation({
     selectedSessionId,
     openAction,
     connected,
+    connecting,
     setShowConnection,
     notice,
     workspaceId,
@@ -285,21 +287,30 @@ function SessionConversation({
                         <Glyph name="logo" size={42} />
                         <h1>What are we building?</h1>
                         <p>
-                          {connected
-                            ? "Give your agent a task. Inspect the plan, follow the work, and review every change."
-                            : "Connect to CoreService to open your workspace."}
+                          Give your agent a task. Inspect the plan, follow the
+                          work, and review every change.
                         </p>
-                        {!connected && (
-                          <Button
-                            primary
-                            onClick={() => setShowConnection(true)}
-                          >
-                            Connect
-                          </Button>
-                        )}
-                        {connected && !selectedSessionId && (
+                        {(connecting || !connected || !selectedSessionId) && (
                           <div className="welcome-actions">
-                            <OpenWorkspaceButton primary />
+                            {connecting ? (
+                              <div
+                                className="welcome-connection-status"
+                                role="status"
+                                aria-atomic="true"
+                              >
+                                <ActivityIndicator />
+                                <span>Connecting…</span>
+                              </div>
+                            ) : connected ? (
+                              <OpenWorkspaceButton primary />
+                            ) : (
+                              <Button
+                                primary
+                                onClick={() => setShowConnection(true)}
+                              >
+                                Connect
+                              </Button>
+                            )}
                           </div>
                         )}
                       </div>
