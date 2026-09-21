@@ -41,6 +41,7 @@ export function RunFailureNotice({ run }: { run: RecordValue }) {
         )}
         <Button
           icon="activity"
+          iconOnly={false}
           onClick={() =>
             openAction({
               operation: "listAttempts",

@@ -7,6 +7,79 @@ import { schemas } from "../src/contracts/schemas";
 import { translate } from "../src/i18n";
 afterEach(cleanup);
 const t = (value: string) => translate(value, "zh-CN");
+it("names connection variants by their transport and preserves the selected payload", () => {
+  function Editor() {
+    const [value, setValue] = useState<unknown>({
+      transport: "stdio",
+      command: "node",
+    });
+    return (
+      <>
+        <SchemaFields
+          schema={{
+            oneOf: [
+              {
+                type: "object",
+                properties: {
+                  transport: { const: "stdio" },
+                  command: { type: "string" },
+                },
+                required: ["transport", "command"],
+              },
+              {
+                type: "object",
+                properties: {
+                  transport: {
+                    type: "string",
+                    enum: ["streamable_http", "sse"],
+                  },
+                  url: { type: "string" },
+                },
+                required: ["transport", "url"],
+              },
+            ],
+            discriminator: { propertyName: "transport" },
+          }}
+          value={value}
+          onChange={setValue}
+          label="Connection"
+        />
+        <output>{JSON.stringify(value)}</output>
+      </>
+    );
+  }
+  render(<Editor />);
+  expect(screen.getByRole("option", { name: "stdio" })).toBeTruthy();
+  expect(
+    screen.getByRole("option", { name: "streamable_http / sse" }),
+  ).toBeTruthy();
+  fireEvent.change(screen.getByRole("combobox"), { target: { value: "1" } });
+  expect(JSON.parse(screen.getByRole("status").textContent!)).toEqual({
+    transport: "streamable_http",
+    url: "",
+  });
+});
+it("opens a saved HTTP MCP connection in the matching transport form", () => {
+  const onChange = vi.fn();
+  render(
+    <SchemaFields
+      schema={schemas.McpConnectionConfig}
+      value={{
+        transport: "streamable_http",
+        url: "https://tools.example/mcp",
+        auth: { type: "none" },
+      }}
+      onChange={onChange}
+      label="Connection"
+    />,
+  );
+  expect(screen.getByRole("textbox", { name: t("Url") })).toHaveProperty(
+    "value",
+    "https://tools.example/mcp",
+  );
+  expect(screen.queryByRole("textbox", { name: t("Command") })).toBeNull();
+  expect(onChange).not.toHaveBeenCalled();
+});
 it("supports explicit null without confusing it with an omitted patch field", () => {
   function Editor() {
     const [value, setValue] = useState<unknown>(null);

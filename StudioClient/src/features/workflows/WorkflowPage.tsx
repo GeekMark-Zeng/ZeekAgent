@@ -336,7 +336,7 @@ function WorkflowEditor({
     ),
   };
   return (
-    <>
+    <Localized>
       <div className="workflow-top">
         {saved && (
           <Button
@@ -393,7 +393,11 @@ function WorkflowEditor({
         >
           <option value="">Current draft</option>
           {versions.rows.map((version) => (
-            <option key={text(version.id)} value={text(version.id)}>
+            <option
+              key={text(version.id)}
+              value={text(version.id)}
+              data-no-i18n
+            >
               {text(record(version.document).version) || text(version.id)}
             </option>
           ))}
@@ -583,6 +587,6 @@ function WorkflowEditor({
           />
         </details>
       )}
-    </>
+    </Localized>
   );
 }

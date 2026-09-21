@@ -326,8 +326,11 @@
   }
   .workflow-layout {
     flex-direction: column;
+    flex: 0 0 auto;
+    min-height: 0;
   }
   .workflow-canvas {
+    flex: 0 0 360px;
     min-height: 360px;
   }
   .node-inspector {

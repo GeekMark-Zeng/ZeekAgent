@@ -141,14 +141,15 @@ export function subscribe(
   void invoke("subscribe_events", {
     subscription: { subscription_id: id, ...scope },
     onEvent: channel,
-  }).catch((error) =>
+  }).catch((error) => {
+    if (closed) return;
     onEvent({
       type: "stream_state",
       subscription_id: id,
       state: "failed",
       error: { code: "ipc_error", message: String(error), retryable: false },
-    }),
-  );
+    });
+  });
   return () => {
     closed = true;
     channels.delete(id);

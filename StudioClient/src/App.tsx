@@ -294,7 +294,9 @@ export default function App() {
                 onClick={explorer.toggle}
               />
               <span data-tauri-drag-region>ZeekAgent</span>
-              <span data-tauri-drag-region>/</span>
+              <span className="slash" data-tauri-drag-region>
+                /
+              </span>
               <strong
                 data-no-i18n={page === "sessions" && !!selectedSessionId}
                 data-tauri-drag-region

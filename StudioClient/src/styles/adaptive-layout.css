@@ -34,6 +34,22 @@
 .composer-actions {
   flex-wrap: nowrap;
 }
+.activity-content {
+  padding-top: 20px;
+}
+.permission-settings-notice {
+  display: block;
+}
+.permission-settings-notice p + p {
+  margin-top: 8px;
+}
+.section-title .actions {
+  margin-left: auto;
+}
+.form-grid > div:has(> .schema-section),
+.form-grid > div:has(> .nullable-field > .schema-section) {
+  grid-column: 1 / -1;
+}
 @media (min-width: 1700px) {
   .app {
     --rail-width: 68px;

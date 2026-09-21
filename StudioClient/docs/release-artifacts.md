@@ -4,13 +4,13 @@
 
 | 产物 | 字节数 | SHA-256 |
 |---|---:|---|
-| `src-tauri/target/release/zeekagent-studio.exe` | 16929792 | `65254be8969a87e30a436ad6fead43c445c6a6679f0fc2fe7ac0bfcc62c20029` |
+| `src-tauri/target/release/zeekagent-studio.exe` | 16933888 | `09a96037d61f4f045c3cd9edfdfa06c25389ec5248c31b84cc2678b1dc35c28d` |
 | `src-tauri/target/release/zeekagent-core.exe` | 232448 | `01073cb9d92d2596b6822bf520d0fa5a64e88dff935ca2634c0d63405f9c4cb9` |
-| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 56404827 | `e35df5dc58973ac941e4863f1b6c9a0740d2c26366a63d037128aa98b5806f33` |
+| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 56503755 | `d6229531a26fe168fe06bff3815f9aa3a8bab9ee51898f74a77d4b5f4ef06d21` |
 
 产物保留在本机构建目录，不提交二进制到 Git。使用 `npm run desktop:build` 可重新构建。
 
-最新产物为S60：修复右侧工具标签收起后Context正文残留的问题，临时侧栏的标签和正文同步隐藏，恢复时保留组件状态；检查器开关采用右侧分栏图标，布局菜单使用分区布局图标。保留S59的纯文字模型列表、先左后右的收起顺序、560px最小窗口与单行输入工具栏。两项新增回归先失败再修复，22项定向测试、类型检查和779项静态中文文案检查通过；正式App完成宽/窄窗口、双主题及正文交互验证，详情见[视觉验收](../design-qa.md)。最终TypeScript/Vite、Rust release和NSIS构建成功。未运行全量套件或重复服务端/运行时测试。
+最新产物为S61：修复工作流窄屏重叠、HTTP MCP分支识别、已关闭订阅的迟到IPC错误，以及设置分组、间距、本地化和操作入口。419个不同前端用例、33项Rust常规、10项真实服务联调、5项契约测试通过；类型检查、契约同步和779项静态中文文案检查通过。前端及Rust全量各执行一次，修正旧断言和后续发现后仅定向复跑。最终TypeScript/Vite、Rust release与NSIS构建成功。浏览器主要界面完成双主题和560–1440px检查；原生截图授权超时，未完成本轮原生窗口端到端复验，完整范围和限制见[UI与通信检查](ui-communication-audit.md)。本轮未修改CoreService业务或API，未运行其全量套件。
 
 内置CoreService沿用S54运行时，构建脚本确认内容仍为最新，sourceHash为 `045a86db2a59a818ee733ef7750ce6db056719bd8fb9447e349aa91dc3f55981`。S54已验证两份运行时11个修改模块与源码逐字一致，并通过4项运行时检查、42项前端、5项契约及64项服务端定向测试。尚未升级到rc.75的开发用户需重启 `npm run desktop:dev`，继续使用core-dev历史；安装版使用独立core目录。0036迁移将旧会话思考强度设为null；权限对后续工具调用即时生效，思考强度/模式/模型在新轮次生效。
 

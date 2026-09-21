@@ -198,7 +198,7 @@ export function WorkflowDebugger({
             Apply state
           </Button>
           <Button
-            icon="right"
+            icon="skip"
             disabled={
               busy ||
               !editable ||

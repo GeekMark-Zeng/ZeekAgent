@@ -79,6 +79,8 @@ it("offers named workspaces and carries the selected folder into the new session
         body: {
           workspace_id: "ws_alpha",
           model_ref: null,
+          permission_level: "workspace_full",
+          reasoning_effort: null,
           input: {
             content_blocks: [{ type: "text", text: "Review this project" }],
           },
@@ -148,6 +150,8 @@ it("allows a workspace-free isolated session with explicit agent and model", asy
           },
           mode: "architect",
           model_ref: "provider_alpha/custom-model",
+          permission_level: "workspace_full",
+          reasoning_effort: null,
         },
       }),
     ),

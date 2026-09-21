@@ -115,6 +115,22 @@ describe("Tauri Channel bridge", () => {
       requestId: args.subscription.subscription_id,
     });
   });
+  it("does not deliver a late IPC failure after a subscription has been closed", async () => {
+    let failSubscription!: (reason: Error) => void;
+    runtime.invoke.mockImplementation((command) =>
+      command === "subscribe_events"
+        ? new Promise((_resolve, reject) => {
+            failSubscription = reject;
+          })
+        : Promise.resolve(),
+    );
+    const callback = vi.fn();
+    const stop = subscribe({ run_id: "previous-run" }, callback);
+    stop();
+    failSubscription(new Error("Connection changed during subscription setup"));
+    await Promise.resolve();
+    expect(callback).not.toHaveBeenCalled();
+  });
   it("keeps a stable request identity across explicit retries and reports transfer progress", async () => {
     const id = crypto.randomUUID();
     const progress = vi.fn();

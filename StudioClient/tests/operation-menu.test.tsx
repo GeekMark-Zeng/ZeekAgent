@@ -69,7 +69,7 @@ it("escapes clipped panels and restores trigger focus on Escape", () => {
 it("supports keyboard navigation and opens the scoped action once", async () => {
   const { context } = mount();
   expect(document.activeElement).toBe(
-    screen.getByRole("menuitem", { name: "Get Working Copy" }),
+    screen.getByRole("menuitem", { name: "Working directory" }),
   );
   fireEvent.keyDown(document.activeElement!, { key: "ArrowDown" });
   expect(document.activeElement).toBe(

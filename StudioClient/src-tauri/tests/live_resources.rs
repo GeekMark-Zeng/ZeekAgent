@@ -131,7 +131,7 @@ async fn installation_memory_and_workspace_export_are_reviewable_jobs() {
 
 #[tokio::test]
 #[ignore = "Starts an isolated installed CoreService and temporary workspace"]
-async fn working_copy_review_keeps_original_unchanged_until_apply() {
+async fn direct_workspace_review_never_reapplies_a_frozen_snapshot() {
     let mut core = CoreFixture::start().await;
     let root = tempfile::tempdir().unwrap();
     std::fs::write(root.path().join("note.txt"), "before\n").unwrap();
@@ -165,7 +165,12 @@ async fn working_copy_review_keeps_original_unchanged_until_apply() {
         )
         .await;
     assert_eq!(copy["status"], "ready");
+    assert_eq!(copy["storage_mode"], "workspace");
     let copy_root = std::path::PathBuf::from(copy["root_path"].as_str().unwrap());
+    assert_eq!(
+        std::fs::canonicalize(&copy_root).unwrap(),
+        std::fs::canonicalize(root.path()).unwrap(),
+    );
     std::fs::write(copy_root.join("note.txt"), "after\n").unwrap();
     let capture = core
         .call(
@@ -198,13 +203,26 @@ async fn working_copy_review_keeps_original_unchanged_until_apply() {
     let reviewed=core.call("decideChanges",vec![("changeset_id",id.into())],Some(json!({"expected_version":proposal["version"],"changeset_digest":proposal["digest"],"decision":"accept","selection":{"file_ids":[file["id"]]}})),proposal["version"].as_u64()).await;
     assert_eq!(
         std::fs::read_to_string(root.path().join("note.txt")).unwrap(),
-        "before\n"
+        "after\n"
     );
-    let apply=core.call("applyChanges",vec![("changeset_id",id.into())],Some(json!({"expected_version":reviewed["version"],"changeset_digest":reviewed["digest"],"selection":{"file_ids":[file["id"]]},"expected_target_states":{"note.txt":file["before_state"]}})),reviewed["version"].as_u64()).await;
-    let applied = complete(&core, apply["job_id"].as_str().unwrap()).await;
-    assert_eq!(applied["status"], "applied");
+    std::fs::write(root.path().join("note.txt"), "newer edit\n").unwrap();
+    let apply = support::request(
+        "applyChanges",
+        vec![("changeset_id", id.into())],
+        Some(
+            json!({"expected_version":reviewed["version"],"changeset_digest":reviewed["digest"],"selection":{"file_ids":[file["id"]]},"expected_target_states":{"note.txt":file["before_state"]}}),
+        ),
+        reviewed["version"].as_u64(),
+    );
+    let error = core
+        .client
+        .request(&apply, &tokio_util::sync::CancellationToken::new())
+        .await
+        .unwrap_err();
+    assert_eq!(error.status, Some(409));
+    assert_eq!(error.code, "dependency_conflict");
     assert_eq!(
         std::fs::read_to_string(root.path().join("note.txt")).unwrap(),
-        "after\n"
+        "newer edit\n"
     );
 }

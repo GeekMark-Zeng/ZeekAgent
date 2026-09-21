@@ -148,12 +148,21 @@ export function SchemaFields({
     );
   }
   if (choices.length) {
+    const discriminator = text(record(schema.discriminator).propertyName);
     const selected = choices.findIndex((candidate) => {
       const current = record(value);
       return Object.entries(record(candidate.properties)).some(
-        ([key, field]) =>
-          record(field).const !== undefined &&
-          record(field).const === current[key],
+        ([key, field]) => {
+          if (discriminator && key !== discriminator) return false;
+          const resolved = resolveSchema(field);
+          return (
+            (resolved.const !== undefined && resolved.const === current[key]) ||
+            ((key === discriminator ||
+              ["type", "transport", "kind"].includes(key)) &&
+              Array.isArray(resolved.enum) &&
+              resolved.enum.includes(current[key]))
+          );
+        },
       );
     });
     const index = selected >= 0 ? selected : choice;
@@ -168,13 +177,29 @@ export function SchemaFields({
                 onChange(defaultValue(choices[Number(e.target.value)]));
               }}
             >
-              {choices.map((variant, i) => (
-                <option key={i} value={i}>
-                  {text(variant.title) ||
-                    text(record(record(variant.properties).type).const) ||
-                    `Option ${i + 1}`}
-                </option>
-              ))}
+              {choices.map((variant, i) => {
+                const fields = record(variant.properties);
+                const tag = [discriminator, "type", "transport", "kind"]
+                  .filter(Boolean)
+                  .map((key) => {
+                    const field = record(fields[key]);
+                    return (
+                      text(field.const) ||
+                      (Array.isArray(field.enum)
+                        ? field.enum
+                            .map((item) => text(item))
+                            .filter(Boolean)
+                            .join(" / ")
+                        : "")
+                    );
+                  })
+                  .find(Boolean);
+                return (
+                  <option key={i} value={i}>
+                    {text(variant.title) || tag || `Option ${i + 1}`}
+                  </option>
+                );
+              })}
             </select>
           </Field>
           <SchemaFields

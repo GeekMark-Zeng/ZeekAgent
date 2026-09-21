@@ -226,7 +226,10 @@ export function QuestionCard({
             {choices.map((choice) => (
               <Button
                 key={choice}
-                primary
+                primary={
+                  verification &&
+                  choice === "Finish with the recorded limitations"
+                }
                 disabled={busy}
                 onClick={() => void submit(choice)}
               >

@@ -11,6 +11,7 @@ import {
   editableValues,
   getOperation,
   validateBody,
+  resolveSchema,
 } from "../../contracts/schema-tools";
 import { record, versionHeaders, type RecordValue } from "../../state/records";
 import { ProviderSettings } from "../providers/ProviderSettings";
@@ -101,12 +102,33 @@ export function SettingsPage({
       ["installations", "Installation settings"],
     ],
   };
-  const groupSchema = (group: string) =>
-    record(getOperation("patchServiceSettings").body).$ref
-      ? {
-          $ref: `#/components/schemas/${({ permissions: "ToolPermissionSettings", limits: "Limits", pipeline: "PipelineSettings", context: "ContextSettings", search: "SearchSettings", working_copies: "WorkingCopySettings", forks: "ForkSettings", exports: "ExportSettings", installations: "InstallationSettings" } as Record<string, string>)[group]}`,
-        }
-      : fields[group];
+  const groupSchema = (group: string) => {
+    const schema = resolveSchema(
+      record(getOperation("patchServiceSettings").body).$ref
+        ? {
+            $ref: `#/components/schemas/${({ permissions: "ToolPermissionSettings", limits: "Limits", pipeline: "PipelineSettings", context: "ContextSettings", search: "SearchSettings", working_copies: "WorkingCopySettings", forks: "ForkSettings", exports: "ExportSettings", installations: "InstallationSettings" } as Record<string, string>)[group]}`,
+          }
+        : fields[group],
+    );
+    if (group !== "limits") return schema;
+    const retention = [
+      "event_retention_days",
+      "checkpoints_per_thread",
+      "upgrade_backups",
+    ];
+    const properties = Object.fromEntries(
+      Object.entries(record(schema.properties)).filter(
+        ([key]) => retention.includes(key) === (tab === "Retention"),
+      ),
+    );
+    return {
+      ...schema,
+      properties,
+      required: (Array.isArray(schema.required) ? schema.required : []).filter(
+        (key) => Object.hasOwn(properties, String(key)),
+      ),
+    };
+  };
   return (
     <Localized>
       <section className="system-page settings-page">
@@ -206,7 +228,7 @@ export function SettingsPage({
             ) : (
               <>
                 {tab === "Permissions" && (
-                  <div className="inline-notice">
+                  <div className="inline-notice permission-settings-notice">
                     <p>
                       Set permissions in the conversation composer. Each session
                       has its own choice, which applies immediately to
