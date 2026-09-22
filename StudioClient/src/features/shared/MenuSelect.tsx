@@ -51,7 +51,7 @@ export function MenuSelect({
   disabled?: boolean;
   busy?: boolean;
   closeOnSelect?: boolean;
-  panelWidth?: number;
+  panelWidth?: number | "trigger";
   className?: string;
   footer?: ReactNode;
   variant?: "select" | "action";
@@ -71,7 +71,8 @@ export function MenuSelect({
     maxHeight: number;
   } | null>(null);
   const positioned = position !== null;
-  const preferredWidth = panelWidth ?? (searchLabel ? 320 : 260);
+  const preferredWidth =
+    typeof panelWidth === "number" ? panelWidth : searchLabel ? 320 : 260;
   const selected = options.find((option) => option.value === value);
   const itemRole = variant === "action" ? "menuitem" : "option";
   const itemSelector = `[role="${itemRole}"]:not(:disabled)`;
@@ -110,8 +111,13 @@ export function MenuSelect({
   useLayoutEffect(() => {
     if (!open || !trigger.current || !panel.current) return;
     const anchor = trigger.current.getBoundingClientRect();
+    const width = Math.min(
+      panelWidth === "trigger" ? anchor.width : preferredWidth,
+      window.innerWidth - 16,
+    );
+    // Measure wrapped content at its final width before positioning the panel.
+    panel.current.style.width = `${width}px`;
     const height = panel.current.getBoundingClientRect().height;
-    const width = Math.min(preferredWidth, window.innerWidth - 16);
     const above = Math.max(0, anchor.top - 16);
     const below = Math.max(0, window.innerHeight - anchor.bottom - 16);
     const upward = above >= Math.min(height, 240) || above >= below;
@@ -139,7 +145,7 @@ export function MenuSelect({
         ? previous
         : next,
     );
-  }, [open, filtered, preferredWidth, footer, align]);
+  }, [open, filtered, preferredWidth, panelWidth, footer, align]);
   useEffect(() => {
     if (!open || !positioned) return;
     if (search.current) search.current.focus();

@@ -51,6 +51,7 @@ it("renders outside the clipped composer and supports keyboard selection", () =>
   const trigger = screen.getByRole("button", { name: "Agent mode" });
   fireEvent.keyDown(trigger, { key: "ArrowDown" });
   const list = screen.getByRole("listbox", { name: "Agent mode" });
+  expect(list.parentElement?.style.width).toBe("260px");
   expect(container.querySelector(".composer")?.contains(list)).toBe(false);
   expect(document.activeElement).toBe(
     screen.getByRole("option", { name: "Build" }),
@@ -193,6 +194,7 @@ it("aligns a sidebar menu to the beginning of its trigger", () => {
   );
   fireEvent.click(screen.getByRole("button", { name: "Workspace filter" }));
   const popover = screen.getByRole("listbox").parentElement!;
+  expect(popover.style.width).toBe("320px");
   expect(popover.style.left).toBe("82px");
   expect(popover.style.top).toBe("144px");
 });

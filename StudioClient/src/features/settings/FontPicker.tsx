@@ -57,7 +57,7 @@ export function FontPicker({
       searchLabel="Search fonts"
       className="appearance-picker"
       align="start"
-      panelWidth={320}
+      panelWidth="trigger"
     />
   );
 }

@@ -184,3 +184,41 @@ it("rejects malformed saved system font identifiers while preserving legacy pres
     } as never),
   ).toEqual({ language: "zh-CN", uiFont: "system", codeFont: "fira" });
 });
+
+it.each([
+  ["UI font", 432],
+  ["Code font", 432],
+  ["Interface language", 432],
+  ["Code language", 160],
+])("matches the %s menu to its field width", (label, width) => {
+  show();
+  const trigger = screen.getByRole("button", { name: String(label) });
+  vi.spyOn(trigger, "getBoundingClientRect").mockReturnValue(
+    new DOMRect(80, 500, Number(width), 34),
+  );
+  fireEvent.click(trigger);
+  const panel = screen.getByRole("listbox", {
+    name: String(label),
+  }).parentElement!;
+  expect(panel.style.width).toBe(`${width}px`);
+  expect(panel.style.left).toBe("80px");
+});
+
+it("remeasures the font menu after resizing and keeps it within the viewport", () => {
+  show();
+  const trigger = screen.getByRole("button", { name: "Code font" });
+  const bounds = vi
+    .spyOn(trigger, "getBoundingClientRect")
+    .mockReturnValue(new DOMRect(0, 500, window.innerWidth + 100, 34));
+  fireEvent.click(trigger);
+  let panel = screen.getByRole("listbox", { name: "Code font" }).parentElement!;
+  expect(panel.style.width).toBe(`${window.innerWidth - 16}px`);
+  expect(panel.style.left).toBe("8px");
+  fireEvent(window, new Event("resize"));
+  expect(screen.queryByRole("listbox")).toBeNull();
+  bounds.mockReturnValue(new DOMRect(80, 500, 280, 34));
+  fireEvent.click(trigger);
+  panel = screen.getByRole("listbox", { name: "Code font" }).parentElement!;
+  expect(panel.style.width).toBe("280px");
+  expect(panel.style.left).toBe("80px");
+});

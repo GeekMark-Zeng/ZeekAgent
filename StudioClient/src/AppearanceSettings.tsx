@@ -34,6 +34,7 @@ export function AppearanceSettings() {
               icon="language"
               className="appearance-picker"
               align="start"
+              panelWidth="trigger"
               value={preferences.language}
               onChange={(value) =>
                 updatePreferences({ language: value as Language })
@@ -102,6 +103,7 @@ export function AppearanceSettings() {
               label="Code language"
               icon="code"
               className="appearance-picker"
+              panelWidth="trigger"
               value={previewLanguage}
               onChange={setPreviewLanguage}
               options={Object.keys(codeExamples).map((language) => ({
