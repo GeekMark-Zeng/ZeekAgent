@@ -5,6 +5,11 @@ use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
 
 #[tauri::command]
+pub async fn list_system_fonts(request_id: String, on_event: Channel<BridgeEvent>) {
+    send_result(request_id, crate::system_fonts::list().await, &on_event);
+}
+
+#[tauri::command]
 pub async fn inspect_workspace_directories(
     request_id: String,
     directories: Vec<crate::workspace_directories::WorkspaceDirectory>,

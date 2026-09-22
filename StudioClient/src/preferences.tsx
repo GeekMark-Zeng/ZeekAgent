@@ -9,6 +9,7 @@ import {
   codeFonts,
   defaultPreferences,
   normalizePreferences,
+  resolveFontFamily,
   uiFonts,
   type Preferences,
 } from "./preferences-model";
@@ -32,11 +33,15 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
     document.documentElement.lang = preferences.language;
     document.documentElement.style.setProperty(
       "--ui-font",
-      uiFonts[preferences.uiFont].family,
+      resolveFontFamily(preferences.uiFont, uiFonts, uiFonts.system.family),
     );
     document.documentElement.style.setProperty(
       "--code-font",
-      codeFonts[preferences.codeFont].family,
+      resolveFontFamily(
+        preferences.codeFont,
+        codeFonts,
+        codeFonts.jetbrains.family,
+      ),
     );
   }, [preferences]);
   return (

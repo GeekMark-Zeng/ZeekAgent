@@ -1,6 +1,7 @@
 pub mod bridge;
 pub mod provider_runtime;
 pub mod sidecar;
+pub mod system_fonts;
 pub mod transport;
 pub mod workspace_directories;
 
@@ -62,6 +63,7 @@ pub fn run() {
             commands::download_file,
             commands::choose_directory,
             commands::inspect_workspace_directories,
+            commands::list_system_fonts,
             commands::open_external
         ])
         .build(tauri::generate_context!())

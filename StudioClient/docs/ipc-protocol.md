@@ -11,10 +11,13 @@
 | `upload_file` | request_id、purpose、可选 session_id | transfer_progress、response／error |
 | `download_file` | request_id、artifact_id、建议 filename | transfer_progress、file_saved／error |
 | `choose_directory` | request_id | selection，用户取消时 path 为 null |
+| `list_system_fonts` | request_id | response.data.families 字体族名称数组／error；本机原生字体库读取，排序去重，无需服务连接 |
 | `inspect_workspace_directories` | request_id、directories（workspace_id／root_path） | response.items 中的 available／missing／inaccessible／unknown；仅读取目录元数据 |
 | `open_external` | request_id、用户选择的 HTTP(S) URL | response／error |
 
 所有业务结果经命令传入的 `Channel<BridgeEvent>`。invoke 的完成只表示调用结束，不从返回值取业务数据。前端持续持有 Channel 至请求完成或订阅清理，忽略不匹配 request_id 的响应。
+
+`list_system_fonts` 在后台线程读取本机字体集合，返回名称，不读取或传输字体文件。字体库不可用或集合为空时返回 `system_fonts_unavailable`。界面离开设置后放弃迟到结果；该本地命令不改变服务连接或运行任务。Windows 使用 DirectWrite，macOS／Linux 交由 font-kit 的 CoreText／Fontconfig 实现；S65 已实际验证 Windows，其他平台未实机验证。
 
 ## HTTP 结果
 

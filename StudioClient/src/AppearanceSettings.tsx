@@ -9,11 +9,17 @@ import {
 import { CodeBlock } from "./MarkdownMessage";
 import { codeExamples, languageLabels } from "./code-format";
 import { Field } from "./ui";
-import { Localized } from "./i18n";
+import { Localized, useTranslation } from "./i18n";
+import { MenuSelect } from "./features/shared/MenuSelect";
+import { FontPicker } from "./features/settings/FontPicker";
+import { useSystemFonts } from "./features/settings/use-system-fonts";
+import "./styles/appearance.css";
 
 export function AppearanceSettings() {
   const { preferences, updatePreferences } = usePreferences();
   const [previewLanguage, setPreviewLanguage] = useState("typescript");
+  const inventory = useSystemFonts();
+  const t = useTranslation();
   return (
     <Localized>
       <section className="appearance-settings">
@@ -23,50 +29,67 @@ export function AppearanceSettings() {
         </p>
         <div className="form-grid">
           <Field label="Interface language">
-            <select
+            <MenuSelect
+              label="Interface language"
+              icon="language"
+              className="appearance-picker"
+              align="start"
               value={preferences.language}
-              onChange={(e) =>
-                updatePreferences({ language: e.target.value as Language })
+              onChange={(value) =>
+                updatePreferences({ language: value as Language })
               }
-            >
-              <option value="zh-CN">Simplified Chinese</option>
-              <option value="en">English</option>
-            </select>
+              options={[
+                { value: "zh-CN", label: t("Simplified Chinese"), icon: null },
+                { value: "en", label: "English", icon: null },
+              ]}
+            />
           </Field>
           <div />
           <Field label="UI font">
-            <select
+            <FontPicker
+              label="UI font"
               value={preferences.uiFont}
-              onChange={(e) =>
+              presets={uiFonts}
+              inventory={inventory}
+              onChange={(value) =>
                 updatePreferences({
-                  uiFont: e.target.value as Preferences["uiFont"],
+                  uiFont: value as Preferences["uiFont"],
                 })
               }
-            >
-              {Object.entries(uiFonts).map(([id, font]) => (
-                <option key={id} value={id}>
-                  {font.label}
-                </option>
-              ))}
-            </select>
+            />
           </Field>
           <Field label="Code font">
-            <select
+            <FontPicker
+              label="Code font"
               value={preferences.codeFont}
-              onChange={(e) =>
+              presets={codeFonts}
+              inventory={inventory}
+              onChange={(value) =>
                 updatePreferences({
-                  codeFont: e.target.value as Preferences["codeFont"],
+                  codeFont: value as Preferences["codeFont"],
                 })
               }
-            >
-              {Object.entries(codeFonts).map(([id, font]) => (
-                <option key={id} value={id}>
-                  {font.label}
-                </option>
-              ))}
-            </select>
+            />
           </Field>
         </div>
+        {inventory.status !== "ready" && (
+          <div className="font-inventory-status" role="status">
+            {inventory.status === "loading" && (
+              <span>Loading installed fonts...</span>
+            )}
+            {inventory.status === "unavailable" && (
+              <span>Open the desktop app to browse installed fonts.</span>
+            )}
+            {inventory.status === "error" && (
+              <>
+                <span>Could not load installed fonts.</span>
+                <button type="button" onClick={inventory.retry}>
+                  Retry font discovery
+                </button>
+              </>
+            )}
+          </div>
+        )}
         <div className="font-preview">
           <span className="eyebrow">Live preview</span>
           <h2>One workspace. Your language and typography.</h2>
@@ -75,16 +98,18 @@ export function AppearanceSettings() {
         <div className="code-preview-heading">
           <h4>Code preview</h4>
           <Field label="Code language">
-            <select
+            <MenuSelect
+              label="Code language"
+              icon="code"
+              className="appearance-picker"
               value={previewLanguage}
-              onChange={(e) => setPreviewLanguage(e.target.value)}
-            >
-              {Object.keys(codeExamples).map((language) => (
-                <option key={language} value={language}>
-                  {languageLabels[language]}
-                </option>
-              ))}
-            </select>
+              onChange={setPreviewLanguage}
+              options={Object.keys(codeExamples).map((language) => ({
+                value: language,
+                label: languageLabels[language],
+                icon: null,
+              }))}
+            />
           </Field>
         </div>
         <CodeBlock

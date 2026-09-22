@@ -1,0 +1,11 @@
+{
+  "Font presets": "\u5b57\u4f53\u9884\u8bbe",
+  "Installed fonts": "\u5df2\u5b89\u88c5\u5b57\u4f53",
+  "Saved font": "\u5df2\u4fdd\u5b58\u7684\u5b57\u4f53",
+  "Search fonts": "\u641c\u7d22\u5b57\u4f53",
+  "Not installed; using a fallback font.": "\u672a\u5b89\u88c5\u6b64\u5b57\u4f53\uff0c\u6b63\u5728\u4f7f\u7528\u5907\u7528\u5b57\u4f53\u3002",
+  "Loading installed fonts...": "\u6b63\u5728\u8bfb\u53d6\u5df2\u5b89\u88c5\u5b57\u4f53\u2026",
+  "Open the desktop app to browse installed fonts.": "\u5728\u684c\u9762\u5ba2\u6237\u7aef\u4e2d\u53ef\u9009\u62e9\u5df2\u5b89\u88c5\u7684\u5b57\u4f53\u3002",
+  "Could not load installed fonts.": "\u65e0\u6cd5\u8bfb\u53d6\u5df2\u5b89\u88c5\u5b57\u4f53\u3002",
+  "Retry font discovery": "\u91cd\u65b0\u8bfb\u53d6\u5b57\u4f53"
+}

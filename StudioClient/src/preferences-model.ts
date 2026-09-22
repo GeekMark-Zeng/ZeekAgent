@@ -30,8 +30,29 @@ export const codeFonts = {
 };
 export interface Preferences {
   language: Language;
-  uiFont: keyof typeof uiFonts;
-  codeFont: keyof typeof codeFonts;
+  uiFont: keyof typeof uiFonts | SystemFont;
+  codeFont: keyof typeof codeFonts | SystemFont;
+}
+export type SystemFont = `system:${string}`;
+
+export function isSystemFont(value: unknown): value is SystemFont {
+  return (
+    typeof value === "string" &&
+    value.startsWith("system:") &&
+    value.slice(7).trim().length > 0 &&
+    value.length <= 263 &&
+    !/[\u0000-\u001f\u007f]/.test(value)
+  );
+}
+
+export function resolveFontFamily(
+  value: string,
+  presets: Record<string, { family: string }>,
+  fallback: string,
+): string {
+  if (isSystemFont(value))
+    return `${JSON.stringify(value.slice(7))}, ${fallback}`;
+  return Object.hasOwn(presets, value) ? presets[value].family : fallback;
 }
 export const defaultPreferences: Preferences = {
   language: "zh-CN",
@@ -44,11 +65,13 @@ export function normalizePreferences(
   return {
     language: value?.language === "en" ? "en" : "zh-CN",
     uiFont:
-      value?.uiFont && Object.hasOwn(uiFonts, value.uiFont)
+      value?.uiFont &&
+      (Object.hasOwn(uiFonts, value.uiFont) || isSystemFont(value.uiFont))
         ? value.uiFont
         : defaultPreferences.uiFont,
     codeFont:
-      value?.codeFont && Object.hasOwn(codeFonts, value.codeFont)
+      value?.codeFont &&
+      (Object.hasOwn(codeFonts, value.codeFont) || isSystemFont(value.codeFont))
         ? value.codeFont
         : defaultPreferences.codeFont,
   };

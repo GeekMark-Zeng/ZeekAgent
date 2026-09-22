@@ -1,0 +1,186 @@
+// @vitest-environment jsdom
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { AppearanceSettings } from "../src/AppearanceSettings";
+import { PreferencesProvider } from "../src/preferences";
+import { normalizePreferences } from "../src/preferences-model";
+import { desktopAvailable } from "../src/bridge/channel-client";
+import { listSystemFonts } from "../src/bridge/system-fonts";
+
+vi.mock("../src/bridge/system-fonts", () => ({ listSystemFonts: vi.fn() }));
+vi.mock("../src/bridge/channel-client", () => ({ desktopAvailable: vi.fn() }));
+beforeEach(() => {
+  localStorage.setItem(
+    "zeek-studio-appearance",
+    JSON.stringify({ language: "en" }),
+  );
+  vi.mocked(desktopAvailable).mockReturnValue(true);
+  vi.mocked(listSystemFonts).mockResolvedValue([
+    "Aptos",
+    "Cascadia Code",
+    "Maple Mono",
+  ]);
+});
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+  vi.resetAllMocks();
+});
+const show = () =>
+  render(
+    <PreferencesProvider>
+      <AppearanceSettings />
+    </PreferencesProvider>,
+  );
+
+it("offers searchable installed families in the UI font menu and saves the selection immediately", async () => {
+  show();
+  fireEvent.click(screen.getByRole("button", { name: "UI font" }));
+  expect(
+    await screen.findByRole("option", { name: "Maple Mono" }),
+  ).toBeTruthy();
+  fireEvent.change(screen.getByRole("textbox", { name: "Search fonts" }), {
+    target: { value: "maple" },
+  });
+  expect(screen.queryByRole("option", { name: "Aptos" })).toBeNull();
+  fireEvent.click(screen.getByRole("option", { name: "Maple Mono" }));
+  expect(
+    JSON.parse(localStorage.getItem("zeek-studio-appearance")!).uiFont,
+  ).toBe("system:Maple Mono");
+  expect(
+    document.documentElement.style.getPropertyValue("--ui-font"),
+  ).toContain('"Maple Mono"');
+});
+
+it("lets the code font use an installed family independently of the UI font", async () => {
+  show();
+  fireEvent.click(screen.getByRole("button", { name: "Code font" }));
+  fireEvent.click(await screen.findByRole("option", { name: "Cascadia Code" }));
+  const saved = JSON.parse(localStorage.getItem("zeek-studio-appearance")!);
+  expect(saved).toMatchObject({
+    uiFont: "system",
+    codeFont: "system:Cascadia Code",
+  });
+  expect(
+    document.documentElement.style.getPropertyValue("--code-font"),
+  ).toContain('"Cascadia Code"');
+  expect(
+    document.documentElement.style.getPropertyValue("--ui-font"),
+  ).toContain("Segoe UI");
+});
+
+it("restores a saved system family before the installed list finishes loading", async () => {
+  let finish!: (fonts: string[]) => void;
+  vi.mocked(listSystemFonts).mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+  );
+  localStorage.setItem(
+    "zeek-studio-appearance",
+    JSON.stringify({
+      language: "en",
+      uiFont: "system:Aptos",
+      codeFont: "fira",
+    }),
+  );
+  show();
+  expect(screen.getByRole("button", { name: "UI font" }).textContent).toContain(
+    "Aptos",
+  );
+  expect(
+    document.documentElement.style.getPropertyValue("--ui-font"),
+  ).toContain('"Aptos"');
+  await act(async () => finish(["Aptos"]));
+  expect(
+    JSON.parse(localStorage.getItem("zeek-studio-appearance")!).uiFont,
+  ).toBe("system:Aptos");
+});
+
+it("preserves a missing saved font while explaining fallback in the menu", async () => {
+  localStorage.setItem(
+    "zeek-studio-appearance",
+    JSON.stringify({ language: "en", codeFont: "system:Removed Font" }),
+  );
+  show();
+  await waitFor(() => expect(listSystemFonts).toHaveBeenCalled());
+  fireEvent.click(screen.getByRole("button", { name: "Code font" }));
+  expect(
+    await screen.findByText("Not installed; using a fallback font."),
+  ).toBeTruthy();
+  expect(
+    screen
+      .getByRole("option", { name: "Removed Font" })
+      .getAttribute("aria-selected"),
+  ).toBe("true");
+  expect(
+    JSON.parse(localStorage.getItem("zeek-studio-appearance")!).codeFont,
+  ).toBe("system:Removed Font");
+});
+
+it("keeps presets usable after enumeration failure and can retry", async () => {
+  vi.mocked(listSystemFonts).mockRejectedValueOnce(
+    new Error("Font enumeration failed"),
+  );
+  show();
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Retry font discovery" }),
+  );
+  await waitFor(() => expect(listSystemFonts).toHaveBeenCalledTimes(2));
+  fireEvent.click(screen.getByRole("button", { name: "Code font" }));
+  expect(
+    await screen.findByRole("option", { name: "Cascadia Code" }),
+  ).toBeTruthy();
+  expect(screen.getByRole("option", { name: "JetBrains Mono" })).toBeTruthy();
+});
+
+it("uses presets without requesting native fonts in a browser preview", () => {
+  vi.mocked(desktopAvailable).mockReturnValue(false);
+  show();
+  expect(listSystemFonts).not.toHaveBeenCalled();
+  expect(
+    screen.getByText("Open the desktop app to browse installed fonts."),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Code font" }));
+  fireEvent.click(screen.getByRole("option", { name: "Fira Code" }));
+  expect(
+    JSON.parse(localStorage.getItem("zeek-studio-appearance")!).codeFont,
+  ).toBe("fira");
+});
+
+it("uses the shared selection menu for interface language", () => {
+  show();
+  fireEvent.click(screen.getByRole("button", { name: "Interface language" }));
+  fireEvent.click(screen.getByRole("option", { name: "Simplified Chinese" }));
+  expect(
+    JSON.parse(localStorage.getItem("zeek-studio-appearance")!).language,
+  ).toBe("zh-CN");
+});
+
+it("quotes installed font families instead of interpreting them as a CSS font list", () => {
+  localStorage.setItem(
+    "zeek-studio-appearance",
+    JSON.stringify({ language: "en", uiFont: 'system:Example, "Quoted" Font' }),
+  );
+  show();
+  expect(document.documentElement.style.getPropertyValue("--ui-font")).toMatch(
+    /^"Example, \\"Quoted\\" Font",/,
+  );
+});
+
+it("rejects malformed saved system font identifiers while preserving legacy presets", () => {
+  expect(
+    normalizePreferences({
+      uiFont: "system:\nInvalid",
+      codeFont: "fira",
+    } as never),
+  ).toEqual({ language: "zh-CN", uiFont: "system", codeFont: "fira" });
+});

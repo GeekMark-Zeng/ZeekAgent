@@ -1,16 +1,18 @@
 # Windows 交付产物
 
-构建日期：2026-09-22。平台：Windows x64。版本：0.1.0。随包 CoreService：0.1.0rc2 当前源码（06fffa2）／API rc.75。
+构建日期：2026-09-23。平台：Windows x64。版本：0.1.0。随包 CoreService：0.1.0rc2 当前源码（06fffa2）／API rc.75。
 
 | 产物 | 字节数 | SHA-256 |
 |---|---:|---|
-| `src-tauri/target/release/zeekagent-studio.exe` | 16933888 | `8b2b476aa9c7af69265eb80cd6318af8955e424400bd82b6af437b663f600668` |
+| `src-tauri/target/release/zeekagent-studio.exe` | 17054208 | `30f6f261bd207c55aac27ad8ee719805e24c148cab83bc58217179ba2e2f0814` |
 | `src-tauri/target/release/zeekagent-core.exe` | 232448 | `01073cb9d92d2596b6822bf520d0fa5a64e88dff935ca2634c0d63405f9c4cb9` |
-| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 56407243 | `010e16863f32b642dc34a0500aee0b0fc30c023fa6b0ff279a066a220ca6e5fd` |
+| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 56422538 | `c8d416eef04659c4c2873e7420746c8a88c5518780558007aafd863fd6f53788` |
 
 产物保留在本机构建目录，不提交二进制到 Git。使用 `npm run desktop:build` 可重新构建。
 
-最新产物为S64：真实Computer Use坦克大战开发会话发现并修复延迟消息封存、普通steer重置验证基线、旧权限提示及历史会话加载时误报排队。服务端46项、客户端24项定向测试与类型/文案检查通过；最终release运行时4项关键回归通过，debug/release各5个修改模块与源码SHA-256一致。游戏独立自检30项通过，实际窗口重开/射击及客户端重启恢复通过。详见[实机冒烟测试](tank-battle-smoke.md)。本轮无公共API或权限策略变化，未重复全量套件或整轮外部模型生成。
+最新产物为S65：UI／代码字体支持搜索系统已安装字体，偏好独立保存与缺失回退；外观设置统一使用小圆角选择菜单。34项定向前端、1项真实原生字体检查、类型/文案检查通过；Windows客户端实际读取88个字体族，Maple Mono应用、页面重载恢复及双主题检查通过。TypeScript/Vite、Rust release和NSIS构建成功，未修改CoreService，未重复全量套件。
+
+S64修复已保留：真实Computer Use坦克大战开发会话发现并修复延迟消息封存、普通steer重置验证基线、旧权限提示及历史会话加载时误报排队。服务端46项、客户端24项定向测试与类型/文案检查通过；最终release运行时4项关键回归通过，debug/release各5个修改模块与源码SHA-256一致。游戏独立自检30项通过，实际窗口重开/射击及客户端重启恢复通过。详见[实机冒烟测试](tank-battle-smoke.md)。该轮无公共API或权限策略变化，未重复全量套件或整轮外部模型生成。
 
 S63的工作区分组、顶部归属标识及标签栏修复已保留，该批49项定向检查与双主题宽窄布局检查通过。
 
