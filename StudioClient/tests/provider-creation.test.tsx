@@ -172,9 +172,8 @@ it("stops on a keyring failure and offers an explicit environment reference inst
   );
   expect(mutate).toHaveBeenCalledTimes(1);
   expect(onSuccess).not.toHaveBeenCalled();
-  fireEvent.change(screen.getByLabelText("Authentication"), {
-    target: { value: "env" },
-  });
+  fireEvent.click(screen.getByRole("button", { name: "Authentication" }));
+  fireEvent.click(screen.getByRole("option", { name: "Environment variable" }));
   fireEvent.change(screen.getByLabelText("Environment variable name"), {
     target: { value: "EXAMPLE_API_KEY" },
   });
@@ -197,9 +196,13 @@ it.each(["reference", "none"])(
   "creates a provider with %s authentication without writing a secret",
   async (mode) => {
     const { mutate, onSuccess } = setup();
-    fireEvent.change(screen.getByLabelText("Authentication"), {
-      target: { value: mode },
-    });
+    fireEvent.click(screen.getByRole("button", { name: "Authentication" }));
+    fireEvent.click(
+      screen.getByRole("option", {
+        name:
+          mode === "reference" ? "Existing credential" : "No authentication",
+      }),
+    );
     if (mode === "reference")
       fireEvent.change(screen.getByLabelText("Credential reference"), {
         target: { value: "credential_existing" },

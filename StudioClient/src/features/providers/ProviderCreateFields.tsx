@@ -9,6 +9,7 @@ import { useWorkspaceChoices } from "../workspaces/use-workspace-choices";
 import { providerProtocols } from "./provider-definition";
 import { ProviderTargetFields } from "./ProviderTargetFields";
 import { targetKeys } from "./provider-options";
+import { ProviderSelect } from "./ProviderSelect";
 
 const connectionKeys = [
   "name",
@@ -57,16 +58,15 @@ export function ProviderCreateFields({
             />
           </Field>
           <Field label="Protocol">
-            <select
+            <ProviderSelect
+              label="Protocol"
+              icon="plug"
               value={text(definition.protocol)}
-              onChange={(event) => update("protocol", event.target.value)}
-            >
-              {Object.entries(providerProtocols).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
+              options={Object.entries(providerProtocols).map(
+                ([value, label]) => ({ value, label }),
+              )}
+              onChange={(value) => update("protocol", value)}
+            />
           </Field>
         </div>
         <Field label="Base URL">
@@ -90,13 +90,19 @@ export function ProviderCreateFields({
         {children}
         <div className="form-grid">
           <Field label="Save in">
-            <select
+            <ProviderSelect
+              label="Save in"
+              icon="folder"
               value={text(scope.scope, "user")}
-              onChange={(event) =>
+              options={[
+                { value: "user", label: "User settings" },
+                { value: "workspace", label: "Workspace settings" },
+              ]}
+              onChange={(scope) =>
                 onChange({
                   ...value,
                   write_scope:
-                    event.target.value === "user"
+                    scope === "user"
                       ? { scope: "user" }
                       : {
                           scope: "workspace",
@@ -104,46 +110,45 @@ export function ProviderCreateFields({
                         },
                 })
               }
-            >
-              <option value="user">User settings</option>
-              <option value="workspace">Workspace settings</option>
-            </select>
+            />
           </Field>
           <Field label="Enabled">
-            <select
+            <ProviderSelect
+              label="Enabled"
+              icon="check"
               value={String(value.enabled === true)}
-              onChange={(event) =>
-                onChange({ ...value, enabled: event.target.value === "true" })
+              options={[
+                { value: "true", label: "Enabled" },
+                { value: "false", label: "Disabled" },
+              ]}
+              onChange={(enabled) =>
+                onChange({ ...value, enabled: enabled === "true" })
               }
-            >
-              <option value="true">Enabled</option>
-              <option value="false">Disabled</option>
-            </select>
+            />
           </Field>
         </div>
         {scope.scope === "workspace" && (
           <>
             <Field label="Workspace">
-              <select
+              <ProviderSelect
+                label="Workspace"
+                icon="folder"
                 value={text(scope.workspace_id)}
-                required
-                onChange={(event) =>
+                options={[
+                  { value: "", label: "Choose a workspace" },
+                  ...workspaces.rows.map((row) => ({
+                    value: text(row.id),
+                    label: nameOf(row),
+                    literal: true,
+                  })),
+                ]}
+                onChange={(workspace_id) =>
                   onChange({
                     ...value,
-                    write_scope: {
-                      scope: "workspace",
-                      workspace_id: event.target.value,
-                    },
+                    write_scope: { scope: "workspace", workspace_id },
                   })
                 }
-              >
-                <option value="">Choose a workspace</option>
-                {workspaces.rows.map((row) => (
-                  <option data-no-i18n key={text(row.id)} value={text(row.id)}>
-                    {nameOf(row)}
-                  </option>
-                ))}
-              </select>
+              />
             </Field>
             <LoadMore operation="listWorkspaces" data={workspaces.data} />
           </>

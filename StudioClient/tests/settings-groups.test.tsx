@@ -29,13 +29,48 @@ const limits = {
   checkpoints_per_thread: 100,
   upgrade_backups: 5,
 };
-function show() {
+function show(overrides: Record<string, unknown> = {}) {
   localStorage.setItem(
     "zeek-studio-appearance",
     JSON.stringify({ language: "en" }),
   );
   const context = clientContext({ connected: false });
-  context.api.set("getServiceSettings", {}, { version: 1, limits });
+  context.api.set(
+    "getServiceSettings",
+    {},
+    {
+      version: 1,
+      limits,
+      pipeline: {
+        enabled: true,
+        intent: "auto",
+        verification: {
+          enabled: true,
+          automatic: true,
+          max_repairs: 3,
+          checks: [],
+        },
+      },
+      context: {
+        automatic_compression: true,
+        trigger_fraction: 0.85,
+        recent_turns: 20,
+        summary_chunk_tokens: 8192,
+      },
+      exports: {
+        max_bytes: 67108864,
+        gist_file_bytes: 1048576,
+        preview_ttl_seconds: 1800,
+      },
+      working_copies: { max_file_bytes: 67108864 },
+      permissions: {
+        automatic_level: "workspace_full",
+        max_level: "full",
+        allowed_tools: null,
+      },
+      ...overrides,
+    },
+  );
   bridge.request.mockResolvedValue({
     status: 200,
     headers: {},
@@ -80,4 +115,98 @@ it("saving a retention edit preserves execution settings and the version precond
       body: { limits: { ...limits, event_retention_days: 14 } },
     }),
   );
+});
+
+it("separates common execution controls from advanced tuning and uses switches", () => {
+  show();
+  fireEvent.click(screen.getByRole("tab", { name: "Execution" }));
+  expect(
+    screen
+      .getByRole("switch", { name: "Automatic compression" })
+      .getAttribute("aria-checked"),
+  ).toBe("true");
+  expect(screen.getByRole("button", { name: "Intent analysis" })).toBeTruthy();
+  expect(
+    screen.queryByRole("spinbutton", { name: "Summary chunk size" }),
+  ).toBeNull();
+  fireEvent.click(screen.getByText("Advanced context settings"));
+  expect(
+    screen.getByRole("spinbutton", { name: "Summary chunk size" }),
+  ).toBeTruthy();
+  expect(screen.queryByText("Leave unchanged")).toBeNull();
+});
+
+it("displays export sizes in MiB and submits bytes while preserving hidden fields", async () => {
+  show();
+  fireEvent.click(screen.getByRole("tab", { name: "Data & recovery" }));
+  const input = screen.getByRole("spinbutton", {
+    name: "Maximum export size",
+  }) as HTMLInputElement;
+  expect(input.value).toBe("64");
+  fireEvent.change(input, { target: { value: "96" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+  await waitFor(() =>
+    expect(bridge.request).toHaveBeenCalledWith("patchServiceSettings", {
+      headers: { "If-Match": '"1"' },
+      body: {
+        exports: {
+          max_bytes: 100663296,
+          gist_file_bytes: 1048576,
+          preview_ttl_seconds: 1800,
+        },
+      },
+    }),
+  );
+});
+
+it("keeps legacy permission defaults out of the primary session permission guidance", () => {
+  show();
+  fireEvent.click(screen.getByRole("tab", { name: "Permissions" }));
+  expect(
+    screen.getByRole("heading", { name: "Session permissions" }),
+  ).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Automatic level" })).toBeNull();
+  fireEvent.click(screen.getByText("Legacy permission defaults"));
+  expect(screen.getByRole("button", { name: "Automatic level" })).toBeTruthy();
+});
+
+it("can explicitly restrict every tool without clearing the permission restriction", async () => {
+  show();
+  fireEvent.click(screen.getByRole("tab", { name: "Permissions" }));
+  fireEvent.click(screen.getByText("Legacy permission defaults"));
+  fireEvent.click(screen.getByRole("button", { name: "Allowed tools" }));
+  fireEvent.click(screen.getByRole("option", { name: "Only listed tools" }));
+  expect(
+    (
+      screen.getByRole("textbox", {
+        name: "Allowed tool names",
+      }) as HTMLTextAreaElement
+    ).value,
+  ).toBe("");
+  fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+  await waitFor(() =>
+    expect(bridge.request).toHaveBeenCalledWith("patchServiceSettings", {
+      headers: { "If-Match": '"1"' },
+      body: {
+        permissions: {
+          automatic_level: "workspace_full",
+          max_level: "full",
+          allowed_tools: [],
+        },
+      },
+    }),
+  );
+});
+
+it("shows clean percentages and rejects an exclusive compression boundary", () => {
+  show({ context: { automatic_compression: true, trigger_fraction: 0.29 } });
+  fireEvent.click(screen.getByRole("tab", { name: "Execution" }));
+  const threshold = screen.getByRole("spinbutton", {
+    name: "Compression threshold",
+  }) as HTMLInputElement;
+  expect(threshold.value).toBe("29");
+  fireEvent.change(threshold, { target: { value: "100" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+  expect(bridge.request).not.toHaveBeenCalled();
+  expect(screen.getByRole("alert").textContent).toContain("trigger_fraction");
 });

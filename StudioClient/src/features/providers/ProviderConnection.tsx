@@ -19,6 +19,7 @@ import {
 } from "./provider-definition";
 import { ProviderTargetFields } from "./ProviderTargetFields";
 import { credentialHint } from "./provider-options";
+import { ProviderSelect } from "./ProviderSelect";
 export function ProviderConnection({
   provider,
   embedding = false,
@@ -89,6 +90,7 @@ export function ProviderConnection({
             definition.embedding_profile === undefined ? (
               <Button
                 icon="plus"
+                iconOnly={false}
                 onClick={() =>
                   update("embedding_profile", {
                     base_url: text(definition.base_url),
@@ -109,7 +111,13 @@ export function ProviderConnection({
             )}
           </>
         ) : (
-          <>
+          <section className="settings-section-card">
+            <div className="settings-section-heading">
+              <h3>Connection endpoint</h3>
+              <p className="settings-section-description">
+                Choose the API format and address supplied by your provider.
+              </p>
+            </div>
             <div className="form-grid">
               <Field label="Name">
                 <input
@@ -118,18 +126,94 @@ export function ProviderConnection({
                 />
               </Field>
               <Field label="Protocol">
-                <select
+                <ProviderSelect
+                  label="Protocol"
+                  icon="plug"
                   value={text(definition.protocol)}
-                  onChange={(e) => update("protocol", e.target.value)}
-                >
-                  {Object.entries(providerProtocols).map(([value, label]) => (
-                    <option key={value} value={value}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
+                  options={Object.entries(providerProtocols).map(
+                    ([value, label]) => ({ value, label }),
+                  )}
+                  onChange={(value) => update("protocol", value)}
+                />
               </Field>
             </div>
+            <Field label="Base URL">
+              <input
+                value={text(definition.base_url)}
+                onChange={(e) => update("base_url", e.target.value)}
+              />
+            </Field>
+            <ProviderTargetFields
+              definition={definition}
+              onChange={setDefinition}
+            />
+          </section>
+        )}
+        <section className="settings-section-card">
+          <div className="settings-section-heading">
+            <h3>Authentication</h3>
+            <p className="settings-section-description">
+              {!embedding && !providerUsesCredential(definition)
+                ? "This identity source uses no stored API key. Credentials are resolved on the CoreService host."
+                : credentialHint(definition)}
+            </p>
+          </div>
+          {!embedding && providerUsesCredential(definition) && (
+            <Field label="Credential reference">
+              <input
+                value={text(definition.credential_ref)}
+                placeholder="Environment or system keyring reference"
+                onChange={(event) =>
+                  update("credential_ref", event.target.value || null)
+                }
+              />
+            </Field>
+          )}
+          <div className="settings-action-row">
+            <Button
+              icon="shield"
+              iconOnly={false}
+              disabled={!embedding && !providerUsesCredential(definition)}
+              onClick={credential}
+            >
+              Register credential
+            </Button>
+            <Button
+              icon="search"
+              iconOnly={false}
+              disabled={
+                !text(
+                  embedding
+                    ? record(definition.embedding_profile).credential_ref
+                    : definition.credential_ref,
+                )
+              }
+              onClick={() =>
+                openAction({
+                  operation: "getCredential",
+                  options: {
+                    path: {
+                      credential_id: text(
+                        embedding
+                          ? record(definition.embedding_profile).credential_ref
+                          : definition.credential_ref,
+                      ),
+                    },
+                  },
+                })
+              }
+            >
+              Inspect credential
+            </Button>
+          </div>
+        </section>
+        {!embedding && (
+          <details className="provider-create-advanced settings-section-card">
+            <summary>Advanced integration</summary>
+            <p className="settings-section-description">
+              Integration identifiers and SDK setup for providers that require a
+              native runtime.
+            </p>
             <div className="form-grid">
               <Field label="Integration type">
                 <input
@@ -150,81 +234,18 @@ export function ProviderConnection({
                 />
               </Field>
             </div>
-            <Field label="Base URL">
-              <input
-                value={text(definition.base_url)}
-                onChange={(e) => update("base_url", e.target.value)}
-              />
-            </Field>
-            <ProviderTargetFields
+            <ProviderRuntimeSetup
               definition={definition}
-              onChange={setDefinition}
+              onReference={(value) => update("sdk_runtime_ref", value)}
             />
-            {providerUsesCredential(definition) && (
-              <Field label="Credential reference">
-                <input
-                  value={text(definition.credential_ref)}
-                  placeholder="Environment or system keyring reference"
-                  onChange={(e) =>
-                    update("credential_ref", e.target.value || null)
-                  }
-                />
-              </Field>
-            )}
-            <p className="muted small">
-              {providerUsesCredential(definition)
-                ? credentialHint(definition)
-                : "This identity source uses no stored API key. Credentials are resolved on the CoreService host."}
-            </p>
-          </>
+          </details>
         )}
-        {!embedding && (
-          <ProviderRuntimeSetup
-            definition={definition}
-            onReference={(value) => update("sdk_runtime_ref", value)}
-          />
-        )}
-        <div className="actions">
-          <Button
-            icon="shield"
-            disabled={!embedding && !providerUsesCredential(definition)}
-            onClick={credential}
-          >
-            Register credential
-          </Button>
-          <Button
-            icon="search"
-            disabled={
-              !text(
-                embedding
-                  ? record(definition.embedding_profile).credential_ref
-                  : definition.credential_ref,
-              )
-            }
-            onClick={() =>
-              openAction({
-                operation: "getCredential",
-                options: {
-                  path: {
-                    credential_id: text(
-                      embedding
-                        ? record(definition.embedding_profile).credential_ref
-                        : definition.credential_ref,
-                    ),
-                  },
-                },
-              })
-            }
-          >
-            Inspect credential
-          </Button>
-        </div>
         {error && (
           <p className="error-panel" role="alert">
             {error}
           </p>
         )}
-        <div className="actions">
+        <div className="settings-action-row">
           <Button primary disabled={busy} onClick={() => void save()}>
             Save connection
           </Button>

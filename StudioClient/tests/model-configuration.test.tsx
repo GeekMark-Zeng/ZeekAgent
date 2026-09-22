@@ -52,9 +52,8 @@ it("edits the shared context window and declared effort without an input-limit f
   expect(
     screen.queryByRole("spinbutton", { name: "Input token limit" }),
   ).toBeNull();
-  fireEvent.change(screen.getByRole("combobox", { name: "Reasoning effort" }), {
-    target: { value: "high" },
-  });
+  fireEvent.click(screen.getByRole("button", { name: "Reasoning effort" }));
+  fireEvent.click(screen.getByRole("option", { name: "high" }));
   fireEvent.click(screen.getByRole("button", { name: "Save model" }));
   expect(save.mock.calls[0][0]).toMatchObject({
     context_window_tokens: 128000,
@@ -83,9 +82,8 @@ it("exposes the same new fields inside provider creation schema forms", () => {
     screen.getByRole("spinbutton", { name: "Context window tokens" }),
   ).toBeTruthy();
   expect(screen.queryByText("Max input tokens")).toBeNull();
-  fireEvent.change(screen.getByRole("combobox", { name: "Reasoning effort" }), {
-    target: { value: "low" },
-  });
+  fireEvent.click(screen.getByRole("button", { name: "Reasoning effort" }));
+  fireEvent.click(screen.getByRole("option", { name: "low" }));
   expect(change.mock.calls[0][0]).toMatchObject({
     context_window_tokens: 128000,
     reasoning_effort: "low",
@@ -104,9 +102,8 @@ it("omits a cleared effort so the provider chooses its default", () => {
       <ModelEditor initial={model} onSave={save} onCancel={vi.fn()} error="" />
     </PreferencesProvider>,
   );
-  fireEvent.change(screen.getByRole("combobox", { name: "Reasoning effort" }), {
-    target: { value: "" },
-  });
+  fireEvent.click(screen.getByRole("button", { name: "Reasoning effort" }));
+  fireEvent.click(screen.getByRole("option", { name: "Provider default" }));
   fireEvent.click(screen.getByRole("button", { name: "Save model" }));
   expect(save.mock.calls[0][0]).not.toHaveProperty("reasoning_effort");
 });

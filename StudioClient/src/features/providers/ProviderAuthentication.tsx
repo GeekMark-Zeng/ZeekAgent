@@ -1,5 +1,6 @@
 import { Localized } from "../../i18n";
 import { Field } from "../../ui";
+import { ProviderSelect } from "./ProviderSelect";
 
 export interface ProviderAuthDraft {
   mode: "key" | "env" | "reference" | "none";
@@ -19,21 +20,24 @@ export function ProviderAuthentication({
     <Localized>
       <div className="provider-authentication">
         <Field label="Authentication">
-          <select
+          <ProviderSelect
+            label="Authentication"
+            icon="key"
             value={value.mode}
-            onChange={(event) =>
+            options={[
+              { value: "key", label: "API Key" },
+              { value: "env", label: "Environment variable" },
+              { value: "reference", label: "Existing credential" },
+              { value: "none", label: "No authentication" },
+            ]}
+            onChange={(mode) =>
               onChange({
                 ...value,
-                mode: event.target.value as ProviderAuthDraft["mode"],
+                mode: mode as ProviderAuthDraft["mode"],
                 secret: "",
               })
             }
-          >
-            <option value="key">API Key</option>
-            <option value="env">Environment variable</option>
-            <option value="reference">Existing credential</option>
-            <option value="none">No authentication</option>
-          </select>
+          />
         </Field>
         {value.mode === "key" && (
           <>

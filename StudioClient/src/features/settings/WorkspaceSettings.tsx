@@ -2,12 +2,15 @@ import { useState } from "react";
 import { useQuery } from "../../state/queries";
 import { useClient } from "../../state/client-context";
 import { nameOf, text, versionHeaders } from "../../state/records";
-import { Button, Field, IconButton } from "../../ui";
-import { DataView } from "../shared/DataView";
+import { Button, Field, Badge } from "../../ui";
 import { OperationMenu } from "../shared/OperationMenu";
-import { Localized } from "../../i18n";
+import { MenuSelect } from "../shared/MenuSelect";
+import { Localized, useTranslation } from "../../i18n";
+import { WorkspaceSummary } from "./WorkspaceSummary";
+
 export function WorkspaceSettings() {
   const { workspaceId, openAction } = useClient();
+  const t = useTranslation();
   const workspaces = useQuery("listWorkspaces");
   const [selected, setSelected] = useState(workspaceId);
   const id = selected || text(workspaces.rows[0]?.id);
@@ -21,128 +24,218 @@ export function WorkspaceSettings() {
     { path: { workspace_id: id } },
     !!id,
   );
+  const options = workspaces.rows.map((row) => ({
+    value: text(row.id),
+    label: nameOf(row),
+    description: text(row.root_path),
+  }));
+  if (id && !options.some((option) => option.value === id))
+    options.push({
+      value: id,
+      label: nameOf(workspace.row) || t("Selected workspace"),
+      description: text(workspace.row.root_path),
+    });
+  const inventoryReady = workspaces.loaded && !workspaces.error;
+  const workspaceReady = inventoryReady && workspace.loaded && !workspace.error;
   return (
     <Localized>
-      <section>
-        <div className="schema-heading">
-          <h3>Workspaces</h3>
-          <Button
-            icon="settings"
-            onClick={() => openAction({ operation: "listWorkspaces" })}
-          >
-            Manage workspaces
-          </Button>
-          <Button
-            icon="plus"
-            onClick={() =>
-              openAction({
-                operation: "createWorkspace",
-                onSuccess: (row) => setSelected(text(row.id)),
-              })
-            }
-          >
-            Add workspace
-          </Button>
-        </div>
-        <Field label="Workspace">
-          <select value={id} onChange={(e) => setSelected(e.target.value)}>
-            <option value="">Choose a workspace</option>
-            {workspaces.rows.map((row) => (
-              <option key={text(row.id)} value={text(row.id)}>
-                {nameOf(row)}
-              </option>
-            ))}
-          </select>
-        </Field>
-        {id && (
-          <>
-            <div className="setting-row">
-              <div>
-                <strong>{nameOf(workspace.row)}</strong>
-                <p>{text(workspace.row.root_path)}</p>
-              </div>
-              <IconButton
-                icon="edit"
-                label="Rename workspace"
-                onClick={() =>
-                  openAction({
-                    operation: "patchWorkspace",
-                    options: {
-                      path: { workspace_id: id },
-                      headers: versionHeaders(
-                        workspace.row,
-                        workspace.response?.headers.etag,
-                      ),
-                    },
-                    initial: { name: workspace.row.name },
-                  })
-                }
-              />
+      <section className="workspace-settings">
+        <section className="settings-section-card">
+          <div className="settings-section-heading">
+            <div>
+              <h3>Workspaces</h3>
+              <p className="settings-section-description">
+                Choose a project to review its defaults and configuration.
+              </p>
             </div>
-            <div className="actions">
+            <div className="settings-action-row">
+              <Button
+                icon="settings"
+                iconOnly={false}
+                onClick={() => openAction({ operation: "listWorkspaces" })}
+              >
+                Manage workspaces
+              </Button>
               <Button
                 primary
-                icon="settings"
+                icon="plus"
+                iconOnly={false}
                 onClick={() =>
                   openAction({
-                    operation: "patchWorkspaceConfiguration",
-                    title: "Workspace overrides",
-                    options: {
-                      path: { workspace_id: id },
-                      headers: versionHeaders(
-                        configuration.row,
-                        configuration.response?.headers.etag,
-                      ),
-                    },
-                    initial: {},
+                    operation: "createWorkspace",
+                    onSuccess: (row) => setSelected(text(row.id)),
                   })
                 }
               >
-                Edit workspace configuration
+                Add workspace
               </Button>
-              <Button
-                icon="download"
-                onClick={() =>
-                  openAction({
-                    operation: "exportWorkspace",
-                    options: { path: { workspace_id: id } },
-                  })
-                }
-              >
-                Export workspace
-              </Button>
-              <Button
-                icon="upload"
-                onClick={() =>
-                  openAction({
-                    operation: "importWorkspace",
-                    options: { path: { workspace_id: id } },
-                  })
-                }
-              >
-                Import workspace
-              </Button>
-              <OperationMenu
-                groups={["Workspaces"]}
-                scope={{ workspace_id: id }}
-              />
             </div>
-            <p className="muted small">
-              Only changed workspace fields are submitted. Effective settings
-              include inherited service values.
+          </div>
+          {workspaces.error ? (
+            <QueryError
+              error={workspaces.error}
+              retry="Retry workspaces"
+              onRetry={workspaces.reload}
+            />
+          ) : !workspaces.loaded ? (
+            <p className="muted" role="status">
+              Loading workspaces...
             </p>
-            <details open>
-              <summary>Effective configuration</summary>
-              <DataView value={configuration.row.effective} />
-            </details>
-            <details>
-              <summary>Configuration sources</summary>
-              <DataView value={configuration.row.source_layers} />
-            </details>
-            <DataView value={configuration.row.diagnostics} />
+          ) : !id ? (
+            <div className="settings-empty-state">
+              <strong>No workspaces yet</strong>
+              <p>Add a workspace to manage project defaults here.</p>
+            </div>
+          ) : (
+            <Field label="Workspace">
+              <MenuSelect
+                label="Workspace"
+                value={id}
+                onChange={setSelected}
+                options={options}
+                icon="folder"
+                searchLabel="Search workspaces"
+                panelWidth="trigger"
+                align="start"
+                className="settings-picker"
+              />
+            </Field>
+          )}
+        </section>
+        {inventoryReady && !!id && (
+          <>
+            {workspace.error ? (
+              <QueryError
+                error={workspace.error}
+                retry="Retry workspace"
+                onRetry={workspace.reload}
+              />
+            ) : !workspace.loaded ? (
+              <p className="muted" role="status">
+                Loading workspace details...
+              </p>
+            ) : (
+              <section className="settings-section-card">
+                <div className="settings-section-heading">
+                  <div className="workspace-settings-identity">
+                    <h3 data-no-i18n>{nameOf(workspace.row)}</h3>
+                    <p className="settings-section-description" data-no-i18n>
+                      {text(workspace.row.root_path)}
+                    </p>
+                  </div>
+                  <div className="settings-action-row">
+                    {workspace.row.archived === true && <Badge>Archived</Badge>}
+                    <Button
+                      icon="edit"
+                      iconOnly={false}
+                      onClick={() =>
+                        openAction({
+                          operation: "patchWorkspace",
+                          options: {
+                            path: { workspace_id: id },
+                            headers: versionHeaders(
+                              workspace.row,
+                              workspace.response?.headers.etag,
+                            ),
+                          },
+                          initial: { name: workspace.row.name },
+                        })
+                      }
+                    >
+                      Rename workspace
+                    </Button>
+                    <OperationMenu
+                      groups={["Workspaces"]}
+                      scope={{ workspace_id: id }}
+                    />
+                  </div>
+                </div>
+                <div className="settings-action-row">
+                  <Button
+                    icon="download"
+                    iconOnly={false}
+                    onClick={() =>
+                      openAction({
+                        operation: "exportWorkspace",
+                        options: { path: { workspace_id: id } },
+                      })
+                    }
+                  >
+                    Export workspace
+                  </Button>
+                  <Button
+                    icon="upload"
+                    iconOnly={false}
+                    onClick={() =>
+                      openAction({
+                        operation: "importWorkspace",
+                        options: { path: { workspace_id: id } },
+                      })
+                    }
+                  >
+                    Import workspace
+                  </Button>
+                </div>
+              </section>
+            )}
+            {workspaceReady &&
+              (configuration.error ? (
+                <QueryError
+                  error={configuration.error}
+                  retry="Retry configuration"
+                  onRetry={configuration.reload}
+                />
+              ) : !configuration.loaded ? (
+                <p className="muted" role="status">
+                  Loading workspace configuration...
+                </p>
+              ) : (
+                <WorkspaceSummary
+                  configuration={configuration.row}
+                  onEdit={() =>
+                    openAction({
+                      operation: "patchWorkspaceConfiguration",
+                      title: "Workspace overrides",
+                      options: {
+                        path: { workspace_id: id },
+                        headers: versionHeaders(
+                          configuration.row,
+                          configuration.response?.headers.etag,
+                        ),
+                      },
+                      initial: {},
+                    })
+                  }
+                />
+              ))}
           </>
         )}
       </section>
     </Localized>
+  );
+}
+
+function QueryError({
+  error,
+  retry,
+  onRetry,
+}: {
+  error: Error;
+  retry: string;
+  onRetry: () => Promise<unknown>;
+}) {
+  return (
+    <div className="settings-query-error">
+      <p className="error-panel" role="alert" data-no-i18n>
+        {error.message}
+      </p>
+      <Button
+        icon="refresh"
+        iconOnly={false}
+        onClick={() => void onRetry().catch(() => {})}
+      >
+        {retry}
+      </Button>
+    </div>
   );
 }

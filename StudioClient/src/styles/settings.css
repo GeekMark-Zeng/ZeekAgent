@@ -1,0 +1,403 @@
+.settings-page .settings-body {
+  max-width: 1032px;
+  padding: 26px 32px 40px;
+}
+.settings-page .provider-settings-body {
+  max-width: none;
+}
+.settings-page > .tabs {
+  scrollbar-width: none;
+}
+.settings-page > .tabs::-webkit-scrollbar {
+  display: none;
+}
+.settings-form-content {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.settings-scope-note {
+  margin: 0 0 18px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.settings-section-stack,
+.settings-content-stack,
+.workspace-settings,
+.provider-connection {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+.settings-section-card {
+  min-width: 0;
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--surface);
+}
+.settings-section-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  margin: 0 0 10px;
+}
+.settings-section-heading > div:first-child {
+  flex: 1;
+  min-width: 0;
+}
+.settings-section-heading > svg {
+  color: var(--muted);
+  flex-shrink: 0;
+}
+.settings-section-heading > .settings-action-row {
+  margin-left: auto;
+}
+.settings-section-heading h3,
+.settings-section-heading h4 {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.settings-section-description {
+  margin: 4px 0 18px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.settings-section-heading .settings-section-description {
+  margin: 4px 0 0;
+}
+.settings-section-card > .settings-section-description:last-child {
+  margin-bottom: 0;
+}
+.settings-section-card > .field:last-child {
+  margin-bottom: 0;
+}
+.settings-action-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.settings-action-row .button {
+  white-space: nowrap;
+}
+.settings-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px 24px;
+  margin-top: 18px;
+}
+.settings-fields .field {
+  margin: 0;
+}
+.settings-fields .field > small {
+  font-size: 11px;
+  line-height: 1.65;
+  color: var(--muted);
+}
+.settings-control {
+  min-width: 0;
+}
+.settings-control-wide {
+  grid-column: 1 / -1;
+}
+.settings-toggle-row {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  min-height: 38px;
+}
+.settings-toggle-row strong {
+  font-size: 12px;
+  font-weight: 500;
+}
+.settings-toggle-row p {
+  margin: 5px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.6;
+}
+.settings-toggle-row > .toggle,
+.settings-section-card .setting-row > .toggle {
+  flex-shrink: 0;
+}
+.settings-section-card .setting-row:first-child {
+  padding-top: 0;
+}
+.settings-section-card .setting-row {
+  gap: 18px;
+}
+.settings-section-card .setting-row .settings-section-heading {
+  margin: 0;
+}
+.settings-section-card .setting-row + .field {
+  margin-top: 18px;
+}
+.settings-number-control {
+  display: flex;
+  align-items: center;
+  position: relative;
+}
+.settings-number-control input {
+  width: 100%;
+  min-width: 0;
+  padding-right: 82px;
+}
+.settings-number-control > span {
+  position: absolute;
+  right: 28px;
+  color: var(--faint);
+  font-size: 11px;
+  pointer-events: none;
+}
+.settings-picker.menu-select-trigger {
+  width: 100%;
+  height: 36px;
+  min-height: 36px;
+  justify-content: flex-start;
+  gap: 9px;
+  padding: 0 11px;
+  border-radius: 4px;
+  background: var(--base);
+  color: var(--text);
+  font-size: 12px;
+}
+.settings-picker .menu-select-value {
+  flex: 1;
+  text-align: left;
+}
+.menu-select-popover[data-menu-trigger~="settings-picker"] {
+  border-radius: 4px;
+}
+.menu-select-popover[data-menu-trigger~="settings-picker"] .menu-select-option,
+.menu-select-popover[data-menu-trigger~="settings-picker"] .menu-select-search {
+  border-radius: 3px;
+}
+.menu-select-popover[data-menu-trigger~="settings-picker"]
+  .menu-select-option
+  > .menu-glyph {
+  display: none;
+}
+.settings-section-card input,
+.settings-section-card textarea {
+  background: var(--base);
+}
+.settings-disclosure,
+.settings-advanced {
+  min-width: 0;
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.workspace-settings > .settings-disclosure {
+  margin-top: 0;
+}
+.settings-disclosure-toggle,
+.settings-disclosure > summary,
+.settings-advanced > summary {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 3px 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+.settings-disclosure-toggle > span {
+  flex: 1;
+  min-width: 0;
+}
+.settings-disclosure-toggle strong {
+  font-size: 12px;
+  font-weight: 500;
+}
+.settings-disclosure-toggle small {
+  display: block;
+  margin-top: 5px;
+  color: var(--muted);
+  line-height: 1.6;
+  font-size: 11px;
+}
+.settings-disclosure-toggle:hover,
+.settings-disclosure > summary:hover,
+.settings-advanced > summary:hover {
+  color: var(--text);
+}
+.settings-disclosure > summary,
+.settings-advanced > summary {
+  display: list-item;
+  list-style: disclosure-closed inside;
+}
+.settings-disclosure[open] > summary,
+.settings-advanced[open] > summary {
+  list-style-type: disclosure-open;
+}
+.settings-disclosure-content {
+  padding-top: 4px;
+}
+.settings-collapsed-card > .settings-disclosure {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+.settings-collapsed-card .settings-disclosure-toggle strong {
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+}
+.settings-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px 28px;
+  margin: 20px 0 8px;
+}
+.settings-summary-grid > div {
+  min-width: 0;
+}
+.settings-summary-grid dt {
+  color: var(--muted);
+  font-size: 11px;
+  margin-bottom: 7px;
+}
+.settings-summary-grid dd {
+  margin: 0;
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.workspace-settings-identity p,
+.workspace-settings-sources p {
+  overflow-wrap: anywhere;
+}
+.settings-query-error {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.settings-empty-state {
+  border: 1px dashed var(--line);
+  padding: 20px;
+  border-radius: 4px;
+  color: var(--muted);
+}
+.settings-empty-state p {
+  margin: 8px 0 0;
+  font-size: 12px;
+}
+.settings-diagnostics {
+  margin: 12px 0 0;
+  padding-left: 20px;
+  color: var(--muted);
+  line-height: 1.7;
+}
+.settings-permission-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+}
+.settings-permission-options strong {
+  font-size: 12px;
+}
+.settings-permission-options p {
+  font-size: 11px;
+  line-height: 1.7;
+  color: var(--muted);
+  margin: 6px 0 0;
+}
+.settings-recovery-card {
+  margin-top: 18px;
+}
+.settings-recovery-card > .button {
+  margin-top: 4px;
+}
+.provider-connection .form-grid {
+  margin-top: 16px;
+}
+.provider-connection .form-grid .field {
+  min-width: 0;
+}
+.provider-connection .settings-section-heading {
+  flex-wrap: wrap;
+}
+.provider-connection .settings-section-heading p {
+  flex-basis: 100%;
+  margin-top: 0;
+}
+.model-reference-details {
+  margin-top: 6px;
+  color: var(--faint);
+  font-size: 10px;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+}
+.model-reference-details summary {
+  cursor: pointer;
+  display: list-item;
+  list-style: disclosure-closed inside;
+}
+.model-reference-details[open] summary {
+  list-style-type: disclosure-open;
+}
+.provider-create-advanced.settings-section-card > summary {
+  display: list-item;
+  list-style: disclosure-closed inside;
+}
+.provider-create-advanced.settings-section-card[open] > summary {
+  list-style-type: disclosure-open;
+}
+.settings-disclosure p,
+.settings-advanced p,
+.provider-create-advanced.settings-section-card p {
+  padding-top: 0;
+}
+.model-reference-details code {
+  display: block;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  margin-top: 6px;
+}
+.settings-page .configured-model {
+  border-radius: 5px;
+}
+@media (max-width: 1000px) {
+  .settings-section-heading {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+  .settings-section-heading > .settings-action-row {
+    margin-left: 0;
+  }
+}
+@media (max-width: 700px) {
+  .settings-page .settings-body {
+    padding: 20px 18px 32px;
+  }
+  .settings-section-card {
+    padding: 18px;
+  }
+  .settings-fields,
+  .settings-summary-grid,
+  .settings-permission-options {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .settings-section-heading > .settings-action-row {
+    flex-basis: 100%;
+  }
+}

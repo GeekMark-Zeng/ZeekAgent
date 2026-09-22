@@ -1,8 +1,9 @@
 import { schemas } from "../../contracts/schemas";
 import { humanize } from "../../contracts/schema-tools";
 import { record, text, type RecordValue } from "../../state/records";
-import { Localized, useTranslation } from "../../i18n";
+import { Localized } from "../../i18n";
 import { Field } from "../../ui";
+import { ProviderSelect } from "./ProviderSelect";
 import { SchemaFields } from "../shared/SchemaFields";
 import { ProviderRuntimeSetup } from "./ProviderRuntimeSetup";
 import {
@@ -20,7 +21,6 @@ export function ProviderTargetFields({
   definition: RecordValue;
   onChange: (definition: RecordValue) => void;
 }) {
-  const t = useTranslation();
   const id = text(definition.integration_id);
   const match = optionForIntegration(id);
   const identity = record(definition.cloud_identity);
@@ -72,10 +72,18 @@ export function ProviderTargetFields({
         {available.length > 0 && (
           <section className="provider-target-section">
             <Field label="Identity source">
-              <select
+              <ProviderSelect
+                label="Identity source"
+                icon="shield"
                 value={text(identity.mode)}
-                onChange={(event) => {
-                  const mode = event.target.value;
+                options={[
+                  { value: "", label: "API key or existing token" },
+                  ...available.map(([value, mode]) => ({
+                    value,
+                    label: mode.label,
+                  })),
+                ]}
+                onChange={(mode) => {
                   change({
                     ...definition,
                     cloud_identity: mode
@@ -88,14 +96,7 @@ export function ProviderTargetFields({
                       : null,
                   });
                 }}
-              >
-                <option value="">API key or existing token</option>
-                {available.map(([value, mode]) => (
-                  <option key={value} value={value}>
-                    {t(mode.label)}
-                  </option>
-                ))}
-              </select>
+              />
             </Field>
             {selected && (
               <>
@@ -119,40 +120,43 @@ export function ProviderTargetFields({
                     </Field>
                   ))}
                 </div>
-                <Field label="Authentication SDK runtime reference">
-                  <input
-                    value={text(identity.sdk_runtime_ref)}
-                    spellCheck={false}
-                    placeholder={
-                      id === "azurechatopenai"
-                        ? "Install or enter the Azure identity SDK reference"
-                        : "Use provider SDK when empty"
-                    }
-                    onChange={(event) =>
-                      change({
-                        ...definition,
-                        cloud_identity: {
-                          ...identity,
-                          sdk_runtime_ref: event.target.value || null,
-                        },
-                      })
-                    }
-                  />
-                </Field>
-                {id === "azurechatopenai" && (
-                  <ProviderRuntimeSetup
-                    definition={{
-                      integration_id: "azureaichatcompletionsmodel",
-                      sdk_runtime_ref: identity.sdk_runtime_ref,
-                    }}
-                    onReference={(sdk_runtime_ref) =>
-                      change({
-                        ...definition,
-                        cloud_identity: { ...identity, sdk_runtime_ref },
-                      })
-                    }
-                  />
-                )}
+                <details className="provider-create-advanced">
+                  <summary>Authentication runtime</summary>
+                  <Field label="Authentication SDK runtime reference">
+                    <input
+                      value={text(identity.sdk_runtime_ref)}
+                      spellCheck={false}
+                      placeholder={
+                        id === "azurechatopenai"
+                          ? "Install or enter the Azure identity SDK reference"
+                          : "Use provider SDK when empty"
+                      }
+                      onChange={(event) =>
+                        change({
+                          ...definition,
+                          cloud_identity: {
+                            ...identity,
+                            sdk_runtime_ref: event.target.value || null,
+                          },
+                        })
+                      }
+                    />
+                  </Field>
+                  {id === "azurechatopenai" && (
+                    <ProviderRuntimeSetup
+                      definition={{
+                        integration_id: "azureaichatcompletionsmodel",
+                        sdk_runtime_ref: identity.sdk_runtime_ref,
+                      }}
+                      onReference={(sdk_runtime_ref) =>
+                        change({
+                          ...definition,
+                          cloud_identity: { ...identity, sdk_runtime_ref },
+                        })
+                      }
+                    />
+                  )}
+                </details>
                 <p className="muted small">
                   Identity runs on the CoreService host. Use absolute or ~/
                   paths on that host; existing CLI/profile login must already be

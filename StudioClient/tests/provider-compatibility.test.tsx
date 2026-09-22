@@ -85,9 +85,11 @@ it("shows and preserves the native protocol and SDK identity while editing an en
     </PreferencesProvider>,
   );
   expect(
-    (screen.getByRole("combobox", { name: "Protocol" }) as HTMLSelectElement)
-      .value,
-  ).toBe("google_genai");
+    screen.getByRole("button", { name: "Protocol" }).textContent,
+  ).toContain("Google Gemini");
+  const advanced = screen.getByText("Advanced integration").closest("details");
+  expect(advanced?.open).toBe(false);
+  fireEvent.click(screen.getByText("Advanced integration"));
   expect(
     (
       screen.getByRole("textbox", {

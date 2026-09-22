@@ -11,6 +11,7 @@ import {
 import { record, text } from "../../state/records";
 import { Field, IconButton } from "../../ui";
 import { Localized, useTranslation } from "../../i18n";
+import { SchemaSelect } from "./SchemaSelect";
 import { HighlightedTextarea } from "./HighlightedTextarea";
 import { ModelProfileFields } from "../providers/ModelProfileFields";
 
@@ -72,6 +73,7 @@ export function SchemaFields({
   depth = 0,
   sensitive = false,
   nullableHandled = false,
+  menuSelects = false,
 }: {
   schema: unknown;
   value: unknown;
@@ -80,6 +82,7 @@ export function SchemaFields({
   depth?: number;
   sensitive?: boolean;
   nullableHandled?: boolean;
+  menuSelects?: boolean;
 }) {
   const schema = conditionalSchema(editableSchema(raw), value);
   const choices = variants(schema);
@@ -130,6 +133,7 @@ export function SchemaFields({
           ) : (
             <>
               <SchemaFields
+                menuSelects={menuSelects}
                 schema={inner}
                 value={value}
                 onChange={onChange}
@@ -170,14 +174,15 @@ export function SchemaFields({
       <Localized>
         <section className="schema-section">
           <Field label={label}>
-            <select
+            <SchemaSelect
+              label={label}
+              menu={menuSelects}
               value={index}
-              onChange={(e) => {
-                setChoice(Number(e.target.value));
-                onChange(defaultValue(choices[Number(e.target.value)]));
+              onChange={(value) => {
+                setChoice(Number(value));
+                onChange(defaultValue(choices[Number(value)]));
               }}
-            >
-              {choices.map((variant, i) => {
+              options={choices.map((variant, i) => {
                 const fields = record(variant.properties);
                 const tag = [discriminator, "type", "transport", "kind"]
                   .filter(Boolean)
@@ -194,15 +199,15 @@ export function SchemaFields({
                     );
                   })
                   .find(Boolean);
-                return (
-                  <option key={i} value={i}>
-                    {text(variant.title) || tag || `Option ${i + 1}`}
-                  </option>
-                );
+                return {
+                  value: i,
+                  label: text(variant.title) || tag || `Option ${i + 1}`,
+                };
               })}
-            </select>
+            />
           </Field>
           <SchemaFields
+            menuSelects={menuSelects}
             schema={choices[index] || choices[0]}
             value={value}
             onChange={onChange}
@@ -266,6 +271,7 @@ export function SchemaFields({
                   ) : (
                     <>
                       <SchemaFields
+                        menuSelects={menuSelects}
                         schema={field}
                         value={current[key]}
                         label={humanize(key)}
@@ -323,6 +329,7 @@ export function SchemaFields({
           {values.map((item, index) => (
             <div className="schema-array-item" key={index}>
               <SchemaFields
+                menuSelects={menuSelects}
                 schema={schema.items}
                 value={item}
                 label={`${label} ${index + 1}`}
@@ -345,27 +352,25 @@ export function SchemaFields({
   if (schema.enum && Array.isArray(schema.enum))
     return (
       <Field label={label}>
-        <select
+        <SchemaSelect
+          label={label}
+          menu={menuSelects}
           value={
             schema.enum.includes(value) ? JSON.stringify(value) : "__unset"
           }
-          onChange={(event) =>
-            onChange(
-              event.target.value === "__unset"
-                ? undefined
-                : JSON.parse(event.target.value),
-            )
+          onChange={(value) =>
+            onChange(value === "__unset" ? undefined : JSON.parse(value))
           }
-        >
-          {!schema.enum.includes(value) && (
-            <option value="__unset">Choose…</option>
-          )}
-          {schema.enum.map((item, index) => (
-            <option key={index} value={JSON.stringify(item)}>
-              {String(item)}
-            </option>
-          ))}
-        </select>
+          options={[
+            ...(!schema.enum.includes(value)
+              ? [{ value: "__unset", label: "Choose…" }]
+              : []),
+            ...schema.enum.map((item) => ({
+              value: JSON.stringify(item),
+              label: String(item),
+            })),
+          ]}
+        />
       </Field>
     );
   if (schema.const !== undefined)
@@ -377,13 +382,16 @@ export function SchemaFields({
   if (schema.type === "boolean")
     return (
       <Field label={label}>
-        <select
+        <SchemaSelect
+          label={label}
+          menu={menuSelects}
           value={String(value === true)}
-          onChange={(event) => onChange(event.target.value === "true")}
-        >
-          <option value="true">Enabled</option>
-          <option value="false">Disabled</option>
-        </select>
+          onChange={(value) => onChange(value === "true")}
+          options={[
+            { value: "true", label: "Enabled" },
+            { value: "false", label: "Disabled" },
+          ]}
+        />
       </Field>
     );
   if (schema.type === "integer" || schema.type === "number")

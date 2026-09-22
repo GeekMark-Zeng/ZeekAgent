@@ -1,0 +1,20 @@
+{
+  "Choose a model for each role. Add or edit available models in Providers & models.": "\u4e3a\u4e0d\u540c\u4efb\u52a1\u5206\u914d\u6a21\u578b\u3002\u53ef\u7528\u6a21\u578b\u53ef\u5728\u201c\u63d0\u4f9b\u5546\u4e0e\u6a21\u578b\u201d\u4e2d\u6dfb\u52a0\u6216\u7f16\u8f91\u3002",
+  "Conversation default": "\u5bf9\u8bdd\u9ed8\u8ba4\u6a21\u578b",
+  "Used when a conversation, agent, or workspace has not selected a model.": "\u5728\u5bf9\u8bdd\u3001Agent \u6216\u5de5\u4f5c\u533a\u672a\u6307\u5b9a\u6a21\u578b\u65f6\u4f7f\u7528\u3002",
+  "Understand requests": "\u7406\u89e3\u8bf7\u6c42",
+  "Classifies the request before the agent starts working.": "\u5728 Agent \u5f00\u59cb\u5de5\u4f5c\u524d\u8bc6\u522b\u8bf7\u6c42\u7c7b\u578b\u3002",
+  "Summarize conversations": "\u6574\u7406\u5bf9\u8bdd\u4e0a\u4e0b\u6587",
+  "Condenses earlier messages when conversation context grows.": "\u5bf9\u8bdd\u4e0a\u4e0b\u6587\u589e\u957f\u65f6\uff0c\u538b\u7f29\u5e76\u603b\u7ed3\u8f83\u65e9\u7684\u6d88\u606f\u3002",
+  "No service default": "\u672a\u8bbe\u7f6e\u670d\u52a1\u9ed8\u8ba4\u6a21\u578b",
+  "Use conversation model": "\u6cbf\u7528\u5bf9\u8bdd\u6a21\u578b",
+  "Saved selection; currently unavailable.": "\u5df2\u4fdd\u5b58\u7684\u9009\u62e9\u76ee\u524d\u4e0d\u53ef\u7528\u3002",
+  "Choose what the agent remembers and when it brings that knowledge into a conversation.": "\u8bbe\u7f6e Agent \u5982\u4f55\u4fdd\u5b58\u77e5\u8bc6\uff0c\u4ee5\u53ca\u4f55\u65f6\u5728\u5bf9\u8bdd\u4e2d\u4f7f\u7528\u8fd9\u4e9b\u77e5\u8bc6\u3002",
+  "Learn from conversations": "\u4ece\u5bf9\u8bdd\u4e2d\u79ef\u7d2f\u77e5\u8bc6",
+  "Recall relevant knowledge": "\u68c0\u7d22\u76f8\u5173\u77e5\u8bc6",
+  "Add an embedding profile in Providers & models to enable semantic search.": "\u5728\u201c\u63d0\u4f9b\u5546\u4e0e\u6a21\u578b\u201d\u4e2d\u914d\u7f6e\u5d4c\u5165\u6a21\u578b\u540e\uff0c\u5373\u53ef\u542f\u7528\u8bed\u4e49\u641c\u7d22\u3002",
+  "Advanced retrieval": "\u9ad8\u7ea7\u68c0\u7d22\u8bbe\u7f6e",
+  "Adjust how much retrieved knowledge is added to each model request.": "\u8c03\u6574\u6bcf\u6b21\u6a21\u578b\u8bf7\u6c42\u4e2d\u52a0\u5165\u7684\u68c0\u7d22\u7ed3\u679c\u6570\u91cf\u548c\u5185\u5bb9\u957f\u5ea6\u3002",
+  "Maximum results": "\u6700\u591a\u68c0\u7d22\u6761\u6570",
+  "Search providers": "\u641c\u7d22\u63d0\u4f9b\u5546"
+}

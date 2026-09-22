@@ -11,6 +11,7 @@ import { request } from "../../bridge/channel-client";
 import { configuredModels } from "./model-profiles";
 import { Button, Field, IconButton } from "../../ui";
 import { Localized } from "../../i18n";
+import { ProviderSelect } from "./ProviderSelect";
 export function FallbackEditor({ provider }: { provider: RecordValue }) {
   const [base, setBase] = useState(provider);
   const definition = record(base.definition);
@@ -45,7 +46,7 @@ export function FallbackEditor({ provider }: { provider: RecordValue }) {
   };
   return (
     <Localized>
-      <div>
+      <div className="settings-section-card">
         <h3>Fallback order</h3>
         <p className="muted small">
           Try these configured models in order when the current model is
@@ -85,23 +86,24 @@ export function FallbackEditor({ provider }: { provider: RecordValue }) {
           </div>
         ))}
         <Field label="Fallback model">
-          <select
+          <ProviderSelect
+            label="Fallback model"
+            icon="cpu"
             value={candidate}
-            onChange={(e) => setCandidate(e.target.value)}
-          >
-            <option value="">Choose a configured model</option>
-            {options
-              .filter((option) => !chain.includes(option.value))
-              .map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-          </select>
+            options={[
+              { value: "", label: "Choose a configured model" },
+              ...options
+                .filter((option) => !chain.includes(option.value))
+                .map((option) => ({ ...option, literal: true })),
+            ]}
+            searchLabel="Search models"
+            onChange={setCandidate}
+          />
         </Field>
         <div className="actions">
           <Button
             icon="plus"
+            iconOnly={false}
             disabled={!candidate}
             onClick={() => {
               setChain((current) => [...current, candidate]);

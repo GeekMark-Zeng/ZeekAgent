@@ -26,7 +26,10 @@ import { OperationMenu } from "../shared/OperationMenu";
 import { BuiltinProviders } from "./BuiltinProviders";
 import { DataView } from "../shared/DataView";
 import { LoadMore } from "../shared/LoadMore";
-import { providerDefinitionIssues } from "./provider-definition";
+import {
+  providerDefinitionIssues,
+  providerProtocols,
+} from "./provider-definition";
 import { modelIdentityHint, supportsModelDiscovery } from "./provider-options";
 export function ProviderSettings() {
   const { api, openAction, notice, workspaceId } = useClient();
@@ -141,6 +144,7 @@ export function ProviderSettings() {
           </div>
           <Button
             icon="plus"
+            iconOnly={false}
             onClick={() =>
               openAction({
                 operation: "createProvider",
@@ -290,6 +294,7 @@ export function ProviderSettings() {
                             <div className="actions">
                               <Button
                                 icon="search"
+                                iconOnly={false}
                                 disabled={
                                   busy || !supportsModelDiscovery(definition)
                                 }
@@ -302,6 +307,7 @@ export function ProviderSettings() {
                               <Button
                                 primary
                                 icon="plus"
+                                iconOnly={false}
                                 onClick={() =>
                                   setEditor({
                                     model: emptyModel(),
@@ -330,12 +336,16 @@ export function ProviderSettings() {
                               <div className="configured-model-main">
                                 <div>
                                   <strong>{text(model.name)}</strong>
-                                  <code>
-                                    {id}/{text(model.name)}
-                                  </code>
+                                  <details className="model-reference-details">
+                                    <summary>Model reference</summary>
+                                    <code data-no-i18n>
+                                      {id}/{text(model.name)}
+                                    </code>
+                                  </details>
                                 </div>
                                 <Button
                                   icon="edit"
+                                  iconOnly={false}
                                   aria-label={`Edit ${text(model.name)}`}
                                   onClick={() =>
                                     setEditor({
@@ -465,6 +475,7 @@ export function ProviderSettings() {
                                     <code>{text(candidate.name)}</code>
                                     <Button
                                       icon="plus"
+                                      iconOnly={false}
                                       onClick={() =>
                                         setEditor({
                                           model: {

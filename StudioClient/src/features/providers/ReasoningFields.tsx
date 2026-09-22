@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Localized } from "../../i18n";
 import { Field } from "../../ui";
+import { ProviderSelect } from "./ProviderSelect";
 import { effortPattern } from "../../contracts/model-rules";
 import type { ModelProfile } from "./model-profiles";
 
@@ -45,23 +46,20 @@ export function ReasoningFields({
         </Field>
         <Field label="Reasoning effort">
           {levels.length ? (
-            <select
+            <ProviderSelect
+              label="Reasoning effort"
+              icon="brain"
               value={model.reasoning_effort ?? ""}
-              onChange={(event) => setEffort(event.target.value)}
-            >
-              <option value="">Provider default</option>
-              {model.reasoning_effort &&
-                !levels.includes(model.reasoning_effort) && (
-                  <option data-no-i18n value={model.reasoning_effort}>
-                    {model.reasoning_effort}
-                  </option>
-                )}
-              {[...new Set(levels)].map((level) => (
-                <option data-no-i18n key={level} value={level}>
-                  {level}
-                </option>
-              ))}
-            </select>
+              options={[
+                { value: "", label: "Provider default" },
+                ...[...new Set(levels)].map((level) => ({
+                  value: level,
+                  label: level,
+                  literal: true,
+                })),
+              ]}
+              onChange={setEffort}
+            />
           ) : (
             <input
               value={model.reasoning_effort ?? ""}

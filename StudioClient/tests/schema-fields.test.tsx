@@ -7,6 +7,25 @@ import { schemas } from "../src/contracts/schemas";
 import { translate } from "../src/i18n";
 afterEach(cleanup);
 const t = (value: string) => translate(value, "zh-CN");
+it("supports themed nested setting choices while preserving enum value types", () => {
+  const change = vi.fn();
+  render(
+    <SchemaFields
+      menuSelects
+      schema={{
+        type: "object",
+        properties: { level: { type: "integer", enum: [1, 2] } },
+        required: ["level"],
+      }}
+      value={{ level: 1 }}
+      onChange={change}
+    />,
+  );
+  expect(screen.queryByRole("combobox")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Level" }));
+  fireEvent.click(screen.getByRole("option", { name: "2" }));
+  expect(change).toHaveBeenCalledWith({ level: 2 });
+});
 it("names connection variants by their transport and preserves the selected payload", () => {
   function Editor() {
     const [value, setValue] = useState<unknown>({

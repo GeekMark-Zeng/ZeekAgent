@@ -1,0 +1,141 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { useState } from "react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { PreferencesProvider } from "../src/preferences";
+import {
+  ProviderAuthentication,
+  type ProviderAuthDraft,
+} from "../src/features/providers/ProviderAuthentication";
+import { ProviderTargetFields } from "../src/features/providers/ProviderTargetFields";
+import { ProviderSelect } from "../src/features/providers/ProviderSelect";
+import { ClientTestContext, clientContext } from "./client-test-context";
+
+beforeEach(() => {
+  localStorage.setItem(
+    "zeek-studio-appearance",
+    JSON.stringify({ language: "en" }),
+  );
+});
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+});
+
+it("keeps an unrecognized provider choice visible and selected until changed", () => {
+  const changed = vi.fn();
+  render(
+    <PreferencesProvider>
+      <ProviderSelect
+        label="Protocol"
+        icon="plug"
+        value="future_protocol"
+        options={[{ value: "openai_chat", label: "OpenAI Chat Completions" }]}
+        onChange={changed}
+      />
+    </PreferencesProvider>,
+  );
+  expect(
+    screen.getByRole("button", { name: "Protocol" }).textContent,
+  ).toContain("future_protocol");
+  fireEvent.click(screen.getByRole("button", { name: "Protocol" }));
+  expect(
+    screen
+      .getByRole("option", { name: "future_protocol" })
+      .getAttribute("aria-selected"),
+  ).toBe("true");
+  expect(changed).not.toHaveBeenCalled();
+  fireEvent.click(
+    screen.getByRole("option", { name: "OpenAI Chat Completions" }),
+  );
+  expect(changed).toHaveBeenCalledExactlyOnceWith("openai_chat");
+});
+
+it("clears an entered API secret when changing authentication methods", () => {
+  function Authentication() {
+    const [auth, setAuth] = useState<ProviderAuthDraft>({
+      mode: "key",
+      secret: "",
+      envVar: "EXAMPLE_KEY",
+      reference: "",
+    });
+    return <ProviderAuthentication value={auth} onChange={setAuth} />;
+  }
+  render(
+    <PreferencesProvider>
+      <Authentication />
+    </PreferencesProvider>,
+  );
+  fireEvent.change(screen.getByLabelText("API Key"), {
+    target: { value: "do-not-retain" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Authentication" }));
+  fireEvent.click(screen.getByRole("option", { name: "Environment variable" }));
+  expect(
+    (screen.getByLabelText("Environment variable name") as HTMLInputElement)
+      .value,
+  ).toBe("EXAMPLE_KEY");
+  fireEvent.click(screen.getByRole("button", { name: "Authentication" }));
+  fireEvent.click(screen.getByRole("option", { name: "API Key" }));
+  expect((screen.getByLabelText("API Key") as HTMLInputElement).value).toBe("");
+});
+
+it("changes cloud identity without retaining the former secret or identity fields", () => {
+  const changed = vi.fn();
+  const definition = {
+    integration_id: "azurechatopenai",
+    credential_ref: "credential_secret",
+    azure_openai: { api_version: "2024-10-21" },
+    cloud_identity: {
+      mode: "azure_client_secret",
+      tenant_id: "old",
+      client_id: "old-client",
+      sdk_runtime_ref: "sdk_saved",
+    },
+  };
+  render(
+    <PreferencesProvider>
+      <ClientTestContext value={clientContext()}>
+        <ProviderTargetFields definition={definition} onChange={changed} />
+      </ClientTestContext>
+    </PreferencesProvider>,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Identity source" }));
+  fireEvent.click(screen.getByRole("option", { name: "Azure CLI identity" }));
+  expect(changed).toHaveBeenCalledExactlyOnceWith({
+    ...definition,
+    credential_ref: null,
+    cloud_identity: { mode: "azure_cli", sdk_runtime_ref: "sdk_saved" },
+  });
+});
+
+it("localizes menu labels while leaving model identifiers unchanged", () => {
+  localStorage.setItem(
+    "zeek-studio-appearance",
+    JSON.stringify({ language: "zh-CN" }),
+  );
+  render(
+    <PreferencesProvider>
+      <ProviderSelect
+        label="Fallback model"
+        icon="cpu"
+        value="p/Enabled"
+        options={[
+          { value: "", label: "Provider default" },
+          { value: "p/Enabled", label: "Enabled", literal: true },
+        ]}
+        onChange={vi.fn()}
+      />
+    </PreferencesProvider>,
+  );
+  const trigger = screen.getByRole("button");
+  expect(trigger.textContent).toContain("Enabled");
+  fireEvent.click(trigger);
+  expect(
+    screen
+      .getByRole("option", { name: "Enabled" })
+      .getAttribute("aria-selected"),
+  ).toBe("true");
+  expect(screen.queryByRole("option", { name: "Provider default" })).toBeNull();
+  expect(screen.getAllByRole("option")).toHaveLength(2);
+});

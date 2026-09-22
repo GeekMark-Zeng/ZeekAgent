@@ -170,6 +170,7 @@ export function BuiltinProviders({
                   <Button
                     primary={linked.length === 0}
                     icon="plus"
+                    iconOnly={false}
                     disabled={integration.implementation_status !== "available"}
                     onClick={() => connect(integration)}
                   >

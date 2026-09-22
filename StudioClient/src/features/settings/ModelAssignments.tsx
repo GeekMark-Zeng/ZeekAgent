@@ -1,8 +1,45 @@
-import { Field } from "../../ui";
+import { Field, Glyph, type IconName } from "../../ui";
 import { useQuery } from "../../state/queries";
 import { record, text, type RecordValue } from "../../state/records";
 import { configuredModels } from "../providers/model-profiles";
 import { Localized } from "../../i18n";
+import { SettingsReferencePicker } from "./SettingsReferencePicker";
+
+const assignments: {
+  key: string;
+  parent: string;
+  label: string;
+  title: string;
+  description: string;
+  icon: IconName;
+}[] = [
+  {
+    key: "default_model_ref",
+    parent: "",
+    label: "Default conversation model",
+    title: "Conversation default",
+    description:
+      "Used when a conversation, agent, or workspace has not selected a model.",
+    icon: "chat",
+  },
+  {
+    key: "intent_model_ref",
+    parent: "pipeline",
+    label: "Intent classification model",
+    title: "Understand requests",
+    description: "Classifies the request before the agent starts working.",
+    icon: "search",
+  },
+  {
+    key: "summary_model_ref",
+    parent: "context",
+    label: "Summary model",
+    title: "Summarize conversations",
+    description: "Condenses earlier messages when conversation context grows.",
+    icon: "text",
+  },
+];
+
 export function ModelAssignments({
   value,
   onChange,
@@ -12,56 +49,48 @@ export function ModelAssignments({
 }) {
   const providers = useQuery("listProviders");
   const options = configuredModels(providers.rows);
-  const fields: [string, string, string][] = [
-    ["default_model_ref", "", "Default conversation model"],
-    ["intent_model_ref", "pipeline", "Intent classification model"],
-    ["summary_model_ref", "context", "Summary model"],
-  ];
   return (
     <Localized>
-      <section>
-        <h3>Model assignments</h3>
-        <p className="muted small">
-          Choose which configured model handles each task. Model definitions
-          live in Providers & models.
-        </p>
-        {fields.map(([key, parent, label]) => {
-          const selected = text(
-            parent ? record(value[parent])[key] : value[key],
-          );
-          return (
-            <Field key={key} label={label}>
-              <select
-                value={selected}
-                onChange={(e) =>
+      <section className="settings-content-stack">
+        <div>
+          <h3>Model assignments</h3>
+          <p className="settings-section-description">
+            Choose a model for each role. Add or edit available models in
+            Providers & models.
+          </p>
+        </div>
+        {assignments.map(({ key, parent, label, title, description, icon }) => (
+          <section className="settings-section-card" key={key}>
+            <div className="settings-section-heading">
+              <Glyph name={icon} size={18} />
+              <h4>{title}</h4>
+            </div>
+            <p className="settings-section-description">{description}</p>
+            <Field label={label}>
+              <SettingsReferencePicker
+                label={label}
+                value={text(parent ? record(value[parent])[key] : value[key])}
+                options={options}
+                defaultLabel={
+                  parent ? "Use conversation model" : "No service default"
+                }
+                searchLabel="Search models"
+                icon="cpu"
+                onChange={(next) =>
                   onChange(
                     parent
                       ? {
                           ...value,
-                          [parent]: {
-                            ...record(value[parent]),
-                            [key]: e.target.value || null,
-                          },
+                          [parent]: { ...record(value[parent]), [key]: next },
                         }
-                      : { ...value, [key]: e.target.value || null },
+                      : { ...value, [key]: next },
                   )
                 }
-              >
-                <option value="">Use default model</option>
-                {selected &&
-                  !options.some((option) => option.value === selected) && (
-                    <option value={selected}>{selected}</option>
-                  )}
-                {options.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
+              />
             </Field>
-          );
-        })}
-        <p className="muted small">
+          </section>
+        ))}
+        <p className="settings-section-description">
           Memory extraction has its own model choice in Memory.
         </p>
       </section>

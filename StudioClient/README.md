@@ -12,6 +12,8 @@ S64使用Computer Use完成NewTes工作区的真实坦克大战开发会话；�
 
 S65：设置 → 常规的 UI／代码字体支持搜索本机已安装字体，保留内置预设和独立偏好；字体、界面语言及代码预览语言统一使用小圆角选择菜单。字体读取由客户端原生层完成，无需连接 CoreService。
 
+S67：设置页按用途组织常用项与高级参数；Workspace显示可读概览，完整配置与来源折叠；模型、记忆、权限、执行和数据页面补充说明与单位，服务商表单统一等宽菜单及文字操作。九页审查、截图与验证边界见[设置页检查记录](docs/settings-ui-audit.md)。
+
 正式桌面客户端，采用 Tauri 2、Rust、React、TypeScript 和 Vite。界面以已确认的 Precision Console Demo 为基准，默认通过 Sidecar 启动随客户端打包的 CoreService。
 
 当前任务直接读写注册的工作区目录，“变更”用于查看差异。旧会话文件的恢复、权限与删除语义见[直接工作区说明](../CoreService/docs/implementation/direct-workspace.md)。

@@ -4,13 +4,15 @@
 
 | 产物 | 字节数 | SHA-256 |
 |---|---:|---|
-| `src-tauri/target/release/zeekagent-studio.exe` | 17054208 | `ae83b916233945144ec3f61fbcde43831f5e0f04857737119046970b9ab99f4f` |
+| `src-tauri/target/release/zeekagent-studio.exe` | 17074688 | `9a30c07408a3467a2b2585247dac5713d49eb49eade456eddb80cbba7dbb31bd` |
 | `src-tauri/target/release/zeekagent-core.exe` | 232448 | `01073cb9d92d2596b6822bf520d0fa5a64e88dff935ca2634c0d63405f9c4cb9` |
-| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 56423449 | `dc0cd4a42901b2e45061bf9987b4ac225936e4a25b63a19ffa116a4ff534b3e1` |
+| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 56445812 | `5000bcb89872605fb8939bc8c16b6b4862eb79e9510db6ce1a827ed017d50e2e` |
 
 产物保留在本机构建目录，不提交二进制到 Git。使用 `npm run desktop:build` 可重新构建。
 
-最新产物为S66：外观设置四处菜单跟随选择框实际宽度，左右对齐，保留视口边距及其他菜单尺寸。5项回归先失败，修复后23项定向检查、类型检查、Windows实机宽／窄控件对齐和桌面构建通过；未修改CoreService，未重复全量套件。
+最新产物为S67：九个设置页按用途分组，Workspace可读概览、常用/高级参数、统一等宽菜单与文字操作。75文件481项前端全量检查、类型/文案检查、Windows九页实机检查及560px中文浅色隔离验证通过；TypeScript/Vite、Rust release和NSIS构建成功。检查范围与截图见[设置页记录](settings-ui-audit.md)。CoreService仍为S64／rc.75，用户配置与服务策略未改变。
+
+S66菜单等宽修复已保留：外观设置四处菜单跟随选择框实际宽度，左右对齐，保留视口边距及其他菜单尺寸。该批5项回归先失败，修复后23项定向检查及Windows实机对齐检查通过。
 
 S65系统字体选择已保留：UI／代码字体支持搜索系统已安装字体，偏好独立保存与缺失回退；外观设置统一使用小圆角选择菜单。该批34项定向前端、1项真实原生字体检查、类型/文案检查通过；Windows客户端实际读取88个字体族，Maple Mono应用、页面重载恢复及双主题检查通过。
 
