@@ -3,6 +3,7 @@
 from copy import deepcopy
 
 import pytest
+from jsonschema import Draft202012Validator
 from langchain_core.runnables import RunnableLambda
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.types import Command
@@ -84,6 +85,37 @@ async def test_loop_limit_pauses_before_reexecuting_body(document, outputs, conf
     )
     assert resumed["__interrupt__"][0].value["type"] == "workflow_approval"
     assert len(calls) == 8
+
+
+@pytest.mark.parametrize(
+    ("pause", "answer", "invalid_answer"),
+    [
+        ("approval", {"approved": True}, {"approved": "yes"}),
+        ("loop", {"action": "continue_once"}, {"action": "retry"}),
+        (
+            "failure",
+            {"action": "replace", "output": {"accepted": True}},
+            {"action": "replace", "output": {"accepted": "yes"}},
+        ),
+    ],
+)
+async def test_native_workflow_pause_describes_its_resume_contract(
+    document, outputs, config, pause, answer, invalid_answer
+):
+    if pause == "loop":
+        outputs["score"] = {"accepted": False}
+    elif pause == "failure":
+        document["nodes"]["score"].pop("on_error")
+        outputs["score"] = WorkflowNodeFailure("model_output_invalid", "Invalid response")
+    kernel, _ = compile(document, outputs)
+    result = await kernel.graph.ainvoke(kernel.initial({"topic": "topic"}), config)
+    question = result["__interrupt__"][0]
+    assert question.response_schema is not None
+    validator = Draft202012Validator(question.response_schema)
+    assert validator.is_valid(answer)
+    assert not validator.is_valid(invalid_answer)
+    restored = await kernel.graph.aget_state(config)
+    assert restored.interrupts[0].response_schema == question.response_schema
 
 
 async def test_failed_node_replacement_does_not_repeat_external_execution(

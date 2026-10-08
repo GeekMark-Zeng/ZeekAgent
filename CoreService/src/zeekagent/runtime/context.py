@@ -461,15 +461,26 @@ class ContextAssembler:
             return None
         assistant = group[0]
         calls = []
+        invalid_calls = []
         for block in assistant.content_blocks:
             if block.type != "tool_call":
                 continue
             if (
                 block.tool_call_id is None
                 or block.tool_name is None
-                or not isinstance(block.data, dict)
+                or not isinstance(block.data, (dict, str))
             ):
                 return None
+            if isinstance(block.data, str):
+                invalid_calls.append(
+                    {
+                        "id": block.tool_call_id,
+                        "name": block.tool_name,
+                        "args": block.data,
+                        "type": "invalid_tool_call",
+                    }
+                )
+                continue
             calls.append(
                 {
                     "id": block.tool_call_id,
@@ -478,8 +489,8 @@ class ContextAssembler:
                     "type": "tool_call",
                 }
             )
-        expected = {call["id"] for call in calls}
-        if len(expected) != len(calls):
+        expected = {call["id"] for call in calls} | {call["id"] for call in invalid_calls}
+        if len(expected) != len(calls) + len(invalid_calls):
             return None
         results: list[BaseMessage] = []
         seen = set()
@@ -542,6 +553,7 @@ class ContextAssembler:
                 ),
                 id=assistant.id,
                 tool_calls=calls,
+                invalid_tool_calls=invalid_calls,
             ),
             *results,
         ]

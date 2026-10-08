@@ -9,12 +9,18 @@ from langgraph.runtime import Runtime
 from langgraph.types import interrupt
 
 from zeekagent.application.workflow_bindings import WorkflowBindings
+from zeekagent.application.workflow_questions import resume_schema
 from zeekagent.application.workflow_schemas import invalid, validate_value
 from zeekagent.application.workflow_types import object_schema
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.workflows import Loop, SkipPolicy
 from zeekagent.integrations.workflow_conditions import compile_condition
 from zeekagent.runtime.workflow_values import WorkflowNodeFailure, WorkflowTerminated, bind
+
+
+def workflow_interrupt(payload: dict[str, Any]) -> Any:
+    """Advertise the native resume schema while retaining service-side answer validation."""
+    return interrupt(payload, response_schema=resume_schema(payload))
 
 
 class WorkflowNodes:
@@ -83,7 +89,7 @@ class WorkflowNodes:
                             break
                     output = {"matched": matched, "route": selected}
                 elif node.type == "approval":
-                    output = interrupt(
+                    output = workflow_interrupt(
                         {
                             "type": "workflow_approval",
                             "node_id": name,
@@ -151,7 +157,7 @@ class WorkflowNodes:
                     and node.on_error.mode == "terminate"
                 ):
                     raise WorkflowTerminated(name, "Workflow node failed.")
-                answer = interrupt(
+                answer = workflow_interrupt(
                     {
                         "type": "workflow_node_pause",
                         "node_id": name,
@@ -202,7 +208,7 @@ class WorkflowNodes:
         async def invoke(state: dict[str, Any]) -> dict[str, Any]:
             count = state.get(self.counters[loop.id], 0)
             if count >= loop.max_iterations:
-                answer = interrupt(
+                answer = workflow_interrupt(
                     {
                         "type": "workflow_loop_limit",
                         "loop_id": loop.id,

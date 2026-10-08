@@ -125,7 +125,7 @@ async def complete_blocks(
                     event_key=f"final:{index}",
                     block_index=index,
                     mode="final",
-                    text=canonical_json(block.data),
+                    text=block.data if isinstance(block.data, str) else canonical_json(block.data),
                     tool_call_id=block.tool_call_id,
                     tool_name=block.tool_name,
                 ),

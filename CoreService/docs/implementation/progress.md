@@ -2012,3 +2012,11 @@ SessionFromMessage、Session与SessionPatch增加可选reasoning_effort。首轮
 同一Run普通steer进入generation 2后，新文件树被当作验证基线，generation 1的18次成功文件操作因而得到original_paths=[]。现恢复身份匹配、已确认根检查点中的原始Run基线；保留实际修改，排除净还原路径，独立新Run重新开始。验证报告及进程收据仍保持代次隔离，不复用旧验证通过结果。保留/还原两个实际文件回归先失败后修复；基线身份7项、steer2项、验证pipeline5项、恢复1项、快照1项、continuation4项，共20项通过。
 
 两项修复合计46个不同定向场景通过，Ruff/格式检查及5个受影响源码文件Mypy通过。没有修改公共HTTP/SSE Schema、API rc.75或权限策略，没有新增额度/循环次数限制；未重复全量服务测试。实机运行最终以succeeded结束并如实保留未执行Shell验证的限制，修复后的打包与客户端复核由Studio交付记录承接。
+
+## 2026-10-08：FW01 LangChain / LangGraph 升级与适配
+
+定向升级 LangChain 1.4.3、langchain-core 1.6.7、LangGraph 1.2.14、langgraph-sdk 0.4.6、langchain-openai 1.6.7、langchain-anthropic 1.7.5；同步 uv 与发行锁，保留 Python、SQLite 包和供应商独立环境原有锁。
+
+接入并行中断状态修复与原生工作流回答格式，保留服务端校验。补齐 LangChain 为无效工具调用生成的错误结果记录，保存原始参数及完整调用组，恢复下一轮上下文，不虚构工具执行。旧检查点实际升级恢复通过；216 个不同服务端场景与 4 项打包测试通过，首次失败的环境原因、旧夹具修正及定向复测见[依赖验证记录](dependency-validation.md)。567 模块 Mypy、Ruff、依赖和客户端契约检查通过。
+
+公共 API 仍为 rc.75，没有数据库迁移或前后端内部依赖。内置服务与 Windows 安装包已更新；未重跑全量套件或调用真实付费 Provider。

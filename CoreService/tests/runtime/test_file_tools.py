@@ -17,6 +17,7 @@ from zeekagent.application.history import HistoryService
 from zeekagent.application.jobs import JobService
 from zeekagent.application.resources import ResourceService
 from zeekagent.application.working_copies import WorkingCopyService
+from zeekagent.application.workspace_files import WorkspaceFileService
 from zeekagent.domain.resources import SessionCreate, WorkspaceCreate
 from zeekagent.domain.runs import RunCancel
 from zeekagent.integrations.file_reads import ReadOnlyFiles
@@ -24,12 +25,15 @@ from zeekagent.integrations.models import ModelFactory
 from zeekagent.persistence.event_log import EventLog, EventScope
 
 
-async def workspace_session(execution, root, mode="build", backend="trusted_local"):
+async def workspace_session(
+    execution, root, mode="build", backend="trusted_local", *, file_service=WorkingCopyService
+):
+    """Retain legacy fixtures for recovery tests; allow current workspace binding explicitly."""
     runs, driver, _, requests, config_path, document = execution
     root.mkdir()
     (root / "file.txt").write_text("copy content")
     jobs = JobService(runs.database)
-    copies = WorkingCopyService(
+    copies = file_service(
         runs.database, driver.settings, jobs, ArtifactService(runs.database, driver.settings)
     )
     resources = ResourceService(runs.database, prepare_copy=copies.allocate)
@@ -119,11 +123,13 @@ async def messages(runs, session_id):
 
 
 @pytest.mark.parametrize("mode", ["build", "plan"])
-async def test_native_tools_read_copy_persist_results_and_reuse_complete_groups(
+async def test_native_tools_read_workspace_persist_results_and_reuse_complete_groups(
     execution, tmp_path, mode
 ):
     runs, driver, _, _, _, _ = execution
-    session = await workspace_session(execution, tmp_path / "project", mode)
+    session = await workspace_session(
+        execution, tmp_path / "project", mode, file_service=WorkspaceFileService
+    )
     requests = install_transport(
         execution,
         [
@@ -138,7 +144,7 @@ async def test_native_tools_read_copy_persist_results_and_reuse_complete_groups(
     assert len(requests) == 2
     results = [item for item in requests[-1]["messages"] if item["role"] == "tool"]
     assert len(results) == 3
-    assert "copy content" in json.dumps(results) and "original changed" not in json.dumps(results)
+    assert "original changed" in json.dumps(results) and "copy content" not in json.dumps(results)
     history = await messages(runs, session)
     assert [item["role"] for item in history] == [
         "user",
@@ -240,7 +246,9 @@ async def test_invalid_or_outside_tool_input_is_persisted_as_an_error(
 
 async def test_run_cancel_joins_the_file_worker_before_finishing(execution, tmp_path, monkeypatch):
     runs, driver, _, _, _, _ = execution
-    session = await workspace_session(execution, tmp_path / "project")
+    session = await workspace_session(
+        execution, tmp_path / "project", file_service=WorkspaceFileService
+    )
     entered, exited = threading.Event(), threading.Event()
 
     def slow_read(self, path, start_line, max_lines, control):

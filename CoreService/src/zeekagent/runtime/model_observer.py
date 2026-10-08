@@ -22,11 +22,13 @@ from zeekagent.domain.runs import CheckpointRef, Usage
 from zeekagent.domain.serialization import content_digest
 from zeekagent.runtime.context_limits import ContextInputLimit, estimate_input
 from zeekagent.runtime.memory_context import current_memory
+from zeekagent.runtime.native_tool_errors import record_native_tool_errors
 from zeekagent.runtime.skill_context import observed_markers, observed_skills, observed_sources
 
 
 def public_blocks(message: AIMessage) -> list[ContentBlock]:
     blocks = []
+    invalid = {call.get("id"): call for call in message.invalid_tool_calls}
     for native_block in message.content_blocks:
         block: dict[str, Any] = dict(native_block)
         kind = block.get("type")
@@ -40,12 +42,25 @@ def public_blocks(message: AIMessage) -> list[ContentBlock]:
                     type="tool_call",
                     tool_call_id=block.get("id"),
                     tool_name=block.get("name"),
-                    data=block.get("args", {}),
+                    data=invalid[block.get("id")].get("args")
+                    if block.get("id") in invalid
+                    else block.get("args", {}),
                 )
             )
         else:
             # Preserve public provider content without fetching any referenced external resource.
             blocks.append(ContentBlock(type="artifact", data=dict(block)))
+    recorded = {block.tool_call_id for block in blocks if block.type == "tool_call"}
+    for call in message.invalid_tool_calls:
+        if call.get("id") and call["id"] not in recorded:
+            blocks.append(
+                ContentBlock(
+                    type="tool_call",
+                    tool_call_id=call["id"],
+                    tool_name=call.get("name") or "unknown",
+                    data=call.get("args") or "",
+                )
+            )
     return blocks
 
 
@@ -113,6 +128,8 @@ class ModelObserver(AsyncCallbackHandler):
         parent_run_id: UUID | None = None,
         **kwargs: Any,
     ) -> None:
+        if self.stream_outputs:
+            await record_native_tool_errors(self, messages)
         model_ref = (kwargs.get("metadata") or {}).get("zeek_model_ref")
         estimate = estimate_input(messages, kwargs.get("invocation_params") or {})
         limit = self.input_limits.get(model_ref) if isinstance(model_ref, str) else None

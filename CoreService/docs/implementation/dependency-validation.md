@@ -2,6 +2,35 @@
 
 [返回文档总索引](../README.md) · [实施记录](progress.md)
 
+## 2026-10-08 · 框架补丁升级与应用适配
+
+| 组件 | 原版本 | 当前锁定版本 |
+|---|---|---|
+| LangChain | 1.4.0 | 1.4.3 |
+| langchain-core | 1.6.2 | 1.6.7 |
+| LangGraph | 1.2.11 | 1.2.14 |
+| langgraph-sdk | 0.4.4 | 0.4.6 |
+| langchain-openai | 1.6.0 | 1.6.7 |
+| langchain-anthropic | 1.7.1 | 1.7.5 |
+
+仅定向更新上述六个包，`pyproject.toml`、`uv.lock` 和发行用 `requirements.lock.txt` 同步。Python 3.12、OpenAI/Anthropic 底层 SDK、SQLite 检查点包及其他依赖继续使用原固定版本；当前锁中共 144 个包记录。各供应商独立 SDK 环境保留自己经过核验的完整锁，不强制继承主服务的新版本。
+
+采用更新的具体原因与适配：
+
+- [LangGraph 1.2.13](https://github.com/langchain-ai/langgraph/releases/tag/1.2.13) 修复并行任务完成后仍显示已回答中断，以及历史检查点分支更新的问题。使用包含这些修复的 1.2.14，继续按中断 ID 恢复；不把执行失败的任务与已经完成的任务混为一谈。
+- [LangChain 1.4.3](https://github.com/langchain-ai/langchain/releases/tag/langchain%3D%3D1.4.3) 会为历史中的无效工具调用补充错误 `ToolMessage`。同轮有效/无效调用混合时，服务将框架生成的错误结果写入原有消息协议，保留调用 ID、原始参数、错误状态与上下文来源。该记录属于模型尝试，不虚构工具执行或文件副作用；后续对话可恢复完整调用组。
+- [原生中断回答格式](https://github.com/langchain-ai/langgraph/pull/8886) 接入工作流审批、节点失败处理与循环暂停。`Interrupt.response_schema` 与现有业务回答格式保持一致；JSON Schema 字典仅描述格式，答案仍经 CoreService 原有验证与审批边界校验。
+
+服务继续使用原生 `create_agent`、v3 流和官方 SQLite Saver/Store。未引入 Deep Agents、额外执行次数限制或新的公共 HTTP/SSE 字段；StudioClient 仍通过稳定的服务契约通信。
+
+验证汇总：216 个不同后端场景通过。原生模型协议与思考设置先完成 26 项；随后受影响集合收集 194 项，首次 167 通过、17 失败、10 项独立 SDK 环境未配置而跳过。14 个失败项在正常宿主文件权限下定向复测通过；另外 3 项仍使用旧副本夹具，改为显式采用生产的 WorkspaceFileService、读取原工作区最新内容并验证取消等待后通过。配置既有 ChatDeepSeek 隔离测试环境后，10 项 worker/HTTP/消息适配测试通过。计数扣除了两批共有的 4 项框架契约，不把失败复测重复计数；未执行全量服务套件。
+
+并行中断用例在 1.2.11 上先失败，在 1.2.14 上通过；另外保留旧版创建的真实 SQLite 检查点，用新版恢复剩余任务，已完成节点没有重复执行。工具历史回归确认错误结果可进入下一轮上下文，且不会创建额外工具尝试或重复记录。工作流原生回答格式的三个场景先失败，适配后通过。
+
+567 个源码模块 Mypy、受影响文件 Ruff/格式、锁文件与安装依赖一致性检查通过。Windows 内置服务已重建，包内六项版本逐一核对，4 项真实 Sidecar 打包测试通过；客户端契约生成仍为 154 个操作、316 个模型、65 个请求验证器，仅文档来源摘要更新。桌面编译和 NSIS 安装包已生成，产物摘要见 StudioClient 的交付记录。受限环境不能创建 Python 版本链接及解压 NSIS 工具缓存，构建使用正常宿主权限完成。
+
+本轮不调用真实付费模型，不修改用户会话数据库；其他操作系统及真实供应商账号仍需要独立验收。原有 v3 流、MCP beta 警告继续保留。
+
 ## I01 · 2026-09-06
 
 实际环境：Windows x64，项目内安装的 CPython 3.12.14。Python 与 uv 的本机辅助文件位于被忽略的 `.tools/`，包环境为 `.venv/`，没有修改系统 PATH 或要求使用全局 Python 3.14。
