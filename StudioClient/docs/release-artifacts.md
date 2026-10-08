@@ -1,16 +1,18 @@
 # Windows 交付产物
 
-构建日期：2026-09-23。平台：Windows x64。版本：0.1.0。随包 CoreService：0.1.0rc2 当前源码（06fffa2）／API rc.75。
+构建日期：2026-10-08。平台：Windows x64。版本：0.1.0。随包 CoreService：0.1.0rc2（f611153／FW01 框架升级）／API rc.75。
 
 | 产物 | 字节数 | SHA-256 |
 |---|---:|---|
-| `src-tauri/target/release/zeekagent-studio.exe` | 17074688 | `9a30c07408a3467a2b2585247dac5713d49eb49eade456eddb80cbba7dbb31bd` |
+| `src-tauri/target/release/zeekagent-studio.exe` | 17036288 | `fb38378f96086d82e8134cfcdaf578257b6c353d864b9908f0235b54bc409be7` |
 | `src-tauri/target/release/zeekagent-core.exe` | 232448 | `01073cb9d92d2596b6822bf520d0fa5a64e88dff935ca2634c0d63405f9c4cb9` |
-| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 56445812 | `5000bcb89872605fb8939bc8c16b6b4862eb79e9510db6ce1a827ed017d50e2e` |
+| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 56641957 | `028bbf64bda159b3eb9df16469a1a0646b4a373a99a5ce2fd883be287c6f2dfc` |
 
 产物保留在本机构建目录，不提交二进制到 Git。使用 `npm run desktop:build` 可重新构建。
 
-最新产物为S67：九个设置页按用途分组，Workspace可读概览、常用/高级参数、统一等宽菜单与文字操作。75文件481项前端全量检查、类型/文案检查、Windows九页实机检查及560px中文浅色隔离验证通过；TypeScript/Vite、Rust release和NSIS构建成功。检查范围与截图见[设置页记录](settings-ui-audit.md)。CoreService仍为S64／rc.75，用户配置与服务策略未改变。
+最新产物为S68：内置服务更新至LangChain 1.4.3、LangGraph 1.2.14及对应模型适配包；服务端216个不同定向场景、4项真实打包测试、客户端契约检查、TypeScript/Vite、Rust release和NSIS构建通过。来源摘要更新，公共API仍为rc.75。验证范围见[框架依赖记录](../../CoreService/docs/implementation/dependency-validation.md)。
+
+S67设置页改进已保留：九个设置页按用途分组，Workspace可读概览、常用/高级参数、统一等宽菜单与文字操作。该批75文件481项前端全量检查、类型/文案检查、Windows九页实机检查及560px中文浅色隔离验证通过；截图见[设置页记录](settings-ui-audit.md)。
 
 S66菜单等宽修复已保留：外观设置四处菜单跟随选择框实际宽度，左右对齐，保留视口边距及其他菜单尺寸。该批5项回归先失败，修复后23项定向检查及Windows实机对齐检查通过。
 
@@ -24,7 +26,7 @@ S62的欢迎页连接状态优化已保留：Connect、连接动画和Open folde
 
 S61主要界面与通信审计已随本安装包保留：工作流窄屏重叠、HTTP MCP分支识别、已关闭订阅的迟到IPC错误，以及设置分组、间距、本地化和操作入口。该批419个不同前端用例、33项Rust常规、10项真实服务联调、5项契约测试通过；前端及Rust全量各执行一次。原生截图授权超时，完整覆盖与限制见[UI与通信检查](ui-communication-audit.md)。
 
-内置CoreService已更新为S64修复，sourceHash为 `c0383ac486e2139f79ffc92c4f72b1aae55f5f95ef4b7dba1e6b0a13b1247673`，API仍为rc.75。开发客户端已重新构建并重启加载新运行时，继续使用core-dev历史；安装版使用独立core目录。尚未升级到rc.75的旧开发环境仍需重启 `npm run desktop:dev`；0036迁移将旧会话思考强度设为null。权限对后续工具调用即时生效，思考强度/模式/模型在新轮次生效。
+内置CoreService已更新为FW01，sourceHash为 `c118a203e366c076874d25afaeeae1b85115ece612b00202c67485a5307e6463`，API仍为rc.75。开发版继续使用core-dev历史，安装版使用独立core目录。本次不需要数据库迁移；已运行的客户端需要重启才能加载新版服务。权限对后续工具调用即时生效，思考强度/模式/模型在新轮次生效。
 
 ## 历史阶段验收记录
 

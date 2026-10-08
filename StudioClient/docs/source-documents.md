@@ -11,8 +11,8 @@ All 134 Markdown documents linked by CoreService/docs/README.md were read to bui
 | [编码行为评测](../../CoreService/docs/implementation/coding-evaluation.md) | 任务与验收; 执行; 失败与恢复; 本地验证 | 29ca23d88a41 |
 | [CoreService 0.1.0rc2 编码能力增强候选](../../CoreService/docs/release/rc2.md) | 兼容性; 安装和交付; 验证与待验收 | 39afc18e6dd4 |
 | [CoreService 0.1.0rc1 发布候选](../../CoreService/docs/release/README.md) | 候选版与正式发布; 构建与安装; 数据升级与恢复; 材料导航; 候选文件摘要 | a99fd22cbe52 |
-| [CoreService 实现任务清单](../../CoreService/docs/implementation/task-list.md) | SM01：会话模型思考强度（2026-09-20）; SP01：会话权限与交互修复（2026-09-20）; WS01：直接工作区执行（2026-09-20）; RLC：工作区与会话生命周期（2026-09-19）; STA：首轮优先与异步标题（2026-09-19） | c86304d97d04 |
-| [CoreService 实施记录](../../CoreService/docs/implementation/progress.md) | 2026-09-16 · CE01–CE05 编码行为与上下文增强; 2026-09-16 · CE06 rc2 集成收尾; 2026-09-15 · I07m3t DigitalOcean Gradient 原生接入; 2026-09-15 · I07h2 Cloudflare 官方模型发现; 2026-09-15 · I07m2e Cloudflare Workers AI 原生接入 | f1ff2442b4c7 |
+| [CoreService 实现任务清单](../../CoreService/docs/implementation/task-list.md) | SM01：会话模型思考强度（2026-09-20）; SP01：会话权限与交互修复（2026-09-20）; WS01：直接工作区执行（2026-09-20）; RLC：工作区与会话生命周期（2026-09-19）; STA：首轮优先与异步标题（2026-09-19） | 9b5c3ef3d941 |
+| [CoreService 实施记录](../../CoreService/docs/implementation/progress.md) | 2026-09-16 · CE01–CE05 编码行为与上下文增强; 2026-09-16 · CE06 rc2 集成收尾; 2026-09-15 · I07m3t DigitalOcean Gradient 原生接入; 2026-09-15 · I07h2 Cloudflare 官方模型发现; 2026-09-15 · I07m2e Cloudflare Workers AI 原生接入 | 09826a0f29d0 |
 | [CoreService 当前能力、API 与内置 Provider 清单](../../CoreService/docs/implementation/current-capabilities.md) | 1. 范围与阅读方式; 2. 已有功能清单; 3. 内置 Agent、工具与命令; 4. 模型配置、思考强度与多模态; 5. 全部内置 Provider 接入目录 | 89aa69de4dce |
 | [用户执行的发布验收](../../CoreService/docs/implementation/user-acceptance.md) | 开始前; 验收矩阵; UA01：安装与核心 API; UA02：凭据; UA03：Docker 隔离 | 42ea0e77f5f0 |
 | [固定依赖安装工具链](../../CoreService/docs/implementation/installer-toolchain.md) |  | 4d13f47cf994 |
@@ -37,7 +37,7 @@ All 134 Markdown documents linked by CoreService/docs/README.md were read to bui
 | [剩余 V1 连续实施计划](../../CoreService/docs/implementation/delivery-plan.md) | 当前验收边界; 每阶段发布进度; 2026-09-15：AlephantAI 与发布收尾; 2026-09-15：KServe 与 Parallel 原生接入; 2026-09-15：PredictionGuard 原生参数与完整流式接入 | 9369d2cbd73a |
 | [API 契约阶段验收](../../CoreService/docs/implementation/api-contract-audit.md) | 已完成范围; 字段行为; HTTP 行为; 仍需验收 | 190fcf8ed70d |
 | [V1 需求验收台账](../../CoreService/docs/implementation/acceptance-ledger.md) | 发布前仍需取得的证据; 逐项对应; 本批发现与处理; RLS02 本机全量与交接结论 | 53414a312c71 |
-| [SSE 参数流与快照恢复](../../CoreService/docs/implementation/sse-recovery.md) | 实现边界; 断线与恢复验收; 关闭收尾修复; 验收限制 | 454174b6af03 |
+| [SSE 参数流与快照恢复](../../CoreService/docs/implementation/sse-recovery.md) | 实现边界; 模型输出完成边界; 断线与恢复验收; 关闭收尾修复; 验收限制 | 1a446a8d22b4 |
 | [工作区资料迁移](../../CoreService/docs/implementation/workspace-transfer.md) | 可移植包; 冻结与完整性; 导入与恢复 | ff49fda9a39b |
 | [显式 Git 写入](../../CoreService/docs/implementation/git-writes.md) | 内容与目标; 持久化与恢复; 验证与边界; Agent 工具（I10h） | 963c7cb48d4d |
 | [检查点续跑与持久提问](../../CoreService/docs/implementation/run-continuations.md) | 当前交付; 原生提问; 错误之后再次提问（I26g3）; 后续仍需补齐 | 0cdf037af0a6 |
@@ -53,7 +53,7 @@ All 134 Markdown documents linked by CoreService/docs/README.md were read to bui
 | [MCP 原生连接底座](../../CoreService/docs/implementation/mcp-connections.md) | 服务器配置管理; stdio 实际生命周期验证; 原生传输与实时凭据; 持久连接、后台审批与目录确认; 主 Agent 工具与持久询问（I19f） | dd956ae859de |
 | [原生子 Agent 委派](../../CoreService/docs/implementation/subagents.md) | 选择与独立输入; 用户强制提及; 权限与并发; 记录与恢复 | 73f765a6e7e1 |
 | [意图分析与规划路由](../../CoreService/docs/implementation/conversation-pipeline.md) | 配置; 原生结构化调用; 路由与权限; 2026-09-19：规划阶段与会话模式分离; 2026-09-19：意图输出预算与冻结兼容性（rc.71） | cb566d37aca0 |
-| [自动验证与受限修复](../../CoreService/docs/implementation/verification.md) | 检查选择; 证据与失效; 修复与暂停 | a456da2659f8 |
+| [自动验证与受限修复](../../CoreService/docs/implementation/verification.md) | 检查选择; 同一运行内的普通引导; 证据与失效; 修复与暂停 | 17fc52599204 |
 | [自动摘要与工具输出预览](../../CoreService/docs/implementation/context-compression.md) | 当前行为; 配置; 验证与剩余边界; 大历史手动预览（版本 30） | 1a37f1963f48 |
 | [工作区外文件访问](../../CoreService/docs/implementation/external-files.md) | 路径和权限; 搜索范围与记录; 外部普通文件修改（版本 31）; 外部文件成功核对（I26g4c） | c9489568fd26 |
 | [官方 Store 语义记忆检索](../../CoreService/docs/implementation/semantic-memory.md) | 验证与后续工作; 后台投影清理 | d7f61e458bfa |
@@ -62,7 +62,7 @@ All 134 Markdown documents linked by CoreService/docs/README.md were read to bui
 | [消息分叉与文件边界](../../CoreService/docs/implementation/forks.md) | API 流程; 历史与上下文; 文件证据; 授权与配置 | 654fef8fbc8a |
 | [历史检查点预检与重放](../../CoreService/docs/implementation/replays.md) | 选择与预检; 文件与授权; 原生执行与上下文; 工作流检查点与重复重放（I14c） | 8becc8b7c35b |
 | [ripgrep 分发清单](../../CoreService/docs/implementation/vendor-ripgrep.md) |  | 7261e6045d8e |
-| [依赖锁定与兼容性验证](../../CoreService/docs/implementation/dependency-validation.md) | I01 · 2026-09-06; I07b · 2026-09-06; I06b 后台执行 · 2026-09-06; I07f 备用模型 · 2026-09-06; I09b 工作副本 · 2026-09-07 | de3f6045a6b8 |
+| [依赖锁定与兼容性验证](../../CoreService/docs/implementation/dependency-validation.md) | 2026-10-08 · 框架补丁升级与应用适配; I01 · 2026-09-06; I07b · 2026-09-06; I06b 后台执行 · 2026-09-06; I07f 备用模型 · 2026-09-06 | 3e63a12a5034 |
 | [独立 SDK 环境与模型调用](../../CoreService/docs/implementation/sdk-runtimes.md) | 当前交付范围; 安装; Provider 配置; 运行与恢复边界; 验证与限制 | abbe4fe53caa |
 | [SDK 目标机器依赖解析](../../CoreService/docs/implementation/sdk-resolution.md) | 使用流程; 解析和验证规则; 验证与边界; 2026-09-16：安装器修复 | d2b4d336f967 |
 | [ModelScope 原生聊天接入](../../CoreService/docs/implementation/modelscope-sdk.md) | 安装和配置; 原生适配边界; 验证与未验收项 | da538998b169 |

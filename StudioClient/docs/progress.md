@@ -687,3 +687,11 @@ S66交付：TypeScript/Vite、Rust release与NSIS构建成功，安装包SHA-256
 CoreService、公开接口、默认限制及权限策略保持不变，真实UI没有提交设置或触发外部调用。临时浏览器夹具已清理，截图留在本机忽略目录，开发客户端保留运行；本轮保持main并自动提交客户端实现、测试及记录。
 
 S67交付：TypeScript/Vite、Rust release及NSIS构建成功；安装包SHA-256为 `5000bcb89872605fb8939bc8c16b6b4862eb79e9510db6ce1a827ed017d50e2e`。内置服务sourceHash继续为 `c0383ac486e2139f79ffc92c4f72b1aae55f5f95ef4b7dba1e6b0a13b1247673`，无服务端变更。当前客户端保留在Workspace设置供用户查看。
+
+## S68 · 2026-10-08：内置服务框架升级交付
+
+重建 CoreService 0.1.0rc2 的 Windows 内置运行时，六项框架依赖逐一读回确认：LangChain 1.4.3、Core 1.6.7、LangGraph 1.2.14、SDK 0.4.6、OpenAI 适配 1.6.7、Anthropic 适配 1.7.5。sourceHash 为 `c118a203e366c076874d25afaeeae1b85115ece612b00202c67485a5307e6463`。服务端适配与216个不同定向场景详见 CoreService/docs/implementation/dependency-validation.md。
+
+4 项打包测试通过；154 个操作、316 个模型、65 个请求验证器和83项Provider目录检查通过，只有来源文档摘要变化，React/Rust通信代码没有绑定框架内部类型。TypeScript/Vite和Rust release编译完成；受限环境无法创建Python版本链接或解压NSIS缓存，改在正常宿主权限下完成运行时准备及安装包生成。补打包时报告既有二进制已经没有待替换的bundler标记，首次build阶段已执行nsis标记写入；NSIS产物成功生成。
+
+本轮没有界面实现变更，未重复前端或Rust全量测试。产物摘要见[Windows交付记录](release-artifacts.md)。未关闭用户正在运行的客户端；重启后使用更新的内置服务。
