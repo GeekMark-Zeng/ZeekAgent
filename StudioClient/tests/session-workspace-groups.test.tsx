@@ -42,21 +42,17 @@ const sessions = [
     mode: "builtin:build",
   },
 ];
-function setup(rows = sessions) {
+function setup(rows = sessions, projects = workspaces) {
   localStorage.setItem(
     "zeek-studio-appearance",
     JSON.stringify({ language: "en" }),
   );
   const context = clientContext({ selectedSessionId: "z1", connected: false });
-  context.api.set(
-    "listSessions",
-    { query: { archived: false } },
-    { items: rows },
-  );
+  context.api.set("listSessions", { query: {} }, { items: rows });
   render(
     <PreferencesProvider>
       <ClientTestContext value={context}>
-        <SessionNavigation workspaces={workspaces} />
+        <SessionNavigation workspaces={projects} />
       </ClientTestContext>
     </PreferencesProvider>,
   );
@@ -81,6 +77,96 @@ it("groups interleaved sessions under workspace headings without row metadata", 
   expect(
     screen.getAllByRole("heading", { level: 3 }).map((el) => el.textContent),
   ).toEqual(["ZeekAgent", "CoffeePI", "No workspace"]);
+});
+
+it("moves every session of an archived workspace out of Active and into Archived", () => {
+  setup(
+    sessions,
+    workspaces.map((workspace) => ({
+      ...workspace,
+      archived: workspace.id === "zeek",
+    })),
+  );
+  expect(screen.queryByRole("heading", { name: "ZeekAgent" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Fix tabs" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Design editor" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("tab", { name: "Archived" }));
+  const project = screen.getByRole("group", { name: "ZeekAgent" });
+  expect(
+    within(project).getByRole("button", { name: "Fix tabs" }),
+  ).toBeTruthy();
+  expect(
+    within(project).getByRole("button", { name: "Review service" }),
+  ).toBeTruthy();
+  expect(
+    within(project).getByRole("button", { name: "Restore workspace" }),
+  ).toBeTruthy();
+  expect(
+    within(project).queryByRole("button", { name: "Restore session" }),
+  ).toBeNull();
+  expect(screen.queryByRole("button", { name: "Design editor" })).toBeNull();
+});
+
+it("responds immediately to workspace archive and restore results while preserving individual session archives", () => {
+  const rows = [
+    ...sessions,
+    {
+      id: "z3",
+      title: "Archived review",
+      workspace_id: "zeek",
+      mode: "build",
+      archived: true,
+    },
+  ];
+  const context = setup(rows);
+  act(() =>
+    context.api.set(
+      "getWorkspace",
+      { path: { workspace_id: "zeek" } },
+      { ...workspaces[0], version: 2, archived: true },
+    ),
+  );
+  expect(screen.queryByRole("button", { name: "Fix tabs" })).toBeNull();
+  fireEvent.click(screen.getByRole("tab", { name: "Archived" }));
+  expect(screen.getByRole("button", { name: "Fix tabs" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Archived review" })).toBeTruthy();
+  act(() =>
+    context.api.set(
+      "getWorkspace",
+      { path: { workspace_id: "zeek" } },
+      { ...workspaces[0], version: 3, archived: false },
+    ),
+  );
+  expect(screen.queryByRole("button", { name: "Fix tabs" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Archived review" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("tab", { name: "Active" }));
+  expect(screen.getByRole("button", { name: "Fix tabs" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Archived review" })).toBeNull();
+});
+
+it("applies the archive status of a workspace resolved outside the current workspace page", () => {
+  const context = setup([
+    {
+      id: "other",
+      title: "Older project task",
+      workspace_id: "unlisted",
+      mode: "build",
+    },
+  ]);
+  act(() =>
+    context.api.set(
+      "getWorkspace",
+      { path: { workspace_id: "unlisted" } },
+      { id: "unlisted", name: "Older project", archived: true, version: 4 },
+    ),
+  );
+  expect(
+    screen.queryByRole("button", { name: "Older project task" }),
+  ).toBeNull();
+  fireEvent.click(screen.getByRole("tab", { name: "Archived" }));
+  expect(
+    screen.getByRole("button", { name: "Older project task" }),
+  ).toBeTruthy();
 });
 
 it("keeps workspace-free sessions in their own group", () => {
@@ -134,11 +220,7 @@ it("opens a grouped session while retaining selection and workspace filtering se
 it("merges later session pages into existing workspace groups", () => {
   const context = setup(sessions.slice(0, 2));
   act(() =>
-    context.api.set(
-      "listSessions",
-      { query: { archived: false } },
-      { items: sessions },
-    ),
+    context.api.set("listSessions", { query: {} }, { items: sessions }),
   );
   expect(screen.getAllByRole("heading", { name: "ZeekAgent" })).toHaveLength(1);
   expect(

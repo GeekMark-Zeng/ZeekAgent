@@ -37,7 +37,7 @@ it("does not replace a blank draft with the first session after a list refresh",
   const context = clientContext({ connected: false, selectedSessionId: "" });
   context.api.set(
     "listSessions",
-    { query: { archived: false } },
+    { query: {} },
     { items: [{ id: "existing", title: "Existing" }] },
   );
   render(
@@ -47,5 +47,6 @@ it("does not replace a blank draft with the first session after a list refresh",
       </ClientTestContext>
     </PreferencesProvider>,
   );
+  expect(screen.getByRole("button", { name: "Existing" })).toBeTruthy();
   expect(context.selectSession).not.toHaveBeenCalled();
 });

@@ -92,7 +92,12 @@ function setup() {
   bridge.request.mockImplementation(async (operation) => ({
     status: 200,
     headers: {},
-    data: operation === "getSession" ? session : { run_id: "r1" },
+    data:
+      operation === "getSession"
+        ? session
+        : operation === "getWorkspaceAvailability"
+          ? { workspace_id: "ws_session", status: "available" }
+          : { run_id: "r1" },
   }));
   const mutate = vi
     .spyOn(context.api, "mutate")

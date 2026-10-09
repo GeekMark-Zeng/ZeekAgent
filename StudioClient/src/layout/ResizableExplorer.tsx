@@ -7,35 +7,31 @@ import {
   type ReactNode,
 } from "react";
 import { Localized } from "../i18n";
-
-const storageKey = "zeek-studio-explorer-width";
-const minimum = 220;
-const maximum = 480;
-const defaultWidth = 220;
-const clamp = (value: number, limit = maximum) =>
-  Math.max(minimum, Math.min(limit, value));
-const viewportLimit = () => clamp(window.innerWidth - 80);
+import {
+  clampExplorerWidth as clamp,
+  defaultExplorerWidth as defaultWidth,
+  minimumExplorerWidth as minimum,
+  type ExplorerSizing,
+} from "./explorer-width";
 
 export function ResizableExplorer({
   children,
   visible,
   overlay,
+  sizing,
 }: {
   children: ReactNode;
   visible: boolean;
   overlay: boolean;
+  sizing: ExplorerSizing;
 }) {
-  const [width, setWidth] = useState(() => {
-    try {
-      const saved = Number(localStorage.getItem(storageKey));
-      return Number.isFinite(saved) && saved >= minimum
-        ? clamp(saved)
-        : defaultWidth;
-    } catch {
-      return defaultWidth;
-    }
-  });
-  const [limit, setLimit] = useState(viewportLimit);
+  const {
+    width: effective,
+    preferred: width,
+    limit,
+    resize: setWidth,
+    commit: persist,
+  } = sizing;
   const [dragging, setDragging] = useState(false);
   const handle = useRef<HTMLDivElement>(null);
   const drag = useRef<{
@@ -45,15 +41,6 @@ export function ResizableExplorer({
     preferred: number;
     latest: number;
   } | null>(null);
-  const effective = clamp(width, limit);
-  const persist = (next: number) => {
-    setWidth(next);
-    try {
-      localStorage.setItem(storageKey, String(next));
-    } catch {
-      /* Resizing remains available when local storage is unavailable. */
-    }
-  };
   const cancel = useCallback(() => {
     const previous = drag.current;
     if (!previous) return;
@@ -62,22 +49,27 @@ export function ResizableExplorer({
     setDragging(false);
     if (handle.current?.hasPointerCapture?.(previous.pointerId))
       handle.current.releasePointerCapture(previous.pointerId);
-  }, []);
+  }, [setWidth]);
+  const finish = useCallback(() => {
+    const previous = drag.current;
+    if (!previous) return;
+    drag.current = null;
+    persist(previous.latest);
+    setDragging(false);
+    if (handle.current?.hasPointerCapture?.(previous.pointerId))
+      handle.current.releasePointerCapture(previous.pointerId);
+  }, [persist]);
   useEffect(() => {
-    const resize = () => {
-      cancel();
-      setLimit(viewportLimit());
-    };
-    window.addEventListener("resize", resize);
+    window.addEventListener("resize", cancel);
     window.addEventListener("blur", cancel);
     return () => {
-      window.removeEventListener("resize", resize);
+      window.removeEventListener("resize", cancel);
       window.removeEventListener("blur", cancel);
     };
   }, [cancel]);
   useEffect(() => {
-    if (!visible) cancel();
-  }, [visible, cancel]);
+    if (!visible) finish();
+  }, [visible, finish]);
   useEffect(() => {
     if (!dragging) return;
     document.body.classList.add("resizing-explorer");
@@ -130,10 +122,7 @@ export function ResizableExplorer({
           onPointerUp={(event) => {
             if (!drag.current || drag.current.pointerId !== event.pointerId)
               return;
-            persist(drag.current.latest);
-            drag.current = null;
-            setDragging(false);
-            event.currentTarget.releasePointerCapture(event.pointerId);
+            finish();
           }}
           onPointerCancel={cancel}
           onLostPointerCapture={cancel}

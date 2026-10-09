@@ -78,13 +78,13 @@ function sidebar() {
   };
   context.api.set(
     "listSessions",
-    { query: { archived: false } },
-    { items: [session] },
-  );
-  context.api.set(
-    "listSessions",
-    { query: { archived: true } },
-    { items: [{ ...session, id: "s2", title: "Old task", archived: true }] },
+    { query: {} },
+    {
+      items: [
+        session,
+        { ...session, id: "s2", title: "Old task", archived: true },
+      ],
+    },
   );
   vi.spyOn(context.api, "read").mockImplementation(
     async (op, options) =>
@@ -148,6 +148,45 @@ function resizeHandle() {
   vi.stubGlobal("PointerEvent", Pointer);
   return handle;
 }
+
+it("collapses a widened sidebar before there is too little space for the docked inspector", () => {
+  localStorage.setItem("zeek-studio-explorer-width", "480");
+  sidebar();
+  const toggle = screen.getByRole("button", {
+    name: "Toggle session explorer",
+  });
+  expect(toggle.getAttribute("aria-expanded")).toBe("true");
+  act(() => {
+    window.innerWidth = 1300;
+    window.dispatchEvent(new Event("resize"));
+  });
+  expect(toggle.getAttribute("aria-expanded")).toBe("false");
+  act(() => {
+    window.innerWidth = 1440;
+    window.dispatchEvent(new Event("resize"));
+  });
+  expect(toggle.getAttribute("aria-expanded")).toBe("true");
+  expect(resizeHandle().getAttribute("aria-valuenow")).toBe("480");
+});
+
+it("finishes a width drag when it triggers automatic collapse without reopening the sidebar", () => {
+  vi.stubGlobal("innerWidth", 1200);
+  sidebar();
+  const handle = resizeHandle();
+  fireEvent.pointerDown(handle, { button: 0, clientX: 277 });
+  fireEvent.pointerMove(handle, { clientX: 407 });
+  expect(
+    screen
+      .getByRole("button", { name: "Toggle session explorer" })
+      .getAttribute("aria-expanded"),
+  ).toBe("false");
+  expect(document.body.classList.contains("resizing-explorer")).toBe(false);
+  fireEvent.click(
+    screen.getByRole("button", { name: "Toggle session explorer" }),
+  );
+  expect(resizeHandle().getAttribute("aria-valuenow")).toBe("350");
+  expect(localStorage.getItem("zeek-studio-explorer-width")).toBe("350");
+});
 
 it("drags the sidebar edge, remembers its width and resets on double-click", () => {
   sidebar();

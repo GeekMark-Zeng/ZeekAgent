@@ -160,6 +160,7 @@ export default function App() {
         <ResizableExplorer
           visible={explorer.visible}
           overlay={explorer.overlay}
+          sizing={explorer.sizing}
         >
           <div className="wordmark" data-tauri-drag-region>
             ZeekAgent<span data-tauri-drag-region>CORE</span>

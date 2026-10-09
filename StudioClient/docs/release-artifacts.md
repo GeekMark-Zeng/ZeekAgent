@@ -4,13 +4,15 @@
 
 | 产物 | 字节数 | SHA-256 |
 |---|---:|---|
-| `src-tauri/target/release/zeekagent-studio.exe` | 17040384 | `9305f672245f09ea4c5e1ce4fb8dbe25fb237ded3c1636a8c8d9e2c17baf17fa` |
+| `src-tauri/target/release/zeekagent-studio.exe` | 17040384 | `feaefa7727a3182043e914549b6e4cc3d2e5c976e7745d57b48353ae476cb686` |
 | `src-tauri/target/release/zeekagent-core.exe` | 232448 | `01073cb9d92d2596b6822bf520d0fa5a64e88dff935ca2634c0d63405f9c4cb9` |
-| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 56652494 | `71df2de17791cb4f32c5604c6d5b5cf5a0f28a45ed0c8ed04f9b617c86a5caeb` |
+| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 56656988 | `c0f52762a2a505c7e49147345650900257a88d5c48e4c5222dadb882f1da870f` |
 
 产物保留在本机构建目录，不提交二进制到 Git。使用 `npm run desktop:build` 可重新构建。
 
-最新产物为S73：目录行背景只在悬停时显示，行尾直接提供改名、归档／恢复和删除；移除管理面板的进行中标签及原齿轮入口，保留归档／删除管理。侧栏宽度可拖动并保存，支持双击复位和键盘调整，保持窄窗口收起规则。27项定向测试、类型与821项文案检查、Windows实际交互检查通过，TypeScript/Vite、Rust release及NSIS构建成功。内置服务仍为S69／rc.76。
+最新产物为S74：收起阈值随左侧面板宽度变化，拖宽及缩小窗口时先收左侧、再收右侧；自动收起结束本次拖动并保存宽度。归档工作区的所有会话移到已归档，恢复不改变单独归档的会话。67项定向测试、类型与821项文案检查通过，Windows实机验证480px侧栏、最小窗口输入区单行及真实Test归档分类。TypeScript/Vite、Rust release及NSIS构建成功。内置服务仍为S69／rc.76。
+
+S73的目录行悬停背景、固定改名／归档／删除按钮、宽度保存与双击复位已保留；管理面板只包含归档及删除记录。
 
 S71目录状态呈现已保留：不存在的目录在工作区筛选中禁用并置灰；侧栏路径与异常提示拆分触发区域，统一使用应用浮层，消除原生路径提示叠加。20个不同定向测试、类型／文案检查和Windows实机交互核对通过；TypeScript/Vite、Rust release及NSIS构建成功。服务端与公共协议保持S69／rc.76。
 

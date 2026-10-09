@@ -4,6 +4,7 @@ import type {
   IDockviewPanel,
   SerializedDockview,
 } from "dockview-react";
+import { inspectorBreakpoint } from "../../layout/layout-breakpoints";
 import {
   addPanel,
   panelTitles,
@@ -11,7 +12,6 @@ import {
   type PersistedDockLayout,
 } from "./layout";
 
-export const inspectorBreakpoint = 820;
 export interface InspectorState {
   compact: boolean;
   open: boolean;
