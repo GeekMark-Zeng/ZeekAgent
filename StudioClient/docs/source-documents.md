@@ -1,9 +1,10 @@
 # CoreService source document inventory
 
-All 134 Markdown documents linked by CoreService/docs/README.md were read to build this index. Hashes use LF-normalized text to identify the source baseline; exact request fields are generated from OpenAPI. Runtime constraints must also be checked against the service implementation.
+All 135 Markdown documents linked by CoreService/docs/README.md were read to build this index. Hashes use LF-normalized text to identify the source baseline; exact request fields are generated from OpenAPI. Runtime constraints must also be checked against the service implementation.
 
 | Source | Main sections | SHA-256 prefix |
 |---|---|---|
+| [工作区目录状态与重新关联（rc.76）](../../CoreService/docs/implementation/workspace-availability.md) | 目录失效与删除记录; 查询目录状态; 显式重新关联 | c122ded64801 |
 | [直接使用工作区文件（rc.73）](../../CoreService/docs/implementation/direct-workspace.md) | 当前行为; 旧会话衔接; 接口兼容与职责; 权限模式 | e2fc4a9c505b |
 | [会话权限与运行体验（rc.74）](../../CoreService/docs/implementation/session-permissions.md) | 使用方式; 数据与兼容; 首条消息与验证决定 | 92b8f483553d |
 | [会话模型思考强度（rc.75）](../../CoreService/docs/implementation/session-model-settings.md) |  | 11b583cf11a0 |
@@ -11,9 +12,9 @@ All 134 Markdown documents linked by CoreService/docs/README.md were read to bui
 | [编码行为评测](../../CoreService/docs/implementation/coding-evaluation.md) | 任务与验收; 执行; 失败与恢复; 本地验证 | 29ca23d88a41 |
 | [CoreService 0.1.0rc2 编码能力增强候选](../../CoreService/docs/release/rc2.md) | 兼容性; 安装和交付; 验证与待验收 | 39afc18e6dd4 |
 | [CoreService 0.1.0rc1 发布候选](../../CoreService/docs/release/README.md) | 候选版与正式发布; 构建与安装; 数据升级与恢复; 材料导航; 候选文件摘要 | a99fd22cbe52 |
-| [CoreService 实现任务清单](../../CoreService/docs/implementation/task-list.md) | SM01：会话模型思考强度（2026-09-20）; SP01：会话权限与交互修复（2026-09-20）; WS01：直接工作区执行（2026-09-20）; RLC：工作区与会话生命周期（2026-09-19）; STA：首轮优先与异步标题（2026-09-19） | 9b5c3ef3d941 |
-| [CoreService 实施记录](../../CoreService/docs/implementation/progress.md) | 2026-09-16 · CE01–CE05 编码行为与上下文增强; 2026-09-16 · CE06 rc2 集成收尾; 2026-09-15 · I07m3t DigitalOcean Gradient 原生接入; 2026-09-15 · I07h2 Cloudflare 官方模型发现; 2026-09-15 · I07m2e Cloudflare Workers AI 原生接入 | 09826a0f29d0 |
-| [CoreService 当前能力、API 与内置 Provider 清单](../../CoreService/docs/implementation/current-capabilities.md) | 1. 范围与阅读方式; 2. 已有功能清单; 3. 内置 Agent、工具与命令; 4. 模型配置、思考强度与多模态; 5. 全部内置 Provider 接入目录 | 89aa69de4dce |
+| [CoreService 实现任务清单](../../CoreService/docs/implementation/task-list.md) | SM01：会话模型思考强度（2026-09-20）; SP01：会话权限与交互修复（2026-09-20）; WS01：直接工作区执行（2026-09-20）; RLC：工作区与会话生命周期（2026-09-19）; STA：首轮优先与异步标题（2026-09-19） | fbe95a9c6364 |
+| [CoreService 实施记录](../../CoreService/docs/implementation/progress.md) | 2026-09-16 · CE01–CE05 编码行为与上下文增强; 2026-09-16 · CE06 rc2 集成收尾; 2026-09-15 · I07m3t DigitalOcean Gradient 原生接入; 2026-09-15 · I07h2 Cloudflare 官方模型发现; 2026-09-15 · I07m2e Cloudflare Workers AI 原生接入 | 736e58e95db1 |
+| [CoreService 当前能力、API 与内置 Provider 清单](../../CoreService/docs/implementation/current-capabilities.md) | 1. 范围与阅读方式; 2. 已有功能清单; 3. 内置 Agent、工具与命令; 4. 模型配置、思考强度与多模态; 5. 全部内置 Provider 接入目录 | 7d531e1039c8 |
 | [用户执行的发布验收](../../CoreService/docs/implementation/user-acceptance.md) | 开始前; 验收矩阵; UA01：安装与核心 API; UA02：凭据; UA03：Docker 隔离 | 42ea0e77f5f0 |
 | [固定依赖安装工具链](../../CoreService/docs/implementation/installer-toolchain.md) |  | 4d13f47cf994 |
 | [按需 SDK 的显式源码构建](../../CoreService/docs/implementation/source-builds.md) |  | 644ad342ac4a |
@@ -26,10 +27,10 @@ All 134 Markdown documents linked by CoreService/docs/README.md were read to bui
 | [CoreService 技术栈与依赖边界](../../CoreService/docs/architecture/technical-stack.md) | 1. 已确认的框架路线; 2. 已选辅助库; 3. 工作流条件解释器; 4. 网页搜索; 5. 凭据加密与 API 访问分离 | 934c7ef8a738 |
 | [CoreService REST、SSE 与运行契约](../../CoreService/docs/architecture/api-runtime-contract.md) | 1. 通用约定; 2. 身份与不可混淆的边界; 3. 资源与路径; 4. 运行状态、引导与停止; 5. SSE、去重与快照续订 | d4db9fe46034 |
 | [CoreService 存储、配置与工作流规格草案](../../CoreService/docs/architecture/storage-workflow-contract.md) | 1. 数据边界与约定; 2. 用户数据与项目目录; 3. 应用业务表; 4. 事务、文件与框架一致性; 5. 原始历史、记忆与可重建索引 | 3127b8f2027b |
-| [api/breaking-changes.md](../../CoreService/docs/api/breaking-changes.md) | rc.74 → rc.75：会话独立思考强度; rc.50 → rc.51：独立 SDK 环境; rc.51 → rc.52：常用 SDK 与新增原生协议; 2026-09-14：Agent 工具目录修正（rc.52）; 2026-09-14：即时记忆工具（I16i，rc.52） | b7a96c7b73de |
-| [OpenAPI 规范目录](../../CoreService/docs/api/openapi/README.md) |  | 4ed8d85d53f9 |
-| [ZeekAgent CoreService V1 API 参考](../../CoreService/docs/api/api-reference.md) | 1. 范围与接入; 2. 请求、版本与幂等; 3. 返回、分页与错误; 4. 客户端调用流程; 5. 重要语义边界 | c8bf4585501f |
-| [CoreService API 数据模型](../../CoreService/docs/api/api-models.md) | WorkflowNodeEventPayload; WorkflowNodeEvent; rc.57：Abso 路由配置; rc.58：Contextual 专用协议; rc.59：RunPod 队列协议 | edf936b29b64 |
+| [api/breaking-changes.md](../../CoreService/docs/api/breaking-changes.md) | rc.74 → rc.75：会话独立思考强度; rc.50 → rc.51：独立 SDK 环境; rc.51 → rc.52：常用 SDK 与新增原生协议; 2026-09-14：Agent 工具目录修正（rc.52）; 2026-09-14：即时记忆工具（I16i，rc.52） | 2047f995af9c |
+| [OpenAPI 规范目录](../../CoreService/docs/api/openapi/README.md) |  | 81ea0f76147a |
+| [ZeekAgent CoreService V1 API 参考](../../CoreService/docs/api/api-reference.md) | 1. 范围与接入; 2. 请求、版本与幂等; 3. 返回、分页与错误; 4. 客户端调用流程; 5. 重要语义边界 | edc97f0f2ccd |
+| [CoreService API 数据模型](../../CoreService/docs/api/api-models.md) | WorkflowNodeEventPayload; WorkflowNodeEvent; rc.57：Abso 路由配置; rc.58：Contextual 专用协议; rc.59：RunPod 队列协议 | 5d62af38e446 |
 | [CoreService SSE 事件参考](../../CoreService/docs/api/api-events.md) | 消息增量 envelope 示例; 订阅、游标和补发; 去重、尝试与代次; 典型生命周期; 可观察信息与兼容性 | fe14d0c815c1 |
 | [LangGraph 核心能力核验](../../CoreService/docs/references/langgraph-capability-audit.md) | 1. 核验方式与范围; 2. 推荐图结构与复用边界; 3. 事件流与 SSE; 4. 审批、干预与调试; 5. 错误处理、重试与恢复 | 3d41ce00b198 |
 | [LangChain 集成能力核验：记忆、压缩、Skills 与 MCP](../../CoreService/docs/references/langchain-integrations-audit.md) | 1. 核验方法与结论边界; 2. 需要修正的蓝图假设; 3. SQLite Store 与长期记忆; 4. 上下文压缩与 pin; 5. 无 Deep Agents 的 Skill、文件、Shell 与子 Agent 路线 | 60f881171905 |

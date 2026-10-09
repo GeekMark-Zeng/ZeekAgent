@@ -1,15 +1,31 @@
 import { useCallback, useEffect, useState } from "react";
-import { desktopAvailable } from "../../bridge/channel-client";
-import {
-  inspectWorkspaceDirectories,
-  type DirectoryStatus,
-  type WorkspaceDirectory,
-} from "../../bridge/workspace-directories";
+import type { WorkspaceAvailability } from "../../contracts/models/WorkspaceAvailability";
 import { useClient } from "../../state/client-context";
-import { text, type RecordValue } from "../../state/records";
+import { record, text, type RecordValue } from "../../state/records";
+
+export type DirectoryStatus = WorkspaceAvailability["status"];
+const states: DirectoryStatus[] = [
+  "available",
+  "missing",
+  "inaccessible",
+  "changed",
+  "unknown",
+];
+export function directoryLabel(status: DirectoryStatus | undefined) {
+  return status === "missing"
+    ? "Directory not found"
+    : status === "inaccessible"
+      ? "Directory access denied"
+      : status === "changed"
+        ? "Directory changed"
+        : status === "unknown"
+          ? "Directory status unknown"
+          : "Checking directory…";
+}
 
 export function useWorkspaceAvailability(rows: RecordValue[]) {
-  const { connected, endpoint } = useClient();
+  const { api, connected, endpoint } = useClient();
+  const [checking, setChecking] = useState(false);
   const [revision, setRevision] = useState(0);
   const [result, setResult] = useState<{
     key: string;
@@ -17,48 +33,80 @@ export function useWorkspaceAvailability(rows: RecordValue[]) {
   }>();
   const directories = JSON.stringify(
     rows
-      .filter((row) => row.id && row.root_path)
+      .filter((row) => row.id && !row.deleted_at)
       .map((row) => ({
         workspace_id: text(row.id),
         root_path: text(row.root_path),
+        version: row.version,
       }))
       .sort((a, b) => a.workspace_id.localeCompare(b.workspace_id)),
   );
   const key = `${endpoint}:${directories}`;
   const refresh = useCallback(() => setRevision((value) => value + 1), []);
   useEffect(() => {
-    if (!connected || !desktopAvailable()) return;
+    if (!connected) return;
     const controller = new AbortController();
-    const request: WorkspaceDirectory[] = JSON.parse(directories);
-    void inspectWorkspaceDirectories(request, controller.signal)
-      .then((items) => {
+    const directoriesToCheck: { workspace_id: string }[] =
+      JSON.parse(directories);
+    setChecking(true);
+    const inspect = async () => {
+      const results: Record<string, DirectoryStatus> = {};
+      for (let offset = 0; offset < directoriesToCheck.length; offset += 8) {
+        if (controller.signal.aborted) return results;
+        await Promise.all(
+          directoriesToCheck
+            .slice(offset, offset + 8)
+            .map(async ({ workspace_id }) => {
+              try {
+                const data = record(
+                  await api.read(
+                    "getWorkspaceAvailability",
+                    { path: { workspace_id } },
+                    true,
+                  ),
+                );
+                results[workspace_id] = states.includes(
+                  data.status as DirectoryStatus,
+                )
+                  ? (data.status as DirectoryStatus)
+                  : "unknown";
+              } catch {
+                results[workspace_id] = "unknown";
+              }
+            }),
+        );
+      }
+      return results;
+    };
+    void inspect()
+      .then((states) => {
         if (!controller.signal.aborted)
           setResult({
             key,
-            states: Object.fromEntries(
-              items.map((item) => [item.workspace_id, item.status]),
-            ),
+            states,
           });
       })
-      .catch(() => {
-        // A failed check is not evidence that a directory has been deleted.
-        if (!controller.signal.aborted) setResult({ key, states: {} });
+      .finally(() => {
+        if (!controller.signal.aborted) setChecking(false);
       });
     return () => controller.abort();
-  }, [connected, key, directories, revision]);
+  }, [api, connected, key, directories, revision]);
   useEffect(() => {
     const visible = () => {
       if (document.visibilityState === "visible") refresh();
     };
     window.addEventListener("focus", refresh);
     document.addEventListener("visibilitychange", visible);
+    const timer = window.setInterval(visible, 20000);
     return () => {
       window.removeEventListener("focus", refresh);
       document.removeEventListener("visibilitychange", visible);
+      window.clearInterval(timer);
     };
   }, [refresh]);
   return {
     availability: connected && result?.key === key ? result.states : {},
     refreshAvailability: refresh,
+    checking,
   };
 }

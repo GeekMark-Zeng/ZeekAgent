@@ -20,6 +20,8 @@ import { Localized } from "../../i18n";
 import { ComposerSettings } from "./ComposerSettings";
 import { DraftSessionCreation } from "./draft-session";
 import { useComposerHeight } from "./use-composer-height";
+import { useWorkspaceAvailability } from "../workspaces/use-workspace-availability";
+import { WorkspaceDirectoryNotice } from "../workspaces/WorkspaceDirectoryNotice";
 const creations = new Map<string, DraftSessionCreation>();
 const requestIds = new Map<string, string>();
 const drafts = new Map<string, string>();
@@ -54,6 +56,15 @@ export function Composer({
     !!session.workspace_id,
   );
   const archived = !!session.archived || !!workspace.row.archived;
+  const workspaceStatus = useWorkspaceAvailability(
+    session.workspace_id
+      ? [{ id: session.workspace_id, version: workspace.row.version }]
+      : [],
+  );
+  const directoryState =
+    workspaceStatus.availability[text(session.workspace_id)];
+  const directoryBlocked =
+    !!session.workspace_id && directoryState !== "available";
   const storage = useRef(storageKey);
   storage.current = storageKey;
   const alive = useRef(true);
@@ -99,6 +110,7 @@ export function Composer({
   const sendBlocked =
     sending ||
     retired ||
+    directoryBlocked ||
     archiveBlocked ||
     !connected ||
     uploading ||
@@ -227,6 +239,7 @@ export function Composer({
       if (steering) notice("Guidance accepted; waiting for a safe boundary.");
       else if (busy) notice("Turn queued.");
     } catch (error) {
+      workspaceStatus.refreshAvailability();
       if (wasDraft && !creations.get(storageKey)?.settings) {
         if (!creations.get(storageKey)?.retired) creations.delete(storageKey);
         if (alive.current) setCreationStarted(false);
@@ -284,6 +297,13 @@ export function Composer({
   return (
     <Localized>
       <div className="composer-wrap">
+        <WorkspaceDirectoryNotice
+          workspaceId={text(session.workspace_id)}
+          path={text(workspace.row.root_path)}
+          status={directoryState}
+          checking={workspaceStatus.checking}
+          onCheck={workspaceStatus.refreshAvailability}
+        />
         {(draft.startsWith("/") || mention !== undefined) &&
           catalog.rows.length > 0 && (
             <div className="autocomplete">

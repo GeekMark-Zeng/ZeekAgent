@@ -1,16 +1,16 @@
 # Windows 交付产物
 
-构建日期：2026-10-08。平台：Windows x64。版本：0.1.0。随包 CoreService：0.1.0rc2（f611153／FW01 框架升级）／API rc.75。
+构建日期：2026-10-09。平台：Windows x64。版本：0.1.0。随包 CoreService：0.1.0rc2（139547f／WL01 目录状态与关联）／API rc.76。
 
 | 产物 | 字节数 | SHA-256 |
 |---|---:|---|
-| `src-tauri/target/release/zeekagent-studio.exe` | 17036288 | `fb38378f96086d82e8134cfcdaf578257b6c353d864b9908f0235b54bc409be7` |
+| `src-tauri/target/release/zeekagent-studio.exe` | 17036288 | `8aa46a5b5c148779a3b16464ed2713542a50d7503cb2f73969d005e1f65bd94e` |
 | `src-tauri/target/release/zeekagent-core.exe` | 232448 | `01073cb9d92d2596b6822bf520d0fa5a64e88dff935ca2634c0d63405f9c4cb9` |
-| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 56641957 | `028bbf64bda159b3eb9df16469a1a0646b4a373a99a5ce2fd883be287c6f2dfc` |
+| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 56650458 | `60a5b2639f652e86ca9493d26d4a6e24e3d8e15dfdac17c1551550849672734c` |
 
 产物保留在本机构建目录，不提交二进制到 Git。使用 `npm run desktop:build` 可重新构建。
 
-最新产物为S68：内置服务更新至LangChain 1.4.3、LangGraph 1.2.14及对应模型适配包；服务端216个不同定向场景、4项真实打包测试、客户端契约检查、TypeScript/Vite、Rust release和NSIS构建通过。来源摘要更新，公共API仍为rc.75。验证范围见[框架依赖记录](../../CoreService/docs/implementation/dependency-validation.md)。
+最新产物为S69：工作区目录状态由CoreService检查，失效目录保留历史与草稿，提供明确提示、重新检查及显式重新关联；新执行由客户端和服务端共同拦截。服务端68项、客户端48项、Rust19项、Node契约5项及4项打包测试通过，TypeScript/Vite、Rust release和NSIS构建成功。发布包内7个修改模块与源码逐字一致；保留S68的LangChain／LangGraph升级。目录语义见[专项文档](../../CoreService/docs/implementation/workspace-availability.md)。
 
 S67设置页改进已保留：九个设置页按用途分组，Workspace可读概览、常用/高级参数、统一等宽菜单与文字操作。该批75文件481项前端全量检查、类型/文案检查、Windows九页实机检查及560px中文浅色隔离验证通过；截图见[设置页记录](settings-ui-audit.md)。
 
@@ -26,7 +26,7 @@ S62的欢迎页连接状态优化已保留：Connect、连接动画和Open folde
 
 S61主要界面与通信审计已随本安装包保留：工作流窄屏重叠、HTTP MCP分支识别、已关闭订阅的迟到IPC错误，以及设置分组、间距、本地化和操作入口。该批419个不同前端用例、33项Rust常规、10项真实服务联调、5项契约测试通过；前端及Rust全量各执行一次。原生截图授权超时，完整覆盖与限制见[UI与通信检查](ui-communication-audit.md)。
 
-内置CoreService已更新为FW01，sourceHash为 `c118a203e366c076874d25afaeeae1b85115ece612b00202c67485a5307e6463`，API仍为rc.75。开发版继续使用core-dev历史，安装版使用独立core目录。本次不需要数据库迁移；已运行的客户端需要重启才能加载新版服务。权限对后续工具调用即时生效，思考强度/模式/模型在新轮次生效。
+内置CoreService已更新为WL01，sourceHash为 `7c5cf07a8315b538c27d770fedc0cdcb7db36ac99ad0632abf9571aa3e1a7e33`，API为rc.76。开发版继续使用core-dev历史，安装版使用独立core目录。本次不需要数据库迁移；已运行的客户端需要重启才能加载新版服务。权限对后续工具调用即时生效，思考强度/模式/模型在新轮次生效。
 
 ## 历史阶段验收记录
 

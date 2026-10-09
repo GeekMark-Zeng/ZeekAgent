@@ -1,4 +1,6 @@
 [
+{"id":"getWorkspaceAvailability","method":"GET","path":"/api/v1/workspaces/{workspace_id}/availability","parameters":[{"name":"workspace_id","location":"path","required":true}],"content_type":null},
+{"id":"reassociateWorkspace","method":"POST","path":"/api/v1/workspaces/{workspace_id}/reassociate","parameters":[{"name":"workspace_id","location":"path","required":true},{"name":"If-Match","location":"header","required":true},{"name":"Idempotency-Key","location":"header","required":true}],"content_type":"application/json"},
 {"id":"getHealth","method":"GET","path":"/api/v1/health","parameters":[],"content_type":null},
 {"id":"getCapabilities","method":"GET","path":"/api/v1/capabilities","parameters":[],"content_type":null},
 {"id":"getServiceSettings","method":"GET","path":"/api/v1/service/settings","parameters":[],"content_type":null},

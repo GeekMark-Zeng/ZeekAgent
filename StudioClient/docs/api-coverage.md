@@ -1,11 +1,13 @@
 # CoreService HTTP operation inventory
 
-Generated from OpenAPI 1.0.0-rc.75; 154 operations, 114 paths, 316 models.
+Generated from OpenAPI 1.0.0-rc.76; 156 operations, 116 paths, 318 models.
 
 This inventory proves contract availability, not feature implementation or acceptance. See feature-coverage.md and tasks.md.
 
 | Operation | Method | Path | Group |
 |---|---|---|---|
+| getWorkspaceAvailability | GET | `/api/v1/workspaces/{workspace_id}/availability` | Workspaces |
+| reassociateWorkspace | POST | `/api/v1/workspaces/{workspace_id}/reassociate` | Workspaces |
 | getHealth | GET | `/api/v1/health` | Service |
 | getCapabilities | GET | `/api/v1/capabilities` | Service |
 | getServiceSettings | GET | `/api/v1/service/settings` | Service |

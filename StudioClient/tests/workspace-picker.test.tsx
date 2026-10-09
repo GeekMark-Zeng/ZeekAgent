@@ -21,7 +21,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-it("groups missing directories last and prevents selecting them", () => {
+it("groups missing directories last but allows opening their history", () => {
   const onChange = vi.fn();
   render(
     <PreferencesProvider>
@@ -36,10 +36,10 @@ it("groups missing directories last and prevents selecting them", () => {
   fireEvent.click(screen.getByRole("button", { name: "Workspace filter" }));
   const options = screen.getAllByRole("option");
   expect(options.at(-1)?.textContent).toContain("C:/Projects/Alpha");
-  expect((options.at(-1) as HTMLButtonElement).disabled).toBe(true);
+  expect((options.at(-1) as HTMLButtonElement).disabled).toBe(false);
   expect(screen.getByText("Directory not found")).toBeTruthy();
   fireEvent.click(options.at(-1)!);
-  expect(onChange).not.toHaveBeenCalled();
+  expect(onChange).toHaveBeenCalledWith("alpha");
 });
 
 it("searches workspace paths and selects the exact workspace with the keyboard", () => {

@@ -3,6 +3,11 @@ import { useTranslation } from "../../i18n";
 import { useQuery } from "../../state/queries";
 import { text, type RecordValue } from "../../state/records";
 import { Glyph } from "../../ui";
+import {
+  useWorkspaceAvailability,
+  directoryLabel,
+} from "../workspaces/use-workspace-availability";
+import "../workspaces/workspace-directory.css";
 
 export function WorkspaceSessionGroup({
   workspaceId,
@@ -32,6 +37,10 @@ export function WorkspaceSessionGroup({
           ? "Workspace unavailable"
           : "Loading workspace…",
       );
+  const locations = useWorkspaceAvailability(
+    workspaceId ? [{ id: workspaceId, version: details.version }] : [],
+  );
+  const status = locations.availability[workspaceId];
   return (
     <section
       className="session-workspace-group"
@@ -46,6 +55,15 @@ export function WorkspaceSessionGroup({
       >
         <Glyph name={workspaceId ? "folder" : "sessions"} size={15} />
         <span>{name}</span>
+        {status && status !== "available" && (
+          <span
+            className="workspace-directory-badge"
+            data-tooltip={t(directoryLabel(status))}
+            aria-label={t(directoryLabel(status))}
+          >
+            <Glyph name="warning" size={14} />
+          </span>
+        )}
       </h3>
       {children}
     </section>

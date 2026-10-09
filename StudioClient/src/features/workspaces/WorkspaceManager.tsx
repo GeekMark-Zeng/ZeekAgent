@@ -12,7 +12,10 @@ import { Button, Badge, Field, Glyph, IconButton, Tabs } from "../../ui";
 import { Localized } from "../../i18n";
 import { useModalFocus } from "../shared/use-modal-focus";
 import { LoadMore } from "../shared/LoadMore";
-import { useWorkspaceAvailability } from "./use-workspace-availability";
+import {
+  useWorkspaceAvailability,
+  directoryLabel,
+} from "./use-workspace-availability";
 
 export function WorkspaceManager() {
   const client = useClient();
@@ -184,8 +187,9 @@ export function WorkspaceManager() {
                   <small>{text(row.root_path) || text(row.id)}</small>
                   {row.deleted_at ? (
                     <small>{text(row.deleted_at)}</small>
-                  ) : availability[text(row.id)] === "missing" ? (
-                    <Badge>Directory not found</Badge>
+                  ) : availability[text(row.id)] &&
+                    availability[text(row.id)] !== "available" ? (
+                    <Badge>{directoryLabel(availability[text(row.id)])}</Badge>
                   ) : null}
                   {!!row.purged_at && <Badge>Cleanup complete</Badge>}
                 </div>

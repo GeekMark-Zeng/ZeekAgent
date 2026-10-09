@@ -40,6 +40,8 @@ export interface Schemas {
   SettingsPatch: import("./models/SettingsPatch").SettingsPatch;
   Health: import("./models/Health").Health;
   Capabilities: import("./models/Capabilities").Capabilities;
+  WorkspaceAvailability: import("./models/WorkspaceAvailability").WorkspaceAvailability;
+  WorkspaceReassociate: import("./models/WorkspaceReassociate").WorkspaceReassociate;
   Workspace: import("./models/Workspace").Workspace;
   WorkspaceCreate: import("./models/WorkspaceCreate").WorkspaceCreate;
   WorkspacePatch: import("./models/WorkspacePatch").WorkspacePatch;

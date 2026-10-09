@@ -1,6 +1,8 @@
 // Generated from CoreService OpenAPI. Do not edit.
 import type { Schemas } from "./models";
 export interface Operations {
+  getWorkspaceAvailability: { path: { "workspace_id": Schemas["Id"] }; query: {  }; body: never; response: Schemas["WorkspaceAvailability"] };
+  reassociateWorkspace: { path: { "workspace_id": Schemas["Id"] }; query: {  }; body: Schemas["WorkspaceReassociate"]; response: Schemas["Workspace"] };
   getHealth: { path: {  }; query: {  }; body: never; response: Schemas["Health"] };
   getCapabilities: { path: {  }; query: {  }; body: never; response: Schemas["Capabilities"] };
   getServiceSettings: { path: {  }; query: {  }; body: never; response: Schemas["ServiceSettings"] };

@@ -4,6 +4,11 @@ import { useCurrentSession, useQuery } from "../../state/queries";
 import { text, type RecordValue } from "../../state/records";
 import { Glyph } from "../../ui";
 import "./current-workspace.css";
+import {
+  useWorkspaceAvailability,
+  directoryLabel,
+} from "./use-workspace-availability";
+import "./workspace-directory.css";
 
 export function CurrentWorkspace({
   workspaces,
@@ -30,6 +35,10 @@ export function CurrentWorkspace({
   const current = workspace.row.id === currentId ? workspace.row : listed;
   const name = text(current?.name);
   const path = text(current?.root_path);
+  const locations = useWorkspaceAvailability(
+    currentId ? [{ id: currentId, version: current?.version }] : [],
+  );
+  const status = locations.availability[currentId];
   let label: string;
   if (selectedSessionId && !sessionKnown)
     label = t(
@@ -62,6 +71,15 @@ export function CurrentWorkspace({
       <span className="current-workspace-name" data-tauri-drag-region>
         {label}
       </span>
+      {status && status !== "available" && (
+        <span
+          className="workspace-directory-badge"
+          data-tooltip={t(directoryLabel(status))}
+        >
+          <Glyph name="warning" size={14} />
+          <span>{t(directoryLabel(status))}</span>
+        </span>
+      )}
     </div>
   );
 }

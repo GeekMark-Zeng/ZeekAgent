@@ -10,6 +10,8 @@ export const operationIconPlans = {
   listWorkspaces: ["workspaces", "list"],
   createWorkspace: ["workspaces", "create"],
   getWorkspace: ["workspaces", "read"],
+  getWorkspaceAvailability: ["workspaces", "read"],
+  reassociateWorkspace: ["workspaces", "edit"],
   patchWorkspace: ["workspaces", "edit"],
   deleteWorkspace: ["workspaces", "delete"],
   getWorkspaceConfiguration: ["workspaceConfig", "read"],

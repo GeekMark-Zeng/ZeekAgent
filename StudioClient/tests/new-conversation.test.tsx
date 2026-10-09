@@ -79,7 +79,7 @@ const started = {
 };
 const response = (data: unknown) => ({ status: 200, headers: {}, data });
 
-function setup(
+async function setup(
   override?: (
     operation: OperationId,
     options: RequestOptions,
@@ -97,6 +97,8 @@ function setup(
     const overridden = override?.(operation, options);
     if (overridden) return overridden;
     if (operation === "createSessionFromMessage") return response(started);
+    if (operation === "getWorkspaceAvailability")
+      return response({ workspace_id: "workspace", status: "available" });
     if (operation === "getSession") return response(started.session);
     if (operation === "createTurn")
       return response({ run_id: "first-run", turn_id: "first-turn" });
@@ -134,7 +136,9 @@ function setup(
       </PreferencesProvider>
     );
   }
-  render(<Harness />);
+  await act(async () => {
+    render(<Harness />);
+  });
   return context;
 }
 const calls = (operation: string) =>
@@ -146,7 +150,7 @@ const typeMessage = () =>
 
 it("shows the first message and animated submission state while session admission is pending", async () => {
   let finish!: (value: unknown) => void;
-  setup((operation) =>
+  await setup((operation) =>
     operation === "createSessionFromMessage"
       ? new Promise((resolve) => {
           finish = resolve;
@@ -186,7 +190,7 @@ it("shows the first message and animated submission state while session admissio
 });
 
 it("requires an explicit new conversation after its original creation was deleted", async () => {
-  setup((operation) =>
+  await setup((operation) =>
     operation === "createSessionFromMessage"
       ? Promise.reject(
           new ServiceError({
@@ -217,7 +221,9 @@ it("requires an explicit new conversation after its original creation was delete
     key: "Enter",
   });
   expect(calls("createSessionFromMessage")).toHaveLength(1);
-  fireEvent.click(screen.getByRole("button", { name: "Blank conversation" }));
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Blank conversation" }));
+  });
   typeMessage();
   expect(
     (screen.getByRole("button", { name: "Send message" }) as HTMLButtonElement)
@@ -226,7 +232,7 @@ it("requires an explicit new conversation after its original creation was delete
 });
 
 it("blocks new turns in archived workspaces while keeping the draft editable", async () => {
-  setup((operation) =>
+  await setup((operation) =>
     operation === "getWorkspace"
       ? Promise.resolve(response({ id: "workspace", archived: true }))
       : undefined,
@@ -248,7 +254,7 @@ it("blocks new turns in archived workspaces while keeping the draft editable", a
 });
 
 it("creates a titled session only on first send and starts its first turn", async () => {
-  const context = setup();
+  const context = await setup();
   expect(calls("createSessionFromMessage")).toHaveLength(0);
   expect(screen.getByRole("textbox", { name: "Message" })).toBe(
     document.activeElement,
@@ -292,7 +298,7 @@ it("creates a titled session only on first send and starts its first turn", asyn
 });
 
 it("keeps the draft and does not select a session when title generation fails", async () => {
-  const context = setup((operation) =>
+  const context = await setup((operation) =>
     operation === "createSessionFromMessage"
       ? Promise.reject(
           new Error(
@@ -318,7 +324,7 @@ it("keeps the draft and does not select a session when title generation fails", 
 
 it("reuses the creation identity after an unconfirmed response", async () => {
   let attempts = 0;
-  const context = setup((operation) =>
+  const context = await setup((operation) =>
     operation === "createSessionFromMessage" && attempts++ === 0
       ? Promise.reject(new Error("Connection interrupted"))
       : undefined,
@@ -349,7 +355,7 @@ it("reuses the creation identity after an unconfirmed response", async () => {
 
 it("prevents duplicate submissions and keeps a newer blank conversation selected", async () => {
   let finish!: (value: unknown) => void;
-  const context = setup((operation) =>
+  const context = await setup((operation) =>
     operation === "createSessionFromMessage"
       ? new Promise((resolve) => {
           finish = resolve;
@@ -361,7 +367,9 @@ it("prevents duplicate submissions and keeps a newer blank conversation selected
   fireEvent.keyDown(input, { key: "Enter" });
   fireEvent.keyDown(input, { key: "Enter" });
   expect(calls("createSessionFromMessage")).toHaveLength(1);
-  fireEvent.click(screen.getByRole("button", { name: "Blank conversation" }));
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Blank conversation" }));
+  });
   await act(async () => finish(response(started)));
   expect(calls("createTurn")).toHaveLength(0);
   expect(context.selectSession).not.toHaveBeenCalled();
@@ -373,7 +381,7 @@ it("prevents duplicate submissions and keeps a newer blank conversation selected
 });
 
 it("selects execution from the header and agent mode from the composer before creating a session", async () => {
-  setup();
+  await setup();
   expect(screen.queryByRole("button", { name: "Session settings" })).toBeNull();
   const execution = screen.getByRole("button", { name: "Execution mode" });
   expect(execution.closest(".session-runtime-controls")).toBeTruthy();
@@ -405,7 +413,7 @@ it("selects execution from the header and agent mode from the composer before cr
 });
 
 it("starts with editable blank input when leaving a previously promoted draft session", async () => {
-  setup();
+  await setup();
   typeMessage();
   fireEvent.click(screen.getByRole("button", { name: "Send message" }));
   await waitFor(() => expect(calls("getRun").length).toBeGreaterThan(0));
@@ -415,7 +423,9 @@ it("starts with editable blank input when leaving a previously promoted draft se
         .value,
     ).toBe(""),
   );
-  fireEvent.click(screen.getByRole("button", { name: "Return to blank" }));
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Return to blank" }));
+  });
   const input = screen.getByRole("textbox", {
     name: "Message",
   }) as HTMLTextAreaElement;
@@ -429,7 +439,7 @@ it("starts with editable blank input when leaving a previously promoted draft se
 });
 
 it("uploads attachments without creating a session and includes them in the first turn", async () => {
-  setup();
+  await setup();
   bridge.uploadFile.mockResolvedValue(
     response({
       id: "image-1",
@@ -456,7 +466,7 @@ it("uploads attachments without creating a session and includes them in the firs
 });
 
 it("does not create a conversation to execute a session-only slash command", async () => {
-  const context = setup();
+  const context = await setup();
   fireEvent.change(screen.getByRole("textbox", { name: "Message" }), {
     target: { value: "/plan" },
   });
@@ -472,7 +482,7 @@ it("does not create a conversation to execute a session-only slash command", asy
 
 it("unlocks a rejected first message so the user can edit content and choose a model", async () => {
   let attempts = 0;
-  const context = setup((operation) => {
+  const context = await setup((operation) => {
     if (operation === "createSessionFromMessage" && attempts++ === 0)
       return Promise.reject(
         new ServiceError({
@@ -580,7 +590,7 @@ it.each([
   "keeps the original request for an uncertain $status / $code result",
   async ({ status, code }) => {
     let attempts = 0;
-    const context = setup((operation) =>
+    const context = await setup((operation) =>
       operation === "createSessionFromMessage" && attempts++ === 0
         ? Promise.reject(
             new ServiceError({

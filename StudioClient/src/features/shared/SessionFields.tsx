@@ -60,7 +60,8 @@ export function SessionFields({
                   disabled={
                     !!row.archived ||
                     !!row.deleted_at ||
-                    workspaces.availability[text(row.id)] === "missing"
+                    (!!workspaces.availability[text(row.id)] &&
+                      workspaces.availability[text(row.id)] !== "available")
                   }
                 >
                   {nameOf(row)}

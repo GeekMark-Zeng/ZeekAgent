@@ -3,7 +3,6 @@ pub mod provider_runtime;
 pub mod sidecar;
 pub mod system_fonts;
 pub mod transport;
-pub mod workspace_directories;
 
 #[cfg(feature = "desktop")]
 pub mod commands;
@@ -62,7 +61,6 @@ pub fn run() {
             commands::upload_file,
             commands::download_file,
             commands::choose_directory,
-            commands::inspect_workspace_directories,
             commands::list_system_fonts,
             commands::open_external
         ])

@@ -17,6 +17,7 @@ import { OpenWorkspaceButton } from "./features/workspaces/OpenWorkspaceButton";
 import { useWorkspaceChoices } from "./features/workspaces/use-workspace-choices";
 import { WorkspacePicker } from "./features/workspaces/WorkspacePicker";
 import { CurrentWorkspace } from "./features/workspaces/CurrentWorkspace";
+import { directoryLabel } from "./features/workspaces/use-workspace-availability";
 import { LoadMore } from "./features/shared/LoadMore";
 import { WindowControls } from "./WindowControls";
 import { desktopAvailable } from "./bridge/channel-client";
@@ -190,12 +191,13 @@ export default function App() {
                 {text(workspaces.selected?.root_path)}
               </p>
             )}
-            {workspaces.availability[workspaceId] === "missing" && (
-              <p className="workspace-availability" role="status">
-                <Glyph name="warning" size={14} />
-                Directory not found
-              </p>
-            )}
+            {workspaces.availability[workspaceId] &&
+              workspaces.availability[workspaceId] !== "available" && (
+                <p className="workspace-availability" role="status">
+                  <Glyph name="warning" size={14} />
+                  {directoryLabel(workspaces.availability[workspaceId])}
+                </p>
+              )}
             <LoadMore operation="listWorkspaces" data={workspaces.data} />
           </div>
           <Button

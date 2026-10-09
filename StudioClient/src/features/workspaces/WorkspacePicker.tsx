@@ -1,7 +1,10 @@
 import { useTranslation } from "../../i18n";
 import { nameOf, text, type RecordValue } from "../../state/records";
 import { MenuSelect } from "../shared/MenuSelect";
-import type { DirectoryStatus } from "../../bridge/workspace-directories";
+import {
+  directoryLabel,
+  type DirectoryStatus,
+} from "./use-workspace-availability";
 
 export function WorkspacePicker({
   value,
@@ -17,27 +20,23 @@ export function WorkspacePicker({
   onOpen?: () => void;
 }) {
   const t = useTranslation();
+  const unavailable = (id: string) =>
+    !!availability[id] && availability[id] !== "available";
   const available = workspaces.filter(
-    (row) =>
-      !row.deleted_at &&
-      !row.archived &&
-      availability[text(row.id)] !== "missing",
+    (row) => !row.deleted_at && !row.archived && !unavailable(text(row.id)),
   );
   const archived = workspaces.filter(
-    (row) =>
-      !row.deleted_at &&
-      row.archived &&
-      availability[text(row.id)] !== "missing",
+    (row) => !row.deleted_at && row.archived && !unavailable(text(row.id)),
   );
   const missing = workspaces.filter(
-    (row) => !row.deleted_at && availability[text(row.id)] === "missing",
+    (row) => !row.deleted_at && unavailable(text(row.id)),
   );
   return (
     <MenuSelect
       label="Workspace filter"
       value={value}
       icon="folder"
-      className={`workspace-picker ${availability[value] === "missing" ? "workspace-missing" : ""}`}
+      className={`workspace-picker ${unavailable(value) ? "workspace-missing" : ""}`}
       align="start"
       searchLabel="Search workspaces"
       options={[
@@ -46,13 +45,12 @@ export function WorkspacePicker({
           value: text(row.id),
           label: nameOf(row),
           description: text(row.root_path),
-          group:
-            availability[text(row.id)] === "missing"
-              ? t("Directory not found")
-              : row.archived
-                ? t("Archived workspaces")
-                : undefined,
-          disabled: availability[text(row.id)] === "missing",
+          group: unavailable(text(row.id))
+            ? t(directoryLabel(availability[text(row.id)]))
+            : row.archived
+              ? t("Archived workspaces")
+              : undefined,
+          disabled: false,
         })),
       ]}
       onChange={onChange}
