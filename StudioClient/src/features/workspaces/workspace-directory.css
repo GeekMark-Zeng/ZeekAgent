@@ -54,9 +54,6 @@
   font-weight: 500;
   white-space: nowrap;
 }
-.session-workspace-heading .workspace-directory-badge {
-  margin-left: auto;
-}
 .workspace-relink {
   width: min(520px, calc(100vw - 32px));
 }

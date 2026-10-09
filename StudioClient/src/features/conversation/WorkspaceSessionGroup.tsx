@@ -42,6 +42,9 @@ export function WorkspaceSessionGroup({
     workspaceId ? [{ id: workspaceId, version: details.version }] : [],
   );
   const status = locations.availability[workspaceId];
+  const identityTooltip = workspaceId
+    ? [name, text(details.root_path)].filter(Boolean).join("\n")
+    : undefined;
   return (
     <section
       className="session-workspace-group"
@@ -49,18 +52,18 @@ export function WorkspaceSessionGroup({
       aria-labelledby={headingId}
     >
       <div className="session-workspace-heading" data-no-i18n>
-        <h3
-          id={headingId}
-          className="session-workspace-identity"
-          data-tooltip={text(details.root_path) || undefined}
-          aria-label={name}
-          aria-describedby={details.root_path ? "zeek-tooltip" : undefined}
-          tabIndex={details.root_path ? 0 : undefined}
-        >
-          <Glyph name={workspaceId ? "folder" : "sessions"} size={15} />
-          <span>{name}</span>
-        </h3>
-        <span className="session-workspace-status">
+        <div className="session-workspace-label">
+          <h3
+            id={headingId}
+            className="session-workspace-identity"
+            data-tooltip={identityTooltip}
+            aria-label={name}
+            aria-describedby={identityTooltip ? "zeek-tooltip" : undefined}
+            tabIndex={identityTooltip ? 0 : undefined}
+          >
+            <Glyph name={workspaceId ? "folder" : "sessions"} size={15} />
+            <span>{name}</span>
+          </h3>
           {status && status !== "available" && (
             <span
               className="workspace-directory-badge"
@@ -69,10 +72,10 @@ export function WorkspaceSessionGroup({
               aria-describedby="zeek-tooltip"
               tabIndex={0}
             >
-              <Glyph name="warning" size={14} />
+              <Glyph name="warning" size={13} />
             </span>
           )}
-        </span>
+        </div>
         {workspaceId && (
           <WorkspaceActions
             className="session-workspace-actions"

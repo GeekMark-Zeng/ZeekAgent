@@ -29,6 +29,8 @@
   width: 100%;
 }
 .app-tooltip {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
   position: fixed;
   z-index: 150;
   width: max-content;
