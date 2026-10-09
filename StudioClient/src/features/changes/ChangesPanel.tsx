@@ -16,6 +16,7 @@ import { OperationMenu } from "../shared/OperationMenu";
 import { applyRequest } from "./change-requests";
 import { unifiedDiffLines } from "./unified-diff";
 import { WorkingCopyNotice } from "./WorkingCopyNotice";
+import "./changes-panel.css";
 export function ChangesPanel({ session }: { session: RecordValue }) {
   const copyId = text(session.working_copy_id);
   const { api, notice, openAction } = useClient();
@@ -127,34 +128,37 @@ export function ChangesPanel({ session }: { session: RecordValue }) {
     );
   return (
     <Localized>
-      <>
-        <div className="inspector-caption">
-          <span>{direct ? "Workspace changes" : "Historical task files"}</span>
-          <Badge>{files.rows.length}</Badge>
-          <IconButton
-            icon="refresh"
-            label="Capture changes"
-            disabled={!copy.loaded}
-            onClick={capture}
-          />
-          {!direct && (
-            <OperationMenu
-              groups={["Changes"]}
-              scope={{
-                copy_id: copyId,
-                changeset_id: proposalId,
-                workspace_id: text(session.workspace_id),
-              }}
+      <section className="changes-panel">
+        <header className="changes-panel-header">
+          <div className="changes-panel-heading">
+            <div className="changes-panel-title">
+              <h3>{direct ? "Workspace changes" : "Historical task files"}</h3>
+              <Badge>{files.rows.length}</Badge>
+            </div>
+            {direct && <p>Files are saved directly to the workspace.</p>}
+          </div>
+          <div className="changes-panel-actions">
+            <IconButton
+              icon="refresh"
+              label="Capture changes"
+              disabled={!copy.loaded}
+              onClick={capture}
             />
-          )}
-        </div>
-        {direct && (
-          <p className="muted small">
-            Files are saved directly to the workspace.
-          </p>
-        )}
+            {!direct && (
+              <OperationMenu
+                groups={["Changes"]}
+                scope={{
+                  copy_id: copyId,
+                  changeset_id: proposalId,
+                  workspace_id: text(session.workspace_id),
+                }}
+              />
+            )}
+          </div>
+        </header>
         {proposals.rows.length > 1 && (
           <select
+            className="changes-panel-history"
             aria-label="Change proposal"
             value={proposalId}
             onChange={(e) => {
@@ -246,9 +250,15 @@ export function ChangesPanel({ session }: { session: RecordValue }) {
             </div>
           </>
         ) : (
-          <div className="empty">
-            <p>No changes captured.</p>
-            <Button onClick={capture}>Capture changes</Button>
+          <div className="changes-panel-empty">
+            <div className="changes-panel-empty-icon" aria-hidden="true">
+              <Glyph name="diff" size={26} />
+            </div>
+            <h3>No changes captured.</h3>
+            <p>Capture a snapshot to review file differences.</p>
+            <Button primary icon="diff" onClick={capture}>
+              Capture changes
+            </Button>
           </div>
         )}
         {!!files.row.next_cursor && (
@@ -354,7 +364,7 @@ export function ChangesPanel({ session }: { session: RecordValue }) {
             )}
           </div>
         )}
-      </>
+      </section>
     </Localized>
   );
 }

@@ -1,16 +1,18 @@
 # Windows 交付产物
 
-构建日期：2026-10-09。平台：Windows x64。版本：0.1.0。随包 CoreService：0.1.0rc2（139547f／WL01 目录状态与关联）／API rc.76。
+构建日期：2026-10-10。平台：Windows x64。版本：0.1.0。随包 CoreService：0.1.0rc2（139547f／WL01 目录状态与关联）／API rc.76。
 
 | 产物 | 字节数 | SHA-256 |
 |---|---:|---|
-| `src-tauri/target/release/zeekagent-studio.exe` | 17036288 | `8aa46a5b5c148779a3b16464ed2713542a50d7503cb2f73969d005e1f65bd94e` |
+| `src-tauri/target/release/zeekagent-studio.exe` | 17036288 | `403a99820e12c6cd5132f7d06508c9d86d1183a6400c83c51907c34b76b6f2e6` |
 | `src-tauri/target/release/zeekagent-core.exe` | 232448 | `01073cb9d92d2596b6822bf520d0fa5a64e88dff935ca2634c0d63405f9c4cb9` |
-| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 56650458 | `60a5b2639f652e86ca9493d26d4a6e24e3d8e15dfdac17c1551550849672734c` |
+| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 56653909 | `bc9b97b54d4f85e33f890b9d02d7878dd862d6336d3bd7687c59ccccb2adc086` |
 
 产物保留在本机构建目录，不提交二进制到 Git。使用 `npm run desktop:build` 可重新构建。
 
-最新产物为S69：工作区目录状态由CoreService检查，失效目录保留历史与草稿，提供明确提示、重新检查及显式重新关联；新执行由客户端和服务端共同拦截。服务端68项、客户端48项、Rust19项、Node契约5项及4项打包测试通过，TypeScript/Vite、Rust release和NSIS构建成功。发布包内7个修改模块与源码逐字一致；保留S68的LangChain／LangGraph升级。目录语义见[专项文档](../../CoreService/docs/implementation/workspace-availability.md)。
+最新产物为S70：目录提示框与输入框统一12px圆角；变更面板标题／计数成组，刷新操作、说明和空状态重新对齐，突出捕获入口。10项现有定向测试、类型检查、819项文案检查及Windows运行中客户端视觉检查通过；TypeScript/Vite、Rust release与NSIS构建完成。仅调整客户端呈现，内置CoreService保持WL01／rc.76。
+
+S69目录恢复功能已保留：工作区目录状态由CoreService检查，失效目录保留历史与草稿，提供明确提示、重新检查及显式重新关联；新执行由客户端和服务端共同拦截。服务端68项、客户端48项、Rust19项、Node契约5项及4项打包测试通过，TypeScript/Vite、Rust release和NSIS构建成功。发布包内7个修改模块与源码逐字一致；保留S68的LangChain／LangGraph升级。目录语义见[专项文档](../../CoreService/docs/implementation/workspace-availability.md)。
 
 S67设置页改进已保留：九个设置页按用途分组，Workspace可读概览、常用/高级参数、统一等宽菜单与文字操作。该批75文件481项前端全量检查、类型/文案检查、Windows九页实机检查及560px中文浅色隔离验证通过；截图见[设置页记录](settings-ui-audit.md)。
 
