@@ -138,6 +138,73 @@ it("collapses the explorer first and opens it as an overlay without shrinking th
   expect(screen.getByRole("group", { name: "Fix login" })).toBeTruthy();
 });
 
+function resizeHandle() {
+  const handle = screen.getByRole("separator", { name: "Resize sidebar" });
+  handle.setPointerCapture = vi.fn();
+  handle.releasePointerCapture = vi.fn();
+  class Pointer extends MouseEvent {
+    readonly pointerId = 1;
+  }
+  vi.stubGlobal("PointerEvent", Pointer);
+  return handle;
+}
+
+it("drags the sidebar edge, remembers its width and resets on double-click", () => {
+  sidebar();
+  const handle = resizeHandle();
+  expect(handle.getAttribute("aria-valuenow")).toBe("220");
+  fireEvent.pointerDown(handle, { button: 0, clientX: 284 });
+  fireEvent.pointerMove(handle, { clientX: 404 });
+  fireEvent.pointerUp(handle);
+  expect(handle.getAttribute("aria-valuenow")).toBe("340");
+  cleanup();
+  sidebar();
+  const restored = screen.getByRole("separator", { name: "Resize sidebar" });
+  expect(restored.getAttribute("aria-valuenow")).toBe("340");
+  fireEvent.doubleClick(restored);
+  expect(restored.getAttribute("aria-valuenow")).toBe("220");
+});
+
+it("supports bounded keyboard resizing and retains the width across responsive collapse", () => {
+  sidebar();
+  const handle = resizeHandle();
+  fireEvent.keyDown(handle, { key: "End" });
+  fireEvent.keyDown(handle, { key: "ArrowRight" });
+  expect(handle.getAttribute("aria-valuenow")).toBe("480");
+  act(() => {
+    window.innerWidth = 1050;
+    window.dispatchEvent(new Event("resize"));
+  });
+  expect(
+    screen.queryByRole("separator", { name: "Resize sidebar" }),
+  ).toBeNull();
+  fireEvent.click(
+    screen.getByRole("button", { name: "Toggle session explorer" }),
+  );
+  expect(handle.getAttribute("aria-valuenow")).toBe("480");
+  fireEvent.keyDown(handle, { key: "Home" });
+  fireEvent.keyDown(handle, { key: "ArrowLeft" });
+  expect(handle.getAttribute("aria-valuenow")).toBe("220");
+});
+
+it("cancels interrupted resizing without saving the partial width", () => {
+  sidebar();
+  const handle = resizeHandle();
+  fireEvent.pointerDown(handle, { button: 0, clientX: 284 });
+  fireEvent.pointerMove(handle, { clientX: 384 });
+  expect(handle.getAttribute("aria-valuenow")).toBe("320");
+  fireEvent.pointerCancel(handle);
+  expect(handle.getAttribute("aria-valuenow")).toBe("220");
+  expect(document.body.classList.contains("resizing-explorer")).toBe(false);
+  cleanup();
+  sidebar();
+  expect(
+    screen
+      .getByRole("separator", { name: "Resize sidebar" })
+      .getAttribute("aria-valuenow"),
+  ).toBe("220");
+});
+
 it("archives one session using its fresh version without selecting it", async () => {
   const { context, mutate } = sidebar();
   fireEvent.click(

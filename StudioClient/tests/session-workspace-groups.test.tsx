@@ -92,6 +92,22 @@ it("keeps workspace-free sessions in their own group", () => {
   expect(within(group).queryByRole("button", { name: "Fix tabs" })).toBeNull();
 });
 
+it("keeps active workspaces manageable before they have any conversations", () => {
+  setup([]);
+  for (const name of ["ZeekAgent", "CoffeePI"]) {
+    const group = screen.getByRole("group", { name });
+    expect(
+      within(group).getByRole("button", { name: "Rename workspace" }),
+    ).toBeTruthy();
+    expect(
+      within(group).getByRole("button", { name: "Archive workspace" }),
+    ).toBeTruthy();
+    expect(
+      within(group).getByRole("button", { name: "Delete workspace" }),
+    ).toBeTruthy();
+  }
+});
+
 it("filters sessions without leaving empty workspace headings", () => {
   setup();
   fireEvent.change(screen.getByRole("textbox", { name: "Filter sessions" }), {

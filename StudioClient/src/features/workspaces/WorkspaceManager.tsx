@@ -1,17 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { useClient } from "../../state/client-context";
 import { useQuery } from "../../state/queries";
-import {
-  nameOf,
-  record,
-  text,
-  versionHeaders,
-  type RecordValue,
-} from "../../state/records";
+import { nameOf, record, text } from "../../state/records";
 import { Button, Badge, Field, Glyph, IconButton, Tabs } from "../../ui";
 import { Localized } from "../../i18n";
 import { useModalFocus } from "../shared/use-modal-focus";
 import { LoadMore } from "../shared/LoadMore";
+import { WorkspaceActions } from "./WorkspaceActions";
 import {
   useWorkspaceAvailability,
   directoryLabel,
@@ -19,9 +14,7 @@ import {
 
 export function WorkspaceManager() {
   const client = useClient();
-  const latest = useRef(client);
-  latest.current = client;
-  const [tab, setTab] = useState("Active");
+  const [tab, setTab] = useState("Archived");
   const [search, setSearch] = useState("");
   const [sessionWorkspace, setSessionWorkspace] = useState("");
   const [busy, setBusy] = useState("");
@@ -49,45 +42,6 @@ export function WorkspaceManager() {
     if (client.connected)
       void client.api.read(operation, options, true).catch(() => {});
   }, [client.api, client.connected, tab, sessionWorkspace]);
-  const archive = async (row: RecordValue) => {
-    if (busy) return;
-    const endpoint = client.endpoint;
-    setBusy(text(row.id));
-    setError("");
-    try {
-      const path = { workspace_id: text(row.id) };
-      const fresh = record(
-        await client.api.read("getWorkspace", { path }, true),
-      );
-      if (latest.current.endpoint !== endpoint || !latest.current.connected)
-        return;
-      const response = await client.api.mutate("patchWorkspace", {
-        path,
-        headers: versionHeaders(fresh),
-        body: { archived: !row.archived },
-      });
-      if (latest.current.endpoint !== endpoint) return;
-      client.api.set("getWorkspace", { path }, response.data);
-      const cached = record(
-        client.api.snapshot(client.api.key(operation, options)).data,
-      );
-      if (Array.isArray(cached.items))
-        client.api.set(operation, options, {
-          ...cached,
-          items: cached.items.filter((item) => record(item).id !== row.id),
-        });
-      client.notice(
-        row.archived
-          ? "Workspace restored."
-          : "Workspace archived. Existing runs continue.",
-      );
-    } catch (error) {
-      if (latest.current.endpoint === endpoint)
-        setError(error instanceof Error ? error.message : String(error));
-    } finally {
-      setBusy("");
-    }
-  };
   const visible = query.rows.filter((row) =>
     [nameOf(row), text(row.root_path), text(row.id)]
       .join(" ")
@@ -113,10 +67,7 @@ export function WorkspaceManager() {
           <header>
             <div>
               <h2>Manage workspaces</h2>
-              <p>
-                Archive projects, remove registrations and inspect session
-                cleanup.
-              </p>
+              <p>Restore archived workspaces and inspect deleted records.</p>
             </div>
             <IconButton
               icon="close"
@@ -127,12 +78,7 @@ export function WorkspaceManager() {
           </header>
           <div className="modal-body">
             <Tabs
-              items={[
-                "Active",
-                "Archived",
-                "Deleted workspaces",
-                "Deleted sessions",
-              ]}
+              items={["Archived", "Deleted workspaces", "Deleted sessions"]}
               value={tab}
               onChange={setTab}
             />
@@ -195,44 +141,28 @@ export function WorkspaceManager() {
                 </div>
                 <div className="actions">
                   {!deleted && !sessions && (
-                    <>
-                      <IconButton
-                        icon="edit"
-                        label="Rename workspace"
-                        disabled={!!busy || !client.connected}
-                        onClick={() =>
-                          client.openAction({
-                            operation: "patchWorkspace",
-                            options: {
-                              path: { workspace_id: text(row.id) },
-                              headers: versionHeaders(row),
-                            },
-                            initial: { name: row.name },
-                          })
-                        }
-                      />
-                      <IconButton
-                        icon={row.archived ? "unarchive" : "archive"}
-                        label={
-                          row.archived
-                            ? "Restore workspace"
-                            : "Archive workspace"
-                        }
-                        disabled={!!busy || !client.connected}
-                        onClick={() => void archive(row)}
-                      />
-                      <IconButton
-                        icon="trash"
-                        label="Delete workspace"
-                        disabled={!!busy || !client.connected}
-                        onClick={() =>
-                          client.openAction({
-                            operation: "deleteWorkspace",
-                            options: { path: { workspace_id: text(row.id) } },
-                          })
-                        }
-                      />
-                    </>
+                    <WorkspaceActions
+                      workspace={row}
+                      disabled={!!busy}
+                      onPendingChange={(pending) =>
+                        setBusy(pending ? text(row.id) : "")
+                      }
+                      onError={setError}
+                      onArchived={() => {
+                        const cached = record(
+                          client.api.snapshot(
+                            client.api.key(operation, options),
+                          ).data,
+                        );
+                        if (Array.isArray(cached.items))
+                          client.api.set(operation, options, {
+                            ...cached,
+                            items: cached.items.filter(
+                              (item) => record(item).id !== row.id,
+                            ),
+                          });
+                      }}
+                    />
                   )}
                   {deleted && (
                     <IconButton

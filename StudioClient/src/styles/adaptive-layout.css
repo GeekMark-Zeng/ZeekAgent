@@ -1,7 +1,11 @@
 .app {
   --rail-width: 64px;
-  --explorer-width: 220px;
-  grid-template-columns: var(--rail-width) var(--explorer-width) minmax(0, 1fr);
+  grid-template-columns: var(--rail-width) auto minmax(0, 1fr);
+}
+.explorer {
+  position: relative;
+  width: var(--explorer-width, 220px);
+  min-width: 0;
 }
 .app.explorer-hidden {
   grid-template-columns: var(--rail-width) minmax(0, 1fr);
@@ -13,7 +17,7 @@
   position: fixed;
   display: flex;
   inset: 0 auto 0 var(--rail-width);
-  width: 240px;
+  width: min(var(--explorer-width), calc(100vw - var(--rail-width) - 16px));
   z-index: 72;
   box-shadow: 12px 0 32px #0003;
 }
@@ -24,6 +28,33 @@
   border: 0;
   border-radius: 0;
   background: #0004;
+}
+.explorer-resizer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: -3px;
+  width: 6px;
+  z-index: 10;
+  cursor: col-resize;
+  touch-action: none;
+  outline: none;
+}
+.explorer-resizer::after {
+  content: "";
+  position: absolute;
+  inset: 0 2px;
+  background: transparent;
+}
+.explorer-resizer:hover::after,
+.explorer-resizer:focus-visible::after,
+.explorer-resizer.dragging::after {
+  background: var(--blue);
+}
+body.resizing-explorer,
+body.resizing-explorer * {
+  cursor: col-resize !important;
+  user-select: none !important;
 }
 .breadcrumb > .icon-button {
   display: inline-flex;
@@ -53,19 +84,16 @@
 @media (min-width: 1700px) {
   .app {
     --rail-width: 68px;
-    --explorer-width: 250px;
   }
 }
 @media (max-width: 1200px) {
   .app {
     --rail-width: 57px;
-    --explorer-width: 195px;
   }
 }
 @media (max-width: 1000px) {
   .app {
     --rail-width: 56px;
-    --explorer-width: 180px;
   }
 }
 @media (max-width: 760px) {

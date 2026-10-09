@@ -72,35 +72,28 @@ function setup() {
   );
   return context;
 }
-it("archives and restores using only the archived patch and a fresh version", async () => {
+it("starts with archived workspaces and restores using a fresh version", async () => {
   const context = setup();
-  const mutate = vi
-    .spyOn(context.api, "mutate")
-    .mockResolvedValue({
-      status: 200,
-      headers: {},
-      data: { ...workspace, version: 10, archived: true },
-    });
+  expect(screen.queryByRole("tab", { name: "Active" })).toBeNull();
+  expect(
+    screen.getByRole("tab", { name: "Archived" }).getAttribute("aria-selected"),
+  ).toBe("true");
+  const mutate = vi.spyOn(context.api, "mutate").mockResolvedValue({
+    status: 200,
+    headers: {},
+    data: { ...workspace, version: 10, archived: false },
+  });
   fireEvent.click(
-    await screen.findByRole("button", { name: "Archive workspace" }),
+    await screen.findByRole("button", { name: "Restore workspace" }),
   );
   await waitFor(() =>
     expect(mutate).toHaveBeenCalledWith("patchWorkspace", {
       path: { workspace_id: "w1" },
       headers: { "If-Match": '"9"' },
-      body: { archived: true },
+      body: { archived: false },
     }),
   );
-  fireEvent.click(screen.getByRole("tab", { name: "Archived" }));
-  fireEvent.click(
-    await screen.findByRole("button", { name: "Restore workspace" }),
-  );
-  await waitFor(() =>
-    expect(mutate).toHaveBeenCalledWith(
-      "patchWorkspace",
-      expect.objectContaining({ body: { archived: false } }),
-    ),
-  );
+  expect(screen.queryByRole("group", { name: "Project" })).toBeNull();
 });
 it("opens a review dialog instead of deleting directly from a workspace row", async () => {
   const context = setup();

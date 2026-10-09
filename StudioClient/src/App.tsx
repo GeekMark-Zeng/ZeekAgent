@@ -24,6 +24,7 @@ import { desktopAvailable } from "./bridge/channel-client";
 import { resourceUnavailable } from "./state/resource-errors";
 import { ViewErrorBoundary } from "./ViewErrorBoundary";
 import { useResponsiveExplorer } from "./layout/use-responsive-explorer";
+import { ResizableExplorer } from "./layout/ResizableExplorer";
 const WorkflowPage = lazy(() =>
   import("./features/workflows/WorkflowPage").then((module) => ({
     default: module.WorkflowPage,
@@ -156,10 +157,9 @@ export default function App() {
             onClick={explorer.closeOverlay}
           />
         )}
-        <aside
-          id="session-explorer"
-          className={`explorer ${explorer.overlay ? "explorer-overlay" : ""}`}
-          hidden={!explorer.visible}
+        <ResizableExplorer
+          visible={explorer.visible}
+          overlay={explorer.overlay}
         >
           <div className="wordmark" data-tauri-drag-region>
             ZeekAgent<span data-tauri-drag-region>CORE</span>
@@ -169,8 +169,8 @@ export default function App() {
               <span>Workspace</span>
               <div className="actions">
                 <IconButton
-                  icon="settings"
-                  label="Manage workspaces"
+                  icon="archive"
+                  label="Archived and deleted workspaces"
                   onClick={() => openAction({ operation: "listWorkspaces" })}
                 />
                 <OpenWorkspaceButton compact />
@@ -285,7 +285,7 @@ export default function App() {
             </span>
             <Glyph name="chevron" size={14} />
           </button>
-        </aside>
+        </ResizableExplorer>
         <main className="main-shell">
           <header className="topbar" data-tauri-drag-region>
             <div className="breadcrumb" data-tauri-drag-region>

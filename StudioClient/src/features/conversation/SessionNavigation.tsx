@@ -44,6 +44,19 @@ export function SessionNavigation({
     group.push(row);
     groups.set(id, group);
   }
+  if (!archived && !filter.trim()) {
+    for (const workspace of workspaces) {
+      const id = text(workspace.id);
+      if (
+        id &&
+        !workspace.archived &&
+        !workspace.deleted_at &&
+        (!workspaceId || workspaceId === id) &&
+        !groups.has(id)
+      )
+        groups.set(id, []);
+    }
+  }
   const changeArchive = async (row: RecordValue) => {
     const id = text(row.id);
     if (busy.includes(id)) return;

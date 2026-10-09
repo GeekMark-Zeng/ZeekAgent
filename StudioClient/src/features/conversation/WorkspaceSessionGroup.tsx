@@ -1,9 +1,9 @@
 import { useId, type ReactNode } from "react";
 import { useTranslation } from "../../i18n";
-import { useClient } from "../../state/client-context";
 import { useQuery } from "../../state/queries";
 import { text, type RecordValue } from "../../state/records";
-import { Glyph, IconButton } from "../../ui";
+import { Glyph } from "../../ui";
+import { WorkspaceActions } from "../workspaces/WorkspaceActions";
 import {
   useWorkspaceAvailability,
   directoryLabel,
@@ -20,7 +20,6 @@ export function WorkspaceSessionGroup({
   children: ReactNode;
 }) {
   const t = useTranslation();
-  const { openAction } = useClient();
   const headingId = useId();
   const resolved = useQuery(
     "getWorkspace",
@@ -75,11 +74,9 @@ export function WorkspaceSessionGroup({
           )}
         </span>
         {workspaceId && (
-          <IconButton
-            className="icon-button session-workspace-manage"
-            icon="settings"
-            label="Manage workspaces"
-            onClick={() => openAction({ operation: "listWorkspaces" })}
+          <WorkspaceActions
+            className="session-workspace-actions"
+            workspace={{ ...details, id: workspaceId }}
           />
         )}
       </div>
