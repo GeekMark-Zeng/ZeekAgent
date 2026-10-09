@@ -48,6 +48,7 @@ from zeekagent.api.workflow_conversion import router as workflow_conversion_rout
 from zeekagent.api.workflow_debug import router as workflow_debug_router
 from zeekagent.api.workflows import router as workflows_router
 from zeekagent.api.working_copies import router as working_copies_router
+from zeekagent.api.workspace_locations import router as workspace_locations_router
 from zeekagent.api.workspace_transfer import router as workspace_transfer_router
 from zeekagent.application.agents import AgentService
 from zeekagent.application.approvals import ApprovalService
@@ -576,6 +577,7 @@ def create_app(
     app.include_router(approvals_router)
     app.include_router(exports_router)
     app.include_router(workspace_transfer_router)
+    app.include_router(workspace_locations_router)
     app.include_router(contexts_router)
     app.include_router(workflow_conversion_router)
     app.include_router(workflows_router)

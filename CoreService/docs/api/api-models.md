@@ -69,6 +69,8 @@ rc.73：WorkingCopy新增storage_mode（workspace / managed），新会话root_p
 | [Health](#health) | runtime |
 | [Capabilities](#capabilities) | runtime |
 | [Workspace](#workspace) | runtime |
+| [WorkspaceAvailability](#workspaceavailability) | runtime |
+| [WorkspaceReassociate](#workspacereassociate) | runtime |
 | [WorkspaceCreate](#workspacecreate) | runtime |
 | [WorkspacePatch](#workspacepatch) | runtime |
 | [EffectiveConfiguration](#effectiveconfiguration) | runtime |
@@ -4709,3 +4711,23 @@ JobResult 新增 kind=session_delete 分支，Job.kind 同步新增该枚举。
 | deleted_snapshots | integer ≥ 0 | 回收文件快照数 |
 | deleted_blobs | integer ≥ 0 | 最终确认无引用并清理的 digest 数，重试包含已不存在文件 |
 | deleted_working_copies | integer ≥ 0 | 完成清理的托管副本数 |
+
+## WorkspaceAvailability
+
+rc.76 工作区目录检查结果，所有字段必需。
+
+| Field | Type | Description |
+|---|---|---|
+| workspace_id | Id | Registered workspace |
+| workspace_version | integer | Checked workspace version |
+| root_path | string | Canonical directory on the CoreService host |
+| status | enum | available / missing / inaccessible / changed / unknown |
+| checked_at | date-time | Time of server-side check |
+
+## WorkspaceReassociate
+
+| Field | Type | Required | Description |
+|---|---|---|---|
+| root_path | string, minLength 1 | yes | Existing directory on the CoreService host |
+
+关联操作还需要 If-Match 与 Idempotency-Key；冲突、历史保留和物理目录约束见[专项说明](../implementation/workspace-availability.md)。

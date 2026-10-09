@@ -1,6 +1,7 @@
 """Atomically admit a first run and schedule its independent title job."""
 
 import asyncio
+from pathlib import Path
 from typing import Any
 from weakref import WeakValueDictionary
 
@@ -11,6 +12,7 @@ from zeekagent.application.artifacts import ArtifactService
 from zeekagent.application.jobs import JobService
 from zeekagent.application.resources import ResourceService
 from zeekagent.application.runs import RunService
+from zeekagent.application.workspace_files import verify_workspace_identity
 from zeekagent.configuration.runtime import RunConfigurationResolver
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.jobs import Job
@@ -22,6 +24,7 @@ from zeekagent.domain.session_starts import (
     SessionStarted,
 )
 from zeekagent.persistence.job_tables import jobs
+from zeekagent.persistence.resource_scope import require_workspace
 from zeekagent.persistence.transactions import MutationResult, Transaction
 from zeekagent.runtime.job_models import StructuredJobModel
 
@@ -112,6 +115,14 @@ class SessionStartService:
             replay = await self.database.replay("POST", PATH, key, semantics)
             if replay is not None:
                 return replay
+            workspace_version = None
+            if request.workspace_id is not None:
+                async with self.database.engine.connect() as connection:
+                    workspace = await require_workspace(connection, request.workspace_id)
+                await verify_workspace_identity(
+                    Path(workspace["canonical_root"]), workspace["root_identity"]
+                )
+                workspace_version = workspace["version"]
             seed_values = request.model_dump(exclude={"input", "mode"})
             if request.mode is not None:
                 seed_values["mode"] = request.mode
@@ -125,6 +136,14 @@ class SessionStartService:
             session.title = " ".join(text.split())[:80] or "Image or attachment conversation"
 
             async def save(transaction: Transaction) -> MutationResult:
+                if request.workspace_id is not None:
+                    current = await require_workspace(transaction.connection, request.workspace_id)
+                    if current["version"] != workspace_version:
+                        raise ServiceError(
+                            ErrorCode.DEPENDENCY_CONFLICT,
+                            "The workspace changed while preparing this session. Please retry.",
+                            409,
+                        )
                 saved = await self.resources.insert_session(transaction, session)
                 accepted = await self.runs.admit_turn(
                     transaction,

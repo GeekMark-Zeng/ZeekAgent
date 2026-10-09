@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ZeekAgent CoreService API
-  version: 1.0.0-rc.75
+  version: 1.0.0-rc.76
   description: Design contract for the local single-user ZeekAgent core service. The running service exports its
     implemented subset separately at /openapi.json. Client authentication is not used; loopback, Host and browser
     Origin restrictions still apply. Python/JS workflow code nodes, PTY, master-password unlock, marketplaces and
@@ -64,6 +64,10 @@ tags:
   description: Jobs resources.
 security: []
 paths:
+  /api/v1/workspaces/{workspace_id}/availability:
+    $ref: ./paths/workspace-locations.yaml#/~1api~1v1~1workspaces~1{workspace_id}~1availability
+  /api/v1/workspaces/{workspace_id}/reassociate:
+    $ref: ./paths/workspace-locations.yaml#/~1api~1v1~1workspaces~1{workspace_id}~1reassociate
   /api/v1/health:
     $ref: ./paths/service.yaml#/~1api~1v1~1health
   /api/v1/capabilities:
@@ -374,6 +378,10 @@ components:
       $ref: ./schemas/runtime-1.yaml#/Health
     Capabilities:
       $ref: ./schemas/runtime-1.yaml#/Capabilities
+    WorkspaceAvailability:
+      $ref: ./schemas/workspace-locations.yaml#/WorkspaceAvailability
+    WorkspaceReassociate:
+      $ref: ./schemas/workspace-locations.yaml#/WorkspaceReassociate
     Workspace:
       $ref: ./schemas/runtime-1.yaml#/Workspace
     WorkspaceCreate:

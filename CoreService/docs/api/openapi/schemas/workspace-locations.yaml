@@ -1,0 +1,46 @@
+WorkspaceAvailability:
+  additionalProperties: false
+  properties:
+    workspace_id:
+      minLength: 1
+      title: Workspace Id
+      type: string
+    workspace_version:
+      minimum: 1
+      title: Workspace Version
+      type: integer
+    root_path:
+      title: Root Path
+      type: string
+    status:
+      enum:
+      - available
+      - missing
+      - inaccessible
+      - changed
+      - unknown
+      title: Status
+      type: string
+    checked_at:
+      format: date-time
+      title: Checked At
+      type: string
+  required:
+  - workspace_id
+  - workspace_version
+  - root_path
+  - status
+  - checked_at
+  title: WorkspaceAvailability
+  type: object
+WorkspaceReassociate:
+  additionalProperties: false
+  properties:
+    root_path:
+      minLength: 1
+      title: Root Path
+      type: string
+  required:
+  - root_path
+  title: WorkspaceReassociate
+  type: object

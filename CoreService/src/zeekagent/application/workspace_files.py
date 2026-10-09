@@ -1,6 +1,5 @@
 """Bind current sessions to the original workspace; retain legacy identities for recovery."""
 
-import asyncio
 from pathlib import Path
 from typing import Literal
 
@@ -19,6 +18,7 @@ from zeekagent.domain.resources import Session
 from zeekagent.domain.runs import TERMINAL_STATUSES
 from zeekagent.domain.serialization import utc_now
 from zeekagent.domain.working_copies import WorkingCopy, WorkingCopySettings
+from zeekagent.integrations.workspace_locations import directory_status
 from zeekagent.persistence.conversation_tables import sessions, workspaces
 from zeekagent.persistence.run_tables import runs
 from zeekagent.persistence.transactions import Transaction
@@ -29,16 +29,21 @@ from zeekagent.persistence.workspace_git import CaptureControl
 
 
 async def verify_workspace_identity(source: Path, expected: dict[str, int]) -> None:
-    try:
-        observed = await asyncio.to_thread(source.stat)
-    except OSError as error:
+    status = await directory_status(source, expected)
+    if status == "changed":
+        raise ServiceError(
+            ErrorCode.DEPENDENCY_CONFLICT,
+            "The workspace directory changed.",
+            409,
+            details={"workspace_status": status},
+        )
+    if status != "available":
         raise ServiceError(
             ErrorCode.DEPENDENCY_CONFLICT,
             "The workspace directory is missing or inaccessible.",
             409,
-        ) from error
-    if (observed.st_dev, observed.st_ino) != (expected["device"], expected["inode"]):
-        raise ServiceError(ErrorCode.DEPENDENCY_CONFLICT, "The workspace directory changed.", 409)
+            details={"workspace_status": status},
+        )
 
 
 class WorkspaceFileService(WorkingCopyService):

@@ -1,0 +1,117 @@
+/api/v1/workspaces/{workspace_id}/availability:
+  get:
+    tags:
+    - Workspaces
+    operationId: getWorkspaceAvailability
+    summary: Inspect workspace directory availability
+    description: Check directory existence, readability and registered identity on the CoreService host.
+      Historical conversations remain readable when the directory is unavailable.
+    responses:
+      '200':
+        description: Successful response.
+        headers:
+          X-Request-ID:
+            $ref: ../openapi.yaml#/components/headers/RequestId
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/WorkspaceAvailability
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error400
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error403
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error404
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Error409
+      '410':
+        $ref: ../openapi.yaml#/components/responses/Error410
+      '422':
+        $ref: ../openapi.yaml#/components/responses/Error422
+      '429':
+        $ref: ../openapi.yaml#/components/responses/Error429
+      '500':
+        $ref: ../openapi.yaml#/components/responses/Error500
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error503
+    security: []
+    parameters:
+    - name: workspace_id
+      in: path
+      required: true
+      description: Opaque workspace id.
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Id
+      example: workspace_01
+/api/v1/workspaces/{workspace_id}/reassociate:
+  post:
+    tags:
+    - Workspaces
+    operationId: reassociateWorkspace
+    summary: Reassociate an existing workspace directory
+    description: Explicitly bind this workspace and its conversations to another existing directory. Requires
+      the current version and an idempotency key. Active runs, jobs, processes, connections and uncertain
+      effects block the change. Files are never moved or overwritten. Prior snapshots and conversation
+      identities are retained.
+    responses:
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error400
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error403
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error404
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Error409
+      '410':
+        $ref: ../openapi.yaml#/components/responses/Error410
+      '413':
+        $ref: ../openapi.yaml#/components/responses/Error413
+      '415':
+        $ref: ../openapi.yaml#/components/responses/Error415
+      '422':
+        $ref: ../openapi.yaml#/components/responses/Error422
+      '429':
+        $ref: ../openapi.yaml#/components/responses/Error429
+      '500':
+        $ref: ../openapi.yaml#/components/responses/Error500
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error503
+      '200':
+        description: Workspace directory reassociated.
+        headers:
+          X-Request-ID:
+            $ref: ../openapi.yaml#/components/headers/RequestId
+          ETag:
+            $ref: ../openapi.yaml#/components/headers/ETag
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/Workspace
+            example:
+              id: resource_01
+              version: 1
+              created_at: '2026-09-06T00:00:00Z'
+              updated_at: '2026-09-06T00:00:00Z'
+              root_path: example
+              name: example
+              vcs_kind: git
+              configuration_version: 1
+      '412':
+        $ref: ../openapi.yaml#/components/responses/Error412
+    security: []
+    parameters:
+    - name: workspace_id
+      in: path
+      required: true
+      description: Opaque workspace id.
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Id
+      example: workspace_01
+    - $ref: ../openapi.yaml#/components/parameters/IfMatch
+    - $ref: ../openapi.yaml#/components/parameters/IdempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/WorkspaceReassociate

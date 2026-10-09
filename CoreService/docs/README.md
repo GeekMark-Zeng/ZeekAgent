@@ -1,5 +1,7 @@
 # CoreService 文档索引
 
+当前目录状态：[工作区目录失效、历史保留与重新关联（rc.76）](implementation/workspace-availability.md)。状态由服务端主机检查；失效目录不自动创建，恢复或明确关联后才能继续执行。
+
 当前文件执行方式：[直接使用工作区文件（rc.73）](implementation/direct-workspace.md)。旧文档中的独立工作副本流程仅适用于历史数据恢复。
 
 当前会话权限：[会话独立权限与即时生效（rc.74）](implementation/session-permissions.md)。在输入框修改权限，适用于活动运行后续工具调用。
