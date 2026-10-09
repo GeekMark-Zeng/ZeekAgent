@@ -2,7 +2,7 @@
 
 [返回文档索引](../README.md) · [任务清单](task-list.md) · [实施记录](progress.md) · [API 详细参考](../api/api-reference.md)
 
-核对日期：**2026-09-20**。实现基线：RLS01–RLS04 加 CE 编码增强（提交见文末变更记录），包版本 `0.1.0rc2`，设计 API 版本 `1.0.0-rc.74`，内置接入目录修订 `2026-09-16.15`。本页描述当前源码能力；旧实施文档中的分阶段数字和“尚未接入”文字需结合其后续记录阅读。
+核对日期：**2026-10-10**。实现基线：RLS01–RLS04 加 CE 编码增强（提交见文末变更记录），包版本 `0.1.0rc2`，设计 API 版本 `1.0.0-rc.76`，内置接入目录修订 `2026-09-16.15`。本页描述当前源码能力；旧实施文档中的分阶段数字和“尚未接入”文字需结合其后续记录阅读。
 
 > 文件执行方式以[直接工作区](direct-workspace.md)为准，旧工作副本仅保留恢复兼容。
 
@@ -14,8 +14,8 @@ CoreService 是 **Python 3.12 + FastAPI + LangGraph/LangChain 的本机单用户
 
 | 盘点项目 | 当前结果 | 含义 |
 |---|---|---|
-| 公共业务 API | **154 个操作，114 条路径** | 按 HTTP 方法与完整路径计数；已与运行时 OpenAPI 逐项比对 |
-| 设计数据模型 | **316 个 Schema** | 设计规范中的模型数，不等于业务功能数；运行时生成模型的拆分方式可能不同 |
+| 公共业务 API | **156 个操作，116 条路径** | 按 HTTP 方法与完整路径计数；已与运行时 OpenAPI 逐项比对 |
+| 设计数据模型 | **318 个 Schema** | 设计规范中的模型数，不等于业务功能数；运行时生成模型的拆分方式可能不同 |
 | 内置主 Agent | **2 个** | Build、Plan；另支持自定义主 Agent |
 | 内置子 Agent | **5 个** | code-reviewer、architect、tester、researcher、devops |
 | 已实现的固定名称 Agent 工具 | **25 个** | 实际暴露受 Agent、模型能力、工作区、权限及运行版本约束；MCP 动态工具另计 |
@@ -506,13 +506,17 @@ Perplexity 可显式使用 Chat/Responses 两条路线，函数工具需 Respons
 | GET | `/api/v1/service/settings` | 读取服务设置 | [getServiceSettings](../api/api-reference.md#getservicesettings) |
 | PATCH | `/api/v1/service/settings` | 更新服务设置 | [patchServiceSettings](../api/api-reference.md#patchservicesettings) |
 
-### 6.2 工作区（8 个操作）
+> 目录失效、历史保留与显式重新关联见[工作区目录状态](workspace-availability.md)。
+
+### 6.2 工作区（11 个操作）
 
 | 方法 | 完整路径 | 用途 | operationId / 详情 |
 |---|---|---|---|
 | GET | `/api/v1/workspaces` | 列出已注册工作区 | [listWorkspaces](../api/api-reference.md#listworkspaces) |
 | POST | `/api/v1/workspaces` | 注册工作区 | [createWorkspace](../api/api-reference.md#createworkspace) |
 | GET | `/api/v1/workspaces/{workspace_id}` | 读取工作区 | [getWorkspace](../api/api-reference.md#getworkspace) |
+| GET | `/api/v1/workspaces/{workspace_id}/availability` | 检查服务端目录状态 | [getWorkspaceAvailability](../api/api-reference.md#getworkspaceavailability) |
+| POST | `/api/v1/workspaces/{workspace_id}/reassociate` | 重新关联目录并保留会话身份 | [reassociateWorkspace](../api/api-reference.md#reassociateworkspace) |
 | PATCH | `/api/v1/workspaces/{workspace_id}` | 改名、归档或恢复工作区 | [patchWorkspace](../api/api-reference.md#patchworkspace) |
 | DELETE | `/api/v1/workspaces/{workspace_id}` | 逻辑删除工作区及所属会话 | [deleteWorkspace](../api/api-reference.md#deleteworkspace) |
 | GET | `/api/v1/workspaces/{workspace_id}/configuration` | 读取解析后的工作区配置 | [getWorkspaceConfiguration](../api/api-reference.md#getworkspaceconfiguration) |

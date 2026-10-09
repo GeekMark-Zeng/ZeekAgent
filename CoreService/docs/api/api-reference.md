@@ -5291,3 +5291,15 @@ I07m3t：DigitalOcean Gradient 通过已有 openai_chat、SDK 引用与 Provider
 必须提供 `If-Match` 和 `Idempotency-Key`；无正文。返回 `202 JobAccepted`，Location 指向 `GET /api/v1/jobs/{job_id}`。Job.kind 为 `session_delete`，成功结果为 [SessionDeleteJobResult](api-models.md#sessiondeletejobresult)。共享消息版本、附件和快照保留；原目录不删除。前置错误与 deleteWorkspace 相同。
 
 工作区级联删除的会话仍可提交这个 DELETE：先从 `GET /api/v1/sessions?deleted=true` 获取当前 version。已有清理 Job 时返回 `409` 和 job_id；失败可用既有 Job resume 接口继续，不另建删除任务。删除资源普通入口返回 `404`，维护列表保留必要元数据。删除会使已有服务分页游标失效，需重新列举；相关旧创建幂等请求返回 `410`。完整边界见[生命周期说明](../implementation/resource-lifecycle.md)。
+
+### getWorkspaceAvailability
+
+`GET /api/v1/workspaces/{workspace_id}/availability`
+
+200返回WorkspaceAvailability，区分available、missing、inaccessible、changed、unknown。状态在CoreService主机检查，Cache-Control为no-store；历史读取不因物理目录失效而失效。未知或已逻辑删除的工作区返回404。
+
+### reassociateWorkspace
+
+`POST /api/v1/workspaces/{workspace_id}/reassociate`
+
+请求WorkspaceReassociate，必须提交If-Match与Idempotency-Key；成功200返回更新后的Workspace及ETag。版本冲突412，活动任务／未知副作用／重复目录409，不可访问的新路径422，服务存储边界403。重新关联不搬动文件；详见[完整语义](../implementation/workspace-availability.md)。
