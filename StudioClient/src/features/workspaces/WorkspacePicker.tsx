@@ -50,7 +50,7 @@ export function WorkspacePicker({
             : row.archived
               ? t("Archived workspaces")
               : undefined,
-          disabled: false,
+          disabled: availability[text(row.id)] === "missing",
         })),
       ]}
       onChange={onChange}

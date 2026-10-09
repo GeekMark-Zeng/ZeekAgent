@@ -47,19 +47,24 @@ export function WorkspaceSessionGroup({
       role="group"
       aria-labelledby={headingId}
     >
-      <h3
-        id={headingId}
-        className="session-workspace-heading"
-        title={text(details.root_path) || undefined}
-        data-no-i18n
-      >
-        <Glyph name={workspaceId ? "folder" : "sessions"} size={15} />
-        <span>{name}</span>
+      <h3 id={headingId} className="session-workspace-heading" data-no-i18n>
+        <span
+          className="session-workspace-identity"
+          data-tooltip={text(details.root_path) || undefined}
+          aria-label={name}
+          aria-describedby={details.root_path ? "zeek-tooltip" : undefined}
+          tabIndex={details.root_path ? 0 : undefined}
+        >
+          <Glyph name={workspaceId ? "folder" : "sessions"} size={15} />
+          <span>{name}</span>
+        </span>
         {status && status !== "available" && (
           <span
             className="workspace-directory-badge"
             data-tooltip={t(directoryLabel(status))}
             aria-label={t(directoryLabel(status))}
+            aria-describedby="zeek-tooltip"
+            tabIndex={0}
           >
             <Glyph name="warning" size={14} />
           </span>

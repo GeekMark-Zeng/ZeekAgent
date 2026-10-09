@@ -21,12 +21,12 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-it("groups missing directories last but allows opening their history", () => {
+it("disables missing directories without changing the current workspace", () => {
   const onChange = vi.fn();
   render(
     <PreferencesProvider>
       <WorkspacePicker
-        value=""
+        value="alpha"
         workspaces={workspaces}
         onChange={onChange}
         availability={{ alpha: "missing", beta: "available" }}
@@ -36,10 +36,19 @@ it("groups missing directories last but allows opening their history", () => {
   fireEvent.click(screen.getByRole("button", { name: "Workspace filter" }));
   const options = screen.getAllByRole("option");
   expect(options.at(-1)?.textContent).toContain("C:/Projects/Alpha");
-  expect((options.at(-1) as HTMLButtonElement).disabled).toBe(false);
+  expect((options.at(-1) as HTMLButtonElement).disabled).toBe(true);
+  expect(options.at(-1)?.getAttribute("aria-selected")).toBe("true");
   expect(screen.getByText("Directory not found")).toBeTruthy();
   fireEvent.click(options.at(-1)!);
-  expect(onChange).toHaveBeenCalledWith("alpha");
+  expect(onChange).not.toHaveBeenCalled();
+  fireEvent.change(screen.getByRole("textbox", { name: "Search workspaces" }), {
+    target: { value: "Alpha" },
+  });
+  fireEvent.keyDown(
+    screen.getByRole("textbox", { name: "Search workspaces" }),
+    { key: "Enter" },
+  );
+  expect(onChange).not.toHaveBeenCalled();
 });
 
 it("searches workspace paths and selects the exact workspace with the keyboard", () => {

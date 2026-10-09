@@ -4,13 +4,15 @@
 
 | 产物 | 字节数 | SHA-256 |
 |---|---:|---|
-| `src-tauri/target/release/zeekagent-studio.exe` | 17036288 | `403a99820e12c6cd5132f7d06508c9d86d1183a6400c83c51907c34b76b6f2e6` |
+| `src-tauri/target/release/zeekagent-studio.exe` | 17036288 | `c3d95cc91d815adec6a7cfa9970b355b6ece9baa1cc3f80ca6b68dee11442d85` |
 | `src-tauri/target/release/zeekagent-core.exe` | 232448 | `01073cb9d92d2596b6822bf520d0fa5a64e88dff935ca2634c0d63405f9c4cb9` |
-| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 56653909 | `bc9b97b54d4f85e33f890b9d02d7878dd862d6336d3bd7687c59ccccb2adc086` |
+| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 56644715 | `edda20d58fa8816853f5e38223102855189b58b80820f565bfa93a6478458d8d` |
 
 产物保留在本机构建目录，不提交二进制到 Git。使用 `npm run desktop:build` 可重新构建。
 
-最新产物为S70：目录提示框与输入框统一12px圆角；变更面板标题／计数成组，刷新操作、说明和空状态重新对齐，突出捕获入口。10项现有定向测试、类型检查、819项文案检查及Windows运行中客户端视觉检查通过；TypeScript/Vite、Rust release与NSIS构建完成。仅调整客户端呈现，内置CoreService保持WL01／rc.76。
+最新产物为S71：不存在的目录在工作区筛选中禁用并置灰；侧栏路径与异常提示拆分触发区域，统一使用应用浮层，消除原生路径提示叠加。20个不同定向测试、类型／文案检查和Windows实机交互核对通过；TypeScript/Vite、Rust release及NSIS构建成功。服务端与公共协议保持S69／rc.76。
+
+S70排版改进已保留：目录提示框与输入框统一12px圆角；变更面板标题／计数成组，刷新操作、说明和空状态重新对齐，突出捕获入口。10项现有定向测试、类型检查、819项文案检查及Windows运行中客户端视觉检查通过；TypeScript/Vite、Rust release与NSIS构建完成。仅调整客户端呈现，内置CoreService保持WL01／rc.76。
 
 S69目录恢复功能已保留：工作区目录状态由CoreService检查，失效目录保留历史与草稿，提供明确提示、重新检查及显式重新关联；新执行由客户端和服务端共同拦截。服务端68项、客户端48项、Rust19项、Node契约5项及4项打包测试通过，TypeScript/Vite、Rust release和NSIS构建成功。发布包内7个修改模块与源码逐字一致；保留S68的LangChain／LangGraph升级。目录语义见[专项文档](../../CoreService/docs/implementation/workspace-availability.md)。
 

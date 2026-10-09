@@ -132,13 +132,27 @@
   font-weight: 600;
   color: var(--muted);
 }
-.session-workspace-heading > svg {
+.session-workspace-identity {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.session-workspace-identity > svg {
   flex-shrink: 0;
 }
-.session-workspace-heading > span {
+.session-workspace-identity > span {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.session-workspace-heading .workspace-directory-badge {
+  flex-shrink: 0;
+}
+.session-workspace-heading [data-tooltip]:focus-visible {
+  outline: 1px solid var(--blue);
+  outline-offset: 3px;
+  border-radius: 3px;
 }
 @media (hover: none) {
   .session-row-action {
