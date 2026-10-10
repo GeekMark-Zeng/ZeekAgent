@@ -317,16 +317,6 @@
 .chat-pane {
   position: relative;
 }
-.jump-latest {
-  position: absolute;
-  right: 22px;
-  bottom: 109px;
-  background: var(--raised);
-  border: 1px solid var(--line);
-  border-radius: 50%;
-  box-shadow: 0 4px 12px #0003;
-  z-index: 5;
-}
 .message-scroll {
   overflow-anchor: none;
 }

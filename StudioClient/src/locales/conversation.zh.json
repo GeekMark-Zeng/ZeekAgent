@@ -1,4 +1,8 @@
 {
+  "Message navigation": "\u6d88\u606f\u5feb\u901f\u5b9a\u4f4d",
+  "Message history": "\u6d88\u606f\u5386\u53f2",
+  "Go to message": "\u8df3\u8f6c\u5230\u6d88\u606f",
+  "Message with attachments": "\u542b\u9644\u4ef6\u7684\u6d88\u606f",
   "Session permissions": "\u4f1a\u8bdd\u6743\u9650",
   "Takes effect immediately for subsequent tool calls": "\u5bf9\u540e\u7eed\u5de5\u5177\u8c03\u7528\u7acb\u5373\u751f\u6548",
   "Read only": "\u53ea\u8bfb",

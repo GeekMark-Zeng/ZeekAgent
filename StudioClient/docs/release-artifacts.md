@@ -4,13 +4,15 @@
 
 | 产物 | 字节数 | SHA-256 |
 |---|---:|---|
-| `src-tauri/target/release/zeekagent-studio.exe` | 17040384 | `8ecdee4d6e3980d8ea9499e7421f8188db126803650cf797cb3067caa71eefd5` |
+| `src-tauri/target/release/zeekagent-studio.exe` | 17048576 | `e06b24db9000777fecf343915db9f3de4c6a402f3a53c7e1aec5f9ab8c5fb4eb` |
 | `src-tauri/target/release/zeekagent-core.exe` | 232448 | `01073cb9d92d2596b6822bf520d0fa5a64e88dff935ca2634c0d63405f9c4cb9` |
-| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 56653744 | `3d4d22fad9616dab374e4e72be5fa50aaf7c4fcd3e674edae45621cab7526913` |
+| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 56664442 | `e518447fa1575bfea318b4d9c997ca086378379952247d66991ab59c322ebaa2` |
 
 产物保留在本机构建目录，不提交二进制到 Git。使用 `npm run desktop:build` 可重新构建。
 
-最新产物为S75：警告紧贴名称／省略号并保持完整，操作按钮固定占位；名称提示展示完整名称与路径，警告独立提示。18项定向测试、类型与821项文案检查通过，220／294／480px及深浅主题布局验证通过，Windows实际客户端已显示新位置。TypeScript/Vite、Rust release及NSIS构建成功。内置服务仍为S69／rc.76。
+最新产物为S76：主对话与子Agent分别记住阅读位置及底部跟随；消息区内提供瞬间回到底部按钮；用户消息刻度支持悬停预览、点击及键盘定位。27项定向测试、类型与820项文案检查通过，Windows真实会话的子Agent关闭恢复、消息定位与最窄窗口布局验证通过。TypeScript/Vite、Rust release及NSIS构建成功。内置服务仍为S69／rc.76。
+
+S75的名称旁警告、长名称省略、固定操作区域与独立提示已保留。该批18项定向测试、220／294／480px及深浅主题检查通过。
 
 S74的收起顺序与归档分类已保留：根据左侧面板宽度先收左侧、再收右侧；归档工作区全部历史进入已归档，恢复不改变单独归档。该批67项定向测试及实机最小窗口检查通过。
 

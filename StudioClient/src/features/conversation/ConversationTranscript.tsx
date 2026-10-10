@@ -49,9 +49,12 @@ export function ConversationTranscript({
   const [retry, setRetry] = useState(0);
   const [tabs, setTabs] = useState<string[]>([]);
   const [selected, setSelected] = useState("");
-  useEffect(() => {
-    onViewChange?.(selected);
-  }, [selected, onViewChange]);
+  const select = (id: string) => {
+    if (id === selected) return;
+    // Capture the old viewport before replacing its message elements.
+    onViewChange?.(id);
+    setSelected(id);
+  };
   const known = useMemo(() => {
     const result = { ...resolved };
     for (const item of invocations) {
@@ -116,7 +119,7 @@ export function ConversationTranscript({
     setTabs((previous) =>
       previous.includes(id) ? previous : [...previous, id],
     );
-    setSelected(id);
+    select(id);
   };
   const visible = messages.filter((message) => {
     const id = text(message.invocation_id);
@@ -135,7 +138,7 @@ export function ConversationTranscript({
           <button
             role="tab"
             aria-selected={!selected}
-            onClick={() => setSelected("")}
+            onClick={() => select("")}
           >
             {t("Conversation")}
           </button>
@@ -144,7 +147,7 @@ export function ConversationTranscript({
               <button
                 role="tab"
                 aria-selected={selected === id}
-                onClick={() => setSelected(id)}
+                onClick={() => select(id)}
               >
                 {known[id] && (
                   <span
@@ -163,7 +166,7 @@ export function ConversationTranscript({
                   setTabs((previous) =>
                     previous.filter((value) => value !== id),
                   );
-                  if (selected === id) setSelected("");
+                  if (selected === id) select("");
                 }}
               />
             </div>

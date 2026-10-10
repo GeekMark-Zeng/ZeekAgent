@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useCurrentSession } from "../../state/queries";
 import { useClient } from "../../state/client-context";
 import { useRunStream } from "../../state/use-run-stream";
@@ -16,6 +16,7 @@ import { Localized, useTranslation } from "../../i18n";
 import { OpenWorkspaceButton } from "../workspaces/OpenWorkspaceButton";
 import { Composer } from "./Composer";
 import { ConversationTranscript } from "./ConversationTranscript";
+import { ConversationViewport } from "./ConversationViewport";
 import { PendingConversation } from "./PendingConversation";
 import { ApprovalCard, QuestionCard } from "./PendingDecisions";
 import { ContextPanel } from "./ContextPanel";
@@ -129,9 +130,6 @@ function SessionConversation({
     () => currentTools(run, view.activeTools || [], view.streamState),
     [run.id, run.generation, run.status, view.activeTools, view.streamState],
   );
-  const scroll = useRef<HTMLDivElement>(null);
-  const follow = useRef(true);
-  const [showLatest, setShowLatest] = useState(false);
   useEffect(() => {
     if (session.active_run_id) setRunId(text(session.active_run_id));
   }, [session.active_run_id]);
@@ -154,10 +152,6 @@ function SessionConversation({
       disposed = true;
     };
   }, [selectedSessionId, connected, runId]);
-  useLayoutEffect(() => {
-    if (follow.current && scroll.current)
-      scroll.current.scrollTop = scroll.current.scrollHeight;
-  }, [view.revision, messages.data]);
   const phases: [string, string[]][] = [
     ["Context", ["context"]],
     ["Plan", ["intent", "plan"]],
@@ -265,162 +259,148 @@ function SessionConversation({
               <Localized>
                 {" "}
                 <section className="chat-pane" aria-label="Conversation">
-                  <div
-                    className="message-scroll"
-                    ref={scroll}
-                    onScroll={() => {
-                      const area = scroll.current;
-                      if (area) {
-                        follow.current =
-                          area.scrollHeight -
-                            area.scrollTop -
-                            area.clientHeight <
-                          90;
-                        setShowLatest(!follow.current);
-                      }
-                    }}
+                  <ConversationViewport
+                    messages={history}
+                    revision={view.revision}
+                    data={messages.data}
+                    onViewChange={setViewingAgent}
                   >
-                    {!selectedSessionId && pendingInput ? (
-                      <PendingConversation input={pendingInput} />
-                    ) : !history.length ? (
-                      <div className="welcome">
-                        <Glyph name="logo" size={42} />
-                        <h1>What are we building?</h1>
-                        <p>
-                          Give your agent a task. Inspect the plan, follow the
-                          work, and review every change.
-                        </p>
-                        {(connecting || !connected || !selectedSessionId) && (
-                          <div className="welcome-actions">
-                            {connecting ? (
-                              <div
-                                className="welcome-connection-status"
-                                role="status"
-                                aria-atomic="true"
-                              >
-                                <ActivityIndicator />
-                                <span>Connecting…</span>
+                    {(changeView) => (
+                      <>
+                        {!selectedSessionId && pendingInput ? (
+                          <PendingConversation input={pendingInput} />
+                        ) : !history.length ? (
+                          <div className="welcome">
+                            <Glyph name="logo" size={42} />
+                            <h1>What are we building?</h1>
+                            <p>
+                              Give your agent a task. Inspect the plan, follow
+                              the work, and review every change.
+                            </p>
+                            {(connecting ||
+                              !connected ||
+                              !selectedSessionId) && (
+                              <div className="welcome-actions">
+                                {connecting ? (
+                                  <div
+                                    className="welcome-connection-status"
+                                    role="status"
+                                    aria-atomic="true"
+                                  >
+                                    <ActivityIndicator />
+                                    <span>Connecting…</span>
+                                  </div>
+                                ) : connected ? (
+                                  <OpenWorkspaceButton primary />
+                                ) : (
+                                  <Button
+                                    primary
+                                    onClick={() => setShowConnection(true)}
+                                  >
+                                    Connect
+                                  </Button>
+                                )}
                               </div>
-                            ) : connected ? (
-                              <OpenWorkspaceButton primary />
-                            ) : (
-                              <Button
-                                primary
-                                onClick={() => setShowConnection(true)}
-                              >
-                                Connect
-                              </Button>
                             )}
                           </div>
-                        )}
-                      </div>
-                    ) : (
-                      <ConversationTranscript
-                        key={selectedSessionId}
-                        messages={history}
-                        invocations={view.invocations}
-                        activeTools={activeTools}
-                        run={run}
-                        onViewChange={setViewingAgent}
-                      />
-                    )}
-                    <div hidden={!!viewingAgent}>
-                      <WorkingCopyNotice
-                        copyId={copyId}
-                        copy={copy.row}
-                        error={copy.error}
-                      />
-                      {view.approvals
-                        .filter((approval) => approval.status === "pending")
-                        .map((approval) => (
-                          <ApprovalCard
-                            key={text(approval.id)}
-                            approval={approval}
-                          />
-                        ))}
-                      {view.questions
-                        .filter((question) => question.status === "pending")
-                        .map((question) => (
-                          <QuestionCard
-                            key={text(question.id)}
-                            question={question}
+                        ) : (
+                          <ConversationTranscript
+                            key={selectedSessionId}
+                            messages={history}
+                            invocations={view.invocations}
+                            activeTools={activeTools}
                             run={run}
+                            onViewChange={changeView}
                           />
-                        ))}
-                      {view.inputs
-                        .filter((input) => input.status === "pending")
-                        .map((input) => (
-                          <p className="inline-result" key={text(input.id)}>
-                            Guidance accepted; waiting for a safe boundary.
-                          </p>
-                        ))}
-                      {run.status === "recovery_required" && (
-                        <div className="error-panel">
-                          <strong>Recovery required</strong>
-                          <p>
-                            Reconcile unknown effects before resuming this run.
-                          </p>
-                          <Button
-                            onClick={() => {
-                              if (dock.current)
-                                showPanel(dock.current, "run", t);
-                            }}
-                          >
-                            Review evidence
-                          </Button>
+                        )}
+                        <div hidden={!!viewingAgent}>
+                          <WorkingCopyNotice
+                            copyId={copyId}
+                            copy={copy.row}
+                            error={copy.error}
+                          />
+                          {view.approvals
+                            .filter((approval) => approval.status === "pending")
+                            .map((approval) => (
+                              <ApprovalCard
+                                key={text(approval.id)}
+                                approval={approval}
+                              />
+                            ))}
+                          {view.questions
+                            .filter((question) => question.status === "pending")
+                            .map((question) => (
+                              <QuestionCard
+                                key={text(question.id)}
+                                question={question}
+                                run={run}
+                              />
+                            ))}
+                          {view.inputs
+                            .filter((input) => input.status === "pending")
+                            .map((input) => (
+                              <p className="inline-result" key={text(input.id)}>
+                                Guidance accepted; waiting for a safe boundary.
+                              </p>
+                            ))}
+                          {run.status === "recovery_required" && (
+                            <div className="error-panel">
+                              <strong>Recovery required</strong>
+                              <p>
+                                Reconcile unknown effects before resuming this
+                                run.
+                              </p>
+                              <Button
+                                onClick={() => {
+                                  if (dock.current)
+                                    showPanel(dock.current, "run", t);
+                                }}
+                              >
+                                Review evidence
+                              </Button>
+                            </div>
+                          )}
+                          {messages.error && (
+                            <p className="error-panel">
+                              {messages.error.message}
+                            </p>
+                          )}
+                          <RunFailureNotice run={run} />
+                          <PlanOutcome
+                            session={session}
+                            run={run}
+                            onRun={setRunId}
+                          />
+                          {!view.loaded && !!messages.row.next_cursor && (
+                            <Button
+                              onClick={() =>
+                                void api
+                                  .list("listMessages", {
+                                    path: { session_id: selectedSessionId },
+                                  })
+                                  .then((rows) =>
+                                    api.set(
+                                      "listMessages",
+                                      {
+                                        path: { session_id: selectedSessionId },
+                                      },
+                                      {
+                                        ...messages.row,
+                                        items: rows,
+                                        next_cursor: null,
+                                      },
+                                    ),
+                                  )
+                                  .catch((error) => notice(error.message))
+                              }
+                            >
+                              Load more
+                            </Button>
+                          )}
                         </div>
-                      )}
-                      {messages.error && (
-                        <p className="error-panel">{messages.error.message}</p>
-                      )}
-                      <RunFailureNotice run={run} />
-                      <PlanOutcome
-                        session={session}
-                        run={run}
-                        onRun={setRunId}
-                      />
-                      {!view.loaded && !!messages.row.next_cursor && (
-                        <Button
-                          onClick={() =>
-                            void api
-                              .list("listMessages", {
-                                path: { session_id: selectedSessionId },
-                              })
-                              .then((rows) =>
-                                api.set(
-                                  "listMessages",
-                                  { path: { session_id: selectedSessionId } },
-                                  {
-                                    ...messages.row,
-                                    items: rows,
-                                    next_cursor: null,
-                                  },
-                                ),
-                              )
-                              .catch((error) => notice(error.message))
-                          }
-                        >
-                          Load more
-                        </Button>
-                      )}
-                    </div>
-                  </div>
-                  {showLatest && (
-                    <button
-                      className="jump-latest"
-                      onClick={() => {
-                        follow.current = true;
-                        setShowLatest(false);
-                        scroll.current?.scrollTo({
-                          top: scroll.current.scrollHeight,
-                          behavior: "smooth",
-                        });
-                      }}
-                    >
-                      <Glyph name="down" size={14} />
-                      Jump to latest
-                    </button>
-                  )}
+                      </>
+                    )}
+                  </ConversationViewport>
                   <div hidden={!!viewingAgent}>
                     <RunActivity
                       run={run}
