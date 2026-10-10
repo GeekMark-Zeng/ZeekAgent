@@ -54,7 +54,7 @@ it("renders user and agent messages without role-dependent avatars", () => {
   expect(container.querySelector(".avatar")).toBeNull();
 });
 
-it("keeps message timing and actions without showing agent identity labels", () => {
+it("keeps message actions without per-action timestamps or agent identity labels", () => {
   const createdAt = "2026-09-20T00:58:00Z";
   const { container } = show(
     <>
@@ -79,15 +79,7 @@ it("keeps message timing and actions without showing agent identity labels", () 
   expect(screen.queryByText("builtin:tester")).toBeNull();
   expect(screen.queryByText("ZeekAgent")).toBeNull();
   const times = [...container.querySelectorAll("time")];
-  expect(times).toHaveLength(3);
-  expect(times.map((time) => time.textContent)).toEqual(
-    Array(3).fill(
-      new Date(createdAt).toLocaleTimeString([], {
-        hour: "2-digit",
-        minute: "2-digit",
-      }),
-    ),
-  );
+  expect(times).toHaveLength(0);
   expect(
     screen.getAllByRole("button", { name: "Fork from message" }),
   ).toHaveLength(3);

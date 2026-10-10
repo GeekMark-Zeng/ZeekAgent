@@ -63,6 +63,7 @@
 }
 .message {
   display: flex;
+  position: relative;
   gap: 12px;
   margin-bottom: 25px;
 }
@@ -152,6 +153,18 @@
   min-width: 0;
   flex: 1;
 }
+.message-content > div + div {
+  margin-top: 10px;
+}
+.message-content .tool-card {
+  margin: 0;
+}
+.message-content .markdown-body > :first-child {
+  margin-top: 0;
+}
+.message-content .markdown-body > :last-child {
+  margin-bottom: 0;
+}
 .message-content header {
   display: flex;
   align-items: center;
@@ -163,6 +176,25 @@
 .message-content time {
   font-size: 10px;
   color: var(--faint);
+}
+.message-content header.message-toolbar {
+  position: absolute;
+  top: -12px;
+  right: 12px;
+  min-height: 0;
+  margin: 0;
+  z-index: 1;
+}
+.message-toolbar .message-actions {
+  pointer-events: none;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  padding: 1px 3px;
+}
+.message:hover .message-toolbar .message-actions,
+.message:focus-within .message-toolbar .message-actions {
+  pointer-events: auto;
 }
 .message-actions {
   margin-left: auto;
@@ -835,6 +867,10 @@ details p {
   padding: 18px;
 }
 .message {
+  margin-bottom: 12px;
+}
+.message.user {
+  margin-top: 20px;
   margin-bottom: 20px;
 }
 .prose {

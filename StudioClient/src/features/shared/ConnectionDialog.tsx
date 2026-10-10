@@ -41,10 +41,10 @@ export function ConnectionDialog() {
           className="modal"
           role="dialog"
           aria-modal="true"
-          aria-label="CoreService connection"
+          aria-label="Service connection"
         >
           <header>
-            <h2>CoreService connection</h2>
+            <h2>Service connection</h2>
             <IconButton
               icon="close"
               label="Close dialog"
@@ -60,8 +60,8 @@ export function ConnectionDialog() {
                 }
                 disabled={connecting}
               >
-                <option value="managed">Bundled CoreService</option>
-                <option value="external">External CoreService</option>
+                <option value="managed">Built-in service</option>
+                <option value="external">External service</option>
               </select>
             </Field>
             {mode === "external" && (
@@ -74,7 +74,7 @@ export function ConnectionDialog() {
             )}
             <p className="muted">
               {mode === "managed"
-                ? "Bundled CoreService starts with Studio and stops when Studio exits."
+                ? "The built-in service starts with Studio and stops when Studio exits."
                 : "Studio does not start or stop external services."}
             </p>
             {mode === "managed" && serviceConnection?.mode === "managed" && (
@@ -89,7 +89,7 @@ export function ConnectionDialog() {
             )}
             {!desktopAvailable() && (
               <p className="error-panel">
-                Open ZeekAgent Studio to connect to CoreService.
+                Open ZeekAgent Studio to connect to the background service.
               </p>
             )}
             {connectionError && (
@@ -101,6 +101,11 @@ export function ConnectionDialog() {
               (mode === "managed" && serviceConnection?.log_path)) && (
               <Field label="Service log">
                 <code>{errorLog || serviceConnection?.log_path}</code>
+              </Field>
+            )}
+            {serviceConnection?.diagnostic_log_path && (
+              <Field label="Client diagnostic log">
+                <code>{serviceConnection.diagnostic_log_path}</code>
               </Field>
             )}
             {connected && <p className="inline-result">Connected</p>}

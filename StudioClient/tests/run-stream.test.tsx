@@ -53,3 +53,54 @@ it("marks retained run status as disconnected when the client connection drops",
   expect(result.current.run).toMatchObject({ status: "running", version: 2 });
   expect(unsubscribe).toHaveBeenCalledOnce();
 });
+
+it("loads authoritative runtime after a terminal event and ignores older snapshots", async () => {
+  const context = clientContext();
+  let onEvent!: (event: BridgeEvent) => void;
+  bridge.subscribe.mockImplementation((_scope, callback) => {
+    onEvent = callback;
+    return () => {};
+  });
+  bridge.request.mockImplementation(async (operation) => ({
+    status: 200,
+    headers: {},
+    data:
+      operation === "getRun"
+        ? { id: "run", status: "succeeded", version: 3, elapsed_ms: 87500 }
+        : {
+            run: {
+              id: "run",
+              status: "running",
+              version: 2,
+              generation: 1,
+              elapsed_ms: 1000,
+            },
+            snapshot_version: 10,
+            snapshot_cursor: "snapshot",
+          },
+  }));
+  const { result } = renderHook(() => useRunStream("run"), {
+    wrapper: ({ children }: { children: ReactNode }) => (
+      <ClientTestContext value={context}>{children}</ClientTestContext>
+    ),
+  });
+  await waitFor(() => expect(result.current.loaded).toBe(true));
+  act(() =>
+    onEvent({
+      type: "stream_event",
+      subscription_id: "stream",
+      cursor: "11",
+      event: {
+        event_id: "finished",
+        sequence: 11,
+        type: "run.finished",
+        timestamp: "",
+        run_id: "run",
+        generation: 1,
+        payload: { status: "succeeded", version: 3 },
+      },
+    }),
+  );
+  await waitFor(() => expect(result.current.run.elapsed_ms).toBe(87500));
+  expect(result.current.run.status).toBe("succeeded");
+});

@@ -36,7 +36,7 @@ export function PendingConversation({ input }: { input: RecordValue }) {
           <span className="agent-spinner" aria-hidden="true" />
           <strong>Submitting first message</strong>
           <span>{elapsed}s</span>
-          <p>Waiting for CoreService to accept the message</p>
+          <p>Waiting for the background service to accept the message</p>
           {elapsed >= 10 && (
             <p>
               Connection or setup is taking longer than usual. Your message is

@@ -92,9 +92,35 @@ pub async fn connection(
             mode: info.mode,
             data_dir: info.data_dir,
             log_path: info.log_path,
+            diagnostic_log_path: crate::diagnostics::path(),
         },
         Err(error) => BridgeEvent::Error { request_id, error },
     };
     let _ = on_event.send(event);
     Ok(())
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DiagnosticSource {
+    Window,
+    Promise,
+    React,
+}
+
+#[tauri::command]
+pub fn record_client_diagnostic(source: DiagnosticSource, category: String, stack: String) {
+    let source = match source {
+        DiagnosticSource::Window => "window",
+        DiagnosticSource::Promise => "promise",
+        DiagnosticSource::React => "react",
+    };
+    crate::diagnostics::record(
+        "frontend_error",
+        serde_json::json!({
+            "source": source,
+            "category": category.chars().filter(|c| c.is_ascii_alphanumeric()).take(64).collect::<String>(),
+            "stack": stack.chars().take(8192).collect::<String>(),
+        }),
+    );
 }

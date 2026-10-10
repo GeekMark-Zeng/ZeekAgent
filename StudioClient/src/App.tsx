@@ -135,6 +135,19 @@ export default function App() {
           ))}
           <div className="rail-bottom">
             <IconButton
+              icon="language"
+              label={
+                preferences.language === "en"
+                  ? "Switch to Chinese"
+                  : "Switch to English"
+              }
+              onClick={() =>
+                updatePreferences({
+                  language: preferences.language === "en" ? "zh-CN" : "en",
+                })
+              }
+            />
+            <IconButton
               icon={theme === "dark" ? "sun" : "moon"}
               label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
               onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
@@ -314,19 +327,6 @@ export default function App() {
               </strong>
             </div>
             <div className="topbar-controls" data-tauri-drag-region="false">
-              <IconButton
-                icon="language"
-                label={
-                  preferences.language === "en"
-                    ? "Switch to Chinese"
-                    : "Switch to English"
-                }
-                onClick={() =>
-                  updatePreferences({
-                    language: preferences.language === "en" ? "zh-CN" : "en",
-                  })
-                }
-              />
               <button
                 className="service-status"
                 aria-label="Local service"
@@ -409,7 +409,7 @@ export default function App() {
             </button>
             <span className="statusbar-spacer" />
             <span>Studio</span>
-            <span className="footer-note">CoreService owns execution</span>
+            <span className="footer-note">Tasks run in the background service</span>
             <OperationMenu groups={["Service", "Credentials", "Commands"]} />
           </footer>
         </main>

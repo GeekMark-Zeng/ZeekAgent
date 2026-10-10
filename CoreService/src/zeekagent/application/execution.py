@@ -426,6 +426,25 @@ class ExecutionJournal:
             run = run_record(await run_row(transaction.connection, run_id))
             require_running(run, generation)
             phase = phase.model_copy(update={"generation": generation})
+            if phase.phase == "plan" and phase.status == "completed":
+                previous = next(
+                    (
+                        item
+                        for item in run.phases
+                        if item.phase == phase.phase
+                        and item.generation == generation
+                        and item.iteration == phase.iteration
+                        and item.status == "completed"
+                    ),
+                    None,
+                )
+                # Keep the boundary durable so clients can place saved plans in history.
+                completed_at = (
+                    previous.details.get("completed_at") if previous is not None else None
+                ) or utc_now().isoformat()
+                phase = phase.model_copy(
+                    update={"details": {**phase.details, "completed_at": completed_at}}
+                )
             phases = [
                 item
                 for item in run.phases

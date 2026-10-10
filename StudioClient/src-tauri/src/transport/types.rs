@@ -56,10 +56,14 @@ impl ClientError {
             if error.is_timeout() {
                 "The service request timed out."
             } else {
-                "Unable to reach CoreService."
+                "Connection to the background service was interrupted. Reconnecting may restore updates."
             },
         );
         result.retryable = true;
+        result.details = serde_json::json!({
+            "timeout": error.is_timeout(), "connect": error.is_connect(),
+            "body": error.is_body(), "decode": error.is_decode(),
+        });
         result
     }
 }
@@ -116,6 +120,7 @@ pub enum BridgeEvent {
         mode: crate::sidecar::ConnectionMode,
         data_dir: Option<String>,
         log_path: Option<String>,
+        diagnostic_log_path: Option<String>,
     },
 }
 
@@ -125,6 +130,8 @@ pub struct Subscription {
     pub session_id: Option<String>,
     pub run_id: Option<String>,
     pub after: Option<String>,
+    #[serde(default)]
+    pub exclude_deltas: bool,
 }
 
 pub type EventSink = std::sync::Arc<dyn Fn(BridgeEvent) -> bool + Send + Sync>;

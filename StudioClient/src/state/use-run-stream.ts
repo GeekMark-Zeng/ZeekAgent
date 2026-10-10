@@ -42,6 +42,17 @@ export function useRunStream(runId: string) {
             )
               return;
             const type = event.event.type;
+            if (["run.status", "run.finished"].includes(type)) {
+              // Status events carry a version, not the final elapsed time or full run.
+              void api
+                .read("getRun", { path: { run_id: runId } }, true)
+                .then((run) => {
+                  if (!disposed) projection.replaceRun(record(run));
+                })
+                .catch((error) => {
+                  if (!disposed) notice(error.message);
+                });
+            }
             if (type === "message.completed" || type === "message.failed") {
               const id = text(event.event.payload.message_id);
               if (id)

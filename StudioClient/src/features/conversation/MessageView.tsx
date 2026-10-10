@@ -69,20 +69,17 @@ export const MessageView = memo(function MessageView({
         data-message-id={text(message.id)}
       >
         <div className="message-content">
-          <header>
+          <header
+            className={
+              message.role !== "user" &&
+              !pinned &&
+              !["failed", "superseded"].includes(text(message.status))
+                ? "message-toolbar"
+                : undefined
+            }
+          >
             {message.role === "user" && <strong>You</strong>}
-            <time>
-              {text(message.created_at)
-                ? new Date(text(message.created_at)).toLocaleTimeString([], {
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })
-                : ""}
-            </time>
             {pinned && <Badge>Pinned</Badge>}
-            {message.status === "streaming" && (
-              <Badge tone="blue">Streaming</Badge>
-            )}
             {["failed", "superseded"].includes(text(message.status)) && (
               <Badge>{text(message.status)}</Badge>
             )}

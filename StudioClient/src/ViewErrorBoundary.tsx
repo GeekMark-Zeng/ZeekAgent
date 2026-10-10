@@ -1,6 +1,7 @@
-import { Component, type ReactNode } from "react";
+import { Component, type ReactNode, type ErrorInfo } from "react";
 import { Button, Glyph } from "./ui";
 import { Localized } from "./i18n";
+import { reportClientError } from "./bridge/diagnostics";
 
 interface Props {
   children: ReactNode;
@@ -20,6 +21,9 @@ export class ViewErrorBoundary extends Component<Props, State> {
     return props.resetKey !== state.resetKey
       ? { error: null, resetKey: props.resetKey }
       : null;
+  }
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    reportClientError("react", error, info.componentStack || "");
   }
   render() {
     const { error } = this.state;

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useCurrentSession } from "../../state/queries";
 import { useClient } from "../../state/client-context";
 import { useRunStream } from "../../state/use-run-stream";
@@ -32,7 +32,6 @@ import { resourceUnavailable } from "../../state/resource-errors";
 import { RunFailureNotice } from "./RunFailureNotice";
 import { RunActivity } from "./RunActivity";
 import { currentTools } from "./tool-presentation";
-import { PlanOutcome } from "./PlanOutcome";
 import { ActivityIndicator } from "./ActivityIndicator";
 
 export function ConversationPage({
@@ -103,6 +102,12 @@ function SessionConversation({
   }));
   const [pendingInput, setPendingInput] = useState<RecordValue | null>(null);
   const [viewingAgent, setViewingAgent] = useState("");
+  const [conversationHeader, setConversationHeader] =
+    useState<HTMLDivElement | null>(null);
+  const selectMain = useRef<(() => void) | null>(null);
+  const registerMainSelect = useCallback((select: (() => void) | null) => {
+    selectMain.current = select;
+  }, []);
   const [toolbarTarget, setToolbarTarget] = useState<HTMLDivElement | null>(
     null,
   );
@@ -114,13 +119,13 @@ function SessionConversation({
   const copyId = text(session.working_copy_id);
   const copy = useWorkingCopy(copyId);
   const t = useTranslation();
+  const view = useRunStream(runId);
   const messages = useQuery(
     "listMessages",
     { path: { session_id: selectedSessionId } },
-    !!selectedSessionId,
+    !!selectedSessionId && !view.loaded,
   );
   const runQuery = useQuery("getRun", { path: { run_id: runId } }, !!runId);
-  const view = useRunStream(runId);
   const run =
     !view.loaded || number(runQuery.row.version) > number(view.run.version)
       ? runQuery.row
@@ -171,6 +176,9 @@ function SessionConversation({
     <Localized>
       <div className="conversation-layout">
         <DockLayout
+          onConversationHeader={setConversationHeader}
+          onSelectConversation={() => selectMain.current?.()}
+          conversationSelected={!viewingAgent}
           controller={dock}
           toolbar={
             <Localized>
@@ -311,6 +319,10 @@ function SessionConversation({
                             activeTools={activeTools}
                             run={run}
                             onViewChange={changeView}
+                            tabsTarget={conversationHeader}
+                            registerMainSelect={registerMainSelect}
+                            session={session}
+                            onRun={setRunId}
                           />
                         )}
                         <div hidden={!!viewingAgent}>
@@ -366,11 +378,6 @@ function SessionConversation({
                             </p>
                           )}
                           <RunFailureNotice run={run} />
-                          <PlanOutcome
-                            session={session}
-                            run={run}
-                            onRun={setRunId}
-                          />
                           {!view.loaded && !!messages.row.next_cursor && (
                             <Button
                               onClick={() =>

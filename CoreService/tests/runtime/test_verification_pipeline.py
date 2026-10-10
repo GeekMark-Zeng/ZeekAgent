@@ -11,6 +11,7 @@ from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_mutations import services
 from tests.runtime.test_file_tools import tool_stream, workspace_session
 from tests.runtime.test_intent_pipeline import json_stream
+from tests.runtime.test_skills import system_text
 from tests.runtime.test_verification_graph import report
 from zeekagent.domain.runs import TurnCreate
 from zeekagent.persistence.blobs import content_digest
@@ -47,6 +48,20 @@ async def start(execution, session):
     )
     await driver.execute(await runs.claim("verify"))
     return await runs.get(accepted.body["run_id"])
+
+
+@pytest.mark.parametrize("enabled", [True, False])
+async def test_main_agent_is_told_when_the_service_owns_followup_verification(
+    execution, tmp_path, enabled
+):
+    session = await configure(execution, tmp_path)
+    document = json.loads(execution[4].read_text())
+    document["settings"]["pipeline"]["verification"]["enabled"] = enabled
+    execution[4].write_text(json.dumps(document))
+    run = await start(execution, session)
+    assert run.status == "succeeded"
+    prompt = system_text(execution[3][0])
+    assert ("service schedules the configured verification checks" in prompt) is enabled
 
 
 @pytest.mark.parametrize("native", [True, False])

@@ -54,6 +54,13 @@ export class RunProjection {
     clearTimeout(this.notification);
     this.notification = undefined;
   }
+  replaceRun(run: RecordValue) {
+    if (
+      run.id === this.view.run.id &&
+      number(run.version) >= number(this.view.run.version)
+    )
+      this.publish({ run });
+  }
   private notify = () => {
     this.dispose();
     for (const listener of this.listeners) listener();

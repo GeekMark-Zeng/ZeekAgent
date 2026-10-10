@@ -163,7 +163,7 @@ it("shows the first message and animated submission state while session admissio
     name: "Submitting first message",
   });
   expect(pending.textContent).toContain(
-    "Waiting for CoreService to accept the message",
+    "Waiting for the background service to accept the message",
   );
   expect(
     document.querySelector(".pending-first-message .markdown-body")

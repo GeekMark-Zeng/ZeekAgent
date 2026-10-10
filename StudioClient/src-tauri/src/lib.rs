@@ -1,4 +1,7 @@
 pub mod bridge;
+pub mod diagnostics;
+#[cfg(windows)]
+pub mod process_monitor;
 pub mod provider_runtime;
 pub mod sidecar;
 pub mod system_fonts;
@@ -10,6 +13,7 @@ pub mod commands;
 #[cfg(feature = "desktop")]
 pub fn run() {
     use tauri::Manager;
+    diagnostics::install_panic_hook();
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
@@ -44,6 +48,23 @@ pub fn run() {
                 Some(profile) => paths.with_profile(std::path::Path::new(&profile))?,
                 None => paths,
             };
+            if let Some(log_dir) = paths.log_path.parent() {
+                let log = log_dir.join(if cfg!(debug_assertions) {
+                    "studio-dev.log"
+                } else {
+                    "studio.log"
+                });
+                if let Err(error) = diagnostics::initialize(&log) {
+                    eprintln!("Unable to open desktop diagnostic log: {error}");
+                }
+                #[cfg(windows)]
+                if let Err(error) = process_monitor::spawn(&log.with_extension("process.log")) {
+                    diagnostics::record(
+                        "process_monitor_failed",
+                        serde_json::json!({"error": error.to_string()}),
+                    );
+                }
+            }
             app.manage(commands::BridgeState::new(paths)?);
             let handle = app.handle().clone();
             tauri::async_runtime::spawn(async move {
@@ -62,7 +83,8 @@ pub fn run() {
             commands::download_file,
             commands::choose_directory,
             commands::list_system_fonts,
-            commands::open_external
+            commands::open_external,
+            commands::record_client_diagnostic
         ])
         .build(tauri::generate_context!())
         .expect("Unable to run ZeekAgent Studio");
@@ -72,6 +94,10 @@ pub fn run() {
             if code.is_none() || !exiting.load(std::sync::atomic::Ordering::SeqCst) {
                 api.prevent_exit();
                 if !exiting.swap(true, std::sync::atomic::Ordering::SeqCst) {
+                    diagnostics::record(
+                        "desktop_exit_requested",
+                        serde_json::json!({"code": code}),
+                    );
                     let handle = handle.clone();
                     tauri::async_runtime::spawn(async move {
                         handle.state::<commands::BridgeState>().shutdown().await;

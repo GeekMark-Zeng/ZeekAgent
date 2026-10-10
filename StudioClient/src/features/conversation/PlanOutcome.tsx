@@ -25,10 +25,12 @@ export function PlanOutcome({
   session,
   run,
   onRun,
+  allowBuild = true,
 }: {
   session: RecordValue;
   run: RecordValue;
   onRun: (id: string) => void;
+  allowBuild?: boolean;
 }) {
   const { api, connected, endpoint, notice } = useClient();
   const t = useTranslation();
@@ -52,6 +54,7 @@ export function PlanOutcome({
       record(phase.intent).intent === "plan",
   );
   const ready =
+    allowBuild &&
     planned &&
     planOnly &&
     run.status === "succeeded" &&
@@ -180,7 +183,7 @@ export function PlanOutcome({
       const response = await api.mutate("createTurn", attempt);
       const id = text(record(response.data).run_id);
       if (!id)
-        throw new Error(t("CoreService did not return the accepted run."));
+        throw new Error(t("The background service did not confirm the accepted run."));
       if (current(generation)) {
         attempts.delete(key);
         onRun(id);

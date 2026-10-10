@@ -47,7 +47,7 @@ impl CoreClient {
                     {
                         failure = Some(ClientError::new(
                             "invalid_sse",
-                            "CoreService did not return an event stream.",
+                            "The background service did not return live updates.",
                         ));
                     } else {
                         if !sink(BridgeEvent::StreamState {
@@ -77,16 +77,17 @@ impl CoreClient {
                                 }
                             };
                             for frame in frames {
-                                let event = match serde_json::from_str(&frame.data) {
-                                    Ok(event) => event,
-                                    Err(_) => {
-                                        failure = Some(ClientError::new(
-                                            "invalid_sse",
-                                            "Service event data was not JSON.",
-                                        ));
-                                        break;
-                                    }
-                                };
+                                let event: serde_json::Value =
+                                    match serde_json::from_str(&frame.data) {
+                                        Ok(event) => event,
+                                        Err(_) => {
+                                            failure = Some(ClientError::new(
+                                                "invalid_sse",
+                                                "Service event data was not JSON.",
+                                            ));
+                                            break;
+                                        }
+                                    };
                                 let Some(next_cursor) = frame.id.filter(|value| !value.is_empty())
                                 else {
                                     failure = Some(ClientError::new(
@@ -95,6 +96,32 @@ impl CoreClient {
                                     ));
                                     break;
                                 };
+                                if let Some(kind) =
+                                    event.get("type").and_then(serde_json::Value::as_str)
+                                {
+                                    // The inventory stream has no transcript consumer. Preserve
+                                    // resume continuity without duplicating every token over IPC.
+                                    if subscription.exclude_deltas && kind.ends_with(".delta") {
+                                        cursor = Some(next_cursor);
+                                        delay = frame.retry_ms.unwrap_or(500).clamp(250, 10000);
+                                        continue;
+                                    }
+                                    if matches!(
+                                        kind,
+                                        "run.status"
+                                            | "run.finished"
+                                            | "phase.change"
+                                            | "recovery.required"
+                                    ) {
+                                        crate::diagnostics::record(
+                                            "run_event",
+                                            serde_json::json!({
+                                                "type": kind, "run_id": event.get("run_id"), "generation": event.get("generation"),
+                                                "status": event.pointer("/payload/status"), "phase": event.pointer("/payload/phase"),
+                                            }),
+                                        );
+                                    }
+                                }
                                 if !sink(BridgeEvent::StreamEvent {
                                     subscription_id: id.clone(),
                                     cursor: next_cursor.clone(),
@@ -119,6 +146,13 @@ impl CoreClient {
                 }
             }
             if let Some(error) = failure.as_ref() {
+                crate::diagnostics::record(
+                    "stream_interrupted",
+                    serde_json::json!({
+                        "subscription_id": id, "run_id": subscription.run_id,
+                        "code": error.code, "status": error.status,
+                    }),
+                );
                 if error.status == Some(410) || (!error.retryable && error.status != Some(429)) {
                     let state = if error.status == Some(410) {
                         "reset_required"

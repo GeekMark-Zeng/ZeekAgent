@@ -1,5 +1,5 @@
 import { request, type RequestOptions } from "../bridge/channel-client";
-import type { ServiceResponse } from "../bridge/protocol";
+import type { ServiceResponse, ServiceEvent } from "../bridge/protocol";
 import type { OperationId } from "../contracts/operation-types";
 import operations from "../contracts/operations.json";
 import {
@@ -160,9 +160,20 @@ export class CoreApi {
       loading: false,
     });
   }
-  refresh(operation?: OperationId) {
+  refresh(
+    operation?: OperationId,
+    scope?: Pick<ServiceEvent, "run_id" | "session_id">,
+  ) {
     for (const query of this.queries.values())
-      if (!operation || query.operation === operation)
+      if (
+        (!operation || query.operation === operation) &&
+        (!scope ||
+          (["run_id", "session_id"] as const).every((key) => {
+            const queried =
+              query.options.path?.[key] || query.options.query?.[key];
+            return !queried || !scope[key] || queried === scope[key];
+          }))
+      )
         void this.read(query.operation, query.options, true).catch(() => {});
   }
   async mutate(operation: OperationId, options: RequestOptions = {}) {

@@ -22,6 +22,7 @@ import { DraftSessionCreation } from "./draft-session";
 import { useComposerHeight } from "./use-composer-height";
 import { useWorkspaceAvailability } from "../workspaces/use-workspace-availability";
 import { WorkspaceDirectoryNotice } from "../workspaces/WorkspaceDirectoryNotice";
+import { ResumeRunButton } from "./ResumeRunButton";
 const creations = new Map<string, DraftSessionCreation>();
 const requestIds = new Map<string, string>();
 const drafts = new Map<string, string>();
@@ -267,9 +268,8 @@ export function Composer({
     const runId = text(run.id);
     if (
       !runId ||
-      !busy ||
+      run.status !== "running" ||
       !connected ||
-      run.status === "cancelling" ||
       pendingCancellation.current === runId
     )
       return;
@@ -402,13 +402,33 @@ export function Composer({
                 </div>
                 <div className="composer-actions">
                   {controls}
-                  {busy ? (
+                  {run.status === "paused" ? (
+                    <ResumeRunButton
+                      run={run}
+                      blocked={directoryBlocked || updatingSettings}
+                      onRun={onRun}
+                    />
+                  ) : busy ? (
                     <IconButton
                       className="send-button stop-button"
-                      icon="stop"
-                      label="Cancel run"
+                      icon={
+                        run.status === "running" || run.status === "cancelling"
+                          ? "stop"
+                          : "clock"
+                      }
+                      label={
+                        run.status === "queued"
+                          ? "Waiting to start"
+                          : run.status === "waiting_approval"
+                            ? "Waiting for approval"
+                            : run.status === "waiting_input"
+                              ? "Waiting for your answer"
+                              : run.status === "recovery_required"
+                                ? "Recovery required"
+                                : "Cancel run"
+                      }
                       disabled={
-                        !connected || cancelling || run.status === "cancelling"
+                        !connected || cancelling || run.status !== "running"
                       }
                       onClick={() => void cancel()}
                     />
@@ -452,7 +472,7 @@ export function Composer({
           <span>
             <kbd>/</kbd> Commands <kbd>@</kbd> Agents
           </span>
-          {busy && connected && !steeringBlocked && (
+          {busy && run.status !== "paused" && connected && !steeringBlocked && (
             <span className="composer-running-hint">
               {busyAction === "steer"
                 ? "Press Enter to steer the running task"

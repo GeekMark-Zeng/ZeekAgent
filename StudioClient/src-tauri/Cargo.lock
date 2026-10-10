@@ -5662,6 +5662,7 @@ dependencies = [
  "font-kit",
  "futures-util",
  "mime_guess",
+ "regex",
  "reqwest",
  "serde",
  "serde_json",
@@ -5675,6 +5676,7 @@ dependencies = [
  "tokio-util",
  "url",
  "uuid",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]

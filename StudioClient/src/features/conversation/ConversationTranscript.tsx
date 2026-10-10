@@ -5,6 +5,8 @@ import { useTranslation } from "../../i18n";
 import { IconButton } from "../../ui";
 import { MessageView } from "./MessageView";
 import type { ServiceEvent } from "../../bridge/protocol";
+import { ConversationTimeline } from "./ConversationTimeline";
+import { createPortal } from "react-dom";
 
 function nestedInvocation(invocation: RecordValue) {
   return !!invocation.parent_id || invocation.kind === "subagent";
@@ -35,12 +37,20 @@ export function ConversationTranscript({
   activeTools = [],
   run,
   onViewChange,
+  session,
+  onRun,
+  tabsTarget,
+  registerMainSelect,
 }: {
   messages: RecordValue[];
   invocations: RecordValue[];
   activeTools?: ServiceEvent[];
   run: RecordValue;
   onViewChange?: (invocationId: string) => void;
+  session?: RecordValue;
+  onRun?: (id: string) => void;
+  tabsTarget?: HTMLElement | null;
+  registerMainSelect?: (select: (() => void) | null) => void;
 }) {
   const { api, connected } = useClient();
   const t = useTranslation();
@@ -55,6 +65,10 @@ export function ConversationTranscript({
     onViewChange?.(id);
     setSelected(id);
   };
+  useEffect(() => {
+    registerMainSelect?.(() => select(""));
+    return () => registerMainSelect?.(null);
+  }, [registerMainSelect, selected, onViewChange]);
   const known = useMemo(() => {
     const result = { ...resolved };
     for (const item of invocations) {
@@ -127,52 +141,49 @@ export function ConversationTranscript({
     if (!id) return true;
     return !!known[id] && !nestedInvocation(known[id]);
   });
-  return (
-    <div className="conversation-transcript">
-      {tabs.length > 0 && (
-        <div
-          className="agent-tabs"
-          role="tablist"
-          aria-label={t("Conversation tabs")}
-        >
+  const tabBar = tabs.length > 0 && (
+    <div
+      className="agent-tabs"
+      role="tablist"
+      aria-label={t("Conversation tabs")}
+    >
+      {!tabsTarget && (
+        <button role="tab" aria-selected={!selected} onClick={() => select("")}>
+          {t("Conversation")}
+        </button>
+      )}
+      {tabs.map((id) => (
+        <div className="agent-tab" key={id}>
           <button
             role="tab"
-            aria-selected={!selected}
-            onClick={() => select("")}
+            aria-selected={selected === id}
+            onClick={() => select(id)}
           >
-            {t("Conversation")}
-          </button>
-          {tabs.map((id) => (
-            <div className="agent-tab" key={id}>
-              <button
-                role="tab"
-                aria-selected={selected === id}
-                onClick={() => select(id)}
-              >
-                {known[id] && (
-                  <span
-                    className={
-                      running(known[id]) ? "agent-spinner" : "agent-finished"
-                    }
-                    aria-hidden="true"
-                  />
-                )}
-                {name(known[id] || {})}
-              </button>
-              <IconButton
-                icon="close"
-                label={`${t("Close panel")}: ${name(known[id] || {})}`}
-                onClick={() => {
-                  setTabs((previous) =>
-                    previous.filter((value) => value !== id),
-                  );
-                  if (selected === id) select("");
-                }}
+            {known[id] && (
+              <span
+                className={
+                  running(known[id]) ? "agent-spinner" : "agent-finished"
+                }
+                aria-hidden="true"
               />
-            </div>
-          ))}
+            )}
+            {name(known[id] || {})}
+          </button>
+          <IconButton
+            icon="close"
+            label={`${t("Close panel")}: ${name(known[id] || {})}`}
+            onClick={() => {
+              setTabs((previous) => previous.filter((value) => value !== id));
+              if (selected === id) select("");
+            }}
+          />
         </div>
-      )}
+      ))}
+    </div>
+  );
+  return (
+    <div className="conversation-transcript">
+      {tabsTarget ? createPortal(tabBar, tabsTarget) : tabBar}
       <div
         role="tabpanel"
         aria-label={
@@ -191,14 +202,25 @@ export function ConversationTranscript({
             )}
           </div>
         )}
-        {visible.map((message) => (
-          <MessageView
-            key={text(message.id)}
-            message={message}
+        {!selected && session && onRun ? (
+          <ConversationTimeline
+            messages={visible}
+            invocations={known}
+            run={run}
+            session={session}
             activeTools={activeTools}
-            hideDelegations={!selected}
+            onRun={onRun}
           />
-        ))}
+        ) : (
+          visible.map((message) => (
+            <MessageView
+              key={text(message.id)}
+              message={message}
+              activeTools={activeTools}
+              hideDelegations={!selected}
+            />
+          ))
+        )}
         {selected && !visible.length && (
           <p className="muted small">{t("Waiting for agent output…")}</p>
         )}
@@ -212,7 +234,13 @@ export function ConversationTranscript({
                 aria-label={`${t("Open agent output")}: ${name(item)}`}
                 data-tooltip={`${name(item)} · ${t(text(item.status))}`}
               >
-                <AgentStatus running={running(item)} />
+                <span
+                  className={running(item) ? "agent-spinner" : "agent-finished"}
+                  aria-hidden="true"
+                />
+                <span className="delegation-name" data-no-i18n>
+                  {name(item)}
+                </span>
               </button>
             ))}
           </div>

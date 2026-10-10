@@ -14,7 +14,7 @@ function requireDesktop() {
   if (!isTauri())
     throw new ServiceError({
       code: "desktop_required",
-      message: "Open ZeekAgent Studio to connect to CoreService.",
+      message: "Open ZeekAgent Studio to connect to the background service.",
       retryable: false,
     });
 }
@@ -127,7 +127,12 @@ export async function configureConnection(
   return event;
 }
 export function subscribe(
-  scope: { session_id?: string; run_id?: string; after?: string },
+  scope: {
+    session_id?: string;
+    run_id?: string;
+    after?: string;
+    exclude_deltas?: boolean;
+  },
   onEvent: (event: BridgeEvent) => void,
 ) {
   requireDesktop();

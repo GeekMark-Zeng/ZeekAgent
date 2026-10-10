@@ -114,7 +114,10 @@ impl CoreClient {
             Value::Null
         } else if is_json {
             serde_json::from_slice(&body).map_err(|_| {
-                ClientError::new("invalid_response", "CoreService returned invalid JSON.")
+                ClientError::new(
+                    "invalid_response",
+                    "The background service returned an invalid response.",
+                )
             })?
         } else {
             Value::Null
@@ -130,7 +133,7 @@ impl CoreClient {
                 message: error
                     .get("message")
                     .and_then(Value::as_str)
-                    .unwrap_or("CoreService rejected this request.")
+                    .unwrap_or("The background service rejected this request.")
                     .into(),
                 retryable: error
                     .get("retryable")

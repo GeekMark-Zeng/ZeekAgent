@@ -45,6 +45,11 @@ import {
 
 const ContentContext = createContext<Partial<Record<PanelId, ReactNode>>>({});
 const InspectorContext = createContext({ transient: false, close: () => {} });
+const ConversationHeaderContext = createContext<{
+  register?: (target: HTMLDivElement | null) => void;
+  selectMain?: () => void;
+  mainSelected: boolean;
+}>({ mainSelected: true });
 function Panel({ api }: IDockviewPanelProps) {
   const content = useContext(ContentContext);
   return (
@@ -65,11 +70,16 @@ const theme = {
 function Tab({ api, tabLocation }: IDockviewPanelHeaderProps) {
   const t = useTranslation();
   const { transient } = useContext(InspectorContext);
+  const conversation = useContext(ConversationHeaderContext);
   const title = t(panelTitles[api.id as PanelId]);
   return (
     <div
       className="studio-dock-tab"
       data-dock-tab={api.id}
+      data-main-selected={
+        api.id === "conversation" ? conversation.mainSelected : undefined
+      }
+      onClick={api.id === "conversation" ? conversation.selectMain : undefined}
       data-tooltip={
         tabLocation === "header"
           ? t("Drag to dock. Shift-drag to float.")
@@ -77,7 +87,10 @@ function Tab({ api, tabLocation }: IDockviewPanelHeaderProps) {
       }
       onKeyDown={(event) => {
         if (event.target !== event.currentTarget) return;
-        if (event.key === "Enter" || event.key === " ") api.setActive();
+        if (event.key === "Enter" || event.key === " ") {
+          api.setActive();
+          if (api.id === "conversation") conversation.selectMain?.();
+        }
       }}
     >
       <Glyph
@@ -116,9 +129,10 @@ function HeaderActions({
 }: IDockviewHeaderActionsProps) {
   const t = useTranslation();
   const inspector = useContext(InspectorContext);
+  const conversation = useContext(ConversationHeaderContext);
   if (!activePanel) return null;
-  if (inspector.transient)
-    return activePanel.id === "conversation" ? null : (
+  if (inspector.transient && activePanel.id !== "conversation")
+    return (
       <IconButton
         icon="close"
         label="Close inspector"
@@ -127,61 +141,70 @@ function HeaderActions({
     );
   const id = activePanel.id as PanelId;
   return (
-    <MenuSelect
-      label="Panel actions"
-      value=""
-      icon="more"
-      className="dock-icon-menu"
-      hint="Drag to dock. Shift-drag to float."
-      options={[
-        ...(["left", "right", "top", "bottom"] as const).map((value) => ({
-          value,
-          label: t(`Dock ${value}`),
-          icon: dockDirectionIcons[value],
-        })),
-        {
-          value: "float",
-          label: t("Float panel"),
-          icon: menuControlIcons.float,
-        },
-        {
-          value: "maximize",
-          label: t(
-            api.hasMaximizedGroup() ? "Restore panel size" : "Maximize panel",
-          ),
-          icon: api.hasMaximizedGroup()
-            ? menuControlIcons.restore
-            : menuControlIcons.maximize,
-          disabled: activePanel.api.location.type !== "grid",
-        },
-        ...api.groups
-          .filter(
-            (target) => target.id !== group.id && target.panels.length > 0,
-          )
-          .map((target) => ({
-            value: `merge:${target.id}`,
-            label: `${t("Merge with")}: ${target.panels.map((panel) => t(panelTitles[panel.id as PanelId])).join(" / ")}`,
-            icon: mergePanelIcon(target.panels[0].id as PanelId),
+    <div
+      className={`dock-header-actions ${id === "conversation" ? "conversation-header-actions" : ""}`}
+    >
+      {id === "conversation" && (
+        <div className="conversation-tabs-slot" ref={conversation.register} />
+      )}
+      <MenuSelect
+        label="Panel actions"
+        value=""
+        icon="more"
+        className="dock-icon-menu"
+        hint="Drag to dock. Shift-drag to float."
+        options={[
+          ...(["left", "right", "top", "bottom"] as const).map((value) => ({
+            value,
+            label: t(`Dock ${value}`),
+            icon: dockDirectionIcons[value],
           })),
-        {
-          value: "close",
-          label: t("Close panel"),
-          icon: menuControlIcons.close,
-          disabled: id === "conversation",
-        },
-      ]}
-      onChange={(value) => {
-        if (value === "close") activePanel.api.close();
-        else if (value === "maximize") {
-          if (api.hasMaximizedGroup()) api.exitMaximizedGroup();
-          else activePanel.api.maximize();
-        } else if (value.startsWith("merge:")) {
-          const target = api.groups.find((item) => item.id === value.slice(6));
-          api.exitMaximizedGroup();
-          if (target) activePanel.api.moveTo({ group: target });
-        } else movePanel(api, id, value as DockDestination);
-      }}
-    />
+          {
+            value: "float",
+            label: t("Float panel"),
+            icon: menuControlIcons.float,
+          },
+          {
+            value: "maximize",
+            label: t(
+              api.hasMaximizedGroup() ? "Restore panel size" : "Maximize panel",
+            ),
+            icon: api.hasMaximizedGroup()
+              ? menuControlIcons.restore
+              : menuControlIcons.maximize,
+            disabled: activePanel.api.location.type !== "grid",
+          },
+          ...api.groups
+            .filter(
+              (target) => target.id !== group.id && target.panels.length > 0,
+            )
+            .map((target) => ({
+              value: `merge:${target.id}`,
+              label: `${t("Merge with")}: ${target.panels.map((panel) => t(panelTitles[panel.id as PanelId])).join(" / ")}`,
+              icon: mergePanelIcon(target.panels[0].id as PanelId),
+            })),
+          {
+            value: "close",
+            label: t("Close panel"),
+            icon: menuControlIcons.close,
+            disabled: id === "conversation",
+          },
+        ]}
+        onChange={(value) => {
+          if (value === "close") activePanel.api.close();
+          else if (value === "maximize") {
+            if (api.hasMaximizedGroup()) api.exitMaximizedGroup();
+            else activePanel.api.maximize();
+          } else if (value.startsWith("merge:")) {
+            const target = api.groups.find(
+              (item) => item.id === value.slice(6),
+            );
+            api.exitMaximizedGroup();
+            if (target) activePanel.api.moveTo({ group: target });
+          } else movePanel(api, id, value as DockDestination);
+        }}
+      />
+    </div>
   );
 }
 
@@ -189,10 +212,16 @@ export function DockLayout({
   panels,
   toolbar,
   controller,
+  onConversationHeader,
+  onSelectConversation,
+  conversationSelected = true,
 }: {
   panels: Record<PanelId, ReactNode>;
   toolbar: ReactNode;
   controller: RefObject<DockviewApi | null>;
+  onConversationHeader?: (target: HTMLDivElement | null) => void;
+  onSelectConversation?: () => void;
+  conversationSelected?: boolean;
 }) {
   const t = useTranslation();
   const { preferences } = usePreferences();
@@ -267,79 +296,90 @@ export function DockLayout({
     };
   }, [inspector.compact, inspector.open]);
   return (
-    <ContentContext.Provider value={panels}>
-      <InspectorContext.Provider
-        value={{
-          transient: inspector.transient,
-          close: () => responsive.current?.close(),
-        }}
-      >
-        <div className="session-toolbar dock-toolbar">
-          {toolbar}
-          <IconButton
-            className="icon-button inspector-toggle"
-            icon="sidebar"
-            label="Toggle inspector"
-            aria-expanded={inspector.open}
-            disabled={!api}
-            onClick={() => responsive.current?.toggle()}
-          />
-          <MenuSelect
-            label="Panel layout"
-            value=""
-            icon="layout"
-            className="dock-icon-menu"
-            disabled={!api}
-            hint="Drag to dock. Shift-drag to float."
-            options={[
-              ...panelIds.map((id) => ({
-                value: id,
-                label: t(panelTitles[id]),
-                icon: panelIcons[id],
-              })),
-              {
-                value: "reset",
-                label: t("Restore default layout"),
-                icon: menuControlIcons.reset,
-              },
-            ]}
-            onChange={(value) => {
-              if (!api) return;
-              if (value === "reset" && defaults.current) {
-                responsive.current?.reset(defaults.current);
-              } else showPanel(api, value as PanelId, t);
-            }}
-          />
-        </div>
-        <div
-          className={`studio-dock ${inspector.transient ? "inspector-collapsed" : ""}`}
-          aria-label={t("Panel layout")}
-          onPointerDownCapture={inspector.transient ? undefined : floatingDrag}
+    <ConversationHeaderContext.Provider
+      value={{
+        register: onConversationHeader,
+        selectMain: onSelectConversation,
+        mainSelected: conversationSelected,
+      }}
+    >
+      <ContentContext.Provider value={panels}>
+        <InspectorContext.Provider
+          value={{
+            transient: inspector.transient,
+            close: () => responsive.current?.close(),
+          }}
         >
-          <DockviewReact
-            components={components}
-            onReady={ready}
-            theme={theme}
-            defaultTabComponent={Tab}
-            rightHeaderActionsComponent={HeaderActions}
-            defaultRenderer="always"
-            messages={{
-              panelOpened: (title) => `${t("Opened panel")}: ${title}`,
-              panelClosed: (title) => `${t("Closed panel")}: ${title}`,
-              groupMaximized: (title) => `${t("Maximize panel")}: ${title}`,
-              groupRestored: (title) => `${t("Restore panel size")}: ${title}`,
-              groupFloated: (title) => `${t("Float panel")}: ${title}`,
-              groupDocked: (title) => `${t("Docked panel")}: ${title}`,
-              closeTab: (title) => `${t("Close panel")}: ${title}`,
-              closeTabPlain: () => t("Close panel"),
-            }}
-            dndStrategy="pointer"
-            floatingGroupBounds="boundedWithinViewport"
-            noPanelsOverlay="emptyGroup"
-            disableAutoResizing={false}
-          />
-        </div>
-      </InspectorContext.Provider>
-    </ContentContext.Provider>
+          <div className="session-toolbar dock-toolbar">
+            {toolbar}
+            <IconButton
+              className="icon-button inspector-toggle"
+              icon="sidebar"
+              label="Toggle inspector"
+              aria-expanded={inspector.open}
+              disabled={!api}
+              onClick={() => responsive.current?.toggle()}
+            />
+            <MenuSelect
+              label="Panel layout"
+              value=""
+              icon="layout"
+              className="dock-icon-menu"
+              disabled={!api}
+              hint="Drag to dock. Shift-drag to float."
+              options={[
+                ...panelIds.map((id) => ({
+                  value: id,
+                  label: t(panelTitles[id]),
+                  icon: panelIcons[id],
+                })),
+                {
+                  value: "reset",
+                  label: t("Restore default layout"),
+                  icon: menuControlIcons.reset,
+                },
+              ]}
+              onChange={(value) => {
+                if (!api) return;
+                if (value === "reset" && defaults.current) {
+                  responsive.current?.reset(defaults.current);
+                } else showPanel(api, value as PanelId, t);
+              }}
+            />
+          </div>
+          <div
+            className={`studio-dock ${inspector.transient ? "inspector-collapsed" : ""}`}
+            aria-label={t("Panel layout")}
+            onPointerDownCapture={
+              inspector.transient ? undefined : floatingDrag
+            }
+          >
+            <DockviewReact
+              components={components}
+              onReady={ready}
+              theme={theme}
+              defaultTabComponent={Tab}
+              rightHeaderActionsComponent={HeaderActions}
+              defaultRenderer="always"
+              messages={{
+                panelOpened: (title) => `${t("Opened panel")}: ${title}`,
+                panelClosed: (title) => `${t("Closed panel")}: ${title}`,
+                groupMaximized: (title) => `${t("Maximize panel")}: ${title}`,
+                groupRestored: (title) =>
+                  `${t("Restore panel size")}: ${title}`,
+                groupFloated: (title) => `${t("Float panel")}: ${title}`,
+                groupDocked: (title) => `${t("Docked panel")}: ${title}`,
+                closeTab: (title) => `${t("Close panel")}: ${title}`,
+                closeTabPlain: () => t("Close panel"),
+              }}
+              dndStrategy="pointer"
+              floatingGroupBounds="boundedWithinViewport"
+              noPanelsOverlay="emptyGroup"
+              disableAutoResizing={false}
+            />
+          </div>
+        </InspectorContext.Provider>
+      </ContentContext.Provider>
+    </ConversationHeaderContext.Provider>
   );
 }

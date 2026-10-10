@@ -21,6 +21,23 @@ fn request(operation: &str) -> ServiceRequest {
         body: None,
     }
 }
+
+#[tokio::test]
+async fn unreachable_service_has_a_product_message_without_internal_names() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let client = CoreClient::new(&format!("http://{}", listener.local_addr().unwrap())).unwrap();
+    drop(listener);
+    let error = client
+        .request(&request("getHealth"), &CancellationToken::new())
+        .await
+        .unwrap_err();
+    assert_eq!(error.code, "connection_failed");
+    assert_eq!(
+        error.message,
+        "Connection to the background service was interrupted. Reconnecting may restore updates."
+    );
+    assert!(error.retryable);
+}
 fn response(status: u16, content_type: &str, body: &str) -> String {
     format!(
         "HTTP/1.1 {status} Response\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nConnection: close\r\nETag: \"7\"\r\nX-Request-ID: req_server\r\n\r\n{body}",
@@ -247,6 +264,7 @@ async fn reconnects_with_the_sse_cursor_instead_of_the_event_id() {
                 session_id: None,
                 run_id: Some("r1".into()),
                 after: None,
+                exclude_deltas: false,
             },
             token,
             sink,
@@ -283,6 +301,7 @@ async fn expired_cursor_requests_snapshot_recovery_without_skipping_forward() {
                 session_id: None,
                 run_id: Some("r1".into()),
                 after: Some("expired".into()),
+                exclude_deltas: false,
             },
             CancellationToken::new(),
             Arc::new(move |event| {
@@ -295,6 +314,52 @@ async fn expired_cursor_requests_snapshot_recovery_without_skipping_forward() {
         matches!(&events.lock().unwrap()[0],BridgeEvent::StreamState{state,error:Some(error),..} if state=="reset_required" && error.status==Some(410))
     );
     assert_eq!(captured.await.unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn metadata_subscription_skips_delta_delivery_but_resumes_after_its_cursor() {
+    let first = "id: delta_cursor\ndata: {\"type\":\"reasoning.delta\",\"sequence\":1}\n\n";
+    let second = "id: status_cursor\ndata: {\"type\":\"run.status\",\"sequence\":2}\n\n";
+    let (client, captured) = server(vec![
+        response(200, "text/event-stream", first),
+        response(200, "text/event-stream", second),
+    ])
+    .await;
+    let token = CancellationToken::new();
+    let stop = token.clone();
+    let events = Arc::new(Mutex::new(Vec::new()));
+    let observed = events.clone();
+    let subscription = serde_json::from_value(json!({
+        "subscription_id": "global", "exclude_deltas": true,
+    }))
+    .unwrap();
+    tokio::time::timeout(
+        Duration::from_secs(4),
+        client.subscribe(
+            subscription,
+            token,
+            Arc::new(move |event| {
+                if let BridgeEvent::StreamEvent { cursor, event, .. } = event {
+                    observed.lock().unwrap().push(event);
+                    if cursor == "status_cursor" {
+                        stop.cancel();
+                    }
+                }
+                true
+            }),
+        ),
+    )
+    .await
+    .unwrap();
+    let requests = captured.await.unwrap();
+    assert!(
+        requests[1]
+            .to_lowercase()
+            .contains("last-event-id: delta_cursor")
+    );
+    let events = events.lock().unwrap();
+    assert_eq!(events.len(), 1);
+    assert_eq!(events[0]["type"], "run.status");
 }
 #[tokio::test]
 async fn failed_digest_never_overwrites_an_existing_download_destination() {

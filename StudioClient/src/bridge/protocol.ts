@@ -14,6 +14,7 @@ export interface ConnectionInfo {
   mode: ConnectionMode;
   data_dir: string | null;
   log_path: string | null;
+  diagnostic_log_path?: string | null;
 }
 export interface ServiceResponse<T = unknown> {
   status: number;

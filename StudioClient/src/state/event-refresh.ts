@@ -1,0 +1,92 @@
+import type { OperationId } from "../contracts/operation-types";
+import type { ServiceEvent } from "../bridge/protocol";
+import type { CoreApi } from "./api";
+
+const operations: Record<string, OperationId[]> = {
+  "run.created": [
+    "getRun",
+    "getSession",
+    "listSessions",
+    "listTurns",
+    "listTurnRuns",
+  ],
+  "run.status": ["getRun", "getSession", "listSessions"],
+  "run.finished": [
+    "getRun",
+    "getSession",
+    "listSessions",
+    "listTurnRuns",
+    "listRunOperations",
+    "listRunArtifacts",
+    "getSessionContext",
+  ],
+  "attempt.started": ["listAttempts"],
+  "attempt.finished": ["listAttempts"],
+  "message.completed": ["listMessages"],
+  "message.failed": ["listMessages"],
+  "tool.execution": ["listRunOperations"],
+  "subagent.event": ["listInvocations"],
+  "workflow.node": ["getRun"],
+  "phase.change": ["getRun"],
+  "approval.request": ["listApprovals"],
+  "approval.resolved": ["listApprovals", "getRun"],
+  "input.request": ["listRunQuestions"],
+  "input.accepted": ["listRunInputs"],
+  "input.applied": ["listRunInputs", "getRun"],
+  "checkpoint.confirmed": ["getRun", "listCheckpoints"],
+  "recovery.required": ["getRun", "listRunOperations"],
+  "token.usage": [],
+  "context.changed": ["getContextPins", "getSessionContext"],
+  "context.compressed": ["getSessionContext"],
+  "memory.changed": ["listMemories"],
+  "changeset.changed": ["listChangeSets"],
+  "artifact.created": ["listRunArtifacts"],
+  "process.status": ["listRunProcesses"],
+  "process.output": [],
+  "job.status": ["getJob", "listSessions", "getSession"],
+};
+
+export class EventRefresh {
+  private states = new Map<string, unknown>();
+  private pending = new Map<
+    string,
+    { operation?: OperationId; scope?: ServiceEvent }
+  >();
+  private timer: ReturnType<typeof setTimeout> | undefined;
+  constructor(private readonly api: CoreApi) {}
+  accept(event: ServiceEvent) {
+    if (event.type.endsWith(".delta")) return;
+    if (event.type === "run.status" && event.run_id) {
+      if (this.states.get(event.run_id) === event.payload.status) return;
+      this.states.set(event.run_id, event.payload.status);
+    }
+    if (event.type === "run.finished" && event.run_id)
+      this.states.delete(event.run_id);
+    if (this.states.size > 500)
+      this.states.delete(this.states.keys().next().value!);
+    const selected = operations[event.type];
+    if (selected) {
+      for (const operation of selected) {
+        const key = `${operation}:${event.run_id || ""}:${event.session_id || ""}`;
+        this.pending.set(key, { operation, scope: event });
+      }
+    } else this.pending.set("all", {});
+    // Use a fixed window, not a trailing debounce that can starve under tool bursts.
+    if (this.pending.size && !this.timer)
+      this.timer = setTimeout(() => this.flush(), 250);
+  }
+  private flush() {
+    this.timer = undefined;
+    const pending = [...this.pending.values()];
+    this.pending.clear();
+    if (pending.some((item) => !item.operation)) this.api.refresh();
+    else
+      for (const { operation, scope } of pending)
+        this.api.refresh(operation, scope);
+  }
+  dispose() {
+    clearTimeout(this.timer);
+    this.pending.clear();
+    this.states.clear();
+  }
+}

@@ -4,6 +4,7 @@ import { records, text, type RecordValue } from "../../state/records";
 import type { ServiceEvent } from "../../bridge/protocol";
 import { ActivityIndicator } from "./ActivityIndicator";
 import { currentTools, toolPresentation } from "./tool-presentation";
+import { RunDuration } from "./RunDuration";
 
 export function RunActivity({
   run,
@@ -100,6 +101,7 @@ export function RunActivity({
           <span className="thinking-indicator">{detail}</span>
         )}
         {tools.length > 1 && <span data-no-i18n>+{tools.length - 1}</span>}
+        <RunDuration run={run} ticking={!uncertain && status === "running"} />
       </div>
     </Localized>
   );

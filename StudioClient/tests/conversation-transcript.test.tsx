@@ -88,6 +88,39 @@ function setup(rows: RecordValue[] = invocations) {
   };
 }
 
+it("places open agent tabs in the supplied top header without a duplicate conversation row", () => {
+  const header = document.createElement("div");
+  header.setAttribute("aria-label", "Top conversation tabs");
+  document.body.append(header);
+  const context = clientContext();
+  localStorage.setItem(
+    "zeek-studio-appearance",
+    JSON.stringify({ language: "en" }),
+  );
+  const { container, unmount } = render(
+    <PreferencesProvider>
+      <ClientTestContext value={context}>
+        <ConversationTranscript
+          messages={messages}
+          invocations={invocations}
+          run={{ id: "r1", status: "running" }}
+          tabsTarget={header}
+        />
+      </ClientTestContext>
+    </PreferencesProvider>,
+  );
+  fireEvent.click(
+    screen.getByRole("button", { name: "Open agent output: tester" }),
+  );
+  expect(header.querySelector('[role="tab"]')?.textContent).toContain("tester");
+  expect(container.querySelector('[role="tablist"]')).toBeNull();
+  expect(screen.getByText("Private tester output")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Close panel: tester" }));
+  expect(screen.getByText("I will check the project")).toBeTruthy();
+  unmount();
+  header.remove();
+});
+
 it("keeps child messages out of the main conversation and opens a streaming agent tab", () => {
   const view = setup();
   expect(screen.getByText("I will check the project")).toBeTruthy();
@@ -95,7 +128,7 @@ it("keeps child messages out of the main conversation and opens a streaming agen
   const chip = screen.getByRole("button", {
     name: "Open agent output: tester",
   });
-  expect(chip.textContent).toBe("Running");
+  expect(chip.textContent).toBe("tester");
   expect(chip.querySelector(".agent-spinner")).not.toBeNull();
   fireEvent.click(chip);
   expect(
@@ -116,7 +149,32 @@ it("keeps child messages out of the main conversation and opens a streaming agen
   expect(
     screen.getByRole("button", { name: "Open agent output: tester" })
       .textContent,
-  ).toBe("Finished");
+  ).toBe("tester");
+});
+
+it("does not add clock timestamps or a second streaming label to agent actions", () => {
+  const context = clientContext();
+  const { container } = render(
+    <PreferencesProvider>
+      <ClientTestContext value={context}>
+        <ConversationTranscript
+          run={{ status: "running" }}
+          invocations={[]}
+          messages={[
+            {
+              id: "action",
+              role: "assistant",
+              status: "streaming",
+              created_at: "2026-10-10T12:24:00Z",
+              content_blocks: [{ type: "text", text: "Checking the project" }],
+            },
+          ]}
+        />
+      </ClientTestContext>
+    </PreferencesProvider>,
+  );
+  expect(container.querySelector("time")).toBeNull();
+  expect(screen.queryByText("Streaming")).toBeNull();
 });
 
 it("resolves historical invocation ownership before showing agent messages", async () => {

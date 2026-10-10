@@ -19,6 +19,21 @@
 .run-activity strong {
   font-weight: 600;
 }
+.run-duration {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.run-completion {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin: 18px 0 24px;
+  color: var(--faint);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
 .run-activity-wave {
   display: inline-flex;
   align-items: center;

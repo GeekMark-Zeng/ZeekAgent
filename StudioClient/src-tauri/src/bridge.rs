@@ -30,8 +30,19 @@ impl BridgeState {
     ) -> Result<ConnectionInfo, ClientError> {
         let _guard = self.connection_lock.lock().await;
         self.disconnect();
-        let info = self.service.connect(endpoint, mode).await?;
+        let info = self
+            .service
+            .connect(endpoint, mode)
+            .await
+            .map_err(|error| {
+                crate::diagnostics::record(
+                    "connection_failed",
+                    serde_json::json!({"code": error.code}),
+                );
+                error
+            })?;
         *self.client.lock().expect("Client lock") = Some(CoreClient::new(&info.endpoint)?);
+        crate::diagnostics::record("connection_ready", serde_json::json!({"mode": info.mode}));
         Ok(info)
     }
     fn disconnect(&self) {
@@ -53,7 +64,7 @@ impl BridgeState {
         let client = client.as_ref().ok_or_else(|| {
             ClientError::new(
                 "service_not_ready",
-                "Connect to CoreService before sending requests.",
+                "Connect to the background service before sending requests.",
             )
         })?;
         uuid::Uuid::parse_str(id).map_err(|_| {
@@ -80,8 +91,21 @@ impl BridgeState {
     }
     pub async fn request(&self, request: &ServiceRequest) -> Result<ServiceResponse, ClientError> {
         let (client, cancel) = self.begin(&request.request_id)?;
+        let started = std::time::Instant::now();
         let result = client.request(request, &cancel).await;
         self.finish(&request.request_id);
+        if let Err(error) = &result {
+            if error.code != "client_cancelled" {
+                crate::diagnostics::record(
+                    "request_failed",
+                    serde_json::json!({
+                        "request_id": request.request_id, "operation": request.operation,
+                        "code": error.code, "status": error.status, "elapsed_ms": started.elapsed().as_millis(),
+                        "transport": if error.code == "connection_failed" { error.details.clone() } else { serde_json::Value::Null },
+                    }),
+                );
+            }
+        }
         result
     }
     pub async fn provider_runtime(

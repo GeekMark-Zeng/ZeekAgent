@@ -43,6 +43,7 @@
 }
 .delegation-chip {
   border-color: var(--line);
+  max-width: 100%;
   border-radius: 18px;
   color: var(--blue);
   background: var(--surface);
@@ -51,6 +52,10 @@
   transition:
     background-color 150ms,
     border-color 150ms;
+}
+.delegation-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .delegation-chip:hover {
   background: var(--blue-soft);
@@ -79,6 +84,75 @@
   color: var(--blue);
   font-size: 12px;
   margin-bottom: 20px;
+}
+.dock-header-actions {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  height: 100%;
+}
+.conversation-header-actions {
+  flex: 1;
+  width: 100%;
+}
+.conversation-tabs-slot {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+.conversation-tabs-slot .agent-tabs {
+  position: static;
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  border-bottom: 0;
+  background: transparent;
+}
+.conversation-tabs-slot .agent-tab {
+  height: 37px;
+  flex-shrink: 0;
+}
+.conversation-tabs-slot [role="tab"] {
+  padding: 9px 10px;
+  height: 100%;
+}
+.studio-dock
+  .dv-tabs-and-actions-container:has([data-dock-tab="conversation"])
+  > .dv-void-container {
+  flex: 0;
+}
+.studio-dock
+  .dv-tabs-and-actions-container:has([data-dock-tab="conversation"])
+  .dv-tabs-container {
+  flex: 0 1 auto;
+}
+.studio-dock
+  .dv-tabs-and-actions-container:has([data-dock-tab="conversation"])
+  .dv-right-actions-container {
+  flex: 1;
+  min-width: 0;
+}
+.studio-dock .conversation-header-actions .agent-tabs [role="tab"] {
+  border-radius: 0;
+  border-bottom-color: transparent;
+}
+.conversation-header-actions .agent-tab:has([aria-selected="true"]) {
+  box-shadow: inset 0 -2px var(--blue);
+  background: var(--surface);
+}
+.studio-dock-tab[data-main-selected="false"] {
+  color: var(--muted);
+}
+.studio-dock
+  .dv-right-actions-container:has(.conversation-header-actions)
+  > .dv-react-part {
+  flex: 1;
+  min-width: 0;
+}
+.studio-dock .dv-tab:has([data-main-selected="false"]) {
+  box-shadow: none;
+  color: var(--muted);
+  background: var(--base);
 }
 @keyframes agent-spin {
   to {

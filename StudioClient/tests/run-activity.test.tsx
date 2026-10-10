@@ -1,12 +1,51 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, expect, it } from "vitest";
+import { act, cleanup, render, screen } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
 import { RunActivity } from "../src/features/conversation/RunActivity";
 import { PreferencesProvider } from "../src/preferences";
 import type { ServiceEvent } from "../src/bridge/protocol";
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  vi.useRealTimers();
+});
+
+it("ticks active runtime but freezes it while approval or reconnection is pending", () => {
+  vi.useFakeTimers();
+  localStorage.setItem(
+    "zeek-studio-appearance",
+    JSON.stringify({ language: "en" }),
+  );
+  const run = { id: "timed", status: "running", elapsed_ms: 61000, version: 1 };
+  const view = (status = "running", streamState = "live") => (
+    <PreferencesProvider>
+      <RunActivity
+        run={{ ...run, status }}
+        messages={[]}
+        streamState={streamState}
+      />
+    </PreferencesProvider>
+  );
+  const { rerender } = render(view());
+  expect(screen.getByLabelText("Active runtime").textContent).toBe("1m 01s");
+  act(() => {
+    vi.advanceTimersByTime(2000);
+  });
+  expect(screen.getByLabelText("Active runtime").textContent).toBe("1m 03s");
+  rerender(view("waiting_approval"));
+  const paused = screen.getByLabelText("Active runtime").textContent;
+  act(() => {
+    vi.advanceTimersByTime(4000);
+  });
+  expect(screen.getByLabelText("Active runtime").textContent).toBe(paused);
+  rerender(view("running", "reconnecting"));
+  const disconnected = screen.getByLabelText("Active runtime").textContent;
+  act(() => {
+    vi.advanceTimersByTime(4000);
+  });
+  expect(screen.getByLabelText("Active runtime").textContent).toBe(
+    disconnected,
+  );
 });
 it("shows the executing tool and excludes previous generations and disconnected activity", () => {
   localStorage.setItem(

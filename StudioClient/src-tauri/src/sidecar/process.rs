@@ -65,6 +65,7 @@ impl OwnedService {
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::from(log.try_clone()?))
+            .env("PYTHONFAULTHANDLER", "1")
             .kill_on_drop(true);
         #[cfg(windows)]
         command.creation_flags(0x08000000);
@@ -79,6 +80,10 @@ impl OwnedService {
             child,
             drain: None,
         };
+        crate::diagnostics::record(
+            "service_started",
+            serde_json::json!({"pid": owned.child.id()}),
+        );
         let stdout = owned.child.stdout.take().expect("Piped sidecar output");
         let mut lines = BufReader::new(stdout).lines();
         let ready = tokio::time::timeout(timeout, async {
@@ -122,8 +127,13 @@ impl OwnedService {
             Ok(Ok(endpoint)) => {
                 let _ = writeln!(log, "Studio CoreService ready: {endpoint}");
                 owned.endpoint = endpoint;
+                crate::diagnostics::record(
+                    "service_ready",
+                    serde_json::json!({"pid": owned.child.id()}),
+                );
                 owned.drain = Some(tokio::spawn(async move {
                     while lines.next_line().await.is_ok_and(|line| line.is_some()) {}
+                    crate::diagnostics::record("service_output_closed", serde_json::json!({}));
                 }));
                 Ok(owned)
             }
@@ -144,10 +154,21 @@ impl OwnedService {
     }
 
     pub fn is_running(&mut self) -> Result<bool, ClientError> {
-        Ok(self.child.try_wait()?.is_none())
+        let status = self.child.try_wait()?;
+        if let Some(status) = status {
+            crate::diagnostics::record(
+                "service_exit_observed",
+                serde_json::json!({"status": status.to_string(), "code": status.code()}),
+            );
+        }
+        Ok(status.is_none())
     }
 
     pub async fn shutdown(&mut self) {
+        crate::diagnostics::record(
+            "service_stop_requested",
+            serde_json::json!({"pid": self.child.id()}),
+        );
         if let Some(mut input) = self.child.stdin.take() {
             let _ =
                 tokio::time::timeout(Duration::from_secs(1), input.write_all(b"shutdown\n")).await;
@@ -161,6 +182,12 @@ impl OwnedService {
         }
         if let Some(drain) = self.drain.take() {
             drain.abort();
+        }
+        if let Ok(Some(status)) = self.child.try_wait() {
+            crate::diagnostics::record(
+                "service_stopped",
+                serde_json::json!({"status": status.to_string(), "code": status.code()}),
+            );
         }
     }
 }

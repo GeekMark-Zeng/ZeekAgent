@@ -1,0 +1,114 @@
+// @vitest-environment jsdom
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import { ClientProvider } from "../src/state/ClientProvider";
+import { useClient } from "../src/state/client-context";
+import { useQuery } from "../src/state/queries";
+import { PreferencesProvider } from "../src/preferences";
+import type { BridgeEvent, ServiceEvent } from "../src/bridge/protocol";
+
+const bridge = vi.hoisted(() => ({
+  request: vi.fn(),
+  configureConnection: vi.fn(),
+  subscribe: vi.fn(),
+  desktopAvailable: () => true,
+}));
+vi.mock("../src/bridge/channel-client", () => bridge);
+afterEach(() => {
+  cleanup();
+  vi.resetAllMocks();
+});
+
+async function setup() {
+  let deliver!: (event: BridgeEvent) => void;
+  bridge.configureConnection.mockResolvedValue({
+    mode: "managed",
+    endpoint: "http://127.0.0.1:8765/",
+  });
+  bridge.request.mockResolvedValue({
+    status: 200,
+    headers: {},
+    data: { items: [] },
+  });
+  bridge.subscribe.mockImplementation((_scope, callback) => {
+    deliver = callback;
+    queueMicrotask(() =>
+      callback({ type: "stream_state", state: "connected" }),
+    );
+    return () => {};
+  });
+  function Queries() {
+    const { connected } = useClient();
+    useQuery("listRunOperations", { path: { run_id: "current" } });
+    useQuery("listRunOperations", { path: { run_id: "historical" } });
+    useQuery("getContextPins", { path: { session_id: "session" } });
+    return <span>{connected ? "ready" : "starting"}</span>;
+  }
+  render(
+    <PreferencesProvider>
+      <ClientProvider>
+        <Queries />
+      </ClientProvider>
+    </PreferencesProvider>,
+  );
+  await screen.findByText("ready");
+  await waitFor(() =>
+    expect(bridge.request).toHaveBeenCalledWith(
+      "getContextPins",
+      expect.anything(),
+    ),
+  );
+  bridge.request.mockClear();
+  const emit = async (type: string, payload: Record<string, unknown>) => {
+    act(() =>
+      deliver({
+        type: "stream_event",
+        subscription_id: "global",
+        cursor: "next",
+        event: {
+          event_id: crypto.randomUUID(),
+          sequence: 1,
+          timestamp: "",
+          type,
+          run_id: "current",
+          session_id: "session",
+          payload,
+        } as ServiceEvent,
+      }),
+    );
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 350));
+    });
+  };
+  return emit;
+}
+
+it("does not recreate immutable lists for repeated running heartbeats", async () => {
+  const emit = await setup();
+  await emit("run.status", { status: "running", version: 2 });
+  bridge.request.mockClear();
+  await emit("run.status", { status: "running", version: 3 });
+  expect(
+    bridge.request.mock.calls.some(
+      ([op]) => op === "listRunOperations" || op === "getContextPins",
+    ),
+  ).toBe(false);
+});
+
+it("refreshes tool receipts only for the changed run", async () => {
+  const emit = await setup();
+  await emit("tool.execution", { status: "succeeded", tool_name: "edit_file" });
+  expect(bridge.request).toHaveBeenCalledWith(
+    "listRunOperations",
+    expect.objectContaining({ path: { run_id: "current" } }),
+  );
+  expect(
+    bridge.request.mock.calls.some(
+      ([op, options]) =>
+        op === "listRunOperations" && options.path.run_id === "historical",
+    ),
+  ).toBe(false);
+  expect(
+    bridge.request.mock.calls.some(([op]) => op === "getContextPins"),
+  ).toBe(false);
+});

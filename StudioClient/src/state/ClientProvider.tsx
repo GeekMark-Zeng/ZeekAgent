@@ -12,6 +12,7 @@ import {
   subscribe,
 } from "../bridge/channel-client";
 import { CoreApi } from "./api";
+import { EventRefresh } from "./event-refresh";
 import { Context, type Page, type ActionDialog } from "./client-context";
 import { Localized } from "../i18n";
 import { IconButton } from "../ui";
@@ -62,11 +63,11 @@ export function ClientProvider({ children }: { children: ReactNode }) {
         await api.read("getHealth");
         await new Promise<void>((resolve, reject) => {
           let opened = false;
-          let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+          const refresh = new EventRefresh(api);
           const deadline = setTimeout(() => {
             reject(new Error("CoreService event stream did not open in time."));
           }, 15000);
-          const stop = subscribe({}, (event) => {
+          const stop = subscribe({ exclude_deltas: true }, (event) => {
             if (event.type === "stream_state") {
               if (event.state === "connected") {
                 setConnected(true);
@@ -98,13 +99,12 @@ export function ClientProvider({ children }: { children: ReactNode }) {
               !event.event.type.endsWith(".delta")
             ) {
               api.jobs.observe(event.event.payload);
-              clearTimeout(refreshTimer);
-              refreshTimer = setTimeout(() => api.refresh(), 180);
+              refresh.accept(event.event);
             }
           });
           cleanup.current = () => {
             stop();
-            clearTimeout(refreshTimer);
+            refresh.dispose();
             clearTimeout(deadline);
           };
         });
