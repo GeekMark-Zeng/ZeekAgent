@@ -1,16 +1,18 @@
 # Windows 交付产物
 
-构建日期：2026-10-11。平台：Windows x64。版本：0.1.0。随包 CoreService：0.1.0rc2（WL01 目录状态与关联、S77 计划完成时刻、S78 验证职责与操作指导）／API rc.76。
+构建日期：2026-10-11。平台：Windows x64。版本：0.1.0。随包 CoreService：0.1.0rc2（WL01 目录状态与关联、S77 计划完成时刻、S78 验证职责与操作指导、S79 短文件页优化）／API rc.76。
 
 | 产物 | 字节数 | SHA-256 |
 |---|---:|---|
-| `src-tauri/target/release/zeekagent-studio.exe` | 18628608 | `5f4f5962e8f7df9d1590c7ac5ad58edc5e95aefb9251a2cb539ed7333e99e5e1` |
+| `src-tauri/target/release/zeekagent-studio.exe` | 18628608 | `84ec9a3361bfbcbf9bc7ff20892b7c02be2e126545a42721e7b0fa2692ddcc8b` |
 | `src-tauri/target/release/zeekagent-core.exe` | 232448 | `01073cb9d92d2596b6822bf520d0fa5a64e88dff935ca2634c0d63405f9c4cb9` |
-| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 56887214 | `b40669026afbefdf085f88c8f57cb3c9f9b859a78d1319fde7d78835f3b1b210` |
+| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 56882519 | `90247ccf9e50564576c4beaa9488d8011c51fba4427494b0a38f2e36ef03e997` |
 
 产物保留在本机构建目录，不提交二进制到 Git。使用 `npm run desktop:build` 可重新构建。
 
-最新产物为S78：暂停恢复按钮、顶部同排子Agent标签、按范围刷新的运行事件及全局IPC增量过滤；缩小重复审查范围并明确原生验证职责；独立无窗口进程保存原生退出码。60项前端、16项Rust和9项服务端定向检查通过；类型、820项文案及Ruff通过；TypeScript/Vite、Rust release和NSIS构建成功。真实会话深浅主题、标签开关及正常退出记录已核对，没有提交外部模型任务。原生崩溃根因仍未确定，详见[诊断记录](native-crash-diagnostics.md)。
+最新产物为S79：圆形状态持续旋转、悬停关闭按钮及统一选中底色、Dockview标签容器重新绑定；输出过滤重复心跳及消息碎片；原生短文件页减少二次截短与补读。50项前端和31项服务端定向检查、类型检查及Ruff通过；正式组件的独立浏览器预览完成1080／560px宽度、深浅主题、旋转和悬停状态核对；TypeScript/Vite、Rust release和NSIS构建成功。未提交外部模型任务。
+
+保留S78：暂停恢复按钮、顶部同排子Agent标签、按范围刷新的运行事件及全局IPC增量过滤；缩小重复审查范围并明确原生验证职责；独立无窗口进程保存原生退出码。该批60项前端、16项Rust和9项服务端定向检查通过。原生崩溃根因仍未确定，详见[诊断记录](native-crash-diagnostics.md)。
 
 保留S77：移除逐动作时钟，运行耗时按轮次保留；计划固定在完成位置并兼容旧记录；子Agent名称入口、底部语言按钮与后台服务文案；自动保存Rust回溯、连接／进程及前端错误日志。该批86项前端、22项Rust和20项服务端定向回归通过。
 
@@ -42,7 +44,7 @@ S62的欢迎页连接状态优化已保留：Connect、连接动画和Open folde
 
 S61主要界面与通信审计已随本安装包保留：工作流窄屏重叠、HTTP MCP分支识别、已关闭订阅的迟到IPC错误，以及设置分组、间距、本地化和操作入口。该批419个不同前端用例、33项Rust常规、10项真实服务联调、5项契约测试通过；前端及Rust全量各执行一次。原生截图授权超时，完整覆盖与限制见[UI与通信检查](ui-communication-audit.md)。
 
-内置CoreService已包含WL01、S77计划完成时刻与S78指导，sourceHash为 `e5144063b19c991bdb6d20c5246f3ddbd4f21e74bd67f2ffe175fd8de373d9c4`，API为rc.76。三个修改的Python模块与发布运行时逐字一致。开发版继续使用core-dev历史，安装版使用独立core目录。本次不需要数据库迁移；已运行的客户端需要重启才能加载新版服务和Rust诊断。已接受运行的Agent定义保持冻结，zeek.coding/2指导在新轮次生效。
+内置CoreService已包含WL01、S77计划完成时刻、S78指导和S79短文件页修正，sourceHash为 `61b91792dc64383bd9369bfaa7e0c9946c040409f3628c19e9d2005b360da947`，API为rc.76。开发版继续使用core-dev历史，安装版使用独立core目录。本次不需要数据库迁移；已运行的客户端需要重启才能加载新版服务。已接受运行的Agent定义保持冻结，zeek.coding/2指导在新轮次生效。
 
 ## 历史阶段验收记录
 

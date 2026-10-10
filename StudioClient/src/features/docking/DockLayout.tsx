@@ -26,6 +26,7 @@ import {
   mergePanelIcon,
 } from "../shared/menu-control-icons";
 import { useFloatingDrag } from "./useFloatingDrag";
+import { useConversationHeader } from "./use-conversation-header";
 import {
   ResponsiveInspector,
   type InspectorState,
@@ -46,7 +47,6 @@ import {
 const ContentContext = createContext<Partial<Record<PanelId, ReactNode>>>({});
 const InspectorContext = createContext({ transient: false, close: () => {} });
 const ConversationHeaderContext = createContext<{
-  register?: (target: HTMLDivElement | null) => void;
   selectMain?: () => void;
   mainSelected: boolean;
 }>({ mainSelected: true });
@@ -129,7 +129,6 @@ function HeaderActions({
 }: IDockviewHeaderActionsProps) {
   const t = useTranslation();
   const inspector = useContext(InspectorContext);
-  const conversation = useContext(ConversationHeaderContext);
   if (!activePanel) return null;
   if (inspector.transient && activePanel.id !== "conversation")
     return (
@@ -144,9 +143,7 @@ function HeaderActions({
     <div
       className={`dock-header-actions ${id === "conversation" ? "conversation-header-actions" : ""}`}
     >
-      {id === "conversation" && (
-        <div className="conversation-tabs-slot" ref={conversation.register} />
-      )}
+      {id === "conversation" && <div className="conversation-tabs-slot" />}
       <MenuSelect
         label="Panel actions"
         value=""
@@ -225,6 +222,8 @@ export function DockLayout({
 }) {
   const t = useTranslation();
   const { preferences } = usePreferences();
+  const root = useRef<HTMLDivElement>(null);
+  useConversationHeader(root, onConversationHeader);
   const [api, setApi] = useState<DockviewApi | null>(null);
   const responsive = useRef<ResponsiveInspector | null>(null);
   const translator = useRef(t);
@@ -298,7 +297,6 @@ export function DockLayout({
   return (
     <ConversationHeaderContext.Provider
       value={{
-        register: onConversationHeader,
         selectMain: onSelectConversation,
         mainSelected: conversationSelected,
       }}
@@ -348,6 +346,7 @@ export function DockLayout({
             />
           </div>
           <div
+            ref={root}
             className={`studio-dock ${inspector.transient ? "inspector-collapsed" : ""}`}
             aria-label={t("Panel layout")}
             onPointerDownCapture={

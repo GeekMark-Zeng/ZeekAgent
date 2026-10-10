@@ -129,11 +129,12 @@ function Draft() {
     />
   );
 }
-function mount() {
+function mount(onConversationHeader?: (target: HTMLDivElement | null) => void) {
   const controller = createRef<DockviewApi>();
   const result = render(
     <PreferencesProvider>
       <DockLayout
+        onConversationHeader={onConversationHeader}
         controller={controller}
         toolbar={<span>Tools</span>}
         panels={{
@@ -151,6 +152,19 @@ function mount() {
   act(() => controller.current!.layout(1100, 750));
   return { ...result, api: controller.current! };
 }
+
+it("updates the conversation tab target when the dock header is replaced", async () => {
+  let target: HTMLDivElement | null = null;
+  mount((value) => {
+    target = value;
+  });
+  await waitFor(() => expect(target?.isConnected).toBe(true));
+  const original = target!;
+  const replacement = original.cloneNode(false) as HTMLDivElement;
+  act(() => original.replaceWith(replacement));
+  await waitFor(() => expect(target?.isConnected).toBe(true));
+  expect(target).toBe(replacement);
+});
 
 function mountOverflowMenu() {
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(

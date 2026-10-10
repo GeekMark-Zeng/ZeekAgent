@@ -37,6 +37,66 @@ const ready = () => {
   return projection;
 };
 describe("Authoritative run projection", () => {
+  it("keeps status transitions and cursor updates without retaining heartbeat duplicates", () => {
+    const p = ready();
+    for (const [sequence, status, generation] of [
+      [11, "running", 1],
+      [12, "running", 1],
+      [13, "paused", 1],
+      [14, "running", 1],
+      [15, "running", 2],
+      [16, "running", 2],
+    ] as const) {
+      p.apply(
+        {
+          ...delta(sequence, 0, ""),
+          type: "run.status",
+          generation,
+          payload: { status, version: sequence },
+        },
+        `cursor-${sequence}`,
+      );
+    }
+    expect(
+      p
+        .snapshot()
+        .events.map((event) => [event.payload.status, event.generation]),
+    ).toEqual([
+      ["running", 1],
+      ["paused", 1],
+      ["running", 1],
+      ["running", 2],
+    ]);
+    expect(p.snapshot().run).toMatchObject({
+      status: "running",
+      generation: 2,
+      version: 16,
+    });
+    expect(p.snapshot().cursor).toBe("cursor-16");
+  });
+  it("does not let text fragments evict useful tool output from the event log", () => {
+    const p = ready();
+    p.apply(
+      {
+        ...delta(11, 0, ""),
+        type: "tool.execution",
+        payload: {
+          tool_name: "read_file",
+          tool_call_id: "call",
+          status: "succeeded",
+        },
+      },
+      "tool-result",
+    );
+    for (let i = 0; i < 1001; i++) p.apply(delta(12 + i, i, "x"), `delta-${i}`);
+    expect(p.snapshot().events.map((event) => event.type)).toEqual([
+      "tool.execution",
+    ]);
+    expect(p.snapshot().messages[0].content_blocks).toMatchObject([
+      { text: "x".repeat(1001) },
+    ]);
+    p.dispose();
+  });
   it("keeps active tools across the event buffer and clears them on completion", () => {
     const p = ready();
     const event = {

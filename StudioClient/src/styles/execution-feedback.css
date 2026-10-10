@@ -198,7 +198,7 @@
 .tool-card.active .tool-card-status {
   color: var(--blue);
 }
-.tool-orbit {
+.activity-indicator.tool-orbit {
   display: inline-block;
   flex: 0 0 16px;
   width: 16px;
@@ -207,7 +207,7 @@
   border-top-color: currentColor;
   border-right-color: currentColor;
   border-radius: 50%;
-  animation: tool-orbit 900ms linear infinite;
+  animation: tool-orbit 900ms linear infinite !important;
 }
 .tool-orbit i {
   display: none;

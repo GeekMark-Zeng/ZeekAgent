@@ -20,6 +20,8 @@ from zeekagent.runtime.mcp_content import McpResultLoader
 from zeekagent.runtime.model_observer import ModelObserver
 from zeekagent.runtime.tool_previews import project_tool_previews
 
+MAX_INLINE_FILE_PAGE_CHARS = 8192
+
 
 class ContextToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
     def __init__(
@@ -81,13 +83,34 @@ class ContextToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                     for item in message.tool_calls
                     if isinstance(identifier := item.get("id"), str)
                 }
-            if isinstance(message, ToolMessage) and calls.get(message.tool_call_id) in {
-                "web_fetch",
-                "web_search",
-                "read_artifact",
-                "run_shell",
-                "get_process",
-            }:
+            saved = message.additional_kwargs.get("zeek_tool_preview")
+            # Preserve useful small file pages without unbounding large results or
+            # restoring a large legacy preview into a small model context.
+            small_file_page = (
+                isinstance(message, ToolMessage)
+                and calls.get(message.tool_call_id) == "read_file"
+                and isinstance(message.content, str)
+                and len(message.content) <= MAX_INLINE_FILE_PAGE_CHARS
+                and (
+                    saved is None
+                    or (
+                        isinstance(saved, dict)
+                        and isinstance(saved.get("original_chars"), int)
+                        and 0 < saved["original_chars"] <= MAX_INLINE_FILE_PAGE_CHARS
+                    )
+                )
+            )
+            if isinstance(message, ToolMessage) and (
+                small_file_page
+                or calls.get(message.tool_call_id)
+                in {
+                    "web_fetch",
+                    "web_search",
+                    "read_artifact",
+                    "run_shell",
+                    "get_process",
+                }
+            ):
                 # These tools already own bounded previews or explicit paging semantics.
                 saved = message.additional_kwargs.get("zeek_tool_preview")
                 if (

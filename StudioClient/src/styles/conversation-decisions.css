@@ -30,10 +30,24 @@
 .agent-tab {
   display: flex;
   align-items: center;
+  padding-right: 8px;
 }
 .agent-tab .icon-button {
   width: 22px;
   height: 22px;
+  min-width: 22px;
+  flex-shrink: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.agent-tab .icon-button svg {
+  width: 12px;
+  height: 12px;
+}
+.agent-tab:hover .icon-button,
+.agent-tab:focus-within .icon-button {
+  opacity: 1;
+  pointer-events: auto;
 }
 .delegation-chips {
   display: flex;
@@ -69,7 +83,7 @@
   border: 2px solid color-mix(in srgb, var(--blue) 25%, transparent);
   border-top-color: var(--blue);
   border-radius: 50%;
-  animation: agent-spin 850ms linear infinite;
+  animation: agent-spin 900ms linear infinite !important;
 }
 .agent-finished {
   width: 7px;
@@ -107,6 +121,7 @@
   height: 100%;
   border-bottom: 0;
   background: transparent;
+  gap: 0;
 }
 .conversation-tabs-slot .agent-tab {
   height: 37px;
@@ -149,7 +164,11 @@
   flex: 1;
   min-width: 0;
 }
-.studio-dock .dv-tab:has([data-main-selected="false"]) {
+.dockview-theme-studio
+  .dv-tabs-container
+  .dv-tab:has([data-main-selected="false"]) {
+  --dv-activegroup-visiblepanel-tab-background-color: var(--base);
+  --dv-inactivegroup-visiblepanel-tab-background-color: var(--base);
   box-shadow: none;
   color: var(--muted);
   background: var(--base);
@@ -262,9 +281,4 @@
   flex-basis: 100%;
   margin: 0 0 0 20px;
   line-height: 1.6;
-}
-@media (prefers-reduced-motion: reduce) {
-  .agent-spinner {
-    animation: activity-fade 1.8s ease-in-out infinite !important;
-  }
 }

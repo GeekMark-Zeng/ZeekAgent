@@ -194,6 +194,25 @@ async def test_live_tool_revocation_returns_error_without_file_content(execution
     assert tool["content_blocks"][0]["data"]["status"] == "error"
 
 
+async def test_read_file_delivers_the_requested_page_without_an_extra_artifact_roundtrip(
+    execution, tmp_path
+):
+    runs, driver, *_ = execution
+    root = tmp_path / "project"
+    session = await workspace_session(execution, root, file_service=WorkspaceFileService)
+    lines = [f"value_{index} = 'bounded file page content'\n" for index in range(150)]
+    (root / "file.txt").write_bytes("".join(lines).encode("utf-8"))
+    requests = install_transport(execution, [("read_file", {"path": "file.txt", "max_lines": 120})])
+    run = await accept(runs, session)
+    await driver.execute(await runs.claim("page"))
+    assert (await runs.get(run.id)).status == "succeeded"
+    result = next(item for item in requests[-1]["messages"] if item["role"] == "tool")
+    page = json.loads(result["content"])
+    assert page["text"] == "".join(lines[:120])
+    assert page["next_line"] == 121
+    assert "artifact_id" not in page
+
+
 async def test_frozen_tool_deny_is_not_broadened_by_live_configuration(execution, tmp_path):
     runs, driver, _, requests, path, document = execution
     session = await workspace_session(execution, tmp_path / "project")

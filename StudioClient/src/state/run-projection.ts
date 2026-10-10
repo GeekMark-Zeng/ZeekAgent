@@ -115,11 +115,19 @@ export class RunProjection {
     this.sequence = event.sequence;
     const payload = event.payload;
     const reasoning = event.type === "reasoning.delta";
+    const heartbeat =
+      event.type === "run.status" &&
+      payload.status === this.view.run.status &&
+      (event.generation ?? this.view.run.generation) ===
+        this.view.run.generation;
     const patch: Partial<RunView> = {
       cursor,
-      events: reasoning
-        ? this.view.events
-        : [...this.view.events, event].slice(-1000),
+      // Token fragments belong to messages. Heartbeats still update the run and
+      // cursor, but must not displace meaningful output from the bounded log.
+      events:
+        event.type.endsWith(".delta") || heartbeat
+          ? this.view.events
+          : [...this.view.events, event].slice(-1000),
     };
     if (event.type === "tool.execution") {
       const remaining = this.view.activeTools.filter(

@@ -2,6 +2,7 @@
 
 import json
 
+import pytest
 from langchain.agents.middleware import ModelRequest, ModelResponse
 from langchain_core.language_models.fake_chat_models import FakeListChatModel
 from langchain_core.messages import AIMessage, ToolMessage
@@ -15,14 +16,19 @@ from zeekagent.runtime.model_observer import ModelObserver
 from zeekagent.runtime.tool_previews import project_tool_previews
 
 
-async def test_old_checkpoint_preview_is_restored_from_its_owned_complete_artifact(execution):
+@pytest.mark.parametrize("tool", ["web_fetch", "read_file"])
+async def test_old_checkpoint_preview_is_restored_from_its_owned_complete_artifact(execution, tool):
     runs, driver, session, *_ = execution
     await accept(runs, session)
     run = await runs.claim("preview")
     invocation = await driver.journal.begin_invocation(run.id, run.generation, "preview")
     artifacts = ArtifactService(runs.database, driver.settings)
     original = ToolMessage(
-        json.dumps({"text": "x" * 2000, "artifact_id": "web_body", "next_offset": 2000}),
+        json.dumps(
+            {"text": "x" * 2000, "path": "file.txt", "next_line": 101}
+            if tool == "read_file"
+            else {"text": "x" * 2000, "artifact_id": "web_body", "next_offset": 2000}
+        ),
         tool_call_id="web",
         id="tool",
     )
@@ -37,7 +43,7 @@ async def test_old_checkpoint_preview_is_restored_from_its_owned_complete_artifa
     request = ModelRequest(
         model=FakeListChatModel(responses=["done"]),
         messages=[
-            AIMessage(content="", tool_calls=[{"name": "web_fetch", "id": "web", "args": {}}]),
+            AIMessage(content="", tool_calls=[{"name": tool, "id": "web", "args": {}}]),
             *projected,
         ],
     )
