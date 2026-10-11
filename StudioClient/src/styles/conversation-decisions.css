@@ -45,7 +45,7 @@
   height: 12px;
 }
 .agent-tab:hover .icon-button,
-.agent-tab:focus-within .icon-button {
+.agent-tab:has(:focus-visible) .icon-button {
   opacity: 1;
   pointer-events: auto;
 }

@@ -4,13 +4,15 @@
 
 | 产物 | 字节数 | SHA-256 |
 |---|---:|---|
-| `src-tauri/target/release/zeekagent-studio.exe` | 18628608 | `84ec9a3361bfbcbf9bc7ff20892b7c02be2e126545a42721e7b0fa2692ddcc8b` |
+| `src-tauri/target/release/zeekagent-studio.exe` | 18628608 | `274802ba9fe06841ca9a67acf26f86f3aff762ea5ddd5c5a6b4235ab0da2876a` |
 | `src-tauri/target/release/zeekagent-core.exe` | 232448 | `01073cb9d92d2596b6822bf520d0fa5a64e88dff935ca2634c0d63405f9c4cb9` |
-| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 56882519 | `90247ccf9e50564576c4beaa9488d8011c51fba4427494b0a38f2e36ef03e997` |
+| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 56882279 | `d712186b02b9d553ad40d838a595d147e7c139b98d22dc3b3d1224ebf5a1de85` |
 
 产物保留在本机构建目录，不提交二进制到 Git。使用 `npm run desktop:build` 可重新构建。
 
-最新产物为S79：圆形状态持续旋转、悬停关闭按钮及统一选中底色、Dockview标签容器重新绑定；输出过滤重复心跳及消息碎片；原生短文件页减少二次截短与补读。50项前端和31项服务端定向检查、类型检查及Ruff通过；正式组件的独立浏览器预览完成1080／560px宽度、深浅主题、旋转和悬停状态核对；TypeScript/Vite、Rust release和NSIS构建成功。未提交外部模型任务。
+最新产物为S80：修复点击标签后关闭按钮残留，鼠标移开立即隐藏，键盘聚焦仍可访问；普通标签、子Agent标签和溢出菜单规则统一。24项既有前端定向测试、类型检查及浏览器鼠标／键盘焦点验证通过，TypeScript/Vite、Rust release和NSIS构建成功。
+
+保留S79：圆形状态持续旋转、悬停关闭按钮及统一选中底色、Dockview标签容器重新绑定；输出过滤重复心跳及消息碎片；原生短文件页减少二次截短与补读。该批50项前端和31项服务端定向检查、类型检查及Ruff通过；正式组件的独立浏览器预览完成1080／560px宽度、深浅主题、旋转和悬停状态核对；TypeScript/Vite、Rust release和NSIS构建成功。未提交外部模型任务。
 
 保留S78：暂停恢复按钮、顶部同排子Agent标签、按范围刷新的运行事件及全局IPC增量过滤；缩小重复审查范围并明确原生验证职责；独立无窗口进程保存原生退出码。该批60项前端、16项Rust和9项服务端定向检查通过。原生崩溃根因仍未确定，详见[诊断记录](native-crash-diagnostics.md)。
 

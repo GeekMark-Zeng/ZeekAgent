@@ -97,7 +97,7 @@
   pointer-events: none;
 }
 .studio-dock-tab:hover .icon-button,
-.dv-tab:focus-within .studio-dock-tab .icon-button {
+.dv-tab:is(:focus-visible, :has(:focus-visible)) .studio-dock-tab .icon-button {
   opacity: 1;
   pointer-events: auto;
 }
@@ -181,7 +181,7 @@
   .studio-dock-tab:hover::after,
 .dockview-theme-studio
   .dv-tabs-overflow-container
-  .dv-active-tab:focus-within
+  .dv-active-tab:is(:focus-visible, :has(:focus-visible))
   .studio-dock-tab::after {
   opacity: 0;
 }
