@@ -1,16 +1,18 @@
 # Windows 交付产物
 
-构建日期：2026-10-11。平台：Windows x64。版本：0.1.0。随包 CoreService：0.1.0rc2（包含 S83 v37 验证报告恢复、S81 效率改进和 S82 清理超时修复）／API rc.76。
+构建日期：2026-10-11。平台：Windows x64。版本：0.1.0。随包 CoreService：0.1.0rc2（包含 S84 v38 效率改进与输出合约诊断，以及 S83 验证报告恢复）／API rc.76。
 
 | 产物 | 字节数 | SHA-256 |
 |---|---:|---|
-| `src-tauri/target/release/zeekagent-studio.exe` | 18636800 | `4655aa2828eaf23a59f6d4464f781e9e376cd8716c1fe1ed63f3b51469f1afdd` |
+| `src-tauri/target/release/zeekagent-studio.exe` | 18636800 | `ed31e400ad85520822da99394867ac6cf1804b157c5664c0a8c67ad353fe9078` |
 | `src-tauri/target/release/zeekagent-core.exe` | 232448 | `01073cb9d92d2596b6822bf520d0fa5a64e88dff935ca2634c0d63405f9c4cb9` |
-| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 60144213 | `877d53242ecce2342cf6c3c179da8c5a0d96160cde6fab2cbc10629766342ff5` |
+| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 60150752 | `81a2ebe3acfe0d7cbc4f9fd5d1956fbc5fb3eccc9ddd1adeac0b751234d933e5` |
 
 产物保留在本机构建目录，不提交二进制到 Git。使用 `npm run desktop:build` 可重新构建。
 
-最新产物为S83：上下文默认主Agent，可按名称／序号／状态／时间切换子Agent，底部只显示主Agent Token；验证报告最多两次格式修复且无法执行业务工具，保留所有既有证据检查，耗尽后标为未验证并等待用户。27项前端和34项服务端定向回归、类型／文案／契约／Ruff／mypy通过。真实历史会话及深浅主题检查通过，debug/release五个修改服务模块与源码摘要一致。原失败运行保留，未自动重跑。
+最新产物为S84：tester原生编辑／删除保留委派范围和CAS；明确每条命令TEMP生命周期，减少脚本和环境试错绕行；coding/3指导简洁证据交接和按缺口验证；64KiB可恢复快照减少过期写入历史，真实末轮离线请求字符减少10.37%。补充经过白名单过滤的实际格式策略与响应结束诊断。74项定向回归、静态和契约检查通过；debug/release十二个修改服务模块与源码摘要一致。未降低推理配置、跳过验证或宣称未经测量的完整任务提速。
+
+保留S83：上下文默认主Agent，可按名称／序号／状态／时间切换子Agent，底部只显示主Agent Token；验证报告最多两次格式修复且无法执行业务工具，保留所有既有证据检查，耗尽后标为未验证并等待用户。27项前端和34项服务端定向回归、类型／文案／契约／Ruff／mypy通过。真实历史会话及深浅主题检查通过，debug/release五个修改服务模块与源码摘要一致。原失败运行保留，未自动重跑。
 
 保留S82：修复删除会话时逐版本扫描全文索引造成的长时间清理和全局请求超时；候选rowid一次定位、批量删除，健康／任务状态在清理期间保持可查询。16项定向回归、mypy、Ruff与契约检查通过，debug/release两个修改模块与源码摘要一致。原开发客户端重新打开后，工作区列表、目录状态及会话列表实际响应均约31毫秒。失败删除任务保留原记录，未自动重试物理清理。TypeScript/Vite、Rust debug/release及NSIS构建成功。
 
@@ -54,7 +56,7 @@ S62的欢迎页连接状态优化已保留：Connect、连接动画和Open folde
 
 S61主要界面与通信审计已随本安装包保留：工作流窄屏重叠、HTTP MCP分支识别、已关闭订阅的迟到IPC错误，以及设置分组、间距、本地化和操作入口。该批419个不同前端用例、33项Rust常规、10项真实服务联调、5项契约测试通过；前端及Rust全量各执行一次。原生截图授权超时，完整覆盖与限制见[UI与通信检查](ui-communication-audit.md)。
 
-内置CoreService已包含WL01及S77–S83服务改动，sourceHash为 `711ca03bc07026e9ce83bf8bdc4cb06bbd77973235a6cbbfbb501fa9688ff321`，API为rc.76。开发版继续使用core-dev历史，安装版使用独立core目录。本次不需要数据库迁移；已运行的客户端需要重启才能加载新版服务。已接受运行的Agent定义和工具版本保持冻结，v37改进用于新创建的运行；旧服务不能解析v37冻结配置，回退需使用升级前数据备份，见[运行指南](run-and-debug.md#v37-验证报告与上下文归属)。
+内置CoreService已包含WL01及S77–S84服务改动，sourceHash为 `2b5f8795d50ba514cae907b4058c9618f8e1cc97f59cf6f8bb4c3de1b6675e0a`，API为rc.76。开发版继续使用core-dev历史，安装版使用独立core目录。本次不需要数据库迁移；已运行的客户端需要重启才能加载新版服务。已接受运行的Agent定义和工具版本保持冻结，v38改进用于新创建的运行；旧服务不能解析v38冻结配置，回退需使用升级前数据备份，见[运行指南](run-and-debug.md#v38-工具绕行与效率改进)。
 
 ## 历史阶段验收记录
 

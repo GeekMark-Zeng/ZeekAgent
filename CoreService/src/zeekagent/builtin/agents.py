@@ -81,6 +81,8 @@ def definitions() -> dict[str, AgentDefinition]:
             tools=[
                 *READ_TOOLS,
                 "write_file",
+                "edit_file",
+                "delete_file",
                 "run_shell",
                 "get_process",
                 "stop_process",

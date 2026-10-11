@@ -169,6 +169,53 @@ async def test_repeated_edits_keep_verified_latest_complete_file_and_receipt(exe
     )
 
 
+@pytest.mark.parametrize("version", [36, 37, 38])
+async def test_large_file_projection_preserves_complete_source_and_frozen_versions(
+    execution, version
+):
+    current = "const current = 'verified complete file';\n" * 1024
+    values = edits()
+    latest = json.loads(values[-1].content)
+    latest["digest"] = content_digest(current.encode())
+    values[-1] = values[-1].model_copy(update={"content": json.dumps(latest)})
+    originals = [message.model_dump() for message in values]
+
+    async def setup(artifacts, run, _observer):
+        await store_snapshot(artifacts, run, current)
+
+    projected, artifacts, observer = await capture(execution, values, version=version, setup=setup)
+    if version < 38:
+        assert projected == values
+        assert not any(item.code == "write_history" for item in observer.context_diagnostics)
+        return
+    assert json.loads(projected[-1].content)["file_snapshot"]["text"] == current
+    assert projected[-2] == values[-2]
+    assert [message.model_dump() for message in values] == originals
+    assert (
+        len(json.dumps([message.model_dump() for message in projected]))
+        < len(json.dumps(originals)) * 0.6
+    )
+    detail = next(item for item in observer.context_diagnostics if item.code == "write_history")
+    artifact, data = await artifacts.content(detail.details["artifact_id"])
+    assert artifact.origin["purpose"] == "tool_input"
+    assert json.loads(data)["args"] == values[0].tool_calls[0]["args"]
+
+
+async def test_large_snapshot_is_not_inlined_when_it_would_increase_context(execution):
+    current = "const current = 'complete file';\n" * 1400
+    values = edits()[-4:]
+    latest = json.loads(values[-1].content)
+    latest["digest"] = content_digest(current.encode())
+    values[-1] = values[-1].model_copy(update={"content": json.dumps(latest)})
+
+    async def setup(artifacts, run, _observer):
+        await store_snapshot(artifacts, run, current)
+
+    projected, _, observer = await capture(execution, values, version=38, setup=setup)
+    assert projected == values
+    assert not any(item.code == "write_history" for item in observer.context_diagnostics)
+
+
 async def test_batched_edit_projection_keeps_valid_arguments_and_recoverable_originals(execution):
     current = "const game = 'current batched changes';\n" * 50
     values = []
@@ -223,9 +270,15 @@ async def test_batched_edit_projection_keeps_valid_arguments_and_recoverable_ori
 
 
 @pytest.mark.parametrize("mismatch", ["path", "session", "digest", "snapshot", "large", "binary"])
-async def test_unverified_or_unbounded_snapshot_does_not_archive_edit_chain(execution, mismatch):
+@pytest.mark.parametrize("version", [36, 38])
+async def test_unverified_or_unbounded_snapshot_does_not_archive_edit_chain(
+    execution, mismatch, version
+):
+    max_bytes = 65536 if version >= 38 else 32768
     current = (
-        b"\xff" * 2000 if mismatch == "binary" else b"x" * (32769 if mismatch == "large" else 2000)
+        b"\xff" * 2000
+        if mismatch == "binary"
+        else b"x" * (max_bytes + 1 if mismatch == "large" else 2000)
     )
     values = edits()
     latest = json.loads(values[-1].content)
@@ -248,7 +301,7 @@ async def test_unverified_or_unbounded_snapshot_does_not_archive_edit_chain(exec
             overrides["digest"] = content_digest(b"different content")
         await store_snapshot(artifacts, run, current, **overrides)
 
-    projected, _, observer = await capture(execution, values, setup=setup)
+    projected, _, observer = await capture(execution, values, version=version, setup=setup)
     assert projected == values
     assert not any(item.code == "write_history" for item in observer.context_diagnostics)
 

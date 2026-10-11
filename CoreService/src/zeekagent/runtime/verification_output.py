@@ -14,6 +14,7 @@ from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.serialization import canonical_json
 from zeekagent.domain.verification import VerificationReport
 from zeekagent.runtime.failure_diagnostics import StructuredStageFailure
+from zeekagent.runtime.model_contract_diagnostics import observe_output_contract
 from zeekagent.runtime.structured_output import StructuredOutputFormat
 
 
@@ -60,11 +61,12 @@ class VerificationOutputFormat(StructuredOutputFormat):
         original = request
         for attempt in range(3):
             try:
-                response = (
-                    await super().awrap_model_call(request, handler)
-                    if attempt == 0
-                    else await handler(request)
-                )
+                if attempt == 0:
+                    response = await super().awrap_model_call(request, handler)
+                else:
+                    assert isinstance(request.response_format, (ProviderStrategy, ToolStrategy))
+                    with observe_output_contract(request.response_format):
+                        response = await handler(request)
                 output = next(
                     (item for item in reversed(response.result) if isinstance(item, AIMessage)),
                     AIMessage(content=""),

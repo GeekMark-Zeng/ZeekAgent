@@ -2,6 +2,8 @@
 
 import json
 
+import pytest
+
 from tests.integrations.test_models import chat_stream
 from tests.runtime.test_delegation import transport
 from tests.runtime.test_driver import accept
@@ -10,6 +12,28 @@ from tests.runtime.test_file_tools import tool_stream, workspace_session
 from tests.runtime.test_session_permissions import set_permission
 from zeekagent.application.contexts import ContextService
 from zeekagent.application.resources import ResourceService
+
+
+@pytest.mark.parametrize("version", [37, 38])
+async def test_workspace_shell_explains_per_command_scratch_lifetime_for_new_runs(
+    execution, tmp_path, version
+):
+    runs, driver, _, requests, *_ = execution
+    prepare = runs.prepare_configuration
+
+    async def frozen_configuration(session, request):
+        return (await prepare(session, request)).model_copy(update={"file_tool_version": version})
+
+    runs.prepare_configuration = frozen_configuration
+    session = await workspace_session(execution, tmp_path / "project")
+    await set_permission(ResourceService(runs.database), session, "workspace_full")
+    run = await accept(runs, session)
+    await driver.execute(await runs.claim("scratch-capability"))
+    assert (await runs.get(run.id)).status == "succeeded"
+    instructions = json.dumps(requests[0]["messages"][0]["content"])
+    assert ("new private TEMP" in instructions) is (version >= 38)
+    assert "sandbox_permissions=require_escalated" in instructions
+    assert "run_shell" in {tool["function"]["name"] for tool in requests[0]["tools"]}
 
 
 async def test_legacy_host_shell_is_omitted_with_an_actionable_permission_diagnostic(

@@ -10,7 +10,7 @@
 
 当前增强：[编码行为与上下文](implementation/coding-context.md) · [编码评测操作手册](implementation/coding-evaluation.md)。
 
-当前 Build 执行：[v36 工作区命令、批量编辑与效率改进](implementation/build-efficiency.md)。默认直接实现，保留真实测试和独立验证；工作区外命令按具体操作申请授权。
+当前 Build 执行：[v38 49分钟运行专项分析与优化](implementation/build-efficiency-v38.md)。基础机制见[v36工作区命令与批量编辑](implementation/build-efficiency.md)，格式失败处理见[验证报告恢复](implementation/verification-report-recovery.md)。默认直接实现，保留真实测试和独立验证；工作区外命令按具体操作申请授权。
 
 发布候选入口：[0.1.0rc2 编码能力增强](release/rc2.md) · [0.1.0rc1 历史材料](release/README.md)。
 

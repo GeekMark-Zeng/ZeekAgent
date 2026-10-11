@@ -19,7 +19,11 @@ from zeekagent.persistence.history_queries import message_view
 from zeekagent.runtime.mcp_content import McpResultLoader
 from zeekagent.runtime.model_observer import ModelObserver
 from zeekagent.runtime.tool_previews import project_tool_previews
-from zeekagent.runtime.write_history import project_write_history
+from zeekagent.runtime.write_history import (
+    EXPANDED_INLINE_SNAPSHOT_BYTES,
+    MAX_INLINE_SNAPSHOT_BYTES,
+    project_write_history,
+)
 
 MAX_INLINE_FILE_PAGE_CHARS = 8192
 
@@ -240,6 +244,11 @@ class ContextToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                     and self.observer.source_aliases.get(message.id, message.id) in pinned
                 },
                 publish=publish_input,
+                max_snapshot_bytes=(
+                    EXPANDED_INLINE_SNAPSHOT_BYTES
+                    if self.file_tool_version >= 38
+                    else MAX_INLINE_SNAPSHOT_BYTES
+                ),
             )
             self.observer.context_diagnostics = [
                 item for item in self.observer.context_diagnostics if item.code != "write_history"

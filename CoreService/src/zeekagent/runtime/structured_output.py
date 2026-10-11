@@ -10,6 +10,7 @@ from langchain.agents.structured_output import ProviderStrategy, ToolStrategy
 from pydantic import BaseModel
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.runtime.model_contract_diagnostics import observe_output_contract
 
 
 class StructuredResultSchema:
@@ -50,4 +51,5 @@ class StructuredOutputFormat(AgentMiddleware[AgentState[Any], Any]):
                 "This stage requires structured output or tool calling support.",
                 422,
             )
-        return await handler(request.override(response_format=strategy))
+        with observe_output_contract(strategy):
+            return await handler(request.override(response_format=strategy))

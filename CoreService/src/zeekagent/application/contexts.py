@@ -163,7 +163,9 @@ class ContextService:
             )
             return context
 
-    async def usage(self, attempt_id: str, usage: Usage) -> None:
+    async def usage(
+        self, attempt_id: str, usage: Usage, *, diagnostics: list[Diagnostic] | None = None
+    ) -> None:
         async with self.database.transaction() as transaction:
             value = await transaction.connection.scalar(
                 select(contexts.c.snapshot_json).where(contexts.c.attempt_id == attempt_id)
@@ -171,11 +173,15 @@ class ContextService:
             if value is None:
                 return
             context = Context.model_validate(value)
-            if context.usage == usage:
+            replacements = {item.code: item for item in diagnostics or []}
+            merged = [item for item in context.diagnostics if item.code not in replacements]
+            merged.extend(replacements.values())
+            if context.usage == usage and context.diagnostics == merged:
                 return
             updated = context.model_copy(
                 update={
                     "usage": usage,
+                    "diagnostics": merged,
                     "version": await next_context_revision(transaction, context.session_id),
                     "updated_at": utc_now(),
                 }

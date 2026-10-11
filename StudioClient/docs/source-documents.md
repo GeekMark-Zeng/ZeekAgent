@@ -1,6 +1,6 @@
 # CoreService source document inventory
 
-All 136 Markdown documents linked by CoreService/docs/README.md were read to build this index. Hashes use LF-normalized text to identify the source baseline; exact request fields are generated from OpenAPI. Runtime constraints must also be checked against the service implementation.
+All 138 Markdown documents linked by CoreService/docs/README.md were read to build this index. Hashes use LF-normalized text to identify the source baseline; exact request fields are generated from OpenAPI. Runtime constraints must also be checked against the service implementation.
 
 | Source | Main sections | SHA-256 prefix |
 |---|---|---|
@@ -10,12 +10,14 @@ All 136 Markdown documents linked by CoreService/docs/README.md were read to bui
 | [会话模型思考强度（rc.75）](../../CoreService/docs/implementation/session-model-settings.md) |  | 11b583cf11a0 |
 | [编码行为与上下文增强](../../CoreService/docs/implementation/coding-context.md) | CE01：输入统计口径; 后续阶段; 框架依据; CE02：版本化执行规范; CE03：有界项目与环境简报 | 679b3241c142 |
 | [编码行为评测](../../CoreService/docs/implementation/coding-evaluation.md) | 任务与验收; 执行; 失败与恢复; 本地验证 | 29ca23d88a41 |
-| [Build 执行效率与验证边界（v36）](../../CoreService/docs/implementation/build-efficiency.md) | 优化依据与测量范围; 当前 LangGraph 节点流程; Build 默认直接实施，独立 Plan 按用户意图进入; 同一文件的批量 CAS 编辑; 仅改变模型请求的写入历史投影 | 765562ff329b |
+| [Build 49 分钟运行专项分析与 v38 优化](../../CoreService/docs/implementation/build-efficiency-v38.md) | 时间花在哪里; 上下文与读写的实际情况; 可避免的绕行与本轮改动; 为什么不直接移除验证; Markdown 报告为何违约 | 28671f3175d5 |
+| [Build 执行效率与验证边界（v36）](../../CoreService/docs/implementation/build-efficiency.md) | 优化依据与测量范围; 当前 LangGraph 节点流程; Build 默认直接实施，独立 Plan 按用户意图进入; 同一文件的批量 CAS 编辑; 仅改变模型请求的写入历史投影 | 1029fdfabab2 |
+| [Verification report recovery (S83)](../../CoreService/docs/implementation/verification-report-recovery.md) | Observed failure; Recovery behavior; Compatibility and verification | e0fa6ddcb384 |
 | [CoreService 0.1.0rc2 编码能力增强候选](../../CoreService/docs/release/rc2.md) | 兼容性; 安装和交付; 验证与待验收 | 39afc18e6dd4 |
 | [CoreService 0.1.0rc1 发布候选](../../CoreService/docs/release/README.md) | 候选版与正式发布; 构建与安装; 数据升级与恢复; 材料导航; 候选文件摘要 | a99fd22cbe52 |
 | [CoreService 实现任务清单](../../CoreService/docs/implementation/task-list.md) | SM01：会话模型思考强度（2026-09-20）; SP01：会话权限与交互修复（2026-09-20）; WS01：直接工作区执行（2026-09-20）; RLC：工作区与会话生命周期（2026-09-19）; STA：首轮优先与异步标题（2026-09-19） | fbe95a9c6364 |
 | [CoreService 实施记录](../../CoreService/docs/implementation/progress.md) | 2026-09-16 · CE01–CE05 编码行为与上下文增强; 2026-09-16 · CE06 rc2 集成收尾; 2026-09-15 · I07m3t DigitalOcean Gradient 原生接入; 2026-09-15 · I07h2 Cloudflare 官方模型发现; 2026-09-15 · I07m2e Cloudflare Workers AI 原生接入 | 736e58e95db1 |
-| [CoreService 当前能力、API 与内置 Provider 清单](../../CoreService/docs/implementation/current-capabilities.md) | 1. 范围与阅读方式; 2. 已有功能清单; 3. 内置 Agent、工具与命令; 4. 模型配置、思考强度与多模态; 5. 全部内置 Provider 接入目录 | 7d531e1039c8 |
+| [CoreService 当前能力、API 与内置 Provider 清单](../../CoreService/docs/implementation/current-capabilities.md) | 1. 范围与阅读方式; 2. 已有功能清单; 3. 内置 Agent、工具与命令; 4. 模型配置、思考强度与多模态; 5. 全部内置 Provider 接入目录 | 81f863f26fd9 |
 | [用户执行的发布验收](../../CoreService/docs/implementation/user-acceptance.md) | 开始前; 验收矩阵; UA01：安装与核心 API; UA02：凭据; UA03：Docker 隔离 | 42ea0e77f5f0 |
 | [固定依赖安装工具链](../../CoreService/docs/implementation/installer-toolchain.md) |  | 4d13f47cf994 |
 | [按需 SDK 的显式源码构建](../../CoreService/docs/implementation/source-builds.md) |  | 644ad342ac4a |

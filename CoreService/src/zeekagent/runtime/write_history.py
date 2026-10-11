@@ -14,6 +14,7 @@ from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.serialization import canonical_json
 
 MAX_INLINE_SNAPSHOT_BYTES = 32768
+EXPANDED_INLINE_SNAPSHOT_BYTES = 65536
 MIN_SAVED_CHARS = 1024
 PAYLOAD_FIELDS = frozenset({"content", "old_text", "new_text", "edits"})
 
@@ -99,7 +100,11 @@ def completed_writes(
 
 
 async def snapshot_text(
-    artifacts: ArtifactService, session_id: str, path: str, latest: CompletedWrite
+    artifacts: ArtifactService,
+    session_id: str,
+    path: str,
+    latest: CompletedWrite,
+    max_snapshot_bytes: int,
 ) -> str | None:
     """Use only bounded, digest-verified bytes belonging to the receipt's file snapshot."""
     receipt = latest.receipt
@@ -107,7 +112,7 @@ async def snapshot_text(
         artifact = await artifacts.get(receipt["after_file_artifact_id"])
         if (
             artifact.status != "ready"
-            or artifact.byte_length > MAX_INLINE_SNAPSHOT_BYTES
+            or artifact.byte_length > max_snapshot_bytes
             or artifact.origin.get("kind") != "snapshot"
             or artifact.origin.get("snapshot_role") != "file"
             or artifact.origin.get("session_id") != session_id
@@ -191,6 +196,7 @@ async def project_write_history(
     session_id: str,
     protected_ids: set[str],
     publish: Callable[[dict[str, Any]], Awaitable[str]],
+    max_snapshot_bytes: int = MAX_INLINE_SNAPSHOT_BYTES,
 ) -> tuple[list[AnyMessage], list[Diagnostic]]:
     projected = list(messages)
     diagnostics = []
@@ -203,7 +209,7 @@ async def project_write_history(
         # bounded snapshot can replace an entire old edit chain without a reread.
         text = None
         if latest.call["name"] != "write_file":
-            text = await snapshot_text(artifacts, session_id, path, latest)
+            text = await snapshot_text(artifacts, session_id, path, latest, max_snapshot_bytes)
         if text is not None:
             candidates = group[:-1]
         else:

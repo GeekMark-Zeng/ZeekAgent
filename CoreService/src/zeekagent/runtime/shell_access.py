@@ -115,6 +115,20 @@ async def apply_shell_capability(
                     "automatically if the scoped executor is unavailable.",
                 }
             )
+            if source.configuration.file_tool_version >= 38:
+                scoped_blocks.append(
+                    {
+                        "type": "text",
+                        "text": "Native workspace-scoped commands receive a new private TEMP "
+                        "directory for each command; its files are removed when that command "
+                        "finishes. Keep creation, use and cleanup of temporary fixtures in one "
+                        "command, or use a clearly owned scratch path inside the assigned "
+                        "workspace when a later command needs it. If a required check reports "
+                        "access denied outside the granted paths, explain that dependency and "
+                        "request approval for the exact command instead of repeatedly trying "
+                        "different shells or changing product code to bypass the boundary.",
+                    }
+                )
             return request.override(
                 system_message=SystemMessage(
                     content=scoped_blocks,

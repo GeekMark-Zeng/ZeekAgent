@@ -22,6 +22,10 @@ from zeekagent.domain.runs import CheckpointRef, Usage
 from zeekagent.domain.serialization import content_digest
 from zeekagent.runtime.context_limits import ContextInputLimit, estimate_input
 from zeekagent.runtime.memory_context import current_memory
+from zeekagent.runtime.model_contract_diagnostics import (
+    output_completion_diagnostic,
+    output_contract_diagnostic,
+)
 from zeekagent.runtime.native_tool_errors import record_native_tool_errors
 from zeekagent.runtime.skill_context import observed_markers, observed_skills, observed_sources
 
@@ -78,6 +82,7 @@ def reported_usage(message: AIMessage) -> Usage:
 @dataclass
 class ObservedModelCall:
     attempt_id: str
+    structured_output: bool = False
     message_id: str | None = None
     output: AIMessage | None = None
     completed: asyncio.Event = field(default_factory=asyncio.Event)
@@ -131,7 +136,9 @@ class ModelObserver(AsyncCallbackHandler):
         if self.stream_outputs:
             await record_native_tool_errors(self, messages)
         model_ref = (kwargs.get("metadata") or {}).get("zeek_model_ref")
-        estimate = estimate_input(messages, kwargs.get("invocation_params") or {})
+        parameters = kwargs.get("invocation_params") or {}
+        estimate = estimate_input(messages, parameters)
+        contract = output_contract_diagnostic(parameters)
         limit = self.input_limits.get(model_ref) if isinstance(model_ref, str) else None
         if self.input_limits and limit is None:
             raise ServiceError(
@@ -147,7 +154,9 @@ class ModelObserver(AsyncCallbackHandler):
             parent_attempt_id=self.parent_attempt_id,
             model_ref=(kwargs.get("metadata") or {}).get("zeek_model_ref"),
         )
-        call = ObservedModelCall(attempt.id, sealed=not self.stream_outputs)
+        call = ObservedModelCall(
+            attempt.id, structured_output=contract is not None, sealed=not self.stream_outputs
+        )
         self.calls[str(run_id)] = call
         injection = current_memory.get()
         memory_sources = injection.sources if injection is not None else []
@@ -203,6 +212,7 @@ class ModelObserver(AsyncCallbackHandler):
                 *self.context_diagnostics,
                 *(injection.diagnostics if injection is not None else []),
                 estimate.diagnostic(),
+                *([contract] if contract is not None else []),
                 *[
                     Diagnostic(
                         code="project_brief",
@@ -248,7 +258,13 @@ class ModelObserver(AsyncCallbackHandler):
             await self.journal.finish_attempt(
                 call.attempt_id, "succeeded", usage=reported_usage(call.output)
             )
-            await self.contexts.usage(call.attempt_id, reported_usage(call.output))
+            await self.contexts.usage(
+                call.attempt_id,
+                reported_usage(call.output),
+                diagnostics=[output_completion_diagnostic(call.output)]
+                if call.structured_output
+                else None,
+            )
             call.completed.set()
         if self.completion_callback is not None:
             await self.completion_callback(str(run_id))
