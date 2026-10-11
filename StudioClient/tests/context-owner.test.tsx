@@ -97,11 +97,17 @@ function setup(invocationId?: string) {
   };
 }
 function select(name: string) {
-  fireEvent.click(screen.getByRole("button", { name: "Context owner" }));
-  fireEvent.click(screen.getByRole("option", { name }));
+  fireEvent.click(screen.getByRole("tab", { name }));
 }
 it("keeps main context as the default and distinguishes repeated child invocations", () => {
   const { client } = setup();
+  expect(screen.getByRole("tablist", { name: "Context owner" })).toBeTruthy();
+  expect(
+    screen
+      .getByRole("tab", { name: "Main Agent" })
+      .getAttribute("aria-selected"),
+  ).toBe("true");
+  expect(screen.queryByRole("button", { name: "Context owner" })).toBeNull();
   expect(screen.getByText("main-model")).toBeTruthy();
   expect(screen.queryByText("session-latest-child")).toBeNull();
   select("tester · 1");
@@ -153,14 +159,45 @@ it("never displays a session's latest child snapshot under the main Agent label"
   expect(screen.queryByText("session-latest-child")).toBeNull();
   expect(screen.queryByText("Effective context")).toBeNull();
 });
-it("supports finding and selecting a repeated child invocation with the keyboard", () => {
+it("switches Agent tabs with arrow keys and Home or End while keeping the panel associated", () => {
   setup();
-  fireEvent.click(screen.getByRole("button", { name: "Context owner" }));
-  const search = screen.getByRole("textbox", { name: "Search Agents" });
-  fireEvent.change(search, { target: { value: "tester · 1" } });
-  fireEvent.keyDown(search, { key: "Enter" });
+  const main = screen.getByRole("tab", { name: "Main Agent" });
+  const first = screen.getByRole("tab", { name: "tester · 1" });
+  const last = screen.getByRole("tab", { name: "tester · 2" });
+  main.focus();
+  fireEvent.keyDown(main, { key: "ArrowRight" });
+  expect(document.activeElement).toBe(first);
+  expect(first.getAttribute("aria-selected")).toBe("true");
   expect(screen.getByText("child-model")).toBeTruthy();
-  expect(screen.queryByRole("listbox")).toBeNull();
+  const panel = screen.getByRole("tabpanel");
+  expect(first.getAttribute("aria-controls")).toBe(panel.id);
+  expect(panel.getAttribute("aria-labelledby")).toBe(first.id);
+  expect(
+    screen.getAllByRole("tab").filter((tab) => tab.tabIndex === 0),
+  ).toEqual([first]);
+  fireEvent.keyDown(first, { key: "End" });
+  expect(document.activeElement).toBe(last);
+  expect(last.getAttribute("aria-selected")).toBe("true");
+  fireEvent.keyDown(last, { key: "ArrowRight" });
+  expect(document.activeElement).toBe(main);
+  fireEvent.keyDown(main, { key: "ArrowLeft" });
+  expect(document.activeElement).toBe(last);
+  fireEvent.keyDown(last, { key: "Home" });
+  expect(document.activeElement).toBe(main);
+  expect(screen.getByText("main-model")).toBeTruthy();
+});
+it("keeps an unresolved selected Agent visible and exposes owner status without a dropdown", () => {
+  setup("missing");
+  const selected = screen.getByRole("tab", { name: "Selected Agent" });
+  expect(selected.getAttribute("aria-selected")).toBe("true");
+  expect(selected.getAttribute("data-tooltip")).toContain("missing");
+  expect(
+    screen
+      .getByRole("tab", { name: "tester · 2" })
+      .getAttribute("aria-description"),
+  ).toContain("running");
+  select("Main Agent");
+  expect(screen.getByText("main-model")).toBeTruthy();
 });
 it("does not use an invocation revision when the session mutation version is unavailable", () => {
   const { client } = setup();

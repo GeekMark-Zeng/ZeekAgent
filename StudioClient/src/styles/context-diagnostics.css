@@ -59,59 +59,92 @@
 .context-panel {
   min-width: 0;
 }
-.context-panel > section {
+.context-owner-content > section {
   margin-bottom: 18px;
 }
-.context-owner-picker {
-  display: grid;
-  gap: 9px;
+.context-owner-tabs {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
   min-width: 0;
-  padding-bottom: 16px;
+  max-width: 100%;
+  margin-bottom: 16px;
   border-bottom: 1px solid var(--line-soft);
 }
-.context-owner-heading {
+.context-owner-children {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: 12px;
-}
-.context-owner-picker > .context-owner-heading,
-.context-owner-picker > .menu-select-trigger,
-.context-owner-picker > .context-owner-meta {
-  width: 100%;
-  max-width: 360px;
-  min-width: 0;
-  justify-self: start;
-}
-.context-owner-picker > .menu-select-trigger {
-  justify-content: flex-start;
-}
-.context-owner-picker .menu-select-value {
+  gap: 4px;
   flex: 1;
-  text-align: left;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
 }
-.context-owner-meta {
-  display: grid;
-  gap: 6px;
-  color: var(--muted);
-  font-size: 11px;
-  line-height: 1.5;
+.context-owner-children::-webkit-scrollbar {
+  height: 4px;
 }
-.context-owner-status {
+.context-owner-children::-webkit-scrollbar-button {
+  display: none;
+}
+.context-owner-tab {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 7px;
+  flex: 0 0 auto;
+  min-width: 0;
+  max-width: min(190px, 100%);
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-bottom: 2px solid transparent;
+  border-radius: 7px 7px 0 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
 }
-.context-owner-name {
-  overflow-wrap: anywhere;
+.context-owner-tab:hover {
+  background: var(--hover);
   color: var(--text);
 }
-.context-owner-dot {
-  height: 5px;
-  width: 5px;
-  border-radius: 50%;
-  background: currentColor;
+.context-owner-tab[aria-selected="true"] {
+  background: var(--blue-soft);
+  border-bottom-color: var(--blue);
+  color: var(--blue);
+}
+.context-owner-tab:focus-visible {
+  outline-offset: -3px;
+}
+.context-owner-tab > svg,
+.context-owner-tab-number,
+.context-owner-tab-status {
+  flex-shrink: 0;
+}
+.context-owner-tab-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.context-owner-tab-number {
+  color: var(--faint);
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+}
+.context-owner-tab-status {
+  display: inline-flex;
+  align-items: center;
+  color: var(--muted);
+}
+.context-owner-tab[data-state="running"] .context-owner-tab-status {
+  color: var(--blue);
+}
+.context-owner-tab[data-state="succeeded"] .context-owner-tab-status {
+  color: var(--green);
+}
+.context-owner-tab[data-state="failed"] .context-owner-tab-status {
+  color: var(--red);
+}
+.context-owner-content {
+  min-width: 0;
 }
 .context-state {
   display: grid;

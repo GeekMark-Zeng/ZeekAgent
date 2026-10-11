@@ -731,7 +731,7 @@ details p {
   height: 7px;
   border-radius: 2px;
 }
-.context-panel > .actions {
+.context-owner-content > .actions {
   margin: 22px 0 12px;
 }
 .output-drawer {

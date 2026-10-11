@@ -1,9 +1,15 @@
-import { useEffect, useMemo, useState } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+} from "react";
 import { useClient } from "../../state/client-context";
 import { number, record, text, type RecordValue } from "../../state/records";
 import { useTranslation } from "../../i18n";
-import { Badge, Button } from "../../ui";
-import { MenuSelect } from "../shared/MenuSelect";
+import { Button, Glyph } from "../../ui";
 import { childContextInvocations, contextAgentName } from "./context-owners";
 
 export function useContextOwners(
@@ -72,18 +78,26 @@ export function useContextOwners(
   return { known, failed, retry: () => setRetry((value) => value + 1) };
 }
 
+export function contextOwnerTabId(panelId: string, value: string) {
+  return `${panelId}-${value ? `child-${encodeURIComponent(value)}` : "main"}`;
+}
+
 export function ContextOwnerPicker({
   invocations,
   selected,
   mainId,
   onChange,
+  panelId,
 }: {
   invocations: RecordValue[];
   selected: string;
   mainId: string;
   onChange: (id: string) => void;
+  panelId: string;
 }) {
   const t = useTranslation();
+  const list = useRef<HTMLDivElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
   const children = childContextInvocations(invocations);
   const counts = new Map<string, number>();
   const options = children.map((item) => {
@@ -102,67 +116,136 @@ export function ContextOwnerPicker({
     return {
       value: text(item.id),
       label: `${name} · ${ordinal}`,
+      name,
+      ordinal,
+      status: text(item.status),
       description,
-      group: t("Subagents"),
-      icon: "cpu" as const,
     };
   });
   if (selected && !options.some((option) => option.value === selected))
     options.push({
       value: selected,
       label: t("Selected Agent"),
+      name: t("Selected Agent"),
+      ordinal: 0,
+      status: "",
       description: selected,
-      group: t("Subagents"),
-      icon: "cpu",
     });
-  const owner = invocations.find((item) => item.id === (selected || mainId));
-  return (
-    <section className="context-owner-picker" aria-label={t("Context owner")}>
-      <div className="context-owner-heading">
-        <strong>{t("Context owner")}</strong>
-        <Badge>{selected ? t("Subagent") : t("Main Agent")}</Badge>
-      </div>
-      <MenuSelect
-        label="Context owner"
-        icon="cpu"
-        value={selected}
-        onChange={onChange}
-        panelWidth="trigger"
-        searchLabel="Search Agents"
-        align="start"
-        options={[
-          {
-            value: "",
-            label: t("Main Agent"),
-            description: t("Latest model request from the main Agent"),
-            icon: "chat",
-            group: t("Conversation"),
-          },
-          ...options,
-        ]}
-      />
-      <div className="context-owner-meta">
-        {!!owner?.agent_ref && (
-          <span className="context-owner-name" data-no-i18n>
-            {contextAgentName(owner)}
-          </span>
-        )}
-        {!!owner?.status && (
-          <span className="context-owner-status">
-            <span
-              aria-hidden="true"
-              className={
-                owner.status === "running"
-                  ? "agent-spinner"
-                  : "context-owner-dot"
+  const main = invocations.find((item) => item.id === mainId);
+  const root = {
+    value: "",
+    label: t("Main Agent"),
+    name: t("Main Agent"),
+    ordinal: 0,
+    status: text(main?.status),
+    description: [
+      main?.agent_ref && contextAgentName(main),
+      main?.status && t(text(main.status)),
+    ]
+      .filter(Boolean)
+      .join(" · "),
+  };
+  const choices = [root, ...options];
+  const labels = options.map((item) => item.label).join("|");
+  useLayoutEffect(() => {
+    const element = scroller.current;
+    if (!element) return;
+    const reveal = () => {
+      const active = element.querySelector<HTMLElement>(
+        '[aria-selected="true"]',
+      );
+      if (!active) return;
+      const viewport = element.getBoundingClientRect();
+      const bounds = active.getBoundingClientRect();
+      // Move only the horizontal strip; never alter the inspector's reading position.
+      if (bounds.left < viewport.left)
+        element.scrollLeft += bounds.left - viewport.left;
+      else if (bounds.right > viewport.right)
+        element.scrollLeft += bounds.right - viewport.right;
+    };
+    reveal();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(reveal);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [selected, labels]);
+  const navigate = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+    event.preventDefault();
+    const next =
+      event.key === "Home"
+        ? 0
+        : event.key === "End"
+          ? choices.length - 1
+          : (index + (event.key === "ArrowRight" ? 1 : -1) + choices.length) %
+            choices.length;
+    onChange(choices[next].value);
+    list.current
+      ?.querySelectorAll<HTMLButtonElement>('[role="tab"]')
+      [next]?.focus({ preventScroll: true });
+  };
+  const tab = (item: typeof root, index: number) => (
+    <button
+      key={item.value}
+      type="button"
+      role="tab"
+      id={contextOwnerTabId(panelId, item.value)}
+      aria-controls={panelId}
+      aria-selected={selected === item.value}
+      aria-label={item.label}
+      aria-description={item.description || undefined}
+      tabIndex={selected === item.value ? 0 : -1}
+      className="context-owner-tab"
+      data-state={item.status}
+      data-tooltip={[item.label, item.description].filter(Boolean).join(" · ")}
+      aria-describedby="zeek-tooltip"
+      onClick={() => onChange(item.value)}
+      onKeyDown={(event) => navigate(event, index)}
+    >
+      <Glyph name={item.value ? "cpu" : "chat"} size={14} />
+      <span className="context-owner-tab-name" data-no-i18n>
+        {item.name}
+      </span>
+      {item.ordinal > 0 && (
+        <span className="context-owner-tab-number" aria-hidden="true">
+          {item.ordinal}
+        </span>
+      )}
+      {!!item.status && (
+        <span className="context-owner-tab-status" aria-hidden="true">
+          {item.status === "running" ? (
+            <span className="agent-spinner" />
+          ) : (
+            <Glyph
+              name={
+                item.status === "succeeded"
+                  ? "check"
+                  : item.status === "failed"
+                    ? "warning"
+                    : item.status === "cancelled"
+                      ? "stop"
+                      : "clock"
               }
+              size={12}
             />
-            {t(text(owner.status))}
-          </span>
-        )}
-        <span>{t("Selection stays unchanged when other Agents run.")}</span>
+          )}
+        </span>
+      )}
+    </button>
+  );
+  return (
+    <div
+      ref={list}
+      className="context-owner-tabs"
+      role="tablist"
+      aria-label={t("Context owner")}
+      aria-orientation="horizontal"
+    >
+      {tab(root, 0)}
+      <div className="context-owner-children" ref={scroller}>
+        {options.map((item, index) => tab(item, index + 1))}
       </div>
-    </section>
+    </div>
   );
 }
 
