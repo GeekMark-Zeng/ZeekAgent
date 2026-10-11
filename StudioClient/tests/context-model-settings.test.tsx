@@ -14,11 +14,18 @@ function show(data: unknown) {
     JSON.stringify({ language: "en" }),
   );
   const context = clientContext({ connected: false });
-  context.api.set("getSessionContext", { path: { session_id: "s1" } }, data);
+  context.api.set(
+    "getInvocationContext",
+    { path: { invocation_id: "main" } },
+    data,
+  );
   render(
     <PreferencesProvider>
       <ClientTestContext value={context}>
-        <ContextPanel sessionId="s1" />
+        <ContextPanel
+          sessionId="s1"
+          invocations={[{ id: "main", kind: "main_agent" }]}
+        />
       </ClientTestContext>
     </PreferencesProvider>,
   );

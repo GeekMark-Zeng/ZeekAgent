@@ -25,6 +25,7 @@ from zeekagent.runtime.verification_evidence import (
     validate_receipts,
 )
 from zeekagent.runtime.verification_graph import VerificationState, build_verification_graph
+from zeekagent.runtime.verification_output import VerificationReportFailure
 from zeekagent.runtime.verification_reuse import reusable_processes
 from zeekagent.runtime.verification_summary import decision_message, publish_summary
 
@@ -178,13 +179,19 @@ class VerificationStage:
                     else []
                 }
             )
-        except ServiceError as error:
-            if error.status_code not in {403, 404, 422}:
+        except (ServiceError, VerificationReportFailure) as error:
+            if isinstance(error, ServiceError) and error.status_code not in {403, 404, 422}:
                 raise
-            result = {"invocation_id": None}
+            result = {
+                "invocation_id": error.invocation_id
+                if isinstance(error, VerificationReportFailure)
+                else None
+            }
             report = VerificationReport(
                 status="blocked",
-                summary=error.message,
+                summary=error.diagnostic.message
+                if isinstance(error, VerificationReportFailure)
+                else error.message,
                 findings=[],
                 affected_paths=[],
                 dependency_paths=[],

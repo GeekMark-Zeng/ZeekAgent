@@ -440,7 +440,11 @@ function SessionConversation({
             ),
             context: (
               <div className="inspector-scroll">
-                <ContextPanel sessionId={selectedSessionId} />
+                <ContextPanel
+                  sessionId={selectedSessionId}
+                  invocations={view.invocations}
+                  messages={history}
+                />
               </div>
             ),
             run: (

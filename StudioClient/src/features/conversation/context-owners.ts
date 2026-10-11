@@ -1,0 +1,28 @@
+import { text, type RecordValue } from "../../state/records";
+
+export function mainContextInvocation(invocations: RecordValue[]): string {
+  return text(
+    invocations
+      .filter((item) => item.kind === "main_agent" && !item.parent_id)
+      .sort((left, right) =>
+        text(left.created_at).localeCompare(text(right.created_at)),
+      )
+      .at(-1)?.id,
+  );
+}
+
+export function contextAgentName(invocation: RecordValue): string {
+  return text(invocation.agent_ref, "Agent").replace(/^builtin:/, "");
+}
+
+export function childContextInvocations(
+  invocations: RecordValue[],
+): RecordValue[] {
+  return invocations
+    .filter((item) => item.parent_id || item.kind === "subagent")
+    .sort(
+      (left, right) =>
+        text(left.created_at).localeCompare(text(right.created_at)) ||
+        text(left.id).localeCompare(text(right.id)),
+    );
+}

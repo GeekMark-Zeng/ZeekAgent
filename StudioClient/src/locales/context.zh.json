@@ -86,5 +86,21 @@
   "The reply cannot start until the workspace is ready. Check that the project folder still exists and is accessible.": "\u5de5\u4f5c\u533a\u5c31\u7eea\u540e\u624d\u80fd\u5f00\u59cb\u56de\u590d\u3002\u8bf7\u68c0\u67e5\u9879\u76ee\u76ee\u5f55\u662f\u5426\u5b58\u5728\u4e14\u53ef\u8bbf\u95ee\u3002",
   "The reply is queued while CoreService records the workspace baseline.": "\u6b63\u5728\u8bb0\u5f55\u5de5\u4f5c\u533a\u521d\u59cb\u72b6\u6001\uff0c\u56de\u590d\u5df2\u6392\u961f\u3002",
   "Workspace full permits file changes in the workspace. Full permits host access; the automatic level does not override any maximum or Agent ceiling.": "workspace_full \u5141\u8bb8\u4fee\u6539\u5de5\u4f5c\u533a\u6587\u4ef6\uff1bfull \u5141\u8bb8\u672c\u673a\u8bbf\u95ee\u3002\u81ea\u52a8\u6743\u9650\u7b49\u7ea7\u4e0d\u80fd\u8986\u76d6\u6743\u9650\u4e0a\u9650\u6216 Agent \u81ea\u8eab\u4e0a\u9650\u3002",
-  "File tracking id": "\u6587\u4ef6\u8ddf\u8e2a ID"
+  "File tracking id": "\u6587\u4ef6\u8ddf\u8e2a ID",
+  "Context owner": "\u4e0a\u4e0b\u6587\u6240\u5c5e Agent",
+  "Main Agent": "\u4e3b Agent",
+  "Main Agent context": "\u4e3b Agent \u4e0a\u4e0b\u6587",
+  "Subagent": "\u5b50 Agent",
+  "Subagents": "\u5b50 Agent",
+  "Selected Agent": "\u6240\u9009 Agent",
+  "Search Agents": "\u641c\u7d22 Agent",
+  "Latest model request from the main Agent": "\u4e3b Agent \u6700\u8fd1\u4e00\u6b21\u6a21\u578b\u8bf7\u6c42",
+  "Selection stays unchanged when other Agents run.": "\u5176\u4ed6 Agent \u8fd0\u884c\u65f6\u4e0d\u4f1a\u81ea\u52a8\u5207\u6362\u3002",
+  "Some Agents could not be loaded.": "\u90e8\u5206 Agent \u52a0\u8f7d\u5931\u8d25\u3002",
+  "No recorded context is available for this Agent.": "\u6b64 Agent \u6682\u65e0\u5df2\u8bb0\u5f55\u7684\u4e0a\u4e0b\u6587\u3002",
+  "Unable to load this Agent's context.": "\u65e0\u6cd5\u52a0\u8f7d\u6b64 Agent \u7684\u4e0a\u4e0b\u6587\u3002",
+  "This Agent has not sent a model request yet.": "\u6b64 Agent \u5c1a\u672a\u53d1\u9001\u6a21\u578b\u8bf7\u6c42\u3002",
+  "Main Agent context is not available yet.": "\u4e3b Agent \u4e0a\u4e0b\u6587\u6682\u4e0d\u53ef\u7528\u3002",
+  "Loading Agent context…": "\u6b63\u5728\u52a0\u8f7d Agent \u4e0a\u4e0b\u6587\u2026",
+  "Connect to load this Agent's context.": "\u8fde\u63a5\u670d\u52a1\u540e\u53ef\u52a0\u8f7d\u6b64 Agent \u7684\u4e0a\u4e0b\u6587\u3002"
 }

@@ -51,6 +51,10 @@ from zeekagent.runtime.policy import ModelDispatchGate, SteeringBoundary
 from zeekagent.runtime.structured_messages import record_structured_messages
 from zeekagent.runtime.structured_output import StructuredOutputFormat, StructuredResultSchema
 from zeekagent.runtime.summary_runner import SummaryRunner
+from zeekagent.runtime.verification_output import (
+    VerificationOutputFormat,
+    VerificationReportFailure,
+)
 from zeekagent.runtime.workflow_guidance import WorkflowGuidanceMiddleware
 
 if TYPE_CHECKING:
@@ -250,6 +254,12 @@ class Delegation:
         reporter = Delegation(self.driver, self.parent, self.scope)
         reporter.capacity, reporter.projections = self.capacity, self.projections
         reporter.response_schema = VerificationReport
+        if self.configuration.file_tool_version >= 37:
+            reporter.assignment_instruction = (
+                "Return the final VerificationReport using the required structured output schema, "
+                "not Markdown or a prose report. Preserve every observed finding and limitation. "
+                "Cite actual process IDs and unique, relative workspace paths."
+            )
         result = await reporter.execute(call, arguments)
         if result.get("structured_result") is None:
             raise ServiceError(
@@ -311,6 +321,7 @@ class Delegation:
         status: InvocationOutcome = "failed"
         summary = None
         structured_result = None
+        report_failure = None
         suspended = False
         output_schema = (
             StructuredResultSchema(self.response_schema)
@@ -391,7 +402,12 @@ class Delegation:
                         )
                     )
                 if self.response_schema is not None:
-                    middleware.append(StructuredOutputFormat(self.response_schema))
+                    middleware.append(
+                        VerificationOutputFormat()
+                        if self.response_schema is VerificationReport
+                        and configuration.file_tool_version >= 37
+                        else StructuredOutputFormat(self.response_schema)
+                    )
                 if configuration.file_tool_version >= 16:
                     middleware.append(
                         ContextCompressionMiddleware(
@@ -489,6 +505,10 @@ class Delegation:
                     summary = str(structured_result.get("summary", summary or ""))
                     await record_structured_messages(observer, run, response, output_schema.name)
                 status = "succeeded"
+        except VerificationReportFailure as error:
+            error.invocation_id = invocation.id
+            report_failure = error.diagnostic
+            raise
         except GraphInterrupt as error:
             suspended = True
             status = (
@@ -522,6 +542,7 @@ class Delegation:
                             else "cancelled"
                             if suspended or final_status == "cancelled"
                             else "failed",
+                            error=report_failure,
                         )
                     finally:
                         artifacts = await artifact_references(

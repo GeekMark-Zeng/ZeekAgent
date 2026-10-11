@@ -1,12 +1,13 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useClient, type Page } from "./state/client-context";
-import { useCurrentSession, useQuery } from "./state/queries";
+import { useCurrentSession } from "./state/queries";
 import { nameOf, record, text } from "./state/records";
 import { usePreferences } from "./preferences";
 import { Localized } from "./i18n";
 import { Button, Glyph, IconButton, type IconName } from "./ui";
 import { SessionNavigation } from "./features/conversation/SessionNavigation";
 import { ConversationPage } from "./features/conversation/ConversationPage";
+import { MainContextStatus } from "./features/conversation/MainContextStatus";
 import { ResourceLibrary } from "./features/shared/ResourceLibrary";
 import { SettingsPage } from "./features/settings/SettingsPage";
 import { ActivityPage } from "./features/activity/ActivityPage";
@@ -74,11 +75,6 @@ export default function App() {
       selectWorkspace("");
   }, [workspaceId, workspaces.selectedError]);
   const session = useCurrentSession();
-  const context = useQuery(
-    "getSessionContext",
-    { path: { session_id: selectedSessionId } },
-    !!selectedSessionId,
-  );
   const libraryActive = resourceNav.some(([key]) => key === page);
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -393,20 +389,10 @@ export default function App() {
               <Glyph name="branch" size={14} />
               {text(record(session.row.working_copy).branch, "Workspace")}
             </button>
-            <button
-              onClick={() =>
-                openAction({
-                  operation: "getSessionContext",
-                  options: { path: { session_id: selectedSessionId } },
-                })
-              }
-            >
-              <Glyph name="database" size={14} />
-              {typeof context.row.estimated_input_tokens === "number"
-                ? String(context.row.estimated_input_tokens)
-                : "—"}{" "}
-              tokens
-            </button>
+            <MainContextStatus
+              key={`${client.endpoint}:${selectedSessionId}`}
+              sessionId={selectedSessionId}
+            />
             <span className="statusbar-spacer" />
             <span>Studio</span>
             <span className="footer-note">Tasks run in the background service</span>

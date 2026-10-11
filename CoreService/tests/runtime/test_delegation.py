@@ -531,6 +531,8 @@ async def test_cancelling_parent_stops_specialist_background_process_and_waits_f
                         {
                             "command": python_command("import time; time.sleep(20)"),
                             "background": True,
+                            "sandbox_permissions": "require_escalated",
+                            "justification": "Exercise reviewed host command cancellation.",
                         },
                     )
                 ]

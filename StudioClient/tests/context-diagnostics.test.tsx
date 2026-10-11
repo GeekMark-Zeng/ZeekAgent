@@ -21,11 +21,9 @@ function show(diagnostics: unknown[], invocationId?: string) {
   );
   const context = clientContext({ connected: false });
   context.api.set(
-    invocationId ? "getInvocationContext" : "getSessionContext",
+    "getInvocationContext",
     {
-      path: invocationId
-        ? { invocation_id: invocationId }
-        : { session_id: "session" },
+      path: { invocation_id: invocationId || "main" },
     },
     {
       diagnostics,
@@ -36,7 +34,11 @@ function show(diagnostics: unknown[], invocationId?: string) {
   render(
     <PreferencesProvider>
       <ClientTestContext value={context}>
-        <ContextPanel sessionId="session" invocationId={invocationId} />
+        <ContextPanel
+          sessionId="session"
+          invocationId={invocationId}
+          invocations={[{ id: "main", kind: "main_agent" }]}
+        />
       </ClientTestContext>
     </PreferencesProvider>,
   );
@@ -175,8 +177,8 @@ it.each([true, false])(
     );
     const context = clientContext({ connected: false });
     context.api.set(
-      "getSessionContext",
-      { path: { session_id: "s" } },
+      "getInvocationContext",
+      { path: { invocation_id: "main" } },
       {
         message_sources: [
           { id: "msg_opaque", version: 2, digest: "sha256:exact" },
@@ -199,7 +201,10 @@ it.each([true, false])(
     render(
       <PreferencesProvider>
         <ClientTestContext value={context}>
-          <ContextPanel sessionId="s" />
+          <ContextPanel
+            sessionId="s"
+            invocations={[{ id: "main", kind: "main_agent" }]}
+          />
         </ClientTestContext>
       </PreferencesProvider>,
     );
