@@ -55,7 +55,18 @@ async def reviewed_command(execution, tmp_path, *, background=False, code=None):
         'print("native-output")'
     )
     requests = install_transport(
-        execution, [("run_shell", {"command": command, "background": background})]
+        execution,
+        [
+            (
+                "run_shell",
+                {
+                    "command": command,
+                    "background": background,
+                    "sandbox_permissions": "require_escalated",
+                    "justification": "Exercise the reviewed host-command workflow.",
+                },
+            )
+        ],
     )
     run = await accept(runs, session)
     await driver.execute(await runs.claim("first"))

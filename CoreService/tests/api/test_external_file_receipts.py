@@ -33,6 +33,12 @@ async def unknown_external(external_writer, monkeypatch, request):
     elif kind == "edit":
         name = "edit_file"
         arguments.update(old_text="original", new_text="new")
+    elif kind == "batch":
+        name = "edit_file"
+        arguments["edits"] = [
+            {"old_text": "original", "new_text": "intermediate"},
+            {"old_text": "intermediate", "new_text": "new"},
+        ]
     elif kind == "delete":
         name = "delete_file"
     else:
@@ -89,7 +95,7 @@ async def test_external_receipt_rejects_mismatched_fields_and_can_be_corrected(
     assert (await resolve_receipt(client, operation, proof, good)).json() == accepted.json()
 
 
-@pytest.mark.parametrize("kind", ["create", "overwrite", "edit", "delete"])
+@pytest.mark.parametrize("kind", ["create", "overwrite", "edit", "batch", "delete"])
 @pytest.mark.parametrize("available", [True, False])
 async def test_external_receipt_resumes_with_truthful_evidence_and_preserves_later_edits(
     unknown_external, kind, available
@@ -182,7 +188,7 @@ async def test_external_evidence_is_discoverable_and_uploaded_replacement_has_pr
     assert result_id in {item["id"] for item in listed}
 
 
-@pytest.mark.parametrize("kind", ["overwrite", "edit"])
+@pytest.mark.parametrize("kind", ["overwrite", "edit", "batch"])
 async def test_consistent_uploaded_bytes_must_match_the_frozen_write_or_edit(
     unknown_external, kind
 ):

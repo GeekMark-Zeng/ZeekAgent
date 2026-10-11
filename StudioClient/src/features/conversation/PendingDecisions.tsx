@@ -17,6 +17,15 @@ export function ApprovalCard({ approval }: { approval: RecordValue }) {
   const { api, notice, openAction } = useClient();
   const [busy, setBusy] = useState(false);
   const action = record(approval.normalized_action);
+  const commandArgs = record(action.arguments);
+  const shellCommand =
+    action.tool === "run_shell" ? text(commandArgs.command) : "";
+  const outsideAccess =
+    !!shellCommand &&
+    (action.sandbox_permissions === "require_escalated" ||
+      action.execution_scope === "native");
+  const justification =
+    text(action.justification) || text(commandArgs.justification);
   const decisions = Array.isArray(approval.allowed_decisions)
     ? approval.allowed_decisions
     : [];
@@ -50,11 +59,48 @@ export function ApprovalCard({ approval }: { approval: RecordValue }) {
           </strong>
           <span>{approval.high_risk ? "High risk · Once" : "Once"}</span>
         </div>
-        <CodeBlock
-          language={action.command ? "bash" : "json"}
-          code={text(action.command) || JSON.stringify(action, null, 2)}
-        />
-        <p>{JSON.stringify(approval.target)}</p>
+        {shellCommand ? (
+          <>
+            {outsideAccess && (
+              <p>
+                <strong>Access beyond the workspace</strong>
+                <br />
+                This command can access files or the network outside the
+                workspace. Approval applies to this command only.
+              </p>
+            )}
+            {justification && <p data-no-i18n>{justification}</p>}
+            <CodeBlock
+              language={text(commandArgs.shell, "shell")}
+              code={shellCommand}
+            />
+            <p>
+              <span>Working directory</span>{" "}
+              <code>
+                {text(action.resolved_cwd) || text(commandArgs.cwd, ".")}
+              </code>
+            </p>
+            <details>
+              <summary>Request details</summary>
+              <CodeBlock
+                language="json"
+                code={JSON.stringify(
+                  { action, target: approval.target },
+                  null,
+                  2,
+                )}
+              />
+            </details>
+          </>
+        ) : (
+          <>
+            <CodeBlock
+              language={action.command ? "bash" : "json"}
+              code={text(action.command) || JSON.stringify(action, null, 2)}
+            />
+            <p>{JSON.stringify(approval.target)}</p>
+          </>
+        )}
         <div className="approval-actions">
           <Button
             primary

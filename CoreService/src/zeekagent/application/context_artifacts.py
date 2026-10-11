@@ -23,7 +23,7 @@ async def publish_context_artifact(
     invocation_id: str,
     key: str,
     data: bytes,
-    purpose: Literal["tool_output", "summary", "instructions"],
+    purpose: Literal["tool_output", "tool_input", "summary", "instructions"],
 ) -> Artifact:
     identifier = "artifact_" + sha256_hex({"run": run.id, "key": key, "purpose": purpose})
     digest = await asyncio.to_thread(service.blobs.put, data)
@@ -54,9 +54,11 @@ async def publish_context_artifact(
             updated_at=now,
             digest=digest,
             byte_length=len(data),
-            media_type="application/json" if purpose == "summary" else "text/plain",
+            media_type="application/json" if purpose in {"summary", "tool_input"} else "text/plain",
             filename="context-summary.json"
             if purpose == "summary"
+            else "tool-input.json"
+            if purpose == "tool_input"
             else "AGENTS.md"
             if purpose == "instructions"
             else "tool-output.txt",

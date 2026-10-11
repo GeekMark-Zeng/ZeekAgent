@@ -1,0 +1,121 @@
+"""Atomic edit schemas and file limits preserve the existing conflict protections."""
+
+import pytest
+from pydantic import ValidationError
+
+from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.file_tools import BatchedEditFileInput
+from zeekagent.integrations.file_reads import ReadOnlyFiles
+from zeekagent.integrations.file_writes import FileWrites
+from zeekagent.persistence.blobs import BlobStore, content_digest
+from zeekagent.persistence.file_snapshots import SnapshotContentStore
+from zeekagent.persistence.workspace_git import CaptureControl
+
+
+@pytest.fixture
+def writes(tmp_path):
+    root = tmp_path / "copy"
+    root.mkdir()
+    (root / "file.txt").write_text("one one", encoding="utf-8")
+    store = SnapshotContentStore(BlobStore(tmp_path / "blobs", max_bytes=1024))
+    return FileWrites(ReadOnlyFiles(root, max_file_bytes=16), store)
+
+
+def arguments(**values):
+    return {
+        "path": "file.txt",
+        "expected_digest": content_digest(b"one one"),
+        **values,
+    }
+
+
+@pytest.mark.parametrize(
+    "values",
+    [
+        {"edits": []},
+        {"edits": [{"old_text": "one", "new_text": "two"}], "old_text": "one", "new_text": "two"},
+        {"edits": [{"old_text": "one", "new_text": "two"}], "replace_all": True},
+        {"old_text": "one"},
+    ],
+)
+def test_edit_input_rejects_missing_or_ambiguous_forms(values):
+    with pytest.raises(ValidationError):
+        BatchedEditFileInput.model_validate(arguments(**values))
+
+
+def test_batch_requires_explicit_all_matches_and_roundtrips_validated_input(writes):
+    request = BatchedEditFileInput.model_validate(
+        arguments(edits=[{"old_text": "one", "new_text": "two", "replace_all": True}])
+    )
+    restored = BatchedEditFileInput.model_validate(request.model_dump())
+    control = CaptureControl(10)
+    prepared = writes.prepare("edit_file", restored.model_dump(), control)
+    writes.check(prepared, control)
+    writes.apply(prepared, control)
+    assert (writes.files.root / "file.txt").read_bytes() == b"two two"
+
+
+def test_batch_rejects_ambiguous_match_without_changing_file(writes):
+    with pytest.raises(ServiceError) as failure:
+        writes.prepare(
+            "edit_file",
+            arguments(edits=[{"old_text": "one", "new_text": "two"}]),
+            CaptureControl(10),
+        )
+    assert failure.value.code == ErrorCode.MERGE_CONFLICT
+    assert failure.value.details == {
+        "reason": "edit_match_conflict",
+        "edit_index": 1,
+        "matches": 2,
+        "file_changed": False,
+    }
+    assert (writes.files.root / "file.txt").read_bytes() == b"one one"
+
+
+def test_intermediate_edit_is_checked_against_utf8_byte_limit(writes):
+    with pytest.raises(ServiceError) as failure:
+        writes.prepare(
+            "edit_file",
+            arguments(
+                edits=[
+                    {"old_text": "one", "new_text": "\u00e9" * 5, "replace_all": True},
+                    {"old_text": "\u00e9" * 5, "new_text": "small", "replace_all": True},
+                ]
+            ),
+            CaptureControl(10),
+        )
+    assert failure.value.code == ErrorCode.CAPACITY_EXCEEDED
+    assert failure.value.details["edit_index"] == 1
+    assert (writes.files.root / "file.txt").read_bytes() == b"one one"
+
+
+def test_change_after_batch_preparation_still_fails_compare_and_swap(writes):
+    control = CaptureControl(10)
+    prepared = writes.prepare(
+        "edit_file",
+        arguments(edits=[{"old_text": "one", "new_text": "two", "replace_all": True}]),
+        control,
+    )
+    (writes.files.root / "file.txt").write_bytes(b"user edit")
+    with pytest.raises(ServiceError) as failure:
+        writes.check(prepared, control)
+    assert failure.value.code == ErrorCode.MERGE_CONFLICT
+    assert (writes.files.root / "file.txt").read_bytes() == b"user edit"
+
+
+@pytest.mark.parametrize(
+    "digest,reason",
+    [(None, "file_already_exists"), (content_digest(b"old version"), "file_digest_conflict")],
+)
+def test_create_only_and_stale_overwrite_return_distinct_actionable_conflicts(
+    writes, digest, reason
+):
+    with pytest.raises(ServiceError) as failure:
+        writes.prepare(
+            "write_file",
+            {"path": "file.txt", "content": "replace", "expected_digest": digest},
+            CaptureControl(10),
+        )
+    assert failure.value.code == ErrorCode.MERGE_CONFLICT
+    assert failure.value.details == {"reason": reason, "file_changed": False}
+    assert (writes.files.root / "file.txt").read_bytes() == b"one one"

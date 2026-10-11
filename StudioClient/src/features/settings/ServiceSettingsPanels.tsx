@@ -82,7 +82,10 @@ export function ServiceSettingsPanels({
               </div>
               <div>
                 <strong>Workspace access</strong>
-                <p>Read and write inside the workspace.</p>
+                <p>
+                  Edit files and run commands in the workspace. Outside or
+                  network access needs approval.
+                </p>
               </div>
               <div>
                 <strong>Full access</strong>

@@ -353,6 +353,7 @@ class RunDriver:
                                     ContextSettings.model_validate(
                                         configuration.context
                                     ).tool_preview_chars,
+                                    file_tool_version=configuration.file_tool_version,
                                 )
                             ]
                             if configuration.file_tool_version >= 16

@@ -1,0 +1,13 @@
+{
+  "name": "Microsoft eXecution Container",
+  "version": "1.0.0",
+  "platform": "win32-x86_64",
+  "source": "https://github.com/microsoft/mxc/releases/tag/v1.0.0",
+  "package": "https://registry.npmjs.org/@microsoft/mxc-sdk/-/mxc-sdk-1.0.0.tgz",
+  "package_integrity": "sha512-7aVR+GHVKveIknZmUtkAEFwUBp61qgEmhJRe1ZyKHJ274yWlKWB/ZfDP/u/whfmDyck0wRNKZN49atlF+SZt2Q==",
+  "archive_path": "package/bin/x64/wxc-exec.exe",
+  "sha256": "8a6d1db4dd1846981127d9014741be18b094d07be967765dff6754bda1d40259",
+  "bytes": 12002664,
+  "license": "MIT",
+  "authenticode_publisher": "Microsoft Corporation"
+}

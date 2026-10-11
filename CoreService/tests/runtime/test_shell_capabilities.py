@@ -12,8 +12,16 @@ from zeekagent.application.contexts import ContextService
 from zeekagent.application.resources import ResourceService
 
 
-async def test_host_shell_is_omitted_with_an_actionable_permission_diagnostic(execution, tmp_path):
+async def test_legacy_host_shell_is_omitted_with_an_actionable_permission_diagnostic(
+    execution, tmp_path
+):
     runs, driver, _, requests, *_ = execution
+    prepare = runs.prepare_configuration
+
+    async def legacy_configuration(session, request):
+        return (await prepare(session, request)).model_copy(update={"file_tool_version": 35})
+
+    runs.prepare_configuration = legacy_configuration
     session = await workspace_session(execution, tmp_path / "project")
     await set_permission(ResourceService(runs.database), session, "workspace_full")
     run = await accept(runs, session)

@@ -265,3 +265,9 @@ cargo test --manifest-path src-tauri/Cargo.toml --no-default-features --test liv
 Shell的whole-copy错误表示委派writable_paths不是["."]；本机权限上限错误需同时检查用户/工作区max_level与Agent/父Agent.permission，不能仅改automatic_level。新版Context直接显示阻塞层，模型不再收到已知不可用的Shell能力。
 
 The model message is already sealed是流式投影与收尾封存冲突，CoreService源码a921e5d已修复，API版本仍为rc.72。升级内置运行时或外部服务后再发起新一轮；旧失败记录不会被改写。工作副本与删除规则、权限操作步骤见[专项说明](../../CoreService/docs/implementation/shell-permissions.md)。
+
+## v36 工作区命令与 Build 提速
+
+S81 的新运行默认使用 `file_tool_version=36`：普通 Build 直接实施，工作区权限包含受操作系统边界限制的命令，必要的宿主访问通过具体命令的一次审批申请；仍保留测试、独立审查和文件冲突保护。完整节点图、Windows 原生隔离的支持条件及验证范围见 [Build 专项说明](../../CoreService/docs/implementation/build-efficiency.md)。
+
+更新客户端后需要重启以加载新服务；已有暂停运行保留冻结版本，恢复它不会自动应用新路由及工具契约。要使用新行为，应发起新运行。此次没有数据库迁移，但旧服务无法解析 v36 的冻结配置；产生 v36 运行后，不应直接用旧服务打开同一数据目录。需要回退时使用升级前的完整数据备份，保留新数据用于后续恢复。

@@ -40,7 +40,9 @@ def shell_access_error(
         )
     for limit in limits:
         denied_permission = limit.permission not in (
-            {"workspace_full", "full"} if isolated else {"full"}
+            {"workspace_full", "full"}
+            if isolated or configuration.file_tool_version >= 36
+            else {"full"}
         )
         denied_tool = limit.allowed_tools is not None and "run_shell" not in limit.allowed_tools
         if denied_permission or denied_tool:
@@ -56,6 +58,8 @@ def shell_access_error(
                     if denied_tool
                     else "Isolated commands require workspace_full or full at every scope. "
                     if isolated
+                    else "Scoped commands require workspace_full or full at every scope. "
+                    if configuration.file_tool_version >= 36
                     else "Native trusted_local commands require full host execution permission "
                     "at every scope, including the agent and its parents; workspace_full only "
                     "authorizes workspace file tools. "
@@ -92,6 +96,31 @@ async def apply_shell_capability(
         source.configuration, (*source.frozen.limits("frozen"), *live.limits("live"))
     )
     if error is None:
+        if source.configuration.file_tool_version >= 36:
+            original = request.system_message
+            scoped_blocks: list[Any] = list(original.content_blocks) if original is not None else []
+            scoped_blocks.append(
+                {
+                    "type": "text",
+                    "text": "Execution capability: workspace access includes scoped commands. "
+                    "Use run_shell for real tests, builds, and syntax checks. For native "
+                    "workspace-scoped commands, personal files outside the granted paths and "
+                    "network access are denied. Request sandbox_permissions=require_escalated "
+                    "with a specific justification when an actual check needs host access; "
+                    "the exact command is reviewed and hard permission ceilings still apply. "
+                    "Full host permission keeps its configured automatic access. Isolated "
+                    "container runs use network_targets for network approval and cannot switch "
+                    "to host execution. Never claim a blocked check passed or replace execution "
+                    "with repeated speculative edits. No unconfined fallback occurs "
+                    "automatically if the scoped executor is unavailable.",
+                }
+            )
+            return request.override(
+                system_message=SystemMessage(
+                    content=scoped_blocks,
+                    additional_kwargs=dict(original.additional_kwargs) if original else {},
+                )
+            )
         return request
     source.observer.context_diagnostics.append(
         Diagnostic(

@@ -135,6 +135,12 @@ async def test_build_request_for_only_a_plan_cannot_write_implementation_files(e
 async def test_complex_authorized_change_plans_and_then_executes(execution, tmp_path):
     runs, driver, _, requests, *_ = execution
     session = await workspace_session(execution, tmp_path / "project")
+    prepare = runs.prepare_configuration
+
+    async def legacy_configuration(session, request):
+        return (await prepare(session, request)).model_copy(update={"file_tool_version": 35})
+
+    runs.prepare_configuration = legacy_configuration
 
     async def respond(payload):
         if len(requests) == 1:
@@ -168,6 +174,40 @@ async def test_complex_authorized_change_plans_and_then_executes(execution, tmp_
         requests[2]["messages"][0]["content"]
     )
     assert len(requests) == 4
+
+
+async def test_build_implements_without_an_independent_planner_despite_classifier_suggestion(
+    execution, tmp_path
+):
+    runs, driver, _, requests, *_ = execution
+    session = await workspace_session(execution, tmp_path / "project")
+    prepare = runs.prepare_configuration
+
+    async def current_configuration(session, request):
+        return (await prepare(session, request)).model_copy(update={"file_tool_version": 36})
+
+    runs.prepare_configuration = current_configuration
+
+    async def respond(payload):
+        if len(requests) == 1:
+            return json_stream(decision(complexity="complex"))
+        if len(requests) == 2:
+            return tool_stream([("write_file", {"path": "implemented.txt", "content": "done"})])
+        return chat_stream()
+
+    transport(execution, respond)
+    accepted = await runs.create_turn(
+        session,
+        TurnCreate(input={"content_blocks": [{"type": "text", "text": "Implement this game."}]}),
+        "direct-build",
+    )
+    await driver.execute(await runs.claim("direct-build"))
+    run = await runs.get(accepted.body["run_id"])
+    assert run.status == "succeeded", requests
+    copy, *_ = await services(execution, session)
+    assert (Path(copy.root_path) / "implemented.txt").read_text() == "done"
+    assert next(phase for phase in run.phases if phase.phase == "plan").status == "skipped"
+    assert len(requests) == 3
 
 
 async def test_continuing_an_existing_plan_does_not_repeat_planning(execution, tmp_path):

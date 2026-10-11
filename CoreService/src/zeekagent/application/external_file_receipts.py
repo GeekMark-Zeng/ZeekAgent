@@ -9,11 +9,12 @@ from zeekagent.application.artifacts import ArtifactService
 from zeekagent.application.file_receipts import PreparedFileReceipt
 from zeekagent.domain.artifacts import Artifact
 from zeekagent.domain.encoded_files import MAX_FILE_BYTES, EncodedWriteFileInput
+from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.external_file_receipts import external_file_receipt
-from zeekagent.domain.file_tools import EditFileInput
 from zeekagent.domain.operations import Operation
 from zeekagent.domain.serialization import new_id, utc_now
 from zeekagent.integrations.encoded_files import decode_file_content
+from zeekagent.integrations.text_edits import apply_text_edits
 from zeekagent.persistence.artifact_tables import artifacts
 from zeekagent.persistence.blobs import content_digest
 from zeekagent.persistence.transactions import Transaction
@@ -53,12 +54,11 @@ async def prepare_external_file_receipt(
         request = EncodedWriteFileInput.model_validate(arguments)
         expected = decode_file_content(request.content, request.encoding, MAX_FILE_BYTES)
     elif action["tool"] == "edit_file" and "before" in contents:
-        edit = EditFileInput.model_validate(arguments)
         text = contents["before"].decode("utf-8")
-        count = text.count(edit.old_text)
-        if count == 0 or (not edit.replace_all and count != 1):
-            raise ValueError("The recovered original does not satisfy the frozen edit.")
-        expected = text.replace(edit.old_text, edit.new_text).encode("utf-8")
+        try:
+            expected = apply_text_edits(text, arguments, MAX_FILE_BYTES).encode("utf-8")
+        except ServiceError as error:
+            raise ValueError("The recovered original does not satisfy the frozen edit.") from error
     if expected is not None and (
         len(expected) > MAX_FILE_BYTES or content_digest(expected) != prepared.result["digest"]
     ):

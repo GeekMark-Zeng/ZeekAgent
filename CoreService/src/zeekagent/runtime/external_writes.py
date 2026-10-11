@@ -19,7 +19,7 @@ from zeekagent.domain.approvals import GrantScope
 from zeekagent.domain.encoded_files import EncodedWriteFileInput
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.external_file_receipts import external_file_receipt
-from zeekagent.domain.file_tools import DeleteFileInput, EditFileInput
+from zeekagent.domain.file_tools import BatchedEditFileInput, DeleteFileInput, EditFileInput
 from zeekagent.domain.models import Limits
 from zeekagent.domain.operations import ExecutionContext, Operation
 from zeekagent.domain.tool_permissions import AgentToolLimit
@@ -58,7 +58,12 @@ class ExternalWrites(ExternalReads):
             return
         for name, schema in (
             ("write_file", EncodedWriteFileInput),
-            ("edit_file", EditFileInput),
+            (
+                "edit_file",
+                BatchedEditFileInput
+                if self.parent.configuration.file_tool_version >= 36
+                else EditFileInput,
+            ),
             ("delete_file", DeleteFileInput),
         ):
             if all(
@@ -74,7 +79,15 @@ class ExternalWrites(ExternalReads):
                         "Existing files require expected_digest; "
                         "null requires an absent file. write_file supports UTF-8/base64. "
                         "edit_file requires a unique match unless replace_all is true. "
-                        "Managed project originals and service data require their resource APIs.",
+                        "Managed project originals and service data require their resource APIs."
+                        + (
+                            " For multiple edits to one file, use one ordered edits array and "
+                            "one digest; a failed edit rejects the whole batch. A single "
+                            "old_text/new_text pair remains supported; do not mix forms. "
+                            "Reuse the latest successful write/edit receipt digest."
+                            if self.parent.configuration.file_tool_version >= 36
+                            else ""
+                        ),
                     )
                 )
 

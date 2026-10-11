@@ -258,6 +258,12 @@ async def test_verifier_shell_approval_resumes_once_and_uses_the_real_process_re
     from zeekagent.domain.agents import AgentCreate
 
     runs, driver, *_ = execution
+    prepare = runs.prepare_configuration
+
+    async def legacy_configuration(session, request):
+        return (await prepare(session, request)).model_copy(update={"file_tool_version": 35})
+
+    runs.prepare_configuration = legacy_configuration
     session = await configure(
         execution,
         tmp_path,

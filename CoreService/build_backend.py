@@ -25,6 +25,7 @@ EXECUTABLE_ASSETS = frozenset(
         "zeekagent/vendor/ripgrep/darwin-x86_64/rg",
         "zeekagent/vendor/ripgrep/darwin-arm64/rg",
         "zeekagent/vendor/ripgrep/linux-x86_64/rg",
+        "zeekagent/vendor/mxc/win32-x86_64/wxc-exec.exe",
     }
 )
 
@@ -45,7 +46,7 @@ def build_wheel(
         with zipfile.ZipFile(destination) as source, zipfile.ZipFile(temporary, "w") as output:
             missing = EXECUTABLE_ASSETS - set(source.namelist())
             if missing:
-                raise ValueError("The wheel is missing required ripgrep platform assets.")
+                raise ValueError("The wheel is missing required native platform assets.")
             for item in source.infolist():
                 if item.filename in EXECUTABLE_ASSETS:
                     item.create_system = 3

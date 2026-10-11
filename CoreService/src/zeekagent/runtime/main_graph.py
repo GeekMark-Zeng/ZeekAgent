@@ -14,8 +14,10 @@ from langgraph.store.sqlite import AsyncSqliteStore
 from langgraph.types import Send
 
 from zeekagent.application.execution import ExecutionJournal
+from zeekagent.application.run_inputs import RunInputService
 from zeekagent.domain.pipeline import IntentDecision
 from zeekagent.domain.runs import PhaseName, PhaseSummary, Run, RunConfiguration
+from zeekagent.runtime.build_progress import BuildProgressMiddleware
 from zeekagent.runtime.context import ContextAssembler
 from zeekagent.runtime.file_tools import FileToolMiddleware
 from zeekagent.runtime.model_observer import ModelObserver
@@ -82,6 +84,10 @@ def build_main_graph(
 ) -> CompiledStateGraph[Any, Any, Any, Any]:
     iteration = 0 if configuration.file_tool_version >= 14 else run.generation - 1
 
+    def separate_plan(decision: IntentDecision) -> bool:
+        # Frozen older runs keep their original routing during replay and resumption.
+        return decision.plan_only or (configuration.file_tool_version < 36 and decision.plan_first)
+
     async def phase(name: PhaseName, status: str, reason: str | None = None) -> None:
         await journal.phase(
             run.id,
@@ -127,16 +133,16 @@ def build_main_graph(
                     forced.planning.select(reference)
             await phase(
                 "plan",
-                "started" if decision.plan_first else "skipped",
+                "started" if separate_plan(decision) else "skipped",
                 None
-                if decision.plan_first
-                else "The classified goal does not require a separate plan.",
+                if separate_plan(decision)
+                else "Build proceeds directly with implementation and its required checks.",
             )
             if decision.plan_only:
                 await phase(
                     "execute", "skipped", "The user requested planning without implementation."
                 )
-            elif not decision.plan_first:
+            elif not separate_plan(decision):
                 await phase("execute", "started")
             return {}
         await phase(
@@ -181,7 +187,15 @@ def build_main_graph(
         create_agent(
             model,
             tools=[],
-            middleware=middleware,
+            middleware=[
+                *(
+                    [BuildProgressMiddleware(RunInputService(journal.database), run)]
+                    if configuration.file_tool_version >= 36
+                    and configuration.policy_mode == "build"
+                    else []
+                ),
+                *middleware,
+            ],
             system_prompt=system_prompt(configuration.policy_mode)
             + (
                 "\n\n" + configuration.agent_binding.definition.system_prompt
@@ -287,7 +301,7 @@ def build_main_graph(
             lambda state: (
                 "planner"
                 if intent_stage is not None
-                and IntentDecision.model_validate(state["intent"]).plan_first
+                and separate_plan(IntentDecision.model_validate(state["intent"]))
                 and not state.get("plan_finished")
                 else "agent"
             ),
@@ -304,7 +318,7 @@ def build_main_graph(
             "prepare",
             lambda state: (
                 "planner"
-                if IntentDecision.model_validate(state["intent"]).plan_first
+                if separate_plan(IntentDecision.model_validate(state["intent"]))
                 and (not IntentDecision.model_validate(state["intent"]).plan_only or forced is None)
                 else "dispatch"
             ),

@@ -40,6 +40,7 @@ from zeekagent.domain.encoded_files import EncodedReadFileInput, EncodedWriteFil
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.file_tools import (
     WRITE_TOOLS,
+    BatchedEditFileInput,
     DeleteDirectoryInput,
     DeleteFileInput,
     EditFileInput,
@@ -50,6 +51,7 @@ from zeekagent.domain.models import Diagnostic, Limits, StrictModel
 from zeekagent.domain.processes import (
     GetProcessInput,
     NetworkShellInput,
+    ScopedShellInput,
     ShellInput,
     StopProcessInput,
 )
@@ -426,9 +428,22 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                     [
                         (
                             "edit_file",
-                            "Replace exact UTF-8 text using the current read_file digest. "
-                            "The match must be unique unless replace_all is true.",
-                            EditFileInput,
+                            (
+                                "Apply exact UTF-8 edits to one file with one expected_digest. "
+                                "Prefer edits=[{old_text,new_text,replace_all?}, ...] for multiple "
+                                "changes: edits apply in order in memory, then commit once; any "
+                                "failed match rejects the entire batch. Each match must be unique "
+                                "unless that edit sets replace_all=true. A single old_text/"
+                                "new_text pair remains supported; do not mix forms. Use the digest "
+                                "from the latest read or successful write/edit receipt. Never send "
+                                "separate edits to the same file with the same stale digest."
+                                if self.configuration.file_tool_version >= 36
+                                else "Replace exact UTF-8 text using the current read_file digest. "
+                                "The match must be unique unless replace_all is true."
+                            ),
+                            BatchedEditFileInput
+                            if self.configuration.file_tool_version >= 36
+                            else EditFileInput,
                         ),
                         (
                             "delete_file",
@@ -468,11 +483,22 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                 (
                     "run_shell",
                     "Run a noninteractive command in the session's selected execution backend. "
-                    "Native shell requires Full access for this session. "
-                    "stdout/stderr are streamed "
+                    + (
+                        "Native workspace access uses a filesystem boundary and no network. "
+                        "For necessary host access, use sandbox_permissions=require_escalated "
+                        "with a concrete justification for exact-command review. Isolated "
+                        "containers use network_targets and cannot escalate to host execution. "
+                        if self.configuration.file_tool_version >= 36
+                        else "Native shell requires Full access for this session. "
+                    )
+                    + "stdout/stderr are streamed "
                     "and saved as artifacts; background returns a managed process ID. "
                     "Timeout defaults to the run's tool limit; descendants stop with their owner.",
-                    NetworkShellInput if self.configuration.file_tool_version >= 24 else ShellInput,
+                    ScopedShellInput
+                    if self.configuration.file_tool_version >= 36
+                    else NetworkShellInput
+                    if self.configuration.file_tool_version >= 24
+                    else ShellInput,
                 )
             )
             definitions.extend(
@@ -494,6 +520,12 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
 
         GitTools(self).register(copy)
         for name, description, schema in definitions:
+            if self.configuration.file_tool_version >= 36 and name == "write_file":
+                description += (
+                    " Without expected_digest this is CREATE ONLY and fails if the file exists. "
+                    "For overwrite, use the digest from the latest read or successful write/edit "
+                    "receipt; do not reread solely for a digest already returned in a receipt."
+                )
             if self.configuration.file_tool_version >= 31 and name in EXTERNAL_WRITE_NAMES:
                 description += (
                     " Use relative paths for the session copy. Absolute external paths "
@@ -541,6 +573,10 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
 
     def executor(self, name: str) -> Callable[..., Awaitable[str | ToolMessage]]:
         async def execute(**arguments: Any) -> str | ToolMessage:
+            if name == "edit_file" and self.configuration.file_tool_version >= 36:
+                arguments = BatchedEditFileInput.model_validate(arguments).model_dump(
+                    mode="json", exclude_unset=True
+                )
             if name in self.mcp_bindings and self.mcp is not None:
                 active = self.active_call.get()
                 assert active is not None

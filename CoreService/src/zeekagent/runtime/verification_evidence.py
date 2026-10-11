@@ -117,6 +117,7 @@ async def validate_receipts(
     run_id: str,
     generation: int,
     invocation_id: str,
+    reusable_process_ids: frozenset[str] = frozenset(),
 ) -> tuple[VerificationReport, list[dict[str, Any]]]:
     async with database.engine.connect() as connection:
         values = (
@@ -134,8 +135,8 @@ async def validate_receipts(
         )
     records = [Process.model_validate(value) for value in values]
     valid = len(records) == len(set(report.process_ids)) and all(
-        (record.run_id, record.generation, record.invocation_id)
-        == (run_id, generation, invocation_id)
+        (record.run_id, record.generation) == (run_id, generation)
+        and (record.invocation_id == invocation_id or record.id in reusable_process_ids)
         for record in records
     )
     reason = None

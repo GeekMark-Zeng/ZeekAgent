@@ -1,9 +1,9 @@
 """Durable process resources and noninteractive command arguments."""
 
 from datetime import datetime
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 
 from zeekagent.domain.container_network import NetworkTarget, validate_targets
 from zeekagent.domain.events import SnapshotPage
@@ -64,6 +64,17 @@ class NetworkShellInput(ShellInput):
         default_factory=list, exclude_if=lambda value: not value
     )
     _network_targets = field_validator("network_targets")(validate_targets)
+
+
+class ScopedShellInput(NetworkShellInput):
+    sandbox_permissions: Literal["use_default", "require_escalated"] = "use_default"
+    justification: Annotated[str, Field(min_length=1, max_length=2000)] | None = None
+
+    @model_validator(mode="after")
+    def explain_escalation(self) -> Self:
+        if self.sandbox_permissions == "require_escalated" and not self.justification:
+            raise ValueError("Explain the required outside-workspace access in justification.")
+        return self
 
 
 class GetProcessInput(StrictModel):

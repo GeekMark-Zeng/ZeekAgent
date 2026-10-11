@@ -10,6 +10,7 @@ from typing import Any
 from pydantic import JsonValue
 from sqlalchemy import select
 
+from zeekagent.application.approval_editing import editable_review
 from zeekagent.application.approvals import ApprovalService
 from zeekagent.application.file_mutations import FileMutationCall, mutated_paths
 from zeekagent.application.file_snapshot_records import publish_snapshot
@@ -24,7 +25,7 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.models import Limits
 from zeekagent.domain.operation_receipts import process_receipt
 from zeekagent.domain.operations import ExecutionContext
-from zeekagent.domain.processes import NetworkShellInput, ShellInput
+from zeekagent.domain.processes import NetworkShellInput, ScopedShellInput, ShellInput
 from zeekagent.domain.runs import Run, RunConfiguration
 from zeekagent.domain.sandbox import SandboxSettings
 from zeekagent.domain.serialization import content_digest, new_id
@@ -33,6 +34,7 @@ from zeekagent.domain.working_copies import WorkingCopy, WorkingCopySettings
 from zeekagent.integrations.container_engine import probe_image, service_label
 from zeekagent.integrations.container_process import ContainerExecutor, joined_thread
 from zeekagent.integrations.file_reads import ReadOnlyFiles
+from zeekagent.integrations.workspace_process import WorkspaceExecutor
 from zeekagent.persistence.approval_tables import approvals
 from zeekagent.persistence.file_snapshots import SnapshotContentStore
 from zeekagent.persistence.operation_tables import operations
@@ -44,6 +46,7 @@ from zeekagent.runtime.human_tools import review_operation
 from zeekagent.runtime.policy import SteeringBoundary
 from zeekagent.runtime.process_tools import process_summary
 from zeekagent.runtime.shell_access import shell_access_error
+from zeekagent.runtime.shell_scope import CommandScope, command_scope
 
 
 def shell_command(request: ShellInput) -> list[str]:
@@ -88,7 +91,9 @@ class ShellTools:
         self.invocation_id = invocation_id
         self.agent_policy = AgentPolicy(service.database, settings, configuration)
 
-    async def authorize(self) -> None:
+    async def authorize(
+        self, *, scope: CommandScope | None = None, escalated: bool = False
+    ) -> ToolPermissionSnapshot:
         user, workspace = await self.resolver.documents(self.configuration.workspace_id)
         live = await current_permissions(
             self.resolver, self.configuration, self.run.session_id, self.frozen
@@ -99,6 +104,12 @@ class ShellTools:
             self.configuration, (*self.frozen.limits("frozen"), *live.limits("live"))
         ):
             raise error
+        if scope == "native" and command_scope(self.frozen, live, escalated=escalated)[0] != scope:
+            raise ServiceError(
+                ErrorCode.PERMISSION_DENIED,
+                "Command permissions changed before dispatch; prepare a new scoped command.",
+                403,
+            )
         if isolated:
             current_settings = SandboxSettings.model_validate(
                 overlay(self.settings.sandbox, user.settings.get("sandbox", {}))
@@ -123,12 +134,15 @@ class ShellTools:
                 self.service.database, current, self.configuration
             ):
                 raise SteeringBoundary()
+        return live
 
     async def execute(
         self, args: dict[str, Any], copy: WorkingCopy, files: ReadOnlyFiles, call: FileMutationCall
     ) -> dict[str, JsonValue]:
         request = (
-            NetworkShellInput.model_validate(args)
+            ScopedShellInput.model_validate(args)
+            if self.configuration.file_tool_version >= 36
+            else NetworkShellInput.model_validate(args)
             if self.configuration.file_tool_version >= 24
             else ShellInput.model_validate(args)
         )
@@ -154,22 +168,66 @@ class ShellTools:
             argv = ["/bin/bash" if request.shell == "bash" else "/bin/sh", "-c", request.command]
         else:
             argv = await asyncio.to_thread(shell_command, request)
-        cwd = await asyncio.to_thread(files.target, request.cwd)
+        scoped = self.configuration.file_tool_version >= 36 and not isolated
+        requested_cwd = Path(request.cwd)
+        resolved_cwd = await asyncio.to_thread(
+            lambda: (
+                requested_cwd if requested_cwd.is_absolute() else files.root / requested_cwd
+            ).resolve(strict=True)
+        )
+        outside_cwd = not resolved_cwd.is_relative_to(files.root)
+        escalated = scoped and (
+            outside_cwd
+            or (
+                isinstance(request, ScopedShellInput)
+                and request.sandbox_permissions == "require_escalated"
+            )
+        )
+        if (
+            isolated
+            and isinstance(request, ScopedShellInput)
+            and (request.sandbox_permissions == "require_escalated")
+        ):
+            raise ServiceError(
+                ErrorCode.PERMISSION_DENIED,
+                "This run is isolated; host execution requires a separate authorized run.",
+                403,
+            )
+        bound_cwd = (
+            resolved_cwd.relative_to(files.root).as_posix()
+            if scoped and not outside_cwd
+            else request.cwd
+        )
+        cwd = resolved_cwd if escalated else await asyncio.to_thread(files.target, bound_cwd)
         if not await asyncio.to_thread(cwd.is_dir):
             raise ServiceError(
                 ErrorCode.INVALID_REQUEST, "The command working directory must exist.", 422
             )
         cwd_stat = await asyncio.to_thread(cwd.stat)
+        live = await self.authorize()
+        scope, scope_review = (
+            command_scope(self.frozen, live, escalated=escalated) if scoped else (None, False)
+        )
+        workspace_native = scope == "workspace"
+        timeout_seconds = (
+            request.timeout_seconds
+            or Limits.model_validate(self.configuration.limits).tool_timeout_seconds
+        )
+        workspace_executor = (
+            WorkspaceExecutor(files.root, self.settings.data_dir) if workspace_native else None
+        )
 
         async def authorize() -> None:
-            await self.authorize()
-            current = await asyncio.to_thread(lambda: files.target(request.cwd).stat())
+            await self.authorize(scope=scope, escalated=escalated)
+            current = await asyncio.to_thread(
+                lambda: (resolved_cwd if escalated else files.target(bound_cwd)).stat()
+            )
             if (current.st_dev, current.st_ino) != (cwd_stat.st_dev, cwd_stat.st_ino):
                 raise ServiceError(
                     ErrorCode.PERMISSION_DENIED, "The command directory was replaced.", 403
                 )
 
-        await self.authorize()
+        await authorize()
         async with self.service.database.engine.connect() as connection:
             await require_idle_processes(connection, copy.id)
             pending = await connection.scalar(
@@ -193,6 +251,16 @@ class ShellTools:
                 "arguments": request.model_dump(mode="json"),
                 "argv": [str(item) for item in argv],
                 "root": copy.root_path,
+                **(
+                    {
+                        "cwd": str(cwd),
+                        "cwd_identity": [cwd_stat.st_dev, cwd_stat.st_ino],
+                        "scope": scope,
+                        "review_required": scope_review,
+                    }
+                    if scoped
+                    else {}
+                ),
                 **({"sandbox": self.configuration.sandbox} if isolated else {}),
             }
         )
@@ -211,6 +279,17 @@ class ShellTools:
                     409,
                     details={"recovery_required": True},
                 )
+        if workspace_executor is not None:
+            try:
+                await workspace_executor.preflight(argv, cwd, timeout_seconds=timeout_seconds)
+            except OSError as error:
+                raise ServiceError(
+                    ErrorCode.DEPENDENCY_UNAVAILABLE,
+                    "The workspace command boundary is unavailable. No command was started. "
+                    "If host execution is necessary, request sandbox_permissions=require_escalated "
+                    "with the exact command and justification for user approval. " + str(error),
+                    503,
+                ) from error
         _, project = await self.resolver.documents(copy.workspace_id)
         project_settings = WorkingCopySettings.model_validate(
             project.settings.get("working_copies", {})
@@ -266,6 +345,27 @@ class ShellTools:
                     "request_digest": request_digest,
                     "before_snapshot_id": before_id,
                     "after_snapshot_id": after_id,
+                    **(
+                        {
+                            "capture_config_digest": content_digest(
+                                {
+                                    "settings": self.settings.working_copies.model_dump(),
+                                    "exclude": list(project_settings.exclude),
+                                }
+                            ),
+                            "sandbox_permissions": (
+                                "require_escalated" if escalated else "use_default"
+                            ),
+                            "execution_scope": scope if scoped else "container",
+                            "resolved_cwd": str(cwd),
+                            "cwd_identity": [cwd_stat.st_dev, cwd_stat.st_ino],
+                            "justification": request.justification
+                            if isinstance(request, ScopedShellInput)
+                            else None,
+                        }
+                        if self.configuration.file_tool_version >= 36
+                        else {}
+                    ),
                 },
                 {"path": request.cwd, "root_path": copy.root_path},
                 ExecutionContext(
@@ -292,9 +392,8 @@ class ShellTools:
         live = await current_permissions(
             self.resolver, self.configuration, self.run.session_id, self.frozen
         )
-        needs_review = (
-            not isolated and (live.session is None or live.session.automatic_level != "full")
-        ) or any(
+        automatic_full = bool(live.session and live.session.automatic_level == "full")
+        needs_review = (scope_review if scoped else (not isolated and not automatic_full)) or any(
             settings.automatic_level == "workspace_readonly"
             for settings in (
                 *self.frozen.automatic_settings(frozen=True),
@@ -305,11 +404,20 @@ class ShellTools:
             existing_review = await connection.scalar(
                 select(approvals.c.id).where(approvals.c.operation_id == previous.id)
             )
-        if needs_review or existing_review is not None:
+        edited_review = editable_review.get()
+        if (
+            needs_review
+            or existing_review is not None
+            or (
+                edited_review is not None
+                and edited_review.matches(self.run.id, self.invocation_id)
+                and edited_review.edited_from is not None
+            )
+        ):
             await review_operation(
                 ApprovalService(self.service.database), previous, high_risk=not isolated
             )
-        await self.authorize()
+        await authorize()
         await snapshot(before_id, previous.id)
         if (
             self.configuration.inline_workflow_guidance
@@ -330,10 +438,6 @@ class ShellTools:
             await snapshot(after_id, previous.id)
             return {"before_snapshot_id": before_id, "after_snapshot_id": after_id}
 
-        timeout_seconds = (
-            request.timeout_seconds
-            or Limits.model_validate(self.configuration.limits).tool_timeout_seconds
-        )
         from zeekagent.runtime.shell_network import prepare_network
 
         authorize_network = (
@@ -358,6 +462,8 @@ class ShellTools:
                 authorize_network=authorize_network,
             )
             if isolated
+            else workspace_executor
+            if workspace_executor is not None
             else None,
         )
         if not request.background:

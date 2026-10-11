@@ -8,6 +8,7 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.serialization import new_id
 from zeekagent.integrations.encoded_files import decode_file_content
 from zeekagent.integrations.file_reads import ReadOnlyFiles
+from zeekagent.integrations.text_edits import apply_text_edits
 from zeekagent.persistence.blobs import content_digest
 from zeekagent.persistence.change_apply_files import apply_item, observe, preflight
 from zeekagent.persistence.file_snapshots import SnapshotContentStore
@@ -57,8 +58,19 @@ class FileWrites:
                 ErrorCode.INVALID_REQUEST, "This tool only mutates regular files.", 422
             )
         if (before.digest if before else None) != args.get("expected_digest"):
+            create_only = name == "write_file" and args.get("expected_digest") is None
             raise ServiceError(
-                ErrorCode.MERGE_CONFLICT, "Read the current file digest before changing it.", 409
+                ErrorCode.MERGE_CONFLICT,
+                "The file already exists; write_file without expected_digest only creates new "
+                "files. Use the latest read or successful write receipt digest to overwrite it."
+                if create_only
+                else "The file differs from expected_digest. Read its current content and digest "
+                "before retrying; do not overwrite another change blindly.",
+                409,
+                details={
+                    "reason": "file_already_exists" if create_only else "file_digest_conflict",
+                    "file_changed": False,
+                },
             )
         if name in {"edit_file", "delete_file"} and before is None:
             raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "The file does not exist.", 404)
@@ -79,14 +91,7 @@ class FileWrites:
                     raise ServiceError(
                         ErrorCode.INVALID_REQUEST, "Editing requires UTF-8 text.", 422
                     ) from None
-                occurrences = content.count(args["old_text"])
-                if occurrences == 0 or (occurrences != 1 and not args.get("replace_all", False)):
-                    raise ServiceError(
-                        ErrorCode.MERGE_CONFLICT,
-                        "The edit must match once unless replace_all is true.",
-                        409,
-                    )
-                content = content.replace(args["old_text"], args["new_text"])
+                content = apply_text_edits(content, args, self.files.max_file_bytes, control.check)
             data = decode_file_content(
                 content,
                 args.get("encoding", "utf-8") if name == "write_file" else "utf-8",

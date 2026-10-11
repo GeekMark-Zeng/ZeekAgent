@@ -177,3 +177,40 @@ it("answers the specific persistent question without adding specialist mentions"
     ),
   );
 });
+
+it("explains an escalated command with its reason and concrete working directory", () => {
+  const { container } = render(
+    <ClientTestContext value={clientContext()}>
+      <ApprovalCard
+        approval={{
+          id: "shell-approval",
+          version: 1,
+          action_digest: "sha256:command",
+          normalized_action: {
+            tool: "run_shell",
+            arguments: {
+              command: "npm install",
+              cwd: ".",
+              shell: "powershell",
+            },
+            execution_scope: "native",
+            sandbox_permissions: "require_escalated",
+            justification: "Download the test dependencies to run the checks.",
+            resolved_cwd: "C:/Projects/Game",
+          },
+          allowed_decisions: ["approve", "reject"],
+          allowed_grant_scopes: ["none"],
+          high_risk: true,
+        }}
+      />
+    </ClientTestContext>,
+  );
+  expect(screen.getByText(t("Access beyond the workspace"))).toBeTruthy();
+  expect(
+    screen.getByText("Download the test dependencies to run the checks."),
+  ).toBeTruthy();
+  expect(screen.getByText("C:/Projects/Game")).toBeTruthy();
+  expect(container.querySelector("code")?.textContent).toBe("npm install");
+  expect(screen.getByText(t("Request details"))).toBeTruthy();
+  expect(screen.queryByRole("button", { name: t("Grant scope") })).toBeNull();
+});

@@ -19,6 +19,7 @@ from zeekagent.persistence.history_queries import message_view
 from zeekagent.runtime.mcp_content import McpResultLoader
 from zeekagent.runtime.model_observer import ModelObserver
 from zeekagent.runtime.tool_previews import project_tool_previews
+from zeekagent.runtime.write_history import project_write_history
 
 MAX_INLINE_FILE_PAGE_CHARS = 8192
 
@@ -31,9 +32,13 @@ class ContextToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
         observer: ModelObserver,
         context_epoch: int,
         max_chars: int,
+        *,
+        file_tool_version: int = 0,
     ) -> None:
         self.artifacts, self.run, self.observer = artifacts, run, observer
         self.context_epoch, self.max_chars = context_epoch, max_chars
+        self.file_tool_version = file_tool_version
+        self.input_artifacts: dict[str, str] = {}
 
     async def awrap_model_call(
         self,
@@ -207,4 +212,37 @@ class ContextToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             )
             for item in previews
         )
+        if self.file_tool_version >= 36:
+
+            async def publish_input(call: dict[str, Any]) -> str:
+                key = content_digest(call)
+                if key in self.input_artifacts:
+                    return self.input_artifacts[key]
+                artifact = await publish_context_artifact(
+                    self.artifacts,
+                    self.run,
+                    self.observer.invocation_id,
+                    key,
+                    canonical_json(call).encode("utf-8"),
+                    "tool_input",
+                )
+                self.input_artifacts[key] = artifact.id
+                return artifact.id
+
+            projected, write_details = await project_write_history(
+                projected,
+                artifacts=self.artifacts,
+                session_id=self.run.session_id,
+                protected_ids={
+                    message.id
+                    for message in request.messages
+                    if message.id is not None
+                    and self.observer.source_aliases.get(message.id, message.id) in pinned
+                },
+                publish=publish_input,
+            )
+            self.observer.context_diagnostics = [
+                item for item in self.observer.context_diagnostics if item.code != "write_history"
+            ]
+            self.observer.context_diagnostics.extend(write_details)
         return await handler(request.override(messages=projected))

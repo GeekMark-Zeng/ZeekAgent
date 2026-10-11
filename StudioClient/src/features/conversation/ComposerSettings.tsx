@@ -206,7 +206,7 @@ export function ComposerSettings({
           value: "workspace_full",
           label: t("Workspace access"),
           description: t(
-            "Edit workspace files. Shell requires isolated execution or Full access.",
+            "Edit files and run commands in the workspace. Outside or network access needs approval.",
           ),
           icon: "shield",
         },

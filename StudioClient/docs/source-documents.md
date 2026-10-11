@@ -1,15 +1,16 @@
 # CoreService source document inventory
 
-All 135 Markdown documents linked by CoreService/docs/README.md were read to build this index. Hashes use LF-normalized text to identify the source baseline; exact request fields are generated from OpenAPI. Runtime constraints must also be checked against the service implementation.
+All 136 Markdown documents linked by CoreService/docs/README.md were read to build this index. Hashes use LF-normalized text to identify the source baseline; exact request fields are generated from OpenAPI. Runtime constraints must also be checked against the service implementation.
 
 | Source | Main sections | SHA-256 prefix |
 |---|---|---|
 | [工作区目录状态与重新关联（rc.76）](../../CoreService/docs/implementation/workspace-availability.md) | 目录失效与删除记录; 查询目录状态; 显式重新关联 | c122ded64801 |
 | [直接使用工作区文件（rc.73）](../../CoreService/docs/implementation/direct-workspace.md) | 当前行为; 旧会话衔接; 接口兼容与职责; 权限模式 | e2fc4a9c505b |
-| [会话权限与运行体验（rc.74）](../../CoreService/docs/implementation/session-permissions.md) | 使用方式; 数据与兼容; 首条消息与验证决定 | 92b8f483553d |
+| [会话权限与运行体验（rc.74）](../../CoreService/docs/implementation/session-permissions.md) | 使用方式; 数据与兼容; 首条消息与验证决定 | 6e1956c91b36 |
 | [会话模型思考强度（rc.75）](../../CoreService/docs/implementation/session-model-settings.md) |  | 11b583cf11a0 |
 | [编码行为与上下文增强](../../CoreService/docs/implementation/coding-context.md) | CE01：输入统计口径; 后续阶段; 框架依据; CE02：版本化执行规范; CE03：有界项目与环境简报 | 679b3241c142 |
 | [编码行为评测](../../CoreService/docs/implementation/coding-evaluation.md) | 任务与验收; 执行; 失败与恢复; 本地验证 | 29ca23d88a41 |
+| [Build 执行效率与验证边界（v36）](../../CoreService/docs/implementation/build-efficiency.md) | 优化依据与测量范围; 当前 LangGraph 节点流程; Build 默认直接实施，独立 Plan 按用户意图进入; 同一文件的批量 CAS 编辑; 仅改变模型请求的写入历史投影 | 765562ff329b |
 | [CoreService 0.1.0rc2 编码能力增强候选](../../CoreService/docs/release/rc2.md) | 兼容性; 安装和交付; 验证与待验收 | 39afc18e6dd4 |
 | [CoreService 0.1.0rc1 发布候选](../../CoreService/docs/release/README.md) | 候选版与正式发布; 构建与安装; 数据升级与恢复; 材料导航; 候选文件摘要 | a99fd22cbe52 |
 | [CoreService 实现任务清单](../../CoreService/docs/implementation/task-list.md) | SM01：会话模型思考强度（2026-09-20）; SP01：会话权限与交互修复（2026-09-20）; WS01：直接工作区执行（2026-09-20）; RLC：工作区与会话生命周期（2026-09-19）; STA：首轮优先与异步标题（2026-09-19） | fbe95a9c6364 |
@@ -108,7 +109,7 @@ All 135 Markdown documents linked by CoreService/docs/README.md were read to bui
 | [文件工具与原生 Agent 执行](../../CoreService/docs/implementation/file-tools.md) | 当前读取工具; 输入和结果; 权限与取消; 历史与事件; Git 读取 I10e | ad8550daa2f7 |
 | [内容搜索工具](../../CoreService/docs/implementation/content-search.md) | I10c：已交付范围; 文件选择与执行; I27a：依赖解析与后续打包 | 3264065ec8a6 |
 | [上下文来源联合验收](../../CoreService/docs/implementation/context-provenance.md) | 客户端可用的数据; 已验证的组合 | 91f701f6012d |
-| [文件写入、快照与副作用核对](../../CoreService/docs/implementation/file-mutations.md) | 已交付 I10b / I09e; 参数及冲突检查; 持久顺序; 失败、取消和重复派发; 尚未完成 | c3aab94d656c |
+| [文件写入、快照与副作用核对](../../CoreService/docs/implementation/file-mutations.md) | 已交付 I10b / I09e; 参数及冲突检查; 持久顺序; 失败、取消和重复派发; 尚未完成 | 82ec91c012ac |
 | [文件工具的文本与二进制传输](../../CoreService/docs/implementation/encoded-files.md) | I10d：已交付范围; 读取; 写入、覆盖与删除; 交付限制 | 99cc4fb7f23e |
 | [Git 只读工具与会话副本](../../CoreService/docs/implementation/git-reads.md) | I10e：已交付范围; 输入与输出; 临时 Git 读取环境; 验收边界 | 9d32b5762b7e |
 | [文件快照内容底座](../../CoreService/docs/implementation/file-snapshots.md) | 已实现：I09a; 已实现：I09b 工作副本准备; 持久性与仍未完成的边界; 框架边界与验证; 文件工具回执与缺失快照（I26g4b） | 24ab18e1f0fb |
