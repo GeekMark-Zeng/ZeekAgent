@@ -23,6 +23,10 @@ export function WorkspaceSummary({
   )?.label;
   const knownLabels: Record<string, string> = {
     build: "Build",
+    ultrabuild: "UltraBuild",
+    deepbuild: "DeepBuild",
+    "builtin:ultrabuild": "UltraBuild",
+    "builtin:deepbuild": "DeepBuild",
     plan: "Plan",
     trusted_local: "Trusted local",
     isolated: "Isolated",

@@ -13,6 +13,7 @@ import { OpenWorkspaceButton } from "../workspaces/OpenWorkspaceButton";
 import { useWorkspaceChoices } from "../workspaces/use-workspace-choices";
 import { SchemaFields } from "./SchemaFields";
 import { LoadMore } from "./LoadMore";
+import { agentModeOptions } from "./agent-modes";
 
 export function SessionFields({
   value,
@@ -141,19 +142,14 @@ export function SessionFields({
                 onChange={(event) => optional("mode", event.target.value)}
               />
               <datalist id={`${id}-agents`}>
-                <option value="build" />
-                <option value="plan" />
-                {agents.rows
-                  .filter(
-                    (row) =>
-                      row.enabled !== false &&
-                      record(row.definition).type === "main",
-                  )
-                  .map((row) => (
-                    <option
-                      key={text(row.id)}
-                      value={text(record(row.definition).name)}
-                    />
+                {agentModeOptions(
+                  agents.rows,
+                  text(value.mode),
+                  (label) => label,
+                )
+                  .filter((option) => !option.disabled)
+                  .map((option) => (
+                    <option key={option.value} value={option.value} />
                   ))}
               </datalist>
             </Field>

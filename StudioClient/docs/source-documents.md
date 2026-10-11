@@ -1,6 +1,6 @@
 # CoreService source document inventory
 
-All 138 Markdown documents linked by CoreService/docs/README.md were read to build this index. Hashes use LF-normalized text to identify the source baseline; exact request fields are generated from OpenAPI. Runtime constraints must also be checked against the service implementation.
+All 142 Markdown documents linked by CoreService/docs/README.md were read to build this index. Hashes use LF-normalized text to identify the source baseline; exact request fields are generated from OpenAPI. Runtime constraints must also be checked against the service implementation.
 
 | Source | Main sections | SHA-256 prefix |
 |---|---|---|
@@ -13,6 +13,10 @@ All 138 Markdown documents linked by CoreService/docs/README.md were read to bui
 | [Build 49 分钟运行专项分析与 v38 优化](../../CoreService/docs/implementation/build-efficiency-v38.md) | 时间花在哪里; 上下文与读写的实际情况; 可避免的绕行与本轮改动; 为什么不直接移除验证; Markdown 报告为何违约 | 28671f3175d5 |
 | [Build 执行效率与验证边界（v36）](../../CoreService/docs/implementation/build-efficiency.md) | 优化依据与测量范围; 当前 LangGraph 节点流程; Build 默认直接实施，独立 Plan 按用户意图进入; 同一文件的批量 CAS 编辑; 仅改变模型请求的写入历史投影 | 1029fdfabab2 |
 | [Verification report recovery (S83)](../../CoreService/docs/implementation/verification-report-recovery.md) | Observed failure; Recovery behavior; Compatibility and verification | e0fa6ddcb384 |
+| [UltraBuild 与 DeepBuild：v39 实施说明](../../CoreService/docs/implementation/build-modes-v39.md) | 模式和兼容; 动态协调; 文件归属与读取; 验证与主 Agent修复; 首版边界 | e700deaf0264 |
+| [UltraBuild 与 DeepBuild 模式设计草案](../../CoreService/docs/architecture/build-modes-design.md) | 一 已确认的方向; 二 模式对比; 三 UltraBuild 如何发挥多 Agent 优势; 四 DeepBuild 的单 Agent 边界; 五 DeepBuild 如何优化 ReAct | 66af81aff1d4 |
+| [DeepBuild 参考 Deep Agents 的设计评估](../../CoreService/docs/architecture/deepbuild-deepagents-evaluation.md) | 一 Deep Agents 的哪些设计值得参考; 二 建议如何区分 DeepBuild 与 UltraBuild; 三 DeepBuild 什么时候使用子 Agent; 四 上下文与状态如何保持连续; 五 UltraBuild 也可以参考官方异步机制 | dcbbdbf5f6ca |
+| [UltraBuild 开发协作详细设计草案](../../CoreService/docs/architecture/developer-multi-agent-design.md) | 一 已确认的要求与建议结论; 二 当前能力与需要补齐的机制; 三 主 Agent 如何判断是否委派; 四 任务合约与职责划分; 五 文件归属贯穿整个任务 | 6ceb1b4c0535 |
 | [CoreService 0.1.0rc2 编码能力增强候选](../../CoreService/docs/release/rc2.md) | 兼容性; 安装和交付; 验证与待验收 | 39afc18e6dd4 |
 | [CoreService 0.1.0rc1 发布候选](../../CoreService/docs/release/README.md) | 候选版与正式发布; 构建与安装; 数据升级与恢复; 材料导航; 候选文件摘要 | a99fd22cbe52 |
 | [CoreService 实现任务清单](../../CoreService/docs/implementation/task-list.md) | SM01：会话模型思考强度（2026-09-20）; SP01：会话权限与交互修复（2026-09-20）; WS01：直接工作区执行（2026-09-20）; RLC：工作区与会话生命周期（2026-09-19）; STA：首轮优先与异步标题（2026-09-19） | fbe95a9c6364 |
@@ -30,10 +34,10 @@ All 138 Markdown documents linked by CoreService/docs/README.md were read to bui
 | [CoreService 技术栈与依赖边界](../../CoreService/docs/architecture/technical-stack.md) | 1. 已确认的框架路线; 2. 已选辅助库; 3. 工作流条件解释器; 4. 网页搜索; 5. 凭据加密与 API 访问分离 | 934c7ef8a738 |
 | [CoreService REST、SSE 与运行契约](../../CoreService/docs/architecture/api-runtime-contract.md) | 1. 通用约定; 2. 身份与不可混淆的边界; 3. 资源与路径; 4. 运行状态、引导与停止; 5. SSE、去重与快照续订 | d4db9fe46034 |
 | [CoreService 存储、配置与工作流规格草案](../../CoreService/docs/architecture/storage-workflow-contract.md) | 1. 数据边界与约定; 2. 用户数据与项目目录; 3. 应用业务表; 4. 事务、文件与框架一致性; 5. 原始历史、记忆与可重建索引 | 3127b8f2027b |
-| [api/breaking-changes.md](../../CoreService/docs/api/breaking-changes.md) | rc.74 → rc.75：会话独立思考强度; rc.50 → rc.51：独立 SDK 环境; rc.51 → rc.52：常用 SDK 与新增原生协议; 2026-09-14：Agent 工具目录修正（rc.52）; 2026-09-14：即时记忆工具（I16i，rc.52） | 2047f995af9c |
-| [OpenAPI 规范目录](../../CoreService/docs/api/openapi/README.md) |  | 81ea0f76147a |
+| [api/breaking-changes.md](../../CoreService/docs/api/breaking-changes.md) | rc.76 → rc.77：开发协作策略与新默认模式; rc.74 → rc.75：会话独立思考强度; rc.50 → rc.51：独立 SDK 环境; rc.51 → rc.52：常用 SDK 与新增原生协议; 2026-09-14：Agent 工具目录修正（rc.52） | 794b92509188 |
+| [OpenAPI 规范目录](../../CoreService/docs/api/openapi/README.md) |  | f40ed406909a |
 | [ZeekAgent CoreService V1 API 参考](../../CoreService/docs/api/api-reference.md) | 1. 范围与接入; 2. 请求、版本与幂等; 3. 返回、分页与错误; 4. 客户端调用流程; 5. 重要语义边界 | edc97f0f2ccd |
-| [CoreService API 数据模型](../../CoreService/docs/api/api-models.md) | WorkflowNodeEventPayload; WorkflowNodeEvent; rc.57：Abso 路由配置; rc.58：Contextual 专用协议; rc.59：RunPod 队列协议 | 5d62af38e446 |
+| [CoreService API 数据模型](../../CoreService/docs/api/api-models.md) | WorkflowNodeEventPayload; WorkflowNodeEvent; rc.57：Abso 路由配置; rc.58：Contextual 专用协议; rc.59：RunPod 队列协议 | 8d94eb9487c0 |
 | [CoreService SSE 事件参考](../../CoreService/docs/api/api-events.md) | 消息增量 envelope 示例; 订阅、游标和补发; 去重、尝试与代次; 典型生命周期; 可观察信息与兼容性 | fe14d0c815c1 |
 | [LangGraph 核心能力核验](../../CoreService/docs/references/langgraph-capability-audit.md) | 1. 核验方式与范围; 2. 推荐图结构与复用边界; 3. 事件流与 SSE; 4. 审批、干预与调试; 5. 错误处理、重试与恢复 | 3d41ce00b198 |
 | [LangChain 集成能力核验：记忆、压缩、Skills 与 MCP](../../CoreService/docs/references/langchain-integrations-audit.md) | 1. 核验方法与结论边界; 2. 需要修正的蓝图假设; 3. SQLite Store 与长期记忆; 4. 上下文压缩与 pin; 5. 无 Deep Agents 的 Skill、文件、Shell 与子 Agent 路线 | 60f881171905 |

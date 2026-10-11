@@ -1,6 +1,6 @@
 # CoreService HTTP operation inventory
 
-Generated from OpenAPI 1.0.0-rc.76; 156 operations, 116 paths, 318 models.
+Generated from OpenAPI 1.0.0-rc.77; 156 operations, 116 paths, 318 models.
 
 This inventory proves contract availability, not feature implementation or acceptance. See feature-coverage.md and tasks.md.
 

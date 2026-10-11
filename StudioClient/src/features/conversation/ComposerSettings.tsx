@@ -18,6 +18,7 @@ import { menuControlIcons } from "../shared/menu-control-icons";
 import { LoadMore } from "../shared/LoadMore";
 import { SessionReasoningControl } from "./SessionReasoningControl";
 import { ConversationRuntimeControls } from "./ConversationRuntimeControls";
+import { agentModeOptions } from "../shared/agent-modes";
 
 export function ComposerSettings({
   session,
@@ -97,44 +98,14 @@ export function ComposerSettings({
       disabled: true,
     });
   }
-  const mode = text(session.mode, onDraftChange ? "" : "build");
-  const modes: MenuOption[] = [
-    {
-      value: "build",
-      label: t("Build"),
-      description: t("Implement and revise your project"),
-      icon: menuControlIcons.build,
-    },
-    {
-      value: "plan",
-      label: t("Plan"),
-      description: t("Explore and plan the work"),
-      icon: menuControlIcons.plan,
-    },
-  ];
-  agents.rows
-    .filter(
-      (agent) =>
-        agent.enabled !== false && record(agent.definition).type === "main",
-    )
-    .forEach((agent) => {
-      const name = text(record(agent.definition).name);
-      if (!modes.some((option) => option.value === name))
-        modes.push({ value: name, label: name });
-    });
+  const mode = text(session.mode, onDraftChange ? "" : "ultrabuild");
+  const modes = agentModeOptions(agents.rows, mode, t);
   if (onDraftChange)
     modes.unshift({
       value: "",
       label: t("Default"),
       description: t("Use workspace default"),
       icon: "home",
-    });
-  if (!modes.some((option) => option.value === mode))
-    modes.push({
-      value: mode,
-      label: mode,
-      description: t("Current selection is unavailable"),
-      disabled: true,
     });
   const change = async (body: RecordValue) => {
     if (disabled || pending.current || !connected) return;
@@ -275,7 +246,11 @@ export function ComposerSettings({
       value={mode}
       options={modes}
       disabled={unavailable}
-      hint="Applies to new turns"
+      hint={
+        running
+          ? "Applies to the next new task. Current, resumed and already queued tasks keep their mode."
+          : "Applies to new turns"
+      }
       onChange={(value) => void change({ mode: value })}
       footer={
         agents.error ? (

@@ -62,7 +62,7 @@ function setup(
     if (operation === "getRun") data = run;
     if (operation === "getSession") data = latest;
     if (operation === "patchSession")
-      data = { ...latest, mode: "build", version: 8 };
+      data = { ...latest, ...(options?.body as object), version: 8 };
     if (operation === "createTurn") data = { run_id: "build-run" };
     if (operation === "getArtifact") data = { byte_length: 20 };
     if (operation === "getArtifactContent")
@@ -92,7 +92,7 @@ function setup(
   };
 }
 it.each(["completed", "skipped"])(
-  "starts a new Build turn from a completed Plan with %s intent analysis",
+  "starts an UltraBuild turn from a completed Plan with %s intent analysis",
   async (intentStatus) => {
     const { onRun } = setup({
       phases: [
@@ -111,14 +111,17 @@ it.each(["completed", "skipped"])(
       "patchSession",
       expect.objectContaining({
         headers: { "If-Match": '"7"' },
-        body: { mode: "build" },
+        body: { mode: "builtin:ultrabuild" },
       }),
     );
     expect(bridge.request).toHaveBeenCalledWith(
       "createTurn",
       expect.objectContaining({
         requestId: expect.any(String),
-        body: expect.objectContaining({ mode: "build", busy_action: "reject" }),
+        body: expect.objectContaining({
+          mode: "builtin:ultrabuild",
+          busy_action: "reject",
+        }),
       }),
     );
     expect(
@@ -128,6 +131,24 @@ it.each(["completed", "skipped"])(
     ).toHaveLength(1);
   },
 );
+
+it("keeps an explicitly selected DeepBuild mode when executing a saved plan", async () => {
+  const { latest, onRun } = setup();
+  latest.mode = "deepbuild";
+  fireEvent.click(screen.getByRole("button", { name: "Build this plan" }));
+  await waitFor(() => expect(onRun).toHaveBeenCalledWith("build-run"));
+  expect(
+    bridge.request.mock.calls.some(
+      ([operation]) => operation === "patchSession",
+    ),
+  ).toBe(false);
+  expect(bridge.request).toHaveBeenCalledWith(
+    "createTurn",
+    expect.objectContaining({
+      body: expect.objectContaining({ mode: "deepbuild" }),
+    }),
+  );
+});
 it("does not offer Build for skipped intent analysis without a Plan decision", () => {
   setup({
     phases: [
@@ -173,7 +194,9 @@ it("previews only a plan backed by a successful public file receipt", async () =
   ]);
   await waitFor(() => expect(screen.getByText(".plan/task.md")).toBeTruthy());
   expect(screen.queryByText(".plan/fake.md")).toBeNull();
-  expect(screen.getByText(/Plan files were saved to the execution directory/)).toBeTruthy();
+  expect(
+    screen.getByText(/Plan files were saved to the execution directory/),
+  ).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "View plan" }));
   await waitFor(() =>
     expect(screen.getByRole("heading", { name: "Saved plan" })).toBeTruthy(),

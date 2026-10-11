@@ -19,6 +19,7 @@ import { Button, Glyph } from "../../ui";
 import { Localized, useTranslation } from "../../i18n";
 import { MarkdownMessage } from "../../MarkdownMessage";
 import "./plan-outcome.css";
+import { implementationMode } from "../shared/agent-modes";
 
 const attempts = new Map<string, RequestOptions>();
 export function PlanOutcome({
@@ -149,11 +150,12 @@ export function PlanOutcome({
           throw new Error(
             t("The session changed. Review its current run before building."),
           );
-        if (latest.mode !== "build") {
+        const mode = implementationMode(latest.mode);
+        if (latest.mode !== mode) {
           const response = await api.mutate("patchSession", {
             path,
             headers: versionHeaders(latest),
-            body: { mode: "build" },
+            body: { mode },
           });
           if (!current(generation)) return;
           const cached = record(
@@ -166,13 +168,13 @@ export function PlanOutcome({
           path,
           requestId: crypto.randomUUID(),
           body: {
-            mode: "build",
+            mode,
             busy_action: "reject",
             input: {
               content_blocks: [
                 {
                   type: "text",
-                  text: "Implement the completed plan in Build mode. Continue through the authorized implementation and relevant verification. Use the recorded plan and report any remaining blockers.",
+                  text: "Implement the completed plan in the selected implementation mode. Continue through the authorized implementation and relevant verification. Use the recorded plan and report any remaining blockers.",
                 },
               ],
             },
@@ -183,7 +185,9 @@ export function PlanOutcome({
       const response = await api.mutate("createTurn", attempt);
       const id = text(record(response.data).run_id);
       if (!id)
-        throw new Error(t("The background service did not confirm the accepted run."));
+        throw new Error(
+          t("The background service did not confirm the accepted run."),
+        );
       if (current(generation)) {
         attempts.delete(key);
         onRun(id);

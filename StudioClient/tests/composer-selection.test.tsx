@@ -21,7 +21,7 @@ afterEach(() => {
   localStorage.clear();
   vi.resetAllMocks();
 });
-function Harness() {
+function Harness({ run = {} }: { run?: Record<string, unknown> }) {
   const session = useCurrentSession();
   const [toolbarTarget, setToolbarTarget] = useState<HTMLDivElement | null>(
     null,
@@ -31,14 +31,14 @@ function Harness() {
       <div className="session-runtime-controls" ref={setToolbarTarget} />
       <Composer
         session={session.row}
-        run={{}}
+        run={run}
         onRun={vi.fn()}
         toolbarTarget={toolbarTarget}
       />
     </>
   );
 }
-function setup() {
+function setup(run: Record<string, unknown> = {}) {
   localStorage.setItem(
     "zeek-studio-appearance",
     JSON.stringify({ language: "en" }),
@@ -118,7 +118,7 @@ function setup() {
   const view = render(
     <PreferencesProvider>
       <ClientTestContext value={context}>
-        <Harness />
+        <Harness run={run} />
       </ClientTestContext>
     </PreferencesProvider>,
   );
@@ -327,6 +327,100 @@ it("uses the current session workspace and includes custom main agents", async (
       }),
     ),
   );
+});
+
+it("offers UltraBuild and DeepBuild while retaining the selected historical Build", async () => {
+  const { mutate } = setup();
+  fireEvent.click(screen.getByRole("button", { name: "Agent mode" }));
+  expect(screen.getByRole("option", { name: /UltraBuild/ })).toBeTruthy();
+  expect(
+    screen
+      .getByRole("option", { name: "Build (legacy)" })
+      .getAttribute("aria-selected"),
+  ).toBe("true");
+  fireEvent.click(screen.getByRole("option", { name: /DeepBuild/ }));
+  await waitFor(() =>
+    expect(mutate).toHaveBeenCalledWith(
+      "patchSession",
+      expect.objectContaining({ body: { mode: "deepbuild" } }),
+    ),
+  );
+});
+
+it.each(["running", "paused"])(
+  "allows choosing the next task mode while the current task is %s and explains the frozen mode",
+  async (status) => {
+    const { mutate } = setup({ id: "active-run", status, generation: 1 });
+    const picker = screen.getByRole("button", { name: "Agent mode" });
+    expect((picker as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(picker);
+    expect(
+      screen.getByText(
+        "Applies to the next new task. Current, resumed and already queued tasks keep their mode.",
+      ),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole("option", { name: "DeepBuild" }));
+    await waitFor(() =>
+      expect(mutate).toHaveBeenCalledWith(
+        "patchSession",
+        expect.objectContaining({
+          body: { mode: "deepbuild" },
+        }),
+      ),
+    );
+    expect(
+      mutate.mock.calls.every(([operation]) => operation === "patchSession"),
+    ).toBe(true);
+  },
+);
+
+it("hides the legacy builtin from new selections and preserves custom Build overrides", () => {
+  const { context, session } = setup();
+  act(() => {
+    context.api.set(
+      "getSession",
+      { path: { session_id: "s1" } },
+      { ...session, mode: "ultrabuild" },
+    );
+    context.api.set(
+      "listAgents",
+      { query: { workspace_id: "ws_session" } },
+      {
+        items: [
+          {
+            id: "legacy",
+            enabled: true,
+            source: { scope: "builtin", qualified_name: "builtin:build" },
+            definition: { name: "build", type: "main" },
+          },
+        ],
+      },
+    );
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Agent mode" }));
+  expect(screen.queryByRole("option", { name: /^Build/ })).toBeNull();
+  act(() =>
+    context.api.set(
+      "listAgents",
+      { query: { workspace_id: "ws_session" } },
+      {
+        items: [
+          {
+            id: "custom",
+            enabled: true,
+            source: { scope: "workspace_zeek" },
+            definition: {
+              name: "build",
+              type: "main",
+              description: "Workspace implementation policy",
+            },
+          },
+        ],
+      },
+    ),
+  );
+  expect(screen.getByRole("option", { name: "build" })).toBeTruthy();
+  expect(screen.getByText("Workspace implementation policy")).toBeTruthy();
 });
 
 it("saves the default model as null using the latest session version", async () => {
