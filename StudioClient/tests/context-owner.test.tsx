@@ -96,25 +96,23 @@ function setup(invocationId?: string) {
     ) => view.rerender(tree(sessionId, invocations, requested)),
   };
 }
-function select(name: string) {
-  fireEvent.click(screen.getByRole("tab", { name }));
-}
-it("keeps main context as the default and distinguishes repeated child invocations", () => {
-  const { client } = setup();
-  expect(screen.getByRole("tablist", { name: "Context owner" })).toBeTruthy();
+it("labels the displayed owner without an independent selector and preserves session mutation revisions", () => {
+  const { client, rerender } = setup();
   expect(
-    screen
-      .getByRole("tab", { name: "Main Agent" })
-      .getAttribute("aria-selected"),
-  ).toBe("true");
-  expect(screen.queryByRole("button", { name: "Context owner" })).toBeNull();
+    screen.getByRole("group", { name: "Context owner" }).textContent,
+  ).toContain("Main Agent");
+  expect(screen.queryByRole("tablist", { name: "Context owner" })).toBeNull();
+  expect(screen.queryByRole("combobox")).toBeNull();
   expect(screen.getByText("main-model")).toBeTruthy();
   expect(screen.queryByText("session-latest-child")).toBeNull();
-  select("tester · 1");
+  rerender("s", children, "child-a");
+  expect(
+    screen.getByRole("group", { name: "Context owner" }).textContent,
+  ).toContain("tester · 1");
   expect(screen.getByText("child-model")).toBeTruthy();
   expect(screen.queryByText("main-model")).toBeNull();
   expect(screen.queryByRole("button", { name: "Clear context" })).toBeNull();
-  select("Main Agent");
+  rerender("s", children, "");
   fireEvent.click(screen.getByRole("button", { name: "Clear context" }));
   expect(client.openAction).toHaveBeenCalledWith(
     expect.objectContaining({
@@ -126,11 +124,12 @@ it("keeps main context as the default and distinguishes repeated child invocatio
 });
 it("preserves a selected child when new children arrive and resets on a session change", () => {
   const view = setup();
-  select("tester · 1");
-  view.rerender("s", [
-    ...children,
-    { id: "child-c", kind: "subagent", agent_ref: "reviewer" },
-  ]);
+  view.rerender("s", children, "child-a");
+  view.rerender(
+    "s",
+    [...children, { id: "child-c", kind: "subagent", agent_ref: "reviewer" }],
+    "child-a",
+  );
   expect(screen.getByText("child-model")).toBeTruthy();
   view.client.api.set(
     "getInvocationContext",
@@ -141,11 +140,15 @@ it("preserves a selected child when new children arrive and resets on a session 
   expect(screen.getByText("other-main")).toBeTruthy();
   expect(screen.queryByText("child-model")).toBeNull();
 });
-it("honors an explicit invocation and allows returning to main context", () => {
-  setup("child-a");
+it("follows the supplied invocation and normalizes an explicit main invocation", () => {
+  const view = setup("child-a");
   expect(screen.getByText("child-model")).toBeTruthy();
-  select("Main Agent");
+  view.rerender("s", children, "main");
   expect(screen.getByText("main-model")).toBeTruthy();
+  expect(
+    screen.getByRole("group", { name: "Context owner" }).textContent,
+  ).toContain("Main Agent");
+  expect(screen.getByRole("button", { name: "Clear context" })).toBeTruthy();
 });
 it("never displays a session's latest child snapshot under the main Agent label", () => {
   const view = setup();
@@ -159,45 +162,16 @@ it("never displays a session's latest child snapshot under the main Agent label"
   expect(screen.queryByText("session-latest-child")).toBeNull();
   expect(screen.queryByText("Effective context")).toBeNull();
 });
-it("switches Agent tabs with arrow keys and Home or End while keeping the panel associated", () => {
-  setup();
-  const main = screen.getByRole("tab", { name: "Main Agent" });
-  const first = screen.getByRole("tab", { name: "tester · 1" });
-  const last = screen.getByRole("tab", { name: "tester · 2" });
-  main.focus();
-  fireEvent.keyDown(main, { key: "ArrowRight" });
-  expect(document.activeElement).toBe(first);
-  expect(first.getAttribute("aria-selected")).toBe("true");
-  expect(screen.getByText("child-model")).toBeTruthy();
-  const panel = screen.getByRole("tabpanel");
-  expect(first.getAttribute("aria-controls")).toBe(panel.id);
-  expect(panel.getAttribute("aria-labelledby")).toBe(first.id);
+it("identifies an unresolved current Agent without showing another Agent's data", () => {
+  const view = setup("missing");
+  const owner = screen.getByRole("group", { name: "Context owner" });
+  expect(owner.textContent).toContain("Subagent");
+  expect(owner.getAttribute("data-tooltip")).toContain("missing");
+  expect(screen.queryByText("main-model")).toBeNull();
+  view.rerender("s", children, "child-b");
   expect(
-    screen.getAllByRole("tab").filter((tab) => tab.tabIndex === 0),
-  ).toEqual([first]);
-  fireEvent.keyDown(first, { key: "End" });
-  expect(document.activeElement).toBe(last);
-  expect(last.getAttribute("aria-selected")).toBe("true");
-  fireEvent.keyDown(last, { key: "ArrowRight" });
-  expect(document.activeElement).toBe(main);
-  fireEvent.keyDown(main, { key: "ArrowLeft" });
-  expect(document.activeElement).toBe(last);
-  fireEvent.keyDown(last, { key: "Home" });
-  expect(document.activeElement).toBe(main);
-  expect(screen.getByText("main-model")).toBeTruthy();
-});
-it("keeps an unresolved selected Agent visible and exposes owner status without a dropdown", () => {
-  setup("missing");
-  const selected = screen.getByRole("tab", { name: "Selected Agent" });
-  expect(selected.getAttribute("aria-selected")).toBe("true");
-  expect(selected.getAttribute("data-tooltip")).toContain("missing");
-  expect(
-    screen
-      .getByRole("tab", { name: "tester · 2" })
-      .getAttribute("aria-description"),
-  ).toContain("running");
-  select("Main Agent");
-  expect(screen.getByText("main-model")).toBeTruthy();
+    screen.getByRole("group", { name: "Context owner" }).textContent,
+  ).toContain("tester · 2");
 });
 it("does not use an invocation revision when the session mutation version is unavailable", () => {
   const { client } = setup();
@@ -238,7 +212,7 @@ it("clears an Agent discovery error when the live inventory supplies the missing
   );
 });
 it("shows an uncaptured child without relabeling main data as its context", () => {
-  const { client } = setup();
+  const { client, rerender } = setup();
   client.api.set(
     "getInvocationContext",
     { path: { invocation_id: "child-b" } },
@@ -248,7 +222,7 @@ it("shows an uncaptured child without relabeling main data as its context", () =
       estimated_input_tokens: null,
     },
   );
-  select("tester · 2");
+  rerender("s", children, "child-b");
   expect(
     screen.getByText("This Agent has not sent a model request yet."),
   ).toBeTruthy();

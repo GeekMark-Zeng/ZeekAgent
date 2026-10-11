@@ -62,86 +62,30 @@
 .context-owner-content > section {
   margin-bottom: 18px;
 }
-.context-owner-tabs {
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
-  min-width: 0;
-  max-width: 100%;
-  margin-bottom: 16px;
-  border-bottom: 1px solid var(--line-soft);
-}
-.context-owner-children {
-  display: flex;
-  gap: 4px;
-  flex: 1;
-  min-width: 0;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-}
-.context-owner-children::-webkit-scrollbar {
-  height: 4px;
-}
-.context-owner-children::-webkit-scrollbar-button {
-  display: none;
-}
-.context-owner-tab {
+.context-owner-label {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  flex: 0 0 auto;
+  max-width: 100%;
   min-width: 0;
-  max-width: min(190px, 100%);
-  height: 36px;
-  padding: 0 10px;
-  border: 1px solid transparent;
-  border-bottom: 2px solid transparent;
-  border-radius: 7px 7px 0 0;
-  background: transparent;
+  margin-bottom: 14px;
+  padding: 6px 9px;
+  border-radius: 6px;
+  background: var(--surface);
   color: var(--muted);
   font-size: 12px;
 }
-.context-owner-tab:hover {
-  background: var(--hover);
-  color: var(--text);
-}
-.context-owner-tab[aria-selected="true"] {
-  background: var(--blue-soft);
-  border-bottom-color: var(--blue);
-  color: var(--blue);
-}
-.context-owner-tab:focus-visible {
-  outline-offset: -3px;
-}
-.context-owner-tab > svg,
-.context-owner-tab-number,
-.context-owner-tab-status {
+.context-owner-label > svg,
+.context-owner-kind {
   flex-shrink: 0;
 }
-.context-owner-tab-name {
+.context-owner-name {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.context-owner-tab-number {
-  color: var(--faint);
-  font-size: 10px;
-  font-variant-numeric: tabular-nums;
-}
-.context-owner-tab-status {
-  display: inline-flex;
-  align-items: center;
-  color: var(--muted);
-}
-.context-owner-tab[data-state="running"] .context-owner-tab-status {
-  color: var(--blue);
-}
-.context-owner-tab[data-state="succeeded"] .context-owner-tab-status {
-  color: var(--green);
-}
-.context-owner-tab[data-state="failed"] .context-owner-tab-status {
-  color: var(--red);
+  color: var(--text);
+  font-weight: 500;
 }
 .context-owner-content {
   min-width: 0;

@@ -1,4 +1,3 @@
-import { useId, useState } from "react";
 import { useQuery } from "../../state/queries";
 import { useClient } from "../../state/client-context";
 import {
@@ -16,10 +15,9 @@ import { SessionTitleUsage } from "./SessionTitleUsage";
 import { ContextSources } from "./ContextSources";
 import {
   ContextOwnerListError,
-  ContextOwnerPicker,
-  contextOwnerTabId,
+  ContextOwnerLabel,
   useContextOwners,
-} from "./ContextOwnerPicker";
+} from "./ContextOwner";
 import { mainContextInvocation } from "./context-owners";
 import { resourceUnavailable } from "../../state/resource-errors";
 
@@ -47,16 +45,11 @@ function AgentContextPanel({
   messages = emptyRows,
 }: ContextPanelProps) {
   const { openAction, connected } = useClient();
-  const panelId = useId();
-  const [selected, setSelected] = useState(
-    invocationId === mainContextInvocation(invocations)
-      ? ""
-      : invocationId || "",
-  );
-  const owners = useContextOwners(invocations, messages, selected);
+  const owners = useContextOwners(invocations, messages, invocationId);
   const known = Object.values(owners.known);
   const mainId =
     mainContextInvocation(invocations) || mainContextInvocation(known);
+  const selected = invocationId === mainId ? "" : invocationId || "";
   const displayId = selected || mainId;
   // Session-level mutations use the session revision, never an invocation snapshot's revision.
   const sessionContext = useQuery(
@@ -110,20 +103,12 @@ function AgentContextPanel({
   return (
     <Localized>
       <div className="context-panel">
-        <ContextOwnerPicker
+        <ContextOwnerLabel
           invocations={known}
           selected={selected}
           mainId={mainId}
-          onChange={setSelected}
-          panelId={panelId}
         />
-        <div
-          className="context-owner-content"
-          role="tabpanel"
-          id={panelId}
-          aria-labelledby={contextOwnerTabId(panelId, selected)}
-          tabIndex={0}
-        >
+        <div className="context-owner-content">
           {owners.failed && <ContextOwnerListError retry={owners.retry} />}
           {!captured && (
             <section

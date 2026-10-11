@@ -442,6 +442,7 @@ function SessionConversation({
               <div className="inspector-scroll">
                 <ContextPanel
                   sessionId={selectedSessionId}
+                  invocationId={viewingAgent}
                   invocations={view.invocations}
                   messages={history}
                 />

@@ -62,8 +62,16 @@ const messages = [
   },
 ];
 vi.mock("../src/features/docking/DockLayout", () => ({
-  DockLayout: ({ panels }: { panels: { conversation: ReactNode } }) =>
-    panels.conversation,
+  DockLayout: ({
+    panels,
+  }: {
+    panels: { conversation: ReactNode; context: ReactNode };
+  }) => (
+    <>
+      {panels.conversation}
+      {panels.context}
+    </>
+  ),
 }));
 vi.mock("../src/features/conversation/Composer", () => ({
   Composer: () => <div aria-label="Composer">Composer</div>,
@@ -225,6 +233,12 @@ function setup() {
     { path: { session_id: "s1" } },
     { id: "s1", active_run_id: "r1" },
   );
+  for (const id of ["main", "child"])
+    context.api.set(
+      "getInvocationContext",
+      { path: { invocation_id: id } },
+      { invocation_id: id, model_ref: `${id}-context-model` },
+    );
   const ui = () => (
     <PreferencesProvider>
       <ClientTestContext value={context}>
@@ -249,6 +263,26 @@ function resize() {
     observers.forEach((callback) => callback([], {} as ResizeObserver)),
   );
 }
+
+it("follows the visible conversation when opening, switching and closing a child tab", () => {
+  setup();
+  expect(screen.getByText("main-context-model")).toBeTruthy();
+  openChild();
+  expect(screen.getByText("Tester output")).toBeTruthy();
+  expect(screen.getByText("child-context-model")).toBeTruthy();
+  expect(screen.queryByText("main-context-model")).toBeNull();
+  expect(
+    screen.getByRole("group", { name: "Context owner" }).textContent,
+  ).toContain("tester");
+  fireEvent.click(screen.getByRole("tab", { name: "Conversation" }));
+  expect(screen.getByText("main-context-model")).toBeTruthy();
+  fireEvent.click(screen.getByRole("tab", { name: "tester" }));
+  expect(screen.getByText("child-context-model")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Close panel: tester" }));
+  expect(screen.getByText("main-context-model")).toBeTruthy();
+  expect(screen.queryByText("child-context-model")).toBeNull();
+  expect(screen.queryByRole("tablist", { name: "Context owner" })).toBeNull();
+});
 
 it("returns to the newest main output after closing a child panel even when the child was scrolled upward", () => {
   const { area, refresh } = setup();

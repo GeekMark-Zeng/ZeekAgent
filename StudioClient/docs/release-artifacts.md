@@ -4,15 +4,15 @@
 
 | 产物 | 字节数 | SHA-256 |
 |---|---:|---|
-| `src-tauri/target/release/zeekagent-studio.exe` | 18636800 | `fd2286e37e5e93e4bc91487f87c8931126f6ffafdfbf17acaa852e3de3904334` |
+| `src-tauri/target/release/zeekagent-studio.exe` | 18636800 | `c1c0dd41e0ba8d828663e046b24c396d711d147d81050eae9351ec18b18f4ef8` |
 | `src-tauri/target/release/zeekagent-core.exe` | 232448 | `01073cb9d92d2596b6822bf520d0fa5a64e88dff935ca2634c0d63405f9c4cb9` |
-| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 60151903 | `bc89b8ea1c10cac58f2f90ada987c8b4eb978415c892d9a5a55d0d32fa74649f` |
+| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 60152498 | `f972c0f479d7c58dabe54890762165bbb5f2f321f706193a5e29115f981e2022` |
 
 产物保留在本机构建目录，不提交二进制到 Git。使用 `npm run desktop:build` 可重新构建。
 
-最新产物为S86：上下文归属改为紧凑Agent标签栏，主Agent固定，子Agent横向滚动，名称／序号／状态直接展示；支持键盘切换、长名称省略和完整提示。22项定向测试、1168／360／240px深浅主题及真实历史会话切换检查通过；TypeScript/Vite、Rust debug/release与NSIS构建成功。内置服务保持S84版本。
+最新产物为S87：上下文直接跟随当前打开的主／子Agent会话，移除独立切换控件，仅显示紧凑归属标识。29项定向回归及真实客户端打开、切换、关闭子会话后的上下文联动检查通过；TypeScript/Vite、Rust debug/release与NSIS构建成功。内置服务保持S84版本。
 
-S85的360px左对齐下拉框已由S86标签栏替代，原9项所有权／切换场景继续保留并适配新界面。
+S85下拉框和S86独立Agent标签栏已由S87会话联动替代；所有权隔离、加载状态和会话修改版本保护继续保留。
 
 保留S84：tester原生编辑／删除保留委派范围和CAS；明确每条命令TEMP生命周期，减少脚本和环境试错绕行；coding/3指导简洁证据交接和按缺口验证；64KiB可恢复快照减少过期写入历史，真实末轮离线请求字符减少10.37%。补充经过白名单过滤的实际格式策略与响应结束诊断。74项定向回归、静态和契约检查通过；debug/release十二个修改服务模块与源码摘要一致。未降低推理配置、跳过验证或宣称未经测量的完整任务提速。
 
