@@ -90,6 +90,7 @@
   "Context owner": "\u4e0a\u4e0b\u6587\u6240\u5c5e Agent",
   "Main Agent": "\u4e3b Agent",
   "Main Agent context": "\u4e3b Agent \u4e0a\u4e0b\u6587",
+  "Subagent context": "\u5b50 Agent \u4e0a\u4e0b\u6587",
   "Subagent": "\u5b50 Agent",
   "Subagents": "\u5b50 Agent",
   "Selected Agent": "\u6240\u9009 Agent",

@@ -3,7 +3,11 @@ import { useClient } from "../../state/client-context";
 import { number, record, text, type RecordValue } from "../../state/records";
 import { useTranslation } from "../../i18n";
 import { Button, Glyph } from "../../ui";
-import { childContextInvocations, contextAgentName } from "./context-owners";
+import {
+  childContextInvocations,
+  contextAgentName,
+  mainContextInvocation,
+} from "./context-owners";
 
 export function useContextOwners(
   invocations: RecordValue[],
@@ -70,6 +74,21 @@ export function useContextOwners(
   }, [api, connected, missing, retry]);
   return { known, failed, retry: () => setRetry((value) => value + 1) };
 }
+
+export function useContextOwner(
+  invocations: RecordValue[],
+  messages: RecordValue[],
+  requested?: string,
+) {
+  const owners = useContextOwners(invocations, messages, requested);
+  const known = Object.values(owners.known);
+  const mainId =
+    mainContextInvocation(invocations) || mainContextInvocation(known);
+  const selected = requested === mainId ? "" : requested || "";
+  return { ...owners, known, mainId, selected, displayId: selected || mainId };
+}
+
+export type ContextOwnerState = ReturnType<typeof useContextOwner>;
 
 export function ContextOwnerLabel({
   invocations,

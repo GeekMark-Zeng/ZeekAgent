@@ -4,13 +4,15 @@
 
 | 产物 | 字节数 | SHA-256 |
 |---|---:|---|
-| `src-tauri/target/release/zeekagent-studio.exe` | 18636800 | `c1c0dd41e0ba8d828663e046b24c396d711d147d81050eae9351ec18b18f4ef8` |
+| `src-tauri/target/release/zeekagent-studio.exe` | 18636800 | `cc0a3e1831d463a86ae9faa58de1b8889a57cdddb0ed120869a361e306c7b35f` |
 | `src-tauri/target/release/zeekagent-core.exe` | 232448 | `01073cb9d92d2596b6822bf520d0fa5a64e88dff935ca2634c0d63405f9c4cb9` |
-| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 60152498 | `f972c0f479d7c58dabe54890762165bbb5f2f321f706193a5e29115f981e2022` |
+| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 60151939 | `957abf9f966256b1983427a5ca343b5a86d4a536ffbf8a6839f854761a2e4564` |
 
 产物保留在本机构建目录，不提交二进制到 Git。使用 `npm run desktop:build` 可重新构建。
 
-最新产物为S87：上下文直接跟随当前打开的主／子Agent会话，移除独立切换控件，仅显示紧凑归属标识。29项定向回归及真实客户端打开、切换、关闭子会话后的上下文联动检查通过；TypeScript/Vite、Rust debug/release与NSIS构建成功。内置服务保持S84版本。
+最新产物为S88：底栏Token与上下文共用当前Agent归属，计数和详情随主／子会话切换；不足1K显示原数，达到1K／1M后以两位小数加K／M显示，提示保留完整数量。58项不同定向用例、类型及文案检查通过；TypeScript/Vite、Rust debug/release与NSIS构建成功。内置服务保持S84版本。
+
+保留S87：上下文跟随当前打开的主／子Agent会话，仅显示紧凑归属标识；29项定向回归及实机会话联动检查通过。该阶段底栏固定主Agent的行为已由S88替换。
 
 S85下拉框和S86独立Agent标签栏已由S87会话联动替代；所有权隔离、加载状态和会话修改版本保护继续保留。
 

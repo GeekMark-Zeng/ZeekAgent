@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useQuery, useCurrentSession } from "../../state/queries";
 import { useClient } from "../../state/client-context";
 import { useRunStream } from "../../state/use-run-stream";
@@ -33,11 +40,16 @@ import { RunFailureNotice } from "./RunFailureNotice";
 import { RunActivity } from "./RunActivity";
 import { currentTools } from "./tool-presentation";
 import { ActivityIndicator } from "./ActivityIndicator";
+import { useContextOwner } from "./ContextOwner";
+import { contextAgentName } from "./context-owners";
+import type { ContextStatusView } from "./ContextStatus";
 
 export function ConversationPage({
   draftKey = "initial",
+  onContextViewChange,
 }: {
   draftKey?: string;
+  onContextViewChange?: (view: ContextStatusView) => void;
 }) {
   const session = useCurrentSession();
   const { selectedSessionId, selectSession, workspaceId, endpoint } =
@@ -70,6 +82,7 @@ export function ConversationPage({
       key={viewKey}
       draftKey={viewKey}
       session={session.row}
+      onContextViewChange={onContextViewChange}
       onSessionCreated={(created) => {
         setPromoted({ id: text(created.id), key: viewKey });
         selectSession(text(created.id));
@@ -81,10 +94,12 @@ function SessionConversation({
   session,
   draftKey,
   onSessionCreated,
+  onContextViewChange,
 }: {
   session: RecordValue;
   draftKey: string;
   onSessionCreated: (session: RecordValue) => void;
+  onContextViewChange?: (view: ContextStatusView) => void;
 }) {
   const {
     api,
@@ -95,6 +110,7 @@ function SessionConversation({
     setShowConnection,
     notice,
     workspaceId,
+    endpoint,
   } = useClient();
   const [draftSettings, setDraftSettings] = useState<RecordValue>(() => ({
     workspace_id: workspaceId || null,
@@ -131,6 +147,27 @@ function SessionConversation({
       ? runQuery.row
       : view.run;
   const history = view.loaded ? view.messages : messages.rows;
+  const contextOwner = useContextOwner(view.invocations, history, viewingAgent);
+  const currentAgent = contextOwner.known.find(
+    (item) => item.id === contextOwner.displayId,
+  );
+  const agentName = currentAgent ? contextAgentName(currentAgent) : "";
+  useLayoutEffect(() => {
+    onContextViewChange?.({
+      endpoint,
+      sessionId: selectedSessionId,
+      invocationId: contextOwner.displayId,
+      agentName,
+      isMain: !contextOwner.selected,
+    });
+  }, [
+    onContextViewChange,
+    endpoint,
+    selectedSessionId,
+    contextOwner.displayId,
+    contextOwner.selected,
+    agentName,
+  ]);
   const activeTools = useMemo(
     () => currentTools(run, view.activeTools || [], view.streamState),
     [run.id, run.generation, run.status, view.activeTools, view.streamState],
@@ -442,9 +479,7 @@ function SessionConversation({
               <div className="inspector-scroll">
                 <ContextPanel
                   sessionId={selectedSessionId}
-                  invocationId={viewingAgent}
-                  invocations={view.invocations}
-                  messages={history}
+                  owner={contextOwner}
                 />
               </div>
             ),

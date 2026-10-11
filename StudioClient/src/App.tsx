@@ -7,7 +7,10 @@ import { Localized } from "./i18n";
 import { Button, Glyph, IconButton, type IconName } from "./ui";
 import { SessionNavigation } from "./features/conversation/SessionNavigation";
 import { ConversationPage } from "./features/conversation/ConversationPage";
-import { MainContextStatus } from "./features/conversation/MainContextStatus";
+import {
+  ContextStatus,
+  type ContextStatusView,
+} from "./features/conversation/ContextStatus";
 import { ResourceLibrary } from "./features/shared/ResourceLibrary";
 import { SettingsPage } from "./features/settings/SettingsPage";
 import { ActivityPage } from "./features/activity/ActivityPage";
@@ -63,6 +66,7 @@ export default function App() {
   );
   const explorer = useResponsiveExplorer();
   const [draftKey, setDraftKey] = useState(() => crypto.randomUUID());
+  const [contextView, setContextView] = useState<ContextStatusView>();
   useEffect(explorer.closeOverlay, [
     page,
     selectedSessionId,
@@ -352,7 +356,10 @@ export default function App() {
               resetKey={`${page}:${selectedSessionId}:${draftKey}`}
             >
               {page === "sessions" ? (
-                <ConversationPage draftKey={draftKey} />
+                <ConversationPage
+                  draftKey={draftKey}
+                  onContextViewChange={setContextView}
+                />
               ) : page === "settings" ? (
                 <SettingsPage theme={theme} setTheme={setTheme} />
               ) : page === "workflows" ? (
@@ -389,13 +396,15 @@ export default function App() {
               <Glyph name="branch" size={14} />
               {text(record(session.row.working_copy).branch, "Workspace")}
             </button>
-            <MainContextStatus
+            <ContextStatus
               key={`${client.endpoint}:${selectedSessionId}`}
-              sessionId={selectedSessionId}
+              view={contextView}
             />
             <span className="statusbar-spacer" />
             <span>Studio</span>
-            <span className="footer-note">Tasks run in the background service</span>
+            <span className="footer-note">
+              Tasks run in the background service
+            </span>
             <OperationMenu groups={["Service", "Credentials", "Commands"]} />
           </footer>
         </main>

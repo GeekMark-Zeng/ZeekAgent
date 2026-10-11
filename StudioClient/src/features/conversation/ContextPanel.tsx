@@ -16,9 +16,9 @@ import { ContextSources } from "./ContextSources";
 import {
   ContextOwnerListError,
   ContextOwnerLabel,
-  useContextOwners,
+  useContextOwner,
+  type ContextOwnerState,
 } from "./ContextOwner";
-import { mainContextInvocation } from "./context-owners";
 import { resourceUnavailable } from "../../state/resource-errors";
 
 const emptyRows: RecordValue[] = [];
@@ -29,28 +29,37 @@ interface ContextPanelProps {
   messages?: RecordValue[];
 }
 
-export function ContextPanel(props: ContextPanelProps) {
+export function ContextPanel(
+  props: ContextPanelProps | { sessionId: string; owner: ContextOwnerState },
+) {
+  if ("owner" in props) return <AgentContextPanel {...props} />;
   return (
-    <AgentContextPanel
+    <StandaloneContextPanel
       key={`${props.sessionId}:${props.invocationId || ""}`}
       {...props}
     />
   );
 }
 
-function AgentContextPanel({
+function StandaloneContextPanel({
   sessionId,
   invocationId,
   invocations = emptyRows,
   messages = emptyRows,
 }: ContextPanelProps) {
+  const owner = useContextOwner(invocations, messages, invocationId);
+  return <AgentContextPanel sessionId={sessionId} owner={owner} />;
+}
+
+function AgentContextPanel({
+  sessionId,
+  owner: owners,
+}: {
+  sessionId: string;
+  owner: ContextOwnerState;
+}) {
   const { openAction, connected } = useClient();
-  const owners = useContextOwners(invocations, messages, invocationId);
-  const known = Object.values(owners.known);
-  const mainId =
-    mainContextInvocation(invocations) || mainContextInvocation(known);
-  const selected = invocationId === mainId ? "" : invocationId || "";
-  const displayId = selected || mainId;
+  const { known, mainId, selected, displayId } = owners;
   // Session-level mutations use the session revision, never an invocation snapshot's revision.
   const sessionContext = useQuery(
     "getSessionContext",
