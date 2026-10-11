@@ -59,15 +59,18 @@ export function RunActivity({
       (item) => item.generation === run.generation && item.status === "started",
     )
     .at(-1);
-  const detail = tools.length
-    ? toolPresentation(text(tools[0].payload.tool_name))[0]
-    : thinking
-      ? "Thinking..."
-      : latest
-        ? records(latest.content_blocks).at(-1)?.type === "tool_call"
-          ? "Preparing tool call"
-          : "Writing response"
-        : phases[text(phase?.phase)];
+  const detail =
+    run.awaiting_children === true
+      ? "Waiting for subagents"
+      : tools.length
+        ? toolPresentation(text(tools[0].payload.tool_name))[0]
+        : thinking
+          ? "Thinking..."
+          : latest
+            ? records(latest.content_blocks).at(-1)?.type === "tool_call"
+              ? "Preparing tool call"
+              : "Writing response"
+            : phases[text(phase?.phase)];
   return (
     <Localized>
       <div

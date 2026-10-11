@@ -64,5 +64,6 @@
   "Switch Run Mode": "\u5b89\u5168\u5207\u6362\u4efb\u52a1\u6a21\u5f0f",
   "List Session Developments": "\u67e5\u770b\u4f1a\u8bdd\u4efb\u52a1\u5217\u8868",
   "Abandon selected task": "\u653e\u5f03\u9009\u4e2d\u7684\u4efb\u52a1",
-  "Abandon Development": "\u653e\u5f03\u5f00\u53d1\u4efb\u52a1"
+  "Abandon Development": "\u653e\u5f03\u5f00\u53d1\u4efb\u52a1",
+  "Send task message": "\u53d1\u9001\u4efb\u52a1\u6d88\u606f"
 }

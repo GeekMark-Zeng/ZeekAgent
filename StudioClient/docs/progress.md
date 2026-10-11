@@ -972,3 +972,23 @@ TypeScript/Vite、Rust debug/release与NSIS构建成功；安装包60151939字�
 后端及分发已完成，见[v40实施记录](../../CoreService/docs/implementation/build-modes-v40.md)。重点回归覆盖原负责人双向恢复、问答／审批迁移、真实回执防重放、取消竞争、权限上限、累计修复预算、跨模式文件冲突及迁移留存。Ruff和622模块Mypy通过；release／debug构建完成，两个产物资源目录与内置环境的622个Python模块均和源码一致。打包运行环境4项检查全部通过；其角色检查更新为准确10角色集合及指令摘要比较。
 
 安装包为 `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe`，60,280,878字节，SHA-256为 `F69F9A2EDF2D2B23A736BDEDC49271EEC3469B5CCE49A7D8DFC95979B42EBD1C`。未执行同模型真实项目耗时对照，不宣称固定提速比例。
+
+## S91 UltraBuild 异步子 Agent 监督（2026-10-12）
+
+在已有执行详情中增加 Agent 任务区，按当前 Run 的 development_id 读取整个开发任务的原子任务身份、负责 Agent、依赖、明确可写文件、待消息数量及状态。已产生 invocation 的任务直接打开原有子 Agent 会话标签；即使该调用不在当前 Run 列表中也按真实身份补读，保持上下文与底栏 Token 跟随当前会话。任务状态优先于旧调用快照，阻塞、待验收、失败和临时主 Agent 处理不再错误显示为持续运行。
+
+运行中可定向补充上下文，不能通过消息扩大文件权限。发送使用任务 revision、generation、If-Match、稳定 client_message_id 和幂等键。结果未知时保留原请求，折叠再展开也保留草稿及重试身份；服务明确拒绝版本后刷新任务，用户再次发送才按新版本生成请求。消息列表按递增序号分页完整读取，依据服务端已持久化检查点的 delivered 字段显示等待送达或已送达。取消先进行明确确认，只展示已请求安全收束，不提前宣布停止或验收通过。任务结束、当前执行段不匹配或由主 Agent 临时接管时，子任务操作禁用。
+
+父 Run 的 awaiting_children 保持 status=running，运行提示显示等待子 Agent，计时、停止和安全切换入口继续有效。事件刷新按 status 与 awaiting_children 联合去重，避免忽略仍为 running 的等待变化；subagent.event 刷新任务及消息状态，不要求用户再发一条消息或手动重开面板。所有网络访问沿用 Rust 桥接和原事件订阅，React 没有直接 fetch。
+
+公开接口为 rc.79，新增 listAgentTasks、listAgentTaskMessages、sendAgentTaskMessage 和 cancelAgentTask，共164操作、123路径、331模型。新增消息工具显示为“发送任务消息”，菜单图标与既有功能区分。详见[异步任务监督接口](../../CoreService/docs/api/async-agent-tasks.md)。
+
+验证按功能先复现缺失界面、等待状态遗漏、阻塞任务误显示运行和版本冲突无法再次发送，再修复并运行受影响集合。最终因本批跨越会话、查询刷新、菜单、契约和执行详情，运行一次前端全量：89文件、581项全部通过，无失败补跑。TypeScript、858条静态中文文案、5项契约测试、模块化与内聚 OpenAPI 标准校验、bundle一致性检查通过。未重复全量；没有使用此测试结果声称真实模型任务的固定提速比例。原生打包与后端调度恢复证据由统一集成补充，尚未在本段记为完成。
+
+原生传输补查：`cargo test --manifest-path src-tauri/Cargo.toml --no-default-features --test transport -- --skip waits_for_session_start_beyond_the_standard_request_deadline` 共14项通过，覆盖版本／幂等头、冲突不重试、SSE重连和游标、元数据订阅、取消语义等；仅过滤本批无关的61秒会话启动超时场景，不重复前端全量。只读联动审查发现“消息GET先确认receipt、调度器随后不再发送达事件”的竞态，已反馈服务端并由其修复为cursor推进时在同事务发一次事件；对应真实检查点／SSE回归由服务端执行。
+
+集成补充：AgentTask.managed_by只读字段同步到rc.79和客户端类型，省略时保持coordinator兼容；verification任务标识自动验证，完成状态显示检查已完成，不混入开发待验收或冒充检查通过。新增场景先确认失败，再补跑任务／会话12项全部通过；类型和859条中文文案检查通过，未重复全量。全量之后仅增加这一场景，已验证的不同前端场景累计582项。
+
+最终集成完成：服务端主图等待自动续跑、同步／异步共用任务身份、持久消息送达、取消与失效worker隔离、原生检查点恢复、文件写入不重放及模式往返定向回归通过；Ruff全部源码与测试、Mypy全部638个源码模块通过。详见[UltraBuild v41实施与边界](../../CoreService/docs/implementation/ultrabuild-async-v41.md)。未运行后端全量：本批按受影响的执行、持久化、恢复及接口链验证，不重复无关集成集合。
+
+Windows debug、release与NSIS安装包构建成功，最终打包运行环境4项检查通过。工作区与打包资源、release资源、debug资源中的638个Python文件逐字节一致，无缺失、多余或旧文件。安装包为`src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe`，60,506,389字节，SHA-256为`7CF3565039B752C18A74C6F20D699C1AC9BC5B345C56FC81CAA32CE3C2B53BB5`。真实模型同任务性能对照尚未执行，不宣称固定提速比例；新异步行为适用于v41 UltraBuild运行，冻结的历史运行不热升级。

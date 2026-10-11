@@ -1,0 +1,3 @@
+// Generated from CoreService OpenAPI. Do not edit.
+import type { Schemas } from "../models";
+export type AgentTaskSummary = { "id": string; "development_id": string; "run_id": string; "generation": number; "logical_key": string; "managed_by"?: "coordinator" | "verification"; "contract": Schemas["AgentTaskContract"]; "admission_digest"?: (string | null); "status"?: "queued" | "running" | "blocked" | "succeeded" | "accepted" | "failed" | "cancelling" | "cancelled" | "unknown"; "revision"?: number; "execution_epoch"?: number; "baseline_snapshot_id"?: (string | null); "invocation_id"?: (string | null); "message"?: string; "result"?: { [key: string]: unknown }; "pending_message_count"?: number; "message_cursor"?: number };

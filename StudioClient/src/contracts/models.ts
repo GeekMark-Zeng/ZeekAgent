@@ -323,4 +323,12 @@ export interface Schemas {
   Development: import("./models/Development").Development;
   DevelopmentPage: import("./models/DevelopmentPage").DevelopmentPage;
   DevelopmentAbandon: import("./models/DevelopmentAbandon").DevelopmentAbandon;
+  AgentTask: import("./models/AgentTask").AgentTask;
+  AgentTaskCancel: import("./models/AgentTaskCancel").AgentTaskCancel;
+  AgentTaskContract: import("./models/AgentTaskContract").AgentTaskContract;
+  AgentTaskMessage: import("./models/AgentTaskMessage").AgentTaskMessage;
+  AgentTaskMessageCreate: import("./models/AgentTaskMessageCreate").AgentTaskMessageCreate;
+  AgentTaskMessagePage: import("./models/AgentTaskMessagePage").AgentTaskMessagePage;
+  AgentTaskPage: import("./models/AgentTaskPage").AgentTaskPage;
+  AgentTaskSummary: import("./models/AgentTaskSummary").AgentTaskSummary;
 }

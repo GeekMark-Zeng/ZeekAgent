@@ -12,12 +12,19 @@ import { DataView } from "../shared/DataView";
 import { OperationMenu } from "../shared/OperationMenu";
 import { uploadFile } from "../../bridge/channel-client";
 import { Localized } from "../../i18n";
+import { AgentTasks } from "./AgentTasks";
 export function RunDetails({
   session,
   run,
+  tasks = [],
+  taskError,
+  onOpenAgent,
 }: {
   session: RecordValue;
   run: RecordValue;
+  tasks?: RecordValue[];
+  taskError?: Error;
+  onOpenAgent?: (id: string) => void;
 }) {
   const { openAction, notice } = useClient();
   const id = text(run.id);
@@ -69,13 +76,18 @@ export function RunDetails({
               run_id: id,
               session_id: text(session.id),
               turn_id: text(run.turn_id),
+              development_id: text(run.development_id),
             }}
           />
         </div>
         <dl>
           <dt>Status</dt>
           <dd>
-            <Badge>{text(run.status)}</Badge>
+            <Badge>
+              {run.awaiting_children
+                ? "Waiting for subagents"
+                : text(run.status)}
+            </Badge>
           </dd>
           <dt>Run</dt>
           <dd>{id}</dd>
@@ -86,6 +98,8 @@ export function RunDetails({
           <dt>Model</dt>
           <dd>{text(session.model_ref, "Default")}</dd>
         </dl>
+        <AgentTasks tasks={tasks} run={run} onOpenOutput={onOpenAgent} />
+        {taskError && <p className="error-panel">{taskError.message}</p>}
         <h4>Recovery</h4>
         {unknown.map((operation) => (
           <div key={text(operation.id)} className="error-panel">

@@ -11,6 +11,31 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+it("keeps a parent waiting for background subagents active without asking for an answer", () => {
+  localStorage.setItem(
+    "zeek-studio-appearance",
+    JSON.stringify({ language: "en" }),
+  );
+  render(
+    <PreferencesProvider>
+      <RunActivity
+        run={{
+          id: "parent",
+          status: "running",
+          awaiting_children: true,
+          elapsed_ms: 1500,
+        }}
+        messages={[]}
+        streamState="live"
+      />
+    </PreferencesProvider>,
+  );
+  expect(screen.getByText("Waiting for subagents")).toBeTruthy();
+  expect(screen.getByText("Agent is running")).toBeTruthy();
+  expect(screen.queryByText("Waiting for your answer")).toBeNull();
+  expect(screen.getByLabelText("Active runtime")).toBeTruthy();
+});
+
 it("preserves accumulated runtime when a mode handoff creates a new execution segment", () => {
   vi.useFakeTimers();
   localStorage.setItem(

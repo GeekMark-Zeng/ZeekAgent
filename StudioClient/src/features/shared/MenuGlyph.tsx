@@ -88,6 +88,8 @@ import {
   ArrowCounterClockwise,
   Intersect,
   SkipForward,
+  UsersThree,
+  ChatCenteredDots,
 } from "@phosphor-icons/react";
 import { Glyph, type IconName } from "../../ui";
 
@@ -124,6 +126,8 @@ export const resourceGlyphs = {
   changeFiles: Files,
   gitOperations: GitBranch,
   agents: Robot,
+  agentTasks: UsersThree,
+  taskMessages: ChatCenteredDots,
   providerIntegrations: PuzzlePiece,
   providers: Cloud,
   models: Cpu,

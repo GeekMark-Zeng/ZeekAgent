@@ -19,6 +19,7 @@ const tools: Record<string, [string, IconName]> = {
   get_agent_tasks: ["Inspect agent tasks", "users"],
   wait_agent_tasks: ["Wait for agent progress", "clock"],
   reply_agent_task: ["Coordinate agent task", "users"],
+  send_agent_task_message: ["Send task message", "chat"],
   cancel_agent_task: ["Cancel agent task", "close"],
   report_agent_blocked: ["Report task blocker", "warning"],
   web_search: ["Web search", "search"],

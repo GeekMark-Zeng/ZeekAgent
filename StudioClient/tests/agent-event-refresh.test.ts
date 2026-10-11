@@ -1,0 +1,48 @@
+import { afterEach, expect, it, vi } from "vitest";
+import { EventRefresh } from "../src/state/event-refresh";
+import type { CoreApi } from "../src/state/api";
+import type { ServiceEvent } from "../src/bridge/protocol";
+afterEach(() => vi.useRealTimers());
+function event(type: string, payload: Record<string, unknown>): ServiceEvent {
+  return {
+    type,
+    payload,
+    event_id: crypto.randomUUID(),
+    sequence: 1,
+    timestamp: "",
+    run_id: "r1",
+    session_id: "s1",
+  };
+}
+it("refreshes task state and delivery receipts when a background subagent changes", () => {
+  vi.useFakeTimers();
+  const refresh = vi.fn();
+  const queue = new EventRefresh({ refresh } as unknown as CoreApi);
+  queue.accept(event("subagent.event", { status: "message_delivered" }));
+  vi.advanceTimersByTime(250);
+  expect(refresh.mock.calls.map(([operation]) => operation)).toContain(
+    "listAgentTasks",
+  );
+  expect(refresh.mock.calls.map(([operation]) => operation)).toContain(
+    "listAgentTaskMessages",
+  );
+  queue.dispose();
+});
+it("refreshes a waiting parent even when its public status remains running", () => {
+  vi.useFakeTimers();
+  const refresh = vi.fn();
+  const queue = new EventRefresh({ refresh } as unknown as CoreApi);
+  queue.accept(
+    event("run.status", { status: "running", awaiting_children: false }),
+  );
+  vi.advanceTimersByTime(250);
+  refresh.mockClear();
+  queue.accept(
+    event("run.status", { status: "running", awaiting_children: true }),
+  );
+  vi.advanceTimersByTime(250);
+  expect(refresh.mock.calls.map(([operation]) => operation)).toContain(
+    "getRun",
+  );
+  queue.dispose();
+});

@@ -1,0 +1,116 @@
+.agent-tasks {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.agent-tasks h4 {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 0;
+}
+.agent-task {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.agent-task > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  cursor: pointer;
+}
+.agent-task-title {
+  min-width: 0;
+  flex: 1;
+}
+.agent-task-name {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.agent-task-kind {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+  margin-top: 3px;
+}
+.agent-task > summary > .badge {
+  flex-shrink: 0;
+}
+.agent-task[open] > summary .agent-task-name {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.agent-task-content {
+  padding: 0 12px 12px;
+}
+.agent-task-content dl {
+  display: grid;
+  grid-template-columns: minmax(76px, 0.8fr) minmax(0, 1.2fr);
+  gap: 6px 10px;
+}
+.agent-task-content dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.agent-task-messages {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+.agent-task-messages textarea {
+  width: 100%;
+  min-width: 0;
+  resize: vertical;
+}
+.agent-task-messages ol {
+  list-style: none;
+  display: grid;
+  gap: 8px;
+  padding: 0;
+  max-height: 240px;
+  overflow: auto;
+}
+.agent-task-messages li {
+  border-left: 2px solid var(--line);
+  padding-left: 10px;
+}
+.agent-task-messages p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.agent-task-messages .actions {
+  flex-wrap: wrap;
+}
+.agent-task-confirm {
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.agent-task-confirm .actions {
+  margin-top: 8px;
+}
+
+.agent-idle,
+.agent-warning,
+.agent-error {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+  background: var(--muted);
+}
+.agent-warning {
+  background: var(--amber);
+}
+.agent-error {
+  background: var(--red);
+}
+.agent-tasks-link {
+  margin-top: 12px;
+}

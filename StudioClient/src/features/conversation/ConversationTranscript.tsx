@@ -7,6 +7,7 @@ import { MessageView } from "./MessageView";
 import type { ServiceEvent } from "../../bridge/protocol";
 import { ConversationTimeline } from "./ConversationTimeline";
 import { createPortal } from "react-dom";
+import { taskStatus } from "./AgentTasks";
 
 function nestedInvocation(invocation: RecordValue) {
   return !!invocation.parent_id || invocation.kind === "subagent";
@@ -18,15 +19,18 @@ function invocationRunning(invocation: RecordValue) {
   );
 }
 
-function AgentStatus({ running }: { running: boolean }) {
+function AgentStatus({
+  label,
+  indicator,
+}: {
+  label: string;
+  indicator: string;
+}) {
   const t = useTranslation();
   return (
     <>
-      <span
-        className={running ? "agent-spinner" : "agent-finished"}
-        aria-hidden="true"
-      />
-      {t(running ? "Running" : "Finished")}
+      <span className={indicator} aria-hidden="true" />
+      {t(label)}
     </>
   );
 }
@@ -41,6 +45,9 @@ export function ConversationTranscript({
   onRun,
   tabsTarget,
   registerMainSelect,
+  registerAgentSelect,
+  tasks = [],
+  onInspectTasks,
 }: {
   messages: RecordValue[];
   invocations: RecordValue[];
@@ -51,6 +58,9 @@ export function ConversationTranscript({
   onRun?: (id: string) => void;
   tabsTarget?: HTMLElement | null;
   registerMainSelect?: (select: (() => void) | null) => void;
+  registerAgentSelect?: (select: ((id: string) => void) | null) => void;
+  tasks?: RecordValue[];
+  onInspectTasks?: () => void;
 }) {
   const { api, connected } = useClient();
   const t = useTranslation();
@@ -80,9 +90,10 @@ export function ConversationTranscript({
   }, [resolved, invocations]);
   const missing = [
     ...new Set(
-      messages
-        .map((message) => text(message.invocation_id))
-        .filter((id) => id && !known[id]),
+      [
+        ...tabs,
+        ...messages.map((message) => text(message.invocation_id)),
+      ].filter((id) => id && !known[id]),
     ),
   ]
     .sort()
@@ -127,6 +138,28 @@ export function ConversationTranscript({
       item.run_id === run.id &&
       ["succeeded", "failed", "cancelled"].includes(text(run.status))
     );
+  const state = (item: RecordValue) => {
+    const task = tasks.find((candidate) => candidate.invocation_id === item.id);
+    if (!task)
+      return {
+        label: running(item) ? "Running" : "Finished",
+        indicator: running(item) ? "agent-spinner" : "agent-finished",
+      };
+    if (record(task.result).temporary_main)
+      return { label: "Run paused", indicator: "agent-idle" };
+    return {
+      label: taskStatus(task),
+      indicator: ["running", "cancelling"].includes(text(task.status))
+        ? "agent-spinner"
+        : ["blocked", "unknown"].includes(text(task.status))
+          ? "agent-warning"
+          : task.status === "failed"
+            ? "agent-error"
+            : ["queued", "cancelled"].includes(text(task.status))
+              ? "agent-idle"
+              : "agent-finished",
+    };
+  };
   const name = (item: RecordValue) =>
     text(item.agent_ref, "Agent").replace(/^builtin:/, "");
   const open = (id: string) => {
@@ -135,6 +168,10 @@ export function ConversationTranscript({
     );
     select(id);
   };
+  useEffect(() => {
+    registerAgentSelect?.(open);
+    return () => registerAgentSelect?.(null);
+  }, [registerAgentSelect, selected, onViewChange]);
   const visible = messages.filter((message) => {
     const id = text(message.invocation_id);
     if (selected) return id === selected;
@@ -160,12 +197,7 @@ export function ConversationTranscript({
             onClick={() => select(id)}
           >
             {known[id] && (
-              <span
-                className={
-                  running(known[id]) ? "agent-spinner" : "agent-finished"
-                }
-                aria-hidden="true"
-              />
+              <span className={state(known[id]).indicator} aria-hidden="true" />
             )}
             {name(known[id] || {})}
           </button>
@@ -192,7 +224,7 @@ export function ConversationTranscript({
       >
         {selectedInvocation && (
           <div className="agent-output-heading">
-            <AgentStatus running={running(selectedInvocation)} />
+            <AgentStatus {...state(selectedInvocation)} />
             {["failed", "cancelled"].includes(
               text(selectedInvocation.status),
             ) && (
@@ -224,6 +256,14 @@ export function ConversationTranscript({
         {selected && !visible.length && (
           <p className="muted small">{t("Waiting for agent output…")}</p>
         )}
+        {tasks.length > 0 && onInspectTasks && (
+          <button
+            className="link-button agent-tasks-link"
+            onClick={onInspectTasks}
+          >
+            {t("Agent tasks")} <span data-no-i18n>({tasks.length})</span>
+          </button>
+        )}
         {!selected && children.length > 0 && (
           <div className="delegation-chips">
             {children.map((item) => (
@@ -232,12 +272,9 @@ export function ConversationTranscript({
                 key={text(item.id)}
                 onClick={() => open(text(item.id))}
                 aria-label={`${t("Open agent output")}: ${name(item)}`}
-                data-tooltip={`${name(item)} · ${t(text(item.status))}`}
+                data-tooltip={`${name(item)} · ${t(state(item).label)}`}
               >
-                <span
-                  className={running(item) ? "agent-spinner" : "agent-finished"}
-                  aria-hidden="true"
-                />
+                <span className={state(item).indicator} aria-hidden="true" />
                 <span className="delegation-name" data-no-i18n>
                   {name(item)}
                 </span>

@@ -121,6 +121,13 @@ function SessionConversation({
   const [conversationHeader, setConversationHeader] =
     useState<HTMLDivElement | null>(null);
   const selectMain = useRef<(() => void) | null>(null);
+  const selectAgent = useRef<((id: string) => void) | null>(null);
+  const registerAgentSelect = useCallback(
+    (select: ((id: string) => void) | null) => {
+      selectAgent.current = select;
+    },
+    [],
+  );
   const registerMainSelect = useCallback((select: (() => void) | null) => {
     selectMain.current = select;
   }, []);
@@ -147,6 +154,14 @@ function SessionConversation({
       ? runQuery.row
       : view.run;
   const history = view.loaded ? view.messages : messages.rows;
+  const developmentId = text(run.development_id);
+  const tasks = useQuery(
+    "listAgentTasks",
+    {
+      path: { development_id: developmentId },
+    },
+    !!developmentId,
+  );
   const contextOwner = useContextOwner(view.invocations, history, viewingAgent);
   const currentAgent = contextOwner.known.find(
     (item) => item.id === contextOwner.displayId,
@@ -358,6 +373,12 @@ function SessionConversation({
                             onViewChange={changeView}
                             tabsTarget={conversationHeader}
                             registerMainSelect={registerMainSelect}
+                            registerAgentSelect={registerAgentSelect}
+                            tasks={tasks.rows}
+                            onInspectTasks={() => {
+                              if (dock.current)
+                                showPanel(dock.current, "run", t);
+                            }}
                             session={session}
                             onRun={setRunId}
                           />
@@ -485,7 +506,17 @@ function SessionConversation({
             ),
             run: (
               <div className="inspector-scroll">
-                <RunDetails session={session} run={run} />
+                <RunDetails
+                  session={session}
+                  run={run}
+                  tasks={tasks.rows}
+                  taskError={tasks.error}
+                  onOpenAgent={(id) => {
+                    if (dock.current)
+                      showPanel(dock.current, "conversation", t);
+                    selectAgent.current?.(id);
+                  }}
+                />
               </div>
             ),
             output: (

@@ -161,5 +161,9 @@ export interface Operations {
   getRunModeSwitch: { path: { "run_id": Schemas["Id"] }; query: {  }; body: never; response: (Schemas["ModeSwitch"] | null) };
   listSessionDevelopments: { path: { "session_id": Schemas["Id"] }; query: {  }; body: never; response: Schemas["DevelopmentPage"] };
   abandonDevelopment: { path: { "development_id": Schemas["Id"] }; query: {  }; body: Schemas["DevelopmentAbandon"]; response: Schemas["Development"] };
+  listAgentTasks: { path: { "development_id": string }; query: {  }; body: never; response: Schemas["AgentTaskPage"] };
+  listAgentTaskMessages: { path: { "task_id": string }; query: { "cursor"?: number; "limit"?: number }; body: never; response: Schemas["AgentTaskMessagePage"] };
+  sendAgentTaskMessage: { path: { "task_id": string }; query: {  }; body: Schemas["AgentTaskMessageCreate"]; response: Schemas["AgentTaskMessage"] };
+  cancelAgentTask: { path: { "task_id": string }; query: {  }; body: Schemas["AgentTaskCancel"]; response: Schemas["AgentTask"] };
 }
 export type OperationId = keyof Operations;

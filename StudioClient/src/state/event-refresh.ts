@@ -26,7 +26,12 @@ const operations: Record<string, OperationId[]> = {
   "message.completed": ["listMessages"],
   "message.failed": ["listMessages"],
   "tool.execution": ["listRunOperations"],
-  "subagent.event": ["listInvocations", "getInvocationContext"],
+  "subagent.event": [
+    "listInvocations",
+    "getInvocationContext",
+    "listAgentTasks",
+    "listAgentTaskMessages",
+  ],
   "workflow.node": ["getRun"],
   "phase.change": ["getRun"],
   "approval.request": ["listApprovals"],
@@ -62,8 +67,9 @@ export class EventRefresh {
   accept(event: ServiceEvent) {
     if (event.type.endsWith(".delta")) return;
     if (event.type === "run.status" && event.run_id) {
-      if (this.states.get(event.run_id) === event.payload.status) return;
-      this.states.set(event.run_id, event.payload.status);
+      const state = `${event.payload.status}:${event.payload.awaiting_children === true}`;
+      if (this.states.get(event.run_id) === state) return;
+      this.states.set(event.run_id, state);
     }
     if (event.type === "run.finished" && event.run_id)
       this.states.delete(event.run_id);
