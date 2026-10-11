@@ -20,7 +20,7 @@ All 136 Markdown documents linked by CoreService/docs/README.md were read to bui
 | [固定依赖安装工具链](../../CoreService/docs/implementation/installer-toolchain.md) |  | 4d13f47cf994 |
 | [按需 SDK 的显式源码构建](../../CoreService/docs/implementation/source-builds.md) |  | 644ad342ac4a |
 | [首条消息创建会话](../../CoreService/docs/implementation/session-start.md) | 框架核对; 当前契约（rc.69）; 首轮无消息的检查结论; 交付与验证 | ce67f97acddf |
-| [工作区与会话的归档、删除和清理](../../CoreService/docs/implementation/resource-lifecycle.md) | 接口; 生命周期与并发; 物理清理边界; 客户端兼容性; 升级与验证 | f02cea86c6b8 |
+| [工作区与会话的归档、删除和清理](../../CoreService/docs/implementation/resource-lifecycle.md) | 接口; 生命周期与并发; 物理清理边界; 客户端兼容性; 升级与验证 | 8ad0e5dbc6c8 |
 | [ZeekAgent CoreService 架构设计](../../CoreService/docs/architecture/architecture-design.md) | 1. 文档契约与范围; 2. 已确认的产品边界; 3. 技术栈与复用顺序; 4. 服务结构; 5. 领域对象与运行生命周期 | 560fb349e905 |
 | [CoreService 架构决策记录](../../CoreService/docs/architecture/architecture-decisions.md) | 1. 决策方法; 2. 已确认的约束; 3. 第一轮：运行与产品边界（全部已确认）; 4. 第二轮：持久化、执行和授权（全部已确认）; 5. 第三轮：官方组件与功能语义（全部已确认） | 74d7927f4242 |
 | [CoreService 需求覆盖清单](../../CoreService/docs/requirements/requirements-coverage.md) | 阅读约定; 1. 核心架构; 2. 两种使用模式; 3. Agent 体系; 4. Provider 系统 | 6ff901578cd2 |

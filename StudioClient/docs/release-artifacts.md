@@ -1,18 +1,20 @@
 # Windows 交付产物
 
-构建日期：2026-10-11。平台：Windows x64。版本：0.1.0。随包 CoreService：0.1.0rc2（包含 S81 v36 工作区命令、批量编辑与 Build 效率改进）／API rc.76。
+构建日期：2026-10-11。平台：Windows x64。版本：0.1.0。随包 CoreService：0.1.0rc2（包含 S81 v36 效率改进和 S82 会话清理超时修复）／API rc.76。
 
 | 产物 | 字节数 | SHA-256 |
 |---|---:|---|
-| `src-tauri/target/release/zeekagent-studio.exe` | 18628608 | `e9b3ca4b7385fd8e67f4b58fa3e5ccc18b9c594590b8055c96b2f54abcb7d0ef` |
+| `src-tauri/target/release/zeekagent-studio.exe` | 18628608 | `8c632c6377822293ef95a5262653f3447b20a7efb18782a5f5c5a38b718f3f15` |
 | `src-tauri/target/release/zeekagent-core.exe` | 232448 | `01073cb9d92d2596b6822bf520d0fa5a64e88dff935ca2634c0d63405f9c4cb9` |
-| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 60142755 | `870f0220c131a8704b57c02c3f9b313d8ba5498f1eb3f54f630bca91693476ce` |
+| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 60135985 | `6c3987499bc358c63c0e8bb119cf1bdaec7a6cfaf9890cf096a734c5129db2fc` |
 
 产物保留在本机构建目录，不提交二进制到 Git。使用 `npm run desktop:build` 可重新构建。
 
-最新产物为S81：工作区权限包含受操作系统边界限制的命令，宿主访问按具体命令单次审批，客户端清楚展示命令、目录与理由。Build 默认直接实施，保留独立测试和审查；同文件批量 CAS、可恢复写入历史投影、有效命令证据复用及精确重复循环检测减少冗余。13项真实原生边界测试、26项前端定向测试及相关服务回归通过；类型、文案、契约及打包检查通过。受控请求体积减少82.1%／75.9%，未将其作为实际任务耗时降幅。详见[专项说明](../../CoreService/docs/implementation/build-efficiency.md)。
+最新产物为S82：修复删除会话时逐版本扫描全文索引造成的长时间清理和全局请求超时；候选rowid一次定位、批量删除，健康／任务状态在清理期间保持可查询。16项定向回归、mypy、Ruff与契约检查通过，debug/release两个修改模块与源码摘要一致。原开发客户端重新打开后，工作区列表、目录状态及会话列表实际响应均约31毫秒。失败删除任务保留原记录，未自动重试物理清理。TypeScript/Vite、Rust debug/release及NSIS构建成功。
 
-最终包内23个修改服务模块与源码摘要一致；固定MXC 1.0.0执行器12002664字节，SHA-256为 `8a6d1db4dd1846981127d9014741be18b094d07be967765dff6754bda1d40259`，Microsoft数字签名有效，MIT许可证与来源清单一起打包。TypeScript/Vite、Rust release和NSIS构建成功；保留Vite原有大块体积提示。
+保留S81：工作区权限包含受操作系统边界限制的命令，宿主访问按具体命令单次审批，客户端清楚展示命令、目录与理由。Build 默认直接实施，保留独立测试和审查；同文件批量 CAS、可恢复写入历史投影、有效命令证据复用及精确重复循环检测减少冗余。13项真实原生边界测试、26项前端定向测试及相关服务回归通过；类型、文案、契约及打包检查通过。受控请求体积减少82.1%／75.9%，未将其作为实际任务耗时降幅。详见[专项说明](../../CoreService/docs/implementation/build-efficiency.md)。
+
+S81阶段包内23个修改服务模块与源码摘要一致；固定MXC 1.0.0执行器12002664字节，SHA-256为 `8a6d1db4dd1846981127d9014741be18b094d07be967765dff6754bda1d40259`，Microsoft数字签名有效，MIT许可证与来源清单继续一起打包。保留Vite原有大块体积提示。
 
 保留S80：修复点击标签后关闭按钮残留，鼠标移开立即隐藏，键盘聚焦仍可访问；普通标签、子Agent标签和溢出菜单规则统一。该批24项既有前端定向测试、类型检查及浏览器鼠标／键盘焦点验证通过。
 
@@ -50,7 +52,7 @@ S62的欢迎页连接状态优化已保留：Connect、连接动画和Open folde
 
 S61主要界面与通信审计已随本安装包保留：工作流窄屏重叠、HTTP MCP分支识别、已关闭订阅的迟到IPC错误，以及设置分组、间距、本地化和操作入口。该批419个不同前端用例、33项Rust常规、10项真实服务联调、5项契约测试通过；前端及Rust全量各执行一次。原生截图授权超时，完整覆盖与限制见[UI与通信检查](ui-communication-audit.md)。
 
-内置CoreService已包含WL01及S77–S81服务改动，sourceHash为 `b2ffb621677024c2afe8194512b0f79ba22580eadec973b847e4431202ca836b`，API为rc.76。开发版继续使用core-dev历史，安装版使用独立core目录。本次不需要数据库迁移；已运行的客户端需要重启才能加载新版服务。已接受运行的Agent定义和工具版本保持冻结，v36改进用于新创建的运行；旧服务不能解析v36冻结配置，回退需使用升级前数据备份，见[运行指南](run-and-debug.md#v36-工作区命令与-build-提速)。
+内置CoreService已包含WL01及S77–S82服务改动，sourceHash为 `96f310b1f9b8eab7ebf42738dd145042f9a9212ea37da3089009a9a1186cd7ac`，API为rc.76。开发版继续使用core-dev历史，安装版使用独立core目录。本次不需要数据库迁移；已运行的客户端需要重启才能加载新版服务。已接受运行的Agent定义和工具版本保持冻结，v36改进用于新创建的运行；旧服务不能解析v36冻结配置，回退需使用升级前数据备份，见[运行指南](run-and-debug.md#v36-工作区命令与-build-提速)。
 
 ## 历史阶段验收记录
 

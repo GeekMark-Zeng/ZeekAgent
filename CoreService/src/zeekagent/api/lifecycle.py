@@ -18,6 +18,16 @@ class LifecycleGateMiddleware:
         if scope["type"] != "http" or scope.get("path") == "/api/v1/events":
             await self.app(scope, receive, send)
             return
+        path = scope.get("path", "").rstrip("/")
+        status_read = scope.get("method") in {"GET", "HEAD"} and (
+            path in {"/api/v1/health", "/readyz"}
+            or (path.startswith("/api/v1/jobs/") and len(path.split("/")) == 5)
+        )
+        if status_read:
+            # Status reads only durable metadata, never files being reclaimed.
+            # Keep cleanup progress and liveness available while the gate is exclusive.
+            await self.app(scope, receive, send)
+            return
         database = scope["app"].state.connections.business
         if database is None:
             await self.app(scope, receive, send)
