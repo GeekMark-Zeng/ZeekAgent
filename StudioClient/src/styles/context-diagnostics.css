@@ -76,9 +76,20 @@
   gap: 8px;
   font-size: 12px;
 }
-.context-owner-picker .menu-select-trigger {
+.context-owner-picker > .context-owner-heading,
+.context-owner-picker > .menu-select-trigger,
+.context-owner-picker > .context-owner-meta {
   width: 100%;
+  max-width: 360px;
   min-width: 0;
+  justify-self: start;
+}
+.context-owner-picker > .menu-select-trigger {
+  justify-content: flex-start;
+}
+.context-owner-picker .menu-select-value {
+  flex: 1;
+  text-align: left;
 }
 .context-owner-meta {
   display: grid;

@@ -4,13 +4,15 @@
 
 | 产物 | 字节数 | SHA-256 |
 |---|---:|---|
-| `src-tauri/target/release/zeekagent-studio.exe` | 18636800 | `ed31e400ad85520822da99394867ac6cf1804b157c5664c0a8c67ad353fe9078` |
+| `src-tauri/target/release/zeekagent-studio.exe` | 18636800 | `3f3b09baa77e54de64ca9196428a6908fd8cfa80b14f1adfb84c30ebaa15788e` |
 | `src-tauri/target/release/zeekagent-core.exe` | 232448 | `01073cb9d92d2596b6822bf520d0fa5a64e88dff935ca2634c0d63405f9c4cb9` |
-| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 60150752 | `81a2ebe3acfe0d7cbc4f9fd5d1956fbc5fb3eccc9ddd1adeac0b751234d933e5` |
+| `src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe` | 60153116 | `0b1a980b34e908fe49dae281f9e9fb75a586c63a67d57a0642906c61e9a07c91` |
 
 产物保留在本机构建目录，不提交二进制到 Git。使用 `npm run desktop:build` 可重新构建。
 
-最新产物为S84：tester原生编辑／删除保留委派范围和CAS；明确每条命令TEMP生命周期，减少脚本和环境试错绕行；coding/3指导简洁证据交接和按缺口验证；64KiB可恢复快照减少过期写入历史，真实末轮离线请求字符减少10.37%。补充经过白名单过滤的实际格式策略与响应结束诊断。74项定向回归、静态和契约检查通过；debug/release十二个修改服务模块与源码摘要一致。未降低推理配置、跳过验证或宣称未经测量的完整任务提速。
+最新产物为S85：上下文所属Agent选择器最大360px、左对齐，窄面板自适应，图标／名称靠左、箭头靠右，菜单同宽。9项既有定向交互测试与1168／340／240px深浅主题检查通过；TypeScript/Vite、Rust debug/release与NSIS构建成功。仅修改局部CSS，内置服务保持S84版本。
+
+保留S84：tester原生编辑／删除保留委派范围和CAS；明确每条命令TEMP生命周期，减少脚本和环境试错绕行；coding/3指导简洁证据交接和按缺口验证；64KiB可恢复快照减少过期写入历史，真实末轮离线请求字符减少10.37%。补充经过白名单过滤的实际格式策略与响应结束诊断。74项定向回归、静态和契约检查通过；debug/release十二个修改服务模块与源码摘要一致。未降低推理配置、跳过验证或宣称未经测量的完整任务提速。
 
 保留S83：上下文默认主Agent，可按名称／序号／状态／时间切换子Agent，底部只显示主Agent Token；验证报告最多两次格式修复且无法执行业务工具，保留所有既有证据检查，耗尽后标为未验证并等待用户。27项前端和34项服务端定向回归、类型／文案／契约／Ruff／mypy通过。真实历史会话及深浅主题检查通过，debug/release五个修改服务模块与源码摘要一致。原失败运行保留，未自动重跑。
 
