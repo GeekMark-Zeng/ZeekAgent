@@ -50,10 +50,17 @@ function setup(
     ],
     ...overrides,
   };
+  context.api.set(
+    "getServiceSettings",
+    {},
+    { version: 1, default_agent: "ultrabuild" },
+  );
   const session = { id: context.selectedSessionId, mode: "plan", version: 3 };
   const latest: RecordValue = { ...session, version: 7, active_run_id: null };
   bridge.request.mockImplementation(async (operation, options) => {
     let data: unknown = {};
+    if (operation === "getServiceSettings")
+      data = { version: 1, default_agent: "ultrabuild" };
     if (operation === "listRunOperations")
       data = {
         items: options?.query?.cursor ? secondPage : receipts,
@@ -107,19 +114,17 @@ it.each(["completed", "skipped"])(
     });
     fireEvent.click(screen.getByRole("button", { name: "Build this plan" }));
     await waitFor(() => expect(onRun).toHaveBeenCalledWith("build-run"));
-    expect(bridge.request).toHaveBeenCalledWith(
-      "patchSession",
-      expect.objectContaining({
-        headers: { "If-Match": '"7"' },
-        body: { mode: "builtin:ultrabuild" },
-      }),
-    );
+    expect(
+      bridge.request.mock.calls.some(
+        ([operation]) => operation === "patchSession",
+      ),
+    ).toBe(false);
     expect(bridge.request).toHaveBeenCalledWith(
       "createTurn",
       expect.objectContaining({
         requestId: expect.any(String),
         body: expect.objectContaining({
-          mode: "builtin:ultrabuild",
+          mode: "ultrabuild",
           busy_action: "reject",
         }),
       }),
@@ -148,6 +153,37 @@ it("keeps an explicitly selected DeepBuild mode when executing a saved plan", as
       body: expect.objectContaining({ mode: "deepbuild" }),
     }),
   );
+});
+
+it("requires an implementation choice when no implementation default was selected", async () => {
+  const { context } = setup();
+  act(() =>
+    context.api.set(
+      "getServiceSettings",
+      {},
+      { version: 2, default_agent: null },
+    ),
+  );
+  expect(
+    (
+      screen.getByRole("button", {
+        name: "Build this plan",
+      }) as HTMLButtonElement
+    ).disabled,
+  ).toBe(true);
+  fireEvent.click(screen.getByRole("button", { name: "Build this plan" }));
+  expect(
+    bridge.request.mock.calls.some(([operation]) => operation === "createTurn"),
+  ).toBe(false);
+  fireEvent.click(screen.getByRole("button", { name: "Implementation mode" }));
+  fireEvent.click(screen.getByRole("option", { name: /DeepBuild/ }));
+  expect(
+    (
+      screen.getByRole("button", {
+        name: "Build this plan",
+      }) as HTMLButtonElement
+    ).disabled,
+  ).toBe(false);
 });
 it("does not offer Build for skipped intent analysis without a Plan decision", () => {
   setup({

@@ -9,8 +9,26 @@ import {
 } from "@testing-library/react";
 import { ActionDialog } from "../src/features/shared/ActionDialog";
 import { PreferencesProvider } from "../src/preferences";
-import { ClientTestContext, clientContext } from "./client-test-context";
+import {
+  ClientTestContext,
+  clientContext as baseContext,
+} from "./client-test-context";
 import { ServiceError } from "../src/bridge/protocol";
+
+function clientContext(...args: Parameters<typeof baseContext>) {
+  const context = baseContext(...args);
+  context.api.set(
+    "getServiceSettings",
+    {},
+    { version: 1, default_agent: "build" },
+  );
+  context.api.set(
+    "getWorkspaceConfiguration",
+    { path: { workspace_id: "ws_alpha" } },
+    { effective: { default_agent: "build" } },
+  );
+  return context;
+}
 
 afterEach(() => {
   cleanup();
@@ -131,7 +149,7 @@ it("allows a workspace-free isolated session with explicit agent and model", asy
     target: { value: "Inspect this module" },
   });
   fireEvent.click(screen.getByText("Agent and model"));
-  fireEvent.change(screen.getByLabelText(/Agent/), {
+  fireEvent.change(screen.getByPlaceholderText("Use workspace default"), {
     target: { value: "architect" },
   });
   fireEvent.change(screen.getByLabelText(/Model/), {

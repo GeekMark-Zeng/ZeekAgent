@@ -99,6 +99,10 @@ async function setup(
     if (operation === "createSessionFromMessage") return response(started);
     if (operation === "getWorkspaceAvailability")
       return response({ workspace_id: "workspace", status: "available" });
+    if (operation === "getServiceSettings")
+      return response({ version: 1, default_agent: "build" });
+    if (operation === "getWorkspaceConfiguration")
+      return response({ effective: { default_agent: "build" } });
     if (operation === "getSession") return response(started.session);
     if (operation === "createTurn")
       return response({ run_id: "first-run", turn_id: "first-turn" });
@@ -393,6 +397,15 @@ it("selects execution from the header and agent mode from the composer before cr
   expect(calls("createSessionFromMessage")).toHaveLength(0);
   expect(calls("patchSession")).toHaveLength(0);
   typeMessage();
+  await waitFor(() =>
+    expect(
+      (
+        screen.getByRole("button", {
+          name: "Send message",
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(false),
+  );
   fireEvent.click(screen.getByRole("button", { name: "Send message" }));
   await waitFor(() =>
     expect(calls("createSessionFromMessage")).toHaveLength(1),
@@ -565,6 +578,15 @@ it("unlocks a rejected first message so the user can edit content and choose a m
   ).toBe(false);
   fireEvent.click(screen.getByRole("button", { name: "Agent mode" }));
   fireEvent.click(screen.getByRole("option", { name: "Plan" }));
+  await waitFor(() =>
+    expect(
+      (
+        screen.getByRole("button", {
+          name: "Send message",
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(false),
+  );
   fireEvent.click(screen.getByRole("button", { name: "Send message" }));
   await waitFor(() =>
     expect(calls("createSessionFromMessage")).toHaveLength(2),

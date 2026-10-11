@@ -111,5 +111,5 @@ export function implementationMode(mode: unknown): string {
   const selected = text(mode);
   return selected && selected !== "plan" && selected !== "builtin:plan"
     ? selected
-    : "builtin:ultrabuild";
+    : "";
 }

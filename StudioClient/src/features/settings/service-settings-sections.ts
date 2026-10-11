@@ -57,9 +57,19 @@ export const serviceSections: Record<string, SettingsSection[]> = {
         "Control parallel work and how long tools and runs may execute.",
       fields: [
         field(
+          "default_agent",
+          "Default for new conversations",
+          "Leave unset to choose a mode before the first task. Existing conversations keep their choice.",
+        ),
+        field(
           "limits.subagents_per_run",
           "Concurrent subagents per run",
           "Delegated agents that may run at the same time.",
+        ),
+        field(
+          "limits.build_subagents_per_run",
+          "Concurrent build specialists",
+          "UltraBuild and DeepBuild share this limit across developers and read-only specialists. The main agent is separate.",
         ),
         field(
           "limits.concurrent_model_requests",

@@ -101,6 +101,32 @@ it("separates execution limits from data retention settings", () => {
     screen.queryByRole("spinbutton", { name: "Tool timeout seconds" }),
   ).toBeNull();
 });
+
+it("saves the explicit conversation default and build specialist budget without raising the global limit", async () => {
+  show({
+    default_agent: null,
+    limits: { ...limits, build_subagents_per_run: 2 },
+  });
+  fireEvent.click(screen.getByRole("tab", { name: "Execution" }));
+  fireEvent.change(
+    screen.getByRole("textbox", { name: "Default for new conversations" }),
+    { target: { value: "deepbuild" } },
+  );
+  fireEvent.change(
+    screen.getByRole("spinbutton", { name: "Concurrent build specialists" }),
+    { target: { value: "3" } },
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+  await waitFor(() =>
+    expect(bridge.request).toHaveBeenCalledWith("patchServiceSettings", {
+      headers: { "If-Match": '"1"' },
+      body: {
+        default_agent: "deepbuild",
+        limits: { ...limits, build_subagents_per_run: 3 },
+      },
+    }),
+  );
+});
 it("saving a retention edit preserves execution settings and the version precondition", async () => {
   show();
   fireEvent.click(screen.getByRole("tab", { name: "Retention" }));

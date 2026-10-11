@@ -28,6 +28,10 @@ const groups: Record<string, string> = {
 };
 function fieldSchema(path: string) {
   const [group, ...keys] = path.split(".");
+  if (!keys.length)
+    return resolveSchema(
+      record(record(schemas.ServiceSettings).properties)[group],
+    );
   let schema = resolveSchema(schemas[groups[group]]);
   for (const key of keys)
     schema = resolveSchema(record(schema.properties)[key]);

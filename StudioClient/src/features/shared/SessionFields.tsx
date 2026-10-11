@@ -14,6 +14,7 @@ import { useWorkspaceChoices } from "../workspaces/use-workspace-choices";
 import { SchemaFields } from "./SchemaFields";
 import { LoadMore } from "./LoadMore";
 import { agentModeOptions } from "./agent-modes";
+import { ComposerModeControl } from "../conversation/ComposerModeControl";
 
 export function SessionFields({
   value,
@@ -44,6 +45,17 @@ export function SessionFields({
         <p className="muted session-intro">
           Choose a project folder, or start a conversation without a workspace.
         </p>
+        <Field label="Agent mode">
+          <ComposerModeControl
+            session={value}
+            run={{}}
+            running={false}
+            disabled={false}
+            draft
+            onBusy={onBusyChange}
+            onChange={async (patch) => onChange({ ...value, ...patch })}
+          />
+        </Field>
         <div className="session-workspace-row">
           <Field label="Workspace">
             <select

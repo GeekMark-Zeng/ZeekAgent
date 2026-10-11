@@ -2,12 +2,45 @@
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { RunActivity } from "../src/features/conversation/RunActivity";
+import { RunCompletion } from "../src/features/conversation/RunDuration";
 import { PreferencesProvider } from "../src/preferences";
 import type { ServiceEvent } from "../src/bridge/protocol";
 afterEach(() => {
   cleanup();
   localStorage.clear();
   vi.useRealTimers();
+});
+
+it("preserves accumulated runtime when a mode handoff creates a new execution segment", () => {
+  vi.useFakeTimers();
+  localStorage.setItem(
+    "zeek-studio-appearance",
+    JSON.stringify({ language: "en" }),
+  );
+  const source = { id: "source", status: "running", elapsed_ms: 61000 };
+  const target = {
+    id: "target",
+    status: "running",
+    elapsed_ms: 0,
+    prior_elapsed_ms: 63000,
+  };
+  const view = (run: typeof source) => (
+    <PreferencesProvider>
+      <RunActivity run={run} messages={[]} streamState="live" />
+      <RunCompletion run={run} />
+    </PreferencesProvider>
+  );
+  const { rerender } = render(view(source));
+  act(() => vi.advanceTimersByTime(2000));
+  expect(screen.getByLabelText("Active runtime").textContent).toBe("1m 03s");
+  rerender(view(target));
+  expect(screen.getByLabelText("Active runtime").textContent).toBe("1m 03s");
+  act(() => vi.advanceTimersByTime(2000));
+  expect(screen.getByLabelText("Active runtime").textContent).toBe("1m 05s");
+  rerender(view({ ...target, status: "succeeded", elapsed_ms: 2000 }));
+  expect(screen.getByLabelText("Completed runtime").textContent).toContain(
+    "1m 05s",
+  );
 });
 
 it("ticks active runtime but freezes it while approval or reconnection is pending", () => {

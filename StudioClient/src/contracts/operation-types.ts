@@ -157,5 +157,9 @@ export interface Operations {
   listJobOperations: { path: { "job_id": Schemas["Id"] }; query: { "limit"?: number; "cursor"?: Schemas["Cursor"]; "snapshot_cursor"?: Schemas["Cursor"] }; body: never; response: Schemas["OperationPage"] };
   resumeJob: { path: { "job_id": Schemas["Id"] }; query: {  }; body: Schemas["JobResume"]; response: Schemas["JobAccepted"] };
   abandonChangeApply: { path: { "changeset_id": Schemas["Id"] }; query: {  }; body: Schemas["ChangeSetAbandon"]; response: Schemas["JobAccepted"] };
+  switchRunMode: { path: { "run_id": Schemas["Id"] }; query: {  }; body: Schemas["RunModeSwitch"]; response: Schemas["ModeSwitch"] };
+  getRunModeSwitch: { path: { "run_id": Schemas["Id"] }; query: {  }; body: never; response: (Schemas["ModeSwitch"] | null) };
+  listSessionDevelopments: { path: { "session_id": Schemas["Id"] }; query: {  }; body: never; response: Schemas["DevelopmentPage"] };
+  abandonDevelopment: { path: { "development_id": Schemas["Id"] }; query: {  }; body: Schemas["DevelopmentAbandon"]; response: Schemas["Development"] };
 }
 export type OperationId = keyof Operations;

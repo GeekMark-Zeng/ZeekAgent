@@ -21,7 +21,9 @@ LAUNCHER = STUDIO / "src-tauri/binaries/zeekagent-core-x86_64-pc-windows-msvc.ex
 class BundleTests(unittest.TestCase):
     def test_bundled_coding_resources_match_the_current_service_source(self) -> None:
         probe = """
-import hashlib, json
+import hashlib, json, sys
+if len(sys.argv) > 1:
+    sys.path.insert(0, sys.argv[1])
 from importlib.metadata import version
 from importlib.resources import files
 from zeekagent.builtin.agents import definitions
@@ -29,7 +31,7 @@ root = files('zeekagent').joinpath('builtin/skills')
 print(json.dumps({
     'version': version('zeekagent-core'),
     'skills': {entry.name: hashlib.sha256(entry.joinpath('SKILL.md').read_bytes()).hexdigest() for entry in root.iterdir() if entry.joinpath('SKILL.md').is_file()},
-    'roles': {name: 'zeek.coding/1' in item.system_prompt for name, item in definitions().items()},
+    'roles': {name: hashlib.sha256(item.system_prompt.encode()).hexdigest() for name, item in definitions().items()},
 }))
 """
         result = subprocess.run(
@@ -47,8 +49,17 @@ print(json.dumps({
             for path in (source / "src/zeekagent/builtin/skills").glob("*/SKILL.md")
         })
         self.assertGreaterEqual(len(actual["skills"]), 5)
-        self.assertEqual(len(actual["roles"]), 7)
-        self.assertTrue(all(actual["roles"].values()))
+        expected_roles = subprocess.run(
+            [str(RUNTIME / "python.exe"), "-I", "-c", probe, str(source / "src")],
+            cwd=RUNTIME, capture_output=True, text=True, timeout=30,
+            creationflags=subprocess.CREATE_NO_WINDOW,
+        )
+        self.assertEqual(expected_roles.returncode, 0, expected_roles.stderr)
+        self.assertEqual(set(actual["roles"]), {
+            "build", "plan", "ultrabuild", "deepbuild", "developer",
+            "code-reviewer", "architect", "tester", "researcher", "devops",
+        })
+        self.assertEqual(actual["roles"], json.loads(expected_roles.stdout)["roles"])
 
     def test_interpreter_supports_plugin_venvs_native_processes_and_vendor_search(self) -> None:
         probe = """

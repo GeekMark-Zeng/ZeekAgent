@@ -18,10 +18,11 @@ import { menuControlIcons } from "../shared/menu-control-icons";
 import { LoadMore } from "../shared/LoadMore";
 import { SessionReasoningControl } from "./SessionReasoningControl";
 import { ConversationRuntimeControls } from "./ConversationRuntimeControls";
-import { agentModeOptions } from "../shared/agent-modes";
+import { ComposerModeControl } from "./ComposerModeControl";
 
 export function ComposerSettings({
   session,
+  run,
   disabled,
   onBusyChange,
   onDraftChange,
@@ -32,6 +33,7 @@ export function ComposerSettings({
   onBusyActionChange,
 }: {
   session: RecordValue;
+  run: RecordValue;
   disabled: boolean;
   onBusyChange: (busy: boolean) => void;
   onDraftChange?: (value: RecordValue) => void;
@@ -50,7 +52,6 @@ export function ComposerSettings({
   const workspaceId = text(session.workspace_id);
   const options = workspaceId ? { query: { workspace_id: workspaceId } } : {};
   const providers = useQuery("listProviders", options);
-  const agents = useQuery("listAgents", options);
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
   const generation = useRef(0);
@@ -98,15 +99,6 @@ export function ComposerSettings({
       disabled: true,
     });
   }
-  const mode = text(session.mode, onDraftChange ? "" : "ultrabuild");
-  const modes = agentModeOptions(agents.rows, mode, t);
-  if (onDraftChange)
-    modes.unshift({
-      value: "",
-      label: t("Default"),
-      description: t("Use workspace default"),
-      icon: "home",
-    });
   const change = async (body: RecordValue) => {
     if (disabled || pending.current || !connected) return;
     if (onDraftChange) {
@@ -238,38 +230,14 @@ export function ComposerSettings({
     />
   );
   const agentMode = (
-    <MenuSelect
-      label="Agent mode"
-      icon="code"
-      className="agent-picker"
-      align="start"
-      value={mode}
-      options={modes}
+    <ComposerModeControl
+      session={session}
+      run={run}
+      running={running}
+      draft={!!onDraftChange}
       disabled={unavailable}
-      hint={
-        running
-          ? "Applies to the next new task. Current, resumed and already queued tasks keep their mode."
-          : "Applies to new turns"
-      }
-      onChange={(value) => void change({ mode: value })}
-      footer={
-        agents.error ? (
-          <Button
-            icon="refresh"
-            onClick={() =>
-              void agents.reload().catch((error) => notice(error.message))
-            }
-          >
-            Retry
-          </Button>
-        ) : (
-          <LoadMore
-            operation="listAgents"
-            options={options}
-            data={agents.data}
-          />
-        )
-      }
+      onChange={change}
+      onBusy={onBusyChange}
     />
   );
   return (

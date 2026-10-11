@@ -8,6 +8,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import { Composer } from "../src/features/conversation/Composer";
 import { PreferencesProvider } from "../src/preferences";
@@ -317,7 +318,12 @@ it("uses the current session workspace and includes custom main agents", async (
   expect(
     screen.queryByRole("option", { name: "other-workspace-agent" }),
   ).toBeNull();
-  fireEvent.click(screen.getByRole("option", { name: "architect" }));
+  fireEvent.click(
+    within(screen.getByRole("listbox", { name: "Agent mode" })).getByRole(
+      "option",
+      { name: "architect" },
+    ),
+  );
   await waitFor(() =>
     expect(mutate).toHaveBeenCalledWith(
       "patchSession",
@@ -332,13 +338,23 @@ it("uses the current session workspace and includes custom main agents", async (
 it("offers UltraBuild and DeepBuild while retaining the selected historical Build", async () => {
   const { mutate } = setup();
   fireEvent.click(screen.getByRole("button", { name: "Agent mode" }));
-  expect(screen.getByRole("option", { name: /UltraBuild/ })).toBeTruthy();
   expect(
-    screen
+    within(screen.getByRole("listbox", { name: "Agent mode" })).getByRole(
+      "option",
+      { name: /UltraBuild/ },
+    ),
+  ).toBeTruthy();
+  expect(
+    within(screen.getByRole("listbox", { name: "Agent mode" }))
       .getByRole("option", { name: "Build (legacy)" })
       .getAttribute("aria-selected"),
   ).toBe("true");
-  fireEvent.click(screen.getByRole("option", { name: /DeepBuild/ }));
+  fireEvent.click(
+    within(screen.getByRole("listbox", { name: "Agent mode" })).getByRole(
+      "option",
+      { name: /DeepBuild/ },
+    ),
+  );
   await waitFor(() =>
     expect(mutate).toHaveBeenCalledWith(
       "patchSession",
@@ -348,28 +364,43 @@ it("offers UltraBuild and DeepBuild while retaining the selected historical Buil
 });
 
 it.each(["running", "paused"])(
-  "allows choosing the next task mode while the current task is %s and explains the frozen mode",
+  "switches the current task safely while %s without changing future defaults",
   async (status) => {
-    const { mutate } = setup({ id: "active-run", status, generation: 1 });
+    const { mutate } = setup({
+      id: "active-run",
+      status,
+      generation: 1,
+      version: 4,
+      mode: "ultrabuild",
+    });
     const picker = screen.getByRole("button", { name: "Agent mode" });
     expect((picker as HTMLButtonElement).disabled).toBe(false);
     fireEvent.click(picker);
     expect(
       screen.getByText(
-        "Applies to the next new task. Current, resumed and already queued tasks keep their mode.",
+        "Switch this task safely. The default for new tasks stays unchanged.",
       ),
     ).toBeTruthy();
-    fireEvent.click(screen.getByRole("option", { name: "DeepBuild" }));
+    fireEvent.click(
+      within(screen.getByRole("listbox", { name: "Agent mode" })).getByRole(
+        "option",
+        { name: "DeepBuild" },
+      ),
+    );
     await waitFor(() =>
       expect(mutate).toHaveBeenCalledWith(
-        "patchSession",
+        "switchRunMode",
         expect.objectContaining({
-          body: { mode: "deepbuild" },
+          body: {
+            target_mode: "deepbuild",
+            expected_version: 4,
+            expected_generation: 1,
+          },
         }),
       ),
     );
     expect(
-      mutate.mock.calls.every(([operation]) => operation === "patchSession"),
+      mutate.mock.calls.every(([operation]) => operation === "switchRunMode"),
     ).toBe(true);
   },
 );
@@ -419,7 +450,7 @@ it("hides the legacy builtin from new selections and preserves custom Build over
       },
     ),
   );
-  expect(screen.getByRole("option", { name: "build" })).toBeTruthy();
+  expect(within(screen.getByRole("listbox", { name: "Agent mode" })).getByRole("option", { name: "build" })).toBeTruthy();
   expect(screen.getByText("Workspace implementation policy")).toBeTruthy();
 });
 

@@ -21,7 +21,7 @@ export function RunDuration({
   ticking?: boolean;
 }) {
   const t = useTranslation();
-  const elapsed = number(run.elapsed_ms);
+  const elapsed = number(run.prior_elapsed_ms) + number(run.elapsed_ms);
   const [additional, setAdditional] = useState(0);
   useEffect(() => {
     setAdditional(0);
@@ -64,7 +64,9 @@ export function RunCompletion({ run }: { run: RecordValue }) {
       <span>{t(label)}</span>
       <span aria-hidden="true">·</span>
       <span>{t("Active runtime")}</span>
-      <span data-no-i18n>{formatRuntime(number(run.elapsed_ms))}</span>
+      <span data-no-i18n>
+        {formatRuntime(number(run.prior_elapsed_ms) + number(run.elapsed_ms))}
+      </span>
     </div>
   );
 }

@@ -23,6 +23,9 @@ import { useComposerHeight } from "./use-composer-height";
 import { useWorkspaceAvailability } from "../workspaces/use-workspace-availability";
 import { WorkspaceDirectoryNotice } from "../workspaces/WorkspaceDirectoryNotice";
 import { ResumeRunButton } from "./ResumeRunButton";
+import { RunModeSwitchStatus } from "./RunModeSwitch";
+import { useModeDefault } from "./mode-defaults";
+import { TaskRelationControl, type TaskRelation } from "./TaskRelationControl";
 const creations = new Map<string, DraftSessionCreation>();
 const requestIds = new Map<string, string>();
 const drafts = new Map<string, string>();
@@ -81,6 +84,9 @@ export function Composer({
     };
   }, [endpoint]);
   const [updatingSettings, setUpdatingSettings] = useState(false);
+  const [handoffPending, setHandoffPending] = useState(false);
+  const modeDefault = useModeDefault(text(session.workspace_id));
+  const modeRequired = !text(session.mode) && !modeDefault.mode;
   const [draft, setDraftValue] = useState(() => drafts.get(storageKey) || "");
   const input = useComposerHeight(draft);
   const setDraft = (value: string) => {
@@ -89,6 +95,12 @@ export function Composer({
   };
   const [attachments, setAttachments] = useState<RecordValue[]>([]);
   const [busyAction, setBusyAction] = useState("steer");
+  const [taskRelation, setTaskRelation] = useState<TaskRelation>({
+    development_action: "auto",
+  });
+  useEffect(() => {
+    setTaskRelation({ development_action: "auto" });
+  }, [storageKey]);
   const [sending, setSending] = useState(false);
   const [cancellingRunId, setCancellingRunId] = useState("");
   const [uploading, setUploading] = useState(false);
@@ -116,6 +128,10 @@ export function Composer({
     !connected ||
     uploading ||
     updatingSettings ||
+    handoffPending ||
+    (modeRequired &&
+      (!busy || busyAction !== "steer") &&
+      !draft.trim().startsWith("/")) ||
     steeringBlocked ||
     (!draft.trim() && !attachments.length);
   const commandName = draft.trim().split(/\s+/)[0].slice(1);
@@ -218,9 +234,10 @@ export function Composer({
             path: { session_id: sessionId },
             body: {
               input,
-              mode: session.mode,
+              mode: text(session.mode) || modeDefault.mode,
               model_ref: session.model_ref ?? null,
               busy_action: busy ? "queue" : "reject",
+              ...taskRelation,
             },
           };
       const identity = `${endpoint}:${operation}:${stableKey(options)}`;
@@ -297,6 +314,11 @@ export function Composer({
   return (
     <Localized>
       <div className="composer-wrap">
+        <RunModeSwitchStatus
+          run={run}
+          onRun={onRun}
+          onPending={setHandoffPending}
+        />
         <WorkspaceDirectoryNotice
           workspaceId={text(session.workspace_id)}
           path={text(workspace.row.root_path)}
@@ -375,6 +397,7 @@ export function Composer({
           )}
           <ComposerSettings
             session={session}
+            run={run}
             disabled={sending || (!sessionId && creationStarted)}
             onBusyChange={setUpdatingSettings}
             onDraftChange={onDraftChange}
@@ -405,7 +428,9 @@ export function Composer({
                   {run.status === "paused" ? (
                     <ResumeRunButton
                       run={run}
-                      blocked={directoryBlocked || updatingSettings}
+                      blocked={
+                        directoryBlocked || updatingSettings || handoffPending
+                      }
                       onRun={onRun}
                     />
                   ) : busy ? (
@@ -428,7 +453,10 @@ export function Composer({
                                 : "Cancel run"
                       }
                       disabled={
-                        !connected || cancelling || run.status !== "running"
+                        !connected ||
+                        cancelling ||
+                        handoffPending ||
+                        run.status !== "running"
                       }
                       onClick={() => void cancel()}
                     />
@@ -446,6 +474,11 @@ export function Composer({
             )}
           </ComposerSettings>
         </div>
+        {modeRequired && (
+          <p className="composer-retry-note" role="status">
+            Choose a mode before starting. Your first choice will be remembered.
+          </p>
+        )}
         {!sessionId && sending && creationStarted && !onPendingInput && (
           <p className="composer-retry-note" role="status">
             Starting your conversation…
@@ -480,6 +513,14 @@ export function Composer({
             </span>
           )}
         </div>
+        <TaskRelationControl
+          sessionId={sessionId}
+          run={run}
+          steering={busy && busyAction === "steer"}
+          disabled={sending || handoffPending || !connected}
+          value={taskRelation}
+          onChange={setTaskRelation}
+        />
       </div>
     </Localized>
   );

@@ -6,7 +6,6 @@ import {
   record,
   records,
   text,
-  versionHeaders,
   type RecordValue,
 } from "../../state/records";
 import {
@@ -19,7 +18,9 @@ import { Button, Glyph } from "../../ui";
 import { Localized, useTranslation } from "../../i18n";
 import { MarkdownMessage } from "../../MarkdownMessage";
 import "./plan-outcome.css";
-import { implementationMode } from "../shared/agent-modes";
+import { agentModeOptions, implementationMode } from "../shared/agent-modes";
+import { MenuSelect } from "../shared/MenuSelect";
+import { rememberFirstMode, useModeDefault } from "./mode-defaults";
 
 const attempts = new Map<string, RequestOptions>();
 export function PlanOutcome({
@@ -35,6 +36,18 @@ export function PlanOutcome({
 }) {
   const { api, connected, endpoint, notice } = useClient();
   const t = useTranslation();
+  const defaults = useModeDefault(text(session.workspace_id));
+  const agents = useQuery(
+    "listAgents",
+    session.workspace_id
+      ? { query: { workspace_id: text(session.workspace_id) } }
+      : {},
+  );
+  const [selectedMode, setSelectedMode] = useState("");
+  const implementation =
+    selectedMode ||
+    implementationMode(session.mode) ||
+    implementationMode(defaults.mode);
   const directory = useQuery(
     "getWorkingCopy",
     {
@@ -128,7 +141,13 @@ export function PlanOutcome({
   }, [api, endpoint, connected, session.id, run.id]);
   const current = (generation: number) => epoch.current === generation;
   const build = async () => {
-    if (!ready || !connected || pending.current !== undefined) return;
+    if (
+      !ready ||
+      !connected ||
+      !implementation ||
+      pending.current !== undefined
+    )
+      return;
     setBusy(true);
     const generation = epoch.current;
     pending.current = generation;
@@ -150,26 +169,22 @@ export function PlanOutcome({
           throw new Error(
             t("The session changed. Review its current run before building."),
           );
-        const mode = implementationMode(latest.mode);
-        if (latest.mode !== mode) {
-          const response = await api.mutate("patchSession", {
-            path,
-            headers: versionHeaders(latest),
-            body: { mode },
-          });
-          if (!current(generation)) return;
-          const cached = record(
-            api.snapshot(api.key("getSession", { path })).data,
-          );
-          if (number(record(response.data).version) >= number(cached.version))
-            api.set("getSession", { path }, response.data);
-        }
+        const mode =
+          selectedMode || implementationMode(latest.mode) || implementation;
+        if (!defaults.mode) await rememberFirstMode(api, mode);
+        if (!current(generation)) return;
         attempt = {
           path,
           requestId: crypto.randomUUID(),
           body: {
             mode,
             busy_action: "reject",
+            ...(run.development_id
+              ? {
+                  development_action: "continue",
+                  development_id: run.development_id,
+                }
+              : {}),
             input: {
               content_blocks: [
                 {
@@ -258,7 +273,7 @@ export function PlanOutcome({
             <Button
               primary
               icon="play"
-              disabled={!connected || busy}
+              disabled={!connected || busy || !implementation}
               onClick={() => void build()}
             >
               Build this plan
@@ -266,7 +281,26 @@ export function PlanOutcome({
           )}
         </div>
         {ready && (
-          <p>Planning is complete. Start implementation when you are ready.</p>
+          <>
+            <p>
+              Planning is complete. Start implementation when you are ready.
+            </p>
+            <MenuSelect
+              label="Implementation mode"
+              icon="code"
+              value={implementation}
+              options={[
+                ...(!implementation
+                  ? [{ value: "", label: t("Choose mode"), disabled: true }]
+                  : []),
+                ...agentModeOptions(agents.rows, implementation, t).filter(
+                  (option) => !["plan", "builtin:plan"].includes(option.value),
+                ),
+              ]}
+              disabled={!connected || busy}
+              onChange={setSelectedMode}
+            />
+          </>
         )}
         {!!files.size && (
           <>
