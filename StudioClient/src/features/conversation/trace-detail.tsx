@@ -1,7 +1,8 @@
 import { memo, useId, useMemo, useState } from "react";
 import { Localized, useTranslation } from "../../i18n";
-import { text, type RecordValue } from "../../state/records";
-import { Glyph } from "../../ui";
+import { text, record, records, type RecordValue } from "../../state/records";
+import { Button, Glyph } from "../../ui";
+import { ContextSources } from "./ContextSources";
 import { traceCategories, type TraceRow } from "./trace-model";
 
 const detailChunkSize = 16000;
@@ -19,12 +20,14 @@ function TraceContent({ label, value }: { label: string; value: unknown }) {
       <h4>{t(label)}</h4>
       <pre data-no-i18n>{content.slice(0, limit)}</pre>
       {content.length > limit && (
-        <button
-          className="link-button"
+        <Button
+          className="trace-detail-more"
+          icon="down"
+          iconOnly={false}
           onClick={() => setLimit((previous) => previous + detailChunkSize)}
         >
           {t("Show more detail")}
-        </button>
+        </Button>
       )}
     </section>
   );
@@ -84,7 +87,6 @@ export const TraceDetailRow = memo(function TraceDetailRow({
           </span>
           <span className="trace-row-text">
             {row.category === "tool" ||
-            row.category === "event" ||
             ["Image", "Artifact"].includes(row.title) ? (
               <strong>{t(row.title)}</strong>
             ) : null}
@@ -113,6 +115,25 @@ export const TraceDetailRow = memo(function TraceDetailRow({
             </div>
             <BlockDetail block={row.request} label="Arguments" />
             <BlockDetail block={row.result} label="Result" />
+            {row.context && (
+              <>
+                <TraceContent
+                  label="Included skills"
+                  value={row.context.skill_names}
+                />
+                <TraceContent
+                  label="Included tools"
+                  value={
+                    record(
+                      records(row.context.diagnostics).find(
+                        (item) => item.code === "context_token_estimate",
+                      )?.details,
+                    ).tool_names || []
+                  }
+                />
+                <ContextSources context={row.context} />
+              </>
+            )}
             <BlockDetail
               block={row.block}
               label={traceCategories[row.category]}

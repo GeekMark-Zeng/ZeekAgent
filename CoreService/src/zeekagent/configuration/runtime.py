@@ -15,6 +15,7 @@ from zeekagent.configuration.mcp_catalog import McpCatalog
 from zeekagent.configuration.model_selection import ModelResolver
 from zeekagent.configuration.reasoning import with_reasoning_effort
 from zeekagent.configuration.skill_catalog import SkillCatalog
+from zeekagent.configuration.skill_selection import validate_skill_selection
 from zeekagent.configuration.tool_permissions import tool_permissions
 from zeekagent.configuration.workflow_tools import freeze_workflows
 from zeekagent.domain.agents import AgentBinding
@@ -367,6 +368,14 @@ class RunConfigurationResolver:
                     .order_by(context_summaries.c.created_at, context_summaries.c.artifact_id)
                 )
             )
+        skills = (
+            await self.skill_catalog.available(session.workspace_id)
+            if request.input.selected_skill_ids
+            or not conversation
+            or any(item.definition.skills for item in [agent, *(child.agent for child in children)])
+            else []
+        )
+        validate_skill_selection(request.input.selected_skill_ids, skills, agent)
         # Standalone workflows retain their declared node/agent permission intersection;
         # coordinated build ownership belongs only to conversation task orchestration.
         collaboration_mode = agent.definition.collaboration_mode if conversation else "none"
@@ -398,13 +407,7 @@ class RunConfigurationResolver:
             sandbox=self.settings.sandbox.model_dump(mode="json"),
             memory=memory.model_dump(mode="json"),
             tool_permissions=permissions.model_dump(mode="json"),
-            skills=[
-                skill.model_dump(mode="json")
-                for skill in await self.skill_catalog.available(session.workspace_id)
-            ]
-            if not conversation
-            or any(item.definition.skills for item in [agent, *(child.agent for child in children)])
-            else [],
+            skills=[skill.model_dump(mode="json") for skill in skills],
             mcp_tools=await freeze_tools(self.mcp_catalog, session.workspace_id),
             workflow_tools=await freeze_workflows(
                 self.database, self.settings, session.workspace_id

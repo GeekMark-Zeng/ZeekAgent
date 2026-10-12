@@ -15,8 +15,8 @@ Digest:
   examples:
   - sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 JsonValue:
-  description: Application-defined finite JSON value. Unknown tool fields are allowed only inside explicitly dynamic
-    values.
+  description: Application-defined finite JSON value. Unknown tool fields are allowed only inside explicitly
+    dynamic values.
 JsonObject:
   type: object
   additionalProperties:
@@ -26,8 +26,8 @@ JsonSchemaDocument:
   type: object
   additionalProperties:
     $ref: ../openapi.yaml#/components/schemas/JsonValue
-  description: Restricted JSON Schema 2020-12. Only local $ref is permitted; the service validates the allowed
-    vocabulary.
+  description: Restricted JSON Schema 2020-12. Only local $ref is permitted; the service validates the
+    allowed vocabulary.
   examples:
   - type: object
     additionalProperties: false
@@ -353,13 +353,21 @@ UserInput:
       uniqueItems: true
       default: []
     mentioned_agents:
-      description: Forced specialist references for turns and steering inputs. Answers cannot request new specialists.
+      description: Forced specialist references for turns and steering inputs. Answers cannot request
+        new specialists.
       type: array
       items:
         type: string
         minLength: 1
       uniqueItems: true
       default: []
+    selected_skill_ids:
+      type: array
+      items:
+        type: string
+        minLength: 1
+      uniqueItems: true
+      description: Explicit skill resource IDs to load before the main Agent processes this input.
   required:
   - content_blocks
   additionalProperties: false

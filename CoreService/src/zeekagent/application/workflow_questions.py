@@ -67,6 +67,7 @@ def input_schema(payload: dict[str, Any]) -> dict[str, JsonValue]:
                 },
                 "attachments": {"maxItems": 0},
                 "mentioned_agents": {"maxItems": 0},
+                "selected_skill_ids": {"maxItems": 0},
             },
             "x-zeek-workflow-resume-schema": resume_schema(payload),
         },

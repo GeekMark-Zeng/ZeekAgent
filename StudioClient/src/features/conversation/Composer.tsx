@@ -27,9 +27,12 @@ import { useModeDefault } from "./mode-defaults";
 import { TaskRelationControl, type TaskRelation } from "./TaskRelationControl";
 import { ComposerCompletions } from "./ComposerCompletions";
 import { useComposerCompletions } from "./use-composer-completions";
+import { SelectedSkills } from "./SelectedSkills";
+import type { ComposerCompletion } from "./composer-completions";
 const creations = new Map<string, DraftSessionCreation>();
 const requestIds = new Map<string, string>();
 const drafts = new Map<string, string>();
+const skillDrafts = new Map<string, ComposerCompletion[]>();
 export function Composer({
   session: providedSession,
   run,
@@ -88,6 +91,14 @@ export function Composer({
   const [handoffPending, setHandoffPending] = useState(false);
   const modeDefault = useModeDefault(text(session.workspace_id));
   const [draft, setDraftValue] = useState(() => drafts.get(storageKey) || "");
+  const [selectedSkills, setSelectedSkills] = useState(
+    () => skillDrafts.get(storageKey) || [],
+  );
+  const changeSkills = (value: ComposerCompletion[]) => {
+    setSelectedSkills(value);
+    if (value.length) skillDrafts.set(storageKey, value);
+    else skillDrafts.delete(storageKey);
+  };
   const input = useComposerHeight(draft);
   const setDraft = (value: string) => {
     setDraftValue(value);
@@ -135,6 +146,10 @@ export function Composer({
     draft,
     sessionId,
     workspaceId: text(session.workspace_id),
+    onSkillSelect: (skill) => {
+      if (!selectedSkills.some((item) => item.id === skill.id))
+        changeSkills([...selectedSkills, skill]);
+    },
     onSelect: (value) => {
       setDraft(value);
       input.current?.focus();
@@ -178,6 +193,9 @@ export function Composer({
         return;
       }
       const input = {
+        ...(selectedSkills.length
+          ? { selected_skill_ids: selectedSkills.map((skill) => skill.id) }
+          : {}),
         content_blocks: [
           ...(draft.trim() ? [{ type: "text", text: draft }] : []),
           ...attachments
@@ -202,9 +220,11 @@ export function Composer({
         const started = await creation.ensure(api, session, input);
         const target = api.acceptSessionStart(started);
         drafts.delete(storageKey);
+        skillDrafts.delete(storageKey);
         creations.delete(storageKey);
         if (alive.current) {
           setDraft("");
+          setSelectedSkills([]);
           setAttachments([]);
           onSessionCreated?.(target);
           onRun(text(record(started.run).run_id));
@@ -242,10 +262,12 @@ export function Composer({
       requestIds.delete(identity);
       const accepted = record(response.data);
       drafts.delete(storageKey);
+      skillDrafts.delete(storageKey);
       creations.delete(storageKey);
       if (alive.current) {
         if (accepted.run_id && !busy) onRun(text(accepted.run_id));
         setDraft("");
+        setSelectedSkills([]);
         setAttachments([]);
       }
       api.refresh();
@@ -323,6 +345,13 @@ export function Composer({
         />
         <ComposerCompletions completion={completion} />
         <div className="composer">
+          <SelectedSkills
+            skills={selectedSkills}
+            disabled={sending || (!sessionId && creationStarted)}
+            onRemove={(id) =>
+              changeSkills(selectedSkills.filter((skill) => skill.id !== id))
+            }
+          />
           <textarea
             ref={input}
             rows={3}

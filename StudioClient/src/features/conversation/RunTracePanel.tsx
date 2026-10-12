@@ -8,8 +8,9 @@ import {
 } from "react";
 import { Localized, useTranslation } from "../../i18n";
 import { text } from "../../state/records";
-import { Glyph } from "../../ui";
-import { contextAgentName } from "./context-owners";
+import { Button, Glyph } from "../../ui";
+import { mainContextInvocation } from "./context-owners";
+import { ContextOwnerLabel } from "./ContextOwner";
 import { TraceDetailRow } from "./trace-detail";
 import {
   buildTrace,
@@ -94,7 +95,15 @@ export function RunTracePanel({
   selectedInvocationId = "",
   loading = false,
   streamState = "",
-}: TraceInput & { loading?: boolean; streamState?: string }) {
+  contexts,
+  contextError,
+  retryContexts,
+}: TraceInput & {
+  loading?: boolean;
+  streamState?: string;
+  contextError?: Error;
+  retryContexts?: () => unknown;
+}) {
   const t = useTranslation();
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<TraceFilter>("all");
@@ -107,8 +116,15 @@ export function RunTracePanel({
   const listRef = useRef<HTMLOListElement>(null);
   const rows = useMemo(
     () =>
-      buildTrace({ messages, invocations, run, events, selectedInvocationId }),
-    [messages, invocations, run, events, selectedInvocationId],
+      buildTrace({
+        messages,
+        invocations,
+        run,
+        events,
+        selectedInvocationId,
+        contexts,
+      }),
+    [messages, invocations, run, events, selectedInvocationId, contexts],
   );
   const filtered = useMemo(
     () => filterTrace(rows, category, deferredQuery, t),
@@ -119,11 +135,6 @@ export function RunTracePanel({
   const start = currentPage * pageSize;
   const visible = filtered.slice(start, start + pageSize);
   const selected = invocations.find((item) => item.id === selectedInvocationId);
-  const owner = selectedInvocationId
-    ? selected
-      ? contextAgentName(selected)
-      : "Agent"
-    : "Main Agent";
   const status = selectedInvocationId
     ? text(selected?.status)
     : text(run.status);
@@ -176,14 +187,22 @@ export function RunTracePanel({
         aria-busy={loading}
       >
         <header className="trace-heading">
-          <span className="trace-owner">
-            <Glyph name={selectedInvocationId ? "users" : "chat"} size={14} />
-            <strong data-no-i18n>{t(owner)}</strong>
-          </span>
+          <ContextOwnerLabel
+            invocations={invocations}
+            selected={selectedInvocationId}
+            mainId={mainContextInvocation(invocations)}
+            label="Trace owner"
+          />
           <span className="trace-heading-status">
             {t(traceStatus(status) || streamState)}
           </span>
         </header>
+        {contextError && (
+          <div className="context-owner-list-error">
+            <span>Unable to load context history.</span>
+            <Button onClick={() => retryContexts?.()}>Retry</Button>
+          </div>
+        )}
         <div className="trace-toolbar">
           <label className="trace-search">
             <Glyph name="search" size={14} />

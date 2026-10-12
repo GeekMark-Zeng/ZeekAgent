@@ -154,6 +154,7 @@ export const operationIconPlans = {
   stepWorkflow: ["workflows", "step"],
   updateDebugState: ["debugState", "edit"],
   getSessionContext: ["sessionContext", "read"],
+  listSessionContexts: ["sessionContext", "list"],
   getInvocationContext: ["invocationContext", "read"],
   getContextPins: ["contextPins", "read"],
   setContextPins: ["contextPins", "edit"],

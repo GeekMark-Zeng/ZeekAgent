@@ -223,6 +223,8 @@ Build 按钮读取新 Run/Session 状态，使用最新 ETag PATCH mode，然后
 
 ## 输入补全与技能选择
 
-输入补全由`composer-completions.ts`负责条目和插入文本、`use-composer-completions.ts`负责作用域加载及键盘选择、`ComposerCompletions.tsx`负责分组和滚动呈现。Composer继续拥有草稿、发送及已有会话创建语义。Enter在面板打开时只确认选项，命令确认后输入框保留`/name `；技能确认后填入明确指向qualified_name的本地化任务说明，走普通UserInput，不引入新的命令协议或权限路径。
+输入补全由`composer-completions.ts`负责条目和插入文本、`use-composer-completions.ts`负责作用域加载及键盘选择、`ComposerCompletions.tsx`负责分组和滚动呈现。Composer继续拥有草稿、发送及已有会话创建语义。Enter在面板打开时只确认选项，命令确认后输入框保留`/name `；技能确认后形成可移除标签，按资源ID去重，只移除斜杠选择片段，保留用户任务正文。标签随草稿作用域保存，失败重试保留，成功发送清除；请求通过`UserInput.selected_skill_ids`交给服务端加载冻结的技能正文。
 
 已有会话／无工作区草稿通过轻量getCatalog读取技能，有工作区的草稿通过listSkills保留范围正确性。两者均复用CoreApi.list的分页快照与连接失效检查，前端只保留补全需要的元数据。命令和技能请求独立失败，输入法输入和多行换行不会被导航键处理误提交。
+
+轨迹只包含输入、上下文组装、工具和回答，跟随会话标签及ContextOwner归属标识。`use-trace-contexts.ts`通过Rust既有传输读取`listSessionContexts`，按版本增量更新，按ID合并用量修订；旧会话的迟到响应不改变当前轨迹，失败显示重试并保留已读记录。来源详情复用ContextSources的版本和摘要核对，不把当前资源冒充历史输入。完整行为见[会话与轨迹](conversation-trace.md)。

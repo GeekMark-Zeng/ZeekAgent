@@ -106,3 +106,38 @@
 .autocomplete-help kbd {
   font-size: 9px;
 }
+.composer-selected-skills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px 12px 0;
+}
+.composer-skill-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 2px 4px 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--blue-soft);
+  color: var(--text);
+  font-size: 11px;
+}
+.composer-skill-tag > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.composer-skill-tag > svg,
+.composer-skill-tag > button {
+  flex-shrink: 0;
+}
+.composer-skill-tag > .icon-button {
+  width: 20px;
+  height: 20px;
+  min-height: 20px;
+  padding: 3px;
+  border-radius: 4px;
+}

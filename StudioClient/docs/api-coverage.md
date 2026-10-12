@@ -1,6 +1,6 @@
 # CoreService HTTP operation inventory
 
-Generated from OpenAPI 1.0.0-rc.79; 161 operations, 120 paths, 325 models.
+Generated from OpenAPI 1.0.0-rc.80; 162 operations, 121 paths, 326 models.
 
 This inventory proves contract availability, not feature implementation or acceptance. See feature-coverage.md and tasks.md.
 
@@ -167,3 +167,4 @@ This inventory proves contract availability, not feature implementation or accep
 | listAgentTaskMessages | GET | `/api/v1/agent-tasks/{task_id}/messages` | Runs |
 | sendAgentTaskMessage | POST | `/api/v1/agent-tasks/{task_id}/messages` | Runs |
 | cancelAgentTask | POST | `/api/v1/agent-tasks/{task_id}/cancel` | Runs |
+| listSessionContexts | GET | `/api/v1/sessions/{session_id}/contexts` | Context |

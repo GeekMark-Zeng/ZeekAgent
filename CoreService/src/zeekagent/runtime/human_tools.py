@@ -70,6 +70,7 @@ async def ask_user(
             "properties": {
                 "attachments": {"type": "array", "maxItems": 0},
                 "mentioned_agents": {"type": "array", "maxItems": 0},
+                "selected_skill_ids": {"type": "array", "maxItems": 0},
                 "content_blocks": {
                     "type": "array",
                     "minItems": 1,

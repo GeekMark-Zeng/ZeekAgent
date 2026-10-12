@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any, NotRequired
 
 from langchain.agents.middleware import AgentState
-from langchain_core.messages import AIMessage, BaseMessage, SystemMessage, ToolMessage
+from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage, ToolMessage
 from pydantic import JsonValue
 
 from zeekagent.application.artifacts import ArtifactService
@@ -56,8 +56,16 @@ def choose(skills: list[Skill], reference: str) -> Skill:
 
 
 class SkillContext:
-    def __init__(self, service: SkillService, configuration: RunConfiguration, policy: AgentPolicy):
+    def __init__(
+        self,
+        service: SkillService,
+        configuration: RunConfiguration,
+        policy: AgentPolicy,
+        *,
+        turn_id: str | None = None,
+    ):
         self.service, self.configuration, self.policy = service, configuration, policy
+        self.turn_id = turn_id
 
     async def available(self) -> list[Skill]:
         binding = self.configuration.agent_binding
@@ -169,6 +177,23 @@ class SkillContext:
         }
         calls: dict[str, str] = {}
         for message in state.get("messages", []):
+            if (
+                isinstance(message, HumanMessage)
+                and self.configuration.parent_agent_binding is None
+            ):
+                for identifier in message.additional_kwargs.get("zeek_selected_skill_ids", []):
+                    if identifier in skills:
+                        loaded[identifier] = skills[identifier].version
+                    elif (
+                        self.turn_id
+                        and message.additional_kwargs.get("zeek_turn_id") == self.turn_id
+                    ):
+                        raise ServiceError(
+                            ErrorCode.PERMISSION_DENIED,
+                            "A selected skill is no longer available to this Agent.",
+                            403,
+                            details={"skill_id": identifier},
+                        )
             if isinstance(message, AIMessage):
                 calls.update(
                     {
@@ -227,7 +252,11 @@ class SkillContext:
         )
         for skill in skills:
             if loaded.get(skill.id) == skill.version:
-                text = "Active skill " + skill.source.qualified_name + ":\n" + skill.definition.body
+                text = (
+                    f"Active skill {skill.source.qualified_name} "
+                    "(already loaded; apply these instructions to the user's task "
+                    f"without reloading the entry):\n{skill.definition.body}"
+                )
                 blocks.append({"type": "text", "text": text})
                 sources.append(
                     {

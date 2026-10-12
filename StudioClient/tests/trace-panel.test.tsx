@@ -218,7 +218,9 @@ it("searches full results and follows the selected Agent without mixing content"
   ).toBeTruthy();
   view.select("child");
   expect(screen.getByText("Child report")).toBeTruthy();
-  expect(screen.getByText("tester")).toBeTruthy();
+  const owner = within(screen.getByLabelText("Trace owner"));
+  expect(owner.getByText("tester · 1")).toBeTruthy();
+  expect(owner.getByText("Subagent")).toBeTruthy();
   expect(
     screen.queryByRole("button", { name: /Read file.*Succeeded/ }),
   ).toBeNull();

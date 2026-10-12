@@ -11,10 +11,11 @@ from zeekagent.application.mcp_elicitation import answer as mcp_answer
 from zeekagent.application.workflow_questions import answer as workflow_answer
 from zeekagent.builtin.agents import definitions
 from zeekagent.configuration.agent_mentions import requested_delegates
+from zeekagent.configuration.skill_selection import validate_skill_selection
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.domain.resources import ContentBlock, InputImageBlock, InputTextBlock
 from zeekagent.domain.runs import Run, RunConfiguration, RunInput, RunInputCreate
 from zeekagent.domain.serialization import content_digest, new_id, utc_now
+from zeekagent.domain.skills import Skill
 from zeekagent.domain.tool_permissions import ToolPermissionSnapshot
 from zeekagent.persistence import run_tables as tables
 from zeekagent.persistence.approval_repository import supersede_approvals
@@ -75,6 +76,11 @@ class RunInputService:
                 )
             )
             if request.kind == "steer":
+                validate_skill_selection(
+                    request.input.selected_skill_ids,
+                    [Skill.model_validate(value) for value in configuration.skills],
+                    configuration.agent_binding,
+                )
                 known = set(definitions()) | {
                     reference
                     for child in configuration.subagent_bindings
@@ -341,17 +347,7 @@ class RunInputService:
                     },
                 )
                 if valid:
-                    blocks = [
-                        ContentBlock(type="text", text=block.text)
-                        if isinstance(block, InputTextBlock)
-                        else ContentBlock(
-                            type="image",
-                            artifact_id=block.artifact_id,
-                            data={"detail": block.detail},
-                        )
-                        for block in item.input.content_blocks
-                        if isinstance(block, InputTextBlock | InputImageBlock)
-                    ]
+                    blocks = self.history.input_blocks(item.input)
                     await self.history.record_message(
                         transaction,
                         run.session_id,

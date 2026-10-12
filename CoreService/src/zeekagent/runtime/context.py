@@ -214,8 +214,30 @@ class ContextAssembler:
                     message, profile, context, omittable_image_ids, protected_ids
                 )
                 if content:
+                    selected_skills = [
+                        identifier
+                        for block in message.content_blocks
+                        if isinstance(block.data, dict)
+                        for selection in [block.data.get("selected_skill_ids")]
+                        if isinstance(selection, list)
+                        for identifier in selection
+                        if isinstance(identifier, str)
+                    ]
                     self._append(
-                        context, [HumanMessage(content=content, id=message.id)], [message.id]
+                        context,
+                        [
+                            HumanMessage(
+                                content=content,
+                                id=message.id,
+                                additional_kwargs={
+                                    "zeek_selected_skill_ids": selected_skills,
+                                    "zeek_turn_id": message.turn_id,
+                                }
+                                if selected_skills
+                                else {},
+                            )
+                        ],
+                        [message.id],
                     )
                     has_user = True
                 continue

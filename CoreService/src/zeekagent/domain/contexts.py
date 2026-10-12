@@ -47,6 +47,12 @@ class ContextClear(StrictModel):
     expected_context_version: PositiveInt
 
 
+class ContextHistoryPage(StrictModel):
+    items: list[Context]
+    next_version: NonnegativeInt
+    has_more: bool
+
+
 class ContextClearResult(StrictModel):
     context: Context
     effective_at: Literal["now", "next_turn"]

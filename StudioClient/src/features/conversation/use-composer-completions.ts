@@ -1,7 +1,6 @@
 import { useEffect, useId, useState, type KeyboardEvent } from "react";
 import { useClient } from "../../state/client-context";
 import { useQuery } from "../../state/queries";
-import { useTranslation } from "../../i18n";
 import {
   catalogCompletion,
   completionToken,
@@ -23,14 +22,15 @@ export function useComposerCompletions({
   sessionId,
   workspaceId,
   onSelect,
+  onSkillSelect,
 }: {
   draft: string;
   sessionId: string;
   workspaceId: string;
   onSelect: (value: string) => void;
+  onSkillSelect: (value: ComposerCompletion) => void;
 }) {
   const { api, connected, endpoint } = useClient();
-  const t = useTranslation();
   const listId = useId();
   const [dismissed, setDismissed] = useState(false);
   const [activeKey, setActiveKey] = useState("");
@@ -46,7 +46,7 @@ export function useComposerCompletions({
         query: token?.query || "",
       },
     },
-    open,
+    open && (token?.kind === "mention" || token?.start === 0),
   );
   const [skills, setSkills] = useState<SkillOptions>({
     scope: "",
@@ -130,7 +130,11 @@ export function useComposerCompletions({
             error: skills.scope === scope && skills.error,
           },
         ];
-  const rows = groups.flatMap((group) => group.rows);
+  const visibleGroups =
+    token?.kind === "slash" && token.start > 0
+      ? groups.filter((group) => group.kind === "skill")
+      : groups;
+  const rows = visibleGroups.flatMap((group) => group.rows);
   const selectable = rows.filter((item) => item.available);
   const active =
     selectable.find((item) => item.key === activeKey) || selectable[0];
@@ -142,9 +146,8 @@ export function useComposerCompletions({
   const select = (item: ComposerCompletion) => {
     if (!item.available) return;
     setDismissed(true);
-    onSelect(
-      completionValue(item, draft, t("Use skill {skill} for this task:")),
-    );
+    if (item.kind === "skill") onSkillSelect(item);
+    onSelect(completionValue(item, draft));
   };
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (
@@ -177,7 +180,7 @@ export function useComposerCompletions({
   return {
     open,
     listId,
-    groups,
+    groups: visibleGroups,
     activeKey: active?.key,
     optionId,
     select,

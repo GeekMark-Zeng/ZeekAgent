@@ -43,6 +43,7 @@ const operations: Record<string, OperationId[]> = {
   "recovery.required": ["getRun", "listRunOperations"],
   "token.usage": [],
   "context.changed": [
+    "listSessionContexts",
     "getContextPins",
     "getSessionContext",
     "getInvocationContext",

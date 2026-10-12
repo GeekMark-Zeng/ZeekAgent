@@ -263,7 +263,8 @@ Context:
     usage:
       $ref: ../openapi.yaml#/components/schemas/Usage
     max_input_tokens:
-      description: Effective input allowance for this actual call, after reserving output for shared-window profiles.
+      description: Effective input allowance for this actual call, after reserving output for shared-window
+        profiles.
       anyOf:
       - type: integer
         minimum: 1
@@ -1131,3 +1132,20 @@ ContextSource:
   - version
   - digest
   additionalProperties: false
+ContextHistoryPage:
+  type: object
+  additionalProperties: false
+  required:
+  - items
+  - next_version
+  - has_more
+  properties:
+    items:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/Context
+    next_version:
+      type: integer
+      minimum: 0
+    has_more:
+      type: boolean

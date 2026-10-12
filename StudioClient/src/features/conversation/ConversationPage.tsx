@@ -27,6 +27,7 @@ import { WorkingCopyNotice } from "../changes/WorkingCopyNotice";
 import { RunDetails } from "./RunDetails";
 import { RunAuxiliaryPanel } from "./RunAuxiliaryPanel";
 import { RunTracePanel } from "./RunTracePanel";
+import { useTraceContexts } from "./use-trace-contexts";
 import { DockLayout } from "../docking/DockLayout";
 import { showPanel } from "../docking/layout";
 import type { DockviewApi } from "dockview-react";
@@ -158,6 +159,7 @@ function SessionConversation({
     !!developmentId,
   );
   const contextOwner = useContextOwner(view.invocations, history, viewingAgent);
+  const traceContexts = useTraceContexts(selectedSessionId);
   const currentAgent = contextOwner.known.find(
     (item) => item.id === contextOwner.displayId,
   );
@@ -478,11 +480,17 @@ function SessionConversation({
                 <RunTracePanel
                   messages={history}
                   invocations={contextOwner.known}
+                  contexts={traceContexts.rows}
+                  contextError={traceContexts.error}
+                  retryContexts={traceContexts.retry}
                   selectedInvocationId={contextOwner.selected}
                   run={run}
                   events={view.events}
                   streamState={view.streamState}
-                  loading={!view.loaded && messages.loading}
+                  loading={
+                    (!view.loaded && messages.loading) ||
+                    (traceContexts.loading && !traceContexts.rows.length)
+                  }
                 />
               </div>
             ),

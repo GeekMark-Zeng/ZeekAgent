@@ -172,6 +172,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             SkillService(self.journal.database, settings, settings.user_home),
             configuration,
             self.agent_policy,
+            turn_id=run.turn_id,
         )
         self.web = WebTools(
             ArtifactService(self.journal.database, settings),

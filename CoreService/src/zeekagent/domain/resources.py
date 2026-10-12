@@ -150,12 +150,19 @@ class UserInput(StrictModel):
         description="Forced specialist references for turns and steering inputs. "
         "Answers cannot request new specialists.",
     )
+    selected_skill_ids: list[NonemptyString] = Field(
+        default_factory=list,
+        exclude_if=lambda value: not value,
+        json_schema_extra={"uniqueItems": True},
+        description="Explicit skill resource IDs to load before the main Agent "
+        "processes this input.",
+    )
 
     @model_validator(mode="after")
     def unique_references(self) -> Self:
-        for values in (self.attachments, self.mentioned_agents):
+        for values in (self.attachments, self.mentioned_agents, self.selected_skill_ids):
             if len(values) != len(set(values)):
-                raise ValueError("Attachment and mentioned-agent references must be unique.")
+                raise ValueError("Input resource references must be unique.")
         return self
 
 

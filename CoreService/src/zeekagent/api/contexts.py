@@ -1,6 +1,8 @@
 """Read the latest observed model context for a session or invocation."""
 
-from fastapi import APIRouter, Request, Response
+from typing import Annotated
+
+from fastapi import APIRouter, Query, Request, Response
 from fastapi.responses import JSONResponse
 
 from zeekagent.api.dependencies import (
@@ -14,7 +16,7 @@ from zeekagent.application.context_clear import ContextClearService
 from zeekagent.application.context_pins import ContextPinService
 from zeekagent.application.contexts import ContextService
 from zeekagent.domain.context_pins import ContextPins, ContextPinsUpdate
-from zeekagent.domain.contexts import Context, ContextClear, ContextClearResult
+from zeekagent.domain.contexts import Context, ContextClear, ContextClearResult, ContextHistoryPage
 from zeekagent.domain.manual_compression import (
     CompressionApplyResult,
     CompressionPreviewResult,
@@ -22,6 +24,18 @@ from zeekagent.domain.manual_compression import (
 )
 
 router = APIRouter(prefix="/api/v1", tags=["Context"])
+
+
+@router.get("/sessions/{session_id}/contexts", operation_id="listSessionContexts")
+async def list_session_contexts(
+    session_id: str,
+    request: Request,
+    after_version: Annotated[int, Query(ge=0)] = 0,
+    limit: Annotated[int, Query(ge=1, le=1000)] = 100,
+) -> ContextHistoryPage:
+    return await ContextService(request.app.state.connections.business).history(
+        session_id, after_version=after_version, limit=limit
+    )
 
 
 @router.post(

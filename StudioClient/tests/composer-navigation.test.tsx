@@ -182,7 +182,10 @@ it("moves across groups with arrow keys, skips unavailable entries and selects w
   fireEvent.keyDown(input, { key: "ArrowUp" });
   expect(skillOption.getAttribute("aria-selected")).toBe("true");
   fireEvent.keyDown(input, { key: "Enter" });
-  expect(input.value).toBe("Use skill `review-tools/quality` for this task: ");
+  expect(input.value).toBe("");
+  expect(
+    screen.getByRole("button", { name: "Remove skill quality" }),
+  ).toBeTruthy();
   expect(screen.queryByRole("listbox")).toBeNull();
   expect(context.openAction).not.toHaveBeenCalled();
   expect(
@@ -209,9 +212,7 @@ it("fills a command first and executes it only on a subsequent Enter", async () 
 it("sends a selected skill as an explicit task request instead of a system command", async () => {
   const { input, context } = setup();
   fireEvent.click(await open(input));
-  fireEvent.change(input, {
-    target: { value: input.value + "Review my patch." },
-  });
+  fireEvent.change(input, { target: { value: "Review my patch." } });
   await waitFor(() =>
     expect(screen.getByRole("button", { name: "Send message" })).toHaveProperty(
       "disabled",
@@ -228,15 +229,91 @@ it("sends a selected skill as an explicit task request instead of a system comma
             content_blocks: [
               {
                 type: "text",
-                text: "Use skill `review-tools/quality` for this task: Review my patch.",
+                text: "Review my patch.",
               },
             ],
+            selected_skill_ids: ["skill-quality"],
           }),
         }),
       }),
     ),
   );
   expect(context.openAction).not.toHaveBeenCalled();
+});
+
+it("keeps task text when choosing a skill and allows removing the tag", async () => {
+  const { input } = setup();
+  fireEvent.change(input, { target: { value: "Review my patch /quality" } });
+  fireEvent.click(await screen.findByRole("option", { name: /quality/ }));
+  expect(input.value).toBe("Review my patch ");
+  fireEvent.click(screen.getByRole("button", { name: "Remove skill quality" }));
+  expect(screen.queryByRole("list", { name: "Selected skills" })).toBeNull();
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: "Send message" })).toHaveProperty(
+      "disabled",
+      false,
+    ),
+  );
+  fireEvent.keyDown(input, { key: "Enter" });
+  await waitFor(() =>
+    expect(bridge.request).toHaveBeenCalledWith(
+      "createTurn",
+      expect.objectContaining({
+        body: expect.objectContaining({
+          input: expect.not.objectContaining({
+            selected_skill_ids: expect.anything(),
+          }),
+        }),
+      }),
+    ),
+  );
+});
+
+it("keeps a single tag when the same skill is selected twice", async () => {
+  const { input } = setup();
+  fireEvent.click(await open(input));
+  fireEvent.click(await open(input));
+  expect(
+    within(screen.getByRole("list", { name: "Selected skills" })).getAllByRole(
+      "listitem",
+    ),
+  ).toHaveLength(1);
+});
+
+it("retains the skill and text after a failed send and clears both after retry", async () => {
+  const { input, context } = setup();
+  const respond = bridge.request.getMockImplementation()!;
+  let failed = false;
+  bridge.request.mockImplementation(async (operation, options) => {
+    if (operation === "createTurn" && !failed) {
+      failed = true;
+      throw new Error("Request unavailable");
+    }
+    return respond(operation, options);
+  });
+  fireEvent.click(await open(input));
+  fireEvent.change(input, { target: { value: "Review the patch." } });
+  const send = screen.getByRole("button", { name: "Send message" });
+  await waitFor(() => expect(send).toHaveProperty("disabled", false));
+  fireEvent.click(send);
+  await waitFor(() =>
+    expect(context.notice).toHaveBeenCalledWith("Request unavailable"),
+  );
+  expect(input.value).toBe("Review the patch.");
+  expect(
+    screen.getByRole("button", { name: "Remove skill quality" }),
+  ).toBeTruthy();
+  fireEvent.click(send);
+  await waitFor(() => expect(input.value).toBe(""));
+  expect(screen.queryByRole("list", { name: "Selected skills" })).toBeNull();
+  const attempts = bridge.request.mock.calls.filter(
+    ([op]) => op === "createTurn",
+  );
+  expect(attempts).toHaveLength(2);
+  expect(attempts[0][1]).toEqual(attempts[1][1]);
+  expect(attempts[1][1].body.input.selected_skill_ids).toEqual([
+    "skill-quality",
+  ]);
 });
 
 it("dismisses with Escape and resets the selection when the search changes", async () => {

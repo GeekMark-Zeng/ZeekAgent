@@ -42,6 +42,10 @@ async function setup() {
     useQuery("listRunOperations", { path: { run_id: "current" } });
     useQuery("listRunOperations", { path: { run_id: "historical" } });
     useQuery("getContextPins", { path: { session_id: "session" } });
+    useQuery("listSessionContexts", {
+      path: { session_id: "session" },
+      query: { after_version: 5 },
+    });
     useQuery("getInvocationContext", { path: { invocation_id: "child" } });
     return <span>{connected ? "ready" : "starting"}</span>;
   }
@@ -119,5 +123,9 @@ it("refreshes the selected Agent context after a new model input is captured", a
   await emit("context.changed", { context_id: "new-capture" });
   expect(bridge.request).toHaveBeenCalledWith("getInvocationContext", {
     path: { invocation_id: "child" },
+  });
+  expect(bridge.request).toHaveBeenCalledWith("listSessionContexts", {
+    path: { session_id: "session" },
+    query: { after_version: 5 },
   });
 });

@@ -162,5 +162,6 @@ export interface Operations {
   listAgentTaskMessages: { path: { "task_id": string }; query: { "cursor"?: number; "limit"?: number }; body: never; response: Schemas["AgentTaskMessagePage"] };
   sendAgentTaskMessage: { path: { "task_id": string }; query: {  }; body: Schemas["AgentTaskMessageCreate"]; response: Schemas["AgentTaskMessage"] };
   cancelAgentTask: { path: { "task_id": string }; query: {  }; body: Schemas["AgentTaskCancel"]; response: Schemas["AgentTask"] };
+  listSessionContexts: { path: { "session_id": string }; query: { "after_version"?: number; "limit"?: number }; body: never; response: Schemas["ContextHistoryPage"] };
 }
 export type OperationId = keyof Operations;

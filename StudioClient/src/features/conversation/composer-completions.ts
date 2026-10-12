@@ -2,6 +2,7 @@ import { record, text, type RecordValue } from "../../state/records";
 
 export type CompletionKind = "command" | "skill" | "agent";
 export interface ComposerCompletion {
+  id: string;
   key: string;
   kind: CompletionKind;
   name: string;
@@ -11,8 +12,13 @@ export interface ComposerCompletion {
 }
 
 export function completionToken(draft: string) {
-  const slash = draft.match(/^\/(\S*)$/);
-  if (slash) return { kind: "slash" as const, query: slash[1] };
+  const slash = draft.match(/(?:^|\s)\/(\S*)$/);
+  if (slash)
+    return {
+      kind: "slash" as const,
+      query: slash[1],
+      start: draft.length - slash[1].length - 1,
+    };
   const mention = draft.match(/(?:^|\s)@([\w-]*)$/);
   return mention ? { kind: "mention" as const, query: mention[1] } : null;
 }
@@ -22,6 +28,7 @@ export function catalogCompletion(
   kind: CompletionKind,
 ): ComposerCompletion {
   return {
+    id: text(item.id),
     key: `${kind}:${text(item.id)}`,
     kind,
     name: text(item.name),
@@ -37,6 +44,7 @@ export function catalogCompletion(
 export function skillCompletion(item: RecordValue): ComposerCompletion {
   const definition = record(item.definition);
   return {
+    id: text(item.id),
     key: `skill:${text(item.id)}`,
     kind: "skill",
     name: text(definition.name),
@@ -52,12 +60,9 @@ export function matchesCompletion(item: ComposerCompletion, query: string) {
     .includes(query.toLowerCase());
 }
 
-export function completionValue(
-  item: ComposerCompletion,
-  draft: string,
-  skillTemplate: string,
-) {
+export function completionValue(item: ComposerCompletion, draft: string) {
   if (item.kind === "command") return `/${item.name} `;
   if (item.kind === "agent") return draft.replace(/@[\w-]*$/, `@${item.name} `);
-  return `${skillTemplate.replace("{skill}", `\`${item.reference}\``)} `;
+  const token = completionToken(draft);
+  return token?.kind === "slash" ? draft.slice(0, token.start) : draft;
 }

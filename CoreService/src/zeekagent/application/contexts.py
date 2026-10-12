@@ -2,7 +2,7 @@
 
 from sqlalchemy import insert, select, update
 
-from zeekagent.domain.contexts import Context, ContextSource
+from zeekagent.domain.contexts import Context, ContextHistoryPage, ContextSource
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.providers import ModelProfile
@@ -12,6 +12,7 @@ from zeekagent.persistence.context_revisions import next_context_revision
 from zeekagent.persistence.context_tables import contexts
 from zeekagent.persistence.conversation_tables import session_messages, sessions
 from zeekagent.persistence.execution_repository import execution_event, get_attempt, get_invocation
+from zeekagent.persistence.resource_scope import require_session
 from zeekagent.persistence.run_repository import run_record, run_row
 from zeekagent.persistence.run_tables import config_snapshots
 from zeekagent.persistence.transactions import Database
@@ -20,6 +21,29 @@ from zeekagent.persistence.transactions import Database
 class ContextService:
     def __init__(self, database: Database) -> None:
         self.database = database
+
+    async def history(
+        self, session_id: str, *, after_version: int = 0, limit: int = 100
+    ) -> ContextHistoryPage:
+        async with self.database.engine.connect() as connection:
+            await require_session(connection, session_id)
+            values = list(
+                await connection.scalars(
+                    select(contexts.c.snapshot_json)
+                    .where(
+                        contexts.c.session_id == session_id,
+                        contexts.c.version > after_version,
+                    )
+                    .order_by(contexts.c.version)
+                    .limit(limit + 1)
+                )
+            )
+        items = [Context.model_validate(value) for value in values[:limit]]
+        return ContextHistoryPage(
+            items=items,
+            next_version=items[-1].version if items else after_version,
+            has_more=len(values) > limit,
+        )
 
     async def capture(
         self,

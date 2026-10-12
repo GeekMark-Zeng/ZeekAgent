@@ -74,7 +74,7 @@ describe("recorded execution trace", () => {
     expect(rows[0].events[0].payload.status).toBe("running");
   });
 
-  it("pairs tool requests and results while preserving reasoning, outputs, and failures", () => {
+  it("pairs tool requests and results while excluding reasoning and retaining replies", () => {
     const rows = buildTrace({
       messages: [
         message("input", [{ type: "text", text: "Build a page" }], {
@@ -97,25 +97,24 @@ describe("recorded execution trace", () => {
     });
     expect(rows.map((row) => row.category)).toEqual([
       "input",
-      "reasoning",
-      "output",
+      "response",
       "tool",
       "response",
     ]);
-    expect(rows[3]).toMatchObject({
+    expect(rows[2]).toMatchObject({
       title: "Write file",
       status: "Failed",
       request: call,
       result,
     });
-    expect(filterTrace(rows, "all", "current file digest")).toEqual([rows[3]]);
-    expect(filterTrace(rows, "all", "private file body")).toEqual([rows[3]]);
-    expect(filterTrace(rows, "all", "write_file")).toEqual([rows[3]]);
+    expect(filterTrace(rows, "all", "current file digest")).toEqual([rows[2]]);
+    expect(filterTrace(rows, "all", "private file body")).toEqual([rows[2]]);
+    expect(filterTrace(rows, "all", "write_file")).toEqual([rows[2]]);
     expect(
       filterTrace(rows, "all", "Localized tool", (value) =>
         value === "Write file" ? "Localized tool" : value,
       ),
-    ).toEqual([rows[3]]);
+    ).toEqual([rows[2]]);
   });
 
   it("does not leak child or unresolved invocation content into the main trace", () => {
@@ -141,7 +140,7 @@ describe("recorded execution trace", () => {
     ).toMatchObject([{ preview: "Child answer", agent: "tester" }]);
   });
 
-  it("keeps status transitions without duplicate heartbeats, deltas, or paired tool events", () => {
+  it("excludes status events, heartbeats and deltas while attaching tool execution evidence", () => {
     const rows = buildTrace({
       messages: [message("call", [call]), message("result", [result])],
       invocations,
@@ -159,12 +158,8 @@ describe("recorded execution trace", () => {
         },
       ],
     });
-    expect(rows.map((row) => row.category)).toEqual(["tool", "event", "event"]);
+    expect(rows.map((row) => row.category)).toEqual(["tool"]);
     expect(rows[0].events).toHaveLength(1);
-    expect(rows.slice(1).map((row) => row.status)).toEqual([
-      "Running",
-      "Run paused",
-    ]);
   });
 
   it("keeps separate executions when a provider reuses a tool call identifier", () => {
@@ -192,7 +187,7 @@ describe("recorded execution trace", () => {
           created_at: "2026-10-12T00:02:00Z",
         }),
         message("old", [
-          { type: "reasoning", text: `${"x".repeat(1000)} hidden evidence` },
+          { type: "text", text: `${"x".repeat(1000)} hidden evidence` },
         ]),
         message("empty-reasoning", [{ type: "reasoning" }]),
       ],
@@ -202,8 +197,44 @@ describe("recorded execution trace", () => {
     });
     expect(rows.map((row) => row.messageId)).toEqual(["old", "new"]);
     expect(rows[0].preview.length).toBeLessThanOrEqual(240);
-    expect(filterTrace(rows, "reasoning", "hidden evidence")).toEqual([
-      rows[0],
-    ]);
+    expect(filterTrace(rows, "response", "hidden evidence")).toEqual([rows[0]]);
+  });
+
+  it("shows observed context inputs only for the selected Agent and keeps their actual skill and tool evidence", () => {
+    const contexts = [
+      {
+        id: "ctx-main",
+        version: 2,
+        kind: "observed",
+        invocation_id: "main",
+        created_at: "2026-10-12T00:00:00Z",
+        skill_names: ["quality"],
+        diagnostics: [
+          {
+            code: "context_token_estimate",
+            details: { tool_names: ["read_file"] },
+          },
+        ],
+      },
+      {
+        id: "ctx-child",
+        version: 3,
+        kind: "observed",
+        invocation_id: "child",
+        skill_names: ["child-skill"],
+      },
+      { id: "future", kind: "projection", invocation_id: "main" },
+    ];
+    const input = { messages: [], invocations, run: {}, events: [], contexts };
+    const main = buildTrace(input);
+    expect(main).toHaveLength(1);
+    expect(main[0]).toMatchObject({
+      category: "context",
+      context: contexts[0],
+    });
+    expect(filterTrace(main, "all", "read_file")).toHaveLength(1);
+    expect(
+      buildTrace({ ...input, selectedInvocationId: "child" }),
+    ).toMatchObject([{ category: "context", context: contexts[1] }]);
   });
 });

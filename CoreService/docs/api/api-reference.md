@@ -4703,6 +4703,20 @@ system_keyring 使用系统保存的主密钥，并在数据库中保存密文�
 | `POST` | `/sessions/{session_id}/context/compressions` | [compressContext](#compresscontext) |
 | `POST` | `/sessions/{session_id}/context/clear` | [clearContext](#clearcontext) |
 
+### `listSessionContexts`
+
+`GET /api/v1/sessions/{session_id}/contexts` — 按版本增量读取会话的模型输入历史
+
+| 参数 | 位置 | 默认值 | 约束 |
+|---|---|---|---|
+| `session_id` | 路径 | 必填 | 当前可访问会话 ID |
+| `after_version` | 查询 | 0 | 非负整数，仅返回版本大于此值的记录 |
+| `limit` | 查询 | 100 | 1–1000 |
+
+200 返回 [ContextHistoryPage](api-models.md#contexthistorypage)，响应包含 `X-Request-ID`。会话不存在返回 404，已删除会话沿用资源可见性错误，参数错误返回 422。没有模型调用时返回空页；读取不会调用模型或构造新的上下文。
+
+首次从版本 0 读取，之后使用 `next_version` 继续分页及增量刷新。记录按会话版本升序排列，后续用量更新会以更高版本重现相同 ID；客户端据此替换，而非追加重复记录。版本水位不是分页快照，不复制存储内容。每项通过 `invocation_id` 标明所属 Agent；轨迹跟随当前 Agent 进行筛选。
+
 ### `getSessionContext`
 
 `GET /api/v1/sessions/{session_id}/context` — 读取会话的有效输入上下文

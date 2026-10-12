@@ -9,8 +9,7 @@ import {
 import { contextAgentName } from "./context-owners";
 import { toolPresentation } from "./tool-presentation";
 
-export type TraceCategory =
-  "input" | "reasoning" | "tool" | "output" | "response" | "event";
+export type TraceCategory = "input" | "context" | "tool" | "response";
 export type TraceFilter = TraceCategory | "all";
 export interface TraceRow {
   id: string;
@@ -26,6 +25,7 @@ export interface TraceRow {
   request?: RecordValue;
   result?: RecordValue;
   block?: RecordValue;
+  context?: RecordValue;
   events: ServiceEvent[];
 }
 export interface TraceInput {
@@ -34,15 +34,14 @@ export interface TraceInput {
   run: RecordValue;
   events: ServiceEvent[];
   selectedInvocationId?: string;
+  contexts?: RecordValue[];
 }
 
 export const traceCategories: Record<TraceCategory, string> = {
   input: "Input",
-  reasoning: "Reasoning",
+  context: "Context assembly",
   tool: "Tool",
-  output: "Output",
   response: "Response",
-  event: "Event",
 };
 
 const statusLabels: Record<string, string> = {
@@ -61,21 +60,6 @@ const statusLabels: Record<string, string> = {
   recovery_required: "Recovery required",
   pending: "Pending",
   waiting: "Waiting",
-};
-
-const eventLabels: Record<string, string> = {
-  "run.created": "Run started",
-  "run.status": "Run status",
-  "run.finished": "Run finished",
-  "phase.change": "Phase changed",
-  "recovery.required": "Recovery required",
-  "approval.request": "Approval requested",
-  "approval.resolved": "Approval resolved",
-  "input.request": "Input requested",
-  "input.accepted": "Input accepted",
-  "input.rejected": "Input rejected",
-  "input.applied": "Input applied",
-  "tool.execution": "Tool execution",
 };
 
 function concise(value: string): string {
@@ -122,6 +106,7 @@ export function buildTrace({
   run,
   events,
   selectedInvocationId = "",
+  contexts = [],
 }: TraceInput): TraceRow[] {
   const owners = new Map(invocations.map((item) => [text(item.id), item]));
   const inScope = (id: string) => {
@@ -156,12 +141,9 @@ export function buildTrace({
   for (const message of ordered) {
     const invocationId = text(message.invocation_id);
     const blocks = records(message.content_blocks);
-    const hasTools = blocks.some(
-      (block) => block.type === "tool_call" || block.type === "tool_result",
-    );
     blocks.forEach((block, index) => {
       const type = text(block.type);
-      if ((type === "text" || type === "reasoning") && !text(block.text).trim())
+      if (type === "reasoning" || (type === "text" && !text(block.text).trim()))
         return;
       const isTool = type === "tool_call" || type === "tool_result";
       const callId = text(block.tool_call_id);
@@ -182,11 +164,7 @@ export function buildTrace({
         ? "tool"
         : message.role === "user"
           ? "input"
-          : type === "reasoning"
-            ? "reasoning"
-            : message.role === "assistant" && type === "text" && !hasTools
-              ? "response"
-              : "output";
+          : "response";
       const name = text(block.tool_name);
       const row: TraceRow = {
         id: `${text(message.id)}:${text(block.block_id) || index}`,
@@ -228,7 +206,39 @@ export function buildTrace({
       if (key) tools.set(key, [...candidates, row]);
     });
   }
-  const lastStatus = new Map<string, string>();
+  const contextVersions = new Map<string, RecordValue>();
+  for (const context of contexts) {
+    if (context.kind === "projection" || !inScope(text(context.invocation_id)))
+      continue;
+    const previous = contextVersions.get(text(context.id));
+    if (!previous || number(context.version) > number(previous.version))
+      contextVersions.set(text(context.id), context);
+  }
+  for (const context of contextVersions.values()) {
+    const tools = records(context.diagnostics).find(
+      (item) => item.code === "context_token_estimate",
+    );
+    const preview = [
+      ...(Array.isArray(context.skill_names) ? context.skill_names : []),
+      ...(Array.isArray(record(tools?.details).tool_names)
+        ? (record(tools?.details).tool_names as unknown[])
+        : []),
+    ]
+      .filter((item) => typeof item === "string")
+      .join(", ");
+    rows.push({
+      id: `context:${text(context.id)}`,
+      category: "context",
+      title: "Context assembly",
+      preview: concise(preview),
+      agent: agentName(text(context.invocation_id)),
+      invocationId: text(context.invocation_id),
+      timestamp: text(context.created_at),
+      status: "",
+      context,
+      events: [],
+    });
+  }
   const seenEvents = new Set<string>();
   for (const event of [...events].sort(
     (left, right) => left.sequence - right.sequence,
@@ -240,13 +250,7 @@ export function buildTrace({
       !run.id ||
       event.run_id !== run.id ||
       !inScope(invocationId) ||
-      event.type.endsWith(".delta")
-    )
-      continue;
-    if (
-      event.type.startsWith("message.") &&
-      (event.type !== "message.failed" ||
-        latest.has(text(event.payload.message_id)))
+      event.type !== "tool.execution"
     )
       continue;
     const callId = text(event.payload.tool_call_id);
@@ -275,16 +279,10 @@ export function buildTrace({
         paired.status = traceStatus(event.payload.status) || paired.status;
       continue;
     }
-    if (event.type === "run.status") {
-      const key = JSON.stringify([event.run_id, invocationId]);
-      const status = JSON.stringify([event.generation, event.payload.status]);
-      if (lastStatus.get(key) === status) continue;
-      lastStatus.set(key, status);
-    }
     rows.push({
       id: `event:${event.event_id}`,
-      category: "event",
-      title: eventLabels[event.type] || event.type,
+      category: "tool",
+      title: toolPresentation(text(event.payload.tool_name) || "Tool")[0],
       preview: concise(
         text(event.payload.text) ||
           text(event.payload.reason) ||
@@ -346,6 +344,7 @@ export function filterTrace(
       row.request?.data == null ? "" : JSON.stringify(row.request.data),
       row.result?.data == null ? "" : JSON.stringify(row.result.data),
       row.block?.data == null ? "" : JSON.stringify(row.block.data),
+      row.context ? JSON.stringify(row.context) : "",
       row.events.length
         ? JSON.stringify(row.events.map((event) => event.payload))
         : "",

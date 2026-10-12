@@ -532,6 +532,7 @@ object
 | `content_blocks` | array<[InputBlock](api-models.md#inputblock)> | 是 | - |  minItems=1 |
 | `attachments` | array<[Id](api-models.md#id)> | 否 | [] |  |
 | `mentioned_agents` | array<string> | 否 | [] | 轮次和 steer 输入中的强制子 Agent 引用；支持资源 ID、完整来源名和无歧义裸名。answer 不用于请求新 Agent。 |
+| `selected_skill_ids` | array<string> | 否 | [] | 显式选择的技能资源 ID，必须唯一；首轮、后续轮次和 steer 均支持，在主 Agent 处理该输入前加载。answer 不接受技能选择。 |
 
 拒绝未声明字段
 
@@ -2535,6 +2536,16 @@ refresh_token 和 expires_at 可以省略，显式 null 拒绝。expires_at 必�
 | `estimated_input_tokens` | integer / null | 否 | null | 独立于 provider usage 的原生输入估算，包含消息、工具定义及响应格式；明细见 diagnostics |
 
 允许额外字段
+
+### `ContextHistoryPage`
+
+| 字段 | 类型 | 必填 | 说明 |
+|---|---|---|---|
+| `items` | array<[Context](#context)> | 是 | 按会话上下文版本升序返回的已捕获输入 |
+| `next_version` | integer | 是 | 下一次请求的 `after_version`，空页保持原水位 |
+| `has_more` | boolean | 是 | 当前水位之后是否还有记录 |
+
+同一模型尝试的用量更新会提升其版本；客户端按 Context ID 合并新版本，不应把更新误记为一次新输入。该接口读取已有来源记录，不保存原始提示词副本。
 
 ### `ContextPins`
 

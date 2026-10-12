@@ -150,7 +150,12 @@ class RunInputCreate(StrictModel):
                     "then": {
                         "required": ["question_id"],
                         "properties": {
-                            "input": {"properties": {"mentioned_agents": {"maxItems": 0}}}
+                            "input": {
+                                "properties": {
+                                    "mentioned_agents": {"maxItems": 0},
+                                    "selected_skill_ids": {"maxItems": 0},
+                                }
+                            }
                         },
                     },
                 }
@@ -177,9 +182,10 @@ class RunInputCreate(StrictModel):
             raise ValueError("An answer requires question_id.")
         if self.kind == "steer" and self.question_id is not None:
             raise ValueError("Steering cannot answer a question.")
-        if self.kind == "answer" and self.input.mentioned_agents:
+        if self.kind == "answer" and (self.input.mentioned_agents or self.input.selected_skill_ids):
             raise ValueError(
-                "Use a steering input to request specialists; answers only resolve questions."
+                "Use a steering input to select skills or specialists; "
+                "answers only resolve questions."
             )
         return self
 

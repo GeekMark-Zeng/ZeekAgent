@@ -30,6 +30,21 @@ class HistoryService:
         self.database = database
         self.paginator = Paginator(database)
 
+    @staticmethod
+    def input_blocks(input: UserInput) -> list[ContentBlock]:
+        blocks = [
+            ContentBlock(type="text", text=block.text)
+            if block.type == "text"
+            else ContentBlock(
+                type="image", artifact_id=block.artifact_id, data={"detail": block.detail}
+            )
+            for block in input.content_blocks
+        ]
+        if input.selected_skill_ids:
+            data = blocks[0].data if isinstance(blocks[0].data, dict) else {}
+            blocks[0].data = {**data, "selected_skill_ids": list(input.selected_skill_ids)}
+        return blocks
+
     async def record_turn(
         self, transaction: Transaction, session_id: str, input: UserInput
     ) -> Turn:
@@ -75,14 +90,7 @@ class HistoryService:
                 input_json=input.model_dump(mode="json"),
             )
         )
-        blocks = [
-            ContentBlock(type="text", text=block.text)
-            if block.type == "text"
-            else ContentBlock(
-                type="image", artifact_id=block.artifact_id, data={"detail": block.detail}
-            )
-            for block in input.content_blocks
-        ]
+        blocks = self.input_blocks(input)
         await self.record_message(transaction, session_id, "user", blocks, turn_id=turn.id)
         return turn
 

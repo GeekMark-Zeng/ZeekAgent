@@ -94,10 +94,12 @@ export function ContextOwnerLabel({
   invocations,
   selected,
   mainId,
+  label = "Context owner",
 }: {
   invocations: RecordValue[];
   selected: string;
   mainId: string;
+  label?: string;
 }) {
   const t = useTranslation();
   const owner = invocations.find((item) => item.id === (selected || mainId));
@@ -110,26 +112,26 @@ export function ContextOwnerLabel({
     (item) => contextAgentName(item) === name,
   );
   const ordinal = siblings.findIndex((item) => item.id === selected) + 1;
-  const label = selected && ordinal > 0 ? `${name} · ${ordinal}` : name;
+  const ownerLabel = selected && ordinal > 0 ? `${name} · ${ordinal}` : name;
   const kind = t(selected ? "Subagent" : "Main Agent");
-  const tooltip = [kind, label, owner ? t(text(owner.status)) : selected]
+  const tooltip = [kind, ownerLabel, owner ? t(text(owner.status)) : selected]
     .filter(Boolean)
     .join(" · ");
   return (
     <div
       className="context-owner-label"
       role="group"
-      aria-label={t("Context owner")}
+      aria-label={t(label)}
       data-tooltip={tooltip}
       aria-describedby="zeek-tooltip"
     >
       <Glyph name={selected ? "cpu" : "chat"} size={14} />
       <span className="context-owner-kind">{kind}</span>
-      {!!label && (
+      {!!ownerLabel && (
         <>
           <span aria-hidden="true">·</span>
           <strong className="context-owner-name" data-no-i18n>
-            {label}
+            {ownerLabel}
           </strong>
         </>
       )}

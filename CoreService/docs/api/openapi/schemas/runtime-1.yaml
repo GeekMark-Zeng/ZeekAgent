@@ -275,7 +275,8 @@ Capabilities:
       type: array
       items:
         type: string
-      description: Operation identifiers implemented by this service build; backend availability remains separate.
+      description: Operation identifiers implemented by this service build; backend availability remains
+        separate.
   required:
   - api_version
   - workflow_node_types
@@ -708,7 +709,8 @@ Run:
       type: integer
       minimum: 0
       default: 0
-      description: Active runtime accumulated by earlier safe-handoff segments; add elapsed_ms for display only.
+      description: Active runtime accumulated by earlier safe-handoff segments; add elapsed_ms for display
+        only.
     checkpoint_ref:
       anyOf:
       - $ref: ../openapi.yaml#/components/schemas/CheckpointRef
@@ -868,7 +870,8 @@ Attempt:
       anyOf:
       - type: string
       - type: 'null'
-      description: Configured model used by this attempt; null for non-model attempts or unavailable model metadata.
+      description: Configured model used by this attempt; null for non-model attempts or unavailable model
+        metadata.
     id:
       type: string
       description: Opaque resource identifier.
@@ -1012,6 +1015,8 @@ RunInputCreate:
         input:
           properties:
             mentioned_agents:
+              maxItems: 0
+            selected_skill_ids:
               maxItems: 0
 RunCancel:
   type: object
