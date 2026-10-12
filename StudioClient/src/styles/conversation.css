@@ -410,62 +410,6 @@ dd {
   border-radius: 3px;
   font-size: 10px;
 }
-.autocomplete {
-  position: absolute;
-  bottom: 100%;
-  left: 12px;
-  right: 12px;
-  max-height: 230px;
-  overflow: auto;
-  padding: 5px;
-  background: var(--raised);
-  border: 1px solid var(--line);
-  border-radius: 5px;
-  box-shadow: var(--shadow);
-  z-index: 4;
-}
-.autocomplete button {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 10px;
-  border: 0;
-  background: none;
-  padding: 10px;
-  text-align: left;
-  font-size: 12px;
-}
-.autocomplete button:hover,
-.autocomplete button:focus-visible {
-  background: var(--hover);
-}
-.autocomplete button > svg {
-  flex-shrink: 0;
-}
-.autocomplete-copy {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 3px;
-  min-width: 0;
-  line-height: 1.4;
-}
-.autocomplete-copy strong,
-.autocomplete-copy small {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.autocomplete-copy strong {
-  color: var(--text);
-  font-size: 12px;
-  font-weight: 600;
-}
-.autocomplete-copy small {
-  color: var(--muted);
-  font-size: 11px;
-}
 .running-message {
   display: flex;
   align-items: center;

@@ -14,7 +14,7 @@ import {
   uploadFile,
   type RequestOptions,
 } from "../../bridge/channel-client";
-import { Glyph, IconButton, Badge } from "../../ui";
+import { IconButton, Badge } from "../../ui";
 import { Localized } from "../../i18n";
 import { ComposerSettings } from "./ComposerSettings";
 import { DraftSessionCreation } from "./draft-session";
@@ -25,6 +25,8 @@ import { ResumeRunButton } from "./ResumeRunButton";
 import { RunModeSwitchStatus } from "./RunModeSwitch";
 import { useModeDefault } from "./mode-defaults";
 import { TaskRelationControl, type TaskRelation } from "./TaskRelationControl";
+import { ComposerCompletions } from "./ComposerCompletions";
+import { useComposerCompletions } from "./use-composer-completions";
 const creations = new Map<string, DraftSessionCreation>();
 const requestIds = new Map<string, string>();
 const drafts = new Map<string, string>();
@@ -129,19 +131,15 @@ export function Composer({
     handoffPending ||
     steeringBlocked ||
     (!draft.trim() && !attachments.length);
-  const commandName = draft.trim().split(/\s+/)[0].slice(1);
-  const mention = draft.match(/@([\w-]*)$/)?.[1];
-  const catalog = useQuery(
-    "getCatalog",
-    {
-      path: { kind: mention !== undefined ? "agents" : "commands" },
-      query: {
-        ...(sessionId ? { session_id: sessionId } : {}),
-        query: mention ?? commandName,
-      },
+  const completion = useComposerCompletions({
+    draft,
+    sessionId,
+    workspaceId: text(session.workspace_id),
+    onSelect: (value) => {
+      setDraft(value);
+      input.current?.focus();
     },
-    mention !== undefined || draft.startsWith("/"),
-  );
+  });
   const send = async () => {
     if (pending.current || sendBlocked) return;
     pending.current = true;
@@ -323,41 +321,15 @@ export function Composer({
           checking={workspaceStatus.checking}
           onCheck={workspaceStatus.refreshAvailability}
         />
-        {(draft.startsWith("/") || mention !== undefined) &&
-          catalog.rows.length > 0 && (
-            <div className="autocomplete">
-              {catalog.rows.map((item) => (
-                <button
-                  key={text(item.id)}
-                  onClick={() =>
-                    setDraft(
-                      mention !== undefined
-                        ? draft.replace(/@[\w-]*$/, `@${text(item.name)} `)
-                        : `/${text(item.name)} `,
-                    )
-                  }
-                >
-                  <Glyph name={mention !== undefined ? "users" : "terminal"} />
-                  <span className="autocomplete-copy">
-                    <strong translate="no">
-                      {mention !== undefined ? "@" : "/"}
-                      {text(item.name)}
-                    </strong>
-                    {!!text(item.description) && (
-                      <small data-no-i18n={mention !== undefined}>
-                        {text(item.description)}
-                      </small>
-                    )}
-                  </span>
-                </button>
-              ))}
-            </div>
-          )}
+        <ComposerCompletions completion={completion} />
         <div className="composer">
           <textarea
             ref={input}
             rows={3}
             aria-label="Message"
+            aria-autocomplete="list"
+            aria-controls={completion.open ? completion.listId : undefined}
+            aria-activedescendant={completion.activeId}
             autoFocus={!sessionId}
             readOnly={sending || (!sessionId && creationStarted)}
             placeholder={
@@ -367,11 +339,15 @@ export function Composer({
             }
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
+            onFocus={completion.reopen}
+            onBlur={completion.dismiss}
             onKeyDown={(e) => {
+              if (completion.onKeyDown(e)) return;
               if (
                 e.key === "Enter" &&
                 !e.shiftKey &&
-                !e.nativeEvent.isComposing
+                !e.nativeEvent.isComposing &&
+                e.nativeEvent.keyCode !== 229
               ) {
                 e.preventDefault();
                 void send();
@@ -500,7 +476,7 @@ export function Composer({
         )}
         <div className="composer-help">
           <span>
-            <kbd>/</kbd> Commands <kbd>@</kbd> Agents
+            <kbd>/</kbd> Commands and skills <kbd>@</kbd> Agents
           </span>
           {busy && run.status !== "paused" && connected && !steeringBlocked && (
             <span className="composer-running-hint">

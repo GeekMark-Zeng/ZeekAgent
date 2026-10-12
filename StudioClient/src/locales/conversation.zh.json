@@ -1,4 +1,13 @@
 {
+  "Enter": "Enter",
+  "Input suggestions": "\u8f93\u5165\u5efa\u8bae",
+  "Commands and skills": "\u547d\u4ee4\u548c\u6280\u80fd",
+  "Use skill {skill} for this task:": "\u4f7f\u7528\u6280\u80fd {skill} \u5b8c\u6210\u6b64\u4efb\u52a1\uff1a",
+  "Unable to load skills.": "\u65e0\u6cd5\u52a0\u8f7d\u6280\u80fd\u3002",
+  "Unable to load suggestions.": "\u65e0\u6cd5\u52a0\u8f7d\u5efa\u8bae\u3002",
+  "No matches.": "\u6ca1\u6709\u5339\u914d\u9879\u3002",
+  "Navigate": "\u5207\u6362",
+  "Choose": "\u9009\u62e9",
   "Select the Plan agent for subsequent turns.": "\u540e\u7eed\u5bf9\u8bdd\u4f7f\u7528\u89c4\u5212\u6a21\u5f0f\u3002",
   "Select the Build agent for subsequent turns.": "\u540e\u7eed\u5bf9\u8bdd\u4f7f\u7528 Build \u6a21\u5f0f\u3002",
   "Select the session model for subsequent turns.": "\u9009\u62e9\u540e\u7eed\u5bf9\u8bdd\u4f7f\u7528\u7684\u6a21\u578b\u3002",

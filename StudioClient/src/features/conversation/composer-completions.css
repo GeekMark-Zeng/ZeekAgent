@@ -1,0 +1,108 @@
+.autocomplete {
+  position: absolute;
+  bottom: 100%;
+  left: 12px;
+  right: 12px;
+  display: flex;
+  flex-direction: column;
+  max-height: min(420px, 55vh);
+  overflow: hidden;
+  padding: 5px;
+  background: var(--raised);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: var(--shadow);
+  z-index: 4;
+}
+.autocomplete-listbox,
+.autocomplete-group {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+.autocomplete-group + .autocomplete-group {
+  border-top: 1px solid var(--line);
+  margin-top: 4px;
+}
+.autocomplete-heading {
+  flex-shrink: 0;
+  padding: 7px 10px 5px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 600;
+}
+.autocomplete-options {
+  overflow-y: auto;
+  min-height: 0;
+  max-height: 170px;
+}
+.autocomplete button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  padding: 8px 10px;
+  text-align: left;
+  font-size: 12px;
+}
+.autocomplete button:hover:not(:disabled),
+.autocomplete button:focus-visible {
+  background: var(--hover);
+}
+.autocomplete button[aria-selected="true"] {
+  background: var(--blue-soft);
+  color: var(--blue);
+}
+.autocomplete button > svg {
+  flex-shrink: 0;
+}
+.autocomplete-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  line-height: 1.4;
+}
+.autocomplete-copy > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.autocomplete-copy strong {
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+}
+.autocomplete-copy small {
+  color: var(--muted);
+  font-size: 11px;
+}
+.autocomplete-source {
+  color: var(--muted);
+  font-size: 9px;
+}
+.autocomplete-status {
+  color: var(--muted);
+  font-size: 11px;
+  padding: 8px 10px;
+  margin: 0;
+}
+.autocomplete-help {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 10px 2px;
+  border-top: 1px solid var(--line);
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 10px;
+}
+.autocomplete-help kbd {
+  font-size: 9px;
+}

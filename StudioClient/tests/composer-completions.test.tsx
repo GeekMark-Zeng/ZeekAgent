@@ -59,7 +59,7 @@ it("shows the slash command and its localized purpose without changing the inser
     "Read available agent completion candidates.",
   );
   fireEvent.change(input, { target: { value: "/" } });
-  const option = await screen.findByRole("button", { name: /\/agents/ });
+  const option = await screen.findByRole("option", { name: /\/agents/ });
   expect(option.textContent).toContain(
     "\u67e5\u770b\u53ef\u7528 Agent \u5217\u8868\u3002",
   );
@@ -75,7 +75,7 @@ it("shows the slash command and its localized purpose without changing the inser
 it("shows agent names and descriptions verbatim and inserts the selected mention", async () => {
   const input = setup("agents", "reviewer", "Build");
   fireEvent.change(input, { target: { value: "Ask @" } });
-  const option = await screen.findByRole("button", { name: /@reviewer/ });
+  const option = await screen.findByRole("option", { name: /@reviewer/ });
   expect(option.textContent).toBe("@reviewerBuild");
   fireEvent.click(option);
   await waitFor(() => expect(input.value).toBe("Ask @reviewer "));

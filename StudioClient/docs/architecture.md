@@ -220,3 +220,9 @@ PlanOutcome 只使用当前代次 PhaseSummary.intent 和 Run.status 判断规�
 计划文件来自公共 listRunOperations 的成功文件回执。完整分页后按操作时间处理同路径更新和删除，以 after_file_artifact_id 通过 Rust Channel 获取不可变内容或下载；不直接访问工作副本路径、数据库或 Python 类。预览有大小上限。源文件仍在服务管理的工作副本，进入原项目需要现有审核/应用流程。
 
 Build 按钮读取新 Run/Session 状态，使用最新 ETag PATCH mode，然后固定幂等身份和 mode=build 请求接受新 Turn。连接变化不把未知结果当拒绝，迟到成功仍保留请求以便同键读回。普通历史页面切换不能隐式重发任务。
+
+## 输入补全与技能选择
+
+输入补全由`composer-completions.ts`负责条目和插入文本、`use-composer-completions.ts`负责作用域加载及键盘选择、`ComposerCompletions.tsx`负责分组和滚动呈现。Composer继续拥有草稿、发送及已有会话创建语义。Enter在面板打开时只确认选项，命令确认后输入框保留`/name `；技能确认后填入明确指向qualified_name的本地化任务说明，走普通UserInput，不引入新的命令协议或权限路径。
+
+已有会话／无工作区草稿通过轻量getCatalog读取技能，有工作区的草稿通过listSkills保留范围正确性。两者均复用CoreApi.list的分页快照与连接失效检查，前端只保留补全需要的元数据。命令和技能请求独立失败，输入法输入和多行换行不会被导航键处理误提交。
