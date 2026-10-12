@@ -107,11 +107,11 @@ it("separates execution limits from data retention settings", () => {
   ).toBeNull();
 });
 
-it("shows DeepBuild when the default is unset without saving on page load", () => {
+it("shows Build when the default is unset without saving on page load", () => {
   show({ default_agent: null });
   expect(
     screen.getByRole("button", { name: "Default agent mode" }).textContent,
-  ).toContain("DeepBuild");
+  ).toContain("Build");
   expect(screen.queryByRole("button", { name: "Save changes" })).toBeNull();
   expect(bridge.request).not.toHaveBeenCalled();
 });

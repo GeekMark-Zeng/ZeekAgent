@@ -137,7 +137,7 @@ it.each(["completed", "skipped"])(
   },
 );
 
-it("keeps an explicitly selected DeepBuild mode when executing a saved plan", async () => {
+it("keeps an explicitly selected Build mode when executing a saved plan", async () => {
   const { latest, onRun } = setup();
   latest.mode = "deepbuild";
   fireEvent.click(screen.getByRole("button", { name: "Build this plan" }));
@@ -155,7 +155,7 @@ it("keeps an explicitly selected DeepBuild mode when executing a saved plan", as
   );
 });
 
-it("uses DeepBuild for a saved plan when no implementation default is configured", async () => {
+it("uses Build for a saved plan when no implementation default is configured", async () => {
   const { context, onRun } = setup();
   act(() =>
     context.api.set(
@@ -173,7 +173,7 @@ it("uses DeepBuild for a saved plan when no implementation default is configured
   ).toBe(false);
   expect(
     screen.getByRole("button", { name: "Implementation mode" }).textContent,
-  ).toContain("DeepBuild");
+  ).toContain("Build");
   fireEvent.click(screen.getByRole("button", { name: "Build this plan" }));
   await waitFor(() => expect(onRun).toHaveBeenCalledWith("build-run"));
   expect(bridge.request).toHaveBeenCalledWith(

@@ -22,7 +22,7 @@ const workspace = {
 const configuration = {
   version: 9,
   effective: {
-    default_agent: "build",
+    default_agent: "deepbuild",
     execution_mode: "trusted_local",
     model_ref: "p1/fast-model",
     default_model_ref: "p1/service-model",
@@ -133,6 +133,7 @@ it("shows readable effective settings and keeps full configuration and sources b
   const { container } = show();
   expect(screen.getByText("fast-model · Local provider")).toBeTruthy();
   expect(screen.getByText("Trusted local")).toBeTruthy();
+  expect(screen.getByText("Build")).toBeTruthy();
   expect(screen.getByText("Automatic compression")).toBeTruthy();
   expect(
     screen.getByText("Configuration sources").closest("details")?.open,

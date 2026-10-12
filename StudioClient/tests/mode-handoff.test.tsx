@@ -83,7 +83,7 @@ it("switches the current frozen mode through a versioned handoff without a separ
   fireEvent.click(
     within(screen.getByRole("listbox", { name: "Agent mode" })).getByRole(
       "option",
-      { name: /DeepBuild/ },
+      { name: /^Build$/ },
     ),
   );
   await waitFor(() =>
@@ -214,7 +214,7 @@ it("renders distinct visible graphics for both build modes", () => {
     .getByRole("option", { name: "UltraBuild" })
     .querySelector(".menu-glyph svg");
   const deep = menu
-    .getByRole("option", { name: "DeepBuild" })
+    .getByRole("option", { name: "Build" })
     .querySelector(".menu-glyph svg");
   expect(ultra).not.toBeNull();
   expect(deep).not.toBeNull();
@@ -228,7 +228,7 @@ it("keeps the source mode after an uncertain request and reuses its request iden
   fireEvent.click(
     within(screen.getByRole("listbox", { name: "Agent mode" })).getByRole(
       "option",
-      { name: /DeepBuild/ },
+      { name: /^Build$/ },
     ),
   );
   await waitFor(() =>
@@ -242,7 +242,7 @@ it("keeps the source mode after an uncertain request and reuses its request iden
   fireEvent.click(
     within(screen.getByRole("listbox", { name: "Agent mode" })).getByRole(
       "option",
-      { name: /DeepBuild/ },
+      { name: /^Build$/ },
     ),
   );
   await waitFor(() => expect(mutate).toHaveBeenCalledTimes(2));

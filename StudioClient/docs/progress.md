@@ -1006,3 +1006,9 @@ UltraBuild和DeepBuild原先共用code图标，菜单的重复图标规则将两
 最终打包运行环境4项检查通过，release可执行程序构建成功，打包资源与release资源中的638个Python文件和最终源码逐字节一致。debug构建在替换生成的core-runtime目录时遇到访问被拒绝；进程查询确认debug目录仍有Studio、服务启动器及Python运行，未强制关闭。调试版需退出这些程序后重新构建，本轮不将debug更新记为成功。
 
 NSIS安装包已生成：`src-tauri/target/release/bundle/nsis/ZeekAgent Studio_0.1.0_x64-setup.exe`，60,511,560字节，SHA-256为`199832E2F8CB04D60453901D88D1FDC11938EB6C559B19660DC5DE24BD9126AA`。
+
+## S93 DeepBuild界面名称简化为Build（2026-10-12）
+
+按用户要求，模式选择、默认模式设置、计划实施选择、安全切换目标、工作区摘要、内置主Agent上下文标识及并发说明统一显示Build。中文界面也保留Build模式名；原有“Build→构建”阶段翻译、图标、旧Build兼容项及自定义Agent身份不变。内部值仍为deepbuild／builtin:deepbuild，未修改CoreService、生成契约、请求参数、默认策略或运行逻辑。
+
+仅调整现有测试的显示名称与上下文／摘要断言，保留deepbuild请求参数断言。7个受影响测试文件共71项通过；一项旧测试用Build前缀判断历史项是否隐藏，新名称使其匹配正常模式，改为准确匹配Build (legacy)后仅补跑该项通过。TypeScript、Vite前端构建及859条静态中文文案检查通过。未运行全量：本次仅为界面命名修改，使用相关现有回归验证。未重新构建原生安装包，S92安装包仍对应该次记录。

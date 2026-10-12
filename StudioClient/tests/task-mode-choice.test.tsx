@@ -52,7 +52,7 @@ function context() {
 }
 
 it.each([
-  [null, "DeepBuild"],
+  [null, "Build"],
   ["ultrabuild", "UltraBuild"],
 ])(
   "uses %s as the configured draft default without a placeholder or implicit settings write",
@@ -91,13 +91,13 @@ it.each([
     ).toBeNull();
     fireEvent.click(
       screen.getByRole("option", {
-        name: label === "DeepBuild" ? "UltraBuild" : "DeepBuild",
+        name: label === "Build" ? "UltraBuild" : "Build",
       }),
     );
     await waitFor(() =>
       expect(
         screen.getByRole("button", { name: "Agent mode" }).textContent,
-      ).toContain(label === "DeepBuild" ? "UltraBuild" : "DeepBuild"),
+      ).toContain(label === "Build" ? "UltraBuild" : "Build"),
     );
     expect(mutate).not.toHaveBeenCalled();
   },
@@ -130,7 +130,7 @@ it("changes the selected session mode directly after a task completes", async ()
       '[data-menu-trigger="agent-picker"] .menu-select-footer',
     ),
   ).toBeNull();
-  fireEvent.click(screen.getByRole("option", { name: "DeepBuild" }));
+  fireEvent.click(screen.getByRole("option", { name: "Build" }));
   await waitFor(() =>
     expect(mutate).toHaveBeenCalledWith("patchSession", {
       path: { session_id: "s1" },

@@ -12,7 +12,10 @@ export function mainContextInvocation(invocations: RecordValue[]): string {
 }
 
 export function contextAgentName(invocation: RecordValue): string {
-  return text(invocation.agent_ref, "Agent").replace(/^builtin:/, "");
+  const reference = text(invocation.agent_ref, "Agent");
+  return reference === "builtin:deepbuild"
+    ? "Build"
+    : reference.replace(/^builtin:/, "");
 }
 
 export function childContextInvocations(

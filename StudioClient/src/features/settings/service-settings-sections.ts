@@ -64,7 +64,7 @@ export const serviceSections: Record<string, SettingsSection[]> = {
         field(
           "limits.build_subagents_per_run",
           "Concurrent build specialists",
-          "UltraBuild and DeepBuild share this limit across developers and read-only specialists. The main agent is separate.",
+          "UltraBuild and Build share this limit across developers and read-only specialists. The main agent is separate.",
         ),
         field(
           "limits.concurrent_model_requests",

@@ -1,6 +1,6 @@
 {
   "UltraBuild": "UltraBuild",
-  "DeepBuild": "DeepBuild",
+  "DeepBuild": "Build",
   "Applies to the next new task. Current, resumed and already queued tasks keep their mode.": "\u4ec5\u5bf9\u4e0b\u4e00\u6b21\u65b0\u4efb\u52a1\u751f\u6548\u3002\u5f53\u524d\u4efb\u52a1\u3001\u6062\u590d\u6267\u884c\u548c\u5df2\u6392\u961f\u4efb\u52a1\u4ecd\u4fdd\u6301\u539f\u6a21\u5f0f\u3002",
   "Validate fixed snapshot": "\u9a8c\u8bc1\u56fa\u5b9a\u5feb\u7167",
   "Start agent task": "\u542f\u52a8 Agent \u5b50\u4efb\u52a1",
@@ -53,12 +53,12 @@
   "Default for new conversations": "\u65b0\u4f1a\u8bdd\u9ed8\u8ba4\u6a21\u5f0f",
   "Leave unset to choose a mode before the first task. Existing conversations keep their choice.": "\u4e0d\u8bbe\u7f6e\u65f6\u5c06\u5728\u9996\u6b21\u4efb\u52a1\u524d\u9009\u62e9\u6a21\u5f0f\uff0c\u5df2\u6709\u4f1a\u8bdd\u4fdd\u7559\u539f\u9009\u62e9\u3002",
   "Concurrent build specialists": "\u5f00\u53d1\u6a21\u5f0f\u5e76\u53d1\u5b50 Agent",
-  "UltraBuild and DeepBuild share this limit across developers and read-only specialists. The main agent is separate.": "UltraBuild \u548c DeepBuild \u7684 developer \u4e0e\u53ea\u8bfb\u4e13\u5bb6\u5171\u7528\u6b64\u4e0a\u9650\uff0c\u4e3b Agent \u53e6\u8ba1\u3002",
   "Get Run Mode Switch": "\u67e5\u770b\u6a21\u5f0f\u5207\u6362\u72b6\u6001",
   "Switch Run Mode": "\u5b89\u5168\u5207\u6362\u4efb\u52a1\u6a21\u5f0f",
   "List Session Developments": "\u67e5\u770b\u4f1a\u8bdd\u4efb\u52a1\u5217\u8868",
   "Abandon selected task": "\u653e\u5f03\u9009\u4e2d\u7684\u4efb\u52a1",
   "Abandon Development": "\u653e\u5f03\u5f00\u53d1\u4efb\u52a1",
   "Send task message": "\u53d1\u9001\u4efb\u52a1\u6d88\u606f",
-  "Switch safely. Following tasks will keep the selected mode.": "\u5b89\u5168\u5207\u6362\u6a21\u5f0f\uff0c\u540e\u7eed\u4efb\u52a1\u5c06\u6cbf\u7528\u6240\u9009\u6a21\u5f0f\u3002"
+  "Switch safely. Following tasks will keep the selected mode.": "\u5b89\u5168\u5207\u6362\u6a21\u5f0f\uff0c\u540e\u7eed\u4efb\u52a1\u5c06\u6cbf\u7528\u6240\u9009\u6a21\u5f0f\u3002",
+  "UltraBuild and Build share this limit across developers and read-only specialists. The main agent is separate.": "UltraBuild \u548c Build \u7684 developer \u4e0e\u53ea\u8bfb\u4e13\u5bb6\u5171\u7528\u6b64\u4e0a\u9650\uff0c\u4e3b Agent \u53e6\u8ba1\u3002"
 }

@@ -22,18 +22,18 @@ export function WorkspaceSummary({
     (model) => model.value === modelRef,
   )?.label;
   const knownLabels: Record<string, string> = {
-    build: "Build",
+    build: t("Build"),
     ultrabuild: "UltraBuild",
-    deepbuild: "DeepBuild",
+    deepbuild: "Build",
     "builtin:ultrabuild": "UltraBuild",
-    "builtin:deepbuild": "DeepBuild",
-    plan: "Plan",
-    trusted_local: "Trusted local",
-    isolated: "Isolated",
+    "builtin:deepbuild": "Build",
+    plan: t("Plan"),
+    trusted_local: t("Trusted local"),
+    isolated: t("Isolated"),
   };
   const valueLabel = (value: unknown) => {
     const key = text(value);
-    return key ? t(knownLabels[key] || key) : t("Not reported");
+    return key ? knownLabels[key] || t(key) : t("Not reported");
   };
   const enabledLabel = (value: unknown) =>
     t(

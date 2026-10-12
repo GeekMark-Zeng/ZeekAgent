@@ -335,7 +335,7 @@ it("uses the current session workspace and includes custom main agents", async (
   );
 });
 
-it("offers UltraBuild and DeepBuild while retaining the selected historical Build", async () => {
+it("offers UltraBuild and Build while retaining the selected historical Build", async () => {
   const { mutate } = setup();
   fireEvent.click(screen.getByRole("button", { name: "Agent mode" }));
   expect(
@@ -352,7 +352,7 @@ it("offers UltraBuild and DeepBuild while retaining the selected historical Buil
   fireEvent.click(
     within(screen.getByRole("listbox", { name: "Agent mode" })).getByRole(
       "option",
-      { name: /DeepBuild/ },
+      { name: /^Build$/ },
     ),
   );
   await waitFor(() =>
@@ -384,7 +384,7 @@ it.each(["running", "paused"])(
     fireEvent.click(
       within(screen.getByRole("listbox", { name: "Agent mode" })).getByRole(
         "option",
-        { name: "DeepBuild" },
+        { name: "Build" },
       ),
     );
     await waitFor(() =>
@@ -429,7 +429,7 @@ it("hides the legacy builtin from new selections and preserves custom Build over
     );
   });
   fireEvent.click(screen.getByRole("button", { name: "Agent mode" }));
-  expect(screen.queryByRole("option", { name: /^Build/ })).toBeNull();
+  expect(screen.queryByRole("option", { name: "Build (legacy)" })).toBeNull();
   act(() =>
     context.api.set(
       "listAgents",
@@ -450,7 +450,12 @@ it("hides the legacy builtin from new selections and preserves custom Build over
       },
     ),
   );
-  expect(within(screen.getByRole("listbox", { name: "Agent mode" })).getByRole("option", { name: "build" })).toBeTruthy();
+  expect(
+    within(screen.getByRole("listbox", { name: "Agent mode" })).getByRole(
+      "option",
+      { name: "build" },
+    ),
+  ).toBeTruthy();
   expect(screen.getByText("Workspace implementation policy")).toBeTruthy();
 });
 

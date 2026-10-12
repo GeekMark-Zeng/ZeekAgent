@@ -38,7 +38,7 @@ export function agentModeOptions(
     },
     {
       value: "deepbuild",
-      label: "DeepBuild",
+      label: "Build",
       icon: menuControlIcons.deepbuild,
       description: t(
         "Focused implementation with optional read-only specialists",

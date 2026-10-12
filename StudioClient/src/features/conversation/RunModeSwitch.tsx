@@ -132,7 +132,7 @@ export function RunModeSwitchStatus({
           <strong>{t(statusLabels[status])}</strong>
           <span data-no-i18n>
             {text(handoff.row.target_mode) === "deepbuild"
-              ? "DeepBuild"
+              ? "Build"
               : "UltraBuild"}
           </span>
           {!!handoff.row.reason && (
