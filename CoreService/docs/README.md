@@ -8,6 +8,8 @@
 
 当前文件执行方式：[直接使用工作区文件（rc.73）](implementation/direct-workspace.md)。旧文档中的独立工作副本流程属于历史设计；当前不转换或加载旧私有副本。
 
+流式存储：[消息版本与搜索去重](implementation/stream-storage.md)。未引用的流式消息只保留最新持久状态，封存及冻结版本继续保留；数据库使用current-2格式，不转换旧数据。
+
 当前会话权限：[会话独立权限与即时生效（rc.74）](implementation/session-permissions.md)。在输入框修改权限，适用于活动运行后续工具调用。
 
 当前模型设置：[会话独立思考强度（rc.75）](implementation/session-model-settings.md)。在新轮次生效，保留模型默认值和已接受运行的冻结配置。

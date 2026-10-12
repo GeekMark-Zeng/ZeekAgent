@@ -2,7 +2,7 @@
 
 from collections.abc import Awaitable, Callable
 
-from sqlalchemy import insert, select, text, update
+from sqlalchemy import insert, select, update
 
 from zeekagent.application.resources import configuration_event
 from zeekagent.domain.execution import Invocation
@@ -13,7 +13,7 @@ from zeekagent.domain.workspace_transfer import WorkspaceBundle
 from zeekagent.persistence import conversation_tables as history
 from zeekagent.persistence.execution_tables import attempts, invocations
 from zeekagent.persistence.run_tables import config_snapshots, graph_threads, runs
-from zeekagent.persistence.search import search_tokens
+from zeekagent.persistence.search import index_message_version
 from zeekagent.persistence.transactions import Transaction
 
 
@@ -339,19 +339,7 @@ async def publish_history(
                     snapshot_json=message.model_dump(mode="json"),
                 )
             )
-            display = "\n".join(block.text for block in message.content_blocks if block.text)
-            await transaction.connection.execute(
-                text(
-                    "INSERT INTO zeek_message_search (message_id, version, tokens, display_text) "
-                    "VALUES (:id, :version, :tokens, :display)"
-                ),
-                {
-                    "id": message.id,
-                    "version": message.version,
-                    "tokens": " ".join(search_tokens(display)),
-                    "display": display,
-                },
-            )
+            await index_message_version(transaction.connection, message)
     for item in bundle.sessions:
         links = {link.message_id: link for link in item.links}
         for ordinal, source_message in enumerate(item.messages, 1):

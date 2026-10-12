@@ -75,7 +75,7 @@ D35 技术选择已确认：Python 3.12、FastAPI/Uvicorn、Pydantic 2、SQLAlch
 | `zeek_attempts` | `id PK, run_id, invocation_id?, parent_attempt_id?, kind, attempt_number, status, started_at?, ended_at?` | kind 为 graph/model/tool；重试不能覆盖旧尝试 |
 | `zeek_messages` | `id PK, owner_session_id, turn_id?, invocation_id?, attempt_id?, role, content_json, content_digest, status` | 原始业务消息；status 为 streaming/completed/failed/superseded |
 | `zeek_session_messages` | `(session_id,ordinal) PK, message_id, inherited_from?, frozen_version?, pinned, context_epoch` | 会话有序视图；继承冻结版本，避免父消息继续流式更新影响分叉 |
-| `zeek_message_versions` | `(message_id,version) PK, content_json, content_digest, status` | 保留分叉或快照引用的不可变消息版本；无须为每个 token 单独建版本 |
+| `zeek_message_versions` | `search_id INTEGER PK, message_id, version, snapshot_json` | `UNIQUE(message_id,version)`；未引用的流式最新状态滚动更新，封存及明确引用的版本不可覆盖；稳定search_id关联contentless FTS，见[流式存储](../implementation/stream-storage.md) |
 | `zeek_events` | `sequence INTEGER PK, event_id UNIQUE, epoch, session_id?, run_id?, attempt_id?, type, payload_json, committed_at` | sequence 为全服务提交顺序；删除历史不重排现存序号 |
 | `zeek_service_meta` | `key PK,value_json` | 事件 epoch、应用 schema 版本、备份标识等；恢复备份后更新事件 epoch |
 | `zeek_idempotency` | `(method,normalized_path,key) PK, request_hash, resource_id?, response_json?, status, expires_at?` | hash 包含请求体及 If-Match 等语义头；同 key 异语义拒绝，结果与业务变更同事务落库 |

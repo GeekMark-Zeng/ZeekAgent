@@ -9,6 +9,7 @@ from tests.api.test_artifacts import client as client
 from tests.api.test_forks import record
 from tests.api.test_resource_lifecycle import finish_delete, remove, seed
 from zeekagent.persistence.conversation_tables import message_versions, messages
+from zeekagent.persistence.search import search_tokens
 
 
 async def test_cleanup_status_and_health_remain_readable_during_reclamation(app, client):
@@ -57,15 +58,15 @@ async def test_cleanup_many_message_versions_finishes_with_bounded_database_work
             )
             await transaction.connection.execute(
                 text(
-                    "INSERT INTO zeek_message_search (message_id, version, tokens, display_text) "
-                    "VALUES (:id, :version, :tokens, :display)"
+                    "INSERT INTO zeek_message_search (rowid, tokens) "
+                    "SELECT search_id, :tokens FROM zeek_message_versions "
+                    "WHERE message_id = :id AND version = :version"
                 ),
                 [
                     {
                         "id": message.id,
                         "version": version,
-                        "tokens": "history",
-                        "display": message.content_blocks[0].text,
+                        "tokens": " ".join(search_tokens(message.content_blocks[0].text)),
                     }
                     for version in range(2, count + 1)
                 ],

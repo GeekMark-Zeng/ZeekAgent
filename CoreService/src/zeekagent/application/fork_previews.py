@@ -8,6 +8,7 @@ from sqlalchemy.dialects.sqlite import insert
 
 from zeekagent.application.artifacts import ArtifactService
 from zeekagent.application.fork_boundaries import describe_boundaries
+from zeekagent.application.history import HistoryService
 from zeekagent.application.resources import session_record
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.forks import ForkPreview, ForkPreviewCreate, ForkSettings
@@ -221,7 +222,20 @@ class ForkPreviewService:
                     "Select a listed saved boundary explicitly; no boundary is substituted.",
                 )
             )
+        streaming_versions = {
+            (message.id, message.version) for message in records if message.status == "streaming"
+        }
         return {
+            "captured_messages": [
+                message.model_dump(mode="json")
+                for message in records
+                if message.status == "streaming"
+            ],
+            "captured_anchors": [
+                dict(anchor)
+                for anchor in anchors
+                if (anchor["message_id"], anchor["message_version"]) in streaming_versions
+            ],
             "artifact_ids": sorted(
                 {
                     block.artifact_id
@@ -268,6 +282,24 @@ class ForkPreviewService:
                 raise ServiceError(
                     ErrorCode.VERSION_CONFLICT, "The source session changed during preview.", 412
                 )
+            history = HistoryService(self.database)
+            for value in prepared["captured_messages"]:
+                await history.preserve_version(transaction, Message.model_validate(value))
+            for anchor in prepared["captured_anchors"]:
+                await save_anchor(
+                    transaction,
+                    session_id=session_id,
+                    ordinal=anchor["message_ordinal"],
+                    snapshot_id=anchor["snapshot_id"],
+                    message_id=anchor["message_id"],
+                    message_version=anchor["message_version"],
+                )
+            # Retain canonical references, not another copy of the captured message bodies.
+            payload = {
+                name: value
+                for name, value in prepared.items()
+                if name not in {"captured_messages", "captured_anchors"}
+            }
             now = utc_now()
             identifier = new_id("fork_preview")
             public = ForkPreview(
@@ -284,7 +316,7 @@ class ForkPreviewService:
                     source_session_id=session_id,
                     expires_at=public.expires_at.isoformat(),
                     snapshot_json=public.model_dump(mode="json"),
-                    payload_json=prepared,
+                    payload_json=payload,
                 )
             )
             for item in prepared["prefix"]:

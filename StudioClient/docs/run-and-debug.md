@@ -2,9 +2,9 @@
 
 S77（2026-10-10）：客户端自动保存 Rust panic 回溯、连接故障和前端错误栈；日志路径与已知崩溃证据见[原生崩溃与运行日志](native-crash-diagnostics.md)。新版客户端／内置服务需要重启后生效；前端热更新不会替换 Rust 进程或加载新的服务代码。
 
-2026-10-12：应用只支持当前数据格式，旧开发数据库不自动升级。请保留旧数据，按下面的独立 profile 命令验证；目录职责见[项目结构](../../docs/project-structure.md)，临时日志和测试数据规则见[开发产物管理](../../docs/development-artifacts.md)。
+2026-10-12：应用只支持当前数据格式，旧开发数据库不自动升级。当前服务使用 `current-2` 格式，包含[流式消息存储去重](../../CoreService/docs/implementation/stream-storage.md)。按下面的独立 profile 命令可从空环境验证；目录职责见[项目结构](../../docs/project-structure.md)，临时日志和测试数据规则见[开发产物管理](../../docs/development-artifacts.md)。
 
-S96：数据格式不匹配时，连接窗口明确显示原因和数据目录。重试同一旧目录不会修复格式；应保留原目录后选择干净profile，不删除数据库或恢复旧升级链。本机默认开发目录已单独保留并恢复连接，过程见[内置服务启动修复](../../docs/verification/2026-10-12-service-startup.md)。
+S96：数据格式不匹配时，连接窗口明确显示原因和数据目录。重试同一旧目录不会修复格式；需要选择当前格式的新 profile，不恢复旧升级链。本机旧数据后来已按用户明确要求清理，过程见[内置服务启动修复](../../docs/verification/2026-10-12-service-startup.md)。这不是应用启动时自动删除数据的行为。
 
 适用于 Windows x64，更新日期：2026-10-12。命令以仓库位于 `C:\Repos\AgentExplorer\ZeekAgent` 为例。
 

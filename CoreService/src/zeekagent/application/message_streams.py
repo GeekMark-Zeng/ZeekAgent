@@ -1,4 +1,4 @@
-"""Batch public model output into immutable message versions and transactional events."""
+"""Persist idempotent public model output and transactional stream events."""
 
 from collections.abc import Sequence
 from typing import Literal

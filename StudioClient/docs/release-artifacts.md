@@ -1,6 +1,6 @@
 # Windows 交付产物
 
-本页为 S95 release 产物记录。后续 S96 启动错误提示修复已更新调试版及随包运行时，尚未重建下列 release 产物；见[启动修复记录](../../docs/verification/2026-10-12-service-startup.md)。下列源码一致性结论以 S95 构建时为准。
+本页为 S95 release 产物记录。后续 S96 启动错误提示及 S97 流式存储修复已更新调试版及随包运行时，尚未重建下列 release 产物；见[启动修复记录](../../docs/verification/2026-10-12-service-startup.md)及[存储修复记录](../../CoreService/docs/implementation/stream-storage.md)。下列源码一致性结论以 S95 构建时为准。
 
 构建日期：2026-10-12。平台：Windows x64。版本：0.1.0。随包 CoreService：0.1.0rc2，API：1.0.0-rc.79（161 操作、120 路径、325 模型）。
 
@@ -30,3 +30,6 @@
 ## 重新生成
 
 在 `StudioClient` 运行 `npm run desktop:build`。构建产物留在工具约定的 `src-tauri/target/` 并被 Git 忽略；直接分发可执行文件时需同时保留对应的 `core-runtime/` 和 Sidecar，不能仅复制 Studio 可执行文件。
+## S97补充（2026-10-12）
+
+流式存储去重已更新随包资源和debug程序（current-2、594个Python模块），本页上方的release与安装包仍是S95产物，**不包含此次存储修复**。使用本轮修复应启动当前debug构建或重新执行桌面构建。实现和验证见[流式存储记录](../../CoreService/docs/implementation/stream-storage.md)。

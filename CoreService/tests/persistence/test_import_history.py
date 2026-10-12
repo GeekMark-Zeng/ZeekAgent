@@ -96,3 +96,9 @@ async def test_imported_runs_and_child_messages_keep_public_ownership_without_re
     )
     assert child_message["invocation_id"] == nested["id"]
     assert child_message["source_ids"] == ["archive-test"]
+    search = await client.get(
+        "/api/v1/messages/search", params={"query": "Child", "session_id": imported_session}
+    )
+    assert search.status_code == 200
+    assert [hit["message"]["id"] for hit in search.json()["items"]] == [child_message["id"]]
+    assert search.json()["items"][0]["snippet"] == "Child answer"

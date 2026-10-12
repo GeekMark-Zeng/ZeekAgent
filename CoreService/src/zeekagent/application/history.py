@@ -1,29 +1,27 @@
 """Canonical conversation history with immutable versions and a search projection."""
 
-import json
 from typing import Literal
 
 from pydantic import JsonValue
-from sqlalchemy import func, insert, select, text
+from sqlalchemy import func, insert, select
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.events import SnapshotPage
 from zeekagent.domain.resources import (
     ContentBlock,
     Message,
-    MessageHit,
     MessageRole,
     Turn,
     UserInput,
 )
 from zeekagent.domain.serialization import content_digest, new_id, utc_now
 from zeekagent.persistence import conversation_tables as tables
-from zeekagent.persistence.fork_anchors import anchor_message
 from zeekagent.persistence.history_queries import message_view
 from zeekagent.persistence.message_epochs import message_epoch
+from zeekagent.persistence.message_versions import preserve_message_version, save_message_version
 from zeekagent.persistence.pagination import Paginator
 from zeekagent.persistence.resource_scope import require_session
-from zeekagent.persistence.search import match_expression, search_tokens
+from zeekagent.persistence.search import match_expression, search_message_versions
 from zeekagent.persistence.transactions import Database, Transaction
 
 
@@ -178,28 +176,13 @@ class HistoryService:
         await self._save_version(transaction, message)
         return message
 
-    async def _save_version(self, transaction: Transaction, message: Message) -> None:
-        await anchor_message(transaction, message)
-        await transaction.connection.execute(
-            insert(tables.message_versions).values(
-                message_id=message.id,
-                version=message.version,
-                snapshot_json=message.model_dump(mode="json"),
-            )
-        )
-        display = "\n".join(block.text for block in message.content_blocks if block.text)
-        await transaction.connection.execute(
-            text(
-                "INSERT INTO zeek_message_search (message_id, version, tokens, display_text) "
-                "VALUES (:id, :version, :tokens, :display)"
-            ),
-            {
-                "id": message.id,
-                "version": message.version,
-                "tokens": " ".join(search_tokens(display)),
-                "display": display,
-            },
-        )
+    async def _save_version(
+        self, transaction: Transaction, message: Message, previous: Message | None = None
+    ) -> None:
+        await save_message_version(transaction, message, previous)
+
+    async def preserve_version(self, transaction: Transaction, message: Message) -> None:
+        await preserve_message_version(transaction, message)
 
     async def update_message(
         self,
@@ -245,7 +228,7 @@ class HistoryService:
                 "status": status,
             },
         )
-        await self._save_version(transaction, updated)
+        await self._save_version(transaction, updated, current)
         return updated
 
     async def get_message(self, message_id: str) -> Message:
@@ -373,42 +356,15 @@ class HistoryService:
             ) from exc
 
         async def reader(transaction: Transaction) -> list[dict[str, JsonValue]]:
-            filters = ["zeek_message_search MATCH :match", "s.deleted_at IS NULL"]
-            parameters: dict[str, str] = {"match": expression}
-            for column, name, value in (
-                ("s.workspace_id", "workspace_id", workspace_id),
-                ("sm.session_id", "session_id", session_id),
-                ("m.role", "role", role),
-                ("m.agent_name", "agent_name", agent_name),
-            ):
-                if value is not None:
-                    filters.append(column + " = :" + name)
-                    parameters[name] = value
-            rows = (
-                await transaction.connection.execute(
-                    text(
-                        "SELECT v.snapshot_json, zeek_message_search.display_text, "
-                        "bm25(zeek_message_search) AS rank FROM zeek_message_search "
-                        "JOIN zeek_messages m ON m.id = zeek_message_search.message_id "
-                        "JOIN zeek_session_messages sm ON sm.message_id = m.id "
-                        "JOIN zeek_sessions s ON s.id = sm.session_id "
-                        "JOIN zeek_message_versions v ON v.message_id = m.id "
-                        "AND v.version = zeek_message_search.version "
-                        "AND v.version = coalesce(sm.frozen_version, m.version) WHERE "
-                        + " AND ".join(filters)
-                        + " ORDER BY rank, sm.session_id, sm.ordinal"
-                    ),
-                    parameters,
-                )
-            ).mappings()
-            return [
-                MessageHit(
-                    message=Message.model_validate(json.loads(row["snapshot_json"])),
-                    snippet=row["display_text"][:500],
-                    score=-float(row["rank"]),
-                ).model_dump(mode="json")
-                for row in rows
-            ]
+            hits = await search_message_versions(
+                transaction.connection,
+                expression,
+                workspace_id=workspace_id,
+                session_id=session_id,
+                role=role,
+                agent_name=agent_name,
+            )
+            return [hit.model_dump(mode="json") for hit in hits]
 
         return await self.paginator.page(
             {

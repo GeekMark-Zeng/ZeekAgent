@@ -112,7 +112,10 @@ session_messages = Table(
 message_versions = Table(
     "zeek_message_versions",
     metadata,
-    Column("message_id", String, ForeignKey("zeek_messages.id"), primary_key=True),
-    Column("version", Integer, primary_key=True),
+    # FTS row IDs must remain stable when VACUUM rebuilds the database.
+    Column("search_id", Integer, primary_key=True),
+    Column("message_id", String, ForeignKey("zeek_messages.id"), nullable=False),
+    Column("version", Integer, nullable=False),
     Column("snapshot_json", JSON, nullable=False),
+    UniqueConstraint("message_id", "version", name="uq_zeek_message_version"),
 )

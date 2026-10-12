@@ -2,12 +2,11 @@
 
 from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import JSON, delete, select, text, update
+from sqlalchemy import JSON, delete, select, update
 
 from zeekagent.application.jobs import JobLease
 from zeekagent.domain.file_snapshots import SnapshotBlob
 from zeekagent.domain.jobs import SessionDeleteJobResult
-from zeekagent.domain.serialization import canonical_json
 from zeekagent.persistence import conversation_tables as history
 from zeekagent.persistence.artifact_tables import artifacts
 from zeekagent.persistence.file_snapshots import SnapshotContentStore
@@ -21,6 +20,7 @@ from zeekagent.persistence.lifecycle_records import (
     strings,
 )
 from zeekagent.persistence.operation_tables import retention_pins
+from zeekagent.persistence.search import remove_unretained_message_indexes
 from zeekagent.persistence.tables import events, idempotency, metadata
 from zeekagent.persistence.transactions import Transaction
 from zeekagent.persistence.working_copy_tables import file_snapshots
@@ -76,19 +76,6 @@ async def purge_messages(transaction: Transaction, session_id: str) -> tuple[int
     await transaction.connection.execute(
         delete(history.session_messages).where(history.session_messages.c.session_id == session_id)
     )
-    # FTS5 does not index these metadata columns. Resolve row IDs once, then delete
-    # by its indexed rowid instead of rescanning the entire history for each version.
-    indexed: dict[str, list[tuple[int, int]]] = {}
-    if candidates:
-        for rowid, message_id, version in await transaction.connection.execute(
-            text(
-                "SELECT rowid, message_id, version FROM zeek_message_search "
-                "WHERE message_id IN (SELECT value FROM json_each(:ids))"
-            ),
-            {"ids": canonical_json(sorted(candidates))},
-        ):
-            indexed.setdefault(message_id, []).append((rowid, version))
-    obsolete: list[int] = []
     deleted = retained = 0
     for identifier in candidates:
         current = (
@@ -119,14 +106,12 @@ async def purge_messages(transaction: Transaction, session_id: str) -> tuple[int
             )
         ).scalars()
         versions.update(int(value.rsplit(":", 1)[1]) for value in pinned)
+        await remove_unretained_message_indexes(transaction.connection, identifier, versions)
         await transaction.connection.execute(
             delete(history.message_versions).where(
                 history.message_versions.c.message_id == identifier,
                 history.message_versions.c.version.not_in(versions),
             )
-        )
-        obsolete.extend(
-            rowid for rowid, version in indexed.get(identifier, []) if version not in versions
         )
         if versions:
             retained += 1
@@ -152,14 +137,6 @@ async def purge_messages(transaction: Transaction, session_id: str) -> tuple[int
                 delete(history.messages).where(history.messages.c.id == identifier)
             )
             deleted += 1
-    for offset in range(0, len(obsolete), 1000):
-        await transaction.connection.execute(
-            text(
-                "DELETE FROM zeek_message_search "
-                "WHERE rowid IN (SELECT value FROM json_each(:rows))"
-            ),
-            {"rows": canonical_json([rowid for rowid in obsolete[offset : offset + 1000]])},
-        )
     return deleted, retained
 
 

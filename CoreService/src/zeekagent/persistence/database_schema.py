@@ -122,7 +122,7 @@ from zeekagent.persistence import (
 )
 from zeekagent.persistence.tables import metadata
 
-SCHEMA_REVISION = "current-1"
+SCHEMA_REVISION = "current-2"
 schema_version = Table(
     "zeek_schema_version",
     metadata,
@@ -182,7 +182,7 @@ async def initialize_schema(engine: AsyncEngine) -> None:
         await connection.run_sync(metadata.create_all)
         await connection.exec_driver_sql(
             "CREATE VIRTUAL TABLE zeek_message_search USING fts5("
-            "message_id UNINDEXED, version UNINDEXED, tokens, display_text UNINDEXED, "
+            "tokens, content='', "
             "tokenize='unicode61 remove_diacritics 2')"
         )
         await connection.exec_driver_sql(
