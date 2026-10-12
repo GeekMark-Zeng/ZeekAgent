@@ -56,13 +56,22 @@
   box-shadow: none;
   font-size: 11px;
 }
-.trace-toolbar select {
-  width: 115px;
+.trace-search input:focus-visible {
+  outline: none;
+}
+.trace-toolbar .trace-category-picker {
+  width: 130px;
   min-width: 0;
-  flex: 0 1 115px;
+  flex: 0 1 130px;
   height: 31px;
   padding: 3px 8px;
+  border-radius: 5px;
+  background: var(--surface);
   font-size: 11px;
+}
+.trace-category-picker .menu-select-value {
+  flex: 1;
+  text-align: left;
 }
 .trace-overview {
   padding: 0 12px 10px;
@@ -338,9 +347,9 @@
     gap: 6px;
     padding-inline: 8px;
   }
-  .trace-toolbar select {
-    flex-basis: 92px;
-    width: 92px;
+  .trace-toolbar .trace-category-picker {
+    flex-basis: 120px;
+    width: 120px;
   }
   .trace-detail-metadata time {
     display: none;

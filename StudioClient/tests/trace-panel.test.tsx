@@ -85,6 +85,56 @@ function setup(rows = messages, selectedInvocationId = "") {
   };
 }
 
+it("filters the trace through the themed category menu and restores all steps", () => {
+  setup([
+    ...messages,
+    {
+      id: "user",
+      role: "user",
+      content_blocks: [{ type: "text", text: "Inspect the game" }],
+    },
+  ]);
+  const trigger = screen.getByRole("button", { name: "Trace category" });
+  fireEvent.click(trigger);
+  const menu = within(screen.getByRole("listbox", { name: "Trace category" }));
+  expect(
+    menu
+      .getByRole("option", { name: "All steps" })
+      .getAttribute("aria-selected"),
+  ).toBe("true");
+  fireEvent.click(menu.getByRole("option", { name: "Tool" }));
+  expect(screen.queryByRole("listbox")).toBeNull();
+  expect(screen.queryByText("Inspect the game")).toBeNull();
+  expect(
+    screen.getByRole("button", { name: /Read file.*Succeeded/ }),
+  ).toBeTruthy();
+  expect(document.activeElement).toBe(trigger);
+  fireEvent.click(trigger);
+  fireEvent.click(screen.getByRole("option", { name: "All steps" }));
+  expect(screen.getByText("Inspect the game")).toBeTruthy();
+});
+
+it("allows keyboard category selection and closes on Escape without changing it", () => {
+  setup();
+  const trigger = screen.getByRole("button", { name: "Trace category" });
+  fireEvent.keyDown(trigger, { key: "ArrowDown" });
+  expect(document.activeElement).toBe(
+    screen.getByRole("option", { name: "All steps" }),
+  );
+  fireEvent.keyDown(document.activeElement!, { key: "ArrowDown" });
+  fireEvent.keyDown(document.activeElement!, { key: "Enter" });
+  expect(trigger.textContent).toContain("Input");
+  expect(
+    screen.queryByRole("button", { name: /Read file.*Succeeded/ }),
+  ).toBeNull();
+  fireEvent.keyDown(trigger, { key: "ArrowUp" });
+  fireEvent.keyDown(document.activeElement!, { key: "ArrowDown" });
+  fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+  expect(screen.queryByRole("listbox")).toBeNull();
+  expect(trigger.textContent).toContain("Input");
+  expect(document.activeElement).toBe(trigger);
+});
+
 it("follows the actual bottom after selecting latest and appending a recorded step", () => {
   const view = setup();
   const list = screen.getByRole("list", { name: "Recorded trace" });

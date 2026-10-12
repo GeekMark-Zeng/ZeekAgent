@@ -9,6 +9,7 @@ import {
 import { Localized, useTranslation } from "../../i18n";
 import { text } from "../../state/records";
 import { Button, Glyph } from "../../ui";
+import { MenuSelect } from "../shared/MenuSelect";
 import { mainContextInvocation } from "./context-owners";
 import { ContextOwnerLabel } from "./ContextOwner";
 import { TraceDetailRow } from "./trace-detail";
@@ -217,21 +218,26 @@ export function RunTracePanel({
               }}
             />
           </label>
-          <select
-            aria-label="Trace category"
+          <MenuSelect
+            label="Trace category"
+            icon="menu"
+            className="trace-category-picker"
+            panelWidth={200}
             value={category}
-            onChange={(event) => {
-              setCategory(event.target.value as TraceFilter);
+            options={[
+              { value: "all", label: t("All steps") },
+              ...(Object.keys(traceCategories) as TraceCategory[]).map(
+                (key) => ({
+                  value: key,
+                  label: t(traceCategories[key]),
+                }),
+              ),
+            ]}
+            onChange={(value) => {
+              setCategory(value as TraceFilter);
               choosePage(0);
             }}
-          >
-            <option value="all">All steps</option>
-            {(Object.keys(traceCategories) as TraceCategory[]).map((key) => (
-              <option key={key} value={key}>
-                {t(traceCategories[key])}
-              </option>
-            ))}
-          </select>
+          />
         </div>
         {filtered.length > 0 && (
           <TraceOverview
