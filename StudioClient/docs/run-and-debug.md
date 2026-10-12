@@ -4,6 +4,8 @@ S77（2026-10-10）：客户端自动保存 Rust panic 回溯、连接故障和�
 
 2026-10-12：应用只支持当前数据格式，旧开发数据库不自动升级。请保留旧数据，按下面的独立 profile 命令验证；目录职责见[项目结构](../../docs/project-structure.md)，临时日志和测试数据规则见[开发产物管理](../../docs/development-artifacts.md)。
 
+S96：数据格式不匹配时，连接窗口明确显示原因和数据目录。重试同一旧目录不会修复格式；应保留原目录后选择干净profile，不删除数据库或恢复旧升级链。本机默认开发目录已单独保留并恢复连接，过程见[内置服务启动修复](../../docs/verification/2026-10-12-service-startup.md)。
+
 适用于 Windows x64，更新日期：2026-10-12。命令以仓库位于 `C:\Repos\AgentExplorer\ZeekAgent` 为例。
 
 ## 客户端会一起启动 CoreService 吗？

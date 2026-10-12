@@ -130,6 +130,10 @@ schema_version = Table(
 )
 
 
+class DatabaseFormatError(RuntimeError):
+    """The existing database cannot be opened by this service runtime."""
+
+
 def framework_versions() -> dict[str, str]:
     return {
         package: version(package)
@@ -154,7 +158,7 @@ def require_current_database(database: Path, *, immutable: bool = False) -> None
             else None
         )
         if revision != (SCHEMA_REVISION,):
-            raise RuntimeError(
+            raise DatabaseFormatError(
                 "This service requires a fresh data directory or its current database format. "
                 "The existing database was left unchanged. Select a new development profile."
             )
@@ -162,7 +166,7 @@ def require_current_database(database: Path, *, immutable: bool = False) -> None
             "SELECT value_json FROM zeek_service_meta WHERE key = ?", ("framework_versions",)
         ).fetchone()
         if stored is not None and json.loads(stored[0]) != framework_versions():
-            raise RuntimeError(
+            raise DatabaseFormatError(
                 "The saved framework state does not match the installed runtime. "
                 "Select a fresh development data directory; the existing database was preserved."
             )

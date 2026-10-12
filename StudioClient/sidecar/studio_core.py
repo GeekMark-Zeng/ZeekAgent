@@ -2,6 +2,7 @@
 
 import argparse
 import asyncio
+from contextlib import asynccontextmanager
 import json
 import os
 from pathlib import Path
@@ -28,6 +29,7 @@ async def serve(data_dir: Path, nonce: str, control_pipe: BinaryIO) -> None:
     import uvicorn
     from zeekagent.api.app import create_app
     from zeekagent.config import AppSettings
+    from zeekagent.persistence.database_schema import DatabaseFormatError
 
     listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     try:
@@ -37,8 +39,26 @@ async def serve(data_dir: Path, nonce: str, control_pipe: BinaryIO) -> None:
             os.environ.pop(name, None)
         values = AppSettings.from_environment().model_dump()
         values.update(host="127.0.0.1", port=port, data_dir=data_dir, allowed_origins=[])
+        app = create_app(AppSettings.model_validate(values))
+        original_lifespan = app.router.lifespan_context
+
+        @asynccontextmanager
+        async def report_startup(application):
+            started = False
+            try:
+                async with original_lifespan(application) as state:
+                    started = True
+                    yield state
+            except DatabaseFormatError:
+                if not started:
+                    print("STUDIO_CORE_ERROR " + json.dumps({
+                        "nonce": nonce, "reason": "database_incompatible",
+                    }), flush=True)
+                raise
+
+        app.router.lifespan_context = report_startup
         server = uvicorn.Server(uvicorn.Config(
-            create_app(AppSettings.model_validate(values)), host="127.0.0.1", port=port,
+            app, host="127.0.0.1", port=port,
             workers=1, proxy_headers=False, access_log=False, timeout_graceful_shutdown=8,
         ))
         loop = asyncio.get_running_loop()

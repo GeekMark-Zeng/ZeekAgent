@@ -146,6 +146,36 @@ async fn occupied_data_directory_reports_startup_failure_without_touching_the_ow
 
 #[tokio::test]
 #[ignore = "Requires npm run prepare:sidecar; launches the bundled service"]
+async fn incompatible_database_reports_actionable_failure_and_preserves_existing_data() {
+    let directory = tempfile::tempdir().unwrap();
+    let paths = paths(directory.path());
+    std::fs::create_dir(&paths.data_dir).unwrap();
+    let database = paths.data_dir.join("zeek.db");
+    let created = std::process::Command::new(paths.runtime.join("python.exe"))
+        .args([
+            "-I",
+            "-c",
+            "import sqlite3, sys; c = sqlite3.connect(sys.argv[1]); c.execute('CREATE TABLE preserved (value TEXT)'); c.execute(\"INSERT INTO preserved VALUES ('keep existing data')\"); c.commit(); c.close()",
+        ])
+        .arg(&database)
+        .output()
+        .unwrap();
+    assert!(created.status.success());
+    let original = std::fs::read(&database).unwrap();
+    let manager = ServiceManager::new(paths.clone()).unwrap();
+    let error = manager.connect(None, None).await.unwrap_err();
+    manager.shutdown().await;
+    assert_eq!(error.code, "sidecar_database_incompatible");
+    assert!(error.message.contains("new data directory"));
+    assert_eq!(
+        error.details["data_dir"],
+        paths.data_dir.display().to_string()
+    );
+    assert_eq!(std::fs::read(&database).unwrap(), original);
+}
+
+#[tokio::test]
+#[ignore = "Requires npm run prepare:sidecar; launches the bundled service"]
 async fn startup_deadline_cleans_up_the_process_and_releases_the_data_lock() {
     let directory = tempfile::tempdir().unwrap();
     let paths = paths(directory.path());

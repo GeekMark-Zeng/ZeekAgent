@@ -7,6 +7,7 @@
 | [项目结构](docs/project-structure.md) | 目录职责、依赖边界和新增文件的归属 |
 | [开发产物管理](docs/development-artifacts.md) | 日志、报告、截图、隔离数据目录及 Git 排除规则 |
 | [本轮复审记录](docs/verification/2026-10-12-cleanup.md) | 2026-10-12 清理复核、修复和验证结果 |
+| [内置服务启动修复](docs/verification/2026-10-12-service-startup.md) | 旧数据保留、默认开发环境恢复与启动错误提示 |
 | [CoreService](CoreService/README.md) | Python 服务安装、启动、API 和服务设计 |
 | [StudioClient](StudioClient/README.md) | 桌面客户端运行、构建、测试和界面文档 |
 

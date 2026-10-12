@@ -20,6 +20,18 @@ struct Ready {
     pid: u32,
 }
 
+#[derive(Deserialize)]
+struct StartupFailure {
+    nonce: String,
+    reason: StartupFailureReason,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum StartupFailureReason {
+    DatabaseIncompatible,
+}
+
 impl OwnedService {
     pub async fn start(
         paths: &SidecarPaths,
@@ -88,6 +100,23 @@ impl OwnedService {
         let mut lines = BufReader::new(stdout).lines();
         let ready = tokio::time::timeout(timeout, async {
             while let Some(line) = lines.next_line().await? {
+                if let Some(payload) = line.strip_prefix("STUDIO_CORE_ERROR ") {
+                    let failure: StartupFailure = serde_json::from_str(payload).map_err(|_| {
+                        ClientError::new("sidecar_protocol", "Invalid sidecar startup message.")
+                    })?;
+                    if failure.nonce != nonce {
+                        return Err(ClientError::new(
+                            "sidecar_protocol",
+                            "Sidecar startup identity did not match this launch.",
+                        ));
+                    }
+                    return Err(match failure.reason {
+                        StartupFailureReason::DatabaseIncompatible => ClientError::new(
+                            "sidecar_database_incompatible",
+                            "This data directory cannot be opened by the current service. Existing files were preserved. Use a new data directory.",
+                        ),
+                    });
+                }
                 if let Some(payload) = line.strip_prefix("STUDIO_CORE_READY ") {
                     let ready: Ready = serde_json::from_str(payload).map_err(|_| {
                         ClientError::new("sidecar_protocol", "Invalid sidecar readiness message.")

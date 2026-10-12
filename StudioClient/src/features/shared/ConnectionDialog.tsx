@@ -31,6 +31,13 @@ export function ConnectionDialog() {
     "log_path" in errorDetails
       ? String(errorDetails.log_path)
       : null;
+  const errorDataDir =
+    errorDetails &&
+    typeof errorDetails === "object" &&
+    "data_dir" in errorDetails &&
+    typeof errorDetails.data_dir === "string"
+      ? errorDetails.data_dir
+      : null;
   const panel = useRef<HTMLElement>(null);
   useModalFocus(panel, () => setShowConnection(false));
   return (
@@ -82,9 +89,6 @@ export function ConnectionDialog() {
                 <Field label="Service URL">
                   <code>{serviceConnection.endpoint}</code>
                 </Field>
-                <Field label="Service data directory">
-                  <code>{serviceConnection.data_dir}</code>
-                </Field>
               </>
             )}
             {!desktopAvailable() && (
@@ -97,6 +101,12 @@ export function ConnectionDialog() {
                 {connectionError.message}
               </p>
             )}
+            {mode === "managed" &&
+              (errorDataDir || serviceConnection?.data_dir) && (
+                <Field label="Service data directory">
+                  <code>{errorDataDir || serviceConnection?.data_dir}</code>
+                </Field>
+              )}
             {(errorLog ||
               (mode === "managed" && serviceConnection?.log_path)) && (
               <Field label="Service log">

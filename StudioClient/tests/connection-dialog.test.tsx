@@ -4,16 +4,23 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { ConnectionDialog } from "../src/features/shared/ConnectionDialog";
 import { clientContext, ClientTestContext } from "./client-test-context";
 import { PreferencesProvider } from "../src/preferences";
+import { ServiceError } from "../src/bridge/protocol";
 
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   localStorage.clear();
 });
-function setup() {
+function setup(connectionError: ServiceError | null = null) {
   vi.stubGlobal("isTauri", true);
-  localStorage.setItem("zeek-studio-appearance", JSON.stringify({ language: "en" }));
-  const context = clientContext();
+  localStorage.setItem(
+    "zeek-studio-appearance",
+    JSON.stringify({ language: "en" }),
+  );
+  const context = clientContext({
+    connectionError,
+    connected: !connectionError,
+  });
   render(
     <PreferencesProvider>
       <ClientTestContext value={context}>
@@ -45,4 +52,23 @@ it("lets the user explicitly select an external service and submit its address",
   expect(
     screen.getByText("Studio does not start or stop external services."),
   ).toBeTruthy();
+});
+
+it("shows the preserved data directory when the bundled service cannot open its database", () => {
+  const message =
+    "This data directory cannot be opened by the current service. Existing files were preserved. Use a new data directory.";
+  setup(
+    new ServiceError({
+      code: "sidecar_database_incompatible",
+      message,
+      retryable: false,
+      details: {
+        data_dir: "C:/studio/core-dev",
+        log_path: "C:/studio/logs/core-dev.log",
+      },
+    }),
+  );
+  expect(screen.getByRole("alert").textContent).toBe(message);
+  expect(screen.getByText("C:/studio/core-dev")).toBeTruthy();
+  expect(screen.getByText("C:/studio/logs/core-dev.log")).toBeTruthy();
 });
