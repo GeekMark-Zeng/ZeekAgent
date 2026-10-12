@@ -23,10 +23,6 @@ import { ResourceDeleteDialog } from "../workspaces/ResourceDeleteDialog";
 import { WorkspaceManager } from "../workspaces/WorkspaceManager";
 import { WorkspaceEditDialog } from "../workspaces/WorkspaceEditDialog";
 import {
-  rememberFirstMode,
-  useModeDefault,
-} from "../conversation/mode-defaults";
-import {
   chooseDirectory,
   uploadFile,
   downloadFile,
@@ -85,14 +81,6 @@ function ActionForm() {
         (spec.body ? defaultValue(spec.body) : undefined)),
   );
   const [path, setPath] = useState(dialog.options?.path || {});
-  const modeDefault = useModeDefault(
-    text(record(body).workspace_id),
-    spec.id === "createSessionFromMessage",
-  );
-  const modeRequired =
-    spec.id === "createSessionFromMessage" &&
-    !text(record(body).mode) &&
-    !modeDefault.mode;
   const [query, setQuery] = useState(dialog.options?.query || {});
   const [headers, setHeaders] = useState(dialog.options?.headers || {});
   const [busy, setBusy] = useState(false);
@@ -169,8 +157,6 @@ function ActionForm() {
         spec.id === "createSessionFromMessage"
           ? await (async () => {
               setSessionAttempted(true);
-              if (text(record(submitted).mode) && !modeDefault.mode)
-                await rememberFirstMode(api, text(record(submitted).mode));
               return {
                 data: await sessionCreation.current.ensure(
                   api,
@@ -491,7 +477,6 @@ function ActionForm() {
                 primary
                 disabled={
                   blocked ||
-                  modeRequired ||
                   (spec.id === "createSessionFromMessage" &&
                     sessionCreation.current.retired)
                 }

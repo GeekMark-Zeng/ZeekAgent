@@ -1,0 +1,5 @@
+{
+  "Agent defaults": "Agent \u9ed8\u8ba4\u8bbe\u7f6e",
+  "Default agent mode": "\u9ed8\u8ba4 Agent \u6a21\u5f0f",
+  "Used for new conversations without a workspace override. Existing conversations keep their selected mode.": "\u7528\u4e8e\u672a\u5355\u72ec\u914d\u7f6e\u6a21\u5f0f\u7684\u65b0\u4f1a\u8bdd\uff1b\u5df2\u6709\u4f1a\u8bdd\u4fdd\u7559\u5f53\u524d\u6a21\u5f0f\u3002"
+}

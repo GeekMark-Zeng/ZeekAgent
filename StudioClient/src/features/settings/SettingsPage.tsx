@@ -16,6 +16,7 @@ import { ProviderSettings } from "../providers/ProviderSettings";
 import { ModelAssignments } from "./ModelAssignments";
 import { MemorySettings } from "./MemorySettings";
 import { WorkspaceSettings } from "./WorkspaceSettings";
+import { DefaultAgentMode } from "./DefaultAgentMode";
 import { request } from "../../bridge/channel-client";
 import { settingsChanges } from "./settings-draft";
 import {
@@ -69,6 +70,7 @@ export function SettingsPage({
         body,
       });
       api.set("getServiceSettings", {}, response.data);
+      if ("default_agent" in body) api.refresh("getWorkspaceConfiguration");
       setBase(record(response.data));
       setDraft(
         editableValues(
@@ -131,6 +133,14 @@ export function SettingsPage({
         )}
         {tab === "General" ? (
           <div className="settings-body">
+            <DefaultAgentMode
+              value={draft}
+              disabled={!settings.loaded || busy}
+              onChange={update}
+            />
+            {settings.error && (
+              <p className="error-panel">{settings.error.message}</p>
+            )}
             <h3>Appearance</h3>
             <p className="muted">One workspace. Two ways to see it.</p>
             <div className="theme-options">

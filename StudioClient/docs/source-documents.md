@@ -14,7 +14,7 @@ All 145 Markdown documents linked by CoreService/docs/README.md were read to bui
 | [Build 执行效率与验证边界（v36）](../../CoreService/docs/implementation/build-efficiency.md) | 优化依据与测量范围; 当前 LangGraph 节点流程; Build 默认直接实施，独立 Plan 按用户意图进入; 同一文件的批量 CAS 编辑; 仅改变模型请求的写入历史投影 | 1029fdfabab2 |
 | [Verification report recovery (S83)](../../CoreService/docs/implementation/verification-report-recovery.md) | Observed failure; Recovery behavior; Compatibility and verification | e0fa6ddcb384 |
 | [Build 模式 v40：任务边界与安全交接](../../CoreService/docs/implementation/build-modes-v40.md) | 用户可见行为; 服务端边界; 执行效率与质量; 验证记录; 桌面分发 | 52e4693e6a25 |
-| [UltraBuild 与 DeepBuild 最终设计](../../CoreService/docs/architecture/build-modes-design.md) | 1. 已确认的选择; 2. 会话、任务和执行段; 3. 任务边界和生命周期; 4. 两层文件保护; 5. 当前任务安全切换 | 3389f491f7c9 |
+| [UltraBuild 与 DeepBuild 最终设计](../../CoreService/docs/architecture/build-modes-design.md) | 1. 已确认的选择; 2. 会话、任务和执行段; 3. 任务边界和生命周期; 4. 两层文件保护; 5. 当前任务安全切换 | c74437094f37 |
 | [DeepBuild 参考 Deep Agents 的设计评估](../../CoreService/docs/architecture/deepbuild-deepagents-evaluation.md) | 一 Deep Agents 的哪些设计值得参考; 二 建议如何区分 DeepBuild 与 UltraBuild; 三 DeepBuild 什么时候使用子 Agent; 四 上下文与状态如何保持连续; 五 UltraBuild 也可以参考官方异步机制 | 970fe49c003d |
 | [UltraBuild 开发协作详细设计草案](../../CoreService/docs/architecture/developer-multi-agent-design.md) | 一 已确认的要求与建议结论; 二 当前能力与需要补齐的机制; 三 主 Agent 如何判断是否委派; 四 任务合约与职责划分; 五 文件归属贯穿整个任务 | 28d15191c24b |
 | [UltraBuild 与 DeepBuild：v39 实施说明](../../CoreService/docs/implementation/build-modes-v39.md) | 模式和兼容; 动态协调; 文件归属与读取; 验证与主 Agent修复; 首版边界 | e700deaf0264 |

@@ -20,7 +20,7 @@ import { MarkdownMessage } from "../../MarkdownMessage";
 import "./plan-outcome.css";
 import { agentModeOptions, implementationMode } from "../shared/agent-modes";
 import { MenuSelect } from "../shared/MenuSelect";
-import { rememberFirstMode, useModeDefault } from "./mode-defaults";
+import { useModeDefault } from "./mode-defaults";
 
 const attempts = new Map<string, RequestOptions>();
 export function PlanOutcome({
@@ -171,8 +171,6 @@ export function PlanOutcome({
           );
         const mode =
           selectedMode || implementationMode(latest.mode) || implementation;
-        if (!defaults.mode) await rememberFirstMode(api, mode);
-        if (!current(generation)) return;
         attempt = {
           path,
           requestId: crypto.randomUUID(),

@@ -13,6 +13,8 @@ export const menuControlIcons = {
   close: "close",
   reset: { resource: "layout", action: "reset" },
   build: "code",
+  ultrabuild: "users",
+  deepbuild: "brain",
   plan: "tree",
   defaultModel: "sparkle",
   steer: "right",

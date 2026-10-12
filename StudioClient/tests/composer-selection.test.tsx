@@ -364,7 +364,7 @@ it("offers UltraBuild and DeepBuild while retaining the selected historical Buil
 });
 
 it.each(["running", "paused"])(
-  "switches the current task safely while %s without changing future defaults",
+  "switches the current task safely while %s through a single handoff",
   async (status) => {
     const { mutate } = setup({
       id: "active-run",
@@ -378,7 +378,7 @@ it.each(["running", "paused"])(
     fireEvent.click(picker);
     expect(
       screen.getByText(
-        "Switch this task safely. The default for new tasks stays unchanged.",
+        "Switch safely. Following tasks will keep the selected mode.",
       ),
     ).toBeTruthy();
     fireEvent.click(

@@ -29,12 +29,16 @@ const limits = {
   checkpoints_per_thread: 100,
   upgrade_backups: 5,
 };
-function show(overrides: Record<string, unknown> = {}) {
+function show(
+  overrides: Record<string, unknown> = {},
+  agents: Record<string, unknown>[] = [],
+) {
   localStorage.setItem(
     "zeek-studio-appearance",
     JSON.stringify({ language: "en" }),
   );
   const context = clientContext({ connected: false });
+  context.api.set("listAgents", {}, { items: agents });
   context.api.set(
     "getServiceSettings",
     {},
@@ -83,6 +87,7 @@ function show(overrides: Record<string, unknown> = {}) {
       </ClientTestContext>
     </PreferencesProvider>,
   );
+  return context;
 }
 it("separates execution limits from data retention settings", () => {
   show();
@@ -102,16 +107,87 @@ it("separates execution limits from data retention settings", () => {
   ).toBeNull();
 });
 
-it("saves the explicit conversation default and build specialist budget without raising the global limit", async () => {
+it("shows DeepBuild when the default is unset without saving on page load", () => {
+  show({ default_agent: null });
+  expect(
+    screen.getByRole("button", { name: "Default agent mode" }).textContent,
+  ).toContain("DeepBuild");
+  expect(screen.queryByRole("button", { name: "Save changes" })).toBeNull();
+  expect(bridge.request).not.toHaveBeenCalled();
+});
+
+it("saves a default mode only after confirmation and leaves existing sessions alone", async () => {
+  const context = show({ default_agent: null });
+  const refresh = vi.spyOn(context.api, "refresh");
+  bridge.request.mockResolvedValue({
+    status: 200,
+    headers: {},
+    data: { version: 2, default_agent: "ultrabuild" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Default agent mode" }));
+  expect(screen.queryByRole("option", { name: "Choose mode" })).toBeNull();
+  fireEvent.click(screen.getByRole("option", { name: "UltraBuild" }));
+  expect(bridge.request).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+  await waitFor(() =>
+    expect(bridge.request).toHaveBeenCalledExactlyOnceWith(
+      "patchServiceSettings",
+      {
+        headers: { "If-Match": '"1"' },
+        body: { default_agent: "ultrabuild" },
+      },
+    ),
+  );
+  expect(refresh).toHaveBeenCalledWith("getWorkspaceConfiguration");
+  expect(
+    screen.getByRole("button", { name: "Default agent mode" }).textContent,
+  ).toContain("UltraBuild");
+});
+
+it("keeps an explicit custom default visible when its agent is unavailable", () => {
+  show({ default_agent: "custom-main" });
+  expect(
+    screen.getByRole("button", { name: "Default agent mode" }).textContent,
+  ).toContain("custom-main");
+  fireEvent.click(screen.getByRole("button", { name: "Default agent mode" }));
+  const current = screen.getByRole("option", {
+    name: "custom-main",
+  }) as HTMLButtonElement;
+  expect(current.getAttribute("aria-selected")).toBe("true");
+  expect(current.disabled).toBe(true);
+  expect(bridge.request).not.toHaveBeenCalled();
+});
+
+it("offers configured main agents without exposing subagents as default modes", () => {
+  show({ default_agent: "plan" }, [
+    {
+      enabled: true,
+      definition: { name: "custom-main", type: "main" },
+      source: { scope: "user_zeek" },
+    },
+    {
+      enabled: true,
+      definition: { name: "reviewer", type: "subagent" },
+      source: { scope: "user_zeek" },
+    },
+  ]);
+  expect(
+    screen.getByRole("button", { name: "Default agent mode" }).textContent,
+  ).toContain("Plan");
+  fireEvent.click(screen.getByRole("button", { name: "Default agent mode" }));
+  expect(screen.getByRole("option", { name: "custom-main" })).toBeTruthy();
+  expect(screen.queryByRole("option", { name: "reviewer" })).toBeNull();
+});
+
+it("saves the build specialist budget without raising the global limit", async () => {
   show({
     default_agent: null,
     limits: { ...limits, build_subagents_per_run: 2 },
   });
   fireEvent.click(screen.getByRole("tab", { name: "Execution" }));
-  fireEvent.change(
-    screen.getByRole("textbox", { name: "Default for new conversations" }),
-    { target: { value: "deepbuild" } },
-  );
+  expect(
+    screen.queryByRole("textbox", { name: "Default for new conversations" }),
+  ).toBeNull();
   fireEvent.change(
     screen.getByRole("spinbutton", { name: "Concurrent build specialists" }),
     { target: { value: "3" } },
@@ -121,7 +197,6 @@ it("saves the explicit conversation default and build specialist budget without 
     expect(bridge.request).toHaveBeenCalledWith("patchServiceSettings", {
       headers: { "If-Match": '"1"' },
       body: {
-        default_agent: "deepbuild",
         limits: { ...limits, build_subagents_per_run: 3 },
       },
     }),

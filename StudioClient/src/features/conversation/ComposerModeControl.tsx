@@ -5,7 +5,7 @@ import { text, type RecordValue } from "../../state/records";
 import { Localized, useTranslation } from "../../i18n";
 import { MenuSelect } from "../shared/MenuSelect";
 import { agentModeOptions } from "../shared/agent-modes";
-import { rememberFirstMode, useModeDefault } from "./mode-defaults";
+import { useModeDefault } from "./mode-defaults";
 import { modeSwitchPending, switchRunMode } from "./RunModeSwitch";
 import { LoadMore } from "../shared/LoadMore";
 import { Button } from "../../ui";
@@ -15,7 +15,6 @@ export function ComposerModeControl({
   run,
   running,
   disabled,
-  draft,
   onChange,
   onBusy,
 }: {
@@ -23,7 +22,6 @@ export function ComposerModeControl({
   run: RecordValue;
   running: boolean;
   disabled: boolean;
-  draft: boolean;
   onChange: (body: RecordValue) => Promise<void>;
   onBusy: (busy: boolean) => void;
 }) {
@@ -58,8 +56,6 @@ export function ComposerModeControl({
     (option) =>
       !running || ["ultrabuild", "deepbuild", mode].includes(option.value),
   );
-  if (!mode)
-    options.unshift({ value: "", label: t("Choose mode"), disabled: true });
   const choose = async (value: string) => {
     if (pending.current || disabled || !connected || switching) return;
     const started = epoch.current;
@@ -68,10 +64,7 @@ export function ComposerModeControl({
     onBusy(true);
     try {
       if (running && run.id) await switchRunMode(api, run, value);
-      else {
-        if (draft && !defaults.mode) await rememberFirstMode(api, value);
-        if (started === epoch.current) await onChange({ mode: value });
-      }
+      else if (started === epoch.current) await onChange({ mode: value });
     } catch (error) {
       if (started === epoch.current)
         notice(error instanceof Error ? error.message : String(error));
@@ -95,67 +88,33 @@ export function ComposerModeControl({
       busy={busy}
       hint={
         running
-          ? "Switch this task safely. The default for new tasks stays unchanged."
-          : draft && !defaults.mode
-            ? "Choose a mode once. Your choice will be remembered."
-            : "Mode for the next task"
+          ? "Switch safely. Following tasks will keep the selected mode."
+          : undefined
       }
       onChange={(value) => void choose(value)}
       footer={
-        <Localized>
-          {!draft && (
-            <div className="mode-default-control">
-              <span>Default for new tasks</span>
-              <select
-                aria-label="Default for new tasks"
-                value={text(session.mode)}
-                disabled={disabled || busy || !connected}
-                onKeyDown={(event) => event.stopPropagation()}
-                onChange={(event) =>
-                  void onChange({ mode: event.target.value })
+        agents.error || agents.row.next_cursor ? (
+          <Localized>
+            {agents.error ? (
+              <Button
+                icon="refresh"
+                onClick={() =>
+                  void agents.reload().catch((error) => notice(error.message))
                 }
               >
-                {!session.mode && (
-                  <option value="" disabled>
-                    {t("Choose mode")}
-                  </option>
-                )}
-                {agentModeOptions(agents.rows, text(session.mode), t).map(
-                  (option) => (
-                    <option
-                      key={option.value}
-                      value={option.value}
-                      disabled={option.disabled}
-                    >
-                      {option.label}
-                    </option>
-                  ),
-                )}
-              </select>
-              <small>
-                Changing this default does not switch the current task.
-              </small>
-            </div>
-          )}
-          {agents.error ? (
-            <Button
-              icon="refresh"
-              onClick={() =>
-                void agents.reload().catch((error) => notice(error.message))
-              }
-            >
-              Retry
-            </Button>
-          ) : (
-            <LoadMore
-              operation="listAgents"
-              options={
-                workspaceId ? { query: { workspace_id: workspaceId } } : {}
-              }
-              data={agents.data}
-            />
-          )}
-        </Localized>
+                Retry
+              </Button>
+            ) : (
+              <LoadMore
+                operation="listAgents"
+                options={
+                  workspaceId ? { query: { workspace_id: workspaceId } } : {}
+                }
+                data={agents.data}
+              />
+            )}
+          </Localized>
+        ) : undefined
       }
     />
   );

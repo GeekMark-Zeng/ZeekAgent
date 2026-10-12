@@ -24,6 +24,7 @@ import workspaceSettings from "./locales/workspace-settings.zh.json";
 import settingsModelMemory from "./locales/settings-model-memory.zh.json";
 import settingsProvidersUi from "./locales/settings-providers-ui.zh.json";
 import settingsSections from "./locales/settings-sections.zh.json";
+import settingsDefaultMode from "./locales/settings-default-mode.zh.json";
 
 const dictionary: Record<string, string> = {
   ...core,
@@ -42,6 +43,7 @@ const dictionary: Record<string, string> = {
   ...settingsModelMemory,
   ...settingsProvidersUi,
   ...settingsSections,
+  ...settingsDefaultMode,
 };
 const patterns: [RegExp, string][] = [
   [/^(\d+) configured models$/, "{1} configured models"],

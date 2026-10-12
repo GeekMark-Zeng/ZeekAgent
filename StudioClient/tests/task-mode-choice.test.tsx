@@ -51,53 +51,99 @@ function context() {
   return value;
 }
 
-it("requires the first mode choice and persists that explicit choice before enabling submission", async () => {
-  const value = context();
-  const mutate = vi.spyOn(value.api, "mutate").mockResolvedValue({
-    status: 200,
-    headers: {},
-    data: { version: 4, default_agent: "deepbuild" },
-  });
-  render(
-    <PreferencesProvider>
-      <ClientTestContext value={value}>
-        <Draft id="choose-first-mode" />
-      </ClientTestContext>
-    </PreferencesProvider>,
-  );
-  fireEvent.change(screen.getByRole("textbox", { name: "Message" }), {
-    target: { value: "Build a game" },
-  });
-  expect(
-    (screen.getByRole("button", { name: "Send message" }) as HTMLButtonElement)
-      .disabled,
-  ).toBe(true);
-  expect(
-    screen.getByRole("button", { name: "Agent mode" }).textContent,
-  ).toContain("Choose mode");
-  fireEvent.click(screen.getByRole("button", { name: "Agent mode" }));
-  fireEvent.click(screen.getByRole("option", { name: /DeepBuild/ }));
-  await waitFor(() =>
-    expect(mutate).toHaveBeenCalledWith(
-      "patchServiceSettings",
-      expect.objectContaining({
-        headers: { "If-Match": '"3"' },
-        body: { default_agent: "deepbuild" },
-      }),
-    ),
-  );
-  await waitFor(() =>
+it.each([
+  [null, "DeepBuild"],
+  ["ultrabuild", "UltraBuild"],
+])(
+  "uses %s as the configured draft default without a placeholder or implicit settings write",
+  async (configured, label) => {
+    const value = context();
+    value.api.set(
+      "getServiceSettings",
+      {},
+      { version: 3, default_agent: configured },
+    );
+    const mutate = vi.spyOn(value.api, "mutate");
+    render(
+      <PreferencesProvider>
+        <ClientTestContext value={value}>
+          <Draft id={`default-mode-${label}`} />
+        </ClientTestContext>
+      </PreferencesProvider>,
+    );
+    fireEvent.change(screen.getByRole("textbox", { name: "Message" }), {
+      target: { value: "Build a game" },
+    });
     expect(
       (
         screen.getByRole("button", {
           name: "Send message",
         }) as HTMLButtonElement
       ).disabled,
-    ).toBe(false),
+    ).toBe(false);
+    expect(
+      screen.getByRole("button", { name: "Agent mode" }).textContent,
+    ).toContain(label);
+    fireEvent.click(screen.getByRole("button", { name: "Agent mode" }));
+    expect(screen.queryByRole("option", { name: "Choose mode" })).toBeNull();
+    expect(
+      screen.queryByText("Choose a mode once. Your choice will be remembered."),
+    ).toBeNull();
+    fireEvent.click(
+      screen.getByRole("option", {
+        name: label === "DeepBuild" ? "UltraBuild" : "DeepBuild",
+      }),
+    );
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "Agent mode" }).textContent,
+      ).toContain(label === "DeepBuild" ? "UltraBuild" : "DeepBuild"),
+    );
+    expect(mutate).not.toHaveBeenCalled();
+  },
+);
+
+it("changes the selected session mode directly after a task completes", async () => {
+  const value = context();
+  const mutate = vi.spyOn(value.api, "mutate").mockResolvedValue({
+    status: 200,
+    headers: {},
+    data: { id: "s1", version: 5, mode: "deepbuild" },
+  });
+  render(
+    <PreferencesProvider>
+      <ClientTestContext value={value}>
+        <Composer
+          session={{ id: "s1", version: 4, mode: "ultrabuild" }}
+          run={{ id: "r1", status: "succeeded", mode: "ultrabuild" }}
+          onRun={vi.fn()}
+        />
+      </ClientTestContext>
+    </PreferencesProvider>,
   );
+  fireEvent.click(screen.getByRole("button", { name: "Agent mode" }));
   expect(
-    screen.getByRole("button", { name: "Agent mode" }).textContent,
-  ).toContain("DeepBuild");
+    screen.queryByRole("combobox", { name: "Default for new tasks" }),
+  ).toBeNull();
+  expect(
+    document.querySelector(
+      '[data-menu-trigger="agent-picker"] .menu-select-footer',
+    ),
+  ).toBeNull();
+  fireEvent.click(screen.getByRole("option", { name: "DeepBuild" }));
+  await waitFor(() =>
+    expect(mutate).toHaveBeenCalledWith("patchSession", {
+      path: { session_id: "s1" },
+      headers: { "If-Match": '"4"' },
+      body: { mode: "deepbuild" },
+    }),
+  );
+  expect(mutate).toHaveBeenCalledTimes(1);
+  expect(
+    value.api.snapshot(
+      value.api.key("getSession", { path: { session_id: "s1" } }),
+    ).data,
+  ).toEqual({ id: "s1", version: 5, mode: "deepbuild" });
 });
 
 it("lets an independent follow-up start a new task or explicitly continue a selected task", async () => {

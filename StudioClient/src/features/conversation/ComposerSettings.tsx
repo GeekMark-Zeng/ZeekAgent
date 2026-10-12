@@ -234,7 +234,6 @@ export function ComposerSettings({
       session={session}
       run={run}
       running={running}
-      draft={!!onDraftChange}
       disabled={unavailable}
       onChange={change}
       onBusy={onBusyChange}

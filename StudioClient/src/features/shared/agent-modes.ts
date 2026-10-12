@@ -31,7 +31,7 @@ export function agentModeOptions(
     {
       value: "ultrabuild",
       label: "UltraBuild",
-      icon: menuControlIcons.build,
+      icon: menuControlIcons.ultrabuild,
       description: t(
         "Coordinate parallel development when it benefits the task",
       ),
@@ -39,7 +39,7 @@ export function agentModeOptions(
     {
       value: "deepbuild",
       label: "DeepBuild",
-      icon: menuControlIcons.build,
+      icon: menuControlIcons.deepbuild,
       description: t(
         "Focused implementation with optional read-only specialists",
       ),

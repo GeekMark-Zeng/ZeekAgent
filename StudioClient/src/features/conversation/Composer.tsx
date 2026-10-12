@@ -86,7 +86,6 @@ export function Composer({
   const [updatingSettings, setUpdatingSettings] = useState(false);
   const [handoffPending, setHandoffPending] = useState(false);
   const modeDefault = useModeDefault(text(session.workspace_id));
-  const modeRequired = !text(session.mode) && !modeDefault.mode;
   const [draft, setDraftValue] = useState(() => drafts.get(storageKey) || "");
   const input = useComposerHeight(draft);
   const setDraft = (value: string) => {
@@ -129,9 +128,6 @@ export function Composer({
     uploading ||
     updatingSettings ||
     handoffPending ||
-    (modeRequired &&
-      (!busy || busyAction !== "steer") &&
-      !draft.trim().startsWith("/")) ||
     steeringBlocked ||
     (!draft.trim() && !attachments.length);
   const commandName = draft.trim().split(/\s+/)[0].slice(1);
@@ -234,7 +230,9 @@ export function Composer({
             path: { session_id: sessionId },
             body: {
               input,
-              mode: text(session.mode) || modeDefault.mode,
+              mode:
+                text(session.mode) ||
+                (modeDefault.loaded ? modeDefault.mode : undefined),
               model_ref: session.model_ref ?? null,
               busy_action: busy ? "queue" : "reject",
               ...taskRelation,
@@ -474,11 +472,6 @@ export function Composer({
             )}
           </ComposerSettings>
         </div>
-        {modeRequired && (
-          <p className="composer-retry-note" role="status">
-            Choose a mode before starting. Your first choice will be remembered.
-          </p>
-        )}
         {!sessionId && sending && creationStarted && !onPendingInput && (
           <p className="composer-retry-note" role="status">
             Starting your conversation…

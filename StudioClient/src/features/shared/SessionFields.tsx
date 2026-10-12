@@ -51,7 +51,6 @@ export function SessionFields({
             run={{}}
             running={false}
             disabled={false}
-            draft
             onBusy={onBusyChange}
             onChange={async (patch) => onChange({ ...value, ...patch })}
           />

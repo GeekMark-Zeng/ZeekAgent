@@ -74,7 +74,7 @@ function setup() {
   return { context, mutate, onRun };
 }
 
-it("switches the current frozen mode through a versioned handoff without changing the default", async () => {
+it("switches the current frozen mode through a versioned handoff without a separate settings request", async () => {
   const { mutate } = setup();
   expect(
     screen.getByRole("button", { name: "Agent mode" }).textContent,
@@ -196,22 +196,29 @@ it("asks for an explicit versioned stop action while a command blocks the handof
   ).toBe(false);
 });
 
-it("changes the future task default independently from the frozen current mode", async () => {
+it("offers only the current mode selection without a separate future-task selector", () => {
   const { mutate } = setup();
   fireEvent.click(screen.getByRole("button", { name: "Agent mode" }));
-  fireEvent.change(
-    screen.getByRole("combobox", { name: "Default for new tasks" }),
-    { target: { value: "ultrabuild" } },
-  );
-  await waitFor(() =>
-    expect(mutate).toHaveBeenCalledWith(
-      "patchSession",
-      expect.objectContaining({ body: { mode: "ultrabuild" } }),
-    ),
-  );
   expect(
-    mutate.mock.calls.some(([operation]) => operation === "switchRunMode"),
-  ).toBe(false);
+    screen.queryByRole("combobox", { name: "Default for new tasks" }),
+  ).toBeNull();
+  expect(screen.queryByText("Mode for the next task")).toBeNull();
+  expect(mutate).not.toHaveBeenCalled();
+});
+
+it("renders distinct visible graphics for both build modes", () => {
+  setup();
+  fireEvent.click(screen.getByRole("button", { name: "Agent mode" }));
+  const menu = within(screen.getByRole("listbox", { name: "Agent mode" }));
+  const ultra = menu
+    .getByRole("option", { name: "UltraBuild" })
+    .querySelector(".menu-glyph svg");
+  const deep = menu
+    .getByRole("option", { name: "DeepBuild" })
+    .querySelector(".menu-glyph svg");
+  expect(ultra).not.toBeNull();
+  expect(deep).not.toBeNull();
+  expect(ultra?.innerHTML).not.toEqual(deep?.innerHTML);
 });
 
 it("keeps the source mode after an uncertain request and reuses its request identity", async () => {
