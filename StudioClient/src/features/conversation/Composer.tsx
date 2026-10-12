@@ -3,7 +3,6 @@ import { useClient } from "../../state/client-context";
 import { useQuery } from "../../state/queries";
 import {
   record,
-  records,
   text,
   number,
   versionHeaders,
@@ -327,23 +326,28 @@ export function Composer({
         {(draft.startsWith("/") || mention !== undefined) &&
           catalog.rows.length > 0 && (
             <div className="autocomplete">
-              {catalog.rows.map((item, index) => (
+              {catalog.rows.map((item) => (
                 <button
-                  key={text(item.id) || index}
+                  key={text(item.id)}
                   onClick={() =>
                     setDraft(
                       mention !== undefined
-                        ? draft.replace(
-                            /@[\w-]*$/,
-                            `@${text(item.name) || text(item.value)} `,
-                          )
-                        : `/${text(item.name) || text(item.value)} `,
+                        ? draft.replace(/@[\w-]*$/, `@${text(item.name)} `)
+                        : `/${text(item.name)} `,
                     )
                   }
                 >
                   <Glyph name={mention !== undefined ? "users" : "terminal"} />
-                  <span>
-                    {text(item.label) || text(item.name) || text(item.value)}
+                  <span className="autocomplete-copy">
+                    <strong translate="no">
+                      {mention !== undefined ? "@" : "/"}
+                      {text(item.name)}
+                    </strong>
+                    {!!text(item.description) && (
+                      <small data-no-i18n={mention !== undefined}>
+                        {text(item.description)}
+                      </small>
+                    )}
                   </span>
                 </button>
               ))}

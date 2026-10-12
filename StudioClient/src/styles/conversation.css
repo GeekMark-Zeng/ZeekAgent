@@ -428,19 +428,43 @@ dd {
   width: 100%;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-start;
+  gap: 10px;
   border: 0;
   background: none;
   padding: 10px;
   text-align: left;
   font-size: 12px;
 }
-.autocomplete button:hover {
+.autocomplete button:hover,
+.autocomplete button:focus-visible {
   background: var(--hover);
 }
-.autocomplete span {
+.autocomplete button > svg {
+  flex-shrink: 0;
+}
+.autocomplete-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  line-height: 1.4;
+}
+.autocomplete-copy strong,
+.autocomplete-copy small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.autocomplete-copy strong {
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+}
+.autocomplete-copy small {
   color: var(--muted);
-  font-size: 10px;
+  font-size: 11px;
 }
 .running-message {
   display: flex;

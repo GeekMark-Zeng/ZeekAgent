@@ -1,0 +1,82 @@
+// @vitest-environment jsdom
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import { Composer } from "../src/features/conversation/Composer";
+import { PreferencesProvider } from "../src/preferences";
+import { ClientTestContext, clientContext } from "./client-test-context";
+
+const bridge = vi.hoisted(() => ({ request: vi.fn(), uploadFile: vi.fn() }));
+vi.mock("../src/bridge/channel-client", () => bridge);
+
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+  vi.resetAllMocks();
+});
+
+function setup(kind: "commands" | "agents", name: string, description: string) {
+  localStorage.setItem(
+    "zeek-studio-appearance",
+    JSON.stringify({ language: "zh-CN" }),
+  );
+  const context = clientContext();
+  bridge.request.mockImplementation(async (operation, options) => ({
+    status: 200,
+    headers: {},
+    data:
+      operation === "getCatalog" && options?.path?.kind === kind
+        ? {
+            items: [
+              { id: `${kind}:${name}`, name, description, available: true },
+            ],
+          }
+        : {},
+  }));
+  render(
+    <PreferencesProvider>
+      <ClientTestContext value={context}>
+        <Composer
+          session={{ id: crypto.randomUUID(), mode: "deepbuild" }}
+          run={{}}
+          onRun={vi.fn()}
+        />
+      </ClientTestContext>
+    </PreferencesProvider>,
+  );
+  return screen.getByRole("textbox") as HTMLTextAreaElement;
+}
+
+it("shows the slash command and its localized purpose without changing the inserted command", async () => {
+  const input = setup(
+    "commands",
+    "agents",
+    "Read available agent completion candidates.",
+  );
+  fireEvent.change(input, { target: { value: "/" } });
+  const option = await screen.findByRole("button", { name: /\/agents/ });
+  expect(option.textContent).toContain(
+    "\u67e5\u770b\u53ef\u7528 Agent \u5217\u8868\u3002",
+  );
+  fireEvent.click(option);
+  expect(input.value).toBe("/agents ");
+  expect(
+    bridge.request.mock.calls.some(
+      ([operation]) => operation === "executeCommand",
+    ),
+  ).toBe(false);
+});
+
+it("shows agent names and descriptions verbatim and inserts the selected mention", async () => {
+  const input = setup("agents", "reviewer", "Build");
+  fireEvent.change(input, { target: { value: "Ask @" } });
+  const option = await screen.findByRole("button", { name: /@reviewer/ });
+  expect(option.textContent).toBe("@reviewerBuild");
+  fireEvent.click(option);
+  await waitFor(() => expect(input.value).toBe("Ask @reviewer "));
+});
