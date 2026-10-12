@@ -142,7 +142,7 @@ function mount(onConversationHeader?: (target: HTMLDivElement | null) => void) {
           changes: <p>Changes content</p>,
           context: <p>Context content</p>,
           run: <p>Run content</p>,
-          output: <p>Output content</p>,
+          trace: <p>Trace content</p>,
           processes: <p>Processes content</p>,
           checkpoints: <p>Checkpoints content</p>,
         }}
@@ -152,6 +152,12 @@ function mount(onConversationHeader?: (target: HTMLDivElement | null) => void) {
   act(() => controller.current!.layout(1100, 750));
   return { ...result, api: controller.current! };
 }
+
+it("offers the detailed Trace panel instead of the old Output panel", () => {
+  mount();
+  expect(screen.queryByText("Trace")).not.toBeNull();
+  expect(screen.queryByText("Output")).toBeNull();
+});
 
 it("updates the conversation tab target when the dock header is replaced", async () => {
   let target: HTMLDivElement | null = null;
@@ -177,8 +183,8 @@ function mountOverflowMenu() {
     },
   );
   const { api } = mount();
-  act(() => api.getPanel("output")!.api.setActive());
-  const group = api.getPanel("output")!.group;
+  act(() => api.getPanel("trace")!.api.setActive());
+  const group = api.getPanel("trace")!.group;
   fireEvent.scroll(group.element.querySelector(".dv-tabs-container")!);
   fireEvent.click(
     group.element.querySelector(".dv-tabs-overflow-dropdown-default")!,
@@ -242,7 +248,7 @@ it("closes an overflow panel and dismisses the menu without activating it", () =
     within(menu).getByRole("button", { name: "Close panel: Processes" }),
   );
   expect(api.getPanel("processes")).toBeUndefined();
-  expect(group.activePanel?.id).toBe("output");
+  expect(group.activePanel?.id).toBe("trace");
   expect(document.querySelector(".dv-tabs-overflow-container")).toBeNull();
 });
 
@@ -254,7 +260,7 @@ it.each(["Enter", " "])("closes an overflow panel with the %j key", (key) => {
   act(() => close.focus());
   fireEvent.keyDown(close, { key });
   expect(api.getPanel("processes")?.id).toBeUndefined();
-  expect(group.activePanel?.id).toBe("output");
+  expect(group.activePanel?.id).toBe("trace");
   expect(document.querySelector(".dv-tabs-overflow-container")).toBeNull();
 });
 
@@ -265,20 +271,20 @@ it("moves panels across groups, resizes and floats them, then restores that layo
     [...panelIds].sort(),
   );
   act(() => {
-    movePanel(api, "output", "left");
+    movePanel(api, "trace", "left");
     api
       .getPanel("processes")!
       .api.moveTo({ group: api.getPanel("changes")!.group, index: 1 });
-    api.getPanel("output")!.api.setSize({ width: 230 });
+    api.getPanel("trace")!.api.setSize({ width: 230 });
     movePanel(api, "context", "float");
   });
-  expect(api.getPanel("output")!.group.id).not.toBe(
+  expect(api.getPanel("trace")!.group.id).not.toBe(
     api.getPanel("checkpoints")!.group.id,
   );
   expect(
     api.getPanel("changes")!.group.panels.map((panel) => panel.id),
   ).toEqual(["changes", "processes", "run", "checkpoints"]);
-  expect(api.getPanel("output")!.api.width).toBeCloseTo(230, -1);
+  expect(api.getPanel("trace")!.api.width).toBeCloseTo(230, -1);
   expect(api.getPanel("context")!.api.location.type).toBe("floating");
   await waitFor(() =>
     expect(
@@ -299,7 +305,7 @@ it("moves panels across groups, resizes and floats them, then restores that layo
   expect(structure(restored.toJSON().grid.root)).toEqual(
     structure(state.grid.root),
   );
-  expect(restored.getPanel("output")!.api.width).toBeCloseTo(230, -1);
+  expect(restored.getPanel("trace")!.api.width).toBeCloseTo(230, -1);
 });
 
 it("preserves an unsent draft during moves and reset, and reopens a closed tool from the layout menu", () => {
@@ -308,7 +314,7 @@ it("preserves an unsent draft during moves and reset, and reopens a closed tool 
   fireEvent.change(draft, { target: { value: "Keep this unsent message" } });
   act(() => {
     movePanel(api, "conversation", "bottom");
-    movePanel(api, "output", "float");
+    movePanel(api, "trace", "float");
   });
   fireEvent.click(
     screen.getByRole("button", { name: "Close panel: Processes" }),
@@ -332,26 +338,26 @@ it("preserves an unsent draft during moves and reset, and reopens a closed tool 
 
 it("offers keyboard-operable placement, grouping and floating actions for each active panel", () => {
   const { api } = mount();
-  act(() => api.getPanel("output")!.api.setActive());
+  act(() => api.getPanel("trace")!.api.setActive());
   const menu = () => {
-    const group = api.getPanel("output")!.group.element;
+    const group = api.getPanel("trace")!.group.element;
     fireEvent.click(
       group.querySelector<HTMLButtonElement>('[aria-label="Panel actions"]')!,
     );
   };
   menu();
   fireEvent.click(screen.getByRole("option", { name: "Dock top" }));
-  expect(api.getPanel("output")!.group.id).not.toBe(
+  expect(api.getPanel("trace")!.group.id).not.toBe(
     api.getPanel("checkpoints")!.group.id,
   );
   menu();
   fireEvent.click(screen.getByRole("option", { name: "Float panel" }));
-  expect(api.getPanel("output")!.api.location.type).toBe("floating");
+  expect(api.getPanel("trace")!.api.location.type).toBe("floating");
   menu();
   fireEvent.click(
     screen.getByRole("option", { name: "Merge with: Conversation" }),
   );
-  expect(api.getPanel("output")!.group.id).toBe(
+  expect(api.getPanel("trace")!.group.id).toBe(
     api.getPanel("conversation")!.group.id,
   );
 });

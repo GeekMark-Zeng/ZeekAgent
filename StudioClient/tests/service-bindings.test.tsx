@@ -15,7 +15,7 @@ const bridge = vi.hoisted(() => ({
 }));
 vi.mock("../src/bridge/channel-client", () => bridge);
 import { ChangesPanel } from "../src/features/changes/ChangesPanel";
-import { RunOutputPanel } from "../src/features/conversation/RunOutputPanel";
+import { RunAuxiliaryPanel } from "../src/features/conversation/RunAuxiliaryPanel";
 import { ClientTestContext, clientContext } from "./client-test-context";
 import { translate } from "../src/i18n";
 import { validateBody } from "../src/contracts/schema-tools";
@@ -119,12 +119,10 @@ it("previews the selected checkpoint against its source run without undeclared b
   );
   render(
     <ClientTestContext value={context}>
-      <RunOutputPanel
+      <RunAuxiliaryPanel
         tab="Checkpoints"
         session={{ id: "s" }}
         run={{ id: "current", version: 3, generation: 1 }}
-        events={[]}
-        streamState="connected"
       />
     </ClientTestContext>,
   );
@@ -157,12 +155,10 @@ it("stops a process using its own nullable generation", async () => {
   );
   render(
     <ClientTestContext value={context}>
-      <RunOutputPanel
+      <RunAuxiliaryPanel
         tab="Processes"
         session={{ id: "s" }}
         run={{ id: "run", generation: 5 }}
-        events={[]}
-        streamState="connected"
       />
     </ClientTestContext>,
   );

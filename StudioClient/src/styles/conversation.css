@@ -13,33 +13,6 @@
   border-bottom: 1px solid var(--line);
   padding: 0 16px 0 22px;
 }
-.phase-strip {
-  display: flex;
-  gap: 25px;
-  align-items: center;
-  font-size: 12px;
-}
-.phase-strip > span {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-  color: var(--muted);
-}
-.phase-strip .done {
-  color: var(--green);
-}
-.phase-strip .current {
-  color: var(--blue);
-}
-.phase-strip i {
-  width: 7px;
-  height: 7px;
-  background: var(--faint);
-  border-radius: 50%;
-}
-.phase-strip .current i {
-  background: var(--blue);
-}
 .conversation-body {
   flex: 1;
   display: grid;
@@ -136,9 +109,6 @@
 .run-failure-notice p {
   margin: 10px 0 14px;
   line-height: 1.6;
-}
-.phase-strip .failed {
-  color: var(--red);
 }
 @media (max-width: 760px) {
   .message.user {

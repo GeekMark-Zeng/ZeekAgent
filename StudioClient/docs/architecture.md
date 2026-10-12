@@ -68,7 +68,7 @@ Rust 按 SSE 帧边界解码多行 data、UTF-8 分片、CRLF、注释和心跳�
 
 Run 订阅使用冻结业务快照及其分页后，从 snapshot_cursor 继续；服务级流先建立再加载资源。断线重连使用最后已处理游标。410 触发快照重建，不静默跳到最新状态。待审批、持久问题、unknown 操作与后台清理状态必须恢复到 UI。
 
-历史消息和当前输入属于服务，界面语言切换不翻译它们。reasoning 仅显示服务实际公开内容。Markdown 增量即时渲染，停止／失败时保留原有部分输出。使用量区分实际、估算和未知。
+历史消息和当前输入属于服务，界面语言切换不翻译它们。reasoning 仅在轨迹中显示服务实际公开内容，主会话不展示思考正文；规范投影保留内容而不另存一份轨迹。Markdown 增量即时渲染，停止／失败时保留原有部分输出。使用量区分实际、估算和未知。会话分组和轨迹的数据边界见[S98说明](conversation-trace.md)。
 
 ## 6. 交互与业务约束
 
@@ -119,7 +119,7 @@ Run 订阅使用冻结业务快照及其分页后，从 snapshot_cursor 继续�
 
 ## 10. 可停靠面板宿主
 
-S19 使用 `features/docking` 将会话内容与六个工具面板统一为 Dockview 布局。稳定 ID 只用于 UI 布局；业务状态通过 React Context 进入面板，`SessionConversation` 仍持有运行订阅、消息投影和调用入口。原来的固定右侧检查区与 `OutputDrawer` 由独立面板替代，`RunOutputPanel` 继续保留进程停止及检查点恢复的版本／代次校验。
+S19 使用 `features/docking` 将会话内容与六个工具面板统一为 Dockview 布局。面板ID只用于UI布局；业务状态通过React Context进入面板，`SessionConversation`持有运行订阅、消息投影和调用入口。S98使用`RunTracePanel`替代原输出面板，`RunAuxiliaryPanel`保留进程停止及检查点恢复的版本／代次校验，不保留旧输出标识转换分支。
 
 面板使用 `always` 渲染模式，调整布局时保留 React 实例和滚动容器；恢复默认布局通过 `reuseExistingPanels` 复用内容。布局版本 1 自动保存到本地存储，读取时限制为已知面板／组件，丢弃面板参数并拒绝外部弹出窗口；恢复失败回到默认布局。布局不写入 CoreService，不改变 Rust Channel 传输边界。
 

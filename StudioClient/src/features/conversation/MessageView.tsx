@@ -17,15 +17,18 @@ import { ArtifactPreview } from "./ArtifactPreview";
 import { Localized } from "../../i18n";
 import type { ServiceEvent } from "../../bridge/protocol";
 import { messageToolIsRunning } from "./tool-presentation";
+import { CompactToolDetails } from "./CompactToolDetails";
 const noTools: ServiceEvent[] = [];
 export const MessageView = memo(function MessageView({
   message,
   activeTools = noTools,
   hideDelegations = false,
+  toolDetails = false,
 }: {
   message: RecordValue;
   activeTools?: ServiceEvent[];
   hideDelegations?: boolean;
+  toolDetails?: boolean;
 }) {
   const { api, openAction, notice } = useClient();
   const sessionId = text(message.session_id);
@@ -121,6 +124,8 @@ export const MessageView = memo(function MessageView({
                   id={text(block.artifact_id)}
                   image={block.type === "image"}
                 />
+              ) : toolDetails ? (
+                <CompactToolDetails block={block} />
               ) : (
                 <ToolCallCard
                   block={block}

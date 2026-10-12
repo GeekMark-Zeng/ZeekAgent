@@ -2,6 +2,8 @@
 
 本页为 S95 release 产物记录。后续 S96 启动错误提示及 S97 流式存储修复已更新调试版及随包运行时，尚未重建下列 release 产物；见[启动修复记录](../../docs/verification/2026-10-12-service-startup.md)及[存储修复记录](../../CoreService/docs/implementation/stream-storage.md)。下列源码一致性结论以 S95 构建时为准。
 
+S98会话摘要和轨迹已更新源码及前端构建；独立debug可执行文件被正在运行的开发进程占用，未覆盖，也未重建安装包。开发模式可通过Vite热更新加载UI，详见[会话轨迹说明](conversation-trace.md)。
+
 构建日期：2026-10-12。平台：Windows x64。版本：0.1.0。随包 CoreService：0.1.0rc2，API：1.0.0-rc.79（161 操作、120 路径、325 模型）。
 
 | 产物 | 字节数 | SHA-256 |

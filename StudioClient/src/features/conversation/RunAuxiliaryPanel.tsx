@@ -8,19 +8,14 @@ import {
 } from "../../state/records";
 import { Button, Glyph, Badge } from "../../ui";
 import { Localized } from "../../i18n";
-import type { ServiceEvent } from "../../bridge/protocol";
-export function RunOutputPanel({
+export function RunAuxiliaryPanel({
   session,
   run,
-  events,
-  streamState = "",
   tab,
 }: {
   session: RecordValue;
   run: RecordValue;
-  events: ServiceEvent[];
-  streamState?: string;
-  tab: "Output" | "Processes" | "Checkpoints";
+  tab: "Processes" | "Checkpoints";
 }) {
   const { openAction, api, notice } = useClient();
   const runId = text(run.id);
@@ -57,48 +52,9 @@ export function RunOutputPanel({
   };
   return (
     <Localized>
-      <section className="dock-output-panel" aria-label={tab}>
-        {tab === "Output" && (
-          <div className="dock-run-status">
-            <span className={`status-dot ${text(run.status, "idle")}`} />
-            <span>{text(run.status) || streamState}</span>
-          </div>
-        )}
-        <div className="output-content">
-          {tab === "Output" ? (
-            <>
-              {events
-                .filter((event) => !event.type.endsWith(".delta"))
-                .slice(-200)
-                .map((event) => (
-                  <div className="log-line" key={event.event_id}>
-                    <time>
-                      {new Date(event.timestamp).toLocaleTimeString()}
-                    </time>
-                    <span>
-                      {event.type} ·{" "}
-                      {text(event.payload.text) ||
-                        text(event.payload.status) ||
-                        text(event.payload.phase) ||
-                        text(event.payload.reason)}
-                    </span>
-                  </div>
-                ))}
-              {runId && (
-                <button
-                  className="log-download"
-                  onClick={() =>
-                    openAction({
-                      operation: "listRunArtifacts",
-                      options: { path: { run_id: runId } },
-                    })
-                  }
-                >
-                  Download full output
-                </button>
-              )}
-            </>
-          ) : tab === "Processes" ? (
+      <section className="dock-auxiliary-panel" aria-label={tab}>
+        <div className="auxiliary-content">
+          {tab === "Processes" ? (
             <>
               {processes.rows.map((process) => (
                 <div className="process-line" key={text(process.id)}>

@@ -10,13 +10,7 @@ import { useQuery, useCurrentSession } from "../../state/queries";
 import { useClient } from "../../state/client-context";
 import { useRunStream } from "../../state/use-run-stream";
 import { useSessionTitleJob } from "../../state/use-session-title-job";
-import {
-  record,
-  records,
-  text,
-  number,
-  type RecordValue,
-} from "../../state/records";
+import { record, text, number, type RecordValue } from "../../state/records";
 import { Button, Glyph, IconButton } from "../../ui";
 import { OperationMenu } from "../shared/OperationMenu";
 import { Localized, useTranslation } from "../../i18n";
@@ -31,7 +25,8 @@ import { ChangesPanel } from "../changes/ChangesPanel";
 import { useWorkingCopy } from "../changes/use-working-copy";
 import { WorkingCopyNotice } from "../changes/WorkingCopyNotice";
 import { RunDetails } from "./RunDetails";
-import { RunOutputPanel } from "./RunOutputPanel";
+import { RunAuxiliaryPanel } from "./RunAuxiliaryPanel";
+import { RunTracePanel } from "./RunTracePanel";
 import { DockLayout } from "../docking/DockLayout";
 import { showPanel } from "../docking/layout";
 import type { DockviewApi } from "dockview-react";
@@ -40,7 +35,7 @@ import { RunFailureNotice } from "./RunFailureNotice";
 import { RunActivity } from "./RunActivity";
 import { currentTools } from "./tool-presentation";
 import { ActivityIndicator } from "./ActivityIndicator";
-import { useContextOwner } from "./ContextOwner";
+import { ContextOwnerListError, useContextOwner } from "./ContextOwner";
 import { contextAgentName } from "./context-owners";
 import type { ContextStatusView } from "./ContextStatus";
 
@@ -209,16 +204,6 @@ function SessionConversation({
       disposed = true;
     };
   }, [selectedSessionId, connected, runId]);
-  const phases: [string, string[]][] = [
-    ["Context", ["context"]],
-    ["Plan", ["intent", "plan"]],
-    ["Build", ["execute"]],
-    ["Verify", ["verify", "fix"]],
-    ["Summary", ["response"]],
-  ];
-  const runPhases = records(run.phases).filter(
-    (phase) => !phase.generation || phase.generation === run.generation,
-  );
   const scope = {
     session_id: selectedSessionId,
     run_id: runId,
@@ -235,40 +220,6 @@ function SessionConversation({
           toolbar={
             <Localized>
               <>
-                <div className="phase-strip">
-                  {phases.map(([label, names]) => {
-                    const phase = runPhases
-                      .filter((p) => names.includes(text(p.phase)))
-                      .at(-1);
-                    const status = text(phase?.status);
-                    return (
-                      <span
-                        key={label}
-                        className={
-                          status === "completed"
-                            ? "done"
-                            : status === "failed"
-                              ? "failed"
-                              : status === "started"
-                                ? "current"
-                                : ""
-                        }
-                        title={text(phase?.reason)}
-                      >
-                        {label}
-                        {status === "completed" ? (
-                          <Glyph name="check" size={13} />
-                        ) : status === "failed" ? (
-                          <Glyph name="warning" size={13} />
-                        ) : status === "skipped" ? (
-                          <Glyph name="minus" size={12} />
-                        ) : (
-                          <i />
-                        )}
-                      </span>
-                    );
-                  })}
-                </div>
                 <div className="actions">
                   <div
                     className="session-runtime-controls"
@@ -519,29 +470,30 @@ function SessionConversation({
                 />
               </div>
             ),
-            output: (
-              <RunOutputPanel
-                tab="Output"
-                session={session}
-                run={run}
-                events={view.events}
-                streamState={view.streamState}
-              />
+            trace: (
+              <div className="trace-dock-panel">
+                {contextOwner.failed && (
+                  <ContextOwnerListError retry={contextOwner.retry} />
+                )}
+                <RunTracePanel
+                  messages={history}
+                  invocations={contextOwner.known}
+                  selectedInvocationId={contextOwner.selected}
+                  run={run}
+                  events={view.events}
+                  streamState={view.streamState}
+                  loading={!view.loaded && messages.loading}
+                />
+              </div>
             ),
             processes: (
-              <RunOutputPanel
-                tab="Processes"
-                session={session}
-                run={run}
-                events={view.events}
-              />
+              <RunAuxiliaryPanel tab="Processes" session={session} run={run} />
             ),
             checkpoints: (
-              <RunOutputPanel
+              <RunAuxiliaryPanel
                 tab="Checkpoints"
                 session={session}
                 run={run}
-                events={view.events}
               />
             ),
           }}

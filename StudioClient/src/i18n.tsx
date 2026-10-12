@@ -19,6 +19,7 @@ import context from "./locales/context.zh.json";
 import lifecycle from "./locales/lifecycle.zh.json";
 import planning from "./locales/planning.zh.json";
 import conversation from "./locales/conversation.zh.json";
+import trace from "./locales/trace.zh.json";
 import appearance from "./locales/appearance.zh.json";
 import workspaceSettings from "./locales/workspace-settings.zh.json";
 import settingsModelMemory from "./locales/settings-model-memory.zh.json";
@@ -44,6 +45,7 @@ const dictionary: Record<string, string> = {
   ...settingsProvidersUi,
   ...settingsSections,
   ...settingsDefaultMode,
+  ...trace,
 };
 const patterns: [RegExp, string][] = [
   [/^(\d+) configured models$/, "{1} configured models"],

@@ -33,7 +33,7 @@ const panelResources: Record<PanelId, ResourceMenuIcon["resource"]> = {
   changes: "changeSets",
   context: "sessionContext",
   run: "runs",
-  output: "events",
+  trace: "events",
   processes: "processes",
   checkpoints: "checkpoints",
 };

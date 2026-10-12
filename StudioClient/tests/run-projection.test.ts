@@ -124,41 +124,78 @@ describe("Authoritative run projection", () => {
     expect(p.snapshot().activeTools).toEqual([]);
     p.dispose();
   });
-  it("strips reasoning text from restored and completed messages while preserving answers", () => {
+  it("retains recorded reasoning in restored and completed messages for the trajectory", () => {
     const p = ready();
     const message = {
       id: "m",
       content_blocks: [
-        { type: "reasoning", text: "Hidden reasoning" },
+        { type: "reasoning", text: "Recorded reasoning" },
         { type: "text", text: "Public reply" },
       ],
     };
     p.restore({ run: { id: "r1" }, snapshot_version: 10, messages: [message] });
-    expect(JSON.stringify(p.snapshot())).not.toContain("Hidden reasoning");
+    expect(p.snapshot().messages).toEqual([message]);
     p.replaceMessage({ ...message, version: 2, status: "completed" });
-    expect(JSON.stringify(p.snapshot())).not.toContain("Hidden reasoning");
     expect(p.snapshot().messages[0]).toMatchObject({
       status: "completed",
       content_blocks: [
-        { type: "reasoning" },
+        { type: "reasoning", text: "Recorded reasoning" },
         { type: "text", text: "Public reply" },
       ],
     });
   });
-  it("tracks reasoning activity without retaining or publishing each reasoning fragment", () => {
+  it("batches reasoning fragments into one canonical body without duplicating the event log", () => {
+    vi.useFakeTimers();
+    try {
+      const p = ready();
+      const listener = vi.fn();
+      p.subscribe(listener);
+      for (let i = 0; i < 1000; i++) {
+        const fragment = delta(11 + i, i, "Working notes. ", "reasoning.delta");
+        p.apply(fragment, `c${i}`);
+        p.apply(fragment, `c${i}`);
+      }
+      expect(p.snapshot().messages[0]).toMatchObject({
+        content_blocks: [
+          { type: "reasoning", text: "Working notes. ".repeat(1000) },
+        ],
+      });
+      expect(p.snapshot().events).toEqual([]);
+      expect(listener).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(50);
+      expect(listener).toHaveBeenCalledTimes(1);
+      p.dispose();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it("continues reasoning after reconnect without replaying the frozen snapshot prefix", () => {
     const p = ready();
-    const listener = vi.fn();
-    p.subscribe(listener);
-    for (let i = 0; i < 1000; i++)
-      p.apply(
-        delta(11 + i, i, "Hidden working notes", "reasoning.delta"),
-        `c${i}`,
-      );
-    expect(JSON.stringify(p.snapshot())).not.toContain("Hidden working notes");
-    expect(p.snapshot().messages[0]).toMatchObject({
-      content_blocks: [{ type: "reasoning" }],
+    p.restore({
+      run: { id: "r1" },
+      snapshot_version: 20,
+      messages: [
+        {
+          id: "m1",
+          status: "streaming",
+          attempt_id: "a1",
+          content_blocks: [
+            { block_id: "b1", type: "reasoning", text: "Saved notes. " },
+          ],
+        },
+      ],
     });
-    expect(listener.mock.calls.length).toBeLessThanOrEqual(1);
+    expect(
+      p.apply(delta(20, 0, "Saved notes. ", "reasoning.delta"), "old"),
+    ).toBe(false);
+    p.apply(delta(21, 1, "Continued notes.", "reasoning.delta"), "new");
+    p.apply(delta(22, 1, "Continued notes.", "reasoning.delta"), "duplicate");
+    expect(p.snapshot().messages[0]).toMatchObject({
+      content_blocks: [
+        { type: "reasoning", text: "Saved notes. Continued notes." },
+      ],
+    });
+    expect(p.snapshot().cursor).toBe("duplicate");
     p.dispose();
   });
   it("batches streamed text notifications but flushes a terminal event immediately", () => {

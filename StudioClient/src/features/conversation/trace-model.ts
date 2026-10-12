@@ -1,0 +1,354 @@
+import type { ServiceEvent } from "../../bridge/protocol";
+import {
+  number,
+  record,
+  records,
+  text,
+  type RecordValue,
+} from "../../state/records";
+import { contextAgentName } from "./context-owners";
+import { toolPresentation } from "./tool-presentation";
+
+export type TraceCategory =
+  "input" | "reasoning" | "tool" | "output" | "response" | "event";
+export type TraceFilter = TraceCategory | "all";
+export interface TraceRow {
+  id: string;
+  category: TraceCategory;
+  title: string;
+  preview: string;
+  agent: string;
+  invocationId: string;
+  timestamp: string;
+  status: string;
+  messageId?: string;
+  resultMessageId?: string;
+  request?: RecordValue;
+  result?: RecordValue;
+  block?: RecordValue;
+  events: ServiceEvent[];
+}
+export interface TraceInput {
+  messages: RecordValue[];
+  invocations: RecordValue[];
+  run: RecordValue;
+  events: ServiceEvent[];
+  selectedInvocationId?: string;
+}
+
+export const traceCategories: Record<TraceCategory, string> = {
+  input: "Input",
+  reasoning: "Reasoning",
+  tool: "Tool",
+  output: "Output",
+  response: "Response",
+  event: "Event",
+};
+
+const statusLabels: Record<string, string> = {
+  running: "Running",
+  streaming: "Streaming",
+  paused: "Run paused",
+  succeeded: "Succeeded",
+  success: "Succeeded",
+  completed: "Completed",
+  error: "Failed",
+  failed: "Failed",
+  cancelled: "Cancelled",
+  superseded: "Superseded",
+  unknown: "Unknown effect",
+  unknown_effect: "Unknown effect",
+  recovery_required: "Recovery required",
+  pending: "Pending",
+  waiting: "Waiting",
+};
+
+const eventLabels: Record<string, string> = {
+  "run.created": "Run started",
+  "run.status": "Run status",
+  "run.finished": "Run finished",
+  "phase.change": "Phase changed",
+  "recovery.required": "Recovery required",
+  "approval.request": "Approval requested",
+  "approval.resolved": "Approval resolved",
+  "input.request": "Input requested",
+  "input.accepted": "Input accepted",
+  "input.rejected": "Input rejected",
+  "input.applied": "Input applied",
+  "tool.execution": "Tool execution",
+};
+
+function concise(value: string): string {
+  return value.slice(0, 1000).replace(/\s+/g, " ").trim().slice(0, 240);
+}
+
+function timestampValue(value: string): number {
+  const timestamp = Date.parse(value);
+  return Number.isFinite(timestamp) ? timestamp : 0;
+}
+
+export function traceStatus(value: unknown): string {
+  return statusLabels[text(value)] || text(value);
+}
+
+function blockPreview(block: RecordValue): string {
+  const data = record(block.data);
+  return concise(
+    text(data.command) ||
+      text(data.path) ||
+      text(data.query) ||
+      text(block.text) ||
+      text(block.artifact_id),
+  );
+}
+
+function toolKey(invocationId: string, callId: string): string {
+  return JSON.stringify([invocationId, callId]);
+}
+
+function lastMatch<T>(
+  values: T[],
+  predicate: (value: T) => boolean,
+): T | undefined {
+  for (let index = values.length - 1; index >= 0; index -= 1) {
+    if (predicate(values[index])) return values[index];
+  }
+  return undefined;
+}
+
+export function buildTrace({
+  messages,
+  invocations,
+  run,
+  events,
+  selectedInvocationId = "",
+}: TraceInput): TraceRow[] {
+  const owners = new Map(invocations.map((item) => [text(item.id), item]));
+  const inScope = (id: string) => {
+    if (selectedInvocationId) return id === selectedInvocationId;
+    if (!id) return true;
+    const owner = owners.get(id);
+    return !!owner && !owner.parent_id && owner.kind !== "subagent";
+  };
+  const agentName = (id: string) => {
+    const owner = owners.get(id);
+    if (id && !owner) return "Agent";
+    return owner && (owner.parent_id || owner.kind === "subagent")
+      ? contextAgentName(owner)
+      : "Main Agent";
+  };
+  const latest = new Map<string, RecordValue>();
+  messages.forEach((message, index) => {
+    const key = text(message.id) || `anonymous-${index}`;
+    const previous = latest.get(key);
+    if (!previous || number(message.version) >= number(previous.version))
+      latest.set(key, message);
+  });
+  const ordered = [...latest.values()]
+    .filter((message) => inScope(text(message.invocation_id)))
+    .sort(
+      (left, right) =>
+        timestampValue(text(left.created_at)) -
+        timestampValue(text(right.created_at)),
+    );
+  const rows: TraceRow[] = [];
+  const tools = new Map<string, TraceRow[]>();
+  for (const message of ordered) {
+    const invocationId = text(message.invocation_id);
+    const blocks = records(message.content_blocks);
+    const hasTools = blocks.some(
+      (block) => block.type === "tool_call" || block.type === "tool_result",
+    );
+    blocks.forEach((block, index) => {
+      const type = text(block.type);
+      if ((type === "text" || type === "reasoning") && !text(block.text).trim())
+        return;
+      const isTool = type === "tool_call" || type === "tool_result";
+      const callId = text(block.tool_call_id);
+      const key = callId ? toolKey(invocationId, callId) : "";
+      const candidates = tools.get(key) || [];
+      const previous =
+        type === "tool_result" && key
+          ? lastMatch(candidates, (row) => !!row.request && !row.result)
+          : undefined;
+      if (previous) {
+        previous.result = block;
+        previous.resultMessageId = text(message.id);
+        previous.status =
+          traceStatus(record(block.data).status) || "Result received";
+        return;
+      }
+      const category: TraceCategory = isTool
+        ? "tool"
+        : message.role === "user"
+          ? "input"
+          : type === "reasoning"
+            ? "reasoning"
+            : message.role === "assistant" && type === "text" && !hasTools
+              ? "response"
+              : "output";
+      const name = text(block.tool_name);
+      const row: TraceRow = {
+        id: `${text(message.id)}:${text(block.block_id) || index}`,
+        category,
+        title: isTool
+          ? toolPresentation(name || "Tool")[0]
+          : type === "image"
+            ? "Image"
+            : type === "artifact"
+              ? "Artifact"
+              : traceCategories[category],
+        preview: blockPreview(block),
+        agent: agentName(invocationId),
+        invocationId,
+        timestamp: text(message.created_at),
+        messageId: text(message.id),
+        status:
+          type === "tool_result"
+            ? traceStatus(record(block.data).status) || "Result received"
+            : type === "tool_call"
+              ? message.status === "failed"
+                ? "Failed"
+                : message.status === "streaming"
+                  ? "Preparing"
+                  : "Requested"
+              : ["streaming", "failed", "superseded"].includes(
+                    text(message.status),
+                  )
+                ? traceStatus(message.status)
+                : "",
+        events: [],
+        ...(type === "tool_call"
+          ? { request: block }
+          : type === "tool_result"
+            ? { result: block }
+            : { block }),
+      };
+      rows.push(row);
+      if (key) tools.set(key, [...candidates, row]);
+    });
+  }
+  const lastStatus = new Map<string, string>();
+  const seenEvents = new Set<string>();
+  for (const event of [...events].sort(
+    (left, right) => left.sequence - right.sequence,
+  )) {
+    if (seenEvents.has(event.event_id)) continue;
+    seenEvents.add(event.event_id);
+    const invocationId = text(event.invocation_id);
+    if (
+      !run.id ||
+      event.run_id !== run.id ||
+      !inScope(invocationId) ||
+      event.type.endsWith(".delta")
+    )
+      continue;
+    if (
+      event.type.startsWith("message.") &&
+      (event.type !== "message.failed" ||
+        latest.has(text(event.payload.message_id)))
+    )
+      continue;
+    const callId = text(event.payload.tool_call_id);
+    const candidates = callId
+      ? tools.get(toolKey(invocationId, callId))
+      : undefined;
+    const exact =
+      event.attempt_id &&
+      candidates?.find((row) =>
+        [row.messageId, row.resultMessageId].some(
+          (id) => !!id && latest.get(id)?.attempt_id === event.attempt_id,
+        ),
+      );
+    const paired =
+      event.type === "tool.execution" &&
+      candidates &&
+      (exact ||
+        lastMatch(
+          candidates,
+          (row) =>
+            timestampValue(row.timestamp) <= timestampValue(event.timestamp),
+        ));
+    if (paired) {
+      paired.events.push(event);
+      if (!paired.result)
+        paired.status = traceStatus(event.payload.status) || paired.status;
+      continue;
+    }
+    if (event.type === "run.status") {
+      const key = JSON.stringify([event.run_id, invocationId]);
+      const status = JSON.stringify([event.generation, event.payload.status]);
+      if (lastStatus.get(key) === status) continue;
+      lastStatus.set(key, status);
+    }
+    rows.push({
+      id: `event:${event.event_id}`,
+      category: "event",
+      title: eventLabels[event.type] || event.type,
+      preview: concise(
+        text(event.payload.text) ||
+          text(event.payload.reason) ||
+          text(event.payload.phase),
+      ),
+      agent: agentName(invocationId),
+      invocationId,
+      timestamp: event.timestamp,
+      status: traceStatus(event.payload.status),
+      events: [event],
+    });
+  }
+  for (const row of rows) {
+    if (
+      row.category !== "tool" ||
+      row.result ||
+      !["Running", "Preparing", "Requested"].includes(row.status)
+    )
+      continue;
+    const owner = owners.get(row.invocationId);
+    const ownerFinished = ["succeeded", "failed", "cancelled"].includes(
+      text(owner?.status),
+    );
+    const runFinished =
+      owner?.run_id === run.id &&
+      ["succeeded", "failed", "cancelled"].includes(text(run.status));
+    if (ownerFinished || runFinished) row.status = "No result recorded";
+  }
+  return rows.sort(
+    (left, right) =>
+      timestampValue(left.timestamp) - timestampValue(right.timestamp),
+  );
+}
+
+export function filterTrace(
+  rows: TraceRow[],
+  category: TraceFilter,
+  query: string,
+  translate: (value: string) => string = (value) => value,
+): TraceRow[] {
+  const needle = query.trim().toLocaleLowerCase();
+  return rows.filter((row) => {
+    if (category !== "all" && row.category !== category) return false;
+    if (!needle) return true;
+    return [
+      row.title,
+      translate(row.title),
+      row.preview,
+      row.status,
+      translate(row.status),
+      row.agent,
+      row.messageId,
+      row.invocationId,
+      row.request?.tool_name,
+      row.result?.tool_name,
+      row.block?.text,
+      row.request?.text,
+      row.result?.text,
+      row.request?.data == null ? "" : JSON.stringify(row.request.data),
+      row.result?.data == null ? "" : JSON.stringify(row.result.data),
+      row.block?.data == null ? "" : JSON.stringify(row.block.data),
+      row.events.length
+        ? JSON.stringify(row.events.map((event) => event.payload))
+        : "",
+    ].some((value) => text(value).toLocaleLowerCase().includes(needle));
+  });
+}

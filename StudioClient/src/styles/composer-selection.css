@@ -234,16 +234,6 @@
   opacity: 0.8;
   pointer-events: none;
 }
-.dock-toolbar .phase-strip > span {
-  flex: 0 0 auto;
-  white-space: nowrap;
-}
-.dock-toolbar .phase-strip {
-  scrollbar-width: none;
-}
-.dock-toolbar .phase-strip::-webkit-scrollbar {
-  display: none;
-}
 @container (max-width: 520px) {
   .composer-toolbar {
     grid-template-columns: auto minmax(0, 1fr);

@@ -7,6 +7,8 @@ import { PlanOutcome } from "./PlanOutcome";
 import { RunCompletion } from "./RunDuration";
 import { useConversationRuns } from "./use-conversation-runs";
 import { planMessageAnchor } from "./plan-message-anchor";
+import { CompactActivityGroup } from "./CompactActivityGroup";
+import { conversationEntries } from "./conversation-activity";
 
 export function ConversationTimeline({
   messages,
@@ -59,27 +61,39 @@ export function ConversationTimeline({
   }
   return (
     <>
-      {messages.map((message) => (
-        <Fragment key={text(message.id)}>
-          <MessageView
-            message={message}
+      {conversationEntries(
+        messages,
+        new Set([...plans.keys(), ...completed.keys()]),
+      ).map((entry) =>
+        entry.kind === "activity" ? (
+          <CompactActivityGroup
+            key={entry.key}
+            group={entry}
             activeTools={activeTools}
-            hideDelegations
           />
-          {plans.get(text(message.id))?.map((item) => (
-            <PlanOutcome
-              key={text(item.id)}
-              run={item}
-              session={session}
-              onRun={onRun}
-              allowBuild={item.id === run.id}
-            />
-          ))}
-          {completed.get(text(message.id))?.map((item) => (
-            <RunCompletion key={text(item.id)} run={item} />
-          ))}
-        </Fragment>
-      ))}
+        ) : entry.kind === "message" ? (
+          <MessageView
+            key={entry.key}
+            message={entry.message}
+            activeTools={activeTools}
+          />
+        ) : (
+          <Fragment key={entry.key}>
+            {plans.get(entry.messageId)?.map((item) => (
+              <PlanOutcome
+                key={text(item.id)}
+                run={item}
+                session={session}
+                onRun={onRun}
+                allowBuild={item.id === run.id}
+              />
+            ))}
+            {completed.get(entry.messageId)?.map((item) => (
+              <RunCompletion key={text(item.id)} run={item} />
+            ))}
+          </Fragment>
+        ),
+      )}
       {failed && (
         <button className="link-button" onClick={retry}>
           {t("Retry loading run history")}

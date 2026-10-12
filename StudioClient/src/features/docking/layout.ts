@@ -6,7 +6,7 @@ export const panelTitles = {
   changes: "Changes",
   context: "Context",
   run: "Run details",
-  output: "Output",
+  trace: "Trace",
   processes: "Processes",
   checkpoints: "Checkpoints",
 } as const;
@@ -16,7 +16,7 @@ export const panelIcons: Record<PanelId, IconName> = {
   changes: "diff",
   context: "files",
   run: "checklist",
-  output: "terminal",
+  trace: "activity",
   processes: "cpu",
   checkpoints: "history",
 };
@@ -58,7 +58,7 @@ export function defaultLayout(
   for (const id of [
     "context",
     "run",
-    "output",
+    "trace",
     "processes",
     "checkpoints",
   ] as const) {

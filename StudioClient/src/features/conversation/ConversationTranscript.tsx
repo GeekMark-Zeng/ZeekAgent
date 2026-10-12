@@ -3,7 +3,7 @@ import { useClient } from "../../state/client-context";
 import { number, record, text, type RecordValue } from "../../state/records";
 import { useTranslation } from "../../i18n";
 import { IconButton } from "../../ui";
-import { MessageView } from "./MessageView";
+import { CompactConversationMessages } from "./CompactConversationMessages";
 import type { ServiceEvent } from "../../bridge/protocol";
 import { ConversationTimeline } from "./ConversationTimeline";
 import { createPortal } from "react-dom";
@@ -244,14 +244,10 @@ export function ConversationTranscript({
             onRun={onRun}
           />
         ) : (
-          visible.map((message) => (
-            <MessageView
-              key={text(message.id)}
-              message={message}
-              activeTools={activeTools}
-              hideDelegations={!selected}
-            />
-          ))
+          <CompactConversationMessages
+            messages={visible}
+            activeTools={activeTools}
+          />
         )}
         {selected && !visible.length && (
           <p className="muted small">{t("Waiting for agent output…")}</p>
