@@ -4,7 +4,7 @@ final result: passed
 
 ## 参考与实现
 
-- 来源：用户选择的第1张效果图，[纯文字齐左参考](docs/design/evidence/s59-model-picker-reference.png)，原图1298×1212。
+- 来源：用户选择的第1张效果图，[纯文字齐左参考](evidence/s59-model-picker-reference.png)，原图1298×1212。
 - 实现：正式App、DockLayout、Composer与MenuSelect组件的隔离数据预览。比较状态为深色英文、deepseek-v4.1-flash选中、High档位、模型菜单展开。
 - 比较视口及实际截图：1440×900 CSS px／1440×900像素，devicePixelRatio为1；窄屏截图为560×740 CSS px／560×740像素。参考图在同一画面按337px宽显示，使图中约1012px宽的弹层归一到约263px；真实弹层宽260px。未把整幅图片尺寸误当成弹层尺寸。
 - implementation screenshot path：当前任务内嵌CUA截图「完成方案 1 与实际菜单的同屏视觉验收」。浏览器接口提供了实际截图，但此设备不提供截图落盘/页面导出接口；不伪造PNG文件路径。

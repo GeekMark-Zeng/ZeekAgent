@@ -6,17 +6,17 @@
 
 | 步骤 | 页面 | 原问题与修正 | 当前状态 | 本机截图 |
 |---|---|---|---|---|
-| 1 | 常规 | 保留字体/主题即时保存；隐藏无关的服务保存按钮，连接管理入口显示文字。 | 通过 | [原页面](../.validation/s67-audit/01-general-before.png)／[修正后](../.validation/s67-audit/01-general-after.png) |
-| 2 | Workspace | 原始 JSON 占据主体、操作图标散落、原生选择框不统一。改为项目身份、默认行为、上下文与记忆概览；来源与完整配置折叠，加载/失败/空状态明确。 | 通过 | [原页面](../.validation/s67-audit/02-workspace-before.png)／[修正后](../.validation/s67-audit/02-workspace-after.png)／[等宽菜单](../.validation/s67-audit/02b-workspace-menu-after.png) |
-| 3 | 服务商与模型 | 连接地址和 SDK 内部参数混杂，操作只显示图标，模型内部引用显眼。改为连接/认证分区，高级接入折叠、常用操作显示文字；六类表单选择器统一。 | 通过 | [原列表](../.validation/s67-audit/03-providers-before.png)／[新列表](../.validation/s67-audit/03-providers-after.png)／[原连接表单](../.validation/s67-audit/03b-provider-connection-before.png)／[新连接表单](../.validation/s67-audit/03b-provider-connection-after.png) |
-| 4 | 模型用途 | 只有三个选择框，用途和默认值含义不清。按对话、意图、摘要分区，说明模型继承，失效引用仍保留并标识。 | 通过 | [原页面](../.validation/s67-audit/04-model-assignments-before.png)／[修正后](../.validation/s67-audit/04-model-assignments-after.png) |
-| 5 | 记忆 | 提取、检索和数值调优混在一起。拆分用途区域，低频数量设置放入高级检索，管理/重建/任务记录入口显示文字。 | 通过 | [原页面](../.validation/s67-audit/05-memory-before.png)／[修正后](../.validation/s67-audit/05-memory-after.png) |
-| 6 | 权限 | 旧服务默认值看起来像当前会话权限。优先解释会话入口与三种权限，将旧配置兼容参数折叠。工具列表明确区分无限制与空列表禁止全部。 | 通过 | [原页面](../.validation/s67-audit/06-permissions-before.png)／[修正后](../.validation/s67-audit/06-permissions-after.png) |
-| 7 | 执行 | 长表单直接暴露字段名、重复“保持不变”，开关也是原生选择框。按执行、规划验证、上下文、搜索、快照组织，开关、单位和简短说明替代机械参数展示。 | 通过 | [原页面](../.validation/s67-audit/07-execution-before.png)／[修正后](../.validation/s67-audit/07-execution-after.png) |
-| 8 | 保留策略 | 历史、备份、分支临时数据混排，时间单位不直观。分为历史备份与分支预览，分钟展示有效期，低频容量参数折叠。 | 通过 | [原页面](../.validation/s67-audit/08-retention-before.png)／[修正后](../.validation/s67-audit/08-retention-after.png) |
-| 9 | 数据与恢复 | 字节整数和安装参数占满页面。优先显示导出大小/有效期，使用 MiB/分钟；分享和安装调优折叠，恢复说明与完整配置入口独立。 | 通过 | [原页面](../.validation/s67-audit/09-data-before.png)／[修正后](../.validation/s67-audit/09-data-after.png) |
+| 1 | 常规 | 保留字体/主题即时保存；隐藏无关的服务保存按钮，连接管理入口显示文字。 | 通过 | [原页面](../../.dev/studio-client/screenshots/imported/s67-audit/01-general-before.png)／[修正后](../../.dev/studio-client/screenshots/imported/s67-audit/01-general-after.png) |
+| 2 | Workspace | 原始 JSON 占据主体、操作图标散落、原生选择框不统一。改为项目身份、默认行为、上下文与记忆概览；来源与完整配置折叠，加载/失败/空状态明确。 | 通过 | [原页面](../../.dev/studio-client/screenshots/imported/s67-audit/02-workspace-before.png)／[修正后](../../.dev/studio-client/screenshots/imported/s67-audit/02-workspace-after.png)／[等宽菜单](../../.dev/studio-client/screenshots/imported/s67-audit/02b-workspace-menu-after.png) |
+| 3 | 服务商与模型 | 连接地址和 SDK 内部参数混杂，操作只显示图标，模型内部引用显眼。改为连接/认证分区，高级接入折叠、常用操作显示文字；六类表单选择器统一。 | 通过 | [原列表](../../.dev/studio-client/screenshots/imported/s67-audit/03-providers-before.png)／[新列表](../../.dev/studio-client/screenshots/imported/s67-audit/03-providers-after.png)／[原连接表单](../../.dev/studio-client/screenshots/imported/s67-audit/03b-provider-connection-before.png)／[新连接表单](../../.dev/studio-client/screenshots/imported/s67-audit/03b-provider-connection-after.png) |
+| 4 | 模型用途 | 只有三个选择框，用途和默认值含义不清。按对话、意图、摘要分区，说明模型继承，失效引用仍保留并标识。 | 通过 | [原页面](../../.dev/studio-client/screenshots/imported/s67-audit/04-model-assignments-before.png)／[修正后](../../.dev/studio-client/screenshots/imported/s67-audit/04-model-assignments-after.png) |
+| 5 | 记忆 | 提取、检索和数值调优混在一起。拆分用途区域，低频数量设置放入高级检索，管理/重建/任务记录入口显示文字。 | 通过 | [原页面](../../.dev/studio-client/screenshots/imported/s67-audit/05-memory-before.png)／[修正后](../../.dev/studio-client/screenshots/imported/s67-audit/05-memory-after.png) |
+| 6 | 权限 | 旧服务默认值看起来像当前会话权限。优先解释会话入口与三种权限，将旧配置兼容参数折叠。工具列表明确区分无限制与空列表禁止全部。 | 通过 | [原页面](../../.dev/studio-client/screenshots/imported/s67-audit/06-permissions-before.png)／[修正后](../../.dev/studio-client/screenshots/imported/s67-audit/06-permissions-after.png) |
+| 7 | 执行 | 长表单直接暴露字段名、重复“保持不变”，开关也是原生选择框。按执行、规划验证、上下文、搜索、快照组织，开关、单位和简短说明替代机械参数展示。 | 通过 | [原页面](../../.dev/studio-client/screenshots/imported/s67-audit/07-execution-before.png)／[修正后](../../.dev/studio-client/screenshots/imported/s67-audit/07-execution-after.png) |
+| 8 | 保留策略 | 历史、备份、分支临时数据混排，时间单位不直观。分为历史备份与分支预览，分钟展示有效期，低频容量参数折叠。 | 通过 | [原页面](../../.dev/studio-client/screenshots/imported/s67-audit/08-retention-before.png)／[修正后](../../.dev/studio-client/screenshots/imported/s67-audit/08-retention-after.png) |
+| 9 | 数据与恢复 | 字节整数和安装参数占满页面。优先显示导出大小/有效期，使用 MiB/分钟；分享和安装调优折叠，恢复说明与完整配置入口独立。 | 通过 | [原页面](../../.dev/studio-client/screenshots/imported/s67-audit/09-data-before.png)／[修正后](../../.dev/studio-client/screenshots/imported/s67-audit/09-data-after.png) |
 
-上述截图由本轮 Computer Use 捕获并核对，保存在忽略目录 `.validation/s67-audit/`，用于本机检查，不随源码提交。页面展开区域通过原生截图直接核对；表中截图覆盖主要内容，不表示所有高级字段同时显示在一张图内。
+上述截图由本轮 Computer Use 捕获并核对，保存在忽略目录 `.dev/studio-client/screenshots/imported/s67-audit/`（仓库根目录），用于本机检查，不随源码提交。页面展开区域通过原生截图直接核对；表中截图覆盖主要内容，不表示所有高级字段同时显示在一张图内。
 
 ## 一致性和可访问性
 

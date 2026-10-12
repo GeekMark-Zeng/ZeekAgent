@@ -8,3 +8,4 @@
 - Add meaningful scoped tests for new behavior; reproduce regressions before fixing. Do not repeat full suites unnecessarily.
 - Update docs/tasks.md and docs/progress.md for every completed part and commit that part automatically, as the user requested. Limit commits to this client's work and the authorized prototype cleanup.
 - Preserve the prototype until the real client and coverage checks are complete, then delete it. Keep only visual reference evidence required for UI regression review, never ship a mock runtime.
+- Put temporary logs, reports, screenshots and isolated profiles in the repository-root `.dev/studio-client/` by category and task. Keep formal documents in `docs/`, design evidence in `docs/design/`, and tool-managed caches in their configured locations. See `../docs/project-structure.md` and `../docs/development-artifacts.md`.

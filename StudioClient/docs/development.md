@@ -1,5 +1,7 @@
 # 开发与构建
 
+目录职责见[项目结构](../../docs/project-structure.md)，验证日志、截图和隔离运行数据遵循[开发产物管理](../../docs/development-artifacts.md)。
+
 首次运行、Sidecar 启动、前端 DevTools、Rust 断点及 CoreService 调试见 [运行与调试指南](run-and-debug.md)。**默认模式会自动启动随包提供的 CoreService。**
 
 ## 结构

@@ -70,6 +70,7 @@ async fn real_service_conversation_stream_and_versioned_resources() {
             "--data-dir",
         ])
         .arg(directory.path())
+        .env("ZEEK_USER_HOME", directory.path().join("isolated-home"))
         .env("STUDIO_TEST_KEY", "local-test-value")
         .stdout(Stdio::null())
         .stderr(Stdio::null());
@@ -166,7 +167,7 @@ async fn real_service_conversation_stream_and_versioned_resources() {
         query: BTreeMap::new(),
         headers: BTreeMap::new(),
         body: Some(
-            json!({"workspace_id":workspace["id"],"execution_mode":"trusted_local","mode":"build","model_ref":model_ref,"input":{"content_blocks":[{"type":"text","text":"Return Markdown and a TypeScript example."}]}}),
+            json!({"workspace_id":workspace["id"],"execution_mode":"trusted_local","mode":"deepbuild","model_ref":model_ref,"input":{"content_blocks":[{"type":"text","text":"Return Markdown and a TypeScript example."}]}}),
         ),
     };
     let started = client
@@ -179,8 +180,7 @@ async fn real_service_conversation_stream_and_versioned_resources() {
         session["title"],
         "Return Markdown and a TypeScript example."
     );
-    assert!(started.data["title_usage"]["total_tokens"].is_null());
-    assert_eq!(started.data["title_usage"]["source"], "unavailable");
+    assert!(started.data.get("title_usage").is_none());
     let title_job_id = started.data["title_job_id"].as_str().unwrap().to_owned();
     let session_id = session["id"].as_str().unwrap().to_owned();
     assert_eq!(
@@ -202,7 +202,7 @@ async fn real_service_conversation_stream_and_versioned_resources() {
     let observed = events.clone();
     let token = CancellationToken::new();
     let stop = token.clone();
-    tokio::time::timeout(Duration::from_secs(45),client.subscribe(Subscription{subscription_id:"live".into(),session_id:None,run_id:Some(run_id.clone()),after:None},token,Arc::new(move|event|{
+    tokio::time::timeout(Duration::from_secs(45),client.subscribe(Subscription{subscription_id:"live".into(),session_id:None,run_id:Some(run_id.clone()),after:None,exclude_deltas:false},token,Arc::new(move|event|{
         if matches!(&event,BridgeEvent::StreamEvent{event,..}if event["type"]=="run.finished"){stop.cancel();}observed.lock().unwrap().push(event);true
     }))).await.expect("Run should finish");
     let run = call(

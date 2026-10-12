@@ -20,9 +20,7 @@ pub enum ConnectionMode {
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct ConnectionConfig {
-    #[serde(default)]
     pub mode: ConnectionMode,
-    #[serde(default = "default_endpoint")]
     pub endpoint: String,
 }
 fn default_endpoint() -> String {

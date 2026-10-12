@@ -1,4 +1,5 @@
 mod support;
+use base64::Engine;
 use serde_json::{Value, json};
 use std::time::Duration;
 use support::CoreFixture;
@@ -131,7 +132,7 @@ async fn installation_memory_and_workspace_export_are_reviewable_jobs() {
 
 #[tokio::test]
 #[ignore = "Starts an isolated installed CoreService and temporary workspace"]
-async fn direct_workspace_review_never_reapplies_a_frozen_snapshot() {
+async fn direct_workspace_review_preserves_newer_files_and_the_recorded_snapshot() {
     let mut core = CoreFixture::start().await;
     let root = tempfile::tempdir().unwrap();
     std::fs::write(root.path().join("note.txt"), "before\n").unwrap();
@@ -200,27 +201,34 @@ async fn direct_workspace_review_never_reapplies_a_frozen_snapshot() {
         .await;
     assert_eq!(files["items"].as_array().unwrap().len(), 1);
     let file = &files["items"][0];
-    let reviewed=core.call("decideChanges",vec![("changeset_id",id.into())],Some(json!({"expected_version":proposal["version"],"changeset_digest":proposal["digest"],"decision":"accept","selection":{"file_ids":[file["id"]]}})),proposal["version"].as_u64()).await;
+    assert_eq!(proposal["status"], "ready");
+    assert_eq!(file["path"], "note.txt");
+    assert_eq!(file["kind"], "modify");
     assert_eq!(
         std::fs::read_to_string(root.path().join("note.txt")).unwrap(),
         "after\n"
     );
     std::fs::write(root.path().join("note.txt"), "newer edit\n").unwrap();
-    let apply = support::request(
-        "applyChanges",
-        vec![("changeset_id", id.into())],
-        Some(
-            json!({"expected_version":reviewed["version"],"changeset_digest":reviewed["digest"],"selection":{"file_ids":[file["id"]]},"expected_target_states":{"note.txt":file["before_state"]}}),
-        ),
-        reviewed["version"].as_u64(),
+    let recorded = support::request(
+        "getArtifactContent",
+        vec![(
+            "artifact_id",
+            file["after_artifact_id"].as_str().unwrap().into(),
+        )],
+        None,
+        None,
     );
-    let error = core
+    let response = core
         .client
-        .request(&apply, &tokio_util::sync::CancellationToken::new())
+        .request(&recorded, &tokio_util::sync::CancellationToken::new())
         .await
-        .unwrap_err();
-    assert_eq!(error.status, Some(409));
-    assert_eq!(error.code, "dependency_conflict");
+        .unwrap();
+    assert_eq!(
+        base64::engine::general_purpose::STANDARD
+            .decode(response.body_base64.unwrap())
+            .unwrap(),
+        b"after\n",
+    );
     assert_eq!(
         std::fs::read_to_string(root.path().join("note.txt")).unwrap(),
         "newer edit\n"

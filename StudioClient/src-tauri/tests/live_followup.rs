@@ -25,7 +25,7 @@ async fn a_completed_conversation_accepts_and_streams_a_second_turn() {
         "createTurn", vec![("session_id", id.into())],
         Some(json!({
             "input": {"content_blocks": [{"type": "text", "text": "Second message"}], "attachments": [], "mentioned_agents": []},
-            "mode": session["mode"], "model_ref": session["model_ref"], "busy_action": "reject"
+            "mode": session["mode"], "model_ref": session["model_ref"], "busy_action": "reject", "development_action": "new"
         })), None,
     ), &CancellationToken::new()).await.unwrap();
     assert_eq!(accepted.status, 202);
@@ -43,6 +43,7 @@ async fn a_completed_conversation_accepts_and_streams_a_second_turn() {
                 run_id: Some(run_id.clone()),
                 session_id: None,
                 after: None,
+                exclude_deltas: false,
             },
             cancel,
             Arc::new(move |event| {

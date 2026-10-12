@@ -110,7 +110,7 @@ async fn waits_for_session_start_beyond_the_standard_request_deadline() {
         let mut buffer = [0u8; 4096];
         stream.read(&mut buffer).await.unwrap();
         tokio::time::sleep(Duration::from_secs(61)).await;
-        let body = r#"{"session":{"id":"s1","title":"Generated title"},"run":{"run_id":"r1"},"title_usage":{"total_tokens":null}}"#;
+        let body = r#"{"session":{"id":"s1","title":"Review the module"},"run":{"run_id":"r1"},"title_job_id":"job1"}"#;
         stream
             .write_all(response(201, "application/json", body).as_bytes())
             .await
@@ -122,12 +122,11 @@ async fn waits_for_session_start_beyond_the_standard_request_deadline() {
     );
     let result = client.request(&input, &CancellationToken::new()).await;
     server.abort();
-    let result = result.expect(
-        "The client must allow the server's 60-second title deadline plus response overhead",
-    );
-    assert_eq!(result.data["session"]["title"], "Generated title");
+    let result =
+        result.expect("The client must allow the separate first-message admission deadline");
+    assert_eq!(result.data["session"]["title"], "Review the module");
     assert_eq!(result.data["run"]["run_id"], "r1");
-    assert!(result.data["title_usage"]["total_tokens"].is_null());
+    assert_eq!(result.data["title_job_id"], "job1");
 }
 #[test]
 fn encodes_resource_ids_and_repeats_array_queries() {

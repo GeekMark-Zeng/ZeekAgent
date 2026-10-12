@@ -2,9 +2,9 @@
 
 S77（2026-10-10）：客户端自动保存 Rust panic 回溯、连接故障和前端错误栈；日志路径与已知崩溃证据见[原生崩溃与运行日志](native-crash-diagnostics.md)。新版客户端／内置服务需要重启后生效；前端热更新不会替换 Rust 进程或加载新的服务代码。
 
-rc.75：包含会话思考强度接口与数据库0036迁移，尚未升级的开发环境需重启 `npm run desktop:dev`，让内置服务加载该版本；前端热更新不会替换已运行的服务进程。安装版使用新安装包，继续沿用原profile隔离与启动备份规则。S58仅更新客户端：输入框左侧为无边框权限/Agent模式，右侧为模型，默认三行；执行环境和运行中消息处理直接位于顶部。思考强度在模型菜单内，与Agent模式一样在新轮次生效；执行环境在会话创建时固定。
+2026-10-12：应用只支持当前数据格式，旧开发数据库不自动升级。请保留旧数据，按下面的独立 profile 命令验证；目录职责见[项目结构](../../docs/project-structure.md)，临时日志和测试数据规则见[开发产物管理](../../docs/development-artifacts.md)。
 
-适用于 Windows x64，更新日期：2026-09-19。命令以仓库位于 `C:\Repos\AgentExplorer\ZeekAgent` 为例。
+适用于 Windows x64，更新日期：2026-10-12。命令以仓库位于 `C:\Repos\AgentExplorer\ZeekAgent` 为例。
 
 ## 客户端会一起启动 CoreService 吗？
 
@@ -19,14 +19,19 @@ rc.75：包含会话思考强度接口与数据库0036迁移，尚未升级的�
 | `npm run dev` | 只启动 Vite；浏览器没有原生 Sidecar／HTTP 桥接能力 |
 | `uv run --locked zeekagent` | 只启动独立 CoreService，供外部服务模式使用 |
 
-旧版只有 `endpoint` 的连接配置首次加载时升级为内置模式，并保留原外部地址字段；不会复制或覆盖原来的 `~/.zeek` 数据。要继续使用原服务，请在连接窗口显式选择「外部 CoreService」。
+连接配置必须包含当前格式的 `mode` 和 `endpoint`。缺少配置文件时使用内置模式；格式不完整时提示错误，不自动补齐旧配置。新建独立 profile 可生成当前配置，旧文件保持原样。
 
 ## 最快的开发启动方式
 
 构建电脑需要 Node.js/npm、Rust/Cargo 的 MSVC 工具链、MSVC C++ 构建工具、Windows SDK、WebView2 Runtime 和 uv。uv 使用 PATH 中的命令，或仓库现有的 `CoreService/.tools/bootstrap/Scripts/uv.exe`；也可通过 `STUDIO_UV` 指定完整路径。
 
 ```powershell
-Set-Location C:\Repos\AgentExplorer\ZeekAgent\StudioClient
+Set-Location C:\Repos\AgentExplorer\ZeekAgent
+$profilePath = Join-Path (Get-Location) '.dev/studio-client/profiles/manual'
+New-Item -ItemType Directory -Force $profilePath | Out-Null
+$env:STUDIO_PROFILE_DIR = (Resolve-Path $profilePath).Path
+$env:ZEEK_USER_HOME = Join-Path $profilePath 'user-home'
+Set-Location StudioClient
 npm ci
 npm run desktop:dev
 ```
@@ -135,7 +140,8 @@ npm run dev
 ```powershell
 Set-Location C:\Repos\AgentExplorer\ZeekAgent\CoreService
 uv sync --locked
-uv run --locked python -m zeekagent --host 127.0.0.1 --port 8766 --data-dir ..\StudioClient\.validation\core
+$env:ZEEK_USER_HOME = [IO.Path]::GetFullPath('..\.dev\core-service\profiles\manual\user-home')
+uv run --locked python -m zeekagent --host 127.0.0.1 --port 8766 --data-dir ..\.dev\core-service\profiles\manual\core
 ```
 
 然后在 Studio 的「本地服务」中选择「外部 CoreService」，填入 `http://127.0.0.1:8766` 并连接。下次启动会保留外部模式。如果使用仓库内 uv，请把命令中的 `uv` 替换为 `.\.tools\bootstrap\Scripts\uv.exe`。

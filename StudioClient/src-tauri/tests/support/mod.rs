@@ -51,6 +51,7 @@ impl CoreFixture {
                 "--data-dir",
             ])
             .arg(directory.path())
+            .env("ZEEK_USER_HOME", directory.path().join("isolated-home"))
             .env("STUDIO_TEST_KEY", "local-test-value")
             .stdout(Stdio::null())
             .stderr(Stdio::null());

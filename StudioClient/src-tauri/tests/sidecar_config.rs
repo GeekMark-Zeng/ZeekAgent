@@ -70,11 +70,13 @@ fn an_isolated_profile_changes_only_writable_paths_and_rejects_relative_roots() 
 }
 
 #[test]
-fn legacy_endpoint_configuration_adopts_managed_mode_without_losing_external_address() {
-    let config: ConnectionConfig =
-        serde_json::from_str(r#"{"endpoint":"http://127.0.0.1:9123"}"#).unwrap();
-    assert_eq!(config.mode, ConnectionMode::Managed);
-    assert_eq!(config.endpoint, "http://127.0.0.1:9123");
+fn saved_connection_configuration_requires_mode_and_endpoint() {
+    for incomplete in [
+        r#"{"endpoint":"http://127.0.0.1:9123"}"#,
+        r#"{"mode":"managed"}"#,
+    ] {
+        assert!(serde_json::from_str::<ConnectionConfig>(incomplete).is_err());
+    }
 }
 
 #[tokio::test]
