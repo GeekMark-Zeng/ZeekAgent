@@ -159,6 +159,33 @@ async def test_concurrent_replay_creates_one_title_job_and_one_run(start_service
     assert changed.status_code == 409
 
 
+async def test_first_message_runs_with_an_unrelated_unsupported_shared_skill(start_service):
+    app, client, controls, *_ = start_service
+    directory = app.state.skills.catalog.home / ".agents" / "skills" / "grill-me"
+    directory.mkdir(parents=True)
+    source = (
+        "---\nname: grill-me\ndescription: Interview a design.\n"
+        "disable-model-invocation: true\n---\nOnly invoke this skill explicitly.\n"
+    )
+    (directory / "SKILL.md").write_text(source, encoding="utf-8")
+    response = await client.post(
+        "/api/v1/sessions", json=body(), headers={"Idempotency-Key": "unrelated-skill"}
+    )
+    assert response.status_code == 201, response.text
+    value = response.json()
+    run = await wait_status(client, value["run"]["run_id"], {"succeeded", "failed"})
+    assert run["status"] == "succeeded", run
+    history = (await client.get(f"/api/v1/sessions/{value['session']['id']}/messages")).json()[
+        "items"
+    ]
+    assert [item["role"] for item in history] == ["user", "assistant"]
+    assert history[-1]["content_blocks"][0]["text"] == "Hello"
+    model_input = json.dumps(controls["calls"])
+    assert "zeek-verification" in model_input
+    assert "grill-me" not in model_input
+    assert (directory / "SKILL.md").read_text(encoding="utf-8") == source
+
+
 @pytest.mark.parametrize(
     "value", ["", "x" * 81, "First\nSecond", "First\u2028Second", "First\u0085Second"]
 )

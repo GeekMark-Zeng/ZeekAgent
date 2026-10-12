@@ -73,10 +73,18 @@ class DiscoveredSkill:
         ) + name
 
 
+@dataclass(frozen=True)
+class UnavailableSkill:
+    root: SkillRoot
+    directory: Path
+
+
 @dataclass
 class SkillDiscovery:
     skills: list[DiscoveredSkill] = field(default_factory=list)
     diagnostics: list[Diagnostic] = field(default_factory=list)
+    unavailable: list[UnavailableSkill] = field(default_factory=list)
+    complete: bool = True
 
 
 def skill_roots(
@@ -170,6 +178,7 @@ def discover_skills(
                         )
                     )
                 except (OSError, ServiceError) as error:
+                    discovery.unavailable.append(UnavailableSkill(root, directory))
                     discovery.diagnostics.append(
                         Diagnostic(
                             code="invalid_skill_source",
@@ -181,8 +190,10 @@ def discover_skills(
                         )
                     )
                     if scanned > max_entries or definition_bytes > max_definition_bytes:
+                        discovery.complete = False
                         return discovery
         except (OSError, ServiceError) as error:
+            discovery.complete = False
             discovery.diagnostics.append(
                 Diagnostic(
                     code="skill_discovery_unavailable",

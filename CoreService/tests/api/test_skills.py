@@ -125,15 +125,118 @@ async def test_invalid_override_does_not_silently_activate_a_lower_priority_skil
     (common / "SKILL.md").write_bytes(
         render_skill(SkillDefinition.model_validate(body()["definition"]))
     )
+    original = next(
+        item
+        for item in (await client.get("/api/v1/skills")).json()["items"]
+        if item["definition"]["name"] == "example"
+    )
     created = await client.post(
         "/api/v1/skills", json=body(), headers={"Idempotency-Key": "override"}
     )
     path = Path(created.json()["source"]["path"])
     await asyncio.to_thread(path.write_text, "Invalid frontmatter")
     result = await client.get("/api/v1/skills")
-    assert result.status_code == 503
-    assert "invalid_skill_source" in result.text
+    assert result.status_code == 200, result.text
+    assert not any(item["definition"]["name"] == "example" for item in result.json()["items"])
+    assert (await client.get(f"/api/v1/skills/{original['id']}")).json() == original
     assert (await client.get("/api/v1/health")).json()["status"] == "degraded"
+
+
+async def test_invalid_external_skill_does_not_block_independent_skills(skills):
+    _, client, settings = skills
+    directory = settings.user_home / ".agents" / "skills" / "external"
+    directory.mkdir(parents=True)
+    (directory / "SKILL.md").write_text(
+        "---\nname: external\ndescription: External instructions.\n"
+        "disable-model-invocation: true\n---\nMust not activate automatically.\n"
+    )
+    result = await client.get("/api/v1/skills")
+    assert result.status_code == 200, result.text
+    assert result.json()["items"]
+    assert all(item["source"]["scope"] == "builtin" for item in result.json()["items"])
+    health = (await client.get("/api/v1/health")).json()
+    assert health["status"] == "degraded"
+    assert "invalid_skill_source" in str(health)
+
+
+async def test_repaired_override_becomes_available_and_clears_diagnostics(skills):
+    _, client, settings = skills
+    created = await client.post(
+        "/api/v1/skills", json=body(), headers={"Idempotency-Key": "repair"}
+    )
+    original = created.json()
+    path = Path(original["source"]["path"])
+    raw = await asyncio.to_thread(path.read_bytes)
+    await asyncio.to_thread(path.write_text, "Invalid frontmatter")
+    broken = await client.get("/api/v1/skills")
+    assert broken.status_code == 200, broken.text
+    assert original["id"] not in {item["id"] for item in broken.json()["items"]}
+    assert (await client.get("/api/v1/health")).json()["status"] == "degraded"
+    await asyncio.to_thread(path.write_bytes, raw)
+    repaired = await client.get("/api/v1/skills")
+    restored = next(item for item in repaired.json()["items"] if item["id"] == original["id"])
+    assert restored["enabled"] is True
+    assert restored["definition"] == original["definition"]
+    assert restored["version"] > original["version"]
+    assert (await client.get("/api/v1/health")).json()["status"] == "ok"
+
+
+async def test_invalid_lower_source_does_not_hide_valid_higher_override(skills):
+    _, client, settings = skills
+    created = await client.post(
+        "/api/v1/skills", json=body(), headers={"Idempotency-Key": "valid-override"}
+    )
+    directory = settings.user_home / ".agents" / "skills" / "example"
+    directory.mkdir(parents=True)
+    (directory / "SKILL.md").write_text("Invalid frontmatter")
+    result = await client.get("/api/v1/skills")
+    assert result.status_code == 200, result.text
+    effective = [item for item in result.json()["items"] if item["definition"]["name"] == "example"]
+    assert [item["id"] for item in effective] == [created.json()["id"]]
+
+
+async def test_invalid_workspace_override_does_not_change_global_skill_versions(skills):
+    _, client, settings = skills
+    created = await client.post(
+        "/api/v1/skills", json=body(), headers={"Idempotency-Key": "global-source"}
+    )
+    original = created.json()
+    root = settings.data_dir.parent / "workspace"
+    root.mkdir()
+    workspace = await client.post(
+        "/api/v1/workspaces",
+        json={"root_path": str(root)},
+        headers={"Idempotency-Key": "workspace-scope"},
+    )
+    assert workspace.status_code == 201, workspace.text
+    override = root / ".zeek" / "skills" / "example"
+    override.mkdir(parents=True)
+    (override / "SKILL.md").write_text("Invalid frontmatter")
+    scoped = await client.get("/api/v1/skills", params={"workspace_id": workspace.json()["id"]})
+    assert scoped.status_code == 200, scoped.text
+    assert original["id"] not in {item["id"] for item in scoped.json()["items"]}
+    unscoped = await client.get(f"/api/v1/skills/{original['id']}")
+    assert unscoped.status_code == 200, unscoped.text
+    assert unscoped.json() == original
+
+
+async def test_unreadable_skill_root_still_blocks_unknown_overrides(skills, monkeypatch):
+    import os
+
+    _, client, settings = skills
+    root = settings.user_home / ".agents" / "skills"
+    root.mkdir(parents=True)
+    original = os.scandir
+
+    def denied(path):
+        if Path(path) == root:
+            raise PermissionError("Unavailable root")
+        return original(path)
+
+    monkeypatch.setattr(os, "scandir", denied)
+    result = await client.get("/api/v1/skills")
+    assert result.status_code == 503, result.text
+    assert "skill_discovery_unavailable" in result.text
 
 
 async def test_delete_conflict_releases_pending_write_and_preserves_external_edit(

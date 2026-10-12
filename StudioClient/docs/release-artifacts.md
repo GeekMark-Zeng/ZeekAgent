@@ -35,3 +35,7 @@ S98会话摘要和轨迹已更新源码及前端构建；独立debug可执行文
 ## S97补充（2026-10-12）
 
 流式存储去重已更新随包资源和debug程序（current-2、594个Python模块），本页上方的release与安装包仍是S95产物，**不包含此次存储修复**。使用本轮修复应启动当前debug构建或重新执行桌面构建。实现和验证见[流式存储记录](../../CoreService/docs/implementation/stream-storage.md)。
+
+## S99补充（2026-10-12）
+
+内置资源与debug构建已包含单个无效技能的隔离修复，594个Python模块与当前源码一致，sourceHash为`b762632040eab716239c41d99451c1a29953d03330c4da8568e863cfc351a78b`。开发环境自动重新启动服务后，当前共享目录读取200；没有修改用户技能文件。上方release和安装包仍未重建。验证见[技能来源](../../CoreService/docs/implementation/skills.md)。

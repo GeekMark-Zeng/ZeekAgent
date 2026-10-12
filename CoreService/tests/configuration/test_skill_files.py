@@ -1,4 +1,4 @@
-"""Skill parsing preserves instructions and keeps legacy tolerance separate from imports."""
+"""Skill parsing is strict and discovery isolates invalid sources without unsafe fallback."""
 
 import os
 
@@ -115,3 +115,35 @@ def test_source_priority_preserves_plugin_namespaces_and_reports_bare_ambiguity(
     with pytest.raises(ServiceError) as error:
         resolve_skill(found.skills, "example")
     assert error.value.status_code == 409
+
+
+@pytest.mark.parametrize("budget", [{"max_entries": 1}, {"max_definition_bytes": 1}])
+def test_discovery_budget_exhaustion_marks_catalog_incomplete(tmp_path, budget):
+    write_skill(tmp_path, "one")
+    write_skill(tmp_path, "two")
+    found = discover_skills([SkillRoot(tmp_path, "user_common")], **budget)
+    assert found.complete is False
+    assert found.diagnostics
+
+
+def test_invalid_override_reports_scope_and_preserves_valid_sources(tmp_path):
+    builtin = SkillRoot(tmp_path / "builtin", "builtin")
+    common = SkillRoot(tmp_path / "common", "user_common")
+    managed = SkillRoot(tmp_path / "managed", "user_zeek")
+    plugin = SkillRoot(tmp_path / "plugin", "plugin", plugin_namespace="separate")
+    write_skill(builtin.path, "broken")
+    write_skill(common.path, "broken")
+    write_skill(common.path, "independent")
+    write_skill(plugin.path, "broken")
+    invalid = write_skill(managed.path, "broken")
+    (invalid / "SKILL.md").write_text("Invalid frontmatter")
+    found = discover_skills([builtin, common, managed, plugin])
+    assert [item.qualified_name for item in found.skills] == [
+        "builtin:broken",
+        "user:broken",
+        "user:independent",
+        "separate/broken",
+    ]
+    assert [(item.root, item.directory) for item in found.unavailable] == [(managed, invalid)]
+    assert found.complete is True
+    assert found.diagnostics[0].path == str(invalid)

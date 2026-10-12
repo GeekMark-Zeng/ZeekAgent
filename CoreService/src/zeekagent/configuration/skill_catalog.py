@@ -166,7 +166,7 @@ class SkillCatalog:
         )
         await exclude_pending_skills(self.database, discovered)
         self.diagnostics = discovered.diagnostics
-        if self.diagnostics:
+        if not discovered.complete:
             raise ServiceError(
                 ErrorCode.DEPENDENCY_UNAVAILABLE,
                 "The skill source catalog is incomplete; repair its reported sources "
@@ -252,7 +252,7 @@ class SkillCatalog:
         return discovered
 
     async def available(self, workspace_id: str | None) -> list[Skill]:
-        await self.refresh(workspace_id)
+        discovered = await self.refresh(workspace_id)
         async with self.database.engine.connect() as connection:
             values = await connection.scalars(
                 select(resource_catalog.c.snapshot_json).where(
@@ -263,6 +263,16 @@ class SkillCatalog:
                 )
             )
             resources = [Skill.model_validate(item) for item in values]
+        # Skill names must match their directories. Reserve broken names only in
+        # this selection scope; global resource versions remain valid elsewhere.
+        unavailable: dict[str, int] = {}
+        for source in discovered.unavailable:
+            key = (
+                source.root.plugin_namespace + "/" + source.directory.name
+                if source.root.plugin_namespace
+                else source.directory.name
+            )
+            unavailable[key] = max(unavailable.get(key, -1), PRIORITY[source.root.scope])
         groups: dict[str, list[Skill]] = {}
         for item in resources:
             key = (
@@ -270,6 +280,8 @@ class SkillCatalog:
                 if item.source.scope == "plugin"
                 else item.definition.name
             )
+            if PRIORITY[item.source.scope] <= unavailable.get(key, -1):
+                continue
             groups.setdefault(key, []).append(item)
         selected = []
         for items in groups.values():
