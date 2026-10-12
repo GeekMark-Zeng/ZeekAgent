@@ -4,7 +4,6 @@ import { useClient } from "../../state/client-context";
 import {
   text,
   record,
-  number,
   versionHeaders,
   type RecordValue,
 } from "../../state/records";
@@ -12,8 +11,6 @@ import { request, downloadFile } from "../../bridge/channel-client";
 import { Badge, Button, Glyph, IconButton } from "../../ui";
 import { highlightCode, languageForPath } from "../../code-format";
 import { Localized } from "../../i18n";
-import { OperationMenu } from "../shared/OperationMenu";
-import { applyRequest } from "./change-requests";
 import { unifiedDiffLines } from "./unified-diff";
 import { WorkingCopyNotice } from "./WorkingCopyNotice";
 import "./changes-panel.css";
@@ -32,17 +29,9 @@ export function ChangesPanel({ session }: { session: RecordValue }) {
   );
   const [selection, setSelection] = useState("");
   const [fileId, setFileId] = useState("");
-  const [review, setReview] = useState(false);
   const [diff, setDiff] = useState("");
-  const [busy, setBusy] = useState(false);
-  const direct = copy.row.storage_mode === "workspace";
   const latest = proposals.rows.at(-1);
   const proposalId = selection || text(latest?.id);
-  const proposal = useQuery(
-    "getChangeSet",
-    { path: { changeset_id: proposalId } },
-    !!proposalId,
-  );
   const files = useQuery(
     "listChangeFiles",
     { path: { changeset_id: proposalId } },
@@ -53,7 +42,6 @@ export function ChangesPanel({ session }: { session: RecordValue }) {
   useEffect(() => {
     setSelection("");
     setFileId("");
-    setReview(false);
   }, [copyId]);
   useEffect(() => {
     setDiff("");
@@ -74,32 +62,6 @@ export function ChangesPanel({ session }: { session: RecordValue }) {
       disposed = true;
     };
   }, [selected?.diff_artifact_id]);
-  const decide = async (decision: string, all = false) => {
-    setBusy(true);
-    try {
-      const response = await request("decideChanges", {
-        path: { changeset_id: proposalId },
-        headers: versionHeaders(proposal.row, proposal.response?.headers.etag),
-        body: {
-          expected_version: proposal.row.version,
-          changeset_digest: proposal.row.digest,
-          decision,
-          selection: all ? { all: true } : { file_ids: [selected?.id] },
-        },
-      });
-      api.set(
-        "getChangeSet",
-        { path: { changeset_id: proposalId } },
-        response.data,
-      );
-      api.refresh("listChangeFiles");
-      api.refresh("listChangeSets");
-    } catch (error) {
-      notice(error instanceof Error ? error.message : String(error));
-    } finally {
-      setBusy(false);
-    }
-  };
   const capture = () =>
     openAction({
       operation: "createChangeSet",
@@ -132,10 +94,10 @@ export function ChangesPanel({ session }: { session: RecordValue }) {
         <header className="changes-panel-header">
           <div className="changes-panel-heading">
             <div className="changes-panel-title">
-              <h3>{direct ? "Workspace changes" : "Historical task files"}</h3>
+              <h3>Workspace changes</h3>
               <Badge>{files.rows.length}</Badge>
             </div>
-            {direct && <p>Files are saved directly to the workspace.</p>}
+            <p>Files are saved directly to the workspace.</p>
           </div>
           <div className="changes-panel-actions">
             <IconButton
@@ -144,16 +106,7 @@ export function ChangesPanel({ session }: { session: RecordValue }) {
               disabled={!copy.loaded}
               onClick={capture}
             />
-            {!direct && (
-              <OperationMenu
-                groups={["Changes"]}
-                scope={{
-                  copy_id: copyId,
-                  changeset_id: proposalId,
-                  workspace_id: text(session.workspace_id),
-                }}
-              />
-            )}
+
           </div>
         </header>
         {proposals.rows.length > 1 && (
@@ -182,13 +135,7 @@ export function ChangesPanel({ session }: { session: RecordValue }) {
             >
               <Glyph name="file" size={16} />
               <span>{text(file.path).split("/").pop()}</span>
-              {direct ? (
-                <Badge>Recorded</Badge>
-              ) : file.applied ? (
-                <Badge tone="green">Applied</Badge>
-              ) : (
-                <Badge>{text(file.decision, "pending")}</Badge>
-              )}
+              <Badge>Recorded</Badge>
             </button>
           ))}
         </div>
@@ -279,91 +226,7 @@ export function ChangesPanel({ session }: { session: RecordValue }) {
             Load more
           </Button>
         )}
-        {!direct && (
-          <div className="review-footer">
-            {review ? (
-              <>
-                <div className="actions">
-                  <Button
-                    icon="check"
-                    disabled={busy || !selected || !!selected.applied}
-                    onClick={() => void decide("accept")}
-                  >
-                    Accept file
-                  </Button>
-                  <Button
-                    disabled={busy || !selected || !!selected.applied}
-                    onClick={() => void decide("reject")}
-                  >
-                    Reject file
-                  </Button>
-                  <Button
-                    disabled={busy || !files.rows.length}
-                    onClick={() => void decide("accept", true)}
-                  >
-                    Accept all
-                  </Button>
-                </div>
-                <Button
-                  primary
-                  disabled={
-                    busy ||
-                    !files.rows.some(
-                      (file) => file.decision === "accepted" && !file.applied,
-                    )
-                  }
-                  onClick={async () => {
-                    setBusy(true);
-                    try {
-                      const allFiles = files.row.next_cursor
-                        ? await api.list("listChangeFiles", {
-                            path: { changeset_id: proposalId },
-                          })
-                        : files.rows;
-                      openAction({
-                        operation: "applyChanges",
-                        options: {
-                          path: { changeset_id: proposalId },
-                          headers: versionHeaders(
-                            proposal.row,
-                            proposal.response?.headers.etag,
-                          ),
-                        },
-                        initial: applyRequest(proposal.row, allFiles),
-                      });
-                    } catch (error) {
-                      notice(
-                        error instanceof Error ? error.message : String(error),
-                      );
-                    } finally {
-                      setBusy(false);
-                    }
-                  }}
-                >
-                  Apply accepted files
-                </Button>
-                <p className="small muted">
-                  Applies reviewed files to the original workspace. No commit or
-                  push.
-                </p>
-              </>
-            ) : (
-              <>
-                <span className="muted small">
-                  {files.rows.filter((f) => f.applied).length} /{" "}
-                  {number(proposal.row.file_count)} applied
-                </span>
-                <Button
-                  icon="review"
-                  disabled={!files.rows.length}
-                  onClick={() => setReview(true)}
-                >
-                  Review changes
-                </Button>
-              </>
-            )}
-          </div>
-        )}
+
       </section>
     </Localized>
   );

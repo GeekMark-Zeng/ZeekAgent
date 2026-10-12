@@ -69,8 +69,6 @@ export interface Operations {
   createChangeSet: { path: { "copy_id": Schemas["Id"] }; query: {  }; body: Schemas["ChangeSetCreate"]; response: Schemas["JobAccepted"] };
   getChangeSet: { path: { "changeset_id": Schemas["Id"] }; query: {  }; body: never; response: Schemas["ChangeSet"] };
   listChangeFiles: { path: { "changeset_id": Schemas["Id"] }; query: { "limit"?: number; "cursor"?: Schemas["Cursor"]; "snapshot_cursor"?: Schemas["Cursor"] }; body: never; response: Schemas["ChangeFilePage"] };
-  decideChanges: { path: { "changeset_id": Schemas["Id"] }; query: {  }; body: Schemas["ChangeSetDecision"]; response: Schemas["ChangeSet"] };
-  applyChanges: { path: { "changeset_id": Schemas["Id"] }; query: {  }; body: Schemas["ChangeSetApply"]; response: Schemas["JobAccepted"] };
   createGitOperation: { path: { "workspace_id": Schemas["Id"] }; query: {  }; body: Schemas["GitOperationCreate"]; response: Schemas["JobAccepted"] };
   listAgents: { path: {  }; query: { "limit"?: number; "cursor"?: Schemas["Cursor"]; "snapshot_cursor"?: Schemas["Cursor"]; "workspace_id"?: Schemas["Id"] }; body: never; response: Schemas["AgentPage"] };
   createAgent: { path: {  }; query: {  }; body: Schemas["AgentCreate"]; response: Schemas["Agent"] };
@@ -156,7 +154,6 @@ export interface Operations {
   listRunQuestions: { path: { "run_id": Schemas["Id"] }; query: { "limit"?: number; "cursor"?: Schemas["Cursor"]; "snapshot_cursor"?: Schemas["Cursor"] }; body: never; response: Schemas["RunQuestionPage"] };
   listJobOperations: { path: { "job_id": Schemas["Id"] }; query: { "limit"?: number; "cursor"?: Schemas["Cursor"]; "snapshot_cursor"?: Schemas["Cursor"] }; body: never; response: Schemas["OperationPage"] };
   resumeJob: { path: { "job_id": Schemas["Id"] }; query: {  }; body: Schemas["JobResume"]; response: Schemas["JobAccepted"] };
-  abandonChangeApply: { path: { "changeset_id": Schemas["Id"] }; query: {  }; body: Schemas["ChangeSetAbandon"]; response: Schemas["JobAccepted"] };
   switchRunMode: { path: { "run_id": Schemas["Id"] }; query: {  }; body: Schemas["RunModeSwitch"]; response: Schemas["ModeSwitch"] };
   getRunModeSwitch: { path: { "run_id": Schemas["Id"] }; query: {  }; body: never; response: (Schemas["ModeSwitch"] | null) };
   listSessionDevelopments: { path: { "session_id": Schemas["Id"] }; query: {  }; body: never; response: Schemas["DevelopmentPage"] };

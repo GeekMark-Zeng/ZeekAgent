@@ -34,7 +34,7 @@ const definition = {
   model_profiles: [
     {
       name: "first",
-      max_input_tokens: 8000,
+      context_window_tokens: 9000,
       max_output_tokens: 1000,
       vision: false,
       tool_calling: true,
@@ -42,7 +42,7 @@ const definition = {
     },
     {
       name: "second",
-      max_input_tokens: 32000,
+      context_window_tokens: 34000,
       max_output_tokens: 2000,
       vision: true,
       tool_calling: true,

@@ -27,11 +27,13 @@ if len(sys.argv) > 1:
 from importlib.metadata import version
 from importlib.resources import files
 from zeekagent.builtin.agents import definitions
-root = files('zeekagent').joinpath('builtin/skills')
+package = files('zeekagent')
+root = package.joinpath('builtin/skills')
 print(json.dumps({
     'version': version('zeekagent-core'),
     'skills': {entry.name: hashlib.sha256(entry.joinpath('SKILL.md').read_bytes()).hexdigest() for entry in root.iterdir() if entry.joinpath('SKILL.md').is_file()},
     'roles': {name: hashlib.sha256(item.system_prompt.encode()).hexdigest() for name, item in definitions().items()},
+    'modules': {path.relative_to(package).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest() for path in package.rglob('*.py')},
 }))
 """
         result = subprocess.run(
@@ -56,10 +58,14 @@ print(json.dumps({
         )
         self.assertEqual(expected_roles.returncode, 0, expected_roles.stderr)
         self.assertEqual(set(actual["roles"]), {
-            "build", "plan", "ultrabuild", "deepbuild", "developer",
+            "plan", "ultrabuild", "deepbuild", "developer",
             "code-reviewer", "architect", "tester", "researcher", "devops",
         })
         self.assertEqual(actual["roles"], json.loads(expected_roles.stdout)["roles"])
+        self.assertEqual(actual["modules"], {
+            path.relative_to(source / "src/zeekagent").as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
+            for path in (source / "src/zeekagent").rglob("*.py")
+        })
 
     def test_interpreter_supports_plugin_venvs_native_processes_and_vendor_search(self) -> None:
         probe = """

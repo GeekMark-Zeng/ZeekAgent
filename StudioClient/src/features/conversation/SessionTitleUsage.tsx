@@ -13,10 +13,8 @@ export function SessionTitleUsage({ sessionId }: { sessionId: string }) {
   const job = useSessionTitleJob(sessionId);
   const result = record(job.row.result);
   const id = text(job.row.id) || text(started?.title_job_id);
-  const legacy =
-    !!started && !started.title_job_id && Object.hasOwn(started, "title_usage");
-  const usage = result.usage ?? (legacy ? started.title_usage : undefined);
-  if (!id && !legacy && (!job.error || job.missing)) return null;
+  const usage = result.usage;
+  if (!id && (!job.error || job.missing)) return null;
   const failed = ["failed", "recovery_required", "cancelled"].includes(
     text(job.row.status),
   );

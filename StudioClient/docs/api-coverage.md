@@ -1,6 +1,6 @@
 # CoreService HTTP operation inventory
 
-Generated from OpenAPI 1.0.0-rc.79; 164 operations, 123 paths, 331 models.
+Generated from OpenAPI 1.0.0-rc.79; 161 operations, 120 paths, 325 models.
 
 This inventory proves contract availability, not feature implementation or acceptance. See feature-coverage.md and tasks.md.
 
@@ -74,8 +74,6 @@ This inventory proves contract availability, not feature implementation or accep
 | createChangeSet | POST | `/api/v1/working-copies/{copy_id}/changesets` | Changes |
 | getChangeSet | GET | `/api/v1/changesets/{changeset_id}` | Changes |
 | listChangeFiles | GET | `/api/v1/changesets/{changeset_id}/files` | Changes |
-| decideChanges | POST | `/api/v1/changesets/{changeset_id}/decisions` | Changes |
-| applyChanges | POST | `/api/v1/changesets/{changeset_id}/apply` | Changes |
 | createGitOperation | POST | `/api/v1/workspaces/{workspace_id}/git-operations` | Changes |
 | listAgents | GET | `/api/v1/agents` | Agents |
 | createAgent | POST | `/api/v1/agents` | Agents |
@@ -161,7 +159,6 @@ This inventory proves contract availability, not feature implementation or accep
 | listRunQuestions | GET | `/api/v1/runs/{run_id}/questions` | Runs |
 | listJobOperations | GET | `/api/v1/jobs/{job_id}/operations` | Operations |
 | resumeJob | POST | `/api/v1/jobs/{job_id}/resume` | Jobs |
-| abandonChangeApply | POST | `/api/v1/changesets/{changeset_id}/abandon` | Changes |
 | switchRunMode | POST | `/api/v1/runs/{run_id}/switch-mode` | Runs |
 | getRunModeSwitch | GET | `/api/v1/runs/{run_id}/mode-switch` | Runs |
 | listSessionDevelopments | GET | `/api/v1/sessions/{session_id}/developments` | Runs |

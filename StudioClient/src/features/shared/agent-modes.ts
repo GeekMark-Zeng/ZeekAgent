@@ -62,7 +62,7 @@ export function agentModeOptions(
         option.description =
           text(record(agent.definition).description) || undefined;
       }
-    } else if (!builtin || name !== "build") {
+    } else {
       if (agent.enabled !== false || selected === name)
         modes.push({
           value: name,
@@ -77,32 +77,17 @@ export function agentModeOptions(
       (item) =>
         item.id === selected || record(item.source).qualified_name === selected,
     );
-    const legacy =
-      selected === "build" ||
-      selected === "builtin:build" ||
-      (record(agent?.source).scope === "builtin" &&
-        record(agent?.definition).name === "build");
     const name = text(record(agent?.definition).name);
     const corresponding = modes.find((option) => option.value === name);
-    modes.push(
-      legacy
-        ? {
-            value: selected,
-            label: t("Build (legacy)"),
-            icon: menuControlIcons.build,
-            description: t("Retains the existing Build strategy"),
-            disabled: agent?.enabled === false,
-          }
-        : {
-            value: selected,
-            label: corresponding?.label || name || selected,
-            description: agent
-              ? text(record(agent.definition).description)
-              : t("Current selection is unavailable"),
-            disabled: !agent || agent.enabled === false,
-            icon: corresponding?.icon,
-          },
-    );
+    modes.push({
+      value: selected,
+      label: corresponding?.label || name || selected,
+      description: agent
+        ? text(record(agent.definition).description)
+        : t("Current selection is unavailable"),
+      disabled: !agent || agent.enabled === false,
+      icon: corresponding?.icon,
+    });
   }
   return modes;
 }

@@ -27,19 +27,16 @@ describe("reviewed operation continuations", () => {
       {
         preview_id: "preview",
         history_prefix_hash: digest,
-        file_snapshot_ref: null,
-        available_snapshot_ids: ["files-1"],
+          available_snapshot_ids: ["files-1"],
       },
       { session_id: "s" },
     )!;
     expect(action.initial).toEqual({
       preview_id: "preview",
       history_prefix_hash: digest,
-      file_snapshot_ref: null,
       title: "",
     });
-    expect(action.fieldChoices?.file_snapshot_ref).toEqual([null]);
-    expect(action.lockedFields).toContain("file_snapshot_ref");
+    expect(action.lockedFields).toEqual(["preview_id", "history_prefix_hash"]);
     expect(validateBody(action.operation, action.initial)).toEqual([]);
   });
   it("replays the source run with the preview version, generation and impact digest", () => {

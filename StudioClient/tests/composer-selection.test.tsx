@@ -47,7 +47,7 @@ function setup(run: Record<string, unknown> = {}) {
   const session = {
     id: "s1",
     version: 7,
-    mode: "build",
+    mode: "deepbuild",
     model_ref: "p1/fast-model",
     workspace_id: "ws_session",
   };
@@ -335,7 +335,7 @@ it("uses the current session workspace and includes custom main agents", async (
   );
 });
 
-it("offers UltraBuild and Build while retaining the selected historical Build", async () => {
+it("offers UltraBuild and Build and selects the current mode", async () => {
   const { mutate } = setup();
   fireEvent.click(screen.getByRole("button", { name: "Agent mode" }));
   expect(
@@ -346,19 +346,19 @@ it("offers UltraBuild and Build while retaining the selected historical Build", 
   ).toBeTruthy();
   expect(
     within(screen.getByRole("listbox", { name: "Agent mode" }))
-      .getByRole("option", { name: "Build (legacy)" })
+      .getByRole("option", { name: "Build" })
       .getAttribute("aria-selected"),
   ).toBe("true");
   fireEvent.click(
     within(screen.getByRole("listbox", { name: "Agent mode" })).getByRole(
       "option",
-      { name: /^Build$/ },
+      { name: /^UltraBuild$/ },
     ),
   );
   await waitFor(() =>
     expect(mutate).toHaveBeenCalledWith(
       "patchSession",
-      expect.objectContaining({ body: { mode: "deepbuild" } }),
+      expect.objectContaining({ body: { mode: "ultrabuild" } }),
     ),
   );
 });
@@ -405,7 +405,7 @@ it.each(["running", "paused"])(
   },
 );
 
-it("hides the legacy builtin from new selections and preserves custom Build overrides", () => {
+it("preserves custom Build overrides", () => {
   const { context, session } = setup();
   act(() => {
     context.api.set(

@@ -230,7 +230,7 @@ it("previews only a plan backed by a successful public file receipt", async () =
   await waitFor(() => expect(screen.getByText(".plan/task.md")).toBeTruthy());
   expect(screen.queryByText(".plan/fake.md")).toBeNull();
   expect(
-    screen.getByText(/Plan files were saved to the execution directory/),
+    screen.getByText(/Plan files are saved directly to the workspace/),
   ).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "View plan" }));
   await waitFor(() =>

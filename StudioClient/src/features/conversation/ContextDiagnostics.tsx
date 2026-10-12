@@ -124,9 +124,7 @@ function ProjectBrief({ details }: { details: RecordValue }) {
                 </>
               )}
               <p className="muted small">
-                {snapshot.storage_mode === "workspace"
-                  ? "Files are saved directly to the workspace. Changes shows recorded differences."
-                  : "Historical execution directory. Recover its files to the workspace before continuing this session."}
+                Files are saved directly to the workspace. Changes shows recorded differences.
               </p>
             </div>
           )}

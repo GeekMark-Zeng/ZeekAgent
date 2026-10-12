@@ -10,21 +10,14 @@ const positive = (value: unknown) =>
 export function modelProfileIssues(value: unknown): string[] {
   const model = record(value);
   const issues: string[] = [];
-  const shared = model.context_window_tokens !== undefined;
-  const legacy = model.max_input_tokens !== undefined;
-  if (shared === legacy)
-    issues.push("Specify one context window, without a legacy input limit.");
   if (
-    !(shared
-      ? positive(model.context_window_tokens)
-      : positive(model.max_input_tokens)) ||
+    !positive(model.context_window_tokens) ||
     !positive(model.max_output_tokens)
   )
     issues.push(
       "Context and output token limits must be positive whole numbers.",
     );
   if (
-    shared &&
     positive(model.context_window_tokens) &&
     positive(model.max_output_tokens) &&
     Number(model.context_window_tokens) <= Number(model.max_output_tokens)

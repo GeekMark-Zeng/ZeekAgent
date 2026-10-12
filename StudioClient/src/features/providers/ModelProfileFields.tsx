@@ -1,17 +1,14 @@
 import { Localized } from "../../i18n";
 import { Field, Toggle } from "../../ui";
 import { profile, type ModelProfile } from "./model-profiles";
-import { record } from "../../state/records";
 import { ReasoningFields } from "./ReasoningFields";
 
 export function ModelProfileFields({
   value,
   onChange,
-  legacyConverted = false,
 }: {
   value: unknown;
   onChange: (model: ModelProfile) => void;
-  legacyConverted?: boolean;
 }) {
   const model = profile(value);
   const capabilities: [
@@ -39,14 +36,6 @@ export function ModelProfileFields({
   return (
     <Localized>
       <div className="model-profile-fields">
-        {(legacyConverted ||
-          (record(value).context_window_tokens === undefined &&
-            typeof record(value).max_input_tokens === "number")) && (
-          <p className="inline-result">
-            Converted from the previous input and output limits. Review the
-            shared context window before saving.
-          </p>
-        )}
         <Field
           label="Model ID"
           hint="The exact model identifier expected by this provider."

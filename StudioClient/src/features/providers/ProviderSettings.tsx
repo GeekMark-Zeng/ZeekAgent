@@ -415,12 +415,6 @@ export function ProviderSettings() {
                                   </div>
                                 )}
                               </div>
-                              {model.context_window_tokens === undefined && (
-                                <p className="muted small">
-                                  Legacy model: edit to confirm a shared context
-                                  window.
-                                </p>
-                              )}
                               <div className="model-capabilities">
                                 {[
                                   ["vision", "Vision"],

@@ -199,28 +199,3 @@ it("blocks a context window that leaves no room for input in the model editor", 
   expect(screen.getByRole("alert").textContent).toContain("larger than");
   expect(save).not.toHaveBeenCalled();
 });
-
-it("converts a legacy model only when it is edited while preserving another model", () => {
-  const legacy = {
-    name: "legacy",
-    max_input_tokens: 8000,
-    max_output_tokens: 1000,
-    vision: false,
-    tool_calling: true,
-    structured_output: false,
-  };
-  const other = { ...legacy, name: "other" };
-  const edited = profile(legacy);
-  expect(edited).toMatchObject({
-    context_window_tokens: 9000,
-    max_output_tokens: 1000,
-  });
-  expect(edited).not.toHaveProperty("max_input_tokens");
-  const result = replaceProfile(
-    { model_profiles: [legacy, other] },
-    edited,
-    "legacy",
-  );
-  expect(result.model_profiles[1]).toEqual(other);
-  expect(legacy).toHaveProperty("max_input_tokens", 8000);
-});

@@ -84,9 +84,7 @@ function AgentContextPanel({
     typeof sessionContext.row.version === "number";
   const estimated = row.estimated_input_tokens;
   const sharedWindow = typeof row.context_window_tokens === "number";
-  const maximum = sharedWindow
-    ? row.context_window_tokens
-    : row.max_input_tokens;
+  const maximum = row.context_window_tokens;
   const reserved =
     sharedWindow && typeof row.max_output_tokens === "number"
       ? row.max_output_tokens
@@ -177,9 +175,7 @@ function AgentContextPanel({
                   </span>
                 </div>
                 <p className="muted small">
-                  {sharedWindow
-                    ? "Shared context window"
-                    : "Available input budget"}
+                  Shared context window
                 </p>
                 {typeof estimated === "number" &&
                   typeof maximum === "number" && (

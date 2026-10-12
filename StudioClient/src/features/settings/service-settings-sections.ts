@@ -18,38 +18,7 @@ const mib = (path: string, label: string) =>
   field(path, label, undefined, "MiB", 1048576);
 const minutes = (path: string, label: string) =>
   field(path, label, undefined, "minutes", 60);
-const permissionChoices: [string, string][] = [
-  ["workspace_readonly", "Read only"],
-  ["workspace_full", "Workspace access"],
-  ["full", "Full access"],
-];
-
 export const serviceSections: Record<string, SettingsSection[]> = {
-  Permissions: [
-    {
-      title: "Legacy permission defaults",
-      collapsed: true,
-      description:
-        "Compatibility defaults for imported configurations without a session permission choice.",
-      fields: [
-        {
-          path: "permissions.automatic_level",
-          label: "Automatic level",
-          choices: permissionChoices,
-        },
-        {
-          path: "permissions.max_level",
-          label: "Max level",
-          choices: permissionChoices,
-        },
-        field(
-          "permissions.allowed_tools",
-          "Allowed tools",
-          "Leave blank to allow all registered tools within the permission level.",
-        ),
-      ],
-    },
-  ],
   Execution: [
     {
       title: "Task execution",
@@ -58,13 +27,8 @@ export const serviceSections: Record<string, SettingsSection[]> = {
       fields: [
         field(
           "limits.subagents_per_run",
-          "Concurrent subagents per run",
-          "Delegated agents that may run at the same time.",
-        ),
-        field(
-          "limits.build_subagents_per_run",
-          "Concurrent build specialists",
-          "UltraBuild and Build share this limit across developers and read-only specialists. The main agent is separate.",
+          "Concurrent subagents per task",
+          "Developers and read-only specialists share this limit. The main agent is separate.",
         ),
         field(
           "limits.concurrent_model_requests",
@@ -241,8 +205,8 @@ export const serviceSections: Record<string, SettingsSection[]> = {
           "Saved recovery points retained per conversation.",
         ),
         field(
-          "limits.upgrade_backups",
-          "Upgrade backups",
+          "limits.database_backups",
+          "Database backups",
           "Database backups retained after service upgrades.",
         ),
       ],

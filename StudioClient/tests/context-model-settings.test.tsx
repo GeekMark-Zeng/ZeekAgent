@@ -44,16 +44,16 @@ it("shows the observed shared window, output reservation and requested effort", 
   expect(screen.getByText("high")).toBeTruthy();
   expect(screen.queryByText(/120,000/)).toBeNull();
 });
-it("does not invent a shared window or effort for legacy context records", () => {
+it("does not invent capacity or effort before the model is resolved", () => {
   show({
     estimated_input_tokens: 1000,
-    max_input_tokens: 8000,
+    max_input_tokens: null,
     context_window_tokens: null,
     max_output_tokens: null,
     reasoning_effort: null,
   });
-  expect(screen.getByText("Available input budget")).toBeTruthy();
-  expect(screen.getByText(/8,000/)).toBeTruthy();
+  expect(screen.getByText("Shared context window")).toBeTruthy();
+  expect(screen.queryByText(/8,000/)).toBeNull();
   expect(screen.getByText("Not specified")).toBeTruthy();
   expect(screen.queryByText("Output reservation")).toBeNull();
 });

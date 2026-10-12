@@ -153,7 +153,7 @@ it("preserves the actual manual title when the generated title was not applied",
   expect(screen.getByText("Your manually edited title was kept.")).toBeTruthy();
 });
 
-it("treats a historical session with no title job as normal and keeps rc68 usage", async () => {
+it("keeps conversations without a title job usable without invented usage", async () => {
   const context = setup(() => {
     throw new ServiceError({
       code: "resource_not_found",
@@ -166,11 +166,10 @@ it("treats a historical session with no title job as normal and keeps rc68 usage
     context.api.acceptSessionStart({
       session,
       run: { run_id: "r1" },
-      title_usage: { total_tokens: 9 },
     });
   });
   expect(screen.queryByText("No title job")).toBeNull();
-  expect(screen.getByText(/9/)).toBeTruthy();
+  expect(screen.queryByText("Title generation usage")).toBeNull();
   await act(async () => {
     context.api.refresh();
     await vi.advanceTimersByTimeAsync(5000);
@@ -225,7 +224,6 @@ it("does not overwrite a newer cached manual title with an old idempotent receip
     session,
     run: { run_id: "r1" },
     title_job_id: "title-job",
-    title_usage: { total_tokens: null },
   });
   expect(selected.title).toBe("User title");
 });

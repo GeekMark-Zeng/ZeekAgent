@@ -217,7 +217,7 @@ export function ResourceDeleteDialog() {
             <p className="lifecycle-explanation">
               {workspace
                 ? "All sessions in this workspace will also be hidden. The project folder is kept. Deleted records cannot be restored; private session data can be cleaned up separately."
-                : "This session will be hidden immediately. A background job permanently removes its private messages, attachments and managed copies. Shared history and the original project folder are kept."}
+                : "This session will be hidden immediately. A background job permanently removes its private messages and attachments. Shared history and the original project folder are kept."}
             </p>
             {!workspace && (
               <p className="muted small">

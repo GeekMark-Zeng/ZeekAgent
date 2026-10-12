@@ -1,11 +1,7 @@
 import type { ModelProfile as ContractModel } from "../../contracts/models/ModelProfile";
 import { record, records, text, type RecordValue } from "../../state/records";
 import { modelProfileIssues } from "../../contracts/model-rules";
-export type ModelProfile = Omit<
-  ContractModel,
-  "max_input_tokens" | "context_window_tokens"
-> & {
-  context_window_tokens: number;
+export type ModelProfile = ContractModel & {
   reasoning: boolean;
   reasoning_effort_levels: string[];
   image_media_types: string[];
@@ -23,16 +19,10 @@ export const emptyModel = (): ModelProfile => ({
   capability_source: "declared",
 });
 export function profile(value: unknown): ModelProfile {
-  const { max_input_tokens: legacyInput, ...model } = record(value);
-  const legacyWindow =
-    typeof legacyInput === "number" &&
-    typeof model.max_output_tokens === "number"
-      ? legacyInput + model.max_output_tokens
-      : 0;
+  const model = record(value);
   return {
     ...emptyModel(),
     ...model,
-    context_window_tokens: model.context_window_tokens ?? legacyWindow,
     reasoning_effort_levels: Array.isArray(model.reasoning_effort_levels)
       ? model.reasoning_effort_levels.filter(
           (level): level is string => typeof level === "string",

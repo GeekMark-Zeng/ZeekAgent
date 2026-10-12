@@ -24,7 +24,6 @@ export interface Schemas {
   InputBlock: import("./models/InputBlock").InputBlock;
   UserInput: import("./models/UserInput").UserInput;
   ContentBlock: import("./models/ContentBlock").ContentBlock;
-  FileSelection: import("./models/FileSelection").FileSelection;
   FormatSelection: import("./models/FormatSelection").FormatSelection;
   ExportOptions: import("./models/ExportOptions").ExportOptions;
   SourceReference: import("./models/SourceReference").SourceReference;
@@ -105,8 +104,6 @@ export interface Schemas {
   ChangeFile: import("./models/ChangeFile").ChangeFile;
   ChangeSet: import("./models/ChangeSet").ChangeSet;
   ChangeSetCreate: import("./models/ChangeSetCreate").ChangeSetCreate;
-  ChangeSetDecision: import("./models/ChangeSetDecision").ChangeSetDecision;
-  ChangeSetApply: import("./models/ChangeSetApply").ChangeSetApply;
   GitOperationCreate: import("./models/GitOperationCreate").GitOperationCreate;
   OperationPage: import("./models/OperationPage").OperationPage;
   ApprovalPage: import("./models/ApprovalPage").ApprovalPage;
@@ -277,7 +274,6 @@ export interface Schemas {
   ShareJobResult: import("./models/ShareJobResult").ShareJobResult;
   InstallationJobResult: import("./models/InstallationJobResult").InstallationJobResult;
   GitJobResult: import("./models/GitJobResult").GitJobResult;
-  ApplyJobResult: import("./models/ApplyJobResult").ApplyJobResult;
   MemoryExtractionJobResult: import("./models/MemoryExtractionJobResult").MemoryExtractionJobResult;
   McpConnectionJobResult: import("./models/McpConnectionJobResult").McpConnectionJobResult;
   IndexRebuild: import("./models/IndexRebuild").IndexRebuild;
@@ -298,9 +294,7 @@ export interface Schemas {
   WorkingCopySettings: import("./models/WorkingCopySettings").WorkingCopySettings;
   WorkingCopyJobResult: import("./models/WorkingCopyJobResult").WorkingCopyJobResult;
   FileState: import("./models/FileState").FileState;
-  ChangeSetAbandon: import("./models/ChangeSetAbandon").ChangeSetAbandon;
   ChangeSetJobResult: import("./models/ChangeSetJobResult").ChangeSetJobResult;
-  ApplyFileResult: import("./models/ApplyFileResult").ApplyFileResult;
   VerificationSettings: import("./models/VerificationSettings").VerificationSettings;
   VerificationCheck: import("./models/VerificationCheck").VerificationCheck;
   VerificationReport: import("./models/VerificationReport").VerificationReport;

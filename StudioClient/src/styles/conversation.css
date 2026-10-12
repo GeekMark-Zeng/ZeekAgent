@@ -620,25 +620,6 @@ dd {
 .code-line.removed code {
   color: var(--red);
 }
-.review-footer {
-  padding: 10px 12px;
-  border-top: 1px solid var(--line);
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 9px;
-  flex-wrap: wrap;
-}
-.review-footer > .button {
-  color: var(--blue);
-}
-.review-footer > .primary {
-  color: var(--blue-ink);
-}
-.review-footer p {
-  width: 100%;
-  font-size: 10px;
-}
 .inspector-scroll {
   overflow: auto;
   flex: 1;

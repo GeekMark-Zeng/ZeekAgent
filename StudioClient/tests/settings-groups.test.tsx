@@ -27,7 +27,7 @@ const limits = {
   run_active_seconds: 3600,
   event_retention_days: 7,
   checkpoints_per_thread: 100,
-  upgrade_backups: 5,
+  database_backups: 5,
 };
 function show(
   overrides: Record<string, unknown> = {},
@@ -179,17 +179,17 @@ it("offers configured main agents without exposing subagents as default modes", 
   expect(screen.queryByRole("option", { name: "reviewer" })).toBeNull();
 });
 
-it("saves the build specialist budget without raising the global limit", async () => {
+it("saves the single child concurrency limit independently of model capacity", async () => {
   show({
     default_agent: null,
-    limits: { ...limits, build_subagents_per_run: 2 },
+    limits: { ...limits, subagents_per_run: 2 },
   });
   fireEvent.click(screen.getByRole("tab", { name: "Execution" }));
   expect(
     screen.queryByRole("textbox", { name: "Default for new conversations" }),
   ).toBeNull();
   fireEvent.change(
-    screen.getByRole("spinbutton", { name: "Concurrent build specialists" }),
+    screen.getByRole("spinbutton", { name: "Concurrent subagents per task" }),
     { target: { value: "3" } },
   );
   fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
@@ -197,7 +197,7 @@ it("saves the build specialist budget without raising the global limit", async (
     expect(bridge.request).toHaveBeenCalledWith("patchServiceSettings", {
       headers: { "If-Match": '"1"' },
       body: {
-        limits: { ...limits, build_subagents_per_run: 3 },
+        limits: { ...limits, subagents_per_run: 3 },
       },
     }),
   );
@@ -260,44 +260,17 @@ it("displays export sizes in MiB and submits bytes while preserving hidden field
   );
 });
 
-it("keeps legacy permission defaults out of the primary session permission guidance", () => {
+it("shows session permission guidance without obsolete global defaults", () => {
   show();
   fireEvent.click(screen.getByRole("tab", { name: "Permissions" }));
   expect(
     screen.getByRole("heading", { name: "Session permissions" }),
   ).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Automatic level" })).toBeNull();
-  fireEvent.click(screen.getByText("Legacy permission defaults"));
-  expect(screen.getByRole("button", { name: "Automatic level" })).toBeTruthy();
+  expect(screen.queryByText("Legacy permission defaults")).toBeNull();
 });
 
-it("can explicitly restrict every tool without clearing the permission restriction", async () => {
-  show();
-  fireEvent.click(screen.getByRole("tab", { name: "Permissions" }));
-  fireEvent.click(screen.getByText("Legacy permission defaults"));
-  fireEvent.click(screen.getByRole("button", { name: "Allowed tools" }));
-  fireEvent.click(screen.getByRole("option", { name: "Only listed tools" }));
-  expect(
-    (
-      screen.getByRole("textbox", {
-        name: "Allowed tool names",
-      }) as HTMLTextAreaElement
-    ).value,
-  ).toBe("");
-  fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
-  await waitFor(() =>
-    expect(bridge.request).toHaveBeenCalledWith("patchServiceSettings", {
-      headers: { "If-Match": '"1"' },
-      body: {
-        permissions: {
-          automatic_level: "workspace_full",
-          max_level: "full",
-          allowed_tools: [],
-        },
-      },
-    }),
-  );
-});
+
 
 it("shows clean percentages and rejects an exclusive compression boundary", () => {
   show({ context: { automatic_compression: true, trigger_fraction: 0.29 } });

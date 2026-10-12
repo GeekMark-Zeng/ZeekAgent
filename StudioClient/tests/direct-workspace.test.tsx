@@ -46,9 +46,3 @@ it("shows direct workspace changes without an apply or review step", () => {
     screen.getAllByRole("button", { name: "Capture changes" }).length,
   ).toBeGreaterThan(0);
 });
-
-it("keeps historical file recovery available", () => {
-  show("managed");
-  expect(screen.getByText("Historical task files")).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Review changes" })).toBeTruthy();
-});

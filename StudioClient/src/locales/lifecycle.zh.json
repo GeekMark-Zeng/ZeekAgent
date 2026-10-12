@@ -29,7 +29,7 @@
   "Session hidden. Cleanup continues in the background.": "\u4f1a\u8bdd\u5df2\u9690\u85cf\uff0c\u6e05\u7406\u4efb\u52a1\u6b63\u5728\u540e\u53f0\u7ee7\u7eed\u3002",
   "The session was deleted or is no longer accessible.": "\u6b64\u4f1a\u8bdd\u5df2\u5220\u9664\u6216\u65e0\u6cd5\u7ee7\u7eed\u8bbf\u95ee\u3002",
   "This conversation was deleted. Choose New session to start again.": "\u539f\u4f1a\u8bdd\u5df2\u5220\u9664\u3002\u8bf7\u9009\u62e9\u201c\u65b0\u5efa\u4f1a\u8bdd\u201d\u5f00\u59cb\u65b0\u7684\u5bf9\u8bdd\u3002",
-  "This session will be hidden immediately. A background job permanently removes its private messages, attachments and managed copies. Shared history and the original project folder are kept.": "\u4f1a\u8bdd\u5c06\u7acb\u5373\u9690\u85cf\uff0c\u540e\u53f0\u4efb\u52a1\u4f1a\u6c38\u4e45\u6e05\u7406\u5176\u79c1\u6709\u6d88\u606f\u3001\u9644\u4ef6\u548c\u6258\u7ba1\u526f\u672c\u3002\u5171\u4eab\u5386\u53f2\u548c\u539f\u9879\u76ee\u76ee\u5f55\u4f1a\u4fdd\u7559\u3002",
+  "This session will be hidden immediately. A background job permanently removes its private messages and attachments. Shared history and the original project folder are kept.": "\u8be5\u4f1a\u8bdd\u4f1a\u7acb\u5373\u9690\u85cf\u3002\u540e\u53f0\u4efb\u52a1\u4f1a\u6c38\u4e45\u6e05\u7406\u5176\u79c1\u6709\u6d88\u606f\u548c\u9644\u4ef6\u3002\u5171\u4eab\u5386\u53f2\u4e0e\u539f\u9879\u76ee\u76ee\u5f55\u4f1a\u4fdd\u7559\u3002",
   "Workspace ID filter": "\u6309\u5de5\u4f5c\u533a ID \u7b5b\u9009",
   "Workspace deleted. The project folder was kept.": "\u5de5\u4f5c\u533a\u5df2\u5220\u9664\uff0c\u539f\u9879\u76ee\u76ee\u5f55\u5df2\u4fdd\u7559\u3002",
   "Deleted workspaces": "\u5df2\u5220\u9664\u5de5\u4f5c\u533a",

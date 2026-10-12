@@ -35,10 +35,6 @@ export function ModelEditor({
         <fieldset className="model-editor-fields" disabled={busy}>
           <ModelProfileFields
             value={model}
-            legacyConverted={
-              record(initial).context_window_tokens === undefined &&
-              typeof record(initial).max_input_tokens === "number"
-            }
             onChange={(value) => {
               setModel(value);
               setIssue("");

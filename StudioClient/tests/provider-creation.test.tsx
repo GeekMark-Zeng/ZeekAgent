@@ -255,7 +255,7 @@ it("does not expose the API key in an unexpected backend error", async () => {
 it("keeps every model and the workspace scope when binding a newly stored key", async () => {
   const models = ["first", "second"].map((name) => ({
     name,
-    max_input_tokens: 8000,
+    context_window_tokens: 9000,
     max_output_tokens: 1000,
     vision: false,
     tool_calling: true,

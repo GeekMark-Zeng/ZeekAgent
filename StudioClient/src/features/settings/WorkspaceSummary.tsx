@@ -52,7 +52,6 @@ export function WorkspaceSummary({
   const diagnostics = records(configuration.diagnostics);
   const scopes: Record<string, string> = {
     builtin: "Built-in defaults",
-    legacy: "Legacy configuration",
     user_common: "Shared user configuration",
     user_zeek: "User configuration",
     workspace_common: "Shared workspace configuration",

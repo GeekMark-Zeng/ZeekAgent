@@ -48,13 +48,6 @@ export function PlanOutcome({
     selectedMode ||
     implementationMode(session.mode) ||
     implementationMode(defaults.mode);
-  const directory = useQuery(
-    "getWorkingCopy",
-    {
-      path: { copy_id: text(session.working_copy_id) },
-    },
-    !!session.working_copy_id,
-  );
   const phases = records(run.phases).filter(
     (phase) => !phase.generation || phase.generation === run.generation,
   );
@@ -303,9 +296,7 @@ export function PlanOutcome({
         {!!files.size && (
           <>
             <p>
-              {directory.row.storage_mode === "workspace"
-                ? "Plan files are saved directly to the workspace."
-                : "Plan files were saved to the execution directory shown in Context."}
+              Plan files are saved directly to the workspace.
             </p>
             {[...files.values()].map((file) => (
               <div className="plan-file-row" key={file.path}>

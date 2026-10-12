@@ -176,8 +176,8 @@ describe("Service schema editing", () => {
       protocol: "openai_chat",
       base_url: "http://127.0.0.1:9000",
       model_profiles: [
-        { name: "first", max_input_tokens: 8000, max_output_tokens: 1000 },
-        { name: "second", max_input_tokens: 32000, max_output_tokens: 2000 },
+        { name: "first", context_window_tokens: 9000, max_output_tokens: 1000 },
+        { name: "second", context_window_tokens: 34000, max_output_tokens: 2000 },
       ],
     };
     expect(

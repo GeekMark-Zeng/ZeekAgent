@@ -8,7 +8,6 @@ it("reads the target resource rather than its parent for versioned actions", () 
   expect(versionReader(getOperation("setBreakpoints"))?.id).toBe(
     "getBreakpoints",
   );
-  expect(versionReader(getOperation("decideChanges"))?.id).toBe("getChangeSet");
   expect(versionReader(getOperation("createChangeSet"))?.id).toBe(
     "getWorkingCopy",
   );

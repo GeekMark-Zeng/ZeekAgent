@@ -37,11 +37,9 @@ export function previewAction(
       initial: {
         preview_id: previewId,
         history_prefix_hash: result.history_prefix_hash,
-        file_snapshot_ref: null,
         title: "",
       },
-      lockedFields: ["preview_id", "history_prefix_hash", "file_snapshot_ref"],
-      fieldChoices: { file_snapshot_ref: [null] },
+      lockedFields: ["preview_id", "history_prefix_hash"],
     };
   if (operation === "previewShare")
     return {
