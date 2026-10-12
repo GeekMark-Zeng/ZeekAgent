@@ -164,17 +164,17 @@ async def test_workspace_settings_inherit_user_values_and_preserve_unrelated_fie
     created = await seed_session(
         client,
         headers={"Idempotency-Key": "inherited-agent"},
-        json={"workspace_id": identifier, "execution_mode": "trusted_local"},
+        json={"workspace_id": identifier, "execution_mode": "trusted_local", "mode": None},
     )
     assert created.status_code == 201, created.text
     assert created.json()["mode"] == "plan"
     explicit = await seed_session(
         client,
         headers={"Idempotency-Key": "explicit-agent"},
-        json={"workspace_id": identifier, "execution_mode": "trusted_local", "mode": "build"},
+        json={"workspace_id": identifier, "execution_mode": "trusted_local", "mode": "deepbuild"},
     )
     assert explicit.status_code == 201, explicit.text
-    assert explicit.json()["mode"] == "build"
+    assert explicit.json()["mode"] == "deepbuild"
 
 
 @pytest.mark.parametrize(

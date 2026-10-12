@@ -2,20 +2,22 @@
 
 import asyncio
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Annotated, Any
+from typing import TYPE_CHECKING, Annotated, Any, Literal
 
 from langchain.agents import create_agent
 from langchain.agents.middleware import AgentState
 from langchain.agents.structured_output import AutoStrategy
 from langchain_core.messages import AIMessage, HumanMessage
 from langchain_core.tools import StructuredTool
+from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.errors import GraphInterrupt
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 
 from zeekagent.application.artifacts import ArtifactService
 from zeekagent.application.file_mutations import FileMutationCall
 from zeekagent.configuration.agent_mentions import select_specialist
+from zeekagent.domain.agent_tasks import AgentTask
 from zeekagent.domain.context_compression import ContextSettings
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.execution import Invocation
@@ -26,7 +28,8 @@ from zeekagent.domain.serialization import new_id
 from zeekagent.domain.tool_permissions import AgentToolLimit, ToolPermissionSnapshot
 from zeekagent.domain.verification import VerificationReport
 from zeekagent.integrations.models import model_retry_middleware
-from zeekagent.persistence.execution_repository import execution_event
+from zeekagent.persistence.agent_task_leases import TaskLease, TaskLeaseStore, lease_matches
+from zeekagent.persistence.execution_repository import execution_event, get_invocation
 from zeekagent.persistence.execution_tables import attempts
 from zeekagent.runtime.agent_capacity import agent_capacity
 from zeekagent.runtime.agent_policy import AgentDispatchGate, AgentPolicy
@@ -61,33 +64,19 @@ if TYPE_CHECKING:
     from zeekagent.runtime.driver import RunDriver
 
 
-class DelegateInputV11(StrictModel):
+class DelegateInput(StrictModel):
     agent: Annotated[str, Field(min_length=1, max_length=512)]
     task: Annotated[str, Field(min_length=1, max_length=32768)]
     context: Annotated[str, Field(max_length=32768)] = ""
-    writable_paths: Annotated[list[str], Field(max_length=256)] = Field(default_factory=list)
-
-    @field_validator("writable_paths")
-    @classmethod
-    def relative_write_scope(cls, paths: list[str]) -> list[str]:
-        if paths == ["."]:
-            return paths
-        if len(paths) != len(set(paths)):
-            raise ValueError("Write paths must be unique.")
-        for path in paths:
-            if (
-                len(path) > 4096
-                or any(char in path for char in "\\:\x00")
-                or any(part in {"", ".", ".."} for part in path.split("/"))
-            ):
-                raise ValueError(
-                    "Use exact relative file paths, or a single '.' for the whole copy."
-                )
-        return paths
-
-
-class DelegateInput(DelegateInputV11):
     images: Annotated[list[InputImageBlock], Field(max_length=16)] = Field(default_factory=list)
+
+
+class AsyncDelegateInput(DelegateInput):
+    execution_mode: Literal["sync", "async"] = Field(
+        default="sync",
+        description="Wait when the result is needed immediately; use async when independent "
+        "parent work can continue. Both choices use the same durable task identity.",
+    )
 
 
 class SpecialistState(AgentState[Any]):
@@ -102,9 +91,12 @@ class AgentAssignment:
 
 
 class Delegation:
+    task_lease: TaskLease | None = None
     response_schema: type[BaseModel] | dict[str, Any] | None = None
     invocation_prefix = "delegate:"
     assignment_instruction = "Return a concise supported summary of this assignment."
+    task_record: AgentTask | None = None
+    previous_invocation_id: str | None = None
 
     def __init__(
         self,
@@ -120,6 +112,7 @@ class Delegation:
         self.projections: list[GraphEventProjection] = []
         self.nested: list[Delegation] = []
         self.child_capacity = self.capacity
+        self.tasks: Any = None
 
     def register(self) -> None:
         if (
@@ -127,7 +120,16 @@ class Delegation:
             and not self.configuration.workflow_parent
         ):
             return
-        if self.configuration.file_tool_version < 11 or not self.configuration.subagent_bindings:
+        if (
+            self.configuration.collaboration_mode in {"ultrabuild", "deepbuild"}
+            and self.configuration.policy_mode == "build"
+            and self.configuration.parent_agent_binding is None
+        ):
+            from zeekagent.runtime.agent_task_tools import AgentTaskTools
+
+            self.tasks = AgentTaskTools(self)
+            self.tasks.register()
+        if not self.configuration.subagent_bindings:
             return
         if any(
             limit.allowed_tools is not None and "delegate_task" not in limit.allowed_tools
@@ -144,13 +146,15 @@ class Delegation:
                 coroutine=self.parent.executor("delegate_task"),
                 name="delegate_task",
                 description="Delegate a bounded task to a specialist with independent context. "
-                "Supply only necessary context; declare exact writable file paths, or ['.'] for a "
-                "whole-workspace task including shell. Empty paths mean no writes. "
-                "Specialists cannot "
+                "Supply only necessary context. In UltraBuild and DeepBuild, this tool is "
+                "read-only. UltraBuild development assignments use "
+                "start_agent_task with an explicit file ownership contract instead. "
+                "When execution_mode is available, choose sync for an immediately needed result "
+                "or async when independent work can continue. Specialists cannot "
                 "delegate again and inherit all parent restrictions. Available: " + available,
-                args_schema=DelegateInput
-                if self.configuration.file_tool_version >= 12
-                else DelegateInputV11,
+                args_schema=AsyncDelegateInput
+                if (self.configuration.collaboration_mode == "ultrabuild")
+                else (DelegateInput),
             )
         )
 
@@ -200,6 +204,10 @@ class Delegation:
 
     async def event(self, invocation: Invocation) -> None:
         async with self.parent.journal.database.transaction() as transaction:
+            if self.task_lease is not None and not await lease_matches(
+                transaction.connection, self.task_lease
+            ):
+                return
             await execution_event(
                 transaction,
                 self.parent.run,
@@ -221,7 +229,7 @@ class Delegation:
         messages: dict[str, AIMessage] = {}
         seen = set()
         async for checkpoint in saver.alist(
-            {"configurable": {"thread_id": self.parent.run.thread_id}}
+            {"configurable": {"thread_id": self.checkpoint_thread_id()}}
         ):
             namespace = checkpoint.config.get("configurable", {}).get("checkpoint_ns", "")
             if namespace in seen:
@@ -239,9 +247,36 @@ class Delegation:
         await restore_tool_owners(observer, self.parent.run.session_id, messages)
 
     async def execute(self, call: FileMutationCall, arguments: dict[str, Any]) -> dict[str, Any]:
-        request = DelegateInput.model_validate(arguments)
+        request = (
+            AsyncDelegateInput.model_validate(arguments)
+            if (self.configuration.collaboration_mode == "ultrabuild")
+            else DelegateInput.model_validate(arguments)
+        )
         selected = self.select(request.agent)
-        configuration = self.child_configuration(selected, request.writable_paths)
+        if selected.agent.definition.name == "developer":
+            raise ServiceError(
+                ErrorCode.PERMISSION_DENIED,
+                "Use an admitted UltraBuild task for development writes. "
+                "Direct specialist delegation is read-only.",
+                403,
+            )
+        if (
+            isinstance(request, AsyncDelegateInput)
+            and self.tasks is not None
+            and self.parent.files is not None
+        ):
+            from zeekagent.runtime.specialist_tasks import execute_specialist_task
+
+            await self.parent.authorize("delegate_task", arguments)
+            return await execute_specialist_task(self, call, request)
+        configuration = self.child_configuration(selected, [])
+        if self.configuration.collaboration_mode != "none" and self.parent.files is not None:
+            from zeekagent.runtime.task_file_policy import helper_baseline
+
+            assert self.configuration.development_id is not None
+            async with self.parent.file_lock:
+                baseline = await helper_baseline(self.parent)
+            configuration = configuration.model_copy(update={"baseline_snapshot_id": baseline})
         policy = AgentPolicy(self.parent.journal.database, self.parent.settings, configuration)
         async with agent_capacity(self.capacity):
             await self.parent.authorize("delegate_task", arguments)
@@ -253,19 +288,20 @@ class Delegation:
     ) -> dict[str, Any]:
         reporter = Delegation(self.driver, self.parent, self.scope)
         reporter.capacity, reporter.projections = self.capacity, self.projections
+        reporter.tasks = self.tasks
         reporter.response_schema = VerificationReport
-        if self.configuration.file_tool_version >= 37:
-            reporter.assignment_instruction = (
-                "Return the final VerificationReport using the required structured output schema, "
-                "not Markdown or a prose report. Preserve every observed finding and limitation. "
-                "Cite actual process IDs and unique, relative workspace paths."
-            )
+        reporter.assignment_instruction = (
+            "Return the final VerificationReport using the required structured output schema, "
+            "not Markdown or a prose report. Preserve every observed finding and limitation. "
+            "Cite actual process IDs and unique, relative workspace paths."
+        )
         result = await reporter.execute(call, arguments)
         if result.get("structured_result") is None:
             raise ServiceError(
                 ErrorCode.MODEL_CAPABILITY_UNSUPPORTED,
                 "The verifier returned no schema-validated report.",
                 422,
+                details={"invocation_id": result.get("invocation_id")},
             )
         return result
 
@@ -277,6 +313,9 @@ class Delegation:
         policy: AgentPolicy,
     ) -> dict[str, Any]:
         journal, run = self.parent.journal, self.parent.run
+        from zeekagent.runtime.agent_task_lease_gate import configuration_lease
+
+        self.task_lease = configuration_lease(configuration)
         assert configuration.agent_binding is not None
         invocation = await journal.begin_invocation(
             run.id,
@@ -297,13 +336,18 @@ class Delegation:
                     .limit(1)
                 )
             interrupted = isinstance(error, dict) and error.get("code") == "worker_interrupted"
-        if invocation.status == "succeeded" or (invocation.status == "failed" and not interrupted):
+        if self.task_record is None and (
+            invocation.status == "succeeded" or (invocation.status == "failed" and not interrupted)
+        ):
             return delegate_result(invocation, run.session_id)
         if invocation.status != "running":
             invocation = await journal.reopen_invocation(invocation.id, run.id, run.generation)
         await self.event(invocation)
         attempt = await journal.begin_attempt(
-            invocation.id, new_id("subgraph"), kind="graph", parent_attempt_id=call.attempt_id
+            invocation.id,
+            new_id("subgraph"),
+            kind="graph",
+            parent_attempt_id=call.attempt_id or None,
         )
         observer = ModelObserver(
             journal,
@@ -323,12 +367,14 @@ class Delegation:
         structured_result = None
         report_failure = None
         suspended = False
+        tools: FileToolMiddleware | None = None
         output_schema = (
             StructuredResultSchema(self.response_schema)
             if self.response_schema is not None
             else None
         )
         try:
+            await self.prepare_invocation(invocation)
             await self.restore(observer)
 
             async def authorize(binding: Any) -> None:
@@ -356,11 +402,11 @@ class Delegation:
                 )
                 tools.file_lock = self.parent.file_lock
                 assert configuration.model_binding is not None
-                if (
-                    configuration.model_binding.profile.tool_calling
-                    or configuration.file_tool_version >= 17
-                ):
-                    await tools.prepare()
+                await tools.prepare()
+                if self.task_record is not None:
+                    from zeekagent.runtime.agent_task_tools import register_task_blocker
+
+                    register_task_blocker(tools)
                 if configuration.workflow_parent and configuration.subagent_bindings:
                     child_delegation = Delegation(self.driver, tools, self.scope)
                     child_delegation.capacity = self.child_capacity
@@ -384,13 +430,26 @@ class Delegation:
                                 ContextSettings.model_validate(
                                     configuration.context
                                 ).tool_preview_chars,
-                                file_tool_version=configuration.file_tool_version,
                             )
                         ]
-                        if configuration.file_tool_version >= 16
-                        else []
                     ),
                 ]
+                if self.task_record is not None:
+                    from zeekagent.persistence.agent_task_repository import AgentTaskRepository
+                    from zeekagent.runtime.agent_task_lease_gate import TaskLeaseGate
+                    from zeekagent.runtime.task_mailbox import TaskMailboxMiddleware
+
+                    middleware.extend(
+                        [
+                            TaskLeaseGate(journal.database, configuration),
+                            TaskMailboxMiddleware(
+                                AgentTaskRepository(
+                                    journal.database, self.task_record.development_id
+                                ),
+                                self.task_record.id,
+                            ),
+                        ]
+                    )
                 if self.driver.memories is not None:
                     middleware.append(
                         MemoryContextMiddleware(
@@ -404,20 +463,18 @@ class Delegation:
                 if self.response_schema is not None:
                     middleware.append(
                         VerificationOutputFormat()
-                        if self.response_schema is VerificationReport
-                        and configuration.file_tool_version >= 37
+                        if (self.response_schema is VerificationReport)
                         else StructuredOutputFormat(self.response_schema)
                     )
-                if configuration.file_tool_version >= 16:
-                    middleware.append(
-                        ContextCompressionMiddleware(
-                            ArtifactService(self.driver.runs.database, self.parent.settings),
-                            run,
-                            configuration,
-                            observer,
-                            SummaryRunner(self.driver, run, configuration, observer, self.scope),
-                        )
+                middleware.append(
+                    ContextCompressionMiddleware(
+                        ArtifactService(self.driver.runs.database, self.parent.settings),
+                        run,
+                        configuration,
+                        observer,
+                        SummaryRunner(self.driver, run, configuration, observer, self.scope),
                     )
+                )
                 if configuration.inline_workflow_guidance or configuration.tracks_workflow_guidance:
                     middleware.append(
                         WorkflowGuidanceMiddleware(
@@ -438,6 +495,20 @@ class Delegation:
                         workflow_guidance=configuration.tracks_workflow_guidance,
                     )
                 )
+                checkpointer: BaseCheckpointSaver[Any] | None = (
+                    self.driver.connections.saver if self.task_record is not None else None
+                )
+                if self.task_lease is not None:
+                    from zeekagent.persistence.checkpoint_saver import ManagedSqliteSaver
+                    from zeekagent.persistence.task_checkpoint_saver import TaskLeaseCheckpointer
+
+                    if not isinstance(checkpointer, ManagedSqliteSaver):
+                        raise ServiceError(
+                            ErrorCode.DEPENDENCY_UNAVAILABLE,
+                            "Background task recovery requires the transactional managed saver.",
+                            503,
+                        )
+                    checkpointer = TaskLeaseCheckpointer(checkpointer, self.task_lease)
                 graph = create_agent(
                     model,
                     tools=[],
@@ -447,6 +518,7 @@ class Delegation:
                     if output_schema is not None
                     else None,
                     name="specialist",
+                    checkpointer=checkpointer,
                     system_prompt=system_prompt(self.prompt_mode(configuration))
                     + "\n\n"
                     + configuration.agent_binding.definition.system_prompt
@@ -481,7 +553,88 @@ class Delegation:
                     identifier = "workflow-input:" + invocation.id
                     child_input["messages"][0].id = identifier
                     observer.checkpoint_message_ids.add(identifier)
-                response = await graph.ainvoke(child_input)
+                if self.task_record is None:
+                    response = await graph.ainvoke(child_input)
+                else:
+                    from langgraph.types import Command
+
+                    config: Any = {"configurable": {"thread_id": self.checkpoint_thread_id()}}
+                    saved = await graph.aget_state(config)
+                    rebased = False
+                    if (
+                        saved.next
+                        and self.previous_invocation_id is not None
+                        and self.previous_invocation_id != invocation.id
+                    ):
+                        if self.task_record.result.get(
+                            "resumed_after_primary_execution"
+                        ) or self.task_record.result.get("handoff_suspended"):
+                            from zeekagent.runtime.task_checkpoint_handoff import (
+                                discard_pending_dispatch,
+                            )
+
+                            await discard_pending_dispatch(
+                                graph,
+                                config,
+                                saved,
+                                invocation.id,
+                                database=journal.database,
+                                source_invocation_id=self.previous_invocation_id,
+                            )
+                            rebased = True
+                        else:
+                            raise ServiceError(
+                                ErrorCode.DEPENDENCY_CONFLICT,
+                                "Task checkpoint tools belong to an earlier execution line. "
+                                "Main must take over settled files; "
+                                "those tools cannot be replayed.",
+                                409,
+                            )
+                    if self.task_record.execution_epoch > 1:
+                        if rebased:
+                            child_input["messages"] = [
+                                HumanMessage(
+                                    content="Continue the SAME assigned task after "
+                                    "a safe execution handoff. "
+                                    "The prior history is retained, but file observations and any "
+                                    "unexecuted tools are stale. Read the current baseline before "
+                                    "editing; do not replay the old dispatch. Coordinator reply:\n"
+                                    + self.task_record.message
+                                )
+                            ]
+                        elif saved.tasks and any(task.interrupts for task in saved.tasks):
+                            child_input = Command(resume={"message": self.task_record.message})
+                        elif saved.next:
+                            child_input = None
+                        else:
+                            child_input["messages"] = [
+                                HumanMessage(
+                                    content="Continue this same assignment. Coordinator reply:\n"
+                                    + self.task_record.message
+                                )
+                            ]
+                    async with await graph.astream_events(
+                        child_input, config, version="v3"
+                    ) as stream:
+                        async for event in stream:
+                            await projection.consume(dict(event))
+                        response = await stream.output()
+                    checkpoint = await graph.aget_state(config)
+                    from zeekagent.persistence.agent_task_mailbox import AgentTaskMailbox
+                    from zeekagent.persistence.agent_task_repository import AgentTaskRepository
+
+                    await AgentTaskMailbox(
+                        AgentTaskRepository(journal.database, self.task_record.development_id)
+                    ).confirm(
+                        self.task_record.id,
+                        checkpoint.values.get("task_message_cursor", 0),
+                        publish_event=True,
+                    )
+                    pending_interrupts = tuple(
+                        item for task in checkpoint.tasks for item in task.interrupts
+                    )
+                    if pending_interrupts:
+                        raise GraphInterrupt(pending_interrupts)
                 if response.get("__interrupt__"):
                     raise GraphInterrupt(tuple(response["__interrupt__"]))
                 await self.parent.processes.wait_invocation(invocation.id)
@@ -527,6 +680,12 @@ class Delegation:
             from zeekagent.runtime.cleanup import complete_cleanup
 
             async def finalize() -> Invocation:
+                if self.task_lease is not None and not await TaskLeaseStore(
+                    journal.database, self.task_lease.owner
+                ).valid(self.task_lease.task_id, self.task_lease.token, live=False):
+                    await journal.finish_attempt(attempt.id, "cancelled")
+                    async with journal.database.engine.connect() as connection:
+                        return await get_invocation(connection, invocation.id)
                 final_status = final_outcome(
                     status,
                     owner_cancelling=(await self.driver.runs.get(run.id)).status == "cancelling",
@@ -554,15 +713,32 @@ class Delegation:
                             summary,
                             artifact_ids=artifacts,
                             structured_result=structured_result,
+                            task_lease=self.task_lease,
                         )
                         await self.event(completed)
                 return completed
 
-            invocation = await complete_cleanup(finalize())
+            try:
+                invocation = await complete_cleanup(finalize())
+            finally:
+                if tools is not None and tools.read_view is not None:
+                    tools.read_view.close()
         return delegate_result(invocation, run.session_id)
 
     async def authorize_parent(self) -> None:
-        await self.parent.authorize("delegate_task", {})
+        await self.parent.authorize(
+            "start_agent_task" if self.task_record is not None else "delegate_task", {}
+        )
+
+    def checkpoint_thread_id(self) -> str:
+        return (
+            "agent-task:" + self.task_record.id
+            if self.task_record is not None
+            else self.parent.run.thread_id
+        )
+
+    async def prepare_invocation(self, invocation: Invocation) -> None:
+        """Dynamic task adapters activate their write lease before any model dispatch."""
 
     def prompt_mode(self, configuration: RunConfiguration) -> str:
         return self.configuration.policy_mode

@@ -17,11 +17,16 @@ from sqlalchemy.pool import NullPool
 from zeekagent.config import AppSettings
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.serialization import new_id
+from zeekagent.persistence.backups import prune_backups
 from zeekagent.persistence.checkpoint_saver import ManagedSqliteSaver
+from zeekagent.persistence.database_schema import (
+    framework_versions,
+    initialize_schema,
+    require_current_database,
+)
 from zeekagent.persistence.restore_guard import require_runtime_ready
 from zeekagent.persistence.tables import service_meta
 from zeekagent.persistence.transactions import Database
-from zeekagent.persistence.upgrades import framework_versions, migrate, prune_upgrade_backups
 
 
 class Connections:
@@ -53,6 +58,7 @@ class Connections:
         try:
             if not self._maintenance:
                 await asyncio.to_thread(require_runtime_ready, self.settings.data_dir)
+            await asyncio.to_thread(require_current_database, self.database)
             self.engine = create_async_engine(
                 URL.create("sqlite+aiosqlite", database=str(self.database)),
                 connect_args={"timeout": self.settings.sqlite_busy_timeout_ms / 1000},
@@ -70,7 +76,7 @@ class Connections:
             async with self.engine.connect() as connection:
                 await connection.execute(text("PRAGMA journal_mode=WAL"))
                 await connection.commit()
-            await migrate(self.engine, self.database)
+            await initialize_schema(self.engine)
             self.saver = await self._stack.enter_async_context(
                 ManagedSqliteSaver.from_conn_string(str(self.database))
             )
@@ -81,6 +87,8 @@ class Connections:
             await self.saver.setup()
             await self.store.setup()
             self.business = Database(self.engine)
+            assert isinstance(self.saver, ManagedSqliteSaver)
+            self.saver.bind_business(self.business)
             async with self.business.transaction() as transaction:
                 await transaction.connection.execute(
                     insert(service_meta)
@@ -101,7 +109,7 @@ class Connections:
                     )
                 )
             await asyncio.to_thread(
-                prune_upgrade_backups, self.database, self.settings.limits.upgrade_backups
+                prune_backups, self.database, self.settings.limits.database_backups
             )
         except BaseException:
             await self.close()

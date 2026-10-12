@@ -38,7 +38,7 @@ async def test_binary_write_is_downloadable_and_included_in_review(execution, tm
     assert (await runs.get(run.id)).status == "succeeded"
     copy, copies, jobs = await services(execution, session)
     assert (Path(copy.root_path) / "image.bin").read_bytes() == data
-    assert not (original / "image.bin").exists()
+    assert (original / "image.bin").read_bytes() == data
     (operation,) = await effect_rows(runs, run.id)
     assert operation["status"] == "succeeded"
     result = operation["result"]
@@ -117,16 +117,10 @@ async def test_native_binary_read_digest_can_guard_overwrite_and_delete(executio
     assert (await effect_rows(runs, third.id))[0]["status"] == "succeeded"
 
 
-@pytest.mark.parametrize("version,mode", [(3, "build"), (4, "plan")])
-async def test_old_runs_and_plan_keep_text_only_write_schema(execution, tmp_path, version, mode):
+async def test_plan_keeps_text_only_write_schema(execution, tmp_path):
+    mode = "plan"
     runs, driver, *_ = execution
     session = await workspace_session(execution, tmp_path / "project", mode)
-    prepare = runs.prepare_configuration
-
-    async def previous(session, request):
-        return (await prepare(session, request)).model_copy(update={"file_tool_version": version})
-
-    runs.prepare_configuration = previous
     requests = install_transport(
         execution,
         [
@@ -162,9 +156,13 @@ async def test_invalid_encoding_or_live_permission_revocation_has_no_effect(
     runs, driver, _, _, path, config = execution
     session = await workspace_session(execution, tmp_path / "project")
 
+    agent_path = path.parent / "agents/deepbuild.yaml"
+    agent_path.parent.mkdir(exist_ok=True)
+    declaration = "name: deepbuild\ntype: main\nextends: builtin\ntools: "
+    agent_path.write_text(declaration + "[write_file]\n")
+
     def revoke():
-        config["settings"]["permissions"] = {"allowed_tools": ["read_file"]}
-        path.write_text(json.dumps(config))
+        agent_path.write_text(declaration + "[read_file]\n")
 
     install_transport(
         execution,

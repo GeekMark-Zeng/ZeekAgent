@@ -145,6 +145,25 @@ class Database:
         self._writer_token: object | None = None
 
     @asynccontextmanager
+    async def native_checkpoint_write(self) -> AsyncIterator[None]:
+        """Order a native-connection transaction without opening a business transaction."""
+        if self._writer_token is not None and self._writer_token in _write_scopes.get():
+            raise ServiceError(
+                ErrorCode.DEPENDENCY_CONFLICT,
+                "Native checkpoint writes cannot nest inside an active business write.",
+                409,
+            )
+        async with self._write_lock:
+            marker = object()
+            self._writer_token = marker
+            scope = _write_scopes.set((*_write_scopes.get(), marker))
+            try:
+                yield
+            finally:
+                self._writer_token = None
+                _write_scopes.reset(scope)
+
+    @asynccontextmanager
     async def transaction(self) -> AsyncIterator[Transaction]:
         if self._writer_token is not None and self._writer_token in _write_scopes.get():
             raise ServiceError(

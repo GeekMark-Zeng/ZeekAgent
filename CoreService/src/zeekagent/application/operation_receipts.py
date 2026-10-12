@@ -19,12 +19,10 @@ from zeekagent.application.file_receipts import (
 from zeekagent.application.jobs import job_row
 from zeekagent.application.process_records import publish_reconciled_output
 from zeekagent.domain.artifacts import Artifact
-from zeekagent.domain.changes import ChangeFile
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.file_receipts import owns_file_snapshots
 from zeekagent.domain.git_operations import GitJobPayload
 from zeekagent.domain.operation_receipts import (
-    apply_receipt,
     git_receipt,
     process_output_receipt,
     process_receipt,
@@ -178,11 +176,6 @@ async def validate_resolution_receipt(
             schema = "GitJobResult"
             payload = GitJobPayload.model_validate(owner["payload_json"])
             git_receipt(request.result, operation.id, payload)
-        elif kind == "apply" and action == "apply_reviewed_change":
-            schema = "Reviewed file result"
-            apply_receipt(
-                request.result, ChangeFile.model_validate(operation.normalized_action["file"])
-            )
     except ValueError:
         # Do not include submitted receipt values or persisted configuration in public errors.
         raise ServiceError(

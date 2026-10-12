@@ -80,7 +80,7 @@ class McpState(TypedDict):
     output: dict
 
 
-@pytest.mark.parametrize("mode", ["build", "plan"])
+@pytest.mark.parametrize("mode", ["deepbuild", "plan"])
 async def test_workflow_mcp_node_resumes_approval_and_reuses_confirmed_result(
     connections_api, mode
 ):

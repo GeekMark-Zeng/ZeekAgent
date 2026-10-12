@@ -4,7 +4,7 @@ from collections.abc import Callable
 from typing import Any
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.domain.file_tools import BatchedEditFileInput, FileTextEdit
+from zeekagent.domain.file_tools import BatchedEditFileInput
 
 
 def apply_text_edits(
@@ -14,19 +14,8 @@ def apply_text_edits(
     check: Callable[[], None] | None = None,
 ) -> str:
     request = BatchedEditFileInput.model_validate(arguments)
-    if request.edits is not None:
-        edits = request.edits
-    else:
-        assert request.old_text is not None and request.new_text is not None
-        edits = [
-            FileTextEdit(
-                old_text=request.old_text,
-                new_text=request.new_text,
-                replace_all=request.replace_all or False,
-            )
-        ]
     byte_length = len(content.encode("utf-8"))
-    for index, edit in enumerate(edits, start=1):
+    for index, edit in enumerate(request.edits, start=1):
         if check is not None:
             check()
         count = content.count(edit.old_text)

@@ -124,6 +124,7 @@ async def test_sync_support_requires_explicit_enablement(http):
     channel = OwnerChannel()
     transport = WorkerHTTP(channel, http)
     try:
+
         def request():
             with http.Client(transport=transport.sync_transport) as client:
                 client.get("https://model.test/chat")

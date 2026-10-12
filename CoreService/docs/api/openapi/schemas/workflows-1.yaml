@@ -463,7 +463,7 @@ WorkflowDocument:
     nodes:
       draft:
         type: agent
-        agent_ref: builtin:build
+        agent_ref: builtin:deepbuild
         model_ref: provider:default
         permission: workspace_readonly
         tools: []
@@ -777,7 +777,7 @@ WorkflowSource:
       nodes:
         draft:
           type: agent
-          agent_ref: builtin:build
+          agent_ref: builtin:deepbuild
           model_ref: provider:default
           permission: workspace_readonly
           tools: []

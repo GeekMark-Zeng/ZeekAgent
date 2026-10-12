@@ -39,10 +39,9 @@ class ModelProbe:
         return httpx2.Response(200, headers={"Content-Type": "text/event-stream"}, text=response)
 
 
-def configure(data_dir, *, reviewed=True):
+def configure(data_dir):
     definition = binding("openai_chat").provider.model_dump(mode="json")
     profile = definition["model_profiles"][0]
-    del profile["max_input_tokens"]
     profile.update(
         context_window_tokens=32768,
         reasoning=True,
@@ -62,9 +61,6 @@ def configure(data_dir, *, reviewed=True):
         "settings": {
             "default_model_ref": "test/test-model",
             "pipeline": {"intent": "off", "verification": {"enabled": False}},
-            "permissions": {
-                "automatic_level": "workspace_readonly" if reviewed else "workspace_full"
-            },
         },
         "providers": {"test": {"enabled": True, "definition": definition}},
     }
@@ -93,8 +89,11 @@ async def terminal(client, run_id):
 async def test_review_and_queued_runs_keep_models_modes_and_epochs_after_defaults_change(
     tmp_path, restart
 ):
-    configure(tmp_path)
-    probe = ModelProbe([("write_file", {"path": "accepted.txt", "content": "original proposal"})])
+    data = tmp_path / "core"
+    data.mkdir()
+    configure(data)
+    target = tmp_path / "accepted.txt"
+    probe = ModelProbe([("write_file", {"path": str(target), "content": "original proposal"})])
     project = tmp_path / "project"
     project.mkdir()
 
@@ -153,16 +152,23 @@ async def test_review_and_queued_runs_keep_models_modes_and_epochs_after_default
         assert original_context["context_window_tokens"] == 32768
         assert original_context["max_output_tokens"] == 128
         assert original_context["reasoning_effort"] == "low"
-        copy = (await client.get(f"/api/v1/working-copies/{session['working_copy_id']}")).json()
-        assert (Path(copy["root_path"]) / "accepted.txt").read_text() == "original proposal"
+        assert target.read_text() == "original proposal"
         operation = await app.state.operations.get(approval["operation_id"])
         assert operation.status == "succeeded"
-        assert (await app.state.runs.configuration(queued["run_id"])).mode == "build"
+        assert (await app.state.runs.configuration(queued["run_id"])).mode == "deepbuild"
         assert (await app.state.runs.configuration(future["run_id"])).mode == "plan"
 
-    async with service(tmp_path, probe) as (app, client):
+    async with service(data, probe) as (app, client):
         created, _ = await create_session(client, project)
         session = created.json()
+        assert (
+            await patch(
+                client,
+                f"/api/v1/sessions/{session['id']}",
+                {"permission_level": "workspace_full"},
+                "scope",
+            )
+        ).status_code == 200
         first = (await create_turn(client, session["id"], "first", text="OLD_CONTEXT")).json()
         frozen = await wait_status(client, first["run_id"], {"waiting_approval", "failed"})
         assert frozen["status"] == "waiting_approval", frozen
@@ -198,12 +204,12 @@ async def test_review_and_queued_runs_keep_models_modes_and_epochs_after_default
         if not restart:
             await finish(app, client, session, first, queued, future, approval, frozen)
     if restart:
-        async with service(tmp_path, probe) as (app, client):
+        async with service(data, probe) as (app, client):
             await finish(app, client, session, first, queued, future, approval, frozen)
 
 
 async def test_session_change_during_admission_rejects_without_caching_a_stale_turn(tmp_path):
-    configure(tmp_path, reviewed=False)
+    configure(tmp_path)
     probe = ModelProbe()
     async with service(tmp_path, probe) as (app, client):
         created = await seed_session(
@@ -249,7 +255,7 @@ async def test_session_change_during_admission_rejects_without_caching_a_stale_t
 
 @pytest.mark.parametrize("scope", ["service", "workspace"])
 async def test_explicit_null_skips_session_model_and_freezes_selected_default(tmp_path, scope):
-    configure(tmp_path, reviewed=False)
+    configure(tmp_path)
     probe = ModelProbe()
     async with service(tmp_path, probe) as (app, client):
         if scope == "workspace":
@@ -298,7 +304,7 @@ async def test_explicit_null_skips_session_model_and_freezes_selected_default(tm
 async def test_provider_revocation_after_restart_blocks_resume_without_fallback(
     tmp_path, revocation
 ):
-    configure(tmp_path, reviewed=False)
+    configure(tmp_path)
     probe = ModelProbe([("ask_user", {"prompt": "Choose the database."})])
     async with service(tmp_path, probe) as (_, client):
         session = (
@@ -345,53 +351,81 @@ async def test_provider_revocation_after_restart_blocks_resume_without_fallback(
         assert final["thread_id"] == waiting["thread_id"]
 
 
-@pytest.mark.parametrize("scope", ["service", "workspace"])
-async def test_hard_limit_revocation_survives_restart_and_overrides_saved_approval(tmp_path, scope):
-    configure(tmp_path)
-    probe = ModelProbe([("write_file", {"path": "blocked.txt", "content": "must not be written"})])
+async def test_hard_limit_revocation_survives_restart_and_overrides_saved_approval(tmp_path):
+    data = tmp_path / "core"
+    data.mkdir()
+    configure(data)
+    target = tmp_path / "blocked.txt"
+    probe = ModelProbe([("write_file", {"path": str(target), "content": "must not be written"})])
     project = tmp_path / "project"
     project.mkdir()
-    async with service(tmp_path, probe) as (_, client):
+    async with service(data, probe) as (_, client):
         created, _ = await create_session(client, project)
         session = created.json()
+        assert (
+            await patch(
+                client,
+                f"/api/v1/sessions/{session['id']}",
+                {"permission_level": "workspace_full"},
+                "scope",
+            )
+        ).status_code == 200
         accepted = (await create_turn(client, session["id"], "review")).json()
         waiting = await wait_status(client, accepted["run_id"], {"waiting_approval", "failed"})
         assert waiting["status"] == "waiting_approval", waiting
         approval = (
             await client.get(f"/api/v1/approvals/{waiting['pending_approval_ids'][0]}")
         ).json()
-        path = (
-            "/api/v1/service/settings"
-            if scope == "service"
-            else (f"/api/v1/workspaces/{session['workspace_id']}/configuration")
-        )
         revoked = await patch(
-            client, path, {"permissions": {"max_level": "workspace_readonly"}}, "revoke"
+            client,
+            f"/api/v1/sessions/{session['id']}",
+            {"permission_level": "workspace_readonly"},
+            "revoke",
         )
         assert revoked.status_code == 200, revoked.text
-    async with service(tmp_path, probe) as (app, client):
+    async with service(data, probe) as (app, client):
         assert (await decide(client, approval, "approve")).status_code == 200
         await terminal(client, waiting["id"])
         assert len(probe.requests) == 2
         tool_result = next(
             item for item in probe.requests[-1]["messages"] if item["role"] == "tool"
         )
-        assert "prohibited" in tool_result["content"]
+        assert "workspace bound" in tool_result["content"]
         assert (await app.state.operations.get(approval["operation_id"])).status == "not_started"
-        copy = (await client.get(f"/api/v1/working-copies/{session['working_copy_id']}")).json()
-        assert not (Path(copy["root_path"]) / "blocked.txt").exists()
+        assert not target.exists()
 
 
-async def test_relaxing_permissions_does_not_expand_a_queued_run_but_new_turn_can_write(tmp_path):
-    configure(tmp_path)
-    probe = ModelProbe([("write_file", {"path": "first.txt", "content": "approved"})])
+async def test_relaxing_agent_permissions_does_not_expand_a_queued_run_but_new_turn_can_write(
+    tmp_path,
+):
+    data = tmp_path / "core"
+    data.mkdir()
+    configure(data)
+    target = tmp_path / "first.txt"
+    probe = ModelProbe([("write_file", {"path": str(target), "content": "approved"})])
     probe.scheduled_tools[3] = [("write_file", {"path": "queued.txt", "content": "forbidden"})]
     probe.scheduled_tools[5] = [("write_file", {"path": "future.txt", "content": "allowed"})]
     project = tmp_path / "project"
     project.mkdir()
-    async with service(tmp_path, probe) as (_, client):
+    async with service(data, probe) as (_, client):
         created, _ = await create_session(client, project)
         session = created.json()
+        definition = {"name": "deepbuild", "type": "main", "extends": "builtin"}
+        created_agent = await client.post(
+            "/api/v1/agents",
+            json={"definition": definition, "write_scope": {"scope": "user"}},
+            headers={"Idempotency-Key": "agent"},
+        )
+        assert created_agent.status_code == 201
+        agent_path = f"/api/v1/agents/{created_agent.json()['id']}"
+        assert (
+            await patch(
+                client,
+                f"/api/v1/sessions/{session['id']}",
+                {"permission_level": "workspace_full"},
+                "scope",
+            )
+        ).status_code == 200
         first = (await create_turn(client, session["id"], "first")).json()
         waiting = await wait_status(client, first["run_id"], {"waiting_approval", "failed"})
         assert waiting["status"] == "waiting_approval", waiting
@@ -400,16 +434,16 @@ async def test_relaxing_permissions_does_not_expand_a_queued_run_but_new_turn_ca
         ).json()
         restricted = await patch(
             client,
-            "/api/v1/service/settings",
-            {"permissions": {"max_level": "workspace_readonly"}},
+            agent_path,
+            {"definition": {**definition, "permission": "workspace_readonly"}},
             "restrict",
         )
         assert restricted.status_code == 200, restricted.text
         queued = (await create_turn(client, session["id"], "queued")).json()
         relaxed = await patch(
             client,
-            "/api/v1/service/settings",
-            {"permissions": {"max_level": "full", "automatic_level": "workspace_full"}},
+            agent_path,
+            {"definition": {**definition, "permission": "full"}},
             "relax",
         )
         assert relaxed.status_code == 200, relaxed.text
@@ -426,6 +460,6 @@ async def test_relaxing_permissions_does_not_expand_a_queued_run_but_new_turn_ca
         assert len(probe.requests) == 6
         copy = (await client.get(f"/api/v1/working-copies/{session['working_copy_id']}")).json()
         root = Path(copy["root_path"])
-        assert (root / "first.txt").read_text() == "approved"
+        assert target.read_text() == "approved"
         assert not (root / "queued.txt").exists()
         assert (root / "future.txt").read_text() == "allowed"

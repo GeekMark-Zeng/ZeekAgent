@@ -19,6 +19,7 @@ from zeekagent.domain.workflow_resources import WorkflowCallInput, WorkflowRunBi
 from zeekagent.persistence.conversation_tables import messages
 from zeekagent.persistence.execution_repository import execution_event
 from zeekagent.persistence.workflow_tables import workflow_versions
+from zeekagent.runtime.build_workflows import validate_build_workflow
 from zeekagent.runtime.cleanup import complete_cleanup
 from zeekagent.runtime.delegation import Delegation
 from zeekagent.runtime.delegation_results import InvocationOutcome
@@ -35,8 +36,7 @@ from zeekagent.runtime.workflow_values import WorkflowTerminated
 class WorkflowTools(Delegation):
     def register(self) -> None:
         if (
-            self.configuration.file_tool_version < 22
-            or self.configuration.parent_agent_binding is not None
+            (self.configuration.parent_agent_binding is not None)
             or self.configuration.workflow is not None
             or not self.configuration.workflow_tools
             or self.driver.workflow_versions is None
@@ -86,6 +86,23 @@ class WorkflowTools(Delegation):
         validate_value(selected.input_schema, request.input, "/input")
         versions = self.driver.workflow_versions
         assert versions is not None
+        version, dependencies = await versions.repository.get(
+            selected.workflow_id, selected.version_id
+        )
+        baseline = self.configuration.baseline_snapshot_id
+        if self.configuration.collaboration_mode != "none":
+            uses_agents = await validate_build_workflow(
+                version.document,
+                dependencies,
+                versions.repository,
+                max_depth=versions.factory.max_depth,
+                max_items=versions.factory.max_items,
+            )
+            if uses_agents and self.parent.files is not None:
+                from zeekagent.runtime.task_file_policy import helper_baseline
+
+                async with self.parent.file_lock:
+                    baseline = await helper_baseline(self.parent)
         run = self.parent.run
         journal = self.driver.journal
         invocation = await journal.begin_invocation(
@@ -105,12 +122,13 @@ class WorkflowTools(Delegation):
         )
         configuration = self.configuration.model_copy(
             update={
+                "baseline_snapshot_id": baseline,
                 "workflow": WorkflowRunBinding(
                     workflow_id=selected.workflow_id,
                     version_id=selected.version_id,
                     compiled_graph_digest=selected.compiled_graph_digest,
                     input=request.input,
-                )
+                ),
             },
             deep=True,
         )
@@ -138,9 +156,7 @@ class WorkflowTools(Delegation):
             await self.parent.agent_policy.current_limit("run_workflow")
             live = await current_permissions(
                 self.parent.resolver,
-                self.parent.configuration,
                 self.parent.run.session_id,
-                self.parent.frozen,
             )
             if any(
                 limit.permission == "workspace_readonly"
@@ -172,9 +188,6 @@ class WorkflowTools(Delegation):
         try:
             await authorize(selected.version_id)
             await parent.prepare()
-            version, dependencies = await versions.repository.get(
-                selected.workflow_id, selected.version_id
-            )
             if version.compiler_version != COMPILER_VERSION:
                 raise ServiceError(
                     ErrorCode.DEPENDENCY_UNAVAILABLE,

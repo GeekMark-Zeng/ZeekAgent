@@ -15,6 +15,7 @@ from zeekagent.config import AppSettings
 from zeekagent.domain.database_restore import BackupManifest, RestoreEnvelope, RestoreJournal
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.serialization import canonical_json, new_id, utc_now
+from zeekagent.persistence.backups import create_backup
 from zeekagent.persistence.connections import Connections
 from zeekagent.persistence.restore_files import (
     copy_verified,
@@ -35,7 +36,6 @@ from zeekagent.persistence.restore_guard import (
     read_envelope,
     require_runtime_ready,
 )
-from zeekagent.persistence.upgrades import create_backup
 
 
 class DatabaseMaintenance:
@@ -93,9 +93,7 @@ class DatabaseMaintenance:
                     409,
                 )
             manifest = validate_backup(source)
-            origin = (
-                Path(manifest.data_directory) if manifest.data_directory else source.parent.parent
-            )
+            origin = Path(manifest.data_directory)
             if origin != self.directory:
                 raise ValueError(
                     "Restore into the backup's original data directory; "

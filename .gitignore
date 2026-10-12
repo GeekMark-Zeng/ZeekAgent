@@ -47,6 +47,7 @@ junit.xml
 *.log
 
 # Temporary files
+/.dev/
 .tmp/
 *.tmp
 *.swp

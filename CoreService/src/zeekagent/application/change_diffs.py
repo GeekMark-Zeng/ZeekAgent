@@ -1,13 +1,13 @@
 """Deterministic tree differences and per-path baseline advancement."""
 
 from collections import defaultdict
-from collections.abc import Callable, Iterable
+from collections.abc import Callable
 from typing import Literal
 
 from pydantic import JsonValue
 
 from zeekagent.domain.changes import ChangeFile, FileState
-from zeekagent.domain.file_snapshots import FileManifest, SnapshotFile
+from zeekagent.domain.file_snapshots import FileManifest
 from zeekagent.domain.serialization import content_digest
 
 
@@ -25,31 +25,6 @@ def manifest_states(manifest: FileManifest) -> dict[str, FileState]:
         for index in range(1, len(parts)):
             states.setdefault("/".join(parts[:index]), FileState(kind="directory"))
     return states
-
-
-def states_manifest(states: dict[str, FileState]) -> FileManifest:
-    files = []
-    for path, value in sorted(states.items()):
-        if value.kind == "file":
-            assert (
-                value.digest is not None
-                and value.byte_length is not None
-                and value.executable is not None
-            )
-            files.append(
-                SnapshotFile(
-                    path=path,
-                    digest=value.digest,
-                    byte_length=value.byte_length,
-                    executable=value.executable,
-                )
-            )
-    return FileManifest(
-        files=tuple(files),
-        directories=tuple(
-            sorted(path for path, value in states.items() if value.kind == "directory")
-        ),
-    )
 
 
 def binary_content(data: bytes) -> bool:
@@ -141,24 +116,3 @@ def describe_changes(
             )
         item.dependency_file_ids = sorted(dependencies)
     return changes
-
-
-def target_states(files: Iterable[ChangeFile]) -> dict[str, FileState | None]:
-    result: dict[str, FileState | None] = {}
-    for item in files:
-        result[item.old_path or item.path] = item.before_state
-        if item.old_path:
-            result[item.path] = None
-    return result
-
-
-def advance_baseline(manifest: FileManifest, files: Iterable[ChangeFile]) -> FileManifest:
-    states = manifest_states(manifest)
-    for item in files:
-        if item.old_path:
-            states.pop(item.old_path, None)
-        if item.after_state is None:
-            states.pop(item.path, None)
-        else:
-            states[item.path] = item.after_state
-    return states_manifest(states)

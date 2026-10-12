@@ -20,13 +20,17 @@ from zeekagent.domain.models import (
 )
 from zeekagent.domain.pipeline import PipelineSettings
 from zeekagent.domain.resources import ExecutionMode, NonemptyString, PatchModel, Resource
-from zeekagent.domain.tool_permissions import ToolPermissionSettings
 from zeekagent.domain.working_copies import WorkingCopySettings
+
+DEFAULT_MAIN_AGENT = "deepbuild"
 
 
 class ServiceSettings(Resource):
+    default_agent: NonemptyString | None = Field(
+        default=DEFAULT_MAIN_AGENT,
+        description="Effective new-session mode. Unset or cleared configuration uses DeepBuild.",
+    )
     default_model_ref: NonemptyString | None = None
-    permissions: ToolPermissionSettings = Field(default_factory=ToolPermissionSettings)
     limits: Limits
     search: SearchSettings
     memory: MemorySettings
@@ -41,9 +45,13 @@ class ServiceSettings(Resource):
 
 
 class SettingsPatch(PatchModel):
-    nullable_fields = frozenset({"default_model_ref"})
+    nullable_fields = frozenset({"default_model_ref", "default_agent"})
+    default_agent: NonemptyString | None = Field(
+        default=None,
+        description="Omit to preserve the preference; "
+        "null restores the built-in DeepBuild default.",
+    )
     default_model_ref: NonemptyString | None = None
-    permissions: ToolPermissionSettings | None = None
     limits: Limits | None = None
     search: SearchSettings | None = None
     memory: MemorySettings | None = None
@@ -70,7 +78,6 @@ class WorkspaceConfigurationPatch(PatchModel):
     default_agent: NonemptyString | None = None
     model_ref: NonemptyString | None = None
     execution_mode: ExecutionMode | None = None
-    permissions: ToolPermissionSettings | None = None
     memory: MemorySettings | None = Field(
         default=None, json_schema_extra={"not": {"required": ["embedding_provider_ref"]}}
     )

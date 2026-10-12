@@ -13,34 +13,12 @@ from zeekagent.api.dependencies import (
 from zeekagent.domain.changes import (
     ChangeFilePage,
     ChangeSet,
-    ChangeSetAbandon,
-    ChangeSetApply,
     ChangeSetCreate,
-    ChangeSetDecision,
     ChangeSetPage,
 )
 from zeekagent.domain.jobs import JobAccepted
 
 router = APIRouter(prefix="/api/v1", tags=["Changes"])
-
-
-@router.post(
-    "/changesets/{changeset_id}/abandon",
-    operation_id="abandonChangeApply",
-    response_model=JobAccepted,
-    status_code=202,
-    openapi_extra=VERSIONED_IDEMPOTENT,
-)
-async def abandon_apply(
-    changeset_id: str,
-    body: ChangeSetAbandon,
-    version: ResourceVersion,
-    key: IdempotencyKey,
-    request: Request,
-) -> JSONResponse:
-    return mutation_response(
-        await request.app.state.change_apply.abandon(changeset_id, body, version, key)
-    )
 
 
 @router.post(
@@ -81,40 +59,3 @@ async def list_files(changeset_id: str, page: Paging, request: Request) -> Chang
         changeset_id, limit=page.limit, cursor=page.cursor, snapshot_cursor=page.snapshot_cursor
     )
     return value
-
-
-@router.post(
-    "/changesets/{changeset_id}/decisions",
-    operation_id="decideChanges",
-    response_model=ChangeSet,
-    openapi_extra=VERSIONED_IDEMPOTENT,
-)
-async def decide_changes(
-    changeset_id: str,
-    body: ChangeSetDecision,
-    version: ResourceVersion,
-    key: IdempotencyKey,
-    request: Request,
-) -> JSONResponse:
-    return mutation_response(
-        await request.app.state.changesets.decide(changeset_id, body, version, key)
-    )
-
-
-@router.post(
-    "/changesets/{changeset_id}/apply",
-    operation_id="applyChanges",
-    response_model=JobAccepted,
-    status_code=202,
-    openapi_extra=VERSIONED_IDEMPOTENT,
-)
-async def apply_changes(
-    changeset_id: str,
-    body: ChangeSetApply,
-    version: ResourceVersion,
-    key: IdempotencyKey,
-    request: Request,
-) -> JSONResponse:
-    return mutation_response(
-        await request.app.state.change_apply.accept(changeset_id, body, version, key)
-    )

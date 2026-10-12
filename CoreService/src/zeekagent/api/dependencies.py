@@ -52,6 +52,7 @@ def resources(request: Request, store: Annotated[Database, Depends(database)]) -
         store,
         request.app.state.working_copies.allocate,
         verify_agent=request.app.state.agents.validate_main,
+        default_mode=request.app.state.settings_service.default_agent,
     )
 
 

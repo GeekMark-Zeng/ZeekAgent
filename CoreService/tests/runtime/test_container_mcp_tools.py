@@ -56,7 +56,9 @@ async def test_writable_container_tool_finishes_without_reentering_the_copy_lock
     app, client, _, engine = container_api
     server, _ = await create_resources(client, writable=True)
     definition = binding("openai_chat").provider.model_dump(mode="json")
-    definition["model_profiles"][0]["max_input_tokens"] = 16384
+    definition["model_profiles"][0]["context_window_tokens"] = (
+        16384 + definition["model_profiles"][0]["max_output_tokens"]
+    )
     provider = await client.post(
         "/api/v1/providers",
         json={

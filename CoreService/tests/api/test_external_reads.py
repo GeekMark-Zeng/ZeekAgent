@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.api.test_permission_settings import patch
 from tests.api.test_run_execution import create_turn, wait_status
 from tests.api.test_run_execution import running_service as running_service
 from tests.api.test_working_copies import create_session
@@ -43,6 +44,7 @@ async def external(running_service, tmp_path_factory, monkeypatch):
             "workspace_id": None,
             "execution_mode": "trusted_local",
             "mode": "user:external-reader",
+            "permission_level": "workspace_full",
         },
     )
     assert response.status_code == 201, response.text
@@ -127,11 +129,10 @@ async def test_exact_read_grant_is_reused_and_revocation_requires_new_approval(e
 async def test_credential_path_requires_one_time_review_even_with_full_automatic_permission(
     external,
 ):
-    app, client, _, _, target, reads = external
-    path = app.state.settings.data_dir / "config.yaml"
-    document = json.loads(path.read_text(encoding="utf-8"))
-    document["settings"]["permissions"] = {"automatic_level": "full"}
-    path.write_text(json.dumps(document), encoding="utf-8")
+    _, client, _, session, target, reads = external
+    assert (
+        await patch(client, f"/api/v1/sessions/{session}", {"permission_level": "full"}, "full")
+    ).status_code == 200
     credential = target.with_name(".env")
     credential.write_text("TOKEN=private", encoding="utf-8")
     run = await read_turn(external, "credential", arguments={"path": str(credential)})
@@ -179,9 +180,17 @@ async def test_session_workspace_permission_cannot_be_overridden_by_an_external_
     assert response.status_code == 201
     bounded = (app, client, probe, response.json()["id"], target, reads)
     run = await read_turn(bounded, "bounded-read")
-    assert run["status"] == "succeeded" and not run["pending_approval_ids"]
+    assert run["status"] == "waiting_approval", run
     assert reads == []
-    assert "workspace bound" in json.dumps(probe.requests[-1]["messages"])
+    assert "EXTERNAL_PRIVATE_TEXT" not in json.dumps(probe.requests)
+    approval = (await client.get(f"/api/v1/approvals/{run['pending_approval_ids'][0]}")).json()
+    operation = (await client.get(f"/api/v1/operations/{approval['operation_id']}")).json()
+    assert operation["target"]["path"] == str(target.resolve())
+    await decision(client, run)
+    final = await wait_status(client, run["id"], {"succeeded", "failed"})
+    assert final["status"] == "succeeded", final
+    assert reads == [target.name]
+    assert "EXTERNAL_PRIVATE_TEXT" in json.dumps(probe.requests[-1]["messages"])
 
 
 @pytest.mark.parametrize("path", ["relative.txt", "\\\\server\\share\\document.txt"])
@@ -249,7 +258,10 @@ async def test_workspace_full_reads_sensitive_copy_content_without_extra_confirm
     app, client, probe, _, target, _ = external
     config_path = app.state.settings.data_dir / "config.yaml"
     document = json.loads(config_path.read_text(encoding="utf-8"))
-    document["providers"]["test"]["definition"]["model_profiles"][0]["max_input_tokens"] = 16384
+    document["providers"]["test"]["definition"]["model_profiles"][0]["context_window_tokens"] = (
+        16384
+        + document["providers"]["test"]["definition"]["model_profiles"][0]["max_output_tokens"]
+    )
     config_path.write_text(json.dumps(document), encoding="utf-8")
     response, _ = await create_session(client, target.parent, key="copy")
     session = response.json()
@@ -272,12 +284,11 @@ async def test_workspace_full_reads_sensitive_copy_content_without_extra_confirm
     assert "INSIDE_COPY_CONTENT" in json.dumps(probe.requests[-1]["messages"])
 
 
-async def test_full_automatic_permission_applies_without_a_nonexistent_workspace_layer(external):
-    app, _, probe, _, target, reads = external
-    path = app.state.settings.data_dir / "config.yaml"
-    document = json.loads(path.read_text(encoding="utf-8"))
-    document["settings"]["permissions"] = {"automatic_level": "full"}
-    path.write_text(json.dumps(document), encoding="utf-8")
+async def test_full_session_permission_allows_external_reads(external):
+    _, client, probe, session, target, reads = external
+    assert (
+        await patch(client, f"/api/v1/sessions/{session}", {"permission_level": "full"}, "full")
+    ).status_code == 200
     run = await read_turn(external, "automatic")
     assert run["status"] == "succeeded" and not run["pending_approval_ids"], run
     assert reads == [target.name]

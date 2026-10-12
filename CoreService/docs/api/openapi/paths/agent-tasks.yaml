@@ -1,0 +1,220 @@
+/api/v1/developments/{development_id}/agent-tasks:
+  get:
+    tags:
+    - Runs
+    summary: List Tasks
+    operationId: listAgentTasks
+    parameters:
+    - name: development_id
+      in: path
+      required: true
+      schema:
+        type: string
+        title: Development Id
+    responses:
+      '200':
+        description: Successful Response
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/AgentTaskPage
+        headers:
+          X-Request-ID:
+            $ref: ../openapi.yaml#/components/headers/RequestId
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error400
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error403
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error404
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Error409
+      '412':
+        $ref: ../openapi.yaml#/components/responses/Error412
+      '422':
+        $ref: ../openapi.yaml#/components/responses/Error422
+      '428':
+        $ref: ../openapi.yaml#/components/responses/Error428
+      '429':
+        $ref: ../openapi.yaml#/components/responses/Error429
+      '500':
+        $ref: ../openapi.yaml#/components/responses/Error500
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error503
+    security: []
+    description: List the original task identities, dependencies, file assignments
+      and pending message counts across all execution segments of one development
+      task.
+/api/v1/agent-tasks/{task_id}/messages:
+  get:
+    tags:
+    - Runs
+    summary: List Messages
+    operationId: listAgentTaskMessages
+    parameters:
+    - name: task_id
+      in: path
+      required: true
+      schema:
+        type: string
+        title: Task Id
+    - name: cursor
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
+        title: Cursor
+    - name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        maximum: 200
+        minimum: 1
+        default: 100
+        title: Limit
+    responses:
+      '200':
+        description: Successful Response
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/AgentTaskMessagePage
+        headers:
+          X-Request-ID:
+            $ref: ../openapi.yaml#/components/headers/RequestId
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error400
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error403
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error404
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Error409
+      '412':
+        $ref: ../openapi.yaml#/components/responses/Error412
+      '422':
+        $ref: ../openapi.yaml#/components/responses/Error422
+      '428':
+        $ref: ../openapi.yaml#/components/responses/Error428
+      '429':
+        $ref: ../openapi.yaml#/components/responses/Error429
+      '500':
+        $ref: ../openapi.yaml#/components/responses/Error500
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error503
+    security: []
+    description: Read durable supplementary messages after the given sequence cursor.
+      A delivered flag means checkpoint-confirmed consumption; it does not imply task
+      acceptance.
+  post:
+    tags:
+    - Runs
+    summary: Send Message
+    operationId: sendAgentTaskMessage
+    parameters:
+    - name: task_id
+      in: path
+      required: true
+      schema:
+        type: string
+        title: Task Id
+    - $ref: ../openapi.yaml#/components/parameters/IfMatch
+    - $ref: ../openapi.yaml#/components/parameters/IdempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/AgentTaskMessageCreate
+    responses:
+      '200':
+        description: Successful Response
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/AgentTaskMessage
+        headers:
+          X-Request-ID:
+            $ref: ../openapi.yaml#/components/headers/RequestId
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error400
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error403
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error404
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Error409
+      '412':
+        $ref: ../openapi.yaml#/components/responses/Error412
+      '422':
+        $ref: ../openapi.yaml#/components/responses/Error422
+      '428':
+        $ref: ../openapi.yaml#/components/responses/Error428
+      '429':
+        $ref: ../openapi.yaml#/components/responses/Error429
+      '500':
+        $ref: ../openapi.yaml#/components/responses/Error500
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error503
+    security: []
+    description: Queue supplementary context for the original task at a safe model
+      or tool boundary. Does not change file ownership, grant permissions or restart
+      completed work. Requires the task revision ETag and an idempotency key.
+/api/v1/agent-tasks/{task_id}/cancel:
+  post:
+    tags:
+    - Runs
+    summary: Cancel Task
+    operationId: cancelAgentTask
+    parameters:
+    - name: task_id
+      in: path
+      required: true
+      schema:
+        type: string
+        title: Task Id
+    - $ref: ../openapi.yaml#/components/parameters/IfMatch
+    - $ref: ../openapi.yaml#/components/parameters/IdempotencyKey
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/AgentTaskCancel
+    responses:
+      '200':
+        description: Successful Response
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/AgentTask
+        headers:
+          X-Request-ID:
+            $ref: ../openapi.yaml#/components/headers/RequestId
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error400
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error403
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error404
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Error409
+      '412':
+        $ref: ../openapi.yaml#/components/responses/Error412
+      '422':
+        $ref: ../openapi.yaml#/components/responses/Error422
+      '428':
+        $ref: ../openapi.yaml#/components/responses/Error428
+      '429':
+        $ref: ../openapi.yaml#/components/responses/Error429
+      '500':
+        $ref: ../openapi.yaml#/components/responses/Error500
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error503
+    security: []
+    description: Persist an explicit cancellation request. The scheduler settles the
+      worker safely; completed changes remain and are not accepted implicitly. Requires
+      the task revision ETag and an idempotency key.

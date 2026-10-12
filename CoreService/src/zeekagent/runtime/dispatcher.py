@@ -35,6 +35,7 @@ class RunDispatcher:
             raise RuntimeError("Run dispatch is already started.")
         await self.runs.recover_interrupted()
         await ExecutionRecovery(self.runs, self.driver.connections.saver).reconcile()
+        await self.driver.task_scheduler.recover()
         if self.driver.connections.saver is not None:
             async with self.runs.database.engine.connect() as connection:
                 waiting = list(
@@ -76,6 +77,9 @@ class RunDispatcher:
             )
         for value in values:
             run = Run.model_validate(value)
+            if self.driver.task_scheduler.has_workers(run.id):
+                await self.driver.task_scheduler.notify(run.id)
+                continue
             await self.runs.finish(run.id, run.generation, "cancelled")
 
     async def _execute(self, run: Run) -> None:
@@ -122,4 +126,5 @@ class RunDispatcher:
         # Let that boundary settle; a newly registered control observes driver.stopping.
         if tasks:
             await asyncio.gather(*tasks, return_exceptions=True)
+        await self.driver.task_scheduler.close()
         self.workers.clear()

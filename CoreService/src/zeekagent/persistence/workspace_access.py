@@ -3,7 +3,7 @@
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from zeekagent.persistence.change_tables import apply_owners
+from zeekagent.persistence.change_tables import workspace_job_owners
 from zeekagent.persistence.conversation_tables import sessions
 from zeekagent.persistence.operation_tables import operations
 from zeekagent.persistence.process_tables import processes
@@ -25,10 +25,12 @@ async def workspace_busy(
         working_copies.c.workspace_id == workspace_id,
         working_copies.c.capture_job_id.is_not(None),
     )
-    owner = select(apply_owners.c.job_id).where(apply_owners.c.workspace_id == workspace_id)
+    owner = select(workspace_job_owners.c.job_id).where(
+        workspace_job_owners.c.workspace_id == workspace_id
+    )
     if job_id is not None:
         capture = capture.where(working_copies.c.capture_job_id != job_id)
-        owner = owner.where(apply_owners.c.job_id != job_id)
+        owner = owner.where(workspace_job_owners.c.job_id != job_id)
     bindings = select(working_copies.c.id).where(working_copies.c.workspace_id == workspace_id)
     if binding_id is not None:
         bindings = bindings.where(working_copies.c.id != binding_id)

@@ -1,0 +1,347 @@
+"""Durable task coordination observes independent completion and never replays effects blindly."""
+
+import asyncio
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, Mock
+
+import pytest
+from sqlalchemy.ext.asyncio import create_async_engine
+
+from zeekagent.application.file_mutations import FileMutationCall
+from zeekagent.domain.agent_tasks import AgentTaskContract
+from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.integrations.file_reads import ReadOnlyFiles
+from zeekagent.persistence.agent_task_repository import AgentTaskRepository
+from zeekagent.persistence.agent_task_tables import agent_task_events, agent_tasks
+from zeekagent.persistence.development_tables import (
+    development_file_executors,
+    development_file_reservations,
+    developments,
+)
+from zeekagent.persistence.file_ownership import claim_files, records
+from zeekagent.persistence.file_ownership_tables import file_ownership
+from zeekagent.persistence.operation_tables import operations
+from zeekagent.persistence.process_tables import processes
+from zeekagent.persistence.transactions import Database
+from zeekagent.persistence.working_copy_tables import working_copies
+from zeekagent.runtime.agent_task_coordinator import AgentTaskCoordinator
+from zeekagent.runtime.agent_task_tools import AgentTaskTools
+
+
+@pytest.fixture
+async def repository(tmp_path):
+    engine = create_async_engine("sqlite+aiosqlite:///" + str(tmp_path / "tasks.db"))
+    async with engine.begin() as connection:
+        await connection.run_sync(agent_tasks.create)
+        await connection.run_sync(agent_task_events.create)
+        await connection.run_sync(file_ownership.create)
+        for table in (developments, development_file_executors, development_file_reservations):
+            await connection.run_sync(table.create)
+        for table in (operations, processes, working_copies):
+            await connection.run_sync(table.create)
+    yield AgentTaskRepository(Database(engine), "development-1")
+    await engine.dispose()
+
+
+def contract(name):
+    return AgentTaskContract(
+        task=name, acceptance_criteria=["A verified result"], writable_paths=[name + ".py"]
+    )
+
+
+@pytest.mark.parametrize("request_kind", ["replay", "mismatch", "new"])
+async def test_task_handle_replay_does_not_repeat_workspace_admission(
+    repository, tmp_path, monkeypatch, request_kind
+):
+    original = contract("first")
+    saved = await repository.create("same-call", original, "run-1", 1)
+    saved = await repository.change(saved.id, saved.revision, status="accepted")
+    configuration = SimpleNamespace(
+        development_id=repository.development_id, limits={}, collaboration_mode="ultrabuild"
+    )
+    parent = SimpleNamespace(
+        journal=SimpleNamespace(database=repository.database),
+        configuration=configuration,
+        run=SimpleNamespace(id="run-1", generation=1),
+        files=ReadOnlyFiles(tmp_path),
+        file_lock=asyncio.Lock(),
+    )
+    delegation = SimpleNamespace(
+        driver=SimpleNamespace(task_scheduler=SimpleNamespace(attach=Mock(), notify=AsyncMock())),
+        parent=parent,
+        configuration=configuration,
+        capacity=asyncio.Semaphore(1),
+        select=lambda name: SimpleNamespace(
+            agent=SimpleNamespace(definition=SimpleNamespace(name=name))
+        ),
+    )
+    tools = AgentTaskTools(delegation)
+    blocked_admission = AsyncMock(
+        side_effect=ServiceError(
+            ErrorCode.OPERATION_RESULT_UNKNOWN, "An unrelated process needs reconciliation.", 409
+        )
+    )
+    monkeypatch.setattr("zeekagent.runtime.agent_task_tools.task_baseline", blocked_admission)
+    requested = original if request_kind != "mismatch" else contract("changed")
+    call = FileMutationCall(logical_key="new-call" if request_kind == "new" else "same-call")
+    if request_kind == "replay":
+        result = await tools.start(call, requested.model_dump(mode="json"))
+        assert result["task_id"] == saved.id
+        assert result["status"] == "accepted"
+    else:
+        with pytest.raises(ServiceError) as error:
+            await tools.start(call, requested.model_dump(mode="json"))
+        assert error.value.code == (
+            ErrorCode.IDEMPOTENCY_CONFLICT
+            if request_kind == "mismatch"
+            else ErrorCode.OPERATION_RESULT_UNKNOWN
+        )
+    assert len(await repository.list()) == 1
+    assert not tools.coordinator.workers
+
+
+async def test_first_completion_is_observable_while_sibling_still_runs(repository):
+    release = asyncio.Event()
+
+    async def execute(task):
+        if task.contract.task == "slow":
+            await release.wait()
+        return {"status": "succeeded", "summary": task.contract.task}
+
+    coordinator = AgentTaskCoordinator(repository, execute, run_id="run-1", generation=1)
+    slow = await coordinator.start("slow-call", contract("slow"))
+    fast = await coordinator.start("fast-call", contract("fast"))
+    await asyncio.wait_for(coordinator.workers[fast.id], 2)
+    events = await coordinator.wait(0, 0)
+    assert any(
+        event["task_id"] == fast.id and event["status"] == "succeeded" for event in events["events"]
+    )
+    assert (await repository.get(slow.id)).status == "running"
+    release.set()
+    await coordinator.close(cancelled=False)
+
+
+async def test_replayed_start_does_not_launch_a_second_child(repository):
+    calls = []
+
+    async def execute(task):
+        calls.append(task.id)
+        return {"status": "succeeded"}
+
+    coordinator = AgentTaskCoordinator(repository, execute, run_id="run-1", generation=1)
+    first = await coordinator.start("same-call", contract("one"))
+    replay = await coordinator.start("same-call", contract("one"))
+    await coordinator.close(cancelled=False)
+    assert first.id == replay.id
+    assert calls == [first.id]
+
+
+async def test_repair_keeps_task_identity_and_rejects_stale_reply(repository):
+    seen = []
+
+    async def execute(task):
+        seen.append((task.id, task.execution_epoch, task.message))
+        return {"status": "succeeded"}
+
+    coordinator = AgentTaskCoordinator(repository, execute, run_id="run-1", generation=1)
+    task = await coordinator.start("one", contract("one"))
+    await coordinator.workers[task.id]
+    completed = await repository.get(task.id)
+    await coordinator.reply(task.id, completed.revision, "resume", "Fix the failing case")
+    await coordinator.workers[task.id]
+    with pytest.raises(ServiceError):
+        await coordinator.reply(task.id, completed.revision, "resume", "stale duplicate")
+    assert seen == [(task.id, 1, ""), (task.id, 2, "Fix the failing case")]
+    await coordinator.close(cancelled=False)
+
+
+async def test_cancel_settles_worker_before_reporting_cancelled(repository):
+    entered, settled = asyncio.Event(), asyncio.Event()
+
+    async def execute(task):
+        entered.set()
+        try:
+            await asyncio.Event().wait()
+        finally:
+            settled.set()
+
+    coordinator = AgentTaskCoordinator(repository, execute, run_id="run-1", generation=1)
+    task = await coordinator.start("one", contract("one"))
+    await entered.wait()
+    current = await repository.get(task.id)
+    await coordinator.cancel(task.id, current.revision)
+    assert settled.is_set()
+    assert (await repository.get(task.id)).status == "cancelled"
+    with pytest.raises(ServiceError):
+        await coordinator.barrier()
+    await coordinator.close(cancelled=False)
+
+
+async def test_committed_cancel_is_not_overwritten_by_a_late_success_result(repository):
+    entered, release = asyncio.Event(), asyncio.Event()
+
+    async def execute(task):
+        entered.set()
+        await release.wait()
+        return {"status": "succeeded", "summary": "Completed before cancellation reached worker"}
+
+    coordinator = AgentTaskCoordinator(repository, execute, run_id="run-1", generation=1)
+    task = await coordinator.start("one", contract("one"))
+    await entered.wait()
+    current = await repository.get(task.id)
+    await repository.change(current.id, current.revision, status="cancelling")
+    release.set()
+    await coordinator.workers[task.id]
+    assert (await repository.get(task.id)).status == "cancelled"
+    await coordinator.close(cancelled=False)
+
+
+async def test_recovery_of_inflight_task_fails_closed(repository):
+    task = await repository.create("old-call", contract("one"), "run-1", 1)
+    await repository.change(task.id, task.revision, status="running", execution_epoch=1)
+
+    async def execute(task):
+        pytest.fail("An uncertain child must not be relaunched")
+
+    coordinator = AgentTaskCoordinator(repository, execute, run_id="run-1", generation=2)
+    await coordinator.restore()
+    assert (await repository.get(task.id)).status == "unknown"
+    with pytest.raises(ServiceError):
+        await coordinator.barrier()
+
+
+async def test_dependency_starts_only_after_explicit_acceptance(repository):
+    executed = []
+
+    async def execute(task):
+        executed.append(task.contract.task)
+        return {"status": "succeeded"}
+
+    coordinator = AgentTaskCoordinator(repository, execute, run_id="run-1", generation=1)
+    first = await coordinator.start("first", contract("first"))
+    dependent = contract("dependent").model_copy(update={"depends_on": [first.id]})
+    second = await coordinator.start("second", dependent)
+    await coordinator.workers[first.id]
+    assert executed == ["first"]
+    assert (await repository.get(second.id)).status == "queued"
+    ready = await repository.get(first.id)
+    await coordinator.reply(first.id, ready.revision, "accept", "Evidence reviewed")
+    await coordinator.workers[second.id]
+    assert executed == ["first", "dependent"]
+    await coordinator.close(cancelled=False)
+
+
+async def test_wait_returns_only_actionable_changes(repository):
+    task = await repository.create("call", contract("one"), "run-1", 1)
+    await repository.change(task.id, task.revision, status="running", execution_epoch=1)
+    coordinator = AgentTaskCoordinator(repository, None, run_id="run-1", generation=1)
+    result = await coordinator.wait(0, 0)
+    assert result["events"] == []
+    assert result["cursor"] > 0
+
+
+async def test_revising_accepted_input_invalidates_dependent_acceptance(repository):
+    async def execute(task):
+        return {"status": "succeeded"}
+
+    coordinator = AgentTaskCoordinator(repository, execute, run_id="run-1", generation=1)
+    first = await coordinator.start("first", contract("first"))
+    await coordinator.workers[first.id]
+    first = await repository.get(first.id)
+    first = await coordinator.reply(first.id, first.revision, "accept", "")
+    second = await coordinator.start(
+        "second", contract("second").model_copy(update={"depends_on": [first.id]})
+    )
+    await coordinator.workers[second.id]
+    second = await repository.get(second.id)
+    await coordinator.reply(second.id, second.revision, "accept", "")
+    await coordinator.reply(first.id, first.revision, "resume", "Repair the shared contract")
+    assert (await repository.get(second.id)).status == "blocked"
+    await coordinator.close(cancelled=False)
+
+
+async def test_resume_adds_owned_files_atomically_and_rejects_another_owner(repository, tmp_path):
+    async def admit(connection, task):
+        await claim_files(
+            connection, task.development_id, task.id, tmp_path, task.contract.writable_paths
+        )
+
+    async def execute(task):
+        return {"status": "succeeded"}
+
+    coordinator = AgentTaskCoordinator(
+        repository, execute, run_id="run-1", generation=1, admit=admit
+    )
+    first = await coordinator.start("first", contract("first"))
+    second = await coordinator.start("second", contract("second"))
+    await coordinator.workers[first.id]
+    await coordinator.workers[second.id]
+    first = await repository.get(first.id)
+    await coordinator.reply(
+        first.id, first.revision, "resume", "Also handle the helper", writable_paths=["helper.py"]
+    )
+    await coordinator.workers[first.id]
+    first = await repository.get(first.id)
+    assert first.contract.writable_paths == ["first.py", "helper.py"]
+    replayed = await coordinator.start("first", contract("first"))
+    assert replayed.id == first.id
+    assert replayed.contract.writable_paths == ["first.py", "helper.py"]
+    with pytest.raises(ServiceError, match="belongs"):
+        await coordinator.reply(
+            first.id,
+            first.revision,
+            "resume",
+            "Conflicting request",
+            writable_paths=["second.py", "must-not-leak.py"],
+        )
+    assert (await repository.get(first.id)).revision == first.revision
+    async with repository.database.engine.connect() as connection:
+        owned = await records(connection, repository.development_id, tmp_path)
+    assert {row["path"]: row["task_id"] for row in owned} == {
+        "first.py": first.id,
+        "helper.py": first.id,
+        "second.py": second.id,
+    }
+    await coordinator.close(cancelled=False)
+
+
+async def test_reaccepting_main_owned_output_invalidates_dependents_without_resuming_owner(
+    repository,
+):
+    accepted = []
+
+    async def execute(task):
+        return {"status": "succeeded"}
+
+    async def pin(connection, task):
+        accepted.append(task.id)
+
+    coordinator = AgentTaskCoordinator(
+        repository, execute, run_id="run-1", generation=1, accept_main=pin
+    )
+    first = await coordinator.start("first", contract("first"))
+    await coordinator.workers[first.id]
+    first = await repository.get(first.id)
+    first = await repository.change(
+        first.id, first.revision, status="cancelled", result={"main_takeover": True}
+    )
+    with pytest.raises(ServiceError, match="Explicitly accept"):
+        await coordinator.barrier()
+    second = await coordinator.start(
+        "second", contract("second").model_copy(update={"depends_on": [first.id]})
+    )
+    assert second.id not in coordinator.workers
+    first = await coordinator.reply(
+        first.id, first.revision, "accept", "Main implementation tested"
+    )
+    await coordinator.workers[second.id]
+    second = await repository.get(second.id)
+    await coordinator.reply(second.id, second.revision, "accept", "Validated dependency use")
+    await coordinator.barrier()
+    first = await coordinator.reply(first.id, first.revision, "accept", "Main revised its output")
+    assert (await repository.get(second.id)).status == "blocked"
+    assert accepted == [first.id, first.id]
+    with pytest.raises(ServiceError, match="permanently taken over"):
+        await coordinator.reply(first.id, first.revision, "resume", "Cannot revive previous child")
+    assert first.execution_epoch == 1
+    await coordinator.close(cancelled=False)

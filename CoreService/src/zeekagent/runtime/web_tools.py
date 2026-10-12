@@ -66,7 +66,8 @@ class WebTools:
 
     async def authorize(self, name: str) -> None:
         live = await current_permissions(
-            self.resolver, self.configuration, self.run.session_id, self.frozen
+            self.resolver,
+            self.run.session_id,
         )
         live.agent = await self.agent_policy.current_limit(name)
         if any(

@@ -92,7 +92,8 @@ class McpTools:
             )
         limit = await self.policy.current_limit(binding.tool.id)
         live = await current_permissions(
-            self.resolver, self.configuration, self.run.session_id, self.frozen
+            self.resolver,
+            self.run.session_id,
         )
         live.agent = limit
         if any(not permits(item.allowed_tools, binding.tool) for item in live.limits("live")):
@@ -207,7 +208,7 @@ class McpTools:
         self.validate_arguments(binding, arguments)
         connection, actor = await self.authorize(
             binding,
-            connect_key=call.logical_key if self.configuration.file_tool_version >= 21 else None,
+            connect_key=(call.logical_key),
             arguments=arguments,
         )
         operation = await self.operations.register(

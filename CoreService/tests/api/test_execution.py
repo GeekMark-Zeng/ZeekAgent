@@ -29,7 +29,7 @@ async def execution(app):
     await app.state.runs.claim("worker")
     journal = ExecutionJournal(app.state.connections.business)
     invocation = await journal.begin_invocation(
-        run.id, 1, "main:1", agent_ref="builtin:build", model_ref="test/model"
+        run.id, 1, "main:1", agent_ref="builtin:deepbuild", model_ref="test/model"
     )
     return run, journal, invocation, MessageStreams(app.state.connections.business)
 

@@ -4,7 +4,6 @@ import asyncio
 import os
 from pathlib import Path
 from typing import Any
-from weakref import WeakValueDictionary
 
 from langchain_core.tools import StructuredTool
 from pydantic import JsonValue
@@ -19,7 +18,7 @@ from zeekagent.domain.approvals import GrantScope
 from zeekagent.domain.encoded_files import EncodedWriteFileInput
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.external_file_receipts import external_file_receipt
-from zeekagent.domain.file_tools import BatchedEditFileInput, DeleteFileInput, EditFileInput
+from zeekagent.domain.file_tools import BatchedEditFileInput, DeleteFileInput
 from zeekagent.domain.models import Limits
 from zeekagent.domain.operations import ExecutionContext, Operation
 from zeekagent.domain.tool_permissions import AgentToolLimit
@@ -29,9 +28,12 @@ from zeekagent.persistence.approval_tables import approvals
 from zeekagent.persistence.blobs import content_digest
 from zeekagent.persistence.change_apply_files import observe
 from zeekagent.persistence.conversation_tables import workspaces
+from zeekagent.persistence.development_files import reserve_paths
+from zeekagent.persistence.file_ownership import exact_path
 from zeekagent.persistence.file_snapshots import SnapshotContentStore
 from zeekagent.persistence.operation_tables import operations
 from zeekagent.persistence.workspace_git import CaptureControl
+from zeekagent.runtime.development_locks import workspace_file_lock
 from zeekagent.runtime.external_reads import (
     ExternalReads,
     ReadScope,
@@ -43,27 +45,19 @@ from zeekagent.runtime.human_tools import review_operation
 from zeekagent.security.permissions import ActionFacts
 
 EXTERNAL_WRITE_NAMES = frozenset({"write_file", "edit_file", "delete_file"})
-_locks: WeakValueDictionary[tuple[str, str], asyncio.Lock] = WeakValueDictionary()
 
 
 class ExternalWrites(ExternalReads):
     root_hint: Path | None = None
 
     def register(self) -> None:
-        if (
-            self.parent.configuration.file_tool_version < 31
-            or self.parent.configuration.policy_mode != "build"
-            or any(limit.permission != "full" for limit in self.parent.frozen.limits("frozen"))
+        if self.parent.configuration.policy_mode != "build" or any(
+            limit.permission != "full" for limit in self.parent.frozen.limits("frozen")
         ):
             return
         for name, schema in (
             ("write_file", EncodedWriteFileInput),
-            (
-                "edit_file",
-                BatchedEditFileInput
-                if self.parent.configuration.file_tool_version >= 36
-                else EditFileInput,
-            ),
+            ("edit_file", BatchedEditFileInput),
             ("delete_file", DeleteFileInput),
         ):
             if all(
@@ -79,20 +73,15 @@ class ExternalWrites(ExternalReads):
                         "Existing files require expected_digest; "
                         "null requires an absent file. write_file supports UTF-8/base64. "
                         "edit_file requires a unique match unless replace_all is true. "
-                        "Managed project originals and service data require their resource APIs."
-                        + (
-                            " For multiple edits to one file, use one ordered edits array and "
-                            "one digest; a failed edit rejects the whole batch. A single "
-                            "old_text/new_text pair remains supported; do not mix forms. "
-                            "Reuse the latest successful write/edit receipt digest."
-                            if self.parent.configuration.file_tool_version >= 36
-                            else ""
-                        ),
+                        "Managed project originals and service data require their resource APIs. "
+                        "For edit_file, use an ordered edits array and one digest, including "
+                        "for a single replacement; a failed edit rejects the whole batch. "
+                        "Reuse the latest successful write/edit receipt digest.",
                     )
                 )
 
     def handles(self, name: str, arguments: dict[str, Any]) -> bool:
-        if self.parent.configuration.file_tool_version < 31 or name not in EXTERNAL_WRITE_NAMES:
+        if name not in EXTERNAL_WRITE_NAMES:
             return False
         requested = read_path(arguments)
         root = self.parent.files.root if self.parent.files is not None else None
@@ -227,6 +216,15 @@ class ExternalWrites(ExternalReads):
                     "The external write authorization is no longer valid.",
                     403,
                 )
+        async with parent.journal.database.transaction() as transaction:
+            owner = parent.configuration.development_id or "run:" + parent.run.id
+            await reserve_paths(
+                transaction.connection,
+                owner,
+                scope.root,
+                [exact_path(scope.root, scope.relative)],
+                "main",
+            )
 
     async def execute(self, name: str, arguments: dict[str, Any]) -> dict[str, Any]:
         parent = self.parent
@@ -257,8 +255,7 @@ class ExternalWrites(ExternalReads):
                 details={"recovery_required": True},
             )
         await self.authorize_operation(name, arguments, scope, operation, review=True)
-        lock_key = (str(parent.journal.database.engine.url), os.path.normcase(str(scope.path)))
-        lock = _locks.setdefault(lock_key, asyncio.Lock())
+        lock = workspace_file_lock(parent.journal.database, scope.root)
         async with lock:
             async with parent.journal.database.engine.connect() as connection:
                 unknown = await connection.scalar(

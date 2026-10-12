@@ -36,8 +36,6 @@ class ForcedInput(TypedDict):
 async def forced_request(
     database: Database, run: Run, configuration: RunConfiguration
 ) -> ForcedRequest | None:
-    if configuration.file_tool_version < 12:
-        return None
     async with database.engine.connect() as connection:
         original = UserInput.model_validate(
             await connection.scalar(select(turns.c.input_json).where(turns.c.id == run.turn_id))
@@ -116,7 +114,6 @@ class ForcedDelegation:
                     for block in self.request.input.content_blocks
                     if block.type == "image"
                 ],
-                "writable_paths": ["."],
             },
         )
         return {"delegated_results": [{**result, "agent_id": state["agent_id"]}]}

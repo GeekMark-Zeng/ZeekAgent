@@ -210,9 +210,7 @@ class ContextCompressionMiddleware(AgentMiddleware[AgentState[Any], Any]):
                             "id": group.key,
                             "retain_as_structured_facts": group.key in plan.fact_group_ids,
                             "messages": [
-                                quoted_summary_message(item, sources[group.key], records)
-                                if self.configuration.file_tool_version >= 26
-                                else item.model_dump(mode="json")
+                                (quoted_summary_message(item, sources[group.key], records))
                                 for item in groups[int(group.key)]
                             ],
                         }

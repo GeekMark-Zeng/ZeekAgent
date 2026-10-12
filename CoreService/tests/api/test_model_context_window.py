@@ -11,7 +11,6 @@ from zeekagent.domain.providers import ModelProfile
 def window_definition(window=8192, output=1024):
     value = definition()
     profile = value["model_profiles"][0]
-    del profile["max_input_tokens"]
     profile.update(context_window_tokens=window, max_output_tokens=output)
     return value
 
@@ -49,20 +48,9 @@ async def test_model_window_rejects_ambiguous_or_exhausted_capacity(provider_ser
     assert rejected.status_code == 422, rejected.text
 
 
-def test_legacy_profile_preserves_input_capacity_and_exact_serialized_identity():
-    value = definition()["model_profiles"][0]
-    profile = ModelProfile.model_validate(value)
-    assert profile.input_token_limit == value["max_input_tokens"]
-    assert profile.context_window_tokens is None
-    assert profile.model_dump(mode="json") == value
-
-
-@pytest.mark.parametrize("legacy", [True, False])
-def test_lowering_internal_output_limit_preserves_valid_capacity_semantics(legacy):
-    value = (definition() if legacy else window_definition())["model_profiles"][0]
-    if legacy:
-        value["max_input_tokens"] = 2048
+def test_lowering_internal_output_limit_preserves_valid_capacity_semantics():
+    value = window_definition()["model_profiles"][0]
     profile = ModelProfile.model_validate(value)
     profile.max_output_tokens = 64
-    assert profile.input_token_limit == (2048 if legacy else 8128)
+    assert profile.input_token_limit == 8128
     assert ModelProfile.model_validate(profile.model_dump()) == profile

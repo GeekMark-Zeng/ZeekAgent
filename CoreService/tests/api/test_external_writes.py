@@ -7,6 +7,7 @@ import threading
 import pytest
 
 from tests.api.test_external_reads import decision
+from tests.api.test_permission_settings import patch
 from tests.api.test_run_execution import create_turn, wait_status
 from tests.api.test_run_execution import running_service as running_service
 from tests.runtime.test_file_tools import tool_stream
@@ -24,7 +25,9 @@ async def external_writer(running_service, tmp_path_factory, monkeypatch):
     target.write_bytes(b"original content")
     path = app.state.settings.data_dir / "config.yaml"
     config = json.loads(path.read_text())
-    config["providers"]["test"]["definition"]["model_profiles"][0]["max_input_tokens"] = 16384
+    config["providers"]["test"]["definition"]["model_profiles"][0]["context_window_tokens"] = (
+        16384 + config["providers"]["test"]["definition"]["model_profiles"][0]["max_output_tokens"]
+    )
     path.write_text(json.dumps(config))
     agent = await client.post(
         "/api/v1/agents",
@@ -49,6 +52,7 @@ async def external_writer(running_service, tmp_path_factory, monkeypatch):
             "workspace_id": None,
             "execution_mode": "trusted_local",
             "mode": "user:external-writer",
+            "permission_level": "workspace_full",
         },
     )
     assert response.status_code == 201, response.text
@@ -87,7 +91,7 @@ async def test_review_gates_external_effect_and_preserves_binary_evidence(extern
         arguments = {"path": str(target), "encoding": "base64", "content": "AP8="}
         expected = b"\x00\xff"
     elif kind == "edit":
-        arguments.update(old_text="original", new_text="new")
+        arguments["edits"] = [{"old_text": "original", "new_text": "new"}]
     elif kind != "delete":
         arguments["content"] = "new content"
     run = await write_turn(external_writer, arguments, name=name)
@@ -123,7 +127,7 @@ async def test_review_gates_external_effect_and_preserves_binary_evidence(extern
 
 @pytest.mark.parametrize("change", ["content", "permission", "root"])
 async def test_external_review_does_not_override_changed_target_or_ceiling(external_writer, change):
-    app, client, _, _, target, reads = external_writer
+    app, client, _, session, target, reads = external_writer
     arguments = {
         "path": str(target),
         "content": "new",
@@ -134,10 +138,14 @@ async def test_external_review_does_not_override_changed_target_or_ceiling(exter
     if change == "content":
         target.write_bytes(b"changed by user")
     elif change == "permission":
-        path = app.state.settings.data_dir / "config.yaml"
-        config = json.loads(path.read_text())
-        config["settings"]["permissions"] = {"max_level": "workspace_readonly"}
-        path.write_text(json.dumps(config))
+        assert (
+            await patch(
+                client,
+                f"/api/v1/sessions/{session}",
+                {"permission_level": "workspace_readonly"},
+                "revoke",
+            )
+        ).status_code == 200
     else:
         target.parent.rename(target.parent.with_name(target.parent.name + "-old"))
         target.parent.mkdir()
@@ -153,7 +161,7 @@ async def test_external_review_does_not_override_changed_target_or_ceiling(exter
 async def test_external_write_rejects_protected_or_invalid_targets(
     external_writer, target_kind, monkeypatch
 ):
-    app, client, _, _, target, reads = external_writer
+    app, client, _, session, target, reads = external_writer
     if target_kind == "service":
         target = app.state.settings.data_dir / "new.txt"
     elif target_kind == "workspace":
@@ -214,6 +222,7 @@ async def test_unknown_external_effect_stops_followup_model(external_writer, mon
             "workspace_id": None,
             "execution_mode": "trusted_local",
             "mode": "user:external-writer",
+            "permission_level": "workspace_full",
         },
     )
     assert response.status_code == 201, response.text
@@ -230,13 +239,21 @@ async def test_unknown_external_effect_stops_followup_model(external_writer, mon
     assert second["status"] == "waiting_approval", second
     await decision(client, second, key="approve-second")
     blocked = await wait_status(client, second["id"], {"recovery_required", "succeeded", "failed"})
-    assert blocked["status"] == "recovery_required", blocked
+    assert blocked["status"] == "succeeded", blocked
     assert target.read_bytes() == b"applied"
-    assert len(probe.requests) == 2
+    assert len(probe.requests) == 3
+    assert "occupied by another development" in json.dumps(probe.requests[-1]["messages"])
+    blocked_operations = (await client.get(f"/api/v1/runs/{second['id']}/operations")).json()[
+        "items"
+    ]
+    assert len(blocked_operations) == 1 and blocked_operations[0]["status"] == "not_started"
+    assert (await client.get(f"/api/v1/operations/{operations[0]['id']}")).json()[
+        "status"
+    ] == "unknown"
 
 
 async def test_external_write_grant_is_exact_and_revocable(external_writer):
-    app, client, _, _, target, reads = external_writer
+    app, client, _, session, target, reads = external_writer
     arguments = {
         "path": str(target),
         "content": "original content",
@@ -298,11 +315,10 @@ async def test_external_write_approval_edit_changes_only_the_new_target(external
 async def test_external_full_automatic_scope_keeps_credentials_under_review(
     external_writer, sensitive
 ):
-    app, client, _, _, target, _ = external_writer
-    path = app.state.settings.data_dir / "config.yaml"
-    config = json.loads(path.read_text())
-    config["settings"]["permissions"] = {"automatic_level": "full"}
-    path.write_text(json.dumps(config))
+    app, client, _, session, target, _ = external_writer
+    assert (
+        await patch(client, f"/api/v1/sessions/{session}", {"permission_level": "full"}, "full")
+    ).status_code == 200
     destination = target.parent / (".env" if sensitive else "automatic.txt")
     run = await write_turn(external_writer, {"path": str(destination), "content": "example"})
     if sensitive:
@@ -369,10 +385,9 @@ async def test_external_writes_from_two_sessions_serialize_and_check_content(
     external_writer, monkeypatch
 ):
     app, client, probe, session, target, _ = external_writer
-    path = app.state.settings.data_dir / "config.yaml"
-    config = json.loads(path.read_text())
-    config["settings"]["permissions"] = {"automatic_level": "full"}
-    path.write_text(json.dumps(config))
+    assert (
+        await patch(client, f"/api/v1/sessions/{session}", {"permission_level": "full"}, "full")
+    ).status_code == 200
     response = await seed_session(
         client,
         headers={"Idempotency-Key": "concurrent-writer"},
@@ -442,7 +457,16 @@ async def test_default_build_without_workspace_does_not_offer_unusable_write_too
             "expected_digest": content_digest(b"original content"),
         },
     )
-    assert run["status"] == "succeeded", run
+    assert run["status"] == "waiting_approval", run
     names = {tool["function"]["name"] for tool in probe.requests[0]["tools"]}
     assert not names.intersection({"write_file", "edit_file", "delete_file"})
+    assert target.read_bytes() == b"original content" and reads == []
+    approval = (await client.get(f"/api/v1/approvals/{run['pending_approval_ids'][0]}")).json()
+    operation_path = f"/api/v1/operations/{approval['operation_id']}"
+    operation = (await client.get(operation_path)).json()
+    assert operation["target"]["path"] == str(target.resolve())
+    await decision(client, run, action="reject")
+    final = await wait_status(client, run["id"], {"succeeded", "failed"})
+    assert final["status"] == "succeeded", final
+    assert (await client.get(operation_path)).json()["status"] == "not_started"
     assert target.read_bytes() == b"original content" and reads == []

@@ -132,61 +132,11 @@ async def test_build_request_for_only_a_plan_cannot_write_implementation_files(e
     assert len(requests) == 3
 
 
-async def test_complex_authorized_change_plans_and_then_executes(execution, tmp_path):
-    runs, driver, _, requests, *_ = execution
-    session = await workspace_session(execution, tmp_path / "project")
-    prepare = runs.prepare_configuration
-
-    async def legacy_configuration(session, request):
-        return (await prepare(session, request)).model_copy(update={"file_tool_version": 35})
-
-    runs.prepare_configuration = legacy_configuration
-
-    async def respond(payload):
-        if len(requests) == 1:
-            return json_stream(decision(complexity="complex"))
-        if len(requests) == 3:
-            return tool_stream([("write_file", {"path": "implemented.txt", "content": "done"})])
-        return chat_stream()
-
-    transport(execution, respond)
-    accepted = await runs.create_turn(
-        session,
-        TurnCreate(
-            input={
-                "content_blocks": [
-                    {
-                        "type": "text",
-                        "text": "Complete this complex change, including implementation.",
-                    }
-                ]
-            }
-        ),
-        "complex",
-    )
-    await driver.execute(await runs.claim("complex"))
-    run = await runs.get(accepted.body["run_id"])
-    assert run.status == "succeeded", requests
-    copy, *_ = await services(execution, session)
-    assert (Path(copy.root_path) / "implemented.txt").read_text() == "done"
-    assert "only prepares an actionable plan" in json.dumps(requests[1]["messages"][0]["content"])
-    assert "only prepares an actionable plan" not in json.dumps(
-        requests[2]["messages"][0]["content"]
-    )
-    assert len(requests) == 4
-
-
 async def test_build_implements_without_an_independent_planner_despite_classifier_suggestion(
     execution, tmp_path
 ):
     runs, driver, _, requests, *_ = execution
     session = await workspace_session(execution, tmp_path / "project")
-    prepare = runs.prepare_configuration
-
-    async def current_configuration(session, request):
-        return (await prepare(session, request)).model_copy(update={"file_tool_version": 36})
-
-    runs.prepare_configuration = current_configuration
 
     async def respond(payload):
         if len(requests) == 1:
@@ -265,27 +215,24 @@ async def test_required_intent_failure_prevents_execution(execution, tmp_path, f
     assert not any(phase.phase == "execute" for phase in run.phases)
 
 
-async def test_plan_only_intent_does_not_allow_forced_writable_specialists(execution, tmp_path):
+async def test_deepbuild_rejects_unavailable_writer_before_intent(execution, tmp_path):
+    from zeekagent.domain.errors import ErrorCode, ServiceError
+
     runs, driver, _, requests, *_ = execution
     session = await workspace_session(execution, tmp_path / "project")
-
-    async def respond(payload):
-        return json_stream(decision("plan"))
-
-    transport(execution, respond)
-    accepted = await runs.create_turn(
-        session,
-        TurnCreate(
-            input={
-                "content_blocks": [{"type": "text", "text": "Only plan the deployment"}],
-                "mentioned_agents": ["devops"],
-            }
-        ),
-        "bounded-plan",
-    )
-    await driver.execute(await runs.claim("bounded-plan"))
-    assert (await runs.get(accepted.body["run_id"])).status == "failed"
-    assert len(requests) == 1
+    with pytest.raises(ServiceError) as error:
+        await runs.create_turn(
+            session,
+            TurnCreate(
+                input={
+                    "content_blocks": [{"type": "text", "text": "Only plan the deployment"}],
+                    "mentioned_agents": ["devops"],
+                }
+            ),
+            "bounded-plan",
+        )
+    assert error.value.code == ErrorCode.PERMISSION_DENIED
+    assert requests == []
 
 
 async def test_intent_model_configuration_and_frozen_run_protect_provider(execution):

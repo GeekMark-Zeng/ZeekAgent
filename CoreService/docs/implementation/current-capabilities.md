@@ -1,5 +1,7 @@
 # CoreService 当前能力、API 与内置 Provider 清单
 
+> 当前格式规则已按用户确认更新：不维护发布前历史兼容。参见[清理说明](../implementation/pre-release-cleanup.md)；本文带日期的旧实施记录保留作过程记录。
+
 [返回文档索引](../README.md) · [任务清单](task-list.md) · [实施记录](progress.md) · [API 详细参考](../api/api-reference.md)
 
 2026-10-11补充：新Build运行冻结v38，tester支持受委派范围与CAS约束的原生编辑／删除，命令明确私有TEMP的每次调用生命周期，验证后的64KiB快照可归档旧编辑链；既有验证和审批保持。结构化报告延续v37的有界恢复，并追加经过白名单过滤的请求合约／响应结束诊断。API维持rc.76，无迁移；旧冻结运行不追溯更换配置。74项受影响场景及静态检查通过，真实历史离线请求体积减少10.37%，未将其解释为端到端耗时降幅。详见[专项分析](build-efficiency-v38.md)和[客户端交付记录](../../../StudioClient/docs/progress.md)。

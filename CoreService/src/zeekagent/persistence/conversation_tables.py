@@ -55,7 +55,7 @@ sessions = Table(
     Column("default_agent", String, nullable=False),
     Column("model_ref", String),
     Column("reasoning_effort", String),
-    Column("permission_level", String),
+    Column("permission_level", String, nullable=False, server_default="workspace_full"),
     Column("execution_mode", String, nullable=False),
     Column("parent_session_id", String, ForeignKey("zeek_sessions.id")),
     Column("working_copy_id", String),

@@ -21,7 +21,9 @@ from zeekagent.runtime.artifact_tools import read_artifact
 @pytest.fixture
 async def web_service(tmp_path):
     definition = binding("openai_chat").provider.model_dump(mode="json")
-    definition["model_profiles"][0]["max_input_tokens"] = 16384
+    definition["model_profiles"][0]["context_window_tokens"] = (
+        16384 + definition["model_profiles"][0]["max_output_tokens"]
+    )
     document = {
         "settings": {"default_model_ref": "test/test-model"},
         "providers": {"test": {"enabled": True, "definition": definition}},
@@ -138,15 +140,18 @@ async def test_redirect_target_requires_separate_review_without_refetching_first
 
 async def test_live_tool_disable_blocks_previously_approved_fetch(web_service):
     _, client, _, models, requests, _, _, path, document = web_service
+    agent_path = path.parent / "agents/plan.yaml"
+    agent_path.parent.mkdir(exist_ok=True)
+    declaration = "name: plan\ntype: main\nextends: builtin\ntools: "
+    agent_path.write_text(declaration + "[web_fetch, ask_user]\n")
     run, approval = await fetch_review(web_service)
-    document["settings"]["permissions"] = {"allowed_tools": ["ask_user"]}
-    path.write_text(json.dumps(document))
+    agent_path.write_text(declaration + "[ask_user]\n")
     assert (await decide(client, approval, "approve")).status_code == 200
     final = await wait_status(client, run["id"], {"succeeded", "failed", "recovery_required"})
     assert final["status"] == "succeeded", final
     assert not requests
     tool = next(item for item in models[-1]["messages"] if item["role"] == "tool")
-    assert "excluded" in tool["content"]
+    assert "does not allow" in tool["content"]
 
 
 @pytest.mark.parametrize("provider", ["tavily", "brave"])

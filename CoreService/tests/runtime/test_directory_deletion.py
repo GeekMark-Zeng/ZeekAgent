@@ -1,6 +1,5 @@
 """Recursive deletion keeps recoverable snapshots and refuses uncertain trees."""
 
-import json
 from pathlib import Path
 
 import pytest
@@ -10,11 +9,7 @@ from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_mutations import effect_rows, services
 from tests.runtime.test_file_tools import install_transport, messages, workspace_session
-from zeekagent.application.approvals import ApprovalService
 from zeekagent.application.file_mutations import FileMutationService
-from zeekagent.application.memories import MemoryService
-from zeekagent.application.run_continuations import RunContinuationService
-from zeekagent.domain.approvals import ApprovalDecision
 from zeekagent.domain.file_snapshots import SnapshotBlob
 from zeekagent.integrations.file_writes import FileWrites
 from zeekagent.persistence.working_copy_tables import file_snapshots
@@ -27,12 +22,10 @@ async def directory_session(execution, tmp_path):
     (directory / "nested" / "empty").mkdir(parents=True)
     (directory / "nested" / "binary.bin").write_bytes(b"\x00\xff\x01")
     (directory / ".env").write_bytes(b"EXAMPLE=value")
-    (tmp_path / "project" / "folder").mkdir()
-    (tmp_path / "project" / "folder" / "original.txt").write_text("original")
     return session, directory, copies
 
 
-async def test_directory_delete_preserves_all_preimage_entries_and_original(execution, tmp_path):
+async def test_directory_delete_preserves_all_preimage_entries(execution, tmp_path):
     runs, driver, *_ = execution
     session, directory, copies = await directory_session(execution, tmp_path)
     install_transport(execution, [("delete_directory", {"path": "folder"})])
@@ -40,7 +33,6 @@ async def test_directory_delete_preserves_all_preimage_entries_and_original(exec
     await driver.execute(await runs.claim("worker"))
     assert (await runs.get(run.id)).status == "succeeded"
     assert not directory.exists()
-    assert (tmp_path / "project/folder/original.txt").read_text() == "original"
     (operation,) = await effect_rows(runs, run.id)
     assert operation["status"] == "succeeded"
     result = operation["result"]
@@ -136,49 +128,3 @@ async def test_partial_directory_delete_requires_reconciliation(execution, tmp_p
     assert (directory / ".env").exists()
     (operation,) = await effect_rows(runs, run.id)
     assert operation["status"] == "unknown"
-
-
-@pytest.mark.parametrize(
-    "decision,changed", [("approve", False), ("reject", False), ("approve", True)]
-)
-async def test_directory_review_binds_complete_tree(execution, tmp_path, decision, changed):
-    runs, driver, _, _, config_path, config = execution
-    await MemoryService(runs.database, driver.connections.store).initialize()
-    config["settings"]["permissions"] = {"automatic_level": "workspace_readonly"}
-    config_path.write_text(json.dumps(config))
-    session, directory, _ = await directory_session(execution, tmp_path)
-    install_transport(execution, [("delete_directory", {"path": "folder"})])
-    run = await accept(runs, session)
-    await driver.execute(await runs.claim("worker"))
-    waiting = await runs.get(run.id)
-    assert waiting.status == "waiting_approval", [
-        b for m in await messages(runs, session) if m["role"] == "tool" for b in m["content_blocks"]
-    ]
-    assert (directory / ".env").exists()
-    approvals = ApprovalService(runs.database)
-    approvals.on_resolution = RunContinuationService(runs, driver.connections.saver).queue_approval
-    approval = await approvals.get(waiting.pending_approval_ids[0])
-    assert approval.high_risk and approval.allowed_grant_scopes == ["none"]
-    assert approval.normalized_action["tree_digest"]
-    if changed:
-        (directory / "new.txt").write_text("preserve new content")
-    response = await approvals.decide(
-        approval.id,
-        ApprovalDecision(
-            expected_version=approval.request_version,
-            action_digest=approval.action_digest,
-            decision=decision,
-        ),
-        approval.version,
-        "directory-decision",
-    )
-    assert response.body["resume_queued"]
-    await driver.execute(await runs.claim("worker"))
-    assert (await runs.get(run.id)).status == "succeeded"
-    assert directory.exists() == (decision == "reject" or changed)
-    if changed:
-        assert (directory / "new.txt").read_text() == "preserve new content"
-    (operation,) = await effect_rows(runs, run.id)
-    assert operation["status"] == (
-        "succeeded" if decision == "approve" and not changed else "not_started"
-    )

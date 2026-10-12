@@ -73,7 +73,7 @@ async def live_scope(
             503,
         )
     if definition.workspace_access == "workspace_full":
-        permissions = tool_permissions(user, project, session.permission_level)
+        permissions = tool_permissions(session.permission_level)
         limits = permissions.limits("live")
         if session.active_run_id is not None:
             from zeekagent.application.runs import RunService
@@ -84,7 +84,8 @@ async def live_scope(
             )
             frozen = ToolPermissionSnapshot.model_validate(configuration.tool_permissions or {})
             await current_permissions(
-                ModelResolver(database, settings), configuration, session.id, frozen
+                ModelResolver(database, settings),
+                session.id,
             )
             limits += frozen.limits("frozen")
             limit = await AgentPolicy(database, settings, configuration).current_limit()

@@ -2,6 +2,7 @@
 
 import asyncio
 from collections.abc import Awaitable, Callable, Sequence
+from contextlib import nullcontext
 from typing import Any
 
 import aiosqlite
@@ -10,6 +11,8 @@ from langgraph.checkpoint.base import ChannelVersions, Checkpoint, CheckpointMet
 from langgraph.checkpoint.serde.base import SerializerProtocol
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 
+from zeekagent.persistence.agent_task_leases import TaskLease, fenced_worker_error
+from zeekagent.persistence.transactions import Database
 from zeekagent.runtime.cleanup import complete_cleanup
 
 
@@ -17,11 +20,35 @@ class ManagedSqliteSaver(AsyncSqliteSaver):
     def __init__(self, conn: aiosqlite.Connection, *, serde: SerializerProtocol | None = None):
         super().__init__(conn, serde=serde)
         self._mutation_lock = asyncio.Lock()
+        self._business: Database | None = None
 
-    async def _settle[T](self, work: Callable[[], Awaitable[T]]) -> T:
+    def bind_business(self, database: Database) -> None:
+        self._business = database
+
+    async def _settle[T](
+        self, work: Callable[[], Awaitable[T]], *, lease: TaskLease | None = None
+    ) -> T:
         async def perform() -> T:
-            async with self._mutation_lock:
+            if lease is not None and self._business is None:
+                raise RuntimeError("Task checkpoint fencing requires the business writer gate.")
+            guard = (
+                self._business.native_checkpoint_write()
+                if lease is not None and self._business is not None
+                else nullcontext()
+            )
+            async with guard, self._mutation_lock:
                 try:
+                    if lease is not None:
+                        # The business ledger and native saver share one SQLite database.
+                        # Fence on this connection so ownership and checkpoint writes are atomic.
+                        await self.conn.execute("BEGIN IMMEDIATE")
+                        async with self.conn.execute(
+                            "SELECT owner, token FROM zeek_agent_task_leases WHERE task_id = ?",
+                            (lease.task_id,),
+                        ) as cursor:
+                            current = await cursor.fetchone()
+                        if current is None or tuple(current) != (lease.owner, lease.token):
+                            raise fenced_worker_error()
                     return await work()
                 except BaseException:
                     await self.conn.rollback()
@@ -48,6 +75,30 @@ class ManagedSqliteSaver(AsyncSqliteSaver):
     ) -> None:
         native = super().aput_writes
         await self._settle(lambda: native(config, writes, task_id, task_path))
+
+    async def aput_fenced(
+        self,
+        lease: TaskLease,
+        config: RunnableConfig,
+        checkpoint: Checkpoint,
+        metadata: CheckpointMetadata,
+        new_versions: ChannelVersions,
+    ) -> RunnableConfig:
+        native = super().aput
+        return await self._settle(
+            lambda: native(config, checkpoint, metadata, new_versions), lease=lease
+        )
+
+    async def aput_writes_fenced(
+        self,
+        lease: TaskLease,
+        config: RunnableConfig,
+        writes: Sequence[tuple[str, Any]],
+        task_id: str,
+        task_path: str = "",
+    ) -> None:
+        native = super().aput_writes
+        await self._settle(lambda: native(config, writes, task_id, task_path), lease=lease)
 
     async def adelete_thread(self, thread_id: str) -> None:
         native = super().adelete_thread

@@ -16,7 +16,7 @@ from zeekagent.application.artifacts import ArtifactService
 from zeekagent.application.contexts import ContextService
 from zeekagent.application.jobs import JobService
 from zeekagent.application.resources import ResourceService
-from zeekagent.application.working_copies import WorkingCopyService
+from zeekagent.application.workspace_files import WorkspaceFileService
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.runs import TurnCreate
 from zeekagent.domain.working_copies import WorkingCopy
@@ -154,7 +154,7 @@ async def test_actual_model_context_records_the_exact_project_brief(execution, t
     project = tmp_path / "project"
     session = await workspace_session(execution, project)
     resource = await ResourceService(runs.database).get_session(session)
-    copies = WorkingCopyService(
+    copies = WorkspaceFileService(
         runs.database,
         driver.settings,
         JobService(runs.database),
@@ -200,7 +200,7 @@ async def test_permission_revoked_during_manifest_read_omits_the_observed_conten
     assert "REVOKED_PROJECT" not in json.dumps(facts)
 
 
-async def test_live_git_brief_reports_the_managed_copy_changes(repository):
+async def test_detached_workspace_brief_reports_its_own_changes(repository):
     original, root, _ = repository
     (root / "file.txt").write_text("Changed in copy")
 
@@ -209,7 +209,7 @@ async def test_live_git_brief_reports_the_managed_copy_changes(repository):
 
     copy = copy_at(root).model_copy(update={"kind": "worktree"})
     facts = await collect_brief(copy, "trusted_local", {"list_directory", "git_status"}, authorize)
-    assert facts["git_branch"] == "detached"
+    assert facts["git_branch"] == "HEAD"
     assert facts["git_status"]["entries"] == [{"status": " M", "path": "file.txt"}]
     assert (original / "file.txt").read_text() == "first\n"
 

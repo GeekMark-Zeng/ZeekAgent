@@ -56,7 +56,6 @@ Job:
       - share
       - installation
       - git
-      - apply
       - memory_extraction
       - mcp_connection
       - index_rebuild
@@ -199,18 +198,6 @@ Job:
         result:
           anyOf:
           - $ref: ../openapi.yaml#/components/schemas/GitJobResult
-          - type: 'null'
-  - if:
-      properties:
-        kind:
-          const: apply
-      required:
-      - kind
-    then:
-      properties:
-        result:
-          anyOf:
-          - $ref: ../openapi.yaml#/components/schemas/ApplyJobResult
           - type: 'null'
   - if:
       properties:
@@ -371,9 +358,9 @@ Artifact:
     origin:
       $ref: ../openapi.yaml#/components/schemas/JsonObject
       description: External file artifacts identify operation_id, run_id and file_stage=before/after. Canonical
-        artifacts published from uploaded evidence also identify reconciled_from. Snapshot artifacts identify snapshot_id
-        and run_id. New records also include snapshot_role as manifest or file; this optional metadata does not
-        alter immutable content digests.
+        artifacts published from uploaded evidence also identify reconciled_from. Snapshot artifacts identify
+        snapshot_id and run_id. New records also include snapshot_role as manifest or file; this optional metadata
+        does not alter immutable content digests.
   required:
   - id
   - version

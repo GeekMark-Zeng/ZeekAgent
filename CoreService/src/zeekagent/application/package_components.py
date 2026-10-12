@@ -51,7 +51,10 @@ def skill_source(
     return DiscoveredSkill(
         root,
         directory.parent,
-        parse_skill(files[component.path], directory_name=component.name, strict=True),
+        parse_skill(
+            files[component.path],
+            directory_name=component.name,
+        ),
         component.resource_paths,
     )
 

@@ -2,7 +2,11 @@
 
 [返回文档总索引](../../README.md)
 
-规范版本：OpenAPI 3.1.0；API 版本：1.0.0-rc.76。当前为完整的 V1 设计规范，尚不是从运行中的 FastAPI 服务导出的结果。
+规范版本：OpenAPI 3.1.0；API 版本：1.0.0-rc.79。当前为完整的 V1 设计规范，尚不是从运行中的 FastAPI 服务导出的结果。
+
+rc.79新增子任务列表、定向补充消息、送达状态及安全取消，父图等待仍保持活动状态；当前契约为 161 操作、120 路径、325 模型。字段、幂等和版本语义见[异步任务监督](../async-agent-tasks.md)与[任务及模式接口](../build-modes.md)。
+
+当前 `AgentDefinition.collaboration_mode` 使用 none / ultrabuild / deepbuild，默认 none；会话默认模式为 deepbuild。模型配置要求完整上下文窗口，会话权限直接指定，开发数据库仅支持当前格式。详见[发布前清理说明](../../implementation/pre-release-cleanup.md)。
 
 rc.75 新增会话 reasoning_effort，可在首轮指定或版本化更新，null 恢复模型默认；只影响之后接受的新轮次。见[会话模型设置](../../implementation/session-model-settings.md)。
 

@@ -87,6 +87,9 @@ class WorkflowAgentRunner(Delegation):
             plan_write_exception=agent.policy_mode == "plan"
             and node.permission != "workspace_readonly",
         )
+        if self.configuration.collaboration_mode != "none":
+            permissions.agent.permission = "workspace_readonly"
+            permissions.agent.plan_write_exception = False
         return self.configuration.model_copy(
             update={
                 "agent_binding": agent,
@@ -111,6 +114,11 @@ class WorkflowAgentRunner(Delegation):
                     for item in delegates or []
                 ],
                 "forced_agent_ids": [],
+                **(
+                    {"delegated_write_paths": []}
+                    if self.configuration.collaboration_mode != "none"
+                    else {}
+                ),
                 "tool_permissions": permissions.model_dump(mode="json"),
                 **(
                     {

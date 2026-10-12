@@ -86,10 +86,20 @@ async def test_edit_false_to_zero_preserves_json_type_and_dispatches_only_the_ed
 
 
 @pytest.mark.parametrize("connections_api", [{"model_transport": ModelTransport()}], indirect=True)
-@pytest.mark.parametrize("revoke", ["server", "agent", "service"])
+@pytest.mark.parametrize("revoke", ["server", "agent", "tools"])
 async def test_reviewed_mcp_does_not_dispatch_after_live_permission_is_revoked(mcp_agent, revoke):
     fixture, _ = mcp_agent
     app, client, server, session, sent, _ = fixture
+    if revoke == "tools":
+        override = await client.post(
+            "/api/v1/agents",
+            json={
+                "definition": {"name": "deepbuild", "type": "main", "extends": "builtin"},
+                "write_scope": {"scope": "user"},
+            },
+            headers={"Idempotency-Key": "revocable-agent"},
+        )
+        assert override.status_code == 201
     accepted = (await create_turn(client, session["id"], "revoke")).json()
     run = await wait_status(client, accepted["run_id"], {"waiting_approval", "failed"})
     assert run["status"] == "waiting_approval", run
@@ -111,11 +121,12 @@ async def test_reviewed_mcp_does_not_dispatch_after_live_permission_is_revoked(m
             json={"enabled": False},
         )
     else:
-        current = await client.get("/api/v1/service/settings")
+        binding = (await app.state.runs.configuration(run["id"])).agent_binding
+        current = await client.get(f"/api/v1/agents/{binding.id}")
         result = await client.patch(
-            "/api/v1/service/settings",
-            headers={"If-Match": current.headers["ETag"], "Idempotency-Key": "revoke-tools"},
-            json={"permissions": {"allowed_tools": []}},
+            f"/api/v1/agents/{binding.id}",
+            headers={"If-Match": current.headers["ETag"]},
+            json={"definition": {**current.json()["definition"], "tools": []}},
         )
     assert result.status_code in {200, 201}, result.text
     assert (await decide(client, approval)).status_code == 200

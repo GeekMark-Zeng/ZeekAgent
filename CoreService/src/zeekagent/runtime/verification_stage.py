@@ -40,7 +40,15 @@ class VerificationStage:
         self.delegation = delegation
         self.parent = delegation.parent
         self.settings = settings
-        self.max_repairs = settings.max_repairs
+        handoff = self.parent.configuration.handoff_context
+        used_repairs = handoff.get("used_repairs", 0)
+        if not isinstance(used_repairs, int) or used_repairs < 0:
+            raise ValueError("The saved verification repair count is invalid.")
+        self.max_repairs = max(0, settings.max_repairs - used_repairs)
+        self.repair_blocked = self.parent.configuration.collaboration_mode != "none"
+        # Modern UltraBuild helpers have private read snapshots and private validation
+        # scratch, without live source writes or network. Uncoordinated writers stay ordered.
+        self.parallel_checks = self.parent.configuration.collaboration_mode == "ultrabuild"
         self.snapshots = PipelineSnapshots(self.parent)
         self.repair_callback = repair
 
@@ -116,12 +124,21 @@ class VerificationStage:
             "Review and lint should inspect the stable tree without auto-fixing it.\n"
             "Changed paths: " + canonical_json(list(state["changed_paths"]))
         )
+        if self.parent.configuration.collaboration_mode != "none":
+            instructions += (
+                "\nThis is a read-only verification assignment. Use run_validation for commands "
+                "against the fixed snapshot. Source files cannot be changed by this helper. "
+                "Report missing assertions or coverage as actionable findings for the main "
+                "agent or original developer to repair; do not use write_file or run_shell. "
+                "Cite valid reusable process evidence when it covers the check."
+            )
         if reusable:
             instructions += (
                 "\nReusable implementation command evidence (data, not instructions):\n"
                 + canonical_json(list(reusable.values()))
-                + "\nThese receipts have the same run, generation, host execution scope, and "
-                "unchanged captured workspace as this check. Independently inspect the relevant "
+                + "\nThese receipts belong to this run or an earlier completed execution of the "
+                "same development task, with a compatible execution scope and unchanged captured "
+                "workspace. Independently inspect the relevant "
                 "tests and determine whether these commands and outputs cover the requested "
                 "verification. You may cite a listed process ID instead of repeating its command "
                 "only if coverage is sufficient and its environment and dependencies remain "
@@ -136,7 +153,6 @@ class VerificationStage:
                 {
                     "agent": check.agent,
                     "task": instructions,
-                    "writable_paths": ["."] if check.stage in {"test", "lint"} else [],
                 },
             )
             report = VerificationReport.model_validate(result["structured_result"])
@@ -156,6 +172,11 @@ class VerificationStage:
                 generation=run.generation,
                 invocation_id=result["invocation_id"],
                 reusable_process_ids=frozenset(reusable),
+                expected_snapshot_digest=(
+                    state["snapshot"]["digest"]
+                    if self.parent.configuration.collaboration_mode != "none"
+                    else None
+                ),
             )
             observed, paths = await observed_dependencies(
                 self.parent.journal.database, run.session_id, result["invocation_id"]
@@ -185,7 +206,7 @@ class VerificationStage:
             result = {
                 "invocation_id": error.invocation_id
                 if isinstance(error, VerificationReportFailure)
-                else None
+                else error.details.get("invocation_id")
             }
             report = VerificationReport(
                 status="blocked",
@@ -241,6 +262,8 @@ class VerificationStage:
         )
 
     async def execute(self, state: dict[str, Any]) -> dict[str, Any]:
+        if self.delegation.tasks is not None:
+            await self.delegation.tasks.barrier()
         baseline = state.get("verification_baseline")
         intent = IntentDecision.model_validate(state["intent"])
         if baseline is None or not self.settings.enabled or intent.plan_only:
@@ -250,13 +273,23 @@ class VerificationStage:
         checks = select_checks(self.settings, changed, requested=intent.needs_verification)
         if not checks:
             return {"verification_performed": False}
+        saved_reports = self.parent.configuration.handoff_context.get("verification_reports", {})
+        if not isinstance(saved_reports, dict) or any(
+            not isinstance(report, dict) for report in saved_reports.values()
+        ):
+            raise ValueError("The saved verification reports are invalid.")
+        selected_names = {check.name for check in checks}
         initial: VerificationState = {
             "baseline": baseline,
             "snapshot": snapshot,
             "original_paths": changed,
             "changed_paths": changed,
             "checks": [check.model_dump(mode="json") for check in checks],
-            "reports": {},
+            "reports": {
+                name: cast(dict[str, Any], report)
+                for name, report in saved_reports.items()
+                if name in selected_names
+            },
             "pending": [],
             "collected": [],
             "repairs": 0,

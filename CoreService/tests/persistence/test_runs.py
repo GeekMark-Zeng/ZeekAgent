@@ -114,7 +114,7 @@ async def test_run_configuration_does_not_change_with_session_defaults(database,
     second = await enqueue(runs, session_id, "second")
     old = await runs.configuration(first.body["run_id"])
     new = await runs.configuration(second.body["run_id"])
-    assert (old.mode, old.model_ref) == ("build", None)
+    assert (old.mode, old.model_ref) == ("deepbuild", None)
     assert (new.mode, new.model_ref) == ("plan", "provider/new-model")
     assert (await runs.get(first.body["run_id"])).config_digest != (
         await runs.get(second.body["run_id"])

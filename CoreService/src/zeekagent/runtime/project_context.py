@@ -132,9 +132,7 @@ async def collect_brief(
             arguments = {"path": ".", "limit": 12}
             await authorize("git_status", arguments)
             status = await owned_thread(
-                lambda: GitReads(files, workspace=copy.storage_mode == "workspace").execute(
-                    "git_status", arguments, control
-                ),
+                lambda: GitReads(files, workspace=True).execute("git_status", arguments, control),
                 control,
             )
             await authorize("git_status", arguments)
@@ -170,7 +168,7 @@ def bounded_brief(facts: dict[str, Any], budget: int) -> tuple[str, dict[str, An
 async def append_project_context(
     source: "FileToolMiddleware", request: ModelRequest[Any]
 ) -> ModelRequest[Any]:
-    if source.configuration.file_tool_version < 34 or lightweight(request.messages):
+    if lightweight(request.messages):
         return request
     tools = {tool.name for tool in source.tools}
     if source.files is None or "list_directory" not in tools:

@@ -96,7 +96,8 @@ class ShellTools:
     ) -> ToolPermissionSnapshot:
         user, workspace = await self.resolver.documents(self.configuration.workspace_id)
         live = await current_permissions(
-            self.resolver, self.configuration, self.run.session_id, self.frozen
+            self.resolver,
+            self.run.session_id,
         )
         live.agent = await self.agent_policy.current_limit("run_shell")
         isolated = self.configuration.execution_mode == "isolated"
@@ -139,13 +140,7 @@ class ShellTools:
     async def execute(
         self, args: dict[str, Any], copy: WorkingCopy, files: ReadOnlyFiles, call: FileMutationCall
     ) -> dict[str, JsonValue]:
-        request = (
-            ScopedShellInput.model_validate(args)
-            if self.configuration.file_tool_version >= 36
-            else NetworkShellInput.model_validate(args)
-            if self.configuration.file_tool_version >= 24
-            else ShellInput.model_validate(args)
-        )
+        request = ScopedShellInput.model_validate(args)
         targets = request.network_targets if isinstance(request, NetworkShellInput) else []
         if Path(copy.root_path) != files.root:
             raise ServiceError(
@@ -168,7 +163,7 @@ class ShellTools:
             argv = ["/bin/bash" if request.shell == "bash" else "/bin/sh", "-c", request.command]
         else:
             argv = await asyncio.to_thread(shell_command, request)
-        scoped = self.configuration.file_tool_version >= 36 and not isolated
+        scoped = not isolated
         requested_cwd = Path(request.cwd)
         resolved_cwd = await asyncio.to_thread(
             lambda: (
@@ -228,23 +223,6 @@ class ShellTools:
                 )
 
         await authorize()
-        async with self.service.database.engine.connect() as connection:
-            await require_idle_processes(connection, copy.id)
-            pending = await connection.scalar(
-                select(operations.c.id)
-                .where(
-                    operations.c.snapshot_json["execution_context"]["working_copy_id"].as_string()
-                    == copy.id,
-                    operations.c.status.in_(["running", "unknown"]),
-                )
-                .limit(1)
-            )
-        if pending is not None:
-            raise ServiceError(
-                ErrorCode.OPERATION_RESULT_UNKNOWN,
-                "Finish or reconcile the copy's current effect first.",
-                409,
-            )
         previous = await self.service.operations.find_run_operation(self.run.id, call.logical_key)
         request_digest = content_digest(
             {
@@ -279,6 +257,23 @@ class ShellTools:
                     409,
                     details={"recovery_required": True},
                 )
+        async with self.service.database.engine.connect() as connection:
+            await require_idle_processes(connection, copy.id)
+            pending = await connection.scalar(
+                select(operations.c.id)
+                .where(
+                    operations.c.snapshot_json["execution_context"]["working_copy_id"].as_string()
+                    == copy.id,
+                    operations.c.status.in_(["running", "unknown"]),
+                )
+                .limit(1)
+            )
+        if pending is not None:
+            raise ServiceError(
+                ErrorCode.OPERATION_RESULT_UNKNOWN,
+                "Finish or reconcile the copy's current effect first.",
+                409,
+            )
         if workspace_executor is not None:
             try:
                 await workspace_executor.preflight(argv, cwd, timeout_seconds=timeout_seconds)
@@ -363,8 +358,6 @@ class ShellTools:
                             if isinstance(request, ScopedShellInput)
                             else None,
                         }
-                        if self.configuration.file_tool_version >= 36
-                        else {}
                     ),
                 },
                 {"path": request.cwd, "root_path": copy.root_path},
@@ -385,12 +378,15 @@ class ShellTools:
                 invocation_id=self.invocation_id,
             )
             call.operation = previous
+            before_id = str(previous.normalized_action["before_snapshot_id"])
+            after_id = str(previous.normalized_action["after_snapshot_id"])
             await snapshot(before_id, previous.id)
         else:
             before_id = str(previous.normalized_action["before_snapshot_id"])
             after_id = str(previous.normalized_action["after_snapshot_id"])
         live = await current_permissions(
-            self.resolver, self.configuration, self.run.session_id, self.frozen
+            self.resolver,
+            self.run.session_id,
         )
         automatic_full = bool(live.session and live.session.automatic_level == "full")
         needs_review = (scope_review if scoped else (not isolated and not automatic_full)) or any(

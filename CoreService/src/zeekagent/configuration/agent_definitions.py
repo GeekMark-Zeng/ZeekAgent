@@ -16,23 +16,12 @@ from zeekagent.domain.models import Diagnostic
 
 
 def parse_agent(data: bytes) -> tuple[AgentDefinition, list[Diagnostic]]:
-    diagnostics = []
+    diagnostics: list[Diagnostic] = []
     try:
         value = yaml.load(data.decode("utf-8"), Loader=UniqueSafeLoader)
         if not isinstance(value, dict):
             raise ValueError("An agent definition must be an object.")
         json.dumps(value, allow_nan=False)
-        if "model" in value:
-            if "model_ref" in value and value["model_ref"] != value["model"]:
-                raise ValueError("The model and model_ref fields disagree.")
-            value["model_ref"] = value.pop("model")
-            diagnostics.append(
-                Diagnostic(
-                    code="legacy_agent_model",
-                    message="The legacy model field was read as model_ref.",
-                    severity="info",
-                )
-            )
         return AgentDefinition.model_validate(value), diagnostics
     except (ValueError, TypeError, UnicodeError, RecursionError, yaml.YAMLError, ValidationError):
         raise ServiceError(

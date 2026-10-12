@@ -9,7 +9,7 @@ from zeekagent.application.agents import AgentService
 from zeekagent.application.fork_grants import inherit_network_grants
 from zeekagent.application.jobs import JobLease, JobService
 from zeekagent.application.resources import configuration_event, session_record
-from zeekagent.application.working_copies import WorkingCopyService
+from zeekagent.application.workspace_files import WorkspaceFileService
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.forks import ForkCreate, ForkPreview
 from zeekagent.domain.jobs import ForkJobResult, JobResult, WorkingCopyJobResult
@@ -20,12 +20,16 @@ from zeekagent.persistence.fork_anchors import save_anchor
 from zeekagent.persistence.fork_tables import fork_anchors, fork_previews
 from zeekagent.persistence.operation_tables import retention_pins
 from zeekagent.persistence.transactions import Database, MutationResult, Transaction
-from zeekagent.persistence.working_copy_tables import file_snapshots, working_copies
+from zeekagent.persistence.working_copy_tables import working_copies
 
 
 class ForkService:
     def __init__(
-        self, database: Database, jobs: JobService, copies: WorkingCopyService, agents: AgentService
+        self,
+        database: Database,
+        jobs: JobService,
+        copies: WorkspaceFileService,
+        agents: AgentService,
     ) -> None:
         self.database, self.jobs, self.copies, self.agents = database, jobs, copies, agents
 
@@ -89,42 +93,6 @@ class ForkService:
                 raise ServiceError(
                     ErrorCode.DEPENDENCY_CONFLICT, "The frozen prefix digest does not match.", 409
                 )
-            if source.workspace_id is None:
-                if request.file_snapshot_ref is not None:
-                    raise ServiceError(
-                        ErrorCode.INVALID_REQUEST,
-                        "Workspace-free forks require a null file boundary.",
-                        422,
-                    )
-            elif (
-                request.file_snapshot_ref is not None
-                and request.file_snapshot_ref not in preview.available_snapshot_ids
-            ):
-                raise ServiceError(
-                    ErrorCode.DEPENDENCY_CONFLICT,
-                    "Select an available file boundary explicitly.",
-                    409,
-                )
-            elif request.file_snapshot_ref is not None:
-                expected = next(
-                    (
-                        boundary.digest
-                        for boundary in preview.available_snapshots
-                        if boundary.snapshot_id == request.file_snapshot_ref
-                    ),
-                    None,
-                )
-                observed = await transaction.connection.scalar(
-                    select(file_snapshots.c.snapshot_json["manifest"]["digest"].as_string()).where(
-                        file_snapshots.c.id == request.file_snapshot_ref
-                    )
-                )
-                if expected is None or observed != expected:
-                    raise ServiceError(
-                        ErrorCode.DEPENDENCY_CONFLICT,
-                        "The preview's file snapshot digest is no longer available.",
-                        409,
-                    )
             now = utc_now()
             child = Session(
                 id=new_id("session"),
@@ -184,7 +152,6 @@ class ForkService:
                 child.working_copy_id = await self.copies.allocate(
                     transaction,
                     child,
-                    source_snapshot_id=request.file_snapshot_ref,
                     job_kind="fork",
                     job_payload=job_payload,
                 )

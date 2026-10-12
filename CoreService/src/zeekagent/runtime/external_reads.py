@@ -122,11 +122,7 @@ class ExternalReads:
         self.parent = parent
 
     def handles(self, name: str, arguments: dict[str, Any]) -> bool:
-        return (
-            self.parent.configuration.file_tool_version >= 28
-            and name in READ_NAMES
-            and not str(arguments.get("path", "")).startswith("skill://")
-        )
+        return (name in READ_NAMES) and not str(arguments.get("path", "")).startswith("skill://")
 
     def action(self, name: str, scope: ReadScope) -> ActionFacts:
         return ActionFacts(
@@ -214,7 +210,8 @@ class ExternalReads:
                     ErrorCode.PERMISSION_DENIED, "The execution directory binding changed.", 403
                 )
         live = await current_permissions(
-            parent.resolver, parent.configuration, parent.run.session_id, parent.frozen
+            parent.resolver,
+            parent.run.session_id,
         )
         live.agent = agent_limit or await parent.agent_policy.current_limit(name)
         limits = (
@@ -243,9 +240,8 @@ class ExternalReads:
         scope = await asyncio.to_thread(self.resolve, name, arguments)
         ask, high_risk = False, False
         settings_to_check = (
-            (parent.frozen.user, live.user)
-            if live.session is None and parent.configuration.workspace_id is None
-            else (*parent.frozen.automatic_settings(frozen=True), *live.automatic_settings())
+            *parent.frozen.automatic_settings(frozen=True),
+            *live.automatic_settings(),
         )
         for settings in settings_to_check:
             decision = await asyncio.to_thread(

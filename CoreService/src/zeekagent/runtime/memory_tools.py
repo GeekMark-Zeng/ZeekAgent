@@ -26,8 +26,7 @@ class MemoryTools:
     def register(self) -> None:
         config = self.parent.configuration
         if (
-            config.file_tool_version < 33
-            or config.policy_mode != "build"
+            (config.policy_mode != "build")
             or config.parent_agent_binding is not None
             or config.workflow is not None
             or config.agent_binding is not None
@@ -63,9 +62,7 @@ class MemoryTools:
         await self.parent.authorize(TOOL_NAME, {})
         live = await current_permissions(
             self.parent.resolver,
-            self.parent.configuration,
             self.parent.run.session_id,
-            self.parent.frozen,
         )
         live.agent = await self.parent.agent_policy.current_limit(TOOL_NAME)
         snapshots = (self.parent.frozen, live)

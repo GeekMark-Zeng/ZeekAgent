@@ -90,7 +90,6 @@ def parse_package(
         parsed = parse_skill(
             files[path],
             directory_name=directory.rsplit("/", 1)[-1] if directory else None,
-            strict=True,
         )
         prefix = directory + "/" if directory else ""
         resources = [

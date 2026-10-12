@@ -42,7 +42,10 @@ async def test_large_preview_keeps_bodies_out_of_capture_and_applies_after_recre
     config_path = app.state.settings.data_dir / "config.yaml"
     config = json.loads(config_path.read_text())
     config["settings"]["context"]["summary_chunk_tokens"] = 262144
-    config["providers"]["test"]["definition"]["model_profiles"][0]["max_input_tokens"] = 1048576
+    config["providers"]["test"]["definition"]["model_profiles"][0]["context_window_tokens"] = (
+        1048576
+        + config["providers"]["test"]["definition"]["model_profiles"][0]["max_output_tokens"]
+    )
     config_path.write_text(json.dumps(config))
     prompts = []
 

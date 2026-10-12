@@ -116,7 +116,10 @@ def test_embedded_tool_calls_are_not_counted_twice():
 
 def configure_limit(execution, value):
     path, document = execution[4:]
-    document["providers"]["test"]["definition"]["model_profiles"][0]["max_input_tokens"] = value
+    document["providers"]["test"]["definition"]["model_profiles"][0]["context_window_tokens"] = (
+        value
+        + document["providers"]["test"]["definition"]["model_profiles"][0]["max_output_tokens"]
+    )
     path.write_text(json.dumps(document), encoding="utf-8")
 
 
@@ -145,41 +148,33 @@ async def test_tool_definitions_alone_can_exceed_the_input_limit(execution, tmp_
     assert requests == []
 
 
-@pytest.mark.parametrize("version", [15, 16])
 async def test_large_tool_result_keeps_full_history_and_uses_versioned_input_projection(
-    execution, tmp_path, version
+    execution, tmp_path
 ):
     runs, driver, *_ = execution
-    configure_limit(execution, 5000)
+    configure_limit(execution, 12000)
     session = await workspace_session(execution, tmp_path / "project")
     copy, _, _ = await services(execution, session)
     (Path(copy.root_path) / "large.txt").write_text("x" * 60000)
     requests = install_transport(execution, [("read_file", {"path": "large.txt"})])
-    prepare = runs.prepare_configuration
-
-    async def frozen(session, request):
-        return (await prepare(session, request)).model_copy(update={"file_tool_version": version})
-
-    runs.prepare_configuration = frozen
     run = await accept(runs, session)
     await driver.execute(await runs.claim("worker"))
-    assert (await runs.get(run.id)).status == ("paused" if version == 15 else "succeeded")
-    assert len(requests) == (1 if version == 15 else 2)
+    assert (await runs.get(run.id)).status == "succeeded"
+    assert len(requests) == 2
     tools = [item for item in await messages(runs, session) if item["role"] == "tool"]
     assert len(tools) == 1
     assert "x" * 60000 in tools[0]["content_blocks"][0]["text"]
     context = await ContextService(runs.database).get(session_id=session)
-    assert context.estimated_input_tokens < 5000
-    if version == 16:
-        from zeekagent.application.artifacts import ArtifactService
+    assert context.estimated_input_tokens < 12000
+    from zeekagent.application.artifacts import ArtifactService
 
-        preview = next(item for item in context.diagnostics if item.code == "tool_output_preview")
-        artifacts = ArtifactService(runs.database, driver.settings)
-        artifact = await artifacts.get(preview.details["artifact_id"])
-        assert artifact.byte_length >= 60000
-        sent = next(item for item in requests[-1]["messages"] if item["role"] == "tool")
-        assert len(sent["content"]) < 2500
-        assert artifact.id in sent["content"]
+    preview = next(item for item in context.diagnostics if item.code == "tool_output_preview")
+    artifacts = ArtifactService(runs.database, driver.settings)
+    artifact = await artifacts.get(preview.details["artifact_id"])
+    assert artifact.byte_length >= 60000
+    sent = next(item for item in requests[-1]["messages"] if item["role"] == "tool")
+    assert len(sent["content"]) < 2500
+    assert artifact.id in sent["content"]
     assert any(
         item.code == "context_token_estimate" and item.details["tool_tokens"] > 0
         for item in context.diagnostics
@@ -195,7 +190,9 @@ async def test_memory_is_included_before_each_protocol_budget_check(tmp_path, pr
         return httpx2.Response(500, json={"error": "Must not dispatch"})
 
     definition = binding(protocol).provider.model_dump(mode="json")
-    definition["model_profiles"][0]["max_input_tokens"] = 600
+    definition["model_profiles"][0]["context_window_tokens"] = (
+        600 + definition["model_profiles"][0]["max_output_tokens"]
+    )
     (tmp_path / "config.yaml").write_text(
         json.dumps(
             {

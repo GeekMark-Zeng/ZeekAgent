@@ -2,20 +2,20 @@ Session:
   additionalProperties: false
   properties:
     reasoning_effort:
-      type: [string, 'null']
-      pattern: '^[a-z][a-z0-9_-]{0,31}$'
+      type:
+      - string
+      - 'null'
+      pattern: ^[a-z][a-z0-9_-]{0,31}$
       default: null
-      description: Session override for the selected main model; null inherits its configured default. Applies to newly accepted runs.
+      description: Session override for the selected main model; null inherits its configured default. Applies
+        to newly accepted runs.
     permission_level:
-      anyOf:
-      - enum:
-        - workspace_readonly
-        - workspace_full
-        - full
-        type: string
-      - type: 'null'
-      default: null
-      title: Permission Level
+      type: string
+      enum:
+      - workspace_readonly
+      - workspace_full
+      - full
+      default: workspace_full
     id:
       minLength: 1
       title: Id
@@ -66,6 +66,8 @@ Session:
     mode:
       title: Mode
       type: string
+      description: Default for future tasks. An empty internal seed has not selected a mode. A current run keeps
+        its own frozen mode.
     model_ref:
       anyOf:
       - type: string
@@ -122,8 +124,10 @@ SessionFromMessage:
   additionalProperties: false
   properties:
     reasoning_effort:
-      type: [string, 'null']
-      pattern: '^[a-z][a-z0-9_-]{0,31}$'
+      type:
+      - string
+      - 'null'
+      pattern: ^[a-z][a-z0-9_-]{0,31}$
       default: null
       description: Session override for the selected main model; null inherits its configured default.
     permission_level:
@@ -153,8 +157,9 @@ SessionFromMessage:
       - minLength: 1
         type: string
       - type: 'null'
-      default: null
       title: Mode
+      description: Explicit mode, or inherit the workspace/user default. Without a configured preference, use
+        DeepBuild.
     model_ref:
       anyOf:
       - minLength: 1
@@ -175,8 +180,6 @@ SessionStarted:
       $ref: ../openapi.yaml#/components/schemas/Session
     run:
       $ref: ../openapi.yaml#/components/schemas/RunAccepted
-    title_usage:
-      $ref: ../openapi.yaml#/components/schemas/Usage
     title_job_id:
       anyOf:
       - minLength: 1
@@ -187,16 +190,18 @@ SessionStarted:
   required:
   - session
   - run
-  - title_usage
   title: SessionStarted
   type: object
 SessionPatch:
   type: object
   properties:
     reasoning_effort:
-      type: [string, 'null']
-      pattern: '^[a-z][a-z0-9_-]{0,31}$'
-      description: Omit to preserve the session preference; null restores the selected model default. Applies to newly accepted runs.
+      type:
+      - string
+      - 'null'
+      pattern: ^[a-z][a-z0-9_-]{0,31}$
+      description: Omit to preserve the session preference; null restores the selected model default. Applies
+        to newly accepted runs.
     permission_level:
       enum:
       - workspace_readonly

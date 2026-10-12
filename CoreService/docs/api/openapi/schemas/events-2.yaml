@@ -62,7 +62,7 @@ UsageEventPayload:
       anyOf:
       - type: string
       - type: 'null'
-      description: Configured model used by this attempt; null for non-model attempts or unavailable legacy records.
+      description: Configured model used by this attempt; null for non-model attempts or unavailable model metadata.
     usage_record_id:
       $ref: ../openapi.yaml#/components/schemas/Id
     usage:

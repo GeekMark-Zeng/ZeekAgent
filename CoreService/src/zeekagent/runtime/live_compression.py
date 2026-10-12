@@ -19,8 +19,7 @@ from zeekagent.runtime.model_observer import ModelObserver
 
 def supports_live_compression(configuration: RunConfiguration) -> bool:
     return (
-        configuration.file_tool_version >= 25
-        and configuration.workflow is None
+        (configuration.workflow is None)
         and configuration.replay_preview_id is None
         and configuration.parent_agent_binding is None
     )

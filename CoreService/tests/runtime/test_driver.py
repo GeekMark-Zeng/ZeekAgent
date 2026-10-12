@@ -1,6 +1,7 @@
 """Drive complete local runs through the managed native graph and persistent state."""
 
 import json
+from weakref import WeakKeyDictionary
 
 import httpx
 import httpx2
@@ -32,7 +33,9 @@ async def execution(tmp_path):
     await connections.open()
     assert connections.business is not None
     definition = binding("openai_chat").provider.model_dump(mode="json")
-    definition["model_profiles"][0]["max_input_tokens"] = 16384
+    definition["model_profiles"][0]["context_window_tokens"] = (
+        16384 + definition["model_profiles"][0]["max_output_tokens"]
+    )
     config = {
         "settings": {"default_model_ref": "test/test-model"},
         "providers": {"test": {"enabled": True, "definition": definition}},
@@ -46,7 +49,13 @@ async def execution(tmp_path):
     )
     credentials = CredentialService(connections.business)
     session = await ResourceService(connections.business).create_session(
-        SessionCreate(workspace_id=None, execution_mode="trusted_local"), "session"
+        SessionCreate(
+            workspace_id=None,
+            execution_mode="trusted_local",
+            mode="deepbuild",
+            permission_level="full",
+        ),
+        "session",
     )
     requests = []
 
@@ -68,10 +77,28 @@ async def execution(tmp_path):
     try:
         yield runs, driver, session.body["id"], requests, path, config
     finally:
+        await driver.task_scheduler.close()
         await connections.close()
 
 
+_admission_relations = WeakKeyDictionary()
+
+
 async def accept(runs, session_id, key="run", **kwargs):
+    if "development_action" not in kwargs and "development_id" not in kwargs:
+        from zeekagent.persistence.development_repository import list_developments
+
+        choices = _admission_relations.setdefault(runs, {})
+        identity = (session_id, key)
+        if identity not in choices:
+            async with runs.database.engine.connect() as connection:
+                developments = await list_developments(connection, session_id)
+            choices[identity] = (
+                {"development_action": "continue", "development_id": developments[0].id}
+                if developments
+                else {}
+            )
+        kwargs = {**choices[identity], **kwargs}
     result = await runs.create_turn(
         session_id,
         TurnCreate(input={"content_blocks": [{"type": "text", "text": "Hello"}]}, **kwargs),

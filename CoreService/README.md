@@ -2,10 +2,13 @@
 
 Python 3.12 + FastAPI + LangGraph/LangChain 的本机单用户 Agent 核心服务，提供 HTTP API 与 SSE，不包含 UI 客户端。一个服务管理多个工作区和会话，客户端断开后已接受任务继续执行。
 
-当前包版本为 **0.1.0rc2**。已实现 151 个业务 API 操作、113 条路径、83 项内置 Provider 接入、对话/子 Agent/工作流、权限审批、文件副本审核、记忆、MCP、导出和恢复。本版补齐开发规范、项目简报、内置开发 Skill 与编码评测工具。完整边界见[能力清单](docs/implementation/current-capabilities.md)，候选包与人工验收见[发布入口](docs/release/rc2.md)。
+当前包版本为 **0.1.0rc2**。当前接口包含 161 个业务 API 操作、120 条路径、83 项内置 Provider 接入、对话/子 Agent/工作流、权限审批、工作区变更快照、记忆、MCP、导出和恢复。本版补齐开发规范、项目简报、内置开发 Skill 与编码评测工具。完整边界见[能力清单](docs/implementation/current-capabilities.md)，候选包与人工验收见[发布入口](docs/release/rc2.md)。
+
+应用尚未正式发布，仅支持当前数据格式。旧开发数据库不会自动升级，请使用独立数据目录；原文件保留。详见[清理说明](docs/implementation/pre-release-cleanup.md)。
 
 ## 文档
 
+- [项目结构](../docs/project-structure.md)、[开发日志与临时产物](../docs/development-artifacts.md)
 - [文档总索引](docs/README.md)
 - [API 参考](docs/api/api-reference.md)、[字段模型](docs/api/api-models.md)、[SSE](docs/api/api-events.md)、[OpenAPI](docs/api/openapi/README.md)
 - [任务清单](docs/implementation/task-list.md)、[发布回归](docs/implementation/release-regression.md)、[122 项需求](docs/implementation/acceptance-ledger.md)

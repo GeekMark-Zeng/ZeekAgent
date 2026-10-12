@@ -30,6 +30,7 @@ from zeekagent.persistence.pagination import Paginator
 from zeekagent.persistence.process_tables import processes
 from zeekagent.persistence.run_repository import run_record, run_row
 from zeekagent.persistence.transactions import Database, MutationResult, Transaction
+from zeekagent.persistence.validation_boundaries import source_writer_process_ids
 
 
 @dataclass
@@ -320,6 +321,22 @@ class ProcessService:
                 await self.stop_run(run_id)
                 await asyncio.gather(group, return_exceptions=True)
                 raise
+
+    async def source_writer_ids(self, copy_id: str) -> list[str]:
+        async with self.database.engine.connect() as connection:
+            return await source_writer_process_ids(connection, copy_id)
+
+    async def wait_writers(self, copy_id: str) -> None:
+        """Wait only for source effects; final run completion still joins all processes."""
+        while identifiers := await self.source_writer_ids(copy_id):
+            if any(identifier not in self.active for identifier in identifiers):
+                raise ServiceError(
+                    ErrorCode.OPERATION_RESULT_UNKNOWN,
+                    "Reconcile the copy's unsettled process before capturing source files.",
+                    409,
+                    details={"recovery_required": True},
+                )
+            await asyncio.gather(*(self.wait(identifier) for identifier in identifiers))
 
     async def wait_invocation(self, invocation_id: str) -> None:
         async with self.database.engine.connect() as connection:

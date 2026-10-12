@@ -16,13 +16,13 @@ from zeekagent.application.forks import ForkService
 from zeekagent.application.history import HistoryService
 from zeekagent.application.jobs import JobService
 from zeekagent.application.resources import ResourceService
-from zeekagent.application.working_copies import WorkingCopyService
+from zeekagent.application.workspace_files import WorkspaceFileService
 from zeekagent.domain.forks import ForkCreate, ForkPreviewCreate
 from zeekagent.domain.resources import SessionCreate, WorkspaceCreate
 
 
 @pytest.mark.parametrize("git", [False, True])
-async def test_forks_before_and_after_native_write_restore_the_selected_file_states(
+async def test_forks_preserve_history_boundaries_and_share_current_workspace(
     execution, tmp_path, git
 ):
     runs, driver, *_ = execution
@@ -35,7 +35,7 @@ async def test_forks_before_and_after_native_write_restore_the_selected_file_sta
         native(original, "commit", "-m", "Base")
     if git:
         jobs = JobService(runs.database)
-        copies = WorkingCopyService(
+        copies = WorkspaceFileService(
             runs.database, driver.settings, jobs, ArtifactService(runs.database, driver.settings)
         )
         resources = ResourceService(runs.database, prepare_copy=copies.allocate)
@@ -44,7 +44,11 @@ async def test_forks_before_and_after_native_write_restore_the_selected_file_sta
         )
         session = (
             await resources.create_session(
-                SessionCreate(workspace_id=workspace.body["id"], execution_mode="trusted_local"),
+                SessionCreate(
+                    workspace_id=workspace.body["id"],
+                    execution_mode="trusted_local",
+                    mode="deepbuild",
+                ),
                 "git-session",
             )
         ).body["id"]
@@ -56,11 +60,11 @@ async def test_forks_before_and_after_native_write_restore_the_selected_file_sta
     accepted = await accept(runs, session)
     await driver.execute(await runs.claim("source"))
     assert (await runs.get(accepted.id)).status == "succeeded"
-    expected_head = native(original, "rev-parse", "HEAD") if git else None
     if git:
         (original / "tracked.txt").write_text("later commit\n")
         native(original, "add", ".")
         native(original, "commit", "-m", "Later original commit")
+    expected_head = native(original, "rev-parse", "HEAD") if git else None
     source_copy, copies, jobs = await services(execution, session)
     messages = await HistoryService(runs.database).list_messages(
         session, role="assistant", invocation_id=None, limit=50, cursor=None, snapshot_cursor=None
@@ -86,7 +90,6 @@ async def test_forks_before_and_after_native_write_restore_the_selected_file_sta
             ForkCreate(
                 preview_id=value["id"],
                 history_prefix_hash=value["history_prefix_hash"],
-                file_snapshot_ref=value["file_snapshot_ref"],
             ),
             "fork-" + str(index),
         )
@@ -95,13 +98,14 @@ async def test_forks_before_and_after_native_write_restore_the_selected_file_sta
         await jobs.finish(lease, "succeeded", result=result)
         child = await copies.get(result.working_copy_id)
         children.append(child)
-        assert child.kind == ("worktree" if git else "snapshot")
-        assert (Path(child.root_path) / "generated.txt").exists() == bool(index)
+        assert child.storage_mode == "workspace"
+        assert Path(child.root_path) == original
+        assert (Path(child.root_path) / "generated.txt").read_text() == "new\n"
         if git:
             assert native(Path(child.root_path), "rev-parse", "HEAD") == expected_head
     assert children[0].base_snapshot_id != children[1].base_snapshot_id
     assert (Path(source_copy.root_path) / "generated.txt").read_text() == "new\n"
-    assert not (original / "generated.txt").exists()
+    assert (original / "generated.txt").read_text() == "new\n"
     child_run = await accept(runs, children[-1].session_id, key="child-turn")
     await driver.execute(await runs.claim("child-worker"))
     assert (await runs.get(child_run.id)).status == "succeeded"

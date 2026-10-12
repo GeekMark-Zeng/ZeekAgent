@@ -1,7 +1,6 @@
 """Managed file effects, permission ceilings, snapshots, and uncertain outcomes."""
 
 import asyncio
-import json
 import threading
 from pathlib import Path
 
@@ -17,7 +16,7 @@ from zeekagent.application.file_mutations import FileMutationService
 from zeekagent.application.jobs import JobService
 from zeekagent.application.operations import OperationService
 from zeekagent.application.resources import ResourceService
-from zeekagent.application.working_copies import WorkingCopyService
+from zeekagent.application.workspace_files import WorkspaceFileService
 from zeekagent.domain.changes import ChangeSetCreate
 from zeekagent.domain.file_snapshots import SnapshotBlob
 from zeekagent.domain.runs import RunCancel
@@ -31,7 +30,7 @@ async def services(execution, session):
     runs, driver, *_ = execution
     jobs = JobService(runs.database)
     artifacts = ArtifactService(runs.database, driver.settings)
-    copies = WorkingCopyService(runs.database, driver.settings, jobs, artifacts)
+    copies = WorkspaceFileService(runs.database, driver.settings, jobs, artifacts)
     resource = await ResourceService(runs.database).get_session(session)
     return await copies.get(resource.working_copy_id), copies, jobs
 
@@ -47,8 +46,8 @@ async def effect_rows(runs, run_id):
         )
 
 
-@pytest.mark.parametrize("mode,path", [("build", "src/new.txt"), ("plan", ".plan/task.md")])
-async def test_native_write_saves_snapshots_and_does_not_write_original(
+@pytest.mark.parametrize("mode,path", [("deepbuild", "src/new.txt"), ("plan", ".plan/task.md")])
+async def test_native_write_saves_snapshots_and_updates_the_workspace(
     execution, tmp_path, mode, path
 ):
     runs, driver, *_ = execution
@@ -60,7 +59,7 @@ async def test_native_write_saves_snapshots_and_does_not_write_original(
     assert (await runs.get(run.id)).status == "succeeded"
     copy, copies, _ = await services(execution, session)
     assert (Path(copy.root_path) / path).read_text() == "new text"
-    assert not (original / path).exists()
+    assert (original / path).read_text() == "new text"
     (row,) = await effect_rows(runs, run.id)
     assert row["status"] == "succeeded"
     result = row["result"]
@@ -115,9 +114,8 @@ async def test_native_write_saves_snapshots_and_does_not_write_original(
             "edit_file",
             {
                 "path": "file.txt",
-                "old_text": "copy",
-                "new_text": "edited",
                 "expected_digest": content_digest(b"copy content"),
+                "edits": [{"old_text": "copy", "new_text": "edited"}],
             },
             "edited content",
         ),
@@ -146,10 +144,14 @@ async def test_existing_file_mutations_use_digest_preconditions(
 @pytest.mark.parametrize(
     "mode,tool,args",
     [
-        ("build", "write_file", {"path": "file.txt", "content": "blind overwrite"}),
+        ("deepbuild", "write_file", {"path": "file.txt", "content": "blind overwrite"}),
         ("plan", "write_file", {"path": "outside.txt", "content": "forbidden"}),
-        ("build", "delete_file", {"path": ".", "expected_digest": content_digest(b"copy content")}),
-        ("build", "write_file", {"path": ".git", "content": "forbidden"}),
+        (
+            "deepbuild",
+            "delete_file",
+            {"path": ".", "expected_digest": content_digest(b"copy content")},
+        ),
+        ("deepbuild", "write_file", {"path": ".git", "content": "forbidden"}),
     ],
 )
 async def test_rejected_mutation_has_no_effect_or_started_operation(
@@ -205,8 +207,10 @@ async def test_revocation_after_snapshot_still_prevents_dispatch(execution, tmp_
 
     async def revoke(self, *args):
         value = await publish(self, *args)
-        config["settings"]["permissions"] = {"allowed_tools": []}
-        config_path.write_text(json.dumps(config))
+        from tests.runtime.test_session_permissions import set_permission
+        from zeekagent.application.resources import ResourceService
+
+        await set_permission(ResourceService(runs.database), session, "workspace_readonly")
         return value
 
     monkeypatch.setattr(FileMutationService, "publish", revoke)
@@ -296,9 +300,7 @@ async def test_exact_edit_rejects_ambiguity_unless_all_matches_are_requested(
                 {
                     "path": "file.txt",
                     "expected_digest": content_digest(b"same same"),
-                    "old_text": "same",
-                    "new_text": "new",
-                    "replace_all": replace_all,
+                    "edits": [{"old_text": "same", "new_text": "new", "replace_all": replace_all}],
                 },
             )
         ],
@@ -310,34 +312,17 @@ async def test_exact_edit_rejects_ambiguity_unless_all_matches_are_requested(
     assert len(await effect_rows(runs, run.id)) == int(replace_all)
 
 
-async def test_service_readonly_ceiling_cannot_be_bypassed_by_plan_exception(execution, tmp_path):
+async def test_session_readonly_ceiling_cannot_be_bypassed_by_plan_exception(execution, tmp_path):
     runs, driver, _, _, path, config = execution
     session = await workspace_session(execution, tmp_path / "project", "plan")
-    config["settings"]["permissions"] = {"max_level": "workspace_readonly"}
-    path.write_text(json.dumps(config))
+    from tests.runtime.test_session_permissions import set_permission
+    from zeekagent.application.resources import ResourceService
+
+    await set_permission(ResourceService(runs.database), session, "workspace_readonly")
     install_transport(execution, [("write_file", {"path": ".plan/task.md", "content": "denied"})])
     run = await accept(runs, session)
     await driver.execute(await runs.claim("worker"))
     assert (await runs.get(run.id)).status == "succeeded"
-    assert await effect_rows(runs, run.id) == []
-
-
-async def test_legacy_run_does_not_gain_new_write_tools_after_upgrade(execution, tmp_path):
-    runs, driver, *_ = execution
-    session = await workspace_session(execution, tmp_path / "project")
-    prepare = runs.prepare_configuration
-
-    async def legacy(session, request):
-        return (await prepare(session, request)).model_copy(update={"file_tool_version": 1})
-
-    runs.prepare_configuration = legacy
-    requests = install_transport(
-        execution, [("write_file", {"path": "new.txt", "content": "denied"})]
-    )
-    run = await accept(runs, session)
-    await driver.execute(await runs.claim("worker"))
-    assert (await runs.get(run.id)).status == "succeeded"
-    assert "write_file" not in {item["function"]["name"] for item in requests[0]["tools"]}
     assert await effect_rows(runs, run.id) == []
 
 

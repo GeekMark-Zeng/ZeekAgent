@@ -80,9 +80,11 @@ async def test_memory_updates_and_deletions_affect_next_call_without_rewriting_p
     # Allow three conversation turns without invoking the unrelated summary model.
     path = app.state.settings.data_dir / "config.yaml"
     configuration = json.loads(path.read_text())
-    configuration["providers"]["test"]["definition"]["model_profiles"][0]["max_input_tokens"] = (
-        16384
-    )
+    configuration["providers"]["test"]["definition"]["model_profiles"][0][
+        "context_window_tokens"
+    ] = (16384) + configuration["providers"]["test"]["definition"]["model_profiles"][0][
+        "max_output_tokens"
+    ]
     path.write_text(json.dumps(configuration))
     memory = (await remember(client, content="Python sorting uses key functions.")).json()
     await run_query(client, session_id)

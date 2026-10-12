@@ -1,6 +1,6 @@
 """Tree differences keep rename ambiguity, metadata and structural dependencies explicit."""
 
-from zeekagent.application.change_diffs import advance_baseline, describe_changes
+from zeekagent.application.change_diffs import describe_changes
 from zeekagent.domain.file_snapshots import FileManifest
 from zeekagent.persistence.blobs import BlobStore
 from zeekagent.persistence.file_snapshots import SnapshotContentStore
@@ -37,7 +37,6 @@ def test_executable_bit_and_empty_directories_enter_review(tmp_path):
     assert changes[-1].before_hash == changes[-1].after_hash
     assert not changes[-1].before_state.executable
     assert changes[-1].after_state.executable
-    assert advance_baseline(before, changes).canonical_bytes() == after.canonical_bytes()
 
 
 def test_file_directory_replacement_has_explicit_review_dependencies(tmp_path):

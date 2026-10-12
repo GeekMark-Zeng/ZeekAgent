@@ -11,12 +11,12 @@ from tests.api.contracts import assert_design_schema
 from tests.integrations.test_models import chat_stream, event
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
+from zeekagent.application.agents import AgentService
 from zeekagent.application.artifacts import ArtifactService
 from zeekagent.application.contexts import ContextService
 from zeekagent.application.history import HistoryService
 from zeekagent.application.jobs import JobService
 from zeekagent.application.resources import ResourceService
-from zeekagent.application.working_copies import WorkingCopyService
 from zeekagent.application.workspace_files import WorkspaceFileService
 from zeekagent.domain.resources import SessionCreate, WorkspaceCreate
 from zeekagent.domain.runs import RunCancel
@@ -25,31 +25,33 @@ from zeekagent.integrations.models import ModelFactory
 from zeekagent.persistence.event_log import EventLog, EventScope
 
 
-async def workspace_session(
-    execution, root, mode="build", backend="trusted_local", *, file_service=WorkingCopyService
-):
-    """Retain legacy fixtures for recovery tests; allow current workspace binding explicitly."""
+async def workspace_session(execution, root, mode="deepbuild", backend="trusted_local"):
+    """Create a ready direct-workspace session for current tool execution."""
     runs, driver, _, requests, config_path, document = execution
     root.mkdir()
     (root / "file.txt").write_text("copy content")
     jobs = JobService(runs.database)
-    copies = file_service(
+    copies = WorkspaceFileService(
         runs.database, driver.settings, jobs, ArtifactService(runs.database, driver.settings)
     )
-    resources = ResourceService(runs.database, prepare_copy=copies.allocate)
+    resources = ResourceService(
+        runs.database,
+        prepare_copy=copies.allocate,
+        verify_agent=AgentService(runs.database, driver.settings).validate_main,
+    )
     workspace = await resources.create_workspace(WorkspaceCreate(root_path=str(root)), "workspace")
     session = await resources.create_session(
         SessionCreate(
             workspace_id=workspace.body["id"],
             execution_mode=backend,
             mode=mode,
+            permission_level="full",
         ),
         "copy-session",
     )
     lease = await jobs.claim_next({"working_copy"})
     result = await copies.execute(lease)
     await jobs.finish(lease, "succeeded", result=result)
-    (root / "file.txt").write_text("original changed")
     return session.body["id"]
 
 
@@ -122,13 +124,15 @@ async def messages(runs, session_id):
     return page.items
 
 
-@pytest.mark.parametrize("mode", ["build", "plan"])
+@pytest.mark.parametrize("mode", ["deepbuild", "plan"])
 async def test_native_tools_read_workspace_persist_results_and_reuse_complete_groups(
     execution, tmp_path, mode
 ):
     runs, driver, _, _, _, _ = execution
     session = await workspace_session(
-        execution, tmp_path / "project", mode, file_service=WorkspaceFileService
+        execution,
+        tmp_path / "project",
+        mode,
     )
     requests = install_transport(
         execution,
@@ -144,7 +148,7 @@ async def test_native_tools_read_workspace_persist_results_and_reuse_complete_gr
     assert len(requests) == 2
     results = [item for item in requests[-1]["messages"] if item["role"] == "tool"]
     assert len(results) == 3
-    assert "original changed" in json.dumps(results) and "copy content" not in json.dumps(results)
+    assert "copy content" in json.dumps(results)
     history = await messages(runs, session)
     assert [item["role"] for item in history] == [
         "user",
@@ -180,16 +184,20 @@ async def test_live_tool_revocation_returns_error_without_file_content(execution
     runs, driver, _, _, path, document = execution
     session = await workspace_session(execution, tmp_path / "project")
 
+    agent_path = path.parent / "agents/deepbuild.yaml"
+    agent_path.parent.mkdir(exist_ok=True)
+    declaration = "name: deepbuild\ntype: main\nextends: builtin\ntools: "
+    agent_path.write_text(declaration + "[read_file]\n")
+
     def revoke():
-        document["settings"]["permissions"] = {"allowed_tools": []}
-        path.write_text(json.dumps(document))
+        agent_path.write_text(declaration + "[]\n")
 
     requests = install_transport(execution, [("read_file", {"path": "file.txt"})], revoke)
     run = await accept(runs, session)
     await driver.execute(await runs.claim("worker"))
     assert (await runs.get(run.id)).status == "succeeded"
     result = next(item for item in requests[-1]["messages"] if item["role"] == "tool")
-    assert "excluded" in result["content"] and "copy content" not in result["content"]
+    assert "does not allow" in result["content"] and "copy content" not in result["content"]
     tool = next(item for item in await messages(runs, session) if item["role"] == "tool")
     assert tool["content_blocks"][0]["data"]["status"] == "error"
 
@@ -199,7 +207,10 @@ async def test_read_file_delivers_the_requested_page_without_an_extra_artifact_r
 ):
     runs, driver, *_ = execution
     root = tmp_path / "project"
-    session = await workspace_session(execution, root, file_service=WorkspaceFileService)
+    session = await workspace_session(
+        execution,
+        root,
+    )
     lines = [f"value_{index} = 'bounded file page content'\n" for index in range(150)]
     (root / "file.txt").write_bytes("".join(lines).encode("utf-8"))
     requests = install_transport(execution, [("read_file", {"path": "file.txt", "max_lines": 120})])
@@ -216,34 +227,15 @@ async def test_read_file_delivers_the_requested_page_without_an_extra_artifact_r
 async def test_frozen_tool_deny_is_not_broadened_by_live_configuration(execution, tmp_path):
     runs, driver, _, requests, path, document = execution
     session = await workspace_session(execution, tmp_path / "project")
-    document["settings"]["permissions"] = {"allowed_tools": []}
-    path.write_text(json.dumps(document))
+    agent_path = path.parent / "agents/deepbuild.yaml"
+    agent_path.parent.mkdir(exist_ok=True)
+    declaration = "name: deepbuild\ntype: main\nextends: builtin\ntools: "
+    agent_path.write_text(declaration + "[]\n")
     run = await accept(runs, session)
-    document["settings"]["permissions"] = {"allowed_tools": ["read_file"]}
-    path.write_text(json.dumps(document))
+    agent_path.write_text(declaration + "[read_file]\n")
     await driver.execute(await runs.claim("worker"))
     assert (await runs.get(run.id)).status == "succeeded"
     assert not requests[0].get("tools")
-
-
-async def test_old_isolated_runs_keep_their_original_tool_boundary(execution, tmp_path):
-    runs, driver, _, requests, _, _ = execution
-    session = await workspace_session(execution, tmp_path / "project", backend="isolated")
-    prepare = runs.prepare_configuration
-
-    async def previous(session, request):
-        return (await prepare(session, request)).model_copy(update={"file_tool_version": 8})
-
-    runs.prepare_configuration = previous
-    run = await accept(runs, session)
-    await driver.execute(await runs.claim("worker"))
-    assert (await runs.get(run.id)).status == "succeeded"
-    assert {item["function"]["name"] for item in requests[0].get("tools", [])} == {
-        "ask_user",
-        "web_fetch",
-        "web_search",
-        "read_artifact",
-    }
 
 
 @pytest.mark.parametrize(
@@ -266,7 +258,8 @@ async def test_invalid_or_outside_tool_input_is_persisted_as_an_error(
 async def test_run_cancel_joins_the_file_worker_before_finishing(execution, tmp_path, monkeypatch):
     runs, driver, _, _, _, _ = execution
     session = await workspace_session(
-        execution, tmp_path / "project", file_service=WorkspaceFileService
+        execution,
+        tmp_path / "project",
     )
     entered, exited = threading.Event(), threading.Event()
 

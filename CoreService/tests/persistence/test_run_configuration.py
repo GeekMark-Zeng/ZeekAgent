@@ -26,7 +26,8 @@ async def environment(tmp_path):
     database = connections.business
     resources = ResourceService(database)
     session = await resources.create_session(
-        SessionCreate(workspace_id=None, execution_mode="trusted_local"), "session"
+        SessionCreate(workspace_id=None, execution_mode="trusted_local", mode="deepbuild"),
+        "session",
     )
     config = {
         "settings": {"default_model_ref": "test/first", "limits": {"run_active_seconds": 400}},
@@ -40,7 +41,7 @@ async def environment(tmp_path):
                     "model_profiles": [
                         {
                             "name": "first",
-                            "max_input_tokens": 1024,
+                            "context_window_tokens": 1152,
                             "max_output_tokens": 128,
                             "vision": False,
                             "tool_calling": False,

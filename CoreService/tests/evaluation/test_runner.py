@@ -40,7 +40,7 @@ async def test_real_service_greeting_is_graded_and_context_is_recorded(running_s
     title = await wait_job(client, result["title_job_id"])
     assert title["status"] == "succeeded", title
     assert len(probe.requests) == 2
-    assert result["title_usage"]["total_tokens"] is None
+    assert title["result"]["usage"]["total_tokens"] is None
     assert json.loads((tmp_path / "eval/progress.json").read_text())["results"] == [result]
 
 
@@ -64,7 +64,6 @@ async def test_blocked_or_timed_out_run_is_cancelled_without_approval(tmp_path, 
                 json={
                     "session": {"id": "s", "working_copy_id": "c"},
                     "run": {"run_id": "r"},
-                    "title_usage": {"total_tokens": None},
                 },
             )
         if path.endswith("/sessions/s"):

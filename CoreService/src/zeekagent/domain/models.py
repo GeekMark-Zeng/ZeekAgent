@@ -19,7 +19,7 @@ class Limits(StrictModel):
     run_active_seconds: PositiveInt = 3600
     event_retention_days: PositiveInt = 7
     checkpoints_per_thread: PositiveInt = 100
-    upgrade_backups: PositiveInt = 5
+    database_backups: PositiveInt = 5
 
 
 class SearchSettings(StrictModel):

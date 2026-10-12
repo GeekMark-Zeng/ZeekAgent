@@ -1,6 +1,5 @@
 """Journal session reclamation before touching checkpoints or managed filesystem data."""
 
-import asyncio
 from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import JSON, delete, select, text, update
@@ -13,7 +12,6 @@ from zeekagent.persistence import conversation_tables as history
 from zeekagent.persistence.artifact_tables import artifacts
 from zeekagent.persistence.file_snapshots import SnapshotContentStore
 from zeekagent.persistence.job_tables import jobs
-from zeekagent.persistence.lifecycle_files import remove_copy
 from zeekagent.persistence.lifecycle_records import (
     delete_rows,
     invalidate_pages,
@@ -182,6 +180,7 @@ async def prepare_cleanup(service: "ResourceLifecycle", lease: JobLease) -> dict
         owned_ids = {identifier}
         for rows in records.values():
             owned_ids.update(row["id"] for row in rows if "id" in row)
+            owned_ids.update(row["development_id"] for row in rows if "development_id" in row)
         references = strings(records)
         for message in (
             await transaction.connection.execute(
@@ -195,27 +194,7 @@ async def prepare_cleanup(service: "ResourceLifecycle", lease: JobLease) -> dict
             )
         ).scalars():
             references.update(strings(message))
-        copies = []
-        for row in records.get("zeek_working_copies", []):
-            workspace = (
-                (
-                    await transaction.connection.execute(
-                        select(history.workspaces).where(
-                            history.workspaces.c.id == row["workspace_id"]
-                        )
-                    )
-                )
-                .mappings()
-                .one()
-            )
-            copies.append(
-                {
-                    "id": row["id"],
-                    "workspace_id": row["workspace_id"],
-                    "source_root": workspace["canonical_root"],
-                    "source_identity": workspace["root_identity"],
-                }
-            )
+        binding_count = len(records.get("zeek_working_copies", []))
         await transaction.connection.execute(
             delete(retention_pins).where(retention_pins.c.owner_id.in_(owned_ids))
         )
@@ -347,13 +326,15 @@ async def prepare_cleanup(service: "ResourceLifecycle", lease: JobLease) -> dict
             retained_shared_messages=shared,
             deleted_artifacts=len(removed_artifacts),
             deleted_snapshots=len(removed_snapshots),
-            deleted_working_copies=len(copies),
+            deleted_working_copies=binding_count,
         )
         plan = {
             "result": result.model_dump(mode="json"),
-            "copies": copies,
             "blobs": sorted(blobs),
-            "threads": [row["thread_id"] for row in records.get("zeek_graph_threads", [])],
+            "threads": [
+                *[row["thread_id"] for row in records.get("zeek_graph_threads", [])],
+                *["agent-task:" + row["id"] for row in records.get("zeek_agent_tasks", [])],
+            ],
         }
         await transaction.connection.execute(
             update(jobs)
@@ -367,13 +348,6 @@ async def purge_session(service: "ResourceLifecycle", lease: JobLease) -> Sessio
     plan = await prepare_cleanup(service, lease)
     for thread_id in plan["threads"]:
         await service.saver.adelete_thread(thread_id)
-    for copy in plan["copies"]:
-        task = asyncio.create_task(asyncio.to_thread(remove_copy, service.settings.data_dir, copy))
-        try:
-            await asyncio.shield(task)
-        except asyncio.CancelledError:
-            await task
-            raise
     async with service.database.transaction() as transaction:
         roots = await retained_references(transaction)
         for value in (

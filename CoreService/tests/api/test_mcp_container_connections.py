@@ -43,7 +43,7 @@ async def container_api(tmp_path, monkeypatch, request):
 
 
 async def create_resources(
-    client, *, writable=False, mode="build", cwd=None, source=SERVER, network_targets=None
+    client, *, writable=False, mode="deepbuild", cwd=None, source=SERVER, network_targets=None
 ):
     definition = {
         "transport": "stdio",
@@ -151,7 +151,7 @@ async def test_invalid_container_scope_is_rejected_before_startup(container_api,
     server, session = await create_resources(
         client,
         writable=case == "plan",
-        mode="plan" if case == "plan" else "build",
+        mode="plan" if case == "plan" else "deepbuild",
         cwd="/outside" if case == "cwd" else None,
     )
     response = await connect(client, server, session)

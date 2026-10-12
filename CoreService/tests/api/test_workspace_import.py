@@ -66,7 +66,7 @@ async def test_all_six_categories_import_as_data_and_disabled_declarations(
     target_root, destination = target
     (root / ".zeek" / "workflows").mkdir(parents=True)
     (root / ".zeek" / "config.yaml").write_text(
-        "settings:\n  default_agent: build\n", encoding="utf-8"
+        "settings:\n  default_agent: deepbuild\n", encoding="utf-8"
     )
     (root / ".zeek" / "workflows" / "approval.yaml").write_text(
         yaml.safe_dump(approval_document), encoding="utf-8"
@@ -136,7 +136,7 @@ async def test_all_six_categories_import_as_data_and_disabled_declarations(
         yaml.safe_load((target_root / ".zeek" / "config.yaml").read_text())["settings"][
             "default_agent"
         ]
-        == "build"
+        == "deepbuild"
     )
     skills = (await client.get("/api/v1/skills", params={"workspace_id": destination})).json()[
         "items"
@@ -277,7 +277,7 @@ async def test_destination_configuration_change_after_admission_is_preserved(
     destination_root, destination = target
     (root / ".zeek").mkdir()
     (root / ".zeek" / "config.yaml").write_text(
-        "settings:\n  default_agent: build\n", encoding="utf-8"
+        "settings:\n  default_agent: deepbuild\n", encoding="utf-8"
     )
     archive = await export_source(app, client, source_id, ["configuration"])
     assert (await accept(client, destination, archive, ["configuration"])).status_code == 202

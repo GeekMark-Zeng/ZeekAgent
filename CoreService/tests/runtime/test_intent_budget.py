@@ -94,6 +94,9 @@ async def test_explicit_and_model_output_caps_stay_frozen(
     document["providers"]["test"]["definition"]["model_profiles"][0]["max_output_tokens"] = (
         model_limit
     )
+    document["providers"]["test"]["definition"]["model_profiles"][0]["context_window_tokens"] = (
+        16384 + model_limit
+    )
     document["settings"]["pipeline"] = {
         "intent": "always",
         "intent_max_output_tokens": stage_limit,

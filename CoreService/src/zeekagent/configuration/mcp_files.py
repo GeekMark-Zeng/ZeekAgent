@@ -37,7 +37,7 @@ def parse_mcp(data: bytes | None) -> McpDocument:
         raise ServiceError(
             ErrorCode.PAYLOAD_TOO_LARGE, "The MCP configuration exceeds its byte limit.", 413
         )
-    diagnostics = []
+    diagnostics: list[Diagnostic] = []
     try:
         value = json.loads(data.decode("utf-8-sig"), object_pairs_hook=unique_object)
         json.dumps(value, allow_nan=False)
@@ -61,33 +61,15 @@ def parse_mcp(data: bytes | None) -> McpDocument:
                 connection = dict(entry["connection"])
             else:
                 connection = entry
-            legacy_type = connection.pop("type", None)
-            transport = connection.get("transport", legacy_type)
+            transport = connection.get("transport")
             if transport is None:
                 if ("command" in connection) == ("url" in connection):
                     raise ValueError("An inferred MCP transport must be unambiguous.")
                 transport = "stdio" if "command" in connection else "streamable_http"
             if transport == "streamable-http":
                 transport = "streamable_http"
-            if (
-                legacy_type is not None
-                and "transport" in connection
-                and legacy_type.replace("-", "_") != transport
-            ):
-                raise ValueError("MCP transport aliases disagree.")
             connection["transport"] = transport
-            if transport == "stdio" and "execution_mode" not in connection:
-                connection["execution_mode"] = "trusted_local"
-                diagnostics.append(
-                    Diagnostic(
-                        code="legacy_mcp_execution_mode",
-                        severity="warning",
-                        message="A legacy stdio definition requires explicit trusted-local "
-                        "authorization before launch.",
-                        path=name,
-                    )
-                )
-            elif transport in {"streamable_http", "sse"}:
+            if transport in {"streamable_http", "sse"}:
                 connection.setdefault("auth", {"type": "none"})
             entries[name] = McpFileEntry.model_validate({**metadata, "connection": connection})
         identifiers = [entry.id for entry in entries.values() if entry.id is not None]

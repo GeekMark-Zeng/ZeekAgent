@@ -24,7 +24,9 @@ from zeekagent.persistence.event_log import EventScope
 @pytest.fixture
 async def drafting(tmp_path, approval_document):
     definition = binding("openai_chat").provider.model_dump(mode="json")
-    definition["model_profiles"][0]["max_input_tokens"] = 65536
+    definition["model_profiles"][0]["context_window_tokens"] = (
+        65536 + definition["model_profiles"][0]["max_output_tokens"]
+    )
     (tmp_path / "config.yaml").write_text(
         json.dumps(
             {

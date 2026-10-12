@@ -1,8 +1,12 @@
 # CoreService 文档索引
 
+[当前项目结构](../../docs/project-structure.md) · [开发产物目录](../../docs/development-artifacts.md)
+
+> 当前格式规则已按用户确认更新：不维护发布前历史兼容。参见[清理说明](implementation/pre-release-cleanup.md)；本文带日期的旧实施记录保留作过程记录。
+
 当前目录状态：[工作区目录失效、历史保留与重新关联（rc.76）](implementation/workspace-availability.md)。状态由服务端主机检查；失效目录不自动创建，恢复或明确关联后才能继续执行。
 
-当前文件执行方式：[直接使用工作区文件（rc.73）](implementation/direct-workspace.md)。旧文档中的独立工作副本流程仅适用于历史数据恢复。
+当前文件执行方式：[直接使用工作区文件（rc.73）](implementation/direct-workspace.md)。旧文档中的独立工作副本流程属于历史设计；当前不转换或加载旧私有副本。
 
 当前会话权限：[会话独立权限与即时生效（rc.74）](implementation/session-permissions.md)。在输入框修改权限，适用于活动运行后续工具调用。
 
@@ -11,6 +15,12 @@
 当前增强：[编码行为与上下文](implementation/coding-context.md) · [编码评测操作手册](implementation/coding-evaluation.md)。
 
 当前 Build 执行：[v38 49分钟运行专项分析与优化](implementation/build-efficiency-v38.md)。基础机制见[v36工作区命令与批量编辑](implementation/build-efficiency.md)，格式失败处理见[验证报告恢复](implementation/verification-report-recovery.md)。默认直接实现，保留真实测试和独立验证；工作区外命令按具体操作申请授权。
+
+新模式：[v40 任务边界与安全交接](implementation/build-modes-v40.md)。UltraBuild 动态协调 developer；DeepBuild 由主 Agent实施，辅助任务按需调查和验证。当前任务切换保留进度及原负责人，独立任务可以重新分工。设计依据：[用户确认的最终设计](architecture/build-modes-design.md)、[Deep Agents 评估](architecture/deepbuild-deepagents-evaluation.md)、[开发协作专项](architecture/developer-multi-agent-design.md)。[v39 实施说明](implementation/build-modes-v39.md)保留为历史记录。
+
+UltraBuild 异步扩展：[v41 服务托管的子任务](implementation/ultrabuild-async-v41.md) · [任务与定向消息 API（rc.79）](api/async-agent-tasks.md)。同步／异步共用持久任务，主图内部等待由子任务事件唤醒，运行中消息在安全边界投递；固定文件归属、真实验证和安全切换继续生效。
+
+后续必需能力：[microVM 沙箱支持规划](architecture/microvm-sandbox-roadmap.md)。用户于 2026-10-12 确认后续必须支持，当前暂缓，不启动原型或编码；候选项目、工作量及验收要求已记录，选型和交付版本待定，见任务清单 MV01。
 
 发布候选入口：[0.1.0rc2 编码能力增强](release/rc2.md) · [0.1.0rc1 历史材料](release/README.md)。
 
@@ -180,6 +190,7 @@ CoreService/docs/
 | [架构设计](architecture/architecture-design.md) | 核心服务边界、模块划分、LangGraph 运行方案、部署与实施顺序 |
 | [架构决策记录](architecture/architecture-decisions.md) | D01–D74 已确认决策及取舍；查阅用户对原蓝图的修订 |
 | [技术栈与依赖边界](architecture/technical-stack.md) | 已选技术、包职责、排除项及实现阶段的版本锁定与验证要求 |
+| [microVM 沙箱支持规划](architecture/microvm-sandbox-roadmap.md) | 后续必须支持、当前暂缓；本地分发候选、工程估算、文件归属与恢复验收边界 |
 | [REST、SSE 与运行契约](architecture/api-runtime-contract.md) | 资源语义、状态转换、并发控制、审批、事件补发与恢复边界 |
 | [存储、配置与工作流契约](architecture/storage-workflow-contract.md) | 数据表、目录、配置覆盖规则、工作流模型与编译约束 |
 

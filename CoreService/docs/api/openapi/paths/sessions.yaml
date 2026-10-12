@@ -95,7 +95,7 @@
       or yields to a human, then generates a title using the frozen model configuration with a 60-second execution
       timeout. Title failure never fails or retries the first run. Manual renames are never overwritten. Read final
       title and usage via title_job_id and GET session; observe job.status/configuration.changed events or poll
-      the job beyond run.finished. title_usage in this acceptance response is unavailable, not the final title usage.
+      the job beyond run.finished. Title usage is available only in the title job result.
       Idempotent replays retain the original response. Empty creation and client-supplied titles remain forbidden.
     responses:
       '201':
@@ -119,7 +119,7 @@
                 updated_at: '2026-09-18T00:00:00Z'
                 workspace_id: null
                 title: Fix the account lookup bug.
-                mode: build
+                mode: deepbuild
                 execution_mode: trusted_local
                 parent_session_id: null
                 working_copy_id: null
@@ -137,12 +137,6 @@
                   events: /api/v1/events?run_id=run_01
                   snapshot: /api/v1/runs/run_01/snapshot
               title_job_id: job_title_01
-              title_usage:
-                estimated: false
-                input_tokens: null
-                output_tokens: null
-                total_tokens: null
-                source: unavailable
       '400':
         $ref: ../openapi.yaml#/components/responses/Error400
       '403':
@@ -207,7 +201,7 @@
               updated_at: '2026-09-06T00:00:00Z'
               workspace_id: null
               title: example
-              mode: build
+              mode: deepbuild
               execution_mode: trusted_local
               parent_session_id: null
               working_copy_id: null
@@ -269,7 +263,7 @@
               updated_at: '2026-09-06T00:00:00Z'
               workspace_id: null
               title: example
-              mode: build
+              mode: deepbuild
               execution_mode: trusted_local
               parent_session_id: null
               working_copy_id: null
@@ -518,7 +512,7 @@
               minLength: 1
     security: []
     description: Hide the session immediately and accept a durable cleanup job. Reclaim unshared history, checkpoints,
-      artifacts and managed copies; preserve shared references. Requires idle dependents. Deleted maintenance metadata
+      artifacts and execution-binding records; preserve shared references and workspace files. Requires idle dependents. Deleted maintenance metadata
       is available through listSessions with deleted=true.
 /api/v1/sessions/{session_id}/tree:
   get:
@@ -653,8 +647,8 @@
     - Sessions
     operationId: createFork
     summary: Fork conversation history using current workspace files
-    description: Create a session from the frozen history preview. All new forks require file_snapshot_ref=null
-      and share the registered workspace's current files; historical file restoration is rejected.
+    description: Create a session from the frozen history preview and share the registered workspace's current files.
+      The request contains the preview ID and history digest, without a file snapshot selector.
       Retain original history and rebuild effective context; do not clone active tools or approvals.
       Idempotency-Key is required.
     responses:
@@ -716,7 +710,6 @@
           example:
             preview_id: resource_01
             history_prefix_hash: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-            file_snapshot_ref: null
 /api/v1/sessions/{session_id}/checkpoints:
   get:
     tags:
@@ -793,7 +786,7 @@
     operationId: getSessionTitleJob
     summary: Read the title job of a session
     description: Recover the durable title job using only the session ID. Returns 404 for sessions without a title
-      job, including legacy sessions. ETag belongs to the job. The generated title and usage are in the job result;
+      job. ETag belongs to the job. The generated title and usage are in the job result;
       session.title is updated only when applied is true.
     responses:
       '200':

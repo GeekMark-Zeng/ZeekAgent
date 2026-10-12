@@ -120,10 +120,12 @@ class ResourceService:
         database: Database,
         prepare_copy: Callable[[Transaction, Session], Awaitable[str | None]] | None = None,
         verify_agent: Callable[[str, str | None], Awaitable[None]] | None = None,
+        default_mode: Callable[[str | None], Awaitable[str | None]] | None = None,
     ) -> None:
         self.database = database
         self.prepare_copy = prepare_copy
         self.verify_agent = verify_agent
+        self.default_mode = default_mode
         self.paginator = Paginator(database)
 
     async def get_workspace(self, resource_id: str) -> Workspace:
@@ -253,24 +255,29 @@ class ResourceService:
     async def prepare_session(self, request: SessionCreate) -> Session:
         """Prepare an internal session seed without making it externally visible."""
         effective_mode = request.mode
+        if not effective_mode and self.default_mode is not None:
+            effective_mode = await self.default_mode(request.workspace_id)
         if request.workspace_id is not None:
             async with self.database.engine.connect() as connection:
                 workspace = workspace_record(
                     await require_workspace(connection, request.workspace_id, writable=True)
                 )
-            if "mode" not in request.model_fields_set:
+            if not request.mode and self.default_mode is None:
                 from zeekagent.configuration.files import load_document
 
                 document = await load_document(Path(workspace.root_path), workspace=True)
-                configured = document.settings.get("default_agent", "build")
-                if not isinstance(configured, str) or not configured.strip():
+                configured = document.settings.get("default_agent")
+                if configured is not None and (
+                    not isinstance(configured, str) or not configured.strip()
+                ):
                     raise ServiceError(
                         ErrorCode.INVALID_REQUEST, "The workspace default Agent is invalid.", 422
                     )
                 effective_mode = configured
+        effective_mode = effective_mode or "deepbuild"
         if self.verify_agent is not None:
             await self.verify_agent(effective_mode, request.workspace_id)
-        elif effective_mode not in {"build", "plan"}:
+        elif effective_mode not in {"plan", "ultrabuild", "deepbuild"}:
             raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "The main agent is unavailable.", 404)
         now = utc_now()
         return Session(
@@ -352,7 +359,7 @@ class ResourceService:
                         ErrorCode.VERSION_CONFLICT, "The session version changed.", 412
                     )
                 await self.verify_agent(values["mode"], current.workspace_id)
-            elif values["mode"] not in {"build", "plan"}:
+            elif values["mode"] not in {"plan", "ultrabuild", "deepbuild"}:
                 raise ServiceError(
                     ErrorCode.RESOURCE_NOT_FOUND, "The main agent is not available.", 404
                 )

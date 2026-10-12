@@ -26,6 +26,20 @@ async def review_operation(
     high_risk: bool,
     grant_scopes: tuple[GrantScope, ...] = (),
 ) -> None:
+    from zeekagent.application.mode_handoff_inputs import (
+        handoff_review_id,
+        resolved_handoff_review,
+    )
+
+    async with service.database.engine.connect() as connection:
+        transferred = await handoff_review_id(connection, operation)
+    if transferred is not None:
+        current = await service.get(transferred)
+        async with service.database.engine.connect() as connection:
+            if await resolved_handoff_review(
+                connection, operation, current, high_risk=high_risk, grant_scopes=grant_scopes
+            ):
+                return
     approval = await service.request(operation.id, high_risk=high_risk, grant_scopes=grant_scopes)
     value = interrupt({"kind": "approval", "approval_id": approval.id})
     current = await service.get(approval.id)

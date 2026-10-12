@@ -189,7 +189,7 @@ def populated(settings: AppSettings):
                     "assistant",
                     [ContentBlock(type="text", text="Decision stored.")],
                     turn_id=turn.id,
-                    agent_name="build",
+                    agent_name="deepbuild",
                 )
             return session_id, turn.id
         finally:

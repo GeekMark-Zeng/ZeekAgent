@@ -1,6 +1,7 @@
 """Seed preexisting sessions for tests unrelated to first-message admission.
 
-This helper uses internal persistence; it does not install a legacy HTTP route.
+This helper uses internal persistence and an explicit DeepBuild selection;
+it does not create a public HTTP endpoint. Pass mode=None to inherit the configured mode.
 The public creation contract is exercised in test_session_starts.py.
 """
 
@@ -13,6 +14,7 @@ from zeekagent.domain.resources import SessionCreate
 
 
 async def _seed(app, payload, headers):
+    payload = {"mode": "deepbuild", "permission_level": "full", **payload}
     service = ResourceService(
         app.state.connections.business,
         app.state.working_copies.allocate,

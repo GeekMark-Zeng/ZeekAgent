@@ -38,6 +38,14 @@ AgentDefinition:
       uniqueItems: true
     permission:
       $ref: ../openapi.yaml#/components/schemas/Permission
+    collaboration_mode:
+      type: string
+      enum:
+      - none
+      - ultrabuild
+      - deepbuild
+      default: none
+      description: Main-agent collaboration strategy, frozen when a run is accepted.
   required:
   - name
   - type
@@ -124,17 +132,13 @@ ModelProfile:
     context_window_tokens:
       type: integer
       minimum: 1
-      description: Shared input/output context window. Must exceed max_output_tokens. The available input allowance is their
-        difference.
-    max_input_tokens:
-      type: integer
-      minimum: 1
-      description: Legacy input-only allowance; mutually exclusive with context_window_tokens. No output is subtracted again.
+      description: Shared input/output context window. Must exceed max_output_tokens. The available input allowance
+        is their difference.
     max_output_tokens:
       type: integer
       minimum: 1
-      description: Per-request output limit, reserved within context_window_tokens. Includes reasoning tokens when the provider
-        counts them as output.
+      description: Per-request output limit, reserved within context_window_tokens. Includes reasoning tokens
+        when the provider counts them as output.
     vision:
       type: boolean
       description: User-declared image input capability. Takes precedence over static integration metadata; directory-level
@@ -153,8 +157,8 @@ ModelProfile:
         pattern: ^[a-z][a-z0-9_-]{0,31}$
       - type: 'null'
       default: null
-      description: Requested effort. Omission or null preserves the provider default and is omitted when serialized. Requires
-        reasoning=true; when levels are declared, must be a member of that list.
+      description: Requested effort. Omission or null preserves the provider default and is omitted when serialized.
+        Requires reasoning=true; when levels are declared, must be a member of that list.
     reasoning_effort_levels:
       type: array
       items:
@@ -162,8 +166,8 @@ ModelProfile:
         pattern: ^[a-z][a-z0-9_-]{0,31}$
       uniqueItems: true
       default: []
-      description: User-declared model effort levels. Empty means unknown and permits an explicit level; the native adapter
-        and endpoint still validate support. Empty is omitted when serialized.
+      description: User-declared model effort levels. Empty means unknown and permits an explicit level; the native
+        adapter and endpoint still validate support. Empty is omitted when serialized.
     image_media_types:
       type: array
       items:
@@ -180,12 +184,8 @@ ModelProfile:
   - vision
   - tool_calling
   - structured_output
+  - context_window_tokens
   additionalProperties: false
-  oneOf:
-  - required:
-    - context_window_tokens
-  - required:
-    - max_input_tokens
 EmbeddingProfile:
   type: object
   properties:
@@ -204,7 +204,8 @@ EmbeddingProfile:
       - type: integer
         minimum: 1
       - type: 'null'
-      description: Optional API dimensions parameter. When set, must equal dimensions; omitted or null sends no parameter.
+      description: Optional API dimensions parameter. When set, must equal dimensions; omitted or null sends no
+        parameter.
     credential_ref:
       anyOf:
       - $ref: ../openapi.yaml#/components/schemas/Id
@@ -776,7 +777,8 @@ NetworkTarget:
       minLength: 1
       title: Host
       type: string
-      description: Exact DNS hostname or IP address. URLs and wildcards are rejected; hostnames are normalized before review.
+      description: Exact DNS hostname or IP address. URLs and wildcards are rejected; hostnames are normalized
+        before review.
     port:
       maximum: 65535
       minimum: 1
@@ -786,8 +788,8 @@ NetworkTarget:
       default: false
       title: Allow Private
       type: boolean
-      description: Explicitly allow private or loopback addresses for this destination; isolated shell requests require one-off
-        high-risk review.
+      description: Explicitly allow private or loopback addresses for this destination; isolated shell requests
+        require one-off high-risk review.
   required:
   - host
   - port
@@ -823,8 +825,8 @@ StdioConnectionConfig:
       - workspace_readonly
       - workspace_full
       default: workspace_readonly
-      description: Isolated stdio mount ceiling; writable mounts require writable session and agent permissions. Trusted host
-        processes are not OS-sandboxed by this field.
+      description: Isolated stdio mount ceiling; writable mounts require writable session and agent permissions.
+        Trusted host processes are not OS-sandboxed by this field.
     network_targets:
       type: array
       items:

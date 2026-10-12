@@ -17,18 +17,16 @@ from zeekagent.application.memories import MemoryService
 from zeekagent.application.run_continuations import RunContinuationService
 
 
-@pytest.mark.parametrize("scope", ["plan", "old_version", "limited_paths"])
+@pytest.mark.parametrize("scope", ["plan", "limited_paths"])
 async def test_git_mutations_are_not_registered_outside_the_write_scope(execution, tmp_path, scope):
     runs, driver, *_ = execution
     session = await git_session(
-        execution, tmp_path / "project", "plan" if scope == "plan" else "build"
+        execution, tmp_path / "project", "plan" if scope == "plan" else "deepbuild"
     )
     prepare = runs.prepare_configuration
 
     async def configuration(session, request):
         value = await prepare(session, request)
-        if scope == "old_version":
-            return value.model_copy(update={"file_tool_version": 22})
         if scope == "limited_paths":
             return value.model_copy(update={"delegated_write_paths": ["file.txt"]})
         return value
@@ -63,7 +61,9 @@ async def pending(execution, run):
 
 
 @pytest.mark.parametrize("outcome", ["approve", "reject", "revoke"])
-async def test_commit_is_reviewed_and_only_updates_the_owned_copy(execution, tmp_path, outcome):
+async def test_commit_is_reviewed_before_updating_the_registered_workspace(
+    execution, tmp_path, outcome
+):
     runs, driver, _, _, config_path, config = execution
     root = tmp_path / "project"
     await MemoryService(runs.database, driver.connections.store).initialize()
@@ -71,13 +71,14 @@ async def test_commit_is_reviewed_and_only_updates_the_owned_copy(execution, tmp
     copy, _, _ = await services(execution, session)
     target = Path(copy.root_path)
     head = native(target, "rev-parse", "HEAD").decode().strip()
+    branch = native(target, "branch", "--show-current").decode().strip()
     requests = install_transport(
         execution,
         [
             (
                 "git_commit",
                 {
-                    "branch": "HEAD",
+                    "branch": branch,
                     "expected_head": head,
                     "message": "Reviewed agent commit",
                 },
@@ -91,8 +92,10 @@ async def test_commit_is_reviewed_and_only_updates_the_owned_copy(execution, tmp
     assert approval.target["root"] == str(target)
     assert approval.normalized_action["prepared"]["tree"]
     if outcome == "revoke":
-        config["settings"]["permissions"] = {"allowed_tools": ["read_file"]}
-        config_path.write_text(json.dumps(config), encoding="utf-8")
+        from tests.runtime.test_session_permissions import set_permission
+        from zeekagent.application.resources import ResourceService
+
+        await set_permission(ResourceService(runs.database), session, "workspace_readonly")
     await approve(service, approval, "reject" if outcome == "reject" else "approve")
     await driver.execute(await runs.claim("approved"))
     finished = await runs.get(run.id)
@@ -100,7 +103,7 @@ async def test_commit_is_reviewed_and_only_updates_the_owned_copy(execution, tmp
     current = native(target, "rev-parse", "HEAD").decode().strip()
     if outcome == "approve":
         assert current != head
-        assert native(target, "show", "HEAD:file.txt") == b"copy change\n"
+        assert native(target, "show", "HEAD:file.txt") == b"original later\n"
         assert native(target, "status", "--porcelain") == b""
         (operation,) = await effect_rows(runs, run.id)
         assert operation["status"] == "succeeded"
@@ -112,7 +115,7 @@ async def test_commit_is_reviewed_and_only_updates_the_owned_copy(execution, tmp
         assert current == head
         result = next(item for item in await messages(runs, session) if item["role"] == "tool")
         assert result["content_blocks"][0]["data"]["status"] == "error"
-    assert native(root, "rev-parse", "HEAD").decode().strip() == head
+    assert native(root, "rev-parse", "HEAD").decode().strip() == current
     assert (root / "file.txt").read_bytes() == b"original later\n"
 
 
@@ -136,6 +139,7 @@ async def test_remote_tools_review_observation_then_exact_mutation(
     target = Path(copy.root_path)
     native(target, "reset", "--hard", "HEAD")
     head = native(target, "rev-parse", "HEAD").decode().strip()
+    branch = native(target, "branch", "--show-current").decode().strip()
     remote = tmp_path / "remote"
     remote.mkdir()
     native(remote, "init", "--bare")
@@ -146,14 +150,15 @@ async def test_remote_tools_review_observation_then_exact_mutation(
         (root / "file.txt").write_bytes(b"remote addition\n")
         native(root, "add", "file.txt")
         native(root, "commit", "-m", "Remote addition")
-        native(root, "push", "controlled", "HEAD:refs/heads/reviewed")
+        native(root, "push", "controlled", "HEAD:refs/heads/" + branch)
+        native(root, "reset", "--hard", head)
     requests = install_transport(
         execution,
         [
             (
                 "git_" + action,
                 {
-                    "branch": "reviewed",
+                    "branch": branch,
                     "expected_head": head,
                     "remote": "controlled",
                 },
@@ -187,13 +192,14 @@ async def test_remote_tools_review_observation_then_exact_mutation(
         assert "remote target changed" in str(requests[-1]["messages"])
         return
     service, mutation = await pending(execution, run)
-    assert mutation.normalized_action["prepared"]["target"]["remote_head"]
+    observed_head = mutation.normalized_action["prepared"]["target"]["remote_head"]
+    assert observed_head != "absent" if action == "pull" else observed_head == "absent"
     assert native(target, "rev-parse", "HEAD").decode().strip() == head
     await approve(service, mutation)
     await driver.execute(await runs.claim("mutate"))
     finished = await runs.get(run.id)
     assert finished.status == "succeeded", finished
-    remote_head = native(remote, "rev-parse", "refs/heads/reviewed").decode().strip()
+    remote_head = native(remote, "rev-parse", "refs/heads/" + branch).decode().strip()
     assert native(target, "rev-parse", "HEAD").decode().strip() == remote_head
     assert action != "pull" or (target / "file.txt").read_bytes() == b"remote addition\n"
     assert len(requests) == 2

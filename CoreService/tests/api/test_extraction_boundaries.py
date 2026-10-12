@@ -15,7 +15,11 @@ async def test_later_jobs_use_only_new_source_versions_and_deduplicate_facts(ext
     _, client, session, calls, _ = extractor
     await create_turn(client, session["id"], "first", text="I prefer Python")
     first = await extraction_job(client, {"succeeded"})
-    accepted = (await create_turn(client, session["id"], "second", text="Keep using Python")).json()
+    accepted = (
+        await create_turn(
+            client, session["id"], "second", text="Keep using Python", development_action="new"
+        )
+    ).json()
     await wait_status(client, accepted["run_id"], {"succeeded"})
     async with asyncio.timeout(15):
         while True:
@@ -97,7 +101,13 @@ async def test_large_new_history_is_extracted_in_bounded_model_segments(extracto
     path = app.state.connections.settings.data_dir / "config.yaml"
     document = json.loads(path.read_text(encoding="utf-8"))
     profiles = document["providers"]["test"]["definition"]["model_profiles"]
-    profiles.append({**profiles[0], "name": "extraction", "max_input_tokens": window})
+    profiles.append(
+        {
+            **profiles[0],
+            "name": "extraction",
+            "context_window_tokens": window + profiles[0]["max_output_tokens"],
+        }
+    )
     document["settings"]["memory"]["extraction_model_ref"] = "test/extraction"
     path.write_text(json.dumps(document), encoding="utf-8")
     accepted = (

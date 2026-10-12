@@ -312,7 +312,7 @@ D31：V1 `run_shell` 支持非交互命令的 stdout/stderr 实时输出、退�
 
 ## 15. 仓库布局与实施顺序
 
-目录规划如下；本阶段只创建 Markdown 文档，不创建源代码骨架。
+2026-10-12 按实际源码更新目录，完整职责与客户端布局见[项目结构](../../../docs/project-structure.md)。下方实施阶段表保留为原始设计记录。
 
 ```text
 CoreService/
@@ -321,18 +321,21 @@ CoreService/
     api/
     application/
     domain/
-    orchestration/
-    agents/
+    configuration/
+    runtime/
     integrations/
-    execution/
+    security/
     persistence/
     builtin/
-    _vendor/
+    evaluation/
+    data/
+    vendor/
   tests/
-  migrations/
-  packaging/
+  build_backend.py
+  MANIFEST.in
   pyproject.toml
   uv.lock
+  requirements.lock.txt
 ```
 
 | 阶段 | 交付内容 | 进入下一阶段的条件 |

@@ -1,6 +1,8 @@
 # CoreService API 数据模型
 
-rc.73：WorkingCopy新增storage_mode（workspace / managed），新会话root_path为原工作区目录。历史兼容和字段语义见[直接工作区](../implementation/direct-workspace.md)。
+rc.79：新增 AgentTask、AgentTaskContract、AgentTaskSummary、AgentTaskPage、AgentTaskMessage、AgentTaskMessageCreate、AgentTaskMessagePage、AgentTaskCancel；Run 和状态事件增加 awaiting_children。字段、分页、送达及取消语义见[异步任务监督](async-agent-tasks.md)。rc.78 的[任务和安全模式切换](build-modes.md)继续有效。
+
+当前契约仅支持直接工作区：WorkingCopy.storage_mode 固定为 workspace，root_path 为注册工作区目录。分叉继承历史并共享当前文件；变更集用于快照比较，不提供应用、决策或放弃入口。
 
 [返回文档总索引](../README.md)
 
@@ -22,9 +24,7 @@ rc.73：WorkingCopy新增storage_mode（workspace / managed），新会话root_p
 | [CloudflareOptions](#cloudflareoptions) | configuration |
 | [WorkflowNodeEventPayload](#workflownodeeventpayload) | events |
 | [WorkflowNodeEvent](#workflownodeevent) | events |
-| [ApplyFileResult](#applyfileresult) | changes |
 | [ChangeSetJobResult](#changesetjobresult) | changes |
-| [ChangeSetAbandon](#changesetabandon) | changes |
 | [FileState](#filestate) | changes |
 | [WorkingCopySettings](#workingcopysettings) | runtime |
 | [WorkingCopyJobResult](#workingcopyjobresult) | jobs |
@@ -52,7 +52,6 @@ rc.73：WorkingCopy新增storage_mode（workspace / managed），新会话root_p
 | [InputBlock](#inputblock) | common |
 | [UserInput](#userinput) | common |
 | [ContentBlock](#contentblock) | common |
-| [FileSelection](#fileselection) | common |
 | [FormatSelection](#formatselection) | common |
 | [ExportOptions](#exportoptions) | common |
 | [SourceReference](#sourcereference) | common |
@@ -132,8 +131,6 @@ rc.73：WorkingCopy新增storage_mode（workspace / managed），新会话root_p
 | [ChangeFile](#changefile) | execution |
 | [ChangeSet](#changeset) | execution |
 | [ChangeSetCreate](#changesetcreate) | execution |
-| [ChangeSetDecision](#changesetdecision) | execution |
-| [ChangeSetApply](#changesetapply) | execution |
 | [GitOperationCreate](#gitoperationcreate) | execution |
 | [OperationPage](#operationpage) | execution |
 | [ApprovalPage](#approvalpage) | execution |
@@ -313,7 +310,6 @@ rc.73：WorkingCopy新增storage_mode（workspace / managed），新会话root_p
 | [ShareJobResult](#sharejobresult) | jobs |
 | [InstallationJobResult](#installationjobresult) | jobs |
 | [GitJobResult](#gitjobresult) | jobs |
-| [ApplyJobResult](#applyjobresult) | jobs |
 | [MemoryExtractionJobResult](#memoryextractionjobresult) | jobs |
 | [McpConnectionJobResult](#mcpconnectionjobresult) | jobs |
 | [IndexRebuildJobResult](#indexrebuildjobresult) | jobs |
@@ -390,7 +386,7 @@ object
 
 | 字段 | 类型 | 必填 | 默认值 | 说明 |
 |---|---|---|---|---|
-| `scope` | `builtin / legacy / user_common / user_zeek / workspace_common / workspace_zeek / plugin` | 是 | - |  |
+| `scope` | `builtin / user_common / user_zeek / workspace_common / workspace_zeek / plugin` | 是 | - |  |
 | `scope_id` | [Id](api-models.md#id) / null | 否 | - |  |
 | `path` | string / null | 否 | - |  |
 | `qualified_name` | string | 是 | - |  |
@@ -553,22 +549,6 @@ object
 
 允许额外字段
 
-### `FileSelection`
-
-**联合类型分支**: oneOf(object, object)
-
-**`FileSelection oneOf[1]`**
-
-| 字段 | 类型 | 必填 | 默认值 | 说明 |
-|---|---|---|---|---|
-| `all` | `true` | 是 | - |  |
-
-**`FileSelection oneOf[2]`**
-
-| 字段 | 类型 | 必填 | 默认值 | 说明 |
-|---|---|---|---|---|
-| `file_ids` | array<[Id](api-models.md#id)> | 是 | - |  minItems=1 |
-
 ### `FormatSelection`
 
 `html / markdown / json`
@@ -653,7 +633,7 @@ object
 | `run_active_seconds` | integer | 否 | 3600 |  minimum=1 |
 | `event_retention_days` | integer | 否 | 7 |  minimum=1 |
 | `checkpoints_per_thread` | integer | 否 | 100 |  minimum=1 |
-| `upgrade_backups` | integer | 否 | 5 |  minimum=1 |
+| `database_backups` | integer | 否 | 5 |  minimum=1 |
 
 拒绝未声明字段
 
@@ -683,7 +663,6 @@ object
 
 | 字段 | 类型 | 必填 | 默认值 | 说明 |
 |---|---|---|---|---|
-| `permissions` | [ToolPermissionSettings](#toolpermissionsettings) | 否 | - | 本作用域权限配置，嵌套字段可部分更新 |
 | `id` | string | 是 | - | Opaque resource identifier. minLength=1 |
 | `version` | integer | 是 | - |  minimum=1 |
 | `created_at` | string (date-time) | 是 | - |  |
@@ -705,7 +684,6 @@ object
 
 | 字段 | 类型 | 必填 | 默认值 | 说明 |
 |---|---|---|---|---|
-| `permissions` | [ToolPermissionSettings](#toolpermissionsettings) | 否 | - | 本作用域权限配置，嵌套字段可部分更新 |
 | `limits` | [Limits](api-models.md#limits) | 否 | - |  |
 | `installations` | [InstallationSettings](#installationsettings) | 否 | - | 安装额度的部分更新 |
 | `pipeline` | [PipelineSettings](#pipelinesettings) | 否 | - | 对用户/工作区配置的阶段设置进行覆盖 |
@@ -802,7 +780,6 @@ object
 
 | 字段 | 类型 | 必填 | 默认值 | 说明 |
 |---|---|---|---|---|
-| `permissions` | [ToolPermissionSettings](#toolpermissionsettings) | 否 | - | 本作用域权限配置，嵌套字段可部分更新 |
 | `default_agent` | string | 否 | - |  |
 | `model_ref` | string / null | 否 | - |  |
 | `execution_mode` | [ExecutionMode](api-models.md#executionmode) | 否 | - |  |
@@ -841,7 +818,8 @@ rc.75 新增可选 `reasoning_effort: string | null`，默认 null。非空值�
 | `updated_at` | string (date-time) | 是 | - |  |
 | `workspace_id` | [Id](api-models.md#id) / null | 是 | - |  |
 | `title` | string | 是 | - |  |
-| `mode` | string | 是 | "build" | Main agent name. |
+| `mode` | string | 是 | - | 当前会话的默认主 Agent；未配置默认值时新会话使用 deepbuild。 |
+| `permission_level` | `workspace_readonly / workspace_full / full` | 否 | workspace_full | 会话执行权限 |
 | `model_ref` | string / null | 否 | - |  |
 | `execution_mode` | [ExecutionMode](api-models.md#executionmode) | 是 | - |  |
 | `parent_session_id` | [Id](api-models.md#id) / null | 是 | - |  |
@@ -861,9 +839,10 @@ rc.75 新增可选 `reasoning_effort: string | null`，默认 null。非空值�
 | `workspace_id` | [Id](#id) / null | 是 | - | null 表示无工作区 |
 | `execution_mode` | [ExecutionMode](#executionmode) | 是 | - | 原有执行隔离语义 |
 | `input` | [UserInput](#userinput) | 是 | - | 必须有非空白文本、图片或附件 |
-| `mode` | string / null | 否 | null | 省略/null 使用工作区默认主 Agent，否则使用 build |
+| `mode` | string / null | 否 | null | 省略/null 使用工作区或用户默认主 Agent；未配置时使用 deepbuild |
 | `model_ref` | string / null | 否 | null | 指定会话模型；null 按 Agent、工作区、服务默认值解析 |
 | `reasoning_effort` | string / null | 否 | null | 会话主模型思考强度；null 继承模型配置的默认值 |
+| `permission_level` | `workspace_readonly / workspace_full / full` | 否 | workspace_full | 首轮及后续会话的权限选择 |
 
 拒绝未声明字段，包括 `title`。旧 `SessionCreate` 已从公共 API 移除。
 
@@ -873,8 +852,7 @@ rc.75 新增可选 `reasoning_effort: string | null`，默认 null。非空值�
 |---|---|---|---|
 | session | [Session](#session) | 是 | 已保存会话，title 先为首条消息的临时摘要 |
 | run | [RunAccepted](#runaccepted) | 是 | 首轮已接受，无需再次提交首条消息 |
-| title_usage | [Usage](#usage) | 是 | rc.69 新建接受结果为 unavailable/null；最终用量读取标题 Job |
-| title_job_id | [Id](#id) / null | 否 | rc.69 新建时始终提供；旧幂等记录可能缺失 |
+| title_job_id | [Id](#id) / null | 否 | 标题任务 ID；通过该 Job 的 result.usage 读取标题用量 |
 
 拒绝未声明字段。Location 与 ETag 属于 session，run/job 有独立版本。幂等重放不会刷新原响应中的临时标题。
 
@@ -900,6 +878,7 @@ rc.75 新增 `reasoning_effort: string | null`：省略保持原值，null 恢�
 | `mode` | string | 否 | - |  |
 | `model_ref` | string / null | 否 | - |  |
 | `archived` | boolean | 否 | - |  |
+| `permission_level` | `workspace_readonly / workspace_full / full` | 否 | - | 立即用于后续工具派发，包括活动子 Agent |
 
 拒绝未声明字段
 
@@ -1042,7 +1021,7 @@ rc.75 新增 `reasoning_effort: string | null`：省略保持原值，null 恢�
 
 | 字段 | 类型 | 必填 | 默认值 | 说明 |
 |---|---|---|---|---|
-| `model_ref` | string / null | 否 | - | 本次实际派发的模型引用；非模型尝试或旧记录未知时为 null |
+| `model_ref` | string / null | 否 | - | 本次实际派发的模型引用；非模型尝试或未取得模型信息时为 null |
 | `id` | string | 是 | - | Opaque resource identifier. minLength=1 |
 | `version` | integer | 是 | - |  minimum=1 |
 | `created_at` | string (date-time) | 是 | - |  |
@@ -1171,7 +1150,7 @@ rc.75 新增 `reasoning_effort: string | null`：省略保持原值，null 恢�
 
 ### `ForkPreview`
 
-`available_snapshots` 返回 FileBoundary 数组，列明可选文件状态及 manifest 下载链接。`omitted_message_ids` 包含所有未进入有效模型输入的消息；`omitted_open_group_ids` 专门标识未闭合工具组。原始前缀仍完整继承。
+`available_snapshots` 返回只读 FileBoundary 元数据及 manifest 下载链接，用于查看历史文件状态，不用于选择分叉文件。`omitted_message_ids` 包含所有未进入有效模型输入的消息；`omitted_open_group_ids` 专门标识未闭合工具组。原始前缀仍完整继承。
 
 | 字段 | 类型 | 必填 | 默认值 | 说明 |
 |---|---|---|---|---|
@@ -1193,13 +1172,12 @@ rc.75 新增 `reasoning_effort: string | null`：省略保持原值，null 恢�
 
 ### `ForkCreate`
 
-无工作区时 file_snapshot_ref 必须显式为 null；有工作区时必须选择当前预览列出的快照。接受时再次校验前缀摘要、文件摘要、有效期及源会话配置版本。
+请求只选择已冻结的历史预览，不接受文件快照选择字段。接受时再次校验历史前缀摘要、预览有效期及源会话配置版本；新会话直接共享注册工作区的当前文件。
 
 | 字段 | 类型 | 必填 | 默认值 | 说明 |
 |---|---|---|---|---|
 | `preview_id` | [Id](api-models.md#id) | 是 | - |  |
 | `history_prefix_hash` | [Digest](api-models.md#digest) | 是 | - |  |
-| `file_snapshot_ref` | [Id](api-models.md#id) / null | 是 | - | 明确选择的文件边界；无工作区为 null |
 | `title` | string | 否 | - |  |
 
 拒绝未声明字段
@@ -1212,7 +1190,7 @@ rc.75 新增 `reasoning_effort: string | null`：省略保持原值，null 恢�
 | `version` | integer | 是 | - |  minimum=1 |
 | `created_at` | string (date-time) | 是 | - |  |
 | `updated_at` | string (date-time) | 是 | - |  |
-| `kind` | `session_title / workspace_import / workspace_export / fork / export / share / installation / git / apply / memory_extraction / mcp_connection / index_rebuild / provider_test / model_discovery / workflow_conversion / working_copy / changeset` | 是 | - |  |
+| `kind` | `workspace_import / workspace_export / fork / export / share / installation / git / memory_extraction / mcp_connection / index_rebuild / provider_test / model_discovery / workflow_conversion / working_copy / changeset / session_title / session_delete` | 是 | - | 任务种类 |
 | `status` | [JobStatus](api-models.md#jobstatus) | 是 | - |  |
 | `run_id` | [Id](api-models.md#id) / null | 否 | - |  |
 | `attempts` | integer | 是 | - |  minimum=0 |
@@ -1226,7 +1204,7 @@ rc.75 新增 `reasoning_effort: string | null`：省略保持原值，null 恢�
 **附加约束**
 
 ```json
-{"allOf":[{"if":{"properties":{"status":{"const":"succeeded"}},"required":["status"]},"then":{"properties":{"result":{"$ref":"#/components/schemas/JobResult"}}}},{"if":{"properties":{"kind":{"const":"workspace_import"}},"required":["kind"]},"then":{"properties":{"result":{"anyOf":[{"$ref":"#/components/schemas/WorkspaceImportJobResult"},{"type":"null"}]}}}},{"if":{"properties":{"kind":{"const":"workspace_export"}},"required":["kind"]},"then":{"properties":{"result":{"anyOf":[{"$ref":"#/components/schemas/WorkspaceExportJobResult"},{"type":"null"}]}}}},{"if":{"properties":{"kind":{"const":"fork"}},"required":["kind"]},"then":{"properties":{"result":{"anyOf":[{"$ref":"#/components/schemas/ForkJobResult"},{"type":"null"}]}}}},{"if":{"properties":{"kind":{"const":"export"}},"required":["kind"]},"then":{"properties":{"result":{"anyOf":[{"$ref":"#/components/schemas/ExportJobResult"},{"type":"null"}]}}}},{"if":{"properties":{"kind":{"const":"share"}},"required":["kind"]},"then":{"properties":{"result":{"anyOf":[{"$ref":"#/components/schemas/ShareJobResult"},{"type":"null"}]}}}},{"if":{"properties":{"kind":{"const":"installation"}},"required":["kind"]},"then":{"properties":{"result":{"anyOf":[{"$ref":"#/components/schemas/InstallationJobResult"},{"type":"null"}]}}}},{"if":{"properties":{"kind":{"const":"git"}},"required":["kind"]},"then":{"properties":{"result":{"anyOf":[{"$ref":"#/components/schemas/GitJobResult"},{"type":"null"}]}}}},{"if":{"properties":{"kind":{"const":"apply"}},"required":["kind"]},"then":{"properties":{"result":{"anyOf":[{"$ref":"#/components/schemas/ApplyJobResult"},{"type":"null"}]}}}},{"if":{"properties":{"kind":{"const":"memory_extraction"}},"required":["kind"]},"then":{"properties":{"result":{"anyOf":[{"$ref":"#/components/schemas/MemoryExtractionJobResult"},{"type":"null"}]}}}},{"if":{"properties":{"kind":{"const":"index_rebuild"}},"required":["kind"]},"then":{"properties":{"result":{"anyOf":[{"$ref":"#/components/schemas/IndexRebuildJobResult"},{"type":"null"}]}}}},{"if":{"properties":{"kind":{"const":"provider_test"}},"required":["kind"]},"then":{"properties":{"result":{"anyOf":[{"$ref":"#/components/schemas/ProviderTestJobResult"},{"type":"null"}]}}}},{"if":{"properties":{"kind":{"const":"model_discovery"}},"required":["kind"]},"then":{"properties":{"result":{"anyOf":[{"$ref":"#/components/schemas/ModelDiscoveryJobResult"},{"type":"null"}]}}}},{"if":{"properties":{"kind":{"const":"workflow_conversion"}},"required":["kind"]},"then":{"properties":{"result":{"anyOf":[{"$ref":"#/components/schemas/WorkflowConversionJobResult"},{"type":"null"}]}}}}]}
+{"allOf":[{"if":{"properties":{"status":{"const":"succeeded"}},"required":["status"]},"then":{"properties":{"result":{"$ref":"#/components/schemas/JobResult"}}}},{"if":{"properties":{"kind":{"const":"workspace_import"}},"required":["kind"]},"then":{"properties":{"result":{"anyOf":[{"$ref":"#/components/schemas/WorkspaceImportJobResult"},{"type":"null"}]}}}},{"if":{"properties":{"kind":{"const":"workspace_export"}},"required":["kind"]},"then":{"properties":{"result":{"anyOf":[{"$ref":"#/components/schemas/WorkspaceExportJobResult"},{"type":"null"}]}}}},{"if":{"properties":{"kind":{"const":"fork"}},"required":["kind"]},"then":{"properties":{"result":{"anyOf":[{"$ref":"#/components/schemas/ForkJobResult"},{"type":"null"}]}}}},{"if":{"properties":{"kind":{"const":"export"}},"required":["kind"]},"then":{"properties":{"result":{"anyOf":[{"$ref":"#/components/schemas/ExportJobResult"},{"type":"null"}]}}}},{"if":{"properties":{"kind":{"const":"share"}},"required":["kind"]},"then":{"properties":{"result":{"anyOf":[{"$ref":"#/components/schemas/ShareJobResult"},{"type":"null"}]}}}},{"if":{"properties":{"kind":{"const":"installation"}},"required":["kind"]},"then":{"properties":{"result":{"anyOf":[{"$ref":"#/components/schemas/InstallationJobResult"},{"type":"null"}]}}}},{"if":{"properties":{"kind":{"const":"git"}},"required":["kind"]},"then":{"properties":{"result":{"anyOf":[{"$ref":"#/components/schemas/GitJobResult"},{"type":"null"}]}}}},{"if":{"properties":{"kind":{"const":"memory_extraction"}},"required":["kind"]},"then":{"properties":{"result":{"anyOf":[{"$ref":"#/components/schemas/MemoryExtractionJobResult"},{"type":"null"}]}}}},{"if":{"properties":{"kind":{"const":"index_rebuild"}},"required":["kind"]},"then":{"properties":{"result":{"anyOf":[{"$ref":"#/components/schemas/IndexRebuildJobResult"},{"type":"null"}]}}}},{"if":{"properties":{"kind":{"const":"provider_test"}},"required":["kind"]},"then":{"properties":{"result":{"anyOf":[{"$ref":"#/components/schemas/ProviderTestJobResult"},{"type":"null"}]}}}},{"if":{"properties":{"kind":{"const":"model_discovery"}},"required":["kind"]},"then":{"properties":{"result":{"anyOf":[{"$ref":"#/components/schemas/ModelDiscoveryJobResult"},{"type":"null"}]}}}},{"if":{"properties":{"kind":{"const":"workflow_conversion"}},"required":["kind"]},"then":{"properties":{"result":{"anyOf":[{"$ref":"#/components/schemas/WorkflowConversionJobResult"},{"type":"null"}]}}}},{"if":{"properties":{"kind":{"const":"working_copy"}},"required":["kind"]},"then":{"properties":{"result":{"anyOf":[{"$ref":"#/components/schemas/WorkingCopyJobResult"},{"type":"null"}]}}}},{"if":{"properties":{"kind":{"const":"changeset"}},"required":["kind"]},"then":{"properties":{"result":{"anyOf":[{"$ref":"#/components/schemas/ChangeSetJobResult"},{"type":"null"}]}}}},{"if":{"properties":{"kind":{"const":"mcp_connection"}},"required":["kind"]},"then":{"properties":{"result":{"anyOf":[{"$ref":"#/components/schemas/McpConnectionJobResult"},{"type":"null"}]}}}},{"if":{"properties":{"kind":{"const":"session_title"}},"required":["kind"]},"then":{"properties":{"result":{"anyOf":[{"$ref":"#/components/schemas/SessionTitleJobResult"},{"type":"null"}]}}}},{"if":{"properties":{"kind":{"const":"session_delete"}},"required":["kind"]},"then":{"properties":{"result":{"anyOf":[{"$ref":"#/components/schemas/SessionDeleteJobResult"},{"type":"null"}]}}}}]}
 ```
 
 ### `Artifact`
@@ -1663,6 +1641,7 @@ D38 的持久问题资源，不随 SSE 保留清理删除。
 | `workspace_id` | [Id](#id) | 是 | - |   |
 | `session_id` | [Id](#id) | 是 | - |   |
 | `root_path` | string | 是 | - |   |
+| `storage_mode` | `workspace` | 否 | workspace | 使用注册工作区目录 |
 | `kind` | `worktree / snapshot` | 是 | - |   |
 | `base_snapshot_id` | [Id](#id) | 是 | - |   |
 | `base_head` | string / null | 否 | - |   |
@@ -1673,7 +1652,7 @@ D38 的持久问题资源，不随 SSE 保留清理删除。
 | `capture_job_id` | string / null | 否 | null |   |
 | `initial_snapshot_id` | string / null | 否 | null |   |
 
-运行约束与字段组合校验见 [审核与应用](../implementation/changesets.md) 及 OpenAPI。
+变更快照用于比较当前工作区与所选基线；文件写入直接发生在工作区。字段组合以当前 OpenAPI 为准。
 
 ### `ChangeFile`
 
@@ -1686,7 +1665,6 @@ D38 的持久问题资源，不随 SSE 保留清理删除。
 | `before_hash` | string / null | 是 | - |   |
 | `after_hash` | string / null | 是 | - |   |
 | `binary` | boolean | 否 | false |   |
-| `decision` | `pending / accepted / rejected` | 否 | "pending" |   |
 | `before_state` | [FileState](#filestate) / null | 是 | - |   |
 | `after_state` | [FileState](#filestate) / null | 是 | - |   |
 | `dependency_file_ids` | array<string> | 否 | - |   |
@@ -1694,9 +1672,8 @@ D38 的持久问题资源，不随 SSE 保留清理删除。
 | `before_artifact_id` | string / null | 否 | null |   |
 | `after_artifact_id` | string / null | 否 | null |   |
 | `diff_omitted_reason` | `binary / size_limit / line_limit / metadata_only` / null | 否 | null |   |
-| `applied` | boolean | 否 | false |   |
 
-运行约束与字段组合校验见 [审核与应用](../implementation/changesets.md) 及 OpenAPI。
+变更快照用于比较当前工作区与所选基线；文件写入直接发生在工作区。字段组合以当前 OpenAPI 为准。
 
 ### `ChangeSet`
 
@@ -1710,11 +1687,10 @@ D38 的持久问题资源，不随 SSE 保留清理删除。
 | `base_snapshot_id` | string | 是 | - |   |
 | `proposal_snapshot_id` | string | 是 | - |   |
 | `digest` | string | 是 | - |   |
-| `status` | `ready / reviewed / applying / applied / partially_applied / conflict / rejected / recovery_required` | 是 | - |   |
+| `status` | `ready` | 是 | - | 快照比较已经完成 |
 | `file_count` | integer | 是 | - |  minimum=0 |
-| `active_job_id` | string / null | 否 | null |   |
 
-运行约束与字段组合校验见 [审核与应用](../implementation/changesets.md) 及 OpenAPI。
+变更快照用于比较当前工作区与所选基线；文件写入直接发生在工作区。字段组合以当前 OpenAPI 为准。
 
 ### `ChangeSetCreate`
 
@@ -1723,29 +1699,7 @@ D38 的持久问题资源，不随 SSE 保留清理删除。
 | `base_snapshot_id` | string / null | 否 | null |   |
 | `refresh_target_base` | boolean | 否 | false |   |
 
-运行约束与字段组合校验见 [审核与应用](../implementation/changesets.md) 及 OpenAPI。
-
-### `ChangeSetDecision`
-
-| 字段 | 类型 | 必填 | 默认值 | 说明 |
-|---|---|---|---|---|
-| `expected_version` | integer | 是 | - |  minimum=1 |
-| `changeset_digest` | string | 是 | - |   |
-| `decision` | `accept / reject` | 是 | - |   |
-| `selection` | [FileSelection](#fileselection) | 是 | - |   |
-
-运行约束与字段组合校验见 [审核与应用](../implementation/changesets.md) 及 OpenAPI。
-
-### `ChangeSetApply`
-
-| 字段 | 类型 | 必填 | 默认值 | 说明 |
-|---|---|---|---|---|
-| `expected_version` | integer | 是 | - |  minimum=1 |
-| `changeset_digest` | string | 是 | - |   |
-| `selection` | [FileSelection](#fileselection) | 是 | - |   |
-| `expected_target_states` | object<string, [FileState](#filestate) / null> | 是 | - |   |
-
-运行约束与字段组合校验见 [审核与应用](../implementation/changesets.md) 及 OpenAPI。
+变更快照用于比较当前工作区与所选基线；文件写入直接发生在工作区。字段组合以当前 OpenAPI 为准。
 
 ### `GitOperationCreate`
 
@@ -1841,6 +1795,7 @@ D38 的持久问题资源，不随 SSE 保留清理删除。
 | `skills` | array<string> | 否 | - |  |
 | `sub_agents` | array<string> | 否 | - |  |
 | `permission` | [Permission](api-models.md#permission) | 否 | - |  |
+| `collaboration_mode` | `none / ultrabuild / deepbuild` | 否 | none | 主 Agent协作策略，接受运行时冻结；子 Agent不得自行选择。 |
 
 拒绝未声明字段
 
@@ -1907,9 +1862,8 @@ D41：发现条目不是执行配置。未知能力使用 null，不能补成 fa
 | 字段 | 类型 | 必填 | 默认值 | 说明 |
 |---|---|---|---|---|
 | `name` | string | 是 | - |  minLength=1 |
-| `context_window_tokens` | integer | 二选一 | - | 共享输入/输出总窗口，须大于 max_output_tokens |
-| `max_input_tokens` | integer | 二选一 | - | 兼容旧配置的输入额度；与 context_window_tokens 互斥，不再次扣减输出 |
-| `max_output_tokens` | integer | 是 | - | 大于 0；输出请求上限，新窗口配置从总容量中预留此值 |
+| `context_window_tokens` | integer | 是 | - | 共享输入/输出总窗口，须大于 max_output_tokens |
+| `max_output_tokens` | integer | 是 | - | 大于 0；输出请求上限，从总上下文窗口中预留此值 |
 | `vision` | boolean | 是 | - | 用户对具体模型的图片输入声明，优先于 LangChain 集成目录/静态资料 |
 | `tool_calling` | boolean | 是 | - |  |
 | `structured_output` | boolean | 是 | - |  |
@@ -2566,10 +2520,10 @@ refresh_token 和 expires_at 可以省略，显式 null 拒绝。expires_at 必�
 | `memory_ids` | array<[Id](api-models.md#id)> | 是 | - |  |
 | `skill_names` | array<string> | 是 | - |  |
 | `usage` | [Usage](api-models.md#usage) | 是 | - |  |
-| `max_input_tokens` | integer / null | 是 | - | 本次实际可用输入额度；新配置为窗口减去输出预留 |
-| `context_window_tokens` | integer / null | 否 | null | 总上下文窗口；旧配置/记录未知时为 null |
+| `max_input_tokens` | integer / null | 是 | - | 本次实际可用输入额度，为窗口减去本次输出预留 |
+| `context_window_tokens` | integer / null | 否 | null | 本次调用的总上下文窗口；未取得模型容量时为 null |
 | `max_output_tokens` | integer / null | 否 | null | 本次模型调用实际输出上限，可能因摘要/意图而缩小 |
-| `reasoning_effort` | string / null | 否 | null | 本次实际调用请求的强度；null 表示未指定或旧记录，不猜测 Provider 最终选择 |
+| `reasoning_effort` | string / null | 否 | null | 本次实际调用请求的强度；null 表示未指定，不猜测 Provider 最终选择 |
 | `diagnostics` | array<[Diagnostic](api-models.md#diagnostic)> | 是 | - |  |
 | `attempt_id` | Id / null | 否 | null | 本次原生模型尝试 |
 | `input_digest` | [Digest](#digest) | 否 | - | 观察到的原生输入摘要 |
@@ -3305,7 +3259,7 @@ D50：可选 initial_state 为 JSON 对象，默认 `{}`；必须满足 state_sc
 
 | 字段 | 类型 | 必填 | 默认值 | 说明 |
 |---|---|---|---|---|
-| `model_ref` | string / null | 否 | - | 本次实际派发的模型引用；非模型尝试或旧记录未知时为 null |
+| `model_ref` | string / null | 否 | - | 本次实际派发的模型引用；非模型尝试或未取得模型信息时为 null |
 | `attempt_id` | [Id](api-models.md#id) | 是 | - |  |
 | `kind` | `graph / model / tool` | 是 | - |  |
 | `attempt_number` | integer | 是 | - |  minimum=1 |
@@ -3719,7 +3673,7 @@ Run/Job 所有者互斥：Run 分支要求 session_id/run_id/generation 且 job_
 
 | 字段 | 类型 | 必填 | 默认值 | 说明 |
 |---|---|---|---|---|
-| `model_ref` | string / null | 否 | - | 本次实际派发的模型引用；非模型尝试或旧记录未知时为 null |
+| `model_ref` | string / null | 否 | - | 本次实际派发的模型引用；非模型尝试或未取得模型信息时为 null |
 | `usage_record_id` | [Id](api-models.md#id) | 是 | - |  |
 | `usage` | [Usage](api-models.md#usage) | 是 | - |  |
 | `cumulative` | boolean | 是 | - |  |
@@ -4136,17 +4090,6 @@ One JSON data object inside an SSE frame. The transport remains text/event-strea
 
 允许额外字段
 
-### `ApplyJobResult`
-
-| 字段 | 类型 | 必填 | 默认值 | 说明 |
-|---|---|---|---|---|
-| `kind` | `"apply"` | 是 | "apply" |   |
-| `changeset_id` | string | 是 | - |  minLength=1 |
-| `status` | `applied / partially_applied / conflict` | 是 | - |   |
-| `files` | array<[ApplyFileResult](#applyfileresult)> | 是 | - |   |
-
-运行约束与字段组合校验见 [审核与应用](../implementation/changesets.md) 及 OpenAPI。
-
 ### `MemoryExtractionJobResult`
 
 | 字段 | 类型 | 必填 | 默认值 | 说明 |
@@ -4228,10 +4171,7 @@ One JSON data object inside an SSE frame. The transport remains text/event-strea
 
 ### `JobResult`
 
-**联合类型分支**: oneOf([McpConnectionJobResult](#mcpconnectionjobresult), [WorkspaceImportJobResult](api-models.md#workspaceimportjobresult), [WorkspaceExportJobResult](api-models.md#workspaceexportjobresult), [ForkJobResult](api-models.md#forkjobresult), [ExportJobResult](api-models.md#exportjobresult), [ShareJobResult](api-models.md#sharejobresult), [InstallationJobResult](api-models.md#installationjobresult), [GitJobResult](api-models.md#gitjobresult), [ApplyJobResult](api-models.md#applyjobresult), [MemoryExtractionJobResult](api-models.md#memoryextractionjobresult), [IndexRebuildJobResult](api-models.md#indexrebuildjobresult), [ProviderTestJobResult](api-models.md#providertestjobresult), [ModelDiscoveryJobResult](api-models.md#modeldiscoveryjobresult), [WorkflowConversionJobResult](api-models.md#workflowconversionjobresult), [WorkingCopyJobResult](#workingcopyjobresult), [ChangeSetJobResult](#changesetjobresult))
-
-
-新增联合分支：[SessionTitleJobResult](#sessiontitlejobresult)，kind=session_title。
+**联合类型分支**：[SessionTitleJobResult](#sessiontitlejobresult), [McpConnectionJobResult](#mcpconnectionjobresult), [WorkspaceImportJobResult](#workspaceimportjobresult), [WorkspaceExportJobResult](#workspaceexportjobresult), [ForkJobResult](#forkjobresult), [ExportJobResult](#exportjobresult), [ShareJobResult](#sharejobresult), [InstallationJobResult](#installationjobresult), [GitJobResult](#gitjobresult), [MemoryExtractionJobResult](#memoryextractionjobresult), [IndexRebuildJobResult](#indexrebuildjobresult), [ProviderTestJobResult](#providertestjobresult), [ModelDiscoveryJobResult](#modeldiscoveryjobresult), [WorkflowConversionJobResult](#workflowconversionjobresult), [WorkingCopyJobResult](#workingcopyjobresult), [ChangeSetJobResult](#changesetjobresult), [SessionDeleteJobResult](#sessiondeletejobresult)。
 
 ### `JobResume`
 
@@ -4277,7 +4217,7 @@ One JSON data object inside an SSE frame. The transport remains text/event-strea
 | `exclude` | array<string> | 否 | - |   |
 | `include` | array<string> | 否 | - |   |
 
-运行约束与字段组合校验见 [审核与应用](../implementation/changesets.md) 及 OpenAPI。
+变更快照用于比较当前工作区与所选基线；文件写入直接发生在工作区。字段组合以当前 OpenAPI 为准。
 
 ### `WorkingCopyJobResult`
 
@@ -4297,17 +4237,7 @@ One JSON data object inside an SSE frame. The transport remains text/event-strea
 | `byte_length` | integer / null | 否 | null |   |
 | `executable` | boolean / null | 否 | null |   |
 
-运行约束与字段组合校验见 [审核与应用](../implementation/changesets.md) 及 OpenAPI。
-
-
-### `ChangeSetAbandon`
-
-| 字段 | 类型 | 必填 | 默认值 | 说明 |
-|---|---|---|---|---|
-| `expected_version` | integer | 是 | - |  minimum=1 |
-| `changeset_digest` | string | 是 | - |   |
-
-运行约束与字段组合校验见 [审核与应用](../implementation/changesets.md) 及 OpenAPI。
+变更快照用于比较当前工作区与所选基线；文件写入直接发生在工作区。字段组合以当前 OpenAPI 为准。
 
 
 ### `ChangeSetJobResult`
@@ -4317,18 +4247,7 @@ One JSON data object inside an SSE frame. The transport remains text/event-strea
 | `kind` | `"changeset"` | 是 | "changeset" |   |
 | `changeset_id` | string | 是 | - |  minLength=1 |
 
-运行约束与字段组合校验见 [审核与应用](../implementation/changesets.md) 及 OpenAPI。
-
-
-### `ApplyFileResult`
-
-| 字段 | 类型 | 必填 | 默认值 | 说明 |
-|---|---|---|---|---|
-| `file_id` | string | 是 | - |  minLength=1 |
-| `status` | `applied / conflict / unknown / not_applied` | 是 | - |   |
-| `observed_hash` | string / null | 否 | null |   |
-
-运行约束与字段组合校验见 [审核与应用](../implementation/changesets.md) 及 OpenAPI。
+变更快照用于比较当前工作区与所选基线；文件写入直接发生在工作区。字段组合以当前 OpenAPI 为准。
 
 
 ### `PipelineSettings`
@@ -4417,7 +4336,7 @@ rc.72 将意图阶段额外预算改为可选，默认 null 继承模型配置�
 | kind / head | worktree 或 snapshot / string 或 null | 已保存的 Git 类型与提交信息 |
 | manifest_artifact_id / content_url | Id / string，均可 null | manifest 的公开产物引用和下载地址 |
 
-分叉只接受预览已列明并通过摘要校验的边界，不把父会话之后新增的快照混入子会话。
+这些边界仅用于查看历史快照。创建分叉共享工作区当前文件，不恢复此处列出的文件内容。
 
 ### 历史重放模型的扩展字段
 
@@ -4497,7 +4416,7 @@ MemoryExtractionJobResult 新增 usage 与 diagnostics；重启前未确认的�
 | `max_level` | Permission | 否 | full | 本作用域硬上限，普通审批不能突破 |
 | `allowed_tools` | array<string> / null | 否 | null | null 不限制此层工具集合；空数组禁用全部工具；列表不允许重复 |
 
-用户与项目限制独立取交集；workspace configuration 的 effective.permissions 是项目本层设置，effective.permission_layers 分别返回 user/workspace，不把项目 full 表示成覆盖用户硬上限。
+该结构表示执行时使用的权限快照。会话通过 permission_level 选择权限，服务和工作区设置不再接受 permissions；工具执行同时受 Agent 的权限上限与允许工具范围约束。
 
 
 ## rc.57：Abso 路由配置

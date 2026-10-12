@@ -10,17 +10,20 @@ from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_mutations import effect_rows, services
 from tests.runtime.test_run_continuation import continuation
 from tests.runtime.test_shell_tools import approve, reviewed_command
+from zeekagent.application.file_mutations import FileMutationCall
 from zeekagent.application.resources import ResourceService
 from zeekagent.application.run_continuations import RunContinuationService
 from zeekagent.domain.artifacts import ArtifactUploadMetadata
-from zeekagent.domain.errors import ServiceError
+from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.file_snapshots import SnapshotBlob
 from zeekagent.domain.operations import OperationResolution
 from zeekagent.domain.resources import WorkspaceCreate
+from zeekagent.integrations.file_reads import ReadOnlyFiles
 from zeekagent.persistence.artifact_tables import artifacts
 from zeekagent.persistence.operation_tables import operations as operation_table
 from zeekagent.persistence.operation_tables import retention_pins
 from zeekagent.persistence.working_copy_tables import file_snapshots
+from zeekagent.runtime.shell_tools import ShellTools
 
 
 @pytest.fixture
@@ -77,6 +80,48 @@ async def resolve_shell(operations, operation, result, evidence):
         operation["version"],
         "resolve",
     )
+
+
+@pytest.mark.parametrize("existing_changed_request", [True, False])
+async def test_receipt_replay_requires_matching_request_and_new_launch_keeps_writer_barrier(
+    execution, unknown_shell, existing_changed_request
+):
+    runs, driver, *_ = execution
+    operations, run, operation, receipt, evidence, target, _ = unknown_shell
+    await resolve_shell(operations, operation, receipt, evidence)
+    current = await runs.get(run.id)
+    await RunContinuationService(runs, driver.connections.saver).resume(
+        current.id, continuation(current), current.version, "resume-boundary"
+    )
+    active = await runs.claim("boundary-check")
+    configuration = await runs.configuration(active.id)
+    tools = ShellTools(
+        driver.processes, driver.settings, active, configuration, operation["invocation_id"]
+    )
+    copy, _, _ = await services(execution, active.session_id)
+    async with runs.database.engine.connect() as connection:
+        logical_key = await connection.scalar(
+            select(operation_table.c.logical_key).where(operation_table.c.id == operation["id"])
+        )
+    arguments = dict(operation["normalized_action"]["arguments"])
+    if existing_changed_request:
+        arguments["command"] += " "
+    with pytest.raises(ServiceError) as rejected:
+        await tools.execute(
+            arguments,
+            copy,
+            ReadOnlyFiles(Path(copy.root_path)),
+            FileMutationCall(
+                logical_key=logical_key if existing_changed_request else "different-command-call"
+            ),
+        )
+    assert rejected.value.code == (
+        ErrorCode.DEPENDENCY_CONFLICT
+        if existing_changed_request
+        else ErrorCode.OPERATION_RESULT_UNKNOWN
+    )
+    assert target.read_text() == "later edit"
+    assert len(await effect_rows(runs, run.id)) == 1
 
 
 @pytest.mark.parametrize("complete", [True, False, "legacy"])

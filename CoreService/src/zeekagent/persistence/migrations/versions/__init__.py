@@ -1,1 +1,0 @@
-"""Immutable application schema revisions."""

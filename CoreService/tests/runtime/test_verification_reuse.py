@@ -40,7 +40,7 @@ async def test_verifier_can_cite_parent_test_only_while_its_workspace_snapshot_i
         ],
     )
     await MemoryService(runs.database, driver.connections.store).initialize()
-    for name, role in [("build", "main"), ("tester", "sub")]:
+    for name, role in [("deepbuild", "main"), ("tester", "sub")]:
         await AgentService(runs.database, driver.settings).create(
             AgentCreate.model_validate(
                 {

@@ -50,23 +50,9 @@ def http_api_url(value: str) -> str:
 
 
 class ModelProfile(StrictModel):
-    model_config = ConfigDict(
-        json_schema_extra={
-            "oneOf": [{"required": ["context_window_tokens"]}, {"required": ["max_input_tokens"]}]
-        }
-    )
     name: NonemptyString
-    context_window_tokens: PositiveInt | None = Field(
-        default=None,
-        exclude_if=lambda value: value is None,
-        json_schema_extra=_nonnullable_schema,
+    context_window_tokens: PositiveInt = Field(
         description="Shared input/output window; reserves max_output_tokens before input checks.",
-    )
-    max_input_tokens: PositiveInt | None = Field(
-        default=None,
-        exclude_if=lambda value: value is None,
-        json_schema_extra=_nonnullable_schema,
-        description="Legacy input-only allowance, mutually exclusive with context_window_tokens.",
     )
     max_output_tokens: PositiveInt
     vision: StrictBool = Field(
@@ -105,23 +91,9 @@ class ModelProfile(StrictModel):
             raise ValueError("The requested effort is absent from the model's declared levels.")
         return self
 
-    @field_validator("context_window_tokens", "max_input_tokens", mode="before")
-    @classmethod
-    def explicit_capacity_is_not_null(cls, value: object) -> object:
-        if value is None:
-            raise ValueError("An explicit model capacity cannot be null.")
-        return value
-
     @model_validator(mode="after")
     def capacity_leaves_room_for_input(self) -> Self:
-        if (self.context_window_tokens is None) == (self.max_input_tokens is None):
-            raise ValueError(
-                "Specify exactly one of context_window_tokens and legacy max_input_tokens."
-            )
-        if (
-            self.context_window_tokens is not None
-            and self.context_window_tokens <= self.max_output_tokens
-        ):
+        if self.context_window_tokens <= self.max_output_tokens:
             raise ValueError(
                 "The context window must exceed max_output_tokens to leave room for input."
             )
@@ -129,10 +101,7 @@ class ModelProfile(StrictModel):
 
     @property
     def input_token_limit(self) -> int:
-        if self.context_window_tokens is not None:
-            return self.context_window_tokens - self.max_output_tokens
-        assert self.max_input_tokens is not None
-        return self.max_input_tokens
+        return self.context_window_tokens - self.max_output_tokens
 
 
 class EmbeddingProfile(StrictModel):

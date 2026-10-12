@@ -17,7 +17,6 @@ from zeekagent.domain.changes import (
     ChangeFilePage,
     ChangeSet,
     ChangeSetCreate,
-    ChangeSetDecision,
     ChangeSetPage,
 )
 from zeekagent.domain.errors import ErrorCode, ServiceError
@@ -29,9 +28,6 @@ from zeekagent.domain.working_copies import WorkingCopy, WorkingCopySettings
 from zeekagent.persistence.change_repository import (
     read_changeset,
     read_files,
-    save_changeset,
-    select_files,
-    store_files,
 )
 from zeekagent.persistence.change_tables import change_files, changesets
 from zeekagent.persistence.conversation_tables import workspaces
@@ -378,51 +374,3 @@ class ChangeSetService:
             snapshot_cursor=snapshot_cursor,
         )
         return ChangeFilePage.model_validate(page.model_dump())
-
-    async def decide(
-        self, identifier: str, body: ChangeSetDecision, version: int, key: str
-    ) -> MutationResult:
-        if body.expected_version != version:
-            raise ServiceError(
-                ErrorCode.INVALID_REQUEST, "If-Match and expected_version must agree.", 422
-            )
-
-        async def decide(transaction: Transaction) -> MutationResult:
-            resource = await read_changeset(transaction, identifier)
-            if resource.version != version:
-                raise ServiceError(
-                    ErrorCode.VERSION_CONFLICT, "The ChangeSet version changed.", 412
-                )
-            if resource.digest != body.changeset_digest or resource.active_job_id is not None:
-                raise ServiceError(
-                    ErrorCode.DEPENDENCY_CONFLICT, "The proposal changed or is being applied.", 409
-                )
-            files = await read_files(transaction, identifier)
-            selected = select_files(files, body.selection)
-            if any(item.applied for item in selected):
-                raise ServiceError(
-                    ErrorCode.DEPENDENCY_CONFLICT, "Applied files cannot be reviewed again.", 409
-                )
-            for item in selected:
-                item.decision = "accepted" if body.decision == "accept" else "rejected"
-            await store_files(transaction, identifier, selected)
-            resource.status = (
-                "rejected"
-                if files and all(item.decision == "rejected" for item in files)
-                else "reviewed"
-            )
-            await save_changeset(transaction, resource)
-            return MutationResult(
-                status_code=200,
-                body=resource.model_dump(mode="json"),
-                headers={"ETag": f'"{resource.version}"'},
-            )
-
-        return await self.database.mutate(
-            "POST",
-            f"/api/v1/changesets/{identifier}/decisions",
-            key,
-            body.model_dump(mode="json"),
-            decide,
-            semantic_headers={"If-Match": f'"{version}"'},
-        )

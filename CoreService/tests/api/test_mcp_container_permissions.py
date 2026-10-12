@@ -42,13 +42,15 @@ async def test_a_readonly_tool_hint_does_not_authorize_a_writable_container_moun
         graph_version="zeek.core/1",
     )
     configuration = RunConfiguration(
-        mode="build",
+        mode="deepbuild",
         model_ref=None,
         execution_mode="isolated",
         workspace_id=None,
         context_epoch=0,
         limits={},
-        tool_permissions={"user": {"max_level": permission}},
+        tool_permissions={
+            "agent": {"permission": permission, "allowed_tools": ["mcp:container:echo"]}
+        },
     )
     tool = McpTool(
         id="mcp_tool_scope",
@@ -94,7 +96,7 @@ async def test_future_plan_mode_does_not_change_an_active_build_container_scope(
         headers={"If-Match": f'"{session["version"]}"'},
     )
     assert patched.status_code == 200, patched.text
-    await accept_run(app.state.runs, session["id"], "build")
+    await accept_run(app.state.runs, session["id"], "deepbuild")
     run = await app.state.runs.claim("test-owner")
     assert run is not None
     first = await connect(client, server, session)
@@ -117,11 +119,9 @@ async def test_future_plan_mode_does_not_change_an_active_build_container_scope(
     assert engine.created == []
 
 
-@pytest.mark.parametrize(
-    "layer,stage", [("user", "connect"), ("agent", "connect"), ("user", "launch")]
-)
+@pytest.mark.parametrize("stage", ["connect", "launch"])
 async def test_permission_relaxation_cannot_expand_an_active_runs_container_mount(
-    container_api, layer, stage
+    container_api, stage
 ):
     from zeekagent.configuration.runtime import RunConfigurationResolver
 
@@ -153,26 +153,21 @@ async def test_permission_relaxation_cannot_expand_an_active_runs_container_moun
             await app.state.mcp_connections.execute(lease)
         job = await app.state.jobs.get(lease.job.id)
         approval = await app.state.approvals.get(job.approval_ids[0])
-    if layer == "user":
-        path = "/api/v1/service/settings"
-        before = {"permissions": {"max_level": "workspace_readonly"}}
-        after = {"permissions": {"max_level": "full"}}
-    else:
-        definition = {
-            "name": "build",
-            "type": "main",
-            "extends": "builtin",
-            "permission": "workspace_readonly",
-        }
-        created = await client.post(
-            "/api/v1/agents",
-            json={"definition": definition, "write_scope": {"scope": "user"}},
-            headers={"Idempotency-Key": "readonly-agent"},
-        )
-        assert created.status_code == 201, created.text
-        path = f"/api/v1/agents/{created.json()['id']}"
-        before = {"definition": definition}
-        after = {"definition": {**definition, "permission": "full"}}
+    definition = {
+        "name": "deepbuild",
+        "type": "main",
+        "extends": "builtin",
+        "permission": "workspace_readonly",
+    }
+    created = await client.post(
+        "/api/v1/agents",
+        json={"definition": definition, "write_scope": {"scope": "user"}},
+        headers={"Idempotency-Key": "readonly-agent"},
+    )
+    assert created.status_code == 201, created.text
+    path = f"/api/v1/agents/{created.json()['id']}"
+    before = {"definition": definition}
+    after = {"definition": {**definition, "permission": "full"}}
     limited = await patch(client, path, before, "restrict")
     assert limited.status_code == 200, limited.text
     await accept_run(app.state.runs, session["id"], "frozen-readonly")

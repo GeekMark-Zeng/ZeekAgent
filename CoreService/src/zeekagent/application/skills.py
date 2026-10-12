@@ -204,7 +204,7 @@ class SkillService:
 
             installed = Skill.model_validate(row["snapshot_json"])
             directory = Path(row["root"]) / row["relative_path"]
-            parsed = await asyncio.to_thread(read_skill, directory.parent, strict=True)
+            parsed = await asyncio.to_thread(read_skill, directory.parent)
             if parsed.digest != installed.source.digest:
                 raise ServiceError(
                     ErrorCode.DEPENDENCY_CONFLICT, "The installed skill source changed.", 409
@@ -384,7 +384,8 @@ class SkillService:
                 enabled=body.enabled if body else False,
                 expected_version=version,
                 diagnostics=parse_skill(
-                    raw, directory_name=source.directory.name, strict=False
+                    raw,
+                    directory_name=source.directory.name,
                 ).diagnostics
                 if raw is not None
                 else source.parsed.diagnostics,

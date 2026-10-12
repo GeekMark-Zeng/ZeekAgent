@@ -25,9 +25,8 @@ from zeekagent.domain.operations import ExecutionContext
 from zeekagent.domain.serialization import sha256_hex, utc_now
 from zeekagent.domain.working_copies import WorkingCopy
 from zeekagent.integrations.git_mutations import execute_git, plain_root, verify_target
-from zeekagent.integrations.git_read_view import metadata_bytes
 from zeekagent.persistence.artifact_tables import artifacts
-from zeekagent.persistence.change_tables import apply_owners
+from zeekagent.persistence.change_tables import workspace_job_owners
 from zeekagent.persistence.conversation_tables import workspaces
 from zeekagent.persistence.operation_tables import operations, retention_pins
 from zeekagent.persistence.process_tables import processes
@@ -55,8 +54,7 @@ class GitTools:
     def register(self, copy: WorkingCopy) -> None:
         configuration = self.parent.configuration
         if (
-            configuration.file_tool_version < 23
-            or configuration.policy_mode != "build"
+            (configuration.policy_mode != "build")
             or configuration.delegated_write_paths not in (None, ["."])
             or copy.kind != "worktree"
         ):
@@ -111,7 +109,8 @@ class GitTools:
         parent = self.parent
         await parent.authorize(name, {})
         live = await current_permissions(
-            parent.resolver, parent.configuration, parent.run.session_id, parent.frozen
+            parent.resolver,
+            parent.run.session_id,
         )
         live.agent = await parent.agent_policy.current_limit(name)
         if any(
@@ -128,8 +127,8 @@ class GitTools:
             raise ServiceError(ErrorCode.PERMISSION_DENIED, "The managed Git copy changed.", 403)
         async with self.database.engine.connect() as connection:
             job = await connection.scalar(
-                select(apply_owners.c.job_id).where(
-                    apply_owners.c.workspace_id == copy.workspace_id
+                select(workspace_job_owners.c.job_id).where(
+                    workspace_job_owners.c.workspace_id == copy.workspace_id
                 )
             )
             process = await connection.scalar(
@@ -198,32 +197,18 @@ class GitTools:
                 )
             )
             common = (raw if raw.is_absolute() else root / raw).resolve()
-            if copy.storage_mode == "workspace":
-                actual = Path(
-                    os.fsdecode(
-                        git(root, ["rev-parse", "--absolute-git-dir"], CaptureControl(20)).strip()
-                    )
+            actual = Path(
+                os.fsdecode(
+                    git(root, ["rev-parse", "--absolute-git-dir"], CaptureControl(20)).strip()
                 )
-                if (
-                    Path(copy.root_path) != root
-                    or common != Path(target.common_directory)
-                    or actual.resolve() != Path(target.git_directory).resolve()
-                ):
-                    raise ServiceError(
-                        ErrorCode.PERMISSION_DENIED, "The workspace Git metadata changed.", 403
-                    )
-                return
-            backlink = Path(
-                os.fsdecode(metadata_bytes(Path(target.git_directory) / "gitdir", 4096).strip())
             )
             if (
-                common != Path(target.common_directory)
-                or backlink.absolute() != Path(copy.root_path) / ".git"
+                Path(copy.root_path) != root
+                or common != Path(target.common_directory)
+                or actual.resolve() != Path(target.git_directory).resolve()
             ):
                 raise ServiceError(
-                    ErrorCode.PERMISSION_DENIED,
-                    "The Git metadata is outside the registered repository.",
-                    403,
+                    ErrorCode.PERMISSION_DENIED, "The workspace Git metadata changed.", 403
                 )
 
         await asyncio.to_thread(verify)

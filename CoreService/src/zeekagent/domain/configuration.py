@@ -24,7 +24,6 @@ class WriteScope(StrictModel):
 class ResourceSource(StrictModel):
     scope: Literal[
         "builtin",
-        "legacy",
         "user_common",
         "user_zeek",
         "workspace_common",

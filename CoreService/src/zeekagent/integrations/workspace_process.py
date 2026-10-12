@@ -57,7 +57,14 @@ def toolchain_roots(argv: list[str], cwd: Path) -> list[str]:
 
 
 def workspace_policy(
-    argv: list[str], root: Path, cwd: Path, scratch: Path, timeout_seconds: float
+    argv: list[str],
+    root: Path,
+    cwd: Path,
+    scratch: Path,
+    timeout_seconds: float,
+    *,
+    read_only: bool = False,
+    denied_paths: tuple[Path, ...] = (),
 ) -> dict[str, object]:
     environment = process_environment()
     environment.update(
@@ -71,6 +78,8 @@ def workspace_policy(
         PYTHONDONTWRITEBYTECODE="1",
         npm_config_cache=str(scratch / "npm-cache"),
     )
+    if read_only:
+        environment["ZEEK_VALIDATION_SCRATCH"] = str(scratch)
     return {
         "version": "1.0.0",
         "containerId": "zeek-workspace-" + uuid4().hex,
@@ -83,11 +92,19 @@ def workspace_policy(
             "timeout": max(1, int(timeout_seconds * 1000)),
         },
         "filesystem": {
-            "readwritePaths": [str(root), str(scratch)],
+            "readwritePaths": [str(scratch)] if read_only else [str(root), str(scratch)],
             "readonlyPaths": [
-                path for path in toolchain_roots(argv, cwd) if not Path(path).is_relative_to(root)
+                *([str(root)] if read_only else []),
+                *(
+                    path
+                    for path in toolchain_roots(argv, cwd)
+                    if not Path(path).is_relative_to(root)
+                ),
             ],
-            "deniedPaths": [str(root / ".git")] if (root / ".git").exists() else [],
+            "deniedPaths": [
+                *([str(root / ".git")] if (root / ".git").exists() else []),
+                *(str(path) for path in denied_paths),
+            ],
         },
         "network": {
             "egress": {"default": "deny"},
@@ -112,9 +129,22 @@ def workspace_policy(
 
 
 class WorkspaceExecutor:
-    def __init__(self, root: Path, data_dir: Path) -> None:
+    def __init__(
+        self,
+        root: Path,
+        data_dir: Path,
+        *,
+        read_only: bool = False,
+        denied_paths: tuple[Path, ...] = (),
+    ) -> None:
         self.root = root.resolve(strict=True)
         self.data_dir = data_dir
+        self.read_only = read_only
+        self.denied_paths = tuple(path.resolve(strict=True) for path in denied_paths)
+        if any(self.root.is_relative_to(path) for path in self.denied_paths):
+            raise ValueError("The candidate directory overlaps a denied source root.")
+        if any(self.data_dir.resolve().is_relative_to(path) for path in self.denied_paths):
+            raise ValueError("The private scratch directory overlaps a denied source root.")
 
     async def preflight(self, argv: list[str], cwd: Path, *, timeout_seconds: float) -> None:
         """Fail before a durable operation starts when native isolation cannot enforce policy."""
@@ -201,7 +231,14 @@ class WorkspaceExecutor:
             # The owner deadline classifies timeout and kills its entire job. The broker's
             # longer deadline is a backstop if that owner disappears before job cleanup.
             policy = await asyncio.to_thread(
-                workspace_policy, argv, self.root, cwd, scratch, timeout_seconds + 5
+                workspace_policy,
+                argv,
+                self.root,
+                cwd,
+                scratch,
+                timeout_seconds + 5,
+                read_only=self.read_only,
+                denied_paths=self.denied_paths,
             )
             config = owned / "policy.json"
             await asyncio.to_thread(config.write_text, json.dumps(policy), encoding="utf-8")

@@ -43,7 +43,7 @@ def exchange(index, *, name="write_file", path="game.js", args=None, receipt=Non
     ]
 
 
-async def capture(execution, values, *, version=36, setup=None):
+async def capture(execution, values, *, setup=None):
     runs, driver, session, *_ = execution
     await accept(runs, session)
     run = await runs.claim("projection")
@@ -59,7 +59,11 @@ async def capture(execution, values, *, version=36, setup=None):
         return ModelResponse(result=[AIMessage(content="done")])
 
     await ContextToolMiddleware(
-        artifacts, run, observer, 0, 2000, file_tool_version=version
+        artifacts,
+        run,
+        observer,
+        0,
+        2000,
     ).awrap_model_call(
         ModelRequest(model=FakeListChatModel(responses=["done"]), messages=values), handle
     )
@@ -104,9 +108,8 @@ def edits():
             name="edit_file",
             args={
                 "path": "game.js",
-                "old_text": "old" * 3000,
-                "new_text": "new" * 3000,
                 "expected_digest": f"sha256:{index:064x}",
+                "edits": [{"old_text": "old" * 3000, "new_text": "new" * 3000}],
             },
         )
     ]
@@ -169,10 +172,7 @@ async def test_repeated_edits_keep_verified_latest_complete_file_and_receipt(exe
     )
 
 
-@pytest.mark.parametrize("version", [36, 37, 38])
-async def test_large_file_projection_preserves_complete_source_and_frozen_versions(
-    execution, version
-):
+async def test_large_file_projection_preserves_complete_source_and_frozen_versions(execution):
     current = "const current = 'verified complete file';\n" * 1024
     values = edits()
     latest = json.loads(values[-1].content)
@@ -183,11 +183,7 @@ async def test_large_file_projection_preserves_complete_source_and_frozen_versio
     async def setup(artifacts, run, _observer):
         await store_snapshot(artifacts, run, current)
 
-    projected, artifacts, observer = await capture(execution, values, version=version, setup=setup)
-    if version < 38:
-        assert projected == values
-        assert not any(item.code == "write_history" for item in observer.context_diagnostics)
-        return
+    projected, artifacts, observer = await capture(execution, values, setup=setup)
     assert json.loads(projected[-1].content)["file_snapshot"]["text"] == current
     assert projected[-2] == values[-2]
     assert [message.model_dump() for message in values] == originals
@@ -211,7 +207,7 @@ async def test_large_snapshot_is_not_inlined_when_it_would_increase_context(exec
     async def setup(artifacts, run, _observer):
         await store_snapshot(artifacts, run, current)
 
-    projected, _, observer = await capture(execution, values, version=38, setup=setup)
+    projected, _, observer = await capture(execution, values, setup=setup)
     assert projected == values
     assert not any(item.code == "write_history" for item in observer.context_diagnostics)
 
@@ -231,9 +227,6 @@ async def test_batched_edit_projection_keeps_valid_arguments_and_recoverable_ori
                         {"old_text": "old" * 800, "new_text": "new" * 800, "replace_all": True},
                         {"old_text": "before" * 200, "new_text": "after" * 200},
                     ],
-                    "old_text": None,
-                    "new_text": None,
-                    "replace_all": None,
                 },
             )
         )
@@ -270,11 +263,8 @@ async def test_batched_edit_projection_keeps_valid_arguments_and_recoverable_ori
 
 
 @pytest.mark.parametrize("mismatch", ["path", "session", "digest", "snapshot", "large", "binary"])
-@pytest.mark.parametrize("version", [36, 38])
-async def test_unverified_or_unbounded_snapshot_does_not_archive_edit_chain(
-    execution, mismatch, version
-):
-    max_bytes = 65536 if version >= 38 else 32768
+async def test_unverified_or_unbounded_snapshot_does_not_archive_edit_chain(execution, mismatch):
+    max_bytes = 65536
     current = (
         b"\xff" * 2000
         if mismatch == "binary"
@@ -301,7 +291,7 @@ async def test_unverified_or_unbounded_snapshot_does_not_archive_edit_chain(
             overrides["digest"] = content_digest(b"different content")
         await store_snapshot(artifacts, run, current, **overrides)
 
-    projected, _, observer = await capture(execution, values, version=version, setup=setup)
+    projected, _, observer = await capture(execution, values, setup=setup)
     assert projected == values
     assert not any(item.code == "write_history" for item in observer.context_diagnostics)
 
@@ -330,13 +320,6 @@ async def test_failures_unresolved_calls_user_constraints_and_pins_remain_verbat
     assert projected[0:2] == values[0:2]
     assert projected[4:] == values[4:]
     assert projected[2].tool_calls[0]["args"] != values[2].tool_calls[0]["args"]
-
-
-async def test_frozen_older_tool_version_keeps_original_history(execution):
-    values = [*exchange(0), *exchange(1), *exchange(2)]
-    projected, _, observer = await capture(execution, values, version=35)
-    assert projected == values
-    assert not any(item.code == "write_history" for item in observer.context_diagnostics)
 
 
 async def test_missing_snapshot_keeps_full_write_anchor_and_all_later_edits(execution):

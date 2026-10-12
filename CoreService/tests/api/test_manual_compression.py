@@ -19,7 +19,9 @@ async def compression(running_service):
     path = app.state.settings.data_dir / "config.yaml"
     config = json.loads(path.read_text(encoding="utf-8"))
     config["settings"]["context"] = {"automatic_compression": False, "recent_turns": 1}
-    config["providers"]["test"]["definition"]["model_profiles"][0]["max_input_tokens"] = 16384
+    config["providers"]["test"]["definition"]["model_profiles"][0]["context_window_tokens"] = (
+        16384 + config["providers"]["test"]["definition"]["model_profiles"][0]["max_output_tokens"]
+    )
     path.write_text(json.dumps(config), encoding="utf-8")
     for key, text in [("old", "ORIGINAL_REQUIREMENT"), ("recent", "RECENT_REQUIREMENT")]:
         created = await create_turn(client, session, key, text=text)

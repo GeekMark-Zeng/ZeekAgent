@@ -193,7 +193,7 @@ async def test_purge_preserves_frozen_fork_version_and_shared_blob_until_last_se
     assert not (app.state.settings.data_dir / "blobs" / artifact["digest"][7:]).exists()
 
 
-async def test_cleanup_retries_same_journal_after_filesystem_failure(
+async def test_cleanup_retries_same_journal_after_blob_cleanup_failure(
     app, client, tmp_path, monkeypatch
 ):
     root = tmp_path / "project"
@@ -204,18 +204,16 @@ async def test_cleanup_retries_same_journal_after_filesystem_failure(
     await record(app, session["id"])
     await remove(client, session["id"])
     lease = await app.state.jobs.claim_next({"session_delete"})
-    from zeekagent.application import session_purge
-
-    original = session_purge.remove_copy
+    original = app.state.artifacts.blobs.remove
 
     def fail(*args):
         raise OSError("Simulated file lock")
 
-    monkeypatch.setattr(session_purge, "remove_copy", fail)
+    monkeypatch.setattr(app.state.artifacts.blobs, "remove", fail)
     with pytest.raises(OSError, match="Simulated"):
         await app.state.lifecycle.execute(lease)
     await app.state.jobs.finish(lease, "failed")
-    monkeypatch.setattr(session_purge, "remove_copy", original)
+    monkeypatch.setattr(app.state.artifacts.blobs, "remove", original)
     current = await app.state.jobs.get(lease.job.id)
     resumed = await client.post(
         f"/api/v1/jobs/{current.id}/resume",

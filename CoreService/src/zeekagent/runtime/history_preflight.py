@@ -48,8 +48,7 @@ class HistoryPreflight:
         config, run = self.configuration, self.run
         settings = ContextSettings.model_validate(config.context)
         if (
-            run_id != run.id
-            or config.file_tool_version < 27
+            (run_id != run.id)
             or not settings.automatic_compression
             or config.replay_preview_id is not None
             or config.parent_agent_binding is not None

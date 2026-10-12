@@ -3,7 +3,7 @@
 import asyncio
 from typing import Any
 
-from sqlalchemy import insert, select
+from sqlalchemy import insert, or_, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from zeekagent.application.artifacts import ArtifactService
@@ -14,22 +14,34 @@ from zeekagent.domain.processes import Process
 from zeekagent.domain.runs import Run
 from zeekagent.domain.serialization import new_id, utc_now
 from zeekagent.persistence.artifact_tables import artifacts
-from zeekagent.persistence.operation_tables import retention_pins
+from zeekagent.persistence.operation_tables import operations, retention_pins
 from zeekagent.persistence.process_tables import processes
 from zeekagent.persistence.transactions import Transaction
+from zeekagent.persistence.validation_boundaries import source_writer_process_ids
 
 
 async def require_idle_processes(connection: AsyncConnection, copy_id: str) -> None:
-    active = await connection.scalar(
-        select(processes.c.id)
-        .where(
-            processes.c.status.in_(["starting", "running", "stopping"]),
-            processes.c.snapshot_json["execution_context"]["working_copy_id"].as_string()
-            == copy_id,
+    writers = await source_writer_process_ids(connection, copy_id)
+    if writers:
+        uncertain = await connection.scalar(
+            select(processes.c.id)
+            .join(operations, operations.c.id == processes.c.operation_id)
+            .where(
+                processes.c.id.in_(writers),
+                or_(
+                    processes.c.status == "recovery_required",
+                    operations.c.status == "unknown",
+                ),
+            )
+            .limit(1)
         )
-        .limit(1)
-    )
-    if active is not None:
+        if uncertain is not None:
+            raise ServiceError(
+                ErrorCode.OPERATION_RESULT_UNKNOWN,
+                "Reconcile the copy's unsettled process before another write.",
+                409,
+                details={"recovery_required": True},
+            )
         raise ServiceError(
             ErrorCode.DEPENDENCY_CONFLICT,
             "Wait for the copy's active process before another write.",

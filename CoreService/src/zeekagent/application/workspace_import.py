@@ -9,8 +9,8 @@ from zeekagent.application.import_declarations import ImportDeclarations
 from zeekagent.application.import_memories import import_memories
 from zeekagent.application.jobs import JobLease
 from zeekagent.application.resources import ResourceService
-from zeekagent.application.working_copies import WorkingCopyService
 from zeekagent.application.workspace_export import WorkspaceExportService
+from zeekagent.application.workspace_files import WorkspaceFileService
 from zeekagent.configuration.atomic_file import read_revision
 from zeekagent.configuration.files import ConfigurationDocument
 from zeekagent.domain.artifacts import Artifact
@@ -36,7 +36,7 @@ from zeekagent.persistence.transactions import MutationResult, Transaction
 
 
 class WorkspaceImportService:
-    def __init__(self, exports: WorkspaceExportService, copies: WorkingCopyService) -> None:
+    def __init__(self, exports: WorkspaceExportService, copies: WorkspaceFileService) -> None:
         self.exports, self.copies = exports, copies
         self.jobs, self.artifacts, self.settings = exports.jobs, exports.artifacts, exports.settings
         self.database = self.jobs.database

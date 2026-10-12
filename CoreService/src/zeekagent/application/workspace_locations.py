@@ -176,32 +176,31 @@ class WorkspaceLocationService:
                 )
                 if saved is not None:
                     binding = WorkingCopy.model_validate(saved)
-                    if binding.storage_mode == "workspace":
-                        binding.root_path = str(path)
-                        binding.kind = "worktree" if vcs == "git" else "snapshot"
-                        binding.version += 1
-                        binding.updated_at = now
-                        if binding.status != "ready":
-                            job = await self.files.jobs.enqueue_in_transaction(
-                                transaction,
-                                "working_copy",
-                                {"working_copy_id": binding.id},
-                                recovery_policy="restart",
-                            )
-                            binding.job_id = str(job.body["job_id"])
-                            binding.status = "preparing"
-                            binding.diagnostics = []
-                        await transaction.update_versioned(
-                            working_copies,
-                            binding.id,
-                            binding.version - 1,
-                            {
-                                "updated_at": now.isoformat(),
-                                "status": binding.status,
-                                "job_id": binding.job_id,
-                                "snapshot_json": binding.model_dump(mode="json"),
-                            },
+                    binding.root_path = str(path)
+                    binding.kind = "worktree" if vcs == "git" else "snapshot"
+                    binding.version += 1
+                    binding.updated_at = now
+                    if binding.status != "ready":
+                        job = await self.files.jobs.enqueue_in_transaction(
+                            transaction,
+                            "working_copy",
+                            {"working_copy_id": binding.id},
+                            recovery_policy="restart",
                         )
+                        binding.job_id = str(job.body["job_id"])
+                        binding.status = "preparing"
+                        binding.diagnostics = []
+                    await transaction.update_versioned(
+                        working_copies,
+                        binding.id,
+                        binding.version - 1,
+                        {
+                            "updated_at": now.isoformat(),
+                            "status": binding.status,
+                            "job_id": binding.job_id,
+                            "snapshot_json": binding.model_dump(mode="json"),
+                        },
+                    )
                 updated = session_record(item).model_copy(
                     update={"version": item["version"] + 1, "updated_at": now}
                 )

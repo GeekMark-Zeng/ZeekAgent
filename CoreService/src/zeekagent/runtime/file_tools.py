@@ -43,16 +43,13 @@ from zeekagent.domain.file_tools import (
     BatchedEditFileInput,
     DeleteDirectoryInput,
     DeleteFileInput,
-    EditFileInput,
     WriteFileInput,
 )
 from zeekagent.domain.git_tools import GIT_READ_TOOLS, GitDiffInput, GitLogInput, GitStatusInput
 from zeekagent.domain.models import Diagnostic, Limits, StrictModel
 from zeekagent.domain.processes import (
     GetProcessInput,
-    NetworkShellInput,
     ScopedShellInput,
-    ShellInput,
     StopProcessInput,
 )
 from zeekagent.domain.resources import ContentBlock
@@ -90,18 +87,18 @@ from zeekagent.runtime.review_dispatch import prepare_reviewed_call, reviewed_re
 from zeekagent.runtime.shell_access import apply_shell_capability
 from zeekagent.runtime.shell_tools import ShellTools
 from zeekagent.runtime.skill_context import SkillContext, SkillState, UseSkillInput
+from zeekagent.runtime.task_file_policy import (
+    advertised_task_tool,
+    authorize_task_tool,
+    prepare_read_view,
+)
+from zeekagent.runtime.task_read_view import TaskReadView
 from zeekagent.runtime.web_tools import WebTools
 from zeekagent.runtime.workflow_guidance import guard_proposal, workflow_in_progress
 from zeekagent.security.permissions import ActionFacts, HardLimit, PermissionPolicy
 
 READ_TOOLS = frozenset({"read_file", "list_directory", "search_files", "search_content"})
 PathArgument = Annotated[str, Field(min_length=1, max_length=4096)]
-
-
-class ReadFileInput(StrictModel):
-    path: PathArgument
-    start_line: Annotated[int, Field(strict=True, ge=1)] = 1
-    max_lines: Annotated[int, Field(strict=True, ge=1, le=2000)] = 200
 
 
 class ListDirectoryInput(StrictModel):
@@ -150,13 +147,14 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
         self.resolver = ModelResolver(self.journal.database, settings)
         self.frozen = ToolPermissionSnapshot.model_validate(configuration.tool_permissions)
         self.files: ReadOnlyFiles | None = None
+        self.read_view: TaskReadView | None = None
         self.copy_id: str | None = None
         self.initial_snapshot: dict[str, Any] | None = None
         self.tools = []
         self.external: dict[str, Callable[[FileMutationCall, dict[str, Any]], Awaitable[Any]]] = {}
         self.mcp = (
             McpTools(mcp_connections, run, configuration, observer.invocation_id)
-            if mcp_connections is not None and configuration.file_tool_version >= 18
+            if (mcp_connections is not None)
             else None
         )
         self.mcp_bindings = {item.tool.id: item for item in configuration.mcp_tools}
@@ -170,14 +168,10 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
         self.agent_policy = AgentPolicy(self.journal.database, settings, configuration)
         self.external_reads = ExternalReads(self)
         self.external_writes = ExternalWrites(self)
-        self.skill_context = (
-            SkillContext(
-                SkillService(self.journal.database, settings, settings.user_home),
-                configuration,
-                self.agent_policy,
-            )
-            if configuration.file_tool_version >= 17
-            else None
+        self.skill_context = SkillContext(
+            SkillService(self.journal.database, settings, settings.user_home),
+            configuration,
+            self.agent_policy,
         )
         self.web = WebTools(
             ArtifactService(self.journal.database, settings),
@@ -188,15 +182,14 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             observer.invocation_id,
             web_transport,
         )
-        self.instructions = (
-            InstructionContext(self.web.artifacts, settings, run, observer.invocation_id)
-            if configuration.file_tool_version >= 17
-            else None
+        self.instructions = InstructionContext(
+            self.web.artifacts, settings, run, observer.invocation_id
         )
 
     async def prepare(self) -> None:
         await current_permissions(
-            self.resolver, self.configuration, self.run.session_id, self.frozen
+            self.resolver,
+            self.run.session_id,
         )
         if self.mcp is not None:
             for binding in self.mcp_bindings.values():
@@ -237,41 +230,40 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                         args_schema=UseSkillInput,
                     )
                 )
-        if self.configuration.file_tool_version >= 8:
-            for name, description, web_schema in (
-                (
-                    "read_artifact",
-                    "Read UTF-8 text from an immutable artifact owned by this session. "
-                    "Use character offset and max_chars to read beyond a tool preview.",
-                    ReadArtifactInput,
-                ),
-                (
-                    "web_fetch",
-                    "Fetch one HTTP(S) page after target authorization. Redirect targets "
-                    "are authorized separately. Returns bounded text and a complete artifact. "
-                    "allow_private requests one-time approval for private network access.",
-                    WebFetchInput,
-                ),
-                (
-                    "web_search",
-                    "Search the web using configured Tavily or Brave credentials. "
-                    "Returns bounded results, provider usage, and a complete JSON artifact.",
-                    WebSearchInput,
-                ),
+        for name, description, web_schema in (
+            (
+                "read_artifact",
+                "Read UTF-8 text from an immutable artifact owned by this session. "
+                "Use character offset and max_chars to read beyond a tool preview.",
+                ReadArtifactInput,
+            ),
+            (
+                "web_fetch",
+                "Fetch one HTTP(S) page after target authorization. Redirect targets "
+                "are authorized separately. Returns bounded text and a complete artifact. "
+                "allow_private requests one-time approval for private network access.",
+                WebFetchInput,
+            ),
+            (
+                "web_search",
+                "Search the web using configured Tavily or Brave credentials. "
+                "Returns bounded results, provider usage, and a complete JSON artifact.",
+                WebSearchInput,
+            ),
+        ):
+            if all(
+                limit.allowed_tools is None or name in limit.allowed_tools
+                for limit in self.frozen.limits("frozen")
             ):
-                if all(
-                    limit.allowed_tools is None or name in limit.allowed_tools
-                    for limit in self.frozen.limits("frozen")
-                ):
-                    self.tools.append(
-                        StructuredTool.from_function(
-                            coroutine=self.executor(name),
-                            name=name,
-                            description=description,
-                            args_schema=web_schema,
-                        )
+                self.tools.append(
+                    StructuredTool.from_function(
+                        coroutine=self.executor(name),
+                        name=name,
+                        description=description,
+                        args_schema=web_schema,
                     )
-        if self.configuration.file_tool_version >= 6 and all(
+                )
+        if all(
             limit.allowed_tools is None or "ask_user" in limit.allowed_tools
             for limit in self.frozen.limits("frozen")
         ):
@@ -284,54 +276,30 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                     args_schema=AskUserInput,
                 )
             )
-        if (
-            self.configuration.execution_mode != "trusted_local"
-            and self.configuration.file_tool_version < 9
-        ):
-            return
         copy = await self.copy()
         if copy is None:
             self.external_writes.register()
-            if self.configuration.file_tool_version >= 28:
-                for name, read_schema in (
-                    ("read_file", EncodedReadFileInput),
-                    ("list_directory", ListDirectoryInput),
-                    ("search_files", ScopedSearchFilesInput),
-                    ("search_content", ContentSearchInput),
-                ):
-                    if all(
-                        limit.allowed_tools is None or name in limit.allowed_tools
-                        for limit in self.frozen.limits("frozen")
-                    ):
-                        self.tools.append(
-                            StructuredTool.from_function(
-                                coroutine=self.executor(name),
-                                name=name,
-                                description="Read an absolute local path within granted scope."
-                                " Outside access can require review. "
-                                "Search patterns use path as root. "
-                                "read_file also accepts declared skill:// resources.",
-                                args_schema=read_schema,
-                            )
-                        )
-                return
-            if (
-                self.skill_context is not None
-                and self.configuration.skills
-                and all(
-                    limit.allowed_tools is None or "read_file" in limit.allowed_tools
-                    for limit in self.frozen.limits("frozen")
-                )
+            for name, read_schema in (
+                ("read_file", EncodedReadFileInput),
+                ("list_directory", ListDirectoryInput),
+                ("search_files", ScopedSearchFilesInput),
+                ("search_content", ContentSearchInput),
             ):
-                self.tools.append(
-                    StructuredTool.from_function(
-                        coroutine=self.executor("read_file"),
-                        name="read_file",
-                        description="Read a declared skill:// resource; "
-                        "SKILL.md loads complete instructions.",
-                        args_schema=EncodedReadFileInput,
+                if all(
+                    limit.allowed_tools is None or name in limit.allowed_tools
+                    for limit in self.frozen.limits("frozen")
+                ):
+                    self.tools.append(
+                        StructuredTool.from_function(
+                            coroutine=self.executor(name),
+                            name=name,
+                            description="Read an absolute local path within granted scope."
+                            " Outside access can require review. "
+                            "Search patterns use path as root. "
+                            "read_file also accepts declared skill:// resources.",
+                            args_schema=read_schema,
+                        )
                     )
-                )
             return
         self.copy_id = copy.id
         if self.instructions is not None:
@@ -342,6 +310,9 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             max_file_bytes=min(self.settings.working_copies.max_file_bytes, 4 * 1024 * 1024),
             max_entries=self.settings.working_copies.max_files,
         )
+        from zeekagent.runtime.development_locks import workspace_file_lock
+
+        self.file_lock = workspace_file_lock(self.journal.database, self.files.root)
         artifacts = ArtifactService(self.journal.database, self.settings)
         self.mutations = FileMutationService(
             OperationService(self.journal.database, artifacts),
@@ -351,6 +322,39 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             self.observer.invocation_id,
             execution_mode=self.configuration.execution_mode,
         )
+        self.read_view = await prepare_read_view(self)
+        if self.configuration.collaboration_mode != "none":
+            from zeekagent.runtime.validation_tools import (
+                VALIDATION_DESCRIPTION,
+                ValidationInput,
+                ValidationTools,
+            )
+
+            validation = ValidationTools(self)
+
+            async def run_validation(call: FileMutationCall, arguments: dict[str, Any]) -> Any:
+                current_copy = await self.copy()
+                if current_copy is None or self.files is None:
+                    raise ServiceError(
+                        ErrorCode.PERMISSION_DENIED,
+                        "Validation requires a prepared workspace.",
+                        403,
+                    )
+                return await validation.execute(arguments, current_copy, self.files, call)
+
+            self.external["run_validation"] = run_validation
+            if all(
+                limit.allowed_tools is None or "run_validation" in limit.allowed_tools
+                for limit in self.frozen.limits("frozen")
+            ):
+                self.tools.append(
+                    StructuredTool.from_function(
+                        coroutine=self.executor("run_validation"),
+                        name="run_validation",
+                        description=VALIDATION_DESCRIPTION,
+                        args_schema=ValidationInput,
+                    )
+                )
         definitions: list[tuple[str, str, type[StrictModel]]] = [
             (
                 "read_file",
@@ -359,12 +363,8 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                     "or use encoding=base64 for raw bytes (offset=0, max_bytes=32768). "
                     "Use only the selected pagination mode. Base64 pages return the whole-file "
                     "digest; pass it as expected_digest on later pages to detect changed files."
-                    if self.configuration.file_tool_version >= 4
-                    else "Read UTF-8 text in the session copy using one-based lines."
                 ),
-                EncodedReadFileInput
-                if self.configuration.file_tool_version >= 4
-                else ReadFileInput,
+                (EncodedReadFileInput),
             ),
             (
                 "list_directory",
@@ -374,86 +374,74 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             (
                 "search_files",
                 "Find copy files by gitwildmatch pattern, respecting nested gitignore.",
-                ScopedSearchFilesInput
-                if self.configuration.file_tool_version >= 28
-                else SearchFilesInput,
+                (ScopedSearchFilesInput),
             ),
         ]
-        if self.configuration.file_tool_version >= 3:
+        definitions.append(
+            (
+                "search_content",
+                "Search text inside the copy and local gitignore scope. Defaults to literal "
+                "matching; regex and case-insensitive modes require ripgrep. "
+                "Results are bounded line previews.",
+                ContentSearchInput,
+            )
+        )
+        if self.configuration.policy_mode in {"build", "plan"}:
             definitions.append(
                 (
-                    "search_content",
-                    "Search text inside the copy and local gitignore scope. Defaults to literal "
-                    "matching; regex and case-insensitive modes require ripgrep. "
-                    "Results are bounded line previews.",
-                    ContentSearchInput,
+                    "write_file",
+                    (
+                        "Create UTF-8 text (default) or raw bytes using encoding=base64 and "
+                        "canonical standard Base64 content. Overwrite with the whole-file "
+                        "expected_digest from read_file; null requires an absent file. "
+                        "Parents are created. Decoded content is limited to 4 MiB or the "
+                        "configured lower file limit."
+                        if (self.configuration.policy_mode == "build")
+                        else "Create UTF-8 text or overwrite using expected_digest from "
+                        "read_file. Null requires an absent file. Parents are created. "
+                        "Plan allows .plan/ only."
+                    ),
+                    EncodedWriteFileInput
+                    if (self.configuration.policy_mode == "build")
+                    else WriteFileInput,
                 )
             )
-        if self.configuration.file_tool_version >= 2:
-            if self.configuration.policy_mode in {"build", "plan"}:
-                definitions.append(
+        if self.configuration.policy_mode == "build":
+            definitions.append(
+                (
+                    "delete_directory",
+                    "Recursively delete a child directory in the session copy. "
+                    "Its complete contents are captured and rechecked before deletion. "
+                    "Optional expected_digest checks a known directory inventory; "
+                    "Git metadata, links, special files, and the copy root are rejected.",
+                    DeleteDirectoryInput,
+                )
+            )
+            definitions.extend(
+                [
                     (
-                        "write_file",
+                        "edit_file",
                         (
-                            "Create UTF-8 text (default) or raw bytes using encoding=base64 and "
-                            "canonical standard Base64 content. Overwrite with the whole-file "
-                            "expected_digest from read_file; null requires an absent file. "
-                            "Parents are created. Decoded content is limited to 4 MiB or the "
-                            "configured lower file limit."
-                            if self.configuration.file_tool_version >= 4
-                            and self.configuration.policy_mode == "build"
-                            else "Create UTF-8 text or overwrite using expected_digest from "
-                            "read_file. Null requires an absent file. Parents are created. "
-                            "Plan allows .plan/ only."
+                            "Apply exact UTF-8 edits to one file with one expected_digest. "
+                            "Prefer edits=[{old_text,new_text,replace_all?}, ...] for multiple "
+                            "changes: edits apply in order in memory, then commit once; any "
+                            "failed match rejects the entire batch. Each match must be unique "
+                            "unless that edit sets replace_all=true. Use a one-element edits "
+                            "array for a single replacement. Use the digest "
+                            "from the latest read or successful write/edit receipt. Never send "
+                            "separate edits to the same file with the same stale digest."
                         ),
-                        EncodedWriteFileInput
-                        if self.configuration.file_tool_version >= 4
-                        and self.configuration.policy_mode == "build"
-                        else WriteFileInput,
-                    )
-                )
-            if self.configuration.policy_mode == "build":
-                if self.configuration.file_tool_version >= 29:
-                    definitions.append(
-                        (
-                            "delete_directory",
-                            "Recursively delete a child directory in the session copy. "
-                            "Its complete contents are captured and rechecked before deletion. "
-                            "Optional expected_digest checks a known directory inventory; "
-                            "Git metadata, links, special files, and the copy root are rejected.",
-                            DeleteDirectoryInput,
-                        )
-                    )
-                definitions.extend(
-                    [
-                        (
-                            "edit_file",
-                            (
-                                "Apply exact UTF-8 edits to one file with one expected_digest. "
-                                "Prefer edits=[{old_text,new_text,replace_all?}, ...] for multiple "
-                                "changes: edits apply in order in memory, then commit once; any "
-                                "failed match rejects the entire batch. Each match must be unique "
-                                "unless that edit sets replace_all=true. A single old_text/"
-                                "new_text pair remains supported; do not mix forms. Use the digest "
-                                "from the latest read or successful write/edit receipt. Never send "
-                                "separate edits to the same file with the same stale digest."
-                                if self.configuration.file_tool_version >= 36
-                                else "Replace exact UTF-8 text using the current read_file digest. "
-                                "The match must be unique unless replace_all is true."
-                            ),
-                            BatchedEditFileInput
-                            if self.configuration.file_tool_version >= 36
-                            else EditFileInput,
-                        ),
-                        (
-                            "delete_file",
-                            "Delete one regular file using its current digest. "
-                            "Directories are not supported.",
-                            DeleteFileInput,
-                        ),
-                    ]
-                )
-        if self.configuration.file_tool_version >= 5 and copy.kind == "worktree":
+                        (BatchedEditFileInput),
+                    ),
+                    (
+                        "delete_file",
+                        "Delete one regular file using its current digest. "
+                        "Directories are not supported.",
+                        DeleteFileInput,
+                    ),
+                ]
+            )
+        if copy.kind == "worktree":
             definitions.extend(
                 [
                     (
@@ -478,7 +466,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                     ),
                 ]
             )
-        if self.configuration.file_tool_version >= 7 and self.configuration.policy_mode == "build":
+        if self.configuration.policy_mode == "build":
             definitions.append(
                 (
                     "run_shell",
@@ -488,17 +476,11 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                         "For necessary host access, use sandbox_permissions=require_escalated "
                         "with a concrete justification for exact-command review. Isolated "
                         "containers use network_targets and cannot escalate to host execution. "
-                        if self.configuration.file_tool_version >= 36
-                        else "Native shell requires Full access for this session. "
                     )
                     + "stdout/stderr are streamed "
                     "and saved as artifacts; background returns a managed process ID. "
                     "Timeout defaults to the run's tool limit; descendants stop with their owner.",
-                    ScopedShellInput
-                    if self.configuration.file_tool_version >= 36
-                    else NetworkShellInput
-                    if self.configuration.file_tool_version >= 24
-                    else ShellInput,
+                    (ScopedShellInput),
                 )
             )
             definitions.extend(
@@ -520,19 +502,19 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
 
         GitTools(self).register(copy)
         for name, description, schema in definitions:
-            if self.configuration.file_tool_version >= 36 and name == "write_file":
+            if name == "write_file":
                 description += (
                     " Without expected_digest this is CREATE ONLY and fails if the file exists. "
                     "For overwrite, use the digest from the latest read or successful write/edit "
                     "receipt; do not reread solely for a digest already returned in a receipt."
                 )
-            if self.configuration.file_tool_version >= 31 and name in EXTERNAL_WRITE_NAMES:
+            if name in EXTERNAL_WRITE_NAMES:
                 description += (
                     " Use relative paths for the session copy. Absolute external paths "
                     "require full ceilings and may need review; managed originals and "
                     "service data are excluded."
                 )
-            if self.configuration.file_tool_version >= 28 and name in READ_NAMES:
+            if name in READ_NAMES:
                 description += (
                     " Paths can be relative to the copy or explicit absolute local paths."
                 )
@@ -573,7 +555,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
 
     def executor(self, name: str) -> Callable[..., Awaitable[str | ToolMessage]]:
         async def execute(**arguments: Any) -> str | ToolMessage:
-            if name == "edit_file" and self.configuration.file_tool_version >= 36:
+            if name == "edit_file":
                 arguments = BatchedEditFileInput.model_validate(arguments).model_dump(
                     mode="json", exclude_unset=True
                 )
@@ -591,7 +573,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                 return canonical_json(await self.skill_context.read(arguments))
             if self.external_writes.handles(name, arguments):
                 return canonical_json(await self.external_writes.execute(name, arguments))
-            if self.external_reads.handles(name, arguments):
+            if self.read_view is None and self.external_reads.handles(name, arguments):
                 encoded = canonical_json(await self.external_reads.execute(name, arguments))
                 if len(encoded.encode("utf-8")) > 128 * 1024:
                     raise ServiceError(
@@ -655,6 +637,10 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             control = CaptureControl(
                 Limits.model_validate(self.configuration.limits).tool_timeout_seconds
             )
+            if self.read_view is not None and name in READ_TOOLS | GIT_READ_TOOLS:
+                view = self.read_view
+                await owned_thread(lambda: view.refresh(control), control)
+                files = view.files
             if name in WRITE_TOOLS:
                 if self.instructions is not None:
                     pending = await self.instructions.before_write(
@@ -682,24 +668,38 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                     ),
                 )
             elif name in GIT_READ_TOOLS:
-                copy = await self.copy()
-                git_reads = GitReads(
-                    files, workspace=copy is not None and copy.storage_mode == "workspace"
-                )
-                result = await owned_thread(
-                    lambda: git_reads.execute(name, arguments, control), control
-                )
-            elif name == "read_file" and self.configuration.file_tool_version >= 4:
+                if self.read_view is not None:
+                    view = self.read_view
+                    result = await owned_thread(
+                        lambda: view.git_read(name, arguments, control), control
+                    )
+                else:
+                    copy = await self.copy()
+                    git_reads = GitReads(files, workspace=copy is not None)
+                    result = await owned_thread(
+                        lambda: git_reads.execute(name, arguments, control), control
+                    )
+            elif name == "read_file":
                 read_request = EncodedReadFileInput.model_validate(arguments)
                 result = await owned_thread(
                     lambda: read_encoded_file(files, read_request, control), control
                 )
             elif name == "search_content":
                 request = ContentSearchInput.model_validate(arguments)
-                search = ContentSearch(self.files)
+                search = ContentSearch(files)
                 result = await owned_thread(lambda: search.search(request, control), control)
+            elif name == "search_files" and self.read_view is not None:
+                result = await owned_thread(
+                    lambda: files.search_files(
+                        arguments["pattern"],
+                        arguments.get("limit", 200),
+                        control,
+                        start_path=arguments.get("path", "."),
+                    ),
+                    control,
+                )
             else:
-                method = getattr(self.files, name)
+                method = getattr(files, name)
                 result = await owned_thread(lambda: method(**arguments, control=control), control)
             encoded = canonical_json(result)
             if len(encoded.encode("utf-8")) > 128 * 1024:
@@ -711,6 +711,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
         return execute
 
     async def authorize(self, name: str, arguments: dict[str, Any]) -> None:
+        await authorize_task_tool(self, name, arguments)
         if name in self.mcp_bindings and self.mcp is not None:
             if name not in {tool.name for tool in self.tools}:
                 raise ServiceError(
@@ -721,9 +722,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             await self.mcp.authorize(
                 self.mcp_bindings[name],
                 connect_key=active.logical_key
-                if active is not None
-                and active.operation is None
-                and self.configuration.file_tool_version >= 21
+                if (active is not None and active.operation is None)
                 else None,
                 arguments=arguments,
             )
@@ -763,7 +762,8 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             or skill_read
         ):
             live = await current_permissions(
-                self.resolver, self.configuration, self.run.session_id, self.frozen
+                self.resolver,
+                self.run.session_id,
             )
             if name not in {tool.name for tool in self.tools} or any(
                 limit.allowed_tools is not None and name not in limit.allowed_tools
@@ -779,7 +779,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
         if self.external_writes.handles(name, arguments):
             await self.external_writes.policy(name, arguments, agent_limit)
             return
-        if self.external_reads.handles(name, arguments):
+        if self.read_view is None and self.external_reads.handles(name, arguments):
             await self.external_reads.policy(name, arguments, agent_limit)
             return
         copy = await self.copy()
@@ -793,7 +793,8 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                 ErrorCode.PERMISSION_DENIED, "The copy binding is no longer current.", 403
             )
         live = await current_permissions(
-            self.resolver, self.configuration, self.run.session_id, self.frozen
+            self.resolver,
+            self.run.session_id,
         )
         live.agent = agent_limit
         path = arguments.get("path", ".")
@@ -921,7 +922,17 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
 
         request = await apply_session_capability(self, request)
         request = await apply_shell_capability(self, request, limit)
-        request = await append_project_context(self, request)
+        if self.configuration.collaboration_mode != "none":
+            request = request.override(
+                tools=[
+                    tool
+                    for tool in request.tools
+                    if isinstance(tool, BaseTool)
+                    and advertised_task_tool(self.configuration, tool.name)
+                ]
+            )
+        if self.read_view is None:
+            request = await append_project_context(self, request)
         return await handler(request)
 
     async def abefore_model(self, state: AgentState[Any], runtime: Any) -> dict[str, Any] | None:
@@ -937,7 +948,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
     async def capture_boundary(
         self, *, fresh: bool = False, lock_held: bool = False
     ) -> dict[str, Any] | None:
-        if self.configuration.file_tool_version < 15 or self.copy_id is None:
+        if self.copy_id is None:
             return None
         if not fresh:
             async with self.journal.database.engine.connect() as connection:
@@ -998,16 +1009,11 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             review = None
             name = request.tool_call["name"]
             tool = next((tool for tool in self.tools if tool.name == name), None)
-            if (
-                tool is not None
-                and self.configuration.file_tool_version >= 19
-                and (
-                    name in WRITE_TOOLS
-                    or name == "run_shell"
-                    or name in self.mcp_bindings
-                    or self.configuration.file_tool_version >= 28
-                    and name in READ_NAMES
-                )
+            if (tool is not None) and (
+                name in WRITE_TOOLS
+                or name == "run_shell"
+                or name in self.mcp_bindings
+                or (name in READ_NAMES)
             ):
                 request, call.logical_key, review = await prepare_reviewed_call(
                     self.journal.database,
@@ -1037,6 +1043,8 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
     def uses_file_lock(self, name: str) -> bool:
         from zeekagent.runtime.mcp_tools import writable_container
 
+        if self.configuration.collaboration_mode != "none" and name in self.mcp_bindings:
+            return True
         writable_mcp = name in self.mcp_bindings and writable_container(self.mcp_bindings[name])
         return writable_mcp or (name not in self.external and name not in self.mcp_bindings)
 

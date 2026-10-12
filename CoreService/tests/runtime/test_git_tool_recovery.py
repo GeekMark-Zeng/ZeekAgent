@@ -35,7 +35,7 @@ async def test_commit_result_storage_failure_requires_reconciliation(
             (
                 "git_commit",
                 {
-                    "branch": "HEAD",
+                    "branch": native(target, "branch", "--show-current").decode().strip(),
                     "expected_head": head,
                     "message": "One reviewed commit",
                 },

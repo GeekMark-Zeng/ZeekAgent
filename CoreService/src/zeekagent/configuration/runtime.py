@@ -115,6 +115,15 @@ class RunConfigurationResolver:
     ) -> RunConfiguration:
         user, workspace = await self.models.documents(session.workspace_id)
         mode = request.mode or session.mode
+        if not mode and conversation:
+            raise ServiceError(
+                ErrorCode.INVALID_REQUEST,
+                "Choose a development mode before starting a conversation task.",
+                422,
+                details={"configuration_required": "mode"},
+            )
+        if not mode:
+            mode = "deepbuild"
         agent = (
             await self.bind_agent(mode, session.workspace_id)
             if self.bind_agent
@@ -195,7 +204,7 @@ class RunConfigurationResolver:
             raise ServiceError(
                 ErrorCode.INVALID_REQUEST, "The effective run settings are invalid.", 422
             ) from None
-        permissions = tool_permissions(user, workspace, session.permission_level)
+        permissions = tool_permissions(session.permission_level)
         permissions.agent = AgentToolLimit(
             permission=agent.definition.permission,
             allowed_tools=agent.definition.tools,
@@ -358,9 +367,14 @@ class RunConfigurationResolver:
                     .order_by(context_summaries.c.created_at, context_summaries.c.artifact_id)
                 )
             )
+        # Standalone workflows retain their declared node/agent permission intersection;
+        # coordinated build ownership belongs only to conversation task orchestration.
+        collaboration_mode = agent.definition.collaboration_mode if conversation else "none"
         return RunConfiguration(
             manual_summary_ids=manual_summaries,
             mode=request.mode or session.mode,
+            collaboration_mode=collaboration_mode,
+            development_id=None,
             model_ref=binding.model_ref if binding else None,
             model_binding=binding,
             agent_binding=agent,
@@ -392,7 +406,6 @@ class RunConfigurationResolver:
             or any(item.definition.skills for item in [agent, *(child.agent for child in children)])
             else [],
             mcp_tools=await freeze_tools(self.mcp_catalog, session.workspace_id),
-            file_tool_version=38,
             workflow_tools=await freeze_workflows(
                 self.database, self.settings, session.workspace_id
             )

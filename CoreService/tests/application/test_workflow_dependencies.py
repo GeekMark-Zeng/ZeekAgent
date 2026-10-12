@@ -51,7 +51,7 @@ async def resolve(resolver, document):
 
 async def test_builtin_agent_is_frozen_with_inherited_model_left_for_run(resolver, agent_document):
     result = await resolve(resolver, agent_document)
-    assert result.agents["draft"].definition.name == "build"
+    assert result.agents["draft"].definition.name == "deepbuild"
     assert result.models == {}
     assert result.digests["draft"].startswith("sha256:")
     assert (await resolve(resolver, agent_document)).digests == result.digests
@@ -66,7 +66,7 @@ async def test_workflow_delegates_freeze_child_identity_and_retain_resource_refe
     agent_document["nodes"]["draft"]["tools"] = ["delegate_task", "read_file"]
     result = await resolve(resolver, agent_document)
     delegates = result.delegates["draft"]
-    assert "architect" in {item.agent.definition.name for item in delegates}
+    assert "researcher" in {item.agent.definition.name for item in delegates}
     assert all(item.model is None for item in delegates)
     assert all(("agent", item.agent.id) in references(result) for item in delegates)
     original = result.digests["draft"]
@@ -95,7 +95,7 @@ async def test_workflow_delegate_explicit_model_and_fallback_are_frozen(
         AgentCreate.model_validate(
             {
                 "definition": {
-                    "name": "architect",
+                    "name": "researcher",
                     "type": "sub",
                     "extends": "builtin",
                     "model_ref": "test/test-model",
@@ -104,18 +104,18 @@ async def test_workflow_delegate_explicit_model_and_fallback_are_frozen(
                 "enabled": True,
             }
         ),
-        "configured-architect",
+        "configured-researcher",
     )
     agent_document["nodes"]["draft"]["tools"] = ["delegate_task"]
     result = await resolve(resolver, agent_document)
-    architect = next(
-        item for item in result.delegates["draft"] if item.agent.definition.name == "architect"
+    researcher = next(
+        item for item in result.delegates["draft"] if item.agent.definition.name == "researcher"
     )
-    assert architect.model.model_ref == "test/test-model"
-    assert [item.model_ref for item in architect.fallbacks] == ["secondary/test-model"]
+    assert researcher.model.model_ref == "test/test-model"
+    assert [item.model_ref for item in researcher.fallbacks] == ["secondary/test-model"]
     retained = references(result)
-    assert ("provider", architect.model.provider_resource_id) in retained
-    assert ("provider", architect.fallbacks[0].provider_resource_id) in retained
+    assert ("provider", researcher.model.provider_resource_id) in retained
+    assert ("provider", researcher.fallbacks[0].provider_resource_id) in retained
 
 
 async def test_unknown_agent_is_not_replaced_by_build(resolver, agent_document):

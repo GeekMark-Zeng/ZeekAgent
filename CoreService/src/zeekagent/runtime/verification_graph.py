@@ -1,12 +1,13 @@
 """Native bounded verification scheduling with snapshot-bound report reuse."""
 
 import operator
-from typing import Annotated, Any, Protocol, TypedDict, cast
+from typing import Annotated, Any, NotRequired, Protocol, TypedDict, cast
 
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import Overwrite, Send
 
+from zeekagent.domain.serialization import content_digest
 from zeekagent.domain.verification import VerificationCheck, VerificationReport
 from zeekagent.runtime.verification_evidence import invalidated
 
@@ -24,6 +25,7 @@ class VerificationState(TypedDict):
     stabilization: int
     status: str
     messages: list[Any]
+    repaired_evidence: NotRequired[str]
 
 
 class ReviewInput(VerificationState):
@@ -49,6 +51,21 @@ class VerificationBackend(Protocol):
 def build_verification_graph(
     backend: VerificationBackend,
 ) -> CompiledStateGraph[Any, Any, Any, Any]:
+    def evidence_identity(state: VerificationState) -> str:
+        return content_digest(
+            {
+                "snapshot": state["snapshot"].get("digest"),
+                "environment": state["snapshot"].get("capture_config_digest"),
+                "checks": {
+                    name: {
+                        key: item["report"].get(key)
+                        for key in ("status", "process_ids", "affected_paths", "dependency_paths")
+                    }
+                    for name, item in state["reports"].items()
+                },
+            }
+        )
+
     async def select_pending(state: VerificationState) -> dict[str, Any]:
         snapshot = await backend.capture()
         checks = [VerificationCheck.model_validate(value) for value in state["checks"]]
@@ -76,6 +93,8 @@ def build_verification_graph(
         }
 
     def test_names(state: VerificationState) -> list[str]:
+        if getattr(backend, "parallel_checks", False):
+            return []
         return [
             value["name"]
             for value in state["checks"]
@@ -106,7 +125,8 @@ def build_verification_graph(
         names = [
             value["name"]
             for value in state["checks"]
-            if value["stage"] != "test" and value["name"] in state["pending"]
+            if (value["stage"] != "test" or getattr(backend, "parallel_checks", False))
+            and value["name"] in state["pending"]
         ]
         return [Send("review_one", {**state, "check_name": name}) for name in names] or "assess"
 
@@ -156,7 +176,12 @@ def build_verification_graph(
         }
 
     async def repair(state: VerificationState) -> dict[str, Any]:
-        return {"messages": await backend.repair(state), "repairs": state["repairs"] + 1}
+        evidence = evidence_identity(state)
+        return {
+            "messages": await backend.repair(state),
+            "repairs": state["repairs"] + 1,
+            "repaired_evidence": evidence,
+        }
 
     async def pause(state: VerificationState) -> dict[str, Any]:
         reason = (
@@ -179,6 +204,14 @@ def build_verification_graph(
             and state["original_paths"]
             and state["repairs"] < backend.max_repairs
         ):
+            return "repair"
+        if (
+            state["status"] == "blocked"
+            and getattr(backend, "repair_blocked", False)
+            and state["repairs"] < backend.max_repairs
+            and state.get("repaired_evidence") != evidence_identity(state)
+        ):
+            # Only changed inputs or new evidence justify another bounded recovery.
             return "repair"
         return "pause"
 

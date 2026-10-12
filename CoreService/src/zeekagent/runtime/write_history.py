@@ -124,7 +124,7 @@ async def snapshot_text(
         _, data = await artifacts.content(artifact.id)
         return data.decode("utf-8")
     except (ServiceError, OSError, ValueError):
-        # Missing or legacy snapshots must never make context less complete.
+        # Missing snapshots must never make context less complete.
         return None
 
 
@@ -137,7 +137,7 @@ def archived_arguments(call: dict[str, Any], artifact_id: str) -> dict[str, Any]
     for key, value in arguments.items():
         if key not in PAYLOAD_FIELDS or value is None:
             continue
-        # Keep the native batch shape and mutually exclusive legacy null fields.
+        # Keep the native batch shape when replacing archived edit payloads.
         # These historical placeholders describe archived inputs, never live edits.
         arguments[key] = [{"old_text": marker, "new_text": marker}] if key == "edits" else marker
     return arguments

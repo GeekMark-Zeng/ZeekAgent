@@ -118,6 +118,30 @@ async def test_test_writes_precede_parallel_review_and_invalidate_the_old_test_r
     assert not backend.pauses and not backend.repairs
 
 
+async def test_isolated_read_only_checks_overlap_and_keep_every_required_result():
+    started = set()
+    all_started = asyncio.Event()
+    snapshots = []
+
+    async def check(backend, selected, state):
+        started.add(selected.name)
+        snapshots.append(state["snapshot"]["digest"])
+        if len(started) == 3:
+            all_started.set()
+        await asyncio.wait_for(all_started.wait(), 2)
+        return report("blocked" if selected.name == "tests" else "passed")
+
+    backend = Backend(check)
+    backend.parallel_checks = True
+    result = await execute(backend, [("tests", "test"), ("review", "review"), ("lint", "lint")])
+    assert started == {"tests", "review", "lint"}
+    assert len(set(snapshots)) == 1
+    assert set(result["reports"]) == started
+    assert result["reports"]["tests"]["report"]["status"] == "blocked"
+    assert result["status"] == "incomplete"
+    assert len(backend.pauses) == 1
+
+
 async def test_repair_reruns_only_failed_or_affected_checks():
     async def check(backend, selected, state):
         if selected.name == "tests":
@@ -165,6 +189,50 @@ async def test_failure_without_an_original_write_set_requires_a_new_user_decisio
     result = await execute(backend, [("review", "review")], original_paths=[])
     assert result["status"] == "incomplete"
     assert backend.repairs == 0 and len(backend.pauses) == 1
+
+
+async def test_modern_missing_evidence_gets_one_primary_recovery_before_completion():
+    async def check(backend, selected, state):
+        return report("blocked" if not backend.repairs else "passed")
+
+    backend = Backend(check)
+    backend.repair_blocked = True
+    result = await execute(backend, [("tests", "test")], original_paths=[])
+    assert result["status"] == "completed"
+    assert backend.repairs == 1
+    assert backend.calls == ["tests", "tests"]
+    assert not backend.pauses
+
+
+async def test_modern_persistent_evidence_gap_does_not_repeat_primary_recovery():
+    async def check(backend, selected, state):
+        return report("blocked")
+
+    backend = Backend(check)
+    backend.repair_blocked = True
+
+    async def no_progress(state):
+        backend.repairs += 1
+        return []
+
+    backend.repair = no_progress
+    result = await execute(backend, [("tests", "test")])
+    assert result["status"] == "incomplete"
+    assert backend.repairs == 1
+    assert backend.calls == ["tests", "tests"]
+    assert len(backend.pauses) == 1
+
+
+async def test_changed_evidence_can_use_the_configured_repair_budget():
+    async def check(backend, selected, state):
+        return report("blocked" if backend.repairs < 2 else "passed")
+
+    backend = Backend(check)
+    backend.repair_blocked = True
+    result = await execute(backend, [("tests", "test")])
+    assert result["status"] == "completed"
+    assert backend.repairs == 2
+    assert not backend.pauses
 
 
 def test_explicit_project_selectors_are_respected_even_when_intent_requests_verification():

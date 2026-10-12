@@ -127,3 +127,37 @@ async def test_skill_resource_read_is_bounded_and_does_not_activate_the_entry(ex
     result = [message for message in requests[-1]["messages"] if message["role"] == "tool"][0]
     assert "First line" in result["content"] and "Second line" not in result["content"]
     assert "amber invariant" not in system_text(requests[-1])
+
+
+async def test_readonly_helper_can_read_a_skill_asset_without_a_workspace(execution):
+    from tests.integrations.test_models import chat_stream
+    from tests.runtime.test_delegation import transport
+    from tests.runtime.test_file_tools import tool_stream
+
+    runs, driver, session, requests, *_ = execution
+    _, skill = await create_skill(driver)
+    (Path(skill["source"]["path"]).parent / "guide.txt").write_text("HELPER_ASSET")
+    observed = []
+
+    async def respond(payload):
+        tool_results = [item for item in payload["messages"] if item["role"] == "tool"]
+        if "Do not assume access to the parent conversation" in system_text(payload):
+            if not tool_results:
+                return tool_stream([("read_file", {"path": f"skill://{skill['id']}/guide.txt"})])
+            observed.extend(item["content"] for item in tool_results)
+        elif not tool_results:
+            return tool_stream(
+                [
+                    (
+                        "delegate_task",
+                        {"agent": "code-reviewer", "task": "Read the example skill guide."},
+                    )
+                ]
+            )
+        return chat_stream()
+
+    transport(execution, respond)
+    run = await accept(runs, session)
+    await driver.execute(await runs.claim("helper-skill"))
+    assert (await runs.get(run.id)).status == "succeeded"
+    assert len(observed) == 1 and "HELPER_ASSET" in observed[0]

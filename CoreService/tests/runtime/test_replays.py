@@ -14,7 +14,7 @@ from zeekagent.application.checkpoints import CheckpointService
 from zeekagent.application.contexts import ContextService
 from zeekagent.application.jobs import JobService
 from zeekagent.application.replays import ReplayService
-from zeekagent.application.working_copies import WorkingCopyService
+from zeekagent.application.workspace_files import WorkspaceFileService
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.replays import PreparedReplayRequest
 from zeekagent.domain.run_resume import RunResume
@@ -26,7 +26,7 @@ def replay_service(execution):
     return ReplayService(
         runs,
         CheckpointService(runs.database, driver.connections.saver),
-        WorkingCopyService(
+        WorkspaceFileService(
             runs.database,
             driver.settings,
             JobService(runs.database),
@@ -66,7 +66,11 @@ async def test_replay_uses_old_context_and_new_run_without_rewriting_original(ex
     source = await runs.get(first.id)
     future = await runs.create_turn(
         session,
-        TurnCreate(input={"content_blocks": [{"type": "text", "text": "FUTURE_PRIVATE_CONTEXT"}]}),
+        TurnCreate(
+            input={"content_blocks": [{"type": "text", "text": "FUTURE_PRIVATE_CONTEXT"}]},
+            development_action="continue",
+            development_id=source.development_id,
+        ),
         "future",
     )
     await driver.execute(await runs.claim("future"))

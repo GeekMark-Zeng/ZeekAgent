@@ -40,7 +40,7 @@ async def test_file_reconciliation_preserves_later_edits_and_records_only_real_s
     if kind in {"edit_file", "delete_file"}:
         args = {"path": "file.txt", "expected_digest": content_digest(b"copy content")}
         if kind == "edit_file":
-            args.update(old_text="copy", new_text="expected")
+            args["edits"] = [{"old_text": "copy", "new_text": "expected"}]
     elif kind == "delete_directory":
         (root / "removed").mkdir()
         (root / "removed/data.txt").write_text("remove once")
@@ -170,7 +170,6 @@ async def test_file_reconciliation_preserves_later_edits_and_records_only_real_s
             ForkCreate(
                 preview_id=preview.body["id"],
                 history_prefix_hash=preview.body["history_prefix_hash"],
-                file_snapshot_ref=preview.body["file_snapshot_ref"],
             ),
             "fork",
         )

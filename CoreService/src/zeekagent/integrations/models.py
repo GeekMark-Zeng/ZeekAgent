@@ -177,8 +177,7 @@ class ModelFactory:
                 "output_version": "v1",
                 # Explicit model declarations replace potentially stale integration defaults.
                 "profile": {
-                    "max_input_tokens": binding.profile.context_window_tokens
-                    or binding.profile.input_token_limit,
+                    "max_input_tokens": binding.profile.context_window_tokens,
                     "max_output_tokens": binding.profile.max_output_tokens,
                     "text_inputs": True,
                     "text_outputs": True,

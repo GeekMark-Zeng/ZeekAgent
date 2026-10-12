@@ -4,7 +4,7 @@ import asyncio
 
 from tests.api.test_artifacts import app as app
 from tests.api.test_artifacts import client as client
-from tests.api.test_changesets import finish_job, prepare_project, proposal, review, submit_apply
+from tests.api.test_changesets import finish_job, prepare_project, proposal
 from tests.persistence.test_workspace_capture import init_git, native
 from zeekagent.domain.resources import UserInput
 from zeekagent.domain.runs import TurnCreate
@@ -62,62 +62,6 @@ async def test_capture_reservation_blocks_run_claim_and_replays_acceptance(app, 
     assert busy.status_code == 409
 
 
-async def test_file_to_directory_and_empty_directory_apply(app, client, tmp_path):
-    root, directory, copy = await prepare_project(app, client, tmp_path, {"parent": b"old"})
-    (directory / "parent").unlink()
-    (directory / "parent").mkdir()
-    (directory / "parent/child").write_bytes(b"new")
-    (directory / "empty").mkdir()
-    resource, files = await proposal(app, client, copy.id)
-    resource = await review(client, resource)
-    accepted = await submit_apply(client, resource, files)
-    assert accepted.status_code == 202, accepted.text
-    assert (await finish_job(app, "apply")).status == "applied"
-    assert (root / "parent/child").read_bytes() == b"new"
-    assert await asyncio.to_thread((root / "empty").is_dir)
-
-
-async def test_directory_to_file_apply_orders_children_before_parent(app, client, tmp_path):
-    root, directory, copy = await prepare_project(app, client, tmp_path, {"parent/child": b"old"})
-    (directory / "parent/child").unlink()
-    (directory / "parent").rmdir()
-    (directory / "parent").write_bytes(b"new")
-    resource, files = await proposal(app, client, copy.id)
-    resource = await review(client, resource)
-    assert (await submit_apply(client, resource, files)).status_code == 202
-    assert (await finish_job(app, "apply")).status == "applied"
-    assert (root / "parent").read_bytes() == b"new"
-
-
-async def test_rename_destination_drift_is_a_conflict_without_deleting_source(
-    app, client, tmp_path
-):
-    root, directory, copy = await prepare_project(app, client, tmp_path)
-    (directory / "a").rename(directory / "new")
-    resource, files = await proposal(app, client, copy.id)
-    resource = await review(client, resource)
-    (root / "new").write_bytes(b"user file")
-    assert (await submit_apply(client, resource, files)).status_code == 202
-    assert (await finish_job(app, "apply")).status == "conflict"
-    assert (root / "a").read_bytes() == b"old-a"
-    assert (root / "new").read_bytes() == b"user file"
-
-
-async def test_old_proposal_cannot_overwrite_a_newer_applied_baseline(app, client, tmp_path):
-    root, directory, copy = await prepare_project(app, client, tmp_path)
-    (directory / "a").write_bytes(b"first")
-    older, old_files = await proposal(app, client, copy.id)
-    (directory / "a").write_bytes(b"second")
-    newer, new_files = await proposal(app, client, copy.id, "newer")
-    newer = await review(client, newer, key="new-review")
-    assert (await submit_apply(client, newer, new_files)).status_code == 202
-    await finish_job(app, "apply")
-    older = await review(client, older, key="old-review")
-    response = await submit_apply(client, older, old_files, "old-apply")
-    assert response.status_code == 409
-    assert (root / "a").read_bytes() == b"second"
-
-
 async def test_git_proposals_include_untracked_empty_directories(app, client, tmp_path):
     root = tmp_path / "project"
     root.mkdir()
@@ -137,8 +81,6 @@ async def test_git_proposals_include_untracked_empty_directories(app, client, tm
     assert [(item["path"], item["after_state"]["kind"]) for item in files] == [
         ("empty", "directory")
     ]
-    resource = await review(client, resource)
-    assert (await submit_apply(client, resource, files)).status_code == 409
     assert await asyncio.to_thread((root / "empty").is_dir)
 
 
@@ -151,50 +93,9 @@ async def test_change_events_without_a_run_match_the_public_contract(app, client
     cursor = await app.state.events.start(scope, cursor=None, initial="tail")
     (directory / "a").write_bytes(b"changed")
     resource, _ = await proposal(app, client, copy.id)
-    await review(client, resource)
     batch = await app.state.events.read(scope, cursor)
     changes = [event for event in batch.events if event.type == "changeset.changed"]
-    assert len(changes) == 2
+    assert len(changes) == 1
     for event in changes:
         assert event.run_id is None
         assert_design_schema("ChangeSetEvent", event.model_dump(mode="json"))
-
-
-async def test_replaced_original_root_conflicts_before_any_file_write(app, client, tmp_path):
-    import shutil
-
-    root, directory, copy = await prepare_project(app, client, tmp_path)
-    (directory / "a").write_bytes(b"new-a")
-    resource, files = await proposal(app, client, copy.id)
-    resource = await review(client, resource)
-    previous = tmp_path / "old-project"
-    root.rename(previous)
-    shutil.copytree(previous, root)
-    assert (await submit_apply(client, resource, files)).status_code == 202
-    assert (await finish_job(app, "apply")).status == "conflict"
-    assert (root / "a").read_bytes() == b"old-a"
-
-
-async def test_explicit_target_refresh_allows_a_new_review_after_manual_merge(
-    app, client, tmp_path
-):
-    root, directory, copy = await prepare_project(app, client, tmp_path)
-    (root / "a").write_bytes(b"user change")
-    (directory / "a").write_bytes(b"user change plus agent change")
-    first, files = await proposal(app, client, copy.id)
-    first = await review(client, first)
-    assert (await submit_apply(client, first, files)).status_code == 202
-    assert (await finish_job(app, "apply")).status == "conflict"
-    refreshed, files = await proposal(app, client, copy.id, "refreshed", refresh=True)
-    assert refreshed["base_snapshot_id"] != first["base_snapshot_id"]
-    before = await client.get(f"/api/v1/artifacts/{files[0]['before_artifact_id']}/content")
-    assert before.content == b"user change"
-    assert (root / "a").read_bytes() == b"user change"
-    assert (directory / "a").read_bytes() == b"user change plus agent change"
-    refreshed = await review(client, refreshed, key="refreshed-review")
-    assert (await submit_apply(client, refreshed, files, "merged-apply")).status_code == 202
-    assert (await finish_job(app, "apply")).status == "applied"
-    assert (root / "a").read_bytes() == b"user change plus agent change"
-    assert (
-        await app.state.working_copies.get(copy.id)
-    ).initial_snapshot_id == copy.base_snapshot_id

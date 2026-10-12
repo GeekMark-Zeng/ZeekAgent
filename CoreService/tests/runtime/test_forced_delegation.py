@@ -8,7 +8,7 @@ from pydantic import ValidationError
 
 from tests.api.test_artifacts import PNG
 from tests.integrations.test_models import chat_stream
-from tests.runtime.test_delegation import invocation_records, transport
+from tests.runtime.test_delegation import invocation_records, question_parent, transport
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import tool_stream
 from zeekagent.application.agents import AgentService
@@ -54,12 +54,12 @@ async def test_forced_specialists_run_before_the_main_model_and_reports_are_dura
                 "content_blocks": [
                     {
                         "type": "text",
-                        "text": "@architect @code-reviewer Assess this task."
+                        "text": "@researcher @code-reviewer Assess this task."
                         if source == "text"
                         else "Assess this task.",
                     }
                 ],
-                "mentioned_agents": ["architect", "code-reviewer"] if source == "metadata" else [],
+                "mentioned_agents": ["researcher", "code-reviewer"] if source == "metadata" else [],
             }
         ),
         "forced",
@@ -98,12 +98,12 @@ async def test_forced_specialists_run_before_the_main_model_and_reports_are_dura
 @pytest.mark.parametrize(
     "text,expected",
     [
-        ("Ask @architect and @code-reviewer.", ["architect", "code-reviewer"]),
-        ("\u8bf7@architect \u5206\u6790", ["architect"]),
-        ("Email person@architect and https://example.com/@architect", []),
-        ('`@architect` and "@architect" and \\@architect', []),
-        ("```text\n@architect\n```\n> @architect\n    @architect", []),
-        ("@architect@example.org", []),
+        ("Ask @researcher and @code-reviewer.", ["researcher", "code-reviewer"]),
+        ("\u8bf7@researcher \u5206\u6790", ["researcher"]),
+        ("Email person@researcher and https://example.com/@researcher", []),
+        ('`@researcher` and "@researcher" and \\@researcher', []),
+        ("```text\n@researcher\n```\n> @researcher\n    @researcher", []),
+        ("@researcher@example.org", []),
     ],
 )
 def test_only_unquoted_explicit_mention_tokens_are_recognized(text, expected):
@@ -134,7 +134,7 @@ async def test_forced_question_resumes_same_specialist_and_publishes_one_report(
             {
                 "write_scope": {"scope": "user"},
                 "definition": {
-                    "name": "architect",
+                    "name": "researcher",
                     "type": "sub",
                     "extends": "builtin",
                     "tools": ["ask_user"],
@@ -155,7 +155,8 @@ async def test_forced_question_resumes_same_specialist_and_publishes_one_report(
     accepted = await runs.create_turn(
         session,
         TurnCreate(
-            input={"content_blocks": [{"type": "text", "text": "@architect Choose storage"}]}
+            mode=await question_parent(execution),
+            input={"content_blocks": [{"type": "text", "text": "@researcher Choose storage"}]}
         ),
         "question",
     )
@@ -201,7 +202,7 @@ async def test_steering_mention_is_dispatched_at_the_next_generation(execution):
                     expected_generation=current.generation,
                     input={
                         "content_blocks": [
-                            {"type": "text", "text": "@architect Analyze the updated task"}
+                            {"type": "text", "text": "@researcher Analyze the updated task"}
                         ]
                     },
                 ),
@@ -247,7 +248,7 @@ async def test_forced_specialist_receives_explicit_image_without_local_file_path
         TurnCreate(
             input={
                 "content_blocks": [{"type": "image", "artifact_id": image["id"], "detail": "high"}],
-                "mentioned_agents": ["architect"],
+                "mentioned_agents": ["researcher"],
             }
         ),
         "image-task",
@@ -276,7 +277,7 @@ async def test_model_delegate_cannot_read_an_unreferenced_image(execution, refer
                     (
                         "delegate_task",
                         {
-                            "agent": "architect",
+                            "agent": "researcher",
                             "task": "Analyze image",
                             "images": [{"type": "image", "artifact_id": image["id"]}],
                         },
@@ -322,7 +323,7 @@ async def test_required_images_are_not_silently_omitted_for_a_specialist(executi
             {
                 "write_scope": {"scope": "user"},
                 "definition": {
-                    "name": "architect",
+                    "name": "researcher",
                     "type": "sub",
                     "extends": "builtin",
                     "model_ref": "test/restricted-image-model",
@@ -341,7 +342,7 @@ async def test_required_images_are_not_silently_omitted_for_a_specialist(executi
         TurnCreate(
             input={
                 "content_blocks": [{"type": "image", "artifact_id": image["id"]}],
-                "mentioned_agents": ["architect"],
+                "mentioned_agents": ["researcher"],
             }
         ),
         "required-image",
@@ -355,8 +356,8 @@ async def test_bare_reference_is_rejected_when_both_builtin_and_override_are_all
     runs, driver, session, _, *_ = execution
     service = AgentService(runs.database, driver.settings)
     for name, kind, fields in [
-        ("architect", "sub", {}),
-        ("build", "main", {"sub_agents": ["builtin:architect", "user:architect"]}),
+        ("researcher", "sub", {}),
+        ("deepbuild", "main", {"sub_agents": ["builtin:researcher", "user:researcher"]}),
     ]:
         await service.create(
             AgentCreate.model_validate(
@@ -370,11 +371,11 @@ async def test_bare_reference_is_rejected_when_both_builtin_and_override_are_all
     with pytest.raises(ServiceError) as error:
         await runs.create_turn(
             session,
-            TurnCreate(input={"content_blocks": [{"type": "text", "text": "@architect Analyze"}]}),
+            TurnCreate(input={"content_blocks": [{"type": "text", "text": "@researcher Analyze"}]}),
             "ambiguous",
         )
     assert error.value.status_code == 409
-    assert set(error.value.details["candidates"]) == {"builtin:architect", "user:architect"}
+    assert set(error.value.details["candidates"]) == {"builtin:researcher", "user:researcher"}
 
 
 def test_question_answer_cannot_silently_request_a_new_specialist():
@@ -386,7 +387,7 @@ def test_question_answer_cannot_silently_request_a_new_specialist():
                 "expected_generation": 1,
                 "input": {
                     "content_blocks": [{"type": "text", "text": "yes"}],
-                    "mentioned_agents": ["architect"],
+                    "mentioned_agents": ["researcher"],
                 },
             }
         )
@@ -419,28 +420,6 @@ async def test_plan_rejects_a_writable_specialist_before_accepting_the_turn(exec
         )
     assert error.value.status_code == 403
     assert not requests
-
-
-async def test_legacy_delegation_schema_does_not_gain_image_arguments(execution):
-    runs, driver, session, requests, *_ = execution
-    original = runs.prepare_configuration
-
-    async def prepare(session, request):
-        prepared = await original(session, request)
-        return prepared.model_copy(update={"file_tool_version": 11, "forced_agent_ids": []})
-
-    runs.prepare_configuration = prepare
-    accepted = await runs.create_turn(
-        session, TurnCreate(input={"content_blocks": [{"type": "text", "text": "Hello"}]}), "legacy"
-    )
-    await driver.execute(await runs.claim("legacy"))
-    assert (await runs.get(accepted.body["run_id"])).status == "succeeded"
-    tool = next(
-        item["function"]
-        for item in requests[0]["tools"]
-        if item["function"]["name"] == "delegate_task"
-    )
-    assert "images" not in tool["parameters"]["properties"]
 
 
 async def test_specialist_image_expansion_obeys_the_projection_byte_limit(execution):

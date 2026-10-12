@@ -1,5 +1,7 @@
 """Explicit retries preserve their turn and history while creating fresh native threads."""
 
+import pytest
+
 from tests.api.contracts import assert_design_schema
 from tests.api.test_operations import unknown
 from tests.api.test_run_execution import (
@@ -14,6 +16,24 @@ from tests.api.test_workflow_runs import start
 from tests.api.test_workflow_runs import workflow_api as workflow_api
 from tests.persistence.test_workflow_versions import approval_document as approval_document
 from zeekagent.domain.runs import Run
+
+
+@pytest.mark.parametrize("mode", ["ultrabuild", "deepbuild"])
+async def test_explicit_retry_keeps_the_completed_development_identity(running_service, mode):
+    app, client, probe, session_id = running_service
+    initial = (await create_turn(client, session_id, "source", mode=mode)).json()
+    source = await wait_status(client, initial["run_id"], {"succeeded", "failed"})
+    assert source["status"] == "succeeded", source
+    response = await client.post(
+        f"/api/v1/turns/{source['turn_id']}/runs",
+        headers={"Idempotency-Key": "retry"},
+        json={"retry_of_run_id": source["id"]},
+    )
+    assert response.status_code == 202, response.text
+    resumed = await wait_status(client, response.json()["run_id"], {"succeeded", "failed"})
+    assert resumed["status"] == "succeeded", resumed
+    assert resumed["development_id"] == source["development_id"]
+    assert len(probe.requests) == 2
 
 
 async def test_retry_terminal_run_preserves_turn_and_history_and_executes_once(running_service):

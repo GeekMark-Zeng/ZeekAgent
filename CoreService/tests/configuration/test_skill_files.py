@@ -47,21 +47,13 @@ def test_standard_frontmatter_roundtrips_without_expanding_permissions():
     assert parsed.digest.startswith("sha256:")
 
 
-def test_existing_legacy_metadata_is_diagnosed_but_strict_import_rejects_it():
+def test_nonstandard_skill_metadata_is_rejected():
     data = (
         b"---\nname: example\ndescription: Use for example tasks.\ntriggers: [ignored]\n"
         b"metadata:\n  version: 1\nallowed-tools: [read_file]\n---\nKeep the full body.\n"
     )
     with pytest.raises(ServiceError):
         parse_skill(data, directory_name="example")
-    parsed = parse_skill(data, directory_name="example", strict=False)
-    assert parsed.definition.metadata == {"version": "1"}
-    assert parsed.definition.body == "Keep the full body.\n"
-    assert {item.code for item in parsed.diagnostics} >= {
-        "skill_unknown_fields",
-        "skill_metadata_normalized",
-        "legacy_skill_tools",
-    }
 
 
 def test_quoted_tool_selectors_preserve_spaces_and_windows_backslashes():
@@ -80,7 +72,7 @@ def test_quoted_tool_selectors_preserve_spaces_and_windows_backslashes():
 )
 def test_invalid_or_executable_yaml_is_rejected_without_side_effects(data, capsys):
     with pytest.raises(ServiceError):
-        parse_skill(data, strict=False)
+        parse_skill(data)
     assert capsys.readouterr().out == ""
 
 
@@ -115,7 +107,7 @@ def test_source_priority_preserves_plugin_namespaces_and_reports_bare_ambiguity(
     plugin = SkillRoot(tmp_path / "plugin", "plugin", plugin_namespace="example-plugin")
     write_skill(plugin.path)
     found = discover_skills([*roots, plugin])
-    assert len(found.skills) == 6 and found.diagnostics == []
+    assert len(found.skills) == 5 and found.diagnostics == []
     effective = effective_skills(found.skills)
     assert {item.root.scope for item in effective} == {"workspace_zeek", "plugin"}
     assert resolve_skill(found.skills, "workspace:workspace:example").root.scope == "workspace_zeek"

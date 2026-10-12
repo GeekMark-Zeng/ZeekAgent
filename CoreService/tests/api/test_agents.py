@@ -25,20 +25,20 @@ def create(client, name="custom", **kwargs):
     )
 
 
-def test_builtin_catalog_contains_two_main_and_five_sub_agents(client):
+def test_builtin_catalog_contains_build_modes_and_six_specialists(client):
     response = client.get("/api/v1/agents")
     assert response.status_code == 200, response.text
     page = response.json()
     assert_design_schema("AgentPage", page)
-    assert len(page["items"]) == 7
+    assert len(page["items"]) == 9
     assert {
         item["definition"]["name"] for item in page["items"] if item["definition"]["type"] == "main"
-    } == {"build", "plan"}
+    } == {"deepbuild", "plan", "ultrabuild"}
     assert all(
         item["source"]["scope"] == "builtin" and not item["source"]["writable"]
         for item in page["items"]
     )
-    build = next(item for item in page["items"] if item["definition"]["name"] == "build")
+    build = next(item for item in page["items"] if item["definition"]["name"] == "deepbuild")
     assert "delegate_task" in build["effective_tools"]
     assert "read_file" in build["effective_tools"]
     assert "use_skill" in build["effective_tools"]
@@ -46,6 +46,11 @@ def test_builtin_catalog_contains_two_main_and_five_sub_agents(client):
         build["effective_tools"]
     )
     assert not any(item["code"] == "unavailable_agent_tools" for item in build["diagnostics"])
+    assert not any(
+        item["code"] == "unavailable_agent_tools"
+        for agent in page["items"]
+        for item in agent["diagnostics"]
+    )
     reread = client.get(f"/api/v1/agents/{build['id']}")
     assert reread.json() == build
     assert reread.headers["ETag"] == f'"{build["version"]}"'
@@ -76,7 +81,7 @@ def test_custom_agent_catalog_distinguishes_registered_tools_from_unknown_tools(
 
 def test_inherited_tool_catalog_respects_an_explicit_empty_replacement(client):
     response = create(
-        client, "build", definition={"name": "build", "type": "main", "extends": "builtin"}
+        client, "deepbuild", definition={"name": "deepbuild", "type": "main", "extends": "builtin"}
     )
     assert response.status_code == 201, response.text
     assert {"git_commit", "git_push", "git_pull", "run_workflow"} <= set(
@@ -85,7 +90,9 @@ def test_inherited_tool_catalog_respects_an_explicit_empty_replacement(client):
     updated = client.patch(
         response.headers["Location"],
         headers={"If-Match": response.headers["ETag"]},
-        json={"definition": {"name": "build", "type": "main", "extends": "builtin", "tools": []}},
+        json={
+            "definition": {"name": "deepbuild", "type": "main", "extends": "builtin", "tools": []}
+        },
     )
     assert updated.status_code == 200, updated.text
     assert updated.json()["effective_tools"] == []
@@ -247,7 +254,7 @@ def test_builtin_can_be_disabled_but_not_rewritten_in_place(client):
     build = next(
         item
         for item in client.get("/api/v1/agents").json()["items"]
-        if item["definition"]["name"] == "build"
+        if item["definition"]["name"] == "deepbuild"
     )
     path = f"/api/v1/agents/{build['id']}"
     assert client.delete(path, headers={"If-Match": f'"{build["version"]}"'}).status_code == 403
@@ -325,13 +332,13 @@ def test_duplicate_same_layer_names_report_conflict_without_selecting_an_enabled
     assert "duplicate_agent_source" in {d["code"] for d in tester["diagnostics"]}
 
 
-def test_enable_toggle_preserves_legacy_source_bytes_and_frozen_catalog_pages(client, settings):
+def test_enable_toggle_preserves_source_bytes_and_frozen_catalog_pages(client, settings):
     folder = settings.data_dir / "agents"
     folder.mkdir()
     path = folder / "tester.yaml"
-    raw = b"# User comment\nname: tester\ntype: sub\nextends: builtin\nmodel: custom/model\n"
+    raw = b"# User comment\nname: tester\ntype: sub\nextends: builtin\nmodel_ref: custom/model\n"
     path.write_bytes(raw)
-    first = client.get("/api/v1/agents", params={"limit": 7}).json()
+    first = client.get("/api/v1/agents", params={"limit": 20}).json()
     tester = next(item for item in first["items"] if item["definition"]["name"] == "tester")
     changed = client.patch(
         f"/api/v1/agents/{tester['id']}",
@@ -343,7 +350,7 @@ def test_enable_toggle_preserves_legacy_source_bytes_and_frozen_catalog_pages(cl
     current = client.get(f"/api/v1/agents/{tester['id']}").json()
     assert current["version"] == changed.json()["version"]
     frozen = client.get(
-        "/api/v1/agents", params={"snapshot_cursor": first["snapshot_cursor"], "limit": 7}
+        "/api/v1/agents", params={"snapshot_cursor": first["snapshot_cursor"], "limit": 20}
     ).json()
     assert frozen["items"] == first["items"]
 

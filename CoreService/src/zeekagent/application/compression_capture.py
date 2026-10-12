@@ -67,7 +67,7 @@ async def capture(
             )
         )
     except ServiceError as error:
-        if error.code != ErrorCode.PAYLOAD_TOO_LARGE or configuration.file_tool_version < 30:
+        if error.code != ErrorCode.PAYLOAD_TOO_LARGE:
             raise
         return await capture_large(
             transaction,
@@ -131,9 +131,7 @@ async def capture(
             "The selected prefix contains an incomplete or incompatible message group.",
             409,
         )
-    tail = await assembler.project(
-        retained, profile, has_user_context=True
-    )
+    tail = await assembler.project(retained, profile, has_user_context=True)
     text = canonical_json(
         [
             {

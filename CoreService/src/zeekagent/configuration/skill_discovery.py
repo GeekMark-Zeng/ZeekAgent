@@ -11,11 +11,10 @@ from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.serialization import sha256_hex
 
 SkillScope = Literal[
-    "builtin", "legacy", "user_common", "user_zeek", "workspace_common", "workspace_zeek", "plugin"
+    "builtin", "user_common", "user_zeek", "workspace_common", "workspace_zeek", "plugin"
 ]
 PRIORITY = {
     "builtin": 0,
-    "legacy": 1,
     "user_common": 2,
     "user_zeek": 3,
     "workspace_common": 4,
@@ -88,8 +87,6 @@ def skill_roots(
     builtin: Path | None = None,
 ) -> list[SkillRoot]:
     result = [SkillRoot(builtin, "builtin")] if builtin else []
-    if workspace is not None:
-        result.append(SkillRoot(workspace / ".agent" / "skills", "legacy", workspace_id))
     result.extend(
         [
             SkillRoot(home / ".agents" / "skills", "user_common"),
@@ -151,9 +148,7 @@ def discover_skills(
                 try:
                     if not (directory / "SKILL.md").exists():
                         continue
-                    parsed = read_skill(
-                        directory, strict=False, allow_shared_inodes=root.scope == "builtin"
-                    )
+                    parsed = read_skill(directory, allow_shared_inodes=root.scope == "builtin")
                     definition_bytes += parsed.byte_length
                     if definition_bytes > max_definition_bytes:
                         raise ServiceError(

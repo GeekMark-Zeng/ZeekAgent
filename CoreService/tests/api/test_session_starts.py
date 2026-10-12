@@ -24,7 +24,7 @@ from zeekagent.persistence.run_tables import runs
 @pytest.fixture
 async def start_service(tmp_path, request):
     document = {
-        "settings": {"default_model_ref": "test/test-model"},
+        "settings": {"default_model_ref": "test/test-model", "default_agent": "deepbuild"},
         "providers": {
             "test": {
                 "enabled": True,
@@ -116,7 +116,7 @@ async def test_first_message_returns_provisional_title_then_publishes_generated_
     value = response.json()
     assert_design_schema("SessionStarted", value)
     assert value["session"]["title"] == body()["input"]["content_blocks"][0]["text"]
-    assert value["title_usage"]["source"] == "unavailable"
+    assert "title_usage" not in value
     final = await wait_status(client, value["run"]["run_id"], {"succeeded", "failed"})
     assert final["status"] == "succeeded", final
     job = await wait_job(client, value["title_job_id"])
@@ -418,6 +418,23 @@ async def test_missing_model_rejects_creation_without_calling_provider(start_ser
     assert response.json()["error"]["details"]["configuration_required"] == "model_ref"
     assert await counts(app) == [0, 0, 0, 0]
     assert controls["calls"] == []
+
+
+async def test_first_message_without_a_configured_mode_defaults_to_deepbuild(start_service):
+    app, client, controls, path, document = start_service
+    document["settings"].pop("default_agent")
+    path.write_text(json.dumps(document), encoding="utf-8")
+    response = await client.post(
+        "/api/v1/sessions", json=body(), headers={"Idempotency-Key": "no-mode"}
+    )
+    assert response.status_code == 201, response.text
+    value = response.json()
+    assert value["session"]["mode"] == "deepbuild"
+    final = await wait_status(client, value["run"]["run_id"], {"succeeded", "failed"})
+    assert final["status"] == "succeeded", final
+    assert final["mode"] == "deepbuild"
+    await wait_job(client, value["title_job_id"])
+    assert len(controls["calls"]) == 2
 
 
 async def test_first_run_waits_for_working_copy_and_uses_workspace_default_agent(

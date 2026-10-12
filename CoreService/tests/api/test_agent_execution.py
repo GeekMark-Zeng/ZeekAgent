@@ -14,7 +14,9 @@ from zeekagent.config import AppSettings
 
 async def test_custom_main_agent_can_be_selected_by_qualified_name_and_executed(tmp_path):
     definition = binding("openai_chat").provider.model_dump(mode="json")
-    definition["model_profiles"][0]["max_input_tokens"] = 16384
+    definition["model_profiles"][0]["context_window_tokens"] = (
+        16384 + definition["model_profiles"][0]["max_output_tokens"]
+    )
     (tmp_path / "config.yaml").write_text(
         json.dumps(
             {
@@ -64,7 +66,7 @@ async def test_custom_main_agent_can_be_selected_by_qualified_name_and_executed(
             run = (await create_turn(client, session.json()["id"], "turn")).json()
             final = await wait_status(client, run["run_id"], {"succeeded", "failed"})
             assert final["status"] == "succeeded", final
-            assert "EXPLAINER_SYSTEM_PROMPT" in requests[0]["messages"][0]["content"]
+            assert "EXPLAINER_SYSTEM_PROMPT" in json.dumps(requests[0]["messages"][0]["content"])
             assert not requests[0].get("tools")
             context = (await client.get(f"/api/v1/sessions/{session.json()['id']}/context")).json()
             assert context["agent_sources"][0]["id"] == agent.json()["id"]

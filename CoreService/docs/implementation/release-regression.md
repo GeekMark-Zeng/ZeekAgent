@@ -50,7 +50,7 @@ API 为 rc.67：151 操作/113 路径/313 Schema；YAML/JSON 一致且有持续�
 
 八个跳过均保留：四个真实 Docker 容器测试缺少引擎/镜像，四个符号链接场景缺少本机所需权限。测试使用的模拟远端、原生 SDK 进程和真实回环 MCP 服务不等同于供应商在线账号验收。
 
-基线运行命令为 `python -m pytest -q --tb=short --junitxml=...`，SDK 数据目录由 `ZEEK_TEST_SDK_DATA` 显式指定；续跑按原收集列表中未确认节点分组，关闭 pytest 缓存。被忽略的本机日志在 `.tmp/provider-resolution/`，后续专项在 `.tmp/provider-final/`。这些路径是本次证据的本机位置，不是分发包的一部分；CI/其他机器需重新生成自己的验收证据。
+基线运行命令为 `python -m pytest -q --tb=short --junitxml=...`，SDK 数据目录由 `ZEEK_TEST_SDK_DATA` 显式指定；续跑按原收集列表中未确认节点分组，关闭 pytest 缓存。被忽略的本机日志在 仓库根目录 `.dev/core-service/{logs,reports}/imported/tmp/provider-resolution/`，后续专项在 `.dev/core-service/{logs,reports}/imported/tmp/provider-final/`。这些路径是本次证据的本机位置，不是分发包的一部分；CI/其他机器需重新生成自己的验收证据。
 
 ## 业务写入排队
 

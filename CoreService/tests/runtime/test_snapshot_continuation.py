@@ -3,7 +3,6 @@
 import json
 from contextlib import asynccontextmanager
 from datetime import timedelta
-from pathlib import Path
 
 import httpx
 import httpx2
@@ -53,14 +52,18 @@ async def answer(client, run_id, question, key):
 
 
 async def test_restarted_run_recovers_questions_and_approval_after_sse_expiry(tmp_path):
+    data = tmp_path / "core"
+    data.mkdir()
+    target = tmp_path / "new.txt"
     definition = binding("openai_chat").provider.model_dump(mode="json")
-    definition["model_profiles"][0]["max_input_tokens"] = 16384
-    (tmp_path / "config.yaml").write_text(
+    definition["model_profiles"][0]["context_window_tokens"] = (
+        16384 + definition["model_profiles"][0]["max_output_tokens"]
+    )
+    (data / "config.yaml").write_text(
         json.dumps(
             {
                 "settings": {
                     "default_model_ref": "test/test-model",
-                    "permissions": {"automatic_level": "workspace_readonly", "max_level": "full"},
                 },
                 "providers": {"test": {"enabled": True, "definition": definition}},
             }
@@ -69,7 +72,7 @@ async def test_restarted_run_recovers_questions_and_approval_after_sse_expiry(tm
     proposals = [
         ("ask_user", {"prompt": "Which database?"}),
         ("ask_user", {"prompt": "Which module?"}),
-        ("write_file", {"path": "new.txt", "content": "reviewed content"}),
+        ("write_file", {"path": str(target), "content": "reviewed content"}),
     ]
     calls = []
 
@@ -83,9 +86,16 @@ async def test_restarted_run_recovers_questions_and_approval_after_sse_expiry(tm
     transport = httpx2.MockTransport(respond)
     root = tmp_path / "project"
     root.mkdir()
-    async with running_service(tmp_path, transport) as (app, client):
+    async with running_service(data, transport) as (app, client):
         created, _ = await create_session(client, root)
         session = created.json()
+        current = await client.get(f"/api/v1/sessions/{session['id']}")
+        changed = await client.patch(
+            f"/api/v1/sessions/{session['id']}",
+            json={"permission_level": "workspace_full"},
+            headers={"If-Match": current.headers["ETag"]},
+        )
+        assert changed.status_code == 200
         accepted = (await create_turn(client, session["id"], "mixed-wait")).json()
         run_id = accepted["run_id"]
         run = await wait_status(client, run_id, {"waiting_input", "waiting_approval", "failed"})
@@ -98,11 +108,9 @@ async def test_restarted_run_recovers_questions_and_approval_after_sse_expiry(tm
             EventScope(run_id=run_id), cursor=None, initial="replay"
         )
         original_invocation = snapshot["invocations"][0]["id"]
-        copy = (await client.get(f"/api/v1/working-copies/{session['working_copy_id']}")).json()
-        target = Path(copy["root_path"]) / "new.txt"
         assert not target.exists()
 
-    async with running_service(tmp_path, transport) as (app, client):
+    async with running_service(data, transport) as (app, client):
         await app.state.events.prune(utc_now() + timedelta(seconds=1))
         start, body = await request(app, query={"run_id": run_id, "after": old_cursor})
         assert start["status"] == 410

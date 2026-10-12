@@ -14,17 +14,12 @@ from tests.runtime.test_verification_pipeline import configure, schema_name, sta
 from zeekagent.application.execution_reads import ExecutionReads
 
 
-async def setup_review(execution, tmp_path, *, native=True, version=37):
+async def setup_review(execution, tmp_path, *, native=True):
     session = await configure(execution, tmp_path)
     document = json.loads(execution[4].read_text())
     document["providers"]["test"]["definition"]["model_profiles"][0]["structured_output"] = native
+    document["settings"]["pipeline"]["verification"]["max_repairs"] = 0
     execution[4].write_text(json.dumps(document))
-    prepare = execution[0].prepare_configuration
-
-    async def frozen(session, request):
-        return (await prepare(session, request)).model_copy(update={"file_tool_version": version})
-
-    execution[0].prepare_configuration = frozen
     return session
 
 
@@ -100,20 +95,6 @@ async def test_repeated_invalid_reports_block_verification_after_two_formatting_
     assert failed["error"]["code"] == "verification_report_invalid"
     assert failed["error"]["details"]["formatting_retries"] == 2
     assert "private" not in json.dumps(failed["error"])
-
-
-async def test_frozen_legacy_verification_keeps_its_original_failure_behavior(execution, tmp_path):
-    session = await setup_review(execution, tmp_path, version=36)
-
-    async def respond(payload):
-        if len(execution[3]) == 1:
-            return tool_stream([("write_file", {"path": "guide.md", "content": "Saved guide."})])
-        return chat_stream()
-
-    transport(execution, respond)
-    run = await start(execution, session)
-    assert run.status == "failed"
-    assert sum(schema_name(payload) == "VerificationReport" for payload in execution[3]) == 1
 
 
 async def test_formatting_cannot_turn_a_recorded_failure_into_a_pass(execution, tmp_path):

@@ -1,6 +1,5 @@
 """Sessions execute against the registered workspace without a materialized directory."""
 
-import asyncio
 from pathlib import Path
 
 import pytest
@@ -86,63 +85,8 @@ async def test_delete_session_keeps_direct_files_and_other_session(app, client, 
     assert (await client.get(f"/api/v1/sessions/{second.json()['id']}")).status_code == 200
 
 
-async def legacy_session(app, client, root):
-    from zeekagent.application.working_copies import WorkingCopyService
-
-    direct = app.state.working_copies
-    legacy = WorkingCopyService(direct.database, direct.settings, direct.jobs, direct.artifacts)
-    response, _ = await create_session(client, root)
-    lease = await app.state.jobs.claim_next({"working_copy"})
-    result = await legacy.execute(lease)
-    await app.state.jobs.finish(lease, "succeeded", result=result)
-    from sqlalchemy import update
-
-    from zeekagent.persistence.working_copy_tables import working_copies
-
-    copy = await direct.get(response.json()["working_copy_id"])
-    copy.storage_mode = "managed"
-    async with direct.database.transaction() as transaction:
-        await transaction.connection.execute(
-            update(working_copies)
-            .where(working_copies.c.id == copy.id)
-            .values(snapshot_json=copy.model_dump(mode="json"))
-        )
-    return response.json(), copy
-
-
-async def test_legacy_session_rebinds_after_files_have_been_recovered(app, client, tmp_path):
-    root = tmp_path / "project"
-    root.mkdir()
-    (root / "main.py").write_text("original")
-    session, old = await legacy_session(app, client, root)
-    (Path(old.root_path) / "main.py").write_text("recovered")
-    (root / "main.py").write_text("recovered")
-    await queue_run(app, session, "next")
-    current = await app.state.working_copies.get(old.id)
-    assert current.storage_mode == "workspace"
-    assert Path(current.root_path) == root.resolve()
-    assert await asyncio.to_thread(Path(old.root_path).is_dir)
-
-
-async def test_legacy_session_preserves_unrecovered_files_and_reports_both_roots(
-    app, client, tmp_path
-):
-    from zeekagent.domain.errors import ServiceError
-
-    root = tmp_path / "project"
-    root.mkdir()
-    session, old = await legacy_session(app, client, root)
-    (Path(old.root_path) / "main.py").write_text("unrecovered")
-    with pytest.raises(ServiceError, match="Recover") as error:
-        await queue_run(app, session, "next")
-    assert error.value.status_code == 409
-    assert error.value.details["workspace_root"] == str(root.resolve())
-    assert (Path(old.root_path) / "main.py").read_text() == "unrecovered"
-    assert not (root / "main.py").exists()
-
-
 async def test_direct_changes_are_inspectable_but_cannot_be_applied_again(app, client, tmp_path):
-    from tests.api.test_changesets import proposal, review, submit_apply
+    from tests.api.test_changesets import proposal
 
     root = tmp_path / "project"
     root.mkdir()
@@ -152,10 +96,9 @@ async def test_direct_changes_are_inspectable_but_cannot_be_applied_again(app, c
     (root / "main.py").write_text("after")
     resource, files = await proposal(app, client, session.json()["working_copy_id"])
     assert [item["path"] for item in files] == ["main.py"]
-    resource = await review(client, resource)
-    response = await submit_apply(client, resource, files)
-    assert response.status_code == 409, response.text
-    assert "already" in response.json()["error"]["message"]
+    assert not {"decision", "applied"}.intersection(files[0])
+    response = await client.post(f"/api/v1/changesets/{resource['id']}/apply", json={})
+    assert response.status_code == 404
     assert (root / "main.py").read_text() == "after"
 
 

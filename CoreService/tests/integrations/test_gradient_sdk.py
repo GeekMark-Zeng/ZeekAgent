@@ -29,5 +29,3 @@ async def test_gradient_malformed_stream_is_a_failure_not_error_text(common_sdk,
         with pytest.raises(ServiceError) as failure:
             await model.ainvoke("Hello")
     assert "private-invalid-json" not in str(failure.value)
-
-

@@ -10,6 +10,7 @@ from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_mutations import effect_rows, services
 from tests.runtime.test_file_tools import install_transport, workspace_session
 from zeekagent.application.agents import AgentService
+from zeekagent.application.approvals import ApprovalService
 from zeekagent.application.contexts import ContextService
 from zeekagent.application.resources import ResourceService
 from zeekagent.domain.agents import AgentCreate, AgentPatch
@@ -72,8 +73,8 @@ async def test_agent_model_and_prompt_are_frozen_until_the_next_turn(execution):
     await driver.execute(await runs.claim("first"))
     assert (await runs.get(run.id)).status == "succeeded"
     assert requests[0]["model"] == "agent-model"
-    assert "FROZEN_CUSTOM_PROMPT" in requests[0]["messages"][0]["content"]
-    assert "NEXT_CUSTOM_PROMPT" not in requests[0]["messages"][0]["content"]
+    assert "FROZEN_CUSTOM_PROMPT" in json.dumps(requests[0]["messages"][0]["content"])
+    assert "NEXT_CUSTOM_PROMPT" not in json.dumps(requests[0]["messages"][0]["content"])
     context = await ContextService(runs.database).get(session_id=session)
     assert [(item.id, item.version) for item in context.agent_sources] == [
         (agent["id"], agent["version"])
@@ -82,7 +83,7 @@ async def test_agent_model_and_prompt_are_frozen_until_the_next_turn(execution):
     await driver.execute(await runs.claim("second"))
     assert (await runs.get(second.id)).status == "succeeded"
     assert requests[-1]["model"] == "test-model"
-    assert "NEXT_CUSTOM_PROMPT" in requests[-1]["messages"][0]["content"]
+    assert "NEXT_CUSTOM_PROMPT" in json.dumps(requests[-1]["messages"][0]["content"])
     assert (await runs.configuration(second.id)).agent_binding.version == changed.body["version"]
 
 
@@ -158,19 +159,40 @@ async def test_live_agent_reductions_stop_file_writes_even_with_frozen_full_perm
         assert "write_file" not in {item["function"]["name"] for item in requests[0]["tools"]}
 
 
-async def test_workspace_full_agent_cannot_obtain_native_shell_through_approval(
+async def test_custom_workspace_agent_cannot_escalate_past_its_hard_host_ceiling(
     execution, tmp_path
 ):
     runs, driver, *_ = execution
+    _, _, _, resources = await custom_session(
+        execution, permission="workspace_full", tools=["run_shell"]
+    )
     session = await workspace_session(execution, tmp_path / "project")
-    requests = install_transport(execution, [("run_shell", {"command": "echo forbidden"})])
+    current = await resources.get_session(session)
+    await resources.update_session(session, SessionPatch(mode="custom"), current.version)
+    requests = install_transport(
+        execution,
+        [
+            (
+                "run_shell",
+                {
+                    "command": "echo forbidden",
+                    "sandbox_permissions": "require_escalated",
+                    "justification": "Request host execution beyond this custom agent's ceiling.",
+                },
+            )
+        ],
+    )
     run = await accept(runs, session)
     await driver.execute(await runs.claim("native-ceiling"))
     assert (await runs.get(run.id)).status == "succeeded"
     assert await effect_rows(runs, run.id) == []
     assert not driver.processes.active
+    approvals = await ApprovalService(runs.database).list(
+        run_id=run.id, job_id=None, status=None, limit=10, cursor=None, snapshot_cursor=None
+    )
+    assert approvals.items == []
     tool = next(message for message in requests[-1]["messages"] if message["role"] == "tool")
-    assert "ceiling" in tool["content"]
+    assert "hard permission ceiling" in tool["content"] and "agent" in tool["content"]
 
 
 async def test_session_and_active_run_references_protect_the_selected_agent(execution):
@@ -181,7 +203,7 @@ async def test_session_and_active_run_references_protect_the_selected_agent(exec
         await agents.change(agent["id"], None, agent["version"])
     assert {session, run.id} <= set(error.value.details["referenced_by"])
     current = await resources.get_session(session)
-    await resources.update_session(session, SessionPatch(mode="build"), current.version)
+    await resources.update_session(session, SessionPatch(mode="deepbuild"), current.version)
     with pytest.raises(ServiceError) as error:
         await agents.change(agent["id"], None, agent["version"])
     assert error.value.details["referenced_by"] == [run.id]

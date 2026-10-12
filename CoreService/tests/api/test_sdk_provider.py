@@ -66,7 +66,9 @@ async def test_http_turn_uses_the_installed_sdk_and_retains_observed_context(
         ) as client:
             value = selected_runtime(reference).provider.model_dump(mode="json")
             value["name"] = "sdk-" + unique
-            value["model_profiles"][0]["max_input_tokens"] = 16384
+            value["model_profiles"][0]["context_window_tokens"] = (
+                16384 + value["model_profiles"][0]["max_output_tokens"]
+            )
             provider = await create(client, key=unique, definition=value)
             assert provider.status_code == 201, provider.text
             assert provider.json()["diagnostics"] == []

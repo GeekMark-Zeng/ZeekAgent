@@ -14,9 +14,8 @@ from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_mutations import services
 from tests.runtime.test_file_tools import tool_stream, workspace_session
-from tests.runtime.test_shell_tools import approve, python_command
+from tests.runtime.test_shell_tools import python_command
 from zeekagent.application.agents import AgentService
-from zeekagent.application.approvals import ApprovalService
 from zeekagent.application.contexts import ContextService
 from zeekagent.application.history import HistoryService
 from zeekagent.application.memories import MemoryService
@@ -62,6 +61,28 @@ def transport(execution, respond):
     )
 
 
+async def question_parent(execution):
+    runs, driver, *_ = execution
+    await AgentService(runs.database, driver.settings).create(
+        AgentCreate.model_validate(
+            {
+                "write_scope": {"scope": "user"},
+                "definition": {
+                    "name": "question-parent",
+                    "type": "main",
+                    "description": "Question routing fixture",
+                    "system_prompt": "Delegate the requested investigation.",
+                    "permission": "full",
+                    "tools": ["delegate_task", "ask_user"],
+                    "sub_agents": ["researcher"],
+                },
+            }
+        ),
+        "question-parent",
+    )
+    return "user:question-parent"
+
+
 async def test_parallel_specialists_have_independent_inputs_events_and_context_sources(execution):
     runs, driver, session, requests, *_ = execution
     both = asyncio.Event()
@@ -79,7 +100,7 @@ async def test_parallel_specialists_have_independent_inputs_events_and_context_s
         if not any(message["role"] == "tool" for message in payload["messages"]):
             return tool_stream(
                 [
-                    ("delegate_task", {"agent": "architect", "task": "ONLY_ARCHITECT_TASK"}),
+                    ("delegate_task", {"agent": "researcher", "task": "ONLY_RESEARCH_TASK"}),
                     ("delegate_task", {"agent": "code-reviewer", "task": "ONLY_REVIEW_TASK"}),
                 ]
             )
@@ -96,7 +117,7 @@ async def test_parallel_specialists_have_independent_inputs_events_and_context_s
     assert len(children) == 2
     assert all(len(request["messages"]) == 2 for request in children)
     assert {request["messages"][1]["content"] for request in children} == {
-        "ONLY_ARCHITECT_TASK",
+        "ONLY_RESEARCH_TASK",
         "ONLY_REVIEW_TASK",
     }
     root = next(record for record in records if record["kind"] == "main_agent")
@@ -136,59 +157,6 @@ async def test_parallel_specialists_have_independent_inputs_events_and_context_s
     )
 
 
-async def test_specialist_file_writes_stay_inside_declared_paths(execution, tmp_path):
-    runs, driver, _, requests, *_ = execution
-    session = await workspace_session(execution, tmp_path / "project")
-
-    async def respond(payload):
-        is_child = "Do not assume access to the parent conversation" in json.dumps(
-            payload["messages"][0]["content"]
-        )
-        has_tools = any(message["role"] == "tool" for message in payload["messages"])
-        if is_child and not has_tools:
-            return tool_stream(
-                [
-                    ("write_file", {"path": "allowed.txt", "content": "written"}),
-                    ("write_file", {"path": "denied.txt", "content": "forbidden"}),
-                ]
-            )
-        if not is_child and not has_tools:
-            return tool_stream(
-                [
-                    (
-                        "delegate_task",
-                        {
-                            "agent": "devops",
-                            "task": "Write assigned files",
-                            "writable_paths": ["allowed.txt"],
-                        },
-                    )
-                ]
-            )
-        return chat_stream()
-
-    transport(execution, respond)
-    run = await accept(runs, session)
-    await driver.execute(await runs.claim("file-delegate"))
-    assert (await runs.get(run.id)).status == "succeeded", requests
-    working_copy, *_ = await services(execution, session)
-    assert (Path(working_copy.root_path) / "allowed.txt").read_text() == "written", requests
-    assert not (Path(working_copy.root_path) / "denied.txt").exists()
-    assert not (tmp_path / "project" / "allowed.txt").exists()
-    child = next(
-        item for item in await invocation_records(runs, run.id) if item["kind"] == "subagent"
-    )
-    assert child["artifact_ids"]
-    artifact = await driver.processes.artifacts.get(child["artifact_ids"][0])
-    assert artifact.filename == "allowed.txt"
-    result = next(
-        json.loads(message["content"])
-        for message in requests[-1]["messages"]
-        if message["role"] == "tool"
-    )
-    assert result["artifact_ids"] == child["artifact_ids"]
-
-
 async def test_specialist_question_resumes_original_invocation_without_repeating_models(execution):
     runs, driver, session, requests, *_ = execution
     await AgentService(runs.database, driver.settings).create(
@@ -196,7 +164,7 @@ async def test_specialist_question_resumes_original_invocation_without_repeating
             {
                 "write_scope": {"scope": "user"},
                 "definition": {
-                    "name": "architect",
+                    "name": "researcher",
                     "type": "sub",
                     "extends": "builtin",
                     "tools": ["ask_user"],
@@ -218,12 +186,12 @@ async def test_specialist_question_resumes_original_invocation_without_repeating
                 return tool_stream([("ask_user", {"prompt": "Which storage?"})])
         elif not has_tools:
             return tool_stream(
-                [("delegate_task", {"agent": "architect", "task": "Choose storage"})]
+                [("delegate_task", {"agent": "researcher", "task": "Choose storage"})]
             )
         return chat_stream()
 
     transport(execution, respond)
-    run = await accept(runs, session)
+    run = await accept(runs, session, mode=await question_parent(execution))
     await driver.execute(await runs.claim("question"))
     current = await runs.get(run.id)
     assert current.status == "waiting_input", requests
@@ -288,7 +256,7 @@ async def test_delegate_concurrency_limit_is_shared_by_parallel_tool_calls(execu
         elif not any(message["role"] == "tool" for message in payload["messages"]):
             return tool_stream(
                 [
-                    ("delegate_task", {"agent": "architect", "task": f"Assignment {i}"})
+                    ("delegate_task", {"agent": "researcher", "task": f"Assignment {i}"})
                     for i in range(4)
                 ]
             )
@@ -333,7 +301,7 @@ async def test_plan_parent_cannot_lend_its_plan_write_exception_to_a_specialist(
                 [
                     (
                         "delegate_task",
-                        {"agent": "devops", "task": "Write a plan", "writable_paths": ["."]},
+                        {"agent": "devops", "task": "Write a plan"},
                     )
                 ]
             )
@@ -361,7 +329,7 @@ async def test_specialist_uses_its_frozen_model_and_model_capabilities(execution
             {
                 "write_scope": {"scope": "user"},
                 "definition": {
-                    "name": "architect",
+                    "name": "researcher",
                     "type": "sub",
                     "extends": "builtin",
                     "model_ref": "test/special-model",
@@ -376,7 +344,7 @@ async def test_specialist_uses_its_frozen_model_and_model_capabilities(execution
             payload["messages"][0]["content"]
         )
         if not is_child and not any(message["role"] == "tool" for message in payload["messages"]):
-            return tool_stream([("delegate_task", {"agent": "architect", "task": "Analyze"})])
+            return tool_stream([("delegate_task", {"agent": "researcher", "task": "Analyze"})])
         return chat_stream()
 
     transport(execution, respond)
@@ -393,7 +361,7 @@ async def test_specialist_uses_its_frozen_model_and_model_capabilities(execution
     assert context.model_ref == "test/special-model" and context.max_input_tokens == 16384
 
 
-async def test_live_parent_tool_removal_prevents_an_inflight_specialist_write(execution, tmp_path):
+async def test_live_parent_tool_removal_prevents_an_inflight_specialist_read(execution, tmp_path):
     runs, driver, _, requests, *_ = execution
     session = await workspace_session(execution, tmp_path / "project")
     agents = AgentService(runs.database, driver.settings)
@@ -402,7 +370,7 @@ async def test_live_parent_tool_removal_prevents_an_inflight_specialist_write(ex
             AgentCreate.model_validate(
                 {
                     "write_scope": {"scope": "user"},
-                    "definition": {"name": "build", "type": "main", "extends": "builtin"},
+                    "definition": {"name": "deepbuild", "type": "main", "extends": "builtin"},
                 }
             ),
             "live-parent",
@@ -417,18 +385,16 @@ async def test_live_parent_tool_removal_prevents_an_inflight_specialist_write(ex
         if is_child and not has_tools:
             await agents.change(
                 parent["id"],
-                AgentPatch(
-                    definition={**parent["definition"], "tools": ["delegate_task", "read_file"]}
-                ),
+                AgentPatch(definition={**parent["definition"], "tools": ["delegate_task"]}),
                 parent["version"],
             )
-            return tool_stream([("write_file", {"path": "revoked.txt", "content": "denied"})])
+            return tool_stream([("read_file", {"path": "file.txt"})])
         if not is_child and not has_tools:
             return tool_stream(
                 [
                     (
                         "delegate_task",
-                        {"agent": "devops", "task": "Write", "writable_paths": ["revoked.txt"]},
+                        {"agent": "code-reviewer", "task": "Read file.txt"},
                     )
                 ]
             )
@@ -473,7 +439,7 @@ async def test_frozen_specialist_model_protects_provider_after_source_changes(ex
                 {
                     "write_scope": {"scope": "user"},
                     "definition": {
-                        "name": "architect",
+                        "name": "researcher",
                         "type": "sub",
                         "extends": "builtin",
                         "model_ref": "special/test-model",
@@ -495,14 +461,14 @@ async def test_frozen_specialist_model_protects_provider_after_source_changes(ex
     assert "run:" + run.id in error.value.details["dependencies"]
 
 
-async def test_cancelling_parent_stops_specialist_background_process_and_waits_for_cleanup(
+async def test_cancelling_parent_stops_specialist_validation_process_and_waits_for_cleanup(
     execution, tmp_path
 ):
     runs, driver, _, requests, *_ = execution
     await MemoryService(runs.database, driver.connections.store).initialize()
     session = await workspace_session(execution, tmp_path / "project")
     agents = AgentService(runs.database, driver.settings)
-    for name, kind in [("build", "main"), ("devops", "sub")]:
+    for name, kind in [("deepbuild", "main"), ("tester", "sub")]:
         await agents.create(
             AgentCreate.model_validate(
                 {
@@ -527,12 +493,9 @@ async def test_cancelling_parent_stops_specialist_background_process_and_waits_f
             return tool_stream(
                 [
                     (
-                        "run_shell",
+                        "run_validation",
                         {
                             "command": python_command("import time; time.sleep(20)"),
-                            "background": True,
-                            "sandbox_permissions": "require_escalated",
-                            "justification": "Exercise reviewed host command cancellation.",
                         },
                     )
                 ]
@@ -543,9 +506,8 @@ async def test_cancelling_parent_stops_specialist_background_process_and_waits_f
                     (
                         "delegate_task",
                         {
-                            "agent": "devops",
+                            "agent": "tester",
                             "task": "Run assigned command",
-                            "writable_paths": ["."],
                         },
                     )
                 ]
@@ -554,20 +516,7 @@ async def test_cancelling_parent_stops_specialist_background_process_and_waits_f
 
     transport(execution, respond)
     run = await accept(runs, session)
-    await driver.execute(await runs.claim("shell-approval"))
-    assert (await runs.get(run.id)).status == "waiting_approval", [
-        message
-        for payload in requests
-        for message in payload["messages"]
-        if message["role"] == "tool"
-    ]
-    approvals = ApprovalService(runs.database)
-    approvals.on_resolution = RunContinuationService(runs, driver.connections.saver).queue_approval
-    pending = await approvals.list(
-        run_id=run.id, job_id=None, status=None, limit=50, cursor=None, snapshot_cursor=None
-    )
-    await approve(approvals, pending.items[0])
-    task = asyncio.create_task(driver.execute(await runs.claim("background")))
+    task = asyncio.create_task(driver.execute(await runs.claim("validation")))
     for _ in range(200):
         page = await driver.processes.list_run(run.id, limit=50, cursor=None, snapshot_cursor=None)
         if page.items and page.items[0]["status"] == "running":

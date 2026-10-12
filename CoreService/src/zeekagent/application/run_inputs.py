@@ -85,12 +85,6 @@ class RunInputService:
                     )
                 }
                 targets = requested_delegates(request.input, configuration.subagent_bindings, known)
-                if targets and configuration.file_tool_version < 12:
-                    raise ServiceError(
-                        ErrorCode.DEPENDENCY_UNAVAILABLE,
-                        "Start a new run to use forced delegation.",
-                        503,
-                    )
                 if targets and (
                     configuration.tool_permissions is None
                     or any(

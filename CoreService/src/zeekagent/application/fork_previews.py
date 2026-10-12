@@ -178,7 +178,7 @@ class ForkPreviewService:
             effective,
             ModelProfile(
                 name="structural-fork-projection",
-                max_input_tokens=1,
+                context_window_tokens=2,
                 max_output_tokens=1,
                 vision=True,
                 tool_calling=True,

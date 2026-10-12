@@ -39,7 +39,7 @@ class WorkingCopySettings(StrictModel):
 
 
 class WorkingCopy(Resource):
-    storage_mode: Literal["managed", "workspace"] = "managed"
+    storage_mode: Literal["workspace"] = "workspace"
     workspace_id: str
     session_id: str
     root_path: str

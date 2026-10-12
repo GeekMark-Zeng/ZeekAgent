@@ -19,7 +19,9 @@ async def test_small_fallback_is_skipped_and_larger_fallback_can_complete(fallba
     config = json.loads(path.read_text())
     small = config["providers"]["backup"]["definition"]
     large = json.loads(json.dumps(small))
-    small["model_profiles"][0]["max_input_tokens"] = 1
+    small["model_profiles"][0]["context_window_tokens"] = (
+        1 + small["model_profiles"][0]["max_output_tokens"]
+    )
     large["name"] = "large"
     large["model_profiles"][0]["name"] = "large-model"
     large["base_url"] = "https://large.example/v1"
@@ -39,7 +41,9 @@ async def test_primary_input_overflow_does_not_automatically_switch_models(fallb
     app, client, session, calls, *_ = fallback_service
     path = app.state.settings.data_dir / "config.yaml"
     config = json.loads(path.read_text())
-    config["providers"]["test"]["definition"]["model_profiles"][0]["max_input_tokens"] = 1
+    config["providers"]["test"]["definition"]["model_profiles"][0]["context_window_tokens"] = (
+        1 + config["providers"]["test"]["definition"]["model_profiles"][0]["max_output_tokens"]
+    )
     path.write_text(json.dumps(config))
     accepted = (await create_turn(client, session, "overflow")).json()
     final = await wait_status(client, accepted["run_id"], {"succeeded", "failed", "paused"})

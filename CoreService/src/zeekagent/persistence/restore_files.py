@@ -12,6 +12,7 @@ from pydantic import JsonValue
 
 from zeekagent.domain.database_restore import BackupManifest, RescuedFile, RestoreJournal
 from zeekagent.domain.serialization import canonical_json, new_id
+from zeekagent.persistence.database_schema import require_current_database
 from zeekagent.persistence.restore_guard import JOURNAL_NAME, checked_file
 
 DATABASE_FILES: tuple[Literal["zeek.db", "zeek.db-wal", "zeek.db-shm"], ...] = (
@@ -86,6 +87,7 @@ def validate_backup(backup: Path) -> BackupManifest:
         )
         if revision != manifest.application_revision:
             raise ValueError("The backup schema revision does not match its manifest.")
+    require_current_database(source, immutable=True)
     return manifest
 
 

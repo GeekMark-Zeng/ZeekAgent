@@ -103,7 +103,7 @@ def definition(base_url="https://models.example.test/v1"):
         "model_profiles": [
             {
                 "name": "test/model",
-                "max_input_tokens": 2048,
+                "context_window_tokens": 2176,
                 "max_output_tokens": 128,
                 "vision": False,
                 "tool_calling": True,

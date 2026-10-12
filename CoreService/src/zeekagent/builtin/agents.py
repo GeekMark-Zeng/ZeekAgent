@@ -1,5 +1,6 @@
 """Built-in main and one-level specialist agent declarations."""
 
+from zeekagent.builtin.build_mode_prompts import READ_ONLY_VALIDATION, build_mode_prompt
 from zeekagent.builtin.coding_prompts import role_prompt
 from zeekagent.domain.agents import AgentDefinition
 
@@ -15,17 +16,25 @@ READ_TOOLS = [
     "web_fetch",
     "read_artifact",
 ]
-SUB_AGENTS = ["code-reviewer", "architect", "tester", "researcher", "devops"]
+COORDINATION_TOOLS = [
+    "start_agent_task",
+    "get_agent_tasks",
+    "wait_agent_tasks",
+    "reply_agent_task",
+    "cancel_agent_task",
+    "send_agent_task_message",
+]
 
 
 def definitions() -> dict[str, AgentDefinition]:
     declarations = [
         AgentDefinition(
-            name="build",
+            name="deepbuild",
             permission="full",
             type="main",
-            description="Complete development tasks in the workspace.",
-            system_prompt=role_prompt("build"),
+            description="Implement in depth with one main writer and read-only specialists.",
+            system_prompt=build_mode_prompt("deepbuild"),
+            collaboration_mode="deepbuild",
             tools=[
                 *READ_TOOLS,
                 "write_file",
@@ -44,8 +53,13 @@ def definitions() -> dict[str, AgentDefinition]:
                 "run_workflow",
                 "remember_memory",
                 "mcp:*",
+                "run_validation",
+                "get_agent_tasks",
+                "reply_agent_task",
+                "wait_agent_tasks",
+                "cancel_agent_task",
             ],
-            sub_agents=SUB_AGENTS,
+            sub_agents=["researcher", "tester", "code-reviewer"],
         ),
         AgentDefinition(
             name="plan",
@@ -77,13 +91,14 @@ def definitions() -> dict[str, AgentDefinition]:
             permission="full",
             type="sub",
             description="Write and run relevant tests and analyze failures.",
-            system_prompt=role_prompt("tester"),
+            system_prompt=role_prompt("tester") + "\n\n" + READ_ONLY_VALIDATION.strip(),
             tools=[
                 *READ_TOOLS,
                 "write_file",
                 "edit_file",
                 "delete_file",
                 "run_shell",
+                "run_validation",
                 "get_process",
                 "stop_process",
                 "use_skill",
@@ -114,4 +129,51 @@ def definitions() -> dict[str, AgentDefinition]:
             ],
         ),
     ]
+    build = declarations[0]
+    implementation_tools = [
+        name for name in build.tools if name not in {*COORDINATION_TOOLS, "run_validation"}
+    ]
+    declarations.extend(
+        [
+            build.model_copy(
+                update={
+                    "name": "ultrabuild",
+                    "description": (
+                        "Implement with adaptive parallel development and coordinated verification."
+                    ),
+                    "system_prompt": build_mode_prompt("ultrabuild"),
+                    "collaboration_mode": "ultrabuild",
+                    "tools": [
+                        *implementation_tools,
+                        *COORDINATION_TOOLS,
+                        "report_agent_blocked",
+                        "run_validation",
+                    ],
+                    "sub_agents": [
+                        "code-reviewer",
+                        "architect",
+                        "tester",
+                        "researcher",
+                        "developer",
+                    ],
+                }
+            ),
+            AgentDefinition(
+                name="developer",
+                type="sub",
+                permission="full",
+                description="Implement one bounded task within exact owned files.",
+                system_prompt=build_mode_prompt("developer"),
+                tools=[
+                    *(tool for tool in READ_TOOLS if tool != "git_log"),
+                    "write_file",
+                    "edit_file",
+                    "delete_file",
+                    "use_skill",
+                    "report_agent_blocked",
+                    "run_validation",
+                ],
+            ),
+        ]
+    )
     return {item.name: item.model_copy(update={"skills": ["*"]}) for item in declarations}

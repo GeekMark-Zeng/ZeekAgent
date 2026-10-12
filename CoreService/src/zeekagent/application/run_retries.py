@@ -39,6 +39,8 @@ class RunRetryService:
             "mode": request.mode or old.mode,
             "busy_action": "reject",
         }
+        if old.development_id is not None and old.workflow is None:
+            parameters.update(development_action="continue", development_id=old.development_id)
         if "model_ref" in request.model_fields_set:
             parameters["model_ref"] = request.model_ref
         elif old.model_ref is not None:

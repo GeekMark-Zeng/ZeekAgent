@@ -212,12 +212,6 @@ ForkCreate:
       pattern: ^sha256:[a-f0-9]{64}$
       title: History Prefix Hash
       type: string
-    file_snapshot_ref:
-      anyOf:
-      - minLength: 1
-        type: string
-      - type: 'null'
-      title: File Snapshot Ref
     title:
       default: ''
       title: Title
@@ -225,7 +219,6 @@ ForkCreate:
   required:
   - preview_id
   - history_prefix_hash
-  - file_snapshot_ref
   title: ForkCreate
   type: object
 SessionTree:

@@ -15,6 +15,7 @@ from zeekagent.domain.runs import Run, RunInput
 from zeekagent.persistence import conversation_tables, execution_tables
 from zeekagent.persistence.continuation_tables import run_continuations
 from zeekagent.persistence.execution_repository import get_invocation
+from zeekagent.persistence.mode_handoff_tables import mode_handoffs
 from zeekagent.persistence.operation_tables import operations
 from zeekagent.persistence.restore_guard import pending_restored_runs, release_restored_run
 from zeekagent.persistence.run_repository import (
@@ -25,7 +26,7 @@ from zeekagent.persistence.run_repository import (
     run_row,
     save_run,
 )
-from zeekagent.persistence.run_tables import run_inputs
+from zeekagent.persistence.run_tables import config_snapshots, run_inputs
 from zeekagent.persistence.run_tables import runs as run_table
 from zeekagent.persistence.transactions import MutationResult, Transaction
 from zeekagent.persistence.working_copy_tables import working_copies
@@ -193,8 +194,13 @@ class RunContinuationService:
             .one_or_none()
         )
         existing = existing_row["status"] if existing_row is not None else None
+        prior_active_ms = await transaction.connection.scalar(
+            select(config_snapshots.c.snapshot_json["prior_active_ms"].as_integer()).where(
+                config_snapshots.c.id == row["config_snapshot_id"]
+            )
+        )
         active_origin = (
-            run.elapsed_ms
+            run.elapsed_ms + int(prior_active_ms or 0)
             if extend_runtime
             else (existing_row["active_origin_ms"] if existing_row is not None else 0)
         )
@@ -233,6 +239,7 @@ class RunContinuationService:
             "invocation_id": invocation_id,
             "generation": run.generation,
             "resume_values": signals,
+            **({"internal_task_wakeup": True} if run.awaiting_children else {}),
         }
         await transaction.connection.execute(
             insert(run_continuations)
@@ -342,8 +349,21 @@ async def claim_continuation(
                     )
                     .where(
                         run_continuations.c.status == "queued",
+                        ~select(mode_handoffs.c.id)
+                        .where(
+                            mode_handoffs.c.source_run_id == run_table.c.id,
+                            mode_handoffs.c.status.not_in(["completed", "failed"]),
+                        )
+                        .exists(),
                         run_table.c.status.in_(
                             ["paused", "recovery_required", "waiting_input", "waiting_approval"]
+                        )
+                        | (
+                            (run_table.c.status == "running")
+                            & run_table.c.snapshot_json["awaiting_children"].as_boolean().is_(True)
+                            & run_continuations.c.payload["internal_task_wakeup"]
+                            .as_boolean()
+                            .is_(True)
                         ),
                         run_table.c.id.not_in(excluded),
                         conversation_tables.sessions.c.archived_at.is_(None),
@@ -359,8 +379,20 @@ async def claim_continuation(
         )
         for row in rows:
             run = run_record(row)
+            internal = bool(
+                await transaction.connection.scalar(
+                    select(run_continuations.c.payload["internal_task_wakeup"].as_boolean()).where(
+                        run_continuations.c.run_id == run.id
+                    )
+                )
+            )
             try:
-                await reject_unknown_effects(transaction, run.id)
+                if internal:
+                    from zeekagent.application.async_run_waits import require_known_effects
+
+                    await require_known_effects(transaction, run.id)
+                else:
+                    await reject_unknown_effects(transaction, run.id)
             except ServiceError as error:
                 if error.code != ErrorCode.OPERATION_RESULT_UNKNOWN:
                     raise
@@ -391,6 +423,30 @@ async def claim_continuation(
                 .where(run_continuations.c.run_id == run.id)
                 .values(status="claimed")
             )
+            await service.activate_development(transaction, row)
+            if internal and run.status == "running":
+                updated = await save_run(
+                    transaction,
+                    run.model_copy(update={"awaiting_children": False}),
+                    worker_owner=owner,
+                )
+                await run_event(
+                    transaction,
+                    updated,
+                    "run.status",
+                    {
+                        "status": updated.status,
+                        "version": updated.version,
+                        "reason": "Background task events are ready for coordination.",
+                        "awaiting_children": False,
+                    },
+                )
+                return updated
+            if internal:
+                run = await save_run(
+                    transaction, run.model_copy(update={"awaiting_children": False})
+                )
+                row = await run_row(transaction.connection, run.id)
             return await service._transition(
                 transaction,
                 row,

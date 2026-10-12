@@ -1,0 +1,76 @@
+"""Offer immutable main-agent validation evidence only to its matching final snapshot."""
+
+from types import SimpleNamespace
+
+from tests.runtime.test_driver import accept
+from tests.runtime.test_driver import execution as execution
+from tests.runtime.test_file_tools import install_transport, workspace_session
+from zeekagent.integrations.native_process import ProcessResult
+from zeekagent.runtime.pipeline_snapshots import PipelineSnapshots
+from zeekagent.runtime.verification_reuse import reusable_processes
+
+
+async def validation_run(execution, tmp_path, monkeypatch):
+    import zeekagent.runtime.validation_tools as module
+
+    runs, driver, *_ = execution
+    session = await workspace_session(execution, tmp_path / "project", "deepbuild")
+    captured = []
+    original = module.ValidationTools.execute
+
+    async def execute(self, *args, **kwargs):
+        captured.append(self.tools)
+        return await original(self, *args, **kwargs)
+
+    class Executor:
+        def __init__(self, root, data_dir, **kwargs):
+            self.root = root
+
+        async def preflight(self, argv, cwd, **kwargs):
+            pass
+
+        async def run(self, argv, cwd, sink, **kwargs):
+            content = (cwd / "file.txt").read_bytes()
+            await sink("stdout", content)
+            return ProcessResult(0, "completed", content, b"")
+
+    monkeypatch.setattr(module.ValidationTools, "execute", execute)
+    monkeypatch.setattr(module, "WorkspaceExecutor", Executor)
+    monkeypatch.setattr(module, "sys", SimpleNamespace(platform="win32"))
+    monkeypatch.setattr(module, "shell_command", lambda request: ["test-runner", request.command])
+    install_transport(execution, [("run_validation", {"command": "check"})])
+    run = await accept(runs, session)
+    await driver.execute(await runs.claim("validation-reuse"))
+    assert (await runs.get(run.id)).status == "succeeded"
+    (parent,) = captured
+    snapshot = await PipelineSnapshots(parent).capture()
+    assert snapshot is not None
+    return parent, snapshot
+
+
+async def test_main_validation_is_offered_without_rerunning_the_fixed_input(
+    execution, tmp_path, monkeypatch
+):
+    parent, snapshot = await validation_run(execution, tmp_path, monkeypatch)
+    offered = await reusable_processes(parent, snapshot)
+    assert len(offered) == 1
+    (candidate,) = offered.values()
+    assert candidate["arguments"] == {
+        "command": "check",
+        "cwd": ".",
+        "shell": "default",
+        "timeout_seconds": None,
+    }
+    assert candidate["stdout"] == "copy content"
+    assert candidate["snapshot_digest"] == snapshot["digest"]
+    assert candidate["exit_code"] == 0
+
+
+async def test_validation_reuse_rejects_changed_input_capture_scope_and_another_agent(
+    execution, tmp_path, monkeypatch
+):
+    parent, snapshot = await validation_run(execution, tmp_path, monkeypatch)
+    assert await reusable_processes(parent, {**snapshot, "digest": "sha256:" + "0" * 64}) == {}
+    assert await reusable_processes(parent, {**snapshot, "capture_config_digest": "changed"}) == {}
+    parent.observer.invocation_id = "another-agent-invocation"
+    assert await reusable_processes(parent, snapshot) == {}

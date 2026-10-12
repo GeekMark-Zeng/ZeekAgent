@@ -42,7 +42,12 @@ def read_bundle(files: dict[str, bytes], executable: set[str] | None = None) -> 
             if len(roots) != 1:
                 raise ValueError("Each portable skill must have one source directory.")
             root = prefix + next(iter(roots)) + "/"
-            if parse_skill(files[root + "SKILL.md"], strict=False).definition != skill.definition:
+            if (
+                parse_skill(
+                    files[root + "SKILL.md"],
+                ).definition
+                != skill.definition
+            ):
                 raise ValueError("The skill declaration differs from its source bytes.")
             for item in skill.files:
                 name = package_path(item.path)

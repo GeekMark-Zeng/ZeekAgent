@@ -49,12 +49,18 @@ from zeekagent.runtime.event_projection import GraphEventProjection
 from zeekagent.runtime.failure_diagnostics import execution_failure_diagnostic
 from zeekagent.runtime.file_tools import FileContextMiddleware, FileToolMiddleware
 from zeekagent.runtime.forced_delegation import ForcedDelegation, forced_request
+from zeekagent.runtime.handoff_intent import HandoffIntentStage
 from zeekagent.runtime.history_preflight import HistoryPreflight
 from zeekagent.runtime.intent import IntentStage
 from zeekagent.runtime.main_graph import build_main_graph
 from zeekagent.runtime.mcp_content import McpResultLoader
 from zeekagent.runtime.memory_context import MemoryContextMiddleware
 from zeekagent.runtime.memory_tools import MemoryTools
+from zeekagent.runtime.mode_handoff_guard import (
+    ModeHandoffBoundary,
+    ModeHandoffGate,
+    pending_handoff,
+)
 from zeekagent.runtime.model_fallback import open_run_models
 from zeekagent.runtime.model_observer import ModelObserver
 from zeekagent.runtime.model_scope import ModelCallScope
@@ -124,6 +130,9 @@ class RunDriver:
             runs.database, ArtifactService(runs.database, settings), settings.processes
         )
         self.stopping = False
+        from zeekagent.runtime.agent_task_scheduler import AgentTaskScheduler
+
+        self.task_scheduler = AgentTaskScheduler(self)
 
     async def _monitor(
         self, run: Run, configuration: RunConfiguration, control: ExecutionControl
@@ -143,7 +152,7 @@ class RunDriver:
             if current.status != "running":
                 return
             elapsed = accounted.elapsed_ms + int((monotonic() - anchor) * 1000)
-            if elapsed - control.active_origin_ms >= limit:
+            if elapsed - control.active_origin_ms + configuration.prior_active_ms >= limit:
                 await self.runs.set_waiting(
                     run.id, run.generation, "paused", "The active runtime limit was reached."
                 )
@@ -193,7 +202,11 @@ class RunDriver:
 
     async def _iteration(
         self, run: Run, configuration: RunConfiguration
-    ) -> StopReason | Literal["guided", "waiting_input", "waiting_approval"] | None:
+    ) -> (
+        StopReason
+        | Literal["guided", "waiting_input", "waiting_approval", "handoff", "awaiting_children"]
+        | None
+    ):
         assert configuration.model_binding is not None
         resume, active_origin = await read_continuation(self.runs.database, run)
         invocation = (
@@ -228,9 +241,13 @@ class RunDriver:
         graph: CompiledStateGraph[Any, Any, Any, Any] | None = None
         error: BaseException | None = None
         guided = False
+        handing_off = False
+        awaiting_children = False
+        native_user_waiting = False
         waiting: Literal["waiting_input", "waiting_approval"] | None = None
         delegation: Delegation | None = None
         delegations: list[Delegation] = []
+        mode_transfers: list[dict[str, Any]] = []
 
         agent_policy = AgentPolicy(self.runs.database, self.settings, configuration)
 
@@ -240,6 +257,8 @@ class RunDriver:
                 raise ServiceError(
                     ErrorCode.RUN_GENERATION_CONFLICT, "Model dispatch is no longer current.", 409
                 )
+            if await pending_handoff(self.runs.database, run.id):
+                raise ModeHandoffBoundary()
             await self.policy.authorize(binding)
             await agent_policy.current_limit()
 
@@ -249,12 +268,9 @@ class RunDriver:
             assert self.connections.saver is not None and self.connections.store is not None
             assignment = await forced_request(self.runs.database, run, configuration)
             forced = None
-            pipeline_enabled = (
-                configuration.file_tool_version >= 13
-                and PipelineSettings.model_validate(configuration.pipeline).enabled
-            )
+            pipeline_enabled = PipelineSettings.model_validate(configuration.pipeline).enabled
             intent_stage = (
-                IntentStage(
+                (HandoffIntentStage if configuration.handoff_source_run_id else IntentStage)(
                     self,
                     run,
                     configuration,
@@ -273,16 +289,7 @@ class RunDriver:
                 ) as (model, fallback_middleware):
                     model.metadata = {**(model.metadata or {}), "zeek_invocation_id": invocation.id}
                     file_middleware: list[Any] = []
-                    if configuration.tool_permissions is not None and (
-                        configuration.file_tool_version >= 17
-                        or configuration.model_binding.profile.tool_calling
-                        or assignment is not None
-                        or (
-                            pipeline_enabled
-                            and configuration.file_tool_version >= 14
-                            and configuration.workspace_id is not None
-                        )
-                    ):
+                    if configuration.tool_permissions is not None:
                         file_tools = FileToolMiddleware(
                             run,
                             configuration,
@@ -295,24 +302,33 @@ class RunDriver:
                             self.mcp_connections,
                         )
                         await file_tools.prepare()
+                        if configuration.collaboration_mode == "deepbuild":
+                            from zeekagent.runtime.build_mode_transition import enter_deepbuild
+
+                            mode_transfers = await enter_deepbuild(file_tools)
+                        elif configuration.collaboration_mode == "ultrabuild":
+                            from zeekagent.runtime.build_mode_transition import enter_ultrabuild
+
+                            mode_transfers = await enter_ultrabuild(file_tools)
                         if self.memories is not None:
                             MemoryTools(self.memories, file_tools).register()
                         file_tools.initial_snapshot = await file_tools.capture_boundary(fresh=True)
                         delegation = Delegation(self, file_tools, control.scope)
                         delegations.append(delegation)
                         delegation.register()
-                        if configuration.file_tool_version >= 22:
-                            from zeekagent.runtime.workflow_tools import WorkflowTools
+                        if delegation.tasks is not None:
+                            await delegation.tasks.restore()
+                        from zeekagent.runtime.workflow_tools import WorkflowTools
 
-                            workflows = WorkflowTools(self, file_tools, control.scope)
-                            workflows.capacity = delegation.capacity
-                            workflows.register()
-                            delegations.append(workflows)
+                        workflows = WorkflowTools(self, file_tools, control.scope)
+                        workflows.capacity = delegation.capacity
+                        workflows.register()
+                        delegations.append(workflows)
                         if assignment is not None:
                             forced = ForcedDelegation(delegation, assignment)
                         if configuration.model_binding.profile.tool_calling:
                             file_middleware.append(file_tools)
-                        elif configuration.file_tool_version >= 17:
+                        else:
                             file_middleware.append(FileContextMiddleware(file_tools))
                         if pipeline_enabled:
                             planner_tools, planner_delegation = await planning_tools(
@@ -341,6 +357,7 @@ class RunDriver:
                         *fallback_middleware,
                         model_retry_middleware(),
                         control.scope,
+                        ModeHandoffGate(self.runs.database, run.id, configuration),
                         AgentDispatchGate(agent_policy),
                         *file_middleware,
                         *(
@@ -353,11 +370,8 @@ class RunDriver:
                                     ContextSettings.model_validate(
                                         configuration.context
                                     ).tool_preview_chars,
-                                    file_tool_version=configuration.file_tool_version,
                                 )
                             ]
-                            if configuration.file_tool_version >= 16
-                            else []
                         ),
                         *(
                             [
@@ -373,16 +387,15 @@ class RunDriver:
                             else []
                         ),
                     ]
-                    if configuration.file_tool_version >= 16:
-                        middleware.append(
-                            ContextCompressionMiddleware(
-                                ArtifactService(self.runs.database, self.settings),
-                                run,
-                                configuration,
-                                observer,
-                                SummaryRunner(self, run, configuration, observer, control.scope),
-                            )
+                    middleware.append(
+                        ContextCompressionMiddleware(
+                            ArtifactService(self.runs.database, self.settings),
+                            run,
+                            configuration,
+                            observer,
+                            SummaryRunner(self, run, configuration, observer, control.scope),
                         )
+                    )
                     if configuration.tracks_workflow_guidance:
                         from zeekagent.runtime.workflow_guidance import WorkflowGuidanceMiddleware
 
@@ -404,11 +417,11 @@ class RunDriver:
                             workflow_guidance=configuration.tracks_workflow_guidance,
                         )
                     )
-                    if pipeline_enabled and configuration.file_tool_version >= 14 and delegation:
+                    if pipeline_enabled and delegation:
                         verification_stage = VerificationStage(
                             delegation,
                             PipelineSettings.model_validate(configuration.pipeline).verification,
-                            RepairRunner(delegation.parent, model, middleware),
+                            RepairRunner(delegation.parent, model, middleware, delegation.tasks),
                         )
                     graph = build_main_graph(
                         model,
@@ -424,6 +437,8 @@ class RunDriver:
                         intent_stage=intent_stage,
                         planning_middleware=replace_tool_middleware(middleware, planner_tools),
                         verification_stage=verification_stage,
+                        task_coordinator=delegation.tasks if delegation is not None else None,
+                        takeover_context=mode_transfers,
                     )
                     graph_input: Any = {
                         "run_id": run.id,
@@ -434,9 +449,12 @@ class RunDriver:
                         "source_ids": [],
                         "context_diagnostics": [],
                         "delegated_results": Overwrite([]),
-                        "plan_finished": False,
+                        "plan_finished": configuration.handoff_context.get("plan_finished", False),
                         "verification_performed": False,
-                        "verification_baseline": await steered_baseline(graph, run)
+                        "verification_baseline": configuration.handoff_context.get(
+                            "verification_baseline"
+                        )
+                        or await steered_baseline(graph, run)
                         if resume is None and verification_stage is not None
                         else None,
                         "execution_finished": False,
@@ -469,11 +487,27 @@ class RunDriver:
                                     await active_delegation.consume(dict(event))
                             if control.reason is None:
                                 await stream.output()
-                                await self.processes.wait_run(run.id)
-                                if delegation is not None:
-                                    await delegation.parent.capture_boundary()
+                                state = await graph.aget_state(graph_config)
+                                awaiting_children = (bool(state.interrupts)) and all(
+                                    isinstance(item.value, dict)
+                                    and item.value.get("kind") == "agent_tasks_wait"
+                                    for item in state.interrupts
+                                )
+                                native_user_waiting = (
+                                    bool(state.interrupts) and not awaiting_children
+                                )
+                                if not awaiting_children and not native_user_waiting:
+                                    await self.processes.wait_run(run.id)
+                                    if delegation is not None:
+                                        await delegation.parent.capture_boundary()
+                        except SteeringBoundary:
+                            guided = True
+                            raise
                         finally:
-                            self.processes.request_stop_run(run.id)
+                            handing_off = await pending_handoff(self.runs.database, run.id)
+                            preserve_children = awaiting_children or guided
+                            if not handing_off and not preserve_children:
+                                self.processes.request_stop_run(run.id)
                             watcher = monitor
                             monitor = None
                             if control.reason is None:
@@ -482,7 +516,10 @@ class RunDriver:
                                 with suppress(asyncio.CancelledError):
                                     await watcher
                             finally:
-                                await control.scope.cancel()
+                                if not handing_off:
+                                    await control.scope.cancel()
+        except ModeHandoffBoundary:
+            handing_off = True
         except SteeringBoundary:
             guided = True
         except asyncio.CancelledError as exc:
@@ -492,7 +529,31 @@ class RunDriver:
         except BaseException as exc:
             error = exc
         finally:
-            await self.processes.stop_run(run.id)
+            for active_delegation in delegations:
+                if active_delegation.tasks is not None:
+                    try:
+                        if (
+                            (awaiting_children or guided)
+                            and error is None
+                            and control.reason is None
+                            and not handing_off
+                        ):
+                            continue
+                        if native_user_waiting:
+                            await self.task_scheduler.suspend(run.id, reason="parent_waiting")
+                            continue
+                        if handing_off:
+                            active_delegation.tasks.coordinator.scheduling_enabled = False
+                        await active_delegation.tasks.close(
+                            cancelled=not handing_off
+                            and (error is not None or control.reason is not None or guided)
+                        )
+                    except Exception as exc:
+                        error = error or exc
+            if handing_off:
+                await control.scope.cancel()
+            elif not (awaiting_children or guided):
+                await self.processes.stop_run(run.id)
             if (await self.runs.get(run.id)).status == "cancelling":
                 control.reason = "cancelled"
             if monitor is not None:
@@ -500,7 +561,9 @@ class RunDriver:
                 with suppress(asyncio.CancelledError):
                     await monitor
             try:
-                await projection.finalize(cancelled=control.reason is not None or guided)
+                await projection.finalize(
+                    cancelled=control.reason is not None or guided or handing_off
+                )
                 if graph is not None:
                     checkpoint = await self._confirm(graph, run)
                     if (
@@ -510,17 +573,20 @@ class RunDriver:
                         and checkpoint is not None
                         and checkpoint.interrupts
                     ):
-                        await publish_questions(self.inputs, run, checkpoint.interrupts)
-                        await publish_workflow_questions(self.inputs, run, checkpoint.interrupts)
-                        waiting = (
-                            "waiting_approval"
-                            if any(
-                                isinstance(item.value, dict)
-                                and item.value.get("kind") == "approval"
-                                for item in checkpoint.interrupts
+                        if not awaiting_children:
+                            await publish_questions(self.inputs, run, checkpoint.interrupts)
+                            await publish_workflow_questions(
+                                self.inputs, run, checkpoint.interrupts
                             )
-                            else "waiting_input"
-                        )
+                            waiting = (
+                                "waiting_approval"
+                                if any(
+                                    isinstance(item.value, dict)
+                                    and item.value.get("kind") == "approval"
+                                    for item in checkpoint.interrupts
+                                )
+                                else "waiting_input"
+                            )
             except Exception as exc:
                 error = ServiceError(
                     ErrorCode.DEPENDENCY_CONFLICT,
@@ -529,7 +595,7 @@ class RunDriver:
                     details={"recovery_required": True},
                 )
                 error.__cause__ = exc
-            cancelled = control.reason is not None or guided
+            cancelled = control.reason is not None or guided or handing_off
             status: Literal["succeeded", "failed", "cancelled"] = (
                 "cancelled" if cancelled else ("failed" if error else "succeeded")
             )
@@ -545,13 +611,22 @@ class RunDriver:
                 else None
             )
             await self.journal.finish_attempt(attempt.id, status, error=diagnostic)
-            await self.journal.finish_invocation(invocation.id, waiting or status)
+            if not awaiting_children:
+                await self.journal.finish_invocation(invocation.id, waiting or status)
             if resume is not None:
                 await consume_continuation(self.runs.database, run.id)
             self.controls.pop(run.id, None)
-        if error is not None and not cancelled:
+        if error is not None and (not cancelled or handing_off):
             raise error
-        return "guided" if guided else waiting or control.reason
+        return (
+            "handoff"
+            if handing_off
+            else "guided"
+            if guided
+            else "awaiting_children"
+            if awaiting_children
+            else waiting or control.reason
+        )
 
     async def execute(self, claimed: Run) -> None:
         run = claimed
@@ -582,6 +657,7 @@ class RunDriver:
                     configuration.tracks_workflow_guidance
                     and await workflow_in_progress(self.runs.database, current)
                 )
+                preserve = preserve or (configuration.collaboration_mode == "ultrabuild")
                 boundary = await self.inputs.boundary(
                     run.id,
                     current.generation,
@@ -600,6 +676,20 @@ class RunDriver:
                     stopped = await WorkflowIteration(self).execute(run, configuration)
                 else:
                     stopped = await self._iteration(run, configuration)
+                if stopped == "awaiting_children":
+                    from zeekagent.application.async_run_waits import mark_waiting
+
+                    await mark_waiting(self.runs, run)
+                    await self.task_scheduler.notify(run.id)
+                    return
+                if stopped == "handoff":
+                    await self.runs.set_waiting(
+                        run.id,
+                        run.generation,
+                        "paused",
+                        "Execution reached a safe strategy handoff boundary.",
+                    )
+                    return
                 if stopped == "waiting_input" or stopped == "waiting_approval":
                     await self.runs.set_waiting(
                         run.id,

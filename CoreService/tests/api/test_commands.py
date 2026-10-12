@@ -86,7 +86,7 @@ async def test_session_commands_use_cas_and_do_not_start_execution(running_servi
     changed = response.json()["data"]["session"]
     assert changed["version"] == 2
     assert changed["model_ref" if name == "model" else "mode"] == (
-        "test/test-model" if name == "model" else name
+        "test/test-model" if name == "model" else "deepbuild" if name == "build" else name
     )
     assert (await command(client, name, "switch", session, 1, args)).json() == response.json()
     assert (await command(client, name, "stale", session, 1, args)).status_code == 412

@@ -11,27 +11,43 @@ from tests.runtime.test_skills import system_text
 from zeekagent.domain.runs import TurnCreate
 
 
-@pytest.mark.parametrize("mode", ["build", "plan"])
+@pytest.mark.parametrize("mode", ["ultrabuild", "deepbuild", "plan"])
 async def test_planning_stage_describes_the_frozen_run_mode(execution, tmp_path, mode):
     runs, driver, _, requests, *_ = execution
     session = await workspace_session(execution, tmp_path / "project", mode=mode)
+    plan_only = True
 
     async def respond(payload):
-        if mode == "build" and len(requests) == 1:
-            return json_stream(decision(complexity="complex"))
+        if mode != "plan" and len(requests) == 1:
+            return json_stream(
+                decision("plan" if plan_only else "code_change", complexity="complex")
+            )
         return chat_stream()
 
     transport(execution, respond)
     accepted = await runs.create_turn(
         session,
-        TurnCreate(input={"content_blocks": [{"type": "text", "text": "Implement this task."}]}),
+        TurnCreate(
+            input={
+                "content_blocks": [
+                    {
+                        "type": "text",
+                        "text": "Only plan this task." if plan_only else "Implement this task.",
+                    }
+                ]
+            }
+        ),
         "build-planning",
     )
     await driver.execute(await runs.claim("build-planning"))
 
-    assert (await runs.get(accepted.body["run_id"])).status == "succeeded"
-    planner = system_text(requests[1 if mode == "build" else 0])
-    if mode == "build":
+    run = await runs.get(accepted.body["run_id"])
+    assert run.status == "succeeded"
+    configuration = await runs.configuration(run.id)
+    assert configuration.mode == mode
+    assert next(phase for phase in run.phases if phase.phase == "plan").status == "completed"
+    planner = system_text(requests[0 if mode == "plan" else 1])
+    if mode != "plan":
         assert "You are in Build mode" in planner
         assert "You are in Plan mode" not in planner
         assert "Wait for an explicit switch to Build" not in planner

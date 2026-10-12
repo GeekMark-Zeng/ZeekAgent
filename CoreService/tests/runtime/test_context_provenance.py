@@ -54,7 +54,7 @@ async def test_main_and_child_contexts_report_only_their_actual_inputs(execution
                     (
                         "delegate_task",
                         {
-                            "agent": "architect",
+                            "agent": "code-reviewer",
                             "task": "Hello: read child.txt and return a short summary.",
                         },
                     )

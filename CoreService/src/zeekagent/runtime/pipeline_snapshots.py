@@ -17,6 +17,7 @@ from zeekagent.persistence.fork_anchors import (
     has_container_writer,
     snapshot_epoch,
 )
+from zeekagent.persistence.validation_boundaries import readonly_validation_operations
 from zeekagent.persistence.working_copy_tables import file_snapshots
 from zeekagent.persistence.workspace_capture import StableCapture
 from zeekagent.persistence.workspace_git import CaptureControl
@@ -38,7 +39,14 @@ class PipelineSnapshots:
             return None
         if tools.files is None or tools.mutations is None:
             raise ServiceError(ErrorCode.DEPENDENCY_UNAVAILABLE, "The copy is not prepared.", 409)
-        if fenced:
+        modern = tools.configuration.collaboration_mode != "none"
+        if modern:
+            if fenced:
+                if await tools.processes.source_writer_ids(copy.id):
+                    return None
+            else:
+                await tools.processes.wait_writers(copy.id)
+        elif fenced:
             if any(process.run_id == tools.run.id for process in tools.processes.active.values()):
                 return None
         else:
@@ -47,7 +55,16 @@ class PipelineSnapshots:
             async with tools.journal.database.transaction() as transaction:
                 if await has_container_writer(transaction.connection, copy.id):
                     return None
-                epoch = await snapshot_epoch(transaction, copy.id) if fenced else 0
+                readonly = (
+                    await readonly_validation_operations(transaction.connection, copy.id)
+                    if modern
+                    else frozenset()
+                )
+                epoch = (
+                    await snapshot_epoch(transaction, copy.id, readonly_ids=readonly)
+                    if fenced
+                    else 0
+                )
             if epoch is None:
                 return None
             _, project = await tools.resolver.documents(copy.workspace_id)
@@ -99,7 +116,7 @@ class PipelineSnapshots:
                     repository=tree.repository,
                 )
                 if fenced and not await confirm_snapshot(
-                    transaction, copy.session_id, copy.id, identifier, epoch
+                    transaction, copy.session_id, copy.id, identifier, epoch, readonly_ids=readonly
                 ):
                     return None
             return {

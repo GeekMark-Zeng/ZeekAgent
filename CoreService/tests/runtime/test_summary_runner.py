@@ -31,7 +31,6 @@ async def test_summary_calls_native_provider_and_records_only_actual_quoted_sour
 
     if native == "window":
         profile = configuration["providers"]["test"]["definition"]["model_profiles"][0]
-        del profile["max_input_tokens"]
         profile.update(context_window_tokens=8192, max_output_tokens=2048)
     path.write_text(json.dumps(configuration), encoding="utf-8")
     value = {

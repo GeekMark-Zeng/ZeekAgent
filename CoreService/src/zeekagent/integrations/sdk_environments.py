@@ -46,7 +46,7 @@ def worker_environment(home: Path) -> dict[str, str]:
 
 
 class SDKRuntimePlan(StrictModel):
-    schema_version: Literal["1.0", "1.1"] = "1.0"
+    schema_version: Literal["1.1"] = "1.1"
     integration_id: str
     system: Literal["win32", "linux", "darwin"]
     machine: str
@@ -74,8 +74,6 @@ class SDKRuntimePlan(StrictModel):
         )
         if bool(self.source_builds) != (self.build_requirements is not None):
             raise ValueError("Source builds require an explicit build dependency lock.")
-        if (self.schema_version == "1.1") != bool(self.source_builds):
-            raise ValueError("SDK plan 1.1 is required only for explicit source builds.")
         if self.source_builds != sorted(set(self.source_builds)) or not set(
             self.source_builds
         ) <= set(names):

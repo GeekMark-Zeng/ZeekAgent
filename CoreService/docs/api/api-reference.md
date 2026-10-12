@@ -1,17 +1,19 @@
 # ZeekAgent CoreService V1 API 参考
 
+rc.79 新增异步子 Agent 的任务列表、持久消息和安全取消接口，等待子任务仍投影为活动运行；详见[异步任务监督](async-agent-tasks.md)。当前共 161 操作、120 路径、325 模型；[开发任务与安全模式切换](build-modes.md)继续使用当前任务、版本与代次边界。
+
 rc.76：新增 `getWorkspaceAvailability` 与 `reassociateWorkspace`。目录失效保留历史并拒绝新执行；关联须携带版本与幂等键，所有会话继续保留原工作区归属。见[目录状态与关联](../implementation/workspace-availability.md)。
 
 rc.75：会话创建、读取与 PATCH 支持 reasoning_effort，null 恢复模型默认，已接受 Run 保留冻结参数；见[会话模型设置](../implementation/session-model-settings.md)。
 
-rc.73：新会话直接读写工作区，changeset apply仅用于历史文件恢复；分叉file_snapshot_ref必须为null。详见[兼容性说明](breaking-changes.md)。
+当前版本直接读写注册工作区。分叉共享当前文件，ForkCreate 不接受文件快照选择；ChangeSet 仅记录快照差异，不提供应用、决策或放弃接口。详见[发布前清理说明](../implementation/pre-release-cleanup.md)。
 
 [返回文档总索引](../README.md)
 
-> 接口规范版本：1.0.0-rc.76；日期：2026-10-09。状态：V1 设计与实施契约；验收范围见实施记录，运行时另行导出 OpenAPI。
+> 接口规范版本：1.0.0-rc.79；日期：2026-10-12。状态：V1 设计与实施契约；验收范围见实施记录，运行时另行导出 OpenAPI。
 > 本文依据已确认的 D01–D74 和运行/存储契约展开；不代表业务实现或端到端验收已完成。
 
-本规范定义 **156 个操作、116 个路径、318 个数据模型**。OpenAPI 采用 3.1.0，以便使用 JSON Schema 2020-12 的联合类型和条件约束，并兼顾工具兼容性。
+本规范定义 **161 个操作、120 个路径、325 个数据模型**。OpenAPI 采用 3.1.0，以便使用 JSON Schema 2020-12 的联合类型和条件约束，并兼顾工具兼容性。
 
 rc.71 修正意图分类默认输出预算为 4096，保留显式配置、模型上限和已接受 Run 的冻结值；没有新增字段或操作。默认值与恢复边界见[兼容性记录](breaking-changes.md)。
 
@@ -40,7 +42,7 @@ rc.54 新增 ShroudOptions 与 ProviderDefinition 可选 shroud 字段，1Claw �
 - [验证记录](openapi/validation-report.md)：本次实际执行的规范、引用、示例和负例检查。
 - 设计依据：[架构](../architecture/architecture-design.md)、[决策](../architecture/architecture-decisions.md)、[运行契约](../architecture/api-runtime-contract.md)、[存储与工作流](../architecture/storage-workflow-contract.md)。
 
-D47 明确覆盖工作区文件操作：已授予 workspace_full 时，边界内文件读写、批量/递归删除不触发额外高危确认；权限配置文件的内容修改同样适用，但不自动改变强制权限或激活外部目标。真实越界目标及工作副本审核合入按各自既定规则处理。
+D47 明确覆盖工作区文件操作：已授予 workspace_full 时，边界内文件读写、批量/递归删除不触发额外高危确认；权限配置文件的内容修改同样适用，但不自动改变强制权限或激活外部目标。真实越界目标仍需按权限规则获得批准。
 
 ## 1. 范围与接入
 
@@ -133,7 +135,7 @@ curl -N 'http://127.0.0.1:8765/api/v1/events?run_id=run_01'
 ## 5. 重要语义边界
 
 - 一个会话可以有多个排队 Run，但只能有一个任务持执行槽；等待审批、暂停和恢复核对期间仍持槽。
-- 消息分叉重建新上下文/工作副本，不复制运行中的工具、审批或子图现场。原线 checkpoint 恢复与消息分叉是不同操作。
+- 消息分叉重建新上下文及执行绑定，共享工作区当前文件，不复制运行中的工具、审批或子图现场。原线 checkpoint 恢复与消息分叉是不同操作。
 - 高危批准仅绑定同一 operation ID；普通 grant 可按范围复用并可撤销。批准不保证执行成功，取消也不撤销远端写入。
 - 未知操作只有提交证据并核对后才能继续；“确认未执行”不自动重新执行，仍需显式恢复及权限检查。
 - Gist 默认公开，先预览、后显式发布同一 digest；预览本身不外发。凭据从不出现在响应、事件或日志中。
@@ -236,7 +238,7 @@ curl -N 'http://127.0.0.1:8765/api/v1/events?run_id=run_01'
 
 `PATCH /api/v1/service/settings` — 更新服务设置
 
-permissions 支持 automatic_level、max_level、allowed_tools 的部分更新；allowed_tools 为 null 表示取消本层工具名单限制，空列表表示本层不允许任何工具。修改复用版本及幂等检查，收紧在下一次工具派发前生效，已有 Run 的冻结上限保留，详见[权限设置](../implementation/settings.md)。
+服务设置不接受 permissions。通过 Session.permission_level 选择会话权限；Agent 的权限上限和允许工具集合继续约束执行。
 
 更新服务设置。 If-Match 必须匹配本操作目标资源的版本，正文 expected_version 须与之一致；审批的 request_version 独立检查，不受此一致性要求约束。版本针对本操作指定的资源，不自动使用父会话版本。
 
@@ -450,7 +452,7 @@ permissions 支持 automatic_level、max_level、allowed_tools 的部分更新�
 
 `PATCH /api/v1/workspaces/{workspace_id}/configuration` — 更新工作区配置
 
-permissions 只修改项目层，不能覆盖用户层硬限制；effective.permission_layers 分别返回 user/workspace，执行时取各层交集。项目的 full 或 null 不扩大用户层权限。
+工作区配置不接受 permissions。会话权限通过 Session.permission_level 更新，执行时仍核对当前权限与已接受 Run 的权限上限。
 
 写入工作区配置层。省略字段按继承规则处理；可空字段可用 null 清空，列表整体替换。授权撤销立即生效。 If-Match 必须匹配本操作目标资源的版本，正文 expected_version 须与之一致；审批的 request_version 独立检查，不受此一致性要求约束。版本针对本操作指定的资源，不自动使用父会话版本。
 
@@ -618,11 +620,11 @@ session.title 首先是首条文本的单行摘要（最多 80 字符）；仅�
 
 刷新后可通过 `GET /sessions/{session_id}/title-job` 找回任务。通过 `GET /jobs/{title_job_id}` 获取标题状态、诊断与 result 中的 title/applied/usage；正式标题写入 Session 后发出 configuration.changed，会话及服务级 SSE 可通知刷新。job.status 也携带首轮 run_id。**不能在 run.finished 后停止所有标题观察**：继续监听会话/服务事件或轮询标题 Job，再 GET session。断线后直接读 Session/Job 即可恢复；生成期间手动 PATCH title 始终优先，Job.result.applied=false 表示未覆盖用户标题。
 
-新的接受响应 title_usage 为 source=unavailable、计数 null；最终标题用量从 Job.result.usage 读取，且不并入 Run 用量。成功的幂等重放仍返回原接受快照（可能仍是临时标题），需要 GET 获取最新标题。历史 rc.68 幂等记录可以没有 title_job_id，保留当时的同步标题及用量。
+接受响应包含 session、run 和 title_job_id；标题用量从 Job.result.usage 读取，不并入 Run 用量。幂等重放返回原接受快照（可能仍是临时标题），需要 GET session 获取最新标题。
 
-模型配置仍须有效；workspace_id=null 创建无工作区会话，工作区首轮等待副本 ready，准备失败需核对 WorkingCopy/Job 诊断并恢复，不绕过隔离直接执行。首条图片仍先无 session_id 上传 Artifact 后引用。标题不启用业务工具，不注入项目文件/记忆，不开启远程 tracing；文本取前 4,000 字符，附件仅使用文件名/类型，原始历史完整保留。重启可恢复未完成标题 Job，但远端调用不能承诺恰好一次；失败 Job 可通过既有 resume 接口显式重试。
+模型配置仍须有效；workspace_id=null 创建无工作区会话，工作区首轮等待执行目录绑定及初始快照 ready；准备失败需核对 WorkingCopy/Job 诊断并恢复。执行始终使用注册工作区目录。首条图片仍先无 session_id 上传 Artifact 后引用。标题不启用业务工具，不注入项目文件/记忆，不开启远程 tracing；文本取前 4,000 字符，附件仅使用文件名/类型，原始历史完整保留。重启可恢复未完成标题 Job，但远端调用不能承诺恰好一次；失败 Job 可通过既有 resume 接口显式重试。
 
-Idempotency-Key 必填，同键不同请求返回 409。Location/ETag 指向 Session，Run 和 Job 各有独立版本。详见 [rc.69 迁移](breaking-changes.md#rc68--rc69首轮优先与异步标题)。
+Idempotency-Key 必填，同键不同请求返回 409。Location/ETag 指向 Session，Run 和 Job 各有独立版本。标题生成状态与用量通过上述 Job 查询。
 
 **参数**
 
@@ -633,7 +635,7 @@ Idempotency-Key 必填，同键不同请求返回 409。Location/ETag 指向 Ses
 **请求正文**：`application/json` → [SessionFromMessage](api-models.md#sessionfrommessage)
 
 ```json
-{"workspace_id":null,"execution_mode":"trusted_local","input":{"content_blocks":[{"type":"text","text":"修复账户查询的问题"}]},"mode":"build"}
+{"workspace_id":null,"execution_mode":"trusted_local","input":{"content_blocks":[{"type":"text","text":"修复账户查询的问题"}]},"mode":"deepbuild"}
 ```
 
 **响应**
@@ -791,7 +793,7 @@ Idempotency-Key 必填，同键不同请求返回 409。Location/ETag 指向 Ses
 
 `POST /api/v1/sessions/{session_id}/forks` — 创建独立的消息分叉会话
 
-绑定未过期的预览、准确的历史摘要和显式选择的文件快照。无工作区时 file_snapshot_ref 明确为 null；有工作区时从 available_snapshots 查看文件状态并选择对应 ID。未完成的工具调用组只从新会话的模型输入投影中排除，原始历史仍保留。不克隆活动工具、审批或待完成写入。必须提供 Idempotency-Key；同键重试返回原 Job，不同键可以创建独立分支。源配置版本变化返回 412，摘要不匹配返回 409。
+绑定未过期的预览和准确的历史摘要。分叉会话共享注册工作区当前文件；available_snapshots 仅用于查看历史快照，不是创建请求的文件选择。未完成的工具调用组只从新会话的模型输入投影中排除，原始历史仍保留。不克隆活动工具、审批或待完成写入。必须提供 Idempotency-Key；同键重试返回原 Job，不同键可以创建独立分支。源配置版本变化返回 412，摘要不匹配返回 409。
 
 **参数**
 
@@ -803,7 +805,7 @@ Idempotency-Key 必填，同键不同请求返回 409。Location/ETag 指向 Ses
 **请求正文**：`application/json` → [ForkCreate](api-models.md#forkcreate)
 
 ```json
-{"preview_id":"resource_01","history_prefix_hash":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","file_snapshot_ref":"resource_01"}
+{"preview_id":"resource_01","history_prefix_hash":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
 ```
 
 **响应**
@@ -2190,16 +2192,13 @@ session_id 和 run_id 至多提供一个；均不提供时订阅全部本机服�
 | `POST` | `/working-copies/{copy_id}/changesets` | [createChangeSet](#createchangeset) |
 | `GET` | `/changesets/{changeset_id}` | [getChangeSet](#getchangeset) |
 | `GET` | `/changesets/{changeset_id}/files` | [listChangeFiles](#listchangefiles) |
-| `POST` | `/changesets/{changeset_id}/decisions` | [decideChanges](#decidechanges) |
-| `POST` | `/changesets/{changeset_id}/apply` | [applyChanges](#applychanges) |
-| `POST` | `/changesets/{changeset_id}/abandon` | [abandonChangeApply](#abandonchangeapply) |
 | `POST` | `/workspaces/{workspace_id}/git-operations` | [createGitOperation](#creategitoperation) |
 
 ### `getWorkingCopy`
 
-`GET /api/v1/working-copies/{copy_id}` — 读取会话工作副本
+`GET /api/v1/working-copies/{copy_id}` — 读取会话执行目录绑定
 
-读取会话工作副本。
+读取注册工作区目录、快照基线与准备状态。storage_mode 固定为 workspace；root_path 即注册工作区目录。kind 表示采集时的仓库类型，不表示存在独立副本。
 
 **参数**
 
@@ -2348,89 +2347,11 @@ session_id 和 run_id 至多提供一个；均不提供时订阅全部本机服�
 | 500 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID` |
 | 503 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID`, `Retry-After` |
 
-### `decideChanges`
-
-`POST /api/v1/changesets/{changeset_id}/decisions` — 接受或拒绝所选文件变更
-
-接受或拒绝所选文件变更。 If-Match 必须匹配本操作目标资源的版本，正文 expected_version 须与之一致；审批的 request_version 独立检查，不受此一致性要求约束。版本针对本操作指定的资源，不自动使用父会话版本。 必须提供 Idempotency-Key。同一幂等键对应不同语义输入时返回 409。
-
-**参数**
-
-| 字段 | 位置 | 必填 | 类型 | 说明 |
-|---|---|---|---|---|
-| `changeset_id` | 路径 | 是 | [Id](api-models.md#id) | 变更提案 ID；ID 为不透明标识，不用于推导路径。 |
-| `If-Match` | 请求头 | 是 | 字符串 | 资源的强 ETag，例如 "3"；具体版本目标见本操作说明。 |
-| `Idempotency-Key` | 请求头 | 是 | 字符串 | 标识一次逻辑动作的稳定键；语义输入不变时，重试须复用此键。 |
-
-**请求正文**：`application/json` → [ChangeSetDecision](api-models.md#changesetdecision)
-
-```json
-{"expected_version":1,"changeset_digest":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","decision":"accept","selection":{"all":true}}
-```
-
-**响应**
-
-| 状态码 | 数据模型 | 响应头 |
-|---|---|---|
-| 200 | `application/json` [ChangeSet](api-models.md#changeset) | `X-Request-ID`, `ETag` |
-| 400 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID` |
-| 403 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID` |
-| 404 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID` |
-| 409 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID` |
-| 410 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID` |
-| 412 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID` |
-| 413 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID` |
-| 415 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID` |
-| 422 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID` |
-| 428 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID` |
-| 429 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID`, `Retry-After` |
-| 500 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID` |
-| 503 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID`, `Retry-After` |
-
-### `applyChanges`
-
-`POST /api/v1/changesets/{changeset_id}/apply` — 将已接受的变更应用到原目录
-
-校验冻结提案和完整 expected_target_states。该对象按相对路径索引；rename 同时声明旧路径状态与新路径 null。整批预检发现冲突时零写入，中途冲突停止余项；只有成功路径推进累计基线。 只允许应用已接受的文件变更；重命名作为一个整体处理。逐文件应用记录提供部分完成结果和冲突信息，不自动执行 commit 或 push。 If-Match 必须匹配本操作目标资源的版本，正文 expected_version 须与之一致；审批的 request_version 独立检查，不受此一致性要求约束。版本针对本操作指定的资源，不自动使用父会话版本。 必须提供 Idempotency-Key。同一幂等键对应不同语义输入时返回 409。
-
-**参数**
-
-| 字段 | 位置 | 必填 | 类型 | 说明 |
-|---|---|---|---|---|
-| `changeset_id` | 路径 | 是 | [Id](api-models.md#id) | 变更提案 ID；ID 为不透明标识，不用于推导路径。 |
-| `If-Match` | 请求头 | 是 | 字符串 | 资源的强 ETag，例如 "3"；具体版本目标见本操作说明。 |
-| `Idempotency-Key` | 请求头 | 是 | 字符串 | 标识一次逻辑动作的稳定键；语义输入不变时，重试须复用此键。 |
-
-**请求正文**：`application/json` → [ChangeSetApply](api-models.md#changesetapply)
-
-```json
-{"expected_version":1,"changeset_digest":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","selection":{"all":true},"expected_target_states":{}}
-```
-
-**响应**
-
-| 状态码 | 数据模型 | 响应头 |
-|---|---|---|
-| 202 | `application/json` [JobAccepted](api-models.md#jobaccepted) | `X-Request-ID`, `Location` |
-| 400 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID` |
-| 403 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID` |
-| 404 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID` |
-| 409 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID` |
-| 410 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID` |
-| 412 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID` |
-| 413 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID` |
-| 415 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID` |
-| 422 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID` |
-| 428 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID` |
-| 429 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID`, `Retry-After` |
-| 500 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID` |
-| 503 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID`, `Retry-After` |
-
 ### `createGitOperation`
 
 `POST /api/v1/workspaces/{workspace_id}/git-operations` — 执行显式 Git 写操作
 
-明确指定工作区 ID 或其工作副本 ID、分支和 expected_head。后者为完整 Git 对象 ID，首次提交可用 unborn；本操作不使用 If-Match。原目录提交只使用冻结的暂存内容；分离 HEAD 的工作副本提交使用合格文件的当前改动，branch 必须为 HEAD。push/pull 必须指定单一 URL 的已配置 remote 和远端分支。pull 要求干净目录且只快进到捕获的远端提交；main/master 强推逐次审批并绑定 force-with-lease。未知结果先核对 Operation，再显式恢复同一 Job。必须提供 Idempotency-Key，同键不同语义返回 409。详见[Git 写入](../implementation/git-writes.md)。
+明确指定工作区 ID 或其工作副本 ID、分支和 expected_head。后者为完整 Git 对象 ID，首次提交可用 unborn；本操作不使用 If-Match。工作区 ID 提交使用冻结的暂存内容；会话执行绑定 ID 提交使用合格文件的当前改动。目录处于分离 HEAD 时，branch 必须为 HEAD。push/pull 必须指定单一 URL 的已配置 remote 和远端分支。pull 要求干净目录且只快进到捕获的远端提交；main/master 强推逐次审批并绑定 force-with-lease。未知结果先核对 Operation，再显式恢复同一 Job。必须提供 Idempotency-Key，同键不同语义返回 409。详见[Git 写入](../implementation/git-writes.md)。
 
 **参数**
 
@@ -2636,9 +2557,9 @@ session_id 和 run_id 至多提供一个；均不提供时订阅全部本机服�
 
 ## Provider 与模型
 
-执行模型 Profile 支持 `context_window_tokens`（输入/输出共享总窗口）和 `max_output_tokens`（输出上限）；服务以两者差值限制输入与压缩。窗口须大于输出上限。兼容旧字段 `max_input_tokens`，其含义仍为已经预留输出的输入额度；新旧字段须恰好填写一种，不接受显式 null。Provider PATCH 的 definition 仍整项替换，切换写法时移除旧字段。
+执行模型 Profile 必填 `context_window_tokens`（输入/输出共享总窗口）和 `max_output_tokens`（输出上限）；服务以两者差值限制输入与压缩。窗口须大于输出上限，两项均不接受 null。配置不接受 `max_input_tokens`。Provider PATCH 的 definition 仍整项替换。
 
-配置随 Run 接受冻结，修改只影响后续新运行。实际 Context 返回总窗口、实际输出上限和可用输入额度；摘要/意图的较小输出上限按真实调用读回。详见[窗口与旧配置兼容](../implementation/context-limits.md)。
+配置随 Run 接受冻结，修改只影响后续新运行。实际 Context 返回总窗口、实际输出上限和可用输入额度；摘要/意图的较小输出上限按真实调用读回。Context.max_input_tokens 仍表示本次实际可用输入额度，与 ModelProfile 的配置字段区分。
 
 ModelProfile 可设置 `reasoning: true` 和 `reasoning_effort`；可选 `reasoning_effort_levels` 声明该模型的可用档位。省略强度或填写 null 使用 Provider 默认；空档位列表表示未知，允许用户显式指定，不能把未知当成不支持。非空列表必须包含请求档位。配置经现有 Provider 创建/PATCH 保存，Context 读回本次请求强度。三协议分别由原生适配器映射为 Chat 的 reasoning_effort、Responses 的 reasoning.effort、Anthropic 的 output_config.effort；自定义端点仍须实际支持该参数。
 
@@ -5137,16 +5058,6 @@ If-Match 检查有效上下文版本。立即推进 context_epoch；若有活动
 D54–D58：导出/分享冻结接受时历史；附件选项返回 ZIP，Gist 只带选中 UTF-8 文本且明确排除二进制。预览默认 30 分钟、一份预览一个发布任务；接受后的排队到期不阻止执行。发布未知结果先通过 Operation resolutions 核对，再显式 resume；成功结果复用，仅确认未执行者可重发。详见[导出、分享与恢复](../implementation/exports.md)。
 
 D59–D62：自动记忆检索在每次模型调用前更新，用户/当前项目共享 Top-K；retrieval_enabled 与自动提取独立，max_injected_tokens 默认 2048。预算按完整记忆块估算，超限整条跳过；检索故障自动路径诊断降级、显式读取仍返回错误。Context 返回实际调用的来源版本和摘要，估算与提供方用量分开，历史记录不随记忆删除重写。详见[实现边界](../implementation/context-memory.md)。
-
-### `abandonChangeApply`
-
-`POST /api/v1/changesets/{changeset_id}/abandon`
-
-先核对中断 apply 的全部 unknown/running Operation，再显式放弃剩余文件。接口取消旧 Job 并返回 202 JobAccepted，后台只结算已成功项、推进相应基线并释放工作区，不派发剩余文件。
-
-请求使用 [ChangeSetAbandon](api-models.md#changesetabandon)，If-Match 和 expected_version 必须匹配 ChangeSet 当前版本，changeset_digest 绑定提案，Idempotency-Key 必填。存在未知结果、仍在运行或没有匹配的中断任务返回 409；版本冲突 412；其他错误沿用标准 ErrorResponse。
-
-具体提案、前后内容、结构依赖、冲突、恢复及放弃流程见[审核实施说明](../implementation/changesets.md)。
 
 ## 历史重放补充
 

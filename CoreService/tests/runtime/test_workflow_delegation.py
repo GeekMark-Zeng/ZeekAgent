@@ -26,12 +26,12 @@ async def test_workflow_agent_delegates_with_independent_context_and_owned_histo
 ):
     runs, driver, *_ = execution
     run, config, agent, node, runner, _ = await prepare(
-        execution, agent_name="build", tools=["delegate_task", "read_file"]
+        execution, agent_name="deepbuild", tools=["delegate_task", "read_file"]
     )
     runner.capacity = runner.child_capacity = asyncio.Semaphore(capacity)
     candidates = await runner.parent.agent_policy.catalog.available(None)
     child = bind_definition(
-        next(item for item in candidates if item.definition.name == "architect"), candidates
+        next(item for item in candidates if item.definition.name == "code-reviewer"), candidates
     )
     requests = []
 
@@ -44,7 +44,7 @@ async def test_workflow_agent_delegates_with_independent_context_and_owned_histo
             return chat_stream()
         if not any(item["role"] == "tool" for item in payload["messages"]):
             return tool_stream(
-                [("delegate_task", {"agent": "architect", "task": "CHILD_ONLY_TASK"})]
+                [("delegate_task", {"agent": "code-reviewer", "task": "CHILD_ONLY_TASK"})]
             )
         assert "Hello" in str(payload["messages"])
         return json_stream({"output": {"text": "delegated"}})
@@ -86,11 +86,11 @@ async def test_workflow_agent_delegates_with_independent_context_and_owned_histo
 async def test_nested_workflow_delegate_retains_root_live_disable_and_node_tool_ceiling(execution):
     runs, driver, *_ = execution
     _, config, agent, node, runner, _ = await prepare(
-        execution, agent_name="build", tools=["delegate_task", "read_file"]
+        execution, agent_name="deepbuild", tools=["delegate_task", "read_file"]
     )
     candidates = await runner.parent.agent_policy.catalog.available(None)
     child = bind_definition(
-        next(item for item in candidates if item.definition.name == "architect"), candidates
+        next(item for item in candidates if item.definition.name == "code-reviewer"), candidates
     )
     frozen = runner.node_configuration(
         node, agent, config.model_binding, [], delegates=[WorkflowDelegateBinding(agent=child)]

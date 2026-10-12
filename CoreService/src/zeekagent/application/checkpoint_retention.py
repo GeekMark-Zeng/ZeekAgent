@@ -1,5 +1,6 @@
 """Prune inactive execution histories while retaining graph and public recovery dependencies."""
 
+import json
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -10,9 +11,13 @@ from sqlalchemy.dialects.sqlite import insert
 
 from zeekagent.application.checkpoints import checkpoint_key
 from zeekagent.application.runs import GRAPH_VERSION
+from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.runs import CheckpointRef, Run
 from zeekagent.domain.serialization import canonical_json, content_digest, utc_now
+from zeekagent.persistence.agent_task_tables import agent_tasks
 from zeekagent.persistence.checkpoint_retention import check_retention_schema, remove_checkpoints
+from zeekagent.persistence.development_repository import require_settled
+from zeekagent.persistence.development_tables import developments
 from zeekagent.persistence.operation_tables import operations, retention_pins
 from zeekagent.persistence.replay_tables import replay_previews
 from zeekagent.persistence.run_tables import config_snapshots, runs
@@ -120,7 +125,133 @@ class CheckpointRetention:
             if reports.get(thread, {}).get("signature") == signature:
                 continue
             await self._thread(thread, group, result)
+        for thread in candidates:
+            if thread.startswith("agent-task:"):
+                await self._child_thread(thread, result)
         return result
+
+    async def _child_thread(self, thread: str, result: RetentionResult) -> None:
+        """Trim redundant completed child history while preserving recovery boundaries."""
+        task_id = thread.removeprefix("agent-task:")
+        async with self.database.engine.connect() as connection:
+            task = await connection.scalar(
+                select(agent_tasks.c.snapshot_json).where(agent_tasks.c.id == task_id)
+            )
+            if task is None:
+                result.skipped_threads.append(thread)
+                return
+            development = await connection.scalar(
+                select(developments.c.snapshot_json).where(
+                    developments.c.id == task["development_id"]
+                )
+            )
+        if development is None or development["status"] not in {"completed", "cancelled"}:
+            result.skipped_threads.append(thread)
+            return
+        boundaries = []
+        async for point in self.saver.alist({"configurable": {"thread_id": thread}}):
+            config = point.config["configurable"]
+            parents = point.metadata.get("parents", {})
+            if (
+                point.checkpoint["v"] not in {2, 4}
+                or point.metadata.get("counters_since_delta_snapshot")
+                or any(
+                    type(value).__name__ == "_DeltaSnapshot"
+                    for value in point.checkpoint["channel_values"].values()
+                )
+                or not isinstance(parents, dict)
+                or any(not isinstance(k, str) or not isinstance(v, str) for k, v in parents.items())
+            ):
+                result.skipped_threads.append(thread)
+                return
+            namespace = config.get("checkpoint_ns", "")
+            predecessor = (point.parent_config or {}).get("configurable", {}).get("checkpoint_id")
+            boundaries.append(
+                SavedBoundary(
+                    (namespace, config["checkpoint_id"]),
+                    set(parents.items()),
+                    None,
+                    (namespace, predecessor) if predecessor else None,
+                )
+            )
+        if len(boundaries) <= self.keep:
+            return
+        async with self.database.transaction() as transaction:
+            connection = transaction.connection
+            current = await connection.scalar(
+                select(developments.c.snapshot_json).where(
+                    developments.c.id == task["development_id"]
+                )
+            )
+            task_revision = await connection.scalar(
+                select(agent_tasks.c.revision).where(agent_tasks.c.id == task_id)
+            )
+            header = (
+                await connection.exec_driver_sql(
+                    "SELECT COUNT(*), MAX(checkpoint_id) FROM checkpoints WHERE thread_id = ?",
+                    (thread,),
+                )
+            ).one()
+            if (
+                current != development
+                or task_revision != task["revision"]
+                or tuple(header) != (len(boundaries), max(item.key[1] for item in boundaries))
+            ):
+                result.skipped_threads.append(thread)
+                return
+            try:
+                await require_settled(connection, task["development_id"])
+            except ServiceError:
+                result.skipped_threads.append(thread)
+                return
+            keep = {item.key for item in boundaries[: self.keep]}
+            heads: set[str] = set()
+            branches: dict[Key, int] = {}
+            for item in boundaries:
+                if item.key[0] not in heads:
+                    heads.add(item.key[0])
+                    keep.add(item.key)
+                if item.predecessor:
+                    branches[item.predecessor] = branches.get(item.predecessor, 0) + 1
+            keep.update(key for key, count in branches.items() if count > 1)
+            for value in await connection.scalars(
+                select(retention_pins.c.target_id).where(
+                    retention_pins.c.target_kind == "agent_checkpoint"
+                )
+            ):
+                reference = json.loads(value)
+                if reference["thread_id"] == thread:
+                    keep.add((reference["checkpoint_ns"], reference["checkpoint_id"]))
+            indexed = {item.key: item for item in boundaries}
+            queue = list(keep)
+            while queue:
+                key = queue.pop()
+                if key not in indexed:
+                    result.skipped_threads.append(thread)
+                    return
+                for parent in indexed[key].parents:
+                    if parent not in keep:
+                        keep.add(parent)
+                        queue.append(parent)
+            removed = set(indexed) - keep
+            await remove_checkpoints(connection, thread, removed)
+            report = {
+                "removed": len(removed),
+                "retained": len(keep),
+                "target": self.keep,
+                "reasons": {key[1]: ["retention:development_recovery"] for key in keep},
+            }
+            statement = insert(service_meta).values(
+                key="checkpoint-retention:" + thread, value_json=report
+            )
+            await connection.execute(
+                statement.on_conflict_do_update(
+                    index_elements=[service_meta.c.key],
+                    set_={"value_json": report, "version": service_meta.c.version + 1},
+                )
+            )
+            result.removed += len(removed)
+            result.protected += len(keep - {item.key for item in boundaries[: self.keep]})
 
     async def _thread(self, thread: str, owners: list[Run], result: RetentionResult) -> None:
         by_id = {owner.id: owner for owner in owners}

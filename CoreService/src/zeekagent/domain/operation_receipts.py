@@ -3,12 +3,10 @@
 from pydantic import JsonValue
 
 from zeekagent.domain.artifacts import Artifact
-from zeekagent.domain.changes import ChangeFile
 from zeekagent.domain.git_operations import GitJobPayload
 from zeekagent.domain.jobs import GitJobResult, ShareJobResult
 from zeekagent.domain.operations import Operation
 from zeekagent.domain.processes import Process
-from zeekagent.domain.serialization import canonical_json
 from zeekagent.domain.shares import SharePreview
 
 
@@ -36,21 +34,6 @@ def git_receipt(value: JsonValue, operation_id: str, payload: GitJobPayload) -> 
     ):
         raise ValueError("The reconciled Git result differs from the frozen operation.")
     return result
-
-
-def applied_change_result(item: ChangeFile) -> dict[str, JsonValue]:
-    return {
-        "file_id": item.id,
-        "status": "applied",
-        "after_state": item.after_state.model_dump(mode="json") if item.after_state else None,
-    }
-
-
-def apply_receipt(value: JsonValue, item: ChangeFile) -> dict[str, JsonValue]:
-    expected = applied_change_result(item)
-    if canonical_json(value) != canonical_json(expected):
-        raise ValueError("The reconciled file result differs from the frozen proposal.")
-    return expected
 
 
 def process_receipt(

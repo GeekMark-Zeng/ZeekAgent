@@ -17,7 +17,7 @@ from zeekagent.configuration.runtime import RunConfigurationResolver
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.jobs import Job
 from zeekagent.domain.resources import SessionCreate
-from zeekagent.domain.runs import RunAccepted, RunConfiguration, TurnCreate, Usage
+from zeekagent.domain.runs import RunAccepted, RunConfiguration, TurnCreate
 from zeekagent.domain.serialization import canonical_json
 from zeekagent.domain.session_starts import (
     SessionFromMessage,
@@ -150,7 +150,6 @@ class SessionStartService:
                     saved.id,
                     turn,
                     prepared=configuration,
-                    prepared_version=saved.version,
                 )
                 title_job = await JobService(self.database).enqueue_in_transaction(
                     transaction,
@@ -166,7 +165,6 @@ class SessionStartService:
                 result = SessionStarted(
                     session=saved,
                     run=RunAccepted.model_validate(accepted.body),
-                    title_usage=Usage(),
                     title_job_id=str(title_job.body["job_id"]),
                 )
                 return MutationResult(

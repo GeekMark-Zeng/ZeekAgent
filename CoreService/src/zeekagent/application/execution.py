@@ -11,6 +11,7 @@ from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.runs import PhaseSummary, Run, Usage
 from zeekagent.domain.serialization import new_id, utc_now
 from zeekagent.persistence import execution_tables as tables
+from zeekagent.persistence.agent_task_leases import TaskLease, fenced_worker_error, lease_matches
 from zeekagent.persistence.execution_repository import (
     execution_event,
     get_attempt,
@@ -376,8 +377,13 @@ class ExecutionJournal:
         *,
         artifact_ids: list[str] | None = None,
         structured_result: dict[str, Any] | None = None,
+        task_lease: TaskLease | None = None,
     ) -> Invocation:
         async with self.database.transaction() as transaction:
+            if task_lease is not None and not await lease_matches(
+                transaction.connection, task_lease
+            ):
+                raise fenced_worker_error()
             invocation = await get_invocation(transaction.connection, invocation_id)
             if invocation.status in {"succeeded", "failed", "cancelled"}:
                 if (

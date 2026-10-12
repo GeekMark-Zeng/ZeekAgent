@@ -43,19 +43,3 @@ def test_readonly_scope_cannot_escalate_a_command():
     live = permissions("workspace_readonly")
     with pytest.raises(ServiceError):
         command_scope(live, live, escalated=True)
-
-
-@pytest.mark.parametrize("source", ["user", "workspace"])
-def test_independent_hard_maximum_cannot_be_bypassed_by_automatic_full(source):
-    from zeekagent.runtime.shell_scope import command_scope
-
-    live = ToolPermissionSnapshot(
-        user=ToolPermissionSettings(automatic_level="full", max_level="full"),
-        workspace=ToolPermissionSettings(automatic_level="full", max_level="full"),
-    )
-    setattr(
-        live, source, ToolPermissionSettings(automatic_level="full", max_level="workspace_full")
-    )
-    assert command_scope(live, live, escalated=False) == ("workspace", False)
-    with pytest.raises(ServiceError, match=source):
-        command_scope(live, live, escalated=True)

@@ -1,5 +1,6 @@
 """Explain shell ceilings consistently before model dispatch and process execution."""
 
+from sys import platform as validation_platform
 from typing import TYPE_CHECKING, Any
 
 from langchain.agents.middleware import ModelRequest
@@ -11,6 +12,7 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.runs import RunConfiguration
 from zeekagent.domain.tool_permissions import AgentToolLimit
+from zeekagent.runtime.validation_capability import apply_validation_capability
 from zeekagent.security.permissions import HardLimit
 
 if TYPE_CHECKING:
@@ -31,7 +33,7 @@ def shell_access_error(
             details={"reason": "delegated_shell_scope_required"},
         )
     isolated = configuration.execution_mode == "isolated"
-    if configuration.policy_mode != "build" or (isolated and configuration.file_tool_version < 9):
+    if configuration.policy_mode != "build":
         return ServiceError(
             ErrorCode.PERMISSION_DENIED,
             "Shell requires a supported Build execution backend.",
@@ -39,11 +41,7 @@ def shell_access_error(
             details={"reason": "shell_backend_unavailable"},
         )
     for limit in limits:
-        denied_permission = limit.permission not in (
-            {"workspace_full", "full"}
-            if isolated or configuration.file_tool_version >= 36
-            else {"full"}
-        )
+        denied_permission = limit.permission not in ({"workspace_full", "full"})
         denied_tool = limit.allowed_tools is not None and "run_shell" not in limit.allowed_tools
         if denied_permission or denied_tool:
             return ServiceError(
@@ -58,11 +56,7 @@ def shell_access_error(
                     if denied_tool
                     else "Isolated commands require workspace_full or full at every scope. "
                     if isolated
-                    else "Scoped commands require workspace_full or full at every scope. "
-                    if configuration.file_tool_version >= 36
-                    else "Native trusted_local commands require full host execution permission "
-                    "at every scope, including the agent and its parents; workspace_full only "
-                    "authorizes workspace file tools. "
+                    else ("Scoped commands require workspace_full or full at every scope. ")
                 )
                 + "Change Session permissions in the composer, or use an "
                 "authorized isolated backend. Custom agent policies can further restrict a "
@@ -83,59 +77,58 @@ async def apply_shell_capability(
     request: ModelRequest[Any],
     agent_limit: AgentToolLimit | None,
 ) -> ModelRequest[Any]:
+    request = apply_validation_capability(source, request, validation_platform)
     source.observer.context_diagnostics = [
         item for item in source.observer.context_diagnostics if item.code != "shell_unavailable"
     ]
     if not any(tool.name == "run_shell" for tool in source.tools):
         return request
     live = await current_permissions(
-        source.resolver, source.configuration, source.run.session_id, source.frozen
+        source.resolver,
+        source.run.session_id,
     )
     live.agent = agent_limit
     error = shell_access_error(
         source.configuration, (*source.frozen.limits("frozen"), *live.limits("live"))
     )
     if error is None:
-        if source.configuration.file_tool_version >= 36:
-            original = request.system_message
-            scoped_blocks: list[Any] = list(original.content_blocks) if original is not None else []
-            scoped_blocks.append(
-                {
-                    "type": "text",
-                    "text": "Execution capability: workspace access includes scoped commands. "
-                    "Use run_shell for real tests, builds, and syntax checks. For native "
-                    "workspace-scoped commands, personal files outside the granted paths and "
-                    "network access are denied. Request sandbox_permissions=require_escalated "
-                    "with a specific justification when an actual check needs host access; "
-                    "the exact command is reviewed and hard permission ceilings still apply. "
-                    "Full host permission keeps its configured automatic access. Isolated "
-                    "container runs use network_targets for network approval and cannot switch "
-                    "to host execution. Never claim a blocked check passed or replace execution "
-                    "with repeated speculative edits. No unconfined fallback occurs "
-                    "automatically if the scoped executor is unavailable.",
-                }
+        original = request.system_message
+        scoped_blocks: list[Any] = list(original.content_blocks) if original is not None else []
+        scoped_blocks.append(
+            {
+                "type": "text",
+                "text": "Execution capability: workspace access includes scoped commands. "
+                "Use run_shell for real tests, builds, and syntax checks. For native "
+                "workspace-scoped commands, personal files outside the granted paths and "
+                "network access are denied. Request sandbox_permissions=require_escalated "
+                "with a specific justification when an actual check needs host access; "
+                "the exact command is reviewed and hard permission ceilings still apply. "
+                "Full host permission keeps its configured automatic access. Isolated "
+                "container runs use network_targets for network approval and cannot switch "
+                "to host execution. Never claim a blocked check passed or replace execution "
+                "with repeated speculative edits. No unconfined fallback occurs "
+                "automatically if the scoped executor is unavailable.",
+            }
+        )
+        scoped_blocks.append(
+            {
+                "type": "text",
+                "text": "Native workspace-scoped commands receive a new private TEMP "
+                "directory for each command; its files are removed when that command "
+                "finishes. Keep creation, use and cleanup of temporary fixtures in one "
+                "command, or use a clearly owned scratch path inside the assigned "
+                "workspace when a later command needs it. If a required check reports "
+                "access denied outside the granted paths, explain that dependency and "
+                "request approval for the exact command instead of repeatedly trying "
+                "different shells or changing product code to bypass the boundary.",
+            }
+        )
+        return request.override(
+            system_message=SystemMessage(
+                content=scoped_blocks,
+                additional_kwargs=dict(original.additional_kwargs) if original else {},
             )
-            if source.configuration.file_tool_version >= 38:
-                scoped_blocks.append(
-                    {
-                        "type": "text",
-                        "text": "Native workspace-scoped commands receive a new private TEMP "
-                        "directory for each command; its files are removed when that command "
-                        "finishes. Keep creation, use and cleanup of temporary fixtures in one "
-                        "command, or use a clearly owned scratch path inside the assigned "
-                        "workspace when a later command needs it. If a required check reports "
-                        "access denied outside the granted paths, explain that dependency and "
-                        "request approval for the exact command instead of repeatedly trying "
-                        "different shells or changing product code to bypass the boundary.",
-                    }
-                )
-            return request.override(
-                system_message=SystemMessage(
-                    content=scoped_blocks,
-                    additional_kwargs=dict(original.additional_kwargs) if original else {},
-                )
-            )
-        return request
+        )
     source.observer.context_diagnostics.append(
         Diagnostic(
             code="shell_unavailable",

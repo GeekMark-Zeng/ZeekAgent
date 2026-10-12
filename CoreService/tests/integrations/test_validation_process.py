@@ -1,0 +1,60 @@
+"""Validation executes real commands without allowing candidate or live-source writes."""
+
+import sys
+from pathlib import Path
+
+import pytest
+
+from zeekagent.integrations.workspace_process import WorkspaceExecutor
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows validation boundary")
+async def test_validation_reads_fixed_source_and_writes_only_private_scratch(tmp_path):
+    candidate = tmp_path / "candidate"
+    original = tmp_path / "original"
+    candidate.mkdir()
+    original.mkdir()
+    (candidate / "input.txt").write_text("fixed-input")
+    (original / "private.txt").write_text("live-secret")
+    code = (
+        "import os; from pathlib import Path\n"
+        "print(Path('input.txt').read_text())\n"
+        "for path,mode in [('input.txt','w'),('added.txt','w'),"
+        f"({str(original / 'private.txt')!r},'r')]:\n"
+        " try:\n"
+        "  with open(path,mode) as f: print('escaped')\n"
+        " except PermissionError: print('blocked')\n"
+        "target=Path(os.environ['ZEEK_VALIDATION_SCRATCH'])/'result.txt'\n"
+        "target.write_text('scratch-ok'); print(target.read_text())\n"
+    )
+
+    async def sink(stream, data):
+        pass
+
+    executor = WorkspaceExecutor(
+        candidate, tmp_path / "service", read_only=True, denied_paths=(original,)
+    )
+    result = await executor.run(
+        [str(Path(sys.base_prefix) / "python.exe"), "-c", code],
+        candidate,
+        sink,
+        timeout_seconds=20,
+        max_output_bytes=8192,
+    )
+    assert result.exit_code == 0, result.stderr.decode(errors="replace")
+    assert result.stdout.splitlines() == [
+        b"fixed-input",
+        b"blocked",
+        b"blocked",
+        b"blocked",
+        b"scratch-ok",
+    ]
+    assert (candidate / "input.txt").read_text() == "fixed-input"
+    assert not (candidate / "added.txt").exists()
+    assert (original / "private.txt").read_text() == "live-secret"
+    assert not list((tmp_path / "service/process-sandboxes").iterdir())
+
+
+def test_readonly_validation_cannot_use_the_denied_original_as_its_candidate(tmp_path):
+    with pytest.raises(ValueError, match="denied"):
+        WorkspaceExecutor(tmp_path, tmp_path / "service", read_only=True, denied_paths=(tmp_path,))

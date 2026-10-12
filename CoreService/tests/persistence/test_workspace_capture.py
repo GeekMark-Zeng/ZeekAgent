@@ -13,7 +13,6 @@ from zeekagent.persistence.blobs import BlobStore
 from zeekagent.persistence.file_snapshots import SnapshotContentStore
 from zeekagent.persistence.workspace_capture import StableCapture
 from zeekagent.persistence.workspace_git import CaptureControl
-from zeekagent.persistence.workspace_materialize import materialize
 
 
 def native(root: Path, *args: str) -> bytes:
@@ -92,17 +91,14 @@ def test_native_worktree_preserves_dirty_tracked_untracked_and_deletions(tmp_pat
     (root / "new.bin").write_bytes(b"\xff\x00")
     tree = capture(root, engine, True)
     assert tree.repository.kind == "worktree"
-    target = tmp_path / "copies" / "attempt"
-    materialize(
-        root, target, tmp_path / "copies", tree.manifest, tree.repository, store, engine.control
-    )
-    assert (target / "tracked").read_bytes() == b"dirty\r\n"
-    assert (target / "new.bin").read_bytes() == b"\xff\x00"
-    assert not (target / "deleted").exists()
-    assert not (target / ".env").exists()
-    assert native(target, "rev-parse", "HEAD") == original_head
+    files = {
+        entry.path: store.blobs.read(entry.digest, entry.byte_length)
+        for entry in store.verify(tree.manifest).files
+    }
+    assert files["tracked"] == b"dirty\r\n"
+    assert files["new.bin"] == b"\xff\x00"
+    assert "deleted" not in files and ".env" not in files
     assert native(root, "rev-parse", "HEAD") == original_head
-    assert b" M tracked" in native(target, "status", "--porcelain")
 
 
 @pytest.mark.parametrize("kind", ["unborn", "subdirectory", "linked"])
@@ -169,16 +165,6 @@ def test_capture_cancellation_stops_before_reading_files(tmp_path: Path) -> None
         capture(root, engine)
 
 
-def test_materialization_cannot_overwrite_an_existing_target(tmp_path: Path) -> None:
-    root, store, engine = setup(tmp_path)
-    (root / "file").write_bytes(b"original")
-    tree = capture(root, engine)
-    with pytest.raises(ServiceError) as failure:
-        materialize(root, root, tmp_path, tree.manifest, tree.repository, store, engine.control)
-    assert failure.value.status_code == 409
-    assert (root / "file").read_bytes() == b"original"
-
-
 @pytest.mark.parametrize("continuous", [False, True])
 def test_concurrent_edits_retry_stable_capture_or_fail_after_limit(
     tmp_path: Path, monkeypatch, continuous: bool
@@ -231,17 +217,3 @@ def test_unexcluded_symlink_is_rejected(tmp_path: Path) -> None:
     with pytest.raises(ServiceError) as failure:
         capture(root, engine)
     assert failure.value.details["path"] == "link"
-
-
-def test_hardlinked_inputs_materialize_as_independent_files(tmp_path: Path) -> None:
-    root, store, engine = setup(tmp_path)
-    (root / "first").write_bytes(b"content")
-    os.link(root / "first", root / "second")
-    tree = capture(root, engine)
-    target = tmp_path / "copies" / "attempt"
-    materialize(
-        root, target, tmp_path / "copies", tree.manifest, tree.repository, store, engine.control
-    )
-    (target / "first").write_bytes(b"modified")
-    assert (target / "second").read_bytes() == b"content"
-    assert (root / "first").read_bytes() == b"content"

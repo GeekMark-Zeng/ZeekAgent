@@ -24,13 +24,13 @@ from zeekagent.domain.events import EventDraft
 from zeekagent.domain.models import Diagnostic, MemorySettings, SearchSettings
 from zeekagent.domain.serialization import content_digest, sha256_hex, utc_now
 from zeekagent.domain.settings import (
+    DEFAULT_MAIN_AGENT,
     EffectiveConfiguration,
     ServiceSettings,
     SettingsPatch,
     SettingsRecord,
     WorkspaceConfigurationPatch,
 )
-from zeekagent.domain.tool_permissions import ToolPermissionSettings
 from zeekagent.persistence.conversation_tables import workspaces
 from zeekagent.persistence.settings_tables import settings_views
 from zeekagent.persistence.tables import idempotency
@@ -42,7 +42,7 @@ from zeekagent.persistence.transactions import (
 )
 
 FIELDS = {
-    "permissions",
+    "default_agent",
     "default_model_ref",
     "limits",
     "search",
@@ -122,13 +122,15 @@ class SettingsService:
         )
         baseline = {
             **self.baseline.model_dump(mode="json"),
-            "permissions": ToolPermissionSettings().model_dump(mode="json"),
+            "default_agent": DEFAULT_MAIN_AGENT,
         }
-        defaults = {name: baseline[name] for name in FIELDS}
+        defaults = {name: baseline.get(name) for name in FIELDS}
         effective = merge(
             defaults,
             {name: value for name, value in user.document.settings.items() if name in FIELDS},
         )
+        if effective["default_agent"] is None:
+            effective["default_agent"] = DEFAULT_MAIN_AGENT
         try:
             validated = ServiceSettings(
                 id="settings", created_at=utc_now(), updated_at=utc_now(), **effective
@@ -150,21 +152,12 @@ class SettingsService:
                 effective = merge(
                     {
                         **effective,
-                        "default_agent": "build",
+                        "default_agent": effective["default_agent"],
                         "model_ref": effective["default_model_ref"],
                         "execution_mode": "trusted_local",
                     },
                     additions,
                 )
-                # Permission ceilings remain independent, as they do at actual tool dispatch.
-                project_permissions = ToolPermissionSettings.model_validate(
-                    workspace.document.settings.get("permissions", {})
-                ).model_dump(mode="json")
-                effective["permissions"] = project_permissions
-                effective["permission_layers"] = {
-                    "user": validated.permissions.model_dump(mode="json"),
-                    "workspace": project_permissions,
-                }
                 schemas: list[tuple[str, type[BaseModel]]] = [
                     ("memory", MemorySettings),
                     ("search", SearchSettings),
@@ -210,6 +203,10 @@ class SettingsService:
             effective=effective,
             source_layers=layers,
         )
+
+    async def default_agent(self, workspace_id: str | None) -> str | None:
+        value = (await self.record(workspace_id)).effective.get("default_agent")
+        return value if isinstance(value, str) and value.strip() else None
 
     async def publish(self, transaction: Transaction, record: SettingsRecord) -> SettingsRecord:
         value = await transaction.connection.scalar(

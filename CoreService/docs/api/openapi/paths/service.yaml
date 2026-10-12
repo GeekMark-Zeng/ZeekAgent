@@ -69,7 +69,7 @@
                 run_active_seconds: 3600
                 event_retention_days: 7
                 checkpoints_per_thread: 100
-                upgrade_backups: 5
+                database_backups: 5
       '400':
         $ref: ../openapi.yaml#/components/responses/Error400
       '403':
@@ -120,7 +120,7 @@
                 run_active_seconds: 3600
                 event_retention_days: 7
                 checkpoints_per_thread: 100
-                upgrade_backups: 5
+                database_backups: 5
               search:
                 provider: tavily
                 enabled: true
@@ -179,7 +179,7 @@
                 run_active_seconds: 3600
                 event_retention_days: 7
                 checkpoints_per_thread: 100
-                upgrade_backups: 5
+                database_backups: 5
               search:
                 provider: tavily
                 enabled: true

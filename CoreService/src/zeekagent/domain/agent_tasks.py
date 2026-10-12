@@ -1,0 +1,126 @@
+"""Persistent task contracts separate an assignment's identity from execution attempts."""
+
+from typing import Annotated, Any, Literal
+
+from pydantic import Field, field_validator
+
+from zeekagent.domain.models import StrictModel
+from zeekagent.domain.resources import InputImageBlock
+
+TaskStatus = Literal[
+    "queued",
+    "running",
+    "blocked",
+    "succeeded",
+    "accepted",
+    "failed",
+    "cancelling",
+    "cancelled",
+    "unknown",
+]
+
+
+class AgentTaskContract(StrictModel):
+    agent: Annotated[str, Field(min_length=1, max_length=512)] = "developer"
+    task: Annotated[str, Field(min_length=1, max_length=32768)]
+    context: Annotated[str, Field(max_length=32768)] = ""
+    acceptance_criteria: Annotated[list[str], Field(min_length=1, max_length=64)]
+    non_goals: Annotated[list[str], Field(max_length=64)] = Field(default_factory=list)
+    writable_paths: Annotated[list[str], Field(max_length=256)] = Field(default_factory=list)
+    depends_on: Annotated[list[str], Field(max_length=64)] = Field(default_factory=list)
+    images: Annotated[list[InputImageBlock], Field(max_length=16)] = Field(default_factory=list)
+    result_format: Literal["summary", "verification"] = Field(
+        default="summary", exclude_if=lambda value: value == "summary"
+    )
+
+    @field_validator("writable_paths")
+    @classmethod
+    def exact_files(cls, paths: list[str]) -> list[str]:
+        if len(set(paths)) != len(paths):
+            raise ValueError("Write paths must be unique.")
+        for path in paths:
+            if (
+                len(path) > 4096
+                or any(char in path for char in "\\:\x00*?[]")
+                or any(part in {"", ".", ".."} for part in path.split("/"))
+            ):
+                raise ValueError(
+                    "Declare exact relative files; directory-wide writes are forbidden."
+                )
+        return paths
+
+    @field_validator("acceptance_criteria", "non_goals")
+    @classmethod
+    def bounded_text(cls, values: list[str]) -> list[str]:
+        if any(not value.strip() or len(value) > 4096 for value in values):
+            raise ValueError("Contract entries must contain between one and 4096 characters.")
+        return values
+
+
+class AgentTask(StrictModel):
+    id: str
+    development_id: str
+    run_id: str
+    generation: int
+    logical_key: str
+    managed_by: Literal["coordinator", "verification"] = Field(
+        default="coordinator", exclude_if=lambda value: value == "coordinator"
+    )
+    contract: AgentTaskContract
+    admission_digest: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    status: TaskStatus = "queued"
+    revision: int = 1
+    execution_epoch: int = 0
+    baseline_snapshot_id: str | None = None
+    invocation_id: str | None = None
+    message: str = ""
+    result: dict[str, Any] = Field(default_factory=dict)
+
+
+def needs_task_acceptance(task: AgentTask) -> bool:
+    """The verification pipeline owns check results; assignment acceptance stays explicit."""
+    if task.managed_by == "verification":
+        return task.status in {"queued", "running", "cancelling", "unknown"}
+    return task.status != "accepted"
+
+
+TaskMessageKind = Literal["clarification", "context", "guidance"]
+
+
+class AgentTaskMessage(StrictModel):
+    id: str
+    task_id: str
+    sequence: int
+    sender: Literal["user", "coordinator"]
+    kind: TaskMessageKind
+    content: str
+    created_at: str
+    delivered: bool = False
+
+
+class AgentTaskMessageCreate(StrictModel):
+    expected_revision: int = Field(ge=1)
+    expected_generation: int = Field(ge=1)
+    client_message_id: str = Field(min_length=1, max_length=200)
+    kind: TaskMessageKind = "context"
+    content: str = Field(min_length=1, max_length=32768)
+
+
+class AgentTaskCancel(StrictModel):
+    expected_revision: int = Field(ge=1)
+    expected_generation: int = Field(ge=1)
+
+
+class AgentTaskSummary(AgentTask):
+    pending_message_count: int = 0
+    message_cursor: int = 0
+
+
+class AgentTaskPage(StrictModel):
+    items: list[AgentTaskSummary]
+
+
+class AgentTaskMessagePage(StrictModel):
+    items: list[AgentTaskMessage]
+    cursor: int = 0
+    next_cursor: int | None = None

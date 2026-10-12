@@ -144,7 +144,7 @@ class Runner:
                     {
                         "workspace_id": workspace["id"],
                         "execution_mode": "trusted_local",
-                        "mode": "build",
+                        "mode": "deepbuild",
                         "model_ref": self.model_ref,
                         "input": {"content_blocks": [{"type": "text", "text": case.prompt}]},
                     },
@@ -153,7 +153,6 @@ class Runner:
                 session = started_session["session"]
                 run_id = str(started_session["run"]["run_id"])
                 result["run_id"] = run_id
-                result["title_usage"] = started_session["title_usage"]
                 result["title_job_id"] = started_session.get("title_job_id")
                 result["session_id"] = session["id"]
                 while True:
@@ -170,13 +169,9 @@ class Runner:
                 if copy["session_id"] != session["id"] or copy["workspace_id"] != workspace["id"]:
                     raise ValueError("Execution directory ownership mismatch")
                 root = await asyncio.to_thread(Path(copy["root_path"]).resolve, strict=True)
-                direct = copy.get("storage_mode") == "workspace"
-                if direct:
-                    if root != original:
-                        raise ValueError("The direct workspace must match the evaluation fixture")
-                elif root == original or root.is_relative_to(original):
-                    raise ValueError("Historical evaluation requires an independent directory")
-                result["storage_mode"] = "workspace" if direct else "managed"
+                if root != original:
+                    raise ValueError("The workspace must match the evaluation fixture")
+                result["storage_mode"] = "workspace"
                 result["status"] = "running"
                 while True:
                     run = await self.request("GET", f"/api/v1/runs/{run_id}")
@@ -216,7 +211,7 @@ class Runner:
                         )
                     }
                 if run["status"] == "succeeded":
-                    result["grading"] = await grade(case, root, original, direct_workspace=direct)
+                    result["grading"] = await grade(case, root, original, direct_workspace=True)
                     result["passed"] = result["grading"]["passed"] and (
                         case.id != "greeting" or result["tool_calls"] == 0
                     )

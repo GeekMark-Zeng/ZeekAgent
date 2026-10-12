@@ -140,7 +140,9 @@ async def test_new_native_protocol_runs_and_discovers_through_http_jobs(
         ) as client:
             definition = selected_sdk(identifier, reference).provider.model_dump(mode="json")
             definition["name"] = "sdk-" + unique
-            definition["model_profiles"][0]["max_input_tokens"] = 16384
+            definition["model_profiles"][0]["context_window_tokens"] = (
+                16384 + definition["model_profiles"][0]["max_output_tokens"]
+            )
             provider = await create(client, key=unique, definition=definition)
             assert provider.status_code == 201, provider.text
             assert provider.json()["diagnostics"] == []

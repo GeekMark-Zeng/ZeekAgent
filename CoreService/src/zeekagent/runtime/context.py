@@ -108,7 +108,7 @@ class ContextAssembler:
             if config.replay_preview_id is not None:
                 query = query.where(history.messages.c.turn_id == run.turn_id)
             reused = SummarySelection()
-            if self.artifacts is not None and config.file_tool_version >= 16:
+            if self.artifacts is not None:
                 rows = await connection.execute(
                     query.with_only_columns(
                         history.messages.c.id,
@@ -131,16 +131,12 @@ class ContextAssembler:
                     covered = func.json_each(canonical_json(covered_ids)).table_valued("value")
                     query = query.where(history.messages.c.id.not_in(select(covered.c.value)))
             records = []
-            protected = (
-                set(
-                    await connection.scalars(
-                        query.with_only_columns(history.messages.c.id).where(
-                            history.session_messages.c.pinned.is_(True)
-                        )
+            protected = set(
+                await connection.scalars(
+                    query.with_only_columns(history.messages.c.id).where(
+                        history.session_messages.c.pinned.is_(True)
                     )
                 )
-                if config.file_tool_version >= 32
-                else set()
             )
             total = 0
             async with connection.stream(query.execution_options(yield_per=1)) as result:
@@ -161,7 +157,7 @@ class ContextAssembler:
                 for item in records
                 if item.turn_id != run.turn_id and item.id not in protected
             }
-            if config.file_tool_version >= 32 and config.replay_preview_id is None
+            if (config.replay_preview_id is None)
             else set(),
             protected_ids=protected,
         )

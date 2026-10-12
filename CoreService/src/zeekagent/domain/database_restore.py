@@ -12,9 +12,9 @@ from zeekagent.domain.operations import Digest
 class BackupManifest(StrictModel):
     schema_version: Literal["zeek.backup/1"]
     created_at: datetime
-    application_revision: str | None
+    application_revision: str
     database_sha256: str = Field(pattern=r"^[a-f0-9]{64}$")
-    data_directory: str | None = None
+    data_directory: str
 
 
 class ConfigurationWriteReview(StrictModel):
@@ -30,7 +30,7 @@ class RestoreReport(StrictModel):
     data_directory: str
     backup_directory: str
     backup_sha256: str
-    source_revision: str | None
+    source_revision: str
     restored_revision: str
     rescue_directory: str
     event_epoch: str

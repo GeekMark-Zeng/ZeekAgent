@@ -99,39 +99,39 @@ OperationResolution:
       minItems: 1
     result:
       $ref: ../openapi.yaml#/components/schemas/JsonValue
-      description: For confirmed_succeeded on a Gist or Git job operation, a matching ShareJobResult or
-        GitJobResult is required. The receipt must match the frozen preview visibility or Git operation,
-        branch and expected resulting head. Invalid receipts return 422 without changing the unknown operation.
-        MCP tool results require artifact_id referencing a valid native ToolMessage named for the operation's tool_id.
-        MCP rounds also require a boolean input_required and an artifact containing CallToolResult or supported
-        InputRequiredResult elicitations. SDK field names and protocol aliases are accepted. State-only continuation,
-        sampling and roots results are unsupported by the selected adapter. Referenced bytes are verified and
-        known tool origins must belong to this operation. Result artifacts are retained alongside evidence.
-        Reviewed-change apply operations require exactly file_id, status=applied and after_state matching the frozen
-        ChangeFile, including JSON value types. Managed processes accept null as an explicit unknown observation;
-        otherwise process_id, exit_code, termination_reason, stdout_artifact_id and stderr_artifact_id are required.
-        Exit codes are integers or null, and output references are artifact identifiers or null. Optional snapshot
-        identifiers must match the frozen command and identify retained snapshots owned by this operation and
-        working-copy workspace, with a verified manifest artifact and every file's bytes. Missing references may
-        be omitted independently; supplied references never silently degrade. Supplied outputs must be readable and verified. Known process
-        outputs must be complete and match the process and stream. Uploaded logs are published as immutable process
-        outputs with reconciled_from provenance. The response contains the canonical result and may differ from input.
-        Copy file tools require a matching operation_id, path, status=succeeded, digest and all six before/after
-        snapshot and artifact reference fields. Directory deletion also requires matching before_tree_digest and
-        integer deleted_entries. Snapshot status defaults to complete. Available snapshots must belong to this
-        operation and workspace; all manifest bytes and frozen changed-file states are verified. Explicit
-        snapshot_status=unavailable requires at least one side with all three references null; other sides remain
-        verified. Reconciliation never recaptures, invents or restores missing snapshots. It preserves the gap and
-        does not repeat the file effect. Verified snapshot dependencies receive retention pins.
-        External-file receipts require exactly operation_id, path, root_path, status=succeeded, digest and both
-        before_file_artifact_id/after_file_artifact_id fields, plus optional artifact_status. Identity and roots
-        match the frozen target. Original bytes match expected_digest; writes match frozen UTF-8/Base64 content,
-        and edits are recomputed when original bytes are available. Deletion has a null digest and after reference;
-        creation has a null before reference. Artifact status defaults to complete. Explicit artifact_status=unavailable
-        requires a null reference for an otherwise existing file side; supplied sides remain verified. Missing
-        original edit bytes prevent full transformation verification; the resulting digest remains a human attestation.
-        Known tool artifacts match operation, run and before/after file_stage. Uploaded evidence receives canonical
-        tool artifact IDs with reconciled_from provenance. Reconciliation does not read or modify the current external file.
+      description: For confirmed_succeeded on a Gist or Git job operation, a matching ShareJobResult or GitJobResult
+        is required. The receipt must match the frozen preview visibility or Git operation, branch and expected
+        resulting head. Invalid receipts return 422 without changing the unknown operation. MCP tool results require
+        artifact_id referencing a valid native ToolMessage named for the operation's tool_id. MCP rounds also
+        require a boolean input_required and an artifact containing CallToolResult or supported InputRequiredResult
+        elicitations. SDK field names and protocol aliases are accepted. State-only continuation, sampling and
+        roots results are unsupported by the selected adapter. Referenced bytes are verified and known tool origins
+        must belong to this operation. Result artifacts are retained alongside evidence. Reviewed-change apply
+        operations require exactly file_id, status=applied and after_state matching the frozen ChangeFile, including
+        JSON value types. Managed processes accept null as an explicit unknown observation; otherwise process_id,
+        exit_code, termination_reason, stdout_artifact_id and stderr_artifact_id are required. Exit codes are
+        integers or null, and output references are artifact identifiers or null. Optional snapshot identifiers
+        must match the frozen command and identify retained snapshots owned by this operation and working-copy
+        workspace, with a verified manifest artifact and every file's bytes. Missing references may be omitted
+        independently; supplied references never silently degrade. Supplied outputs must be readable and verified.
+        Known process outputs must be complete and match the process and stream. Uploaded logs are published as
+        immutable process outputs with reconciled_from provenance. The response contains the canonical result
+        and may differ from input. Copy file tools require a matching operation_id, path, status=succeeded, digest
+        and all six before/after snapshot and artifact reference fields. Directory deletion also requires matching
+        before_tree_digest and integer deleted_entries. Snapshot status defaults to complete. Available snapshots
+        must belong to this operation and workspace; all manifest bytes and frozen changed-file states are verified.
+        Explicit snapshot_status=unavailable requires at least one side with all three references null; other
+        sides remain verified. Reconciliation never recaptures, invents or restores missing snapshots. It preserves
+        the gap and does not repeat the file effect. Verified snapshot dependencies receive retention pins. External-file
+        receipts require exactly operation_id, path, root_path, status=succeeded, digest and both before_file_artifact_id/after_file_artifact_id
+        fields, plus optional artifact_status. Identity and roots match the frozen target. Original bytes match
+        expected_digest; writes match frozen UTF-8/Base64 content, and edits are recomputed when original bytes
+        are available. Deletion has a null digest and after reference; creation has a null before reference. Artifact
+        status defaults to complete. Explicit artifact_status=unavailable requires a null reference for an otherwise
+        existing file side; supplied sides remain verified. Missing original edit bytes prevent full transformation
+        verification; the resulting digest remains a human attestation. Known tool artifacts match operation,
+        run and before/after file_stage. Uploaded evidence receives canonical tool artifact IDs with reconciled_from
+        provenance. Reconciliation does not read or modify the current external file.
     note:
       type: string
       minLength: 1
@@ -543,9 +543,8 @@ WorkingCopy:
       type: string
     storage_mode:
       type: string
-      enum: [managed, workspace]
-      default: managed
-      description: New sessions use the registered workspace directly. Managed is retained for historical file recovery only.
+      const: workspace
+      default: workspace
     kind:
       type: string
       enum:
@@ -641,14 +640,6 @@ ChangeFile:
       default: false
       title: Binary
       type: boolean
-    decision:
-      default: pending
-      enum:
-      - pending
-      - accepted
-      - rejected
-      title: Decision
-      type: string
     before_state:
       anyOf:
       - $ref: ../openapi.yaml#/components/schemas/FileState
@@ -691,10 +682,6 @@ ChangeFile:
       - type: 'null'
       default: null
       title: Diff Omitted Reason
-    applied:
-      default: false
-      title: Applied
-      type: boolean
   required:
   - id
   - path
@@ -739,27 +726,12 @@ ChangeSet:
       title: Digest
       type: string
     status:
-      enum:
-      - ready
-      - reviewed
-      - applying
-      - applied
-      - partially_applied
-      - conflict
-      - rejected
-      - recovery_required
-      title: Status
       type: string
+      const: ready
     file_count:
       minimum: 0
       title: File Count
       type: integer
-    active_job_id:
-      anyOf:
-      - type: string
-      - type: 'null'
-      default: null
-      title: Active Job Id
   required:
   - id
   - created_at
@@ -789,59 +761,6 @@ ChangeSetCreate:
   type: object
   description: Default to the current rolling baseline. refresh_target_base explicitly captures the original directory
     as a new baseline without writing project files; it cannot be combined with base_snapshot_id.
-ChangeSetDecision:
-  additionalProperties: false
-  properties:
-    expected_version:
-      minimum: 1
-      title: Expected Version
-      type: integer
-    changeset_digest:
-      pattern: ^sha256:[a-f0-9]{64}$
-      title: Changeset Digest
-      type: string
-    decision:
-      enum:
-      - accept
-      - reject
-      title: Decision
-      type: string
-    selection:
-      $ref: ../openapi.yaml#/components/schemas/FileSelection
-  required:
-  - expected_version
-  - changeset_digest
-  - decision
-  - selection
-  title: ChangeSetDecision
-  type: object
-ChangeSetApply:
-  additionalProperties: false
-  properties:
-    expected_version:
-      minimum: 1
-      title: Expected Version
-      type: integer
-    changeset_digest:
-      pattern: ^sha256:[a-f0-9]{64}$
-      title: Changeset Digest
-      type: string
-    selection:
-      $ref: ../openapi.yaml#/components/schemas/FileSelection
-    expected_target_states:
-      additionalProperties:
-        anyOf:
-        - $ref: ../openapi.yaml#/components/schemas/FileState
-        - type: 'null'
-      title: Expected Target States
-      type: object
-  required:
-  - expected_version
-  - changeset_digest
-  - selection
-  - expected_target_states
-  title: ChangeSetApply
-  type: object
 GitOperationCreate:
   type: object
   properties:
@@ -1063,19 +982,3 @@ FileState:
           type: 'null'
         executable:
           type: 'null'
-ChangeSetAbandon:
-  additionalProperties: false
-  properties:
-    expected_version:
-      minimum: 1
-      title: Expected Version
-      type: integer
-    changeset_digest:
-      pattern: ^sha256:[a-f0-9]{64}$
-      title: Changeset Digest
-      type: string
-  required:
-  - expected_version
-  - changeset_digest
-  title: ChangeSetAbandon
-  type: object

@@ -149,37 +149,6 @@ GitJobResult:
   - head
   - branch
   additionalProperties: true
-ApplyJobResult:
-  additionalProperties: false
-  properties:
-    kind:
-      const: apply
-      default: apply
-      title: Kind
-      type: string
-    changeset_id:
-      minLength: 1
-      title: Changeset Id
-      type: string
-    status:
-      enum:
-      - applied
-      - partially_applied
-      - conflict
-      title: Status
-      type: string
-    files:
-      items:
-        $ref: ../openapi.yaml#/components/schemas/ApplyFileResult
-      title: Files
-      type: array
-  required:
-  - changeset_id
-  - status
-  - files
-  - kind
-  title: ApplyJobResult
-  type: object
 MemoryExtractionJobResult:
   type: object
   properties:
@@ -323,7 +292,6 @@ JobResult:
   - $ref: ../openapi.yaml#/components/schemas/ShareJobResult
   - $ref: ../openapi.yaml#/components/schemas/InstallationJobResult
   - $ref: ../openapi.yaml#/components/schemas/GitJobResult
-  - $ref: ../openapi.yaml#/components/schemas/ApplyJobResult
   - $ref: ../openapi.yaml#/components/schemas/MemoryExtractionJobResult
   - $ref: ../openapi.yaml#/components/schemas/IndexRebuildJobResult
   - $ref: ../openapi.yaml#/components/schemas/ProviderTestJobResult
@@ -343,7 +311,6 @@ JobResult:
       share: ../openapi.yaml#/components/schemas/ShareJobResult
       installation: ../openapi.yaml#/components/schemas/InstallationJobResult
       git: ../openapi.yaml#/components/schemas/GitJobResult
-      apply: ../openapi.yaml#/components/schemas/ApplyJobResult
       memory_extraction: ../openapi.yaml#/components/schemas/MemoryExtractionJobResult
       mcp_connection: ../openapi.yaml#/components/schemas/McpConnectionJobResult
       index_rebuild: ../openapi.yaml#/components/schemas/IndexRebuildJobResult
@@ -405,32 +372,6 @@ WorkingCopyJobResult:
   - snapshot_id
   - root_path
   title: WorkingCopyJobResult
-  type: object
-ApplyFileResult:
-  additionalProperties: false
-  properties:
-    file_id:
-      minLength: 1
-      title: File Id
-      type: string
-    status:
-      enum:
-      - applied
-      - conflict
-      - unknown
-      - not_applied
-      title: Status
-      type: string
-    observed_hash:
-      anyOf:
-      - type: string
-      - type: 'null'
-      default: null
-      title: Observed Hash
-  required:
-  - file_id
-  - status
-  title: ApplyFileResult
   type: object
 ChangeSetJobResult:
   additionalProperties: false

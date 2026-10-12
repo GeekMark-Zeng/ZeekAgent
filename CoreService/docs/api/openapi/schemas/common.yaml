@@ -26,7 +26,8 @@ JsonSchemaDocument:
   type: object
   additionalProperties:
     $ref: ../openapi.yaml#/components/schemas/JsonValue
-  description: Restricted JSON Schema 2020-12. Only local $ref is permitted; the service validates the allowed vocabulary.
+  description: Restricted JSON Schema 2020-12. Only local $ref is permitted; the service validates the allowed
+    vocabulary.
   examples:
   - type: object
     additionalProperties: false
@@ -54,7 +55,6 @@ ResourceSource:
       type: string
       enum:
       - builtin
-      - legacy
       - user_common
       - user_zeek
       - workspace_common
@@ -398,26 +398,6 @@ ContentBlock:
   required:
   - type
   additionalProperties: true
-FileSelection:
-  oneOf:
-  - type: object
-    properties:
-      all:
-        const: true
-    required:
-    - all
-    additionalProperties: false
-  - type: object
-    properties:
-      file_ids:
-        type: array
-        items:
-          $ref: ../openapi.yaml#/components/schemas/Id
-        minItems: 1
-        uniqueItems: true
-    required:
-    - file_ids
-    additionalProperties: false
 FormatSelection:
   type: string
   enum:

@@ -51,10 +51,10 @@ async def test_multiple_edits_preserve_native_resume_order_and_only_execute_fina
     app, client, run, original, target, requests, *_ = reviewed
     assert "edit" in original["allowed_decisions"]
     assert original["editable_tool_name"] == "write_file"
-    assert original["editable_args"]["path"] == "new.txt"
+    assert original["editable_args"]["path"] == str(target)
     assert "content" in original["argument_schema"]["properties"]
     target.write_text("External edit", encoding="utf-8")
-    edited = {"path": "second.txt", "content": "Second content"}
+    edited = {"path": str(target.parent / "second.txt"), "content": "Second content"}
     response = await decision(client, original, "edit", "edit-one", edited_args=edited)
     assert response.status_code == 200, response.text
     assert response.json()["approval"]["status"] == "superseded"
@@ -64,7 +64,7 @@ async def test_multiple_edits_preserve_native_resume_order_and_only_execute_fina
     assert current["editable_args"] == edited
     assert current["operation_id"] != original["operation_id"]
     assert not (target.parent / "second.txt").exists()
-    final_args = {"path": "third.txt", "content": "Final content"}
+    final_args = {"path": str(target.parent / "third.txt"), "content": "Final content"}
     second = await decision(client, current, "edit", "edit-two", edited_args=final_args)
     assert second.status_code == 200, second.text
     final_review = await next_review(client, run["id"], 3)
@@ -78,7 +78,7 @@ async def test_multiple_edits_preserve_native_resume_order_and_only_execute_fina
     assert (target.parent / "third.txt").read_text() == "Final content"
     assert len(requests) == 2
     tool = next(item for item in requests[-1]["messages"] if item["role"] == "tool")
-    assert json.loads(tool["content"])["path"] == "third.txt"
+    assert json.loads(tool["content"])["path"] == str(target.parent / "third.txt")
     assert json.loads(tool["content"])["reviewed_arguments"] == final_args
     operation = await app.state.operations.get(final_review["operation_id"])
     assert operation.status == "succeeded" and operation.edited_from_approval_id == current["id"]
@@ -92,13 +92,13 @@ async def test_multiple_edits_preserve_native_resume_order_and_only_execute_fina
 async def test_edited_operation_remains_portable_with_the_published_workspace_schema(reviewed):
     from tests.api.test_installations import finished
 
-    app, client, run, approval, _, *_ = reviewed
+    app, client, run, approval, target, *_ = reviewed
     response = await decision(
         client,
         approval,
         "edit",
         "portable-edit",
-        edited_args={"path": "portable.txt", "content": "Portable edit"},
+        edited_args={"path": str(target.parent / "portable.txt"), "content": "Portable edit"},
     )
     assert response.status_code == 200, response.text
     pending = await next_review(client, run["id"], 2)
@@ -158,7 +158,10 @@ async def test_edited_review_survives_service_restart_without_repeating_the_orig
             approval,
             "edit",
             "edit-before-stop",
-            edited_args={"path": "after-restart.txt", "content": "Recovered edit"},
+            edited_args={
+                "path": str(target.parent / "after-restart.txt"),
+                "content": "Recovered edit",
+            },
         )
         assert response.status_code == 200, response.text
         pending = await next_review(client, run["id"], 2)
@@ -170,7 +173,7 @@ async def test_edited_review_survives_service_restart_without_repeating_the_orig
         )
 
     restarted = create_app(
-        AppSettings(data_dir=tmp_path, pipeline={"verification": {"enabled": False}}),
+        AppSettings(data_dir=tmp_path / "core", pipeline={"verification": {"enabled": False}}),
         model_transport=httpx2.MockTransport(respond),
     )
     async with (
@@ -208,7 +211,7 @@ async def test_editing_one_parallel_tool_preserves_the_other_decision_and_result
             approval,
             "edit",
             "parallel-edit",
-            edited_args={"path": "edited.txt", "content": "Edited content"},
+            edited_args={"path": str(target.parent / "edited.txt"), "content": "Edited content"},
         )
         assert edited.status_code == 200, edited.text
         assert edited.json()["resume_queued"] is False

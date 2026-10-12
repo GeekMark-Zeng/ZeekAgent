@@ -6,6 +6,20 @@
 
 每项破坏性变更须记录：首次生效版本、受影响路径/字段、旧行为与新行为、受影响客户端、迁移步骤、兼容期或回滚限制，以及相应验证。删除/改名、字段类型或枚举缩减、新增必填参数、状态码/分页/SSE/幂等语义变化、改变原有效请求的权限要求，均须检查。新增枚举或响应字段对严格客户端的影响也须说明。
 
+## 发布前清理：仅支持当前格式（2026-10-12）
+
+应用尚未发布，不设置历史兼容期。删除双重子 Agent 并发限制、旧 Build 内置入口、运行工具版本分支、旧权限默认值、模型输入容量别名、旧文件编辑格式、私有工作副本应用流程和数据库升级链。只保留当前格式；用户明确要求保留旧数据文件，另用干净目录验证。不会在启动时转换现有开发数据库。
+
+当前接口删除 changesets 的 decisions、apply、abandon 三条入口及对应模型；ForkCreate 不再接受 file_snapshot_ref；模型配置必填 context_window_tokens；ServiceSettings／SettingsPatch／WorkspaceConfigurationPatch 不再包含 permissions；Limits 仅保留 subagents_per_run 并将备份保留项命名为 database_backups。UI 显示 Build，内部仍使用 deepbuild。当前规格为161操作、120路径、325模型。
+
+当前任务的安全切换、持久消息、文件归属、审批、幂等和检查点恢复继续保留；SDK／MCP 原生协议适配不属于应用旧版本兼容。范围和验证见[实施说明](../implementation/pre-release-cleanup.md)。以下带版本的段落为历史记录，不再承诺当前程序读取其中的旧格式。
+
+## rc.76 → rc.77：开发协作策略与新默认模式
+
+`AgentDefinition` 新增可选 `collaboration_mode`，值为 legacy、ultrabuild、deepbuild；严格解析新增内置 Agent响应的客户端须更新合约。HTTP操作、路径和模型数量仍为156／116／318。新会话在没有显式模式或工作区默认项时选择 UltraBuild；已有会话和明确的 build引用仍沿用旧行为。依赖旧工具组合的调用方应显式指定 `builtin:build`，不要依赖新会话的隐式默认值。
+
+新接受运行冻结 v39 工具契约，数据库迁移至0037，加入持久开发任务、事件和文件归属。旧冻结运行仍用原配置；新增字段的 legacy默认值不进入旧对象序列化。新模式不允许嵌套 `run_workflow` 或任意子 Agent Shell，可使用受控文件工具与 Windows只读快照验证；独立工作流与旧 Build 保持兼容。回滚须恢复升级前备份，不能让旧服务读取新数据库。完整能力边界与验证见[v39实施说明](../implementation/build-modes-v39.md)。
+
 ## rc.74 → rc.75：会话独立思考强度
 
 SessionFromMessage、Session 和 SessionPatch 新增可选 `reasoning_effort`。旧请求省略字段保持原行为；null 继承模型默认，PATCH 省略保持当前设置。已接受运行保留冻结参数，不修改 Provider 全局配置。格式与模型能力在新轮次接受前校验，见[完整语义](../implementation/session-model-settings.md)。

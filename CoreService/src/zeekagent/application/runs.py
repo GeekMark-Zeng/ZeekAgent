@@ -3,15 +3,17 @@
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from time import monotonic_ns
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import JsonValue
 from sqlalchemy import insert, select, update
 from sqlalchemy.engine import RowMapping
 
 from zeekagent.application.history import HistoryService
-from zeekagent.application.resources import ResourceService
+from zeekagent.application.resources import session_record
+from zeekagent.application.run_preparation import preparation_inputs
 from zeekagent.config import AppSettings
+from zeekagent.domain.developments import DevelopmentRouting
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.events import SnapshotPage
 from zeekagent.domain.resources import ContentBlock, Session, Turn
@@ -27,7 +29,9 @@ from zeekagent.domain.runs import (
 from zeekagent.domain.serialization import content_digest, new_id, utc_now
 from zeekagent.persistence import conversation_tables as history
 from zeekagent.persistence import run_tables as tables
+from zeekagent.persistence.mode_handoff_tables import mode_handoffs
 from zeekagent.persistence.pagination import Paginator
+from zeekagent.persistence.resource_scope import require_session
 from zeekagent.persistence.run_repository import (
     accepted,
     check_identity,
@@ -74,6 +78,7 @@ class RunService:
         self.prepare_configuration = prepare_configuration
         self.prepare_workspace = prepare_workspace
         self.on_success: Callable[[Transaction, Run], Awaitable[None]] | None = None
+        self.development_router_model: Any = None
 
     def _elapsed_delta(self, row: RowMapping, now_ns: int) -> int:
         if (
@@ -94,7 +99,11 @@ class RunService:
         worker_owner: str | None = None,
     ) -> Run:
         now_ns = self.clock_ns()
-        return await transition(
+        current = run_record(row)
+        if status in TERMINAL_STATUSES and current.awaiting_children:
+            await save_run(transaction, current.model_copy(update={"awaiting_children": False}))
+            row = await run_row(transaction.connection, current.id)
+        updated = await transition(
             transaction,
             row,
             status,
@@ -104,6 +113,11 @@ class RunService:
             clock_epoch=self.clock_epoch if status == "running" else None,
             clock_last_ns=now_ns if status == "running" else None,
         )
+        if status in TERMINAL_STATUSES:
+            from zeekagent.application.development_completion import settle_terminal_development
+
+            await settle_terminal_development(transaction, updated, row["config_snapshot_id"])
+        return updated
 
     async def account_active_time(self, run_id: str, generation: int) -> Run:
         async with self.database.transaction() as transaction:
@@ -199,19 +213,24 @@ class RunService:
         admission: RunAdmission | None = None,
     ) -> MutationResult:
         prepared: RunConfiguration | None = None
-        prepared_version: int | None = None
+        prepared_inputs: dict[str, Any] | None = None
+        routing: DevelopmentRouting | None = None
         preparer = admission.prepare if admission else self.prepare_configuration
 
         async def prepare() -> None:
-            nonlocal prepared, prepared_version
+            nonlocal prepared, prepared_inputs, routing
+            async with self.database.engine.connect() as connection:
+                row = await require_session(connection, session_id)
+                prepared_inputs = await preparation_inputs(connection, row, request)
+                session = session_record(row)
             if self.prepare_workspace is not None:
-                await self.prepare_workspace(
-                    await ResourceService(self.database).get_session(session_id)
-                )
+                await self.prepare_workspace(session)
             if preparer is not None:
-                session = await ResourceService(self.database).get_session(session_id)
-                prepared_version = session.version
                 prepared = await preparer(session, request)
+                if prepared.collaboration_mode != "none":
+                    from zeekagent.application.development_routing import route_development
+
+                    routing = await route_development(self, session, request, prepared)
 
         async def create(transaction: Transaction) -> MutationResult:
             return await self.admit_turn(
@@ -219,8 +238,9 @@ class RunService:
                 session_id,
                 request,
                 prepared=prepared,
-                prepared_version=prepared_version,
+                prepared_inputs=prepared_inputs,
                 admission=admission,
+                routing=routing,
             )
 
         return await self.database.mutate(
@@ -241,25 +261,17 @@ class RunService:
         request: TurnCreate,
         *,
         prepared: RunConfiguration | None = None,
-        prepared_version: int | None = None,
+        prepared_inputs: dict[str, Any] | None = None,
         admission: RunAdmission | None = None,
+        routing: DevelopmentRouting | None = None,
     ) -> MutationResult:
         """Persist one accepted turn inside the caller's business transaction."""
         if admission is not None and admission.guard is not None:
             await admission.guard(transaction)
-        session = (
-            (
-                await transaction.connection.execute(
-                    select(history.sessions).where(history.sessions.c.id == session_id)
-                )
-            )
-            .mappings()
-            .one_or_none()
-        )
-        from zeekagent.persistence.resource_scope import require_session
-
         session = await require_session(transaction.connection, session_id, writable=True)
-        if prepared_version is not None and session["version"] != prepared_version:
+        if prepared_inputs is not None and prepared_inputs != await preparation_inputs(
+            transaction.connection, session, request
+        ):
             raise ServiceError(
                 ErrorCode.DEPENDENCY_CONFLICT,
                 "Session defaults changed while preparing the turn. Retry the request.",
@@ -283,7 +295,9 @@ class RunService:
                     },
                 )
         mode = request.mode or session["default_agent"]
-        if mode not in {"build", "plan"} and (prepared is None or prepared.agent_binding is None):
+        if mode not in {"plan", "ultrabuild", "deepbuild"} and (
+            prepared is None or prepared.agent_binding is None
+        ):
             raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "The main agent is unavailable.", 404)
         model_ref = (
             request.model_ref if "model_ref" in request.model_fields_set else session["model_ref"]
@@ -296,6 +310,28 @@ class RunService:
             context_epoch=session["context_epoch"],
             limits=self.settings.limits.model_dump(mode="json"),
         )
+        run_id = new_id("run")
+        if configuration.collaboration_mode != "none":
+            from zeekagent.persistence.development_repository import admit_development
+
+            development = await admit_development(
+                transaction.connection,
+                session_id=session_id,
+                run_id=run_id,
+                mode=mode,
+                action=request.development_action,
+                requested_id=request.development_id,
+                routing=routing,
+                text="\n".join(
+                    block.text for block in request.input.content_blocks if block.type == "text"
+                ),
+            )
+            configuration = configuration.model_copy(
+                update={
+                    "development_id": development.development_id,
+                    "development_epoch": development.execution_epoch,
+                }
+            )
         digest = content_digest(configuration.model_dump(mode="json"))
         if admission is not None and admission.existing_turn is not None:
             turn = admission.existing_turn
@@ -319,11 +355,13 @@ class RunService:
         now = utc_now()
         config_id = new_id("config")
         run = Run(
-            id=new_id("run"),
+            id=run_id,
             created_at=now,
             updated_at=now,
             turn_id=turn.id,
             session_id=session_id,
+            mode=configuration.mode,
+            development_id=configuration.development_id,
             status="queued",
             thread_id=new_id("thread"),
             config_digest=digest,
@@ -416,6 +454,12 @@ class RunService:
                 .where(
                     tables.runs.c.status == "queued",
                     history.sessions.c.active_run_id.is_(None),
+                    ~select(mode_handoffs.c.id)
+                    .where(
+                        mode_handoffs.c.source_run_id == tables.runs.c.id,
+                        mode_handoffs.c.status.not_in(["completed", "failed"]),
+                    )
+                    .exists(),
                     history.sessions.c.archived_at.is_(None),
                     ~older_pending,
                     history.sessions.c.working_copy_id.is_(None) | copy_ready,
@@ -430,18 +474,34 @@ class RunService:
                         working_copies.c.session_id == row["session_id"]
                     )
                 )
-                if (
-                    binding
-                    and binding.get("storage_mode") == "workspace"
-                    and await workspace_busy(
-                        transaction.connection, binding["workspace_id"], binding_id=binding["id"]
-                    )
+                if binding and await workspace_busy(
+                    transaction.connection, binding["workspace_id"], binding_id=binding["id"]
                 ):
                     continue
+                await self.activate_development(transaction, row)
                 return await self._transition(
                     transaction, row, "running", worker_owner=worker_owner
                 )
             return None
+
+    async def activate_development(self, transaction: Transaction, row: RowMapping) -> None:
+        from zeekagent.persistence.development_repository import activate_development_execution
+
+        configuration = RunConfiguration.model_validate(
+            await transaction.connection.scalar(
+                select(tables.config_snapshots.c.snapshot_json).where(
+                    tables.config_snapshots.c.id == row["config_snapshot_id"]
+                )
+            )
+        )
+        if configuration.development_epoch is not None:
+            assert configuration.development_id is not None
+            await activate_development_execution(
+                transaction.connection,
+                configuration.development_id,
+                row["id"],
+                configuration.development_epoch,
+            )
 
     async def cancel(
         self, run_id: str, request: RunCancel, version: int, key: str

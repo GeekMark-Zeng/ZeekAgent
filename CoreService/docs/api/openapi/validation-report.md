@@ -178,3 +178,8 @@ Authorization 增加 callback_url；回调支持稳定别名及可选 RFC 9207 i
 
 
 2026-09-19 STA：rc.69，152 操作/114 路径/315 Schema，新增标题 Job 类型和会话标题任务读回入口。设计/运行时规范、全部 Schema、新接受与读回示例、YAML/JSON 一致性通过；114 项去重定向验证通过，没有重新全量回归。兼容性重点为临时标题、异步最终用量和新增 Job 枚举，见[迁移记录](../breaking-changes.md#rc68--rc69首轮优先与异步标题)。
+
+2026-10-12 rc.79：新增异步 Agent 任务监督的4个接口和8个模型，Run与run.status的awaiting_children投影同步；164操作/123路径/331模型。AgentTaskMessagePage明确next_cursor递增分页及检查点确认送达。模块化YAML与内聚JSON均通过openapi-spec-validator，bundle一致性1项及客户端5项契约测试通过。调用语义见[异步任务监督接口](../async-agent-tasks.md)；实际执行与恢复仍需结合本轮后端实施记录，不能用接口校验证明调度正确性或性能收益。
+
+
+2026-10-12 发布前清理：删除退役的changeset应用／放弃／决策入口及旧字段，当前为161操作／120路径／325模型。后端当前用例2848通过、1086环境跳过，设计与运行时契约回归通过；客户端5项契约检查及生成一致性通过。旧数据库升级链已删除，旧数据保留；具体范围及验证限制见[发布前清理记录](../../implementation/pre-release-cleanup.md)。

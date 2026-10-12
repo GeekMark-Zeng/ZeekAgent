@@ -2,7 +2,6 @@
 
 import json
 import os
-import re
 import shlex
 import stat
 from collections.abc import Callable
@@ -31,14 +30,13 @@ class ParsedSkill:
 
 
 def parse_skill(
-    data: bytes, *, directory_name: str | None = None, strict: bool = True
+    data: bytes,
+    *,
+    directory_name: str | None = None,
 ) -> ParsedSkill:
     if len(data) > MAX_CONFIG_BYTES:
         raise ServiceError(ErrorCode.PAYLOAD_TOO_LARGE, "The skill definition is too large.", 413)
     diagnostics: list[Diagnostic] = []
-
-    def diagnostic(code: str, message: str) -> None:
-        diagnostics.append(Diagnostic(code=code, message=message, severity="warning"))
 
     try:
         lines = data.decode("utf-8-sig").splitlines(keepends=True)
@@ -57,64 +55,17 @@ def parse_skill(
                 lexer = shlex.shlex(raw_tools, posix=True)
                 lexer.whitespace_split, lexer.commenters, lexer.escape = True, "", ""
                 value["allowed_tools"] = list(lexer)
-            elif (
-                not strict
-                and isinstance(raw_tools, list)
-                and all(isinstance(item, str) for item in raw_tools)
-            ):
-                value["allowed_tools"] = raw_tools
-                diagnostic(
-                    "legacy_skill_tools", "A legacy tool list was read as requested tool names."
-                )
             else:
                 raise ValueError("The allowed-tools field requires a space-separated string.")
         elif "allowed_tools" in value:
-            if strict:
-                raise ValueError("Use the standard allowed-tools frontmatter field.")
-            diagnostic("legacy_skill_tools", "The legacy allowed_tools field was accepted.")
-        if not strict:
-            extras = set(value) - (set(SkillDefinition.model_fields) - {"body"})
-            if extras:
-                diagnostic("skill_unknown_fields", "Unrecognized frontmatter fields were ignored.")
-                value = {key: item for key, item in value.items() if key not in extras}
-            name = value.get("name")
-            if directory_name and (
-                not isinstance(name, str) or re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", name) is None
-            ):
-                value["name"] = directory_name
-                diagnostic(
-                    "skill_name_from_directory",
-                    "The directory name supplies the canonical skill name.",
-                )
-            for field, width in (("description", 1024), ("compatibility", 500)):
-                if isinstance(value.get(field), str) and len(value[field]) > width:
-                    value[field] = value[field][:width]
-                    diagnostic(
-                        "skill_metadata_truncated",
-                        "Oversized catalog metadata was bounded; source bytes are unchanged.",
-                    )
-            if isinstance(value.get("metadata"), dict):
-                if any(not isinstance(item, str) for item in value["metadata"].values()):
-                    value["metadata"] = {
-                        key: item if isinstance(item, str) else json.dumps(item)
-                        for key, item in value["metadata"].items()
-                    }
-                    diagnostic(
-                        "skill_metadata_normalized",
-                        "Non-string legacy metadata values were rendered as JSON text.",
-                    )
+            raise ValueError("Use the standard allowed-tools frontmatter field.")
         if "body" in value:
             raise ValueError("Skill instructions belong after the frontmatter.")
         definition = SkillDefinition.model_validate(
             {**value, "body": "".join(lines[boundary + 1 :])}
         )
         if directory_name is not None and definition.name != directory_name:
-            if strict:
-                raise ValueError("The skill name must match its directory.")
-            diagnostic(
-                "skill_directory_mismatch",
-                "The declared skill name differs from its source directory.",
-            )
+            raise ValueError("The skill name must match its directory.")
         if definition.allowed_tools:
             diagnostics.append(
                 Diagnostic(
@@ -150,9 +101,7 @@ def render_skill(definition: SkillDefinition) -> bytes:
     ).encode("utf-8")
 
 
-def read_skill(
-    directory: Path, *, strict: bool = False, allow_shared_inodes: bool = False
-) -> ParsedSkill:
+def read_skill(directory: Path, *, allow_shared_inodes: bool = False) -> ParsedSkill:
     path = resource_path(directory, "SKILL.md")
     if not path.is_file():
         raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "The directory has no SKILL.md.", 404)
@@ -167,7 +116,10 @@ def read_skill(
         raise ServiceError(
             ErrorCode.PERMISSION_DENIED, "The skill definition identity changed.", 403
         )
-    return parse_skill(data, directory_name=directory.name, strict=strict)
+    return parse_skill(
+        data,
+        directory_name=directory.name,
+    )
 
 
 def skill_resources(

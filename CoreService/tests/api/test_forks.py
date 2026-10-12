@@ -35,7 +35,6 @@ async def fork(client, session_id, preview, snapshot=None, key="fork"):
     body = {
         "preview_id": preview["id"],
         "history_prefix_hash": preview["history_prefix_hash"],
-        "file_snapshot_ref": snapshot,
     }
     response = await client.post(
         f"/api/v1/sessions/{session_id}/forks", json=body, headers={"Idempotency-Key": key}
@@ -154,7 +153,6 @@ async def test_fork_rejects_changed_preview_inputs_and_source_configuration(app,
     body = {
         "preview_id": prepared["id"],
         "history_prefix_hash": prepared["history_prefix_hash"],
-        "file_snapshot_ref": None,
     }
     if change == "digest":
         body["history_prefix_hash"] = "sha256:" + "0" * 64

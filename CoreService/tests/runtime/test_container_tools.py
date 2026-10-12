@@ -49,7 +49,7 @@ async def test_isolated_shell_routes_only_to_container_and_keeps_snapshot_receip
     assert operation["status"] == "succeeded"
     assert "after_snapshot_id" in operation["result"]
     copy, *_ = await services(execution, session)
-    assert not (tmp_path / "project" / "generated.txt").exists()
+    assert (tmp_path / "project" / "generated.txt").read_text() == "container-result"
     assert (
         json.loads(
             next(item for item in requests[-1]["messages"] if item["role"] == "tool")["content"]

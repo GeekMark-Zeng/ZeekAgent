@@ -72,7 +72,7 @@ async def respond(request):
         payload = json.loads(request.content)
         prompt = json.dumps(payload["messages"][0]["content"])
         if "Do not assume access to the parent conversation" not in prompt:
-            calls = [("delegate_task", {"agent": "architect", "task": "Analyze the task"})]
+            calls = [("delegate_task", {"agent": "researcher", "task": "Analyze the task"})]
             return httpx2.Response(
                 200, headers={"Content-Type": "text/event-stream"},
                 content=tool_stream(calls).encode(),
@@ -143,7 +143,9 @@ asyncio.run(main())
 @pytest.mark.parametrize("mode", ["stream", "question", "expired", "delegate"])
 async def test_hard_worker_exit_preserves_history_and_can_continue_same_run(tmp_path, mode):
     definition = binding("openai_chat").provider.model_dump(mode="json")
-    definition["model_profiles"][0]["max_input_tokens"] = 16384
+    definition["model_profiles"][0]["context_window_tokens"] = (
+        16384 + definition["model_profiles"][0]["max_output_tokens"]
+    )
     (tmp_path / "config.yaml").write_text(
         json.dumps(
             {

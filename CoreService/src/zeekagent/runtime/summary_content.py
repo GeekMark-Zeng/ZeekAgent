@@ -18,10 +18,8 @@ def quoted_history_profile(configuration: RunConfiguration) -> ModelProfile:
     """Validate quoted history structure without granting model or tool capabilities."""
     assert configuration.model_binding is not None
     profile = configuration.model_binding.profile
-    return (
-        profile.model_copy(update={"vision": True, "image_media_types": [], "tool_calling": True})
-        if configuration.file_tool_version >= 32
-        else profile
+    return profile.model_copy(
+        update={"vision": True, "image_media_types": [], "tool_calling": True}
     )
 
 

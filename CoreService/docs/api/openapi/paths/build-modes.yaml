@@ -1,0 +1,202 @@
+/api/v1/runs/{run_id}/switch-mode:
+  post:
+    operationId: switchRunMode
+    tags:
+    - Runs
+    summary: Switch the current task mode at a safe execution boundary
+    description: Creates a durable handoff for the same development task. Requires the source run ETag,
+      expected generation and an idempotency key. Waits for commands and unresolved inputs or approvals;
+      never implicitly stops commands. Unknown effects prevent committing a target run. A completed
+      handoff atomically saves the target mode as the session choice for subsequently admitted tasks.
+      Pending or failed handoffs preserve the choice. Already accepted runs and user defaults are unchanged.
+    security: []
+    parameters:
+    - name: run_id
+      in: path
+      required: true
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Id
+    - $ref: ../openapi.yaml#/components/parameters/IfMatch
+    - $ref: ../openapi.yaml#/components/parameters/IdempotencyKey
+    responses:
+      '202':
+        description: Successful response.
+        headers:
+          X-Request-ID:
+            $ref: ../openapi.yaml#/components/headers/RequestId
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/ModeSwitch
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error400
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error403
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error404
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Error409
+      '412':
+        $ref: ../openapi.yaml#/components/responses/Error412
+      '422':
+        $ref: ../openapi.yaml#/components/responses/Error422
+      '428':
+        $ref: ../openapi.yaml#/components/responses/Error428
+      '429':
+        $ref: ../openapi.yaml#/components/responses/Error429
+      '500':
+        $ref: ../openapi.yaml#/components/responses/Error500
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error503
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/RunModeSwitch
+/api/v1/runs/{run_id}/mode-switch:
+  get:
+    operationId: getRunModeSwitch
+    tags:
+    - Runs
+    summary: Read the latest safe mode switch request
+    description: Read the latest safe mode switch request.
+    security: []
+    parameters:
+    - name: run_id
+      in: path
+      required: true
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Id
+    responses:
+      '200':
+        description: Successful response.
+        headers:
+          X-Request-ID:
+            $ref: ../openapi.yaml#/components/headers/RequestId
+        content:
+          application/json:
+            schema:
+              anyOf:
+              - $ref: ../openapi.yaml#/components/schemas/ModeSwitch
+              - type: 'null'
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error400
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error403
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error404
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Error409
+      '412':
+        $ref: ../openapi.yaml#/components/responses/Error412
+      '422':
+        $ref: ../openapi.yaml#/components/responses/Error422
+      '428':
+        $ref: ../openapi.yaml#/components/responses/Error428
+      '429':
+        $ref: ../openapi.yaml#/components/responses/Error429
+      '500':
+        $ref: ../openapi.yaml#/components/responses/Error500
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error503
+/api/v1/sessions/{session_id}/developments:
+  get:
+    operationId: listSessionDevelopments
+    tags:
+    - Runs
+    summary: List development tasks belonging to this session
+    description: List development tasks belonging to this session.
+    security: []
+    parameters:
+    - name: session_id
+      in: path
+      required: true
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Id
+    responses:
+      '200':
+        description: Successful response.
+        headers:
+          X-Request-ID:
+            $ref: ../openapi.yaml#/components/headers/RequestId
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/DevelopmentPage
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error400
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error403
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error404
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Error409
+      '412':
+        $ref: ../openapi.yaml#/components/responses/Error412
+      '422':
+        $ref: ../openapi.yaml#/components/responses/Error422
+      '428':
+        $ref: ../openapi.yaml#/components/responses/Error428
+      '429':
+        $ref: ../openapi.yaml#/components/responses/Error429
+      '500':
+        $ref: ../openapi.yaml#/components/responses/Error500
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error503
+/api/v1/developments/{development_id}/abandon:
+  post:
+    operationId: abandonDevelopment
+    tags:
+    - Runs
+    summary: Abandon a settled development task
+    description: Explicitly abandon this task after runs and effects are settled. If-Match targets the
+      development revision. Preserves file ownership history and does not automatically stop processes
+      or cancel unresolved effects.
+    security: []
+    parameters:
+    - name: development_id
+      in: path
+      required: true
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Id
+    - $ref: ../openapi.yaml#/components/parameters/IfMatch
+    - $ref: ../openapi.yaml#/components/parameters/IdempotencyKey
+    responses:
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error400
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error403
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error404
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Error409
+      '412':
+        $ref: ../openapi.yaml#/components/responses/Error412
+      '422':
+        $ref: ../openapi.yaml#/components/responses/Error422
+      '428':
+        $ref: ../openapi.yaml#/components/responses/Error428
+      '429':
+        $ref: ../openapi.yaml#/components/responses/Error429
+      '500':
+        $ref: ../openapi.yaml#/components/responses/Error500
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error503
+      '200':
+        description: Successful response.
+        headers:
+          X-Request-ID:
+            $ref: ../openapi.yaml#/components/headers/RequestId
+          ETag:
+            $ref: ../openapi.yaml#/components/headers/ETag
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/Development
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/DevelopmentAbandon

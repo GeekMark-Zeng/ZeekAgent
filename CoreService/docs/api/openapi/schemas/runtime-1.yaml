@@ -48,7 +48,7 @@ Limits:
       type: integer
       minimum: 1
       default: 100
-    upgrade_backups:
+    database_backups:
       type: integer
       minimum: 1
       default: 5
@@ -102,8 +102,6 @@ MemorySettings:
 ServiceSettings:
   type: object
   properties:
-    permissions:
-      $ref: ../openapi.yaml#/components/schemas/ToolPermissionSettings
     pipeline:
       $ref: ../openapi.yaml#/components/schemas/PipelineSettings
     id:
@@ -152,6 +150,14 @@ ServiceSettings:
       $ref: ../openapi.yaml#/components/schemas/ContextSettings
     installations:
       $ref: ../openapi.yaml#/components/schemas/InstallationSettings
+    default_agent:
+      anyOf:
+      - minLength: 1
+        type: string
+      - type: 'null'
+      default: deepbuild
+      description: Effective new-session mode. Unset or cleared configuration uses DeepBuild.
+      title: Default Agent
   required:
   - id
   - version
@@ -165,8 +171,6 @@ ServiceSettings:
 SettingsPatch:
   type: object
   properties:
-    permissions:
-      $ref: ../openapi.yaml#/components/schemas/ToolPermissionSettings
     pipeline:
       $ref: ../openapi.yaml#/components/schemas/PipelineSettings
     limits:
@@ -197,6 +201,14 @@ SettingsPatch:
       $ref: ../openapi.yaml#/components/schemas/ContextSettings
     installations:
       $ref: ../openapi.yaml#/components/schemas/InstallationSettings
+    default_agent:
+      anyOf:
+      - minLength: 1
+        type: string
+      - type: 'null'
+      default: null
+      description: Omit to preserve the preference; null restores the built-in DeepBuild default.
+      title: Default Agent
   additionalProperties: false
   minProperties: 1
   examples:
@@ -395,8 +407,6 @@ EffectiveConfiguration:
 WorkspaceConfigurationPatch:
   type: object
   properties:
-    permissions:
-      $ref: ../openapi.yaml#/components/schemas/ToolPermissionSettings
     default_agent:
       type: string
     model_ref:
@@ -611,6 +621,21 @@ TurnCreate:
       - reject
       - queue
       default: queue
+    development_action:
+      default: auto
+      enum:
+      - auto
+      - new
+      - continue
+      title: Development Action
+      type: string
+    development_id:
+      anyOf:
+      - minLength: 1
+        type: string
+      - type: 'null'
+      default: null
+      title: Development Id
   required:
   - input
   additionalProperties: false
@@ -640,6 +665,10 @@ TurnRetry:
 Run:
   type: object
   properties:
+    awaiting_children:
+      type: boolean
+      default: false
+      description: The coordinator waits for background child progress; this run remains active.
     id:
       type: string
       description: Opaque resource identifier.
@@ -675,6 +704,11 @@ Run:
     elapsed_ms:
       type: integer
       minimum: 0
+    prior_elapsed_ms:
+      type: integer
+      minimum: 0
+      default: 0
+      description: Active runtime accumulated by earlier safe-handoff segments; add elapsed_ms for display only.
     checkpoint_ref:
       anyOf:
       - $ref: ../openapi.yaml#/components/schemas/CheckpointRef
@@ -707,6 +741,24 @@ Run:
       type: array
       items:
         $ref: ../openapi.yaml#/components/schemas/PhaseSummary
+    mode:
+      anyOf:
+      - type: string
+      - type: 'null'
+      default: null
+      title: Mode
+    development_id:
+      anyOf:
+      - type: string
+      - type: 'null'
+      default: null
+      title: Development Id
+    handoff_source_run_id:
+      anyOf:
+      - type: string
+      - type: 'null'
+      default: null
+      title: Handoff Source Run Id
   required:
   - id
   - version
@@ -816,7 +868,7 @@ Attempt:
       anyOf:
       - type: string
       - type: 'null'
-      description: Configured model used by this attempt; null for non-model attempts or unavailable legacy records.
+      description: Configured model used by this attempt; null for non-model attempts or unavailable model metadata.
     id:
       type: string
       description: Opaque resource identifier.

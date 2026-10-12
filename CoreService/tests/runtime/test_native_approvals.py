@@ -2,7 +2,6 @@
 
 import json
 from contextlib import asynccontextmanager
-from pathlib import Path
 
 import httpx
 import httpx2
@@ -19,16 +18,25 @@ from zeekagent.config import AppSettings
 @asynccontextmanager
 async def reviewed_service(tmp_path, proposals=None):
     proposals = proposals or [("write_file", {"path": "new.txt", "content": "reviewed content"})]
+    external = tmp_path / "external"
+    external.mkdir()
+    proposals = [
+        (name, {**arguments, "path": str(external / arguments["path"])})
+        for name, arguments in proposals
+    ]
+    data = tmp_path / "core"
+    data.mkdir()
     definition = binding("openai_chat").provider.model_dump(mode="json")
-    definition["model_profiles"][0]["max_input_tokens"] = 16384
+    definition["model_profiles"][0]["context_window_tokens"] = (
+        16384 + definition["model_profiles"][0]["max_output_tokens"]
+    )
     document = {
         "settings": {
             "default_model_ref": "test/test-model",
-            "permissions": {"automatic_level": "workspace_readonly", "max_level": "full"},
         },
         "providers": {"test": {"enabled": True, "definition": definition}},
     }
-    config = tmp_path / "config.yaml"
+    config = data / "config.yaml"
     config.write_text(json.dumps(document))
     requests = []
 
@@ -42,7 +50,7 @@ async def reviewed_service(tmp_path, proposals=None):
     root = tmp_path / "project"
     root.mkdir()
     app = create_app(
-        AppSettings(data_dir=tmp_path, pipeline={"verification": {"enabled": False}}),
+        AppSettings(data_dir=data, pipeline={"verification": {"enabled": False}}),
         model_transport=httpx2.MockTransport(respond),
     )
     async with app.router.lifespan_context(app):
@@ -51,6 +59,13 @@ async def reviewed_service(tmp_path, proposals=None):
         ) as client:
             response, _ = await create_session(client, root)
             session = response.json()
+            current = await client.get(f"/api/v1/sessions/{session['id']}")
+            changed = await client.patch(
+                f"/api/v1/sessions/{session['id']}",
+                json={"permission_level": "workspace_full"},
+                headers={"If-Match": current.headers["ETag"]},
+            )
+            assert changed.status_code == 200
             accepted = (await create_turn(client, session["id"], "write")).json()
             run = await wait_status(
                 client, accepted["run_id"], {"waiting_approval", "failed", "succeeded"}
@@ -63,8 +78,7 @@ async def reviewed_service(tmp_path, proposals=None):
                 for value in approvals
                 if value["normalized_action"]["arguments"]["path"] == proposals[0][1]["path"]
             )
-            copy = (await client.get(f"/api/v1/working-copies/{session['working_copy_id']}")).json()
-            target = Path(copy["root_path"]) / "new.txt"
+            target = external / "new.txt"
             assert not target.exists()
             assert approval["normalized_action"]["arguments"]["content"] == "reviewed content"
             yield app, client, run, approval, target, requests, config, document
@@ -121,8 +135,14 @@ async def test_approval_cannot_override_changed_target_or_live_hard_limit(review
     if change == "target":
         target.write_text("user content")
     else:
-        document["settings"]["permissions"]["max_level"] = "workspace_readonly"
-        config.write_text(json.dumps(document))
+        session_path = f"/api/v1/sessions/{run['session_id']}"
+        current = await client.get(session_path)
+        changed = await client.patch(
+            session_path,
+            json={"permission_level": "workspace_readonly"},
+            headers={"If-Match": current.headers["ETag"]},
+        )
+        assert changed.status_code == 200
     response = await decide(client, approval, "approve")
     assert response.status_code == 200, response.text
     assert response.json()["resume_queued"] is True
@@ -131,17 +151,23 @@ async def test_approval_cannot_override_changed_target_or_live_hard_limit(review
     assert len(requests) == 2
     tool = next(item for item in requests[-1]["messages"] if item["role"] == "tool")
     if change == "target":
-        assert tool["content"] == "The file or its parents changed before dispatch."
+        assert "without expected_digest only creates new files" in tool["content"]
         assert target.read_text() == "user content"
     else:
-        assert "Writing is prohibited" in tool["content"]
+        assert "workspace bound" in tool["content"]
         assert not target.exists()
 
 
 async def test_rejected_proposal_stays_rejected_after_automatic_scope_expands(reviewed):
     _, client, run, approval, target, requests, config, document = reviewed
-    document["settings"]["permissions"]["automatic_level"] = "full"
-    config.write_text(json.dumps(document))
+    session_path = f"/api/v1/sessions/{run['session_id']}"
+    current = await client.get(session_path)
+    changed = await client.patch(
+        session_path,
+        json={"permission_level": "full"},
+        headers={"If-Match": current.headers["ETag"]},
+    )
+    assert changed.status_code == 200
     response = await decide(client, approval, "reject")
     assert response.status_code == 200, response.text
     final = await wait_status(client, run["id"], {"succeeded", "failed", "recovery_required"})

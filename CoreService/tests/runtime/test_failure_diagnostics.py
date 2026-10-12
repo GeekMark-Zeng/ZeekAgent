@@ -95,8 +95,10 @@ async def test_structured_failure_is_actionable_in_run_and_attempt_without_raw_r
     sensitive_output = "private-provider-output-do-not-publish-as-error"
 
     async def respond(payload):
-        return chat_stream().replace("Hello", sensitive_output).replace(
-            '"finish_reason": "stop"', f'"finish_reason": "{finish_reason}"'
+        return (
+            chat_stream()
+            .replace("Hello", sensitive_output)
+            .replace('"finish_reason": "stop"', f'"finish_reason": "{finish_reason}"')
         )
 
     transport(execution, respond)

@@ -36,6 +36,7 @@ async def test_native_catalog_change_requires_new_digest_approval(connections_ap
         json={"enabled": True, "catalog_digest": old["catalog_digest"]},
     )
     assert enabled.status_code == 200, enabled.text
+
     @server.tool()
     def added() -> str:
         """Return an additional value."""

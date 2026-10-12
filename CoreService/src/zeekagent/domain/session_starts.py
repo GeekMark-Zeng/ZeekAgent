@@ -6,7 +6,7 @@ from pydantic import Field, field_validator, model_validator
 
 from zeekagent.domain.models import ReasoningEffort, StrictModel
 from zeekagent.domain.resources import ExecutionMode, NonemptyString, Session, UserInput
-from zeekagent.domain.runs import RunAccepted, Usage
+from zeekagent.domain.runs import RunAccepted
 from zeekagent.security.permissions import PermissionLevel
 
 
@@ -14,7 +14,11 @@ class SessionFromMessage(StrictModel):
     workspace_id: NonemptyString | None
     execution_mode: ExecutionMode
     input: UserInput
-    mode: NonemptyString | None = None
+    mode: NonemptyString | None = Field(
+        default=None,
+        description="Explicit mode, or inherit the workspace/user default. "
+        "Without a configured preference, use DeepBuild.",
+    )
     model_ref: NonemptyString | None = None
     reasoning_effort: ReasoningEffort | None = None
     permission_level: PermissionLevel = "workspace_full"
@@ -44,5 +48,4 @@ class GeneratedSessionTitle(StrictModel):
 class SessionStarted(StrictModel):
     session: Session
     run: RunAccepted
-    title_usage: Usage
     title_job_id: NonemptyString | None = None

@@ -11,7 +11,6 @@ readme = "README.md"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "aiosqlite>=0.20,<1",
-    "alembic>=1.16,<2",
     "anyio>=4,<6",
     "anthropic==1.4.0",
     "cryptography>=45",

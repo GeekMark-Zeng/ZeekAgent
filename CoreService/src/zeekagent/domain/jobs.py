@@ -21,7 +21,6 @@ JobKind = Literal[
     "share",
     "working_copy",
     "changeset",
-    "apply",
     "fork",
     "memory_extraction",
     "mcp_connection",
@@ -176,19 +175,6 @@ class ChangeSetJobResult(StrictModel):
     changeset_id: NonemptyString
 
 
-class ApplyFileResult(StrictModel):
-    file_id: NonemptyString
-    status: Literal["applied", "conflict", "unknown", "not_applied"]
-    observed_hash: str | None = None
-
-
-class ApplyJobResult(StrictModel):
-    kind: Literal["apply"] = "apply"
-    changeset_id: NonemptyString
-    status: Literal["applied", "partially_applied", "conflict"]
-    files: list[ApplyFileResult]
-
-
 JobResult = Annotated[
     SessionTitleJobResult
     | SessionDeleteJobResult
@@ -198,7 +184,6 @@ JobResult = Annotated[
     | ShareJobResult
     | WorkingCopyJobResult
     | ChangeSetJobResult
-    | ApplyJobResult
     | ForkJobResult
     | MemoryExtractionJobResult
     | IndexRebuildJobResult

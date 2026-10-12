@@ -18,11 +18,20 @@ def document(connection):
 @pytest.mark.parametrize(
     "connection,expected",
     [
-        ({"command": "python", "args": ["server.py"], "env": {"TOKEN": "$SERVICE_TOKEN"}}, "stdio"),
-        ({"type": "streamable-http", "url": "https://example.com/mcp/"}, "streamable_http"),
         (
             {
-                "type": "sse",
+                "transport": "stdio",
+                "execution_mode": "trusted_local",
+                "command": "python",
+                "args": ["server.py"],
+                "env": {"TOKEN": "$SERVICE_TOKEN"},
+            },
+            "stdio",
+        ),
+        ({"transport": "streamable_http", "url": "https://example.com/mcp/"}, "streamable_http"),
+        (
+            {
+                "transport": "sse",
                 "url": "https://example.com/events",
                 "headers": {"Authorization": "Bearer ${TOKEN}"},
             },
@@ -30,7 +39,7 @@ def document(connection):
         ),
     ],
 )
-def test_legacy_transport_is_explicit_and_round_trips_without_enabling(connection, expected):
+def test_canonical_transport_is_explicit_and_round_trips_without_enabling(connection, expected):
     parsed = parse_mcp(document(connection))
     entry = parsed.entries["example"]
     assert entry.connection.transport == expected and not entry.enabled
@@ -39,7 +48,7 @@ def test_legacy_transport_is_explicit_and_round_trips_without_enabling(connectio
     if expected == "stdio":
         assert entry.connection.execution_mode == "trusted_local"
         assert entry.connection.env["TOKEN"] == "$SERVICE_TOKEN"
-        assert parsed.diagnostics[0].code == "legacy_mcp_execution_mode"
+        assert parsed.diagnostics == []
     elif expected == "streamable_http":
         assert entry.connection.url.endswith("/mcp/")
 
@@ -50,7 +59,7 @@ def test_legacy_transport_is_explicit_and_round_trips_without_enabling(connectio
         {"command": "python", "url": "https://example.com"},
         {"type": "stdio", "transport": "sse", "url": "https://example.com"},
         {"command": "python", "env": {"TOKEN": "persisted-secret"}},
-        {"type": "streamable-http", "url": "server.py"},
+        {"transport": "streamable_http", "url": "server.py"},
         {"url": "https://user:password@example.com/mcp"},
         {"url": "https://example.com/mcp", "id": ""},
         {"command": "python", "cwd": None},

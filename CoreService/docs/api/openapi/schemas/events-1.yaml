@@ -1,6 +1,9 @@
 RunEventPayload:
   type: object
   properties:
+    awaiting_children:
+      type: boolean
+      description: Distinguishes a background-child wait from unchanged running heartbeats.
     status:
       $ref: ../openapi.yaml#/components/schemas/RunStatus
     reason:
@@ -81,7 +84,7 @@ AttemptEventPayload:
       - type: string
       - type: 'null'
       description: Configured model used by this attempt; null for non-model attempts
-        or unavailable legacy records.
+        or unavailable model metadata.
     attempt_id:
       $ref: ../openapi.yaml#/components/schemas/Id
     kind:

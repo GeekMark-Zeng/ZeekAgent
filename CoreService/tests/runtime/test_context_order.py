@@ -24,7 +24,7 @@ def message(identifier, role, turn, text="text", blocks=None):
 def profile():
     return ModelProfile(
         name="test",
-        max_input_tokens=10000,
+        context_window_tokens=10100,
         max_output_tokens=100,
         vision=False,
         tool_calling=True,

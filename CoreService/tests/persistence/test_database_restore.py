@@ -16,10 +16,10 @@ from zeekagent.config import AppSettings
 from zeekagent.database_cli import main
 from zeekagent.domain.database_restore import RestoreJournal
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.persistence.backups import create_backup
 from zeekagent.persistence.connections import Connections
 from zeekagent.persistence.restore_files import DATABASE_FILES, validate_backup
 from zeekagent.persistence.restore_guard import JOURNAL_NAME
-from zeekagent.persistence.upgrades import create_backup
 
 
 @pytest.fixture
@@ -230,29 +230,21 @@ async def test_cli_emits_review_bound_reports_and_redacts_invalid_manifest(backu
     assert "do not print" not in output.err
 
 
-async def test_legacy_manifest_and_unversioned_backup_migrate_before_replacement(tmp_path):
+async def test_noncurrent_backup_is_rejected_without_replacing_live_database(tmp_path):
     directory = tmp_path / "data"
     directory.mkdir()
     database = directory / "zeek.db"
     with closing(sqlite3.connect(database)) as connection:
-        connection.execute("CREATE TABLE legacy_data (value TEXT)")
-        connection.execute("INSERT INTO legacy_data VALUES ('retained legacy content')")
+        connection.execute("CREATE TABLE previous_data (value TEXT)")
+        connection.execute("INSERT INTO previous_data VALUES ('retained content')")
         connection.commit()
-    source = await create_backup(database, None)
-    manifest = json.loads((source / "manifest.json").read_text(encoding="utf-8"))
-    manifest.pop("data_directory")
-    (source / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    source = await create_backup(database, "unsupported")
+    before = database.read_bytes()
     maintenance = DatabaseMaintenance(AppSettings(data_dir=directory))
-    restored = await asyncio.to_thread(maintenance.restore, source)
-    assert restored.report.source_revision is None
-    assert restored.report.restored_revision == "0034_resource_lifecycle"
-    with closing(sqlite3.connect(database)) as connection:
-        assert connection.execute("SELECT value FROM legacy_data").fetchall() == [
-            ("retained legacy content",)
-        ]
-        assert connection.execute("SELECT version_num FROM zeek_schema_version").fetchone() == (
-            restored.report.restored_revision,
-        )
+    with pytest.raises((ValueError, RuntimeError)):
+        await asyncio.to_thread(maintenance.restore, source)
+    assert database.read_bytes() == before
+    assert not (directory / JOURNAL_NAME).exists()
 
 
 @pytest.mark.parametrize("damaged", ["stage", "rescue", "journal"])

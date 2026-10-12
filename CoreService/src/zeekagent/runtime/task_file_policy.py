@@ -1,0 +1,580 @@
+"""Runtime integration of durable file ownership and stable task read inputs."""
+
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
+
+from sqlalchemy import delete, insert, select, update
+
+from zeekagent.application.file_snapshot_records import publish_snapshot
+from zeekagent.application.working_copies import owned_thread
+from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.file_snapshots import FileManifest, SnapshotBlob
+from zeekagent.domain.file_tools import WRITE_TOOLS
+from zeekagent.domain.serialization import content_digest as value_digest
+from zeekagent.domain.serialization import new_id, utc_now
+from zeekagent.persistence.agent_task_tables import agent_tasks
+from zeekagent.persistence.development_files import reserve_paths
+from zeekagent.persistence.development_repository import get_development, require_execution, save
+from zeekagent.persistence.development_tables import developments
+from zeekagent.persistence.file_ownership import (
+    exact_path,
+    has_active_files,
+    records,
+    require_write,
+    root_key,
+)
+from zeekagent.persistence.file_ownership_tables import development_baselines, file_ownership
+from zeekagent.persistence.operation_tables import operations, retention_pins
+from zeekagent.persistence.working_copy_tables import file_snapshots
+from zeekagent.persistence.workspace_git import CaptureControl
+from zeekagent.runtime.collaboration_policy import READ_TOOLS as HELPER_READ_TOOLS
+from zeekagent.runtime.collaboration_policy import check_collaboration_tool
+from zeekagent.runtime.pipeline_snapshots import PipelineSnapshots
+from zeekagent.runtime.task_read_view import TaskReadView
+
+if TYPE_CHECKING:
+    from zeekagent.domain.runs import RunConfiguration
+    from zeekagent.runtime.file_tools import FileToolMiddleware
+
+
+def advertised_task_tool(configuration: "RunConfiguration", name: str) -> bool:
+    """Hide tools that the frozen assignment cannot use before the model calls them."""
+    if configuration.collaboration_mode == "none" or configuration.parent_agent_binding is None:
+        return True
+    try:
+        check_collaboration_tool(configuration, name)
+    except ServiceError:
+        return False
+    return name != "git_log"
+
+
+async def task_baseline(
+    tools: "FileToolMiddleware", accepted_task_ids: list[str] | None = None
+) -> str:
+    """Get the durable initial baseline while holding the shared file lock.
+
+    This baseline deliberately excludes all subsequently started sibling edits.
+    Publishing accepted dependency versions is an explicit coordinator operation;
+    starting another child never silently snapshots unaccepted workspace content.
+    """
+    development_id = tools.configuration.development_id
+    if development_id is None or tools.files is None:
+        raise ServiceError(
+            ErrorCode.DEPENDENCY_CONFLICT, "A development workspace is required.", 409
+        )
+    key = root_key(tools.files.root)
+    async with tools.journal.database.engine.connect() as connection:
+        development = await connection.scalar(
+            select(developments.c.snapshot_json).where(developments.c.id == development_id)
+        )
+    if development and development.get("baseline_refresh_required"):
+        return await rebase_development_baseline(tools)
+    async with tools.journal.database.engine.connect() as connection:
+        saved = await connection.scalar(
+            select(development_baselines.c.snapshot_id).where(
+                development_baselines.c.development_id == development_id,
+                development_baselines.c.root_key == key,
+            )
+        )
+        if isinstance(saved, str):
+            base_id = saved
+        else:
+            base_id = None
+        if base_id is None and await has_active_files(connection, development_id, tools.files.root):
+            raise ServiceError(
+                ErrorCode.DEPENDENCY_CONFLICT,
+                "Settle writers before capturing a task baseline.",
+                409,
+            )
+    if base_id is None:
+        snapshot = await PipelineSnapshots(tools).capture(lock_held=True)
+        if snapshot is None:
+            raise ServiceError(
+                ErrorCode.DEPENDENCY_CONFLICT, "A stable task baseline is unavailable.", 409
+            )
+        base_id = str(snapshot["snapshot_id"])
+        async with tools.journal.database.transaction() as transaction:
+            await transaction.connection.execute(
+                insert(development_baselines).values(
+                    development_id=development_id,
+                    root_key=key,
+                    snapshot_id=base_id,
+                )
+            )
+            await transaction.connection.execute(
+                insert(retention_pins).values(
+                    target_kind="snapshot",
+                    target_id=base_id,
+                    owner_kind="development",
+                    owner_id=development_id,
+                    reason="Stable development task read baseline",
+                )
+            )
+        if not accepted_task_ids:
+            return base_id
+    return await dependency_baseline(tools, base_id, accepted_task_ids or [])
+
+
+async def rebase_development_baseline(tools: "FileToolMiddleware") -> str:
+    """Reopen a goal on current bytes without restoring its historical workspace."""
+    assert tools.files is not None and tools.configuration.development_id is not None
+    development_id, root = tools.configuration.development_id, tools.files.root
+    key = root_key(root)
+    async with tools.journal.database.transaction() as transaction:
+        ownership = await records(transaction.connection, development_id, root)
+        if any(row["active"] for row in ownership):
+            raise ServiceError(
+                ErrorCode.DEPENDENCY_CONFLICT,
+                "Settle all developers before rebuilding the task baseline.",
+                409,
+            )
+        await reserve_paths(
+            transaction.connection,
+            development_id,
+            root,
+            [row["path_key"] for row in ownership],
+            "main",
+        )
+    current = await PipelineSnapshots(tools).capture(lock_held=True)
+    if current is None:
+        raise ServiceError(
+            ErrorCode.DEPENDENCY_CONFLICT, "A current task baseline is required.", 409
+        )
+    snapshot_id = str(current["snapshot_id"])
+    manifest = await PipelineSnapshots(tools).manifest(current)
+    digests = {entry.path: entry.digest for entry in manifest.files}
+    async with tools.journal.database.transaction() as transaction:
+        connection = transaction.connection
+        await connection.execute(
+            delete(development_baselines).where(
+                development_baselines.c.development_id == development_id,
+                development_baselines.c.root_key == key,
+            )
+        )
+        await connection.execute(
+            insert(development_baselines).values(
+                development_id=development_id, root_key=key, snapshot_id=snapshot_id
+            )
+        )
+        found = await connection.scalar(
+            select(retention_pins.c.target_id).where(
+                retention_pins.c.target_kind == "snapshot",
+                retention_pins.c.target_id == snapshot_id,
+                retention_pins.c.owner_kind == "development",
+                retention_pins.c.owner_id == development_id,
+            )
+        )
+        if found is None:
+            await connection.execute(
+                insert(retention_pins).values(
+                    target_kind="snapshot",
+                    target_id=snapshot_id,
+                    owner_kind="development",
+                    owner_id=development_id,
+                    reason="Current baseline for restored development ownership",
+                )
+            )
+        for row in ownership:
+            await connection.execute(
+                update(file_ownership)
+                .where(
+                    file_ownership.c.development_id == development_id,
+                    file_ownership.c.root_key == key,
+                    file_ownership.c.path_key == row["path_key"],
+                )
+                .values(settled_digest=digests.get(row["path"]))
+            )
+        exists = await connection.scalar(
+            select(developments.c.id).where(developments.c.id == development_id)
+        )
+        if exists:
+            await save(
+                connection,
+                await get_development(connection, development_id),
+                baseline_refresh_required=False,
+            )
+    return snapshot_id
+
+
+async def helper_baseline(tools: "FileToolMiddleware") -> str:
+    """Read-only reviewers see current settled code, never an old initial input."""
+    if tools.files is None or tools.configuration.development_id is None:
+        raise ServiceError(ErrorCode.DEPENDENCY_CONFLICT, "A helper workspace is required.", 409)
+    async with tools.journal.database.engine.connect() as connection:
+        active = await has_active_files(
+            connection, tools.configuration.development_id, tools.files.root
+        )
+    if active:
+        return await task_baseline(tools)
+    snapshot = await PipelineSnapshots(tools).capture(lock_held=True)
+    if snapshot is None:
+        raise ServiceError(ErrorCode.DEPENDENCY_CONFLICT, "A helper snapshot is unavailable.", 409)
+    return str(snapshot["snapshot_id"])
+
+
+async def dependency_baseline(
+    tools: "FileToolMiddleware", base_id: str, accepted_task_ids: list[str]
+) -> str:
+    """Overlay only accepted, settled dependencies, never sibling work in progress."""
+    assert tools.files is not None and tools.mutations is not None
+    assert tools.configuration.development_id is not None
+    async with tools.journal.database.engine.connect() as connection:
+        ownership = await records(connection, tools.configuration.development_id, tools.files.root)
+        selected = [row for row in ownership if row["task_id"] in accepted_task_ids]
+        if any(row["active"] for row in selected):
+            raise ServiceError(
+                ErrorCode.DEPENDENCY_CONFLICT, "A dependency still has an active writer.", 409
+            )
+        saved = await connection.scalar(
+            select(file_snapshots.c.snapshot_json).where(
+                file_snapshots.c.id == base_id,
+            )
+        )
+    if saved is None:
+        raise ServiceError(
+            ErrorCode.DEPENDENCY_CONFLICT, "The development baseline is missing.", 409
+        )
+    store = tools.mutations.writes.store
+    control = CaptureControl(tools.settings.working_copies.prepare_timeout_seconds)
+    current = await PipelineSnapshots(tools).capture(lock_held=True)
+    if current is None:
+        raise ServiceError(
+            ErrorCode.DEPENDENCY_CONFLICT, "The current source snapshot is unavailable.", 409
+        )
+    current_manifest = await PipelineSnapshots(tools).manifest(current)
+
+    def compose() -> tuple[SnapshotBlob, FileManifest]:
+        base = store.verify(SnapshotBlob.model_validate(saved["manifest"]))
+        original = {entry.path: entry for entry in base.files}
+        files = {entry.path: entry for entry in current_manifest.files}
+        for row in ownership:
+            path = row["path"]
+            if row in selected:
+                entry = files.get(path)
+                if (entry.digest if entry else None) != row["settled_digest"]:
+                    raise ServiceError(
+                        ErrorCode.MERGE_CONFLICT,
+                        "An accepted dependency changed after its task settled.",
+                        409,
+                    )
+            elif row["main_takeover"] or row["temporary_main"]:
+                continue
+            elif path in original:
+                files[path] = original[path]
+            else:
+                files.pop(path, None)
+        directories = set(base.directories)
+        for path in files:
+            parts = path.split("/")
+            directories.update("/".join(parts[:index]) for index in range(1, len(parts)))
+        reference = store.publish(files.values(), directories=directories)
+        return reference, store.verify(reference)
+
+    reference, manifest = await owned_thread(compose, control)
+    copy = await tools.copy()
+    if copy is None:
+        raise ServiceError(
+            ErrorCode.DEPENDENCY_CONFLICT, "The development workspace is missing.", 409
+        )
+    identifier = new_id("snapshot")
+    async with tools.journal.database.transaction() as transaction:
+        await publish_snapshot(
+            transaction,
+            identifier=identifier,
+            workspace_id=copy.workspace_id,
+            session_id=copy.session_id,
+            job_id=None,
+            reference=reference,
+            manifest=manifest,
+            captured_at=utc_now(),
+            owner_kind="development",
+            owner_id=tools.configuration.development_id,
+            run_id=tools.run.id,
+        )
+    return identifier
+
+
+async def prepare_read_view(tools: "FileToolMiddleware") -> TaskReadView | None:
+    configuration = tools.configuration
+    if configuration.parent_agent_binding is None or configuration.collaboration_mode == "none":
+        return None
+    if (
+        configuration.development_id is None
+        or configuration.baseline_snapshot_id is None
+        or tools.files is None
+        or tools.mutations is None
+    ):
+        raise ServiceError(
+            ErrorCode.PERMISSION_DENIED, "A task requires its stable read baseline.", 403
+        )
+    copy = await tools.copy()
+    async with tools.journal.database.engine.connect() as connection:
+        saved = await connection.scalar(
+            select(file_snapshots.c.snapshot_json).where(
+                file_snapshots.c.id == configuration.baseline_snapshot_id,
+                file_snapshots.c.workspace_id == (copy.workspace_id if copy else None),
+            )
+        )
+    if saved is None:
+        raise ServiceError(
+            ErrorCode.PERMISSION_DENIED, "The task baseline is not in this workspace.", 403
+        )
+    store = tools.mutations.writes.store
+    reference = SnapshotBlob.model_validate(saved["manifest"])
+    control = CaptureControl(tools.settings.working_copies.prepare_timeout_seconds)
+    manifest = await owned_thread(lambda: store.verify(reference), control)
+    workspace = tools.files
+    view = await owned_thread(
+        lambda: TaskReadView(
+            workspace,
+            store,
+            manifest,
+            configuration.delegated_write_paths or [],
+            control,
+        ),
+        control,
+    )
+    if tools.instructions is not None:
+        tools.instructions.root = view.files.root
+    return view
+
+
+async def candidate_snapshot(
+    tools: "FileToolMiddleware",
+) -> dict[str, Any]:
+    """Freeze input for a read-only verifier while holding the shared file lock."""
+    copy = await tools.copy()
+    if copy is None or tools.files is None or tools.mutations is None:
+        raise ServiceError(ErrorCode.DEPENDENCY_CONFLICT, "Validation requires a workspace.", 409)
+    store = tools.mutations.writes.store
+    if tools.read_view is None:
+        if tools.configuration.development_id is not None:
+            async with tools.journal.database.engine.connect() as connection:
+                if await has_active_files(
+                    connection, tools.configuration.development_id, tools.files.root
+                ):
+                    raise ServiceError(
+                        ErrorCode.DEPENDENCY_CONFLICT,
+                        "Settle developer writes before integrated validation.",
+                        409,
+                    )
+        snapshot = await PipelineSnapshots(tools).capture(lock_held=True)
+        if snapshot is None:
+            raise ServiceError(
+                ErrorCode.DEPENDENCY_CONFLICT, "A fixed validation snapshot is unavailable.", 409
+            )
+        return {
+            **snapshot,
+            "manifest": await PipelineSnapshots(tools).manifest(snapshot),
+            "store": store,
+        }
+    view = tools.read_view
+    control = CaptureControl(tools.settings.working_copies.prepare_timeout_seconds)
+
+    def capture() -> tuple[SnapshotBlob, FileManifest]:
+        view.refresh(control)
+        manifest = view.manifest(control)
+        return store.publish(manifest.files, directories=manifest.directories), manifest
+
+    reference, manifest = await owned_thread(capture, control)
+    identifier = new_id("snapshot")
+    async with tools.journal.database.transaction() as transaction:
+        await publish_snapshot(
+            transaction,
+            identifier=identifier,
+            workspace_id=copy.workspace_id,
+            session_id=copy.session_id,
+            job_id=None,
+            reference=reference,
+            manifest=manifest,
+            captured_at=utc_now(),
+            owner_kind="run",
+            owner_id=tools.run.id,
+            run_id=tools.run.id,
+        )
+    return {
+        "snapshot_id": identifier,
+        "digest": reference.digest,
+        "capture_config_digest": value_digest(
+            {
+                "task_id": tools.configuration.delegation_task_id,
+                "baseline_snapshot_id": tools.configuration.baseline_snapshot_id,
+                "view": "stable_baseline_and_owned_files",
+            }
+        ),
+        "manifest": manifest,
+        "store": store,
+    }
+
+
+async def authorize_task_tool(
+    tools: "FileToolMiddleware", name: str, arguments: dict[str, Any]
+) -> None:
+    configuration = tools.configuration
+    from zeekagent.runtime.mode_handoff_guard import guard_tool
+
+    await guard_tool(tools, name, arguments)
+    replay = await completed_shell_call(tools) if name == "run_shell" else False
+    if configuration.collaboration_mode == "none":
+        files = getattr(tools, "files", None)
+        opaque = name in {"run_shell", "git_commit", "git_push", "git_pull"} or name in getattr(
+            tools, "mcp_bindings", {}
+        )
+        if files is not None and (name in WRITE_TOOLS or opaque) and not replay:
+            path = arguments.get("path", ".")
+            if name in WRITE_TOOLS and (not isinstance(path, str) or Path(path).is_absolute()):
+                return
+            key = (
+                "."
+                if opaque
+                else (
+                    files.target(path).relative_to(files.root).as_posix()
+                    if name == "delete_directory"
+                    else exact_path(files.root, path)
+                )
+            )
+            async with tools.journal.database.transaction() as transaction:
+                await reserve_paths(
+                    transaction.connection,
+                    "run:" + tools.run.id,
+                    files.root,
+                    [key],
+                    "none",
+                )
+        return
+    admitted_id: str | None = getattr(configuration, "development_id", None)
+    execution_epoch: int | None = getattr(configuration, "development_epoch", None)
+    if admitted_id is not None and execution_epoch is not None:
+        async with tools.journal.database.engine.connect() as connection:
+            await require_execution(
+                connection,
+                admitted_id,
+                tools.run.id,
+                execution_epoch,
+            )
+    if name in WRITE_TOOLS:
+        path = arguments.get("path")
+        if not isinstance(path, str) or not path:
+            raise ServiceError(ErrorCode.INVALID_REQUEST, "A nonempty file path is required.", 422)
+    child = configuration.parent_agent_binding is not None
+    if child:
+        safe = set(HELPER_READ_TOOLS) - {"git_log"}
+        if configuration.collaboration_mode == "ultrabuild":
+            safe.update({"write_file", "edit_file", "delete_file"})
+        if name not in safe:
+            raise ServiceError(
+                ErrorCode.PERMISSION_DENIED,
+                "This helper cannot run tools that bypass task file isolation.",
+                403,
+            )
+        if name in WRITE_TOOLS and configuration.delegation_task_id is None:
+            raise ServiceError(
+                ErrorCode.PERMISSION_DENIED,
+                "Writable helpers require an admitted development task.",
+                403,
+            )
+        if name in {"read_file", "list_directory", "search_files", "search_content", *WRITE_TOOLS}:
+            path = arguments.get("path", ".")
+            skill_read = (
+                name == "read_file" and isinstance(path, str) and path.startswith("skill://")
+            )
+            if not isinstance(path, str) or (tools.files is None and not skill_read):
+                raise ServiceError(
+                    ErrorCode.PERMISSION_DENIED,
+                    "Task file tools require relative paths in the stable workspace view.",
+                    403,
+                )
+            if not skill_read:
+                assert tools.files is not None
+                tools.files.target(path)
+    development_id = configuration.development_id
+    if child and configuration.delegation_task_id is not None:
+        async with tools.journal.database.engine.connect() as connection:
+            task = await connection.scalar(
+                select(agent_tasks.c.snapshot_json).where(
+                    agent_tasks.c.id == configuration.delegation_task_id,
+                    agent_tasks.c.development_id == development_id,
+                )
+            )
+        if (
+            task is None
+            or task.get("status") != "running"
+            or task.get("execution_epoch") != configuration.delegation_epoch
+            or task.get("invocation_id") != tools.observer.invocation_id
+            or task.get("run_id") != tools.run.id
+            or task.get("generation") != tools.run.generation
+        ):
+            raise ServiceError(
+                ErrorCode.PERMISSION_DENIED,
+                "The delegated execution attempt is no longer active.",
+                403,
+            )
+    if development_id is None or tools.files is None:
+        if name in WRITE_TOOLS and child:
+            raise ServiceError(ErrorCode.PERMISSION_DENIED, "A task file lease is required.", 403)
+        return
+    async with tools.journal.database.transaction() as transaction:
+        connection = transaction.connection
+        if execution_epoch is not None:
+            await require_execution(connection, development_id, tools.run.id, execution_epoch)
+        if name in WRITE_TOOLS:
+            if tools.external_writes.handles(name, arguments):
+                if await has_active_files(connection, development_id, tools.files.root):
+                    raise ServiceError(
+                        ErrorCode.PERMISSION_DENIED,
+                        "Settle developer tasks before external file effects.",
+                        403,
+                    )
+                await reserve_paths(connection, development_id, tools.files.root, ["."], "main")
+            else:
+                await require_write(
+                    connection,
+                    development_id,
+                    tools.files.root,
+                    arguments["path"],
+                    task_id=configuration.delegation_task_id,
+                    invocation_id=tools.observer.invocation_id,
+                    epoch=configuration.delegation_epoch,
+                    recursive=name == "delete_directory",
+                )
+        elif (
+            not child
+            and not replay
+            and (
+                (name in {"run_shell", "git_commit", "git_push", "git_pull"})
+                or name in tools.mcp_bindings
+            )
+        ):
+            if await has_active_files(connection, development_id, tools.files.root):
+                raise ServiceError(
+                    ErrorCode.PERMISSION_DENIED,
+                    "Settle active developer tasks before executing unrestricted effects.",
+                    403,
+                )
+            if name != "run_workflow":
+                owned = await records(connection, development_id, tools.files.root)
+                if any(not row["main_takeover"] and not row["temporary_main"] for row in owned):
+                    raise ServiceError(
+                        ErrorCode.PERMISSION_DENIED,
+                        "Use isolated validation or the original developer "
+                        "for effects on owned files.",
+                        403,
+                    )
+                await reserve_paths(connection, development_id, tools.files.root, ["."], "main")
+
+
+async def completed_shell_call(tools: "FileToolMiddleware") -> bool:
+    """Receipt replay creates no writer; ShellTools still validates the exact request digest."""
+    context = getattr(tools, "active_call", None)
+    call = context.get() if context is not None else None
+    if call is None:
+        return False
+    async with tools.journal.database.engine.connect() as connection:
+        saved = await connection.scalar(
+            select(operations.c.snapshot_json).where(
+                operations.c.owner_key == "run:" + tools.run.id,
+                operations.c.logical_key == call.logical_key,
+                operations.c.status == "succeeded",
+            )
+        )
+    return isinstance(saved, dict) and saved.get("normalized_action", {}).get("tool") == "run_shell"

@@ -1,36 +1,29 @@
-"""Tool configuration rejects invalid ceilings and preserves independent scopes."""
+"""Current session authority separates automatic scope from role restrictions."""
 
 import pytest
 
-from zeekagent.configuration.files import ConfigurationDocument
 from zeekagent.configuration.tool_permissions import tool_permissions
-from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.security.permissions import ActionFacts, PermissionPolicy
 
 
 @pytest.mark.parametrize(
-    "value",
+    "level,inside,expected",
     [
-        None,
-        [],
-        {"max_level": "admin"},
-        {"allowed_tools": "read_file"},
-        {"automatic_level": True},
-        {"unknown": True},
+        ("workspace_full", True, "allow"),
+        ("workspace_full", False, "ask"),
+        ("workspace_readonly", True, "deny"),
+        ("full", False, "allow"),
     ],
 )
-def test_invalid_permission_configuration_is_rejected(value):
-    with pytest.raises(ServiceError) as error:
-        tool_permissions(
-            ConfigurationDocument(settings={"permissions": value}), ConfigurationDocument()
-        )
-    assert error.value.code == ErrorCode.INVALID_REQUEST
-
-
-def test_project_permission_list_does_not_replace_the_user_ceiling():
-    snapshot = tool_permissions(
-        ConfigurationDocument(settings={"permissions": {"allowed_tools": ["read_file"]}}),
-        ConfigurationDocument(settings={"permissions": {"allowed_tools": ["search_files"]}}),
+def test_session_file_permission_uses_current_scope(tmp_path, level, inside, expected):
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    target = (workspace if inside else tmp_path) / "output.txt"
+    snapshot = tool_permissions(level)
+    decision = PermissionPolicy().evaluate(
+        ActionFacts("write_file", "file_write", (target,)),
+        workspace=workspace,
+        automatic=snapshot.session.automatic_level,
+        limits=snapshot.limits("live"),
     )
-    limits = snapshot.limits("frozen")
-    assert limits[0].allowed_tools == {"read_file"}
-    assert limits[1].allowed_tools == {"search_files"}
+    assert decision.disposition == expected

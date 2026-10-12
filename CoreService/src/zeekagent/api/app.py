@@ -12,6 +12,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 
 from zeekagent import __version__
+from zeekagent.api.agent_task_routes import router as agent_tasks_router
 from zeekagent.api.agents import router as agents_router
 from zeekagent.api.approvals import router as approvals_router
 from zeekagent.api.artifacts import router as artifacts_router
@@ -21,6 +22,7 @@ from zeekagent.api.commands import router as commands_router
 from zeekagent.api.contexts import router as contexts_router
 from zeekagent.api.conversations import router as conversations_router
 from zeekagent.api.credentials import router as credentials_router
+from zeekagent.api.development_routes import router as developments_router
 from zeekagent.api.events import router as events_router
 from zeekagent.api.execution import router as execution_router
 from zeekagent.api.exports import router as exports_router
@@ -38,6 +40,7 @@ from zeekagent.api.middleware import (
     LocalAccessMiddleware,
     apply_transport_headers,
 )
+from zeekagent.api.mode_handoffs import router as mode_handoffs_router
 from zeekagent.api.operations import router as operations_router
 from zeekagent.api.processes import router as processes_router
 from zeekagent.api.providers import router as providers_router
@@ -54,7 +57,6 @@ from zeekagent.application.agents import AgentService
 from zeekagent.application.approvals import ApprovalService
 from zeekagent.application.artifacts import ArtifactService
 from zeekagent.application.authorizations import AuthorizationService
-from zeekagent.application.change_apply import ChangeApplyService
 from zeekagent.application.changesets import ChangeSetService
 from zeekagent.application.checkpoint_retention import CheckpointRetention
 from zeekagent.application.commands import CommandService
@@ -77,6 +79,7 @@ from zeekagent.application.mcp_connections import McpConnectionService
 from zeekagent.application.mcp_servers import McpServerService
 from zeekagent.application.memories import MemoryService
 from zeekagent.application.memory_extraction import MemoryExtractionService
+from zeekagent.application.mode_handoffs import ModeSwitchService
 from zeekagent.application.model_discovery import ModelDiscovery
 from zeekagent.application.operations import OperationService
 from zeekagent.application.plugins import PluginService
@@ -144,6 +147,7 @@ def create_app(
         maintenance: asyncio.Task[None] | None = None
         dispatcher: RunDispatcher | None = None
         job_dispatcher: JobDispatcher | None = None
+        driver: RunDriver | None = None
         try:
             assert connections.business is not None
             app.state.settings_service = SettingsService(
@@ -182,7 +186,6 @@ def create_app(
             app.state.working_copies = WorkspaceFileService(
                 connections.business, settings, app.state.jobs, app.state.artifacts
             )
-            await app.state.working_copies.prepare_legacy_sessions()
             app.state.fork_previews = ForkPreviewService(
                 connections.business, app.state.artifacts, settings.forks
             )
@@ -202,9 +205,6 @@ def create_app(
             await app.state.processes.recover()
             app.state.changesets = ChangeSetService(
                 connections.business, app.state.working_copies, app.state.jobs
-            )
-            app.state.change_apply = ChangeApplyService(
-                connections.business, app.state.working_copies, app.state.jobs, app.state.operations
             )
             app.state.share_previews = SharePreviewService(
                 connections.business, app.state.jobs, app.state.artifacts, settings.exports
@@ -294,11 +294,13 @@ def create_app(
                 ),
             )
             app.state.runs.on_success = app.state.memory_extraction.accept_finished
+            app.state.runs.development_router_model = app.state.memory_extraction.model
             app.state.session_starts = SessionStartService(
                 ResourceService(
                     connections.business,
                     app.state.working_copies.allocate,
                     verify_agent=app.state.agents.validate_main,
+                    default_mode=app.state.settings_service.default_agent,
                 ),
                 app.state.runs,
                 RunConfigurationResolver(
@@ -316,6 +318,7 @@ def create_app(
                     connections.business,
                     app.state.working_copies.allocate,
                     verify_agent=app.state.agents.validate_main,
+                    default_mode=app.state.settings_service.default_agent,
                 ),
                 app.state.fork_previews,
                 app.state.exports,
@@ -476,10 +479,6 @@ def create_app(
                             app.state.changesets.execute,
                             settings.working_copies.prepare_timeout_seconds,
                         ),
-                        "apply": JobHandler(
-                            app.state.change_apply.execute,
-                            settings.working_copies.prepare_timeout_seconds,
-                        ),
                         "mcp_connection": JobHandler(
                             app.state.mcp_connections.execute, settings.limits.tool_timeout_seconds
                         ),
@@ -509,11 +508,17 @@ def create_app(
                     app.state.runs, driver, max_workers=settings.limits.concurrent_model_requests
                 )
                 await dispatcher.start()
+            app.state.mode_switches = ModeSwitchService(app.state.runs, connections.saver, driver)
+            if start_executor:
+                await app.state.mode_switches.start()
             app.state.dispatcher = dispatcher
+            app.state.task_scheduler = driver.task_scheduler if driver is not None else None
             app.state.job_dispatcher = job_dispatcher
             yield
         finally:
             try:
+                if hasattr(app.state, "mode_switches"):
+                    await app.state.mode_switches.close()
                 if dispatcher is not None:
                     await dispatcher.stop()
                 if hasattr(app.state, "processes"):
@@ -567,6 +572,8 @@ def create_app(
     app.include_router(credentials_router)
     app.include_router(events_router)
     app.include_router(runs_router)
+    app.include_router(mode_handoffs_router)
+    app.include_router(developments_router)
     app.include_router(execution_router)
     app.include_router(providers_router)
     app.include_router(jobs_router)
@@ -587,6 +594,7 @@ def create_app(
     app.include_router(changesets_router)
     app.include_router(processes_router)
     app.include_router(agents_router)
+    app.include_router(agent_tasks_router)
     app.include_router(skills_router)
     app.include_router(mcp_servers_router)
     app.include_router(mcp_connections_router)

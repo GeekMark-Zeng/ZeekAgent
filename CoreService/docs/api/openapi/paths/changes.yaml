@@ -4,8 +4,8 @@
     - Changes
     operationId: getWorkingCopy
     summary: Read the session execution directory
-    description: Read the session file binding. New sessions use storage_mode=workspace and root_path
-      is the registered workspace directory. The resource path is retained for historical compatibility.
+    description: Read the session execution binding and snapshot preparation state. storage_mode is workspace;
+      root_path is the registered workspace directory. kind describes the captured repository metadata, not an isolated directory.
     responses:
       '200':
         description: Successful response.
@@ -25,6 +25,7 @@
               updated_at: '2026-09-06T00:00:00Z'
               workspace_id: resource_01
               session_id: resource_01
+              storage_mode: workspace
               root_path: example
               kind: worktree
               base_snapshot_id: resource_01
@@ -133,11 +134,11 @@
     - Changes
     operationId: createChangeSet
     summary: Freeze a reviewable change set
-    description: Accept an idle-copy capture job. If-Match names the WorkingCopy version. The reservation
-      blocks new Runs until the frozen proposal is published or capture fails. base_snapshot_id defaults
-      to and must match the current rolling baseline. Idempotent replay returns the same Job. Set refresh_target_base=true
-      to explicitly capture current original contents as a new baseline for a new review; do not also
-      provide base_snapshot_id. Refresh never changes project files.
+    description: Accept an idle-copy capture job. If-Match names the WorkingCopy version. The reservation blocks
+      new Runs until the frozen proposal is published or capture fails. base_snapshot_id defaults to and must
+      match the current rolling baseline. Idempotent replay returns the same Job. Set refresh_target_base=true
+      to explicitly capture current original contents as a new baseline for a new review; do not also provide
+      base_snapshot_id. Refresh never changes project files.
     responses:
       '400':
         $ref: ../openapi.yaml#/components/responses/Error400
@@ -324,179 +325,20 @@
       schema:
         $ref: ../openapi.yaml#/components/schemas/Cursor
       description: Filter by snapshot cursor.
-/api/v1/changesets/{changeset_id}/decisions:
-  post:
-    tags:
-    - Changes
-    operationId: decideChanges
-    summary: Accept or reject selected files
-    description: Accept or reject selected files. If-Match must match the resource version; expected_version
-      in the body must agree unless this is an approval request_version check, which is independent. The
-      version target is the resource named by this operation, not automatically the parent session. Idempotency-Key
-      is required. Same key and different semantic input returns 409.
-    responses:
-      '200':
-        description: Successful response.
-        headers:
-          X-Request-ID:
-            $ref: ../openapi.yaml#/components/headers/RequestId
-          ETag:
-            $ref: ../openapi.yaml#/components/headers/ETag
-        content:
-          application/json:
-            schema:
-              $ref: ../openapi.yaml#/components/schemas/ChangeSet
-            example:
-              id: resource_01
-              version: 1
-              created_at: '2026-09-06T00:00:00Z'
-              updated_at: '2026-09-06T00:00:00Z'
-              working_copy_id: resource_01
-              base_snapshot_id: resource_01
-              proposal_snapshot_id: resource_01
-              digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-              status: ready
-              file_count: 1
-      '400':
-        $ref: ../openapi.yaml#/components/responses/Error400
-      '403':
-        $ref: ../openapi.yaml#/components/responses/Error403
-      '404':
-        $ref: ../openapi.yaml#/components/responses/Error404
-      '409':
-        $ref: ../openapi.yaml#/components/responses/Error409
-      '410':
-        $ref: ../openapi.yaml#/components/responses/Error410
-      '412':
-        $ref: ../openapi.yaml#/components/responses/Error412
-      '413':
-        $ref: ../openapi.yaml#/components/responses/Error413
-      '415':
-        $ref: ../openapi.yaml#/components/responses/Error415
-      '422':
-        $ref: ../openapi.yaml#/components/responses/Error422
-      '428':
-        $ref: ../openapi.yaml#/components/responses/Error428
-      '429':
-        $ref: ../openapi.yaml#/components/responses/Error429
-      '500':
-        $ref: ../openapi.yaml#/components/responses/Error500
-      '503':
-        $ref: ../openapi.yaml#/components/responses/Error503
-    security: []
-    parameters:
-    - name: changeset_id
-      in: path
-      required: true
-      description: Opaque changeset id.
-      schema:
-        $ref: ../openapi.yaml#/components/schemas/Id
-      example: changeset_01
-    - $ref: ../openapi.yaml#/components/parameters/IfMatch
-    - $ref: ../openapi.yaml#/components/parameters/IdempotencyKey
-    requestBody:
-      required: true
-      content:
-        application/json:
-          schema:
-            $ref: ../openapi.yaml#/components/schemas/ChangeSetDecision
-          example:
-            expected_version: 1
-            changeset_digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-            decision: accept
-            selection:
-              all: true
-/api/v1/changesets/{changeset_id}/apply:
-  post:
-    tags:
-    - Changes
-    operationId: applyChanges
-    summary: Apply accepted changes to the original directory
-    description: Apply accepted frozen items. Expected target states are keyed by exact relative path;
-      include both old and new paths of renames, using null for absence. Preflight all selected items
-      without writes; stop remaining items on later conflicts. Successful paths advance the rolling baseline.
-      Unknown effects require Operation reconciliation. No commit or push occurs.
-    responses:
-      '202':
-        description: Accepted for background processing.
-        headers:
-          X-Request-ID:
-            $ref: ../openapi.yaml#/components/headers/RequestId
-          Location:
-            $ref: ../openapi.yaml#/components/headers/Location
-        content:
-          application/json:
-            schema:
-              $ref: ../openapi.yaml#/components/schemas/JobAccepted
-            example:
-              job_id: resource_01
-              status: queued
-              links: {}
-      '400':
-        $ref: ../openapi.yaml#/components/responses/Error400
-      '403':
-        $ref: ../openapi.yaml#/components/responses/Error403
-      '404':
-        $ref: ../openapi.yaml#/components/responses/Error404
-      '409':
-        $ref: ../openapi.yaml#/components/responses/Error409
-      '410':
-        $ref: ../openapi.yaml#/components/responses/Error410
-      '412':
-        $ref: ../openapi.yaml#/components/responses/Error412
-      '413':
-        $ref: ../openapi.yaml#/components/responses/Error413
-      '415':
-        $ref: ../openapi.yaml#/components/responses/Error415
-      '422':
-        $ref: ../openapi.yaml#/components/responses/Error422
-      '428':
-        $ref: ../openapi.yaml#/components/responses/Error428
-      '429':
-        $ref: ../openapi.yaml#/components/responses/Error429
-      '500':
-        $ref: ../openapi.yaml#/components/responses/Error500
-      '503':
-        $ref: ../openapi.yaml#/components/responses/Error503
-    security: []
-    parameters:
-    - name: changeset_id
-      in: path
-      required: true
-      description: Opaque changeset id.
-      schema:
-        $ref: ../openapi.yaml#/components/schemas/Id
-      example: changeset_01
-    - $ref: ../openapi.yaml#/components/parameters/IfMatch
-    - $ref: ../openapi.yaml#/components/parameters/IdempotencyKey
-    requestBody:
-      required: true
-      content:
-        application/json:
-          schema:
-            $ref: ../openapi.yaml#/components/schemas/ChangeSetApply
-          example:
-            expected_version: 1
-            changeset_digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-            selection:
-              file_ids:
-              - change_01
-            expected_target_states:
-              new.txt: null
 /api/v1/workspaces/{workspace_id}/git-operations:
   post:
     tags:
     - Changes
     operationId: createGitOperation
     summary: Execute an explicit Git write operation
-    description: Execute explicit Git writes against a registered workspace or its managed copy.
-      expected_head binds the exact commit object or unborn branch; If-Match is not used.
-      Workspace commits use the frozen staged index; detached copy commits use eligible copy changes
-      and branch HEAD. Push and pull require one configured remote URL and a named destination branch.
-      Pull is clean-tree fast-forward only against the captured remote commit. Force pushing main or
-      master requires a fresh durable approval and an exact remote force-with-lease.
-      Uncertain effects require operation reconciliation before explicit job resume.
-      Idempotency-Key is required; the same key with different semantic input returns 409.
+    description: Execute explicit Git writes against a registered workspace or its session execution binding. expected_head
+      binds the exact commit object or unborn branch; If-Match is not used. Workspace commits use the frozen staged
+      index; commits through a session binding use eligible workspace changes. Detached HEAD commits require branch HEAD.
+      Push and pull require one configured
+      remote URL and a named destination branch. Pull is clean-tree fast-forward only against the captured remote
+      commit. Force pushing main or master requires a fresh durable approval and an exact remote force-with-lease.
+      Uncertain effects require operation reconciliation before explicit job resume. Idempotency-Key is required;
+      the same key with different semantic input returns 409.
     responses:
       '202':
         description: Accepted for background processing.
@@ -562,75 +404,3 @@
             expected_head: unborn
             force: false
             message: example
-/api/v1/changesets/{changeset_id}/abandon:
-  post:
-    tags:
-    - Changes
-    operationId: abandonChangeApply
-    summary: Abandon a reconciled interrupted apply
-    description: After all unknown effects have been reconciled, cancel the interrupted Job and queue
-      metadata finalization. Record successful items and advance their baseline without executing remaining
-      files. If-Match and expected_version name the ChangeSet; the digest and idempotency key bind the
-      request.
-    responses:
-      '202':
-        description: Accepted for background processing.
-        headers:
-          X-Request-ID:
-            $ref: ../openapi.yaml#/components/headers/RequestId
-          Location:
-            $ref: ../openapi.yaml#/components/headers/Location
-        content:
-          application/json:
-            schema:
-              $ref: ../openapi.yaml#/components/schemas/JobAccepted
-            example:
-              job_id: resource_01
-              status: queued
-              links: {}
-      '400':
-        $ref: ../openapi.yaml#/components/responses/Error400
-      '403':
-        $ref: ../openapi.yaml#/components/responses/Error403
-      '404':
-        $ref: ../openapi.yaml#/components/responses/Error404
-      '409':
-        $ref: ../openapi.yaml#/components/responses/Error409
-      '410':
-        $ref: ../openapi.yaml#/components/responses/Error410
-      '412':
-        $ref: ../openapi.yaml#/components/responses/Error412
-      '413':
-        $ref: ../openapi.yaml#/components/responses/Error413
-      '415':
-        $ref: ../openapi.yaml#/components/responses/Error415
-      '422':
-        $ref: ../openapi.yaml#/components/responses/Error422
-      '428':
-        $ref: ../openapi.yaml#/components/responses/Error428
-      '429':
-        $ref: ../openapi.yaml#/components/responses/Error429
-      '500':
-        $ref: ../openapi.yaml#/components/responses/Error500
-      '503':
-        $ref: ../openapi.yaml#/components/responses/Error503
-    security: []
-    parameters:
-    - name: changeset_id
-      in: path
-      required: true
-      description: Opaque changeset id.
-      schema:
-        $ref: ../openapi.yaml#/components/schemas/Id
-      example: changeset_01
-    - $ref: ../openapi.yaml#/components/parameters/IfMatch
-    - $ref: ../openapi.yaml#/components/parameters/IdempotencyKey
-    requestBody:
-      required: true
-      content:
-        application/json:
-          schema:
-            $ref: ../openapi.yaml#/components/schemas/ChangeSetAbandon
-          example:
-            expected_version: 1
-            changeset_digest: sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa

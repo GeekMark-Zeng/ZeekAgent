@@ -21,7 +21,7 @@ from zeekagent.domain.agents import AgentCreate
 from zeekagent.domain.resources import SessionCreate, WorkspaceCreate
 
 
-async def session_in_workspace(execution, root, mode="build"):
+async def session_in_workspace(execution, root, mode="deepbuild"):
     runs, driver, *_ = execution
     jobs = JobService(runs.database)
     files = WorkspaceFileService(
@@ -38,7 +38,7 @@ async def session_in_workspace(execution, root, mode="build"):
     return session.body["id"]
 
 
-@pytest.mark.parametrize("mode,path", [("build", "src/main.py"), ("plan", ".plan/task.md")])
+@pytest.mark.parametrize("mode,path", [("deepbuild", "src/main.py"), ("plan", ".plan/task.md")])
 async def test_agent_write_is_immediately_visible_in_original_workspace(
     execution, tmp_path, mode, path
 ):
@@ -104,7 +104,7 @@ async def test_approved_shell_uses_original_workspace_as_current_directory(execu
             {
                 "write_scope": {"scope": "user"},
                 "definition": {
-                    "name": "build",
+                    "name": "deepbuild",
                     "type": "main",
                     "extends": "builtin",
                     "permission": "full",
@@ -113,17 +113,37 @@ async def test_approved_shell_uses_original_workspace_as_current_directory(execu
         ),
         "native-build",
     )
+    host_input = tmp_path / "host-input.txt"
+    host_input.write_text("approved input")
     command = python_command(
-        'from pathlib import Path; Path("shell-cwd.txt").write_text(str(Path.cwd()))'
+        f"from pathlib import Path; value = Path({str(host_input)!r}).read_text(); "
+        'Path("shell-cwd.txt").write_text(str(Path.cwd())); '
+        'Path("host-read.txt").write_text(value)'
     )
-    install_transport(execution, [("run_shell", {"command": command, "background": False})])
+    install_transport(
+        execution,
+        [
+            (
+                "run_shell",
+                {
+                    "command": command,
+                    "background": False,
+                    "sandbox_permissions": "require_escalated",
+                    "justification": "Read the test input outside the workspace.",
+                },
+            )
+        ],
+    )
     run = await accept(runs, session)
     await driver.execute(await runs.claim("worker"))
     service, review = await pending(execution, run)
+    assert not (root / "shell-cwd.txt").exists()
+    assert not (root / "host-read.txt").exists()
     await approve(service, review, "approve")
     await driver.execute(await runs.claim("approved"))
     assert (await runs.get(run.id)).status == "succeeded"
     assert (root / "shell-cwd.txt").read_text() == str(root.resolve())
+    assert (root / "host-read.txt").read_text() == "approved input"
 
 
 async def test_git_queries_read_original_repository_without_changing_its_index(execution, tmp_path):

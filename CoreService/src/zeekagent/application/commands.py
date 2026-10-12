@@ -13,7 +13,6 @@ from zeekagent.application.fork_previews import ForkPreviewService
 from zeekagent.application.resources import ResourceService
 from zeekagent.application.session_trees import read_tree
 from zeekagent.config import AppSettings
-from zeekagent.configuration.model_selection import ModelResolver
 from zeekagent.configuration.tool_permissions import tool_permissions
 from zeekagent.domain.commands import CatalogKind, CommandExecute, CommandResult, ExportArguments
 from zeekagent.domain.contexts import ContextClear
@@ -94,7 +93,9 @@ class CommandService:
         if name in {"plan", "build", "model"}:
             assert session_id is not None and request.expected_version is not None
             patch = SessionPatch.model_validate(
-                {"model_ref": request.args["model_ref"]} if name == "model" else {"mode": name}
+                {"model_ref": request.args["model_ref"]}
+                if name == "model"
+                else {"mode": "deepbuild" if name == "build" else "plan"}
             )
             updated_session = await self.resources.update_session(
                 session_id, patch, request.expected_version, key=dispatch_id
@@ -167,7 +168,6 @@ class CommandService:
     async def _permissions(self, session_id: str | None) -> CommandResult:
         session = await self.resources.get_session(session_id) if session_id else None
         workspace_id = session.workspace_id if session else None
-        user, workspace = await ModelResolver(self.database, self.settings).documents(workspace_id)
         async with self.database.engine.connect() as connection:
             values = await connection.scalars(select(grants.c.snapshot_json))
             selected = [
@@ -180,10 +180,10 @@ class CommandService:
         return CommandResult(
             data={
                 "configured_ceilings": tool_permissions(
-                    user, workspace, session.permission_level if session else None
+                    session.permission_level if session else "workspace_full"
                 ).model_dump(mode="json"),
                 "session_permission_level": session.permission_level if session else None,
-                "authority": "session" if session and session.permission_level else "legacy",
+                "authority": "session" if session else "default",
                 "grants": selected,
                 "session_mode": session.mode if session else None,
                 "execution_mode": session.execution_mode if session else None,

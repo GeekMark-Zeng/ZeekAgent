@@ -118,23 +118,18 @@ async def test_invalid_evidence_or_arbitrary_scope_cannot_write(memory_execution
     assert not (await driver.memories.search(MemorySearch(query="Python", scope="user"))).items
 
 
-@pytest.mark.parametrize("policy", ["plan", "old_version", "excluded", "readonly"])
+@pytest.mark.parametrize("policy", ["plan", "excluded", "readonly"])
 async def test_frozen_boundaries_do_not_expose_memory_tool(memory_execution, policy):
     runs, driver, _, requests, path, document = memory_execution
-    if policy == "old_version":
-        prepare = runs.prepare_configuration
-
-        async def old(session, request):
-            config = await prepare(session, request)
-            return config.model_copy(update={"file_tool_version": 32})
-
-        runs.prepare_configuration = old
     if policy in {"excluded", "readonly"}:
-        document["settings"]["permissions"] = (
-            {"allowed_tools": []} if policy == "excluded" else {"max_level": "workspace_readonly"}
+        agent_path = path.parent / "agents/deepbuild.yaml"
+        agent_path.parent.mkdir(exist_ok=True)
+        declaration = {"name": "deepbuild", "type": "main", "extends": "builtin"}
+        declaration.update(
+            {"tools": []} if policy == "excluded" else {"permission": "workspace_readonly"}
         )
-        path.write_text(json.dumps(document), encoding="utf-8")
-    run = await start(memory_execution, mode="plan" if policy == "plan" else "build")
+        agent_path.write_text(json.dumps(declaration), encoding="utf-8")
+    run = await start(memory_execution, mode="plan" if policy == "plan" else "deepbuild")
     await driver.execute(await runs.claim("worker"))
     assert (await runs.get(run.id)).status == "succeeded"
     assert "remember_memory" not in {
@@ -142,21 +137,26 @@ async def test_frozen_boundaries_do_not_expose_memory_tool(memory_execution, pol
     }
 
 
-@pytest.mark.parametrize("policy", ["max_level", "automatic_level", "allowed_tools"])
+@pytest.mark.parametrize("policy", ["permission", "tools"])
 async def test_live_permission_reduction_prevents_proposed_write(memory_execution, policy):
     runs, driver, _, _, path, document = memory_execution
 
+    agent_path = path.parent / "agents/deepbuild.yaml"
+    agent_path.parent.mkdir(exist_ok=True)
+    declaration = {"name": "deepbuild", "type": "main", "extends": "builtin"}
+    agent_path.write_text(json.dumps(declaration), encoding="utf-8")
+
     def revoke():
-        document["settings"]["permissions"] = {
-            policy: [] if policy == "allowed_tools" else "workspace_readonly"
-        }
-        path.write_text(json.dumps(document), encoding="utf-8")
+        declaration[policy] = [] if policy == "tools" else "workspace_readonly"
+        agent_path.write_text(json.dumps(declaration), encoding="utf-8")
 
     requests = install_transport(memory_execution, [("remember_memory", ARGUMENTS)], revoke)
     run = await start(memory_execution)
     await driver.execute(await runs.claim("worker"))
     assert (await runs.get(run.id)).status == "succeeded"
-    assert "permissions" in json.dumps(results(requests)).lower()
+    assert ("does not allow" if policy == "tools" else "permissions") in json.dumps(
+        results(requests)
+    ).lower()
     assert not (await driver.memories.search(MemorySearch(query="Python", scope="user"))).items
 
 
@@ -180,8 +180,9 @@ async def test_permission_reduction_while_waiting_for_store_lock_prevents_write(
     task = asyncio.create_task(driver.execute(await runs.claim("worker")))
     try:
         await asyncio.wait_for(reached.wait(), 5)
-        document["settings"]["permissions"] = {"max_level": "workspace_readonly"}
-        path.write_text(json.dumps(document), encoding="utf-8")
+        from tests.runtime.test_session_permissions import set_permission
+
+        await set_permission(ResourceService(runs.database), run.session_id, "workspace_readonly")
     finally:
         driver.memories.lock.release()
         await task

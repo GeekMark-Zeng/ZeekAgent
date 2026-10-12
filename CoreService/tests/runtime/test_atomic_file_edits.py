@@ -2,8 +2,6 @@
 
 from pathlib import Path
 
-import pytest
-
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_mutations import effect_rows, services
@@ -74,18 +72,9 @@ async def test_conflict_in_later_edit_rejects_entire_batch_before_operation(exec
     assert "Edit 2" in block["text"] and "No changes were written" in block["text"]
 
 
-@pytest.mark.parametrize("version", [35, 36])
-async def test_single_edit_schema_is_preserved_and_batch_is_only_exposed_to_new_runs(
-    execution, tmp_path, version
-):
+async def test_single_edit_uses_the_same_atomic_batch_schema(execution, tmp_path):
     runs, driver, *_ = execution
     session = await workspace_session(execution, tmp_path / "project")
-    prepare = runs.prepare_configuration
-
-    async def frozen_version(session, request):
-        return (await prepare(session, request)).model_copy(update={"file_tool_version": version})
-
-    runs.prepare_configuration = frozen_version
     requests = install_transport(
         execution,
         [
@@ -94,8 +83,7 @@ async def test_single_edit_schema_is_preserved_and_batch_is_only_exposed_to_new_
                 {
                     "path": "file.txt",
                     "expected_digest": content_digest(b"copy content"),
-                    "old_text": "copy",
-                    "new_text": "edited",
+                    "edits": [{"old_text": "copy", "new_text": "edited"}],
                 },
             )
         ],
@@ -110,4 +98,5 @@ async def test_single_edit_schema_is_preserved_and_batch_is_only_exposed_to_new_
         for tool in requests[0]["tools"]
         if tool["function"]["name"] == "edit_file"
     )
-    assert ("edits" in schema["properties"]) is (version >= 36)
+    assert "edits" in schema["required"]
+    assert "old_text" not in schema["properties"]

@@ -14,7 +14,7 @@ from zeekagent.application.artifacts import ArtifactService
 from zeekagent.application.contexts import ContextService
 from zeekagent.application.jobs import JobService
 from zeekagent.application.resources import ResourceService
-from zeekagent.application.working_copies import WorkingCopyService
+from zeekagent.application.workspace_files import WorkspaceFileService
 from zeekagent.integrations.models import ModelFactory
 
 
@@ -27,7 +27,7 @@ async def test_nested_instructions_defer_a_write_until_visible_and_keep_unrelate
     session_id = await workspace_session(execution, tmp_path / "project")
     session = await ResourceService(runs.database).get_session(session_id)
     artifacts = ArtifactService(runs.database, driver.settings)
-    copies = WorkingCopyService(
+    copies = WorkspaceFileService(
         runs.database, driver.settings, JobService(runs.database), artifacts
     )
     copy = await copies.get(session.working_copy_id)

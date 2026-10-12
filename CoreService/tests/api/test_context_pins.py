@@ -127,7 +127,6 @@ async def test_inherited_pin_reports_an_open_fork_group_as_excluded(app, client)
         json={
             "preview_id": boundary["id"],
             "history_prefix_hash": boundary["history_prefix_hash"],
-            "file_snapshot_ref": None,
         },
         headers={"Idempotency-Key": "fork"},
     )

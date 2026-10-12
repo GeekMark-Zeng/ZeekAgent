@@ -273,7 +273,7 @@ Context:
       - type: integer
         minimum: 1
       - type: 'null'
-      description: Shared context window for this actual call; null for legacy input-only profiles or old records.
+      description: Shared context window for this actual call; null when model capacity is unavailable.
     max_output_tokens:
       anyOf:
       - type: integer

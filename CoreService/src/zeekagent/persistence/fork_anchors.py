@@ -13,6 +13,7 @@ from zeekagent.persistence.job_tables import jobs
 from zeekagent.persistence.mcp_tables import mcp_connections
 from zeekagent.persistence.operation_tables import operations, retention_pins
 from zeekagent.persistence.transactions import Transaction
+from zeekagent.persistence.validation_boundaries import readonly_validation_operations
 from zeekagent.persistence.working_copy_tables import working_copies
 
 
@@ -56,15 +57,23 @@ async def has_container_writer(connection: AsyncConnection, copy_id: str) -> boo
     )
 
 
-async def snapshot_epoch(transaction: Transaction, copy_id: str) -> int | None:
+async def snapshot_epoch(
+    transaction: Transaction, copy_id: str, *, readonly_ids: frozenset[str] = frozenset()
+) -> int | None:
     if await has_container_writer(transaction.connection, copy_id):
         return None
+    verified = (
+        readonly_ids & await readonly_validation_operations(transaction.connection, copy_id)
+        if readonly_ids
+        else frozenset()
+    )
     unsettled = await transaction.connection.scalar(
         select(operations.c.id)
         .where(
             operations.c.snapshot_json["execution_context"]["working_copy_id"].as_string()
             == copy_id,
             operations.c.status.in_(["running", "unknown"]),
+            operations.c.id.not_in(verified),
         )
         .limit(1)
     )
@@ -126,9 +135,15 @@ async def save_anchor(
 
 
 async def confirm_snapshot(
-    transaction: Transaction, session_id: str, copy_id: str, snapshot_id: str, expected_epoch: int
+    transaction: Transaction,
+    session_id: str,
+    copy_id: str,
+    snapshot_id: str,
+    expected_epoch: int,
+    *,
+    readonly_ids: frozenset[str] = frozenset(),
 ) -> bool:
-    if await snapshot_epoch(transaction, copy_id) != expected_epoch:
+    if await snapshot_epoch(transaction, copy_id, readonly_ids=readonly_ids) != expected_epoch:
         return False
     await transaction.connection.execute(
         insert(copy_snapshot_cursors)

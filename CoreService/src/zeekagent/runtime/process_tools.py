@@ -7,6 +7,7 @@ from pydantic import JsonValue
 from zeekagent.application.processes import ProcessService
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.processes import Process, ProcessStop
+from zeekagent.runtime.development_evidence import prior_evidence_runs
 
 
 async def process_summary(service: ProcessService, process: Process) -> dict[str, JsonValue]:
@@ -30,9 +31,20 @@ async def process_tool(
     invocation_id: str | None = None,
 ) -> dict[str, JsonValue]:
     resource = await service.get(identifier)
+    prior = False
     if resource.run_id != run_id:
-        raise ServiceError(ErrorCode.PERMISSION_DENIED, "The process belongs to another run.", 403)
-    if invocation_id is not None and resource.invocation_id != invocation_id:
+        if name == "get_process" and resource.status in {"exited", "failed"}:
+            async with service.database.engine.connect() as connection:
+                compatible = await prior_evidence_runs(
+                    connection, run_id, resource.execution_context
+                )
+            source = compatible.get(resource.run_id or "")
+            prior = source is not None and source["generation"] == resource.generation
+        if not prior:
+            raise ServiceError(
+                ErrorCode.PERMISSION_DENIED, "The process belongs to another run.", 403
+            )
+    if not prior and invocation_id is not None and resource.invocation_id != invocation_id:
         raise ServiceError(
             ErrorCode.PERMISSION_DENIED, "The process belongs to another invocation.", 403
         )

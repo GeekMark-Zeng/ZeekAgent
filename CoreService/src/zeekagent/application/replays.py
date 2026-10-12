@@ -286,6 +286,24 @@ class ReplayService:
                     "forced_agent_ids": payload["forced_agent_ids"],
                 }
             )
+            run_id = new_id("run")
+            if config.collaboration_mode != "none":
+                from zeekagent.persistence.development_repository import admit_development
+
+                development = await admit_development(
+                    transaction.connection,
+                    session_id=source.session_id,
+                    run_id=run_id,
+                    mode=config.mode,
+                    action="continue",
+                    requested_id=config.development_id,
+                )
+                config = config.model_copy(
+                    update={
+                        "development_id": development.development_id,
+                        "development_epoch": development.execution_epoch,
+                    }
+                )
             digest, config_id, now = (
                 content_digest(config.model_dump(mode="json")),
                 new_id("config"),
@@ -295,7 +313,7 @@ class ReplayService:
                 transaction, source.session_id, UserInput.model_validate(payload["input"])
             )
             run = Run(
-                id=new_id("run"),
+                id=run_id,
                 created_at=now,
                 updated_at=now,
                 turn_id=turn.id,
@@ -306,6 +324,8 @@ class ReplayService:
                 graph_version=source.graph_version,
                 origin_run_id=source.id,
                 workflow_version_id=source.workflow_version_id,
+                mode=config.mode,
+                development_id=config.development_id,
             )
             await transaction.connection.execute(
                 insert(tables.config_snapshots).values(

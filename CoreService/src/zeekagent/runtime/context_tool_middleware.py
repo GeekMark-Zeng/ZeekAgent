@@ -21,7 +21,6 @@ from zeekagent.runtime.model_observer import ModelObserver
 from zeekagent.runtime.tool_previews import project_tool_previews
 from zeekagent.runtime.write_history import (
     EXPANDED_INLINE_SNAPSHOT_BYTES,
-    MAX_INLINE_SNAPSHOT_BYTES,
     project_write_history,
 )
 
@@ -36,12 +35,9 @@ class ContextToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
         observer: ModelObserver,
         context_epoch: int,
         max_chars: int,
-        *,
-        file_tool_version: int = 0,
     ) -> None:
         self.artifacts, self.run, self.observer = artifacts, run, observer
         self.context_epoch, self.max_chars = context_epoch, max_chars
-        self.file_tool_version = file_tool_version
         self.input_artifacts: dict[str, str] = {}
 
     async def awrap_model_call(
@@ -94,7 +90,7 @@ class ContextToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                 }
             saved = message.additional_kwargs.get("zeek_tool_preview")
             # Preserve useful small file pages without unbounding large results or
-            # restoring a large legacy preview into a small model context.
+            # restoring a large preview into a small model context.
             small_file_page = (
                 isinstance(message, ToolMessage)
                 and calls.get(message.tool_call_id) == "read_file"
@@ -216,42 +212,37 @@ class ContextToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             )
             for item in previews
         )
-        if self.file_tool_version >= 36:
 
-            async def publish_input(call: dict[str, Any]) -> str:
-                key = content_digest(call)
-                if key in self.input_artifacts:
-                    return self.input_artifacts[key]
-                artifact = await publish_context_artifact(
-                    self.artifacts,
-                    self.run,
-                    self.observer.invocation_id,
-                    key,
-                    canonical_json(call).encode("utf-8"),
-                    "tool_input",
-                )
-                self.input_artifacts[key] = artifact.id
-                return artifact.id
-
-            projected, write_details = await project_write_history(
-                projected,
-                artifacts=self.artifacts,
-                session_id=self.run.session_id,
-                protected_ids={
-                    message.id
-                    for message in request.messages
-                    if message.id is not None
-                    and self.observer.source_aliases.get(message.id, message.id) in pinned
-                },
-                publish=publish_input,
-                max_snapshot_bytes=(
-                    EXPANDED_INLINE_SNAPSHOT_BYTES
-                    if self.file_tool_version >= 38
-                    else MAX_INLINE_SNAPSHOT_BYTES
-                ),
+        async def publish_input(call: dict[str, Any]) -> str:
+            key = content_digest(call)
+            if key in self.input_artifacts:
+                return self.input_artifacts[key]
+            artifact = await publish_context_artifact(
+                self.artifacts,
+                self.run,
+                self.observer.invocation_id,
+                key,
+                canonical_json(call).encode("utf-8"),
+                "tool_input",
             )
-            self.observer.context_diagnostics = [
-                item for item in self.observer.context_diagnostics if item.code != "write_history"
-            ]
-            self.observer.context_diagnostics.extend(write_details)
+            self.input_artifacts[key] = artifact.id
+            return artifact.id
+
+        projected, write_details = await project_write_history(
+            projected,
+            artifacts=self.artifacts,
+            session_id=self.run.session_id,
+            protected_ids={
+                message.id
+                for message in request.messages
+                if message.id is not None
+                and self.observer.source_aliases.get(message.id, message.id) in pinned
+            },
+            publish=publish_input,
+            max_snapshot_bytes=(EXPANDED_INLINE_SNAPSHOT_BYTES),
+        )
+        self.observer.context_diagnostics = [
+            item for item in self.observer.context_diagnostics if item.code != "write_history"
+        ]
+        self.observer.context_diagnostics.extend(write_details)
         return await handler(request.override(messages=projected))

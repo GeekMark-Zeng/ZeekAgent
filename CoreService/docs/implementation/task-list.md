@@ -6,6 +6,15 @@
 
 设计基线为 [架构](../architecture/architecture-design.md)、D01–D74、[122 项需求](../requirements/requirements-coverage.md)、[运行契约](../architecture/api-runtime-contract.md)、[存储与工作流契约](../architecture/storage-workflow-contract.md) 和 [OpenAPI](../api/openapi/README.md)。历史文档中“待授权实现”的文字描述设计阶段，本次明确授权已满足该门槛。
 
+## MV01 microVM 沙箱后续必需能力
+
+2026-10-12 用户确认：**后续必须支持，当前暂缓实施**。不启动原型、依赖安装或代码预埋；选型、排期和交付版本待定。详细依据见 [microVM 沙箱支持规划](../architecture/microvm-sandbox-roadmap.md)。本项的暂缓决定不受下文历史连续实施授权影响。
+
+- [x] MV01a 记录本地 microVM 的价值、开源候选、分发条件、工作量和验收边界。
+- [ ] MV01b 后续启动时重新核对版本及许可，验证 Windows 本地运行和代表性开发流程，确定具体方案。
+- [ ] MV01c 接入生命周期、命令和文件访问、权限控制、任务内文件归属及安全切换恢复。
+- [ ] MV01d 完成离线分发、真实环境和质量回归验收，保留性能与资源证据；不得将原型验证视为功能交付。
+
 ## SM01：会话模型思考强度（2026-09-20）
 
 - [x] rc.75 首轮创建、Session读取/版本化更新和0036迁移；null继承模型默认。

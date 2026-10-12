@@ -40,6 +40,9 @@ async def resolved_signals(
                 raise ServiceError(
                     ErrorCode.DEPENDENCY_CONFLICT, "Unsupported native interrupt.", 409
                 )
+            if item.value.get("kind") == "agent_tasks_wait" and run.development_id is not None:
+                values[item.id] = {"task_events_available": True}
+                continue
             if item.value.get("kind") == "approval":
                 if task in failed_tasks:
                     continue

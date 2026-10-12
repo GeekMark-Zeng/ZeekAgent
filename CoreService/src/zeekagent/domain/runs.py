@@ -68,6 +68,10 @@ class CheckpointRef(StrictModel):
 
 class TurnCreate(StrictModel):
     input: UserInput
+    development_action: Literal["auto", "new", "continue"] = "auto"
+    development_id: NonemptyString | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
     mode: NonemptyString | None = Field(
         default=None, exclude_if=lambda value: value is None, json_schema_extra=_nonnullable_schema
     )
@@ -77,7 +81,7 @@ class TurnCreate(StrictModel):
     @model_validator(mode="before")
     @classmethod
     def mode_is_not_null(cls, value: Any) -> Any:
-        if isinstance(value, dict) and value.get("mode", "build") is None:
+        if isinstance(value, dict) and "mode" in value and value["mode"] is None:
             raise ValueError("The mode field cannot be null.")
         return value
 
@@ -85,13 +89,18 @@ class TurnCreate(StrictModel):
 class Run(Resource):
     turn_id: NonemptyString
     session_id: NonemptyString
+    mode: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    development_id: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    handoff_source_run_id: str | None = Field(default=None, exclude_if=lambda value: value is None)
     status: RunStatus
+    awaiting_children: bool = Field(default=False, exclude_if=lambda value: not value)
     generation: PositiveInt = 1
     thread_id: NonemptyString
     workflow_version_id: NonemptyString | None = None
     config_digest: str
     graph_version: str
     elapsed_ms: NonnegativeInt = 0
+    prior_elapsed_ms: NonnegativeInt = Field(default=0, exclude_if=lambda value: value == 0)
     checkpoint_ref: CheckpointRef | None = None
     checkpoint_sync: Literal["unverified", "confirmed", "mismatch"] = "unverified"
     pending_input_ids: list[str] = Field(default_factory=list)
@@ -127,7 +136,7 @@ class TurnRetry(StrictModel):
     @model_validator(mode="before")
     @classmethod
     def valid_mode(cls, value: Any) -> Any:
-        if isinstance(value, dict) and value.get("mode", "build") is None:
+        if isinstance(value, dict) and "mode" in value and value["mode"] is None:
             raise ValueError("The mode field cannot be null.")
         return value
 
@@ -193,6 +202,27 @@ class SubagentBinding(StrictModel):
 
 class RunConfiguration(StrictModel):
     mode: str
+    collaboration_mode: Literal["none", "ultrabuild", "deepbuild"] = Field(default="none")
+    development_id: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    development_epoch: PositiveInt | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
+    prior_active_ms: NonnegativeInt = Field(default=0, exclude_if=lambda value: value == 0)
+    handoff_source_run_id: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    handoff_context: dict[str, JsonValue] = Field(
+        default_factory=dict, exclude_if=lambda value: not value
+    )
+    delegation_task_id: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    delegation_epoch: PositiveInt | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
+    delegation_worker_owner: str | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
+    delegation_worker_token: PositiveInt | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
+    baseline_snapshot_id: str | None = Field(default=None, exclude_if=lambda value: value is None)
     model_ref: str | None
     execution_mode: Literal["trusted_local", "isolated"]
     workspace_id: str | None
@@ -230,46 +260,6 @@ class RunConfiguration(StrictModel):
     frozen_skill_resources: dict[str, dict[str, SnapshotBlob]] = Field(
         default_factory=dict, exclude_if=lambda value: not value
     )
-    file_tool_version: Literal[
-        1,
-        2,
-        3,
-        4,
-        5,
-        6,
-        7,
-        8,
-        9,
-        10,
-        11,
-        12,
-        13,
-        14,
-        15,
-        16,
-        17,
-        18,
-        19,
-        20,
-        21,
-        22,
-        23,
-        24,
-        25,
-        26,
-        27,
-        28,
-        29,
-        30,
-        31,
-        32,
-        33,
-        34,
-        35,
-        36,
-        37,
-        38,
-    ] = 1
     workflow: WorkflowRunBinding | None = Field(
         default=None, exclude_if=lambda value: value is None
     )
@@ -279,11 +269,11 @@ class RunConfiguration(StrictModel):
 
     @property
     def tracks_workflow_guidance(self) -> bool:
-        return self.file_tool_version >= 22 and bool(self.workflow_tools)
+        return bool(self.workflow_tools)
 
     @property
     def inline_workflow_guidance(self) -> bool:
-        return self.file_tool_version >= 20 and (self.workflow is not None or self.workflow_parent)
+        return self.workflow is not None or self.workflow_parent
 
     @property
     def policy_mode(self) -> Literal["build", "plan"]:

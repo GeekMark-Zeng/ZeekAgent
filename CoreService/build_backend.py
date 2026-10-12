@@ -1,6 +1,7 @@
 """Setuptools backend preserving native asset executable modes on every build host."""
 
 import os
+import shutil
 import tempfile
 import zipfile
 from pathlib import Path
@@ -35,6 +36,12 @@ def build_wheel(
     config_settings: dict[str, Any] | None = None,
     metadata_directory: str | None = None,
 ) -> str:
+    root = Path.cwd().resolve()
+    build_directory = root / "build"
+    if build_directory.is_symlink() or build_directory.resolve() != build_directory:
+        raise ValueError("The generated build directory must stay within the project.")
+    if build_directory.exists():
+        shutil.rmtree(build_directory)
     name = build_meta.build_wheel(wheel_directory, config_settings, metadata_directory)
     destination = Path(wheel_directory) / name
     temporary: Path | None = None

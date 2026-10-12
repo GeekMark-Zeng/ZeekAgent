@@ -91,10 +91,10 @@ class SessionCreate(StrictModel):
     workspace_id: NonemptyString | None
     execution_mode: ExecutionMode
     title: str = "New session"
-    mode: str = "build"
+    mode: NonemptyString | None = None
     model_ref: str | None = None
     reasoning_effort: ReasoningEffort | None = None
-    permission_level: PermissionLevel | None = None
+    permission_level: PermissionLevel = "workspace_full"
 
 
 class SessionPatch(PatchModel):
@@ -116,7 +116,7 @@ class Session(Resource):
     mode: str
     model_ref: str | None = None
     reasoning_effort: ReasoningEffort | None = None
-    permission_level: PermissionLevel | None = None
+    permission_level: PermissionLevel = "workspace_full"
     execution_mode: ExecutionMode
     parent_session_id: NonemptyString | None = None
     working_copy_id: NonemptyString | None = None

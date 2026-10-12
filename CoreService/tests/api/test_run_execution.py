@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+from weakref import WeakKeyDictionary
 
 import httpx
 import httpx2
@@ -77,14 +78,31 @@ async def running_service(tmp_path, request):
         ) as client:
             response = await seed_session(
                 client,
-                json={"workspace_id": None, "execution_mode": "trusted_local"},
+                json={"workspace_id": None, "execution_mode": "trusted_local", "mode": "deepbuild"},
                 headers={"Idempotency-Key": "session"},
             )
             assert response.status_code == 201
             yield app, client, probe, response.json()["id"]
 
 
+_turn_relations = WeakKeyDictionary()
+
+
 async def create_turn(client, session_id, key, text="Hello", **options):
+    # Generic execution fixtures continue one task; routing has dedicated tests.
+    # Freeze that choice per key so admission retries retain the exact payload.
+    if "development_action" not in options and "development_id" not in options:
+        choices = _turn_relations.setdefault(client, {})
+        identity = (session_id, key)
+        if identity not in choices:
+            response = await client.get(f"/api/v1/sessions/{session_id}/developments")
+            items = response.json().get("items", [])
+            choices[identity] = (
+                {"development_action": "continue", "development_id": items[0]["id"]}
+                if items
+                else {}
+            )
+        options = {**choices[identity], **options}
     return await client.post(
         f"/api/v1/sessions/{session_id}/turns",
         headers={"Idempotency-Key": key},
@@ -327,7 +345,7 @@ async def test_cancel_after_a_runtime_pause_releases_the_held_session_slot(runni
 async def test_explicit_plan_switch_affects_the_next_turn_only(running_service):
     _, client, probe, session_id = running_service
     probe.hold = True
-    first = (await create_turn(client, session_id, "build")).json()
+    first = (await create_turn(client, session_id, "deepbuild")).json()
     async with asyncio.timeout(5):
         await probe.started.get()
     session = await client.get(f"/api/v1/sessions/{session_id}")

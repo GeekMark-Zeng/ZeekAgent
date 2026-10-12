@@ -21,7 +21,7 @@ from zeekagent.persistence.workspace_git import CaptureControl
 from zeekagent.runtime.job_dispatcher import JobDispatcher, JobHandler
 
 
-async def create_session(client, root: Path, key="session", mode="build"):
+async def create_session(client, root: Path, key="session", mode="deepbuild"):
     workspace = await client.post(
         "/api/v1/workspaces",
         json={"root_path": str(root)},
@@ -68,7 +68,7 @@ async def test_session_acceptance_is_idempotent_and_plan_copy_uses_background_ca
     ready = (await client.get(f"/api/v1/working-copies/{copy_id}")).json()
     assert ready["status"] == "ready"
     assert ready["captured_at"] is not None
-    assert Path(ready["root_path"]).is_relative_to(app.state.settings.data_dir)
+    assert Path(ready["root_path"]) == root.resolve()
     assert (Path(ready["root_path"]) / "file").read_text() == "at capture"
     (Path(ready["root_path"]) / "file").write_text("direct edit")
     assert (root / "file").read_text() == "direct edit"
@@ -214,35 +214,6 @@ async def test_workspace_less_session_has_no_copy_or_preparation_job(app, client
     assert response.status_code == 201
     assert response.json()["working_copy_id"] is None
     assert await app.state.jobs.claim_next({"working_copy"}) is None
-
-
-async def test_unarchiving_a_legacy_workspace_session_allocates_its_missing_copy(
-    app, client, tmp_path
-):
-    from zeekagent.application.resources import ResourceService
-    from zeekagent.domain.resources import SessionCreate, SessionPatch, WorkspaceCreate
-
-    root = tmp_path / "legacy"
-    root.mkdir()
-    legacy = ResourceService(app.state.connections.business)
-    workspace = await legacy.create_workspace(
-        WorkspaceCreate(root_path=str(root)), "legacy-workspace"
-    )
-    created = await legacy.create_session(
-        SessionCreate(workspace_id=str(workspace.body["id"]), execution_mode="trusted_local"),
-        "legacy-session",
-    )
-    session = await legacy.update_session(str(created.body["id"]), SessionPatch(archived=True), 1)
-    await app.state.working_copies.prepare_legacy_sessions()
-    assert await app.state.jobs.claim_next({"working_copy"}) is None
-    response = await client.patch(
-        f"/api/v1/sessions/{session.id}",
-        json={"archived": False},
-        headers={"If-Match": f'"{session.version}"'},
-    )
-    assert response.status_code == 200, response.text
-    assert response.json()["working_copy_id"] is not None
-    assert (await app.state.jobs.claim_next({"working_copy"})) is not None
 
 
 async def test_git_recovery_rejects_a_replaced_original_directory(app, client, tmp_path):

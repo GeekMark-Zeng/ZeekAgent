@@ -12,6 +12,7 @@ from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_intent_pipeline import json_stream
 from zeekagent.application.agents import AgentService
 from zeekagent.configuration.agent_selection import bind_definition
+from zeekagent.configuration.runtime import RunConfigurationResolver
 from zeekagent.domain.agents import AgentPatch
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.workflows import AgentNode
@@ -29,9 +30,19 @@ class ResultState(TypedDict):
     result: dict
 
 
-async def prepare(execution, *, tools=None, agent_name="code-reviewer", parent_mode="build"):
+async def prepare(execution, *, tools=None, agent_name="code-reviewer", parent_mode="deepbuild"):
     runs, driver, session, *_ = execution
-    await accept(runs, session, mode=parent_mode)
+    resolver = RunConfigurationResolver(runs.database, driver.settings)
+    original = runs.prepare_configuration
+
+    async def standalone_configuration(session, request):
+        return await resolver.prepare(session, request, conversation=False)
+
+    runs.prepare_configuration = standalone_configuration
+    try:
+        await accept(runs, session, mode=parent_mode)
+    finally:
+        runs.prepare_configuration = original
     run = await runs.claim("workflow-agent")
     config = await runs.configuration(run.id)
     invocation = await driver.journal.begin_invocation(
@@ -164,7 +175,7 @@ async def test_invalid_native_structured_output_is_a_known_workflow_node_failure
 
 async def test_workflow_node_cannot_widen_parent_plan_mode(execution):
     _, config, agent, node, runner, _ = await prepare(
-        execution, agent_name="build", parent_mode="plan"
+        execution, agent_name="deepbuild", parent_mode="plan"
     )
     frozen = runner.node_configuration(node, agent, config.model_binding, [])
     assert frozen.policy_mode == "plan"

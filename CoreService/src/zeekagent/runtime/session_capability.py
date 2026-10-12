@@ -31,11 +31,10 @@ async def apply_session_capability(
     source: "FileToolMiddleware", request: ModelRequest[Any]
 ) -> ModelRequest[Any]:
     live = await current_permissions(
-        source.resolver, source.configuration, source.run.session_id, source.frozen
+        source.resolver,
+        source.run.session_id,
     )
-    if live.session is None:
-        return request
-    level = live.session.max_level
+    level = live.session.automatic_level
     tools = request.tools
     if level == "workspace_readonly" or (level == "workspace_full" and source.files is None):
         tools = [

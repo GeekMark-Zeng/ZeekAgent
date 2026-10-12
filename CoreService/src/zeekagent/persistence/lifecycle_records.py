@@ -8,6 +8,7 @@ from sqlalchemy.sql.elements import ColumnElement
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.persistence.conversation_tables import sessions
+from zeekagent.persistence.development_processes import reap_run_reservations
 from zeekagent.persistence.tables import list_snapshot_items, list_snapshots, metadata, page_cursors
 from zeekagent.persistence.transactions import Transaction
 
@@ -41,6 +42,7 @@ def identity(table: Table, row: dict[str, Any]) -> tuple[Any, ...]:
 
 
 async def owned_records(transaction: Transaction, session_ids: list[str]) -> Rows:
+    await reap_run_reservations(transaction.connection)
     records: Rows = {sessions.name: [{"id": value} for value in session_ids]}
     changed = True
     while changed:
@@ -52,6 +54,10 @@ async def owned_records(transaction: Transaction, session_ids: list[str]) -> Row
             for column in table.c:
                 if column.name in {"session_id", "source_session_id"}:
                     conditions.append(column.in_(session_ids))
+                if column.name == "development_id":
+                    developments = {row["id"] for row in records.get("zeek_developments", [])}
+                    developments.update("run:" + row["id"] for row in records.get("zeek_runs", []))
+                    conditions.append(column.in_(developments))
                 for fk in column.foreign_keys:
                     parents = records.get(fk.column.table.name, [])
                     values = {row[fk.column.name] for row in parents if fk.column.name in row}
@@ -96,6 +102,13 @@ async def owned_records(transaction: Transaction, session_ids: list[str]) -> Row
 
 def require_idle(records: Rows, *, excluded_job: str | None = None) -> None:
     busy: list[JsonValue] = []
+    for row in records.get("zeek_development_file_reservations", []):
+        busy.append(
+            {"kind": "development", "id": row["development_id"], "status": "reserved_files"}
+        )
+    for row in records.get("zeek_development_file_ownership", []):
+        if row["active"]:
+            busy.append({"kind": "agent_task", "id": row["task_id"], "status": "active_lease"})
     for row in records.get("zeek_runs", []):
         if row["status"] not in {"succeeded", "failed", "cancelled"}:
             busy.append({"kind": "run", "id": row["id"], "status": row["status"]})

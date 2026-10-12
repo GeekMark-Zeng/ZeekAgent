@@ -48,6 +48,7 @@ class AgentDefinition(StrictModel):
     skills: list[str] = Field(default_factory=list, json_schema_extra={"uniqueItems": True})
     sub_agents: list[str] = Field(default_factory=list, json_schema_extra={"uniqueItems": True})
     permission: PermissionLevel = "workspace_full"
+    collaboration_mode: Literal["none", "ultrabuild", "deepbuild"] = Field(default="none")
 
     @model_validator(mode="before")
     @classmethod
@@ -68,8 +69,19 @@ class AgentDefinition(StrictModel):
 
     @model_validator(mode="after")
     def subagents_cannot_delegate(self) -> Self:
-        if self.type == "sub" and (self.sub_agents or "delegate_task" in self.tools):
+        delegation_tools = {
+            "delegate_task",
+            "start_agent_task",
+            "reply_agent_task",
+            "cancel_agent_task",
+            "wait_agent_tasks",
+            "get_agent_tasks",
+            "send_agent_task_message",
+        }
+        if self.type == "sub" and (self.sub_agents or delegation_tools.intersection(self.tools)):
             raise ValueError("V1 subagents cannot delegate to other agents.")
+        if self.type == "sub" and self.collaboration_mode != "none":
+            raise ValueError("Only main agents can select a collaboration strategy.")
         return self
 
     @model_serializer(mode="wrap")

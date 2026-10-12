@@ -13,7 +13,7 @@ from zeekagent.application.file_mutations import FileMutationCall
 from zeekagent.application.mcp_connections import McpConnectionService
 from zeekagent.domain.mcp import McpToolBinding
 from zeekagent.domain.serialization import canonical_json, new_id
-from zeekagent.domain.tool_permissions import ToolPermissionSnapshot
+from zeekagent.domain.tool_permissions import AgentToolLimit, ToolPermissionSnapshot
 from zeekagent.domain.workflows import McpToolNode
 from zeekagent.integrations.web_content import response_value
 from zeekagent.runtime.cleanup import complete_cleanup
@@ -100,9 +100,8 @@ class WorkflowMcpRunner:
             self.parent.configuration.tool_permissions
         )
         if node.permission is not None:
-            levels = ["workspace_readonly", "workspace_full", "full"]
-            permissions.workspace.max_level = min(
-                [permissions.workspace.max_level, node.permission], key=levels.index
+            permissions.ancestors.append(
+                AgentToolLimit(permission=node.permission, allowed_tools=[binding.tool.id])
             )
         configuration = self.parent.configuration.model_copy(
             update={

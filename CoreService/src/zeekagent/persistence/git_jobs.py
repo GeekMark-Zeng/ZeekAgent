@@ -7,7 +7,7 @@ from zeekagent.domain.git_operations import GitJobPayload
 from zeekagent.domain.jobs import Job
 from zeekagent.domain.serialization import utc_now
 from zeekagent.domain.working_copies import WorkingCopy
-from zeekagent.persistence.change_tables import apply_owners
+from zeekagent.persistence.change_tables import workspace_job_owners
 from zeekagent.persistence.conversation_tables import sessions
 from zeekagent.persistence.job_tables import jobs
 from zeekagent.persistence.process_tables import processes
@@ -25,7 +25,9 @@ async def sync_git_job(transaction: Transaction, job: Job) -> str | None:
     target = payload.target
     held = job.status in {"queued", "running", "waiting_approval", "recovery_required"}
     owner = await transaction.connection.scalar(
-        select(apply_owners.c.job_id).where(apply_owners.c.workspace_id == target.workspace_id)
+        select(workspace_job_owners.c.job_id).where(
+            workspace_job_owners.c.workspace_id == target.workspace_id
+        )
     )
     if held:
         from zeekagent.persistence.workspace_access import workspace_busy
@@ -51,11 +53,11 @@ async def sync_git_job(transaction: Transaction, job: Job) -> str | None:
             )
         if owner is None:
             await transaction.connection.execute(
-                insert(apply_owners).values(workspace_id=target.workspace_id, job_id=job.id)
+                insert(workspace_job_owners).values(workspace_id=target.workspace_id, job_id=job.id)
             )
     elif owner == job.id:
         await transaction.connection.execute(
-            delete(apply_owners).where(apply_owners.c.job_id == job.id)
+            delete(workspace_job_owners).where(workspace_job_owners.c.job_id == job.id)
         )
     if target.working_copy_id:
         raw = await transaction.connection.scalar(

@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 
 import httpx2
+import pytest
 
 from tests.integrations.test_models import chat_stream
 from tests.runtime.test_driver import accept
@@ -72,9 +73,9 @@ async def test_permission_changes_during_model_request_control_the_next_file_dis
         await asyncio.gather(task, return_exceptions=True)
     from zeekagent.application.artifacts import ArtifactService
     from zeekagent.application.jobs import JobService
-    from zeekagent.application.working_copies import WorkingCopyService
+    from zeekagent.application.workspace_files import WorkspaceFileService
 
-    copy = await WorkingCopyService(
+    copy = await WorkspaceFileService(
         runs.database,
         driver.settings,
         JobService(runs.database),
@@ -85,7 +86,7 @@ async def test_permission_changes_during_model_request_control_the_next_file_dis
     assert (await runs.get(run.id)).status == "succeeded"
 
 
-async def test_session_permission_is_independent_of_another_session_and_workspace_settings(
+async def test_session_permission_is_independent_of_another_session(
     execution, tmp_path
 ):
     runs, driver, other_id, _, config_path, document = execution
@@ -93,78 +94,28 @@ async def test_session_permission_is_independent_of_another_session_and_workspac
     resources = ResourceService(runs.database)
     await set_permission(resources, session_id, "full")
     await set_permission(resources, other_id, "workspace_readonly")
-    document["settings"]["permissions"] = {"max_level": "workspace_readonly"}
-    config_path.write_text(json.dumps(document), encoding="utf-8")
     run = await accept(runs, session_id)
     configuration = await runs.configuration(run.id)
     assert configuration.tool_permissions["session"]["max_level"] == "full"
     assert (await resources.get_session(other_id)).permission_level == "workspace_readonly"
 
 
-async def test_old_builtin_ancestor_default_does_not_block_a_session_permission_increase(execution):
-    from zeekagent.runtime.agent_policy import AgentPolicy
-
-    runs, driver, session_id, *_ = execution
-    run = await accept(runs, session_id)
-    configuration = await runs.configuration(run.id)
-    binding = configuration.agent_binding
-    legacy = binding.model_copy(
-        update={
-            "definition": binding.definition.model_copy(update={"permission": "workspace_full"})
-        }
-    )
-    configuration.ancestor_agent_bindings = [legacy]
-    limit = await AgentPolicy(runs.database, driver.settings, configuration).current_limit(
-        "run_shell"
-    )
-    assert limit.permission == "full"
-
-
-async def test_full_session_permission_allows_builtin_tester_shell_without_agent_overrides(
-    execution, tmp_path
+@pytest.mark.parametrize(
+    ("level", "has_workspace", "can_write"),
+    [("workspace_full", True, True), ("workspace_full", False, False), ("full", False, True)],
+)
+async def test_model_receives_session_choice_and_matching_workspace_write_tools(
+    execution, tmp_path, level, has_workspace, can_write
 ):
-    from tests.runtime.test_delegation import transport
-    from tests.runtime.test_file_mutations import services
-    from tests.runtime.test_shell_tools import python_command
-
-    runs, driver, _, requests, *_ = execution
-    session_id = await workspace_session(execution, tmp_path / "project")
-    await set_permission(ResourceService(runs.database), session_id, "full")
-
-    async def respond(payload):
-        child = "Do not assume access to the parent conversation" in json.dumps(
-            payload["messages"][0]["content"]
-        )
-        if any(message["role"] == "tool" for message in payload["messages"]):
-            return chat_stream()
-        if child:
-            assert "run_shell" in {tool["function"]["name"] for tool in payload["tools"]}
-            return tool_stream(
-                [
-                    (
-                        "run_shell",
-                        {
-                            "command": python_command(
-                                'from pathlib import Path; Path("tested.txt").write_text("tested")'
-                            )
-                        },
-                    )
-                ]
-            )
-        return tool_stream(
-            [
-                (
-                    "delegate_task",
-                    {"agent": "tester", "task": "Run the test probe", "writable_paths": ["."]},
-                )
-            ]
-        )
-
-    transport(execution, respond)
+    runs, driver, session_id, requests, _, _ = execution
+    if has_workspace:
+        session_id = await workspace_session(execution, tmp_path / "project")
+    await set_permission(ResourceService(runs.database), session_id, level)
     run = await accept(runs, session_id)
-    await driver.execute(await runs.claim("full-session"))
-    assert (await runs.get(run.id)).status == "succeeded", requests
-    copy, *_ = await services(execution, session_id)
-    assert (Path(copy.root_path) / "tested.txt").read_text() == "tested"
-    page = await driver.processes.list_run(run.id, limit=10, cursor=None, snapshot_cursor=None)
-    assert len(page.items) == 1 and page.items[0]["exit_code"] == 0
+    await driver.execute(await runs.claim("worker"))
+    assert (await runs.get(run.id)).status == "succeeded"
+    assert len(requests) == 1
+    system = next(message for message in requests[0]["messages"] if message["role"] == "system")
+    assert f"Current session permissions: {level}." in json.dumps(system["content"])
+    names = {tool["function"]["name"] for tool in requests[0]["tools"]}
+    assert ("write_file" in names) is can_write

@@ -24,8 +24,8 @@ change_files = Table(
     Column("snapshot_json", JSON, nullable=False),
 )
 
-apply_owners = Table(
-    "zeek_apply_owners",
+workspace_job_owners = Table(
+    "zeek_workspace_job_owners",
     metadata,
     Column("workspace_id", String, ForeignKey("zeek_workspaces.id"), primary_key=True),
     Column("job_id", String, ForeignKey("zeek_jobs.id"), nullable=False, unique=True),

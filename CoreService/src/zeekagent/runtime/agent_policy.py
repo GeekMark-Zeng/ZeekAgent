@@ -14,6 +14,7 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.runs import RunConfiguration
 from zeekagent.domain.tool_permissions import AgentToolLimit
 from zeekagent.persistence.transactions import Database
+from zeekagent.runtime.collaboration_policy import check_collaboration_tool
 
 
 class AgentPolicy:
@@ -21,6 +22,7 @@ class AgentPolicy:
         self, database: Database, settings: AppSettings, configuration: RunConfiguration
     ) -> None:
         self.catalog = AgentCatalog(database, settings)
+        self.configuration = configuration
         self.binding = configuration.agent_binding
         self.parent = configuration.parent_agent_binding
         self.ancestors = configuration.ancestor_agent_bindings
@@ -29,6 +31,8 @@ class AgentPolicy:
         self.mcp_tools = {binding.tool.id: binding.tool for binding in configuration.mcp_tools}
 
     async def current_limit(self, tool: str | None = None) -> AgentToolLimit | None:
+        if tool is not None:
+            check_collaboration_tool(self.configuration, tool)
         if self.binding is None:
             return None
         try:
@@ -42,8 +46,6 @@ class AgentPolicy:
                 ErrorCode.PERMISSION_DENIED, "The selected agent source is unavailable.", 403
             ) from None
         definition = resolve_definition(current.definition)
-        if current.source.scope == "builtin" and definition.name in {"build", "tester", "devops"}:
-            definition = definition.model_copy(update={"permission": "full"})
         if not current.enabled or definition.type != self.binding.definition.type:
             raise ServiceError(
                 ErrorCode.PERMISSION_DENIED, "The selected agent was disabled or changed role.", 403
@@ -88,13 +90,6 @@ class AgentPolicy:
                 )
             parent_definition = resolve_definition(parent.definition)
             parent_permission = self.parent.definition.permission
-            if parent.source.scope == "builtin" and parent_definition.name in {
-                "build",
-                "tester",
-                "devops",
-            }:
-                parent_definition = parent_definition.model_copy(update={"permission": "full"})
-                parent_permission = "full"
             if parent_definition.type != self.parent.definition.type:
                 raise ServiceError(
                     ErrorCode.PERMISSION_DENIED, "The parent agent changed role.", 403
@@ -145,13 +140,6 @@ class AgentPolicy:
                 )
             definition = resolve_definition(current_ancestor.definition)
             ancestor_permission = ancestor.definition.permission
-            if current_ancestor.source.scope == "builtin" and definition.name in {
-                "build",
-                "tester",
-                "devops",
-            }:
-                definition = definition.model_copy(update={"permission": "full"})
-                ancestor_permission = "full"
             if definition.type != ancestor.definition.type:
                 raise ServiceError(
                     ErrorCode.PERMISSION_DENIED, "An ancestor agent changed role.", 403

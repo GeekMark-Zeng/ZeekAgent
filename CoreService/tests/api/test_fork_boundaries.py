@@ -67,7 +67,6 @@ async def test_expired_fork_preview_is_not_silently_replaced(app, client, monkey
         json={
             "preview_id": prepared["id"],
             "history_prefix_hash": prepared["history_prefix_hash"],
-            "file_snapshot_ref": None,
         },
         headers={"Idempotency-Key": "expired"},
     )
@@ -172,39 +171,3 @@ async def test_boundaries_created_after_preview_are_not_added_to_the_child_histo
     child = (await finish_fork(app)).result.session_id
     child_preview = await preview(client, child, message, key="child-preview")
     assert "snapshot_later" not in child_preview["available_snapshot_ids"]
-
-
-async def test_fork_checks_the_snapshot_digest_before_creating_a_job(app, client, tmp_path):
-    from sqlalchemy import select, update
-
-    from zeekagent.persistence.working_copy_tables import file_snapshots
-
-    root = tmp_path / "project"
-    root.mkdir()
-    (root / "file.txt").write_text("initial")
-    source, _ = await create_session(client, root)
-    source = source.json()
-    await finish_copy(app)
-    prepared = await preview(client, source["id"], await record(app, source["id"]))
-    snapshot = prepared["file_snapshot_ref"]
-    async with app.state.connections.business.transaction() as transaction:
-        saved = await transaction.connection.scalar(
-            select(file_snapshots.c.snapshot_json).where(file_snapshots.c.id == snapshot)
-        )
-        saved["manifest"]["digest"] = "sha256:" + "0" * 64
-        await transaction.connection.execute(
-            update(file_snapshots)
-            .where(file_snapshots.c.id == snapshot)
-            .values(snapshot_json=saved)
-        )
-    response = await client.post(
-        f"/api/v1/sessions/{source['id']}/forks",
-        json={
-            "preview_id": prepared["id"],
-            "history_prefix_hash": prepared["history_prefix_hash"],
-            "file_snapshot_ref": snapshot,
-        },
-        headers={"Idempotency-Key": "fork"},
-    )
-    assert response.status_code == 409
-    assert len((await client.get("/api/v1/sessions")).json()["items"]) == 1

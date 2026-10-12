@@ -28,12 +28,16 @@ def schema_name(payload):
     )
 
 
-async def configure(execution, tmp_path, *, checks=None):
+async def configure(execution, tmp_path, *, checks=None, max_repairs=None, mode="deepbuild"):
     _, _, _, _, path, document = execution
-    session = await workspace_session(execution, tmp_path / "project")
+    session = await workspace_session(execution, tmp_path / "project", mode=mode)
     document["settings"]["pipeline"] = {
         "intent": "off",
-        "verification": {"enabled": True, **({"checks": checks} if checks else {})},
+        "verification": {
+            "enabled": True,
+            **({"checks": checks} if checks else {}),
+            **({"max_repairs": max_repairs} if max_repairs is not None else {}),
+        },
     }
     path.write_text(json.dumps(document))
     return session
@@ -120,7 +124,7 @@ async def test_document_change_runs_a_real_readonly_reviewer_and_publishes_snaps
 async def test_model_claim_of_passing_tests_without_a_process_receipt_waits_for_a_decision(
     execution, tmp_path
 ):
-    session = await configure(execution, tmp_path)
+    session = await configure(execution, tmp_path, max_repairs=0)
     calls = 0
 
     async def respond(payload):
@@ -182,9 +186,21 @@ async def test_model_claim_of_passing_tests_without_a_process_receipt_waits_for_
 
 
 async def test_automatic_repair_cannot_write_outside_the_original_change_set(execution, tmp_path):
+    from zeekagent.application.agents import AgentService
+    from zeekagent.builtin.agents import definitions
+    from zeekagent.domain.agents import AgentCreate
+
+    runs, driver, *_ = execution
+    definition = definitions()["deepbuild"].model_copy(
+        update={"name": "bounded-repair", "collaboration_mode": "none"}
+    )
+    await AgentService(runs.database, driver.settings).create(
+        AgentCreate(definition=definition, write_scope={"scope": "user"}), "bounded-repair"
+    )
     session = await configure(
         execution,
         tmp_path,
+        mode="user:bounded-repair",
         checks=[
             {
                 "name": "review",
@@ -247,23 +263,11 @@ async def test_automatic_repair_cannot_write_outside_the_original_change_set(exe
     assert reviews == 2
 
 
-async def test_verifier_shell_approval_resumes_once_and_uses_the_real_process_receipt(
-    execution, tmp_path
-):
-    from tests.runtime.test_shell_tools import approve, python_command
-    from zeekagent.application.agents import AgentService
-    from zeekagent.application.approvals import ApprovalService
+async def test_verifier_validation_uses_the_real_process_receipt(execution, tmp_path):
+    from tests.runtime.test_shell_tools import python_command
     from zeekagent.application.memories import MemoryService
-    from zeekagent.application.run_continuations import RunContinuationService
-    from zeekagent.domain.agents import AgentCreate
 
     runs, driver, *_ = execution
-    prepare = runs.prepare_configuration
-
-    async def legacy_configuration(session, request):
-        return (await prepare(session, request)).model_copy(update={"file_tool_version": 35})
-
-    runs.prepare_configuration = legacy_configuration
     session = await configure(
         execution,
         tmp_path,
@@ -278,21 +282,6 @@ async def test_verifier_shell_approval_resumes_once_and_uses_the_real_process_re
         ],
     )
     await MemoryService(runs.database, driver.connections.store).initialize()
-    for name, role in [("build", "main"), ("tester", "sub")]:
-        await AgentService(runs.database, driver.settings).create(
-            AgentCreate.model_validate(
-                {
-                    "write_scope": {"scope": "user"},
-                    "definition": {
-                        "name": name,
-                        "type": role,
-                        "extends": "builtin",
-                        "permission": "full",
-                    },
-                }
-            ),
-            "native-" + name,
-        )
     calls = 0
     command = python_command(
         'from pathlib import Path; assert Path("app.py").read_text() == "value = 1\\n"; '
@@ -311,27 +300,12 @@ async def test_verifier_shell_approval_resumes_once_and_uses_the_real_process_re
                 if message["role"] == "tool"
             ]
             if not results:
-                return tool_stream([("run_shell", {"command": command})])
+                return tool_stream([("run_validation", {"command": command})])
             return json_stream({**report(), "process_ids": [results[-1]["process_id"]]})
         return chat_stream()
 
     transport(execution, respond)
-    current = await start(execution, session)
-    assert current.status == "waiting_approval"
-    approvals = ApprovalService(runs.database)
-    approvals.on_resolution = RunContinuationService(runs, driver.connections.saver).queue_approval
-    pending = await approvals.list(
-        run_id=current.id,
-        job_id=None,
-        status="pending",
-        limit=50,
-        cursor=None,
-        snapshot_cursor=None,
-    )
-    assert len(pending.items) == 1
-    await approve(approvals, pending.items[0])
-    await driver.execute(await runs.claim("approved-verification"))
-    final = await runs.get(current.id)
+    final = await start(execution, session)
     assert final.status == "succeeded", final
     evidence = next(phase for phase in final.phases if phase.phase == "verify").details["reports"][
         "tests"

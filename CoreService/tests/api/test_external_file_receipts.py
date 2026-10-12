@@ -32,7 +32,7 @@ async def unknown_external(external_writer, monkeypatch, request):
         arguments = {"path": str(target), "content": "AP8=", "encoding": "base64"}
     elif kind == "edit":
         name = "edit_file"
-        arguments.update(old_text="original", new_text="new")
+        arguments["edits"] = [{"old_text": "original", "new_text": "new"}]
     elif kind == "batch":
         name = "edit_file"
         arguments["edits"] = [

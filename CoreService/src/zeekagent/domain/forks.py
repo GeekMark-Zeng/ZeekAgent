@@ -53,7 +53,6 @@ class ForkPreview(Resource):
 class ForkCreate(StrictModel):
     preview_id: NonemptyString
     history_prefix_hash: Digest
-    file_snapshot_ref: NonemptyString | None
     title: str = ""
 
 

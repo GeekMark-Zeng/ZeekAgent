@@ -78,7 +78,7 @@ class ContextPinService:
                 )
         profile = ModelProfile(
             name="pin-estimate",
-            max_input_tokens=2**31 - 1,
+            context_window_tokens=2**31,
             max_output_tokens=1,
             vision=True,
             tool_calling=True,

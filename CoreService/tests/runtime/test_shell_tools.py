@@ -40,7 +40,7 @@ async def reviewed_command(execution, tmp_path, *, background=False, code=None):
             {
                 "write_scope": {"scope": "user"},
                 "definition": {
-                    "name": "build",
+                    "name": "deepbuild",
                     "type": "main",
                     "extends": "builtin",
                     "permission": "full",
@@ -99,7 +99,7 @@ async def approve(service, approval, decision="approve"):
 
 
 @pytest.mark.parametrize("background", [False, True])
-async def test_approved_shell_writes_only_copy_and_finishes_before_run_completion(
+async def test_approved_shell_writes_workspace_and_finishes_before_run_completion(
     execution, tmp_path, background
 ):
     runs, driver, *_ = execution
@@ -113,7 +113,7 @@ async def test_approved_shell_writes_only_copy_and_finishes_before_run_completio
     final = await runs.get(run.id)
     assert final.status == "succeeded", final
     assert (Path(copy.root_path) / "generated.txt").read_text() == "from-shell"
-    assert not (tmp_path / "project" / "generated.txt").exists()
+    assert (tmp_path / "project" / "generated.txt").read_text() == "from-shell"
     page = await driver.processes.list_run(run.id, limit=50, cursor=None, snapshot_cursor=None)
     assert len(page.items) == 1
     process = page.items[0]
@@ -251,7 +251,7 @@ async def test_background_shell_reserves_copy_without_failing_the_run_on_competi
     copy, *_ = await services(execution, session)
     assert not (Path(copy.root_path) / "competing.txt").exists()
     assert any(
-        "active process" in message.get("content", "")
+        "process is still using this workspace" in message.get("content", "")
         for message in requests[-1]["messages"]
         if message["role"] == "tool"
     )
