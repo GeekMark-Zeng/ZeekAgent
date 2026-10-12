@@ -24,7 +24,7 @@ import { ContextPanel } from "./ContextPanel";
 import { ChangesPanel } from "../changes/ChangesPanel";
 import { useWorkingCopy } from "../changes/use-working-copy";
 import { WorkingCopyNotice } from "../changes/WorkingCopyNotice";
-import { RunDetails } from "./RunDetails";
+import { RunRecoveryNotice } from "./RunRecoveryNotice";
 import { RunAuxiliaryPanel } from "./RunAuxiliaryPanel";
 import { RunTracePanel } from "./RunTracePanel";
 import { useTraceContexts } from "./use-trace-contexts";
@@ -117,13 +117,6 @@ function SessionConversation({
   const [conversationHeader, setConversationHeader] =
     useState<HTMLDivElement | null>(null);
   const selectMain = useRef<(() => void) | null>(null);
-  const selectAgent = useRef<((id: string) => void) | null>(null);
-  const registerAgentSelect = useCallback(
-    (select: ((id: string) => void) | null) => {
-      selectAgent.current = select;
-    },
-    [],
-  );
   const registerMainSelect = useCallback((select: (() => void) | null) => {
     selectMain.current = select;
   }, []);
@@ -326,12 +319,7 @@ function SessionConversation({
                             onViewChange={changeView}
                             tabsTarget={conversationHeader}
                             registerMainSelect={registerMainSelect}
-                            registerAgentSelect={registerAgentSelect}
                             tasks={tasks.rows}
-                            onInspectTasks={() => {
-                              if (dock.current)
-                                showPanel(dock.current, "run", t);
-                            }}
                             session={session}
                             onRun={setRunId}
                           />
@@ -367,21 +355,7 @@ function SessionConversation({
                               </p>
                             ))}
                           {run.status === "recovery_required" && (
-                            <div className="error-panel">
-                              <strong>Recovery required</strong>
-                              <p>
-                                Reconcile unknown effects before resuming this
-                                run.
-                              </p>
-                              <Button
-                                onClick={() => {
-                                  if (dock.current)
-                                    showPanel(dock.current, "run", t);
-                                }}
-                              >
-                                Review evidence
-                              </Button>
-                            </div>
+                            <RunRecoveryNotice session={session} run={run} />
                           )}
                           {messages.error && (
                             <p className="error-panel">
@@ -454,21 +428,6 @@ function SessionConversation({
                 <ContextPanel
                   sessionId={selectedSessionId}
                   owner={contextOwner}
-                />
-              </div>
-            ),
-            run: (
-              <div className="inspector-scroll">
-                <RunDetails
-                  session={session}
-                  run={run}
-                  tasks={tasks.rows}
-                  taskError={tasks.error}
-                  onOpenAgent={(id) => {
-                    if (dock.current)
-                      showPanel(dock.current, "conversation", t);
-                    selectAgent.current?.(id);
-                  }}
                 />
               </div>
             ),

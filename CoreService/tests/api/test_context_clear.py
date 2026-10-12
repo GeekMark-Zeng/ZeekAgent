@@ -7,18 +7,12 @@ from tests.api.test_run_execution import create_turn, wait_status
 from tests.api.test_run_execution import running_service as running_service
 
 
-async def test_clear_keeps_history_resets_pins_and_rejects_an_old_context_version(running_service):
+async def test_clear_keeps_history_and_rejects_an_old_context_version(running_service):
     app, client, probe, session = running_service
     source = (await create_turn(client, session, "source", text="OLD_PRIVATE_CONTEXT")).json()
     await wait_status(client, source["run_id"], {"succeeded"})
     path = f"/api/v1/sessions/{session}"
     before = (await client.get(path + "/messages")).json()["items"]
-    pinned = await client.put(
-        path + "/context/pins",
-        json={"message_ids": [before[0]["id"]]},
-        headers={"If-Match": '"1"', "Idempotency-Key": "pin"},
-    )
-    assert pinned.status_code == 200
     observed = (await client.get(path + "/context")).json()
     body = {"expected_context_version": observed["version"]}
     headers = {"If-Match": f'"{observed["version"]}"', "Idempotency-Key": "clear"}
@@ -31,7 +25,6 @@ async def test_clear_keeps_history_resets_pins_and_rejects_an_old_context_versio
     assert projection["message_ids"] == [] and projection["attempt_id"] is None
     assert response.json()["effective_at"] == "now"
     assert (await client.get(path + "/context")).status_code == 404
-    assert (await client.get(path + "/context/pins")).json()["message_ids"] == []
     assert (await client.get(path + "/messages")).json()["items"] == before
     assert (
         await client.post(path + "/context/clear", json=body, headers=headers)

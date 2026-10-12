@@ -34,9 +34,6 @@ from zeekagent.persistence import (
     configuration_tables as configuration_tables,
 )
 from zeekagent.persistence import (
-    context_pin_tables as context_pin_tables,
-)
-from zeekagent.persistence import (
     context_tables as context_tables,
 )
 from zeekagent.persistence import (
@@ -122,7 +119,7 @@ from zeekagent.persistence import (
 )
 from zeekagent.persistence.tables import metadata
 
-SCHEMA_REVISION = "current-2"
+SCHEMA_REVISION = "current-3"
 schema_version = Table(
     "zeek_schema_version",
     metadata,

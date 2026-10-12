@@ -69,7 +69,6 @@ class PortableWorkflow(StrictModel):
 class PortableMessageLink(StrictModel):
     message_id: str
     context_epoch: int
-    pinned: bool
 
 
 class PortableConversation(ExportDocument):

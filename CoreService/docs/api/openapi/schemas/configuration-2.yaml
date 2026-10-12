@@ -248,10 +248,6 @@ Context:
       type: array
       items:
         $ref: ../openapi.yaml#/components/schemas/Id
-    pinned_message_ids:
-      type: array
-      items:
-        $ref: ../openapi.yaml#/components/schemas/Id
     memory_ids:
       type: array
       items:
@@ -351,72 +347,12 @@ Context:
   - session_id
   - context_epoch
   - message_ids
-  - pinned_message_ids
   - memory_ids
   - skill_names
   - usage
   - max_input_tokens
   - diagnostics
   additionalProperties: true
-ContextPins:
-  additionalProperties: true
-  properties:
-    version:
-      minimum: 1
-      title: Version
-      type: integer
-    context_epoch:
-      minimum: 0
-      title: Context Epoch
-      type: integer
-    message_ids:
-      items:
-        type: string
-      title: Message Ids
-      type: array
-      uniqueItems: true
-    requested_message_ids:
-      items:
-        type: string
-      title: Requested Message Ids
-      type: array
-    excluded_message_ids:
-      items:
-        type: string
-      title: Excluded Message Ids
-      type: array
-    message_sources:
-      items:
-        $ref: ../openapi.yaml#/components/schemas/ContextSource
-      title: Message Sources
-      type: array
-    estimated_tokens:
-      minimum: 0
-      title: Estimated Tokens
-      type: integer
-  required:
-  - version
-  - context_epoch
-  - message_ids
-  - requested_message_ids
-  - estimated_tokens
-  title: ContextPins
-  type: object
-ContextPinsUpdate:
-  additionalProperties: false
-  properties:
-    message_ids:
-      items:
-        minLength: 1
-        type: string
-      maxItems: 10000
-      title: Message Ids
-      type: array
-      uniqueItems: true
-  required:
-  - message_ids
-  title: ContextPinsUpdate
-  type: object
 CompressionPreview:
   type: object
   properties:

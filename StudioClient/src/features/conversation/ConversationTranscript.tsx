@@ -7,7 +7,7 @@ import { CompactConversationMessages } from "./CompactConversationMessages";
 import type { ServiceEvent } from "../../bridge/protocol";
 import { ConversationTimeline } from "./ConversationTimeline";
 import { createPortal } from "react-dom";
-import { taskStatus } from "./AgentTasks";
+import { taskStatus } from "./task-status";
 
 function nestedInvocation(invocation: RecordValue) {
   return !!invocation.parent_id || invocation.kind === "subagent";
@@ -45,9 +45,7 @@ export function ConversationTranscript({
   onRun,
   tabsTarget,
   registerMainSelect,
-  registerAgentSelect,
   tasks = [],
-  onInspectTasks,
 }: {
   messages: RecordValue[];
   invocations: RecordValue[];
@@ -58,9 +56,7 @@ export function ConversationTranscript({
   onRun?: (id: string) => void;
   tabsTarget?: HTMLElement | null;
   registerMainSelect?: (select: (() => void) | null) => void;
-  registerAgentSelect?: (select: ((id: string) => void) | null) => void;
   tasks?: RecordValue[];
-  onInspectTasks?: () => void;
 }) {
   const { api, connected } = useClient();
   const t = useTranslation();
@@ -168,10 +164,6 @@ export function ConversationTranscript({
     );
     select(id);
   };
-  useEffect(() => {
-    registerAgentSelect?.(open);
-    return () => registerAgentSelect?.(null);
-  }, [registerAgentSelect, selected, onViewChange]);
   const visible = messages.filter((message) => {
     const id = text(message.invocation_id);
     if (selected) return id === selected;
@@ -251,14 +243,6 @@ export function ConversationTranscript({
         )}
         {selected && !visible.length && (
           <p className="muted small">{t("Waiting for agent output…")}</p>
-        )}
-        {tasks.length > 0 && onInspectTasks && (
-          <button
-            className="link-button agent-tasks-link"
-            onClick={onInspectTasks}
-          >
-            {t("Agent tasks")} <span data-no-i18n>({tasks.length})</span>
-          </button>
         )}
         {!selected && children.length > 0 && (
           <div className="delegation-chips">

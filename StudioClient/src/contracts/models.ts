@@ -165,8 +165,6 @@ export interface Schemas {
   MemorySearch: import("./models/MemorySearch").MemorySearch;
   MemorySearchResult: import("./models/MemorySearchResult").MemorySearchResult;
   Context: import("./models/Context").Context;
-  ContextPins: import("./models/ContextPins").ContextPins;
-  ContextPinsUpdate: import("./models/ContextPinsUpdate").ContextPinsUpdate;
   CompressionPreview: import("./models/CompressionPreview").CompressionPreview;
   ContextCompression: import("./models/ContextCompression").ContextCompression;
   CompressionResult: import("./models/CompressionResult").CompressionResult;

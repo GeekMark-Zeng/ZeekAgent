@@ -10,7 +10,7 @@ from zeekagent.domain.runs import CheckpointRef, RunConfiguration, Usage
 from zeekagent.domain.serialization import new_id, utc_now
 from zeekagent.persistence.context_revisions import next_context_revision
 from zeekagent.persistence.context_tables import contexts
-from zeekagent.persistence.conversation_tables import session_messages, sessions
+from zeekagent.persistence.conversation_tables import sessions
 from zeekagent.persistence.execution_repository import execution_event, get_attempt, get_invocation
 from zeekagent.persistence.resource_scope import require_session
 from zeekagent.persistence.run_repository import run_record, run_row
@@ -123,20 +123,6 @@ class ContextService:
                 context_epoch=configuration.context_epoch,
                 model_ref=model_ref,
                 message_ids=[item.id for item in message_sources],
-                pinned_message_ids=list(
-                    await transaction.connection.scalars(
-                        select(session_messages.c.message_id)
-                        .where(
-                            session_messages.c.session_id == run.session_id,
-                            session_messages.c.context_epoch == configuration.context_epoch,
-                            session_messages.c.message_id.in_(
-                                [source.id for source in message_sources]
-                            ),
-                            session_messages.c.pinned.is_(True),
-                        )
-                        .order_by(session_messages.c.ordinal)
-                    )
-                ),
                 memory_ids=[item.id for item in memory_sources],
                 skill_names=skill_names or [],
                 skill_sources=skill_sources or [],

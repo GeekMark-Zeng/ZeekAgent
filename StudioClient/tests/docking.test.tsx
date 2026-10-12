@@ -141,7 +141,6 @@ function mount(onConversationHeader?: (target: HTMLDivElement | null) => void) {
           conversation: <Draft />,
           changes: <p>Changes content</p>,
           context: <p>Context content</p>,
-          run: <p>Run content</p>,
           trace: <p>Trace content</p>,
           processes: <p>Processes content</p>,
           checkpoints: <p>Checkpoints content</p>,
@@ -157,6 +156,23 @@ it("offers the detailed Trace panel instead of the old Output panel", () => {
   mount();
   expect(screen.queryByText("Trace")).not.toBeNull();
   expect(screen.queryByText("Output")).toBeNull();
+});
+
+it("does not offer or restore the removed execution details panel", () => {
+  const { api } = mount();
+  expect(screen.queryByText("Run details")).toBeNull();
+  expect(api.getPanel("run")).toBeUndefined();
+  const saved = api.toJSON();
+  saved.panels.run = { id: "run", contentComponent: "studio" };
+  expect(
+    decodeLayout(
+      JSON.stringify({
+        version: 2,
+        layout: saved,
+        openPanels: ["conversation", "run"],
+      }),
+    ),
+  ).toBeNull();
 });
 
 it("updates the conversation tab target when the dock header is replaced", async () => {
@@ -283,7 +299,7 @@ it("moves panels across groups, resizes and floats them, then restores that layo
   );
   expect(
     api.getPanel("changes")!.group.panels.map((panel) => panel.id),
-  ).toEqual(["changes", "processes", "run", "checkpoints"]);
+  ).toEqual(["changes", "processes", "checkpoints"]);
   expect(api.getPanel("trace")!.api.width).toBeCloseTo(230, -1);
   expect(api.getPanel("context")!.api.location.type).toBe("floating");
   await waitFor(() =>
@@ -297,7 +313,7 @@ it("moves panels across groups, resizes and floats them, then restores that layo
   expect(restored.getPanel("context")!.api.location.type).toBe("floating");
   expect(
     restored.getPanel("changes")!.group.panels.map((panel) => panel.id),
-  ).toEqual(["changes", "processes", "run", "checkpoints"]);
+  ).toEqual(["changes", "processes", "checkpoints"]);
   const structure = (value: unknown) =>
     JSON.parse(
       JSON.stringify(value, (key, item) => (key === "size" ? undefined : item)),
@@ -400,7 +416,7 @@ it("recovers from broken saved layouts and refuses unknown panels and external w
     JSON.stringify({ ...saved, layout: { ...saved.layout, grid: {} } }),
   );
   const restored = mount().api;
-  expect(restored.panels).toHaveLength(7);
+  expect(restored.panels).toHaveLength(6);
   expect(restored.getPanel("conversation")!.api.isVisible).toBe(true);
   const write = vi
     .spyOn(Storage.prototype, "setItem")

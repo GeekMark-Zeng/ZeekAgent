@@ -5,18 +5,13 @@ from typing import Any
 
 from langchain.agents.middleware import AgentMiddleware, AgentState, ModelRequest, ModelResponse
 from langchain_core.messages import AIMessage, AnyMessage, ToolMessage
-from sqlalchemy import select
 
 from zeekagent.application.artifacts import ArtifactService
 from zeekagent.application.context_artifacts import publish_context_artifact
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.models import Diagnostic
-from zeekagent.domain.resources import Message
 from zeekagent.domain.runs import Run
 from zeekagent.domain.serialization import canonical_json, content_digest
-from zeekagent.persistence.conversation_tables import session_messages
-from zeekagent.persistence.history_queries import message_view
-from zeekagent.runtime.mcp_content import McpResultLoader
 from zeekagent.runtime.model_observer import ModelObserver
 from zeekagent.runtime.tool_previews import project_tool_previews
 from zeekagent.runtime.write_history import (
@@ -45,27 +40,6 @@ class ContextToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
         request: ModelRequest[Any],
         handler: Callable[[ModelRequest[Any]], Awaitable[ModelResponse[Any]]],
     ) -> ModelResponse[Any]:
-        async with self.artifacts.database.engine.connect() as connection:
-            pinned = set(
-                await connection.scalars(
-                    select(session_messages.c.message_id).where(
-                        session_messages.c.session_id == self.run.session_id,
-                        session_messages.c.context_epoch == self.context_epoch,
-                        session_messages.c.pinned.is_(True),
-                    )
-                )
-            )
-            originals = {
-                item.id: item
-                for row in await connection.scalars(
-                    message_view(self.run.session_id).where(
-                        session_messages.c.context_epoch == self.context_epoch,
-                        session_messages.c.message_id.in_(pinned),
-                    )
-                )
-                if (item := Message.model_validate(row)).role == "tool"
-            }
-
         async def publish(message: ToolMessage) -> str:
             assert isinstance(message.content, str)
             artifact = await publish_context_artifact(
@@ -149,46 +123,6 @@ class ContextToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                     )
                 projected.append(message)
                 continue
-            identifier = self.observer.source_aliases.get(message.id or "", message.id)
-            if identifier in pinned:
-                original = originals.get(identifier or "")
-                if isinstance(message, ToolMessage) and original is not None:
-                    block = next(
-                        (
-                            item
-                            for item in original.content_blocks
-                            if item.tool_call_id == message.tool_call_id
-                        ),
-                        None,
-                    )
-                    if block is not None:
-                        if (
-                            isinstance(block.data, dict)
-                            and block.data.get("native_mcp_result") is True
-                        ):
-                            if block.artifact_id is None:
-                                raise ServiceError(
-                                    ErrorCode.DEPENDENCY_CONFLICT,
-                                    "The pinned MCP result has no artifact.",
-                                    409,
-                                )
-                            restored = await McpResultLoader(self.artifacts)(block.artifact_id)
-                            projected.append(restored.model_copy(update={"id": message.id}))
-                            continue
-                        message = message.model_copy(
-                            update={
-                                "content": block.text
-                                if block.text is not None
-                                else canonical_json(block.data),
-                                "additional_kwargs": {
-                                    key: value
-                                    for key, value in message.additional_kwargs.items()
-                                    if key != "zeek_tool_preview"
-                                },
-                            }
-                        )
-                projected.append(message)
-                continue
             values, details = await project_tool_previews(
                 [message], max_chars=self.max_chars, publish=publish
             )
@@ -232,12 +166,6 @@ class ContextToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             projected,
             artifacts=self.artifacts,
             session_id=self.run.session_id,
-            protected_ids={
-                message.id
-                for message in request.messages
-                if message.id is not None
-                and self.observer.source_aliases.get(message.id, message.id) in pinned
-            },
             publish=publish_input,
             max_snapshot_bytes=(EXPANDED_INLINE_SNAPSHOT_BYTES),
         )

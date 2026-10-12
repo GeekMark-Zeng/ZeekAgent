@@ -143,8 +143,6 @@ export interface Operations {
   updateDebugState: { path: { "run_id": Schemas["Id"] }; query: {  }; body: Schemas["DebugUpdate"]; response: Schemas["DebugState"] };
   getSessionContext: { path: { "session_id": Schemas["Id"] }; query: {  }; body: never; response: Schemas["Context"] };
   getInvocationContext: { path: { "invocation_id": Schemas["Id"] }; query: {  }; body: never; response: Schemas["Context"] };
-  getContextPins: { path: { "session_id": Schemas["Id"] }; query: {  }; body: never; response: Schemas["ContextPins"] };
-  setContextPins: { path: { "session_id": Schemas["Id"] }; query: {  }; body: Schemas["ContextPinsUpdate"]; response: Schemas["ContextPins"] };
   compressContext: { path: { "session_id": Schemas["Id"] }; query: {  }; body: Schemas["ContextCompression"]; response: Schemas["CompressionResult"] };
   clearContext: { path: { "session_id": Schemas["Id"] }; query: {  }; body: Schemas["ContextClear"]; response: Schemas["ContextClearResult"] };
   listCommands: { path: {  }; query: { "limit"?: number; "cursor"?: Schemas["Cursor"]; "snapshot_cursor"?: Schemas["Cursor"]; "session_id"?: Schemas["Id"] }; body: never; response: Schemas["CommandPage"] };

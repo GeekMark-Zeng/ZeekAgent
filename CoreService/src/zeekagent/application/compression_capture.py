@@ -75,7 +75,6 @@ async def capture(
             session_id,
             context,
             row["context_epoch"],
-            row["pin_version"],
             configuration,
         )
     child_ids = set(await transaction.connection.scalars(nested))
@@ -86,15 +85,6 @@ async def capture(
             if value.get("invocation_id") not in child_ids
         ]
     )
-    pins = set(
-        await transaction.connection.scalars(
-            select(session_messages.c.message_id).where(
-                session_messages.c.session_id == session_id,
-                session_messages.c.context_epoch == row["context_epoch"],
-                session_messages.c.pinned.is_(True),
-            )
-        )
-    )
     settings = ContextSettings.model_validate(configuration.context)
     turns = list(dict.fromkeys(item.turn_id for item in records if item.role == "user"))
     retained_turns = set(turns[-settings.recent_turns :])
@@ -102,7 +92,7 @@ async def capture(
         (
             index
             for index, item in enumerate(records)
-            if item.id in pins or item.turn_id in retained_turns or item.status != "completed"
+            if item.turn_id in retained_turns or item.status != "completed"
         ),
         len(records),
     )
@@ -110,7 +100,7 @@ async def capture(
     if not selected:
         raise ServiceError(
             ErrorCode.INVALID_REQUEST,
-            "No complete unpinned prefix is older than the retained turns. "
+            "No complete prefix is older than the retained turns. "
             "Reduce context.recent_turns or add more history.",
             422,
         )
@@ -151,7 +141,6 @@ async def capture(
         session_id=session_id,
         context=context,
         context_epoch=row["context_epoch"],
-        pin_version=row["pin_version"],
         history_digest=content_digest(values),
         sources=projected.message_sources,
         retained_ids=tail.source_ids,
@@ -176,14 +165,13 @@ async def verify_capture(transaction: Transaction, frozen: CompressionCapture) -
         raise ServiceError(
             ErrorCode.DEPENDENCY_CONFLICT, "The compression session is unavailable.", 409
         )
-    if (row["context_epoch"], row["pin_version"], row["context_revision"]) != (
+    if (row["context_epoch"], row["context_revision"]) != (
         frozen.context_epoch,
-        frozen.pin_version,
         frozen.context.version,
     ):
         raise ServiceError(
             ErrorCode.VERSION_CONFLICT,
-            "The context or pinned sources changed after preview capture.",
+            "The context changed after preview capture.",
             412,
         )
     values = (

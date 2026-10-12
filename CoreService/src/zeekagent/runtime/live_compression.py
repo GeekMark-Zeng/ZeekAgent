@@ -31,7 +31,6 @@ async def adopt_manual_summary(
     configuration: RunConfiguration,
     observer: ModelObserver,
     records: Mapping[str, Message | ContextRecord],
-    pinned: set[str],
     messages: list[AnyMessage],
 ) -> list[AnyMessage]:
     if not supports_live_compression(configuration):
@@ -67,15 +66,11 @@ async def adopt_manual_summary(
     ):
         return messages
     expected = {source.id: source for source in record.sources}
-    applicable = (
-        bool(expected)
-        and not pinned.intersection(expected)
-        and all(
-            source.id in records
-            and records[source.id].version == source.version
-            and records[source.id].content_digest == source.digest
-            for source in record.sources
-        )
+    applicable = bool(expected) and all(
+        source.id in records
+        and records[source.id].version == source.version
+        and records[source.id].content_digest == source.digest
+        for source in record.sources
     )
     covered: set[str] = set()
     boundary = 0
@@ -101,7 +96,7 @@ async def adopt_manual_summary(
             Diagnostic(
                 code="context_manual_summary_not_applicable",
                 severity="info",
-                message="The selected manual summary does not match an unpinned input prefix; "
+                message="The selected manual summary does not match an input prefix; "
                 "preserve this input.",
                 details={"artifact_id": record.artifact_id},
             )

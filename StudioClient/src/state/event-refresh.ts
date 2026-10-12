@@ -44,7 +44,6 @@ const operations: Record<string, OperationId[]> = {
   "token.usage": [],
   "context.changed": [
     "listSessionContexts",
-    "getContextPins",
     "getSessionContext",
     "getInvocationContext",
   ],

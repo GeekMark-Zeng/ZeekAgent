@@ -156,8 +156,6 @@ export const operationIconPlans = {
   getSessionContext: ["sessionContext", "read"],
   listSessionContexts: ["sessionContext", "list"],
   getInvocationContext: ["invocationContext", "read"],
-  getContextPins: ["contextPins", "read"],
-  setContextPins: ["contextPins", "edit"],
   compressContext: ["sessionContext", "compress"],
   clearContext: ["sessionContext", "clear"],
   listCommands: ["commands", "list"],

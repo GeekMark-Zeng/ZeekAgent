@@ -88,7 +88,7 @@ async def test_large_preview_keeps_bodies_out_of_capture_and_applies_after_recre
     assert applied.json()["context"]["kind"] == "projection"
 
 
-@pytest.mark.parametrize("change", ["none", "history", "pin"])
+@pytest.mark.parametrize("change", ["none", "history"])
 async def test_streaming_preview_rechecks_metadata_without_reloading_all_bodies(
     compression, monkeypatch, change
 ):
@@ -118,14 +118,6 @@ async def test_streaming_preview_rechecks_metadata_without_reloading_all_bodies(
                         "assistant",
                         [ContentBlock(type="text", text="Late result")],
                     )
-            elif change == "pin":
-                history = (await client.get(f"/api/v1/sessions/{session}/messages")).json()["items"]
-                response = await client.put(
-                    f"/api/v1/sessions/{session}/context/pins",
-                    json={"message_ids": [history[0]["id"]]},
-                    headers={"If-Match": '"1"', "Idempotency-Key": "pin-during-preview"},
-                )
-                assert response.status_code == 200, response.text
         return await original(self, schema, configuration, prompt)
 
     monkeypatch.setattr(StructuredJobModel, "generate", summarize)

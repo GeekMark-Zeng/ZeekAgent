@@ -80,8 +80,8 @@ it("pairs a call with its result and hides tool details until the activity is ex
   fireEvent.click(call);
   expect(screen.getByText("Detailed file output")).toBeTruthy();
   expect(
-    screen.getAllByRole("button", { name: "Fork from message" }),
-  ).toHaveLength(2);
+    screen.queryAllByRole("button", { name: "Fork from message" }),
+  ).toHaveLength(0);
 });
 
 it("shows failures in the collapsed group and keeps the error available on expansion", () => {
@@ -169,8 +169,8 @@ it("labels a result whose tool name is unavailable without inventing a request",
   expect(screen.getByText("Detailed file output")).toBeTruthy();
   expect(screen.queryByText("Tool call")).toBeNull();
   expect(
-    screen.getAllByRole("button", { name: "Fork from message" }),
-  ).toHaveLength(1);
+    screen.queryAllByRole("button", { name: "Fork from message" }),
+  ).toHaveLength(0);
 });
 
 it("retains an earlier failure when a later attempt reuses the same tool call identifier", () => {

@@ -24,7 +24,6 @@ class Context(Resource):
     context_epoch: NonnegativeInt
     model_ref: str | None = None
     message_ids: list[str]
-    pinned_message_ids: list[str] = Field(default_factory=list)
     memory_ids: list[str] = Field(default_factory=list)
     skill_names: list[str] = Field(default_factory=list)
     usage: Usage = Field(default_factory=Usage)

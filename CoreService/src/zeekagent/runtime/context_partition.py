@@ -11,7 +11,6 @@ class ContextGroup:
     key: str
     turn_ids: tuple[str, ...]
     tokens: int
-    pinned: bool = False
     user_input: bool = False
 
 
@@ -21,7 +20,7 @@ class CompressionPlan:
     summarized: tuple[ContextGroup, ...] = ()
     fact_group_ids: tuple[str, ...] = ()
     summary_token_budget: int = 0
-    blocked: Literal["pinned_context_too_large", "protected_context_too_large"] | None = None
+    blocked: Literal["protected_context_too_large"] | None = None
 
 
 def partition_context(
@@ -49,9 +48,6 @@ def partition_context(
     if current_turn_id not in turn_ids:
         raise ValueError("The active user turn is absent from the projection.")
     budget = input_limit - overhead_tokens - output_reserve
-    pinned_tokens = sum(group.tokens for group in groups if group.pinned)
-    if pinned_tokens > budget:
-        return CompressionPlan(groups, blocked="pinned_context_too_large")
     total = sum(group.tokens for group in groups)
     if not force and (
         not settings.automatic_compression
@@ -59,9 +55,7 @@ def partition_context(
     ):
         return CompressionPlan(groups)
     protected = {
-        group.key
-        for group in groups
-        if group.pinned or (group.user_input and current_turn_id in group.turn_ids)
+        group.key for group in groups if group.user_input and current_turn_id in group.turn_ids
     } | {groups[-1].key}
     minimum = sum(group.tokens for group in groups if group.key in protected)
     if minimum == total and total <= budget:

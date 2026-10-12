@@ -178,7 +178,6 @@ class HistoryService:
                 context_epoch=await message_epoch(
                     transaction, session_id, session["context_epoch"], turn_id, invocation_id
                 ),
-                pinned=False,
             )
         )
         await self._save_version(transaction, message)

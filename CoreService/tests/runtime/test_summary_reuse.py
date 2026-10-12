@@ -8,10 +8,8 @@ from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import messages
 from zeekagent.application.artifacts import ArtifactService
 from zeekagent.application.context_artifacts import publish_context_artifact
-from zeekagent.application.context_pins import ContextPinService
 from zeekagent.application.context_summaries import register_summary
 from zeekagent.application.history import HistoryService
-from zeekagent.domain.context_pins import ContextPinsUpdate
 from zeekagent.domain.contexts import ContextSource
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.resources import ContentBlock
@@ -59,18 +57,14 @@ async def cached(execution):
     return run, config.model_binding.profile, artifacts, reference, publish
 
 
-@pytest.mark.parametrize("changed", ["version", "digest", "nested", "pinned", "corrupt"])
-async def test_invalid_or_protected_summary_uses_original_history(execution, cached, changed):
+@pytest.mark.parametrize("changed", ["version", "digest", "nested", "corrupt"])
+async def test_invalid_or_foreign_summary_uses_original_history(execution, cached, changed):
     run, profile, artifacts, source, publish = cached
     if changed == "version":
         source = source.model_copy(update={"version": source.version + 1})
     if changed == "digest":
         source = source.model_copy(update={"digest": "sha256:" + "0" * 64})
     artifact = await publish([source], nested=changed == "nested")
-    if changed == "pinned":
-        await ContextPinService(artifacts.database, artifacts).replace(
-            run.session_id, ContextPinsUpdate(message_ids=[source.id]), 1, "pin"
-        )
     if changed == "corrupt":
         (artifacts.blobs.root / artifact.digest[7:]).write_bytes(b"corrupt")
     prepared = await ContextAssembler(artifacts.database, artifacts=artifacts).for_run(

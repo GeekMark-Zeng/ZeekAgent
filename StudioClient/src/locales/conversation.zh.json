@@ -116,5 +116,6 @@
   "Temporarily handled by the main Agent; the original assignment is retained.": "\u4e3b Agent \u6b63\u5728\u4e34\u65f6\u5904\u7406\uff0c\u539f\u4efb\u52a1\u8d1f\u8d23\u4eba\u4fdd\u7559\u3002",
   "Pending messages": "\u5f85\u9001\u8fbe\u6d88\u606f",
   "Automatic verification": "\u81ea\u52a8\u9a8c\u8bc1",
-  "Check completed": "\u68c0\u67e5\u5df2\u5b8c\u6210"
+  "Check completed": "\u68c0\u67e5\u5df2\u5b8c\u6210",
+  "Copy message": "\u590d\u5236\u6d88\u606f"
 }

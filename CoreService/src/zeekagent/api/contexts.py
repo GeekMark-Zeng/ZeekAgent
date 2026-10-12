@@ -11,11 +11,8 @@ from zeekagent.api.dependencies import (
     ResourceVersion,
     mutation_response,
 )
-from zeekagent.application.artifacts import ArtifactService
 from zeekagent.application.context_clear import ContextClearService
-from zeekagent.application.context_pins import ContextPinService
 from zeekagent.application.contexts import ContextService
-from zeekagent.domain.context_pins import ContextPins, ContextPinsUpdate
 from zeekagent.domain.contexts import Context, ContextClear, ContextClearResult, ContextHistoryPage
 from zeekagent.domain.manual_compression import (
     CompressionApplyResult,
@@ -56,11 +53,6 @@ async def compress_context(
     )
 
 
-def pin_service(request: Request) -> ContextPinService:
-    database = request.app.state.connections.business
-    return ContextPinService(database, ArtifactService(database, request.app.state.settings))
-
-
 @router.post(
     "/sessions/{session_id}/context/clear",
     operation_id="clearContext",
@@ -79,29 +71,6 @@ async def clear_context(
             session_id, body, version, key
         )
     )
-
-
-@router.get("/sessions/{session_id}/context/pins", operation_id="getContextPins")
-async def get_pins(session_id: str, request: Request, response: Response) -> ContextPins:
-    result = await pin_service(request).prepare(session_id)
-    response.headers["ETag"] = f'"{result.version}"'
-    return result
-
-
-@router.put(
-    "/sessions/{session_id}/context/pins",
-    operation_id="setContextPins",
-    response_model=ContextPins,
-    openapi_extra=VERSIONED_IDEMPOTENT,
-)
-async def update_pins(
-    session_id: str,
-    body: ContextPinsUpdate,
-    request: Request,
-    version: ResourceVersion,
-    key: IdempotencyKey,
-) -> JSONResponse:
-    return mutation_response(await pin_service(request).replace(session_id, body, version, key))
 
 
 @router.get("/sessions/{session_id}/context", operation_id="getSessionContext")

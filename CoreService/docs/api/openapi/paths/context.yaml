@@ -28,7 +28,6 @@
               session_id: resource_01
               context_epoch: 1
               message_ids: []
-              pinned_message_ids: []
               memory_ids: []
               skill_names: []
               usage:
@@ -93,7 +92,6 @@
               session_id: resource_01
               context_epoch: 1
               message_ids: []
-              pinned_message_ids: []
               memory_ids: []
               skill_names: []
               usage:
@@ -128,127 +126,6 @@
       schema:
         $ref: ../openapi.yaml#/components/schemas/Id
       example: invocation_01
-/api/v1/sessions/{session_id}/context/pins:
-  get:
-    tags:
-    - Context
-    operationId: getContextPins
-    summary: Read pinned message IDs
-    description: Read pinned message IDs.
-    responses:
-      '200':
-        description: Successful response.
-        headers:
-          X-Request-ID:
-            $ref: ../openapi.yaml#/components/headers/RequestId
-          ETag:
-            $ref: ../openapi.yaml#/components/headers/ETag
-        content:
-          application/json:
-            schema:
-              $ref: ../openapi.yaml#/components/schemas/ContextPins
-            example:
-              version: 1
-              message_ids: []
-              estimated_tokens: 1
-      '400':
-        $ref: ../openapi.yaml#/components/responses/Error400
-      '403':
-        $ref: ../openapi.yaml#/components/responses/Error403
-      '404':
-        $ref: ../openapi.yaml#/components/responses/Error404
-      '409':
-        $ref: ../openapi.yaml#/components/responses/Error409
-      '410':
-        $ref: ../openapi.yaml#/components/responses/Error410
-      '422':
-        $ref: ../openapi.yaml#/components/responses/Error422
-      '429':
-        $ref: ../openapi.yaml#/components/responses/Error429
-      '500':
-        $ref: ../openapi.yaml#/components/responses/Error500
-      '503':
-        $ref: ../openapi.yaml#/components/responses/Error503
-    security: []
-    parameters:
-    - name: session_id
-      in: path
-      required: true
-      description: Opaque session id.
-      schema:
-        $ref: ../openapi.yaml#/components/schemas/Id
-      example: session_01
-  put:
-    tags:
-    - Context
-    operationId: setContextPins
-    summary: Replace pinned message IDs
-    description: If-Match targets the pin-set version. Pins preserve valid tool groups. If pinned input
-      exceeds the model budget, the run waits for input; pins are not silently dropped. If-Match must
-      match the resource version; expected_version in the body must agree unless this is an approval request_version
-      check, which is independent. The version target is the resource named by this operation, not automatically
-      the parent session.
-    responses:
-      '200':
-        description: Successful response.
-        headers:
-          X-Request-ID:
-            $ref: ../openapi.yaml#/components/headers/RequestId
-          ETag:
-            $ref: ../openapi.yaml#/components/headers/ETag
-        content:
-          application/json:
-            schema:
-              $ref: ../openapi.yaml#/components/schemas/ContextPins
-            example:
-              version: 1
-              message_ids: []
-              estimated_tokens: 1
-      '400':
-        $ref: ../openapi.yaml#/components/responses/Error400
-      '403':
-        $ref: ../openapi.yaml#/components/responses/Error403
-      '404':
-        $ref: ../openapi.yaml#/components/responses/Error404
-      '409':
-        $ref: ../openapi.yaml#/components/responses/Error409
-      '410':
-        $ref: ../openapi.yaml#/components/responses/Error410
-      '412':
-        $ref: ../openapi.yaml#/components/responses/Error412
-      '413':
-        $ref: ../openapi.yaml#/components/responses/Error413
-      '415':
-        $ref: ../openapi.yaml#/components/responses/Error415
-      '422':
-        $ref: ../openapi.yaml#/components/responses/Error422
-      '428':
-        $ref: ../openapi.yaml#/components/responses/Error428
-      '429':
-        $ref: ../openapi.yaml#/components/responses/Error429
-      '500':
-        $ref: ../openapi.yaml#/components/responses/Error500
-      '503':
-        $ref: ../openapi.yaml#/components/responses/Error503
-    security: []
-    parameters:
-    - name: session_id
-      in: path
-      required: true
-      description: Opaque session id.
-      schema:
-        $ref: ../openapi.yaml#/components/schemas/Id
-      example: session_01
-    - $ref: ../openapi.yaml#/components/parameters/IfMatch
-    - $ref: ../openapi.yaml#/components/parameters/IdempotencyKey
-    requestBody:
-      required: true
-      content:
-        application/json:
-          schema:
-            $ref: ../openapi.yaml#/components/schemas/ContextPinsUpdate
-          example:
-            message_ids: []
 /api/v1/sessions/{session_id}/context/compressions:
   post:
     tags:
@@ -360,7 +237,6 @@
                 session_id: resource_01
                 context_epoch: 1
                 message_ids: []
-                pinned_message_ids: []
                 memory_ids: []
                 skill_names: []
                 usage:

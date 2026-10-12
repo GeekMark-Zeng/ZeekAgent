@@ -148,8 +148,6 @@
 | Debug | `updateDebugState` | `POST /api/v1/runs/{run_id}/debug/updates` | [工作流 → 调试器](../src/features/workflows/WorkflowDebugger.tsx) | 已接入 |
 | Context | `getSessionContext` | `GET /api/v1/sessions/{session_id}/context` | [上下文检查器／消息固定](../src/features/conversation/ContextPanel.tsx) | 已接入 |
 | Context | `getInvocationContext` | `GET /api/v1/invocations/{invocation_id}/context` | [上下文检查器／消息固定](../src/features/conversation/ContextPanel.tsx) | 已接入 |
-| Context | `getContextPins` | `GET /api/v1/sessions/{session_id}/context/pins` | [上下文检查器／消息固定](../src/features/conversation/ContextPanel.tsx) | 已接入 |
-| Context | `setContextPins` | `PUT /api/v1/sessions/{session_id}/context/pins` | [上下文检查器／消息固定](../src/features/conversation/ContextPanel.tsx) | 已接入 |
 | Context | `compressContext` | `POST /api/v1/sessions/{session_id}/context/compressions` | [上下文检查器／消息固定](../src/features/conversation/ContextPanel.tsx) | 已接入 |
 | Context | `clearContext` | `POST /api/v1/sessions/{session_id}/context/clear` | [上下文检查器／消息固定](../src/features/conversation/ContextPanel.tsx) | 已接入 |
 | Commands | `listCommands` | `GET /api/v1/commands` | [输入框命令／目录／更多操作](../src/features/conversation/Composer.tsx) | 已接入 |

@@ -55,7 +55,6 @@ class CompressionCapture(StrictModel):
     session_id: str
     context: Context
     context_epoch: int
-    pin_version: int
     history_digest: str
     sources: list[ContextSource]
     retained_ids: list[str]

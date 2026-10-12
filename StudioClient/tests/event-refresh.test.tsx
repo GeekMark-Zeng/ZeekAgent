@@ -41,7 +41,7 @@ async function setup() {
     const { connected } = useClient();
     useQuery("listRunOperations", { path: { run_id: "current" } });
     useQuery("listRunOperations", { path: { run_id: "historical" } });
-    useQuery("getContextPins", { path: { session_id: "session" } });
+    useQuery("getSessionContext", { path: { session_id: "session" } });
     useQuery("listSessionContexts", {
       path: { session_id: "session" },
       query: { after_version: 5 },
@@ -59,7 +59,7 @@ async function setup() {
   await screen.findByText("ready");
   await waitFor(() =>
     expect(bridge.request).toHaveBeenCalledWith(
-      "getContextPins",
+      "getSessionContext",
       expect.anything(),
     ),
   );
@@ -95,7 +95,7 @@ it("does not recreate immutable lists for repeated running heartbeats", async ()
   await emit("run.status", { status: "running", version: 3 });
   expect(
     bridge.request.mock.calls.some(
-      ([op]) => op === "listRunOperations" || op === "getContextPins",
+      ([op]) => op === "listRunOperations" || op === "getSessionContext",
     ),
   ).toBe(false);
 });
@@ -114,7 +114,7 @@ it("refreshes tool receipts only for the changed run", async () => {
     ),
   ).toBe(false);
   expect(
-    bridge.request.mock.calls.some(([op]) => op === "getContextPins"),
+    bridge.request.mock.calls.some(([op]) => op === "getSessionContext"),
   ).toBe(false);
 });
 

@@ -6,19 +6,16 @@ import pytest
 from langchain.agents.middleware import ModelRequest, ModelResponse
 from langchain_core.language_models.fake_chat_models import FakeListChatModel
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
-from sqlalchemy import insert, update
+from sqlalchemy import insert
 
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from zeekagent.application.artifacts import ArtifactService
-from zeekagent.application.history import HistoryService
 from zeekagent.domain.artifacts import Artifact
 from zeekagent.domain.file_tools import BatchedEditFileInput
-from zeekagent.domain.resources import ContentBlock
 from zeekagent.domain.serialization import utc_now
 from zeekagent.persistence.artifact_tables import artifacts as artifact_table
 from zeekagent.persistence.blobs import content_digest
-from zeekagent.persistence.conversation_tables import session_messages
 from zeekagent.runtime.artifact_tools import read_artifact
 from zeekagent.runtime.context_tool_middleware import ContextToolMiddleware
 from zeekagent.runtime.model_observer import ModelObserver
@@ -296,27 +293,13 @@ async def test_unverified_or_unbounded_snapshot_does_not_archive_edit_chain(exec
     assert not any(item.code == "write_history" for item in observer.context_diagnostics)
 
 
-async def test_failures_unresolved_calls_user_constraints_and_pins_remain_verbatim(execution):
+async def test_failures_unresolved_calls_user_constraints_remain_verbatim(execution):
     constraint = SystemMessage("Preserve the requested behavior and passing tests.")
     goal = HumanMessage("Do not remove touch controls.")
     failed = exchange(1, receipt={"status": "failed", "error": "Digest conflict"})
     unresolved = exchange(2)[:1]
-    pinned = exchange(3)
-    values = [constraint, goal, *exchange(0), *failed, *unresolved, *pinned, *exchange(4)]
-
-    async def setup(artifacts, run, observer):
-        async with artifacts.database.transaction() as transaction:
-            record = await HistoryService(artifacts.database).record_message(
-                transaction, run.session_id, "assistant", [ContentBlock(type="text", text="Pinned")]
-            )
-            await transaction.connection.execute(
-                update(session_messages)
-                .where(session_messages.c.message_id == record.id)
-                .values(pinned=True)
-            )
-        observer.source_aliases[pinned[0].id] = record.id
-
-    projected, _, _ = await capture(execution, values, setup=setup)
+    values = [constraint, goal, *exchange(0), *failed, *unresolved, *exchange(4)]
+    projected, _, _ = await capture(execution, values)
     assert projected[0:2] == values[0:2]
     assert projected[4:] == values[4:]
     assert projected[2].tool_calls[0]["args"] != values[2].tool_calls[0]["args"]

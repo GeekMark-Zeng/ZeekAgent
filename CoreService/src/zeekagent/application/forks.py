@@ -245,7 +245,6 @@ class ForkService:
                         "message_id": item["message_id"],
                         "frozen_version": item["version"],
                         "inherited_from": source_id,
-                        "pinned": item["pinned"],
                         "context_epoch": item["context_epoch"],
                     }
                     for item in batch

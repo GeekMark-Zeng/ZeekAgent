@@ -115,7 +115,6 @@ class HistoryPreflight:
                         history.messages.c.turn_id,
                         snapshot["status"].as_string(),
                         snapshot["role"].as_string(),
-                        history.session_messages.c.pinned,
                         history.message_versions.c.version,
                         func.length(cast(snapshot, LargeBinary)),
                     )
@@ -127,7 +126,7 @@ class HistoryPreflight:
                 (
                     index
                     for index, row in enumerate(rows)
-                    if row[4] or row[1] in recent or row[2] != "completed"
+                    if row[1] in recent or row[2] != "completed"
                 ),
                 len(rows),
             )
@@ -135,19 +134,19 @@ class HistoryPreflight:
                 (
                     index
                     for index, row in enumerate(rows)
-                    if row[4] or row[1] == run.turn_id or row[2] != "completed"
+                    if row[1] == run.turn_id or row[2] != "completed"
                 ),
                 len(rows),
             )
             last = {row[1]: index for index, row in enumerate(rows)}
-            tail_bytes = sum(row[6] for row in rows)
+            tail_bytes = sum(row[5] for row in rows)
             retained_budget = max(
                 self.max_projection_bytes // 2, self.max_projection_bytes - max(1024, output * 12)
             )
             boundary, end = 0, 0
             for index, row in enumerate(rows[:stop]):
                 end = max(end, last[row[1]])
-                tail_bytes -= row[6]
+                tail_bytes -= row[5]
                 if end == index:
                     boundary = index + 1
                     if boundary >= preferred and tail_bytes <= retained_budget:
@@ -159,7 +158,7 @@ class HistoryPreflight:
                 value = await connection.scalar(
                     select(history.message_versions.c.snapshot_json).where(
                         history.message_versions.c.message_id == row[0],
-                        history.message_versions.c.version == row[5],
+                        history.message_versions.c.version == row[4],
                     )
                 )
             if value is None:

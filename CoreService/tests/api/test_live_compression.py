@@ -10,11 +10,10 @@ from tests.api.test_run_execution import running_service as running_service
 from tests.runtime.test_file_tools import tool_stream
 
 
-@pytest.mark.parametrize("scenario", ["apply", "pin", "unavailable"])
+@pytest.mark.parametrize("scenario", ["apply", "unavailable"])
 async def test_active_run_adopts_manual_summary_at_next_model_boundary(
     compression, scenario, monkeypatch
 ):
-    pin_after_apply = scenario == "pin"
     _, client, probe, session, _, _, url, _, _ = compression
     probe.outputs.append(
         tool_stream([("ask_user", {"prompt": "Continue?", "options": ["Continue"]})])
@@ -44,15 +43,6 @@ async def test_active_run_adopts_manual_summary_at_next_model_boundary(
             raise OSError("The summary artifact is unavailable")
 
         monkeypatch.setattr("zeekagent.runtime.live_compression.load_summary", unavailable)
-    if pin_after_apply:
-        path = f"/api/v1/sessions/{session}/context/pins"
-        pins = await client.get(path)
-        updated = await client.put(
-            path,
-            json={"message_ids": [before[0]["id"]]},
-            headers={"If-Match": pins.headers["ETag"], "Idempotency-Key": "protect-source"},
-        )
-        assert updated.status_code == 200, updated.text
     questions = (await client.get(f"/api/v1/runs/{run['id']}/questions")).json()["items"]
     current = (await client.get(f"/api/v1/runs/{run['id']}")).json()
     answer = await client.post(

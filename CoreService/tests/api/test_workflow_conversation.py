@@ -13,7 +13,7 @@ from tests.api.test_workflow_runs import start
 from tests.persistence.test_workflow_versions import approval_document as approval_document
 
 
-async def test_root_workflow_result_is_sent_to_next_model_and_can_be_pinned(
+async def test_root_workflow_result_is_sent_to_next_model_and_exported(
     running_service, approval_document
 ):
     _, client, probe, _ = running_service
@@ -49,14 +49,6 @@ async def test_root_workflow_result_is_sent_to_next_model_and_can_be_pinned(
     )
     history = (await client.get(f"/api/v1/sessions/{session['id']}/messages")).json()["items"]
     result = next(message for message in history if message["agent_name"] == "workflow")
-    pins = await client.get(f"/api/v1/sessions/{session['id']}/context/pins")
-    changed = await client.put(
-        f"/api/v1/sessions/{session['id']}/context/pins",
-        headers={"Idempotency-Key": "pin-result", "If-Match": pins.headers["ETag"]},
-        json={"message_ids": [result["id"]]},
-    )
-    assert changed.status_code == 200, changed.text
-    assert result["id"] in changed.json()["message_ids"]
     exported = await client.post(
         f"/api/v1/sessions/{session['id']}/exports",
         headers={"Idempotency-Key": "export-root"},

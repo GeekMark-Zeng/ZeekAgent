@@ -39,7 +39,6 @@ async def history_metadata(transaction: Transaction, session_id: str, epoch: int
             history.messages.c.invocation_id.label("invocation_id"),
             snapshot["role"].as_string().label("role"),
             snapshot["status"].as_string().label("status"),
-            history.session_messages.c.pinned.label("pinned"),
         )
         .where(history.session_messages.c.context_epoch == epoch)
     )
@@ -52,7 +51,6 @@ async def capture_large(
     session_id: str,
     context: Context,
     epoch: int,
-    pin_version: int,
     configuration: RunConfiguration,
 ) -> CompressionCapture:
     metadata = await history_metadata(transaction, session_id, epoch)
@@ -87,8 +85,7 @@ async def capture_large(
     has_context = False
     for rows in groups.values():
         retain = retain or any(
-            row["pinned"] or row["turn_id"] in recent or row["status"] != "completed"
-            for row in rows
+            row["turn_id"] in recent or row["status"] != "completed" for row in rows
         )
         values = await BoundedReader(transaction, TURN_BYTES).rows(
             message_view(session_id).where(history.messages.c.id.in_([row["id"] for row in rows]))
@@ -115,14 +112,13 @@ async def capture_large(
     if not selected_sources:
         raise ServiceError(
             ErrorCode.INVALID_REQUEST,
-            "No complete unpinned turn prefix is older than the retained turns.",
+            "No complete turn prefix is older than the retained turns.",
             422,
         )
     return CompressionCapture(
         session_id=session_id,
         context=context,
         context_epoch=epoch,
-        pin_version=pin_version,
         history_digest=content_digest(metadata),
         sources=selected_sources,
         source_groups=selected_groups,

@@ -351,7 +351,6 @@ async def publish_history(
                     message_id=reference("msg", source_message.id),
                     frozen_version=source_message.version,
                     context_epoch=link.context_epoch if link else 0,
-                    pinned=link.pinned if link else False,
                 )
             )
     return len(bundle.sessions)

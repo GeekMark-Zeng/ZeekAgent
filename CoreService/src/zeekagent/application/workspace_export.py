@@ -233,7 +233,6 @@ class WorkspaceExportService:
                         PortableMessageLink(
                             message_id=row["message_id"],
                             context_epoch=row["context_epoch"],
-                            pinned=row["pinned"],
                         )
                         for row in (
                             await transaction.connection.execute(

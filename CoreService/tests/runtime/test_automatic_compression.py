@@ -13,11 +13,8 @@ from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import messages, tool_stream
 from tests.runtime.test_intent_pipeline import json_stream
 from zeekagent.application.artifacts import ArtifactService
-from zeekagent.application.context_pins import ContextPinService
 from zeekagent.application.contexts import ContextService
 from zeekagent.domain.artifacts import ArtifactUploadMetadata
-from zeekagent.domain.context_pins import ContextPinsUpdate
-from zeekagent.domain.resources import Message
 from zeekagent.domain.runs import TurnCreate
 from zeekagent.runtime.context_summary_projection import restore_summary_sources
 from zeekagent.runtime.model_observer import ModelObserver
@@ -109,35 +106,17 @@ async def test_automatic_summary_is_an_actual_call_and_preserves_full_history(
         if item.additional_kwargs.get("zeek_summary_artifact") == artifact.id
     )
     observer = ModelObserver(driver.journal, final.invocation_id)
-    records = {item["id"]: Message.model_validate(item) for item in await messages(runs, session)}
-    config = await runs.configuration(second.id)
     artifacts = ArtifactService(runs.database, driver.settings)
     retained = await restore_summary_sources(
         [compressed],
         artifacts=artifacts,
         session_id=session,
-        records=records,
-        pinned=set(),
         observer=observer,
-        profile=config.model_binding.profile,
     )
     assert retained == [compressed]
     assert {item.id for item in observer.input_source_groups[compressed.id]} == {
         item["id"] for item in history
     }
-    expanded = await restore_summary_sources(
-        [compressed],
-        artifacts=artifacts,
-        session_id=session,
-        records=records,
-        pinned={history[0]["id"]},
-        observer=observer,
-        profile=config.model_binding.profile,
-    )
-    assert [item.id for item in expanded] == [item["id"] for item in history]
-    assert "Original requirement " * 400 in expanded[0].text
-    assert len(requests) == 3
-
     configuration["settings"]["context"]["trigger_fraction"] = 0.99
     path.write_text(json.dumps(configuration), encoding="utf-8")
     third = await accept(runs, session, "third")
@@ -148,13 +127,3 @@ async def test_automatic_summary_is_an_actual_call_and_preserves_full_history(
     assert "Original requirement " * 400 not in json.dumps(requests[-1]["messages"])
     reused_context = await ContextService(runs.database).get(session_id=session)
     assert any(item.code == "context_summary_reused" for item in reused_context.diagnostics)
-    await ContextPinService(runs.database, artifacts).replace(
-        session, ContextPinsUpdate(message_ids=[history[0]["id"]]), 1, "restore-original"
-    )
-    fourth = await accept(runs, session, "fourth")
-    await driver.execute(await runs.claim("fourth"))
-    assert (await runs.get(fourth.id)).status == "succeeded"
-    actual = json.dumps(requests[-1]["messages"])
-    assert "Original requirement " * 400 in actual
-    if with_image is True:
-        assert "iVBORw0KGgo" in actual

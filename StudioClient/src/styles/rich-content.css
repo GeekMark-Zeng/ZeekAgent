@@ -320,10 +320,6 @@
 .message-scroll {
   overflow-anchor: none;
 }
-.message-actions .icon-button {
-  width: 23px;
-  height: 23px;
-}
 .diff-code .hljs {
   background: none;
   font-family: var(--code-font);

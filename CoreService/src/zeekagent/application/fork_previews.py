@@ -117,7 +117,6 @@ class ForkPreviewService:
                             "version": message.version,
                             "ordinal": item["ordinal"],
                             "context_epoch": item["context_epoch"],
-                            "pinned": item["pinned"],
                             "digest": message.content_digest,
                         }
                     )

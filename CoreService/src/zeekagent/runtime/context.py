@@ -23,7 +23,7 @@ from zeekagent.persistence.execution_repository import nested_invocation_ids
 from zeekagent.persistence.history_queries import message_view
 from zeekagent.persistence.run_repository import run_record, run_row
 from zeekagent.persistence.transactions import Database
-from zeekagent.runtime.context_limits import ContextProjectionLimit, ProtectedContextIncompatible
+from zeekagent.runtime.context_limits import ContextProjectionLimit
 from zeekagent.runtime.context_order import order_context_messages
 from zeekagent.runtime.summary_reuse import SummarySelection, SummarySourceMetadata, reuse_summaries
 
@@ -114,7 +114,6 @@ class ContextAssembler:
                         history.messages.c.id,
                         history.message_versions.c.version,
                         history.message_versions.c.snapshot_json["content_digest"].as_string(),
-                        history.session_messages.c.pinned,
                         history.session_messages.c.ordinal,
                     ).where(
                         history.message_versions.c.snapshot_json["status"].as_string()
@@ -122,8 +121,8 @@ class ContextAssembler:
                     )
                 )
                 metadata = {
-                    identifier: SummarySourceMetadata(version, digest, pinned, position)
-                    for identifier, version, digest, pinned, position in rows
+                    identifier: SummarySourceMetadata(version, digest, position)
+                    for identifier, version, digest, position in rows
                 }
                 reused = await reuse_summaries(self.artifacts, run, config, metadata)
                 if reused.covered:
@@ -131,13 +130,6 @@ class ContextAssembler:
                     covered = func.json_each(canonical_json(covered_ids)).table_valued("value")
                     query = query.where(history.messages.c.id.not_in(select(covered.c.value)))
             records = []
-            protected = set(
-                await connection.scalars(
-                    query.with_only_columns(history.messages.c.id).where(
-                        history.session_messages.c.pinned.is_(True)
-                    )
-                )
-            )
             total = 0
             async with connection.stream(query.execution_options(yield_per=1)) as result:
                 async for value in result.scalars():
@@ -152,14 +144,9 @@ class ContextAssembler:
             records,
             profile,
             has_user_context=bool(reused.messages),
-            omittable_image_ids={
-                item.id
-                for item in records
-                if item.turn_id != run.turn_id and item.id not in protected
-            }
+            omittable_image_ids={item.id for item in records if item.turn_id != run.turn_id}
             if (config.replay_preview_id is None)
             else set(),
-            protected_ids=protected,
         )
         summary_bytes = sum(
             len(message.model_dump_json().encode("utf-8")) for message in reused.messages
@@ -183,11 +170,9 @@ class ContextAssembler:
         *,
         has_user_context: bool = False,
         omittable_image_ids: set[str] | None = None,
-        protected_ids: set[str] | None = None,
     ) -> PreparedContext:
         context = PreparedContext()
         omittable_image_ids = omittable_image_ids or set()
-        protected_ids = protected_ids or set()
         ordered = order_context_messages(records)
         if [message.id for message in ordered] != [message.id for message in records]:
             context.diagnostics.append(
@@ -210,9 +195,7 @@ class ContextAssembler:
                 )
                 continue
             if message.role == "user":
-                content = await self._model_content(
-                    message, profile, context, omittable_image_ids, protected_ids
-                )
+                content = await self._model_content(message, profile, context, omittable_image_ids)
                 if content:
                     selected_skills = [
                         identifier
@@ -263,12 +246,8 @@ class ContextAssembler:
                 while index < len(records) and records[index].role == "tool":
                     group.append(records[index])
                     index += 1
-                native_group = await self._tool_group(
-                    group, profile, context, omittable_image_ids, protected_ids
-                )
+                native_group = await self._tool_group(group, profile, context, omittable_image_ids)
                 if native_group is None:
-                    if protected_ids.intersection(item.id for item in group):
-                        raise ProtectedContextIncompatible([item.id for item in group])
                     self._omit(
                         context,
                         group,
@@ -285,9 +264,7 @@ class ContextAssembler:
                     }
                 )
             else:
-                content = await self._model_content(
-                    message, profile, context, omittable_image_ids, protected_ids
-                )
+                content = await self._model_content(message, profile, context, omittable_image_ids)
                 if content:
                     self._append(context, [AIMessage(content=content, id=message.id)], [message.id])
                 else:
@@ -363,7 +340,6 @@ class ContextAssembler:
         profile: ModelProfile,
         context: PreparedContext,
         omittable: set[str],
-        protected: set[str],
     ) -> list[str | dict[str, Any]]:
         projected = message
         while True:
@@ -372,8 +348,6 @@ class ContextAssembler:
             except ServiceError as error:
                 if error.code != ErrorCode.MODEL_CAPABILITY_UNSUPPORTED:
                     raise
-                if message.id in protected:
-                    raise ProtectedContextIncompatible([message.id]) from error
                 if message.id not in omittable:
                     raise
                 skipped = [
@@ -473,7 +447,6 @@ class ContextAssembler:
         profile: ModelProfile,
         context: PreparedContext,
         omittable: set[str],
-        protected: set[str],
     ) -> list[BaseMessage] | None:
         if not profile.tool_calling:
             return None
@@ -545,9 +518,7 @@ class ContextAssembler:
                         raise ServiceError(
                             ErrorCode.DEPENDENCY_CONFLICT, "The MCP result identity changed.", 409
                         )
-                    restored = self._tool_images(
-                        restored, message, profile, context, omittable, protected
-                    )
+                    restored = self._tool_images(restored, message, profile, context, omittable)
                     results.append(
                         restored.model_copy(update={"id": message.id + ":" + block.block_id})
                     )
@@ -566,9 +537,7 @@ class ContextAssembler:
             return None
         return [
             AIMessage(
-                content=await self._model_content(
-                    assistant, profile, context, omittable, protected
-                ),
+                content=await self._model_content(assistant, profile, context, omittable),
                 id=assistant.id,
                 tool_calls=calls,
                 invalid_tool_calls=invalid_calls,
@@ -583,9 +552,8 @@ class ContextAssembler:
         profile: ModelProfile,
         context: PreparedContext,
         omittable: set[str],
-        protected: set[str],
     ) -> ToolMessage:
-        if source.id not in omittable | protected or not isinstance(native.content, list):
+        if source.id not in omittable or not isinstance(native.content, list):
             return native
         skipped = {
             index
@@ -600,8 +568,6 @@ class ContextAssembler:
         }
         if not skipped:
             return native
-        if source.id in protected:
-            raise ProtectedContextIncompatible([source.id])
         context.diagnostics.append(
             Diagnostic(
                 code="historical_image_omitted",

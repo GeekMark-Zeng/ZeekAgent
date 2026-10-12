@@ -759,8 +759,6 @@ Perplexity 可显式使用 Chat/Responses 两条路线，函数工具需 Respons
 |---|---|---|---|
 | GET | `/api/v1/sessions/{session_id}/context` | 读取会话最近实际模型输入记录 | [getSessionContext](../api/api-reference.md#getsessioncontext) |
 | GET | `/api/v1/invocations/{invocation_id}/context` | 读取调用最近实际模型输入记录 | [getInvocationContext](../api/api-reference.md#getinvocationcontext) |
-| GET | `/api/v1/sessions/{session_id}/context/pins` | 读取固定消息集合 | [getContextPins](../api/api-reference.md#getcontextpins) |
-| PUT | `/api/v1/sessions/{session_id}/context/pins` | 替换固定消息集合 | [setContextPins](../api/api-reference.md#setcontextpins) |
 | POST | `/api/v1/sessions/{session_id}/context/compressions` | 预览或应用上下文压缩 | [compressContext](../api/api-reference.md#compresscontext) |
 | POST | `/api/v1/sessions/{session_id}/context/clear` | 清除有效上下文并保留历史 | [clearContext](../api/api-reference.md#clearcontext) |
 
@@ -1438,3 +1436,8 @@ Run、图 Attempt 与意图阶段可返回明确的结构化输出错误分类�
 ### 2026-09-19：Shell能力与消息封存
 
 模型侧Shell工具声明与冻结/实时权限及委派范围一致，公开Context包含可读阻塞原因。消息消费与收尾封存串行化，避免报告完成后又因迟到增量使Run失败。API维持rc.72，权限未放宽。见[Shell与封存排查](shell-permissions.md)。
+
+
+## 2026-10-13：消息固定能力移除
+
+删除消息固定读写接口、持久化选择和压缩／工具投影特殊分支。数据库格式 current-3，OpenAPI rc.81；无升级兼容，开发数据库经用户同意重置。历史、摘要来源、分叉、回放和任务文件归属仍然保留。Studio 执行详情面板同时移除，未知执行结果恢复操作按需在主会话中出现。已验证受影响的上下文、压缩、分叉、回放和导入导出链路。

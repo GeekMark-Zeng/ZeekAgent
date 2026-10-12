@@ -4698,8 +4698,6 @@ system_keyring 使用系统保存的主密钥，并在数据库中保存密文�
 |---|---|---|
 | `GET` | `/sessions/{session_id}/context` | [getSessionContext](#getsessioncontext) |
 | `GET` | `/invocations/{invocation_id}/context` | [getInvocationContext](#getinvocationcontext) |
-| `GET` | `/sessions/{session_id}/context/pins` | [getContextPins](#getcontextpins) |
-| `PUT` | `/sessions/{session_id}/context/pins` | [setContextPins](#setcontextpins) |
 | `POST` | `/sessions/{session_id}/context/compressions` | [compressContext](#compresscontext) |
 | `POST` | `/sessions/{session_id}/context/clear` | [clearContext](#clearcontext) |
 
@@ -4771,77 +4769,11 @@ system_keyring 使用系统保存的主密钥，并在数据库中保存密文�
 | 500 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID` |
 | 503 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID`, `Retry-After` |
 
-### `getContextPins`
-
-`GET /api/v1/sessions/{session_id}/context/pins` — 读取固定消息 ID 集合
-
-读取固定消息 ID 集合。
-
-**参数**
-
-| 字段 | 位置 | 必填 | 类型 | 说明 |
-|---|---|---|---|---|
-| `session_id` | 路径 | 是 | [Id](api-models.md#id) | 会话 ID；ID 为不透明标识，不用于推导路径。 |
-
-**响应**
-
-| 状态码 | 数据模型 | 响应头 |
-|---|---|---|
-| 200 | `application/json` [ContextPins](api-models.md#contextpins) | `X-Request-ID`, `ETag` |
-| 400 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID` |
-| 403 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID` |
-| 404 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID` |
-| 409 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID` |
-| 410 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID` |
-| 422 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID` |
-| 429 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID`, `Retry-After` |
-| 500 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID` |
-| 503 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID`, `Retry-After` |
-
-### `setContextPins`
-
-`PUT /api/v1/sessions/{session_id}/context/pins` — 替换固定消息 ID 集合
-
-If-Match 检查固定消息集合的版本。固定操作保留合法的工具调用组；固定输入超出模型预算时，运行等待用户输入，不静默丢弃固定消息。 If-Match 必须匹配本操作目标资源的版本，正文 expected_version 须与之一致；审批的 request_version 独立检查，不受此一致性要求约束。版本针对本操作指定的资源，不自动使用父会话版本。
-
-**参数**
-
-| 字段 | 位置 | 必填 | 类型 | 说明 |
-|---|---|---|---|---|
-| `session_id` | 路径 | 是 | [Id](api-models.md#id) | 会话 ID；ID 为不透明标识，不用于推导路径。 |
-| `If-Match` | 请求头 | 是 | 字符串 | 资源的强 ETag，例如 "3"；具体版本目标见本操作说明。 |
-| `Idempotency-Key` | 请求头 | 是 | 字符串 | 同一逻辑修改使用同一键；相同键配合不同语义输入返回 409。 |
-
-**请求正文**：`application/json` → [ContextPinsUpdate](api-models.md#contextpinsupdate)
-
-```json
-{"message_ids":[]}
-```
-
-**响应**
-
-| 状态码 | 数据模型 | 响应头 |
-|---|---|---|
-| 200 | `application/json` [ContextPins](api-models.md#contextpins) | `X-Request-ID`, `ETag` |
-| 400 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID` |
-| 403 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID` |
-| 404 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID` |
-| 409 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID` |
-| 410 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID` |
-| 412 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID` |
-| 413 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID` |
-| 415 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID` |
-| 422 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID` |
-| 428 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID` |
-| 429 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID`, `Retry-After` |
-| 500 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID` |
-| 503 | `application/json` [ErrorResponse](api-models.md#errorresponse) | `X-Request-ID`, `Retry-After` |
-
 ### `compressContext`
 
 `POST /api/v1/sessions/{session_id}/context/compressions` — 预览或应用上下文压缩
 
-预览冻结来源与固定集合，默认 30 分钟有效；生成或应用时历史/Context 修订变化返回 412，过期返回 410。压缩保留窗口之前的完整非固定前缀，没有可压缩前缀返回 422。应用返回 `kind=projection` 的未来上下文。兼容的活动普通对话 Run 返回 `effective_at=next_model_call`，在下一次模型调用边界核对并采用精确前缀；否则返回 `next_turn`。已派发请求不变，暂停的 Run 仍需显式恢复；根工作流、重放、子 Agent 和旧版本 Run 保留原输入。新增固定来源或摘要校验失败时保留原文并记录诊断。GET context 仍返回实际模型调用记录。`tokens_before/after` 为对话投影估算；预览 `usage` 为摘要调用真实用量，缺失不记零。
+预览冻结来源，默认 30 分钟有效；生成或应用时历史/Context 修订变化返回 412，过期返回 410。压缩保留窗口之前的完整前缀，没有可压缩前缀返回 422。应用返回 `kind=projection` 的未来上下文。兼容的活动普通对话 Run 返回 `effective_at=next_model_call`，在下一次模型调用边界核对并采用精确前缀；否则返回 `next_turn`。已派发请求不变，暂停的 Run 仍需显式恢复；根工作流、重放、子 Agent 和旧版本 Run 保留原输入。摘要校验失败时保留原文并记录诊断。GET context 仍返回实际模型调用记录。`tokens_before/after` 为对话投影估算；预览 `usage` 为摘要调用真实用量，缺失不记零。
 
 If-Match 检查有效上下文版本。apply 必须提供匹配的预览和 expected_context_version，原始历史保持保留。预览可能调用配置的摘要模型，因此要求幂等键。 If-Match 必须匹配本操作目标资源的版本，正文 expected_version 须与之一致；审批的 request_version 独立检查，不受此一致性要求约束。版本针对本操作指定的资源，不自动使用父会话版本。 必须提供 Idempotency-Key。同一幂等键对应不同语义输入时返回 409。
 
@@ -5091,7 +5023,6 @@ D59–D62：自动记忆检索在每次模型调用前更新，用户/当前项�
 
 ## 固定与清空上下文补充
 
-`getContextPins` / `setContextPins` 已接入。固定列表使用独立 ETag，单次请求最多 10000 个不重复的 message_ids；响应 requested_message_ids 表示原选择，message_ids 表示补齐工具组后的有效集合。分叉中被截断的旧固定组列入 excluded_message_ids。估算在本机完成，固定操作不会额外调用模型，也不回写过去 Context 的固定来源。
 
 `clearContext` 仍校验最近实际 Context 的 ETag 和 expected_context_version。Context 版本在会话内单调分配，避免旧版本碰巧匹配另一次调用。响应 context.kind=projection 表示空的未来投影，source_context_id 指向被清空的实际记录；投影不作为实际模型调用保存。GET Context 只返回 kind=observed，新 epoch 尚未调用模型时仍返回 404。
 

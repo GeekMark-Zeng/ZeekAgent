@@ -195,8 +195,6 @@
 | updateDebugState | debugState | edit | Available |
 | getSessionContext | sessionContext | read | Available |
 | getInvocationContext | invocationContext | read | Available |
-| getContextPins | contextPins | read | Available |
-| setContextPins | contextPins | edit | Available |
 | compressContext | sessionContext | compress | Available |
 | clearContext | sessionContext | clear | Available |
 | listCommands | commands | list | Available |

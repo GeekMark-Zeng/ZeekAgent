@@ -54,7 +54,7 @@ it("renders user and agent messages without role-dependent avatars", () => {
   expect(container.querySelector(".avatar")).toBeNull();
 });
 
-it("keeps message actions without per-action timestamps or agent identity labels", () => {
+it("keeps completed Agent actions without per-action timestamps or identity labels", () => {
   const createdAt = "2026-09-20T00:58:00Z";
   const { container } = show(
     <>
@@ -69,6 +69,8 @@ it("keeps message actions without per-action timestamps or agent identity labels
             id: `m${index}`,
             ...author,
             created_at: createdAt,
+            session_id: "s1",
+            status: "completed",
             content_blocks: [{ type: "text", text: "Task output" }],
           }}
         />
@@ -82,7 +84,7 @@ it("keeps message actions without per-action timestamps or agent identity labels
   expect(times).toHaveLength(0);
   expect(
     screen.getAllByRole("button", { name: "Fork from message" }),
-  ).toHaveLength(3);
+  ).toHaveLength(2);
   expect(screen.getAllByText("Task output")).toHaveLength(3);
 });
 

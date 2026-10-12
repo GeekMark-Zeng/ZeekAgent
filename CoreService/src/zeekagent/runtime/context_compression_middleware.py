@@ -13,7 +13,6 @@ from langchain_core.messages import (
     message_to_dict,
 )
 from langchain_core.messages.utils import count_tokens_approximately
-from sqlalchemy import select
 
 from zeekagent.application.artifacts import ArtifactService
 from zeekagent.application.context_artifacts import publish_context_artifact
@@ -23,7 +22,6 @@ from zeekagent.domain.contexts import ContextSource
 from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.runs import Run, RunConfiguration
 from zeekagent.domain.serialization import canonical_json, content_digest, new_id
-from zeekagent.persistence.conversation_tables import session_messages
 from zeekagent.runtime.context_limits import ContextInputLimit, estimate_input
 from zeekagent.runtime.context_partition import ContextGroup, partition_context
 from zeekagent.runtime.context_records import context_records
@@ -66,7 +64,7 @@ class ContextCompressionMiddleware(AgentMiddleware[AgentState[Any], Any]):
         self.observer.context_diagnostics = [
             item
             for item in self.observer.context_diagnostics
-            if item.code not in {"pinned_context_too_large", "protected_context_too_large"}
+            if item.code != "protected_context_too_large"
         ]
         messages = list(request.messages)
         overhead = estimate_input(
@@ -77,27 +75,14 @@ class ContextCompressionMiddleware(AgentMiddleware[AgentState[Any], Any]):
             records = await context_records(
                 connection, self.run.session_id, self.configuration.context_epoch
             )
-            pinned = set(
-                await connection.scalars(
-                    select(session_messages.c.message_id).where(
-                        session_messages.c.session_id == self.run.session_id,
-                        session_messages.c.context_epoch == self.configuration.context_epoch,
-                        session_messages.c.pinned.is_(True),
-                    )
-                )
-            )
         messages = await restore_summary_sources(
             list(messages),
             artifacts=self.artifacts,
             session_id=self.run.session_id,
-            records=records,
-            pinned=pinned,
             observer=self.observer,
-            profile=binding.profile,
-            max_projection_bytes=self.runner.driver.settings.max_request_bytes,
         )
         messages = await adopt_manual_summary(
-            self.artifacts, self.run, self.configuration, self.observer, records, pinned, messages
+            self.artifacts, self.run, self.configuration, self.observer, records, messages
         )
 
         async def dispatch(
@@ -153,7 +138,6 @@ class ContextCompressionMiddleware(AgentMiddleware[AgentState[Any], Any]):
                     key=key,
                     turn_ids=turn_ids or (self.run.turn_id,),
                     tokens=estimate_input([list(group)], {}).total,
-                    pinned=bool(pinned.intersection(item.id for item in sources[key])),
                     user_input=isinstance(group[0], HumanMessage),
                 )
             )

@@ -15,7 +15,6 @@ from zeekagent.domain.runs import Run, RunConfiguration
 class SummarySourceMetadata:
     version: int
     digest: str
-    pinned: bool
     ordinal: int
 
 
@@ -69,8 +68,6 @@ async def reuse_summaries(
             != (source.version, source.digest)
             for source in candidate.sources
         ):
-            continue
-        if any(metadata[identifier].pinned for identifier in identities):
             continue
         try:
             native = await load_summary(artifacts, candidate)

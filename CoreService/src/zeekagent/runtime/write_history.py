@@ -27,9 +27,7 @@ class CompletedWrite:
     receipt: dict[str, Any]
 
 
-def completed_writes(
-    messages: list[AnyMessage], protected_ids: set[str]
-) -> dict[str, list[CompletedWrite]]:
+def completed_writes(messages: list[AnyMessage]) -> dict[str, list[CompletedWrite]]:
     """Only pair unambiguous fully resolved exchanges with successful native receipts."""
     counts = Counter(
         call.get("id")
@@ -43,11 +41,7 @@ def completed_writes(
             results[message.tool_call_id].append(index)
     groups: dict[str, list[CompletedWrite]] = defaultdict(list)
     for index, message in enumerate(messages):
-        if (
-            not isinstance(message, AIMessage)
-            or message.id in protected_ids
-            or message.invalid_tool_calls
-        ):
+        if not isinstance(message, AIMessage) or message.invalid_tool_calls:
             continue
         if any(
             not isinstance(identifier := call.get("id"), str)
@@ -78,7 +72,6 @@ def completed_writes(
                 or paths[path] != 1
                 or not isinstance(result, ToolMessage)
                 or result.status == "error"
-                or result.id in protected_ids
                 or not isinstance(result.content, str)
             ):
                 continue
@@ -194,14 +187,13 @@ async def project_write_history(
     *,
     artifacts: ArtifactService,
     session_id: str,
-    protected_ids: set[str],
     publish: Callable[[dict[str, Any]], Awaitable[str]],
     max_snapshot_bytes: int = MAX_INLINE_SNAPSHOT_BYTES,
 ) -> tuple[list[AnyMessage], list[Diagnostic]]:
     projected = list(messages)
     diagnostics = []
     replacements: dict[int, dict[str, dict[str, Any]]] = defaultdict(dict)
-    for path, group in completed_writes(messages, protected_ids).items():
+    for path, group in completed_writes(messages).items():
         if len(group) < 2:
             continue
         latest = group[-1]

@@ -193,8 +193,6 @@ rc.79：新增 AgentTask、AgentTaskContract、AgentTaskSummary、AgentTaskPage�
 | [ContextSource](#contextsource) | context |
 | [ContextSettings](#contextsettings) | context |
 | [Context](#context) | configuration |
-| [ContextPins](#contextpins) | configuration |
-| [ContextPinsUpdate](#contextpinsupdate) | configuration |
 | [CompressionPreview](#compressionpreview) | configuration |
 | [ContextCompression](#contextcompression) | configuration |
 | [CompressionResult](#compressionresult) | configuration |
@@ -2517,7 +2515,6 @@ refresh_token 和 expires_at 可以省略，显式 null 拒绝。expires_at 必�
 | `context_epoch` | integer | 是 | - |  minimum=0 |
 | `model_ref` | string / null | 否 | - |  |
 | `message_ids` | array<[Id](api-models.md#id)> | 是 | - |  |
-| `pinned_message_ids` | array<[Id](api-models.md#id)> | 是 | - |  |
 | `memory_ids` | array<[Id](api-models.md#id)> | 是 | - |  |
 | `skill_names` | array<string> | 是 | - |  |
 | `usage` | [Usage](api-models.md#usage) | 是 | - |  |
@@ -2546,24 +2543,6 @@ refresh_token 和 expires_at 可以省略，显式 null 拒绝。expires_at 必�
 | `has_more` | boolean | 是 | 当前水位之后是否还有记录 |
 
 同一模型尝试的用量更新会提升其版本；客户端按 Context ID 合并新版本，不应把更新误记为一次新输入。该接口读取已有来源记录，不保存原始提示词副本。
-
-### `ContextPins`
-
-| 字段 | 类型 | 必填 | 默认值 | 说明 |
-|---|---|---|---|---|
-| `version` | integer | 是 | - |  minimum=1 |
-| `message_ids` | array<[Id](api-models.md#id)> | 是 | - |  |
-| `estimated_tokens` | integer | 是 | - |  minimum=0 |
-
-允许额外字段
-
-### `ContextPinsUpdate`
-
-| 字段 | 类型 | 必填 | 默认值 | 说明 |
-|---|---|---|---|---|
-| `message_ids` | array<[Id](api-models.md#id)> | 是 | - |  |
-
-拒绝未声明字段
 
 ### `CompressionPreview`
 
@@ -4373,7 +4352,6 @@ Checkpoint 新增必需的 source_run_id 与 generation。Context 新增默认�
 
 Context 新增 kind，值为 observed 或 projection，默认 observed。读取接口只返回实际调用的 observed；clear 返回明确标记的空 projection，不含伪造的模型 attempt。ContextClearResult 的 source_context_id 标明原实际记录。
 
-ContextPins 除 version、message_ids、estimated_tokens 外，返回 context_epoch、requested_message_ids、message_sources 和 excluded_message_ids。固定工具组时保留整组，估算对应展开后的实际集合。分叉截断的旧固定组可以明确排除；新 PUT 请求中的不可用消息仍返回冲突。ContextPinsUpdate 的 message_ids 保持唯一，单次最多 10000 项。
 
 
 ### ContextSettings

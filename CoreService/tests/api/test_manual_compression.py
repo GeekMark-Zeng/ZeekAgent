@@ -129,20 +129,13 @@ async def test_expired_preview_is_not_applied(compression, monkeypatch):
     assert response.json()["error"]["code"] == "preview_expired"
 
 
-@pytest.mark.parametrize("change", ["pin", "new_turn", "clear"])
+@pytest.mark.parametrize("change", ["new_turn", "clear"])
 async def test_applying_a_preview_rejects_changed_context(compression, change):
     _, client, _, session, _, _, url, headers, body = compression
     response = await client.post(url, json=body, headers=headers)
     assert response.status_code == 200, response.text
     preview = response.json()["preview"]
-    if change == "pin":
-        altered = await client.put(
-            f"/api/v1/sessions/{session}/context/pins",
-            json={"message_ids": [preview["source_message_ids"][0]]},
-            headers={"If-Match": '"1"', "Idempotency-Key": "pin"},
-        )
-        assert altered.status_code == 200, altered.text
-    elif change == "new_turn":
+    if change == "new_turn":
         created = await create_turn(client, session, "changed")
         await wait_status(client, created.json()["run_id"], {"succeeded"})
     else:

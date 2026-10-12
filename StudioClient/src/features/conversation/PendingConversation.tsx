@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { MarkdownMessage } from "../../MarkdownMessage";
+import { MessageView } from "./MessageView";
 import { Localized } from "../../i18n";
-import { records, text, type RecordValue } from "../../state/records";
+import { type RecordValue } from "../../state/records";
 
 export function PendingConversation({ input }: { input: RecordValue }) {
+  const [submittedAt] = useState(() => new Date().toISOString());
   const [elapsed, setElapsed] = useState(0);
   useEffect(() => {
     const began = Date.now();
@@ -16,18 +17,9 @@ export function PendingConversation({ input }: { input: RecordValue }) {
   return (
     <Localized>
       <div className="pending-first-message">
-        <article className="message user">
-          <div className="message-content">
-            <header>
-              <strong>You</strong>
-            </header>
-            {records(input.content_blocks)
-              .filter((block) => block.type === "text")
-              .map((block, index) => (
-                <MarkdownMessage key={index} text={text(block.text)} />
-              ))}
-          </div>
-        </article>
+        <MessageView
+          message={{ ...input, role: "user", created_at: submittedAt }}
+        />
         <div
           className="submission-state"
           role="status"

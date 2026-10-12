@@ -1,6 +1,6 @@
 # CoreService HTTP operation inventory
 
-Generated from OpenAPI 1.0.0-rc.80; 162 operations, 121 paths, 326 models.
+Generated from OpenAPI 1.0.0-rc.81; 160 operations, 120 paths, 324 models.
 
 This inventory proves contract availability, not feature implementation or acceptance. See feature-coverage.md and tasks.md.
 
@@ -148,8 +148,6 @@ This inventory proves contract availability, not feature implementation or accep
 | updateDebugState | POST | `/api/v1/runs/{run_id}/debug/updates` | Debug |
 | getSessionContext | GET | `/api/v1/sessions/{session_id}/context` | Context |
 | getInvocationContext | GET | `/api/v1/invocations/{invocation_id}/context` | Context |
-| getContextPins | GET | `/api/v1/sessions/{session_id}/context/pins` | Context |
-| setContextPins | PUT | `/api/v1/sessions/{session_id}/context/pins` | Context |
 | compressContext | POST | `/api/v1/sessions/{session_id}/context/compressions` | Context |
 | clearContext | POST | `/api/v1/sessions/{session_id}/context/clear` | Context |
 | listCommands | GET | `/api/v1/commands` | Commands |

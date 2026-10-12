@@ -1,4 +1,4 @@
-"""Turn tiers are soft retention targets while pins and complete groups remain protected."""
+"""Turn tiers are soft targets; current input and complete groups stay protected."""
 
 from zeekagent.domain.context_compression import ContextSettings
 from zeekagent.runtime.context_partition import ContextGroup, partition_context
@@ -31,28 +31,25 @@ def test_turn_tiers_count_user_turns_instead_of_messages():
     assert all(int(group.turn_ids[0]) >= 40 for group in result.retained)
 
 
-def test_actual_budget_shortens_recent_window_without_splitting_groups_or_losing_pins():
-    groups = [
-        ContextGroup(str(turn), (str(turn),), 600, pinned=turn == 0, user_input=True)
-        for turn in range(60)
-    ]
+def test_actual_budget_shortens_recent_window_without_splitting_groups_or_losing_current_input():
+    groups = [ContextGroup(str(turn), (str(turn),), 600, user_input=True) for turn in range(60)]
     result = plan(groups)
     assert result.blocked is None
-    assert groups[0] in result.retained and groups[-1] in result.retained
+    assert groups[0] in result.summarized and groups[-1] in result.retained
     assert len(result.retained) < 20
     assert sum(group.tokens for group in result.retained) + result.summary_token_budget <= 9800
     assert set(result.retained).isdisjoint(result.summarized)
     assert set(result.retained) | set(result.summarized) == set(groups)
 
 
-def test_oversized_pin_blocks_without_planning_a_summary():
+def test_oversized_current_input_blocks_without_planning_a_summary():
     result = plan(
         [
-            ContextGroup("pinned", ("0",), 9900, pinned=True),
+            ContextGroup("large-input", ("59",), 9900, user_input=True),
             ContextGroup("user", ("59",), 10, user_input=True),
         ]
     )
-    assert result.blocked == "pinned_context_too_large"
+    assert result.blocked == "protected_context_too_large"
     assert result.summarized == ()
 
 
@@ -71,7 +68,7 @@ def test_small_context_does_not_trigger_automatic_compression():
 
 
 def test_protected_context_that_exactly_fits_does_not_require_an_impossible_summary():
-    groups = (ContextGroup("user", ("59",), 9800, pinned=True, user_input=True),)
+    groups = (ContextGroup("user", ("59",), 9800, user_input=True),)
     result = plan(groups)
     assert result.blocked is None
     assert result.retained == groups and result.summarized == ()

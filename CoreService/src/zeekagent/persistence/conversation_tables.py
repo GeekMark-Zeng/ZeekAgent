@@ -4,7 +4,6 @@ from typing import Any
 
 from sqlalchemy import (
     JSON,
-    Boolean,
     Column,
     ForeignKey,
     Index,
@@ -65,7 +64,6 @@ sessions = Table(
     Column("purged_at", String),
     Column("deletion_job_id", String),
     Column("context_epoch", Integer, nullable=False, server_default="0"),
-    Column("pin_version", Integer, nullable=False, server_default="1"),
     Column("context_revision", Integer, nullable=False, server_default="0"),
 )
 
@@ -105,7 +103,6 @@ session_messages = Table(
     Column("message_id", String, ForeignKey("zeek_messages.id"), nullable=False),
     Column("inherited_from", String, ForeignKey("zeek_sessions.id")),
     Column("frozen_version", Integer),
-    Column("pinned", Boolean, nullable=False, server_default="0"),
     Column("context_epoch", Integer, nullable=False, server_default="0"),
 )
 

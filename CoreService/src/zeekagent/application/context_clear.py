@@ -67,7 +67,6 @@ class ContextClearService:
                 .where(sessions.c.id == session_id)
                 .values(
                     context_epoch=epoch,
-                    pin_version=sessions.c.pin_version + 1,
                     version=sessions.c.version + 1,
                     updated_at=now.isoformat(),
                 )
