@@ -54,6 +54,8 @@ async def test_manifest_hints_are_bounded_data_and_never_expose_script_bodies(tm
     )
     assert facts["execution_os"] == "linux" and facts["shell_default"] == "sh"
     assert facts["shell_working_directory"] == "/workspace"
+    assert facts["command_forms"] == ["program_argv", "shell_script"]
+    assert facts["shell_availability_probed"] is False
     assert facts["manifests"] == [
         {
             "path": "package.json",

@@ -200,6 +200,7 @@ class AgentTaskTools:
         await AgentTaskMailbox(self.repository).requeue_if_pending(connection, task)
 
     def register(self) -> None:
+        capacity = Limits.model_validate(self.parent.configuration.limits).subagents_per_run
         specifications: list[
             tuple[
                 str,
@@ -214,7 +215,10 @@ class AgentTaskTools:
                 self.start,
                 "Start an independent bounded task and immediately return its durable handle. "
                 "Declare acceptance criteria, non-goals, dependencies and exact writable files. "
-                "Use only when work can be isolated and coordination overhead is justified.",
+                f"At most {capacity} child tasks run concurrently in this run, shared with "
+                "read-only specialists; excess tasks queue. Dispatch useful independent tasks "
+                "together before waiting. Add depends_on only when an accepted output is needed, "
+                "not merely because tasks share an interface. Keep tiny or coupled work local.",
             ),
             (
                 "get_agent_tasks",

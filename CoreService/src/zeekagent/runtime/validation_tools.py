@@ -3,7 +3,7 @@
 import asyncio
 import sys
 from pathlib import Path
-from typing import TYPE_CHECKING, Annotated, Any, Literal
+from typing import TYPE_CHECKING, Annotated, Any
 
 from pydantic import Field, JsonValue
 from sqlalchemy import select
@@ -13,10 +13,10 @@ from zeekagent.application.working_copies import owned_thread
 from zeekagent.configuration.session_permissions import current_permissions
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.file_snapshots import SnapshotBlob
-from zeekagent.domain.models import Limits, StrictModel
+from zeekagent.domain.models import Limits
 from zeekagent.domain.operation_receipts import process_receipt
 from zeekagent.domain.operations import ExecutionContext, Operation
-from zeekagent.domain.processes import ShellInput
+from zeekagent.domain.processes import CommandInput, ShellInput
 from zeekagent.domain.serialization import content_digest
 from zeekagent.domain.working_copies import WorkingCopy
 from zeekagent.integrations.file_reads import ReadOnlyFiles
@@ -27,7 +27,7 @@ from zeekagent.persistence.working_copy_tables import file_snapshots
 from zeekagent.persistence.workspace_git import CaptureControl
 from zeekagent.runtime.policy import SteeringBoundary
 from zeekagent.runtime.process_tools import process_summary
-from zeekagent.runtime.shell_tools import shell_command
+from zeekagent.runtime.shell_tools import saved_command_argv, shell_command
 from zeekagent.runtime.task_file_policy import authorize_task_tool, candidate_snapshot
 from zeekagent.runtime.task_read_view import TaskReadView
 
@@ -39,13 +39,11 @@ VALIDATION_DESCRIPTION = (
     "access. Only private scratch is writable; use ZEEK_VALIDATION_SCRATCH for caches and outputs. "
     "Commands are foreground and return real process and snapshot receipts. Unsupported isolation "
     "fails without host fallback. Test files must already exist in your assigned input snapshot."
+    " Prefer program and argv for direct test runners; shell scripts undergo startup preflight."
 )
 
 
-class ValidationInput(StrictModel):
-    command: Annotated[str, Field(min_length=1, max_length=32768)]
-    cwd: Annotated[str, Field(min_length=1, max_length=4096)] = "."
-    shell: Literal["default", "powershell", "cmd", "bash", "sh"] = "default"
+class ValidationInput(CommandInput):
     timeout_seconds: Annotated[int, Field(strict=True, ge=1, le=600)] | None = None
 
 
@@ -103,24 +101,31 @@ class ValidationTools:
             )
         arguments = request.model_dump(mode="json")
         await self.authorize(arguments)
-        argv = await asyncio.to_thread(shell_command, ShellInput.model_validate(arguments))
         timeout = (
             request.timeout_seconds
             or Limits.model_validate(tools.configuration.limits).tool_timeout_seconds
         )
-        request_digest = content_digest(
-            {
-                "arguments": arguments,
-                "argv": [str(item) for item in argv],
-                "root": copy.root_path,
-                "timeout_seconds": timeout,
-                "scope": "readonly_snapshot",
-            }
-        )
         previous = await self.service.operations.find_run_operation(tools.run.id, call.logical_key)
+        argv = (
+            saved_command_argv(previous, arguments)
+            if previous is not None
+            else await asyncio.to_thread(shell_command, ShellInput.model_validate(arguments))
+        )
+
+        def digest() -> str:
+            return content_digest(
+                {
+                    "arguments": arguments,
+                    "argv": [str(item) for item in argv],
+                    "root": copy.root_path,
+                    "timeout_seconds": timeout,
+                    "scope": "readonly_snapshot",
+                }
+            )
+
         if previous is not None:
             call.operation = previous
-            if previous.normalized_action.get("request_digest") != request_digest:
+            if previous.normalized_action.get("request_digest") != digest():
                 raise ServiceError(
                     ErrorCode.DEPENDENCY_CONFLICT, "The saved validation command changed.", 409
                 )
@@ -162,7 +167,10 @@ class ValidationTools:
                 denied_paths=tuple(denied_paths),
             )
             try:
-                await executor.preflight(argv, cwd, timeout_seconds=timeout)
+                if previous is None and request.command is not None:
+                    argv = await executor.prepare_shell(argv, cwd, timeout_seconds=timeout)
+                else:
+                    await executor.preflight(argv, cwd, timeout_seconds=timeout)
             except OSError as error:
                 raise ServiceError(
                     ErrorCode.DEPENDENCY_UNAVAILABLE,
@@ -177,7 +185,7 @@ class ValidationTools:
                         "tool": "run_validation",
                         "arguments": arguments,
                         "argv": [str(item) for item in argv],
-                        "request_digest": request_digest,
+                        "request_digest": digest(),
                         "execution_scope": "readonly_snapshot",
                         "before_snapshot_id": snapshot["snapshot_id"],
                         "after_snapshot_id": snapshot["snapshot_id"],

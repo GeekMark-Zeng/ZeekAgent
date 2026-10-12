@@ -29,6 +29,7 @@ from zeekagent.integrations.file_writes import FileWrites, PreparedFileWrite
 from zeekagent.persistence.artifact_tables import artifacts
 from zeekagent.persistence.operation_tables import operations
 from zeekagent.persistence.transactions import Database
+from zeekagent.persistence.validation_boundaries import isolated_workspace_operations
 from zeekagent.persistence.working_copy_tables import file_snapshots
 from zeekagent.persistence.workspace_capture import CapturedTree, StableCapture
 from zeekagent.persistence.workspace_git import CaptureControl, Repository
@@ -51,15 +52,20 @@ async def mutated_paths(database: Database, copy_id: str) -> tuple[str, ...]:
             .scalars()
             .all()
         )
-    return tuple(
-        sorted(
-            {
-                str(value["target"]["path"])
-                for value in values
-                if value["normalized_action"].get("tool") in WRITE_TOOLS
-            }
-        )
-    )
+    paths = set()
+    for value in values:
+        action = value["normalized_action"]
+        if action.get("tool") in WRITE_TOOLS:
+            paths.add(str(value["target"]["path"]))
+        elif action.get("tool") == "apply_command_changes":
+            changes = action.get("changes", [])
+            for item in changes:
+                before, after = item.get("before_state"), item.get("after_state")
+                if (before and before.get("kind") == "file") or (
+                    after and after.get("kind") == "file"
+                ):
+                    paths.add(str(item["path"]))
+    return tuple(sorted(paths))
 
 
 @dataclass
@@ -133,6 +139,7 @@ class FileMutationService:
                 )
         async with self.database.engine.connect() as connection:
             await require_idle_processes(connection, copy.id)
+            private_operations = await isolated_workspace_operations(connection, copy.id)
             unknown = await connection.scalar(
                 select(operations.c.id)
                 .where(
@@ -141,7 +148,8 @@ class FileMutationService:
                     operations.c.status.in_(["running", "unknown"]),
                     operations.c.snapshot_json["normalized_action"]["tool"]
                     .as_string()
-                    .in_((*WRITE_TOOLS, "run_shell")),
+                    .in_((*WRITE_TOOLS, "run_shell", "apply_command_changes")),
+                    operations.c.id.not_in(private_operations),
                 )
                 .limit(1)
             )

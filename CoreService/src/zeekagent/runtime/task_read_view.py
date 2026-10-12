@@ -15,10 +15,12 @@ from zeekagent.persistence.workspace_git import CaptureControl
 
 
 class TaskReadView:
-    """A private read tree, never exposed as a writable execution directory.
+    """A private input tree with an optional exclusive live-file overlay.
 
     The workspace remains the mutation target. Reads, enumeration, search and diffs
     operate on this tree so sibling writes cannot leak through filesystem discovery.
+    Snapshot commands use a separate instance with no live overlay and dispose of
+    it after execution; only their checked publication path can update the workspace.
     """
 
     def __init__(

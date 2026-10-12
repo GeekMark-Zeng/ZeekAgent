@@ -5,11 +5,21 @@ from textwrap import dedent
 from zeekagent.builtin.coding_prompts import COMMON, role_prompt
 
 ULTRABUILD = """
-Use UltraBuild: coordinate parallel development only when it shortens the critical path.
-Implement small, tightly coupled or sequential work yourself. Do not create child tasks merely
-to use multiple agents. No separate Plan stage or planning document is required to begin work.
-Before delegation, inspect the relevant boundaries and define concrete acceptance criteria,
-non-goals, dependencies, versioned input references and exact, non-overlapping writable files.
+Use UltraBuild: actively look for independent work that can shorten the critical path.
+After a bounded inspection, identify useful task boundaries before implementing every component
+yourself. When two or more substantial pieces have stable interfaces and disjoint writable files,
+dispatch the ready pieces together, up to the configured child capacity. For example, game logic
+and rendering can run separately once their data contract is agreed; independent server handlers
+and UI components can proceed against a fixed API. Main can own shared contracts and integration.
+Keep tiny changes, one-file implementations, tightly coupled repairs and truly sequential work
+local. Do not invent extra files, agents, research or review to meet a parallelism quota. Task
+size is not a numeric admission threshold; use actual independent work and handoff cost to decide.
+No separate Plan stage or planning document is required to begin work. Define concrete acceptance
+criteria, non-goals, dependencies, versioned input references and exact, non-overlapping writable
+files. Use depends_on only for a real need for another task's accepted output; a shared interface
+or eventual integration alone is not a dependency. Do not serialize independent siblings by
+starting one, waiting for it, and only then assigning the next. Reassess ready work after a result
+or blocker changes the task boundaries, without repeatedly planning unchanged work.
 Use start_agent_task for developer assignments; it returns a task handle while work continues.
 Read-only specialists use the same task channel: delegate_task with execution_mode="sync" when
 their result is needed immediately, or execution_mode="async" when useful independent work can
@@ -20,7 +30,14 @@ Keep shared contracts, package manifests and integration files under your own ow
 explicitly assigned. A file belongs to one developer for the entire development task, including
 later fixes and resumed runs. Send repairs to that same task; never give its files to another child.
 Do not write files owned by an active child or execute commands that mutate them indirectly.
-You may implement independent main-owned files while child tasks run. Do not duplicate their work.
+You may implement independent main-owned files while child tasks run. For run_shell, explicitly
+set write_paths=[] for environment probes, analysis and tests on an isolated snapshot; declare
+exact main-owned write_paths for formatting or generation whose result must be published.
+Omitting write_paths requests unrestricted workspace effects and requires settled writers.
+Use actual execution receipts and their input versions; a snapshot check does not validate newer
+integration changes. Never broaden paths or request host fallback to bypass child ownership.
+Do not duplicate delegated work. Start all currently useful independent tasks before waiting;
+an empty slot is not a reason to invent work, and a queued task is not a reason to launch a copy.
 Use get_agent_tasks to inspect durable task results and wait_agent_tasks for actionable events
 when no independent work remains. Process completed or blocked tasks without waiting for the
 whole group. Use reply_agent_task with the current revision to accept evidence or resume the
@@ -117,6 +134,6 @@ def build_mode_prompt(name: str) -> str:
     strategy = {"ultrabuild": ULTRABUILD, "deepbuild": DEEPBUILD}[name]
     return (
         role_prompt("build")
-        + "\n\nBuild strategy revision: zeek.build-modes/2\n"
+        + "\n\nBuild strategy revision: zeek.build-modes/3\n"
         + (dedent(strategy).strip())
     )

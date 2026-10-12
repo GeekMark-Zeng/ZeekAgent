@@ -7,7 +7,7 @@ import {
   type RecordValue,
 } from "../../state/records";
 import { contextAgentName } from "./context-owners";
-import { toolPresentation } from "./tool-presentation";
+import { commandPresentation, toolPresentation } from "./tool-presentation";
 
 export type TraceCategory = "input" | "context" | "tool" | "response";
 export type TraceFilter = TraceCategory | "all";
@@ -78,7 +78,7 @@ export function traceStatus(value: unknown): string {
 function blockPreview(block: RecordValue): string {
   const data = record(block.data);
   return concise(
-    text(data.command) ||
+    commandPresentation(data)?.preview ||
       text(data.path) ||
       text(data.query) ||
       text(block.text) ||

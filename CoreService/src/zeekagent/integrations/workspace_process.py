@@ -18,8 +18,25 @@ from zeekagent.integrations.native_process import (
     ProcessResult,
     process_environment,
 )
+from zeekagent.integrations.shell_runtime import (
+    ShellRuntimeUnavailable,
+    shell_candidates,
+    shell_probe,
+)
 
 MXC_SHA256 = "8a6d1db4dd1846981127d9014741be18b094d07be967765dff6754bda1d40259"
+UI_CAPABILITIES = (
+    "canBlockClipboardRead",
+    "canBlockClipboardWrite",
+    "canBlockInputInjection",
+    "canBlockInputMethodChanges",
+    "canBlockExternalUiObjects",
+    "canBlockGlobalUiNamespace",
+    "canBlockDesktopSwitching",
+    "canBlockLogoffOrShutdown",
+    "canBlockSystemParameterChanges",
+    "canBlockDisplaySettingsChanges",
+)
 
 
 def workspace_executor_binary() -> Path:
@@ -31,7 +48,7 @@ def workspace_executor_binary() -> Path:
     return binary
 
 
-def toolchain_roots(argv: list[str], cwd: Path) -> list[str]:
+def command_executable(argv: list[str], cwd: Path) -> Path:
     if not argv or any("\x00" in argument for argument in argv):
         raise ValueError("Command arguments must be nonempty and NUL-free.")
     executable = Path(argv[0])
@@ -42,16 +59,49 @@ def toolchain_roots(argv: list[str], cwd: Path) -> list[str]:
         raise OSError(
             "The command executable is not available in the workspace or tool search path."
         )
-    candidates = [Path(sys.base_prefix), Path(sys.prefix), executable.resolve().parent]
+    return executable.resolve(strict=True)
+
+
+def toolchain_roots(
+    argv: list[str], cwd: Path, *, denied_paths: tuple[Path, ...] = ()
+) -> list[str]:
+    executable = command_executable(argv, cwd)
+    if any(executable.is_relative_to(path) for path in denied_paths):
+        raise OSError("The command executable is inside a denied source workspace.")
+    # A selected executable is not permission to read its containing directory. The
+    # service runtime and recognized system installations are the only recursive grants.
+    candidates = [Path(sys.base_prefix), Path(sys.prefix)]
     if root := os.environ.get("SYSTEMROOT"):
         candidates.append(Path(root))
-    for name in ("node", "python", "python3", "pwsh", "powershell", "git", "dotnet"):
-        if installed := shutil.which(name):
-            candidates.append(Path(installed).resolve().parent)
-    roots = []
+    for name, directory in (
+        ("node", "nodejs"),
+        ("pwsh", "PowerShell"),
+        ("git", "Git"),
+        ("dotnet", "dotnet"),
+    ):
+        installed = shutil.which(name)
+        if installed is None:
+            continue
+        program = Path(installed).resolve(strict=True)
+        for variable in ("ProgramFiles", "ProgramFiles(x86)"):
+            prefix = os.environ.get(variable)
+            if prefix is None:
+                continue
+            trusted = (Path(prefix) / directory).resolve()
+            if trusted.is_dir() and program.is_relative_to(trusted):
+                candidates.append(trusted)
+    roots = [str(executable)]
     for candidate in candidates:
         path = candidate.resolve(strict=True)
-        if path.is_dir() and path != Path(path.anchor) and path != Path.home():
+        overlaps_denied = any(
+            path.is_relative_to(denied) or denied.is_relative_to(path) for denied in denied_paths
+        )
+        if (
+            path.is_dir()
+            and path != Path(path.anchor)
+            and path != Path.home()
+            and not overlaps_denied
+        ):
             roots.append(str(path))
     return sorted(set(roots))
 
@@ -97,7 +147,7 @@ def workspace_policy(
                 *([str(root)] if read_only else []),
                 *(
                     path
-                    for path in toolchain_roots(argv, cwd)
+                    for path in toolchain_roots(argv, cwd, denied_paths=denied_paths)
                     if not Path(path).is_relative_to(root)
                 ),
             ],
@@ -153,7 +203,16 @@ class WorkspaceExecutor:
         cwd = await asyncio.to_thread(cwd.resolve, strict=True)
         if not cwd.is_dir() or not cwd.is_relative_to(self.root):
             raise ValueError("The command working directory exceeds the workspace boundary.")
-        await asyncio.to_thread(toolchain_roots, argv, cwd)
+        startup = shell_probe(argv)
+        if startup is not None:
+            executable = await asyncio.to_thread(command_executable, argv, cwd)
+            if executable.is_relative_to(self.root):
+                raise ShellRuntimeUnavailable(
+                    "A workspace-controlled interpreter cannot be startup-probed before effect "
+                    "admission. Select an installed shell outside the workspace; the workload "
+                    "was not started."
+                )
+        await asyncio.to_thread(toolchain_roots, argv, cwd, denied_paths=self.denied_paths)
         binary = await asyncio.to_thread(workspace_executor_binary)
 
         async def sink(stream: str, data: bytes) -> None:
@@ -177,21 +236,7 @@ class WorkspaceExecutor:
                 and value.get("needsDaclAugmentation") is False
                 and available.get("baseContainerApiPresent") is True
                 and available.get("baseContainerSupportsDenyPaths") is True
-                and all(
-                    ui.get(capability) is True
-                    for capability in (
-                        "canBlockClipboardRead",
-                        "canBlockClipboardWrite",
-                        "canBlockInputInjection",
-                        "canBlockInputMethodChanges",
-                        "canBlockExternalUiObjects",
-                        "canBlockGlobalUiNamespace",
-                        "canBlockDesktopSwitching",
-                        "canBlockLogoffOrShutdown",
-                        "canBlockSystemParameterChanges",
-                        "canBlockDisplaySettingsChanges",
-                    )
-                )
+                and all(ui.get(capability) is True for capability in UI_CAPABILITIES)
             )
         except (ValueError, AttributeError):
             supported = False
@@ -200,6 +245,37 @@ class WorkspaceExecutor:
                 "Native workspace isolation is unavailable on this Windows installation. "
                 "Request explicit host approval or select an available isolated execution backend."
             )
+        if startup is not None:
+            # Probe startup cannot create unrecorded workspace effects, even if the runtime
+            # behaves unexpectedly. All persistent command effects still require admission.
+            probe_executor = WorkspaceExecutor(
+                self.root, self.data_dir, read_only=True, denied_paths=self.denied_paths
+            )
+            result = await probe_executor.run(
+                startup.argv,
+                cwd,
+                sink,
+                timeout_seconds=10,
+                max_output_bytes=8192,
+            )
+            startup.validate(result)
+
+    async def prepare_shell(
+        self, argv: list[str], cwd: Path, *, timeout_seconds: float
+    ) -> list[str]:
+        """Select a compatible installed interpreter before admitting workload effects."""
+        candidates = await asyncio.to_thread(
+            shell_candidates, argv, excluded_roots=(self.root, *self.denied_paths)
+        )
+        failures = []
+        for candidate in candidates:
+            try:
+                await self.preflight(candidate, cwd, timeout_seconds=timeout_seconds)
+            except ShellRuntimeUnavailable as error:
+                failures.append(str(error))
+            else:
+                return candidate
+        raise ShellRuntimeUnavailable("\n".join(failures))
 
     async def run(
         self,

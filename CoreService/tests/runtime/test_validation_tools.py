@@ -53,6 +53,10 @@ async def test_validation_receipt_records_the_fixed_candidate_when_live_source_c
         async def preflight(self, argv, cwd, *, timeout_seconds):
             assert cwd == self.root
 
+        async def prepare_shell(self, argv, cwd, *, timeout_seconds):
+            await self.preflight(argv, cwd, timeout_seconds=timeout_seconds)
+            return argv
+
         async def run(self, argv, cwd, sink, **kwargs):
             calls.append(argv)
             (Path(copy.root_path) / "file.txt").write_text("later-live-input")

@@ -29,6 +29,9 @@ async def validation_run(execution, tmp_path, monkeypatch):
         async def preflight(self, argv, cwd, **kwargs):
             pass
 
+        async def prepare_shell(self, argv, cwd, **kwargs):
+            return argv
+
         async def run(self, argv, cwd, sink, **kwargs):
             content = (cwd / "file.txt").read_bytes()
             await sink("stdout", content)
@@ -57,6 +60,8 @@ async def test_main_validation_is_offered_without_rerunning_the_fixed_input(
     (candidate,) = offered.values()
     assert candidate["arguments"] == {
         "command": "check",
+        "program": None,
+        "argv": [],
         "cwd": ".",
         "shell": "default",
         "timeout_seconds": None,

@@ -1129,3 +1129,11 @@ Windows release和NSIS安装包已重建；资源目录及release副本中的593
 浏览器使用真实组件与隔离样例检查，截图位于忽略目录 .dev/studio-client/screenshots/message-cleanup/messages-dark.png。开发数据库按用户授权重置，保留 config.yaml；清理前提取的工具错误事实见[专项记录](../../CoreService/docs/implementation/task-effect-investigation.md)。文件隔离规则和 PowerShell 沙箱行为均未修改。
 
 内置服务已重新打包并构建 debug Studio（未构建安装包）。真实开发目录重置后通过随包服务初始化：健康接口 HTTP 200、数据库 current-3、固定接口和表均不存在，服务验证结束后正常退出。当前数据库 946,176 字节（约 0.90 MiB），这是全新空库的初始化体积，不作为本轮空间优化基准。
+
+## S107：直接程序调用的审批和预览（2026-10-13）
+
+配合服务端新增的 program／argv 调用形式，审批卡现在明确展示已解析的实际程序路径及完整 argv JSON。保留空参数、空格和特殊字符，不自行拼接成可能改变语义的 Shell 命令。外部访问说明、执行理由、工作目录和原始请求详情沿用现有布局；批准仍只发送对应 action_digest、版本与单次授权，未改变权限或审批规则。
+
+工具卡及轨迹的调用预览同时支持直接程序参数，修复 run_shell／run_validation 没有 command 字段时预览为空的问题。复用同一格式化逻辑，完整审批代码块与缩略预览分别保留其展示职责。
+
+3项新增审批／轨迹回归先失败再修复；20项审批、消息渲染与轨迹定向测试通过，TypeScript与格式检查通过。本项仅补齐命令展示，未运行前端全量套件；构建、随包服务与统一提交由本轮整合处理。

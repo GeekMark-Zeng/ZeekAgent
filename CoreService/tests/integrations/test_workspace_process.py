@@ -92,6 +92,48 @@ async def test_common_toolchains_write_workspace_but_cannot_write_external_paths
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows workspace process backend")
+async def test_powershell_preflight_checks_startup_before_running_workload(tmp_path):
+    from zeekagent.integrations.shell_runtime import ShellRuntimeUnavailable
+    from zeekagent.integrations.workspace_process import WorkspaceExecutor
+
+    executable = shutil.which("pwsh")
+    if executable is None:
+        pytest.skip("PowerShell 7 is not installed")
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    outside = tmp_path / "outside-secret.txt"
+    outside.write_text("private")
+    command = (
+        "$ErrorActionPreference='Stop';"
+        "Set-Content -LiteralPath ./inside.txt -Value 'allowed' -NoNewline;"
+        "Write-Output (Get-Content -LiteralPath ./inside.txt);"
+        "try {Get-Content -LiteralPath '"
+        + str(outside).replace("'", "''")
+        + "' -ErrorAction Stop; exit 17} catch {Write-Output 'blocked'}"
+    )
+
+    async def sink(stream, data):
+        pass
+
+    executor = WorkspaceExecutor(workspace, tmp_path / "service")
+    argv = [executable, "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", command]
+    try:
+        await executor.preflight(argv, workspace, timeout_seconds=20)
+    except ShellRuntimeUnavailable as error:
+        assert "workload was not started" in str(error)
+        assert "PowerShell" in str(error)
+        assert not (workspace / "inside.txt").exists()
+        assert outside.read_text() == "private"
+        return
+    assert not (workspace / "inside.txt").exists()
+    result = await executor.run(argv, workspace, sink, timeout_seconds=20, max_output_bytes=8192)
+    assert result.exit_code == 0, result.stderr.decode(errors="replace")
+    assert b"InitializeDefaultDrives" not in result.stderr
+    assert result.stdout.splitlines() == [b"allowed", b"blocked"]
+    assert outside.read_text() == "private"
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows workspace process backend")
 async def test_workspace_process_cannot_read_external_files_or_change_git_metadata(tmp_path):
     from zeekagent.integrations.workspace_process import WorkspaceExecutor
 
@@ -126,6 +168,81 @@ async def test_workspace_process_cannot_read_external_files_or_change_git_metada
     assert result.exit_code == 0, result.stderr.decode(errors="replace")
     assert result.stdout.splitlines() == [b"blocked", b"blocked"]
     assert target.read_text() == "protected"
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows workspace process backend")
+async def test_clone_execution_cannot_read_or_write_original_workspace(tmp_path):
+    from zeekagent.integrations.workspace_process import WorkspaceExecutor
+
+    original = tmp_path / "original"
+    original.mkdir()
+    source = original / "owned.txt"
+    source.write_text("developer-owned")
+    clone = tmp_path / "clone"
+    clone.mkdir()
+    code = (
+        "from pathlib import Path\n"
+        "Path('candidate.txt').write_text('allowed')\n"
+        f"for mode in ('r','w'):\n"
+        " try:\n"
+        f"  with open({str(source)!r},mode) as stream:\n"
+        "   print('escaped')\n"
+        " except PermissionError:\n"
+        "  print('blocked')\n"
+    )
+
+    async def sink(stream, data):
+        pass
+
+    result = await WorkspaceExecutor(clone, tmp_path / "service", denied_paths=(original,)).run(
+        [str(Path(sys.base_prefix) / "python.exe"), "-c", code],
+        clone,
+        sink,
+        timeout_seconds=20,
+        max_output_bytes=8192,
+    )
+    assert result.exit_code == 0, result.stderr.decode(errors="replace")
+    assert result.stdout.splitlines() == [b"blocked", b"blocked"]
+    assert source.read_text() == "developer-owned"
+    assert (clone / "candidate.txt").read_text() == "allowed"
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows workspace process backend")
+async def test_external_executable_does_not_grant_reads_to_its_sibling_files(tmp_path):
+    from zeekagent.integrations.workspace_process import WorkspaceExecutor
+
+    workspace = tmp_path / "workspace"
+    workspace.mkdir()
+    external = tmp_path / "unapproved-tools"
+    external.mkdir()
+    executable = external / "runner.exe"
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("Node.js is not installed")
+    shutil.copyfile(node, executable)
+    sibling = external / "private.txt"
+    sibling.write_text("unapproved-sibling-content")
+
+    async def sink(stream, data):
+        pass
+
+    result = await WorkspaceExecutor(workspace, tmp_path / "service").run(
+        [
+            str(executable),
+            "-e",
+            "const fs=require('node:fs');"
+            "fs.writeFileSync('inside.txt','allowed');"
+            f"console.log(fs.readFileSync({json.dumps(str(sibling))},'utf8'));",
+        ],
+        workspace,
+        sink,
+        timeout_seconds=20,
+        max_output_bytes=8192,
+    )
+    assert (workspace / "inside.txt").read_text().strip() == "allowed"
+    assert b"unapproved-sibling-content" not in result.stdout
+    assert result.exit_code != 0
+    assert sibling.read_text() == "unapproved-sibling-content"
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows workspace process backend")

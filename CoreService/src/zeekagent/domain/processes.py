@@ -7,6 +7,7 @@ from pydantic import Field, field_validator, model_validator
 
 from zeekagent.domain.container_network import NetworkTarget, validate_targets
 from zeekagent.domain.events import SnapshotPage
+from zeekagent.domain.file_snapshots import validate_snapshot_path
 from zeekagent.domain.models import PositiveInt, StrictModel
 from zeekagent.domain.operations import ExecutionContext
 
@@ -46,11 +47,29 @@ class ProcessStop(StrictModel):
     reason: str = ""
 
 
-class ShellInput(StrictModel):
-    command: Annotated[str, Field(min_length=1, max_length=32768)]
+class CommandInput(StrictModel):
+    command: Annotated[str, Field(min_length=1, max_length=32768)] | None = None
+    program: Annotated[str, Field(min_length=1, max_length=4096)] | None = None
+    argv: Annotated[list[str], Field(max_length=256)] = Field(default_factory=list)
     cwd: Annotated[str, Field(min_length=1, max_length=4096)] = "."
     shell: Literal["default", "powershell", "cmd", "bash", "sh"] = "default"
     timeout_seconds: PositiveInt | None = None
+
+    @model_validator(mode="after")
+    def one_command_form(self) -> Self:
+        if (self.command is None) == (self.program is None):
+            raise ValueError("Provide either command or program, never both.")
+        if self.command is not None and self.argv:
+            raise ValueError("argv requires a direct program.")
+        if self.program is not None and self.shell != "default":
+            raise ValueError("A direct program does not select a shell.")
+        values = [self.command or self.program or "", *self.argv]
+        if any("\x00" in value for value in values) or sum(map(len, values)) > 32768:
+            raise ValueError("The command must be NUL-free and within the argument limit.")
+        return self
+
+
+class ShellInput(CommandInput):
     background: bool = False
 
 
@@ -69,11 +88,29 @@ class NetworkShellInput(ShellInput):
 class ScopedShellInput(NetworkShellInput):
     sandbox_permissions: Literal["use_default", "require_escalated"] = "use_default"
     justification: Annotated[str, Field(min_length=1, max_length=2000)] | None = None
+    write_paths: Annotated[list[str], Field(max_length=256)] | None = None
+
+    @field_validator("write_paths")
+    @classmethod
+    def exact_write_paths(cls, value: list[str] | None) -> list[str] | None:
+        if value is None:
+            return None
+        for path in value:
+            validate_snapshot_path(path)
+            if any(character in path for character in "*?[]"):
+                raise ValueError("Publishable files must use exact relative paths.")
+        if len(set(path.casefold() for path in value)) != len(value):
+            raise ValueError("Publishable files must be distinct.")
+        return value
 
     @model_validator(mode="after")
     def explain_escalation(self) -> Self:
         if self.sandbox_permissions == "require_escalated" and not self.justification:
             raise ValueError("Explain the required outside-workspace access in justification.")
+        if self.write_paths is not None and (
+            self.background or self.sandbox_permissions != "use_default" or self.network_targets
+        ):
+            raise ValueError("Snapshot commands are foreground, isolated and offline.")
         return self
 
 

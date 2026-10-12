@@ -11,7 +11,7 @@ from zeekagent.persistence.development_tables import development_file_reservatio
 from zeekagent.persistence.operation_tables import operations
 from zeekagent.persistence.process_tables import processes
 from zeekagent.persistence.run_tables import runs
-from zeekagent.persistence.validation_boundaries import readonly_validation_operations
+from zeekagent.persistence.validation_boundaries import isolated_workspace_operations
 from zeekagent.persistence.working_copy_tables import working_copies
 
 
@@ -88,7 +88,7 @@ async def require_no_opaque_process(connection: AsyncConnection, root: Path) -> 
         copy_id = process.get("execution_context", {}).get("working_copy_id")
         if isinstance(copy_id, str):
             if copy_id not in readonly:
-                readonly[copy_id] = await readonly_validation_operations(connection, copy_id)
+                readonly[copy_id] = await isolated_workspace_operations(connection, copy_id)
             if operation_id in readonly[copy_id]:
                 continue
         raise ServiceError(

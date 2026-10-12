@@ -24,7 +24,7 @@ from zeekagent.configuration.session_permissions import current_permissions
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.models import Limits
 from zeekagent.domain.operation_receipts import process_receipt
-from zeekagent.domain.operations import ExecutionContext
+from zeekagent.domain.operations import ExecutionContext, Operation
 from zeekagent.domain.processes import NetworkShellInput, ScopedShellInput, ShellInput
 from zeekagent.domain.runs import Run, RunConfiguration
 from zeekagent.domain.sandbox import SandboxSettings
@@ -34,6 +34,7 @@ from zeekagent.domain.working_copies import WorkingCopy, WorkingCopySettings
 from zeekagent.integrations.container_engine import probe_image, service_label
 from zeekagent.integrations.container_process import ContainerExecutor, joined_thread
 from zeekagent.integrations.file_reads import ReadOnlyFiles
+from zeekagent.integrations.shell_runtime import ShellRuntimeUnavailable
 from zeekagent.integrations.workspace_process import WorkspaceExecutor
 from zeekagent.persistence.approval_tables import approvals
 from zeekagent.persistence.file_snapshots import SnapshotContentStore
@@ -50,6 +51,14 @@ from zeekagent.runtime.shell_scope import CommandScope, command_scope
 
 
 def shell_command(request: ShellInput) -> list[str]:
+    if request.program is not None:
+        executable = shutil.which(request.program)
+        if executable is None:
+            raise ServiceError(
+                ErrorCode.DEPENDENCY_UNAVAILABLE, "The requested program is not installed.", 503
+            )
+        return [executable, *request.argv]
+    assert request.command is not None
     choice = request.shell
     if choice == "default":
         choice = "powershell" if os.name == "nt" else "sh"
@@ -69,6 +78,30 @@ def shell_command(request: ShellInput) -> list[str]:
     if choice == "cmd":
         return [executable, "/d", "/s", "/c", request.command]
     return [executable, "-c", request.command]
+
+
+def container_command(request: ShellInput) -> list[str]:
+    if request.program is not None:
+        return [request.program, *request.argv]
+    if request.shell not in {"default", "sh", "bash"}:
+        raise ServiceError(
+            ErrorCode.INVALID_REQUEST, "Select sh or bash for the Linux container.", 422
+        )
+    assert request.command is not None
+    return ["/bin/bash" if request.shell == "bash" else "/bin/sh", "-c", request.command]
+
+
+def saved_command_argv(previous: Operation, arguments: dict[str, JsonValue]) -> list[str]:
+    saved = previous.normalized_action
+    argv = saved.get("argv")
+    if (
+        saved.get("arguments") != arguments
+        or not isinstance(argv, list)
+        or not argv
+        or any(not isinstance(item, str) for item in argv)
+    ):
+        raise ServiceError(ErrorCode.DEPENDENCY_CONFLICT, "The saved command changed.", 409)
+    return [str(item) for item in argv]
 
 
 class ShellTools:
@@ -154,15 +187,6 @@ class ShellTools:
                 422,
             )
         sandbox = SandboxSettings.model_validate(self.configuration.sandbox)
-        if isolated:
-            if request.shell not in {"default", "sh", "bash"}:
-                raise ServiceError(
-                    ErrorCode.INVALID_REQUEST, "Select sh or bash for the Linux container.", 422
-                )
-            await joined_thread(probe_image, sandbox)
-            argv = ["/bin/bash" if request.shell == "bash" else "/bin/sh", "-c", request.command]
-        else:
-            argv = await asyncio.to_thread(shell_command, request)
         scoped = not isolated
         requested_cwd = Path(request.cwd)
         resolved_cwd = await asyncio.to_thread(
@@ -224,6 +248,38 @@ class ShellTools:
 
         await authorize()
         previous = await self.service.operations.find_run_operation(self.run.id, call.logical_key)
+        arguments = request.model_dump(mode="json")
+        if previous is not None:
+            argv = saved_command_argv(previous, arguments)
+        elif isolated:
+            argv = container_command(request)
+        else:
+            argv = await asyncio.to_thread(shell_command, request)
+
+        async def prepare_workspace_command(*, select_runtime: bool) -> list[str]:
+            assert workspace_executor is not None
+            try:
+                if select_runtime and request.command is not None:
+                    return await workspace_executor.prepare_shell(
+                        argv, cwd, timeout_seconds=timeout_seconds
+                    )
+                await workspace_executor.preflight(argv, cwd, timeout_seconds=timeout_seconds)
+                return argv
+            except ShellRuntimeUnavailable as error:
+                raise ServiceError(
+                    ErrorCode.DEPENDENCY_UNAVAILABLE, "No command was started. " + str(error), 503
+                ) from error
+            except OSError as error:
+                raise ServiceError(
+                    ErrorCode.DEPENDENCY_UNAVAILABLE,
+                    "The workspace command boundary is unavailable. No command was started. "
+                    "If host execution is necessary, request sandbox_permissions=require_escalated "
+                    "with the exact command and justification for user approval. " + str(error),
+                    503,
+                ) from error
+
+        if previous is None and workspace_executor is not None:
+            argv = await prepare_workspace_command(select_runtime=True)
         request_digest = content_digest(
             {
                 "arguments": request.model_dump(mode="json"),
@@ -274,17 +330,10 @@ class ShellTools:
                 "Finish or reconcile the copy's current effect first.",
                 409,
             )
-        if workspace_executor is not None:
-            try:
-                await workspace_executor.preflight(argv, cwd, timeout_seconds=timeout_seconds)
-            except OSError as error:
-                raise ServiceError(
-                    ErrorCode.DEPENDENCY_UNAVAILABLE,
-                    "The workspace command boundary is unavailable. No command was started. "
-                    "If host execution is necessary, request sandbox_permissions=require_escalated "
-                    "with the exact command and justification for user approval. " + str(error),
-                    503,
-                ) from error
+        if previous is not None and workspace_executor is not None:
+            await prepare_workspace_command(select_runtime=False)
+        if isolated:
+            await joined_thread(probe_image, sandbox)
         _, project = await self.resolver.documents(copy.workspace_id)
         project_settings = WorkingCopySettings.model_validate(
             project.settings.get("working_copies", {})

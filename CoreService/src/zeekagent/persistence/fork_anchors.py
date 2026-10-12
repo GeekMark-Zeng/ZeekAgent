@@ -13,13 +13,15 @@ from zeekagent.persistence.job_tables import jobs
 from zeekagent.persistence.mcp_tables import mcp_connections
 from zeekagent.persistence.operation_tables import operations, retention_pins
 from zeekagent.persistence.transactions import Transaction
-from zeekagent.persistence.validation_boundaries import readonly_validation_operations
+from zeekagent.persistence.validation_boundaries import isolated_workspace_operations
 from zeekagent.persistence.working_copy_tables import working_copies
 
 
 async def invalidate_snapshot(transaction: Transaction, operation: Operation) -> None:
     copy_id = operation.execution_context.working_copy_id
     if copy_id is None or operation.normalized_action.get("tool") in {"web_fetch", "web_search"}:
+        return
+    if operation.id in await isolated_workspace_operations(transaction.connection, copy_id):
         return
     if (
         await transaction.connection.scalar(
@@ -63,7 +65,7 @@ async def snapshot_epoch(
     if await has_container_writer(transaction.connection, copy_id):
         return None
     verified = (
-        readonly_ids & await readonly_validation_operations(transaction.connection, copy_id)
+        readonly_ids & await isolated_workspace_operations(transaction.connection, copy_id)
         if readonly_ids
         else frozenset()
     )

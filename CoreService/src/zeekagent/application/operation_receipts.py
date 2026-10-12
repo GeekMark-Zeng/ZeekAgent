@@ -6,6 +6,7 @@ from pydantic import JsonValue
 from sqlalchemy import select
 
 from zeekagent.application.artifacts import ArtifactService
+from zeekagent.application.command_receipts import prepare_command_publication_receipt
 from zeekagent.application.external_file_receipts import (
     prepare_external_file_receipt,
     publish_reconciled_file,
@@ -33,6 +34,7 @@ from zeekagent.domain.processes import Process
 from zeekagent.domain.shares import SharePreview
 from zeekagent.integrations.mcp_receipts import decode_receipt, receipt_artifact_id
 from zeekagent.persistence.artifact_tables import artifacts
+from zeekagent.persistence.operation_tables import operations
 from zeekagent.persistence.process_tables import processes
 from zeekagent.persistence.transactions import Transaction
 
@@ -43,6 +45,7 @@ class ResolutionPreparation:
     artifacts: dict[str, Artifact] = field(default_factory=dict)
     process: Process | None = None
     files: PreparedFileReceipt | None = None
+    source_operation: Operation | None = None
 
 
 async def prepare_resolution_artifacts(
@@ -53,6 +56,14 @@ async def prepare_resolution_artifacts(
         return prepared
     schema = "MCP result artifact"
     try:
+        if operation.normalized_action.get("tool") == "apply_command_changes":
+            schema = "Command publication receipt"
+            prepared.files, prepared.source_operation = await prepare_command_publication_receipt(
+                service, operation, request.result
+            )
+            prepared.result = prepared.files.result
+            prepared.artifacts.update(prepared.files.artifacts)
+            return prepared
         if operation.normalized_action.get("kind") == "external_file":
             schema = "External file effect receipt"
             prepared.files = await prepare_external_file_receipt(service, operation, request.result)
@@ -110,6 +121,18 @@ async def validate_resolution_receipt(
     request: OperationResolution,
     prepared: ResolutionPreparation,
 ) -> JsonValue:
+    if prepared.source_operation is not None:
+        value = await transaction.connection.scalar(
+            select(operations.c.snapshot_json).where(
+                operations.c.id == prepared.source_operation.id
+            )
+        )
+        if value is None or Operation.model_validate(value) != prepared.source_operation:
+            raise ServiceError(
+                ErrorCode.DEPENDENCY_CONFLICT,
+                "The source command changed before publication reconciliation.",
+                409,
+            )
     if prepared.files is not None:
         await recheck_file_snapshots(transaction, operation, prepared.files)
     for identifier, expected in prepared.artifacts.items():

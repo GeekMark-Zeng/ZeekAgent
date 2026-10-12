@@ -17,7 +17,7 @@ from zeekagent.persistence.fork_anchors import (
     has_container_writer,
     snapshot_epoch,
 )
-from zeekagent.persistence.validation_boundaries import readonly_validation_operations
+from zeekagent.persistence.validation_boundaries import isolated_workspace_operations
 from zeekagent.persistence.working_copy_tables import file_snapshots
 from zeekagent.persistence.workspace_capture import StableCapture
 from zeekagent.persistence.workspace_git import CaptureControl
@@ -31,7 +31,7 @@ class PipelineSnapshots:
         self.tools = tools
 
     async def capture(
-        self, *, fenced: bool = False, lock_held: bool = False
+        self, *, fenced: bool = False, lock_held: bool = False, include_paths: tuple[str, ...] = ()
     ) -> dict[str, Any] | None:
         tools = self.tools
         copy = await tools.copy()
@@ -56,7 +56,7 @@ class PipelineSnapshots:
                 if await has_container_writer(transaction.connection, copy.id):
                     return None
                 readonly = (
-                    await readonly_validation_operations(transaction.connection, copy.id)
+                    await isolated_workspace_operations(transaction.connection, copy.id)
                     if modern
                     else frozenset()
                 )
@@ -73,7 +73,11 @@ class PipelineSnapshots:
                 raise ServiceError(ErrorCode.INVALID_REQUEST, "Invalid capture exclusions.", 422)
             exclusions = WorkingCopySettings.model_validate(patch).exclude
             control = CaptureControl(tools.settings.working_copies.prepare_timeout_seconds)
-            paths = tuple(sorted(await mutated_paths(tools.journal.database, copy.id)))
+            paths = tuple(
+                sorted(
+                    set(await mutated_paths(tools.journal.database, copy.id)) | set(include_paths)
+                )
+            )
             store = tools.mutations.writes.store
             capture = StableCapture(
                 store,
@@ -126,6 +130,7 @@ class PipelineSnapshots:
                     {
                         "settings": tools.settings.working_copies.model_dump(),
                         "exclude": list(exclusions),
+                        **({"include_paths": list(include_paths)} if include_paths else {}),
                     }
                 ),
             }

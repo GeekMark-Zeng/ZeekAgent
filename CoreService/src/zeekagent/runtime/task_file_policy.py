@@ -10,6 +10,7 @@ from zeekagent.application.working_copies import owned_thread
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.file_snapshots import FileManifest, SnapshotBlob
 from zeekagent.domain.file_tools import WRITE_TOOLS
+from zeekagent.domain.processes import ScopedShellInput
 from zeekagent.domain.serialization import content_digest as value_digest
 from zeekagent.domain.serialization import new_id, utc_now
 from zeekagent.persistence.agent_task_tables import agent_tasks
@@ -341,6 +342,8 @@ async def prepare_read_view(tools: "FileToolMiddleware") -> TaskReadView | None:
 
 async def candidate_snapshot(
     tools: "FileToolMiddleware",
+    *,
+    include_paths: list[str] | None = None,
 ) -> dict[str, Any]:
     """Freeze input for a read-only verifier while holding the shared file lock."""
     copy = await tools.copy()
@@ -348,17 +351,16 @@ async def candidate_snapshot(
         raise ServiceError(ErrorCode.DEPENDENCY_CONFLICT, "Validation requires a workspace.", 409)
     store = tools.mutations.writes.store
     if tools.read_view is None:
-        if tools.configuration.development_id is not None:
-            async with tools.journal.database.engine.connect() as connection:
-                if await has_active_files(
-                    connection, tools.configuration.development_id, tools.files.root
-                ):
-                    raise ServiceError(
-                        ErrorCode.DEPENDENCY_CONFLICT,
-                        "Settle developer writes before integrated validation.",
-                        409,
-                    )
-        snapshot = await PipelineSnapshots(tools).capture(lock_held=True)
+        from zeekagent.runtime.command_snapshots import stable_main_snapshot
+
+        partial = await stable_main_snapshot(
+            tools, include_paths=include_paths, integrated_when_settled=True
+        )
+        if partial is not None:
+            return partial
+        snapshot = await PipelineSnapshots(tools).capture(
+            lock_held=True, include_paths=tuple(include_paths or ())
+        )
         if snapshot is None:
             raise ServiceError(
                 ErrorCode.DEPENDENCY_CONFLICT, "A fixed validation snapshot is unavailable.", 409
@@ -408,13 +410,23 @@ async def candidate_snapshot(
 
 
 async def authorize_task_tool(
-    tools: "FileToolMiddleware", name: str, arguments: dict[str, Any]
+    tools: "FileToolMiddleware",
+    name: str,
+    arguments: dict[str, Any],
+    *,
+    admitted_effect: bool = False,
 ) -> None:
     configuration = tools.configuration
     from zeekagent.runtime.mode_handoff_guard import guard_tool
 
-    await guard_tool(tools, name, arguments)
-    replay = await completed_shell_call(tools) if name == "run_shell" else False
+    scoped_command = (
+        name == "run_shell"
+        and arguments.get("write_paths") is not None
+        and ScopedShellInput.model_validate(arguments).write_paths is not None
+    )
+    replay = await completed_shell_call(tools, arguments) if name == "run_shell" else False
+    if not admitted_effect and not (scoped_command and replay):
+        await guard_tool(tools, name, arguments)
     if configuration.collaboration_mode == "none":
         files = getattr(tools, "files", None)
         opaque = name in {"run_shell", "git_commit", "git_push", "git_pull"} or name in getattr(
@@ -537,6 +549,19 @@ async def authorize_task_tool(
                     epoch=configuration.delegation_epoch,
                     recursive=name == "delete_directory",
                 )
+        elif scoped_command and not child:
+            # Completed commands only replay receipts here. Pending publication checks
+            # every exact claim again under its own lock before applying any files.
+            for path in [] if replay else arguments["write_paths"]:
+                await require_write(
+                    connection,
+                    development_id,
+                    tools.files.root,
+                    path,
+                    task_id=None,
+                    invocation_id=tools.observer.invocation_id,
+                    epoch=None,
+                )
         elif (
             not child
             and not replay
@@ -563,7 +588,7 @@ async def authorize_task_tool(
                 await reserve_paths(connection, development_id, tools.files.root, ["."], "main")
 
 
-async def completed_shell_call(tools: "FileToolMiddleware") -> bool:
+async def completed_shell_call(tools: "FileToolMiddleware", arguments: dict[str, Any]) -> bool:
     """Receipt replay creates no writer; ShellTools still validates the exact request digest."""
     context = getattr(tools, "active_call", None)
     call = context.get() if context is not None else None
@@ -577,4 +602,13 @@ async def completed_shell_call(tools: "FileToolMiddleware") -> bool:
                 operations.c.status == "succeeded",
             )
         )
-    return isinstance(saved, dict) and saved.get("normalized_action", {}).get("tool") == "run_shell"
+    if not isinstance(saved, dict):
+        return False
+    action = saved.get("normalized_action", {})
+    return (
+        action.get("tool") == "run_shell"
+        and action.get("arguments")
+        == ScopedShellInput.model_validate(arguments).model_dump(mode="json")
+        and saved.get("generation") == tools.run.generation
+        and saved.get("invocation_id") == tools.observer.invocation_id
+    )

@@ -13,13 +13,16 @@ import { CodeBlock, MarkdownMessage } from "../../MarkdownMessage";
 import { SchemaFields } from "../shared/SchemaFields";
 import { defaultValue } from "../../contracts/schema-tools";
 import { Localized } from "../../i18n";
+import { commandPresentation } from "./tool-presentation";
 export function ApprovalCard({ approval }: { approval: RecordValue }) {
   const { api, notice, openAction } = useClient();
   const [busy, setBusy] = useState(false);
   const action = record(approval.normalized_action);
   const commandArgs = record(action.arguments);
   const shellCommand =
-    action.tool === "run_shell" ? text(commandArgs.command) : "";
+    action.tool === "run_shell"
+      ? commandPresentation(commandArgs, action.argv)
+      : undefined;
   const outsideAccess =
     !!shellCommand &&
     (action.sandbox_permissions === "require_escalated" ||
@@ -71,8 +74,8 @@ export function ApprovalCard({ approval }: { approval: RecordValue }) {
             )}
             {justification && <p data-no-i18n>{justification}</p>}
             <CodeBlock
-              language={text(commandArgs.shell, "shell")}
-              code={shellCommand}
+              language={shellCommand.language}
+              code={shellCommand.code}
             />
             <p>
               <span>Working directory</span>{" "}

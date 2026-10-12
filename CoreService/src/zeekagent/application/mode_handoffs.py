@@ -15,6 +15,7 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.mode_handoffs import ModeSwitch, RunModeSwitch
 from zeekagent.domain.runs import TERMINAL_STATUSES, RunConfiguration
 from zeekagent.domain.serialization import new_id, utc_now
+from zeekagent.persistence.command_publications import pending_command_publications
 from zeekagent.persistence.mode_handoff_repository import get_switch, save_switch
 from zeekagent.persistence.mode_handoff_tables import mode_handoffs
 from zeekagent.persistence.operation_tables import operations
@@ -233,6 +234,15 @@ class ModeSwitchService:
                         switch,
                         status="draining",
                         reason="Waiting for the current execution boundary.",
+                    )
+                    return
+                if await pending_command_publications(connection, run_id):
+                    await save_switch(
+                        connection,
+                        switch,
+                        status="recovery_required",
+                        reason="A completed command still has unpublished output. Resume its "
+                        "saved publication before switching; the command must not run again.",
                     )
                     return
                 pending_effect = await connection.scalar(

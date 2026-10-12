@@ -472,6 +472,12 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                 (
                     "run_shell",
                     "Run a noninteractive command in the session's selected execution backend. "
+                    "Use program and argv to launch a program directly without shell parsing. "
+                    "On Windows builds, write_paths=[] runs in a disposable input snapshot and "
+                    "discards file effects, safely alongside developers. A finite write_paths list "
+                    "publishes only exact main-owned files after successful execution and conflict "
+                    "checks. Scoped commands are foreground, without network or host escalation. "
+                    "Omit write_paths for exclusive whole-workspace execution. "
                     + (
                         "Native workspace access uses a filesystem boundary and no network. "
                         "For necessary host access, use sandbox_permissions=require_escalated "
@@ -634,7 +640,15 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                     raise ServiceError(
                         ErrorCode.PERMISSION_DENIED, "A managed shell invocation is required.", 403
                     )
-                return canonical_json(await self.shell.execute(arguments, copy, files, call))
+                if ScopedShellInput.model_validate(arguments).write_paths is not None:
+                    from zeekagent.runtime.scoped_commands import ScopedCommandTools
+
+                    return canonical_json(
+                        await ScopedCommandTools(self).execute(arguments, copy, files, call)
+                    )
+                async with self.file_lock:
+                    await authorize_task_tool(self, name, arguments)
+                    return canonical_json(await self.shell.execute(arguments, copy, files, call))
             control = CaptureControl(
                 Limits.model_validate(self.configuration.limits).tool_timeout_seconds
             )
@@ -1044,6 +1058,9 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
     def uses_file_lock(self, name: str) -> bool:
         from zeekagent.runtime.mcp_tools import writable_container
 
+        if name == "run_shell":
+            # Shell dispatch locks only live effects; snapshot processes must not hold this lock.
+            return False
         if self.configuration.collaboration_mode != "none" and name in self.mcp_bindings:
             return True
         writable_mcp = name in self.mcp_bindings and writable_container(self.mcp_bindings[name])

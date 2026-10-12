@@ -214,3 +214,49 @@ it("explains an escalated command with its reason and concrete working directory
   expect(screen.getByText(t("Request details"))).toBeTruthy();
   expect(screen.queryByRole("button", { name: t("Grant scope") })).toBeNull();
 });
+
+it("shows the resolved direct program and literal argv before approving host access", async () => {
+  const argv = ["-e", "console.log('$HOME && `literal`')", "space value", ""];
+  const { container } = render(
+    <ClientTestContext value={clientContext()}>
+      <ApprovalCard
+        approval={{
+          id: "direct-approval",
+          version: 2,
+          action_digest: "sha256:exact-direct-command",
+          normalized_action: {
+            tool: "run_shell",
+            arguments: { program: "node", argv, cwd: "." },
+            argv: ["C:/Program Files/nodejs/node.exe", ...argv],
+            execution_scope: "native",
+            justification: "Run the requested external check.",
+            resolved_cwd: "C:/Projects/Game",
+          },
+          allowed_decisions: ["approve", "reject"],
+          allowed_grant_scopes: ["none"],
+          high_risk: true,
+        }}
+      />
+    </ClientTestContext>,
+  );
+  expect(screen.getByText(t("Access beyond the workspace"))).toBeTruthy();
+  expect(screen.getByText("C:/Projects/Game")).toBeTruthy();
+  expect(screen.getByText("Run the requested external check.")).toBeTruthy();
+  expect(JSON.parse(container.querySelector("code")!.textContent!)).toEqual({
+    program: "C:/Program Files/nodejs/node.exe",
+    argv,
+  });
+  fireEvent.click(screen.getByRole("button", { name: t("Approve once") }));
+  await waitFor(() =>
+    expect(bridge.request).toHaveBeenCalledWith("decideApproval", {
+      path: { approval_id: "direct-approval" },
+      headers: { "If-Match": '"2"' },
+      body: {
+        expected_version: 2,
+        decision: "approve",
+        action_digest: "sha256:exact-direct-command",
+        grant_scope: "none",
+      },
+    }),
+  );
+});

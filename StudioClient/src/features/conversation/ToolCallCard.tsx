@@ -5,7 +5,7 @@ import { Localized, useTranslation } from "../../i18n";
 import { record, text, type RecordValue } from "../../state/records";
 
 import { ActivityIndicator } from "./ActivityIndicator";
-import { toolPresentation } from "./tool-presentation";
+import { commandPresentation, toolPresentation } from "./tool-presentation";
 
 export const ToolCallCard = memo(function ToolCallCard({
   block,
@@ -39,7 +39,7 @@ export const ToolCallCard = memo(function ToolCallCard({
         : "Requested";
   const detail = result
     ? text(block.text)
-    : text(data.command) || text(data.path) || text(data.query);
+    : commandPresentation(data)?.preview || text(data.path) || text(data.query);
   const preview = detail.trim().split("\n")[0]?.slice(0, 180);
   return (
     <Localized>

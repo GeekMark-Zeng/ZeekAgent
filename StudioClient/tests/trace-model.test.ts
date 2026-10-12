@@ -61,6 +61,31 @@ const result = {
 };
 
 describe("recorded execution trace", () => {
+  it.each(["run_shell", "run_validation"])(
+    "shows direct program arguments in %s request previews",
+    (toolName) => {
+      const args = {
+        program: "node",
+        argv: ["-e", "console.log('$HOME && text')", ""],
+      };
+      const rows = buildTrace({
+        messages: [
+          message("direct", [
+            {
+              type: "tool_call",
+              tool_name: toolName,
+              tool_call_id: "direct",
+              data: args,
+            },
+          ]),
+        ],
+        invocations,
+        run: { id: "run" },
+        events: [],
+      });
+      expect(JSON.parse(rows[0].preview)).toEqual(args);
+    },
+  );
   it("does not present an interrupted tool as still running after the run terminates", () => {
     const rows = buildTrace({
       messages: [message("call", [call])],

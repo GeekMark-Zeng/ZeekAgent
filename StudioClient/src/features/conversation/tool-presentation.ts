@@ -30,6 +30,36 @@ export function toolPresentation(name: string): [string, IconName] {
   return tools[name] || [name, "plug"];
 }
 
+export function commandPresentation(
+  args: RecordValue,
+  resolvedArgv?: unknown,
+): { code: string; preview: string; language: string } | undefined {
+  const command = text(args.command);
+  if (command)
+    return {
+      code: command,
+      preview: command,
+      language: text(args.shell, "shell"),
+    };
+  const program = text(args.program);
+  if (!program) return undefined;
+  const resolved =
+    Array.isArray(resolvedArgv) &&
+    resolvedArgv.length > 0 &&
+    resolvedArgv.every((value) => typeof value === "string")
+      ? resolvedArgv
+      : undefined;
+  const invocation = {
+    program: resolved?.[0] ?? program,
+    argv: resolved?.slice(1) ?? args.argv ?? [],
+  };
+  return {
+    code: JSON.stringify(invocation, null, 2),
+    preview: JSON.stringify(invocation),
+    language: "json",
+  };
+}
+
 export function currentTools(
   run: RecordValue,
   tools: ServiceEvent[],

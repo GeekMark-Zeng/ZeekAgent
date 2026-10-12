@@ -37,6 +37,9 @@ async def active_validation(execution, tmp_path, monkeypatch):
         async def preflight(self, *args, **kwargs):
             pass
 
+        async def prepare_shell(self, argv, cwd, **kwargs):
+            return argv
+
         async def run(self, argv, cwd, sink, *, started, **kwargs):
             await started(100)
             entered.set()

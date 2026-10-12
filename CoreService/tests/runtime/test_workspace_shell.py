@@ -1,6 +1,7 @@
 """Workspace command permission remains usable without granting host execution."""
 
 import json
+import sys
 from pathlib import Path
 
 import pytest
@@ -57,7 +58,7 @@ async def test_workspace_command_executes_without_approval_and_cannot_write_outs
         "from pathlib import Path; Path('generated.txt').write_text('inside'); "
         f"Path({str(outside)!r}).write_text('outside')"
     )
-    install_transport(execution, [("run_shell", {"command": python_command(code)})])
+    install_transport(execution, [("run_shell", {"program": sys.executable, "argv": ["-c", code]})])
     run = await accept(runs, session)
     await driver.execute(await runs.claim("workspace-command"))
     final = await runs.get(run.id)
@@ -179,9 +180,11 @@ async def test_completed_workspace_command_replays_after_executor_becomes_unavai
         driver.processes, driver.settings, run, await runs.configuration(run.id), invocation.id
     )
     arguments = {
-        "command": python_command(
-            "from pathlib import Path; Path('result.txt').write_text('original'); print('done')"
-        )
+        "program": sys.executable,
+        "argv": [
+            "-c",
+            "from pathlib import Path; Path('result.txt').write_text('original'); print('done')",
+        ],
     }
     files = ReadOnlyFiles(root)
     result = await shell.execute(
@@ -218,7 +221,7 @@ async def test_permission_change_before_launch_keeps_the_original_safe_boundary(
     await set_permission(resources, session, initial)
     outside = tmp_path / "outside.txt"
     outside.write_text("unchanged")
-    command = python_command(
+    command = (
         "from pathlib import Path; Path('inside.txt').write_text('inside'); "
         f"Path({str(outside)!r}).write_text('outside')"
     )
@@ -229,7 +232,9 @@ async def test_permission_change_before_launch_keeps_the_original_safe_boundary(
         return await launch(*args, **kwargs)
 
     monkeypatch.setattr(driver.processes, "launch", change_permission)
-    install_transport(execution, [("run_shell", {"command": command})])
+    install_transport(
+        execution, [("run_shell", {"program": sys.executable, "argv": ["-c", command]})]
+    )
     run = await accept(runs, session)
     await driver.execute(await runs.claim("permission-boundary"))
     copy, *_ = await services(execution, session)

@@ -22,6 +22,8 @@
 
 UltraBuild 异步扩展：[v41 服务托管的子任务](implementation/ultrabuild-async-v41.md) · [任务与定向消息 API（rc.79）](api/async-agent-tasks.md)。同步／异步共用持久任务，主图内部等待由子任务事件唤醒，运行中消息在安全边界投递；固定文件归属、真实验证和安全切换继续生效。
 
+并行命令：[主 Agent 独立副本执行、精确文件写回与 PowerShell 启动预检](implementation/concurrent-commands.md)。保留任务文件归属、恢复和最终整合验证，UltraBuild 显示实际并发容量并主动派发独立任务。
+
 后续必需能力：[microVM 沙箱支持规划](architecture/microvm-sandbox-roadmap.md)。用户于 2026-10-12 确认后续必须支持，当前暂缓，不启动原型或编码；候选项目、工作量及验收要求已记录，选型和交付版本待定，见任务清单 MV01。
 
 发布候选入口：[0.1.0rc2 编码能力增强](release/rc2.md) · [0.1.0rc1 历史材料](release/README.md)。
