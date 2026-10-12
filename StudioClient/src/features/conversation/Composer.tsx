@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useClient } from "../../state/client-context";
 import { useQuery } from "../../state/queries";
 import {
@@ -29,6 +29,7 @@ import { ComposerCompletions } from "./ComposerCompletions";
 import { useComposerCompletions } from "./use-composer-completions";
 import { SelectedSkills } from "./SelectedSkills";
 import type { ComposerCompletion } from "./composer-completions";
+import { ServiceError } from "../../bridge/protocol";
 const creations = new Map<string, DraftSessionCreation>();
 const requestIds = new Map<string, string>();
 const drafts = new Map<string, string>();
@@ -106,12 +107,34 @@ export function Composer({
   };
   const [attachments, setAttachments] = useState<RecordValue[]>([]);
   const [busyAction, setBusyAction] = useState("steer");
-  const [taskRelation, setTaskRelation] = useState<TaskRelation>({
-    development_action: "auto",
-  });
-  useEffect(() => {
-    setTaskRelation({ development_action: "auto" });
-  }, [storageKey]);
+  const messageInput = useMemo(
+    () => ({
+      ...(selectedSkills.length
+        ? { selected_skill_ids: selectedSkills.map((skill) => skill.id) }
+        : {}),
+      content_blocks: [
+        ...(draft.trim() ? [{ type: "text", text: draft }] : []),
+        ...attachments
+          .filter((a) => text(a.media_type).startsWith("image/"))
+          .map((a) => ({ type: "image", artifact_id: a.id, detail: "auto" })),
+      ],
+      attachments: attachments.map((a) => text(a.id)),
+      mentioned_agents: [
+        ...new Set([...draft.matchAll(/@([a-zA-Z0-9_-]+)/g)].map((m) => m[1])),
+      ],
+    }),
+    [draft, selectedSkills, attachments],
+  );
+  const inputKey = useMemo(
+    () => stableKey({ scope: storageKey, input: messageInput }),
+    [storageKey, messageInput],
+  );
+  const [taskChoice, setTaskChoice] = useState<{
+    inputKey: string;
+    relation: TaskRelation;
+  } | null>(null);
+  const taskRelation =
+    taskChoice?.inputKey === inputKey ? taskChoice.relation : null;
   const [sending, setSending] = useState(false);
   const [cancellingRunId, setCancellingRunId] = useState("");
   const [uploading, setUploading] = useState(false);
@@ -124,6 +147,8 @@ export function Composer({
     "cancelling",
     "recovery_required",
   ].includes(text(run.status));
+  const steering = busy && busyAction === "steer";
+  const choosingTask = !!taskRelation && !steering;
   const archiveBlocked = archived && !(busy && busyAction === "steer");
   const cancelling = !!run.id && cancellingRunId === text(run.id);
   const steeringBlocked =
@@ -141,6 +166,7 @@ export function Composer({
     updatingSettings ||
     handoffPending ||
     steeringBlocked ||
+    (choosingTask && taskRelation?.development_action === "auto") ||
     (!draft.trim() && !attachments.length);
   const completion = useComposerCompletions({
     draft,
@@ -192,23 +218,7 @@ export function Composer({
           });
         return;
       }
-      const input = {
-        ...(selectedSkills.length
-          ? { selected_skill_ids: selectedSkills.map((skill) => skill.id) }
-          : {}),
-        content_blocks: [
-          ...(draft.trim() ? [{ type: "text", text: draft }] : []),
-          ...attachments
-            .filter((a) => text(a.media_type).startsWith("image/"))
-            .map((a) => ({ type: "image", artifact_id: a.id, detail: "auto" })),
-        ],
-        attachments: attachments.map((a) => text(a.id)),
-        mentioned_agents: [
-          ...new Set(
-            [...draft.matchAll(/@([a-zA-Z0-9_-]+)/g)].map((m) => m[1]),
-          ),
-        ],
-      };
+      const input = messageInput;
       if (wasDraft) {
         setCreationStarted(true);
         onPendingInput?.(input);
@@ -231,7 +241,6 @@ export function Composer({
         }
         return;
       }
-      const steering = busy && busyAction === "steer";
       const operation = steering ? "submitRunInput" : "createTurn";
       const options: RequestOptions = steering
         ? {
@@ -252,7 +261,7 @@ export function Composer({
                 (modeDefault.loaded ? modeDefault.mode : undefined),
               model_ref: session.model_ref ?? null,
               busy_action: busy ? "queue" : "reject",
-              ...taskRelation,
+              ...(taskRelation || { development_action: "auto" }),
             },
           };
       const identity = `${endpoint}:${operation}:${stableKey(options)}`;
@@ -269,6 +278,7 @@ export function Composer({
         setDraft("");
         setSelectedSkills([]);
         setAttachments([]);
+        setTaskChoice(null);
       }
       api.refresh();
       if (steering) notice("Guidance accepted; waiting for a safe boundary.");
@@ -279,8 +289,19 @@ export function Composer({
         if (!creations.get(storageKey)?.retired) creations.delete(storageKey);
         if (alive.current) setCreationStarted(false);
       }
-      if (alive.current)
-        notice(error instanceof Error ? error.message : String(error));
+      if (alive.current && storage.current === storageKey) {
+        if (
+          !wasDraft &&
+          !steering &&
+          error instanceof ServiceError &&
+          error.code === "dependency_conflict" &&
+          error.detail.status === 409 &&
+          record(record(error.detail.details).service)
+            .development_choice_required === true
+        ) {
+          setTaskChoice({ inputKey, relation: { development_action: "auto" } });
+        } else notice(error instanceof Error ? error.message : String(error));
+      }
     } finally {
       pending.current = false;
       if (wasDraft && alive.current) onPendingInput?.(null);
@@ -515,14 +536,14 @@ export function Composer({
             </span>
           )}
         </div>
-        <TaskRelationControl
-          sessionId={sessionId}
-          run={run}
-          steering={busy && busyAction === "steer"}
-          disabled={sending || handoffPending || !connected}
-          value={taskRelation}
-          onChange={setTaskRelation}
-        />
+        {choosingTask && taskRelation && (
+          <TaskRelationControl
+            sessionId={sessionId}
+            disabled={sending || handoffPending || !connected}
+            value={taskRelation}
+            onChange={(relation) => setTaskChoice({ inputKey, relation })}
+          />
+        )}
       </div>
     </Localized>
   );

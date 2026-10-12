@@ -1,4 +1,6 @@
 {
+  "Does this message continue a previous task or start a new one?": "\u8fd9\u6761\u6d88\u606f\u662f\u7ee7\u7eed\u4e4b\u524d\u7684\u4efb\u52a1\uff0c\u8fd8\u662f\u5f00\u59cb\u65b0\u4efb\u52a1\uff1f",
+  "Choose a task relationship, then send again.": "\u8bf7\u9009\u62e9\u4efb\u52a1\u5173\u7cfb\u540e\u91cd\u65b0\u53d1\u9001\u3002",
   "Selected skills": "\u5df2\u9009\u6280\u80fd",
   "Remove skill": "\u79fb\u9664\u6280\u80fd",
   "Context assembly": "\u4e0a\u4e0b\u6587\u7ec4\u88c5",

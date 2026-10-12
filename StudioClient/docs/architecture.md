@@ -228,3 +228,9 @@ Build 按钮读取新 Run/Session 状态，使用最新 ETag PATCH mode，然后
 已有会话／无工作区草稿通过轻量getCatalog读取技能，有工作区的草稿通过listSkills保留范围正确性。两者均复用CoreApi.list的分页快照与连接失效检查，前端只保留补全需要的元数据。命令和技能请求独立失败，输入法输入和多行换行不会被导航键处理误提交。
 
 轨迹只包含输入、上下文组装、工具和回答，跟随会话标签及ContextOwner归属标识。`use-trace-contexts.ts`通过Rust既有传输读取`listSessionContexts`，按版本增量更新，按ID合并用量修订；旧会话的迟到响应不改变当前轨迹，失败显示重试并保留已读记录。来源详情复用ContextSources的版本和摘要核对，不把当前资源冒充历史输入。完整行为见[会话与轨迹](conversation-trace.md)。
+
+## 按需确认任务关系
+
+Composer默认以`development_action=auto`发送新轮次，不常驻任务关系控件，也不为该控件提前读取任务列表。仅当createTurn收到409 dependency_conflict，且Rust透传的`details.service.development_choice_required`严格为true时，显示TaskRelationControl。普通冲突、网络失败和同文案错误不触发选择。
+
+确认只绑定当前连接／会话和完整输入（正文、附件、所选技能、Agent引用），修改输入后重新自动判断。歧义期间保留草稿，明确选择新任务或继续某任务后由用户重新发送，不自动发起第二次请求；本次成功后清除选择。明确选择后的网络中断重试继续使用相同请求正文和幂等标识。运行中steer仍沿用当前任务，无需任务关系选择。后台分类、未完成任务准入限制及文件归属规则保持原样。

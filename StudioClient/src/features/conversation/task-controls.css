@@ -29,11 +29,22 @@
   align-items: center;
   gap: 8px;
   min-width: 0;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--surface);
   font-size: 11px;
   color: var(--muted);
 }
 .task-relation-control .menu-select-trigger {
   max-width: 210px;
+}
+.task-relation-prompt {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--text);
+  line-height: 1.5;
 }
 .task-relation-control > span {
   min-width: 0;

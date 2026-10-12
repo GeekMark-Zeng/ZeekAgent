@@ -1,5 +1,5 @@
 import { useQuery } from "../../state/queries";
-import { text, type RecordValue } from "../../state/records";
+import { text } from "../../state/records";
 import { useTranslation } from "../../i18n";
 import { MenuSelect } from "../shared/MenuSelect";
 import { useClient } from "../../state/client-context";
@@ -11,15 +11,11 @@ export interface TaskRelation {
 }
 export function TaskRelationControl({
   sessionId,
-  run,
-  steering,
   disabled,
   value,
   onChange,
 }: {
   sessionId: string;
-  run: RecordValue;
-  steering: boolean;
   disabled: boolean;
   value: TaskRelation;
   onChange: (value: TaskRelation) => void;
@@ -32,58 +28,39 @@ export function TaskRelationControl({
     !!sessionId,
   );
   if (!sessionId) return null;
-  const current = tasks.rows.find((task) => task.id === run.development_id);
   const selected = tasks.rows.find((task) => task.id === value.development_id);
   return (
     <div className="task-relation-control">
+      <p className="task-relation-prompt" role="status">
+        {t("Does this message continue a previous task or start a new one?")}
+      </p>
       <MenuSelect
         label="Task relationship"
         icon="branch"
         align="start"
         value={
-          steering
-            ? "current"
-            : value.development_action === "continue"
-              ? `continue:${value.development_id}`
-              : value.development_action
+          value.development_action === "continue"
+            ? `continue:${value.development_id}`
+            : value.development_action === "new"
+              ? "new"
+              : ""
         }
-        disabled={disabled || steering}
-        hint={
-          steering
-            ? "Guidance continues the current task and keeps its file ownership."
-            : "Keep related fixes with their task, or start an independent goal."
-        }
-        options={
-          steering
-            ? [
-                {
-                  value: "current",
-                  label: t("Continue current task"),
-                  description: text(current?.goal) || undefined,
-                },
-              ]
-            : [
-                {
-                  value: "auto",
-                  label: t("Automatic task selection"),
-                  description: t(
-                    "Continue related work; start a new task for an independent goal",
-                  ),
-                },
-                {
-                  value: "new",
-                  label: t("New independent task"),
-                  description: t(
-                    "Create a new goal without resetting unfinished work",
-                  ),
-                },
-                ...tasks.rows.map((task) => ({
-                  value: `continue:${task.id}`,
-                  label: `${t("Continue task")}: ${text(task.goal, text(task.id))}`,
-                  description: text(task.status),
-                })),
-              ]
-        }
+        disabled={disabled}
+        hint="Choose a task relationship, then send again."
+        options={[
+          {
+            value: "new",
+            label: t("New independent task"),
+            description: t(
+              "Create a new goal without resetting unfinished work",
+            ),
+          },
+          ...tasks.rows.map((task) => ({
+            value: `continue:${task.id}`,
+            label: `${t("Continue task")}: ${text(task.goal, text(task.id))}`,
+            description: text(task.status),
+          })),
+        ]}
         onChange={(selected) =>
           onChange(
             selected.startsWith("continue:")
@@ -95,7 +72,6 @@ export function TaskRelationControl({
           )
         }
         footer={
-          !steering &&
           selected &&
           !["completed", "cancelled"].includes(text(selected.status)) ? (
             <Button
