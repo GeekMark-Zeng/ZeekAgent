@@ -8,7 +8,7 @@ import {
 } from "react";
 import { Localized, useTranslation } from "../../i18n";
 import { text } from "../../state/records";
-import { Button, Glyph } from "../../ui";
+import { Button, Glyph, type IconName } from "../../ui";
 import { MenuSelect } from "../shared/MenuSelect";
 import { mainContextInvocation } from "./context-owners";
 import { ContextOwnerLabel } from "./ContextOwner";
@@ -27,6 +27,13 @@ import "./trace-panel.css";
 
 const pageSize = 100;
 const overviewSize = 72;
+const categoryIcons: Record<TraceFilter, IconName> = {
+  all: "menu",
+  input: "send",
+  context: "files",
+  tool: "terminal",
+  response: "chat",
+};
 
 function scrollToTraceBottom(element: HTMLElement | null) {
   if (element)
@@ -220,16 +227,17 @@ export function RunTracePanel({
           </label>
           <MenuSelect
             label="Trace category"
-            icon="menu"
+            icon={categoryIcons.all}
             className="trace-category-picker"
             panelWidth={200}
             value={category}
             options={[
-              { value: "all", label: t("All steps") },
+              { value: "all", label: t("All steps"), icon: categoryIcons.all },
               ...(Object.keys(traceCategories) as TraceCategory[]).map(
                 (key) => ({
                   value: key,
                   label: t(traceCategories[key]),
+                  icon: categoryIcons[key],
                 }),
               ),
             ]}
