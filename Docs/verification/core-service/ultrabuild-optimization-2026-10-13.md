@@ -150,6 +150,21 @@ Studio 执行 `tests/run-projection.test.ts`、`tests/state-api.test.ts` 共 25 
 
 修复方向是完善受限策略下的 Shell 与运行时依赖适配；可直接表达的 Python/Node 验证使用 `program` + `argv`，不能把任意 PowerShell 脚本自动改成其他语言，也不能为启动旧 Shell 而默认开放整盘读取。此次仅诊断和更正文档，修复尚未实施。
 
+### 改动前后对照：确认不是本轮引入
+
+2026-10-13 后续在同一台机器、相同 Python 解释器/依赖与权限环境下，分别执行同一个 `test_verifier_validation_uses_the_real_process_receipt`。旧版源码通过 `git archive` 导出到隔离临时目录；没有切换分支、改动当前工作树或替换虚拟环境。测试进程显式加载对应版本的源包和测试目录。
+
+| 版本 | 同一用例结果 | 业务进程数量 | 原始工具错误 |
+|---|---|---:|---|
+| 优化前 `27ab2ae` | 失败 | 0 | PowerShell 7.6.6 驱动器初始化失败；备用运行时 `hostfxr.dll` 加载被拒绝 |
+| 优化后 `86262b2`（代码来自 `8536abf`） | 失败 | 0 | 与旧版错误文本逐字一致 |
+
+`workspace_process.py`、`shell_runtime.py`、`native_process.py` 和打包的 MXC 二进制在本轮优化中没有变更。更早提交 `035b26b` 的并行命令文档已经记录了本机 PowerShell 驱动器初始化限制，并说明前一轮实现的是提前探测和 `program + argv` 直接调用路径，不是 PowerShell 本身完全恢复。因此，至少这一失败在本轮代码变更前就存在，不能归为本轮 UltraBuild 优化引入。
+
+原失败测试通过 `command` 字符串让 PowerShell 启动 Python，仍会触发启动限制；直接 Python 成功只能证明另一条执行路径。更早文档还记录了映射盘及不同 PowerShell 版本的实测限制，不能仅凭 MXC 的版本提示保证升级 PowerShell 即可解决。
+
+两个版本各运行这一项测试一次；日志、JUnit 和原始错误摘要保留在 `.dev/core-service/reports/sandbox-regression-attribution/`。临时旧源码和测试数据库已清理，没有修改用户工作区、权限或生产代码，未运行全量套件。
+
 ## 最终打包与静态检查
 
 Ruff 全部源码/测试检查通过，54 个修改 Python 文件的格式检查通过，mypy 对 624 个源码文件检查通过。客户端契约生成/漂移检查和 TypeScript/Vite 构建通过；保留既有大于 500 kB 的产物分块提示。

@@ -307,7 +307,7 @@ Source documents: 175. SHA-256 values use LF-normalized content.
 | [依赖锁定与兼容性验证](verification/core-service/dependency-validation.md) | historical | 2026-10-13 | 9d6832818d9b |
 | [本地全服务回归与发布缺口](verification/core-service/release-regression.md) | historical | 2026-10-13 | 78c37055aae3 |
 | [子任务运行期间通用命令受限：本次排查](verification/core-service/task-effect-investigation.md) | historical | 2026-10-13 | 1d7bb3686662 |
-| [UltraBuild 质量与效率优化：实现、测量和边界](verification/core-service/ultrabuild-optimization-2026-10-13.md) | current | 2026-10-13 | c19d2d2e536e |
+| [UltraBuild 质量与效率优化：实现、测量和边界](verification/core-service/ultrabuild-optimization-2026-10-13.md) | current | 2026-10-13 | 0be4a9f5dd25 |
 | [用户执行的发布验收](verification/core-service/user-acceptance.md) | historical | 2026-10-13 | 9339785b31c5 |
 
 ## verification/shared
