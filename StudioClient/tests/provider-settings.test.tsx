@@ -2,6 +2,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import {
   cleanup,
+  act,
   fireEvent,
   render,
   screen,
@@ -51,6 +52,35 @@ const definition = {
   ],
   fallback_model_refs: ["p1/second"],
 };
+it("selects a remaining provider after the selected provider is removed", async () => {
+  const context = clientContext({ connected: false });
+  const first = { id: "p1", version: 1, definition, enabled: true };
+  const second = {
+    ...first,
+    id: "p2",
+    definition: { ...definition, name: "OtherProvider" },
+  };
+  context.api.set(
+    "listProviders",
+    {},
+    { items: [first, second], next_cursor: null },
+  );
+  context.api.set("getProvider", { path: { provider_id: "p1" } }, first);
+  context.api.set("getProvider", { path: { provider_id: "p2" } }, second);
+  render(
+    <ClientTestContext value={context}>
+      <ProviderSettings />
+    </ClientTestContext>,
+  );
+  fireEvent.click(screen.getByText("OtherProvider").closest("button")!);
+  expect(screen.getByRole("heading", { name: "OtherProvider" })).toBeTruthy();
+  act(() =>
+    context.api.set("listProviders", {}, { items: [first], next_cursor: null }),
+  );
+  await waitFor(() =>
+    expect(screen.getByRole("heading", { name: "Local" })).toBeTruthy(),
+  );
+});
 it("edits one model in the provider UI while preserving the other models and connection", async () => {
   let provider = {
     id: "p1",

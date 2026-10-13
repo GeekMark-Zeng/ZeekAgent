@@ -1,10 +1,11 @@
 import { useClient } from "../../state/client-context";
 import { records, text, type RecordValue } from "../../state/records";
 import { Button, Glyph } from "../../ui";
-import { Localized } from "../../i18n";
+import { Localized, useTranslation } from "../../i18n";
 
 export function RunFailureNotice({ run }: { run: RecordValue }) {
   const { openAction } = useClient();
+  const t = useTranslation();
   if (run.status !== "failed") return null;
   const failedPhase = records(run.phases)
     .filter(
@@ -26,7 +27,7 @@ export function RunFailureNotice({ run }: { run: RecordValue }) {
           <strong>Run failed</strong>
         </div>
         {reason ? (
-          <p data-no-i18n>{reason}</p>
+          <p data-no-i18n>{t(reason)}</p>
         ) : (
           <p>
             The run failed. Open the failure details to inspect the execution

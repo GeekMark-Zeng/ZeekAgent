@@ -376,6 +376,21 @@
 .settings-page .configured-model {
   border-radius: 5px;
 }
+.provider-reference-list {
+  display: grid;
+  gap: 16px;
+  list-style: none;
+  padding: 0;
+}
+.provider-reference-list li {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 12px;
+}
+.provider-reference-list code {
+  display: block;
+  overflow-wrap: anywhere;
+}
 @media (max-width: 1000px) {
   .settings-section-heading {
     flex-wrap: wrap;

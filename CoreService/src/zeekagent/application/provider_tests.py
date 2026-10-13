@@ -15,6 +15,7 @@ from zeekagent.domain.jobs import ProviderTestJobResult
 from zeekagent.domain.models import Diagnostic, PositiveInt, StrictModel
 from zeekagent.domain.providers import ModelBinding, ProviderTest
 from zeekagent.integrations.models import ModelAuthorizer, ModelFactory
+from zeekagent.integrations.provider_failures import provider_failure_diagnostic
 from zeekagent.persistence.transactions import MutationResult
 from zeekagent.runtime.model_observer import reported_usage
 from zeekagent.runtime.policy import ModelTargetPolicy
@@ -135,7 +136,7 @@ class ProviderTests:
                 usage=reported_usage(response),
             )
         except Exception as error:
-            diagnostic = Diagnostic(
+            diagnostic = provider_failure_diagnostic(error) or Diagnostic(
                 code=error.code.value
                 if isinstance(error, ServiceError)
                 else "provider_test_failed",

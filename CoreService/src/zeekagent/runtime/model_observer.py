@@ -20,6 +20,7 @@ from zeekagent.domain.providers import ModelProfile
 from zeekagent.domain.resources import ContentBlock
 from zeekagent.domain.runs import CheckpointRef, Usage
 from zeekagent.domain.serialization import content_digest
+from zeekagent.integrations.provider_failures import provider_failure_diagnostic
 from zeekagent.runtime.context_limits import ContextInputLimit, estimate_input
 from zeekagent.runtime.memory_context import current_memory
 from zeekagent.runtime.model_contract_diagnostics import (
@@ -291,6 +292,15 @@ class ModelObserver(AsyncCallbackHandler):
                     code="model_cancelled" if cancelled else "model_error",
                     message="Model execution did not complete.",
                     severity="error",
+                )
+                if cancelled
+                else (
+                    provider_failure_diagnostic(error)
+                    or Diagnostic(
+                        code="model_error",
+                        message="Model execution did not complete.",
+                        severity="error",
+                    )
                 ),
             )
             call.completed.set()

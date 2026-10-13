@@ -7,7 +7,7 @@
 | 分组 | 操作 | 方法／路径 | 客户端入口 | 状态 |
 |---|---|---|---|---|
 | Providers | `listProviderIntegrations` | `GET /api/v1/provider-integrations` | [内置 Provider 目录](../src/features/providers/BuiltinProviders.tsx) | 已接入 |
-| Providers | `getProviderIntegration` | `GET /api/v1/provider-integrations/{integration_id}` | [目录详情／快速接入校验](../src/features/providers/ProviderCreateDialog.tsx) | 已接入 |
+| Providers | `getProviderIntegration` | `GET /api/v1/provider-integrations/{integration_id}` | [目录详情／连接编辑校验](../src/features/providers/ProviderEditorDialog.tsx) | 已接入 |
 | Service | `getHealth` | `GET /api/v1/health` | [顶部服务连接／设置](../src/features/shared/ConnectionDialog.tsx) | 已接入 |
 | Service | `getCapabilities` | `GET /api/v1/capabilities` | [顶部服务连接／设置](../src/features/shared/ConnectionDialog.tsx) | 已接入 |
 | Service | `getServiceSettings` | `GET /api/v1/service/settings` | [顶部服务连接／设置](../src/features/shared/ConnectionDialog.tsx) | 已接入 |

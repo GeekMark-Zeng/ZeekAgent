@@ -35,10 +35,12 @@ export function ProviderCreateFields({
   value,
   onChange,
   children,
+  editing = false,
 }: {
   value: RecordValue;
   onChange: (value: RecordValue) => void;
   children: ReactNode;
+  editing?: boolean;
 }) {
   const definition = record(value.definition);
   const scope = record(value.write_scope);
@@ -89,29 +91,31 @@ export function ProviderCreateFields({
         />
         {children}
         <div className="form-grid">
-          <Field label="Save in">
-            <ProviderSelect
-              label="Save in"
-              icon="folder"
-              value={text(scope.scope, "user")}
-              options={[
-                { value: "user", label: "User settings" },
-                { value: "workspace", label: "Workspace settings" },
-              ]}
-              onChange={(scope) =>
-                onChange({
-                  ...value,
-                  write_scope:
-                    scope === "user"
-                      ? { scope: "user" }
-                      : {
-                          scope: "workspace",
-                          workspace_id: workspaces.rows[0]?.id || "",
-                        },
-                })
-              }
-            />
-          </Field>
+          {!editing && (
+            <Field label="Save in">
+              <ProviderSelect
+                label="Save in"
+                icon="folder"
+                value={text(scope.scope, "user")}
+                options={[
+                  { value: "user", label: "User settings" },
+                  { value: "workspace", label: "Workspace settings" },
+                ]}
+                onChange={(scope) =>
+                  onChange({
+                    ...value,
+                    write_scope:
+                      scope === "user"
+                        ? { scope: "user" }
+                        : {
+                            scope: "workspace",
+                            workspace_id: workspaces.rows[0]?.id || "",
+                          },
+                  })
+                }
+              />
+            </Field>
+          )}
           <Field label="Enabled">
             <ProviderSelect
               label="Enabled"
@@ -127,7 +131,7 @@ export function ProviderCreateFields({
             />
           </Field>
         </div>
-        {scope.scope === "workspace" && (
+        {!editing && scope.scope === "workspace" && (
           <>
             <Field label="Workspace">
               <ProviderSelect
@@ -156,7 +160,9 @@ export function ProviderCreateFields({
         <details className="provider-create-advanced">
           <summary>Models and advanced settings</summary>
           <p className="muted small">
-            Add models now or configure them after creating the provider.
+            {editing
+              ? "Existing models and capabilities are preserved unless you change them."
+              : "Add models now or configure them after creating the provider."}
           </p>
           <SchemaFields
             schema={advancedSchema}

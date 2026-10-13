@@ -4,12 +4,12 @@ from langchain.agents.structured_output import (
     MultipleStructuredOutputsError,
     StructuredOutputError,
 )
-from langchain_core.exceptions import ModelError
 from langchain_core.messages import AIMessage
 from openai import LengthFinishReasonError
 
 from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.models import Diagnostic
+from zeekagent.integrations.provider_failures import provider_failure_diagnostic
 from zeekagent.runtime.context_limits import is_context_overflow, overflow_diagnostic
 
 
@@ -63,10 +63,6 @@ def execution_failure_diagnostic(error: BaseException) -> Diagnostic:
             message=error.message,
             details=error.details,
         )
-    if isinstance(error, ModelError):
-        return Diagnostic(
-            code="model_request_failed",
-            severity="error",
-            message="The model request failed.",
-        )
+    if diagnostic := provider_failure_diagnostic(error):
+        return diagnostic
     return Diagnostic(code="graph_failed", severity="error", message="Graph execution failed.")

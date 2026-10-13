@@ -1,7 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Localized } from "../../i18n";
 import { useClient } from "../../state/client-context";
-import { record, stableKey, text, type RecordValue } from "../../state/records";
+import {
+  record,
+  stableKey,
+  text,
+  versionHeaders,
+  records,
+  type RecordValue,
+} from "../../state/records";
 import { validateBody } from "../../contracts/schema-tools";
 import { ServiceError } from "../../bridge/protocol";
 import { Button, IconButton } from "../../ui";
@@ -22,7 +29,14 @@ import { useQuery } from "../../state/queries";
 import { BuiltinProviderFields } from "./BuiltinProviderFields";
 import { providerRuntime } from "../../bridge/provider-runtime-client";
 
-export function ProviderCreateDialog() {
+export function ProviderEditorDialog({
+  provider: currentProvider,
+}: {
+  provider?: RecordValue;
+}) {
+  const provider = useRef(
+    currentProvider ? structuredClone(currentProvider) : undefined,
+  ).current;
   const {
     api,
     dialog,
@@ -33,7 +47,26 @@ export function ProviderCreateDialog() {
     connected,
     serviceConnection,
   } = useClient();
-  const initial = record(dialog?.initial ?? dialog?.options?.body);
+  const expectedHeaders = useRef({
+    ...versionHeaders(provider),
+    ...dialog?.options?.headers,
+  }).current;
+  const editing = !!provider;
+  const initial: RecordValue = {
+    ...(provider
+      ? { definition: provider.definition, enabled: provider.enabled }
+      : {}),
+    ...record(dialog?.initial ?? dialog?.options?.body),
+  };
+  const source = record(provider?.source);
+  const writeScope = editing
+    ? source.scope_id
+      ? { scope: "workspace", workspace_id: source.scope_id }
+      : { scope: "user" }
+    : (initial.write_scope ??
+      (workspaceId
+        ? { scope: "workspace", workspace_id: workspaceId }
+        : { scope: "user" }));
   const builtinId = text(record(initial.definition).integration_id);
   const integration = useQuery(
     "getProviderIntegration",
@@ -51,19 +84,18 @@ export function ProviderCreateDialog() {
       model_profiles: [],
       ...record(initial.definition),
     },
-    write_scope:
-      initial.write_scope ??
-      (workspaceId
-        ? { scope: "workspace", workspace_id: workspaceId }
-        : { scope: "user" }),
+    write_scope: writeScope,
     enabled: initial.enabled ?? true,
   }));
   const [auth, setAuth] = useState<ProviderAuthDraft>(() => ({
-    mode: text(record(initial.definition).credential_ref)
-      ? "reference"
-      : builtinId === "chatollama"
-        ? "none"
-        : "key",
+    mode:
+      editing && text(record(initial.definition).credential_ref)
+        ? "keep"
+        : text(record(initial.definition).credential_ref)
+          ? "reference"
+          : builtinId === "chatollama"
+            ? "none"
+            : "key",
     secret: "",
     envVar: "",
     reference: text(record(initial.definition).credential_ref),
@@ -77,6 +109,12 @@ export function ProviderCreateDialog() {
   const panel = useRef<HTMLElement>(null);
   const pending = useRef(false);
   const generation = useRef(0);
+  const connectionAtOpen = useRef({
+    api,
+    endpoint,
+    connected,
+    serviceConnection,
+  });
   const providerAttempt = useRef({ signature: "", requestId: "" });
   const scopeKey = stableKey(body.write_scope);
   const credentialRequestId = useMemo(
@@ -85,7 +123,15 @@ export function ProviderCreateDialog() {
   );
   useEffect(() => {
     generation.current++;
-    if (pending.current) {
+    const previous = connectionAtOpen.current;
+    if (
+      pending.current ||
+      (editing &&
+        (previous.api !== api ||
+          previous.endpoint !== endpoint ||
+          previous.connected !== connected ||
+          previous.serviceConnection !== serviceConnection))
+    ) {
       setConnectionChanged(true);
       setError(
         "The service connection changed. Reopen this form before continuing.",
@@ -102,7 +148,11 @@ export function ProviderCreateDialog() {
   const usesCredential = providerUsesCredential(record(body.definition));
   const authentication = usesCredential ? (
     <>
-      <ProviderAuthentication value={auth} onChange={setAuth} />
+      <ProviderAuthentication
+        value={auth}
+        onChange={setAuth}
+        allowKeep={editing}
+      />
       <Localized>
         <p className="muted small">{credentialHint(record(body.definition))}</p>
       </Localized>
@@ -133,7 +183,7 @@ export function ProviderCreateDialog() {
       definition: {
         ...record(body.definition),
         credential_ref:
-          usesCredential && auth.mode === "reference"
+          usesCredential && (auth.mode === "reference" || auth.mode === "keep")
             ? auth.reference.trim()
             : null,
       },
@@ -190,7 +240,12 @@ export function ProviderCreateDialog() {
     if (credentialBody)
       checked.definition.credential_ref = "credential_pending";
     const errors = [
-      ...validateBody("createProvider", checked),
+      ...validateBody(
+        editing ? "patchProvider" : "createProvider",
+        editing
+          ? { definition: checked.definition, enabled: checked.enabled }
+          : checked,
+      ),
       ...providerDefinitionIssues(checked.definition),
       ...(credentialBody
         ? validateBody("createCredential", credentialBody)
@@ -261,18 +316,27 @@ export function ProviderCreateDialog() {
       if (!isCurrent()) return;
       const finalIssues = providerDefinitionIssues(submitted.definition);
       if (finalIssues.length) throw new Error(finalIssues.join("\n"));
-      setPhase("Creating provider…");
+      setPhase(editing ? "Saving provider…" : "Creating provider…");
       const signature = stableKey(submitted);
       if (providerAttempt.current.signature !== signature)
         providerAttempt.current = { signature, requestId: crypto.randomUUID() };
-      const response = await api.mutate("createProvider", {
-        body: submitted,
-        requestId: providerAttempt.current.requestId,
-      });
+      const response = editing
+        ? await api.mutate("patchProvider", {
+            path: { provider_id: text(provider.id) },
+            headers: expectedHeaders,
+            body: {
+              definition: submitted.definition,
+              enabled: submitted.enabled,
+            },
+          })
+        : await api.mutate("createProvider", {
+            body: submitted,
+            requestId: providerAttempt.current.requestId,
+          });
       if (!isCurrent()) return;
       dialog?.onSuccess?.(record(response.data));
       closeDialog();
-      notice("Provider created.");
+      notice(editing ? "Provider saved." : "Provider created.");
     } catch (error) {
       if (isCurrent()) {
         const message = error instanceof Error ? error.message : String(error);
@@ -308,10 +372,12 @@ export function ProviderCreateDialog() {
           ref={panel}
           role="dialog"
           aria-modal="true"
-          aria-label="Create provider"
+          aria-label={editing ? "Edit provider" : "Create provider"}
         >
           <header>
-            <h2>{dialog?.title || "Create provider"}</h2>
+            <h2>
+              {dialog?.title || (editing ? "Edit provider" : "Create provider")}
+            </h2>
             <IconButton
               icon="close"
               label="Close dialog"
@@ -320,11 +386,18 @@ export function ProviderCreateDialog() {
             />
           </header>
           <div className="modal-body">
+            {records(provider?.diagnostics)
+              .filter((item) => item.severity !== "info")
+              .map((item, index) => (
+                <p className="inline-notice" key={index}>
+                  {text(item.message)}
+                </p>
+              ))}
             <fieldset
               disabled={busy || connectionChanged}
               className="provider-create-form"
             >
-              {builtinId ? (
+              {builtinId && !editing ? (
                 <BuiltinProviderFields
                   value={body}
                   onChange={setBody}
@@ -335,7 +408,11 @@ export function ProviderCreateDialog() {
                   {authentication}
                 </BuiltinProviderFields>
               ) : (
-                <ProviderCreateFields value={body} onChange={setBody}>
+                <ProviderCreateFields
+                  value={body}
+                  onChange={setBody}
+                  editing={editing}
+                >
                   {authentication}
                 </ProviderCreateFields>
               )}
@@ -387,14 +464,16 @@ export function ProviderCreateDialog() {
             >
               {busy
                 ? phase
-                : builtinId
-                  ? runtimeInstalls(
-                      record(body.definition),
-                      serviceConnection?.mode === "managed",
-                    ).length > 0
-                    ? "Connect and install SDK"
-                    : "Connect provider"
-                  : "Create provider"}
+                : editing
+                  ? "Save provider"
+                  : builtinId
+                    ? runtimeInstalls(
+                        record(body.definition),
+                        serviceConnection?.mode === "managed",
+                      ).length > 0
+                      ? "Connect and install SDK"
+                      : "Connect provider"
+                    : "Create provider"}
             </Button>
           </footer>
         </section>

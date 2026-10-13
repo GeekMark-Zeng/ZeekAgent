@@ -3,7 +3,7 @@ import { Field } from "../../ui";
 import { ProviderSelect } from "./ProviderSelect";
 
 export interface ProviderAuthDraft {
-  mode: "key" | "env" | "reference" | "none";
+  mode: "keep" | "key" | "env" | "reference" | "none";
   secret: string;
   envVar: string;
   reference: string;
@@ -12,9 +12,11 @@ export interface ProviderAuthDraft {
 export function ProviderAuthentication({
   value,
   onChange,
+  allowKeep = false,
 }: {
   value: ProviderAuthDraft;
   onChange: (value: ProviderAuthDraft) => void;
+  allowKeep?: boolean;
 }) {
   return (
     <Localized>
@@ -25,6 +27,9 @@ export function ProviderAuthentication({
             icon="key"
             value={value.mode}
             options={[
+              ...(allowKeep
+                ? [{ value: "keep", label: "Keep current credential" }]
+                : []),
               { value: "key", label: "API Key" },
               { value: "env", label: "Environment variable" },
               { value: "reference", label: "Existing credential" },
@@ -39,6 +44,11 @@ export function ProviderAuthentication({
             }
           />
         </Field>
+        {value.mode === "keep" && (
+          <p className="muted small">
+            The saved key is not displayed. Choose API Key to replace it.
+          </p>
+        )}
         {value.mode === "key" && (
           <>
             <Field label="API Key">

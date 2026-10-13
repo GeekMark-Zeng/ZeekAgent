@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery } from "../../state/queries";
 import { useClient } from "../../state/client-context";
 import {
@@ -60,6 +60,21 @@ export function ProviderSettings() {
   const [busy, setBusy] = useState(false);
   const [job, setJob] = useState("");
   const [discovered, setDiscovered] = useState<RecordValue[]>([]);
+  const previousList = useRef(providers.data);
+  useEffect(() => {
+    if (previousList.current === providers.data) return;
+    previousList.current = providers.data;
+    if (
+      selectedId &&
+      providers.loaded &&
+      !providers.error &&
+      !record(providers.data).next_cursor &&
+      !providers.rows.some((row) => row.id === selectedId)
+    ) {
+      setSelectedId("");
+      setEditor(null);
+    }
+  }, [providers.data, providers.loaded, providers.error, selectedId]);
   const candidates = [
     ...new Map(
       [

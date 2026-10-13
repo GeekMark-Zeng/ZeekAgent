@@ -80,6 +80,30 @@ async def submit(client, provider, key="probe", body=None):
     )
 
 
+@pytest.mark.parametrize("job_kind", ["tests", "models/discover"])
+async def test_missing_provider_credential_is_explained_in_probe_and_discovery(service, job_kind):
+    _, client, probe, provider = service
+    definition = {**provider["definition"], "credential_ref": "credential_missing"}
+    updated = await client.patch(
+        f"/api/v1/providers/{provider['id']}",
+        headers={"If-Match": '"1"'},
+        json={"definition": definition},
+    )
+    assert updated.status_code == 200
+    assert updated.json()["diagnostics"][0]["code"] == "credential_unavailable"
+    accepted = await client.post(
+        f"/api/v1/providers/{provider['id']}/{job_kind}",
+        headers={"Idempotency-Key": "missing-credential"},
+        json={},
+    )
+    assert accepted.status_code == 202
+    job = await wait_job(client, accepted.json()["job_id"])
+    diagnostics = job["result"]["diagnostics"] if job_kind == "tests" else job["diagnostics"]
+    assert diagnostics[0]["code"] == "credential_unavailable"
+    assert diagnostics[0]["details"] == {"reason": "credential_missing"}
+    assert probe.calls == []
+
+
 async def wait_job(client, job_id, states=None):
     states = states or {"succeeded", "failed", "recovery_required"}
     async with asyncio.timeout(5):
@@ -120,7 +144,8 @@ async def test_failed_probe_reports_invalid_without_retries_or_raw_provider_erro
     job = await wait_job(client, accepted.json()["job_id"])
     assert job["status"] == "succeeded"
     assert job["result"]["valid"] is False
-    assert job["result"]["diagnostics"][0]["code"] == "provider_test_failed"
+    assert job["result"]["diagnostics"][0]["code"] == "model_authentication_failed"
+    assert job["result"]["diagnostics"][0]["details"] == {"http_status": 401}
     assert "Invalid key" not in json.dumps(job)
     assert len(probe.calls) == 1
 

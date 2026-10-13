@@ -11,7 +11,9 @@ import { record, text } from "../../state/records";
 import { Button, Field, IconButton } from "../../ui";
 import { SessionFields } from "./SessionFields";
 import { DraftSessionCreation } from "../conversation/draft-session";
-import { ProviderCreateDialog } from "../providers/ProviderCreateDialog";
+import { ProviderEditorDialog } from "../providers/ProviderEditorDialog";
+import { ProviderEditDialog } from "../providers/ProviderEditDialog";
+import { ProviderDeleteDialog } from "../providers/ProviderDeleteDialog";
 import { SchemaFields } from "./SchemaFields";
 import { DataView } from "./DataView";
 import { OperationResult } from "./OperationResult";
@@ -30,6 +32,17 @@ import {
 
 export function ActionDialog() {
   const { dialog } = useClient();
+  if (
+    dialog?.operation === "patchProvider" &&
+    dialog.options?.path?.provider_id &&
+    !dialog.lockedFields?.length
+  )
+    return <ProviderEditDialog key={dialog.options.path.provider_id} />;
+  if (
+    dialog?.operation === "deleteProvider" &&
+    dialog.options?.path?.provider_id
+  )
+    return <ProviderDeleteDialog key={dialog.options.path.provider_id} />;
   if (dialog?.operation === "listWorkspaces") return <WorkspaceManager />;
   if (
     dialog?.operation === "patchWorkspace" &&
@@ -47,7 +60,7 @@ export function ActionDialog() {
     );
   if (dialog?.operation === "createProvider" && !dialog.lockedFields?.length)
     return (
-      <ProviderCreateDialog
+      <ProviderEditorDialog
         key={`${dialog.operation}:${JSON.stringify(dialog.options)}:${JSON.stringify(dialog.initial)}`}
       />
     );

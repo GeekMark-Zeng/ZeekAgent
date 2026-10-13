@@ -7,7 +7,7 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
-import { ProviderCreateDialog } from "../src/features/providers/ProviderCreateDialog";
+import { ProviderEditorDialog } from "../src/features/providers/ProviderEditorDialog";
 import { ProviderConnection } from "../src/features/providers/ProviderConnection";
 import { ClientTestContext, clientContext } from "./client-test-context";
 import { PreferencesProvider } from "../src/preferences";
@@ -86,7 +86,7 @@ function create(extra: RecordValue) {
   render(
     <PreferencesProvider>
       <ClientTestContext value={context}>
-        <ProviderCreateDialog />
+        <ProviderEditorDialog />
       </ClientTestContext>
     </PreferencesProvider>,
   );

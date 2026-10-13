@@ -1,0 +1,100 @@
+"""Expose safe provider failure categories while preserving local recovery errors."""
+
+import anthropic
+import openai
+from langchain_core.exceptions import (
+    ModelAuthenticationError,
+    ModelConnectionError,
+    ModelError,
+    ModelInvalidRequestError,
+    ModelNotFoundError,
+    ModelPermissionDeniedError,
+    ModelRateLimitError,
+    ModelTimeoutError,
+)
+
+from zeekagent.domain.errors import ServiceError
+from zeekagent.domain.models import Diagnostic
+
+
+def provider_failure_diagnostic(error: BaseException) -> Diagnostic | None:
+    """Never expose SDK exception text, HTTP bodies, headers, or request content."""
+    chain: list[BaseException] = []
+    current: BaseException | None = error
+    while current is not None and len(chain) < 16 and all(current is not item for item in chain):
+        chain.append(current)
+        if isinstance(current, ServiceError):
+            return Diagnostic(
+                code=current.code,
+                message=current.message,
+                severity="error",
+                details=current.details,
+            )
+        current = current.__cause__ or current.__context__
+    for item in chain:
+        if not isinstance(item, (ModelError, openai.APIError, anthropic.APIError)):
+            continue
+        status = getattr(item, "status_code", None)
+        if type(status) is not int:
+            status = None
+        if isinstance(item, ModelAuthenticationError) or status == 401:
+            code, message = (
+                "model_authentication_failed",
+                "The provider rejected the API key. Update authentication in provider settings.",
+            )
+        elif isinstance(item, ModelPermissionDeniedError) or status == 403:
+            code, message = (
+                "model_permission_denied",
+                "The provider denied access. Check the account and model permissions.",
+            )
+        elif isinstance(item, ModelNotFoundError) or status == 404:
+            code, message = (
+                "model_not_found",
+                "The provider could not find the model or API route. "
+                "Check the model, protocol, and base URL.",
+            )
+        elif isinstance(item, ModelRateLimitError) or status == 429:
+            code, message = (
+                "model_rate_limited",
+                "The provider reported a rate or quota limit. "
+                "Check account limits before retrying.",
+            )
+        elif isinstance(
+            item, (ModelTimeoutError, openai.APITimeoutError, anthropic.APITimeoutError)
+        ):
+            code, message = (
+                "model_timeout",
+                "The provider request timed out. Check connectivity and retry.",
+            )
+        elif isinstance(
+            item, (ModelConnectionError, openai.APIConnectionError, anthropic.APIConnectionError)
+        ):
+            code, message = (
+                "model_connection_failed",
+                "Could not connect to the provider. "
+                "Check the base URL, network, and TLS configuration.",
+            )
+        elif isinstance(item, ModelInvalidRequestError) or status in {400, 422}:
+            code, message = (
+                "model_request_invalid",
+                "The provider rejected the request parameters. "
+                "Check the protocol and model capabilities or limits.",
+            )
+        elif isinstance(status, int) and 500 <= status <= 599:
+            code, message = (
+                "model_service_unavailable",
+                "The provider reported a server error. Try again later.",
+            )
+        else:
+            continue
+        return Diagnostic(
+            code=code,
+            message=message,
+            severity="error",
+            details={"http_status": status} if type(status) is int and 400 <= status <= 599 else {},
+        )
+    if any(isinstance(item, (ModelError, openai.APIError, anthropic.APIError)) for item in chain):
+        return Diagnostic(
+            code="model_request_failed", message="The model request failed.", severity="error"
+        )
+    return None

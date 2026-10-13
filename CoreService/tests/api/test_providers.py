@@ -211,7 +211,8 @@ async def test_missing_credential_is_reported_without_hiding_the_provider(provid
     configured["credential_ref"] = "missing"
     response = await create(client, definition=configured)
     assert response.status_code == 201
-    assert response.json()["diagnostics"][0]["code"] == "resource_not_found"
+    assert response.json()["diagnostics"][0]["code"] == "credential_unavailable"
+    assert "provider settings" in response.json()["diagnostics"][0]["message"]
 
 
 async def test_database_publication_failure_recovers_the_creation_and_its_idempotency(

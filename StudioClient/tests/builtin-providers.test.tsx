@@ -9,7 +9,7 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { ProviderCreateDialog } from "../src/features/providers/ProviderCreateDialog";
+import { ProviderEditorDialog } from "../src/features/providers/ProviderEditorDialog";
 import { BuiltinProviders } from "../src/features/providers/BuiltinProviders";
 import { ProviderSettings } from "../src/features/providers/ProviderSettings";
 import { ProviderRuntimeSetup } from "../src/features/providers/ProviderRuntimeSetup";
@@ -96,7 +96,7 @@ function setup(id = "chatopenai", managed = true) {
   const view = render(
     <PreferencesProvider>
       <ClientTestContext value={context}>
-        <ProviderCreateDialog />
+        <ProviderEditorDialog />
       </ClientTestContext>
     </PreferencesProvider>,
   );
@@ -223,7 +223,7 @@ it("does not continue provider setup when the service changes during installatio
       <ClientTestContext
         value={{ ...context, endpoint: "http://localhost:9999" }}
       >
-        <ProviderCreateDialog />
+        <ProviderEditorDialog />
       </ClientTestContext>
     </PreferencesProvider>,
   );

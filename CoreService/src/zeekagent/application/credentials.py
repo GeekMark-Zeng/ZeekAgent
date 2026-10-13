@@ -164,7 +164,17 @@ class CredentialService:
         kind: CredentialKind,
         workspace_id: str | None,
     ) -> str | dict[str, JsonValue]:
-        row = await credential_row(self.database, credential_id)
+        try:
+            row = await credential_row(self.database, credential_id)
+        except ServiceError as error:
+            if error.code != ErrorCode.RESOURCE_NOT_FOUND:
+                raise
+            raise ServiceError(
+                ErrorCode.CREDENTIAL_UNAVAILABLE,
+                "The saved credential is missing. Select or add a credential in provider settings.",
+                503,
+                details={"reason": "credential_missing"},
+            ) from error
         if row["kind"] != kind or (
             row["scope"] == "workspace" and row["workspace_id"] != workspace_id
         ):

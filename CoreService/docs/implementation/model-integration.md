@@ -4,6 +4,8 @@
 
 本页记录 Provider 管理、模型发现、聊天/embedding 连接测试、配置读取、模型工厂、备用模型和后台对话；早期实施说明按其记录时间阅读。
 
+2026-10-13：模型错误诊断增加本地异常链识别与安全分类。缺失的已保存凭据返回 `credential_unavailable`／`reason=credential_missing`，不会因 SDK 包装而变成笼统的连接错误。运行、模型尝试、Provider 探测和模型发现共用安全诊断；远程错误仅暴露分类及 HTTP 状态，不发布原始响应或密钥。Provider 删除仍校验当前引用；客户端提供具体引用说明和明确的会话解绑操作。见[管理与修复说明](../../../StudioClient/docs/provider-management.md)。
+
 当前 I07m3t / rc.56：83 项目录中 61 available / 22 pending，48 个 SDK worker 和 13 项核心客户端；六种协议含新增 cohere_chat，原始三种自定义协议保持兼容。工具、图片、思考和模型发现按具体接入说明与模型配置使用，见 [Cohere V2](cohere-sdk.md) 及[完整能力清单](current-capabilities.md)。
 
 历史 I07m3c / rc.52：当前目录为 **19 项 available / 64 项 pending**。新增 Gemini Developer API、Ollama、Groq、OpenRouter、Qwen/QwQ、Moonshot 原生 SDK，已有 DeepSeek 保留；详细平台锁、原生参数及发现路径见 [SDK 说明](sdk-runtimes.md)。下文早期阶段的 11/12 项数字保留当时范围；当前完整状态及逐次更新见[能力清单与末尾历史](current-capabilities.md)。

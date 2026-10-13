@@ -13,6 +13,7 @@ from zeekagent.application.jobs import JobLease, JobPublisher, JobService
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.jobs import JobKind, JobResult
 from zeekagent.domain.models import Diagnostic
+from zeekagent.integrations.provider_failures import provider_failure_diagnostic
 
 logger = logging.getLogger(__name__)
 
@@ -82,7 +83,13 @@ class JobDispatcher:
             )
             raise
         except Exception as error:
-            diagnostic = Diagnostic(
+            provider_diagnostic = (
+                provider_failure_diagnostic(error)
+                if lease.job.kind
+                in {"provider_test", "model_discovery", "session_title", "memory_extraction"}
+                else None
+            )
+            diagnostic = provider_diagnostic or Diagnostic(
                 code=error.code.value
                 if isinstance(error, ServiceError)
                 else ("job_timeout" if isinstance(error, TimeoutError) else "job_failed"),

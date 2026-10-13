@@ -144,3 +144,20 @@ async def test_unknown_graph_failure_does_not_publish_exception_details(executio
     events = (await log.read(scope, cursor)).events
     finished = next(item for item in events if item.type == "run.finished")
     assert finished.payload["reason"] == "Graph execution failed."
+
+
+async def test_missing_credential_reaches_both_run_failure_and_model_attempt(execution):
+    runs, driver, session, requests, path, document = execution
+    document["providers"]["test"]["definition"]["credential_ref"] = "credential_missing"
+    path.write_text(json.dumps(document), encoding="utf-8")
+    accepted = await accept(runs, session)
+    await driver.execute(await runs.claim("missing-credential"))
+    assert (await runs.get(accepted.id)).status == "failed"
+    attempts = await ExecutionReads(runs.database).page(
+        accepted.id, "attempts", limit=50, cursor=None, snapshot_cursor=None
+    )
+    errors = [item["error"] for item in attempts.items if item["kind"] in {"graph", "model"}]
+    assert len(errors) == 2
+    assert all(error["code"] == "credential_unavailable" for error in errors)
+    assert all(error["details"] == {"reason": "credential_missing"} for error in errors)
+    assert requests == []
