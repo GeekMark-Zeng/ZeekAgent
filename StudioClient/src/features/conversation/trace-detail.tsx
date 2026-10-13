@@ -4,6 +4,11 @@ import { text, record, records, type RecordValue } from "../../state/records";
 import { Button, Glyph } from "../../ui";
 import { ContextSources } from "./ContextSources";
 import { traceCategories, type TraceRow } from "./trace-model";
+import {
+  contextDiagnostic,
+  contextPurpose,
+  contextTools,
+} from "./trace-context";
 
 const detailChunkSize = 16000;
 
@@ -48,6 +53,57 @@ function BlockDetail({ block, label }: { block?: RecordValue; label: string }) {
       {text(block.artifact_id) && (
         <TraceContent label="Artifact" value={block.artifact_id} />
       )}
+    </>
+  );
+}
+
+function ContextDetail({ context }: { context: RecordValue }) {
+  const t = useTranslation();
+  const estimate = record(
+    contextDiagnostic(context, "context_token_estimate")?.details,
+  );
+  const tools = contextTools(context);
+  const details = [
+    ["Purpose", t(contextPurpose(context))],
+    ["Model", context.model_ref],
+    ["Estimated input tokens", context.estimated_input_tokens],
+    ["System instruction tokens", estimate.system_tokens],
+    ["Conversation tokens", estimate.conversation_tokens],
+    ["Tool definition tokens", estimate.tool_tokens],
+    ["Response format tokens", estimate.response_format_tokens],
+    ["Maximum output tokens", context.max_output_tokens],
+  ].filter(
+    ([, value]) => value !== undefined && value !== null && value !== "",
+  );
+  return (
+    <>
+      <section className="trace-detail-section">
+        <h4>{t("Model input")}</h4>
+        <dl className="trace-context-facts">
+          {details.map(([label, value]) => (
+            <div key={String(label)}>
+              <dt>{t(String(label))}</dt>
+              <dd data-no-i18n>{String(value)}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+      {Array.isArray(context.skill_names) && context.skill_names.length > 0 && (
+        <TraceContent label="Included skills" value={context.skill_names} />
+      )}
+      {tools &&
+        (tools.length ? (
+          <TraceContent label="Included tools" value={tools} />
+        ) : (
+          <p>{t("No tool definitions in this request.")}</p>
+        ))}
+      <ContextSources context={context} />
+      <TraceContent
+        label="Context diagnostics"
+        value={records(context.diagnostics).filter(
+          (item) => item.code !== "context_token_estimate",
+        )}
+      />
     </>
   );
 }
@@ -115,25 +171,7 @@ export const TraceDetailRow = memo(function TraceDetailRow({
             </div>
             <BlockDetail block={row.request} label="Arguments" />
             <BlockDetail block={row.result} label="Result" />
-            {row.context && (
-              <>
-                <TraceContent
-                  label="Included skills"
-                  value={row.context.skill_names}
-                />
-                <TraceContent
-                  label="Included tools"
-                  value={
-                    record(
-                      records(row.context.diagnostics).find(
-                        (item) => item.code === "context_token_estimate",
-                      )?.details,
-                    ).tool_names || []
-                  }
-                />
-                <ContextSources context={row.context} />
-              </>
-            )}
+            {row.context && <ContextDetail context={row.context} />}
             <BlockDetail
               block={row.block}
               label={traceCategories[row.category]}

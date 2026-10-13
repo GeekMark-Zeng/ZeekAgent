@@ -60,7 +60,11 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function setup(rows = messages, selectedInvocationId = "") {
+function setup(
+  rows = messages,
+  selectedInvocationId = "",
+  contexts: RecordValue[] = [],
+) {
   localStorage.setItem(
     "zeek-studio-appearance",
     JSON.stringify({ language: "en" }),
@@ -73,6 +77,7 @@ function setup(rows = messages, selectedInvocationId = "") {
         events={[]}
         run={{ id: "r1" }}
         selectedInvocationId={selected}
+        contexts={contexts}
       />
     </PreferencesProvider>
   );
@@ -84,6 +89,45 @@ function setup(rows = messages, selectedInvocationId = "") {
       view.rerender(component(selectedInvocationId, nextRows)),
   };
 }
+
+it("expands a summary input into its purpose, budget and diagnostics without empty skill lists", () => {
+  setup([], "", [
+    {
+      id: "summary",
+      invocation_id: "main",
+      model_ref: "provider/model",
+      message_ids: ["source"],
+      estimated_input_tokens: 4472,
+      max_output_tokens: 2048,
+      skill_names: [],
+      diagnostics: [
+        {
+          code: "summary_input_projection",
+          message: "A structured history summary.",
+        },
+        {
+          code: "context_token_estimate",
+          details: {
+            tool_names: [],
+            tools_parameter_present: true,
+            system_tokens: 72,
+            conversation_tokens: 4207,
+            tool_tokens: 0,
+            response_format_tokens: 193,
+          },
+        },
+      ],
+    },
+  ]);
+  fireEvent.click(
+    screen.getByRole("button", { name: /^Context assembly.*History summary/ }),
+  );
+  expect(screen.getByText("provider/model")).toBeTruthy();
+  expect(screen.getByText("2048")).toBeTruthy();
+  expect(screen.getByText("No tool definitions in this request.")).toBeTruthy();
+  expect(screen.getByText("Context diagnostics")).toBeTruthy();
+  expect(screen.queryByText("Included skills")).toBeNull();
+});
 
 it("filters the trace through the themed category menu and restores all steps", () => {
   setup([

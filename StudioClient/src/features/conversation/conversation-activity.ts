@@ -12,7 +12,6 @@ export type ActivityGroup = {
   owner: string;
   startedAt: number;
   operations: ToolActivity[];
-  commentary: RecordValue[];
 };
 export type ConversationEntry =
   | ActivityGroup
@@ -71,7 +70,8 @@ export function conversationEntries(
     );
     const visible = blocks.filter(
       (block) =>
-        !["tool_call", "tool_result", "reasoning"].includes(text(block.type)),
+        !["tool_call", "tool_result", "reasoning"].includes(text(block.type)) &&
+        (block.type !== "text" || text(block.text).trim().length > 0),
     );
     const protectedMessage =
       message.role === "user" ||
@@ -85,15 +85,13 @@ export function conversationEntries(
           ),
       );
 
-    if ((!tools.length && visible.length > 0) || protectedMessage) {
+    if (visible.length > 0 || protectedMessage) {
       reset();
       if (visible.length)
         entries.push({
           kind: "message",
           key: id,
-          message: tools.length
-            ? { ...message, content_blocks: visible }
-            : message,
+          message,
         });
     }
 
@@ -104,7 +102,6 @@ export function conversationEntries(
         segmentOwner = owner;
       }
       const timestamp = Date.parse(text(message.created_at));
-      let commentaryGroup: ActivityGroup | undefined;
       for (const { block, index } of tools) {
         const callId = text(block.tool_call_id);
         const key = JSON.stringify([owner, callId]);
@@ -139,7 +136,6 @@ export function conversationEntries(
               owner,
               startedAt: timestamp,
               operations: [],
-              commentary: [],
             };
             entries.push(group);
           }
@@ -155,14 +151,8 @@ export function conversationEntries(
               calls.set(key, [...candidates, matched]);
           }
         } else matched.operation.result = { message, block };
-        commentaryGroup ||= matched.group;
       }
-      if (!protectedMessage && visible.length && commentaryGroup)
-        commentaryGroup.commentary.push({
-          ...message,
-          content_blocks: visible,
-        });
-      if (protectedMessage) reset();
+      if (protectedMessage) group = undefined;
     }
 
     if (boundaryAfter.has(id)) {

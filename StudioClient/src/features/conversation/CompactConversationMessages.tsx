@@ -22,6 +22,7 @@ export function CompactConversationMessages({
       <MessageView
         key={entry.key}
         message={entry.message}
+        hideTools
         activeTools={activeTools}
       />
     ) : null,

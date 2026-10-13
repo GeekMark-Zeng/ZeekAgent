@@ -9,6 +9,12 @@ reviewed: 2026-10-13
 
 Current implementation and accepted rules are maintained in the current guides. The following sections retain unique source evidence and stage-specific numbers.
 
+## S114：会话正文与轨迹组装信息修复（2026-10-13）
+
+修复同一条 Agent 消息包含正文及工具调用时，正文被折叠进工具组的问题。工具继续合并和折叠，正文单独显示但保留规范消息和块身份；混合工具消息仍不提供分叉。移除工具组内的重复正文投影。
+
+轨迹组装行补充任务意图/历史摘要/模型输入用途、来源数量、输入估算、工具数量和技能；展开提供模型、预算、Token 分项及诊断。截断、格式修复、暂缓压缩分别提示；未知观测不填零，空技能列表隐藏。先以失败回归确认缺陷，再验证消息、分叉、轨迹和运行边界；生产构建、类型与文案检查通过。服务端同时修正过早压缩和摘要恢复，证据见[本轮记录](../../verification/core-service/trace-summary-recovery-2026-10-13.md)。未重跑前端/Rust 全量或真实付费模型任务。
+
 <a id="tasks"></a>
 
 ## 客户端实现任务与进度

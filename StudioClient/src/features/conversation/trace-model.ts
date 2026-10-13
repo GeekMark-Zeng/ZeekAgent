@@ -7,6 +7,7 @@ import {
   type RecordValue,
 } from "../../state/records";
 import { contextAgentName } from "./context-owners";
+import { contextPreview, contextStatus } from "./trace-context";
 import { commandPresentation, toolPresentation } from "./tool-presentation";
 
 export type TraceCategory = "input" | "context" | "tool" | "response";
@@ -100,14 +101,17 @@ function lastMatch<T>(
   return undefined;
 }
 
-export function buildTrace({
-  messages,
-  invocations,
-  run,
-  events,
-  selectedInvocationId = "",
-  contexts = [],
-}: TraceInput): TraceRow[] {
+export function buildTrace(
+  {
+    messages,
+    invocations,
+    run,
+    events,
+    selectedInvocationId = "",
+    contexts = [],
+  }: TraceInput,
+  translate: (value: string) => string = (value) => value,
+): TraceRow[] {
   const owners = new Map(invocations.map((item) => [text(item.id), item]));
   const inScope = (id: string) => {
     if (selectedInvocationId) return id === selectedInvocationId;
@@ -215,26 +219,15 @@ export function buildTrace({
       contextVersions.set(text(context.id), context);
   }
   for (const context of contextVersions.values()) {
-    const tools = records(context.diagnostics).find(
-      (item) => item.code === "context_token_estimate",
-    );
-    const preview = [
-      ...(Array.isArray(context.skill_names) ? context.skill_names : []),
-      ...(Array.isArray(record(tools?.details).tool_names)
-        ? (record(tools?.details).tool_names as unknown[])
-        : []),
-    ]
-      .filter((item) => typeof item === "string")
-      .join(", ");
     rows.push({
       id: `context:${text(context.id)}`,
       category: "context",
       title: "Context assembly",
-      preview: concise(preview),
+      preview: concise(contextPreview(context, translate)),
       agent: agentName(text(context.invocation_id)),
       invocationId: text(context.invocation_id),
       timestamp: text(context.created_at),
-      status: "",
+      status: contextStatus(context),
       context,
       events: [],
     });

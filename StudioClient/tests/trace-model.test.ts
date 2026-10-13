@@ -61,6 +61,76 @@ const result = {
 };
 
 describe("recorded execution trace", () => {
+  it("explains tool-free summary inputs and identifies a truncated output", () => {
+    const rows = buildTrace({
+      messages: [],
+      invocations,
+      run: {},
+      events: [],
+      contexts: [
+        {
+          id: "summary",
+          invocation_id: "main",
+          version: 1,
+          message_ids: ["one", "two", "three"],
+          estimated_input_tokens: 4472,
+          diagnostics: [
+            { code: "summary_input_projection" },
+            {
+              code: "model_output_contract",
+              details: { schema_name: "ConversationSummary" },
+            },
+            {
+              code: "context_token_estimate",
+              details: { tool_names: [], tools_parameter_present: true },
+            },
+            {
+              code: "model_output_completion",
+              details: {
+                status: "incomplete",
+                incomplete_reason: "max_output_tokens",
+              },
+            },
+          ],
+        },
+      ],
+    });
+    expect(rows[0].preview).toContain("History summary");
+    expect(rows[0].preview).toContain("3 messages");
+    expect(rows[0].preview).toContain("4,472");
+    expect(rows[0].preview).toContain("0 tools");
+    expect(rows[0].status).toBe("Output limit reached");
+  });
+
+  it("labels intent assembly and missing observations without inventing token counts", () => {
+    const rows = buildTrace({
+      messages: [],
+      invocations,
+      run: {},
+      events: [],
+      contexts: [
+        {
+          id: "intent",
+          invocation_id: "main",
+          diagnostics: [{ code: "intent_text_projection" }],
+        },
+        {
+          id: "unknown",
+          invocation_id: "main",
+          diagnostics: [
+            {
+              code: "context_token_estimate",
+              details: { tool_names: [], tools_parameter_present: false },
+            },
+          ],
+        },
+      ],
+    });
+    expect(rows[0].preview).toContain("Task intent");
+    expect(rows[1].preview).toContain("Model input");
+    expect(rows[1].preview).not.toContain("0 tools");
+    expect(rows.every((row) => !row.preview.includes("0 tokens"))).toBe(true);
+  });
   it.each(["run_shell", "run_validation"])(
     "shows direct program arguments in %s request previews",
     (toolName) => {

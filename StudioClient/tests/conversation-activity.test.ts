@@ -107,7 +107,12 @@ it.each(["verification_summary", "delegation_summary"])(
       "activity",
     ]);
     expect(entries[0]).toMatchObject({
-      message: { content_blocks: [{ text: "Important conclusion." }] },
+      message: {
+        content_blocks: [
+          { text: "Important conclusion." },
+          ...(tool.content_blocks as RecordValue[]),
+        ],
+      },
     });
   },
 );
@@ -180,7 +185,7 @@ it("does not infer ownership or timing when required metadata is absent", () => 
   expect(groups).toHaveLength(4);
 });
 
-it("keeps reasoning in the trace without interrupting adjacent tool activity", () => {
+it("excludes reasoning without interrupting adjacent tool activity", () => {
   const groups = activities([
     call("a", 0),
     {
@@ -193,7 +198,6 @@ it("keeps reasoning in the trace without interrupting adjacent tool activity", (
   ]);
   expect(groups).toHaveLength(1);
   expect(groups[0].operations).toHaveLength(2);
-  expect(groups[0].commentary).toHaveLength(0);
 });
 
 it("pairs a reused identifier with the latest unmatched canonical call", () => {

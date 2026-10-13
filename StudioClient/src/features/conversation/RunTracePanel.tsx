@@ -124,15 +124,18 @@ export function RunTracePanel({
   const listRef = useRef<HTMLOListElement>(null);
   const rows = useMemo(
     () =>
-      buildTrace({
-        messages,
-        invocations,
-        run,
-        events,
-        selectedInvocationId,
-        contexts,
-      }),
-    [messages, invocations, run, events, selectedInvocationId, contexts],
+      buildTrace(
+        {
+          messages,
+          invocations,
+          run,
+          events,
+          selectedInvocationId,
+          contexts,
+        },
+        t,
+      ),
+    [messages, invocations, run, events, selectedInvocationId, contexts, t],
   );
   const filtered = useMemo(
     () => filterTrace(rows, category, deferredQuery, t),

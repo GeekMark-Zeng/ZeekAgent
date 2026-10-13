@@ -43,5 +43,21 @@
   "Superseded": "\u5df2\u66ff\u4ee3",
   "Waiting": "\u7b49\u5f85\u4e2d",
   "No result recorded": "\u672a\u8bb0\u5f55\u7ed3\u679c",
-  "Artifact": "\u4ea7\u7269"
+  "Artifact": "\u4ea7\u7269",
+  "History summary": "\u5386\u53f2\u6458\u8981",
+  "Task intent": "\u4efb\u52a1\u610f\u56fe\u4e0e\u7ea6\u675f",
+  "Model input": "\u6a21\u578b\u8f93\u5165",
+  "messages": "\u6761\u6765\u6e90\u6d88\u606f",
+  "tools": "\u9879\u5de5\u5177\u5b9a\u4e49",
+  "Output limit reached": "\u8f93\u51fa\u8fbe\u5230\u4e0a\u9650",
+  "Compression deferred": "\u5df2\u6682\u7f13\u538b\u7f29",
+  "Format retry": "\u683c\u5f0f\u4fee\u590d",
+  "Purpose": "\u8c03\u7528\u7528\u9014",
+  "Estimated input tokens": "\u9884\u4f30\u8f93\u5165 Token",
+  "No tool definitions in this request.": "\u672c\u6b21\u8bf7\u6c42\u672a\u5305\u542b\u5de5\u5177\u5b9a\u4e49\u3002",
+  "Context diagnostics": "\u4e0a\u4e0b\u6587\u8bca\u65ad",
+  "System instruction tokens": "\u7cfb\u7edf\u6307\u4ee4 Token",
+  "Conversation tokens": "\u4f1a\u8bdd\u5185\u5bb9 Token",
+  "Tool definition tokens": "\u5de5\u5177\u5b9a\u4e49 Token",
+  "Response format tokens": "\u54cd\u5e94\u683c\u5f0f Token"
 }

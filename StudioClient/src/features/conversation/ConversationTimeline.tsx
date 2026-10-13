@@ -55,6 +55,7 @@ export function ConversationTimeline({
           <MessageView
             key={entry.key}
             message={entry.message}
+            hideTools
             activeTools={activeTools}
           />
         ) : (

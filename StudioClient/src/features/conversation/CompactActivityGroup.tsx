@@ -145,9 +145,6 @@ export function CompactActivityGroup({
       </button>
       {expanded && (
         <div className="compact-activity-body">
-          {group.commentary.map((message) => (
-            <MessageView key={text(message.id)} message={message} />
-          ))}
           {group.operations.map((operation) => (
             <CompactOperation
               key={operation.key}

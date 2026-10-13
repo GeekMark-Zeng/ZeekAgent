@@ -24,6 +24,7 @@ afterEach(() => {
 function toolMessage(id: string, type: string, callId: string, seconds = 0) {
   return {
     id,
+    session_id: "session",
     turn_id: "turn",
     invocation_id: "main",
     role: type === "tool_call" ? "assistant" : "tool",
@@ -104,7 +105,7 @@ it("shows failures in the collapsed group and keeps the error available on expan
   ).toBeTruthy();
 });
 
-it("keeps conclusions and user questions visible while putting action commentary in the activity", () => {
+it("keeps assistant text visible when the same response also calls tools", () => {
   const action = toolMessage("call", "tool_call", "c1");
   const messages: RecordValue[] = [
     {
@@ -129,13 +130,16 @@ it("keeps conclusions and user questions visible while putting action commentary
     },
   ];
   setup(messages);
-  expect(screen.queryByText("Checking the current file.")).toBeNull();
+  expect(screen.getByText("Checking the current file.")).toBeTruthy();
+  expect(
+    screen.queryByRole("button", { name: "Fork from message" }),
+  ).toBeNull();
   expect(screen.getByText("The entry point needs one change.")).toBeTruthy();
   expect(screen.getByText("Can you show the fix?")).toBeTruthy();
   fireEvent.click(
     screen.getByRole("button", { name: "Tool activity: Read file" }),
   );
-  expect(screen.getByText("Checking the current file.")).toBeTruthy();
+  expect(screen.getAllByText("Checking the current file.")).toHaveLength(1);
 });
 
 it("merges nearby operations into a single row without exposing their arguments", () => {
