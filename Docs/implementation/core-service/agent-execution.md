@@ -1,0 +1,107 @@
+---
+status: current
+reviewed: 2026-10-13
+---
+
+# Agent 执行与协作：当前实现
+
+状态：当前实现。核对日期：2026-10-13。此页以当前源码为准；历史 Build v36–v41 的兼容路由、默认值和阶段限制已不适用。完整接口参数见[模式 API](../../reference/api/build-modes.md)和[异步任务 API](../../reference/api/async-agent-tasks.md)。
+
+## 框架与任务身份
+
+外层使用 LangGraph `StateGraph`，模型/工具循环由 LangChain `create_agent` 执行，原生 SQLite Saver/Store 提供检查点和长期状态。没有另一套自定义 ReAct 引擎，也没有引入 Deep Agents SDK。
+
+会话保存当前模式，Turn 表示用户提交，Run 表示一次执行。开发目标另外使用 `development_id`：继续、修复和安全模式切换可以沿用同一目标；独立新目标建立新的归属边界。配置摘要、运行代次、开发执行序号和幂等身份用于拒绝过期派发，不是退役软件格式的兼容机制。
+
+## 当前主图流程
+
+```mermaid
+flowchart TD
+    S[START] --> C[context：历史、来源和验证基线]
+    C --> I{是否启用意图阶段?}
+    I -->|是| IA[intent：结构化意图]
+    I -->|否| P[prepare]
+    IA --> P
+    P --> PO{是否仅请求计划?}
+    PO -->|是| PL[可选显式只读专家，然后 planner]
+    PL --> PD[plan_done]
+    PD --> E[conclude / END]
+    PO -->|否| D[dispatch：可选明确提及的专家]
+    D --> A[agent：原生模型和工具循环]
+    A --> T{UltraBuild 子任务是否已结算验收?}
+    T -->|否| W[处理结果／阻塞，或内部等待并自动唤醒]
+    W --> A
+    T -->|是，或无任务协调器| X[executed]
+    X --> V[verify：选择适用检查与有界补救]
+    V --> R{是否实际执行验证?}
+    R -->|是| F[prepare_response / response：只读结论]
+    R -->|否| E
+    F --> E
+```
+
+图中意图阶段、显式专家、任务协调器和验证子图均按本次冻结配置启用。没有验证阶段时实施结果直接进入 `conclude`。启用意图时，只有 `decision.plan_only` 才进入独立 planner；`needs_plan` 不会强制让所有复杂开发任务先跑一整轮计划。Plan 模式的工具权限仍独立限制实施。
+
+## 模式与角色目录
+
+| 模式 | 内部标识 | 写入和协作边界 |
+|---|---|---|
+| Build | `deepbuild` | 主 Agent 负责实现，可同步使用只读专家；不派发独立 developer 写入者 |
+| UltraBuild | `ultrabuild` | 主 Agent 判断收益；有工作区且通过任务准入时，支持精确文件 developer 任务及同步／持久异步专家 |
+| 规划 | `plan` | 只读分析与 `.plan/` 的 `write_file` 例外；不实施代码 |
+
+新会话默认 `deepbuild`；全局设置可修改默认。活动任务通过安全交接接口切换 Build/UltraBuild，收束已获准效果并保留原负责人、任务合同、检查点、耗时和修复预算；切回 UltraBuild 可以恢复原负责人。非活动会话更新模式后，后续任务继承选择。
+
+当前内置角色九种：主 Agent 为 deepbuild、ultrabuild、plan；子 Agent 为 developer、code-reviewer、architect、tester、researcher、devops。有效目录可以包含用户/项目覆盖；列表中的角色并不全部对每个主模式开放。
+
+| 主模式 | 当前内置委派允许列表 |
+|---|---|
+| UltraBuild | developer、code-reviewer、architect、tester、researcher |
+| Build | researcher、tester、code-reviewer |
+| Plan | code-reviewer、architect、researcher |
+
+子 Agent 不再向下委派。角色声明是许可上界，实际派发仍校验本次冻结绑定、当前启用状态、会话权限、父限制和任务文件范围。
+
+## 同步、异步与动态协调
+
+`delegate_task` 适合等待一个独立报告；有工作区执行根且任务协调器可用的 UltraBuild 可选择同步或持久异步，并使用统一任务执行通道。`start_agent_task` 适合有明确目标、验收、非目标、依赖和精确文件范围的工作，接受后立即返回持久句柄，服务调度器管理 worker。
+
+无工作区的 UltraBuild 专家委派仍走普通同步子图；不能因参数支持 `execution_mode=async` 就宣称已启动持久后台任务。Build 的新专家委派为同步只读；安全交接后查看、接管和验收既有 UltraBuild 任务，与新建异步任务是不同能力。
+
+并行不是每个任务的必经阶段。单文件、微小或接口强耦合任务可以由主 Agent 完成；独立组件在契约清晰、文件互不重叠且确有工作量时适合同时派发。当前无硬编码“复杂度达到某分数才派发”的阈值。
+
+每个子任务有稳定 `task_id`、独立 Invocation/检查点、状态修订和有界结果。文件归属限定整个开发任务；任务完成不自动把文件交给另一个 developer，补救优先回原负责人。消息仅补充上下文和指导，不能扩大授权或改变原任务合同；交付 `succeeded` 与验收 `accepted` 分开。
+
+主 Agent 可继续独立工作，并先处理已完成或受阻的任务，不必等整批结束。没有独立工作时保存内部 `agent_tasks_wait` 检查点，释放主执行槽，由持久任务事件自动唤醒。Run 保持活动并标记 `awaiting_children`，与用户提问、手动暂停不同。
+
+子任务只接收契约、必要上下文、明确附件和已验收直接依赖，不自动接收兄弟 Agent 完整历史。消息在安全模型边界消费，检查点确认之后才记为送达。租约、心跳和递增令牌阻止过期 worker 继续写状态、检查点或文件。
+
+默认 `limits.subagents_per_run=5` 是同时子 Agent 容量，主 Agent 不计入；不是整轮总调用次数。全服务 `concurrent_model_requests=10` 另约束主/子/辅助请求。提高容量是否提速取决于任务切分、模型延迟、环境和验证，不保证固定收益。
+
+## 验证、修复与最终完成
+
+验证按真实变更、用户要求和 `pipeline.verification` 配置选择适用检查。默认检查可涵盖 tester 与 code-reviewer；纯文档变更无需强行执行代码测试。无检查、关闭或不适用都保存跳过原因。
+
+当前开发模式的验证 helper 使用只读输入和独立验证环境，不修改实时源码。UltraBuild 可以并行检查；其余执行通道仍采用保守顺序。最终验证以稳定整合后的内容为准，不能用排除了未完成子任务的局部快照回执代替。
+
+`run_validation` 当前仅支持 Windows 的 `trusted_local` 原生隔离。Linux 或 `isolated` 容器后端明确受阻，不自动回退宿主；主 Agent 可在写入收束后通过符合当前后端与权限规则的命令补证，未执行的必要检查保持 blocked。
+
+报告绑定文件快照、输入依赖、配置与真实进程回执；`requires_process` 的通过结论须有合法、成功且范围适用的 Process。已有实施证据只有在覆盖足够、输入和环境仍适用时才能复用，退出码 0 本身不证明覆盖充分。修复后只重做失败、受影响或过期检查。
+
+必要补救服从现有 `max_repairs`，默认 3、允许 0–3；同一任务安全交接不重置预算。主 Agent 或原 developer 在原文件归属内修复，不另开一个越权写入者。缺少环境、证据或稳定输入时保留 blocked/failed，并通过明确决策处理未完成验证；不会无限重复相同证据。
+
+子 Agent 最终报告必须符合 `VerificationReport`。若返回 Markdown 或非法结构，格式中间件最多再请求两次，只开放输出格式，不重读写文件或重跑命令；事实字段和证据继续校验。补救失败仍为未验证。
+
+最终 `response` 只汇总记录，不执行新工具。Run 回复结束不自动表示开发目标完成：开发结算另外检查最新必要验证，只接受 passed/skipped 等合法完成状态；失败或受阻的目标保留归属，允许继续处理。
+
+## 源码入口与验证边界
+
+| 入口 | 职责 |
+|---|---|
+| [main_graph.py](../../../CoreService/src/runtime/main_graph.py) | 主图、可选 planner、协调边界与最终答复 |
+| [agents.py](../../../CoreService/src/builtin/agents.py) | 角色、工具及委派允许列表 |
+| [agent_task_tools.py](../../../CoreService/src/runtime/agent_task_tools.py) | 契约准入、消息、恢复与验收工具 |
+| [agent_task_scheduler.py](../../../CoreService/src/runtime/agent_task_scheduler.py) | 异步 worker 生命周期 |
+| [verification_graph.py](../../../CoreService/src/runtime/verification_graph.py) | 检查选择、失效、有界补救 |
+| [development_completion.py](../../../CoreService/src/application/development_completion.py) | Run 与开发目标完成的区别 |
+
+详细阶段证据见[历史异步实施](../../history/core-service/build-mode-evolution.md)、[历史效率分析](../../history/core-service/build-efficiency.md)、[验证报告故障](../../history/core-service/features/verification-report-recovery.md)。它们的日期、旧默认值和工具版本仅表示当时实现。当前机制测试不等于真实模型小游戏的固定耗时改善，也不表示远程分布式任务、真实账号或全部宿主平台已验收。

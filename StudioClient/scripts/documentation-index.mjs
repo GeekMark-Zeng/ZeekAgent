@@ -1,0 +1,318 @@
+import { createHash } from "node:crypto";
+import {
+  lstat,
+  readFile,
+  readdir,
+  realpath,
+  writeFile,
+} from "node:fs/promises";
+import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const statuses = new Set(["current", "historical", "planned"]);
+const repository = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+const normalize = (value) =>
+  value.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
+const portable = (value) => value.split(sep).join("/");
+
+function inside(root, target) {
+  const path = relative(root, target);
+  return (
+    path === "" ||
+    (!isAbsolute(path) && path !== ".." && !path.startsWith(`..${sep}`))
+  );
+}
+
+function withoutExamples(source, stripInline = true) {
+  let fence;
+  const text = source
+    .split("\n")
+    .map((line) => {
+      const marker = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
+      if (fence) {
+        if (
+          marker &&
+          marker[1][0] === fence[0] &&
+          marker[1].length >= fence.length &&
+          !marker[2].trim()
+        ) {
+          fence = undefined;
+        }
+        return "";
+      }
+      if (marker) {
+        fence = marker[1];
+        return "";
+      }
+      return line;
+    })
+    .join("\n");
+  return stripInline ? text.replace(/(`+)[\s\S]*?\1/g, "") : text;
+}
+
+function metadata(source, path) {
+  const block = source.match(/^---\n([\s\S]*?)\n---(?:\n|$)/);
+  const values = Object.fromEntries(
+    (block?.[1] ?? "").split("\n").flatMap((line) => {
+      const entry = line.match(/^([a-z_]+):\s*(.*?)\s*$/);
+      return entry
+        ? [[entry[1], entry[2].replace(/^(['"])(.*)\1$/, "$2")]]
+        : [];
+    }),
+  );
+  if (!statuses.has(values.status)) {
+    throw new Error(
+      `${path}: front matter status must be current, historical or planned.`,
+    );
+  }
+  const date = values.reviewed;
+  const instant = new Date(`${date}T00:00:00Z`);
+  if (
+    !/^\d{4}-\d{2}-\d{2}$/.test(date ?? "") ||
+    Number.isNaN(instant.valueOf()) ||
+    instant.toISOString().slice(0, 10) !== date
+  ) {
+    throw new Error(
+      `${path}: front matter reviewed must be a valid YYYY-MM-DD date.`,
+    );
+  }
+  const title =
+    withoutExamples(source.slice(block[0].length), false).match(
+      /^#\s+(.+?)\s*#*\s*$/m,
+    )?.[1] ?? values.title;
+  if (!title?.trim())
+    throw new Error(
+      `${path}: a document H1 or front matter title is required.`,
+    );
+  return { title: title.trim(), status: values.status, reviewed: date };
+}
+
+async function inventory(root, directory, files = []) {
+  const info = await lstat(directory);
+  if (info.isSymbolicLink()) return files;
+  if (!inside(root, await realpath(directory)))
+    throw new Error(
+      `Documentation directory is outside repository: ${directory}`,
+    );
+  for (const entry of (await readdir(directory, { withFileTypes: true })).sort(
+    (a, b) => a.name.localeCompare(b.name, "en"),
+  )) {
+    if (entry.isSymbolicLink()) continue;
+    const path = resolve(directory, entry.name);
+    if (entry.isDirectory()) await inventory(root, path, files);
+    else if (
+      entry.isFile() &&
+      entry.name.endsWith(".md") &&
+      path !== resolve(root, "Docs/INDEX.md")
+    )
+      files.push(path);
+  }
+  return files;
+}
+
+function closing(source, start, opening, ending) {
+  let depth = 1;
+  for (let index = start + 1; index < source.length; index++) {
+    if (source[index] === "\\") index++;
+    else if (source[index] === opening) depth++;
+    else if (source[index] === ending && --depth === 0) return index;
+  }
+  return -1;
+}
+
+function destination(value) {
+  const text = value.trimStart();
+  if (text.startsWith("<")) {
+    const end = text.indexOf(">");
+    return end < 0 ? null : text.slice(1, end);
+  }
+  let depth = 0;
+  let end = 0;
+  for (; end < text.length; end++) {
+    const char = text[end];
+    if (char === "\\") end++;
+    else if (char === "(") depth++;
+    else if (char === ")" && depth) depth--;
+    else if (/\s/.test(char) && depth === 0) break;
+  }
+  return text.slice(0, end);
+}
+
+function linkTargets(source) {
+  const text = withoutExamples(source);
+  const targets = [...text.matchAll(/^ {0,3}\[[^\]\n]+\]:\s*(.+)$/gm)].map(
+    (match) => destination(match[1]),
+  );
+  for (let index = 0; index < text.length; index++) {
+    if (text[index] === "\\") {
+      index++;
+      continue;
+    }
+    if (text[index] !== "[") continue;
+    const labelEnd = closing(text, index, "[", "]");
+    if (labelEnd < 0 || text[labelEnd + 1] !== "(") continue;
+    const targetEnd = closing(text, labelEnd + 1, "(", ")");
+    if (targetEnd >= 0)
+      targets.push(destination(text.slice(labelEnd + 2, targetEnd)));
+  }
+  return [...new Set(targets.filter(Boolean))];
+}
+
+async function validateLinks(root, document, source, generatedIndex) {
+  const errors = [];
+  for (const original of linkTargets(source)) {
+    const value = original.replace(/\\([\\`*{}\[\]()#+\-.!_> ])/g, "$1");
+    if (
+      value.startsWith("#") ||
+      value.startsWith("//") ||
+      /^[a-z][a-z0-9+.-]*:/i.test(value)
+    )
+      continue;
+    const pathPart = value.split(/[?#]/, 1)[0];
+    if (!pathPart) continue;
+    const label = `${portable(relative(root, document))}: ${original}`;
+    let target;
+    try {
+      target = resolve(dirname(document), decodeURIComponent(pathPart));
+    } catch {
+      errors.push(`${label}: invalid URL encoding.`);
+      continue;
+    }
+    if (!inside(root, target)) {
+      errors.push(`${label}: target is outside repository.`);
+      continue;
+    }
+    if (generatedIndex && target === generatedIndex) continue;
+    try {
+      if (!inside(root, await realpath(target)))
+        errors.push(`${label}: target is outside repository.`);
+    } catch (error) {
+      if (error.code === "ENOENT" || error.code === "ENOTDIR")
+        errors.push(`${label}: linked file or directory does not exist.`);
+      else throw error;
+    }
+  }
+  return errors;
+}
+
+function catalog(documents) {
+  const escape = (value) =>
+    value
+      .replaceAll("\\", "\\\\")
+      .replaceAll("|", "\\|")
+      .replaceAll("[", "\\[")
+      .replaceAll("]", "\\]");
+  const reviewed =
+    documents
+      .map((item) => item.reviewed)
+      .sort()
+      .at(-1) ?? "1970-01-01";
+  const lines = [
+    "---",
+    "status: current",
+    `reviewed: ${reviewed}`,
+    "---",
+    "",
+    "# Complete Documentation Catalog",
+    "",
+    "Generated by `StudioClient/scripts/documentation-index.mjs`. Run with `--check` to verify content and links.",
+    "",
+    `Source documents: ${documents.length}. SHA-256 values use LF-normalized content.`,
+    "",
+  ];
+  let group;
+  for (const item of documents) {
+    const next = portable(dirname(item.path));
+    if (next !== group) {
+      if (group !== undefined) lines.push("");
+      group = next;
+      lines.push(
+        `## ${group === "." ? "Docs root" : group}`,
+        "",
+        "| Document | Status | Reviewed | SHA-256 |",
+        "|---|---|---|---|",
+      );
+    }
+    const target = item.path.split("/").map(encodeURIComponent).join("/");
+    lines.push(
+      `| [${escape(item.title)}](${target}) | ${item.status} | ${item.reviewed} | ${item.sha} |`,
+    );
+  }
+  return lines.join("\n").trimEnd() + "\n";
+}
+
+export async function runDocumentationIndex(
+  repositoryRoot = repository,
+  { check = false } = {},
+) {
+  const root = await realpath(resolve(repositoryRoot));
+  const docs = resolve(root, "Docs");
+  if ((await lstat(docs)).isSymbolicLink())
+    throw new Error("Docs must be a real repository directory.");
+  const index = resolve(docs, "INDEX.md");
+  const existingIndex = await lstat(index).catch((error) => {
+    if (error.code === "ENOENT") return null;
+    throw error;
+  });
+  if (existingIndex?.isSymbolicLink())
+    throw new Error("Docs/INDEX.md must not be a symbolic link.");
+  const documents = [];
+  const errors = [];
+  for (const path of await inventory(root, docs)) {
+    const source = normalize(await readFile(path, "utf8"));
+    try {
+      documents.push({
+        ...metadata(source, portable(relative(root, path))),
+        path: portable(relative(docs, path)),
+        sha: createHash("sha256").update(source).digest("hex").slice(0, 12),
+      });
+    } catch (error) {
+      errors.push(error.message);
+    }
+    errors.push(
+      ...(await validateLinks(root, path, source, check ? null : index)),
+    );
+  }
+  if (errors.length)
+    throw new Error(
+      `Documentation validation failed:\n${errors.map((error) => `- ${error}`).join("\n")}`,
+    );
+  documents.sort(
+    (a, b) =>
+      portable(dirname(a.path)).localeCompare(
+        portable(dirname(b.path)),
+        "en",
+      ) || a.path.localeCompare(b.path, "en"),
+  );
+  const content = catalog(documents);
+  if (check) {
+    const existing = await readFile(index, "utf8").catch((error) => {
+      if (error.code === "ENOENT") return "";
+      throw error;
+    });
+    if (normalize(existing) !== content)
+      throw new Error(
+        "Documentation index drift: regenerate Docs/INDEX.md with npm run docs:index.",
+      );
+  } else await writeFile(index, content, "utf8");
+  return { count: documents.length, content };
+}
+
+if (
+  process.argv[1] &&
+  resolve(process.argv[1]) === fileURLToPath(import.meta.url)
+) {
+  try {
+    if (process.argv.slice(2).some((argument) => argument !== "--check"))
+      throw new Error("Usage: node scripts/documentation-index.mjs [--check]");
+    const result = await runDocumentationIndex(repository, {
+      check: process.argv.includes("--check"),
+    });
+    console.log(
+      `Documentation catalog: ${result.count} source documents; relative links valid.`,
+    );
+  } catch (error) {
+    console.error(error.message);
+    process.exitCode = 1;
+  }
+}

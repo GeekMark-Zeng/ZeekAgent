@@ -117,7 +117,7 @@ async def test_edited_operation_remains_portable_with_the_published_workspace_sc
     with zipfile.ZipFile(io.BytesIO(data)) as archive:
         document = json.loads(archive.read("workspace.json"))
     schema = json.loads(
-        (Path(__file__).parents[2] / "docs/api/workspace-bundle.schema.json").read_text()
+        (Path(__file__).parents[3] / "Docs/reference/api/workspace-bundle.schema.json").read_text()
     )
     Draft202012Validator(schema).validate(document)
     assert any(

@@ -7,7 +7,7 @@ backend-path = ["."]
 name = "zeekagent-core"
 version = "0.1.0rc2"
 description = "Local LangGraph agent core service with HTTP and SSE interfaces"
-readme = "README.md"
+readme = {text = "ZeekAgent CoreService: a local Python agent service with HTTP/SSE interfaces. Project documentation is maintained in the repository Docs directory.", content-type = "text/markdown"}
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "aiosqlite>=0.20,<1",

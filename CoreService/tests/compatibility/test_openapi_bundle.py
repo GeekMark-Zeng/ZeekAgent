@@ -7,7 +7,7 @@ from urllib.parse import unquote
 
 import yaml
 
-ENTRY = Path(__file__).parents[2] / "docs/api/openapi/openapi.yaml"
+ENTRY = Path(__file__).parents[3] / "Docs/reference/api/openapi/openapi.yaml"
 
 
 @lru_cache

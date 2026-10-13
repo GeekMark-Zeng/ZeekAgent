@@ -13,7 +13,9 @@ METHODS = {"get", "post", "put", "patch", "delete", "head", "options"}
 @pytest.fixture(scope="module")
 def specifications():
     design = json.loads(
-        (Path(__file__).parents[2] / "docs/api/openapi/openapi.json").read_text(encoding="utf-8")
+        (Path(__file__).parents[3] / "Docs/reference/api/openapi/openapi.json").read_text(
+            encoding="utf-8"
+        )
     )
     return design, create_app(start_executor=False).openapi()
 

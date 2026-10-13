@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { validateBody } from "../src/contracts/schema-tools";
 import { providerProtocols } from "../src/features/providers/provider-definition";
-import spec from "../../CoreService/docs/api/openapi/openapi.json";
+import spec from "../../Docs/reference/api/openapi/openapi.json";
 
 const runtime = `sdk_${"a".repeat(64)}`;
 export const updatedDefinitions = [

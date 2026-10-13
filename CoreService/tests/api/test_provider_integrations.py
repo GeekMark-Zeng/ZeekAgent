@@ -48,7 +48,7 @@ async def test_builtin_catalog_covers_the_official_evidence_without_enabling_opt
     body = response.json()
     assert_design_schema("ProviderIntegrationCatalog", body)
     items = body["items"]
-    evidence = Path(__file__).parents[2] / "docs/implementation"
+    evidence = Path(__file__).parents[3] / "Docs/reference/providers"
     native = json.loads(
         re.search(
             r"```json\s*(.*?)\s*```",

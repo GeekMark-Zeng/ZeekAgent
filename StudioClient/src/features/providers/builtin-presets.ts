@@ -25,7 +25,7 @@ const model = (
   capability_source: "declared",
 });
 // Reviewed client defaults, not discovery results or proof of account access.
-// Capacity and capability sources are recorded in docs/builtin-providers.md.
+// Capacity and capability sources are recorded in Docs/guides/providers-and-models.md.
 export const builtinPresets: Record<string, BuiltinPreset> = {
   chatopenai: {
     label: "OpenAI",

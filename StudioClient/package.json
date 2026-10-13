@@ -19,7 +19,10 @@
     "test:sidecar": "node scripts/test-sidecar.mjs",
     "test:windows-icon": "node --test tests/windows-icon.test.mjs",
     "desktop:dev": "tauri dev",
-    "desktop:build": "tauri build"
+    "desktop:build": "tauri build",
+    "docs:index": "node scripts/documentation-index.mjs",
+    "check:docs": "node scripts/documentation-index.mjs --check",
+    "test:docs": "node --test tests/documentation-index.test.mjs"
   },
   "dependencies": {
     "@fontsource-variable/fira-code": "^5.3.0",

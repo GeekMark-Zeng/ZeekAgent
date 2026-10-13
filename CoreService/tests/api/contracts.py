@@ -12,7 +12,9 @@ from referencing.jsonschema import DRAFT202012
 @cache
 def _registry() -> Registry:
     spec = json.loads(
-        (Path(__file__).parents[2] / "docs/api/openapi/openapi.json").read_text(encoding="utf-8")
+        (Path(__file__).parents[3] / "Docs/reference/api/openapi/openapi.json").read_text(
+            encoding="utf-8"
+        )
     )
     return Registry().with_resource(
         "urn:zeek:design", Resource.from_contents(spec, default_specification=DRAFT202012)

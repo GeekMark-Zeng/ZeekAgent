@@ -1,0 +1,4158 @@
+---
+status: current
+reviewed: 2026-10-13
+---
+
+# CoreService API model reference
+
+Generated from OpenAPI 1.0.0-rc.81; 324 models. Do not edit this generated reference.
+
+Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
+
+Usage rules: [API reference](api-reference.md), [operations](operations.md), [SSE](api-events.md), [task and mode interfaces](build-modes.md). The earlier annotated field guide is preserved as [historical evidence](../../history/contracts/api-models-annotated.md).
+
+## Id
+
+Opaque identifier. Clients must not derive filesystem paths from it.
+
+Type: `string`.
+
+## Cursor
+
+Opaque cursor bound to the event epoch or pagination snapshot and query.
+
+Type: `string`.
+
+## Digest
+
+SHA-256 of canonical content.
+
+Type: `string`.
+
+## JsonValue
+
+Application-defined finite JSON value. Unknown tool fields are allowed only inside explicitly dynamic values.
+
+Type: `unknown`.
+
+## JsonObject
+
+Application-defined JSON object; not an escape from the enclosing request schema.
+
+Type: `{ [key: string]: Schemas["JsonValue"] }`.
+
+## JsonSchemaDocument
+
+Restricted JSON Schema 2020-12. Only local $ref is permitted; the service validates the allowed vocabulary.
+
+Type: `{ [key: string]: Schemas["JsonValue"] }`.
+
+## Scope
+
+Type: `"user" \| "workspace" \| "session"`.
+
+## Permission
+
+Type: `"workspace_readonly" \| "workspace_full" \| "full"`.
+
+## ExecutionMode
+
+Type: `"trusted_local" \| "isolated"`.
+
+## ResourceSource
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| scope | yes | `"builtin" \| "user_common" \| "user_zeek" \| "workspace_common" \| "workspace_zeek" \| "plugin"` |  |
+| scope_id | no | `(Schemas["Id"] \| null)` |  |
+| path | no | `(string \| null)` |  |
+| qualified_name | yes | `string` |  |
+| writable | yes | `boolean` |  |
+| digest | no | `(Schemas["Digest"] \| null)` |  |
+
+## WriteScope
+
+Additional properties: false. Conditional definitions: allOf.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| scope | yes | `"user" \| "workspace"` |  |
+| workspace_id | no | `(Schemas["Id"] \| null)` |  |
+
+## Diagnostic
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| code | yes | `string` |  |
+| message | yes | `string` |  |
+| path | no | `(string \| null)` |  |
+| severity | yes | `"error" \| "warning" \| "info"` |  |
+| details | no | `Schemas["JsonObject"]` |  |
+
+## ErrorCode
+
+Type: `"invalid_request" \| "invalid_workflow" \| "invalid_tool_group" \| "node_type_not_supported" \| "local_access_required" \| "permission_denied" \| "origin_rejected" \| "host_rejected" \| "resource_not_found" \| "session_busy" \| "approval_resolved" \| "run_generation_conflict" \| "merge_conflict" \| "idempotency_conflict" \| "event_cursor_expired" \| "snapshot_expired" \| "checkpoint_expired" \| "preview_expired" \| "version_conflict" \| "version_required" \| "capacity_exceeded" \| "dependency_unavailable" \| "system_keyring_unavailable" \| "env_missing" \| "model_capability_unsupported" \| "credential_unavailable" \| "unsupported_media_type" \| "payload_too_large" \| "range_not_satisfiable" \| "operation_result_unknown" \| "dependency_conflict" \| "internal_error"`.
+
+## ErrorResponse
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| error | yes | `{ "code": Schemas["ErrorCode"]; "message": string; "retryable": boolean; "request_id": Schemas["Id"]; "details"?: Schemas["JsonObject"]; [key: string]: unknown }` |  |
+
+## JobAccepted
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| job_id | yes | `Schemas["Id"]` |  |
+| status | yes | `"queued" \| "running" \| "waiting_approval"` |  |
+| operation_id | no | `(Schemas["Id"] \| null)` |  |
+| links | yes | `{ [key: string]: string }` |  |
+
+## RunAccepted
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| turn_id | yes | `Schemas["Id"]` |  |
+| run_id | yes | `Schemas["Id"]` |  |
+| status | yes | `Schemas["RunStatus"]` |  |
+| generation | yes | `number` | minimum: 1 |
+| version | yes | `number` | minimum: 1 |
+| links | yes | `{ [key: string]: string }` |  |
+
+## ArtifactRef
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| artifact_id | yes | `Schemas["Id"]` |  |
+| digest | no | `(Schemas["Digest"] \| null)` |  |
+| media_type | no | `string` |  |
+| byte_length | no | `number` | minimum: 0 |
+
+## ValidationResult
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| valid | yes | `boolean` |  |
+| diagnostics | yes | `Array<Schemas["Diagnostic"]>` |  |
+| compiled_graph_digest | no | `(Schemas["Digest"] \| null)` |  |
+| capabilities | no | `Schemas["JsonObject"]` |  |
+
+## CheckpointRef
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| thread_id | yes | `Schemas["Id"]` |  |
+| checkpoint_ns | yes | `string` |  |
+| checkpoint_id | yes | `Schemas["Id"]` |  |
+| graph_version | yes | `string` |  |
+| config_digest | yes | `Schemas["Digest"]` |  |
+
+## InputTextBlock
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| type | yes | `"text"` |  |
+| text | yes | `string` | minLength: 1 |
+
+## InputImageBlock
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| type | yes | `"image"` |  |
+| artifact_id | yes | `Schemas["Id"]` |  |
+| detail | no | `"auto" \| "low" \| "high"` | default: "auto" |
+
+## InputBlock
+
+Type: `(Schemas["InputTextBlock"] \| Schemas["InputImageBlock"])`.
+
+## UserInput
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| content_blocks | yes | `Array<Schemas["InputBlock"]>` | minItems: 1 |
+| attachments | no | `Array<Schemas["Id"]>` | default: []; uniqueItems: true |
+| mentioned_agents | no | `Array<string>` | Forced specialist references for turns and steering inputs. Answers cannot request new specialists.; default: []; uniqueItems: true |
+| selected_skill_ids | no | `Array<string>` | Explicit skill resource IDs to load before the main Agent processes this input.; uniqueItems: true |
+
+## ContentBlock
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| type | yes | `"text" \| "image" \| "reasoning" \| "tool_call" \| "tool_result" \| "artifact"` |  |
+| block_id | no | `Schemas["Id"]` |  |
+| text | no | `(string \| null)` |  |
+| artifact_id | no | `(Schemas["Id"] \| null)` |  |
+| tool_call_id | no | `(Schemas["Id"] \| null)` |  |
+| tool_name | no | `(string \| null)` |  |
+| data | no | `Schemas["JsonValue"]` |  |
+
+## FormatSelection
+
+Type: `"html" \| "markdown" \| "json"`.
+
+## ExportOptions
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| format | yes | `Schemas["FormatSelection"]` |  |
+| include_subagent_details | no | `boolean` | default: false |
+| include_artifacts | no | `boolean` | default: false |
+| include_images | no | `boolean` | default: false |
+
+## SourceReference
+
+Type: `({ "kind": "local"; "path": string } \| { "kind": "git"; "url": string; "ref"?: (string \| null) } \| { "kind": "artifact"; "artifact_id": Schemas["Id"] })`.
+
+## ExecutionContext
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| mode | yes | `Schemas["ExecutionMode"]` |  |
+| environment_id | no | `(Schemas["Id"] \| null)` |  |
+| working_copy_id | no | `(Schemas["Id"] \| null)` |  |
+| trusted_host_mcp | no | `boolean` | default: false |
+
+## Usage
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| input_tokens | no | `(number \| null)` |  |
+| output_tokens | no | `(number \| null)` |  |
+| total_tokens | no | `(number \| null)` |  |
+| cost_amount | no | `(number \| null)` |  |
+| currency | no | `(string \| null)` |  |
+| estimated | yes | `boolean` |  |
+| source | yes | `"provider" \| "local_estimate" \| "unavailable"` |  |
+
+## RunStatus
+
+Type: `"queued" \| "running" \| "waiting_approval" \| "waiting_input" \| "paused" \| "cancelling" \| "cancelled" \| "failed" \| "succeeded" \| "recovery_required"`.
+
+## JobStatus
+
+Type: `"queued" \| "running" \| "waiting_approval" \| "succeeded" \| "failed" \| "cancelled" \| "recovery_required"`.
+
+## Limits
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| subagents_per_run | no | `number` | default: 5; minimum: 1 |
+| concurrent_model_requests | no | `number` | default: 10; minimum: 1 |
+| tool_timeout_seconds | no | `number` | default: 120; minimum: 1 |
+| run_active_seconds | no | `number` | default: 3600; minimum: 1 |
+| event_retention_days | no | `number` | default: 7; minimum: 1 |
+| checkpoints_per_thread | no | `number` | default: 100; minimum: 1 |
+| database_backups | no | `number` | default: 5; minimum: 1 |
+
+## SearchSettings
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| provider | no | `"tavily" \| "brave"` | default: "tavily" |
+| credential_ref | no | `(Schemas["Id"] \| null)` |  |
+| enabled | no | `boolean` | default: true |
+
+## MemorySettings
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| automatic_extraction | no | `boolean` | default: false |
+| extraction_model_ref | no | `(string \| null)` |  |
+| top_k | no | `number` | default: 5; minimum: 1 |
+| retrieval_enabled | no | `boolean` | default: true |
+| max_injected_tokens | no | `number` | default: 2048; minimum: 1 |
+| embedding_provider_ref | no | `(string \| null)` | Service-level reference to an enabled user provider with an embedding profile.; default: null |
+
+## ToolPermissionSettings
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| automatic_level | no | `"workspace_readonly" \| "workspace_full" \| "full"` | default: "workspace_full" |
+| max_level | no | `"workspace_readonly" \| "workspace_full" \| "full"` | default: "full" |
+| allowed_tools | no | `(Array<string> \| null)` | default: null; uniqueItems: true |
+
+## ServiceSettings
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| pipeline | no | `Schemas["PipelineSettings"]` |  |
+| id | yes | `string` | Opaque resource identifier.; minLength: 1 |
+| version | yes | `number` | minimum: 1 |
+| created_at | yes | `string` | format: "date-time" |
+| updated_at | yes | `string` | format: "date-time" |
+| limits | yes | `Schemas["Limits"]` |  |
+| search | yes | `Schemas["SearchSettings"]` |  |
+| memory | yes | `Schemas["MemorySettings"]` |  |
+| default_model_ref | no | `(string \| null)` | Service default used after turn, session, agent, and workspace model preferences.; default: null |
+| allowed_origins | yes | `Array<string>` |  |
+| diagnostics | no | `Array<Schemas["Diagnostic"]>` |  |
+| exports | no | `Schemas["ExportSettings"]` |  |
+| working_copies | no | `Schemas["WorkingCopySettings"]` |  |
+| forks | no | `Schemas["ForkSettings"]` | Service-level fork limits. Only user configuration may set these limits. |
+| context | no | `Schemas["ContextSettings"]` |  |
+| installations | no | `Schemas["InstallationSettings"]` |  |
+| default_agent | no | `(string \| null)` | Effective new-session mode. Unset or cleared configuration uses DeepBuild.; default: "deepbuild" |
+
+## SettingsPatch
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| pipeline | no | `Schemas["PipelineSettings"]` |  |
+| limits | no | `Schemas["Limits"]` |  |
+| search | no | `Schemas["SearchSettings"]` |  |
+| memory | no | `Schemas["MemorySettings"]` |  |
+| default_model_ref | no | `(string \| null)` | Omit to keep the current default; null clears it for subsequent turns. |
+| allowed_origins | no | `Array<string>` |  |
+| exports | no | `Schemas["ExportSettings"]` |  |
+| working_copies | no | `Schemas["WorkingCopySettings"]` |  |
+| forks | no | `Schemas["ForkSettings"]` | Service-level fork limits. Only user configuration may set these limits. |
+| context | no | `Schemas["ContextSettings"]` |  |
+| installations | no | `Schemas["InstallationSettings"]` |  |
+| default_agent | no | `(string \| null)` | Omit to preserve the preference; null restores the built-in DeepBuild default.; default: null |
+
+## Health
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| status | yes | `"ok" \| "degraded" \| "unavailable"` |  |
+| service_version | yes | `string` |  |
+| storage | yes | `"ready" \| "unavailable"` |  |
+| diagnostics | yes | `Array<Schemas["Diagnostic"]>` |  |
+
+## Capabilities
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| api_version | yes | `"v1"` |  |
+| openapi_version | no | `"3.1.0"` |  |
+| workflow_node_types | yes | `Array<"agent" \| "branch" \| "approval" \| "mcp_tool" \| "subgraph">` |  |
+| execution_backends | yes | `Array<Schemas["ExecutionMode"]>` |  |
+| pty | yes | `false` |  |
+| client_authentication | yes | `"none"` |  |
+| limits | yes | `Schemas["Limits"]` |  |
+| diagnostics | no | `Array<Schemas["Diagnostic"]>` |  |
+| implemented_operations | no | `Array<string>` | Operation identifiers implemented by this service build; backend availability remains separate. |
+
+## WorkspaceAvailability
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| workspace_id | yes | `string` | minLength: 1 |
+| workspace_version | yes | `number` | minimum: 1 |
+| root_path | yes | `string` |  |
+| status | yes | `"available" \| "missing" \| "inaccessible" \| "changed" \| "unknown"` |  |
+| checked_at | yes | `string` | format: "date-time" |
+
+## WorkspaceReassociate
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| root_path | yes | `string` | minLength: 1 |
+
+## Workspace
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` | minLength: 1 |
+| version | no | `number` | default: 1; minimum: 1 |
+| created_at | yes | `string` | format: "date-time" |
+| updated_at | yes | `string` | format: "date-time" |
+| archived | no | `boolean` | default: false |
+| deleted_at | no | `(string \| null)` | default: null |
+| root_path | yes | `string` |  |
+| name | yes | `string` |  |
+| vcs_kind | yes | `"git" \| "none"` |  |
+| configuration_version | no | `number` | default: 1; minimum: 1 |
+| execution_backends | no | `Array<"trusted_local" \| "isolated">` |  |
+| diagnostics | no | `Array<Schemas["Diagnostic"]>` |  |
+
+## WorkspaceCreate
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| root_path | yes | `string` | minLength: 1 |
+| name | no | `string` | minLength: 1 |
+
+## WorkspacePatch
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| name | no | `string` | minLength: 1 |
+| archived | no | `boolean` |  |
+
+## EffectiveConfiguration
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| version | yes | `number` | minimum: 1 |
+| config_digest | yes | `Schemas["Digest"]` |  |
+| effective | yes | `Schemas["JsonObject"]` |  |
+| source_layers | yes | `Array<Schemas["ResourceSource"]>` |  |
+| diagnostics | yes | `Array<Schemas["Diagnostic"]>` |  |
+
+## WorkspaceConfigurationPatch
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| default_agent | no | `string` |  |
+| model_ref | no | `(string \| null)` |  |
+| execution_mode | no | `Schemas["ExecutionMode"]` |  |
+| memory | no | `(Schemas["MemorySettings"])` |  |
+| search | no | `Schemas["SearchSettings"]` |  |
+| context | no | `Schemas["ContextSettings"]` |  |
+
+## WorkspaceImport
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| source_ref | yes | `Schemas["SourceReference"]` |  |
+| selection | yes | `Array<"configuration" \| "sessions" \| "memories" \| "workflows" \| "skills" \| "agents">` | minItems: 1; uniqueItems: true |
+| conflict_policy | no | `"reject" \| "rename"` | default: "reject" |
+
+## WorkspaceExport
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| selection | yes | `Array<"configuration" \| "sessions" \| "memories" \| "workflows" \| "skills" \| "agents">` | minItems: 1; uniqueItems: true |
+
+## Session
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| reasoning_effort | no | `string \| null` | Session override for the selected main model; null inherits its configured default. Applies to newly accepted runs.; default: null; pattern: "^[a-z][a-z0-9_-]{0,31}$" |
+| permission_level | no | `"workspace_readonly" \| "workspace_full" \| "full"` | default: "workspace_full" |
+| id | yes | `string` | minLength: 1 |
+| version | no | `number` | default: 1; minimum: 1 |
+| created_at | yes | `string` | format: "date-time" |
+| updated_at | yes | `string` | format: "date-time" |
+| deleted_at | no | `(string \| null)` | default: null |
+| purged_at | no | `(string \| null)` | default: null |
+| deletion_job_id | no | `(string \| null)` | default: null |
+| workspace_id | yes | `(string \| null)` |  |
+| title | yes | `string` |  |
+| mode | yes | `string` | Default for future tasks. An empty internal seed has not selected a mode. A current run keeps its own frozen mode. |
+| model_ref | no | `(string \| null)` | default: null |
+| execution_mode | yes | `"trusted_local" \| "isolated"` |  |
+| parent_session_id | no | `(string \| null)` | default: null |
+| working_copy_id | no | `(string \| null)` | default: null |
+| active_run_id | no | `(string \| null)` | default: null |
+| archived | no | `boolean` | default: false |
+| context_epoch | no | `number` | default: 0; minimum: 0 |
+
+## SessionFromMessage
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| reasoning_effort | no | `string \| null` | Session override for the selected main model; null inherits its configured default.; default: null; pattern: "^[a-z][a-z0-9_-]{0,31}$" |
+| permission_level | no | `"workspace_readonly" \| "workspace_full" \| "full"` | default: "workspace_full" |
+| workspace_id | yes | `(string \| null)` |  |
+| execution_mode | yes | `"trusted_local" \| "isolated"` |  |
+| input | yes | `Schemas["UserInput"]` |  |
+| mode | no | `(string \| null)` | Explicit mode, or inherit the workspace/user default. Without a configured preference, use DeepBuild. |
+| model_ref | no | `(string \| null)` | default: null |
+
+## SessionStarted
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| session | yes | `Schemas["Session"]` |  |
+| run | yes | `Schemas["RunAccepted"]` |  |
+| title_job_id | no | `(string \| null)` | default: null |
+
+## SessionPatch
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| reasoning_effort | no | `string \| null` | Omit to preserve the session preference; null restores the selected model default. Applies to newly accepted runs.; pattern: "^[a-z][a-z0-9_-]{0,31}$" |
+| permission_level | no | `"workspace_readonly" \| "workspace_full" \| "full"` | Applies immediately to subsequent tool dispatches in this session, including active delegates. Does not change other sessions. |
+| title | no | `string` |  |
+| mode | no | `string` |  |
+| model_ref | no | `(string \| null)` |  |
+| archived | no | `boolean` |  |
+
+## SessionTree
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| root_session_id | yes | `string` | minLength: 1 |
+| sessions | yes | `Array<Schemas["Session"]>` |  |
+| snapshot_cursor | yes | `string` | minLength: 1 |
+
+## Message
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` | Opaque resource identifier.; minLength: 1 |
+| version | yes | `number` | minimum: 1 |
+| created_at | yes | `string` | format: "date-time" |
+| updated_at | yes | `string` | format: "date-time" |
+| session_id | yes | `Schemas["Id"]` |  |
+| turn_id | no | `(Schemas["Id"] \| null)` |  |
+| invocation_id | no | `(Schemas["Id"] \| null)` |  |
+| attempt_id | no | `(Schemas["Id"] \| null)` |  |
+| role | yes | `"user" \| "assistant" \| "tool" \| "system"` |  |
+| agent_name | no | `(string \| null)` |  |
+| content_blocks | yes | `Array<Schemas["ContentBlock"]>` |  |
+| status | yes | `"streaming" \| "completed" \| "failed" \| "superseded"` |  |
+| source_ids | no | `Array<Schemas["Id"]>` |  |
+| content_digest | yes | `Schemas["Digest"]` |  |
+
+## MessageHit
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| message | yes | `Schemas["Message"]` |  |
+| snippet | yes | `string` |  |
+| score | no | `(number \| null)` |  |
+
+## Turn
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` | Opaque resource identifier.; minLength: 1 |
+| version | yes | `number` | minimum: 1 |
+| created_at | yes | `string` | format: "date-time" |
+| updated_at | yes | `string` | format: "date-time" |
+| session_id | yes | `Schemas["Id"]` |  |
+| ordinal | yes | `number` | minimum: 1 |
+| status | yes | `"queued" \| "active" \| "completed" \| "failed" \| "cancelled"` |  |
+| input | yes | `Schemas["UserInput"]` |  |
+| effective_run_id | yes | `(Schemas["Id"] \| null)` |  |
+
+## TurnCreate
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| input | yes | `Schemas["UserInput"]` |  |
+| mode | no | `string` |  |
+| model_ref | no | `(string \| null)` |  |
+| busy_action | no | `"reject" \| "queue"` | default: "queue" |
+| development_action | no | `"auto" \| "new" \| "continue"` | default: "auto" |
+| development_id | no | `(string \| null)` | default: null |
+
+## TurnRetry
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| retry_of_run_id | yes | `Schemas["Id"]` |  |
+| mode | no | `string` |  |
+| model_ref | no | `(string \| null)` |  |
+
+## Run
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| awaiting_children | no | `boolean` | The coordinator waits for background child progress; this run remains active.; default: false |
+| id | yes | `string` | Opaque resource identifier.; minLength: 1 |
+| version | yes | `number` | minimum: 1 |
+| created_at | yes | `string` | format: "date-time" |
+| updated_at | yes | `string` | format: "date-time" |
+| turn_id | yes | `Schemas["Id"]` |  |
+| session_id | yes | `Schemas["Id"]` |  |
+| status | yes | `Schemas["RunStatus"]` |  |
+| generation | yes | `number` | minimum: 1 |
+| thread_id | yes | `Schemas["Id"]` |  |
+| workflow_version_id | no | `(Schemas["Id"] \| null)` |  |
+| config_digest | yes | `Schemas["Digest"]` |  |
+| graph_version | yes | `string` |  |
+| elapsed_ms | yes | `number` | minimum: 0 |
+| prior_elapsed_ms | no | `number` | Active runtime accumulated by earlier safe-handoff segments; add elapsed_ms for display only.; default: 0; minimum: 0 |
+| checkpoint_ref | no | `(Schemas["CheckpointRef"] \| null)` |  |
+| checkpoint_sync | yes | `"unverified" \| "confirmed" \| "mismatch"` |  |
+| pending_input_ids | yes | `Array<Schemas["Id"]>` |  |
+| pending_approval_ids | yes | `Array<Schemas["Id"]>` |  |
+| usage | yes | `Schemas["Usage"]` |  |
+| origin_run_id | no | `(Schemas["Id"] \| null)` |  |
+| retry_of_run_id | no | `(Schemas["Id"] \| null)` |  |
+| phases | yes | `Array<Schemas["PhaseSummary"]>` |  |
+| mode | no | `(string \| null)` | default: null |
+| development_id | no | `(string \| null)` | default: null |
+| handoff_source_run_id | no | `(string \| null)` | default: null |
+
+## Invocation
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` | Opaque resource identifier.; minLength: 1 |
+| version | yes | `number` | minimum: 1 |
+| created_at | yes | `string` | format: "date-time" |
+| updated_at | yes | `string` | format: "date-time" |
+| run_id | yes | `Schemas["Id"]` |  |
+| parent_id | yes | `(Schemas["Id"] \| null)` |  |
+| kind | yes | `"main_agent" \| "subagent" \| "workflow"` |  |
+| agent_ref | no | `(string \| null)` |  |
+| depth | yes | `number` | minimum: 0 |
+| generation | yes | `number` | minimum: 1 |
+| status | yes | `Schemas["RunStatus"]` |  |
+| model_ref | no | `(string \| null)` |  |
+| summary | no | `(string \| null)` |  |
+| artifact_ids | no | `Array<Schemas["Id"]>` |  |
+| usage | yes | `Schemas["Usage"]` |  |
+| debug_capabilities | yes | `Array<"events" \| "context" \| "state" \| "node_breakpoints">` |  |
+| structured_result | no | `{ [key: string]: unknown } \| null` | default: null |
+
+## Attempt
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| model_ref | no | `(string \| null)` | Configured model used by this attempt; null for non-model attempts or unavailable model metadata. |
+| id | yes | `string` | Opaque resource identifier.; minLength: 1 |
+| version | yes | `number` | minimum: 1 |
+| created_at | yes | `string` | format: "date-time" |
+| updated_at | yes | `string` | format: "date-time" |
+| run_id | yes | `Schemas["Id"]` |  |
+| invocation_id | no | `(Schemas["Id"] \| null)` |  |
+| parent_attempt_id | no | `(Schemas["Id"] \| null)` |  |
+| kind | yes | `"graph" \| "model" \| "tool"` |  |
+| attempt_number | yes | `number` | minimum: 1 |
+| status | yes | `"running" \| "succeeded" \| "failed" \| "cancelled"` |  |
+| error | no | `(Schemas["Diagnostic"] \| null)` |  |
+
+## RunInput
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` | Opaque resource identifier.; minLength: 1 |
+| version | yes | `number` | minimum: 1 |
+| created_at | yes | `string` | format: "date-time" |
+| updated_at | yes | `string` | format: "date-time" |
+| run_id | yes | `Schemas["Id"]` |  |
+| kind | yes | `"steer" \| "answer"` |  |
+| status | yes | `"pending" \| "applied" \| "rejected" \| "superseded"` |  |
+| expected_generation | yes | `number` | minimum: 1 |
+| applied_generation | yes | `(number \| null)` |  |
+| input | yes | `Schemas["UserInput"]` |  |
+| question_id | no | `(Schemas["Id"] \| null)` |  |
+
+## RunInputCreate
+
+Additional properties: false. Conditional definitions: allOf.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| kind | yes | `"steer" \| "answer"` |  |
+| input | yes | `Schemas["UserInput"]` |  |
+| expected_generation | yes | `number` | minimum: 1 |
+| question_id | no | `Schemas["Id"]` |  |
+
+## RunCancel
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| expected_version | yes | `number` | minimum: 1 |
+| expected_generation | yes | `number` | minimum: 1 |
+| reason | no | `string` |  |
+
+## ResumePreviewCreate
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| checkpoint_ref | yes | `Schemas["CheckpointRef"]` |  |
+| expected_generation | yes | `number` | minimum: 1 |
+
+## ResumePreview
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` | minLength: 1 |
+| version | no | `number` | default: 1; minimum: 1 |
+| created_at | yes | `string` | format: "date-time" |
+| updated_at | yes | `string` | format: "date-time" |
+| preview_id | yes | `string` |  |
+| side_effects | yes | `Array<Schemas["Operation"]>` |  |
+| file_differences | yes | `Array<Schemas["ChangeFile"]>` |  |
+| source_run_id | yes | `string` |  |
+| source_version | yes | `number` | minimum: 1 |
+| session_id | yes | `string` |  |
+| checkpoint_ref | yes | `Schemas["CheckpointRef"]` |  |
+| checkpoint_generation | yes | `number` | minimum: 1 |
+| impact_digest | yes | `string` | pattern: "^sha256:[a-f0-9]{64}$" |
+| expires_at | yes | `string` | format: "date-time" |
+| filesystem_action | no | `"keep_current_copy"` | default: "keep_current_copy" |
+| working_copy_id | no | `(string \| null)` | default: null |
+| current_snapshot_id | no | `(string \| null)` | default: null |
+| comparison_snapshot_id | no | `(string \| null)` | default: null |
+| comparison_kind | yes | `"run_baseline" \| "copy_baseline" \| "no_workspace"` |  |
+| changed_paths | no | `Array<string>` |  |
+| prior_operation_ids | no | `Array<string>` |  |
+| warnings | no | `Array<string>` |  |
+
+## RunResume
+
+Additional properties: false. Conditional definitions: allOf.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| expected_version | yes | `number` | minimum: 1 |
+| expected_generation | yes | `number` | minimum: 1 |
+| action | yes | `"continue" \| "replay"` |  |
+| checkpoint_ref | yes | `Schemas["CheckpointRef"]` |  |
+| resume_values | no | `Schemas["JsonObject"]` |  |
+| preview_id | no | `Schemas["Id"]` |  |
+| impact_digest | no | `Schemas["Digest"]` |  |
+
+## Checkpoint
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| checkpoint_ref | yes | `Schemas["CheckpointRef"]` |  |
+| recoverable | yes | `boolean` |  |
+| reason | no | `(string \| null)` |  |
+| superstep | yes | `number` | minimum: 0 |
+| protected_by | yes | `Array<Schemas["Id"]>` | Retaining resource IDs or reserved retention:<reason> markers. |
+| source_run_id | yes | `Schemas["Id"]` |  |
+| generation | yes | `number` | minimum: 1 |
+
+## ForkPreviewCreate
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| message_id | yes | `string` | minLength: 1 |
+| expected_message_version | yes | `number` | minimum: 1 |
+
+## ForkPreview
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` | minLength: 1 |
+| version | yes | `number` | default: 1; minimum: 1 |
+| created_at | yes | `string` | format: "date-time" |
+| updated_at | yes | `string` | format: "date-time" |
+| preview_id | yes | `string` | minLength: 1 |
+| history_prefix_hash | yes | `string` | pattern: "^sha256:[a-f0-9]{64}$" |
+| requested_message_id | yes | `string` | minLength: 1 |
+| projection_boundary | yes | `(string \| null)` |  |
+| omitted_open_group_ids | yes | `Array<string>` |  |
+| omitted_message_ids | no | `Array<string>` |  |
+| file_snapshot_ref | yes | `(string \| null)` |  |
+| available_snapshot_ids | yes | `Array<string>` |  |
+| available_snapshots | no | `Array<Schemas["FileBoundary"]>` |  |
+| diagnostics | yes | `Array<Schemas["Diagnostic"]>` |  |
+| expires_at | yes | `string` | format: "date-time" |
+
+## ForkCreate
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| preview_id | yes | `string` | minLength: 1 |
+| history_prefix_hash | yes | `string` | pattern: "^sha256:[a-f0-9]{64}$" |
+| title | no | `string` | default: "" |
+
+## Job
+
+Additional properties: true. Conditional definitions: allOf.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` | Opaque resource identifier.; minLength: 1 |
+| version | yes | `number` | minimum: 1 |
+| created_at | yes | `string` | format: "date-time" |
+| updated_at | yes | `string` | format: "date-time" |
+| kind | yes | `"workspace_import" \| "workspace_export" \| "fork" \| "export" \| "share" \| "installation" \| "git" \| "memory_extraction" \| "mcp_connection" \| "index_rebuild" \| "provider_test" \| "model_discovery" \| "workflow_conversion" \| "working_copy" \| "changeset" \| "session_title" \| "session_delete"` |  |
+| status | yes | `Schemas["JobStatus"]` |  |
+| run_id | no | `(Schemas["Id"] \| null)` |  |
+| attempts | yes | `number` | minimum: 0 |
+| result | yes | `(Schemas["JobResult"] \| null)` |  |
+| artifact_ids | yes | `Array<Schemas["Id"]>` |  |
+| approval_ids | yes | `Array<Schemas["Id"]>` |  |
+| diagnostics | yes | `Array<Schemas["Diagnostic"]>` |  |
+
+## Artifact
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` | Opaque resource identifier.; minLength: 1 |
+| version | yes | `number` | minimum: 1 |
+| created_at | yes | `string` | format: "date-time" |
+| updated_at | yes | `string` | format: "date-time" |
+| digest | yes | `Schemas["Digest"]` |  |
+| media_type | yes | `string` |  |
+| byte_length | yes | `number` | minimum: 0 |
+| filename | no | `(string \| null)` |  |
+| status | yes | `"preparing" \| "ready" \| "unavailable"` |  |
+| content_url | yes | `string` | format: "uri-reference" |
+| origin | yes | `Schemas["JsonObject"]` | External file artifacts identify operation_id, run_id and file_stage=before/after. Canonical artifacts published from uploaded evidence also identify reconciled_from. Snapshot artifacts identify snapshot_id and run_id. New records also include snapshot_role as manifest or file; this optional metadata does not alter immutable content digests. |
+
+## ArtifactUpload
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| file | yes | `string` | format: "binary" |
+| purpose | no | `"message" \| "import" \| "evidence"` | default: "message" |
+| session_id | no | `Schemas["Id"]` |  |
+| filename | no | `string` |  |
+
+## SharePreview
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` | Opaque resource identifier.; minLength: 1 |
+| version | yes | `number` | minimum: 1 |
+| created_at | yes | `string` | format: "date-time" |
+| updated_at | yes | `string` | format: "date-time" |
+| preview_id | yes | `Schemas["Id"]` |  |
+| visibility | yes | `"public" \| "secret"` | default: "public" |
+| content_digest | yes | `Schemas["Digest"]` |  |
+| files | yes | `Array<{ "name": string; "content": string; [key: string]: unknown }>` |  |
+| excluded_artifact_ids | yes | `Array<Schemas["Id"]>` |  |
+| expires_at | yes | `string` | format: "date-time" |
+| description | no | `string` | default: "" |
+
+## SharePreviewCreate
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| visibility | no | `"public" \| "secret"` | default: "public" |
+| description | no | `string` |  |
+| options | yes | `Schemas["ExportOptions"]` |  |
+
+## ShareCreate
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| preview_id | yes | `Schemas["Id"]` |  |
+| content_digest | yes | `Schemas["Digest"]` |  |
+| visibility | no | `"public" \| "secret"` | default: "public" |
+| credential_ref | yes | `Schemas["Id"]` |  |
+
+## RunSnapshot
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| snapshot_version | yes | `number` | minimum: 1 |
+| snapshot_cursor | yes | `Schemas["Cursor"]` |  |
+| run | yes | `Schemas["Run"]` |  |
+| messages | yes | `Array<Schemas["Message"]>` |  |
+| approvals | yes | `Array<Schemas["Approval"]>` |  |
+| invocations | yes | `Array<Schemas["Invocation"]>` |  |
+| checkpoint_sync | yes | `"unverified" \| "confirmed" \| "mismatch"` |  |
+| page_links | yes | `{ [key: string]: string }` |  |
+| questions | yes | `Array<Schemas["RunQuestion"]>` |  |
+| inputs | yes | `Array<Schemas["RunInput"]>` |  |
+
+## WorkspacePage
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| items | yes | `Array<Schemas["Workspace"]>` |  |
+| next_cursor | yes | `(Schemas["Cursor"] \| null)` |  |
+| snapshot_cursor | yes | `Schemas["Cursor"]` |  |
+
+## SessionPage
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| items | yes | `Array<Schemas["Session"]>` |  |
+| next_cursor | yes | `(Schemas["Cursor"] \| null)` |  |
+| snapshot_cursor | yes | `Schemas["Cursor"]` |  |
+
+## MessagePage
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| items | yes | `Array<Schemas["Message"]>` |  |
+| next_cursor | yes | `(Schemas["Cursor"] \| null)` |  |
+| snapshot_cursor | yes | `Schemas["Cursor"]` |  |
+
+## MessageHitPage
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| items | yes | `Array<Schemas["MessageHit"]>` |  |
+| next_cursor | yes | `(Schemas["Cursor"] \| null)` |  |
+| snapshot_cursor | yes | `Schemas["Cursor"]` |  |
+
+## TurnPage
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| items | yes | `Array<Schemas["Turn"]>` |  |
+| next_cursor | yes | `(Schemas["Cursor"] \| null)` |  |
+| snapshot_cursor | yes | `Schemas["Cursor"]` |  |
+
+## RunPage
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| items | yes | `Array<Schemas["Run"]>` |  |
+| next_cursor | yes | `(Schemas["Cursor"] \| null)` |  |
+| snapshot_cursor | yes | `Schemas["Cursor"]` |  |
+
+## AttemptPage
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| items | yes | `Array<Schemas["Attempt"]>` |  |
+| next_cursor | yes | `(Schemas["Cursor"] \| null)` |  |
+| snapshot_cursor | yes | `Schemas["Cursor"]` |  |
+
+## InvocationPage
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| items | yes | `Array<Schemas["Invocation"]>` |  |
+| next_cursor | yes | `(Schemas["Cursor"] \| null)` |  |
+| snapshot_cursor | yes | `Schemas["Cursor"]` |  |
+
+## CheckpointPage
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| items | yes | `Array<Schemas["Checkpoint"]>` |  |
+| next_cursor | yes | `(Schemas["Cursor"] \| null)` |  |
+| snapshot_cursor | yes | `Schemas["Cursor"]` |  |
+
+## ArtifactPage
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| items | yes | `Array<Schemas["Artifact"]>` |  |
+| next_cursor | yes | `(Schemas["Cursor"] \| null)` |  |
+| snapshot_cursor | yes | `Schemas["Cursor"]` |  |
+
+## JobPage
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| items | yes | `Array<Schemas["Job"]>` |  |
+| next_cursor | yes | `(Schemas["Cursor"] \| null)` |  |
+| snapshot_cursor | yes | `Schemas["Cursor"]` |  |
+
+## PhaseSummary
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| intent | no | `(Schemas["IntentDecision"] \| null)` | default: null |
+| details | no | `{ [key: string]: unknown }` | default: {} |
+| phase | yes | `"context" \| "intent" \| "plan" \| "execute" \| "verify" \| "fix" \| "response"` |  |
+| iteration | yes | `number` | minimum: 0 |
+| status | yes | `"started" \| "completed" \| "skipped" \| "failed"` |  |
+| reason | no | `(string \| null)` |  |
+| usage | yes | `Schemas["Usage"]` |  |
+| generation | no | `number \| null` | default: null; minimum: 1 |
+
+## PipelineSettings
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| enabled | no | `boolean` | default: true |
+| intent | no | `"auto" \| "always" \| "off"` | default: "auto" |
+| intent_model_ref | no | `(string \| null)` | default: null |
+| intent_max_output_tokens | no | `(number \| null)` | default: null |
+| verification | no | `Schemas["VerificationSettings"]` |  |
+
+## IntentDecision
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| intent | yes | `"code_change" \| "question" \| "debug" \| "plan" \| "research"` |  |
+| complexity | yes | `"simple" \| "moderate" \| "complex"` |  |
+| estimated_files | yes | `number` | minimum: 0; maximum: 100000 |
+| needs_plan | yes | `boolean` |  |
+| needs_verification | yes | `boolean` |  |
+| suggested_sub_agents | yes | `Array<string>` | maxItems: 64 |
+| reason | yes | `string` | minLength: 1; maxLength: 2048 |
+
+## Operation
+
+Additional properties: true. Conditional definitions: oneOf.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` | Opaque resource identifier.; minLength: 1 |
+| version | yes | `number` | minimum: 1 |
+| created_at | yes | `string` | format: "date-time" |
+| updated_at | yes | `string` | format: "date-time" |
+| run_id | yes | `(Schemas["Id"] \| null)` |  |
+| job_id | yes | `(Schemas["Id"] \| null)` |  |
+| invocation_id | no | `(Schemas["Id"] \| null)` |  |
+| generation | no | `(number \| null)` |  |
+| action_digest | yes | `Schemas["Digest"]` |  |
+| normalized_action | yes | `Schemas["JsonObject"]` |  |
+| target | yes | `Schemas["JsonObject"]` |  |
+| execution_context | yes | `Schemas["ExecutionContext"]` |  |
+| status | yes | `"not_started" \| "running" \| "succeeded" \| "failed" \| "unknown"` |  |
+| result | no | `Schemas["JsonValue"]` |  |
+| edited_from_approval_id | no | `string \| null` | The superseded approval whose edited arguments produced this operation. |
+
+## OperationResolution
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| expected_version | yes | `number` | minimum: 1 |
+| action_digest | yes | `Schemas["Digest"]` |  |
+| outcome | yes | `"confirmed_succeeded" \| "confirmed_not_executed" \| "abort"` |  |
+| evidence_artifact_ids | yes | `Array<Schemas["Id"]>` | minItems: 1 |
+| result | no | `Schemas["JsonValue"]` | For confirmed_succeeded on a Gist or Git job operation, a matching ShareJobResult or GitJobResult is required. The receipt must match the frozen preview visibility or Git operation, branch and expected resulting head. Invalid receipts return 422 without changing the unknown operation. MCP tool results require artifact_id referencing a valid native ToolMessage named for the operation's tool_id. MCP rounds also require a boolean input_required and an artifact containing CallToolResult or supported InputRequiredResult elicitations. SDK field names and protocol aliases are accepted. State-only continuation, sampling and roots results are unsupported by the selected adapter. Referenced bytes are verified and known tool origins must belong to this operation. Result artifacts are retained alongside evidence. Reviewed-change apply operations require exactly file_id, status=applied and after_state matching the frozen ChangeFile, including JSON value types. Managed processes accept null as an explicit unknown observation; otherwise process_id, exit_code, termination_reason, stdout_artifact_id and stderr_artifact_id are required. Exit codes are integers or null, and output references are artifact identifiers or null. Optional snapshot identifiers must match the frozen command and identify retained snapshots owned by this operation and working-copy workspace, with a verified manifest artifact and every file's bytes. Missing references may be omitted independently; supplied references never silently degrade. Supplied outputs must be readable and verified. Known process outputs must be complete and match the process and stream. Uploaded logs are published as immutable process outputs with reconciled_from provenance. The response contains the canonical result and may differ from input. Copy file tools require a matching operation_id, path, status=succeeded, digest and all six before/after snapshot and artifact reference fields. Directory deletion also requires matching before_tree_digest and integer deleted_entries. Snapshot status defaults to complete. Available snapshots must belong to this operation and workspace; all manifest bytes and frozen changed-file states are verified. Explicit snapshot_status=unavailable requires at least one side with all three references null; other sides remain verified. Reconciliation never recaptures, invents or restores missing snapshots. It preserves the gap and does not repeat the file effect. Verified snapshot dependencies receive retention pins. External-file receipts require exactly operation_id, path, root_path, status=succeeded, digest and both before_file_artifact_id/after_file_artifact_id fields, plus optional artifact_status. Identity and roots match the frozen target. Original bytes match expected_digest; writes match frozen UTF-8/Base64 content, and edits are recomputed when original bytes are available. Deletion has a null digest and after reference; creation has a null before reference. Artifact status defaults to complete. Explicit artifact_status=unavailable requires a null reference for an otherwise existing file side; supplied sides remain verified. Missing original edit bytes prevent full transformation verification; the resulting digest remains a human attestation. Known tool artifacts match operation, run and before/after file_stage. Uploaded evidence receives canonical tool artifact IDs with reconciled_from provenance. Reconciliation does not read or modify the current external file. |
+| note | yes | `string` | minLength: 1 |
+
+## Approval
+
+Additional properties: true. Conditional definitions: oneOf.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` | Opaque resource identifier.; minLength: 1 |
+| version | yes | `number` | minimum: 1 |
+| created_at | yes | `string` | format: "date-time" |
+| updated_at | yes | `string` | format: "date-time" |
+| operation_id | yes | `Schemas["Id"]` |  |
+| run_id | yes | `(Schemas["Id"] \| null)` |  |
+| job_id | yes | `(Schemas["Id"] \| null)` |  |
+| generation | no | `(number \| null)` |  |
+| interrupt_ref | no | `(string \| null)` |  |
+| request_version | yes | `number` | minimum: 1 |
+| action_digest | yes | `Schemas["Digest"]` |  |
+| normalized_action | yes | `Schemas["JsonObject"]` |  |
+| target | yes | `Schemas["JsonObject"]` |  |
+| high_risk | yes | `boolean` |  |
+| allowed_decisions | yes | `Array<"approve" \| "reject" \| "edit">` |  |
+| allowed_grant_scopes | yes | `Array<"none" \| "session" \| "workspace" \| "user">` |  |
+| status | yes | `"pending" \| "approved" \| "rejected" \| "superseded" \| "expired"` |  |
+| expires_at | yes | `(string \| null)` |  |
+| editable_tool_name | no | `string \| null` | The fixed tool name; editing cannot select another tool. |
+| editable_args | no | `{ [key: string]: unknown } \| null` | Complete editable arguments, available only when edit is offered. |
+| argument_schema | no | `{ [key: string]: unknown } \| null` | Frozen JSON Schema for edited_args. Runtime validation and permission checks still apply. |
+| edited_from_approval_id | no | `string \| null` | The previous approval in this edit chain. |
+
+## ApprovalDecision
+
+Additional properties: false. Conditional definitions: allOf.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| expected_version | yes | `number` | minimum: 1 |
+| decision | yes | `"approve" \| "reject" \| "edit"` |  |
+| action_digest | yes | `Schemas["Digest"]` |  |
+| edited_args | no | `(Schemas["JsonObject"] \| null)` |  |
+| grant_scope | no | `"none" \| "session" \| "workspace" \| "user"` | default: "none" |
+
+## ApprovalDecisionResult
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| approval | yes | `Schemas["Approval"]` |  |
+| grant_id | yes | `(Schemas["Id"] \| null)` |  |
+| new_approval_id | yes | `(Schemas["Id"] \| null)` |  |
+| resume_queued | yes | `boolean` |  |
+
+## Grant
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` | Opaque resource identifier.; minLength: 1 |
+| version | yes | `number` | minimum: 1 |
+| created_at | yes | `string` | format: "date-time" |
+| updated_at | yes | `string` | format: "date-time" |
+| scope | yes | `Schemas["Scope"]` |  |
+| scope_id | yes | `Schemas["Id"]` |  |
+| fingerprint | yes | `Schemas["Digest"]` |  |
+| target | yes | `Schemas["JsonObject"]` |  |
+| execution_context | yes | `Schemas["ExecutionContext"]` |  |
+| source_grant_id | no | `(Schemas["Id"] \| null)` |  |
+| revoked_at | yes | `(string \| null)` |  |
+| expires_at | yes | `(string \| null)` |  |
+
+## Process
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` | Opaque resource identifier.; minLength: 1 |
+| version | yes | `number` | minimum: 1 |
+| created_at | yes | `string` | format: "date-time" |
+| updated_at | yes | `string` | format: "date-time" |
+| run_id | yes | `(Schemas["Id"] \| null)` |  |
+| job_id | yes | `(Schemas["Id"] \| null)` |  |
+| invocation_id | no | `(Schemas["Id"] \| null)` |  |
+| operation_id | yes | `Schemas["Id"]` |  |
+| generation | yes | `(number \| null)` |  |
+| execution_context | yes | `Schemas["ExecutionContext"]` |  |
+| command_digest | yes | `Schemas["Digest"]` |  |
+| status | yes | `"starting" \| "running" \| "stopping" \| "exited" \| "failed" \| "recovery_required"` |  |
+| started_at | no | `(string \| null)` |  |
+| finished_at | no | `(string \| null)` |  |
+| exit_code | yes | `(number \| null)` |  |
+| termination_reason | yes | `("completed" \| "cancelled" \| "timeout" \| "budget" \| "error" \| "unknown" \| null)` |  |
+| stdout_artifact_id | yes | `(Schemas["Id"] \| null)` |  |
+| stderr_artifact_id | yes | `(Schemas["Id"] \| null)` |  |
+| output_cursor | yes | `(Schemas["Cursor"] \| null)` |  |
+
+## ProcessStop
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| expected_version | yes | `number` | minimum: 1 |
+| expected_generation | yes | `(number \| null)` |  |
+| reason | no | `string` |  |
+
+## WorkingCopy
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` | Opaque resource identifier.; minLength: 1 |
+| version | yes | `number` | minimum: 1 |
+| created_at | yes | `string` | format: "date-time" |
+| updated_at | yes | `string` | format: "date-time" |
+| workspace_id | yes | `Schemas["Id"]` |  |
+| session_id | yes | `Schemas["Id"]` |  |
+| root_path | yes | `string` |  |
+| storage_mode | no | `"workspace"` | default: "workspace" |
+| kind | yes | `"worktree" \| "snapshot"` |  |
+| base_snapshot_id | yes | `Schemas["Id"]` |  |
+| base_head | no | `(string \| null)` |  |
+| status | yes | `"preparing" \| "ready" \| "failed" \| "unavailable"` |  |
+| job_id | yes | `Schemas["Id"]` |  |
+| captured_at | yes | `(string \| null)` |  |
+| diagnostics | yes | `Array<Schemas["Diagnostic"]>` |  |
+| capture_job_id | no | `(string \| null)` | default: null |
+| initial_snapshot_id | no | `(string \| null)` | default: null |
+
+## ChangeFile
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` | minLength: 1 |
+| path | yes | `string` |  |
+| old_path | no | `(string \| null)` | default: null |
+| kind | yes | `"add" \| "modify" \| "delete" \| "rename" \| "binary"` |  |
+| before_hash | yes | `(string \| null)` |  |
+| after_hash | yes | `(string \| null)` |  |
+| binary | no | `boolean` | default: false |
+| before_state | yes | `(Schemas["FileState"] \| null)` |  |
+| after_state | yes | `(Schemas["FileState"] \| null)` |  |
+| dependency_file_ids | no | `Array<string>` |  |
+| diff_artifact_id | no | `(string \| null)` | default: null |
+| before_artifact_id | no | `(string \| null)` | default: null |
+| after_artifact_id | no | `(string \| null)` | default: null |
+| diff_omitted_reason | no | `("binary" \| "size_limit" \| "line_limit" \| "metadata_only" \| null)` | default: null |
+
+## ChangeSet
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` | minLength: 1 |
+| version | no | `number` | default: 1; minimum: 1 |
+| created_at | yes | `string` | format: "date-time" |
+| updated_at | yes | `string` | format: "date-time" |
+| working_copy_id | yes | `string` |  |
+| base_snapshot_id | yes | `string` |  |
+| proposal_snapshot_id | yes | `string` |  |
+| digest | yes | `string` | pattern: "^sha256:[a-f0-9]{64}$" |
+| status | yes | `"ready"` |  |
+| file_count | yes | `number` | minimum: 0 |
+
+## ChangeSetCreate
+
+Default to the current rolling baseline. refresh_target_base explicitly captures the original directory as a new baseline without writing project files; it cannot be combined with base_snapshot_id.
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| base_snapshot_id | no | `(string \| null)` | default: null |
+| refresh_target_base | no | `boolean` | default: false |
+
+## GitOperationCreate
+
+Additional properties: false. Conditional definitions: allOf.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| action | yes | `"commit" \| "push" \| "pull"` |  |
+| target | yes | `string` | Registered workspace repository or working-copy ID. |
+| branch | yes | `string` | minLength: 1 |
+| expected_head | yes | `string` | minLength: 1 |
+| message | no | `string` | minLength: 1 |
+| remote | no | `string` |  |
+| force | no | `boolean` | default: false |
+
+## OperationPage
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| items | yes | `Array<Schemas["Operation"]>` |  |
+| next_cursor | yes | `(Schemas["Cursor"] \| null)` |  |
+| snapshot_cursor | yes | `Schemas["Cursor"]` |  |
+
+## ApprovalPage
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| items | yes | `Array<Schemas["Approval"]>` |  |
+| next_cursor | yes | `(Schemas["Cursor"] \| null)` |  |
+| snapshot_cursor | yes | `Schemas["Cursor"]` |  |
+
+## GrantPage
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| items | yes | `Array<Schemas["Grant"]>` |  |
+| next_cursor | yes | `(Schemas["Cursor"] \| null)` |  |
+| snapshot_cursor | yes | `Schemas["Cursor"]` |  |
+
+## ProcessPage
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| items | yes | `Array<Schemas["Process"]>` |  |
+| next_cursor | yes | `(Schemas["Cursor"] \| null)` |  |
+| snapshot_cursor | yes | `Schemas["Cursor"]` |  |
+
+## ChangeSetPage
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| items | yes | `Array<Schemas["ChangeSet"]>` |  |
+| next_cursor | yes | `(Schemas["Cursor"] \| null)` |  |
+| snapshot_cursor | yes | `Schemas["Cursor"]` |  |
+
+## ChangeFilePage
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| items | yes | `Array<Schemas["ChangeFile"]>` |  |
+| next_cursor | yes | `(Schemas["Cursor"] \| null)` |  |
+| snapshot_cursor | yes | `Schemas["Cursor"]` |  |
+
+## AgentDefinition
+
+Additional properties: false. Conditional definitions: allOf.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| name | yes | `string` | minLength: 1 |
+| type | yes | `"main" \| "sub"` |  |
+| description | no | `string` |  |
+| extends | no | `"builtin"` |  |
+| system_prompt | no | `string` |  |
+| model_ref | no | `(string \| null)` |  |
+| tools | no | `Array<string>` | uniqueItems: true |
+| skills | no | `Array<string>` | uniqueItems: true |
+| sub_agents | no | `Array<string>` | uniqueItems: true |
+| permission | no | `Schemas["Permission"]` |  |
+| collaboration_mode | no | `"none" \| "ultrabuild" \| "deepbuild"` | Main-agent collaboration strategy, frozen when a run is accepted.; default: "none" |
+
+## Agent
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` | Opaque resource identifier.; minLength: 1 |
+| version | yes | `number` | minimum: 1 |
+| created_at | yes | `string` | format: "date-time" |
+| updated_at | yes | `string` | format: "date-time" |
+| definition | yes | `Schemas["AgentDefinition"]` |  |
+| source | yes | `Schemas["ResourceSource"]` |  |
+| enabled | yes | `boolean` |  |
+| effective_tools | yes | `Array<string>` |  |
+| diagnostics | yes | `Array<Schemas["Diagnostic"]>` |  |
+
+## AgentCreate
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| definition | yes | `Schemas["AgentDefinition"]` |  |
+| write_scope | yes | `Schemas["WriteScope"]` |  |
+| enabled | no | `boolean` | default: true |
+
+## AgentPatch
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| definition | no | `Schemas["AgentDefinition"]` |  |
+| enabled | no | `boolean` |  |
+
+## DiscoveredModel
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| kind | yes | `"discovered"` |  |
+| name | yes | `string` | minLength: 1 |
+| display_name | no | `(string \| null)` | default: null |
+| max_input_tokens | no | `(number \| null)` | default: null |
+| max_output_tokens | no | `(number \| null)` | default: null |
+| vision | no | `(boolean \| null)` | default: null |
+| tool_calling | no | `(boolean \| null)` | default: null |
+| structured_output | no | `(boolean \| null)` | default: null |
+| reasoning | no | `(boolean \| null)` | default: null |
+| image_media_types | no | `(Array<string> \| null)` | default: null |
+| capability_source | no | `"discovered"` | default: "discovered" |
+| source | no | `"provider"` | default: "provider" |
+
+## ModelProfile
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| name | yes | `string` | minLength: 1 |
+| context_window_tokens | yes | `number` | Shared input/output context window. Must exceed max_output_tokens. The available input allowance is their difference.; minimum: 1 |
+| max_output_tokens | yes | `number` | Per-request output limit, reserved within context_window_tokens. Includes reasoning tokens when the provider counts them as output.; minimum: 1 |
+| vision | yes | `boolean` | User-declared image input capability. Takes precedence over static integration metadata; directory-level multimodal flags cannot disable this model declaration. |
+| tool_calling | yes | `boolean` |  |
+| structured_output | yes | `boolean` |  |
+| reasoning | no | `boolean` | User-declared reasoning capability. Required to enable effort settings.; default: false |
+| reasoning_effort | no | `(string \| null)` | Requested effort. Omission or null preserves the provider default and is omitted when serialized. Requires reasoning=true; when levels are declared, must be a member of that list.; default: null |
+| reasoning_effort_levels | no | `Array<string>` | User-declared model effort levels. Empty means unknown and permits an explicit level; the native adapter and endpoint still validate support. Empty is omitted when serialized.; default: []; uniqueItems: true |
+| image_media_types | no | `Array<string>` |  |
+| capability_source | no | `"declared" \| "discovered" \| "tested"` |  |
+
+## EmbeddingProfile
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| base_url | yes | `string` | format: "uri" |
+| model | yes | `string` | minLength: 1 |
+| dimensions | yes | `number` | Expected vector and Store index width, validated against the response.; minimum: 1 |
+| request_dimensions | no | `(number \| null)` | Optional API dimensions parameter. When set, must equal dimensions; omitted or null sends no parameter. |
+| credential_ref | no | `(Schemas["Id"] \| null)` |  |
+
+## ProviderIntegration
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` | pattern: "^[a-z0-9][a-z0-9-]{0,79}$" |
+| name | yes | `string` |  |
+| built_in | no | `true` | default: true |
+| kind | yes | `"native_sdk" \| "protocol" \| "alias"` |  |
+| package | yes | `string` | Native integration package identity, not an installation instruction or proof of dependency compatibility. |
+| import_path | yes | `string` |  |
+| documentation_url | yes | `string` | format: "uri" |
+| implementation_status | yes | `"available" \| "pending"` | Adapter implementation status, not installed credentials, service readiness, or online verification. |
+| supported_protocols | yes | `Array<"openai_chat" \| "openai_responses" \| "anthropic_messages" \| "google_genai" \| "ollama_chat" \| "cohere_chat" \| "contextual_generate" \| "runpod_jobs" \| "kinetica_sql" \| "google_vertex" \| "anthropic_vertex" \| "bedrock_converse" \| "watsonx_chat" \| "oci_chat" \| "oci_deployment" \| "apple_foundation" \| "kalibr_router" \| "spendguard">` | Currently executable managed protocols. Empty for pending adapters; no silent protocol substitution. |
+| default_base_urls | no | `{ [key: string]: string }` | Suggested public roots, never automatically contacted or substituted for explicit configuration. |
+| alias_of | no | `(string \| null)` | default: null |
+| constraints | no | `Array<string>` |  |
+
+## ProviderIntegrationCatalog
+
+Complete bounded builtin type catalog; no pagination, SDK import, model discovery, or network request.
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| revision | yes | `string` |  |
+| source_url | yes | `string` | format: "uri" |
+| items | yes | `Array<Schemas["ProviderIntegration"]>` |  |
+
+## AzureOpenAIOptions
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| api_version | yes | `string` | pattern: "^\\d{4}-\\d{2}-\\d{2}(?:-preview)?$" |
+
+## ShroudOptions
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| agent_id | yes | `string` | pattern: "^[A-Za-z0-9][A-Za-z0-9._-]{0,255}$" |
+| upstream_provider | yes | `string` | pattern: "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$" |
+
+## CloudflareOptions
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| account_id | yes | `string` | pattern: "^[a-f0-9]{32}$" |
+
+## ProviderDefinition
+
+Additional properties: false. Conditional definitions: allOf.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| name | yes | `string` | minLength: 1 |
+| protocol | yes | `"openai_chat" \| "openai_responses" \| "anthropic_messages" \| "google_genai" \| "ollama_chat" \| "cohere_chat" \| "contextual_generate" \| "runpod_jobs" \| "kinetica_sql" \| "google_vertex" \| "anthropic_vertex" \| "bedrock_converse" \| "watsonx_chat" \| "oci_chat" \| "oci_deployment" \| "apple_foundation" \| "kalibr_router" \| "spendguard"` |  |
+| integration_id | no | `(string \| null)` | Optional builtin selection; omission keeps the custom protocol configuration.; default: null |
+| sdk_runtime_ref | no | `(string \| null)` | Immutable installed SDK environment reference for worker integrations.; default: null |
+| base_url | yes | `string` | format: "uri" |
+| azure_openai | no | `(Schemas["AzureOpenAIOptions"] \| null)` | Required only for AzureChatOpenAI. Model profile names identify deployments.; default: null |
+| shroud | no | `(Schemas["ShroudOptions"] \| null)` | Required only for 1Claw; credential_ref identifies its agent API key.; default: null |
+| cloudflare | no | `(Schemas["CloudflareOptions"] \| null)` | Required only for Cloudflare Workers AI; identifies the account route.; default: null |
+| credential_ref | no | `(string \| null)` | default: null |
+| watsonx | no | `(Schemas["WatsonxOptions"] \| null)` | default: null |
+| oci | no | `(Schemas["OCIOptions"] \| null)` | default: null |
+| cloud_identity | no | `(Schemas["CloudIdentityOptions"] \| null)` | default: null |
+| kalibr | no | `(Schemas["KalibrOptions"] \| null)` | default: null |
+| spendguard | no | `(Schemas["SpendGuardOptions"] \| null)` | default: null |
+| bedrock | no | `(Schemas["BedrockOptions"] \| null)` | Required only for ChatBedrock; selects the explicit AWS region.; default: null |
+| vertex | no | `(Schemas["VertexOptions"] \| null)` | Required only for Vertex; freezes project, region, and API version.; default: null |
+| abso | no | `(Schemas["AbsoOptions"] \| null)` | Required only for ChatAbso; selects both upstream routing candidates.; default: null |
+| model_profiles | yes | `Array<Schemas["ModelProfile"]>` |  |
+| embedding_profile | no | `(Schemas["EmbeddingProfile"] \| null)` | default: null |
+| fallback_model_refs | no | `Array<string>` |  |
+
+## Provider
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` | Opaque resource identifier.; minLength: 1 |
+| version | yes | `number` | minimum: 1 |
+| created_at | yes | `string` | format: "date-time" |
+| updated_at | yes | `string` | format: "date-time" |
+| definition | yes | `Schemas["ProviderDefinition"]` |  |
+| source | yes | `Schemas["ResourceSource"]` |  |
+| enabled | yes | `boolean` |  |
+| diagnostics | yes | `Array<Schemas["Diagnostic"]>` |  |
+
+## ProviderCreate
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| definition | yes | `Schemas["ProviderDefinition"]` |  |
+| write_scope | yes | `Schemas["WriteScope"]` |  |
+| enabled | no | `boolean` | default: false |
+
+## ProviderPatch
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| definition | no | `Schemas["ProviderDefinition"]` |  |
+| enabled | no | `boolean` |  |
+
+## ProviderTest
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| model_ref | no | `string` |  |
+| test_kind | no | `"chat" \| "embedding"` | default: "chat" |
+
+## OAuthTokenValue
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| access_token | yes | `string` | minLength: 1; writeOnly: true |
+| refresh_token | no | `string` | minLength: 1; writeOnly: true |
+| expires_at | no | `string` | An explicit timezone is required. Omit when unknown; null and numeric timestamps are rejected.; format: "date-time" |
+| scopes | no | `Array<string>` |  |
+
+## CredentialKind
+
+Type: `"provider_api_key" \| "mcp_token" \| "mcp_oauth" \| "search_api_key" \| "github_token"`.
+
+## KeyringCredentialCreate
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| source | yes | `"system_keyring"` |  |
+| kind | yes | `Schemas["CredentialKind"]` |  |
+| write_scope | yes | `Schemas["WriteScope"]` |  |
+| label | no | `string` |  |
+| secret | yes | `(string \| Schemas["OAuthTokenValue"])` | writeOnly: true |
+
+## EnvironmentCredentialCreate
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| source | yes | `"env"` |  |
+| kind | yes | `Schemas["CredentialKind"]` |  |
+| write_scope | yes | `Schemas["WriteScope"]` |  |
+| label | no | `string` |  |
+| env_var | yes | `string` | pattern: "^[A-Za-z_][A-Za-z0-9_]*$" |
+
+## CredentialCreate
+
+Type: `(Schemas["KeyringCredentialCreate"] \| Schemas["EnvironmentCredentialCreate"])`.
+
+## Credential
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` | Opaque resource identifier.; minLength: 1 |
+| version | yes | `number` | minimum: 1 |
+| created_at | yes | `string` | format: "date-time" |
+| updated_at | yes | `string` | format: "date-time" |
+| source | yes | `"system_keyring" \| "env"` |  |
+| kind | yes | `Schemas["CredentialKind"]` |  |
+| label | no | `string` |  |
+| env_var | no | `(string \| null)` |  |
+| status | yes | `"available" \| "system_keyring_unavailable" \| "env_missing" \| "unavailable" \| "revoked"` |  |
+| diagnostics | yes | `Array<Schemas["Diagnostic"]>` |  |
+
+## SkillDefinition
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| name | yes | `string` | minLength: 1; maxLength: 64; pattern: "^[a-z0-9]+(?:-[a-z0-9]+)*$" |
+| description | yes | `string` | minLength: 1; maxLength: 1024 |
+| body | yes | `string` |  |
+| license | no | `string` |  |
+| compatibility | no | `string` | minLength: 1; maxLength: 500 |
+| metadata | no | `{ [key: string]: string }` |  |
+| allowed_tools | no | `Array<string>` |  |
+| when_to_use | no | `string` |  |
+
+## Skill
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` | Opaque resource identifier.; minLength: 1 |
+| version | yes | `number` | minimum: 1 |
+| created_at | yes | `string` | format: "date-time" |
+| updated_at | yes | `string` | format: "date-time" |
+| definition | yes | `Schemas["SkillDefinition"]` |  |
+| source | yes | `Schemas["ResourceSource"]` |  |
+| enabled | yes | `boolean` |  |
+| resource_paths | yes | `Array<string>` |  |
+| overridden_sources | no | `Array<Schemas["ResourceSource"]>` |  |
+| diagnostics | yes | `Array<Schemas["Diagnostic"]>` |  |
+
+## SkillCreate
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| definition | yes | `Schemas["SkillDefinition"]` |  |
+| write_scope | yes | `Schemas["WriteScope"]` |  |
+| enabled | no | `boolean` | default: true |
+
+## SkillPatch
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| definition | no | `Schemas["SkillDefinition"]` |  |
+| enabled | no | `boolean` |  |
+
+## SkillValidation
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| definition | yes | `Schemas["SkillDefinition"]` |  |
+| directory_name | no | `string` |  |
+
+## ImportPlanCreate
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| source_ref | yes | `Schemas["SourceReference"]` |  |
+| write_scope | yes | `Schemas["WriteScope"]` |  |
+| conflict_policy | no | `"reject" \| "rename"` | default: "reject" |
+
+## InstallationPlan
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` | Opaque resource identifier.; minLength: 1 |
+| version | yes | `number` | minimum: 1 |
+| created_at | yes | `string` | format: "date-time" |
+| updated_at | yes | `string` | format: "date-time" |
+| kind | yes | `"skill" \| "plugin"` |  |
+| source_ref | yes | `Schemas["SourceReference"]` |  |
+| digest | yes | `Schemas["Digest"]` |  |
+| write_scope | yes | `Schemas["WriteScope"]` |  |
+| components | yes | `Array<Schemas["ResourceSource"]>` |  |
+| dependencies | yes | `Array<string>` |  |
+| permissions | yes | `Array<string>` |  |
+| approval_ids | yes | `Array<Schemas["Id"]>` |  |
+| diagnostics | yes | `Array<Schemas["Diagnostic"]>` |  |
+| expires_at | yes | `string` | format: "date-time" |
+| status | yes | `"ready" \| "awaiting_approval" \| "approved" \| "executing" \| "completed" \| "failed" \| "expired"` |  |
+| job_id | no | `(Schemas["Id"] \| null)` |  |
+| archive_artifact_id | no | `(Schemas["Id"] \| null)` |  |
+
+## InstallationExecute
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| plan_digest | yes | `Schemas["Digest"]` |  |
+| expected_version | yes | `number` | minimum: 1 |
+
+## Plugin
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` | Opaque resource identifier.; minLength: 1 |
+| version | yes | `number` | minimum: 1 |
+| created_at | yes | `string` | format: "date-time" |
+| updated_at | yes | `string` | format: "date-time" |
+| name | yes | `string` |  |
+| package_version | yes | `string` |  |
+| package_digest | yes | `Schemas["Digest"]` |  |
+| source | yes | `Schemas["ResourceSource"]` |  |
+| enabled | yes | `boolean` |  |
+| environment_id | no | `(Schemas["Id"] \| null)` |  |
+| components | yes | `Array<Schemas["ResourceSource"]>` |  |
+| status | yes | `"installed" \| "disabled" \| "unavailable"` |  |
+| diagnostics | yes | `Array<Schemas["Diagnostic"]>` |  |
+
+## PluginPatch
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| enabled | yes | `boolean` |  |
+
+## McpAuthConfig
+
+Type: `({ "type": "none" } \| { "type": "bearer"; "credential_ref": Schemas["Id"] } \| { "type": "oauth2"; "credential_ref"?: (Schemas["Id"] \| null); "scopes"?: Array<string>; "client_id"?: string; "authorization_url"?: string; "token_url"?: string; "pkce"?: true })`.
+
+## NetworkTarget
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| host | yes | `string` | Exact DNS hostname or IP address. URLs and wildcards are rejected; hostnames are normalized before review.; minLength: 1; maxLength: 253 |
+| port | yes | `number` | minimum: 1; maximum: 65535 |
+| allow_private | no | `boolean` | Explicitly allow private or loopback addresses for this destination; isolated shell requests require one-off high-risk review.; default: false |
+
+## StdioConnectionConfig
+
+Additional properties: false. Conditional definitions: allOf.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| transport | yes | `"stdio"` |  |
+| command | yes | `string` | minLength: 1 |
+| args | no | `Array<string>` |  |
+| env | no | `{ [key: string]: string }` |  |
+| cwd | no | `string` |  |
+| execution_mode | yes | `Schemas["ExecutionMode"]` |  |
+| trusted_host | no | `boolean` | default: false |
+| workspace_access | no | `"workspace_readonly" \| "workspace_full"` | Isolated stdio mount ceiling; writable mounts require writable session and agent permissions. Trusted host processes are not OS-sandboxed by this field.; default: "workspace_readonly" |
+| network_targets | no | `Array<Schemas["NetworkTarget"]>` | Reviewed egress destinations for isolated stdio. Empty means no outbound proxy.; default: []; maxItems: 64 |
+
+## HttpConnectionConfig
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| transport | yes | `"streamable_http" \| "sse"` |  |
+| url | yes | `string` | format: "uri" |
+| headers | no | `{ [key: string]: string }` |  |
+| auth | yes | `Schemas["McpAuthConfig"]` |  |
+
+## McpConnectionConfig
+
+Type: `(Schemas["StdioConnectionConfig"] \| Schemas["HttpConnectionConfig"])`.
+
+## McpServer
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` | Opaque resource identifier.; minLength: 1 |
+| version | yes | `number` | minimum: 1 |
+| created_at | yes | `string` | format: "date-time" |
+| updated_at | yes | `string` | format: "date-time" |
+| name | yes | `string` |  |
+| description | no | `string` |  |
+| connection | yes | `Schemas["McpConnectionConfig"]` |  |
+| source | yes | `Schemas["ResourceSource"]` |  |
+| enabled | yes | `boolean` |  |
+| authorization_status | yes | `"not_required" \| "required" \| "pending" \| "authorized" \| "failed"` |  |
+| diagnostics | yes | `Array<Schemas["Diagnostic"]>` |  |
+
+## McpServerCreate
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| name | yes | `string` | minLength: 1 |
+| description | no | `string` |  |
+| connection | yes | `Schemas["McpConnectionConfig"]` |  |
+| write_scope | yes | `Schemas["WriteScope"]` |  |
+| enabled | no | `boolean` | default: false |
+
+## McpServerPatch
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| name | no | `string` | minLength: 1 |
+| description | no | `string` |  |
+| connection | no | `Schemas["McpConnectionConfig"]` |  |
+| enabled | no | `boolean` |  |
+
+## McpConnection
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` | Opaque resource identifier.; minLength: 1 |
+| version | yes | `number` | minimum: 1 |
+| created_at | yes | `string` | format: "date-time" |
+| updated_at | yes | `string` | format: "date-time" |
+| server_id | yes | `Schemas["Id"]` |  |
+| session_id | yes | `Schemas["Id"]` |  |
+| execution_context | yes | `Schemas["ExecutionContext"]` |  |
+| status | yes | `"disconnected" \| "connecting" \| "ready" \| "idle" \| "failed" \| "closing"` |  |
+| protocol_version | no | `(string \| null)` |  |
+| job_id | no | `(Schemas["Id"] \| null)` | Durable startup job, including connection approval and result reconciliation. |
+| last_error | no | `(Schemas["Diagnostic"] \| null)` |  |
+
+## McpConnectionCreate
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| session_id | yes | `Schemas["Id"]` |  |
+| execution_context | yes | `Schemas["ExecutionContext"]` |  |
+
+## McpTool
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` | Opaque resource identifier.; minLength: 1 |
+| version | yes | `number` | minimum: 1 |
+| created_at | yes | `string` | format: "date-time" |
+| updated_at | yes | `string` | format: "date-time" |
+| server_id | yes | `Schemas["Id"]` |  |
+| name | yes | `string` |  |
+| qualified_name | yes | `string` |  |
+| description | no | `string` |  |
+| input_schema | yes | `Schemas["JsonSchemaDocument"]` |  |
+| output_schema | no | `(Schemas["JsonSchemaDocument"] \| null)` |  |
+| enabled | yes | `boolean` |  |
+| catalog_digest | yes | `Schemas["Digest"]` |  |
+| catalog_approved | yes | `boolean` |  |
+| annotations | no | `Schemas["JsonObject"]` |  |
+
+## McpToolPatch
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| enabled | yes | `boolean` |  |
+| catalog_digest | yes | `Schemas["Digest"]` |  |
+
+## AuthorizationCreate
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| scopes | no | `Array<string>` | maxItems: 100 |
+| session_id | no | `(Schemas["Id"] \| null)` |  |
+
+## Authorization
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` | Opaque resource identifier.; minLength: 1 |
+| version | yes | `number` | minimum: 1 |
+| created_at | yes | `string` | format: "date-time" |
+| updated_at | yes | `string` | format: "date-time" |
+| server_id | yes | `Schemas["Id"]` |  |
+| status | yes | `"pending" \| "authorized" \| "denied" \| "failed" \| "expired"` |  |
+| authorization_url | yes | `(string \| null)` |  |
+| expires_at | yes | `string` | format: "date-time" |
+| credential_ref | yes | `(Schemas["Id"] \| null)` |  |
+| callback_url | yes | `string` | Stable loopback callback URL for this server; the single-use state identifies the transaction.; format: "uri" |
+| diagnostics | yes | `Array<Schemas["Diagnostic"]>` |  |
+
+## OAuthCallbackResult
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| authorization_id | yes | `Schemas["Id"]` |  |
+| status | yes | `"authorized" \| "denied" \| "failed"` |  |
+| message | yes | `string` |  |
+
+## Memory
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` | Opaque resource identifier.; minLength: 1 |
+| version | yes | `number` | minimum: 1 |
+| created_at | yes | `string` | format: "date-time" |
+| updated_at | yes | `string` | format: "date-time" |
+| scope | yes | `"user" \| "workspace"` |  |
+| scope_id | yes | `Schemas["Id"]` |  |
+| content | yes | `string` |  |
+| category | yes | `"preference" \| "structure" \| "decision" \| "constraint"` |  |
+| confidence | yes | `number` | minimum: 0; maximum: 1 |
+| source_ids | yes | `Array<Schemas["Id"]>` |  |
+| source_digest | no | `(Schemas["Digest"] \| null)` |  |
+| never_forget | yes | `boolean` |  |
+| status | yes | `"active" \| "superseded" \| "expired"` |  |
+| supersedes | no | `(Schemas["Id"] \| null)` |  |
+
+## MemoryCreate
+
+Additional properties: false. Conditional definitions: allOf.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| scope | no | `"user" \| "workspace"` |  |
+| workspace_id | no | `(Schemas["Id"] \| null)` |  |
+| session_id | no | `(Schemas["Id"] \| null)` |  |
+| content | yes | `string` | minLength: 1 |
+| category | yes | `"preference" \| "structure" \| "decision" \| "constraint"` |  |
+| never_forget | no | `boolean` | default: false |
+
+## MemoryPatch
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| content | no | `string` | minLength: 1 |
+| category | no | `"preference" \| "structure" \| "decision" \| "constraint"` |  |
+| never_forget | no | `boolean` |  |
+| status | no | `"active" \| "superseded" \| "expired"` |  |
+
+## MemorySearch
+
+Additional properties: false. Conditional definitions: allOf.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| query | yes | `string` | minLength: 1 |
+| scope | yes | `"user" \| "workspace"` |  |
+| workspace_id | no | `(Schemas["Id"] \| null)` |  |
+| mode | no | `"auto" \| "keyword" \| "semantic"` | default: "auto" |
+| limit | no | `number` | default: 5; minimum: 1; maximum: 100 |
+
+## MemorySearchResult
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| mode | yes | `"keyword" \| "semantic"` |  |
+| items | yes | `Array<{ "memory": Schemas["Memory"]; "score": (number \| null); [key: string]: unknown }>` |  |
+| diagnostics | yes | `Array<Schemas["Diagnostic"]>` |  |
+| usage | no | `Schemas["Usage"]` |  |
+
+## Context
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` | Opaque resource identifier.; minLength: 1 |
+| version | yes | `number` | minimum: 1 |
+| created_at | yes | `string` | format: "date-time" |
+| updated_at | yes | `string` | format: "date-time" |
+| session_id | yes | `Schemas["Id"]` |  |
+| invocation_id | no | `(Schemas["Id"] \| null)` |  |
+| context_epoch | yes | `number` | minimum: 0 |
+| model_ref | no | `(string \| null)` |  |
+| message_ids | yes | `Array<Schemas["Id"]>` |  |
+| memory_ids | yes | `Array<Schemas["Id"]>` |  |
+| skill_names | yes | `Array<string>` |  |
+| usage | yes | `Schemas["Usage"]` |  |
+| max_input_tokens | yes | `(number \| null)` | Effective input allowance for this actual call, after reserving output for shared-window profiles. |
+| context_window_tokens | no | `(number \| null)` | Shared context window for this actual call; null when model capacity is unavailable. |
+| max_output_tokens | no | `(number \| null)` | Output limit used by this actual call, including reduced summary or intent limits. |
+| reasoning_effort | no | `(string \| null)` | Requested effort for this actual call. Null means provider default or an older record; it does not report an unobserved provider decision.; default: null |
+| diagnostics | yes | `Array<Schemas["Diagnostic"]>` |  |
+| attempt_id | no | `(Schemas["Id"] \| null)` |  |
+| input_digest | no | `Schemas["Digest"]` |  |
+| message_sources | no | `Array<Schemas["ContextSource"]>` |  |
+| agent_sources | no | `Array<Schemas["ContextSource"]>` | Frozen agent and inherited builtin source versions used in the model input. |
+| memory_sources | no | `Array<Schemas["ContextSource"]>` |  |
+| skill_sources | no | `Array<Schemas["ContextSource"]>` | Frozen skill resource versions actually injected into this model input.; default: [] |
+| instruction_sources | no | `Array<Schemas["ContextSource"]>` | Immutable artifacts containing applicable AGENTS.md instructions actually used.; default: [] |
+| estimated_input_tokens | no | `(number \| null)` | Native message token estimate, separate from provider-reported usage. |
+| checkpoint_sources | no | `Array<Schemas["CheckpointRef"]>` | default: [] |
+| kind | no | `"observed" \| "projection"` | Actual model input or an explicit future projection returned by a control mutation. Read APIs return observed records only.; default: "observed" |
+
+## CompressionPreview
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` | Opaque resource identifier.; minLength: 1 |
+| version | yes | `number` | minimum: 1 |
+| created_at | yes | `string` | format: "date-time" |
+| updated_at | yes | `string` | format: "date-time" |
+| preview_id | yes | `Schemas["Id"]` |  |
+| context_version | yes | `number` | minimum: 1 |
+| source_message_ids | yes | `Array<Schemas["Id"]>` |  |
+| summary | yes | `string` |  |
+| tokens_before | yes | `number` | minimum: 0 |
+| tokens_after | yes | `number` | minimum: 0 |
+| usage | no | `Schemas["Usage"]` |  |
+| expires_at | yes | `string` | format: "date-time" |
+
+## ContextCompression
+
+Additional properties: false. Conditional definitions: allOf.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| action | yes | `"preview" \| "apply"` |  |
+| expected_context_version | yes | `number` | minimum: 1 |
+| preview_id | no | `Schemas["Id"]` |  |
+
+## CompressionResult
+
+Type: `({ "action": "preview"; "preview": Schemas["CompressionPreview"]; [key: string]: unknown } \| { "action": "apply"; "context": Schemas["Context"]; "effective_at"?: "next_turn" \| "next_model_call"; [key: string]: unknown })`.
+
+## ContextClear
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| expected_context_version | yes | `number` | minimum: 1 |
+
+## ContextClearResult
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| context | yes | `Schemas["Context"]` |  |
+| effective_at | yes | `"now" \| "next_turn"` |  |
+| source_context_id | yes | `Schemas["Id"]` |  |
+
+## Command
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| name | yes | `string` |  |
+| description | yes | `string` |  |
+| argument_schema | yes | `Schemas["JsonSchemaDocument"]` |  |
+| available | yes | `boolean` |  |
+
+## CommandExecute
+
+Additional properties: false. Conditional definitions: allOf.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| name | yes | `"plan" \| "build" \| "model" \| "tree" \| "fork" \| "export" \| "clear" \| "help" \| "agents" \| "skills" \| "mcp" \| "permissions"` |  |
+| args | yes | `Schemas["JsonObject"]` |  |
+| session_id | no | `(Schemas["Id"] \| null)` |  |
+| expected_version | no | `number` | minimum: 1 |
+
+## CommandResult
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| kind | yes | `"data" \| "run" \| "job" \| "preview"` |  |
+| data | yes | `Schemas["JsonValue"]` |  |
+| resource_url | yes | `(string \| null)` |  |
+
+## CatalogItem
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `Schemas["Id"]` |  |
+| name | yes | `string` |  |
+| description | yes | `string` |  |
+| qualified_name | no | `string` |  |
+| available | yes | `boolean` |  |
+| source | no | `Schemas["ResourceSource"]` |  |
+| diagnostics | no | `Array<Schemas["Diagnostic"]>` | Diagnostics for this discovered catalog item.; default: [] |
+
+## AgentPage
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| items | yes | `Array<Schemas["Agent"]>` |  |
+| next_cursor | yes | `(Schemas["Cursor"] \| null)` |  |
+| snapshot_cursor | yes | `Schemas["Cursor"]` |  |
+
+## ProviderPage
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| items | yes | `Array<Schemas["Provider"]>` |  |
+| next_cursor | yes | `(Schemas["Cursor"] \| null)` |  |
+| snapshot_cursor | yes | `Schemas["Cursor"]` |  |
+
+## ModelPage
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| items | yes | `Array<(Schemas["ModelProfile"] \| Schemas["DiscoveredModel"])>` |  |
+| next_cursor | yes | `(Schemas["Cursor"] \| null)` |  |
+| snapshot_cursor | yes | `Schemas["Cursor"]` |  |
+
+## SkillPage
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| items | yes | `Array<Schemas["Skill"]>` |  |
+| next_cursor | yes | `(Schemas["Cursor"] \| null)` |  |
+| snapshot_cursor | yes | `Schemas["Cursor"]` |  |
+
+## PluginPage
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| items | yes | `Array<Schemas["Plugin"]>` |  |
+| next_cursor | yes | `(Schemas["Cursor"] \| null)` |  |
+| snapshot_cursor | yes | `Schemas["Cursor"]` |  |
+
+## McpServerPage
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| items | yes | `Array<Schemas["McpServer"]>` |  |
+| next_cursor | yes | `(Schemas["Cursor"] \| null)` |  |
+| snapshot_cursor | yes | `Schemas["Cursor"]` |  |
+
+## McpConnectionPage
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| items | yes | `Array<Schemas["McpConnection"]>` |  |
+| next_cursor | yes | `(Schemas["Cursor"] \| null)` |  |
+| snapshot_cursor | yes | `Schemas["Cursor"]` |  |
+
+## McpToolPage
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| items | yes | `Array<Schemas["McpTool"]>` |  |
+| next_cursor | yes | `(Schemas["Cursor"] \| null)` |  |
+| snapshot_cursor | yes | `Schemas["Cursor"]` |  |
+
+## MemoryPage
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| items | yes | `Array<Schemas["Memory"]>` |  |
+| next_cursor | yes | `(Schemas["Cursor"] \| null)` |  |
+| snapshot_cursor | yes | `Schemas["Cursor"]` |  |
+
+## CommandPage
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| items | yes | `Array<Schemas["Command"]>` |  |
+| next_cursor | yes | `(Schemas["Cursor"] \| null)` |  |
+| snapshot_cursor | yes | `Schemas["Cursor"]` |  |
+
+## CatalogPage
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| items | yes | `Array<Schemas["CatalogItem"]>` |  |
+| next_cursor | yes | `(Schemas["Cursor"] \| null)` |  |
+| snapshot_cursor | yes | `Schemas["Cursor"]` |  |
+
+## ModelDiscover
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+
+## Binding
+
+Type: `({ "from": string } \| { "value": Schemas["JsonValue"] })`.
+
+## ErrorPolicy
+
+Type: `({ "mode": "pause" \| "terminate" } \| { "mode": "skip"; "replacement_output": Schemas["JsonValue"] })`.
+
+## AgentNode
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| type | yes | `"agent"` |  |
+| input_schema | yes | `Schemas["JsonSchemaDocument"]` |  |
+| output_schema | yes | `Schemas["JsonSchemaDocument"]` |  |
+| bindings | yes | `{ [key: string]: Schemas["Binding"] }` |  |
+| permission | no | `Schemas["Permission"]` |  |
+| timeout_seconds | no | `number` | minimum: 1 |
+| on_error | no | `Schemas["ErrorPolicy"]` |  |
+| state_writes | no | `Schemas["JsonObject"]` |  |
+| agent_ref | yes | `string` | minLength: 1 |
+| model_ref | yes | `(string \| null)` |  |
+| tools | yes | `Array<string>` |  |
+| prompt | no | `string` |  |
+| join | no | `"all" \| "any"` | Required for multiple forward predecessors. Declared loop back edges are handled separately. |
+
+## BranchNode
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| type | yes | `"branch"` |  |
+| input_schema | yes | `Schemas["JsonSchemaDocument"]` |  |
+| output_schema | no | `Schemas["JsonSchemaDocument"]` |  |
+| bindings | yes | `{ [key: string]: Schemas["Binding"] }` |  |
+| permission | no | `Schemas["Permission"]` |  |
+| timeout_seconds | no | `number` | minimum: 1 |
+| on_error | no | `Schemas["ErrorPolicy"]` |  |
+| state_writes | no | `Schemas["JsonObject"]` |  |
+| rules | yes | `Array<{ "when": Schemas["JsonObject"]; "to": string }>` | minItems: 1 |
+| default_to | yes | `string` | minLength: 1 |
+| join | no | `"all" \| "any"` | Required for multiple forward predecessors. Declared loop back edges are handled separately. |
+
+## ApprovalNode
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| type | yes | `"approval"` |  |
+| input_schema | yes | `Schemas["JsonSchemaDocument"]` |  |
+| output_schema | yes | `Schemas["JsonSchemaDocument"]` |  |
+| bindings | yes | `{ [key: string]: Schemas["Binding"] }` |  |
+| permission | no | `Schemas["Permission"]` |  |
+| timeout_seconds | no | `number` | minimum: 1 |
+| on_error | no | `Schemas["ErrorPolicy"]` |  |
+| state_writes | no | `Schemas["JsonObject"]` |  |
+| prompt | yes | `string` | minLength: 1 |
+| decision_field | yes | `string` | minLength: 1 |
+| on_reject | no | `"terminate" \| "pause"` | default: "terminate" |
+| join | no | `"all" \| "any"` | Required for multiple forward predecessors. Declared loop back edges are handled separately. |
+
+## McpToolNode
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| type | yes | `"mcp_tool"` |  |
+| input_schema | yes | `Schemas["JsonSchemaDocument"]` |  |
+| output_schema | yes | `Schemas["JsonSchemaDocument"]` |  |
+| bindings | yes | `{ [key: string]: Schemas["Binding"] }` |  |
+| permission | no | `Schemas["Permission"]` |  |
+| timeout_seconds | no | `number` | minimum: 1 |
+| on_error | no | `Schemas["ErrorPolicy"]` |  |
+| state_writes | no | `Schemas["JsonObject"]` |  |
+| server_ref | yes | `string` | minLength: 1 |
+| tool_name | yes | `string` | minLength: 1 |
+| join | no | `"all" \| "any"` | Required for multiple forward predecessors. Declared loop back edges are handled separately. |
+
+## SubgraphNode
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| type | yes | `"subgraph"` |  |
+| input_schema | yes | `Schemas["JsonSchemaDocument"]` |  |
+| output_schema | yes | `Schemas["JsonSchemaDocument"]` |  |
+| bindings | yes | `{ [key: string]: Schemas["Binding"] }` |  |
+| permission | no | `Schemas["Permission"]` |  |
+| timeout_seconds | no | `number` | minimum: 1 |
+| on_error | no | `Schemas["ErrorPolicy"]` |  |
+| state_writes | no | `Schemas["JsonObject"]` |  |
+| workflow_ref | yes | `string` | minLength: 1 |
+| workflow_digest | yes | `Schemas["Digest"]` |  |
+| join | no | `"all" \| "any"` | Required for multiple forward predecessors. Declared loop back edges are handled separately. |
+
+## WorkflowNode
+
+Type: `(Schemas["AgentNode"] \| Schemas["BranchNode"] \| Schemas["ApprovalNode"] \| Schemas["McpToolNode"] \| Schemas["SubgraphNode"])`.
+
+## Edge
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| from | yes | `string` | minLength: 1 |
+| to | yes | `string` | minLength: 1 |
+
+## Loop
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `Schemas["Id"]` |  |
+| counter | yes | `string` | minLength: 1 |
+| entry | yes | `string` | minLength: 1 |
+| back_edge | yes | `Schemas["Edge"]` |  |
+| initial | no | `0` | default: 0 |
+| max_iterations | yes | `number` | minimum: 1 |
+| on_exhausted | no | `"pause"` | default: "pause" |
+
+## Reducer
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| kind | yes | `"replace" \| "merge_disjoint" \| "unique_by_id"` |  |
+| id_field | no | `string` | default: "id" |
+
+## WorkflowDocument
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| schema_version | yes | `"zeek.workflow/1"` |  |
+| id | yes | `Schemas["Id"]` |  |
+| version | yes | `string` | minLength: 1 |
+| $defs | no | `{ [key: string]: Schemas["JsonSchemaDocument"] }` |  |
+| input_schema | yes | `Schemas["JsonSchemaDocument"]` |  |
+| output_schema | yes | `Schemas["JsonSchemaDocument"]` |  |
+| state_schema | yes | `Schemas["JsonSchemaDocument"]` |  |
+| reducers | no | `{ [key: string]: Schemas["Reducer"] }` |  |
+| nodes | yes | `{ [key: string]: Schemas["WorkflowNode"] }` |  |
+| edges | yes | `Array<Schemas["Edge"]>` |  |
+| loops | no | `Array<Schemas["Loop"]>` |  |
+| entry | yes | `string` | minLength: 1 |
+| output_bindings | yes | `{ [key: string]: Schemas["Binding"] }` |  |
+| display | no | `Schemas["JsonObject"]` |  |
+| initial_state | no | `{ [key: string]: unknown }` | Explicit initial user State. Must satisfy state_schema; schema defaults are not applied.; default: {} |
+
+## Workflow
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` | Opaque resource identifier.; minLength: 1 |
+| version | yes | `number` | minimum: 1 |
+| created_at | yes | `string` | format: "date-time" |
+| updated_at | yes | `string` | format: "date-time" |
+| name | yes | `string` |  |
+| description | yes | `string` |  |
+| source | yes | `Schemas["ResourceSource"]` |  |
+| enabled | yes | `boolean` |  |
+| current_version_id | yes | `(Schemas["Id"] \| null)` |  |
+| node_types | yes | `Array<"agent" \| "branch" \| "approval" \| "mcp_tool" \| "subgraph">` |  |
+| template_document | no | `Schemas["WorkflowDocument"]` |  |
+
+## WorkflowVersion
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` | Opaque resource identifier.; minLength: 1 |
+| version | yes | `number` | minimum: 1 |
+| created_at | yes | `string` | format: "date-time" |
+| updated_at | yes | `string` | format: "date-time" |
+| workflow_id | yes | `Schemas["Id"]` |  |
+| document | yes | `Schemas["WorkflowDocument"]` |  |
+| document_digest | yes | `Schemas["Digest"]` |  |
+| compiled_graph_digest | yes | `Schemas["Digest"]` |  |
+| resource_digests | yes | `{ [key: string]: Schemas["Digest"] }` |  |
+| compiler_version | yes | `string` |  |
+
+## WorkflowCreate
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| name | yes | `string` | minLength: 1 |
+| description | no | `string` |  |
+| write_scope | yes | `Schemas["WriteScope"]` |  |
+| document | yes | `Schemas["WorkflowDocument"]` |  |
+| enabled | no | `boolean` | default: false |
+
+## WorkflowPatch
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| name | no | `string` | minLength: 1 |
+| description | no | `string` |  |
+| enabled | no | `boolean` |  |
+
+## WorkflowSource
+
+Type: `({ "format": "json"; "document": Schemas["WorkflowDocument"] } \| { "format": "yaml"; "yaml": string })`.
+
+## WorkflowVersionCreate
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| source | yes | `Schemas["WorkflowSource"]` |  |
+
+## WorkflowValidation
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| source | yes | `Schemas["WorkflowSource"]` |  |
+| workspace_id | no | `(Schemas["Id"] \| null)` |  |
+
+## WorkflowConversion
+
+Additional properties: false. Conditional definitions: allOf.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| source | yes | `"conversation" \| "yaml" \| "graph"` |  |
+| target | yes | `"yaml" \| "graph"` |  |
+| session_id | no | `Schemas["Id"]` |  |
+| through_message_id | no | `Schemas["Id"]` |  |
+| yaml | no | `string` | minLength: 1 |
+| document | no | `Schemas["WorkflowDocument"]` |  |
+
+## WorkflowConversionResult
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| document | yes | `(Schemas["WorkflowDocument"] \| null)` |  |
+| yaml | yes | `(string \| null)` |  |
+| diagnostics | yes | `Array<Schemas["Diagnostic"]>` |  |
+| inferred_dependencies | yes | `Array<string>` |  |
+| requires_confirmation | yes | `true` |  |
+
+## WorkflowRunCreate
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| version_id | yes | `Schemas["Id"]` |  |
+| session_id | yes | `Schemas["Id"]` |  |
+| input | yes | `Schemas["JsonObject"]` |  |
+| debug | no | `boolean` | default: false |
+| busy_action | no | `"reject" \| "queue"` | default: "queue" |
+
+## Breakpoint
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| graph_path | yes | `Array<string>` |  |
+| node_id | yes | `string` | minLength: 1 |
+| when | yes | `"before" \| "after"` |  |
+
+## BreakpointSet
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| version | yes | `number` | minimum: 1 |
+| breakpoints | yes | `Array<Schemas["Breakpoint"]>` |  |
+
+## BreakpointsUpdate
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| breakpoints | yes | `Array<Schemas["Breakpoint"]>` |  |
+
+## DebugState
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| checkpoint_ref | yes | `Schemas["CheckpointRef"]` |  |
+| superstep | yes | `number` | minimum: 0 |
+| next_nodes | yes | `Array<string>` |  |
+| values | yes | `Schemas["JsonObject"]` |  |
+| editable_fields | yes | `Array<string>` |  |
+| debug_capabilities | yes | `Array<"state" \| "step" \| "node_breakpoints" \| "update">` |  |
+
+## DebugStep
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| expected_version | yes | `number` | minimum: 1 |
+| expected_generation | yes | `number` | minimum: 1 |
+| checkpoint_ref | yes | `Schemas["CheckpointRef"]` |  |
+
+## DebugUpdate
+
+Additional properties: false. Conditional definitions: allOf.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| expected_version | yes | `number` | minimum: 1 |
+| expected_generation | yes | `number` | minimum: 1 |
+| checkpoint_ref | yes | `Schemas["CheckpointRef"]` |  |
+| mode | yes | `"update" \| "skip"` |  |
+| values | no | `Schemas["JsonObject"]` |  |
+| node_id | no | `string` | minLength: 1 |
+| replacement_output | no | `Schemas["JsonValue"]` |  |
+
+## WorkflowPage
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| items | yes | `Array<Schemas["Workflow"]>` |  |
+| next_cursor | yes | `(Schemas["Cursor"] \| null)` |  |
+| snapshot_cursor | yes | `Schemas["Cursor"]` |  |
+
+## WorkflowVersionPage
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| items | yes | `Array<Schemas["WorkflowVersion"]>` |  |
+| next_cursor | yes | `(Schemas["Cursor"] \| null)` |  |
+| snapshot_cursor | yes | `Schemas["Cursor"]` |  |
+
+## RunEventPayload
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| awaiting_children | no | `boolean` | Distinguishes a background-child wait from unchanged running heartbeats. |
+| status | yes | `Schemas["RunStatus"]` |  |
+| reason | no | `(string \| null)` |  |
+| version | yes | `number` | minimum: 1 |
+
+## RunEvent
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| schema_version | yes | `"1.0"` |  |
+| event_id | yes | `Schemas["Id"]` |  |
+| sequence | yes | `number` | minimum: 1 |
+| session_id | yes | `Schemas["Id"]` |  |
+| turn_id | yes | `(Schemas["Id"] \| null)` |  |
+| run_id | yes | `Schemas["Id"]` |  |
+| job_id | yes | `(Schemas["Id"] \| null)` |  |
+| generation | yes | `number` | minimum: 1 |
+| invocation_id | yes | `(Schemas["Id"] \| null)` |  |
+| attempt_id | yes | `(Schemas["Id"] \| null)` |  |
+| timestamp | yes | `string` | format: "date-time" |
+| type | yes | `"run.created" \| "run.status" \| "run.finished"` |  |
+| payload | yes | `Schemas["RunEventPayload"]` |  |
+
+## AttemptEventPayload
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| model_ref | no | `(string \| null)` | Configured model used by this attempt; null for non-model attempts or unavailable model metadata. |
+| attempt_id | yes | `Schemas["Id"]` |  |
+| kind | yes | `"graph" \| "model" \| "tool"` |  |
+| attempt_number | yes | `number` | minimum: 1 |
+| status | yes | `"running" \| "succeeded" \| "failed" \| "cancelled"` |  |
+| supersedes_attempt_id | no | `(Schemas["Id"] \| null)` |  |
+
+## AttemptEvent
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| schema_version | yes | `"1.0"` |  |
+| event_id | yes | `Schemas["Id"]` |  |
+| sequence | yes | `number` | minimum: 1 |
+| session_id | yes | `Schemas["Id"]` |  |
+| turn_id | yes | `(Schemas["Id"] \| null)` |  |
+| run_id | yes | `Schemas["Id"]` |  |
+| job_id | yes | `(Schemas["Id"] \| null)` |  |
+| generation | yes | `number` | minimum: 1 |
+| invocation_id | yes | `(Schemas["Id"] \| null)` |  |
+| attempt_id | yes | `(Schemas["Id"] \| null)` |  |
+| timestamp | yes | `string` | format: "date-time" |
+| type | yes | `"attempt.started" \| "attempt.finished"` |  |
+| payload | yes | `Schemas["AttemptEventPayload"]` |  |
+
+## MessageDeltaEventPayload
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| message_id | yes | `Schemas["Id"]` |  |
+| block_id | yes | `Schemas["Id"]` |  |
+| delta_index | yes | `number` | minimum: 0 |
+| text | yes | `string` |  |
+
+## MessageDeltaEvent
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| schema_version | yes | `"1.0"` |  |
+| event_id | yes | `Schemas["Id"]` |  |
+| sequence | yes | `number` | minimum: 1 |
+| session_id | yes | `Schemas["Id"]` |  |
+| turn_id | yes | `(Schemas["Id"] \| null)` |  |
+| run_id | yes | `Schemas["Id"]` |  |
+| job_id | yes | `(Schemas["Id"] \| null)` |  |
+| generation | yes | `number` | minimum: 1 |
+| invocation_id | yes | `(Schemas["Id"] \| null)` |  |
+| attempt_id | yes | `(Schemas["Id"] \| null)` |  |
+| timestamp | yes | `string` | format: "date-time" |
+| type | yes | `"message.delta" \| "reasoning.delta"` |  |
+| payload | yes | `Schemas["MessageDeltaEventPayload"]` |  |
+
+## MessageCompletedEventPayload
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| message_id | yes | `Schemas["Id"]` |  |
+| block_id | no | `Schemas["Id"]` |  |
+| content_digest | yes | `Schemas["Digest"]` |  |
+| message_url | yes | `string` | format: "uri-reference" |
+
+## MessageCompletedEvent
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| schema_version | yes | `"1.0"` |  |
+| event_id | yes | `Schemas["Id"]` |  |
+| sequence | yes | `number` | minimum: 1 |
+| session_id | yes | `Schemas["Id"]` |  |
+| turn_id | yes | `(Schemas["Id"] \| null)` |  |
+| run_id | yes | `Schemas["Id"]` |  |
+| job_id | yes | `(Schemas["Id"] \| null)` |  |
+| generation | yes | `number` | minimum: 1 |
+| invocation_id | yes | `(Schemas["Id"] \| null)` |  |
+| attempt_id | yes | `(Schemas["Id"] \| null)` |  |
+| timestamp | yes | `string` | format: "date-time" |
+| type | yes | `"message.completed"` |  |
+| payload | yes | `Schemas["MessageCompletedEventPayload"]` |  |
+
+## MessageFailedEventPayload
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| message_id | yes | `Schemas["Id"]` |  |
+| error | yes | `Schemas["Diagnostic"]` |  |
+| effective_attempt_id | no | `(Schemas["Id"] \| null)` |  |
+
+## MessageFailedEvent
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| schema_version | yes | `"1.0"` |  |
+| event_id | yes | `Schemas["Id"]` |  |
+| sequence | yes | `number` | minimum: 1 |
+| session_id | yes | `Schemas["Id"]` |  |
+| turn_id | yes | `(Schemas["Id"] \| null)` |  |
+| run_id | yes | `Schemas["Id"]` |  |
+| job_id | yes | `(Schemas["Id"] \| null)` |  |
+| generation | yes | `number` | minimum: 1 |
+| invocation_id | yes | `(Schemas["Id"] \| null)` |  |
+| attempt_id | yes | `(Schemas["Id"] \| null)` |  |
+| timestamp | yes | `string` | format: "date-time" |
+| type | yes | `"message.failed"` |  |
+| payload | yes | `Schemas["MessageFailedEventPayload"]` |  |
+
+## ToolCallDeltaEventPayload
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| message_id | no | `Schemas["Id"]` |  |
+| block_id | no | `Schemas["Id"]` |  |
+| tool_call_id | yes | `Schemas["Id"]` |  |
+| operation_id | no | `(Schemas["Id"] \| null)` |  |
+| tool_name | yes | `string` |  |
+| delta_index | yes | `number` | minimum: 0 |
+| arguments_delta | yes | `string` |  |
+| arguments_reset | no | `boolean` | Replace the saved argument text when true; otherwise append arguments_delta.; default: false |
+| source | no | `"stream" \| "final"` | Native incremental output or backfill from the completed model output. |
+
+## ToolCallDeltaEvent
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| schema_version | yes | `"1.0"` |  |
+| event_id | yes | `Schemas["Id"]` |  |
+| sequence | yes | `number` | minimum: 1 |
+| session_id | yes | `Schemas["Id"]` |  |
+| turn_id | yes | `(Schemas["Id"] \| null)` |  |
+| run_id | yes | `Schemas["Id"]` |  |
+| job_id | yes | `(Schemas["Id"] \| null)` |  |
+| generation | yes | `number` | minimum: 1 |
+| invocation_id | yes | `(Schemas["Id"] \| null)` |  |
+| attempt_id | yes | `(Schemas["Id"] \| null)` |  |
+| timestamp | yes | `string` | format: "date-time" |
+| type | yes | `"tool_call.delta"` |  |
+| payload | yes | `Schemas["ToolCallDeltaEventPayload"]` |  |
+
+## ToolExecutionEventPayload
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| tool_call_id | yes | `Schemas["Id"]` |  |
+| operation_id | yes | `(Schemas["Id"] \| null)` | Null for read-only tools or calls rejected before a side-effect operation is registered. |
+| tool_name | yes | `string` |  |
+| status | yes | `"not_started" \| "running" \| "succeeded" \| "failed" \| "unknown"` |  |
+| input | no | `Schemas["JsonObject"]` |  |
+| output | no | `Schemas["JsonValue"]` |  |
+| output_artifact_id | no | `(Schemas["Id"] \| null)` |  |
+| error | no | `(Schemas["Diagnostic"] \| null)` |  |
+
+## ToolExecutionEvent
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| schema_version | yes | `"1.0"` |  |
+| event_id | yes | `Schemas["Id"]` |  |
+| sequence | yes | `number` | minimum: 1 |
+| session_id | yes | `Schemas["Id"]` |  |
+| turn_id | yes | `(Schemas["Id"] \| null)` |  |
+| run_id | yes | `Schemas["Id"]` |  |
+| job_id | yes | `(Schemas["Id"] \| null)` |  |
+| generation | yes | `number` | minimum: 1 |
+| invocation_id | yes | `(Schemas["Id"] \| null)` |  |
+| attempt_id | yes | `(Schemas["Id"] \| null)` |  |
+| timestamp | yes | `string` | format: "date-time" |
+| type | yes | `"tool.execution"` |  |
+| payload | yes | `Schemas["ToolExecutionEventPayload"]` |  |
+
+## SubagentEventPayload
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| invocation_id | yes | `Schemas["Id"]` |  |
+| parent_invocation_id | yes | `Schemas["Id"]` |  |
+| agent_name | yes | `string` |  |
+| status | yes | `Schemas["RunStatus"]` |  |
+| summary | no | `(string \| null)` |  |
+| context_url | no | `string` | format: "uri-reference" |
+
+## SubagentEvent
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| schema_version | yes | `"1.0"` |  |
+| event_id | yes | `Schemas["Id"]` |  |
+| sequence | yes | `number` | minimum: 1 |
+| session_id | yes | `Schemas["Id"]` |  |
+| turn_id | yes | `(Schemas["Id"] \| null)` |  |
+| run_id | yes | `Schemas["Id"]` |  |
+| job_id | yes | `(Schemas["Id"] \| null)` |  |
+| generation | yes | `number` | minimum: 1 |
+| invocation_id | yes | `(Schemas["Id"] \| null)` |  |
+| attempt_id | yes | `(Schemas["Id"] \| null)` |  |
+| timestamp | yes | `string` | format: "date-time" |
+| type | yes | `"subagent.event"` |  |
+| payload | yes | `Schemas["SubagentEventPayload"]` |  |
+
+## PhaseEventPayload
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| intent | no | `(Schemas["IntentDecision"] \| null)` |  |
+| details | no | `{ [key: string]: unknown }` |  |
+| phase | yes | `"context" \| "intent" \| "plan" \| "execute" \| "verify" \| "fix" \| "response"` |  |
+| iteration | yes | `number` | minimum: 0 |
+| status | yes | `"started" \| "completed" \| "skipped" \| "failed"` |  |
+| reason | no | `(string \| null)` |  |
+| generation | no | `number \| null` | default: null; minimum: 1 |
+
+## PhaseEvent
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| schema_version | yes | `"1.0"` |  |
+| event_id | yes | `Schemas["Id"]` |  |
+| sequence | yes | `number` | minimum: 1 |
+| session_id | yes | `Schemas["Id"]` |  |
+| turn_id | yes | `(Schemas["Id"] \| null)` |  |
+| run_id | yes | `Schemas["Id"]` |  |
+| job_id | yes | `(Schemas["Id"] \| null)` |  |
+| generation | yes | `number` | minimum: 1 |
+| invocation_id | yes | `(Schemas["Id"] \| null)` |  |
+| attempt_id | yes | `(Schemas["Id"] \| null)` |  |
+| timestamp | yes | `string` | format: "date-time" |
+| type | yes | `"phase.change"` |  |
+| payload | yes | `Schemas["PhaseEventPayload"]` |  |
+
+## ApprovalEventPayload
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| approval_id | yes | `Schemas["Id"]` |  |
+| request_version | yes | `number` | minimum: 1 |
+| operation_id | yes | `Schemas["Id"]` |  |
+| action_digest | yes | `Schemas["Digest"]` |  |
+| status | yes | `"pending" \| "approved" \| "rejected" \| "superseded" \| "expired"` |  |
+
+## ApprovalEvent
+
+Additional properties: true. Conditional definitions: oneOf.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| schema_version | yes | `"1.0"` |  |
+| event_id | yes | `Schemas["Id"]` |  |
+| sequence | yes | `number` | minimum: 1 |
+| session_id | yes | `(Schemas["Id"] \| null)` |  |
+| turn_id | yes | `(Schemas["Id"] \| null)` |  |
+| run_id | yes | `(Schemas["Id"] \| null)` |  |
+| job_id | yes | `(Schemas["Id"] \| null)` |  |
+| generation | yes | `(number \| null)` |  |
+| invocation_id | yes | `(Schemas["Id"] \| null)` |  |
+| attempt_id | yes | `(Schemas["Id"] \| null)` |  |
+| timestamp | yes | `string` | format: "date-time" |
+| type | yes | `"approval.request" \| "approval.resolved"` |  |
+| payload | yes | `Schemas["ApprovalEventPayload"]` |  |
+
+## InputRequestEventPayload
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| question_id | yes | `Schemas["Id"]` |  |
+| prompt | yes | `string` |  |
+| input_schema | yes | `Schemas["JsonSchemaDocument"]` |  |
+| reason | yes | `string` |  |
+
+## InputRequestEvent
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| schema_version | yes | `"1.0"` |  |
+| event_id | yes | `Schemas["Id"]` |  |
+| sequence | yes | `number` | minimum: 1 |
+| session_id | yes | `Schemas["Id"]` |  |
+| turn_id | yes | `(Schemas["Id"] \| null)` |  |
+| run_id | yes | `Schemas["Id"]` |  |
+| job_id | yes | `(Schemas["Id"] \| null)` |  |
+| generation | yes | `number` | minimum: 1 |
+| invocation_id | yes | `(Schemas["Id"] \| null)` |  |
+| attempt_id | yes | `(Schemas["Id"] \| null)` |  |
+| timestamp | yes | `string` | format: "date-time" |
+| type | yes | `"input.request"` |  |
+| payload | yes | `Schemas["InputRequestEventPayload"]` |  |
+
+## InputProgressEventPayload
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| input_id | yes | `Schemas["Id"]` |  |
+| status | yes | `"pending" \| "applied" \| "rejected" \| "superseded"` |  |
+| applied_generation | yes | `(number \| null)` |  |
+
+## InputProgressEvent
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| schema_version | yes | `"1.0"` |  |
+| event_id | yes | `Schemas["Id"]` |  |
+| sequence | yes | `number` | minimum: 1 |
+| session_id | yes | `Schemas["Id"]` |  |
+| turn_id | yes | `(Schemas["Id"] \| null)` |  |
+| run_id | yes | `Schemas["Id"]` |  |
+| job_id | yes | `(Schemas["Id"] \| null)` |  |
+| generation | yes | `number` | minimum: 1 |
+| invocation_id | yes | `(Schemas["Id"] \| null)` |  |
+| attempt_id | yes | `(Schemas["Id"] \| null)` |  |
+| timestamp | yes | `string` | format: "date-time" |
+| type | yes | `"input.accepted" \| "input.applied"` |  |
+| payload | yes | `Schemas["InputProgressEventPayload"]` |  |
+
+## CheckpointEventPayload
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| checkpoint_ref | yes | `Schemas["CheckpointRef"]` |  |
+| superstep | yes | `number` | minimum: 0 |
+
+## CheckpointEvent
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| schema_version | yes | `"1.0"` |  |
+| event_id | yes | `Schemas["Id"]` |  |
+| sequence | yes | `number` | minimum: 1 |
+| session_id | yes | `Schemas["Id"]` |  |
+| turn_id | yes | `(Schemas["Id"] \| null)` |  |
+| run_id | yes | `Schemas["Id"]` |  |
+| job_id | yes | `(Schemas["Id"] \| null)` |  |
+| generation | yes | `number` | minimum: 1 |
+| invocation_id | yes | `(Schemas["Id"] \| null)` |  |
+| attempt_id | yes | `(Schemas["Id"] \| null)` |  |
+| timestamp | yes | `string` | format: "date-time" |
+| type | yes | `"checkpoint.confirmed"` |  |
+| payload | yes | `Schemas["CheckpointEventPayload"]` |  |
+
+## RecoveryEventPayload
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| operation_ids | yes | `Array<Schemas["Id"]>` |  |
+| reason | yes | `string` |  |
+| available_actions | yes | `Array<"reconcile" \| "resume" \| "abort">` |  |
+
+## RecoveryEvent
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| schema_version | yes | `"1.0"` |  |
+| event_id | yes | `Schemas["Id"]` |  |
+| sequence | yes | `number` | minimum: 1 |
+| session_id | yes | `Schemas["Id"]` |  |
+| turn_id | yes | `(Schemas["Id"] \| null)` |  |
+| run_id | yes | `Schemas["Id"]` |  |
+| job_id | yes | `(Schemas["Id"] \| null)` |  |
+| generation | yes | `number` | minimum: 1 |
+| invocation_id | yes | `(Schemas["Id"] \| null)` |  |
+| attempt_id | yes | `(Schemas["Id"] \| null)` |  |
+| timestamp | yes | `string` | format: "date-time" |
+| type | yes | `"recovery.required"` |  |
+| payload | yes | `Schemas["RecoveryEventPayload"]` |  |
+
+## UsageEventPayload
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| model_ref | no | `(string \| null)` | Configured model used by this attempt; null for non-model attempts or unavailable model metadata. |
+| usage_record_id | yes | `Schemas["Id"]` |  |
+| usage | yes | `Schemas["Usage"]` |  |
+| cumulative | yes | `boolean` |  |
+
+## UsageEvent
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| schema_version | yes | `"1.0"` |  |
+| event_id | yes | `Schemas["Id"]` |  |
+| sequence | yes | `number` | minimum: 1 |
+| session_id | yes | `Schemas["Id"]` |  |
+| turn_id | yes | `(Schemas["Id"] \| null)` |  |
+| run_id | yes | `Schemas["Id"]` |  |
+| job_id | yes | `(Schemas["Id"] \| null)` |  |
+| generation | yes | `number` | minimum: 1 |
+| invocation_id | yes | `(Schemas["Id"] \| null)` |  |
+| attempt_id | yes | `(Schemas["Id"] \| null)` |  |
+| timestamp | yes | `string` | format: "date-time" |
+| type | yes | `"token.usage"` |  |
+| payload | yes | `Schemas["UsageEventPayload"]` |  |
+
+## ContextEventPayload
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| context_id | yes | `Schemas["Id"]` |  |
+| version | yes | `number` | minimum: 1 |
+| source_message_ids | no | `Array<Schemas["Id"]>` |  |
+| tokens_before | no | `(number \| null)` |  |
+| tokens_after | no | `(number \| null)` |  |
+
+## ContextEvent
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| schema_version | yes | `"1.0"` |  |
+| event_id | yes | `Schemas["Id"]` |  |
+| sequence | yes | `number` | minimum: 1 |
+| session_id | yes | `Schemas["Id"]` |  |
+| turn_id | yes | `(Schemas["Id"] \| null)` |  |
+| run_id | yes | `Schemas["Id"]` |  |
+| job_id | yes | `(Schemas["Id"] \| null)` |  |
+| generation | yes | `number` | minimum: 1 |
+| invocation_id | yes | `(Schemas["Id"] \| null)` |  |
+| attempt_id | yes | `(Schemas["Id"] \| null)` |  |
+| timestamp | yes | `string` | format: "date-time" |
+| type | yes | `"context.changed" \| "context.compressed"` |  |
+| payload | yes | `Schemas["ContextEventPayload"]` |  |
+
+## MemoryEventPayload
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| memory_id | yes | `Schemas["Id"]` |  |
+| version | yes | `number` | minimum: 1 |
+| action | yes | `"created" \| "updated" \| "deleted"` |  |
+
+## MemoryEvent
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| schema_version | yes | `"1.0"` |  |
+| event_id | yes | `Schemas["Id"]` |  |
+| sequence | yes | `number` | minimum: 1 |
+| session_id | yes | `(Schemas["Id"] \| null)` |  |
+| turn_id | yes | `(Schemas["Id"] \| null)` |  |
+| run_id | yes | `(Schemas["Id"] \| null)` |  |
+| job_id | yes | `(Schemas["Id"] \| null)` |  |
+| generation | yes | `(number \| null)` |  |
+| invocation_id | yes | `(Schemas["Id"] \| null)` |  |
+| attempt_id | yes | `(Schemas["Id"] \| null)` |  |
+| timestamp | yes | `string` | format: "date-time" |
+| type | yes | `"memory.changed"` |  |
+| payload | yes | `Schemas["MemoryEventPayload"]` |  |
+
+## ChangeSetEventPayload
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| changeset_id | yes | `Schemas["Id"]` |  |
+| version | yes | `number` | minimum: 1 |
+| digest | yes | `Schemas["Digest"]` |  |
+| status | yes | `string` |  |
+
+## ChangeSetEvent
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| schema_version | yes | `"1.0"` |  |
+| event_id | yes | `Schemas["Id"]` |  |
+| sequence | yes | `number` | minimum: 1 |
+| session_id | yes | `Schemas["Id"]` |  |
+| turn_id | yes | `(Schemas["Id"] \| null)` |  |
+| run_id | yes | `(Schemas["Id"] \| null)` |  |
+| job_id | yes | `(Schemas["Id"] \| null)` |  |
+| generation | yes | `(number \| null)` |  |
+| invocation_id | yes | `(Schemas["Id"] \| null)` |  |
+| attempt_id | yes | `(Schemas["Id"] \| null)` |  |
+| timestamp | yes | `string` | format: "date-time" |
+| type | yes | `"changeset.changed"` |  |
+| payload | yes | `Schemas["ChangeSetEventPayload"]` |  |
+
+## ArtifactEventPayload
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| artifact_id | yes | `Schemas["Id"]` |  |
+| digest | yes | `Schemas["Digest"]` |  |
+| media_type | yes | `string` |  |
+| byte_length | yes | `number` | minimum: 0 |
+
+## ArtifactEvent
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| schema_version | yes | `"1.0"` |  |
+| event_id | yes | `Schemas["Id"]` |  |
+| sequence | yes | `number` | minimum: 1 |
+| session_id | yes | `(Schemas["Id"] \| null)` |  |
+| turn_id | yes | `(Schemas["Id"] \| null)` |  |
+| run_id | yes | `(Schemas["Id"] \| null)` |  |
+| job_id | yes | `(Schemas["Id"] \| null)` |  |
+| generation | yes | `(number \| null)` |  |
+| invocation_id | yes | `(Schemas["Id"] \| null)` |  |
+| attempt_id | yes | `(Schemas["Id"] \| null)` |  |
+| timestamp | yes | `string` | format: "date-time" |
+| type | yes | `"artifact.created"` |  |
+| payload | yes | `Schemas["ArtifactEventPayload"]` |  |
+
+## JobEventPayload
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| job_id | yes | `Schemas["Id"]` |  |
+| version | yes | `number` | minimum: 1 |
+| status | yes | `Schemas["JobStatus"]` |  |
+| result_url | no | `(string \| null)` |  |
+
+## JobEvent
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| schema_version | yes | `"1.0"` |  |
+| event_id | yes | `Schemas["Id"]` |  |
+| sequence | yes | `number` | minimum: 1 |
+| session_id | yes | `(Schemas["Id"] \| null)` |  |
+| turn_id | yes | `(Schemas["Id"] \| null)` |  |
+| run_id | yes | `(Schemas["Id"] \| null)` |  |
+| job_id | yes | `Schemas["Id"]` |  |
+| generation | yes | `(number \| null)` |  |
+| invocation_id | yes | `(Schemas["Id"] \| null)` |  |
+| attempt_id | yes | `(Schemas["Id"] \| null)` |  |
+| timestamp | yes | `string` | format: "date-time" |
+| type | yes | `"job.status"` |  |
+| payload | yes | `Schemas["JobEventPayload"]` |  |
+
+## ProcessStatusEventPayload
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| process_id | yes | `Schemas["Id"]` |  |
+| version | yes | `number` | minimum: 1 |
+| status | yes | `"starting" \| "running" \| "stopping" \| "exited" \| "failed" \| "recovery_required"` |  |
+| exit_code | yes | `(number \| null)` |  |
+| termination_reason | no | `(string \| null)` |  |
+
+## ProcessStatusEvent
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| schema_version | yes | `"1.0"` |  |
+| event_id | yes | `Schemas["Id"]` |  |
+| sequence | yes | `number` | minimum: 1 |
+| session_id | yes | `Schemas["Id"]` |  |
+| turn_id | yes | `(Schemas["Id"] \| null)` |  |
+| run_id | yes | `Schemas["Id"]` |  |
+| job_id | yes | `(Schemas["Id"] \| null)` |  |
+| generation | yes | `number` | minimum: 1 |
+| invocation_id | yes | `(Schemas["Id"] \| null)` |  |
+| attempt_id | yes | `(Schemas["Id"] \| null)` |  |
+| timestamp | yes | `string` | format: "date-time" |
+| type | yes | `"process.status"` |  |
+| payload | yes | `Schemas["ProcessStatusEventPayload"]` |  |
+
+## ProcessOutputEventPayload
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| process_id | yes | `Schemas["Id"]` |  |
+| stream | yes | `"stdout" \| "stderr"` |  |
+| output_offset | yes | `number` | minimum: 0 |
+| text | yes | `string` |  |
+| artifact_id | yes | `Schemas["Id"]` |  |
+
+## ProcessOutputEvent
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| schema_version | yes | `"1.0"` |  |
+| event_id | yes | `Schemas["Id"]` |  |
+| sequence | yes | `number` | minimum: 1 |
+| session_id | yes | `Schemas["Id"]` |  |
+| turn_id | yes | `(Schemas["Id"] \| null)` |  |
+| run_id | yes | `Schemas["Id"]` |  |
+| job_id | yes | `(Schemas["Id"] \| null)` |  |
+| generation | yes | `number` | minimum: 1 |
+| invocation_id | yes | `(Schemas["Id"] \| null)` |  |
+| attempt_id | yes | `(Schemas["Id"] \| null)` |  |
+| timestamp | yes | `string` | format: "date-time" |
+| type | yes | `"process.output"` |  |
+| payload | yes | `Schemas["ProcessOutputEventPayload"]` |  |
+
+## McpStatusEventPayload
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| server_id | yes | `Schemas["Id"]` |  |
+| authorization_id | no | `Schemas["Id"]` |  |
+| tool_id | no | `Schemas["Id"]` |  |
+| connection_id | no | `(Schemas["Id"] \| null)` |  |
+| version | yes | `number` | minimum: 1 |
+| status | yes | `string` |  |
+| diagnostics | yes | `Array<Schemas["Diagnostic"]>` |  |
+
+## McpStatusEvent
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| schema_version | yes | `"1.0"` |  |
+| event_id | yes | `Schemas["Id"]` |  |
+| sequence | yes | `number` | minimum: 1 |
+| session_id | yes | `(Schemas["Id"] \| null)` |  |
+| turn_id | yes | `(Schemas["Id"] \| null)` |  |
+| run_id | yes | `(Schemas["Id"] \| null)` |  |
+| job_id | yes | `(Schemas["Id"] \| null)` |  |
+| generation | yes | `(number \| null)` |  |
+| invocation_id | yes | `(Schemas["Id"] \| null)` |  |
+| attempt_id | yes | `(Schemas["Id"] \| null)` |  |
+| timestamp | yes | `string` | format: "date-time" |
+| type | yes | `"mcp.status"` |  |
+| payload | yes | `Schemas["McpStatusEventPayload"]` |  |
+
+## ConfigurationEventPayload
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| resource_id | yes | `Schemas["Id"]` |  |
+| resource_kind | yes | `string` |  |
+| version | yes | `number` | minimum: 1 |
+| config_digest | yes | `Schemas["Digest"]` |  |
+
+## ConfigurationEvent
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| schema_version | yes | `"1.0"` |  |
+| event_id | yes | `Schemas["Id"]` |  |
+| sequence | yes | `number` | minimum: 1 |
+| session_id | yes | `(Schemas["Id"] \| null)` |  |
+| turn_id | yes | `(Schemas["Id"] \| null)` |  |
+| run_id | yes | `(Schemas["Id"] \| null)` |  |
+| job_id | yes | `(Schemas["Id"] \| null)` |  |
+| generation | yes | `(number \| null)` |  |
+| invocation_id | yes | `(Schemas["Id"] \| null)` |  |
+| attempt_id | yes | `(Schemas["Id"] \| null)` |  |
+| timestamp | yes | `string` | format: "date-time" |
+| type | yes | `"configuration.changed"` |  |
+| payload | yes | `Schemas["ConfigurationEventPayload"]` |  |
+
+## ServerEvent
+
+One JSON data object inside an SSE frame. The transport remains text/event-stream, not a JSON array.
+
+Type: `(Schemas["RunEvent"] \| Schemas["AttemptEvent"] \| Schemas["MessageDeltaEvent"] \| Schemas["MessageCompletedEvent"] \| Schemas["MessageFailedEvent"] \| Schemas["ToolCallDeltaEvent"] \| Schemas["ToolExecutionEvent"] \| Schemas["SubagentEvent"] \| Schemas["PhaseEvent"] \| Schemas["ApprovalEvent"] \| Schemas["InputRequestEvent"] \| Schemas["InputProgressEvent"] \| Schemas["CheckpointEvent"] \| Schemas["RecoveryEvent"] \| Schemas["UsageEvent"] \| Schemas["ContextEvent"] \| Schemas["MemoryEvent"] \| Schemas["ChangeSetEvent"] \| Schemas["ArtifactEvent"] \| Schemas["JobEvent"] \| Schemas["ProcessStatusEvent"] \| Schemas["ProcessOutputEvent"] \| Schemas["McpStatusEvent"] \| Schemas["ConfigurationEvent"] \| Schemas["WorkflowNodeEvent"])`.
+
+## WorkspaceImportJobResult
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| kind | yes | `"workspace_import"` |  |
+| workspace_id | yes | `Schemas["Id"]` |  |
+| imported_counts | yes | `{ [key: string]: number }` |  |
+| diagnostics | yes | `Array<Schemas["Diagnostic"]>` |  |
+
+## WorkspaceExportJobResult
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| kind | yes | `"workspace_export"` |  |
+| artifact_id | yes | `Schemas["Id"]` |  |
+
+## ForkJobResult
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| kind | yes | `"fork"` | default: "fork" |
+| session_id | yes | `string` | minLength: 1 |
+| working_copy_id | yes | `(string \| null)` |  |
+| projection_boundary | yes | `(string \| null)` |  |
+| root_path | no | `(string \| null)` | default: null |
+
+## ExportJobResult
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| kind | yes | `"export"` |  |
+| artifact_id | yes | `Schemas["Id"]` |  |
+| format | yes | `Schemas["FormatSelection"]` |  |
+
+## ShareJobResult
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| kind | yes | `"share"` |  |
+| gist_id | yes | `string` |  |
+| gist_url | yes | `string` | format: "uri" |
+| visibility | yes | `"public" \| "secret"` |  |
+
+## InstallationJobResult
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| kind | yes | `"installation"` |  |
+| resource_kind | yes | `"skill" \| "plugin"` |  |
+| installed_resource_id | yes | `Schemas["Id"]` |  |
+| environment_id | yes | `(Schemas["Id"] \| null)` |  |
+
+## GitJobResult
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| kind | yes | `"git"` |  |
+| operation_id | yes | `Schemas["Id"]` |  |
+| head | yes | `string` |  |
+| branch | yes | `string` |  |
+| diagnostics | no | `Array<Schemas["Diagnostic"]>` | Diagnostics observed while executing or restoring the Git operation.; default: [] |
+
+## MemoryExtractionJobResult
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| kind | yes | `"memory_extraction"` |  |
+| memory_ids | yes | `Array<Schemas["Id"]>` |  |
+| source_digest | yes | `Schemas["Digest"]` |  |
+| usage | no | `Schemas["Usage"]` |  |
+| diagnostics | no | `Array<Schemas["Diagnostic"]>` |  |
+
+## McpConnectionJobResult
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| kind | yes | `"mcp_connection"` |  |
+| connection_id | yes | `Schemas["Id"]` |  |
+| status | yes | `"ready" \| "disconnected"` | A reconciled historical startup can finish disconnected without repeating it. |
+
+## IndexRebuild
+
+Additional properties: false. Conditional definitions: allOf.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| index_name | yes | `"memory_keyword" \| "memory_semantic"` |  |
+| scope | no | `"user" \| "workspace"` | default: "user" |
+| workspace_id | no | `(string \| null)` | default: null |
+
+## IndexRebuildCancel
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| expected_version | yes | `number` | minimum: 1 |
+
+## IndexRebuildJobResult
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| kind | no | `"index_rebuild"` | default: "index_rebuild" |
+| index_name | yes | `"memory_keyword" \| "memory_semantic"` |  |
+| items_indexed | yes | `number` | minimum: 0 |
+| items_skipped | no | `number` | default: 0; minimum: 0 |
+| scope | no | `"user" \| "workspace"` | default: "user" |
+| workspace_id | no | `(string \| null)` | default: null |
+| usage | no | `Schemas["Usage"]` |  |
+| diagnostics | no | `Array<Schemas["Diagnostic"]>` |  |
+
+## ProviderTestJobResult
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| kind | yes | `"provider_test"` |  |
+| provider_id | yes | `Schemas["Id"]` |  |
+| test_kind | yes | `"chat" \| "embedding"` |  |
+| valid | yes | `boolean` |  |
+| diagnostics | yes | `Array<Schemas["Diagnostic"]>` |  |
+| usage | yes | `Schemas["Usage"]` |  |
+
+## ModelDiscoveryJobResult
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| kind | yes | `"model_discovery"` |  |
+| provider_id | yes | `Schemas["Id"]` |  |
+| models | yes | `Array<Schemas["DiscoveredModel"]>` |  |
+| diagnostics | yes | `Array<Schemas["Diagnostic"]>` |  |
+
+## WorkflowConversionJobResult
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| kind | yes | `"workflow_conversion"` |  |
+| draft | yes | `Schemas["WorkflowConversionResult"]` |  |
+| usage | no | `Schemas["Usage"]` |  |
+
+## SessionTitleJobResult
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| kind | no | `"session_title"` | default: "session_title" |
+| session_id | yes | `string` | minLength: 1 |
+| title | yes | `string` |  |
+| applied | no | `boolean` | default: false |
+| usage | no | `Schemas["Usage"]` |  |
+
+## JobResult
+
+Type: `(Schemas["SessionTitleJobResult"] \| Schemas["McpConnectionJobResult"] \| Schemas["WorkspaceImportJobResult"] \| Schemas["WorkspaceExportJobResult"] \| Schemas["ForkJobResult"] \| Schemas["ExportJobResult"] \| Schemas["ShareJobResult"] \| Schemas["InstallationJobResult"] \| Schemas["GitJobResult"] \| Schemas["MemoryExtractionJobResult"] \| Schemas["IndexRebuildJobResult"] \| Schemas["ProviderTestJobResult"] \| Schemas["ModelDiscoveryJobResult"] \| Schemas["WorkflowConversionJobResult"] \| Schemas["WorkingCopyJobResult"] \| Schemas["ChangeSetJobResult"] \| Schemas["SessionDeleteJobResult"])`.
+
+## RunQuestion
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` | Opaque resource identifier.; minLength: 1 |
+| version | yes | `number` | minimum: 1 |
+| created_at | yes | `string` | format: "date-time" |
+| updated_at | yes | `string` | format: "date-time" |
+| run_id | yes | `Schemas["Id"]` |  |
+| generation | yes | `number` | minimum: 1 |
+| status | yes | `"pending" \| "answer_received" \| "answered" \| "superseded" \| "cancelled"` |  |
+| prompt | yes | `string` |  |
+| input_schema | yes | `Schemas["JsonSchemaDocument"]` |  |
+| reason | yes | `string` |  |
+| input_id | no | `(Schemas["Id"] \| null)` |  |
+
+## RunQuestionPage
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| items | yes | `Array<Schemas["RunQuestion"]>` |  |
+| next_cursor | yes | `(Schemas["Cursor"] \| null)` |  |
+| snapshot_cursor | yes | `Schemas["Cursor"]` |  |
+
+## RunInputPage
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| items | yes | `Array<Schemas["RunInput"]>` |  |
+| next_cursor | yes | `(Schemas["Cursor"] \| null)` |  |
+| snapshot_cursor | yes | `Schemas["Cursor"]` |  |
+
+## JobResume
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| expected_version | yes | `number` | minimum: 1 |
+
+## ExportSettings
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| max_bytes | no | `number` | default: 67108864; minimum: 1 |
+| gist_file_bytes | no | `number` | default: 1048576; minimum: 1 |
+| gist_total_bytes | no | `number` | default: 5242880; minimum: 1 |
+| gist_max_files | no | `number` | default: 20; minimum: 1 |
+| preview_ttl_seconds | no | `number` | default: 1800; minimum: 1 |
+
+## ContextSettings
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| automatic_compression | no | `boolean` | default: true |
+| trigger_fraction | no | `number` | default: 0.85; exclusiveMinimum: 0; exclusiveMaximum: 1 |
+| recent_turns | no | `number` | default: 20; minimum: 1 |
+| fact_boundary_turns | no | `number` | default: 50; minimum: 1 |
+| summary_model_ref | no | `(string \| null)` | default: null |
+| summary_max_output_tokens | no | `number` | default: 2048; minimum: 1 |
+| summary_chunk_tokens | no | `number` | default: 8192; minimum: 1 |
+| tool_preview_chars | no | `number` | default: 2000; minimum: 1 |
+| preview_ttl_seconds | no | `number` | default: 1800; minimum: 1 |
+
+## ContextSource
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `Schemas["Id"]` |  |
+| version | yes | `number` | minimum: 1 |
+| digest | yes | `Schemas["Digest"]` |  |
+
+## WorkingCopySettings
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| max_file_bytes | no | `number` | default: 67108864; minimum: 1 |
+| max_files | no | `number` | default: 100000; minimum: 1 |
+| max_total_bytes | no | `number` | default: 2147483648; minimum: 1 |
+| prepare_timeout_seconds | no | `number` | default: 300; minimum: 1 |
+| capture_attempts | no | `number` | default: 3; minimum: 1 |
+| max_diff_bytes | no | `number` | default: 1048576; minimum: 1 |
+| max_diff_lines | no | `number` | default: 10000; minimum: 1 |
+| exclude | no | `Array<string>` |  |
+| include | no | `Array<string>` |  |
+
+## WorkingCopyJobResult
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| kind | no | `"working_copy"` | default: "working_copy" |
+| working_copy_id | yes | `string` | minLength: 1 |
+| snapshot_id | yes | `string` | minLength: 1 |
+| root_path | yes | `string` | minLength: 1 |
+
+## FileState
+
+Additional properties: false. Conditional definitions: allOf.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| kind | yes | `"file" \| "directory"` |  |
+| digest | no | `(string \| null)` | default: null |
+| byte_length | no | `(number \| null)` | default: null |
+| executable | no | `(boolean \| null)` | default: null |
+
+## ChangeSetJobResult
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| kind | yes | `"changeset"` | default: "changeset" |
+| changeset_id | yes | `string` | minLength: 1 |
+
+## VerificationSettings
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| enabled | no | `boolean` | default: true |
+| automatic | no | `boolean` | default: true |
+| max_repairs | no | `number` | default: 3; minimum: 0; maximum: 3 |
+| checks | no | `Array<Schemas["VerificationCheck"]>` | maxItems: 32 |
+
+## VerificationCheck
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| name | yes | `string` | pattern: "^[a-zA-Z0-9_-]{1,64}$" |
+| agent | yes | `string` | minLength: 1; maxLength: 512 |
+| stage | yes | `"test" \| "review" \| "lint"` |  |
+| instructions | yes | `string` | minLength: 1; maxLength: 32768 |
+| paths | no | `Array<string>` | maxItems: 256 |
+| requires_process | no | `boolean` | default: false |
+| enabled | no | `boolean` | default: true |
+
+## VerificationReport
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| status | yes | `"passed" \| "failed" \| "blocked" \| "skipped"` |  |
+| summary | yes | `string` | minLength: 1; maxLength: 32768 |
+| findings | yes | `Array<string>` | maxItems: 64 |
+| affected_paths | yes | `Array<string>` | maxItems: 256 |
+| dependency_paths | yes | `Array<string>` | maxItems: 1024 |
+| process_ids | yes | `Array<string>` | maxItems: 256 |
+
+## ForkSettings
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| preview_ttl_seconds | no | `number` | default: 1800; minimum: 1 |
+| max_preview_messages | no | `number` | default: 10000; minimum: 1 |
+| max_preview_bytes | no | `number` | default: 16777216; minimum: 1 |
+| max_tree_sessions | no | `number` | default: 1000; minimum: 1 |
+
+## FileBoundary
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| snapshot_id | yes | `string` | minLength: 1 |
+| message_id | yes | `(string \| null)` |  |
+| message_version | yes | `(number \| null)` |  |
+| message_ordinal | yes | `number` | minimum: 0 |
+| at_requested_message | yes | `boolean` |  |
+| digest | yes | `string` | pattern: "^sha256:[a-f0-9]{64}$" |
+| captured_at | yes | `string` | format: "date-time" |
+| kind | yes | `"worktree" \| "snapshot"` |  |
+| head | yes | `(string \| null)` |  |
+| manifest_artifact_id | yes | `(string \| null)` |  |
+| content_url | yes | `(string \| null)` |  |
+
+## WorkflowNodeEventPayload
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| workflow_version_id | yes | `Schemas["Id"]` |  |
+| graph_path | yes | `Array<string>` |  |
+| node_id | yes | `string` | minLength: 1 |
+| native_task_id | yes | `string` | minLength: 1 |
+| stage | yes | `"execute" \| "complete"` |  |
+| status | yes | `"started" \| "completed" \| "waiting" \| "failed" \| "cancelled"` |  |
+
+## WorkflowNodeEvent
+
+Additional properties: true. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| schema_version | yes | `"1.0"` |  |
+| event_id | yes | `Schemas["Id"]` |  |
+| sequence | yes | `number` | minimum: 1 |
+| session_id | yes | `Schemas["Id"]` |  |
+| turn_id | yes | `(Schemas["Id"] \| null)` |  |
+| run_id | yes | `Schemas["Id"]` |  |
+| job_id | yes | `(Schemas["Id"] \| null)` |  |
+| generation | yes | `number` | minimum: 1 |
+| invocation_id | yes | `(Schemas["Id"] \| null)` |  |
+| attempt_id | yes | `(Schemas["Id"] \| null)` |  |
+| timestamp | yes | `string` | format: "date-time" |
+| type | yes | `"workflow.node"` |  |
+| payload | yes | `Schemas["WorkflowNodeEventPayload"]` |  |
+
+## InstallationSettings
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| max_files | no | `number` | default: 10000; minimum: 1 |
+| max_file_bytes | no | `number` | default: 8388608; minimum: 1 |
+| max_package_bytes | no | `number` | default: 67108864; minimum: 1 |
+| max_archive_bytes | no | `number` | default: 67108864; minimum: 1 |
+| source_timeout_seconds | no | `number` | default: 120; minimum: 1 |
+| install_timeout_seconds | no | `number` | default: 600; minimum: 1 |
+| plan_ttl_seconds | no | `number` | default: 1800; minimum: 1 |
+
+## AbsoOptions
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| fast_model | yes | `string` | minLength: 1 |
+| slow_model | yes | `string` | minLength: 1 |
+
+## VertexOptions
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| project | yes | `string` | pattern: "^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$" |
+| location | yes | `string` | pattern: "^[a-z0-9][a-z0-9-]{0,62}$" |
+| api_version | no | `"v1" \| "v1beta1"` | default: "v1" |
+
+## BedrockOptions
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| region | yes | `string` | pattern: "^[a-z]{2}(?:-[a-z0-9]+)+-\\d+$" |
+| base_model_id | no | `(string \| null)` | Optional known foundation model for opaque inference profile IDs; no lookup is performed.; default: null |
+
+## WatsonxOptions
+
+Additional properties: false. Conditional definitions: oneOf.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| api_version | yes | `string` | pattern: "^\\d{4}-\\d{2}-\\d{2}$" |
+| project_id | no | `(string \| null)` | default: null |
+| space_id | no | `(string \| null)` | default: null |
+| mode | no | `"foundation" \| "deployment"` | default: "foundation" |
+| auth_mode | no | `"iam_api_key" \| "bearer"` | default: "iam_api_key" |
+| iam_url | no | `string` | default: "https://iam.cloud.ibm.com/identity/token" |
+
+## OCIOptions
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| compartment_id | yes | `string` | minLength: 1 |
+| dialect | no | `"generic" \| "cohere" \| "google" \| "openai" \| "meta"` | default: "generic" |
+| auth_mode | no | `"api_key" \| "security_token" \| "profile"` | default: "api_key" |
+| config_file | no | `(string \| null)` | default: null |
+| profile | no | `string` | default: "DEFAULT"; minLength: 1 |
+
+## KalibrOptions
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| goal | yes | `string` | minLength: 1 |
+| tenant_id | yes | `string` | minLength: 1 |
+| paths | yes | `{ [key: string]: string }` |  |
+
+## SpendGuardOptions
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| model_ref | yes | `string` | minLength: 1 |
+| tenant_id | yes | `string` | minLength: 1 |
+| socket_path | yes | `string` | minLength: 1 |
+| budget_id | yes | `string` | minLength: 1 |
+| window_instance_id | yes | `string` | minLength: 1 |
+| unit | yes | `{ [key: string]: Schemas["JsonValue"] }` |  |
+| pricing | yes | `{ [key: string]: Schemas["JsonValue"] }` |  |
+| claim_amount_atomic | yes | `string` | pattern: "^[1-9][0-9]{0,29}$" |
+
+## CloudIdentityOptions
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| mode | yes | `"azure_cli" \| "azure_client_secret" \| "azure_managed_identity" \| "google_adc" \| "google_service_account" \| "aws_profile" \| "aws_keys" \| "databricks_profile" \| "databricks_oauth"` |  |
+| sdk_runtime_ref | no | `(string \| null)` | default: null |
+| tenant_id | no | `(string \| null)` | default: null |
+| client_id | no | `(string \| null)` | default: null |
+| profile | no | `(string \| null)` | default: null |
+| config_path | no | `(string \| null)` | default: null |
+| credentials_path | no | `(string \| null)` | default: null |
+| scope | no | `(string \| null)` | default: null |
+| authority | no | `(string \| null)` | default: null |
+
+## SessionDeleteJobResult
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| kind | no | `"session_delete"` | default: "session_delete" |
+| session_id | yes | `string` | minLength: 1 |
+| deleted_messages | no | `number` | default: 0; minimum: 0 |
+| retained_shared_messages | no | `number` | default: 0; minimum: 0 |
+| deleted_artifacts | no | `number` | default: 0; minimum: 0 |
+| deleted_snapshots | no | `number` | default: 0; minimum: 0 |
+| deleted_blobs | no | `number` | default: 0; minimum: 0 |
+| deleted_working_copies | no | `number` | default: 0; minimum: 0 |
+
+## RunModeSwitch
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| expected_version | yes | `number` | minimum: 1 |
+| expected_generation | yes | `number` | minimum: 1 |
+| target_mode | yes | `"ultrabuild" \| "deepbuild"` |  |
+
+## ModeSwitch
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` | minLength: 1 |
+| version | no | `number` | default: 1; minimum: 1 |
+| created_at | yes | `string` | format: "date-time" |
+| updated_at | yes | `string` | format: "date-time" |
+| source_run_id | yes | `string` | minLength: 1 |
+| source_generation | yes | `number` | minimum: 1 |
+| session_id | yes | `string` | minLength: 1 |
+| development_id | yes | `string` | minLength: 1 |
+| target_mode | yes | `"ultrabuild" \| "deepbuild"` |  |
+| target_run_id | no | `(string \| null)` | default: null |
+| status | no | `"preparing" \| "draining" \| "waiting_processes" \| "waiting_input" \| "waiting_approval" \| "recovery_required" \| "completed" \| "failed"` | default: "preparing" |
+| pending_process_ids | no | `Array<string>` |  |
+| pending_input_ids | no | `Array<string>` |  |
+| pending_approval_ids | no | `Array<string>` |  |
+| reason | no | `(string \| null)` | default: null |
+
+## Development
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` |  |
+| session_id | yes | `string` |  |
+| goal | yes | `string` | maxLength: 32768 |
+| acceptance_criteria | no | `Array<string>` |  |
+| status | no | `"open" \| "active" \| "waiting" \| "paused" \| "completed" \| "cancelled" \| "recovery_required"` | default: "open" |
+| mode | yes | `string` |  |
+| revision | no | `number` | default: 1 |
+| execution_epoch | no | `number` | default: 0 |
+| active_run_id | no | `(string \| null)` | default: null |
+| created_at | yes | `string` |  |
+| updated_at | yes | `string` |  |
+| completed_at | no | `(string \| null)` | default: null |
+| baseline_refresh_required | no | `boolean` | default: false |
+
+## DevelopmentPage
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| items | yes | `Array<Schemas["Development"]>` |  |
+
+## DevelopmentAbandon
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+
+## AgentTask
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` |  |
+| development_id | yes | `string` |  |
+| run_id | yes | `string` |  |
+| generation | yes | `number` |  |
+| logical_key | yes | `string` |  |
+| managed_by | no | `"coordinator" \| "verification"` | default: "coordinator" |
+| contract | yes | `Schemas["AgentTaskContract"]` |  |
+| admission_digest | no | `(string \| null)` | default: null |
+| status | no | `"queued" \| "running" \| "blocked" \| "succeeded" \| "accepted" \| "failed" \| "cancelling" \| "cancelled" \| "unknown"` | default: "queued" |
+| revision | no | `number` | default: 1 |
+| execution_epoch | no | `number` | default: 0 |
+| baseline_snapshot_id | no | `(string \| null)` | default: null |
+| invocation_id | no | `(string \| null)` | default: null |
+| message | no | `string` | default: "" |
+| result | no | `{ [key: string]: unknown }` |  |
+
+## AgentTaskCancel
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| expected_revision | yes | `number` | minimum: 1 |
+| expected_generation | yes | `number` | minimum: 1 |
+
+## AgentTaskContract
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| agent | no | `string` | default: "developer"; minLength: 1; maxLength: 512 |
+| task | yes | `string` | minLength: 1; maxLength: 32768 |
+| context | no | `string` | default: ""; maxLength: 32768 |
+| acceptance_criteria | yes | `Array<string>` | minItems: 1; maxItems: 64 |
+| non_goals | no | `Array<string>` | maxItems: 64 |
+| writable_paths | no | `Array<string>` | maxItems: 256 |
+| depends_on | no | `Array<string>` | maxItems: 64 |
+| images | no | `Array<Schemas["InputImageBlock"]>` | maxItems: 16 |
+| result_format | no | `"summary" \| "verification"` | default: "summary" |
+
+## AgentTaskMessage
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` |  |
+| task_id | yes | `string` |  |
+| sequence | yes | `number` |  |
+| sender | yes | `"user" \| "coordinator"` |  |
+| kind | yes | `"clarification" \| "context" \| "guidance"` |  |
+| content | yes | `string` |  |
+| created_at | yes | `string` |  |
+| delivered | no | `boolean` | default: false |
+
+## AgentTaskMessageCreate
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| expected_revision | yes | `number` | minimum: 1 |
+| expected_generation | yes | `number` | minimum: 1 |
+| client_message_id | yes | `string` | minLength: 1; maxLength: 200 |
+| kind | no | `"clarification" \| "context" \| "guidance"` | default: "context" |
+| content | yes | `string` | minLength: 1; maxLength: 32768 |
+
+## AgentTaskMessagePage
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| items | yes | `Array<Schemas["AgentTaskMessage"]>` |  |
+| cursor | no | `number` | default: 0 |
+| next_cursor | no | `(number \| null)` | default: null |
+
+## AgentTaskPage
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| items | yes | `Array<Schemas["AgentTaskSummary"]>` |  |
+
+## AgentTaskSummary
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` |  |
+| development_id | yes | `string` |  |
+| run_id | yes | `string` |  |
+| generation | yes | `number` |  |
+| logical_key | yes | `string` |  |
+| managed_by | no | `"coordinator" \| "verification"` | default: "coordinator" |
+| contract | yes | `Schemas["AgentTaskContract"]` |  |
+| admission_digest | no | `(string \| null)` | default: null |
+| status | no | `"queued" \| "running" \| "blocked" \| "succeeded" \| "accepted" \| "failed" \| "cancelling" \| "cancelled" \| "unknown"` | default: "queued" |
+| revision | no | `number` | default: 1 |
+| execution_epoch | no | `number` | default: 0 |
+| baseline_snapshot_id | no | `(string \| null)` | default: null |
+| invocation_id | no | `(string \| null)` | default: null |
+| message | no | `string` | default: "" |
+| result | no | `{ [key: string]: unknown }` |  |
+| pending_message_count | no | `number` | default: 0 |
+| message_cursor | no | `number` | default: 0 |
+
+## ContextHistoryPage
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| items | yes | `Array<Schemas["Context"]>` |  |
+| next_version | yes | `number` | minimum: 0 |
+| has_more | yes | `boolean` |  |

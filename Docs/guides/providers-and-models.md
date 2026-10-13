@@ -1,0 +1,177 @@
+---
+status: current
+reviewed: 2026-10-13
+---
+
+# Provider、模型与 SDK
+
+状态：当前实现说明，按 2026-10-13 仓库源码核对。合并连接、内置目录、模型参数和 Provider 管理说明。本次未重新联网核实厂商模型规格或进行付费推理，文中客户端预设表示代码中保存的默认配置。
+
+## 三种对象
+
+| 对象 | 含义 |
+|---|---|
+| ProviderIntegration | 服务提供的接入目录：协议、可用状态、厂商条件、SDK 与平台信息。不是用户账号已经通过认证的连接。 |
+| Provider | 用户或工作区保存的实际连接实例，包含地址、协议、认证引用和模型配置。名称只用于本地识别，不决定请求会发往哪个服务。 |
+| ModelProfile | Provider 内可执行的模型声明，配置总窗口、输出、图片、工具、结构化响应及思考能力。 |
+
+模型发现返回的 `DiscoveredModel` 是第四种只读结果，可能缺少容量和能力。发现结果中的 `max_input_tokens` 是提供方报告的输入指标，不等于 ModelProfile 的共享 `context_window_tokens`，也不是已删除旧模型格式的兼容入口。
+
+## 新建与编辑连接
+
+在「设置 → 服务商与模型」创建连接，或在「内置服务商」中选择接入。普通表单显示名称、协议、服务地址、认证和启用状态，按厂商需要显示目标字段。「模型与高级设置」默认折叠；Provider ID、资源版本不是用户编辑项。
+
+协议必须与目标实际提供的接口匹配。OpenAI Chat Completions、Responses 和 Anthropic Messages 是不同协议；把服务商改名、发现到同名模型或读取 `/models` 成功，都不能证明某种推理协议可用。
+
+创建时可选择用户或工作区作用域。编辑通过原 Provider 的来源作用域保存，不借用当前侧栏碰巧选中的工作区。未编辑的模型、能力、备用模型和其他定义保留，保存携带当前资源版本；连接变化时要求重新打开表单。
+
+| 认证方式 | 行为 |
+|---|---|
+| 保留当前凭据 | 编辑时保留引用，已保存的 Key 不显示。 |
+| API Key | 使用密码输入框，经 Rust Channel 交 CoreService 的加密凭据存储，Provider 只记录引用。 |
+| 环境变量 | 保存变量名，值由 CoreService 进程环境解析，不把值写入配置。 |
+| 已有凭据 | 输入已注册凭据的 ID；该值不是密钥本身，也不是任意系统密钥环名称。 |
+| 无认证 | 适用于明确不要求密钥的本机或其他接口，不是鉴权失败后的自动降级。 |
+
+内置服务继承启动 Studio 的环境。新增或修改环境凭据后，应重启相应进程。共享 API Key、云身份密钥和专用认证种类按实际接入规则校验，不能仅换 UI 认证类型绕过目标要求。
+
+凭据与 Provider 是两个操作，不是同一个后端事务。凭据保存后清空密码框；Provider 创建失败显示已保存引用，重试复用它和本次请求语义，不盲目撤销可能被其他资源使用的凭据。系统钥匙环失败不会改存明文。
+
+## 模型容量、能力与思考强度
+
+| 字段 | 当前语义 |
+|---|---|
+| `name` | 发送给目标服务的模型、部署或路由 ID，具体含义依接入而定。 |
+| `context_window_tokens` | 共享输入与输出的总窗口，正整数且必须大于输出上限。 |
+| `max_output_tokens` | 单次最大输出额度，在共享窗口内预留；由提供方计入输出的思考 Token 也占用其额度。 |
+| `vision` / `image_media_types` | 用户声明的图片能力和适用类型，不从模型名称猜测。 |
+| `tool_calling` | 实际支持工具调用。 |
+| `structured_output` | 实际支持该接入所要求的结构化输出；仅支持 JSON Object 不自动等于严格 JSON Schema。 |
+| `reasoning` | 用户声明的思考能力。 |
+| `reasoning_effort` | 显式请求强度，省略或 null 表示使用 Provider 默认，不表示模型一定不思考。 |
+| `reasoning_effort_levels` | 用户声明支持的档位，空列表表示未知。有声明时强度必须属于列表，档位不可重复。 |
+| `capability_source` | 区分 declared/discovered/tested 来源；客户端手工修改模型保存为 declared。 |
+
+例如总窗口 128,000、输出上限 8,000，对应输入预算 120,000。当前 ModelProfile 只使用共享窗口和输出上限，没有旧输入额度自动转换或数据库迁移分支。不要将发现到的独立输入/输出限额直接拼成厂商真实总窗口，除非提供方确实声明这种关系。
+
+思考强度采用小写字母开头、长度 1–32 的字母/数字/下划线/连字符。配置强度或档位需要开启思考能力；关闭能力同时清除强度设置。SDK 与厂商实际支持的档位仍需单独确认，UI 的常用选项不是在线探测结果。
+
+会话模型菜单可覆盖 `reasoning_effort`，选择默认表示继承该模型。切换模型时清除原会话强度，避免把一家的值带给另一模型。模型与强度变更用于后续轮次，已发出的请求继续使用冻结配置。
+
+「使用默认模型」清除会话 `model_ref`，由服务继承解析 Agent、工作区和全局配置。全局对话/意图/摘要模型在「模型用途」配置；记忆提取和 embedding 有单独用途。没有可用配置时明确失败，不自动选择列表第一项。
+
+## 发现、测试与上下文用量
+
+模型发现是显式后台 Job，重新打开页面可读取缓存。目录可能只是列出模型名，缺失属性必须保持未知；需要补成有效 ModelProfile 后才能用于执行。不支持发现的部署或包装接入要求手工填写模型 ID。
+
+连接测试和推理测试使用服务实际 Job。SDK 安装成功、目录发现成功和真实模型请求成功是三种不同证据。测试成功只说明该次请求通过，不能证明所有结构化格式、工具、图片和强度档位均支持。
+
+运行、模型尝试、连接测试和发现共用安全错误分类。本地凭据缺失可能被 SDK 包装成连接异常，服务保留实际本地原因；远端错误分类不公开原始响应、请求或密钥。
+
+上下文面板展示模型调用入口已观测并记录的总窗口、输出预留、请求强度和本地输入估算，Provider usage 单独展示。observed Context 区别于未来请求的 projection，不证明远端收到请求或推理成功；本地凭据解析、连接或推理随后失败时也可能保留这份记录。null/缺失值保持未知，不补零、不推测默认档位；工具参数未被观测时，不能把空名字列表当成实际没有工具。面板与底栏 Token 跟随当前打开的主/子 Agent 会话，估算不是账单。
+
+## 内置目录与客户端预设
+
+目录状态、修订号和 SDK 条件来自服务，UI 不固定写死可用类型数量。提供预设的接入先填入可查看/编辑的声明，用户连接后仍可以修改；尚待适配的类型不生成可执行连接。
+
+以下仅记录 2026-10-13 `src/features/providers/builtin-presets.ts` 中的客户端默认值，**不是本次在线确认的最新厂商规格**。输出额度是客户端默认，不保证等于提供方最大输出。价格和当前账号权限不在本表维护。
+
+| 预设接入 | 模型 ID | 总窗口 | 默认输出 |
+|---|---|---:|---:|
+| OpenAI | `gpt-4.1-mini` | 1,047,576 | 8,192 |
+| Anthropic | `claude-sonnet-5` | 1,000,000 | 8,192 |
+| DeepSeek | `deepseek-v4-flash`、`deepseek-v4-pro` | 1,000,000 | 16,384 |
+| Google Gemini | `gemini-2.5-flash` | 1,048,576 | 16,384 |
+| Groq | `llama-3.3-70b-versatile` | 131,072 | 8,192 |
+| OpenRouter | `openai/gpt-4.1-mini` | 1,047,576 | 8,192 |
+| Qwen | `qwen3.8-flash` | 1,000,000 | 16,384 |
+| Moonshot | `kimi-k2.5` | 262,144 | 8,192 |
+
+源码还为 `chatanthropictools` 复用 Anthropic 预设。具体能力布尔值和原资料链接保存在预设源码；全部预设是 `capability_source=declared`，不是本次测试结果。没有可靠预设的接入仍可从目录配置，但可能需要实例地址、部署信息或手工模型声明。
+
+Ollama 需要已运行服务和已下载模型；Studio 不下载模型权重。vLLM、自有兼容接口和包装路由需要实际实例。地区端点需匹配账号和 Key，不自动将所有厂商请求发送到一个猜测地址。
+
+## SDK 安装
+
+CoreService 提供 SDK 安装 CLI，没有公共安装 HTTP API。Studio 通过专用 `provider_runtime` Tauri 命令调用随包入口，安装元数据按接入目录和真实平台锁生成。
+
+```mermaid
+sequenceDiagram
+    participant UI as React
+    participant Rust as Tauri
+    participant Installer as Bundled SDK Installer
+    participant Core as CoreService
+    UI->>Rust: provider_runtime / Channel
+    Rust->>Installer: Integration ID, Action, Managed Data Directory
+    Installer->>Installer: Verify Lock and Install or Reuse
+    Installer-->>Rust: Runtime Reference and Installed State
+    Rust-->>UI: Channel Response
+    UI->>Rust: Create Credential / Save Provider
+    Rust->>Core: Public HTTP API
+```
+
+命令仅接受随包元数据中的 ID、inspect/install 和代理环境变量名，不允许 UI 指定任意 Python、脚本、锁路径、数据目录或密钥。SDK 锁包含完整依赖/源码构建校验，平台不匹配明确拒绝。查到不可变环境引用不等于 `installed=true`。
+
+自动连接需要 SDK 时先安装，再保存凭据和 Provider；安装失败/取消不会继续创建连接。已完成、可共享的环境可以复用。取消、切换连接和退出按已有拥有关系收束安装进程树。
+
+只有 managed 服务使用客户端本机安装路径。external 模式需在服务实际主机和数据目录运行：
+
+```powershell
+zeekagent provider-runtime install <integration_id> --data-dir <actual-data-directory>
+```
+
+然后填入返回的环境引用。代理填写环境变量名，例如 `ALL_PROXY`，不传其值。当前随包准备链验收 Windows x64/Python 3.12；Apple 需要适用的 macOS、系统模型和平台 SDK，不能在 Windows 安装。
+
+连接子页可以检查/安装 SDK，得到引用后仍需保存 Provider。检查当前锁不会静默替换其他有效引用，安装不能代替真实账号、服务或模型验证。
+
+## 厂商目标与云身份
+
+这些配置仅在实际接入需要时填写，不是每个兼容接口都要配置的表单清单。
+
+| 接入 | 目标与模型含义 |
+|---|---|
+| AzureChatOpenAI | 资源地址、API 日期版本；模型 ID 为部署名称。 |
+| Shroud/1claw | Agent ID、上游服务商，使用其 Agent Key。 |
+| Cloudflare | 账户 ID。 |
+| Abso | fast/slow 路由名称。 |
+| Vertex Gemini/Anthropic | 项目、区域、API 版本，模型为 Publisher 模型 ID。 |
+| Bedrock | 区域、可选基础模型提示，模型 ID 或推理配置 ARN。 |
+| Watsonx | API 版本、项目或空间、基础模型/部署及 IAM/Bearer 认证。 |
+| OCI | compartment、方言、认证模式、profile 路径及服务目标。 |
+| Kalibr | goal、tenant、已配置 Provider/模型的路由映射。 |
+| SpendGuard | `local://spendguard`、底层模型引用、预算和外部 Sidecar。 |
+| Apple | `local://apple-foundation-models`、system 模型和兼容 Mac 环境。 |
+
+| 身份来源 | 凭据/前置条件 |
+|---|---|
+| Azure CLI | 服务主机已登录 CLI，按需填写 tenant/配置。 |
+| Azure client secret | client/tenant 和凭据中的客户端密钥。 |
+| Azure managed identity | 可用托管身份与按需 client/scope。 |
+| Google ADC | 服务主机已有 ADC，按需绝对配置路径。 |
+| Google service account | 凭据中的服务账号 JSON。 |
+| AWS profile | 服务主机 profile/默认身份和按需配置路径。 |
+| AWS keys | 凭据中的 access/secret 及可选 session token。 |
+| Databricks profile | 服务主机 profile 和按需配置路径。 |
+| Databricks OAuth | client ID 和凭据中的客户端密钥。 |
+
+身份和文件路径在 CoreService 所在主机解析，要求绝对路径或 `~/`。Studio 不替用户登录 CLI，也不上传主机身份文件。无密钥身份清除互斥 Key 引用；有密钥模式继续使用凭据资源。
+
+AzureChatOpenAI 使用云身份时可独立安装认证 SDK，引用放入 `cloud_identity.sdk_runtime_ref`。其他接入依实际目录要求使用主 SDK。无发现能力的部署/包装接入手工配置模型，不靠猜测制造“一键可用”。
+
+## 删除与故障处理
+
+Provider 健康状态和依赖引用是不同问题。一次运行失败不会清除会话选择，其他会话、默认设置、Agent、备用模型、工作流和活动任务也可能阻止删除。
+
+删除页面展示实际依赖。用户明确点击解除某会话模型选择时，先重新读取该会话，再以版本条件提交 `model_ref=null`；若已经改选其他 Provider，不清空新的选择。历史消息和运行不删除，解除后仍由用户重新确认 Provider 删除，后端活动任务保护不会绕过。
+
+| 错误类别 | 排查方向 |
+|---|---|
+| 本地凭据/环境/钥匙环不可用 | 检查引用、服务进程环境和存储；数据库重置不恢复配置中旧凭据 ID。 |
+| 鉴权/权限 | 重新保存正确 Key，核对账号、区域、部署及模型授权。 |
+| 模型/路由不存在 | 确认协议、服务基础地址和实际模型/部署 ID。 |
+| 限流/配额 | 根据服务返回的重试信息和账号额度处理。 |
+| 超时/连接 | 分清 SDK 本地初始化、网络和目标服务，不只看通用包装异常。 |
+| 参数/结构化响应拒绝 | 核对该接入支持的参数和模型能力；不自动伪造能力或切换协议。 |
+| 版本冲突 | 刷新 Provider，再审核保存。 |
+
+相关代码位于 `src/features/providers/`、`src/features/conversation/ComposerSettings.tsx`、`CoreService/src/domain/providers.py` 和 `CoreService/src/integrations/provider_failures.py`。使用入口见 [用户指南](studio-client.md)，SDK/运行时调试见 [运行与调试](development.md)。历史 S108 凭据事故及历次厂商接入验收应放历史栏目，不作为本次真实推理通过证明。
