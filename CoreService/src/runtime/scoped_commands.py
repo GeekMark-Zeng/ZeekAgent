@@ -116,7 +116,7 @@ class ScopedCommandTools:
                 snapshot = (
                     partial
                     if partial is not None
-                    else await candidate_snapshot(tools, include_paths=write_paths)
+                    else await candidate_snapshot(tools, include_paths=write_paths, lock_held=True)
                 )
         await self.authorize(arguments)
         control = CaptureControl(tools.settings.working_copies.prepare_timeout_seconds)

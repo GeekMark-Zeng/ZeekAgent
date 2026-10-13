@@ -140,7 +140,7 @@ async def test_terminal_boundary_only_requeues_success_with_unread_mail(
 async def test_child_checkpoint_recovery_does_not_repeat_injected_messages(repository):
     task = await assignment(repository)
     mailbox = AgentTaskMailbox(repository)
-    sent = await mailbox.send(task.id, "fact", "Keep the original interface.")
+    sent = await mailbox.send(task.id, "fact", "Keep the original interface.", kind="guidance")
     middleware = TaskMailboxMiddleware(repository, task.id)
     crashed = False
 
@@ -169,6 +169,8 @@ async def test_child_checkpoint_recovery_does_not_repeat_injected_messages(repos
     assert not (await mailbox.poll(task.id)).items[0].delivered
     result = await graph.ainvoke(None, config)
     assert [message.id for message in result["messages"]] == [sent.id]
+    assert result["messages"][0].additional_kwargs["zeek_runtime_context"] == "task_mail"
+    assert result["messages"][0].additional_kwargs["zeek_task_message_kind"] == "guidance"
     assert await middleware.abefore_model(result, Runtime()) is None
 
 
@@ -182,6 +184,7 @@ async def test_main_observes_completion_without_waiting_for_running_sibling(repo
     update = await middleware.abefore_model({"messages": []}, Runtime())
     assert len(update["messages"]) == 1
     assert first.id in update["messages"][0].content
+    assert update["messages"][0].additional_kwargs["zeek_runtime_context"] == "task_event"
     assert sibling.id not in update["messages"][0].content
     assert (await repository.get(sibling.id)).status == "running"
     repeat = await middleware.abefore_model({"messages": []}, Runtime())

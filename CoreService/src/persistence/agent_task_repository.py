@@ -68,11 +68,21 @@ class AgentTaskRepository:
         return AgentTask.model_validate(value)
 
     async def list(self) -> list[AgentTask]:
+        created = (
+            select(
+                agent_task_events.c.task_id,
+                func.min(agent_task_events.c.sequence).label("creation_sequence"),
+            )
+            .where(agent_task_events.c.development_id == self.development_id)
+            .group_by(agent_task_events.c.task_id)
+            .subquery()
+        )
         async with self.database.engine.connect() as connection:
             values = await connection.scalars(
                 select(agent_tasks.c.snapshot_json)
+                .outerjoin(created, agent_tasks.c.id == created.c.task_id)
                 .where(agent_tasks.c.development_id == self.development_id)
-                .order_by(agent_tasks.c.id)
+                .order_by(created.c.creation_sequence, agent_tasks.c.id)
             )
             return [AgentTask.model_validate(value) for value in values]
 

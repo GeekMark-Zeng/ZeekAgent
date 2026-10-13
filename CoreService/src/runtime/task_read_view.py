@@ -9,6 +9,7 @@ from typing import Any
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.file_snapshots import FileManifest
 from zeekagent.integrations.file_reads import ReadOnlyFiles
+from zeekagent.persistence.blobs import content_digest
 from zeekagent.persistence.file_ownership import exact_path
 from zeekagent.persistence.file_snapshots import SnapshotContentStore
 from zeekagent.persistence.workspace_git import CaptureControl
@@ -30,9 +31,17 @@ class TaskReadView:
         baseline: FileManifest,
         owned_paths: list[str],
         control: CaptureControl,
+        *,
+        refresh_owned: bool = True,
     ) -> None:
         self.workspace, self.store, self.baseline = workspace, store, baseline
         self.owned_paths = tuple(owned_paths)
+        self._baseline_files = {entry.path: entry for entry in baseline.files}
+        self._materialized_digests = {
+            entry.path: entry.digest for entry in baseline.files if entry.path in self.owned_paths
+        }
+        self._baseline_content: dict[str, bytes] = {}
+        baseline_budget = min(workspace.max_output_bytes, 1024 * 1024)
         self.temporary = tempfile.TemporaryDirectory(prefix="zeek-task-read-")
         root = Path(self.temporary.name)
         self.files = ReadOnlyFiles(
@@ -56,8 +65,14 @@ class TaskReadView:
                 control.check()
                 target = self.files.target(entry.path)
                 target.parent.mkdir(parents=True, exist_ok=True)
-                target.write_bytes(store.blobs.read(entry.digest, entry.byte_length))
-            self.refresh(control)
+                data = store.blobs.read(entry.digest, entry.byte_length)
+                target.write_bytes(data)
+                if entry.path in self.owned_paths and len(data) <= baseline_budget:
+                    self._baseline_content[entry.path] = data
+                    baseline_budget -= len(data)
+            if refresh_owned:
+                self.refresh(control)
+            control.check()
         except BaseException:
             self.close()
             raise
@@ -66,7 +81,11 @@ class TaskReadView:
         self.temporary.cleanup()
 
     def refresh(self, control: CaptureControl) -> None:
-        """Refresh exclusive files under the same lock that guards mutations."""
+        """Verify live owned contents but only rewrite changed files under the mutation lock.
+
+        Content reads are deliberate: timestamps and sizes alone cannot detect external writes
+        that preserve metadata. The private tree is never linked to mutable workspace files.
+        """
         for path in self.owned_paths:
             control.check()
             exact_path(self.workspace.root, path)
@@ -74,14 +93,18 @@ class TaskReadView:
             target = self.files.target(path)
             if live.exists():
                 data = self.workspace.bytes(path, control)
-                target.parent.mkdir(parents=True, exist_ok=True)
-                target.write_bytes(data)
+                digest = content_digest(data)
+                if self._materialized_digests.get(path) != digest or not target.exists():
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    target.write_bytes(data)
+                    self._materialized_digests[path] = digest
             elif target.exists():
                 target.unlink()
+                self._materialized_digests.pop(path, None)
 
     def manifest(self, control: CaptureControl) -> FileManifest:
         """Capture exactly the private view, including ignored owned source files."""
-        original = {entry.path: entry for entry in self.baseline.files}
+        original = self._baseline_files
         files = []
         directories = set(self.baseline.directories)
         for path in sorted(original.keys() | set(self.owned_paths)):
@@ -111,7 +134,7 @@ class TaskReadView:
             )
         selected = arguments.get("path", ".")
         self.files.target(selected)
-        baseline = {entry.path: entry for entry in self.baseline.files}
+        baseline = self._baseline_files
         changes: list[dict[str, str]] = []
         patches: list[str] = []
         used = 0
@@ -121,22 +144,25 @@ class TaskReadView:
                 continue
             control.check()
             entry = baseline.get(path)
-            before = self.store.blobs.read(entry.digest, entry.byte_length) if entry else b""
             target = self.files.target(path)
-            after = self.files.bytes(path, control) if target.exists() else b""
-            if before == after and (entry is not None) == target.exists():
+            exists = target.exists()
+            after = self.files.bytes(path, control) if exists else b""
+            if (entry is not None) == exists and (
+                entry is None or entry.digest == content_digest(after)
+            ):
                 continue
             changes.append(
                 {
                     "path": path,
-                    "status": "added"
-                    if entry is None
-                    else "deleted"
-                    if not target.exists()
-                    else "modified",
+                    "status": "added" if entry is None else "deleted" if not exists else "modified",
                 }
             )
             if name == "git_diff":
+                before = self._baseline_content.get(path)
+                if before is None:
+                    before = (
+                        self.store.blobs.read(entry.digest, entry.byte_length) if entry else b""
+                    )
                 patch = "".join(
                     difflib.unified_diff(
                         before.decode("utf-8", errors="replace").splitlines(keepends=True),

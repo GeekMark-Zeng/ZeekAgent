@@ -141,6 +141,10 @@ VerificationCheck:
       default: false
       title: Requires Process
       type: boolean
+    required:
+      default: true
+      title: Required
+      type: boolean
     enabled:
       default: true
       title: Enabled

@@ -1805,3 +1805,13 @@ npm run desktop:build
 All project guides now live under the repository-root Docs directory. The documentation index validates status, dates, repository-local links and LF-normalized content fingerprints. Contract generation reads the centralized OpenAPI and writes a single operations catalog plus a complete generated model reference; earlier annotations remain historical evidence. The root README is only an entry point. No product behavior or IPC contract was changed.
 
 The affected documentation-index tests (8), contract tests (3), generation tests (3), Provider contract tests (19), TypeScript and generated-contract drift checks passed. Bundled service preparation and four Sidecar checks passed. The full frontend/Rust suite was not repeated for documentation and reference-path changes. See [consolidation and verification](../../verification/documentation-consolidation.md) for source mappings, CoreService coverage and the existing SSE payload mismatch discovered during review.
+
+## S111：UltraBuild 优化、事件契约与客户端同步（2026-10-13）
+
+本批按用户授权优化核心多 Agent 执行，客户端同步 API rc.82 的生成类型和设置校验器。`subagent.event` 明确区分调用、取消请求及消息通知；普通任务状态仍由持久协调日志记录，不增加重复展示或通知。前端不接管核心服务调度或文件权限。
+
+服务改动包括依赖优先调度、有界上下文与格式修复、结构化开发交付、必需验收、已验收子任务回执复用、私有读取并行和重复 I/O 减少。交叉审查同时修复超大约束反复摘要、摘要后停滞检测失效、格式转换虚增成功，以及跨轮次普通回复清除未完成验收的问题。文件归属、恢复和安全切换保留；没有重置用户数据或添加旧格式回退。
+
+客户端两文件 25 项投影/状态测试、6 项 Node 契约测试、契约漂移检查、TypeScript/Vite 构建通过。CoreService 受影响模块与跨模块回归结果见[优化报告](../../verification/core-service/ultrabuild-optimization-2026-10-13.md)；Ruff、54 个修改 Python 文件的格式检查、624 个源码文件的 mypy 通过。没有重复执行整个客户端、Rust 或 CoreService 套件。
+
+内置服务已重新装配，4 项 Sidecar 检查通过；34 个修改服务模块与分发包逐字节一致。sourceHash 为 `46f8bf69093740766667459535228b8397b555a0444133c056a2539cd594b24b`。本批没有重打主程序安装包或重跑真实模型小游戏；保留既有 Vite 大块体积提示。1 项真实 Windows 沙箱验证在启动预检失败，详见报告，不能把协议替身测试当作本机原生执行验收通过。

@@ -9,7 +9,8 @@ reviewed: 2026-10-13
 
 | 要核对的内容 | 入口 |
 |---|---|
-| 本轮文档归类、合并、更新与验证 | [文档整理报告](documentation-consolidation.md) |
+| UltraBuild 质量门禁、调度、上下文与 I/O 优化 | [2026-10-13 实现与测量](core-service/ultrabuild-optimization-2026-10-13.md) |
+| 文档归类、合并、更新与验证 | [文档整理报告](documentation-consolidation.md) |
 | 122 项原始需求与代表证据 | [历史验收台账](core-service/acceptance-ledger.md)、[需求追踪](../design/requirements/requirements-coverage.md) |
 | 真实模型、平台、MCP、凭据和用户环境 | [用户验收清单](core-service/user-acceptance.md)、[Provider 验收矩阵](provider-acceptance.md) |
 | CoreService 发布批次与未验证范围 | [发布回归](core-service/release-regression.md)、[依赖核验](core-service/dependency-validation.md)、[候选包历史](../history/releases/core-service/rc2.md) |

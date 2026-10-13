@@ -231,6 +231,9 @@ export interface Schemas {
   ToolExecutionEventPayload: import("./models/ToolExecutionEventPayload").ToolExecutionEventPayload;
   ToolExecutionEvent: import("./models/ToolExecutionEvent").ToolExecutionEvent;
   SubagentEventPayload: import("./models/SubagentEventPayload").SubagentEventPayload;
+  SubagentInvocationEventPayload: import("./models/SubagentInvocationEventPayload").SubagentInvocationEventPayload;
+  SubagentTaskEventPayload: import("./models/SubagentTaskEventPayload").SubagentTaskEventPayload;
+  SubagentMessageEventPayload: import("./models/SubagentMessageEventPayload").SubagentMessageEventPayload;
   SubagentEvent: import("./models/SubagentEvent").SubagentEvent;
   PhaseEventPayload: import("./models/PhaseEventPayload").PhaseEventPayload;
   PhaseEvent: import("./models/PhaseEvent").PhaseEvent;

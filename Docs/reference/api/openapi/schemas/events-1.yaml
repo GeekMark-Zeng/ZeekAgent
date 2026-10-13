@@ -583,14 +583,28 @@ ToolExecutionEvent:
   - payload
   additionalProperties: true
 SubagentEventPayload:
+  oneOf:
+  - $ref: ./events-1.yaml#/SubagentInvocationEventPayload
+  - $ref: ./events-1.yaml#/SubagentTaskEventPayload
+  - $ref: ./events-1.yaml#/SubagentMessageEventPayload
+  discriminator:
+    propertyName: kind
+SubagentInvocationEventPayload:
   type: object
   properties:
+    kind:
+      type: string
+      const: invocation
     invocation_id:
       $ref: ../openapi.yaml#/components/schemas/Id
     parent_invocation_id:
-      $ref: ../openapi.yaml#/components/schemas/Id
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
     agent_name:
-      type: string
+      anyOf:
+      - type: string
+      - type: 'null'
     status:
       $ref: ../openapi.yaml#/components/schemas/RunStatus
     summary:
@@ -601,11 +615,95 @@ SubagentEventPayload:
       type: string
       format: uri-reference
   required:
+  - kind
   - invocation_id
   - parent_invocation_id
   - agent_name
   - status
-  additionalProperties: true
+  - summary
+  - context_url
+  additionalProperties: false
+SubagentTaskEventPayload:
+  type: object
+  properties:
+    kind:
+      type: string
+      const: task
+    action:
+      type: string
+      const: cancel_requested
+    task_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    development_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    status:
+      type: string
+      enum:
+      - queued
+      - running
+      - blocked
+      - succeeded
+      - accepted
+      - failed
+      - cancelling
+      - cancelled
+      - unknown
+    revision:
+      type: integer
+      minimum: 1
+  required:
+  - kind
+  - action
+  - task_id
+  - development_id
+  - status
+  - revision
+  additionalProperties: false
+SubagentMessageEventPayload:
+  type: object
+  properties:
+    kind:
+      type: string
+      const: message
+    action:
+      type: string
+      enum:
+      - message_queued
+      - message_delivered
+    task_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    development_id:
+      $ref: ../openapi.yaml#/components/schemas/Id
+    message_id:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/Id
+      - type: 'null'
+      description: The individually queued message ID; null for cumulative delivery confirmation.
+    message_cursor:
+      type: integer
+      minimum: 1
+      description: Queued message sequence or the durable checkpoint's cumulative delivery cursor.
+  required:
+  - kind
+  - action
+  - task_id
+  - development_id
+  - message_id
+  - message_cursor
+  allOf:
+  - if:
+      properties:
+        action:
+          const: message_queued
+    then:
+      properties:
+        message_id:
+          $ref: ../openapi.yaml#/components/schemas/Id
+    else:
+      properties:
+        message_id:
+          type: 'null'
+  additionalProperties: false
 SubagentEvent:
   type: object
   properties:

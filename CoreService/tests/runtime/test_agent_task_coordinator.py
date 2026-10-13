@@ -121,6 +121,146 @@ async def test_first_completion_is_observable_while_sibling_still_runs(repositor
     await coordinator.close(cancelled=False)
 
 
+async def test_ready_queue_reserves_only_available_shared_capacity(repository):
+    release = asyncio.Event()
+
+    async def execute(task):
+        await release.wait()
+        return {"status": "succeeded"}
+
+    coordinator = AgentTaskCoordinator(
+        repository, execute, run_id="run-1", generation=1, capacity=2
+    )
+    # A synchronous specialist already occupies one of the shared child slots.
+    await coordinator.capacity.acquire()
+    try:
+        for index in range(6):
+            await coordinator.start(str(index), contract(str(index)))
+        assert len(coordinator.workers) == 1
+        assert sum(task.status == "queued" for task in await repository.list()) >= 5
+        coordinator.capacity.release()
+        async with coordinator.lock:
+            await coordinator._schedule()
+        assert len(coordinator.workers) == 2
+    finally:
+        release.set()
+        await coordinator.close(cancelled=True)
+
+
+async def test_ready_queue_prioritizes_dependency_chain_then_fills_released_slot(repository):
+    entered = asyncio.Queue()
+    release = asyncio.Event()
+
+    async def execute(task):
+        await entered.put(task.contract.task)
+        await release.wait()
+        return {"status": "succeeded"}
+
+    coordinator = AgentTaskCoordinator(
+        repository, execute, run_id="run-1", generation=1, capacity=1
+    )
+    coordinator.scheduling_enabled = False
+    await coordinator.start("independent", contract("independent"))
+    critical = await coordinator.start("critical", contract("critical"))
+    await coordinator.start(
+        "downstream", contract("downstream").model_copy(update={"depends_on": [critical.id]})
+    )
+    coordinator.scheduling_enabled = True
+    try:
+        await coordinator.restore()
+        assert await asyncio.wait_for(entered.get(), 2) == "critical"
+        assert len(coordinator.workers) == 1
+        release.set()
+        assert await asyncio.wait_for(entered.get(), 2) == "independent"
+        # Completion alone must never release the dependent assignment.
+        assert entered.empty()
+    finally:
+        await coordinator.close(cancelled=True)
+
+
+async def test_task_listing_preserves_creation_order_instead_of_random_identifiers(
+    repository, monkeypatch
+):
+    identifiers = iter(["task-z", "task-a", "task-m"])
+    monkeypatch.setattr(
+        "zeekagent.persistence.agent_task_repository.new_id", lambda _: next(identifiers)
+    )
+    for name in ("oldest", "middle", "newest"):
+        await repository.create(name, contract(name), "run-1", 1)
+    assert [task.contract.task for task in await repository.list()] == [
+        "oldest",
+        "middle",
+        "newest",
+    ]
+
+
+async def test_priority_cannot_starve_an_older_independent_assignment(repository):
+    entered, release = asyncio.Queue(), asyncio.Queue()
+
+    async def execute(task):
+        await entered.put(task.contract.task)
+        await release.get()
+        return {"status": "succeeded"}
+
+    coordinator = AgentTaskCoordinator(
+        repository, execute, run_id="run-1", generation=1, capacity=1
+    )
+    coordinator.scheduling_enabled = False
+    await coordinator.start("oldest", contract("oldest"))
+    for index in range(5):
+        upstream = await coordinator.start(str(index), contract(f"upstream-{index}"))
+        await coordinator.start(
+            "dependent-" + str(index),
+            contract(f"dependent-{index}").model_copy(update={"depends_on": [upstream.id]}),
+        )
+    coordinator.scheduling_enabled = True
+    try:
+        await coordinator.restore()
+        for index in range(3):
+            assert await asyncio.wait_for(entered.get(), 2) == f"upstream-{index}"
+            await release.put(None)
+        assert await asyncio.wait_for(entered.get(), 2) == "oldest"
+    finally:
+        await coordinator.close(cancelled=True)
+
+
+async def test_cancelling_before_worker_enters_releases_reserved_capacity(repository):
+    coordinator = AgentTaskCoordinator(
+        repository, AsyncMock(), run_id="run-1", generation=1, capacity=1
+    )
+    task = await coordinator.start("one", contract("one"))
+    coordinator.scheduling_enabled = False
+    coordinator.workers[task.id].cancel()
+    await asyncio.gather(coordinator.workers[task.id], return_exceptions=True)
+    assert not coordinator.capacity.locked()
+    await coordinator.close(cancelled=True)
+
+
+async def test_unavailable_execution_lease_does_not_spin_the_local_ready_queue(repository):
+    leases = SimpleNamespace(acquire=AsyncMock(return_value=None))
+    changed = AsyncMock()
+    coordinator = AgentTaskCoordinator(
+        repository,
+        AsyncMock(),
+        run_id="run-1",
+        generation=1,
+        capacity=1,
+        leases=leases,
+        on_changed=changed,
+    )
+    task = await coordinator.start("one", contract("one"))
+    worker = coordinator.workers[task.id]
+    try:
+        await worker
+        if coordinator.dispatcher is not None:
+            await coordinator.dispatcher
+        assert coordinator.workers[task.id] is worker
+        assert leases.acquire.await_count == 1
+        assert changed.await_count == 1
+    finally:
+        await coordinator.close(cancelled=True)
+
+
 async def test_replayed_start_does_not_launch_a_second_child(repository):
     calls = []
 

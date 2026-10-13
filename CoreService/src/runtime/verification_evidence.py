@@ -5,22 +5,83 @@ from typing import Any
 
 from pathspec import GitIgnoreSpec
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncConnection
 
+from zeekagent.domain.agent_tasks import AgentTask
 from zeekagent.domain.operation_receipts import process_receipt
 from zeekagent.domain.operations import Operation
 from zeekagent.domain.processes import Process
 from zeekagent.domain.resources import Message
+from zeekagent.domain.serialization import content_digest
 from zeekagent.domain.verification import (
     VerificationCheck,
     VerificationReport,
     VerificationSettings,
+    enforce_check_requirement,
 )
+from zeekagent.persistence.agent_task_tables import agent_tasks
+from zeekagent.persistence.execution_tables import invocations
 from zeekagent.persistence.history_queries import message_view
 from zeekagent.persistence.operation_tables import operations
 from zeekagent.persistence.process_tables import processes
+from zeekagent.persistence.run_tables import config_snapshots, runs
 from zeekagent.persistence.transactions import Database
 from zeekagent.persistence.working_copy_tables import file_snapshots
 from zeekagent.runtime.development_evidence import prior_evidence_runs
+
+
+async def accepted_child_invocations(
+    connection: AsyncConnection, run_ids: set[str], development_id: str | None
+) -> dict[str, AgentTask]:
+    """Read acceptance and invocation identity together before offering child evidence."""
+    if not development_id:
+        return {}
+    values = await connection.scalars(
+        select(agent_tasks.c.snapshot_json)
+        .join(
+            invocations,
+            invocations.c.id == agent_tasks.c.snapshot_json["invocation_id"].as_string(),
+        )
+        .where(
+            agent_tasks.c.development_id == development_id,
+            agent_tasks.c.run_id.in_(run_ids),
+            agent_tasks.c.snapshot_json["status"].as_string() == "accepted",
+            invocations.c.run_id == agent_tasks.c.run_id,
+            invocations.c.generation == agent_tasks.c.snapshot_json["generation"].as_integer(),
+            invocations.c.status == "succeeded",
+            invocations.c.snapshot_json["kind"].as_string() == "subagent",
+        )
+    )
+    tasks = [AgentTask.model_validate(value) for value in values]
+    return {
+        task.invocation_id: task
+        for task in tasks
+        if task.invocation_id and task.managed_by == "coordinator" and task.execution_epoch > 0
+    }
+
+
+def accepted_child_receipt(task: AgentTask | None, process: Process, operation: Operation) -> bool:
+    if task is None:
+        return False
+    action = operation.normalized_action
+    return (
+        action.get("tool") == "run_validation"
+        and task.baseline_snapshot_id is not None
+        and action.get("capture_config_digest")
+        == content_digest(
+            {
+                "task_id": task.id,
+                "baseline_snapshot_id": task.baseline_snapshot_id,
+                "view": "stable_baseline_and_owned_files",
+            }
+        )
+        and action.get("delegation_task_id") == task.id
+        and action.get("delegation_epoch") == task.execution_epoch
+        and (process.run_id, process.generation, process.invocation_id)
+        == (task.run_id, task.generation, task.invocation_id)
+        and (operation.run_id, operation.generation, operation.invocation_id)
+        == (task.run_id, task.generation, task.invocation_id)
+    )
 
 
 def select_checks(
@@ -125,7 +186,18 @@ async def validate_receipts(
     invocation_id: str,
     reusable_process_ids: frozenset[str] = frozenset(),
     expected_snapshot_digest: str | None = None,
+    expected_capture_config_digest: str | None = None,
 ) -> tuple[VerificationReport, list[dict[str, Any]]]:
+    report = enforce_check_requirement(check, report)
+    if not report.process_ids:
+        if report.status == "passed" and check.requires_process:
+            report = report.model_copy(
+                update={
+                    "status": "blocked",
+                    "summary": "This check requires an actual managed process receipt.",
+                }
+            )
+        return report, []
     async with database.engine.connect() as connection:
         values = (
             list(
@@ -154,11 +226,64 @@ async def validate_receipts(
             if records
             else []
         )
-        compatible: set[str] = set()
+        by_operation = {item["id"]: item for item in operation_values}
+        development_id = await connection.scalar(
+            select(config_snapshots.c.snapshot_json["development_id"].as_string())
+            .join(runs, runs.c.config_snapshot_id == config_snapshots.c.id)
+            .where(runs.c.id == run_id)
+        )
+        children = await accepted_child_invocations(
+            connection, {record.run_id for record in records if record.run_id}, development_id
+        )
+        main_invocations = set(
+            await connection.scalars(
+                select(invocations.c.id).where(
+                    invocations.c.id.in_([record.invocation_id for record in records]),
+                    invocations.c.snapshot_json["kind"].as_string() == "main_agent",
+                )
+            )
+        )
+        owned: set[str] = set()
         for record in records:
-            if record.id not in reusable_process_ids or record.run_id == run_id:
+            value = by_operation.get(record.operation_id)
+            try:
+                operation = Operation.model_validate(value)
+            except ValueError:
                 continue
-            previous = await prior_evidence_runs(connection, run_id, record.execution_context)
+            if (operation.run_id, operation.generation, operation.invocation_id) != (
+                record.run_id,
+                record.generation,
+                record.invocation_id,
+            ):
+                continue
+            if record.invocation_id == invocation_id or (
+                record.id in reusable_process_ids
+                and (
+                    record.invocation_id in main_invocations
+                    or accepted_child_receipt(
+                        children.get(record.invocation_id or ""), record, operation
+                    )
+                    and expected_capture_config_digest is not None
+                    and operation.normalized_action.get("verification_capture_config_digest")
+                    == expected_capture_config_digest
+                )
+            ):
+                owned.add(record.id)
+        compatible: set[str] = set()
+        prior_by_context: dict[str, dict[str, dict[str, Any]]] = {}
+        for record in records:
+            if (
+                record.id not in reusable_process_ids
+                or record.id not in owned
+                or record.run_id == run_id
+            ):
+                continue
+            context_key = content_digest(record.execution_context.model_dump(mode="json"))
+            if context_key not in prior_by_context:
+                prior_by_context[context_key] = await prior_evidence_runs(
+                    connection, run_id, record.execution_context
+                )
+            previous = prior_by_context[context_key]
             source = previous.get(record.run_id or "")
             if (
                 source is None
@@ -166,9 +291,7 @@ async def validate_receipts(
                 or expected_snapshot_digest is None
             ):
                 continue
-            value = next(
-                (item for item in operation_values if item["id"] == record.operation_id), None
-            )
+            value = by_operation.get(record.operation_id)
             try:
                 operation = Operation.model_validate(value)
                 receipt = process_receipt(operation.result, record, operation)
@@ -191,11 +314,9 @@ async def validate_receipts(
                 value["manifest"]["digest"] == expected_snapshot_digest for value in snapshots
             ):
                 compatible.add(record.id)
-    by_operation = {item["id"]: item for item in operation_values}
     valid = len(records) == len(set(report.process_ids)) and all(
-        (record.run_id, record.generation) == (run_id, generation)
-        and (record.invocation_id == invocation_id or record.id in reusable_process_ids)
-        or record.id in compatible
+        record.id in owned
+        and ((record.run_id, record.generation) == (run_id, generation) or record.id in compatible)
         for record in records
     )
     snapshots_valid = all(

@@ -7,6 +7,7 @@ import pytest
 
 from tests.integrations.test_models import chat_stream
 from tests.runtime.background_runs import finish_background_run
+from tests.runtime.developer_streams import developer_stream
 from tests.runtime.test_delegation import transport
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
@@ -41,7 +42,7 @@ async def test_independent_developers_fill_available_slots_without_exceeding_the
             if len(started) == capacity:
                 slots_filled.set()
             await release.wait()
-            return chat_stream()
+            return developer_stream(evidence="Inspected the bounded assignment.")
         tasks = await repository.list()
         if not tasks:
             exposed = next(

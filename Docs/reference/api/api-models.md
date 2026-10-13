@@ -5,7 +5,7 @@ reviewed: 2026-10-13
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.81; 324 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.82; 327 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -2891,16 +2891,47 @@ Additional properties: true. Conditional definitions: none.
 
 ## SubagentEventPayload
 
-Additional properties: true. Conditional definitions: none.
+Type: `({ "kind": "invocation"; "invocation_id": Schemas["Id"]; "parent_invocation_id": (Schemas["Id"] \| null); "agent_name": (string \| null); "status": Schemas["RunStatus"]; "summary": (string \| null); "context_url": string } \| { "kind": "task"; "action": "cancel_requested"; "task_id": Schemas["Id"]; "development_id": Schemas["Id"]; "status": "queued" \| "running" \| "blocked" \| "succeeded" \| "accepted" \| "failed" \| "cancelling" \| "cancelled" \| "unknown"; "revision": number } \| ({ "kind": "message"; "action": "message_queued" \| "message_delivered"; "task_id": Schemas["Id"]; "development_id": Schemas["Id"]; "message_id": (Schemas["Id"] \| null); "message_cursor": number }))`.
+
+## SubagentInvocationEventPayload
+
+Additional properties: false. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
+| kind | yes | `"invocation"` |  |
 | invocation_id | yes | `Schemas["Id"]` |  |
-| parent_invocation_id | yes | `Schemas["Id"]` |  |
-| agent_name | yes | `string` |  |
+| parent_invocation_id | yes | `(Schemas["Id"] \| null)` |  |
+| agent_name | yes | `(string \| null)` |  |
 | status | yes | `Schemas["RunStatus"]` |  |
-| summary | no | `(string \| null)` |  |
-| context_url | no | `string` | format: "uri-reference" |
+| summary | yes | `(string \| null)` |  |
+| context_url | yes | `string` | format: "uri-reference" |
+
+## SubagentTaskEventPayload
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| kind | yes | `"task"` |  |
+| action | yes | `"cancel_requested"` |  |
+| task_id | yes | `Schemas["Id"]` |  |
+| development_id | yes | `Schemas["Id"]` |  |
+| status | yes | `"queued" \| "running" \| "blocked" \| "succeeded" \| "accepted" \| "failed" \| "cancelling" \| "cancelled" \| "unknown"` |  |
+| revision | yes | `number` | minimum: 1 |
+
+## SubagentMessageEventPayload
+
+Additional properties: false. Conditional definitions: allOf.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| kind | yes | `"message"` |  |
+| action | yes | `"message_queued" \| "message_delivered"` |  |
+| task_id | yes | `Schemas["Id"]` |  |
+| development_id | yes | `Schemas["Id"]` |  |
+| message_id | yes | `(Schemas["Id"] \| null)` | The individually queued message ID; null for cumulative delivery confirmation. |
+| message_cursor | yes | `number` | Queued message sequence or the durable checkpoint's cumulative delivery cursor.; minimum: 1 |
 
 ## SubagentEvent
 
@@ -3764,6 +3795,7 @@ Additional properties: false. Conditional definitions: none.
 | instructions | yes | `string` | minLength: 1; maxLength: 32768 |
 | paths | no | `Array<string>` | maxItems: 256 |
 | requires_process | no | `boolean` | default: false |
+| required | no | `boolean` | default: true |
 | enabled | no | `boolean` | default: true |
 
 ## VerificationReport

@@ -95,7 +95,7 @@ Provider 删除前检查当前配置、会话、Agent、活动 Run/Job 和工作
 
 ## API、默认设置与验收边界
 
-当前机器契约为 rc.81：160 个操作、120 条路径、324 个 Schema；完整请求/响应以[OpenAPI](../reference/api/openapi/README.md)和实际 `/openapi.json` 为准。[API 使用说明](../reference/api/api-reference.md)保留通用调用与恢复规则，不在本页重复维护全部接口和字段表。
+当前机器契约为 rc.82：160 个操作、120 条路径、327 个 Schema；完整请求/响应以[OpenAPI](../reference/api/openapi/README.md)和实际 `/openapi.json` 为准。[API 使用说明](../reference/api/api-reference.md)保留通用调用与恢复规则，不在本页重复维护全部接口和字段表。
 
 | 设置 | 默认值 |
 |---|---:|

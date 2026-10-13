@@ -24,7 +24,7 @@ async def setup_review(execution, tmp_path, *, native=True):
 
 
 @pytest.mark.parametrize("native", [True, False])
-async def test_prose_report_is_formatted_without_repeating_completed_tools(
+async def test_prose_report_is_formatted_without_repeating_tools_or_creating_a_success_outcome(
     execution, tmp_path, native
 ):
     session = await setup_review(execution, tmp_path, native=native)
@@ -50,10 +50,12 @@ async def test_prose_report_is_formatted_without_repeating_completed_tools(
 
     transport(execution, respond)
     run = await start(execution, session)
-    assert run.status == "succeeded"
+    assert run.status == "waiting_input"
     assert report_calls == 3
     verify = next(phase for phase in run.phases if phase.phase == "verify")
-    assert verify.details["reports"]["review"]["report"]["status"] == "passed"
+    result = verify.details["reports"]["review"]["report"]
+    assert result["status"] == "blocked"
+    assert "formatting" in result["summary"]
     attempts = await ExecutionReads(execution[0].database).page(
         run.id, "attempts", limit=50, cursor=None, snapshot_cursor=None
     )
@@ -157,8 +159,10 @@ async def test_hallucinated_execution_tool_during_formatting_is_never_dispatched
 
     transport(execution, respond)
     run = await start(execution, session)
-    assert run.status == "succeeded"
+    assert run.status == "waiting_input"
     assert report_calls == 4
+    verify = next(phase for phase in run.phases if phase.phase == "verify")
+    assert verify.details["reports"]["review"]["report"]["status"] == "blocked"
     assert not (tmp_path / "project" / "unexpected.txt").exists()
     attempts = await ExecutionReads(execution[0].database).page(
         run.id, "attempts", limit=50, cursor=None, snapshot_cursor=None
@@ -188,7 +192,7 @@ async def test_reformatted_pass_still_requires_real_command_evidence(execution, 
         if schema_name(payload) == "VerificationReport":
             report_calls += 1
             if report_calls == 1:
-                return chat_stream()
+                return json_stream({**report(), "affected_paths": ["../outside.py"]})
             return tool_stream([("VerificationReport", report())])
         return chat_stream()
 

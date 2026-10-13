@@ -46,6 +46,8 @@ Build 不是严格只有一个 Agent：它保留 `researcher`、`tester`、`code
 
 每个合约包含任务目标、验收条件、非目标、输入来源、依赖和精确文件范围。主 Agent 通常负责共享接口、包清单与整合文件。依赖只在上游成果明确验收后释放；某项完成或阻塞时即可处理，其他独立任务继续。完成子任务并不表示全局完成。
 
+developer 使用 `DeveloperReport` 交付：按服务分配的 `criterion-1` 等稳定位置标识逐项报告验收、证据、失败项和风险。`ready` 要求所有分配的条件都声明通过且有证据描述；服务继续核对引用进程属于该任务、Invocation、Run 代次和执行 epoch，并核对真实结果。结构合法或进程退出码为 0 都不自动授予 `accepted`；主 Agent 仍须判断覆盖和整合。报告不改变文件合同，真实改动以 Operation 与归属记录为准。
+
 子 Agent 输入只包含必要任务事实、稳定输入和已验收依赖，不复制整个父会话或兄弟任务的工具历史。共有接口由主 Agent 协调；子 Agent 不直接互相指挥。上下文消息不会隐式扩大文件范围、权限或合约。
 
 源码依据：`CoreService/src/builtin/build_mode_prompts.py`、`runtime/agent_task_coordinator.py`、`runtime/task_dependencies.py`、`runtime/task_read_view.py`。
@@ -63,7 +65,11 @@ UltraBuild 开发合约使用 `start_agent_task` 返回持久句柄，由服务�
 
 这里只有一个子 Agent 并发设置；全服务模型容量不是第二个子 Agent 上限。实际执行还受就绪依赖、运行时间、权限和后端支持限制；提高某一配置不意味着所有任务必须满额运行。配置在任务接受时冻结，模式切换不凭空增加预算。
 
+调度器先预留共享容量再建立 worker；未获名额的工作留在持久队列，不创建只等待信号量的 worker。就绪任务优先考虑依赖最长路径和可解锁的下游数量，同分按首次持久事件顺序；连续被其他任务超越三次的就绪任务优先，避免长期排队。优先级不越过显式依赖验收。这里用依赖结构估计关键性，没有预测任务分钟数；防饥饿计数在协调器重启后重新累计。
+
 事件和定向消息持久化、幂等并带版本/代次校验，在安全模型边界投递。主 Agent 只接收有界事件摘要，完整结果按需取回；子任务读取必要依赖摘要而不是无限共享上下文。worker 使用心跳、租约和递增许可，过期 worker 不能继续派发或提交状态。
+
+任务工具默认列出简短状态，明确指定 `task_ids` 时才取完整交付。UltraBuild 主、子模型使用 65,536 Token 的软工作上下文目标，按配置比例提前摘要；当前用户约束、最新工具组和未处理协调消息受到保护，必要时可扩展至模型真实窗口。子任务按自己的任务检索记忆；重复无进展时先改变方法，再持久报告协调者。详见[上下文说明](../../implementation/core-service/context-and-storage.md)。
 
 源码依据：`CoreService/src/domain/models.py`、`runtime/delegation.py`、`runtime/driver.py`、`runtime/agent_task_tools.py`、`runtime/agent_task_scheduler.py`、`runtime/task_mailbox.py`、`persistence/agent_task_leases.py`。
 
@@ -91,8 +97,16 @@ UltraBuild → Build 时，原 developer 保存状态与归属，主 Agent 取�
 
 验证以实际过程回执、检查覆盖和输入快照为依据。局部稳定快照的测试不等于最终整合版本通过；修复后只重做失败、受影响或已过期的必要检查。最终需要成果满足验收、必要子任务验收、活动写入收束、未知效果核对和整合验证。回答结束与开发任务验收完成分别判断。
 
+每项适用检查默认 `required=true`。路径选择器和启用设置由服务决定适用性；模型不能把必需检查自行标为 `skipped`，缺少环境、工具或覆盖应为 `blocked`。只有显式可选检查可跳过。缺失、失败、受阻或过期的必需证据阻止开发目标完成；用户可选择结束并取得限制说明，但目标保持未完成，文件归属不会因此提前释放。安全切换保留必需检查清单，检查合同变化时重新核验。
+
+同一开发任务的后续信息性回复不会清除此前未满足的检查，也不因此强制启动新一轮模型验证。结算按该任务、会话和已准入执行顺序归并持久阶段记录：旧 `tests` 失败不能被新 `review` 通过覆盖，也不能被可选跳过解除。后续真实有效的同名检查可按新的冻结合同解除义务，不要求用户永远沿用旧说明；复用旧报告时仍须匹配检查合同摘要。没有报告的中断必须有后续实际完整验证才解除，独立新任务不继承旧任务义务。
+
+同一开发任务已验收子任务的固定快照命令可作为候选证据。服务核对当前任务执行 epoch、基线、真实进程和 Operation、完整输入树、工作区捕获策略；验证者仍判断测试覆盖与外部环境。不同整合版本、未验收子任务或旧执行代次不能复用。进程报告在任意输入树变化后保守失效；没有实现任意命令的精细依赖推导。
+
+当前自动验证仍在普通开发任务结算后进行；尚未加入自动组件交付验证 DAG。已经稳定的独立验证可以显式委派并与其他工作重叠，最终整合检查仍保留。本轮确定性测量与未覆盖边界见[优化验证记录](../../verification/core-service/ultrabuild-optimization-2026-10-13.md)。
+
 保留恢复、分叉、回放和交接需要的历史/检查点；完成后的冗余记录按当前留存策略裁剪。用户明确要求发布前不维护旧软件格式，已删除旧内置 `build` 入口、`file_tool_version` 路由、v39 迁移和 Alembic 升级链；正常当前任务历史恢复仍须保留。
 
 本机异步调度机制已实现，不包含多机器共享队列。现有机制和定向回归不证明固定提速百分比；性能收益须在相同需求、代码、模型、推理设置及验收条件下测量。microVM 是后续必需但暂缓的独立能力，尚未成为当前执行后端。
 
-源码依据：`CoreService/src/runtime/scoped_commands.py`、`runtime/command_publication.py`、`runtime/verification_graph.py`、`application/development_completion.py`；历史依据为 `Docs/implementation/core-service/concurrent-commands.md`、`pre-release-cleanup.md` 和 `architecture/microvm-sandbox-roadmap.md`。
+源码依据：`CoreService/src/runtime/scoped_commands.py`、`runtime/command_publication.py`、`runtime/verification_graph.py`、`runtime/verification_reuse.py`、`application/development_completion.py`；相关资料见[并行命令](../../implementation/core-service/concurrent-commands.md)、[发布前清理记录](../../history/core-service/features/pre-release-cleanup.md)和[microVM 路线图](../../roadmap/microvm-sandbox.md)。

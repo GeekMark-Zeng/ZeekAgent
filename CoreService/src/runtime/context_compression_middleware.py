@@ -23,7 +23,7 @@ from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.runs import Run, RunConfiguration
 from zeekagent.domain.serialization import canonical_json, content_digest, new_id
 from zeekagent.runtime.context_limits import ContextInputLimit, estimate_input
-from zeekagent.runtime.context_partition import ContextGroup, partition_context
+from zeekagent.runtime.context_partition import ContextGroup, partition_context, protected_message
 from zeekagent.runtime.context_records import context_records
 from zeekagent.runtime.context_state_update import replace_model_context
 from zeekagent.runtime.context_summary_projection import restore_summary_sources
@@ -42,10 +42,13 @@ class ContextCompressionMiddleware(AgentMiddleware[AgentState[Any], Any]):
         configuration: RunConfiguration,
         observer: ModelObserver,
         runner: SummaryRunner,
+        *,
+        working_input_limit: int | None = None,
     ) -> None:
         self.artifacts, self.run, self.configuration = artifacts, run, configuration
         self.observer, self.runner = observer, runner
         self.settings = ContextSettings.model_validate(configuration.context)
+        self.working_input_limit = working_input_limit
 
     async def awrap_model_call(
         self,
@@ -95,10 +98,12 @@ class ContextCompressionMiddleware(AgentMiddleware[AgentState[Any], Any]):
                 else response
             )
 
+        # This cheap lower bound avoids grouping small requests. The partitioner raises the
+        # soft trigger for oversized protected input and keeps headroom after each summary.
         # The effective input allowance already reserves output for shared-window profiles.
         if not self.settings.automatic_compression or (
             estimate_input([list(messages)], {}).total + overhead
-            < limit * self.settings.trigger_fraction
+            < min(limit, self.working_input_limit or limit) * self.settings.trigger_fraction
         ):
             return await dispatch(list(messages))
         groups: list[list[AnyMessage]] = []
@@ -138,7 +143,7 @@ class ContextCompressionMiddleware(AgentMiddleware[AgentState[Any], Any]):
                     key=key,
                     turn_ids=turn_ids or (self.run.turn_id,),
                     tokens=estimate_input([list(group)], {}).total,
-                    user_input=isinstance(group[0], HumanMessage),
+                    user_input=protected_message(group[0], messages),
                 )
             )
         summary_binding = self.configuration.summary_binding or binding
@@ -155,6 +160,7 @@ class ContextCompressionMiddleware(AgentMiddleware[AgentState[Any], Any]):
             output_reserve=0,
             summary_output_limit=summary_binding.profile.max_output_tokens,
             settings=self.settings,
+            working_input_limit=self.working_input_limit,
         )
         if plan.blocked:
             self.observer.context_diagnostics.append(
@@ -296,6 +302,9 @@ class ContextCompressionMiddleware(AgentMiddleware[AgentState[Any], Any]):
                     "source_message_ids": [item.id for item in references],
                     "summary_tokens": int(count_tokens_approximately([projected[0]])),
                     "fact_group_ids": list(plan.fact_group_ids),
+                    "working_input_limit": self.working_input_limit,
+                    "input_tokens_before": sum(item.tokens for item in identities) + overhead,
+                    "input_tokens_after": estimate,
                 },
             )
         )

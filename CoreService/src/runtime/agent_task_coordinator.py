@@ -1,8 +1,10 @@
 """Service-owned asynchronous children leave the parent as the sole coordination decision line."""
 
 import asyncio
+import logging
 from collections.abc import Awaitable, Callable
 from contextvars import Context
+from functools import partial
 from typing import Any, Literal
 
 from sqlalchemy.ext.asyncio import AsyncConnection
@@ -11,8 +13,10 @@ from zeekagent.domain.agent_tasks import AgentTask, AgentTaskContract, needs_tas
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.persistence.agent_task_leases import TaskLease, TaskLeaseStore
 from zeekagent.persistence.agent_task_repository import AgentTaskRepository, TaskMutation
+from zeekagent.runtime.agent_task_priority import ReadyTaskOrder
 
 TaskExecution = Callable[[AgentTask], Awaitable[dict[str, Any]]]
+logger = logging.getLogger(__name__)
 
 
 class AgentTaskCoordinator:
@@ -40,6 +44,9 @@ class AgentTaskCoordinator:
         self.settle_result = settle_result
         self.held_leases: dict[str, TaskLease] = {}
         self.capacity = asyncio.Semaphore(capacity)
+        self.ready_order = ReadyTaskOrder()
+        self.dispatcher: asyncio.Task[None] | None = None
+        self.lease_waiting: set[str] = set()
         self.workers: dict[str, asyncio.Task[None]] = {}
         self.changed = asyncio.Event()
         self.lock = asyncio.Lock()
@@ -69,22 +76,56 @@ class AgentTaskCoordinator:
             await self.signal(task.id)
             return task
 
-    async def _schedule(self) -> None:
+    async def _schedule(self, *, retry_leases: bool = True) -> None:
         if self.closed or not self.scheduling_enabled:
             return
+        if retry_leases:
+            self.lease_waiting.clear()
         tasks = await self.repository.list()
         accepted = {task.id for task in tasks if task.status == "accepted"}
-        for task in tasks:
-            worker = self.workers.get(task.id)
-            if (
-                task.status == "queued"
-                and (worker is None or worker.done())
-                and set(task.contract.depends_on) <= accepted
-            ):
-                # A child must not inherit a tools-node scratchpad or a database transaction.
-                self.workers[task.id] = asyncio.create_task(
+        ready = [
+            task
+            for task in tasks
+            if task.status == "queued"
+            and task.id not in self.lease_waiting
+            and (task.id not in self.workers or self.workers[task.id].done())
+            and set(task.contract.depends_on) <= accepted
+        ]
+        while ready and not self.capacity.locked():
+            task = self.ready_order.rank(tasks, ready)[0]
+            capacity = self.capacity
+            # No await can intervene between the availability check and immediate acquisition.
+            # Synchronous specialists and durable children still share this one semaphore.
+            await capacity.acquire()
+            try:
+                worker = asyncio.create_task(
                     self._run(task.id), name="agent-task:" + task.id, context=Context()
                 )
+            except BaseException:
+                capacity.release()
+                raise
+            self.workers[task.id] = worker
+            worker.add_done_callback(
+                partial(self._worker_finished, capacity),
+                context=Context(),
+            )
+            self.ready_order.admitted(task.id, ready)
+            ready = [candidate for candidate in ready if candidate.id != task.id]
+
+    def _worker_finished(self, capacity: asyncio.Semaphore, worker: asyncio.Task[None]) -> None:
+        # A callback also releases a reservation cancelled before the coroutine first executes.
+        capacity.release()
+        if not self.closed and (self.dispatcher is None or self.dispatcher.done()):
+            self.dispatcher = asyncio.create_task(
+                self._refill(), name="agent-task-dispatch", context=Context()
+            )
+
+    async def _refill(self) -> None:
+        try:
+            async with self.lock:
+                await self._schedule(retry_leases=False)
+        except Exception:
+            logger.exception("Ready task dispatch will retry from its persisted queue.")
 
     async def _run(self, identifier: str) -> None:
         if self.leases is not None:
@@ -97,67 +138,69 @@ class AgentTaskCoordinator:
         task: AgentTask | None = None
         heartbeat: asyncio.Task[None] | None = None
         lease: TaskLease | None = None
+        changed = True
         try:
-            async with self.capacity:
-                async with self.lock:
-                    task = await self.repository.get(identifier)
-                    if task.status != "queued" or not self.scheduling_enabled:
-                        return
-                    accepted = {
-                        value.id
-                        for value in await self.repository.list()
-                        if value.status == "accepted"
-                    }
-                    if not set(task.contract.depends_on) <= accepted:
-                        return
-                    if self.leases is not None:
-                        lease = await self.leases.acquire(
-                            identifier,
-                            reconciled=bool(task.result.get("restart_reconciled")),
-                        )
-                        if lease is None:
-                            return
-                        self.held_leases[identifier] = lease
-                    task = await self.repository.change(
-                        identifier,
-                        task.revision,
-                        status="running",
-                        execution_epoch=task.execution_epoch + 1,
-                        run_id=self.run_id,
-                        generation=self.generation,
-                        mutation=self.settle_result if lease is not None else None,
-                    )
-                if lease is not None:
-                    heartbeat = asyncio.create_task(self._heartbeat(lease, asyncio.current_task()))
-                result = await self.execute(task)
-                if (
-                    lease is not None
-                    and self.leases is not None
-                    and not await self.leases.valid(identifier, lease.token, live=False)
-                ):
-                    return
-                status = result.get("status", "failed")
-                outcome = (
-                    "succeeded"
-                    if status == "succeeded"
-                    else (
-                        "blocked"
-                        if status in {"blocked", "waiting_input", "waiting_approval"}
-                        else "unknown"
-                        if status == "unknown"
-                        else "failed"
-                    )
-                )
+            async with self.lock:
                 task = await self.repository.get(identifier)
-                if task.status == "cancelling" and outcome != "unknown":
-                    outcome = "cancelled"
-                await self.repository.change(
+                if task.status != "queued" or not self.scheduling_enabled:
+                    return
+                accepted = {
+                    value.id for value in await self.repository.list() if value.status == "accepted"
+                }
+                if not set(task.contract.depends_on) <= accepted:
+                    return
+                if self.leases is not None:
+                    lease = await self.leases.acquire(
+                        identifier,
+                        reconciled=bool(task.result.get("restart_reconciled")),
+                    )
+                    if lease is None:
+                        # Retry only on a scheduler tick or new coordination action, not in a
+                        # completion/refill loop while another owner holds the execution lease.
+                        self.lease_waiting.add(identifier)
+                        changed = False
+                        return
+                    self.held_leases[identifier] = lease
+                task = await self.repository.change(
                     identifier,
                     task.revision,
-                    status=outcome,
-                    result=result,
-                    mutation=self.settle_result,
+                    status="running",
+                    execution_epoch=task.execution_epoch + 1,
+                    run_id=self.run_id,
+                    generation=self.generation,
+                    mutation=self.settle_result if lease is not None else None,
                 )
+            if lease is not None:
+                heartbeat = asyncio.create_task(self._heartbeat(lease, asyncio.current_task()))
+            result = await self.execute(task)
+            if (
+                lease is not None
+                and self.leases is not None
+                and not await self.leases.valid(identifier, lease.token, live=False)
+            ):
+                return
+            status = result.get("status", "failed")
+            outcome = (
+                "succeeded"
+                if status == "succeeded"
+                else (
+                    "blocked"
+                    if status in {"blocked", "waiting_input", "waiting_approval"}
+                    else "unknown"
+                    if status == "unknown"
+                    else "failed"
+                )
+            )
+            task = await self.repository.get(identifier)
+            if task.status == "cancelling" and outcome != "unknown":
+                outcome = "cancelled"
+            await self.repository.change(
+                identifier,
+                task.revision,
+                status=outcome,
+                result=result,
+                mutation=self.settle_result,
+            )
         except asyncio.CancelledError:
             if (
                 lease is not None
@@ -207,7 +250,7 @@ class AgentTaskCoordinator:
                 mutation=self.settle_result if lease is not None else None,
             )
         finally:
-            publish = True
+            publish = changed
             if heartbeat is not None:
                 heartbeat.cancel()
                 await asyncio.gather(heartbeat, return_exceptions=True)
@@ -427,6 +470,8 @@ class AgentTaskCoordinator:
 
     async def close(self, *, cancelled: bool = True) -> None:
         self.closed = True
+        if self.dispatcher is not None:
+            await self.dispatcher
         workers = list(self.workers.values())
         if cancelled:
             for worker in workers:

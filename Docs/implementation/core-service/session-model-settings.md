@@ -17,6 +17,6 @@ reviewed: 2026-10-13
 
 当前 `current-3` 数据库在初始建表时包含可空 `reasoning_effort` 列，没有 `0036_session_reasoning` 或任何旧数据库升级流程。会话更新只改变之后接受的轮次，已接受 Run 的冻结配置不重写。
 
-创建请求可省略此可选字段，PATCH 省略表示保持原值；这是当前接口语义。严格客户端应使用当前 rc.81 契约：160 个操作、120 条路径、324 个公开模型。rc.75 引入该字段时的数量仅属于[接口演进历史](../../reference/api/breaking-changes.md)。
+创建请求可省略此可选字段，PATCH 省略表示保持原值；这是当前接口语义。严格客户端应使用当前 rc.82 契约：160 个操作、120 条路径、327 个公开模型。rc.75 引入该字段时的数量仅属于[接口演进历史](../../reference/api/breaking-changes.md)。
 
 验证入口：[会话思考强度测试](../../../CoreService/tests/api/test_session_reasoning.py)覆盖首轮/PATCH、模型调用参数、Context、冻结、独立会话、校验和分叉。旧升级测试已随升级链删除，不属于当前验证入口。

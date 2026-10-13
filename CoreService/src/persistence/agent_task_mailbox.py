@@ -16,6 +16,7 @@ from zeekagent.domain.agent_tasks import (
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.events import EventDraft
 from zeekagent.domain.serialization import new_id, utc_now
+from zeekagent.domain.subagent_events import SubagentMessageEventPayload
 from zeekagent.persistence.agent_task_mailbox_tables import (
     agent_task_message_receipts as receipts,
 )
@@ -200,12 +201,13 @@ class AgentTaskMailbox:
                         run_id=task.run_id,
                         generation=task.generation,
                         invocation_id=task.invocation_id,
-                        payload={
-                            "action": "message_delivered",
-                            "task_id": task.id,
-                            "development_id": task.development_id,
-                            "message_cursor": cursor,
-                        },
+                        payload=SubagentMessageEventPayload(
+                            action="message_delivered",
+                            task_id=task.id,
+                            development_id=task.development_id,
+                            message_id=None,
+                            message_cursor=cursor,
+                        ).model_dump(mode="json"),
                     )
                 )
 

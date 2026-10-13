@@ -1,7 +1,5 @@
 """User-facing task supervision without granting new assignment or filesystem scope."""
 
-from typing import Any
-
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
 from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
@@ -16,6 +14,10 @@ from zeekagent.domain.agent_tasks import (
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.events import EventDraft
 from zeekagent.domain.runs import Run
+from zeekagent.domain.subagent_events import (
+    SubagentMessageEventPayload,
+    SubagentTaskEventPayload,
+)
 from zeekagent.persistence.agent_task_mailbox import AgentTaskMailbox
 from zeekagent.persistence.agent_task_repository import AgentTaskRepository
 from zeekagent.persistence.agent_task_tables import agent_tasks
@@ -136,7 +138,16 @@ class AgentTaskService:
                 expected_generation=request.expected_generation,
             )
             await self._event(
-                transaction, run, task, action="message_queued", message_id=message.id
+                transaction,
+                run,
+                task,
+                SubagentMessageEventPayload(
+                    action="message_queued",
+                    task_id=task.id,
+                    development_id=task.development_id,
+                    message_id=message.id,
+                    message_cursor=message.sequence,
+                ),
             )
             return MutationResult(
                 status_code=200,
@@ -179,7 +190,18 @@ class AgentTaskService:
                 await AgentTaskRepository(self.database, task.development_id)._event(
                     transaction.connection, task
                 )
-            await self._event(transaction, run, task, action="cancel_requested")
+            await self._event(
+                transaction,
+                run,
+                task,
+                SubagentTaskEventPayload(
+                    action="cancel_requested",
+                    task_id=task.id,
+                    development_id=task.development_id,
+                    status=task.status,
+                    revision=task.revision,
+                ),
+            )
             return MutationResult(
                 status_code=200,
                 body=task.model_dump(mode="json"),
@@ -196,7 +218,11 @@ class AgentTaskService:
         )
 
     async def _event(
-        self, transaction: Transaction, run: Run, task: AgentTask, **details: Any
+        self,
+        transaction: Transaction,
+        run: Run,
+        task: AgentTask,
+        payload: SubagentTaskEventPayload | SubagentMessageEventPayload,
     ) -> None:
         await transaction.append_event(
             EventDraft(
@@ -206,12 +232,6 @@ class AgentTaskService:
                 run_id=run.id,
                 generation=run.generation,
                 invocation_id=task.invocation_id,
-                payload={
-                    "task_id": task.id,
-                    "development_id": task.development_id,
-                    "status": task.status,
-                    "revision": task.revision,
-                    **details,
-                },
+                payload=payload.model_dump(mode="json"),
             )
         )

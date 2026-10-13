@@ -8,6 +8,7 @@ import pytest
 
 from tests.integrations.test_models import chat_stream
 from tests.runtime.background_runs import finish_background_run
+from tests.runtime.developer_streams import developer_stream
 from tests.runtime.test_delegation import transport
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
@@ -156,7 +157,7 @@ async def test_main_accepts_fast_native_child_before_slow_sibling_finishes(execu
             if not any(message["role"] == "tool" for message in payload["messages"]):
                 name = "slow.txt" if slow else "fast.txt"
                 return tool_stream([("write_file", {"path": name, "content": name})])
-            return chat_stream()
+            return developer_stream(evidence="Created the assigned file.")
         parent_calls += 1
         assert parent_calls < 30, payload
         tasks = await repository.list()
@@ -239,7 +240,7 @@ async def test_blocked_native_child_resumes_its_checkpoint_and_original_invocati
             if len(tools) == 1:
                 assert "VALUE_FROM_COORDINATOR" in json.dumps(tools)
                 return tool_stream([("write_file", {"path": "value.txt", "content": "correct"})])
-            return chat_stream()
+            return developer_stream(evidence="Used the coordinator-provided value.")
         parent_calls += 1
         assert parent_calls < 20, payload
         tasks = await repository.list()
@@ -337,7 +338,7 @@ async def test_main_takeover_can_publish_an_accepted_input_to_waiting_child(exec
                 return tool_stream(
                     [("write_file", {"path": "downstream.txt", "content": "used input"})]
                 )
-            return chat_stream()
+            return developer_stream(evidence="Read and consumed the accepted upstream input.")
         parent_calls += 1
         assert parent_calls < 30, payload
         tasks = await repository.list()

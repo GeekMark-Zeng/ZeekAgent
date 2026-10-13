@@ -36,8 +36,8 @@ reviewed: 2026-10-13
 
 取消使用同样的版本头、幂等键，以及 `expected_revision` 和 `expected_generation`。成功响应表示取消请求已持久化，后续由调度器安全收束；界面不能提前标记为已停止或已验收。已经完成的修改保留，未知副作用仍需要恢复处理。
 
-任务变更复用 `subagent.event`，包含任务身份、开发任务身份、修订号和状态；消息排队／送达和取消等变化会触发客户端刷新。`run.status` 新增 `awaiting_children`：父 Run 等待后台子任务时仍为 `running`，不伪造用户问题，也不提前结束运行。客户端区分此标志与状态不变的心跳，保持活跃耗时、停止和安全模式切换入口。
+取消请求和消息排队／送达复用 `subagent.event`，以 `kind=task/message` 区分任务状态/修订与消息累计游标；调用变化使用 `kind=invocation`。普通任务状态流转还保留在持久任务协调日志中。通知会触发客户端刷新，完整分支见[SSE 参考](api-events.md)。`run.status` 新增 `awaiting_children`：父 Run 等待后台子任务时仍为 `running`，不伪造用户问题，也不提前结束运行。客户端区分此标志与状态不变的心跳，保持活跃耗时、停止和安全模式切换入口。
 
 Studio 通过子 Agent 标签打开对应会话；上下文、轨迹及底部 Token 跟随所打开的 Agent。独立执行详情面板已删除。上表为服务 API 能力，不表示每个监督操作都有独立 UI 按钮。所有客户端请求及事件经 Rust 桥接，React 不直接访问服务。
 
-机器契约见[模块化 OpenAPI](openapi/openapi.yaml)及[内聚 JSON](openapi/openapi.json)。当前 rc.81 共 160 个操作、120 条路径、324 个模型。异步调度的收益须用相同任务、模型和验收条件另行度量，接口测试不代表实际提速比例。
+机器契约见[模块化 OpenAPI](openapi/openapi.yaml)及[内聚 JSON](openapi/openapi.json)。当前 rc.82 共 160 个操作、120 条路径、327 个模型。异步调度的收益须用相同任务、模型和验收条件另行度量，接口测试不代表实际提速比例。

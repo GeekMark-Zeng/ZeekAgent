@@ -42,6 +42,7 @@ from zeekagent.runtime.agent_policy import AgentDispatchGate, AgentPolicy
 from zeekagent.runtime.context import ContextAssembler
 from zeekagent.runtime.context_compression_middleware import ContextCompressionMiddleware
 from zeekagent.runtime.context_limits import is_context_overflow
+from zeekagent.runtime.context_partition import ULTRABUILD_WORKING_INPUT_LIMIT
 from zeekagent.runtime.context_tool_middleware import ContextToolMiddleware
 from zeekagent.runtime.continuation import consume_continuation, read_continuation, restore_observer
 from zeekagent.runtime.delegation import Delegation
@@ -394,6 +395,9 @@ class RunDriver:
                             configuration,
                             observer,
                             SummaryRunner(self, run, configuration, observer, control.scope),
+                            working_input_limit=ULTRABUILD_WORKING_INPUT_LIMIT
+                            if configuration.collaboration_mode == "ultrabuild"
+                            else None,
                         )
                     )
                     if configuration.tracks_workflow_guidance:

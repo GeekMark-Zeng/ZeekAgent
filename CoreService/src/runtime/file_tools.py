@@ -159,6 +159,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
         )
         self.mcp_bindings = {item.tool.id: item for item in configuration.mcp_tools}
         self.file_lock = asyncio.Lock()
+        self.read_view_lock = asyncio.Lock()
         self.active_call: ContextVar[FileMutationCall | None] = ContextVar(
             "file_call", default=None
         )
@@ -653,9 +654,9 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                 Limits.model_validate(self.configuration.limits).tool_timeout_seconds
             )
             if self.read_view is not None and name in READ_TOOLS | GIT_READ_TOOLS:
-                view = self.read_view
-                await owned_thread(lambda: view.refresh(control), control)
-                files = view.files
+                # Dispatch refreshed this view under the workspace lock; tool_lock retains
+                # the private view lock until this read and its persisted receipt settle.
+                files = self.read_view.files
             if name in WRITE_TOOLS:
                 if self.instructions is not None:
                     pending = await self.instructions.before_write(
@@ -1049,16 +1050,22 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
 
     @asynccontextmanager
     async def tool_lock(self, name: str):  # type: ignore[no-untyped-def]
-        if self.uses_file_lock(name):
+        if self.private_read_tool(name):
+            async with self.read_view_lock:
+                yield
+        elif self.uses_file_lock(name):
             async with self.file_lock:
                 yield
         else:
             yield
 
+    def private_read_tool(self, name: str) -> bool:
+        return self.read_view is not None and name in READ_TOOLS | GIT_READ_TOOLS
+
     def uses_file_lock(self, name: str) -> bool:
         from zeekagent.runtime.mcp_tools import writable_container
 
-        if name == "run_shell":
+        if name == "run_shell" or self.private_read_tool(name):
             # Shell dispatch locks only live effects; snapshot processes must not hold this lock.
             return False
         if self.configuration.collaboration_mode != "none" and name in self.mcp_bindings:
@@ -1101,7 +1108,21 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                         state.source_message_id,
                         apply_pending=self.configuration.inline_workflow_guidance,
                     )
-            await self.authorize(call["name"], call["args"])
+            if self.private_read_tool(call["name"]):
+                async with self.file_lock:
+                    await self.authorize(call["name"], call["args"])
+                    if not (
+                        call["name"] == "read_file"
+                        and str(call["args"].get("path", "")).startswith("skill://")
+                    ):
+                        view = self.read_view
+                        assert view is not None
+                        control = CaptureControl(
+                            Limits.model_validate(self.configuration.limits).tool_timeout_seconds
+                        )
+                        await owned_thread(lambda: view.refresh(control), control)
+            else:
+                await self.authorize(call["name"], call["args"])
             if call["name"] not in WRITE_TOOLS:
                 await self.event(call, attempt.id, "running")
             value = await handler(request)

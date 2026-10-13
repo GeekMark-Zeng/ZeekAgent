@@ -17,6 +17,7 @@ class VerificationCheck(StrictModel):
     instructions: Text
     paths: Annotated[list[str], Field(max_length=256)] = Field(default_factory=lambda: ["**"])
     requires_process: StrictBool = False
+    required: StrictBool = True
     enabled: StrictBool = True
 
     @field_validator("paths")
@@ -62,3 +63,17 @@ class VerificationReport(StrictModel):
         if self.status == "failed" and not self.findings:
             raise ValueError("A failed verification requires actionable findings.")
         return self
+
+
+def enforce_check_requirement(
+    check: VerificationCheck, report: VerificationReport
+) -> VerificationReport:
+    """Only configured optional checks can be waived by a specialist."""
+    if check.required and report.status == "skipped":
+        return report.model_copy(
+            update={
+                "status": "blocked",
+                "summary": ("This required check cannot be skipped. " + report.summary)[:32768],
+            }
+        )
+    return report

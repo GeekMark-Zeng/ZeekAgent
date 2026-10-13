@@ -9,11 +9,17 @@ reviewed: 2026-10-13
 
 订阅入口为 `GET /api/v1/events`，响应 `text/event-stream`。每个 `data` 为一个 ServerEvent JSON 对象；这是持续的 SSE 文本流，不是 JSON 数组。`x-json-event-schema` 仅帮助工具找到 JSON 载荷定义，OpenAPI 3.1 不会因此自动校验整段流。完整订阅参数见 [API 参考](operations.md#streamevents)。
 
-## 已知契约差异：subagent.event
+## 子任务事件的三个分支
 
-2026-10-13 文档核查发现，当前 OpenAPI 的 `SubagentEventPayload` 描述的是带 `invocation_id`、`parent_invocation_id`、`agent_name` 和 Run 状态的调用事件；实际服务还以同一 `subagent.event` 类型发送开发子任务生命周期及消息送达事件，它们使用 `task_id`、`development_id`、任务状态/修订或 `action`/`message_cursor`，不保证含上述调用字段。
+API rc.82 的 `SubagentEventPayload` 使用必填 `kind` 区分三个严格载荷，不再让任务消息事件套用调用事件字段：
 
-证据入口：[任务生命周期生产点](../../../CoreService/src/application/agent_tasks.py)、[消息送达生产点](../../../CoreService/src/persistence/agent_task_mailbox.py)。因此下表的单一载荷模型不能代表所有当前子任务通知；消费者应区分任务身份和调用身份，不能强行将任务状态当成 RunStatus，也不能把此处文档核对当作载荷契约已修复。本轮只整理文档，保留机器规范原字节，未修改事件生产或公共 Schema。
+| kind | 内容 | 约束 |
+|---|---|---|
+| `invocation` | Invocation 身份、父调用、Agent 名称、Run 状态、摘要和上下文地址 | 不包含任务消息游标。 |
+| `task` | `cancel_requested`、task/development 身份、任务状态及修订号 | 这一分支表示任务取消请求；普通任务状态流转保留在持久任务协调日志中。 |
+| `message` | `message_queued` 或 `message_delivered`、task/development 身份及消息游标 | 排队含具体 message_id；送达确认的 message_id 为 null，游标表示检查点确认后的累计进度。 |
+
+生产者使用严格模型，三个分支均拒绝无关字段。消息幂等、事件排序、检查点确认和重放语义保持不变；没有新增重复通知。客户端根据通知刷新相关资源，任务身份与调用身份分别处理，不把 TaskStatus 当作 RunStatus。字段细节见[生成模型](api-models.md#subagenteventpayload)，变更经过见[rc.82 记录](breaking-changes.md)。
 
 ## 事件信封与类别
 

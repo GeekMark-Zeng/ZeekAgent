@@ -2,6 +2,7 @@
 
 from sqlalchemy import select
 
+from zeekagent.application.development_verification import development_verification_satisfied
 from zeekagent.domain.runs import Run, RunConfiguration
 from zeekagent.persistence.development_repository import finish_development
 from zeekagent.persistence.development_tables import developments
@@ -21,13 +22,25 @@ def verification_satisfied(run: Run, configuration: RunConfiguration) -> bool:
     if latest is not None and latest.status not in {"completed", "skipped"}:
         return False
     reports = latest.details.get("reports") if latest else None
+    required = latest.details.get("required_checks", []) if latest else []
     if reports is None:
         reports = configuration.handoff_context.get("verification_reports", {})
+        required = configuration.handoff_context.get("required_checks", [])
     if not isinstance(reports, dict):
         return False
-    for entry in reports.values():
-        report = entry.get("report") if isinstance(entry, dict) else None
-        if not isinstance(report, dict) or report.get("status") not in {"passed", "skipped"}:
+    if not isinstance(required, list) or any(
+        not isinstance(name, str) or name not in reports for name in required
+    ):
+        return False
+    for name, entry in reports.items():
+        if not isinstance(entry, dict):
+            return False
+        report = entry.get("report")
+        if not isinstance(report, dict) or entry.get("stale"):
+            return False
+        if report.get("status") == "passed":
+            continue
+        if report.get("status") != "skipped" or name in required or entry.get("required", True):
             return False
     return True
 
@@ -52,5 +65,7 @@ async def settle_terminal_development(
         transaction.connection,
         configuration.development_id,
         run.id,
-        succeeded=run.status == "succeeded" and verification_satisfied(run, configuration),
+        succeeded=run.status == "succeeded"
+        and verification_satisfied(run, configuration)
+        and await development_verification_satisfied(transaction.connection, run, configuration),
     )

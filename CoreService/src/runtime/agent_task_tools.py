@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from zeekagent.application.file_mutations import FileMutationCall
 from zeekagent.application.process_records import require_idle_processes
 from zeekagent.domain.agent_tasks import AgentTask, AgentTaskContract
+from zeekagent.domain.developer_reports import DeveloperReport
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.execution import Invocation
 from zeekagent.domain.models import Limits, StrictModel
@@ -79,17 +80,24 @@ class TaskMessageInput(StrictModel):
     kind: Literal["context", "clarification", "guidance"] = "context"
 
 
-def task_view(task: AgentTask) -> dict[str, Any]:
+def task_view(task: AgentTask, *, details: bool = False) -> dict[str, Any]:
     return {
         "task_id": task.id,
         "status": task.status,
         "revision": task.revision,
-        "task": task.contract.task,
+        "task": task.contract.task if details else task.contract.task[:256],
         "agent": task.contract.agent,
         "writable_paths": task.contract.writable_paths,
         "depends_on": task.contract.depends_on,
         "invocation_id": task.invocation_id,
-        "result": task.result,
+        **(
+            {"result": task.result, "acceptance_criteria": task.contract.acceptance_criteria}
+            if details
+            else {
+                "summary": str(task.result.get("summary", ""))[:512],
+                "has_result": bool(task.result),
+            }
+        ),
     }
 
 
@@ -122,6 +130,15 @@ class TaskDelegation(Delegation):
             self.assignment_instruction = (
                 "Return the final VerificationReport using the required structured output schema, "
                 "not Markdown. Preserve observed findings, evidence and limitations."
+            )
+        elif owner.delegation.select(task.contract.agent).agent.definition.name == "developer":
+            self.response_schema = DeveloperReport
+            self.assignment_instruction = (
+                "Return a concise DeveloperReport through the required schema. Account for "
+                "every supplied criterion ID exactly once, with evidence and remaining risks. "
+                "Use ready only when every criterion is supported; missing prerequisites are "
+                "blocked. Cite actual process IDs, never invented executions. Ready means "
+                "delivered for coordinator review, not accepted or globally verified."
             )
 
     async def prepare_invocation(self, invocation: Invocation) -> None:
@@ -224,7 +241,9 @@ class AgentTaskTools:
                 "get_agent_tasks",
                 TaskListInput,
                 self.get,
-                "Read durable task status, revision and result without copying child histories.",
+                "List compact durable task status without copying child histories. "
+                "Supply task_ids to read complete contracts and delivery evidence before "
+                "accepting results; omit task_ids for a bounded summary of each task.",
             ),
             (
                 "wait_agent_tasks",
@@ -330,6 +349,12 @@ class AgentTaskTools:
         if existing is not None:
             return task_view(existing)
         selected = self.delegation.select(request.agent)
+        if request.writable_paths and request.result_format == "verification":
+            raise ServiceError(
+                ErrorCode.INVALID_REQUEST,
+                "Writable assignments require a developer delivery report, not a verifier report.",
+                422,
+            )
         if request.writable_paths and selected.agent.definition.name != "developer":
             raise ServiceError(
                 ErrorCode.PERMISSION_DENIED,
@@ -357,7 +382,7 @@ class AgentTaskTools:
             if request.task_ids
             else await self.repository.list()
         )
-        return {"tasks": [task_view(task) for task in tasks]}
+        return {"tasks": [task_view(task, details=bool(request.task_ids)) for task in tasks]}
 
     async def send_message(
         self, call: FileMutationCall, arguments: dict[str, Any]
@@ -564,18 +589,41 @@ class AgentTaskTools:
             images=task.contract.images,
             context=task.contract.context
             + "\nAcceptance criteria:\n"
-            + "\n".join(task.contract.acceptance_criteria)
+            + "\n".join(
+                f"criterion-{index}: {criterion}"
+                for index, criterion in enumerate(task.contract.acceptance_criteria, 1)
+            )
             + "\nNon-goals:\n"
             + "\n".join(task.contract.non_goals)
             + dependency_context,
         )
+        result: dict[str, Any] = {}
         try:
-            return await child.invoke(
+            result = await child.invoke(
                 FileMutationCall(logical_key=task.id), assignment, configuration, policy
             )
+            if child.response_schema is DeveloperReport and result.get("status") == "succeeded":
+                from zeekagent.runtime.developer_delivery import validate_delivery
+
+                current = await self.repository.get(task.id)
+                if (current.run_id, current.generation, current.execution_epoch) != (
+                    task.run_id,
+                    task.generation,
+                    task.execution_epoch,
+                ):
+                    raise ServiceError(
+                        ErrorCode.OPERATION_RESULT_UNKNOWN,
+                        "A replaced task execution cannot deliver evidence.",
+                        409,
+                    )
+                result = await validate_delivery(self.parent.journal.database, current, result)
         except GraphInterrupt as error:
             values = [item.value for item in error.args[0]]
-            return {"status": "blocked", "summary": "Task needs coordination.", "questions": values}
+            result = {
+                "status": "blocked",
+                "summary": "Task needs coordination.",
+                "questions": values,
+            }
         finally:
 
             async def settle() -> None:
@@ -609,6 +657,15 @@ class AgentTaskTools:
                         )
 
             await complete_cleanup(settle())
+        if "delivery" in result and self.parent.files is not None:
+            async with self.parent.journal.database.engine.connect() as connection:
+                owned = await records(connection, task.development_id, self.parent.files.root)
+            result["delivery"]["file_versions"] = [
+                {"path": item["path"], "digest": item["settled_digest"]}
+                for item in owned
+                if item["task_id"] == task.id and item["epoch"] == task.execution_epoch
+            ]
+        return result
 
     async def restore(self) -> None:
         from zeekagent.persistence.development_repository import get_development

@@ -30,6 +30,23 @@ class PipelineSnapshots:
     def __init__(self, tools: "FileToolMiddleware") -> None:
         self.tools = tools
 
+    async def capture_configuration(
+        self, workspace_id: str, *, include_paths: tuple[str, ...] = ()
+    ) -> tuple[list[str], str]:
+        """Identify the workspace capture policy independently of a child's private view."""
+        _, project = await self.tools.resolver.documents(workspace_id)
+        patch = project.settings.get("working_copies", {})
+        if not isinstance(patch, dict) or set(patch) - {"exclude"}:
+            raise ServiceError(ErrorCode.INVALID_REQUEST, "Invalid capture exclusions.", 422)
+        exclusions = WorkingCopySettings.model_validate(patch).exclude
+        return exclusions, content_digest(
+            {
+                "settings": self.tools.settings.working_copies.model_dump(),
+                "exclude": list(exclusions),
+                **({"include_paths": list(include_paths)} if include_paths else {}),
+            }
+        )
+
     async def capture(
         self, *, fenced: bool = False, lock_held: bool = False, include_paths: tuple[str, ...] = ()
     ) -> dict[str, Any] | None:
@@ -67,11 +84,9 @@ class PipelineSnapshots:
                 )
             if epoch is None:
                 return None
-            _, project = await tools.resolver.documents(copy.workspace_id)
-            patch = project.settings.get("working_copies", {})
-            if not isinstance(patch, dict) or set(patch) - {"exclude"}:
-                raise ServiceError(ErrorCode.INVALID_REQUEST, "Invalid capture exclusions.", 422)
-            exclusions = WorkingCopySettings.model_validate(patch).exclude
+            exclusions, configuration_digest = await self.capture_configuration(
+                copy.workspace_id, include_paths=include_paths
+            )
             control = CaptureControl(tools.settings.working_copies.prepare_timeout_seconds)
             paths = tuple(
                 sorted(
@@ -126,13 +141,7 @@ class PipelineSnapshots:
             return {
                 "snapshot_id": identifier,
                 "digest": tree.manifest.digest,
-                "capture_config_digest": content_digest(
-                    {
-                        "settings": tools.settings.working_copies.model_dump(),
-                        "exclude": list(exclusions),
-                        **({"include_paths": list(include_paths)} if include_paths else {}),
-                    }
-                ),
+                "capture_config_digest": configuration_digest,
             }
 
     async def manifest(self, snapshot: dict[str, Any]) -> FileManifest:

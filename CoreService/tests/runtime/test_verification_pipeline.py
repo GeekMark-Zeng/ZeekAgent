@@ -183,6 +183,11 @@ async def test_model_claim_of_passing_tests_without_a_process_receipt_waits_for_
         if message["role"] == "user"
     )
     assert next(phase for phase in resumed.phases if phase.phase == "verify").status == "failed"
+    from zeekagent.persistence.development_repository import get_development
+
+    async with runs.database.engine.connect() as connection:
+        development = await get_development(connection, resumed.development_id)
+    assert development.status == "paused"
 
 
 async def test_automatic_repair_cannot_write_outside_the_original_change_set(execution, tmp_path):

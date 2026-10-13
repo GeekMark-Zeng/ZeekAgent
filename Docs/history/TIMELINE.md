@@ -69,6 +69,12 @@ Provider诊断处理缺失凭据和模型/协议失败，管理入口简化编�
 
 CoreService源码从src/zeekagent扁平化到src，通过构建映射保留逻辑包名；导入、轮子/源码包、资源与Sidecar验证保持记录，当前结构见[项目目录](../overview/project-structure.md)。本轮集中所有正式文档到根Docs，补充当前/历史/未来状态、合并重复专题并建立[完整索引](../INDEX.md)；归档不删除原设计过程。目录迁移、逐篇去向、内容校正、本轮验证及发现的现存契约差异见[整理报告](../verification/documentation-consolidation.md)。
 
+## 2026-10-13：UltraBuild 质量与效率优化
+
+按用户授权优化现有多 Agent 执行：就绪任务按依赖优先级和等待顺序调度，交付按条件结构化，必需检查由服务端约束；复用严格匹配的已验收子任务回执，降低上下文、格式修复、私有读取和快照比较的重复开销。同步修复子任务 SSE 的三类载荷契约，发布 rc.82 文档和客户端生成类型。
+
+本批保留任务内归属、模式交接、断点恢复和独立验收；实际实现、相同夹具数字、原生环境失败及尚未实现项目见[优化验证记录](../verification/core-service/ultrabuild-optimization-2026-10-13.md)。没有用确定性投影字节减少来替代真实小游戏耗时对照。
+
 ## 如何继续追踪
 
 - 看今日规则：先[当前决策](../design/decisions/current-decisions.md)，再[当前实现](../implementation/core-service/agent-execution.md)。

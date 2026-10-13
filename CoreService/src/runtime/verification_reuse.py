@@ -8,12 +8,17 @@ from zeekagent.domain.operation_receipts import process_receipt
 from zeekagent.domain.operations import Operation
 from zeekagent.domain.processes import Process
 from zeekagent.domain.serialization import canonical_json
+from zeekagent.persistence.execution_tables import invocations
 from zeekagent.persistence.operation_tables import operations
 from zeekagent.persistence.process_tables import processes
 from zeekagent.persistence.working_copy_tables import file_snapshots
 from zeekagent.runtime.development_evidence import prior_evidence_runs
 from zeekagent.runtime.process_tools import process_summary
-from zeekagent.runtime.verification_evidence import valid_snapshot_receipt
+from zeekagent.runtime.verification_evidence import (
+    accepted_child_invocations,
+    accepted_child_receipt,
+    valid_snapshot_receipt,
+)
 
 if TYPE_CHECKING:
     from zeekagent.runtime.file_tools import FileToolMiddleware
@@ -36,17 +41,29 @@ async def reusable_processes(
         return {}
     async with parent.journal.database.engine.connect() as connection:
         previous = await prior_evidence_runs(connection, run.id)
+        children = await accepted_child_invocations(
+            connection, {run.id, *previous}, configuration.development_id
+        )
         rows = (
             await connection.execute(
-                select(processes.c.snapshot_json, operations.c.snapshot_json)
+                select(
+                    processes.c.snapshot_json,
+                    operations.c.snapshot_json,
+                    invocations.c.snapshot_json["kind"].as_string(),
+                )
                 .join(operations, operations.c.id == processes.c.operation_id)
+                .join(
+                    invocations,
+                    invocations.c.id == processes.c.snapshot_json["invocation_id"].as_string(),
+                )
                 .where(
                     or_(
                         and_(
                             processes.c.run_id == run.id,
                             processes.c.snapshot_json["generation"].as_integer() == run.generation,
-                            processes.c.snapshot_json["invocation_id"].as_string()
-                            == parent.observer.invocation_id,
+                            processes.c.snapshot_json["invocation_id"]
+                            .as_string()
+                            .in_([parent.observer.invocation_id, *children]),
                         ),
                         processes.c.run_id.in_(previous),
                     ),
@@ -59,10 +76,12 @@ async def reusable_processes(
         ).all()
         candidates = {}
         remaining_chars = 24000
-        for process_value, operation_value in rows:
+        for process_value, operation_value, invocation_kind in rows:
             process = Process.model_validate(process_value)
             operation = Operation.model_validate(operation_value)
             source = previous.get(process.run_id or "")
+            child = children.get(process.invocation_id or "")
+            child_identity = accepted_child_receipt(child, process, operation)
             current_identity = (process.run_id, process.generation, process.invocation_id) == (
                 run.id,
                 run.generation,
@@ -70,7 +89,15 @@ async def reusable_processes(
             )
             previous_identity = source is not None and source["generation"] == process.generation
             if (
-                not (current_identity or previous_identity)
+                not (current_identity or previous_identity or child_identity)
+                or not (
+                    (process.run_id, process.generation) == (run.id, run.generation)
+                    or previous_identity
+                )
+                or (invocation_kind != "main_agent" and not child_identity)
+                or (operation.run_id, operation.generation, operation.invocation_id)
+                != (process.run_id, process.generation, process.invocation_id)
+                or operation.execution_context != process.execution_context
                 or process.execution_context.mode != "trusted_local"
                 or process.execution_context.working_copy_id != copy.id
                 or process.execution_context.environment_id is not None
@@ -79,7 +106,11 @@ async def reusable_processes(
                 or process.termination_reason != "completed"
                 or process.finished_at is None
                 or operation.normalized_action.get("tool") not in {"run_shell", "run_validation"}
-                or operation.normalized_action.get("capture_config_digest")
+                or operation.normalized_action.get(
+                    "verification_capture_config_digest"
+                    if child_identity
+                    else "capture_config_digest"
+                )
                 != snapshot["capture_config_digest"]
                 or operation.target.get("root_path") != copy.root_path
             ):
@@ -130,6 +161,11 @@ async def reusable_processes(
                 "configuration_digest": source["config_digest"] if source else run.config_digest,
                 "snapshot_digest": snapshot["digest"],
                 "capture_config_digest": snapshot["capture_config_digest"],
+                **(
+                    {"delegation_task_id": child.id, "delegation_epoch": child.execution_epoch}
+                    if child_identity and child is not None
+                    else {}
+                ),
                 **(
                     {
                         "tool": "run_validation",

@@ -16,15 +16,18 @@ from sqlalchemy import select
 
 from zeekagent.application.artifacts import ArtifactService
 from zeekagent.application.file_mutations import FileMutationCall
+from zeekagent.application.run_inputs import RunInputService
 from zeekagent.configuration.agent_mentions import select_specialist
 from zeekagent.domain.agent_tasks import AgentTask
 from zeekagent.domain.context_compression import ContextSettings
+from zeekagent.domain.developer_reports import DeveloperReport
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.execution import Invocation
 from zeekagent.domain.models import Limits, StrictModel
 from zeekagent.domain.resources import InputImageBlock
 from zeekagent.domain.runs import RunConfiguration, SubagentBinding
 from zeekagent.domain.serialization import new_id
+from zeekagent.domain.subagent_events import SubagentInvocationEventPayload
 from zeekagent.domain.tool_permissions import AgentToolLimit, ToolPermissionSnapshot
 from zeekagent.domain.verification import VerificationReport
 from zeekagent.integrations.models import model_retry_middleware
@@ -34,6 +37,7 @@ from zeekagent.persistence.execution_tables import attempts
 from zeekagent.runtime.agent_capacity import agent_capacity
 from zeekagent.runtime.agent_policy import AgentDispatchGate, AgentPolicy
 from zeekagent.runtime.context_compression_middleware import ContextCompressionMiddleware
+from zeekagent.runtime.context_partition import ULTRABUILD_WORKING_INPUT_LIMIT
 from zeekagent.runtime.context_tool_middleware import ContextToolMiddleware
 from zeekagent.runtime.continuation import restore_tool_owners
 from zeekagent.runtime.delegation_images import image_blocks
@@ -55,6 +59,7 @@ from zeekagent.runtime.structured_messages import record_structured_messages
 from zeekagent.runtime.structured_output import StructuredOutputFormat, StructuredResultSchema
 from zeekagent.runtime.summary_runner import SummaryRunner
 from zeekagent.runtime.verification_output import (
+    ReportOutputFormat,
     VerificationOutputFormat,
     VerificationReportFailure,
 )
@@ -213,14 +218,14 @@ class Delegation:
                 self.parent.run,
                 invocation,
                 "subagent.event",
-                {
-                    "invocation_id": invocation.id,
-                    "parent_invocation_id": invocation.parent_id,
-                    "agent_name": invocation.agent_ref,
-                    "status": invocation.status,
-                    "summary": invocation.summary,
-                    "context_url": "/api/v1/invocations/" + invocation.id + "/context",
-                },
+                SubagentInvocationEventPayload(
+                    invocation_id=invocation.id,
+                    parent_invocation_id=invocation.parent_id,
+                    agent_name=invocation.agent_ref,
+                    status=invocation.status,
+                    summary=invocation.summary,
+                    context_url="/api/v1/invocations/" + invocation.id + "/context",
+                ).model_dump(mode="json"),
             )
 
     async def restore(self, observer: ModelObserver) -> None:
@@ -450,6 +455,19 @@ class Delegation:
                             ),
                         ]
                     )
+                    from langgraph.types import interrupt
+
+                    from zeekagent.runtime.build_progress import BuildProgressMiddleware
+
+                    async def report_stalled(notice: str) -> str | None:
+                        reply = interrupt({"kind": "agent_task_blocked", "message": notice})
+                        return str(reply.get("message", "")) if isinstance(reply, dict) else None
+
+                    middleware.append(
+                        BuildProgressMiddleware(
+                            RunInputService(journal.database), run, report_blocker=report_stalled
+                        )
+                    )
                 if self.driver.memories is not None:
                     middleware.append(
                         MemoryContextMiddleware(
@@ -458,12 +476,25 @@ class Delegation:
                             configuration,
                             self.parent.settings.max_request_bytes,
                             run.generation,
+                            retrieval_query=request.task + "\n" + request.context,
                         )
                     )
                 if self.response_schema is not None:
                     middleware.append(
                         VerificationOutputFormat()
                         if (self.response_schema is VerificationReport)
+                        else ReportOutputFormat(
+                            DeveloperReport,
+                            immutable_fields=(
+                                "status",
+                                "summary",
+                                "criteria",
+                                "process_ids",
+                                "findings",
+                                "risks",
+                            ),
+                        )
+                        if self.response_schema is DeveloperReport
                         else StructuredOutputFormat(self.response_schema)
                     )
                 middleware.append(
@@ -473,6 +504,9 @@ class Delegation:
                         configuration,
                         observer,
                         SummaryRunner(self.driver, run, configuration, observer, self.scope),
+                        working_input_limit=ULTRABUILD_WORKING_INPUT_LIMIT
+                        if configuration.collaboration_mode == "ultrabuild"
+                        else None,
                     )
                 )
                 if configuration.inline_workflow_guidance or configuration.tracks_workflow_guidance:

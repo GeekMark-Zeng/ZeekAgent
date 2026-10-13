@@ -1,5 +1,6 @@
 """Runtime integration of durable file ownership and stable task read inputs."""
 
+from contextlib import nullcontext
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -332,9 +333,16 @@ async def prepare_read_view(tools: "FileToolMiddleware") -> TaskReadView | None:
             manifest,
             configuration.delegated_write_paths or [],
             control,
+            refresh_owned=False,
         ),
         control,
     )
+    try:
+        async with tools.file_lock:
+            await owned_thread(lambda: view.refresh(control), control)
+    except BaseException:
+        view.close()
+        raise
     if tools.instructions is not None:
         tools.instructions.root = view.files.root
     return view
@@ -344,8 +352,25 @@ async def candidate_snapshot(
     tools: "FileToolMiddleware",
     *,
     include_paths: list[str] | None = None,
+    lock_held: bool = False,
 ) -> dict[str, Any]:
-    """Freeze input for a read-only verifier while holding the shared file lock."""
+    """Freeze validation input with private-view-before-workspace lock ordering."""
+    if tools.read_view is None:
+        async with nullcontext() if lock_held else tools.file_lock:
+            return await _candidate_snapshot(tools, include_paths=include_paths)
+    if lock_held:
+        raise ServiceError(
+            ErrorCode.DEPENDENCY_CONFLICT,
+            "A private snapshot must acquire its view lock before the workspace lock.",
+            409,
+        )
+    async with tools.read_view_lock:
+        return await _candidate_snapshot(tools, include_paths=include_paths)
+
+
+async def _candidate_snapshot(
+    tools: "FileToolMiddleware", *, include_paths: list[str] | None
+) -> dict[str, Any]:
     copy = await tools.copy()
     if copy is None or tools.files is None or tools.mutations is None:
         raise ServiceError(ErrorCode.DEPENDENCY_CONFLICT, "Validation requires a workspace.", 409)
@@ -372,9 +397,10 @@ async def candidate_snapshot(
         }
     view = tools.read_view
     control = CaptureControl(tools.settings.working_copies.prepare_timeout_seconds)
+    async with tools.file_lock:
+        await owned_thread(lambda: view.refresh(control), control)
 
     def capture() -> tuple[SnapshotBlob, FileManifest]:
-        view.refresh(control)
         manifest = view.manifest(control)
         return store.publish(manifest.files, directories=manifest.directories), manifest
 

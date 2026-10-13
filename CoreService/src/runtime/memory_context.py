@@ -61,6 +61,8 @@ class MemoryContextMiddleware(AgentMiddleware[AgentState[Any], Any]):
         configuration: RunConfiguration,
         max_projection_bytes: int,
         generation: int,
+        *,
+        retrieval_query: str | None = None,
     ) -> None:
         self.memories = memories
         self.run_id = run_id
@@ -68,8 +70,11 @@ class MemoryContextMiddleware(AgentMiddleware[AgentState[Any], Any]):
         self.settings = MemorySettings.model_validate(configuration.memory)
         self.max_projection_bytes = max_projection_bytes
         self.generation = generation
+        self.retrieval_query = retrieval_query
 
     async def query(self) -> str:
+        if self.retrieval_query is not None:
+            return self.retrieval_query
         async with self.memories.database.engine.connect() as connection:
             run = run_record(await run_row(connection, self.run_id))
             values = (

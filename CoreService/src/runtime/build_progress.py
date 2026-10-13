@@ -12,6 +12,7 @@ from pydantic import JsonValue
 from zeekagent.application.run_inputs import RunInputService
 from zeekagent.domain.runs import Run
 from zeekagent.domain.serialization import content_digest
+from zeekagent.runtime.context_partition import runtime_context
 from zeekagent.runtime.human_tools import ask_user
 
 OBSERVATION_TOOLS = frozenset(
@@ -31,26 +32,45 @@ OBSERVATION_TOOLS = frozenset(
 class BuildProgressState(AgentState[Any]):
     zeek_progress_notice: NotRequired[str]
     zeek_progress_acknowledged_at: NotRequired[int]
+    zeek_progress_completed: NotRequired[int]
+    zeek_progress_tail: NotRequired[str]
 
 
-def repeated_observations(messages: Sequence[BaseMessage]) -> tuple[int, int]:
+def observation_progress(messages: Sequence[BaseMessage]) -> tuple[int, list[str]]:
     """Count identical one-to-three-turn cycles, resetting on new user input or effects."""
     turns: list[str] = []
     calls: dict[str, ToolCall] = {}
     results: dict[str, ToolMessage] = {}
-    completed = 0
+    completed: list[str] = []
+    assistant_id: str | None = None
     for message in messages:
-        if isinstance(message, HumanMessage):
+        if isinstance(message, HumanMessage) and (
+            not runtime_context(message)
+            or (
+                message.additional_kwargs.get("zeek_runtime_context") == "task_mail"
+                and message.additional_kwargs.get("zeek_task_message_kind")
+                in {"clarification", "guidance"}
+            )
+        ):
             turns.clear()
             calls, results = {}, {}
         elif isinstance(message, AIMessage):
+            assistant_id = message.id
             calls = {call["id"]: call for call in message.tool_calls if call["id"] is not None}
             results = {}
         elif isinstance(message, ToolMessage) and message.tool_call_id in calls:
             results[message.tool_call_id] = message
             if results.keys() != calls.keys():
                 continue
-            completed += 1
+            completed.append(
+                content_digest(
+                    {
+                        "assistant_id": assistant_id,
+                        "tool_call_ids": cast(JsonValue, sorted(calls)),
+                        "result_ids": [results[key].id for key in sorted(calls)],
+                    }
+                )
+            )
             if any(
                 call["name"] not in OBSERVATION_TOOLS and results[identifier].status != "error"
                 for identifier, call in calls.items()
@@ -84,19 +104,43 @@ def repeated_observations(messages: Sequence[BaseMessage]) -> tuple[int, int]:
     return cycles, completed
 
 
+def repeated_observations(messages: Sequence[BaseMessage]) -> tuple[int, int]:
+    cycles, completed = observation_progress(messages)
+    return cycles, len(completed)
+
+
 class BuildProgressMiddleware(AgentMiddleware[BuildProgressState, Any]):
     state_schema = BuildProgressState
 
-    def __init__(self, inputs: RunInputService, run: Run) -> None:
+    def __init__(
+        self,
+        inputs: RunInputService,
+        run: Run,
+        *,
+        report_blocker: Callable[[str], Awaitable[str | None]] | None = None,
+    ) -> None:
         self.inputs, self.run = inputs, run
+        self.report_blocker = report_blocker
 
     async def abefore_model(
         self, state: BuildProgressState, runtime: Runtime[Any]
     ) -> dict[str, Any] | None:
-        cycles, completed = repeated_observations(state["messages"])
+        cycles, groups = observation_progress(state["messages"])
+        tail = state.get("zeek_progress_tail")
+        previous = state.get("zeek_progress_completed", 0)
+        # Message groups retain their native identities across projection, previews,
+        # and checkpoint replay. A shrinking transcript never rewinds this counter.
+        boundary = next(
+            (index for index in range(len(groups) - 1, -1, -1) if groups[index] == tail), -1
+        )
+        completed = previous + len(groups) - boundary - 1
+        progress = {
+            "zeek_progress_completed": completed,
+            "zeek_progress_tail": groups[-1] if groups else tail or "",
+        }
         acknowledged = state.get("zeek_progress_acknowledged_at", 0)
         if cycles < 6 or completed - acknowledged < 6:
-            return {"zeek_progress_notice": ""}
+            return {**progress, "zeek_progress_notice": ""}
         notice = (
             "Implementation progress checkpoint: the recent tool-call cycle repeats the same "
             "arguments and unchanged results, without new file or process evidence. Change your "
@@ -106,6 +150,14 @@ class BuildProgressMiddleware(AgentMiddleware[BuildProgressState, Any]):
             "Do not invent completion, skip required checks, or repeat broad static reviews."
         )
         if cycles >= 12 and completed - acknowledged >= 12:
+            if self.report_blocker is not None:
+                reply = await self.report_blocker(notice)
+                return {
+                    **progress,
+                    "zeek_progress_acknowledged_at": completed,
+                    "zeek_progress_notice": notice
+                    + ("\nCoordinator guidance: " + reply if isinstance(reply, str) else ""),
+                }
             answer = await ask_user(
                 self.inputs,
                 self.run.id,
@@ -121,10 +173,11 @@ class BuildProgressMiddleware(AgentMiddleware[BuildProgressState, Any]):
                 decision_kind="implementation_stalled",
             )
             return {
+                **progress,
                 "zeek_progress_acknowledged_at": completed,
                 "zeek_progress_notice": notice + "\nUser guidance: " + str(answer["answer"]),
             }
-        return {"zeek_progress_notice": notice}
+        return {**progress, "zeek_progress_notice": notice}
 
     async def awrap_model_call(
         self,

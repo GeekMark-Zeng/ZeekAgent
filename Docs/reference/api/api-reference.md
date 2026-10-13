@@ -5,7 +5,7 @@ reviewed: 2026-10-13
 
 # CoreService API 使用参考
 
-状态：当前契约。核对日期：2026-10-13。设计 OpenAPI 3.1.0 / API `1.0.0-rc.81`，160 个操作、120 条路径、324 个 Schema。完整请求体、响应、字段、枚举、参数与示例由[模块化 YAML](openapi/openapi.yaml)、[分发 JSON](openapi/openapi.json)及[数据模型参考](api-models.md)提供；实际服务另在 `/openapi.json` 导出已实现接口。
+状态：当前契约。核对日期：2026-10-13。设计 OpenAPI 3.1.0 / API `1.0.0-rc.82`，160 个操作、120 条路径、327 个 Schema。完整请求体、响应、字段、枚举、参数与示例由[模块化 YAML](openapi/openapi.yaml)、[分发 JSON](openapi/openapi.json)及[数据模型参考](api-models.md)提供；实际服务另在 `/openapi.json` 导出已实现接口。
 
 本页集中描述公共使用和恢复规则，[唯一操作目录](operations.md)与[字段参考](api-models.md)由当前机器契约生成。历史版本新增项、旧字段和候选发布证据请从变更记录阅读，不视为当前可调用接口；已知事件载荷差异见[SSE 参考](api-events.md)。
 

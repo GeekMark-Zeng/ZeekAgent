@@ -7,6 +7,7 @@ import pytest
 
 from tests.runtime.test_verification_graph import report
 from zeekagent.domain.pipeline import IntentDecision
+from zeekagent.domain.serialization import content_digest
 from zeekagent.domain.verification import VerificationCheck, VerificationSettings
 from zeekagent.runtime.verification_stage import VerificationStage
 
@@ -90,6 +91,7 @@ async def test_saved_report_is_reused_only_while_its_inputs_are_unchanged(change
         },
     }
     value = stage({"verification_reports": {"review": previous}})
+    previous["check_digest"] = content_digest(value.settings.checks[0].model_dump(mode="json"))
     value.check = AsyncMock(
         side_effect=lambda check, state: {
             "name": check.name,
@@ -99,4 +101,31 @@ async def test_saved_report_is_reused_only_while_its_inputs_are_unchanged(change
     )
     await value.execute(input_state())
     assert value.check.await_count == int(changed)
+    value.repair_callback.assert_not_awaited()
+
+
+async def test_changed_check_contract_requires_fresh_verification_after_handoff():
+    value = stage({})
+    check = value.settings.checks[0]
+    value.parent.configuration.handoff_context["verification_reports"] = {
+        "review": {
+            "name": "review",
+            "report": report(),
+            "snapshot": await value.capture(),
+            "check_digest": content_digest(
+                check.model_copy(update={"instructions": "A different requirement."}).model_dump(
+                    mode="json"
+                )
+            ),
+        }
+    }
+    value.check = AsyncMock(
+        side_effect=lambda check, state: {
+            "name": check.name,
+            "report": report(),
+            "snapshot": state["snapshot"],
+        }
+    )
+    await value.execute(input_state())
+    value.check.assert_awaited_once()
     value.repair_callback.assert_not_awaited()

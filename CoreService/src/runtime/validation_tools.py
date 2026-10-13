@@ -25,6 +25,7 @@ from zeekagent.persistence.conversation_tables import workspaces
 from zeekagent.persistence.run_repository import run_record, run_row
 from zeekagent.persistence.working_copy_tables import file_snapshots
 from zeekagent.persistence.workspace_git import CaptureControl
+from zeekagent.runtime.pipeline_snapshots import PipelineSnapshots
 from zeekagent.runtime.policy import SteeringBoundary
 from zeekagent.runtime.process_tools import process_summary
 from zeekagent.runtime.shell_tools import saved_command_argv, shell_command
@@ -140,8 +141,7 @@ class ValidationTools:
                 )
             snapshot = await self.saved_snapshot(previous)
         else:
-            async with tools.file_lock:
-                snapshot = await candidate_snapshot(tools)
+            snapshot = await candidate_snapshot(tools)
         control = CaptureControl(tools.settings.working_copies.prepare_timeout_seconds)
         view = await owned_thread(
             lambda: TaskReadView(files, snapshot["store"], snapshot["manifest"], [], control),
@@ -179,6 +179,11 @@ class ValidationTools:
                     503,
                 ) from error
             if previous is None:
+                verification_capture_digest = snapshot["capture_config_digest"]
+                if tools.configuration.delegation_task_id is not None:
+                    _, verification_capture_digest = await PipelineSnapshots(
+                        tools
+                    ).capture_configuration(copy.workspace_id)
                 previous = await self.service.operations.register(
                     call.logical_key,
                     {
@@ -191,6 +196,15 @@ class ValidationTools:
                         "after_snapshot_id": snapshot["snapshot_id"],
                         "snapshot_digest": snapshot["digest"],
                         "capture_config_digest": snapshot["capture_config_digest"],
+                        "verification_capture_config_digest": verification_capture_digest,
+                        **(
+                            {
+                                "delegation_task_id": tools.configuration.delegation_task_id,
+                                "delegation_epoch": tools.configuration.delegation_epoch,
+                            }
+                            if tools.configuration.delegation_task_id is not None
+                            else {}
+                        ),
                     },
                     {"path": request.cwd, "root_path": copy.root_path},
                     ExecutionContext(mode="trusted_local", working_copy_id=copy.id),

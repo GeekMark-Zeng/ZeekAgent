@@ -7,7 +7,7 @@ reviewed: 2026-10-13
 
 这里是全项目的正式文档入口。[完整文档目录](INDEX.md)列出全部文章、状态、核对日期和内容指纹，[目录结构说明](STRUCTURE.md)规定分类与维护方法。
 
-当前基线：CoreService `0.1.0rc2`；API `1.0.0-rc.81`，160 个操作、120 条路径、324 个模型；数据库 `current-3`。这些数字说明源码及契约版本，不代表所有真实供应商、平台或发布安装包已经全部验收。
+当前基线：CoreService `0.1.0rc2`；API `1.0.0-rc.82`，160 个操作、120 条路径、327 个模型；数据库 `current-3`。这些数字说明源码及契约版本，不代表所有真实供应商、平台或发布安装包已经全部验收。
 
 ## 按目的查找
 
@@ -24,6 +24,7 @@ reviewed: 2026-10-13
 | HTTP / SSE、字段与操作 | [API 使用规则](reference/api/api-reference.md)、[唯一操作目录](reference/api/operations.md)、[模型字段](reference/api/api-models.md)、[SSE](reference/api/api-events.md)、[IPC](reference/studio-ipc.md) |
 | 最初的需求与后来的取舍 | [原始蓝图](design/requirements/pre-design.md)、[原决策台账](design/decisions/original-decisions.md)、[当前决策及替代关系](design/decisions/current-decisions.md) |
 | 讨论和实施经过 | [演进时间线](history/TIMELINE.md)、[服务实施记录](history/core-service/implementation.md)、[客户端实施与验收](history/studio-client/implementation.md) |
+| UltraBuild 本轮效率优化及实测边界 | [优化验证记录](verification/core-service/ultrabuild-optimization-2026-10-13.md) |
 | 验收证据和未验证范围 | [验收导航](verification/README.md)、[Provider 人工矩阵](verification/provider-acceptance.md) |
 | 已确认后续必需能力 | [microVM 沙箱路线](roadmap/microvm-sandbox.md) |
 

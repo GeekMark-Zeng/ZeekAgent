@@ -153,6 +153,9 @@ async def commit_handoff(
         "verification_reports": latest_verification.details["reports"]
         if latest_verification
         else configuration.handoff_context.get("verification_reports", {}),
+        "required_checks": latest_verification.details.get("required_checks", [])
+        if latest_verification
+        else configuration.handoff_context.get("required_checks", []),
         "intent": next(
             (
                 phase.intent.model_dump(mode="json")

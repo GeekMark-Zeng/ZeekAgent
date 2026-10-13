@@ -8,7 +8,11 @@ from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import Overwrite, Send
 
 from zeekagent.domain.serialization import content_digest
-from zeekagent.domain.verification import VerificationCheck, VerificationReport
+from zeekagent.domain.verification import (
+    VerificationCheck,
+    VerificationReport,
+    enforce_check_requirement,
+)
 from zeekagent.runtime.verification_evidence import invalidated
 
 
@@ -51,6 +55,14 @@ class VerificationBackend(Protocol):
 def build_verification_graph(
     backend: VerificationBackend,
 ) -> CompiledStateGraph[Any, Any, Any, Any]:
+    differences: dict[str, list[str]] = {}
+
+    async def changed(before: dict[str, Any], after: dict[str, Any]) -> list[str]:
+        key = content_digest({"before": before, "after": after})
+        if key not in differences:
+            differences[key] = await backend.changed(before, after)
+        return differences[key]
+
     def evidence_identity(state: VerificationState) -> str:
         return content_digest(
             {
@@ -76,9 +88,11 @@ def build_verification_graph(
                 pending.append(check.name)
                 continue
             report = VerificationReport.model_validate(previous["report"])
-            difference = await backend.changed(previous["snapshot"], snapshot)
+            difference = await changed(previous["snapshot"], snapshot)
             if (
                 report.status in {"failed", "blocked"}
+                or (check.required and report.status == "skipped")
+                or previous.get("check_digest") != content_digest(check.model_dump(mode="json"))
                 or previous["snapshot"]["capture_config_digest"]
                 != snapshot["capture_config_digest"]
                 or invalidated(report, difference)
@@ -88,7 +102,7 @@ def build_verification_graph(
         return {
             "snapshot": snapshot,
             "pending": pending,
-            "changed_paths": await backend.changed(state["baseline"], snapshot),
+            "changed_paths": await changed(state["baseline"], snapshot),
             "collected": Overwrite([]),
         }
 
@@ -142,12 +156,25 @@ def build_verification_graph(
     async def assess(state: VerificationState) -> dict[str, Any]:
         snapshot = await backend.capture()
         reports = {**state["reports"], **{item["name"]: item for item in state["collected"]}}
+        for value in state["checks"]:
+            check = VerificationCheck.model_validate(value)
+            if check.name in reports:
+                item = reports[check.name]
+                checked = enforce_check_requirement(
+                    check, VerificationReport.model_validate(item["report"])
+                )
+                reports[check.name] = {
+                    **item,
+                    "required": check.required,
+                    "check_digest": content_digest(check.model_dump(mode="json")),
+                    "report": checked.model_dump(mode="json"),
+                }
         unstable = []
         for name, item in reports.items():
-            changed = await backend.changed(item["snapshot"], snapshot)
+            difference = await changed(item["snapshot"], snapshot)
             stale = item["snapshot"]["capture_config_digest"] != snapshot[
                 "capture_config_digest"
-            ] or (invalidated(VerificationReport.model_validate(item["report"]), changed))
+            ] or (invalidated(VerificationReport.model_validate(item["report"]), difference))
             reports[name] = {**item, "stale": stale}
             if stale:
                 unstable.append(name)
@@ -156,6 +183,7 @@ def build_verification_graph(
             if unstable
             else "blocked"
             if any(item["report"]["status"] == "blocked" for item in reports.values())
+            or any(check["name"] not in reports for check in state["checks"])
             else "failed"
             if any(item["report"]["status"] == "failed" for item in reports.values())
             else "completed"

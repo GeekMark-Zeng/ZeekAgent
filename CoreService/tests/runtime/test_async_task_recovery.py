@@ -6,6 +6,7 @@ import json
 from sqlalchemy import select
 
 from tests.integrations.test_models import chat_stream
+from tests.runtime.developer_streams import developer_stream
 from tests.runtime.test_delegation import transport
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
@@ -59,7 +60,7 @@ async def test_restart_retains_child_write_then_resumed_main_dispatches_another_
             if filename == "first.txt" and not restarted:
                 written.set()
                 await asyncio.Event().wait()
-            return chat_stream()
+            return developer_stream(evidence=f"Created {filename} exactly once.")
         tasks = await repository.list()
         for task in tasks:
             if task.status == "succeeded":
