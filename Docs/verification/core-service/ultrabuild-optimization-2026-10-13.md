@@ -136,13 +136,19 @@ Studio 执行 `tests/run-projection.test.ts`、`tests/state-api.test.ts` 共 25 
 
 这些检查按直接改动与恢复/隔离依赖选择，没有重复执行整个项目全量套件；也没有真实 Provider 完整任务基准。上文 `.dev` 路径均为本机被 Git 忽略的验证产物，正式仓库保留本报告及测试代码，不提交临时数据库和运行日志。
 
-### 未通过的真实原生环境检查
+### 未通过的真实原生环境检查及归因更正
 
-`test_verification_pipeline.py::test_verifier_validation_uses_the_real_process_receipt` 在本机普通和提升后的运行均未通过。两个 PowerShell 运行时都在原有启动预检返回 `CreateProcessSecurityEnvironment failed (HRESULT = 0x80070002)`；业务命令尚未派发。测试回调随后假设存在 `process_id`，使最外层表现为模型连接失败；数据库中的工具结果保留真实隔离错误。
+`test_verification_pipeline.py::test_verifier_validation_uses_the_real_process_receipt` 未通过，业务验证命令尚未启动。2026-10-13 后续诊断直接读取 `zeek-verification-native/test_verifier_validation_uses_0/zeek.db` 的原始工具消息（UTC `06:07:19.010078`），发现上一轮把该失败统一归因为 `CreateProcessSecurityEnvironment / 0x80070002` 的描述不准确；该记录中的实际错误如下：
 
-没有把该案例改为跳过、替换为模拟后端或扩大文件权限。模拟执行器验证证明了服务的身份与回执规则，不证明当前机器的真实 Windows 原生后端可用。失败发生在本批新增回执记录之前，但没有另行检出旧提交重跑，因此不声称已完成旧版本基线复现。
+- 系统 `C:/Program Files/PowerShell/7/pwsh.exe` 版本为 7.6.6，启动时 `FileSystem` provider 的 `InitializeDefaultDrives` 失败。错误输出指出旧版本 PowerShell 启动需要读取盘根，而当前策略没有放行 `C:/`。
+- 备用 PowerShell 位于 Codex 工具缓存，`hostfxr.dll` 存在，但加载返回 `0x80070005`（访问被拒绝）。核对当前策略生成结果：备用 `pwsh.exe` 文件获准读取，其依赖所在父目录未获准，说明运行时依赖目录授权不完整。
+- 该数据库业务进程数量为 0。测试替身回调又假设工具成功并读取 `process_id`，进一步把底层错误表现为模型请求失败；这个外层错误不表示真实 Provider 故障。
 
-保留现场：`C:/Users/84579/AppData/Local/Temp/zeek-verification-native/test_verifier_validation_uses_0/zeek.db`；普通执行现场位于 `zeek-verification-green` 下同名目录。这些是本机临时验证数据，不属于仓库内容或可移植测试依赖。
+后续最小对照使用现有 `WorkspaceExecutor` 和同一只读策略，在独立临时目录运行：MXC `--probe` 通过（base-container、拒绝路径和 UI 隔离能力均可用）；直接 Python 打印 `DIRECT_PYTHON_OK`，退出码 0、stderr 为空；系统 PowerShell 仍复现驱动器初始化失败。没有扩大磁盘访问，没有回退到不受管控宿主，也没有修改生产代码或将原失败测试改为跳过。这只证明直接 Python 的基本启动可用，不等于原始完整验证用例已修复。
+
+保留现场：`C:/Users/84579/AppData/Local/Temp/zeek-verification-native/test_verifier_validation_uses_0/zeek.db`。此前普通执行记录位于 `zeek-verification-green` 下同名目录，但后续只读检查遭遇目录访问拒绝，未更改其权限，无法核实该份记录的具体错误；不能将它与上述已读取记录混为同一原因。测试数据不属于仓库内容。
+
+修复方向是完善受限策略下的 Shell 与运行时依赖适配；可直接表达的 Python/Node 验证使用 `program` + `argv`，不能把任意 PowerShell 脚本自动改成其他语言，也不能为启动旧 Shell 而默认开放整盘读取。此次仅诊断和更正文档，修复尚未实施。
 
 ## 最终打包与静态检查
 

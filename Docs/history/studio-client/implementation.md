@@ -1815,3 +1815,7 @@ The affected documentation-index tests (8), contract tests (3), generation tests
 客户端两文件 25 项投影/状态测试、6 项 Node 契约测试、契约漂移检查、TypeScript/Vite 构建通过。CoreService 受影响模块与跨模块回归结果见[优化报告](../../verification/core-service/ultrabuild-optimization-2026-10-13.md)；Ruff、54 个修改 Python 文件的格式检查、624 个源码文件的 mypy 通过。没有重复执行整个客户端、Rust 或 CoreService 套件。
 
 内置服务已重新装配，4 项 Sidecar 检查通过；34 个修改服务模块与分发包逐字节一致。sourceHash 为 `46f8bf69093740766667459535228b8397b555a0444133c056a2539cd594b24b`。本批没有重打主程序安装包或重跑真实模型小游戏；保留既有 Vite 大块体积提示。1 项真实 Windows 沙箱验证在启动预检失败，详见报告，不能把协议替身测试当作本机原生执行验收通过。
+
+### S111 沙箱失败归因更正（2026-10-13）
+
+后续直接读取原始测试数据库，确认该次业务验证未启动的具体原因是系统 PowerShell 7.6.6 驱动器初始化失败，以及备用运行时 `hostfxr.dll` 读取被拒绝；此前汇总中的 `0x80070002` 不能作为该记录的实际归因。相同只读策略的直接 Python 启动成功，系统 PowerShell 探针仍失败。详细日志来源、原生能力探测、未核实的另一份记录及修复边界已更新到[优化报告](../../verification/core-service/ultrabuild-optimization-2026-10-13.md)。本轮未修改运行代码、安装包或用户权限；未重跑全量套件。
