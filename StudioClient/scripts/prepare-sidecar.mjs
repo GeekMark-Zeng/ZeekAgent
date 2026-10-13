@@ -69,7 +69,7 @@ function fingerprint() {
     join(core, "uv.lock"),
     join(core, "pyproject.toml"),
     join(core, "build_backend.py"),
-    ...walk(join(core, "src/zeekagent")),
+    ...walk(join(core, "src")),
     ...walk(join(studio, "sidecar")),
     import.meta.filename,
   ]) {
@@ -162,7 +162,10 @@ run(uv, [
   join(wheels, wheel),
 ]);
 cpSync(join(studio, "sidecar/studio_core.py"), join(staging, "studio_core.py"));
-cpSync(join(studio, "sidecar/studio_provider_runtime.py"), join(staging, "studio_provider_runtime.py"));
+cpSync(
+  join(studio, "sidecar/studio_provider_runtime.py"),
+  join(staging, "studio_provider_runtime.py"),
+);
 run(python, [
   "-I",
   "-c",

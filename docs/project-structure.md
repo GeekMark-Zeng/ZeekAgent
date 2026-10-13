@@ -1,6 +1,6 @@
 # 项目结构
 
-更新：2026-10-12。本页描述当前实际目录；早期方案中的 `orchestration/`、`execution/`、`migrations/` 等规划目录不作为当前维护依据。
+更新：2026-10-13。本页描述当前实际目录；早期方案中的 `orchestration/`、`execution/`、`migrations/` 等规划目录不作为当前维护依据。
 
 ## 仓库入口
 
@@ -27,7 +27,7 @@ ZeekAgent/
 
 ```text
 CoreService/
-├── src/zeekagent/
+├── src/
 │   ├── api/                   HTTP 路由、请求边界与依赖
 │   ├── domain/                业务模型、数据契约和错误类型
 │   ├── application/           用例协调、事务和任务接受
@@ -56,6 +56,10 @@ CoreService/
 ```
 
 服务不依赖客户端代码。API 只处理传输边界，业务接受及事务放 `application`，执行图和工具放 `runtime`，数据库访问归 `persistence`。测试的 `compatibility/` 验证当前固定版本框架的契约，不是应用旧版数据兼容层。
+
+`src/` 直接包含模块目录及 `__init__.py`、`__main__.py`、CLI 等入口文件。`pyproject.toml` 通过 `package-dir` 将其映射为 `zeekagent` 包；模块导入、命令行和安装包中的命名空间统一使用 `zeekagent`。源码不再嵌套同名目录，也不保留旧路径转发或软链接。内置 Skill、SDK 锁及原生工具仍与包一起分发。
+
+开发环境通过 `uv sync --locked` 安装，类型检查使用 [CoreService 开发命令](../CoreService/README.md#开发与验证)；不要通过把 `src/` 加入 `PYTHONPATH` 来代替包安装。客户端的资源生成和服务打包均直接读取 `CoreService/src/`。
 
 ## StudioClient
 

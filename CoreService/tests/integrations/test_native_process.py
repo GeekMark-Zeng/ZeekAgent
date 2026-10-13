@@ -4,13 +4,10 @@ import asyncio
 import os
 import subprocess
 import sys
-from pathlib import Path
 
 import pytest
 
 from zeekagent.integrations.native_process import NativeExecutor, process_environment
-
-SOURCE = str(Path(__file__).resolve().parents[2] / "src")
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows Job Object admission")
@@ -183,7 +180,7 @@ async def test_owner_crash_cleans_up_the_managed_tree(tmp_path):
         f"time.sleep(2); pathlib.Path({str(marker)!r}).write_text('bad')"
     )
     owner = (
-        f"import sys,os,time; sys.path.insert(0,{SOURCE!r}); "
+        "import sys,os,time; "
         "from pathlib import Path; "
         "from zeekagent.integrations.native_process import NativeProcess,process_environment; "
         f"p=NativeProcess([sys.executable,'-c',{code!r}],"

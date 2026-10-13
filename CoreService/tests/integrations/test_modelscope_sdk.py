@@ -21,7 +21,7 @@ def plan():
     return SDKRuntimePlan.model_validate_json(
         (
             Path(__file__).parents[2]
-            / "src/zeekagent/data/sdk-runtime-locks/modelscopechatendpoint-win32-amd64.json"
+            / "src/data/sdk-runtime-locks/modelscopechatendpoint-win32-amd64.json"
         ).read_bytes()
     )
 
@@ -31,7 +31,7 @@ async def test_native_import_does_not_load_local_embedding_or_tensor_runtime(tmp
     if not directory:
         pytest.skip("Set ZEEK_TEST_SDK_DATA to installed SDK test environments.")
     python = SDKEnvironments(Path(directory)).resolve(plan().reference, "modelscopechatendpoint")
-    source = Path(__file__).parents[2] / "src/zeekagent/integrations"
+    source = Path(__file__).parents[2] / "src/integrations"
     chunks = []
 
     async def output(stream, data):
@@ -108,7 +108,7 @@ async def test_changed_sdk_dependency_is_rejected_before_loading_the_model(tmp_p
     if not directory:
         pytest.skip("Set ZEEK_TEST_SDK_DATA to installed SDK test environments.")
     python = SDKEnvironments(Path(directory)).resolve(plan().reference, "modelscopechatendpoint")
-    source = Path(__file__).parents[2] / "src/zeekagent/integrations"
+    source = Path(__file__).parents[2] / "src/integrations"
     chunks = []
 
     async def output(stream, data):

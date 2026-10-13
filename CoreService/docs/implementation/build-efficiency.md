@@ -21,7 +21,7 @@
 
 ## 当前 LangGraph 节点流程
 
-以下是启用默认 pipeline、没有显式指定专家时的实际主图。节点名对应 [main_graph.py](../../src/zeekagent/runtime/main_graph.py)。
+以下是启用默认 pipeline、没有显式指定专家时的实际主图。节点名对应 [main_graph.py](../../src/runtime/main_graph.py)。
 
 ```mermaid
 flowchart TD
@@ -51,7 +51,7 @@ flowchart TD
 - pipeline 关闭时没有 `intent` 节点路径，使用 `context → prepare → dispatch → agent → conclude`；Plan 模式本身仍约束工具范围。
 - 没有构建验证阶段时，`agent` 直接连接 `conclude`。是否验证同时取决于工作区、配置、变更和意图，不能仅凭图中存在 `verify` 就认定执行过测试。
 
-验证子图对应 [verification_graph.py](../../src/zeekagent/runtime/verification_graph.py)：
+验证子图对应 [verification_graph.py](../../src/runtime/verification_graph.py)：
 
 ```mermaid
 flowchart TD
@@ -102,11 +102,11 @@ v36 的 `edit_file` 接受一个文件的一组有序编辑：
 
 这减少了同一模型响应中对同一文件连续使用旧指纹导致的自冲突，也减少了重复准备、快照及工具往返。外部修改检测和 CAS 防覆盖保护仍保留；新建与覆盖文件的权限和指纹要求没有放松。成功操作回执中的最新指纹可供下一次编辑继续使用。
 
-实现入口：[file_tools.py](../../src/zeekagent/domain/file_tools.py)、[text_edits.py](../../src/zeekagent/integrations/text_edits.py)、[file_writes.py](../../src/zeekagent/integrations/file_writes.py)。
+实现入口：[file_tools.py](../../src/domain/file_tools.py)、[text_edits.py](../../src/integrations/text_edits.py)、[file_writes.py](../../src/integrations/file_writes.py)。
 
 ## 仅改变模型请求的写入历史投影
 
-[write_history.py](../../src/zeekagent/runtime/write_history.py) 只处理有完整成功回执、配对无歧义且确实被后续文件版本替代的历史写入。失败调用、未完成调用、无法确认来源的结果和用户固定的上下文不会作为可丢弃的过期内容处理。
+[write_history.py](../../src/runtime/write_history.py) 只处理有完整成功回执、配对无歧义且确实被后续文件版本替代的历史写入。失败调用、未完成调用、无法确认来源的结果和用户固定的上下文不会作为可丢弃的过期内容处理。
 
 历史参数中的大段代码被替换为归档指针。完整原始工具参数保存在不可变 artifact，模型可以通过 `read_artifact` 恢复；会话历史、原始操作回执及检查点消息不会被这一投影直接改写。投影只传给当前模型请求。
 
@@ -116,7 +116,7 @@ v36 的 `edit_file` 接受一个文件的一组有序编辑：
 
 ## 复用命令证据，保留独立验证判断
 
-[verification_reuse.py](../../src/zeekagent/runtime/verification_reuse.py) 为需要进程证据的检查提供主 Agent 已执行命令的候选回执，避免必然重复执行同一条已通过命令。
+[verification_reuse.py](../../src/runtime/verification_reuse.py) 为需要进程证据的检查提供主 Agent 已执行命令的候选回执，避免必然重复执行同一条已通过命令。
 
 候选必须同时满足：
 
@@ -131,7 +131,7 @@ tester 仍需判断命令、输出、测试覆盖范围和当前依赖是否足�
 
 ## 无进展检测使用确切重复证据
 
-[build_progress.py](../../src/zeekagent/runtime/build_progress.py) 检查完整工具往返的名称、参数、结果及状态，识别长度为 1、2 或 3 轮的连续相同循环。
+[build_progress.py](../../src/runtime/build_progress.py) 检查完整工具往返的名称、参数、结果及状态，识别长度为 1、2 或 3 轮的连续相同循环。
 
 - 第 6 次重复循环向模型加入实施进展检查点，要求获得新证据、完成定向检查、调整方法或报告实际阻塞；准备好时返回实施结果以进入验证。
 - 提醒后仍达到第 12 次相同循环，则通过持久化问题等待用户指导。工作保持已保存状态，不把停滞判定为成功；回答后可从检查点继续。
@@ -156,11 +156,11 @@ v36 将“仅工作区权限”用于可执行命令的工作区边界，不能�
 
 这走现有持久化操作审批，用户批准的是该次具体操作，不会自动把会话永久改成完全权限。参数或目标变化、审批编辑与恢复仍要校验操作身份；提权不能绕过 Plan、Agent／父级硬权限上限、工具白名单或实时权限收紧。隔离容器运行也不能用这个字段悄悄切到宿主执行，必须另建获授权的运行。
 
-实现入口：[shell_scope.py](../../src/zeekagent/runtime/shell_scope.py)、[shell_tools.py](../../src/zeekagent/runtime/shell_tools.py)、[workspace_process.py](../../src/zeekagent/integrations/workspace_process.py)。
+实现入口：[shell_scope.py](../../src/runtime/shell_scope.py)、[shell_tools.py](../../src/runtime/shell_tools.py)、[workspace_process.py](../../src/integrations/workspace_process.py)。
 
 ### Windows MXC 边界与不支持的环境
 
-Windows 本地工作区执行使用固定的 Microsoft eXecution Container **1.0.0**、x64 `wxc-exec.exe`。来源、MIT 许可证、包完整性和二进制 SHA-256 记录于 [vendor manifest](../../src/zeekagent/vendor/mxc/win32-x86_64/manifest.json)；启动时验证二进制摘要。
+Windows 本地工作区执行使用固定的 Microsoft eXecution Container **1.0.0**、x64 `wxc-exec.exe`。来源、MIT 许可证、包完整性和二进制 SHA-256 记录于 [vendor manifest](../../src/vendor/mxc/win32-x86_64/manifest.json)；启动时验证二进制摘要。
 
 运行前探测要求当前系统提供支持拒绝路径和必要 UI 隔离能力的原生 `base-container`，并且不需要修改目录 DACL。配置明确禁止 DACL 修改回退。缺少二进制、摘要不符、系统不具备所需能力，或当前平台没有实现时，普通工作区命令在启动前失败并说明原因，**不会静默降级为不受约束的宿主命令**。
 

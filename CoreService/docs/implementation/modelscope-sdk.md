@@ -26,7 +26,7 @@ Windows x64/Python 3.12 完整哈希锁含 68 个包，实际安装验证完成�
 
 ## 验证与未验收项
 
-18 个不同专项场景分批通过，覆盖原生导入/版本拒绝、图片/强度/输出额度、公开思考、工具续轮、结构化输出、目标撤销、取消、HTTP 错误、Provider 配置及实际 HTTP Run/Context。68 包安装与独立原生进程真实执行通过；新 resolver 已实际生成包含全部辅助包的完整计划。代码入口为 [SDK 工厂](../../src/zeekagent/integrations/sdk_worker_models.py)、[受控导入](../../src/zeekagent/integrations/sdk_worker_imports.py)，专项入口为 [ModelScope 测试](../../tests/integrations/test_modelscope_sdk.py)。
+18 个不同专项场景分批通过，覆盖原生导入/版本拒绝、图片/强度/输出额度、公开思考、工具续轮、结构化输出、目标撤销、取消、HTTP 错误、Provider 配置及实际 HTTP Run/Context。68 包安装与独立原生进程真实执行通过；新 resolver 已实际生成包含全部辅助包的完整计划。代码入口为 [SDK 工厂](../../src/integrations/sdk_worker_models.py)、[受控导入](../../src/integrations/sdk_worker_imports.py)，专项入口为 [ModelScope 测试](../../tests/integrations/test_modelscope_sdk.py)。
 
 模型发现沿用现有受控 `/models`；是否有该端点以及账号可见模型由实际服务决定，没有把模拟结果写成官方在线目录验证。真实 ModelScope 账号和其他 OS 实机验证仍未完成；其他 33 项 Provider 保持 pending。
 

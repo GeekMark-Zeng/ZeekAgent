@@ -238,7 +238,7 @@ V1 普通子 Agent 不获得 MCP；Plan 禁止 MCP，即使某个远端工具声
 | `researcher` | 子 Agent | 搜索、抓取权威资料、读取产物和 Skill |
 | `devops` | 子 Agent | 部署、CI、脚本与运维文档，允许其声明的写入和命令工具 |
 
-内置来源见 [builtin/agents.py](../../src/zeekagent/builtin/agents.py)。Build 默认权限是 `workspace_full`；声明 `run_shell` 不等于可直接运行任意本机命令。主/子 Agent 可分别选择模型；默认 Skill 声明为适用目录，实际资源仍须存在并启用。
+内置来源见 [builtin/agents.py](../../src/builtin/agents.py)。Build 默认权限是 `workspace_full`；声明 `run_shell` 不等于可直接运行任意本机命令。主/子 Agent 可分别选择模型；默认 Skill 声明为适用目录，实际资源仍须存在并启用。
 
 ### 3.2 二十五个固定名称工具
 
@@ -341,7 +341,7 @@ Context 只记录本次实际请求值和公开来源。Provider 返回的 reaso
 
 ## 5. 全部内置 Provider 接入目录
 
-以下 **83 项完整取自随包的 [provider_integrations.json](../../src/zeekagent/data/provider_integrations.json)**，没有从实时网页猜测当前服务能力。它们都是 `built_in=true`；`available/pending` 是执行适配状态，属于不同维度。
+以下 **83 项完整取自随包的 [provider_integrations.json](../../src/data/provider_integrations.json)**，没有从实时网页猜测当前服务能力。它们都是 `built_in=true`；`available/pending` 是执行适配状态，属于不同维度。
 
 目录 API：[GET /provider-integrations](../api/api-reference.md#listproviderintegrations)、[GET /provider-integrations/{integration_id}](../api/api-reference.md#getproviderintegration)。返回原名、稳定 ID、接入种类、包/导入类、文档链接、别名、协议、建议端点和依赖限制；目录有限且一次返回，不加载可选 SDK、不联网探测、不自动安装或创建 Provider。
 
@@ -863,7 +863,7 @@ FastAPI 内嵌 `/docs` 和 `/redoc` 页面当前关闭。源码、wheel/sdist、
 
 ## 9. 盘点依据与后续维护
 
-本页以 [FastAPI 应用](../../src/zeekagent/api/app.py)、实际路由、[固定 Agent 定义](../../src/zeekagent/builtin/agents.py)、[工具构造入口](../../src/zeekagent/runtime/file_tools.py)、[命令类型](../../src/zeekagent/domain/commands.py)、[随包 Provider 目录](../../src/zeekagent/data/provider_integrations.json)、OpenAPI 和各子系统最新实施记录交叉核对。
+本页以 [FastAPI 应用](../../src/api/app.py)、实际路由、[固定 Agent 定义](../../src/builtin/agents.py)、[工具构造入口](../../src/runtime/file_tools.py)、[命令类型](../../src/domain/commands.py)、[随包 Provider 目录](../../src/data/provider_integrations.json)、OpenAPI 和各子系统最新实施记录交叉核对。
 
 本页的 151 个方法/路径/operationId 与设计、运行时一致；83 项 Provider 的 ID、名称、包、状态及协议对应随包数据；固定工具/Agent/命令名称和本地链接均已核对。各批次的安装、行为测试、构建和真实环境边界分别记录在文末，不把首次文档盘点代替后续实现验收。
 

@@ -21,7 +21,7 @@
 ~~~sh
 uv sync --locked
 uv run ruff check src tests
-uv run mypy src
+uv run --no-editable --reinstall-package zeekagent-core mypy
 uv build --no-build-isolation
 ~~~
 

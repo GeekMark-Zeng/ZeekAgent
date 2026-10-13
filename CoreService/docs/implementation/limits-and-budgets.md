@@ -45,7 +45,7 @@
 | 图执行保护 | 摘要/若干后台模型图使用 recursion_limit=8；工作流等另有图边界 | 执行图保护，不代表所有 Agent 只能推理8步；当前仍含内部固定值 |
 | 客户端 | HTTP等候、预览长度、列表分批加载 | 展示/传输边界，不自行裁定服务端任务额度或权限 |
 
-源码入口：[阶段设置](../../src/zeekagent/domain/pipeline.py)、[公共限制与记忆设置](../../src/zeekagent/domain/models.py)、[上下文设置](../../src/zeekagent/domain/context_compression.py)、[验证设置](../../src/zeekagent/domain/verification.py)、[服务配置](../../src/zeekagent/config.py)。后续调整任何策略时，应说明失败场景、配置入口及超限诊断；不能仅以“竞品有类似限制”证明某个具体数值合理。
+源码入口：[阶段设置](../../src/domain/pipeline.py)、[公共限制与记忆设置](../../src/domain/models.py)、[上下文设置](../../src/domain/context_compression.py)、[验证设置](../../src/domain/verification.py)、[服务配置](../../src/config.py)。后续调整任何策略时，应说明失败场景、配置入口及超限诊断；不能仅以“竞品有类似限制”证明某个具体数值合理。
 
 ## 文件位置与权限
 

@@ -1501,7 +1501,7 @@ Python 生态没有 npm 式的 postinstall 机制——pip 安装 wheel 时不�
 **二进制来源**：不自行编译（免 Rust 工具链），直接使用 [BurntSushi/ripgrep](https://github.com/BurntSushi/ripgrep) GitHub Release 的官方预编译产物。Linux 使用 **musl 静态链接**版本——一个二进制通吃所有发行版，无需区分 glibc 版本。平台矩阵：
 
 ```
-src/zeekagent/_vendor/rg/
+src/_vendor/rg/
 ├── windows-x64/rg.exe       # x86_64-pc-windows-msvc
 ├── macos-x64/rg             # x86_64-apple-darwin
 ├── macos-arm64/rg           # aarch64-apple-darwin

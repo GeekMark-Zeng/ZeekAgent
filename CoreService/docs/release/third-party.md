@@ -10,7 +10,7 @@
 - ripgrep 15.2.0 的 Windows x64、macOS x64/arm64、Linux x64 二进制；每份包含来源 URL、归档/二进制 SHA-256、COPYING、MIT/Unlicense 及 PCRE2 许可材料。见[原生资产清单](../implementation/vendor-ripgrep.md)。
 - SDK 桥接采用项目实现及公开 SDK 接口；SDK 包在显式安装时从其锁定来源下载。69 份 Windows SDK 锁已实际安装，Apple macOS 锁须在指定平台安装验收。
 
-核心依赖版本/分发哈希以 uv.lock 为准；配套 requirements.lock.txt 固定安装版本。Provider 可选依赖的版本、来源哈希与构建工具在 src/zeekagent/data/sdk-runtime-locks/ 中逐项记录。源码构建只允许明确的锁 1.1 例外，见[构建边界](../implementation/source-builds.md)。
+核心依赖版本/分发哈希以 uv.lock 为准；配套 requirements.lock.txt 固定安装版本。Provider 可选依赖的版本、来源哈希与构建工具在 src/data/sdk-runtime-locks/ 中逐项记录。源码构建只允许明确的锁 1.1 例外，见[构建边界](../implementation/source-builds.md)。
 
 项目自身尚未指定再分发许可证；维护者在对外发布前应明确许可与版权声明。本页没有擅自为项目选择开源许可证。系统服务账号、供应商服务条款和镜像再分发不在 wheel 内。
 

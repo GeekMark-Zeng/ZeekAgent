@@ -90,7 +90,7 @@ API 为 rc.67：151 操作/113 路径/313 Schema；YAML/JSON 一致且有持续�
 
 ## Windows 高位退出码补充
 
-I11f：后续 SDK 安装中断时发现进程守卫把 Windows 的无符号 DWORD 退出码直接交给只接受有符号 C int 的 os._exit，抛出 OverflowError 后又进入持有 stdin 锁的 daemon 线程收尾，命令可能拖到超时。三个真实子进程的 -1、最小 32 位整数及 Ctrl-C 状态均先复现失败；修复仅在守卫退出边界转换高位值，父进程仍读回相同 32 位 Windows 状态。新增测试和现有启动门槛、退出/输出、超时/取消、进程树测试共 11 项通过；不重复整个服务套件，其他平台路径未改。实现入口：[进程守卫](../../src/zeekagent/integrations/process_guard.py)，[真实退出码测试](../../tests/integrations/test_windows_exit_codes.py)。API、数据库与权限不变。
+I11f：后续 SDK 安装中断时发现进程守卫把 Windows 的无符号 DWORD 退出码直接交给只接受有符号 C int 的 os._exit，抛出 OverflowError 后又进入持有 stdin 锁的 daemon 线程收尾，命令可能拖到超时。三个真实子进程的 -1、最小 32 位整数及 Ctrl-C 状态均先复现失败；修复仅在守卫退出边界转换高位值，父进程仍读回相同 32 位 Windows 状态。新增测试和现有启动门槛、退出/输出、超时/取消、进程树测试共 11 项通过；不重复整个服务套件，其他平台路径未改。实现入口：[进程守卫](../../src/integrations/process_guard.py)，[真实退出码测试](../../tests/integrations/test_windows_exit_codes.py)。API、数据库与权限不变。
 
 
 ## 2026-09-15：AlephantAI 与发布收尾

@@ -460,12 +460,12 @@ A、B 开始前都收到同一个接口版本，包括位置和速度单位、�
 
 以下链接用于核对现状，不表示本设计中的新机制已经实现。
 
-- [内置角色与工具](../../src/zeekagent/builtin/agents.py)：当前 Build 子角色目录及工具边界。
-- [现有 Build 指引](../../src/zeekagent/builtin/coding_prompts.py)：目前对独立委派和验证交接的要求。
-- [子 Agent 执行](../../src/zeekagent/runtime/delegation.py)：独立任务输入、精确写入路径、并发许可及调用恢复。
-- [文件工具授权](../../src/zeekagent/runtime/file_tools.py)：委派范围、文件锁及权限检查。
-- [命令能力边界](../../src/zeekagent/runtime/shell_access.py)：当前子 Shell 对整个工作区范围的要求。
-- [强制提及委派](../../src/zeekagent/runtime/forced_delegation.py)：当前显式提及入口与整个工作区范围。
-- [验证调度](../../src/zeekagent/runtime/verification_graph.py)与[验证执行](../../src/zeekagent/runtime/verification_stage.py)：测试、审查、修复及当前 tester 写入范围。
-- [验证证据复用](../../src/zeekagent/runtime/verification_reuse.py)：已有回执的快照、环境和调用归属限制。
+- [内置角色与工具](../../src/builtin/agents.py)：当前 Build 子角色目录及工具边界。
+- [现有 Build 指引](../../src/builtin/coding_prompts.py)：目前对独立委派和验证交接的要求。
+- [子 Agent 执行](../../src/runtime/delegation.py)：独立任务输入、精确写入路径、并发许可及调用恢复。
+- [文件工具授权](../../src/runtime/file_tools.py)：委派范围、文件锁及权限检查。
+- [命令能力边界](../../src/runtime/shell_access.py)：当前子 Shell 对整个工作区范围的要求。
+- [强制提及委派](../../src/runtime/forced_delegation.py)：当前显式提及入口与整个工作区范围。
+- [验证调度](../../src/runtime/verification_graph.py)与[验证执行](../../src/runtime/verification_stage.py)：测试、审查、修复及当前 tester 写入范围。
+- [验证证据复用](../../src/runtime/verification_reuse.py)：已有回执的快照、环境和调用归属限制。
 - [并行委派测试](../../tests/runtime/test_delegation.py)：现有并行与独立上下文的受控验证依据。

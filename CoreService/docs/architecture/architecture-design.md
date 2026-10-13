@@ -317,7 +317,7 @@ D31：V1 `run_shell` 支持非交互命令的 stdout/stderr 实时输出、退�
 ```text
 CoreService/
   docs/
-  src/zeekagent/
+  src/
     api/
     application/
     domain/

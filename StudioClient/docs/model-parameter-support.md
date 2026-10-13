@@ -17,10 +17,10 @@
 
 ## 服务端证据
 
-- [ModelProfile](../../CoreService/src/zeekagent/domain/providers.py) 声明总窗口、输出上限、思考强度及档位列表，并校验窗口互斥、总窗口大于输出、档位唯一、思考能力与档位成员关系。
+- [ModelProfile](../../CoreService/src/domain/providers.py) 声明总窗口、输出上限、思考强度及档位列表，并校验窗口互斥、总窗口大于输出、档位唯一、思考能力与档位成员关系。
 - `input_token_limit` 对新配置返回 `context_window_tokens - max_output_tokens`；旧配置仍直接返回其输入上限，没有再次扣减输出。
-- [ModelFactory.open](../../CoreService/src/zeekagent/integrations/models.py) 将非空 `reasoning_effort` 交给原生模型适配器，并传递显式能力资料；[服务端模型集成说明](../../CoreService/docs/implementation/model-integration.md) 记录三协议实际映射：OpenAI Chat 的 `reasoning_effort`、Responses 的 `reasoning.effort`、Anthropic 的 `output_config.effort`。
-- [Context](../../CoreService/src/zeekagent/domain/contexts.py) 返回本次观察的总窗口、输出上限和请求强度。null 强度表示没有指定或旧记录，不据此断言模型不思考，也不猜测其最终默认档位。
+- [ModelFactory.open](../../CoreService/src/integrations/models.py) 将非空 `reasoning_effort` 交给原生模型适配器，并传递显式能力资料；[服务端模型集成说明](../../CoreService/docs/implementation/model-integration.md) 记录三协议实际映射：OpenAI Chat 的 `reasoning_effort`、Responses 的 `reasoning.effort`、Anthropic 的 `output_config.effort`。
+- [Context](../../CoreService/src/domain/contexts.py) 返回本次观察的总窗口、输出上限和请求强度。null 强度表示没有指定或旧记录，不据此断言模型不思考，也不猜测其最终默认档位。
 - [Session／Turn 契约](../../CoreService/docs/api/openapi/openapi.json) 仍只通过 `model_ref` 选择模型，没有新的会话或轮次强度字段。
 
 ## 客户端校验与旧配置

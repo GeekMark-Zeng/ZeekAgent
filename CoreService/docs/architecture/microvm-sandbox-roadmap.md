@@ -52,7 +52,7 @@ QEMU 的具体机器与加速器组合须验证，参考 [microvm 文档](https:
 
 ## 接入设计建议
 
-现有 [ProcessExecutor](../../src/zeekagent/integrations/process_protocol.py)、[ProcessService](../../src/zeekagent/application/processes.py) 和执行回执可作为接入基础。[命令工具](../../src/zeekagent/runtime/shell_tools.py)仍包含 Docker 与原生执行器的直接绑定，[验证工具](../../src/zeekagent/runtime/validation_tools.py)也有原生环境假设，因此完整接入不止新增一个执行器。
+现有 [ProcessExecutor](../../src/integrations/process_protocol.py)、[ProcessService](../../src/application/processes.py) 和执行回执可作为接入基础。[命令工具](../../src/runtime/shell_tools.py)仍包含 Docker 与原生执行器的直接绑定，[验证工具](../../src/runtime/validation_tools.py)也有原生环境假设，因此完整接入不止新增一个执行器。
 
 建议实施时重点设计以下边界：
 

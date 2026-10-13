@@ -8,12 +8,12 @@ import time
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-sys.path.insert(0, str(Path(__file__).parents[2] / "src"))
+sys.path.insert(0, str(Path(__file__).parents[2] / "src/integrations"))
 
 import requests
 import urllib3
 
-from zeekagent.integrations.sdk_worker_cloud import cloud_headers
+from sdk_worker_cloud import cloud_headers
 
 parameters = json.load(sys.stdin)
 calls = []

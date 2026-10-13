@@ -78,7 +78,7 @@ def common_sdk(request):
     plan = SDKRuntimePlan.model_validate_json(
         (
             Path(__file__).parents[2]
-            / "src/zeekagent/data/sdk-runtime-locks"
+            / "src/data/sdk-runtime-locks"
             / f"{identifier}-win32-amd64.json"
         ).read_bytes()
     )

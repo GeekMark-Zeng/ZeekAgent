@@ -73,10 +73,14 @@ Windows 使用 curl.exe。运行时 /openapi.json 由实际 FastAPI 路由生成
 ~~~sh
 uv sync --locked
 uv run ruff check src tests
-uv run mypy src
+uv run --no-editable --reinstall-package zeekagent-core mypy
 uv run pytest tests/compatibility -q
 uv build --no-build-isolation
 ~~~
+
+源码直接位于 `src/`，由 `pyproject.toml` 使用 [Setuptools 目录映射](https://setuptools.pypa.io/en/stable/userguide/package_discovery.html)将其映射为 Python 包 `zeekagent`。开发入口仍为 `uv run zeekagent` 或 `uv run python -m zeekagent`，不依赖手动设置 `PYTHONPATH`。目录调整后先执行 `uv sync --locked` 更新可编辑安装。
+
+类型检查使用上面的 `--no-editable --reinstall-package` 命令：重新安装当前源码生成的包，再按包名检查全部模块，避免 Mypy 将物理目录名 `src` 当作包名，也确保新增模块参与检查。下一次普通 `uv run` 会恢复可编辑安装。
 
 开发仅运行受影响测试。发布时按固定收集清单、独立 pytest 进程分组完成全量，结果及环境跳过写入[回归记录](docs/implementation/release-regression.md)；不要把开发命令中的 compatibility 子集当成完整验收。
 

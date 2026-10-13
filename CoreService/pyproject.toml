@@ -63,8 +63,8 @@ dev = [
     "types-pyyaml>=6",
 ]
 
-[tool.setuptools.packages.find]
-where = ["src"]
+[tool.setuptools.package-dir]
+zeekagent = "src"
 
 [tool.setuptools.package-data]
 zeekagent = [
@@ -93,9 +93,12 @@ line-length = 100
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "ASYNC"]
 
+[tool.ruff.lint.isort]
+known-first-party = ["zeekagent", "sdk_worker_cloud", "sdk_worker_spendguard"]
+
 [tool.mypy]
 python_version = "3.12"
-files = ["src/zeekagent"]
+packages = ["zeekagent"]
 strict = true
 
 [tool.uv]

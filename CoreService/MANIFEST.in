@@ -1,2 +1,2 @@
 include build_backend.py
-recursive-include src/zeekagent/vendor/ripgrep *
+recursive-include src/vendor/ripgrep *

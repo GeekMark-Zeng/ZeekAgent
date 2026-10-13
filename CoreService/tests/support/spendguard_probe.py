@@ -6,13 +6,13 @@ import sys
 from pathlib import Path
 from types import SimpleNamespace
 
-sys.path.insert(0, str(Path(__file__).parents[2] / "src"))
+sys.path.insert(0, str(Path(__file__).parents[2] / "src/integrations"))
 
 from langchain_core.messages import AIMessageChunk, HumanMessage, message_to_dict
 from spendguard.client import SpendGuardClient
 from spendguard.integrations.langchain import SpendGuardChatModel
 
-from zeekagent.integrations.sdk_worker_spendguard import spendguard_model
+from sdk_worker_spendguard import spendguard_model
 
 
 async def main(mode):
