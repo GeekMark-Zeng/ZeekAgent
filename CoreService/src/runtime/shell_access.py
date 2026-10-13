@@ -33,13 +33,6 @@ def shell_access_error(
             details={"reason": "delegated_shell_scope_required"},
         )
     isolated = configuration.execution_mode == "isolated"
-    if configuration.policy_mode != "build":
-        return ServiceError(
-            ErrorCode.PERMISSION_DENIED,
-            "Shell requires a supported Build execution backend.",
-            403,
-            details={"reason": "shell_backend_unavailable"},
-        )
     for limit in limits:
         denied_permission = limit.permission not in ({"workspace_full", "full"})
         denied_tool = limit.allowed_tools is not None and "run_shell" not in limit.allowed_tools

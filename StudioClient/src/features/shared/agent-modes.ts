@@ -44,12 +44,6 @@ export function agentModeOptions(
         "Focused implementation with optional read-only specialists",
       ),
     },
-    {
-      value: "plan",
-      label: t("Plan"),
-      icon: menuControlIcons.plan,
-      description: t("Explore and plan the work"),
-    },
   ];
   for (const [name, agent] of byName) {
     const source = record(agent.source);
@@ -90,11 +84,4 @@ export function agentModeOptions(
     });
   }
   return modes;
-}
-
-export function implementationMode(mode: unknown): string {
-  const selected = text(mode);
-  return selected && selected !== "plan" && selected !== "builtin:plan"
-    ? selected
-    : "";
 }

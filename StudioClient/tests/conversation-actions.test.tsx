@@ -51,7 +51,7 @@ it("queues a new turn without changing the displayed active run", async () => {
   render(
     <ClientTestContext value={clientContext()}>
       <ComposerWithToolbar
-        session={{ id: "s1", mode: "plan", model_ref: "p/m" }}
+        session={{ id: "s1", mode: "ultrabuild", model_ref: "p/m" }}
         run={{ id: "r1", version: 7, generation: 3, status: "running" }}
         onRun={onRun}
       />
@@ -73,7 +73,7 @@ it("queues a new turn without changing the displayed active run", async () => {
       expect.objectContaining({
         path: { session_id: "s1" },
         body: expect.objectContaining({
-          mode: "plan",
+          mode: "ultrabuild",
           model_ref: "p/m",
           busy_action: "queue",
         }),

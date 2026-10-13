@@ -1,4 +1,4 @@
-"""Native structured intent routes planning without publishing classifier JSON as dialogue."""
+"""Native structured intent precedes execution without classifier JSON in dialogue."""
 
 import json
 from pathlib import Path
@@ -19,7 +19,6 @@ def decision(intent="code_change", complexity="simple"):
         "intent": intent,
         "complexity": complexity,
         "estimated_files": 1,
-        "needs_plan": intent == "plan" or complexity != "simple",
         "needs_verification": intent == "code_change",
         "suggested_sub_agents": [],
         "reason": "The explicit goal determines this route.",
@@ -94,47 +93,7 @@ async def test_schema_validated_intent_precedes_execution_without_a_classifier_m
         assert {tool["function"]["name"] for tool in requests[0]["tools"]} == {"IntentDecision"}
 
 
-async def test_build_request_for_only_a_plan_cannot_write_implementation_files(execution, tmp_path):
-    runs, driver, _, requests, *_ = execution
-    session = await workspace_session(execution, tmp_path / "project")
-
-    async def respond(payload):
-        if len(requests) == 1:
-            return json_stream(decision("plan"))
-        if len(requests) == 2:
-            return tool_stream(
-                [
-                    ("write_file", {"path": "implementation.txt", "content": "not permitted"}),
-                    ("write_file", {"path": ".plan/task.md", "content": "The requested plan"}),
-                ]
-            )
-        return chat_stream()
-
-    transport(execution, respond)
-    accepted = await runs.create_turn(
-        session,
-        TurnCreate(
-            input={
-                "content_blocks": [
-                    {"type": "text", "text": "Only produce a plan; do not implement it."}
-                ]
-            }
-        ),
-        "plan-only",
-    )
-    await driver.execute(await runs.claim("plan"))
-    run = await runs.get(accepted.body["run_id"])
-    assert run.status == "succeeded", requests
-    copy, *_ = await services(execution, session)
-    assert not (Path(copy.root_path) / "implementation.txt").exists()
-    assert (Path(copy.root_path) / ".plan/task.md").read_text() == "The requested plan"
-    assert next(phase for phase in run.phases if phase.phase == "execute").status == "skipped"
-    assert len(requests) == 3
-
-
-async def test_build_implements_without_an_independent_planner_despite_classifier_suggestion(
-    execution, tmp_path
-):
+async def test_complex_build_implements_without_an_independent_planner(execution, tmp_path):
     runs, driver, _, requests, *_ = execution
     session = await workspace_session(execution, tmp_path / "project")
 
@@ -156,7 +115,7 @@ async def test_build_implements_without_an_independent_planner_despite_classifie
     assert run.status == "succeeded", requests
     copy, *_ = await services(execution, session)
     assert (Path(copy.root_path) / "implemented.txt").read_text() == "done"
-    assert next(phase for phase in run.phases if phase.phase == "plan").status == "skipped"
+    assert not any(phase.phase == "plan" for phase in run.phases)
     assert len(requests) == 3
 
 
@@ -166,7 +125,7 @@ async def test_continuing_an_existing_plan_does_not_repeat_planning(execution, t
 
     async def respond(payload):
         if len(requests) == 1:
-            return json_stream({**decision(complexity="moderate"), "needs_plan": False})
+            return json_stream(decision(complexity="moderate"))
         if len(requests) == 2:
             return tool_stream([("write_file", {"path": "main.py", "content": "print('ready')"})])
         return chat_stream()
@@ -182,7 +141,7 @@ async def test_continuing_an_existing_plan_does_not_repeat_planning(execution, t
     await driver.execute(await runs.claim("continue-plan"))
     run = await runs.get(accepted.body["run_id"])
     assert run.status == "succeeded"
-    assert next(phase for phase in run.phases if phase.phase == "plan").status == "skipped"
+    assert not any(phase.phase == "plan" for phase in run.phases)
     copy, *_ = await services(execution, session)
     assert (Path(copy.root_path) / "main.py").read_text() == "print('ready')"
     assert len(requests) == 3
@@ -288,7 +247,7 @@ async def test_disabling_pipeline_does_not_resolve_an_unused_intent_model(execut
     assert len(requests) == 1
 
 
-async def test_planning_question_resumes_without_repeating_intent_analysis(execution, tmp_path):
+async def test_discussion_question_resumes_without_repeating_intent_analysis(execution, tmp_path):
     from zeekagent.application.run_collections import RunCollectionService
     from zeekagent.application.run_continuations import RunContinuationService
     from zeekagent.application.run_inputs import RunInputService
@@ -299,7 +258,7 @@ async def test_planning_question_resumes_without_repeating_intent_analysis(execu
 
     async def respond(payload):
         if len(requests) == 1:
-            return json_stream(decision("plan"))
+            return json_stream(decision("question"))
         if len(requests) == 2:
             return tool_stream([("ask_user", {"prompt": "Which component?"})])
         return chat_stream()

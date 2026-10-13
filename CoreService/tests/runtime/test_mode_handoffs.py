@@ -444,7 +444,6 @@ async def test_switching_an_unstarted_handoff_preserves_inherited_evidence(execu
     runs, driver, session, *_ = execution
     prepare = runs.prepare_configuration
     inherited = {
-        "plan_finished": True,
         "verification_baseline": {"snapshot_id": "original"},
         "completed_specialist_reports": [
             {"invocation_id": "original-review", "status": "succeeded"}

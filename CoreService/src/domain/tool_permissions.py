@@ -29,12 +29,9 @@ class ToolPermissionSettings(StrictModel):
 class AgentToolLimit(StrictModel):
     permission: PermissionLevel
     allowed_tools: list[str]
-    plan_write_exception: bool = False
 
     def limit(self, source: str) -> HardLimit:
-        return HardLimit(
-            source, self.permission, frozenset(self.allowed_tools), self.plan_write_exception
-        )
+        return HardLimit(source, self.permission, frozenset(self.allowed_tools))
 
 
 class ToolPermissionSnapshot(StrictModel):

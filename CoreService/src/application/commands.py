@@ -90,12 +90,12 @@ class CommandService:
         name, session_id = request.name, request.session_id
         dispatch_id = str(reservation["dispatch_id"])
         session_url = f"/api/v1/sessions/{session_id}"
-        if name in {"plan", "build", "model"}:
+        if name in {"build", "model"}:
             assert session_id is not None and request.expected_version is not None
             patch = SessionPatch.model_validate(
                 {"model_ref": request.args["model_ref"]}
                 if name == "model"
-                else {"mode": "deepbuild" if name == "build" else "plan"}
+                else {"mode": "deepbuild"}
             )
             updated_session = await self.resources.update_session(
                 session_id, patch, request.expected_version, key=dispatch_id

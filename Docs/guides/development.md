@@ -71,7 +71,7 @@ npm run desktop:dev
 
 Windows 默认本地数据通常在 `%LOCALAPPDATA%\dev.zeekagent.studio`，连接配置通常在 `%APPDATA%\dev.zeekagent.studio`。实际路径应查看连接窗口。设置绝对 `STUDIO_PROFILE_DIR` 后，服务数据、连接配置和日志进入该 profile；此选项不隔离 WebView 的主题、字体等外观偏好。
 
-当前数据库格式为 **current-3**。程序新建当前格式，已有文件格式不匹配时明确拒绝，不自动升级、迁移、重置或删除旧开发数据库。需要空环境时使用新的独立 profile；重试同一个旧目录不能修复格式问题。当前连接配置要求 `mode` 和 `endpoint`；缺少配置文件时采用内置默认，文件内容不完整时报告错误。
+当前数据库格式为 **current-4**。程序新建当前格式，已有文件格式不匹配时明确拒绝，不自动升级、迁移、重置或删除旧开发数据库。需要空环境时使用新的独立 profile；重试同一个旧目录不能修复格式问题。当前连接配置要求 `mode` 和 `endpoint`；缺少配置文件时采用内置默认，文件内容不完整时报告错误。
 
 重置开发数据库后，保留的 `config.yaml` 可能仍引用已删除凭据。此时需要在 Provider 编辑器重新保存认证，或使用完整空 profile；配置中保留凭据 ID 不会恢复密钥。
 
@@ -191,7 +191,7 @@ cargo test --manifest-path src-tauri/Cargo.toml --no-default-features --test liv
 |---|---|
 | Sidecar 缺失 | 开发环境重新 prepare；安装环境确认完整安装包和相邻资源。 |
 | Sidecar 就绪前退出 | 查看结构化启动原因、日志和实际 data_dir；检查格式、目录锁和运行时完整性。 |
-| 数据格式不匹配 | 当前仅 current-3；使用新的隔离 profile，不自动升级或重置旧文件。 |
+| 数据格式不匹配 | 当前仅 current-4；使用新的隔离 profile，不自动升级或重置旧文件。 |
 | 启动超时 | 检查初始化日志和持有同一数据目录的实例；等待就绪不能用端口探测假成功。 |
 | 外部连接拒绝 | 确认服务已启动、回环地址正确，并检查 health。 |
 | Vite 1420 被占用 | 结束自己此前的开发实例，避免两套 Vite/desktop:dev 共用端口。 |

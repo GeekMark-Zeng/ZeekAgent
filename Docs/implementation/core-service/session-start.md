@@ -5,7 +5,7 @@ reviewed: 2026-10-13
 
 # 首条消息创建会话
 
-> 当前接口按 rc.82 核对；会话实时权限和直接工作区行为见[工作区与工具](workspace-and-tools.md)。以下框架调研与缺陷调查另标历史日期，不表示保留旧格式兼容路径。
+> 当前接口按 rc.83 核对；会话实时权限和直接工作区行为见[工作区与工具](workspace-and-tools.md)。以下框架调研与缺陷调查另标历史日期，不表示保留旧格式兼容路径。
 
 [返回索引](../../README.md) · [任务清单](../../history/core-service/implementation.md)
 

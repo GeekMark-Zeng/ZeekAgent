@@ -72,7 +72,7 @@ async def test_a_readonly_tool_hint_does_not_authorize_a_writable_container_moun
     )
 
 
-async def test_future_plan_mode_does_not_change_an_active_build_container_scope(container_api):
+async def test_future_readonly_agent_does_not_change_an_active_build_container_scope(container_api):
     from zeekagent.configuration.runtime import RunConfigurationResolver
 
     app, client, _, engine = container_api
@@ -102,9 +102,25 @@ async def test_future_plan_mode_does_not_change_an_active_build_container_scope(
     first = await connect(client, server, session)
     assert first.status_code == 201, first.text
     current = (await client.get(f"/api/v1/sessions/{session['id']}")).json()
+    created = await client.post(
+        "/api/v1/agents",
+        headers={"Idempotency-Key": "readonly-agent"},
+        json={
+            "definition": {
+                "name": "readonly-agent",
+                "type": "main",
+                "description": "Read-only analysis.",
+                "system_prompt": "Use only the permitted read tools.",
+                "tools": [],
+                "permission": "workspace_readonly",
+            },
+            "write_scope": {"scope": "user"},
+        },
+    )
+    assert created.status_code == 201, created.text
     changed = await client.patch(
         f"/api/v1/sessions/{session['id']}",
-        json={"mode": "plan"},
+        json={"mode": "user:readonly-agent"},
         headers={"If-Match": f'"{current["version"]}"'},
     )
     assert changed.status_code == 200, changed.text
@@ -114,7 +130,7 @@ async def test_future_plan_mode_does_not_change_an_active_build_container_scope(
     await app.state.runs.finish(
         run.id, run.generation, "failed", "The manually held test run ended."
     )
-    rejected = await connect(client, server, session, "now-plan")
+    rejected = await connect(client, server, session, "now-readonly")
     assert rejected.status_code == 403, rejected.text
     assert engine.created == []
 

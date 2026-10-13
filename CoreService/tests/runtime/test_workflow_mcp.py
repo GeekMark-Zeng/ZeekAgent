@@ -15,7 +15,6 @@ from tests.integrations.test_models import binding
 from zeekagent.application.execution import ExecutionJournal
 from zeekagent.configuration.mcp_bindings import freeze_tools
 from zeekagent.configuration.runtime import RunConfigurationResolver
-from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.providers import ProviderCreate
 from zeekagent.domain.runs import TurnCreate
 from zeekagent.domain.workflows import McpToolNode
@@ -80,18 +79,8 @@ class McpState(TypedDict):
     output: dict
 
 
-@pytest.mark.parametrize("mode", ["deepbuild", "plan"])
-async def test_workflow_mcp_node_resumes_approval_and_reuses_confirmed_result(
-    connections_api, mode
-):
+async def test_workflow_mcp_node_resumes_approval_and_reuses_confirmed_result(connections_api):
     app, client, server, session, sent, remote = connections_api
-    if mode == "plan":
-
-        @remote.tool(name="ping", annotations={"readOnlyHint": True})
-        async def readonly_ping() -> str:
-            """Return a status without declared writes."""
-            return "ready"
-
     await connect(connections_api)
     approval = await wait_review(connections_api)
     assert (await decide(client, approval)).status_code == 200
@@ -115,7 +104,7 @@ async def test_workflow_mcp_node_resumes_approval_and_reuses_confirmed_result(
     await app.state.runs.create_turn(
         session["id"],
         TurnCreate(
-            mode=mode,
+            mode="deepbuild",
             input={"content_blocks": [{"type": "text", "text": "Run the workflow."}]},
             model_ref="test/test-model",
         ),
@@ -163,16 +152,6 @@ async def test_workflow_mcp_node_resumes_approval_and_reuses_confirmed_result(
         .compile(checkpointer=app.state.connections.saver)
     )
     native_config = {"configurable": {"thread_id": run.thread_id}}
-    if mode == "plan":
-        with pytest.raises(ServiceError) as error:
-            await graph.ainvoke({}, native_config)
-        assert error.value.code == ErrorCode.PERMISSION_DENIED
-        assert not (await app.state.runs.get(run.id)).pending_approval_ids
-        assert not any(
-            item.method == "POST" and json.loads(item.content).get("method") == "tools/call"
-            for item in sent
-        )
-        return
     first = await graph.ainvoke({}, native_config)
     question = first["__interrupt__"][0]
     assert question.value["kind"] == "approval"

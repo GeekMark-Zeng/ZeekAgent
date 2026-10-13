@@ -34,7 +34,6 @@ async def test_all_builtins_are_discoverable_and_paginated_without_model_calls(r
         names.extend(item["name"] for item in response.json()["items"])
         cursor = response.json()["next_cursor"]
     assert set(names) == {
-        "plan",
         "build",
         "model",
         "tree",
@@ -47,7 +46,7 @@ async def test_all_builtins_are_discoverable_and_paginated_without_model_calls(r
         "mcp",
         "permissions",
     }
-    assert len(names) == 12
+    assert len(names) == 11
     assert not probe.requests
 
 
@@ -76,9 +75,7 @@ async def test_permissions_command_reports_the_current_session_authority(running
     assert response.json()["data"]["authority"] == "session"
 
 
-@pytest.mark.parametrize(
-    "name,args", [("plan", {}), ("build", {}), ("model", {"model_ref": "test/test-model"})]
-)
+@pytest.mark.parametrize("name,args", [("build", {}), ("model", {"model_ref": "test/test-model"})])
 async def test_session_commands_use_cas_and_do_not_start_execution(running_service, name, args):
     _, client, probe, session = running_service
     response = await command(client, name, "switch", session, 1, args)
@@ -104,13 +101,13 @@ async def test_dispatch_gap_reuses_the_completed_session_mutation(running_servic
         return await original(method, path, *args, **kwargs)
 
     monkeypatch.setattr(database, "mutate", fail_completion)
-    failed = await command(client, "plan", "gap", session, 1)
+    failed = await command(client, "build", "gap", session, 1)
     assert failed.status_code == 503
     assert (await client.get(f"/api/v1/sessions/{session}")).json()["version"] == 2
     conflict = await command(client, "build", "gap", session, 2)
     assert conflict.status_code == 409
     monkeypatch.setattr(database, "mutate", original)
-    resumed = await command(client, "plan", "gap", session, 1)
+    resumed = await command(client, "build", "gap", session, 1)
     assert resumed.status_code == 200, resumed.text
     assert resumed.json()["data"]["session"]["version"] == 2
 
@@ -152,7 +149,7 @@ async def test_catalog_filters_are_scoped_and_do_not_invoke_dependencies(running
 @pytest.mark.parametrize(
     "body",
     [
-        {"name": "plan", "args": {}},
+        {"name": "build", "args": {}},
         {"name": "model", "args": {}},
         {"name": "help", "args": {"run_shell": "ignored"}},
         {"name": "export", "args": {"format": "unsupported"}},

@@ -61,42 +61,6 @@ def test_rename_requires_both_source_and_destination_within_workspace(tmp_path):
     assert len(decision.resolved_paths) == 2
 
 
-@pytest.mark.parametrize(
-    "tool,kind,path,expected",
-    [
-        ("write_file", "file_write", ".plan/steps.md", "allow"),
-        ("write_file", "file_write", ".plan", "deny"),
-        ("write_file", "file_write", "code.py", "deny"),
-        ("delete_file", "file_delete", ".plan/steps.md", "deny"),
-        ("edit_file", "file_write", ".plan/steps.md", "deny"),
-    ],
-)
-def test_plan_exception_only_allows_write_file_inside_plan_directory(
-    tmp_path, tool, kind, path, expected
-):
-    decision = PermissionPolicy().evaluate(
-        ActionFacts(tool, kind, (Path(path),)),
-        workspace=tmp_path,
-        automatic="workspace_readonly",
-        mode="plan",
-        limits=(HardLimit("plan-agent", "workspace_readonly", plan_write_exception=True),),
-    )
-    assert decision.disposition == expected
-
-
-def test_plan_write_exception_does_not_override_another_read_only_ceiling(tmp_path):
-    decision = PermissionPolicy().evaluate(
-        ActionFacts("write_file", "file_write", (Path(".plan/steps.md"),)),
-        workspace=tmp_path,
-        mode="plan",
-        limits=(
-            HardLimit("plan", "workspace_readonly", plan_write_exception=True),
-            HardLimit("service", "workspace_readonly"),
-        ),
-    )
-    assert decision.disposition == "deny"
-
-
 def test_high_risk_external_operation_requires_single_use_approval_even_with_full(tmp_path):
     decision = PermissionPolicy().evaluate(
         ActionFacts("install", "system", high_risk=True), workspace=tmp_path, automatic="full"
@@ -151,16 +115,6 @@ def test_git_write_requires_explicit_instruction_even_with_full(tmp_path):
     )
 
 
-def test_plan_never_allows_mcp_even_when_tool_reports_read_only(tmp_path):
-    decision = PermissionPolicy().evaluate(
-        ActionFacts("mcp_read", "mcp", read_only=True, target_authorized=True),
-        workspace=tmp_path,
-        mode="plan",
-        automatic="full",
-    )
-    assert decision.disposition == "deny"
-
-
 def test_missing_file_target_and_relative_target_without_workspace_fail_closed(tmp_path):
     assert (
         PermissionPolicy()
@@ -200,23 +154,6 @@ def test_following_link_outside_workspace_differs_from_deleting_the_link(tmp_pat
     assert decision.resolved_paths == (link,)
 
 
-def test_plan_directory_link_cannot_extend_the_plan_write_exception(tmp_path):
-    root = tmp_path / "workspace"
-    root.mkdir()
-    outside = tmp_path / "outside"
-    outside.mkdir()
-    try:
-        (root / ".plan").symlink_to(outside, target_is_directory=True)
-    except OSError as exc:
-        pytest.skip(f"Host cannot create test symlinks: {exc}")
-    decision = PermissionPolicy().evaluate(
-        ActionFacts("write_file", "file_write", (Path(".plan/file.md"),)),
-        workspace=root,
-        mode="plan",
-    )
-    assert decision.disposition == "deny"
-
-
 def test_read_only_automatic_scope_does_not_suppress_sensitive_file_review(tmp_path):
     decision = PermissionPolicy().evaluate(
         ActionFacts("read_file", "file_read", (Path("secret"),), high_risk=True),
@@ -238,7 +175,6 @@ def test_read_only_agent_can_use_an_authorized_network_target(tmp_path):
     decision = PermissionPolicy().evaluate(
         ActionFacts("web_fetch", "network", read_only=True, target_authorized=True),
         workspace=tmp_path,
-        mode="plan",
         limits=(HardLimit("agent", "workspace_readonly"),),
     )
     assert decision.disposition == "allow"

@@ -14,7 +14,7 @@ and UI components can proceed against a fixed API. Main can own shared contracts
 Keep tiny changes, one-file implementations, tightly coupled repairs and truly sequential work
 local. Do not invent extra files, agents, research or review to meet a parallelism quota. Task
 size is not a numeric admission threshold; use actual independent work and handoff cost to decide.
-No separate Plan stage or planning document is required to begin work. Define concrete acceptance
+Begin implementation directly when authorized. Define concrete acceptance
 criteria, non-goals, dependencies, versioned input references and exact, non-overlapping writable
 files. Use depends_on only for a real need for another task's accepted output; a shared interface
 or eventual integration alone is not a dependency. Do not serialize independent siblings by

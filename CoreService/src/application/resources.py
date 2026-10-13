@@ -277,7 +277,7 @@ class ResourceService:
         effective_mode = effective_mode or "deepbuild"
         if self.verify_agent is not None:
             await self.verify_agent(effective_mode, request.workspace_id)
-        elif effective_mode not in {"plan", "ultrabuild", "deepbuild"}:
+        elif effective_mode not in {"ultrabuild", "deepbuild"}:
             raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "The main agent is unavailable.", 404)
         now = utc_now()
         return Session(
@@ -359,7 +359,7 @@ class ResourceService:
                         ErrorCode.VERSION_CONFLICT, "The session version changed.", 412
                     )
                 await self.verify_agent(values["mode"], current.workspace_id)
-            elif values["mode"] not in {"plan", "ultrabuild", "deepbuild"}:
+            elif values["mode"] not in {"ultrabuild", "deepbuild"}:
                 raise ServiceError(
                     ErrorCode.RESOURCE_NOT_FOUND, "The main agent is not available.", 404
                 )

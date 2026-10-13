@@ -69,7 +69,11 @@ async def web_service(tmp_path):
             session = (
                 await seed_session(
                     client,
-                    json={"workspace_id": None, "execution_mode": "trusted_local", "mode": "plan"},
+                    json={
+                        "workspace_id": None,
+                        "execution_mode": "trusted_local",
+                        "mode": "ultrabuild",
+                    },
                     headers={"Idempotency-Key": "session"},
                 )
             ).json()
@@ -86,7 +90,7 @@ async def fetch_review(service):
 
 
 @pytest.mark.parametrize("decision", ["approve", "reject"])
-async def test_plan_without_workspace_fetches_only_after_native_review(web_service, decision):
+async def test_agent_without_workspace_fetches_only_after_native_review(web_service, decision):
     app, client, _, models, requests, *_ = web_service
     run, approval = await fetch_review(web_service)
     assert not requests
@@ -140,9 +144,9 @@ async def test_redirect_target_requires_separate_review_without_refetching_first
 
 async def test_live_tool_disable_blocks_previously_approved_fetch(web_service):
     _, client, _, models, requests, _, _, path, document = web_service
-    agent_path = path.parent / "agents/plan.yaml"
+    agent_path = path.parent / "agents/ultrabuild.yaml"
     agent_path.parent.mkdir(exist_ok=True)
-    declaration = "name: plan\ntype: main\nextends: builtin\ntools: "
+    declaration = "name: ultrabuild\ntype: main\nextends: builtin\ntools: "
     agent_path.write_text(declaration + "[web_fetch, ask_user]\n")
     run, approval = await fetch_review(web_service)
     agent_path.write_text(declaration + "[ask_user]\n")

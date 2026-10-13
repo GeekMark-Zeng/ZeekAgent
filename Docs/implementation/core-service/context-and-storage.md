@@ -5,7 +5,7 @@ reviewed: 2026-10-13
 
 # 上下文、历史与存储：当前实现
 
-状态：当前实现。核对日期：2026-10-13。当前数据库格式 `current-3`，仅支持当前格式。消息固定功能、旧数据库升级链、历史工具版本分支已删除；当前任务所需历史、检查点和保留引用继续存在。
+状态：当前实现。核对日期：2026-10-13。当前数据库格式 `current-4`，仅支持当前格式。消息固定功能、旧数据库升级链、历史工具版本分支已删除；当前任务所需历史、检查点和保留引用继续存在。
 
 ## 组装输入与真实捕获
 
@@ -100,8 +100,8 @@ AGENTS.md按真实目录作用域加入，记录不可变来源；无关兄弟�
 | [skill_context.py](../../../CoreService/src/runtime/skill_context.py) | 渐进/显式技能正文 |
 | [message_versions.py](../../../CoreService/src/persistence/message_versions.py) | 流式头与冻结版本 |
 | [search.py](../../../CoreService/src/persistence/search.py) | contentless与实时搜索 |
-| [database_schema.py](../../../CoreService/src/persistence/database_schema.py) | current-3格式检查和初始化 |
+| [database_schema.py](../../../CoreService/src/persistence/database_schema.py) | current-4格式检查和初始化 |
 
-详细资料见[技能](../../history/core-service/features/skills.md)、[来源联合验收](../../history/core-service/features/context-provenance.md)、[存储实验](stream-storage.md)、[检查点保留](../../history/core-service/features/checkpoint-retention.md)、[SSE恢复](../../history/core-service/features/sse-recovery.md)、[数据库恢复](../../history/core-service/features/database-restoration.md)。存储实验的current-2环境、字节和耗时是当时证据，不改写为current-3实验，也不等于49分钟模型任务同比提速。真实供应商用量、跨平台文件/数据库恢复和外部效果需按对应环境验收。
+详细资料见[技能](../../history/core-service/features/skills.md)、[来源联合验收](../../history/core-service/features/context-provenance.md)、[存储实验](stream-storage.md)、[检查点保留](../../history/core-service/features/checkpoint-retention.md)、[SSE恢复](../../history/core-service/features/sse-recovery.md)、[数据库恢复](../../history/core-service/features/database-restoration.md)。存储实验的current-2环境、字节和耗时是当时证据，不改写为current-4实验，也不等于49分钟模型任务同比提速。真实供应商用量、跨平台文件/数据库恢复和外部效果需按对应环境验收。
 
 本轮上下文与格式投影的确定性测量见[UltraBuild 优化记录](../../verification/core-service/ultrabuild-optimization-2026-10-13.md)。数值反映指定夹具的输入投影，不代表真实模型账单、任务耗时或质量结论。

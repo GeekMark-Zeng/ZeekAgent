@@ -62,15 +62,6 @@ def definitions() -> dict[str, AgentDefinition]:
             sub_agents=["researcher", "tester", "code-reviewer"],
         ),
         AgentDefinition(
-            name="plan",
-            type="main",
-            description="Analyze requirements and produce an actionable plan.",
-            system_prompt=role_prompt("plan"),
-            tools=[*READ_TOOLS, "write_file", "ask_user", "delegate_task", "use_skill"],
-            sub_agents=["code-reviewer", "architect", "researcher"],
-            permission="workspace_readonly",
-        ),
-        AgentDefinition(
             name="code-reviewer",
             type="sub",
             description="Review correctness, security, and maintainability.",

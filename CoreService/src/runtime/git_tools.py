@@ -53,11 +53,7 @@ class GitTools:
 
     def register(self, copy: WorkingCopy) -> None:
         configuration = self.parent.configuration
-        if (
-            (configuration.policy_mode != "build")
-            or configuration.delegated_write_paths not in (None, ["."])
-            or copy.kind != "worktree"
-        ):
+        if configuration.delegated_write_paths not in (None, ["."]) or copy.kind != "worktree":
             return
         for name, schema, description in (
             (

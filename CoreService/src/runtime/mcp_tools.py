@@ -76,7 +76,6 @@ class McpTools:
                     item.permission != "workspace_readonly" for item in self.frozen.limits("frozen")
                 )
             )
-            and self.configuration.policy_mode != "plan"
         )
 
     async def authorize(

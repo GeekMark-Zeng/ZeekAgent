@@ -56,7 +56,7 @@ async def apply_session_capability(
             "Each tool dispatch rechecks it, including delegated tasks. "
             "It may change during this run. Follow the current tool list and permission results "
             "instead of earlier permission notices. "
-            "Plan mode and specialist tool/scope restrictions still apply.",
+            "Agent tool and scope restrictions still apply.",
         }
     )
     return request.override(

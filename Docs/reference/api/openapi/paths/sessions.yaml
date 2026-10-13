@@ -241,7 +241,7 @@
     operationId: patchSession
     summary: Update session defaults or archive state
     description: Mode and model changes affect the next turn. Archiving does not delete messages or implicitly cancel
-      the active run. Plan cannot silently become Build. If-Match must match the resource version; expected_version
+      the active run. If-Match must match the resource version; expected_version
       in the body must agree unless this is an approval request_version check, which is independent. The version
       target is the resource named by this operation, not automatically the parent session.
     responses:

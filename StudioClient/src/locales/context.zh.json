@@ -55,7 +55,6 @@
   "Changes are saved in the session working copy. Use Changes to review and apply them to the original workspace.": "\u6587\u4ef6\u4fdd\u5b58\u5728\u4f1a\u8bdd\u5de5\u4f5c\u526f\u672c\u4e2d\u3002\u901a\u8fc7\u201c\u53d8\u66f4\u201d\u5ba1\u6838\u540e\uff0c\u53ef\u5e94\u7528\u5230\u539f\u5de5\u4f5c\u533a\u3002",
   "Preparing context": "\u6b63\u5728\u51c6\u5907\u4e0a\u4e0b\u6587",
   "Understanding your request": "\u6b63\u5728\u7406\u89e3\u9700\u6c42",
-  "Planning": "\u6b63\u5728\u5236\u5b9a\u8ba1\u5212",
   "Working": "\u6b63\u5728\u6267\u884c",
   "Verifying": "\u6b63\u5728\u9a8c\u8bc1",
   "Repairing": "\u6b63\u5728\u4fee\u590d",
@@ -70,7 +69,6 @@
   "Not specified": "\u672a\u6307\u5b9a",
   "Total tokens": "\u603b Token \u6570",
   "Command execution unavailable": "\u547d\u4ee4\u6267\u884c\u4e0d\u53ef\u7528",
-  "Change Session permissions in the message box. Changes apply from the next tool call, including during a run. Plan mode and existing agent and tool restrictions still apply.": "\u5728\u8f93\u5165\u6846\u4e2d\u4fee\u6539\u4f1a\u8bdd\u6743\u9650\uff0c\u4ece\u4e0b\u4e00\u6b21\u5de5\u5177\u8c03\u7528\u8d77\u751f\u6548\uff0c\u8fd0\u884c\u4e2d\u4e5f\u53ef\u4fee\u6539\u3002Plan \u6a21\u5f0f\u4ee5\u53ca\u5f53\u524d Agent \u548c\u5de5\u5177\u7684\u9650\u5236\u4ecd\u7136\u9002\u7528\u3002",
   "Workspace full permits file changes in the working copy. Full permits host access; the automatic level does not override any maximum or Agent ceiling.": "workspace_full \u5141\u8bb8\u4fee\u6539\u5de5\u4f5c\u526f\u672c\u4e2d\u7684\u6587\u4ef6\uff1bfull \u5141\u8bb8\u672c\u673a\u8bbf\u95ee\u3002\u81ea\u52a8\u6743\u9650\u7b49\u7ea7\u4e0d\u80fd\u8986\u76d6\u6700\u5927\u6743\u9650\u6216 Agent \u81ea\u8eab\u4e0a\u9650\u3002",
   "Native shell commands require full permission on the selected Agent and its parents, and still require command approval. Use Agents / Create editable override to configure a built-in Agent for the selected workspace. Start a new run after changing permissions.": "\u672c\u673a Shell \u8981\u6c42\u6240\u9009 Agent \u53ca\u5176\u7236 Agent \u5177\u6709 full \u6743\u9650\uff0c\u547d\u4ee4\u4ecd\u9700\u5ba1\u6279\u3002\u53ef\u5728\u201cAgents \u2192 \u521b\u5efa\u53ef\u7f16\u8f91\u8986\u76d6\u201d\u4e2d\u4e3a\u5f53\u524d\u5de5\u4f5c\u533a\u914d\u7f6e\u5185\u7f6e Agent\u3002\u4fee\u6539\u6743\u9650\u540e\u8bf7\u53d1\u8d77\u65b0\u4e00\u8f6e\u3002",
   "Workspace changes": "\u5de5\u4f5c\u533a\u53d8\u66f4",
@@ -79,8 +77,6 @@
   "Files are saved directly to the workspace.": "\u6587\u4ef6\u76f4\u63a5\u4fdd\u5b58\u5230\u5de5\u4f5c\u533a\u3002",
   "Files are saved directly to the workspace. Changes shows recorded differences.": "\u6587\u4ef6\u76f4\u63a5\u4fdd\u5b58\u5230\u5de5\u4f5c\u533a\uff1b\u201c\u53d8\u66f4\u201d\u5c55\u793a\u5df2\u8bb0\u5f55\u7684\u5dee\u5f02\u3002",
   "Historical execution directory. Recover its files to the workspace before continuing this session.": "\u8fd9\u662f\u5386\u53f2\u6267\u884c\u76ee\u5f55\u3002\u7ee7\u7eed\u6b64\u4f1a\u8bdd\u524d\uff0c\u8bf7\u5c06\u5176\u4e2d\u7684\u6587\u4ef6\u6062\u590d\u5230\u5de5\u4f5c\u533a\u3002",
-  "Plan files are saved directly to the workspace.": "\u8ba1\u5212\u6587\u6863\u5df2\u76f4\u63a5\u4fdd\u5b58\u5230\u5de5\u4f5c\u533a\u3002",
-  "Plan files were saved to the execution directory shown in Context.": "\u8ba1\u5212\u6587\u6863\u5df2\u4fdd\u5b58\u5728\u201c\u4e0a\u4e0b\u6587\u201d\u663e\u793a\u7684\u6267\u884c\u76ee\u5f55\u4e2d\u3002",
   "File snapshots": "\u6587\u4ef6\u5feb\u7167",
   "File tracking records removed": "\u5df2\u5220\u9664\u6587\u4ef6\u8ddf\u8e2a\u8bb0\u5f55",
   "The reply cannot start until the workspace is ready. Check that the project folder still exists and is accessible.": "\u5de5\u4f5c\u533a\u5c31\u7eea\u540e\u624d\u80fd\u5f00\u59cb\u56de\u590d\u3002\u8bf7\u68c0\u67e5\u9879\u76ee\u76ee\u5f55\u662f\u5426\u5b58\u5728\u4e14\u53ef\u8bbf\u95ee\u3002",
@@ -102,6 +98,8 @@
   "Unable to load this Agent's context.": "\u65e0\u6cd5\u52a0\u8f7d\u6b64 Agent \u7684\u4e0a\u4e0b\u6587\u3002",
   "This Agent has not sent a model request yet.": "\u6b64 Agent \u5c1a\u672a\u53d1\u9001\u6a21\u578b\u8bf7\u6c42\u3002",
   "Main Agent context is not available yet.": "\u4e3b Agent \u4e0a\u4e0b\u6587\u6682\u4e0d\u53ef\u7528\u3002",
-  "Loading Agent context…": "\u6b63\u5728\u52a0\u8f7d Agent \u4e0a\u4e0b\u6587\u2026",
-  "Connect to load this Agent's context.": "\u8fde\u63a5\u670d\u52a1\u540e\u53ef\u52a0\u8f7d\u6b64 Agent \u7684\u4e0a\u4e0b\u6587\u3002"
+  "Loading Agent context\u00e2\u20ac\u00a6": "\u6b63\u5728\u52a0\u8f7d Agent \u4e0a\u4e0b\u6587\u2026",
+  "Connect to load this Agent's context.": "\u8fde\u63a5\u670d\u52a1\u540e\u53ef\u52a0\u8f7d\u6b64 Agent \u7684\u4e0a\u4e0b\u6587\u3002",
+  "Change Session permissions in the message box. Changes apply from the next tool call, including during a run. Existing agent and tool restrictions still apply.": "\u5728\u8f93\u5165\u6846\u4e2d\u4fee\u6539\u4f1a\u8bdd\u6743\u9650\uff0c\u4ece\u4e0b\u4e00\u6b21\u5de5\u5177\u8c03\u7528\u8d77\u751f\u6548\uff0c\u8fd0\u884c\u4e2d\u4e5f\u53ef\u4fee\u6539\u3002\u73b0\u6709 Agent \u548c\u5de5\u5177\u7684\u9650\u5236\u4ecd\u7136\u9002\u7528\u3002",
+  "Loading Agent context\u2026": "\u6b63\u5728\u52a0\u8f7d Agent \u4e0a\u4e0b\u6587\u2026"
 }

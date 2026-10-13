@@ -18,7 +18,7 @@ from zeekagent.domain.tool_permissions import ToolPermissionSnapshot
 from zeekagent.persistence.development_repository import require_settled
 from zeekagent.runtime.file_tools import FileToolMiddleware
 from zeekagent.runtime.pipeline_snapshots import PipelineSnapshots
-from zeekagent.runtime.planning import replace_tool_middleware
+from zeekagent.runtime.tool_middleware import replace_tool_middleware
 from zeekagent.runtime.validation_failures import pending_commands
 from zeekagent.runtime.validation_tools import ValidationInput
 from zeekagent.runtime.verification_command_scope import verification_command

@@ -50,7 +50,7 @@ print(json.dumps({
         })
         self.assertGreaterEqual(len(actual["skills"]), 5)
         self.assertEqual(set(actual["roles"]), {
-            "plan", "ultrabuild", "deepbuild", "developer",
+            "ultrabuild", "deepbuild", "developer",
             "code-reviewer", "architect", "tester", "researcher", "devops",
         })
         self.assertEqual(actual["modules"], {

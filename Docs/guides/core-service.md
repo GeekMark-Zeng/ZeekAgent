@@ -9,7 +9,7 @@ Python 3.12 + FastAPI + LangGraph/LangChain 的本机单用户 Agent 核心服�
 
 当前包版本为 **0.1.0rc2**；API 契约为 **1.0.0-rc.81**，包含 160 个业务操作、120 条路径、324 个模型及 83 项内置 Provider 接入。支持对话、子 Agent、工作流、权限审批、工作区变更快照、记忆、MCP、导出和恢复。完整边界见[能力清单](../overview/current-capabilities.md)，候选包的原始验收见[历史发布记录](../history/releases/core-service/rc2.md)。
 
-应用尚未正式发布，仅支持数据库格式 `current-3`，没有旧格式升级链。格式不匹配时拒绝启动，不自动转换或删除文件；需要全新环境时明确选择空数据目录。过去的清理操作见[历史清理说明](../history/core-service/features/pre-release-cleanup.md)。
+应用尚未正式发布，仅支持数据库格式 `current-4`，没有旧格式升级链。格式不匹配时拒绝启动，不自动转换或删除文件；需要全新环境时明确选择空数据目录。过去的清理操作见[历史清理说明](../history/core-service/features/pre-release-cleanup.md)。
 
 ## 文档
 

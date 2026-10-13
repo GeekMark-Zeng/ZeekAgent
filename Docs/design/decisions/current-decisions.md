@@ -17,7 +17,7 @@ reviewed: 2026-10-13
 | D02：wheel + uv交付 | 保留并补充桌面组合 | 独立Python服务仍可安装；Studio还提供可选内置Python/Sidecar装配。构建成功不等于全部平台发布验收。 |
 | D03、D07、D28：权限与隔离 | 后端已补充 | 受信任本机、Windows原生受控隔离及可选本机Linux容器并存；Host/Origin、实际目标授权和不可隐式回退规则继续生效，见[技术栈](../architecture/technical-stack.md)。 |
 | D04、D08、D20、D63–D74中私有副本/审核apply流程 | 已被后续直接工作区决定替代 | 注册工作区直接读写，保留快照、差异、摘要冲突和明确Git写入；不创建旧会话隔离worktree，不保留审核副本应用到原目录的退役流程。相关原决策中不冲突的恢复/用户修改保护原则仍保留。 |
-| D05、D11：规划和适用验证 | 继续并明确 | 普通Build/UltraBuild不强制独立Plan；明确仅规划/Plan仍受只读及计划目录边界约束。按变化、任务与项目规则验证，不强制每个任务运行无关检查。 |
+| D05、D11：规划和适用验证 | 规划机制简化，验证继续 | 删除 Plan 模式、planner 节点、专用委派和计划目录权限例外；讨论／设计请求在普通会话内遵守用户范围。按变化、任务与项目规则验证，不强制每个任务运行无关检查。 |
 | D09：模式下一轮生效 | 模式切换部分已替代 | 活动Build/UltraBuild可安全交接到新的冻结执行段；不原地更改在途配置。问题、审批、回执、预算和原负责人保留，见[当前模式设计](../architecture/build-modes.md)。 |
 | D13、D16：LangGraph/LangChain本体、Skill薄策略 | 继续有效并补充参考路线 | 未引入deepagents SDK；可参考其上下文/异步协作思想。选中Skill须作为实际加载来源进入Agent上下文，不能仅在界面显示标签。 |
 | D17：Token优先压缩、用户pin | 部分替代 | Token预算、摘要/近期历史和来源仍保留；用户固定消息功能、接口、专属字段与压缩分支已删除。内部恢复依赖引用不是固定消息功能。 |
@@ -50,9 +50,9 @@ reviewed: 2026-10-13
 
 ## 存储、交互和项目维护决定
 
-当前数据库格式为 `current-3`，见[格式入口](../../../CoreService/src/persistence/database_schema.py)。不考虑发布前旧数据/工具版本兼容；不自动迁移非当前数据库。用户后来授权清理本机旧开发数据，原保留目录及备份已经删除；该事故/清理是日期限定维护操作，不是产品自动删数据规则，见[启动与清理记录](../../verification/shared/2026-10-12-service-startup.md)。
+当前数据库格式为 `current-4`，见[格式入口](../../../CoreService/src/persistence/database_schema.py)。不考虑发布前旧数据/工具版本兼容；不自动迁移非当前数据库。此前用户授权删除旧开发数据的操作是日期限定维护，不是产品自动删数据规则，见[启动与清理记录](../../verification/shared/2026-10-12-service-startup.md)。本轮删除 Plan 后经用户确认完整保留备份并初始化 current-4 空开发目录，见[验证记录](../../verification/core-service/plan-mode-removal-2026-10-13.md)。
 
-流式消息只保留无引用最新持久状态及必要冻结版本，搜索不重复保存正文；历史、恢复、分叉、回放所需引用保留。[current-2实验](../../implementation/core-service/stream-storage.md)中的字节/耗时继续按原环境记录，不能改称本轮current-3或整个模型任务的性能结果。
+流式消息只保留无引用最新持久状态及必要冻结版本，搜索不重复保存正文；历史、恢复、分叉、回放所需引用保留。[current-2实验](../../implementation/core-service/stream-storage.md)中的字节/耗时继续按原环境记录，不能改称本轮current-4或整个模型任务的性能结果。
 
 会话中的工具调用默认折叠成名称/短时间合并摘要；轨迹保留输入、上下文组装、工具调用和Agent回复，按当前Agent切换。上下文与底部Token显示一致跟随Agent；用户气泡只保留时间/复制，分叉放在Agent回复后。固定消息、独立执行详情/Agent任务面板及其专属能力已清理，见[面板与轨迹](../../implementation/studio-client/panels-and-trace.md)。
 

@@ -250,7 +250,6 @@ class ExternalReads:
                 workspace=parent.files.root if parent.files is not None else None,
                 automatic=settings.automatic_level,
                 limits=limits,
-                mode="plan" if parent.configuration.policy_mode == "plan" else "build",
             )
             if decision.disposition == "deny":
                 raise ServiceError(ErrorCode.PERMISSION_DENIED, decision.reason, 403)

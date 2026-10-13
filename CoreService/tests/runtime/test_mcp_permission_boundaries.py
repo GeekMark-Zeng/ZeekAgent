@@ -11,55 +11,6 @@ from tests.runtime.test_mcp_tools import mcp_agent as mcp_agent
 
 
 @pytest.mark.parametrize(
-    "connections_api", [{"model_transport": ModelTransport(), "readonly": True}], indirect=True
-)
-@pytest.mark.parametrize("override", [False, True])
-async def test_plan_never_exposes_readonly_mcp_even_when_an_override_requests_it(
-    mcp_agent, override
-):
-    fixture, tool = mcp_agent
-    app, client, _, session, sent, _ = fixture
-    if override:
-        created = await client.post(
-            "/api/v1/agents",
-            headers={"Idempotency-Key": "plan-override"},
-            json={
-                "definition": {
-                    "name": "plan",
-                    "type": "main",
-                    "extends": "builtin",
-                    "tools": ["mcp:*"],
-                    "permission": "full",
-                },
-                "write_scope": {"scope": "user"},
-                "enabled": True,
-            },
-        )
-        assert created.status_code == 201, created.text
-        assert not any(name.startswith("mcp:") for name in created.json()["effective_tools"])
-    count = len(sent)
-    accepted = await client.post(
-        f"/api/v1/sessions/{session['id']}/turns",
-        headers={"Idempotency-Key": "plan-readonly"},
-        json={
-            "mode": "plan",
-            "input": {"content_blocks": [{"type": "text", "text": "Plan the task."}]},
-        },
-    )
-    assert accepted.status_code == 202, accepted.text
-    run = await wait_status(
-        client, accepted.json()["run_id"], {"waiting_approval", "succeeded", "failed"}
-    )
-    assert run["status"] == "succeeded", run
-    assert tool["id"] not in {
-        item["function"]["name"]
-        for item in app.state.mcp_test_transport.requests[-1].get("tools", [])
-    }
-    assert len(sent) == count
-    assert app.state.mcp_test_calls == []
-
-
-@pytest.mark.parametrize(
     "connections_api",
     [{"model_transport": ModelTransport({"value": False}), "typed_edit": True}],
     indirect=True,

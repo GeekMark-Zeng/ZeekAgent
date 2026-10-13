@@ -129,4 +129,3 @@ class AgentBinding(StrictModel):
     definition: AgentDefinition
     source: ResourceSource
     sources: list[AgentBindingSource]
-    policy_mode: Literal["build", "plan"]

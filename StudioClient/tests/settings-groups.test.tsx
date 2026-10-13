@@ -159,7 +159,7 @@ it("keeps an explicit custom default visible when its agent is unavailable", () 
 });
 
 it("offers configured main agents without exposing subagents as default modes", () => {
-  show({ default_agent: "plan" }, [
+  show({ default_agent: "deepbuild" }, [
     {
       enabled: true,
       definition: { name: "custom-main", type: "main" },
@@ -173,7 +173,7 @@ it("offers configured main agents without exposing subagents as default modes", 
   ]);
   expect(
     screen.getByRole("button", { name: "Default agent mode" }).textContent,
-  ).toContain("Plan");
+  ).toContain("Build");
   fireEvent.click(screen.getByRole("button", { name: "Default agent mode" }));
   expect(screen.getByRole("option", { name: "custom-main" })).toBeTruthy();
   expect(screen.queryByRole("option", { name: "reviewer" })).toBeNull();
@@ -269,8 +269,6 @@ it("shows session permission guidance without obsolete global defaults", () => {
   expect(screen.queryByRole("button", { name: "Automatic level" })).toBeNull();
   expect(screen.queryByText("Legacy permission defaults")).toBeNull();
 });
-
-
 
 it("shows clean percentages and rejects an exclusive compression boundary", () => {
   show({ context: { automatic_compression: true, trigger_fraction: 0.29 } });

@@ -269,55 +269,6 @@ async def test_delegate_concurrency_limit_is_shared_by_parallel_tool_calls(execu
     assert maximum == 2 and completed == 4
 
 
-async def test_plan_parent_cannot_lend_its_plan_write_exception_to_a_specialist(
-    execution, tmp_path
-):
-    runs, driver, _, requests, *_ = execution
-    session = await workspace_session(execution, tmp_path / "project", "plan")
-    await AgentService(runs.database, driver.settings).create(
-        AgentCreate.model_validate(
-            {
-                "write_scope": {"scope": "user"},
-                "definition": {
-                    "name": "plan",
-                    "type": "main",
-                    "extends": "builtin",
-                    "sub_agents": ["devops"],
-                },
-            }
-        ),
-        "plan-with-delegate",
-    )
-
-    async def respond(payload):
-        is_child = "Do not assume access to the parent conversation" in json.dumps(
-            payload["messages"][0]["content"]
-        )
-        has_tools = any(message["role"] == "tool" for message in payload["messages"])
-        if is_child and not has_tools:
-            return tool_stream([("write_file", {"path": ".plan/delegate.md", "content": "denied"})])
-        if not is_child and not has_tools:
-            return tool_stream(
-                [
-                    (
-                        "delegate_task",
-                        {"agent": "devops", "task": "Write a plan"},
-                    )
-                ]
-            )
-        return chat_stream()
-
-    transport(execution, respond)
-    run = await accept(runs, session)
-    await driver.execute(await runs.claim("plan-delegate"))
-    assert (await runs.get(run.id)).status == "succeeded", requests
-    working_copy, *_ = await services(execution, session)
-    assert not (Path(working_copy.root_path) / ".plan/delegate.md").exists()
-    assert not [
-        item for item in await invocation_records(runs, run.id) if item["kind"] == "subagent"
-    ]
-
-
 @pytest.mark.parametrize("tool_calling", [True, False])
 async def test_specialist_uses_its_frozen_model_and_model_capabilities(execution, tool_calling):
     runs, driver, session, requests, path, document = execution

@@ -43,7 +43,6 @@ from zeekagent.domain.file_tools import (
     BatchedEditFileInput,
     DeleteDirectoryInput,
     DeleteFileInput,
-    WriteFileInput,
 )
 from zeekagent.domain.git_tools import GIT_READ_TOOLS, GitDiffInput, GitLogInput, GitStatusInput
 from zeekagent.domain.models import Diagnostic, Limits, StrictModel
@@ -388,61 +387,51 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                 ContentSearchInput,
             )
         )
-        if self.configuration.policy_mode in {"build", "plan"}:
-            definitions.append(
+        definitions.append(
+            (
+                "write_file",
+                "Create UTF-8 text (default) or raw bytes using encoding=base64 and "
+                "canonical standard Base64 content. Overwrite with the whole-file "
+                "expected_digest from read_file; null requires an absent file. "
+                "Parents are created. Decoded content is limited to 4 MiB or the "
+                "configured lower file limit.",
+                EncodedWriteFileInput,
+            )
+        )
+        definitions.append(
+            (
+                "delete_directory",
+                "Recursively delete a child directory in the session copy. "
+                "Its complete contents are captured and rechecked before deletion. "
+                "Optional expected_digest checks a known directory inventory; "
+                "Git metadata, links, special files, and the copy root are rejected.",
+                DeleteDirectoryInput,
+            )
+        )
+        definitions.extend(
+            [
                 (
-                    "write_file",
+                    "edit_file",
                     (
-                        "Create UTF-8 text (default) or raw bytes using encoding=base64 and "
-                        "canonical standard Base64 content. Overwrite with the whole-file "
-                        "expected_digest from read_file; null requires an absent file. "
-                        "Parents are created. Decoded content is limited to 4 MiB or the "
-                        "configured lower file limit."
-                        if (self.configuration.policy_mode == "build")
-                        else "Create UTF-8 text or overwrite using expected_digest from "
-                        "read_file. Null requires an absent file. Parents are created. "
-                        "Plan allows .plan/ only."
+                        "Apply exact UTF-8 edits to one file with one expected_digest. "
+                        "Prefer edits=[{old_text,new_text,replace_all?}, ...] for multiple "
+                        "changes: edits apply in order in memory, then commit once; any "
+                        "failed match rejects the entire batch. Each match must be unique "
+                        "unless that edit sets replace_all=true. Use a one-element edits "
+                        "array for a single replacement. Use the digest "
+                        "from the latest read or successful write/edit receipt. Never send "
+                        "separate edits to the same file with the same stale digest."
                     ),
-                    EncodedWriteFileInput
-                    if (self.configuration.policy_mode == "build")
-                    else WriteFileInput,
-                )
-            )
-        if self.configuration.policy_mode == "build":
-            definitions.append(
+                    (BatchedEditFileInput),
+                ),
                 (
-                    "delete_directory",
-                    "Recursively delete a child directory in the session copy. "
-                    "Its complete contents are captured and rechecked before deletion. "
-                    "Optional expected_digest checks a known directory inventory; "
-                    "Git metadata, links, special files, and the copy root are rejected.",
-                    DeleteDirectoryInput,
-                )
-            )
-            definitions.extend(
-                [
-                    (
-                        "edit_file",
-                        (
-                            "Apply exact UTF-8 edits to one file with one expected_digest. "
-                            "Prefer edits=[{old_text,new_text,replace_all?}, ...] for multiple "
-                            "changes: edits apply in order in memory, then commit once; any "
-                            "failed match rejects the entire batch. Each match must be unique "
-                            "unless that edit sets replace_all=true. Use a one-element edits "
-                            "array for a single replacement. Use the digest "
-                            "from the latest read or successful write/edit receipt. Never send "
-                            "separate edits to the same file with the same stale digest."
-                        ),
-                        (BatchedEditFileInput),
-                    ),
-                    (
-                        "delete_file",
-                        "Delete one regular file using its current digest. "
-                        "Directories are not supported.",
-                        DeleteFileInput,
-                    ),
-                ]
-            )
+                    "delete_file",
+                    "Delete one regular file using its current digest. "
+                    "Directories are not supported.",
+                    DeleteFileInput,
+                ),
+            ]
+        )
         if copy.kind == "worktree":
             definitions.extend(
                 [
@@ -468,44 +457,43 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                     ),
                 ]
             )
-        if self.configuration.policy_mode == "build":
-            definitions.append(
-                (
-                    "run_shell",
-                    "Run a noninteractive command in the session's selected execution backend. "
-                    "Use program and argv to launch a program directly without shell parsing. "
-                    "On Windows builds, write_paths=[] runs in a disposable input snapshot and "
-                    "discards file effects, safely alongside developers. A finite write_paths list "
-                    "publishes only exact main-owned files after successful execution and conflict "
-                    "checks. Scoped commands are foreground, without network or host escalation. "
-                    "Omit write_paths for exclusive whole-workspace execution. "
-                    + (
-                        "Native workspace access uses a filesystem boundary and no network. "
-                        "For necessary host access, use sandbox_permissions=require_escalated "
-                        "with a concrete justification for exact-command review. Isolated "
-                        "containers use network_targets and cannot escalate to host execution. "
-                    )
-                    + "stdout/stderr are streamed "
-                    "and saved as artifacts; background returns a managed process ID. "
-                    "Timeout defaults to the run's tool limit; descendants stop with their owner.",
-                    (ScopedShellInput),
+        definitions.append(
+            (
+                "run_shell",
+                "Run a noninteractive command in the session's selected execution backend. "
+                "Use program and argv to launch a program directly without shell parsing. "
+                "On Windows builds, write_paths=[] runs in a disposable input snapshot and "
+                "discards file effects, safely alongside developers. A finite write_paths list "
+                "publishes only exact main-owned files after successful execution and conflict "
+                "checks. Scoped commands are foreground, without network or host escalation. "
+                "Omit write_paths for exclusive whole-workspace execution. "
+                + (
+                    "Native workspace access uses a filesystem boundary and no network. "
+                    "For necessary host access, use sandbox_permissions=require_escalated "
+                    "with a concrete justification for exact-command review. Isolated "
+                    "containers use network_targets and cannot escalate to host execution. "
                 )
+                + "stdout/stderr are streamed "
+                "and saved as artifacts; background returns a managed process ID. "
+                "Timeout defaults to the run's tool limit; descendants stop with their owner.",
+                (ScopedShellInput),
             )
-            definitions.extend(
-                [
-                    (
-                        "get_process",
-                        "Inspect a process owned by this run, with bounded output previews. "
-                        "Optionally wait up to 30 seconds without stopping the process.",
-                        GetProcessInput,
-                    ),
-                    (
-                        "stop_process",
-                        "Stop an owned process tree; its output and final status remain available.",
-                        StopProcessInput,
-                    ),
-                ]
-            )
+        )
+        definitions.extend(
+            [
+                (
+                    "get_process",
+                    "Inspect a process owned by this run, with bounded output previews. "
+                    "Optionally wait up to 30 seconds without stopping the process.",
+                    GetProcessInput,
+                ),
+                (
+                    "stop_process",
+                    "Stop an owned process tree; its output and final status remain available.",
+                    StopProcessInput,
+                ),
+            ]
+        )
         from zeekagent.runtime.git_tools import GitTools
 
         GitTools(self).register(copy)
@@ -832,11 +820,8 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
         limits = (
             HardLimit(
                 "registered file tools",
-                "workspace_full"
-                if self.configuration.policy_mode == "build"
-                else "workspace_readonly",
+                "workspace_full",
                 frozenset(tool.name for tool in self.tools),
-                plan_write_exception=self.configuration.policy_mode == "plan",
             ),
             *self.frozen.limits("frozen"),
             *live.limits("live"),
@@ -850,7 +835,6 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                 workspace=self.files.root,
                 automatic=settings.automatic_level,
                 limits=limits,
-                mode="plan" if self.configuration.policy_mode == "plan" else "build",
             )
             if decision.disposition == "deny":
                 raise ServiceError(ErrorCode.PERMISSION_DENIED, decision.reason, 403)

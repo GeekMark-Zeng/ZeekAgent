@@ -15,7 +15,6 @@ export const menuControlIcons = {
   build: "code",
   ultrabuild: "users",
   deepbuild: "brain",
-  plan: "tree",
   defaultModel: "sparkle",
   steer: "right",
   queue: "clock",

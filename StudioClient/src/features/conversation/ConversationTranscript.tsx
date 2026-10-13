@@ -233,7 +233,6 @@ export function ConversationTranscript({
             run={run}
             session={session}
             activeTools={activeTools}
-            onRun={onRun}
           />
         ) : (
           <CompactConversationMessages

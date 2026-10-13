@@ -51,9 +51,7 @@ class ExternalWrites(ExternalReads):
     root_hint: Path | None = None
 
     def register(self) -> None:
-        if self.parent.configuration.policy_mode != "build" or any(
-            limit.permission != "full" for limit in self.parent.frozen.limits("frozen")
-        ):
+        if any(limit.permission != "full" for limit in self.parent.frozen.limits("frozen")):
             return
         for name, schema in (
             ("write_file", EncodedWriteFileInput),

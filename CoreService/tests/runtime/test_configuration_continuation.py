@@ -132,10 +132,8 @@ async def test_review_and_queued_runs_keep_models_modes_and_epochs_after_default
         assert "FUTURE_CONTEXT" in json.dumps(next_request)
         assert "OLD_CONTEXT" not in json.dumps(next_request)
         assert "QUEUED_CONTEXT" not in json.dumps(next_request)
-        assert "You are in Plan mode" in json.dumps(next_request["messages"])
-        assert "edit_file" not in {
-            tool["function"]["name"] for tool in next_request.get("tools", [])
-        }
+        assert "Use UltraBuild" in json.dumps(next_request["messages"])
+        assert "edit_file" in {tool["function"]["name"] for tool in next_request.get("tools", [])}
         context = (await client.get(f"/api/v1/sessions/{session['id']}/context")).json()
         assert_design_schema("Context", context)
         assert context["context_epoch"] == 1
@@ -156,7 +154,7 @@ async def test_review_and_queued_runs_keep_models_modes_and_epochs_after_default
         operation = await app.state.operations.get(approval["operation_id"])
         assert operation.status == "succeeded"
         assert (await app.state.runs.configuration(queued["run_id"])).mode == "deepbuild"
-        assert (await app.state.runs.configuration(future["run_id"])).mode == "plan"
+        assert (await app.state.runs.configuration(future["run_id"])).mode == "ultrabuild"
 
     async with service(data, probe) as (app, client):
         created, _ = await create_session(client, project)
@@ -179,7 +177,7 @@ async def test_review_and_queued_runs_keep_models_modes_and_epochs_after_default
         changed = await patch(
             client,
             f"/api/v1/sessions/{session['id']}",
-            {"mode": "plan", "model_ref": "test/next-model"},
+            {"mode": "ultrabuild", "model_ref": "test/next-model"},
             "future-mode",
         )
         assert changed.status_code == 200, changed.text
@@ -234,7 +232,7 @@ async def test_session_change_during_admission_rejects_without_caching_a_stale_t
             result = await patch(
                 client,
                 f"/api/v1/sessions/{session['id']}",
-                {"mode": "plan", "model_ref": "test/next-model"},
+                {"mode": "ultrabuild", "model_ref": "test/next-model"},
                 "change",
             )
             assert result.status_code == 200, result.text

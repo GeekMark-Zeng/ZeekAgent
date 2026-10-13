@@ -280,8 +280,8 @@ function SessionConversation({
                             <Glyph name="logo" size={42} />
                             <h1>What are we building?</h1>
                             <p>
-                              Give your agent a task. Inspect the plan, follow
-                              the work, and review every change.
+                              Give your agent a task. Follow the work and review
+                              every change.
                             </p>
                             {(connecting ||
                               !connected ||

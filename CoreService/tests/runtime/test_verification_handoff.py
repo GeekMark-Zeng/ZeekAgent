@@ -56,7 +56,6 @@ def input_state():
             intent="code_change",
             complexity="simple",
             estimated_files=1,
-            needs_plan=False,
             needs_verification=True,
             suggested_sub_agents=[],
             reason="Complete the accepted goal.",

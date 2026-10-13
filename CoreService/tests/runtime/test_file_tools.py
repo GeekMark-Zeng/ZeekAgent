@@ -124,7 +124,7 @@ async def messages(runs, session_id):
     return page.items
 
 
-@pytest.mark.parametrize("mode", ["deepbuild", "plan"])
+@pytest.mark.parametrize("mode", ["deepbuild", "ultrabuild"])
 async def test_native_tools_read_workspace_persist_results_and_reuse_complete_groups(
     execution, tmp_path, mode
 ):

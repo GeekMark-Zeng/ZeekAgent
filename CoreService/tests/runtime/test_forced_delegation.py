@@ -156,7 +156,7 @@ async def test_forced_question_resumes_same_specialist_and_publishes_one_report(
         session,
         TurnCreate(
             mode=await question_parent(execution),
-            input={"content_blocks": [{"type": "text", "text": "@researcher Choose storage"}]}
+            input={"content_blocks": [{"type": "text", "text": "@researcher Choose storage"}]},
         ),
         "question",
     )
@@ -391,35 +391,6 @@ def test_question_answer_cannot_silently_request_a_new_specialist():
                 },
             }
         )
-
-
-async def test_plan_rejects_a_writable_specialist_before_accepting_the_turn(execution):
-    runs, driver, session, requests, *_ = execution
-    await AgentService(runs.database, driver.settings).create(
-        AgentCreate.model_validate(
-            {
-                "write_scope": {"scope": "user"},
-                "definition": {
-                    "name": "plan",
-                    "type": "main",
-                    "extends": "builtin",
-                    "sub_agents": ["devops"],
-                },
-            }
-        ),
-        "plan-override",
-    )
-    with pytest.raises(ServiceError) as error:
-        await runs.create_turn(
-            session,
-            TurnCreate(
-                mode="plan",
-                input={"content_blocks": [{"type": "text", "text": "@devops Plan the release"}]},
-            ),
-            "invalid-plan-delegate",
-        )
-    assert error.value.status_code == 403
-    assert not requests
 
 
 async def test_specialist_image_expansion_obeys_the_projection_byte_limit(execution):

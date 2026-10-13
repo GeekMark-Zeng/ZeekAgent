@@ -122,7 +122,6 @@ async def test_driver_completes_native_conversation_with_usage_phases_and_confir
     assert {phase.phase for phase in run.phases} == {
         "context",
         "intent",
-        "plan",
         "execute",
         "verify",
         "fix",

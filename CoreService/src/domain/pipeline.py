@@ -17,18 +17,9 @@ class PipelineSettings(StrictModel):
 
 
 class IntentDecision(StrictModel):
-    intent: Literal["code_change", "question", "debug", "plan", "research"]
+    intent: Literal["code_change", "question", "debug", "research"]
     complexity: Literal["simple", "moderate", "complex"]
     estimated_files: Annotated[int, Field(strict=True, ge=0, le=100000)]
-    needs_plan: StrictBool
     needs_verification: StrictBool
     suggested_sub_agents: Annotated[list[str], Field(max_length=64)]
     reason: Annotated[str, Field(min_length=1, max_length=2048)]
-
-    @property
-    def plan_only(self) -> bool:
-        return self.intent == "plan"
-
-    @property
-    def plan_first(self) -> bool:
-        return self.plan_only or (self.intent == "code_change" and self.needs_plan)

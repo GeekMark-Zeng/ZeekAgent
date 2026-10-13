@@ -42,7 +42,7 @@ async def git_session(execution, root, mode="deepbuild"):
     return session.body["id"]
 
 
-@pytest.mark.parametrize("mode", ["deepbuild", "plan"])
+@pytest.mark.parametrize("mode", ["deepbuild", "ultrabuild"])
 async def test_native_git_tools_read_workspace_and_preserve_tool_results(execution, tmp_path, mode):
     runs, driver, *_ = execution
     root = tmp_path / "project"
@@ -70,8 +70,6 @@ async def test_native_git_tools_read_workspace_and_preserve_tool_results(executi
     assert (Path(copy.root_path) / "file.txt").read_bytes() == b"original later\n"
     assert (root / "file.txt").read_bytes() == b"original later\n"
     assert len([item for item in requests[-1]["messages"] if item["role"] == "tool"]) == 3
-
-
 
 
 async def test_snapshot_copy_does_not_advertise_git_queries(execution, tmp_path):

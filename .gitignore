@@ -65,4 +65,4 @@ Desktop.ini
 !**/.vscode/tasks.json
 !**/.vscode/launch.json
 
-# Keep uv.lock, shared .zeek configuration, and .plan documents trackable.
+# Keep uv.lock, shared .zeek configuration, and project documents trackable.

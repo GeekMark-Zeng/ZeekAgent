@@ -137,7 +137,7 @@ async def test_workspace_settings_inherit_user_values_and_preserve_unrelated_fie
         json={
             "memory": {"retrieval_enabled": False},
             "model_ref": "project/model",
-            "default_agent": "plan",
+            "default_agent": "ultrabuild",
         },
     )
     assert response.status_code == 200, response.text
@@ -167,7 +167,7 @@ async def test_workspace_settings_inherit_user_values_and_preserve_unrelated_fie
         json={"workspace_id": identifier, "execution_mode": "trusted_local", "mode": None},
     )
     assert created.status_code == 201, created.text
-    assert created.json()["mode"] == "plan"
+    assert created.json()["mode"] == "ultrabuild"
     explicit = await seed_session(
         client,
         headers={"Idempotency-Key": "explicit-agent"},
@@ -303,7 +303,7 @@ async def test_unavailable_workspace_write_does_not_block_service_settings(
     response = await client.patch(
         target,
         headers={"If-Match": current.headers["ETag"], "Idempotency-Key": "pending-project"},
-        json={"default_agent": "plan"},
+        json={"default_agent": "ultrabuild"},
     )
     assert response.status_code == 503, response.text
     await app.state.settings_service.recover()
@@ -313,5 +313,5 @@ async def test_unavailable_workspace_write_does_not_block_service_settings(
     monkeypatch.setattr(app.state.settings_service.mutations, "apply", original)
     recovered = await client.get(target)
     assert recovered.status_code == 200, recovered.text
-    assert recovered.json()["effective"]["default_agent"] == "plan"
+    assert recovered.json()["effective"]["default_agent"] == "ultrabuild"
     assert (await client.get("/api/v1/service/settings")).json()["diagnostics"] == []

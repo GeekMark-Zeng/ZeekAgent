@@ -5,9 +5,7 @@
   .message {
     margin-bottom: 30px;
   }
-  .plan-step {
-    margin: 13px 0;
-  }
+
   .approval {
     margin-top: 27px;
   }
@@ -32,9 +30,7 @@
   .message-content .prose {
     font-size: 14px;
   }
-  .plan-step {
-    font-size: 13px;
-  }
+
   .delegation-row {
     font-size: 12px;
   }

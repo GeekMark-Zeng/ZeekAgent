@@ -13,9 +13,10 @@ reviewed: 2026-10-13
 
 | 模式 | 内部名称 | 当前行为 |
 |---|---|---|
-| Build | `deepbuild` | 主 Agent 深入实施，保持一个主写入者，按需使用只读专家；不会强制增加独立 Plan 阶段 |
+| Build | `deepbuild` | 主 Agent 深入实施，保持一个主写入者，按需使用只读专家 |
 | UltraBuild | `ultrabuild` | 根据任务收益决定是否并行委派；有工作区且通过任务准入时支持服务托管异步任务和同步委派 |
-| 规划 | `plan` | 分析与规划；只读操作及 `.plan/` 的 `write_file` 例外；实现须使用开发模式 |
+
+不再提供独立 Plan 模式或 planner 子 Agent。讨论和方案分析在普通会话中完成，`.plan/` 与其他工作区路径使用相同权限；用户明确只要求讨论时不授权实施。
 
 新会话默认 Build；设置中的 `default_agent` 可改变新会话默认值。同一会话没有切换时沿用当前选择，切换后后续任务继承选择。活动开发任务通过安全交接切换 Build/UltraBuild：收束在途效果、保留进度、检查点、累计耗时和原文件负责人，不重新执行已结算操作。切回 UltraBuild 可以恢复原负责人。普通新消息默认判断是否属于原开发任务，只有不明确时请求用户选择。
 
@@ -33,7 +34,6 @@ reviewed: 2026-10-13
 |---|---|---|
 | `deepbuild` | 主 | 深入实现与整合，界面显示 Build |
 | `ultrabuild` | 主 | 自适应并行开发与协调 |
-| `plan` | 主 | 分析与规划 |
 | `developer` | 子 | 按明确任务合同实现自己拥有的文件 |
 | `code-reviewer` | 子 | 只读审查正确性、安全与可维护性 |
 | `architect` | 子 | 只读架构、接口与方案分析 |
@@ -41,7 +41,7 @@ reviewed: 2026-10-13
 | `researcher` | 子 | 检索和研究官方资料 |
 | `devops` | 子 | 部署、CI、脚本和运维；须由实际主 Agent 声明允许 |
 
-内置定义共九个，但每个主 Agent 可以委派的角色不同。UltraBuild 当前允许 developer、code-reviewer、architect、tester、researcher；Build 允许 researcher、tester、code-reviewer；Plan 允许 code-reviewer、architect、researcher。自定义定义和有效覆盖以 `GET /api/v1/agents` 为准，内置列表不表示所有角色对所有模式都可用。子 Agent 不继续向下委派。
+内置定义共八个，但每个主 Agent 可以委派的角色不同。UltraBuild 当前允许 developer、code-reviewer、architect、tester、researcher；Build 允许 researcher、tester、code-reviewer。自定义定义和有效覆盖以 `GET /api/v1/agents` 为准，内置列表不表示所有角色对所有模式都可用。子 Agent 不继续向下委派。
 
 ## 功能导航
 
@@ -69,7 +69,7 @@ reviewed: 2026-10-13
 
 文件工具直接访问已注册工作区；`WorkingCopy.storage_mode` 只接受 `workspace`。快照用于差异、收据、恢复和验证，不再提供旧式审核后将工作副本应用回原目录的流程。删除会话/工作区不会删除用户的项目目录。
 
-`workspace_readonly` 不允许写入或执行命令，Plan 的计划文件例外不能覆盖会话只读；`workspace_full` 允许工作区读写和受边界约束的命令，具体工作区外访问申请操作授权；`full` 仍受 Agent、工具声明、文件归属、网络目标及未知效果限制。修改会话权限影响之后的派发，已经开始的进程需单独停止。
+`workspace_readonly` 不允许写入或执行命令；`workspace_full` 允许工作区读写和受边界约束的命令，具体工作区外访问申请操作授权；`full` 仍受 Agent、工具声明、文件归属、网络目标及未知效果限制。修改会话权限影响之后的派发，已经开始的进程需单独停止。
 
 主 Agent 在 developer 运行期间可以通过有限范围快照命令处理独立工作：`write_paths=[]` 丢弃副本中的修改；明确的 `write_paths` 在成功后逐文件检查归属和摘要再写回；未声明范围的通用效果保留独占限制。当前该快照通道要求 Windows 原生隔离、前台、无网络、不提权。其他平台或后端不自动退回无限制宿主执行。
 
@@ -89,13 +89,13 @@ Provider 删除前检查当前配置、会话、Agent、活动 Run/Job 和工作
 
 ## 存储与当前格式
 
-数据库格式为 `current-3`。服务只打开当前格式；无旧格式转换、Alembic 升级链或历史工具版本分支。当前会话历史、断点、分叉、回放和任务内归属仍是必须保留的产品能力。
+数据库格式为 `current-4`。服务只打开当前格式；无旧格式转换、Alembic 升级链或历史工具版本分支。当前会话历史、断点、分叉、回放和任务内归属仍是必须保留的产品能力。
 
 流式消息保存一个持久最新状态，对被上下文、分叉或其他恢复边界引用的版本保存不可变内容；普通增量不反复保留完整累计正文。持久搜索使用无正文副本的 contentless FTS，实时输出按需使用临时搜索索引。SSE、分页、快照、检查点仍有各自保留策略，数据库不是无限零增长。
 
 ## API、默认设置与验收边界
 
-当前机器契约为 rc.82：160 个操作、120 条路径、327 个 Schema；完整请求/响应以[OpenAPI](../reference/api/openapi/README.md)和实际 `/openapi.json` 为准。[API 使用说明](../reference/api/api-reference.md)保留通用调用与恢复规则，不在本页重复维护全部接口和字段表。
+当前机器契约为 rc.83：160 个操作、120 条路径、327 个 Schema；完整请求/响应以[OpenAPI](../reference/api/openapi/README.md)和实际 `/openapi.json` 为准。[API 使用说明](../reference/api/api-reference.md)保留通用调用与恢复规则，不在本页重复维护全部接口和字段表。
 
 | 设置 | 默认值 |
 |---|---:|

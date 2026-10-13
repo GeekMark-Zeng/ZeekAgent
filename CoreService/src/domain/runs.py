@@ -33,7 +33,7 @@ RunStatus = Literal[
     "recovery_required",
 ]
 TERMINAL_STATUSES = frozenset({"cancelled", "failed", "succeeded"})
-PhaseName = Literal["context", "intent", "plan", "execute", "verify", "fix", "response"]
+PhaseName = Literal["context", "intent", "execute", "verify", "fix", "response"]
 NonnegativeInt = Annotated[int, Field(strict=True, ge=0)]
 
 
@@ -280,19 +280,6 @@ class RunConfiguration(StrictModel):
     @property
     def inline_workflow_guidance(self) -> bool:
         return self.workflow is not None or self.workflow_parent
-
-    @property
-    def policy_mode(self) -> Literal["build", "plan"]:
-        if self.workflow_parent and self.parent_agent_binding is not None:
-            if self.parent_agent_binding.policy_mode == "plan":
-                return "plan"
-        return (
-            self.agent_binding.policy_mode
-            if self.agent_binding
-            else "plan"
-            if self.mode == "plan"
-            else "build"
-        )
 
     @property
     def agent_ref(self) -> str:

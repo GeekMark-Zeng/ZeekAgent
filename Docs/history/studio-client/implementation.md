@@ -1825,3 +1825,9 @@ The affected documentation-index tests (8), contract tests (3), generation tests
 后续实测区分了网络映射盘发现警告与本地文件系统实际不可用，修正服务启动预检和系统 Shell 发现。新增主 Agent 的验证协调步骤，保持审批、文件归属、未知结果屏障和模式交接，子 Agent 继续独立验收真实回执。原始失败用例已在 Windows 沙箱中通过，详细边界和各批定向验证见[修复记录](../../verification/core-service/validation-environment-2026-10-13.md)。
 
 内置服务重新装配后 4 项 Sidecar 检查通过，14 个修改服务模块与分发包逐字节一致；sourceHash 为 `e87958d27475751a9bd3b586a192745eab0dbb8cfdb23f5f19dbbbc982aeba1c`。客户端界面、公开 API 和 IPC 未改动，未重复运行前端/Rust 全量测试或重打主程序安装包。microVM 后续接入。
+
+## S113：移除 Plan UI 与服务执行路径（2026-10-13）
+
+删除 Plan 模式选项、计划完成卡片、专用消息锚点与操作回执查询、样式和翻译；命令面板随服务目录不再显示 `/plan`。同步 rc.83 契约，不保留隐藏 Plan 入口或替代子 Agent。默认 Build、UltraBuild、普通回复、运行耗时和技能／插件安装预览保留。前端 81 项、Node 契约 6 项、842 项文案检查、生成契约漂移与 TypeScript／Vite 构建通过。用户确认开发数据完整备份并初始化空 current-4；需重新配置服务商。详见[统一验证记录](../../verification/core-service/plan-mode-removal-2026-10-13.md)。
+
+最后检查：Ruff、Mypy（628 个源文件）、内置服务打包与 4 项 Sidecar 验证通过，旧规划模块未进入运行包；文档索引及所有相对链接已校验。未重建 NSIS 安装程序或执行无关模块全量测试。

@@ -202,21 +202,20 @@ async def test_phase_changes_are_visible_in_run_snapshot_and_events(app, executi
     assert event.payload["reason"] == "No file changes."
 
 
-async def test_plan_completion_keeps_its_original_timeline_boundary_on_replay(app, execution):
+async def test_replaying_phase_completion_preserves_details_without_duplicate_events(
+    app, execution
+):
     run, journal, _, _ = execution
-    phase = PhaseSummary(phase="plan", status="completed", details={"source": "planner"})
-    before = utc_now().isoformat()
+    phase = PhaseSummary(phase="execute", status="completed", details={"source": "main_agent"})
     first = await journal.phase(run.id, 1, phase)
-    completed_at = first.phases[0].details["completed_at"]
-    assert before <= completed_at <= utc_now().isoformat()
-    assert first.phases[0].details["source"] == "planner"
+    assert first.phases[0].details == {"source": "main_agent"}
     replay = await journal.phase(run.id, 1, phase)
     assert replay == first
     snapshot = await RunSnapshotService(app.state.connections.business).capture(run.id)
-    assert snapshot.run.phases[0].details["completed_at"] == completed_at
+    assert snapshot.run.phases[0].details == phase.details
     emitted = [event for event in await events(app, run.id) if event.type == "phase.change"]
     assert len(emitted) == 1
-    assert emitted[0].payload["details"]["completed_at"] == completed_at
+    assert emitted[0].payload["details"] == phase.details
 
 
 async def test_verification_round_zero_in_a_new_generation_preserves_previous_failures(

@@ -46,7 +46,9 @@ async def effect_rows(runs, run_id):
         )
 
 
-@pytest.mark.parametrize("mode,path", [("deepbuild", "src/new.txt"), ("plan", ".plan/task.md")])
+@pytest.mark.parametrize(
+    "mode,path", [("deepbuild", "src/new.txt"), ("ultrabuild", ".plan/task.md")]
+)
 async def test_native_write_saves_snapshots_and_updates_the_workspace(
     execution, tmp_path, mode, path
 ):
@@ -145,7 +147,6 @@ async def test_existing_file_mutations_use_digest_preconditions(
     "mode,tool,args",
     [
         ("deepbuild", "write_file", {"path": "file.txt", "content": "blind overwrite"}),
-        ("plan", "write_file", {"path": "outside.txt", "content": "forbidden"}),
         (
             "deepbuild",
             "delete_file",
@@ -312,9 +313,9 @@ async def test_exact_edit_rejects_ambiguity_unless_all_matches_are_requested(
     assert len(await effect_rows(runs, run.id)) == int(replace_all)
 
 
-async def test_session_readonly_ceiling_cannot_be_bypassed_by_plan_exception(execution, tmp_path):
+async def test_session_readonly_ceiling_applies_to_all_workspace_directories(execution, tmp_path):
     runs, driver, _, _, path, config = execution
-    session = await workspace_session(execution, tmp_path / "project", "plan")
+    session = await workspace_session(execution, tmp_path / "project", "ultrabuild")
     from tests.runtime.test_session_permissions import set_permission
     from zeekagent.application.resources import ResourceService
 

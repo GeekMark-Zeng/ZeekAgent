@@ -39,7 +39,6 @@ IntentDecision:
       - code_change
       - question
       - debug
-      - plan
       - research
       title: Intent
       type: string
@@ -55,9 +54,6 @@ IntentDecision:
       minimum: 0
       title: Estimated Files
       type: integer
-    needs_plan:
-      title: Needs Plan
-      type: boolean
     needs_verification:
       title: Needs Verification
       type: boolean
@@ -76,7 +72,6 @@ IntentDecision:
   - intent
   - complexity
   - estimated_files
-  - needs_plan
   - needs_verification
   - suggested_sub_agents
   - reason

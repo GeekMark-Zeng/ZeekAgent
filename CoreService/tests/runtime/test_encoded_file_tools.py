@@ -117,38 +117,6 @@ async def test_native_binary_read_digest_can_guard_overwrite_and_delete(executio
     assert (await effect_rows(runs, third.id))[0]["status"] == "succeeded"
 
 
-async def test_plan_keeps_text_only_write_schema(execution, tmp_path):
-    mode = "plan"
-    runs, driver, *_ = execution
-    session = await workspace_session(execution, tmp_path / "project", mode)
-    requests = install_transport(
-        execution,
-        [
-            (
-                "write_file",
-                {
-                    "path": ".plan/data.bin",
-                    "content": "AP8=",
-                    "encoding": "base64",
-                },
-            )
-        ],
-    )
-    run = await accept(runs, session)
-    await driver.execute(await runs.claim("worker"))
-    schema = next(
-        item["function"]
-        for item in requests[0]["tools"]
-        if item["function"]["name"] == "write_file"
-    )
-    assert "encoding" not in schema["parameters"]["properties"]
-    assert await effect_rows(runs, run.id) == []
-    copy, _, _ = await services(execution, session)
-    assert not (Path(copy.root_path) / ".plan/data.bin").exists()
-    tool = next(item for item in await messages(runs, session) if item["role"] == "tool")
-    assert tool["content_blocks"][0]["data"]["status"] == "error"
-
-
 @pytest.mark.parametrize("disable", [False, True])
 async def test_invalid_encoding_or_live_permission_revocation_has_no_effect(
     execution, tmp_path, disable

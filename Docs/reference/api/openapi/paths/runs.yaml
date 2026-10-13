@@ -142,7 +142,7 @@
                 text: Review this module.
               mentioned_agents:
               - code-reviewer
-            mode: plan
+            mode: deepbuild
             busy_action: queue
 /api/v1/turns/{turn_id}:
   get:

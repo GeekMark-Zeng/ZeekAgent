@@ -65,7 +65,6 @@ from zeekagent.runtime.mode_handoff_guard import (
 from zeekagent.runtime.model_fallback import open_run_models
 from zeekagent.runtime.model_observer import ModelObserver
 from zeekagent.runtime.model_scope import ModelCallScope
-from zeekagent.runtime.planning import planning_tools, replace_tool_middleware
 from zeekagent.runtime.policy import ModelDispatchGate, ModelTargetPolicy, SteeringBoundary
 from zeekagent.runtime.repair import RepairRunner
 from zeekagent.runtime.summary_runner import SummaryRunner
@@ -282,7 +281,6 @@ class RunDriver:
                 if pipeline_enabled
                 else None
             )
-            planner_tools = None
             verification_stage = None
             with tracing_context(enabled=False):
                 async with open_run_models(
@@ -331,13 +329,6 @@ class RunDriver:
                             file_middleware.append(file_tools)
                         else:
                             file_middleware.append(FileContextMiddleware(file_tools))
-                        if pipeline_enabled:
-                            planner_tools, planner_delegation = await planning_tools(
-                                self, file_tools, observer, projection, control.scope, delegation
-                            )
-                            delegations.append(planner_delegation)
-                            if forced is not None:
-                                forced.planning = planner_delegation
                     assembler = ContextAssembler(
                         self.runs.database,
                         image_loader=ArtifactService(self.runs.database, self.settings).image_input,
@@ -444,7 +435,6 @@ class RunDriver:
                         middleware,
                         forced=forced,
                         intent_stage=intent_stage,
-                        planning_middleware=replace_tool_middleware(middleware, planner_tools),
                         verification_stage=verification_stage,
                         task_coordinator=delegation.tasks if delegation is not None else None,
                         takeover_context=mode_transfers,
@@ -458,7 +448,6 @@ class RunDriver:
                         "source_ids": [],
                         "context_diagnostics": [],
                         "delegated_results": Overwrite([]),
-                        "plan_finished": configuration.handoff_context.get("plan_finished", False),
                         "verification_performed": False,
                         "verification_baseline": configuration.handoff_context.get(
                             "verification_baseline"

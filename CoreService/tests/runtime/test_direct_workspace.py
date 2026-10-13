@@ -38,7 +38,9 @@ async def session_in_workspace(execution, root, mode="deepbuild"):
     return session.body["id"]
 
 
-@pytest.mark.parametrize("mode,path", [("deepbuild", "src/main.py"), ("plan", ".plan/task.md")])
+@pytest.mark.parametrize(
+    "mode,path", [("deepbuild", "src/main.py"), ("ultrabuild", ".plan/task.md")]
+)
 async def test_agent_write_is_immediately_visible_in_original_workspace(
     execution, tmp_path, mode, path
 ):

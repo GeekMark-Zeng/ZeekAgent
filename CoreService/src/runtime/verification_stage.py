@@ -312,7 +312,7 @@ class VerificationStage:
             await self.delegation.tasks.barrier()
         baseline = state.get("verification_baseline")
         intent = IntentDecision.model_validate(state["intent"])
-        if baseline is None or not self.settings.enabled or intent.plan_only:
+        if baseline is None or not self.settings.enabled:
             return {"verification_performed": False}
         snapshot = await self.capture()
         changed = await self.changed(baseline, snapshot)

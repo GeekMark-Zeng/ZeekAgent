@@ -89,18 +89,13 @@ async def live_scope(
             )
             limits += frozen.limits("frozen")
             limit = await AgentPolicy(database, settings, configuration).current_limit()
-            read_only = (
-                configuration.policy_mode == "plan"
-                or limit is None
-                or limit.permission == "workspace_readonly"
-            )
+            read_only = limit is None or limit.permission == "workspace_readonly"
         else:
             agent = resolve_reference(
                 await AgentCatalog(database, settings).available(session.workspace_id), session.mode
             )
             read_only = (
-                session.mode == "plan"
-                or agent is None
+                agent is None
                 or resolve_definition(agent.definition).permission == "workspace_readonly"
             )
         if read_only or any(item.permission == "workspace_readonly" for item in limits):

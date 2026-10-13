@@ -342,7 +342,7 @@ async def test_cancel_after_a_runtime_pause_releases_the_held_session_slot(runni
     assert session["active_run_id"] is None
 
 
-async def test_explicit_plan_switch_affects_the_next_turn_only(running_service):
+async def test_explicit_mode_switch_affects_the_next_turn_only(running_service):
     _, client, probe, session_id = running_service
     probe.hold = True
     first = (await create_turn(client, session_id, "deepbuild")).json()
@@ -351,12 +351,12 @@ async def test_explicit_plan_switch_affects_the_next_turn_only(running_service):
     session = await client.get(f"/api/v1/sessions/{session_id}")
     patched = await client.patch(
         f"/api/v1/sessions/{session_id}",
-        json={"mode": "plan"},
+        json={"mode": "ultrabuild"},
         headers={"If-Match": session.headers["ETag"]},
     )
     assert patched.status_code == 200
-    second = (await create_turn(client, session_id, "plan")).json()
-    assert "Build mode" in json.dumps(probe.requests[0]["messages"][0]["content"])
+    second = (await create_turn(client, session_id, "ultrabuild")).json()
+    assert "Use DeepBuild" in json.dumps(probe.requests[0]["messages"][0]["content"])
     probe.hold = False
     probe.releases[0].set()
     assert (await wait_status(client, first["run_id"], {"succeeded", "failed"}))[
@@ -364,9 +364,9 @@ async def test_explicit_plan_switch_affects_the_next_turn_only(running_service):
     ] == "succeeded"
     final = await wait_status(client, second["run_id"], {"succeeded", "failed"})
     assert final["status"] == "succeeded"
-    assert "Plan mode" in json.dumps(probe.requests[1]["messages"][0]["content"])
+    assert "Use UltraBuild" in json.dumps(probe.requests[1]["messages"][0]["content"])
     assert (
-        next(phase for phase in final["phases"] if phase["phase"] == "plan")["status"]
+        next(phase for phase in final["phases"] if phase["phase"] == "execute")["status"]
         == "completed"
     )
 

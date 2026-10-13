@@ -5,7 +5,7 @@ reviewed: 2026-10-13
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.82; 327 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.83; 327 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -1067,7 +1067,7 @@ Additional properties: true. Conditional definitions: none.
 |---|---|---|---|
 | intent | no | `(Schemas["IntentDecision"] \| null)` | default: null |
 | details | no | `{ [key: string]: unknown }` | default: {} |
-| phase | yes | `"context" \| "intent" \| "plan" \| "execute" \| "verify" \| "fix" \| "response"` |  |
+| phase | yes | `"context" \| "intent" \| "execute" \| "verify" \| "fix" \| "response"` |  |
 | iteration | yes | `number` | minimum: 0 |
 | status | yes | `"started" \| "completed" \| "skipped" \| "failed"` |  |
 | reason | no | `(string \| null)` |  |
@@ -1092,10 +1092,9 @@ Additional properties: false. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
-| intent | yes | `"code_change" \| "question" \| "debug" \| "plan" \| "research"` |  |
+| intent | yes | `"code_change" \| "question" \| "debug" \| "research"` |  |
 | complexity | yes | `"simple" \| "moderate" \| "complex"` |  |
 | estimated_files | yes | `number` | minimum: 0; maximum: 100000 |
-| needs_plan | yes | `boolean` |  |
 | needs_verification | yes | `boolean` |  |
 | suggested_sub_agents | yes | `Array<string>` | maxItems: 64 |
 | reason | yes | `string` | minLength: 1; maxLength: 2048 |
@@ -2158,7 +2157,7 @@ Additional properties: false. Conditional definitions: allOf.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
-| name | yes | `"plan" \| "build" \| "model" \| "tree" \| "fork" \| "export" \| "clear" \| "help" \| "agents" \| "skills" \| "mcp" \| "permissions"` |  |
+| name | yes | `"build" \| "model" \| "tree" \| "fork" \| "export" \| "clear" \| "help" \| "agents" \| "skills" \| "mcp" \| "permissions"` |  |
 | args | yes | `Schemas["JsonObject"]` |  |
 | session_id | no | `(Schemas["Id"] \| null)` |  |
 | expected_version | no | `number` | minimum: 1 |
@@ -2961,7 +2960,7 @@ Additional properties: true. Conditional definitions: none.
 |---|---|---|---|
 | intent | no | `(Schemas["IntentDecision"] \| null)` |  |
 | details | no | `{ [key: string]: unknown }` |  |
-| phase | yes | `"context" \| "intent" \| "plan" \| "execute" \| "verify" \| "fix" \| "response"` |  |
+| phase | yes | `"context" \| "intent" \| "execute" \| "verify" \| "fix" \| "response"` |  |
 | iteration | yes | `number` | minimum: 0 |
 | status | yes | `"started" \| "completed" \| "skipped" \| "failed"` |  |
 | reason | no | `(string \| null)` |  |

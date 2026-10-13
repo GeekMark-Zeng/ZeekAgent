@@ -1,7 +1,7 @@
 """Prepare user-requested native fan-out and persist the reports supplied to the main model."""
 
 from dataclasses import dataclass
-from typing import Any, NotRequired, TypedDict
+from typing import Any, TypedDict
 
 from langchain_core.messages import AIMessage
 from sqlalchemy import select
@@ -30,7 +30,6 @@ class ForcedRequest:
 
 class ForcedInput(TypedDict):
     agent_id: str
-    planning_only: NotRequired[bool]
 
 
 async def forced_request(
@@ -86,7 +85,6 @@ async def forced_request(
 class ForcedDelegation:
     def __init__(self, delegation: Delegation, request: ForcedRequest) -> None:
         self.delegation, self.request = delegation, request
-        self.planning: Delegation | None = None
 
     async def assign(self, state: ForcedInput) -> dict[str, Any]:
         run = self.delegation.parent.run
@@ -96,10 +94,7 @@ class ForcedDelegation:
             tool_call_id=f"forced:{state['agent_id']}",
             attempt_id=self.delegation.parent.observer.parent_attempt_id,
         )
-        delegate = self.planning if state.get("planning_only") else self.delegation
-        if delegate is None:
-            raise RuntimeError("The planning delegation scope was not prepared.")
-        result = await delegate.execute(
+        result = await self.delegation.execute(
             call,
             {
                 "agent": state["agent_id"],

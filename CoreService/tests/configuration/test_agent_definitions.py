@@ -13,7 +13,6 @@ def test_builtin_roles_and_one_level_permissions_match_declared_scope():
     assert set(values) == {
         "ultrabuild",
         "deepbuild",
-        "plan",
         "code-reviewer",
         "architect",
         "tester",
@@ -21,10 +20,6 @@ def test_builtin_roles_and_one_level_permissions_match_declared_scope():
         "devops",
         "developer",
     }
-    assert values["plan"].permission == "workspace_readonly"
-    assert all(
-        values[name].permission == "workspace_readonly" for name in values["plan"].sub_agents
-    )
     assert all(not item.sub_agents for item in values.values() if item.type == "sub")
 
 

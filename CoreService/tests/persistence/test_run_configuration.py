@@ -109,7 +109,7 @@ async def test_concurrent_session_change_rejects_prepared_turn_without_partial_h
 
     async def racing_prepare(session, request):
         value = await preparer.prepare(session, request)
-        await resources.update_session(session_id, SessionPatch(mode="plan"), session.version)
+        await resources.update_session(session_id, SessionPatch(mode="ultrabuild"), session.version)
         return value
 
     runs.prepare_configuration = racing_prepare

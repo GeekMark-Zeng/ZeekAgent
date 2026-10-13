@@ -64,16 +64,6 @@ Report what changed, actual verification, and remaining blockers. Acceptance of 
 authorize commit, push, publication, deployment, or other external effects; require user
 authorization.
 """,
-    "plan": """
-Inspect relevant code, interfaces, project constraints and tests before proposing an architecture.
-Identify the actual problem, current behavior and desired outcome. Compare practical alternatives,
-prefer existing project facilities, and label uncertainty instead of inventing missing requirements.
-Produce ordered implementation steps, dependencies, compatibility/migration implications and
-observable acceptance criteria. Identify concrete risks and how they will be checked.
-Keep the plan proportional to the task. Write planning documents only under .plan/.
-Do not change implementation files, run mutation commands or use a delegate to bypass Plan limits.
-Wait for an explicit switch to Build before implementing, even if the plan is ready.
-""",
     "code-reviewer": """
 Review the assigned change without modifying files. Read the actual diff, surrounding
 implementation,

@@ -24,7 +24,11 @@ from zeekagent.persistence.run_tables import runs
 @pytest.fixture
 async def start_service(tmp_path, request):
     document = {
-        "settings": {"default_model_ref": "test/test-model", "default_agent": "deepbuild"},
+        "settings": {
+            "default_model_ref": "test/test-model",
+            "default_agent": "deepbuild",
+            "pipeline": {"intent": "off"},
+        },
         "providers": {
             "test": {
                 "enabled": True,
@@ -154,7 +158,7 @@ async def test_concurrent_replay_creates_one_title_job_and_one_run(start_service
     assert len(controls["calls"]) == 2
     assert await counts(app) == [1, 1, 2, 1]
     changed = await client.post(
-        "/api/v1/sessions", json=body(mode="plan"), headers={"Idempotency-Key": "same"}
+        "/api/v1/sessions", json=body(mode="ultrabuild"), headers={"Idempotency-Key": "same"}
     )
     assert changed.status_code == 409
 
@@ -471,7 +475,7 @@ async def test_first_run_waits_for_working_copy_and_uses_workspace_default_agent
     project = tmp_path / "project"
     (project / ".zeek").mkdir(parents=True)
     (project / ".zeek/config.yaml").write_text(
-        "settings:\n  default_agent: plan\n", encoding="utf-8"
+        "settings:\n  default_agent: ultrabuild\n", encoding="utf-8"
     )
     workspace = (
         await client.post(
@@ -487,7 +491,7 @@ async def test_first_run_waits_for_working_copy_and_uses_workspace_default_agent
     )
     assert response.status_code == 201, response.text
     value = response.json()
-    assert value["session"]["mode"] == "plan"
+    assert value["session"]["mode"] == "ultrabuild"
     final = await wait_status(client, value["run"]["run_id"], {"succeeded", "failed"})
     assert final["status"] == "succeeded", final
     copy = await client.get(f"/api/v1/working-copies/{value['session']['working_copy_id']}")

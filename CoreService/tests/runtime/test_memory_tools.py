@@ -118,7 +118,7 @@ async def test_invalid_evidence_or_arbitrary_scope_cannot_write(memory_execution
     assert not (await driver.memories.search(MemorySearch(query="Python", scope="user"))).items
 
 
-@pytest.mark.parametrize("policy", ["plan", "excluded", "readonly"])
+@pytest.mark.parametrize("policy", ["excluded", "readonly"])
 async def test_frozen_boundaries_do_not_expose_memory_tool(memory_execution, policy):
     runs, driver, _, requests, path, document = memory_execution
     if policy in {"excluded", "readonly"}:
@@ -129,7 +129,7 @@ async def test_frozen_boundaries_do_not_expose_memory_tool(memory_execution, pol
             {"tools": []} if policy == "excluded" else {"permission": "workspace_readonly"}
         )
         agent_path.write_text(json.dumps(declaration), encoding="utf-8")
-    run = await start(memory_execution, mode="plan" if policy == "plan" else "deepbuild")
+    run = await start(memory_execution, mode="deepbuild")
     await driver.execute(await runs.claim("worker"))
     assert (await runs.get(run.id)).status == "succeeded"
     assert "remember_memory" not in {

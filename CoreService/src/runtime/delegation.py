@@ -127,7 +127,6 @@ class Delegation:
             return
         if (
             self.configuration.collaboration_mode in {"ultrabuild", "deepbuild"}
-            and self.configuration.policy_mode == "build"
             and self.configuration.parent_agent_binding is None
         ):
             from zeekagent.runtime.agent_task_tools import AgentTaskTools
@@ -171,10 +170,6 @@ class Delegation:
         if permissions.parent is not None:
             permissions.ancestors.append(permissions.parent)
         permissions.parent = permissions.agent
-        if permissions.parent is not None:
-            permissions.parent = permissions.parent.model_copy(
-                update={"plan_write_exception": False}
-            )
         permissions.agent = AgentToolLimit(
             permission=selected.agent.definition.permission,
             allowed_tools=selected.agent.definition.tools,
@@ -553,7 +548,7 @@ class Delegation:
                     else None,
                     name="specialist",
                     checkpointer=checkpointer,
-                    system_prompt=system_prompt(self.prompt_mode(configuration))
+                    system_prompt=system_prompt()
                     + "\n\n"
                     + configuration.agent_binding.definition.system_prompt
                     + "\n"
@@ -773,9 +768,6 @@ class Delegation:
 
     async def prepare_invocation(self, invocation: Invocation) -> None:
         """Dynamic task adapters activate their write lease before any model dispatch."""
-
-    def prompt_mode(self, configuration: RunConfiguration) -> str:
-        return self.configuration.policy_mode
 
     def tool_connections(self) -> Any:
         return None

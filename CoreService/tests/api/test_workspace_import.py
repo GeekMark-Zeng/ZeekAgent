@@ -283,14 +283,14 @@ async def test_destination_configuration_change_after_admission_is_preserved(
     assert (await accept(client, destination, archive, ["configuration"])).status_code == 202
     (destination_root / ".zeek").mkdir()
     target_path = destination_root / ".zeek" / "config.yaml"
-    target_path.write_text("settings:\n  default_agent: plan\n", encoding="utf-8")
+    target_path.write_text("settings:\n  default_agent: ultrabuild\n", encoding="utf-8")
     lease = await app.state.jobs.claim_next({"workspace_import"})
     from zeekagent.domain.errors import ServiceError
 
     with pytest.raises(ServiceError) as conflict:
         await app.state.workspace_imports.execute(lease)
     assert conflict.value.status_code == 409
-    assert yaml.safe_load(target_path.read_text())["settings"]["default_agent"] == "plan"
+    assert yaml.safe_load(target_path.read_text())["settings"]["default_agent"] == "ultrabuild"
 
 
 async def test_all_workflow_node_types_import_without_activating_or_binding_external_models(
@@ -323,7 +323,7 @@ async def test_project_agent_import_can_override_builtin_and_expands_inheritance
         headers={"Idempotency-Key": "plan-override"},
         json={
             "definition": {
-                "name": "plan",
+                "name": "ultrabuild",
                 "type": "main",
                 "extends": "builtin",
                 "system_prompt": "Create a scoped plan.",
@@ -340,7 +340,7 @@ async def test_project_agent_import_can_override_builtin_and_expands_inheritance
         "items"
     ]
     imported = next(item for item in values if item["source"]["scope_id"] == destination)
-    assert imported["definition"]["name"] == "plan" and imported["enabled"] is False
+    assert imported["definition"]["name"] == "ultrabuild" and imported["enabled"] is False
     assert "extends" not in imported["definition"]
     assert imported["definition"]["system_prompt"] == "Create a scoped plan."
     assert "write_file" in imported["definition"]["tools"]

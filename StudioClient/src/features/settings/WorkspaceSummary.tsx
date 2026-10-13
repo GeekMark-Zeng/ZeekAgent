@@ -27,7 +27,6 @@ export function WorkspaceSummary({
     deepbuild: "Build",
     "builtin:ultrabuild": "UltraBuild",
     "builtin:deepbuild": "Build",
-    plan: t("Plan"),
     trusted_local: t("Trusted local"),
     isolated: t("Isolated"),
   };

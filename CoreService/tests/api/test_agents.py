@@ -30,10 +30,10 @@ def test_builtin_catalog_contains_build_modes_and_six_specialists(client):
     assert response.status_code == 200, response.text
     page = response.json()
     assert_design_schema("AgentPage", page)
-    assert len(page["items"]) == 9
+    assert len(page["items"]) == 8
     assert {
         item["definition"]["name"] for item in page["items"] if item["definition"]["type"] == "main"
-    } == {"deepbuild", "plan", "ultrabuild"}
+    } == {"deepbuild", "ultrabuild"}
     assert all(
         item["source"]["scope"] == "builtin" and not item["source"]["writable"]
         for item in page["items"]

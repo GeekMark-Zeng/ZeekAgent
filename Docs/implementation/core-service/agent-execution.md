@@ -22,11 +22,8 @@ flowchart TD
     I -->|是| IA[intent：结构化意图]
     I -->|否| P[prepare]
     IA --> P
-    P --> PO{是否仅请求计划?}
-    PO -->|是| PL[可选显式只读专家，然后 planner]
-    PL --> PD[plan_done]
-    PD --> E[conclude / END]
-    PO -->|否| D[dispatch：可选明确提及的专家]
+    P --> D[dispatch：可选明确提及的专家]
+    E[conclude / END]
     D --> A[agent：原生模型和工具循环]
     A --> T{UltraBuild 子任务是否已结算验收?}
     T -->|否| W[处理结果／阻塞，或内部等待并自动唤醒]
@@ -39,7 +36,7 @@ flowchart TD
     F --> E
 ```
 
-图中意图阶段、显式专家、任务协调器和验证子图均按本次冻结配置启用。没有验证阶段时实施结果直接进入 `conclude`。启用意图时，只有 `decision.plan_only` 才进入独立 planner；`needs_plan` 不会强制让所有复杂开发任务先跑一整轮计划。Plan 模式的工具权限仍独立限制实施。
+图中意图阶段、显式专家、任务协调器和验证子图均按本次冻结配置启用。没有验证阶段时实施结果直接进入 `conclude`。已删除独立 Plan 模式、planner 节点及其专用委派通道；主 Agent 在普通模型／工具循环中按需梳理步骤。只要求讨论、设计或方案时，意图归类为 question，主 Agent 遵守用户的范围，不因此实施代码；需要强制禁止写入时选择会话只读权限。
 
 ## 模式与角色目录
 
@@ -47,17 +44,15 @@ flowchart TD
 |---|---|---|
 | Build | `deepbuild` | 主 Agent 负责实现，可同步使用只读专家；不派发独立 developer 写入者 |
 | UltraBuild | `ultrabuild` | 主 Agent 判断收益；有工作区且通过任务准入时，支持精确文件 developer 任务及同步／持久异步专家 |
-| 规划 | `plan` | 只读分析与 `.plan/` 的 `write_file` 例外；不实施代码 |
 
 新会话默认 `deepbuild`；全局设置可修改默认。活动任务通过安全交接接口切换 Build/UltraBuild，收束已获准效果并保留原负责人、任务合同、检查点、耗时和修复预算；切回 UltraBuild 可以恢复原负责人。非活动会话更新模式后，后续任务继承选择。
 
-当前内置角色九种：主 Agent 为 deepbuild、ultrabuild、plan；子 Agent 为 developer、code-reviewer、architect、tester、researcher、devops。有效目录可以包含用户/项目覆盖；列表中的角色并不全部对每个主模式开放。
+当前内置角色八种：主 Agent 为 deepbuild、ultrabuild；子 Agent 为 developer、code-reviewer、architect、tester、researcher、devops。有效目录可以包含用户/项目覆盖；列表中的角色并不全部对每个主模式开放。
 
 | 主模式 | 当前内置委派允许列表 |
 |---|---|
 | UltraBuild | developer、code-reviewer、architect、tester、researcher |
 | Build | researcher、tester、code-reviewer |
-| Plan | code-reviewer、architect、researcher |
 
 子 Agent 不再向下委派。角色声明是许可上界，实际派发仍校验本次冻结绑定、当前启用状态、会话权限、父限制和任务文件范围。
 
@@ -111,7 +106,7 @@ Windows 验证命令在启动前遇到环境故障时，保存结构化阻塞请
 
 | 入口 | 职责 |
 |---|---|
-| [main_graph.py](../../../CoreService/src/runtime/main_graph.py) | 主图、可选 planner、协调边界与最终答复 |
+| [main_graph.py](../../../CoreService/src/runtime/main_graph.py) | 主图、协调边界与最终答复 |
 | [agents.py](../../../CoreService/src/builtin/agents.py) | 角色、工具及委派允许列表 |
 | [agent_task_tools.py](../../../CoreService/src/runtime/agent_task_tools.py) | 契约准入、消息、恢复与验收工具 |
 | [agent_task_scheduler.py](../../../CoreService/src/runtime/agent_task_scheduler.py) | 异步 worker 生命周期 |

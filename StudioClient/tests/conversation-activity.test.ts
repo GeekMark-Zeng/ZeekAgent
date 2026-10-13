@@ -74,7 +74,7 @@ it("does not merge across an assistant conclusion or a user message", () => {
   ]);
 });
 
-it("places a plan or runtime marker between adjacent tool groups", () => {
+it("places a runtime marker between adjacent tool groups", () => {
   const entries = conversationEntries(
     [call("a", 0), call("b", 1)],
     new Set(["a"]),

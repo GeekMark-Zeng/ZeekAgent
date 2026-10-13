@@ -95,11 +95,6 @@ class WorkflowDependencyResolver:
                         if child is None or not child.enabled or child.definition.type != "sub":
                             continue
                         delegate_agent = bind_definition(child, candidates)
-                        if (
-                            binding.policy_mode == "plan"
-                            and delegate_agent.definition.permission != "workspace_readonly"
-                        ):
-                            continue
                         if any(item.agent.id == delegate_agent.id for item in children):
                             continue
                         model = None

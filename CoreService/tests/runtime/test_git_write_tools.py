@@ -17,19 +17,14 @@ from zeekagent.application.memories import MemoryService
 from zeekagent.application.run_continuations import RunContinuationService
 
 
-@pytest.mark.parametrize("scope", ["plan", "limited_paths"])
-async def test_git_mutations_are_not_registered_outside_the_write_scope(execution, tmp_path, scope):
+async def test_git_mutations_are_not_registered_outside_the_write_scope(execution, tmp_path):
     runs, driver, *_ = execution
-    session = await git_session(
-        execution, tmp_path / "project", "plan" if scope == "plan" else "deepbuild"
-    )
+    session = await git_session(execution, tmp_path / "project", "deepbuild")
     prepare = runs.prepare_configuration
 
     async def configuration(session, request):
         value = await prepare(session, request)
-        if scope == "limited_paths":
-            return value.model_copy(update={"delegated_write_paths": ["file.txt"]})
-        return value
+        return value.model_copy(update={"delegated_write_paths": ["file.txt"]})
 
     runs.prepare_configuration = configuration
     requests = install_transport(execution, [("git_status", {})])

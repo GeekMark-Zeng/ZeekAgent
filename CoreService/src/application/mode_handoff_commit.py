@@ -170,9 +170,6 @@ async def commit_handoff(
             ),
             configuration.handoff_context.get("intent"),
         ),
-        "plan_finished": (checkpoint_state or {}).get(
-            "plan_finished", configuration.handoff_context.get("plan_finished", False)
-        ),
         "verification_baseline": (checkpoint_state or {}).get(
             "verification_baseline", configuration.handoff_context.get("verification_baseline")
         ),

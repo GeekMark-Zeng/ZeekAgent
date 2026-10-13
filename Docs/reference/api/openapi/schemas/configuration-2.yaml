@@ -510,7 +510,6 @@ CommandExecute:
     name:
       type: string
       enum:
-      - plan
       - build
       - model
       - tree
@@ -536,23 +535,6 @@ CommandExecute:
   - args
   additionalProperties: false
   allOf:
-  - if:
-      properties:
-        name:
-          const: plan
-      required:
-      - name
-    then:
-      properties:
-        args:
-          type: object
-          properties: {}
-          additionalProperties: false
-        session_id:
-          $ref: ../openapi.yaml#/components/schemas/Id
-      required:
-      - session_id
-      - expected_version
   - if:
       properties:
         name:

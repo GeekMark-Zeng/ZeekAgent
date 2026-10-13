@@ -13,12 +13,6 @@ EditMatch = Annotated[str, Field(min_length=1, max_length=4 * 1024 * 1024)]
 WRITE_TOOLS = frozenset({"write_file", "edit_file", "delete_file", "delete_directory"})
 
 
-class WriteFileInput(StrictModel):
-    path: FilePath
-    content: FileContent
-    expected_digest: Digest | None = None
-
-
 class FileTextEdit(StrictModel):
     old_text: EditMatch
     new_text: FileContent

@@ -16,7 +16,7 @@ from zeekagent.domain.tool_permissions import ToolPermissionSnapshot
 from zeekagent.runtime.build_progress import BuildProgressMiddleware
 from zeekagent.runtime.coordination_progress import CoordinationProgress, CoordinationProgressState
 from zeekagent.runtime.file_tools import FileToolMiddleware
-from zeekagent.runtime.planning import replace_tool_middleware
+from zeekagent.runtime.tool_middleware import replace_tool_middleware
 from zeekagent.runtime.verification_graph import VerificationState
 
 if TYPE_CHECKING:

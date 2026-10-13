@@ -260,31 +260,6 @@ async def test_lost_remote_response_records_unknown_round_and_does_not_retry(mcp
     assert len([item for item in requests if item.get("method") == "tools/call"]) == 1
 
 
-@pytest.mark.parametrize("connections_api", [{"model_transport": ModelTransport()}], indirect=True)
-async def test_plan_does_not_expose_mcp_tool_without_readonly_annotation(mcp_agent):
-    fixture, tool = mcp_agent
-    app, client, _, session, sent, _ = fixture
-    count = len(sent)
-    response = await client.post(
-        f"/api/v1/sessions/{session['id']}/turns",
-        json={
-            "mode": "plan",
-            "input": {"content_blocks": [{"type": "text", "text": "Plan this task."}]},
-        },
-        headers={"Idempotency-Key": "plan"},
-    )
-    assert response.status_code == 202, response.text
-    run = await wait_status(
-        client, response.json()["run_id"], {"succeeded", "failed", "waiting_approval"}
-    )
-    assert run["status"] == "succeeded", run
-    assert len(sent) == count
-    assert all(
-        item["function"]["name"] != tool["id"]
-        for item in app.state.mcp_test_transport.requests[-1].get("tools", [])
-    )
-
-
 @pytest.mark.parametrize(
     "connections_api", [{"model_transport": ModelTransport(), "elicitation": True}], indirect=True
 )

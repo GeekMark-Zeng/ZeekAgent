@@ -209,7 +209,6 @@ class RunConfigurationResolver:
         permissions.agent = AgentToolLimit(
             permission=agent.definition.permission,
             allowed_tools=agent.definition.tools,
-            plan_write_exception=agent.policy_mode == "plan",
         )
         children: list[SubagentBinding] = []
         candidates = await self.agent_catalog.available(session.workspace_id)
@@ -218,11 +217,6 @@ class RunConfigurationResolver:
             if child is None or not child.enabled or child.definition.type != "sub":
                 continue
             selected = bind_definition(child, candidates)
-            if (
-                agent.policy_mode == "plan"
-                and selected.definition.permission != "workspace_readonly"
-            ):
-                continue
             model = (
                 self.models.resolve_documents(
                     user,

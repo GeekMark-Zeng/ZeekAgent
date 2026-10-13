@@ -23,7 +23,6 @@ class HardLimit:
     source: str
     permission: PermissionLevel = "full"
     allowed_tools: frozenset[str] | None = None
-    plan_write_exception: bool = False
 
 
 @dataclass(frozen=True)
@@ -77,7 +76,6 @@ class PermissionPolicy:
         workspace: Path | None,
         automatic: PermissionLevel = "workspace_full",
         limits: tuple[HardLimit, ...] = (),
-        mode: Literal["build", "plan"] = "build",
     ) -> PermissionDecision:
         try:
             root = workspace.resolve(strict=True) if workspace is not None else None
@@ -94,13 +92,6 @@ class PermissionPolicy:
             return PermissionDecision("deny", "A file action requires concrete targets.")
         inside = root is not None and bool(paths) and all(within(path, root) for path in paths)
         read_only = action.kind == "file_read" or (not file_action and action.read_only)
-        plan_write = (
-            inside
-            and action.kind == "file_write"
-            and action.tool == "write_file"
-            and root is not None
-            and all(path != root / ".plan" and within(path, root / ".plan") for path in paths)
-        )
 
         def result(
             disposition: Literal["allow", "deny", "ask"], reason: str, *, high_risk: bool = False
@@ -116,16 +107,8 @@ class PermissionPolicy:
                 return result(
                     "deny", f"The target exceeds the workspace bound from {limit.source}."
                 )
-            if (
-                limit.permission == "workspace_readonly"
-                and not read_only
-                and not (limit.plan_write_exception and plan_write)
-            ):
+            if limit.permission == "workspace_readonly" and not read_only:
                 return result("deny", f"Writing is prohibited by {limit.source}.")
-        if mode == "plan" and (action.kind == "mcp" or (not read_only and not plan_write)):
-            return result(
-                "deny", "Plan mode permits read-only actions and write_file under .plan only."
-            )
         if action.kind == "git" and not read_only and not action.explicit_instruction:
             return result("deny", "Git mutation requires an explicit user instruction.")
         # D47 covers all workspace file content, including configuration and recursive deletion.
@@ -140,8 +123,8 @@ class PermissionPolicy:
                 high_risk=True,
             )
         if file_action:
-            if inside and (read_only or plan_write):
-                return result("allow", "The file action is within the read or plan-write scope.")
+            if inside and read_only:
+                return result("allow", "The file action is within the automatic read scope.")
             if automatic == "full":
                 return result("allow", "The file action is within full automatic permission.")
             return result("ask", "The file action exceeds the automatic permission scope.")

@@ -49,7 +49,6 @@ export function RunActivity({
   const phases: Record<string, string> = {
     context: "Preparing context",
     intent: "Understanding your request",
-    plan: "Planning",
     execute: "Working",
     verify: "Verifying",
     repair: "Repairing",

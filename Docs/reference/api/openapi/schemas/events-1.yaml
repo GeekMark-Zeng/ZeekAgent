@@ -776,7 +776,6 @@ PhaseEventPayload:
       enum:
       - context
       - intent
-      - plan
       - execute
       - verify
       - fix

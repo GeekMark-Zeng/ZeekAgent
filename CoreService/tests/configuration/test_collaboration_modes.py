@@ -48,7 +48,6 @@ def test_new_configuration_roundtrips_explicit_strategy_and_execution_identity(s
     restored = RunConfiguration.model_validate_json(value.model_dump_json())
     assert restored == value
     assert restored.collaboration_mode == strategy
-    assert restored.policy_mode == "build"
 
 
 @pytest.mark.parametrize(

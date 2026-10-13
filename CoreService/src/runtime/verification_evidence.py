@@ -90,7 +90,7 @@ def select_checks(
     checks = list(settings.checks)
     if settings.automatic and not checks and (changed or requested):
         documentation_only = bool(changed) and all(
-            path.endswith((".md", ".txt", ".rst")) or path.startswith(".plan/") for path in changed
+            path.endswith((".md", ".txt", ".rst")) for path in changed
         )
         if not documentation_only:
             checks.append(

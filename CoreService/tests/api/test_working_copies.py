@@ -51,7 +51,7 @@ async def test_session_acceptance_is_idempotent_and_plan_copy_uses_background_ca
     root = tmp_path / "project"
     root.mkdir()
     (root / "file").write_text("at acceptance")
-    response, request = await create_session(client, root, mode="plan")
+    response, request = await create_session(client, root, mode="ultrabuild")
     replay = await seed_session(client, json=request, headers={"Idempotency-Key": "session"})
     assert replay.json() == response.json()
     copy_id = response.json()["working_copy_id"]

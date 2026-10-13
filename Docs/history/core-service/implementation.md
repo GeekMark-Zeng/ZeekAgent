@@ -2483,3 +2483,9 @@ The 61 affected API/compatibility/runtime tests and scoped Ruff checks passed. S
 ## 2026-10-13 — 验证环境与协调执行
 
 修正 PowerShell 启动预检对网络映射盘警告的误判，并独立发现标准安装，保持目录与网络隔离。原始失败的真实验证测试已通过。验证子 Agent 的启动前阻塞现在持久化为结构化请求，由主 Agent 的受限协调步骤审查原命令、应用原审批并执行；子 Agent 再独立判断真实回执。重复调用不重复执行，文件归属不转移，环境问题不占用代码修复预算，交接保留协调进度。详见[本轮修复与验证](../../verification/core-service/validation-environment-2026-10-13.md)。microVM 未接入，未变更公开协议和数据库格式。
+
+## 2026-10-13 — 移除独立 Plan 模式
+
+按用户要求删除内置 Plan、专用规划图与委派、计划阶段和检查点字段、计划文件权限特例及 `/plan` 命令；只保留 Build／UltraBuild 主模式。普通讨论遵守用户范围，通用权限、验证、恢复与任务归属继续存在。API rc.83，数据库 current-4；经用户确认保留开发数据备份后新建空目录，不添加旧格式兼容。后端 424 项相关回归通过，1 项符号链接用例因宿主权限跳过。当前流程见[Agent 执行](../../implementation/core-service/agent-execution.md)，完整范围与验证见[移除记录](../../verification/core-service/plan-mode-removal-2026-10-13.md)。
+
+最后检查：Ruff、Mypy（628 个源文件）、内置服务打包与 4 项 Sidecar 验证通过，旧规划模块未进入运行包；文档索引及所有相对链接已校验。未重建 NSIS 安装程序或执行无关模块全量测试。

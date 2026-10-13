@@ -40,4 +40,4 @@ reviewed: 2026-10-13
 
 Studio 通过子 Agent 标签打开对应会话；上下文、轨迹及底部 Token 跟随所打开的 Agent。独立执行详情面板已删除。上表为服务 API 能力，不表示每个监督操作都有独立 UI 按钮。所有客户端请求及事件经 Rust 桥接，React 不直接访问服务。
 
-机器契约见[模块化 OpenAPI](openapi/openapi.yaml)及[内聚 JSON](openapi/openapi.json)。当前 rc.82 共 160 个操作、120 条路径、327 个模型。异步调度的收益须用相同任务、模型和验收条件另行度量，接口测试不代表实际提速比例。
+机器契约见[模块化 OpenAPI](openapi/openapi.yaml)及[内聚 JSON](openapi/openapi.json)。当前 rc.83 共 160 个操作、120 条路径、327 个模型。异步调度的收益须用相同任务、模型和验收条件另行度量，接口测试不代表实际提速比例。

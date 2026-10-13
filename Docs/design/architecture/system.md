@@ -46,7 +46,7 @@ API资源版本用于并发修改，Run代次和开发任务执行许可用于�
 
 用户输入经准入建立Turn/Run，解析模式、模型、权限和资源来源，并冻结本次运行需要的配置。上下文组装包含有效历史、项目指令、选中Skill、适用记忆、模型工具和必要协作结果；来源和用量通过实际输入记录与诊断展示。
 
-外层对话为 `StateGraph`，内层模型/工具循环为 `create_agent`。一般实现经过上下文/意图及调度、实施、适用验证和回复汇总；仅规划请求使用受限规划路径，不因为普通Build任务较复杂就强制多一个Plan阶段。具体分支和验证条件见[实际Agent执行流程](../../implementation/core-service/agent-execution.md)及[主图源码](../../../CoreService/src/runtime/main_graph.py)。
+外层对话为 `StateGraph`，内层模型/工具循环为 `create_agent`。一般实现经过上下文/意图及调度、实施、适用验证和回复汇总；独立 Plan 模式及专用规划节点已删除，只讨论方案的请求在普通会话中遵守用户指定的范围。具体分支和验证条件见[实际Agent执行流程](../../implementation/core-service/agent-execution.md)及[主图源码](../../../CoreService/src/runtime/main_graph.py)。
 
 Build（内部 `deepbuild`）由主Agent连续实施，只读专家按需辅助。UltraBuild判断独立性后派发通用developer和专家，动态处理结果；异步任务由服务托管，主图内部等待与用户暂停分别保存。模式规则、容量和安全交接见[当前模式设计](build-modes.md)。
 
@@ -62,7 +62,7 @@ Build（内部 `deepbuild`）由主Agent连续实施，只读专家按需辅助�
 
 ## 持久状态、恢复和呈现
 
-当前业务数据库为 `current-3`，使用SQLAlchemy异步仓储；LangGraph官方Saver/Store管理图状态与记忆。消息、必要冻结版本、事件、操作/进程回执、任务合约、文件归属、交接和检查点有各自身份与保留引用。大文件内容和产物通过文件存储引用，不把每个流式累计状态永久复制成多份全文。
+当前业务数据库为 `current-4`，使用SQLAlchemy异步仓储；LangGraph官方Saver/Store管理图状态与记忆。消息、必要冻结版本、事件、操作/进程回执、任务合约、文件归属、交接和检查点有各自身份与保留引用。大文件内容和产物通过文件存储引用，不把每个流式累计状态永久复制成多份全文。
 
 恢复先核对实际回执、许可和检查点：确认完成的动作复用结果；未知效果阻止盲目重发。当前软件只支持当前格式，不维护Alembic历史升级链，但有效任务的恢复、分叉、回放和显式备份保护继续保留，见[上下文与存储](../../implementation/core-service/context-and-storage.md)。
 

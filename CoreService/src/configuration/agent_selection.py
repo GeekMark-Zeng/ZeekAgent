@@ -46,5 +46,4 @@ def bind_definition(agent: Agent, candidates: list[Agent]) -> AgentBinding:
             AgentBindingSource(id=item.id, version=item.version, digest=str(item.source.digest))
             for item in sources
         ],
-        policy_mode="plan" if definition.name == "plan" else "build",
     )

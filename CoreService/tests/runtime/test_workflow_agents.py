@@ -173,18 +173,6 @@ async def test_invalid_native_structured_output_is_a_known_workflow_node_failure
         )
 
 
-async def test_workflow_node_cannot_widen_parent_plan_mode(execution):
-    _, config, agent, node, runner, _ = await prepare(
-        execution, agent_name="deepbuild", parent_mode="plan"
-    )
-    frozen = runner.node_configuration(node, agent, config.model_binding, [])
-    assert frozen.policy_mode == "plan"
-    assert runner.prompt_mode(frozen) == "plan"
-    assert "workflow_parent" not in config.model_dump()
-    limit = await AgentPolicy(execution[0].database, execution[1].settings, frozen).current_limit()
-    assert limit.permission == "workspace_readonly"
-
-
 async def test_live_parent_revocation_blocks_workflow_node_tool_dispatch(execution):
     _, config, agent, node, runner, _ = await prepare(execution, tools=["read_file"])
     frozen = runner.node_configuration(node, agent, config.model_binding, [])

@@ -124,7 +124,8 @@ function ProjectBrief({ details }: { details: RecordValue }) {
                 </>
               )}
               <p className="muted small">
-                Files are saved directly to the workspace. Changes shows recorded differences.
+                Files are saved directly to the workspace. Changes shows
+                recorded differences.
               </p>
             </div>
           )}
@@ -176,8 +177,8 @@ export function ContextDiagnostics({
                 </p>
                 <p className="muted small">
                   Change Session permissions in the message box. Changes apply
-                  from the next tool call, including during a run. Plan mode and
-                  existing agent and tool restrictions still apply.
+                  from the next tool call, including during a run. Existing
+                  agent and tool restrictions still apply.
                 </p>
               </section>
             );

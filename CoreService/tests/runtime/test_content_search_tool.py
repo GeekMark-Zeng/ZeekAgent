@@ -9,7 +9,7 @@ from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import install_transport, messages, workspace_session
 
 
-@pytest.mark.parametrize("mode", ["deepbuild", "plan"])
+@pytest.mark.parametrize("mode", ["deepbuild", "ultrabuild"])
 async def test_native_agent_searches_its_copy_and_persists_the_result(execution, tmp_path, mode):
     runs, driver, *_ = execution
     session = await workspace_session(execution, tmp_path / "project", mode)

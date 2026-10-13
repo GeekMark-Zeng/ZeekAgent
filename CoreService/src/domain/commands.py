@@ -10,7 +10,6 @@ from zeekagent.domain.models import Diagnostic, PositiveInt, StrictModel
 from zeekagent.domain.resources import NonemptyString, Page, _nonnullable_schema
 
 CommandName = Literal[
-    "plan",
     "build",
     "model",
     "tree",
@@ -47,7 +46,6 @@ class ExportArguments(ExportOptions):
 
 
 ARGUMENTS: dict[str, type[StrictModel]] = {
-    "plan": EmptyArguments,
     "build": EmptyArguments,
     "model": ModelArguments,
     "tree": EmptyArguments,
@@ -60,8 +58,8 @@ ARGUMENTS: dict[str, type[StrictModel]] = {
     "mcp": EmptyArguments,
     "permissions": EmptyArguments,
 }
-SESSION_COMMANDS = frozenset({"plan", "build", "model", "tree", "fork", "export", "clear"})
-VERSIONED_COMMANDS = frozenset({"plan", "build", "model", "clear"})
+SESSION_COMMANDS = frozenset({"build", "model", "tree", "fork", "export", "clear"})
+VERSIONED_COMMANDS = frozenset({"build", "model", "clear"})
 
 
 class CommandExecute(StrictModel):

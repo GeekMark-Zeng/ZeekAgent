@@ -393,7 +393,7 @@ it("selects execution from the header and agent mode from the composer before cr
   fireEvent.click(execution);
   fireEvent.click(screen.getByRole("option", { name: "Isolated" }));
   fireEvent.click(screen.getByRole("button", { name: "Agent mode" }));
-  fireEvent.click(screen.getByRole("option", { name: "Plan" }));
+  fireEvent.click(screen.getByRole("option", { name: "UltraBuild" }));
   expect(calls("createSessionFromMessage")).toHaveLength(0);
   expect(calls("patchSession")).toHaveLength(0);
   typeMessage();
@@ -411,7 +411,7 @@ it("selects execution from the header and agent mode from the composer before cr
     expect(calls("createSessionFromMessage")).toHaveLength(1),
   );
   expect(calls("createSessionFromMessage")[0][1].body).toMatchObject({
-    mode: "plan",
+    mode: "ultrabuild",
     execution_mode: "isolated",
   });
   await waitFor(() =>
@@ -577,7 +577,7 @@ it("unlocks a rejected first message so the user can edit content and choose a m
     ).disabled,
   ).toBe(false);
   fireEvent.click(screen.getByRole("button", { name: "Agent mode" }));
-  fireEvent.click(screen.getByRole("option", { name: "Plan" }));
+  fireEvent.click(screen.getByRole("option", { name: "UltraBuild" }));
   await waitFor(() =>
     expect(
       (
@@ -596,7 +596,7 @@ it("unlocks a rejected first message so the user can edit content and choose a m
   expect(corrected[1].body).toMatchObject({
     model_ref: "provider/chat-model",
     reasoning_effort: "high",
-    mode: "plan",
+    mode: "ultrabuild",
     input: {
       content_blocks: [{ type: "text", text: "Fix the corrected task" }],
       attachments: ["notes"],

@@ -647,7 +647,7 @@ TurnCreate:
         text: Review this module.
       mentioned_agents:
       - code-reviewer
-    mode: plan
+    mode: deepbuild
     busy_action: queue
 TurnRetry:
   type: object

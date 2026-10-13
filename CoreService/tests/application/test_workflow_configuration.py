@@ -48,7 +48,6 @@ async def test_model_free_workflow_has_permissions_without_a_fabricated_model(
     assert configuration.model_ref is None
     assert configuration.tool_permissions is not None
     assert configuration.agent_binding.definition.name == expected_agent
-    assert configuration.policy_mode == "build"
     permissions = ToolPermissionSnapshot.model_validate(configuration.tool_permissions)
     assert permissions.agent.permission == configuration.agent_binding.definition.permission
     assert permissions.agent.allowed_tools == configuration.agent_binding.definition.tools

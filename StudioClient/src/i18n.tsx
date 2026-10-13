@@ -17,7 +17,7 @@ import fields from "./locales/fields.zh.json";
 import providers from "./locales/providers.zh.json";
 import context from "./locales/context.zh.json";
 import lifecycle from "./locales/lifecycle.zh.json";
-import planning from "./locales/planning.zh.json";
+import buildModes from "./locales/build-modes.zh.json";
 import conversation from "./locales/conversation.zh.json";
 import trace from "./locales/trace.zh.json";
 import appearance from "./locales/appearance.zh.json";
@@ -37,7 +37,7 @@ const dictionary: Record<string, string> = {
   ...providers,
   ...context,
   ...lifecycle,
-  ...planning,
+  ...buildModes,
   ...conversation,
   ...appearance,
   ...workspaceSettings,

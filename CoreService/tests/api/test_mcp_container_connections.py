@@ -143,17 +143,24 @@ async def test_container_startup_waits_for_review_and_closes_its_owned_environme
     )
 
 
-@pytest.mark.parametrize("case,code", [("plan", 403), ("cwd", 422), ("disabled", 503)])
+@pytest.mark.parametrize("case,code", [("readonly", 403), ("cwd", 422), ("disabled", 503)])
 async def test_invalid_container_scope_is_rejected_before_startup(container_api, case, code):
     _, client, settings, engine = container_api
     if case == "disabled":
         settings.sandbox.enabled = False
     server, session = await create_resources(
         client,
-        writable=case == "plan",
-        mode="plan" if case == "plan" else "deepbuild",
+        writable=case == "readonly",
+        mode="deepbuild",
         cwd="/outside" if case == "cwd" else None,
     )
+    if case == "readonly":
+        changed = await client.patch(
+            f"/api/v1/sessions/{session['id']}",
+            json={"permission_level": "workspace_readonly"},
+            headers={"If-Match": f'"{session["version"]}"'},
+        )
+        assert changed.status_code == 200, changed.text
     response = await connect(client, server, session)
     assert response.status_code == code, response.text
     assert engine.created == []

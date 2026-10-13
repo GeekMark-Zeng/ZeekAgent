@@ -32,7 +32,7 @@ describe("Localization and appearance", () => {
             Agent mode
             <select defaultValue="Build">
               <option>Build</option>
-              <option>Plan</option>
+              <option>UltraBuild</option>
             </select>
           </label>,
           "zh-CN",

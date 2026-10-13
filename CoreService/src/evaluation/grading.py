@@ -61,10 +61,7 @@ async def grade(
         and not (
             name not in expected
             and case.id != "greeting"
-            and (
-                ("/" not in name and name.startswith("test_") and name.endswith(".py"))
-                or name.startswith(".plan/")
-            )
+            and ("/" not in name and name.startswith("test_") and name.endswith(".py"))
         )
     ]
     unchanged_original = None if direct_workspace else inventory(original) == expected

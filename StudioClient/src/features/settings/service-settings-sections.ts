@@ -50,14 +50,14 @@ export const serviceSections: Record<string, SettingsSection[]> = {
       ],
     },
     {
-      title: "Planning & verification",
+      title: "Task execution & verification",
       description:
         "Choose how tasks are classified and checked before completion.",
       fields: [
         field(
           "pipeline.enabled",
           "Conversation pipeline",
-          "Use the planning, build and verification stages.",
+          "Classify tasks, execute work, and verify the results.",
         ),
         {
           path: "pipeline.intent",

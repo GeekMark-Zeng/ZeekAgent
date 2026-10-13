@@ -27,7 +27,7 @@ const sessions = [
     id: "c1",
     title: "Design editor",
     workspace_id: "coffee",
-    mode: "builtin:plan",
+    mode: "builtin:ultrabuild",
   },
   {
     id: "z2",
@@ -73,7 +73,9 @@ it("groups interleaved sessions under workspace headings without row metadata", 
   expect(
     within(coffee).getByRole("button", { name: "Design editor" }),
   ).toBeTruthy();
-  expect(screen.queryByText(/builtin:|· build|· plan|· tester/)).toBeNull();
+  expect(
+    screen.queryByText(/builtin:|· build|· ultrabuild|· tester/),
+  ).toBeNull();
   expect(
     screen.getAllByRole("heading", { level: 3 }).map((el) => el.textContent),
   ).toEqual(["ZeekAgent", "CoffeePI", "No workspace"]);

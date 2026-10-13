@@ -151,9 +151,9 @@ async def test_retry_accepts_explicit_mode_and_nullable_model_override(running_s
     response = await client.post(
         f"/api/v1/turns/{source['turn_id']}/runs",
         headers={"Idempotency-Key": "plan-retry"},
-        json={"retry_of_run_id": source["id"], "mode": "plan", "model_ref": None},
+        json={"retry_of_run_id": source["id"], "mode": "ultrabuild", "model_ref": None},
     )
     assert response.status_code == 202, response.text
     result = await wait_status(client, response.json()["run_id"], {"succeeded", "failed"})
     assert result["status"] == "succeeded", result
-    assert (await app.state.runs.configuration(result["id"])).mode == "plan"
+    assert (await app.state.runs.configuration(result["id"])).mode == "ultrabuild"

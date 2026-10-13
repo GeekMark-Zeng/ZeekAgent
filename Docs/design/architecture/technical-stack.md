@@ -28,11 +28,11 @@ Python要求 `>=3.12,<3.13`。下表为本次审查时的直接固定版本或 `
 | 搜索 | langchain-tavily 0.2.18 / Brave薄适配 / vendored ripgrep | Web搜索、受控文件名与内容搜索 |
 | 可选Linux容器 | Docker SDK 7.2.0，`sandbox` extra | 本机Docker兼容引擎中的命令和stdio MCP |
 
-服务使用 `StateGraph + create_agent`，没有引入 `deepagents` SDK，也没有另写一套Agent工具循环。Build/UltraBuild参考Deep Agents的上下文治理和协作思想，具体任务身份、归属、安全交接和恢复由现有服务实现。两种开发模式都不强制独立Plan阶段；仅规划请求和Plan入口继续保留其权限约束，见[模式设计](build-modes.md)。
+服务使用 `StateGraph + create_agent`，没有引入 `deepagents` SDK，也没有另写一套Agent工具循环。Build/UltraBuild参考Deep Agents的上下文治理和协作思想，具体任务身份、归属、安全交接和恢复由现有服务实现。两种开发模式都不设独立 Plan 阶段；方案讨论由普通模型循环处理，强制只读由会话权限保证，见[模式设计](build-modes.md)。
 
 ## 当前存储与安全后端
 
-数据库格式为 `current-3`。直接初始化当前元数据、索引和全文检索表；非当前格式拒绝写入，不维护应用Alembic升级链或旧开发格式转换。官方Saver/Store管理自身表，业务仓储和框架连接保持各自职责。正常当前任务的历史、断点、分叉、回放和显式备份恢复继续存在。
+数据库格式为 `current-4`。直接初始化当前元数据、索引和全文检索表；非当前格式拒绝写入，不维护应用Alembic升级链或旧开发格式转换。官方Saver/Store管理自身表，业务仓储和框架连接保持各自职责。正常当前任务的历史、断点、分叉、回放和显式备份恢复继续存在。
 
 用户“固定消息”能力及其专属字段已删除；内部 `retention_pins` 是恢复/分叉/导出依赖引用，仍需保留。流式累计正文保存与搜索去重、必要冻结版本和回执保护见[上下文与存储](../../implementation/core-service/context-and-storage.md)和[存储实验](../../implementation/core-service/stream-storage.md)。
 

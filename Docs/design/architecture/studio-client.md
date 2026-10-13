@@ -120,7 +120,7 @@ Dockview 只负责布局，当前面板为 conversation/changes/context/trace/pr
 
 ## 数据与交付边界
 
-managed 正式数据使用 `app_local_data_dir/core`，debug 使用 `core-dev`；连接配置位于 `app_config_dir`。`STUDIO_PROFILE_DIR` 隔离服务数据/日志/连接，WebView 外观偏好另行持久化。当前数据库为 current-3，既有格式不匹配明确拒绝，无旧升级链或自动删除。
+managed 正式数据使用 `app_local_data_dir/core`，debug 使用 `core-dev`；连接配置位于 `app_config_dir`。`STUDIO_PROFILE_DIR` 隔离服务数据/日志/连接，WebView 外观偏好另行持久化。当前数据库为 current-4，既有格式不匹配明确拒绝，无旧升级链或自动删除。
 
 客户端持久化外观、布局、工作流草稿及必要观察信息；规范会话、执行账本、Agent 任务、调用、产物和检查点仍属于服务。移除某个面板不会删除被恢复/回放共用的数据。
 

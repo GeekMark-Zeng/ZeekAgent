@@ -69,19 +69,8 @@ class AgentPolicy:
                 *definition.tools,
                 *(item.id for item in self.mcp_tools.values() if permits(definition.tools, item)),
             ],
-            plan_write_exception=self.binding.policy_mode == "plan",
         )
         if self.parent is not None:
-            if (
-                self.parent.policy_mode == "plan"
-                and not self.workflow_parent
-                and self.binding.definition.permission != "workspace_readonly"
-            ):
-                raise ServiceError(
-                    ErrorCode.PERMISSION_DENIED,
-                    "Plan mode permits only read-only specialists.",
-                    403,
-                )
             candidates = await self.catalog.available(self.workspace_id)
             parent = resolve_reference(candidates, self.parent.id)
             if parent is None or not parent.enabled:
@@ -124,9 +113,6 @@ class AgentPolicy:
                     else name in parent_definition.tools and name in self.parent.definition.tools
                 )
             ]
-            result.plan_write_exception = (
-                self.workflow_parent and self.binding.policy_mode == "plan"
-            )
             if tool is not None and tool not in result.allowed_tools:
                 raise ServiceError(
                     ErrorCode.PERMISSION_DENIED, "The parent excludes this tool.", 403
