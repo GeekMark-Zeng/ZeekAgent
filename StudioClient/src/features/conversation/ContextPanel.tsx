@@ -213,7 +213,7 @@ function AgentContextPanel({
                 <div className="context-model-settings">
                   {sharedWindow && (
                     <div>
-                      <span>Maximum output tokens</span>
+                      <span>Request output budget</span>
                       <strong>
                         {typeof row.max_output_tokens === "number"
                           ? row.max_output_tokens.toLocaleString()

@@ -34,7 +34,7 @@
   "Model ID": "\u6a21\u578b\u6807\u8bc6",
   "The exact model identifier expected by this provider.": "\u586b\u5199\u670d\u52a1\u5546\u63a5\u53e3\u4f7f\u7528\u7684\u7cbe\u786e\u6a21\u578b\u6807\u8bc6\u3002",
   "Input token limit": "\u8f93\u5165 token \u4e0a\u9650",
-  "Output token limit": "\u8f93\u51fa token \u4e0a\u9650",
+  "Model output ceiling": "\u6a21\u578b\u6700\u5927\u8f93\u51fa\u80fd\u529b",
   "input tokens": "\u8f93\u5165 token",
   "output tokens": "\u8f93\u51fa token",
   "Vision": "\u56fe\u50cf\u8f93\u5165",

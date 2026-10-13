@@ -118,7 +118,7 @@ export const serviceSections: Record<string, SettingsSection[]> = {
         field("context.fact_boundary_turns", "Fact boundary turns"),
         field(
           "context.summary_max_output_tokens",
-          "Summary output budget",
+          "Summary text target",
           undefined,
           "tokens",
         ),

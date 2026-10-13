@@ -1467,8 +1467,8 @@ Additional properties: false. Conditional definitions: none.
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
 | name | yes | `string` | minLength: 1 |
-| context_window_tokens | yes | `number` | Shared input/output context window. Must exceed max_output_tokens. The available input allowance is their difference.; minimum: 1 |
-| max_output_tokens | yes | `number` | Per-request output limit, reserved within context_window_tokens. Includes reasoning tokens when the provider counts them as output.; minimum: 1 |
+| context_window_tokens | yes | `number` | Shared input/output context window. Must exceed max_output_tokens. Input checks reserve the actual output budget chosen for each request, not necessarily the full output capability.; minimum: 1 |
+| max_output_tokens | yes | `number` | Model output capability ceiling. Each request chooses a budget within this ceiling, including reasoning tokens when the provider counts them as output.; minimum: 1 |
 | vision | yes | `boolean` | User-declared image input capability. Takes precedence over static integration metadata; directory-level multimodal flags cannot disable this model declaration. |
 | tool_calling | yes | `boolean` |  |
 | structured_output | yes | `boolean` |  |
@@ -3709,7 +3709,7 @@ Additional properties: false. Conditional definitions: none.
 | recent_turns | no | `number` | default: 20; minimum: 1 |
 | fact_boundary_turns | no | `number` | default: 50; minimum: 1 |
 | summary_model_ref | no | `(string \| null)` | default: null |
-| summary_max_output_tokens | no | `number` | default: 2048; minimum: 1 |
+| summary_max_output_tokens | no | `number` | Visible summary target; request budgets add reasoning allowance within model capacity.; default: 2048; minimum: 1 |
 | summary_chunk_tokens | no | `number` | default: 8192; minimum: 1 |
 | tool_preview_chars | no | `number` | default: 2000; minimum: 1 |
 | preview_ttl_seconds | no | `number` | default: 1800; minimum: 1 |

@@ -108,7 +108,7 @@ it("edits one model in the provider UI while preserving the other models and con
   );
   fireEvent.click(screen.getByRole("button", { name: t("Edit first") }));
   fireEvent.change(
-    screen.getByRole("spinbutton", { name: t("Output token limit") }),
+    screen.getByRole("spinbutton", { name: t("Model output ceiling") }),
     { target: { value: "4096" } },
   );
   fireEvent.click(screen.getByRole("button", { name: t("Save model") }));

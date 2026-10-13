@@ -341,7 +341,6 @@
   "Saved per model and applied to new runs. Active runs retain their accepted configuration.": "\u6309\u6a21\u578b\u4fdd\u5b58\uff0c\u5728\u65b0\u8fd0\u884c\u751f\u6548\uff1b\u8fdb\u884c\u4e2d\u7684\u8fd0\u884c\u4fdd\u6301\u5df2\u63a5\u53d7\u7684\u914d\u7f6e\u3002",
   "Shared context window": "\u5171\u4eab\u4e0a\u4e0b\u6587\u7a97\u53e3",
   "Supported effort levels": "\u652f\u6301\u7684\u601d\u8003\u6863\u4f4d",
-  "The context window includes input and output. CoreService reserves the output limit before checking input.": "\u4e0a\u4e0b\u6587\u7a97\u53e3\u5305\u542b\u8f93\u5165\u4e0e\u8f93\u51fa\u3002CoreService \u5148\u9884\u7559\u6700\u5927\u8f93\u51fa\u989d\u5ea6\uff0c\u518d\u68c0\u67e5\u8f93\u5165\u9884\u7b97\u3002",
   "e.g. low, medium, high": "\u4f8b\u5982 low, medium, high",
   "Declare reasoning support and configure effort when available.": "\u58f0\u660e\u6a21\u578b\u652f\u6301\u601d\u8003\uff0c\u5e76\u6309\u5176\u80fd\u529b\u8bbe\u7f6e\u601d\u8003\u5f3a\u5ea6\u3002",
   "Specify one context window, without a legacy input limit.": "\u8bf7\u4ec5\u8bbe\u7f6e\u603b\u4e0a\u4e0b\u6587\u7a97\u53e3\uff0c\u4e0d\u8981\u540c\u65f6\u586b\u5199\u65e7\u7248\u8f93\u5165\u4e0a\u9650\u3002",
@@ -552,5 +551,6 @@
   "The selected directory changed or is no longer accessible.": "\u6240\u9009\u76ee\u5f55\u5df2\u66f4\u6539\u6216\u65e0\u6cd5\u8bbf\u95ee\uff0c\u8bf7\u91cd\u65b0\u9009\u62e9\u3002",
   "Choose a directory outside service storage.": "\u8bf7\u9009\u62e9\u670d\u52a1\u6570\u636e\u76ee\u5f55\u4e4b\u5916\u7684\u9879\u76ee\u76ee\u5f55\u3002",
   "Capture a snapshot to review file differences.": "\u6355\u83b7\u5f53\u524d\u6587\u4ef6\u7684\u53d8\u66f4\uff0c\u96c6\u4e2d\u67e5\u770b\u5dee\u5f02\u3002",
-  "This data directory cannot be opened by the current service. Existing files were preserved. Use a new data directory.": "\u5f53\u524d\u670d\u52a1\u65e0\u6cd5\u6253\u5f00\u6b64\u6570\u636e\u76ee\u5f55\u3002\u539f\u6709\u6587\u4ef6\u5df2\u4fdd\u7559\uff0c\u8bf7\u4f7f\u7528\u65b0\u7684\u6570\u636e\u76ee\u5f55\u3002"
+  "This data directory cannot be opened by the current service. Existing files were preserved. Use a new data directory.": "\u5f53\u524d\u670d\u52a1\u65e0\u6cd5\u6253\u5f00\u6b64\u6570\u636e\u76ee\u5f55\u3002\u539f\u6709\u6587\u4ef6\u5df2\u4fdd\u7559\uff0c\u8bf7\u4f7f\u7528\u65b0\u7684\u6570\u636e\u76ee\u5f55\u3002",
+  "The context window includes input and output. CoreService chooses an output budget for each request within the model ceiling and reserves that budget before checking input.": "\u4e0a\u4e0b\u6587\u7a97\u53e3\u5305\u542b\u8f93\u5165\u548c\u8f93\u51fa\u3002CoreService \u4f1a\u5728\u6a21\u578b\u80fd\u529b\u4e0a\u9650\u5185\u4e3a\u6bcf\u6b21\u8bf7\u6c42\u5206\u914d\u8f93\u51fa\u9884\u7b97\uff0c\u5e76\u6309\u6b64\u8ba1\u7b97\u53ef\u7528\u8f93\u5165\u7a7a\u95f4\u3002"
 }

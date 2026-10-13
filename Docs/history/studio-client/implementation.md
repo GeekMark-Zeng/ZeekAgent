@@ -1,6 +1,6 @@
 ---
 status: historical
-reviewed: 2026-10-13
+reviewed: 2026-10-14
 ---
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
@@ -1837,3 +1837,10 @@ The affected documentation-index tests (8), contract tests (3), generation tests
 删除 Plan 模式选项、计划完成卡片、专用消息锚点与操作回执查询、样式和翻译；命令面板随服务目录不再显示 `/plan`。同步 rc.83 契约，不保留隐藏 Plan 入口或替代子 Agent。默认 Build、UltraBuild、普通回复、运行耗时和技能／插件安装预览保留。前端 81 项、Node 契约 6 项、842 项文案检查、生成契约漂移与 TypeScript／Vite 构建通过。用户确认开发数据完整备份并初始化空 current-4；需重新配置服务商。详见[统一验证记录](../../verification/core-service/plan-mode-removal-2026-10-13.md)。
 
 最后检查：Ruff、Mypy（628 个源文件）、内置服务打包与 4 项 Sidecar 验证通过，旧规划模块未进入运行包；文档索引及所有相对链接已校验。未重建 NSIS 安装程序或执行无关模块全量测试。
+
+
+## S115：区分模型能力与请求输出预留（2026-10-14）
+
+模型编辑页将输出字段标为“模型最大输出能力”，说明实际请求由 CoreService 分配预算。上下文和轨迹详情改为“本次输出预留”，摘要设置标为“摘要正文目标长度”，不新增需要用户填写的第二个预算字段。同步能力及摘要语义的契约描述，公开字段形状不变。具体策略见[上下文实现说明](../../implementation/core-service/context-and-storage.md#请求输出预算)。
+
+30 项 Provider／上下文／轨迹定向前端测试、6 项 Node 契约测试、契约漂移、843 项文案检查和 TypeScript／Vite 构建通过。内置服务重新装配、4 项 Sidecar 检查通过。未重复前端或 Rust 全量套件；保留已有 Vite 分块体积提示，未重建 NSIS 安装程序。

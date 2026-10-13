@@ -29,6 +29,7 @@ ContextSettings:
       default: null
       title: Summary Model Ref
     summary_max_output_tokens:
+      description: Visible summary target; request budgets add reasoning allowance within model capacity.
       default: 2048
       minimum: 1
       title: Summary Max Output Tokens

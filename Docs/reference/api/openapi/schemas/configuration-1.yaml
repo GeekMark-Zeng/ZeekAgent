@@ -132,13 +132,13 @@ ModelProfile:
     context_window_tokens:
       type: integer
       minimum: 1
-      description: Shared input/output context window. Must exceed max_output_tokens. The available input allowance
-        is their difference.
+      description: Shared input/output context window. Must exceed max_output_tokens. Input checks reserve
+        the actual output budget chosen for each request, not necessarily the full output capability.
     max_output_tokens:
       type: integer
       minimum: 1
-      description: Per-request output limit, reserved within context_window_tokens. Includes reasoning tokens
-        when the provider counts them as output.
+      description: Model output capability ceiling. Each request chooses a budget within this ceiling,
+        including reasoning tokens when the provider counts them as output.
     vision:
       type: boolean
       description: User-declared image input capability. Takes precedence over static integration metadata; directory-level
