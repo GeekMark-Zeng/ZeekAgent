@@ -31,6 +31,7 @@ from zeekagent.runtime.process_tools import process_summary
 from zeekagent.runtime.shell_tools import saved_command_argv, shell_command
 from zeekagent.runtime.task_file_policy import authorize_task_tool, candidate_snapshot
 from zeekagent.runtime.task_read_view import TaskReadView
+from zeekagent.runtime.validation_failures import blocked_commands, environment_digest, unavailable
 
 if TYPE_CHECKING:
     from zeekagent.runtime.file_tools import FileToolMiddleware
@@ -142,6 +143,19 @@ class ValidationTools:
             snapshot = await self.saved_snapshot(previous)
         else:
             snapshot = await candidate_snapshot(tools)
+        environment = await asyncio.to_thread(environment_digest, argv)
+        for blocker in await blocked_commands(tools, None):
+            if (
+                blocker["arguments"] == arguments
+                and blocker["snapshot_digest"] == snapshot["digest"]
+                and blocker["environment_digest"] == environment
+            ):
+                raise unavailable(
+                    arguments,
+                    {**snapshot, "capture_config_digest": blocker["capture_config_digest"]},
+                    blocker["reason"],
+                    environment,
+                )
         control = CaptureControl(tools.settings.working_copies.prepare_timeout_seconds)
         view = await owned_thread(
             lambda: TaskReadView(files, snapshot["store"], snapshot["manifest"], [], control),
@@ -172,11 +186,14 @@ class ValidationTools:
                 else:
                     await executor.preflight(argv, cwd, timeout_seconds=timeout)
             except OSError as error:
-                raise ServiceError(
-                    ErrorCode.DEPENDENCY_UNAVAILABLE,
-                    "Read-only validation isolation is unavailable. No command was started; "
-                    "repair the backend rather than widening access. " + str(error),
-                    503,
+                _, policy_digest = await PipelineSnapshots(tools).capture_configuration(
+                    copy.workspace_id
+                )
+                raise unavailable(
+                    arguments,
+                    {**snapshot, "capture_config_digest": policy_digest},
+                    str(error),
+                    environment,
                 ) from error
             if previous is None:
                 verification_capture_digest = snapshot["capture_config_digest"]

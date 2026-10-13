@@ -18,6 +18,7 @@ from zeekagent.integrations.native_process import (
     ProcessResult,
     process_environment,
 )
+from zeekagent.integrations.sandbox_capabilities import cached_capability
 from zeekagent.integrations.shell_runtime import (
     ShellRuntimeUnavailable,
     shell_candidates,
@@ -80,15 +81,15 @@ def toolchain_roots(
         ("dotnet", "dotnet"),
     ):
         installed = shutil.which(name)
-        if installed is None:
-            continue
-        program = Path(installed).resolve(strict=True)
+        programs = [Path(installed).resolve(strict=True)] if installed else []
+        if executable.stem.casefold() == name:
+            programs.append(executable)
         for variable in ("ProgramFiles", "ProgramFiles(x86)"):
             prefix = os.environ.get(variable)
             if prefix is None:
                 continue
             trusted = (Path(prefix) / directory).resolve()
-            if trusted.is_dir() and program.is_relative_to(trusted):
+            if trusted.is_dir() and any(program.is_relative_to(trusted) for program in programs):
                 candidates.append(trusted)
     roots = [str(executable)]
     for candidate in candidates:
@@ -218,33 +219,37 @@ class WorkspaceExecutor:
         async def sink(stream: str, data: bytes) -> None:
             pass
 
-        probe = await NativeExecutor().run(
-            [str(binary), "--probe"],
-            cwd,
-            sink,
-            timeout_seconds=5,
-            max_output_bytes=32768,
-        )
-        try:
-            value = json.loads(probe.stdout)
-            available = value.get("probes", {})
-            ui = available.get("uiCapabilities", {})
-            supported = (
-                probe.exit_code == 0
-                and probe.reason == "completed"
-                and value.get("tier") == "base-container"
-                and value.get("needsDaclAugmentation") is False
-                and available.get("baseContainerApiPresent") is True
-                and available.get("baseContainerSupportsDenyPaths") is True
-                and all(ui.get(capability) is True for capability in UI_CAPABILITIES)
+        async def probe_capability() -> None:
+            probe = await NativeExecutor().run(
+                [str(binary), "--probe"],
+                cwd,
+                sink,
+                timeout_seconds=5,
+                max_output_bytes=32768,
             )
-        except (ValueError, AttributeError):
-            supported = False
-        if not supported:
-            raise OSError(
-                "Native workspace isolation is unavailable on this Windows installation. "
-                "Request explicit host approval or select an available isolated execution backend."
-            )
+            try:
+                value = json.loads(probe.stdout)
+                available = value.get("probes", {})
+                ui = available.get("uiCapabilities", {})
+                supported = (
+                    probe.exit_code == 0
+                    and probe.reason == "completed"
+                    and value.get("tier") == "base-container"
+                    and value.get("needsDaclAugmentation") is False
+                    and available.get("baseContainerApiPresent") is True
+                    and available.get("baseContainerSupportsDenyPaths") is True
+                    and all(ui.get(capability) is True for capability in UI_CAPABILITIES)
+                )
+            except (ValueError, AttributeError):
+                supported = False
+            if not supported:
+                raise OSError(
+                    "Native workspace isolation is unavailable on this Windows installation. "
+                    "Request explicit host approval or select an available isolated "
+                    "execution backend."
+                )
+
+        await cached_capability(binary, probe_capability)
         if startup is not None:
             # Probe startup cannot create unrecorded workspace effects, even if the runtime
             # behaves unexpectedly. All persistent command effects still require admission.

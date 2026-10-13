@@ -8,6 +8,10 @@ from pathlib import Path
 from zeekagent.integrations.native_process import ProcessResult
 
 READY_PREFIX = "ZEEK_SHELL_READY:"
+DEFAULT_DRIVE_WARNING = (
+    "Attempting to perform the InitializeDefaultDrives operation on the 'FileSystem' "
+    "provider failed."
+)
 
 
 class ShellRuntimeUnavailable(OSError):
@@ -22,15 +26,20 @@ class ShellProbe:
     def validate(self, result: ProcessResult) -> None:
         lines = result.stdout.decode("utf-8", errors="replace").splitlines()
         ready = next((line for line in lines if line.startswith(READY_PREFIX)), None)
+        diagnostic = result.stderr.decode("utf-8", errors="replace").strip()
+        # Inaccessible mapped drives are expected under deny-by-default isolation.
+        # Accept only this exact warning, and only after the local filesystem probe
+        # completed. Other diagnostics, failed probes, and nonzero exits remain errors.
+        harmless_drive_warning = self.family == "PowerShell" and diagnostic == DEFAULT_DRIVE_WARNING
         if (
             result.reason == "completed"
             and result.exit_code == 0
             and ready is not None
-            and not result.stderr.strip()
+            and (not diagnostic or harmless_drive_warning)
         ):
             return
         runtime = ready.removeprefix(READY_PREFIX)[:80] if ready else "unknown version"
-        diagnostic = result.stderr.decode("utf-8", errors="replace").strip()[:1000]
+        diagnostic = diagnostic[:1000]
         raise ShellRuntimeUnavailable(
             f"{self.family} ({self.argv[0]}; {runtime}) cannot initialize inside the "
             "workspace sandbox. The workload was not started. Use program and argv for "
@@ -73,7 +82,17 @@ def shell_candidates(argv: list[str], *, excluded_roots: tuple[Path, ...]) -> li
     candidates = [argv]
     seen = {str(Path(argv[0]).resolve()).casefold()}
     executable_name = Path(argv[0]).name
-    for entry in os.get_exec_path():
+    directories = list(os.get_exec_path())
+    if Path(executable_name).stem.casefold() == "pwsh":
+        # Portable PATH entries may omit access to their adjacent runtime libraries.
+        # Discover the standard installation independently, without trusting arbitrary
+        # executable parents or changing the script language.
+        directories.extend(
+            str(Path(prefix) / "PowerShell" / "7")
+            for variable in ("ProgramFiles", "ProgramFiles(x86)")
+            if (prefix := os.environ.get(variable))
+        )
+    for entry in directories:
         # Empty/relative PATH entries depend on the caller's directory, not an installed runtime.
         directory = Path(entry)
         if not entry or not directory.is_absolute():

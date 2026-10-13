@@ -13,6 +13,7 @@ from zeekagent.domain.verification import (
     VerificationReport,
     enforce_check_requirement,
 )
+from zeekagent.runtime.validation_failures import pending_commands
 from zeekagent.runtime.verification_evidence import invalidated
 
 
@@ -30,6 +31,8 @@ class VerificationState(TypedDict):
     status: str
     messages: list[Any]
     repaired_evidence: NotRequired[str]
+    execution_round: NotRequired[int]
+    coordinated_requests: NotRequired[list[str]]
 
 
 class ReviewInput(VerificationState):
@@ -46,6 +49,8 @@ class VerificationBackend(Protocol):
     async def check(self, check: VerificationCheck, state: VerificationState) -> dict[str, Any]: ...
 
     async def repair(self, state: VerificationState) -> list[Any]: ...
+
+    async def coordinate(self, state: VerificationState) -> list[Any]: ...
 
     async def pause(self, state: VerificationState, reason: str) -> list[Any]: ...
 
@@ -211,6 +216,18 @@ def build_verification_graph(
             "repaired_evidence": evidence,
         }
 
+    async def coordinate(state: VerificationState) -> dict[str, Any]:
+        requests = pending_commands(dict(state))
+        messages = await backend.coordinate(state)
+        return {
+            "messages": messages,
+            "execution_round": state.get("execution_round", 0) + 1,
+            "coordinated_requests": [
+                *state.get("coordinated_requests", []),
+                *(item["id"] for item in requests),
+            ],
+        }
+
     async def pause(state: VerificationState) -> dict[str, Any]:
         reason = (
             "Verification could not obtain a stable file snapshot."
@@ -227,6 +244,19 @@ def build_verification_graph(
             return END
         if state["status"] == "unstable" and state["stabilization"] < 3:
             return "select_pending"
+        if state["status"] == "blocked" and any(
+            entry.get("execution_requests") and entry["report"]["status"] == "blocked"
+            for entry in state["reports"].values()
+        ):
+            if (
+                callable(getattr(backend, "coordinate", None))
+                and pending_commands(dict(state))
+                and state.get("execution_round", 0) < 3
+            ):
+                return "coordinate"
+            # An unchanged environment failure is not a code defect. Do not consume the
+            # repair budget or repeatedly dispatch a denied/unavailable command.
+            return "pause"
         if (
             state["status"] == "failed"
             and state["original_paths"]
@@ -250,6 +280,7 @@ def build_verification_graph(
     graph.add_node("review_one", review_one)
     graph.add_node("assess", assess)
     graph.add_node("repair", repair)
+    graph.add_node("coordinate", coordinate)
     graph.add_node("pause", pause)
     graph.add_edge(START, "select_pending")
     for node in ("select_pending", "test_one"):
@@ -260,5 +291,6 @@ def build_verification_graph(
     graph.add_edge("review_one", "assess")
     graph.add_conditional_edges("assess", after_assessment)
     graph.add_edge("repair", "select_pending")
+    graph.add_edge("coordinate", "select_pending")
     graph.add_edge("pause", END)
     return graph.compile(name="verification")

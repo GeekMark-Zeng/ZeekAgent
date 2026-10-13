@@ -19,6 +19,7 @@ from zeekagent.domain.verification import (
 from zeekagent.runtime.delegation import Delegation
 from zeekagent.runtime.human_tools import ask_user
 from zeekagent.runtime.pipeline_snapshots import PipelineSnapshots
+from zeekagent.runtime.validation_failures import blocked_commands
 from zeekagent.runtime.verification_evidence import (
     observed_dependencies,
     select_checks,
@@ -36,6 +37,7 @@ class VerificationStage:
         delegation: Delegation,
         settings: VerificationSettings,
         repair: Callable[[VerificationState], Awaitable[list[Any]]],
+        coordinate: Callable[[VerificationState], Awaitable[list[Any]]] | None = None,
     ) -> None:
         self.delegation = delegation
         self.parent = delegation.parent
@@ -51,6 +53,17 @@ class VerificationStage:
         self.parallel_checks = self.parent.configuration.collaboration_mode == "ultrabuild"
         self.snapshots = PipelineSnapshots(self.parent)
         self.repair_callback = repair
+        self.coordinate_callback = coordinate
+        execution_round = handoff.get("execution_round", 0)
+        coordinated_requests = handoff.get("coordinated_requests", [])
+        if not isinstance(execution_round, int) or not 0 <= execution_round <= 3:
+            raise ValueError("The saved verification execution count is invalid.")
+        if not isinstance(coordinated_requests, list) or any(
+            not isinstance(value, str) for value in coordinated_requests
+        ):
+            raise ValueError("The saved verification command identities are invalid.")
+        self.execution_round = execution_round
+        self.coordinated_requests = [str(value) for value in coordinated_requests]
 
     async def baseline(self) -> dict[str, Any] | None:
         if not self.settings.enabled:
@@ -90,6 +103,8 @@ class VerificationStage:
                             if check.get("required", True)
                         ],
                         "stabilization": state["stabilization"],
+                        "execution_round": state.get("execution_round", 0),
+                        "coordinated_requests": state.get("coordinated_requests", []),
                     },
                 }
             ),
@@ -100,6 +115,7 @@ class VerificationStage:
         reusable = (
             await reusable_processes(self.parent, state["snapshot"])
             if check.requires_process
+            or state["reports"].get(check.name, {}).get("execution_requests")
             else {}
         )
         key = content_digest(
@@ -109,6 +125,7 @@ class VerificationStage:
                 "generation": run.generation,
                 "repairs": state["repairs"],
                 "stabilization": state["stabilization"],
+                "execution_round": state.get("execution_round", 0),
                 "snapshot": state["snapshot"],
             }
         )
@@ -227,6 +244,17 @@ class VerificationStage:
                 process_ids=[],
             )
             receipts = []
+        requests = (
+            await blocked_commands(self.parent, result["invocation_id"])
+            if result["invocation_id"]
+            else []
+        )
+        requests = [
+            item
+            for item in requests
+            if item["snapshot_digest"] == state["snapshot"]["digest"]
+            and item["capture_config_digest"] == state["snapshot"]["capture_config_digest"]
+        ]
         return {
             "name": check.name,
             "required": check.required,
@@ -236,7 +264,15 @@ class VerificationStage:
             "configuration_digest": run.config_digest,
             "invocation_id": result["invocation_id"],
             "receipts": receipts,
+            "execution_requests": requests,
         }
+
+    async def coordinate(self, state: VerificationState) -> list[Any]:
+        if self.delegation.tasks is not None:
+            await self.delegation.tasks.barrier()
+        if self.coordinate_callback is None:
+            return state["messages"]
+        return await self.coordinate_callback(state)
 
     async def repair(self, state: VerificationState) -> list[Any]:
         await self.phase(state, "fix", "started")
@@ -305,6 +341,8 @@ class VerificationStage:
             "repairs": 0,
             "stabilization": 0,
             "status": "started",
+            "execution_round": self.execution_round,
+            "coordinated_requests": self.coordinated_requests,
             "messages": state["messages"],
         }
         response = await build_verification_graph(self).ainvoke(

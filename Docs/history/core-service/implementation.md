@@ -2479,3 +2479,7 @@ Ruff、Mypy 检查通过；从源码包构建的 wheel 与原源码包均完整�
 Project documentation moved to repository-root Docs, grouped by current capability, design, discussion, decision, implementation, reference, verification and history. Current guides were reconciled with source; historical defaults, database upgrades and private-working-copy flows are explicitly historical. The original confirmed mode design and initial technical-stack discussion are preserved. Package metadata now uses an inline description instead of a removed module README.
 
 The 61 affected API/compatibility/runtime tests and scoped Ruff checks passed. Source archive and wheel builds passed without an external README dependency, followed by bundled import and Sidecar checks. The 114 moved machine/visual assets retained their original SHA-256 values. No full service suite was repeated because business logic was unchanged. See [consolidation and verification](../../verification/documentation-consolidation.md); the documented subagent.event producer/schema mismatch is an existing unresolved contract issue, not a fix in this batch.
+
+## 2026-10-13 — 验证环境与协调执行
+
+修正 PowerShell 启动预检对网络映射盘警告的误判，并独立发现标准安装，保持目录与网络隔离。原始失败的真实验证测试已通过。验证子 Agent 的启动前阻塞现在持久化为结构化请求，由主 Agent 的受限协调步骤审查原命令、应用原审批并执行；子 Agent 再独立判断真实回执。重复调用不重复执行，文件归属不转移，环境问题不占用代码修复预算，交接保留协调进度。详见[本轮修复与验证](../../verification/core-service/validation-environment-2026-10-13.md)。microVM 未接入，未变更公开协议和数据库格式。

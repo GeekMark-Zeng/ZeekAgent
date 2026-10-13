@@ -128,7 +128,9 @@ async def test_powershell_preflight_checks_startup_before_running_workload(tmp_p
     assert not (workspace / "inside.txt").exists()
     result = await executor.run(argv, workspace, sink, timeout_seconds=20, max_output_bytes=8192)
     assert result.exit_code == 0, result.stderr.decode(errors="replace")
-    assert b"InitializeDefaultDrives" not in result.stderr
+    from zeekagent.integrations.shell_runtime import DEFAULT_DRIVE_WARNING
+
+    assert result.stderr.decode().strip() in {"", DEFAULT_DRIVE_WARNING}
     assert result.stdout.splitlines() == [b"allowed", b"blocked"]
     assert outside.read_text() == "private"
 

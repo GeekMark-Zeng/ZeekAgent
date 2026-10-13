@@ -11,7 +11,7 @@ from typing import Annotated, Any, Literal, cast
 import httpx
 from langchain.agents.middleware import AgentMiddleware, AgentState, ModelRequest, ModelResponse
 from langchain.agents.middleware.types import ToolCallRequest
-from langchain_core.messages import ToolMessage
+from langchain_core.messages import ToolCall, ToolMessage
 from langchain_core.tools import BaseTool, StructuredTool
 from langgraph.errors import GraphInterrupt
 from langgraph.types import Command
@@ -1018,7 +1018,10 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                     ErrorCode.DEPENDENCY_CONFLICT, "The tool call has no observed model owner.", 409
                 )
             call = FileMutationCall(
-                f"{self.observer.invocation_id}:{source.attempt_id}:{request.tool_call['id']}",
+                self.logical_call_key(
+                    request.tool_call,
+                    f"{self.observer.invocation_id}:{source.attempt_id}:{request.tool_call['id']}",
+                ),
                 tool_call_id=tool_call_id,
                 source_message_id=source.message_id,
             )
@@ -1062,6 +1065,9 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
     def private_read_tool(self, name: str) -> bool:
         return self.read_view is not None and name in READ_TOOLS | GIT_READ_TOOLS
 
+    def logical_call_key(self, call: ToolCall, default: str) -> str:
+        return default
+
     def uses_file_lock(self, name: str) -> bool:
         from zeekagent.runtime.mcp_tools import writable_container
 
@@ -1091,6 +1097,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
         result: ToolMessage | None = None
         cancelled = False
         suspended = False
+        failure_data: dict[str, Any] = {}
         try:
             if (
                 self.configuration.inline_workflow_guidance
@@ -1145,6 +1152,9 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                 if isinstance(error, ServiceError)
                 else "The file operation could not complete."
             )
+            if isinstance(error, ServiceError) and "validation_blocker" in error.details:
+                failure_data = {"validation_blocker": error.details["validation_blocker"]}
+                text = canonical_json({"error": error.code, "message": text, **failure_data})
             result = ToolMessage(content=text, tool_call_id=call["id"], status="error")
         finally:
             if result is not None:
@@ -1204,6 +1214,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                                 ),
                                 data={
                                     "status": result.status,
+                                    **failure_data,
                                     "operation_id": state.operation.id if state.operation else None,
                                     **(
                                         {"edited_from_approval_id": edited_from}

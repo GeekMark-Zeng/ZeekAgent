@@ -604,7 +604,12 @@ async def authorize_task_tool(
                 )
             if name != "run_workflow":
                 owned = await records(connection, development_id, tools.files.root)
-                if any(not row["main_takeover"] and not row["temporary_main"] for row in owned):
+                from zeekagent.runtime.verification_command_scope import owns_verification_window
+
+                coordinated_check = name == "run_shell" and owns_verification_window(tools)
+                if not coordinated_check and any(
+                    not row["main_takeover"] and not row["temporary_main"] for row in owned
+                ):
                     raise ServiceError(
                         ErrorCode.PERMISSION_DENIED,
                         "Use isolated validation or the original developer "

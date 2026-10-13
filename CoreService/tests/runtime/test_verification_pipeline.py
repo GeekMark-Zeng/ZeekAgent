@@ -306,6 +306,13 @@ async def test_verifier_validation_uses_the_real_process_receipt(execution, tmp_
             ]
             if not results:
                 return tool_stream([("run_validation", {"command": command})])
+            if "process_id" not in results[-1]:
+                return json_stream(
+                    {
+                        **report("blocked"),
+                        "summary": results[-1].get("message", "No process receipt."),
+                    }
+                )
             return json_stream({**report(), "process_ids": [results[-1]["process_id"]]})
         return chat_stream()
 

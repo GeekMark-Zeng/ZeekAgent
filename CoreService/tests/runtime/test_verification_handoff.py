@@ -79,6 +79,23 @@ async def test_switch_does_not_reset_consumed_repair_attempts():
     assert value.pause.await_count == 1
 
 
+async def test_handoff_does_not_repeat_an_already_coordinated_environment_request():
+    value = stage({"execution_round": 1, "coordinated_requests": ["command-identity"]})
+    value.coordinate_callback = AsyncMock(return_value=[])
+    value.check = AsyncMock(
+        side_effect=lambda check, state: {
+            "name": check.name,
+            "report": report("blocked"),
+            "snapshot": state["snapshot"],
+            "execution_requests": [{"id": "command-identity"}],
+        }
+    )
+    await value.execute(input_state())
+    value.coordinate_callback.assert_not_awaited()
+    value.repair_callback.assert_not_awaited()
+    value.pause.assert_awaited_once()
+
+
 @pytest.mark.parametrize("changed", [False, True])
 async def test_saved_report_is_reused_only_while_its_inputs_are_unchanged(changed):
     previous = {

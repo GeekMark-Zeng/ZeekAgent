@@ -1819,3 +1819,9 @@ The affected documentation-index tests (8), contract tests (3), generation tests
 ### S111 沙箱失败归因更正（2026-10-13）
 
 后续直接读取原始测试数据库，确认该次业务验证未启动的具体原因是系统 PowerShell 7.6.6 驱动器初始化失败，以及备用运行时 `hostfxr.dll` 读取被拒绝；此前汇总中的 `0x80070002` 不能作为该记录的实际归因。相同只读策略的直接 Python 启动成功，系统 PowerShell 探针仍失败。详细日志来源、原生能力探测、未核实的另一份记录及修复边界已更新到[优化报告](../../verification/core-service/ultrabuild-optimization-2026-10-13.md)。本轮未修改运行代码、安装包或用户权限；未重跑全量套件。
+
+## S112：验证环境修复与内置服务刷新（2026-10-13）
+
+后续实测区分了网络映射盘发现警告与本地文件系统实际不可用，修正服务启动预检和系统 Shell 发现。新增主 Agent 的验证协调步骤，保持审批、文件归属、未知结果屏障和模式交接，子 Agent 继续独立验收真实回执。原始失败用例已在 Windows 沙箱中通过，详细边界和各批定向验证见[修复记录](../../verification/core-service/validation-environment-2026-10-13.md)。
+
+内置服务重新装配后 4 项 Sidecar 检查通过，14 个修改服务模块与分发包逐字节一致；sourceHash 为 `e87958d27475751a9bd3b586a192745eab0dbb8cfdb23f5f19dbbbc982aeba1c`。客户端界面、公开 API 和 IPC 未改动，未重复运行前端/Rust 全量测试或重打主程序安装包。microVM 后续接入。

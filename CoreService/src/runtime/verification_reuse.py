@@ -50,6 +50,7 @@ async def reusable_processes(
                     processes.c.snapshot_json,
                     operations.c.snapshot_json,
                     invocations.c.snapshot_json["kind"].as_string(),
+                    operations.c.logical_key,
                 )
                 .join(operations, operations.c.id == processes.c.operation_id)
                 .join(
@@ -76,7 +77,7 @@ async def reusable_processes(
         ).all()
         candidates = {}
         remaining_chars = 24000
-        for process_value, operation_value, invocation_kind in rows:
+        for process_value, operation_value, invocation_kind, logical_key in rows:
             process = Process.model_validate(process_value)
             operation = Operation.model_validate(operation_value)
             source = previous.get(process.run_id or "")
@@ -102,7 +103,7 @@ async def reusable_processes(
                 or process.execution_context.working_copy_id != copy.id
                 or process.execution_context.environment_id is not None
                 or process.execution_context.trusted_host_mcp
-                or process.exit_code != 0
+                or (process.exit_code != 0 and not logical_key.startswith("verification-command:"))
                 or process.termination_reason != "completed"
                 or process.finished_at is None
                 or operation.normalized_action.get("tool") not in {"run_shell", "run_validation"}

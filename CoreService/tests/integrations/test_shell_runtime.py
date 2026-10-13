@@ -11,6 +11,23 @@ from zeekagent.integrations.native_process import ProcessResult
 from zeekagent.integrations.shell_runtime import ShellRuntimeUnavailable, shell_probe
 
 
+def test_unavailable_default_drive_warning_requires_successful_local_probe():
+    warning = (
+        b"Attempting to perform the InitializeDefaultDrives operation on the 'FileSystem' "
+        b"provider failed.\r\n"
+    )
+    probe = shell_probe(["pwsh.exe", "-Command", "ignored"])
+    assert probe is not None
+    probe.validate(ProcessResult(0, "completed", b"ZEEK_SHELL_READY:7.6.6\n", warning))
+    for stdout, stderr, code in [
+        (b"", warning, 0),
+        (b"ZEEK_SHELL_READY:7.6.6\n", warning, 1),
+        (b"ZEEK_SHELL_READY:7.6.6\n", warning + b"Real startup failure", 0),
+    ]:
+        with pytest.raises(ShellRuntimeUnavailable):
+            probe.validate(ProcessResult(code, "completed", stdout, stderr))
+
+
 def test_powershell_probe_never_contains_the_workload():
     argv = ["C:/tools/pwsh.exe", "-Command", "Remove-Item ./owned.txt"]
     probe = shell_probe(argv)
@@ -128,6 +145,8 @@ async def test_shell_selection_never_reinterprets_powershell_as_cmd(tmp_path, mo
     for name in ("pwsh.exe", "cmd.exe", "powershell.exe"):
         (installed / name).touch()
     monkeypatch.setenv("PATH", str(installed))
+    monkeypatch.delenv("ProgramFiles", raising=False)
+    monkeypatch.delenv("ProgramFiles(x86)", raising=False)
     attempts = []
 
     async def preflight(self, argv, cwd, **kwargs):
@@ -142,6 +161,33 @@ async def test_shell_selection_never_reinterprets_powershell_as_cmd(tmp_path, mo
             timeout_seconds=5,
         )
     assert attempts == ["pwsh.exe"]
+
+
+def test_system_powershell_remains_a_candidate_when_path_contains_only_portable_runtime(
+    tmp_path, monkeypatch
+):
+    from zeekagent.integrations.shell_runtime import shell_candidates
+    from zeekagent.integrations.workspace_process import toolchain_roots
+
+    portable = tmp_path / "portable"
+    portable.mkdir()
+    (portable / "pwsh.exe").touch()
+    installed = tmp_path / "programs" / "PowerShell" / "7"
+    installed.mkdir(parents=True)
+    (installed / "pwsh.exe").touch()
+    monkeypatch.setenv("PATH", str(portable))
+    monkeypatch.setenv("ProgramFiles", str(tmp_path / "programs"))
+    monkeypatch.delenv("ProgramFiles(x86)", raising=False)
+    argv = [str(portable / "pwsh.exe"), "-Command", "Write-Output 'test'"]
+    candidates = shell_candidates(argv, excluded_roots=())
+    assert [str(installed / "pwsh.exe"), *argv[1:]] in candidates
+    roots = toolchain_roots([str(installed / "pwsh.exe")], tmp_path)
+    assert any(
+        installed.is_relative_to(root)
+        for root in map(Path, roots)
+        if root != str(installed / "pwsh.exe")
+    )
+    assert str(portable) not in toolchain_roots(argv, tmp_path)
 
 
 def test_clone_toolchain_grants_never_include_original_source(tmp_path, monkeypatch):

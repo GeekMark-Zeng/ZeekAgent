@@ -7,6 +7,8 @@ reviewed: 2026-10-13
 
 本记录对应 2026-10-13 的优化批次。目标是在保留任务身份、文件归属、恢复和最终验收的前提下减少等待、上下文与重复验证。当前行为见[模式设计](../../design/architecture/build-modes.md)、[执行与协作](../../implementation/core-service/agent-execution.md)、[上下文](../../implementation/core-service/context-and-storage.md)和[工作区](../../implementation/core-service/workspace-and-tools.md)。
 
+后续状态：本记录中的沙箱失败属于当时批次。原始失败用例已经在后续[验证环境修复](validation-environment-2026-10-13.md)中通过；下文保留原始证据与归因更正，不再表示当前源码仍失败。
+
 本轮没有以此前耗时 49 分钟的小游戏进行同模型、同环境的端到端重跑。下列数字只证明特定夹具中的资源消耗改善，不代表整体任务提速比例、模型账单或质量评分。
 
 ## 已实现范围

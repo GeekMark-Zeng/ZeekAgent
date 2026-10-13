@@ -37,6 +37,50 @@ from zeekagent.runtime.task_file_policy import (
 from zeekagent.runtime.workflow_tools import WorkflowTools
 
 
+@pytest.mark.parametrize("active", [False, True])
+async def test_verification_execution_keeps_original_file_ownership(database, tmp_path, active):
+    from zeekagent.persistence.file_ownership import records
+    from zeekagent.runtime.verification_command_scope import verification_command
+
+    root = tmp_path / "workspace"
+    root.mkdir()
+    async with database.transaction() as transaction:
+        await claim_files(transaction.connection, "development", "original", root, ["source.txt"])
+        if active:
+            await activate_files(
+                transaction.connection, "development", "original", root, "child", 1
+            )
+        before = await records(transaction.connection, "development", root)
+    tools = SimpleNamespace(
+        run=SimpleNamespace(id="test-run", generation=1),
+        configuration=SimpleNamespace(
+            collaboration_mode="ultrabuild",
+            parent_agent_binding=None,
+            development_id="development",
+        ),
+        files=ReadOnlyFiles(root),
+        journal=SimpleNamespace(database=database),
+        mcp_bindings={},
+        active_call=SimpleNamespace(get=lambda: FileMutationCall("verification-command:check")),
+        observer=SimpleNamespace(invocation_id="main"),
+    )
+    with pytest.raises(ServiceError):
+        await authorize_task_tool(tools, "run_shell", {"command": "check"})
+    token = verification_command.set(("main", "verification-command:check"))
+    try:
+        if active:
+            with pytest.raises(ServiceError, match="Settle active developer"):
+                await authorize_task_tool(tools, "run_shell", {"command": "check"})
+        else:
+            await authorize_task_tool(tools, "run_shell", {"command": "check"})
+    finally:
+        verification_command.reset(token)
+    async with database.engine.connect() as connection:
+        assert await records(connection, "development", root) == before
+    with pytest.raises(ServiceError):
+        await authorize_task_tool(tools, "run_shell", {"command": "check"})
+
+
 @pytest.mark.parametrize("mode", ["ultrabuild", "deepbuild"])
 @pytest.mark.parametrize("tool", ["run_shell", "run_workflow", "mcp_write", "git_commit"])
 async def test_helpers_cannot_bypass_exact_file_tools_with_opaque_effects(database, mode, tool):

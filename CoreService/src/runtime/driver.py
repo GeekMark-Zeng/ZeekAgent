@@ -422,10 +422,15 @@ class RunDriver:
                         )
                     )
                     if pipeline_enabled and delegation:
+                        from zeekagent.runtime.verification_execution import (
+                            VerificationExecutionRunner,
+                        )
+
                         verification_stage = VerificationStage(
                             delegation,
                             PipelineSettings.model_validate(configuration.pipeline).verification,
                             RepairRunner(delegation.parent, model, middleware, delegation.tasks),
+                            VerificationExecutionRunner(delegation.parent, model, middleware),
                         )
                     graph = build_main_graph(
                         model,

@@ -9,6 +9,7 @@ reviewed: 2026-10-13
 
 | 要核对的内容 | 入口 |
 |---|---|
+| Windows 沙箱、PowerShell 预检与验证受阻后的协调执行 | [2026-10-13 修复记录](core-service/validation-environment-2026-10-13.md) |
 | UltraBuild 质量门禁、调度、上下文与 I/O 优化 | [2026-10-13 实现与测量](core-service/ultrabuild-optimization-2026-10-13.md) |
 | 文档归类、合并、更新与验证 | [文档整理报告](documentation-consolidation.md) |
 | 122 项原始需求与代表证据 | [历史验收台账](core-service/acceptance-ledger.md)、[需求追踪](../design/requirements/requirements-coverage.md) |
