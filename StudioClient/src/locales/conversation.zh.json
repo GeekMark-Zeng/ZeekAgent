@@ -116,5 +116,12 @@
   "Pending messages": "\u5f85\u9001\u8fbe\u6d88\u606f",
   "Automatic verification": "\u81ea\u52a8\u9a8c\u8bc1",
   "Check completed": "\u68c0\u67e5\u5df2\u5b8c\u6210",
-  "Copy message": "\u590d\u5236\u6d88\u606f"
+  "Copy message": "\u590d\u5236\u6d88\u606f",
+  "Continue from checkpoint": "\u4ece\u68c0\u67e5\u70b9\u7ee7\u7eed",
+  "Checking checkpoint…": "\u6b63\u5728\u68c0\u67e5\u6062\u590d\u6761\u4ef6\u2026",
+  "Restart task": "\u91cd\u65b0\u6267\u884c",
+  "Stopping…": "\u6b63\u5728\u505c\u6b62\u2026",
+  "Review operation results": "\u6838\u5bf9\u64cd\u4f5c\u7ed3\u679c",
+  "Continue preserves the saved execution and completed operations. Safety checks run before it starts.": "\u4ece\u539f\u68c0\u67e5\u70b9\u7ee7\u7eed\uff0c\u4fdd\u7559\u8fdb\u5ea6\u4e0e\u5df2\u5b8c\u6210\u7684\u64cd\u4f5c\uff1b\u542f\u52a8\u524d\u5148\u68c0\u67e5\u6062\u590d\u6761\u4ef6\u3002",
+  "Restart creates a new execution and may repeat completed work.": "\u91cd\u65b0\u6267\u884c\u4f1a\u65b0\u5efa\u4e00\u6b21\u8fd0\u884c\uff0c\u53ef\u80fd\u91cd\u590d\u5df2\u5b8c\u6210\u7684\u5de5\u4f5c\u3002"
 }

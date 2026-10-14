@@ -36,6 +36,7 @@ import { RunFailureNotice } from "./RunFailureNotice";
 import { RunActivity } from "./RunActivity";
 import { currentTools } from "./tool-presentation";
 import { ActivityIndicator } from "./ActivityIndicator";
+import { withQuestionAnswers } from "./question-answers";
 import { ContextOwnerListError, useContextOwner } from "./ContextOwner";
 import { contextAgentName } from "./context-owners";
 import type { ContextStatusView } from "./ContextStatus";
@@ -142,7 +143,15 @@ function SessionConversation({
     !view.loaded || number(runQuery.row.version) > number(view.run.version)
       ? runQuery.row
       : view.run;
-  const history = view.loaded ? view.messages : messages.rows;
+  const history = useMemo(
+    () =>
+      withQuestionAnswers(
+        view.loaded ? view.messages : messages.rows,
+        view.questions,
+        view.inputs,
+      ),
+    [view.loaded, view.messages, messages.rows, view.questions, view.inputs],
+  );
   const developmentId = text(run.development_id);
   const tasks = useQuery(
     "listAgentTasks",

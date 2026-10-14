@@ -2,6 +2,7 @@ import { useClient } from "../../state/client-context";
 import { records, text, type RecordValue } from "../../state/records";
 import { Button, Glyph } from "../../ui";
 import { Localized, useTranslation } from "../../i18n";
+import { CheckpointActions } from "./CheckpointActions";
 
 export function RunFailureNotice({ run }: { run: RecordValue }) {
   const { openAction } = useClient();
@@ -40,6 +41,7 @@ export function RunFailureNotice({ run }: { run: RecordValue }) {
             send again.
           </p>
         )}
+        <CheckpointActions run={run} />
         <Button
           icon="activity"
           iconOnly={false}

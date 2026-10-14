@@ -194,7 +194,7 @@ it("blocks Enter steering and repeated cancellation while the run is stopping", 
     ),
   ).toBe(false);
   expect(
-    (screen.getByRole("button", { name: "Cancel run" }) as HTMLButtonElement)
+    (screen.getByRole("button", { name: "Stopping…" }) as HTMLButtonElement)
       .disabled,
   ).toBe(true);
 });

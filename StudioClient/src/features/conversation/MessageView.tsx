@@ -2,7 +2,7 @@ import { memo } from "react";
 import { MarkdownMessage } from "../../MarkdownMessage";
 import { ToolCallCard } from "./ToolCallCard";
 import { Badge } from "../../ui";
-import { records, text, type RecordValue } from "../../state/records";
+import { record, records, text, type RecordValue } from "../../state/records";
 import { ArtifactPreview } from "./ArtifactPreview";
 import { Localized } from "../../i18n";
 import type { ServiceEvent } from "../../bridge/protocol";
@@ -46,6 +46,12 @@ export const MessageView = memo(function MessageView({
             )}
           {blocks.map((block, index) => (
             <div key={text(block.block_id) || index}>
+              {message.role === "user" &&
+                record(block.data).kind === "question_answer" && (
+                  <blockquote className="answered-question">
+                    <MarkdownMessage text={text(record(block.data).prompt)} />
+                  </blockquote>
+                )}
               {block.type === "text" ? (
                 <MarkdownMessage
                   text={text(block.text)}

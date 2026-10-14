@@ -34,6 +34,35 @@ function show(content: React.ReactNode) {
   );
 }
 
+it("shows the original question together with the saved user answer", () => {
+  const { container } = show(
+    <MessageView
+      message={{
+        id: "answer-message",
+        role: "user",
+        status: "completed",
+        content_blocks: [
+          {
+            type: "text",
+            text: "Finish with this version.",
+            data: {
+              kind: "question_answer",
+              question_id: "question",
+              prompt: "Continue testing or finish?",
+            },
+          },
+        ],
+      }}
+    />,
+  );
+  expect(screen.getByText("Continue testing or finish?")).toBeTruthy();
+  expect(screen.getByText("Finish with this version.")).toBeTruthy();
+  expect(container.querySelector(".message.user")).toBeTruthy();
+  expect(screen.getAllByRole("button", { name: "Copy message" })).toHaveLength(
+    1,
+  );
+});
+
 it("renders user and agent messages without role-dependent avatars", () => {
   const { container } = show(
     <>

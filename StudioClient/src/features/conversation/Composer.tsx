@@ -470,15 +470,17 @@ export function Composer({
                           : "clock"
                       }
                       label={
-                        run.status === "queued"
-                          ? "Waiting to start"
-                          : run.status === "waiting_approval"
-                            ? "Waiting for approval"
-                            : run.status === "waiting_input"
-                              ? "Waiting for your answer"
-                              : run.status === "recovery_required"
-                                ? "Recovery required"
-                                : "Cancel run"
+                        cancelling || run.status === "cancelling"
+                          ? "Stopping…"
+                          : run.status === "queued"
+                            ? "Waiting to start"
+                            : run.status === "waiting_approval"
+                              ? "Waiting for approval"
+                              : run.status === "waiting_input"
+                                ? "Waiting for your answer"
+                                : run.status === "recovery_required"
+                                  ? "Recovery required"
+                                  : "Cancel run"
                       }
                       disabled={
                         !connected ||

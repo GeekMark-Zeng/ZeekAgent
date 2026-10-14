@@ -1,0 +1,108 @@
+// @vitest-environment jsdom
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import { RunFailureNotice } from "../src/features/conversation/RunFailureNotice";
+import { PreferencesProvider } from "../src/preferences";
+import { ClientTestContext, clientContext } from "./client-test-context";
+import { withQuestionAnswers } from "../src/features/conversation/question-answers";
+
+const bridge = vi.hoisted(() => ({ request: vi.fn() }));
+vi.mock("../src/bridge/channel-client", () => bridge);
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+  vi.resetAllMocks();
+});
+
+it("continues the original checkpoint and keeps restart as a separate action", async () => {
+  localStorage.setItem(
+    "zeek-studio-appearance",
+    JSON.stringify({ language: "en" }),
+  );
+  const context = clientContext();
+  const run = {
+    id: "failed-run",
+    turn_id: "turn",
+    status: "failed",
+    version: 4,
+    generation: 2,
+    checkpoint_sync: "confirmed",
+    checkpoint_ref: { checkpoint_id: "saved" },
+  };
+  bridge.request.mockImplementation(async (operation) => ({
+    status: 200,
+    headers: {},
+    data: operation === "getRun" ? { ...run, version: 7 } : { run_id: run.id },
+  }));
+  render(
+    <PreferencesProvider>
+      <ClientTestContext value={context}>
+        <RunFailureNotice run={run} />
+      </ClientTestContext>
+    </PreferencesProvider>,
+  );
+  const resume = screen.getByRole("button", {
+    name: "Continue from checkpoint",
+  });
+  fireEvent.click(resume);
+  await waitFor(() =>
+    expect(bridge.request).toHaveBeenCalledWith(
+      "resumeRun",
+      expect.objectContaining({
+        body: {
+          expected_version: 7,
+          expected_generation: 2,
+          action: "continue",
+          checkpoint_ref: run.checkpoint_ref,
+        },
+      }),
+    ),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Restart task" }));
+  expect(context.openAction).toHaveBeenCalledWith(
+    expect.objectContaining({
+      operation: "retryTurn",
+      initial: { retry_of_run_id: "failed-run" },
+    }),
+  );
+});
+
+it("shows accepted answers once before and after the canonical message arrives", () => {
+  const questions = [{ id: "question", prompt: "Finish?" }];
+  const answer = {
+    id: "answer",
+    kind: "answer",
+    status: "applied",
+    question_id: "question",
+    input: { content_blocks: [{ type: "text", text: "Finish this version." }] },
+  };
+  const waiting = withQuestionAnswers([], questions, [answer]);
+  expect(waiting).toHaveLength(1);
+  expect(waiting[0].role).toBe("user");
+  const actual = {
+    id: "canonical",
+    role: "user",
+    source_ids: ["answer"],
+    content_blocks: [{ type: "text", text: "Finish this version." }],
+  };
+  const settled = withQuestionAnswers([actual], questions, [answer]);
+  expect(settled).toHaveLength(1);
+  expect(settled[0].id).toBe("canonical");
+  expect(settled[0].content_blocks).toEqual([
+    {
+      type: "text",
+      text: "Finish this version.",
+      data: {
+        kind: "question_answer",
+        question_id: "question",
+        prompt: "Finish?",
+      },
+    },
+  ]);
+});
