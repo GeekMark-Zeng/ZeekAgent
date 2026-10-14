@@ -210,6 +210,33 @@ it("shows an unavailable count for an uncaptured child instead of retaining anot
   expect(childCounter().textContent).toBe("— tokens");
 });
 
+it("places task output speed beside context and follows the open Agent", () => {
+  const { client } = setup();
+  act(() => {
+    client.api.set(
+      "getRunOutputRate",
+      { path: { run_id: "r1" } },
+      {
+        mode: "average",
+        tokens_per_second: 18.25,
+        estimated: false,
+      },
+    );
+    client.api.set(
+      "getRunOutputRate",
+      { path: { run_id: "r1" }, query: { invocation_id: "r1-child" } },
+      {
+        mode: "average",
+        tokens_per_second: 7.5,
+        estimated: false,
+      },
+    );
+  });
+  expect(mainCounter().nextElementSibling?.textContent).toBe("18.3 tok/s");
+  openChild();
+  expect(childCounter().nextElementSibling?.textContent).toBe("7.5 tok/s");
+});
+
 it.each([
   [0, "0"],
   [999, "999"],

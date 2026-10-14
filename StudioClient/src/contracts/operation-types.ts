@@ -36,6 +36,7 @@ export interface Operations {
   retryTurn: { path: { "turn_id": Schemas["Id"] }; query: {  }; body: Schemas["TurnRetry"]; response: Schemas["RunAccepted"] };
   getRun: { path: { "run_id": Schemas["Id"] }; query: {  }; body: never; response: Schemas["Run"] };
   listAttempts: { path: { "run_id": Schemas["Id"] }; query: { "limit"?: number; "cursor"?: Schemas["Cursor"]; "snapshot_cursor"?: Schemas["Cursor"] }; body: never; response: Schemas["AttemptPage"] };
+  getRunOutputRate: { path: { "run_id": Schemas["Id"] }; query: { "invocation_id"?: string }; body: never; response: Schemas["OutputRate"] };
   listRunInputs: { path: { "run_id": Schemas["Id"] }; query: { "limit"?: number; "cursor"?: Schemas["Cursor"]; "snapshot_cursor"?: Schemas["Cursor"] }; body: never; response: Schemas["RunInputPage"] };
   submitRunInput: { path: { "run_id": Schemas["Id"] }; query: {  }; body: Schemas["RunInputCreate"]; response: Schemas["RunInput"] };
   cancelRun: { path: { "run_id": Schemas["Id"] }; query: {  }; body: Schemas["RunCancel"]; response: Schemas["RunAccepted"] };

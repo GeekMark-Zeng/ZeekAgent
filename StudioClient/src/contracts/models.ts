@@ -61,6 +61,8 @@ export interface Schemas {
   Run: import("./models/Run").Run;
   Invocation: import("./models/Invocation").Invocation;
   Attempt: import("./models/Attempt").Attempt;
+  ModelOutputPerformance: import("./models/ModelOutputPerformance").ModelOutputPerformance;
+  OutputRate: import("./models/OutputRate").OutputRate;
   RunInput: import("./models/RunInput").RunInput;
   RunInputCreate: import("./models/RunInputCreate").RunInputCreate;
   RunCancel: import("./models/RunCancel").RunCancel;

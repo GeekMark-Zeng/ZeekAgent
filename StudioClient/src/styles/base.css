@@ -560,6 +560,13 @@ kbd {
   font-size: 10px;
   color: var(--muted);
 }
+.statusbar-output-rate {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
 .statusbar-spacer,
 .spacer {
   flex: 1;

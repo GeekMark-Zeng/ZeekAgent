@@ -171,6 +171,9 @@ function SessionConversation({
       endpoint,
       sessionId: selectedSessionId,
       invocationId: contextOwner.displayId,
+      runId: text(currentAgent?.run_id) || runId,
+      runStatus: run.status === undefined ? "" : text(run.status),
+      invocationStatus: text(currentAgent?.status),
       agentName,
       isMain: !contextOwner.selected,
     });
@@ -181,6 +184,10 @@ function SessionConversation({
     contextOwner.displayId,
     contextOwner.selected,
     agentName,
+    currentAgent?.run_id,
+    currentAgent?.status,
+    runId,
+    run.status,
   ]);
   const activeTools = useMemo(
     () => currentTools(run, view.activeTools || [], view.streamState),

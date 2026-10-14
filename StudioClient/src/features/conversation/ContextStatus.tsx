@@ -7,6 +7,9 @@ export interface ContextStatusView {
   endpoint: string;
   sessionId: string;
   invocationId: string;
+  runId: string;
+  runStatus: string;
+  invocationStatus: string;
   agentName: string;
   isMain: boolean;
 }

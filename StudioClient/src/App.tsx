@@ -11,6 +11,7 @@ import {
   ContextStatus,
   type ContextStatusView,
 } from "./features/conversation/ContextStatus";
+import { OutputRateStatus } from "./features/conversation/OutputRateStatus";
 import { ResourceLibrary } from "./features/shared/ResourceLibrary";
 import { SettingsPage } from "./features/settings/SettingsPage";
 import { ActivityPage } from "./features/activity/ActivityPage";
@@ -398,6 +399,10 @@ export default function App() {
             </button>
             <ContextStatus
               key={`${client.endpoint}:${selectedSessionId}`}
+              view={contextView}
+            />
+            <OutputRateStatus
+              key={`rate:${client.endpoint}:${selectedSessionId}`}
               view={contextView}
             />
             <span className="statusbar-spacer" />
