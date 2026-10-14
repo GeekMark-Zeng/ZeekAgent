@@ -154,3 +154,49 @@ it("shows blocking resources and keeps the selected workspace on conflict", asyn
     screen.getByRole("button", { name: "Refresh and review" }),
   ).toBeTruthy();
 });
+
+it("groups duplicate blocker cards while retaining distinct reasons", async () => {
+  const { mutation } = setup("deleteSession");
+  mutation.mockRejectedValue(
+    new ServiceError({
+      code: "dependency_conflict",
+      status: 409,
+      message: "Finish active work first.",
+      retryable: false,
+      details: {
+        service: {
+          blocking_resources: [
+            { kind: "agent_task", id: "task1", status: "active_lease" },
+            { kind: "agent_task", id: "task1", status: "active_lease" },
+            { kind: "agent_task", id: "task1", status: "running" },
+          ],
+        },
+      },
+    }),
+  );
+  const confirm = await screen.findByRole("button", { name: "Delete session" });
+  await waitFor(() =>
+    expect((confirm as HTMLButtonElement).disabled).toBe(false),
+  );
+  fireEvent.click(confirm);
+  await screen.findByText("Blocking resources");
+  expect(screen.getAllByText("task1")).toHaveLength(1);
+  expect(screen.getAllByText("Active file lease")).toHaveLength(1);
+  expect(screen.getByText("Running")).toBeTruthy();
+});
+
+it("shows the safety check immediately and prevents duplicate submissions", async () => {
+  const { mutation } = setup("deleteSession");
+  mutation.mockImplementation(() => new Promise(() => {}));
+  const confirm = await screen.findByRole("button", { name: "Delete session" });
+  await waitFor(() =>
+    expect((confirm as HTMLButtonElement).disabled).toBe(false),
+  );
+  fireEvent.click(confirm);
+  expect(screen.getByRole("status").textContent).toContain(
+    "Checking active work and uncertain operations",
+  );
+  expect((confirm as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.click(confirm);
+  expect(mutation).toHaveBeenCalledTimes(1);
+});

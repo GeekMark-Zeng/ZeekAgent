@@ -220,12 +220,24 @@ export function ResourceDeleteDialog() {
                 : "This session will be hidden immediately. A background job permanently removes its private messages and attachments. Shared history and the original project folder are kept."}
             </p>
             {!workspace && (
-              <p className="muted small">
-                Backups, exported files, long-term memories and published shares
-                are kept.
-              </p>
+              <>
+                <p className="muted small">
+                  Stopped tasks release their file reservations after safety
+                  checks. Running tasks and unknown results still block
+                  deletion.
+                </p>
+                <p className="muted small">
+                  Backups, exported files, long-term memories and published
+                  shares are kept.
+                </p>
+              </>
             )}
             {loading && <p role="status">Loading latest resource…</p>}
+            {busy && !accepted && (
+              <p role="status">
+                Checking active work and uncertain operations…
+              </p>
+            )}
             {accepted && (
               <p role="status">
                 {workspace
@@ -264,7 +276,7 @@ export function ResourceDeleteDialog() {
                 onClick={() => void remove()}
               >
                 {busy
-                  ? "Working…"
+                  ? "Checking deletion…"
                   : attempt.current
                     ? "Retry deletion"
                     : workspace
