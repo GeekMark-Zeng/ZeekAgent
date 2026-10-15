@@ -7,6 +7,16 @@ reviewed: 2026-10-14
 
 # Implementation
 
+## S123：停止并删除会话与关联活动可见性（2026-10-16）
+
+真实会话只读核对发现：主 Run 已 paused，worker_owner 和 active_since 为空，94 个进程均 exited、132 个 Operation 均 succeeded；开发目标及执行许可仍为 active。此前删除界面把未结算目标当作「运行中」，又要求用户先手动结束暂停 Run，所以用户看不到实际活动却无法删除。
+
+确认框改为「停止并删除会话」，打开即读取轻量关联活动，区分运行、暂停可恢复、阻塞及未知结果。新增 session activity／stop 契约；先统一停止本会话执行，再每 500ms 查询收束状态，最多等待 30 秒。未知效果或尚未退出时保留会话和重试入口；最终 DELETE 重新检查，不能用旧预览绕过新任务或租约。停止和删除使用不同的幂等键，网络重试复用对应请求；已进入 DELETE 的重试不会再次提交停止。连接变化后的迟到结果不清除新连接的会话。
+
+普通停止涵盖可恢复主运行、子任务、后台作业、进程和 MCP 连接。Job 的 cancelling 与 cancelled 分开，执行器退出前保留占用；没有新增清理结果面板、计数或会话清理入口。原工作区文件、其他会话和共享历史保护保持不变。原真实会话未被测试代码停止或删除，交由用户通过新按钮处理。
+
+先复现缺失交互及暂停状态不明，再验证：客户端删除交互与缓存 19 项、生成契约 6 项通过，TypeScript／Vite 生产构建及 849 项中文文案检查通过；服务端 61 个不同定向场景通过，包括真实模型流中断、后台执行器收束、子任务租约、未知效果、幂等重试、并发新任务、文件和共享引用保护。16 个受影响服务模块严格类型检查与 Ruff 通过。仅运行受影响范围，没有执行无关全量套件。 内置服务重新装配，4 项 Sidecar 检查通过；调试版 Rust 客户端编译完成，准备目录和运行目录的 636 个 Python 模块均与源码一致。原会话和工作区文件未被实际停止或删除。
+
 Current implementation and accepted rules are maintained in the current guides. The following sections retain unique source evidence and stage-specific numbers.
 
 ## S114：会话正文与轨迹组装信息修复（2026-10-13）

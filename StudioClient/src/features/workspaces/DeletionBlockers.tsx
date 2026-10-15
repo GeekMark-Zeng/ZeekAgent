@@ -16,6 +16,9 @@ const kinds: Record<string, string> = {
 const reasons: Record<string, string> = {
   queued: "Queued",
   active: "Active",
+  paused: "Paused (resumable)",
+  blocked: "Blocked",
+  closing: "Disconnecting",
   running: "Running",
   cancelling: "Stopping",
   unknown: "Unknown result",
@@ -29,7 +32,13 @@ const reasons: Record<string, string> = {
   waiting_input: "Waiting for input",
 };
 
-export function DeletionBlockers({ rows }: { rows: RecordValue[] }) {
+export function DeletionBlockers({
+  rows,
+  activity = false,
+}: {
+  rows: RecordValue[];
+  activity?: boolean;
+}) {
   const { openAction } = useClient();
   const readers: Record<string, [OperationId, string]> = {
     run: ["getRun", "run_id"],
@@ -53,10 +62,15 @@ export function DeletionBlockers({ rows }: { rows: RecordValue[] }) {
   return (
     <Localized>
       <div className="deletion-blockers">
-        <h3>Blocking resources</h3>
+        <h3>
+          {activity
+            ? "Work associated with this session"
+            : "Blocking resources"}
+        </h3>
         <p className="muted small">
-          Finish active work and reconcile uncertain effects, then refresh and
-          review the deletion.
+          {activity
+            ? "Running, paused and blocked work is listed here. Stop and delete handles it together; uncertain results remain protected."
+            : "Finish active work and reconcile uncertain effects, then refresh and review the deletion."}
         </p>
         {[...grouped.values()].map((row) => {
           const reader = readers[row.kind];
@@ -68,7 +82,11 @@ export function DeletionBlockers({ rows }: { rows: RecordValue[] }) {
               </span>
               <div className="deletion-blocker-reasons">
                 {[...row.statuses].map((status) => (
-                  <Badge key={status}>{reasons[status] ?? status}</Badge>
+                  <Badge key={status}>
+                    {row.kind === "development" && status === "active"
+                      ? "Unfinished task"
+                      : (reasons[status] ?? status)}
+                  </Badge>
                 ))}
               </div>
               {reader && (

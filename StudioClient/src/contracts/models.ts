@@ -49,6 +49,9 @@ export interface Schemas {
   WorkspaceImport: import("./models/WorkspaceImport").WorkspaceImport;
   WorkspaceExport: import("./models/WorkspaceExport").WorkspaceExport;
   Session: import("./models/Session").Session;
+  SessionActivityItem: import("./models/SessionActivityItem").SessionActivityItem;
+  SessionActivity: import("./models/SessionActivity").SessionActivity;
+  SessionStop: import("./models/SessionStop").SessionStop;
   SessionFromMessage: import("./models/SessionFromMessage").SessionFromMessage;
   SessionStarted: import("./models/SessionStarted").SessionStarted;
   SessionPatch: import("./models/SessionPatch").SessionPatch;

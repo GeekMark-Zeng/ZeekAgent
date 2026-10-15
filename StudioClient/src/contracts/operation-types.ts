@@ -22,6 +22,8 @@ export interface Operations {
   getSession: { path: { "session_id": Schemas["Id"] }; query: {  }; body: never; response: Schemas["Session"] };
   patchSession: { path: { "session_id": Schemas["Id"] }; query: {  }; body: Schemas["SessionPatch"]; response: Schemas["Session"] };
   deleteSession: { path: { "session_id": string }; query: {  }; body: never; response: Schemas["JobAccepted"] };
+  getSessionActivity: { path: { "session_id": Schemas["Id"] }; query: {  }; body: never; response: Schemas["SessionActivity"] };
+  stopSession: { path: { "session_id": Schemas["Id"] }; query: {  }; body: Schemas["SessionStop"]; response: Schemas["SessionActivity"] };
   getSessionTree: { path: { "session_id": Schemas["Id"] }; query: {  }; body: never; response: Schemas["SessionTree"] };
   previewFork: { path: { "session_id": Schemas["Id"] }; query: {  }; body: Schemas["ForkPreviewCreate"]; response: Schemas["ForkPreview"] };
   createFork: { path: { "session_id": Schemas["Id"] }; query: {  }; body: Schemas["ForkCreate"]; response: Schemas["JobAccepted"] };

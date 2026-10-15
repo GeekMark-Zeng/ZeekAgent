@@ -14,6 +14,7 @@ import { Localized } from "../../i18n";
 import { Button, Field, IconButton } from "../../ui";
 import { useModalFocus } from "../shared/use-modal-focus";
 import { DeletionBlockers } from "./DeletionBlockers";
+import { SessionStopBlocked, stopSessionWork } from "./stop-session";
 
 export function ResourceDeleteDialog() {
   const client = useClient();
@@ -31,7 +32,11 @@ export function ResourceDeleteDialog() {
   const [revision, setRevision] = useState(0);
   const [error, setError] = useState<Error | null>(null);
   const [accepted, setAccepted] = useState(false);
+  const [activity, setActivity] = useState<RecordValue[]>([]);
+  const [stopping, setStopping] = useState(false);
+  const stopAttempt = useRef<RequestOptions | undefined>(undefined);
   const attempt = useRef<RequestOptions | undefined>(undefined);
+  const requestScope = useRef({ endpoint: client.endpoint, operation, id });
   const panel = useRef<HTMLElement>(null);
   const alive = useRef(true);
   const generation = useRef(0);
@@ -47,6 +52,15 @@ export function ResourceDeleteDialog() {
   }, []);
   useEffect(() => {
     const stamp = ++generation.current;
+    if (
+      requestScope.current.endpoint !== client.endpoint ||
+      requestScope.current.operation !== operation ||
+      requestScope.current.id !== id
+    ) {
+      attempt.current = undefined;
+      stopAttempt.current = undefined;
+      requestScope.current = { endpoint: client.endpoint, operation, id };
+    }
     setReady(false);
     if (!id || !client.connected) return;
     setLoading(true);
@@ -63,6 +77,17 @@ export function ResourceDeleteDialog() {
         );
         if (!alive.current || generation.current !== stamp) return;
         setTarget(row);
+        if (!workspace) {
+          const state = record(
+            await client.api.read(
+              "getSessionActivity",
+              { path: { session_id: id } },
+              true,
+            ),
+          );
+          if (!alive.current || generation.current !== stamp) return;
+          setActivity(records(state.resources));
+        }
         setReady(
           !!row.id &&
             typeof row.version === "number" &&
@@ -85,6 +110,7 @@ export function ResourceDeleteDialog() {
     client.connected,
     id,
     workspace,
+    operation,
     parameter,
     revision,
   ]);
@@ -92,11 +118,6 @@ export function ResourceDeleteDialog() {
     if (busy || !ready || !client.connected) return;
     setBusy(true);
     setError(null);
-    attempt.current ??= {
-      path: { [parameter]: id },
-      headers: versionHeaders(target),
-      requestId: crypto.randomUUID(),
-    };
     const endpoint = client.endpoint;
     const active = record(
       client.api.snapshot(
@@ -131,15 +152,62 @@ export function ResourceDeleteDialog() {
       );
     };
     try {
+      if (!workspace && !attempt.current) {
+        setStopping(true);
+        stopAttempt.current ??= {
+          path: { session_id: id },
+          headers: versionHeaders(target),
+          body: { expected_version: target.version },
+          requestId: crypto.randomUUID(),
+        };
+        await stopSessionWork(
+          client.api,
+          id,
+          stopAttempt.current,
+          setActivity,
+          () => alive.current && current.current.endpoint === endpoint,
+        );
+        if (!alive.current || current.current.endpoint !== endpoint) return;
+        const latest = record(
+          await client.api.read(
+            "getSession",
+            { path: { session_id: id } },
+            true,
+          ),
+        );
+        if (!alive.current || current.current.endpoint !== endpoint) return;
+        setTarget(latest);
+        attempt.current = {
+          path: { session_id: id },
+          headers: versionHeaders(latest),
+          requestId: crypto.randomUUID(),
+        };
+      }
+      setStopping(false);
+      attempt.current ??= {
+        path: { [parameter]: id },
+        headers: versionHeaders(target),
+        requestId: crypto.randomUUID(),
+      };
       const result = await client.api.mutate(operation, attempt.current);
       if (!alive.current || current.current.endpoint !== endpoint) return;
       finish(record(result.data));
     } catch (error) {
       if (!alive.current || current.current.endpoint !== endpoint) return;
       setError(error instanceof Error ? error : new Error(String(error)));
+      if (error instanceof SessionStopBlocked) {
+        stopAttempt.current = undefined;
+        const latest = record(
+          await client.api
+            .read("getSession", { path: { session_id: id } }, true)
+            .catch(() => target),
+        );
+        if (alive.current && current.current.endpoint === endpoint)
+          setTarget(latest);
+      }
       if (error instanceof ServiceError) {
         const details = record(record(error.detail.details).service);
-        if (!workspace && details.job_id) {
+        if (!workspace && attempt.current && details.job_id) {
           client.api.refresh("listSessions");
           finish(details);
           return;
@@ -151,11 +219,15 @@ export function ResourceDeleteDialog() {
           error.detail.status !== 408
         ) {
           attempt.current = undefined;
+          stopAttempt.current = undefined;
           setReady(false);
         }
       }
     } finally {
-      if (alive.current) setBusy(false);
+      if (alive.current) {
+        setBusy(false);
+        setStopping(false);
+      }
     }
   };
   const blockers =
@@ -207,14 +279,14 @@ export function ResourceDeleteDialog() {
             <p className="lifecycle-explanation">
               {workspace
                 ? "All sessions in this workspace will also be hidden. The project folder is kept. Deleted records cannot be restored."
-                : "This session will be hidden immediately. A background job permanently removes its private messages and attachments. Shared history and the original project folder are kept."}
+                : "Stop all work associated with this session, then delete its private messages and attachments after it has safely stopped. Shared history and the original project folder are kept."}
             </p>
             {!workspace && (
               <>
                 <p className="muted small">
-                  Stopped tasks release their file reservations after safety
-                  checks. Running tasks and unknown results still block
-                  deletion.
+                  Paused work is not executing, but it can still resume. This
+                  action ends it too. Unknown results must be reconciled before
+                  deletion; the session stays visible if stopping is blocked.
                 </p>
                 <p className="muted small">
                   Backups, exported files, long-term memories and published
@@ -225,7 +297,9 @@ export function ResourceDeleteDialog() {
             {loading && <p role="status">Loading latest resource…</p>}
             {busy && !accepted && (
               <p role="status">
-                Checking active work and uncertain operations…
+                {stopping
+                  ? "Stopping session work…"
+                  : "Checking active work and uncertain operations…"}
               </p>
             )}
             {error && (
@@ -233,7 +307,10 @@ export function ResourceDeleteDialog() {
                 <strong>{error.message}</strong>
               </div>
             )}
-            <DeletionBlockers rows={blockers} />
+            <DeletionBlockers
+              rows={blockers.length ? blockers : activity}
+              activity={!workspace}
+            />
           </div>
           <footer>
             <Button disabled={busy} onClick={close}>
@@ -244,6 +321,7 @@ export function ResourceDeleteDialog() {
                 icon="refresh"
                 onClick={() => {
                   attempt.current = undefined;
+                  stopAttempt.current = undefined;
                   setRevision((value) => value + 1);
                 }}
               >
@@ -258,12 +336,14 @@ export function ResourceDeleteDialog() {
                 onClick={() => void remove()}
               >
                 {busy
-                  ? "Checking deletion…"
+                  ? stopping
+                    ? "Stopping…"
+                    : "Checking deletion…"
                   : attempt.current
                     ? "Retry deletion"
                     : workspace
                       ? "Delete workspace"
-                      : "Delete session"}
+                      : "Stop and delete session"}
               </Button>
             )}
           </footer>

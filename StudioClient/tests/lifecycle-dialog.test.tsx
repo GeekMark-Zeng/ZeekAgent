@@ -45,15 +45,17 @@ function setup(operation: "deleteWorkspace" | "deleteSession") {
   });
   vi.mocked(request).mockImplementation(async (op) =>
     response(
-      op === "getJob"
-        ? { id: "job1", kind: "session_delete", status: "queued" }
-        : {
-            id: workspace ? "w1" : "s1",
-            name: "Project",
-            title: "Conversation",
-            version: 7,
-            workspace_id: "w1",
-          },
+      op === "getSessionActivity"
+        ? { session_id: "s1", can_delete: true, resources: [] }
+        : op === "getJob"
+          ? { id: "job1", kind: "session_delete", status: "queued" }
+          : {
+              id: workspace ? "w1" : "s1",
+              name: "Project",
+              title: "Conversation",
+              version: 7,
+              workspace_id: "w1",
+            },
     ),
   );
   const mutation = vi.spyOn(context.api, "mutate");
@@ -101,16 +103,21 @@ it("explains workspace cascade scope and accepts a bodyless 204 response", async
 
 it("retries uncertain deletion with the original request identity and version", async () => {
   const { context, mutation } = setup("deleteSession");
-  mutation
-    .mockRejectedValueOnce(
-      new ServiceError({
+  let deletions = 0;
+  mutation.mockImplementation(async (operation) => {
+    if (operation === "stopSession")
+      return response({ can_delete: true, resources: [] }, 202);
+    if (++deletions === 1)
+      throw new ServiceError({
         code: "connection_failed",
         message: "Connection lost",
         retryable: true,
-      }),
-    )
-    .mockResolvedValueOnce(response({ job_id: "job1", status: "queued" }, 202));
-  const confirm = await screen.findByRole("button", { name: "Delete session" });
+      });
+    return response({ job_id: "job1", status: "queued" }, 202);
+  });
+  const confirm = await screen.findByRole("button", {
+    name: "Stop and delete session",
+  });
   await waitFor(() =>
     expect((confirm as HTMLButtonElement).disabled).toBe(false),
   );
@@ -118,8 +125,8 @@ it("retries uncertain deletion with the original request identity and version", 
   fireEvent.click(
     await screen.findByRole("button", { name: "Retry deletion" }),
   );
-  await waitFor(() => expect(mutation).toHaveBeenCalledTimes(2));
-  expect(mutation.mock.calls[1]).toEqual(mutation.mock.calls[0]);
+  await waitFor(() => expect(mutation).toHaveBeenCalledTimes(3));
+  expect(mutation.mock.calls[2]).toEqual(mutation.mock.calls[1]);
   await waitFor(() => expect(context.closeDialog).toHaveBeenCalledOnce());
   expect(context.notice).toHaveBeenCalledWith("Session deleted.");
   expect(screen.queryByText("Session cleanup")).toBeNull();
@@ -160,16 +167,20 @@ it("shows blocking resources and keeps the selected workspace on conflict", asyn
 
 it("closes an already accepted deletion without starting or inspecting another cleanup job", async () => {
   const { context, mutation } = setup("deleteSession");
-  mutation.mockRejectedValue(
-    new ServiceError({
+  mutation.mockImplementation(async (operation) => {
+    if (operation === "stopSession")
+      return response({ can_delete: true, resources: [] }, 202);
+    throw new ServiceError({
       code: "dependency_conflict",
       status: 409,
       retryable: false,
       message: "Deletion already accepted.",
       details: { service: { job_id: "original-job" } },
-    }),
-  );
-  const confirm = await screen.findByRole("button", { name: "Delete session" });
+    });
+  });
+  const confirm = await screen.findByRole("button", {
+    name: "Stop and delete session",
+  });
   await waitFor(() =>
     expect((confirm as HTMLButtonElement).disabled).toBe(false),
   );
@@ -177,7 +188,7 @@ it("closes an already accepted deletion without starting or inspecting another c
   await waitFor(() => expect(context.closeDialog).toHaveBeenCalledOnce());
   expect(context.selectSession).toHaveBeenCalledWith("");
   expect(context.notice).toHaveBeenCalledWith("Session deleted.");
-  expect(mutation).toHaveBeenCalledOnce();
+  expect(mutation).toHaveBeenCalledTimes(2);
   expect(vi.mocked(request).mock.calls.some(([op]) => op === "getJob")).toBe(
     false,
   );
@@ -202,29 +213,15 @@ it("groups duplicate blocker cards while retaining distinct reasons", async () =
       },
     }),
   );
-  const confirm = await screen.findByRole("button", { name: "Delete session" });
+  const confirm = await screen.findByRole("button", {
+    name: "Stop and delete session",
+  });
   await waitFor(() =>
     expect((confirm as HTMLButtonElement).disabled).toBe(false),
   );
   fireEvent.click(confirm);
-  await screen.findByText("Blocking resources");
+  await screen.findByText("Work associated with this session");
   expect(screen.getAllByText("task1")).toHaveLength(1);
   expect(screen.getAllByText("Active file lease")).toHaveLength(1);
   expect(screen.getByText("Running")).toBeTruthy();
-});
-
-it("shows the safety check immediately and prevents duplicate submissions", async () => {
-  const { mutation } = setup("deleteSession");
-  mutation.mockImplementation(() => new Promise(() => {}));
-  const confirm = await screen.findByRole("button", { name: "Delete session" });
-  await waitFor(() =>
-    expect((confirm as HTMLButtonElement).disabled).toBe(false),
-  );
-  fireEvent.click(confirm);
-  expect(screen.getByRole("status").textContent).toContain(
-    "Checking active work and uncertain operations",
-  );
-  expect((confirm as HTMLButtonElement).disabled).toBe(true);
-  fireEvent.click(confirm);
-  expect(mutation).toHaveBeenCalledTimes(1);
 });

@@ -24,6 +24,8 @@ export const operationIconPlans = {
   getSessionTitleJob: ["sessionTitle", "read"],
   patchSession: ["sessions", "edit"],
   deleteSession: ["sessions", "delete"],
+  getSessionActivity: ["sessions", "read"],
+  stopSession: ["sessions", "stop"],
   getSessionTree: ["sessionTree", "read"],
   previewFork: ["forks", "preview"],
   createFork: ["forks", "create"],
