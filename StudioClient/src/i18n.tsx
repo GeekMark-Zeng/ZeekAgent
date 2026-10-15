@@ -3,6 +3,7 @@ import {
   cloneElement,
   Fragment,
   isValidElement,
+  useCallback,
   type ReactElement,
   type ReactNode,
 } from "react";
@@ -84,7 +85,10 @@ export function translate(text: string, language: Language): string {
 }
 export function useTranslation() {
   const { preferences } = usePreferences();
-  return (text: string) => translate(text, preferences.language);
+  return useCallback(
+    (text: string) => translate(text, preferences.language),
+    [preferences.language],
+  );
 }
 
 // Localize presentation-only React nodes. Component state, form values, code,

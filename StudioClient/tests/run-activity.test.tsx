@@ -138,6 +138,22 @@ it("shows the executing tool and excludes previous generations and disconnected 
   );
   const { rerender } = render(view(activeTools));
   expect(screen.getByRole("status").textContent).toContain("Write file");
+  rerender(
+    view([
+      ...activeTools,
+      {
+        ...activeTools[0],
+        event_id: "second",
+        payload: {
+          tool_name: "read_file",
+          tool_call_id: "second",
+          status: "running",
+        },
+      },
+    ]),
+  );
+  expect(screen.getByRole("status").textContent).toContain("2 tools running");
+  expect(screen.getByRole("status").textContent).not.toContain("+1");
   rerender(view([{ ...activeTools[0], generation: 1 }]));
   expect(screen.getByRole("status").textContent).not.toContain("Write file");
   rerender(view(activeTools, "disconnected"));

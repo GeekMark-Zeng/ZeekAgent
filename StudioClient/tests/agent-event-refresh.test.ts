@@ -14,6 +14,20 @@ function event(type: string, payload: Record<string, unknown>): ServiceEvent {
     session_id: "s1",
   };
 }
+it.each(["run.finished", "recovery.required"])(
+  "refreshes child outcomes when the parent reports %s",
+  (type) => {
+    vi.useFakeTimers();
+    const refresh = vi.fn();
+    const queue = new EventRefresh({ refresh } as unknown as CoreApi);
+    queue.accept(event(type, {}));
+    vi.advanceTimersByTime(250);
+    const operations = refresh.mock.calls.map(([operation]) => operation);
+    expect(operations).toContain("listInvocations");
+    expect(operations).toContain("listAgentTasks");
+    queue.dispose();
+  },
+);
 it("refreshes task state and delivery receipts when a background subagent changes", () => {
   vi.useFakeTimers();
   const refresh = vi.fn();

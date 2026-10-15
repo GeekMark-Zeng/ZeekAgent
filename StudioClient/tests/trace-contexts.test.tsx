@@ -27,6 +27,37 @@ function setup() {
   return { client, ...view };
 }
 
+it("does not load hidden trace history and releases it when the panel is hidden", async () => {
+  bridge.request.mockImplementation(async (_, options) =>
+    response({
+      items:
+        options.query.after_version === 0
+          ? [{ id: "a", session_id: "first", version: 1 }]
+          : [],
+      next_version: 1,
+      has_more: false,
+    }),
+  );
+  const client = clientContext();
+  const { result, rerender } = renderHook(
+    ({ visible }) => useTraceContexts("first", visible),
+    {
+      initialProps: { visible: false },
+      wrapper: ({ children }: { children: ReactNode }) => (
+        <ClientTestContext value={client}>{children}</ClientTestContext>
+      ),
+    },
+  );
+  expect(bridge.request).not.toHaveBeenCalled();
+  rerender({ visible: true });
+  await waitFor(() => expect(result.current.rows).toHaveLength(1));
+  rerender({ visible: false });
+  expect(result.current.rows).toEqual([]);
+  const calls = bridge.request.mock.calls.length;
+  act(() => client.api.refresh("listSessionContexts"));
+  expect(bridge.request).toHaveBeenCalledTimes(calls);
+});
+
 it("loads history pages incrementally and merges later revisions of the same context", async () => {
   let updated = false;
   bridge.request.mockImplementation(async (_, options) => {
@@ -61,6 +92,45 @@ it("loads history pages incrementally and merges later revisions of the same con
       ([, opts]) => opts.query.after_version === 0,
     ),
   ).toHaveLength(1);
+});
+
+it("releases obsolete context pages after merging and on unmount", async () => {
+  bridge.request.mockImplementation(async (_, options) =>
+    response({
+      items:
+        options.query.after_version < 20
+          ? [
+              {
+                id: "a",
+                session_id: "first",
+                version: options.query.after_version + 1,
+              },
+            ]
+          : [],
+      next_version: Math.min(20, options.query.after_version + 1),
+      has_more: options.query.after_version < 19,
+    }),
+  );
+  const { client, result, unmount } = setup();
+  await waitFor(() => expect(result.current.rows[0]?.version).toBe(20));
+  for (let version = 0; version < 20; version++)
+    expect(
+      client.api.snapshot(
+        client.api.key("listSessionContexts", {
+          path: { session_id: "first" },
+          query: { after_version: version },
+        }),
+      ).data,
+    ).toBeUndefined();
+  unmount();
+  expect(
+    client.api.snapshot(
+      client.api.key("listSessionContexts", {
+        path: { session_id: "first" },
+        query: { after_version: 20 },
+      }),
+    ).data,
+  ).toBeUndefined();
 });
 
 it("does not apply a late context history response after changing sessions", async () => {

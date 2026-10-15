@@ -102,6 +102,16 @@ export class CoreApi {
     this.cache.set(key, state);
     for (const listener of this.listeners) listener();
   }
+  evict(operation: OperationId, options: RequestOptions = {}) {
+    const key = this.key(operation, options);
+    if (this.queries.has(key)) return;
+    this.cache.delete(key);
+    this.dirty.delete(key);
+    if (this.pending.has(key))
+      this.revisions.set(key, (this.revisions.get(key) || 0) + 1);
+    else this.revisions.delete(key);
+    for (const listener of this.listeners) listener();
+  }
   clear() {
     this.epoch++;
     this.sessionStarts.clear();
@@ -157,6 +167,8 @@ export class CoreApi {
       .finally(() => {
         if (epoch === this.epoch) {
           this.pending.delete(key);
+          if (!this.cache.has(key) && !this.queries.has(key))
+            this.revisions.delete(key);
           if (this.dirty.delete(key))
             void this.read(operation, options, true).catch(() => {});
         }

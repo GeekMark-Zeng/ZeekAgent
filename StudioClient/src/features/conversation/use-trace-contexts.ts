@@ -3,7 +3,7 @@ import { useClient } from "../../state/client-context";
 import { useQuery } from "../../state/queries";
 import { number, text, type RecordValue } from "../../state/records";
 
-export function useTraceContexts(sessionId: string) {
+export function useTraceContexts(sessionId: string, enabled = true) {
   const { api, connected, endpoint } = useClient();
   const scope = `${endpoint}:${sessionId}`;
   const [history, setHistory] = useState<{
@@ -11,20 +11,27 @@ export function useTraceContexts(sessionId: string) {
     version: number;
     rows: RecordValue[];
   }>({ scope: "", version: 0, rows: [] });
-  const version = history.scope === scope ? history.version : 0;
+  const version = enabled && history.scope === scope ? history.version : 0;
   const options = {
     path: { session_id: sessionId },
     query: { after_version: version },
   };
   const query = useQuery("listSessionContexts", options, false);
   useEffect(() => {
+    if (!enabled) {
+      setHistory({ scope: "", version: 0, rows: [] });
+      return;
+    }
     if (!sessionId || !connected) return;
     const unwatch = api.watch("listSessionContexts", options);
     void api.read("listSessionContexts", options, true).catch(() => {});
-    return unwatch;
-  }, [api, connected, scope, version]);
+    return () => {
+      unwatch();
+      api.evict("listSessionContexts", options);
+    };
+  }, [api, connected, scope, version, enabled]);
   useEffect(() => {
-    if (!query.loaded || query.error || !query.rows.length) return;
+    if (!enabled || !query.loaded || query.error || !query.rows.length) return;
     const next = number(query.row.next_version);
     if (next <= version) return;
     setHistory((previous) => {
@@ -42,9 +49,9 @@ export function useTraceContexts(sessionId: string) {
       }
       return { scope, version: next, rows: [...merged.values()] };
     });
-  }, [query.data, query.error, scope, version]);
+  }, [query.data, query.error, scope, version, enabled]);
   return {
-    rows: history.scope === scope ? history.rows : [],
+    rows: enabled && history.scope === scope ? history.rows : [],
     error: query.error,
     loading: query.loading,
     retry: () => query.reload().catch(() => {}),

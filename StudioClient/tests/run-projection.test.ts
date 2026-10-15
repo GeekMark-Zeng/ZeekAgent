@@ -36,6 +36,76 @@ const ready = () => {
   });
   return projection;
 };
+it("retires a suspended tool when its attempt finishes without a terminal tool event", () => {
+  const p = ready();
+  p.apply(
+    {
+      ...delta(11, 0, ""),
+      type: "tool.execution",
+      invocation_id: "child",
+      generation: 1,
+      payload: {
+        tool_call_id: "blocked",
+        tool_name: "report_agent_blocked",
+        status: "running",
+      },
+    },
+    "start",
+  );
+  p.apply(
+    {
+      ...delta(12, 0, ""),
+      type: "attempt.finished",
+      invocation_id: "child",
+      generation: 1,
+      payload: { attempt_id: "a1", kind: "tool", status: "cancelled" },
+    },
+    "suspended",
+  );
+  expect(p.snapshot().activeTools).toEqual([]);
+});
+
+it("clears only tools belonging to a child that stopped executing", () => {
+  const p = ready();
+  for (const [sequence, id] of [
+    [11, "first"],
+    [12, "second"],
+  ] as const)
+    p.apply(
+      {
+        ...delta(sequence, 0, ""),
+        type: "tool.execution",
+        invocation_id: id,
+        generation: 1,
+        payload: {
+          tool_call_id: id,
+          tool_name: "read_file",
+          status: "running",
+        },
+      },
+      id,
+    );
+  p.apply(
+    {
+      ...delta(13, 0, ""),
+      type: "subagent.event",
+      invocation_id: "first",
+      generation: 1,
+      payload: {
+        kind: "invocation",
+        invocation_id: "first",
+        status: "waiting_input",
+      },
+    },
+    "wait",
+  );
+  expect(p.snapshot().activeTools.map((event) => event.invocation_id)).toEqual([
+    "second",
+  ]);
+  p.replaceRun({ id: "r1", version: 3, generation: 1, status: "paused" });
+  expect(p.snapshot().activeTools).toEqual([]);
+});
+
 describe("Authoritative run projection", () => {
   it("keeps status transitions and cursor updates without retaining heartbeat duplicates", () => {
     const p = ready();
@@ -124,7 +194,7 @@ describe("Authoritative run projection", () => {
     expect(p.snapshot().activeTools).toEqual([]);
     p.dispose();
   });
-  it("retains recorded reasoning in restored and completed messages for the trajectory", () => {
+  it("keeps public replies while omitting hidden reasoning bodies from the display projection", () => {
     const p = ready();
     const message = {
       id: "m",
@@ -134,33 +204,35 @@ describe("Authoritative run projection", () => {
       ],
     };
     p.restore({ run: { id: "r1" }, snapshot_version: 10, messages: [message] });
-    expect(p.snapshot().messages).toEqual([message]);
+    expect(p.snapshot().messages[0].content_blocks).toEqual([
+      { type: "reasoning", text: null, data: null },
+      { type: "text", text: "Public reply" },
+    ]);
     p.replaceMessage({ ...message, version: 2, status: "completed" });
     expect(p.snapshot().messages[0]).toMatchObject({
       status: "completed",
       content_blocks: [
-        { type: "reasoning", text: "Recorded reasoning" },
+        { type: "reasoning", text: null },
         { type: "text", text: "Public reply" },
       ],
     });
   });
-  it("batches reasoning fragments into one canonical body without duplicating the event log", () => {
+  it("tracks reasoning activity without accumulating its streamed body in browser memory", () => {
     vi.useFakeTimers();
     try {
       const p = ready();
       const listener = vi.fn();
       p.subscribe(listener);
-      for (let i = 0; i < 1000; i++) {
+      for (let i = 0; i < 200519; i++) {
         const fragment = delta(11 + i, i, "Working notes. ", "reasoning.delta");
         p.apply(fragment, `c${i}`);
         p.apply(fragment, `c${i}`);
       }
       expect(p.snapshot().messages[0]).toMatchObject({
-        content_blocks: [
-          { type: "reasoning", text: "Working notes. ".repeat(1000) },
-        ],
+        content_blocks: [{ type: "reasoning", text: null }],
       });
       expect(p.snapshot().events).toEqual([]);
+      expect(JSON.stringify(p.snapshot()).length).toBeLessThan(2000);
       expect(listener).not.toHaveBeenCalled();
       vi.advanceTimersByTime(50);
       expect(listener).toHaveBeenCalledTimes(1);
@@ -191,9 +263,7 @@ describe("Authoritative run projection", () => {
     p.apply(delta(21, 1, "Continued notes.", "reasoning.delta"), "new");
     p.apply(delta(22, 1, "Continued notes.", "reasoning.delta"), "duplicate");
     expect(p.snapshot().messages[0]).toMatchObject({
-      content_blocks: [
-        { type: "reasoning", text: "Saved notes. Continued notes." },
-      ],
+      content_blocks: [{ type: "reasoning", text: null }],
     });
     expect(p.snapshot().cursor).toBe("duplicate");
     p.dispose();

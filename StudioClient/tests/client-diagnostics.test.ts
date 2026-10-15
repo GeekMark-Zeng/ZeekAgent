@@ -6,8 +6,42 @@ const native = vi.hoisted(() => ({
 }));
 vi.mock("@tauri-apps/api/core", () => native);
 afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
   vi.resetModules();
   vi.clearAllMocks();
+});
+
+it("records numeric heap samples and stops sampling after disposal", async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal("performance", {
+    now: () => 0,
+    memory: {
+      usedJSHeapSize: 100,
+      totalJSHeapSize: 200,
+      jsHeapSizeLimit: 1000,
+      privateContent: "private",
+    },
+  });
+  const { installClientDiagnostics } =
+    await import("../src/bridge/diagnostics");
+  const stop = installClientDiagnostics();
+  vi.advanceTimersByTime(30000);
+  expect(native.invoke).toHaveBeenCalledExactlyOnceWith(
+    "record_client_diagnostic",
+    {
+      source: "window",
+      category: "HeapUsage",
+      stack: JSON.stringify({
+        used_heap_bytes: 100,
+        allocated_heap_bytes: 200,
+        heap_limit_bytes: 1000,
+      }),
+    },
+  );
+  stop();
+  vi.advanceTimersByTime(60000);
+  expect(native.invoke).toHaveBeenCalledTimes(1);
 });
 
 it("records stack locations without copying the error message or submitted content", async () => {

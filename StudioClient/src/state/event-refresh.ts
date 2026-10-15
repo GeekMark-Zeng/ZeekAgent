@@ -20,6 +20,8 @@ const operations: Record<string, OperationId[]> = {
     "listRunArtifacts",
     "getSessionContext",
     "getInvocationContext",
+    "listAgentTasks",
+    "listInvocations",
   ],
   "attempt.started": ["listAttempts"],
   "attempt.finished": ["listAttempts"],
@@ -40,7 +42,12 @@ const operations: Record<string, OperationId[]> = {
   "input.accepted": ["listRunInputs"],
   "input.applied": ["listRunInputs", "getRun"],
   "checkpoint.confirmed": ["getRun", "listCheckpoints"],
-  "recovery.required": ["getRun", "listRunOperations"],
+  "recovery.required": [
+    "getRun",
+    "listRunOperations",
+    "listAgentTasks",
+    "listInvocations",
+  ],
   "token.usage": [],
   "context.changed": [
     "listSessionContexts",

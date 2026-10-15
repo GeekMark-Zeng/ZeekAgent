@@ -27,6 +27,7 @@ import {
 } from "../shared/menu-control-icons";
 import { useFloatingDrag } from "./useFloatingDrag";
 import { useConversationHeader } from "./use-conversation-header";
+import { PanelVisibility } from "./panel-visibility";
 import {
   ResponsiveInspector,
   type InspectorState,
@@ -52,10 +53,20 @@ const ConversationHeaderContext = createContext<{
 }>({ mainSelected: true });
 function Panel({ api }: IDockviewPanelProps) {
   const content = useContext(ContentContext);
+  const [visible, setVisible] = useState(api.isVisible);
+  useEffect(() => {
+    setVisible(api.isVisible);
+    const listener = api.onDidVisibilityChange((event) =>
+      setVisible(event.isVisible),
+    );
+    return () => listener.dispose();
+  }, [api]);
   return (
-    <div className="studio-dock-content" data-panel={api.id}>
-      {content[api.id as PanelId]}
-    </div>
+    <PanelVisibility.Provider value={visible}>
+      <div className="studio-dock-content" data-panel={api.id}>
+        {content[api.id as PanelId]}
+      </div>
+    </PanelVisibility.Provider>
   );
 }
 const components = { studio: Panel };

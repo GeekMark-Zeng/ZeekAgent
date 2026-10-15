@@ -41,7 +41,37 @@ export function installClientDiagnostics() {
     reportClientError("promise", event.reason);
   window.addEventListener("error", onError);
   window.addEventListener("unhandledrejection", onRejection);
+  const memoryTimer = setInterval(() => {
+    if (!isTauri()) return;
+    const memory = (
+      performance as Performance & {
+        memory?: {
+          usedJSHeapSize: number;
+          totalJSHeapSize: number;
+          jsHeapSizeLimit: number;
+        };
+      }
+    ).memory;
+    if (!memory) return;
+    const values = [
+      memory.usedJSHeapSize,
+      memory.totalJSHeapSize,
+      memory.jsHeapSizeLimit,
+    ];
+    if (!values.every((value) => Number.isSafeInteger(value) && value >= 0))
+      return;
+    void invoke("record_client_diagnostic", {
+      source: "window",
+      category: "HeapUsage",
+      stack: JSON.stringify({
+        used_heap_bytes: values[0],
+        allocated_heap_bytes: values[1],
+        heap_limit_bytes: values[2],
+      }),
+    }).catch(() => {});
+  }, 30000);
   return () => {
+    clearInterval(memoryTimer);
     window.removeEventListener("error", onError);
     window.removeEventListener("unhandledrejection", onRejection);
   };

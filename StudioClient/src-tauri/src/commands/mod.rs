@@ -116,7 +116,11 @@ pub fn record_client_diagnostic(source: DiagnosticSource, category: String, stac
         DiagnosticSource::React => "react",
     };
     crate::diagnostics::record(
-        "frontend_error",
+        if category == "HeapUsage" {
+            "frontend_memory"
+        } else {
+            "frontend_error"
+        },
         serde_json::json!({
             "source": source,
             "category": category.chars().filter(|c| c.is_ascii_alphanumeric()).take(64).collect::<String>(),

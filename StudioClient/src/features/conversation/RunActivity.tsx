@@ -1,5 +1,5 @@
 import { Glyph } from "../../ui";
-import { Localized } from "../../i18n";
+import { Localized, useTranslation } from "../../i18n";
 import { records, text, type RecordValue } from "../../state/records";
 import type { ServiceEvent } from "../../bridge/protocol";
 import { ActivityIndicator } from "./ActivityIndicator";
@@ -17,6 +17,7 @@ export function RunActivity({
   streamState?: string;
   activeTools?: ServiceEvent[];
 }) {
+  const t = useTranslation();
   const labels: Record<string, string> = {
     queued: "Waiting to start",
     running: "Agent is running",
@@ -61,15 +62,17 @@ export function RunActivity({
   const detail =
     run.awaiting_children === true
       ? "Waiting for subagents"
-      : tools.length
-        ? toolPresentation(text(tools[0].payload.tool_name))[0]
-        : thinking
-          ? "Thinking..."
-          : latest
-            ? records(latest.content_blocks).at(-1)?.type === "tool_call"
-              ? "Preparing tool call"
-              : "Writing response"
-            : phases[text(phase?.phase)];
+      : tools.length > 1
+        ? t("{count} tools running").replace("{count}", String(tools.length))
+        : tools.length
+          ? toolPresentation(text(tools[0].payload.tool_name))[0]
+          : thinking
+            ? "Thinking..."
+            : latest
+              ? records(latest.content_blocks).at(-1)?.type === "tool_call"
+                ? "Preparing tool call"
+                : "Writing response"
+              : phases[text(phase?.phase)];
   return (
     <Localized>
       <div
@@ -102,7 +105,6 @@ export function RunActivity({
         {!uncertain && status === "running" && detail && (
           <span className="thinking-indicator">{detail}</span>
         )}
-        {tools.length > 1 && <span data-no-i18n>+{tools.length - 1}</span>}
         <RunDuration run={run} ticking={!uncertain && status === "running"} />
       </div>
     </Localized>

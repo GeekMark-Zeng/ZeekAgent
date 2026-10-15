@@ -26,8 +26,7 @@ import { useWorkingCopy } from "../changes/use-working-copy";
 import { WorkingCopyNotice } from "../changes/WorkingCopyNotice";
 import { RunRecoveryNotice } from "./RunRecoveryNotice";
 import { RunAuxiliaryPanel } from "./RunAuxiliaryPanel";
-import { RunTracePanel } from "./RunTracePanel";
-import { useTraceContexts } from "./use-trace-contexts";
+import { SessionTracePanel } from "./SessionTracePanel";
 import { DockLayout } from "../docking/DockLayout";
 import { showPanel } from "../docking/layout";
 import type { DockviewApi } from "dockview-react";
@@ -161,7 +160,6 @@ function SessionConversation({
     !!developmentId,
   );
   const contextOwner = useContextOwner(view.invocations, history, viewingAgent);
-  const traceContexts = useTraceContexts(selectedSessionId);
   const currentAgent = contextOwner.known.find(
     (item) => item.id === contextOwner.displayId,
   );
@@ -327,6 +325,7 @@ function SessionConversation({
                           </div>
                         ) : (
                           <ConversationTranscript
+                            streamState={view.streamState}
                             key={selectedSessionId}
                             messages={history}
                             invocations={view.invocations}
@@ -452,20 +451,15 @@ function SessionConversation({
                 {contextOwner.failed && (
                   <ContextOwnerListError retry={contextOwner.retry} />
                 )}
-                <RunTracePanel
+                <SessionTracePanel
+                  sessionId={selectedSessionId}
                   messages={history}
                   invocations={contextOwner.known}
-                  contexts={traceContexts.rows}
-                  contextError={traceContexts.error}
-                  retryContexts={traceContexts.retry}
                   selectedInvocationId={contextOwner.selected}
                   run={run}
                   events={view.events}
                   streamState={view.streamState}
-                  loading={
-                    (!view.loaded && messages.loading) ||
-                    (traceContexts.loading && !traceContexts.rows.length)
-                  }
+                  loading={!view.loaded && messages.loading}
                 />
               </div>
             ),

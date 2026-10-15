@@ -6,6 +6,8 @@ pub mod provider_runtime;
 pub mod sidecar;
 pub mod system_fonts;
 pub mod transport;
+#[cfg(all(windows, feature = "desktop"))]
+pub mod webview_health;
 
 #[cfg(feature = "desktop")]
 pub mod commands;
@@ -66,6 +68,15 @@ pub fn run() {
                 }
             }
             app.manage(commands::BridgeState::new(paths)?);
+            #[cfg(windows)]
+            if let Some(window) = app.get_webview_window("main") {
+                if let Err(error) = webview_health::install(&window) {
+                    diagnostics::record(
+                        "webview_monitor_failed",
+                        serde_json::json!({"error": error.to_string()}),
+                    );
+                }
+            }
             let handle = app.handle().clone();
             tauri::async_runtime::spawn(async move {
                 let state = handle.state::<commands::BridgeState>();

@@ -16,7 +16,7 @@ required-features = ["desktop"]
 
 [features]
 default = ["desktop"]
-desktop = ["dep:tauri", "dep:tauri-plugin-dialog", "dep:tauri-plugin-opener"]
+desktop = ["dep:tauri", "dep:tauri-plugin-dialog", "dep:tauri-plugin-opener", "dep:webview2-com", "dep:windows-core"]
 
 [build-dependencies]
 tauri-build = { version = "2.6.3", features = [] }
@@ -41,4 +41,6 @@ tempfile = "3"
 font-kit = "0.14.3"
 
 [target.'cfg(windows)'.dependencies]
+webview2-com = { version = "0.38.2", optional = true }
+windows-core = { version = "0.61.2", optional = true }
 windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_System_Threading"] }

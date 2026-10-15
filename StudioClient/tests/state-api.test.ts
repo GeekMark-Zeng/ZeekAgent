@@ -18,6 +18,37 @@ beforeEach(() => {
   transport.request.mockReset();
 });
 describe("CoreService resource cache", () => {
+  it("does not restore an evicted query when its in-flight response arrives", async () => {
+    let finish!: (value: unknown) => void;
+    transport.request.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const api = new CoreApi();
+    const options = { path: { session_id: "s1" }, query: { after_version: 1 } };
+    const pending = api.read("listSessionContexts", options);
+    api.evict("listSessionContexts", options);
+    finish(response({ items: [{ id: "old" }] }));
+    await pending;
+    expect(
+      api.snapshot(api.key("listSessionContexts", options)).data,
+    ).toBeUndefined();
+  });
+  it("keeps a cached query while another component still watches it", () => {
+    const api = new CoreApi();
+    const options = { path: { session_id: "s1" } };
+    api.set("getSession", options, { id: "s1" });
+    const unwatch = api.watch("getSession", options);
+    api.evict("getSession", options);
+    expect(api.snapshot(api.key("getSession", options)).data).toEqual({
+      id: "s1",
+    });
+    unwatch();
+    api.evict("getSession", options);
+    expect(api.snapshot(api.key("getSession", options)).data).toBeUndefined();
+  });
   it("does not deliver a previous connection mutation into the new service UI", async () => {
     let complete!: (value: unknown) => void;
     transport.request.mockImplementation(
@@ -177,7 +208,11 @@ describe("Service schema editing", () => {
       base_url: "http://127.0.0.1:9000",
       model_profiles: [
         { name: "first", context_window_tokens: 9000, max_output_tokens: 1000 },
-        { name: "second", context_window_tokens: 34000, max_output_tokens: 2000 },
+        {
+          name: "second",
+          context_window_tokens: 34000,
+          max_output_tokens: 2000,
+        },
       ],
     };
     expect(

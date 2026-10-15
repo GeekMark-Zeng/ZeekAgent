@@ -1,5 +1,21 @@
 import type { ServiceEvent } from "../bridge/protocol";
 import { record, records, text, number, type RecordValue } from "./records";
+
+function displayMessage(message: RecordValue) {
+  const blocks = records(message.content_blocks);
+  return blocks.some((block) => block.type === "reasoning")
+    ? {
+        ...message,
+        content_blocks: blocks.map((block) =>
+          block.type === "reasoning"
+            ? { ...block, text: null, data: null }
+            : block,
+        ),
+      }
+    : message;
+}
+const executing = (status: unknown) =>
+  status === "running" || status === "cancelling";
 export interface RunView {
   loaded: boolean;
   run: RecordValue;
@@ -47,7 +63,13 @@ export class RunProjection {
       run.id === this.view.run.id &&
       number(run.version) >= number(this.view.run.version)
     )
-      this.publish({ run });
+      this.publish({
+        run,
+        ...(!executing(run.status) ||
+        run.generation !== this.view.run.generation
+          ? { activeTools: [] }
+          : {}),
+      });
   }
   private notify = () => {
     this.dispose();
@@ -65,7 +87,7 @@ export class RunProjection {
     this.publish({
       loaded: true,
       run: record(snapshot.run),
-      messages: records(snapshot.messages),
+      messages: records(snapshot.messages).map(displayMessage),
       approvals: records(snapshot.approvals),
       questions: records(snapshot.questions),
       inputs: records(snapshot.inputs),
@@ -76,6 +98,7 @@ export class RunProjection {
     });
   }
   replaceMessage(message: RecordValue) {
+    message = displayMessage(message);
     const existing = this.view.messages.find((m) => m.id === message.id);
     if (existing && number(existing.version) > number(message.version)) return;
     this.publish({
@@ -94,7 +117,17 @@ export class RunProjection {
       if (!existing || number(row.version) >= number(existing.version))
         merged.set(text(row.id), row);
     }
-    this.publish({ [key]: [...merged.values()] });
+    this.publish({
+      [key]: [...merged.values()],
+      ...(key === "invocations"
+        ? {
+            activeTools: this.view.activeTools.filter((event) => {
+              const invocation = merged.get(text(event.invocation_id));
+              return !invocation || executing(invocation.status);
+            }),
+          }
+        : {}),
+    });
   }
   apply(event: ServiceEvent, cursor: string): boolean {
     if (event.run_id !== this.view.run.id || event.sequence <= this.sequence)
@@ -139,6 +172,20 @@ export class RunProjection {
     }
     if (event.type === "run.finished" || event.type === "recovery.required")
       patch.activeTools = [];
+    if (event.type === "attempt.finished")
+      patch.activeTools = this.view.activeTools.filter(
+        (tool) => tool.attempt_id !== (payload.attempt_id || event.attempt_id),
+      );
+    if (
+      event.type === "subagent.event" &&
+      payload.kind === "invocation" &&
+      !executing(payload.status)
+    )
+      patch.activeTools = this.view.activeTools.filter(
+        (tool) =>
+          tool.invocation_id !== payload.invocation_id ||
+          tool.generation !== event.generation,
+      );
     if (
       ["message.delta", "reasoning.delta", "tool_call.delta"].includes(
         event.type,
@@ -181,6 +228,10 @@ export class RunProjection {
       };
       const blocks = records(message.content_blocks);
       const previous = blocks.find((block) => block.block_id === blockId);
+      if (event.type === "reasoning.delta" && previous?.type === "reasoning") {
+        this.publish(patch, true);
+        return true;
+      }
       const isTool = event.type === "tool_call.delta";
       const block = {
         ...previous,
@@ -191,8 +242,10 @@ export class RunProjection {
             ? "reasoning"
             : "text",
         text:
-          (isTool && payload.arguments_reset ? "" : text(previous?.text)) +
-          text(isTool ? payload.arguments_delta : payload.text),
+          event.type === "reasoning.delta"
+            ? null
+            : (isTool && payload.arguments_reset ? "" : text(previous?.text)) +
+              text(isTool ? payload.arguments_delta : payload.text),
         ...(isTool
           ? {
               tool_name: payload.tool_name,
@@ -225,6 +278,12 @@ export class RunProjection {
         ...payload,
         generation: event.generation ?? this.view.run.generation,
       };
+    if (
+      patch.run &&
+      (!executing(patch.run.status) ||
+        patch.run.generation !== this.view.run.generation)
+    )
+      patch.activeTools = [];
     if (event.type === "recovery.required")
       patch.run = { ...this.view.run, status: "recovery_required" };
     if (event.type === "phase.change") {

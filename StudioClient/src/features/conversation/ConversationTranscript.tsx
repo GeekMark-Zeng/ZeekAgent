@@ -7,16 +7,10 @@ import { CompactConversationMessages } from "./CompactConversationMessages";
 import type { ServiceEvent } from "../../bridge/protocol";
 import { ConversationTimeline } from "./ConversationTimeline";
 import { createPortal } from "react-dom";
-import { taskStatus } from "./task-status";
+import { agentExecutionStatus } from "./agent-execution-status";
 
 function nestedInvocation(invocation: RecordValue) {
   return !!invocation.parent_id || invocation.kind === "subagent";
-}
-
-function invocationRunning(invocation: RecordValue) {
-  return !["succeeded", "failed", "cancelled"].includes(
-    text(invocation.status),
-  );
 }
 
 function AgentStatus({
@@ -46,6 +40,7 @@ export function ConversationTranscript({
   tabsTarget,
   registerMainSelect,
   tasks = [],
+  streamState,
 }: {
   messages: RecordValue[];
   invocations: RecordValue[];
@@ -57,6 +52,7 @@ export function ConversationTranscript({
   tabsTarget?: HTMLElement | null;
   registerMainSelect?: (select: (() => void) | null) => void;
   tasks?: RecordValue[];
+  streamState?: string;
 }) {
   const { api, connected } = useClient();
   const t = useTranslation();
@@ -128,33 +124,9 @@ export function ConversationTranscript({
     .filter(nestedInvocation)
     .sort((a, b) => text(a.created_at).localeCompare(text(b.created_at)));
   const selectedInvocation = known[selected];
-  const running = (item: RecordValue) =>
-    invocationRunning(item) &&
-    !(
-      item.run_id === run.id &&
-      ["succeeded", "failed", "cancelled"].includes(text(run.status))
-    );
   const state = (item: RecordValue) => {
     const task = tasks.find((candidate) => candidate.invocation_id === item.id);
-    if (!task)
-      return {
-        label: running(item) ? "Running" : "Finished",
-        indicator: running(item) ? "agent-spinner" : "agent-finished",
-      };
-    if (record(task.result).temporary_main)
-      return { label: "Run paused", indicator: "agent-idle" };
-    return {
-      label: taskStatus(task),
-      indicator: ["running", "cancelling"].includes(text(task.status))
-        ? "agent-spinner"
-        : ["blocked", "unknown"].includes(text(task.status))
-          ? "agent-warning"
-          : task.status === "failed"
-            ? "agent-error"
-            : ["queued", "cancelled"].includes(text(task.status))
-              ? "agent-idle"
-              : "agent-finished",
-    };
+    return agentExecutionStatus(item, task, run, connected, streamState);
   };
   const name = (item: RecordValue) =>
     text(item.agent_ref, "Agent").replace(/^builtin:/, "");
@@ -217,13 +189,6 @@ export function ConversationTranscript({
         {selectedInvocation && (
           <div className="agent-output-heading">
             <AgentStatus {...state(selectedInvocation)} />
-            {["failed", "cancelled"].includes(
-              text(selectedInvocation.status),
-            ) && (
-              <span className="muted">
-                {t(text(selectedInvocation.status))}
-              </span>
-            )}
           </div>
         )}
         {!selected && session && onRun ? (

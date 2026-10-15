@@ -23,6 +23,7 @@ export function useRunStream(runId: string) {
         const snapshot = await loadRunSnapshot(api, runId);
         if (disposed) return;
         projection.restore(snapshot);
+        api.refresh("listAgentTasks");
         unsubscribe = subscribe(
           { run_id: runId, after: text(snapshot.snapshot_cursor) },
           (event) => {
@@ -88,7 +89,13 @@ export function useRunStream(runId: string) {
               refresh("questions", "listRunQuestions");
               refresh("inputs", "listRunInputs");
             }
-            if (type.startsWith("subagent."))
+            if (
+              type.startsWith("subagent.") ||
+              type === "run.finished" ||
+              type === "recovery.required" ||
+              (type === "run.status" &&
+                event.event.payload.status !== "running")
+            )
               refresh("invocations", "listInvocations");
           },
         );

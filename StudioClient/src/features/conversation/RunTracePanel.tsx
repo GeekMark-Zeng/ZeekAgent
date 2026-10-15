@@ -13,6 +13,7 @@ import { MenuSelect } from "../shared/MenuSelect";
 import { mainContextInvocation } from "./context-owners";
 import { ContextOwnerLabel } from "./ContextOwner";
 import { TraceDetailRow } from "./trace-detail";
+import { usePanelVisible } from "../docking/panel-visibility";
 import {
   buildTrace,
   filterTrace,
@@ -112,6 +113,7 @@ export function RunTracePanel({
   contextError?: Error;
   retryContexts?: () => unknown;
 }) {
+  const panelVisible = usePanelVisible();
   const t = useTranslation();
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<TraceFilter>("all");
@@ -124,18 +126,29 @@ export function RunTracePanel({
   const listRef = useRef<HTMLOListElement>(null);
   const rows = useMemo(
     () =>
-      buildTrace(
-        {
-          messages,
-          invocations,
-          run,
-          events,
-          selectedInvocationId,
-          contexts,
-        },
-        t,
-      ),
-    [messages, invocations, run, events, selectedInvocationId, contexts, t],
+      panelVisible
+        ? buildTrace(
+            {
+              messages,
+              invocations,
+              run,
+              events,
+              selectedInvocationId,
+              contexts,
+            },
+            t,
+          )
+        : [],
+    [
+      panelVisible,
+      messages,
+      invocations,
+      run,
+      events,
+      selectedInvocationId,
+      contexts,
+      t,
+    ],
   );
   const filtered = useMemo(
     () => filterTrace(rows, category, deferredQuery, t),
