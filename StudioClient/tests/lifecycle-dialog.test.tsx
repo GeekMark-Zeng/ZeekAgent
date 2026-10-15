@@ -121,7 +121,7 @@ it("retries uncertain deletion with the original request identity and version", 
   expect(mutation.mock.calls[1]).toEqual(mutation.mock.calls[0]);
   expect(
     await screen.findByText(
-      "Session hidden. Cleanup continues in the background.",
+      "Session hidden. Track progress or continue a failed cleanup from Session cleanup in the sidebar.",
     ),
   ).toBeTruthy();
 });

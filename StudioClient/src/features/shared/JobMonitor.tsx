@@ -23,6 +23,7 @@ export function JobMonitor({
   const { api, openAction, workspaceId, connected } = useClient();
   const job = useQuery("getJob", { path: { job_id: id } }, !!id);
   const status = text(job.row.status);
+  const cleanup = job.row.kind === "session_delete";
   const operations = useQuery(
     "listJobOperations",
     { path: { job_id: id } },
@@ -69,12 +70,14 @@ export function JobMonitor({
           <Badge>{status || "Loading…"}</Badge>
         </div>
         {job.error && <p className="error-panel">{job.error.message}</p>}
+        {cleanup && ["failed", "recovery_required"].includes(status) && (
+          <p className="muted small">
+            Cleanup failed. The session stays in Session cleanup so you can
+            inspect and continue it.
+          </p>
+        )}
         {records(job.row.diagnostics).map((diagnostic, index) => (
-          <p
-            className="error-panel"
-            data-no-i18n
-            key={`${diagnostic.code}:${index}`}
-          >
+          <p className="error-panel" key={`${diagnostic.code}:${index}`}>
             {text(diagnostic.message)}
           </p>
         ))}
@@ -89,6 +92,7 @@ export function JobMonitor({
         {["failed", "recovery_required"].includes(status) && (
           <Button
             icon="play"
+            iconOnly={cleanup ? false : undefined}
             disabled={!operations.loaded || !!operations.error || blocked}
             onClick={() =>
               openAction({
@@ -103,7 +107,7 @@ export function JobMonitor({
               })
             }
           >
-            Resume job
+            {cleanup ? "Continue cleanup" : "Resume job"}
           </Button>
         )}
         {job.row.kind === "index_rebuild" &&

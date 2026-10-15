@@ -231,6 +231,19 @@ export function SessionNavigation({
           data={sessions.data}
         />
       </div>
+      <button
+        className="explorer-nav"
+        onClick={() =>
+          client.openAction({
+            operation: "listWorkspaces",
+            initial: { tab: "Deleted sessions" },
+          })
+        }
+      >
+        <Glyph name="trash" />
+        Session cleanup
+        <Glyph name="chevron" size={14} />
+      </button>
     </Localized>
   );
 }

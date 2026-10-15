@@ -7,6 +7,7 @@ import { Localized } from "../../i18n";
 import { useModalFocus } from "../shared/use-modal-focus";
 import { LoadMore } from "../shared/LoadMore";
 import { WorkspaceActions } from "./WorkspaceActions";
+import { SessionCleanupLink } from "./SessionCleanupLink";
 import {
   useWorkspaceAvailability,
   directoryLabel,
@@ -14,7 +15,11 @@ import {
 
 export function WorkspaceManager() {
   const client = useClient();
-  const [tab, setTab] = useState("Archived");
+  const [tab, setTab] = useState(() =>
+    record(client.dialog?.initial).tab === "Deleted sessions"
+      ? "Deleted sessions"
+      : "Archived",
+  );
   const [search, setSearch] = useState("");
   const [sessionWorkspace, setSessionWorkspace] = useState("");
   const [busy, setBusy] = useState("");
@@ -62,11 +67,11 @@ export function WorkspaceManager() {
           className="modal large workspace-manager"
           role="dialog"
           aria-modal="true"
-          aria-label="Manage workspaces"
+          aria-label={sessions ? "Session cleanup" : "Manage workspaces"}
         >
           <header>
             <div>
-              <h2>Manage workspaces</h2>
+              <h2>{sessions ? "Session cleanup" : "Manage workspaces"}</h2>
               <p>Restore archived workspaces and inspect deleted records.</p>
             </div>
             <IconButton
@@ -94,6 +99,7 @@ export function WorkspaceManager() {
                 label="Refresh"
                 onClick={() => {
                   refreshAvailability();
+                  if (sessions) client.api.refresh("getJob");
                   void query.reload().catch(() => {});
                 }}
               />
@@ -176,17 +182,9 @@ export function WorkspaceManager() {
                   )}
                   {sessions &&
                     (row.deletion_job_id ? (
-                      <IconButton
-                        icon="activity"
-                        label="View cleanup job"
-                        onClick={() =>
-                          client.openAction({
-                            operation: "getJob",
-                            options: {
-                              path: { job_id: text(row.deletion_job_id) },
-                            },
-                          })
-                        }
+                      <SessionCleanupLink
+                        sessionId={text(row.id)}
+                        jobId={text(row.deletion_job_id)}
                       />
                     ) : (
                       !row.purged_at && (

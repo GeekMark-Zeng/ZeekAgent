@@ -242,7 +242,7 @@ export function ResourceDeleteDialog() {
               <p role="status">
                 {workspace
                   ? "Workspace deleted. The project folder was kept."
-                  : "Session hidden. Cleanup continues in the background."}
+                  : "Session hidden. Track progress or continue a failed cleanup from Session cleanup in the sidebar."}
               </p>
             )}
             {error && (
