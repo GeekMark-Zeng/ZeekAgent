@@ -12,7 +12,6 @@ import { Badge, Button, Glyph } from "../../ui";
 import { DataView } from "./DataView";
 import { ApprovalById, OperationResolution } from "./ResourceDecisions";
 import { Localized } from "../../i18n";
-import { SessionCleanupResult } from "../workspaces/SessionCleanupResult";
 export function JobMonitor({
   id,
   onComplete,
@@ -23,11 +22,11 @@ export function JobMonitor({
   const { api, openAction, workspaceId, connected } = useClient();
   const job = useQuery("getJob", { path: { job_id: id } }, !!id);
   const status = text(job.row.status);
-  const cleanup = job.row.kind === "session_delete";
+  const internal = job.row.kind === "session_delete";
   const operations = useQuery(
     "listJobOperations",
     { path: { job_id: id } },
-    !!id && ["failed", "recovery_required"].includes(status),
+    !!id && !internal && ["failed", "recovery_required"].includes(status),
   );
   const unknown = operations.rows.filter(
     (operation) => operation.status === "unknown",
@@ -41,6 +40,7 @@ export function JobMonitor({
   useEffect(() => {
     if (
       !id ||
+      internal ||
       !connected ||
       ["succeeded", "failed", "cancelled", "recovery_required"].includes(status)
     )
@@ -49,7 +49,7 @@ export function JobMonitor({
       void api.read("getJob", { path: { job_id: id } }, true).catch(() => {});
     }, 1200);
     return () => clearInterval(timer);
-  }, [api, id, status, connected]);
+  }, [api, id, status, connected, internal]);
   useEffect(() => {
     if (status === "succeeded") onComplete?.(result);
   }, [id, status]);
@@ -57,25 +57,18 @@ export function JobMonitor({
     if (["working_copy", "fork"].includes(text(job.row.kind)) && status)
       api.refresh("getWorkingCopy");
   }, [api, id, status, job.row.kind]);
+  if (internal) return null;
   return (
     <Localized>
       <div className="job-monitor" role="status">
         <div className="schema-heading">
           <strong>
             <Glyph name="activity" size={15} />
-            {job.row.kind === "session_delete"
-              ? "Session cleanup"
-              : text(job.row.kind, "Background job")}
+            {text(job.row.kind, "Background job")}
           </strong>
           <Badge>{status || "Loading…"}</Badge>
         </div>
         {job.error && <p className="error-panel">{job.error.message}</p>}
-        {cleanup && ["failed", "recovery_required"].includes(status) && (
-          <p className="muted small">
-            Cleanup failed. The session stays in Session cleanup so you can
-            inspect and continue it.
-          </p>
-        )}
         {records(job.row.diagnostics).map((diagnostic, index) => (
           <p className="error-panel" key={`${diagnostic.code}:${index}`}>
             {text(diagnostic.message)}
@@ -92,7 +85,6 @@ export function JobMonitor({
         {["failed", "recovery_required"].includes(status) && (
           <Button
             icon="play"
-            iconOnly={cleanup ? false : undefined}
             disabled={!operations.loaded || !!operations.error || blocked}
             onClick={() =>
               openAction({
@@ -107,7 +99,7 @@ export function JobMonitor({
               })
             }
           >
-            {cleanup ? "Continue cleanup" : "Resume job"}
+            Resume job
           </Button>
         )}
         {job.row.kind === "index_rebuild" &&
@@ -128,13 +120,9 @@ export function JobMonitor({
               Cancel indexing
             </Button>
           )}
-        {job.row.result !== undefined &&
-          job.row.result !== null &&
-          (job.row.kind === "session_delete" && status === "succeeded" ? (
-            <SessionCleanupResult result={result} />
-          ) : (
-            <DataView value={job.row.result} />
-          ))}
+        {job.row.result !== undefined && job.row.result !== null && (
+          <DataView value={job.row.result} />
+        )}
         {draft.schema_version === "zeek.workflow/1" && (
           <Button
             primary

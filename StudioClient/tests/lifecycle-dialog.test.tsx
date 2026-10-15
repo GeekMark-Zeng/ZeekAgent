@@ -93,13 +93,14 @@ it("explains workspace cascade scope and accepts a bodyless 204 response", async
   expect(mutation.mock.calls[0][1]?.body).toBeUndefined();
   await waitFor(() => expect(context.selectWorkspace).toHaveBeenCalledWith(""));
   expect(context.selectSession).toHaveBeenCalledWith("");
-  expect(
-    screen.getByText("Workspace deleted. The project folder was kept."),
-  ).toBeTruthy();
+  expect(context.closeDialog).toHaveBeenCalledOnce();
+  expect(context.notice).toHaveBeenCalledWith(
+    "Workspace deleted. The project folder was kept.",
+  );
 });
 
 it("retries uncertain deletion with the original request identity and version", async () => {
-  const { mutation } = setup("deleteSession");
+  const { context, mutation } = setup("deleteSession");
   mutation
     .mockRejectedValueOnce(
       new ServiceError({
@@ -119,11 +120,12 @@ it("retries uncertain deletion with the original request identity and version", 
   );
   await waitFor(() => expect(mutation).toHaveBeenCalledTimes(2));
   expect(mutation.mock.calls[1]).toEqual(mutation.mock.calls[0]);
-  expect(
-    await screen.findByText(
-      "Session hidden. Track progress or continue a failed cleanup from Session cleanup in the sidebar.",
-    ),
-  ).toBeTruthy();
+  await waitFor(() => expect(context.closeDialog).toHaveBeenCalledOnce());
+  expect(context.notice).toHaveBeenCalledWith("Session deleted.");
+  expect(screen.queryByText("Session cleanup")).toBeNull();
+  expect(vi.mocked(request).mock.calls.some(([op]) => op === "getJob")).toBe(
+    false,
+  );
 });
 
 it("shows blocking resources and keeps the selected workspace on conflict", async () => {
@@ -150,9 +152,35 @@ it("shows blocking resources and keeps the selected workspace on conflict", asyn
   fireEvent.click(confirm);
   expect(await screen.findByText("r1")).toBeTruthy();
   expect(context.selectWorkspace).not.toHaveBeenCalled();
+  expect(context.closeDialog).not.toHaveBeenCalled();
   expect(
     screen.getByRole("button", { name: "Refresh and review" }),
   ).toBeTruthy();
+});
+
+it("closes an already accepted deletion without starting or inspecting another cleanup job", async () => {
+  const { context, mutation } = setup("deleteSession");
+  mutation.mockRejectedValue(
+    new ServiceError({
+      code: "dependency_conflict",
+      status: 409,
+      retryable: false,
+      message: "Deletion already accepted.",
+      details: { service: { job_id: "original-job" } },
+    }),
+  );
+  const confirm = await screen.findByRole("button", { name: "Delete session" });
+  await waitFor(() =>
+    expect((confirm as HTMLButtonElement).disabled).toBe(false),
+  );
+  fireEvent.click(confirm);
+  await waitFor(() => expect(context.closeDialog).toHaveBeenCalledOnce());
+  expect(context.selectSession).toHaveBeenCalledWith("");
+  expect(context.notice).toHaveBeenCalledWith("Session deleted.");
+  expect(mutation).toHaveBeenCalledOnce();
+  expect(vi.mocked(request).mock.calls.some(([op]) => op === "getJob")).toBe(
+    false,
+  );
 });
 
 it("groups duplicate blocker cards while retaining distinct reasons", async () => {

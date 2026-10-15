@@ -49,14 +49,18 @@ function setup(rows = sessions, projects = workspaces) {
   );
   const context = clientContext({ selectedSessionId: "z1", connected: false });
   context.api.set("listSessions", { query: {} }, { items: rows });
-  render(
+  const content = (archived: boolean) => (
     <PreferencesProvider>
       <ClientTestContext value={context}>
-        <SessionNavigation workspaces={projects} />
+        <SessionNavigation workspaces={projects} archived={archived} />
       </ClientTestContext>
-    </PreferencesProvider>,
+    </PreferencesProvider>
   );
-  return context;
+  const view = render(content(false));
+  return {
+    ...context,
+    showArchived: (archived = true) => view.rerender(content(archived)),
+  };
 }
 
 it("groups interleaved sessions under workspace headings without row metadata", () => {
@@ -82,7 +86,7 @@ it("groups interleaved sessions under workspace headings without row metadata", 
 });
 
 it("moves every session of an archived workspace out of Active and into Archived", () => {
-  setup(
+  const context = setup(
     sessions,
     workspaces.map((workspace) => ({
       ...workspace,
@@ -92,7 +96,7 @@ it("moves every session of an archived workspace out of Active and into Archived
   expect(screen.queryByRole("heading", { name: "ZeekAgent" })).toBeNull();
   expect(screen.queryByRole("button", { name: "Fix tabs" })).toBeNull();
   expect(screen.getByRole("button", { name: "Design editor" })).toBeTruthy();
-  fireEvent.click(screen.getByRole("tab", { name: "Archived" }));
+  context.showArchived();
   const project = screen.getByRole("group", { name: "ZeekAgent" });
   expect(
     within(project).getByRole("button", { name: "Fix tabs" }),
@@ -129,7 +133,7 @@ it("responds immediately to workspace archive and restore results while preservi
     ),
   );
   expect(screen.queryByRole("button", { name: "Fix tabs" })).toBeNull();
-  fireEvent.click(screen.getByRole("tab", { name: "Archived" }));
+  context.showArchived();
   expect(screen.getByRole("button", { name: "Fix tabs" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "Archived review" })).toBeTruthy();
   act(() =>
@@ -141,7 +145,7 @@ it("responds immediately to workspace archive and restore results while preservi
   );
   expect(screen.queryByRole("button", { name: "Fix tabs" })).toBeNull();
   expect(screen.getByRole("button", { name: "Archived review" })).toBeTruthy();
-  fireEvent.click(screen.getByRole("tab", { name: "Active" }));
+  context.showArchived(false);
   expect(screen.getByRole("button", { name: "Fix tabs" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Archived review" })).toBeNull();
 });
@@ -165,7 +169,7 @@ it("applies the archive status of a workspace resolved outside the current works
   expect(
     screen.queryByRole("button", { name: "Older project task" }),
   ).toBeNull();
-  fireEvent.click(screen.getByRole("tab", { name: "Archived" }));
+  context.showArchived();
   expect(
     screen.getByRole("button", { name: "Older project task" }),
   ).toBeTruthy();

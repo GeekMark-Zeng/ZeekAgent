@@ -50,3 +50,22 @@ it("applies ordered job events after an accepted request", () => {
   jobs.observe({ job_id: "j", version: 3, status: "running" });
   expect(jobs.snapshot()[0]).toMatchObject({ version: 4, status: "succeeded" });
 });
+
+it("omits session cleanup from activity when receiving job records and events", () => {
+  const jobs = new JobRegistry();
+  jobs.observe({
+    job_id: "cleanup",
+    kind: "session_delete",
+    status: "queued",
+    version: 1,
+  });
+  jobs.observe({
+    id: "cleanup",
+    kind: "session_delete",
+    attempts: 1,
+    status: "succeeded",
+    version: 3,
+  });
+  jobs.observe({ job_id: "export", status: "queued" });
+  expect(jobs.snapshot().map((job) => job.id)).toEqual(["export"]);
+});

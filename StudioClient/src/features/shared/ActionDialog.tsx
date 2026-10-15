@@ -22,7 +22,6 @@ import { useModalFocus } from "./use-modal-focus";
 import { Localized } from "../../i18n";
 import { ServiceError } from "../../bridge/protocol";
 import { ResourceDeleteDialog } from "../workspaces/ResourceDeleteDialog";
-import { WorkspaceManager } from "../workspaces/WorkspaceManager";
 import { WorkspaceEditDialog } from "../workspaces/WorkspaceEditDialog";
 import {
   chooseDirectory,
@@ -43,7 +42,6 @@ export function ActionDialog() {
     dialog.options?.path?.provider_id
   )
     return <ProviderDeleteDialog key={dialog.options.path.provider_id} />;
-  if (dialog?.operation === "listWorkspaces") return <WorkspaceManager />;
   if (
     dialog?.operation === "patchWorkspace" &&
     dialog.options?.path?.workspace_id

@@ -12,7 +12,6 @@ import {
 } from "../../state/records";
 import { Localized } from "../../i18n";
 import { Button, Field, IconButton } from "../../ui";
-import { JobMonitor } from "../shared/JobMonitor";
 import { useModalFocus } from "../shared/use-modal-focus";
 import { DeletionBlockers } from "./DeletionBlockers";
 
@@ -32,7 +31,6 @@ export function ResourceDeleteDialog() {
   const [revision, setRevision] = useState(0);
   const [error, setError] = useState<Error | null>(null);
   const [accepted, setAccepted] = useState(false);
-  const [jobId, setJobId] = useState("");
   const attempt = useRef<RequestOptions | undefined>(undefined);
   const panel = useRef<HTMLElement>(null);
   const alive = useRef(true);
@@ -56,31 +54,15 @@ export function ResourceDeleteDialog() {
     setError(null);
     void (async () => {
       try {
-        let row: RecordValue;
-        try {
-          row = record(
-            await client.api.read(
-              workspace ? "getWorkspace" : "getSession",
-              { path: { [parameter]: id } },
-              true,
-            ),
-          );
-        } catch (error) {
-          if (
-            workspace ||
-            !(error instanceof ServiceError) ||
-            error.detail.status !== 404
-          )
-            throw error;
-          const rows = await client.api.list("listSessions", {
-            query: { deleted: true },
-          });
-          row = rows.find((item) => item.id === id) || {};
-          if (!row.id) throw error;
-        }
+        const row = record(
+          await client.api.read(
+            workspace ? "getWorkspace" : "getSession",
+            { path: { [parameter]: id } },
+            true,
+          ),
+        );
         if (!alive.current || generation.current !== stamp) return;
         setTarget(row);
-        if (row.deletion_job_id) setJobId(text(row.deletion_job_id));
         setReady(
           !!row.id &&
             typeof row.version === "number" &&
@@ -136,23 +118,31 @@ export function ResourceDeleteDialog() {
           latest.selectSession("");
       } else if (latest.selectedSessionId === id) latest.selectSession("");
     };
+    const finish = (result: RecordValue) => {
+      setAccepted(true);
+      setReady(false);
+      clearSelection();
+      client.dialog?.onSuccess?.(result);
+      client.closeDialog();
+      client.notice(
+        workspace
+          ? "Workspace deleted. The project folder was kept."
+          : "Session deleted.",
+      );
+    };
     try {
       const result = await client.api.mutate(operation, attempt.current);
       if (!alive.current || current.current.endpoint !== endpoint) return;
-      setAccepted(true);
-      setReady(false);
-      setJobId(text(record(result.data).job_id));
-      clearSelection();
-      client.dialog?.onSuccess?.(record(result.data));
+      finish(record(result.data));
     } catch (error) {
       if (!alive.current || current.current.endpoint !== endpoint) return;
       setError(error instanceof Error ? error : new Error(String(error)));
       if (error instanceof ServiceError) {
         const details = record(record(error.detail.details).service);
         if (!workspace && details.job_id) {
-          setJobId(text(details.job_id));
-          setReady(false);
-          clearSelection();
+          client.api.refresh("listSessions");
+          finish(details);
+          return;
         }
         if (
           error.detail.status &&
@@ -216,7 +206,7 @@ export function ResourceDeleteDialog() {
             )}
             <p className="lifecycle-explanation">
               {workspace
-                ? "All sessions in this workspace will also be hidden. The project folder is kept. Deleted records cannot be restored; private session data can be cleaned up separately."
+                ? "All sessions in this workspace will also be hidden. The project folder is kept. Deleted records cannot be restored."
                 : "This session will be hidden immediately. A background job permanently removes its private messages and attachments. Shared history and the original project folder are kept."}
             </p>
             {!workspace && (
@@ -238,26 +228,18 @@ export function ResourceDeleteDialog() {
                 Checking active work and uncertain operations…
               </p>
             )}
-            {accepted && (
-              <p role="status">
-                {workspace
-                  ? "Workspace deleted. The project folder was kept."
-                  : "Session hidden. Track progress or continue a failed cleanup from Session cleanup in the sidebar."}
-              </p>
-            )}
             {error && (
               <div className="error-panel" role="alert">
                 <strong>{error.message}</strong>
               </div>
             )}
             <DeletionBlockers rows={blockers} />
-            {!!jobId && <JobMonitor id={jobId} />}
           </div>
           <footer>
             <Button disabled={busy} onClick={close}>
               Close
             </Button>
-            {!accepted && !jobId && !ready && !loading && !!id && (
+            {!accepted && !ready && !loading && !!id && (
               <Button
                 icon="refresh"
                 onClick={() => {
@@ -268,7 +250,7 @@ export function ResourceDeleteDialog() {
                 Refresh and review
               </Button>
             )}
-            {!accepted && !jobId && (
+            {!accepted && (
               <Button
                 danger
                 icon="trash"

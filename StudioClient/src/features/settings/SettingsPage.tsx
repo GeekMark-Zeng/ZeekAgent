@@ -16,6 +16,7 @@ import { ProviderSettings } from "../providers/ProviderSettings";
 import { ModelAssignments } from "./ModelAssignments";
 import { MemorySettings } from "./MemorySettings";
 import { WorkspaceSettings } from "./WorkspaceSettings";
+import { ArchivedSessions } from "./ArchivedSessions";
 import { DefaultAgentMode } from "./DefaultAgentMode";
 import { request } from "../../bridge/channel-client";
 import { settingsChanges } from "./settings-draft";
@@ -98,6 +99,7 @@ export function SettingsPage({
               <OperationMenu groups={["Service", "Credentials", "Commands"]} />
               {tab !== "Providers & models" &&
                 tab !== "Workspace" &&
+                tab !== "Archived sessions" &&
                 (tab !== "General" || dirty) && (
                   <Button
                     primary
@@ -115,6 +117,7 @@ export function SettingsPage({
           items={[
             "General",
             "Workspace",
+            "Archived sessions",
             "Providers & models",
             "Model assignments",
             "Memory",
@@ -182,6 +185,10 @@ export function SettingsPage({
         ) : tab === "Providers & models" ? (
           <div className="settings-body provider-settings-body">
             <ProviderSettings />
+          </div>
+        ) : tab === "Archived sessions" ? (
+          <div className="settings-body">
+            <ArchivedSessions />
           </div>
         ) : tab === "Workspace" ? (
           <div className="settings-body">

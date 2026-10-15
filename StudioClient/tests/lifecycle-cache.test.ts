@@ -50,7 +50,7 @@ it("does not loop indefinitely when a replacement snapshot also expires", async 
   expect(request).toHaveBeenCalledTimes(2);
 });
 
-it("clears cached private resources after an accepted deletion and tracks cleanup", async () => {
+it("clears cached private resources after deletion without adding a cleanup activity", async () => {
   const api = new CoreApi();
   api.set(
     "getSession",
@@ -75,7 +75,95 @@ it("clears cached private resources after an accepted deletion and tracks cleanu
   expect(
     api.snapshot(api.key("listMessages", { path: { session_id: "s1" } })).data,
   ).toBeUndefined();
-  expect(api.jobs.snapshot()[0].id).toBe("cleanup");
+  expect(api.jobs.snapshot()).toEqual([]);
+  await api.observeJobEvent({
+    job_id: "cleanup",
+    status: "running",
+    version: 2,
+  });
+  expect(api.jobs.snapshot()).toEqual([]);
+  expect(request).toHaveBeenCalledTimes(1);
+});
+
+it("resolves an untyped cleanup event once without exposing it after reconnecting", async () => {
+  const api = new CoreApi();
+  vi.mocked(request).mockResolvedValue(
+    ok({
+      id: "cleanup",
+      kind: "session_delete",
+      attempts: 1,
+      status: "running",
+      version: 2,
+    }),
+  );
+  await api.observeJobEvent({
+    job_id: "cleanup",
+    status: "running",
+    version: 2,
+  });
+  await api.observeJobEvent({
+    job_id: "cleanup",
+    status: "succeeded",
+    version: 3,
+  });
+  expect(api.jobs.snapshot()).toEqual([]);
+  expect(request).toHaveBeenCalledExactlyOnceWith("getJob", {
+    path: { job_id: "cleanup" },
+  });
+});
+
+it("preserves ordinary job status updates after resolving their kind", async () => {
+  const api = new CoreApi();
+  vi.mocked(request).mockResolvedValue(
+    ok({
+      id: "export",
+      kind: "export",
+      attempts: 1,
+      status: "running",
+      version: 2,
+    }),
+  );
+  await api.observeJobEvent({
+    job_id: "export",
+    status: "succeeded",
+    version: 3,
+  });
+  expect(api.jobs.snapshot()).toEqual([
+    expect.objectContaining({
+      id: "export",
+      kind: "export",
+      status: "succeeded",
+      version: 3,
+    }),
+  ]);
+});
+
+it("discards job metadata and its pending event after switching services", async () => {
+  const api = new CoreApi();
+  let complete!: (value: ReturnType<typeof ok>) => void;
+  vi.mocked(request).mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        complete = resolve;
+      }),
+  );
+  const pending = api.observeJobEvent({
+    job_id: "old-export",
+    status: "running",
+    version: 2,
+  });
+  api.clear();
+  complete(
+    ok({
+      id: "old-export",
+      kind: "export",
+      attempts: 1,
+      status: "running",
+      version: 2,
+    }),
+  );
+  await pending;
+  expect(api.jobs.snapshot()).toEqual([]);
 });
 
 it("removes stale content when a resource is deleted in another client", async () => {

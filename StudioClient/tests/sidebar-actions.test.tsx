@@ -265,29 +265,15 @@ it("archives one session using its fresh version without selecting it", async ()
   );
 });
 
-it("restores an archived session from its own row", async () => {
-  const { mutate } = sidebar();
-  mutate.mockResolvedValue({
-    status: 200,
-    headers: {},
-    data: { id: "s2", title: "Old task", archived: false },
-  });
-  fireEvent.click(screen.getByRole("tab", { name: "Archived" }));
-  fireEvent.click(
-    within(screen.getByRole("group", { name: "Old task" })).getByRole(
-      "button",
-      { name: "Restore session" },
-    ),
-  );
-  await waitFor(() =>
-    expect(mutate).toHaveBeenCalledWith(
-      "patchSession",
-      expect.objectContaining({
-        path: { session_id: "s2" },
-        body: { archived: false },
-      }),
-    ),
-  );
+it("keeps the sidebar focused on active sessions without archive or cleanup navigation", () => {
+  sidebar();
+  expect(screen.getByRole("group", { name: "Fix login" })).toBeTruthy();
+  expect(screen.queryByRole("group", { name: "Old task" })).toBeNull();
+  expect(screen.queryByRole("tablist", { name: "Session list" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Session cleanup" })).toBeNull();
+  expect(
+    screen.queryByRole("button", { name: "Archived and deleted workspaces" }),
+  ).toBeNull();
 });
 
 it("keeps a session visible and reports an archive conflict", async () => {

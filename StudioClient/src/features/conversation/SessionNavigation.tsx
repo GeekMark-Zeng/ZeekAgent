@@ -17,28 +17,30 @@ import { useSessionWorkspaces } from "./use-session-workspaces";
 
 export function SessionNavigation({
   workspaces,
+  archived = false,
 }: {
   workspaces: RecordValue[];
+  archived?: boolean;
 }) {
   const client = useClient();
   const { api, workspaceId, selectedSessionId, page, connected } = client;
   const current = useRef(client);
   current.current = client;
-  const [archived, setArchived] = useState(false);
   const [filter, setFilter] = useState("");
   const [busy, setBusy] = useState<string[]>([]);
   const options = {
-    query: workspaceId ? { workspace_id: workspaceId } : {},
+    query: workspaceId && !archived ? { workspace_id: workspaceId } : {},
   };
   const sessions = useQuery("listSessions", options);
   const projects = useSessionWorkspaces(sessions.rows, workspaces);
   // Workspace archives affect presentation without rewriting each session's archive flag.
   useEffect(() => {
     if (connected) void api.read("listSessions", options, true).catch(() => {});
-  }, [api, workspaceId, connected]);
+  }, [api, workspaceId, connected, archived]);
   const rows = sessions.rows.filter((row) => {
     const workspace = projects.get(text(row.workspace_id));
     return (
+      !row.deleted_at &&
       !workspace?.deleted_at &&
       Boolean(row.archived || workspace?.archived) === archived &&
       nameOf(row)
@@ -60,7 +62,7 @@ export function SessionNavigation({
         id &&
         Boolean(workspace.archived) === archived &&
         !workspace.deleted_at &&
-        (!workspaceId || workspaceId === id) &&
+        (archived || !workspaceId || workspaceId === id) &&
         !groups.has(id)
       )
         groups.set(id, []);
@@ -107,29 +109,7 @@ export function SessionNavigation({
   };
   return (
     <Localized>
-      <div className="explorer-label">Sessions</div>
-      <div
-        className="session-list-tabs"
-        role="tablist"
-        aria-label="Session list"
-      >
-        <button
-          role="tab"
-          aria-selected={!archived}
-          onClick={() => setArchived(false)}
-        >
-          <Glyph name="sessions" size={14} />
-          Active
-        </button>
-        <button
-          role="tab"
-          aria-selected={archived}
-          onClick={() => setArchived(true)}
-        >
-          <Glyph name="archive" size={14} />
-          Archived
-        </button>
-      </div>
+      {!archived && <div className="explorer-label">Sessions</div>}
       <div className="session-list-search">
         <Glyph name="search" size={14} />
         <input
@@ -225,25 +205,15 @@ export function SessionNavigation({
                 : "Your conversations will appear here."}
           </p>
         )}
+        {!sessions.loaded && !sessions.error && (
+          <p role="status">Loading sessions…</p>
+        )}
         <LoadMore
           operation="listSessions"
           options={options}
           data={sessions.data}
         />
       </div>
-      <button
-        className="explorer-nav"
-        onClick={() =>
-          client.openAction({
-            operation: "listWorkspaces",
-            initial: { tab: "Deleted sessions" },
-          })
-        }
-      >
-        <Glyph name="trash" />
-        Session cleanup
-        <Glyph name="chevron" size={14} />
-      </button>
     </Localized>
   );
 }

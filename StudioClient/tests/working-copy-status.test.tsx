@@ -77,6 +77,29 @@ function setup(child: ReactNode, copy = failed, connected = false) {
   return { context, ...view };
 }
 
+it.each(["failed", "succeeded"])(
+  "omits the %s internal cleanup monitor and its counts",
+  (status) => {
+    const { context, container } = setup(<JobMonitor id="cleanup" />);
+    act(() =>
+      context.api.set(
+        "getJob",
+        { path: { job_id: "cleanup" } },
+        {
+          id: "cleanup",
+          kind: "session_delete",
+          status,
+          version: 3,
+          diagnostics: [{ code: "job_failed", message: "Cleanup details" }],
+          result: { messages_deleted: 500, artifacts_deleted: 200 },
+        },
+      ),
+    );
+    expect(container.textContent).toBe("");
+    expect(screen.queryByRole("button", { name: "Resume job" })).toBeNull();
+  },
+);
+
 it("does not claim a reply is queued before workspace state is known", () => {
   setup(<WorkingCopyNotice copyId="copy" copy={{}} />);
   expect(screen.queryByText("Preparing workspace")).toBeNull();

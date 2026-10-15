@@ -8,9 +8,13 @@ export interface TrackedJob {
 }
 export class JobRegistry {
   private jobs: TrackedJob[] = [];
+  private internalJobs = new Set<string>();
   private listeners = new Set<() => void>();
   private key = "";
   snapshot = () => this.jobs;
+  knowsKind = (id: string) =>
+    this.internalJobs.has(id) ||
+    this.jobs.some((job) => job.id === id && job.kind !== "Background job");
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);
     return () => {
@@ -21,9 +25,13 @@ export class JobRegistry {
     const key = `zeek-studio-jobs:${endpoint}`;
     if (key === this.key) return;
     this.key = key;
+    this.internalJobs.clear();
     try {
       this.jobs = JSON.parse(localStorage.getItem(key) || "[]")
-        .filter((row: TrackedJob) => typeof row.id === "string")
+        .filter(
+          (row: TrackedJob) =>
+            typeof row.id === "string" && row.kind !== "session_delete",
+        )
         .slice(0, 200);
     } catch {
       this.jobs = [];
@@ -43,6 +51,14 @@ export class JobRegistry {
       text(row.job_id) ||
       (row.kind && Object.hasOwn(row, "attempts") ? text(row.id) : "");
     if (id) {
+      if (row.kind === "session_delete") this.internalJobs.add(id);
+      if (this.internalJobs.has(id)) {
+        if (this.jobs.some((job) => job.id === id)) {
+          this.jobs = this.jobs.filter((job) => job.id !== id);
+          this.publish();
+        }
+        return;
+      }
       const previous = this.jobs.find((job) => job.id === id);
       const isJob = !!row.kind && Object.hasOwn(row, "attempts");
       const isAccepted = !!row.job_id && !row.id;

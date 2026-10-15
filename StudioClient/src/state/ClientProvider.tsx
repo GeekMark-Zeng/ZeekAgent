@@ -98,7 +98,9 @@ export function ClientProvider({ children }: { children: ReactNode }) {
               event.type === "stream_event" &&
               !event.event.type.endsWith(".delta")
             ) {
-              api.jobs.observe(event.event.payload);
+              if (event.event.type === "job.status")
+                void api.observeJobEvent(event.event.payload).catch(() => {});
+              else api.jobs.observe(event.event.payload);
               refresh.accept(event.event);
             }
           });

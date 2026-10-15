@@ -165,15 +165,13 @@ it("keeps workspace operations visible and preserves the separate workspace and 
       options: { path: { workspace_id: "w1" }, headers: { "If-Match": '"4"' } },
     }),
   );
-  for (const name of [
-    "Manage workspaces",
-    "Add workspace",
-    "Export workspace",
-    "Import workspace",
-  ])
+  for (const name of ["Add workspace", "Export workspace", "Import workspace"])
     expect(
       screen.getByRole("button", { name }).querySelector(".sr-only"),
     ).toBeNull();
+  expect(
+    screen.queryByRole("button", { name: "Manage workspaces" }),
+  ).toBeNull();
 });
 
 it("explains an empty workspace inventory without displaying configuration controls", () => {

@@ -27,6 +27,19 @@ export interface QueryState {
 const empty: QueryState = { loading: false, loaded: false };
 export class CoreApi {
   readonly jobs = new JobRegistry();
+  async observeJobEvent(value: unknown) {
+    const row = record(value);
+    const id = text(row.job_id);
+    if (!id) return;
+    const epoch = this.epoch;
+    // Status events have no job kind. Resolve it before exposing background work.
+    if (!this.jobs.knowsKind(id)) {
+      const job = await this.read("getJob", { path: { job_id: id } });
+      if (epoch !== this.epoch) return;
+      this.jobs.observe(job);
+    }
+    this.jobs.observe(row);
+  }
   private cache = new Map<string, QueryState>();
   private listeners = new Set<() => void>();
   private pending = new Map<string, Promise<unknown>>();
@@ -183,7 +196,11 @@ export class CoreApi {
       throw new Error(
         "The service connection changed. Check the previous service for this operation's result before retrying.",
       );
-    if (epoch === this.epoch) this.jobs.observe(response.data);
+    this.jobs.observe(
+      operation === "deleteSession"
+        ? { ...record(response.data), kind: "session_delete" }
+        : response.data,
+    );
     if (operation === "deleteWorkspace" || operation === "deleteSession") {
       this.inventoryRevision++;
       this.sessionStarts.clear();

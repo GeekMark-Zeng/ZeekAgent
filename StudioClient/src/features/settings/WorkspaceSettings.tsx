@@ -50,13 +50,6 @@ export function WorkspaceSettings() {
             </div>
             <div className="settings-action-row">
               <Button
-                icon="settings"
-                iconOnly={false}
-                onClick={() => openAction({ operation: "listWorkspaces" })}
-              >
-                Manage workspaces
-              </Button>
-              <Button
                 primary
                 icon="plus"
                 iconOnly={false}

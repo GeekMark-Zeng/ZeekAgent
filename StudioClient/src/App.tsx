@@ -183,11 +183,6 @@ export default function App() {
             <div className="workspace-heading">
               <span>Workspace</span>
               <div className="actions">
-                <IconButton
-                  icon="archive"
-                  label="Archived and deleted workspaces"
-                  onClick={() => openAction({ operation: "listWorkspaces" })}
-                />
                 <OpenWorkspaceButton compact />
               </div>
             </div>

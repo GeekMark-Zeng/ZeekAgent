@@ -1,0 +1,38 @@
+.archived-sessions .session-list {
+  overflow: visible;
+}
+.archived-sessions .session-list-search {
+  margin: 20px 0 12px;
+  max-width: 480px;
+  padding: 2px 10px;
+}
+.archived-sessions .session-filter {
+  flex: 1;
+}
+.archived-sessions .session-item {
+  border-color: var(--line);
+  margin: 6px 0;
+}
+.archived-sessions .session-open {
+  min-height: 42px;
+  padding-right: 68px;
+}
+.archived-sessions .session-copy strong {
+  font-size: 12px;
+}
+.archived-sessions .session-row-action,
+.archived-sessions .session-row-delete {
+  top: 8px;
+  opacity: 1;
+  pointer-events: auto;
+}
+.archived-sessions .session-row-action {
+  right: 34px;
+}
+.archived-sessions .session-row-delete {
+  right: 6px;
+}
+.archived-sessions .session-workspace-actions {
+  opacity: 1;
+  pointer-events: auto;
+}
