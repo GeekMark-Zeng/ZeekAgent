@@ -1,6 +1,6 @@
 ---
 status: historical
-reviewed: 2026-10-16
+reviewed: 2026-10-17
 ---
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
@@ -1931,3 +1931,11 @@ The affected documentation-index tests (8), contract tests (3), generation tests
 设置页移除运行活动秒数上限，只保留并发、单次工具调用超时及验证恢复等控制。同步清理中英文文案，按更新后的 Limits 规范重新生成桌面类型、schema、请求校验器和契约指纹；不保留仍可填写但不起作用的旧配置项。
 
 11 项设置页定向测试通过，覆盖单次工具超时继续可见、总时限输入消失和其他设置读写。TypeScript、163 个操作／340 个模型的契约校验及 849 项中文文案检查通过。未运行前端／Rust 全量套件或重建安装包；范围为设置与契约同步。服务端变更和 current-6 的新 profile 要求见[运行时长与防失控边界](../../implementation/core-service/agent-execution.md#运行时长与防失控边界)。
+
+## 2026-10-17：协作模块配置契约说明同步
+
+同步服务端 `ModulePlan`、`ModuleVerificationScope`、`ModulePipelinePlan` 的字段说明和额外输入示例，重新生成客户端 Schema 与契约指纹；HTTP 操作、字段结构和数据库格式不变。模型实际调用工具的完整示例和错误处理由 CoreService 提供，未增加前端配置流程。
+
+6 项客户端契约测试、生成一致性及 TypeScript 检查通过。后端原参数复现、纠错图和文件归属／隔离验证见[修复验收](../../verification/core-service/module-configuration-2026-10-17.md)。本批仅同步契约，不重跑无关前端全量测试。
+
+桌面开发版已重新构建并启动，4 项打包运行时测试通过，真实服务健康且加载新参数说明。沿用原 current-6 会话与 Provider 配置，项目文件经哈希核对未变；没有重置数据或自动恢复已取消任务。
