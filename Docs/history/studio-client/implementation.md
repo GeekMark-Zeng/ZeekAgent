@@ -7,6 +7,12 @@ reviewed: 2026-10-16
 
 # Implementation
 
+## S125：模块协作工具显示名称与图标（2026-10-16）
+
+为五个模块流水线工具补齐统一的英文名称、Unicode 转义中文及现有图标类别。会话工具摘要、轨迹和运行活动沿用 `toolPresentation`，显示“配置模块协作”“查看模块进度”“提交模块成果”“验收模块成果”“安排模块修复”，不再直接回退为原始下划线工具名。没有新增面板、网络接口或状态逻辑。
+
+TypeScript 类型检查、中文文案检查及 diff 格式检查通过。本次仅显示文案和图标映射，按测试规则不新增测试，也未运行全量测试。
+
 ## S124：模块验证流水线契约同步（2026-10-16）
 
 同步服务模型的 `Development.module_pipeline`、`AgentTaskContract.owner_key`、`AgentTask`／`AgentTaskSummary.module_inputs` 及八个模块合同／状态模型。沿用现有生成器更新 TypeScript 类型、schema 和契约摘要，机器契约版本保持 rc.85，操作／路径保持 163／123，模型数增加到 340。没有新增前端网络通道、独立模块面板或并发设置，仍通过 Rust 桥接现有 API。
