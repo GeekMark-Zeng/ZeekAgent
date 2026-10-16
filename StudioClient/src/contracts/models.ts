@@ -332,4 +332,12 @@ export interface Schemas {
   AgentTaskPage: import("./models/AgentTaskPage").AgentTaskPage;
   AgentTaskSummary: import("./models/AgentTaskSummary").AgentTaskSummary;
   ContextHistoryPage: import("./models/ContextHistoryPage").ContextHistoryPage;
+  ModulePlan: import("./models/ModulePlan").ModulePlan;
+  ModuleRelationship: import("./models/ModuleRelationship").ModuleRelationship;
+  ModuleVerificationScope: import("./models/ModuleVerificationScope").ModuleVerificationScope;
+  ModulePipelinePlan: import("./models/ModulePipelinePlan").ModulePipelinePlan;
+  ModuleDelivery: import("./models/ModuleDelivery").ModuleDelivery;
+  ModuleCheckRecord: import("./models/ModuleCheckRecord").ModuleCheckRecord;
+  ModuleRepairBatch: import("./models/ModuleRepairBatch").ModuleRepairBatch;
+  ModulePipelineState: import("./models/ModulePipelineState").ModulePipelineState;
 }

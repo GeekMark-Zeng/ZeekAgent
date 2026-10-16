@@ -1,11 +1,17 @@
 ---
 status: historical
-reviewed: 2026-10-14
+reviewed: 2026-10-16
 ---
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
 # Implementation
+
+## S124：模块验证流水线契约同步（2026-10-16）
+
+同步服务模型的 `Development.module_pipeline`、`AgentTaskContract.owner_key`、`AgentTask`／`AgentTaskSummary.module_inputs` 及八个模块合同／状态模型。沿用现有生成器更新 TypeScript 类型、schema 和契约摘要，机器契约版本保持 rc.85，操作／路径保持 163／123，模型数增加到 340。没有新增前端网络通道、独立模块面板或并发设置，仍通过 Rust 桥接现有 API。
+
+生成一致性检查、六项契约测试及 TypeScript 类型检查通过。本客户端切片只改变生成契约；开发／验证的交错执行和安全门禁由 CoreService 提供，行为及真实模型性能未测边界见[模块验证实现](../../implementation/core-service/module-verification.md)。未运行客户端全量测试。
 
 ## S123：停止并删除会话与关联活动可见性（2026-10-16）
 
