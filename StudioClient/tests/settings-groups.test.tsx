@@ -24,7 +24,6 @@ const limits = {
   subagents_per_run: 5,
   concurrent_model_requests: 10,
   tool_timeout_seconds: 120,
-  run_active_seconds: 3600,
   event_retention_days: 7,
   checkpoints_per_thread: 100,
   database_backups: 5,
@@ -95,6 +94,9 @@ it("separates execution limits from data retention settings", () => {
   expect(
     screen.getByRole("spinbutton", { name: "Tool timeout seconds" }),
   ).toBeTruthy();
+  expect(
+    screen.queryByRole("spinbutton", { name: "Run active seconds" }),
+  ).toBeNull();
   expect(
     screen.queryByRole("spinbutton", { name: "Event retention days" }),
   ).toBeNull();

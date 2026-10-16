@@ -23,7 +23,7 @@ export const serviceSections: Record<string, SettingsSection[]> = {
     {
       title: "Task execution",
       description:
-        "Control parallel work and how long tools and runs may execute.",
+        "Control parallel work and how long individual tools may execute.",
       fields: [
         field(
           "limits.subagents_per_run",
@@ -39,12 +39,6 @@ export const serviceSections: Record<string, SettingsSection[]> = {
           "limits.tool_timeout_seconds",
           "Tool timeout seconds",
           "Time available to one tool call.",
-          "seconds",
-        ),
-        field(
-          "limits.run_active_seconds",
-          "Run active seconds",
-          "Active execution time for a run.",
           "seconds",
         ),
       ],
