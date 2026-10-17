@@ -22,6 +22,7 @@ const tools: Record<string, [string, IconName]> = {
   send_agent_task_message: ["Send task message", "chat"],
   cancel_agent_task: ["Cancel agent task", "close"],
   report_agent_blocked: ["Report task blocker", "warning"],
+  record_collaboration_route: ["Record collaboration route", "graph"],
   configure_module_pipeline: ["Configure module collaboration", "graph"],
   get_module_pipeline: ["Inspect module progress", "checklist"],
   publish_module_delivery: ["Submit module delivery", "files"],
