@@ -20,6 +20,69 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
+it("explains a retained step safeguard after reload and continues the same checkpoint", async () => {
+  localStorage.setItem(
+    "zeek-studio-appearance",
+    JSON.stringify({ language: "en" }),
+  );
+  const context = clientContext();
+  const run = {
+    id: "budget-run",
+    turn_id: "turn",
+    status: "paused",
+    version: 4,
+    generation: 1,
+    checkpoint_sync: "confirmed",
+    checkpoint_ref: { checkpoint_id: "saved" },
+    phases: [
+      {
+        phase: "verify",
+        generation: 1,
+        status: "failed",
+        details: {
+          diagnostic: {
+            code: "graph_step_budget_exhausted",
+            details: { scope: "agent", step_limit: 10000 },
+          },
+        },
+      },
+    ],
+  };
+  bridge.request.mockImplementation(async (operation) => ({
+    status: 200,
+    headers: {},
+    data: operation === "getRun" ? { ...run, version: 5 } : { run_id: run.id },
+  }));
+  render(
+    <PreferencesProvider>
+      <ClientTestContext value={context}>
+        <RunFailureNotice run={run} />
+      </ClientTestContext>
+    </PreferencesProvider>,
+  );
+  expect(screen.getByText("Run paused")).toBeTruthy();
+  expect(screen.getByText(/execution step safeguard/i)).toBeTruthy();
+  expect(screen.queryByText("Run failed")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Restart task" })).toBeNull();
+  fireEvent.click(
+    screen.getByRole("button", { name: "Continue from checkpoint" }),
+  );
+  await waitFor(() =>
+    expect(bridge.request).toHaveBeenCalledWith(
+      "resumeRun",
+      expect.objectContaining({
+        path: { run_id: run.id },
+        body: {
+          expected_version: 5,
+          expected_generation: 1,
+          action: "continue",
+          checkpoint_ref: run.checkpoint_ref,
+        },
+      }),
+    ),
+  );
+});
+
 it("continues the original checkpoint and keeps restart as a separate action", async () => {
   localStorage.setItem(
     "zeek-studio-appearance",

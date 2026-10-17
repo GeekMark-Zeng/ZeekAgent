@@ -103,6 +103,12 @@
   margin: 10px 0 14px;
   line-height: 1.6;
 }
+.run-budget-notice {
+  border-color: var(--line);
+}
+.run-budget-notice .run-failure-heading {
+  color: var(--text);
+}
 @media (max-width: 760px) {
   .message.user {
     max-width: 95%;

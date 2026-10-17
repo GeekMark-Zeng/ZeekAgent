@@ -1,5 +1,5 @@
 import { useClient } from "../../state/client-context";
-import { records, text, type RecordValue } from "../../state/records";
+import { record, records, text, type RecordValue } from "../../state/records";
 import { Button, Glyph } from "../../ui";
 import { Localized, useTranslation } from "../../i18n";
 import { CheckpointActions } from "./CheckpointActions";
@@ -7,7 +7,6 @@ import { CheckpointActions } from "./CheckpointActions";
 export function RunFailureNotice({ run }: { run: RecordValue }) {
   const { openAction } = useClient();
   const t = useTranslation();
-  if (run.status !== "failed") return null;
   const failedPhase = records(run.phases)
     .filter(
       (phase) =>
@@ -15,6 +14,11 @@ export function RunFailureNotice({ run }: { run: RecordValue }) {
         (!phase.generation || phase.generation === run.generation),
     )
     .at(-1);
+  const budgetPaused =
+    run.status === "paused" &&
+    record(record(failedPhase?.details).diagnostic).code ===
+      "graph_step_budget_exhausted";
+  if (run.status !== "failed" && !budgetPaused) return null;
   // The live terminal event includes a reason; saved snapshots retain phase reasons.
   const reason = text(run.reason) || text(failedPhase?.reason);
   const capabilityFailure = reason.includes(
@@ -22,12 +26,21 @@ export function RunFailureNotice({ run }: { run: RecordValue }) {
   );
   return (
     <Localized>
-      <section className="run-failure-notice" role="alert">
+      <section
+        className={`run-failure-notice${budgetPaused ? " run-budget-notice" : ""}`}
+        role="alert"
+      >
         <div className="run-failure-heading">
-          <Glyph name="warning" size={18} />
-          <strong>Run failed</strong>
+          <Glyph name={budgetPaused ? "pause" : "warning"} size={18} />
+          <strong>{budgetPaused ? "Run paused" : "Run failed"}</strong>
         </div>
-        {reason ? (
+        {budgetPaused ? (
+          <p>
+            The execution step safeguard paused this run. Progress is saved.
+            Review the latest actions and reconcile unknown results before
+            continuing.
+          </p>
+        ) : reason ? (
           <p data-no-i18n>{t(reason)}</p>
         ) : (
           <p>
@@ -52,7 +65,7 @@ export function RunFailureNotice({ run }: { run: RecordValue }) {
             })
           }
         >
-          View failure details
+          {budgetPaused ? "View execution details" : "View failure details"}
         </Button>
       </section>
     </Localized>

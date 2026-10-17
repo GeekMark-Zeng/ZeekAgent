@@ -30,7 +30,8 @@ export function CheckpointActions({ run }: { run: RecordValue }) {
       if (
         latest.id !== run.id ||
         latest.generation !== run.generation ||
-        latest.status !== "failed" ||
+        latest.status !== run.status ||
+        !["failed", "paused"].includes(text(latest.status)) ||
         latest.checkpoint_sync !== "confirmed" ||
         !latest.checkpoint_ref
       ) {
@@ -73,23 +74,27 @@ export function CheckpointActions({ run }: { run: RecordValue }) {
           >
             {busy ? "Checking checkpoint…" : "Continue from checkpoint"}
           </Button>
-          <Button
-            icon="refresh"
-            disabled={!connected || busy || !run.turn_id}
-            onClick={() =>
-              openAction({
-                operation: "retryTurn",
-                options: { path: { turn_id: text(run.turn_id) } },
-                initial: { retry_of_run_id: run.id },
-              })
-            }
-          >
-            Restart task
-          </Button>
+          {run.status === "failed" && (
+            <Button
+              icon="refresh"
+              disabled={!connected || busy || !run.turn_id}
+              onClick={() =>
+                openAction({
+                  operation: "retryTurn",
+                  options: { path: { turn_id: text(run.turn_id) } },
+                  initial: { retry_of_run_id: run.id },
+                })
+              }
+            >
+              Restart task
+            </Button>
+          )}
         </div>
-        <p className="muted small">
-          Restart creates a new execution and may repeat completed work.
-        </p>
+        {run.status === "failed" && (
+          <p className="muted small">
+            Restart creates a new execution and may repeat completed work.
+          </p>
+        )}
         {problem && (
           <>
             <p role="status" data-no-i18n>
