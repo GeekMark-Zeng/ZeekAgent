@@ -1,5 +1,4 @@
 {
-  "Record collaboration route": "\u786e\u5b9a\u534f\u4f5c\u8def\u7ebf",
   "Configure module collaboration": "\u914d\u7f6e\u6a21\u5757\u534f\u4f5c",
   "Inspect module progress": "\u67e5\u770b\u6a21\u5757\u8fdb\u5ea6",
   "Submit module delivery": "\u63d0\u4ea4\u6a21\u5757\u6210\u679c",
@@ -53,6 +52,5 @@
   "Abandon selected task": "\u653e\u5f03\u9009\u4e2d\u7684\u4efb\u52a1",
   "Abandon Development": "\u653e\u5f03\u5f00\u53d1\u4efb\u52a1",
   "Send task message": "\u53d1\u9001\u4efb\u52a1\u6d88\u606f",
-  "Switch safely. Following tasks will keep the selected mode.": "\u5b89\u5168\u5207\u6362\u6a21\u5f0f\uff0c\u540e\u7eed\u4efb\u52a1\u5c06\u6cbf\u7528\u6240\u9009\u6a21\u5f0f\u3002",
-  "UltraBuild and Build share this limit across developers and read-only specialists. The main agent is separate.": "UltraBuild \u548c Build \u7684 developer \u4e0e\u53ea\u8bfb\u4e13\u5bb6\u5171\u7528\u6b64\u4e0a\u9650\uff0c\u4e3b Agent \u53e6\u8ba1\u3002"
+  "Switch safely. Following tasks will keep the selected mode.": "\u5b89\u5168\u5207\u6362\u6a21\u5f0f\uff0c\u540e\u7eed\u4efb\u52a1\u5c06\u6cbf\u7528\u6240\u9009\u6a21\u5f0f\u3002"
 }

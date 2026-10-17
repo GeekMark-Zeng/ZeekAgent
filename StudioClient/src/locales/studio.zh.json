@@ -132,7 +132,6 @@
   "Set entry node": "\u8bbe\u4e3a\u5165\u53e3\u8282\u70b9",
   "Set to none": "\u8bbe\u4e3a\u7a7a\u503c",
   "Set value": "\u8bbe\u7f6e\u503c",
-  "Skills and specialists": "\u6280\u80fd\u4e0e\u4e13\u7528 Agent",
   "Studio": "Studio",
   "Subgraph path": "\u5b50\u56fe\u8def\u5f84",
   "Submit answer": "\u63d0\u4ea4\u56de\u7b54",
@@ -552,5 +551,6 @@
   "Choose a directory outside service storage.": "\u8bf7\u9009\u62e9\u670d\u52a1\u6570\u636e\u76ee\u5f55\u4e4b\u5916\u7684\u9879\u76ee\u76ee\u5f55\u3002",
   "Capture a snapshot to review file differences.": "\u6355\u83b7\u5f53\u524d\u6587\u4ef6\u7684\u53d8\u66f4\uff0c\u96c6\u4e2d\u67e5\u770b\u5dee\u5f02\u3002",
   "This data directory cannot be opened by the current service. Existing files were preserved. Use a new data directory.": "\u5f53\u524d\u670d\u52a1\u65e0\u6cd5\u6253\u5f00\u6b64\u6570\u636e\u76ee\u5f55\u3002\u539f\u6709\u6587\u4ef6\u5df2\u4fdd\u7559\uff0c\u8bf7\u4f7f\u7528\u65b0\u7684\u6570\u636e\u76ee\u5f55\u3002",
-  "The context window includes input and output. CoreService chooses an output budget for each request within the model ceiling and reserves that budget before checking input.": "\u4e0a\u4e0b\u6587\u7a97\u53e3\u5305\u542b\u8f93\u5165\u548c\u8f93\u51fa\u3002CoreService \u4f1a\u5728\u6a21\u578b\u80fd\u529b\u4e0a\u9650\u5185\u4e3a\u6bcf\u6b21\u8bf7\u6c42\u5206\u914d\u8f93\u51fa\u9884\u7b97\uff0c\u5e76\u6309\u6b64\u8ba1\u7b97\u53ef\u7528\u8f93\u5165\u7a7a\u95f4\u3002"
+  "The context window includes input and output. CoreService chooses an output budget for each request within the model ceiling and reserves that budget before checking input.": "\u4e0a\u4e0b\u6587\u7a97\u53e3\u5305\u542b\u8f93\u5165\u548c\u8f93\u51fa\u3002CoreService \u4f1a\u5728\u6a21\u578b\u80fd\u529b\u4e0a\u9650\u5185\u4e3a\u6bcf\u6b21\u8bf7\u6c42\u5206\u914d\u8f93\u51fa\u9884\u7b97\uff0c\u5e76\u6309\u6b64\u8ba1\u7b97\u53ef\u7528\u8f93\u5165\u7a7a\u95f4\u3002",
+  "Skills and task delegation": "\u6280\u80fd\u4e0e\u4efb\u52a1\u59d4\u6d3e"
 }

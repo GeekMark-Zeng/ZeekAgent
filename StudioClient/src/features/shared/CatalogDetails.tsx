@@ -46,11 +46,11 @@ export function CatalogDetails({
               <MarkdownMessage text={text(definition.system_prompt)} />
               <h4>Effective tools</h4>
               <DataView value={row.effective_tools} />
-              <h4>Skills and specialists</h4>
+              <h4>Skills and task delegation</h4>
               <DataView
                 value={{
                   skills: definition.skills,
-                  sub_agents: definition.sub_agents,
+                  delegation: definition.delegation,
                   model_ref: definition.model_ref,
                 }}
               />

@@ -13,21 +13,18 @@ const noTools: ServiceEvent[] = [];
 export const MessageView = memo(function MessageView({
   message,
   activeTools = noTools,
-  hideDelegations = false,
   hideTools = false,
   toolDetails = false,
 }: {
   message: RecordValue;
   activeTools?: ServiceEvent[];
-  hideDelegations?: boolean;
   hideTools?: boolean;
   toolDetails?: boolean;
 }) {
   const blocks = records(message.content_blocks).filter(
     (block) =>
       block.type !== "reasoning" &&
-      !(hideTools && ["tool_call", "tool_result"].includes(text(block.type))) &&
-      !(hideDelegations && text(block.tool_name) === "delegate_task"),
+      !(hideTools && ["tool_call", "tool_result"].includes(text(block.type))),
   );
   if (!blocks.length) return null;
   return (

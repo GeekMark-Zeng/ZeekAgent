@@ -49,10 +49,7 @@ print(json.dumps({
             for path in (source / "src/builtin/skills").glob("*/SKILL.md")
         })
         self.assertGreaterEqual(len(actual["skills"]), 5)
-        self.assertEqual(set(actual["roles"]), {
-            "ultrabuild", "deepbuild", "developer",
-            "code-reviewer", "architect", "tester", "researcher", "devops",
-        })
+        self.assertEqual(set(actual["roles"]), {"ultrabuild", "deepbuild"})
         self.assertEqual(actual["modules"], {
             path.relative_to(source / "src").as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
             for path in (source / "src").rglob("*.py")

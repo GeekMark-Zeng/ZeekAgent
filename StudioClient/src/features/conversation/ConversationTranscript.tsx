@@ -129,7 +129,7 @@ export function ConversationTranscript({
     return agentExecutionStatus(item, task, run, connected, streamState);
   };
   const name = (item: RecordValue) =>
-    text(item.agent_ref, "Agent").replace(/^builtin:/, "");
+    text(item.title) || text(item.agent_ref, "Agent").replace(/^builtin:/, "");
   const open = (id: string) => {
     setTabs((previous) =>
       previous.includes(id) ? previous : [...previous, id],

@@ -340,4 +340,6 @@ export interface Schemas {
   ModuleCheckRecord: import("./models/ModuleCheckRecord").ModuleCheckRecord;
   ModuleRepairBatch: import("./models/ModuleRepairBatch").ModuleRepairBatch;
   ModulePipelineState: import("./models/ModulePipelineState").ModulePipelineState;
+  DelegationPolicy: import("./models/DelegationPolicy").DelegationPolicy;
+  CommandInput: import("./models/CommandInput").CommandInput;
 }

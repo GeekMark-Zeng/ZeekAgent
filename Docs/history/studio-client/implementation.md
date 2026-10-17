@@ -7,6 +7,12 @@ reviewed: 2026-10-17
 
 # Implementation
 
+## 2026-10-18：通用工作任务、契约同步与独立 current-7 启动
+
+客户端按 Invocation.title 展示工作任务名称，消息、轨迹和上下文归属使用同一标题，普通目录节点保留原名称回退。目录详情使用 delegation.enabled/template_refs；删除旧同步委派、路线登记的显示映射及无用属性。同步 rc.86 的通用任务合同、执行绑定、命令检查、模块渐进覆盖与共享修复账本契约。网络仍通过原 Rust 桥接，没有新增 React 直连。
+
+31 项受影响客户端交互、6 项契约及 852 项中文标签检查通过。TypeScript、Vite 和 Tauri debug 构建通过；Sidecar 4 个用例通过，准备与实际运行目录均逐模块比对当前源码。用户选择独立 current-7 profile：实际启动窗口响应、服务健康、数据库检查均通过，仅有两个内置主 Agent，初始会话和 Provider 为空；原 current-6 目录 585 个文件前后核对一致。详细结果和服务端 343 个不同定向场景见[本轮验收](../../verification/core-service/generic-work-agents-2026-10-18.md)。未获得全量套件通过结论，也没有将机制验证冒充真实模型提速。
+
 ## 2026-10-17：协作路线工具显示
 
 为 `record_collaboration_route` 补齐“确定协作路线”中英文名称及现有协作图标。沿用会话、轨迹的统一工具呈现，没有新增操作面板或用户模式选择。此切片仅增加显示映射和翻译；按测试规则不新增测试，类型、中文文案和构建检查随[本轮优化验收](../../verification/core-service/ultrabuild-duration-2026-10-17.md)记录。

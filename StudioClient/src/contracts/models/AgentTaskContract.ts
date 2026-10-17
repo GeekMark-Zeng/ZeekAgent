@@ -1,3 +1,3 @@
 // Generated from CoreService OpenAPI. Do not edit.
 import type { Schemas } from "../models";
-export type AgentTaskContract = { "agent"?: string; "task": string; "context"?: string; "acceptance_criteria": Array<string>; "non_goals"?: Array<string>; "writable_paths"?: Array<string>; "depends_on"?: Array<string>; "images"?: Array<Schemas["InputImageBlock"]>; "result_format"?: "summary" | "verification"; "owner_key"?: (string | null) };
+export type AgentTaskContract = { "title": string; "purpose": "analysis" | "implementation" | "verification"; "template_ref"?: (string | null); "requested_capabilities"?: (Array<"file_read" | "file_edit" | "validation" | "web_read" | "artifact_read" | "skill_read"> | null); "task": string; "context"?: string; "acceptance_criteria": Array<string>; "non_goals"?: Array<string>; "writable_paths"?: Array<string>; "owner_key"?: (string | null); "depends_on"?: Array<string>; "images"?: Array<Schemas["InputImageBlock"]> };

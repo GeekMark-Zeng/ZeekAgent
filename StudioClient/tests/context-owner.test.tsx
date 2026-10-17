@@ -28,14 +28,16 @@ const children: RecordValue[] = [
   {
     id: "child-a",
     kind: "subagent",
-    agent_ref: "builtin:tester",
+    agent_ref: "task:focused-check",
+    title: "Check physics",
     status: "succeeded",
     created_at: "2026-10-11T12:00:00Z",
   },
   {
     id: "child-b",
     kind: "subagent",
-    agent_ref: "builtin:tester",
+    agent_ref: "task:focused-check",
+    title: "Check physics",
     status: "running",
     created_at: "2026-10-11T12:05:00Z",
   },
@@ -111,7 +113,7 @@ it("labels the displayed owner without an independent selector and preserves ses
   rerender("s", children, "child-a");
   expect(
     screen.getByRole("group", { name: "Context owner" }).textContent,
-  ).toContain("tester · 1");
+  ).toContain("Check physics · 1");
   expect(screen.getByText("child-model")).toBeTruthy();
   expect(screen.queryByText("main-model")).toBeNull();
   expect(screen.queryByRole("button", { name: "Clear context" })).toBeNull();
@@ -174,7 +176,7 @@ it("identifies an unresolved current Agent without showing another Agent's data"
   view.rerender("s", children, "child-b");
   expect(
     screen.getByRole("group", { name: "Context owner" }).textContent,
-  ).toContain("tester · 2");
+  ).toContain("Check physics · 2");
 });
 it("does not use an invocation revision when the session mutation version is unavailable", () => {
   const { client } = setup();

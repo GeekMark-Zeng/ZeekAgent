@@ -52,7 +52,8 @@ it.each([
                 run_id: "r1",
                 kind: "subagent",
                 status: invocation,
-                agent_ref: "developer",
+                agent_ref: "task:t1",
+                title: "Implement controls",
               },
             ]}
             tasks={[{ id: "t1", invocation_id: "i1", status: "running" }]}
@@ -61,7 +62,7 @@ it.each([
       </PreferencesProvider>,
     );
     fireEvent.click(
-      screen.getByRole("button", { name: "Open agent output: developer" }),
+      screen.getByRole("button", { name: "Open agent output: Implement controls" }),
     );
     expect(screen.getByText(label)).toBeTruthy();
     expect(container.querySelector(".agent-spinner")).toBeNull();
@@ -94,7 +95,8 @@ it.each([
                 id: "i1",
                 kind: "subagent",
                 status: "running",
-                agent_ref: "developer",
+                agent_ref: "task:t1",
+                title: "Implement controls",
               },
             ]}
             tasks={[
@@ -105,7 +107,7 @@ it.each([
       </PreferencesProvider>,
     );
     fireEvent.click(
-      screen.getByRole("button", { name: "Open agent output: developer" }),
+      screen.getByRole("button", { name: "Open agent output: Implement controls" }),
     );
     expect(screen.getByText(label)).toBeTruthy();
     expect(screen.queryByText("Running")).toBeNull();
