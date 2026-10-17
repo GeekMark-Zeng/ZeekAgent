@@ -1,6 +1,6 @@
 ---
 status: historical
-reviewed: 2026-10-17
+reviewed: 2026-10-18
 ---
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
@@ -1955,3 +1955,9 @@ The affected documentation-index tests (8), contract tests (3), generation tests
 6 项客户端契约测试、生成一致性及 TypeScript 检查通过。后端原参数复现、纠错图和文件归属／隔离验证见[修复验收](../../verification/core-service/module-configuration-2026-10-17.md)。本批仅同步契约，不重跑无关前端全量测试。
 
 桌面开发版已重新构建并启动，4 项打包运行时测试通过，真实服务健康且加载新参数说明。沿用原 current-6 会话与 Provider 配置，项目文件经哈希核对未变；没有重置数据或自动恢复已取消任务。
+
+## 2026-10-18：恢复默认开发启动与全量验收
+
+按用户授权移除专用 current-7 临时启动脚本，默认 `core-dev` 数据库初始化为 current-7，不创建旧库备份。配置文件、既有备份及工作区项目文件保留；可选 profile 继续用于隔离测试，正常启动不依赖它。最终通过资源管理器打开重新构建的开发客户端，拥有的服务明确使用默认目录，健康和窗口响应正常，会话为空。Provider 声明可从保留的配置加载，数据库凭据需要重新配置。
+
+全量 Vitest 发现会话读取与活动读取菜单图标相同，修正活动图标并定向复验。更新模块覆盖说明的生成契约，以及 Rust 集成测试服务的任务约束结构化响应，保留真实模型请求、恢复和去重断言。客户端全量 686 项 Vitest、15 项 Node、35 项 Rust 默认测试及额外 14 项本地集成通过；4 项 Sidecar 检查通过，最终随包与实际运行副本均核对全部服务源码、技能和内置模式。TypeScript、契约与构建检查通过。服务端修复、4,730 项通过及 8 项环境跳过的完整范围见[本轮验收](../../verification/core-service/current7-default-full-regression-2026-10-18.md)。

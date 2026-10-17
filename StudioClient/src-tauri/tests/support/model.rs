@@ -57,10 +57,13 @@ pub async fn model_server(
                 let title_request = request["messages"]
                     .to_string()
                     .contains("Generate a concise conversation title");
+                let intent_request = request["response_format"].to_string().contains("IntentDecision");
                 if request["stream"] == true {
                     let _=stream.write_all(b"HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nConnection: close\r\n\r\n").await;
                     let chunks = if title_request {
                         vec![r#"{"title":"Native session title"}"#]
+                    } else if intent_request {
+                        vec![r#"{"intent":"question","complexity":"simple","estimated_files":0,"needs_verification":false,"reason":"The fixture asks for a native channel response.","task_constraint":{"action":"keep","evidence":"","write_scope":null,"release_ids":[],"question":""}}"#]
                     } else {
                         vec![
                             "## Native channel\n\n",
