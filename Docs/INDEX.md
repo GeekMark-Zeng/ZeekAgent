@@ -93,7 +93,7 @@ Source documents: 212. SHA-256 values use LF-normalized content.
 | [Build Mode Evolution](history/core-service/build-mode-evolution.md) | historical | 2026-10-13 | f8ab8d431ed1 |
 | [CoreService 当前能力、API 与内置 Provider 清单](history/core-service/capability-evolution.md) | historical | 2026-10-13 | c57f7bfeed43 |
 | [Context Execution Evolution](history/core-service/context-execution-evolution.md) | historical | 2026-10-13 | 278cf6f466d6 |
-| [Implementation](history/core-service/implementation.md) | historical | 2026-10-18 | b52a1981d4e8 |
+| [Implementation](history/core-service/implementation.md) | historical | 2026-10-19 | cb6d092261ae |
 | [Workflow Evolution](history/core-service/workflow-evolution.md) | historical | 2026-10-13 | 1ca1db76f7c8 |
 | [Workspace Tool Evolution](history/core-service/workspace-tool-evolution.md) | historical | 2026-10-13 | a3f12a7e6c27 |
 
@@ -339,7 +339,7 @@ Source documents: 212. SHA-256 values use LF-normalized content.
 | [UltraBuild 同等复杂度小游戏：优化后真实对照](verification/core-service/ultrabuild-comparison-2026-10-18.md) | current | 2026-10-18 | 9af871fa92dc |
 | [UltraBuild 收敛、环境预检与阶段耗时实测](verification/core-service/ultrabuild-convergence-2026-10-18.md) | current | 2026-10-18 | 710b1a62882b |
 | [UltraBuild 三小时任务耗时分析与优化验收](verification/core-service/ultrabuild-duration-2026-10-17.md) | historical | 2026-10-17 | 38a6bb25731c |
-| [首次实现：额外模型调用分析与优化验证](verification/core-service/ultrabuild-first-implementation-2026-10-19.md) | current | 2026-10-19 | 7f76ee9b4f99 |
+| [首次实现：额外模型调用分析与优化验证](verification/core-service/ultrabuild-first-implementation-2026-10-19.md) | current | 2026-10-19 | d53f91e4a36a |
 | [UltraBuild 质量与效率优化：实现、测量和边界](verification/core-service/ultrabuild-optimization-2026-10-13.md) | historical | 2026-10-13 | 07e8ffb0fa7c |
 | [UltraBuild 回执复用与真实客户端小游戏验收](verification/core-service/ultrabuild-receipt-reuse-2026-10-18.md) | current | 2026-10-18 | 8874e10f3b5e |
 | [复验输入复用与模型耗时分析](verification/core-service/ultrabuild-review-latency-2026-10-18.md) | current | 2026-10-18 | ce6a580b7a31 |
