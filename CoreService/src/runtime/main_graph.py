@@ -22,6 +22,7 @@ from zeekagent.runtime.build_progress import BuildProgressMiddleware
 from zeekagent.runtime.context import ContextAssembler
 from zeekagent.runtime.coordination_progress import CoordinationProgress, CoordinationProgressState
 from zeekagent.runtime.file_tools import FileToolMiddleware
+from zeekagent.runtime.final_response_context import FinalResponseContext
 from zeekagent.runtime.model_observer import ModelObserver
 
 if TYPE_CHECKING:
@@ -408,6 +409,7 @@ def build_main_graph(
                 model,
                 tools=[],
                 middleware=[
+                    FinalResponseContext(),
                     *[item for item in middleware if not isinstance(item, FileToolMiddleware)],
                     UserDecisionMiddleware(journal.database, run, settle_user_completion),
                 ],

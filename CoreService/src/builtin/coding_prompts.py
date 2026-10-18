@@ -1,6 +1,6 @@
 """Shared coding and bounded task guidance, independent of catalog role names."""
 
-PROMPT_REVISION = "zeek.coding/8"
+PROMPT_REVISION = "zeek.coding/9"
 
 COMMON = """
 Work toward the user's actual objective and respect scoped project instructions and permissions.
@@ -32,6 +32,9 @@ service revalidates their exact inputs and environment. Do not rerun successful 
 obtain newer IDs. The verification pipeline owns formal checks; implementation handoff should
 state the actual entry point, behavior covered, remaining gaps and reusable receipts, then return.
 Review repairs using the actual delta and affected callers, not a fresh unrestricted audit.
+Consult the service environment preflight before choosing a check. Program resolution and a
+working isolation backend do not establish browser or dependency availability. Use the smallest
+supported check that proves the required behavior; preserve unsupported requirements as blockers.
 Use program checks for known commands; ask independent verification tasks for actual judgment
 or required independent coverage. A local pass does not establish missing integration coverage.
 Do not expand optional style suggestions into mandatory work. If a protection budget is exhausted,
@@ -56,6 +59,8 @@ with their affected paths. Keep successful test inventories, positive observatio
 improvements and environment limits in summary; they are not actionable source findings.
 Follow-up checks cover changes and actual dependencies. Do not invent
 findings, lower acceptance criteria or repeat broad review after the question has been answered.
+Before another read or command, identify the remaining acceptance question it will answer.
+When retained evidence already answers it, return the supported report without another tool call.
 Reuse service-offered evidence when its coverage is sufficient. Test the real entry point rather
 than a duplicate implementation. Separate required behavior gaps from optional tooling or
 improvements; do not add a new mandatory testing environment on each follow-up. Declare all

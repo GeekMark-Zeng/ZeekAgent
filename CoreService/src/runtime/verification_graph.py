@@ -82,7 +82,13 @@ def build_verification_graph(
                 "checks": {
                     name: {
                         key: item["report"].get(key)
-                        for key in ("status", "process_ids", "affected_paths", "dependency_paths")
+                        for key in (
+                            "status",
+                            "findings",
+                            "process_ids",
+                            "affected_paths",
+                            "dependency_paths",
+                        )
                     }
                     for name, item in state["reports"].items()
                 },
@@ -255,6 +261,9 @@ def build_verification_graph(
         reason = (
             "Verification could not obtain a stable file snapshot."
             if state["status"] == "unstable"
+            else "Verification remains unchanged after repair; no new input or evidence "
+            "justifies another automatic repair."
+            if state.get("repaired_evidence") == evidence_identity(state)
             else "Verification is blocked by missing or invalid evidence."
             if state["status"] == "blocked"
             else "Verification still fails after the configured automatic repair limit."
@@ -302,6 +311,7 @@ def build_verification_graph(
             state["status"] == "failed"
             and state["original_paths"]
             and state["repairs"] < backend.max_repairs
+            and state.get("repaired_evidence") != evidence_identity(state)
         ):
             return "repair"
         if (

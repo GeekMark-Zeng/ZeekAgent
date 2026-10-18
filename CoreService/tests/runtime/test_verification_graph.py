@@ -167,6 +167,26 @@ async def test_fourth_failed_verification_pauses_without_a_fourth_automatic_repa
     assert len(backend.pauses) == 1
 
 
+async def test_unchanged_failure_after_a_noop_repair_returns_the_blocker_once():
+    async def check(backend, selected, state):
+        return report("failed")
+
+    backend = Backend(check)
+
+    async def unchanged_repair(state):
+        backend.repairs += 1
+        return state["messages"]
+
+    backend.repair = unchanged_repair
+    result = await execute(backend, [("tests", "test")])
+    assert result["status"] == "incomplete"
+    assert backend.repairs == 1
+    assert backend.calls == ["tests", "tests"]
+    assert len(backend.pauses) == 1
+    assert "unchanged" in backend.pauses[0]
+    assert result["reports"]["tests"]["report"]["status"] == "failed"
+
+
 @pytest.mark.parametrize("behavior", ["blocked", "unstable"])
 async def test_missing_evidence_or_continuous_file_changes_cannot_start_an_unbounded_loop(behavior):
     async def check(backend, selected, state):
