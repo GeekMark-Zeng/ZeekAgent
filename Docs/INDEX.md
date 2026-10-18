@@ -336,7 +336,7 @@ Source documents: 211. SHA-256 values use LF-normalized content.
 | [MCP／工作流原工具恢复修复与验收](verification/core-service/tool-resume-2026-10-17.md) | historical | 2026-10-17 | 9f578a03f94b |
 | [会话轨迹、上下文误压缩与摘要恢复验证](verification/core-service/trace-summary-recovery-2026-10-13.md) | historical | 2026-10-13 | b1ac5ffaa28c |
 | [UltraBuild 网页小游戏实测评价与后续修复](verification/core-service/ultrabuild-assessment-2026-10-18.md) | current | 2026-10-18 | eb206cc0b634 |
-| [UltraBuild 同等复杂度小游戏：优化后真实对照](verification/core-service/ultrabuild-comparison-2026-10-18.md) | current | 2026-10-18 | 592063191143 |
+| [UltraBuild 同等复杂度小游戏：优化后真实对照](verification/core-service/ultrabuild-comparison-2026-10-18.md) | current | 2026-10-18 | 9af871fa92dc |
 | [UltraBuild 收敛、环境预检与阶段耗时实测](verification/core-service/ultrabuild-convergence-2026-10-18.md) | current | 2026-10-18 | 710b1a62882b |
 | [UltraBuild 三小时任务耗时分析与优化验收](verification/core-service/ultrabuild-duration-2026-10-17.md) | historical | 2026-10-17 | 38a6bb25731c |
 | [UltraBuild 质量与效率优化：实现、测量和边界](verification/core-service/ultrabuild-optimization-2026-10-13.md) | historical | 2026-10-13 | 07e8ffb0fa7c |

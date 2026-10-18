@@ -109,3 +109,7 @@ Computer Use 在真实 Edge 打开新 `file://` 页面，观察开始、鼠标�
 有界工具、通用预览和 UTF-8 输出 12 项通过；最终答复投影及精确读取 11 项通过。三项真实进程回执测试最初在执行器沙箱中进入核对，随后仅复跑这三项，在正常 Windows 环境通过，继续覆盖当前快照可复用、检查前变化及检查中变化必须拒绝，未放宽隔离。最终提示保留测试 Provider 用于识别最终阶段的文字标记。
 
 按最终修改执行 Ruff、受影响源码严格类型及文档索引检查。未运行无关全量套件或为本报告重跑游戏命令。指定任务证据保存在 Git 忽略的 `.dev/studio-client/reports/ultrabuild-comparison-{baseline,real-game,metrics}-2026-10-18.json`；不提交数据库、私有原始会话或推理正文。
+
+源码与报告已提交 `26902e7`。正常开发构建成功（Vite 7.59 秒、Rust 33.77 秒），资源目录及实际 debug 运行目录各 692 个 Python 模块均与当前源码逐字节一致。确认无活动任务、进程、作业或未知操作后正常退出并重启，未使用独立 profile；健康接口返回 `status=ok`、`storage=ready`、诊断为空。沿用 current-8 原数据，不重置已有会话或 Provider。构建日志为 `.dev/studio-client/logs/ultrabuild-comparison-build.log`，装配证据为 `.dev/studio-client/reports/ultrabuild-comparison-package-2026-10-18.json`。临时采集脚本已删除，仅保留本地证据。
+
+Computer Use 重开原会话，确认成功状态、两次验收和 8 分 6 秒耗时仍保留。只读核对原 Run 仍为 33 次模型尝试、两个验证任务及 25 个成功效果操作，没有新建执行或重放效果；原 16 个文件哈希最后复核仍全部不变。
