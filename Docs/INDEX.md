@@ -93,7 +93,7 @@ Source documents: 207. SHA-256 values use LF-normalized content.
 | [Build Mode Evolution](history/core-service/build-mode-evolution.md) | historical | 2026-10-13 | f8ab8d431ed1 |
 | [CoreService 当前能力、API 与内置 Provider 清单](history/core-service/capability-evolution.md) | historical | 2026-10-13 | c57f7bfeed43 |
 | [Context Execution Evolution](history/core-service/context-execution-evolution.md) | historical | 2026-10-13 | 278cf6f466d6 |
-| [Implementation](history/core-service/implementation.md) | historical | 2026-10-18 | d2a6b7999229 |
+| [Implementation](history/core-service/implementation.md) | historical | 2026-10-18 | 369b9a53db6c |
 | [Workflow Evolution](history/core-service/workflow-evolution.md) | historical | 2026-10-13 | 1ca1db76f7c8 |
 | [Workspace Tool Evolution](history/core-service/workspace-tool-evolution.md) | historical | 2026-10-13 | a3f12a7e6c27 |
 
@@ -236,7 +236,7 @@ Source documents: 207. SHA-256 values use LF-normalized content.
 | [清空有效上下文与消息操作](implementation/core-service/context-controls.md) | current | 2026-10-13 | d4ec901e6f9d |
 | [通用工作 Agent、私有变更与统一验证](implementation/core-service/generic-work-agents.md) | current | 2026-10-18 | 4ada65384bd9 |
 | [本地模型输出速率](implementation/core-service/model-output-rates.md) | current | 2026-10-15 | d4faf7d80a0d |
-| [UltraBuild 架构协作与模块验证流水线](implementation/core-service/module-verification.md) | current | 2026-10-18 | 346f397ebeee |
+| [UltraBuild 架构协作与模块验证流水线](implementation/core-service/module-verification.md) | current | 2026-10-18 | 4effd9016e22 |
 | [Provider 能力组合、SDK 升级与验证](implementation/core-service/provider-capability-compatibility.md) | current | 2026-10-18 | 863c8b14b5c4 |
 | [Provider、模型与 SDK：当前实现](implementation/core-service/provider-runtime.md) | current | 2026-10-18 | ec6d9c07bcaf |
 | [会话模型思考强度](implementation/core-service/session-model-settings.md) | current | 2026-10-13 | acf132410228 |
