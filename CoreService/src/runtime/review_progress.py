@@ -19,7 +19,6 @@ from zeekagent.runtime.task_failures import TaskModelFailure
 
 # These trigger report synthesis, not failure or truncation of a model response.
 REVIEW_EVIDENCE_CALLS = 12
-REVIEW_EVIDENCE_TOKENS = 65536
 REVIEW_REPEATED_CYCLES = 6
 
 
@@ -172,8 +171,6 @@ class ReviewProgressMiddleware(AgentMiddleware[AgentState[Any], Any]):
         reason = (
             "repeated_unchanged_observations"
             if cycles >= REVIEW_REPEATED_CYCLES
-            else "evidence_output_budget"
-            if facts.output_tokens >= REVIEW_EVIDENCE_TOKENS
             else "evidence_call_budget"
             if facts.model_calls >= REVIEW_EVIDENCE_CALLS
             else ""

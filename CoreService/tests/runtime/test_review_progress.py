@@ -27,7 +27,6 @@ from zeekagent.domain.runs import Usage
 from zeekagent.domain.serialization import content_digest
 from zeekagent.runtime.review_progress import (
     REVIEW_EVIDENCE_CALLS,
-    REVIEW_EVIDENCE_TOKENS,
     ReviewProgressMiddleware,
     review_facts,
 )
@@ -107,6 +106,28 @@ async def record_output(driver, invocation, key, output_tokens=1, *, failed=Fals
     )
 
 
+async def test_large_token_usage_does_not_close_a_productive_review(execution):
+    runs, driver, invocation = await reviewer_journal(execution)
+    await record_output(driver, invocation, "productive-evidence", 200_000)
+    tools = [{"name": "read_file"}]
+    middleware = ReviewProgressMiddleware(runs.database, invocation.id)
+
+    async def handler(request):
+        assert request.tools == tools
+        assert "Review synthesis boundary" not in str(request.system_message)
+        return ModelResponse(result=[AIMessage(content="Continue checking the affected caller.")])
+
+    result = await middleware.awrap_model_call(
+        ModelRequest(
+            model=FakeListChatModel(responses=[]),
+            messages=[HumanMessage(content="Check the implementation and affected caller.")],
+            tools=tools,
+        ),
+        handler,
+    )
+    assert result.result[0].text == "Continue checking the affected caller."
+
+
 async def test_native_checkpoint_recovery_does_not_refresh_review_synthesis_budget(execution):
     runs, driver, invocation = await reviewer_journal(execution)
     for index in range(REVIEW_EVIDENCE_CALLS):
@@ -164,9 +185,10 @@ async def test_native_checkpoint_recovery_does_not_refresh_review_synthesis_budg
     assert (await restored.aget_state(config)).values["messages"] == checkpoint.values["messages"]
 
 
-async def test_large_output_synthesis_preserves_blocked_report_and_bounded_format_repair(execution):
+async def test_call_synthesis_preserves_blocked_report_and_bounded_format_repair(execution):
     runs, driver, invocation = await reviewer_journal(execution)
-    await record_output(driver, invocation, "large-evidence", REVIEW_EVIDENCE_TOKENS)
+    for index in range(REVIEW_EVIDENCE_CALLS):
+        await record_output(driver, invocation, f"evidence-{index}")
     original_context = await ContextService(runs.database).get(invocation_id=invocation.id)
     middleware = ReviewProgressMiddleware(
         runs.database, invocation.id, report_name="VerificationReport"
@@ -187,7 +209,7 @@ async def test_large_output_synthesis_preserves_blocked_report_and_bounded_forma
         nonlocal calls
         calls += 1
         assert request.tools == []
-        assert "evidence_output_budget" in str(request.system_message)
+        assert "evidence_call_budget" in str(request.system_message)
         assert request.model_settings == {"max_tokens": 8192}
         assert "Confirmed defect" in str(request.messages)
         return ModelResponse(

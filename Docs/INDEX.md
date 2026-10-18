@@ -236,7 +236,7 @@ Source documents: 207. SHA-256 values use LF-normalized content.
 | [清空有效上下文与消息操作](implementation/core-service/context-controls.md) | current | 2026-10-13 | d4ec901e6f9d |
 | [通用工作 Agent、私有变更与统一验证](implementation/core-service/generic-work-agents.md) | current | 2026-10-18 | 4ada65384bd9 |
 | [本地模型输出速率](implementation/core-service/model-output-rates.md) | current | 2026-10-15 | d4faf7d80a0d |
-| [UltraBuild 架构协作与模块验证流水线](implementation/core-service/module-verification.md) | current | 2026-10-18 | af232bda86cd |
+| [UltraBuild 架构协作与模块验证流水线](implementation/core-service/module-verification.md) | current | 2026-10-18 | 346f397ebeee |
 | [Provider 能力组合、SDK 升级与验证](implementation/core-service/provider-capability-compatibility.md) | current | 2026-10-18 | 863c8b14b5c4 |
 | [Provider、模型与 SDK：当前实现](implementation/core-service/provider-runtime.md) | current | 2026-10-18 | ec6d9c07bcaf |
 | [会话模型思考强度](implementation/core-service/session-model-settings.md) | current | 2026-10-13 | acf132410228 |
@@ -244,7 +244,7 @@ Source documents: 207. SHA-256 values use LF-normalized content.
 | [流式消息存储与搜索去重](implementation/core-service/stream-storage.md) | current | 2026-10-13 | a78f89a5fb4b |
 | [工作任务候选缓存与存储回收](implementation/core-service/task-cache-retention.md) | current | 2026-10-18 | 561aba949b47 |
 | [Build 与 UltraBuild 自动任务约束](implementation/core-service/task-constraints.md) | current | 2026-10-17 | 73aefe7194d8 |
-| [可用性验证阶段：移除应用层 Token 预算](implementation/core-service/token-budget-removal.md) | current | 2026-10-18 | eed97a11ef0b |
+| [可用性验证阶段：移除应用层 Token 预算](implementation/core-service/token-budget-removal.md) | current | 2026-10-18 | 7bb1d1fca653 |
 | [模型工具参数、示例与校验反馈](implementation/core-service/tool-contracts.md) | current | 2026-10-17 | 32f7173aebcc |
 | [工作区、文件工具与执行隔离：当前实现](implementation/core-service/workspace-and-tools.md) | current | 2026-10-13 | dd71dd234407 |
 | [工作区目录状态与重新关联（rc.76）](implementation/core-service/workspace-availability.md) | current | 2026-10-13 | 97a641008cd9 |
@@ -335,7 +335,7 @@ Source documents: 207. SHA-256 values use LF-normalized content.
 | [全工具示例与校验反馈复查](verification/core-service/tool-contracts-2026-10-17.md) | historical | 2026-10-17 | b0a7c3f502a5 |
 | [MCP／工作流原工具恢复修复与验收](verification/core-service/tool-resume-2026-10-17.md) | historical | 2026-10-17 | 9f578a03f94b |
 | [会话轨迹、上下文误压缩与摘要恢复验证](verification/core-service/trace-summary-recovery-2026-10-13.md) | historical | 2026-10-13 | b1ac5ffaa28c |
-| [UltraBuild 三小时任务耗时分析与优化验收](verification/core-service/ultrabuild-duration-2026-10-17.md) | historical | 2026-10-17 | 50377beba642 |
+| [UltraBuild 三小时任务耗时分析与优化验收](verification/core-service/ultrabuild-duration-2026-10-17.md) | historical | 2026-10-17 | 38a6bb25731c |
 | [UltraBuild 质量与效率优化：实现、测量和边界](verification/core-service/ultrabuild-optimization-2026-10-13.md) | historical | 2026-10-13 | 07e8ffb0fa7c |
 | [UltraBuild 回执复用与真实客户端小游戏验收](verification/core-service/ultrabuild-receipt-reuse-2026-10-18.md) | current | 2026-10-18 | 8874e10f3b5e |
 | [用户执行的发布验收](verification/core-service/user-acceptance.md) | historical | 2026-10-13 | 9339785b31c5 |
