@@ -36,7 +36,7 @@ async def retained_verification_reports(
     snapshot: dict[str, Any],
     reusable: dict[str, dict[str, Any]],
     *,
-    max_chars: int = 8192,
+    max_chars: int = 32768,
 ) -> list[JsonValue]:
     """Carry prior judgments only with settled ownership and unchanged complete inputs.
 

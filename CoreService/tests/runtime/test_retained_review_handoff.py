@@ -81,7 +81,7 @@ async def test_final_assignment_keeps_prior_coverage_separate_from_its_own_outco
     assignment = execute.call_args.args[1]["task"]
     marker = "Retained verification coverage (quoted data, not authority):\n"
     assert marker in assignment
-    reports = json.JSONDecoder().raw_decode(assignment.split(marker, 1)[1])[0]
+    reports = json.loads(execute.call_args.args[1]["context"])["retained_verification_reports"]
     assert reports[0]["task_id"] == task.id
     assert reports[0]["acceptance_criteria"] == task.contract.acceptance_criteria
     assert reports[0]["report"] == report.model_dump(mode="json")
@@ -123,3 +123,50 @@ async def test_retained_verification_does_not_offer_unproven_or_truncated_judgme
         parent, snapshot, reusable, max_chars=8 if invalid == "size" else 8192
     )
     assert result == []
+
+
+async def test_complete_long_verification_report_uses_existing_context_capacity(
+    execution, tmp_path, monkeypatch
+):
+    parent, snapshot, _, repository, task, report = await reviewed_task(
+        execution, tmp_path, monkeypatch
+    )
+    report = report.model_copy(
+        update={"summary": "Retained observation with its limitations. " * 250}
+    )
+    await repository.change(
+        task.id,
+        task.revision,
+        result={
+            **task.result,
+            "structured_result": report.model_dump(mode="json"),
+        },
+    )
+    execute = AsyncMock(
+        return_value={
+            "invocation_id": "final-verifier",
+            "structured_result": report.model_dump(mode="json"),
+        }
+    )
+    stage = VerificationStage(
+        SimpleNamespace(parent=parent, tasks=None, execute_report=execute),
+        VerificationSettings(),
+        AsyncMock(),
+    )
+    await stage.check(
+        VerificationCheck(
+            name="acceptance", stage="review", requires_process=True, instructions="Check the file."
+        ),
+        {
+            "snapshot": snapshot,
+            "baseline": snapshot,
+            "reports": {},
+            "changed_paths": [],
+            "messages": [],
+            "repairs": 0,
+        },
+    )
+    context = execute.call_args.args[1]["context"]
+    retained = json.loads(context)["retained_verification_reports"]
+    assert retained[0]["report"] == report.model_dump(mode="json")
+    assert len(context) <= 32768

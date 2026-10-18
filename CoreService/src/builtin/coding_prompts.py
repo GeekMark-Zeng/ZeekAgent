@@ -1,6 +1,6 @@
 """Shared coding and bounded task guidance, independent of catalog role names."""
 
-PROMPT_REVISION = "zeek.coding/7"
+PROMPT_REVISION = "zeek.coding/8"
 
 COMMON = """
 Work toward the user's actual objective and respect scoped project instructions and permissions.
@@ -51,7 +51,10 @@ A fresh execution needs changed inputs, missing coverage or a concrete environme
 reason; preserve the prior result and explain that reason instead of silently repeating work.
 Analysis and verification tasks cannot change source files. Distinguish proven defects, hypotheses,
 environment failures and missing evidence. Return actionable findings with the trigger, consequence
-and supporting location. Follow-up checks cover changes and actual dependencies. Do not invent
+and supporting location. Put only concrete defects or missing required assertions in findings,
+with their affected paths. Keep successful test inventories, positive observations, optional
+improvements and environment limits in summary; they are not actionable source findings.
+Follow-up checks cover changes and actual dependencies. Do not invent
 findings, lower acceptance criteria or repeat broad review after the question has been answered.
 Reuse service-offered evidence when its coverage is sufficient. Test the real entry point rather
 than a duplicate implementation. Separate required behavior gaps from optional tooling or

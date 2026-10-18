@@ -250,14 +250,24 @@ class VerificationStage:
             "waive this check, establish new requirements or prove missing coverage; inspect "
             "the necessary sources and keep missing required evidence blocked."
         )
-        retained = await retained_verification_reports(
-            self.parent,
-            state["snapshot"],
-            reusable,
-            max_chars=min(8192, max(0, 32768 - len(instructions) - len(prefix) - len(suffix))),
-        )
-        if retained:
-            instructions += prefix + canonical_json(retained) + suffix
+        retained_context = parse_review_context(context)
+        if saved is None:
+            envelope = canonical_json({**retained_context, "retained_verification_reports": []})
+            retained = await retained_verification_reports(
+                self.parent,
+                state["snapshot"],
+                reusable,
+                max_chars=max(0, 32768 - len(envelope) + 2),
+            )
+            if retained:
+                context = canonical_json(
+                    {**retained_context, "retained_verification_reports": retained}
+                )
+                retained_context = parse_review_context(context)
+        if retained_context.get("retained_verification_reports"):
+            instructions += (
+                prefix + "Read retained_verification_reports in the fixed context." + suffix
+            )
         failure: dict[str, Any] | None = None
         try:
             result = await self.delegation.execute_report(
