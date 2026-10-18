@@ -94,3 +94,9 @@ it("does not show a historical unfinished phase as running after its run failed"
   expect(screen.queryByText("In progress")).toBeNull();
   expect(screen.getByText("Interrupted")).toBeTruthy();
 });
+
+it("uses the service repair number without counting the first repair as the second", () => {
+  setup([{ ...phase, phase: "fix", iteration: 1 }]);
+  expect(screen.getByText("Repair 1")).toBeTruthy();
+  expect(screen.queryByText("Repair 2")).toBeNull();
+});

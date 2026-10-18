@@ -61,7 +61,7 @@ export function PhaseTimings({ run }: { run: RecordValue }) {
               const timing = record(record(phase.details).timing);
               const measured = timing.start_observed === true;
               const current = ["running", "queued"].includes(text(run.status))
-                ? "In progress"
+                ? "Running"
                 : ["paused", "waiting_input", "waiting_approval"].includes(
                       text(run.status),
                     )
@@ -74,7 +74,7 @@ export function PhaseTimings({ run }: { run: RecordValue }) {
                   <th scope="row">
                     {t(names[text(phase.phase)] || text(phase.phase))}
                     {number(phase.iteration) > 0
-                      ? ` ${number(phase.iteration) + 1}`
+                      ? ` ${number(phase.iteration) + (phase.phase === "fix" ? 0 : 1)}`
                       : ""}
                   </th>
                   <td>
