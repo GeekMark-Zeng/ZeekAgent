@@ -59,5 +59,16 @@
   "System instruction tokens": "\u7cfb\u7edf\u6307\u4ee4 Token",
   "Conversation tokens": "\u4f1a\u8bdd\u5185\u5bb9 Token",
   "Tool definition tokens": "\u5de5\u5177\u5b9a\u4e49 Token",
-  "Response format tokens": "\u54cd\u5e94\u683c\u5f0f Token"
+  "Response format tokens": "\u54cd\u5e94\u683c\u5f0f Token",
+  "Stage timings": "\u9636\u6bb5\u8017\u65f6",
+  "Stage": "\u9636\u6bb5",
+  "Wall time": "\u5899\u949f\u65f6\u95f4",
+  "Model time / calls": "\u6a21\u578b\u8017\u65f6 / \u6b21\u6570",
+  "Tool time / calls": "\u5de5\u5177\u8017\u65f6 / \u6b21\u6570",
+  "Other / waiting": "\u5176\u4ed6 / \u7b49\u5f85",
+  "Implementation": "\u5b9e\u73b0",
+  "Verification": "\u9a8c\u8bc1",
+  "Repair": "\u4fee\u590d",
+  "Final response": "\u6700\u7ec8\u7b54\u590d",
+  "Parallel model and tool times overlap. Stages can overlap; do not add their durations. Other time includes waiting and unclassified work.": "\u5e76\u884c\u6a21\u578b\u4e0e\u5de5\u5177\u8017\u65f6\u5b58\u5728\u91cd\u53e0\u3002\u9636\u6bb5\u4e5f\u53ef\u80fd\u91cd\u53e0\uff0c\u4e0d\u80fd\u76f4\u63a5\u76f8\u52a0\u3002\u5176\u4ed6\u65f6\u95f4\u5305\u542b\u7b49\u5f85\u4e0e\u672a\u5f52\u7c7b\u7684\u5de5\u4f5c\u3002"
 }

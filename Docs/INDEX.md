@@ -93,7 +93,7 @@ Source documents: 208. SHA-256 values use LF-normalized content.
 | [Build Mode Evolution](history/core-service/build-mode-evolution.md) | historical | 2026-10-13 | f8ab8d431ed1 |
 | [CoreService 当前能力、API 与内置 Provider 清单](history/core-service/capability-evolution.md) | historical | 2026-10-13 | c57f7bfeed43 |
 | [Context Execution Evolution](history/core-service/context-execution-evolution.md) | historical | 2026-10-13 | 278cf6f466d6 |
-| [Implementation](history/core-service/implementation.md) | historical | 2026-10-18 | e21dec5db88a |
+| [Implementation](history/core-service/implementation.md) | historical | 2026-10-18 | b8a1fb129ce9 |
 | [Workflow Evolution](history/core-service/workflow-evolution.md) | historical | 2026-10-13 | 1ca1db76f7c8 |
 | [Workspace Tool Evolution](history/core-service/workspace-tool-evolution.md) | historical | 2026-10-13 | a3f12a7e6c27 |
 
@@ -223,20 +223,20 @@ Source documents: 208. SHA-256 values use LF-normalized content.
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [Implementation](history/studio-client/implementation.md) | historical | 2026-10-18 | a26dcdbc7a22 |
+| [Implementation](history/studio-client/implementation.md) | historical | 2026-10-18 | 92193770c2b4 |
 | [Visual Acceptance](history/studio-client/visual-acceptance.md) | historical | 2026-10-13 | 2eee69d01dba |
 
 ## implementation/core-service
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [Agent 执行与协作：当前实现](implementation/core-service/agent-execution.md) | current | 2026-10-17 | 02ba7d0f2c1c |
+| [Agent 执行与协作：当前实现](implementation/core-service/agent-execution.md) | current | 2026-10-18 | 34fe5dbbd1a9 |
 | [UltraBuild 并行命令与 PowerShell 启动边界](implementation/core-service/concurrent-commands.md) | current | 2026-10-16 | aa8f4ce6baa6 |
 | [上下文、历史与存储：当前实现](implementation/core-service/context-and-storage.md) | current | 2026-10-16 | 81b0b88899c9 |
 | [清空有效上下文与消息操作](implementation/core-service/context-controls.md) | current | 2026-10-13 | d4ec901e6f9d |
 | [通用工作 Agent、私有变更与统一验证](implementation/core-service/generic-work-agents.md) | current | 2026-10-18 | 4ada65384bd9 |
 | [本地模型输出速率](implementation/core-service/model-output-rates.md) | current | 2026-10-15 | d4faf7d80a0d |
-| [UltraBuild 架构协作与模块验证流水线](implementation/core-service/module-verification.md) | current | 2026-10-18 | f9f1ca5acfa6 |
+| [UltraBuild 架构协作与模块验证流水线](implementation/core-service/module-verification.md) | current | 2026-10-18 | 4b50b90ff708 |
 | [Provider 能力组合、SDK 升级与验证](implementation/core-service/provider-capability-compatibility.md) | current | 2026-10-18 | 863c8b14b5c4 |
 | [Provider、模型与 SDK：当前实现](implementation/core-service/provider-runtime.md) | current | 2026-10-18 | ec6d9c07bcaf |
 | [会话模型思考强度](implementation/core-service/session-model-settings.md) | current | 2026-10-13 | acf132410228 |
@@ -253,7 +253,7 @@ Source documents: 208. SHA-256 values use LF-normalized content.
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [会话、上下文、轨迹与面板布局](implementation/studio-client/panels-and-trace.md) | current | 2026-10-15 | 5f83f4f93b94 |
+| [会话、上下文、轨迹与面板布局](implementation/studio-client/panels-and-trace.md) | current | 2026-10-15 | 28196a05f196 |
 
 ## overview
 

@@ -13,6 +13,7 @@ import { MenuSelect } from "../shared/MenuSelect";
 import { mainContextInvocation } from "./context-owners";
 import { ContextOwnerLabel } from "./ContextOwner";
 import { TraceDetailRow } from "./trace-detail";
+import { PhaseTimings } from "./PhaseTimings";
 import { usePanelVisible } from "../docking/panel-visibility";
 import {
   buildTrace,
@@ -221,6 +222,7 @@ export function RunTracePanel({
             {t(traceStatus(status) || streamState)}
           </span>
         </header>
+        {!selectedInvocationId && <PhaseTimings run={run} />}
         {contextError && (
           <div className="context-owner-list-error">
             <span>Unable to load context history.</span>

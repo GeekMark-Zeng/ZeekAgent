@@ -1,5 +1,7 @@
 """Durable invocation and attempt identities, phase transitions, and final usage facts."""
 
+from collections.abc import Callable
+from datetime import datetime
 from typing import Any, Literal
 
 from sqlalchemy import func, insert, select
@@ -36,8 +38,11 @@ def require_running(run: Run, generation: int) -> None:
 
 
 class ExecutionJournal:
-    def __init__(self, database: Database) -> None:
+    def __init__(
+        self, database: Database, *, phase_clock: Callable[[], datetime] = utc_now
+    ) -> None:
         self.database = database
+        self.phase_clock = phase_clock
 
     async def begin_invocation(
         self,
@@ -447,10 +452,26 @@ class ExecutionJournal:
             )
 
     async def phase(self, run_id: str, generation: int, phase: PhaseSummary) -> Run:
+        from zeekagent.application.phase_timings import phase_timing, without_timing
+
         async with self.database.transaction() as transaction:
             run = run_record(await run_row(transaction.connection, run_id))
             require_running(run, generation)
-            phase = phase.model_copy(update={"generation": generation})
+            phase = without_timing(phase).model_copy(update={"generation": generation})
+            previous = next(
+                (
+                    item
+                    for item in run.phases
+                    if (item.phase, item.generation or item.iteration + 1, item.iteration)
+                    == (phase.phase, phase.generation, phase.iteration)
+                ),
+                None,
+            )
+            if previous is not None and without_timing(previous) == phase:
+                return run
+            phase = await phase_timing(
+                transaction.connection, run_id, generation, phase, previous, self.phase_clock()
+            )
             phases = [
                 item
                 for item in run.phases

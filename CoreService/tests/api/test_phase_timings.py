@@ -1,0 +1,97 @@
+"""Persist phase timing as observation without changing execution or replay identity."""
+
+from datetime import timedelta
+
+from sqlalchemy import update
+
+from tests.api.test_events import app as app
+from tests.api.test_execution import execution as execution
+from zeekagent.application.execution import ExecutionJournal
+from zeekagent.domain.runs import PhaseSummary
+from zeekagent.domain.serialization import utc_now
+from zeekagent.persistence.execution_tables import attempts
+
+
+async def observed_attempt(journal, invocation, key, kind, start, end):
+    attempt = await journal.begin_attempt(invocation.id, key, kind=kind)
+    attempt = await journal.finish_attempt(attempt.id, "succeeded")
+    observed = attempt.model_copy(update={"created_at": start, "updated_at": end})
+    async with journal.database.transaction() as transaction:
+        await transaction.connection.execute(
+            update(attempts)
+            .where(attempts.c.id == attempt.id)
+            .values(
+                created_at=start.isoformat(),
+                updated_at=end.isoformat(),
+                snapshot_json=observed.model_dump(mode="json"),
+            )
+        )
+
+
+async def test_parallel_model_and_tool_intervals_are_not_added_as_sequential_work(app, execution):
+    run, journal, invocation, _ = execution
+    start = utc_now()
+    now = start
+    journal = ExecutionJournal(journal.database, phase_clock=lambda: now)
+    await journal.phase(run.id, 1, PhaseSummary(phase="verify", status="started"))
+    child = await journal.begin_invocation(
+        run.id, 1, "parallel-child", kind="subagent", parent_id=invocation.id
+    )
+    await observed_attempt(
+        journal, invocation, "model-a", "model", start, start + timedelta(seconds=4)
+    )
+    await observed_attempt(
+        journal,
+        child,
+        "model-b",
+        "model",
+        start + timedelta(seconds=1),
+        start + timedelta(seconds=5),
+    )
+    await observed_attempt(
+        journal,
+        invocation,
+        "tool",
+        "tool",
+        start + timedelta(seconds=2),
+        start + timedelta(seconds=6),
+    )
+    now += timedelta(seconds=10)
+    result = await journal.phase(run.id, 1, PhaseSummary(phase="verify", status="completed"))
+    timing = result.phases[-1].details["timing"]
+    assert timing["wall_ms"] == 10000
+    assert timing["model_ms"] == 5000
+    assert timing["tool_ms"] == 4000
+    assert timing["overlap_ms"] == 3000
+    assert timing["unattributed_ms"] == 4000
+    assert timing["model_calls"] == 2
+    assert timing["tool_calls"] == 1
+
+
+async def test_phase_recovery_preserves_original_start_and_duplicate_completion_is_idempotent(
+    app, execution
+):
+    run, original, _, _ = execution
+    start = utc_now()
+    journal = ExecutionJournal(original.database, phase_clock=lambda: start)
+    await journal.phase(run.id, 1, PhaseSummary(phase="execute", status="started"))
+    later = start + timedelta(seconds=8)
+    restored = ExecutionJournal(original.database, phase_clock=lambda: later)
+    await restored.phase(run.id, 1, PhaseSummary(phase="execute", status="started"))
+    complete = PhaseSummary(phase="execute", status="completed", details={"delivery": "retained"})
+    first = await restored.phase(run.id, 1, complete)
+    last = ExecutionJournal(original.database, phase_clock=lambda: later + timedelta(seconds=40))
+    duplicate = await last.phase(run.id, 1, complete)
+    assert duplicate.version == first.version
+    assert duplicate.phases[-1].details["timing"]["wall_ms"] == 8000
+    assert duplicate.phases[-1].details["timing"]["started_at"] == start.isoformat()
+    assert duplicate.phases[-1].details["delivery"] == "retained"
+
+
+async def test_terminal_phase_without_observed_start_does_not_invent_a_duration(app, execution):
+    run, journal, _, _ = execution
+    result = await journal.phase(run.id, 1, PhaseSummary(phase="intent", status="skipped"))
+    timing = result.phases[-1].details["timing"]
+    assert timing["start_observed"] is False
+    assert timing["wall_ms"] == 0
+    assert timing["model_calls"] == 0

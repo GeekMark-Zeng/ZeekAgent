@@ -1,0 +1,102 @@
+"""Attribute observed phase wall time without summing overlapping parallel attempts."""
+
+from datetime import datetime
+from typing import Any
+
+from pydantic import JsonValue
+from sqlalchemy import or_, select
+from sqlalchemy.ext.asyncio import AsyncConnection
+
+from zeekagent.domain.runs import PhaseSummary
+from zeekagent.persistence.execution_tables import attempts, invocations
+
+
+def without_timing(phase: PhaseSummary) -> PhaseSummary:
+    return phase.model_copy(
+        update={"details": {key: value for key, value in phase.details.items() if key != "timing"}}
+    )
+
+
+def covered(intervals: list[tuple[float, float]]) -> float:
+    end = total = 0.0
+    for start, stop in sorted(intervals):
+        total += max(0.0, stop - max(start, end))
+        end = max(end, stop)
+    return total
+
+
+async def phase_timing(
+    connection: AsyncConnection,
+    run_id: str,
+    generation: int,
+    phase: PhaseSummary,
+    previous: PhaseSummary | None,
+    now: datetime,
+) -> PhaseSummary:
+    prior = previous.details.get("timing") if previous else None
+    old: dict[str, Any] = prior if isinstance(prior, dict) else {}
+    start = now
+    if isinstance(old.get("started_at"), str):
+        try:
+            parsed = datetime.fromisoformat(old["started_at"])
+            if parsed.tzinfo is not None and parsed <= now:
+                start = parsed
+        except ValueError:
+            pass
+    observed = old.get("start_observed") is True or phase.status == "started"
+    timing: dict[str, JsonValue] = {
+        "format": "zeek.phase-timing/1",
+        "started_at": start.isoformat(),
+        "start_observed": observed,
+    }
+    if phase.status != "started":
+        wall = max(0.0, (now - start).total_seconds() * 1000)
+        model: list[tuple[float, float]] = []
+        tool: list[tuple[float, float]] = []
+        counts = {"model": 0, "tool": 0}
+        rows = (
+            (
+                await connection.execute(
+                    select(
+                        attempts.c.kind,
+                        attempts.c.created_at,
+                        attempts.c.updated_at,
+                        attempts.c.status,
+                    )
+                    .join(invocations, invocations.c.id == attempts.c.invocation_id)
+                    .where(
+                        attempts.c.run_id == run_id,
+                        invocations.c.generation == generation,
+                        attempts.c.kind.in_(["model", "tool"]),
+                        attempts.c.created_at <= now.isoformat(),
+                        or_(
+                            attempts.c.updated_at >= start.isoformat(),
+                            attempts.c.status == "running",
+                        ),
+                    )
+                )
+            ).all()
+            if observed
+            else []
+        )
+        for kind, created_at, updated_at, status in rows:
+            left = datetime.fromisoformat(created_at)
+            right = now if status == "running" else datetime.fromisoformat(updated_at)
+            lower = max(0.0, (left - start).total_seconds() * 1000)
+            upper = min(wall, (right - start).total_seconds() * 1000)
+            if upper < lower:
+                continue
+            counts[kind] += 1
+            (model if kind == "model" else tool).append((lower, upper))
+        model_ms, tool_ms, busy = covered(model), covered(tool), covered([*model, *tool])
+        timing.update(
+            finished_at=now.isoformat(),
+            wall_ms=round(wall),
+            model_ms=round(model_ms),
+            tool_ms=round(tool_ms),
+            overlap_ms=round(max(0.0, model_ms + tool_ms - busy)),
+            unattributed_ms=round(max(0.0, wall - busy)),
+            model_calls=counts["model"],
+            tool_calls=counts["tool"],
+        )
+    return phase.model_copy(update={"details": {**phase.details, "timing": timing}})

@@ -208,14 +208,15 @@ async def test_replaying_phase_completion_preserves_details_without_duplicate_ev
     run, journal, _, _ = execution
     phase = PhaseSummary(phase="execute", status="completed", details={"source": "main_agent"})
     first = await journal.phase(run.id, 1, phase)
-    assert first.phases[0].details == {"source": "main_agent"}
+    assert first.phases[0].details["source"] == "main_agent"
+    assert first.phases[0].details["timing"]["start_observed"] is False
     replay = await journal.phase(run.id, 1, phase)
     assert replay == first
     snapshot = await RunSnapshotService(app.state.connections.business).capture(run.id)
-    assert snapshot.run.phases[0].details == phase.details
+    assert snapshot.run.phases[0].details == first.phases[0].details
     emitted = [event for event in await events(app, run.id) if event.type == "phase.change"]
     assert len(emitted) == 1
-    assert emitted[0].payload["details"] == phase.details
+    assert emitted[0].payload["details"] == first.phases[0].details
 
 
 async def test_verification_round_zero_in_a_new_generation_preserves_previous_failures(

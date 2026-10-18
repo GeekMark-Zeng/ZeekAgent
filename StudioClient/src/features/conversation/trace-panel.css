@@ -29,6 +29,39 @@
   white-space: nowrap;
   font-size: 10px;
 }
+.phase-timings {
+  flex: none;
+  max-height: 40%;
+  overflow: auto;
+  margin: 4px 12px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.phase-timings summary {
+  cursor: pointer;
+  padding: 4px 0;
+}
+.phase-timings-table {
+  overflow-x: auto;
+}
+.phase-timings table {
+  width: 100%;
+  border-collapse: collapse;
+  white-space: nowrap;
+}
+.phase-timings th,
+.phase-timings td {
+  padding: 5px 8px;
+  text-align: right;
+  border-bottom: 1px solid var(--line);
+}
+.phase-timings th:first-child {
+  text-align: left;
+}
+.phase-timings p {
+  margin: 6px 0;
+  line-height: 1.5;
+}
 .trace-search {
   display: flex;
   align-items: center;
