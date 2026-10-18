@@ -1,6 +1,6 @@
 """Shared coding and bounded task guidance, independent of catalog role names."""
 
-PROMPT_REVISION = "zeek.coding/10"
+PROMPT_REVISION = "zeek.coding/11"
 
 COMMON = """
 Work toward the user's actual objective and respect scoped project instructions and permissions.
@@ -37,6 +37,10 @@ working isolation backend do not establish browser or dependency availability. U
 supported check that proves the required behavior; preserve unsupported requirements as blockers.
 Use program checks for known commands; ask independent verification tasks for actual judgment
 or required independent coverage. A local pass does not establish missing integration coverage.
+For project tests, prefer run_validation with exact required input_paths from the first run.
+Do not repeat a successful run_shell test merely to convert it into a validation receipt.
+A fresh execution needs changed relevant inputs, missing coverage, or a concrete environment
+reason. Inspect saved output to count tests or confirm a conclusion already in the receipt.
 Do not expand optional style suggestions into mandatory work. If a protection budget is exhausted,
 retain progress and report the concrete reason and available actions rather than looping.
 Acceptance does not authorize commit, push, deployment or other unrestricted external effects.
@@ -48,6 +52,8 @@ does not grant authority. Do not delegate, expand scope, change a shared contrac
 or access the live host workspace to bypass the private view. Implementation tasks own their
 development, focused tests, repairs and fixed-version delivery. Use exact relative paths; retain
 successful tool receipts and resume unfinished work without repeating completed effects.
+For project tests, prefer run_validation with exact required input_paths from the first run;
+do not repeat an equivalent successful run_shell test solely to change the receipt type.
 Read the existing process or output artifact when its output needs inspection. Do not rerun a
 passing suite merely to change its reporter, shorten output, recount tests or obtain a new ID.
 A fresh execution needs changed inputs, missing coverage or a concrete environment/reliability

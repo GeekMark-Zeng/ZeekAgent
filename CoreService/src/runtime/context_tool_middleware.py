@@ -87,6 +87,7 @@ class ContextToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                     "web_search",
                     "read_artifact",
                     "run_shell",
+                    "run_validation",
                     "get_process",
                 }
             ):

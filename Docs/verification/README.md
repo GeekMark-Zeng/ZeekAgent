@@ -9,6 +9,7 @@ reviewed: 2026-10-18
 
 | 要核对的内容 | 入口 |
 |---|---|
+| 同等复杂度小游戏实测、复验读取与 Token 对照、二次截断修复 | [2026-10-18 优化后真实对照](core-service/ultrabuild-comparison-2026-10-18.md) |
 | 复验旧观察索引、必要分页更正、输出首尾预览与 87% 模型耗时拆解 | [2026-10-18 复验输入与模型耗时](core-service/ultrabuild-review-latency-2026-10-18.md) |
 | 验证收敛、环境预检、阶段计时与 10 分钟自主小游戏实测 | [2026-10-18 收敛与真实任务验收](core-service/ultrabuild-convergence-2026-10-18.md) |
 | 小游戏实测评价、最终验收重读、遗留 Token 收束与验证状态展示 | [2026-10-18 评价与后续修复](core-service/ultrabuild-assessment-2026-10-18.md) |
