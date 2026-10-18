@@ -55,9 +55,38 @@ async def test_large_delta_preview_keeps_the_file_inventory_and_untruncated_find
     assert value["previous_report"]["findings"] == previous["findings"]
     assert value["previous_report_is_current_pass"] is False
     assert value["delta"]["complete"] is False
+    assert value["review_plan"]["full_source_paths"] == []
     full = json.loads(publish.call_args.args[4].decode())
     assert full["delta"]["files"][0]["patch"].count("+value") == 8000
     assert full["previous_report"] == previous
+    assert full["review_plan"]["full_source_paths"] == ["big.js"]
+
+
+async def test_review_plan_distinguishes_full_additions_from_modified_and_omitted_inputs(
+    tmp_path, monkeypatch
+):
+    from zeekagent.runtime import verification_delta
+
+    store, before, after = trees(
+        tmp_path / "blobs",
+        {"changed.js": b"old\n"},
+        {"changed.js": b"new\n", "added.js": b"complete\n", "asset.bin": b"\x00binary"},
+    )
+    monkeypatch.setattr(
+        verification_delta.PipelineSnapshots, "manifest", AsyncMock(side_effect=[before, after])
+    )
+    parent = SimpleNamespace(mutations=SimpleNamespace(writes=SimpleNamespace(store=store)))
+    current = {"snapshot_id": "after", "digest": "b", "capture_config_digest": "policy"}
+    value = json.loads(
+        await review_context(
+            parent,
+            {"snapshot_id": "before", "digest": "a", "capture_config_digest": "policy"},
+            current,
+        )
+    )
+    assert value["review_plan"]["full_source_paths"] == ["added.js"]
+    assert value["delta"]["complete"] is False
+    assert verification_delta.review_evidence(value, current) == ([], None)
 
 
 async def test_followup_indexes_only_complete_observed_byte_matched_sources(execution, tmp_path):
@@ -132,6 +161,89 @@ async def test_followup_indexes_only_complete_observed_byte_matched_sources(exec
     }
     assert followup["previous_report_is_current_pass"] is False
     assert followup["review_plan"]["focus_paths"] == ["changed.md", "guide.md"]
+
+
+async def test_followup_combines_observed_pages_but_rejects_gaps(execution, tmp_path):
+    execution[1].settings.working_copies.include = ["file.txt", "guard.md", "paged.md", "gap.md"]
+    session = await configure(execution, tmp_path, mode="ultrabuild", max_repairs=1)
+    calls = 0
+    implemented = repaired = False
+
+    async def respond(payload):
+        nonlocal calls, implemented, repaired
+        if schema_name(payload) == "IntentDecision":
+            return json_stream(decision())
+        if schema_name(payload) == "VerificationReport":
+            calls += 1
+            if calls <= 2:
+                return (
+                    tool_stream(
+                        [
+                            (
+                                "read_file",
+                                {
+                                    "path": "paged.md",
+                                    "start_line": 1 if calls == 1 else 150,
+                                    "max_lines": 200,
+                                },
+                            ),
+                            (
+                                "read_file",
+                                {
+                                    "path": "gap.md",
+                                    "start_line": 1 if calls == 1 else 202,
+                                    "max_lines": 200,
+                                },
+                            ),
+                        ]
+                    )
+                    .replace("call_0", f"paged_{calls}")
+                    .replace("call_1", f"gap_{calls}")
+                )
+            result = report("failed" if calls == 3 else "passed")
+            result["findings"] = ["The guard needs repair."] if calls == 3 else []
+            return json_stream(result)
+        if not implemented:
+            implemented = True
+            return tool_stream(
+                [
+                    ("write_file", {"path": name, "content": body})
+                    for name, body in [
+                        ("guard.md", "old\n"),
+                        ("paged.md", "stable source\n" * 300),
+                        ("gap.md", "stable source\n" * 300),
+                    ]
+                ]
+            )
+        if calls == 3 and not repaired:
+            repaired = True
+            return tool_stream(
+                [
+                    (
+                        "write_file",
+                        {
+                            "path": "guard.md",
+                            "content": "fixed\n",
+                            "expected_digest": content_digest(b"old\n"),
+                        },
+                    )
+                ]
+            )
+        return chat_stream()
+
+    transport(execution, respond)
+    run = await start(execution, session)
+    assert run.status == "succeeded", run.phases
+    tasks = await AgentTaskRepository(execution[0].database, run.development_id).list()
+    followup = next(
+        json.loads(task.contract.context)
+        for task in tasks
+        if json.loads(task.contract.context)["review_mode"] == "follow_up"
+    )
+    assert followup["unchanged_prior_sources"] == [
+        {"path": "paged.md", "digest": content_digest(b"stable source\n" * 300), "complete": True}
+    ]
+    assert followup["previous_report_is_current_pass"] is False
 
 
 @pytest.mark.parametrize("changed", ["requirements", "capture_policy"])

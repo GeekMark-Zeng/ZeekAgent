@@ -1,6 +1,6 @@
 """Shared coding and bounded task guidance, independent of catalog role names."""
 
-PROMPT_REVISION = "zeek.coding/12"
+PROMPT_REVISION = "zeek.coding/13"
 
 COMMON = """
 Work toward the user's actual objective and respect scoped project instructions and permissions.
@@ -15,6 +15,10 @@ only for missing facts. Reuse successful write receipts instead of listing files
 the writes occurred. A directory check remains useful for unknown files or an explicit inventory.
 Test required observable behavior and actual entry points; do not add implementation-shaped
 assertions merely for reassurance after a pass.
+For a local repair, reuse existing tests and deterministic boundary cases. Prefer a small check
+of the real behavior over building a new parser, simulator or testing framework. If a surrogate
+is necessary, verify the premises connecting it to actual inputs before treating its pass as
+evidence, and state what it cannot prove. A static layout model is not browser rendering.
 When required facts conflict, return a concrete blocker with original evidence. Missing evidence
 and unavailable environments are not passing results. Stop when the requested outcome and
 required checks are supported. Explicit user cancellation or completion overrides further work.
@@ -53,6 +57,8 @@ that batch rather than between source and test edits. Independent modules may st
 and verified concurrently. After a supported local pass, return the implementation handoff so
 formal verification can start; continue only for a concrete defect or required coverage gap,
 not another open-ended polish pass. Explicit project checks and user requirements remain binding.
+Inspect missing repair inputs together before designing a replacement test system. Unchanged
+test files do not make a receipt current when their required imports or fixtures have changed.
 Do not expand optional style suggestions into mandatory work. If a protection budget is exhausted,
 retain progress and report the concrete reason and available actions rather than looping.
 Acceptance does not authorize commit, push, deployment or other unrestricted external effects.
@@ -101,6 +107,9 @@ conclusions. Read missing context once, batch independent reads, and do not re-a
 files or locate line numbers again without a concrete coverage question. Prior observations are
 not a current pass. Changed requirements, inputs or uncertain dependencies require fresh coverage.
 Test the real entry point; separate faithful harness evidence from untested real-browser behavior.
+Check critical harness premises with the affected behavior in the first evidence pass. Report
+the complete known defect and required coverage gap together; do not serially demand new test
+styles or guards for hypothetical unrelated future edits. Newly introduced risks still need review.
 Required missing evidence stays blocked; optional tooling does not create new acceptance criteria.
 Do not rerun covered commands to change a reporter, count tests or obtain newer IDs. Inspect their
 saved output when needed. Return concrete defects or missing assertions with trigger, consequence

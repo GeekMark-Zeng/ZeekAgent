@@ -218,12 +218,19 @@ async def review_context(
         "unchanged_prior_sources": prior_sources,
         "review_plan": {
             "focus_paths": [entry["path"] for entry in delta["files"]],
+            "full_source_paths": [
+                entry["path"]
+                for entry in delta["files"]
+                if entry["status"] == "added" and "patch" in entry and "omitted_reason" not in entry
+            ],
             "coverage_mode": "incremental"
             if previous_report is not None and same_requirements and same_policy
             else "fresh_assigned_scope",
             "prior_observations_are_current_pass": False,
             "instructions": (
                 "Use complete supplied patches before requesting the same source again. "
+                "full_source_paths identifies new files whose entire body is supplied inline; "
+                "it is input availability, not a read observation or passing judgment. "
                 "In incremental mode check prior findings and newly affected interactions; "
                 "unchanged_prior_sources were read completely at matching file identities. "
                 "Reuse only supported unaffected judgments. Fresh mode requires coverage of "
@@ -257,6 +264,7 @@ async def review_context(
         for key, item in value.items()
         if key not in {"delta", "previous_report", "unchanged_prior_sources"}
     }
+    preview["review_plan"] = {**value["review_plan"], "full_source_paths": []}
     preview.update(
         details_artifact_id=artifact.id,
         details_digest=artifact.digest,

@@ -3,10 +3,36 @@
 import json
 from typing import Any
 
+from sqlalchemy import select
+
 from zeekagent.domain.file_snapshots import FileManifest
 from zeekagent.domain.resources import Message
+from zeekagent.persistence.context_tables import contexts
 from zeekagent.persistence.history_queries import message_view
 from zeekagent.persistence.transactions import Database
+
+
+def observed_sources(records: list[dict[str, Any]]) -> set[tuple[str, int, str]]:
+    result: set[tuple[str, int, str]] = set()
+    for record in records:
+        diagnostics = record.get("diagnostics", [])
+        if record.get("kind") != "observed" or any(
+            item.get("code")
+            in {"context_compressed", "context_summary_reused", "context_manual_summary_applied"}
+            for item in diagnostics
+        ):
+            continue
+        previewed = {
+            item.get("details", {}).get("message_id")
+            for item in diagnostics
+            if item.get("code") == "tool_output_preview"
+        }
+        result.update(
+            (source["id"], source["version"], source["digest"])
+            for source in record.get("message_sources", [])
+            if source["id"] not in previewed
+        )
+    return result
 
 
 async def unchanged_review_sources(
@@ -28,8 +54,20 @@ async def unchanged_review_sources(
             message_view(session_id, invocation_id=invocation_id, role="tool")
         )
         messages = [Message.model_validate(value) for value in values]
+        records = list(
+            await connection.scalars(
+                select(contexts.c.snapshot_json).where(
+                    contexts.c.session_id == session_id,
+                    contexts.c.invocation_id == invocation_id,
+                )
+            )
+        )
+    visible = observed_sources(records)
+    ranges: dict[tuple[str, int], list[tuple[int, int]]] = {}
     observed: dict[str, dict[str, Any]] = {}
     for message in messages:
+        if (message.id, message.version, message.content_digest) not in visible:
+            continue
         for block in message.content_blocks:
             if (
                 block.type != "tool_result"
@@ -46,18 +84,27 @@ async def unchanged_review_sources(
             if not isinstance(data, dict) or not isinstance(data.get("path"), str):
                 continue
             entry = unchanged.get(data["path"])
-            total, text = data.get("total_lines"), data.get("text")
+            total, text, start = data.get("total_lines"), data.get("text"), data.get("start_line")
             if (
                 entry is None
                 or data.get("digest") != entry.digest
-                or type(data.get("start_line")) is not int
-                or data["start_line"] != 1
-                or data.get("next_line", True) is not None
+                or type(start) is not int
+                or start < 1
                 or type(total) is not int
                 or total < 0
                 or not isinstance(text, str)
-                or len(text.splitlines()) != total
             ):
                 continue
-            observed[entry.path] = {"path": entry.path, "digest": entry.digest, "complete": True}
+            end = start + len(text.splitlines()) - 1
+            if end > total or data.get("next_line", True) != (end + 1 if end < total else None):
+                continue
+            ranges.setdefault((entry.path, total), []).append((start, end))
+    for (path, total), pages in ranges.items():
+        next_line = 1
+        for start, end in sorted(pages):
+            if start > next_line:
+                break
+            next_line = max(next_line, end + 1)
+        if next_line == total + 1:
+            observed[path] = {"path": path, "digest": unchanged[path].digest, "complete": True}
     return [observed[path] for path in sorted(observed)]

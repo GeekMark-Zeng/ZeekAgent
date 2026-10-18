@@ -374,6 +374,7 @@ class RunDriver:
                                     ContextSettings.model_validate(
                                         configuration.context
                                     ).tool_preview_chars,
+                                    configuration=configuration,
                                 )
                             ]
                         ),

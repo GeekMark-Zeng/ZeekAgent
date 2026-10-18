@@ -414,6 +414,7 @@ class TaskExecutor:
                                 ContextSettings.model_validate(
                                     configuration.context
                                 ).tool_preview_chars,
+                                configuration=configuration,
                             )
                         ]
                     ),
