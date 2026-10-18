@@ -76,3 +76,5 @@ reviewed: 2026-10-18
 一次图测试的模拟 Provider 重复使用 `call_0`，与安全引用要求冲突；将模拟响应改为真实可区分的调用 ID 后该用例通过，没有放宽歧义身份保护。标准 Windows 环境中的隔离定向回归通过；执行器自身沙箱内触发的嵌套隔离限制不作为产品失败或通过证据。
 
 Ruff 和受影响模块严格类型检查通过。本轮按改动与安全相邻边界执行定向测试，未运行无关全量套件。没有声明新的真实 Provider 端到端性能结论。
+
+源码与实现文档已提交 `8efaeef`。正常开发构建完成（Vite 5.67 秒、Rust 25.64 秒），资源目录和实际 debug 运行目录各 692 个 Python 模块与源码逐字节一致。确认没有活动任务、待处理作业或未知操作后正常重启客户端，服务返回 `status=ok`、`storage=ready`，诊断为空。current-8 数据保留，未使用独立 profile，也未修改小游戏或其他工作区项目文件。装配核对保存在 `.dev/studio-client/reports/ultrabuild-review-optimization-package.json`。

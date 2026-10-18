@@ -340,7 +340,7 @@ Source documents: 210. SHA-256 values use LF-normalized content.
 | [UltraBuild 三小时任务耗时分析与优化验收](verification/core-service/ultrabuild-duration-2026-10-17.md) | historical | 2026-10-17 | 38a6bb25731c |
 | [UltraBuild 质量与效率优化：实现、测量和边界](verification/core-service/ultrabuild-optimization-2026-10-13.md) | historical | 2026-10-13 | 07e8ffb0fa7c |
 | [UltraBuild 回执复用与真实客户端小游戏验收](verification/core-service/ultrabuild-receipt-reuse-2026-10-18.md) | current | 2026-10-18 | 8874e10f3b5e |
-| [复验输入复用与模型耗时分析](verification/core-service/ultrabuild-review-latency-2026-10-18.md) | current | 2026-10-18 | 1d61bb4d4bda |
+| [复验输入复用与模型耗时分析](verification/core-service/ultrabuild-review-latency-2026-10-18.md) | current | 2026-10-18 | ce6a580b7a31 |
 | [用户执行的发布验收](verification/core-service/user-acceptance.md) | historical | 2026-10-13 | 9339785b31c5 |
 | [验证环境与主 Agent 协调执行修复](verification/core-service/validation-environment-2026-10-13.md) | current | 2026-10-13 | bfe8174817db |
 | [异步验证恢复边界修复](verification/core-service/verification-resume-boundary-2026-10-17.md) | historical | 2026-10-17 | bbaa59c1e7cb |
