@@ -7,6 +7,10 @@ reviewed: 2026-10-18
 
 # Implementation
 
+## 2026-10-18：正常入口启动默认 current-8
+
+按用户“不保留原数据”的授权，正常关闭旧客户端和服务，不备份并清空默认 core-dev 数据；完成 TypeScript／Vite／Tauri debug 构建后，从普通桌面入口启动，没有使用独立 profile 或临时启动脚本。窗口响应正常，服务健康，空库及字段删除校验通过；打包与实际运行的 676 个服务模块均匹配源码。仅数据重置、构建与真实启动验收，未重复运行上一阶段定向测试或全量套件。工作区项目文件没有修改／删除，Provider 需重新配置。详见[激活证据](../../implementation/core-service/token-budget-removal.md#默认开发空库激活)。
+
 ## 2026-10-18：删除旧 Token 配置契约
 
 同步 API rc.87 的 ContextSettings、PipelineSettings、MemorySettings 类型和请求校验器，删除旧字段及七条废弃设置文案，设置测试不再传递停用值。请求与模型实际容量展示保持。默认开发库没有清空，current-8 启用的数据处理边界见[Token 配置清理](../../implementation/core-service/token-budget-removal.md#配置存储与恢复)。
