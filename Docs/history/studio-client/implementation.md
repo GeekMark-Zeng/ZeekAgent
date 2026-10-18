@@ -7,6 +7,12 @@ reviewed: 2026-10-18
 
 # Implementation
 
+## 2026-10-18：混合流失败原因与新版执行收尾启用
+
+补齐活动尝试、内容类型冲突和执行记录核对三个中文错误提示；服务端修复 SDK 推理／工具块索引冲突及清理提前退出，保留最初错误和检查点恢复边界。852 条静态中文覆盖、受影响的 1 项 Sidecar 资源测试及 TypeScript／Vite／Tauri debug 构建通过；客户端只有文案变化，没有重复整套交互或 Rust 测试。
+
+普通入口启动默认 current-8，服务与窗口健康，685 个 Python 模块和 77 个 JSON 资源匹配源码。原任务没有自动续跑；启动恢复收敛遗留活动尝试，检查点和写入字节不变。152 个服务定向场景及真实 DeepSeek high 完整流验收通过，未重复全量。故障链、Run 版本 12→13 的正常恢复原因及未覆盖范围见[本轮记录](../../verification/core-service/sdk-stream-finalization-2026-10-18.md)。
+
 ## 2026-10-18：服务商能力错误文案与新版 SDK 启动验收
 
 补充 12 条服务商能力、结构化校验及测试失败的中文文案，采用 Unicode 转义；参数名与安全原因沿用失败详情，不展示 SDK 异常原文、请求正文或凭据。客户端网络及恢复入口继续经过 Rust，未改变权限、文件归属、隔离或检查点边界。服务端能力策略、SDK 版本及真实验收范围见[Provider 能力组合](../../implementation/core-service/provider-capability-compatibility.md)。
