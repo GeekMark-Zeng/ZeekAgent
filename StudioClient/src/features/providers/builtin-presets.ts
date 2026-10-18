@@ -45,8 +45,14 @@ export const builtinPresets: Record<string, BuiltinPreset> = {
     baseUrl: "https://api.deepseek.com",
     source: "https://api-docs.deepseek.com/quick_start/pricing/",
     models: [
-      model("deepseek-v4-flash", 1000000, false, false, true, 16384),
-      model("deepseek-v4-pro", 1000000, false, false, true, 16384),
+      {
+        ...model("deepseek-flash", 1048576, false, false, true, 393216),
+        reasoning_effort_levels: ["low", "high", "max"],
+      },
+      {
+        ...model("deepseek-v4-pro", 1048576, false, false, true, 393216),
+        reasoning_effort_levels: ["low", "high", "max"],
+      },
     ],
   },
   chatgooglegenerativeai: {

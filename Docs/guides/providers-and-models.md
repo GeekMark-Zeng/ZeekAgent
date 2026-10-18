@@ -5,7 +5,7 @@ reviewed: 2026-10-18
 
 # Provider、模型与 SDK
 
-状态：当前实现说明，按 2026-10-18 仓库源码核对。合并连接、内置目录、模型参数和 Provider 管理说明。本次未重新联网核实厂商模型规格或进行付费推理，文中客户端预设表示代码中保存的默认配置。
+状态：当前实现说明，按 2026-10-18 仓库源码核对。合并连接、内置目录、模型参数和 Provider 管理说明。DeepSeek 容量已按官方资料重新核对，并在真实任务中观察到旧 16K 声明引起的截断；其他厂商预设没有在这一批次逐一重新联网或付费验证。
 
 ## 三种对象
 
@@ -74,13 +74,13 @@ reviewed: 2026-10-18
 
 目录状态、修订号和 SDK 条件来自服务，UI 不固定写死可用类型数量。提供预设的接入先填入可查看/编辑的声明，用户连接后仍可以修改；尚待适配的类型不生成可执行连接。
 
-以下仅记录 2026-10-13 `src/features/providers/builtin-presets.ts` 中的客户端默认值，**不是本次在线确认的最新厂商规格**。输出额度是客户端默认，不保证等于提供方最大输出。价格和当前账号权限不在本表维护。
+以下记录 `src/features/providers/builtin-presets.ts` 中的客户端预设。DeepSeek 于 2026-10-18 重新核对并修正；其他行保留 2026-10-13 的起始值，不保证等于提供方当前最大输出。价格和当前账号权限不在本表维护。
 
 | 预设接入 | 模型 ID | 总窗口 | 默认输出 |
 |---|---|---:|---:|
 | OpenAI | `gpt-4.1-mini` | 1,047,576 | 8,192 |
 | Anthropic | `claude-sonnet-5` | 1,000,000 | 8,192 |
-| DeepSeek | `deepseek-v4-flash`、`deepseek-v4-pro` | 1,000,000 | 16,384 |
+| DeepSeek | `deepseek-flash`、`deepseek-v4-pro` | 1,048,576 | 393,216 |
 | Google Gemini | `gemini-2.5-flash` | 1,048,576 | 16,384 |
 | Groq | `llama-3.3-70b-versatile` | 131,072 | 8,192 |
 | OpenRouter | `openai/gpt-4.1-mini` | 1,047,576 | 8,192 |
@@ -88,6 +88,8 @@ reviewed: 2026-10-18
 | Moonshot | `kimi-k2.5` | 262,144 | 8,192 |
 
 源码还为 `chatanthropictools` 复用 Anthropic 预设。具体能力布尔值和原资料链接保存在预设源码；全部预设是 `capability_source=declared`，不是本次测试结果。没有可靠预设的接入仍可从目录配置，但可能需要实例地址、部署信息或手工模型声明。
+
+DeepSeek 容量和 low／high／max 档位依据[模型列表](https://api-docs.deepseek.com/api/list-models/)与[Chat 参数说明](https://api-docs.deepseek.com/api/create-chat-completion/)。旧 16K 预设在默认 high 思考下可能在生成工具调用前截断，不能作为该模型最大输出能力。新预设使用当前官方推荐的 `deepseek-flash` 名称；已保存的 Provider、自定义限制和原运行冻结合同不自动重写。旧配置需要显式修正或选择已有容量正确的模型，新执行才采用新声明。截断重试仍有界，不执行不完整工具调用。
 
 Ollama 需要已运行服务和已下载模型；Studio 不下载模型权重。vLLM、自有兼容接口和包装路由需要实际实例。地区端点需匹配账号和 Key，不自动将所有厂商请求发送到一个猜测地址。
 

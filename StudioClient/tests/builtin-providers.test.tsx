@@ -18,6 +18,19 @@ import { providerDefinitionIssues } from "../src/features/providers/provider-def
 import { ClientTestContext, clientContext } from "./client-test-context";
 import { PreferencesProvider } from "../src/preferences";
 
+it("uses DeepSeek's declared native output capacity instead of a small application default", () => {
+  const models = builtinPresets.chatdeepseek.models;
+  for (const model of models) {
+    expect(model.context_window_tokens).toBe(1048576);
+    expect(model.max_output_tokens).toBe(393216);
+    expect(model.reasoning_effort_levels).toEqual(["low", "high", "max"]);
+  }
+  expect(models.map((model) => model.name)).toEqual([
+    "deepseek-flash",
+    "deepseek-v4-pro",
+  ]);
+});
+
 const bridge = vi.hoisted(() => ({
   desktopAvailable: () => false,
   request: vi.fn(),

@@ -70,7 +70,7 @@ Source documents: 208. SHA-256 values use LF-normalized content.
 | [ZeekAgent CoreService](guides/core-service.md) | current | 2026-10-13 | 9847ca730c99 |
 | [开发日志与临时产物](guides/development-artifacts.md) | current | 2026-10-13 | c46d38ddcab2 |
 | [Studio 开发、运行与故障处理](guides/development.md) | current | 2026-10-18 | 70933445f9f3 |
-| [Provider、模型与 SDK](guides/providers-and-models.md) | current | 2026-10-18 | b8580482dc50 |
+| [Provider、模型与 SDK](guides/providers-and-models.md) | current | 2026-10-18 | 9f9039a1b14b |
 | [Studio 使用指南](guides/studio-client.md) | current | 2026-10-15 | 2878258eca40 |
 
 ## history
@@ -93,7 +93,7 @@ Source documents: 208. SHA-256 values use LF-normalized content.
 | [Build Mode Evolution](history/core-service/build-mode-evolution.md) | historical | 2026-10-13 | f8ab8d431ed1 |
 | [CoreService 当前能力、API 与内置 Provider 清单](history/core-service/capability-evolution.md) | historical | 2026-10-13 | c57f7bfeed43 |
 | [Context Execution Evolution](history/core-service/context-execution-evolution.md) | historical | 2026-10-13 | 278cf6f466d6 |
-| [Implementation](history/core-service/implementation.md) | historical | 2026-10-18 | b8a1fb129ce9 |
+| [Implementation](history/core-service/implementation.md) | historical | 2026-10-18 | 206a58ccb14a |
 | [Workflow Evolution](history/core-service/workflow-evolution.md) | historical | 2026-10-13 | 1ca1db76f7c8 |
 | [Workspace Tool Evolution](history/core-service/workspace-tool-evolution.md) | historical | 2026-10-13 | a3f12a7e6c27 |
 
@@ -223,14 +223,14 @@ Source documents: 208. SHA-256 values use LF-normalized content.
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [Implementation](history/studio-client/implementation.md) | historical | 2026-10-18 | 92193770c2b4 |
+| [Implementation](history/studio-client/implementation.md) | historical | 2026-10-18 | 63324e22a0f0 |
 | [Visual Acceptance](history/studio-client/visual-acceptance.md) | historical | 2026-10-13 | 2eee69d01dba |
 
 ## implementation/core-service
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [Agent 执行与协作：当前实现](implementation/core-service/agent-execution.md) | current | 2026-10-18 | 34fe5dbbd1a9 |
+| [Agent 执行与协作：当前实现](implementation/core-service/agent-execution.md) | current | 2026-10-18 | edfbd1e9e310 |
 | [UltraBuild 并行命令与 PowerShell 启动边界](implementation/core-service/concurrent-commands.md) | current | 2026-10-16 | aa8f4ce6baa6 |
 | [上下文、历史与存储：当前实现](implementation/core-service/context-and-storage.md) | current | 2026-10-16 | 81b0b88899c9 |
 | [清空有效上下文与消息操作](implementation/core-service/context-controls.md) | current | 2026-10-13 | d4ec901e6f9d |
@@ -253,7 +253,7 @@ Source documents: 208. SHA-256 values use LF-normalized content.
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [会话、上下文、轨迹与面板布局](implementation/studio-client/panels-and-trace.md) | current | 2026-10-15 | 28196a05f196 |
+| [会话、上下文、轨迹与面板布局](implementation/studio-client/panels-and-trace.md) | current | 2026-10-15 | f57565508ff1 |
 
 ## overview
 
