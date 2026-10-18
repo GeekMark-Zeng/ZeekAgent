@@ -71,7 +71,7 @@ function ContextDetail({ context }: { context: RecordValue }) {
     ["Conversation tokens", estimate.conversation_tokens],
     ["Tool definition tokens", estimate.tool_tokens],
     ["Response format tokens", estimate.response_format_tokens],
-    ["Request output budget", context.max_output_tokens],
+    ["Request output limit", context.max_output_tokens],
   ].filter(
     ([, value]) => value !== undefined && value !== null && value !== "",
   );

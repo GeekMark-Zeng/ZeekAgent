@@ -234,8 +234,8 @@ it("separates common execution controls from advanced tuning and uses switches",
   ).toBeNull();
   fireEvent.click(screen.getByText("Advanced context settings"));
   expect(
-    screen.getByRole("spinbutton", { name: "Summary chunk size" }),
-  ).toBeTruthy();
+    screen.queryByRole("spinbutton", { name: "Summary chunk size" }),
+  ).toBeNull();
   expect(screen.queryByText("Leave unchanged")).toBeNull();
 });
 
@@ -272,15 +272,21 @@ it("shows session permission guidance without obsolete global defaults", () => {
   expect(screen.queryByText("Legacy permission defaults")).toBeNull();
 });
 
-it("shows clean percentages and rejects an exclusive compression boundary", () => {
+it("hides suspended token quota controls while retaining execution settings", () => {
   show({ context: { automatic_compression: true, trigger_fraction: 0.29 } });
   fireEvent.click(screen.getByRole("tab", { name: "Execution" }));
-  const threshold = screen.getByRole("spinbutton", {
-    name: "Compression threshold",
-  }) as HTMLInputElement;
-  expect(threshold.value).toBe("29");
-  fireEvent.change(threshold, { target: { value: "100" } });
-  fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+  fireEvent.click(screen.getByText("Advanced context settings"));
+  fireEvent.click(screen.getByText("Advanced verification settings"));
+  for (const name of [
+    "Compression threshold",
+    "Summary chunk size",
+    "Summary text target",
+    "Intent output budget",
+  ]) {
+    expect(screen.queryByRole("spinbutton", { name })).toBeNull();
+  }
+  expect(
+    screen.getByRole("switch", { name: "Automatic compression" }),
+  ).toBeTruthy();
   expect(bridge.request).not.toHaveBeenCalled();
-  expect(screen.getByRole("alert").textContent).toContain("trigger_fraction");
 });

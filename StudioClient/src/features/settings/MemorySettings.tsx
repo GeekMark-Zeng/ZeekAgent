@@ -119,16 +119,6 @@ export function MemorySettings({
                   onChange={(e) => update("top_k", Number(e.target.value))}
                 />
               </Field>
-              <Field label="Maximum injected tokens">
-                <input
-                  type="number"
-                  min={1}
-                  value={number(value.max_injected_tokens, 2048)}
-                  onChange={(e) =>
-                    update("max_injected_tokens", Number(e.target.value))
-                  }
-                />
-              </Field>
             </div>
           </details>
         </section>

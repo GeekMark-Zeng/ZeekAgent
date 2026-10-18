@@ -41,6 +41,8 @@ it("shows the observed shared window, output reservation and requested effort", 
   expect(screen.getByText("Shared context window")).toBeTruthy();
   expect(screen.getByText(/128,000/)).toBeTruthy();
   expect(screen.getByText("8,000")).toBeTruthy();
+  expect(screen.getByText("Request output limit")).toBeTruthy();
+  expect(screen.queryByText("Model output capacity")).toBeNull();
   expect(screen.getByText("high")).toBeTruthy();
   expect(screen.queryByText(/120,000/)).toBeNull();
 });

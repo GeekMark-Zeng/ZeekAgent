@@ -174,9 +174,7 @@ function AgentContextPanel({
                     tokens
                   </span>
                 </div>
-                <p className="muted small">
-                  Shared context window
-                </p>
+                <p className="muted small">Shared context window</p>
                 {typeof estimated === "number" &&
                   typeof maximum === "number" && (
                     <div className="context-meter">
@@ -213,7 +211,7 @@ function AgentContextPanel({
                 <div className="context-model-settings">
                   {sharedWindow && (
                     <div>
-                      <span>Request output budget</span>
+                      <span>Request output limit</span>
                       <strong>
                         {typeof row.max_output_tokens === "number"
                           ? row.max_output_tokens.toLocaleString()

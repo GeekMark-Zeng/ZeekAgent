@@ -208,12 +208,8 @@ it("keeps retrieval tuning collapsed while retaining editable values and unrelat
   fireEvent.change(input, { target: { value: "10" } });
   expect(change).toHaveBeenLastCalledWith({ ...initial, top_k: 10 });
   expect(
-    (
-      screen.getByRole("spinbutton", {
-        name: "Maximum injected tokens",
-      }) as HTMLInputElement
-    ).value,
-  ).toBe("900");
+    screen.queryByRole("spinbutton", { name: "Maximum injected tokens" }),
+  ).toBeNull();
 });
 
 it("changes extraction and retrieval independently without resetting model choices", () => {

@@ -82,9 +82,8 @@ export function ModelProfileFields({
           </Field>
         </div>
         <p className="muted small">
-          The context window includes input and output. CoreService chooses an
-          output budget for each request within the model ceiling and reserves
-          that budget before checking input.
+          The context window includes input and output. During availability
+          validation, requests use the model's declared output capacity.
         </p>
         <div className="capability-grid">
           {capabilities.map(([key, label, description]) => (

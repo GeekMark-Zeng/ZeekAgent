@@ -75,12 +75,6 @@ export const serviceSections: Record<string, SettingsSection[]> = {
       ],
       advancedTitle: "Advanced verification settings",
       advanced: [
-        field(
-          "pipeline.intent_max_output_tokens",
-          "Intent output budget",
-          "Leave blank to use the selected model's output limit.",
-          "tokens",
-        ),
         field("pipeline.verification.max_repairs", "Maximum repair attempts"),
         field("pipeline.verification.checks", "Verification checks"),
       ],
@@ -95,13 +89,6 @@ export const serviceSections: Record<string, SettingsSection[]> = {
           "Summarize older context when the window fills up.",
         ),
         field(
-          "context.trigger_fraction",
-          "Compression threshold",
-          "Share of the context window used before compression, greater than 0 and less than 100%.",
-          "%",
-          0.01,
-        ),
-        field(
           "context.recent_turns",
           "Recent turns to keep",
           "Recent conversation turns retained without summarizing.",
@@ -110,18 +97,6 @@ export const serviceSections: Record<string, SettingsSection[]> = {
       advancedTitle: "Advanced context settings",
       advanced: [
         field("context.fact_boundary_turns", "Fact boundary turns"),
-        field(
-          "context.summary_max_output_tokens",
-          "Summary text target",
-          undefined,
-          "tokens",
-        ),
-        field(
-          "context.summary_chunk_tokens",
-          "Summary chunk size",
-          undefined,
-          "tokens",
-        ),
         field(
           "context.tool_preview_chars",
           "Tool preview length",
