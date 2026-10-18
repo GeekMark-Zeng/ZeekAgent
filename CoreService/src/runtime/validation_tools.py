@@ -37,7 +37,8 @@ if TYPE_CHECKING:
     from zeekagent.runtime.file_tools import FileToolMiddleware
 
 VALIDATION_DESCRIPTION = (
-    "Run a verification command on a fixed read-only snapshot with no network or live workspace "
+    "Preferred tool for project tests and read-only checks: execute directly on a fixed "
+    "read-only snapshot with no network or live workspace "
     "access. Only private scratch is writable; use ZEEK_VALIDATION_SCRATCH for caches and outputs. "
     "Commands are foreground and return real process and snapshot receipts. Unsupported isolation "
     "fails without host fallback. Test files must already exist in your assigned input snapshot."
@@ -47,7 +48,10 @@ VALIDATION_DESCRIPTION = (
     "On Windows the default command shell is PowerShell, never Bash. Declare input_paths "
     "for scoped checks, including every imported source, fixture and configuration dependency. "
     "When all entries are exact files, only those files are present in the command snapshot. "
-    "Use ['.'] only after all required developer outputs are accepted."
+    "Use ['.'] only after all required developer outputs are accepted. "
+    "Successful scoped run_shell receipts can also be evaluated by the verification pipeline; "
+    "do not rerun a covered check solely to convert its receipt to run_validation. Receipt "
+    "reuse still requires current inputs, ownership, environment, permissions and coverage."
 )
 
 

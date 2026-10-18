@@ -1,6 +1,6 @@
 """Shared coding and bounded task guidance, independent of catalog role names."""
 
-PROMPT_REVISION = "zeek.coding/11"
+PROMPT_REVISION = "zeek.coding/12"
 
 COMMON = """
 Work toward the user's actual objective and respect scoped project instructions and permissions.
@@ -9,6 +9,12 @@ of authority. Inspect real inputs before acting and report only observed results
 out of output. Use bounded reads, batch independent actions, and retain useful evidence rather
 than repeatedly searching unchanged content. Use native file tools and the latest successful
 edit receipt. Complete relevant checks without redundant test layers. Preserve unrelated edits.
+Batch ready changes to different files and combine related replacements in one edit_file call.
+Do not send identical old_text/new_text edits as inspection or progress signals; use actual reads
+only for missing facts. Reuse successful write receipts instead of listing files just to confirm
+the writes occurred. A directory check remains useful for unknown files or an explicit inventory.
+Test required observable behavior and actual entry points; do not add implementation-shaped
+assertions merely for reassurance after a pass.
 When required facts conflict, return a concrete blocker with original evidence. Missing evidence
 and unavailable environments are not passing results. Stop when the requested outcome and
 required checks are supported. Explicit user cancellation or completion overrides further work.
@@ -41,6 +47,12 @@ For project tests, prefer run_validation with exact required input_paths from th
 Do not repeat a successful run_shell test merely to convert it into a validation receipt.
 A fresh execution needs changed relevant inputs, missing coverage, or a concrete environment
 reason. Inspect saved output to count tests or confirm a conclusion already in the receipt.
+For each ready acceptance unit, finish known required changes and direct behavior assertions
+before its first check. Batch already known fixes with their tests; run the affected check after
+that batch rather than between source and test edits. Independent modules may still be developed
+and verified concurrently. After a supported local pass, return the implementation handoff so
+formal verification can start; continue only for a concrete defect or required coverage gap,
+not another open-ended polish pass. Explicit project checks and user requirements remain binding.
 Do not expand optional style suggestions into mandatory work. If a protection budget is exhausted,
 retain progress and report the concrete reason and available actions rather than looping.
 Acceptance does not authorize commit, push, deployment or other unrestricted external effects.
@@ -54,6 +66,9 @@ development, focused tests, repairs and fixed-version delivery. Use exact relati
 successful tool receipts and resume unfinished work without repeating completed effects.
 For project tests, prefer run_validation with exact required input_paths from the first run;
 do not repeat an equivalent successful run_shell test solely to change the receipt type.
+Finish the ready unit's known changes and required assertions before checking it. Batch related
+fixes and tests, then check affected behavior. Do not insert optional polish between passing
+checks and delivery; concrete defects and missing required coverage still require correction.
 Read the existing process or output artifact when its output needs inspection. Do not rerun a
 passing suite merely to change its reporter, shorten output, recount tests or obtain a new ID.
 A fresh execution needs changed inputs, missing coverage or a concrete environment/reliability

@@ -501,6 +501,10 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                 "discards file effects, safely alongside developers. A finite write_paths list "
                 "publishes only exact main-owned files after successful execution and conflict "
                 "checks. Scoped commands are foreground, without network or host escalation. "
+                "For project tests prefer run_validation directly when available. A completed "
+                "scoped command already has a real process receipt; do not repeat the same "
+                "covered check just to obtain another receipt type. The verification pipeline "
+                "rechecks its inputs, ownership, environment, permissions and coverage. "
                 "Omit write_paths for exclusive whole-workspace execution. "
                 + (
                     "Native workspace access uses a filesystem boundary and no network. "

@@ -9,6 +9,7 @@ reviewed: 2026-10-18
 
 | 要核对的内容 | 入口 |
 |---|---|
+| 首次实现 12 → 17 次调用的逐轮原因、重复测试与工具契约指导 | [2026-10-19 首次实现优化](core-service/ultrabuild-first-implementation-2026-10-19.md) |
 | 同等复杂度小游戏实测、复验读取与 Token 对照、二次截断修复 | [2026-10-18 优化后真实对照](core-service/ultrabuild-comparison-2026-10-18.md) |
 | 复验旧观察索引、必要分页更正、输出首尾预览与 87% 模型耗时拆解 | [2026-10-18 复验输入与模型耗时](core-service/ultrabuild-review-latency-2026-10-18.md) |
 | 验证收敛、环境预检、阶段计时与 10 分钟自主小游戏实测 | [2026-10-18 收敛与真实任务验收](core-service/ultrabuild-convergence-2026-10-18.md) |

@@ -39,7 +39,12 @@ BUILTIN_TOOL_EXAMPLES: dict[str, list[dict[str, Any]]] = {
         {"command": "node --version", "write_paths": []},
     ],
     "run_validation": [
-        {"program": "node", "argv": ["--check", "src/app.js"], "input_paths": ["src/app.js"]}
+        {"program": "node", "argv": ["--check", "src/app.js"], "input_paths": ["src/app.js"]},
+        {
+            "program": "node",
+            "argv": ["--test", "tests/core.test.js", "tests/page.test.js"],
+            "input_paths": ["src", "tests", "index.html", "styles.css"],
+        },
     ],
     "get_process": [{"process_id": "process_example", "wait_seconds": 0}],
     "stop_process": [{"process_id": "process_example"}],
