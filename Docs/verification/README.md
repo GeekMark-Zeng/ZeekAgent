@@ -9,6 +9,7 @@ reviewed: 2026-10-17
 
 | 要核对的内容 | 入口 |
 |---|---|
+| 验证收敛、环境预检、阶段计时与 10 分钟自主小游戏实测 | [2026-10-18 收敛与真实任务验收](core-service/ultrabuild-convergence-2026-10-18.md) |
 | 小游戏实测评价、最终验收重读、遗留 Token 收束与验证状态展示 | [2026-10-18 评价与后续修复](core-service/ultrabuild-assessment-2026-10-18.md) |
 | 通用工作 Agent、私有变更发布、增量验证和独立 current-7 启动 | [2026-10-18 改造验收](core-service/generic-work-agents-2026-10-18.md) |
 | 开发子任务无效参数、合同冲突、私有路径与用户结束指令 | [2026-10-17 开发恢复与停止验收](core-service/developer-recovery-stop-2026-10-17.md) |

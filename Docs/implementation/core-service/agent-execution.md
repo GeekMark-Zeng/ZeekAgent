@@ -5,7 +5,7 @@ reviewed: 2026-10-18
 
 # Agent 执行与协作：当前实现
 
-状态：当前实现。核对日期：2026-10-17。此页以当前源码为准；历史 Build v36–v41 的兼容路由、默认值和阶段限制已不适用。完整接口参数见[模式 API](../../reference/api/build-modes.md)和[异步任务 API](../../reference/api/async-agent-tasks.md)。
+状态：当前实现。核对日期：2026-10-18。此页以当前源码为准；历史 Build v36–v41 的兼容路由、默认值和阶段限制已不适用。完整接口参数见[模式 API](../../reference/api/build-modes.md)和[异步任务 API](../../reference/api/async-agent-tasks.md)。
 
 ## 阶段耗时观测
 
