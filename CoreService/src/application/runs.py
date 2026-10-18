@@ -101,6 +101,13 @@ class RunService:
     ) -> Run:
         now_ns = self.clock_ns()
         current = run_record(row)
+        if status in {"failed", "cancelled", "recovery_required"}:
+            from zeekagent.application.phase_timings import close_open_phases
+
+            closed = await close_open_phases(transaction, current, reason, utc_now())
+            if closed.version != current.version:
+                row = await run_row(transaction.connection, current.id)
+                current = closed
         if status in TERMINAL_STATUSES and current.awaiting_children:
             await save_run(transaction, current.model_copy(update={"awaiting_children": False}))
             row = await run_row(transaction.connection, current.id)

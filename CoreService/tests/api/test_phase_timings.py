@@ -95,3 +95,21 @@ async def test_terminal_phase_without_observed_start_does_not_invent_a_duration(
     assert timing["start_observed"] is False
     assert timing["wall_ms"] == 0
     assert timing["model_calls"] == 0
+
+
+async def test_failed_run_closes_its_started_phase_with_the_real_reason_and_saved_details(
+    app, execution
+):
+    run, original, _, _ = execution
+    start = utc_now() - timedelta(seconds=8)
+    journal = ExecutionJournal(original.database, phase_clock=lambda: start)
+    await journal.phase(
+        run.id, 1, PhaseSummary(phase="execute", status="started", details={"receipt": "retained"})
+    )
+    result = await app.state.runs.finish(run.id, 1, "failed", "The model response was truncated.")
+    phase = result.phases[-1]
+    assert phase.status == "failed"
+    assert phase.reason == "The model response was truncated."
+    assert phase.details["receipt"] == "retained"
+    assert phase.details["timing"]["wall_ms"] >= 8000
+    assert phase.details["timing"]["finished_at"]

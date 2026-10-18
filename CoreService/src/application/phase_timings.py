@@ -7,8 +7,10 @@ from pydantic import JsonValue
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
-from zeekagent.domain.runs import PhaseSummary
+from zeekagent.domain.runs import PhaseSummary, Run
 from zeekagent.persistence.execution_tables import attempts, invocations
+from zeekagent.persistence.run_repository import run_event, save_run
+from zeekagent.persistence.transactions import Transaction
 
 
 def without_timing(phase: PhaseSummary) -> PhaseSummary:
@@ -100,3 +102,35 @@ async def phase_timing(
             tool_calls=counts["tool"],
         )
     return phase.model_copy(update={"details": {**phase.details, "timing": timing}})
+
+
+async def close_open_phases(
+    transaction: Transaction, run: Run, reason: str | None, now: datetime
+) -> Run:
+    closed: list[PhaseSummary] = []
+    phases = []
+    for phase in run.phases:
+        if phase.generation == run.generation and phase.status == "started":
+            phase = await phase_timing(
+                transaction.connection,
+                run.id,
+                run.generation,
+                phase.model_copy(
+                    update={
+                        "status": "failed",
+                        "reason": reason or "The run ended before this phase completed.",
+                    }
+                ),
+                phase,
+                now,
+            )
+            closed.append(phase)
+        phases.append(phase)
+    if not closed:
+        return run
+    updated = await save_run(transaction, run.model_copy(update={"phases": phases}))
+    for phase in closed:
+        await run_event(
+            transaction, updated, "phase.change", phase.model_dump(mode="json", exclude={"usage"})
+        )
+    return updated
