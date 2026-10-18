@@ -85,11 +85,27 @@
   border-radius: 50%;
   animation: agent-spin 900ms linear infinite !important;
 }
-.agent-finished {
+.agent-finished,
+.agent-warning,
+.agent-error,
+.agent-idle {
+  display: inline-block;
+  flex: 0 0 7px;
   width: 7px;
   height: 7px;
   border-radius: 50%;
+}
+.agent-finished {
   background: var(--green);
+}
+.agent-warning {
+  background: var(--amber);
+}
+.agent-error {
+  background: var(--red);
+}
+.agent-idle {
+  background: var(--muted);
 }
 .agent-output-heading {
   display: flex;
