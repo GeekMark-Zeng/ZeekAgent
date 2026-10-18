@@ -43,6 +43,12 @@ export function useRunStream(runId: string) {
             )
               return;
             const type = event.event.type;
+            if (
+              ["run.status", "run.finished"].includes(type) &&
+              ["paused", "failed"].includes(text(event.event.payload.status)) &&
+              text(event.event.payload.reason)
+            )
+              notice(text(event.event.payload.reason));
             if (["run.status", "run.finished"].includes(type)) {
               // Status events carry a version, not the final elapsed time or full run.
               void api

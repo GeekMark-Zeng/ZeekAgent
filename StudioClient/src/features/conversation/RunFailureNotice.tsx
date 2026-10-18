@@ -18,8 +18,9 @@ export function RunFailureNotice({ run }: { run: RecordValue }) {
     run.status === "paused" &&
     record(record(failedPhase?.details).diagnostic).code ===
       "graph_step_budget_exhausted";
-  if (run.status !== "failed" && !budgetPaused) return null;
-  // The live terminal event includes a reason; saved snapshots retain phase reasons.
+  const paused = run.status === "paused";
+  if (run.status !== "failed" && !paused) return null;
+  // Prefer the current persisted status reason over an earlier failed phase.
   const reason = text(run.reason) || text(failedPhase?.reason);
   const capabilityFailure = reason.includes(
     "structured output or tool calling",
@@ -31,10 +32,10 @@ export function RunFailureNotice({ run }: { run: RecordValue }) {
         role="alert"
       >
         <div className="run-failure-heading">
-          <Glyph name={budgetPaused ? "pause" : "warning"} size={18} />
-          <strong>{budgetPaused ? "Run paused" : "Run failed"}</strong>
+          <Glyph name={paused ? "pause" : "warning"} size={18} />
+          <strong>{paused ? "Run paused" : "Run failed"}</strong>
         </div>
-        {budgetPaused ? (
+        {budgetPaused && !reason ? (
           <p>
             The execution step safeguard paused this run. Progress is saved.
             Review the latest actions and reconcile unknown results before
@@ -42,6 +43,11 @@ export function RunFailureNotice({ run }: { run: RecordValue }) {
           </p>
         ) : reason ? (
           <p data-no-i18n>{t(reason)}</p>
+        ) : paused ? (
+          <p>
+            The run is paused. Progress is saved. Open the execution details to
+            inspect the cause.
+          </p>
         ) : (
           <p>
             The run failed. Open the failure details to inspect the execution
@@ -65,7 +71,7 @@ export function RunFailureNotice({ run }: { run: RecordValue }) {
             })
           }
         >
-          {budgetPaused ? "View execution details" : "View failure details"}
+          {paused ? "View execution details" : "View failure details"}
         </Button>
       </section>
     </Localized>

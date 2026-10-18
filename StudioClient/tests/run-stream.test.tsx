@@ -14,6 +14,55 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
+it("announces an error pause once and ignores replayed status events", async () => {
+  const context = clientContext();
+  let onEvent!: (event: BridgeEvent) => void;
+  bridge.subscribe.mockImplementation((_scope, callback) => {
+    onEvent = callback;
+    return () => {};
+  });
+  const reason =
+    "The provider request timed out. Check connectivity and retry.";
+  bridge.request.mockImplementation(async (operation) => ({
+    status: 200,
+    headers: {},
+    data:
+      operation === "getRun"
+        ? { id: "run", status: "paused", version: 3, generation: 1, reason }
+        : {
+            run: { id: "run", status: "running", version: 2, generation: 1 },
+            snapshot_version: 10,
+            snapshot_cursor: "snapshot",
+          },
+  }));
+  const { result } = renderHook(() => useRunStream("run"), {
+    wrapper: ({ children }: { children: ReactNode }) => (
+      <ClientTestContext value={context}>{children}</ClientTestContext>
+    ),
+  });
+  await waitFor(() => expect(result.current.loaded).toBe(true));
+  const event: BridgeEvent = {
+    type: "stream_event",
+    subscription_id: "stream",
+    cursor: "11",
+    event: {
+      event_id: "paused",
+      sequence: 11,
+      type: "run.status",
+      timestamp: "",
+      run_id: "run",
+      generation: 1,
+      payload: { status: "paused", version: 3, reason },
+    },
+  };
+  act(() => {
+    onEvent(event);
+    onEvent(event);
+  });
+  await waitFor(() => expect(result.current.run.status).toBe("paused"));
+  expect(context.notice).toHaveBeenCalledExactlyOnceWith(reason);
+});
+
 it("marks retained run status as disconnected when the client connection drops", async () => {
   let context = clientContext();
   let onEvent!: (event: BridgeEvent) => void;

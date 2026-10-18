@@ -20,6 +20,76 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
+it("shows a model timeout pause after reload and retains checkpoint recovery", () => {
+  localStorage.setItem(
+    "zeek-studio-appearance",
+    JSON.stringify({ language: "en" }),
+  );
+  const reason =
+    "The provider request timed out. Check connectivity and retry.";
+  render(
+    <PreferencesProvider>
+      <ClientTestContext value={clientContext()}>
+        <RunFailureNotice
+          run={{
+            id: "timeout-run",
+            status: "paused",
+            generation: 1,
+            checkpoint_sync: "confirmed",
+            checkpoint_ref: { checkpoint_id: "saved" },
+            phases: [
+              { phase: "execute", generation: 1, status: "failed", reason },
+            ],
+          }}
+        />
+      </ClientTestContext>
+    </PreferencesProvider>,
+  );
+  expect(screen.getByRole("alert").textContent).toContain(reason);
+  expect(screen.getByText("Run paused")).toBeTruthy();
+  expect(
+    screen
+      .getByRole("button", { name: "Continue from checkpoint" })
+      .hasAttribute("disabled"),
+  ).toBe(false);
+  expect(screen.queryByRole("button", { name: "Restart task" })).toBeNull();
+});
+
+it("prefers the latest run reason over a stale step safeguard", () => {
+  localStorage.setItem(
+    "zeek-studio-appearance",
+    JSON.stringify({ language: "en" }),
+  );
+  const reason =
+    "The provider request timed out. Check connectivity and retry.";
+  render(
+    <PreferencesProvider>
+      <ClientTestContext value={clientContext()}>
+        <RunFailureNotice
+          run={{
+            id: "resumed-run",
+            status: "paused",
+            generation: 1,
+            reason,
+            phases: [
+              {
+                phase: "execute",
+                generation: 1,
+                status: "failed",
+                details: {
+                  diagnostic: { code: "graph_step_budget_exhausted" },
+                },
+              },
+            ],
+          }}
+        />
+      </ClientTestContext>
+    </PreferencesProvider>,
+  );
+  expect(screen.getByRole("alert").textContent).toContain(reason);
+  expect(screen.queryByText(/execution step safeguard/i)).toBeNull();
+});
+
 it("explains a retained step safeguard after reload and continues the same checkpoint", async () => {
   localStorage.setItem(
     "zeek-studio-appearance",
