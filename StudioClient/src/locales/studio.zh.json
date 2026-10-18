@@ -83,7 +83,6 @@
   "Leave unchanged": "\u4fdd\u6301\u672a\u8bbe\u7f6e",
   "Load all workflows": "\u52a0\u8f7d\u5168\u90e8\u5de5\u4f5c\u6d41",
   "Load more": "\u52a0\u8f7d\u66f4\u591a",
-  "Maximum injected tokens": "\u6700\u5927\u6ce8\u5165\u4ee4\u724c\u6570",
   "Memory extraction has its own model choice in Memory.": "\u8bb0\u5fc6\u63d0\u53d6\u6a21\u578b\u5728\u300c\u8bb0\u5fc6\u300d\u8bbe\u7f6e\u4e2d\u72ec\u7acb\u9009\u62e9\u3002",
   "Memory retrieval": "\u8bb0\u5fc6\u68c0\u7d22",
   "Message action while running": "\u8fd0\u884c\u671f\u95f4\u7684\u6d88\u606f\u5904\u7406\u65b9\u5f0f",

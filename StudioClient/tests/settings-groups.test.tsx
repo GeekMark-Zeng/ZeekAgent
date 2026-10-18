@@ -56,9 +56,7 @@ function show(
       },
       context: {
         automatic_compression: true,
-        trigger_fraction: 0.85,
         recent_turns: 20,
-        summary_chunk_tokens: 8192,
       },
       exports: {
         max_bytes: 67108864,
@@ -272,8 +270,8 @@ it("shows session permission guidance without obsolete global defaults", () => {
   expect(screen.queryByText("Legacy permission defaults")).toBeNull();
 });
 
-it("hides suspended token quota controls while retaining execution settings", () => {
-  show({ context: { automatic_compression: true, trigger_fraction: 0.29 } });
+it("keeps execution settings without removed token quota controls", () => {
+  show({ context: { automatic_compression: true } });
   fireEvent.click(screen.getByRole("tab", { name: "Execution" }));
   fireEvent.click(screen.getByText("Advanced context settings"));
   fireEvent.click(screen.getByText("Advanced verification settings"));

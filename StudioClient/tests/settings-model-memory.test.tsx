@@ -192,7 +192,6 @@ it("keeps retrieval tuning collapsed while retaining editable values and unrelat
     automatic_extraction: true,
     retrieval_enabled: false,
     top_k: 7,
-    max_injected_tokens: 900,
     extraction_model_ref: "provider-a/fast",
   };
   const { change } = show("memory", initial);
