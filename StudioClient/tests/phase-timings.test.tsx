@@ -10,14 +10,14 @@ afterEach(() => {
   localStorage.clear();
 });
 
-function setup(phases: RecordValue[]) {
+function setup(phases: RecordValue[], status = "succeeded") {
   localStorage.setItem(
     "zeek-studio-appearance",
     JSON.stringify({ language: "en" }),
   );
   return render(
     <PreferencesProvider>
-      <PhaseTimings run={{ generation: 2, phases }} />
+      <PhaseTimings run={{ generation: 2, status, phases }} />
     </PreferencesProvider>,
   );
 }
@@ -73,4 +73,24 @@ it("leaves an unobserved phase duration unknown rather than displaying a false z
   ]);
   expect(screen.queryByText("0 ms")).toBeNull();
   expect(screen.getAllByText("—").length).toBeGreaterThan(0);
+});
+
+it("does not show a historical unfinished phase as running after its run failed", () => {
+  setup(
+    [
+      {
+        ...phase,
+        status: "started",
+        details: {
+          timing: {
+            format: "zeek.phase-timing/1",
+            start_observed: true,
+          },
+        },
+      },
+    ],
+    "failed",
+  );
+  expect(screen.queryByText("In progress")).toBeNull();
+  expect(screen.getByText("Interrupted")).toBeTruthy();
 });

@@ -24,6 +24,12 @@ const names: Record<string, string> = {
   response: "Final response",
 };
 
+function calls(value: unknown): string {
+  return typeof value === "number" && Number.isFinite(value)
+    ? String(value)
+    : "—";
+}
+
 export function PhaseTimings({ run }: { run: RecordValue }) {
   const t = useTranslation();
   const phases = records(run.phases).filter(
@@ -54,6 +60,13 @@ export function PhaseTimings({ run }: { run: RecordValue }) {
             {phases.map((phase) => {
               const timing = record(record(phase.details).timing);
               const measured = timing.start_observed === true;
+              const current = ["running", "queued"].includes(text(run.status))
+                ? "In progress"
+                : ["paused", "waiting_input", "waiting_approval"].includes(
+                      text(run.status),
+                    )
+                  ? "Waiting"
+                  : "Interrupted";
               return (
                 <tr
                   key={`${phase.phase}:${phase.generation}:${phase.iteration}`}
@@ -66,18 +79,18 @@ export function PhaseTimings({ run }: { run: RecordValue }) {
                   </th>
                   <td>
                     {phase.status === "started"
-                      ? t("In progress")
+                      ? t(current)
                       : measured
                         ? duration(timing.wall_ms)
                         : "—"}
                   </td>
                   <td>
                     {measured ? duration(timing.model_ms) : "—"} /{" "}
-                    {number(timing.model_calls)}
+                    {measured ? calls(timing.model_calls) : "—"}
                   </td>
                   <td>
                     {measured ? duration(timing.tool_ms) : "—"} /{" "}
-                    {number(timing.tool_calls)}
+                    {measured ? calls(timing.tool_calls) : "—"}
                   </td>
                   <td>{measured ? duration(timing.unattributed_ms) : "—"}</td>
                 </tr>
