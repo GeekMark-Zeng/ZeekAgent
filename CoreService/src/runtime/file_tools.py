@@ -189,6 +189,9 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
         self.instructions = InstructionContext(
             self.web.artifacts, settings, run, observer.invocation_id
         )
+        from zeekagent.runtime.execution_preflight import ExecutionPreflight
+
+        self.execution_preflight = ExecutionPreflight()
 
     async def prepare(self) -> None:
         self.has_module_pipeline = False
@@ -988,6 +991,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                     and advertised_task_tool(self.configuration, tool.name)
                 ]
             )
+        request = await self.execution_preflight.apply(self, request)
         if self.read_view is None:
             request = await append_project_context(self, request)
         else:

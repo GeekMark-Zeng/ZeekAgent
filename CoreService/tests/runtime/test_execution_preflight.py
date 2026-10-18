@@ -1,0 +1,112 @@
+"""Environment hints are observed capabilities, never cached execution authority."""
+
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+
+from langchain.agents.middleware import ModelRequest
+from langchain_core.language_models.fake_chat_models import FakeListChatModel
+from langchain_core.tools import StructuredTool
+
+from zeekagent.runtime.execution_preflight import ExecutionPreflight
+
+
+def command_tool(name):
+    return StructuredTool.from_function(lambda: "unused", name=name, description="A test tool.")
+
+
+def source(tmp_path, mode="trusted_local"):
+    return SimpleNamespace(
+        configuration=SimpleNamespace(execution_mode=mode),
+        observer=SimpleNamespace(context_diagnostics=[]),
+        files=SimpleNamespace(root=tmp_path),
+        settings=SimpleNamespace(data_dir=tmp_path),
+    )
+
+
+async def test_preflight_explains_native_limits_before_the_first_model_call(tmp_path, monkeypatch):
+    import zeekagent.runtime.execution_preflight as module
+
+    probe = AsyncMock()
+    monkeypatch.setattr(module, "probe_workspace_isolation", probe)
+    monkeypatch.setattr(module.sys, "platform", "win32")
+    monkeypatch.setattr(module, "runtime_inventory", lambda: {"node": "found", "python": "found"})
+    owner = source(tmp_path)
+    request = ModelRequest(
+        model=FakeListChatModel(responses=[]), messages=[], tools=[command_tool("run_validation")]
+    )
+    result = await ExecutionPreflight().apply(owner, request)
+    diagnostic = owner.observer.context_diagnostics[0]
+    assert diagnostic.code == "execution_environment_preflight"
+    assert diagnostic.details["native_isolation"] == "available"
+    assert diagnostic.details["programs"] == {"node": "found", "python": "found"}
+    assert "host_loopback" in str(result.system_message)
+    assert "not proof" in str(result.system_message)
+    assert [tool.name for tool in result.tools] == ["run_validation"]
+    probe.assert_awaited_once_with(tmp_path)
+
+
+async def test_failed_backend_probe_removes_validation_without_granting_host_access(
+    tmp_path, monkeypatch
+):
+    import zeekagent.runtime.execution_preflight as module
+
+    monkeypatch.setattr(module.sys, "platform", "win32")
+    monkeypatch.setattr(
+        module,
+        "probe_workspace_isolation",
+        AsyncMock(side_effect=OSError("Native isolation missing.")),
+    )
+    monkeypatch.setattr(module, "runtime_inventory", lambda: {})
+    owner = source(tmp_path)
+    request = ModelRequest(
+        model=FakeListChatModel(responses=[]),
+        messages=[],
+        tools=[command_tool("run_validation"), command_tool("run_shell")],
+    )
+    result = await ExecutionPreflight().apply(owner, request)
+    assert [tool.name for tool in result.tools] == ["run_shell"]
+    assert "Native isolation missing." in str(result.system_message)
+    assert "no host fallback" in str(result.system_message)
+    assert owner.observer.context_diagnostics[0].severity == "warning"
+
+
+async def test_cached_host_inventory_cannot_restore_tools_removed_by_live_policy(
+    tmp_path, monkeypatch
+):
+    import zeekagent.runtime.execution_preflight as module
+
+    probe = AsyncMock()
+    monkeypatch.setattr(module.sys, "platform", "win32")
+    monkeypatch.setattr(module, "probe_workspace_isolation", probe)
+    monkeypatch.setattr(module, "runtime_inventory", lambda: {"node": "found"})
+    owner, preflight = source(tmp_path), ExecutionPreflight()
+    request = ModelRequest(
+        model=FakeListChatModel(responses=[]), messages=[], tools=[command_tool("run_validation")]
+    )
+    await preflight.apply(owner, request)
+    result = await preflight.apply(owner, request.override(tools=[]))
+    assert result.tools == []
+    assert result.system_message is None
+    assert owner.observer.context_diagnostics == []
+    probe.assert_awaited_once()
+
+
+async def test_container_environment_does_not_advertise_the_host_toolchain(tmp_path, monkeypatch):
+    import zeekagent.runtime.execution_preflight as module
+
+    def forbidden():
+        raise AssertionError("The host inventory is irrelevant to a container.")
+
+    monkeypatch.setattr(module, "runtime_inventory", forbidden)
+    probe = AsyncMock()
+    monkeypatch.setattr(module, "probe_workspace_isolation", probe)
+    owner = source(tmp_path, "isolated")
+    result = await ExecutionPreflight().apply(
+        owner,
+        ModelRequest(
+            model=FakeListChatModel(responses=[]), messages=[], tools=[command_tool("run_shell")]
+        ),
+    )
+    assert owner.observer.context_diagnostics[0].details["programs"] == "container_not_probed"
+    assert "container" in str(result.system_message)
+    probe.assert_not_awaited()

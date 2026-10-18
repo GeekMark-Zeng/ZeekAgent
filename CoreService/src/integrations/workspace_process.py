@@ -50,6 +50,41 @@ def workspace_executor_binary() -> Path:
     return binary
 
 
+async def probe_workspace_isolation(cwd: Path) -> None:
+    """Probe the verified backend without starting any workspace workload."""
+    binary = await asyncio.to_thread(workspace_executor_binary)
+
+    async def sink(stream: str, data: bytes) -> None:
+        pass
+
+    async def probe() -> None:
+        result = await NativeExecutor().run(
+            [str(binary), "--probe"], cwd, sink, timeout_seconds=5, max_output_bytes=32768
+        )
+        try:
+            value = json.loads(result.stdout)
+            available = value.get("probes", {})
+            ui = available.get("uiCapabilities", {})
+            supported = (
+                result.exit_code == 0
+                and result.reason == "completed"
+                and value.get("tier") == "base-container"
+                and value.get("needsDaclAugmentation") is False
+                and available.get("baseContainerApiPresent") is True
+                and available.get("baseContainerSupportsDenyPaths") is True
+                and all(ui.get(capability) is True for capability in UI_CAPABILITIES)
+            )
+        except (ValueError, AttributeError):
+            supported = False
+        if not supported:
+            raise OSError(
+                "Native workspace isolation is unavailable on this Windows installation. "
+                "Request explicit host approval or select an available isolated execution backend."
+            )
+
+    await cached_capability(binary, probe)
+
+
 def command_executable(argv: list[str], cwd: Path) -> Path:
     if not argv or any("\x00" in argument for argument in argv):
         raise ValueError("Command arguments must be nonempty and NUL-free.")
@@ -244,42 +279,11 @@ class WorkspaceExecutor:
         await asyncio.to_thread(
             toolchain_roots, argv, cwd, denied_paths=self.denied_paths, workspace_root=self.root
         )
-        binary = await asyncio.to_thread(workspace_executor_binary)
 
         async def sink(stream: str, data: bytes) -> None:
             pass
 
-        async def probe_capability() -> None:
-            probe = await NativeExecutor().run(
-                [str(binary), "--probe"],
-                cwd,
-                sink,
-                timeout_seconds=5,
-                max_output_bytes=32768,
-            )
-            try:
-                value = json.loads(probe.stdout)
-                available = value.get("probes", {})
-                ui = available.get("uiCapabilities", {})
-                supported = (
-                    probe.exit_code == 0
-                    and probe.reason == "completed"
-                    and value.get("tier") == "base-container"
-                    and value.get("needsDaclAugmentation") is False
-                    and available.get("baseContainerApiPresent") is True
-                    and available.get("baseContainerSupportsDenyPaths") is True
-                    and all(ui.get(capability) is True for capability in UI_CAPABILITIES)
-                )
-            except (ValueError, AttributeError):
-                supported = False
-            if not supported:
-                raise OSError(
-                    "Native workspace isolation is unavailable on this Windows installation. "
-                    "Request explicit host approval or select an available isolated "
-                    "execution backend."
-                )
-
-        await cached_capability(binary, probe_capability)
+        await probe_workspace_isolation(cwd)
         if node_probe:
             from zeekagent.integrations.node_runtime import probe_arguments, validate_probe
 
