@@ -2,12 +2,13 @@
 
 from datetime import timedelta
 
+import pytest
 from sqlalchemy import update
 
 from tests.api.test_events import app as app
 from tests.api.test_execution import execution as execution
 from zeekagent.application.execution import ExecutionJournal
-from zeekagent.domain.runs import PhaseSummary
+from zeekagent.domain.runs import PhaseSummary, RunCancel
 from zeekagent.domain.serialization import utc_now
 from zeekagent.persistence.execution_tables import attempts
 
@@ -97,8 +98,9 @@ async def test_terminal_phase_without_observed_start_does_not_invent_a_duration(
     assert timing["model_calls"] == 0
 
 
+@pytest.mark.parametrize("status", ["failed", "cancelled", "recovery_required"])
 async def test_failed_run_closes_its_started_phase_with_the_real_reason_and_saved_details(
-    app, execution
+    app, execution, status
 ):
     run, original, _, _ = execution
     start = utc_now() - timedelta(seconds=8)
@@ -106,10 +108,18 @@ async def test_failed_run_closes_its_started_phase_with_the_real_reason_and_save
     await journal.phase(
         run.id, 1, PhaseSummary(phase="execute", status="started", details={"receipt": "retained"})
     )
-    result = await app.state.runs.finish(run.id, 1, "failed", "The model response was truncated.")
+    if status == "cancelled":
+        current = await app.state.runs.get(run.id)
+        await app.state.runs.cancel(
+            run.id,
+            RunCancel(expected_version=current.version, expected_generation=1),
+            current.version,
+            "cancel-phase-test",
+        )
+    result = await app.state.runs.finish(run.id, 1, status, "The interrupted step needs attention.")
     phase = result.phases[-1]
     assert phase.status == "failed"
-    assert phase.reason == "The model response was truncated."
+    assert phase.reason == "The interrupted step needs attention."
     assert phase.details["receipt"] == "retained"
     assert phase.details["timing"]["wall_ms"] >= 8000
     assert phase.details["timing"]["finished_at"]
