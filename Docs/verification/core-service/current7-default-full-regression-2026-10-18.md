@@ -1,9 +1,11 @@
 ---
-status: current
+status: expired
 reviewed: 2026-10-18
 ---
 
 # 默认 current-7 启动与全量回归
+
+> **已过期（2026-10-19）**：本文保留旧 Build／UltraBuild 阶段的设计、实现或验收证据。ZeekAgent 现已统一为唯一执行体系，本文不能作为当前功能或执行规则。请以[新的设计与实现入口](../../design/architecture/agent-execution.md)为准。
 
 本轮按用户要求结束专用 profile 启动方式，在默认开发数据目录初始化 current-7。用户明确要求不创建旧开发数据备份；工作区项目文件不属于数据重置范围。当前启动入口见[开发指南](../../guides/development.md)，通用任务实现见[工作 Agent](../../implementation/core-service/generic-work-agents.md)。
 

@@ -98,13 +98,12 @@ async def test_truncated_response_retries_once_at_native_capacity(execution, pro
     assert context.max_input_tokens == 616000
 
 
-@pytest.mark.parametrize("mode", ["deepbuild", "ultrabuild"])
 async def test_recovery_preserves_completed_tools_and_never_executes_truncated_calls(
-    execution, tmp_path, mode
+    execution, tmp_path
 ):
     runs, driver, _, requests, path, document = execution
     root = tmp_path / "project"
-    session = await workspace_session(execution, root, mode)
+    session = await workspace_session(execution, root)
     profile = document["providers"]["test"]["definition"]["model_profiles"][0]
     profile.update(context_window_tokens=1000000, max_output_tokens=384000)
     path.write_text(json.dumps(document), encoding="utf-8")

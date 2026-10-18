@@ -26,29 +26,6 @@ async def failed_delivery(harness):
     return tools, owner
 
 
-async def test_build_repair_uses_main_takeover_without_resuming_original_child(pipeline):
-    _, owner = await failed_delivery(pipeline)
-    task = await pipeline.repository.get(owner)
-    await pipeline.repository.change(
-        owner, task.revision, result={**task.result, "temporary_main": True}
-    )
-    pipeline.parent.configuration.collaboration_mode = "deepbuild"
-    await pipeline.pipeline.repair(["a"], "Fix the reported defect.")
-    assert (await pipeline.repository.get(owner)).status == "succeeded"
-    state = await pipeline.pipeline.load()
-    assert state.owners["shared"] == owner
-    assert state.repair_batches[0].dispatched == [owner]
-
-
-async def test_build_cannot_spend_repair_budget_before_owner_takeover(pipeline):
-    _, owner = await failed_delivery(pipeline)
-    pipeline.parent.configuration.collaboration_mode = "deepbuild"
-    with pytest.raises(ServiceError, match="takeover|original owner"):
-        await pipeline.pipeline.repair(["a"], "Fix the reported defect.")
-    assert not (await pipeline.pipeline.load()).repair_batches
-    assert (await pipeline.repository.get(owner)).status == "succeeded"
-
-
 async def test_explicit_check_retry_keeps_snapshot_and_enqueues_one_new_attempt(
     pipeline, monkeypatch
 ):

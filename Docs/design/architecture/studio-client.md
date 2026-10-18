@@ -1,9 +1,11 @@
 ---
-status: current
+status: expired
 reviewed: 2026-10-18
 ---
 
 # StudioClient 当前架构
+
+> **已过期（2026-10-19）**：本文保留旧 Build／UltraBuild 阶段的设计、实现或验收证据。ZeekAgent 现已统一为唯一执行体系，本文不能作为当前功能或执行规则。请以[新的设计与实现入口](agent-execution.md)为准。
 
 状态：当前实现说明，按 2026-10-13 源码核对。历史设计、版本适配和验收记录不混入当前架构，见根文档索引的历史栏目。
 

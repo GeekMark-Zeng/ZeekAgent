@@ -26,7 +26,6 @@ async def assigned(app, request):
             await prepare(session, turn)
             if prepare is not None
             else RunConfiguration(
-                mode=session.mode,
                 model_ref=session.model_ref,
                 execution_mode=session.execution_mode,
                 workspace_id=session.workspace_id,
@@ -42,7 +41,9 @@ async def assigned(app, request):
     database = app.state.connections.business
     async with database.transaction() as transaction:
         admitted = await admit_development(
-            transaction.connection, session_id=run.session_id, run_id=run.id, mode="deepbuild"
+            transaction.connection,
+            session_id=run.session_id,
+            run_id=run.id,
         )
         development_id = admitted.development_id
         development = await get_development(transaction.connection, development_id)

@@ -47,12 +47,16 @@ async def test_session_purge_removes_tasks_ownership_and_child_checkpoint_thread
     other = await seed(client, "other-session")
     async with database.transaction() as transaction:
         admitted = await admit_development(
-            transaction.connection, session_id=run.session_id, run_id=run.id, mode="deepbuild"
+            transaction.connection,
+            session_id=run.session_id,
+            run_id=run.id,
         )
         development_id = admitted.development_id
         retained = (
             await admit_development(
-                transaction.connection, session_id=other["id"], run_id="other-run", mode="deepbuild"
+                transaction.connection,
+                session_id=other["id"],
+                run_id="other-run",
             )
         ).development_id
     repository = AgentTaskRepository(database, development_id)
@@ -73,8 +77,6 @@ async def test_session_purge_removes_tasks_ownership_and_child_checkpoint_thread
     leases = TaskLeaseStore(database, "finished-worker")
     lease = await leases.acquire(task.id)
     assert lease is not None
-    await leases.release(task.id, lease.token)
-    await repository.change(task.id, task.revision, status="accepted")
     cache = app.state.settings.data_dir / "task-workspaces" / task.id
     cache.mkdir(parents=True)
     (cache / "candidate.txt").write_text("Private candidate")
@@ -113,13 +115,11 @@ async def test_session_purge_removes_tasks_ownership_and_child_checkpoint_thread
         headers={"If-Match": current.headers["ETag"], "Idempotency-Key": "still-reserved"},
     )
     assert premature_delete.status_code == 409
-    assert premature_delete.json()["error"]["details"]["blocking_resources"] == [
-        {
-            "kind": "development",
-            "id": development_id,
-            "status": (await client.get(f"/api/v1/runs/{run.id}")).json()["status"],
-        }
-    ]
+    assert {"kind": "agent_task", "id": task.id, "status": "active_worker"} in (
+        premature_delete.json()["error"]["details"]["blocking_resources"]
+    )
+    await leases.release(task.id, lease.token)
+    await repository.change(task.id, task.revision, status="accepted")
     async with database.transaction() as transaction:
         await finish_development(transaction.connection, development_id, run.id, succeeded=True)
         assert (await get_development(transaction.connection, development_id)).status == "completed"

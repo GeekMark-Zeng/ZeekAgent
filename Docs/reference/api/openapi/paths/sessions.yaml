@@ -90,13 +90,14 @@
     - Sessions
     operationId: createSessionFromMessage
     summary: Create a session from its first message
-    description: Atomically accept the first message, session, queued run and durable title job. Return immediately
-      with a provisional title derived from the first message. The title job waits until the first run finishes
-      or yields to a human, then generates a title using the frozen model configuration with a 60-second execution
-      timeout. Title failure never fails or retries the first run. Manual renames are never overwritten. Read final
-      title and usage via title_job_id and GET session; observe job.status/configuration.changed events or poll
-      the job beyond run.finished. Title usage is available only in the title job result.
-      Idempotent replays retain the original response. Empty creation and client-supplied titles remain forbidden.
+    description: Atomically accept the first message, session, queued run and durable title job. Return
+      immediately with a provisional title derived from the first message. The title job waits until the
+      first run finishes or yields to a human, then generates a title using the frozen model configuration
+      with a 60-second execution timeout. Title failure never fails or retries the first run. Manual renames
+      are never overwritten. Read final title and usage via title_job_id and GET session; observe job.status/configuration.changed
+      events or poll the job beyond run.finished. Title usage is available only in the title job result.
+      Idempotent replays retain the original response. Empty creation and client-supplied titles remain
+      forbidden.
     responses:
       '201':
         description: Resource created.
@@ -119,7 +120,6 @@
                 updated_at: '2026-09-18T00:00:00Z'
                 workspace_id: null
                 title: Fix the account lookup bug.
-                mode: deepbuild
                 execution_mode: trusted_local
                 parent_session_id: null
                 working_copy_id: null
@@ -201,7 +201,6 @@
               updated_at: '2026-09-06T00:00:00Z'
               workspace_id: null
               title: example
-              mode: deepbuild
               execution_mode: trusted_local
               parent_session_id: null
               working_copy_id: null
@@ -240,10 +239,10 @@
     - Sessions
     operationId: patchSession
     summary: Update session defaults or archive state
-    description: Mode and model changes affect the next turn. Archiving does not delete messages or implicitly cancel
-      the active run. If-Match must match the resource version; expected_version
-      in the body must agree unless this is an approval request_version check, which is independent. The version
-      target is the resource named by this operation, not automatically the parent session.
+    description: Mode and model changes affect the next turn. Archiving does not delete messages or implicitly
+      cancel the active run. If-Match must match the resource version; expected_version in the body must
+      agree unless this is an approval request_version check, which is independent. The version target
+      is the resource named by this operation, not automatically the parent session.
     responses:
       '200':
         description: Successful response.
@@ -263,7 +262,6 @@
               updated_at: '2026-09-06T00:00:00Z'
               workspace_id: null
               title: example
-              mode: deepbuild
               execution_mode: trusted_local
               parent_session_id: null
               working_copy_id: null
@@ -511,9 +509,9 @@
               type: string
               minLength: 1
     security: []
-    description: Hide the session immediately and accept a durable cleanup job. Reclaim unshared history, checkpoints,
-      artifacts and execution-binding records; preserve shared references and workspace files. Requires idle dependents. Deleted maintenance metadata
-      is available through listSessions with deleted=true.
+    description: Hide the session immediately and accept a durable cleanup job. Reclaim unshared history,
+      checkpoints, artifacts and execution-binding records; preserve shared references and workspace files.
+      Requires idle dependents. Deleted maintenance metadata is available through listSessions with deleted=true.
 /api/v1/sessions/{session_id}/tree:
   get:
     tags:
@@ -568,8 +566,8 @@
     - Sessions
     operationId: previewFork
     summary: Preview a message-boundary fork
-    description: Preview a message-boundary fork. Idempotency-Key is required. Same key and different semantic input
-      returns 409.
+    description: Preview a message-boundary fork. Idempotency-Key is required. Same key and different
+      semantic input returns 409.
     responses:
       '201':
         description: Resource created.
@@ -647,10 +645,10 @@
     - Sessions
     operationId: createFork
     summary: Fork conversation history using current workspace files
-    description: Create a session from the frozen history preview and share the registered workspace's current files.
-      The request contains the preview ID and history digest, without a file snapshot selector.
-      Retain original history and rebuild effective context; do not clone active tools or approvals.
-      Idempotency-Key is required.
+    description: Create a session from the frozen history preview and share the registered workspace's
+      current files. The request contains the preview ID and history digest, without a file snapshot selector.
+      Retain original history and rebuild effective context; do not clone active tools or approvals. Idempotency-Key
+      is required.
     responses:
       '202':
         description: Accepted for background processing.
@@ -785,9 +783,9 @@
     - Jobs
     operationId: getSessionTitleJob
     summary: Read the title job of a session
-    description: Recover the durable title job using only the session ID. Returns 404 for sessions without a title
-      job. ETag belongs to the job. The generated title and usage are in the job result;
-      session.title is updated only when applied is true.
+    description: Recover the durable title job using only the session ID. Returns 404 for sessions without
+      a title job. ETag belongs to the job. The generated title and usage are in the job result; session.title
+      is updated only when applied is true.
     responses:
       '200':
         description: Successful response.
@@ -840,7 +838,6 @@
       schema:
         $ref: ../openapi.yaml#/components/schemas/Id
       example: job_01
-
 /api/v1/sessions/{session_id}/activity:
   get:
     tags:
@@ -897,10 +894,9 @@
     - Sessions
     operationId: stopSession
     summary: Stop all session work
-    description: Persist cancellation of session-owned runs, child tasks and jobs,
-      then signal owned processes and close MCP connections. Does not delete the session
-      or treat unknown effects as completed. Poll getSessionActivity before deleteSession,
-      which independently rechecks safety.
+    description: Persist cancellation of session-owned runs, child tasks and jobs, then signal owned processes
+      and close MCP connections. Does not delete the session or treat unknown effects as completed. Poll
+      getSessionActivity before deleteSession, which independently rechecks safety.
     security: []
     parameters:
     - name: session_id

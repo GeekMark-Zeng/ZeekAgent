@@ -13,7 +13,6 @@ from zeekagent.persistence.development_repository import (
     admit_development,
     finish_development,
     get_development,
-    handoff_execution,
     require_execution,
 )
 from zeekagent.persistence.file_ownership import claim_files, records, require_write
@@ -21,7 +20,10 @@ from zeekagent.persistence.file_ownership import claim_files, records, require_w
 
 async def session(database):
     result = await ResourceService(database).create_session(
-        SessionCreate(workspace_id=None, execution_mode="trusted_local", mode="deepbuild"),
+        SessionCreate(
+            workspace_id=None,
+            execution_mode="trusted_local",
+        ),
         "session",
     )
     return result.body["id"]
@@ -34,7 +36,6 @@ async def test_new_run_continues_the_unfinished_development(database):
             transaction.connection,
             session_id=identifier,
             run_id="run-a",
-            mode="ultrabuild",
             text="Implement the game",
         )
         await activate_development_execution(
@@ -44,7 +45,6 @@ async def test_new_run_continues_the_unfinished_development(database):
             transaction.connection,
             session_id=identifier,
             run_id="run-b",
-            mode="ultrabuild",
             text="Fix the keyboard controls",
         )
         assert second.development_id == first.development_id
@@ -65,7 +65,6 @@ async def test_completed_task_can_start_independent_work_and_later_resume(databa
             transaction.connection,
             session_id=identifier,
             run_id="run-a",
-            mode="deepbuild",
             text="Implement the game",
         )
         await activate_development_execution(
@@ -81,7 +80,6 @@ async def test_completed_task_can_start_independent_work_and_later_resume(databa
             transaction.connection,
             session_id=identifier,
             run_id="run-b",
-            mode="ultrabuild",
             text="Implement an account page",
             action="new",
         )
@@ -96,7 +94,6 @@ async def test_completed_task_can_start_independent_work_and_later_resume(databa
             transaction.connection,
             session_id=identifier,
             run_id="run-c",
-            mode="ultrabuild",
             text="Fix the game keyboard controls",
             routing=DevelopmentRouting(
                 relation="continue",
@@ -109,32 +106,39 @@ async def test_completed_task_can_start_independent_work_and_later_resume(databa
         assert repair.relation == "continue"
 
 
-async def test_handoff_fences_source_without_changing_the_task(database):
+async def test_next_execution_fences_the_prior_owner_without_changing_the_goal(database):
     identifier = await session(database)
     async with database.transaction() as transaction:
         first = await admit_development(
             transaction.connection,
             session_id=identifier,
             run_id="run-a",
-            mode="ultrabuild",
             text="Implement the game",
         )
         await activate_development_execution(
             transaction.connection, first.development_id, "run-a", first.execution_epoch
         )
-        epoch = await handoff_execution(
+        await finish_development(
+            transaction.connection, first.development_id, "run-a", succeeded=False
+        )
+        next_execution = await admit_development(
             transaction.connection,
-            first.development_id,
-            "run-a",
-            "run-b",
-            first.execution_epoch,
-            "deepbuild",
+            session_id=identifier,
+            run_id="run-b",
+            action="continue",
+            requested_id=first.development_id,
+        )
+        assert next_execution.development_id == first.development_id
+        await activate_development_execution(
+            transaction.connection, first.development_id, "run-b", next_execution.execution_epoch
         )
         with pytest.raises(ServiceError):
             await require_execution(
                 transaction.connection, first.development_id, "run-a", first.execution_epoch
             )
-        await require_execution(transaction.connection, first.development_id, "run-b", epoch)
+        await require_execution(
+            transaction.connection, first.development_id, "run-b", next_execution.execution_epoch
+        )
 
 
 async def test_new_action_does_not_bypass_an_unfinished_task(database):
@@ -144,7 +148,6 @@ async def test_new_action_does_not_bypass_an_unfinished_task(database):
             transaction.connection,
             session_id=identifier,
             run_id="run-a",
-            mode="ultrabuild",
             text="Implement the game",
         )
         with pytest.raises(ServiceError, match="unfinished"):
@@ -152,7 +155,6 @@ async def test_new_action_does_not_bypass_an_unfinished_task(database):
                 transaction.connection,
                 session_id=identifier,
                 run_id="run-b",
-                mode="ultrabuild",
                 text="Rename the task",
                 action="new",
             )
@@ -171,7 +173,6 @@ async def test_completed_goal_releases_occupancy_but_preserves_its_original_owne
             connection,
             session_id=identifier,
             run_id="first",
-            mode="ultrabuild",
             text="Implement game",
         )
         await activate_development_execution(
@@ -185,7 +186,6 @@ async def test_completed_goal_releases_occupancy_but_preserves_its_original_owne
             connection,
             session_id=identifier,
             run_id="second",
-            mode="ultrabuild",
             action="new",
             text="Add touch controls",
         )
@@ -198,7 +198,7 @@ async def test_completed_goal_releases_occupancy_but_preserves_its_original_owne
         ] == "second-owner"
 
 
-async def test_queued_handoff_does_not_revoke_the_current_execution(database):
+async def test_queued_execution_does_not_revoke_the_current_owner(database):
     identifier = await session(database)
     async with database.transaction() as transaction:
         connection = transaction.connection
@@ -206,26 +206,19 @@ async def test_queued_handoff_does_not_revoke_the_current_execution(database):
             connection,
             session_id=identifier,
             run_id="active",
-            mode="ultrabuild",
             text="Implement game",
         )
         await activate_development_execution(
             connection, active.development_id, "active", active.execution_epoch
         )
         queued = await admit_development(
-            connection, session_id=identifier, run_id="queued", mode="ultrabuild", text="Follow up"
-        )
-        replacement = await handoff_execution(
-            connection,
-            active.development_id,
-            "queued",
-            "replacement",
-            queued.execution_epoch,
-            "deepbuild",
+            connection, session_id=identifier, run_id="queued", text="Follow up"
         )
         await require_execution(connection, active.development_id, "active", active.execution_epoch)
         with pytest.raises(ServiceError):
-            await require_execution(connection, active.development_id, "replacement", replacement)
+            await require_execution(
+                connection, active.development_id, "queued", queued.execution_epoch
+            )
 
 
 async def test_ambiguous_completed_goal_requires_a_visible_choice(database):
@@ -236,7 +229,6 @@ async def test_ambiguous_completed_goal_requires_a_visible_choice(database):
             connection,
             session_id=identifier,
             run_id="first",
-            mode="deepbuild",
             text="Implement game",
         )
         await activate_development_execution(
@@ -248,7 +240,6 @@ async def test_ambiguous_completed_goal_requires_a_visible_choice(database):
                 connection,
                 session_id=identifier,
                 run_id="ambiguous",
-                mode="deepbuild",
                 text="Change the page",
             )
         assert error.value.details["development_choice_required"] is True

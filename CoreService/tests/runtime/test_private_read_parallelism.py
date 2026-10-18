@@ -27,7 +27,7 @@ from zeekagent.runtime.task_read_view import TaskReadView
 @asynccontextmanager
 async def private_tools(execution, tmp_path, monkeypatch):
     runs, driver, *_ = execution
-    session = await workspace_session(execution, tmp_path / "project", "ultrabuild")
+    session = await workspace_session(execution, tmp_path / "project")
     await accept(runs, session)
     run = await runs.claim("private-reads")
     # This fixture starts below the intent graph; resolve its initial input just as
@@ -209,10 +209,7 @@ async def test_validation_waits_for_private_read_without_holding_workspace_lock(
             await search
             snapshot = await asyncio.wait_for(capture, 3)
             entry = next(entry for entry in snapshot["manifest"].files if entry.path == "file.txt")
-            assert (
-                snapshot["store"].blobs.read(entry.digest, entry.byte_length)
-                == b"copy content"
-            )
+            assert snapshot["store"].blobs.read(entry.digest, entry.byte_length) == b"copy content"
         finally:
             release.set()
             await asyncio.gather(capture, write, return_exceptions=True)

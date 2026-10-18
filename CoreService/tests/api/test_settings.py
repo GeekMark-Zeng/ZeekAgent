@@ -146,7 +146,6 @@ async def test_workspace_settings_inherit_user_values_and_preserve_unrelated_fie
         json={
             "memory": {"retrieval_enabled": False},
             "model_ref": "project/model",
-            "default_agent": "ultrabuild",
         },
     )
     assert response.status_code == 200, response.text
@@ -173,17 +172,23 @@ async def test_workspace_settings_inherit_user_values_and_preserve_unrelated_fie
     created = await seed_session(
         client,
         headers={"Idempotency-Key": "inherited-agent"},
-        json={"workspace_id": identifier, "execution_mode": "trusted_local", "mode": None},
+        json={
+            "workspace_id": identifier,
+            "execution_mode": "trusted_local",
+        },
     )
     assert created.status_code == 201, created.text
-    assert created.json()["mode"] == "ultrabuild"
+    assert "mode" not in created.json()
     explicit = await seed_session(
         client,
         headers={"Idempotency-Key": "explicit-agent"},
-        json={"workspace_id": identifier, "execution_mode": "trusted_local", "mode": "deepbuild"},
+        json={
+            "workspace_id": identifier,
+            "execution_mode": "trusted_local",
+        },
     )
     assert explicit.status_code == 201, explicit.text
-    assert explicit.json()["mode"] == "deepbuild"
+    assert "mode" not in explicit.json()
 
 
 @pytest.mark.parametrize(
@@ -313,7 +318,7 @@ async def test_unavailable_workspace_write_does_not_block_service_settings(
     response = await client.patch(
         target,
         headers={"If-Match": current.headers["ETag"], "Idempotency-Key": "pending-project"},
-        json={"default_agent": "ultrabuild"},
+        json={"model_ref": "project/model"},
     )
     assert response.status_code == 503, response.text
     await app.state.settings_service.recover()
@@ -323,5 +328,5 @@ async def test_unavailable_workspace_write_does_not_block_service_settings(
     monkeypatch.setattr(app.state.settings_service.mutations, "apply", original)
     recovered = await client.get(target)
     assert recovered.status_code == 200, recovered.text
-    assert recovered.json()["effective"]["default_agent"] == "ultrabuild"
+    assert recovered.json()["effective"]["model_ref"] == "project/model"
     assert (await client.get("/api/v1/service/settings")).json()["diagnostics"] == []

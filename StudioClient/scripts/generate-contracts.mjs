@@ -185,7 +185,7 @@ await output(
     })
     .join("\n")}\n}\nexport type OperationId = keyof Operations;\n`,
 );
-const coverage = `---\nstatus: current\nreviewed: 2026-10-13\n---\n\n# CoreService HTTP operation inventory\n\nGenerated from OpenAPI ${spec.info.version}; ${operations.length} operations, ${Object.keys(spec.paths).length} paths, ${schemas.length} models.\n\nThis catalog lists contract operations. Usage and recovery rules are in [API reference](api-reference.md); client entrypoints and acceptance limits are in [client capabilities](../../overview/studio-capabilities.md).\n\n| Operation | Method | Path | Group |\n|---|---|---|---|\n${operations.map((o) => `| <a id="${o.id.toLowerCase()}"></a>${o.id} | ${o.method} | \`${o.path}\` | ${o.group} |`).join("\n")}\n`;
+const coverage = `---\nstatus: current\nreviewed: 2026-10-19\n---\n\n# CoreService HTTP operation inventory\n\nGenerated from OpenAPI ${spec.info.version}; ${operations.length} operations, ${Object.keys(spec.paths).length} paths, ${schemas.length} models.\n\nThis catalog lists contract operations. Usage and recovery rules are in [API reference](single-execution.md); execution and recovery behavior are in [implementation](../../implementation/core-service/single-execution.md).\n\n| Operation | Method | Path | Group |\n|---|---|---|---|\n${operations.map((o) => `| <a id="${o.id.toLowerCase()}"></a>${o.id} | ${o.method} | \`${o.path}\` | ${o.group} |`).join("\n")}\n`;
 await output("../Docs/reference/api/operations.md", coverage);
 function tableText(value) {
   return String(value).replaceAll("|", "\\|").replace(/\r?\n/g, " ");
@@ -220,7 +220,7 @@ function fieldNotes(schema) {
 const modelReference = [
   "---",
   "status: current",
-  "reviewed: 2026-10-13",
+  "reviewed: 2026-10-19",
   "---",
   "",
   "# CoreService API model reference",
@@ -229,7 +229,7 @@ const modelReference = [
   "",
   'Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.',
   "",
-  "Usage rules: [API reference](api-reference.md), [operations](operations.md), [SSE](api-events.md), [task and mode interfaces](build-modes.md). The earlier annotated field guide is preserved as [historical evidence](../../history/contracts/api-models-annotated.md).",
+  "Usage rules: [API reference](api-reference.md), [operations](operations.md), [SSE](api-events.md), [single execution policy](single-execution.md). The earlier annotated field guide is preserved as [historical evidence](../../history/contracts/api-models-annotated.md).",
   "",
 ];
 for (const [name, schema] of schemas) {

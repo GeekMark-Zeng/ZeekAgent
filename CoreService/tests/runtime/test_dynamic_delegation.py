@@ -15,20 +15,17 @@ from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_mutations import services
 from tests.runtime.test_file_tools import tool_stream, workspace_session
 from zeekagent.application.agents import AgentService
-from zeekagent.application.resources import ResourceService
 from zeekagent.domain.agent_tasks import AgentTaskContract
 from zeekagent.domain.agents import AgentCreate
-from zeekagent.domain.resources import SessionPatch
 from zeekagent.persistence.agent_task_repository import AgentTaskRepository
 
 
 @pytest.mark.parametrize("previous_status", ["succeeded", "blocked", "cancelled"])
-@pytest.mark.parametrize("mode", ["ultrabuild", "deepbuild"])
 async def test_modern_build_keeps_recovery_barrier_without_available_specialists(
-    execution, tmp_path, previous_status, mode
+    execution, tmp_path, previous_status
 ):
     runs, driver, *_ = execution
-    session = await workspace_session(execution, tmp_path / "project", "ultrabuild")
+    session = await workspace_session(execution, tmp_path / "project")
     previous = await accept(runs, session, "old-run")
     claimed = await runs.claim("old-worker")
     repository = AgentTaskRepository(runs.database, previous.development_id)
@@ -45,16 +42,12 @@ async def test_modern_build_keeps_recovery_barrier_without_available_specialists
     )
     await repository.change(task.id, task.revision, status=previous_status)
     await runs.finish(previous.id, claimed.generation, "succeeded")
-    if mode == "deepbuild":
-        resources = ResourceService(runs.database)
-        current_session = await resources.get_session(session)
-        await resources.update_session(session, SessionPatch(mode=mode), current_session.version)
     await AgentService(runs.database, driver.settings).create(
         AgentCreate.model_validate(
             {
                 "write_scope": {"scope": "user"},
                 "definition": {
-                    "name": mode,
+                    "name": "zeekagent",
                     "type": "main",
                     "extends": "builtin",
                     "delegation": {"enabled": False},
@@ -89,7 +82,7 @@ async def test_modern_build_keeps_recovery_barrier_without_available_specialists
                 ]
             )
         current = await repository.get(task.id)
-        if parent_calls == 3 and mode == "deepbuild":
+        if parent_calls == 3 and "zeekagent" == "zeekagent":
             return tool_stream(
                 [
                     (
@@ -98,7 +91,7 @@ async def test_modern_build_keeps_recovery_barrier_without_available_specialists
                             "task_id": current.id,
                             "expected_revision": current.revision,
                             "action": "resume",
-                            "message": "DeepBuild must reject restarting this developer",
+                            "message": "Analysis tasks must reject restarting this implementation",
                         },
                     )
                 ]
@@ -107,9 +100,7 @@ async def test_modern_build_keeps_recovery_barrier_without_available_specialists
             return chat_stream()
         action = (
             "accept"
-            if current.status == "succeeded"
-            or current.result.get("main_takeover")
-            or current.result.get("temporary_main")
+            if current.status == "succeeded" or current.result.get("main_takeover")
             else "takeover"
         )
         return tool_stream(
@@ -141,7 +132,7 @@ async def test_disabled_delegation_cannot_bypass_unaccepted_work(
     execution, tmp_path, previous_status
 ):
     runs, driver, _, requests, *_ = execution
-    session = await workspace_session(execution, tmp_path / "project", "ultrabuild")
+    session = await workspace_session(execution, tmp_path / "project")
     previous = await accept(runs, session, "old-run")
     claimed = await runs.claim("old-worker")
     repository = AgentTaskRepository(runs.database, previous.development_id)
@@ -163,7 +154,7 @@ async def test_disabled_delegation_cannot_bypass_unaccepted_work(
             {
                 "write_scope": {"scope": "user"},
                 "definition": {
-                    "name": "ultrabuild",
+                    "name": "zeekagent",
                     "type": "main",
                     "extends": "builtin",
                     "description": "A coordinator without delegated execution authority",
@@ -197,7 +188,7 @@ async def test_disabled_delegation_cannot_bypass_unaccepted_work(
 
 async def test_main_accepts_fast_native_child_before_slow_sibling_finishes(execution, tmp_path):
     runs, driver, *_ = execution
-    session = await workspace_session(execution, tmp_path / "project", "ultrabuild")
+    session = await workspace_session(execution, tmp_path / "project")
     accepted = await accept(runs, session)
     repository = AgentTaskRepository(runs.database, accepted.development_id)
     slow_release = asyncio.Event()
@@ -286,18 +277,18 @@ async def test_blocked_native_child_resumes_its_checkpoint_and_original_invocati
     execution, tmp_path, contract_conflict
 ):
     runs, driver, *_ = execution
-    session = await workspace_session(execution, tmp_path / "project", "ultrabuild")
+    session = await workspace_session(execution, tmp_path / "project")
     # Retain the standalone task contract used by older frozen runs. Modular-route
     # admission has its own native tests; this regression exercises child replay.
     from zeekagent.builtin.agents import definitions
 
-    definition = definitions()["ultrabuild"]
+    definition = definitions()["zeekagent"]
     await AgentService(runs.database, driver.settings).create(
         AgentCreate.model_validate(
             {
                 "write_scope": {"scope": "user"},
                 "definition": {
-                    "name": "ultrabuild",
+                    "name": "zeekagent",
                     "type": "main",
                     "extends": "builtin",
                     "tools": [
@@ -433,7 +424,7 @@ async def test_blocked_native_child_resumes_its_checkpoint_and_original_invocati
 
 async def test_main_takeover_can_publish_an_accepted_input_to_waiting_child(execution, tmp_path):
     runs, driver, *_ = execution
-    session = await workspace_session(execution, tmp_path / "project", "ultrabuild")
+    session = await workspace_session(execution, tmp_path / "project")
     run = await accept(runs, session)
     repository = AgentTaskRepository(runs.database, run.development_id)
     parent_calls = 0

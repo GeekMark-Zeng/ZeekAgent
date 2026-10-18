@@ -17,7 +17,7 @@ from zeekagent.domain.module_pipeline_state import (
 )
 from zeekagent.domain.verification import VerificationReport
 from zeekagent.integrations.file_reads import ReadOnlyFiles
-from zeekagent.persistence.file_ownership import claim_files, settle_files, temporary_main_execution
+from zeekagent.persistence.file_ownership import claim_files, settle_files
 from zeekagent.persistence.module_pipeline import load_pipeline, save_pipeline
 from zeekagent.runtime.module_pipeline_guard import (
     admit_module_owner,
@@ -479,29 +479,19 @@ async def test_failed_required_check_needs_matching_dispatched_repair_batch(envi
         assert await load_state(environment) == before
 
 
-@pytest.mark.parametrize("temporary", [False, True])
-async def test_main_requires_explicit_takeover_of_original_owner_files(environment, temporary):
+async def test_main_requires_explicit_takeover_of_original_owner_files(environment):
     repository, parent, root, tasks = environment
     with pytest.raises(ServiceError, match="original file owner"):
         await authorize_module_write(tools(environment, None), ["a.txt"])
     async with repository.database.transaction() as transaction:
-        if temporary:
-            await temporary_main_execution(
-                transaction.connection,
-                parent.development_id,
-                tasks["first"].id,
-                root,
-                enabled=True,
-            )
-        else:
-            await settle_files(
-                transaction.connection,
-                parent.development_id,
-                tasks["first"].id,
-                root,
-                0,
-                takeover=True,
-            )
+        await settle_files(
+            transaction.connection,
+            parent.development_id,
+            tasks["first"].id,
+            root,
+            0,
+            takeover=True,
+        )
     await authorize_module_write(tools(environment, None), ["a.txt"])
     assert (await load_state(environment)).owners["first"] == tasks["first"].id
 

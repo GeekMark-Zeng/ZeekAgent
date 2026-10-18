@@ -65,7 +65,7 @@ class ScopedCommandTools:
         if (
             sys.platform != "win32"
             or tools.configuration.execution_mode != "trusted_local"
-            or tools.configuration.collaboration_mode == "none"
+            or not tools.configuration.task_scope_required
         ):
             raise ServiceError(
                 ErrorCode.DEPENDENCY_UNAVAILABLE,

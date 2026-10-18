@@ -26,7 +26,6 @@ class Development(StrictModel):
     goal: str = Field(max_length=32768)
     acceptance_criteria: list[str] = Field(default_factory=list)
     status: DevelopmentStatus = "open"
-    mode: str
     revision: int = 1
     execution_epoch: int = 0
     active_run_id: str | None = None

@@ -43,7 +43,7 @@ async def container_api(tmp_path, monkeypatch, request):
 
 
 async def create_resources(
-    client, *, writable=False, mode="deepbuild", cwd=None, source=SERVER, network_targets=None
+    client, *, writable=False, cwd=None, source=SERVER, network_targets=None
 ):
     definition = {
         "transport": "stdio",
@@ -74,7 +74,6 @@ async def create_resources(
         json={
             "workspace_id": None,
             "execution_mode": "isolated",
-            "mode": mode,
         },
         headers={"Idempotency-Key": "session"},
     )
@@ -151,7 +150,6 @@ async def test_invalid_container_scope_is_rejected_before_startup(container_api,
     server, session = await create_resources(
         client,
         writable=case == "readonly",
-        mode="deepbuild",
         cwd="/outside" if case == "cwd" else None,
     )
     if case == "readonly":

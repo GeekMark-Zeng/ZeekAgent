@@ -81,7 +81,7 @@ function ProjectBrief({ details }: { details: RecordValue }) {
   const t = useTranslation();
   const snapshot = record(details.snapshot);
   const fields = [
-    ["execution_mode", "Execution mode"],
+    ["execution_mode", "Execution environment"],
     ["execution_os", "Execution OS"],
     ["host_os", "Host OS"],
     ["shell_default", "Default shell"],

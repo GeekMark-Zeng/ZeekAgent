@@ -1,0 +1,102 @@
+Development:
+  additionalProperties: false
+  properties:
+    id:
+      title: Id
+      type: string
+    session_id:
+      title: Session Id
+      type: string
+    goal:
+      maxLength: 32768
+      title: Goal
+      type: string
+    acceptance_criteria:
+      items:
+        type: string
+      title: Acceptance Criteria
+      type: array
+    status:
+      default: open
+      enum:
+      - open
+      - active
+      - waiting
+      - paused
+      - completed
+      - cancelled
+      - recovery_required
+      title: Status
+      type: string
+    revision:
+      default: 1
+      title: Revision
+      type: integer
+    execution_epoch:
+      default: 0
+      title: Execution Epoch
+      type: integer
+    active_run_id:
+      anyOf:
+      - type: string
+      - type: 'null'
+      default: null
+      title: Active Run Id
+    created_at:
+      title: Created At
+      type: string
+    updated_at:
+      title: Updated At
+      type: string
+    completed_at:
+      anyOf:
+      - type: string
+      - type: 'null'
+      default: null
+      title: Completed At
+    baseline_refresh_required:
+      default: false
+      title: Baseline Refresh Required
+      type: boolean
+    module_pipeline:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/ModulePipelineState
+      - type: 'null'
+      default: null
+    automatic_repair_limit:
+      anyOf:
+      - maximum: 3
+        minimum: 0
+        type: integer
+      - type: 'null'
+      default: null
+      title: Automatic Repair Limit
+    automatic_repair_receipts:
+      items:
+        type: string
+      maxItems: 3
+      title: Automatic Repair Receipts
+      type: array
+  required:
+  - id
+  - session_id
+  - goal
+  - created_at
+  - updated_at
+  title: Development
+  type: object
+DevelopmentPage:
+  type: object
+  additionalProperties: false
+  required:
+  - items
+  properties:
+    items:
+      type: array
+      items:
+        $ref: ../openapi.yaml#/components/schemas/Development
+DevelopmentAbandon:
+  type: object
+  additionalProperties: false
+  properties: {}
+  title: DevelopmentAbandon

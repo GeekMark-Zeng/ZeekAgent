@@ -23,7 +23,6 @@ async def preparation_inputs(
             "context_epoch",
         )
     }
-    values["mode"] = request.mode or session["default_agent"]
     values["model_ref"] = (
         request.model_ref if "model_ref" in request.model_fields_set else session["model_ref"]
     )

@@ -1,3 +1,0 @@
-// Generated from CoreService OpenAPI. Do not edit.
-import type { Schemas } from "../models";
-export type ModeSwitch = { "id": string; "version"?: number; "created_at": string; "updated_at": string; "source_run_id": string; "source_generation": number; "session_id": string; "development_id": string; "target_mode": "ultrabuild" | "deepbuild"; "target_run_id"?: (string | null); "status"?: "preparing" | "draining" | "waiting_processes" | "waiting_input" | "waiting_approval" | "recovery_required" | "completed" | "failed"; "pending_process_ids"?: Array<string>; "pending_input_ids"?: Array<string>; "pending_approval_ids"?: Array<string>; "reason"?: (string | null) };

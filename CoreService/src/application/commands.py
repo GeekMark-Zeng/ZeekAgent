@@ -90,13 +90,9 @@ class CommandService:
         name, session_id = request.name, request.session_id
         dispatch_id = str(reservation["dispatch_id"])
         session_url = f"/api/v1/sessions/{session_id}"
-        if name in {"build", "model"}:
+        if name == "model":
             assert session_id is not None and request.expected_version is not None
-            patch = SessionPatch.model_validate(
-                {"model_ref": request.args["model_ref"]}
-                if name == "model"
-                else {"mode": "deepbuild"}
-            )
+            patch = SessionPatch(model_ref=str(request.args["model_ref"]))
             updated_session = await self.resources.update_session(
                 session_id, patch, request.expected_version, key=dispatch_id
             )
@@ -185,7 +181,6 @@ class CommandService:
                 "session_permission_level": session.permission_level if session else None,
                 "authority": "session" if session else "default",
                 "grants": selected,
-                "session_mode": session.mode if session else None,
                 "execution_mode": session.execution_mode if session else None,
             },
             resource_url="/api/v1/grants",

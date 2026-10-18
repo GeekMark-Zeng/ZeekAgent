@@ -51,7 +51,6 @@ sessions = Table(
     *resource_columns(),
     Column("workspace_id", String, ForeignKey("zeek_workspaces.id")),
     Column("title", String, nullable=False),
-    Column("default_agent", String, nullable=False),
     Column("model_ref", String),
     Column("reasoning_effort", String),
     Column("permission_level", String, nullable=False, server_default="workspace_full"),

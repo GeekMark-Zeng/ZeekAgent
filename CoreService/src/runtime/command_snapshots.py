@@ -112,11 +112,7 @@ async def stable_main_snapshot(
         and not foreign
         and all(
             not row["active"]
-            and (
-                row["main_takeover"]
-                or row["temporary_main"]
-                or tasks.get(row["task_id"], {}).get("status") == "accepted"
-            )
+            and (row["main_takeover"] or tasks.get(row["task_id"], {}).get("status") == "accepted")
             for row in ownership
         )
     ):
@@ -158,7 +154,7 @@ async def stable_main_snapshot(
             claim = indexed.get(normalized)
             accepted = False
             if claim is not None:
-                main = claim["main_takeover"] or claim["temporary_main"]
+                main = claim["main_takeover"]
                 accepted = tasks.get(claim["task_id"], {}).get("status") == "accepted"
                 if claim["active"] or not (main or accepted):
                     excluded_ids.add(claim["task_id"])

@@ -41,7 +41,7 @@ def runner_graph(model, coordinator, tools):
     middleware.tools = tools
     parent = SimpleNamespace(
         configuration=SimpleNamespace(
-            collaboration_mode="ultrabuild",
+            task_scope_required=True,
         ),
         journal=SimpleNamespace(database=None),
         run=SimpleNamespace(id="repair-run", generation=1),

@@ -1,15 +1,15 @@
 ---
 status: current
-reviewed: 2026-10-13
+reviewed: 2026-10-19
 ---
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.87; 342 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.88; 340 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
-Usage rules: [API reference](api-reference.md), [operations](operations.md), [SSE](api-events.md), [task and mode interfaces](build-modes.md). The earlier annotated field guide is preserved as [historical evidence](../../history/contracts/api-models-annotated.md).
+Usage rules: [API reference](api-reference.md), [operations](operations.md), [SSE](api-events.md), [single execution policy](single-execution.md). The earlier annotated field guide is preserved as [historical evidence](../../history/contracts/api-models-annotated.md).
 
 ## Id
 
@@ -330,7 +330,6 @@ Additional properties: true. Conditional definitions: none.
 | forks | no | `Schemas["ForkSettings"]` | Service-level fork limits. Only user configuration may set these limits. |
 | context | no | `Schemas["ContextSettings"]` |  |
 | installations | no | `Schemas["InstallationSettings"]` |  |
-| default_agent | no | `(string \| null)` | Effective new-session mode. Unset or cleared configuration uses DeepBuild.; default: "deepbuild" |
 
 ## SettingsPatch
 
@@ -349,7 +348,6 @@ Additional properties: false. Conditional definitions: none.
 | forks | no | `Schemas["ForkSettings"]` | Service-level fork limits. Only user configuration may set these limits. |
 | context | no | `Schemas["ContextSettings"]` |  |
 | installations | no | `Schemas["InstallationSettings"]` |  |
-| default_agent | no | `(string \| null)` | Omit to preserve the preference; null restores the built-in DeepBuild default.; default: null |
 
 ## Health
 
@@ -453,7 +451,6 @@ Additional properties: false. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
-| default_agent | no | `string` |  |
 | model_ref | no | `(string \| null)` |  |
 | execution_mode | no | `Schemas["ExecutionMode"]` |  |
 | memory | no | `(Schemas["MemorySettings"])` |  |
@@ -495,7 +492,6 @@ Additional properties: false. Conditional definitions: none.
 | deletion_job_id | no | `(string \| null)` | default: null |
 | workspace_id | yes | `(string \| null)` |  |
 | title | yes | `string` |  |
-| mode | yes | `string` | Default for future tasks. An empty internal seed has not selected a mode. A current run keeps its own frozen mode. |
 | model_ref | no | `(string \| null)` | default: null |
 | execution_mode | yes | `"trusted_local" \| "isolated"` |  |
 | parent_session_id | no | `(string \| null)` | default: null |
@@ -543,7 +539,6 @@ Additional properties: false. Conditional definitions: none.
 | workspace_id | yes | `(string \| null)` |  |
 | execution_mode | yes | `"trusted_local" \| "isolated"` |  |
 | input | yes | `Schemas["UserInput"]` |  |
-| mode | no | `(string \| null)` | Explicit mode, or inherit the workspace/user default. Without a configured preference, use DeepBuild. |
 | model_ref | no | `(string \| null)` | default: null |
 
 ## SessionStarted
@@ -565,7 +560,6 @@ Additional properties: false. Conditional definitions: none.
 | reasoning_effort | no | `string \| null` | Omit to preserve the session preference; null restores the selected model default. Applies to newly accepted runs.; pattern: "^[a-z][a-z0-9_-]{0,31}$" |
 | permission_level | no | `"workspace_readonly" \| "workspace_full" \| "full"` | Applies immediately to subsequent tool dispatches in this session, including active delegates. Does not change other sessions. |
 | title | no | `string` |  |
-| mode | no | `string` |  |
 | model_ref | no | `(string \| null)` |  |
 | archived | no | `boolean` |  |
 
@@ -633,7 +627,6 @@ Additional properties: false. Conditional definitions: none.
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
 | input | yes | `Schemas["UserInput"]` |  |
-| mode | no | `string` |  |
 | model_ref | no | `(string \| null)` |  |
 | busy_action | no | `"reject" \| "queue"` | default: "queue" |
 | development_action | no | `"auto" \| "new" \| "continue"` | default: "auto" |
@@ -646,7 +639,6 @@ Additional properties: false. Conditional definitions: none.
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
 | retry_of_run_id | yes | `Schemas["Id"]` |  |
-| mode | no | `string` |  |
 | model_ref | no | `(string \| null)` |  |
 
 ## Run
@@ -679,9 +671,7 @@ Additional properties: true. Conditional definitions: none.
 | origin_run_id | no | `(Schemas["Id"] \| null)` |  |
 | retry_of_run_id | no | `(Schemas["Id"] \| null)` |  |
 | phases | yes | `Array<Schemas["PhaseSummary"]>` |  |
-| mode | no | `(string \| null)` | default: null |
 | development_id | no | `(string \| null)` | default: null |
-| handoff_source_run_id | no | `(string \| null)` | default: null |
 
 ## Invocation
 
@@ -1464,7 +1454,6 @@ Additional properties: false. Conditional definitions: allOf.
 | skills | no | `Array<string>` | uniqueItems: true |
 | delegation | no | `Schemas["DelegationPolicy"]` |  |
 | permission | no | `"workspace_readonly" \| "workspace_full" \| "full"` | default: "workspace_full" |
-| collaboration_mode | no | `"none" \| "ultrabuild" \| "deepbuild"` | default: "none" |
 
 ## Agent
 
@@ -2217,7 +2206,7 @@ Additional properties: false. Conditional definitions: allOf.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
-| name | yes | `"build" \| "model" \| "tree" \| "fork" \| "export" \| "clear" \| "help" \| "agents" \| "skills" \| "mcp" \| "permissions"` |  |
+| name | yes | `"model" \| "tree" \| "fork" \| "export" \| "clear" \| "help" \| "agents" \| "skills" \| "mcp" \| "permissions"` |  |
 | args | yes | `Schemas["JsonObject"]` |  |
 | session_id | no | `(Schemas["Id"] \| null)` |  |
 | expected_version | no | `number` | minimum: 1 |
@@ -4054,38 +4043,6 @@ Additional properties: false. Conditional definitions: none.
 | deleted_blobs | no | `number` | default: 0; minimum: 0 |
 | deleted_working_copies | no | `number` | default: 0; minimum: 0 |
 
-## RunModeSwitch
-
-Additional properties: false. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| expected_version | yes | `number` | minimum: 1 |
-| expected_generation | yes | `number` | minimum: 1 |
-| target_mode | yes | `"ultrabuild" \| "deepbuild"` |  |
-
-## ModeSwitch
-
-Additional properties: false. Conditional definitions: none.
-
-| Field | Required | Type | Description / constraints |
-|---|---|---|---|
-| id | yes | `string` | minLength: 1 |
-| version | no | `number` | default: 1; minimum: 1 |
-| created_at | yes | `string` | format: "date-time" |
-| updated_at | yes | `string` | format: "date-time" |
-| source_run_id | yes | `string` | minLength: 1 |
-| source_generation | yes | `number` | minimum: 1 |
-| session_id | yes | `string` | minLength: 1 |
-| development_id | yes | `string` | minLength: 1 |
-| target_mode | yes | `"ultrabuild" \| "deepbuild"` |  |
-| target_run_id | no | `(string \| null)` | default: null |
-| status | no | `"preparing" \| "draining" \| "waiting_processes" \| "waiting_input" \| "waiting_approval" \| "recovery_required" \| "completed" \| "failed"` | default: "preparing" |
-| pending_process_ids | no | `Array<string>` |  |
-| pending_input_ids | no | `Array<string>` |  |
-| pending_approval_ids | no | `Array<string>` |  |
-| reason | no | `(string \| null)` | default: null |
-
 ## Development
 
 Additional properties: false. Conditional definitions: none.
@@ -4097,7 +4054,6 @@ Additional properties: false. Conditional definitions: none.
 | goal | yes | `string` | maxLength: 32768 |
 | acceptance_criteria | no | `Array<string>` |  |
 | status | no | `"open" \| "active" \| "waiting" \| "paused" \| "completed" \| "cancelled" \| "recovery_required"` | default: "open" |
-| mode | yes | `string` |  |
 | revision | no | `number` | default: 1 |
 | execution_epoch | no | `number` | default: 0 |
 | active_run_id | no | `(string \| null)` | default: null |

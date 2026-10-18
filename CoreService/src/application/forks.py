@@ -44,9 +44,7 @@ class ForkService:
                 )
             if payload is None:
                 raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Fork preview not found.", 404)
-            await self.agents.bind_main(
-                payload["source"]["mode"], payload["source"]["workspace_id"]
-            )
+            await self.agents.bind_main("zeekagent", payload["source"]["workspace_id"])
 
         async def create(transaction: Transaction) -> MutationResult:
             row = (
@@ -100,7 +98,6 @@ class ForkService:
                 updated_at=now,
                 workspace_id=source.workspace_id,
                 title=request.title or source.title + " (fork)",
-                mode=source.mode,
                 model_ref=source.model_ref,
                 reasoning_effort=source.reasoning_effort,
                 execution_mode=source.execution_mode,
@@ -116,7 +113,6 @@ class ForkService:
                     updated_at=now.isoformat(),
                     workspace_id=child.workspace_id,
                     title=child.title,
-                    default_agent=child.mode,
                     model_ref=child.model_ref,
                     reasoning_effort=child.reasoning_effort,
                     execution_mode=child.execution_mode,

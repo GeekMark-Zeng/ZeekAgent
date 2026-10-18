@@ -106,12 +106,12 @@ async def record_blocker(recovery):
     recovery.record.recovery_context_digest = await recovery_context(parent, task)
 
 
-async def cancel_for_handoff(recovery, confirmed=True):
+async def cancel_for_shutdown(recovery, confirmed=True):
     recovery.task = await recovery.repository.change(
         recovery.task.id,
         recovery.task.revision,
         status="cancelled",
-        result={"handoff_suspended": confirmed},
+        result={"service_shutdown": confirmed},
     )
 
 
@@ -240,7 +240,7 @@ async def test_runtime_change_in_old_invocation_blocker_allows_retry(recovery, m
 
 @pytest.mark.parametrize("status", ["running", "unknown"])
 async def test_unknown_or_running_effects_block_recovery_even_after_handoff(recovery, status):
-    await cancel_for_handoff(recovery)
+    await cancel_for_shutdown(recovery)
     await add_effect(recovery, status=status)
     result = await retryable_check(recovery.parent, recovery.record, recovery.task)
     assert not result.allowed
@@ -248,7 +248,7 @@ async def test_unknown_or_running_effects_block_recovery_even_after_handoff(reco
 
 
 async def test_active_process_blocks_recovery_despite_completed_operation(recovery):
-    await cancel_for_handoff(recovery)
+    await cancel_for_shutdown(recovery)
     await add_effect(recovery, process_status="running")
     result = await retryable_check(recovery.parent, recovery.record, recovery.task)
     assert not result.allowed
@@ -256,7 +256,7 @@ async def test_active_process_blocks_recovery_despite_completed_operation(recove
 
 
 async def test_unreleased_worker_lease_blocks_even_cancelled_check(recovery):
-    await cancel_for_handoff(recovery)
+    await cancel_for_shutdown(recovery)
     await TaskLeaseStore(recovery.parent.journal.database, "original-worker").acquire(
         recovery.task.id
     )
@@ -265,18 +265,18 @@ async def test_unreleased_worker_lease_blocks_even_cancelled_check(recovery):
     assert "lease" in result.reason
 
 
-@pytest.mark.parametrize("settled_handoff", [False, True])
-async def test_cancelled_check_requires_confirmed_handoff_or_changed_conditions(
-    recovery, settled_handoff
+@pytest.mark.parametrize("reconciled_shutdown", [False, True])
+async def test_cancelled_check_requires_reconciled_shutdown_or_changed_conditions(
+    recovery, reconciled_shutdown
 ):
-    await cancel_for_handoff(recovery, settled_handoff)
+    await cancel_for_shutdown(recovery, reconciled_shutdown)
     assert (
         await retryable_check(recovery.parent, recovery.record, recovery.task)
-    ).allowed == settled_handoff
+    ).allowed == reconciled_shutdown
 
 
 async def test_recovery_limit_is_not_reset_by_cancellation(recovery):
-    await cancel_for_handoff(recovery)
+    await cancel_for_shutdown(recovery)
     recovery.record.attempts = MAX_CHECK_ATTEMPTS
     result = await retryable_check(recovery.parent, recovery.record, recovery.task)
     assert not result.allowed
@@ -285,7 +285,7 @@ async def test_recovery_limit_is_not_reset_by_cancellation(recovery):
 
 @pytest.mark.parametrize("mismatched", [False, True])
 async def test_only_exact_completed_readonly_receipts_are_offered_for_reuse(recovery, mismatched):
-    await cancel_for_handoff(recovery)
+    await cancel_for_shutdown(recovery)
     process_id = await add_effect(recovery, process_status="exited", mismatched=mismatched)
     result = await retryable_check(recovery.parent, recovery.record, recovery.task)
     assert result.allowed
@@ -293,7 +293,7 @@ async def test_only_exact_completed_readonly_receipts_are_offered_for_reuse(reco
 
 
 async def test_old_worker_snapshot_cannot_approve_recovery_after_task_advances(recovery):
-    await cancel_for_handoff(recovery)
+    await cancel_for_shutdown(recovery)
     stale = recovery.task
     await recovery.repository.change(stale.id, stale.revision, status="queued")
     result = await retryable_check(recovery.parent, recovery.record, stale)

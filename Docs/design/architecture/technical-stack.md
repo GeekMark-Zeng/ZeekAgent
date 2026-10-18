@@ -1,9 +1,11 @@
 ---
-status: current
+status: expired
 reviewed: 2026-10-13
 ---
 
 # 当前技术栈与依赖边界
+
+> **已过期（2026-10-19）**：本文保留旧 Build／UltraBuild 阶段的设计、实现或验收证据。ZeekAgent 现已统一为唯一执行体系，本文不能作为当前功能或执行规则。请以[新的设计与实现入口](agent-execution.md)为准。
 
 本页依据当前项目配置、锁文件和源码描述实际技术路线；[最初选型讨论](../../history/design/technical-stack-initial.md)保留候选比较、原决定及后来被替代的部分。精确版本来自锁文件，不把“已锁定”解释为全部真实账号、平台和部署环境均已验收。
 

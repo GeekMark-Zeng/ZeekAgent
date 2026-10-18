@@ -36,7 +36,6 @@ class RunRetryService:
         old = await self.runs.configuration(source.id)
         parameters: dict[str, JsonValue] = {
             "input": turn.input.model_dump(mode="json"),
-            "mode": request.mode or old.mode,
             "busy_action": "reject",
         }
         if old.development_id is not None and old.workflow is None:

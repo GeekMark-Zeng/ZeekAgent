@@ -197,12 +197,6 @@ class OperationService:
                     )
                 return operation
             await self._owner(transaction, candidate)
-            if run_id is not None:
-                from zeekagent.application.mode_handoff_inputs import bind_handoff_operation
-
-                transferred = await bind_handoff_operation(transaction, candidate, logical_key)
-                if transferred is not None:
-                    return transferred
             await transaction.connection.execute(
                 insert(operations).values(
                     id=candidate.id,

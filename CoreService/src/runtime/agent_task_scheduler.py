@@ -16,7 +16,6 @@ from zeekagent.domain.serialization import new_id
 from zeekagent.persistence.agent_task_leases import TaskLeaseStore
 from zeekagent.persistence.run_tables import runs as run_table
 from zeekagent.runtime.failure_diagnostics import execution_failure_diagnostic
-from zeekagent.runtime.mode_handoff_guard import pending_handoff
 
 if TYPE_CHECKING:
     from zeekagent.runtime.agent_task_tools import AgentTaskTools
@@ -204,20 +203,6 @@ class AgentTaskScheduler:
             await self.driver.processes.stop_run(run_id)
             if run_id not in self.driver.controls:
                 await self.driver.runs.finish(run_id, run.generation, "cancelled")
-            return
-        if await pending_handoff(self.driver.runs.database, run_id):
-            entry.coordinator.scheduling_enabled = False
-            entry.coordinator.allow_verification = False
-            if run_id not in self.driver.controls:
-                await self.release(run_id, cancelled=False)
-                current = await self.driver.runs.get(run_id)
-                if current.status == "running":
-                    await self.driver.runs.set_waiting(
-                        run_id,
-                        run.generation,
-                        "paused",
-                        "Background tasks reached a safe strategy handoff boundary.",
-                    )
             return
         if run.status != "running":
             await self.release(run_id, cancelled=True)

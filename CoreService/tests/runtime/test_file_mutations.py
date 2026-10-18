@@ -62,15 +62,11 @@ async def effect_rows(runs, run_id):
         )
 
 
-@pytest.mark.parametrize(
-    "mode,path", [("deepbuild", "src/new.txt"), ("ultrabuild", ".plan/task.md")]
-)
-async def test_native_write_saves_snapshots_and_updates_the_workspace(
-    execution, tmp_path, mode, path
-):
+@pytest.mark.parametrize("path", ['src/new.txt', '.plan/task.md'])
+async def test_native_write_saves_snapshots_and_updates_the_workspace(execution, tmp_path, path):
     runs, driver, *_ = execution
     original = tmp_path / "project"
-    session = await workspace_session(execution, original, mode)
+    session = await workspace_session(execution, original)
     requests = install_transport(execution, [("write_file", {"path": path, "content": "new text"})])
     run = await accept(runs, session)
     await driver.execute(await runs.claim("worker"))
@@ -160,22 +156,18 @@ async def test_existing_file_mutations_use_digest_preconditions(
 
 
 @pytest.mark.parametrize(
-    "mode,tool,args",
+    "tool,args",
     [
-        ("deepbuild", "write_file", {"path": "file.txt", "content": "blind overwrite"}),
-        (
-            "deepbuild",
-            "delete_file",
-            {"path": ".", "expected_digest": content_digest(b"copy content")},
-        ),
-        ("deepbuild", "write_file", {"path": ".git", "content": "forbidden"}),
+        ("write_file", {"path": "file.txt", "content": "blind overwrite"}),
+        ("delete_file", {"path": ".", "expected_digest": content_digest(b"copy content")}),
+        ("write_file", {"path": ".git", "content": "forbidden"}),
     ],
 )
 async def test_rejected_mutation_has_no_effect_or_started_operation(
-    execution, tmp_path, mode, tool, args
+    execution, tmp_path, tool, args
 ):
     runs, driver, *_ = execution
-    session = await workspace_session(execution, tmp_path / "project", mode)
+    session = await workspace_session(execution, tmp_path / "project")
     install_transport(execution, [(tool, args)])
     run = await accept(runs, session)
     await driver.execute(await runs.claim("worker"))
@@ -331,7 +323,7 @@ async def test_exact_edit_rejects_ambiguity_unless_all_matches_are_requested(
 
 async def test_session_readonly_ceiling_applies_to_all_workspace_directories(execution, tmp_path):
     runs, driver, _, _, path, config = execution
-    session = await workspace_session(execution, tmp_path / "project", "ultrabuild")
+    session = await workspace_session(execution, tmp_path / "project")
     from tests.runtime.test_session_permissions import set_permission
     from zeekagent.application.resources import ResourceService
 

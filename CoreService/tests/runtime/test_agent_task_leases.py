@@ -60,7 +60,6 @@ async def test_a_late_handler_result_cannot_enter_a_replacement_workers_checkpoi
     repository, store, task = leases
     lease = await store.acquire(task.id)
     configuration = RunConfiguration(
-        mode="ultrabuild",
         model_ref=None,
         execution_mode="trusted_local",
         workspace_id=None,
@@ -91,7 +90,6 @@ async def test_a_late_handler_result_cannot_enter_a_replacement_workers_checkpoi
 @pytest.mark.parametrize("missing", ["owner", "token", "task", "both_worker_fields"])
 def test_partial_background_worker_identity_is_rejected(missing):
     configuration = RunConfiguration(
-        mode="ultrabuild",
         model_ref=None,
         execution_mode="trusted_local",
         workspace_id=None,

@@ -1,9 +1,11 @@
 ---
-status: historical
+status: expired
 reviewed: 2026-10-17
 ---
 
 # 协作模块配置参数与反馈修复验收
+
+> **已过期（2026-10-19）**：本文保留旧 Build／UltraBuild 阶段的设计、实现或验收证据。ZeekAgent 现已统一为唯一执行体系，本文不能作为当前功能或执行规则。请以[新的设计与实现入口](../../design/architecture/agent-execution.md)为准。
 
 本页记录 `configure_module_pipeline` 入参说明、示例与诊断修复。当前填写规则和完整 JSON 示例维护在[模块验证实现指南](../../implementation/core-service/module-verification.md#配置参数与有效示例)。
 

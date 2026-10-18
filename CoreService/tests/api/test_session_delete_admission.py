@@ -32,7 +32,9 @@ async def paused_development(app, tmp_path):
     database = app.state.connections.business
     async with database.transaction() as transaction:
         admission = await admit_development(
-            transaction.connection, session_id=run.session_id, run_id=run.id, mode="deepbuild"
+            transaction.connection,
+            session_id=run.session_id,
+            run_id=run.id,
         )
     repository = AgentTaskRepository(database, admission.development_id)
     task = await repository.create(

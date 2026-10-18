@@ -7,8 +7,8 @@ Session:
       - 'null'
       pattern: ^[a-z][a-z0-9_-]{0,31}$
       default: null
-      description: Session override for the selected main model; null inherits its configured default. Applies
-        to newly accepted runs.
+      description: Session override for the selected main model; null inherits its configured default.
+        Applies to newly accepted runs.
     permission_level:
       type: string
       enum:
@@ -63,11 +63,6 @@ Session:
     title:
       title: Title
       type: string
-    mode:
-      title: Mode
-      type: string
-      description: Default for future tasks. An empty internal seed has not selected a mode. A current run keeps
-        its own frozen mode.
     model_ref:
       anyOf:
       - type: string
@@ -116,7 +111,6 @@ Session:
   - updated_at
   - workspace_id
   - title
-  - mode
   - execution_mode
   title: Session
   type: object
@@ -152,14 +146,6 @@ SessionFromMessage:
       type: string
     input:
       $ref: ../openapi.yaml#/components/schemas/UserInput
-    mode:
-      anyOf:
-      - minLength: 1
-        type: string
-      - type: 'null'
-      title: Mode
-      description: Explicit mode, or inherit the workspace/user default. Without a configured preference, use
-        DeepBuild.
     model_ref:
       anyOf:
       - minLength: 1
@@ -200,8 +186,8 @@ SessionPatch:
       - string
       - 'null'
       pattern: ^[a-z][a-z0-9_-]{0,31}$
-      description: Omit to preserve the session preference; null restores the selected model default. Applies
-        to newly accepted runs.
+      description: Omit to preserve the session preference; null restores the selected model default.
+        Applies to newly accepted runs.
     permission_level:
       enum:
       - workspace_readonly
@@ -209,11 +195,9 @@ SessionPatch:
       - full
       title: Permission Level
       type: string
-      description: Applies immediately to subsequent tool dispatches in this session, including active delegates.
-        Does not change other sessions.
+      description: Applies immediately to subsequent tool dispatches in this session, including active
+        delegates. Does not change other sessions.
     title:
-      type: string
-    mode:
       type: string
     model_ref:
       anyOf:

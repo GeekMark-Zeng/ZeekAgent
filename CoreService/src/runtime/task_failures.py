@@ -16,7 +16,6 @@ from zeekagent.runtime.failure_diagnostics import (
     StructuredStageFailure,
     execution_failure_diagnostic,
 )
-from zeekagent.runtime.mode_handoff_guard import ModeHandoffBoundary
 
 if TYPE_CHECKING:
     from zeekagent.runtime.file_tools import FileToolMiddleware
@@ -39,7 +38,7 @@ class TaskFailureBoundary(AgentMiddleware[AgentState[Any], Any]):
     ) -> ModelResponse[Any]:
         try:
             return await handler(request)
-        except (ServiceError, GraphInterrupt, ModeHandoffBoundary):
+        except (ServiceError, GraphInterrupt):
             raise
         except Exception as error:
             cause: BaseException | None = error
@@ -48,7 +47,7 @@ class TaskFailureBoundary(AgentMiddleware[AgentState[Any], Any]):
                 visited.add(id(cause))
                 if isinstance(
                     cause,
-                    (asyncio.CancelledError, ServiceError, GraphInterrupt, ModeHandoffBoundary),
+                    (asyncio.CancelledError, ServiceError, GraphInterrupt),
                 ):
                     raise cause from None
                 cause = cause.__cause__ or cause.__context__

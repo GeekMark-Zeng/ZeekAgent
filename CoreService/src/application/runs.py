@@ -29,7 +29,6 @@ from zeekagent.domain.runs import (
 from zeekagent.domain.serialization import content_digest, new_id, utc_now
 from zeekagent.persistence import conversation_tables as history
 from zeekagent.persistence import run_tables as tables
-from zeekagent.persistence.mode_handoff_tables import mode_handoffs
 from zeekagent.persistence.pagination import Paginator
 from zeekagent.persistence.resource_scope import require_session
 from zeekagent.persistence.run_repository import (
@@ -235,7 +234,7 @@ class RunService:
                 await self.prepare_workspace(session)
             if preparer is not None:
                 prepared = await preparer(session, request)
-                if prepared.collaboration_mode != "none" or prepared.task_scope_required:
+                if prepared.task_scope_required:
                     from zeekagent.application.development_routing import route_development
 
                     routing = await route_development(self, session, request, prepared)
@@ -302,16 +301,10 @@ class RunService:
                         "queued_run_id": queued,
                     },
                 )
-        mode = request.mode or session["default_agent"]
-        if mode not in {"ultrabuild", "deepbuild"} and (
-            prepared is None or prepared.agent_binding is None
-        ):
-            raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "The main agent is unavailable.", 404)
         model_ref = (
             request.model_ref if "model_ref" in request.model_fields_set else session["model_ref"]
         )
         configuration = prepared or RunConfiguration(
-            mode=mode,
             model_ref=model_ref,
             execution_mode=session["execution_mode"],
             workspace_id=session["workspace_id"],
@@ -319,14 +312,13 @@ class RunService:
             limits=self.settings.limits.model_dump(mode="json"),
         )
         run_id = new_id("run")
-        if configuration.collaboration_mode != "none" or configuration.task_scope_required:
+        if configuration.task_scope_required:
             from zeekagent.persistence.development_repository import admit_development
 
             development = await admit_development(
                 transaction.connection,
                 session_id=session_id,
                 run_id=run_id,
-                mode=mode,
                 action="new" if configuration.workflow is not None else request.development_action,
                 requested_id=request.development_id,
                 routing=routing,
@@ -368,7 +360,6 @@ class RunService:
             updated_at=now,
             turn_id=turn.id,
             session_id=session_id,
-            mode=configuration.mode,
             development_id=configuration.development_id,
             status="queued",
             thread_id=new_id("thread"),
@@ -462,12 +453,6 @@ class RunService:
                 .where(
                     tables.runs.c.status == "queued",
                     history.sessions.c.active_run_id.is_(None),
-                    ~select(mode_handoffs.c.id)
-                    .where(
-                        mode_handoffs.c.source_run_id == tables.runs.c.id,
-                        mode_handoffs.c.status.not_in(["completed", "failed"]),
-                    )
-                    .exists(),
                     history.sessions.c.archived_at.is_(None),
                     ~older_pending,
                     history.sessions.c.working_copy_id.is_(None) | copy_ready,
@@ -502,10 +487,7 @@ class RunService:
                 )
             )
         )
-        if configuration.collaboration_mode != "none" or configuration.mode in {
-            "deepbuild",
-            "ultrabuild",
-        }:
+        if configuration.task_scope_required:
             from zeekagent.domain.task_constraints import ScopeInput
             from zeekagent.persistence.task_constraints import accept_scope_input
 

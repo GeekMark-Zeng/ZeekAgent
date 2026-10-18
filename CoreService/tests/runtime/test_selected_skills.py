@@ -80,10 +80,11 @@ async def test_revoked_selected_skill_fails_before_model_execution(execution):
 async def test_selected_skill_does_not_override_agent_skill_scope(execution):
     runs, driver, session, requests, *_ = execution
     _, skill = await create_skill(driver)
+    await question_parent(execution)
     with pytest.raises(ServiceError) as failure:
         await runs.create_turn(
             session,
-            TurnCreate(mode=await question_parent(execution), input=selected_input(skill["id"])),
+            TurnCreate(input=selected_input(skill["id"])),
             "limited-agent",
         )
     assert failure.value.status_code == 403
@@ -123,7 +124,7 @@ async def test_selected_skill_loads_at_the_steering_boundary(execution):
     owner["run_id"] = accepted.body["run_id"]
     await driver.execute(await runs.claim("steer-worker"))
     final = await runs.get(owner["run_id"])
-    assert final.status == "succeeded" and final.generation == 2
+    assert final.status == "succeeded" and final.generation == 1
     assert len(main_requests) == 2
     assert "amber invariant" not in system_text(main_requests[0])
     assert "amber invariant" in system_text(main_requests[1])

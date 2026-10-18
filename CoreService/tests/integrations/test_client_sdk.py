@@ -107,10 +107,7 @@ async def test_sarvam_credentials_rotate_without_bearer_or_sdk_header_fallback(
     ],
 )
 def test_client_plan_rejects_unreviewed_model_or_transport_versions(identifier, package):
-    path = (
-        Path(__file__).parents[2]
-        / f"src/data/sdk-runtime-locks/{identifier}-win32-amd64.json"
-    )
+    path = Path(__file__).parents[2] / f"src/data/sdk-runtime-locks/{identifier}-win32-amd64.json"
     value = SDKRuntimePlan.model_validate_json(path.read_bytes()).model_dump(mode="json")
     next(item for item in value["requirements"]["packages"] if item["name"] == package)[
         "version"

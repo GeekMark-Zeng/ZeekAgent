@@ -217,7 +217,9 @@ class TaskDelegation(TaskExecutor):
                 )
         if not self.owner.coordinator.can_dispatch(self.task_record):
             raise ServiceError(
-                ErrorCode.PERMISSION_DENIED, "This task cannot dispatch in the current mode.", 403
+                ErrorCode.PERMISSION_DENIED,
+                "This task cannot dispatch in the current execution scope.",
+                403,
             )
         await self.parent.check_generation()
 
@@ -275,12 +277,8 @@ class AgentTaskTools:
         self.coordinator.capacity = delegation.capacity
         definition = configuration.execution_definition
         self.delegation_enabled = enabled = definition is not None and definition.delegation.enabled
-        self.coordinator.scheduling_enabled = (
-            enabled and configuration.collaboration_mode == "ultrabuild"
-        )
-        self.coordinator.allow_verification = (
-            enabled and configuration.collaboration_mode != "ultrabuild"
-        )
+        self.coordinator.scheduling_enabled = enabled and configuration.task_scope_required
+        self.coordinator.allow_verification = enabled and not configuration.task_scope_required
         from zeekagent.runtime.agent_task_recovery import reconcile_task
 
         async def recover(task: AgentTask) -> AgentTask:
@@ -491,6 +489,12 @@ class AgentTaskTools:
         execution_parent: FileToolMiddleware | None = None,
     ) -> dict[str, Any]:
         request = AgentTaskContract.model_validate(arguments)
+        if managed_by == "verification" and request.purpose != "verification":
+            raise ServiceError(
+                ErrorCode.PERMISSION_DENIED,
+                "Service-managed verification requires a read-only verification contract.",
+                403,
+            )
         if command_check is not None:
             from zeekagent.domain.verification import VerificationCheck
 
@@ -510,7 +514,7 @@ class AgentTaskTools:
         ):
             raise ServiceError(
                 ErrorCode.PERMISSION_DENIED,
-                "This mode permits read-only tasks only.",
+                "Implementation delegation is not enabled in this task scope.",
                 403,
             )
         if request.owner_key is not None and request.depends_on:
@@ -627,10 +631,7 @@ class AgentTaskTools:
                     "allowed_actions": [action for action in task_actions(current)],
                 },
             )
-        if (
-            request.action == "resume"
-            and not self.delegation_enabled
-        ):
+        if request.action == "resume" and not self.delegation_enabled:
             raise ServiceError(
                 ErrorCode.PERMISSION_DENIED,
                 "Task delegation is disabled. Saved work remains available for permitted review "
@@ -645,7 +646,7 @@ class AgentTaskTools:
         ):
             raise ServiceError(
                 ErrorCode.PERMISSION_DENIED,
-                "DeepBuild cannot restart an implementation task; main owns implementation.",
+                "Implementation scheduling is suspended; preserve the task and its file ownership.",
                 403,
             )
         if request.writable_paths and request.action != "resume":

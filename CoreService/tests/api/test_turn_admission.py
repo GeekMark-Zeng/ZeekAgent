@@ -45,7 +45,6 @@ async def test_title_job_finishing_during_followup_preparation_does_not_reject_o
 @pytest.mark.parametrize(
     "patch",
     [
-        {"mode": "ultrabuild"},
         {"model_ref": "test/test-model"},
         {"reasoning_effort": "low"},
         {"permission_level": "workspace_readonly"},
@@ -88,7 +87,7 @@ async def test_changed_execution_boundary_rejects_prepared_turn(
     start_service, monkeypatch, tmp_path, change
 ):
     app, client, _, *_ = start_service
-    fields = {"mode": "ultrabuild"}
+    fields = {}
     if change == "workspace_root":
         root = tmp_path / "project"
         root.mkdir()

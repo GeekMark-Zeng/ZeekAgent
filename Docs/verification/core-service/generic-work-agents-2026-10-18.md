@@ -1,9 +1,11 @@
 ---
-status: current
+status: expired
 reviewed: 2026-10-18
 ---
 
 # 通用工作 Agent 改造与 current-7 启动验收
+
+> **已过期（2026-10-19）**：本文保留旧 Build／UltraBuild 阶段的设计、实现或验收证据。ZeekAgent 现已统一为唯一执行体系，本文不能作为当前功能或执行规则。请以[新的设计与实现入口](../../design/architecture/agent-execution.md)为准。
 
 本轮落实[已批准方案](../../design/discussions/adaptive-coding-orchestration.md)。当前行为说明见[通用工作 Agent](../../implementation/core-service/generic-work-agents.md)。采用通用任务和私有变更，移除六个内置子角色、同步委派、路线登记门禁和旧角色预绑定；权限、归属、隔离、原生检查点及操作回执继续保留。
 

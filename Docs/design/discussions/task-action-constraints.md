@@ -1,9 +1,11 @@
 ---
-status: historical
+status: expired
 reviewed: 2026-10-13
 ---
 
 # Build 与 UltraBuild 任务操作约束讨论
+
+> **已过期（2026-10-19）**：本文保留旧 Build／UltraBuild 阶段的设计、实现或验收证据。ZeekAgent 现已统一为唯一执行体系，本文不能作为当前功能或执行规则。请以[新的设计与实现入口](../architecture/agent-execution.md)为准。
 
 **状态：用户已确认首期方案，现行实现见[自动任务约束](../../implementation/core-service/task-constraints.md)。** 本文保留删除 Plan 模式后的评估、方案比较与设计推导。`historical` 表示有日期的讨论记录；草案中的候选字段、延迟判断、性能预算和后续扩展不自动等于已实现行为。
 
@@ -362,7 +364,7 @@ local_checks = checked_operations * average_incremental_check_time
 | [runtime/file_tools.py](../../../CoreService/src/runtime/file_tools.py)、[runtime/task_file_policy.py](../../../CoreService/src/runtime/task_file_policy.py) | 统一操作准入、主子 Agent 的约束与归属交集 |
 | [runtime/scoped_commands.py](../../../CoreService/src/runtime/scoped_commands.py)、[runtime/command_publication.py](../../../CoreService/src/runtime/command_publication.py) | 命令启动、在途收束和最终回写时再次验证 |
 | [runtime/session_capability.py](../../../CoreService/src/runtime/session_capability.py) | 模型可见能力、限制原因和提示同步 |
-| [application/mode_handoff_commit.py](../../../CoreService/src/application/mode_handoff_commit.py) | 同一任务跨执行段引用相同约束 |
+| application/mode_handoff_commit.py（旧引用 `../../../CoreService/src/application/mode_handoff_commit.py`，本次已移除） | 同一任务跨执行段引用相同约束 |
 | [domain/agent_tasks.py](../../../CoreService/src/domain/agent_tasks.py)、[runtime/agent_task_tools.py](../../../CoreService/src/runtime/agent_task_tools.py) | 保留原任务及归属、约束阻塞和恢复语义 |
 
 还需增加任务约束的领域结构和持久化，并覆盖非文件副作用入口、公开契约、前端状态与错误处理。不能只加一个意图字段或一段系统提示就视为完成。

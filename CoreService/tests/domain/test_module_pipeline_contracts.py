@@ -168,7 +168,9 @@ def test_missing_required_integration_coverage_stays_pending(mutation):
 
     plan = ModulePipelinePlan.model_validate(payload)
     assert plan.pending_coverage() == {
-        "modules": [], "requirements": [], "relationships": ["state_flow"]
+        "modules": [],
+        "requirements": [],
+        "relationships": ["state_flow"],
     }
 
 
@@ -244,7 +246,9 @@ def test_pending_coverage_lists_missing_requirements_and_relationships():
 
     plan = ModulePipelinePlan.model_validate(payload)
     assert plan.pending_coverage() == {
-        "modules": [], "requirements": ["render"], "relationships": ["state_flow"]
+        "modules": [],
+        "requirements": ["render"],
+        "relationships": ["state_flow"],
     }
 
 

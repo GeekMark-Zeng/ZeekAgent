@@ -18,11 +18,9 @@ import { menuControlIcons } from "../shared/menu-control-icons";
 import { LoadMore } from "../shared/LoadMore";
 import { SessionReasoningControl } from "./SessionReasoningControl";
 import { ConversationRuntimeControls } from "./ConversationRuntimeControls";
-import { ComposerModeControl } from "./ComposerModeControl";
 
 export function ComposerSettings({
   session,
-  run,
   disabled,
   onBusyChange,
   onDraftChange,
@@ -33,7 +31,6 @@ export function ComposerSettings({
   onBusyActionChange,
 }: {
   session: RecordValue;
-  run: RecordValue;
   disabled: boolean;
   onBusyChange: (busy: boolean) => void;
   onDraftChange?: (value: RecordValue) => void;
@@ -43,7 +40,6 @@ export function ComposerSettings({
   onBusyActionChange: (value: string) => void;
   children: (slots: {
     permissions: ReactNode;
-    agentMode: ReactNode;
     controls: ReactNode;
   }) => ReactNode;
 }) {
@@ -229,19 +225,9 @@ export function ComposerSettings({
       }
     />
   );
-  const agentMode = (
-    <ComposerModeControl
-      session={session}
-      run={run}
-      running={running}
-      disabled={unavailable}
-      onChange={change}
-      onBusy={onBusyChange}
-    />
-  );
   return (
     <>
-      {children({ permissions, agentMode, controls })}
+      {children({ permissions, controls })}
       {toolbarTarget &&
         createPortal(
           <ConversationRuntimeControls

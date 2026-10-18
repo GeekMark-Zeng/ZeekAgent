@@ -126,14 +126,16 @@ async def test_frozen_boundaries_do_not_expose_memory_tool(memory_execution, pol
     runs, driver, _, requests, path, document = memory_execution
     install_transport(memory_execution, [])
     if policy in {"excluded", "readonly"}:
-        agent_path = path.parent / "agents/deepbuild.yaml"
+        agent_path = path.parent / "agents/zeekagent.yaml"
         agent_path.parent.mkdir(exist_ok=True)
-        declaration = {"name": "deepbuild", "type": "main", "extends": "builtin"}
+        declaration = {"name": "zeekagent", "type": "main", "extends": "builtin"}
         declaration.update(
             {"tools": []} if policy == "excluded" else {"permission": "workspace_readonly"}
         )
         agent_path.write_text(json.dumps(declaration), encoding="utf-8")
-    run = await start(memory_execution, mode="deepbuild")
+    run = await start(
+        memory_execution,
+    )
     await driver.execute(await runs.claim("worker"))
     assert (await runs.get(run.id)).status == "succeeded"
     assert "remember_memory" not in {
@@ -145,9 +147,9 @@ async def test_frozen_boundaries_do_not_expose_memory_tool(memory_execution, pol
 async def test_live_permission_reduction_prevents_proposed_write(memory_execution, policy):
     runs, driver, _, _, path, document = memory_execution
 
-    agent_path = path.parent / "agents/deepbuild.yaml"
+    agent_path = path.parent / "agents/zeekagent.yaml"
     agent_path.parent.mkdir(exist_ok=True)
-    declaration = {"name": "deepbuild", "type": "main", "extends": "builtin"}
+    declaration = {"name": "zeekagent", "type": "main", "extends": "builtin"}
     agent_path.write_text(json.dumps(declaration), encoding="utf-8")
 
     def revoke():

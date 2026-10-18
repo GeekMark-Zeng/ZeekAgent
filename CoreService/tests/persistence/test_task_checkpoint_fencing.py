@@ -27,7 +27,7 @@ async def owned_checkpoint(tmp_path):
     try:
         database = connections.business
         session = await ResourceService(database).create_session(
-            SessionCreate(workspace_id=None, mode="deepbuild", execution_mode="trusted_local"),
+            SessionCreate(workspace_id=None, execution_mode="trusted_local"),
             "session",
         )
         run = await RunService(database, settings).create_turn(

@@ -144,7 +144,6 @@ class Runner:
                     {
                         "workspace_id": workspace["id"],
                         "execution_mode": "trusted_local",
-                        "mode": "deepbuild",
                         "model_ref": self.model_ref,
                         "input": {"content_blocks": [{"type": "text", "text": case.prompt}]},
                     },

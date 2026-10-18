@@ -9,7 +9,7 @@ from zeekagent.domain.agents import AgentDefinition
 
 
 def test_builtin_catalog_contains_only_main_modes():
-    assert set(definitions()) == {"deepbuild", "ultrabuild"}
+    assert set(definitions()) == {"zeekagent"}
 
 
 def test_implementation_contract_does_not_require_a_catalog_agent():

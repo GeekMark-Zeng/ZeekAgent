@@ -142,23 +142,6 @@ class WorkspaceImportService:
             incoming_configuration.settings.pop("permissions", None)
             if "model_ref" in incoming_configuration.settings:
                 incoming_configuration.settings["model_ref"] = None
-            selected_agent = incoming_configuration.settings.get("default_agent")
-            for candidate in bundle.agents:
-                if candidate.source_id in names and selected_agent in {
-                    candidate.source_id,
-                    candidate.qualified_name,
-                    candidate.definition.name,
-                }:
-                    incoming_configuration.settings["default_agent"] = names[candidate.source_id]
-                    break
-            for provider in incoming_configuration.providers.values():
-                provider.id, provider.enabled, provider.definition.credential_ref = (
-                    None,
-                    False,
-                    None,
-                )
-                if provider.definition.embedding_profile:
-                    provider.definition.embedding_profile.credential_ref = None
             merged = revision.document.model_copy(deep=True)
             for field in ("settings", "providers"):
                 target = getattr(merged, field)

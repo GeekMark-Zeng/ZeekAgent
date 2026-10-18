@@ -124,9 +124,9 @@ async def test_invalid_encoding_or_live_permission_revocation_has_no_effect(
     runs, driver, _, _, path, config = execution
     session = await workspace_session(execution, tmp_path / "project")
 
-    agent_path = path.parent / "agents/deepbuild.yaml"
+    agent_path = path.parent / "agents/zeekagent.yaml"
     agent_path.parent.mkdir(exist_ok=True)
-    declaration = "name: deepbuild\ntype: main\nextends: builtin\ntools: "
+    declaration = "name: zeekagent\ntype: main\nextends: builtin\ntools: "
     agent_path.write_text(declaration + "[write_file]\n")
 
     def revoke():

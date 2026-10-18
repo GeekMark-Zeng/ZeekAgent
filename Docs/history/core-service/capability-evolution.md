@@ -1,11 +1,13 @@
 ---
-status: historical
+status: expired
 reviewed: 2026-10-13
 ---
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
 # CoreService 当前能力、API 与内置 Provider 清单
+
+> **已过期（2026-10-19）**：本文保留旧 Build／UltraBuild 阶段的设计、实现或验收证据。ZeekAgent 现已统一为唯一执行体系，本文不能作为当前功能或执行规则。请以[新的设计与实现入口](../../design/architecture/agent-execution.md)为准。
 
 > 当前格式规则已按用户确认更新：不维护发布前历史兼容。参见[清理说明](features/pre-release-cleanup.md)；本文带日期的旧实施记录保留作过程记录。
 

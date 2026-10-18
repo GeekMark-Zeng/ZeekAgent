@@ -72,7 +72,6 @@ async def admit_development(
     *,
     session_id: str,
     run_id: str,
-    mode: str,
     action: str = "auto",
     requested_id: str | None = None,
     text: str = "",
@@ -89,7 +88,7 @@ async def admit_development(
     )
     if existing:
         owner = await get_development(connection, existing["development_id"])
-        if owner.session_id != session_id or existing["mode"] != mode:
+        if owner.session_id != session_id:
             raise conflict("An execution cannot change its frozen development assignment.")
         return DevelopmentAdmission(
             development_id=owner.id,
@@ -151,7 +150,6 @@ async def admit_development(
             id=new_id("development"),
             session_id=session_id,
             goal=text[:32768],
-            mode=mode,
             created_at=now,
             updated_at=now,
         )
@@ -175,7 +173,7 @@ async def admit_development(
     )
     await connection.execute(
         insert(development_executions).values(
-            run_id=run_id, development_id=selected.id, epoch=epoch, mode=mode, status="queued"
+            run_id=run_id, development_id=selected.id, epoch=epoch, status="queued"
         )
     )
     return DevelopmentAdmission(
@@ -227,7 +225,7 @@ async def activate_development_execution(
         raise conflict("The execution cannot be activated with this development permit.")
     if current.active_run_id not in {None, run_id}:
         raise conflict("Another execution still coordinates this development.")
-    await save(connection, current, active_run_id=run_id, status="active", mode=entry["mode"])
+    await save(connection, current, active_run_id=run_id, status="active")
     await connection.execute(
         update(development_executions)
         .where(development_executions.c.run_id == run_id)
@@ -351,74 +349,6 @@ async def finish_development(
                 development_file_reservations.c.development_id == development_id
             )
         )
-
-
-async def handoff_execution(
-    connection: AsyncConnection,
-    development_id: str,
-    source_run_id: str,
-    target_run_id: str,
-    expected_epoch: int,
-    target_mode: str,
-) -> int:
-    current = await get_development(connection, development_id)
-    target = (
-        (
-            await connection.execute(
-                select(development_executions).where(
-                    development_executions.c.run_id == target_run_id
-                )
-            )
-        )
-        .mappings()
-        .first()
-    )
-    if target:
-        if target["development_id"] != development_id or target["mode"] != target_mode:
-            raise conflict("A handoff target cannot change identity or mode.")
-        return int(target["epoch"])
-    source = (
-        (
-            await connection.execute(
-                select(development_executions).where(
-                    development_executions.c.run_id == source_run_id,
-                    development_executions.c.development_id == development_id,
-                )
-            )
-        )
-        .mappings()
-        .first()
-    )
-    queued = (
-        source is not None and source["status"] == "queued" and source["epoch"] == expected_epoch
-    )
-    if not queued:
-        await require_execution(connection, development_id, source_run_id, expected_epoch)
-        await require_settled(connection, development_id)
-    epoch = current.execution_epoch + 1
-    await connection.execute(
-        update(development_executions)
-        .where(development_executions.c.run_id == source_run_id)
-        .values(status="superseded")
-    )
-    await connection.execute(
-        insert(development_executions).values(
-            run_id=target_run_id,
-            development_id=development_id,
-            epoch=epoch,
-            mode=target_mode,
-            status="queued" if queued else "active",
-        )
-    )
-    await save(
-        connection,
-        current,
-        execution_epoch=epoch,
-        active_run_id=current.active_run_id if queued else target_run_id,
-        status=current.status if queued else "active",
-        mode=current.mode if queued else target_mode,
-    )
-    return epoch
 
 
 async def abandon_development(connection: AsyncConnection, development_id: str) -> Development:

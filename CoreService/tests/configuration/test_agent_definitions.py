@@ -8,9 +8,9 @@ from zeekagent.domain.agents import AgentDefinition
 from zeekagent.domain.errors import ServiceError
 
 
-def test_builtin_catalog_has_only_main_modes_and_generic_delegation():
+def test_builtin_catalog_has_one_main_agent_and_generic_delegation():
     values = definitions()
-    assert set(values) == {"deepbuild", "ultrabuild"}
+    assert set(values) == {"zeekagent"}
     for value in values.values():
         assert value.type == "main" and value.delegation.enabled
         assert value.delegation.template_refs == []
@@ -25,17 +25,17 @@ def test_builtin_catalog_has_only_main_modes_and_generic_delegation():
         assert len(value.tools) == len(set(value.tools))
 
 
-def test_inheriting_modes_preserves_strategy_and_rejects_retired_build():
-    for name in ("ultrabuild", "deepbuild"):
-        mode = resolve_definition(AgentDefinition(name=name, type="main", extends="builtin"))
-        assert mode.collaboration_mode == name
-    with pytest.raises(ServiceError):
-        resolve_definition(AgentDefinition(name="build", type="main", extends="builtin"))
+def test_main_inheritance_preserves_execution_and_rejects_retired_names():
+    main = resolve_definition(AgentDefinition(name="zeekagent", type="main", extends="builtin"))
+    assert main == definitions()["zeekagent"]
+    for name in ("build", "deepbuild", "ultrabuild"):
+        with pytest.raises(ServiceError):
+            resolve_definition(AgentDefinition(name=name, type="main", extends="builtin"))
 
 
 def test_builtin_inheritance_replaces_whole_lists_and_preserves_explicit_null():
     definition = AgentDefinition(
-        name="deepbuild",
+        name="zeekagent",
         type="main",
         extends="builtin",
         tools=[],
@@ -46,7 +46,7 @@ def test_builtin_inheritance_replaces_whole_lists_and_preserves_explicit_null():
     assert result.tools == []
     assert result.model_ref is None
     assert result.system_prompt == "Custom testing instructions"
-    assert result.description == definitions()["deepbuild"].description
+    assert result.description == definitions()["zeekagent"].description
     assert result.extends is None
 
 

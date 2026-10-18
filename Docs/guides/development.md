@@ -1,9 +1,11 @@
 ---
-status: current
+status: expired
 reviewed: 2026-10-18
 ---
 
 # Studio 开发、运行与故障处理
+
+> **已过期（2026-10-19）**：本文保留旧 Build／UltraBuild 阶段的设计、实现或验收证据。ZeekAgent 现已统一为唯一执行体系，本文不能作为当前功能或执行规则。请以[新的设计与实现入口](../design/architecture/agent-execution.md)为准。
 
 状态：当前开发运行手册。按 2026-10-18 源码核对。合并原开发构建、运行调试和运维说明；过去版本的升级步骤、测试数量和产物哈希属于历史记录。
 

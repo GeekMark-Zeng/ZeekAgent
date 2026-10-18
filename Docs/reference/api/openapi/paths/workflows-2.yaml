@@ -80,7 +80,7 @@
                 nodes:
                   draft:
                     type: agent
-                    agent_ref: builtin:deepbuild
+                    agent_ref: builtin:zeekagent
                     model_ref: provider:default
                     permission: workspace_readonly
                     tools: []
@@ -94,7 +94,7 @@
                     prompt: Write a short note for the supplied topic.
                   score:
                     type: agent
-                    agent_ref: builtin:deepbuild
+                    agent_ref: builtin:zeekagent
                     model_ref: provider:default
                     permission: workspace_readonly
                     tools: []
@@ -228,9 +228,9 @@
     - Workflows
     operationId: validateWorkflow
     summary: Validate a workflow source
-    description: Valid input returns a validation result. Invalid definitions return 422 with diagnostics. V1 types
-      are agent, branch, approval, mcp_tool and subgraph. type=code always returns node_type_not_supported; YAML
-      is never treated as executable host code.
+    description: Valid input returns a validation result. Invalid definitions return 422 with diagnostics.
+      V1 types are agent, branch, approval, mcp_tool and subgraph. type=code always returns node_type_not_supported;
+      YAML is never treated as executable host code.
     responses:
       '200':
         description: Successful response.
@@ -333,7 +333,7 @@
                 nodes:
                   draft:
                     type: agent
-                    agent_ref: builtin:deepbuild
+                    agent_ref: builtin:zeekagent
                     model_ref: provider:default
                     permission: workspace_readonly
                     tools: []
@@ -347,7 +347,7 @@
                     prompt: Write a short note for the supplied topic.
                   score:
                     type: agent
-                    agent_ref: builtin:deepbuild
+                    agent_ref: builtin:zeekagent
                     model_ref: provider:default
                     permission: workspace_readonly
                     tools: []
@@ -443,9 +443,9 @@
     - Workflows
     operationId: convertWorkflow
     summary: Convert a conversation YAML or graph into a draft
-    description: YAML/graph format conversion returns 200. Conversation inference may return 202 with a persistent
-      job and must not save or run the draft automatically. Idempotency-Key is required. Same key and different
-      semantic input returns 409.
+    description: YAML/graph format conversion returns 200. Conversation inference may return 202 with
+      a persistent job and must not save or run the draft automatically. Idempotency-Key is required.
+      Same key and different semantic input returns 409.
     responses:
       '200':
         description: Successful response.
@@ -516,8 +516,8 @@
     - Workflows
     operationId: runWorkflow
     summary: Run an exact workflow version
-    description: Run an exact workflow version. Idempotency-Key is required. Same key and different semantic input
-      returns 409.
+    description: Run an exact workflow version. Idempotency-Key is required. Same key and different semantic
+      input returns 409.
     responses:
       '202':
         description: Accepted for background processing.

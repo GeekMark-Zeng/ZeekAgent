@@ -3,7 +3,6 @@
 import asyncio
 import tempfile
 
-import pytest
 from sqlalchemy import select
 
 from tests.integrations.test_models import chat_stream
@@ -88,7 +87,7 @@ async def test_main_delivery_corrects_rejected_plan_then_runs_one_durable_final_
     execution, tmp_path, monkeypatch
 ):
     monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
-    session = await configure(execution, tmp_path, mode="ultrabuild", max_repairs=0)
+    session = await configure(execution, tmp_path, max_repairs=0)
     runs, _, *_ = execution
     accepted = await accept(runs, session)
     parent_calls, verifier_calls = 0, 0
@@ -156,12 +155,11 @@ async def test_main_delivery_corrects_rejected_plan_then_runs_one_durable_final_
     ]
 
 
-@pytest.mark.parametrize("mode", ["deepbuild", "ultrabuild"])
-async def test_modes_without_module_plan_keep_existing_document_verification(
-    execution, tmp_path, monkeypatch, mode
+async def test_without_module_plan_keeps_existing_document_verification(
+    execution, tmp_path, monkeypatch
 ):
     monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
-    session = await configure(execution, tmp_path, mode=mode, max_repairs=0)
+    session = await configure(execution, tmp_path, max_repairs=0)
     runs, _, *_ = execution
     accepted = await accept(runs, session)
     parent_calls, verifier_calls = 0, 0
@@ -178,9 +176,7 @@ async def test_modes_without_module_plan_keep_existing_document_verification(
         parent_calls += 1
         if parent_calls == 1:
             available = {item["function"]["name"] for item in payload.get("tools", [])}
-            assert ("configure_module_pipeline" in available) == (mode == "ultrabuild")
-            if mode == "deepbuild":
-                assert "publish_module_delivery" not in available
+            assert {"configure_module_pipeline", "publish_module_delivery"} <= available
             return tool_stream([("write_file", {"path": "guide.md", "content": "Updated guide."})])
         return chat_stream()
 
@@ -199,7 +195,7 @@ async def test_original_developer_continues_second_module_during_first_module_re
     execution, tmp_path, monkeypatch
 ):
     monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
-    session = await configure(execution, tmp_path, mode="ultrabuild", max_repairs=0)
+    session = await configure(execution, tmp_path, max_repairs=0)
     runs, _, *_ = execution
     accepted = await accept(runs, session)
     repository = AgentTaskRepository(runs.database, accepted.development_id)

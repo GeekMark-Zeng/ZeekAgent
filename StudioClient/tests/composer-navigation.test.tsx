@@ -118,7 +118,6 @@ function setup({
           session={{
             ...(draft ? {} : { id: crypto.randomUUID(), version: 1 }),
             workspace_id: workspaceId,
-            mode: "deepbuild",
           }}
           draftKey={crypto.randomUUID()}
           run={{}}

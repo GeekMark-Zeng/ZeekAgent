@@ -196,7 +196,7 @@ async def authorize_module_write(tools: "FileToolMiddleware", paths: list[str]) 
         inherited_main_paths = {
             row["path_key"].casefold(): row["task_id"]
             for row in ownership
-            if not row["active"] and (row["main_takeover"] or row["temporary_main"])
+            if not row["active"] and (row["main_takeover"])
         }
         normalized_paths = {exact_path(tools.files.root, path).casefold() for path in paths}
         touched: set[str] = set()

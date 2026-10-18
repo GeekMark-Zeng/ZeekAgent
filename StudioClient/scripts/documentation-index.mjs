@@ -9,7 +9,7 @@ import {
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const statuses = new Set(["current", "historical", "planned"]);
+const statuses = new Set(["current", "historical", "planned", "expired"]);
 const repository = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const normalize = (value) =>
   value.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
@@ -62,7 +62,7 @@ function metadata(source, path) {
   );
   if (!statuses.has(values.status)) {
     throw new Error(
-      `${path}: front matter status must be current, historical or planned.`,
+      `${path}: front matter status must be current, historical, planned or expired.`,
     );
   }
   const date = values.reviewed;

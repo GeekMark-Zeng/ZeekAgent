@@ -39,7 +39,7 @@ async def test_verifier_can_cite_parent_test_only_while_its_workspace_snapshot_i
         ],
     )
     await MemoryService(runs.database, driver.connections.store).initialize()
-    for name, role in [("deepbuild", "main")]:
+    for name, role in [("zeekagent", "main")]:
         await AgentService(runs.database, driver.settings).create(
             AgentCreate.model_validate(
                 {

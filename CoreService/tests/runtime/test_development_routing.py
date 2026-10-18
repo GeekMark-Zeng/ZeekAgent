@@ -23,7 +23,6 @@ async def inputs(execution):
     session = await ResourceService(runs.database).get_session(identifier)
     request = TurnCreate(
         input={"content_blocks": [{"type": "text", "text": "Repair the game keys"}]},
-        mode="deepbuild",
     )
     configuration = await runs.prepare_configuration(session, request)
     return runs, session, request, configuration
@@ -35,7 +34,6 @@ async def completed(runs, session):
             transaction.connection,
             session_id=session.id,
             run_id="old",
-            mode="ultrabuild",
             text="Implement the game",
         )
         await activate_development_execution(

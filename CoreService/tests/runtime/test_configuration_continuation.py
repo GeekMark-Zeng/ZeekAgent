@@ -93,7 +93,7 @@ async def terminal(client, run_id):
 
 
 @pytest.mark.parametrize("restart", [False, True])
-async def test_review_and_queued_runs_keep_models_modes_and_epochs_after_defaults_change(
+async def test_review_and_queued_runs_keep_models_policy_and_epochs_after_defaults_change(
     tmp_path, restart
 ):
     data = tmp_path / "core"
@@ -139,7 +139,7 @@ async def test_review_and_queued_runs_keep_models_modes_and_epochs_after_default
         assert "FUTURE_CONTEXT" in json.dumps(next_request)
         assert "OLD_CONTEXT" not in json.dumps(next_request)
         assert "QUEUED_CONTEXT" not in json.dumps(next_request)
-        assert "Use UltraBuild" in json.dumps(next_request["messages"])
+        assert "actual independent benefit" in json.dumps(next_request["messages"])
         assert "edit_file" in {tool["function"]["name"] for tool in next_request.get("tools", [])}
         context = (await client.get(f"/api/v1/sessions/{session['id']}/context")).json()
         assert_design_schema("Context", context)
@@ -160,8 +160,12 @@ async def test_review_and_queued_runs_keep_models_modes_and_epochs_after_default
         assert target.read_text() == "original proposal"
         operation = await app.state.operations.get(approval["operation_id"])
         assert operation.status == "succeeded"
-        assert (await app.state.runs.configuration(queued["run_id"])).mode == "deepbuild"
-        assert (await app.state.runs.configuration(future["run_id"])).mode == "ultrabuild"
+        assert (
+            await app.state.runs.configuration(queued["run_id"])
+        ).agent_binding.definition.name == "zeekagent"
+        assert (
+            await app.state.runs.configuration(future["run_id"])
+        ).agent_binding.definition.name == "zeekagent"
 
     async with service(data, probe) as (app, client):
         created, _ = await create_session(client, project)
@@ -184,7 +188,7 @@ async def test_review_and_queued_runs_keep_models_modes_and_epochs_after_default
         changed = await patch(
             client,
             f"/api/v1/sessions/{session['id']}",
-            {"mode": "ultrabuild", "model_ref": "test/next-model"},
+            {"model_ref": "test/next-model"},
             "future-mode",
         )
         assert changed.status_code == 200, changed.text
@@ -239,7 +243,7 @@ async def test_session_change_during_admission_rejects_without_caching_a_stale_t
             result = await patch(
                 client,
                 f"/api/v1/sessions/{session['id']}",
-                {"mode": "ultrabuild", "model_ref": "test/next-model"},
+                {"model_ref": "test/next-model"},
                 "change",
             )
             assert result.status_code == 200, result.text
@@ -415,7 +419,7 @@ async def test_relaxing_agent_permissions_does_not_expand_a_queued_run_but_new_t
     async with service(data, probe) as (_, client):
         created, _ = await create_session(client, project)
         session = created.json()
-        definition = {"name": "deepbuild", "type": "main", "extends": "builtin"}
+        definition = {"name": "zeekagent", "type": "main", "extends": "builtin"}
         created_agent = await client.post(
             "/api/v1/agents",
             json={"definition": definition, "write_scope": {"scope": "user"}},

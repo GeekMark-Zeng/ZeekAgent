@@ -22,7 +22,9 @@ async def test_paused_parent_restart_retains_child_progress_without_claiming_liv
     run, journal, parent, _ = execution
     async with journal.database.transaction() as transaction:
         development = await admit_development(
-            transaction.connection, session_id=run.session_id, run_id=run.id, mode="ultrabuild"
+            transaction.connection,
+            session_id=run.session_id,
+            run_id=run.id,
         )
     development_id = development.development_id
     repository = AgentTaskRepository(journal.database, development_id)

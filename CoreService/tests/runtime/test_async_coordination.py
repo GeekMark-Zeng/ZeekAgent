@@ -17,7 +17,7 @@ async def test_parent_waits_for_children_without_a_user_question_or_repeated_mod
     execution, tmp_path
 ):
     runs, driver, *_ = execution
-    session = await workspace_session(execution, tmp_path / "project", "ultrabuild")
+    session = await workspace_session(execution, tmp_path / "project")
     accepted = await accept(runs, session)
     release = asyncio.Event()
     parent_returned = asyncio.Event()
@@ -73,7 +73,7 @@ async def test_parent_waits_for_children_without_a_user_question_or_repeated_mod
 
 async def test_generic_tasks_share_durable_task_execution(execution, tmp_path):
     runs, driver, *_ = execution
-    session = await workspace_session(execution, tmp_path / "project", "ultrabuild")
+    session = await workspace_session(execution, tmp_path / "project")
     accepted = await accept(runs, session)
     repository = AgentTaskRepository(runs.database, accepted.development_id)
     children = 0
@@ -147,7 +147,7 @@ async def test_admitted_task_reads_current_main_implementation(execution, tmp_pa
     from tests.runtime.task_responses import settle_tasks
 
     runs, driver, *_ = execution
-    session = await workspace_session(execution, tmp_path / "project", "ultrabuild")
+    session = await workspace_session(execution, tmp_path / "project")
     accepted = await accept(runs, session)
     parents = 0
     observed = []

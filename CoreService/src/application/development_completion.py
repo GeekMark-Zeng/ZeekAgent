@@ -24,8 +24,7 @@ def verification_satisfied(run: Run, configuration: RunConfiguration) -> bool:
     reports = latest.details.get("reports") if latest else None
     required = latest.details.get("required_checks", []) if latest else []
     if reports is None:
-        reports = configuration.handoff_context.get("verification_reports", {})
-        required = configuration.handoff_context.get("required_checks", [])
+        reports = {}
     if not isinstance(reports, dict):
         return False
     if not isinstance(required, list) or any(

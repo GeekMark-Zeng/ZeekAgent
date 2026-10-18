@@ -13,8 +13,6 @@ import { OpenWorkspaceButton } from "../workspaces/OpenWorkspaceButton";
 import { useWorkspaceChoices } from "../workspaces/use-workspace-choices";
 import { SchemaFields } from "./SchemaFields";
 import { LoadMore } from "./LoadMore";
-import { agentModeOptions } from "./agent-modes";
-import { ComposerModeControl } from "../conversation/ComposerModeControl";
 
 export function SessionFields({
   value,
@@ -28,7 +26,6 @@ export function SessionFields({
   const workspaceId = text(value.workspace_id);
   const workspaces = useWorkspaceChoices(workspaceId);
   const options = workspaceId ? { query: { workspace_id: workspaceId } } : {};
-  const agents = useQuery("listAgents", options);
   const providers = useQuery("listProviders", options);
   const id = useId();
   const change = (key: string, next: unknown) =>
@@ -45,16 +42,6 @@ export function SessionFields({
         <p className="muted session-intro">
           Choose a project folder, or start a conversation without a workspace.
         </p>
-        <Field label="Agent mode">
-          <ComposerModeControl
-            session={value}
-            run={{}}
-            running={false}
-            disabled={false}
-            onBusy={onBusyChange}
-            onChange={async (patch) => onChange({ ...value, ...patch })}
-          />
-        </Field>
         <div className="session-workspace-row">
           <Field label="Workspace">
             <select
@@ -130,7 +117,7 @@ export function SessionFields({
             onChange={(input) => change("input", input)}
           />
         </details>
-        <Field label="Execution mode">
+        <Field label="Execution environment">
           <select
             value={text(value.execution_mode, "trusted_local")}
             onChange={(event) => change("execution_mode", event.target.value)}
@@ -140,30 +127,8 @@ export function SessionFields({
           </select>
         </Field>
         <details className="session-advanced">
-          <summary>Agent and model</summary>
+          <summary>Model</summary>
           <div className="form-grid">
-            <Field
-              label="Agent"
-              hint="Leave blank to use the workspace default agent."
-            >
-              <input
-                list={`${id}-agents`}
-                value={text(value.mode)}
-                placeholder="Use workspace default"
-                onChange={(event) => optional("mode", event.target.value)}
-              />
-              <datalist id={`${id}-agents`}>
-                {agentModeOptions(
-                  agents.rows,
-                  text(value.mode),
-                  (label) => label,
-                )
-                  .filter((option) => !option.disabled)
-                  .map((option) => (
-                    <option key={option.value} value={option.value} />
-                  ))}
-              </datalist>
-            </Field>
             <Field label="Model" hint="Leave blank to use the default model.">
               <input
                 list={`${id}-models`}

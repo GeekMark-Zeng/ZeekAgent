@@ -1,4 +1,4 @@
-"""Ending UltraBuild preserves confirmed private work and task file ownership."""
+"""Ending a conversation preserves confirmed private work and task file ownership."""
 
 import asyncio
 import json
@@ -22,7 +22,7 @@ async def test_finish_settles_child_without_repeating_writes_or_transferring_fil
 ):
     runs, driver, *_ = execution
     root = tmp_path / "project"
-    session = await workspace_session(execution, root, "ultrabuild")
+    session = await workspace_session(execution, root)
     accepted = await accept(runs, session)
     repository = AgentTaskRepository(runs.database, accepted.development_id)
     written = asyncio.Event()

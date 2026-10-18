@@ -31,7 +31,7 @@ afterEach(() => {
 
 function setup(status = "running", extra: RecordValue = {}) {
   const context = clientContext();
-  const session = { id: crypto.randomUUID(), version: 1, mode: "build" };
+  const session = { id: crypto.randomUUID(), version: 1 };
   const run = { id: "run-1", status, version: 4, generation: 2, ...extra };
   function Harness({ current }: { current: RecordValue }) {
     const [toolbarTarget, setToolbarTarget] = useState<HTMLDivElement | null>(
@@ -215,7 +215,7 @@ it("keeps Enter available to queue a new turn while the current run is active", 
     expect(bridge.request).toHaveBeenCalledWith(
       "createTurn",
       expect.objectContaining({
-        body: expect.objectContaining({ busy_action: "queue", mode: "build" }),
+        body: expect.objectContaining({ busy_action: "queue" }),
       }),
     ),
   );

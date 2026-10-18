@@ -14,7 +14,7 @@ from zeekagent.domain.runs import Usage
 from zeekagent.persistence.context_tables import contexts
 from zeekagent.persistence.execution_tables import attempts, invocations, usage_records
 from zeekagent.persistence.transactions import Database
-from zeekagent.runtime.build_progress import repeated_observations
+from zeekagent.runtime.implementation_progress import repeated_observations
 from zeekagent.runtime.task_failures import TaskModelFailure
 
 # These trigger report synthesis, not failure or truncation of a model response.

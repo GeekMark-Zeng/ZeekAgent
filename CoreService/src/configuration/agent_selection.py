@@ -22,7 +22,7 @@ async def select_main(
     definition = resolve_definition(agent.definition)
     if definition.type != "main":
         raise ServiceError(
-            ErrorCode.INVALID_REQUEST, "Select a main agent for the session mode.", 422
+            ErrorCode.INVALID_REQUEST, "The selected agent must be a main agent.", 422
         )
     return bind_definition(agent, candidates)
 

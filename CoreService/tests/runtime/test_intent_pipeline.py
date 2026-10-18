@@ -180,7 +180,7 @@ async def test_required_intent_failure_prevents_execution(execution, tmp_path, f
     assert not any(phase.phase == "execute" for phase in run.phases)
 
 
-async def test_deepbuild_rejects_unavailable_writer_before_intent(execution, tmp_path):
+async def test_zeekagent_rejects_unavailable_writer_before_intent(execution, tmp_path):
     from zeekagent.domain.errors import ErrorCode, ServiceError
 
     runs, driver, _, requests, *_ = execution

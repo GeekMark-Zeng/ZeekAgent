@@ -32,13 +32,10 @@ def is_scope_request(payload):
     return "task_constraint" in json.dumps(payload.get("response_format", payload.get("tools")))
 
 
-@pytest.mark.parametrize(
-    "mode", ["deepbuild", "ultrabuild", "builtin:deepbuild", "builtin:ultrabuild"]
-)
-async def test_discussion_cannot_write_even_when_model_ignores_scope(execution, tmp_path, mode):
+async def test_discussion_cannot_write_even_when_model_ignores_scope(execution, tmp_path):
     runs, driver, _, requests, *_ = execution
     root = tmp_path / "project"
-    session = await workspace_session(execution, root, mode=mode)
+    session = await workspace_session(execution, root)
 
     async def respond(payload):
         if len(requests) == 1:
@@ -262,10 +259,7 @@ async def test_directory_exclusion_cannot_be_misclassified_as_one_file(execution
     assert (await runs.get(accepted.body["run_id"])).status == "waiting_input"
 
 
-@pytest.mark.parametrize("mode", ["deepbuild", "ultrabuild"])
-async def test_tighten_and_release_preserve_progress_without_replaying_effects(
-    execution, tmp_path, mode
-):
+async def test_tighten_and_release_preserve_progress_without_replaying_effects(execution, tmp_path):
     from tests.runtime.test_driver import accept
     from tests.runtime.test_file_mutations import effect_rows
     from zeekagent.application.run_inputs import RunInputService
@@ -274,7 +268,7 @@ async def test_tighten_and_release_preserve_progress_without_replaying_effects(
 
     runs, driver, *_ = execution
     root = tmp_path / "project"
-    session = await workspace_session(execution, root, mode)
+    session = await workspace_session(execution, root)
     accepted = await accept(runs, session)
     calls = analyses = 0
 

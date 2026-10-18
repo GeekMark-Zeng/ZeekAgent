@@ -18,7 +18,6 @@ from zeekagent.domain.verification import (
 )
 from zeekagent.runtime.check_task_recovery import existing_verification_task
 from zeekagent.runtime.graph_budgets import (
-    MAX_COMMAND_ROUNDS,
     budget_boundary,
     verification_step_limit,
 )
@@ -45,7 +44,7 @@ from zeekagent.runtime.verification_handoff import (
     verification_handoff,
 )
 from zeekagent.runtime.verification_output import VerificationReportFailure
-from zeekagent.runtime.verification_recovery import MAX_STRATEGY_RECOVERIES, failure_keys
+from zeekagent.runtime.verification_recovery import failure_keys
 from zeekagent.runtime.verification_reuse import reusable_processes
 from zeekagent.runtime.verification_summary import decision_message, publish_summary
 
@@ -61,40 +60,18 @@ class VerificationStage:
         self.delegation = delegation
         self.parent = delegation.parent
         self.settings = settings
-        handoff = self.parent.configuration.handoff_context
-        used_repairs = handoff.get("used_repairs", 0)
-        if not isinstance(used_repairs, int) or used_repairs < 0:
-            raise ValueError("The saved verification repair count is invalid.")
-        self.max_repairs = max(0, settings.max_repairs - used_repairs)
-        self.repair_blocked = self.parent.configuration.collaboration_mode != "none"
-        # Modern UltraBuild helpers have private read snapshots and private validation
+        self.max_repairs = settings.max_repairs
+        self.repair_blocked = self.parent.configuration.task_scope_required
+        # Coordinated task helpers have private read snapshots and private validation
         # scratch, without live source writes or network. Uncoordinated writers stay ordered.
-        self.parallel_checks = self.parent.configuration.collaboration_mode == "ultrabuild"
+        self.parallel_checks = self.parent.configuration.task_scope_required
         self.snapshots = PipelineSnapshots(self.parent)
         self.repair_callback = repair
         self.coordinate_callback = coordinate
-        execution_round = handoff.get("execution_round", 0)
-        coordinated_requests = handoff.get("coordinated_requests", [])
-        if not isinstance(execution_round, int) or not 0 <= execution_round <= MAX_COMMAND_ROUNDS:
-            raise ValueError("The saved verification execution count is invalid.")
-        if not isinstance(coordinated_requests, list) or any(
-            not isinstance(value, str) for value in coordinated_requests
-        ):
-            raise ValueError("The saved verification command identities are invalid.")
-        self.execution_round = execution_round
-        self.coordinated_requests = [str(value) for value in coordinated_requests]
-        recovery_round = handoff.get("recovery_round", 0)
-        recovered_failures = handoff.get("recovered_failures", [])
-        if (
-            not isinstance(recovery_round, int)
-            or isinstance(recovery_round, bool)
-            or not 0 <= recovery_round <= MAX_STRATEGY_RECOVERIES
-            or not isinstance(recovered_failures, list)
-            or any(not isinstance(value, str) for value in recovered_failures)
-        ):
-            raise ValueError("The saved verification recovery budget is invalid.")
-        self.recovery_round = recovery_round
-        self.recovered_failures = [str(value) for value in recovered_failures]
+        self.execution_round = 0
+        self.coordinated_requests: list[str] = []
+        self.recovery_round = 0
+        self.recovered_failures: list[str] = []
 
     async def baseline(self) -> dict[str, Any] | None:
         if not self.settings.enabled:
@@ -215,7 +192,7 @@ class VerificationStage:
                 or previous.get("check_digest") == content_digest(check.model_dump(mode="json")),
             )
         )
-        if self.parent.configuration.collaboration_mode != "none":
+        if self.parent.configuration.task_scope_required:
             instructions += (
                 "\nThis is a read-only verification assignment. Use run_validation against the "
                 "fixed snapshot; no write_file or run_shell. The main agent or original owner "
@@ -294,7 +271,7 @@ class VerificationStage:
                 reusable_process_ids=frozenset(reusable),
                 expected_snapshot_digest=(
                     state["snapshot"]["digest"]
-                    if self.parent.configuration.collaboration_mode != "none"
+                    if self.parent.configuration.task_scope_required
                     else None
                 ),
                 expected_capture_config_digest=state["snapshot"]["capture_config_digest"],
@@ -394,7 +371,7 @@ class VerificationStage:
     async def recover(self, state: VerificationState) -> list[Any]:
         if self.delegation.tasks is not None:
             await self.delegation.tasks.barrier(include_verification=False)
-        # Reserve the round before model I/O so a mode handoff during adjustment
+        # Reserve the round before model I/O so an interruption during adjustment
         # cannot reset the strategy budget in the next execution segment.
         await self.publish(
             {
@@ -511,23 +488,13 @@ class VerificationStage:
                     - len(development.automatic_repair_receipts),
                 ),
             )
-        saved_reports = self.parent.configuration.handoff_context.get("verification_reports", {})
-        if not isinstance(saved_reports, dict) or any(
-            not isinstance(report, dict) for report in saved_reports.values()
-        ):
-            raise ValueError("The saved verification reports are invalid.")
-        selected_names = {check.name for check in checks}
         initial: VerificationState = {
             "baseline": baseline,
             "snapshot": snapshot,
             "original_paths": changed,
             "changed_paths": changed,
             "checks": [check.model_dump(mode="json") for check in checks],
-            "reports": {
-                name: cast(dict[str, Any], report)
-                for name, report in saved_reports.items()
-                if name in selected_names
-            },
+            "reports": {},
             "pending": [],
             "collected": [],
             "repairs": 0,

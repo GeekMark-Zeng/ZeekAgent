@@ -72,26 +72,14 @@ class TurnCreate(StrictModel):
     development_id: NonemptyString | None = Field(
         default=None, exclude_if=lambda value: value is None
     )
-    mode: NonemptyString | None = Field(
-        default=None, exclude_if=lambda value: value is None, json_schema_extra=_nonnullable_schema
-    )
     model_ref: str | None = None
     busy_action: Literal["reject", "queue"] = "queue"
-
-    @model_validator(mode="before")
-    @classmethod
-    def mode_is_not_null(cls, value: Any) -> Any:
-        if isinstance(value, dict) and "mode" in value and value["mode"] is None:
-            raise ValueError("The mode field cannot be null.")
-        return value
 
 
 class Run(Resource):
     turn_id: NonemptyString
     session_id: NonemptyString
-    mode: str | None = Field(default=None, exclude_if=lambda value: value is None)
     development_id: str | None = Field(default=None, exclude_if=lambda value: value is None)
-    handoff_source_run_id: str | None = Field(default=None, exclude_if=lambda value: value is None)
     status: RunStatus
     reason: str | None = Field(
         default=None, exclude_if=lambda value: value is None, json_schema_extra=_nonnullable_schema
@@ -131,17 +119,7 @@ class RunCancel(StrictModel):
 
 class TurnRetry(StrictModel):
     retry_of_run_id: NonemptyString
-    mode: NonemptyString | None = Field(
-        default=None, exclude_if=lambda value: value is None, json_schema_extra=_nonnullable_schema
-    )
     model_ref: str | None = None
-
-    @model_validator(mode="before")
-    @classmethod
-    def valid_mode(cls, value: Any) -> Any:
-        if isinstance(value, dict) and "mode" in value and value["mode"] is None:
-            raise ValueError("The mode field cannot be null.")
-        return value
 
 
 class RunInputCreate(StrictModel):
@@ -204,15 +182,9 @@ class RunInput(Resource):
 
 
 class RunConfiguration(StrictModel):
-    mode: str
-    collaboration_mode: Literal["none", "ultrabuild", "deepbuild"] = Field(default="none")
     development_id: str | None = Field(default=None, exclude_if=lambda value: value is None)
     development_epoch: PositiveInt | None = Field(
         default=None, exclude_if=lambda value: value is None
-    )
-    handoff_source_run_id: str | None = Field(default=None, exclude_if=lambda value: value is None)
-    handoff_context: dict[str, JsonValue] = Field(
-        default_factory=dict, exclude_if=lambda value: not value
     )
     delegation_task_id: str | None = Field(default=None, exclude_if=lambda value: value is None)
     delegation_epoch: PositiveInt | None = Field(
@@ -238,7 +210,7 @@ class RunConfiguration(StrictModel):
     sandbox: dict[str, JsonValue] = Field(default_factory=dict)
     agent_binding: AgentBinding | None = None
     task_binding: dict[str, Any] | None = None
-    task_scope_required: bool = False
+    task_scope_required: bool = True
     required_delegations: list[str] = Field(default_factory=list)
     pipeline: dict[str, JsonValue] = Field(default_factory=dict)
     context: dict[str, JsonValue] = Field(default_factory=dict)
@@ -291,9 +263,7 @@ class RunConfiguration(StrictModel):
         if self.task_binding is not None:
             return "task:" + str(self.task_binding["task_id"])
         return (
-            self.agent_binding.source.qualified_name
-            if self.agent_binding
-            else "builtin:" + self.mode
+            self.agent_binding.source.qualified_name if self.agent_binding else "builtin:zeekagent"
         )
 
 

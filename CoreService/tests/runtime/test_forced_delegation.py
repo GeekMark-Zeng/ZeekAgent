@@ -65,7 +65,7 @@ async def task_templates(execution):
             {
                 "write_scope": {"scope": "user"},
                 "definition": {
-                    "name": "deepbuild",
+                    "name": "zeekagent",
                     "type": "main",
                     "extends": "builtin",
                     "delegation": {
@@ -184,7 +184,7 @@ async def test_unknown_explicit_mention_is_rejected_before_creating_a_run(execut
     assert requests == []
 
 
-async def test_steering_mention_is_dispatched_at_the_next_generation(execution):
+async def test_steering_mention_keeps_the_existing_execution_identity(execution):
     await task_templates(execution)
     runs, driver, session, requests, *_ = execution
     owner = {}
@@ -217,11 +217,11 @@ async def test_steering_mention_is_dispatched_at_the_next_generation(execution):
     owner["run_id"] = accepted.body["run_id"]
     await driver.execute(await runs.claim("guide"))
     final = await runs.get(owner["run_id"])
-    assert final.status == "succeeded" and final.generation == 2, requests
+    assert final.status == "succeeded" and final.generation == 1, requests
     children = [
         item for item in await invocation_records(runs, final.id) if item["kind"] == "subagent"
     ]
-    assert len(children) == 1 and children[0]["generation"] == 2
+    assert len(children) == 1 and children[0]["generation"] == final.generation
     assert "Analyze the updated task" in json.dumps(agent_requests(requests)[1]["messages"])
 
 

@@ -135,7 +135,7 @@ def register_module_tools(
     for name, (schema, description) in specifications.items():
         if child and name != "publish_module_delivery":
             continue
-        if not child and tools.configuration.collaboration_mode != "ultrabuild":
+        if not child and not tools.configuration.task_scope_required:
             if name == "configure_module_pipeline" or not getattr(
                 tools, "has_module_pipeline", False
             ):

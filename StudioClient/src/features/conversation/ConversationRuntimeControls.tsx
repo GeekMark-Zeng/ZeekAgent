@@ -24,7 +24,7 @@ export function ConversationRuntimeControls({
   return (
     <>
       <span
-        className="execution-mode-control"
+        className="execution-environment-control"
         data-tooltip={
           !draft
             ? t(
@@ -34,7 +34,7 @@ export function ConversationRuntimeControls({
         }
       >
         <MenuSelect
-          label="Execution mode"
+          label="Execution environment"
           icon="terminal"
           className="execution-picker"
           value={text(session.execution_mode, "trusted_local")}

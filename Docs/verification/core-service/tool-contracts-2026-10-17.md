@@ -1,9 +1,11 @@
 ---
-status: historical
+status: expired
 reviewed: 2026-10-17
 ---
 
 # 全工具示例与校验反馈复查
+
+> **已过期（2026-10-19）**：本文保留旧 Build／UltraBuild 阶段的设计、实现或验收证据。ZeekAgent 现已统一为唯一执行体系，本文不能作为当前功能或执行规则。请以[新的设计与实现入口](../../design/architecture/agent-execution.md)为准。
 
 用户要求重新检查全部工具是否有正确的有效示例和校验反馈。当前目录、注册规则及维护方式见[工具参数与反馈](../../implementation/core-service/tool-contracts.md)。本页记录代码检查和隔离测试，不代表已重新发布桌面包或重新执行用户任务。
 

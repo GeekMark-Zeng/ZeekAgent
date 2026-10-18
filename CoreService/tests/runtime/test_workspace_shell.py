@@ -45,12 +45,11 @@ async def test_workspace_permission_advertises_scoped_shell_and_explicit_escalat
     assert "workspace_full only authorizes workspace file tools" not in instructions
 
 
-@pytest.mark.parametrize("mode", ["ultrabuild", "deepbuild"])
 async def test_workspace_command_executes_without_approval_and_cannot_write_outside(
-    execution, tmp_path, mode
+    execution, tmp_path
 ):
     runs, driver, *_ = execution
-    session = await workspace_session(execution, tmp_path / "project", mode=mode)
+    session = await workspace_session(execution, tmp_path / "project")
     await set_permission(ResourceService(runs.database), session, "workspace_full")
     outside = tmp_path / "outside.txt"
     outside.write_text("unchanged")

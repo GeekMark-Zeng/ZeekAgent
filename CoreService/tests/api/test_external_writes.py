@@ -17,6 +17,35 @@ from zeekagent.integrations.file_writes import FileWrites
 from zeekagent.persistence.blobs import content_digest
 
 
+async def writer_session(client, root, key, permission="workspace_full"):
+    root.mkdir()
+    workspace = await client.post(
+        "/api/v1/workspaces",
+        headers={"Idempotency-Key": key + "-workspace"},
+        json={"root_path": str(root)},
+    )
+    assert workspace.status_code == 201, workspace.text
+    response = await seed_session(
+        client,
+        headers={"Idempotency-Key": key},
+        json={
+            "workspace_id": workspace.json()["id"],
+            "execution_mode": "trusted_local",
+            "permission_level": permission,
+        },
+    )
+    assert response.status_code == 201, response.text
+    async with asyncio.timeout(8):
+        while True:
+            copy = (
+                await client.get(f"/api/v1/working-copies/{response.json()['working_copy_id']}")
+            ).json()
+            assert copy["status"] not in {"failed", "recovery_required"}, copy
+            if copy["status"] == "ready":
+                return response
+            await asyncio.sleep(0.01)
+
+
 @pytest.fixture
 async def external_writer(running_service, tmp_path_factory, monkeypatch):
     app, client, probe, _ = running_service
@@ -35,7 +64,7 @@ async def external_writer(running_service, tmp_path_factory, monkeypatch):
         json={
             "write_scope": {"scope": "user"},
             "definition": {
-                "name": "external-writer",
+                "name": "zeekagent",
                 "type": "main",
                 "description": "Modify authorized files.",
                 "permission": "full",
@@ -45,15 +74,8 @@ async def external_writer(running_service, tmp_path_factory, monkeypatch):
         },
     )
     assert agent.status_code == 201, agent.text
-    response = await seed_session(
-        client,
-        headers={"Idempotency-Key": "writer-session"},
-        json={
-            "workspace_id": None,
-            "execution_mode": "trusted_local",
-            "mode": "user:external-writer",
-            "permission_level": "workspace_full",
-        },
+    response = await writer_session(
+        client, folder.with_name(folder.name + "-workspace"), "writer-session"
     )
     assert response.status_code == 201, response.text
     reads = []
@@ -180,7 +202,16 @@ async def test_external_write_rejects_protected_or_invalid_targets(
         "path": "relative.txt" if target_kind == "relative" else str(target),
         "content": "forbidden",
     }
-    run = await write_turn(external_writer, arguments)
+    fixture = external_writer
+    if target_kind == "relative":
+        response = await seed_session(
+            client,
+            headers={"Idempotency-Key": "relative-without-workspace"},
+            json={"workspace_id": None, "execution_mode": "trusted_local"},
+        )
+        assert response.status_code == 201, response.text
+        fixture = (*external_writer[:3], response.json()["id"], *external_writer[4:])
+    run = await write_turn(fixture, arguments)
     assert run["status"] == "succeeded", run
     assert (
         not target.exists()
@@ -215,15 +246,8 @@ async def test_unknown_external_effect_stops_followup_model(external_writer, mon
     assert len(probe.requests) == 1
     operations = (await client.get(f"/api/v1/runs/{run['id']}/operations")).json()["items"]
     assert len(operations) == 1 and operations[0]["status"] == "unknown"
-    response = await seed_session(
-        client,
-        headers={"Idempotency-Key": "another-writer"},
-        json={
-            "workspace_id": None,
-            "execution_mode": "trusted_local",
-            "mode": "user:external-writer",
-            "permission_level": "workspace_full",
-        },
+    response = await writer_session(
+        client, target.parent.with_name(target.parent.name + "-other-workspace"), "another-writer"
     )
     assert response.status_code == 201, response.text
     other_fixture = (*external_writer[:3], response.json()["id"], *external_writer[4:])
@@ -388,14 +412,11 @@ async def test_external_writes_from_two_sessions_serialize_and_check_content(
     assert (
         await patch(client, f"/api/v1/sessions/{session}", {"permission_level": "full"}, "full")
     ).status_code == 200
-    response = await seed_session(
+    response = await writer_session(
         client,
-        headers={"Idempotency-Key": "concurrent-writer"},
-        json={
-            "workspace_id": None,
-            "execution_mode": "trusted_local",
-            "mode": "user:external-writer",
-        },
+        target.parent.with_name(target.parent.name + "-concurrent-workspace"),
+        "concurrent-writer",
+        permission="full",
     )
     assert response.status_code == 201, response.text
     entered, release = threading.Event(), threading.Event()
@@ -436,11 +457,11 @@ async def test_external_writes_from_two_sessions_serialize_and_check_content(
     assert len(operations) == 1 and operations[0]["status"] == "not_started"
 
 
-async def test_default_build_without_workspace_does_not_offer_unusable_write_tools(external_writer):
+async def test_main_without_workspace_does_not_offer_unusable_write_tools(external_writer):
     _, client, probe, _, target, reads = external_writer
     response = await seed_session(
         client,
-        headers={"Idempotency-Key": "default-build"},
+        headers={"Idempotency-Key": "without-workspace"},
         json={
             "workspace_id": None,
             "execution_mode": "trusted_local",

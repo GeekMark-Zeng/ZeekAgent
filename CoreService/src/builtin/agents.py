@@ -1,8 +1,6 @@
-"""Built-in main modes; worker responsibilities are admitted task contracts."""
+"""One built-in main agent; worker responsibilities are admitted task contracts."""
 
-from typing import Literal
-
-from zeekagent.builtin.build_mode_prompts import build_mode_prompt
+from zeekagent.builtin.execution_prompt import execution_prompt
 from zeekagent.domain.agents import AgentDefinition, DelegationPolicy
 
 READ_TOOLS = [
@@ -56,30 +54,16 @@ def definitions() -> dict[str, AgentDefinition]:
         "report_agent_blocked",
         *COORDINATION_TOOLS,
     ]
-    modes: tuple[Literal["deepbuild", "ultrabuild"], ...] = ("deepbuild", "ultrabuild")
     return {
-        mode: AgentDefinition(
-            name=mode,
+        "zeekagent": AgentDefinition(
+            name="zeekagent",
             permission="full",
             type="main",
-            description=(
-                "Implement with one main writer and bounded read-only tasks."
-                if mode == "deepbuild"
-                else "Deliver verified changes with adaptive parallel tasks "
-                "and controlled integration."
-            ),
-            system_prompt=build_mode_prompt(mode),
-            collaboration_mode=mode,
-            tools=[
-                *common,
-                *(
-                    MODULE_PIPELINE_TOOLS
-                    if mode == "ultrabuild"
-                    else MODULE_PIPELINE_CONTINUATION_TOOLS
-                ),
-            ],
+            description="Deliver verified changes with adaptive parallel tasks "
+            "and controlled integration.",
+            system_prompt=execution_prompt(),
+            tools=[*common, *MODULE_PIPELINE_TOOLS],
             skills=["*"],
             delegation=DelegationPolicy(enabled=True),
         )
-        for mode in modes
     }

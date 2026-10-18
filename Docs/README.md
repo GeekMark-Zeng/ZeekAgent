@@ -1,9 +1,11 @@
 ---
-status: current
+status: expired
 reviewed: 2026-10-17
 ---
 
 # ZeekAgent 文档中心
+
+> **已过期（2026-10-19）**：本文保留旧 Build／UltraBuild 阶段的设计、实现或验收证据。ZeekAgent 现已统一为唯一执行体系，本文不能作为当前功能或执行规则。请以[新的设计与实现入口](design/architecture/agent-execution.md)为准。
 
 这里是全项目的正式文档入口。[完整文档目录](INDEX.md)列出全部文章、状态、核对日期和内容指纹，[目录结构说明](STRUCTURE.md)规定分类与维护方法。
 

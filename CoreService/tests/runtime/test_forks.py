@@ -47,7 +47,6 @@ async def test_forks_preserve_history_boundaries_and_share_current_workspace(
                 SessionCreate(
                     workspace_id=workspace.body["id"],
                     execution_mode="trusted_local",
-                    mode="deepbuild",
                 ),
                 "git-session",
             )

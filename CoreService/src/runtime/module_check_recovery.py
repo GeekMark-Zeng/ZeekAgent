@@ -48,7 +48,7 @@ async def recovery_context(parent: "FileToolMiddleware", task: AgentTask) -> str
     capture_policy = None
     if copy is not None:
         _, capture_policy = await PipelineSnapshots(parent).capture_configuration(copy.workspace_id)
-    # The old invocation remains the source of blockers after a safe mode or run handoff.
+    # The old invocation remains the source of blockers after a safe run continuation.
     source: Any = SimpleNamespace(
         journal=parent.journal,
         run=SimpleNamespace(id=task.run_id, session_id=parent.run.session_id),
@@ -193,7 +193,6 @@ async def retryable_check(
     recovered_cancellation = task.status in {"cancelled", "blocked"} and any(
         task.result.get(flag) is True
         for flag in (
-            "handoff_suspended",
             "service_shutdown",
             "parent_waiting",
             "restart_reconciled",

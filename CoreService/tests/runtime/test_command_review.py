@@ -31,7 +31,7 @@ async def test_snapshot_command_waits_for_review_before_starting_a_process(
 
     runs, driver, *_ = execution
     await MemoryService(runs.database, driver.connections.store).initialize()
-    session = await workspace_session(execution, tmp_path / "project", "ultrabuild")
+    session = await workspace_session(execution, tmp_path / "project")
     copy, _, _ = await services(execution, session)
     launched = []
 

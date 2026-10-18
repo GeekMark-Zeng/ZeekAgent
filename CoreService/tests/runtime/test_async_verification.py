@@ -11,20 +11,15 @@ from tests.runtime.test_file_tools import tool_stream
 from tests.runtime.test_intent_pipeline import decision, json_stream
 from tests.runtime.test_verification_graph import report
 from tests.runtime.test_verification_pipeline import configure, schema_name, start
-from zeekagent.application.resources import ResourceService
-from zeekagent.domain.resources import SessionPatch
 from zeekagent.persistence.agent_task_repository import AgentTaskRepository
 from zeekagent.persistence.blobs import content_digest
 
 
 @pytest.mark.parametrize("malformed", [False, True])
-async def test_ultrabuild_verifier_has_a_durable_identity_without_weakening_report_validation(
+async def test_zeekagent_verifier_has_a_durable_identity_without_weakening_report_validation(
     execution, tmp_path, malformed
 ):
     session = await configure(execution, tmp_path)
-    resources = ResourceService(execution[0].database)
-    current = await resources.get_session(session)
-    await resources.update_session(session, SessionPatch(mode="ultrabuild"), current.version)
     document = json.loads(execution[4].read_text())
     document["settings"]["pipeline"]["verification"]["max_repairs"] = 0
     execution[4].write_text(json.dumps(document))
@@ -75,7 +70,6 @@ async def test_repair_rejects_manual_check_restart_and_reverification_reads_fres
     session = await configure(
         execution,
         tmp_path,
-        mode="ultrabuild",
         max_repairs=1,
         checks=[
             {

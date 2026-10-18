@@ -1,9 +1,11 @@
 ---
-status: current
+status: expired
 reviewed: 2026-10-16
 ---
 
 # CoreService API 使用参考
+
+> **已过期（2026-10-19）**：本文保留旧 Build／UltraBuild 阶段的设计、实现或验收证据。ZeekAgent 现已统一为唯一执行体系，本文不能作为当前功能或执行规则。请以[新的设计与实现入口](../../design/architecture/agent-execution.md)为准。
 
 状态：当前契约。核对日期：2026-10-16。设计 OpenAPI 3.1.0 / API `1.0.0-rc.85`，163 个操作、123 条路径、340 个 Schema。完整请求体、响应、字段、枚举、参数与示例由[模块化 YAML](openapi/openapi.yaml)、[分发 JSON](openapi/openapi.json)及[数据模型参考](api-models.md)提供；实际服务另在 `/openapi.json` 导出已实现接口。
 

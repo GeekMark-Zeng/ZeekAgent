@@ -1,9 +1,11 @@
 ---
-status: historical
+status: expired
 reviewed: 2026-10-17
 ---
 
 # MCP／工作流原工具恢复修复与验收
+
+> **已过期（2026-10-19）**：本文保留旧 Build／UltraBuild 阶段的设计、实现或验收证据。ZeekAgent 现已统一为唯一执行体系，本文不能作为当前功能或执行规则。请以[新的设计与实现入口](../../design/architecture/agent-execution.md)为准。
 
 本批修复[全工具复查](tool-contracts-2026-10-17.md)遗留的 8 项恢复失败。用户要求回答提问后继续原工具、保留已完成进度和回执，并保持任务约束、文件归属及隔离，验证后重新构建并启动客户端。当前实现规则见[任务约束](../../implementation/core-service/task-constraints.md#提问后的原工具恢复)。
 

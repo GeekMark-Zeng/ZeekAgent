@@ -358,8 +358,14 @@ class PipelineHarness:
 async def pipeline(execution, tmp_path, monkeypatch):
     monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
     runs, driver, *_ = execution
-    session = await workspace_session(execution, tmp_path / "project", mode="ultrabuild")
-    await accept(runs, session, mode="ultrabuild")
+    session = await workspace_session(
+        execution,
+        tmp_path / "project",
+    )
+    await accept(
+        runs,
+        session,
+    )
     run = await runs.claim("module-pipeline")
     invocation = await driver.journal.begin_invocation(run.id, run.generation, "main")
     observer = ModelObserver(driver.journal, invocation.id)

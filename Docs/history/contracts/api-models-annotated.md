@@ -1,9 +1,11 @@
 ---
-status: historical
+status: expired
 reviewed: 2026-10-13
 ---
 
 # CoreService API 数据模型
+
+> **已过期（2026-10-19）**：本文保留旧 Build／UltraBuild 阶段的设计、实现或验收证据。ZeekAgent 现已统一为唯一执行体系，本文不能作为当前功能或执行规则。请以[新的设计与实现入口](../../design/architecture/agent-execution.md)为准。
 
 > Historical annotated reference. Some fields and counts are obsolete or incomplete. The generated current reference is [API models](../../reference/api/api-models.md); the machine contract is authoritative.
 

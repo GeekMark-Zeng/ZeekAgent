@@ -1,9 +1,11 @@
 ---
-status: current
+status: expired
 reviewed: 2026-10-19
 ---
 
 # Agent 执行与协作：当前实现
+
+> **已过期（2026-10-19）**：本文保留旧 Build／UltraBuild 阶段的设计、实现或验收证据。ZeekAgent 现已统一为唯一执行体系，本文不能作为当前功能或执行规则。请以[新的设计与实现入口](../../design/architecture/agent-execution.md)为准。
 
 状态：当前实现。核对日期：2026-10-19。此页以当前源码为准；历史 Build v36–v41 的兼容路由、默认值和阶段限制已不适用。完整接口参数见[模式 API](../../reference/api/build-modes.md)和[异步任务 API](../../reference/api/async-agent-tasks.md)。
 

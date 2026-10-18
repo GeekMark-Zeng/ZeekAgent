@@ -14,8 +14,8 @@ export function mainContextInvocation(invocations: RecordValue[]): string {
 export function contextAgentName(invocation: RecordValue): string {
   if (text(invocation.title)) return text(invocation.title);
   const reference = text(invocation.agent_ref, "Agent");
-  return reference === "builtin:deepbuild"
-    ? "Build"
+  return reference === "builtin:zeekagent"
+    ? "ZeekAgent"
     : reference.replace(/^builtin:/, "");
 }
 

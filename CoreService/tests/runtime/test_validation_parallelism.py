@@ -21,7 +21,7 @@ async def active_validation(execution, tmp_path, monkeypatch):
     import zeekagent.runtime.validation_tools as module
 
     runs, driver, *_ = execution
-    session = await workspace_session(execution, tmp_path / "project", "ultrabuild")
+    session = await workspace_session(execution, tmp_path / "project")
     entered, release = asyncio.Event(), asyncio.Event()
     captured = []
     original = module.ValidationTools.execute

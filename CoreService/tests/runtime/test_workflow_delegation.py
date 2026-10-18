@@ -22,7 +22,7 @@ async def test_workflow_main_delegates_without_builtin_subagents_or_capacity_dea
     runs, driver, *_ = execution
     run, config, agent, node, runner, _ = await prepare(
         execution,
-        agent_name="deepbuild",
+        agent_name="zeekagent",
         tools=[
             "start_agent_task",
             "reply_agent_task",

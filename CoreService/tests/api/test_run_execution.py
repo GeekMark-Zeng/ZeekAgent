@@ -91,7 +91,10 @@ async def running_service(tmp_path, request):
         ) as client:
             response = await seed_session(
                 client,
-                json={"workspace_id": None, "execution_mode": "trusted_local", "mode": "deepbuild"},
+                json={
+                    "workspace_id": None,
+                    "execution_mode": "trusted_local",
+                },
                 headers={"Idempotency-Key": "session"},
             )
             assert response.status_code == 201
@@ -216,7 +219,7 @@ async def test_queued_turn_waits_and_is_not_injected_into_the_active_turn(runnin
     assert len(probe.requests) == 2
 
 
-async def test_steering_is_applied_at_the_next_boundary_and_creates_a_new_generation(
+async def test_steering_applies_at_the_next_boundary_without_changing_execution_identity(
     running_service,
 ):
     _, client, probe, session_id = running_service
@@ -251,12 +254,12 @@ async def test_steering_is_applied_at_the_next_boundary_and_creates_a_new_genera
     probe.releases[0].set()
     final = await wait_status(client, run["id"], {"succeeded", "failed"})
     assert final["status"] == "succeeded"
-    assert final["generation"] == 2
+    assert final["generation"] == run["generation"]
     assert final["usage"]["total_tokens"] == 15
     assert "Use the new objective" in json.dumps(probe.requests[-1])
     inputs = (await client.get(f"/api/v1/runs/{run['id']}/inputs")).json()["items"]
     assert inputs[0]["status"] == "applied"
-    assert inputs[0]["applied_generation"] == 2
+    assert inputs[0]["applied_generation"] == run["generation"]
 
 
 def test_control_operations_document_both_required_mutation_headers():
@@ -338,35 +341,6 @@ async def test_service_shutdown_finishes_model_cleanup_and_preserves_recovery_st
     assert app.state.dispatcher.workers == {}
     assert app.state.dispatcher.driver.controls == {}
     assert (await create_turn(client, session_id, "after-stop")).status_code == 503
-
-
-async def test_explicit_mode_switch_affects_the_next_turn_only(running_service):
-    _, client, probe, session_id = running_service
-    probe.hold = True
-    first = (await create_turn(client, session_id, "deepbuild")).json()
-    async with asyncio.timeout(5):
-        await probe.started.get()
-    session = await client.get(f"/api/v1/sessions/{session_id}")
-    patched = await client.patch(
-        f"/api/v1/sessions/{session_id}",
-        json={"mode": "ultrabuild"},
-        headers={"If-Match": session.headers["ETag"]},
-    )
-    assert patched.status_code == 200
-    second = (await create_turn(client, session_id, "ultrabuild")).json()
-    assert "Use Build" in json.dumps(probe.requests[0]["messages"][0]["content"])
-    probe.hold = False
-    probe.releases[0].set()
-    assert (await wait_status(client, first["run_id"], {"succeeded", "failed"}))[
-        "status"
-    ] == "succeeded"
-    final = await wait_status(client, second["run_id"], {"succeeded", "failed"})
-    assert final["status"] == "succeeded"
-    assert "Use UltraBuild" in json.dumps(probe.requests[1]["messages"][0]["content"])
-    assert (
-        next(phase for phase in final["phases"] if phase["phase"] == "execute")["status"]
-        == "completed"
-    )
 
 
 @pytest.mark.parametrize("running_service", [{"concurrent_model_requests": 1}], indirect=True)

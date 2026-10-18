@@ -1,11 +1,13 @@
 ---
-status: historical
+status: expired
 reviewed: 2026-10-13
 ---
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
 # CoreService 兼容性与能力接入核对
+
+> **已过期（2026-10-19）**：本文保留旧 Build／UltraBuild 阶段的设计、实现或验收证据。ZeekAgent 现已统一为唯一执行体系，本文不能作为当前功能或执行规则。请以[新的设计与实现入口](../../design/architecture/agent-execution.md)为准。
 
 核对日期：2026-09-19。来源：[破坏性变更](../../reference/api/breaking-changes.md)、[当前能力](../../overview/current-capabilities.md)、设计 OpenAPI、后端配置校验和当前客户端源码。仅修改 StudioClient，没有修改 CoreService。
 

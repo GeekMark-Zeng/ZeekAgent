@@ -1,11 +1,17 @@
 ---
-status: historical
-reviewed: 2026-10-18
+status: expired
+reviewed: 2026-10-19
 ---
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
 # Implementation
+
+> **已过期（2026-10-19）**：本文保留旧 Build／UltraBuild 阶段的设计、实现或验收证据。ZeekAgent 现已统一为唯一执行体系，本文不能作为当前功能或执行规则。请以[新的设计与实现入口](../../design/architecture/agent-execution.md)为准。
+
+## 2026-10-19：唯一执行体系客户端清理
+
+删除输入区和新会话中的模式选择、全局默认模式、工作区模式摘要、运行中切换和交接轮询，以及专用样式、图标和翻译。会话请求不再携带模式，工作流默认主 Agent 引用统一为 `builtin:zeekagent`。权限、模型、推理强度、执行环境和检查点继续入口保留。当前规范及本次完整验证结果见[新实现说明](../../implementation/core-service/single-execution.md)和[验收记录](../../verification/core-service/single-execution-2026-10-19.md)；下文保留原阶段证据。
 
 ## 2026-10-18：真实阶段序号与运行文案
 

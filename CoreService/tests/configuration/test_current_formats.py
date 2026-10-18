@@ -30,7 +30,6 @@ from zeekagent.domain.settings import SettingsPatch
         (
             RunConfiguration,
             {
-                "mode": "deepbuild",
                 "model_ref": None,
                 "execution_mode": "trusted_local",
                 "workspace_id": None,

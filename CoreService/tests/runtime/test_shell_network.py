@@ -124,7 +124,7 @@ async def test_host_shell_rejects_a_declaration_it_cannot_enforce(execution, tmp
         AgentCreate(
             write_scope={"scope": "user"},
             definition={
-                "name": "deepbuild",
+                "name": "zeekagent",
                 "type": "main",
                 "extends": "builtin",
                 "permission": "full",

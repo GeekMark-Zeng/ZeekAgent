@@ -21,7 +21,7 @@ from zeekagent.domain.agents import AgentCreate
 from zeekagent.domain.resources import SessionCreate, WorkspaceCreate
 
 
-async def session_in_workspace(execution, root, mode="deepbuild"):
+async def session_in_workspace(execution, root):
     runs, driver, *_ = execution
     jobs = JobService(runs.database)
     files = WorkspaceFileService(
@@ -30,7 +30,10 @@ async def session_in_workspace(execution, root, mode="deepbuild"):
     resources = ResourceService(runs.database, prepare_copy=files.allocate)
     workspace = await resources.create_workspace(WorkspaceCreate(root_path=str(root)), "workspace")
     session = await resources.create_session(
-        SessionCreate(workspace_id=workspace.body["id"], execution_mode="trusted_local", mode=mode),
+        SessionCreate(
+            workspace_id=workspace.body["id"],
+            execution_mode="trusted_local",
+        ),
         "direct-session",
     )
     lease = await jobs.claim_next({"working_copy"})
@@ -38,16 +41,12 @@ async def session_in_workspace(execution, root, mode="deepbuild"):
     return session.body["id"]
 
 
-@pytest.mark.parametrize(
-    "mode,path", [("deepbuild", "src/main.py"), ("ultrabuild", ".plan/task.md")]
-)
-async def test_agent_write_is_immediately_visible_in_original_workspace(
-    execution, tmp_path, mode, path
-):
+@pytest.mark.parametrize("path", ['src/main.py', '.plan/task.md'])
+async def test_agent_write_is_immediately_visible_in_original_workspace(execution, tmp_path, path):
     runs, driver, *_ = execution
     root = tmp_path / "project"
     root.mkdir()
-    session = await session_in_workspace(execution, root, mode)
+    session = await session_in_workspace(execution, root)
     install_transport(execution, [("write_file", {"path": path, "content": "saved directly"})])
     run = await accept(runs, session)
     await driver.execute(await runs.claim("worker"))
@@ -106,7 +105,7 @@ async def test_approved_shell_uses_original_workspace_as_current_directory(execu
             {
                 "write_scope": {"scope": "user"},
                 "definition": {
-                    "name": "deepbuild",
+                    "name": "zeekagent",
                     "type": "main",
                     "extends": "builtin",
                     "permission": "full",

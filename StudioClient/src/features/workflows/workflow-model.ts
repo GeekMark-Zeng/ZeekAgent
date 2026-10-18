@@ -40,7 +40,7 @@ export function newNode(kind: NodeKind): RecordValue {
     case "agent":
       return {
         ...base,
-        agent_ref: "builtin:deepbuild",
+        agent_ref: "builtin:zeekagent",
         model_ref: null,
         tools: [],
         prompt: "",

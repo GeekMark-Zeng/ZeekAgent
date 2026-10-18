@@ -24,7 +24,7 @@ const workspace = {
   version: 2,
   root_path: "C:/Projects/Project",
 };
-const session = { id: "s1", workspace_id: "w1", mode: "build" };
+const session = { id: "s1", workspace_id: "w1" };
 const t = (value: string) => translate(value, "zh-CN");
 beforeEach(() => {
   vi.mocked(request).mockImplementation(async (operation) => ({

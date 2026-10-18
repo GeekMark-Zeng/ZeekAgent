@@ -51,7 +51,6 @@ def policy_tools(database, **values):
     )
     configuration = SimpleNamespace(
         **{
-            "collaboration_mode": "ultrabuild",
             "parent_agent_binding": None,
             "task_binding": None,
             "development_id": None,
@@ -81,14 +80,13 @@ def policy_tools(database, **values):
 
 async def seed_policy_development(database, identifier):
     session = await ResourceService(database).create_session(
-        SessionCreate(workspace_id=None, mode="ultrabuild", execution_mode="trusted_local"),
+        SessionCreate(workspace_id=None, execution_mode="trusted_local"),
         "policy-session",
     )
     value = Development(
         id=identifier,
         session_id=session.body["id"],
         goal="Check file ownership.",
-        mode="ultrabuild",
         created_at=utc_now().isoformat(),
         updated_at=utc_now().isoformat(),
     )
@@ -123,7 +121,7 @@ async def test_verification_execution_keeps_original_file_ownership(database, tm
         database,
         run=SimpleNamespace(id="test-run", generation=1),
         configuration=SimpleNamespace(
-            collaboration_mode="ultrabuild",
+            task_scope_required=True,
             parent_agent_binding=None,
             development_id="development",
         ),
@@ -150,15 +148,14 @@ async def test_verification_execution_keeps_original_file_ownership(database, tm
         await authorize_task_tool(tools, "run_shell", {"command": "check"})
 
 
-@pytest.mark.parametrize("mode", ["ultrabuild", "deepbuild"])
 @pytest.mark.parametrize("tool", ["run_shell", "run_workflow", "mcp_write", "git_commit"])
-async def test_helpers_cannot_bypass_exact_file_tools_with_opaque_effects(database, mode, tool):
+async def test_helpers_cannot_bypass_exact_file_tools_with_opaque_effects(database, tool):
     tools = policy_tools(
         database,
         run=SimpleNamespace(id="test-run", generation=1),
         journal=SimpleNamespace(database=database),
         configuration=SimpleNamespace(
-            collaboration_mode=mode,
+            task_scope_required=True,
             parent_agent_binding=object(),
             delegation_task_id="task",
         ),
@@ -167,18 +164,18 @@ async def test_helpers_cannot_bypass_exact_file_tools_with_opaque_effects(databa
         await authorize_task_tool(tools, tool, {})
 
 
-async def test_deepbuild_helper_cannot_write_even_with_a_task_identity(database):
+async def test_helper_task_identity_does_not_replace_a_stable_file_view(database):
     tools = policy_tools(
         database,
         run=SimpleNamespace(id="test-run", generation=1),
         journal=SimpleNamespace(database=database),
         configuration=SimpleNamespace(
-            collaboration_mode="deepbuild",
+            task_scope_required=True,
             parent_agent_binding=object(),
             delegation_task_id="task",
         ),
     )
-    with pytest.raises(ServiceError, match="bypass task file isolation"):
+    with pytest.raises(ServiceError, match="relative paths in the stable workspace view"):
         await authorize_task_tool(tools, "write_file", {"path": "a.txt"})
 
 
@@ -192,7 +189,7 @@ async def test_legacy_execution_cannot_bypass_a_modern_developments_occupied_fil
         await claim_files(transaction.connection, "modern", "original", root, ["source.txt"])
     legacy = policy_tools(
         database,
-        configuration=SimpleNamespace(collaboration_mode="none"),
+        configuration=SimpleNamespace(task_scope_required=False),
         files=ReadOnlyFiles(root),
         journal=SimpleNamespace(database=database),
         run=SimpleNamespace(id="legacy-run"),
@@ -218,7 +215,7 @@ async def test_main_cannot_run_unbounded_effects_while_child_writer_is_active(
         database,
         run=SimpleNamespace(id="test-run", generation=1),
         configuration=SimpleNamespace(
-            collaboration_mode="ultrabuild", parent_agent_binding=None, development_id="dev"
+            task_scope_required=True, parent_agent_binding=None, development_id="dev"
         ),
         files=ReadOnlyFiles(root),
         journal=SimpleNamespace(database=database),
@@ -395,7 +392,7 @@ async def test_malformed_write_path_returns_a_tool_error_instead_of_crashing_the
     tools = SimpleNamespace(
         run=SimpleNamespace(id="test-run", generation=1),
         configuration=SimpleNamespace(
-            collaboration_mode="deepbuild",
+            task_scope_required=True,
             parent_agent_binding=None,
             development_id="dev",
             delegation_task_id=None,
@@ -443,7 +440,7 @@ async def test_validation_stops_when_task_is_cancelled_or_replaced(
         )
     tools = SimpleNamespace(
         configuration=SimpleNamespace(
-            collaboration_mode="ultrabuild",
+            task_scope_required=True,
             parent_agent_binding=object(),
             delegation_task_id="task",
             delegation_epoch=1,
@@ -458,9 +455,8 @@ async def test_validation_stops_when_task_is_cancelled_or_replaced(
         await authorize_task_tool(tools, "run_validation", {"command": "validate"})
 
 
-@pytest.mark.parametrize("mode", ["ultrabuild", "deepbuild"])
-async def test_main_rejects_workflows_outside_the_frozen_catalog(mode):
-    configuration = SimpleNamespace(collaboration_mode=mode, limits={}, workflow_tools=[])
+async def test_main_rejects_workflows_outside_the_frozen_catalog():
+    configuration = SimpleNamespace(task_scope_required=True, limits={}, workflow_tools=[])
     workflow = WorkflowTools(None, SimpleNamespace(configuration=configuration), None)
     with pytest.raises(ServiceError, match="frozen catalog"):
         await workflow.execute(
@@ -468,8 +464,7 @@ async def test_main_rejects_workflows_outside_the_frozen_catalog(mode):
         )
 
 
-@pytest.mark.parametrize("mode", ["ultrabuild", "deepbuild"])
-def test_main_advertises_workflow_with_runtime_scope_checks(mode):
-    configuration = SimpleNamespace(collaboration_mode=mode, parent_agent_binding=None)
+def test_main_advertises_workflow_with_runtime_scope_checks():
+    configuration = SimpleNamespace(task_scope_required=True, parent_agent_binding=None)
     assert advertised_task_tool(configuration, "run_workflow")
     assert advertised_task_tool(configuration, "read_file")

@@ -25,7 +25,7 @@ from zeekagent.integrations.models import ModelFactory
 from zeekagent.persistence.event_log import EventLog, EventScope
 
 
-async def workspace_session(execution, root, mode="deepbuild", backend="trusted_local"):
+async def workspace_session(execution, root, backend="trusted_local"):
     """Create a ready direct-workspace session for current tool execution."""
     runs, driver, _, requests, config_path, document = execution
     root.mkdir()
@@ -46,7 +46,6 @@ async def workspace_session(execution, root, mode="deepbuild", backend="trusted_
         SessionCreate(
             workspace_id=workspace.body["id"],
             execution_mode=backend,
-            mode=mode,
             permission_level="full",
         ),
         "copy-session",
@@ -141,15 +140,13 @@ async def messages(runs, session_id):
     return page.items
 
 
-@pytest.mark.parametrize("mode", ["deepbuild", "ultrabuild"])
 async def test_native_tools_read_workspace_persist_results_and_reuse_complete_groups(
-    execution, tmp_path, mode
+    execution, tmp_path
 ):
     runs, driver, _, _, _, _ = execution
     session = await workspace_session(
         execution,
         tmp_path / "project",
-        mode,
     )
     requests = install_transport(
         execution,
@@ -201,9 +198,9 @@ async def test_live_tool_revocation_returns_error_without_file_content(execution
     runs, driver, _, _, path, document = execution
     session = await workspace_session(execution, tmp_path / "project")
 
-    agent_path = path.parent / "agents/deepbuild.yaml"
+    agent_path = path.parent / "agents/zeekagent.yaml"
     agent_path.parent.mkdir(exist_ok=True)
-    declaration = "name: deepbuild\ntype: main\nextends: builtin\ntools: "
+    declaration = "name: zeekagent\ntype: main\nextends: builtin\ntools: "
     agent_path.write_text(declaration + "[read_file]\n")
 
     def revoke():
@@ -244,9 +241,9 @@ async def test_read_file_delivers_the_requested_page_without_an_extra_artifact_r
 async def test_frozen_tool_deny_is_not_broadened_by_live_configuration(execution, tmp_path):
     runs, driver, _, requests, path, document = execution
     session = await workspace_session(execution, tmp_path / "project")
-    agent_path = path.parent / "agents/deepbuild.yaml"
+    agent_path = path.parent / "agents/zeekagent.yaml"
     agent_path.parent.mkdir(exist_ok=True)
-    declaration = "name: deepbuild\ntype: main\nextends: builtin\ntools: "
+    declaration = "name: zeekagent\ntype: main\nextends: builtin\ntools: "
     agent_path.write_text(declaration + "[]\n")
     run = await accept(runs, session)
     agent_path.write_text(declaration + "[read_file]\n")

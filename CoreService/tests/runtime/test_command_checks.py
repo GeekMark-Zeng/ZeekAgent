@@ -39,7 +39,7 @@ async def test_configured_command_check_never_calls_a_model(
         }
     }
     path.write_text(json.dumps(document))
-    session = await workspace_session(execution, tmp_path / "project", "ultrabuild")
+    session = await workspace_session(execution, tmp_path / "project")
     commands = []
 
     class Executor:

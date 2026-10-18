@@ -510,7 +510,6 @@ CommandExecute:
     name:
       type: string
       enum:
-      - build
       - model
       - tree
       - fork

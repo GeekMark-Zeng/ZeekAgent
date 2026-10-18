@@ -26,7 +26,6 @@ async def test_prior_process_receipts_follow_development_identity_not_session(
         runs,
         original.run.session_id,
         key="follow-up",
-        mode="deepbuild",
         development_action=relation,
         development_id=original.configuration.development_id if relation == "continue" else None,
     )

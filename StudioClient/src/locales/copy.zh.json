@@ -61,7 +61,6 @@
   "Control your workspace, models, and execution boundaries.": "\u914d\u7f6e\u5de5\u4f5c\u533a\u3001\u6a21\u578b\u4e0e\u6267\u884c\u8fb9\u754c\u3002",
   "Approvals, background work, and recovery in one place.": "\u96c6\u4e2d\u5904\u7406\u5ba1\u6279\u3001\u540e\u53f0\u4efb\u52a1\u4e0e\u6062\u590d\u3002",
   "Project definitions override user and built-in sources. Permissions still apply.": "\u9879\u76ee\u5b9a\u4e49\u8986\u76d6\u7528\u6237\u548c\u5185\u7f6e\u6765\u6e90\uff0c\u6743\u9650\u9650\u5236\u4ecd\u7136\u751f\u6548\u3002",
-  "Connections belong to a session. Only main agents in Build mode can use MCP tools.": "\u8fde\u63a5\u5f52\u5c5e\u4e8e\u4f1a\u8bdd\uff0c\u4ec5\u6784\u5efa\u6a21\u5f0f\u7684\u4e3b Agent \u53ef\u4ee5\u4f7f\u7528 MCP \u5de5\u5177\u3002",
   "Built-in definitions are read-only. Save creates a user override extending this agent.": "\u5185\u7f6e\u5b9a\u4e49\u4e3a\u53ea\u8bfb\uff0c\u4fdd\u5b58\u65f6\u5c06\u521b\u5efa\u7ee7\u627f\u8be5 Agent \u7684\u7528\u6237\u8986\u76d6\u914d\u7f6e\u3002",
   "The complete list replaces the inherited tool list.": "\u6b64\u5b8c\u6574\u5217\u8868\u5c06\u66ff\u6362\u7ee7\u627f\u7684\u5de5\u5177\u5217\u8868\u3002",
   "Only references are used in this prototype. Never enter a real secret.": "\u539f\u578b\u4ec5\u4f7f\u7528\u51ed\u636e\u5f15\u7528\uff0c\u8bf7\u52ff\u8f93\u5165\u771f\u5b9e\u5bc6\u94a5\u3002",
@@ -94,7 +93,6 @@
   "Follow a task": "\u8ddf\u8e2a\u4efb\u52a1",
   "Approve a command, watch phase progress, and send a follow-up.": "\u6279\u51c6\u547d\u4ee4\u3001\u89c2\u5bdf\u9636\u6bb5\u8fdb\u5ea6\u5e76\u53d1\u9001\u540e\u7eed\u6d88\u606f\u3002",
   "Accept or reject individual files, then apply your selection.": "\u9010\u4e2a\u63a5\u53d7\u6216\u62d2\u7edd\u6587\u4ef6\uff0c\u518d\u5e94\u7528\u5ba1\u6838\u7ed3\u679c\u3002",
-  "Build a workflow": "\u7f16\u6392\u5de5\u4f5c\u6d41",
   "Move nodes, connect handles, edit YAML, and step through a run.": "\u79fb\u52a8\u8282\u70b9\u3001\u8fde\u63a5\u7aef\u53e3\u3001\u7f16\u8f91 YAML \u5e76\u9010\u6b65\u8c03\u8bd5\u3002",
   "Customize your toolkit": "\u5b9a\u5236\u5de5\u5177\u7bb1",
   "Create Agents and Skills, configure providers and MCP tools.": "\u521b\u5efa Agent \u548c\u6280\u80fd\uff0c\u914d\u7f6e\u670d\u52a1\u5546\u4e0e MCP \u5de5\u5177\u3002",
@@ -283,9 +281,7 @@
   "This demo steps through nodes in display order. CoreService will compile graph branches, bounded loops, typed state, and explicit subgraphs in the actual client integration.": "\u539f\u578b\u6309\u8282\u70b9\u5c55\u793a\u987a\u5e8f\u6a21\u62df\u6267\u884c\uff1b\u6b63\u5f0f\u96c6\u6210\u65f6\u7531 CoreService \u7f16\u8bd1\u5206\u652f\u3001\u6709\u754c\u5faa\u73af\u3001\u7c7b\u578b\u5316\u72b6\u6001\u548c\u663e\u5f0f\u5b50\u56fe\u3002",
   "Nothing here yet": "\u6682\u65e0\u5185\u5bb9",
   "No matching sessions.": "\u6ca1\u6709\u5339\u914d\u7684\u4f1a\u8bdd\u3002",
-  "Mode saved for the next turn.": "\u6a21\u5f0f\u5df2\u4fdd\u5b58\uff0c\u5c06\u4ece\u4e0b\u4e00\u8f6e\u751f\u6548\u3002",
   "Model saved for the next turn.": "\u6a21\u578b\u5df2\u4fdd\u5b58\uff0c\u5c06\u4ece\u4e0b\u4e00\u8f6e\u751f\u6548\u3002",
-  "Build selected for the next turn.": "\u4e0b\u4e00\u8f6e\u4f7f\u7528\u6784\u5efa\u6a21\u5f0f\u3002",
   "Follow-up added to the demo queue.": "\u540e\u7eed\u6d88\u606f\u5df2\u52a0\u5165\u6a21\u62df\u961f\u5217\u3002",
   "Guidance recorded for the next safe boundary.": "\u5f15\u5bfc\u5df2\u8bb0\u5f55\uff0c\u5c06\u5728\u4e0b\u4e00\u4e2a\u5b89\u5168\u8fb9\u754c\u5e94\u7528\u3002",
   "Run cancelled; history and artifacts are preserved.": "\u6267\u884c\u5df2\u53d6\u6d88\uff0c\u5386\u53f2\u4e0e\u4ea7\u7269\u4ecd\u7136\u4fdd\u7559\u3002",
@@ -434,5 +430,6 @@
   "The SDK worker stopped responding. Progress is retained; check the connection before continuing.": "SDK \u5de5\u4f5c\u8fdb\u7a0b\u957f\u65f6\u95f4\u672a\u54cd\u5e94\u3002\u8fdb\u5ea6\u5df2\u4fdd\u7559\uff0c\u8bf7\u68c0\u67e5\u8fde\u63a5\u540e\u518d\u7ee7\u7eed\u3002",
   "The SDK worker disconnected before completing the response. Progress is retained.": "SDK \u5de5\u4f5c\u8fdb\u7a0b\u5728\u56de\u590d\u5b8c\u6210\u524d\u65ad\u5f00\u8fde\u63a5\uff0c\u8fdb\u5ea6\u5df2\u4fdd\u7559\u3002",
   "SDK worker returned an invalid transport frame.": "SDK \u5de5\u4f5c\u8fdb\u7a0b\u8fd4\u56de\u4e86\u65e0\u6548\u7684\u901a\u4fe1\u6570\u636e\uff0c\u6267\u884c\u8bb0\u5f55\u9700\u8981\u6838\u5bf9\u3002",
-  "Background task coordination could not advance. Progress is retained; inspect the failure details before continuing.": "\u540e\u53f0\u4efb\u52a1\u534f\u8c03\u65e0\u6cd5\u7ee7\u7eed\u63a8\u8fdb\u3002\u8fdb\u5ea6\u5df2\u4fdd\u7559\uff0c\u8bf7\u67e5\u770b\u5931\u8d25\u8be6\u60c5\u540e\u518d\u7ee7\u7eed\u3002"
+  "Background task coordination could not advance. Progress is retained; inspect the failure details before continuing.": "\u540e\u53f0\u4efb\u52a1\u534f\u8c03\u65e0\u6cd5\u7ee7\u7eed\u63a8\u8fdb\u3002\u8fdb\u5ea6\u5df2\u4fdd\u7559\uff0c\u8bf7\u67e5\u770b\u5931\u8d25\u8be6\u60c5\u540e\u518d\u7ee7\u7eed\u3002",
+  "Build a workflow": "\u7f16\u6392\u5de5\u4f5c\u6d41"
 }

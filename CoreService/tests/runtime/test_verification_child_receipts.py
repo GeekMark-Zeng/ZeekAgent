@@ -35,7 +35,7 @@ async def test_child_validation_records_service_owned_task_identity(
 
     runs, driver, *_ = execution
     driver.settings.working_copies.include = ["file.txt"]
-    session = await workspace_session(execution, tmp_path / "project", "ultrabuild")
+    session = await workspace_session(execution, tmp_path / "project")
     run = await accept(runs, session)
     repository = AgentTaskRepository(runs.database, run.development_id)
     captured = []
@@ -155,7 +155,6 @@ async def test_child_validation_records_service_owned_task_identity(
 
 async def accepted_child(execution, tmp_path, monkeypatch, *, defect=None):
     parent, snapshot = await validation_run(execution, tmp_path, monkeypatch)
-    parent.configuration.collaboration_mode = "ultrabuild"
     repository = AgentTaskRepository(parent.journal.database, parent.configuration.development_id)
     task = await repository.create(
         "implementation",
@@ -317,7 +316,6 @@ async def test_completed_child_receipt_stays_with_its_development(
         runs,
         original.run.session_id,
         key="follow-up",
-        mode="ultrabuild",
         development_action="continue" if same_development else "new",
         development_id=original.configuration.development_id if same_development else None,
     )

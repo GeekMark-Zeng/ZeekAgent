@@ -1,9 +1,11 @@
 ---
-status: current
+status: expired
 reviewed: 2026-10-13
 ---
 
 # ZeekAgent 当前总体架构
+
+> **已过期（2026-10-19）**：本文保留旧 Build／UltraBuild 阶段的设计、实现或验收证据。ZeekAgent 现已统一为唯一执行体系，本文不能作为当前功能或执行规则。请以[新的设计与实现入口](agent-execution.md)为准。
 
 ZeekAgent由本机Python核心服务与Tauri桌面客户端构成。CoreService负责业务执行、权限、持久化和恢复；Studio负责交互及原生网络传输。文档与公共机器契约统一位于根 `Docs/`，源码职责见[项目结构](../../overview/project-structure.md)，框架版本见[技术栈](technical-stack.md)。
 

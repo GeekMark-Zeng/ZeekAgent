@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock
 
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 
-from zeekagent.runtime.build_progress import BuildProgressMiddleware
+from zeekagent.runtime.implementation_progress import ImplementationProgressMiddleware
 from zeekagent.runtime.memory_context import MemoryContextMiddleware
 
 
@@ -26,7 +26,7 @@ def observations(count=12, start=0, include_user=True):
 
 async def test_compression_cannot_disable_progress_checks_after_acknowledging_a_long_history():
     blocked = AsyncMock(return_value="Inspect the exact failing behavior.")
-    middleware = BuildProgressMiddleware(
+    middleware = ImplementationProgressMiddleware(
         SimpleNamespace(), SimpleNamespace(id="run", generation=1), report_blocker=blocked
     )
     original = observations(200)
@@ -57,7 +57,7 @@ async def test_new_mail_guidance_is_consumed_before_stalled_specialist_is_interr
     from langgraph.graph.message import add_messages
 
     blocked = AsyncMock(return_value="Inspect the exact behavior.")
-    middleware = BuildProgressMiddleware(
+    middleware = ImplementationProgressMiddleware(
         SimpleNamespace(), SimpleNamespace(id="run", generation=1), report_blocker=blocked
     )
     mail = HumanMessage(
@@ -81,7 +81,7 @@ async def test_new_mail_guidance_is_consumed_before_stalled_specialist_is_interr
 async def test_specialist_repeated_observations_report_to_coordinator():
     inputs = SimpleNamespace(request_question=AsyncMock())
     blocked = AsyncMock()
-    middleware = BuildProgressMiddleware(
+    middleware = ImplementationProgressMiddleware(
         inputs, SimpleNamespace(id="run", generation=1), report_blocker=blocked
     )
     update = await middleware.abefore_model({"messages": observations()}, SimpleNamespace())
@@ -97,19 +97,19 @@ async def test_specialist_progress_checkpoint_resumes_with_coordinator_guidance(
     from langgraph.runtime import Runtime
     from langgraph.types import Command, interrupt
 
-    from zeekagent.runtime.build_progress import BuildProgressState
+    from zeekagent.runtime.implementation_progress import ImplementationProgressState
 
     async def block(notice):
         return interrupt({"kind": "agent_task_blocked", "message": notice})
 
-    middleware = BuildProgressMiddleware(
+    middleware = ImplementationProgressMiddleware(
         SimpleNamespace(), SimpleNamespace(id="run", generation=1), report_blocker=block
     )
 
     async def check(state):
         return await middleware.abefore_model(state, Runtime())
 
-    builder = StateGraph(BuildProgressState)
+    builder = StateGraph(ImplementationProgressState)
     builder.add_node("progress", check)
     builder.add_edge(START, "progress")
     builder.add_edge("progress", END)
@@ -124,7 +124,7 @@ async def test_specialist_progress_checkpoint_resumes_with_coordinator_guidance(
 
 
 async def test_coordinator_event_does_not_reset_repeated_read_detection():
-    from zeekagent.runtime.build_progress import repeated_observations
+    from zeekagent.runtime.implementation_progress import repeated_observations
 
     messages = []
     for index in range(6):

@@ -72,7 +72,7 @@ function sidebar() {
   const session = {
     id: "s1",
     title: "Fix login",
-    mode: "build",
+
     version: 2,
     archived: false,
   };

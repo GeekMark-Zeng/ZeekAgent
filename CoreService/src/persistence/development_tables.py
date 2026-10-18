@@ -21,7 +21,6 @@ development_executions = Table(
     Column("run_id", String, primary_key=True),
     Column("development_id", String, ForeignKey(developments.c.id), nullable=False, index=True),
     Column("epoch", Integer, nullable=False),
-    Column("mode", String, nullable=False),
     Column("status", String, nullable=False),
 )
 
@@ -33,13 +32,4 @@ development_file_reservations = Table(
     Column("development_id", String, nullable=False, index=True),
     Column("executor", String, nullable=False),
     Column("version", Integer, nullable=False),
-)
-
-development_file_executors = Table(
-    "zeek_development_file_executors",
-    metadata,
-    Column("development_id", String, primary_key=True),
-    Column("task_id", String, primary_key=True),
-    Column("temporary_main", Integer, nullable=False, server_default="0"),
-    Column("revision", Integer, nullable=False, server_default="1"),
 )

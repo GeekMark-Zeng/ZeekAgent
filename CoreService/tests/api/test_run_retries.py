@@ -1,7 +1,5 @@
 """Explicit retries preserve their turn and history while creating fresh native threads."""
 
-import pytest
-
 from tests.api.contracts import assert_design_schema
 from tests.api.test_operations import unknown
 from tests.api.test_run_execution import (
@@ -18,10 +16,9 @@ from tests.persistence.test_workflow_versions import approval_document as approv
 from zeekagent.domain.runs import Run
 
 
-@pytest.mark.parametrize("mode", ["ultrabuild", "deepbuild"])
-async def test_explicit_retry_keeps_the_completed_development_identity(running_service, mode):
+async def test_explicit_retry_keeps_the_completed_development_identity(running_service):
     app, client, probe, session_id = running_service
-    initial = (await create_turn(client, session_id, "source", mode=mode)).json()
+    initial = (await create_turn(client, session_id, "source")).json()
     source = await wait_status(client, initial["run_id"], {"succeeded", "failed"})
     assert source["status"] == "succeeded", source
     response = await client.post(
@@ -151,9 +148,11 @@ async def test_retry_accepts_explicit_mode_and_nullable_model_override(running_s
     response = await client.post(
         f"/api/v1/turns/{source['turn_id']}/runs",
         headers={"Idempotency-Key": "plan-retry"},
-        json={"retry_of_run_id": source["id"], "mode": "ultrabuild", "model_ref": None},
+        json={"retry_of_run_id": source["id"], "model_ref": None},
     )
     assert response.status_code == 202, response.text
     result = await wait_status(client, response.json()["run_id"], {"succeeded", "failed"})
     assert result["status"] == "succeeded", result
-    assert (await app.state.runs.configuration(result["id"])).mode == "ultrabuild"
+    assert (
+        await app.state.runs.configuration(result["id"])
+    ).agent_binding.definition.name == "zeekagent"

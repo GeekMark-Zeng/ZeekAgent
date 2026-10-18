@@ -15,7 +15,7 @@ from zeekagent.application.contexts import ContextService
 from zeekagent.application.resources import ResourceService
 from zeekagent.domain.agents import AgentCreate, AgentPatch
 from zeekagent.domain.errors import ServiceError
-from zeekagent.domain.resources import SessionCreate, SessionPatch
+from zeekagent.domain.resources import SessionCreate
 
 
 async def custom_session(execution, *, permission="workspace_readonly", tools=None, model_ref=None):
@@ -26,7 +26,7 @@ async def custom_session(execution, *, permission="workspace_readonly", tools=No
             {
                 "write_scope": {"scope": "user"},
                 "definition": {
-                    "name": "custom",
+                    "name": "zeekagent",
                     "type": "main",
                     "description": "Custom",
                     "system_prompt": "FROZEN_CUSTOM_PROMPT",
@@ -40,7 +40,10 @@ async def custom_session(execution, *, permission="workspace_readonly", tools=No
     )
     resources = ResourceService(runs.database, verify_agent=agents.validate_main)
     session = await resources.create_session(
-        SessionCreate(workspace_id=None, execution_mode="trusted_local", mode="custom"),
+        SessionCreate(
+            workspace_id=None,
+            execution_mode="trusted_local",
+        ),
         "custom-session",
     )
     return agents, created.body, session.body["id"], resources
@@ -97,30 +100,13 @@ async def test_disabling_selected_agent_prevents_a_queued_model_request(executio
     assert (await runs.get(run.id)).status == "failed"
 
 
-async def test_custom_main_agent_cannot_be_replaced_with_a_subagent_mode(execution):
-    agents, _, _, resources = await custom_session(execution)
-    await agents.create(
-        AgentCreate.model_validate(
-            {
-                "write_scope": {"scope": "user"},
-                "definition": {
-                    "name": "analysis-template",
-                    "type": "sub",
-                    "description": "A read-only task template",
-                    "system_prompt": "Inspect the assigned input.",
-                    "permission": "workspace_readonly",
-                    "tools": ["read_file"],
-                },
-            }
-        ),
-        "analysis-template",
-    )
-    with pytest.raises(ServiceError) as caught:
-        await resources.create_session(
-            SessionCreate(
-                workspace_id=None, execution_mode="trusted_local", mode="user:analysis-template"
-            ),
-            "invalid-mode",
+async def test_main_override_must_remain_a_main_agent(execution):
+    agents, agent, _, _ = await custom_session(execution)
+    with pytest.raises(ServiceError, match="cannot change the built-in agent role") as caught:
+        await agents.change(
+            agent["id"],
+            AgentPatch(definition={**agent["definition"], "type": "sub"}),
+            agent["version"],
         )
     assert caught.value.status_code == 422
 
@@ -138,7 +124,7 @@ async def test_live_agent_reductions_stop_file_writes_even_with_frozen_full_perm
                 {
                     "write_scope": {"scope": "user"},
                     "definition": {
-                        "name": "custom",
+                        "name": "zeekagent",
                         "type": "main",
                         "description": "Custom",
                         "system_prompt": "Modify the file.",
@@ -150,9 +136,6 @@ async def test_live_agent_reductions_stop_file_writes_even_with_frozen_full_perm
             "custom",
         )
     ).body
-    resources = ResourceService(runs.database, verify_agent=agents.validate_main)
-    current = await resources.get_session(session)
-    await resources.update_session(session, SessionPatch(mode="custom"), current.version)
     requests = install_transport(
         execution, [("write_file", {"path": "blocked.txt", "content": "not allowed"})]
     )
@@ -185,8 +168,6 @@ async def test_custom_workspace_agent_cannot_escalate_past_its_hard_host_ceiling
         execution, permission="workspace_full", tools=["run_shell"]
     )
     session = await workspace_session(execution, tmp_path / "project")
-    current = await resources.get_session(session)
-    await resources.update_session(session, SessionPatch(mode="custom"), current.version)
     requests = install_transport(
         execution,
         [
@@ -213,15 +194,10 @@ async def test_custom_workspace_agent_cannot_escalate_past_its_hard_host_ceiling
     assert "hard permission ceiling" in tool["content"] and "agent" in tool["content"]
 
 
-async def test_session_and_active_run_references_protect_the_selected_agent(execution):
+async def test_active_run_references_protect_the_frozen_main_override(execution):
     runs, driver, *_ = execution
     agents, agent, session, resources = await custom_session(execution)
     run = await accept(runs, session)
-    with pytest.raises(ServiceError) as error:
-        await agents.change(agent["id"], None, agent["version"])
-    assert {session, run.id} <= set(error.value.details["referenced_by"])
-    current = await resources.get_session(session)
-    await resources.update_session(session, SessionPatch(mode="deepbuild"), current.version)
     with pytest.raises(ServiceError) as error:
         await agents.change(agent["id"], None, agent["version"])
     assert error.value.details["referenced_by"] == [run.id]

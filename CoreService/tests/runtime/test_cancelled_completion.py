@@ -24,7 +24,7 @@ from zeekagent.domain.runs import RunCancel, RunInputCreate
 async def cancelled_answer(execution, monkeypatch, tmp_path, answer):
     runs, driver, *_ = execution
     root = tmp_path / "project"
-    session = await workspace_session(execution, root, "ultrabuild")
+    session = await workspace_session(execution, root)
     blocked = asyncio.Event()
     requests = []
 

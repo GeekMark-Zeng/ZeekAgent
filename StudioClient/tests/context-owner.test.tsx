@@ -22,7 +22,7 @@ const children: RecordValue[] = [
   {
     id: "main",
     kind: "main_agent",
-    agent_ref: "builtin:deepbuild",
+    agent_ref: "builtin:zeekagent",
     status: "running",
   },
   {
@@ -105,7 +105,7 @@ it("labels the displayed owner without an independent selector and preserves ses
   ).toContain("Main Agent");
   expect(
     screen.getByRole("group", { name: "Context owner" }).textContent,
-  ).toContain("Build");
+  ).toContain("ZeekAgent");
   expect(screen.queryByRole("tablist", { name: "Context owner" })).toBeNull();
   expect(screen.queryByRole("combobox")).toBeNull();
   expect(screen.getByText("main-model")).toBeTruthy();

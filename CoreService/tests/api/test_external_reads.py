@@ -27,7 +27,7 @@ async def external(running_service, tmp_path_factory, monkeypatch):
         json={
             "write_scope": {"scope": "user"},
             "definition": {
-                "name": "external-reader",
+                "name": "zeekagent",
                 "type": "main",
                 "description": "Read explicitly authorized filesystem paths.",
                 "permission": "full",
@@ -43,7 +43,6 @@ async def external(running_service, tmp_path_factory, monkeypatch):
         json={
             "workspace_id": None,
             "execution_mode": "trusted_local",
-            "mode": "user:external-reader",
             "permission_level": "workspace_full",
         },
     )

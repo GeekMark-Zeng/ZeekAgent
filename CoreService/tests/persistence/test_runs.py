@@ -152,13 +152,13 @@ async def test_run_configuration_does_not_change_with_session_defaults(database,
     session_id = await session(database)
     first = await enqueue(runs, session_id, "first")
     await ResourceService(database).update_session(
-        session_id, SessionPatch(mode="ultrabuild", model_ref="provider/new-model"), 1
+        session_id, SessionPatch(model_ref="provider/new-model"), 1
     )
     second = await enqueue(runs, session_id, "second")
     old = await runs.configuration(first.body["run_id"])
     new = await runs.configuration(second.body["run_id"])
-    assert (old.mode, old.model_ref) == ("deepbuild", None)
-    assert (new.mode, new.model_ref) == ("ultrabuild", "provider/new-model")
+    assert old.model_ref is None
+    assert new.model_ref == "provider/new-model"
     assert (await runs.get(first.body["run_id"])).config_digest != (
         await runs.get(second.body["run_id"])
     ).config_digest

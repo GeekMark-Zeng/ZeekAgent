@@ -1,9 +1,11 @@
 ---
-status: current
+status: expired
 reviewed: 2026-10-17
 ---
 
 # Build 与 UltraBuild 当前设计
+
+> **已过期（2026-10-19）**：本文保留旧 Build／UltraBuild 阶段的设计、实现或验收证据。ZeekAgent 现已统一为唯一执行体系，本文不能作为当前功能或执行规则。请以[新的设计与实现入口](agent-execution.md)为准。
 
 > 状态：当前已确认设计，与 2026-10-17 源码核对。历史讨论、旧版本默认值和旧软件格式不作为当前执行依据。Build 的内部代号仍为 `deepbuild`；参考 Deep Agents 的设计不表示引入 `deepagents` SDK。
 

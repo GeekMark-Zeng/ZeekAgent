@@ -114,8 +114,10 @@ class ModulePipeline:
         plan: ModulePipelinePlan,
         expected_revision: int | None,
     ) -> dict[str, Any]:
-        if self.parent.configuration.collaboration_mode != "ultrabuild":
-            raise conflict("Configure a module pipeline in UltraBuild before assigning work.")
+        if not self.parent.configuration.task_scope_required:
+            raise conflict(
+                "Configure a module pipeline in coordinated execution before assigning work."
+            )
         async with self.lock:
             current = await self.load()
             settings = VerificationSettings.model_validate(
@@ -298,9 +300,7 @@ class ModulePipeline:
                     raise conflict("Only the current original developer may publish this module.")
             elif owner != "main":
                 task = await self.tasks.repository.get(owner) if owner else None
-                if task is None or not (
-                    task.result.get("main_takeover") or task.result.get("temporary_main")
-                ):
+                if task is None or not (task.result.get("main_takeover")):
                     raise conflict("This module still belongs to its original developer.")
             dependencies = {}
             for identifier in sorted(prerequisite_ids(state, [module_id])):
@@ -374,7 +374,7 @@ class ModulePipeline:
             owner = state.owners.get(module.owner_key)
             if owner and owner != "main":
                 task = await self.tasks.repository.get(owner)
-                if not task.result.get("main_takeover") and not task.result.get("temporary_main"):
+                if not task.result.get("main_takeover"):
                     from zeekagent.runtime.task_publication import publish_task_changes
 
                     await publish_task_changes(self.parent, task, delivery.snapshot, module.files)
@@ -807,20 +807,13 @@ class ModulePipeline:
                 if owner != "main"
             }
             main_owners = {"main"} | {
-                key
-                for key, task in owner_tasks.items()
-                if task.result.get("main_takeover") or task.result.get("temporary_main")
+                key for key, task in owner_tasks.items() if task.result.get("main_takeover")
             }
             for owner, task in owner_tasks.items():
                 if saved_batch and owner in saved_batch.dispatched:
                     continue
                 if task.status in {"unknown", "cancelling"}:
                     raise conflict("Settle the original owner before admitting another repair.")
-                if (
-                    self.parent.configuration.collaboration_mode != "ultrabuild"
-                    and owner not in main_owners
-                ):
-                    raise conflict("Build requires a safe main takeover of the original owner.")
             fingerprint = content_digest(
                 {
                     "modules": [key for key in sorted(module_ids)],

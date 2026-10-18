@@ -25,7 +25,7 @@ async def test_native_implementation_worker_writes_a_candidate_and_returns_its_r
     provider["model_profiles"][0].update(structured_output=False, reasoning=True)
     config_path.write_text(json.dumps(document))
     project = tmp_path / "project"
-    session = await workspace_session(execution, project, "ultrabuild")
+    session = await workspace_session(execution, project)
     run = await accept(runs, session)
     repository = AgentTaskRepository(runs.database, run.development_id)
     child_calls = parent_calls = 0

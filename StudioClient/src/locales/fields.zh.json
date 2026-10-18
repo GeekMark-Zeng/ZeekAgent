@@ -46,7 +46,6 @@
   "Cwd": "\u5de5\u4f5c\u76ee\u5f55",
   "Debug": "\u8c03\u8bd5",
   "Decision field": "\u51b3\u7b56\u5b57\u6bb5",
-  "Default agent": "\u9ed8\u8ba4 Agent",
   "Default model ref": "\u9ed8\u8ba4\u6a21\u578b",
   "Default to": "\u9ed8\u8ba4\u76ee\u6807\u8282\u70b9",
   "Definition": "\u5b9a\u4e49",
@@ -65,7 +64,7 @@
   "Event retention days": "\u4e8b\u4ef6\u4fdd\u7559\u5929\u6570",
   "Evidence artifact ids": "\u8bc1\u636e\u4ea7\u7269 ID",
   "Exclude": "\u6392\u9664\u9879",
-  "Execution mode": "\u6267\u884c\u6a21\u5f0f",
+  "Execution mode": "\u6267\u884c\u73af\u5883",
   "Expected context version": "\u9884\u671f\u4e0a\u4e0b\u6587\u7248\u672c",
   "Expected generation": "\u9884\u671f\u4ee3\u6b21",
   "Expected head": "\u9884\u671f Git HEAD",
@@ -237,5 +236,6 @@
   "Workspace access": "\u5de5\u4f5c\u533a\u8bbf\u95ee\u8303\u56f4",
   "Workspace id": "\u5de5\u4f5c\u533a ID",
   "Write scope": "\u5199\u5165\u8303\u56f4",
-  "Yaml": "YAML"
+  "Yaml": "YAML",
+  "Execution environment": "\u6267\u884c\u73af\u5883"
 }

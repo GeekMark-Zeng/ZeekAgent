@@ -45,7 +45,6 @@ export class DraftSessionCreation {
       body: structuredClone({
         workspace_id: settings.workspace_id || null,
         execution_mode: text(settings.execution_mode, "trusted_local"),
-        ...(settings.mode ? { mode: settings.mode } : {}),
         model_ref: settings.model_ref || null,
         reasoning_effort: settings.reasoning_effort || null,
         permission_level: text(settings.permission_level, "workspace_full"),

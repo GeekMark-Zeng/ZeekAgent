@@ -34,7 +34,6 @@ async def test_all_builtins_are_discoverable_and_paginated_without_model_calls(r
         names.extend(item["name"] for item in response.json()["items"])
         cursor = response.json()["next_cursor"]
     assert set(names) == {
-        "build",
         "model",
         "tree",
         "fork",
@@ -46,7 +45,7 @@ async def test_all_builtins_are_discoverable_and_paginated_without_model_calls(r
         "mcp",
         "permissions",
     }
-    assert len(names) == 11
+    assert len(names) == 10
     assert not probe.requests
 
 
@@ -75,16 +74,14 @@ async def test_permissions_command_reports_the_current_session_authority(running
     assert response.json()["data"]["authority"] == "session"
 
 
-@pytest.mark.parametrize("name,args", [("build", {}), ("model", {"model_ref": "test/test-model"})])
+@pytest.mark.parametrize("name,args", [("model", {"model_ref": "test/test-model"})])
 async def test_session_commands_use_cas_and_do_not_start_execution(running_service, name, args):
     _, client, probe, session = running_service
     response = await command(client, name, "switch", session, 1, args)
     assert response.status_code == 200, response.text
     changed = response.json()["data"]["session"]
     assert changed["version"] == 2
-    assert changed["model_ref" if name == "model" else "mode"] == (
-        "test/test-model" if name == "model" else "deepbuild" if name == "build" else name
-    )
+    assert changed["model_ref"] == "test/test-model"
     assert (await command(client, name, "switch", session, 1, args)).json() == response.json()
     assert (await command(client, name, "stale", session, 1, args)).status_code == 412
     assert not probe.requests
@@ -101,13 +98,14 @@ async def test_dispatch_gap_reuses_the_completed_session_mutation(running_servic
         return await original(method, path, *args, **kwargs)
 
     monkeypatch.setattr(database, "mutate", fail_completion)
-    failed = await command(client, "build", "gap", session, 1)
+    args = {"model_ref": "test/test-model"}
+    failed = await command(client, "model", "gap", session, 1, args)
     assert failed.status_code == 503
     assert (await client.get(f"/api/v1/sessions/{session}")).json()["version"] == 2
-    conflict = await command(client, "build", "gap", session, 2)
+    conflict = await command(client, "model", "gap", session, 2, args)
     assert conflict.status_code == 409
     monkeypatch.setattr(database, "mutate", original)
-    resumed = await command(client, "build", "gap", session, 1)
+    resumed = await command(client, "model", "gap", session, 1, args)
     assert resumed.status_code == 200, resumed.text
     assert resumed.json()["data"]["session"]["version"] == 2
 

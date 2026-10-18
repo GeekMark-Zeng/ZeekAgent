@@ -15,7 +15,6 @@ from zeekagent.persistence.agent_task_lease_tables import agent_task_leases
 from zeekagent.persistence.agent_task_repository import AgentTaskRepository
 from zeekagent.persistence.agent_task_tables import agent_tasks
 from zeekagent.persistence.continuation_tables import run_continuations
-from zeekagent.persistence.mode_handoff_tables import mode_handoffs
 from zeekagent.persistence.operation_tables import operations
 from zeekagent.persistence.restore_guard import pending_restored_runs
 from zeekagent.persistence.run_repository import run_event, run_record, run_row, save_run
@@ -42,7 +41,7 @@ async def restore_internal_wait(
     configuration = await runs.configuration(run_id)
     if (
         (run.status not in {"recovery_required", "paused"})
-        or configuration.collaboration_mode != "ultrabuild"
+        or not configuration.task_scope_required
         or run.checkpoint_sync != "confirmed"
         or run.checkpoint_ref is None
     ):
@@ -180,12 +179,6 @@ async def queue_task_wakeup(
             or run.checkpoint_ref != reference
             or not run.awaiting_children
             or run.status != current.status
-            or await transaction.connection.scalar(
-                select(mode_handoffs.c.id).where(
-                    mode_handoffs.c.source_run_id == run.id,
-                    mode_handoffs.c.status.not_in(["completed", "failed"]),
-                )
-            )
         ):
             return False
         if recovering:

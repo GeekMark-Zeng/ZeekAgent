@@ -40,8 +40,6 @@ export const operationIconPlans = {
   retryTurn: ["turns", "retry"],
   getRun: ["runs", "read"],
   getRunOutputRate: ["attempts", "read"],
-  getRunModeSwitch: ["runs", "preview"],
-  switchRunMode: ["runs", "edit"],
   listSessionDevelopments: ["sessionTree", "list"],
   abandonDevelopment: ["turns", "cancel"],
   listAgentTasks: ["agentTasks", "list"],

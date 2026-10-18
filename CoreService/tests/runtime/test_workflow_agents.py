@@ -30,7 +30,7 @@ class ResultState(TypedDict):
     result: dict
 
 
-async def prepare(execution, *, tools=None, agent_name="code-reviewer", parent_mode="deepbuild"):
+async def prepare(execution, *, tools=None, agent_name="code-reviewer"):
     runs, driver, session, *_ = execution
     resolver = RunConfigurationResolver(runs.database, driver.settings)
     original = runs.prepare_configuration
@@ -42,7 +42,10 @@ async def prepare(execution, *, tools=None, agent_name="code-reviewer", parent_m
 
     runs.prepare_configuration = standalone_configuration
     try:
-        await accept(runs, session, mode=parent_mode)
+        await accept(
+            runs,
+            session,
+        )
     finally:
         runs.prepare_configuration = original
     run = await runs.claim("workflow-agent")

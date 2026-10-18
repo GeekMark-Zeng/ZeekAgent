@@ -1,9 +1,11 @@
 ---
-status: current
+status: expired
 reviewed: 2026-10-19
 ---
 
 # 首次实现：额外模型调用分析与优化验证
+
+> **已过期（2026-10-19）**：本文保留旧 Build／UltraBuild 阶段的设计、实现或验收证据。ZeekAgent 现已统一为唯一执行体系，本文不能作为当前功能或执行规则。请以[新的设计与实现入口](../../design/architecture/agent-execution.md)为准。
 
 ## 12 次为什么变成 17 次
 

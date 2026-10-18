@@ -94,7 +94,10 @@ async def test_only_explicitly_optional_checks_may_be_skipped(execution, tmp_pat
 @pytest.mark.parametrize("failure", ["skipped", "missing"])
 async def test_completion_rejects_missing_or_skipped_required_evidence(execution, failure):
     runs, driver, session, *_ = execution
-    await accept(runs, session, mode="ultrabuild")
+    await accept(
+        runs,
+        session,
+    )
     source = await runs.claim("completion-gate")
     reports = (
         {"tests": {"required": True, "report": {"status": "skipped"}}}

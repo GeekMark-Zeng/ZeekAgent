@@ -42,7 +42,7 @@ function setup(kind: "commands" | "agents", name: string, description: string) {
     <PreferencesProvider>
       <ClientTestContext value={context}>
         <Composer
-          session={{ id: crypto.randomUUID(), mode: "deepbuild" }}
+          session={{ id: crypto.randomUUID() }}
           run={{}}
           onRun={vi.fn()}
         />

@@ -169,12 +169,11 @@ async def test_failed_child_with_unknown_effect_requires_reconciliation(executio
     assert operation is not None and (await operations.get(operation.id)).status == "unknown"
 
 
-@pytest.mark.parametrize("mode", ["deepbuild", "ultrabuild"])
 @pytest.mark.parametrize("recovered", [False, True])
 async def test_report_retry_exhaustion_reaches_parent_even_without_code_repair_budget(
-    execution, tmp_path, mode, recovered
+    execution, tmp_path, recovered
 ):
-    session = await configure(execution, tmp_path, max_repairs=0, mode=mode)
+    session = await configure(execution, tmp_path, max_repairs=0)
     report_calls = 0
     implementation_calls = 0
     recoveries = []

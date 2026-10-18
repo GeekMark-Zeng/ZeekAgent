@@ -1,4 +1,4 @@
-"""UltraBuild advertises and honors its configured capacity for independent developers."""
+"""The main agent advertises and honors capacity for independent implementation tasks."""
 
 import asyncio
 import json
@@ -22,7 +22,7 @@ async def test_independent_developers_fill_available_slots_without_exceeding_the
     runs, driver, _, _, config_path, config = execution
     config["settings"]["limits"] = {"subagents_per_run": capacity}
     config_path.write_text(json.dumps(config), encoding="utf-8")
-    session = await workspace_session(execution, tmp_path / "project", "ultrabuild")
+    session = await workspace_session(execution, tmp_path / "project")
     run = await accept(runs, session)
     repository = AgentTaskRepository(runs.database, run.development_id)
     release = asyncio.Event()

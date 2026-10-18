@@ -287,14 +287,13 @@ class ReplayService:
                 }
             )
             run_id = new_id("run")
-            if config.collaboration_mode != "none":
+            if config.task_scope_required:
                 from zeekagent.persistence.development_repository import admit_development
 
                 development = await admit_development(
                     transaction.connection,
                     session_id=source.session_id,
                     run_id=run_id,
-                    mode=config.mode,
                     action="continue",
                     requested_id=config.development_id,
                 )
@@ -324,7 +323,6 @@ class ReplayService:
                 graph_version=source.graph_version,
                 origin_run_id=source.id,
                 workflow_version_id=source.workflow_version_id,
-                mode=config.mode,
                 development_id=config.development_id,
             )
             await transaction.connection.execute(

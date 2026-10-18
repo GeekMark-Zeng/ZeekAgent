@@ -1,9 +1,11 @@
 ---
-status: current
+status: expired
 reviewed: 2026-10-15
 ---
 
 # Studio 当前能力与入口
+
+> **已过期（2026-10-19）**：本文保留旧 Build／UltraBuild 阶段的设计、实现或验收证据。ZeekAgent 现已统一为唯一执行体系，本文不能作为当前功能或执行规则。请以[新的设计与实现入口](../design/architecture/agent-execution.md)为准。
 
 本页按当前源码梳理客户端功能及入口。HTTP 方法、路径和模型数量由[规范 API 清单](../reference/api/operations.md)维护，不在这里复制旧版本统计。界面接入、协议回归、真实服务联调和外部账号验收是不同证据，本轮文档整理没有重新执行产品验收。
 

@@ -34,7 +34,7 @@ async def route_development(
     runs: "RunService", session: Session, request: TurnCreate, configuration: RunConfiguration
 ) -> DevelopmentRouting | None:
     if (
-        (configuration.collaboration_mode == "none")
+        (not configuration.task_scope_required)
         or request.development_action != "auto"
         or request.development_id is not None
     ):

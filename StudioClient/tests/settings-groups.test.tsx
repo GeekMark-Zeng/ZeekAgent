@@ -107,81 +107,17 @@ it("separates execution limits from data retention settings", () => {
   ).toBeNull();
 });
 
-it("shows Build when the default is unset without saving on page load", () => {
-  show({ default_agent: null });
+it("has no default agent mode setting or implicit setting write", () => {
+  show();
   expect(
-    screen.getByRole("button", { name: "Default agent mode" }).textContent,
-  ).toContain("Build");
+    screen.queryByRole("button", { name: "Default agent mode" }),
+  ).toBeNull();
   expect(screen.queryByRole("button", { name: "Save changes" })).toBeNull();
   expect(bridge.request).not.toHaveBeenCalled();
 });
 
-it("saves a default mode only after confirmation and leaves existing sessions alone", async () => {
-  const context = show({ default_agent: null });
-  const refresh = vi.spyOn(context.api, "refresh");
-  bridge.request.mockResolvedValue({
-    status: 200,
-    headers: {},
-    data: { version: 2, default_agent: "ultrabuild" },
-  });
-  fireEvent.click(screen.getByRole("button", { name: "Default agent mode" }));
-  expect(screen.queryByRole("option", { name: "Choose mode" })).toBeNull();
-  fireEvent.click(screen.getByRole("option", { name: "UltraBuild" }));
-  expect(bridge.request).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
-  await waitFor(() =>
-    expect(bridge.request).toHaveBeenCalledExactlyOnceWith(
-      "patchServiceSettings",
-      {
-        headers: { "If-Match": '"1"' },
-        body: { default_agent: "ultrabuild" },
-      },
-    ),
-  );
-  expect(refresh).toHaveBeenCalledWith("getWorkspaceConfiguration");
-  expect(
-    screen.getByRole("button", { name: "Default agent mode" }).textContent,
-  ).toContain("UltraBuild");
-});
-
-it("keeps an explicit custom default visible when its agent is unavailable", () => {
-  show({ default_agent: "custom-main" });
-  expect(
-    screen.getByRole("button", { name: "Default agent mode" }).textContent,
-  ).toContain("custom-main");
-  fireEvent.click(screen.getByRole("button", { name: "Default agent mode" }));
-  const current = screen.getByRole("option", {
-    name: "custom-main",
-  }) as HTMLButtonElement;
-  expect(current.getAttribute("aria-selected")).toBe("true");
-  expect(current.disabled).toBe(true);
-  expect(bridge.request).not.toHaveBeenCalled();
-});
-
-it("offers configured main agents without exposing subagents as default modes", () => {
-  show({ default_agent: "deepbuild" }, [
-    {
-      enabled: true,
-      definition: { name: "custom-main", type: "main" },
-      source: { scope: "user_zeek" },
-    },
-    {
-      enabled: true,
-      definition: { name: "reviewer", type: "subagent" },
-      source: { scope: "user_zeek" },
-    },
-  ]);
-  expect(
-    screen.getByRole("button", { name: "Default agent mode" }).textContent,
-  ).toContain("Build");
-  fireEvent.click(screen.getByRole("button", { name: "Default agent mode" }));
-  expect(screen.getByRole("option", { name: "custom-main" })).toBeTruthy();
-  expect(screen.queryByRole("option", { name: "reviewer" })).toBeNull();
-});
-
 it("saves the single child concurrency limit independently of model capacity", async () => {
   show({
-    default_agent: null,
     limits: { ...limits, subagents_per_run: 2 },
   });
   fireEvent.click(screen.getByRole("tab", { name: "Execution" }));

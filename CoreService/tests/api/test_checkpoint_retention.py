@@ -94,7 +94,7 @@ async def test_frozen_replay_keeps_its_checkpoint_and_can_execute_after_retentio
         client, response.json()["run_id"], {"succeeded", "failed", "recovery_required"}
     )
     assert final["status"] == "succeeded", final
-    assert final["mode"] == run["mode"] == "deepbuild"
+    assert "mode" not in final and "mode" not in run
     assert final["development_id"] == run["development_id"]
     source_config = await app.state.runs.configuration(run["id"])
     replay_config = await app.state.runs.configuration(final["id"])

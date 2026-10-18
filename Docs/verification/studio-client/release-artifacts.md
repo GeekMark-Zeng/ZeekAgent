@@ -1,11 +1,13 @@
 ---
-status: historical
+status: expired
 reviewed: 2026-10-13
 ---
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
 # Windows 交付产物
+
+> **已过期（2026-10-19）**：本文保留旧 Build／UltraBuild 阶段的设计、实现或验收证据。ZeekAgent 现已统一为唯一执行体系，本文不能作为当前功能或执行规则。请以[新的设计与实现入口](../../design/architecture/agent-execution.md)为准。
 
 本页为 S95 release 产物记录。后续 S96 启动错误提示及 S97 流式存储修复已更新调试版及随包运行时，尚未重建下列 release 产物；见[启动修复记录](../shared/2026-10-12-service-startup.md)及[存储修复记录](../../implementation/core-service/stream-storage.md)。下列源码一致性结论以 S95 构建时为准。
 

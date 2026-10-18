@@ -39,7 +39,7 @@ async def test_validation_receipt_records_the_fixed_candidate_when_live_source_c
 
     runs, driver, *_ = execution
     original = tmp_path / "project"
-    session = await workspace_session(execution, original, "deepbuild")
+    session = await workspace_session(execution, original)
     copy, _, _ = await services(execution, session)
     calls = []
 
@@ -148,7 +148,7 @@ async def test_unsupported_validation_backend_returns_blocker_without_starting_p
     import zeekagent.runtime.validation_tools as module
 
     runs, driver, *_ = execution
-    session = await workspace_session(execution, tmp_path / "project", "deepbuild")
+    session = await workspace_session(execution, tmp_path / "project")
     monkeypatch.setattr(module, "sys", SimpleNamespace(platform="linux"))
     requests = install_transport(execution, [("run_validation", {"command": "check"})])
     run = await accept(runs, session)
@@ -166,7 +166,7 @@ async def test_model_does_not_advertise_validation_without_its_isolation_backend
     import zeekagent.runtime.shell_access as module
 
     runs, driver, *_ = execution
-    session = await workspace_session(execution, tmp_path / "project", "deepbuild")
+    session = await workspace_session(execution, tmp_path / "project")
     monkeypatch.setattr(module, "validation_platform", "linux", raising=False)
     requests = install_transport(execution, [("read_file", {"path": "file.txt"})])
     await accept(runs, session)

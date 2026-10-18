@@ -42,7 +42,6 @@ async def test_a_readonly_tool_hint_does_not_authorize_a_writable_container_moun
         graph_version="zeek.core/1",
     )
     configuration = RunConfiguration(
-        mode="deepbuild",
         model_ref=None,
         execution_mode="isolated",
         workspace_id=None,
@@ -72,7 +71,7 @@ async def test_a_readonly_tool_hint_does_not_authorize_a_writable_container_moun
     )
 
 
-async def test_future_readonly_agent_does_not_change_an_active_build_container_scope(container_api):
+async def test_live_readonly_session_revokes_an_active_runs_writable_container(container_api):
     from zeekagent.configuration.runtime import RunConfigurationResolver
 
     app, client, _, engine = container_api
@@ -96,37 +95,21 @@ async def test_future_readonly_agent_does_not_change_an_active_build_container_s
         headers={"If-Match": f'"{session["version"]}"'},
     )
     assert patched.status_code == 200, patched.text
-    await accept_run(app.state.runs, session["id"], "deepbuild")
+    await accept_run(app.state.runs, session["id"], "zeekagent")
     run = await app.state.runs.claim("test-owner")
     assert run is not None
     first = await connect(client, server, session)
     assert first.status_code == 201, first.text
     current = (await client.get(f"/api/v1/sessions/{session['id']}")).json()
-    created = await client.post(
-        "/api/v1/agents",
-        headers={"Idempotency-Key": "readonly-agent"},
-        json={
-            "definition": {
-                "name": "readonly-agent",
-                "type": "main",
-                "description": "Read-only analysis.",
-                "system_prompt": "Use only the permitted read tools.",
-                "tools": [],
-                "permission": "workspace_readonly",
-            },
-            "write_scope": {"scope": "user"},
-        },
-    )
-    assert created.status_code == 201, created.text
     changed = await client.patch(
         f"/api/v1/sessions/{session['id']}",
-        json={"mode": "user:readonly-agent"},
+        json={"permission_level": "workspace_readonly"},
         headers={"If-Match": f'"{current["version"]}"'},
     )
     assert changed.status_code == 200, changed.text
-    preserved = await connect(client, server, session, "while-build-active")
-    assert preserved.status_code == 201, preserved.text
-    assert preserved.json()["job_id"] == first.json()["job_id"]
+    rejected_live = await connect(client, server, session, "while-active")
+    assert rejected_live.status_code == 403, rejected_live.text
+    assert "Read-only session permissions" in rejected_live.text
     await app.state.runs.finish(
         run.id, run.generation, "failed", "The manually held test run ended."
     )
@@ -170,7 +153,7 @@ async def test_permission_relaxation_cannot_expand_an_active_runs_container_moun
         job = await app.state.jobs.get(lease.job.id)
         approval = await app.state.approvals.get(job.approval_ids[0])
     definition = {
-        "name": "deepbuild",
+        "name": "zeekagent",
         "type": "main",
         "extends": "builtin",
         "permission": "workspace_readonly",

@@ -38,9 +38,6 @@ async def test_long_child_wait_keeps_scheduling_and_accounting_elapsed_time(
         connections=SimpleNamespace(saver=object()),
     )
     wakeup = AsyncMock(side_effect=signal)
-    monkeypatch.setattr(
-        "zeekagent.runtime.agent_task_scheduler.pending_handoff", AsyncMock(return_value=False)
-    )
     monkeypatch.setattr("zeekagent.runtime.agent_task_scheduler.queue_task_wakeup", wakeup)
     monkeypatch.setattr(
         "zeekagent.application.task_message_delivery.confirm_pending_messages", AsyncMock()

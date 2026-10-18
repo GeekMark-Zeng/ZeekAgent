@@ -355,7 +355,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                     "task_baseline_snapshot_id": self.configuration.baseline_snapshot_id,
                 },
             )
-        if self.configuration.collaboration_mode != "none":
+        if self.configuration.task_scope_required:
             from zeekagent.runtime.validation_tools import (
                 VALIDATION_DESCRIPTION,
                 ValidationInput,
@@ -986,7 +986,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
 
         request = await apply_scope_capability(self, request)
         request = await apply_shell_capability(self, request, limit)
-        if self.configuration.collaboration_mode != "none":
+        if self.configuration.task_scope_required:
             request = request.override(
                 tools=[
                     tool
@@ -1141,7 +1141,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
         if name == "run_shell" or self.private_read_tool(name):
             # Shell dispatch locks only live effects; snapshot processes must not hold this lock.
             return False
-        if self.configuration.collaboration_mode != "none" and name in self.mcp_bindings:
+        if self.configuration.task_scope_required and name in self.mcp_bindings:
             return True
         writable_mcp = name in self.mcp_bindings and writable_container(self.mcp_bindings[name])
         return writable_mcp or (name not in self.external and name not in self.mcp_bindings)

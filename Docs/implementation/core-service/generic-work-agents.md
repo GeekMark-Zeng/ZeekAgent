@@ -1,9 +1,11 @@
 ---
-status: current
+status: expired
 reviewed: 2026-10-18
 ---
 
 # 通用工作 Agent、私有变更与统一验证
+
+> **已过期（2026-10-19）**：本文保留旧 Build／UltraBuild 阶段的设计、实现或验收证据。ZeekAgent 现已统一为唯一执行体系，本文不能作为当前功能或执行规则。请以[新的设计与实现入口](../../design/architecture/agent-execution.md)为准。
 
 本页记录[已批准改造方案](../../design/discussions/adaptive-coding-orchestration.md)的落地行为。它替代六种内置子 Agent 及同步角色委派。Build、UltraBuild 仍是两个主模式；没有新增用户模式，也没有登记 `builtin:worker`。
 

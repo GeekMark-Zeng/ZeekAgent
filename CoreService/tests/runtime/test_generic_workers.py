@@ -14,10 +14,9 @@ from tests.runtime.test_file_tools import tool_stream, workspace_session
 from zeekagent.persistence.agent_task_repository import AgentTaskRepository
 
 
-@pytest.mark.parametrize("mode", ["deepbuild", "ultrabuild"])
-async def test_generic_analysis_runs_without_catalog_subagents(execution, tmp_path, mode):
+async def test_generic_analysis_runs_without_catalog_subagents(execution, tmp_path):
     runs, driver, *_ = execution
-    session = await workspace_session(execution, tmp_path / "project", mode)
+    session = await workspace_session(execution, tmp_path / "project")
     accepted = await accept(runs, session)
     repository = AgentTaskRepository(runs.database, accepted.development_id)
     child_done = asyncio.Event()
@@ -85,7 +84,7 @@ async def test_generic_analysis_runs_without_catalog_subagents(execution, tmp_pa
 async def test_implementation_does_not_publish_before_explicit_acceptance(execution, tmp_path):
     runs, driver, *_ = execution
     root = tmp_path / "project"
-    session = await workspace_session(execution, root, "ultrabuild")
+    session = await workspace_session(execution, root)
     accepted = await accept(runs, session)
     repository = AgentTaskRepository(runs.database, accepted.development_id)
     parent_calls = child_calls = 0
@@ -162,7 +161,7 @@ async def test_missing_candidate_cache_rebuilds_confirmed_edits_on_the_original_
 
     runs, driver, *_ = execution
     root = tmp_path / "project"
-    session = await workspace_session(execution, root, "ultrabuild")
+    session = await workspace_session(execution, root)
     run = await accept(runs, session)
     repository = AgentTaskRepository(runs.database, run.development_id)
     resumed = []
@@ -367,7 +366,7 @@ async def test_active_task_keeps_its_frozen_template_model_after_the_template_ch
             {
                 "write_scope": {"scope": "user"},
                 "definition": {
-                    "name": "deepbuild",
+                    "name": "zeekagent",
                     "type": "main",
                     "extends": "builtin",
                     "delegation": {"enabled": True, "template_refs": ["user:focused-facts"]},

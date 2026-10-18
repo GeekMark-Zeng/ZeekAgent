@@ -45,7 +45,7 @@ async def test_reviewed_mcp_does_not_dispatch_after_live_permission_is_revoked(m
         override = await client.post(
             "/api/v1/agents",
             json={
-                "definition": {"name": "deepbuild", "type": "main", "extends": "builtin"},
+                "definition": {"name": "zeekagent", "type": "main", "extends": "builtin"},
                 "write_scope": {"scope": "user"},
             },
             headers={"Idempotency-Key": "revocable-agent"},

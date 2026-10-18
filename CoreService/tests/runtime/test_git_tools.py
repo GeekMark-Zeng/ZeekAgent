@@ -18,7 +18,7 @@ from zeekagent.application.workspace_files import WorkspaceFileService
 from zeekagent.domain.resources import SessionCreate, WorkspaceCreate
 
 
-async def git_session(execution, root, mode="deepbuild"):
+async def git_session(execution, root):
     runs, driver, *_ = execution
     root.mkdir()
     init_git(root)
@@ -33,7 +33,10 @@ async def git_session(execution, root, mode="deepbuild"):
     resources = ResourceService(runs.database, prepare_copy=copies.allocate)
     workspace = await resources.create_workspace(WorkspaceCreate(root_path=str(root)), "workspace")
     session = await resources.create_session(
-        SessionCreate(workspace_id=workspace.body["id"], execution_mode="trusted_local", mode=mode),
+        SessionCreate(
+            workspace_id=workspace.body["id"],
+            execution_mode="trusted_local",
+        ),
         "git-session",
     )
     lease = await jobs.claim_next({"working_copy"})
@@ -42,11 +45,10 @@ async def git_session(execution, root, mode="deepbuild"):
     return session.body["id"]
 
 
-@pytest.mark.parametrize("mode", ["deepbuild", "ultrabuild"])
-async def test_native_git_tools_read_workspace_and_preserve_tool_results(execution, tmp_path, mode):
+async def test_native_git_tools_read_workspace_and_preserve_tool_results(execution, tmp_path):
     runs, driver, *_ = execution
     root = tmp_path / "project"
-    session = await git_session(execution, root, mode)
+    session = await git_session(execution, root)
     requests = install_transport(execution, [("git_status", {}), ("git_diff", {}), ("git_log", {})])
     run = await accept(runs, session)
     await driver.execute(await runs.claim("worker"))
@@ -89,9 +91,9 @@ async def test_live_permission_revocation_blocks_git_query(execution, tmp_path):
     runs, driver, _, _, config_path, config = execution
     session = await git_session(execution, tmp_path / "project")
 
-    agent_path = config_path.parent / "agents/deepbuild.yaml"
+    agent_path = config_path.parent / "agents/zeekagent.yaml"
     agent_path.parent.mkdir(exist_ok=True)
-    declaration = "name: deepbuild\ntype: main\nextends: builtin\ntools: "
+    declaration = "name: zeekagent\ntype: main\nextends: builtin\ntools: "
     agent_path.write_text(declaration + "[git_status]\n")
 
     def revoke():

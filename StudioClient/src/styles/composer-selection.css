@@ -221,7 +221,7 @@
   cursor: default;
 }
 .session-runtime-controls,
-.execution-mode-control {
+.execution-environment-control {
   display: inline-flex;
   align-items: center;
   gap: 4px;

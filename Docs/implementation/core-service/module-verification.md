@@ -1,9 +1,11 @@
 ---
-status: current
+status: expired
 reviewed: 2026-10-18
 ---
 
 # UltraBuild 架构协作与模块验证流水线
+
+> **已过期（2026-10-19）**：本文保留旧 Build／UltraBuild 阶段的设计、实现或验收证据。ZeekAgent 现已统一为唯一执行体系，本文不能作为当前功能或执行规则。请以[新的设计与实现入口](../../design/architecture/agent-execution.md)为准。
 
 UltraBuild 可以在模块形成固定交付后立即启动独立验证，同时继续其他已就绪的开发。按实际风险选择单模块、关联模块组和整体用户路径的检查；局部通过不替代缺失的集成检查，不强制固定的三级组合。设计与取舍保留在[已批准讨论记录](../../design/discussions/ultrabuild-module-verification.md)，普通执行流程见[Agent 执行与协作](agent-execution.md)。
 
@@ -304,4 +306,4 @@ UltraBuild 安全切换为 Build 后，已有计划、交付和预算保留。Bu
 | [module_snapshots.py](../../../CoreService/src/runtime/module_snapshots.py) | 封闭模块输入和版本组合 |
 | [module_check_recovery.py](../../../CoreService/src/runtime/module_check_recovery.py) | 有界检查恢复与未知效果核对 |
 | [图执行测试](../../../CoreService/tests/runtime/test_module_pipeline_graph.py) | 交错开发、固定检查及三级验收 |
-| [安全切换测试](../../../CoreService/tests/runtime/test_module_pipeline_handoff.py) | Build 延续只读验证 |
+| 安全切换测试（旧引用 `../../../CoreService/tests/runtime/test_module_pipeline_handoff.py`，本次已移除） | Build 延续只读验证 |

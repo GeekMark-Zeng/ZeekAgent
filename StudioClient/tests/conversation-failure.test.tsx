@@ -38,7 +38,7 @@ function setup(initial: RecordValue = { status: "succeeded" }) {
   const session = {
     id: context.selectedSessionId,
     version: 1,
-    mode: "build",
+
     active_run_id: null,
   };
   const runs: Record<string, RecordValue> = {

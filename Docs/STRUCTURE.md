@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-10-13
+reviewed: 2026-10-19
 ---
 
 # 文档目录结构与维护规则
@@ -9,12 +9,13 @@ reviewed: 2026-10-13
 
 ```text
 Docs/
-├── README.md                   面向人和 AI 的首选导航
+├── START_HERE.md               当前设计、实现、接口及验收入口
+├── README.md                   已过期的旧阶段导航，保留追溯
 ├── INDEX.md                    自动生成的完整文章目录、状态、日期及内容指纹
 ├── STRUCTURE.md                分类、状态和维护规则
 ├── overview/                   当前能力、客户端入口、实际项目结构
 ├── design/
-│   ├── architecture/           当前架构、技术栈、已确认模式设计
+│   ├── architecture/           当前架构、技术栈、唯一执行体系设计
 │   ├── requirements/           最初需求与稳定 Rxx 追踪
 │   ├── decisions/              原 Dxx 台账和后续替代决定
 │   ├── discussions/            原始协作讨论及后来决定
@@ -51,9 +52,11 @@ Docs/
 
 `planned` 代表未来需求，例如 microVM 已被要求后续支持，但当前尚未实施或确定全部平台方案。
 
+`expired` 表示该说明已被明确替代，必须在页首说明替代原因和当前入口。旧模式相关设计、功能和实验说明统一采用此状态；保留原文便于追溯，不再作为当前执行规则。新的阅读入口是 [START_HERE](START_HERE.md)。
+
 ## 新增与修改
 
-- 普通文章使用 Markdown，页首带 `status: current|historical|planned`、`reviewed: YYYY-MM-DD` front matter 和一个一级标题。
+- 普通文章使用 Markdown，页首带 `status: current|historical|planned|expired`、`reviewed: YYYY-MM-DD` front matter 和一个一级标题。
 - 功能改动更新维护中的当前正文；讨论理由进入 decisions/discussions，实验和事故进入 verification/history。新实施日志不继续附加到使用手册。
 - 使用仓库内相对链接。正式视觉基线进入 `design/studio-client/assets/`；本机原始截图、日志、JUnit、脚本和测试数据库放在被忽略的 `.dev/`。
 - `Docs/` 文本统一 LF，正式 PNG 保持二进制。根 `.gitattributes` 固定换行，避免 Windows 检出后生成契约或内容指纹产生无意义漂移。

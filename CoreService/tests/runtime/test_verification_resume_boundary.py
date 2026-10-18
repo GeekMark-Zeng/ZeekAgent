@@ -54,9 +54,7 @@ async def test_nested_recovery_resumes_while_another_pipeline_check_is_running(r
             raise GraphInterrupt(tuple(result["__interrupt__"]))
         return result["messages"]
 
-    parent = SimpleNamespace(
-        configuration=SimpleNamespace(handoff_context={}, collaboration_mode="ultrabuild")
-    )
+    parent = SimpleNamespace(configuration=SimpleNamespace(task_scope_required=True))
     stage = VerificationStage(
         SimpleNamespace(parent=parent, tasks=SimpleNamespace(barrier=coordinator.barrier)),
         VerificationSettings(),

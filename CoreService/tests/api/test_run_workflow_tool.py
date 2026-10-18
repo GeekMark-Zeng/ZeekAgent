@@ -23,7 +23,7 @@ from zeekagent.config import AppSettings
 
 
 @asynccontextmanager
-async def workflow_tool_service(tmp_path, approval_document, *, mode="deepbuild"):
+async def workflow_tool_service(tmp_path, approval_document):
     provider = binding("openai_chat").provider.model_dump(mode="json")
     # Include the complete coordinated tool catalog and receipts, not an artificial budget limit.
     provider["model_profiles"][0]["context_window_tokens"] = (
@@ -108,7 +108,7 @@ async def workflow_tool_service(tmp_path, approval_document, *, mode="deepbuild"
             await seed_session(
                 client,
                 headers={"Idempotency-Key": "workflow-tool-session"},
-                json={"workspace_id": None, "execution_mode": "trusted_local", "mode": mode},
+                json={"workspace_id": None, "execution_mode": "trusted_local"},
             )
         ).json()
         yield app, client, session, selected, requests
@@ -202,9 +202,8 @@ async def test_main_agent_workflow_tool_waits_then_returns_actual_output_artifac
         assert "WORKFLOW GUIDANCE" in str(requests[-1]["messages"])
 
 
-@pytest.mark.parametrize("mode", ["ultrabuild", "deepbuild"])
-async def test_coordinated_mode_executes_a_controlled_workflow(tmp_path, approval_document, mode):
-    async with workflow_tool_service(tmp_path, approval_document, mode=mode) as service:
+async def test_coordinated_mode_executes_a_controlled_workflow(tmp_path, approval_document):
+    async with workflow_tool_service(tmp_path, approval_document) as service:
         await test_main_agent_workflow_tool_waits_then_returns_actual_output_artifact(
             service, "ordinary"
         )

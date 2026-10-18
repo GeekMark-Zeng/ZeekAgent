@@ -38,11 +38,7 @@ const archived = {
 };
 function setup() {
   const context = clientContext({ workspaceId: "w1" });
-  context.api.set(
-    "getServiceSettings",
-    {},
-    { version: 1, default_agent: "deepbuild" },
-  );
+  context.api.set("getServiceSettings", {}, { version: 1 });
   context.api.set(
     "listWorkspaces",
     {},
@@ -79,13 +75,11 @@ function setup() {
     headers: { etag: '"7"' },
     data: { ...archived, version: 7 },
   });
-  const mutate = vi
-    .spyOn(context.api, "mutate")
-    .mockResolvedValue({
-      status: 200,
-      headers: {},
-      data: { ...archived, version: 8, archived: false },
-    });
+  const mutate = vi.spyOn(context.api, "mutate").mockResolvedValue({
+    status: 200,
+    headers: {},
+    data: { ...archived, version: 8, archived: false },
+  });
   render(
     <PreferencesProvider>
       <ClientTestContext value={context}>

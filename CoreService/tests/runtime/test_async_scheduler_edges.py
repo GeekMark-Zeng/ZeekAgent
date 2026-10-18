@@ -1,4 +1,4 @@
-"""A slow handoff in one conversation must not block coordination in another."""
+"""Slow coordination in one conversation must not block coordination in another."""
 
 import asyncio
 import json
@@ -21,9 +21,9 @@ from zeekagent.persistence.agent_task_repository import AgentTaskRepository
 from zeekagent.runtime.agent_task_scheduler import AgentTaskScheduler
 
 
-@pytest.mark.parametrize("cancel_during_handoff", [False, True])
+@pytest.mark.parametrize("cancel_during_drain", [False, True])
 async def test_draining_one_run_does_not_delay_another_runs_completion(
-    monkeypatch, cancel_during_handoff
+    monkeypatch, cancel_during_drain
 ):
     monkeypatch.setattr("zeekagent.runtime.task_scope_guard.resume_scope_tasks", AsyncMock())
     monkeypatch.setattr(
@@ -32,15 +32,15 @@ async def test_draining_one_run_does_not_delay_another_runs_completion(
     monkeypatch.setattr(
         "zeekagent.application.task_message_delivery.confirm_pending_messages", AsyncMock()
     )
-    handoff_started = asyncio.Event()
-    release_handoff = asyncio.Event()
+    drain_started = asyncio.Event()
+    release_drain = asyncio.Event()
     other_coordinated = asyncio.Event()
     cancelled = asyncio.Event()
     records = {
         name: SimpleNamespace(
             id=name, status="running", generation=1, awaiting_children=True, elapsed_ms=0
         )
-        for name in ("handoff-run", "independent-run")
+        for name in ("draining-run", "independent-run")
     }
     driver = SimpleNamespace(
         runs=SimpleNamespace(
@@ -57,26 +57,20 @@ async def test_draining_one_run_does_not_delay_another_runs_completion(
 
     async def finish(identifier, generation, status, reason=None):
         records[identifier].status = status
-        if identifier == "handoff-run" and status == "cancelled":
+        if identifier == "draining-run" and status == "cancelled":
             cancelled.set()
 
     driver.runs.finish = finish
 
-    async def handoff_close(*, cancelled):
-        if cancelled:
-            return
-        handoff_started.set()
-        await release_handoff.wait()
+    async def drain_pipeline():
+        drain_started.set()
+        await release_drain.wait()
 
     async def queue_wakeup(runs, saver, identifier):
         if identifier == "independent-run":
             other_coordinated.set()
         return True
 
-    monkeypatch.setattr(
-        "zeekagent.runtime.agent_task_scheduler.pending_handoff",
-        AsyncMock(side_effect=lambda _, identifier: identifier == "handoff-run"),
-    )
     monkeypatch.setattr("zeekagent.runtime.agent_task_scheduler.queue_task_wakeup", queue_wakeup)
     scheduler = AgentTaskScheduler(driver)
     for identifier in records:
@@ -85,7 +79,7 @@ async def test_draining_one_run_does_not_delay_another_runs_completion(
             lock=asyncio.Lock(),
             scheduling_enabled=True,
             allow_verification=True,
-            close=handoff_close if identifier == "handoff-run" else AsyncMock(),
+            close=AsyncMock(),
             _schedule=AsyncMock(),
         )
         scheduler.attach(
@@ -99,21 +93,22 @@ async def test_draining_one_run_does_not_delay_another_runs_completion(
                 child_scope=SimpleNamespace(cancel=AsyncMock()),
                 delegation=SimpleNamespace(capacity=asyncio.Semaphore(2)),
                 repository=SimpleNamespace(list=AsyncMock(return_value=[])),
-                module_pipeline=SimpleNamespace(reconcile=AsyncMock()),
+                module_pipeline=SimpleNamespace(
+                    reconcile=drain_pipeline if identifier == "draining-run" else AsyncMock()
+                ),
             )
         )
     try:
-        await asyncio.wait_for(handoff_started.wait(), 2)
-        assert not scheduler.entries["handoff-run"].coordinator.allow_verification
+        await asyncio.wait_for(drain_started.wait(), 2)
         await asyncio.wait_for(other_coordinated.wait(), 1)
-        assert not release_handoff.is_set()
-        if cancel_during_handoff:
-            records["handoff-run"].status = "cancelling"
-            await scheduler.notify("handoff-run")
+        assert not release_drain.is_set()
+        if cancel_during_drain:
+            records["draining-run"].status = "cancelling"
+            await scheduler.notify("draining-run")
             await asyncio.wait_for(cancelled.wait(), 3)
-            assert not release_handoff.is_set()
+            assert not release_drain.is_set()
     finally:
-        release_handoff.set()
+        release_drain.set()
         await scheduler.close()
 
 
@@ -153,9 +148,6 @@ async def test_unknown_effects_surface_recovery_instead_of_waiting_forever(monke
         processes=SimpleNamespace(stop_run=AsyncMock()),
         connections=SimpleNamespace(saver=object()),
         journal=SimpleNamespace(phase=AsyncMock()),
-    )
-    monkeypatch.setattr(
-        "zeekagent.runtime.agent_task_scheduler.pending_handoff", AsyncMock(return_value=False)
     )
     monkeypatch.setattr(
         "zeekagent.runtime.agent_task_scheduler.queue_task_wakeup",
@@ -200,7 +192,7 @@ async def test_unknown_effects_surface_recovery_instead_of_waiting_forever(monke
 
 async def test_human_question_does_not_wait_for_a_background_model_to_finish(execution, tmp_path):
     runs, driver, *_ = execution
-    session = await workspace_session(execution, tmp_path / "project", "ultrabuild")
+    session = await workspace_session(execution, tmp_path / "project")
     accepted = await accept(runs, session)
     release_child = asyncio.Event()
     child_started = asyncio.Event()
@@ -260,7 +252,7 @@ async def test_message_accepted_during_final_model_is_delivered_before_task_comp
     execution, tmp_path
 ):
     runs, driver, *_ = execution
-    session = await workspace_session(execution, tmp_path / "project", "ultrabuild")
+    session = await workspace_session(execution, tmp_path / "project")
     accepted = await accept(runs, session)
     repository = AgentTaskRepository(runs.database, accepted.development_id)
     final_started = asyncio.Event()

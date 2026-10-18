@@ -1,10 +1,12 @@
 ---
-status: historical
+status: expired
 reviewed: 2026-10-16
 approval: approved
 ---
 
 # UltraBuild 架构协作与模块验证流水线设计决策
+
+> **已过期（2026-10-19）**：本文保留旧 Build／UltraBuild 阶段的设计、实现或验收证据。ZeekAgent 现已统一为唯一执行体系，本文不能作为当前功能或执行规则。请以[新的设计与实现入口](../architecture/agent-execution.md)为准。
 
 **状态：用户已于 2026-10-16 确认按本方案实施。** 本文保留模块开发与验证交错进行、开发前架构设计及现有 `architect` 参与协作的讨论和取舍。`historical` 表示讨论记录分类，不表示方案被否决；已批准的首期机制已落地，当前工具、数据结构、验证结果与限制见[模块验证实现指南](../../implementation/core-service/module-verification.md)。
 

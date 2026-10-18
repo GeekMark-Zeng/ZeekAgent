@@ -49,18 +49,12 @@ from zeekagent.runtime.event_projection import GraphEventProjection
 from zeekagent.runtime.failure_diagnostics import execution_failure_diagnostic, finalization_failure
 from zeekagent.runtime.file_tools import FileContextMiddleware, FileToolMiddleware
 from zeekagent.runtime.graph_budgets import GraphStepBudgetExceeded, agent_config
-from zeekagent.runtime.handoff_intent import HandoffIntentStage
 from zeekagent.runtime.history_preflight import HistoryPreflight
 from zeekagent.runtime.intent import IntentStage
 from zeekagent.runtime.main_graph import build_main_graph
 from zeekagent.runtime.mcp_content import McpResultLoader
 from zeekagent.runtime.memory_context import MemoryContextMiddleware
 from zeekagent.runtime.memory_tools import MemoryTools
-from zeekagent.runtime.mode_handoff_guard import (
-    ModeHandoffBoundary,
-    ModeHandoffGate,
-    pending_handoff,
-)
 from zeekagent.runtime.model_fallback import open_run_models
 from zeekagent.runtime.model_observer import ModelObserver
 from zeekagent.runtime.model_scope import ModelCallScope
@@ -204,7 +198,7 @@ class RunDriver:
         self, run: Run, configuration: RunConfiguration
     ) -> (
         StopReason
-        | Literal["guided", "waiting_input", "waiting_approval", "handoff", "awaiting_children"]
+        | Literal["guided", "waiting_input", "waiting_approval", "awaiting_children"]
         | None
     ):
         assert configuration.model_binding is not None
@@ -249,13 +243,11 @@ class RunDriver:
         graph: CompiledStateGraph[Any, Any, Any, Any] | None = None
         error: BaseException | None = None
         guided = False
-        handing_off = False
         awaiting_children = False
         native_user_waiting = False
         waiting: Literal["waiting_input", "waiting_approval"] | None = None
         delegation: TaskExecutor | None = None
         delegations: list[TaskExecutor] = []
-        mode_transfers: list[dict[str, Any]] = []
 
         agent_policy = AgentPolicy(self.runs.database, self.settings, configuration)
 
@@ -265,8 +257,6 @@ class RunDriver:
                 raise ServiceError(
                     ErrorCode.RUN_GENERATION_CONFLICT, "Model dispatch is no longer current.", 409
                 )
-            if await pending_handoff(self.runs.database, run.id):
-                raise ModeHandoffBoundary()
             await self.policy.authorize(binding)
             await agent_policy.current_limit()
 
@@ -278,7 +268,7 @@ class RunDriver:
             forced = None
             pipeline_enabled = PipelineSettings.model_validate(configuration.pipeline).enabled
             intent_stage = (
-                (HandoffIntentStage if configuration.handoff_source_run_id else IntentStage)(
+                IntentStage(
                     self,
                     run,
                     configuration,
@@ -286,11 +276,7 @@ class RunDriver:
                     control.scope,
                     self.factory_builder(authorize),
                 )
-                if (
-                    pipeline_enabled
-                    or configuration.collaboration_mode != "none"
-                    or configuration.mode in {"deepbuild", "ultrabuild"}
-                )
+                if (pipeline_enabled or configuration.task_scope_required)
                 else None
             )
             verification_stage = None
@@ -313,14 +299,6 @@ class RunDriver:
                             self.mcp_connections,
                         )
                         await file_tools.prepare()
-                        if configuration.collaboration_mode == "deepbuild":
-                            from zeekagent.runtime.build_mode_transition import enter_deepbuild
-
-                            mode_transfers = await enter_deepbuild(file_tools)
-                        elif configuration.collaboration_mode == "ultrabuild":
-                            from zeekagent.runtime.build_mode_transition import enter_ultrabuild
-
-                            mode_transfers = await enter_ultrabuild(file_tools)
                         if self.memories is not None:
                             MemoryTools(self.memories, file_tools).register()
                         file_tools.initial_snapshot = await file_tools.capture_boundary(fresh=True)
@@ -361,7 +339,6 @@ class RunDriver:
                         *fallback_middleware,
                         model_retry_middleware(),
                         control.scope,
-                        ModeHandoffGate(self.runs.database, run.id, configuration),
                         AgentDispatchGate(agent_policy),
                         *file_middleware,
                         *(
@@ -447,7 +424,6 @@ class RunDriver:
                         intent_stage=intent_stage,
                         verification_stage=verification_stage,
                         task_coordinator=delegation.tasks if delegation is not None else None,
-                        takeover_context=mode_transfers,
                     )
                     graph_input: Any = {
                         "run_id": run.id,
@@ -459,10 +435,7 @@ class RunDriver:
                         "context_diagnostics": [],
                         "delegated_results": Overwrite([]),
                         "verification_performed": False,
-                        "verification_baseline": configuration.handoff_context.get(
-                            "verification_baseline"
-                        )
-                        or await steered_baseline(graph, run)
+                        "verification_baseline": await steered_baseline(graph, run)
                         if resume is None and verification_stage is not None
                         else None,
                         "execution_finished": False,
@@ -513,9 +486,8 @@ class RunDriver:
                             guided = True
                             raise
                         finally:
-                            handing_off = await pending_handoff(self.runs.database, run.id)
                             preserve_children = awaiting_children or guided
-                            if not handing_off and not preserve_children:
+                            if not preserve_children:
                                 self.processes.request_stop_run(run.id)
                             watcher = monitor
                             monitor = None
@@ -525,10 +497,7 @@ class RunDriver:
                                 with suppress(asyncio.CancelledError):
                                     await watcher
                             finally:
-                                if not handing_off:
-                                    await control.scope.cancel()
-        except ModeHandoffBoundary:
-            handing_off = True
+                                await control.scope.cancel()
         except SteeringBoundary:
             guided = True
         except asyncio.CancelledError as exc:
@@ -551,13 +520,12 @@ class RunDriver:
                             (awaiting_children or guided)
                             and error is None
                             and control.reason is None
-                            and not handing_off
                         ):
                             continue
                         if native_user_waiting:
                             await self.task_scheduler.suspend(run.id, reason="parent_waiting")
                             continue
-                        if error is not None and not handing_off:
+                        if error is not None:
                             from zeekagent.runtime.task_scope_guard import current_scope
 
                             constraint = await current_scope(active_delegation.parent)
@@ -566,18 +534,12 @@ class RunDriver:
                                     run.id, reason="scope_resolution_failed"
                                 )
                                 continue
-                        if handing_off:
-                            active_delegation.tasks.coordinator.scheduling_enabled = False
-                            active_delegation.tasks.coordinator.allow_verification = False
                         await active_delegation.tasks.close(
-                            cancelled=not handing_off
-                            and (error is not None or control.reason is not None or guided)
+                            cancelled=error is not None or control.reason is not None or guided
                         )
                     except Exception as exc:
                         error = error or exc
-            if handing_off:
-                await control.scope.cancel()
-            elif not (awaiting_children or guided):
+            if not (awaiting_children or guided):
                 await self.processes.stop_run(run.id)
             if (await self.runs.get(run.id)).status == "cancelling":
                 control.reason = "cancelled"
@@ -586,9 +548,7 @@ class RunDriver:
                 with suppress(asyncio.CancelledError):
                     await monitor
             try:
-                await projection.finalize(
-                    cancelled=control.reason is not None or guided or handing_off
-                )
+                await projection.finalize(cancelled=control.reason is not None or guided)
                 if graph is not None:
                     checkpoint = await self._confirm(graph, run)
                     if (
@@ -614,7 +574,7 @@ class RunDriver:
                             )
             except Exception as exc:
                 error = finalization_failure(error, exc)
-            cancelled = control.reason is not None or guided or handing_off
+            cancelled = control.reason is not None or guided
             status: Literal["succeeded", "failed", "cancelled"] = (
                 "cancelled" if cancelled else ("failed" if error else "succeeded")
             )
@@ -643,12 +603,10 @@ class RunDriver:
             if resume is not None:
                 await consume_continuation(self.runs.database, run.id)
             self.controls.pop(run.id, None)
-        if error is not None and (not cancelled or handing_off):
+        if error is not None and not cancelled:
             raise error
         return (
-            "handoff"
-            if handing_off
-            else "guided"
+            "guided"
             if guided
             else "awaiting_children"
             if awaiting_children
@@ -684,7 +642,7 @@ class RunDriver:
                     configuration.tracks_workflow_guidance
                     and await workflow_in_progress(self.runs.database, current)
                 )
-                preserve = preserve or (configuration.collaboration_mode == "ultrabuild")
+                preserve = preserve or configuration.task_scope_required
                 boundary = await self.inputs.boundary(
                     run.id,
                     current.generation,
@@ -708,14 +666,6 @@ class RunDriver:
 
                     await mark_waiting(self.runs, run)
                     await self.task_scheduler.notify(run.id)
-                    return
-                if stopped == "handoff":
-                    await self.runs.set_waiting(
-                        run.id,
-                        run.generation,
-                        "paused",
-                        "Execution reached a safe strategy handoff boundary.",
-                    )
                     return
                 if stopped == "waiting_input" or stopped == "waiting_approval":
                     await self.runs.set_waiting(

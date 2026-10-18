@@ -1,11 +1,13 @@
 ---
-status: historical
+status: expired
 reviewed: 2026-10-13
 ---
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
 # 本机 Shell 与受控进程
+
+> **已过期（2026-10-19）**：本文保留旧 Build／UltraBuild 阶段的设计、实现或验收证据。ZeekAgent 现已统一为唯一执行体系，本文不能作为当前功能或执行规则。请以[新的设计与实现入口](../../../design/architecture/agent-execution.md)为准。
 
 恢复补充：启动时从持久 Operation 修复进程结果，已保存完整收据者还原退出码与输出引用；显式核对成功且省略/null 回执时保存明确的 null/unknown 结果，不推断为零。提供的回执若不合法则拒绝核对。核对未执行或派发前中断者，可在执行线明确继续后复用同一 Process ID；仍未知的命令禁止再次派发。并发领取同一操作只启动一次命令。
 

@@ -1,11 +1,13 @@
 ---
-status: historical
+status: expired
 reviewed: 2026-10-13
 ---
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
 # UltraBuild 开发协作详细设计草案
+
+> **已过期（2026-10-19）**：本文保留旧 Build／UltraBuild 阶段的设计、实现或验收证据。ZeekAgent 现已统一为唯一执行体系，本文不能作为当前功能或执行规则。请以[新的设计与实现入口](../architecture/agent-execution.md)为准。
 
 状态：用户已于2026-10-11确认修订方案。任务边界、安全切换、原负责人恢复、默认和运行限制以[最终设计](../architecture/build-modes.md)为准。本文保留协作合约和隔离细节；[v39实施说明](../../history/core-service/build-mode-evolution.md)仅记录修订前的实际实现。
 

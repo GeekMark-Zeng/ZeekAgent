@@ -22,11 +22,6 @@ export function WorkspaceSummary({
     (model) => model.value === modelRef,
   )?.label;
   const knownLabels: Record<string, string> = {
-    build: t("Build"),
-    ultrabuild: "UltraBuild",
-    deepbuild: "Build",
-    "builtin:ultrabuild": "UltraBuild",
-    "builtin:deepbuild": "Build",
     trusted_local: t("Trusted local"),
     isolated: t("Isolated"),
   };
@@ -43,8 +38,7 @@ export function WorkspaceSummary({
           : "Not reported",
     );
   const summary = [
-    ["Agent mode", valueLabel(effective.default_agent)],
-    ["Execution mode", valueLabel(effective.execution_mode)],
+    ["Execution environment", valueLabel(effective.execution_mode)],
     ["Model preference", modelName || modelRef || t("No workspace preference")],
   ];
   const sources = records(configuration.source_layers);

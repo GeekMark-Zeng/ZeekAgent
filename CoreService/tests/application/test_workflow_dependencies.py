@@ -51,7 +51,7 @@ async def resolve(resolver, document):
 
 async def test_builtin_agent_is_frozen_with_inherited_model_left_for_run(resolver, agent_document):
     result = await resolve(resolver, agent_document)
-    assert result.agents["draft"].definition.name == "deepbuild"
+    assert result.agents["draft"].definition.name == "zeekagent"
     assert result.models == {}
     assert result.digests["draft"].startswith("sha256:")
     assert (await resolve(resolver, agent_document)).digests == result.digests

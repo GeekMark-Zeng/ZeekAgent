@@ -43,7 +43,10 @@ async def app(tmp_path: Path) -> AsyncIterator[FastAPI]:
 
 async def seed_run(app):
     session = await ResourceService(app.state.connections.business).create_session(
-        SessionCreate(workspace_id=None, execution_mode="trusted_local", mode="deepbuild"),
+        SessionCreate(
+            workspace_id=None,
+            execution_mode="trusted_local",
+        ),
         "session",
     )
     accepted = await app.state.runs.create_turn(

@@ -1,20 +1,17 @@
 """Verify real pipeline delegation, file scopes, and decisions through the public run services."""
 
 import json
-from pathlib import Path
 
 import pytest
 
 from tests.integrations.test_models import chat_stream
 from tests.runtime.test_delegation import transport
 from tests.runtime.test_driver import execution as execution
-from tests.runtime.test_file_mutations import services
 from tests.runtime.test_file_tools import tool_stream, workspace_session
 from tests.runtime.test_intent_pipeline import decision, json_stream
 from tests.runtime.test_skills import system_text
 from tests.runtime.test_verification_graph import report
 from zeekagent.domain.runs import TurnCreate
-from zeekagent.persistence.blobs import content_digest
 
 
 def schema_name(payload):
@@ -34,9 +31,9 @@ def schema_name(payload):
     )
 
 
-async def configure(execution, tmp_path, *, checks=None, max_repairs=None, mode="deepbuild"):
+async def configure(execution, tmp_path, *, checks=None, max_repairs=None):
     _, _, _, _, path, document = execution
-    session = await workspace_session(execution, tmp_path / "project", mode=mode)
+    session = await workspace_session(execution, tmp_path / "project")
     document["settings"]["pipeline"] = {
         "intent": "off",
         "verification": {
@@ -149,9 +146,7 @@ async def test_document_change_runs_a_real_readonly_reviewer_and_publishes_snaps
             snapshot_cursor=None,
         )
         names = {
-            block["tool_name"]
-            for message in records.items
-            for block in message["content_blocks"]
+            block["tool_name"] for message in records.items for block in message["content_blocks"]
         }
         assert "read_file" in names
         assert "VerificationReport" not in names
@@ -226,77 +221,6 @@ async def test_model_claim_of_passing_tests_without_a_process_receipt_waits_for_
     async with runs.database.engine.connect() as connection:
         development = await get_development(connection, resumed.development_id)
     assert development.status == "paused"
-
-
-async def test_automatic_repair_cannot_write_outside_the_original_change_set(execution, tmp_path):
-    from zeekagent.application.agents import AgentService
-    from zeekagent.builtin.agents import definitions
-    from zeekagent.domain.agents import AgentCreate
-
-    runs, driver, *_ = execution
-    definition = definitions()["deepbuild"].model_copy(
-        update={"name": "bounded-repair", "collaboration_mode": "none"}
-    )
-    await AgentService(runs.database, driver.settings).create(
-        AgentCreate(definition=definition, write_scope={"scope": "user"}), "bounded-repair"
-    )
-    session = await configure(
-        execution,
-        tmp_path,
-        mode="user:bounded-repair",
-        checks=[{"name": "review", "stage": "review", "instructions": "Review the modified file."}],
-    )
-    model_calls = 0
-    reviews = 0
-    repaired = False
-
-    async def respond(payload):
-        nonlocal model_calls, reviews, repaired
-        model_calls += 1
-        if model_calls == 1:
-            return tool_stream([("write_file", {"path": "app.py", "content": "broken\n"})])
-        if schema_name(payload) == "VerificationReport":
-            if not any(message["role"] == "tool" for message in payload["messages"]):
-                return tool_stream([("read_file", {"path": "app.py"})])
-            reviews += 1
-            return json_stream(report("failed" if reviews == 1 else "passed"))
-        if (
-            "Repair the demonstrated defects" in json.dumps(payload["messages"][0]["content"])
-            and not repaired
-        ):
-            repaired = True
-            assert not {"run_shell", "delegate_task"}.intersection(
-                item["function"]["name"] for item in payload.get("tools", [])
-            )
-            return tool_stream(
-                [
-                    ("write_file", {"path": "outside.py", "content": "forbidden\n"}),
-                    (
-                        "write_file",
-                        {
-                            "path": "app.py",
-                            "content": "repaired\n",
-                            "expected_digest": content_digest(b"broken\n"),
-                        },
-                    ),
-                ]
-            )
-        return chat_stream()
-
-    transport(execution, respond)
-    run = await start(execution, session)
-    assert run.status == "succeeded"
-    copy, *_ = await services(execution, session)
-    assert repaired, [
-        (schema_name(payload), str(payload["messages"][0])[:200]) for payload in execution[3]
-    ]
-    assert (Path(copy.root_path) / "app.py").read_text() == "repaired\n"
-    assert not (Path(copy.root_path) / "outside.py").exists()
-    assert [(phase.iteration, phase.status) for phase in run.phases if phase.phase == "verify"] == [
-        (0, "failed"),
-        (1, "completed"),
-    ]
-    assert reviews == 2
 
 
 async def test_verifier_validation_uses_the_real_process_receipt(execution, tmp_path):

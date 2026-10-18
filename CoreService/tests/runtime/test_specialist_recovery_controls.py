@@ -9,7 +9,6 @@ from langgraph.errors import GraphInterrupt
 
 from tests.runtime.test_verification_graph import Backend, execute, report
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.runtime.mode_handoff_guard import ModeHandoffBoundary
 from zeekagent.runtime.task_failures import TaskFailureBoundary
 
 
@@ -18,7 +17,6 @@ from zeekagent.runtime.task_failures import TaskFailureBoundary
     [
         asyncio.CancelledError(),
         GraphInterrupt(()),
-        ModeHandoffBoundary(),
         ServiceError(ErrorCode.OPERATION_RESULT_UNKNOWN, "Reconcile the operation first.", 409),
         ServiceError(ErrorCode.PERMISSION_DENIED, "The model target changed.", 403),
     ],

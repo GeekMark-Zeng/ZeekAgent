@@ -15,7 +15,6 @@ export function agentExecutionStatus(
     label,
     indicator,
   });
-  if (record(task?.result).temporary_main) return display("Run paused");
   if (task && ["accepted", "succeeded"].includes(taskState)) {
     const outcome = verificationOutcome(task, run);
     const indicators: Record<string, string> = {

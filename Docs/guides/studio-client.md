@@ -1,9 +1,11 @@
 ---
-status: current
+status: expired
 reviewed: 2026-10-15
 ---
 
 # Studio 使用指南
+
+> **已过期（2026-10-19）**：本文保留旧 Build／UltraBuild 阶段的设计、实现或验收证据。ZeekAgent 现已统一为唯一执行体系，本文不能作为当前功能或执行规则。请以[新的设计与实现入口](../design/architecture/agent-execution.md)为准。
 
 状态：当前使用说明。按 2026-10-15 源码核对。界面显示 **Build**，其内部模式标识为 `deepbuild`；UltraBuild 的内部标识为 `ultrabuild`。历史验收和故障记录应从文档索引的历史栏目查阅。
 

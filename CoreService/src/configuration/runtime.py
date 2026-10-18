@@ -115,20 +115,11 @@ class RunConfigurationResolver:
         conversation: bool = True,
     ) -> RunConfiguration:
         user, workspace = await self.models.documents(session.workspace_id)
-        mode = request.mode or session.mode
-        if not mode and conversation:
-            raise ServiceError(
-                ErrorCode.INVALID_REQUEST,
-                "Choose a development mode before starting a conversation task.",
-                422,
-                details={"configuration_required": "mode"},
-            )
-        if not mode:
-            mode = "deepbuild"
+        reference = "zeekagent"
         agent = (
-            await self.bind_agent(mode, session.workspace_id)
+            await self.bind_agent(reference, session.workspace_id)
             if self.bind_agent
-            else await select_main(self.agent_catalog, mode, session.workspace_id)
+            else await select_main(self.agent_catalog, reference, session.workspace_id)
         )
         binding: ModelBinding | None = None
         try:
@@ -217,7 +208,7 @@ class RunConfigurationResolver:
         )
         if forced and not agent.definition.delegation.enabled:
             raise ServiceError(
-                ErrorCode.PERMISSION_DENIED, "The selected mode cannot delegate tasks.", 403
+                ErrorCode.PERMISSION_DENIED, "The main agent cannot delegate tasks.", 403
             )
         intent_binding: ModelBinding | None = None
         intent_fallbacks: list[ModelBinding] = []
@@ -328,13 +319,10 @@ class RunConfigurationResolver:
         validate_skill_selection(request.input.selected_skill_ids, skills, agent)
         # Standalone workflows retain their declared node/agent permission intersection;
         # coordinated build ownership belongs only to conversation task orchestration.
-        collaboration_mode = agent.definition.collaboration_mode if conversation else "none"
         return RunConfiguration(
             manual_summary_ids=manual_summaries,
-            mode=request.mode or session.mode,
-            collaboration_mode=collaboration_mode,
             development_id=None,
-            task_scope_required=conversation and agent.definition.delegation.enabled,
+            task_scope_required=conversation,
             model_ref=binding.model_ref if binding else None,
             model_binding=binding,
             agent_binding=agent,

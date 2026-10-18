@@ -113,7 +113,7 @@ async def isolated_workspace_operations(
                 }
             )
             if (
-                (config.get("collaboration_mode") not in {"ultrabuild", "deepbuild"})
+                config.get("task_scope_required") is not True
                 or operation.status not in {"not_started", "running", "succeeded"}
                 or process.status not in {"starting", "running", "stopping"}
                 or (process.run_id, process.generation) != (run_id, generation)

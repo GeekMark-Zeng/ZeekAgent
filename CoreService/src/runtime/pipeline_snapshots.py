@@ -56,7 +56,7 @@ class PipelineSnapshots:
             return None
         if tools.files is None or tools.mutations is None:
             raise ServiceError(ErrorCode.DEPENDENCY_UNAVAILABLE, "The copy is not prepared.", 409)
-        modern = tools.configuration.collaboration_mode != "none"
+        modern = tools.configuration.task_scope_required
         if modern:
             if fenced:
                 if await tools.processes.source_writer_ids(copy.id):

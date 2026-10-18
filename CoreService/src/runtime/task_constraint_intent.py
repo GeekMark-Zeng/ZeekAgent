@@ -136,7 +136,7 @@ async def resolve_question(stage: "IntentStage", state: TaskConstraintState) -> 
         if current is not None and current.question_sequence == state.question_sequence:
             current.question_id = identifier
             await save_scope(transaction.connection, current)
-    # A handoff may already have accepted the original question's answer before starting
+    # A continuation may already have accepted the original question's answer before starting
     # this new graph. Its business answer is authoritative; do not create a second interrupt.
     transferred_answer = (
         saved is not None and identifier != expected_id and saved["status"] == "answered"

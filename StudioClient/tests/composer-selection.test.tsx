@@ -47,7 +47,7 @@ function setup(run: Record<string, unknown> = {}) {
   const session = {
     id: "s1",
     version: 7,
-    mode: "deepbuild",
+
     model_ref: "p1/fast-model",
     workspace_id: "ws_session",
   };
@@ -126,18 +126,16 @@ function setup(run: Record<string, unknown> = {}) {
   return { ...view, context, session, mutate };
 }
 
-it("places agent mode beside permissions and keeps the searchable model selector beside send", async () => {
+it("keeps permissions and the searchable model selector without an agent mode", async () => {
   const { container, mutate } = setup();
   const toolbar = container.querySelector(".composer-toolbar")!;
   const model = screen.getByRole("button", { name: "Session model" });
   expect(toolbar.contains(model)).toBe(true);
+  expect(screen.queryByRole("button", { name: "Agent mode" })).toBeNull();
   expect(
-    container
-      .querySelector(".composer-context")
-      ?.contains(screen.getByRole("button", { name: "Agent mode" })),
-  ).toBe(true);
-  expect(
-    toolbar.contains(screen.getByRole("button", { name: "Execution mode" })),
+    toolbar.contains(
+      screen.getByRole("button", { name: "Execution environment" }),
+    ),
   ).toBe(false);
   expect(toolbar.querySelector(".workspace-chip")).toBeNull();
   expect(
@@ -298,165 +296,6 @@ it("keeps the model panel open for consecutive model and reasoning changes", asy
     ],
     [{ "If-Match": '"9"' }, { reasoning_effort: "high" }],
   ]);
-});
-
-it("uses the current session workspace and includes custom main agents", async () => {
-  const { context, mutate } = setup();
-  context.api.set(
-    "listAgents",
-    { query: { workspace_id: "ws_other_filter" } },
-    {
-      items: [
-        {
-          id: "wrong",
-          definition: { name: "other-workspace-agent", type: "main" },
-        },
-      ],
-    },
-  );
-  fireEvent.click(screen.getByRole("button", { name: "Agent mode" }));
-  expect(
-    screen.queryByRole("option", { name: "other-workspace-agent" }),
-  ).toBeNull();
-  fireEvent.click(
-    within(screen.getByRole("listbox", { name: "Agent mode" })).getByRole(
-      "option",
-      { name: "architect" },
-    ),
-  );
-  await waitFor(() =>
-    expect(mutate).toHaveBeenCalledWith(
-      "patchSession",
-      expect.objectContaining({
-        body: { mode: "architect" },
-        headers: { "If-Match": '"7"' },
-      }),
-    ),
-  );
-});
-
-it("offers UltraBuild and Build and selects the current mode", async () => {
-  const { mutate } = setup();
-  fireEvent.click(screen.getByRole("button", { name: "Agent mode" }));
-  expect(
-    within(screen.getByRole("listbox", { name: "Agent mode" })).getByRole(
-      "option",
-      { name: /UltraBuild/ },
-    ),
-  ).toBeTruthy();
-  expect(
-    within(screen.getByRole("listbox", { name: "Agent mode" }))
-      .getByRole("option", { name: "Build" })
-      .getAttribute("aria-selected"),
-  ).toBe("true");
-  fireEvent.click(
-    within(screen.getByRole("listbox", { name: "Agent mode" })).getByRole(
-      "option",
-      { name: /^UltraBuild$/ },
-    ),
-  );
-  await waitFor(() =>
-    expect(mutate).toHaveBeenCalledWith(
-      "patchSession",
-      expect.objectContaining({ body: { mode: "ultrabuild" } }),
-    ),
-  );
-});
-
-it.each(["running", "paused"])(
-  "switches the current task safely while %s through a single handoff",
-  async (status) => {
-    const { mutate } = setup({
-      id: "active-run",
-      status,
-      generation: 1,
-      version: 4,
-      mode: "ultrabuild",
-    });
-    const picker = screen.getByRole("button", { name: "Agent mode" });
-    expect((picker as HTMLButtonElement).disabled).toBe(false);
-    fireEvent.click(picker);
-    expect(
-      screen.getByText(
-        "Switch safely. Following tasks will keep the selected mode.",
-      ),
-    ).toBeTruthy();
-    fireEvent.click(
-      within(screen.getByRole("listbox", { name: "Agent mode" })).getByRole(
-        "option",
-        { name: "Build" },
-      ),
-    );
-    await waitFor(() =>
-      expect(mutate).toHaveBeenCalledWith(
-        "switchRunMode",
-        expect.objectContaining({
-          body: {
-            target_mode: "deepbuild",
-            expected_version: 4,
-            expected_generation: 1,
-          },
-        }),
-      ),
-    );
-    expect(
-      mutate.mock.calls.every(([operation]) => operation === "switchRunMode"),
-    ).toBe(true);
-  },
-);
-
-it("preserves custom Build overrides", () => {
-  const { context, session } = setup();
-  act(() => {
-    context.api.set(
-      "getSession",
-      { path: { session_id: "s1" } },
-      { ...session, mode: "ultrabuild" },
-    );
-    context.api.set(
-      "listAgents",
-      { query: { workspace_id: "ws_session" } },
-      {
-        items: [
-          {
-            id: "legacy",
-            enabled: true,
-            source: { scope: "builtin", qualified_name: "builtin:build" },
-            definition: { name: "build", type: "main" },
-          },
-        ],
-      },
-    );
-  });
-  fireEvent.click(screen.getByRole("button", { name: "Agent mode" }));
-  expect(screen.queryByRole("option", { name: "Build (legacy)" })).toBeNull();
-  act(() =>
-    context.api.set(
-      "listAgents",
-      { query: { workspace_id: "ws_session" } },
-      {
-        items: [
-          {
-            id: "custom",
-            enabled: true,
-            source: { scope: "workspace_zeek" },
-            definition: {
-              name: "build",
-              type: "main",
-              description: "Workspace implementation policy",
-            },
-          },
-        ],
-      },
-    ),
-  );
-  expect(
-    within(screen.getByRole("listbox", { name: "Agent mode" })).getByRole(
-      "option",
-      { name: "build" },
-    ),
-  ).toBeTruthy();
-  expect(screen.getByText("Workspace implementation policy")).toBeTruthy();
 });
 
 it("saves the default model as null using the latest session version", async () => {

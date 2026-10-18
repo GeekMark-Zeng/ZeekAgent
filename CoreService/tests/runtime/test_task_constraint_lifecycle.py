@@ -6,10 +6,8 @@ import pytest
 
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
-from zeekagent.application.mode_handoffs import ModeSwitchService
 from zeekagent.application.run_inputs import RunInputService
 from zeekagent.domain.errors import ServiceError
-from zeekagent.domain.mode_handoffs import RunModeSwitch
 from zeekagent.domain.runs import RunInputCreate, TurnCreate
 from zeekagent.domain.task_constraints import TaskConstraintProposal
 from zeekagent.persistence.task_constraints import apply_proposal, read_scope, scope_id
@@ -122,47 +120,6 @@ async def test_input_acceptance_waits_for_short_file_commit_then_closes_new_writ
     assert (tmp_path / "file.txt").read_text() == "completed before acceptance"
 
 
-async def test_scope_survives_safe_mode_handoff(execution):
-    runs, driver, session, *_ = execution
-    source = await accept(runs, session, mode="ultrabuild")
-    await runs.claim("scope-owner")
-    await resolve_initial(runs, source)
-    await steer(runs, source, "Do not modify files.", "restrict")
-    async with runs.database.transaction() as transaction:
-        current = await read_scope(transaction.connection, scope_id(source))
-        before = await apply_proposal(
-            transaction.connection,
-            current,
-            TaskConstraintProposal(
-                action="restrict",
-                evidence="Do not modify files.",
-                write_scope={"allow": [], "deny": []},
-                release_ids=[],
-                question="",
-            ),
-        )
-    await runs.set_waiting(source.id, source.generation, "paused", "Saved boundary.")
-    service = ModeSwitchService(runs, driver.connections.saver, driver)
-    current = await runs.get(source.id)
-    await service.request(
-        source.id,
-        RunModeSwitch(
-            expected_version=current.version,
-            expected_generation=current.generation,
-            target_mode="deepbuild",
-        ),
-        current.version,
-        "scope-mode",
-    )
-    await service.advance(source.id)
-    handoff = await service.get(source.id)
-    assert handoff.status == "completed"
-    target = await runs.get(handoff.target_run_id)
-    async with runs.database.engine.connect() as connection:
-        after = await read_scope(connection, scope_id(target))
-    assert after == before and not after.permits("any.txt", "create")
-
-
 async def test_saved_scope_survives_database_restart(tmp_path):
     from zeekagent.application.resources import ResourceService
     from zeekagent.application.runs import RunService
@@ -175,7 +132,7 @@ async def test_saved_scope_survives_database_restart(tmp_path):
     await first.open()
     try:
         session = await ResourceService(first.business).create_session(
-            SessionCreate(workspace_id=None, mode="deepbuild", execution_mode="trusted_local"),
+            SessionCreate(workspace_id=None, execution_mode="trusted_local"),
             "session",
         )
         runs = RunService(first.business, settings)

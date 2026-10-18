@@ -70,7 +70,7 @@ async def test_restart_recovers_the_latest_partial_and_keeps_fragment_replay_ide
         database = original.state.connections.business
         journal = ExecutionJournal(database)
         invocation = await journal.begin_invocation(
-            run.id, 1, "main:1", agent_ref="builtin:deepbuild", model_ref="test/model"
+            run.id, 1, "main:1", agent_ref="builtin:zeekagent", model_ref="test/model"
         )
         attempt = await journal.begin_attempt(invocation.id, "interrupted", kind="model")
         streams = MessageStreams(database)

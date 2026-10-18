@@ -57,7 +57,6 @@ async def publish_history(
                 updated_at=now.isoformat(),
                 workspace_id=workspace_id,
                 title=original.title,
-                default_agent=original.mode,
                 model_ref=None,
                 permission_level="workspace_readonly",
                 execution_mode=original.execution_mode,
@@ -80,7 +79,6 @@ async def publish_history(
             updated_at=now,
             workspace_id=workspace_id,
             title=original.title,
-            mode=original.mode,
             execution_mode=original.execution_mode,
             permission_level="workspace_readonly",
             context_epoch=original.context_epoch,
@@ -116,7 +114,6 @@ async def publish_history(
         session_id = session_ids[source_run.session_id]
         identifier = imported_id(job_id, "run", source_run.id)
         configuration = RunConfiguration(
-            mode="build",
             model_ref=None,
             execution_mode="isolated",
             workspace_id=workspace_id,

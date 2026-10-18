@@ -49,7 +49,7 @@ it("retains a rejected first-message error beside the preserved editable draft",
     <PreferencesProvider>
       <ClientTestContext value={context}>
         <Composer
-          session={{ mode: "ultrabuild" }}
+          session={{}}
           draftKey={crypto.randomUUID()}
           run={{}}
           onRun={onRun}

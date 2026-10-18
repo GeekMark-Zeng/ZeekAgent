@@ -28,7 +28,7 @@ async def test_skill_asset_changes_produce_a_new_version_and_preserve_old_assets
         json={
             "write_scope": {"scope": "user"},
             "definition": {
-                "name": "deepbuild",
+                "name": "zeekagent",
                 "type": "main",
                 "extends": "builtin",
                 "skills": ["example"],
@@ -95,7 +95,7 @@ async def test_workflow_skill_capture_enforces_a_combined_byte_limit(skills, age
         json={
             "write_scope": {"scope": "user"},
             "definition": {
-                "name": "deepbuild",
+                "name": "zeekagent",
                 "type": "main",
                 "extends": "builtin",
                 "skills": ["first", "second"],

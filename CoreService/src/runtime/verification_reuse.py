@@ -162,7 +162,7 @@ async def reusable_processes(
             validation = operation.normalized_action.get("tool") == "run_validation"
             proof = await matching_inputs(parent, operation, snapshot) if validation else None
             if validation and (
-                (configuration.collaboration_mode == "none")
+                (not configuration.task_scope_required)
                 or proof is None
                 or not valid_snapshot_receipt(
                     process, operation_value, proof["source_snapshot_digest"]

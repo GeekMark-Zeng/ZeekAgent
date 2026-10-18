@@ -74,7 +74,7 @@
     summary: Execute a built-in command
     description: Equivalent to the typed resource action, never a permission bypass. Mutating commands require expected_version
       when their target action uses CAS. /fork and /export can return previews or jobs; /clear retains history.
-      mode switching affects the next turn. Idempotency-Key is required. Same key and different semantic input returns
+      Model selection affects subsequent turns. Idempotency-Key is required. Same key and different semantic input returns
       409.
     responses:
       '200':

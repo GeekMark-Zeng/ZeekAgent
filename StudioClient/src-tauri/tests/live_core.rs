@@ -167,7 +167,7 @@ async fn real_service_conversation_stream_and_versioned_resources() {
         query: BTreeMap::new(),
         headers: BTreeMap::new(),
         body: Some(
-            json!({"workspace_id":workspace["id"],"execution_mode":"trusted_local","mode":"deepbuild","model_ref":model_ref,"input":{"content_blocks":[{"type":"text","text":"Return Markdown and a TypeScript example."}]}}),
+            json!({"workspace_id":workspace["id"],"execution_mode":"trusted_local","model_ref":model_ref,"input":{"content_blocks":[{"type":"text","text":"Return Markdown and a TypeScript example."}]}}),
         ),
     };
     let started = client

@@ -1,9 +1,11 @@
 ---
-status: current
+status: expired
 reviewed: 2026-10-16
 ---
 
 # UltraBuild 并行命令与 PowerShell 启动边界
+
+> **已过期（2026-10-19）**：本文保留旧 Build／UltraBuild 阶段的设计、实现或验收证据。ZeekAgent 现已统一为唯一执行体系，本文不能作为当前功能或执行规则。请以[新的设计与实现入口](../../design/architecture/agent-execution.md)为准。
 
 2026-10-16。实现入口：`runtime/scoped_commands.py`、`command_snapshots.py`、`command_publication.py`，底层继续使用 Operation、Process、快照和文件归属记录，不新增兼容层。
 

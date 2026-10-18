@@ -60,6 +60,9 @@ async def test_default_intent_budget_leaves_room_for_the_structured_decision(exe
     runs, driver, _, requests, path, document = execution
     session = await workspace_session(execution, tmp_path / "project")
     document["providers"]["test"]["definition"]["model_profiles"][0]["max_output_tokens"] = 8192
+    document["providers"]["test"]["definition"]["model_profiles"][0]["context_window_tokens"] = (
+        32768 + 8192
+    )
     document["settings"]["pipeline"] = {"intent": "always"}
     path.write_text(json.dumps(document), encoding="utf-8")
 
@@ -67,7 +70,8 @@ async def test_default_intent_budget_leaves_room_for_the_structured_decision(exe
         if len(requests) == 1:
             limit = payload.get("max_completion_tokens", payload.get("max_tokens", 0))
             value = decision()
-            value.pop("task_constraint")
+            if "task_constraint" not in json.dumps(payload.get("response_format", {})):
+                value.pop("task_constraint")
             return reasoning_only_stream(limit) if limit <= 512 else json_stream(value)
         return chat_stream()
 
@@ -85,9 +89,7 @@ async def test_default_intent_budget_leaves_room_for_the_structured_decision(exe
     assert requests[0].get("max_completion_tokens", requests[0].get("max_tokens")) == 8192
 
 
-@pytest.mark.parametrize(
-    "model_limit,expected", [(8192, 8192), (128, 128), (32000, 32000)]
-)
+@pytest.mark.parametrize("model_limit,expected", [(8192, 8192), (128, 128), (32000, 32000)])
 async def test_intent_model_capacity_stays_frozen_after_settings_change(
     execution, tmp_path, model_limit, expected
 ):

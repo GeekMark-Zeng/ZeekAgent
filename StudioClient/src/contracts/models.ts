@@ -318,8 +318,6 @@ export interface Schemas {
   SpendGuardOptions: import("./models/SpendGuardOptions").SpendGuardOptions;
   CloudIdentityOptions: import("./models/CloudIdentityOptions").CloudIdentityOptions;
   SessionDeleteJobResult: import("./models/SessionDeleteJobResult").SessionDeleteJobResult;
-  RunModeSwitch: import("./models/RunModeSwitch").RunModeSwitch;
-  ModeSwitch: import("./models/ModeSwitch").ModeSwitch;
   Development: import("./models/Development").Development;
   DevelopmentPage: import("./models/DevelopmentPage").DevelopmentPage;
   DevelopmentAbandon: import("./models/DevelopmentAbandon").DevelopmentAbandon;

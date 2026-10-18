@@ -109,12 +109,12 @@ async def test_replacing_an_unreferenced_indexed_partial_removes_its_search_term
             [ContentBlock(type="text", text="Replacement wording")],
             "completed",
         )
-    assert (
-        await client.get("/api/v1/messages/search", params={"query": "Obsolete"})
-    ).json()["items"] == []
-    found = (
-        await client.get("/api/v1/messages/search", params={"query": "Replacement"})
-    ).json()["items"]
+    assert (await client.get("/api/v1/messages/search", params={"query": "Obsolete"})).json()[
+        "items"
+    ] == []
+    found = (await client.get("/api/v1/messages/search", params={"query": "Replacement"})).json()[
+        "items"
+    ]
     assert len(found) == 1
     assert found[0]["message"] == final.model_dump(mode="json")
     assert found[0]["snippet"] == "Replacement wording"

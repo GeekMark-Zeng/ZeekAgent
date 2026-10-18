@@ -72,7 +72,6 @@ async def web_service(tmp_path):
                     json={
                         "workspace_id": None,
                         "execution_mode": "trusted_local",
-                        "mode": "ultrabuild",
                     },
                     headers={"Idempotency-Key": "session"},
                 )
@@ -144,9 +143,9 @@ async def test_redirect_target_requires_separate_review_without_refetching_first
 
 async def test_live_tool_disable_blocks_previously_approved_fetch(web_service):
     _, client, _, models, requests, _, _, path, document = web_service
-    agent_path = path.parent / "agents/ultrabuild.yaml"
+    agent_path = path.parent / "agents/zeekagent.yaml"
     agent_path.parent.mkdir(exist_ok=True)
-    declaration = "name: ultrabuild\ntype: main\nextends: builtin\ntools: "
+    declaration = "name: zeekagent\ntype: main\nextends: builtin\ntools: "
     agent_path.write_text(declaration + "[web_fetch, ask_user]\n")
     run, approval = await fetch_review(web_service)
     agent_path.write_text(declaration + "[ask_user]\n")

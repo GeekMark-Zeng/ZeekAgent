@@ -27,7 +27,7 @@ from zeekagent.persistence.task_constraints import read_scope, scope_id
 async def test_scope_pause_resumes_original_developer_without_old_dispatch(execution, tmp_path):
     runs, driver, *_ = execution
     root = tmp_path / "project"
-    session = await workspace_session(execution, root, "ultrabuild")
+    session = await workspace_session(execution, root)
     accepted = await accept(runs, session)
     repository = AgentTaskRepository(runs.database, accepted.development_id)
     child_ready = asyncio.Event()

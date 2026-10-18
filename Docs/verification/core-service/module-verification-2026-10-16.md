@@ -1,9 +1,11 @@
 ---
-status: historical
+status: expired
 reviewed: 2026-10-16
 ---
 
 # UltraBuild 模块验证流水线实施与验收
+
+> **已过期（2026-10-19）**：本文保留旧 Build／UltraBuild 阶段的设计、实现或验收证据。ZeekAgent 现已统一为唯一执行体系，本文不能作为当前功能或执行规则。请以[新的设计与实现入口](../../design/architecture/agent-execution.md)为准。
 
 用户确认[架构协作与模块流水线设计](../../design/discussions/ultrabuild-module-verification.md)后，实施固定模块交付、三级验证、原负责人修复及 Build 续检。当前规则维护在[实现指南](../../implementation/core-service/module-verification.md)，本页记录本批实际证据及其适用范围。
 
@@ -13,10 +15,10 @@ reviewed: 2026-10-16
 |---|---|
 | 主 Agent 注册计划、发布模块，服务派发持久检查并以真实报告完成最终门禁 | [主图测试](../../../CoreService/tests/runtime/test_module_pipeline_graph.py) |
 | A 固定版本的审查已开始时，同一原 developer 继续写 B；随后通过模块、关联组和整体检查 | [交错执行测试](../../../CoreService/tests/runtime/test_module_pipeline_graph.py) |
-| UltraBuild 安全切换为 Build 后继续发布、只读检查、接受和完成；不开放公开 developer 派发，沿用同一开发目标 | [Build 续检测试](../../../CoreService/tests/runtime/test_module_pipeline_handoff.py) |
+| UltraBuild 安全切换为 Build 后继续发布、只读检查、接受和完成；不开放公开 developer 派发，沿用同一开发目标 | Build 续检测试（旧引用 `../../../CoreService/tests/runtime/test_module_pipeline_handoff.py`，本次已移除） |
 | Build 调度只接纳服务管理且无可写路径的验证任务；撤销派发权、关闭和交接阻止后续启动 | [协调器测试](../../../CoreService/tests/runtime/test_agent_task_coordinator.py)、[调度边界测试](../../../CoreService/tests/runtime/test_async_scheduler_edges.py) |
 | 就绪检查可以提前运行，连续被超越三次的开发任务仍获得名额 | [就绪队列测试](../../../CoreService/tests/runtime/test_agent_task_coordinator.py) |
-| 工具目录、禁止子 Agent 协调、双向模式交接的只读权限上限与协调输出预算 | [角色定义](../../../CoreService/tests/configuration/test_agent_definitions.py)、[协作权限](../../../CoreService/tests/configuration/test_collaboration_modes.py)、[模式交接](../../../CoreService/tests/runtime/test_mode_handoffs.py)、[输出预算](../../../CoreService/tests/runtime/test_step_output_budget.py) |
+| 工具目录、禁止子 Agent 协调、双向模式交接的只读权限上限与协调输出预算 | [角色定义](../../../CoreService/tests/configuration/test_agent_definitions.py)、协作权限（旧引用 `../../../CoreService/tests/configuration/test_collaboration_modes.py`，本次已移除）、模式交接（旧引用 `../../../CoreService/tests/runtime/test_mode_handoffs.py`，本次已移除）、[输出预算](../../../CoreService/tests/runtime/test_step_output_budget.py) |
 
 图执行使用确定性模型替身，但运行真实 LangGraph、持久子任务调度、原生工具入口、快照及报告校验。交错场景通过执行事件确认审查与后续开发重叠，不以提示词中的承诺作为通过证据。没有用这些测试续跑、停止或删除用户现有的真实任务。
 

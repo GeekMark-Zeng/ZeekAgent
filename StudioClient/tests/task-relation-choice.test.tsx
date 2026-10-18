@@ -64,7 +64,7 @@ function setup(replies: (Error | null)[] = [], running = false) {
     <PreferencesProvider>
       <ClientTestContext value={client}>
         <Composer
-          session={{ id: crypto.randomUUID(), mode: "deepbuild" }}
+          session={{ id: crypto.randomUUID() }}
           run={
             running
               ? { id: "run", status: "running", version: 1, generation: 1 }

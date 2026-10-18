@@ -22,7 +22,7 @@ from zeekagent.runtime.task_executor import TaskExecutor
 @pytest.fixture
 async def assignment(execution, tmp_path):
     runs, driver, *_ = execution
-    session = await workspace_session(execution, tmp_path / "project", "ultrabuild")
+    session = await workspace_session(execution, tmp_path / "project")
     run = await accept(runs, session)
     await runs.claim("identity")
     configuration = await runs.configuration(run.id)

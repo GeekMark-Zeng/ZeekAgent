@@ -97,7 +97,7 @@ async def test_followup_indexes_only_complete_observed_byte_matched_sources(exec
         "changed.md",
         "partial.md",
     ]
-    session = await configure(execution, tmp_path, mode="ultrabuild", max_repairs=1)
+    session = await configure(execution, tmp_path, max_repairs=1)
     review_calls = 0
     implemented = repaired = False
 
@@ -165,7 +165,7 @@ async def test_followup_indexes_only_complete_observed_byte_matched_sources(exec
 
 async def test_followup_combines_observed_pages_but_rejects_gaps(execution, tmp_path):
     execution[1].settings.working_copies.include = ["file.txt", "guard.md", "paged.md", "gap.md"]
-    session = await configure(execution, tmp_path, mode="ultrabuild", max_repairs=1)
+    session = await configure(execution, tmp_path, max_repairs=1)
     calls = 0
     implemented = repaired = False
 
@@ -278,7 +278,10 @@ async def test_changed_requirements_or_capture_policy_require_fresh_scope(
 
 async def test_model_read_projection_keeps_original_tool_history(execution, tmp_path):
     execution[1].settings.working_copies.include = ["file.txt", "guide.md"]
-    session = await configure(execution, tmp_path, mode="ultrabuild")
+    session = await configure(
+        execution,
+        tmp_path,
+    )
     source = "Reviewed guard and requirements.\n" * 100
     calls = 0
     implemented = False

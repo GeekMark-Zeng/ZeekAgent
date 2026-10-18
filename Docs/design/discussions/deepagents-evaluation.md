@@ -1,11 +1,13 @@
 ---
-status: historical
+status: expired
 reviewed: 2026-10-13
 ---
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
 # DeepBuild 参考 Deep Agents 的设计评估
+
+> **已过期（2026-10-19）**：本文保留旧 Build／UltraBuild 阶段的设计、实现或验收证据。ZeekAgent 现已统一为唯一执行体系，本文不能作为当前功能或执行规则。请以[新的设计与实现入口](../architecture/agent-execution.md)为准。
 
 状态：用户已于2026-10-11确认[最终设计](../architecture/build-modes.md)：DeepBuild由主Agent修改代码，专家只读，首版不开放可写developer；继续复用现有LangChain／LangGraph基础。下文保留评估历史，待讨论措辞不再代表当前决策状态。[v39实施说明](../../history/core-service/build-mode-evolution.md)仅记录修订前实现。
 

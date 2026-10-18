@@ -72,9 +72,11 @@ async def prepare_binding(
         or not root.definition.delegation.enabled
     ):
         raise ServiceError(ErrorCode.PERMISSION_DENIED, "Task delegation is not enabled.", 403)
-    if contract.purpose == "implementation" and configuration.collaboration_mode != "ultrabuild":
+    if contract.purpose == "implementation" and not configuration.task_scope_required:
         raise ServiceError(
-            ErrorCode.PERMISSION_DENIED, "This mode permits read-only tasks only.", 403
+            ErrorCode.PERMISSION_DENIED,
+            "Implementation tasks require an admitted conversation task scope.",
+            403,
         )
     current = await AgentPolicy(
         parent.journal.database, parent.settings, configuration

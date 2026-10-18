@@ -22,8 +22,6 @@ import { useComposerHeight } from "./use-composer-height";
 import { useWorkspaceAvailability } from "../workspaces/use-workspace-availability";
 import { WorkspaceDirectoryNotice } from "../workspaces/WorkspaceDirectoryNotice";
 import { ResumeRunButton } from "./ResumeRunButton";
-import { RunModeSwitchStatus } from "./RunModeSwitch";
-import { useModeDefault } from "./mode-defaults";
 import { TaskRelationControl, type TaskRelation } from "./TaskRelationControl";
 import { ComposerCompletions } from "./ComposerCompletions";
 import { useComposerCompletions } from "./use-composer-completions";
@@ -89,8 +87,6 @@ export function Composer({
     };
   }, [endpoint]);
   const [updatingSettings, setUpdatingSettings] = useState(false);
-  const [handoffPending, setHandoffPending] = useState(false);
-  const modeDefault = useModeDefault(text(session.workspace_id));
   const [draft, setDraftValue] = useState(() => drafts.get(storageKey) || "");
   const [selectedSkills, setSelectedSkills] = useState(
     () => skillDrafts.get(storageKey) || [],
@@ -169,7 +165,6 @@ export function Composer({
     !connected ||
     uploading ||
     updatingSettings ||
-    handoffPending ||
     steeringBlocked ||
     (choosingTask && taskRelation?.development_action === "auto") ||
     (!draft.trim() && !attachments.length);
@@ -262,9 +257,6 @@ export function Composer({
             path: { session_id: sessionId },
             body: {
               input,
-              mode:
-                text(session.mode) ||
-                (modeDefault.loaded ? modeDefault.mode : undefined),
               model_ref: session.model_ref ?? null,
               busy_action: busy ? "queue" : "reject",
               ...(taskRelation || { development_action: "auto" }),
@@ -370,11 +362,6 @@ export function Composer({
   return (
     <Localized>
       <div className="composer-wrap">
-        <RunModeSwitchStatus
-          run={run}
-          onRun={onRun}
-          onPending={setHandoffPending}
-        />
         <WorkspaceDirectoryNotice
           workspaceId={text(session.workspace_id)}
           path={text(workspace.row.root_path)}
@@ -454,7 +441,6 @@ export function Composer({
           )}
           <ComposerSettings
             session={session}
-            run={run}
             disabled={sending || (!sessionId && creationStarted)}
             onBusyChange={setUpdatingSettings}
             onDraftChange={onDraftChange}
@@ -463,7 +449,7 @@ export function Composer({
             busyAction={busyAction}
             onBusyActionChange={setBusyAction}
           >
-            {({ permissions, agentMode, controls }) => (
+            {({ permissions, controls }) => (
               <div className="composer-toolbar">
                 <div className="composer-context">
                   <IconButton
@@ -478,16 +464,13 @@ export function Composer({
                     onClick={() => void attach()}
                   />
                   {permissions}
-                  {agentMode}
                 </div>
                 <div className="composer-actions">
                   {controls}
                   {run.status === "paused" ? (
                     <ResumeRunButton
                       run={run}
-                      blocked={
-                        directoryBlocked || updatingSettings || handoffPending
-                      }
+                      blocked={directoryBlocked || updatingSettings}
                       onRun={onRun}
                     />
                   ) : busy ? (
@@ -512,10 +495,7 @@ export function Composer({
                                   : "Cancel run"
                       }
                       disabled={
-                        !connected ||
-                        cancelling ||
-                        handoffPending ||
-                        run.status !== "running"
+                        !connected || cancelling || run.status !== "running"
                       }
                       onClick={() => void cancel()}
                     />
@@ -570,7 +550,7 @@ export function Composer({
         {choosingTask && taskRelation && (
           <TaskRelationControl
             sessionId={sessionId}
-            disabled={sending || handoffPending || !connected}
+            disabled={sending || !connected}
             value={taskRelation}
             onChange={(relation) => setTaskChoice({ inputKey, relation })}
           />

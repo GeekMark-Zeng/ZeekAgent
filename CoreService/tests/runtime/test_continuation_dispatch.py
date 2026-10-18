@@ -64,7 +64,11 @@ async def test_unavailable_continuation_does_not_block_other_sessions(
                 )
             )
     other = await ResourceService(runs.database).create_session(
-        SessionCreate(workspace_id=None, execution_mode="trusted_local", mode="deepbuild"), "other"
+        SessionCreate(
+            workspace_id=None,
+            execution_mode="trusted_local",
+        ),
+        "other",
     )
     next_run = await accept(runs, other.body["id"], "other-turn")
     assert (await runs.claim("second")).id == next_run.id

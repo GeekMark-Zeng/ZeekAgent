@@ -78,9 +78,9 @@
     - Workspaces
     operationId: createWorkspace
     summary: Register a workspace
-    description: Registers an existing local directory. Does not initialize Git or modify project files. Canonical
-      aliases return a conflict with the existing workspace ID. Idempotency-Key is required. Same key and different
-      semantic input returns 409.
+    description: Registers an existing local directory. Does not initialize Git or modify project files.
+      Canonical aliases return a conflict with the existing workspace ID. Idempotency-Key is required.
+      Same key and different semantic input returns 409.
     responses:
       '201':
         description: Resource created.
@@ -197,8 +197,8 @@
     - Workspaces
     operationId: patchWorkspace
     summary: Update workspace metadata
-    description: Rename, archive or restore a registered workspace. Archived workspaces reject new sessions and
-      runs; accepted work continues.
+    description: Rename, archive or restore a registered workspace. Archived workspaces reject new sessions
+      and runs; accepted work continues.
     responses:
       '200':
         description: Successful response.
@@ -457,8 +457,8 @@
               type: string
               minLength: 1
     security: []
-    description: Logically delete the workspace and its sessions. Original project files are untouched. Requires
-      idle dependents.
+    description: Logically delete the workspace and its sessions. Original project files are untouched.
+      Requires idle dependents.
 /api/v1/workspaces/{workspace_id}/configuration:
   get:
     tags:
@@ -516,10 +516,11 @@
     - Workspaces
     operationId: patchWorkspaceConfiguration
     summary: Update workspace configuration
-    description: Writes the workspace configuration layer. Missing fields inherit; nullable fields clear; lists
-      replace. Authorization revocation remains effective immediately. If-Match must match the resource version;
-      expected_version in the body must agree unless this is an approval request_version check, which is independent.
-      The version target is the resource named by this operation, not automatically the parent session.
+    description: Writes the workspace configuration layer. Missing fields inherit; nullable fields clear;
+      lists replace. Authorization revocation remains effective immediately. If-Match must match the resource
+      version; expected_version in the body must agree unless this is an approval request_version check,
+      which is independent. The version target is the resource named by this operation, not automatically
+      the parent session.
     responses:
       '200':
         description: Successful response.
@@ -582,22 +583,22 @@
           schema:
             $ref: ../openapi.yaml#/components/schemas/WorkspaceConfigurationPatch
           example:
-            default_agent: example
+            model_ref: null
 /api/v1/workspaces/{workspace_id}/imports:
   post:
     tags:
     - Workspaces
     operationId: importWorkspace
     summary: Import portable workspace data
-    description: Capture and validate a zeek.workspace/1 archive from an artifact, local directory or ZIP, or explicit
-      Git source. Freeze source bytes, declaration names and destination configuration digest before accepting the
-      job. Declarations are imported disabled and require destination dependency binding. Rebuild sessions and public
-      history under new IDs; do not import executable checkpoints, credentials, grants or pending approvals. Preserve
-      original operation records in the retained source archive. Conflict rename applies to declarations; conflicting
-      configuration values must be resolved explicitly. Completed declaration and memory steps can be visible before
-      the history transaction; restart reuses those steps and publishes history exactly once. Import is recoverable,
-      not a cross-resource rollback. Idempotency-Key is required. Same key and different semantic input returns
-      409.
+    description: Capture and validate a zeek.workspace/1 archive from an artifact, local directory or
+      ZIP, or explicit Git source. Freeze source bytes, declaration names and destination configuration
+      digest before accepting the job. Declarations are imported disabled and require destination dependency
+      binding. Rebuild sessions and public history under new IDs; do not import executable checkpoints,
+      credentials, grants or pending approvals. Preserve original operation records in the retained source
+      archive. Conflict rename applies to declarations; conflicting configuration values must be resolved
+      explicitly. Completed declaration and memory steps can be visible before the history transaction;
+      restart reuses those steps and publishes history exactly once. Import is recoverable, not a cross-resource
+      rollback. Idempotency-Key is required. Same key and different semantic input returns 409.
     responses:
       '202':
         description: Accepted for background processing.
@@ -665,9 +666,9 @@
     - Workspaces
     operationId: exportWorkspace
     summary: Export portable workspace data
-    description: Exports selected business data and configuration. Excludes credentials, provider secret values,
-      checkpoint internals and raw working-copy files unless represented by selected artifacts. Idempotency-Key
-      is required. Same key and different semantic input returns 409.
+    description: Exports selected business data and configuration. Excludes credentials, provider secret
+      values, checkpoint internals and raw working-copy files unless represented by selected artifacts.
+      Idempotency-Key is required. Same key and different semantic input returns 409.
     responses:
       '202':
         description: Accepted for background processing.

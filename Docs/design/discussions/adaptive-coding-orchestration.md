@@ -1,10 +1,12 @@
 ---
-status: historical
+status: expired
 reviewed: 2026-10-17
 approval: approved
 ---
 
 # 以可验收变更为中心的多 Agent Coding 架构与代码改造方案
+
+> **已过期（2026-10-19）**：本文保留旧 Build／UltraBuild 阶段的设计、实现或验收证据。ZeekAgent 现已统一为唯一执行体系，本文不能作为当前功能或执行规则。请以[新的设计与实现入口](../architecture/agent-execution.md)为准。
 
 **状态：已获用户批准并实施。** 当前行为见[通用工作 Agent 实现](../../implementation/core-service/generic-work-agents.md)；以下保留批准时的设计推导和改造清单。首次数据切换采用独立 current-7 profile；用户随后要求恢复正常启动并初始化默认开发库，当前方案及验证见[默认库切换记录](../../verification/core-service/current7-default-full-regression-2026-10-18.md)。
 
@@ -370,7 +372,7 @@ worker 交付固定快照、变更摘要和证据；实际差异由服务计算�
 
 | 现有位置 | 改造动作 | 完成判据 |
 |---|---|---|
-| [builtin/agents.py](../../../CoreService/src/builtin/agents.py)、[build_mode_prompts.py](../../../CoreService/src/builtin/build_mode_prompts.py)、[coding_prompts.py](../../../CoreService/src/builtin/coding_prompts.py) | 删除六个内置子 Agent、对应提示和名称清单；保留两个主模式与通用规则；任务职责动态下发 | 内置目录无 sub 资源；没有旧角色别名；独立检查与实现能力由合同表达 |
+| [builtin/agents.py](../../../CoreService/src/builtin/agents.py)、build_mode_prompts.py（旧引用 `../../../CoreService/src/builtin/build_mode_prompts.py`，本次已移除）、[coding_prompts.py](../../../CoreService/src/builtin/coding_prompts.py) | 删除六个内置子 Agent、对应提示和名称清单；保留两个主模式与通用规则；任务职责动态下发 | 内置目录无 sub 资源；没有旧角色别名；独立检查与实现能力由合同表达 |
 | [domain/agent_tasks.py](../../../CoreService/src/domain/agent_tasks.py)、[developments.py](../../../CoreService/src/domain/developments.py) | 删除合同 agent 与默认 developer，增加 title／purpose／可选 template_ref；补充执行绑定引用和交付关联 | 不创建重复 WorkItem 任务表；跨 Run 保留身份与进度；任意标题不改变权限 |
 | [runtime/agent_task_tools.py](../../../CoreService/src/runtime/agent_task_tools.py)、[task_contract_guidance.py](../../../CoreService/src/runtime/task_contract_guidance.py) | 单次任务准入生成可推导交付信息，保留合同澄清、准确路径和有界失败反馈 | 不要求模型登记两遍相同范围；错误不会变成空报告或重复生成代码 |
 | `runtime/collaboration_route.py`（已删除的历史源码）、`collaboration_assessment.py`（已删除的历史源码） | 移除普遍硬门禁，保留必要可复用的依赖分析与记录逻辑；删除无调用的旧角色准入分支 | 主 Agent 可直接安全开工；已有活动归属不能被路线变化绕过 |
@@ -582,7 +584,7 @@ worker 交付固定快照、变更摘要和证据；实际差异由服务计算�
 |---|---|---|
 | [builtin/agents.py](../../../CoreService/src/builtin/agents.py) `definitions()` | 删去六个 sub 定义和主模式的固定 `sub_agents` 名单；只注册两个内置 main | 主模式具备新的委派策略与通用任务工具 |
 | [builtin/coding_prompts.py](../../../CoreService/src/builtin/coding_prompts.py) `ROLES`、`role_prompt()` | 移除五个具名子角色段；保留主编码指导与共用规则，改为主指导／通用任务指导的清晰函数 | 保留有价值的方法约束，调用方不再传旧角色名 |
-| [builtin/build_mode_prompts.py](../../../CoreService/src/builtin/build_mode_prompts.py) `DEVELOPER`、developer 分支和旧角色说明 | 将范围、合同和交付要求接入任务提示组装；删除具名 developer 分支及旧名单 | 私有路径、报告规则、阻塞和只读验证约束已由通用内核接管 |
+| builtin/build_mode_prompts.py（旧引用 `../../../CoreService/src/builtin/build_mode_prompts.py`，本次已移除） `DEVELOPER`、developer 分支和旧角色说明 | 将范围、合同和交付要求接入任务提示组装；删除具名 developer 分支及旧名单 | 私有路径、报告规则、阻塞和只读验证约束已由通用内核接管 |
 | [domain/developer_reports.py](../../../CoreService/src/domain/task_reports.py) `DeveloperReport` | 迁移并改名为 `domain/task_reports.py` 中的 `DeliveryReport`，删除旧文件与旧类 | 保留准则、证据、大小限制和 ready／failed／blocked 语义；更新报告修复及序列化测试 |
 | [runtime/developer_delivery.py](../../../CoreService/src/runtime/task_delivery.py) | 改名为 `runtime/task_delivery.py`，保留真实交付校验，删除旧导入路径 | 所有调用方按交付契约调用，不再按角色名调用 |
 | [runtime/delegation.py](../../../CoreService/src/runtime/task_executor.py) | 提取复用的原生调用／流式／恢复逻辑到 `runtime/task_executor.py`；删除 `DelegateInput`、`AsyncDelegateInput`、`select()` 和具名同步委派链；最终删除旧文件 | 异步事件、模型 fallback、Skills、限额、取消、输出纠正和恢复均接入新内核，禁止复制两份同样的执行循环 |
@@ -714,7 +716,7 @@ worker 交付固定快照、变更摘要和证据；实际差异由服务计算�
 | [runtime/main_graph.py](../../../CoreService/src/runtime/main_graph.py) | 用户明确要求的委派统一进入任务服务，移除旧 forced_delegate 具名执行节点；通用任务可批量派发 |
 | [runtime/workflow_agents.py](../../../CoreService/src/runtime/workflow_agents.py)、[domain/workflows.py](../../../CoreService/src/domain/workflows.py) | 工作流已有具名 Agent 节点仍可使用有效主／自定义来源；旧 builtin 子角色引用明确报错；共用能力检查，不能旁路子任务限制 |
 | [application/run_inputs.py](../../../CoreService/src/application/run_inputs.py)、[replay_inputs.py](../../../CoreService/src/application/replay_inputs.py)、[replays.py](../../../CoreService/src/application/replays.py)、[workflow_replay_inputs.py](../../../CoreService/src/application/workflow_replay_inputs.py) | 用 required_delegations 替换 forced_agent_ids，保持可信输入、原问题和恢复语义；不能用新 task_id 重跑已完成任务 |
-| [application/mode_handoff_configuration.py](../../../CoreService/src/application/mode_handoff_configuration.py)、[mode_handoff_commit.py](../../../CoreService/src/application/mode_handoff_commit.py) | 不再用旧子角色 ID 集合比较可交接性；按任务 binding、purpose、能力和既有归属转换；Build 不恢复委派写入 |
+| application/mode_handoff_configuration.py（旧引用 `../../../CoreService/src/application/mode_handoff_configuration.py`，本次已移除）、mode_handoff_commit.py（旧引用 `../../../CoreService/src/application/mode_handoff_commit.py`，本次已移除） | 不再用旧子角色 ID 集合比较可交接性；按任务 binding、purpose、能力和既有归属转换；Build 不恢复委派写入 |
 | [application/contexts.py](../../../CoreService/src/application/contexts.py)、[runtime/report_context.py](../../../CoreService/src/runtime/report_context.py) | 上下文使用能力说明、动态任务标题和真实来源；删除整份旧角色清单注入，不丢失报告／产物溯源 |
 | [application/agent_dependencies.py](../../../CoreService/src/application/agent_dependencies.py)、[provider_dependencies.py](../../../CoreService/src/application/provider_dependencies.py) | 查找新执行绑定和模板／模型引用；仍阻止删除活动任务实际依赖的配置，不只遍历已删除的 subagent_bindings |
 | [runtime/module_check_recovery.py](../../../CoreService/src/runtime/module_check_recovery.py)、[verification_stage.py](../../../CoreService/src/runtime/verification_stage.py) | 恢复按原检查与 TaskExecutionBinding 查找执行者，不通过旧角色目录重新选择 |

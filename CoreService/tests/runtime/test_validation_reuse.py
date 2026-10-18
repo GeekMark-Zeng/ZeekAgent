@@ -16,7 +16,7 @@ async def validation_run(execution, tmp_path, monkeypatch, *, input_paths=None):
     runs, driver, *_ = execution
     # Keep the explicit fixture input when the test base is inside an ignored checkout path.
     driver.settings.working_copies.include = ["file.txt", "unrelated.txt"]
-    session = await workspace_session(execution, tmp_path / "project", "deepbuild")
+    session = await workspace_session(execution, tmp_path / "project")
     captured = []
     original = module.ValidationTools.execute
 

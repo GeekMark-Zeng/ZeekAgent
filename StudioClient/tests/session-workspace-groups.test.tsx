@@ -22,24 +22,21 @@ const workspaces = [
   { id: "coffee", name: "CoffeePI", root_path: "C:/Projects/CoffeePI" },
 ];
 const sessions = [
-  { id: "z1", title: "Fix tabs", workspace_id: "zeek", mode: "builtin:build" },
+  { id: "z1", title: "Fix tabs", workspace_id: "zeek" },
   {
     id: "c1",
     title: "Design editor",
     workspace_id: "coffee",
-    mode: "builtin:ultrabuild",
   },
   {
     id: "z2",
     title: "Review service",
     workspace_id: "zeek",
-    mode: "builtin:tester",
   },
   {
     id: "n1",
     title: "Quick question",
     workspace_id: null,
-    mode: "builtin:build",
   },
 ];
 function setup(rows = sessions, projects = workspaces) {
@@ -120,7 +117,7 @@ it("responds immediately to workspace archive and restore results while preservi
       id: "z3",
       title: "Archived review",
       workspace_id: "zeek",
-      mode: "build",
+
       archived: true,
     },
   ];
@@ -156,7 +153,6 @@ it("applies the archive status of a workspace resolved outside the current works
       id: "other",
       title: "Older project task",
       workspace_id: "unlisted",
-      mode: "build",
     },
   ]);
   act(() =>
@@ -243,7 +239,6 @@ it("resolves a workspace not present on the current workspace list page", () => 
       id: "other",
       title: "Remote work",
       workspace_id: "unlisted",
-      mode: "build",
     },
   ]);
   act(() =>

@@ -12,7 +12,7 @@ def task_actions(task: AgentTask) -> list[str]:
         return ["wait", "cancel"]
     if task.managed_by == "verification":
         return ["inspect"]
-    if task.result.get("main_takeover") or task.result.get("temporary_main"):
+    if task.result.get("main_takeover"):
         return ["accept"]
     if task.status == "succeeded":
         return ["accept", "resume", "takeover"]

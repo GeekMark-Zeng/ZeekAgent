@@ -80,7 +80,10 @@ async def test_session_effort_reaches_model_and_context_without_changing_accepte
     second = await accept(runs, identifier, "second")
     assert (await runs.configuration(second.id)).model_binding.profile.reasoning_effort == "low"
     sibling = await resources.create_session(
-        SessionCreate(workspace_id=None, execution_mode="trusted_local", mode="deepbuild"),
+        SessionCreate(
+            workspace_id=None,
+            execution_mode="trusted_local",
+        ),
         "sibling",
     )
     other = await accept(runs, sibling.body["id"], "other")

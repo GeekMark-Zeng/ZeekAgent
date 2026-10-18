@@ -23,7 +23,6 @@ from zeekagent.persistence.file_ownership import (
     claim_files,
     root_key,
     settle_files,
-    temporary_main_execution,
 )
 from zeekagent.persistence.file_ownership_tables import development_baselines, file_ownership
 from zeekagent.persistence.file_snapshots import SnapshotContentStore
@@ -169,21 +168,6 @@ async def test_command_snapshot_requires_the_original_baseline(command_tools):
         await transaction.connection.execute(delete(development_baselines))
     with pytest.raises(ServiceError, match="baseline"):
         await snapshot_bytes(command_tools)
-
-
-async def test_temporary_main_execution_reads_current_files_without_reassigning_owner(
-    command_tools,
-):
-    async with command_tools.journal.database.transaction() as transaction:
-        await temporary_main_execution(
-            transaction.connection,
-            command_tools.configuration.development_id,
-            "unaccepted",
-            command_tools.files.root,
-            enabled=True,
-        )
-    _, files = await snapshot_bytes(command_tools)
-    assert files["unaccepted.txt"] == b"updated unaccepted"
 
 
 async def test_snapshot_does_not_read_another_developments_reserved_main_file(command_tools):

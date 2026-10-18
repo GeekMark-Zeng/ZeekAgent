@@ -23,7 +23,7 @@ async def test_partial_command_rejects_an_excluded_script_before_process_dispatc
 
     runs, driver, *_ = execution
     root = tmp_path / "project"
-    session = await workspace_session(execution, root, "ultrabuild")
+    session = await workspace_session(execution, root)
 
     async def partial(tools, **kwargs):
         value = await module.candidate_snapshot(tools, lock_held=True)
@@ -59,7 +59,7 @@ async def test_scoped_command_isolates_effects_and_replays_without_execution(
 
     runs, driver, *_ = execution
     original = tmp_path / "project"
-    session = await workspace_session(execution, original, "ultrabuild")
+    session = await workspace_session(execution, original)
     copy, _, _ = await services(execution, session)
     invocations = []
 
@@ -126,7 +126,7 @@ async def test_private_command_does_not_block_live_file_writes(execution, tmp_pa
     from tests.runtime.test_validation_parallelism import independent_write
 
     runs, driver, *_ = execution
-    session = await workspace_session(execution, tmp_path / "project", "ultrabuild")
+    session = await workspace_session(execution, tmp_path / "project")
     entered, release = asyncio.Event(), asyncio.Event()
     captured = []
     execute = module.ScopedCommandTools.execute
@@ -170,7 +170,7 @@ async def test_failed_command_never_publishes_modified_files(execution, tmp_path
     import zeekagent.runtime.scoped_commands as module
 
     runs, driver, *_ = execution
-    session = await workspace_session(execution, tmp_path / "project", "ultrabuild")
+    session = await workspace_session(execution, tmp_path / "project")
     copy, _, _ = await services(execution, session)
 
     class Executor:
@@ -204,7 +204,7 @@ async def test_explicit_main_output_includes_its_ignored_existing_input(
 
     runs, driver, *_ = execution
     root = tmp_path / "project"
-    session = await workspace_session(execution, root, "ultrabuild")
+    session = await workspace_session(execution, root)
     (root / ".cache").mkdir()
     target = root / ".cache" / "source.txt"
     target.write_text("old ignored source")

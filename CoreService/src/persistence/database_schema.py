@@ -76,12 +76,6 @@ from zeekagent.persistence import (
     memory_tables as memory_tables,
 )
 from zeekagent.persistence import (
-    mode_handoff_input_tables as mode_handoff_input_tables,
-)
-from zeekagent.persistence import (
-    mode_handoff_tables as mode_handoff_tables,
-)
-from zeekagent.persistence import (
     oauth_tables as oauth_tables,
 )
 from zeekagent.persistence import (
@@ -119,7 +113,7 @@ from zeekagent.persistence import (
 )
 from zeekagent.persistence.tables import metadata
 
-SCHEMA_REVISION = "current-8"
+SCHEMA_REVISION = "current-9"
 schema_version = Table(
     "zeek_schema_version",
     metadata,

@@ -67,7 +67,10 @@ def state() -> ModulePipelineState:
 
 async def development(database):
     response = await ResourceService(database).create_session(
-        SessionCreate(workspace_id=None, execution_mode="trusted_local", mode="ultrabuild"),
+        SessionCreate(
+            workspace_id=None,
+            execution_mode="trusted_local",
+        ),
         "pipeline-session",
     )
     async with database.transaction() as transaction:
@@ -75,7 +78,6 @@ async def development(database):
             transaction.connection,
             session_id=response.body["id"],
             run_id="run-1",
-            mode="ultrabuild",
             text="Render the application",
         )
         await activate_development_execution(

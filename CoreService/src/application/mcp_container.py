@@ -92,7 +92,8 @@ async def live_scope(
             read_only = limit is None or limit.permission == "workspace_readonly"
         else:
             agent = resolve_reference(
-                await AgentCatalog(database, settings).available(session.workspace_id), session.mode
+                await AgentCatalog(database, settings).available(session.workspace_id),
+                "zeekagent",
             )
             read_only = (
                 agent is None

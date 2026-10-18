@@ -15,7 +15,10 @@ from zeekagent.persistence.development_repository import (
 
 async def test_child_retention_protects_active_development_and_pinned_completed_history(execution):
     runs, driver, session, *_ = execution
-    run = await accept(runs, session, mode="ultrabuild")
+    run = await accept(
+        runs,
+        session,
+    )
     await runs.claim("retention-fixture")
     admitted = await runs.configuration(run.id)
     repository = AgentTaskRepository(runs.database, admitted.development_id)

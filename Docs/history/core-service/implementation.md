@@ -1,11 +1,17 @@
 ---
-status: historical
+status: expired
 reviewed: 2026-10-19
 ---
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
 # Implementation
+
+> **已过期（2026-10-19）**：本文保留旧 Build／UltraBuild 阶段的设计、实现或验收证据。ZeekAgent 现已统一为唯一执行体系，本文不能作为当前功能或执行规则。请以[新的设计与实现入口](../../design/architecture/agent-execution.md)为准。
+
+## 2026-10-19：统一执行体系并删除模式交接
+
+内置主 Agent 统一为 `zeekagent`，保留原 UltraBuild 的实际并行收益选择、通用任务合同、受控交付及验证机制。删除 Build 分支、模式设置与字段、交接 API、交接服务及其表，并移除模式临时执行权。普通归属、永久接管、任务约束及恢复继续使用原机制。数据格式为 `current-9`，用户授权初始化默认空库且不备份，不动项目工作区。88 篇旧模式说明明确标为过期，新设计、实现、接口及最终验证见[当前入口](../../START_HERE.md)。
 
 ## 2026-10-19：完整质量闭环与分页证据修复
 

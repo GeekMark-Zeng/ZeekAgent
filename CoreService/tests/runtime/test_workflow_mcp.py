@@ -104,7 +104,6 @@ async def test_workflow_mcp_node_resumes_approval_and_reuses_confirmed_result(co
     await app.state.runs.create_turn(
         session["id"],
         TurnCreate(
-            mode="deepbuild",
             input={"content_blocks": [{"type": "text", "text": "Run the workflow."}]},
             model_ref="test/test-model",
         ),

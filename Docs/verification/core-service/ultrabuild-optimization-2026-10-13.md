@@ -1,9 +1,11 @@
 ---
-status: historical
+status: expired
 reviewed: 2026-10-13
 ---
 
 # UltraBuild 质量与效率优化：实现、测量和边界
+
+> **已过期（2026-10-19）**：本文保留旧 Build／UltraBuild 阶段的设计、实现或验收证据。ZeekAgent 现已统一为唯一执行体系，本文不能作为当前功能或执行规则。请以[新的设计与实现入口](../../design/architecture/agent-execution.md)为准。
 
 本记录对应 2026-10-13 的优化批次。目标是在保留任务身份、文件归属、恢复和最终验收的前提下减少等待、上下文与重复验证。当前行为见[模式设计](../../design/architecture/build-modes.md)、[执行与协作](../../implementation/core-service/agent-execution.md)、[上下文](../../implementation/core-service/context-and-storage.md)和[工作区](../../implementation/core-service/workspace-and-tools.md)。
 

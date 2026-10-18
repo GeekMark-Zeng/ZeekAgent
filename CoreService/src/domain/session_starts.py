@@ -14,11 +14,6 @@ class SessionFromMessage(StrictModel):
     workspace_id: NonemptyString | None
     execution_mode: ExecutionMode
     input: UserInput
-    mode: NonemptyString | None = Field(
-        default=None,
-        description="Explicit mode, or inherit the workspace/user default. "
-        "Without a configured preference, use DeepBuild.",
-    )
     model_ref: NonemptyString | None = None
     reasoning_effort: ReasoningEffort | None = None
     permission_level: PermissionLevel = "workspace_full"

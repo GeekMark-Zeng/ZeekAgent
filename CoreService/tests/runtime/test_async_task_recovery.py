@@ -28,7 +28,6 @@ async def test_restart_retains_child_write_then_resumed_main_dispatches_another_
     session = await workspace_session(
         execution,
         project,
-        "ultrabuild",
     )
     accepted = await accept(runs, session)
     repository = AgentTaskRepository(runs.database, accepted.development_id)
@@ -158,7 +157,7 @@ async def test_waiting_parent_releases_the_only_dispatcher_slot_and_stop_settles
     execution, tmp_path
 ):
     runs, driver, independent_session, *_ = execution
-    session = await workspace_session(execution, tmp_path / "project", "ultrabuild")
+    session = await workspace_session(execution, tmp_path / "project")
     first = await accept(runs, session, "background")
     second = await accept(runs, independent_session, "independent")
     child_started = asyncio.Event()
@@ -228,7 +227,7 @@ async def test_late_child_finalization_does_not_seal_the_replacement_invocation(
     execution, tmp_path
 ):
     runs, driver, *_ = execution
-    session = await workspace_session(execution, tmp_path / "project", "ultrabuild")
+    session = await workspace_session(execution, tmp_path / "project")
     accepted = await accept(runs, session)
     repository = AgentTaskRepository(runs.database, accepted.development_id)
     started, finish = asyncio.Event(), asyncio.Event()

@@ -14,7 +14,6 @@ from zeekagent.integrations.file_reads import ReadOnlyFiles
 from zeekagent.persistence.agent_task_repository import AgentTaskRepository
 from zeekagent.persistence.agent_task_tables import agent_task_events, agent_tasks
 from zeekagent.persistence.development_tables import (
-    development_file_executors,
     development_file_reservations,
     developments,
 )
@@ -35,7 +34,7 @@ async def repository(tmp_path):
         await connection.run_sync(agent_tasks.create)
         await connection.run_sync(agent_task_events.create)
         await connection.run_sync(file_ownership.create)
-        for table in (developments, development_file_executors, development_file_reservations):
+        for table in (developments, development_file_reservations):
             await connection.run_sync(table.create)
         for table in (operations, processes, working_copies):
             await connection.run_sync(table.create)
@@ -75,7 +74,9 @@ async def test_contract_conflict_requires_clarification_without_restarting_the_t
     executed.assert_not_awaited()
 
 
-async def test_build_continuation_dispatches_readonly_tasks_and_keeps_writers_queued(repository):
+async def test_suspended_coordination_dispatches_readonly_tasks_and_keeps_writers_queued(
+    repository,
+):
     writer = await repository.create("writer", contract("writer"), "run-1", 1)
     unmanaged = await repository.create("helper", verification_contract("helper"), "run-1", 1)
     unsafe = await repository.create(
@@ -139,13 +140,13 @@ async def test_verification_permission_revoked_before_reserved_worker_enters(rep
         (False, "verification", [], True),
     ],
 )
-async def test_build_tool_admission_allows_readonly_tasks_and_denies_source_writers(
+async def test_service_verification_admission_accepts_readonly_contracts_and_denies_source_writers(
     repository, tmp_path, monkeypatch, has_pipeline, managed_by, writes, allowed
 ):
     configuration = SimpleNamespace(
         development_id=repository.development_id,
         limits={},
-        collaboration_mode="deepbuild",
+        task_scope_required=True,
         execution_definition=SimpleNamespace(delegation=SimpleNamespace(enabled=True)),
     )
     parent = SimpleNamespace(
@@ -237,7 +238,7 @@ async def test_task_handle_replay_does_not_repeat_workspace_admission(
     configuration = SimpleNamespace(
         development_id=repository.development_id,
         limits={},
-        collaboration_mode="ultrabuild",
+        task_scope_required=True,
         execution_definition=SimpleNamespace(delegation=SimpleNamespace(enabled=True)),
     )
     parent = SimpleNamespace(

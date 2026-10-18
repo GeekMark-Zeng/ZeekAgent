@@ -91,7 +91,6 @@ class SessionCreate(StrictModel):
     workspace_id: NonemptyString | None
     execution_mode: ExecutionMode
     title: str = "New session"
-    mode: NonemptyString | None = None
     model_ref: str | None = None
     reasoning_effort: ReasoningEffort | None = None
     permission_level: PermissionLevel = "workspace_full"
@@ -100,7 +99,6 @@ class SessionCreate(StrictModel):
 class SessionPatch(PatchModel):
     nullable_fields: ClassVar[frozenset[str]] = frozenset({"model_ref", "reasoning_effort"})
     title: str | None = None
-    mode: str | None = None
     model_ref: str | None = None
     reasoning_effort: ReasoningEffort | None = None
     archived: StrictBool | None = None
@@ -113,7 +111,6 @@ class Session(Resource):
     deletion_job_id: NonemptyString | None = None
     workspace_id: NonemptyString | None
     title: str
-    mode: str
     model_ref: str | None = None
     reasoning_effort: ReasoningEffort | None = None
     permission_level: PermissionLevel = "workspace_full"

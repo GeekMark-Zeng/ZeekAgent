@@ -53,7 +53,7 @@ afterEach(() => {
 const session = {
   id: "created-session",
   title: "Fix the build",
-  mode: "build",
+
   model_ref: null,
   execution_mode: "trusted_local",
   workspace_id: "workspace",
@@ -99,10 +99,9 @@ async function setup(
     if (operation === "createSessionFromMessage") return response(started);
     if (operation === "getWorkspaceAvailability")
       return response({ workspace_id: "workspace", status: "available" });
-    if (operation === "getServiceSettings")
-      return response({ version: 1, default_agent: "build" });
+    if (operation === "getServiceSettings") return response({ version: 1 });
     if (operation === "getWorkspaceConfiguration")
-      return response({ effective: { default_agent: "build" } });
+      return response({ effective: {} });
     if (operation === "getSession") return response(started.session);
     if (operation === "createTurn")
       return response({ run_id: "first-run", turn_id: "first-turn" });
@@ -177,14 +176,11 @@ it("shows the first message and animated submission state while session admissio
   expect(
     (
       screen.getByRole("button", {
-        name: "Execution mode",
+        name: "Execution environment",
       }) as HTMLButtonElement
     ).disabled,
   ).toBe(true);
-  expect(
-    (screen.getByRole("button", { name: "Agent mode" }) as HTMLButtonElement)
-      .disabled,
-  ).toBe(true);
+  expect(screen.queryByRole("button", { name: "Agent mode" })).toBeNull();
   await act(async () => finish(response(started)));
   await waitFor(() =>
     expect(
@@ -346,7 +342,7 @@ it("reuses the creation identity after an unconfirmed response", async () => {
   expect(
     (
       screen.getByRole("button", {
-        name: "Execution mode",
+        name: "Execution environment",
       }) as HTMLButtonElement
     ).disabled,
   ).toBe(true);
@@ -384,16 +380,16 @@ it("prevents duplicate submissions and keeps a newer blank conversation selected
   ).toBe("");
 });
 
-it("selects execution from the header and agent mode from the composer before creating a session", async () => {
+it("selects the execution backend before creating a session", async () => {
   await setup();
   expect(screen.queryByRole("button", { name: "Session settings" })).toBeNull();
-  const execution = screen.getByRole("button", { name: "Execution mode" });
+  const execution = screen.getByRole("button", {
+    name: "Execution environment",
+  });
   expect(execution.closest(".session-runtime-controls")).toBeTruthy();
   expect(execution.closest(".composer")).toBeNull();
   fireEvent.click(execution);
   fireEvent.click(screen.getByRole("option", { name: "Isolated" }));
-  fireEvent.click(screen.getByRole("button", { name: "Agent mode" }));
-  fireEvent.click(screen.getByRole("option", { name: "UltraBuild" }));
   expect(calls("createSessionFromMessage")).toHaveLength(0);
   expect(calls("patchSession")).toHaveLength(0);
   typeMessage();
@@ -411,14 +407,13 @@ it("selects execution from the header and agent mode from the composer before cr
     expect(calls("createSessionFromMessage")).toHaveLength(1),
   );
   expect(calls("createSessionFromMessage")[0][1].body).toMatchObject({
-    mode: "ultrabuild",
     execution_mode: "isolated",
   });
   await waitFor(() =>
     expect(
       (
         screen.getByRole("button", {
-          name: "Execution mode",
+          name: "Execution environment",
         }) as HTMLButtonElement
       ).disabled,
     ).toBe(true),
@@ -572,12 +567,10 @@ it("unlocks a rejected first message so the user can edit content and choose a m
   expect(
     (
       screen.getByRole("button", {
-        name: "Execution mode",
+        name: "Execution environment",
       }) as HTMLButtonElement
     ).disabled,
   ).toBe(false);
-  fireEvent.click(screen.getByRole("button", { name: "Agent mode" }));
-  fireEvent.click(screen.getByRole("option", { name: "UltraBuild" }));
   await waitFor(() =>
     expect(
       (
@@ -596,7 +589,7 @@ it("unlocks a rejected first message so the user can edit content and choose a m
   expect(corrected[1].body).toMatchObject({
     model_ref: "provider/chat-model",
     reasoning_effort: "high",
-    mode: "ultrabuild",
+
     input: {
       content_blocks: [{ type: "text", text: "Fix the corrected task" }],
       attachments: ["notes"],

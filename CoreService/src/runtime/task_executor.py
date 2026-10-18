@@ -458,14 +458,16 @@ class TaskExecutor:
                     )
                     from langgraph.types import interrupt
 
-                    from zeekagent.runtime.build_progress import BuildProgressMiddleware
+                    from zeekagent.runtime.implementation_progress import (
+                        ImplementationProgressMiddleware,
+                    )
 
                     async def report_stalled(notice: str) -> str | None:
                         reply = interrupt({"kind": "agent_task_blocked", "message": notice})
                         return str(reply.get("message", "")) if isinstance(reply, dict) else None
 
                     middleware.append(
-                        BuildProgressMiddleware(
+                        ImplementationProgressMiddleware(
                             RunInputService(journal.database),
                             run,
                             report_blocker=report_stalled,
@@ -636,11 +638,7 @@ class TaskExecutor:
                             or self.task_record.result.get("constraint_suspended")
                         )
                     ):
-                        if (
-                            self.task_record.result.get("resumed_after_primary_execution")
-                            or self.task_record.result.get("handoff_suspended")
-                            or self.task_record.result.get("constraint_suspended")
-                        ):
+                        if self.task_record.result.get("constraint_suspended"):
                             from zeekagent.runtime.task_checkpoint_handoff import (
                                 discard_pending_dispatch,
                             )

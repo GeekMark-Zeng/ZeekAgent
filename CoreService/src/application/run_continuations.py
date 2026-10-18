@@ -15,7 +15,6 @@ from zeekagent.domain.runs import Run, RunInput
 from zeekagent.persistence import conversation_tables, execution_tables
 from zeekagent.persistence.continuation_tables import run_continuations
 from zeekagent.persistence.execution_repository import get_invocation
-from zeekagent.persistence.mode_handoff_tables import mode_handoffs
 from zeekagent.persistence.operation_tables import operations
 from zeekagent.persistence.restore_guard import pending_restored_runs, release_restored_run
 from zeekagent.persistence.run_repository import (
@@ -373,12 +372,6 @@ async def claim_continuation(
                     )
                     .where(
                         run_continuations.c.status == "queued",
-                        ~select(mode_handoffs.c.id)
-                        .where(
-                            mode_handoffs.c.source_run_id == run_table.c.id,
-                            mode_handoffs.c.status.not_in(["completed", "failed"]),
-                        )
-                        .exists(),
                         run_table.c.status.in_(
                             ["paused", "recovery_required", "waiting_input", "waiting_approval"]
                         )

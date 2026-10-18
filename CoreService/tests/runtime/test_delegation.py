@@ -47,7 +47,7 @@ async def question_parent(execution):
             {
                 "write_scope": {"scope": "user"},
                 "definition": {
-                    "name": "question-parent",
+                    "name": "zeekagent",
                     "type": "main",
                     "description": "Question routing fixture",
                     "system_prompt": "Delegate the requested investigation.",
@@ -68,4 +68,4 @@ async def question_parent(execution):
         ),
         "question-parent",
     )
-    return "user:question-parent"
+    return "user:zeekagent"

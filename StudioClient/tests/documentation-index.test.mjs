@@ -38,6 +38,21 @@ async function document(root, path, title, status = "current", body = "") {
   return target;
 }
 
+test("expired design documents stay indexed with a current replacement", async (t) => {
+  const root = await fixture(t);
+  await document(root, "execution.md", "Execution policy");
+  await document(
+    root,
+    "history/modes.md",
+    "Retired modes",
+    "expired",
+    "Expired. Read [execution](../execution.md).",
+  );
+  const result = await runDocumentationIndex(root);
+  assert.match(result.content, /\[Retired modes\].*expired/);
+  assert.equal((await runDocumentationIndex(root, { check: true })).count, 2);
+});
+
 test("catalog groups every nested document with its title, status and review date", async (t) => {
   const root = await fixture(t);
   await document(root, "README.md", "Entry");

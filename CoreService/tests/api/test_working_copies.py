@@ -21,7 +21,7 @@ from zeekagent.persistence.workspace_git import CaptureControl
 from zeekagent.runtime.job_dispatcher import JobDispatcher, JobHandler
 
 
-async def create_session(client, root: Path, key="session", mode="deepbuild"):
+async def create_session(client, root: Path, key="session"):
     workspace = await client.post(
         "/api/v1/workspaces",
         json={"root_path": str(root)},
@@ -31,7 +31,6 @@ async def create_session(client, root: Path, key="session", mode="deepbuild"):
     request = {
         "workspace_id": workspace.json()["id"],
         "execution_mode": "trusted_local",
-        "mode": mode,
     }
     response = await seed_session(client, json=request, headers={"Idempotency-Key": key})
     assert response.status_code == 201, response.text
@@ -51,7 +50,10 @@ async def test_session_acceptance_is_idempotent_and_plan_copy_uses_background_ca
     root = tmp_path / "project"
     root.mkdir()
     (root / "file").write_text("at acceptance")
-    response, request = await create_session(client, root, mode="ultrabuild")
+    response, request = await create_session(
+        client,
+        root,
+    )
     replay = await seed_session(client, json=request, headers={"Idempotency-Key": "session"})
     assert replay.json() == response.json()
     copy_id = response.json()["working_copy_id"]

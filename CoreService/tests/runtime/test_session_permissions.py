@@ -86,9 +86,7 @@ async def test_permission_changes_during_model_request_control_the_next_file_dis
     assert (await runs.get(run.id)).status == "succeeded"
 
 
-async def test_session_permission_is_independent_of_another_session(
-    execution, tmp_path
-):
+async def test_session_permission_is_independent_of_another_session(execution, tmp_path):
     runs, driver, other_id, _, config_path, document = execution
     session_id = await workspace_session(execution, tmp_path / "project")
     resources = ResourceService(runs.database)

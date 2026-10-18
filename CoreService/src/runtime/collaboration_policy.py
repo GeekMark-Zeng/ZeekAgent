@@ -25,11 +25,34 @@ READ_TOOLS = frozenset(
     }
 )
 WRITE_TOOLS = frozenset({"write_file", "edit_file", "delete_file"})
+COORDINATION_TOOLS = frozenset(
+    {
+        "start_agent_task",
+        "get_agent_tasks",
+        "wait_agent_tasks",
+        "reply_agent_task",
+        "cancel_agent_task",
+        "send_agent_task_message",
+    }
+)
+
+
+def workflow_coordination_allowed(configuration: RunConfiguration, tool: str) -> bool:
+    """Recognize a workflow main node without granting delegation to admitted workers."""
+    if (
+        not getattr(configuration, "workflow_parent", False)
+        or configuration.task_binding is not None
+        or configuration.delegation_task_id is not None
+        or tool not in COORDINATION_TOOLS
+    ):
+        return False
+    definition = configuration.execution_definition
+    return definition is not None and definition.type == "main"
 
 
 def check_collaboration_tool(configuration: RunConfiguration, tool: str) -> None:
     """Apply the root policy to all child dispatch paths, including workflow agent nodes."""
-    if configuration.collaboration_mode == "none":
+    if not configuration.task_scope_required:
         return
     is_child = (
         configuration.parent_agent_binding is not None
@@ -38,10 +61,12 @@ def check_collaboration_tool(configuration: RunConfiguration, tool: str) -> None
     )
     if not is_child:
         return
+    if workflow_coordination_allowed(configuration, tool):
+        return
     if tool in READ_TOOLS:
         return
     if (
-        configuration.collaboration_mode == "ultrabuild"
+        configuration.task_scope_required
         and configuration.delegation_task_id is not None
         and configuration.delegation_epoch is not None
         and configuration.delegated_write_paths

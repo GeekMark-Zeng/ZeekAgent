@@ -21,7 +21,9 @@ async def pause(app):
     claimed = await app.state.runs.claim("paused-session")
     async with app.state.connections.business.transaction() as transaction:
         admission = await admit_development(
-            transaction.connection, session_id=run.session_id, run_id=run.id, mode="ultrabuild"
+            transaction.connection,
+            session_id=run.session_id,
+            run_id=run.id,
         )
         await activate_development_execution(
             transaction.connection, admission.development_id, run.id, admission.execution_epoch
@@ -175,7 +177,8 @@ async def test_new_work_after_stop_is_still_rejected_by_final_delete_check(app, 
         TurnCreate.model_validate(
             {
                 "input": {"content_blocks": [{"type": "text", "text": "New request"}]},
-                "development_action": "new",
+                "development_action": "continue",
+                "development_id": run.development_id,
             }
         ),
         "new-work",

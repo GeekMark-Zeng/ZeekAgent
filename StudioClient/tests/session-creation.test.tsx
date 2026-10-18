@@ -17,15 +17,11 @@ import { ServiceError } from "../src/bridge/protocol";
 
 function clientContext(...args: Parameters<typeof baseContext>) {
   const context = baseContext(...args);
-  context.api.set(
-    "getServiceSettings",
-    {},
-    { version: 1, default_agent: "build" },
-  );
+  context.api.set("getServiceSettings", {}, { version: 1 });
   context.api.set(
     "getWorkspaceConfiguration",
     { path: { workspace_id: "ws_alpha" } },
-    { effective: { default_agent: "build" } },
+    { effective: {} },
   );
   return context;
 }
@@ -112,7 +108,7 @@ it("offers named workspaces and carries the selected folder into the new session
   expect(context.closeDialog).toHaveBeenCalled();
 });
 
-it("allows a workspace-free isolated session with explicit agent and model", async () => {
+it("allows a workspace-free isolated session with explicit model", async () => {
   localStorage.setItem(
     "zeek-studio-appearance",
     JSON.stringify({ language: "en" }),
@@ -141,17 +137,17 @@ it("allows a workspace-free isolated session with explicit agent and model", asy
   fireEvent.change(screen.getByRole("combobox", { name: "Workspace" }), {
     target: { value: "" },
   });
-  fireEvent.change(screen.getByRole("combobox", { name: "Execution mode" }), {
-    target: { value: "isolated" },
-  });
+  fireEvent.change(
+    screen.getByRole("combobox", { name: "Execution environment" }),
+    {
+      target: { value: "isolated" },
+    },
+  );
   expect(screen.queryByRole("textbox", { name: "Title" })).toBeNull();
   fireEvent.change(screen.getByRole("textbox", { name: "First message" }), {
     target: { value: "Inspect this module" },
   });
-  fireEvent.click(screen.getByText("Agent and model"));
-  fireEvent.change(screen.getByPlaceholderText("Use workspace default"), {
-    target: { value: "architect" },
-  });
+  fireEvent.click(screen.getByText("Model", { selector: "summary" }));
   fireEvent.change(screen.getByLabelText(/Model/), {
     target: { value: "provider_alpha/custom-model" },
   });
@@ -166,7 +162,7 @@ it("allows a workspace-free isolated session with explicit agent and model", asy
           input: {
             content_blocks: [{ type: "text", text: "Inspect this module" }],
           },
-          mode: "architect",
+
           model_ref: "provider_alpha/custom-model",
           permission_level: "workspace_full",
           reasoning_effort: null,

@@ -40,7 +40,7 @@ async def reviewed_command(execution, tmp_path, *, background=False, code=None):
             {
                 "write_scope": {"scope": "user"},
                 "definition": {
-                    "name": "deepbuild",
+                    "name": "zeekagent",
                     "type": "main",
                     "extends": "builtin",
                     "permission": "full",

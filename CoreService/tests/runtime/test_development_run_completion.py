@@ -37,7 +37,10 @@ async def test_continued_reply_cannot_erase_unmet_verification_or_release_files(
     execution, tmp_path, continuation
 ):
     runs, driver, session, *_ = execution
-    await accept(runs, session, mode="ultrabuild")
+    await accept(
+        runs,
+        session,
+    )
     original = await runs.claim("first-segment")
     async with runs.database.transaction() as transaction:
         await reserve_paths(
@@ -49,7 +52,6 @@ async def test_continued_reply_cannot_erase_unmet_verification_or_release_files(
         runs,
         session,
         "follow-up",
-        mode="ultrabuild",
         development_action="continue",
         development_id=original.development_id,
     )
@@ -82,7 +84,6 @@ async def test_continued_reply_cannot_erase_unmet_verification_or_release_files(
             runs,
             session,
             "verify-later",
-            mode="ultrabuild",
             development_action="continue",
             development_id=original.development_id,
         )
@@ -99,13 +100,16 @@ async def test_continued_reply_cannot_erase_unmet_verification_or_release_files(
 
 async def test_independent_goal_does_not_inherit_old_verification_obligations(execution):
     runs, driver, session, *_ = execution
-    await accept(runs, session, mode="ultrabuild")
+    await accept(
+        runs,
+        session,
+    )
     original = await runs.claim("first-segment")
     await driver.journal.phase(original.id, original.generation, required_phase())
     await runs.finish(original.id, original.generation, "succeeded")
     async with runs.database.transaction() as transaction:
         await abandon_development(transaction.connection, original.development_id)
-    await accept(runs, session, "new-goal", mode="ultrabuild", development_action="new")
+    await accept(runs, session, "new-goal", development_action="new")
     current = await runs.claim("new-goal-segment")
     assert current.development_id != original.development_id
     await driver.journal.phase(
@@ -121,7 +125,10 @@ async def test_interrupted_verification_without_report_requires_later_complete_e
     execution, evidence
 ):
     runs, driver, session, *_ = execution
-    await accept(runs, session, mode="ultrabuild")
+    await accept(
+        runs,
+        session,
+    )
     original = await runs.claim("interrupted-segment")
     interrupted = (
         required_phase(status="passed").model_copy(update={"status": "failed"})
@@ -152,7 +159,6 @@ async def test_interrupted_verification_without_report_requires_later_complete_e
             runs,
             session,
             key,
-            mode="ultrabuild",
             development_action="continue",
             development_id=original.development_id,
         )
@@ -166,7 +172,10 @@ async def test_interrupted_verification_without_report_requires_later_complete_e
 @pytest.mark.parametrize("repaired", [False, True])
 async def test_latest_verification_outcome_controls_task_completion(execution, repaired):
     runs, driver, session, *_ = execution
-    await accept(runs, session, mode="ultrabuild")
+    await accept(
+        runs,
+        session,
+    )
     source = await runs.claim("source")
     await driver.journal.phase(
         source.id,
@@ -196,7 +205,10 @@ async def test_latest_verification_outcome_controls_task_completion(execution, r
 
 async def test_restart_settles_queued_cancellation_so_task_can_be_explicitly_abandoned(execution):
     runs, _, session, *_ = execution
-    source = await accept(runs, session, mode="ultrabuild")
+    source = await accept(
+        runs,
+        session,
+    )
     await runs.cancel(
         source.id,
         RunCancel(expected_version=source.version, expected_generation=source.generation),

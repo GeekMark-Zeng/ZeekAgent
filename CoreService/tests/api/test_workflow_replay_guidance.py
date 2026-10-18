@@ -55,7 +55,7 @@ async def test_replay_applies_only_guidance_before_the_selected_checkpoint(
         second=second,
         generate={
             "type": "agent",
-            "agent_ref": "builtin:deepbuild",
+            "agent_ref": "builtin:zeekagent",
             "model_ref": None,
             "input_schema": inputs,
             "output_schema": outputs,

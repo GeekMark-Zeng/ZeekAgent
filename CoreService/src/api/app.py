@@ -40,7 +40,6 @@ from zeekagent.api.middleware import (
     LocalAccessMiddleware,
     apply_transport_headers,
 )
-from zeekagent.api.mode_handoffs import router as mode_handoffs_router
 from zeekagent.api.operations import router as operations_router
 from zeekagent.api.processes import router as processes_router
 from zeekagent.api.providers import router as providers_router
@@ -80,7 +79,6 @@ from zeekagent.application.mcp_connections import McpConnectionService
 from zeekagent.application.mcp_servers import McpServerService
 from zeekagent.application.memories import MemoryService
 from zeekagent.application.memory_extraction import MemoryExtractionService
-from zeekagent.application.mode_handoffs import ModeSwitchService
 from zeekagent.application.model_discovery import ModelDiscovery
 from zeekagent.application.operations import OperationService
 from zeekagent.application.plugins import PluginService
@@ -302,7 +300,6 @@ def create_app(
                     connections.business,
                     app.state.working_copies.allocate,
                     verify_agent=app.state.agents.validate_main,
-                    default_mode=app.state.settings_service.default_agent,
                 ),
                 app.state.runs,
                 RunConfigurationResolver(
@@ -320,7 +317,6 @@ def create_app(
                     connections.business,
                     app.state.working_copies.allocate,
                     verify_agent=app.state.agents.validate_main,
-                    default_mode=app.state.settings_service.default_agent,
                 ),
                 app.state.fork_previews,
                 app.state.exports,
@@ -513,9 +509,6 @@ def create_app(
                     app.state.runs, driver, max_workers=settings.limits.concurrent_model_requests
                 )
                 await dispatcher.start()
-            app.state.mode_switches = ModeSwitchService(app.state.runs, connections.saver, driver)
-            if start_executor:
-                await app.state.mode_switches.start()
             app.state.dispatcher = dispatcher
             app.state.task_scheduler = driver.task_scheduler if driver is not None else None
             app.state.job_dispatcher = job_dispatcher
@@ -546,8 +539,6 @@ def create_app(
             yield
         finally:
             try:
-                if hasattr(app.state, "mode_switches"):
-                    await app.state.mode_switches.close()
                 if dispatcher is not None:
                     await dispatcher.stop()
                 if hasattr(app.state, "processes"):
@@ -601,7 +592,6 @@ def create_app(
     app.include_router(credentials_router)
     app.include_router(events_router)
     app.include_router(runs_router)
-    app.include_router(mode_handoffs_router)
     app.include_router(developments_router)
     app.include_router(execution_router)
     app.include_router(providers_router)

@@ -1,0 +1,100 @@
+/api/v1/sessions/{session_id}/developments:
+  get:
+    operationId: listSessionDevelopments
+    tags:
+    - Runs
+    summary: List development tasks belonging to this session
+    description: List development tasks belonging to this session.
+    security: []
+    parameters:
+    - name: session_id
+      in: path
+      required: true
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Id
+    responses:
+      '200':
+        description: Successful response.
+        headers:
+          X-Request-ID:
+            $ref: ../openapi.yaml#/components/headers/RequestId
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/DevelopmentPage
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error400
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error403
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error404
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Error409
+      '412':
+        $ref: ../openapi.yaml#/components/responses/Error412
+      '422':
+        $ref: ../openapi.yaml#/components/responses/Error422
+      '428':
+        $ref: ../openapi.yaml#/components/responses/Error428
+      '429':
+        $ref: ../openapi.yaml#/components/responses/Error429
+      '500':
+        $ref: ../openapi.yaml#/components/responses/Error500
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error503
+/api/v1/developments/{development_id}/abandon:
+  post:
+    operationId: abandonDevelopment
+    tags:
+    - Runs
+    summary: Abandon a settled development task
+    description: Explicitly abandon this task after runs and effects are settled. If-Match targets the
+      development revision. Preserves file ownership history and does not automatically stop processes
+      or cancel unresolved effects.
+    security: []
+    parameters:
+    - name: development_id
+      in: path
+      required: true
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Id
+    - $ref: ../openapi.yaml#/components/parameters/IfMatch
+    - $ref: ../openapi.yaml#/components/parameters/IdempotencyKey
+    responses:
+      '400':
+        $ref: ../openapi.yaml#/components/responses/Error400
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error403
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error404
+      '409':
+        $ref: ../openapi.yaml#/components/responses/Error409
+      '412':
+        $ref: ../openapi.yaml#/components/responses/Error412
+      '422':
+        $ref: ../openapi.yaml#/components/responses/Error422
+      '428':
+        $ref: ../openapi.yaml#/components/responses/Error428
+      '429':
+        $ref: ../openapi.yaml#/components/responses/Error429
+      '500':
+        $ref: ../openapi.yaml#/components/responses/Error500
+      '503':
+        $ref: ../openapi.yaml#/components/responses/Error503
+      '200':
+        description: Successful response.
+        headers:
+          X-Request-ID:
+            $ref: ../openapi.yaml#/components/headers/RequestId
+          ETag:
+            $ref: ../openapi.yaml#/components/headers/ETag
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/Development
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: ../openapi.yaml#/components/schemas/DevelopmentAbandon

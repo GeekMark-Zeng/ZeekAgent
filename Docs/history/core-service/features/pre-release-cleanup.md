@@ -1,11 +1,13 @@
 ---
-status: historical
+status: expired
 reviewed: 2026-10-13
 ---
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
 # 发布前兼容代码清理
+
+> **已过期（2026-10-19）**：本文保留旧 Build／UltraBuild 阶段的设计、实现或验收证据。ZeekAgent 现已统一为唯一执行体系，本文不能作为当前功能或执行规则。请以[新的设计与实现入口](../../../design/architecture/agent-execution.md)为准。
 
 2026-10-12。应用尚未正式发布，按用户确认，仅支持当前配置、执行和数据库格式。首次清理按当时授权保留旧数据文件，使用独立的干净目录验证；后续用户明确授权删除旧数据并修复流式存储放大，结果见下文及[流式消息存储与搜索去重](../../../implementation/core-service/stream-storage.md)。
 

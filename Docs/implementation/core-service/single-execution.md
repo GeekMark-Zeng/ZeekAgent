@@ -1,0 +1,76 @@
+---
+status: current
+reviewed: 2026-10-19
+---
+
+# ZeekAgent 唯一执行体系：代码实现
+
+本说明对应[唯一执行设计](../../design/architecture/agent-execution.md)。当前实现统一使用原 UltraBuild 的行为，不再提供 Build 或 Agent 模式切换。
+
+## 主 Agent 与配置冻结
+
+| 职责 | 源码入口 | 当前实现 |
+|---|---|---|
+| 内置主 Agent | `CoreService/src/builtin/agents.py` | `definitions()` 仅返回 `zeekagent`，保留协调、模块交付、验证、文件及工作流工具 |
+| 唯一执行提示词 | `CoreService/src/builtin/execution_prompt.py` | 组合共享 Coding 指导和动态并行规则，不再拼接模式分支 |
+| 共享职责指导 | `CoreService/src/builtin/coding_prompts.py` | 主 Agent、通用任务和验证提示词按职责组织 |
+| 解析当前主 Agent | `CoreService/src/configuration/runtime.py` | 会话固定解析 `zeekagent`，保留同名声明解析和来源身份冻结 |
+| 冻结运行输入 | `CoreService/src/domain/runs.py` | `RunConfiguration` 保留模型绑定、权限、工具、任务身份和快照，不再保存模式或模式交接上下文 |
+| 新会话和运行接收 | `application/session_starts.py`、`application/runs.py` | 在事务内接收输入并建立任务身份；不读取默认模式 |
+
+内部现有的 `task_scope_required` 表示当前执行是否需要任务身份及归属边界，它不是可选择模式。普通会话启用此边界。独立工作流先通过 `conversation=False` 解析节点权限，再由 `WorkflowRunService` 根据节点是否声明任务协调工具接入任务服务。会话调用的工作流继续继承父级约束。
+
+明确声明协调工具的工作流主节点可调用原任务服务；`workflow_coordination_allowed()` 只识别运行时设置的工作流主节点身份，拒绝已有委派任务身份。此例外仅覆盖协调工具，不允许 Shell、任意写入或嵌套工作流绕过隔离；工作节点仍不能再次委派，节点与祖先的权限交集仍执行。
+
+## 主图与后台任务
+
+`runtime/driver.py` 负责模型资源、原生图、事件投影、取消和安全恢复。`runtime/main_graph.py` 组织上下文、意图、执行、验证/修复和答复。删除模式交接不改变这些阶段的质量职责。
+
+主图使用 LangGraph 的状态、检查点、中断和继续机制；后台任务由 `agent_task_scheduler.py`、`agent_task_coordinator.py`、`agent_task_tools.py` 运行。用户提问、权限确认或子任务等待仍保存到各自原生恢复边界，不新建一个“切换目标运行”。
+
+`application/development_routing.py` 继续识别新目标与延续目标，`persistence/development_repository.py` 保留开发目标、执行 epoch、预留与结算。执行 epoch 不再绑定某种模式，而是继续防止过期运行或租约写入。
+
+## 通用工作合同和文件安全
+
+`domain/agent_tasks.py` 的 `AgentTaskContract` 使用 `analysis`、`implementation`、`verification` 区分职责，并通过所需能力、验收要求、排除目标、依赖和精确写文件清单约束任务。它不代表固定内置角色。
+
+`runtime/task_bindings.py` 编译任务提示词及允许工具；`runtime/collaboration_policy.py` 在调度时阻止越权工具。`task_file_policy.py`、`persistence/file_ownership.py`、工作副本和操作账本继续检查路径、归属、epoch、活跃租约、原子写入及副作用状态。
+
+`AgentTaskTools.start()` 对服务托管验证额外检查合同用途，只接受 `verification` 合同；它不能以验证身份承接带写权限的实现合同。普通协调者仍可按原有文件归属和能力规则启动实现任务。
+
+实现交付、候选环境与集成继续使用 `runtime/task_delivery.py`、`runtime/task_publication.py` 等现有机制；没有引入另一套临时目录或补丁协议。主 Agent 与子任务仍不能并发覆盖同一归属文件。
+
+## 模块验证、回执和恢复
+
+`runtime/module_pipeline.py` 与相关 guard 保留依赖调度、交付版本、局部检查、集成检查和原任务范围内的修复。`verification_stage.py` 保留并行只读检查、适用门禁和有界策略恢复；删除的只是跨模式搬运报告与修复计数的代码。正常检查点中的状态仍由原图保存和恢复。
+
+`verification_delta.py`、`review_sources.py`、`verification_reuse.py`、`scoped_receipt_reuse.py` 等现有机制继续按输入身份复用检查与已观察源码。完整可见的分页证据按同一文件摘要合并；预览、压缩历史和输入变化不能冒充当前完整源码。
+
+共享的重复观察保护改名为 `runtime/implementation_progress.py`，工作流能力校验改名为 `runtime/workflow_capabilities.py`。两者继续用于唯一执行体系；保留有界循环保护和受控工作流边界，不保留旧 Build 分支。
+
+操作的逻辑身份及结果仍由 `application/operations.py` 管理。删除了仅为跨模式转移待审批操作而存在的绑定逻辑，原任务内的审批、中断后原工具继续、已完成结果复用和未知结果拦截仍然存在。
+
+## 已删除内容
+
+- `builtin/build_mode_prompts.py` 及双主 Agent 构造循环。
+- `domain/mode_handoffs.py`、`api/mode_handoffs.py`。
+- `application/mode_handoffs.py`、`mode_handoff_configuration.py`、`mode_handoff_commit.py`、`mode_handoff_inputs.py`。
+- 模式交接的两张表、repository、后台服务、调度拦截器及 `handoff_intent.py`。
+- `runtime/build_mode_transition.py`，以及只用于模式切换的临时主 Agent 执行权表和访问分支。
+- 旧 Build 独有的 `bounded_repair` 图和原始变更文件集裁剪分支；修复统一使用原受控主 Agent 路径。
+- 会话、运行、开发目标中的模式字段；配置中的 `default_agent`、`collaboration_mode` 和跨模式交接信息。
+- `/build` 命令、模式专用客户端组件、翻译、图标映射、样式和相应旧测试。
+
+普通的任务接管、文件归属表、开发执行表和操作恢复没有删除。沙箱环境、Provider 认证等无关的 `mode` 字段保留。
+
+## 客户端与契约
+
+`Composer`、`ComposerSettings`、`SessionFields` 和 `SettingsPage` 不再读取或提交模式，也不再轮询交接状态。工作流新节点的默认引用改为 `builtin:zeekagent`，上下文主 Agent 显示为 ZeekAgent。
+
+维护后的 OpenAPI 为 `1.0.0-rc.88`。JSON/YAML、TypeScript 模型、验证器、Rust 操作表和字段目录统一从当前契约更新。具体删除的操作与请求字段见[接口说明](../../reference/api/single-execution.md)。
+
+## 开发数据及验证
+
+`persistence/database_schema.py` 使用 `current-9`。旧格式检查在服务打开数据库时拦截，不进行静默字段转换或旧检查点兼容执行。开发客户端使用正常默认启动方式，数据初始化范围仅为默认 `core-dev` 目录；项目源码、ZeekTest 和其他工作区目录不在清理范围内。
+
+本次验证结果、构建和启动证据统一记录在[实施验收](../../verification/core-service/single-execution-2026-10-19.md)。本地测试通过不等于重新验证了所有真实供应商、沙箱平台或长任务性能。

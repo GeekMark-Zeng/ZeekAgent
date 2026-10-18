@@ -1,9 +1,11 @@
 ---
-status: current
+status: expired
 reviewed: 2026-10-18
 ---
 
 # 当前决策与历史方案替代关系
+
+> **已过期（2026-10-19）**：本文保留旧 Build／UltraBuild 阶段的设计、实现或验收证据。ZeekAgent 现已统一为唯一执行体系，本文不能作为当前功能或执行规则。请以[新的设计与实现入口](../architecture/agent-execution.md)为准。
 
 本页把原D01–D74台账和之后讨论连到当前实现，帮助读者判断哪项决定仍有效、哪项已被用户后续选择替代。原问题、答案与编号保留在[原始决策台账](original-decisions.md)，不把当时的已确认答案改写成今日答案；本页的主题分组不是新增用户答复或伪造D编号。
 
@@ -72,4 +74,4 @@ reviewed: 2026-10-18
 
 - [原始需求](../requirements/pre-design.md)、[需求ID覆盖](../requirements/requirements-coverage.md)、[最初技术讨论](../../history/design/technical-stack-initial.md)。
 - [服务实施记录](../../history/core-service/implementation.md)、[客户端实施记录](../../history/studio-client/implementation.md)、[跨项目时间线](../../history/TIMELINE.md)。
-- 关键当前代码：[Agent定义](../../../CoreService/src/builtin/agents.py)、[任务身份](../../../CoreService/src/domain/developments.py)、[归属](../../../CoreService/src/persistence/file_ownership.py)、[交接事务](../../../CoreService/src/application/mode_handoff_commit.py)、[原负责人恢复](../../../CoreService/src/runtime/build_mode_transition.py)。
+- 关键当前代码：[Agent定义](../../../CoreService/src/builtin/agents.py)、[任务身份](../../../CoreService/src/domain/developments.py)、[归属](../../../CoreService/src/persistence/file_ownership.py)、交接事务（旧引用 `../../../CoreService/src/application/mode_handoff_commit.py`，本次已移除）、原负责人恢复（旧引用 `../../../CoreService/src/runtime/build_mode_transition.py`，本次已移除）。

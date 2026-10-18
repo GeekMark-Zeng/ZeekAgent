@@ -68,7 +68,7 @@ vi.mock("../src/state/use-run-stream", () => ({
       {
         id: "main",
         kind: "main_agent",
-        agent_ref: "builtin:deepbuild",
+        agent_ref: "builtin:zeekagent",
         status: "succeeded",
       },
       {

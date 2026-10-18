@@ -237,7 +237,6 @@ class AgentTaskCoordinator:
             raise
         except Exception as error:
             from zeekagent.runtime.failure_diagnostics import execution_failure_diagnostic
-            from zeekagent.runtime.mode_handoff_guard import ModeHandoffBoundary
 
             if (
                 lease is not None
@@ -272,24 +271,11 @@ class AgentTaskCoordinator:
                 and error.code == ErrorCode.OPERATION_RESULT_UNKNOWN
                 else "cancelled"
                 if task.status == "cancelling"
-                else "blocked"
-                if isinstance(error, ModeHandoffBoundary)
                 else "failed",
                 result={
                     **task.result,
-                    "summary": str(error)[:2000]
-                    if isinstance(error, ModeHandoffBoundary)
-                    else diagnostic.message[:2000],
-                    **(
-                        {"error": diagnostic.model_dump(mode="json")}
-                        if not isinstance(error, ModeHandoffBoundary)
-                        else {}
-                    ),
-                    **(
-                        {"handoff_suspended": True}
-                        if isinstance(error, ModeHandoffBoundary)
-                        else {}
-                    ),
+                    "summary": diagnostic.message[:2000],
+                    "error": diagnostic.model_dump(mode="json"),
                 },
                 mutation=self.settle_result if lease is not None else None,
             )
@@ -380,9 +366,7 @@ class AgentTaskCoordinator:
                         "allowed_actions": ["reply_agent_task"],
                     },
                 )
-            main_acceptance = action == "accept" and bool(
-                task.result.get("main_takeover") or task.result.get("temporary_main")
-            )
+            main_acceptance = action == "accept" and bool(task.result.get("main_takeover"))
             allowed = (
                 {"cancelled", "accepted", "blocked"}
                 if main_acceptance
@@ -390,9 +374,7 @@ class AgentTaskCoordinator:
                 if action == "accept"
                 else {"succeeded", "accepted", "blocked", "failed", "cancelled"}
             )
-            if (
-                task.result.get("main_takeover") or task.result.get("temporary_main")
-            ) and action == "resume":
+            if (task.result.get("main_takeover")) and action == "resume":
                 raise ServiceError(
                     ErrorCode.PERMISSION_DENIED,
                     "Main has permanently taken over this task's files.",

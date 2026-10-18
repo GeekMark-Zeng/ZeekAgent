@@ -24,7 +24,6 @@ from zeekagent.persistence.provider_tables import providers
 from zeekagent.persistence.transactions import Database, Transaction
 
 DESCRIPTIONS = {
-    "build": "Select the Build agent for subsequent turns.",
     "model": "Select the session model for subsequent turns.",
     "tree": "Read the session tree.",
     "fork": "Preview an isolated fork from a saved message.",

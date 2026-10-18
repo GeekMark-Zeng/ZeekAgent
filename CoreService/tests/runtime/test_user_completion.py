@@ -128,7 +128,7 @@ async def test_numbered_finish_answer_does_not_restart_a_background_child(execut
     from zeekagent.persistence.agent_task_repository import AgentTaskRepository
 
     runs, driver, *_ = execution
-    session = await workspace_session(execution, tmp_path / "stop-project", "ultrabuild")
+    session = await workspace_session(execution, tmp_path / "stop-project")
     accepted = await accept(runs, session)
     started = asyncio.Event()
     child_calls = parent_calls = 0

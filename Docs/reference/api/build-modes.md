@@ -1,9 +1,11 @@
 ---
-status: current
+status: expired
 reviewed: 2026-10-16
 ---
 
 # 开发任务与安全模式切换（当前契约）
+
+> **已过期（2026-10-19）**：本文保留旧 Build／UltraBuild 阶段的设计、实现或验收证据。ZeekAgent 现已统一为唯一执行体系，本文不能作为当前功能或执行规则。请以[新的设计与实现入口](../../design/architecture/agent-execution.md)为准。
 
 当前采用[通用工作 Agent](../../implementation/core-service/generic-work-agents.md)，删除固定子角色和同步委派，保留以下安全模式交接接口。本页说明已确认的接口契约；整体产品规则见[最终设计](../../design/architecture/build-modes.md)。2026-10-12 更新：当前任务切换成功后，同一会话的后续任务继承目标模式；工作区权限保持独立。
 

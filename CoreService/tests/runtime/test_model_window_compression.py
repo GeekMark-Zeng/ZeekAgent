@@ -12,7 +12,7 @@ from zeekagent.application.resources import ResourceService
 from zeekagent.domain.resources import ContentBlock, SessionCreate
 
 
-async def test_ultrabuild_does_not_summarize_history_that_fits_its_configured_window(execution):
+async def test_zeekagent_does_not_summarize_history_that_fits_its_configured_window(execution):
     runs, driver, _, requests, path, document = execution
     profile = document["providers"]["test"]["definition"]["model_profiles"][0]
     profile.update(context_window_tokens=1000000, max_output_tokens=384000)
@@ -20,7 +20,6 @@ async def test_ultrabuild_does_not_summarize_history_that_fits_its_configured_wi
     created = await ResourceService(runs.database).create_session(
         SessionCreate(
             workspace_id=None,
-            mode="ultrabuild",
             permission_level="full",
             execution_mode="trusted_local",
         ),

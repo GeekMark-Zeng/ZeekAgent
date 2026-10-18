@@ -90,7 +90,7 @@ function setup() {
       <ClientTestContext value={context}>
         <section className="chat-pane">
           <Composer
-            session={{ id: crypto.randomUUID(), version: 1, mode: "build" }}
+            session={{ id: crypto.randomUUID(), version: 1 }}
             run={{}}
             onRun={() => {}}
           />

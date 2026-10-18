@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ZeekAgent CoreService API
-  version: 1.0.0-rc.87
+  version: 1.0.0-rc.88
   description: Design contract for the local single-user ZeekAgent core service. The running service exports
     its implemented subset separately at /openapi.json. Client authentication is not used; loopback, Host
     and browser Origin restrictions still apply. Python/JS workflow code nodes, PTY, master-password unlock,
@@ -294,14 +294,10 @@ paths:
     $ref: ./paths/jobs.yaml#/~1api~1v1~1jobs~1{job_id}~1operations
   /api/v1/jobs/{job_id}/resume:
     $ref: ./paths/jobs.yaml#/~1api~1v1~1jobs~1{job_id}~1resume
-  /api/v1/runs/{run_id}/switch-mode:
-    $ref: ./paths/build-modes.yaml#/~1api~1v1~1runs~1{run_id}~1switch-mode
-  /api/v1/runs/{run_id}/mode-switch:
-    $ref: ./paths/build-modes.yaml#/~1api~1v1~1runs~1{run_id}~1mode-switch
   /api/v1/sessions/{session_id}/developments:
-    $ref: ./paths/build-modes.yaml#/~1api~1v1~1sessions~1{session_id}~1developments
+    $ref: ./paths/developments.yaml#/~1api~1v1~1sessions~1{session_id}~1developments
   /api/v1/developments/{development_id}/abandon:
-    $ref: ./paths/build-modes.yaml#/~1api~1v1~1developments~1{development_id}~1abandon
+    $ref: ./paths/developments.yaml#/~1api~1v1~1developments~1{development_id}~1abandon
   /api/v1/developments/{development_id}/agent-tasks:
     $ref: paths/agent-tasks.yaml#/~1api~1v1~1developments~1{development_id}~1agent-tasks
   /api/v1/agent-tasks/{task_id}/messages:
@@ -948,16 +944,12 @@ components:
       $ref: ./schemas/provider-options.yaml#/CloudIdentityOptions
     SessionDeleteJobResult:
       $ref: schemas/jobs.yaml#/SessionDeleteJobResult
-    RunModeSwitch:
-      $ref: ./schemas/build-modes.yaml#/RunModeSwitch
-    ModeSwitch:
-      $ref: ./schemas/build-modes.yaml#/ModeSwitch
     Development:
-      $ref: ./schemas/build-modes.yaml#/Development
+      $ref: ./schemas/developments.yaml#/Development
     DevelopmentPage:
-      $ref: ./schemas/build-modes.yaml#/DevelopmentPage
+      $ref: ./schemas/developments.yaml#/DevelopmentPage
     DevelopmentAbandon:
-      $ref: ./schemas/build-modes.yaml#/DevelopmentAbandon
+      $ref: ./schemas/developments.yaml#/DevelopmentAbandon
     AgentTask:
       $ref: schemas/agent-tasks.yaml#/AgentTask
     AgentTaskCancel:

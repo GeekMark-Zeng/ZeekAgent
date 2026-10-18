@@ -54,7 +54,6 @@ async def execution(tmp_path):
         SessionCreate(
             workspace_id=None,
             execution_mode="trusted_local",
-            mode="deepbuild",
             permission_level="full",
         ),
         "session",

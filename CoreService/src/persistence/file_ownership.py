@@ -17,7 +17,6 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.integrations.file_reads import ReadOnlyFiles
 from zeekagent.persistence.blobs import content_digest
 from zeekagent.persistence.development_files import reserve_paths
-from zeekagent.persistence.development_tables import development_file_executors
 from zeekagent.persistence.file_ownership_tables import file_ownership
 from zeekagent.persistence.workspace_git import CaptureControl
 
@@ -62,16 +61,6 @@ async def records(
         )
     )
     rows = [dict(row) for row in values.mappings()]
-    temporary = set(
-        await connection.scalars(
-            select(development_file_executors.c.task_id).where(
-                development_file_executors.c.development_id == development_id,
-                development_file_executors.c.temporary_main == 1,
-            )
-        )
-    )
-    for row in rows:
-        row["temporary_main"] = row["task_id"] in temporary
     if any(row["root_key"] != current_root for row in rows):
         raise conflict("The development workspace identity changed; reconcile its file ownership.")
     return rows
@@ -128,11 +117,7 @@ async def activate_files(
     ]
     for row in selected:
         same = row["active"] and row["epoch"] == epoch and row["invocation_id"] == invocation_id
-        if (
-            row["main_takeover"]
-            or row["temporary_main"]
-            or (not same and (row["active"] or epoch <= row["epoch"]))
-        ):
+        if row["main_takeover"] or (not same and (row["active"] or epoch <= row["epoch"])):
             raise conflict("The file lease is active, stale, or has been taken over by main.")
         exact_path(root, row["path"])
     await reserve_paths(
@@ -222,14 +207,11 @@ async def require_write(
             row["task_id"] != task_id
             or not row["active"]
             or row["main_takeover"]
-            or row["temporary_main"]
             or row["invocation_id"] != invocation_id
             or row["epoch"] != epoch
         ):
             raise conflict("The task's file write lease is no longer valid.")
-    elif any(
-        row["active"] or not (row["main_takeover"] or row["temporary_main"]) for row in selected
-    ):
+    elif any(row["active"] or not row["main_takeover"] for row in selected):
         raise conflict("Resume the original file owner or explicitly take over the settled task.")
     await reserve_paths(connection, development_id, root, [key], task_id or "main")
 
@@ -250,9 +232,7 @@ async def accept_main_files(
     selected = [
         row for row in await records(connection, development_id, root) if row["task_id"] == task_id
     ]
-    if any(
-        row["active"] or not (row["main_takeover"] or row["temporary_main"]) for row in selected
-    ):
+    if any(row["active"] or not row["main_takeover"] for row in selected):
         raise conflict("Only settled files taken over by main can publish main acceptance.")
     files = ReadOnlyFiles(root)
     for row in selected:
@@ -271,48 +251,4 @@ async def accept_main_files(
                 file_ownership.c.path_key == row["path_key"],
             )
             .values(settled_digest=digest)
-        )
-
-
-async def temporary_main_execution(
-    connection: AsyncConnection, development_id: str, task_id: str, root: Path, *, enabled: bool
-) -> None:
-    """Change the executor without changing the original developer's ownership."""
-    selected = [
-        row for row in await records(connection, development_id, root) if row["task_id"] == task_id
-    ]
-    if any(row["active"] for row in selected):
-        raise conflict("Settle the original developer before transferring temporary execution.")
-    if enabled and any(row["main_takeover"] for row in selected):
-        return
-    await reserve_paths(
-        connection,
-        development_id,
-        root,
-        [row["path_key"] for row in selected],
-        "main" if enabled else task_id,
-    )
-    previous = await connection.scalar(
-        select(development_file_executors.c.revision).where(
-            development_file_executors.c.development_id == development_id,
-            development_file_executors.c.task_id == task_id,
-        )
-    )
-    if previous is None:
-        await connection.execute(
-            insert(development_file_executors).values(
-                development_id=development_id,
-                task_id=task_id,
-                temporary_main=int(enabled),
-                revision=1,
-            )
-        )
-    else:
-        await connection.execute(
-            update(development_file_executors)
-            .where(
-                development_file_executors.c.development_id == development_id,
-                development_file_executors.c.task_id == task_id,
-            )
-            .values(temporary_main=int(enabled), revision=previous + 1)
         )

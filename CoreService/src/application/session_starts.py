@@ -123,9 +123,7 @@ class SessionStartService:
                     Path(workspace["canonical_root"]), workspace["root_identity"]
                 )
                 workspace_version = workspace["version"]
-            seed_values = request.model_dump(exclude={"input", "mode"})
-            if request.mode is not None:
-                seed_values["mode"] = request.mode
+            seed_values = request.model_dump(exclude={"input"})
             seed = SessionCreate.model_validate(seed_values)
             session = await self.resources.prepare_session(seed)
             turn = TurnCreate(input=request.input, busy_action="reject")

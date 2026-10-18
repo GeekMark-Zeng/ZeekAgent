@@ -23,7 +23,7 @@ from zeekagent.runtime.task_executor import TaskExecutor
 async def test_formal_reviewer_receives_real_repair_delta_and_static_evidence_obligations(
     execution, tmp_path
 ):
-    session = await configure(execution, tmp_path, mode="ultrabuild", max_repairs=1)
+    session = await configure(execution, tmp_path, max_repairs=1)
     reviews = 0
     repaired = False
     main_calls = 0

@@ -19,7 +19,6 @@ from zeekagent.domain.workflow_resources import WorkflowCallInput, WorkflowRunBi
 from zeekagent.persistence.conversation_tables import messages
 from zeekagent.persistence.execution_repository import execution_event
 from zeekagent.persistence.workflow_tables import workflow_versions
-from zeekagent.runtime.build_workflows import validate_build_workflow
 from zeekagent.runtime.cleanup import complete_cleanup
 from zeekagent.runtime.event_projection import GraphEventProjection
 from zeekagent.runtime.file_tools import FileToolMiddleware
@@ -28,6 +27,7 @@ from zeekagent.runtime.policy import SteeringBoundary
 from zeekagent.runtime.task_executor import TaskExecutor
 from zeekagent.runtime.task_results import InvocationOutcome
 from zeekagent.runtime.tool_contracts import advertised_schema, create_runtime_tool, schema_examples
+from zeekagent.runtime.workflow_capabilities import validate_workflow_capabilities
 from zeekagent.runtime.workflow_context import WorkflowExecutionContext
 from zeekagent.runtime.workflow_events import WorkflowEvents
 from zeekagent.runtime.workflow_kernel import COMPILER_VERSION
@@ -100,8 +100,8 @@ class WorkflowTools(TaskExecutor):
             selected.workflow_id, selected.version_id
         )
         baseline = self.configuration.baseline_snapshot_id
-        if self.configuration.collaboration_mode != "none":
-            uses_agents = await validate_build_workflow(
+        if self.configuration.task_scope_required:
+            uses_agents = await validate_workflow_capabilities(
                 version.document,
                 dependencies,
                 versions.repository,

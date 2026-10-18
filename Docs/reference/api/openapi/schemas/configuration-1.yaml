@@ -60,14 +60,6 @@ AgentDefinition:
       - full
       title: Permission
       type: string
-    collaboration_mode:
-      default: none
-      enum:
-      - none
-      - ultrabuild
-      - deepbuild
-      title: Collaboration Mode
-      type: string
   required:
   - name
   - type

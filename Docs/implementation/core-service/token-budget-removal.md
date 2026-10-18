@@ -1,9 +1,11 @@
 ---
-status: current
+status: expired
 reviewed: 2026-10-18
 ---
 
 # 可用性验证阶段：移除应用层 Token 预算
+
+> **已过期（2026-10-19）**：本文保留旧 Build／UltraBuild 阶段的设计、实现或验收证据。ZeekAgent 现已统一为唯一执行体系，本文不能作为当前功能或执行规则。请以[新的设计与实现入口](../../design/architecture/agent-execution.md)为准。
 
 2026-10-18 实测复核补充：删除审查收敛中遗漏的 `REVIEW_EVIDENCE_TOKENS = 65536` 输出量阈值。仅输出量较大不能关闭仍有进展的取证；输出 Token 统计继续保留。既有证据请求次数、重复无变化观察与有界报告修复仍用于防循环，恢复不刷新已记录的收敛机会。不涉及数据库格式或数据初始化。
 

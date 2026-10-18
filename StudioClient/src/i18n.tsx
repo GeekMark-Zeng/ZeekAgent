@@ -18,7 +18,7 @@ import fields from "./locales/fields.zh.json";
 import providers from "./locales/providers.zh.json";
 import context from "./locales/context.zh.json";
 import lifecycle from "./locales/lifecycle.zh.json";
-import buildModes from "./locales/build-modes.zh.json";
+import agentTasks from "./locales/agent-tasks.zh.json";
 import conversation from "./locales/conversation.zh.json";
 import trace from "./locales/trace.zh.json";
 import appearance from "./locales/appearance.zh.json";
@@ -26,7 +26,6 @@ import workspaceSettings from "./locales/workspace-settings.zh.json";
 import settingsModelMemory from "./locales/settings-model-memory.zh.json";
 import settingsProvidersUi from "./locales/settings-providers-ui.zh.json";
 import settingsSections from "./locales/settings-sections.zh.json";
-import settingsDefaultMode from "./locales/settings-default-mode.zh.json";
 
 const dictionary: Record<string, string> = {
   ...core,
@@ -38,14 +37,13 @@ const dictionary: Record<string, string> = {
   ...providers,
   ...context,
   ...lifecycle,
-  ...buildModes,
+  ...agentTasks,
   ...conversation,
   ...appearance,
   ...workspaceSettings,
   ...settingsModelMemory,
   ...settingsProvidersUi,
   ...settingsSections,
-  ...settingsDefaultMode,
   ...trace,
 };
 const patterns: [RegExp, string][] = [

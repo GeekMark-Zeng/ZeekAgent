@@ -22,14 +22,8 @@ from zeekagent.domain.pipeline import PipelineSettings
 from zeekagent.domain.resources import ExecutionMode, NonemptyString, PatchModel, Resource
 from zeekagent.domain.working_copies import WorkingCopySettings
 
-DEFAULT_MAIN_AGENT = "deepbuild"
-
 
 class ServiceSettings(Resource):
-    default_agent: NonemptyString | None = Field(
-        default=DEFAULT_MAIN_AGENT,
-        description="Effective new-session mode. Unset or cleared configuration uses DeepBuild.",
-    )
     default_model_ref: NonemptyString | None = None
     limits: Limits
     search: SearchSettings
@@ -45,12 +39,7 @@ class ServiceSettings(Resource):
 
 
 class SettingsPatch(PatchModel):
-    nullable_fields = frozenset({"default_model_ref", "default_agent"})
-    default_agent: NonemptyString | None = Field(
-        default=None,
-        description="Omit to preserve the preference; "
-        "null restores the built-in DeepBuild default.",
-    )
+    nullable_fields = frozenset({"default_model_ref"})
     default_model_ref: NonemptyString | None = None
     limits: Limits | None = None
     search: SearchSettings | None = None
@@ -75,7 +64,6 @@ class SettingsPatch(PatchModel):
 
 class WorkspaceConfigurationPatch(PatchModel):
     nullable_fields = frozenset({"model_ref"})
-    default_agent: NonemptyString | None = None
     model_ref: NonemptyString | None = None
     execution_mode: ExecutionMode | None = None
     memory: MemorySettings | None = Field(

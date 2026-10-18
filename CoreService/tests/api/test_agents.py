@@ -25,20 +25,20 @@ def create(client, name="custom", **kwargs):
     )
 
 
-def test_builtin_catalog_contains_only_two_main_agents(client):
+def test_builtin_catalog_contains_only_the_main_agent(client):
     response = client.get("/api/v1/agents")
     assert response.status_code == 200, response.text
     page = response.json()
     assert_design_schema("AgentPage", page)
-    assert len(page["items"]) == 2
+    assert len(page["items"]) == 1
     assert {
         item["definition"]["name"] for item in page["items"] if item["definition"]["type"] == "main"
-    } == {"deepbuild", "ultrabuild"}
+    } == {"zeekagent"}
     assert all(
         item["source"]["scope"] == "builtin" and not item["source"]["writable"]
         for item in page["items"]
     )
-    build = next(item for item in page["items"] if item["definition"]["name"] == "deepbuild")
+    build = next(item for item in page["items"] if item["definition"]["name"] == "zeekagent")
     assert "start_agent_task" in build["effective_tools"]
     assert "read_file" in build["effective_tools"]
     assert "use_skill" in build["effective_tools"]
@@ -81,7 +81,7 @@ def test_custom_agent_catalog_distinguishes_registered_tools_from_unknown_tools(
 
 def test_inherited_tool_catalog_respects_an_explicit_empty_replacement(client):
     response = create(
-        client, "deepbuild", definition={"name": "deepbuild", "type": "main", "extends": "builtin"}
+        client, "zeekagent", definition={"name": "zeekagent", "type": "main", "extends": "builtin"}
     )
     assert response.status_code == 201, response.text
     assert {"git_commit", "git_push", "git_pull", "run_workflow"} <= set(
@@ -91,7 +91,7 @@ def test_inherited_tool_catalog_respects_an_explicit_empty_replacement(client):
         response.headers["Location"],
         headers={"If-Match": response.headers["ETag"]},
         json={
-            "definition": {"name": "deepbuild", "type": "main", "extends": "builtin", "tools": []}
+            "definition": {"name": "zeekagent", "type": "main", "extends": "builtin", "tools": []}
         },
     )
     assert updated.status_code == 200, updated.text
@@ -107,75 +107,6 @@ def test_runtime_openapi_keeps_typed_agent_definition_responses(client):
     assert definition["additionalProperties"] is False
     assert definition["properties"]["tools"]["uniqueItems"] is True
     assert {"name", "type"} <= set(definition["required"])
-
-
-def test_referenced_custom_agent_cannot_be_deleted_until_reference_is_removed(client):
-    child = create(
-        client,
-        "child",
-        definition={
-            "name": "child",
-            "type": "sub",
-            "description": "Child",
-            "system_prompt": "Read evidence.",
-        },
-    ).json()
-    parent = create(
-        client,
-        "parent",
-        definition={
-            "name": "parent",
-            "type": "main",
-            "description": "Parent",
-            "system_prompt": "Coordinate.",
-            "delegation": {"enabled": True, "template_refs": ["user:child"]},
-        },
-    ).json()
-    path = f"/api/v1/agents/{child['id']}"
-    denied = client.delete(path, headers={"If-Match": f'"{child["version"]}"'})
-    assert denied.status_code == 409, denied.text
-    assert denied.json()["error"]["details"]["referenced_by"] == [parent["id"]]
-    updated = client.patch(
-        f"/api/v1/agents/{parent['id']}",
-        headers={"If-Match": f'"{parent["version"]}"'},
-        json={
-            "definition": {
-                **parent["definition"],
-                "delegation": {"enabled": False, "template_refs": []},
-            }
-        },
-    )
-    assert updated.status_code == 200
-    assert client.delete(path, headers={"If-Match": f'"{child["version"]}"'}).status_code == 204
-
-
-def test_explicit_source_reference_blocks_delete_even_when_builtin_fallback_exists(client):
-    child = create(
-        client,
-        "tester",
-        definition={
-            "name": "tester",
-            "type": "sub",
-            "description": "Custom template",
-            "system_prompt": "Inspect evidence.",
-        },
-    ).json()
-    parent = create(
-        client,
-        "parent",
-        definition={
-            "name": "parent",
-            "type": "main",
-            "description": "Parent",
-            "system_prompt": "Coordinate.",
-            "delegation": {"enabled": True, "template_refs": ["user:tester"]},
-        },
-    ).json()
-    response = client.delete(
-        f"/api/v1/agents/{child['id']}", headers={"If-Match": f'"{child["version"]}"'}
-    )
-    assert response.status_code == 409, response.text
-    assert response.json()["error"]["details"]["referenced_by"] == [parent["id"]]
 
 
 def test_agent_crud_is_versioned_idempotent_and_writes_only_its_source(client, settings):
@@ -257,7 +188,6 @@ def test_project_override_replaces_user_tools_and_delete_reveals_lower_source(
         "skills": [],
         "delegation": {"enabled": False, "template_refs": []},
         "permission": "workspace_full",
-        "collaboration_mode": "none",
     }
     assert selected["effective_tools"] == []
     assert (
@@ -281,7 +211,7 @@ def test_builtin_can_be_disabled_but_not_rewritten_in_place(client):
     build = next(
         item
         for item in client.get("/api/v1/agents").json()["items"]
-        if item["definition"]["name"] == "deepbuild"
+        if item["definition"]["name"] == "zeekagent"
     )
     path = f"/api/v1/agents/{build['id']}"
     assert client.delete(path, headers={"If-Match": f'"{build["version"]}"'}).status_code == 403

@@ -20,7 +20,7 @@ async def test_main_pauses_repeated_unaccepted_finals_and_resumes_to_explicit_ac
     execution, tmp_path
 ):
     runs, driver, _, requests, *_ = execution
-    session = await workspace_session(execution, tmp_path / "project", "ultrabuild")
+    session = await workspace_session(execution, tmp_path / "project")
     accepted = await accept(runs, session)
     configuration = await runs.configuration(accepted.id)
     repository = AgentTaskRepository(runs.database, configuration.development_id)
@@ -100,7 +100,7 @@ async def test_main_pauses_repeated_unaccepted_finals_and_resumes_to_explicit_ac
 
 async def test_main_corrects_repeated_finals_before_interrupting_the_user(execution, tmp_path):
     runs, driver, _, requests, *_ = execution
-    session = await workspace_session(execution, tmp_path / "project", "ultrabuild")
+    session = await workspace_session(execution, tmp_path / "project")
     accepted = await accept(runs, session)
     configuration = await runs.configuration(accepted.id)
     repository = AgentTaskRepository(runs.database, configuration.development_id)

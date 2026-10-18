@@ -1,10 +1,12 @@
 ---
-status: historical
+status: expired
 reviewed: 2026-10-17
 approval: superseded
 ---
 
 # UltraBuild 候选环境、变更集与集中落盘设计草案
+
+> **已过期（2026-10-19）**：本文保留旧 Build／UltraBuild 阶段的设计、实现或验收证据。ZeekAgent 现已统一为唯一执行体系，本文不能作为当前功能或执行规则。请以[新的设计与实现入口](../architecture/agent-execution.md)为准。
 
 **状态：前期技术讨论，尚未实施；不再作为独立实施方案。** 后续重新审视编排收益与复杂度，形成[以可验收变更为中心的新架构与代码改造方案](adaptive-coding-orchestration.md)，该方案仍待确认。本文保留候选存储、逐项发布、冲突和恢复的详细推演；存在不同的范围和流程时，以后续新方案为准。`historical` 沿用讨论记录分类，`approval: superseded` 表示独立方案已被后续讨论替代，不表示曾经批准实施。当前运行行为仍以[Agent 执行与协作](../../implementation/core-service/agent-execution.md)和[模块验证流水线](../../implementation/core-service/module-verification.md)为准。
 

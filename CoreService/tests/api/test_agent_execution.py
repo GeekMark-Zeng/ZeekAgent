@@ -12,7 +12,7 @@ from zeekagent.api.app import create_app
 from zeekagent.config import AppSettings
 
 
-async def test_custom_main_agent_can_be_selected_by_qualified_name_and_executed(tmp_path):
+async def test_same_name_main_override_is_frozen_and_executed(tmp_path):
     definition = binding("openai_chat").provider.model_dump(mode="json")
     definition["model_profiles"][0]["context_window_tokens"] = (
         16384 + definition["model_profiles"][0]["max_output_tokens"]
@@ -44,7 +44,7 @@ async def test_custom_main_agent_can_be_selected_by_qualified_name_and_executed(
                 json={
                     "write_scope": {"scope": "user"},
                     "definition": {
-                        "name": "explainer",
+                        "name": "zeekagent",
                         "type": "main",
                         "description": "Explain concepts",
                         "system_prompt": "EXPLAINER_SYSTEM_PROMPT",
@@ -59,7 +59,6 @@ async def test_custom_main_agent_can_be_selected_by_qualified_name_and_executed(
                 json={
                     "workspace_id": None,
                     "execution_mode": "trusted_local",
-                    "mode": "user:explainer",
                 },
             )
             assert session.status_code == 201, session.text
@@ -73,4 +72,4 @@ async def test_custom_main_agent_can_be_selected_by_qualified_name_and_executed(
             invocations = (await client.get(f"/api/v1/runs/{run['run_id']}/invocations")).json()[
                 "items"
             ]
-            assert invocations[0]["agent_ref"] == "user:explainer"
+            assert invocations[0]["agent_ref"] == "user:zeekagent"

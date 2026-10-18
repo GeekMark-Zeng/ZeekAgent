@@ -22,7 +22,6 @@ from zeekagent.persistence.agent_task_mailbox import AgentTaskMailbox
 from zeekagent.persistence.agent_task_repository import AgentTaskRepository
 from zeekagent.persistence.agent_task_tables import agent_tasks
 from zeekagent.persistence.development_repository import get_development
-from zeekagent.persistence.mode_handoff_tables import mode_handoffs
 from zeekagent.persistence.resource_scope import require_session
 from zeekagent.persistence.run_repository import check_identity, run_record, run_row
 from zeekagent.persistence.transactions import Database, MutationResult, Transaction
@@ -70,18 +69,6 @@ class AgentTaskService:
             raise ServiceError(
                 ErrorCode.DEPENDENCY_CONFLICT,
                 "The assignment no longer belongs to the active execution.",
-                409,
-            )
-        handoff = await connection.scalar(
-            select(mode_handoffs.c.id).where(
-                mode_handoffs.c.source_run_id == run.id,
-                mode_handoffs.c.status.not_in(["failed", "cancelled", "completed"]),
-            )
-        )
-        if handoff is not None or task.result.get("temporary_main"):
-            raise ServiceError(
-                ErrorCode.DEPENDENCY_CONFLICT,
-                "Task control is suspended while execution ownership is transferring.",
                 409,
             )
         return task, run

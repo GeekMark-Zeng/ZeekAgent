@@ -24,7 +24,7 @@ async def test_child_output_finalization_failure_is_never_recorded_as_success(
     execution, tmp_path, monkeypatch
 ):
     runs, driver, *_ = execution
-    session = await workspace_session(execution, tmp_path / "project", "ultrabuild")
+    session = await workspace_session(execution, tmp_path / "project")
     accepted = await accept(runs, session)
     repository = AgentTaskRepository(runs.database, accepted.development_id)
     original = GraphEventProjection.finalize
@@ -100,7 +100,7 @@ async def test_recovery_stops_active_model_io_and_preserves_the_failure(
     execution, tmp_path, monkeypatch, cause
 ):
     runs, driver, *_ = execution
-    session = await workspace_session(execution, tmp_path / "project", "ultrabuild")
+    session = await workspace_session(execution, tmp_path / "project")
     accepted = await accept(runs, session)
     started = asyncio.Event()
 

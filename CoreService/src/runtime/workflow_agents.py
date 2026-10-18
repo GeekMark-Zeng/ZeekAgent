@@ -81,7 +81,7 @@ class WorkflowAgentRunner(TaskExecutor):
             ),
             allowed_tools=allowed,
         )
-        if self.configuration.collaboration_mode != "none":
+        if self.configuration.task_scope_required:
             permissions.agent.permission = "workspace_readonly"
         return self.configuration.model_copy(
             update={
@@ -96,11 +96,7 @@ class WorkflowAgentRunner(TaskExecutor):
                 "mcp_tools": mcp,
                 "task_binding": None,
                 "required_delegations": [],
-                **(
-                    {"delegated_write_paths": []}
-                    if self.configuration.collaboration_mode != "none"
-                    else {}
-                ),
+                **({"delegated_write_paths": []} if self.configuration.task_scope_required else {}),
                 "tool_permissions": permissions.model_dump(mode="json"),
                 **(
                     {

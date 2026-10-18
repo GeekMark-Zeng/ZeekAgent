@@ -1,11 +1,13 @@
 ---
-status: planned
+status: expired
 reviewed: 2026-10-13
 ---
 
 > Planned requirement. Approved future scope; not currently implemented. Selection and delivery details remain subject to the recorded decisions.
 
 # microVM 沙箱后续支持规划
+
+> **已过期（2026-10-19）**：本文保留旧 Build／UltraBuild 阶段的设计、实现或验收证据。ZeekAgent 现已统一为唯一执行体系，本文不能作为当前功能或执行规则。请以[新的设计与实现入口](../design/architecture/agent-execution.md)为准。
 
 确认日期：2026-10-12。需求状态：**后续必须支持，当前暂缓实施**。技术选型和交付版本尚未确定。
 

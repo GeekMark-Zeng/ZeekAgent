@@ -26,7 +26,6 @@ async def start_service(tmp_path, request):
     document = {
         "settings": {
             "default_model_ref": "test/test-model",
-            "default_agent": "deepbuild",
             "pipeline": {"intent": "off"},
         },
         "providers": {
@@ -164,7 +163,9 @@ async def test_concurrent_replay_creates_one_title_job_and_one_run(start_service
     assert len(controls["calls"]) == 2
     assert await counts(app) == [1, 1, 2, 1]
     changed = await client.post(
-        "/api/v1/sessions", json=body(mode="ultrabuild"), headers={"Idempotency-Key": "same"}
+        "/api/v1/sessions",
+        json=body(input={"content_blocks": [{"type": "text", "text": "A different request."}]}),
+        headers={"Idempotency-Key": "same"},
     )
     assert changed.status_code == 409
 
@@ -457,32 +458,27 @@ async def test_missing_model_rejects_creation_without_calling_provider(start_ser
     assert controls["calls"] == []
 
 
-async def test_first_message_without_a_configured_mode_defaults_to_deepbuild(start_service):
+async def test_first_message_uses_the_single_agent_without_mode_configuration(start_service):
     app, client, controls, path, document = start_service
-    document["settings"].pop("default_agent")
     path.write_text(json.dumps(document), encoding="utf-8")
     response = await client.post(
         "/api/v1/sessions", json=body(), headers={"Idempotency-Key": "no-mode"}
     )
     assert response.status_code == 201, response.text
     value = response.json()
-    assert value["session"]["mode"] == "deepbuild"
+    assert "mode" not in value["session"]
     final = await wait_status(client, value["run"]["run_id"], {"succeeded", "failed"})
     assert final["status"] == "succeeded", final
-    assert final["mode"] == "deepbuild"
+    assert "mode" not in final
     await wait_job(client, value["title_job_id"])
     assert len(controls["calls"]) == 2
 
 
-async def test_first_run_waits_for_working_copy_and_uses_workspace_default_agent(
-    start_service, tmp_path
-):
+async def test_first_run_waits_for_working_copy_without_agent_selection(start_service, tmp_path):
     _, client, controls, *_ = start_service
     project = tmp_path / "project"
     (project / ".zeek").mkdir(parents=True)
-    (project / ".zeek/config.yaml").write_text(
-        "settings:\n  default_agent: ultrabuild\n", encoding="utf-8"
-    )
+    (project / ".zeek/config.yaml").write_text("settings: {}\n", encoding="utf-8")
     workspace = (
         await client.post(
             "/api/v1/workspaces",
@@ -497,7 +493,7 @@ async def test_first_run_waits_for_working_copy_and_uses_workspace_default_agent
     )
     assert response.status_code == 201, response.text
     value = response.json()
-    assert value["session"]["mode"] == "ultrabuild"
+    assert "mode" not in value["session"]
     final = await wait_status(client, value["run"]["run_id"], {"succeeded", "failed"})
     assert final["status"] == "succeeded", final
     copy = await client.get(f"/api/v1/working-copies/{value['session']['working_copy_id']}")

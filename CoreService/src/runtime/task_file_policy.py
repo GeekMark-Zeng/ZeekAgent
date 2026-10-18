@@ -31,7 +31,10 @@ from zeekagent.persistence.operation_tables import operations, retention_pins
 from zeekagent.persistence.working_copy_tables import file_snapshots
 from zeekagent.persistence.workspace_git import CaptureControl
 from zeekagent.runtime.collaboration_policy import READ_TOOLS as HELPER_READ_TOOLS
-from zeekagent.runtime.collaboration_policy import check_collaboration_tool
+from zeekagent.runtime.collaboration_policy import (
+    check_collaboration_tool,
+    workflow_coordination_allowed,
+)
 from zeekagent.runtime.pipeline_snapshots import PipelineSnapshots
 from zeekagent.runtime.task_read_view import TaskReadView
 
@@ -42,7 +45,7 @@ if TYPE_CHECKING:
 
 def advertised_task_tool(configuration: "RunConfiguration", name: str) -> bool:
     """Hide tools that the frozen assignment cannot use before the model calls them."""
-    if configuration.collaboration_mode == "none" or configuration.parent_agent_binding is None:
+    if not configuration.task_scope_required or configuration.parent_agent_binding is None:
         return True
     try:
         check_collaboration_tool(configuration, name)
@@ -275,7 +278,7 @@ async def dependency_baseline(
                         "An accepted dependency changed after its task settled.",
                         409,
                     )
-            elif row["main_takeover"] or row["temporary_main"]:
+            elif row["main_takeover"]:
                 continue
             elif path in original:
                 files[path] = original[path]
@@ -315,7 +318,7 @@ async def dependency_baseline(
 async def prepare_read_view(tools: "FileToolMiddleware") -> TaskReadView | None:
     configuration = tools.configuration
     if configuration.parent_agent_binding is None or (
-        configuration.collaboration_mode == "none" and configuration.task_binding is None
+        not configuration.task_scope_required and configuration.task_binding is None
     ):
         return None
     if tools.files is None and configuration.task_binding is not None:
@@ -470,7 +473,6 @@ async def authorize_task_tool(
     publication_owner: Any = None,
 ) -> None:
     configuration = tools.configuration
-    from zeekagent.runtime.mode_handoff_guard import guard_tool
 
     scoped_command = (
         name == "run_shell"
@@ -478,9 +480,7 @@ async def authorize_task_tool(
         and ScopedShellInput.model_validate(arguments).write_paths is not None
     )
     replay = await completed_shell_call(tools, arguments) if name == "run_shell" else False
-    if not admitted_effect and not (scoped_command and replay):
-        await guard_tool(tools, name, arguments)
-    if configuration.collaboration_mode == "none" and configuration.task_binding is None:
+    if not configuration.task_scope_required and configuration.task_binding is None:
         files = getattr(tools, "files", None)
         opaque = name in {"run_shell", "git_commit", "git_push", "git_pull"} or name in getattr(
             tools, "mcp_bindings", {}
@@ -546,7 +546,9 @@ async def authorize_task_tool(
     child = configuration.parent_agent_binding is not None
     if child:
         safe = set(HELPER_READ_TOOLS) - {"git_log"}
-        if configuration.collaboration_mode == "ultrabuild":
+        if workflow_coordination_allowed(configuration, name):
+            safe.add(name)
+        if configuration.task_scope_required:
             safe.update({"write_file", "edit_file", "delete_file"})
         if name not in safe:
             raise ServiceError(
@@ -686,9 +688,7 @@ async def authorize_task_tool(
                 from zeekagent.runtime.verification_command_scope import owns_verification_window
 
                 coordinated_check = name == "run_shell" and owns_verification_window(tools)
-                if not coordinated_check and any(
-                    not row["main_takeover"] and not row["temporary_main"] for row in owned
-                ):
+                if not coordinated_check and any(not row["main_takeover"] for row in owned):
                     raise ServiceError(
                         ErrorCode.PERMISSION_DENIED,
                         "Use isolated validation or the original developer "

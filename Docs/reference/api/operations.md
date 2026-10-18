@@ -1,13 +1,13 @@
 ---
 status: current
-reviewed: 2026-10-13
+reviewed: 2026-10-19
 ---
 
 # CoreService HTTP operation inventory
 
-Generated from OpenAPI 1.0.0-rc.87; 163 operations, 123 paths, 342 models.
+Generated from OpenAPI 1.0.0-rc.88; 161 operations, 121 paths, 340 models.
 
-This catalog lists contract operations. Usage and recovery rules are in [API reference](api-reference.md); client entrypoints and acceptance limits are in [client capabilities](../../overview/studio-capabilities.md).
+This catalog lists contract operations. Usage and recovery rules are in [API reference](single-execution.md); execution and recovery behavior are in [implementation](../../implementation/core-service/single-execution.md).
 
 | Operation | Method | Path | Group |
 |---|---|---|---|
@@ -165,8 +165,6 @@ This catalog lists contract operations. Usage and recovery rules are in [API ref
 | <a id="listrunquestions"></a>listRunQuestions | GET | `/api/v1/runs/{run_id}/questions` | Runs |
 | <a id="listjoboperations"></a>listJobOperations | GET | `/api/v1/jobs/{job_id}/operations` | Operations |
 | <a id="resumejob"></a>resumeJob | POST | `/api/v1/jobs/{job_id}/resume` | Jobs |
-| <a id="switchrunmode"></a>switchRunMode | POST | `/api/v1/runs/{run_id}/switch-mode` | Runs |
-| <a id="getrunmodeswitch"></a>getRunModeSwitch | GET | `/api/v1/runs/{run_id}/mode-switch` | Runs |
 | <a id="listsessiondevelopments"></a>listSessionDevelopments | GET | `/api/v1/sessions/{session_id}/developments` | Runs |
 | <a id="abandondevelopment"></a>abandonDevelopment | POST | `/api/v1/developments/{development_id}/abandon` | Runs |
 | <a id="listagenttasks"></a>listAgentTasks | GET | `/api/v1/developments/{development_id}/agent-tasks` | Runs |

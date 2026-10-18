@@ -16,22 +16,21 @@ from tests.runtime.test_verification_pipeline import configure, schema_name, sta
 
 
 @pytest.mark.parametrize(
-    "mode,permission,decision,exit_code,alter_command,mutate_input",
+    "permission,decision,exit_code,alter_command,mutate_input",
     [
-        ("deepbuild", "full", "approve", 0, False, False),
-        ("ultrabuild", "workspace_full", "approve", 0, False, False),
-        ("ultrabuild", "workspace_full", "reject", 0, False, False),
-        ("deepbuild", "full", "approve", 1, False, False),
-        ("deepbuild", "full", "approve", 0, True, False),
-        pytest.param("deepbuild", "full", "approve", 0, "inputs", False, id="changed-input-scope"),
-        pytest.param("deepbuild", "full", "approve", 0, False, True, id="changed-input"),
+        ("full", "approve", 0, False, False),
+        ("workspace_full", "approve", 0, False, False),
+        ("workspace_full", "reject", 0, False, False),
+        ("full", "approve", 1, False, False),
+        ("full", "approve", 0, True, False),
+        pytest.param("full", "approve", 0, "inputs", False, id="changed-input-scope"),
+        pytest.param("full", "approve", 0, False, True, id="changed-input"),
     ],
 )
 async def test_unavailable_validation_is_coordinated_without_spending_a_repair(
     execution,
     tmp_path,
     monkeypatch,
-    mode,
     permission,
     decision,
     exit_code,
@@ -56,7 +55,6 @@ async def test_unavailable_validation_is_coordinated_without_spending_a_repair(
         execution,
         tmp_path,
         max_repairs=0,
-        mode=mode,
         checks=[
             {
                 "name": "tests",

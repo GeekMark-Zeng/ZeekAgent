@@ -1,11 +1,13 @@
 ---
-status: historical
+status: expired
 reviewed: 2026-10-13
 ---
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
 
 # Build Efficiency
+
+> **已过期（2026-10-19）**：本文保留旧 Build／UltraBuild 阶段的设计、实现或验收证据。ZeekAgent 现已统一为唯一执行体系，本文不能作为当前功能或执行规则。请以[新的设计与实现入口](../../design/architecture/agent-execution.md)为准。
 
 Current implementation and accepted rules are maintained in the current guides. The following sections retain unique source evidence and stage-specific numbers.
 
@@ -147,7 +149,7 @@ tester 仍需判断命令、输出、测试覆盖范围和当前依赖是否足�
 
 ### 无进展检测使用确切重复证据
 
-[build_progress.py](../../../CoreService/src/runtime/build_progress.py) 检查完整工具往返的名称、参数、结果及状态，识别长度为 1、2 或 3 轮的连续相同循环。
+[implementation_progress.py](../../../CoreService/src/runtime/implementation_progress.py)（原文件名 `build_progress.py`）检查完整工具往返的名称、参数、结果及状态，识别长度为 1、2 或 3 轮的连续相同循环。
 
 - 第 6 次重复循环向模型加入实施进展检查点，要求获得新证据、完成定向检查、调整方法或报告实际阻塞；准备好时返回实施结果以进入验证。
 - 提醒后仍达到第 12 次相同循环，则通过持久化问题等待用户指导。工作保持已保存状态，不把停滞判定为成功；回答后可从检查点继续。

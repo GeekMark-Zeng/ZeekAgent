@@ -53,7 +53,6 @@ def session_record(row: RowMapping) -> Session:
         updated_at=row["updated_at"],
         workspace_id=row["workspace_id"],
         title=row["title"],
-        mode=row["default_agent"],
         model_ref=row["model_ref"],
         reasoning_effort=row["reasoning_effort"],
         permission_level=row["permission_level"],
@@ -120,12 +119,10 @@ class ResourceService:
         database: Database,
         prepare_copy: Callable[[Transaction, Session], Awaitable[str | None]] | None = None,
         verify_agent: Callable[[str, str | None], Awaitable[None]] | None = None,
-        default_mode: Callable[[str | None], Awaitable[str | None]] | None = None,
     ) -> None:
         self.database = database
         self.prepare_copy = prepare_copy
         self.verify_agent = verify_agent
-        self.default_mode = default_mode
         self.paginator = Paginator(database)
 
     async def get_workspace(self, resource_id: str) -> Workspace:
@@ -254,37 +251,17 @@ class ResourceService:
 
     async def prepare_session(self, request: SessionCreate) -> Session:
         """Prepare an internal session seed without making it externally visible."""
-        effective_mode = request.mode
-        if not effective_mode and self.default_mode is not None:
-            effective_mode = await self.default_mode(request.workspace_id)
         if request.workspace_id is not None:
             async with self.database.engine.connect() as connection:
-                workspace = workspace_record(
-                    await require_workspace(connection, request.workspace_id, writable=True)
-                )
-            if not request.mode and self.default_mode is None:
-                from zeekagent.configuration.files import load_document
-
-                document = await load_document(Path(workspace.root_path), workspace=True)
-                configured = document.settings.get("default_agent")
-                if configured is not None and (
-                    not isinstance(configured, str) or not configured.strip()
-                ):
-                    raise ServiceError(
-                        ErrorCode.INVALID_REQUEST, "The workspace default Agent is invalid.", 422
-                    )
-                effective_mode = configured
-        effective_mode = effective_mode or "deepbuild"
+                await require_workspace(connection, request.workspace_id, writable=True)
         if self.verify_agent is not None:
-            await self.verify_agent(effective_mode, request.workspace_id)
-        elif effective_mode not in {"ultrabuild", "deepbuild"}:
-            raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "The main agent is unavailable.", 404)
+            await self.verify_agent("zeekagent", request.workspace_id)
         now = utc_now()
         return Session(
             id=new_id("session"),
             created_at=now,
             updated_at=now,
-            **{**request.model_dump(), "mode": effective_mode},
+            **request.model_dump(),
         )
 
     async def insert_session(self, transaction: Transaction, resource: Session) -> Session:
@@ -299,7 +276,6 @@ class ResourceService:
                 updated_at=resource.updated_at.isoformat(),
                 workspace_id=resource.workspace_id,
                 title=resource.title,
-                default_agent=resource.mode,
                 model_ref=resource.model_ref,
                 reasoning_effort=resource.reasoning_effort,
                 permission_level=resource.permission_level,
@@ -351,19 +327,6 @@ class ResourceService:
             if cached is not None:
                 return Session.model_validate(cached.body)
         values = request.model_dump(exclude_unset=True)
-        if "mode" in values:
-            if self.verify_agent is not None:
-                current = await self.get_session(resource_id)
-                if current.version != version:
-                    raise ServiceError(
-                        ErrorCode.VERSION_CONFLICT, "The session version changed.", 412
-                    )
-                await self.verify_agent(values["mode"], current.workspace_id)
-            elif values["mode"] not in {"ultrabuild", "deepbuild"}:
-                raise ServiceError(
-                    ErrorCode.RESOURCE_NOT_FOUND, "The main agent is not available.", 404
-                )
-            values["default_agent"] = values.pop("mode")
         if "archived" in values:
             values["archived_at"] = utc_now().isoformat() if values.pop("archived") else None
         values["updated_at"] = utc_now().isoformat()

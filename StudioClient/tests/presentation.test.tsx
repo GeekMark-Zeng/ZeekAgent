@@ -29,19 +29,19 @@ describe("Localization and appearance", () => {
       <>
         {localizeTree(
           <label>
-            Agent mode
-            <select defaultValue="Build">
-              <option>Build</option>
-              <option>UltraBuild</option>
+            Workspace
+            <select defaultValue="Settings">
+              <option>Settings</option>
+              <option>Sessions</option>
             </select>
           </label>,
           "zh-CN",
         )}
       </>,
     );
-    expect(html).toContain(coreTranslations["Agent mode"]);
-    expect(html).toContain('value="Build" selected=""');
-    expect(html).toContain(coreTranslations.Build);
+    expect(html).toContain(coreTranslations.Workspace);
+    expect(html).toContain('value="Settings" selected=""');
+    expect(html).toContain(coreTranslations.Settings);
   });
   it("preserves code and explicitly marked user content", () => {
     const html = renderToStaticMarkup(

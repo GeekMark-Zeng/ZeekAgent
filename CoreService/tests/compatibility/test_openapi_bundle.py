@@ -5,7 +5,10 @@ from functools import lru_cache
 from pathlib import Path
 from urllib.parse import unquote
 
+import pytest
 import yaml
+
+from tests.api.contracts import assert_design_schema
 
 ENTRY = Path(__file__).parents[3] / "Docs/reference/api/openapi/openapi.yaml"
 
@@ -46,3 +49,80 @@ def bundle(value, source: Path):
 def test_modular_openapi_bundles_to_the_distributed_json_contract():
     expected = json.loads(ENTRY.with_suffix(".json").read_text(encoding="utf-8"))
     assert bundle(document(ENTRY), ENTRY) == expected
+
+
+@pytest.mark.parametrize(
+    "schema, path",
+    [
+        ("TurnCreate", ["components", "schemas", "TurnCreate", "examples", 0]),
+        (
+            "WorkspaceConfigurationPatch",
+            [
+                "paths",
+                "/api/v1/workspaces/{workspace_id}/configuration",
+                "patch",
+                "requestBody",
+                "content",
+                "application/json",
+                "example",
+            ],
+        ),
+        (
+            "Session",
+            [
+                "paths",
+                "/api/v1/sessions",
+                "post",
+                "responses",
+                "201",
+                "content",
+                "application/json",
+                "example",
+                "session",
+            ],
+        ),
+        (
+            "Session",
+            [
+                "paths",
+                "/api/v1/sessions/{session_id}",
+                "get",
+                "responses",
+                "200",
+                "content",
+                "application/json",
+                "example",
+            ],
+        ),
+        (
+            "Session",
+            [
+                "paths",
+                "/api/v1/sessions/{session_id}",
+                "patch",
+                "responses",
+                "200",
+                "content",
+                "application/json",
+                "example",
+            ],
+        ),
+        (
+            "TurnCreate",
+            [
+                "paths",
+                "/api/v1/sessions/{session_id}/turns",
+                "post",
+                "requestBody",
+                "content",
+                "application/json",
+                "example",
+            ],
+        ),
+    ],
+)
+def test_conversation_examples_match_the_mode_free_public_contracts(schema, path):
+    example = json.loads(ENTRY.with_suffix(".json").read_text(encoding="utf-8"))
+    for part in path:
+        example = example[part]
+    assert_design_schema(schema, example)

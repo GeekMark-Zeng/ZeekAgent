@@ -66,7 +66,7 @@ class ValidationTools:
 
     async def authorize(self, arguments: dict[str, Any]) -> None:
         tools = self.tools
-        if tools.configuration.collaboration_mode == "none":
+        if not tools.configuration.task_scope_required:
             raise ServiceError(
                 ErrorCode.PERMISSION_DENIED, "Validation requires a supported build strategy.", 403
             )

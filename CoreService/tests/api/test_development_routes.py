@@ -29,7 +29,6 @@ async def test_development_list_and_explicit_settled_abandonment(app, client):
             transaction.connection,
             session_id=session_id,
             run_id="visible-task-run",
-            mode="ultrabuild",
             text="Implement keyboard movement",
         )
         await activate_development_execution(
@@ -81,7 +80,6 @@ async def test_session_purge_waits_for_occupancy_then_removes_all_independent_ta
             transaction.connection,
             session_id=session_id,
             run_id="purge-run",
-            mode="ultrabuild",
             text="Implement controls",
         )
         await activate_development_execution(
