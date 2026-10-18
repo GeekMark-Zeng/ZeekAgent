@@ -264,6 +264,19 @@ dd {
   padding: 11px 12px 6px;
   margin-top: auto;
 }
+.composer-send-error {
+  margin-bottom: 8px;
+  padding: 10px 12px;
+  color: var(--red);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 12px;
+}
+.composer-send-error p {
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+}
 .composer {
   border: 1px solid var(--line);
   background: var(--surface);

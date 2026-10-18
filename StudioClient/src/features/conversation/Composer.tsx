@@ -136,6 +136,11 @@ export function Composer({
   const taskRelation =
     taskChoice?.inputKey === inputKey ? taskChoice.relation : null;
   const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState<{
+    scope: string;
+    message: string;
+    requiresModel: boolean;
+  } | null>(null);
   const [cancellingRunId, setCancellingRunId] = useState("");
   const [uploading, setUploading] = useState(false);
   const busy = [
@@ -183,6 +188,7 @@ export function Composer({
   });
   const send = async () => {
     if (pending.current || sendBlocked) return;
+    setSendError(null);
     pending.current = true;
     setSending(true);
     const wasDraft = !sessionId;
@@ -300,7 +306,19 @@ export function Composer({
             .development_choice_required === true
         ) {
           setTaskChoice({ inputKey, relation: { development_action: "auto" } });
-        } else notice(error instanceof Error ? error.message : String(error));
+        } else {
+          const message =
+            error instanceof Error ? error.message : String(error);
+          setSendError({
+            scope: storageKey,
+            message,
+            requiresModel:
+              error instanceof ServiceError &&
+              record(record(error.detail.details).service)
+                .configuration_required === "model_ref",
+          });
+          notice(message);
+        }
       }
     } finally {
       pending.current = false;
@@ -364,6 +382,17 @@ export function Composer({
           checking={workspaceStatus.checking}
           onCheck={workspaceStatus.refreshAvailability}
         />
+        {sendError?.scope === storageKey && (
+          <div className="composer-send-error" role="alert">
+            <strong>Message submission needs attention.</strong>
+            <p>{sendError.message}</p>
+            {sendError.requiresModel && (
+              <p>
+                Choose a model in the composer or configure a default model.
+              </p>
+            )}
+          </div>
+        )}
         <ComposerCompletions completion={completion} />
         <div className="composer">
           <SelectedSkills
