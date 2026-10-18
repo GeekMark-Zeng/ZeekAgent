@@ -1,5 +1,5 @@
 import { record, text, type RecordValue } from "../../state/records";
-import { taskStatus } from "./task-status";
+import { taskStatus, verificationOutcome } from "./task-status";
 
 export function agentExecutionStatus(
   invocation: RecordValue,
@@ -16,8 +16,21 @@ export function agentExecutionStatus(
     indicator,
   });
   if (record(task?.result).temporary_main) return display("Run paused");
-  if (task && ["accepted", "succeeded"].includes(taskState))
-    return display(taskStatus(task), "agent-finished");
+  if (task && ["accepted", "succeeded"].includes(taskState)) {
+    const outcome = verificationOutcome(task, run);
+    const indicators: Record<string, string> = {
+      passed: "agent-finished",
+      failed: "agent-error",
+      blocked: "agent-warning",
+      skipped: "agent-idle",
+      unverified: "agent-warning",
+      reported: "agent-idle",
+    };
+    return display(
+      taskStatus(task, outcome),
+      indicators[outcome || ""] || "agent-finished",
+    );
+  }
   if (taskState === "unknown")
     return display("Recovery required", "agent-warning");
   if (

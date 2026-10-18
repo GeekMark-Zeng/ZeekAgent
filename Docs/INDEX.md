@@ -223,7 +223,7 @@ Source documents: 207. SHA-256 values use LF-normalized content.
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [Implementation](history/studio-client/implementation.md) | historical | 2026-10-18 | cdb7acad1aac |
+| [Implementation](history/studio-client/implementation.md) | historical | 2026-10-18 | 1cfdc8d4b197 |
 | [Visual Acceptance](history/studio-client/visual-acceptance.md) | historical | 2026-10-13 | 2eee69d01dba |
 
 ## implementation/core-service
@@ -253,7 +253,7 @@ Source documents: 207. SHA-256 values use LF-normalized content.
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [会话、上下文、轨迹与面板布局](implementation/studio-client/panels-and-trace.md) | current | 2026-10-15 | 2cc4d0e33ada |
+| [会话、上下文、轨迹与面板布局](implementation/studio-client/panels-and-trace.md) | current | 2026-10-15 | 5f83f4f93b94 |
 
 ## overview
 

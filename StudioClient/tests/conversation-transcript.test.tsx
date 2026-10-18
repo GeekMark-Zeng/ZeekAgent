@@ -56,7 +56,11 @@ const messages = [
     content_blocks: [{ type: "text", text: "Private tester output" }],
   },
 ];
-function setup(rows: RecordValue[] = invocations) {
+function setup(
+  rows: RecordValue[] = invocations,
+  tasks: RecordValue[] = [],
+  run: RecordValue = { id: "r1", status: "running" },
+) {
   localStorage.setItem(
     "zeek-studio-appearance",
     JSON.stringify({ language: "en" }),
@@ -76,7 +80,8 @@ function setup(rows: RecordValue[] = invocations) {
         <ConversationTranscript
           messages={messages}
           invocations={next}
-          run={{ id: "r1", status: "running" }}
+          tasks={tasks}
+          run={run}
         />
       </ClientTestContext>
     </PreferencesProvider>
@@ -87,6 +92,204 @@ function setup(rows: RecordValue[] = invocations) {
     update: (next: RecordValue[]) => view.rerender(component(next)),
   };
 }
+
+it.each([
+  ["passed", "Check passed", "agent-finished"],
+  ["blocked", "Check blocked", "agent-warning"],
+  ["failed", "Check failed", "agent-error"],
+  ["skipped", "Check skipped", "agent-idle"],
+  [undefined, "Check unverified", "agent-warning"],
+])(
+  "shows the quality outcome of a submitted %s verification report",
+  (status, label, indicator) => {
+    setup(
+      invocations.map((item) =>
+        item.id === "child" ? { ...item, status: "succeeded" } : item,
+      ),
+      [
+        {
+          id: "verification-task",
+          invocation_id: "child",
+          status: "succeeded",
+          managed_by: "verification",
+          contract: { purpose: "verification" },
+          result: { structured_result: status ? { status } : undefined },
+        },
+      ],
+      {
+        id: "r1",
+        status: "running",
+        phases: [
+          {
+            details: {
+              reports: {
+                acceptance: { invocation_id: "child", report: { status } },
+              },
+            },
+          },
+        ],
+      },
+    );
+    const chip = screen.getByRole("button", {
+      name: "Open agent output: tester",
+    });
+    expect(chip.querySelector(`.${indicator}`)).not.toBeNull();
+    expect(chip.querySelector(".agent-spinner")).toBeNull();
+    fireEvent.click(chip);
+    expect(screen.getByText(label)).toBeTruthy();
+  },
+);
+
+it("keeps a passed coordinator verification awaiting explicit acceptance", () => {
+  setup(
+    invocations.map((item) =>
+      item.id === "child" ? { ...item, status: "succeeded" } : item,
+    ),
+    [
+      {
+        id: "pending",
+        invocation_id: "child",
+        status: "succeeded",
+        contract: { purpose: "verification" },
+        result: { structured_result: { status: "passed" } },
+      },
+    ],
+  );
+  fireEvent.click(
+    screen.getByRole("button", { name: "Open agent output: tester" }),
+  );
+  expect(screen.getByText("Awaiting acceptance")).toBeTruthy();
+});
+
+it("keeps an active verification running even when an older report was passed", () => {
+  setup(invocations, [
+    {
+      id: "active",
+      invocation_id: "child",
+      status: "running",
+      managed_by: "verification",
+      contract: { purpose: "verification" },
+      result: { structured_result: { status: "passed" } },
+    },
+  ]);
+  const chip = screen.getByRole("button", {
+    name: "Open agent output: tester",
+  });
+  expect(chip.querySelector(".agent-spinner")).not.toBeNull();
+  fireEvent.click(chip);
+  expect(screen.getByText("Running")).toBeTruthy();
+});
+
+it("shows the service rejection instead of the model's passing report", () => {
+  setup(
+    invocations.map((item) =>
+      item.id === "child" ? { ...item, status: "succeeded" } : item,
+    ),
+    [
+      {
+        id: "rejected",
+        invocation_id: "child",
+        status: "succeeded",
+        managed_by: "verification",
+        contract: { purpose: "verification" },
+        result: { structured_result: { status: "passed" } },
+      },
+    ],
+    {
+      id: "r1",
+      status: "waiting_input",
+      phases: [
+        {
+          details: {
+            reports: {
+              acceptance: {
+                invocation_id: "child",
+                report: { status: "blocked" },
+              },
+            },
+          },
+        },
+      ],
+    },
+  );
+  const chip = screen.getByRole("button", {
+    name: "Open agent output: tester",
+  });
+  expect(chip.querySelector(".agent-warning")).not.toBeNull();
+  fireEvent.click(chip);
+  expect(screen.getByText("Check blocked")).toBeTruthy();
+});
+
+it("does not mark a model report passed before the pipeline has collected it", () => {
+  setup(
+    invocations.map((item) =>
+      item.id === "child" ? { ...item, status: "succeeded" } : item,
+    ),
+    [
+      {
+        id: "uncollected",
+        invocation_id: "child",
+        status: "succeeded",
+        managed_by: "verification",
+        contract: { purpose: "verification" },
+        result: { structured_result: { status: "passed" } },
+      },
+    ],
+  );
+  const chip = screen.getByRole("button", {
+    name: "Open agent output: tester",
+  });
+  expect(chip.querySelector(".agent-finished")).toBeNull();
+  fireEvent.click(chip);
+  expect(screen.getByText("Check submitted")).toBeTruthy();
+});
+
+it.each([
+  ["other-agent", false, "Check submitted", "agent-idle"],
+  ["child", true, "Check unverified", "agent-warning"],
+])(
+  "does not reuse an unrelated or stale pipeline verdict (%s, %s)",
+  (owner, stale, label, indicator) => {
+    setup(
+      invocations.map((item) =>
+        item.id === "child" ? { ...item, status: "succeeded" } : item,
+      ),
+      [
+        {
+          id: "guarded",
+          invocation_id: "child",
+          status: "succeeded",
+          managed_by: "verification",
+          contract: { purpose: "verification" },
+          result: { structured_result: { status: "passed" } },
+        },
+      ],
+      {
+        id: "r1",
+        status: "running",
+        phases: [
+          {
+            details: {
+              reports: {
+                acceptance: {
+                  invocation_id: owner,
+                  stale,
+                  report: { status: "passed" },
+                },
+              },
+            },
+          },
+        ],
+      },
+    );
+    const chip = screen.getByRole("button", {
+      name: "Open agent output: tester",
+    });
+    expect(chip.querySelector(`.${indicator}`)).not.toBeNull();
+    fireEvent.click(chip);
+    expect(screen.getByText(label)).toBeTruthy();
+  },
+);
 
 it("places open agent tabs in the supplied top header without a duplicate conversation row", () => {
   const header = document.createElement("div");
