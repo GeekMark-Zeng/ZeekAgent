@@ -200,11 +200,7 @@ async def reusable_processes(
                 for value in snapshots
             ):
                 continue
-            summary = await process_summary(parent.processes, process)
-            for stream in ("stdout", "stderr"):
-                output = summary.get(stream)
-                if isinstance(output, str) and len(output) > 2048:
-                    summary[stream], summary[stream + "_truncated"] = output[:2048], True
+            summary = await process_summary(parent.processes, process, max_output_bytes=2048)
             candidate = {
                 **summary,
                 "arguments": operation.normalized_action["arguments"],

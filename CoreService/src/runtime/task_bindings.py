@@ -184,7 +184,7 @@ async def prepare_binding(
             "parent_invocation_id": parent.observer.invocation_id,
             "purpose": contract.purpose,
             "title": contract.title,
-            "system_prompt": task_prompt()
+            "system_prompt": task_prompt(verification=contract.purpose == "verification")
             + (
                 "\n\nProfessional task guidance:\n" + template.definition.system_prompt
                 if template

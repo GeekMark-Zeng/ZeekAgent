@@ -532,6 +532,12 @@ class TaskExecutor:
                             apply_pending=configuration.inline_workflow_guidance,
                         )
                     )
+                if self.response_schema is VerificationReport:
+                    from zeekagent.runtime.review_read_context import ReviewReadContext
+
+                    # Run after native context replacement so references cannot outlive
+                    # their complete anchor in a compressed checkpoint.
+                    middleware.append(ReviewReadContext())
                 middleware.append(
                     ModelDispatchGate(
                         self.driver.runs,

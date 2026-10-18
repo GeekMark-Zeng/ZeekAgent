@@ -1,0 +1,127 @@
+"""Project identical read pages once after compression, without caching tool execution."""
+
+import json
+from collections import Counter
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
+from typing import Any
+
+from langchain.agents.middleware import AgentMiddleware, AgentState, ModelRequest, ModelResponse
+from langchain_core.messages import AIMessage, AnyMessage, SystemMessage, ToolMessage
+
+from zeekagent.domain.serialization import canonical_json, content_digest
+
+
+@dataclass(frozen=True)
+class ReadPage:
+    index: int
+    call_id: str
+    path: str
+    digest: str
+    start: int
+    end: int
+    identity: str
+
+
+def read_pages(messages: list[AnyMessage]) -> list[ReadPage]:
+    calls: dict[str, str] = {}
+    counts = Counter(
+        call.get("id")
+        for message in messages
+        if isinstance(message, AIMessage)
+        for call in message.tool_calls
+    )
+    pages = []
+    for index, message in enumerate(messages):
+        if isinstance(message, AIMessage):
+            calls.update(
+                (identifier, call["name"])
+                for call in message.tool_calls
+                if isinstance(identifier := call.get("id"), str) and counts[identifier] == 1
+            )
+        if (
+            not isinstance(message, ToolMessage)
+            or calls.get(message.tool_call_id) != "read_file"
+            or message.status != "success"
+            or not isinstance(message.content, str)
+            or "zeek_tool_preview" in message.additional_kwargs
+        ):
+            continue
+        try:
+            data = json.loads(message.content)
+        except ValueError:
+            continue
+        if not isinstance(data, dict) or not all(
+            isinstance(data.get(key), str) for key in ("path", "digest", "text")
+        ):
+            continue
+        start, total = data.get("start_line"), data.get("total_lines")
+        if type(start) is not int or type(total) is not int or start < 1 or total < 0:
+            continue
+        end = start + len(data["text"].splitlines()) - 1
+        if end > total or not data["digest"].startswith("sha256:"):
+            continue
+        pages.append(
+            ReadPage(
+                index,
+                message.tool_call_id,
+                data["path"],
+                data["digest"],
+                start,
+                end,
+                content_digest(message.content),
+            )
+        )
+    return pages
+
+
+class ReviewReadContext(AgentMiddleware[AgentState[Any], Any]):
+    """Retain a full page in this request; never substitute an external or stale cache."""
+
+    async def awrap_model_call(
+        self,
+        request: ModelRequest[Any],
+        handler: Callable[[ModelRequest[Any]], Awaitable[ModelResponse[Any]]],
+    ) -> ModelResponse[Any]:
+        pages = read_pages(list(request.messages))
+        if not pages:
+            return await handler(request)
+        projected = list(request.messages)
+        retained: dict[str, ReadPage] = {}
+        saved = 0
+        for page in reversed(pages):
+            anchor = retained.setdefault(page.identity, page)
+            if anchor is page:
+                continue
+            reference = canonical_json(
+                {
+                    "path": page.path,
+                    "digest": page.digest,
+                    "lines": [page.start, page.end],
+                    "retained_read_tool_call_id": anchor.call_id,
+                }
+            )
+            original_message = projected[page.index]
+            assert isinstance(original_message.content, str)
+            reduction = len(original_message.content) - len(reference)
+            if reduction > 0:
+                saved += reduction
+                projected[page.index] = original_message.model_copy(update={"content": reference})
+        notice = (
+            "Identical read pages reference retained_read_tool_call_id: the complete data "
+            "remains in that tool result in this request. This is not a new observation or a "
+            "passing conclusion. Reuse those bytes; inspect missing evidence normally."
+        )
+        if saved <= len(notice):
+            return await handler(request)
+        original = request.system_message
+        blocks: list[Any] = list(original.content_blocks) if original else []
+        return await handler(
+            request.override(
+                messages=projected,
+                system_message=SystemMessage(
+                    content=[*blocks, {"type": "text", "text": notice}],
+                    additional_kwargs=dict(original.additional_kwargs) if original else {},
+                ),
+            )
+        )

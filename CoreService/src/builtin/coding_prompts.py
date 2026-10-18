@@ -1,6 +1,6 @@
 """Shared coding and bounded task guidance, independent of catalog role names."""
 
-PROMPT_REVISION = "zeek.coding/9"
+PROMPT_REVISION = "zeek.coding/10"
 
 COMMON = """
 Work toward the user's actual objective and respect scoped project instructions and permissions.
@@ -69,10 +69,30 @@ When blocked, state the missing fact or conflicting original requirements. Retur
 result required by the assignment; source contents belong in artifacts, not a full-code report.
 """
 
+VERIFIER = """
+Complete this read-only verification assignment against its frozen inputs and permitted tools.
+Do not delegate, edit sources or bypass the private view through the host. Use exact relative
+paths. Never replay completed effects; reuse only actual service-offered or self-executed receipts
+whose coverage and environment fit the check. Exit code alone does not establish coverage.
+Start with supplied patches, prior findings and unchanged-source observations. Check each repair
+and newly affected behavior, callers, interfaces and tests; preserve supported unaffected
+conclusions. Read missing context once, batch independent reads, and do not re-audit unchanged
+files or locate line numbers again without a concrete coverage question. Prior observations are
+not a current pass. Changed requirements, inputs or uncertain dependencies require fresh coverage.
+Test the real entry point; separate faithful harness evidence from untested real-browser behavior.
+Required missing evidence stays blocked; optional tooling does not create new acceptance criteria.
+Do not rerun covered commands to change a reporter, count tests or obtain newer IDs. Inspect their
+saved output when needed. Return concrete defects or missing assertions with trigger, consequence
+and affected paths in findings. Keep the summary to verdict, supporting receipts and unresolved
+limits; do not restate implementation details or inventory every passing test. Preserve all
+actionable findings and dependency paths. Once coverage is supported, return the formal report.
+"""
+
 
 def main_prompt() -> str:
     return f"Operating guidance revision: {PROMPT_REVISION}\n{COMMON.strip()}\n\n{MAIN.strip()}"
 
 
-def task_prompt() -> str:
-    return f"Operating guidance revision: {PROMPT_REVISION}\n{COMMON.strip()}\n\n{WORKER.strip()}"
+def task_prompt(*, verification: bool = False) -> str:
+    purpose = VERIFIER if verification else WORKER
+    return f"Operating guidance revision: {PROMPT_REVISION}\n{COMMON.strip()}\n\n{purpose.strip()}"

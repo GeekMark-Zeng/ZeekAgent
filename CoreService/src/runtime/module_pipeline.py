@@ -717,6 +717,7 @@ class ModulePipeline:
         base = build_check_contract(state, scope, record)
         before = state.baseline_snapshot
         report = None
+        previous_invocation_id = None
         same_requirements = True
         previous = record.snapshot.get("review_previous")
         if previous is not None:
@@ -735,6 +736,7 @@ class ModulePipeline:
             ):
                 raise conflict("The prior report is not owned by this fixed verification scope.")
             before = previous["snapshot"]
+            previous_invocation_id = task.invocation_id
             report = VerificationReport.model_validate(task.result["structured_result"]).model_dump(
                 mode="json"
             )
@@ -750,6 +752,7 @@ class ModulePipeline:
             before,
             record.snapshot,
             previous_report=report,
+            previous_invocation_id=previous_invocation_id,
             same_requirements=same_requirements,
             input_paths=record.snapshot.get("input_paths"),
             max_inline_chars=max(4000, 30000 - len(base.context)),

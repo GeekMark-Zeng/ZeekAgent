@@ -10,14 +10,31 @@ from zeekagent.domain.processes import Process, ProcessStop
 from zeekagent.runtime.development_evidence import prior_evidence_runs
 
 
-async def process_summary(service: ProcessService, process: Process) -> dict[str, JsonValue]:
+async def process_summary(
+    service: ProcessService, process: Process, *, max_output_bytes: int = 8192
+) -> dict[str, JsonValue]:
+    if max_output_bytes < 128:
+        raise ValueError("The process preview must allow at least 128 bytes.")
     result: dict[str, JsonValue] = process.model_dump(mode="json")
     for name in ("stdout", "stderr"):
         identifier = getattr(process, f"{name}_artifact_id")
         if identifier is not None:
             _, data = await service.artifacts.content(identifier)
-            result[name] = data[:8192].decode("utf-8", "replace")
-            result[name + "_truncated"] = len(data) > 8192
+            text = data.decode("utf-8", "replace")
+            normalized = text.encode("utf-8")
+            truncated = len(normalized) > max_output_bytes
+            if truncated:
+                marker = b"\n[... middle omitted ...]\n"
+                available = max_output_bytes - len(marker)
+                head = available * 3 // 4
+                tail = available - head
+                text = (
+                    normalized[:head].decode("utf-8", "ignore")
+                    + marker.decode()
+                    + normalized[-tail:].decode("utf-8", "ignore")
+                )
+            result[name] = text
+            result[name + "_truncated"] = truncated
     return result
 
 

@@ -8,6 +8,15 @@ from zeekagent.builtin import coding_prompts
 from zeekagent.builtin.coding_prompts import PROMPT_REVISION
 
 
+def test_verification_guidance_focuses_on_evidence_without_implementation_workflow():
+    prompt = coding_prompts.task_prompt(verification=True)
+    assert "read-only verification assignment" in prompt
+    assert "Required missing evidence stays blocked" in prompt
+    assert "Never replay completed effects" in prompt
+    assert "Implementation tasks own their" not in prompt
+    assert len(prompt) < len(coding_prompts.task_prompt())
+
+
 async def test_builtin_guidance_and_input_breakdown_reach_the_observed_model_call(execution):
     runs, driver, session, requests, _, _ = execution
     run = await accept(runs, session)
