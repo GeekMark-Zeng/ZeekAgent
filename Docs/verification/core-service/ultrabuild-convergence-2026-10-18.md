@@ -70,6 +70,8 @@ reviewed: 2026-10-18
 
 Ruff、受影响模块严格类型、TypeScript、Prettier、中文文案及文档索引检查通过。没有重复运行整个服务、桌面或 Rust 全量套件；以本次改动及停止／恢复／门禁相邻边界为范围。真实任务的 30 项测试引用实际进程回执，没有为了本报告再执行。
 
+最后一次正常开发构建完成（Vite 9.03 秒，Rust 40.64 秒），资源目录及可执行程序旁的两份运行时各 690 个 Python 源模块均与当前源码一致。通过默认启动方式重启客户端后，服务返回 `status=ok`、`storage=ready`，诊断为空。Computer Use 重新打开原会话，确认成功状态、原消息、两次验收记录及阶段耗时仍保留，首次修复显示为“修复 1”；未新建执行。保留 current-8 原开发数据，未使用独立 profile。
+
 代码在 main 分支分逻辑自动提交，未建分支或推送。关键提交包括 `5632e0f`（收敛与答复投影）、`e896c88`（预检）、`ba2e246`（统计）、`f9cf3e3`（提交错误）、`b3461dd`（失败阶段）、`a59f406`（DeepSeek 预设）、`06bfa5f`／`b0fa4e4`（展示及语言提示）。
 
 本地证据位于 Git 忽略的 `.dev/studio-client/reports/ultrabuild-convergence-{initial-failure,real-game,original-files,package}.json`；构建日志位于 `.dev/studio-client/logs/ultrabuild-convergence-*-build.log`。不提交私人会话、日志或开发数据库。
