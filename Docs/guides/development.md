@@ -1,11 +1,11 @@
 ---
 status: current
-reviewed: 2026-10-13
+reviewed: 2026-10-18
 ---
 
 # Studio 开发、运行与故障处理
 
-状态：当前开发运行手册。按 2026-10-13 源码核对。合并原开发构建、运行调试和运维说明；过去版本的升级步骤、测试数量和产物哈希属于历史记录。
+状态：当前开发运行手册。按 2026-10-18 源码核对。合并原开发构建、运行调试和运维说明；过去版本的升级步骤、测试数量和产物哈希属于历史记录。
 
 ## 运行结构与前置条件
 
@@ -33,20 +33,19 @@ CoreService 源码已经直接放在 `CoreService/src/`，Python 安装包名与
 
 ## 启动桌面开发环境
 
-在独立 profile 中验证新代码，可以隔离真实服务数据、凭据引用和日志。以下命令以仓库路径为例；`ZEEK_USER_HOME` 也使用独立目录，避免共享用户技能和配置影响实验。
+日常开发直接使用默认数据目录启动，不需要独立 profile 或专用启动脚本。
 
 ```powershell
 Set-Location C:\Repos\AgentExplorer\ZeekAgent
-$profilePath = Join-Path (Get-Location) '.dev/studio-client/profiles/manual'
-New-Item -ItemType Directory -Force $profilePath | Out-Null
-$env:STUDIO_PROFILE_DIR = (Resolve-Path $profilePath).Path
-$env:ZEEK_USER_HOME = Join-Path $profilePath 'user-home'
+Remove-Item Env:STUDIO_PROFILE_DIR -ErrorAction SilentlyContinue
 Set-Location StudioClient
 npm ci
 npm run desktop:dev
 ```
 
 该命令准备 Sidecar、启动 Vite `localhost:1420`、Tauri 和内置服务。第一次准备固定 Python 3.12.14，按 CoreService 锁文件安装依赖并构建 wheel/启动器；源码和锁文件未变化时复用指纹缓存。无需另开终端启动内置 CoreService。
+
+仅在自动化验收或需要隔离数据的实验中，才设置绝对 `STUDIO_PROFILE_DIR`，并可将 `ZEEK_USER_HOME` 指向该测试目录的 `user-home/`。这两个环境变量不是正常启动的前置条件；结束实验后应移除当前进程中的覆盖值。
 
 | 命令 | 行为 |
 |---|---|
@@ -57,6 +56,8 @@ npm run desktop:dev
 | `npm run desktop:build` | 生产前端、Rust、Sidecar 和 Windows 安装包 |
 
 修改 React/CSS 时使用 Vite 热更新。修改 Rust 或 CoreService 源码后，停止原桌面开发进程并重新启动；准备脚本检查服务源码变化，当前 Python 服务不会自动重载。前端热更新不等于安装包已更新。
+
+Windows 上可从资源管理器直接打开构建产物。若从 MSIX 应用宿主内启动，须留意宿主的 AppData 重定向：不要将重定向目录中的旧数据库和真实目录中的 WAL 混用，也不要为绕过路径校验削弱备份或文件保护。正常桌面启动不需要为此创建独立 profile。
 
 ## 数据、连接与当前格式
 
@@ -71,11 +72,13 @@ npm run desktop:dev
 
 Windows 默认本地数据通常在 `%LOCALAPPDATA%\dev.zeekagent.studio`，连接配置通常在 `%APPDATA%\dev.zeekagent.studio`。实际路径应查看连接窗口。设置绝对 `STUDIO_PROFILE_DIR` 后，服务数据、连接配置和日志进入该 profile；此选项不隔离 WebView 的主题、字体等外观偏好。
 
-当前数据库格式为 **current-4**。程序新建当前格式，已有文件格式不匹配时明确拒绝，不自动升级、迁移、重置或删除旧开发数据库。需要空环境时使用新的独立 profile；重试同一个旧目录不能修复格式问题。当前连接配置要求 `mode` 和 `endpoint`；缺少配置文件时采用内置默认，文件内容不完整时报告错误。
+当前数据库格式为 **current-8**。2026-10-18 按用户明确授权、不备份初始化默认开发空库并完成正常启动，旧会话及 Provider 配置不保留；这属于一次授权维护操作。默认开发数据库位于 `%LOCALAPPDATA%\dev.zeekagent.studio\core-dev`，正常启动直接使用该目录。程序新建当前格式，已有文件格式不匹配时明确拒绝，不自动升级、迁移、重置或删除旧开发数据库。开发阶段允许在明确授权后停服并初始化默认空库，无需为每次格式变更长期维护独立 profile；临时隔离验收仍可使用 profile。重试同一个旧目录不能修复格式问题。当前连接配置要求 `mode` 和 `endpoint`；缺少配置文件时采用内置默认，文件内容不完整时报告错误。
 
 重置开发数据库后，保留的 `config.yaml` 可能仍引用已删除凭据。此时需要在 Provider 编辑器重新保存认证，或使用完整空 profile；配置中保留凭据 ID 不会恢复密钥。
 
 WebView 本地存储只负责外观、布局、工作流草稿和必要的 Job 观察信息，Provider 密钥不存入其中。消息、运行、文件来源、检查点和凭据由 CoreService 管理。正式会话历史不能通过删除临时日志替代服务数据维护。
+
+从 MSIX 打包的维护工具（包括桌面 Codex 的子进程）直接检查 AppData 时，先核对数据库与 `-wal` 文件最终解析到的物理目录。Windows 会将工具的私有缓存与真实 AppData 合并展示；旧私有 `zeek.db` 可能遮挡真实数据库，而 `zeek.db-wal` 仍来自真实目录，形成错误文件组。文件组不一致时停止 SQL 修复，先保留并隔离工具自己的旧副本，再结合实际服务接口和完整性检查验证；不能仅凭混配路径的损坏报告就重置运行库。备份也应记录最终物理路径和文件哈希，参见 [Microsoft 的 AppData 重定向说明](https://learn.microsoft.com/windows/msix/desktop/desktop-to-uwp-behind-the-scenes#file-system)。
 
 ## 生命周期与任务恢复
 
@@ -191,7 +194,7 @@ cargo test --manifest-path src-tauri/Cargo.toml --no-default-features --test liv
 |---|---|
 | Sidecar 缺失 | 开发环境重新 prepare；安装环境确认完整安装包和相邻资源。 |
 | Sidecar 就绪前退出 | 查看结构化启动原因、日志和实际 data_dir；检查格式、目录锁和运行时完整性。 |
-| 数据格式不匹配 | 当前仅 current-4；使用新的隔离 profile，不自动升级或重置旧文件。 |
+| 数据格式不匹配 | 当前仅 current-8；按授权停服初始化默认开发空库，或临时使用隔离 profile；程序不会自动升级或重置旧文件。 |
 | 启动超时 | 检查初始化日志和持有同一数据目录的实例；等待就绪不能用端口探测假成功。 |
 | 外部连接拒绝 | 确认服务已启动、回环地址正确，并检查 health。 |
 | Vite 1420 被占用 | 结束自己此前的开发实例，避免两套 Vite/desktop:dev 共用端口。 |

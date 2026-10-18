@@ -9,17 +9,21 @@ from langgraph.types import Command
 
 
 def replace_model_context(
-    response: ModelResponse[Any], messages: list[AnyMessage]
+    response: ModelResponse[Any],
+    messages: list[AnyMessage],
+    *,
+    updates: dict[str, Any] | None = None,
 ) -> ExtendedModelResponse[Any]:
     return ExtendedModelResponse(
         model_response=response,
         command=Command(
             update={
+                **(updates or {}),
                 "messages": [
                     RemoveMessage(id=REMOVE_ALL_MESSAGES),
                     *messages,
                     *response.result,
-                ]
+                ],
             }
         ),
     )

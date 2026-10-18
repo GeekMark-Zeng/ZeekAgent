@@ -103,6 +103,38 @@ async def test_unknown_completion_is_not_retried_after_worker_loss(jobs):
     assert await jobs.claim_next({"provider_test"}) is None
 
 
+async def test_cancelled_worker_does_not_publish_a_late_success(jobs):
+    from unittest.mock import AsyncMock
+
+    job_id = await enqueue(jobs)
+    lease = await jobs.claim_next({"model_discovery"})
+    async with jobs.database.transaction() as transaction:
+        pending = await jobs.request_cancel(transaction, job_id)
+    assert pending.status == "cancelling"
+    assert_design_schema("Job", pending.model_dump(mode="json"))
+    publish = AsyncMock()
+    result = await jobs.finish(
+        lease,
+        "succeeded",
+        result=ModelDiscoveryJobResult(provider_id="example"),
+        publish=publish,
+    )
+    assert result.status == "cancelled" and result.result is None
+    publish.assert_not_awaited()
+
+
+async def test_restart_finishes_requested_cancellation_without_restarting_the_job(jobs):
+    job_id = await enqueue(jobs)
+    lease = await jobs.claim_next({"model_discovery"})
+    async with jobs.database.transaction() as transaction:
+        await jobs.request_cancel(transaction, job_id)
+    await jobs.recover_interrupted()
+    assert (await jobs.get(job_id)).status == "cancelled"
+    assert await jobs.claim_next({"model_discovery"}) is None
+    with pytest.raises(ServiceError):
+        await jobs.finish(lease, "succeeded", result=ModelDiscoveryJobResult(provider_id="example"))
+
+
 async def test_dispatcher_publishes_handler_result_and_leaves_unregistered_kinds_queued(jobs):
     async def discover(lease):
         return ModelDiscoveryJobResult(provider_id=lease.payload["provider_id"])

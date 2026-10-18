@@ -49,7 +49,7 @@ async def review_operation(
         )
 
 
-async def ask_user(
+async def prepare_question(
     inputs: RunInputService,
     run_id: str,
     generation: int,
@@ -57,9 +57,9 @@ async def ask_user(
     arguments: dict[str, Any],
     *,
     decision_kind: str | None = None,
-) -> dict[str, Any]:
+) -> str:
     request = AskUserInput.model_validate(arguments)
-    identifier = await inputs.request_question(
+    return await inputs.request_question(
         run_id,
         generation,
         request.prompt,
@@ -93,6 +93,25 @@ async def ask_user(
         },
         "The agent requested user input.",
         request_key=logical_key,
+    )
+
+
+async def ask_user(
+    inputs: RunInputService,
+    run_id: str,
+    generation: int,
+    logical_key: str,
+    arguments: dict[str, Any],
+    *,
+    decision_kind: str | None = None,
+) -> dict[str, Any]:
+    identifier = await prepare_question(
+        inputs,
+        run_id,
+        generation,
+        logical_key,
+        arguments,
+        decision_kind=decision_kind,
     )
     answer = interrupt({"kind": "question", "question_id": identifier})
     return {"question_id": identifier, "answer": answer}

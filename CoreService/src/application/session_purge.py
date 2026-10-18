@@ -2,7 +2,7 @@
 
 from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import JSON, delete, select, update
+from sqlalchemy import JSON, delete, select, text, update
 
 from zeekagent.application.jobs import JobLease
 from zeekagent.domain.file_snapshots import SnapshotBlob
@@ -151,6 +151,9 @@ async def prepare_cleanup(service: "ResourceLifecycle", lease: JobLease) -> dict
             return dict(payload["cleanup"])
         records = await owned_records(transaction, [identifier])
         require_idle(records, excluded_job=lease.job.id)
+        # Self-referencing attempt and invocation trees can span deletion batches.
+        # Keep foreign-key validation at atomic commit, not at each partial batch.
+        await transaction.connection.execute(text("PRAGMA defer_foreign_keys=ON"))
         records[jobs.name] = [
             row for row in records.get(jobs.name, []) if row["id"] != lease.job.id
         ]
@@ -280,14 +283,16 @@ async def prepare_cleanup(service: "ResourceLifecycle", lease: JobLease) -> dict
         await delete_rows(transaction, file_snapshots, removed_snapshots)
         # Remove private configuration snapshots only after their last run disappears.
         configs = metadata.tables["zeek_config_snapshots"]
-        await transaction.connection.execute(
-            delete(configs).where(
-                configs.c.id.in_(references),
-                ~select(metadata.tables["zeek_runs"].c.id)
-                .where(metadata.tables["zeek_runs"].c.config_snapshot_id == configs.c.id)
-                .exists(),
+        config_ids = sorted({row["config_snapshot_id"] for row in records.get("zeek_runs", [])})
+        for offset in range(0, len(config_ids), 200):
+            await transaction.connection.execute(
+                delete(configs).where(
+                    configs.c.id.in_(config_ids[offset : offset + 200]),
+                    ~select(metadata.tables["zeek_runs"].c.id)
+                    .where(metadata.tables["zeek_runs"].c.config_snapshot_id == configs.c.id)
+                    .exists(),
+                )
             )
-        )
         blobs = {row["snapshot_json"]["digest"] for row in removed_artifacts}
         for row in removed_snapshots:
             manifest = row["snapshot_json"]["manifest"]
@@ -312,6 +317,7 @@ async def prepare_cleanup(service: "ResourceLifecycle", lease: JobLease) -> dict
                 *[row["thread_id"] for row in records.get("zeek_graph_threads", [])],
                 *["agent-task:" + row["id"] for row in records.get("zeek_agent_tasks", [])],
             ],
+            "task_caches": [row["id"] for row in records.get("zeek_agent_tasks", [])],
         }
         await transaction.connection.execute(
             update(jobs)
@@ -323,6 +329,9 @@ async def prepare_cleanup(service: "ResourceLifecycle", lease: JobLease) -> dict
 
 async def purge_session(service: "ResourceLifecycle", lease: JobLease) -> SessionDeleteJobResult:
     plan = await prepare_cleanup(service, lease)
+    from zeekagent.application.task_cache_cleanup import remove_task_caches
+
+    await remove_task_caches(service, plan.get("task_caches", []))
     for thread_id in plan["threads"]:
         await service.saver.adelete_thread(thread_id)
     async with service.database.transaction() as transaction:

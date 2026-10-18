@@ -11,6 +11,7 @@ from tests.api.contracts import assert_design_schema
 from tests.api.test_events import app as app
 from tests.api.test_run_execution import wait_status
 from tests.integrations.test_models import anthropic_stream, binding, chat_stream, responses_stream
+from tests.runtime.test_intent_pipeline import decision, json_stream
 from tests.session_seeds import seed_session
 from zeekagent.api.app import create_app
 from zeekagent.config import AppSettings
@@ -155,7 +156,14 @@ async def test_uploaded_image_obeys_declared_types_and_reaches_native_provider(
     requests = []
 
     async def respond(request):
-        requests.append(json.loads(request.content))
+        payload = json.loads(request.content)
+        if payload["model"] == "intent-model":
+            return httpx2.Response(
+                200,
+                headers={"Content-Type": "text/event-stream"},
+                text=json_stream(decision("question")),
+            )
+        requests.append(payload)
         stream = {
             "openai_chat": chat_stream,
             "openai_responses": responses_stream,
@@ -165,11 +173,20 @@ async def test_uploaded_image_obeys_declared_types_and_reaches_native_provider(
 
     definition = binding(protocol).provider.model_dump(mode="json")
     definition["model_profiles"][0]["image_media_types"] = accepted_types
+    auxiliary = binding("openai_chat").provider.model_dump(mode="json")
+    auxiliary["name"] = "auxiliary"
+    auxiliary["model_profiles"][0]["name"] = "intent-model"
     (tmp_path / "config.yaml").write_text(
         json.dumps(
             {
-                "settings": {"default_model_ref": "test/test-model"},
-                "providers": {"test": {"enabled": True, "definition": definition}},
+                "settings": {
+                    "default_model_ref": "test/test-model",
+                    "pipeline": {"intent": "off", "intent_model_ref": "auxiliary/intent-model"},
+                },
+                "providers": {
+                    "test": {"enabled": True, "definition": definition},
+                    "auxiliary": {"enabled": True, "definition": auxiliary},
+                },
             }
         ),
         encoding="utf-8",

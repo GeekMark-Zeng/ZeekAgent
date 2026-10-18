@@ -12,6 +12,7 @@ from langchain_core.output_parsers import PydanticOutputParser
 from langchain_core.outputs import ChatGeneration, LLMResult
 from pydantic import BaseModel
 
+from zeekagent.domain.model_budgets import OutputBudgetPolicy, requested_output_tokens
 from zeekagent.domain.runs import RunConfiguration, Usage
 from zeekagent.integrations.models import ModelFactory
 from zeekagent.runtime.cleanup import complete_cleanup
@@ -28,8 +29,8 @@ class JobModelObserver(AsyncCallbackHandler):
 
     def __init__(self, configuration: RunConfiguration) -> None:
         assert configuration.model_binding is not None
-        self.limits = {
-            item.model_ref: item.profile.input_token_limit
+        self.profiles = {
+            item.model_ref: item.profile
             for item in [configuration.model_binding, *configuration.fallback_bindings]
         }
         self.observations: dict[UUID, Usage] = {}
@@ -43,8 +44,10 @@ class JobModelObserver(AsyncCallbackHandler):
         **kwargs: Any,
     ) -> None:
         reference = kwargs.get("metadata", {}).get("zeek_model_ref")
-        limit = self.limits[reference]
-        estimate = estimate_input(messages, kwargs.get("invocation_params") or {})
+        profile = self.profiles[reference]
+        parameters = kwargs.get("invocation_params") or {}
+        limit = profile.context_window_tokens - requested_output_tokens(profile, parameters)
+        estimate = estimate_input(messages, parameters)
         if max(estimate.per_request) > limit:
             raise ContextInputLimit(reference, max(estimate.per_request), limit)
         self.observations[run_id] = Usage()
@@ -78,6 +81,7 @@ class StructuredJobModel:
         prompt: str,
         *,
         image_blocks: list[dict[str, Any]] | None = None,
+        output_policy: OutputBudgetPolicy | None = None,
     ) -> tuple[T, Usage]:
         assert configuration.model_binding is not None
         native = all(
@@ -87,7 +91,12 @@ class StructuredJobModel:
         parser = PydanticOutputParser(pydantic_object=schema)
         observer, scope = JobModelObserver(configuration), ModelCallScope()
         try:
-            async with open_run_models(self.factory, configuration, [observer]) as (
+            async with open_run_models(
+                self.factory,
+                configuration,
+                [observer],
+                output_policy=output_policy or OutputBudgetPolicy("job"),
+            ) as (
                 model,
                 fallbacks,
             ):

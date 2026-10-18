@@ -11,6 +11,7 @@ from zeekagent.domain.contexts import ContextSource
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.jobs import Job, JobStatus, MemoryExtractionJobResult
 from zeekagent.domain.memory_extraction import ExtractedMemories, MemoryExtractionPayload
+from zeekagent.domain.model_budgets import OutputBudgetPolicy
 from zeekagent.domain.models import Diagnostic, MemorySettings
 from zeekagent.domain.resources import Message, Page
 from zeekagent.domain.runs import Run, RunConfiguration, Usage
@@ -195,7 +196,7 @@ class MemoryExtractionService:
     ) -> None:
         assert config.model_binding is not None
         input_limit = min(
-            item.profile.input_token_limit
+            OutputBudgetPolicy("job").input_limit(item.profile)
             for item in [config.model_binding, *config.fallback_bindings]
         )
         width = input_limit - min(2048, max(512, input_limit // 2))

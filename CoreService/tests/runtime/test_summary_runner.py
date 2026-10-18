@@ -10,19 +10,20 @@ from tests.runtime.test_intent_pipeline import json_stream
 from zeekagent.application.contexts import ContextService
 from zeekagent.domain.contexts import ContextSource
 from zeekagent.runtime.context import ContextAssembler
+from zeekagent.runtime.failure_diagnostics import StructuredStageFailure
 from zeekagent.runtime.memory_context import MemoryInjection, current_memory
 from zeekagent.runtime.model_observer import ModelObserver
 from zeekagent.runtime.model_scope import ModelCallScope
 from zeekagent.runtime.summary_runner import SummaryRunner
 
 
-@pytest.mark.parametrize("native", ["native", "tool", "text", "window"])
+@pytest.mark.parametrize("native", ["native", "tool", "text", "window", "reasoning"])
 async def test_summary_calls_native_provider_and_records_only_actual_quoted_sources(
     execution, native
 ):
     runs, driver, session, requests, path, configuration = execution
     configuration["providers"]["test"]["definition"]["model_profiles"][0]["structured_output"] = (
-        native in {"native", "window"}
+        native in {"native", "window", "reasoning"}
     )
     configuration["providers"]["test"]["definition"]["model_profiles"][0]["tool_calling"] = (
         native != "text"
@@ -32,6 +33,14 @@ async def test_summary_calls_native_provider_and_records_only_actual_quoted_sour
     if native == "window":
         profile = configuration["providers"]["test"]["definition"]["model_profiles"][0]
         profile.update(context_window_tokens=8192, max_output_tokens=2048)
+    if native == "reasoning":
+        profile = configuration["providers"]["test"]["definition"]["model_profiles"][0]
+        profile.update(
+            context_window_tokens=1000000,
+            max_output_tokens=384000,
+            reasoning=True,
+            reasoning_effort="high",
+        )
     path.write_text(json.dumps(configuration), encoding="utf-8")
     value = {
         "narrative": "Retained original goal",
@@ -68,7 +77,6 @@ async def test_summary_calls_native_provider_and_records_only_actual_quoted_sour
             prepared.message_sources,
             binding=config.model_binding,
             fallbacks=config.fallback_bindings,
-            max_output_tokens=128,
         )
     finally:
         current_memory.reset(token)
@@ -82,9 +90,76 @@ async def test_summary_calls_native_provider_and_records_only_actual_quoted_sour
     assert context.memory_ids == []
     if native == "window":
         assert context.context_window_tokens == 8192
-        assert context.max_output_tokens == 128
-        assert context.max_input_tokens == 8064
+        assert context.max_output_tokens == 2048
+        assert context.max_input_tokens == 6144
+    if native == "reasoning":
+        assert context.max_output_tokens == 384000
+        assert context.max_input_tokens == 616000
+        assert config.model_binding.profile.max_output_tokens == 384000
     assert any(item.code == "summary_input_projection" for item in context.diagnostics)
     await driver.journal.finish_attempt(attempt.id, "succeeded")
     await driver.journal.finish_invocation(invocation.id, "succeeded")
     await runs.finish(accepted.id, accepted.generation, "succeeded")
+
+
+@pytest.mark.parametrize("recovers", [True, False])
+async def test_summary_format_recovery_is_bounded_and_preserves_source_constraints(
+    execution, recovers
+):
+    from tests.integrations.test_models import chat_stream
+
+    runs, driver, session, requests, *_ = execution
+    await accept(runs, session)
+    run = await runs.claim("summary-repair")
+    config = await runs.configuration(run.id)
+    invocation = await driver.journal.begin_invocation(run.id, run.generation, "summary-parent")
+    observer = ModelObserver(driver.journal, invocation.id)
+    scope = ModelCallScope()
+    prepared = await ContextAssembler(runs.database).for_run(run.id, config.model_binding.profile)
+    before = await messages(runs, session)
+
+    async def respond(payload):
+        if recovers and len(requests) == 2:
+            return tool_stream(
+                [
+                    (
+                        "ConversationSummary",
+                        {
+                            "narrative": "Retain Hello",
+                            "constraints": ["Keep the original request"],
+                            "facts": [],
+                            "open_tasks": [],
+                        },
+                    )
+                ]
+            )
+        return chat_stream().replace('"finish_reason": "stop"', '"finish_reason": "length"')
+
+    transport(execution, respond)
+    try:
+        invocation_call = SummaryRunner(driver, run, config, observer, scope).summarize(
+            prepared.messages,
+            prepared.message_sources,
+            binding=config.model_binding,
+            fallbacks=[],
+        )
+        if recovers:
+            result = await invocation_call
+            assert result.document.constraints == ["Keep the original request"]
+        else:
+            with pytest.raises(StructuredStageFailure) as error:
+                await invocation_call
+            assert error.value.diagnostic.details["stage"] == "context_summary"
+            assert error.value.diagnostic.details["reason"] == "response_truncated"
+        assert len(requests) == 2
+        assert "Hello" in str(requests[1]["messages"])
+        assert "concise" in str(requests[1]["messages"]).lower()
+        assert requests[1].get("tools", []) == []
+        assert "ConversationSummary" in str(requests[1]["messages"])
+        assert all(
+            request.get("max_completion_tokens", request.get("max_tokens")) == 128
+            for request in requests
+        )
+        assert await messages(runs, session) == before
+    finally:
+        await scope.cancel()

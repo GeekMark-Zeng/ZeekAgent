@@ -122,7 +122,10 @@ class WorkflowEvents:
         self.active.clear()
 
     async def reconcile(self, state: StateSnapshot) -> None:
-        for identifier, record in state.values.get("workflow_records", {}).items():
+        await self.reconcile_records(state.values.get("workflow_records", {}))
+
+    async def reconcile_records(self, records: dict[str, Any]) -> None:
+        for identifier, record in records.items():
             if identifier in self.inherited_records:
                 continue
             await self.record(

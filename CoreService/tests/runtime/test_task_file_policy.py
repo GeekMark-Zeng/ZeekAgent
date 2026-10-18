@@ -14,12 +14,14 @@ from zeekagent.application.file_mutations import FileMutationCall
 from zeekagent.application.file_snapshot_records import publish_snapshot
 from zeekagent.application.resources import ResourceService
 from zeekagent.config import AppSettings
+from zeekagent.domain.developments import Development
 from zeekagent.domain.errors import ServiceError
-from zeekagent.domain.resources import WorkspaceCreate
+from zeekagent.domain.resources import SessionCreate, WorkspaceCreate
 from zeekagent.domain.serialization import utc_now
 from zeekagent.integrations.file_reads import ReadOnlyFiles
 from zeekagent.persistence.agent_task_tables import agent_tasks
 from zeekagent.persistence.blobs import BlobStore
+from zeekagent.persistence.development_tables import developments
 from zeekagent.persistence.file_ownership import (
     accept_main_files,
     activate_files,
@@ -37,6 +39,71 @@ from zeekagent.runtime.task_file_policy import (
 from zeekagent.runtime.workflow_tools import WorkflowTools
 
 
+def policy_tools(database, **values):
+    run = SimpleNamespace(
+        **{
+            "id": "test-run",
+            "generation": 1,
+            "development_id": None,
+            "turn_id": "test-turn",
+            **vars(values.pop("run", SimpleNamespace())),
+        }
+    )
+    configuration = SimpleNamespace(
+        **{
+            "collaboration_mode": "ultrabuild",
+            "parent_agent_binding": None,
+            "task_binding": None,
+            "development_id": None,
+            "development_epoch": None,
+            "delegation_task_id": None,
+            "delegation_epoch": None,
+            **vars(values.pop("configuration", SimpleNamespace())),
+        }
+    )
+    return SimpleNamespace(
+        **{
+            "run": run,
+            "configuration": configuration,
+            "journal": SimpleNamespace(database=database),
+            "files": None,
+            "active_call": SimpleNamespace(get=lambda: None),
+            "processes": SimpleNamespace(
+                operations=SimpleNamespace(find_run_operation=AsyncMock(return_value=None))
+            ),
+            "observer": SimpleNamespace(invocation_id="main"),
+            "mcp_bindings": {},
+            "external_writes": SimpleNamespace(handles=lambda name, args: False),
+            **values,
+        }
+    )
+
+
+async def seed_policy_development(database, identifier):
+    session = await ResourceService(database).create_session(
+        SessionCreate(workspace_id=None, mode="ultrabuild", execution_mode="trusted_local"),
+        "policy-session",
+    )
+    value = Development(
+        id=identifier,
+        session_id=session.body["id"],
+        goal="Check file ownership.",
+        mode="ultrabuild",
+        created_at=utc_now().isoformat(),
+        updated_at=utc_now().isoformat(),
+    )
+    async with database.transaction() as transaction:
+        await transaction.connection.execute(
+            insert(developments).values(
+                id=value.id,
+                session_id=value.session_id,
+                status=value.status,
+                revision=value.revision,
+                snapshot_json=value.model_dump(mode="json"),
+            )
+        )
+
+
 @pytest.mark.parametrize("active", [False, True])
 async def test_verification_execution_keeps_original_file_ownership(database, tmp_path, active):
     from zeekagent.persistence.file_ownership import records
@@ -44,6 +111,7 @@ async def test_verification_execution_keeps_original_file_ownership(database, tm
 
     root = tmp_path / "workspace"
     root.mkdir()
+    await seed_policy_development(database, "development")
     async with database.transaction() as transaction:
         await claim_files(transaction.connection, "development", "original", root, ["source.txt"])
         if active:
@@ -51,7 +119,8 @@ async def test_verification_execution_keeps_original_file_ownership(database, tm
                 transaction.connection, "development", "original", root, "child", 1
             )
         before = await records(transaction.connection, "development", root)
-    tools = SimpleNamespace(
+    tools = policy_tools(
+        database,
         run=SimpleNamespace(id="test-run", generation=1),
         configuration=SimpleNamespace(
             collaboration_mode="ultrabuild",
@@ -84,7 +153,8 @@ async def test_verification_execution_keeps_original_file_ownership(database, tm
 @pytest.mark.parametrize("mode", ["ultrabuild", "deepbuild"])
 @pytest.mark.parametrize("tool", ["run_shell", "run_workflow", "mcp_write", "git_commit"])
 async def test_helpers_cannot_bypass_exact_file_tools_with_opaque_effects(database, mode, tool):
-    tools = SimpleNamespace(
+    tools = policy_tools(
+        database,
         run=SimpleNamespace(id="test-run", generation=1),
         journal=SimpleNamespace(database=database),
         configuration=SimpleNamespace(
@@ -98,7 +168,8 @@ async def test_helpers_cannot_bypass_exact_file_tools_with_opaque_effects(databa
 
 
 async def test_deepbuild_helper_cannot_write_even_with_a_task_identity(database):
-    tools = SimpleNamespace(
+    tools = policy_tools(
+        database,
         run=SimpleNamespace(id="test-run", generation=1),
         journal=SimpleNamespace(database=database),
         configuration=SimpleNamespace(
@@ -119,7 +190,8 @@ async def test_legacy_execution_cannot_bypass_a_modern_developments_occupied_fil
     root.mkdir()
     async with database.transaction() as transaction:
         await claim_files(transaction.connection, "modern", "original", root, ["source.txt"])
-    legacy = SimpleNamespace(
+    legacy = policy_tools(
+        database,
         configuration=SimpleNamespace(collaboration_mode="none"),
         files=ReadOnlyFiles(root),
         journal=SimpleNamespace(database=database),
@@ -138,10 +210,12 @@ async def test_main_cannot_run_unbounded_effects_while_child_writer_is_active(
 ):
     root = tmp_path / "workspace"
     root.mkdir()
+    await seed_policy_development(database, "dev")
     async with database.transaction() as transaction:
         await claim_files(transaction.connection, "dev", "task", root, ["new.txt"])
         await activate_files(transaction.connection, "dev", "task", root, "inv", 1)
-    tools = SimpleNamespace(
+    tools = policy_tools(
+        database,
         run=SimpleNamespace(id="test-run", generation=1),
         configuration=SimpleNamespace(
             collaboration_mode="ultrabuild", parent_agent_binding=None, development_id="dev"

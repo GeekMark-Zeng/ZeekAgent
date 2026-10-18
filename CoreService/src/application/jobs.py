@@ -101,6 +101,33 @@ class JobService:
             raise ServiceError(ErrorCode.RESOURCE_NOT_FOUND, "Job not found.", 404)
         return Job.model_validate(value)
 
+    async def request_cancel(self, transaction: Transaction, job_id: str) -> Job:
+        row = await job_row(transaction, job_id)
+        job = Job.model_validate(row["snapshot_json"])
+        if job.status not in {"queued", "running", "waiting_approval"}:
+            return job
+        status = "cancelling" if job.status == "running" else "cancelled"
+        job = job.model_copy(
+            update={
+                "status": status,
+                "version": job.version + 1,
+                "updated_at": utc_now(),
+            }
+        )
+        await transaction.update_versioned(
+            jobs,
+            job.id,
+            row["version"],
+            {
+                "status": status,
+                "updated_at": job.updated_at.isoformat(),
+                "snapshot_json": job.model_dump(mode="json"),
+            },
+        )
+        await supersede_approvals(transaction, job_id=job.id)
+        await job_event(transaction, job)
+        return job
+
     async def resume(
         self, job_id: str, request: JobResume, version: int, key: str
     ) -> MutationResult:
@@ -319,10 +346,12 @@ class JobService:
                 )
             if current.status == status and current.result == result:
                 return current
-            if current.status != "running":
+            if current.status not in {"running", "cancelling"}:
                 raise ServiceError(
                     ErrorCode.DEPENDENCY_CONFLICT, "The job is no longer running.", 409
                 )
+            if current.status == "cancelling":
+                status, result, publish = "cancelled", None, None
             value = current.model_dump(mode="json")
             value.update(
                 version=current.version + 1,
@@ -360,7 +389,9 @@ class JobService:
             rows = (
                 (
                     await transaction.connection.execute(
-                        select(jobs).where(jobs.c.status == "running").order_by(jobs.c.ordinal)
+                        select(jobs)
+                        .where(jobs.c.status.in_(["running", "cancelling"]))
+                        .order_by(jobs.c.ordinal)
                     )
                 )
                 .mappings()
@@ -369,7 +400,11 @@ class JobService:
             for row in rows:
                 job = Job.model_validate(row["snapshot_json"])
                 status: JobStatus = (
-                    "queued" if row["recovery_policy"] == "restart" else "recovery_required"
+                    "cancelled"
+                    if job.status == "cancelling"
+                    else "queued"
+                    if row["recovery_policy"] == "restart"
+                    else "recovery_required"
                 )
                 job = job.model_copy(
                     update={

@@ -2,6 +2,7 @@
 
 import asyncio
 from collections.abc import Awaitable, Callable
+from contextlib import nullcontext
 from typing import TYPE_CHECKING, Any
 
 from langchain.agents.structured_output import StructuredOutputError
@@ -12,24 +13,23 @@ from zeekagent.domain.agents import AgentBinding
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.mcp import McpToolBinding
 from zeekagent.domain.providers import ModelBinding
-from zeekagent.domain.runs import RunConfiguration, SubagentBinding
+from zeekagent.domain.runs import RunConfiguration
 from zeekagent.domain.serialization import canonical_json
 from zeekagent.domain.skills import FrozenSkill
 from zeekagent.domain.tool_permissions import AgentToolLimit, ToolPermissionSnapshot
-from zeekagent.domain.workflow_resources import WorkflowDelegateBinding
 from zeekagent.domain.workflows import AgentNode
 from zeekagent.runtime.agent_capacity import agent_capacity
 from zeekagent.runtime.agent_policy import AgentPolicy
-from zeekagent.runtime.delegation import AgentAssignment, Delegation
 from zeekagent.runtime.file_tools import FileToolMiddleware
 from zeekagent.runtime.model_scope import ModelCallScope
+from zeekagent.runtime.task_executor import AgentAssignment, TaskExecutor
 from zeekagent.runtime.workflow_values import WorkflowNodeFailure
 
 if TYPE_CHECKING:
     from zeekagent.runtime.driver import RunDriver
 
 
-class WorkflowAgentRunner(Delegation):
+class WorkflowAgentRunner(TaskExecutor):
     invocation_prefix = "workflow-agent:"
     assignment_instruction = (
         "Return the workflow result using the required structured output schema."
@@ -69,7 +69,6 @@ class WorkflowAgentRunner(Delegation):
         model: ModelBinding,
         mcp: list[McpToolBinding],
         fallbacks: list[ModelBinding] | None = None,
-        delegates: list[WorkflowDelegateBinding] | None = None,
         skills: list["FrozenSkill"] | None = None,
     ) -> RunConfiguration:
         permissions = ToolPermissionSnapshot.model_validate(self.configuration.tool_permissions)
@@ -95,19 +94,8 @@ class WorkflowAgentRunner(Delegation):
                 if fallbacks is None
                 else fallbacks,
                 "mcp_tools": mcp,
-                "subagent_bindings": [
-                    SubagentBinding(
-                        agent=item.agent,
-                        model=item.model or model,
-                        fallbacks=item.fallbacks
-                        if item.model is not None
-                        else (
-                            self.configuration.fallback_bindings if fallbacks is None else fallbacks
-                        ),
-                    )
-                    for item in delegates or []
-                ],
-                "forced_agent_ids": [],
+                "task_binding": None,
+                "required_delegations": [],
                 **(
                     {"delegated_write_paths": []}
                     if self.configuration.collaboration_mode != "none"
@@ -137,12 +125,9 @@ class WorkflowAgentRunner(Delegation):
         inputs: dict[str, Any],
         native_invocation_id: str,
         fallbacks: list[ModelBinding] | None = None,
-        delegates: list[WorkflowDelegateBinding] | None = None,
         skills: list["FrozenSkill"] | None = None,
     ) -> Any:
-        configuration = self.node_configuration(
-            node, agent, model, mcp, fallbacks, delegates, skills
-        )
+        configuration = self.node_configuration(node, agent, model, mcp, fallbacks, skills)
         if node.tools and not model.profile.tool_calling:
             raise ServiceError(
                 ErrorCode.MODEL_CAPABILITY_UNSUPPORTED,
@@ -156,7 +141,11 @@ class WorkflowAgentRunner(Delegation):
             tool_call_id=native_invocation_id,
             attempt_id=self.parent.observer.parent_attempt_id or "",
         )
-        async with agent_capacity(self.capacity):
+        async with (
+            nullcontext()
+            if agent.definition.delegation.enabled and "start_agent_task" in node.tools
+            else agent_capacity(self.capacity)
+        ):
             await self.authorize_workflow()
             await policy.current_limit()
             try:

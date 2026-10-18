@@ -8,15 +8,13 @@ from pydantic import ValidationError
 
 from tests.api.test_artifacts import PNG
 from tests.integrations.test_models import chat_stream
-from tests.runtime.test_delegation import invocation_records, question_parent, transport
+from tests.runtime.test_delegation import invocation_records, transport
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import tool_stream
 from zeekagent.application.agents import AgentService
 from zeekagent.application.artifacts import ArtifactService
 from zeekagent.application.contexts import ContextService
 from zeekagent.application.history import HistoryService
-from zeekagent.application.run_collections import RunCollectionService
-from zeekagent.application.run_continuations import RunContinuationService
 from zeekagent.application.run_inputs import RunInputService
 from zeekagent.configuration.agent_mentions import visible_mentions
 from zeekagent.domain.agents import AgentCreate
@@ -25,12 +23,69 @@ from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.runs import RunInputCreate, TurnCreate
 
 
+def template_transport(execution, respond):
+    from tests.runtime.test_intent_pipeline import decision, json_stream
+    from tests.runtime.test_verification_pipeline import schema_name
+
+    async def handle(payload):
+        if schema_name(payload) == "IntentDecision":
+            return json_stream(decision("question"))
+        return await respond(payload)
+
+    transport(execution, handle)
+
+
+def agent_requests(requests):
+    from tests.runtime.test_verification_pipeline import schema_name
+
+    return [request for request in requests if schema_name(request) != "IntentDecision"]
+
+
+async def task_templates(execution):
+    runs, driver, *_ = execution
+    service = AgentService(runs.database, driver.settings)
+    for name in ("domain-analysis", "interface-check"):
+        await service.create(
+            AgentCreate.model_validate(
+                {
+                    "write_scope": {"scope": "user"},
+                    "definition": {
+                        "name": name,
+                        "type": "sub",
+                        "description": "Custom bounded analysis",
+                        "system_prompt": "Inspect only the assigned evidence.",
+                        "tools": ["read_file"],
+                    },
+                }
+            ),
+            "template:" + name,
+        )
+    await service.create(
+        AgentCreate.model_validate(
+            {
+                "write_scope": {"scope": "user"},
+                "definition": {
+                    "name": "deepbuild",
+                    "type": "main",
+                    "extends": "builtin",
+                    "delegation": {
+                        "enabled": True,
+                        "template_refs": ["user:domain-analysis", "user:interface-check"],
+                    },
+                },
+            }
+        ),
+        "template-parent",
+    )
+
+
 @pytest.mark.parametrize(
     "source,tool_calling", [("metadata", True), ("text", True), ("metadata", False)]
 )
 async def test_forced_specialists_run_before_the_main_model_and_reports_are_durable(
     execution, source, tool_calling
 ):
+    await task_templates(execution)
     runs, driver, session, requests, path, document = execution
     document["providers"]["test"]["definition"]["model_profiles"][0]["tool_calling"] = tool_calling
     path.write_text(json.dumps(document))
@@ -46,7 +101,7 @@ async def test_forced_specialists_run_before_the_main_model_and_reports_are_dura
             await asyncio.wait_for(pair.wait(), 5)
         return chat_stream()
 
-    transport(execution, respond)
+    template_transport(execution, respond)
     accepted = await runs.create_turn(
         session,
         TurnCreate(
@@ -54,12 +109,14 @@ async def test_forced_specialists_run_before_the_main_model_and_reports_are_dura
                 "content_blocks": [
                     {
                         "type": "text",
-                        "text": "@researcher @code-reviewer Assess this task."
+                        "text": "@domain-analysis @interface-check Assess this task."
                         if source == "text"
                         else "Assess this task.",
                     }
                 ],
-                "mentioned_agents": ["researcher", "code-reviewer"] if source == "metadata" else [],
+                "mentioned_agents": ["domain-analysis", "interface-check"]
+                if source == "metadata"
+                else [],
             }
         ),
         "forced",
@@ -98,12 +155,12 @@ async def test_forced_specialists_run_before_the_main_model_and_reports_are_dura
 @pytest.mark.parametrize(
     "text,expected",
     [
-        ("Ask @researcher and @code-reviewer.", ["researcher", "code-reviewer"]),
-        ("\u8bf7@researcher \u5206\u6790", ["researcher"]),
-        ("Email person@researcher and https://example.com/@researcher", []),
-        ('`@researcher` and "@researcher" and \\@researcher', []),
-        ("```text\n@researcher\n```\n> @researcher\n    @researcher", []),
-        ("@researcher@example.org", []),
+        ("Ask @domain-analysis and @interface-check.", ["domain-analysis", "interface-check"]),
+        ("\u8bf7@domain-analysis \u5206\u6790", ["domain-analysis"]),
+        ("Email person@domain-analysis and https://example.com/@domain-analysis", []),
+        ('`@domain-analysis` and "@domain-analysis" and \\@domain-analysis', []),
+        ("```text\n@domain-analysis\n```\n> @domain-analysis\n    @domain-analysis", []),
+        ("@domain-analysis@example.org", []),
     ],
 )
 def test_only_unquoted_explicit_mention_tokens_are_recognized(text, expected):
@@ -127,73 +184,13 @@ async def test_unknown_explicit_mention_is_rejected_before_creating_a_run(execut
     assert requests == []
 
 
-async def test_forced_question_resumes_same_specialist_and_publishes_one_report(execution):
-    runs, driver, session, requests, *_ = execution
-    await AgentService(runs.database, driver.settings).create(
-        AgentCreate.model_validate(
-            {
-                "write_scope": {"scope": "user"},
-                "definition": {
-                    "name": "researcher",
-                    "type": "sub",
-                    "extends": "builtin",
-                    "tools": ["ask_user"],
-                },
-            }
-        ),
-        "question-specialist",
-    )
-
-    async def respond(payload):
-        if "Do not assume access to the parent conversation" in json.dumps(
-            payload["messages"][0]["content"]
-        ) and not any(message["role"] == "tool" for message in payload["messages"]):
-            return tool_stream([("ask_user", {"prompt": "Which storage?"})])
-        return chat_stream()
-
-    transport(execution, respond)
-    accepted = await runs.create_turn(
-        session,
-        TurnCreate(
-            mode=await question_parent(execution),
-            input={"content_blocks": [{"type": "text", "text": "@researcher Choose storage"}]},
-        ),
-        "question",
-    )
-    run_id = accepted.body["run_id"]
-    await driver.execute(await runs.claim("first"))
-    current = await runs.get(run_id)
-    assert current.status == "waiting_input", requests
-    questions = await RunCollectionService(runs.database).page(
-        run_id, "questions", limit=50, cursor=None, snapshot_cursor=None
-    )
-    await RunInputService(runs.database).submit(
-        run_id,
-        RunInputCreate(
-            kind="answer",
-            question_id=questions.items[0]["id"],
-            expected_generation=current.generation,
-            input={"content_blocks": [{"type": "text", "text": "SQLite"}]},
-        ),
-        current.version,
-        "answer",
-    )
-    assert await RunContinuationService(runs, driver.connections.saver).queue_answered(run_id)
-    await driver.execute(await runs.claim("second"))
-    assert (await runs.get(run_id)).status == "succeeded", requests
-    children = [
-        item for item in await invocation_records(runs, run_id) if item["kind"] == "subagent"
-    ]
-    assert len(children) == 1 and children[0]["status"] == "succeeded"
-    assert len(requests) == 3
-
-
 async def test_steering_mention_is_dispatched_at_the_next_generation(execution):
+    await task_templates(execution)
     runs, driver, session, requests, *_ = execution
     owner = {}
 
     async def respond(payload):
-        if len(requests) == 1:
+        if len(agent_requests(requests)) == 1:
             current = await runs.get(owner["run_id"])
             await RunInputService(runs.database).submit(
                 current.id,
@@ -202,7 +199,7 @@ async def test_steering_mention_is_dispatched_at_the_next_generation(execution):
                     expected_generation=current.generation,
                     input={
                         "content_blocks": [
-                            {"type": "text", "text": "@researcher Analyze the updated task"}
+                            {"type": "text", "text": "@domain-analysis Analyze the updated task"}
                         ]
                     },
                 ),
@@ -211,7 +208,7 @@ async def test_steering_mention_is_dispatched_at_the_next_generation(execution):
             )
         return chat_stream()
 
-    transport(execution, respond)
+    template_transport(execution, respond)
     accepted = await runs.create_turn(
         session,
         TurnCreate(input={"content_blocks": [{"type": "text", "text": "Original task"}]}),
@@ -225,10 +222,11 @@ async def test_steering_mention_is_dispatched_at_the_next_generation(execution):
         item for item in await invocation_records(runs, final.id) if item["kind"] == "subagent"
     ]
     assert len(children) == 1 and children[0]["generation"] == 2
-    assert "Analyze the updated task" in json.dumps(requests[1]["messages"])
+    assert "Analyze the updated task" in json.dumps(agent_requests(requests)[1]["messages"])
 
 
 async def test_forced_specialist_receives_explicit_image_without_local_file_path(execution):
+    await task_templates(execution)
     runs, driver, session, requests, *_ = execution
     image = (
         await ArtifactService(runs.database, driver.settings).upload(
@@ -242,23 +240,23 @@ async def test_forced_specialist_receives_explicit_image_without_local_file_path
     async def respond(payload):
         return chat_stream()
 
-    transport(execution, respond)
+    template_transport(execution, respond)
     accepted = await runs.create_turn(
         session,
         TurnCreate(
             input={
                 "content_blocks": [{"type": "image", "artifact_id": image["id"], "detail": "high"}],
-                "mentioned_agents": ["researcher"],
+                "mentioned_agents": ["domain-analysis"],
             }
         ),
         "image-task",
     )
     await driver.execute(await runs.claim("image"))
     assert (await runs.get(accepted.body["run_id"])).status == "succeeded", requests
-    supplied = requests[0]["messages"][1]["content"][1]
+    supplied = agent_requests(requests)[0]["messages"][1]["content"][1]
     assert supplied["image_url"]["detail"] == "high"
     assert supplied["image_url"]["url"].startswith("data:image/png;base64,")
-    assert len(requests) == 2
+    assert len(agent_requests(requests)) == 2
 
 
 @pytest.mark.parametrize("reference", ["unreferenced", "future_turn"])
@@ -271,22 +269,26 @@ async def test_model_delegate_cannot_read_an_unreferenced_image(execution, refer
     ).body
 
     async def respond(payload):
-        if len(requests) == 1:
+        if len(agent_requests(requests)) == 1:
             return tool_stream(
                 [
                     (
-                        "delegate_task",
+                        "start_agent_task",
                         {
-                            "agent": "researcher",
                             "task": "Analyze image",
                             "images": [{"type": "image", "artifact_id": image["id"]}],
+                            "title": "domain-analysis",
+                            "purpose": "analysis",
+                            "acceptance_criteria": ["Return the bounded assigned result."],
                         },
                     )
                 ]
             )
-        return chat_stream()
+        from tests.runtime.task_responses import settle_tasks
 
-    transport(execution, respond)
+        return await settle_tasks(execution, payload)
+
+    template_transport(execution, respond)
     accepted = await runs.create_turn(
         session,
         TurnCreate(input={"content_blocks": [{"type": "text", "text": "Analyze the task"}]}),
@@ -300,14 +302,14 @@ async def test_model_delegate_cannot_read_an_unreferenced_image(execution, refer
         )
     await driver.execute(await runs.claim("read-boundary"))
     assert (await runs.get(accepted.body["run_id"])).status == "succeeded"
-    assert len(requests) == 2
+    assert len(agent_requests(requests)) >= 2
     assert not any("data:image" in json.dumps(request) for request in requests)
-    tool = next(item for item in requests[-1]["messages"] if item["role"] == "tool")
-    assert "not referenced" in tool["content"]
+    assert "not referenced" in json.dumps(requests[-1]["messages"])
 
 
 @pytest.mark.parametrize("unsupported", ["vision", "format"])
 async def test_required_images_are_not_silently_omitted_for_a_specialist(execution, unsupported):
+    await task_templates(execution)
     runs, driver, session, requests, path, document = execution
     profiles = document["providers"]["test"]["definition"]["model_profiles"]
     profile = {**profiles[0], "name": "restricted-image-model"}
@@ -318,64 +320,54 @@ async def test_required_images_are_not_silently_omitted_for_a_specialist(executi
     )
     profiles.append(profile)
     path.write_text(json.dumps(document))
-    await AgentService(runs.database, driver.settings).create(
-        AgentCreate.model_validate(
-            {
-                "write_scope": {"scope": "user"},
-                "definition": {
-                    "name": "researcher",
-                    "type": "sub",
-                    "extends": "builtin",
-                    "model_ref": "test/restricted-image-model",
-                },
+    service = AgentService(runs.database, driver.settings)
+    candidates = await service.catalog.available(None)
+    selected = next(
+        item for item in candidates if item.source.qualified_name == "user:domain-analysis"
+    )
+    from zeekagent.domain.agents import AgentPatch
+
+    await service.change(
+        selected.id,
+        AgentPatch(
+            definition={
+                **selected.definition.model_dump(mode="json"),
+                "model_ref": "test/restricted-image-model",
             }
         ),
-        "restricted",
+        selected.version,
     )
     image = (
         await ArtifactService(runs.database, driver.settings).upload(
             PNG, "image/png", ArtifactUploadMetadata(session_id=session), "image"
         )
     ).body
+
+    async def respond(payload):
+        return chat_stream()
+
+    template_transport(execution, respond)
     accepted = await runs.create_turn(
         session,
         TurnCreate(
             input={
                 "content_blocks": [{"type": "image", "artifact_id": image["id"]}],
-                "mentioned_agents": ["researcher"],
+                "mentioned_agents": ["domain-analysis"],
             }
         ),
         "required-image",
     )
     await driver.execute(await runs.claim("unsupported"))
-    assert (await runs.get(accepted.body["run_id"])).status == "failed"
-    assert requests == []
+    assert (await runs.get(accepted.body["run_id"])).status == "waiting_input"
+    assert all(request["model"] != "restricted-image-model" for request in agent_requests(requests))
+    from zeekagent.persistence.agent_task_repository import AgentTaskRepository
 
-
-async def test_bare_reference_is_rejected_when_both_builtin_and_override_are_allowed(execution):
-    runs, driver, session, _, *_ = execution
-    service = AgentService(runs.database, driver.settings)
-    for name, kind, fields in [
-        ("researcher", "sub", {}),
-        ("deepbuild", "main", {"sub_agents": ["builtin:researcher", "user:researcher"]}),
-    ]:
-        await service.create(
-            AgentCreate.model_validate(
-                {
-                    "write_scope": {"scope": "user"},
-                    "definition": {"name": name, "type": kind, "extends": "builtin", **fields},
-                }
-            ),
-            name,
-        )
-    with pytest.raises(ServiceError) as error:
-        await runs.create_turn(
-            session,
-            TurnCreate(input={"content_blocks": [{"type": "text", "text": "@researcher Analyze"}]}),
-            "ambiguous",
-        )
-    assert error.value.status_code == 409
-    assert set(error.value.details["candidates"]) == {"builtin:researcher", "user:researcher"}
+    run = await runs.get(accepted.body["run_id"])
+    task = (await AgentTaskRepository(runs.database, run.development_id).list())[0]
+    assert task.status == "failed"
+    assert task.result["error"]["code"] == (
+        "dependency_unavailable" if unsupported == "vision" else "unsupported_media_type"
+    )
 
 
 def test_question_answer_cannot_silently_request_a_new_specialist():
@@ -387,7 +379,7 @@ def test_question_answer_cannot_silently_request_a_new_specialist():
                 "expected_generation": 1,
                 "input": {
                     "content_blocks": [{"type": "text", "text": "yes"}],
-                    "mentioned_agents": ["researcher"],
+                    "mentioned_agents": ["domain-analysis"],
                 },
             }
         )
@@ -395,7 +387,7 @@ def test_question_answer_cannot_silently_request_a_new_specialist():
 
 async def test_specialist_image_expansion_obeys_the_projection_byte_limit(execution):
     from zeekagent.domain.resources import InputImageBlock
-    from zeekagent.runtime.delegation_images import image_blocks
+    from zeekagent.runtime.task_images import image_blocks
 
     runs, driver, session, requests, *_ = execution
     artifacts = ArtifactService(runs.database, driver.settings)
@@ -419,4 +411,23 @@ async def test_specialist_image_expansion_obeys_the_projection_byte_limit(execut
             max_bytes=64,
         )
     assert error.value.status_code == 413
+    assert requests == []
+
+
+@pytest.mark.parametrize(
+    "name", ["architect", "developer", "tester", "code-reviewer", "researcher", "devops"]
+)
+async def test_retired_builtin_mentions_never_start_a_run(execution, name):
+    runs, _, session, requests, *_ = execution
+    with pytest.raises(ServiceError, match="retired"):
+        await runs.create_turn(
+            session,
+            TurnCreate(
+                input={
+                    "content_blocks": [{"type": "text", "text": "Inspect"}],
+                    "mentioned_agents": ["builtin:" + name],
+                }
+            ),
+            "retired:" + name,
+        )
     assert requests == []

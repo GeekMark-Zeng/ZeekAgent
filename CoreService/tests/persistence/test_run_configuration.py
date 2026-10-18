@@ -30,7 +30,7 @@ async def environment(tmp_path):
         "session",
     )
     config = {
-        "settings": {"default_model_ref": "test/first", "limits": {"run_active_seconds": 400}},
+        "settings": {"default_model_ref": "test/first", "limits": {"tool_timeout_seconds": 400}},
         "providers": {
             "test": {
                 "enabled": True,
@@ -72,16 +72,16 @@ async def test_queued_turn_keeps_model_capabilities_and_limits_after_configurati
     _, _, session_id, runs, _, path, document = environment
     accepted = await runs.create_turn(session_id, turn(), "first")
     frozen = await runs.configuration(accepted.body["run_id"])
-    document["settings"]["limits"]["run_active_seconds"] = 800
+    document["settings"]["limits"]["tool_timeout_seconds"] = 800
     document["providers"]["test"]["definition"]["model_profiles"][0]["max_output_tokens"] = 64
     path.write_text(json.dumps(document), encoding="utf-8")
     second = await runs.create_turn(session_id, turn(), "second")
     current = await runs.configuration(second.body["run_id"])
     assert frozen.model_binding.selection_source == "service"
     assert frozen.model_binding.profile.max_output_tokens == 128
-    assert frozen.limits["run_active_seconds"] == 400
+    assert frozen.limits["tool_timeout_seconds"] == 400
     assert current.model_binding.profile.max_output_tokens == 64
-    assert current.limits["run_active_seconds"] == 800
+    assert current.limits["tool_timeout_seconds"] == 800
     stored = await runs.get(accepted.body["run_id"])
     assert stored.config_digest == content_digest(frozen.model_dump(mode="json"))
     assert (await runs.configuration(stored.id)) == frozen
@@ -124,7 +124,7 @@ async def test_concurrent_session_change_rejects_prepared_turn_without_partial_h
         )
 
 
-@pytest.mark.parametrize("limits", [None, [], {"run_active_seconds": -1}])
+@pytest.mark.parametrize("limits", [None, [], {"tool_timeout_seconds": -1}])
 async def test_invalid_runtime_limits_cannot_silently_fall_back_to_defaults(environment, limits):
     database, _, session_id, runs, _, path, document = environment
     document["settings"]["limits"] = limits

@@ -26,7 +26,7 @@ from zeekagent.persistence.run_repository import (
     run_row,
     save_run,
 )
-from zeekagent.persistence.run_tables import config_snapshots, run_inputs
+from zeekagent.persistence.run_tables import run_inputs
 from zeekagent.persistence.run_tables import runs as run_table
 from zeekagent.persistence.transactions import MutationResult, Transaction
 from zeekagent.persistence.working_copy_tables import working_copies
@@ -59,7 +59,7 @@ class RunContinuationService:
         version: int,
         key: str,
         *,
-        extend_runtime: bool = True,
+        explicit: bool = True,
     ) -> MutationResult:
         if request.expected_version != version:
             raise ServiceError(
@@ -80,10 +80,29 @@ class RunContinuationService:
             }
         }
         saved = await self.saver.aget_tuple(config)
+        terminal_boundary = None
+        current = await self.runs.get(identifier)
+        if current.status in {"failed", "cancelled"}:
+            from zeekagent.application.checkpoints import CheckpointService
+            from zeekagent.application.terminal_continuation import inspect_terminal_files
+
+            check_identity(current, version=version, generation=request.expected_generation)
+            await CheckpointService(self.database, self.saver).owned(current, reference)
+            latest = await self.saver.aget_tuple({"configurable": {"thread_id": current.thread_id}})
+            if (
+                latest is None
+                or latest.config["configurable"]["checkpoint_id"] != reference.checkpoint_id
+            ):
+                raise ServiceError(
+                    ErrorCode.DEPENDENCY_CONFLICT,
+                    "Continue requires the latest retained checkpoint.",
+                    409,
+                )
+            terminal_boundary = await inspect_terminal_files(self.runs, current)
 
         async def resume(transaction: Transaction) -> MutationResult:
             return await self._admit(
-                transaction, identifier, request, version, saved, extend_runtime
+                transaction, identifier, request, version, saved, explicit, terminal_boundary
             )
 
         return await self.database.mutate(
@@ -102,7 +121,8 @@ class RunContinuationService:
         request: RunResume,
         version: int,
         saved: Any,
-        extend_runtime: bool,
+        explicit: bool,
+        terminal_boundary: dict[str, Any] | None = None,
     ) -> MutationResult:
         reference = request.checkpoint_ref
         from zeekagent.application.workflow_state_edits import reject_pending_edit
@@ -111,7 +131,7 @@ class RunContinuationService:
         row = await run_row(transaction.connection, identifier)
         run = run_record(row)
         check_identity(run, version=version, generation=request.expected_generation)
-        if not extend_runtime and identifier in await pending_restored_runs(transaction.connection):
+        if not explicit and identifier in await pending_restored_runs(transaction.connection):
             raise ServiceError(
                 ErrorCode.DEPENDENCY_CONFLICT,
                 "Restored runs require explicit continuation after external-effect review.",
@@ -122,6 +142,8 @@ class RunContinuationService:
             "recovery_required",
             "waiting_input",
             "waiting_approval",
+            "failed",
+            "cancelled",
         }:
             raise ServiceError(
                 ErrorCode.DEPENDENCY_CONFLICT, "The run is not waiting for continuation.", 409
@@ -184,6 +206,18 @@ class RunContinuationService:
                 409,
             )
         await reject_unknown_effects(transaction, run.id)
+        if run.status in {"failed", "cancelled"}:
+            if not explicit or terminal_boundary is None:
+                raise ServiceError(
+                    ErrorCode.DEPENDENCY_CONFLICT,
+                    "Terminal runs require explicit recovery checks.",
+                    409,
+                )
+            from zeekagent.application.terminal_continuation import reopen_terminal_run
+            from zeekagent.persistence.checkpoint_retention import require_checkpoint
+
+            await require_checkpoint(transaction.connection, reference)
+            run = await reopen_terminal_run(self.runs, transaction, run, terminal_boundary)
         existing_row = (
             (
                 await transaction.connection.execute(
@@ -194,16 +228,6 @@ class RunContinuationService:
             .one_or_none()
         )
         existing = existing_row["status"] if existing_row is not None else None
-        prior_active_ms = await transaction.connection.scalar(
-            select(config_snapshots.c.snapshot_json["prior_active_ms"].as_integer()).where(
-                config_snapshots.c.id == row["config_snapshot_id"]
-            )
-        )
-        active_origin = (
-            run.elapsed_ms + int(prior_active_ms or 0)
-            if extend_runtime
-            else (existing_row["active_origin_ms"] if existing_row is not None else 0)
-        )
         if existing in {"queued", "claimed"} and run.status != "recovery_required":
             raise ServiceError(
                 ErrorCode.DEPENDENCY_CONFLICT, "A continuation is already pending.", 409
@@ -239,17 +263,17 @@ class RunContinuationService:
             "invocation_id": invocation_id,
             "generation": run.generation,
             "resume_values": signals,
+            **({"terminal_recovery_boundary": terminal_boundary} if terminal_boundary else {}),
             **({"internal_task_wakeup": True} if run.awaiting_children else {}),
         }
         await transaction.connection.execute(
             insert(run_continuations)
-            .values(run_id=run.id, status="queued", payload=payload, active_origin_ms=active_origin)
+            .values(run_id=run.id, status="queued", payload=payload)
             .on_conflict_do_update(
                 index_elements=[run_continuations.c.run_id],
                 set_={
                     "status": "queued",
                     "payload": payload,
-                    "active_origin_ms": active_origin,
                 },
             )
         )
@@ -312,7 +336,7 @@ class RunContinuationService:
                 ),
                 run.version,
                 f"answer:{run.id}:{run.version}",
-                extend_runtime=False,
+                explicit=False,
             )
             return True
         except ServiceError as error:

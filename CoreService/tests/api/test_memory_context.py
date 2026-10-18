@@ -38,7 +38,7 @@ async def run_query(client, session_id, key="query", text="Help me implement Pyt
 async def test_memory_reaches_native_request_and_is_not_inserted_as_conversation_history(
     running_service,
 ):
-    app, client, probe, session_id = running_service
+    _, client, probe, session_id = running_service
     memory = (await remember(client, content="Python sorting should use key functions.")).json()
     snapshot = await run_query(client, session_id)
     sent = json.dumps(probe.requests[0])
@@ -149,17 +149,15 @@ async def test_store_failure_is_diagnosed_for_automatic_injection_but_explicit_s
         assert (await search(raw_client)).status_code == 503
 
 
-async def test_never_forget_does_not_bypass_whole_entry_injection_budget(running_service):
-    app, client, probe, session_id = running_service
+async def test_large_relevant_memory_is_injected_as_a_complete_entry(running_service):
+    _, client, probe, session_id = running_service
     memory = (
         await remember(client, content="Python sorting " + "large " * 200, never_forget=True)
     ).json()
-    configure_memory(app, max_injected_tokens=50)
     await run_query(client, session_id)
     context = (await client.get(f"/api/v1/sessions/{session_id}/context")).json()
-    assert context["memory_ids"] == []
-    assert any(item["details"].get("memory_id") == memory["id"] for item in context["diagnostics"])
-    assert memory["content"] not in json.dumps(probe.requests[0])
+    assert context["memory_ids"] == [memory["id"]]
+    assert memory["content"] in json.dumps(probe.requests[0])
     assert (await client.get(f"/api/v1/memories/{memory['id']}")).json()["never_forget"] is True
 
 

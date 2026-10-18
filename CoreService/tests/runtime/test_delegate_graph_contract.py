@@ -11,7 +11,7 @@ from langgraph.types import Command, Send, StateSnapshot, interrupt
 pytestmark = pytest.mark.compatibility
 
 
-class SpecialistState(TypedDict):
+class WorkerState(TypedDict):
     invocation_id: str
     results: list[str]
 
@@ -24,12 +24,12 @@ class DispatchState(TypedDict):
 async def test_send_specialists_keep_independent_checkpoints_and_resume_only_once():
     effects = []
 
-    async def work(state: SpecialistState):
+    async def work(state: WorkerState):
         answer = interrupt({"invocation_id": state["invocation_id"]})
         effects.append(state["invocation_id"])
         return {"results": [state["invocation_id"] + ":" + answer]}
 
-    child = StateGraph(SpecialistState)
+    child = StateGraph(WorkerState)
     child.add_node("work", work)
     child.add_edge(START, "work")
     child.add_edge("work", END)

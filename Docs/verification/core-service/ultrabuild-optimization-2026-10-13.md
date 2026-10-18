@@ -1,11 +1,13 @@
 ---
-status: current
+status: historical
 reviewed: 2026-10-13
 ---
 
 # UltraBuild 质量与效率优化：实现、测量和边界
 
 本记录对应 2026-10-13 的优化批次。目标是在保留任务身份、文件归属、恢复和最终验收的前提下减少等待、上下文与重复验证。当前行为见[模式设计](../../design/architecture/build-modes.md)、[执行与协作](../../implementation/core-service/agent-execution.md)、[上下文](../../implementation/core-service/context-and-storage.md)和[工作区](../../implementation/core-service/workspace-and-tools.md)。
+
+后续更正：本记录中的固定 65,536 Token 软目标已按用户要求移除，改为按实际配置的模型可用输入额度动态计算。原 85,000 → 49,048 实验只保留为当时的压缩投影证据，不能作为质量或耗时最优阈值依据。详见[后续实现与验证](model-window-compression-2026-10-13.md)。
 
 后续状态：本记录中的沙箱失败属于当时批次。原始失败用例已经在后续[验证环境修复](validation-environment-2026-10-13.md)中通过；下文保留原始证据与归因更正，不再表示当前源码仍失败。
 

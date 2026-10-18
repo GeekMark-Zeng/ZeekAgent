@@ -77,7 +77,7 @@ async def execute(backend, checks, *, original_paths=None):
             "changed_paths": ["app.py"],
             "checks": [
                 VerificationCheck(
-                    name=name, agent="tester", stage=stage, instructions="Verify the assignment."
+                    name=name, stage=stage, instructions="Verify the assignment."
                 ).model_dump(mode="json")
                 for name, stage in checks
             ],
@@ -191,9 +191,23 @@ async def test_failure_without_an_original_write_set_requires_a_new_user_decisio
     assert backend.repairs == 0 and len(backend.pauses) == 1
 
 
+def repairable_evidence_gap(status):
+    return {
+        **report(status),
+        **(
+            {
+                "findings": ["Add the missing entry-point assertion in app.py."],
+                "affected_paths": ["app.py"],
+            }
+            if status == "blocked"
+            else {}
+        ),
+    }
+
+
 async def test_modern_missing_evidence_gets_one_primary_recovery_before_completion():
     async def check(backend, selected, state):
-        return report("blocked" if not backend.repairs else "passed")
+        return repairable_evidence_gap("blocked" if not backend.repairs else "passed")
 
     backend = Backend(check)
     backend.repair_blocked = True
@@ -206,7 +220,7 @@ async def test_modern_missing_evidence_gets_one_primary_recovery_before_completi
 
 async def test_modern_persistent_evidence_gap_does_not_repeat_primary_recovery():
     async def check(backend, selected, state):
-        return report("blocked")
+        return repairable_evidence_gap("blocked")
 
     backend = Backend(check)
     backend.repair_blocked = True
@@ -225,7 +239,7 @@ async def test_modern_persistent_evidence_gap_does_not_repeat_primary_recovery()
 
 async def test_changed_evidence_can_use_the_configured_repair_budget():
     async def check(backend, selected, state):
-        return report("blocked" if backend.repairs < 2 else "passed")
+        return repairable_evidence_gap("blocked" if backend.repairs < 2 else "passed")
 
     backend = Backend(check)
     backend.repair_blocked = True
@@ -242,11 +256,7 @@ def test_explicit_project_selectors_are_respected_even_when_intent_requests_veri
     settings = VerificationSettings(
         checks=[
             VerificationCheck(
-                name="tests",
-                agent="tester",
-                stage="test",
-                instructions="Run the affected tests.",
-                paths=["src/**"],
+                name="tests", stage="test", instructions="Run the affected tests.", paths=["src/**"]
             )
         ]
     )

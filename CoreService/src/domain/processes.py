@@ -48,6 +48,23 @@ class ProcessStop(StrictModel):
 
 
 class CommandInput(StrictModel):
+    input_paths: Annotated[list[str], Field(max_length=256)] = Field(
+        default_factory=list,
+        exclude_if=lambda value: not value,
+        description="Required workspace-relative files or directories in the command snapshot. "
+        "Use '.' for integrated checks. This declares dependencies, never extra permissions.",
+    )
+
+    @field_validator("input_paths")
+    @classmethod
+    def exact_input_paths(cls, paths: list[str]) -> list[str]:
+        for path in paths:
+            if path != ".":
+                validate_snapshot_path(path)
+            if any(character in path for character in "*?[]"):
+                raise ValueError("Required inputs must be exact files or directories.")
+        return list(dict.fromkeys(paths))
+
     command: Annotated[str, Field(min_length=1, max_length=32768)] | None = None
     program: Annotated[str, Field(min_length=1, max_length=4096)] | None = None
     argv: Annotated[list[str], Field(max_length=256)] = Field(default_factory=list)
@@ -58,7 +75,11 @@ class CommandInput(StrictModel):
     @model_validator(mode="after")
     def one_command_form(self) -> Self:
         if (self.command is None) == (self.program is None):
-            raise ValueError("Provide either command or program, never both.")
+            raise ValueError(
+                "Provide either command or program, never both. For direct execution use "
+                'program="node", argv=["--version"]; argv contains arguments only, not the '
+                'program name. For a shell command use command="node --version" without argv.'
+            )
         if self.command is not None and self.argv:
             raise ValueError("argv requires a direct program.")
         if self.program is not None and self.shell != "default":

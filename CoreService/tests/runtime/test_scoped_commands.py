@@ -3,6 +3,7 @@
 import asyncio
 import json
 from pathlib import Path
+from unittest.mock import AsyncMock
 
 import pytest
 
@@ -13,6 +14,41 @@ from tests.runtime.test_file_tools import install_transport, workspace_session
 from zeekagent.integrations.native_process import ProcessResult
 from zeekagent.persistence.file_ownership import claim_files
 from zeekagent.runtime.pipeline_snapshots import PipelineSnapshots
+
+
+async def test_partial_command_rejects_an_excluded_script_before_process_dispatch(
+    execution, tmp_path, monkeypatch
+):
+    import zeekagent.runtime.scoped_commands as module
+
+    runs, driver, *_ = execution
+    root = tmp_path / "project"
+    session = await workspace_session(execution, root, "ultrabuild")
+
+    async def partial(tools, **kwargs):
+        value = await module.candidate_snapshot(tools, lock_held=True)
+        return {**value, "integrated": False, "excluded_task_ids": ["developer-sprites"]}
+
+    monkeypatch.setattr(module, "stable_main_snapshot", partial)
+    monkeypatch.setattr(module.WorkspaceExecutor, "preflight", AsyncMock())
+    dispatch = AsyncMock(side_effect=AssertionError("Missing input must not start a process"))
+    monkeypatch.setattr(driver.processes, "launch", dispatch)
+    requests = install_transport(
+        execution,
+        [
+            (
+                "run_shell",
+                {"program": "node", "argv": ["--check", "js/sprites.js"], "write_paths": []},
+            )
+        ],
+    )
+    run = await accept(runs, session)
+    await driver.execute(await runs.claim("missing-command-input"))
+    dispatch.assert_not_awaited()
+    tool = next(value for value in requests[-1]["messages"] if value["role"] == "tool")
+    assert "command_inputs_unavailable" in tool["content"]
+    assert "js/sprites.js" in tool["content"]
+    assert await effect_rows(runs, run.id) == []
 
 
 @pytest.mark.parametrize("write_paths", [[], ["file.txt"]])
@@ -28,8 +64,9 @@ async def test_scoped_command_isolates_effects_and_replays_without_execution(
     invocations = []
 
     class Executor:
-        def __init__(self, root, data_dir, *, read_only, denied_paths):
+        def __init__(self, root, data_dir, *, read_only, snapshot, denied_paths):
             assert not read_only
+            assert snapshot
             assert root != Path(copy.root_path)
             assert {original, Path(copy.root_path)} <= set(denied_paths)
 

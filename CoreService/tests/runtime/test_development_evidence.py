@@ -56,7 +56,6 @@ async def test_prior_process_receipts_follow_development_identity_not_session(
         check = VerificationCheck(
             name="controls",
             stage="test",
-            agent="tester",
             instructions="Check keyboard movement",
             requires_process=True,
         )

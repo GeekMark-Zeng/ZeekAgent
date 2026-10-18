@@ -48,7 +48,7 @@ API资源版本用于并发修改，Run代次和开发任务执行许可用于�
 
 外层对话为 `StateGraph`，内层模型/工具循环为 `create_agent`。一般实现经过上下文/意图及调度、实施、适用验证和回复汇总；独立 Plan 模式及专用规划节点已删除，只讨论方案的请求在普通会话中遵守用户指定的范围。具体分支和验证条件见[实际Agent执行流程](../../implementation/core-service/agent-execution.md)及[主图源码](../../../CoreService/src/runtime/main_graph.py)。
 
-Build（内部 `deepbuild`）由主Agent连续实施，只读专家按需辅助。UltraBuild判断独立性后派发通用developer和专家，动态处理结果；异步任务由服务托管，主图内部等待与用户暂停分别保存。模式规则、容量和安全交接见[当前模式设计](build-modes.md)。
+Build（内部 `deepbuild`）由主 Agent 连续实施，按需启动只读通用任务。UltraBuild 根据实际并行收益派发通用实现、分析或验证任务，动态处理结果；任务由同一服务队列托管，主图内部等待与用户暂停分别保存。模式规则、容量和安全交接见[当前模式设计](build-modes.md)。
 
 声明式工作流使用Agent、条件分支、人工审批、MCP工具、子图五类节点；编译验证、配置/权限、暂停和恢复服从同一服务边界。Python/JS任意代码节点尚属后续规划，不通过Shell或Agent节点静默替代，见[工作流说明](../../history/core-service/features/workflow-conversion.md)。
 

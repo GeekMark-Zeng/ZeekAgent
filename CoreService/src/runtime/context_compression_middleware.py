@@ -19,6 +19,7 @@ from zeekagent.application.context_artifacts import publish_context_artifact
 from zeekagent.application.context_summaries import register_summary
 from zeekagent.domain.context_compression import ContextSettings
 from zeekagent.domain.contexts import ContextSource
+from zeekagent.domain.model_budgets import requested_output_tokens
 from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.runs import Run, RunConfiguration
 from zeekagent.domain.serialization import canonical_json, content_digest, new_id
@@ -29,8 +30,11 @@ from zeekagent.runtime.context_state_update import replace_model_context
 from zeekagent.runtime.context_summary_projection import restore_summary_sources
 from zeekagent.runtime.live_compression import adopt_manual_summary
 from zeekagent.runtime.model_observer import ModelObserver
+from zeekagent.runtime.reasoning_projection import stateless_reasoning_projection
+from zeekagent.runtime.summary_capacity import summary_input_capacity
 from zeekagent.runtime.summary_chunks import SummaryChunk, combine_sources, summary_chunks
 from zeekagent.runtime.summary_content import quoted_summary_message
+from zeekagent.runtime.summary_recovery import SummaryGenerationFailure
 from zeekagent.runtime.summary_runner import SummaryRunner
 
 
@@ -42,13 +46,10 @@ class ContextCompressionMiddleware(AgentMiddleware[AgentState[Any], Any]):
         configuration: RunConfiguration,
         observer: ModelObserver,
         runner: SummaryRunner,
-        *,
-        working_input_limit: int | None = None,
     ) -> None:
         self.artifacts, self.run, self.configuration = artifacts, run, configuration
         self.observer, self.runner = observer, runner
         self.settings = ContextSettings.model_validate(configuration.context)
-        self.working_input_limit = working_input_limit
 
     async def awrap_model_call(
         self,
@@ -63,13 +64,22 @@ class ContextCompressionMiddleware(AgentMiddleware[AgentState[Any], Any]):
             (index for index, item in enumerate(candidates) if item.model_ref == reference), 0
         )
         binding = candidates[candidate_index]
-        limit = binding.profile.input_token_limit
+        limit = binding.profile.context_window_tokens - requested_output_tokens(
+            binding.profile, request.model_settings
+        )
         self.observer.context_diagnostics = [
             item
             for item in self.observer.context_diagnostics
-            if item.code != "protected_context_too_large"
+            if item.code
+            not in {
+                "protected_context_too_large",
+                "context_compression_deferred",
+                "context_reasoning_projection",
+            }
         ]
-        messages = list(request.messages)
+        messages, projection = stateless_reasoning_projection(list(request.messages), binding)
+        if projection is not None:
+            self.observer.context_diagnostics.append(projection)
         overhead = estimate_input(
             [[request.system_message] if request.system_message is not None else []],
             {"tools": request.tools},
@@ -88,23 +98,20 @@ class ContextCompressionMiddleware(AgentMiddleware[AgentState[Any], Any]):
             self.artifacts, self.run, self.configuration, self.observer, records, messages
         )
 
+        updates: dict[str, Any] = {}
+
         async def dispatch(
             projected: list[AnyMessage],
         ) -> ModelResponse[Any] | ExtendedModelResponse[Any]:
             response = await handler(request.override(messages=projected))
             return (
-                replace_model_context(response, projected)
-                if projected != request.messages
+                replace_model_context(response, projected, updates=updates)
+                if projected != request.messages or updates
                 else response
             )
 
-        # This cheap lower bound avoids grouping small requests. The partitioner raises the
-        # soft trigger for oversized protected input and keeps headroom after each summary.
-        # The effective input allowance already reserves output for shared-window profiles.
-        if not self.settings.automatic_compression or (
-            estimate_input([list(messages)], {}).total + overhead
-            < min(limit, self.working_input_limit or limit) * self.settings.trigger_fraction
-        ):
+        estimated = estimate_input([list(messages)], {}).total + overhead
+        if not self.settings.automatic_compression or estimated <= limit:
             return await dispatch(list(messages))
         groups: list[list[AnyMessage]] = []
         for message in messages:
@@ -160,7 +167,6 @@ class ContextCompressionMiddleware(AgentMiddleware[AgentState[Any], Any]):
             output_reserve=0,
             summary_output_limit=summary_binding.profile.max_output_tokens,
             settings=self.settings,
-            working_input_limit=self.working_input_limit,
         )
         if plan.blocked:
             self.observer.context_diagnostics.append(
@@ -184,14 +190,9 @@ class ContextCompressionMiddleware(AgentMiddleware[AgentState[Any], Any]):
             }.values()
         )
         # Splitting quoted data never splits an executable tool-call/result sequence.
-        width = min(
-            self.settings.summary_chunk_tokens,
-            summary_binding.profile.input_token_limit - 2048,
-        )
-        if width < 64:
-            raise ContextInputLimit(
-                summary_binding.model_ref, 2048, summary_binding.profile.input_token_limit
-            )
+        width = summary_input_capacity([summary_binding, *summary_fallbacks])
+        if width < 1:
+            raise ContextInputLimit(summary_binding.model_ref, 1, max(0, width))
         chunks = summary_chunks(
             [
                 SummaryChunk(
@@ -211,40 +212,44 @@ class ContextCompressionMiddleware(AgentMiddleware[AgentState[Any], Any]):
             ],
             width * 2,
         )
-        output_budget = min(plan.summary_token_budget, width // 3)
         summaries = []
         summary_sources = []
-        for index, chunk in enumerate(chunks):
-            result = await self.runner.summarize(
-                [HumanMessage(content=f"History segment {index + 1}/{len(chunks)}:\n{chunk.text}")],
-                chunk.sources,
-                binding=summary_binding,
-                fallbacks=summary_fallbacks,
-                max_output_tokens=output_budget,
-            )
-            summaries.append(result)
-            summary_sources.append(chunk.sources)
-        while len(summaries) > 1:
-            reduced = []
-            reduced_sources = []
-            for offset in range(0, len(summaries), 2):
-                pair = summaries[offset : offset + 2]
-                paired_sources = combine_sources(summary_sources[offset : offset + 2])
-                reduced_sources.append(paired_sources)
-                if len(pair) == 1:
-                    reduced.extend(pair)
-                else:
-                    reduced.append(
-                        await self.runner.summarize(
-                            [item.message for item in pair],
-                            paired_sources,
-                            binding=summary_binding,
-                            fallbacks=summary_fallbacks,
-                            max_output_tokens=output_budget,
+        try:
+            for index, chunk in enumerate(chunks):
+                result = await self.runner.summarize(
+                    [
+                        HumanMessage(
+                            content=f"History segment {index + 1}/{len(chunks)}:\n{chunk.text}"
                         )
-                    )
-            summaries = reduced
-            summary_sources = reduced_sources
+                    ],
+                    chunk.sources,
+                    binding=summary_binding,
+                    fallbacks=summary_fallbacks,
+                )
+                summaries.append(result)
+                summary_sources.append(chunk.sources)
+            while len(summaries) > 1:
+                reduced = []
+                reduced_sources = []
+                for offset in range(0, len(summaries), 2):
+                    pair = summaries[offset : offset + 2]
+                    paired_sources = combine_sources(summary_sources[offset : offset + 2])
+                    reduced_sources.append(paired_sources)
+                    if len(pair) == 1:
+                        reduced.extend(pair)
+                    else:
+                        reduced.append(
+                            await self.runner.summarize(
+                                [item.message for item in pair],
+                                paired_sources,
+                                binding=summary_binding,
+                                fallbacks=summary_fallbacks,
+                            )
+                        )
+                summaries = reduced
+                summary_sources = reduced_sources
+        except SummaryGenerationFailure as error:
+            raise ContextInputLimit(binding.model_ref, estimated, limit) from error
         summary = summaries[0]
         projected = [
             summary.message,
@@ -302,11 +307,11 @@ class ContextCompressionMiddleware(AgentMiddleware[AgentState[Any], Any]):
                     "source_message_ids": [item.id for item in references],
                     "summary_tokens": int(count_tokens_approximately([projected[0]])),
                     "fact_group_ids": list(plan.fact_group_ids),
-                    "working_input_limit": self.working_input_limit,
+                    "max_input_tokens": limit,
                     "input_tokens_before": sum(item.tokens for item in identities) + overhead,
                     "input_tokens_after": estimate,
                 },
             )
         )
         response = await handler(request.override(messages=projected))
-        return replace_model_context(response, projected)
+        return replace_model_context(response, projected, updates=updates)

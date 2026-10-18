@@ -3,8 +3,8 @@
 import asyncio
 from typing import Any
 
-from langchain_core.tools import StructuredTool
 from langgraph.errors import GraphInterrupt
+from pydantic import JsonValue
 from sqlalchemy import select
 
 from zeekagent.application.artifacts import ArtifactService
@@ -21,20 +21,21 @@ from zeekagent.persistence.execution_repository import execution_event
 from zeekagent.persistence.workflow_tables import workflow_versions
 from zeekagent.runtime.build_workflows import validate_build_workflow
 from zeekagent.runtime.cleanup import complete_cleanup
-from zeekagent.runtime.delegation import Delegation
-from zeekagent.runtime.delegation_results import InvocationOutcome
 from zeekagent.runtime.event_projection import GraphEventProjection
 from zeekagent.runtime.file_tools import FileToolMiddleware
 from zeekagent.runtime.model_observer import ModelObserver
 from zeekagent.runtime.policy import SteeringBoundary
+from zeekagent.runtime.task_executor import TaskExecutor
+from zeekagent.runtime.task_results import InvocationOutcome
+from zeekagent.runtime.tool_contracts import advertised_schema, create_runtime_tool, schema_examples
 from zeekagent.runtime.workflow_context import WorkflowExecutionContext
 from zeekagent.runtime.workflow_events import WorkflowEvents
 from zeekagent.runtime.workflow_kernel import COMPILER_VERSION
 from zeekagent.runtime.workflow_values import WorkflowTerminated
 
 
-class WorkflowTools(Delegation):
-    def register(self) -> None:
+class WorkflowTools(TaskExecutor):
+    async def register(self) -> None:
         if (
             (self.configuration.parent_agent_binding is not None)
             or self.configuration.workflow is not None
@@ -52,20 +53,29 @@ class WorkflowTools(Delegation):
         description += (
             "The workflow inherits this run's workspace and permissions. Available versions: "
         )
-        description += canonical_json(
-            [item.model_dump(mode="json") for item in self.configuration.workflow_tools]
-        )
+        catalog: list[JsonValue] = []
+        examples: list[dict[str, Any]] = []
+        for item in self.configuration.workflow_tools:
+            entry = item.model_dump(mode="json")
+            valid_inputs = schema_examples(item.input_schema)
+            entry["input_schema"] = advertised_schema(item.input_schema)
+            catalog.append(entry)
+            examples.extend(
+                {"workflow_id": item.workflow_id, "input": value} for value in valid_inputs
+            )
+        description += canonical_json(catalog)
         if len(description.encode("utf-8")) > self.parent.settings.max_request_bytes:
             raise ServiceError(
                 ErrorCode.PAYLOAD_TOO_LARGE, "The workflow tool catalog is too large.", 413
             )
         self.parent.external["run_workflow"] = self.execute
         self.parent.tools.append(
-            StructuredTool.from_function(
+            create_runtime_tool(
                 coroutine=self.parent.executor("run_workflow"),
                 name="run_workflow",
                 description=description,
                 args_schema=WorkflowCallInput,
+                examples=examples[:2],
             )
         )
 
@@ -232,6 +242,7 @@ class WorkflowTools(Delegation):
                 )
             if response.get("__interrupt__"):
                 raise GraphInterrupt(tuple(response["__interrupt__"]))
+            await events.reconcile_records(response.get("workflow_records", {}))
             output = response["workflow_output"]
             data = canonical_json(output).encode("utf-8")
             if len(data) > self.parent.settings.max_request_bytes:

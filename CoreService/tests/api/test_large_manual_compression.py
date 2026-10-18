@@ -41,7 +41,6 @@ async def test_large_preview_keeps_bodies_out_of_capture_and_applies_after_recre
         )
     config_path = app.state.settings.data_dir / "config.yaml"
     config = json.loads(config_path.read_text())
-    config["settings"]["context"]["summary_chunk_tokens"] = 262144
     config["providers"]["test"]["definition"]["model_profiles"][0]["context_window_tokens"] = (
         1048576
         + config["providers"]["test"]["definition"]["model_profiles"][0]["max_output_tokens"]
@@ -49,9 +48,16 @@ async def test_large_preview_keeps_bodies_out_of_capture_and_applies_after_recre
     config_path.write_text(json.dumps(config))
     prompts = []
 
-    async def summarize(self, schema, configuration, prompt):
+    async def summarize(self, schema, configuration, prompt, *, output_policy=None):
         assert schema is ConversationSummary
-        assert len(prompt) < 270000
+        from langchain_core.messages import HumanMessage
+
+        from zeekagent.runtime.context_limits import estimate_input
+
+        assert (
+            estimate_input([[HumanMessage(content=prompt)]], {}).total
+            < configuration.model_binding.profile.input_token_limit
+        )
         assert "RECENT large preserved history" not in prompt
         prompts.append(len(prompt))
         return ConversationSummary(
@@ -106,7 +112,7 @@ async def test_streaming_preview_rechecks_metadata_without_reloading_all_bodies(
     original = StructuredJobModel.generate
     changed = False
 
-    async def summarize(self, schema, configuration, prompt):
+    async def summarize(self, schema, configuration, prompt, *, output_policy=None):
         nonlocal changed
         if not changed:
             changed = True

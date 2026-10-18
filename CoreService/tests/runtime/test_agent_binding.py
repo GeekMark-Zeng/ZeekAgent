@@ -98,10 +98,28 @@ async def test_disabling_selected_agent_prevents_a_queued_model_request(executio
 
 
 async def test_custom_main_agent_cannot_be_replaced_with_a_subagent_mode(execution):
-    _, _, _, resources = await custom_session(execution)
+    agents, _, _, resources = await custom_session(execution)
+    await agents.create(
+        AgentCreate.model_validate(
+            {
+                "write_scope": {"scope": "user"},
+                "definition": {
+                    "name": "analysis-template",
+                    "type": "sub",
+                    "description": "A read-only task template",
+                    "system_prompt": "Inspect the assigned input.",
+                    "permission": "workspace_readonly",
+                    "tools": ["read_file"],
+                },
+            }
+        ),
+        "analysis-template",
+    )
     with pytest.raises(ServiceError) as caught:
         await resources.create_session(
-            SessionCreate(workspace_id=None, execution_mode="trusted_local", mode="tester"),
+            SessionCreate(
+                workspace_id=None, execution_mode="trusted_local", mode="user:analysis-template"
+            ),
             "invalid-mode",
         )
     assert caught.value.status_code == 422

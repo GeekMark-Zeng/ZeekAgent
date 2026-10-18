@@ -9,6 +9,7 @@ from pydantic import ValidationError
 
 from zeekagent.application.usage import aggregate_usage
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.model_budgets import OutputBudgetPolicy
 from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.pipeline import IntentDecision, PipelineSettings
 from zeekagent.domain.resources import Message
@@ -42,8 +43,8 @@ INTENT_PROMPT = (
 
 
 class IntentFormat(StructuredOutputFormat):
-    def __init__(self) -> None:
-        super().__init__(IntentDecision)
+    def __init__(self, schema: type[IntentDecision] = IntentDecision) -> None:
+        super().__init__(schema)
 
 
 class IntentStage:
@@ -76,11 +77,36 @@ class IntentStage:
             complexity="simple",
             estimated_files=0,
             needs_verification=False,
-            suggested_sub_agents=[],
             reason=reason,
         )
 
     async def analyze(self, state: dict[str, Any]) -> dict[str, Any]:
+        from zeekagent.runtime.user_decisions import latest_completion
+
+        if await latest_completion(self.driver.runs.database, self.run):
+            return {
+                "intent": IntentDecision(
+                    intent="question",
+                    complexity="simple",
+                    estimated_files=0,
+                    needs_verification=False,
+                    reason="The user explicitly ended the task; only a closing response remains.",
+                ).model_dump(mode="json")
+            }
+        from zeekagent.runtime.task_constraint_intent import (
+            ScopedIntentDecision,
+            apply_scope,
+            pending_scope,
+            plain_decision,
+            resolve_question,
+            scope_context,
+        )
+
+        constraint = await pending_scope(self)
+        if constraint is not None and constraint.question:
+            await resolve_question(self, constraint)
+            constraint = await pending_scope(self)
+        schema = ScopedIntentDecision if constraint is not None else IntentDecision
         async with self.driver.runs.database.engine.connect() as connection:
             originals = [
                 Message.model_validate(value)
@@ -128,6 +154,44 @@ class IntentStage:
             for message in prior
         ]
         direct = self.direct(text)
+        if constraint is not None:
+            pending_text = await scope_context(self, constraint)
+            # Only exact conversational acknowledgements can bypass semantic scope analysis.
+            from zeekagent.domain.task_constraints import TaskConstraintProposal
+            from zeekagent.persistence.task_constraints import input_texts
+
+            async with self.driver.runs.database.engine.connect() as connection:
+                fresh_texts = await input_texts(connection, constraint)
+            if all(
+                value.strip().casefold().rstrip(".!\u3002\uff01")
+                in {
+                    "hi",
+                    "hello",
+                    "hey",
+                    "thanks",
+                    "thank you",
+                    "continue",
+                    "\u4f60\u597d",
+                    "\u8c22\u8c22",
+                    "\u7ee7\u7eed",
+                }
+                for value in fresh_texts
+            ):
+                await apply_scope(
+                    self,
+                    constraint,
+                    TaskConstraintProposal(
+                        action="keep",
+                        evidence="",
+                        write_scope=None,
+                        release_ids=[],
+                        question="",
+                    ),
+                )
+                constraint = None
+                schema = IntentDecision
+            else:
+                direct = None
         if direct is not None:
             await self.driver.journal.phase(
                 self.run.id,
@@ -135,7 +199,7 @@ class IntentStage:
                 PhaseSummary(
                     phase="intent",
                     iteration=self.run.generation - 1,
-                    status="completed" if self.configuration.forced_agent_ids else "skipped",
+                    status="completed" if self.configuration.required_delegations else "skipped",
                     reason=direct.reason,
                     intent=direct,
                     details={"source": "deterministic"},
@@ -147,26 +211,9 @@ class IntentStage:
             self.run.generation,
             PhaseSummary(phase="intent", iteration=self.run.generation - 1, status="started"),
         )
-        binding = self.configuration.intent_binding
+        binding = self.configuration.intent_binding or self.configuration.model_binding
         assert binding is not None
         candidates = [binding, *self.configuration.intent_fallback_bindings]
-        candidates = [
-            item.model_copy(
-                update={
-                    "profile": item.profile.model_copy(
-                        update={
-                            "max_output_tokens": min(
-                                item.profile.max_output_tokens,
-                                self.settings.intent_max_output_tokens
-                                if self.settings.intent_max_output_tokens is not None
-                                else item.profile.max_output_tokens,
-                            )
-                        }
-                    )
-                }
-            )
-            for item in candidates
-        ]
         prepared = self.configuration.model_copy(
             update={"model_binding": candidates[0], "fallback_bindings": candidates[1:]}
         )
@@ -192,12 +239,18 @@ class IntentStage:
         failure: Diagnostic | None = None
         succeeded = False
         try:
-            async with open_run_models(self.factory, prepared, [observer]) as (model, fallback):
+            async with open_run_models(
+                self.factory,
+                prepared,
+                [observer],
+                output_policy=OutputBudgetPolicy("intent"),
+            ) as (model, fallback):
                 graph = create_agent(
                     model,
                     tools=[],
-                    system_prompt=INTENT_PROMPT,
-                    response_format=AutoStrategy(IntentDecision.model_json_schema()),
+                    system_prompt=INTENT_PROMPT
+                    + ("\n" + pending_text if constraint is not None else ""),
+                    response_format=AutoStrategy(schema.model_json_schema()),
                     middleware=[
                         *fallback,
                         model_retry_middleware(),
@@ -210,9 +263,10 @@ class IntentStage:
                         ModelDispatchGate(
                             self.driver.runs, self.run.id, self.run.generation, self.driver.capacity
                         ),
-                        IntentFormat(),
+                        IntentFormat(schema),
                     ],
                     name="intent_analyzer",
+                    checkpointer=False,
                 )
                 result = await graph.ainvoke(
                     {
@@ -222,11 +276,7 @@ class IntentStage:
                             HumanMessage(
                                 content="Classify the current-turn user inputs together; "
                                 "later guidance takes precedence. "
-                                "Available specialists: "
-                                + ", ".join(
-                                    item.agent.source.qualified_name
-                                    for item in self.configuration.subagent_bindings
-                                )
+                                "Task decomposition is decided by the main execution agent."
                             ),
                         ]
                     }
@@ -238,7 +288,8 @@ class IntentStage:
                         422,
                     )
                 try:
-                    decision = IntentDecision.model_validate(result["structured_response"])
+                    parsed = schema.model_validate(result["structured_response"])
+                    decision = plain_decision(parsed)
                 except ValidationError:
                     raise ServiceError(
                         ErrorCode.MODEL_CAPABILITY_UNSUPPORTED,
@@ -254,18 +305,22 @@ class IntentStage:
                 message = "Intent analysis failed. " + failure.message
                 # A gateway can report a normal stop after consuming the entire budget.
                 # Compare against every candidate cap rather than guessing which fallback ran.
-                largest_cap = max(item.profile.max_output_tokens for item in candidates)
+                largest_cap = max(
+                    (call.output_budget_tokens or 0 for call in observer.calls.values()),
+                    default=0,
+                )
                 if any(
                     call.output is not None
-                    and (reported_usage(call.output).output_tokens or 0) >= largest_cap
+                    and call.output_budget_tokens is not None
+                    and (reported_usage(call.output).output_tokens or 0)
+                    >= call.output_budget_tokens
                     for call in observer.calls.values()
                 ):
-                    reason = "output_budget_exhausted"
+                    reason = "output_capacity_exhausted"
                     message = (
-                        "The intent model used its output token budget without returning a valid "
-                        "structured decision. Review the model output limit and any explicit "
-                        "pipeline.intent_max_output_tokens override, or choose another "
-                        "intent model."
+                        "The intent model reached its output capacity without returning a valid "
+                        "structured decision. Review the declared model output capacity or choose "
+                        "another intent model."
                     )
                 failure = Diagnostic(
                     code="model_structured_output_invalid",
@@ -274,7 +329,6 @@ class IntentStage:
                     details={
                         "stage": "intent",
                         "reason": reason,
-                        "intent_max_output_tokens": self.settings.intent_max_output_tokens,
                         "largest_candidate_output_tokens": largest_cap,
                     },
                 )
@@ -321,4 +375,7 @@ class IntentStage:
                     ),
                 )
         assert decision is not None
+        if constraint is not None:
+            assert isinstance(parsed, ScopedIntentDecision)
+            await apply_scope(self, constraint, parsed.task_constraint)
         return {"intent": decision.model_dump(mode="json")}

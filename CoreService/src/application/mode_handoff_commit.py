@@ -70,7 +70,7 @@ async def commit_handoff(
     )
     forced_keys = {
         f"delegate:forced:{source.id}:{source.generation}:{agent_id}": agent_id
-        for agent_id in configuration.forced_agent_ids
+        for agent_id in configuration.required_delegations
     }
     forced_reports = []
     if forced_keys:
@@ -113,9 +113,6 @@ async def commit_handoff(
             if phase.phase == "verify" and "reports" in phase.details
         ),
         None,
-    )
-    active_origin = await connection.scalar(
-        select(run_continuations.c.active_origin_ms).where(run_continuations.c.run_id == source.id)
     )
     context: dict[str, Any] = {
         "source_run_id": source.id,
@@ -162,6 +159,12 @@ async def commit_handoff(
         "coordinated_requests": latest_verification.details.get("coordinated_requests", [])
         if latest_verification
         else configuration.handoff_context.get("coordinated_requests", []),
+        "recovery_round": latest_verification.details.get("recovery_round", 0)
+        if latest_verification
+        else configuration.handoff_context.get("recovery_round", 0),
+        "recovered_failures": latest_verification.details.get("recovered_failures", [])
+        if latest_verification
+        else configuration.handoff_context.get("recovered_failures", []),
         "intent": next(
             (
                 phase.intent.model_dump(mode="json")
@@ -177,14 +180,11 @@ async def commit_handoff(
     configuration = configuration.model_copy(
         update={
             "development_epoch": epoch,
-            "prior_active_ms": max(
-                0, configuration.prior_active_ms + source.elapsed_ms - int(active_origin or 0)
-            ),
             "handoff_source_run_id": source.id,
             "handoff_context": context,
-            "forced_agent_ids": [
+            "required_delegations": [
                 identifier
-                for identifier in configuration.forced_agent_ids
+                for identifier in configuration.required_delegations
                 if not any(
                     result.get("agent_id") == identifier and result.get("status") == "succeeded"
                     for result in context["completed_specialist_reports"]

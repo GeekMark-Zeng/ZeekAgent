@@ -119,6 +119,13 @@ def inspect_repository(root: Path, control: CaptureControl, *, expected_git: boo
             )
         return Repository("snapshot")
     repository_root = Path(os.fsdecode(top)).resolve()
+    if repository_root != root:
+        # The selected directory is the snapshot boundary. An ancestor repository's
+        # ignored-directory rule must not silently turn this explicit workspace into an empty tree.
+        head = git(root, ["rev-parse", "--verify", "HEAD"], control, required=False).strip()
+        return Repository(
+            "snapshot", head.decode("ascii") if head else None, "git_subdirectory_snapshot"
+        )
     sparse = git(root, ["config", "--bool", "core.sparseCheckout"], control, required=False).strip()
     entries = git(root, ["ls-files", "--stage", "-z"], control).split(b"\0")
     if sparse == b"true" or any(entry.startswith(b"160000 ") for entry in entries if entry):
@@ -150,6 +157,4 @@ def inspect_repository(root: Path, control: CaptureControl, *, expected_git: boo
     head = git(root, ["rev-parse", "--verify", "HEAD"], control, required=False).strip()
     if not head:
         return Repository("snapshot", diagnostic="git_unborn_snapshot", candidates=candidates)
-    if repository_root != root:
-        return Repository("snapshot", head.decode("ascii"), "git_subdirectory_snapshot", candidates)
     return Repository("worktree", head.decode("ascii"), candidates=candidates)

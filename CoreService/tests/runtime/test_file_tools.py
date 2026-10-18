@@ -29,6 +29,8 @@ async def workspace_session(execution, root, mode="deepbuild", backend="trusted_
     """Create a ready direct-workspace session for current tool execution."""
     runs, driver, _, requests, config_path, document = execution
     root.mkdir()
+    if not driver.settings.working_copies.include:
+        driver.settings.working_copies.include = ["file.txt"]
     (root / "file.txt").write_text("copy content")
     jobs = JobService(runs.database)
     copies = WorkspaceFileService(
@@ -91,18 +93,33 @@ def tool_stream(calls):
     )
 
 
-def install_transport(execution, calls, before_tool=None):
+def install_transport(execution, calls, before_tool=None, *, resolve_intent=False):
     runs, driver, _, requests, _, _ = execution
 
     def handle(request):
-        requests.append(json.loads(request.content))
+        payload = json.loads(request.content)
+        if resolve_intent:
+            from tests.runtime.test_intent_pipeline import decision, json_stream
+            from tests.runtime.test_verification_pipeline import schema_name
+
+            if schema_name(payload) == "IntentDecision":
+                value = decision(intent="question")
+                content = (
+                    json_stream(value)
+                    if payload.get("response_format")
+                    else tool_stream([("IntentDecision", value)])
+                )
+                return httpx2.Response(
+                    200, headers={"Content-Type": "text/event-stream"}, content=content.encode()
+                )
+        requests.append(payload)
         first = len(requests) == 1
         if first and before_tool is not None:
             before_tool()
         return httpx2.Response(
             200,
             headers={"Content-Type": "text/event-stream"},
-            content=(tool_stream(calls) if first else chat_stream()).encode(),
+            content=(tool_stream(calls) if first and calls else chat_stream()).encode(),
         )
 
     credentials = driver.factory_builder(driver.policy.authorize).credentials

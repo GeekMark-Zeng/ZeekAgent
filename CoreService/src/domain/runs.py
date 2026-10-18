@@ -4,7 +4,7 @@ from typing import Annotated, Any, Literal, Self
 
 from pydantic import ConfigDict, Field, JsonValue, model_validator
 
-from zeekagent.domain.agents import AgentBinding
+from zeekagent.domain.agents import AgentBinding, AgentDefinition
 from zeekagent.domain.file_snapshots import SnapshotBlob
 from zeekagent.domain.mcp import McpToolBinding
 from zeekagent.domain.models import PositiveInt, StrictModel
@@ -93,6 +93,9 @@ class Run(Resource):
     development_id: str | None = Field(default=None, exclude_if=lambda value: value is None)
     handoff_source_run_id: str | None = Field(default=None, exclude_if=lambda value: value is None)
     status: RunStatus
+    reason: str | None = Field(
+        default=None, exclude_if=lambda value: value is None, json_schema_extra=_nonnullable_schema
+    )
     awaiting_children: bool = Field(default=False, exclude_if=lambda value: not value)
     generation: PositiveInt = 1
     thread_id: NonemptyString
@@ -200,12 +203,6 @@ class RunInput(Resource):
     question_id: NonemptyString | None = None
 
 
-class SubagentBinding(StrictModel):
-    agent: AgentBinding
-    model: ModelBinding
-    fallbacks: list[ModelBinding] = Field(default_factory=list)
-
-
 class RunConfiguration(StrictModel):
     mode: str
     collaboration_mode: Literal["none", "ultrabuild", "deepbuild"] = Field(default="none")
@@ -213,7 +210,6 @@ class RunConfiguration(StrictModel):
     development_epoch: PositiveInt | None = Field(
         default=None, exclude_if=lambda value: value is None
     )
-    prior_active_ms: NonnegativeInt = Field(default=0, exclude_if=lambda value: value == 0)
     handoff_source_run_id: str | None = Field(default=None, exclude_if=lambda value: value is None)
     handoff_context: dict[str, JsonValue] = Field(
         default_factory=dict, exclude_if=lambda value: not value
@@ -241,8 +237,9 @@ class RunConfiguration(StrictModel):
     web: dict[str, JsonValue] = Field(default_factory=dict)
     sandbox: dict[str, JsonValue] = Field(default_factory=dict)
     agent_binding: AgentBinding | None = None
-    subagent_bindings: list[SubagentBinding] = Field(default_factory=list)
-    forced_agent_ids: list[str] = Field(default_factory=list)
+    task_binding: dict[str, Any] | None = None
+    task_scope_required: bool = False
+    required_delegations: list[str] = Field(default_factory=list)
     pipeline: dict[str, JsonValue] = Field(default_factory=dict)
     context: dict[str, JsonValue] = Field(default_factory=dict)
     summary_binding: ModelBinding | None = None
@@ -282,7 +279,17 @@ class RunConfiguration(StrictModel):
         return self.workflow is not None or self.workflow_parent
 
     @property
+    def execution_definition(self) -> AgentDefinition | None:
+        if self.task_binding is not None:
+            from zeekagent.domain.task_execution import TaskExecutionBinding
+
+            return TaskExecutionBinding.model_validate(self.task_binding).definition
+        return self.agent_binding.definition if self.agent_binding else None
+
+    @property
     def agent_ref(self) -> str:
+        if self.task_binding is not None:
+            return "task:" + str(self.task_binding["task_id"])
         return (
             self.agent_binding.source.qualified_name
             if self.agent_binding

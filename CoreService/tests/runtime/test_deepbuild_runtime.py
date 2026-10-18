@@ -3,7 +3,7 @@
 import json
 from pathlib import Path
 
-from tests.integrations.test_models import chat_stream
+from tests.runtime.task_responses import settle_tasks
 from tests.runtime.test_delegation import invocation_records, transport
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
@@ -35,20 +35,22 @@ async def test_deepbuild_helper_can_investigate_but_cannot_write_source(executio
                         ("write_file", {"path": "forbidden.txt", "content": "Not permitted."}),
                     ]
                 )
-            return chat_stream()
+            return await settle_tasks(execution, payload)
         if not tools:
             return tool_stream(
                 [
                     (
-                        "delegate_task",
+                        "start_agent_task",
                         {
-                            "agent": "tester",
                             "task": "Inspect file.txt; return findings with evidence.",
+                            "title": "tester",
+                            "purpose": "analysis",
+                            "acceptance_criteria": ["Return the bounded assigned result."],
                         },
                     )
                 ]
             )
-        return chat_stream()
+        return await settle_tasks(execution, payload)
 
     transport(execution, respond)
     accepted = await accept(runs, session)
@@ -95,16 +97,18 @@ async def test_deepbuild_later_helper_reads_new_main_changes_not_first_helper_ba
                 target = "new.txt" if "SECOND_INSPECTION" in json.dumps(payload) else "file.txt"
                 return tool_stream([("read_file", {"path": target})])
             inspected.append(tools[-1]["content"])
-            return chat_stream()
+            return await settle_tasks(execution, payload)
         root_calls += 1
         if root_calls == 1:
             return tool_stream(
                 [
                     (
-                        "delegate_task",
+                        "start_agent_task",
                         {
-                            "agent": "code-reviewer",
                             "task": "FIRST_INSPECTION: read file.txt.",
+                            "title": "code-reviewer",
+                            "purpose": "analysis",
+                            "acceptance_criteria": ["Return the bounded assigned result."],
                         },
                     )
                 ]
@@ -117,15 +121,17 @@ async def test_deepbuild_later_helper_reads_new_main_changes_not_first_helper_ba
             return tool_stream(
                 [
                     (
-                        "delegate_task",
+                        "start_agent_task",
                         {
-                            "agent": "code-reviewer",
                             "task": "SECOND_INSPECTION: read new.txt.",
+                            "title": "code-reviewer",
+                            "purpose": "analysis",
+                            "acceptance_criteria": ["Return the bounded assigned result."],
                         },
                     )
                 ]
             )
-        return chat_stream()
+        return await settle_tasks(execution, payload)
 
     transport(execution, respond)
     accepted = await accept(runs, session)
@@ -148,7 +154,6 @@ async def test_deepbuild_main_repairs_coverage_gap_without_giving_reviewer_write
             "checks": [
                 {
                     "name": "coverage",
-                    "agent": "code-reviewer",
                     "stage": "review",
                     "instructions": "Check the implementation and regression test file.",
                 }
@@ -201,7 +206,7 @@ async def test_deepbuild_main_repairs_coverage_gap_without_giving_reviewer_write
                         )
                     ]
                 )
-            return chat_stream()
+            return await settle_tasks(execution, payload)
         if not tools:
             return tool_stream(
                 [
@@ -214,7 +219,7 @@ async def test_deepbuild_main_repairs_coverage_gap_without_giving_reviewer_write
                     )
                 ]
             )
-        return chat_stream()
+        return await settle_tasks(execution, payload)
 
     transport(execution, respond)
     accepted = await accept(runs, session)
@@ -229,4 +234,4 @@ async def test_deepbuild_main_repairs_coverage_gap_without_giving_reviewer_write
         item for item in await invocation_records(runs, run.id) if item["kind"] == "subagent"
     ]
     assert len(children) == 2
-    assert all(item["agent_ref"] == "builtin:code-reviewer" for item in children)
+    assert all(item["agent_ref"].startswith("task:") for item in children)

@@ -20,13 +20,6 @@ PipelineSettings:
       - type: 'null'
       default: null
       title: Intent Model Ref
-    intent_max_output_tokens:
-      anyOf:
-      - minimum: 1
-        type: integer
-      - type: 'null'
-      default: null
-      title: Intent Max Output Tokens
     verification:
       $ref: ../openapi.yaml#/components/schemas/VerificationSettings
   title: PipelineSettings
@@ -57,12 +50,6 @@ IntentDecision:
     needs_verification:
       title: Needs Verification
       type: boolean
-    suggested_sub_agents:
-      items:
-        type: string
-      maxItems: 64
-      title: Suggested Sub Agents
-      type: array
     reason:
       maxLength: 2048
       minLength: 1
@@ -73,7 +60,6 @@ IntentDecision:
   - complexity
   - estimated_files
   - needs_verification
-  - suggested_sub_agents
   - reason
   title: IntentDecision
   type: object
@@ -109,11 +95,26 @@ VerificationCheck:
       pattern: ^[a-zA-Z0-9_-]{1,64}$
       title: Name
       type: string
-    agent:
-      maxLength: 512
-      minLength: 1
-      title: Agent
+    executor:
+      default: worker
+      enum:
+      - command
+      - worker
+      title: Executor
       type: string
+    template_ref:
+      anyOf:
+      - maxLength: 512
+        minLength: 1
+        type: string
+      - type: 'null'
+      default: null
+      title: Template Ref
+    command:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/CommandInput
+      - type: 'null'
+      default: null
     stage:
       enum:
       - test
@@ -146,7 +147,6 @@ VerificationCheck:
       type: boolean
   required:
   - name
-  - agent
   - stage
   - instructions
   title: VerificationCheck

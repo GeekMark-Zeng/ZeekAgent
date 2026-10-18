@@ -277,7 +277,13 @@ class McpServerService:
                                     ["ready", "idle", "connecting", "closing"]
                                 )
                                 | jobs.c.status.in_(
-                                    ["queued", "running", "waiting_approval", "recovery_required"]
+                                    [
+                                        "queued",
+                                        "running",
+                                        "cancelling",
+                                        "waiting_approval",
+                                        "recovery_required",
+                                    ]
                                 ),
                             )
                         )

@@ -44,7 +44,7 @@ class WorkflowIteration:
         versions = driver.workflow_versions
         binding = configuration.workflow
         assert versions is not None and binding is not None
-        resume, active_origin = await read_continuation(driver.runs.database, run)
+        resume = await read_continuation(driver.runs.database, run)
         invocation = (
             await driver.journal.reopen_invocation(resume["invocation_id"], run.id, run.generation)
             if resume
@@ -72,7 +72,7 @@ class WorkflowIteration:
             driver.web_transport,
             driver.mcp_connections,
         )
-        control = ExecutionControl(ModelCallScope(), active_origin_ms=active_origin)
+        control = ExecutionControl(ModelCallScope())
         driver.controls[run.id] = control
         graph = None
         monitor = None

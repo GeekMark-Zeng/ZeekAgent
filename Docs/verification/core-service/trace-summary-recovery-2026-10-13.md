@@ -7,6 +7,8 @@ reviewed: 2026-10-13
 
 本记录对应 2026-10-13 用户报告的三项问题及后续“为何过早压缩”的追问，属于该批次证据。当前规则见[会话与轨迹](../../implementation/studio-client/panels-and-trace.md)和[上下文与存储](../../implementation/core-service/context-and-storage.md)。
 
+后续状态：本批保留的固定 65,536 Token 软目标已在用户确认后取消。当前按实际模型窗口与输出预留计算，见[动态压缩验证](model-window-compression-2026-10-13.md)；下文保留本次事故发生时的数值。
+
 ## 真实运行证据
 
 只读查询正在运行的本地 CoreService HTTP API，没有向模型发送新的任务，也没有重置、修改开发数据库。

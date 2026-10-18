@@ -9,7 +9,7 @@ from tests.api.contracts import assert_design_schema
 from tests.api.test_run_execution import create_turn, wait_status
 from tests.api.test_run_execution import running_service as running_service
 from tests.runtime.test_file_tools import tool_stream
-from tests.runtime.test_intent_pipeline import json_stream
+from tests.runtime.test_intent_pipeline import decision, json_stream
 from zeekagent.integrations.models import ModelFactory
 
 
@@ -24,6 +24,7 @@ async def compression(running_service):
     )
     path.write_text(json.dumps(config), encoding="utf-8")
     for key, text in [("old", "ORIGINAL_REQUIREMENT"), ("recent", "RECENT_REQUIREMENT")]:
+        probe.outputs.append(json_stream(decision("question")))
         created = await create_turn(client, session, key, text=text)
         await wait_status(client, created.json()["run_id"], {"succeeded"})
     calls = []

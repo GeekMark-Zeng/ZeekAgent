@@ -1,18 +1,21 @@
 """Wrapper HTTP probes freeze leaf dependencies and preserve provider deletion guards."""
 
 import asyncio
+import json
 
 import httpx
 import httpx2
 import pytest
 
 from tests.api.contracts import assert_design_schema
+from tests.api.test_provider_tests import Probe
 from tests.api.test_providers import create
 from tests.api.test_providers import provider_service as provider_service
 from tests.integrations.test_common_sdk_models import common_sdk as common_sdk
 from tests.integrations.test_common_sdk_models import native_response
 from tests.integrations.test_kalibr_sdk import kalibr_binding
 from tests.integrations.test_sdk_models import isolate_sdk_storage
+from tests.runtime.test_verification_pipeline import schema_name
 from zeekagent.api.app import create_app
 from zeekagent.config import AppSettings
 
@@ -43,12 +46,15 @@ async def test_wrapper_probe_executes_the_configured_leaf_and_reports_its_usage(
 ):
     root, identifier, runtime = common_sdk
     requests = []
+    native_probe = Probe("openai_chat")
 
-    def respond(request):
+    async def respond(request):
         requests.append(request)
         if request.url.host == "router.example.test":
             return httpx2.Response(200, json={"model_id": "selected-model"})
-        return native_response("chatopenai")
+        if schema_name(json.loads(request.content)) == "ProbeReply":
+            return native_response("chatopenai", text='{"status":"ok"}')
+        return await native_probe.respond(request)
 
     isolate_sdk_storage(monkeypatch, root)
     app = create_app(AppSettings(data_dir=tmp_path), model_transport=httpx2.MockTransport(respond))
@@ -81,13 +87,14 @@ async def test_wrapper_probe_executes_the_configured_leaf_and_reports_its_usage(
                     await asyncio.sleep(0.02)
             assert job["status"] == "succeeded", job
             assert_design_schema("Job", job)
-            assert job["result"]["usage"]["total_tokens"] == 5 and len(requests) == 2
+            assert job["result"]["valid"] is True, job
+            assert job["result"]["usage"]["total_tokens"] == 24 and len(requests) == 8
             discovery = await client.post(
                 wrapper.headers["Location"] + "/models/discover",
                 headers={"Idempotency-Key": "discover"},
                 json={},
             )
-            assert discovery.status_code == 422 and len(requests) == 2
+            assert discovery.status_code == 422 and len(requests) == 8
 
 
 @pytest.mark.parametrize("common_sdk", ["chatkalibr"], indirect=True)

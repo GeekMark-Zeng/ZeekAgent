@@ -9,8 +9,7 @@ from sqlalchemy import insert, select, update
 from zeekagent.application.history import HistoryService
 from zeekagent.application.mcp_elicitation import answer as mcp_answer
 from zeekagent.application.workflow_questions import answer as workflow_answer
-from zeekagent.builtin.agents import definitions
-from zeekagent.configuration.agent_mentions import requested_delegates
+from zeekagent.configuration.agent_mentions import requested_templates
 from zeekagent.configuration.skill_selection import validate_skill_selection
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.runs import Run, RunConfiguration, RunInput, RunInputCreate
@@ -81,21 +80,18 @@ class RunInputService:
                     [Skill.model_validate(value) for value in configuration.skills],
                     configuration.agent_binding,
                 )
-                known = set(definitions()) | {
-                    reference
-                    for child in configuration.subagent_bindings
-                    for reference in (
-                        child.agent.id,
-                        child.agent.definition.name,
-                        child.agent.source.qualified_name,
-                    )
-                }
-                targets = requested_delegates(request.input, configuration.subagent_bindings, known)
+
+                targets = requested_templates(
+                    request.input,
+                    configuration.agent_binding.definition.delegation.template_refs
+                    if configuration.agent_binding
+                    else [],
+                )
                 if targets and (
                     configuration.tool_permissions is None
                     or any(
                         limit.allowed_tools is not None
-                        and "delegate_task" not in limit.allowed_tools
+                        and "start_agent_task" not in limit.allowed_tools
                         for limit in ToolPermissionSnapshot.model_validate(
                             configuration.tool_permissions
                         ).limits("frozen")
@@ -173,6 +169,14 @@ class RunInputService:
                         updated_at=now.isoformat(),
                     )
                 )
+            from zeekagent.domain.task_constraints import ScopeInput
+            from zeekagent.persistence.task_constraints import accept_scope_input
+
+            await accept_scope_input(
+                transaction.connection,
+                run,
+                ScopeInput(kind="input", id=item.id, run_id=run.id),
+            )
             updated = await save_run(
                 transaction,
                 run.model_copy(
@@ -197,14 +201,20 @@ class RunInputService:
                 headers={"ETag": f'"{item.version}"', "Location": f"/api/v1/runs/{run_id}"},
             )
 
-        return await self.database.mutate(
-            "POST",
-            f"/api/v1/runs/{run_id}/inputs",
-            key,
-            request.model_dump(mode="json"),
-            submit,
-            semantic_headers={"If-Match": f'"{version}"'},
-        )
+        from zeekagent.persistence.task_constraints import scope_id
+        from zeekagent.persistence.task_scope_admission import scope_lock
+
+        async with self.database.engine.connect() as connection:
+            target = run_record(await run_row(connection, run_id))
+        async with scope_lock(self.database, scope_id(target)):
+            return await self.database.mutate(
+                "POST",
+                f"/api/v1/runs/{run_id}/inputs",
+                key,
+                request.model_dump(mode="json"),
+                submit,
+                semantic_headers={"If-Match": f'"{version}"'},
+            )
 
     async def request_question(
         self,
@@ -348,13 +358,38 @@ class RunInputService:
                 )
                 if valid:
                     blocks = self.history.input_blocks(item.input)
-                    await self.history.record_message(
+                    if item.question_id is not None:
+                        prompt = await transaction.connection.scalar(
+                            select(tables.run_questions.c.prompt).where(
+                                tables.run_questions.c.id == item.question_id
+                            )
+                        )
+                        for block in blocks:
+                            if block.type == "text":
+                                block.data = {
+                                    **(block.data if isinstance(block.data, dict) else {}),
+                                    "kind": "question_answer",
+                                    "question_id": item.question_id,
+                                    "prompt": str(prompt or ""),
+                                }
+                                break
+                    message = await self.history.record_message(
                         transaction,
                         run.session_id,
                         "user",
                         blocks,
                         turn_id=run.turn_id,
                         source_ids=[item.id],
+                    )
+                    await run_event(
+                        transaction,
+                        run,
+                        "message.completed",
+                        {
+                            "message_id": message.id,
+                            "content_digest": message.content_digest,
+                            "message_url": f"/api/v1/messages/{message.id}",
+                        },
                     )
                     applied.append(updated_item)
                 if item.question_id is not None:

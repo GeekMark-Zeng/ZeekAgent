@@ -154,9 +154,14 @@ class ImportDeclarations:
                         **resolved.model_dump(mode="json"),
                         "name": payload.names[agent_item.source_id],
                         "model_ref": None,
-                        "sub_agents": [
-                            references.get(value, value) for value in resolved.sub_agents
-                        ],
+                        "delegation": resolved.delegation.model_copy(
+                            update={
+                                "template_refs": [
+                                    references.get(value, value)
+                                    for value in resolved.delegation.template_refs
+                                ]
+                            }
+                        ).model_dump(mode="json"),
                         "skills": [skill_refs.get(value, value) for value in resolved.skills],
                     }
                 )

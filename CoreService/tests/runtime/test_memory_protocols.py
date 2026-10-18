@@ -26,15 +26,33 @@ async def test_native_protocols_receive_memory_system_content(tmp_path, protocol
     requests = []
 
     async def respond(request):
-        requests.append(json.loads(request.content))
+        payload = json.loads(request.content)
+        if payload["model"] == "scope-model":
+            from tests.runtime.test_intent_pipeline import decision, json_stream
+
+            return httpx2.Response(
+                200,
+                headers={"Content-Type": "text/event-stream"},
+                content=json_stream(decision("question")),
+            )
+        requests.append(payload)
         return httpx2.Response(200, headers={"Content-Type": "text/event-stream"}, text=stream())
 
     definition = binding(protocol).provider.model_dump(mode="json")
+    auxiliary = binding("openai_chat").provider.model_dump(mode="json")
+    auxiliary["name"] = "scope"
+    auxiliary["model_profiles"][0]["name"] = "scope-model"
     (tmp_path / "config.yaml").write_text(
         json.dumps(
             {
-                "settings": {"default_model_ref": "test/test-model"},
-                "providers": {"test": {"enabled": True, "definition": definition}},
+                "settings": {
+                    "default_model_ref": "test/test-model",
+                    "pipeline": {"intent_model_ref": "scope/scope-model"},
+                },
+                "providers": {
+                    "test": {"enabled": True, "definition": definition},
+                    "scope": {"enabled": True, "definition": auxiliary},
+                },
             }
         ),
         encoding="utf-8",
@@ -89,6 +107,13 @@ async def test_retries_and_fallback_recheck_deleted_memory_without_reusing_the_f
                 )
             ).scalars()
         )
+    auxiliary = [
+        value
+        for value in values
+        if any(item["code"] == "intent_text_projection" for item in value["diagnostics"])
+    ]
+    assert len(auxiliary) == 1 and auxiliary[0]["memory_ids"] == []
+    values = [value for value in values if value not in auxiliary]
     assert len(values) == len(calls) == 5
     assert values[0]["memory_ids"] == [memory["id"]]
     assert all(value["memory_ids"] == [] for value in values[1:])

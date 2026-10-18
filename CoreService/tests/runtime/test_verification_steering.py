@@ -11,7 +11,7 @@ from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_mutations import services
 from tests.runtime.test_file_tools import tool_stream
-from tests.runtime.test_intent_pipeline import json_stream
+from tests.runtime.test_intent_pipeline import decision, json_stream
 from tests.runtime.test_verification_graph import report
 from tests.runtime.test_verification_pipeline import configure, schema_name
 from zeekagent.application.run_inputs import RunInputService
@@ -27,14 +27,7 @@ async def test_verification_after_steering_compares_against_the_original_run_tre
     session = await configure(
         execution,
         tmp_path,
-        checks=[
-            {
-                "name": "review",
-                "agent": "code-reviewer",
-                "stage": "review",
-                "instructions": "Review the changed files.",
-            }
-        ],
+        checks=[{"name": "review", "stage": "review", "instructions": "Review the changed files."}],
     )
     copy, *_ = await services(execution, session)
     target = Path(copy.root_path) / "app.py"
@@ -45,6 +38,8 @@ async def test_verification_after_steering_compares_against_the_original_run_tre
 
     async def respond(payload):
         nonlocal main_calls
+        if schema_name(payload) == "IntentDecision":
+            return json_stream(decision("question"))
         if schema_name(payload) == "VerificationReport":
             review_prompts.append(json.dumps(payload["messages"]))
             if not any(message["role"] == "tool" for message in payload["messages"]):

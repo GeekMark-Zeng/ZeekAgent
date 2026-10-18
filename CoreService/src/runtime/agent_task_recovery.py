@@ -7,7 +7,7 @@ from sqlalchemy import select
 from zeekagent.domain.agent_tasks import AgentTask
 from zeekagent.persistence.execution_repository import get_invocation
 from zeekagent.persistence.operation_tables import operations
-from zeekagent.runtime.delegation_results import delegate_result
+from zeekagent.runtime.task_results import task_result
 
 if TYPE_CHECKING:
     from zeekagent.runtime.agent_task_tools import AgentTaskTools
@@ -54,11 +54,26 @@ async def reconcile_task(tools: "AgentTaskTools", task: AgentTask) -> AgentTask:
     if task.status == "cancelling":
         return await repository.change(task.id, task.revision, status="cancelled")
     if invocation is not None and invocation.status == "succeeded":
+        result = task_result(invocation, tools.parent.run.session_id)
+        if task.contract.purpose == "implementation":
+            from zeekagent.runtime.task_delivery import validate_delivery
+            from zeekagent.runtime.task_publication import freeze_delivery
+
+            result = await validate_delivery(database, task, result, parent=tools.parent)
+            if "delivery" in result and "snapshot_id" not in result["delivery"]:
+                result["delivery"].update(await freeze_delivery(tools.parent, task))
         return await repository.change(
             task.id,
             task.revision,
-            status="succeeded",
-            result=delegate_result(invocation, tools.parent.run.session_id),
+            status=result.get("status", "succeeded"),
+            result=result,
+        )
+    if task.command_check is not None:
+        return await repository.change(
+            task.id,
+            task.revision,
+            status="queued",
+            result={**task.result, "restart_reconciled": True},
         )
     saver = tools.delegation.driver.connections.saver
     saved = (
@@ -82,6 +97,18 @@ async def reconcile_task(tools: "AgentTaskTools", task: AgentTask) -> AgentTask:
             task.revision,
             status="unknown",
             result={"summary": "The child checkpoint has no retained execution history."},
+        )
+    if task.result.get("constraint_suspended"):
+        return await repository.change(
+            task.id,
+            task.revision,
+            status="blocked",
+            result={
+                **task.result,
+                "restart_reconciled": True,
+                "service_shutdown": False,
+                "parent_waiting": False,
+            },
         )
     return await repository.change(
         task.id,

@@ -53,7 +53,7 @@ async def test_model_free_workflow_has_permissions_without_a_fabricated_model(
     assert permissions.agent.allowed_tools == configuration.agent_binding.definition.tools
     assert {"read_file", "write_file", "run_shell"} <= set(permissions.agent.allowed_tools)
     assert configuration.intent_binding is None
-    assert configuration.subagent_bindings == []
+    assert configuration.task_binding is None
     assert configuration.collaboration_mode == "none"
     assert configuration.development_id is None
 

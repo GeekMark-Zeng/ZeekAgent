@@ -9,6 +9,7 @@ from tests.integrations.test_models import chat_stream
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import tool_stream, workspace_session
+from tests.runtime.test_intent_pipeline import decision, json_stream
 from zeekagent.application.context_clear import ContextClearService
 from zeekagent.application.contexts import ContextService
 from zeekagent.domain.contexts import ContextClear
@@ -26,7 +27,14 @@ async def test_clear_during_tool_turn_does_not_move_later_old_run_messages_to_ne
     entered, release = asyncio.Event(), asyncio.Event()
 
     async def handle(request):
-        requests.append(json.loads(request.content))
+        payload = json.loads(request.content)
+        if "task_constraint" in json.dumps(payload.get("response_format", {})):
+            return httpx2.Response(
+                200,
+                headers={"Content-Type": "text/event-stream"},
+                content=json_stream(decision("question")).encode(),
+            )
+        requests.append(payload)
         if len(requests) == 1:
             entered.set()
             await release.wait()

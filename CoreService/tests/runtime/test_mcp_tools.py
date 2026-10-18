@@ -14,6 +14,8 @@ from tests.api.test_mcp_connections import connections_api as connections_api
 from tests.api.test_run_execution import create_turn, wait_status
 from tests.integrations.test_models import binding, chat_stream
 from tests.runtime.test_file_tools import tool_stream
+from tests.runtime.test_intent_pipeline import decision, json_stream
+from tests.runtime.test_verification_pipeline import schema_name
 from zeekagent.application.execution_recovery import ExecutionRecovery
 from zeekagent.application.run_inputs import RunInputService
 
@@ -22,9 +24,22 @@ class ModelTransport(httpx2.AsyncBaseTransport):
     def __init__(self, arguments=None):
         self.requests = []
         self.arguments = arguments or {}
+        self.scope_reply = None
 
     async def handle_async_request(self, request):
         body = json.loads(request.content)
+        if schema_name(body) == "IntentDecision":
+            value = (
+                await self.scope_reply(body) if self.scope_reply else decision(intent="question")
+            )
+            content = (
+                json_stream(value)
+                if body.get("response_format")
+                else tool_stream([("IntentDecision", value)])
+            )
+            return httpx2.Response(
+                200, headers={"Content-Type": "text/event-stream"}, content=content.encode()
+            )
         self.requests.append(body)
         replies = [item for item in body["messages"] if item["role"] == "tool"]
         tool = next(

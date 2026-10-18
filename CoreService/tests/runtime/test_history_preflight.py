@@ -18,10 +18,8 @@ from zeekagent.domain.runs import TurnCreate
 async def test_raw_history_overflow_respects_compression_and_current_input(execution, scenario):
     runs, driver, session, requests, path, config = execution
     config["settings"]["context"] = {
-        "trigger_fraction": 0.99,
         "recent_turns": 20 if scenario == "recent_overflow" else 1,
         "automatic_compression": scenario != "disabled",
-        "summary_chunk_tokens": 1024,
     }
     path.write_text(json.dumps(config), encoding="utf-8")
     first = await runs.create_turn(

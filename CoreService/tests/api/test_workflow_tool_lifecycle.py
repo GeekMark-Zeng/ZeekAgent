@@ -258,5 +258,9 @@ async def test_workflow_tool_recovers_a_missing_completion_event(
             ]
         )
         == 1
-    )
+    ), {
+        "events": [item.payload for item in progress],
+        "invocations": (await client.get(f"/api/v1/runs/{run['id']}/invocations")).json(),
+        "messages": requests[-1]["messages"],
+    }
     assert failed

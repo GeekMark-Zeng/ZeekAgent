@@ -10,7 +10,7 @@ from tests.api.test_workflows import create
 from tests.application.test_workflow_dependencies import agent_document as agent_document
 
 
-@pytest.mark.parametrize("tools", [["read_file"], ["delegate_task", "read_file"]])
+@pytest.mark.parametrize("tools", [["read_file"], ["start_agent_task", "read_file"]])
 async def test_inherited_model_without_tools_rejects_tool_workflow_before_admission(
     running_service, agent_document, tools
 ):

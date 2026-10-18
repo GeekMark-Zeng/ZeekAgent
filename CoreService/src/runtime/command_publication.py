@@ -10,32 +10,20 @@ from sqlalchemy import select
 from sqlalchemy.dialects.sqlite import insert
 
 from zeekagent.application.file_mutations import FileMutationCall
-from zeekagent.application.operations import OperationLease, operation_row, save_operation
-from zeekagent.application.process_records import require_idle_processes
-from zeekagent.application.working_copies import owned_thread
+from zeekagent.application.operations import operation_row, save_operation
 from zeekagent.domain.changes import ChangeFile, FileState
 from zeekagent.domain.command_receipts import (
     command_publication_fields,
-    command_publication_receipt,
     command_publication_rejection,
 )
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.file_snapshots import FileManifest, SnapshotBlob, SnapshotFile
 from zeekagent.domain.operation_receipts import process_receipt
 from zeekagent.domain.operations import Operation
-from zeekagent.domain.serialization import content_digest
 from zeekagent.domain.working_copies import WorkingCopy
 from zeekagent.integrations.file_writes import change
-from zeekagent.persistence.change_apply_files import (
-    apply_item,
-    check_root,
-    observe,
-    preflight,
-)
-from zeekagent.persistence.file_ownership import exact_path, require_write
-from zeekagent.persistence.operation_tables import operations, retention_pins
+from zeekagent.persistence.operation_tables import retention_pins
 from zeekagent.persistence.working_copy_tables import file_snapshots
-from zeekagent.persistence.workspace_git import CaptureControl
 
 if TYPE_CHECKING:
     from zeekagent.runtime.file_tools import FileToolMiddleware
@@ -117,17 +105,53 @@ async def _manifests(
 def _request_digest(
     command: Operation, before: dict[str, Any], after: dict[str, Any], write_paths: list[str]
 ) -> str:
-    return content_digest(
-        {
-            "source_operation_id": command.id,
-            "source_action_digest": command.action_digest,
-            "before_snapshot_id": before.get("snapshot_id"),
-            "before_digest": before.get("digest"),
-            "after_snapshot_id": after.get("snapshot_id"),
-            "after_digest": after.get("digest"),
-            "write_paths": [path for path in write_paths],
-        }
+    from zeekagent.domain.publication_receipts import publication_request_digest
+
+    return publication_request_digest(
+        {"source_operation_id": command.id}, before, after, write_paths
     )
+
+
+async def _require_module_inputs(
+    tools: "FileToolMiddleware", before: FileManifest, paths: list[str]
+) -> None:
+    """Reject saved outputs computed from superseded accepted prerequisite contents."""
+    if not paths or tools.configuration.development_id is None:
+        return
+    from zeekagent.persistence.module_pipeline import load_pipeline
+    from zeekagent.runtime.module_scope_inputs import prerequisite_ids
+
+    async with tools.journal.database.engine.connect() as connection:
+        state = await load_pipeline(connection, tools.configuration.development_id)
+    if state is None:
+        return
+    modules = {module.id: module for module in state.plan.modules}
+    changed = {path.casefold() for path in paths}
+    dependencies = {
+        prerequisite
+        for module in state.plan.modules
+        if changed.intersection(path.casefold() for path in module.files)
+        for prerequisite in prerequisite_ids(state, [module.id])
+    }
+    captured = {entry.path: entry.digest for entry in before.files}
+    for identifier in dependencies:
+        delivery = state.deliveries.get(identifier)
+        digests = delivery.snapshot.get("file_digests") if delivery is not None else None
+        if (
+            delivery is None
+            or delivery.status != "accepted"
+            or not isinstance(digests, dict)
+            or any(
+                path not in digests or captured.get(path) != digests[path]
+                for path in modules[identifier].files
+            )
+        ):
+            raise ServiceError(
+                ErrorCode.PERMISSION_DENIED,
+                "The command's module dependencies or accepted module input changed "
+                "before publication.",
+                403,
+            )
 
 
 async def publish_command_changes(
@@ -146,6 +170,11 @@ async def publish_command_changes(
             tools, call, copy, command, before, after, write_paths, authorize
         )
     except ServiceError as error:
+        from zeekagent.persistence.task_scope_admission import TaskScopeDenied
+
+        if isinstance(error, TaskScopeDenied):
+            # A temporary scope barrier is not a permanent rejection of saved command output.
+            raise
         if error.code in {ErrorCode.MERGE_CONFLICT, ErrorCode.PERMISSION_DENIED}:
             await _record_rejection(tools, call, copy, command, before, after, write_paths, error)
         raise
@@ -164,6 +193,25 @@ async def _record_rejection(
     service = tools.processes.operations
     logical_key = call.logical_key + ":publish"
     async with tools.file_lock:
+        from zeekagent.persistence.operation_tables import operations
+
+        async with service.database.engine.connect() as connection:
+            completed = await connection.scalar(
+                select(operations.c.id)
+                .where(
+                    operations.c.snapshot_json["normalized_action"]["publication_key"].as_string()
+                    == logical_key,
+                    operations.c.snapshot_json["normalized_action"]["tool"].as_string()
+                    == "apply_publication_file",
+                    operations.c.status == "succeeded",
+                    operations.c.run_id == tools.run.id,
+                    operations.c.snapshot_json["execution_context"]["working_copy_id"].as_string()
+                    == copy.id,
+                )
+                .limit(1)
+            )
+        if completed is not None:
+            return
         previous = await service.find_run_operation(tools.run.id, logical_key)
         if previous is None:
             previous = await service.register(
@@ -274,203 +322,17 @@ async def _apply_command_output(
             "Only a confirmed successful command can publish files.",
             409,
         )
-    request_digest = _request_digest(current, before, after, write_paths)
-    logical_key = call.logical_key + ":publish"
+    from zeekagent.runtime.change_publication import publish_frozen_changes
 
-    def reused(previous: Operation | None) -> dict[str, JsonValue] | None:
-        if previous is None:
-            return None
-        if previous.normalized_action.get("request_digest") != request_digest:
-            raise ServiceError(ErrorCode.DEPENDENCY_CONFLICT, "The saved publication changed.", 409)
-        if previous.status == "succeeded":
-            try:
-                return command_publication_receipt(previous.result, previous)
-            except ValueError as error:
-                raise ServiceError(
-                    ErrorCode.DEPENDENCY_CONFLICT, "The publication receipt is invalid.", 409
-                ) from error
-        if previous.status == "failed":
-            try:
-                rejected = command_publication_rejection(previous.result, previous)
-            except ValueError as error:
-                raise ServiceError(
-                    ErrorCode.DEPENDENCY_CONFLICT,
-                    "The rejected publication receipt is invalid.",
-                    409,
-                ) from error
-            details = rejected["error"]
-            assert isinstance(details, dict) and isinstance(details["status_code"], int)
-            raise ServiceError(
-                ErrorCode(str(details["code"])), str(details["message"]), details["status_code"]
-            )
-        if previous.status != "not_started":
-            raise ServiceError(
-                ErrorCode.OPERATION_RESULT_UNKNOWN,
-                "Reconcile the command publication before continuing; it will not be replayed.",
-                409,
-                details={"operation_id": previous.id, "recovery_required": True},
-            )
-        return None
-
-    previous = await service.find_run_operation(tools.run.id, logical_key)
-    if existing := reused(previous):
-        return existing
-    before_manifest, after_manifest = await _manifests(tools, copy, current, before, after)
-    changes = _differences(before_manifest, after_manifest, write_paths)
-    files, store = tools.files, tools.mutations.writes.store
-    root = files.root
-    control = CaptureControl(tools.settings.working_copies.prepare_timeout_seconds)
-    identity = {"device": tools.files.root_identity[0], "inode": tools.files.root_identity[1]}
-    async with tools.file_lock:
-        previous = await service.find_run_operation(tools.run.id, logical_key)
-        if existing := reused(previous):
-            return existing
-        await authorize()
-        paths = [exact_path(root, path) for path in write_paths]
-        if len(set(paths)) != len(paths):
-            raise ServiceError(
-                ErrorCode.PERMISSION_DENIED, "Command write paths contain aliases.", 403
-            )
-        for path in paths:
-            if any(other != path and path.startswith(other + "/") for other in paths):
-                raise ServiceError(ErrorCode.PERMISSION_DENIED, "Command file paths overlap.", 403)
-        development_id = tools.configuration.development_id
-        if development_id is None or tools.configuration.parent_agent_binding is not None:
-            raise ServiceError(
-                ErrorCode.PERMISSION_DENIED,
-                "Only the main development owner can publish command files.",
-                403,
-            )
-        async with tools.journal.database.transaction() as transaction:
-            await require_idle_processes(transaction.connection, copy.id)
-            unknown = await transaction.connection.scalar(
-                select(operations.c.id)
-                .where(
-                    operations.c.snapshot_json["execution_context"]["working_copy_id"].as_string()
-                    == copy.id,
-                    operations.c.status == "unknown",
-                )
-                .limit(1)
-            )
-            if unknown is not None:
-                raise ServiceError(
-                    ErrorCode.OPERATION_RESULT_UNKNOWN,
-                    "Reconcile the copy's unknown effect before publication.",
-                    409,
-                    details={"operation_id": unknown, "recovery_required": True},
-                )
-            for path in write_paths:
-                await require_write(transaction.connection, development_id, root, path)
-
-        def prepare() -> list[ChangeFile]:
-            check_root(root, identity)
-            parents: dict[str, ChangeFile] = {}
-            for item in changes:
-                if item.after_state is None:
-                    continue
-                parts = item.path.split("/")
-                for index in range(1, len(parts)):
-                    path = "/".join(parts[:index])
-                    state = observe(root, path, files.max_file_bytes)
-                    if state is None:
-                        parents[path] = change(path, None, FileState(kind="directory"))
-                    elif state.kind != "directory":
-                        raise ServiceError(
-                            ErrorCode.MERGE_CONFLICT, "A command output parent changed.", 409
-                        )
-            planned = [
-                *sorted(parents.values(), key=lambda item: (item.path.count("/"), item.path)),
-                *changes,
-            ]
-            if preflight(root, planned, files.max_file_bytes):
-                raise ServiceError(
-                    ErrorCode.MERGE_CONFLICT, "A command output changed before publication.", 409
-                )
-            return planned
-
-        planned = await owned_thread(prepare, control)
-        if previous is None:
-            previous = await service.register(
-                logical_key,
-                {
-                    "tool": "apply_command_changes",
-                    "request_digest": request_digest,
-                    "source_operation_id": current.id,
-                    "write_paths": [path for path in write_paths],
-                    "before_snapshot_id": before["snapshot_id"],
-                    "after_snapshot_id": after["snapshot_id"],
-                    "before_digest": before["digest"],
-                    "after_digest": after["digest"],
-                    "root_identity": {"device": identity["device"], "inode": identity["inode"]},
-                    "changes": [item.model_dump(mode="json") for item in planned],
-                },
-                {"root_path": copy.root_path, "workspace_id": copy.workspace_id},
-                current.execution_context,
-                run_id=tools.run.id,
-                generation=tools.run.generation,
-                invocation_id=tools.observer.invocation_id,
-            )
-        else:
-            frozen = previous.normalized_action.get("changes")
-            if not isinstance(frozen, list):
-                raise ServiceError(
-                    ErrorCode.DEPENDENCY_CONFLICT, "The prepared command changes are missing.", 409
-                )
-            planned = [ChangeFile.model_validate(item) for item in frozen]
-            if previous.normalized_action.get("root_identity") != identity:
-                raise ServiceError(
-                    ErrorCode.DEPENDENCY_CONFLICT, "The publication root identity changed.", 409
-                )
-            if await owned_thread(lambda: preflight(root, planned, files.max_file_bytes), control):
-                raise ServiceError(
-                    ErrorCode.MERGE_CONFLICT, "The prepared command output changed.", 409
-                )
-        async with tools.journal.database.transaction() as transaction:
-            for snapshot in (before, after):
-                await transaction.connection.execute(
-                    insert(retention_pins)
-                    .values(
-                        target_kind="snapshot",
-                        target_id=snapshot["snapshot_id"],
-                        owner_kind="operation",
-                        owner_id=previous.id,
-                        reason="Scoped command publication evidence",
-                    )
-                    .on_conflict_do_nothing()
-                )
-        await authorize()
-        lease: OperationLease | None = None
-        try:
-            lease = await service.record_start(previous.id, previous.version)
-
-            def apply() -> None:
-                check_root(root, identity)
-                if preflight(root, planned, files.max_file_bytes):
-                    raise ServiceError(
-                        ErrorCode.MERGE_CONFLICT, "A command output changed before apply.", 409
-                    )
-                for item in planned:
-                    apply_item(root, identity, item, store.blobs, control)
-
-            await owned_thread(apply, control)
-            result = command_publication_fields(lease.operation)
-            await service.record_result(lease, "succeeded", result)
-            return result
-        except BaseException as error:
-            recorded = await service.get(previous.id)
-            if recorded.status == "running":
-                if lease is not None:
-                    recorded = await service.record_result(lease, "unknown", None)
-                else:
-                    await service.quarantine(recorded.id)
-                    recorded = await service.get(recorded.id)
-            if recorded.status == "unknown":
-                await service.quarantine(recorded.id)
-            if isinstance(error, asyncio.CancelledError) or not isinstance(error, Exception):
-                raise
-            raise ServiceError(
-                ErrorCode.OPERATION_RESULT_UNKNOWN,
-                "The command publication is uncertain; reconcile it without rerunning the command.",
-                409,
-                details={"operation_id": recorded.id, "recovery_required": True},
-            ) from error
+    return await publish_frozen_changes(
+        tools,
+        copy,
+        before,
+        after,
+        write_paths,
+        {"source_operation_id": current.id},
+        call.logical_key + ":publish",
+        authorize,
+        publication_tool="apply_command_changes",
+        execution_context=current.execution_context,
+    )

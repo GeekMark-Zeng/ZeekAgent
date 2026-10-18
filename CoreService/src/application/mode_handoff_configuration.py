@@ -2,6 +2,7 @@
 
 from zeekagent.application.resources import ResourceService
 from zeekagent.application.runs import RunService
+from zeekagent.builtin.agents import COORDINATION_TOOLS, MODULE_PIPELINE_TOOLS
 from zeekagent.domain.mode_handoffs import BuildMode
 from zeekagent.domain.resources import UserInput
 from zeekagent.domain.runs import Run, RunConfiguration, TurnCreate
@@ -36,13 +37,7 @@ async def target_configuration(runs: RunService, source: Run, mode: BuildMode) -
         if original_permissions.agent is not None and target_agent is not None:
             original_agent = original_permissions.agent
             levels = ["workspace_readonly", "workspace_full", "full"]
-            coordination = {
-                "start_agent_task",
-                "get_agent_tasks",
-                "reply_agent_task",
-                "wait_agent_tasks",
-                "cancel_agent_task",
-            }
+            coordination = {*COORDINATION_TOOLS, *MODULE_PIPELINE_TOOLS}
             target_agent = target_agent.model_copy(
                 update={
                     "permission": min(
@@ -60,32 +55,12 @@ async def target_configuration(runs: RunService, source: Run, mode: BuildMode) -
                 "agent": target_agent,
             }
         ).model_dump(mode="json")
-    previous = {item.agent.id: item for item in original.subagent_bindings}
-    children = [
-        previous.get(item.agent.id)
-        or item.model_copy(
-            update={
-                "model": original.model_binding,
-                "fallbacks": original.fallback_bindings,
-            }
-        )
-        for item in selected.subagent_bindings
-    ]
-    if not set(original.forced_agent_ids) <= {child.agent.id for child in children}:
-        from zeekagent.domain.errors import ErrorCode, ServiceError
-
-        raise ServiceError(
-            ErrorCode.DEPENDENCY_CONFLICT,
-            "The target mode cannot discard an explicitly requested specialist.",
-            409,
-        )
     return original.model_copy(
         update={
             "mode": mode,
             "collaboration_mode": mode,
             "agent_binding": selected.agent_binding,
-            "subagent_bindings": children,
-            "forced_agent_ids": original.forced_agent_ids,
+            "required_delegations": original.required_delegations,
             "tool_permissions": permissions,
         }
     )

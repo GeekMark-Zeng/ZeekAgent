@@ -25,6 +25,21 @@ class MaintenanceGate:
                 self.condition.notify_all()
 
     @asynccontextmanager
+    async def try_reclaim(self) -> AsyncIterator[bool]:
+        """Skip optional reclamation rather than queue behind active execution."""
+        async with self.condition:
+            acquired = not (self.writer or self.readers or self.waiters)
+            if acquired:
+                self.writer = True
+        try:
+            yield acquired
+        finally:
+            if acquired:
+                async with self.condition:
+                    self.writer = False
+                    self.condition.notify_all()
+
+    @asynccontextmanager
     async def reclaim(self) -> AsyncIterator[None]:
         async with self.condition:
             self.waiters += 1

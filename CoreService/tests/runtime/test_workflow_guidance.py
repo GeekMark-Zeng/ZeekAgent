@@ -6,7 +6,7 @@ from langgraph.graph import END, START, StateGraph
 from tests.runtime.test_delegation import transport
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import tool_stream
-from tests.runtime.test_intent_pipeline import json_stream
+from tests.runtime.test_intent_pipeline import decision, json_stream
 from tests.runtime.test_workflow_agents import ResultState, prepare
 from zeekagent.domain.runs import RunInputCreate
 from zeekagent.persistence.history_queries import message_view
@@ -21,6 +21,8 @@ async def test_guidance_during_workflow_model_reconsiders_output_in_same_generat
     requests = []
 
     async def respond(payload):
+        if "task_constraint" in str(payload.get("response_format", {})):
+            return json_stream(decision("question"))
         requests.append(payload)
         if len(requests) == 1:
             current = await runs.get(run.id)
@@ -122,6 +124,8 @@ async def test_guidance_at_tool_dispatch_returns_error_without_executing_stale_r
     monkeypatch.setattr(file_tools, "guard_proposal", guard)
 
     async def respond(payload):
+        if "task_constraint" in str(payload.get("response_format", {})):
+            return json_stream(decision("question"))
         requests.append(payload)
         if len(requests) == 1:
             return tool_stream([("read_file", {"path": "private.txt"})])

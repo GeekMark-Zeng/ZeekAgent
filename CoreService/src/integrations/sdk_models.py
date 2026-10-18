@@ -6,6 +6,7 @@ import hmac
 import secrets
 import tempfile
 from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
+from contextlib import suppress
 from pathlib import Path
 from typing import Any
 
@@ -28,10 +29,17 @@ from langchain_core.utils.function_calling import convert_to_openai_tool
 from pydantic import Field
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.model_budgets import requested_output_tokens
 from zeekagent.domain.providers import ModelBinding, ProviderDefinition
 from zeekagent.integrations.native_process import NativeExecutor, StreamName
 from zeekagent.integrations.runpod_jobs import RunPodAttempt
 from zeekagent.integrations.sdk_environments import SDKEnvironments, worker_environment
+from zeekagent.integrations.sdk_error_details import safe_frame_details
+from zeekagent.integrations.sdk_liveness import (
+    SDKWorkerActivity,
+    SDKWorkerConnectionError,
+    SDKWorkerTimeoutError,
+)
 from zeekagent.integrations.sdk_wire import Channel
 
 
@@ -43,7 +51,9 @@ class SDKSession:
         http: httpx2.AsyncClient,
         timeout: float,
         authorize: Callable[[], Awaitable[None]],
-        delegate: Callable[[str, list[BaseMessage], dict[str, Any]], AsyncIterator[AIMessageChunk]]
+        delegate: Callable[
+            [str, list[BaseMessage], dict[str, Any], int], AsyncIterator[AIMessageChunk]
+        ]
         | None = None,
     ) -> None:
         self.environments = environments
@@ -118,6 +128,8 @@ class SDKSession:
         process: asyncio.Task[Any] | None = None
         relay: asyncio.Task[None] | None = None
         delegation_error: Exception | None = None
+        phase = "startup"
+        activity = SDKWorkerActivity(self.timeout)
         runpod = (
             RunPodAttempt(self.http, definition.base_url, self.model_name or "")
             if definition.integration_id == "chatrunpod"
@@ -135,147 +147,170 @@ class SDKSession:
                     raise ServiceError(
                         ErrorCode.DEPENDENCY_UNAVAILABLE, "SDK model scope is closed.", 503
                     )
-                async with asyncio.timeout(self.timeout):
-                    process = asyncio.create_task(
-                        NativeExecutor().run(
-                            [
-                                str(executable),
-                                "-I",
-                                "-u",
-                                str(Path(__file__).with_name("sdk_worker.py")),
-                            ],
-                            Path(directory),
-                            discard,
-                            timeout_seconds=self.timeout,
-                            max_output_bytes=256 * 1024,
-                            stop=stop,
-                            env=environment,
-                        )
+                process = asyncio.create_task(
+                    NativeExecutor().run(
+                        [
+                            str(executable),
+                            "-I",
+                            "-u",
+                            str(Path(__file__).with_name("sdk_worker.py")),
+                        ],
+                        Path(directory),
+                        discard,
+                        timeout_seconds=None,
+                        max_output_bytes=256 * 1024,
+                        stop=stop,
+                        env=environment,
                     )
-                    self.tasks.add(process)
+                )
+                self.tasks.add(process)
+                async with asyncio.timeout(self.timeout):
                     finished, _ = await asyncio.wait(
                         [connected, process], return_when=asyncio.FIRST_COMPLETED
                     )
-                    if connected not in finished:
-                        raise ServiceError(
-                            ErrorCode.DEPENDENCY_UNAVAILABLE, "SDK worker could not start.", 503
+                if connected not in finished:
+                    process.result()
+                    raise SDKWorkerConnectionError(phase)
+                channel = connected.result()
+                server.close()
+                phase = "stream"
+                await activity.write(channel, request)
+                while True:
+                    frame = await activity.read(channel, relay)
+                    if frame.get("kind") == "http_request":
+                        if request.get("action") == "identity":
+                            raise ValueError("Identity workers cannot dispatch inference requests.")
+                        if relay is not None:
+                            await relay
+                        relay = asyncio.create_task(
+                            self._relay(channel, frame, runpod, activity=activity)
                         )
-                    channel = connected.result()
-                    server.close()
-                    await channel.write(request)
-                    while True:
-                        frame = await channel.read()
-                        if frame.get("kind") == "http_request":
-                            if request.get("action") == "identity":
-                                raise ValueError(
-                                    "Identity workers cannot dispatch inference requests."
-                                )
-                            if relay is not None:
-                                await relay
-                            relay = asyncio.create_task(self._relay(channel, frame, runpod))
-                            self.tasks.add(relay)
-                            relay.add_done_callback(self.tasks.discard)
-                        elif frame.get("kind") == "delegate":
-                            if self.delegate is None:
-                                raise ValueError("This model cannot delegate inference.")
-                            if relay is not None:
-                                await relay
-                            try:
-                                async for delegated_chunk in self.delegate(
-                                    frame["target"],
-                                    messages_from_dict(frame["messages"]),
-                                    frame["options"],
-                                ):
-                                    await channel.write(
-                                        {
-                                            "kind": "delegate_chunk",
-                                            "message": message_to_dict(delegated_chunk),
-                                        }
-                                    )
-                                await channel.write({"kind": "delegate_end"})
-                            except Exception as error:
-                                delegation_error = error
-                                await channel.write({"kind": "delegate_error"})
-                        elif frame.get("kind") == "authorize_wrapper":
-                            await self.authorize()
-                            await channel.write({"kind": "wrapper_authorized"})
-                        elif frame.get("kind") == "chunk":
-                            if delegation_error is not None:
-                                raise delegation_error
-                            if request.get("action") == "discover":
-                                raise ValueError("Discovery cannot produce model messages.")
-                            chunk = messages_from_dict([frame["message"]])[0]
-                            if not isinstance(chunk, AIMessageChunk):
-                                raise ValueError("The SDK returned a non-assistant chunk.")
-                            yield frame
-                        elif frame.get("kind") == "models" and request.get("action") == "discover":
-                            yield frame
-                        elif (
-                            frame.get("kind") == "identity" and request.get("action") == "identity"
-                        ):
-                            yield frame
-                        elif frame.get("kind") == "complete":
-                            if delegation_error is not None:
-                                raise delegation_error
-                            if relay is not None:
-                                await relay
-                            return
-                        elif frame.get("kind") == "error":
-                            if delegation_error is not None:
-                                raise delegation_error
-                            if relay is not None:
-                                await relay
-                            category = frame.get("error_type")
-                            if (
-                                not isinstance(category, str)
-                                or len(category) > 80
-                                or not category.replace("_", "").isalnum()
+                        self.tasks.add(relay)
+                        relay.add_done_callback(self.tasks.discard)
+                    elif frame.get("kind") == "delegate":
+                        if self.delegate is None:
+                            raise ValueError("This model cannot delegate inference.")
+                        if relay is not None:
+                            await relay
+                        try:
+                            async for delegated_chunk in self.delegate(
+                                frame["target"],
+                                messages_from_dict(frame["messages"]),
+                                frame["options"],
+                                request["parameters"]["max_tokens"],
                             ):
-                                category = "SDKError"
-                            known = {
-                                name: getattr(model_errors, name)
-                                for name in (
-                                    "ContextOverflowError",
-                                    "ModelAPIError",
-                                    "ModelAuthenticationError",
-                                    "ModelConnectionError",
-                                    "ModelInvalidRequestError",
-                                    "ModelNotFoundError",
-                                    "ModelPermissionDeniedError",
-                                    "ModelRateLimitError",
-                                    "ModelTimeoutError",
+                                await activity.write(
+                                    channel,
+                                    {
+                                        "kind": "delegate_chunk",
+                                        "message": message_to_dict(delegated_chunk),
+                                    },
                                 )
-                            }
-                            if category in known:
-                                raise known[category]("The native SDK model request failed.")
-                            status = frame.get("status")
-                            if type(status) is int:
-                                mapped = {
-                                    400: "ModelInvalidRequestError",
-                                    401: "ModelAuthenticationError",
-                                    403: "ModelPermissionDeniedError",
-                                    404: "ModelNotFoundError",
-                                    422: "ModelInvalidRequestError",
-                                    429: "ModelRateLimitError",
-                                }.get(status, "ModelAPIError" if status >= 500 else None)
-                                if mapped is not None:
-                                    raise known[mapped]("The native SDK model request failed.")
-                            raise ServiceError(
-                                ErrorCode.DEPENDENCY_UNAVAILABLE,
-                                "The native SDK could not complete this model request.",
-                                503,
-                                details={
-                                    "integration_id": definition.integration_id,
-                                    "native_error": category,
-                                },
+                            await activity.write(channel, {"kind": "delegate_end"})
+                        except Exception as error:
+                            delegation_error = error
+                            await activity.write(channel, {"kind": "delegate_error"})
+                    elif frame.get("kind") == "authorize_wrapper":
+                        await self.authorize()
+                        await activity.write(channel, {"kind": "wrapper_authorized"})
+                    elif frame.get("kind") == "chunk":
+                        if delegation_error is not None:
+                            raise delegation_error
+                        if request.get("action") == "discover":
+                            raise ValueError("Discovery cannot produce model messages.")
+                        chunk = messages_from_dict([frame["message"]])[0]
+                        if not isinstance(chunk, AIMessageChunk):
+                            raise ValueError("The SDK returned a non-assistant chunk.")
+                        yield frame
+                    elif frame.get("kind") == "models" and request.get("action") == "discover":
+                        yield frame
+                    elif frame.get("kind") == "identity" and request.get("action") == "identity":
+                        yield frame
+                    elif frame.get("kind") == "complete":
+                        if delegation_error is not None:
+                            raise delegation_error
+                        if relay is not None:
+                            await relay
+                        return
+                    elif frame.get("kind") == "error":
+                        if delegation_error is not None:
+                            raise delegation_error
+                        if relay is not None:
+                            await relay
+                        category = frame.get("error_type")
+                        if (
+                            not isinstance(category, str)
+                            or len(category) > 80
+                            or not category.replace("_", "").isalnum()
+                        ):
+                            category = "SDKError"
+                        known = {
+                            name: getattr(model_errors, name)
+                            for name in (
+                                "ContextOverflowError",
+                                "ModelAPIError",
+                                "ModelAuthenticationError",
+                                "ModelConnectionError",
+                                "ModelInvalidRequestError",
+                                "ModelNotFoundError",
+                                "ModelPermissionDeniedError",
+                                "ModelRateLimitError",
+                                "ModelTimeoutError",
                             )
-                        else:
-                            raise ValueError("Unknown SDK response frame.")
-            except (ValueError, OSError, TimeoutError, asyncio.IncompleteReadError) as error:
+                        }
+                        if category in known:
+                            native_failure = known[category]("The native SDK model request failed.")
+                            native_failure.zeek_details = safe_frame_details(frame.get("details"))
+                            if type(frame.get("status")) is int:
+                                native_failure.zeek_details.setdefault(
+                                    "http_status", frame["status"]
+                                )
+                            raise native_failure
+                        status = frame.get("status")
+                        if type(status) is int:
+                            mapped = {
+                                400: "ModelInvalidRequestError",
+                                401: "ModelAuthenticationError",
+                                403: "ModelPermissionDeniedError",
+                                404: "ModelNotFoundError",
+                                422: "ModelInvalidRequestError",
+                                429: "ModelRateLimitError",
+                            }.get(status, "ModelAPIError" if status >= 500 else None)
+                            if mapped is not None:
+                                native_failure = known[mapped](
+                                    "The native SDK model request failed."
+                                )
+                                native_failure.zeek_details = safe_frame_details(
+                                    frame.get("details")
+                                )
+                                native_failure.zeek_details.setdefault("http_status", status)
+                                raise native_failure
+                        raise ServiceError(
+                            ErrorCode.DEPENDENCY_UNAVAILABLE,
+                            "The native SDK could not complete this model request.",
+                            503,
+                            details={
+                                "integration_id": definition.integration_id,
+                                "native_error": category,
+                            },
+                        )
+                    else:
+                        raise ValueError("Unknown SDK response frame.")
+            except TimeoutError as error:
+                if relay is not None and relay.done():
+                    relay.result()
+                raise SDKWorkerTimeoutError(phase, self.timeout) from error
+            except (OSError, asyncio.IncompleteReadError) as error:
+                if relay is not None and relay.done():
+                    relay.result()
+                raise SDKWorkerConnectionError(phase) from error
+            except ValueError as error:
                 if relay is not None and relay.done():
                     relay.result()
                 raise ServiceError(
-                    ErrorCode.DEPENDENCY_UNAVAILABLE, "SDK worker transport is unavailable.", 503
+                    ErrorCode.DEPENDENCY_UNAVAILABLE,
+                    "SDK worker returned an invalid transport frame.",
+                    503,
                 ) from error
             finally:
                 with CancelScope(shield=True):
@@ -299,8 +334,20 @@ class SDKSession:
                         await runpod.close()
 
     async def _relay(
-        self, channel: Channel, frame: dict[str, Any], runpod: RunPodAttempt | None = None
+        self,
+        channel: Channel,
+        frame: dict[str, Any],
+        runpod: RunPodAttempt | None = None,
+        *,
+        activity: SDKWorkerActivity | None = None,
     ) -> None:
+        async def send(value: dict[str, Any]) -> None:
+            if activity is None:
+                async with asyncio.timeout(self.timeout):
+                    await channel.write(value)
+            else:
+                await activity.write(channel, value)
+
         try:
             if runpod is not None:
                 await runpod.relay(channel, frame)
@@ -413,7 +460,7 @@ class SDKSession:
                     if key.lower() not in {"set-cookie", "content-length", "transfer-encoding"}
                     and not (response.is_stream_consumed and key.lower() == "content-encoding")
                 ]
-                await channel.write(
+                await send(
                     {
                         "kind": "http_response",
                         "status": response.status_code,
@@ -422,27 +469,30 @@ class SDKSession:
                 )
                 async for data in response_body(response):
                     for offset in range(0, len(data), 65536):
-                        await channel.write(
+                        await send(
                             {
                                 "kind": "http_chunk",
                                 "data": base64.b64encode(data[offset : offset + 65536]).decode(),
                             }
                         )
-                await channel.write({"kind": "http_end"})
+                await send({"kind": "http_end"})
             finally:
                 await response.aclose()
         except httpx2.TimeoutException as error:
-            await channel.write({"kind": "http_error"})
+            with suppress(OSError, TimeoutError):
+                await send({"kind": "http_error"})
             raise model_errors.ModelTimeoutError(
                 "The brokered provider request timed out."
             ) from error
         except httpx2.RequestError as error:
-            await channel.write({"kind": "http_error"})
+            with suppress(OSError, TimeoutError):
+                await send({"kind": "http_error"})
             raise model_errors.ModelConnectionError(
                 "The brokered provider request failed."
             ) from error
         except Exception:
-            await channel.write({"kind": "http_error"})
+            with suppress(OSError, TimeoutError):
+                await send({"kind": "http_error"})
             raise
 
 
@@ -461,6 +511,16 @@ class SDKChatModel(BaseChatModel):
     @property
     def _llm_type(self) -> str:
         return "zeek-native-sdk"
+
+    def _get_invocation_params(
+        self, stop: list[str] | None = None, **kwargs: Any
+    ) -> dict[str, Any]:
+        binding = self.session.binding
+        assert isinstance(binding, ModelBinding)
+        return {
+            **super()._get_invocation_params(stop=stop, **kwargs),
+            "max_tokens": requested_output_tokens(binding.profile, kwargs),
+        }
 
     def bind_tools(
         self,
@@ -522,13 +582,13 @@ class SDKChatModel(BaseChatModel):
         parameters: dict[str, Any] = {
             "model": binding.profile.name,
             "base_url": binding.provider.base_url,
-            "max_tokens": binding.profile.max_output_tokens,
-            "context_window_tokens": (
-                binding.profile.input_token_limit + binding.profile.max_output_tokens
-            ),
+            "max_tokens": requested_output_tokens(binding.profile, kwargs),
+            "context_window_tokens": binding.profile.context_window_tokens,
             "timeout": self.session.timeout,
             "profile": self.profile,
         }
+        for key in ("max_tokens", "max_output_tokens", "max_completion_tokens"):
+            kwargs.pop(key, None)
         if binding.profile.reasoning_effort is not None:
             parameters["reasoning_effort"] = binding.profile.reasoning_effort
         if binding.provider.oci is not None:

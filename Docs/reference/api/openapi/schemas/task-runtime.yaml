@@ -1,0 +1,73 @@
+DelegationPolicy:
+  additionalProperties: false
+  properties:
+    enabled:
+      default: false
+      title: Enabled
+      type: boolean
+    template_refs:
+      items:
+        type: string
+      maxItems: 64
+      title: Template Refs
+      type: array
+  title: DelegationPolicy
+  type: object
+CommandInput:
+  additionalProperties: false
+  properties:
+    input_paths:
+      description: Required workspace-relative files or directories in the command snapshot. Use '.' for
+        integrated checks. This declares dependencies, never extra permissions.
+      items:
+        type: string
+      maxItems: 256
+      title: Input Paths
+      type: array
+    command:
+      anyOf:
+      - maxLength: 32768
+        minLength: 1
+        type: string
+      - type: 'null'
+      default: null
+      title: Command
+    program:
+      anyOf:
+      - maxLength: 4096
+        minLength: 1
+        type: string
+      - type: 'null'
+      default: null
+      title: Program
+    argv:
+      items:
+        type: string
+      maxItems: 256
+      title: Argv
+      type: array
+    cwd:
+      default: .
+      maxLength: 4096
+      minLength: 1
+      title: Cwd
+      type: string
+    shell:
+      default: default
+      enum:
+      - default
+      - powershell
+      - cmd
+      - bash
+      - sh
+      title: Shell
+      type: string
+    timeout_seconds:
+      anyOf:
+      - minimum: 1
+        type: integer
+      - type: 'null'
+      default: null
+      title: Timeout Seconds
+  title: CommandInput
+  type: object

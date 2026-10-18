@@ -41,7 +41,15 @@ async def repository(tmp_path):
 
 async def assignment(repository, name="first"):
     return await repository.create(
-        name, AgentTaskContract(task=name, acceptance_criteria=["Verified result"]), "run-one", 1
+        name,
+        AgentTaskContract(
+            task=name,
+            acceptance_criteria=["Verified result"],
+            title="Focused task",
+            purpose="analysis",
+        ),
+        "run-one",
+        1,
     )
 
 
@@ -98,7 +106,12 @@ async def test_message_pages_keep_the_next_unread_record_and_expose_end_of_histo
 
 
 async def test_default_report_format_preserves_historical_contract_digest(repository):
-    contract = AgentTaskContract(task="Historical assignment", acceptance_criteria=["Works"])
+    contract = AgentTaskContract(
+        task="Historical assignment",
+        acceptance_criteria=["Works"],
+        title="Focused task",
+        purpose="analysis",
+    )
     historical = contract.model_dump(mode="json", exclude={"result_format"})
     task = await repository.create("original", contract, "run-one", 1)
     assert task.admission_digest == content_digest(historical)

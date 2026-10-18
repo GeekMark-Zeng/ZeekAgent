@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-10-13
+reviewed: 2026-10-17
 ---
 
 # 验证材料导航
@@ -9,6 +9,19 @@ reviewed: 2026-10-13
 
 | 要核对的内容 | 入口 |
 |---|---|
+| 通用工作 Agent、私有变更发布、增量验证和独立 current-7 启动 | [2026-10-18 改造验收](core-service/generic-work-agents-2026-10-18.md) |
+| 开发子任务无效参数、合同冲突、私有路径与用户结束指令 | [2026-10-17 开发恢复与停止验收](core-service/developer-recovery-stop-2026-10-17.md) |
+| 验证调度／Agent 步数隔离、暂停原因与原检查点恢复 | [2026-10-17 预算修复与恢复验收](core-service/graph-step-budgets-2026-10-17.md) |
+| 协作路线按实际并行收益决策、避免复杂度强制协作 | [2026-10-17 路线收益评估验收](core-service/collaboration-benefit-2026-10-17.md) |
+| 三小时 UltraBuild 任务耗时、协作路线与差量审查优化 | [2026-10-17 分析与优化验收](core-service/ultrabuild-duration-2026-10-17.md) |
+| 异步验证唤醒、原内部检查点与新快照复验 | [2026-10-17 验证恢复边界修复](core-service/verification-resume-boundary-2026-10-17.md) |
+| MCP／工作流回答后继续原工具，保留原检查点与回执 | [2026-10-17 恢复修复与构建验证](core-service/tool-resume-2026-10-17.md) |
+| 全部操作工具的模型可见示例、参数反馈及恢复路径遗留问题 | [2026-10-17 全工具复查](core-service/tool-contracts-2026-10-17.md)、[维护指南](../implementation/core-service/tool-contracts.md) |
+| 协作模块配置的参数说明、有效示例、校验反馈与安全边界 | [2026-10-17 修复验收](core-service/module-configuration-2026-10-17.md) |
+| 模块开发与验证交错、三级门禁及 Build 续检 | [2026-10-16 实施与验收](core-service/module-verification-2026-10-16.md)、[当前实现](../implementation/core-service/module-verification.md) |
+| 移除固定上下文软目标，按配置模型窗口动态压缩 | [2026-10-13 实现与验证](core-service/model-window-compression-2026-10-13.md) |
+| 会话回答隐藏、空白轨迹、过早压缩与摘要结构化失败 | [2026-10-13 故障与修复](core-service/trace-summary-recovery-2026-10-13.md) |
+| 自动任务约束、部分范围授权与原任务恢复 | [2026-10-13 首期验证](core-service/task-constraints-2026-10-13.md) |
 | Windows 沙箱、PowerShell 预检与验证受阻后的协调执行 | [2026-10-13 修复记录](core-service/validation-environment-2026-10-13.md) |
 | UltraBuild 质量门禁、调度、上下文与 I/O 优化 | [2026-10-13 实现与测量](core-service/ultrabuild-optimization-2026-10-13.md) |
 | 文档归类、合并、更新与验证 | [文档整理报告](documentation-consolidation.md) |

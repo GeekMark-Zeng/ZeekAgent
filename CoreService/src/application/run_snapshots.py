@@ -11,7 +11,7 @@ from zeekagent.persistence.approval_repository import approval_query, read_appro
 from zeekagent.persistence.event_log import EventScope, event_window
 from zeekagent.persistence.history_queries import message_view
 from zeekagent.persistence.pagination import Paginator
-from zeekagent.persistence.run_repository import run_record, run_row
+from zeekagent.persistence.run_repository import read_run
 from zeekagent.persistence.transactions import Database, Transaction
 
 
@@ -24,7 +24,7 @@ class RunSnapshotService:
     async def capture(self, run_id: str) -> RunSnapshot:
         async with self.database.transaction() as transaction:
             await expire_approvals(transaction)
-            run = run_record(await run_row(transaction.connection, run_id))
+            run = await read_run(transaction.connection, run_id)
 
             async def approvals(reader: Transaction) -> list[dict[str, JsonValue]]:
                 return await read_approvals(reader, run_id=run_id)

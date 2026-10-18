@@ -1,4 +1,4 @@
-"""Materialize immutable task input with only the owning task's live overlay."""
+"""Materialize fixed input and private edits without consulting live workspace contents."""
 
 import difflib
 import os
@@ -10,18 +10,15 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.file_snapshots import FileManifest
 from zeekagent.integrations.file_reads import ReadOnlyFiles
 from zeekagent.persistence.blobs import content_digest
-from zeekagent.persistence.file_ownership import exact_path
 from zeekagent.persistence.file_snapshots import SnapshotContentStore
 from zeekagent.persistence.workspace_git import CaptureControl
 
 
 class TaskReadView:
-    """A private input tree with an optional exclusive live-file overlay.
+    """An independent fixed input tree used by workers and isolated commands.
 
-    The workspace remains the mutation target. Reads, enumeration, search and diffs
-    operate on this tree so sibling writes cannot leak through filesystem discovery.
-    Snapshot commands use a separate instance with no live overlay and dispose of
-    it after execution; only their checked publication path can update the workspace.
+    Private edits stay in this tree. Official workspace integration is a separate,
+    ownership-checked operation; refreshing never imports mutable sibling contents.
     """
 
     def __init__(
@@ -32,18 +29,20 @@ class TaskReadView:
         owned_paths: list[str],
         control: CaptureControl,
         *,
-        refresh_owned: bool = True,
+        private_root: Path | None = None,
+        materialized_manifest: FileManifest | None = None,
     ) -> None:
         self.workspace, self.store, self.baseline = workspace, store, baseline
         self.owned_paths = tuple(owned_paths)
         self._baseline_files = {entry.path: entry for entry in baseline.files}
-        self._materialized_digests = {
-            entry.path: entry.digest for entry in baseline.files if entry.path in self.owned_paths
-        }
         self._baseline_content: dict[str, bytes] = {}
         baseline_budget = min(workspace.max_output_bytes, 1024 * 1024)
-        self.temporary = tempfile.TemporaryDirectory(prefix="zeek-task-read-")
-        root = Path(self.temporary.name)
+        self.temporary = (
+            tempfile.TemporaryDirectory(prefix="zeek-task-read-") if private_root is None else None
+        )
+        root = Path(self.temporary.name) if self.temporary is not None else private_root
+        assert root is not None
+        root.mkdir(parents=True, exist_ok=True)
         self.files = ReadOnlyFiles(
             root,
             max_file_bytes=workspace.max_file_bytes,
@@ -51,56 +50,45 @@ class TaskReadView:
             max_entries=workspace.max_entries,
         )
         try:
-            paths = [entry.path for entry in baseline.files] + list(baseline.directories)
+            initial = materialized_manifest or baseline
+            paths = [entry.path for entry in initial.files] + list(initial.directories)
             if len({os.path.normcase(path) for path in paths}) != len(paths):
                 raise ServiceError(
                     ErrorCode.PERMISSION_DENIED,
                     "The snapshot contains aliases unsupported by the task read filesystem.",
                     403,
                 )
-            for directory in baseline.directories:
+            for directory in initial.directories:
                 control.check()
                 self.files.target(directory).mkdir(parents=True, exist_ok=True)
-            for entry in baseline.files:
+            for entry in initial.files:
                 control.check()
                 target = self.files.target(entry.path)
                 target.parent.mkdir(parents=True, exist_ok=True)
                 data = store.blobs.read(entry.digest, entry.byte_length)
                 target.write_bytes(data)
-                if entry.path in self.owned_paths and len(data) <= baseline_budget:
+                original = self._baseline_files.get(entry.path)
+                if (
+                    entry.path in self.owned_paths
+                    and original is not None
+                    and original.digest == entry.digest
+                    and len(data) <= baseline_budget
+                ):
                     self._baseline_content[entry.path] = data
                     baseline_budget -= len(data)
-            if refresh_owned:
-                self.refresh(control)
             control.check()
         except BaseException:
             self.close()
             raise
 
     def close(self) -> None:
-        self.temporary.cleanup()
+        if self.temporary is not None:
+            self.temporary.cleanup()
 
     def refresh(self, control: CaptureControl) -> None:
-        """Verify live owned contents but only rewrite changed files under the mutation lock.
-
-        Content reads are deliberate: timestamps and sizes alone cannot detect external writes
-        that preserve metadata. The private tree is never linked to mutable workspace files.
-        """
-        for path in self.owned_paths:
-            control.check()
-            exact_path(self.workspace.root, path)
-            live = self.workspace.target(path)
-            target = self.files.target(path)
-            if live.exists():
-                data = self.workspace.bytes(path, control)
-                digest = content_digest(data)
-                if self._materialized_digests.get(path) != digest or not target.exists():
-                    target.parent.mkdir(parents=True, exist_ok=True)
-                    target.write_bytes(data)
-                    self._materialized_digests[path] = digest
-            elif target.exists():
-                target.unlink()
-                self._materialized_digests.pop(path, None)
+        """Validate the private root without reading or copying mutable host files."""
+        control.check()
+        self.files.target(".")
 
     def manifest(self, control: CaptureControl) -> FileManifest:
         """Capture exactly the private view, including ignored owned source files."""

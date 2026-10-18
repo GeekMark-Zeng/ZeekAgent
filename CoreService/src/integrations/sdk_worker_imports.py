@@ -11,11 +11,10 @@ def modelscope_chat_class() -> Any:
     """The pinned root eagerly imports local embedding pipelines that chat never uses."""
     catalog = importlib.import_module("zeekagent.sdk_catalog" if __package__ else "sdk_catalog")
     identifier = "modelscopechatendpoint"
-    required = {
-        catalog.SDK_ADAPTERS[identifier][0]: catalog.SDK_PINNED_VERSIONS[identifier],
-        **catalog.SDK_PINNED_DEPENDENCIES[identifier],
-    }
-    if any(importlib.metadata.version(package) != version for package, version in required.items()):
+    if not any(
+        all(importlib.metadata.version(package) == version for package, version in required.items())
+        for required in catalog.reviewed_version_sets(identifier)
+    ):
         raise ValueError("The ModelScope chat import requires its audited SDK dependency versions.")
     name = "langchain_modelscope"
     if name not in sys.modules:

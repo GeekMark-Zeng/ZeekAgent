@@ -6,7 +6,7 @@ import pytest
 
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
-from tests.runtime.test_file_mutations import effect_rows, services
+from tests.runtime.test_file_mutations import effect_rows, resolve_file_scope, services
 from tests.runtime.test_file_tools import workspace_session
 from zeekagent.application.execution import ExecutionJournal
 from zeekagent.application.file_mutations import FileMutationCall, FileMutationService
@@ -26,6 +26,7 @@ async def test_stable_file_call_never_overwrites_later_user_edits(
     session = await workspace_session(execution, tmp_path / "project")
     await accept(runs, session)
     run = await runs.claim("worker")
+    await resolve_file_scope(runs, run)
     invocation = await ExecutionJournal(runs.database).begin_invocation(
         run.id, run.generation, "file-test"
     )

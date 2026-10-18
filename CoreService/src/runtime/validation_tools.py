@@ -41,7 +41,13 @@ VALIDATION_DESCRIPTION = (
     "access. Only private scratch is writable; use ZEEK_VALIDATION_SCRATCH for caches and outputs. "
     "Commands are foreground and return real process and snapshot receipts. Unsupported isolation "
     "fails without host fallback. Test files must already exist in your assigned input snapshot."
-    " Prefer program and argv for direct test runners; shell scripts undergo startup preflight."
+    ' Prefer {"program":"node","argv":["--version"]} for direct execution; argv contains '
+    "arguments only, not the program name. Alternatively use command for shell text, without "
+    "program or argv; shell scripts undergo startup preflight. "
+    "On Windows the default command shell is PowerShell, never Bash. Declare input_paths "
+    "for scoped checks, including every imported source, fixture and configuration dependency. "
+    "When all entries are exact files, only those files are present in the command snapshot. "
+    "Use ['.'] only after all required developer outputs are accepted."
 )
 
 
@@ -83,7 +89,13 @@ class ValidationTools:
             raise SteeringBoundary()
 
     async def execute(
-        self, args: dict[str, Any], copy: WorkingCopy, files: ReadOnlyFiles, call: FileMutationCall
+        self,
+        args: dict[str, Any],
+        copy: WorkingCopy,
+        files: ReadOnlyFiles,
+        call: FileMutationCall,
+        *,
+        fixed_snapshot_id: str | None = None,
     ) -> dict[str, JsonValue]:
         request = ValidationInput.model_validate(args)
         tools = self.tools
@@ -142,7 +154,40 @@ class ValidationTools:
                 )
             snapshot = await self.saved_snapshot(previous)
         else:
-            snapshot = await candidate_snapshot(tools)
+            if fixed_snapshot_id is None:
+                snapshot = await candidate_snapshot(tools)
+            else:
+                from zeekagent.runtime.change_publication import load_manifests
+                from zeekagent.runtime.task_publication import snapshot_reference
+
+                snapshot = await snapshot_reference(tools, fixed_snapshot_id)
+                (manifest,) = await load_manifests(tools, copy, snapshot)
+                _, policy_digest = await PipelineSnapshots(tools).capture_configuration(
+                    copy.workspace_id
+                )
+                assert tools.mutations is not None
+                snapshot.update(
+                    manifest=manifest,
+                    store=tools.mutations.writes.store,
+                    capture_config_digest=policy_digest,
+                )
+            from zeekagent.runtime.command_inputs import check_command_inputs
+
+            check_command_inputs(snapshot, request)
+            # Exact file declarations become the actual closed input tree. A missing
+            # dependency then fails visibly instead of borrowing ambient project files.
+            from zeekagent.runtime.receipt_inputs import closed_manifest
+
+            scoped = closed_manifest(snapshot["manifest"], request.input_paths)
+            if scoped is not None:
+                from zeekagent.runtime.module_snapshots import project_snapshot
+
+                projected = await project_snapshot(tools, snapshot, request.input_paths)
+                snapshot = {
+                    **snapshot,
+                    **{key: projected[key] for key in ("snapshot_id", "digest")},
+                    "manifest": scoped,
+                }
         environment = await asyncio.to_thread(environment_digest, argv)
         for blocker in await blocked_commands(tools, None):
             if (
@@ -168,6 +213,8 @@ class ValidationTools:
                     ErrorCode.INVALID_REQUEST, "The validation working directory must exist.", 422
                 )
             denied_paths = {files.root}
+            if tools.read_view is not None:
+                denied_paths.add(tools.read_view.files.root)
             async with self.service.database.engine.connect() as connection:
                 original_root = await connection.scalar(
                     select(workspaces.c.canonical_root).where(workspaces.c.id == copy.workspace_id)
@@ -196,6 +243,7 @@ class ValidationTools:
                     environment,
                 ) from error
             if previous is None:
+                environment = await asyncio.to_thread(environment_digest, argv)
                 verification_capture_digest = snapshot["capture_config_digest"]
                 if tools.configuration.delegation_task_id is not None:
                     _, verification_capture_digest = await PipelineSnapshots(
@@ -205,6 +253,7 @@ class ValidationTools:
                     call.logical_key,
                     {
                         "tool": "run_validation",
+                        "environment_digest": environment,
                         "arguments": arguments,
                         "argv": [str(item) for item in argv],
                         "request_digest": digest(),
@@ -214,6 +263,9 @@ class ValidationTools:
                         "snapshot_digest": snapshot["digest"],
                         "capture_config_digest": snapshot["capture_config_digest"],
                         "verification_capture_config_digest": verification_capture_digest,
+                        "closed_input_paths": [str(path) for path in request.input_paths]
+                        if scoped is not None
+                        else None,
                         **(
                             {
                                 "delegation_task_id": tools.configuration.delegation_task_id,

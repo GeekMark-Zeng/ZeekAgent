@@ -25,6 +25,18 @@ from zeekagent.domain.resources import (
 from zeekagent.security.permissions import PermissionLevel
 
 
+class DelegationPolicy(StrictModel):
+    enabled: StrictBool = False
+    template_refs: list[str] = Field(default_factory=list, max_length=64)
+
+    @field_validator("template_refs")
+    @classmethod
+    def unique_templates(cls, values: list[str]) -> list[str]:
+        if len(set(values)) != len(values) or any(not value.strip() for value in values):
+            raise ValueError("Task templates must be unique nonempty references.")
+        return values
+
+
 class AgentDefinition(StrictModel):
     model_config = ConfigDict(
         json_schema_extra={
@@ -46,7 +58,7 @@ class AgentDefinition(StrictModel):
     model_ref: str | None = None
     tools: list[str] = Field(default_factory=list, json_schema_extra={"uniqueItems": True})
     skills: list[str] = Field(default_factory=list, json_schema_extra={"uniqueItems": True})
-    sub_agents: list[str] = Field(default_factory=list, json_schema_extra={"uniqueItems": True})
+    delegation: DelegationPolicy = Field(default_factory=DelegationPolicy)
     permission: PermissionLevel = "workspace_full"
     collaboration_mode: Literal["none", "ultrabuild", "deepbuild"] = Field(default="none")
 
@@ -60,7 +72,7 @@ class AgentDefinition(StrictModel):
                 raise ValueError("A standalone agent requires description and system_prompt.")
         return value
 
-    @field_validator("tools", "skills", "sub_agents")
+    @field_validator("tools", "skills")
     @classmethod
     def references_are_unique(cls, value: list[str]) -> list[str]:
         if len(value) != len(set(value)):
@@ -70,16 +82,22 @@ class AgentDefinition(StrictModel):
     @model_validator(mode="after")
     def subagents_cannot_delegate(self) -> Self:
         delegation_tools = {
-            "delegate_task",
             "start_agent_task",
             "reply_agent_task",
             "cancel_agent_task",
             "wait_agent_tasks",
             "get_agent_tasks",
             "send_agent_task_message",
+            "configure_module_pipeline",
+            "accept_module_delivery",
+            "repair_module_deliveries",
         }
-        if self.type == "sub" and (self.sub_agents or delegation_tools.intersection(self.tools)):
-            raise ValueError("V1 subagents cannot delegate to other agents.")
+        if self.type == "sub" and (
+            self.delegation.enabled
+            or self.delegation.template_refs
+            or delegation_tools.intersection(self.tools)
+        ):
+            raise ValueError("Sub task templates cannot delegate to other agents.")
         if self.type == "sub" and self.collaboration_mode != "none":
             raise ValueError("Only main agents can select a collaboration strategy.")
         return self

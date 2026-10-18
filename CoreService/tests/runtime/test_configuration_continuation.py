@@ -15,6 +15,7 @@ from tests.api.test_run_execution import create_turn, wait_status
 from tests.api.test_working_copies import create_session
 from tests.integrations.test_models import binding, chat_stream
 from tests.runtime.test_file_tools import tool_stream
+from tests.runtime.test_intent_pipeline import decision, json_stream
 from tests.runtime.test_native_approvals import decide
 from tests.runtime.test_snapshot_continuation import answer
 from tests.session_seeds import seed_session
@@ -29,6 +30,12 @@ class ModelProbe:
 
     async def handle(self, request):
         body = json.loads(request.content)
+        if "task_constraint" in json.dumps(body.get("response_format", {})):
+            return httpx2.Response(
+                200,
+                headers={"Content-Type": "text/event-stream"},
+                text=json_stream(decision("question")),
+            )
         self.requests.append(body)
         proposals = self.scheduled_tools.get(len(self.requests))
         response = (

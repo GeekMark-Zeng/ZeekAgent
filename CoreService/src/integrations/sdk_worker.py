@@ -92,8 +92,16 @@ async def invoke_model(channel: Channel, request: dict[str, Any], transport: Any
     ) as model:
         options = invocation_options(integration_id, request["options"])
         if "tools" in options:
+            # JSON-object mode is an invocation setting, not a tool JSON Schema.
+            # Native OpenAI-compatible bind_tools otherwise tries to convert it to a function.
+            response_format = options.get("response_format")
+            json_mode = (
+                isinstance(response_format, dict) and response_format.get("type") == "json_object"
+            )
+            if json_mode:
+                options.pop("response_format")
             model = model.bind_tools(options.pop("tools"), **options)
-            options = {}
+            options = {"response_format": response_format} if json_mode else {}
         messages = messages_module.messages_from_dict(request["messages"])
         core_fields = importlib.import_module(
             "langchain_core.language_models"
@@ -155,6 +163,9 @@ async def main() -> None:
         try:
             await invoke(channel, request)
         except Exception as error:
+            details_module = importlib.import_module(
+                "zeekagent.integrations.sdk_error_details" if __package__ else "sdk_error_details"
+            )
             # Provider exception strings can contain prompts, credentials, or response bodies.
             canonical = {
                 "ContextOverflowError",
@@ -172,18 +183,13 @@ async def main() -> None:
                 (kind.__name__ for kind in type(error).__mro__ if kind.__name__ in canonical),
                 type(error).__name__,
             )
-            status = getattr(error, "status_code", getattr(error, "code", None))
-            if status is None:
-                # Direct HTTPX integrations attach HTTP status to their response object.
-                status = getattr(getattr(error, "response", None), "status_code", None)
-            response = getattr(error, "response", None)
-            if status is None and isinstance(response, dict):
-                status = response.get("ResponseMetadata", {}).get("HTTPStatusCode")
+            details = details_module.safe_error_details(error)
             await channel.write(
                 {
                     "kind": "error",
                     "error_type": category,
-                    "status": status if type(status) is int and 100 <= status <= 599 else None,
+                    "status": details.get("http_status"),
+                    "details": details,
                 }
             )
     finally:

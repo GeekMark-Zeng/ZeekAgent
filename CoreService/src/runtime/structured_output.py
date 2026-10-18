@@ -10,7 +10,9 @@ from langchain.agents.structured_output import ProviderStrategy, ToolStrategy
 from pydantic import BaseModel
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.integrations.sdk_error_details import safe_error_details
 from zeekagent.runtime.model_contract_diagnostics import observe_output_contract
+from zeekagent.runtime.validated_json import validated_json
 
 
 class StructuredResultSchema:
@@ -32,8 +34,17 @@ class StructuredResultSchema:
 
 
 class StructuredOutputFormat(AgentMiddleware[AgentState[Any], Any]):
-    def __init__(self, schema: type[BaseModel] | dict[str, Any]) -> None:
-        self.schema = StructuredResultSchema(schema).schema
+    def __init__(
+        self,
+        schema: type[BaseModel] | dict[str, Any],
+        *,
+        prefer_tool: bool = False,
+        repair_locally: bool = True,
+    ) -> None:
+        self.result_schema = StructuredResultSchema(schema)
+        self.schema = self.result_schema.schema
+        self.prefer_tool = prefer_tool
+        self.repair_locally = repair_locally
 
     async def awrap_model_call(
         self,
@@ -41,8 +52,28 @@ class StructuredOutputFormat(AgentMiddleware[AgentState[Any], Any]):
         handler: Callable[[ModelRequest[Any]], Awaitable[ModelResponse[Any]]],
     ) -> ModelResponse[Any]:
         profile = request.model.profile or {}
-        if profile.get("structured_output") is True:
-            strategy: Any = ProviderStrategy(self.schema, strict=True)
+        capabilities = (request.model.metadata or {}).get("zeek_capabilities")
+        if isinstance(capabilities, dict) and not capabilities.get("native_schema"):
+            if not (
+                self.prefer_tool
+                and capabilities.get("forced_tools")
+                and profile.get("tool_calling")
+            ):
+                return await validated_json(
+                    request,
+                    handler,
+                    self.schema,
+                    json_mode=capabilities.get("json_mode") is True,
+                    report_recovery=not self.repair_locally,
+                    validate=self.result_schema.validate,
+                )
+        prefer_tool = self.prefer_tool and (
+            not isinstance(capabilities, dict) or capabilities.get("forced_tools") is True
+        )
+        if prefer_tool and profile.get("tool_calling") is True:
+            strategy: Any = ToolStrategy(self.schema, handle_errors=False)
+        elif profile.get("structured_output") is True:
+            strategy = ProviderStrategy(self.schema, strict=True)
         elif profile.get("tool_calling") is True:
             strategy = ToolStrategy(self.schema, handle_errors=False)
         else:
@@ -52,4 +83,39 @@ class StructuredOutputFormat(AgentMiddleware[AgentState[Any], Any]):
                 422,
             )
         with observe_output_contract(strategy):
-            return await handler(request.override(response_format=strategy))
+            try:
+                response = await handler(request.override(response_format=strategy))
+            except Exception as error:
+                details = safe_error_details(error)
+                if details.get("http_status") not in {400, 422} or not (
+                    details.get("reason") in {"unsupported_tool_choice", "invalid_json_schema"}
+                    or details.get("reason") == "unsupported_parameter"
+                    and details.get("parameter") in {"response_format", "strict", "tool_choice"}
+                ):
+                    raise
+            else:
+                if response.structured_response is None:
+                    return response
+                try:
+                    validated = self.result_schema.validate(response.structured_response)
+                except (ValueError, ServiceError):
+                    if not self.repair_locally:
+                        return response
+                    return await validated_json(
+                        request,
+                        handler,
+                        self.schema,
+                        json_mode=False,
+                        report_recovery=False,
+                        validate=self.result_schema.validate,
+                        initial_response=response,
+                    )
+                return ModelResponse(result=response.result, structured_response=validated)
+        return await validated_json(
+            request,
+            handler,
+            self.schema,
+            json_mode=False,
+            report_recovery=not self.repair_locally,
+            validate=self.result_schema.validate,
+        )

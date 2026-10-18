@@ -52,6 +52,8 @@ async def sync_change_job(transaction: Transaction, job: Job) -> str | None:
             )
         )
     )
+    if job.status == "cancelling":
+        return copy.session_id
     if job.status in {"queued", "running"}:
         from zeekagent.persistence.workspace_access import workspace_busy
 

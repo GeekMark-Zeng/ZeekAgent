@@ -1,5 +1,6 @@
 """Automatic extraction freezes candidates before model dispatch and rechecks publication."""
 
+import asyncio
 import json
 
 import pytest
@@ -27,7 +28,7 @@ async def test_model_replacement_must_name_a_frozen_unchanged_candidate(extracto
     await create_turn(
         client, session["id"], "new", text="I no longer prefer Python. Prefer Rust instead."
     )
-    await controls["entered"].wait()
+    await asyncio.wait_for(controls["entered"].wait(), 10)
     try:
         if scenario == "changed":
             response = await client.patch(

@@ -1,11 +1,12 @@
 """Testing specialists cannot mutate source even after reading its current digest."""
 
 import json
+import tempfile
 from pathlib import Path
 
 import pytest
 
-from tests.integrations.test_models import chat_stream
+from tests.runtime.task_responses import settle_tasks
 from tests.runtime.test_delegation import transport
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
@@ -14,8 +15,17 @@ from tests.runtime.test_file_tools import tool_stream, workspace_session
 
 
 @pytest.mark.parametrize("tool", ["edit_file", "delete_file"])
-async def test_tester_cannot_mutate_source_even_with_current_digest(execution, tmp_path, tool):
+async def test_tester_cannot_mutate_source_even_with_current_digest(
+    execution, tmp_path, tool, monkeypatch
+):
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
     runs, driver, _, requests, *_ = execution
+    # The repository's ignored test directory must not hide this fixture from fixed snapshots.
+    monkeypatch.setattr(
+        driver.settings,
+        "working_copies",
+        driver.settings.working_copies.model_copy(update={"include": ["file.txt"]}),
+    )
     session = await workspace_session(execution, tmp_path / "project")
     child_requests = []
 
@@ -41,15 +51,17 @@ async def test_tester_cannot_mutate_source_even_with_current_digest(execution, t
             return tool_stream(
                 [
                     (
-                        "delegate_task",
+                        "start_agent_task",
                         {
-                            "agent": "tester",
                             "task": "Update the assigned test fixture using native file tools.",
+                            "title": "tester",
+                            "purpose": "analysis",
+                            "acceptance_criteria": ["Return the bounded assigned result."],
                         },
                     )
                 ]
             )
-        return chat_stream()
+        return await settle_tasks(execution, payload)
 
     transport(execution, respond)
     run = await accept(runs, session)

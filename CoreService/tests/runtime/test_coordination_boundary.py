@@ -7,6 +7,7 @@ from tests.runtime.test_delegation import transport
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import tool_stream, workspace_session
+from tests.runtime.test_intent_pipeline import decision, json_stream
 from zeekagent.application.run_collections import RunCollectionService
 from zeekagent.application.run_continuations import RunContinuationService
 from zeekagent.application.run_inputs import RunInputService
@@ -28,6 +29,8 @@ async def test_main_pauses_repeated_unaccepted_finals_and_resumes_to_explicit_ac
         AgentTaskContract(
             task="Inspect the existing implementation",
             acceptance_criteria=["The coordinator must review and accept the result"],
+            title="Focused task",
+            purpose="analysis",
         ),
         accepted.id,
         accepted.generation,
@@ -67,6 +70,8 @@ async def test_main_pauses_repeated_unaccepted_finals_and_resumes_to_explicit_ac
     resumed_calls = []
 
     async def finish(payload):
+        if "task_constraint" in str(payload.get("response_format", {})):
+            return json_stream(decision("question"))
         resumed_calls.append(payload)
         assert "Review and explicitly accept" in str(payload["messages"])
         current = await repository.get(task.id)
@@ -102,7 +107,10 @@ async def test_main_corrects_repeated_finals_before_interrupting_the_user(execut
     task = await repository.create(
         "finished-review",
         AgentTaskContract(
-            task="Review implementation", acceptance_criteria=["Accept the evidence"]
+            task="Review implementation",
+            acceptance_criteria=["Accept the evidence"],
+            title="Focused task",
+            purpose="analysis",
         ),
         accepted.id,
         accepted.generation,

@@ -32,6 +32,24 @@ async def publication(execution, tmp_path):
     run = await runs.claim("publication-test")
     assert run.id == accepted.id
     database = runs.database
+    from zeekagent.domain.task_constraints import TaskConstraintProposal
+    from zeekagent.persistence.task_constraints import apply_proposal, read_scope, scope_id
+
+    # This fixture begins at command publication, after the initial user scope was resolved.
+    async with database.transaction() as transaction:
+        state = await read_scope(transaction.connection, scope_id(run))
+        if state is not None:
+            await apply_proposal(
+                transaction.connection,
+                state,
+                TaskConstraintProposal(
+                    action="keep",
+                    evidence="",
+                    write_scope=None,
+                    release_ids=[],
+                    question="",
+                ),
+            )
     root = tmp_path / "workspace"
     root.mkdir()
     source = {"first.txt": b"old first", "second.txt": b"old second"}
@@ -254,30 +272,73 @@ async def test_completed_publication_reuses_receipt_without_overwriting_later_ch
 
 
 async def test_partial_apply_is_quarantined_and_never_blindly_replayed(publication, monkeypatch):
-    from zeekagent.runtime import command_publication
+    from zeekagent.runtime import publication_files
 
     f = publication
     operation, before, after = await f.command(
         {"first.txt": b"new first", "second.txt": b"new second"}
     )
-    original = command_publication.apply_item
+    original = publication_files.apply_item
 
     def interrupt(root, identity, item, store, control):
         if item.path == "second.txt":
             raise OSError("The disk stopped responding.")
         return original(root, identity, item, store, control)
 
-    monkeypatch.setattr(command_publication, "apply_item", interrupt)
+    monkeypatch.setattr(publication_files, "apply_item", interrupt)
     with pytest.raises(ServiceError, match="uncertain"):
         await publish(f, operation, before, after, ["first.txt", "second.txt"])
     assert (f.tools.files.root / "first.txt").read_bytes() == b"new first"
     assert (f.tools.files.root / "second.txt").read_bytes() == b"old second"
     saved = await f.service.find_run_operation(f.tools.run.id, "command:publish")
-    assert saved.status == "unknown"
-    monkeypatch.setattr(command_publication, "apply_item", original)
+    assert saved.status == "not_started"
+    async with f.tools.journal.database.engine.connect() as connection:
+        uncertain = await connection.scalar(
+            select(operations.c.snapshot_json).where(
+                operations.c.status == "unknown",
+                operations.c.snapshot_json["normalized_action"]["tool"].as_string()
+                == "apply_publication_file",
+            )
+        )
+    assert uncertain["target"]["path"] == "second.txt"
+    monkeypatch.setattr(publication_files, "apply_item", original)
     with pytest.raises(ServiceError, match="[Rr]econcil"):
         await publish(f, operation, before, after, ["first.txt", "second.txt"])
     assert (f.tools.files.root / "second.txt").read_bytes() == b"old second"
+    from zeekagent.domain.artifacts import ArtifactUploadMetadata
+    from zeekagent.domain.operations import Operation, OperationResolution
+
+    pending = Operation.model_validate(uncertain)
+    evidence = await f.service.artifacts.upload(
+        b"Observed first.txt at its confirmed output and second.txt at its original input.",
+        "text/plain",
+        ArtifactUploadMetadata(purpose="evidence"),
+        "publication-inspection",
+    )
+    await f.service.resolve(
+        pending.id,
+        OperationResolution(
+            expected_version=pending.version,
+            action_digest=pending.action_digest,
+            outcome="confirmed_not_executed",
+            evidence_artifact_ids=[evidence.body["id"]],
+            note="The guarded target still matches the original second-file state.",
+        ),
+        pending.version,
+        "confirm-not-executed",
+    )
+    remaining = []
+
+    def record_remaining(root, identity, item, store, control):
+        remaining.append(item.path)
+        return original(root, identity, item, store, control)
+
+    monkeypatch.setattr(publication_files, "apply_item", record_remaining)
+    result = await publish(f, operation, before, after, ["first.txt", "second.txt"])
+    assert result["published_paths"] == ["first.txt", "second.txt"]
+    assert remaining == ["second.txt"]
+    assert (f.tools.files.root / "first.txt").read_bytes() == b"new first"
+    assert (f.tools.files.root / "second.txt").read_bytes() == b"new second"
 
 
 async def test_stale_generation_cannot_publish_private_results(publication):

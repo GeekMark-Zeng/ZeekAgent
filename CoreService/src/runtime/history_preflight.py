@@ -17,6 +17,7 @@ from zeekagent.persistence import conversation_tables as history
 from zeekagent.persistence.execution_repository import nested_invocation_ids
 from zeekagent.persistence.history_queries import message_view
 from zeekagent.runtime.native_summary import NativeSummary
+from zeekagent.runtime.summary_capacity import summary_input_capacity
 from zeekagent.runtime.summary_chunks import combine_sources
 from zeekagent.runtime.summary_runner import SummaryRunner
 
@@ -57,12 +58,10 @@ class HistoryPreflight:
             return False
         binding = config.summary_binding or config.model_binding
         assert binding is not None
-        width = min(settings.summary_chunk_tokens, binding.profile.input_token_limit - 2048)
-        if width < 64:
+        width = summary_input_capacity([binding])
+        if width < 1:
             return False
-        output = min(
-            settings.summary_max_output_tokens, binding.profile.max_output_tokens, width // 3
-        )
+        output = binding.profile.max_output_tokens
         fallbacks = (
             config.summary_fallback_bindings if config.summary_binding else config.fallback_bindings
         )
@@ -73,7 +72,6 @@ class HistoryPreflight:
                 sources,
                 binding=binding,
                 fallbacks=fallbacks,
-                max_output_tokens=output,
             )
             return PrefixSummary(result, sources)
 

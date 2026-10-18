@@ -4,18 +4,21 @@ import asyncio
 from pathlib import Path
 
 import pytest
-from sqlalchemy import func, select, text
+from sqlalchemy import func, insert, select, text
 
 from tests.api.test_artifacts import app as app
 from tests.api.test_artifacts import client as client
 from tests.api.test_artifacts import upload
+from tests.api.test_events import seed_run
 from tests.api.test_forks import finish_fork, fork, preview, record
 from tests.api.test_working_copies import create_session, finish_copy
 from tests.session_seeds import seed_session
 from zeekagent.application.history import HistoryService
 from zeekagent.domain.resources import ContentBlock
+from zeekagent.domain.serialization import utc_now
 from zeekagent.persistence.conversation_tables import message_versions, messages
 from zeekagent.persistence.event_log import EventScope
+from zeekagent.persistence.execution_tables import attempts, invocations, stream_fragments
 from zeekagent.persistence.maintenance_gate import MaintenanceGate
 
 
@@ -343,6 +346,107 @@ async def test_deleted_creation_key_cannot_recreate_or_replay_private_input(app,
     )
     assert replay.status_code == 410
     assert (await client.get("/api/v1/sessions")).json()["items"] == []
+
+
+async def test_cleanup_preserves_atomicity_across_batches_of_parent_and_child_attempts(app, client):
+    run = await seed_run(app)
+    claimed = await app.state.runs.claim("cleanup-test")
+    await app.state.runs.finish(run.id, claimed.generation, "succeeded")
+    now = utc_now().isoformat()
+    database = app.state.connections.business
+    async with database.transaction() as transaction:
+        await transaction.connection.execute(
+            insert(invocations).values(
+                id="invocation-cleanup",
+                run_id=run.id,
+                ordinal=1,
+                execution_key="cleanup",
+                generation=run.generation,
+                status="succeeded",
+                snapshot_json={},
+                created_at=now,
+                updated_at=now,
+            )
+        )
+        await transaction.connection.execute(
+            insert(attempts),
+            [
+                dict(
+                    id=f"attempt-{index:04d}",
+                    run_id=run.id,
+                    invocation_id="invocation-cleanup",
+                    parent_attempt_id="attempt-0000" if index else None,
+                    ordinal=index,
+                    execution_key=f"step-{index}",
+                    kind="model",
+                    attempt_number=1,
+                    status="succeeded",
+                    snapshot_json={},
+                    created_at=now,
+                    updated_at=now,
+                )
+                for index in range(201)
+            ],
+        )
+    accepted = await remove(client, run.session_id)
+    completed = await finish_delete(app)
+    assert completed.id == accepted.json()["job_id"] and completed.status == "succeeded"
+    async with database.engine.connect() as connection:
+        assert await connection.scalar(select(func.count()).select_from(attempts)) == 0
+        assert await connection.scalar(select(func.count()).select_from(invocations)) == 0
+        assert await connection.scalar(text("PRAGMA foreign_keys")) == 1
+        assert await connection.scalar(text("PRAGMA defer_foreign_keys")) == 0
+        assert (await connection.execute(text("PRAGMA foreign_key_check"))).all() == []
+
+
+async def test_cleanup_of_long_stream_history_keeps_configuration_queries_bounded(app, client):
+    run = await seed_run(app)
+    claimed = await app.state.runs.claim("cleanup-test")
+    await app.state.runs.finish(run.id, claimed.generation, "succeeded")
+    now = utc_now().isoformat()
+    database = app.state.connections.business
+    async with database.transaction() as transaction:
+        await transaction.connection.execute(
+            insert(invocations).values(
+                id="invocation-stream",
+                run_id=run.id,
+                ordinal=1,
+                execution_key="stream",
+                generation=run.generation,
+                status="succeeded",
+                snapshot_json={},
+                created_at=now,
+                updated_at=now,
+            )
+        )
+        await transaction.connection.execute(
+            insert(attempts).values(
+                id="attempt-stream",
+                run_id=run.id,
+                invocation_id="invocation-stream",
+                ordinal=1,
+                execution_key="stream",
+                kind="model",
+                attempt_number=1,
+                status="succeeded",
+                snapshot_json={},
+                created_at=now,
+                updated_at=now,
+            )
+        )
+        await transaction.connection.execute(
+            insert(stream_fragments),
+            [
+                {"attempt_id": "attempt-stream", "event_key": f"chunk:{n}", "digest": f"digest:{n}"}
+                for n in range(17000)
+            ],
+        )
+    await remove(client, run.session_id)
+    completed = await finish_delete(app)
+    assert completed.status == "succeeded"
+    async with database.engine.connect() as connection:
+        assert await connection.scalar(select(func.count()).select_from(stream_fragments)) == 0
+        assert (await connection.execute(text("PRAGMA foreign_key_check"))).all() == []
 
 
 async def test_unknown_operation_prevents_purge_even_after_job_failed(app, client):

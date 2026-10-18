@@ -174,14 +174,14 @@ def compatible_chunks(identifier: str) -> Any:
 
 def verify_client_versions(identifier: str) -> None:
     catalog = importlib.import_module("zeekagent.sdk_catalog" if __package__ else "sdk_catalog")
-    if identifier not in catalog.SDK_PINNED_DEPENDENCIES:
+    reviewed = catalog.reviewed_version_sets(identifier)
+    if not reviewed:
         return
-    versions = {
-        catalog.SDK_ADAPTERS[identifier][0]: catalog.SDK_PINNED_VERSIONS[identifier],
-        **catalog.SDK_PINNED_DEPENDENCIES[identifier],
-    }
     metadata = importlib.import_module("importlib.metadata")
-    if any(metadata.version(package) != version for package, version in versions.items()):
+    if not any(
+        all(metadata.version(package) == version for package, version in versions.items())
+        for versions in reviewed
+    ):
         raise ValueError("This transport adapter requires the audited SDK versions.")
 
 

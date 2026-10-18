@@ -283,7 +283,7 @@ class ReplayService:
                 update={
                     "replay_preview_id": preview.id,
                     "context_epoch": session["context_epoch"],
-                    "forced_agent_ids": payload["forced_agent_ids"],
+                    "required_delegations": payload["required_delegations"],
                 }
             )
             run_id = new_id("run")

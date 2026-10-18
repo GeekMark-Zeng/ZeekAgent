@@ -50,7 +50,12 @@ async def assigned(app, request):
     repository = AgentTaskRepository(database, development_id)
     task = await repository.create(
         "assignment",
-        AgentTaskContract(task="Implement the module", acceptance_criteria=["Works"]),
+        AgentTaskContract(
+            task="Implement the module",
+            acceptance_criteria=["Works"],
+            title="Focused task",
+            purpose="analysis",
+        ),
         run.id,
         run.generation,
     )

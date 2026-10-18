@@ -7,6 +7,7 @@ from langgraph.types import Interrupt
 from sqlalchemy import select, update
 
 from zeekagent.application import workflow_questions
+from zeekagent.application.agent_task_recovery import reconcile_interrupted_tasks
 from zeekagent.application.execution import ExecutionJournal
 from zeekagent.application.history import HistoryService
 from zeekagent.application.mcp_elicitation import publish_questions
@@ -121,6 +122,7 @@ class ExecutionRecovery:
             await self.journal.finish_invocation(
                 identifier, "failed", "The worker was interrupted."
             )
+        await reconcile_interrupted_tasks(self.database)
         if self.saver is None:
             return
         for value in runs:

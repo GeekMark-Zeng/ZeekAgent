@@ -35,8 +35,13 @@ async def test_summary_bridge_preserves_originals_and_returns_structured_native_
 
 
 async def test_summary_bridge_propagates_failure_without_a_placeholder_document():
+    calls = 0
+
     async def handler(messages):
+        nonlocal calls
+        calls += 1
         raise ValueError("No valid summary was returned")
 
     with pytest.raises(ValueError, match="No valid summary"):
         await summarize_prefix([HumanMessage("Original request")], handler)
+    assert calls == 1

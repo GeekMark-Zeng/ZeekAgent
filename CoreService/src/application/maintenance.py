@@ -4,8 +4,10 @@ import asyncio
 import logging
 from datetime import timedelta
 
+from zeekagent.application.blob_retention import BlobRetention
 from zeekagent.application.checkpoint_retention import CheckpointRetention
 from zeekagent.application.memories import MemoryService
+from zeekagent.application.task_cache_retention import TaskCacheRetention
 from zeekagent.config import AppSettings
 from zeekagent.domain.serialization import utc_now
 from zeekagent.persistence.event_log import EventLog
@@ -18,6 +20,8 @@ async def retain_events(
     settings: AppSettings,
     memories: MemoryService | None = None,
     checkpoints: CheckpointRetention | None = None,
+    task_caches: TaskCacheRetention | None = None,
+    blobs: BlobRetention | None = None,
 ) -> None:
     while True:
         try:
@@ -34,4 +38,16 @@ async def retain_events(
                 await checkpoints.prune()
             except Exception:
                 logger.error("Checkpoint retention failed; the next maintenance pass will retry.")
+        if task_caches is not None:
+            try:
+                await task_caches.prune()
+            except Exception:
+                logger.error("Task cache reclamation failed; the next maintenance pass will retry.")
+        if blobs is not None:
+            try:
+                await blobs.prune()
+            except Exception:
+                logger.error(
+                    "Unreferenced byte reclamation failed; the next maintenance pass will retry."
+                )
         await asyncio.sleep(settings.events.retention_check_seconds)

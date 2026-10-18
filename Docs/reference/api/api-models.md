@@ -5,7 +5,7 @@ reviewed: 2026-10-13
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.83; 327 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.87; 342 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -261,7 +261,7 @@ Type: `"queued" \| "running" \| "waiting_approval" \| "waiting_input" \| "paused
 
 ## JobStatus
 
-Type: `"queued" \| "running" \| "waiting_approval" \| "succeeded" \| "failed" \| "cancelled" \| "recovery_required"`.
+Type: `"queued" \| "running" \| "cancelling" \| "waiting_approval" \| "succeeded" \| "failed" \| "cancelled" \| "recovery_required"`.
 
 ## Limits
 
@@ -272,7 +272,6 @@ Additional properties: false. Conditional definitions: none.
 | subagents_per_run | no | `number` | default: 5; minimum: 1 |
 | concurrent_model_requests | no | `number` | default: 10; minimum: 1 |
 | tool_timeout_seconds | no | `number` | default: 120; minimum: 1 |
-| run_active_seconds | no | `number` | default: 3600; minimum: 1 |
 | event_retention_days | no | `number` | default: 7; minimum: 1 |
 | checkpoints_per_thread | no | `number` | default: 100; minimum: 1 |
 | database_backups | no | `number` | default: 5; minimum: 1 |
@@ -297,7 +296,6 @@ Additional properties: false. Conditional definitions: none.
 | extraction_model_ref | no | `(string \| null)` |  |
 | top_k | no | `number` | default: 5; minimum: 1 |
 | retrieval_enabled | no | `boolean` | default: true |
-| max_injected_tokens | no | `number` | default: 2048; minimum: 1 |
 | embedding_provider_ref | no | `(string \| null)` | Service-level reference to an enabled user provider with an embedding profile.; default: null |
 
 ## ToolPermissionSettings
@@ -506,6 +504,34 @@ Additional properties: false. Conditional definitions: none.
 | archived | no | `boolean` | default: false |
 | context_epoch | no | `number` | default: 0; minimum: 0 |
 
+## SessionActivityItem
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| kind | yes | `string` |  |
+| id | yes | `string` |  |
+| status | yes | `string` |  |
+
+## SessionActivity
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| session_id | yes | `string` |  |
+| can_delete | yes | `boolean` |  |
+| resources | yes | `Array<Schemas["SessionActivityItem"]>` |  |
+
+## SessionStop
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| expected_version | yes | `number` | minimum: 1 |
+
 ## SessionFromMessage
 
 Additional properties: false. Conditional definitions: none.
@@ -637,6 +663,7 @@ Additional properties: true. Conditional definitions: none.
 | turn_id | yes | `Schemas["Id"]` |  |
 | session_id | yes | `Schemas["Id"]` |  |
 | status | yes | `Schemas["RunStatus"]` |  |
+| reason | no | `string` | Safe public reason for the latest run status; retained across snapshot reloads. |
 | generation | yes | `number` | minimum: 1 |
 | thread_id | yes | `Schemas["Id"]` |  |
 | workflow_version_id | no | `(Schemas["Id"] \| null)` |  |
@@ -658,27 +685,29 @@ Additional properties: true. Conditional definitions: none.
 
 ## Invocation
 
-Additional properties: true. Conditional definitions: none.
+Additional properties: false. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
-| id | yes | `string` | Opaque resource identifier.; minLength: 1 |
-| version | yes | `number` | minimum: 1 |
+| id | yes | `string` | minLength: 1 |
+| version | no | `number` | default: 1; minimum: 1 |
 | created_at | yes | `string` | format: "date-time" |
 | updated_at | yes | `string` | format: "date-time" |
-| run_id | yes | `Schemas["Id"]` |  |
-| parent_id | yes | `(Schemas["Id"] \| null)` |  |
-| kind | yes | `"main_agent" \| "subagent" \| "workflow"` |  |
-| agent_ref | no | `(string \| null)` |  |
-| depth | yes | `number` | minimum: 0 |
+| run_id | yes | `string` | minLength: 1 |
+| parent_id | no | `(string \| null)` | default: null |
+| kind | yes | `"main_agent" \| "subagent" \| "command_check" \| "workflow"` |  |
+| agent_ref | no | `(string \| null)` | default: null |
+| task_id | no | `(string \| null)` | default: null |
+| title | no | `(string \| null)` | default: null |
+| depth | no | `number` | default: 0; minimum: 0 |
 | generation | yes | `number` | minimum: 1 |
-| status | yes | `Schemas["RunStatus"]` |  |
-| model_ref | no | `(string \| null)` |  |
-| summary | no | `(string \| null)` |  |
-| artifact_ids | no | `Array<Schemas["Id"]>` |  |
-| usage | yes | `Schemas["Usage"]` |  |
-| debug_capabilities | yes | `Array<"events" \| "context" \| "state" \| "node_breakpoints">` |  |
-| structured_result | no | `{ [key: string]: unknown } \| null` | default: null |
+| status | no | `"queued" \| "running" \| "waiting_approval" \| "waiting_input" \| "paused" \| "cancelling" \| "cancelled" \| "failed" \| "succeeded" \| "recovery_required"` | default: "running" |
+| model_ref | no | `(string \| null)` | default: null |
+| summary | no | `(string \| null)` | default: null |
+| structured_result | no | `({ [key: string]: Schemas["JsonValue"] } \| null)` | default: null |
+| artifact_ids | no | `Array<string>` |  |
+| usage | no | `Schemas["Usage"]` |  |
+| debug_capabilities | no | `Array<"events" \| "context" \| "state" \| "node_breakpoints">` |  |
 
 ## Attempt
 
@@ -686,6 +715,7 @@ Additional properties: true. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
+| output_performance | no | `(Schemas["ModelOutputPerformance"] \| null)` | Final local model timing and output measurement; null when not observed. |
 | model_ref | no | `(string \| null)` | Configured model used by this attempt; null for non-model attempts or unavailable model metadata. |
 | id | yes | `string` | Opaque resource identifier.; minLength: 1 |
 | version | yes | `number` | minimum: 1 |
@@ -698,6 +728,38 @@ Additional properties: true. Conditional definitions: none.
 | attempt_number | yes | `number` | minimum: 1 |
 | status | yes | `"running" \| "succeeded" \| "failed" \| "cancelled"` |  |
 | error | no | `(Schemas["Diagnostic"] \| null)` |  |
+
+## ModelOutputPerformance
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| duration_ms | yes | `number` | minimum: 0 |
+| first_output_ms | no | `(number \| null)` | default: null |
+| first_text_ms | no | `(number \| null)` | default: null |
+| output_tokens | no | `(number \| null)` | default: null |
+| observed_output_tokens | no | `number` | default: 0; minimum: 0 |
+| source | yes | `"provider" \| "local_estimate" \| "unavailable"` |  |
+
+## OutputRate
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| run_id | yes | `string` |  |
+| invocation_id | no | `(string \| null)` | default: null |
+| mode | yes | `"realtime" \| "average"` |  |
+| tokens_per_second | no | `(number \| null)` | default: null |
+| estimated | yes | `boolean` |  |
+| incomplete | no | `boolean` | default: false |
+| output_tokens | no | `(number \| null)` | default: null |
+| model_duration_ms | no | `number` | default: 0; minimum: 0 |
+| model_calls | no | `number` | default: 0; minimum: 0 |
+| window_ms | no | `number` | default: 3000 |
+| refresh_ms | no | `number` | default: 1000 |
+| sampled_at | yes | `string` | format: "date-time" |
 
 ## RunInput
 
@@ -1083,7 +1145,6 @@ Additional properties: false. Conditional definitions: none.
 | enabled | no | `boolean` | default: true |
 | intent | no | `"auto" \| "always" \| "off"` | default: "auto" |
 | intent_model_ref | no | `(string \| null)` | default: null |
-| intent_max_output_tokens | no | `(number \| null)` | default: null |
 | verification | no | `Schemas["VerificationSettings"]` |  |
 
 ## IntentDecision
@@ -1096,7 +1157,6 @@ Additional properties: false. Conditional definitions: none.
 | complexity | yes | `"simple" \| "moderate" \| "complex"` |  |
 | estimated_files | yes | `number` | minimum: 0; maximum: 100000 |
 | needs_verification | yes | `boolean` |  |
-| suggested_sub_agents | yes | `Array<string>` | maxItems: 64 |
 | reason | yes | `string` | minLength: 1; maxLength: 2048 |
 
 ## Operation
@@ -1396,15 +1456,15 @@ Additional properties: false. Conditional definitions: allOf.
 |---|---|---|---|
 | name | yes | `string` | minLength: 1 |
 | type | yes | `"main" \| "sub"` |  |
-| description | no | `string` |  |
+| description | no | `string` | default: "" |
 | extends | no | `"builtin"` |  |
-| system_prompt | no | `string` |  |
-| model_ref | no | `(string \| null)` |  |
+| system_prompt | no | `string` | default: "" |
+| model_ref | no | `(string \| null)` | default: null |
 | tools | no | `Array<string>` | uniqueItems: true |
 | skills | no | `Array<string>` | uniqueItems: true |
-| sub_agents | no | `Array<string>` | uniqueItems: true |
-| permission | no | `Schemas["Permission"]` |  |
-| collaboration_mode | no | `"none" \| "ultrabuild" \| "deepbuild"` | Main-agent collaboration strategy, frozen when a run is accepted.; default: "none" |
+| delegation | no | `Schemas["DelegationPolicy"]` |  |
+| permission | no | `"workspace_readonly" \| "workspace_full" \| "full"` | default: "workspace_full" |
+| collaboration_mode | no | `"none" \| "ultrabuild" \| "deepbuild"` | default: "none" |
 
 ## Agent
 
@@ -1467,14 +1527,14 @@ Additional properties: false. Conditional definitions: none.
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
 | name | yes | `string` | minLength: 1 |
-| context_window_tokens | yes | `number` | Shared input/output context window. Must exceed max_output_tokens. Input checks reserve the actual output budget chosen for each request, not necessarily the full output capability.; minimum: 1 |
-| max_output_tokens | yes | `number` | Model output capability ceiling. Each request chooses a budget within this ceiling, including reasoning tokens when the provider counts them as output.; minimum: 1 |
-| vision | yes | `boolean` | User-declared image input capability. Takes precedence over static integration metadata; directory-level multimodal flags cannot disable this model declaration. |
+| context_window_tokens | yes | `number` | Shared input/output capacity; the declared output capacity is reserved before dispatch.; minimum: 1 |
+| max_output_tokens | yes | `number` | Declared output capacity used directly while application token quotas are disabled.; minimum: 1 |
+| vision | yes | `boolean` | User-declared image input capability; overrides static integration metadata. |
 | tool_calling | yes | `boolean` |  |
 | structured_output | yes | `boolean` |  |
 | reasoning | no | `boolean` | User-declared reasoning capability. Required to enable effort settings.; default: false |
-| reasoning_effort | no | `(string \| null)` | Requested effort. Omission or null preserves the provider default and is omitted when serialized. Requires reasoning=true; when levels are declared, must be a member of that list.; default: null |
-| reasoning_effort_levels | no | `Array<string>` | User-declared model effort levels. Empty means unknown and permits an explicit level; the native adapter and endpoint still validate support. Empty is omitted when serialized.; default: []; uniqueItems: true |
+| reasoning_effort | no | `(string \| null)` | Requested effort for this model; omission uses the provider default.; default: null |
+| reasoning_effort_levels | no | `Array<string>` | User-declared supported levels. Empty means unknown, not unsupported.; default: []; uniqueItems: true |
 | image_media_types | no | `Array<string>` |  |
 | capability_source | no | `"declared" \| "discovered" \| "tested"` |  |
 
@@ -3705,12 +3765,9 @@ Additional properties: false. Conditional definitions: none.
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
 | automatic_compression | no | `boolean` | default: true |
-| trigger_fraction | no | `number` | default: 0.85; exclusiveMinimum: 0; exclusiveMaximum: 1 |
 | recent_turns | no | `number` | default: 20; minimum: 1 |
 | fact_boundary_turns | no | `number` | default: 50; minimum: 1 |
 | summary_model_ref | no | `(string \| null)` | default: null |
-| summary_max_output_tokens | no | `number` | Visible summary target; request budgets add reasoning allowance within model capacity.; default: 2048; minimum: 1 |
-| summary_chunk_tokens | no | `number` | default: 8192; minimum: 1 |
 | tool_preview_chars | no | `number` | default: 2000; minimum: 1 |
 | preview_ttl_seconds | no | `number` | default: 1800; minimum: 1 |
 
@@ -3789,7 +3846,9 @@ Additional properties: false. Conditional definitions: none.
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
 | name | yes | `string` | pattern: "^[a-zA-Z0-9_-]{1,64}$" |
-| agent | yes | `string` | minLength: 1; maxLength: 512 |
+| executor | no | `"command" \| "worker"` | default: "worker" |
+| template_ref | no | `(string \| null)` | default: null |
+| command | no | `(Schemas["CommandInput"] \| null)` | default: null |
 | stage | yes | `"test" \| "review" \| "lint"` |  |
 | instructions | yes | `string` | minLength: 1; maxLength: 32768 |
 | paths | no | `Array<string>` | maxItems: 256 |
@@ -4046,6 +4105,9 @@ Additional properties: false. Conditional definitions: none.
 | updated_at | yes | `string` |  |
 | completed_at | no | `(string \| null)` | default: null |
 | baseline_refresh_required | no | `boolean` | default: false |
+| module_pipeline | no | `(Schemas["ModulePipelineState"] \| null)` | default: null |
+| automatic_repair_limit | no | `(number \| null)` | default: null |
+| automatic_repair_receipts | no | `Array<string>` | maxItems: 3 |
 
 ## DevelopmentPage
 
@@ -4076,6 +4138,8 @@ Additional properties: false. Conditional definitions: none.
 | managed_by | no | `"coordinator" \| "verification"` | default: "coordinator" |
 | contract | yes | `Schemas["AgentTaskContract"]` |  |
 | admission_digest | no | `(string \| null)` | default: null |
+| execution_binding | no | `({ [key: string]: unknown } \| null)` | default: null |
+| command_check | no | `({ [key: string]: unknown } \| null)` | default: null |
 | status | no | `"queued" \| "running" \| "blocked" \| "succeeded" \| "accepted" \| "failed" \| "cancelling" \| "cancelled" \| "unknown"` | default: "queued" |
 | revision | no | `number` | default: 1 |
 | execution_epoch | no | `number` | default: 0 |
@@ -4083,6 +4147,7 @@ Additional properties: false. Conditional definitions: none.
 | invocation_id | no | `(string \| null)` | default: null |
 | message | no | `string` | default: "" |
 | result | no | `{ [key: string]: unknown }` |  |
+| module_inputs | no | `{ [key: string]: unknown }` |  |
 
 ## AgentTaskCancel
 
@@ -4099,15 +4164,18 @@ Additional properties: false. Conditional definitions: none.
 
 | Field | Required | Type | Description / constraints |
 |---|---|---|---|
-| agent | no | `string` | default: "developer"; minLength: 1; maxLength: 512 |
+| title | yes | `string` | minLength: 1; maxLength: 160 |
+| purpose | yes | `"analysis" \| "implementation" \| "verification"` |  |
+| template_ref | no | `(string \| null)` | default: null |
+| requested_capabilities | no | `(Array<"file_read" \| "file_edit" \| "validation" \| "web_read" \| "artifact_read" \| "skill_read"> \| null)` | default: null |
 | task | yes | `string` | minLength: 1; maxLength: 32768 |
 | context | no | `string` | default: ""; maxLength: 32768 |
 | acceptance_criteria | yes | `Array<string>` | minItems: 1; maxItems: 64 |
 | non_goals | no | `Array<string>` | maxItems: 64 |
 | writable_paths | no | `Array<string>` | maxItems: 256 |
+| owner_key | no | `(string \| null)` | default: null |
 | depends_on | no | `Array<string>` | maxItems: 64 |
 | images | no | `Array<Schemas["InputImageBlock"]>` | maxItems: 16 |
-| result_format | no | `"summary" \| "verification"` | default: "summary" |
 
 ## AgentTaskMessage
 
@@ -4168,6 +4236,8 @@ Additional properties: false. Conditional definitions: none.
 | managed_by | no | `"coordinator" \| "verification"` | default: "coordinator" |
 | contract | yes | `Schemas["AgentTaskContract"]` |  |
 | admission_digest | no | `(string \| null)` | default: null |
+| execution_binding | no | `({ [key: string]: unknown } \| null)` | default: null |
+| command_check | no | `({ [key: string]: unknown } \| null)` | default: null |
 | status | no | `"queued" \| "running" \| "blocked" \| "succeeded" \| "accepted" \| "failed" \| "cancelling" \| "cancelled" \| "unknown"` | default: "queued" |
 | revision | no | `number` | default: 1 |
 | execution_epoch | no | `number` | default: 0 |
@@ -4175,6 +4245,7 @@ Additional properties: false. Conditional definitions: none.
 | invocation_id | no | `(string \| null)` | default: null |
 | message | no | `string` | default: "" |
 | result | no | `{ [key: string]: unknown }` |  |
+| module_inputs | no | `{ [key: string]: unknown }` |  |
 | pending_message_count | no | `number` | default: 0 |
 | message_cursor | no | `number` | default: 0 |
 
@@ -4187,3 +4258,156 @@ Additional properties: false. Conditional definitions: none.
 | items | yes | `Array<Schemas["Context"]>` |  |
 | next_version | yes | `number` | minimum: 0 |
 | has_more | yes | `boolean` |  |
+
+## ModulePlan
+
+A delivery unit; owner_key binds to a persistent task separately from this ID.
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` | Stable delivery-unit ID referenced by scopes and depends_on.; pattern: "^[a-zA-Z0-9_-]{1,64}$" |
+| owner_key | yes | `string` | Stable original file owner; use 'main' for the main agent. Bind a developer with the same start_agent_task.owner_key. Revisions and repairs cannot reassign its files.; pattern: "^[a-zA-Z0-9_-]{1,64}$" |
+| objective | yes | `string` | minLength: 1; maxLength: 4096 |
+| files | yes | `Array<string>` | Exact workspace-relative files owned by this module, including any tests it creates. Use '/' separators; no '.', directories, globs, absolute paths or .git. Different owners cannot overlap. Declaring files does not grant filesystem permission.; minItems: 1; maxItems: 256 |
+| acceptance_criteria | yes | `Array<string>` | minItems: 1; maxItems: 64 |
+| depends_on | no | `Array<string>` | Module IDs whose actual accepted output is needed before this module starts. Must be acyclic. Runtime calls or a shared stable interface alone are not serial dependencies.; maxItems: 64 |
+| dependency_notes | no | `string` | Required when depends_on is nonempty: explain the prerequisite output and release condition.; default: ""; maxLength: 4096 |
+| interface_contract | no | `string` | Concrete shared inputs, outputs and call/data contracts needed for independent work.; default: ""; maxLength: 4096 |
+| parallel_notes | yes | `string` | Explain which work can proceed in parallel and what must wait; avoid speculative module splitting.; minLength: 1; maxLength: 4096 |
+
+## ModuleRelationship
+
+Runtime interactions are separate from implementation ordering and may cycle.
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` | pattern: "^[a-zA-Z0-9_-]{1,64}$" |
+| source | yes | `string` | pattern: "^[a-zA-Z0-9_-]{1,64}$" |
+| target | yes | `string` | pattern: "^[a-zA-Z0-9_-]{1,64}$" |
+| kind | yes | `"call" \| "data" \| "shared_state"` |  |
+| contract | yes | `string` | minLength: 1; maxLength: 4096 |
+
+## ModuleVerificationScope
+
+One check of a fixed module combination, never proof of its own input closure.
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` | pattern: "^[a-zA-Z0-9_-]{1,64}$" |
+| level | yes | `"module" \| "group" \| "overall"` |  |
+| module_ids | yes | `Array<string>` | Checked module IDs: exactly one for module, at least two for group, all modules for required overall checks. Their files and required accepted inputs are included automatically.; minItems: 1; maxItems: 64 |
+| requirement_ids | no | `Array<string>` | Explicit keys from plan.requirements verified by this check. Every requirement must appear on at least one enabled, required check; instructions alone do not establish coverage.; maxItems: 64 |
+| relationship_ids | no | `Array<string>` | Explicit plan.relationships IDs tested together. Every relationship needs an enabled, required group or overall check containing both endpoint modules.; maxItems: 64 |
+| input_paths | no | `Array<string>` | Additional exact workspace-relative files needed by this check. module_ids already includes module files; omit or use [] if no extra files are needed. Unlike run_shell.input_paths, '.' is forbidden, as are directories and globs. Use '/' separators. Other modules' files require accepted deliveries and may add serial prerequisites; unowned test/config files must be available in the permitted frozen view. Never grants access.; maxItems: 1024 |
+| check | yes | `Schemas["VerificationCheck"]` |  |
+
+## ModulePipelinePlan
+
+An approved plan proposes ownership; it never grants filesystem permissions.
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| design_summary | yes | `string` | minLength: 1; maxLength: 4096 |
+| requirements | yes | `{ [key: string]: unknown }` | Stable requirement IDs mapped to observable acceptance criteria. Link every ID explicitly through scopes.requirement_ids on enabled, required checks. |
+| modules | yes | `Array<Schemas["ModulePlan"]>` | minItems: 1; maxItems: 64 |
+| relationships | no | `Array<Schemas["ModuleRelationship"]>` | Runtime call/data/shared-state contracts, separate from development ordering. Link each ID through scopes.relationship_ids on a required group or overall check.; maxItems: 128 |
+| scopes | no | `Array<Schemas["ModuleVerificationScope"]>` | Declare only the checks needed for the actual change. Coverage may be admitted incrementally; missing module, requirement and relationship coverage stays pending and blocks final acceptance. Enabled, required checks can cover multiple modules; no fixed combination of local, group and overall checks is mandatory. Relationship coverage requires a group or overall check with both endpoints.; maxItems: 128 |
+| non_goals | no | `Array<string>` | maxItems: 64 |
+
+## ModuleDelivery
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| module_id | yes | `string` | pattern: "^[a-zA-Z0-9_-]{1,64}$" |
+| version | yes | `number` | minimum: 1 |
+| snapshot | yes | `{ [key: string]: unknown }` |  |
+| dependency_versions | no | `{ [key: string]: unknown }` |  |
+| status | no | `"delivered" \| "accepted" \| "stale"` | default: "delivered" |
+| summary | yes | `string` | minLength: 1; maxLength: 32768 |
+| publication_key | yes | `string` | minLength: 1; maxLength: 512 |
+| owner_epoch | no | `(number \| null)` |  |
+
+## ModuleCheckRecord
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| scope_id | yes | `string` | pattern: "^[a-zA-Z0-9_-]{1,64}$" |
+| fingerprint | yes | `string` | minLength: 1; maxLength: 512 |
+| snapshot | yes | `{ [key: string]: unknown }` |  |
+| module_versions | yes | `{ [key: string]: unknown }` |  |
+| status | no | `"queued" \| "passed" \| "failed" \| "blocked" \| "stale"` | default: "queued" |
+| task_id | no | `(string \| null)` |  |
+| observed_task_revision | no | `number` | default: 0; minimum: 0 |
+| run_id | yes | `string` | minLength: 1; maxLength: 512 |
+| report | no | `(Schemas["VerificationReport"] \| null)` |  |
+| receipts | no | `Array<{ [key: string]: unknown }>` | maxItems: 256 |
+| attempts | no | `number` | default: 0; minimum: 0 |
+| recovery_context_digest | no | `(string \| null)` |  |
+| retained_process_ids | no | `Array<string>` | maxItems: 256 |
+
+## ModuleRepairBatch
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| id | yes | `string` | minLength: 1; maxLength: 512 |
+| module_ids | yes | `Array<string>` | minItems: 1; maxItems: 64 |
+| scope_ids | yes | `Array<string>` | minItems: 1; maxItems: 128 |
+| feedback | yes | `string` | minLength: 1; maxLength: 32768 |
+| dispatched | no | `Array<string>` | maxItems: 64 |
+| fingerprint | yes | `string` | minLength: 1; maxLength: 512 |
+| issue_fingerprint | no | `(string \| null)` |  |
+| check_fingerprints | no | `{ [key: string]: unknown }` |  |
+
+## ModulePipelineState
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| plan | yes | `Schemas["ModulePipelinePlan"]` |  |
+| revision | no | `number` | default: 1; minimum: 1 |
+| baseline_snapshot | yes | `{ [key: string]: unknown }` |  |
+| owners | no | `{ [key: string]: unknown }` |  |
+| deliveries | no | `{ [key: string]: unknown }` |  |
+| publication_receipts | no | `{ [key: string]: Schemas["ModuleDelivery"] }` |  |
+| checks | no | `{ [key: string]: unknown }` |  |
+| repair_limit | no | `number` | default: 3; minimum: 0; maximum: 3 |
+| repair_batches | no | `Array<Schemas["ModuleRepairBatch"]>` | maxItems: 3 |
+| repair_requests | no | `{ [key: string]: string }` |  |
+
+## DelegationPolicy
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| enabled | no | `boolean` | default: false |
+| template_refs | no | `Array<string>` | maxItems: 64 |
+
+## CommandInput
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| input_paths | no | `Array<string>` | Required workspace-relative files or directories in the command snapshot. Use '.' for integrated checks. This declares dependencies, never extra permissions.; maxItems: 256 |
+| command | no | `(string \| null)` | default: null |
+| program | no | `(string \| null)` | default: null |
+| argv | no | `Array<string>` | maxItems: 256 |
+| cwd | no | `string` | default: "."; minLength: 1; maxLength: 4096 |
+| shell | no | `"default" \| "powershell" \| "cmd" \| "bash" \| "sh"` | default: "default" |
+| timeout_seconds | no | `(number \| null)` | default: null |

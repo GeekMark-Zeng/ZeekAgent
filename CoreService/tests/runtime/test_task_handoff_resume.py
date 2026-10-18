@@ -7,7 +7,7 @@ from pathlib import Path
 
 from tests.integrations.test_models import chat_stream
 from tests.runtime.background_runs import finish_background_run
-from tests.runtime.developer_streams import developer_stream
+from tests.runtime.delivery_streams import delivery_stream
 from tests.runtime.test_delegation import transport
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
@@ -64,7 +64,7 @@ async def test_ultra_deep_ultra_resumes_original_developer_history_on_current_fi
                 assert "original" in text and "do not replay" in text.lower()
                 return tool_stream([("read_file", {"path": "owned.txt"})])
             assert "primary update" in text
-            return developer_stream(evidence="Read and retained the primary agent's correct value.")
+            return delivery_stream(evidence="Read and retained the primary agent's correct value.")
         if phase == "deep":
             deep_calls += 1
             if deep_calls == 1:
@@ -96,6 +96,8 @@ async def test_ultra_deep_ultra_resumes_original_developer_history_on_current_fi
                             "task": "Update the owned file",
                             "writable_paths": ["owned.txt"],
                             "acceptance_criteria": ["Keep the correct value"],
+                            "title": "Focused task",
+                            "purpose": "implementation",
                         },
                     )
                 ]

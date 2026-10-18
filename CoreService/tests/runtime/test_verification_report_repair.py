@@ -5,13 +5,24 @@ import json
 import pytest
 
 from tests.integrations.test_models import chat_stream
-from tests.runtime.test_delegation import transport
+from tests.runtime.test_delegation import transport as model_transport
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import tool_stream
-from tests.runtime.test_intent_pipeline import json_stream
+from tests.runtime.test_intent_pipeline import decision, json_stream
 from tests.runtime.test_verification_graph import report
 from tests.runtime.test_verification_pipeline import configure, schema_name, start
 from zeekagent.application.execution_reads import ExecutionReads
+
+
+def transport(execution, respond):
+    async def with_scope(payload):
+        if any(tool["function"]["name"] == "IntentDecision" for tool in payload.get("tools", [])):
+            return tool_stream([("IntentDecision", decision())])
+        if schema_name(payload) == "IntentDecision":
+            return json_stream(decision())
+        return await respond(payload)
+
+    model_transport(execution, with_scope)
 
 
 async def setup_review(execution, tmp_path, *, native=True):
@@ -32,7 +43,7 @@ async def test_prose_report_is_formatted_without_repeating_tools_or_creating_a_s
 
     async def respond(payload):
         nonlocal report_calls
-        if len(execution[3]) == 1:
+        if len(execution[3]) == 2:
             return tool_stream([("write_file", {"path": "guide.md", "content": "Reviewed guide."})])
         if schema_name(payload) == "VerificationReport":
             report_calls += 1
@@ -40,12 +51,17 @@ async def test_prose_report_is_formatted_without_repeating_tools_or_creating_a_s
                 return tool_stream([("read_file", {"path": "guide.md"})])
             if report_calls == 2:
                 return chat_stream().replace("Hello", "## VerificationReport: guide review passed.")
-            assert {item["function"]["name"] for item in payload.get("tools", [])} == {
+            assert {item["function"]["name"] for item in payload.get("tools", [])} <= {
                 "VerificationReport"
             }
             assert "Reviewed guide." in json.dumps(payload["messages"])
             assert "guide review passed" in json.dumps(payload["messages"])
-            return tool_stream([("VerificationReport", report(dependencies=["guide.md"]))])
+            value = report(dependencies=["guide.md"])
+            return (
+                tool_stream([("VerificationReport", value)])
+                if payload.get("tools")
+                else json_stream(value)
+            )
         return chat_stream()
 
     transport(execution, respond)
@@ -70,12 +86,12 @@ async def test_repeated_invalid_reports_block_verification_after_two_formatting_
 
     async def respond(payload):
         nonlocal report_calls
-        if len(execution[3]) == 1:
+        if len(execution[3]) == 2:
             return tool_stream([("write_file", {"path": "guide.md", "content": "Saved guide."})])
         if schema_name(payload) == "VerificationReport":
             report_calls += 1
-            if report_calls > 1:
-                assert {item["function"]["name"] for item in payload.get("tools", [])} == {
+            if report_calls not in {1, 4}:
+                assert {item["function"]["name"] for item in payload.get("tools", [])} <= {
                     "VerificationReport"
                 }
             return chat_stream().replace("Hello", "private malformed verification prose")
@@ -83,7 +99,7 @@ async def test_repeated_invalid_reports_block_verification_after_two_formatting_
 
     transport(execution, respond)
     run = await start(execution, session)
-    assert report_calls == 3
+    assert report_calls == 6
     assert run.status == "waiting_input"
     verify = next(phase for phase in run.phases if phase.phase == "verify")
     result = verify.details["reports"]["review"]
@@ -109,7 +125,7 @@ async def test_formatting_cannot_turn_a_recorded_failure_into_a_pass(execution, 
 
     async def respond(payload):
         nonlocal report_calls
-        if len(execution[3]) == 1:
+        if len(execution[3]) == 2:
             return tool_stream([("write_file", {"path": "guide.md", "content": "Saved guide."})])
         if schema_name(payload) == "VerificationReport":
             report_calls += 1
@@ -142,7 +158,7 @@ async def test_hallucinated_execution_tool_during_formatting_is_never_dispatched
 
     async def respond(payload):
         nonlocal report_calls
-        if len(execution[3]) == 1:
+        if len(execution[3]) == 2:
             return tool_stream([("write_file", {"path": "guide.md", "content": "Saved guide."})])
         if schema_name(payload) == "VerificationReport":
             report_calls += 1
@@ -176,7 +192,6 @@ async def test_reformatted_pass_still_requires_real_command_evidence(execution, 
     document["settings"]["pipeline"]["verification"]["checks"] = [
         {
             "name": "tests",
-            "agent": "tester",
             "stage": "test",
             "instructions": "Run the test command.",
             "requires_process": True,
@@ -187,7 +202,7 @@ async def test_reformatted_pass_still_requires_real_command_evidence(execution, 
 
     async def respond(payload):
         nonlocal report_calls
-        if len(execution[3]) == 1:
+        if len(execution[3]) == 2:
             return tool_stream([("write_file", {"path": "app.py", "content": "value = 1\n"})])
         if schema_name(payload) == "VerificationReport":
             report_calls += 1
@@ -212,7 +227,7 @@ async def test_malformed_business_tool_keeps_normal_native_tool_recovery(executi
 
     async def respond(payload):
         nonlocal report_calls
-        if len(execution[3]) == 1:
+        if len(execution[3]) == 2:
             return tool_stream([("write_file", {"path": "guide.md", "content": "Saved guide."})])
         if schema_name(payload) == "VerificationReport":
             report_calls += 1

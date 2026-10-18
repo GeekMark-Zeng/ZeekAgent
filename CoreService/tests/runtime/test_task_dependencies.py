@@ -19,6 +19,8 @@ def task(identifier, **changes):
         contract=AgentTaskContract(
             task="Implement the assigned part",
             acceptance_criteria=["Return evidence"],
+            title="Focused task",
+            purpose="analysis",
         ),
         status="accepted",
         revision=7,

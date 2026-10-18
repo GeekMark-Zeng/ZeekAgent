@@ -59,10 +59,20 @@ def native_class(integration_id: str) -> Any:
         )
         return imports.modelscope_chat_class()
     module, name = SDK_ADAPTERS[integration_id][1].rsplit(".", 1)
-    return getattr(importlib.import_module(module), name)
+    model = getattr(importlib.import_module(module), name)
+    if integration_id == "chatdeepseek":
+        adapter = importlib.import_module(
+            "zeekagent.integrations.sdk_worker_deepseek" if __package__ else "sdk_worker_deepseek"
+        )
+        return adapter.managed_deepseek_class(model)
+    return model
 
 
 def http_module_for(integration_id: str) -> Any:
+    if integration_id == "chatanthropicvertex":
+        native = importlib.import_module("anthropic").AsyncAnthropicVertex
+        annotation = native.__init__.__annotations__.get("http_client", "")
+        return importlib.import_module("httpx2" if "httpx2" in str(annotation) else "httpx")
     model = native_class(integration_id)
     field = model.model_fields.get("http_async_client")
     return importlib.import_module(

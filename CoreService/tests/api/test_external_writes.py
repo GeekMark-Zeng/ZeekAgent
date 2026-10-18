@@ -457,16 +457,14 @@ async def test_default_build_without_workspace_does_not_offer_unusable_write_too
             "expected_digest": content_digest(b"original content"),
         },
     )
-    assert run["status"] == "waiting_approval", run
+    assert run["status"] == "succeeded", run
     names = {tool["function"]["name"] for tool in probe.requests[0]["tools"]}
     assert not names.intersection({"write_file", "edit_file", "delete_file"})
     assert target.read_bytes() == b"original content" and reads == []
-    approval = (await client.get(f"/api/v1/approvals/{run['pending_approval_ids'][0]}")).json()
-    operation_path = f"/api/v1/operations/{approval['operation_id']}"
-    operation = (await client.get(operation_path)).json()
-    assert operation["target"]["path"] == str(target.resolve())
-    await decision(client, run, action="reject")
-    final = await wait_status(client, run["id"], {"succeeded", "failed"})
-    assert final["status"] == "succeeded", final
-    assert (await client.get(operation_path)).json()["status"] == "not_started"
-    assert target.read_bytes() == b"original content" and reads == []
+    assert run["pending_approval_ids"] == []
+    operations = (await client.get(f"/api/v1/runs/{run['id']}/operations")).json()["items"]
+    assert operations == []
+    feedback = [
+        item["content"] for item in probe.requests[-1]["messages"] if item["role"] == "tool"
+    ]
+    assert any("Task-scoped writes require a registered workspace" in value for value in feedback)

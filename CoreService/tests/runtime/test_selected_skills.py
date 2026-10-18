@@ -1,12 +1,16 @@
 """User-selected skills load before the first model decision without a fabricated tool call."""
 
+import json
+
 import pytest
 
 from tests.integrations.test_models import chat_stream
+from tests.runtime.task_responses import settle_tasks
 from tests.runtime.test_delegation import question_parent, transport
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
-from tests.runtime.test_file_tools import messages
+from tests.runtime.test_file_tools import messages, tool_stream
+from tests.runtime.test_intent_pipeline import decision, json_stream
 from tests.runtime.test_skills import create_skill, system_text
 from zeekagent.application.context_clear import ContextClearService
 from zeekagent.application.contexts import ContextService
@@ -90,9 +94,13 @@ async def test_selected_skill_loads_at_the_steering_boundary(execution):
     runs, driver, session, requests, *_ = execution
     _, skill = await create_skill(driver)
     owner = {}
+    main_requests = []
 
     async def respond(payload):
-        if len(requests) == 1:
+        if "task_constraint" in json.dumps(payload.get("response_format", {})):
+            return json_stream(decision("question"))
+        main_requests.append(payload)
+        if len(main_requests) == 1:
             current = await runs.get(owner["run_id"])
             await RunInputService(runs.database).submit(
                 current.id,
@@ -116,25 +124,51 @@ async def test_selected_skill_loads_at_the_steering_boundary(execution):
     await driver.execute(await runs.claim("steer-worker"))
     final = await runs.get(owner["run_id"])
     assert final.status == "succeeded" and final.generation == 2
-    assert len(requests) == 2
-    assert "amber invariant" not in system_text(requests[0])
-    assert "amber invariant" in system_text(requests[1])
+    assert len(main_requests) == 2
+    assert "amber invariant" not in system_text(main_requests[0])
+    assert "amber invariant" in system_text(main_requests[1])
 
 
 async def test_selected_skill_is_scoped_to_main_agent_not_delegated_reports(execution):
     runs, driver, session, requests, *_ = execution
     _, skill = await create_skill(driver)
+    child_requests = []
+    main_requests = []
+
+    async def respond(payload):
+        if "task_constraint" in json.dumps(payload.get("response_format", {})):
+            return json_stream(decision("question"))
+        if "Do not assume access to the parent conversation" in system_text(payload):
+            child_requests.append(payload)
+            return chat_stream()
+        main_requests.append(payload)
+        if len(main_requests) == 1:
+            return tool_stream(
+                [
+                    (
+                        "start_agent_task",
+                        {
+                            "title": "Focused analysis",
+                            "purpose": "analysis",
+                            "task": "Inspect the task without inheriting selected parent skills.",
+                            "acceptance_criteria": ["Return supported findings."],
+                        },
+                    )
+                ]
+            )
+        return await settle_tasks(execution, payload)
+
+    transport(execution, respond)
     accepted = await runs.create_turn(
         session,
-        TurnCreate(input={**selected_input(skill["id"]), "mentioned_agents": ["researcher"]}),
+        TurnCreate(input=selected_input(skill["id"])),
         "with-specialist",
     )
     await driver.execute(await runs.claim("specialist-worker"))
     assert (await runs.get(accepted.body["run_id"])).status == "succeeded"
-    assert len(requests) == 2
-    assert "Do not assume access to the parent conversation" in system_text(requests[0])
-    assert "amber invariant" not in system_text(requests[0])
-    assert "amber invariant" in system_text(requests[1])
+    assert child_requests
+    assert all("amber invariant" not in system_text(item) for item in child_requests)
+    assert "amber invariant" in system_text(main_requests[0])
 
 
 async def test_selected_skill_is_rebuilt_from_history_until_context_is_cleared(execution):

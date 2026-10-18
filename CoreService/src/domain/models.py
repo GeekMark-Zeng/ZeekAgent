@@ -16,7 +16,6 @@ class Limits(StrictModel):
     subagents_per_run: PositiveInt = 5
     concurrent_model_requests: PositiveInt = 10
     tool_timeout_seconds: PositiveInt = 120
-    run_active_seconds: PositiveInt = 3600
     event_retention_days: PositiveInt = 7
     checkpoints_per_thread: PositiveInt = 100
     database_backups: PositiveInt = 5
@@ -34,7 +33,6 @@ class MemorySettings(StrictModel):
     extraction_model_ref: str | None = None
     top_k: PositiveInt = 5
     retrieval_enabled: bool = True
-    max_injected_tokens: PositiveInt = 2048
 
 
 class Diagnostic(StrictModel):

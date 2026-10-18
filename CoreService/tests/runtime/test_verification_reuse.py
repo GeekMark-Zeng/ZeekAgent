@@ -10,7 +10,7 @@ from tests.runtime.test_delegation import transport
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_mutations import services
 from tests.runtime.test_file_tools import tool_stream
-from tests.runtime.test_intent_pipeline import json_stream
+from tests.runtime.test_intent_pipeline import decision, json_stream
 from tests.runtime.test_shell_tools import approve, python_command
 from tests.runtime.test_verification_graph import report
 from tests.runtime.test_verification_pipeline import configure, schema_name, start
@@ -32,7 +32,6 @@ async def test_verifier_can_cite_parent_test_only_while_its_workspace_snapshot_i
         checks=[
             {
                 "name": "tests",
-                "agent": "tester",
                 "stage": "test",
                 "requires_process": True,
                 "instructions": "Verify the current app.py assertion and cite its process.",
@@ -40,7 +39,7 @@ async def test_verifier_can_cite_parent_test_only_while_its_workspace_snapshot_i
         ],
     )
     await MemoryService(runs.database, driver.connections.store).initialize()
-    for name, role in [("deepbuild", "main"), ("tester", "sub")]:
+    for name, role in [("deepbuild", "main")]:
         await AgentService(runs.database, driver.settings).create(
             AgentCreate.model_validate(
                 {
@@ -65,6 +64,8 @@ async def test_verifier_can_cite_parent_test_only_while_its_workspace_snapshot_i
 
     async def respond(payload):
         nonlocal implementation_calls, parent_process_id, offered
+        if schema_name(payload) == "IntentDecision":
+            return json_stream(decision())
         if schema_name(payload) == "VerificationReport":
             offered = offered or "Reusable implementation command evidence" in json.dumps(
                 payload["messages"]

@@ -48,7 +48,7 @@ async def validate_build_workflow(
             elif isinstance(node, AgentNode):
                 has_agents = True
                 unsupported = sorted(set(node.tools) - WORKFLOW_READ_TOOLS)
-                if unsupported or bindings.agent_mcp.get(name) or bindings.delegates.get(name):
+                if unsupported or bindings.agent_mcp.get(name):
                     details.update(
                         required_capability="scoped_workflow_agent", unsupported_tools=unsupported
                     )

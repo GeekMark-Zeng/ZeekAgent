@@ -3,10 +3,9 @@
 import asyncio
 from collections.abc import Callable
 
-from langchain_core.messages import AIMessage, HumanMessage
-
 from zeekagent.application.embedding_tests import EmbeddingTests
 from zeekagent.application.jobs import JobLease, JobService
+from zeekagent.application.provider_capability_probe import probe_capabilities
 from zeekagent.application.providers import ProviderService
 from zeekagent.config import AppSettings
 from zeekagent.configuration.model_selection import ModelResolver
@@ -17,7 +16,6 @@ from zeekagent.domain.providers import ModelBinding, ProviderTest
 from zeekagent.integrations.models import ModelAuthorizer, ModelFactory
 from zeekagent.integrations.provider_failures import provider_failure_diagnostic
 from zeekagent.persistence.transactions import MutationResult
-from zeekagent.runtime.model_observer import reported_usage
 from zeekagent.runtime.policy import ModelTargetPolicy
 
 
@@ -110,30 +108,19 @@ class ProviderTests:
                 )
             return await self.embedding_tests.execute(lease)
         payload = ProviderProbePayload.model_validate(lease.payload)
-        binding = payload.binding.model_copy(
-            update={
-                "profile": payload.binding.profile.model_copy(
-                    update={"max_output_tokens": min(32, payload.binding.profile.max_output_tokens)}
-                )
-            }
-        )
+        binding = payload.binding
         try:
             async with self.capacity:
                 async with self.factory_builder(self.policy.authorize).open(
                     binding, timeout_seconds=payload.timeout_seconds
                 ) as model:
-                    response = await model.ainvoke([HumanMessage(content="Reply with OK.")])
-            if not isinstance(response, AIMessage):
-                raise ServiceError(
-                    ErrorCode.DEPENDENCY_UNAVAILABLE,
-                    "The provider returned no assistant message.",
-                    503,
-                )
+                    result = await probe_capabilities(model)
             return ProviderTestJobResult(
                 provider_id=payload.provider_id,
                 test_kind="chat",
                 valid=True,
-                usage=reported_usage(response),
+                usage=result.usage,
+                diagnostics=result.diagnostics,
             )
         except Exception as error:
             diagnostic = provider_failure_diagnostic(error) or Diagnostic(

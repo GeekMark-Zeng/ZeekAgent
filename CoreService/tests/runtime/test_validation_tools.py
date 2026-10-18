@@ -120,7 +120,6 @@ async def test_validation_receipt_records_the_fixed_candidate_when_live_source_c
     check = VerificationCheck(
         name="fixed-input-test",
         stage="test",
-        agent="tester",
         instructions="Run the selected check.",
         requires_process=True,
     )

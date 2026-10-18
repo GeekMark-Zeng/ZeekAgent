@@ -2,7 +2,7 @@
 
 import json
 
-from tests.integrations.test_models import chat_stream
+from tests.runtime.task_responses import settle_tasks
 from tests.runtime.test_delegation import transport
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
@@ -35,15 +35,17 @@ async def test_readonly_delegation_does_not_advertise_a_shell(execution, tmp_pat
             return tool_stream(
                 [
                     (
-                        "delegate_task",
+                        "start_agent_task",
                         {
-                            "agent": "tester",
                             "task": "Inspect test readiness",
+                            "title": "tester",
+                            "purpose": "analysis",
+                            "acceptance_criteria": ["Return the bounded assigned result."],
                         },
                     )
                 ]
             )
-        return chat_stream()
+        return await settle_tasks(execution, payload)
 
     transport(execution, respond)
     run = await accept(runs, session)
@@ -56,4 +58,6 @@ async def test_readonly_delegation_does_not_advertise_a_shell(execution, tmp_pat
         in json.dumps(payload["messages"][0]["content"])
     )
     assert "run_shell" not in {tool["function"]["name"] for tool in child["tools"]}
-    assert "whole-workspace write scope" in json.dumps(child["messages"][0]["content"])
+    assert "Analysis and verification tasks cannot change source files" in json.dumps(
+        child["messages"][0]["content"]
+    )

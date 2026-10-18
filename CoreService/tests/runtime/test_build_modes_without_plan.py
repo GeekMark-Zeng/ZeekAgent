@@ -7,7 +7,7 @@ from tests.integrations.test_models import chat_stream
 from tests.runtime.test_delegation import transport
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import workspace_session
-from tests.runtime.test_intent_pipeline import json_stream
+from tests.runtime.test_intent_pipeline import decision, json_stream
 from zeekagent.builtin.agents import definitions
 from zeekagent.domain.commands import ARGUMENTS
 from zeekagent.domain.runs import TurnCreate
@@ -22,7 +22,10 @@ def test_catalog_has_no_plan_mode_or_planner_specialist():
     }
     assert not {"plan", "planner"}.intersection(agents)
     assert "plan" not in ARGUMENTS
-    assert all(not {"plan", "planner"}.intersection(agent.sub_agents) for agent in agents.values())
+    assert all(
+        not {"plan", "planner"}.intersection(agent.delegation.template_refs)
+        for agent in agents.values()
+    )
 
 
 def test_dot_plan_files_have_no_implicit_write_permission(tmp_path):
@@ -44,12 +47,17 @@ async def test_discussion_request_returns_directly_without_a_planning_stage(exec
         if len(requests) == 1:
             return json_stream(
                 {
-                    "intent": "question",
-                    "complexity": "moderate",
+                    **decision("question", "moderate"),
                     "estimated_files": 0,
                     "needs_verification": False,
-                    "suggested_sub_agents": [],
                     "reason": "The user requested discussion without implementation.",
+                    "task_constraint": {
+                        "action": "restrict",
+                        "evidence": "do not implement it",
+                        "write_scope": {"allow": [], "deny": []},
+                        "release_ids": [],
+                        "question": "",
+                    },
                 }
             )
         return chat_stream()

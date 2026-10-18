@@ -28,7 +28,10 @@ class EncodedReadFileInput(StrictModel):
             if any(
                 value is not None for value in (self.offset, self.max_bytes, self.expected_digest)
             ):
-                raise ValueError("Byte offsets and expected_digest require base64 encoding.")
+                raise ValueError(
+                    "Byte offsets and expected_digest require base64 encoding. "
+                    "For UTF-8 text use start_line and max_lines, not offset or max_bytes."
+                )
         elif self.start_line is not None or self.max_lines is not None:
             raise ValueError("Line pagination requires UTF-8 encoding.")
         return self

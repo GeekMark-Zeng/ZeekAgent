@@ -1,11 +1,11 @@
 ---
 status: current
-reviewed: 2026-10-13
+reviewed: 2026-10-18
 ---
 
 # Provider、模型与 SDK：当前实现
 
-状态：当前实现。核对日期：2026-10-13。此页区分目录登记、依赖安装、配置授权、凭据可用和真实模型验证；各Provider接入阶段的旧目录计数不代表当前目录。
+状态：当前实现。核对日期：2026-10-18。此页区分目录登记、依赖安装、配置授权、凭据可用和真实模型验证；各Provider接入阶段的旧目录计数不代表当前目录。
 
 ## 目录、配置与可调用状态
 
@@ -103,3 +103,7 @@ Provider删除检查当前配置默认值、会话模型引用、Agent绑定、�
 | [provider_failures.py](../../../CoreService/src/integrations/provider_failures.py) | 安全错误分类 |
 
 真实SDK进程加模拟HTTP只证明适配链，不能写成供应商真实账号通过。Apple需受支持macOS/AppleSilicon/系统模型；Windows成功也不等于所有Linux/macOS锁、云身份、Docker或包装sidecar实机通过。真实端点、部署、费用/配额和模型版本见[账号验收矩阵](../../verification/provider-acceptance.md)、[人工验收](../../verification/core-service/user-acceptance.md)。本次文档整理没有调用真实付费模型。
+
+## 2026-10-18 能力组合与 SDK 更新
+
+全部内置接入使用统一的保守能力策略，服务商测试覆盖工具续轮和结构化校验；70 份 SDK 锁及主服务 SDK 已刷新，冻结环境保留。策略、版本清单、错误字段及验证边界见[能力组合与 SDK 升级](provider-capability-compatibility.md)。

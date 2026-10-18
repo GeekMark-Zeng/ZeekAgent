@@ -10,6 +10,20 @@ import pytest
 from zeekagent.integrations.native_process import NativeExecutor, process_environment
 
 
+async def test_process_without_a_deadline_requires_an_owned_stop_event(tmp_path):
+    async def sink(stream, data):
+        raise AssertionError("Invalid execution must not start a process.")
+
+    with pytest.raises(ValueError, match="positive"):
+        await NativeExecutor().run(
+            [sys.executable, "-c", "print('must not start')"],
+            tmp_path,
+            sink,
+            timeout_seconds=None,
+            max_output_bytes=100,
+        )
+
+
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows Job Object admission")
 async def test_tree_admission_failure_does_not_launch_user_command(tmp_path, monkeypatch):
     marker = tmp_path / "should-not-exist"
@@ -82,7 +96,7 @@ async def test_termination_kills_descendants_before_they_write(tmp_path, cause):
             [sys.executable, "-c", root_code],
             tmp_path,
             sink,
-            timeout_seconds=0.6 if cause == "timeout" else 10,
+            timeout_seconds=0.6 if cause == "timeout" else None if cause == "stop" else 10,
             max_output_bytes=65536,
             stop=stop,
         )

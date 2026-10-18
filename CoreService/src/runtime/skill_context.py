@@ -69,7 +69,18 @@ class SkillContext:
 
     async def available(self) -> list[Skill]:
         binding = self.configuration.agent_binding
-        if binding is None or not binding.definition.skills or not self.configuration.skills:
+        definition = self.configuration.execution_definition
+        if self.configuration.task_binding is not None:
+            from zeekagent.domain.task_execution import TaskExecutionBinding
+
+            task_binding = TaskExecutionBinding.model_validate(self.configuration.task_binding)
+            binding = task_binding.template or self.configuration.parent_agent_binding
+        if (
+            binding is None
+            or definition is None
+            or not definition.skills
+            or not self.configuration.skills
+        ):
             return []
         await self.policy.current_limit()
         current = Agent.model_validate((await self.policy.catalog.row(binding.id))["snapshot_json"])
@@ -83,7 +94,7 @@ class SkillContext:
             skill = Skill.model_validate(value)
             if (
                 skill.enabled
-                and matches(skill, binding.definition.skills)
+                and matches(skill, definition.skills)
                 and matches(skill, references)
                 and skill.id in live
                 and live[skill.id].enabled

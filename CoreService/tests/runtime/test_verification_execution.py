@@ -8,6 +8,7 @@ from tests.integrations.test_models import chat_stream
 from tests.runtime.test_delegation import transport
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import tool_stream
+from tests.runtime.test_intent_pipeline import decision as intent_decision
 from tests.runtime.test_intent_pipeline import json_stream
 from tests.runtime.test_shell_tools import python_command
 from tests.runtime.test_verification_graph import report
@@ -22,6 +23,7 @@ from tests.runtime.test_verification_pipeline import configure, schema_name, sta
         ("ultrabuild", "workspace_full", "reject", 0, False, False),
         ("deepbuild", "full", "approve", 1, False, False),
         ("deepbuild", "full", "approve", 0, True, False),
+        pytest.param("deepbuild", "full", "approve", 0, "inputs", False, id="changed-input-scope"),
         pytest.param("deepbuild", "full", "approve", 0, False, True, id="changed-input"),
     ],
 )
@@ -58,7 +60,6 @@ async def test_unavailable_validation_is_coordinated_without_spending_a_repair(
         checks=[
             {
                 "name": "tests",
-                "agent": "tester",
                 "stage": "test",
                 "requires_process": True,
                 "instructions": "Run the relevant assertion and cite its process.",
@@ -80,6 +81,8 @@ async def test_unavailable_validation_is_coordinated_without_spending_a_repair(
 
     async def respond(payload):
         nonlocal initialized, coordinated
+        if schema_name(payload) == "IntentDecision":
+            return json_stream(intent_decision())
         messages = payload["messages"]
         text = json.dumps(messages)
         if not initialized:
@@ -109,7 +112,9 @@ async def test_unavailable_validation_is_coordinated_without_spending_a_repair(
                     "ask_user",
                 }
                 arguments = {"command": command}
-                if alter_command:
+                if alter_command == "inputs":
+                    arguments["input_paths"] = ["unrelated.txt"]
+                elif alter_command:
                     arguments["command"] = python_command(
                         'from pathlib import Path; Path("unrelated.txt").touch()'
                     )

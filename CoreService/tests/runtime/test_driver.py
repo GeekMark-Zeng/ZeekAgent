@@ -33,8 +33,10 @@ async def execution(tmp_path):
     await connections.open()
     assert connections.business is not None
     definition = binding("openai_chat").provider.model_dump(mode="json")
+    # Execution fixtures need room for the full tool catalog, examples and multi-step receipts.
+    # Context-limit tests configure their own smaller windows explicitly.
     definition["model_profiles"][0]["context_window_tokens"] = (
-        16384 + definition["model_profiles"][0]["max_output_tokens"]
+        32768 + definition["model_profiles"][0]["max_output_tokens"]
     )
     config = {
         "settings": {"default_model_ref": "test/test-model"},
@@ -60,7 +62,16 @@ async def execution(tmp_path):
     requests = []
 
     def handle(request):
-        requests.append(json.loads(request.content))
+        payload = json.loads(request.content)
+        if "task_constraint" in json.dumps(payload.get("response_format", {})):
+            from tests.runtime.test_intent_pipeline import decision, json_stream
+
+            return httpx2.Response(
+                200,
+                headers={"Content-Type": "text/event-stream"},
+                content=json_stream(decision("question")).encode(),
+            )
+        requests.append(payload)
         return httpx2.Response(
             200, headers={"Content-Type": "text/event-stream"}, content=chat_stream().encode()
         )

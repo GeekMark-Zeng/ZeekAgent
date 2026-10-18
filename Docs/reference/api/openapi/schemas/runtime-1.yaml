@@ -16,6 +16,7 @@ JobStatus:
   enum:
   - queued
   - running
+  - cancelling
   - waiting_approval
   - succeeded
   - failed
@@ -36,10 +37,6 @@ Limits:
       type: integer
       minimum: 1
       default: 120
-    run_active_seconds:
-      type: integer
-      minimum: 1
-      default: 3600
     event_retention_days:
       type: integer
       minimum: 1
@@ -87,17 +84,14 @@ MemorySettings:
     retrieval_enabled:
       type: boolean
       default: true
-    max_injected_tokens:
-      type: integer
-      minimum: 1
-      default: 2048
     embedding_provider_ref:
       anyOf:
       - type: string
         minLength: 1
       - type: 'null'
       default: null
-      description: Service-level reference to an enabled user provider with an embedding profile.
+      description: Service-level reference to an enabled user provider with an embedding
+        profile.
   additionalProperties: false
 ServiceSettings:
   type: object
@@ -129,7 +123,8 @@ ServiceSettings:
         minLength: 1
       - type: 'null'
       default: null
-      description: Service default used after turn, session, agent, and workspace model preferences.
+      description: Service default used after turn, session, agent, and workspace
+        model preferences.
     allowed_origins:
       type: array
       items:
@@ -145,7 +140,8 @@ ServiceSettings:
       $ref: ../openapi.yaml#/components/schemas/WorkingCopySettings
     forks:
       $ref: ../openapi.yaml#/components/schemas/ForkSettings
-      description: Service-level fork limits. Only user configuration may set these limits.
+      description: Service-level fork limits. Only user configuration may set these
+        limits.
     context:
       $ref: ../openapi.yaml#/components/schemas/ContextSettings
     installations:
@@ -156,7 +152,8 @@ ServiceSettings:
         type: string
       - type: 'null'
       default: deepbuild
-      description: Effective new-session mode. Unset or cleared configuration uses DeepBuild.
+      description: Effective new-session mode. Unset or cleared configuration uses
+        DeepBuild.
       title: Default Agent
   required:
   - id
@@ -184,7 +181,8 @@ SettingsPatch:
       - type: string
         minLength: 1
       - type: 'null'
-      description: Omit to keep the current default; null clears it for subsequent turns.
+      description: Omit to keep the current default; null clears it for subsequent
+        turns.
     allowed_origins:
       type: array
       items:
@@ -196,7 +194,8 @@ SettingsPatch:
       $ref: ../openapi.yaml#/components/schemas/WorkingCopySettings
     forks:
       $ref: ../openapi.yaml#/components/schemas/ForkSettings
-      description: Service-level fork limits. Only user configuration may set these limits.
+      description: Service-level fork limits. Only user configuration may set these
+        limits.
     context:
       $ref: ../openapi.yaml#/components/schemas/ContextSettings
     installations:
@@ -207,7 +206,8 @@ SettingsPatch:
         type: string
       - type: 'null'
       default: null
-      description: Omit to preserve the preference; null restores the built-in DeepBuild default.
+      description: Omit to preserve the preference; null restores the built-in DeepBuild
+        default.
       title: Default Agent
   additionalProperties: false
   minProperties: 1
@@ -275,8 +275,8 @@ Capabilities:
       type: array
       items:
         type: string
-      description: Operation identifiers implemented by this service build; backend availability remains
-        separate.
+      description: Operation identifiers implemented by this service build; backend
+        availability remains separate.
   required:
   - api_version
   - workflow_node_types
@@ -645,8 +645,7 @@ TurnCreate:
       content_blocks:
       - type: text
         text: Review this module.
-      mentioned_agents:
-      - code-reviewer
+      mentioned_agents: []
     mode: deepbuild
     busy_action: queue
 TurnRetry:
@@ -669,7 +668,8 @@ Run:
     awaiting_children:
       type: boolean
       default: false
-      description: The coordinator waits for background child progress; this run remains active.
+      description: The coordinator waits for background child progress; this run remains
+        active.
     id:
       type: string
       description: Opaque resource identifier.
@@ -689,6 +689,10 @@ Run:
       $ref: ../openapi.yaml#/components/schemas/Id
     status:
       $ref: ../openapi.yaml#/components/schemas/RunStatus
+    reason:
+      type: string
+      description: Safe public reason for the latest run status; retained across snapshot
+        reloads.
     generation:
       type: integer
       minimum: 1
@@ -709,8 +713,8 @@ Run:
       type: integer
       minimum: 0
       default: 0
-      description: Active runtime accumulated by earlier safe-handoff segments; add elapsed_ms for display
-        only.
+      description: Active runtime accumulated by earlier safe-handoff segments; add
+        elapsed_ms for display only.
     checkpoint_ref:
       anyOf:
       - $ref: ../openapi.yaml#/components/schemas/CheckpointRef
@@ -781,97 +785,147 @@ Run:
   - phases
   additionalProperties: true
 Invocation:
-  type: object
+  additionalProperties: false
   properties:
     id:
-      type: string
-      description: Opaque resource identifier.
       minLength: 1
+      title: Id
+      type: string
     version:
-      type: integer
+      default: 1
       minimum: 1
+      title: Version
+      type: integer
     created_at:
-      type: string
       format: date-time
+      title: Created At
+      type: string
     updated_at:
-      type: string
       format: date-time
+      title: Updated At
+      type: string
     run_id:
-      $ref: ../openapi.yaml#/components/schemas/Id
+      minLength: 1
+      title: Run Id
+      type: string
     parent_id:
       anyOf:
-      - $ref: ../openapi.yaml#/components/schemas/Id
+      - minLength: 1
+        type: string
       - type: 'null'
+      default: null
+      title: Parent Id
     kind:
-      type: string
       enum:
       - main_agent
       - subagent
+      - command_check
       - workflow
+      title: Kind
+      type: string
     agent_ref:
       anyOf:
       - type: string
       - type: 'null'
+      default: null
+      title: Agent Ref
+    task_id:
+      anyOf:
+      - type: string
+      - type: 'null'
+      default: null
+      title: Task Id
+    title:
+      anyOf:
+      - type: string
+      - type: 'null'
+      default: null
+      title: Title
     depth:
-      type: integer
+      default: 0
       minimum: 0
-    generation:
+      title: Depth
       type: integer
+    generation:
       minimum: 1
+      title: Generation
+      type: integer
     status:
-      $ref: ../openapi.yaml#/components/schemas/RunStatus
+      default: running
+      enum:
+      - queued
+      - running
+      - waiting_approval
+      - waiting_input
+      - paused
+      - cancelling
+      - cancelled
+      - failed
+      - succeeded
+      - recovery_required
+      title: Status
+      type: string
     model_ref:
       anyOf:
       - type: string
       - type: 'null'
+      default: null
+      title: Model Ref
     summary:
       anyOf:
       - type: string
       - type: 'null'
+      default: null
+      title: Summary
+    structured_result:
+      anyOf:
+      - additionalProperties:
+          $ref: ../openapi.yaml#/components/schemas/JsonValue
+        type: object
+      - type: 'null'
+      default: null
+      title: Structured Result
     artifact_ids:
-      type: array
       items:
-        $ref: ../openapi.yaml#/components/schemas/Id
+        type: string
+      title: Artifact Ids
+      type: array
     usage:
       $ref: ../openapi.yaml#/components/schemas/Usage
     debug_capabilities:
-      type: array
       items:
-        type: string
         enum:
         - events
         - context
         - state
         - node_breakpoints
-    structured_result:
-      type:
-      - object
-      - 'null'
-      additionalProperties: true
-      default: null
+        type: string
+      title: Debug Capabilities
+      type: array
   required:
   - id
-  - version
   - created_at
   - updated_at
   - run_id
-  - parent_id
   - kind
-  - depth
   - generation
-  - status
-  - usage
-  - debug_capabilities
-  additionalProperties: true
+  title: Invocation
+  type: object
 Attempt:
   type: object
   properties:
+    output_performance:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/ModelOutputPerformance
+      - type: 'null'
+      description: Final local model timing and output measurement; null when not
+        observed.
     model_ref:
       anyOf:
       - type: string
       - type: 'null'
-      description: Configured model used by this attempt; null for non-model attempts or unavailable model
-        metadata.
+      description: Configured model used by this attempt; null for non-model attempts
+        or unavailable model metadata.
     id:
       type: string
       description: Opaque resource identifier.

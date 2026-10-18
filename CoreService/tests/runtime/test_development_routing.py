@@ -72,7 +72,11 @@ async def test_completed_followup_reuses_bounded_structured_relation_for_retries
     model.generate.assert_awaited_once()
     schema, prepared, prompt = model.generate.call_args.args
     assert schema is DevelopmentRouting and prepared.fallback_bindings == []
-    assert prepared.model_binding.profile.max_output_tokens <= 256
+    assert prepared.model_binding.profile == configuration.model_binding.profile
+    assert (
+        model.generate.call_args.kwargs["output_policy"].tokens(prepared.model_binding.profile)
+        == prepared.model_binding.profile.max_output_tokens
+    )
     assert "Implement the game" in prompt and "Repair the game keys" in prompt
 
 
@@ -84,7 +88,7 @@ async def test_uncertain_relation_never_silently_starts_a_new_development(
     await completed(runs, session)
     if failure == "timeout":
 
-        async def generate(*args):
+        async def generate(*args, **kwargs):
             await asyncio.sleep(1)
 
         model = SimpleNamespace(generate=generate)

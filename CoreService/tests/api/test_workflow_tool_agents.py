@@ -25,7 +25,7 @@ async def test_workflow_tool_agent_receives_only_its_input_and_applied_guidance(
         "nodes": {
             "generate": {
                 "type": "agent",
-                "agent_ref": "builtin:code-reviewer",
+                "agent_ref": "builtin:deepbuild",
                 "model_ref": None,
                 "input_schema": inputs,
                 "output_schema": outputs,

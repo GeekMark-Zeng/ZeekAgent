@@ -4,7 +4,8 @@ from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_skills import system_text
 from zeekagent.application.contexts import ContextService
-from zeekagent.builtin.coding_prompts import PROMPT_REVISION, ROLES
+from zeekagent.builtin import coding_prompts
+from zeekagent.builtin.coding_prompts import PROMPT_REVISION
 
 
 async def test_builtin_guidance_and_input_breakdown_reach_the_observed_model_call(execution):
@@ -26,7 +27,7 @@ async def test_new_builtin_guidance_does_not_rewrite_an_already_accepted_run(
 ):
     runs, driver, session, requests, _, _ = execution
     old = await accept(runs, session)
-    monkeypatch.setitem(ROLES, "build", "LATER_RELEASE_GUIDANCE")
+    monkeypatch.setattr(coding_prompts, "MAIN", "LATER_RELEASE_GUIDANCE")
     await driver.execute(await runs.claim("worker"))
     assert (await runs.get(old.id)).status == "succeeded"
     assert "LATER_RELEASE_GUIDANCE" not in system_text(requests[-1])

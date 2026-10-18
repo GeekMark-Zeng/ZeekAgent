@@ -34,10 +34,17 @@ def fail_then_resume(execution, monkeypatch, *, write=False):
             )
         elif state["fail"]:
             return httpx2.Response(
-                500, json={"error": {"message": "Temporary outage", "type": "server_error"}}
+                state.get("error_status", 500),
+                json={"error": {"message": "Provider failure", "type": "server_error"}},
             )
         else:
-            body = chat_stream()
+            from tests.runtime.test_intent_pipeline import decision, json_stream
+
+            body = (
+                json_stream(decision("question"))
+                if "task_constraint" in json.dumps(requests[-1].get("response_format", {}))
+                else chat_stream()
+            )
         return httpx2.Response(
             200, headers={"Content-Type": "text/event-stream"}, content=body.encode()
         )
@@ -61,6 +68,30 @@ def continuation(run):
         action="continue",
         checkpoint_ref=run.checkpoint_ref,
     )
+
+
+async def test_resumed_failure_retains_latest_reason_in_run_and_snapshot(execution, monkeypatch):
+    from zeekagent.application.run_snapshots import RunSnapshotService
+
+    runs, driver, session, *_ = execution
+    state = fail_then_resume(execution, monkeypatch)
+    initial = await accept(runs, session)
+    await driver.execute(await runs.claim("first-failure"))
+    paused = await runs.get(initial.id)
+    assert paused.status == "paused"
+    assert "server error" in paused.model_dump().get("reason", "")
+    state["error_status"] = 400
+    await RunContinuationService(runs, driver.connections.saver).resume(
+        paused.id, continuation(paused), paused.version, "resume-before-invalid-request"
+    )
+    await driver.execute(await runs.claim("second-failure"))
+    final = await runs.get(initial.id)
+    assert final.status == "failed"
+    expected = "The provider rejected the request parameters."
+    assert expected in final.reason
+    snapshot = await RunSnapshotService(runs.database).capture(final.id)
+    assert snapshot.run.reason == final.reason
+    assert final.phases[-1].reason == final.reason
 
 
 @pytest.mark.parametrize("write", [False, True])

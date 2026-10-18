@@ -38,7 +38,12 @@ async def owned_checkpoint(tmp_path):
         repository = AgentTaskRepository(database, "development-test")
         task = await repository.create(
             "task",
-            AgentTaskContract(task="Inspect", acceptance_criteria=["Return facts"]),
+            AgentTaskContract(
+                task="Inspect",
+                acceptance_criteria=["Return facts"],
+                title="Focused task",
+                purpose="analysis",
+            ),
             run.body["run_id"],
             1,
         )

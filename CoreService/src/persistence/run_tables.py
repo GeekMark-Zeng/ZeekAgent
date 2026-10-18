@@ -70,6 +70,14 @@ run_inputs = Table(
 )
 Index("ix_zeek_run_inputs_pending", run_inputs.c.run_id, run_inputs.c.status)
 
+task_constraints = Table(
+    "zeek_task_constraints",
+    metadata,
+    Column("scope_id", String, primary_key=True),
+    Column("session_id", String, ForeignKey("zeek_sessions.id"), nullable=False),
+    Column("snapshot_json", JSON, nullable=False),
+)
+
 run_questions = Table(
     "zeek_run_questions",
     metadata,

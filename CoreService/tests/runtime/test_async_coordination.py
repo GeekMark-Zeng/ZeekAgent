@@ -3,8 +3,6 @@
 import asyncio
 import json
 
-import pytest
-
 from tests.integrations.test_models import chat_stream
 from tests.runtime.background_runs import finish_background_run
 from tests.runtime.test_delegation import transport
@@ -40,9 +38,10 @@ async def test_parent_waits_for_children_without_a_user_question_or_repeated_mod
                     (
                         "start_agent_task",
                         {
-                            "agent": "researcher",
                             "task": "Inspect an independent interface",
                             "acceptance_criteria": ["Return supported interface findings"],
+                            "title": "researcher",
+                            "purpose": "analysis",
                         },
                     )
                 ]
@@ -72,8 +71,7 @@ async def test_parent_waits_for_children_without_a_user_question_or_repeated_mod
             await driver.task_scheduler.close()
 
 
-@pytest.mark.parametrize("execution_mode", ["sync", "async"])
-async def test_specialist_modes_share_durable_task_execution(execution, tmp_path, execution_mode):
+async def test_generic_tasks_share_durable_task_execution(execution, tmp_path):
     runs, driver, *_ = execution
     session = await workspace_session(execution, tmp_path / "project", "ultrabuild")
     accepted = await accept(runs, session)
@@ -91,11 +89,12 @@ async def test_specialist_modes_share_durable_task_execution(execution, tmp_path
             return tool_stream(
                 [
                     (
-                        "delegate_task",
+                        "start_agent_task",
                         {
-                            "agent": "researcher",
                             "task": "Inspect the interface",
-                            "execution_mode": execution_mode,
+                            "title": "researcher",
+                            "purpose": "analysis",
+                            "acceptance_criteria": ["Return the bounded assigned result."],
                         },
                     )
                 ]
@@ -144,7 +143,9 @@ async def test_specialist_modes_share_durable_task_execution(execution, tmp_path
             await driver.task_scheduler.close()
 
 
-async def test_synchronous_specialist_reads_current_main_implementation(execution, tmp_path):
+async def test_admitted_task_reads_current_main_implementation(execution, tmp_path):
+    from tests.runtime.task_responses import settle_tasks
+
     runs, driver, *_ = execution
     session = await workspace_session(execution, tmp_path / "project", "ultrabuild")
     accepted = await accept(runs, session)
@@ -176,19 +177,22 @@ async def test_synchronous_specialist_reads_current_main_implementation(executio
             return tool_stream(
                 [
                     (
-                        "delegate_task",
+                        "start_agent_task",
                         {
-                            "agent": "code-reviewer",
                             "task": "Read implementation.txt and report its content",
+                            "title": "Inspect the implementation",
+                            "purpose": "analysis",
+                            "acceptance_criteria": ["Return the bounded assigned result."],
                         },
                     )
                 ]
             )
-        return chat_stream()
+        return await settle_tasks(execution, payload)
 
     transport(execution, respond)
     try:
         await asyncio.wait_for(driver.execute(await runs.claim("current-report-baseline")), 30)
+        await finish_background_run(runs, driver, accepted.id)
         assert len(observed) == 1
         assert "current implemented behavior" in observed[0]
         assert (await runs.get(accepted.id)).status == "succeeded"

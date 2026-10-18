@@ -65,6 +65,13 @@ async def test_queued_mode_switch_reuses_goal_and_freezes_new_execution_without_
     assert frozen.model_binding == original.model_binding
     assert frozen.limits == original.limits
     assert frozen.execution_mode == original.execution_mode
+    assert {
+        "get_module_pipeline",
+        "publish_module_delivery",
+        "accept_module_delivery",
+        "repair_module_deliveries",
+    } <= set(frozen.tool_permissions["agent"]["allowed_tools"])
+    assert "configure_module_pipeline" not in frozen.tool_permissions["agent"]["allowed_tools"]
     assert await runs.configuration(source.id) == original
     replay = await service.request(source.id, request, source.version, "switch")
     await service.advance(source.id)
@@ -322,10 +329,30 @@ async def test_handoff_keeps_custom_readonly_ceiling_and_explicit_specialist_req
             {
                 "write_scope": {"scope": "user"},
                 "definition": {
+                    "name": "handoff-review",
+                    "type": "sub",
+                    "description": "Explicit read-only handoff template.",
+                    "system_prompt": "Review the assigned evidence and return supported findings.",
+                    "permission": "workspace_readonly",
+                    "tools": ["read_file"],
+                },
+            }
+        ),
+        "handoff-review",
+    )
+    await AgentService(runs.database, driver.settings).create(
+        AgentCreate.model_validate(
+            {
+                "write_scope": {"scope": "user"},
+                "definition": {
                     "name": "deepbuild",
                     "type": "main",
                     "extends": "builtin",
                     "permission": "workspace_readonly",
+                    "delegation": {
+                        "enabled": True,
+                        "template_refs": ["user:handoff-review"],
+                    },
                 },
             }
         ),
@@ -337,14 +364,17 @@ async def test_handoff_keeps_custom_readonly_ceiling_and_explicit_specialist_req
             mode="deepbuild",
             input={
                 "content_blocks": [{"type": "text", "text": "Review this task"}],
-                "mentioned_agents": ["code-reviewer"],
+                "mentioned_agents": ["user:handoff-review"],
             },
         ),
         "source",
     )
     source = await runs.get(accepted.body["run_id"])
     original = await runs.configuration(source.id)
-    assert original.forced_agent_ids
+    from zeekagent.runtime.requested_tasks import requested_task_set
+
+    original_tasks = await requested_task_set(runs.database, source, original)
+    assert original_tasks.targets == ["user:handoff-review"]
     service = ModeSwitchService(runs, driver.connections.saver, driver)
     await service.request(
         source.id,
@@ -357,9 +387,19 @@ async def test_handoff_keeps_custom_readonly_ceiling_and_explicit_specialist_req
         "switch",
     )
     await service.advance(source.id)
-    frozen = await runs.configuration((await service.get(source.id)).target_run_id)
+    target = await runs.get((await service.get(source.id)).target_run_id)
+    frozen = await runs.configuration(target.id)
     assert frozen.tool_permissions["agent"]["permission"] == "workspace_readonly"
-    assert frozen.forced_agent_ids == original.forced_agent_ids
+    assert {
+        "configure_module_pipeline",
+        "get_module_pipeline",
+        "publish_module_delivery",
+        "accept_module_delivery",
+        "repair_module_deliveries",
+    } <= set(frozen.tool_permissions["agent"]["allowed_tools"])
+    assert (
+        await requested_task_set(runs.database, target, frozen)
+    ).targets == original_tasks.targets
 
 
 async def test_mode_switch_keeps_cumulative_time_and_repair_budget_across_segments(execution):
@@ -381,6 +421,19 @@ async def test_mode_switch_keeps_cumulative_time_and_repair_budget_across_segmen
             source.generation,
             PhaseSummary(phase="fix", status="started", iteration=repairs),
         )
+        await driver.journal.phase(
+            source.id,
+            source.generation,
+            PhaseSummary(
+                phase="verify",
+                status="started",
+                details={
+                    "reports": {},
+                    "recovery_round": 2,
+                    "recovered_failures": ["retained-failure"],
+                },
+            ),
+        )
         current = await runs.get(source.id)
         await service.request(
             source.id,
@@ -395,8 +448,10 @@ async def test_mode_switch_keeps_cumulative_time_and_repair_budget_across_segmen
         await service.advance(source.id)
         target = await runs.get((await service.get(source.id)).target_run_id)
     frozen = await runs.configuration(target.id)
-    assert frozen.prior_active_ms == 1500
+    assert target.prior_elapsed_ms == 1500
     assert frozen.handoff_context["used_repairs"] == 3
+    assert frozen.handoff_context["recovery_round"] == 2
+    assert frozen.handoff_context["recovered_failures"] == ["retained-failure"]
     assert target.elapsed_ms == 0
 
 
@@ -476,7 +531,7 @@ async def test_switching_an_unstarted_handoff_preserves_inherited_evidence(execu
     assert {key: context[key] for key in inherited} == inherited
 
 
-async def test_explicit_runtime_extension_survives_switch_without_resetting_display_time(
+async def test_explicit_continuation_survives_switch_without_resetting_display_time(
     execution, monkeypatch
 ):
     from tests.runtime.test_run_continuation import continuation, fail_then_resume
@@ -507,7 +562,7 @@ async def test_explicit_runtime_extension_survives_switch_without_resetting_disp
     second = await runs.get(target_id)
     assert second.status == "paused" and second.elapsed_ms > 0
     await RunContinuationService(runs, driver.connections.saver).resume(
-        second.id, continuation(second), second.version, "explicit-extension"
+        second.id, continuation(second), second.version, "explicit-continuation"
     )
     second = await runs.get(second.id)
     await service.request(
@@ -522,7 +577,6 @@ async def test_explicit_runtime_extension_survives_switch_without_resetting_disp
     )
     await service.advance(second.id)
     target = await runs.get((await service.get(second.id)).target_run_id)
-    assert (await runs.configuration(target.id)).prior_active_ms == 0
     assert target.prior_elapsed_ms == source.elapsed_ms + second.elapsed_ms
 
 

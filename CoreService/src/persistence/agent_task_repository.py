@@ -96,6 +96,8 @@ class AgentTaskRepository:
         admit: TaskMutation | None = None,
         baseline_snapshot_id: str | None = None,
         managed_by: Literal["coordinator", "verification"] = "coordinator",
+        execution_binding: dict[str, Any] | None = None,
+        command_check: dict[str, Any] | None = None,
     ) -> AgentTask:
         async with self.database.transaction() as transaction:
             connection = transaction.connection
@@ -108,7 +110,7 @@ class AgentTaskRepository:
             )
             if existing is not None:
                 task = matched_task(existing, contract)
-                if task.managed_by != managed_by:
+                if task.managed_by != managed_by or task.command_check != command_check:
                     raise ServiceError(
                         ErrorCode.IDEMPOTENCY_CONFLICT,
                         "A task retry cannot change its acceptance authority.",
@@ -127,7 +129,16 @@ class AgentTaskRepository:
                 contract=contract,
                 admission_digest=content_digest(contract.model_dump(mode="json")),
                 baseline_snapshot_id=baseline_snapshot_id,
+                command_check=command_check,
             )
+            if execution_binding is not None:
+                from zeekagent.domain.task_execution import TaskExecutionBinding
+
+                task.execution_binding = (
+                    TaskExecutionBinding.model_validate(execution_binding)
+                    .for_task(task.id)
+                    .model_dump(mode="json")
+                )
             if admit is not None:
                 await admit(connection, task)
             await connection.execute(
@@ -167,6 +178,25 @@ class AgentTaskRepository:
                     "revision": revision + 1,
                 }
             )
+            if task.contract != previous.contract and task.execution_binding is not None:
+                from zeekagent.domain.task_execution import TaskExecutionBinding
+
+                binding = TaskExecutionBinding.model_validate(task.execution_binding)
+                if (task.contract.purpose, task.contract.template_ref) != (
+                    previous.contract.purpose,
+                    previous.contract.template_ref,
+                ):
+                    raise ServiceError(
+                        ErrorCode.PERMISSION_DENIED,
+                        "A resumed task cannot change its purpose or source.",
+                        403,
+                    )
+                task.execution_binding = TaskExecutionBinding.seal(
+                    {
+                        **binding.model_dump(exclude={"digest"}),
+                        "contract_digest": content_digest(task.contract.model_dump(mode="json")),
+                    }
+                ).model_dump(mode="json")
             if mutation is not None:
                 await mutation(connection, task)
             await connection.execute(

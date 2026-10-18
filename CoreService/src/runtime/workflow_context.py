@@ -10,9 +10,9 @@ from langgraph.runtime import get_runtime
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.workflow_resources import WorkflowDependencies
 from zeekagent.domain.workflows import AgentNode, McpToolNode
-from zeekagent.runtime.delegation import Delegation
 from zeekagent.runtime.file_tools import FileToolMiddleware
 from zeekagent.runtime.model_scope import ModelCallScope
+from zeekagent.runtime.task_executor import TaskExecutor
 from zeekagent.runtime.workflow_agents import WorkflowAgentRunner
 from zeekagent.runtime.workflow_mcp import WorkflowMcpRunner
 
@@ -27,7 +27,7 @@ class WorkflowExecutionContext:
     scope: ModelCallScope
     authorize_version: Callable[[str], Awaitable[None]]
     capacity: asyncio.Semaphore
-    agents: list[Delegation] = field(default_factory=list)
+    agents: list[TaskExecutor] = field(default_factory=list)
     delegate_capacity: asyncio.Semaphore = field(init=False)
 
     def __post_init__(self) -> None:
@@ -66,7 +66,6 @@ class WorkflowExecutionContext:
             payload["input"],
             payload["invocation_id"],
             dependencies.fallbacks.get(name, []) if name in dependencies.models else None,
-            dependencies.delegates.get(name, []),
             dependencies.skills.get(name),
         )
 

@@ -1,0 +1,40 @@
+/api/v1/runs/{run_id}/output-rate:
+  get:
+    tags:
+    - Runs
+    operationId: getRunOutputRate
+    summary: Read local Agent output speed
+    description: Returns a three-second rolling received-output estimate during execution and total output tokens divided by model call time after termination. Omitting invocation_id selects root Agent invocations across this run's generations, excluding children. No live samples are written to the event log.
+    security: []
+    parameters:
+    - name: run_id
+      in: path
+      required: true
+      schema:
+        $ref: ../openapi.yaml#/components/schemas/Id
+    - name: invocation_id
+      in: query
+      required: false
+      description: Exact Agent invocation in this run. Child invocations are never added implicitly.
+      schema:
+        type: string
+    responses:
+      '200':
+        description: Current locally observed rate; unavailable measurements remain null.
+        headers:
+          X-Request-ID:
+            $ref: ../openapi.yaml#/components/headers/RequestId
+          Cache-Control:
+            schema:
+              type: string
+              const: no-store
+        content:
+          application/json:
+            schema:
+              $ref: ../openapi.yaml#/components/schemas/OutputRate
+      '403':
+        $ref: ../openapi.yaml#/components/responses/Error403
+      '404':
+        $ref: ../openapi.yaml#/components/responses/Error404
+      '422':
+        $ref: ../openapi.yaml#/components/responses/Error422

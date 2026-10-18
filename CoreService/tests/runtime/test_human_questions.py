@@ -12,6 +12,7 @@ from tests.integrations.test_models import binding, chat_stream
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import tool_stream
+from tests.runtime.test_intent_pipeline import decision, json_stream
 from tests.session_seeds import seed_session
 from zeekagent.api.app import create_app
 from zeekagent.application.run_collections import RunCollectionService
@@ -41,7 +42,9 @@ async def service(tmp_path):
     async def handle(request):
         requests.append(json.loads(request.content))
         result = (
-            tool_stream(
+            json_stream(decision("question"))
+            if "task_constraint" in json.dumps(requests[-1].get("response_format", {}))
+            else tool_stream(
                 [("ask_user", {"prompt": "Which database?", "options": ["SQLite", "PostgreSQL"]})]
             )
             if len(requests) == 1
@@ -96,7 +99,7 @@ async def test_http_answer_resumes_same_checkpoint_without_asking_twice(service)
     final = await wait_status(client, run["id"], {"succeeded", "failed", "recovery_required"})
     assert final["status"] == "succeeded"
     assert final["generation"] == run["generation"]
-    assert len(requests) == 2
+    assert len(requests) == 3
     tool = next(item for item in requests[-1]["messages"] if item["role"] == "tool")
     assert json.loads(tool["content"])["answer"] == "Use SQLite."
     questions = (await client.get(f"/api/v1/runs/{run['id']}/questions")).json()["items"]
@@ -147,17 +150,18 @@ async def test_invalid_answer_is_rejected_without_consuming_the_question(service
     ] == "pending"
 
 
-async def test_answer_does_not_reset_cumulative_runtime_allowance(execution):
+async def test_answer_resumes_long_running_task_and_preserves_elapsed_time(execution):
     runs, driver, session, requests, *_ = execution
     ticks = [0]
     runs.clock_ns = lambda: ticks[0]
-    driver.settings.limits.run_active_seconds = 6
     credentials = driver.factory_builder(driver.policy.authorize).credentials
 
     async def handle(request):
         requests.append(json.loads(request.content))
         if len(requests) == 1:
             result = tool_stream([("ask_user", {"prompt": "Continue?"})])
+        elif "task_constraint" in json.dumps(requests[-1].get("response_format", {})):
+            result = json_stream(decision("question"))
         else:
             await asyncio.sleep(0.2)
             result = chat_stream()
@@ -170,7 +174,7 @@ async def test_answer_does_not_reset_cumulative_runtime_allowance(execution):
     )
     run = await accept(runs, session)
     claimed = await runs.claim("first")
-    ticks[0] = 2_000_000_000
+    ticks[0] = 4_000_000_000_000
     await driver.execute(claimed)
     current = await runs.get(run.id)
     assert current.status == "waiting_input"
@@ -190,11 +194,12 @@ async def test_answer_does_not_reset_cumulative_runtime_allowance(execution):
     )
     assert await RunContinuationService(runs, driver.connections.saver).queue_answered(run.id)
     resumed = await runs.claim("second")
-    ticks[0] = 7_000_000_000
+    ticks[0] = 8_000_000_000_000
     await driver.execute(resumed)
     final = await runs.get(run.id)
-    assert final.status == "paused"
-    assert final.elapsed_ms >= 6000
+    assert final.status == "succeeded"
+    assert final.elapsed_ms >= 8_000_000
+    assert len(requests) == 3
 
 
 async def test_saved_answer_is_queued_after_service_restart(tmp_path):
@@ -212,7 +217,9 @@ async def test_saved_answer_is_queued_after_service_restart(tmp_path):
     def respond(request):
         requests.append(json.loads(request.content))
         result = (
-            tool_stream([("ask_user", {"prompt": "Which database?"})])
+            json_stream(decision("question"))
+            if "task_constraint" in json.dumps(requests[-1].get("response_format", {}))
+            else tool_stream([("ask_user", {"prompt": "Which database?"})])
             if len(requests) == 1
             else chat_stream()
         )
@@ -258,7 +265,7 @@ async def test_saved_answer_is_queued_after_service_restart(tmp_path):
                 client, run["id"], {"succeeded", "failed", "recovery_required"}
             )
             assert final["status"] == "succeeded"
-            assert len(requests) == 2
+            assert len(requests) == 3
             assert (
                 len((await client.get(f"/api/v1/runs/{run['id']}/questions")).json()["items"]) == 1
             )

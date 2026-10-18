@@ -7,6 +7,7 @@ from weakref import WeakKeyDictionary
 from pydantic import JsonValue
 
 from zeekagent.domain.developments import DevelopmentRouting
+from zeekagent.domain.model_budgets import OutputBudgetPolicy
 from zeekagent.domain.resources import Session
 from zeekagent.domain.runs import RunConfiguration, TurnCreate
 from zeekagent.domain.serialization import canonical_json, content_digest
@@ -48,13 +49,7 @@ async def route_development(
         return ambiguous()
     prepared = configuration.model_copy(
         update={
-            "model_binding": binding.model_copy(
-                update={
-                    "profile": binding.profile.model_copy(
-                        update={"max_output_tokens": min(binding.profile.max_output_tokens, 256)}
-                    )
-                }
-            ),
+            "model_binding": binding,
             "fallback_bindings": [],
         }
     )
@@ -95,7 +90,12 @@ async def route_development(
         async def classify() -> DevelopmentRouting:
             try:
                 async with asyncio.timeout(ROUTING_TIMEOUT_SECONDS):
-                    decision, _usage = await model.generate(DevelopmentRouting, prepared, prompt)
+                    decision, _usage = await model.generate(
+                        DevelopmentRouting,
+                        prepared,
+                        prompt,
+                        output_policy=OutputBudgetPolicy("intent"),
+                    )
                 if decision.confidence < 0.85 or decision.relation == "ambiguous":
                     return ambiguous()
                 if decision.relation == "new" and decision.development_id is not None:

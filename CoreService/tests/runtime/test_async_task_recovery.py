@@ -6,7 +6,7 @@ import json
 from sqlalchemy import select
 
 from tests.integrations.test_models import chat_stream
-from tests.runtime.developer_streams import developer_stream
+from tests.runtime.delivery_streams import delivery_stream
 from tests.runtime.test_delegation import transport
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
@@ -60,7 +60,7 @@ async def test_restart_retains_child_write_then_resumed_main_dispatches_another_
             if filename == "first.txt" and not restarted:
                 written.set()
                 await asyncio.Event().wait()
-            return developer_stream(evidence=f"Created {filename} exactly once.")
+            return delivery_stream(evidence=f"Created {filename} exactly once.")
         tasks = await repository.list()
         for task in tasks:
             if task.status == "succeeded":
@@ -83,11 +83,12 @@ async def test_restart_retains_child_write_then_resumed_main_dispatches_another_
                     (
                         "start_agent_task",
                         {
-                            "agent": "developer",
                             "task": "Create " + filename,
                             "acceptance_criteria": ["Write the assigned file exactly once"],
                             "writable_paths": [filename],
                             "depends_on": [tasks[0].id] if tasks else [],
+                            "title": "developer",
+                            "purpose": "implementation",
                         },
                     )
                 ]
@@ -98,7 +99,9 @@ async def test_restart_retains_child_write_then_resumed_main_dispatches_another_
     await asyncio.wait_for(driver.execute(await runs.claim("before-restart")), 45)
     await asyncio.wait_for(written.wait(), 20)
     initial = (await repository.list())[0]
-    assert project.joinpath("first.txt").read_text() == "first.txt"
+    assert not project.joinpath("first.txt").exists()
+    candidate = driver.settings.data_dir / "task-workspaces" / initial.id / "first.txt"
+    assert candidate.read_text() == "first.txt"
     assert (await runs.get(accepted.id)).awaiting_children
     await driver.task_scheduler.close()
     assert (await runs.get(accepted.id)).status == "recovery_required"
@@ -126,6 +129,7 @@ async def test_restart_retains_child_write_then_resumed_main_dispatches_another_
         assert first.status == "accepted"
         assert first.execution_epoch == initial.execution_epoch + 1
         assert children == ["first.txt", "second.txt"]
+        assert project.joinpath("first.txt").read_text() == "first.txt"
         assert project.joinpath("second.txt").read_text() == "second.txt"
         async with runs.database.engine.connect() as connection:
             writes = list(
@@ -174,9 +178,10 @@ async def test_waiting_parent_releases_the_only_dispatcher_slot_and_stop_settles
                     (
                         "start_agent_task",
                         {
-                            "agent": "researcher",
                             "task": "Investigate an independent interface",
                             "acceptance_criteria": ["Return the supported facts"],
+                            "title": "researcher",
+                            "purpose": "analysis",
                         },
                     )
                 ]
@@ -242,9 +247,10 @@ async def test_late_child_finalization_does_not_seal_the_replacement_invocation(
                     (
                         "start_agent_task",
                         {
-                            "agent": "researcher",
                             "task": "Inspect the interface",
                             "acceptance_criteria": ["Return evidence"],
+                            "title": "researcher",
+                            "purpose": "analysis",
                         },
                     )
                 ]

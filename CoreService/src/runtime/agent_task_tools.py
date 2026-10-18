@@ -3,7 +3,6 @@
 from collections.abc import Awaitable, Callable
 from typing import Annotated, Any, Literal
 
-from langchain_core.tools import StructuredTool
 from langgraph.errors import GraphInterrupt
 from langgraph.types import interrupt
 from pydantic import BaseModel, Field
@@ -12,11 +11,12 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from zeekagent.application.file_mutations import FileMutationCall
 from zeekagent.application.process_records import require_idle_processes
+from zeekagent.domain.agent_task_actions import task_actions
 from zeekagent.domain.agent_tasks import AgentTask, AgentTaskContract
-from zeekagent.domain.developer_reports import DeveloperReport
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.execution import Invocation
 from zeekagent.domain.models import Limits, StrictModel
+from zeekagent.domain.task_reports import DeliveryReport
 from zeekagent.domain.verification import VerificationReport
 from zeekagent.persistence.agent_task_repository import AgentTaskRepository
 from zeekagent.persistence.file_ownership import (
@@ -30,10 +30,11 @@ from zeekagent.persistence.operation_tables import operations
 from zeekagent.runtime.agent_policy import AgentPolicy
 from zeekagent.runtime.agent_task_coordinator import AgentTaskCoordinator
 from zeekagent.runtime.cleanup import complete_cleanup
-from zeekagent.runtime.delegation import AgentAssignment, Delegation
 from zeekagent.runtime.file_tools import FileToolMiddleware
 from zeekagent.runtime.model_scope import ModelCallScope
+from zeekagent.runtime.task_executor import AgentAssignment, TaskExecutor
 from zeekagent.runtime.task_file_policy import task_baseline
+from zeekagent.runtime.tool_contracts import create_runtime_tool
 
 
 class TaskListInput(StrictModel):
@@ -71,6 +72,12 @@ class TaskReviewInput(StrictModel):
 
 class TaskBlockedInput(StrictModel):
     message: Annotated[str, Field(min_length=1, max_length=8192)]
+    reason: Literal["missing_fact", "contract_conflict"] = "missing_fact"
+    conflicting_requirements: list[Annotated[str, Field(min_length=8, max_length=2048)]] = Field(
+        default_factory=list,
+        max_length=8,
+        description="For contract_conflict, quote two distinct requirements from this assignment.",
+    )
 
 
 class TaskMessageInput(StrictModel):
@@ -81,15 +88,21 @@ class TaskMessageInput(StrictModel):
 
 
 def task_view(task: AgentTask, *, details: bool = False) -> dict[str, Any]:
+    from zeekagent.runtime.task_contract_guidance import failure_view
+
     return {
         "task_id": task.id,
         "status": task.status,
         "revision": task.revision,
         "task": task.contract.task if details else task.contract.task[:256],
-        "agent": task.contract.agent,
+        "title": task.contract.title,
+        "purpose": task.contract.purpose,
+        "managed_by": task.managed_by,
         "writable_paths": task.contract.writable_paths,
         "depends_on": task.contract.depends_on,
         "invocation_id": task.invocation_id,
+        "allowed_actions": task_actions(task),
+        **failure_view(task.result),
         **(
             {"result": task.result, "acceptance_criteria": task.contract.acceptance_criteria}
             if details
@@ -104,59 +117,126 @@ def task_view(task: AgentTask, *, details: bool = False) -> dict[str, Any]:
 def register_task_blocker(tools: FileToolMiddleware) -> None:
     async def blocked(call: FileMutationCall, arguments: dict[str, Any]) -> dict[str, Any]:
         request = TaskBlockedInput.model_validate(arguments)
-        response = interrupt({"kind": "agent_task_blocked", "message": request.message})
+        extra: dict[str, Any] = {}
+        if request.reason == "contract_conflict":
+            from zeekagent.persistence.agent_task_repository import AgentTaskRepository
+
+            identifier = tools.configuration.delegation_task_id
+            if not identifier or not tools.run.development_id:
+                raise ServiceError(
+                    ErrorCode.INVALID_REQUEST, "A contract conflict needs an assigned task.", 422
+                )
+            task = await AgentTaskRepository(tools.journal.database, tools.run.development_id).get(
+                identifier
+            )
+            context = "\n".join(
+                [
+                    task.contract.task,
+                    task.contract.context,
+                    *task.contract.acceptance_criteria,
+                    *task.contract.non_goals,
+                    task.message,
+                ]
+            )
+            quotes = request.conflicting_requirements
+            if len(set(quotes)) < 2 or any(
+                not quote.strip() or quote not in context for quote in quotes
+            ):
+                raise ServiceError(
+                    ErrorCode.INVALID_REQUEST,
+                    "Quote at least two distinct, exact requirements from the assigned contract "
+                    "or coordinator reply. Do not invent a conflict or waive coverage.",
+                    422,
+                )
+            extra = {"reason": "contract_conflict", "conflicting_requirements": quotes}
+        response = interrupt({"kind": "agent_task_blocked", "message": request.message, **extra})
         return {"coordinator_reply": response}
 
     tools.external["report_agent_blocked"] = blocked
     tools.tools.append(
-        StructuredTool.from_function(
+        create_runtime_tool(
             coroutine=tools.executor("report_agent_blocked"),
             name="report_agent_blocked",
             description="Checkpoint this task and ask its coordinator for a missing fact. "
-            "Other tasks continue; resume keeps this task's identity and history.",
+            "Only use this when an unanswered question prevents progress. Never use it to "
+            "deliver a report or announce completion; call the report completion tool instead. "
+            "Other tasks continue; resume keeps this task's identity and history. "
+            "Before affected writes, report contradictions with reason=contract_conflict "
+            "and at least two exact conflicting_requirements excerpts from the assignment. "
+            "Ask for the smallest clarification; do not silently drop a criterion.",
             args_schema=TaskBlockedInput,
         )
     )
 
 
-class TaskDelegation(Delegation):
+class TaskDelegation(TaskExecutor):
     def __init__(self, owner: "AgentTaskTools", task: AgentTask) -> None:
         super().__init__(owner.delegation.driver, owner.parent, owner.child_scope)
         self.owner, self.task_record = owner, task
+        self.prepared_invocation_id: str | None = None
         self.invocation_prefix = "agent-task:" + str(self.parent.run.generation) + ":"
+        if task.result.get("constraint_suspended"):
+            self.invocation_prefix += "scope-resume:" + str(task.execution_epoch) + ":"
         self.previous_invocation_id = task.invocation_id
         if task.contract.result_format == "verification":
             self.response_schema = VerificationReport
             self.assignment_instruction = (
-                "Return the final VerificationReport using the required structured output schema, "
-                "not Markdown. Preserve observed findings, evidence and limitations."
+                "Finish by calling the VerificationReport completion tool exactly once, without "
+                "other execution tools in the same response. Preserve findings and limitations. "
+                "A final blocked report is also a completion; report_agent_blocked is only for "
+                "an unanswered coordinator question, never a report delivery channel."
             )
-        elif owner.delegation.select(task.contract.agent).agent.definition.name == "developer":
-            self.response_schema = DeveloperReport
+        elif task.contract.purpose == "implementation":
+            self.response_schema = DeliveryReport
             self.assignment_instruction = (
-                "Return a concise DeveloperReport through the required schema. Account for "
+                "Finish by calling the DeliveryReport completion tool exactly once, without "
+                "other execution tools in the same response. Do not use report_agent_blocked "
+                "to deliver completion or a final report. Account for "
                 "every supplied criterion ID exactly once, with evidence and remaining risks. "
                 "Use ready only when every criterion is supported; missing prerequisites are "
                 "blocked. Cite actual process IDs, never invented executions. Ready means "
                 "delivered for coordinator review, not accepted or globally verified."
             )
+            from zeekagent.runtime.task_contract_guidance import CONTRACT_GUIDANCE
+
+            self.assignment_instruction += " " + CONTRACT_GUIDANCE
+
+    async def authorize_parent(self) -> None:
+        from zeekagent.configuration.session_permissions import current_permissions
+        from zeekagent.domain.task_execution import TaskExecutionBinding
+
+        assert self.task_record is not None
+        binding = TaskExecutionBinding.model_validate(self.task_record.execution_binding)
+        live = await current_permissions(self.parent.resolver, self.parent.run.session_id)
+        for limit in (*binding.parent_permissions.limits("frozen parent"), *live.limits("live")):
+            if limit.allowed_tools is not None and "start_agent_task" not in limit.allowed_tools:
+                raise ServiceError(
+                    ErrorCode.PERMISSION_DENIED,
+                    "Current parent permissions exclude delegation.",
+                    403,
+                )
+        if not self.owner.coordinator.can_dispatch(self.task_record):
+            raise ServiceError(
+                ErrorCode.PERMISSION_DENIED, "This task cannot dispatch in the current mode.", 403
+            )
+        await self.parent.check_generation()
 
     async def prepare_invocation(self, invocation: Invocation) -> None:
         assert self.task_record is not None
         parent = self.parent
-        assert parent.files is not None
-        root = parent.files.root
+        root = parent.files.root if parent.files is not None else None
         async with parent.file_lock:
 
             async def activate(connection: AsyncConnection, task: AgentTask) -> None:
-                await activate_files(
-                    connection,
-                    task.development_id,
-                    task.id,
-                    root,
-                    invocation.id,
-                    task.execution_epoch,
-                )
+                if root is not None:
+                    await activate_files(
+                        connection,
+                        task.development_id,
+                        task.id,
+                        root,
+                        invocation.id,
+                        task.execution_epoch,
+                    )
 
             current = await self.owner.repository.get(self.task_record.id)
             self.task_record = await self.owner.repository.change(
@@ -165,10 +245,11 @@ class TaskDelegation(Delegation):
                 invocation_id=invocation.id,
                 mutation=activate,
             )
+            self.prepared_invocation_id = invocation.id
 
 
 class AgentTaskTools:
-    def __init__(self, delegation: Delegation) -> None:
+    def __init__(self, delegation: TaskExecutor) -> None:
         self.delegation, self.parent = delegation, delegation.parent
         configuration = delegation.configuration
         self.child_scope = ModelCallScope()
@@ -176,6 +257,9 @@ class AgentTaskTools:
         self.repository = AgentTaskRepository(
             self.parent.journal.database, configuration.development_id
         )
+        from zeekagent.runtime.module_pipeline import ModulePipeline
+
+        self.module_pipeline = ModulePipeline(self)
         self.coordinator = AgentTaskCoordinator(
             self.repository,
             self.execute,
@@ -186,9 +270,17 @@ class AgentTaskTools:
             accept_main=self.accept_main,
             on_changed=(self.changed),
             settle_result=(self.settle_result),
+            ready=self.module_ready,
         )
         self.coordinator.capacity = delegation.capacity
-        self.coordinator.scheduling_enabled = configuration.collaboration_mode == "ultrabuild"
+        definition = configuration.execution_definition
+        self.delegation_enabled = enabled = definition is not None and definition.delegation.enabled
+        self.coordinator.scheduling_enabled = (
+            enabled and configuration.collaboration_mode == "ultrabuild"
+        )
+        self.coordinator.allow_verification = (
+            enabled and configuration.collaboration_mode != "ultrabuild"
+        )
         from zeekagent.runtime.agent_task_recovery import reconcile_task
 
         async def recover(task: AgentTask) -> AgentTask:
@@ -207,6 +299,12 @@ class AgentTaskTools:
                 invocation = await get_invocation(connection, task.invocation_id)
             await self.delegation.event(invocation)
 
+    async def module_ready(self, task: AgentTask) -> bool:
+        from zeekagent.runtime.module_pipeline_guard import module_task_ready
+
+        async with self.parent.journal.database.engine.connect() as connection:
+            return await module_task_ready(connection, task)
+
     async def settle_result(self, connection: AsyncConnection, task: AgentTask) -> None:
         from zeekagent.persistence.agent_task_leases import fenced_worker_error, lease_matches
         from zeekagent.persistence.agent_task_mailbox import AgentTaskMailbox
@@ -217,6 +315,9 @@ class AgentTaskTools:
         await AgentTaskMailbox(self.repository).requeue_if_pending(connection, task)
 
     def register(self) -> None:
+        from zeekagent.runtime.module_pipeline_tools import register_module_tools
+
+        register_module_tools(self.parent, self.module_pipeline)
         capacity = Limits.model_validate(self.parent.configuration.limits).subagents_per_run
         specifications: list[
             tuple[
@@ -235,7 +336,9 @@ class AgentTaskTools:
                 f"At most {capacity} child tasks run concurrently in this run, shared with "
                 "read-only specialists; excess tasks queue. Dispatch useful independent tasks "
                 "together before waiting. Add depends_on only when an accepted output is needed, "
-                "not merely because tasks share an interface. Keep tiny or coupled work local.",
+                "not merely because tasks share an interface. Keep tiny or coupled work local. "
+                "For a registered module plan, use its original owner_key and that owner's "
+                "exact files. A standalone assignment without a module plan may omit owner_key.",
             ),
             (
                 "get_agent_tasks",
@@ -256,10 +359,13 @@ class AgentTaskTools:
             ),
             (
                 "reply_agent_task",
-                TaskReplyInput if self.coordinator.scheduling_enabled else TaskReviewInput,
+                TaskReplyInput,
                 self.reply,
                 (
-                    "Accept a successful task or resume its original owner with focused feedback. "
+                    "Accept a successful coordinator-owned task or resume its original owner "
+                    "with focused feedback. Tasks marked managed_by=verification belong to the "
+                    "pipeline: inspect their reports and return your strategy or repaired "
+                    "evidence so the pipeline schedules checks on a fresh snapshot. "
                     if self.coordinator.scheduling_enabled
                     else "Review and accept main-owned work, or take over settled historical work. "
                 )
@@ -282,7 +388,9 @@ class AgentTaskTools:
             )
         )
         for name, schema, handler, description in specifications:
-            if name == "start_agent_task" and not self.coordinator.scheduling_enabled:
+            if name == "start_agent_task" and not (
+                self.coordinator.scheduling_enabled or self.coordinator.allow_verification
+            ):
                 continue
             if any(
                 limit.allowed_tools is not None and name not in limit.allowed_tools
@@ -291,7 +399,7 @@ class AgentTaskTools:
                 continue
             self.parent.external[name] = handler
             self.parent.tools.append(
-                StructuredTool.from_function(
+                create_runtime_tool(
                     coroutine=self.parent.executor(name),
                     name=name,
                     description=description,
@@ -300,7 +408,31 @@ class AgentTaskTools:
             )
 
     async def admit(self, connection: AsyncConnection, task: AgentTask) -> None:
-        assert self.parent.files is not None
+        from zeekagent.persistence.task_constraints import read_scope, scope_id
+        from zeekagent.persistence.task_scope_admission import check_file
+        from zeekagent.runtime.module_pipeline_guard import admit_module_owner
+
+        await admit_module_owner(connection, task)
+
+        if task.execution_binding is None:
+            raise ServiceError(
+                ErrorCode.PERMISSION_DENIED, "Task execution binding is required.", 403
+            )
+        if self.parent.files is None:
+            if task.contract.writable_paths:
+                raise ServiceError(
+                    ErrorCode.PERMISSION_DENIED, "Source editing requires a workspace.", 403
+                )
+            return
+
+        scope = await read_scope(connection, scope_id(self.parent.run))
+        for path in task.contract.writable_paths:
+            check_file(
+                scope,
+                self.parent.files.root,
+                path,
+                "write" if (self.parent.files.root / path).exists() else "create",
+            )
         await claim_files(
             connection,
             task.development_id,
@@ -310,6 +442,24 @@ class AgentTaskTools:
         )
 
     async def accept_main(self, connection: AsyncConnection, task: AgentTask) -> None:
+        if not task.contract.writable_paths:
+            if task.invocation_id is not None:
+                uncertain = await connection.scalar(
+                    select(operations.c.id)
+                    .where(
+                        operations.c.snapshot_json["invocation_id"].as_string()
+                        == task.invocation_id,
+                        operations.c.status.in_(["running", "unknown"]),
+                    )
+                    .limit(1)
+                )
+                if uncertain is not None:
+                    raise ServiceError(
+                        ErrorCode.OPERATION_RESULT_UNKNOWN,
+                        "Reconcile the original task effects before acknowledging its outcome.",
+                        409,
+                    )
+            return
         assert self.parent.files is not None
         if self.parent.copy_id is not None:
             await require_idle_processes(connection, self.parent.copy_id)
@@ -337,41 +487,70 @@ class AgentTaskTools:
         *,
         baseline_snapshot_id: str | None = None,
         managed_by: Literal["coordinator", "verification"] = "coordinator",
+        command_check: dict[str, Any] | None = None,
+        execution_parent: FileToolMiddleware | None = None,
     ) -> dict[str, Any]:
-        if not self.coordinator.scheduling_enabled:
+        request = AgentTaskContract.model_validate(arguments)
+        if command_check is not None:
+            from zeekagent.domain.verification import VerificationCheck
+
+            check = VerificationCheck.model_validate(command_check)
+            if (
+                check.executor != "command"
+                or managed_by != "verification"
+                or request.purpose != "verification"
+            ):
+                raise ServiceError(
+                    ErrorCode.PERMISSION_DENIED,
+                    "Only the check service may admit a command check.",
+                    403,
+                )
+        if not self.coordinator.scheduling_enabled and not (
+            self.coordinator.allow_verification and not request.writable_paths
+        ):
             raise ServiceError(
                 ErrorCode.PERMISSION_DENIED,
-                "This mode reviews existing tasks; it cannot start developer tasks.",
+                "This mode permits read-only tasks only.",
                 403,
             )
-        request = AgentTaskContract.model_validate(arguments)
+        if request.owner_key is not None and request.depends_on:
+            raise ServiceError(
+                ErrorCode.INVALID_REQUEST,
+                "Module owners declare implementation prerequisites in the pipeline plan; "
+                "do not mix them with whole-task depends_on inputs.",
+                422,
+            )
         existing = await self.repository.find(call.logical_key, request, self.parent.run.id)
         if existing is not None:
             return task_view(existing)
-        selected = self.delegation.select(request.agent)
-        if request.writable_paths and request.result_format == "verification":
-            raise ServiceError(
-                ErrorCode.INVALID_REQUEST,
-                "Writable assignments require a developer delivery report, not a verifier report.",
-                422,
-            )
-        if request.writable_paths and selected.agent.definition.name != "developer":
-            raise ServiceError(
-                ErrorCode.PERMISSION_DENIED,
-                "Only the generic developer role can own writable task files. "
-                "Other specialists must return read-only findings.",
-                403,
-            )
-        if self.parent.files is None:
+        from zeekagent.runtime.task_bindings import prepare_binding
+        from zeekagent.runtime.verification_context import ensure_verification_dispatch_allowed
+
+        ensure_verification_dispatch_allowed(
+            request,
+            managed_by=managed_by,
+            logical_key=call.logical_key,
+        )
+        binding = await prepare_binding(execution_parent or self.parent, request)
+        if self.parent.files is None and request.writable_paths:
             raise ServiceError(
                 ErrorCode.DEPENDENCY_UNAVAILABLE,
                 "Open a workspace before starting a development task.",
                 409,
             )
         async with self.parent.file_lock:
-            baseline = baseline_snapshot_id or await task_baseline(self.parent)
+            baseline = baseline_snapshot_id or (
+                await task_baseline(self.parent, include_paths=request.writable_paths)
+                if self.parent.files
+                else None
+            )
             task = await self.coordinator.start(
-                call.logical_key, request, baseline, managed_by=managed_by
+                call.logical_key,
+                request,
+                baseline,
+                managed_by=managed_by,
+                execution_binding=binding.model_dump(mode="json"),
+                command_check=command_check,
             )
         return task_view(task)
 
@@ -402,9 +581,20 @@ class AgentTaskTools:
 
     async def wait(self, call: FileMutationCall, arguments: dict[str, Any]) -> dict[str, Any]:
         request = TaskWaitInput.model_validate(arguments)
+        pending = await self.coordinator.pending()
+        settled = [
+            task for task in pending if task.status not in {"running", "queued", "cancelling"}
+        ]
+        if settled:
+            return {
+                **await self.repository.events(request.after_cursor, actionable=True),
+                "needs_action": True,
+                "tasks": [task_view(task) for task in settled],
+                "next_step": "Waiting cannot resolve these settled tasks. Inspect their reports "
+                "and use an allowed action at the current revision; do not repeat an empty wait.",
+            }
         if request.timeout_seconds > 0:
             events = await self.repository.events(request.after_cursor, actionable=True)
-            pending = await self.coordinator.pending()
             if not events["events"] and any(
                 task.status in {"running", "queued", "cancelling"} for task in pending
             ):
@@ -420,10 +610,42 @@ class AgentTaskTools:
 
     async def reply(self, call: FileMutationCall, arguments: dict[str, Any]) -> dict[str, Any]:
         request = TaskReplyInput.model_validate(arguments)
-        if request.action == "resume" and not self.coordinator.scheduling_enabled:
+        current = await self.repository.get(request.task_id)
+        if current.managed_by == "verification":
             raise ServiceError(
                 ErrorCode.PERMISSION_DENIED,
-                "DeepBuild cannot restart a delegated developer; main owns implementation.",
+                "The verification pipeline owns this check and its fixed input snapshot. "
+                "Do not accept, resume or take over it through reply_agent_task. Inspect its "
+                "report and return your strategy or repaired evidence; the pipeline will "
+                "schedule the required checks on a fresh snapshot. Guidance cannot replace "
+                "a check's captured files.",
+                403,
+                details={
+                    "reason": "verification_pipeline_owned",
+                    "task_id": current.id,
+                    "revision": current.revision,
+                    "allowed_actions": [action for action in task_actions(current)],
+                },
+            )
+        if (
+            request.action == "resume"
+            and not self.delegation_enabled
+        ):
+            raise ServiceError(
+                ErrorCode.PERMISSION_DENIED,
+                "Task delegation is disabled. Saved work remains available for permitted review "
+                "or settled takeover; resuming a worker requires an authorized agent.",
+                403,
+                details={"reason": "task_delegation_disabled", "task_id": current.id},
+            )
+        if (
+            request.action == "resume"
+            and current.contract.writable_paths
+            and not self.coordinator.scheduling_enabled
+        ):
+            raise ServiceError(
+                ErrorCode.PERMISSION_DENIED,
+                "DeepBuild cannot restart an implementation task; main owns implementation.",
                 403,
             )
         if request.writable_paths and request.action != "resume":
@@ -432,8 +654,35 @@ class AgentTaskTools:
                 "Additional file paths are only valid when resuming the original task.",
             )
         if request.action == "takeover":
+            worker = self.coordinator.workers.get(current.id)
+            if current.status not in {
+                "succeeded",
+                "accepted",
+                "blocked",
+                "failed",
+                "cancelled",
+            } or (worker is not None and not worker.done()):
+                raise ServiceError(
+                    ErrorCode.DEPENDENCY_CONFLICT,
+                    "Settle the task before taking over its retained work.",
+                    409,
+                )
+            if current.contract.writable_paths and not current.result.get("main_takeover"):
+                from zeekagent.runtime.task_publication import freeze_delivery, publish_task_changes
+
+                retained = await freeze_delivery(self.parent, current)
+                await publish_task_changes(
+                    self.parent, current, retained, current.contract.writable_paths
+                )
             async with self.parent.file_lock, self.coordinator.lock:
                 current = await self.repository.get(request.task_id)
+                if current.result.get("constraint_suspended"):
+                    raise ServiceError(
+                        ErrorCode.PERMISSION_DENIED,
+                        "A scope-paused task retains its original file owner. "
+                        "Resolve the scope and resume that owner before considering takeover.",
+                        403,
+                    )
                 if current.status not in {
                     "succeeded",
                     "accepted",
@@ -447,8 +696,13 @@ class AgentTaskTools:
                         "Only a settled task with known effects can be taken over.",
                         409,
                     )
-                assert self.parent.files is not None
-                root = self.parent.files.root
+                root = self.parent.files.root if self.parent.files is not None else None
+                if root is None and current.contract.writable_paths:
+                    raise ServiceError(
+                        ErrorCode.PERMISSION_DENIED,
+                        "A file-owning task requires its original workspace before takeover.",
+                        403,
+                    )
                 worker = self.coordinator.workers.get(current.id)
                 if worker is not None and not worker.done():
                     raise ServiceError(
@@ -477,6 +731,8 @@ class AgentTaskTools:
                             "Reconcile all original task operations before takeover.",
                             409,
                         )
+                    if root is None:
+                        return
                     owned = [
                         row
                         for row in await records(connection, task.development_id, root)
@@ -501,6 +757,30 @@ class AgentTaskTools:
                     result={**current.result, "main_takeover": True},
                 )
         elif request.action == "accept":
+            from zeekagent.runtime.module_pipeline_guard import require_owner_deliveries
+
+            async with self.parent.journal.database.engine.connect() as connection:
+                await require_owner_deliveries(
+                    connection,
+                    await self.repository.get(request.task_id),
+                )
+            async with self.parent.file_lock:
+                current = await self.repository.get(request.task_id)
+            if (
+                current.contract.purpose == "implementation"
+                and current.status == "succeeded"
+                and not current.result.get("main_takeover")
+            ):
+                from zeekagent.runtime.task_publication import publish_task_changes
+
+                snapshot = current.result.get("delivery", {})
+                if not snapshot.get("snapshot_id"):
+                    raise ServiceError(
+                        ErrorCode.DEPENDENCY_CONFLICT, "The task has no frozen delivery.", 409
+                    )
+                await publish_task_changes(
+                    self.parent, current, snapshot, current.contract.writable_paths
+                )
             async with self.parent.file_lock:
                 task = await self.coordinator.reply(
                     request.task_id, request.expected_revision, request.action, request.message
@@ -508,14 +788,13 @@ class AgentTaskTools:
         elif request.writable_paths:
             async with self.parent.file_lock:
                 current = await self.repository.get(request.task_id)
-                selected = self.delegation.select(current.contract.agent)
-                if selected.agent.definition.name != "developer":
+                if current.contract.purpose != "implementation":
                     raise ServiceError(
                         ErrorCode.PERMISSION_DENIED,
-                        "Only developer tasks can receive additional writable files.",
+                        "Only implementation tasks can receive additional writable files.",
                         403,
                     )
-                baseline = await task_baseline(self.parent)
+                baseline = await task_baseline(self.parent, include_paths=request.writable_paths)
                 task = await self.coordinator.reply(
                     request.task_id,
                     request.expected_revision,
@@ -534,8 +813,31 @@ class AgentTaskTools:
         request = TaskCancelInput.model_validate(arguments)
         return task_view(await self.coordinator.cancel(request.task_id, request.expected_revision))
 
+    async def wait_result(self, identifier: str, *, accept_summary: bool = False) -> dict[str, Any]:
+        cursor = 0
+        while True:
+            events = await self.repository.events(cursor)
+            cursor = events["cursor"]
+            task = await self.repository.get(identifier)
+            if task.status not in {"queued", "running", "cancelling"}:
+                if (
+                    accept_summary
+                    and task.status == "succeeded"
+                    and task.contract.purpose == "analysis"
+                ):
+                    task = await self.coordinator.reply(task.id, task.revision, "accept", "")
+                return {
+                    **task.result,
+                    "task_id": task.id,
+                    "invocation_id": task.invocation_id,
+                    "task_status": task.status,
+                    "task_revision": task.revision,
+                }
+            await self.coordinator.wait(cursor, 30)
+
     async def execute(self, task: AgentTask) -> dict[str, Any]:
-        dependency_context = ""
+        task, module_context = await self.module_pipeline.prepare_task(task)
+        dependency_context = module_context
         if task.contract.depends_on:
             from zeekagent.runtime.task_dependencies import accepted_dependency_context
 
@@ -557,16 +859,20 @@ class AgentTaskTools:
             for identifier in task.contract.depends_on:
                 dependencies(identifier)
             async with self.parent.file_lock:
-                baseline = await task_baseline(self.parent, sorted(accepted))
+                baseline = await task_baseline(
+                    self.parent, sorted(accepted), include_paths=task.contract.writable_paths
+                )
                 current = await self.repository.get(task.id)
                 task = await self.repository.change(
                     current.id, current.revision, baseline_snapshot_id=baseline
                 )
-            dependency_context = accepted_dependency_context(
+            dependency_context += accepted_dependency_context(
                 [tasks[identifier] for identifier in task.contract.depends_on]
             )
         child = TaskDelegation(self, task)
-        selected = self.delegation.select(task.contract.agent)
+        from zeekagent.domain.task_execution import TaskExecutionBinding
+
+        selected = TaskExecutionBinding.model_validate(task.execution_binding)
         configuration = child.child_configuration(
             selected, task.contract.writable_paths
         ).model_copy(
@@ -602,8 +908,8 @@ class AgentTaskTools:
             result = await child.invoke(
                 FileMutationCall(logical_key=task.id), assignment, configuration, policy
             )
-            if child.response_schema is DeveloperReport and result.get("status") == "succeeded":
-                from zeekagent.runtime.developer_delivery import validate_delivery
+            if child.response_schema is DeliveryReport and result.get("status") == "succeeded":
+                from zeekagent.runtime.task_delivery import validate_delivery
 
                 current = await self.repository.get(task.id)
                 if (current.run_id, current.generation, current.execution_epoch) != (
@@ -616,21 +922,55 @@ class AgentTaskTools:
                         "A replaced task execution cannot deliver evidence.",
                         409,
                     )
-                result = await validate_delivery(self.parent.journal.database, current, result)
+                result = await validate_delivery(
+                    self.parent.journal.database, current, result, parent=self.parent
+                )
+                if "delivery" in result and "snapshot_id" not in result["delivery"]:
+                    from zeekagent.runtime.task_publication import freeze_delivery
+
+                    result["delivery"].update(await freeze_delivery(self.parent, current))
         except GraphInterrupt as error:
             values = [item.value for item in error.args[0]]
+            conflict = any(
+                isinstance(value, dict) and value.get("reason") == "contract_conflict"
+                for value in values
+            )
             result = {
                 "status": "blocked",
-                "summary": "Task needs coordination.",
+                "summary": "Task contract contains unresolved contradictory requirements. "
+                "Clarify the quoted requirements and resume the same owner."
+                if conflict
+                else "Task needs coordination.",
+                **({"reason": "contract_conflict"} if conflict else {}),
                 "questions": values,
+                **(
+                    {
+                        "constraint_suspended": True,
+                        "constraint_blocker": next(
+                            value
+                            for value in values
+                            if isinstance(value, dict) and value.get("kind") == "task_constraint"
+                        ),
+                    }
+                    if any(
+                        isinstance(value, dict) and value.get("kind") == "task_constraint"
+                        for value in values
+                    )
+                    else {}
+                ),
             }
         finally:
 
             async def settle() -> None:
                 current = await self.repository.get(task.id)
-                if current.invocation_id is None:
+                if (
+                    child.prepared_invocation_id is None
+                    or current.invocation_id != child.prepared_invocation_id
+                    or current.execution_epoch != task.execution_epoch
+                ):
                     return
-                assert self.parent.files is not None
+                if self.parent.files is None:
+                    return
                 async with self.parent.file_lock:
                     async with self.parent.journal.database.transaction() as transaction:
                         uncertain = await transaction.connection.scalar(
@@ -657,14 +997,6 @@ class AgentTaskTools:
                         )
 
             await complete_cleanup(settle())
-        if "delivery" in result and self.parent.files is not None:
-            async with self.parent.journal.database.engine.connect() as connection:
-                owned = await records(connection, task.development_id, self.parent.files.root)
-            result["delivery"]["file_versions"] = [
-                {"path": item["path"], "digest": item["settled_digest"]}
-                for item in owned
-                if item["task_id"] == task.id and item["epoch"] == task.execution_epoch
-            ]
         return result
 
     async def restore(self) -> None:
@@ -678,14 +1010,43 @@ class AgentTaskTools:
                     "The development belongs to another conversation.",
                     409,
                 )
+        if not self.delegation_enabled:
+            for task in await self.repository.list():
+                if task.status == "queued":
+                    await self.repository.change(
+                        task.id,
+                        task.revision,
+                        status="blocked",
+                        result={
+                            **task.result,
+                            "reason": "task_delegation_disabled",
+                            "summary": "The current agent disabled task dispatch. The original "
+                            "assignment and progress are retained for authorized continuation.",
+                        },
+                    )
         await self.coordinator.restore()
 
     async def completion_status(self) -> dict[str, Any]:
         pending = await self.coordinator.pending()
-        return {"complete": not pending, "tasks": [task_view(task) for task in pending]}
+        status = await self.module_pipeline.completion(refresh=not pending)
+        views = [task_view(task) for task in pending]
+        if status is not None and not status["complete"] and not pending:
+            views.append(
+                {
+                    "task_id": "module-pipeline",
+                    "status": "blocked",
+                    "revision": status["revision"],
+                    "result": status,
+                    "allowed_actions": ["get_module_pipeline"],
+                }
+            )
+        return {
+            "complete": not pending and (status is None or status["complete"]),
+            "tasks": views,
+        }
 
-    async def barrier(self) -> None:
-        await self.coordinator.barrier()
+    async def barrier(self, *, include_verification: bool = True) -> None:
+        await self.coordinator.barrier(include_verification=include_verification)
 
     async def close(self, *, cancelled: bool = True) -> None:
         await self.delegation.driver.task_scheduler.release(self.parent.run.id, cancelled=cancelled)

@@ -1,8 +1,9 @@
 """Offer owned implementation receipts without replacing independent check coverage decisions."""
 
-from typing import TYPE_CHECKING, Any
+import asyncio
+from typing import TYPE_CHECKING, Any, cast
 
-from sqlalchemy import and_, or_, select
+from sqlalchemy import and_, or_, select, true
 
 from zeekagent.domain.operation_receipts import process_receipt
 from zeekagent.domain.operations import Operation
@@ -14,6 +15,8 @@ from zeekagent.persistence.process_tables import processes
 from zeekagent.persistence.working_copy_tables import file_snapshots
 from zeekagent.runtime.development_evidence import prior_evidence_runs
 from zeekagent.runtime.process_tools import process_summary
+from zeekagent.runtime.receipt_inputs import matching_inputs
+from zeekagent.runtime.validation_failures import environment_digest
 from zeekagent.runtime.verification_evidence import (
     accepted_child_invocations,
     accepted_child_receipt,
@@ -25,7 +28,10 @@ if TYPE_CHECKING:
 
 
 async def reusable_processes(
-    parent: "FileToolMiddleware", snapshot: dict[str, Any]
+    parent: "FileToolMiddleware",
+    snapshot: dict[str, Any],
+    *,
+    identifiers: frozenset[str] | None = None,
 ) -> dict[str, dict[str, Any]]:
     """Require the exact unchanged tree, operation identity, and local invocation scope.
 
@@ -40,6 +46,32 @@ async def reusable_processes(
     if copy is None:
         return {}
     async with parent.journal.database.engine.connect() as connection:
+        main_ids = {parent.observer.invocation_id}
+        ordinal = await connection.scalar(
+            select(invocations.c.ordinal).where(
+                invocations.c.id == parent.observer.invocation_id,
+                invocations.c.run_id == run.id,
+                invocations.c.generation == run.generation,
+                invocations.c.parent_id.is_(None),
+                invocations.c.snapshot_json["kind"].as_string() == "main_agent",
+                invocations.c.snapshot_json["depth"].as_integer() == 0,
+            )
+        )
+        if ordinal is not None:
+            # A steering boundary can replace the main invocation while retaining the
+            # same run, generation and checkpoint. Completed effects remain evidence.
+            main_ids.update(
+                await connection.scalars(
+                    select(invocations.c.id).where(
+                        invocations.c.run_id == run.id,
+                        invocations.c.generation == run.generation,
+                        invocations.c.parent_id.is_(None),
+                        invocations.c.ordinal <= ordinal,
+                        invocations.c.snapshot_json["kind"].as_string() == "main_agent",
+                        invocations.c.snapshot_json["depth"].as_integer() == 0,
+                    )
+                )
+            )
         previous = await prior_evidence_runs(connection, run.id)
         children = await accepted_child_invocations(
             connection, {run.id, *previous}, configuration.development_id
@@ -64,15 +96,16 @@ async def reusable_processes(
                             processes.c.snapshot_json["generation"].as_integer() == run.generation,
                             processes.c.snapshot_json["invocation_id"]
                             .as_string()
-                            .in_([parent.observer.invocation_id, *children]),
+                            .in_([*main_ids, *children]),
                         ),
                         processes.c.run_id.in_(previous),
                     ),
                     processes.c.status == "exited",
                     operations.c.status == "succeeded",
+                    processes.c.id.in_(identifiers) if identifiers is not None else true(),
                 )
                 .order_by(processes.c.updated_at.desc())
-                .limit(32)
+                .limit(None if identifiers is not None else 32)
             )
         ).all()
         candidates = {}
@@ -80,14 +113,24 @@ async def reusable_processes(
         for process_value, operation_value, invocation_kind, logical_key in rows:
             process = Process.model_validate(process_value)
             operation = Operation.model_validate(operation_value)
+            argv = operation.normalized_action.get("argv")
+            if (
+                not isinstance(argv, list)
+                or not argv
+                or not all(isinstance(item, str) for item in argv)
+            ):
+                continue
+            if operation.normalized_action.get("environment_digest") != await asyncio.to_thread(
+                environment_digest, cast(list[str], argv)
+            ):
+                continue
             source = previous.get(process.run_id or "")
             child = children.get(process.invocation_id or "")
             child_identity = accepted_child_receipt(child, process, operation)
-            current_identity = (process.run_id, process.generation, process.invocation_id) == (
+            current_identity = (process.run_id, process.generation) == (
                 run.id,
                 run.generation,
-                parent.observer.invocation_id,
-            )
+            ) and process.invocation_id in main_ids
             previous_identity = source is not None and source["generation"] == process.generation
             if (
                 not (current_identity or previous_identity or child_identity)
@@ -117,9 +160,13 @@ async def reusable_processes(
             ):
                 continue
             validation = operation.normalized_action.get("tool") == "run_validation"
+            proof = await matching_inputs(parent, operation, snapshot) if validation else None
             if validation and (
                 (configuration.collaboration_mode == "none")
-                or not valid_snapshot_receipt(process, operation_value, snapshot["digest"])
+                or proof is None
+                or not valid_snapshot_receipt(
+                    process, operation_value, proof["source_snapshot_digest"]
+                )
             ):
                 continue
             try:
@@ -136,19 +183,21 @@ async def reusable_processes(
                 )
             ):
                 continue
-            identifiers = [receipt.get(key) for key in ("before_snapshot_id", "after_snapshot_id")]
-            if any(not isinstance(identifier, str) for identifier in identifiers):
+            snapshot_ids = [receipt.get(key) for key in ("before_snapshot_id", "after_snapshot_id")]
+            if any(not isinstance(identifier, str) for identifier in snapshot_ids):
                 continue
             snapshots = (
                 await connection.scalars(
                     select(file_snapshots.c.snapshot_json).where(
-                        file_snapshots.c.id.in_(identifiers),
+                        file_snapshots.c.id.in_(snapshot_ids),
                         file_snapshots.c.workspace_id == copy.workspace_id,
                     )
                 )
             ).all()
-            if len(snapshots) != len(set(identifiers)) or any(
-                value["manifest"]["digest"] != snapshot["digest"] for value in snapshots
+            if len(snapshots) != len(set(snapshot_ids)) or any(
+                value["manifest"]["digest"]
+                != (proof["source_snapshot_digest"] if proof else snapshot["digest"])
+                for value in snapshots
             ):
                 continue
             summary = await process_summary(parent.processes, process)
@@ -162,6 +211,7 @@ async def reusable_processes(
                 "configuration_digest": source["config_digest"] if source else run.config_digest,
                 "snapshot_digest": snapshot["digest"],
                 "capture_config_digest": snapshot["capture_config_digest"],
+                **(proof if proof else {}),
                 **(
                     {"delegation_task_id": child.id, "delegation_epoch": child.execution_epoch}
                     if child_identity and child is not None
@@ -178,9 +228,9 @@ async def reusable_processes(
                 ),
             }
             size = len(canonical_json(candidate))
-            if size <= remaining_chars:
+            if identifiers is not None or size <= remaining_chars:
                 candidates[process.id] = candidate
                 remaining_chars -= size
-            if len(candidates) == 8:
+            if identifiers is None and len(candidates) == 8:
                 break
         return candidates

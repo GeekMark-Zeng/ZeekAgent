@@ -20,9 +20,11 @@ from zeekagent.application.workspace_files import WorkspaceFileService
 from zeekagent.domain.changes import ChangeSetCreate
 from zeekagent.domain.file_snapshots import SnapshotBlob
 from zeekagent.domain.runs import RunCancel
+from zeekagent.domain.task_constraints import TaskConstraintProposal
 from zeekagent.integrations.file_writes import FileWrites
 from zeekagent.persistence.blobs import content_digest
 from zeekagent.persistence.operation_tables import operations, retention_pins
+from zeekagent.persistence.task_constraints import apply_proposal, read_scope, scope_id
 from zeekagent.persistence.working_copy_tables import file_snapshots
 
 
@@ -33,6 +35,20 @@ async def services(execution, session):
     copies = WorkspaceFileService(runs.database, driver.settings, jobs, artifacts)
     resource = await ResourceService(runs.database).get_session(session)
     return await copies.get(resource.working_copy_id), copies, jobs
+
+
+async def resolve_file_scope(runs, run):
+    """Admit the fixture's greeting before entering the low-level file-effect boundary."""
+    async with runs.database.transaction() as transaction:
+        state = await read_scope(transaction.connection, scope_id(run))
+        assert state is not None
+        await apply_proposal(
+            transaction.connection,
+            state,
+            TaskConstraintProposal(
+                action="keep", evidence="", write_scope=None, release_ids=[], question=""
+            ),
+        )
 
 
 async def effect_rows(runs, run_id):

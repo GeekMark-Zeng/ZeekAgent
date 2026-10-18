@@ -21,8 +21,10 @@ from pydantic import Field, SecretStr
 
 from zeekagent.application.credentials import CredentialService
 from zeekagent.domain.errors import ServiceError
+from zeekagent.domain.model_budgets import OutputBudgetPolicy
 from zeekagent.domain.provider_integrations import validate_integration_protocol
 from zeekagent.domain.providers import ModelBinding
+from zeekagent.integrations.model_capabilities import managed_model_metadata
 from zeekagent.integrations.provider_clients import provider_clients
 from zeekagent.integrations.threads import joined_thread
 
@@ -169,7 +171,7 @@ class ModelFactory:
                 "base_url": binding.provider.base_url,
                 "max_retries": 0,
                 "timeout": timeout_seconds,
-                "max_tokens": binding.profile.max_output_tokens,
+                "max_tokens": OutputBudgetPolicy().tokens(binding.profile),
                 "streaming": True,
                 "callbacks": callbacks,
                 "metadata": {"zeek_model_ref": binding.model_ref},
@@ -194,6 +196,7 @@ class ModelFactory:
             }
             if binding.profile.reasoning_effort is not None:
                 common["reasoning_effort"] = binding.profile.reasoning_effort
+            common["metadata"].update(managed_model_metadata(binding, common["profile"]))
             if binding.provider.sdk_runtime_ref is not None:
                 from zeekagent.domain.errors import ErrorCode
                 from zeekagent.integrations.model_delegation import delegated_call
@@ -212,8 +215,14 @@ class ModelFactory:
                     clients.http,
                     timeout_seconds,
                     authorize,
-                    delegate=lambda target, messages, options: delegated_call(
-                        self, binding, target, messages, options, timeout_seconds
+                    delegate=lambda target, messages, options, budget: delegated_call(
+                        self,
+                        binding,
+                        target,
+                        messages,
+                        options,
+                        timeout_seconds,
+                        output_budget_tokens=budget,
                     ),
                 )
                 try:

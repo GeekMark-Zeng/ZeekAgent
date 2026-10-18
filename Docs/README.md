@@ -1,13 +1,13 @@
 ---
 status: current
-reviewed: 2026-10-13
+reviewed: 2026-10-17
 ---
 
 # ZeekAgent 文档中心
 
 这里是全项目的正式文档入口。[完整文档目录](INDEX.md)列出全部文章、状态、核对日期和内容指纹，[目录结构说明](STRUCTURE.md)规定分类与维护方法。
 
-当前基线：CoreService `0.1.0rc2`；API `1.0.0-rc.83`，160 个操作、120 条路径、327 个模型；数据库 `current-4`。这些数字说明源码及契约版本，不代表所有真实供应商、平台或发布安装包已经全部验收。
+当前基线：CoreService `0.1.0rc2`；API `1.0.0-rc.87`，163 个操作、123 条路径、342 个模型；数据库 `current-8`。这些数字说明源码及契约版本，不代表所有真实供应商、平台或发布安装包已经全部验收。
 
 ## 按目的查找
 
@@ -18,7 +18,11 @@ reviewed: 2026-10-13
 | 启动、开发、构建和故障排查 | [开发运行手册](guides/development.md)、[独立核心服务](guides/core-service.md) |
 | 代码结构与两端协作 | [项目结构](overview/project-structure.md)、[总体架构](design/architecture/system.md)、[客户端架构](design/architecture/studio-client.md) |
 | Build / UltraBuild 的委派、异步和安全切换 | [模式设计](design/architecture/build-modes.md)、[实际执行流程](implementation/core-service/agent-execution.md) |
+| UltraBuild 的 architect、模块交付与并行验证 | [当前流水线实现](implementation/core-service/module-verification.md)、[已批准设计决策](design/discussions/ultrabuild-module-verification.md) |
+| 多 Agent Coding 新架构与现有代码改造 | [待确认详细方案](design/discussions/adaptive-coding-orchestration.md)，包含通用工作内核、内置子 Agent 与旧代码删除清单、协议替换、集成恢复和分阶段验收；尚未实施 |
+| 候选环境与集中落盘的前期推演 | [存储与恢复讨论](design/discussions/developer-candidate-publication.md)，已纳入新架构讨论，不再作为独立实施方案 |
 | 文件、命令、沙箱和权限 | [工作区与工具](implementation/core-service/workspace-and-tools.md)、[并行命令](implementation/core-service/concurrent-commands.md) |
+| 先讨论再修改及文件范围授权 | [自动任务约束](implementation/core-service/task-constraints.md)、[设计讨论与取舍](design/discussions/task-action-constraints.md) |
 | 上下文、存储、历史和恢复 | [上下文与存储](implementation/core-service/context-and-storage.md)、[去重机制与实验](implementation/core-service/stream-storage.md) |
 | SDK、凭据和模型故障 | [Provider 运行机制](implementation/core-service/provider-runtime.md)、[接入证据](reference/providers/provider-native-evidence.md) |
 | HTTP / SSE、字段与操作 | [API 使用规则](reference/api/api-reference.md)、[唯一操作目录](reference/api/operations.md)、[模型字段](reference/api/api-models.md)、[SSE](reference/api/api-events.md)、[IPC](reference/studio-ipc.md) |

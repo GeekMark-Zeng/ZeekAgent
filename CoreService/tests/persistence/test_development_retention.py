@@ -21,7 +21,12 @@ async def test_child_retention_protects_active_development_and_pinned_completed_
     repository = AgentTaskRepository(runs.database, admitted.development_id)
     task = await repository.create(
         "child",
-        AgentTaskContract(task="Implement controls", acceptance_criteria=["Keys move the player"]),
+        AgentTaskContract(
+            task="Implement controls",
+            acceptance_criteria=["Keys move the player"],
+            title="Focused task",
+            purpose="analysis",
+        ),
         run.id,
         run.generation,
     )

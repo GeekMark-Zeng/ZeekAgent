@@ -6,9 +6,9 @@ from pydantic import BaseModel, JsonValue, TypeAdapter, ValidationError
 from sqlalchemy import select
 
 from zeekagent.config import AppSettings
-from zeekagent.configuration.agent_catalog import AgentCatalog, resolve_reference
-from zeekagent.configuration.agent_mentions import requested_delegates
-from zeekagent.configuration.agent_selection import bind_definition, select_main
+from zeekagent.configuration.agent_catalog import AgentCatalog
+from zeekagent.configuration.agent_mentions import requested_templates
+from zeekagent.configuration.agent_selection import select_main
 from zeekagent.configuration.files import document_digest, load_document
 from zeekagent.configuration.mcp_bindings import freeze_tools
 from zeekagent.configuration.mcp_catalog import McpCatalog
@@ -30,7 +30,7 @@ from zeekagent.domain.pipeline import PipelineSettings
 from zeekagent.domain.processes import ProcessSettings
 from zeekagent.domain.providers import ModelBinding
 from zeekagent.domain.resources import Session
-from zeekagent.domain.runs import RunConfiguration, SubagentBinding, TurnCreate
+from zeekagent.domain.runs import RunConfiguration, TurnCreate
 from zeekagent.domain.sandbox import SandboxSettings
 from zeekagent.domain.tool_permissions import AgentToolLimit
 from zeekagent.domain.web_tools import WebSettings
@@ -210,62 +210,20 @@ class RunConfigurationResolver:
             permission=agent.definition.permission,
             allowed_tools=agent.definition.tools,
         )
-        children: list[SubagentBinding] = []
-        candidates = await self.agent_catalog.available(session.workspace_id)
-        for reference in agent.definition.sub_agents if conversation else []:
-            child = resolve_reference(candidates, reference)
-            if child is None or not child.enabled or child.definition.type != "sub":
-                continue
-            selected = bind_definition(child, candidates)
-            model = (
-                self.models.resolve_documents(
-                    user,
-                    workspace,
-                    workspace_id=session.workspace_id,
-                    turn_model=None,
-                    turn_model_present=False,
-                    session_model=None,
-                    agent_model=selected.definition.model_ref,
-                )
-                if selected.definition.model_ref
-                else binding
-            )
-            child_fallbacks: list[ModelBinding] = []
-            if model is None:
-                continue
-            for model_ref in model.provider.fallback_model_refs:
-                candidate = self.models.resolve_documents(
-                    user,
-                    workspace,
-                    workspace_id=session.workspace_id,
-                    turn_model=model_ref,
-                    turn_model_present=True,
-                    session_model=None,
-                )
-                if candidate.model_ref != model.model_ref and all(
-                    item.model_ref != candidate.model_ref for item in child_fallbacks
-                ):
-                    child_fallbacks.append(candidate)
-            if all(item.agent.id != selected.id for item in children):
-                children.append(
-                    SubagentBinding(agent=selected, model=model, fallbacks=child_fallbacks)
-                )
-        known = {
-            name
-            for item in candidates
-            for name in (item.id, item.definition.name, item.source.qualified_name)
-        }
-        forced = requested_delegates(request.input, children, known) if conversation else []
-        if forced and any(
-            limit.allowed_tools is not None and "delegate_task" not in limit.allowed_tools
-            for limit in permissions.limits("frozen")
-        ):
+        forced = (
+            requested_templates(request.input, agent.definition.delegation.template_refs)
+            if conversation
+            else []
+        )
+        if forced and not agent.definition.delegation.enabled:
             raise ServiceError(
-                ErrorCode.PERMISSION_DENIED, "The selected mode does not permit delegation.", 403
+                ErrorCode.PERMISSION_DENIED, "The selected mode cannot delegate tasks.", 403
             )
         intent_binding: ModelBinding | None = None
         intent_fallbacks: list[ModelBinding] = []
-        if conversation and pipeline.enabled and pipeline.intent != "off":
+        if conversation and (
+            (pipeline.enabled and pipeline.intent != "off") or pipeline.intent_model_ref
+        ):
             intent_binding = (
                 self.models.resolve_documents(
                     user,
@@ -364,9 +322,7 @@ class RunConfigurationResolver:
             )
         skills = (
             await self.skill_catalog.available(session.workspace_id)
-            if request.input.selected_skill_ids
-            or not conversation
-            or any(item.definition.skills for item in [agent, *(child.agent for child in children)])
+            if request.input.selected_skill_ids or not conversation or bool(agent.definition.skills)
             else []
         )
         validate_skill_selection(request.input.selected_skill_ids, skills, agent)
@@ -378,11 +334,11 @@ class RunConfigurationResolver:
             mode=request.mode or session.mode,
             collaboration_mode=collaboration_mode,
             development_id=None,
+            task_scope_required=conversation and agent.definition.delegation.enabled,
             model_ref=binding.model_ref if binding else None,
             model_binding=binding,
             agent_binding=agent,
-            subagent_bindings=children,
-            forced_agent_ids=forced,
+            required_delegations=forced,
             pipeline=pipeline.model_dump(mode="json"),
             context=context.model_dump(mode="json"),
             summary_binding=summary_binding,

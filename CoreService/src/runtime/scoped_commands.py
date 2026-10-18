@@ -34,6 +34,7 @@ from zeekagent.runtime.process_tools import process_summary
 from zeekagent.runtime.shell_tools import saved_command_argv, shell_command
 from zeekagent.runtime.task_file_policy import authorize_task_tool, candidate_snapshot
 from zeekagent.runtime.task_read_view import TaskReadView
+from zeekagent.runtime.validation_failures import environment_digest
 from zeekagent.runtime.validation_tools import ValidationTools
 
 if TYPE_CHECKING:
@@ -46,7 +47,10 @@ class ScopedCommandTools:
         self.service = tools.processes
 
     async def authorize(self, arguments: dict[str, Any], *, admitted_effect: bool = False) -> None:
-        await self.tools.shell.authorize(scope="workspace")
+        from zeekagent.runtime.task_scope_guard import guard_effect
+
+        await guard_effect(self.tools, "run_shell", arguments)
+        await self.tools.shell.authorize(scope="workspace", task_snapshot=True)
         await authorize_task_tool(
             self.tools, "run_shell", arguments, admitted_effect=admitted_effect
         )
@@ -112,13 +116,19 @@ class ScopedCommandTools:
         else:
             async with tools.file_lock:
                 await self.authorize(arguments)
-                partial = await stable_main_snapshot(tools, include_paths=write_paths)
+                partial = await stable_main_snapshot(
+                    tools, include_paths=write_paths, integrated_when_settled=True
+                )
                 snapshot = (
                     partial
                     if partial is not None
                     else await candidate_snapshot(tools, include_paths=write_paths, lock_held=True)
                 )
         await self.authorize(arguments)
+        if operation is None:
+            from zeekagent.runtime.command_inputs import check_command_inputs
+
+            check_command_inputs(snapshot, request)
         control = CaptureControl(tools.settings.working_copies.prepare_timeout_seconds)
         view = await owned_thread(
             lambda: TaskReadView(files, snapshot["store"], snapshot["manifest"], [], control),
@@ -139,6 +149,7 @@ class ScopedCommandTools:
                 view.files.root,
                 tools.settings.data_dir,
                 read_only=False,
+                snapshot=True,
                 denied_paths=tuple(denied),
             )
             if operation is not None:
@@ -162,6 +173,7 @@ class ScopedCommandTools:
                     call.logical_key,
                     {
                         "tool": "run_shell",
+                        "environment_digest": await asyncio.to_thread(environment_digest, argv),
                         "arguments": arguments,
                         "argv": [str(value) for value in argv],
                         "request_digest": digest,

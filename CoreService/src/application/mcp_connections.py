@@ -180,7 +180,12 @@ class McpConnectionService:
                         "Reconcile the previous MCP startup before connecting again.",
                         409,
                     )
-                if job.status in {"queued", "running", "waiting_approval"} or existing.status in {
+                if job.status in {
+                    "queued",
+                    "running",
+                    "cancelling",
+                    "waiting_approval",
+                } or existing.status in {
                     "ready",
                     "idle",
                     "connecting",

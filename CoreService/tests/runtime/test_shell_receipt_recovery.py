@@ -29,6 +29,8 @@ from zeekagent.runtime.shell_tools import ShellTools
 @pytest.fixture
 async def unknown_shell(execution, tmp_path, monkeypatch):
     runs, driver, *_ = execution
+    # The effect must be captured even when pytest runs under an ignored repository directory.
+    driver.settings.working_copies.include = ["effects.txt"]
     session, run, reviews, approval, requests = await reviewed_command(
         execution,
         tmp_path,

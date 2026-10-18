@@ -1,13 +1,13 @@
 ---
 status: current
-reviewed: 2026-10-13
+reviewed: 2026-10-18
 ---
 
 # Provider 真实账号验收矩阵
 
 [验收步骤](core-service/user-acceptance.md#ua04模型与能力) · [能力目录](../overview/current-capabilities.md#providers)
 
-目录修订 2026-09-16.15，共 83 项。代码接入均 available；下表只记录供应商真实服务/设备验收，当前均未执行，不能用原生 SDK 加模拟 HTTP 的结果填“通过”。每个条目填写实际端点、模型、平台、SDK 引用、日期和脱敏结果；别名与共用协议可引用同一份证据，但须说明覆盖关系。
+目录修订 2026-09-16.15，共 83 项。代码接入均 available；下表只记录供应商真实服务/设备验收；除明确标注的 DeepSeek 局部验收外，其余待执行，不能用原生 SDK 加模拟 HTTP 的结果填“通过”。每个条目填写实际端点、模型、平台、SDK 引用、日期和脱敏结果；别名与共用协议可引用同一份证据，但须说明覆盖关系。
 
 每个实际部署至少执行：文本与流结束、工具调用及结果续轮、模型支持时的图片/思考强度/Schema、用量或明确未知、取消、错误、凭据轮换/撤销、发现支持或明确 422。包装型另按 UA12，Apple 按 UA11，云身份按 UA05。服务商没有实现的模型能力记“不适用及原因”，而不是成功。
 
@@ -34,7 +34,7 @@ reviewed: 2026-10-13
 | ChatCohere | chatcohere | cohere_chat | 待填写 | 待执行 |
 | ChatXAI | chatxai | openai_chat | 待填写 | 待执行 |
 | ChatNVIDIA | chatnvidia | openai_chat | 待填写 | 待执行 |
-| ChatDeepSeek | chatdeepseek | openai_chat | 待填写 | 待执行 |
+| ChatDeepSeek | chatdeepseek | openai_chat | 2026-10-18，Windows x64，api.deepseek.com，deepseek-v4-flash；SDK 1.1.1，默认／high 强度；[完整范围与 SDK 引用](../implementation/core-service/provider-capability-compatibility.md#真实服务与启动验收) | 部分通过：文本、工具续轮、JSON 与本地 Schema；其他验收项待执行 |
 | ChatWatsonx | chatwatsonx | watsonx_chat | 待填写 | 待执行 |
 | ChatPerplexity | chatperplexity | openai_chat, openai_responses | 待填写 | 待执行 |
 | ChatCerebras | chatcerebras | openai_chat | 待填写 | 待执行 |

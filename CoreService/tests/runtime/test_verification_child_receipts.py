@@ -1,5 +1,6 @@
 """Accepted child process evidence remains tied to its task execution and exact inputs."""
 
+import json
 from types import SimpleNamespace
 
 import pytest
@@ -7,6 +8,7 @@ from sqlalchemy import insert, select, update
 
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
+from tests.runtime.test_intent_pipeline import json_stream
 from tests.runtime.test_validation_reuse import validation_run
 from tests.runtime.test_verification_graph import report
 from zeekagent.domain.agent_tasks import AgentTaskContract
@@ -32,6 +34,7 @@ async def test_child_validation_records_service_owned_task_identity(
     from zeekagent.runtime.pipeline_snapshots import PipelineSnapshots
 
     runs, driver, *_ = execution
+    driver.settings.working_copies.include = ["file.txt"]
     session = await workspace_session(execution, tmp_path / "project", "ultrabuild")
     run = await accept(runs, session)
     repository = AgentTaskRepository(runs.database, run.development_id)
@@ -67,7 +70,17 @@ async def test_child_validation_records_service_owned_task_identity(
             child_calls += 1
             if child_calls == 1:
                 return tool_stream([("run_validation", {"command": "check"})])
-            return chat_stream()
+            receipt = next(
+                json.loads(item["content"])
+                for item in reversed(payload["messages"])
+                if item["role"] == "tool"
+            )
+            return json_stream(
+                {
+                    **report(dependencies=["file.txt"]),
+                    "process_ids": [receipt["process_id"]],
+                }
+            )
         parent_calls += 1
         if parent_calls == 1:
             return tool_stream(
@@ -75,9 +88,10 @@ async def test_child_validation_records_service_owned_task_identity(
                     (
                         "start_agent_task",
                         {
-                            "agent": "tester",
                             "task": "Check the fixed input.",
                             "acceptance_criteria": ["Inspect the actual file content."],
+                            "title": "tester",
+                            "purpose": "verification",
                         },
                     )
                 ]
@@ -145,7 +159,12 @@ async def accepted_child(execution, tmp_path, monkeypatch, *, defect=None):
     repository = AgentTaskRepository(parent.journal.database, parent.configuration.development_id)
     task = await repository.create(
         "implementation",
-        AgentTaskContract(task="Implement controls.", acceptance_criteria=["Controls work."]),
+        AgentTaskContract(
+            task="Implement controls.",
+            acceptance_criteria=["Controls work."],
+            title="Focused task",
+            purpose="analysis",
+        ),
         parent.run.id,
         parent.run.generation,
         baseline_snapshot_id=snapshot["snapshot_id"],
@@ -239,9 +258,7 @@ async def test_accepted_child_receipt_is_reusable_without_repeating_its_command(
     checked, evidence = await validate_receipts(
         parent.journal.database,
         VerificationReport.model_validate({**report(), "process_ids": [identifier]}),
-        VerificationCheck(
-            name="tests", agent="tester", stage="test", instructions="Check.", requires_process=True
-        ),
+        VerificationCheck(name="tests", stage="test", instructions="Check.", requires_process=True),
         run_id=parent.run.id,
         generation=parent.run.generation,
         invocation_id="independent-verifier",
@@ -278,7 +295,7 @@ async def test_resuming_child_revokes_a_previously_offered_receipt(
     checked, evidence = await validate_receipts(
         parent.journal.database,
         VerificationReport.model_validate({**report(), "process_ids": [identifier]}),
-        VerificationCheck(name="tests", agent="tester", stage="test", instructions="Check."),
+        VerificationCheck(name="tests", stage="test", instructions="Check."),
         run_id=parent.run.id,
         generation=parent.run.generation,
         invocation_id="independent-verifier",

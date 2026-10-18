@@ -31,6 +31,20 @@ AgentTask:
       - type: 'null'
       default: null
       title: Admission Digest
+    execution_binding:
+      anyOf:
+      - additionalProperties: true
+        type: object
+      - type: 'null'
+      default: null
+      title: Execution Binding
+    command_check:
+      anyOf:
+      - additionalProperties: true
+        type: object
+      - type: 'null'
+      default: null
+      title: Command Check
     status:
       default: queued
       enum:
@@ -73,6 +87,14 @@ AgentTask:
       additionalProperties: true
       title: Result
       type: object
+    module_inputs:
+      maxProperties: 64
+      patternProperties:
+        ^[a-zA-Z0-9_-]{1,64}$:
+          minimum: 1
+          type: integer
+      title: Module Inputs
+      type: object
   required:
   - id
   - development_id
@@ -99,67 +121,99 @@ AgentTaskCancel:
   - expected_generation
   title: AgentTaskCancel
 AgentTaskContract:
+  additionalProperties: false
   properties:
-    agent:
-      type: string
-      maxLength: 512
+    title:
+      maxLength: 160
       minLength: 1
-      title: Agent
-      default: developer
-    task:
+      title: Title
       type: string
+    purpose:
+      enum:
+      - analysis
+      - implementation
+      - verification
+      title: Purpose
+      type: string
+    template_ref:
+      anyOf:
+      - maxLength: 512
+        minLength: 1
+        type: string
+      - type: 'null'
+      default: null
+      title: Template Ref
+    requested_capabilities:
+      anyOf:
+      - items:
+          enum:
+          - file_read
+          - file_edit
+          - validation
+          - web_read
+          - artifact_read
+          - skill_read
+          type: string
+        maxItems: 6
+        type: array
+      - type: 'null'
+      default: null
+      title: Requested Capabilities
+    task:
       maxLength: 32768
       minLength: 1
       title: Task
-    context:
       type: string
+    context:
+      default: ''
       maxLength: 32768
       title: Context
-      default: ''
+      type: string
     acceptance_criteria:
       items:
         type: string
-      type: array
       maxItems: 64
       minItems: 1
       title: Acceptance Criteria
+      type: array
     non_goals:
       items:
         type: string
-      type: array
       maxItems: 64
       title: Non Goals
+      type: array
     writable_paths:
       items:
         type: string
-      type: array
       maxItems: 256
       title: Writable Paths
+      type: array
+    owner_key:
+      anyOf:
+      - pattern: ^[a-zA-Z0-9_-]{1,64}$
+        type: string
+      - type: 'null'
+      default: null
+      title: Owner Key
     depends_on:
       items:
         type: string
-      type: array
       maxItems: 64
       title: Depends On
+      type: array
     images:
       items:
         $ref: ../openapi.yaml#/components/schemas/InputImageBlock
-      type: array
       maxItems: 16
       title: Images
-    result_format:
-      type: string
-      enum:
-      - summary
-      - verification
-      title: Result Format
-      default: summary
-  additionalProperties: false
-  type: object
+      type: array
   required:
+  - title
+  - purpose
   - task
   - acceptance_criteria
   title: AgentTaskContract
+  type: object
 AgentTaskMessage:
   properties:
     id:
@@ -264,17 +318,17 @@ AgentTaskMessagePage:
   title: AgentTaskMessagePage
   type: object
 AgentTaskPage:
+  additionalProperties: false
   properties:
     items:
       items:
         $ref: ../openapi.yaml#/components/schemas/AgentTaskSummary
-      type: array
       title: Items
-  additionalProperties: false
-  type: object
+      type: array
   required:
   - items
   title: AgentTaskPage
+  type: object
 AgentTaskSummary:
   additionalProperties: false
   properties:
@@ -308,6 +362,20 @@ AgentTaskSummary:
       - type: 'null'
       default: null
       title: Admission Digest
+    execution_binding:
+      anyOf:
+      - additionalProperties: true
+        type: object
+      - type: 'null'
+      default: null
+      title: Execution Binding
+    command_check:
+      anyOf:
+      - additionalProperties: true
+        type: object
+      - type: 'null'
+      default: null
+      title: Command Check
     status:
       default: queued
       enum:
@@ -349,6 +417,14 @@ AgentTaskSummary:
     result:
       additionalProperties: true
       title: Result
+      type: object
+    module_inputs:
+      maxProperties: 64
+      patternProperties:
+        ^[a-zA-Z0-9_-]{1,64}$:
+          minimum: 1
+          type: integer
+      title: Module Inputs
       type: object
     pending_message_count:
       default: 0

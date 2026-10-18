@@ -25,6 +25,10 @@ from zeekagent.runtime.agent_task_scheduler import AgentTaskScheduler
 async def test_draining_one_run_does_not_delay_another_runs_completion(
     monkeypatch, cancel_during_handoff
 ):
+    monkeypatch.setattr("zeekagent.runtime.task_scope_guard.resume_scope_tasks", AsyncMock())
+    monkeypatch.setattr(
+        "zeekagent.runtime.task_scope_guard.current_scope", AsyncMock(return_value=None)
+    )
     monkeypatch.setattr(
         "zeekagent.application.task_message_delivery.confirm_pending_messages", AsyncMock()
     )
@@ -80,6 +84,7 @@ async def test_draining_one_run_does_not_delay_another_runs_completion(
             workers={},
             lock=asyncio.Lock(),
             scheduling_enabled=True,
+            allow_verification=True,
             close=handoff_close if identifier == "handoff-run" else AsyncMock(),
             _schedule=AsyncMock(),
         )
@@ -88,16 +93,18 @@ async def test_draining_one_run_does_not_delay_another_runs_completion(
                 parent=SimpleNamespace(
                     run=records[identifier],
                     file_lock=asyncio.Lock(),
-                    configuration=SimpleNamespace(limits={}, prior_active_ms=0),
+                    configuration=SimpleNamespace(limits={}),
                 ),
                 coordinator=coordinator,
                 child_scope=SimpleNamespace(cancel=AsyncMock()),
                 delegation=SimpleNamespace(capacity=asyncio.Semaphore(2)),
                 repository=SimpleNamespace(list=AsyncMock(return_value=[])),
+                module_pipeline=SimpleNamespace(reconcile=AsyncMock()),
             )
         )
     try:
         await asyncio.wait_for(handoff_started.wait(), 2)
+        assert not scheduler.entries["handoff-run"].coordinator.allow_verification
         await asyncio.wait_for(other_coordinated.wait(), 1)
         assert not release_handoff.is_set()
         if cancel_during_handoff:
@@ -111,12 +118,21 @@ async def test_draining_one_run_does_not_delay_another_runs_completion(
 
 
 async def test_unknown_effects_surface_recovery_instead_of_waiting_forever(monkeypatch):
+    monkeypatch.setattr("zeekagent.runtime.task_scope_guard.resume_scope_tasks", AsyncMock())
+    monkeypatch.setattr(
+        "zeekagent.runtime.task_scope_guard.current_scope", AsyncMock(return_value=None)
+    )
     monkeypatch.setattr(
         "zeekagent.application.task_message_delivery.confirm_pending_messages", AsyncMock()
     )
     recovery_visible = asyncio.Event()
     current = SimpleNamespace(
-        id="uncertain-run", status="running", generation=1, awaiting_children=True, elapsed_ms=0
+        id="uncertain-run",
+        status="running",
+        generation=1,
+        awaiting_children=True,
+        elapsed_ms=0,
+        phases=[],
     )
 
     async def transition(identifier, generation, status, reason=None):
@@ -136,6 +152,7 @@ async def test_unknown_effects_surface_recovery_instead_of_waiting_forever(monke
         controls={},
         processes=SimpleNamespace(stop_run=AsyncMock()),
         connections=SimpleNamespace(saver=object()),
+        journal=SimpleNamespace(phase=AsyncMock()),
     )
     monkeypatch.setattr(
         "zeekagent.runtime.agent_task_scheduler.pending_handoff", AsyncMock(return_value=False)
@@ -157,7 +174,7 @@ async def test_unknown_effects_surface_recovery_instead_of_waiting_forever(monke
             parent=SimpleNamespace(
                 run=current,
                 file_lock=asyncio.Lock(),
-                configuration=SimpleNamespace(limits={}, prior_active_ms=0),
+                configuration=SimpleNamespace(limits={}),
             ),
             coordinator=SimpleNamespace(
                 workers={},
@@ -169,11 +186,14 @@ async def test_unknown_effects_surface_recovery_instead_of_waiting_forever(monke
             child_scope=SimpleNamespace(cancel=AsyncMock()),
             delegation=SimpleNamespace(capacity=asyncio.Semaphore(2)),
             repository=SimpleNamespace(list=AsyncMock(return_value=[])),
+            module_pipeline=SimpleNamespace(reconcile=AsyncMock()),
         )
     )
     try:
         await asyncio.wait_for(recovery_visible.wait(), 1)
         assert current.status == "recovery_required"
+        phase = driver.journal.phase.await_args.args[2]
+        assert phase.details["diagnostic"]["code"] == "task_coordination_failed"
     finally:
         await scheduler.close()
 
@@ -200,9 +220,10 @@ async def test_human_question_does_not_wait_for_a_background_model_to_finish(exe
                     (
                         "start_agent_task",
                         {
-                            "agent": "researcher",
                             "task": "Investigate a separate interface",
                             "acceptance_criteria": ["Return supported findings"],
+                            "title": "researcher",
+                            "purpose": "analysis",
                         },
                     )
                 ]
@@ -265,9 +286,10 @@ async def test_message_accepted_during_final_model_is_delivered_before_task_comp
                     (
                         "start_agent_task",
                         {
-                            "agent": "researcher",
                             "task": "Investigate the public interface",
                             "acceptance_criteria": ["Return a supported summary"],
+                            "title": "researcher",
+                            "purpose": "analysis",
                         },
                     )
                 ]

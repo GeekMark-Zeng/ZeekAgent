@@ -10,7 +10,7 @@ from tests.runtime.test_delegation import transport
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_mutations import services
 from tests.runtime.test_file_tools import tool_stream, workspace_session
-from tests.runtime.test_intent_pipeline import json_stream
+from tests.runtime.test_intent_pipeline import decision, json_stream
 from tests.runtime.test_skills import system_text
 from tests.runtime.test_verification_graph import report
 from zeekagent.domain.runs import TurnCreate
@@ -18,11 +18,17 @@ from zeekagent.persistence.blobs import content_digest
 
 
 def schema_name(payload):
+    for message in reversed(payload.get("messages", [])):
+        content = message.get("content")
+        if isinstance(content, str) and content.startswith(
+            "Use the available tools only when needed."
+        ):
+            return json.loads(content.partition("\n")[2]).get("title")
     return payload.get("response_format", {}).get("json_schema", {}).get("name") or next(
         (
             item["function"]["name"]
             for item in payload.get("tools", [])
-            if item["function"]["name"] == "VerificationReport"
+            if item["function"]["name"] in {"VerificationReport", "IntentDecision"}
         ),
         None,
     )
@@ -35,7 +41,22 @@ async def configure(execution, tmp_path, *, checks=None, max_repairs=None, mode=
         "intent": "off",
         "verification": {
             "enabled": True,
-            **({"checks": checks} if checks else {}),
+            "checks": checks
+            if checks is not None
+            else [
+                {
+                    "name": "tests",
+                    "stage": "test",
+                    "requires_process": True,
+                    "paths": ["*.py", "**/*.py"],
+                    "instructions": "Run the affected assertions and cite process evidence.",
+                },
+                {
+                    "name": "review",
+                    "stage": "review",
+                    "instructions": "Inspect the changed source and cite dependency paths.",
+                },
+            ],
             **({"max_repairs": max_repairs} if max_repairs is not None else {}),
         },
     }
@@ -62,9 +83,18 @@ async def test_main_agent_is_told_when_the_service_owns_followup_verification(
     document = json.loads(execution[4].read_text())
     document["settings"]["pipeline"]["verification"]["enabled"] = enabled
     execution[4].write_text(json.dumps(document))
+
+    async def respond(payload):
+        if schema_name(payload) == "IntentDecision":
+            return json_stream(decision("question"))
+        return chat_stream()
+
+    transport(execution, respond)
     run = await start(execution, session)
     assert run.status == "succeeded"
-    prompt = system_text(execution[3][0])
+    prompt = system_text(
+        next(payload for payload in execution[3] if schema_name(payload) != "IntentDecision")
+    )
     assert ("service schedules the configured verification checks" in prompt) is enabled
 
 
@@ -82,6 +112,10 @@ async def test_document_change_runs_a_real_readonly_reviewer_and_publishes_snaps
 
     async def respond(payload):
         nonlocal calls
+        if schema_name(payload) == "IntentDecision":
+            return (
+                json_stream(decision()) if native else tool_stream([("IntentDecision", decision())])
+            )
         calls += 1
         if calls == 1:
             return tool_stream([("write_file", {"path": "guide.md", "content": "Updated guide."})])
@@ -89,7 +123,7 @@ async def test_document_change_runs_a_real_readonly_reviewer_and_publishes_snaps
             if not any(message["role"] == "tool" for message in payload["messages"]):
                 return tool_stream([("read_file", {"path": "guide.md"})])
             value = report(dependencies=["guide.md"])
-            return json_stream(value) if native else tool_stream([("VerificationReport", value)])
+            return json_stream(value)
         return chat_stream()
 
     transport(execution, respond)
@@ -114,11 +148,13 @@ async def test_document_change_runs_a_real_readonly_reviewer_and_publishes_snaps
             cursor=None,
             snapshot_cursor=None,
         )
-        assert any(
-            block["tool_name"] == "VerificationReport"
+        names = {
+            block["tool_name"]
             for message in records.items
             for block in message["content_blocks"]
-        )
+        }
+        assert "read_file" in names
+        assert "VerificationReport" not in names
 
 
 async def test_model_claim_of_passing_tests_without_a_process_receipt_waits_for_a_decision(
@@ -129,6 +165,8 @@ async def test_model_claim_of_passing_tests_without_a_process_receipt_waits_for_
 
     async def respond(payload):
         nonlocal calls
+        if schema_name(payload) == "IntentDecision":
+            return json_stream(decision())
         calls += 1
         if calls == 1:
             return tool_stream([("write_file", {"path": "app.py", "content": "value = 1\n"})])
@@ -206,14 +244,7 @@ async def test_automatic_repair_cannot_write_outside_the_original_change_set(exe
         execution,
         tmp_path,
         mode="user:bounded-repair",
-        checks=[
-            {
-                "name": "review",
-                "agent": "code-reviewer",
-                "stage": "review",
-                "instructions": "Review the modified file.",
-            }
-        ],
+        checks=[{"name": "review", "stage": "review", "instructions": "Review the modified file."}],
     )
     model_calls = 0
     reviews = 0
@@ -279,7 +310,6 @@ async def test_verifier_validation_uses_the_real_process_receipt(execution, tmp_
         checks=[
             {
                 "name": "tests",
-                "agent": "tester",
                 "stage": "test",
                 "requires_process": True,
                 "instructions": "Run the relevant assertion and cite its process.",
@@ -295,6 +325,8 @@ async def test_verifier_validation_uses_the_real_process_receipt(execution, tmp_
 
     async def respond(payload):
         nonlocal calls
+        if schema_name(payload) == "IntentDecision":
+            return json_stream(decision())
         calls += 1
         if calls == 1:
             return tool_stream([("write_file", {"path": "app.py", "content": "value = 1\n"})])

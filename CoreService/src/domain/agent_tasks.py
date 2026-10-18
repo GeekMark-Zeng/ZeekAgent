@@ -1,10 +1,11 @@
 """Persistent task contracts separate an assignment's identity from execution attempts."""
 
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, Self
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 
 from zeekagent.domain.models import StrictModel
+from zeekagent.domain.module_pipeline import PlanId
 from zeekagent.domain.resources import InputImageBlock
 
 TaskStatus = Literal[
@@ -20,18 +21,44 @@ TaskStatus = Literal[
 ]
 
 
+TaskPurpose = Literal["analysis", "implementation", "verification"]
+TaskCapability = Literal[
+    "file_read", "file_edit", "validation", "web_read", "artifact_read", "skill_read"
+]
+
+
 class AgentTaskContract(StrictModel):
-    agent: Annotated[str, Field(min_length=1, max_length=512)] = "developer"
+    title: Annotated[str, Field(min_length=1, max_length=160)]
+    purpose: TaskPurpose
+    template_ref: Annotated[str, Field(min_length=1, max_length=512)] | None = None
+    requested_capabilities: list[TaskCapability] | None = Field(default=None, max_length=6)
     task: Annotated[str, Field(min_length=1, max_length=32768)]
     context: Annotated[str, Field(max_length=32768)] = ""
     acceptance_criteria: Annotated[list[str], Field(min_length=1, max_length=64)]
     non_goals: Annotated[list[str], Field(max_length=64)] = Field(default_factory=list)
     writable_paths: Annotated[list[str], Field(max_length=256)] = Field(default_factory=list)
+    owner_key: PlanId | None = None
     depends_on: Annotated[list[str], Field(max_length=64)] = Field(default_factory=list)
     images: Annotated[list[InputImageBlock], Field(max_length=16)] = Field(default_factory=list)
-    result_format: Literal["summary", "verification"] = Field(
-        default="summary", exclude_if=lambda value: value == "summary"
-    )
+
+    @property
+    def result_format(self) -> Literal["summary", "delivery", "verification"]:
+        if self.purpose == "verification":
+            return "verification"
+        return "delivery" if self.purpose == "implementation" else "summary"
+
+    @model_validator(mode="after")
+    def purpose_bounds_effects(self) -> Self:
+        if self.purpose != "implementation" and self.writable_paths:
+            raise ValueError("Analysis and verification tasks are read-only.")
+        if self.purpose == "implementation" and not self.writable_paths:
+            raise ValueError("Implementation tasks require exact writable files.")
+        if self.requested_capabilities is not None:
+            if len(set(self.requested_capabilities)) != len(self.requested_capabilities):
+                raise ValueError("Requested capabilities must be unique.")
+            if self.purpose != "implementation" and "file_edit" in self.requested_capabilities:
+                raise ValueError("Analysis and verification tasks are read-only.")
+        return self
 
     @field_validator("writable_paths")
     @classmethod
@@ -68,6 +95,12 @@ class AgentTask(StrictModel):
     )
     contract: AgentTaskContract
     admission_digest: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    execution_binding: dict[str, Any] | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
+    command_check: dict[str, Any] | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
     status: TaskStatus = "queued"
     revision: int = 1
     execution_epoch: int = 0
@@ -75,6 +108,9 @@ class AgentTask(StrictModel):
     invocation_id: str | None = None
     message: str = ""
     result: dict[str, Any] = Field(default_factory=dict)
+    module_inputs: dict[PlanId, Annotated[int, Field(strict=True, ge=1)]] = Field(
+        default_factory=dict, max_length=64
+    )
 
 
 def needs_task_acceptance(task: AgentTask) -> bool:

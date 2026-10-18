@@ -1,0 +1,199 @@
+"""Compile task instructions and least authority without catalog worker identities."""
+
+from typing import TYPE_CHECKING
+
+from zeekagent.builtin.coding_prompts import task_prompt
+from zeekagent.configuration.agent_catalog import AgentCatalog, resolve_reference
+from zeekagent.configuration.agent_selection import bind_definition
+from zeekagent.configuration.model_selection import ModelResolver
+from zeekagent.domain.agent_tasks import AgentTaskContract
+from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.serialization import content_digest
+from zeekagent.domain.task_execution import TaskExecutionBinding
+from zeekagent.persistence.execution_repository import get_invocation
+from zeekagent.persistence.run_repository import run_record, run_row
+from zeekagent.runtime.agent_policy import AgentPolicy
+
+if TYPE_CHECKING:
+    from zeekagent.runtime.file_tools import FileToolMiddleware
+
+CAPABILITY_TOOLS = {
+    "file_read": {
+        "read_file",
+        "list_directory",
+        "search_files",
+        "search_content",
+        "git_status",
+        "git_diff",
+        "git_log",
+    },
+    "file_edit": {"write_file", "edit_file", "delete_file", "publish_module_delivery"},
+    "validation": {"run_validation", "get_process", "stop_process"},
+    "web_read": {"web_search", "web_fetch"},
+    "artifact_read": {"read_artifact"},
+    "skill_read": {"use_skill"},
+}
+
+
+async def execution_parent_id(parent: "FileToolMiddleware", identifier: str) -> str:
+    """Retain admission ancestry while anchoring a continued main task in its current run."""
+    async with parent.journal.database.engine.connect() as connection:
+        original = await get_invocation(connection, identifier)
+        if (original.run_id, original.generation) == (parent.run.id, parent.run.generation):
+            return original.id
+        previous = run_record(await run_row(connection, original.run_id))
+        current = await get_invocation(connection, parent.observer.invocation_id)
+    if (
+        original.kind != "main_agent"
+        or original.depth != 0
+        or current.kind != "main_agent"
+        or current.depth != 0
+        or (current.run_id, current.generation) != (parent.run.id, parent.run.generation)
+        or previous.development_id is None
+        or previous.development_id != parent.run.development_id
+        or previous.session_id != parent.run.session_id
+    ):
+        raise ServiceError(
+            ErrorCode.PERMISSION_DENIED,
+            "The original task parent cannot be transferred into this execution scope.",
+            403,
+        )
+    return current.id
+
+
+async def prepare_binding(
+    parent: "FileToolMiddleware", contract: AgentTaskContract
+) -> TaskExecutionBinding:
+    configuration = parent.configuration
+    root = configuration.agent_binding
+    if (
+        configuration.task_binding is not None
+        or root is None
+        or not root.definition.delegation.enabled
+    ):
+        raise ServiceError(ErrorCode.PERMISSION_DENIED, "Task delegation is not enabled.", 403)
+    if contract.purpose == "implementation" and configuration.collaboration_mode != "ultrabuild":
+        raise ServiceError(
+            ErrorCode.PERMISSION_DENIED, "This mode permits read-only tasks only.", 403
+        )
+    current = await AgentPolicy(
+        parent.journal.database, parent.settings, configuration
+    ).current_limit()
+    if current is None or "start_agent_task" not in (current.allowed_tools or []):
+        raise ServiceError(ErrorCode.PERMISSION_DENIED, "The parent cannot start tasks.", 403)
+    template = None
+    model = configuration.model_binding
+    fallbacks = list(configuration.fallback_bindings)
+    if contract.template_ref is not None:
+        catalog = AgentCatalog(parent.journal.database, parent.settings)
+        candidates = await catalog.available(configuration.workspace_id)
+        selected = resolve_reference(candidates, contract.template_ref)
+        allowed = {
+            item.id
+            for reference in root.definition.delegation.template_refs
+            if (item := resolve_reference(candidates, reference)) is not None
+        }
+        if (
+            selected is None
+            or selected.id not in allowed
+            or not selected.enabled
+            or selected.definition.type != "sub"
+        ):
+            raise ServiceError(
+                ErrorCode.PERMISSION_DENIED,
+                "The requested task template is unavailable in the parent scope.",
+                403,
+            )
+        template = bind_definition(selected, candidates)
+        if template.definition.model_ref:
+            resolver = ModelResolver(parent.journal.database, parent.settings)
+            user, workspace = await resolver.documents(configuration.workspace_id)
+            model = resolver.resolve_documents(
+                user,
+                workspace,
+                workspace_id=configuration.workspace_id,
+                turn_model=None,
+                turn_model_present=False,
+                session_model=None,
+                agent_model=template.definition.model_ref,
+            )
+            fallbacks = []
+            for reference in model.provider.fallback_model_refs:
+                candidate = resolver.resolve_documents(
+                    user,
+                    workspace,
+                    workspace_id=configuration.workspace_id,
+                    turn_model=reference,
+                    turn_model_present=True,
+                    session_model=None,
+                )
+                if candidate.model_ref != model.model_ref:
+                    fallbacks.append(candidate)
+    if model is None:
+        raise ServiceError(
+            ErrorCode.DEPENDENCY_UNAVAILABLE, "Select a model before starting a task.", 409
+        )
+    capabilities = contract.requested_capabilities
+    if capabilities is None:
+        capabilities = ["file_read", "artifact_read", "skill_read"]
+        capabilities += (
+            ["file_edit", "validation"]
+            if contract.purpose == "implementation"
+            else ["validation"]
+            if contract.purpose == "verification"
+            else ["web_read"]
+        )
+    tools = {"report_agent_blocked"}
+    for capability in capabilities:
+        tools.update(CAPABILITY_TOOLS[capability])
+    tools &= set(current.allowed_tools or []) & set(root.definition.tools)
+    for limit in parent.frozen.limits("parent"):
+        if limit.allowed_tools is not None:
+            tools &= set(limit.allowed_tools)
+    if template is not None:
+        tools &= set(template.definition.tools)
+    permission = "workspace_full" if contract.purpose == "implementation" else "workspace_readonly"
+    levels = ["workspace_readonly", "workspace_full", "full"]
+    permission = min(
+        [permission, current.permission, *([template.definition.permission] if template else [])],
+        key=levels.index,
+    )
+    if contract.purpose == "implementation" and (
+        permission == "workspace_readonly" or not {"write_file", "edit_file"} & tools
+    ):
+        raise ServiceError(
+            ErrorCode.PERMISSION_DENIED, "The task has no permitted source editing capability.", 403
+        )
+    return TaskExecutionBinding.seal(
+        {
+            "task_id": "pending",
+            "contract_digest": content_digest(contract.model_dump(mode="json")),
+            "parent": root.model_dump(mode="json"),
+            "ancestors": [
+                source.model_dump(mode="json")
+                for source in [
+                    *configuration.ancestor_agent_bindings,
+                    *(
+                        [configuration.parent_agent_binding]
+                        if configuration.parent_agent_binding
+                        else []
+                    ),
+                ]
+            ],
+            "parent_permissions": configuration.tool_permissions,
+            "parent_invocation_id": parent.observer.invocation_id,
+            "purpose": contract.purpose,
+            "title": contract.title,
+            "system_prompt": task_prompt()
+            + (
+                "\n\nProfessional task guidance:\n" + template.definition.system_prompt
+                if template
+                else ""
+            ),
+            "tools": sorted(tools),
+            "permission": permission,
+            "model": model.model_dump(mode="json"),
+            "fallbacks": [item.model_dump(mode="json") for item in fallbacks],
+            "template": template.model_dump(mode="json") if template else None,
+        }
+    )

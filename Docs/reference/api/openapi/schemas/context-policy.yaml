@@ -5,12 +5,6 @@ ContextSettings:
       default: true
       title: Automatic Compression
       type: boolean
-    trigger_fraction:
-      default: 0.85
-      exclusiveMaximum: 1
-      exclusiveMinimum: 0
-      title: Trigger Fraction
-      type: number
     recent_turns:
       default: 20
       minimum: 1
@@ -28,17 +22,6 @@ ContextSettings:
       - type: 'null'
       default: null
       title: Summary Model Ref
-    summary_max_output_tokens:
-      description: Visible summary target; request budgets add reasoning allowance within model capacity.
-      default: 2048
-      minimum: 1
-      title: Summary Max Output Tokens
-      type: integer
-    summary_chunk_tokens:
-      default: 8192
-      minimum: 1
-      title: Summary Chunk Tokens
-      type: integer
     tool_preview_chars:
       default: 2000
       minimum: 1

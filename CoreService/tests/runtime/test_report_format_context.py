@@ -58,7 +58,7 @@ async def test_format_repair_keeps_summaries_mail_and_mode_constraints_verbatim(
 
 @pytest.mark.parametrize("developer", [False, True])
 async def test_unstructured_first_report_cannot_be_repaired_into_a_success_claim(developer):
-    from zeekagent.domain.developer_reports import DeveloperReport
+    from zeekagent.domain.task_reports import DeliveryReport
     from zeekagent.runtime.verification_output import ReportOutputFormat
 
     claimed = (
@@ -93,7 +93,7 @@ async def test_unstructured_first_report_cannot_be_repaired_into_a_success_claim
         assert request.tools == []
         return ModelResponse(result=[AIMessage(content="done")], structured_response=claimed)
 
-    middleware = ReportOutputFormat(DeveloperReport) if developer else VerificationOutputFormat()
+    middleware = ReportOutputFormat(DeliveryReport) if developer else VerificationOutputFormat()
     result = await middleware.awrap_model_call(
         ModelRequest(
             model=FakeListChatModel(responses=["unused"], profile={"tool_calling": True}),

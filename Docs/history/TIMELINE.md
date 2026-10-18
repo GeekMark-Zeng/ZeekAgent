@@ -1,6 +1,6 @@
 ---
 status: historical
-reviewed: 2026-10-13
+reviewed: 2026-10-18
 ---
 
 # 从最初设计到当前实现的演进时间线
@@ -75,9 +75,98 @@ CoreService源码从src/zeekagent扁平化到src，通过构建映射保留逻�
 
 本批保留任务内归属、模式交接、断点恢复和独立验收；实际实现、相同夹具数字、原生环境失败及尚未实现项目见[优化验证记录](../verification/core-service/ultrabuild-optimization-2026-10-13.md)。没有用确定性投影字节减少来替代真实小游戏耗时对照。
 
+## 2026-10-16：架构协作与模块验证流水线
+
+用户提出模块开发完成后立即验证，并与后续独立开发交错进行；随后补充 architect 必须明确并行串行、依赖调用以及小局部、大局部和整体覆盖，同时避免过度设计。先形成[讨论决策](../design/discussions/ultrabuild-module-verification.md)，用户确认后才进入代码实施。
+
+实施增加固定模块交付、独立检查调度、版本化证据、原负责人修复和任务级预算，复用既有 LangGraph、持久子任务与文件隔离。真实图与确定性模型替身覆盖交错执行、三级门禁和 Build 安全续检；当前能力及真实模型尚未量化的性能边界见[模块验证实现](../implementation/core-service/module-verification.md)。
+
+## 2026-10-17：协作配置参数说明与错误反馈
+
+针对真实调用把命令工具的 `input_paths: ["."]` 写入模块合同，补全明确文件、覆盖 ID、原负责人和已接受输入的说明及完整示例。路径错误精确定位，覆盖缺项集中反馈；模型纠正后沿用原运行继续，未降低文件归属和隔离要求。当前规则见[模块配置指南](../implementation/core-service/module-verification.md#配置参数与有效示例)，测试与限制见[修复验收](../verification/core-service/module-configuration-2026-10-17.md)。
+
+同日进一步复查全工具，发现原始 Schema 示例不能保证保留到 LangChain 实际绑定工具；统一注册层补齐有效调用示例和字段级校验反馈，报告格式修复沿用有界重试。动态 MCP／工作流不猜测业务参数。复查同时记录回答提问后任务约束拦住恢复的独立问题，见[全工具复查记录](../verification/core-service/tool-contracts-2026-10-17.md)。
+
+同日随后按用户授权修复 MCP／工作流回答后的恢复入口：先解析待定约束，再继续原工具；解析使用独立原生任务，避免改变原工作流命名空间或消费原回答。原 8 项失败与新增边界验证通过，当前机制见[任务约束](../implementation/core-service/task-constraints.md#提问后的原工具恢复)，构建和启动证据见[恢复验收](../verification/core-service/tool-resume-2026-10-17.md)。
+
+## 2026-10-17：验证调度与 Agent 步数预算隔离
+
+实际小游戏任务在子审查失败后已进入主 Agent 策略调整，却因继承验证调度的 100 步限制而再次中止。按用户授权拆分调度与执行预算，保留有界重试和防循环保护；触发兜底时保存检查点并明确返回原因，主运行暂停、子 Agent 返回上层。客户端新增暂停原因与继续入口，恢复核对原进度及回执。规则见[执行预算](../implementation/core-service/agent-execution.md#执行步数预算与可恢复保护)，验收见[修复记录](../verification/core-service/graph-step-budgets-2026-10-17.md)。
+
+## 2026-10-17：异步验证恢复与固定快照边界
+
+2026-10-17 同一任务继续后暴露了独立的异步恢复问题：验证任务被手动恢复到旧快照，一个检查结束唤醒主图时，另一活动检查又被错误纳入开发验收门禁。已区分实施验收与流水线检查，使恢复进入原内部检查点，并明确服务检查只能由流水线安排新快照复验。详见[异步验证恢复记录](../verification/core-service/verification-resume-boundary-2026-10-17.md)。
+
+## 2026-10-17：UltraBuild 协作路线与审查效率
+
+2026-10-17 随后对累计活动 3 小时 6 分钟的小游戏任务进行全链路分析，确认没有启用 architect／developer／模块流水线，最后额外审查 54 分钟且没有交付。按用户授权补齐协作路线准入、正式复验单一入口、固定快照差异及审查收敛保护。时间表、问题分类、实现与验证见[耗时分析记录](../verification/core-service/ultrabuild-duration-2026-10-17.md)。
+
+## 2026-10-17：协作路线按并行收益选择
+
+实际新任务被判为 moderate，主 Agent 的 simple_unit 申请遭拒，暴露“复杂度不简单就必须协作”的过强约束。按用户确认，改为有证据的 direct／modules 自主选择、依据不足才咨询 architect，保留文件归属、隔离及验证规则。具体行为与本轮验证见[路线收益评估验收](../verification/core-service/collaboration-benefit-2026-10-17.md)。
+
+## 2026-10-17：开发子任务恢复与明确结束指令
+
+实际任务暴露绝对路径与私有读取协议不一致、DSML 混入参数导致空报告、合同条件互相冲突，以及用户选择“1. 就此结束，如实记录未完成的平台检查”仍继续协调的问题。修复区分执行参数纠正和报告格式修复，提供原文合同阻塞、路径安全别名、结构化上层错误，并支持带编号的明确结束决定。当前规则见[执行与收尾](../implementation/core-service/agent-execution.md#开发子任务参数恢复合同澄清与用户收尾)，证据见[本轮验收](../verification/core-service/developer-recovery-stop-2026-10-17.md)。
+
+## 2026-10-17：候选变更与集中落盘讨论，待确认
+
+用户提出 developer 生成变更、主 Agent 协调正式落盘，以减少共享工作区并发写入复杂度并保留并行速度。[前期草案](../design/discussions/developer-candidate-publication.md)区分私有候选开发、固定变更集、服务端集中应用，明确并行验证、冲突、逐项回执、未知结果核对和性能测量。后续讨论确认总复杂度和速度收益尚未证明，该草案保留为技术推演，不再独立推进；没有据此修改运行代码、数据或客户端。
+
+## 2026-10-17：重新设计多 Agent Coding 编排，待确认
+
+用户要求重新推导能发挥多 Agent 优势的架构，并整理新架构与现有代码改造方案。[详细方案](../design/discussions/adaptive-coding-orchestration.md)以可验收变更和集成结果为中心，提出按需角色、局部开发闭环、程序执行确定性检查、单一证据与恢复底座，列出源码职责映射、P0–P5 实施顺序、需移除的重复路径及质量／性能验收。当前仅更新文档，尚未授权代码实施。
+
+后续补充明确由主 Agent 下发职责、使用通用工作执行内核，移除 architect、developer、code-reviewer、tester、researcher、devops 六个内置子 Agent。方案第 19–22 节列出具名角色分支、旧委派工具、预绑定字段及代码文件的替换／删除步骤，并覆盖自定义来源、工作流、历史记录、冻结权限和清理验收；没有实际删除源码或用户配置。
+
 ## 如何继续追踪
 
 - 看今日规则：先[当前决策](../design/decisions/current-decisions.md)，再[当前实现](../implementation/core-service/agent-execution.md)。
 - 看原因与争议：原始需求、Dxx台账、developer/Deep Agents讨论，再按上面的阶段进入实施证据。
 - 看真正验证边界：使用[验收导航](../verification/README.md)，历史的测试数、产物哈希和环境限制仅属于原阶段。
 - 新功能和事故新增对应实施/验收条目；涉及用户取舍时更新当前决策及关联原材料，不重新编号原Rxx/Dxx。
+
+
+## 2026-10-16：取消累计运行时限
+
+用户要求长任务不再因为累计耗时自动暂停，保留单次工具超时和有界重试。主 Agent、工作流和后台子任务等待路径删除累计时限，设置和契约同步移除对应字段；删除旧续时持久化后数据库改为 current-6，原开发库未重置。现行规则见[执行边界](../implementation/core-service/agent-execution.md#运行时长与防失控边界)，客户端验证见[实施记录](studio-client/implementation.md#2026-10-16移除累计运行时限设置)。
+
+## 2026-10-18：通用工作 Agent 与集中发布落地
+
+用户批准[以可验收变更为中心的架构](../design/discussions/adaptive-coding-orchestration.md)后，移除六个内置子角色，采用统一通用任务、私有候选、受控发布和 command／worker 检查。保留文件归属、权限与恢复，允许模块验证和开发交错。独立 current-7 profile 启动且原 current-6 数据保留。当前行为见[实现说明](../implementation/core-service/generic-work-agents.md)，343 个服务定向场景、客户端及构建证据和未测范围见[本轮验收](../verification/core-service/generic-work-agents-2026-10-18.md)。
+
+## 2026-10-18：恢复默认开发启动并补齐全量回归
+
+用户随后要求取消专用 profile 启动脚本，不备份旧开发数据，直接将默认开发数据库初始化为 current-7。正常入口恢复使用默认 `core-dev`，测试 profile 仍可按需使用；工作区项目文件不在重置范围。完整清单执行、发现原因、修复、环境条件及重新构建启动证据见[默认 current-7 与全量回归](../verification/core-service/current7-default-full-regression-2026-10-18.md)。
+
+## 2026-10-18：超时暂停提示与接管后输出预算修复
+
+用户要求暂停明确显示模型错误，并排查最近失败。证据区分了请求超时、单次 HTTP 400 与接管后两次协调输出截断；修复本地预算判断、状态原因持久化、恢复阶段诊断和客户端通知。保留 current-7、已有检查点和完成回执；验证与未确认的上游边界见[修复记录](../verification/core-service/pause-diagnostics-output-budget-2026-10-18.md)。
+
+随后用户要求去除协调预算限制。删除协调档位和最近工具组降档逻辑，协调统一沿用正常实施预算，保留模型容量、共享窗口和有界恢复。现行规则见[请求输出预算](../implementation/core-service/context-and-storage.md#请求输出预算)；前述事故记录保留当时的预算及诊断证据。
+
+用户随后要求当前阶段优先验证 Agent 可用性，统一移除应用层 Token 预算并记录旧规则。完整变更覆盖模型请求、思考预留、意图／关系、摘要／分块、提前压缩及记忆注入额度；仅保留真实模型容量和其他资源、执行与恢复保护。旧参数、当前容量计算和未来重新引入条件见[Token 预算移除记录](../implementation/core-service/token-budget-removal.md)。
+
+## 2026-10-18：彻底删除旧 Token 配置字段
+
+删除五个停用配置字段、压缩诊断旧比例及桌面生成契约中的旧结构，API 为 rc.87，冻结配置格式为 current-8。保留真实模型容量与恢复校验；不隐式转换旧检查点或清空默认开发目录。详见[Token 预算移除记录](../implementation/core-service/token-budget-removal.md#配置存储与恢复)。
+
+## 2026-10-18：默认 current-8 空库启动
+
+用户明确“不保留原数据”后，不备份并初始化默认 core-dev 空库；普通入口启动重新构建的客户端，未使用独立 profile。服务和数据库完整性健康，会话、Provider、工作区登记均为空，五个旧字段不再返回。工作区项目文件未修改或删除。详见[授权操作与激活结果](../implementation/core-service/token-budget-removal.md#默认开发空库激活)。
+
+## 2026-10-18：任务候选缓存独立回收
+
+按用户批准的策略增加候选目录后台回收、占用锁、恢复证据校验和无引用字节清理，保留任务／发布回执及 current-8 数据。空间目标只约束可重建缓存，运行中或未知结果继续受保护。详见[候选缓存与存储回收](../implementation/core-service/task-cache-retention.md)。
+
+## 2026-10-18：内置服务商能力组合与 SDK 全面复核
+
+用户授权补齐所有内置服务商的能力组合、升级 SDK、完善验证和错误反馈。覆盖 83 项内置接入策略并刷新 70 份 SDK 锁，明确原生 Schema、强制工具选择和本地 JSON 校验的边界，补齐真实工具续轮探针及安全错误。保留原检查点框架版本、不可变 SDK 身份和 current-8 数据，旧任务不静默切换 SDK 或自动重放。4,977 项当前清单的逐项合并结果为 4,969 通过、8 项环境跳过；DeepSeek 默认及 high 思考实际验收通过，正常客户端构建启动并通过数据与源码一致性核对。完整版本、真实验收局限和恢复规则见[Provider 能力组合](../implementation/core-service/provider-capability-compatibility.md)。
+
+## 2026-10-18：补齐混合推理／工具流的完整投影链路
+
+后续真实任务暴露 SDK 思考块与工具块的 v3 索引重用，投影冲突及清理错误最终表现为「仍有活动尝试」。修复本地身份映射、独立尝试收尾和原始原因保留，新增真实 SDK 完整图回归；152 项定向测试及真实 DeepSeek high 常量工具验收通过。重新构建普通客户端，启动恢复收敛遗留记录，原图进度不变、未自动续跑。详见[流式故障与修复证据](../verification/core-service/sdk-stream-finalization-2026-10-18.md)。
+
+## 2026-10-18：持续输出误杀、工作者 SDK 组合与全链路回归
+
+后续请求在持续输出时被本地 SDK 120 秒累计时限中止。改为无响应超时，修复工作者 JSON-object 与执行工具同时绑定、业务语义修复、收尾／恢复竞争、数据库写者顺序及子目录空快照等问题。最终 5,003 项服务清单合并为 4,995 通过、8 环境跳过；前端 689、Rust 桌面 35、实际服务集成 14 及 Sidecar 4 项通过。默认 current-8 普通客户端重建启动，原失败任务与检查点指纹不变。详细事故链、真实多 Agent 编码与未覆盖范围见[完整复核记录](../verification/core-service/runtime-audit-2026-10-18.md)。

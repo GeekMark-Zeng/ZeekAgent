@@ -76,7 +76,7 @@ def test_protected_context_that_exactly_fits_does_not_require_an_impossible_summ
     assert result.retained == groups and result.summarized == ()
 
 
-def test_working_budget_summarizes_large_single_turn_before_model_window_is_full():
+def test_large_model_retains_context_above_the_removed_fixed_working_limit():
     groups = (ContextGroup("assignment", ("turn",), 1000, user_input=True),) + tuple(
         ContextGroup(str(index), ("turn",), 2000) for index in range(40)
     )
@@ -88,37 +88,38 @@ def test_working_budget_summarizes_large_single_turn_before_model_window_is_full
         output_reserve=0,
         summary_output_limit=4096,
         settings=ContextSettings(),
-        working_input_limit=65536,
     )
     assert result.blocked is None
-    assert groups[0] in result.retained and groups[-1] in result.retained
-    assert result.summarized
-    assert sum(group.tokens for group in result.retained) + result.summary_token_budget <= 45152
-    assert set(result.retained) | set(result.summarized) == set(groups)
+    assert result.retained == groups and result.summarized == ()
 
 
-def test_working_budget_expands_to_preserve_oversized_current_assignment():
-    groups = (
-        ContextGroup("assignment", ("turn",), 70000, user_input=True),
-        ContextGroup("old-result", ("turn",), 12000),
-        ContextGroup("latest-result", ("turn",), 2000),
-    )
-    result = partition_context(
-        groups,
-        current_turn_id="turn",
-        input_limit=900000,
-        overhead_tokens=4000,
-        output_reserve=0,
-        summary_output_limit=4096,
-        settings=ContextSettings(),
-        working_input_limit=65536,
-    )
-    assert result.blocked is None
-    assert result.retained == (groups[0], groups[-1])
-    assert result.summarized == (groups[1],)
+@pytest.mark.parametrize("input_limit", [128000, 616000])
+def test_compression_starts_only_beyond_real_input_capacity(input_limit):
+    threshold = input_limit
+    for delta in (-1, 0, 1):
+        groups = (
+            ContextGroup("history", ("old",), threshold - 600 + delta),
+            ContextGroup("user", ("turn",), 100, user_input=True),
+            ContextGroup("latest", ("turn",), 100),
+        )
+        result = partition_context(
+            groups,
+            current_turn_id="turn",
+            input_limit=input_limit,
+            overhead_tokens=400,
+            output_reserve=0,
+            summary_output_limit=4096,
+            settings=ContextSettings(),
+        )
+        assert result.blocked is None
+        if delta <= 0:
+            assert result.retained == groups and result.summarized == ()
+        else:
+            assert result.summarized == (groups[0],)
+            assert result.retained == groups[1:]
 
 
-def test_working_budget_keeps_current_coordinator_mail_until_a_model_has_seen_it():
+def test_current_coordinator_mail_is_protected_until_a_model_has_seen_it():
     from langchain_core.messages import AIMessage, HumanMessage
 
     from zeekagent.runtime.context_partition import protected_message
@@ -136,60 +137,34 @@ def test_working_budget_keeps_current_coordinator_mail_until_a_model_has_seen_it
     assert not protected_message(mail, messages)
 
 
-def test_oversized_protected_assignment_does_not_resummarize_the_same_prior_summary():
-    groups = (
-        ContextGroup("prior-summary", ("turn",), 4096),
-        ContextGroup("assignment", ("turn",), 70000, user_input=True),
-        ContextGroup("latest-result", ("turn",), 2000),
-    )
-    result = partition_context(
-        groups,
-        current_turn_id="turn",
-        input_limit=900000,
-        overhead_tokens=4000,
-        output_reserve=0,
-        summary_output_limit=4096,
-        settings=ContextSettings(summary_max_output_tokens=4096),
-        working_input_limit=65536,
-    )
-    assert result.retained == groups
-    assert result.summarized == ()
-    assert result.blocked is None
-
-
 @pytest.mark.parametrize("protected_tokens", [1000, 70000])
-@pytest.mark.parametrize("trigger_fraction", [0.85, 0.5])
-def test_working_budget_leaves_headroom_after_compressing_new_history(
-    protected_tokens, trigger_fraction
-):
+def test_model_relative_capacity_leaves_headroom_without_resummarizing(protected_tokens):
     groups = (ContextGroup("assignment", ("turn",), protected_tokens, user_input=True),) + tuple(
-        ContextGroup(f"result-{index}", ("turn",), 2000) for index in range(40)
+        ContextGroup(f"result-{index}", ("turn",), 2000) for index in range(50)
     )
     options = {
         "current_turn_id": "turn",
-        "input_limit": 900000,
+        "input_limit": 100000,
         "overhead_tokens": 4000,
         "output_reserve": 0,
         "summary_output_limit": 4096,
-        "settings": ContextSettings(
-            summary_max_output_tokens=4096, trigger_fraction=trigger_fraction
-        ),
-        "working_input_limit": 65536,
+        "settings": ContextSettings(),
     }
     initial = partition_context(groups, **options)
     assert initial.summarized
     assert groups[0] in initial.retained and groups[-1] in initial.retained
+    assert set(initial.retained) | set(initial.summarized) == set(groups)
+    assert set(initial.retained).isdisjoint(initial.summarized)
     compacted = (
         ContextGroup("new-summary", ("turn",), initial.summary_token_budget),
         *initial.retained,
     )
     repeated = partition_context(compacted, **options)
-    assert repeated.summarized == ()
-    assert repeated.retained == compacted
+    assert repeated.summarized == () and repeated.retained == compacted
     assert repeated.blocked is None
 
 
-def test_working_budget_never_expands_past_the_true_model_input_limit():
+def test_protected_content_cannot_expand_past_the_model_input_limit():
     result = partition_context(
         (
             ContextGroup("prior-summary", ("turn",), 4096),
@@ -201,11 +176,9 @@ def test_working_budget_never_expands_past_the_true_model_input_limit():
         overhead_tokens=4000,
         output_reserve=0,
         summary_output_limit=4096,
-        settings=ContextSettings(summary_max_output_tokens=4096),
-        working_input_limit=65536,
+        settings=ContextSettings(),
     )
-    assert result.blocked == "protected_context_too_large"
-    assert result.summarized == ()
+    assert result.blocked == "protected_context_too_large" and result.summarized == ()
 
 
 def test_protected_floor_and_prior_summary_exactly_fitting_window_do_not_repeat_compression():
@@ -221,9 +194,6 @@ def test_protected_floor_and_prior_summary_exactly_fitting_window_do_not_repeat_
         overhead_tokens=4000,
         output_reserve=0,
         summary_output_limit=4096,
-        settings=ContextSettings(summary_max_output_tokens=4096),
-        working_input_limit=65536,
+        settings=ContextSettings(),
     )
-    assert result.retained == groups
-    assert result.summarized == ()
-    assert result.blocked is None
+    assert result.retained == groups and result.summarized == () and result.blocked is None

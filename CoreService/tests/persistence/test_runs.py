@@ -55,6 +55,49 @@ async def enqueue(runs, session_id, key="turn"):
     return await runs.create_turn(session_id, TurnCreate(input=user_input()), key)
 
 
+async def test_pause_reason_survives_reload_and_snapshot(database, runs):
+    session_id = await session(database)
+    await enqueue(runs, session_id)
+    active = await runs.claim("worker")
+    reason = "The provider request timed out. Check connectivity and retry."
+    await runs.set_waiting(active.id, active.generation, "paused", reason)
+    assert (await runs.get(active.id)).model_dump().get("reason") == reason
+    from zeekagent.application.run_snapshots import RunSnapshotService
+
+    assert (await RunSnapshotService(database).capture(active.id)).run.reason == reason
+
+
+async def test_missing_run_reason_uses_latest_parent_failure_not_child_failure(database, runs):
+    from zeekagent.application.execution import ExecutionJournal
+    from zeekagent.application.run_snapshots import RunSnapshotService
+    from zeekagent.domain.models import Diagnostic
+
+    await enqueue(runs, await session(database))
+    active = await runs.claim("worker")
+    journal = ExecutionJournal(database)
+    parent = await journal.begin_invocation(active.id, active.generation, "parent")
+    child = await journal.begin_invocation(
+        active.id, active.generation, "child", kind="subagent", parent_id=parent.id
+    )
+    graph = await journal.begin_attempt(parent.id, "main-graph", kind="graph")
+    await journal.finish_attempt(
+        graph.id,
+        "failed",
+        error=Diagnostic(code="model_timeout", message="Current parent error", severity="error"),
+    )
+    graph = await journal.begin_attempt(child.id, "child-graph", kind="graph")
+    await journal.finish_attempt(
+        graph.id,
+        "failed",
+        error=Diagnostic(code="model_request_invalid", message="Child error", severity="error"),
+    )
+    await runs.finish(active.id, active.generation, "failed")
+    assert (await runs.get(active.id)).model_dump().get("reason") == "Current parent error"
+    assert (
+        await RunSnapshotService(database).capture(active.id)
+    ).run.reason == "Current parent error"
+
+
 async def test_turn_and_queued_run_are_created_once_with_raw_history(database, runs):
     session_id = await session(database)
     results = await asyncio.gather(*[enqueue(runs, session_id) for _ in range(6)])

@@ -13,7 +13,7 @@ from tests.api.test_run_execution import create_turn, wait_status
 from tests.api.test_workflow_conversion import document as document
 from tests.integrations.test_models import binding, chat_stream
 from tests.persistence.test_workflow_versions import approval_document as approval_document
-from tests.runtime.test_intent_pipeline import json_stream
+from tests.runtime.test_intent_pipeline import decision, json_stream
 from tests.session_seeds import seed_session
 from zeekagent.api.app import create_app
 from zeekagent.config import AppSettings
@@ -50,7 +50,9 @@ async def drafting(tmp_path, approval_document):
     async def respond(request):
         payload = json.loads(request.content)
         prompt = payload["messages"][-1]["content"]
-        if isinstance(prompt, str) and "Frozen conversation data:\n" in prompt:
+        if "task_constraint" in json.dumps(payload.get("response_format", {})):
+            content = json_stream(decision("question"))
+        elif isinstance(prompt, str) and "Frozen conversation data:\n" in prompt:
             controls["calls"].append(payload)
             controls["entered"].set()
             await controls["release"].wait()

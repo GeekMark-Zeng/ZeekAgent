@@ -14,6 +14,7 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.jobs import JobKind, JobResult
 from zeekagent.domain.models import Diagnostic
 from zeekagent.integrations.provider_failures import provider_failure_diagnostic
+from zeekagent.runtime.job_failure_diagnostics import storage_failure_diagnostic
 
 logger = logging.getLogger(__name__)
 
@@ -70,13 +71,24 @@ class JobDispatcher:
         except JobSuspended:
             return
         except asyncio.CancelledError:
+            current = await self.jobs.get(lease.job.id)
+            if current.status in {"cancelled", "recovery_required", "failed", "succeeded"}:
+                return
             await self.jobs.finish(
                 lease,
-                "queued" if lease.recovery_policy == "restart" else "recovery_required",
+                "cancelled"
+                if current.status == "cancelling"
+                else "queued"
+                if lease.recovery_policy == "restart"
+                else "recovery_required",
                 diagnostics=[
                     Diagnostic(
-                        code="job_interrupted",
-                        message="The service stopped during the job.",
+                        code="job_cancelled"
+                        if current.status == "cancelling"
+                        else "job_interrupted",
+                        message="The user stopped this job."
+                        if current.status == "cancelling"
+                        else "The service stopped during the job.",
                         severity="warning",
                     )
                 ],
@@ -89,19 +101,23 @@ class JobDispatcher:
                 in {"provider_test", "model_discovery", "session_title", "memory_extraction"}
                 else None
             )
-            diagnostic = provider_diagnostic or Diagnostic(
-                code=error.code.value
-                if isinstance(error, ServiceError)
-                else ("job_timeout" if isinstance(error, TimeoutError) else "job_failed"),
-                message=error.message
-                if isinstance(error, ServiceError)
-                else (
-                    "The job exceeded its execution timeout."
-                    if isinstance(error, TimeoutError)
-                    else "The background operation failed."
-                ),
-                severity="error",
-                details=error.details if isinstance(error, ServiceError) else {},
+            diagnostic = (
+                storage_failure_diagnostic(error)
+                or provider_diagnostic
+                or Diagnostic(
+                    code=error.code.value
+                    if isinstance(error, ServiceError)
+                    else ("job_timeout" if isinstance(error, TimeoutError) else "job_failed"),
+                    message=error.message
+                    if isinstance(error, ServiceError)
+                    else (
+                        "The job exceeded its execution timeout."
+                        if isinstance(error, TimeoutError)
+                        else "The background operation failed."
+                    ),
+                    severity="error",
+                    details=error.details if isinstance(error, ServiceError) else {},
+                )
             )
             status: Literal["recovery_required", "failed"] = (
                 "recovery_required"
@@ -130,6 +146,9 @@ class JobDispatcher:
             self.wake.clear()
             try:
                 for job_id, task in list(self.workers.items()):
+                    if not task.done() and not task.cancelling():
+                        if (await self.jobs.get(job_id)).status == "cancelling":
+                            task.cancel()
                     if task.done():
                         self.workers.pop(job_id)
                         if not task.cancelled() and task.exception() is not None:

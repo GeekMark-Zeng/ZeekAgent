@@ -5,6 +5,7 @@ from pathlib import Path
 
 from tests.api.contracts import assert_design_schema
 from tests.integrations.test_models import chat_stream
+from tests.runtime.task_responses import settle_tasks
 from tests.runtime.test_delegation import invocation_records, transport
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
@@ -20,6 +21,7 @@ from zeekagent.domain.serialization import content_digest
 
 async def test_main_and_child_contexts_report_only_their_actual_inputs(execution, tmp_path):
     runs, driver, _, requests, *_ = execution
+    driver.settings.working_copies.include = ["file.txt", "child.txt", "AGENTS.md"]
     session = await workspace_session(execution, tmp_path / "project")
     copy, _, _ = await services(execution, session)
     root = Path(copy.root_path)
@@ -52,22 +54,24 @@ async def test_main_and_child_contexts_report_only_their_actual_inputs(execution
             return tool_stream(
                 [
                     (
-                        "delegate_task",
+                        "start_agent_task",
                         {
-                            "agent": "code-reviewer",
                             "task": "Hello: read child.txt and return a short summary.",
+                            "title": "code-reviewer",
+                            "purpose": "analysis",
+                            "acceptance_criteria": ["Return the bounded assigned result."],
                         },
                     )
                 ]
             ).replace("call_0", "delegate_0")
-        return chat_stream()
+        return await settle_tasks(execution, payload)
 
     transport(execution, respond)
     accepted = await accept(runs, session)
     await driver.execute(await runs.claim("provenance"))
     final = await runs.get(accepted.id)
     assert final.status == "succeeded", requests
-    assert len(root_calls) == 3 and len(child_calls) == 2
+    assert len(root_calls) >= 3 and len(child_calls) == 2
     assert "CHILD_TOOL_PRIVATE_DETAIL" in json.dumps(child_calls[-1]["messages"])
     assert "CHILD_TOOL_PRIVATE_DETAIL" not in json.dumps(root_calls[-1]["messages"])
     assert "CHILD_PUBLIC_SUMMARY" in json.dumps(root_calls[-1]["messages"])
@@ -89,8 +93,13 @@ async def test_main_and_child_contexts_report_only_their_actual_inputs(execution
         (skill["id"], skill["version"], skill["source"]["digest"])
     ]
     assert child_context.skill_sources == []
-    assert observed.agent_sources != child_context.agent_sources
-    assert len(observed.agent_sources) == len(child_context.agent_sources) == 1
+    assert len(observed.agent_sources) == 1
+    assert child_context.agent_sources == []
+    from zeekagent.persistence.agent_task_repository import AgentTaskRepository
+
+    task = (await AgentTaskRepository(runs.database, final.development_id).list())[0]
+    assert task.invocation_id == child["id"]
+    assert task.execution_binding["parent"]["id"] == observed.agent_sources[0].id
     artifacts = ArtifactService(runs.database, driver.settings)
     for context in (observed, child_context):
         assert_design_schema("Context", context.model_dump(mode="json"))

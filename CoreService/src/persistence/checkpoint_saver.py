@@ -33,7 +33,7 @@ class ManagedSqliteSaver(AsyncSqliteSaver):
                 raise RuntimeError("Task checkpoint fencing requires the business writer gate.")
             guard = (
                 self._business.native_checkpoint_write()
-                if lease is not None and self._business is not None
+                if self._business is not None
                 else nullcontext()
             )
             async with guard, self._mutation_lock:

@@ -28,7 +28,7 @@ from zeekagent.integrations.package_installation import (
     prepare_dependency_environment,
     require_plain_ancestors,
 )
-from zeekagent.sdk_catalog import SDK_ADAPTERS, SDK_PINNED_DEPENDENCIES, SDK_PINNED_VERSIONS
+from zeekagent.sdk_catalog import SDK_ADAPTERS, SDK_PINNED_VERSIONS, reviewed_version_sets
 
 
 def worker_environment(home: Path) -> dict[str, str]:
@@ -64,11 +64,6 @@ class SDKRuntimePlan(StrictModel):
             raise ValueError(
                 "SDK plans require unique packages and the selected integration package."
             )
-        required_version = SDK_PINNED_VERSIONS.get(self.integration_id)
-        if required_version is not None:
-            root = self.requirements.packages[names.index(adapter[0])]
-            if root.version != required_version:
-                raise ValueError(f"This adapter requires SDK version {required_version}.")
         versions = dict(
             zip(names, (item.version for item in self.requirements.packages), strict=True)
         )
@@ -83,9 +78,15 @@ class SDKRuntimePlan(StrictModel):
                 canonical = re.sub(r"[-_.]+", "-", build_package.name).lower()
                 if canonical in versions and versions[canonical] != build_package.version:
                     raise ValueError("Build and runtime dependency versions must agree.")
-        for package, version in SDK_PINNED_DEPENDENCIES.get(self.integration_id, {}).items():
-            if versions.get(package) != version:
-                raise ValueError(f"This adapter requires {package} version {version}.")
+        reviewed = reviewed_version_sets(self.integration_id)
+        if reviewed and not any(
+            all(versions.get(package) == version for package, version in required.items())
+            for required in reviewed
+        ):
+            raise ValueError(
+                f"This adapter requires SDK version {SDK_PINNED_VERSIONS[self.integration_id]} "
+                "and its reviewed dependencies, or an unchanged reviewed recovery environment."
+            )
         return self
 
     @property
@@ -100,7 +101,9 @@ class SDKEnvironments:
     def directory(self, reference: str) -> Path:
         if re.fullmatch(r"sdk_[a-f0-9]{64}", reference) is None:
             raise ServiceError(ErrorCode.INVALID_REQUEST, "Invalid SDK runtime reference.", 422)
-        target = self.root / reference
+        legacy = self.root / reference
+        require_plain_ancestors(legacy / "manifest.json")
+        target = legacy if (legacy / "manifest.json").is_file() else self.root / reference[:24]
         require_plain_ancestors(target)
         return target
 
@@ -174,13 +177,29 @@ class SDKEnvironments:
             if target.exists():
                 # Only incomplete, service-owned installations may be replaced.
                 resolved = target.resolve()
-                if resolved.parent != self.root.resolve() or resolved.name != plan.reference:
+                if resolved.parent != self.root.resolve() or resolved.name not in {
+                    plan.reference,
+                    plan.reference[:24],
+                }:
                     raise ServiceError(
                         ErrorCode.PERMISSION_DENIED, "Invalid installation path.", 403
+                    )
+                identity = target / "installation-id"
+                require_plain_ancestors(identity)
+                if resolved.name != plan.reference and (
+                    not identity.is_file() or identity.read_text(encoding="ascii") != plan.reference
+                ):
+                    raise ServiceError(
+                        ErrorCode.DEPENDENCY_CONFLICT,
+                        "The SDK cache path has another installation identity.",
+                        409,
                     )
                 require_plain_ancestors(target)
                 await asyncio.to_thread(shutil.rmtree, target)
             await asyncio.to_thread(target.mkdir)
+            await asyncio.to_thread(
+                (target / "installation-id").write_text, plan.reference, encoding="ascii"
+            )
             await prepare_dependency_environment(
                 target / "environment",
                 plan.requirements,

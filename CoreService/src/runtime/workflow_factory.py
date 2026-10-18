@@ -148,12 +148,6 @@ class WorkflowGraphFactory:
             or not set(dependencies.agent_mcp) <= expected["agent"]
             or bool(dependencies.skills)
             and set(dependencies.skills) != expected["agent"]
-            or set(dependencies.delegates)
-            != {
-                name
-                for name, node in document.nodes.items()
-                if isinstance(node, AgentNode) and "delegate_task" in node.tools
-            }
             or dependency_digests(dependencies) != dependencies.digests
         ):
             raise ServiceError(

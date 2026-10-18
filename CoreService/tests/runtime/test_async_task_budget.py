@@ -1,4 +1,4 @@
-"""Internal child waits retain the user's explicit continuation runtime window."""
+"""Background child execution has no cumulative wall-clock deadline."""
 
 import asyncio
 from types import SimpleNamespace
@@ -9,13 +9,17 @@ import pytest
 from zeekagent.runtime.agent_task_scheduler import AgentTaskScheduler
 
 
-@pytest.mark.parametrize("prior_ms,paused", [(500, False), (800, True)])
-async def test_child_wait_uses_continuation_origin_and_keeps_prior_handoff_time(
-    monkeypatch, prior_ms, paused
+@pytest.mark.parametrize("elapsed_ms", [7_200_000, 86_400_000])
+async def test_long_child_wait_keeps_scheduling_and_accounting_elapsed_time(
+    monkeypatch, elapsed_ms
 ):
+    monkeypatch.setattr("zeekagent.runtime.task_scope_guard.resume_scope_tasks", AsyncMock())
+    monkeypatch.setattr(
+        "zeekagent.runtime.task_scope_guard.current_scope", AsyncMock(return_value=None)
+    )
     observed = asyncio.Event()
     run = SimpleNamespace(
-        id="run", status="running", generation=1, awaiting_children=True, elapsed_ms=5300
+        id="run", status="running", generation=1, awaiting_children=True, elapsed_ms=elapsed_ms
     )
 
     async def signal(*args, **kwargs):
@@ -29,7 +33,7 @@ async def test_child_wait_uses_continuation_origin_and_keeps_prior_handoff_time(
             set_waiting=AsyncMock(side_effect=signal),
             finish=AsyncMock(),
         ),
-        controls={"run": SimpleNamespace(active_origin_ms=5000)},
+        controls={},
         processes=SimpleNamespace(stop_run=AsyncMock()),
         connections=SimpleNamespace(saver=object()),
     )
@@ -47,9 +51,7 @@ async def test_child_wait_uses_continuation_origin_and_keeps_prior_handoff_time(
             parent=SimpleNamespace(
                 run=run,
                 file_lock=asyncio.Lock(),
-                configuration=SimpleNamespace(
-                    limits={"run_active_seconds": 1}, prior_active_ms=prior_ms
-                ),
+                configuration=SimpleNamespace(limits={}),
             ),
             coordinator=SimpleNamespace(
                 workers={},
@@ -59,6 +61,7 @@ async def test_child_wait_uses_continuation_origin_and_keeps_prior_handoff_time(
                 _schedule=AsyncMock(),
             ),
             child_scope=SimpleNamespace(cancel=AsyncMock()),
+            module_pipeline=SimpleNamespace(reconcile=AsyncMock()),
             delegation=SimpleNamespace(capacity=asyncio.Semaphore(2)),
             repository=SimpleNamespace(list=AsyncMock(return_value=[])),
         )
@@ -66,11 +69,9 @@ async def test_child_wait_uses_continuation_origin_and_keeps_prior_handoff_time(
     driver.controls.clear()
     try:
         await asyncio.wait_for(observed.wait(), 2)
-        if paused:
-            driver.runs.set_waiting.assert_awaited_once()
-            wakeup.assert_not_awaited()
-        else:
-            wakeup.assert_awaited_once()
-            driver.runs.set_waiting.assert_not_awaited()
+        wakeup.assert_awaited_once()
+        driver.runs.account_active_time.assert_awaited_once()
+        driver.runs.set_waiting.assert_not_awaited()
+        driver.processes.stop_run.assert_not_awaited()
     finally:
         await scheduler.close()

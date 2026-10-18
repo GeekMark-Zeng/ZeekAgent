@@ -5,7 +5,6 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from filelock import AsyncFileLock
-from langchain_core.tools import StructuredTool
 from sqlalchemy import insert, select
 
 from zeekagent.application.approvals import ApprovalService
@@ -33,6 +32,7 @@ from zeekagent.persistence.process_tables import processes
 from zeekagent.persistence.workspace_git import CaptureControl, git
 from zeekagent.runtime.cleanup import complete_cleanup
 from zeekagent.runtime.human_tools import review_operation
+from zeekagent.runtime.tool_contracts import create_runtime_tool
 
 if TYPE_CHECKING:
     from zeekagent.runtime.file_tools import FileToolMiddleware
@@ -93,7 +93,7 @@ class GitTools:
 
             self.parent.external[name] = execute
             self.parent.tools.append(
-                StructuredTool.from_function(
+                create_runtime_tool(
                     coroutine=self.parent.executor(name),
                     name=name,
                     description=description,

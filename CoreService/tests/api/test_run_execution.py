@@ -33,6 +33,7 @@ class ResponseStream(httpx2.AsyncByteStream):
 class ProviderProbe:
     def __init__(self):
         self.requests = []
+        self.intent_requests = []
         self.releases = []
         self.streams = []
         self.started = asyncio.Queue()
@@ -40,7 +41,19 @@ class ProviderProbe:
         self.outputs = []
 
     async def handle(self, request):
-        self.requests.append(json.loads(request.content))
+        payload = json.loads(request.content)
+        if "task_constraint" in json.dumps(payload.get("response_format", {})):
+            from tests.runtime.test_intent_pipeline import decision
+
+            self.intent_requests.append(payload)
+            return httpx2.Response(
+                200,
+                headers={"Content-Type": "text/event-stream"},
+                content=chat_stream()
+                .replace('"Hello"', json.dumps(json.dumps(decision("question"))))
+                .encode(),
+            )
+        self.requests.append(payload)
         if self.outputs:
             await self.started.put(len(self.requests))
             return httpx2.Response(
@@ -239,7 +252,7 @@ async def test_steering_is_applied_at_the_next_boundary_and_creates_a_new_genera
     final = await wait_status(client, run["id"], {"succeeded", "failed"})
     assert final["status"] == "succeeded"
     assert final["generation"] == 2
-    assert final["usage"]["total_tokens"] == 10
+    assert final["usage"]["total_tokens"] == 15
     assert "Use the new objective" in json.dumps(probe.requests[-1])
     inputs = (await client.get(f"/api/v1/runs/{run['id']}/inputs")).json()["items"]
     assert inputs[0]["status"] == "applied"
@@ -281,24 +294,32 @@ async def test_cancelled_queued_run_never_calls_the_model_or_releases_another_ru
     assert (await wait_status(client, first["run_id"], {"succeeded"}))["status"] == "succeeded"
 
 
-async def test_runtime_limit_pauses_and_closes_the_active_model_stream(running_service):
+async def test_long_running_model_continues_past_two_hours(running_service, monkeypatch):
     app, client, probe, session_id = running_service
-    path = app.state.settings.data_dir / "config.yaml"
-    document = json.loads(path.read_text(encoding="utf-8"))
-    # Admission and graph preparation also consume runtime; allow the stream to open first.
-    document["settings"]["limits"] = {"run_active_seconds": 5}
-    path.write_text(json.dumps(document), encoding="utf-8")
     probe.hold = True
-    accepted = (await create_turn(client, session_id, "limited")).json()
+    accepted = (await create_turn(client, session_id, "long-running")).json()
     assert await asyncio.wait_for(probe.started.get(), timeout=6) == 1
-    run = await wait_status(client, accepted["run_id"], {"paused", "failed"})
-    assert run["status"] == "paused"
-    assert run["elapsed_ms"] >= 5000
-    await wait_settled_snapshot(client, accepted["run_id"])
+    from zeekagent.runtime import driver as driver_module
+
+    clock = driver_module.monotonic
+    run_clock = app.state.runs.clock_ns
+    monkeypatch.setattr(driver_module, "monotonic", lambda: clock() + 7200)
+    app.state.runs.clock_ns = lambda: run_clock() + 7_200_000_000_000
+    async with asyncio.timeout(5):
+        while True:
+            run = (await client.get(f"/api/v1/runs/{accepted['run_id']}")).json()
+            if run["elapsed_ms"] >= 7_200_000 or run["status"] != "running":
+                break
+            await asyncio.sleep(0.01)
+    assert run["status"] == "running"
+    assert not probe.streams[0].closed
+    probe.hold = False
+    probe.releases[0].set()
+    final = await wait_status(client, run["id"], {"succeeded", "failed"})
+    assert final["status"] == "succeeded"
+    assert final["elapsed_ms"] >= 7_200_000
     assert probe.streams[0].closed
-    snapshot = (await client.get(f"/api/v1/runs/{run['id']}/snapshot")).json()
-    assert snapshot["run"]["checkpoint_ref"] is not None
-    assert all(item["status"] != "streaming" for item in snapshot["messages"])
+    assert len(probe.requests) == 1
 
 
 async def test_service_shutdown_finishes_model_cleanup_and_preserves_recovery_state(
@@ -319,29 +340,6 @@ async def test_service_shutdown_finishes_model_cleanup_and_preserves_recovery_st
     assert (await create_turn(client, session_id, "after-stop")).status_code == 503
 
 
-async def test_cancel_after_a_runtime_pause_releases_the_held_session_slot(running_service):
-    app, client, probe, session_id = running_service
-    path = app.state.settings.data_dir / "config.yaml"
-    document = json.loads(path.read_text(encoding="utf-8"))
-    document["settings"]["limits"] = {"run_active_seconds": 1}
-    path.write_text(json.dumps(document), encoding="utf-8")
-    probe.hold = True
-    accepted = (await create_turn(client, session_id, "pause-then-cancel")).json()
-    await wait_status(client, accepted["run_id"], {"paused"})
-    await wait_settled_snapshot(client, accepted["run_id"])
-    run = (await client.get(f"/api/v1/runs/{accepted['run_id']}")).json()
-    response = await client.post(
-        f"/api/v1/runs/{run['id']}/cancel",
-        headers={"Idempotency-Key": "cancel-paused", "If-Match": f'"{run["version"]}"'},
-        json={"expected_version": run["version"], "expected_generation": run["generation"]},
-    )
-    assert response.status_code == 202
-    final = await wait_status(client, run["id"], {"cancelled", "failed"})
-    assert final["status"] == "cancelled"
-    session = (await client.get(f"/api/v1/sessions/{session_id}")).json()
-    assert session["active_run_id"] is None
-
-
 async def test_explicit_mode_switch_affects_the_next_turn_only(running_service):
     _, client, probe, session_id = running_service
     probe.hold = True
@@ -356,7 +354,7 @@ async def test_explicit_mode_switch_affects_the_next_turn_only(running_service):
     )
     assert patched.status_code == 200
     second = (await create_turn(client, session_id, "ultrabuild")).json()
-    assert "Use DeepBuild" in json.dumps(probe.requests[0]["messages"][0]["content"])
+    assert "Use Build" in json.dumps(probe.requests[0]["messages"][0]["content"])
     probe.hold = False
     probe.releases[0].set()
     assert (await wait_status(client, first["run_id"], {"succeeded", "failed"}))[

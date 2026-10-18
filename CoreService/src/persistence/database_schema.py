@@ -119,7 +119,7 @@ from zeekagent.persistence import (
 )
 from zeekagent.persistence.tables import metadata
 
-SCHEMA_REVISION = "current-4"
+SCHEMA_REVISION = "current-8"
 schema_version = Table(
     "zeek_schema_version",
     metadata,

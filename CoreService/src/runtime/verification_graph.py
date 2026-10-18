@@ -13,8 +13,10 @@ from zeekagent.domain.verification import (
     VerificationReport,
     enforce_check_requirement,
 )
+from zeekagent.runtime.graph_budgets import MAX_COMMAND_ROUNDS, MAX_STABILIZATION_PASSES
 from zeekagent.runtime.validation_failures import pending_commands
 from zeekagent.runtime.verification_evidence import invalidated
+from zeekagent.runtime.verification_recovery import MAX_STRATEGY_RECOVERIES, failure_keys
 
 
 class VerificationState(TypedDict):
@@ -33,6 +35,8 @@ class VerificationState(TypedDict):
     repaired_evidence: NotRequired[str]
     execution_round: NotRequired[int]
     coordinated_requests: NotRequired[list[str]]
+    recovery_round: NotRequired[int]
+    recovered_failures: NotRequired[list[str]]
 
 
 class ReviewInput(VerificationState):
@@ -51,6 +55,8 @@ class VerificationBackend(Protocol):
     async def repair(self, state: VerificationState) -> list[Any]: ...
 
     async def coordinate(self, state: VerificationState) -> list[Any]: ...
+
+    async def recover(self, state: VerificationState) -> list[Any]: ...
 
     async def pause(self, state: VerificationState, reason: str) -> list[Any]: ...
 
@@ -83,6 +89,10 @@ def build_verification_graph(
             }
         )
 
+    async def evidence_current(item: dict[str, Any], snapshot: dict[str, Any]) -> bool:
+        validate = getattr(backend, "evidence_current", None)
+        return await validate(item, snapshot) if callable(validate) else True
+
     async def select_pending(state: VerificationState) -> dict[str, Any]:
         snapshot = await backend.capture()
         checks = [VerificationCheck.model_validate(value) for value in state["checks"]]
@@ -101,6 +111,7 @@ def build_verification_graph(
                 or previous["snapshot"]["capture_config_digest"]
                 != snapshot["capture_config_digest"]
                 or invalidated(report, difference)
+                or not await evidence_current(previous, snapshot)
             ):
                 pending.append(check.name)
         await backend.publish({**state, "snapshot": snapshot, "status": "started"})
@@ -177,9 +188,11 @@ def build_verification_graph(
         unstable = []
         for name, item in reports.items():
             difference = await changed(item["snapshot"], snapshot)
-            stale = item["snapshot"]["capture_config_digest"] != snapshot[
-                "capture_config_digest"
-            ] or (invalidated(VerificationReport.model_validate(item["report"]), difference))
+            stale = (
+                item["snapshot"]["capture_config_digest"] != snapshot["capture_config_digest"]
+                or invalidated(VerificationReport.model_validate(item["report"]), difference)
+                or not await evidence_current(item, snapshot)
+            )
             reports[name] = {**item, "stale": stale}
             if stale:
                 unstable.append(name)
@@ -228,6 +241,16 @@ def build_verification_graph(
             ],
         }
 
+    async def recover(state: VerificationState) -> dict[str, Any]:
+        return {
+            "messages": await backend.recover(state),
+            "recovery_round": state.get("recovery_round", 0) + 1,
+            "recovered_failures": [
+                *state.get("recovered_failures", []),
+                *failure_keys(dict(state)),
+            ],
+        }
+
     async def pause(state: VerificationState) -> dict[str, Any]:
         reason = (
             "Verification could not obtain a stable file snapshot."
@@ -236,14 +259,32 @@ def build_verification_graph(
             if state["status"] == "blocked"
             else "Verification still fails after the configured automatic repair limit."
         )
+        reasons = [
+            name + ": " + str(item["report"]["summary"])[:1024]
+            for name, item in sorted(state["reports"].items())
+            if item["report"]["status"] in {"failed", "blocked"}
+        ]
+        if reasons:
+            reason += " " + " | ".join(reasons[:4])
         messages = await backend.pause(state, reason)
         return {"status": "incomplete", "messages": messages}
 
     def after_assessment(state: VerificationState) -> str:
         if state["status"] == "completed":
             return END
-        if state["status"] == "unstable" and state["stabilization"] < 3:
+        if state["status"] == "unstable" and state["stabilization"] < MAX_STABILIZATION_PASSES:
             return "select_pending"
+        failures = failure_keys(dict(state))
+        if state["status"] == "blocked" and failures:
+            if (
+                callable(getattr(backend, "recover", None))
+                and state.get("recovery_round", 0) < MAX_STRATEGY_RECOVERIES
+                and set(failures) - set(state.get("recovered_failures", []))
+            ):
+                return "recover"
+            # An exhausted child is not a source defect and must not consume or reset
+            # the source repair budget. The parent has already seen this failure.
+            return "pause"
         if state["status"] == "blocked" and any(
             entry.get("execution_requests") and entry["report"]["status"] == "blocked"
             for entry in state["reports"].values()
@@ -251,7 +292,7 @@ def build_verification_graph(
             if (
                 callable(getattr(backend, "coordinate", None))
                 and pending_commands(dict(state))
-                and state.get("execution_round", 0) < 3
+                and state.get("execution_round", 0) < MAX_COMMAND_ROUNDS
             ):
                 return "coordinate"
             # An unchanged environment failure is not a code defect. Do not consume the
@@ -266,6 +307,12 @@ def build_verification_graph(
         if (
             state["status"] == "blocked"
             and getattr(backend, "repair_blocked", False)
+            and any(
+                item["report"]["status"] == "blocked"
+                and item["report"].get("findings")
+                and item["report"].get("affected_paths")
+                for item in state["reports"].values()
+            )
             and state["repairs"] < backend.max_repairs
             and state.get("repaired_evidence") != evidence_identity(state)
         ):
@@ -281,6 +328,7 @@ def build_verification_graph(
     graph.add_node("assess", assess)
     graph.add_node("repair", repair)
     graph.add_node("coordinate", coordinate)
+    graph.add_node("recover", recover)
     graph.add_node("pause", pause)
     graph.add_edge(START, "select_pending")
     for node in ("select_pending", "test_one"):
@@ -292,5 +340,6 @@ def build_verification_graph(
     graph.add_conditional_edges("assess", after_assessment)
     graph.add_edge("repair", "select_pending")
     graph.add_edge("coordinate", "select_pending")
+    graph.add_edge("recover", "select_pending")
     graph.add_edge("pause", END)
     return graph.compile(name="verification")

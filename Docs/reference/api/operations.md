@@ -5,7 +5,7 @@ reviewed: 2026-10-13
 
 # CoreService HTTP operation inventory
 
-Generated from OpenAPI 1.0.0-rc.83; 160 operations, 120 paths, 327 models.
+Generated from OpenAPI 1.0.0-rc.87; 163 operations, 123 paths, 342 models.
 
 This catalog lists contract operations. Usage and recovery rules are in [API reference](api-reference.md); client entrypoints and acceptance limits are in [client capabilities](../../overview/studio-capabilities.md).
 
@@ -32,6 +32,8 @@ This catalog lists contract operations. Usage and recovery rules are in [API ref
 | <a id="getsession"></a>getSession | GET | `/api/v1/sessions/{session_id}` | Sessions |
 | <a id="patchsession"></a>patchSession | PATCH | `/api/v1/sessions/{session_id}` | Sessions |
 | <a id="deletesession"></a>deleteSession | DELETE | `/api/v1/sessions/{session_id}` | Sessions |
+| <a id="getsessionactivity"></a>getSessionActivity | GET | `/api/v1/sessions/{session_id}/activity` | Sessions |
+| <a id="stopsession"></a>stopSession | POST | `/api/v1/sessions/{session_id}/stop` | Sessions |
 | <a id="getsessiontree"></a>getSessionTree | GET | `/api/v1/sessions/{session_id}/tree` | Sessions |
 | <a id="previewfork"></a>previewFork | POST | `/api/v1/sessions/{session_id}/fork-previews` | Sessions |
 | <a id="createfork"></a>createFork | POST | `/api/v1/sessions/{session_id}/forks` | Sessions |
@@ -46,6 +48,7 @@ This catalog lists contract operations. Usage and recovery rules are in [API ref
 | <a id="retryturn"></a>retryTurn | POST | `/api/v1/turns/{turn_id}/runs` | Runs |
 | <a id="getrun"></a>getRun | GET | `/api/v1/runs/{run_id}` | Runs |
 | <a id="listattempts"></a>listAttempts | GET | `/api/v1/runs/{run_id}/attempts` | Runs |
+| <a id="getrunoutputrate"></a>getRunOutputRate | GET | `/api/v1/runs/{run_id}/output-rate` | Runs |
 | <a id="listruninputs"></a>listRunInputs | GET | `/api/v1/runs/{run_id}/inputs` | Runs |
 | <a id="submitruninput"></a>submitRunInput | POST | `/api/v1/runs/{run_id}/inputs` | Runs |
 | <a id="cancelrun"></a>cancelRun | POST | `/api/v1/runs/{run_id}/cancel` | Runs |

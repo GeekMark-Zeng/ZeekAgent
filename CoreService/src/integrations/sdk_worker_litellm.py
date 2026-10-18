@@ -83,10 +83,17 @@ def owned_litellm(model_class: Any, client: Any, observer: ProviderCompletions) 
                 raise
 
         async def _astream(self, *args: Any, **kwargs: Any) -> Any:
-            async for result in super()._astream(*args, **kwargs):
-                # LiteLLM may estimate or fill usage; only the underlying provider is authoritative.
-                result.message = result.message.model_copy(update={"usage_metadata": None})
-                yield result
+            try:
+                async for result in super()._astream(*args, **kwargs):
+                    # Only the underlying provider's usage is authoritative.
+                    result.message = result.message.model_copy(update={"usage_metadata": None})
+                    yield result
+            except Exception:
+                if observer.identity_changed:
+                    raise ValueError(
+                        "The routing SDK changed the explicit model identity."
+                    ) from None
+                raise
 
     return OwnedLiteLLM
 

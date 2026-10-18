@@ -77,7 +77,16 @@ async def test_restarted_run_recovers_questions_and_approval_after_sse_expiry(tm
     calls = []
 
     def respond(message):
-        calls.append(json.loads(message.content))
+        payload = json.loads(message.content)
+        if "task_constraint" in json.dumps(payload.get("response_format", {})):
+            from tests.runtime.test_intent_pipeline import decision, json_stream
+
+            return httpx2.Response(
+                200,
+                headers={"Content-Type": "text/event-stream"},
+                content=json_stream(decision("question")),
+            )
+        calls.append(payload)
         content = tool_stream(proposals) if len(calls) == 1 else chat_stream()
         return httpx2.Response(
             200, headers={"Content-Type": "text/event-stream"}, content=content.encode()

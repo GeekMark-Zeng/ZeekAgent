@@ -8,6 +8,7 @@ from zeekagent.application.usage import aggregate_usage
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.execution import Attempt, Invocation
 from zeekagent.domain.models import Diagnostic
+from zeekagent.domain.output_rates import ModelOutputPerformance
 from zeekagent.domain.runs import PhaseSummary, Run, Usage
 from zeekagent.domain.serialization import new_id, utc_now
 from zeekagent.persistence import execution_tables as tables
@@ -44,10 +45,12 @@ class ExecutionJournal:
         generation: int,
         execution_key: str,
         *,
-        kind: Literal["main_agent", "subagent", "workflow"] = "main_agent",
+        kind: Literal["main_agent", "subagent", "command_check", "workflow"] = "main_agent",
         agent_ref: str | None = None,
         model_ref: str | None = None,
         parent_id: str | None = None,
+        task_id: str | None = None,
+        title: str | None = None,
     ) -> Invocation:
         async with self.database.transaction() as transaction:
             run = run_record(await run_row(transaction.connection, run_id))
@@ -65,7 +68,9 @@ class ExecutionJournal:
                     existing.agent_ref,
                     existing.model_ref,
                     existing.parent_id,
-                ) != (generation, kind, agent_ref, model_ref, parent_id):
+                    existing.task_id,
+                    existing.title,
+                ) != (generation, kind, agent_ref, model_ref, parent_id, task_id, title):
                     raise ServiceError(
                         ErrorCode.DEPENDENCY_CONFLICT, "Invocation identity was reused.", 409
                     )
@@ -86,6 +91,8 @@ class ExecutionJournal:
                 kind=kind,
                 agent_ref=agent_ref,
                 model_ref=model_ref,
+                task_id=task_id,
+                title=title,
                 depth=parent.depth + 1 if parent else 0,
                 generation=generation,
                 debug_capabilities=(
@@ -225,11 +232,20 @@ class ExecutionJournal:
         *,
         usage: Usage | None = None,
         error: Diagnostic | None = None,
+        output_performance: ModelOutputPerformance | None = None,
     ) -> Attempt:
         async with self.database.transaction() as transaction:
             attempt = await get_attempt(transaction.connection, attempt_id)
+            if output_performance is not None and attempt.kind != "model":
+                raise ServiceError(
+                    ErrorCode.INVALID_REQUEST, "Only model attempts record output performance.", 422
+                )
             if attempt.status != "running":
-                if attempt.status != status or attempt.error != error:
+                if (
+                    attempt.status != status
+                    or attempt.error != error
+                    or attempt.output_performance != output_performance
+                ):
                     raise ServiceError(
                         ErrorCode.DEPENDENCY_CONFLICT, "The attempt is already sealed.", 409
                     )
@@ -253,6 +269,7 @@ class ExecutionJournal:
                     "updated_at": utc_now(),
                     "status": status,
                     "error": error,
+                    "output_performance": output_performance,
                 }
             )
             await transaction.update_versioned(
@@ -372,7 +389,9 @@ class ExecutionJournal:
     async def finish_invocation(
         self,
         invocation_id: str,
-        status: Literal["succeeded", "failed", "cancelled", "waiting_input", "waiting_approval"],
+        status: Literal[
+            "succeeded", "failed", "cancelled", "waiting_input", "waiting_approval", "paused"
+        ],
         summary: str | None = None,
         *,
         artifact_ids: list[str] | None = None,

@@ -20,8 +20,14 @@ def decision(intent="code_change", complexity="simple"):
         "complexity": complexity,
         "estimated_files": 1,
         "needs_verification": intent == "code_change",
-        "suggested_sub_agents": [],
         "reason": "The explicit goal determines this route.",
+        "task_constraint": {
+            "action": "keep",
+            "evidence": "",
+            "write_scope": None,
+            "release_ids": [],
+            "question": "",
+        },
     }
 
 
@@ -62,9 +68,7 @@ async def test_schema_validated_intent_precedes_execution_without_a_classifier_m
 
     async def respond(payload):
         if len(requests) == 1:
-            return (
-                json_stream(decision()) if native else tool_stream([("IntentDecision", decision())])
-            )
+            return json_stream(decision())
         return chat_stream()
 
     transport(execution, respond)
@@ -90,7 +94,9 @@ async def test_schema_validated_intent_precedes_execution_without_a_classifier_m
     if native:
         assert requests[0]["response_format"]["type"] == "json_schema"
     else:
-        assert {tool["function"]["name"] for tool in requests[0]["tools"]} == {"IntentDecision"}
+        assert not requests[0].get("tools")
+        assert not requests[0].get("response_format")
+        assert '"title":"IntentDecision"' in json.dumps(requests[0]["messages"]).replace("\\", "")
 
 
 async def test_complex_build_implements_without_an_independent_planner(execution, tmp_path):
@@ -168,7 +174,7 @@ async def test_required_intent_failure_prevents_execution(execution, tmp_path, f
     await driver.execute(await runs.claim("invalid"))
     run = await runs.get(accepted.body["run_id"])
     assert run.status == "failed"
-    assert len(requests) == (0 if failure == "unsupported" else 1)
+    assert len(requests) == 3
     intent = next(phase for phase in run.phases if phase.phase == "intent")
     assert intent.status == "failed" and intent.intent is None
     assert not any(phase.phase == "execute" for phase in run.phases)
@@ -233,21 +239,22 @@ async def test_intent_model_configuration_and_frozen_run_protect_provider(execut
     assert "run:" + accepted.body["run_id"] in error.value.details["dependencies"]
 
 
-async def test_disabling_pipeline_does_not_resolve_an_unused_intent_model(execution):
+async def test_disabling_pipeline_still_validates_the_scope_model(execution):
+    from zeekagent.domain.errors import ServiceError
+
     runs, driver, session, requests, path, document = execution
     document["settings"]["pipeline"] = {"enabled": False, "intent_model_ref": "missing/model"}
     path.write_text(json.dumps(document))
-    accepted = await runs.create_turn(
-        session,
-        TurnCreate(input={"content_blocks": [{"type": "text", "text": "Hello"}]}),
-        "disabled",
-    )
-    await driver.execute(await runs.claim("disabled"))
-    assert (await runs.get(accepted.body["run_id"])).status == "succeeded"
-    assert len(requests) == 1
+    with pytest.raises(ServiceError, match="The selected provider is not configured"):
+        await runs.create_turn(
+            session,
+            TurnCreate(input={"content_blocks": [{"type": "text", "text": "Hello"}]}),
+            "disabled",
+        )
+    assert requests == []
 
 
-async def test_discussion_question_resumes_without_repeating_intent_analysis(execution, tmp_path):
+async def test_discussion_answer_checks_new_scope_without_repeating_work(execution, tmp_path):
     from zeekagent.application.run_collections import RunCollectionService
     from zeekagent.application.run_continuations import RunContinuationService
     from zeekagent.application.run_inputs import RunInputService
@@ -257,7 +264,7 @@ async def test_discussion_question_resumes_without_repeating_intent_analysis(exe
     session = await workspace_session(execution, tmp_path / "project")
 
     async def respond(payload):
-        if len(requests) == 1:
+        if "task_constraint" in json.dumps(payload.get("response_format", payload.get("tools"))):
             return json_stream(decision("question"))
         if len(requests) == 2:
             return tool_stream([("ask_user", {"prompt": "Which component?"})])
@@ -290,4 +297,4 @@ async def test_discussion_question_resumes_without_repeating_intent_analysis(exe
     assert await RunContinuationService(runs, driver.connections.saver).queue_answered(identifier)
     await driver.execute(await runs.claim("second"))
     assert (await runs.get(identifier)).status == "succeeded", requests
-    assert len(requests) == 3
+    assert len(requests) == 4

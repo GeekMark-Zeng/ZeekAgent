@@ -1,7 +1,7 @@
 """Versioned logical workspace deletion and durable physical session reclamation."""
 
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
-from sqlalchemy import func, select, update
+from sqlalchemy import select, update
 
 from zeekagent.application.artifacts import ArtifactService
 from zeekagent.application.jobs import JobLease, JobService
@@ -11,10 +11,9 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.jobs import JobResult, SessionDeleteJobResult
 from zeekagent.domain.serialization import utc_now
 from zeekagent.persistence.conversation_tables import sessions, workspaces
+from zeekagent.persistence.lifecycle_admission import admit_deletion
 from zeekagent.persistence.lifecycle_records import (
     invalidate_pages,
-    owned_records,
-    require_idle,
     retire_replays,
 )
 from zeekagent.persistence.resource_scope import require_workspace
@@ -47,32 +46,7 @@ class ResourceLifecycle:
                     )
                 ).scalars()
             )
-            records = await owned_records(transaction, ids)
-            # Workspace-only jobs have no session foreign key.
-            from zeekagent.persistence.job_tables import jobs
-
-            tree = func.json_tree(jobs.c.payload_json).table_valued("value")
-            additional = (
-                await transaction.connection.execute(
-                    select(jobs).where(
-                        select(tree.c.value).where(tree.c.value == identifier).exists()
-                    )
-                )
-            ).mappings()
-            known_jobs = {item["id"] for item in records.get(jobs.name, [])}
-            extra_jobs = [dict(item) for item in additional if item["id"] not in known_jobs]
-            records.setdefault(jobs.name, []).extend(extra_jobs)
-            from zeekagent.persistence.operation_tables import operations
-
-            effects = (
-                await transaction.connection.execute(
-                    select(operations).where(
-                        operations.c.job_id.in_([item["id"] for item in extra_jobs])
-                    )
-                )
-            ).mappings()
-            records.setdefault(operations.name, []).extend(dict(item) for item in effects)
-            require_idle(records)
+            await admit_deletion(transaction, ids, workspace_id=identifier)
             now = utc_now().isoformat()
             await transaction.update_versioned(
                 workspaces,
@@ -137,7 +111,7 @@ class ResourceLifecycle:
                     409,
                     details={"job_id": row["deletion_job_id"]},
                 )
-            require_idle(await owned_records(transaction, [identifier]))
+            await admit_deletion(transaction, [identifier])
             result = await self.jobs.enqueue_in_transaction(
                 transaction, "session_delete", {"session_id": identifier}, recovery_policy="restart"
             )

@@ -320,7 +320,24 @@ async def finish_development(
         )
         .limit(1)
     )
-    complete = succeeded and not pending and queued is None
+    pipeline_complete = True
+    if current.module_pipeline is not None:
+        state = current.module_pipeline
+        pipeline_complete = all(
+            module.id in state.deliveries and state.deliveries[module.id].status == "accepted"
+            for module in state.plan.modules
+        ) and all(
+            scope.id in state.checks
+            and state.checks[scope.id].status == "passed"
+            and set(scope.module_ids) <= state.checks[scope.id].module_versions.keys()
+            and all(
+                identifier in state.deliveries and state.deliveries[identifier].version == version
+                for identifier, version in state.checks[scope.id].module_versions.items()
+            )
+            for scope in state.plan.scopes
+            if scope.check.enabled and scope.check.required
+        )
+    complete = succeeded and not pending and queued is None and pipeline_complete
     await save(
         connection,
         current,

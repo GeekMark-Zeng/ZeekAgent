@@ -9,7 +9,12 @@ from typing import Literal
 from sqlalchemy import insert, select
 from sqlalchemy.engine import RowMapping
 
-from zeekagent.builtin.agents import COORDINATION_TOOLS, READ_TOOLS, definitions
+from zeekagent.builtin.agents import (
+    COORDINATION_TOOLS,
+    MODULE_PIPELINE_TOOLS,
+    READ_TOOLS,
+    definitions,
+)
 from zeekagent.config import AppSettings
 from zeekagent.configuration.agent_definitions import parse_agent, resolve_definition
 from zeekagent.configuration.atomic_file import bytes_digest, read_bytes
@@ -29,6 +34,7 @@ REGISTERED_TOOLS = frozenset(
     [
         *READ_TOOLS,
         *COORDINATION_TOOLS,
+        *MODULE_PIPELINE_TOOLS,
         "report_agent_blocked",
         "run_validation",
         "write_file",
@@ -42,7 +48,7 @@ REGISTERED_TOOLS = frozenset(
         "get_process",
         "stop_process",
         "ask_user",
-        "delegate_task",
+        "start_agent_task",
         "use_skill",
         "run_workflow",
         "remember_memory",

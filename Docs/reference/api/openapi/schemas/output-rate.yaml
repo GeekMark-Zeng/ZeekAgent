@@ -1,0 +1,113 @@
+ModelOutputPerformance:
+  additionalProperties: false
+  properties:
+    duration_ms:
+      minimum: 0
+      title: Duration Ms
+      type: number
+    first_output_ms:
+      anyOf:
+      - minimum: 0
+        type: number
+      - type: 'null'
+      default: null
+      title: First Output Ms
+    first_text_ms:
+      anyOf:
+      - minimum: 0
+        type: number
+      - type: 'null'
+      default: null
+      title: First Text Ms
+    output_tokens:
+      anyOf:
+      - minimum: 0
+        type: integer
+      - type: 'null'
+      default: null
+      title: Output Tokens
+    observed_output_tokens:
+      default: 0
+      minimum: 0
+      title: Observed Output Tokens
+      type: integer
+    source:
+      enum:
+      - provider
+      - local_estimate
+      - unavailable
+      title: Source
+      type: string
+  required:
+  - duration_ms
+  - source
+  title: ModelOutputPerformance
+  type: object
+OutputRate:
+  additionalProperties: false
+  properties:
+    run_id:
+      title: Run Id
+      type: string
+    invocation_id:
+      anyOf:
+      - type: string
+      - type: 'null'
+      default: null
+      title: Invocation Id
+    mode:
+      enum:
+      - realtime
+      - average
+      title: Mode
+      type: string
+    tokens_per_second:
+      anyOf:
+      - minimum: 0
+        type: number
+      - type: 'null'
+      default: null
+      title: Tokens Per Second
+    estimated:
+      title: Estimated
+      type: boolean
+    incomplete:
+      default: false
+      title: Incomplete
+      type: boolean
+    output_tokens:
+      anyOf:
+      - minimum: 0
+        type: integer
+      - type: 'null'
+      default: null
+      title: Output Tokens
+    model_duration_ms:
+      default: 0
+      minimum: 0
+      title: Model Duration Ms
+      type: number
+    model_calls:
+      default: 0
+      minimum: 0
+      title: Model Calls
+      type: integer
+    window_ms:
+      default: 3000
+      title: Window Ms
+      type: integer
+    refresh_ms:
+      default: 1000
+      title: Refresh Ms
+      type: integer
+    sampled_at:
+      format: date-time
+      title: Sampled At
+      type: string
+  required:
+  - run_id
+  - mode
+  - estimated
+  - sampled_at
+  title: OutputRate
+  type: object

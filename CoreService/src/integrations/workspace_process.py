@@ -4,6 +4,7 @@ import asyncio
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -64,7 +65,11 @@ def command_executable(argv: list[str], cwd: Path) -> Path:
 
 
 def toolchain_roots(
-    argv: list[str], cwd: Path, *, denied_paths: tuple[Path, ...] = ()
+    argv: list[str],
+    cwd: Path,
+    *,
+    denied_paths: tuple[Path, ...] = (),
+    workspace_root: Path | None = None,
 ) -> list[str]:
     executable = command_executable(argv, cwd)
     if any(executable.is_relative_to(path) for path in denied_paths):
@@ -104,6 +109,16 @@ def toolchain_roots(
             and not overlaps_denied
         ):
             roots.append(str(path))
+    if (
+        re.fullmatch(r"python(?:w|\d+(?:\.\d+)?)?", executable.stem, re.IGNORECASE)
+        and not any(executable.is_relative_to(Path(root)) for root in roots[1:])
+        and not (workspace_root is not None and executable.is_relative_to(workspace_root))
+    ):
+        raise OSError(
+            "The selected Python runtime is outside the permitted toolchain roots. "
+            "Use program='python' for the service's bundled interpreter, or explicitly "
+            "configure a supported isolated runtime. No command was started."
+        )
     return sorted(set(roots))
 
 
@@ -115,9 +130,12 @@ def workspace_policy(
     timeout_seconds: float,
     *,
     read_only: bool = False,
+    snapshot: bool = False,
     denied_paths: tuple[Path, ...] = (),
 ) -> dict[str, object]:
     environment = process_environment()
+    # Shell text must resolve the same permitted Python as direct tool requests.
+    environment["PATH"] = str(Path(sys.base_prefix)) + os.pathsep + environment.get("PATH", "")
     environment.update(
         HOME=str(scratch),
         USERPROFILE=str(scratch),
@@ -131,6 +149,11 @@ def workspace_policy(
     )
     if read_only:
         environment["ZEEK_VALIDATION_SCRATCH"] = str(scratch)
+    if read_only or snapshot:
+        # Snapshot manifests contain regular files, never links. Preserve their already
+        # resolved paths so Node and its test children do not walk denied drive roots.
+        # Do not inherit host NODE_OPTIONS, which can inject arbitrary preload code.
+        environment["NODE_OPTIONS"] = "--preserve-symlinks --preserve-symlinks-main"
     return {
         "version": "1.0.0",
         "containerId": "zeek-workspace-" + uuid4().hex,
@@ -148,7 +171,9 @@ def workspace_policy(
                 *([str(root)] if read_only else []),
                 *(
                     path
-                    for path in toolchain_roots(argv, cwd, denied_paths=denied_paths)
+                    for path in toolchain_roots(
+                        argv, cwd, denied_paths=denied_paths, workspace_root=root
+                    )
                     if not Path(path).is_relative_to(root)
                 ),
             ],
@@ -186,11 +211,13 @@ class WorkspaceExecutor:
         data_dir: Path,
         *,
         read_only: bool = False,
+        snapshot: bool = False,
         denied_paths: tuple[Path, ...] = (),
     ) -> None:
         self.root = root.resolve(strict=True)
         self.data_dir = data_dir
         self.read_only = read_only
+        self.snapshot = snapshot
         self.denied_paths = tuple(path.resolve(strict=True) for path in denied_paths)
         if any(self.root.is_relative_to(path) for path in self.denied_paths):
             raise ValueError("The candidate directory overlaps a denied source root.")
@@ -205,7 +232,8 @@ class WorkspaceExecutor:
         if not cwd.is_dir() or not cwd.is_relative_to(self.root):
             raise ValueError("The command working directory exceeds the workspace boundary.")
         startup = shell_probe(argv)
-        if startup is not None:
+        node_probe = Path(argv[0]).stem.casefold() == "node" and (self.read_only or self.snapshot)
+        if startup is not None or node_probe:
             executable = await asyncio.to_thread(command_executable, argv, cwd)
             if executable.is_relative_to(self.root):
                 raise ShellRuntimeUnavailable(
@@ -213,7 +241,9 @@ class WorkspaceExecutor:
                     "admission. Select an installed shell outside the workspace; the workload "
                     "was not started."
                 )
-        await asyncio.to_thread(toolchain_roots, argv, cwd, denied_paths=self.denied_paths)
+        await asyncio.to_thread(
+            toolchain_roots, argv, cwd, denied_paths=self.denied_paths, workspace_root=self.root
+        )
         binary = await asyncio.to_thread(workspace_executor_binary)
 
         async def sink(stream: str, data: bytes) -> None:
@@ -250,6 +280,34 @@ class WorkspaceExecutor:
                 )
 
         await cached_capability(binary, probe_capability)
+        if node_probe:
+            from zeekagent.integrations.node_runtime import probe_arguments, validate_probe
+
+            async def probe_node() -> None:
+                probe_executor = WorkspaceExecutor(
+                    self.root, self.data_dir, read_only=True, denied_paths=self.denied_paths
+                )
+                result = await probe_executor.run(
+                    probe_arguments(str(executable)),
+                    cwd,
+                    sink,
+                    timeout_seconds=10,
+                    max_output_bytes=8192,
+                )
+                validate_probe(result)
+
+            await cached_capability(
+                executable,
+                probe_node,
+                success_ttl=60,
+                failure_ttl=30,
+                context=(
+                    "node-modules-v1",
+                    MXC_SHA256,
+                    str(self.data_dir.resolve()),
+                    *(str(path) for path in self.denied_paths),
+                ),
+            )
         if startup is not None:
             # Probe startup cannot create unrecorded workspace effects, even if the runtime
             # behaves unexpectedly. All persistent command effects still require admission.
@@ -319,6 +377,7 @@ class WorkspaceExecutor:
                 scratch,
                 timeout_seconds + 5,
                 read_only=self.read_only,
+                snapshot=self.snapshot,
                 denied_paths=self.denied_paths,
             )
             config = owned / "policy.json"

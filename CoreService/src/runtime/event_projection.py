@@ -25,6 +25,7 @@ class GraphEventProjection:
         self.last_flush: dict[str, float] = {}
         self.streamed: set[str] = set()
         self.finished: set[str] = set()
+        self.block_indices: dict[str, dict[tuple[str, int], int]] = {}
         self.lock = asyncio.Lock()
         observer.completion_callback = self.complete
 
@@ -60,6 +61,9 @@ class GraphEventProjection:
             return
         event_type = payload.get("event")
         if part := tool_fragment(payload, event["seq"]):
+            part = part.model_copy(
+                update={"block_index": self._block_index(native_id, part.kind, part.block_index)}
+            )
             self.streamed.add(native_id)
             self.pending.setdefault(native_id, []).append(part)
             await self._flush_if_ready(native_id)
@@ -83,7 +87,7 @@ class GraphEventProjection:
             parts.append(
                 StreamFragment(
                     event_key="v3:" + str(event["seq"]),
-                    block_index=payload["index"],
+                    block_index=self._block_index(native_id, kind, payload["index"]),
                     kind=kind,
                     text=text,
                 )
@@ -92,6 +96,12 @@ class GraphEventProjection:
         elif event_type == "message-finish":
             self.finished.add(native_id)
             await self._seal_completed(native_id)
+
+    def _block_index(self, native_id: str, kind: str, index: int) -> int:
+        # Native tool indices can restart at zero after reasoning or text blocks.
+        # Keep persistence indices unique without changing provider call identities.
+        indices = self.block_indices.setdefault(native_id, {})
+        return indices.setdefault((kind, index), len(indices))
 
     async def complete(self, native_id: str) -> None:
         """Join the model callback with the independently consumed stream boundary."""
@@ -161,8 +171,18 @@ class GraphEventProjection:
 
     async def finalize(self, *, cancelled: bool = False) -> None:
         async with self.lock:
-            await self._flush()
-            await self.observer.finalize(cancelled=cancelled)
+            error: Exception | None = None
+            try:
+                await self._flush()
+            except Exception as exc:
+                error = exc
+            try:
+                await self.observer.finalize(cancelled=cancelled)
+            except Exception:
+                if error is None:
+                    raise
+            if error is not None:
+                raise error
 
     async def settle_completed(self) -> None:
         """Seal prior complete outputs before another model request uses them."""

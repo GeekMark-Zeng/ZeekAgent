@@ -2,8 +2,6 @@
 
 from typing import Any
 
-from langchain_core.tools import StructuredTool
-
 from zeekagent.application.file_mutations import FileMutationCall
 from zeekagent.application.memories import MemoryService
 from zeekagent.configuration.session_permissions import current_permissions
@@ -15,6 +13,7 @@ from zeekagent.domain.serialization import content_digest
 from zeekagent.persistence.conversation_tables import messages
 from zeekagent.persistence.history_queries import message_view
 from zeekagent.runtime.file_tools import FileToolMiddleware
+from zeekagent.runtime.tool_contracts import create_runtime_tool
 
 TOOL_NAME = "remember_memory"
 
@@ -40,7 +39,7 @@ class MemoryTools:
             return
         self.parent.external[TOOL_NAME] = self.execute
         self.parent.tools.append(
-            StructuredTool.from_function(
+            create_runtime_tool(
                 coroutine=self.parent.executor(TOOL_NAME),
                 name=TOOL_NAME,
                 args_schema=RememberMemoryInput,

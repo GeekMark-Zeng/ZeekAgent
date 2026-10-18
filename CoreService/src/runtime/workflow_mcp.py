@@ -17,10 +17,10 @@ from zeekagent.domain.tool_permissions import AgentToolLimit, ToolPermissionSnap
 from zeekagent.domain.workflows import McpToolNode
 from zeekagent.integrations.web_content import response_value
 from zeekagent.runtime.cleanup import complete_cleanup
-from zeekagent.runtime.delegation_results import InvocationOutcome
 from zeekagent.runtime.file_tools import FileToolMiddleware
 from zeekagent.runtime.mcp_tools import McpTools, writable_container
 from zeekagent.runtime.policy import SteeringBoundary
+from zeekagent.runtime.task_results import InvocationOutcome
 from zeekagent.runtime.workflow_values import WorkflowNodeFailure
 
 

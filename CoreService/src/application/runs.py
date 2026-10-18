@@ -35,6 +35,7 @@ from zeekagent.persistence.resource_scope import require_session
 from zeekagent.persistence.run_repository import (
     accepted,
     check_identity,
+    read_run,
     run_event,
     run_record,
     run_row,
@@ -154,7 +155,7 @@ class RunService:
 
     async def get(self, run_id: str) -> Run:
         async with self.database.engine.connect() as connection:
-            return run_record(await run_row(connection, run_id))
+            return await read_run(connection, run_id)
 
     async def configuration(self, run_id: str) -> RunConfiguration:
         async with self.database.engine.connect() as connection:
@@ -227,7 +228,7 @@ class RunService:
                 await self.prepare_workspace(session)
             if preparer is not None:
                 prepared = await preparer(session, request)
-                if prepared.collaboration_mode != "none":
+                if prepared.collaboration_mode != "none" or prepared.task_scope_required:
                     from zeekagent.application.development_routing import route_development
 
                     routing = await route_development(self, session, request, prepared)
@@ -311,7 +312,7 @@ class RunService:
             limits=self.settings.limits.model_dump(mode="json"),
         )
         run_id = new_id("run")
-        if configuration.collaboration_mode != "none":
+        if configuration.collaboration_mode != "none" or configuration.task_scope_required:
             from zeekagent.persistence.development_repository import admit_development
 
             development = await admit_development(
@@ -319,7 +320,7 @@ class RunService:
                 session_id=session_id,
                 run_id=run_id,
                 mode=mode,
-                action=request.development_action,
+                action="new" if configuration.workflow is not None else request.development_action,
                 requested_id=request.development_id,
                 routing=routing,
                 text="\n".join(
@@ -494,6 +495,19 @@ class RunService:
                 )
             )
         )
+        if configuration.collaboration_mode != "none" or configuration.mode in {
+            "deepbuild",
+            "ultrabuild",
+        }:
+            from zeekagent.domain.task_constraints import ScopeInput
+            from zeekagent.persistence.task_constraints import accept_scope_input
+
+            run = run_record(row)
+            await accept_scope_input(
+                transaction.connection,
+                run,
+                ScopeInput(kind="turn", id=run.turn_id, run_id=run.id),
+            )
         if configuration.development_epoch is not None:
             assert configuration.development_id is not None
             await activate_development_execution(
@@ -514,13 +528,12 @@ class RunService:
         async def cancel(transaction: Transaction) -> MutationResult:
             row = await run_row(transaction.connection, run_id)
             run = run_record(row)
-            check_identity(run, version=version, generation=request.expected_generation)
-            if run.status in TERMINAL_STATUSES or run.status == "cancelling":
-                return accepted(run)
-            run = await self._transition(
-                transaction, row, "cancelling", request.reason, worker_owner=row["worker_owner"]
-            )
-            return accepted(run)
+            check_identity(run, generation=request.expected_generation)
+            # Stopping is monotonic within one generation. Clock accounting and
+            # progress updates must not invalidate an already requested stop.
+            if version > run.version:
+                check_identity(run, version=version)
+            return accepted(await self.request_cancel(transaction, row, request.reason))
 
         return await self.database.mutate(
             "POST",
@@ -529,6 +542,14 @@ class RunService:
             request.model_dump(mode="json"),
             cancel,
             semantic_headers={"If-Match": f'"{version}"'},
+        )
+
+    async def request_cancel(self, transaction: Transaction, row: RowMapping, reason: str) -> Run:
+        run = run_record(row)
+        if run.status in TERMINAL_STATUSES or run.status == "cancelling":
+            return run
+        return await self._transition(
+            transaction, row, "cancelling", reason, worker_owner=row["worker_owner"]
         )
 
     async def finish(

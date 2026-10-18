@@ -29,5 +29,5 @@ async def test_mode_switch_only_changes_later_runs_and_retains_development_owner
     deep = await runs.configuration(second.body["run_id"])
     assert deep.collaboration_mode == "deepbuild"
     assert deep.development_id == frozen.development_id
-    assert "developer" not in {item.agent.definition.name for item in deep.subagent_bindings}
+    assert deep.agent_binding.definition.delegation.enabled
     assert (await runs.configuration(first.body["run_id"])).collaboration_mode == "ultrabuild"

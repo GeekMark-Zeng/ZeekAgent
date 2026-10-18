@@ -5,20 +5,21 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from langchain_core.messages import AnyMessage, BaseMessage, HumanMessage
 
 from zeekagent.application.large_compression_capture import selected_fragments
-from zeekagent.domain.context_compression import ContextSettings, ConversationSummary
+from zeekagent.domain.context_compression import ConversationSummary
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.manual_compression import CompressionCapture
+from zeekagent.domain.model_budgets import OutputBudgetPolicy
 from zeekagent.domain.runs import Usage
 from zeekagent.persistence.transactions import Database
 from zeekagent.runtime.job_models import StructuredJobModel
 from zeekagent.runtime.native_summary import NativeSummary, summarize_prefix
+from zeekagent.runtime.summary_capacity import SUMMARY_INSTRUCTIONS, summary_input_capacity
 from zeekagent.runtime.summary_chunks import SummaryChunk, summary_chunks
 
 
 async def generate_summary(
     model: StructuredJobModel, frozen: CompressionCapture, database: Database | None = None
 ) -> tuple[NativeSummary, Usage]:
-    settings = ContextSettings.model_validate(frozen.configuration.context)
     primary = frozen.configuration.summary_binding or frozen.configuration.model_binding
     assert primary is not None
     fallback = (
@@ -26,45 +27,28 @@ async def generate_summary(
         if frozen.configuration.summary_binding
         else frozen.configuration.fallback_bindings
     )
-    bindings = [
-        candidate.model_copy(
-            update={
-                "profile": candidate.profile.model_copy(
-                    update={
-                        "max_output_tokens": min(
-                            candidate.profile.max_output_tokens, settings.summary_max_output_tokens
-                        )
-                    }
-                )
-            }
-        )
-        for candidate in [primary, *fallback]
-    ]
+    bindings = [primary, *fallback]
+    policy = OutputBudgetPolicy("summary")
     configuration = frozen.configuration.model_copy(
         update={"model_binding": bindings[0], "fallback_bindings": bindings[1:]}
     )
-    width = min(
-        settings.summary_chunk_tokens,
-        min(item.profile.input_token_limit for item in bindings) - 2048,
-    )
-    if width < 256:
+    width = summary_input_capacity(bindings)
+    if width < 1:
         raise ServiceError(
             ErrorCode.MODEL_CAPABILITY_UNSUPPORTED,
             "The summary model has insufficient input capacity.",
             422,
         )
-    if frozen.source_groups:
-        for candidate in bindings:
-            candidate.profile.max_output_tokens = min(
-                candidate.profile.max_output_tokens, width // 3
-            )
     counts: dict[str, int | None] = dict.fromkeys(
         ("input_tokens", "output_tokens", "total_tokens"), 0
     )
 
     async def handler(messages: list[BaseMessage]) -> ConversationSummary:
         document, usage = await model.generate(
-            ConversationSummary, configuration, "\n".join(item.text for item in messages)
+            ConversationSummary,
+            configuration,
+            SUMMARY_INSTRUCTIONS + "\n" + "\n".join(item.text for item in messages),
+            output_policy=policy,
         )
         for name, total in counts.items():
             value = getattr(usage, name)

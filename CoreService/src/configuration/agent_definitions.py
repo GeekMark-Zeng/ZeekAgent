@@ -39,7 +39,11 @@ def resolve_definition(definition: AgentDefinition) -> AgentDefinition:
         return definition
     if builtin is None:
         raise ServiceError(
-            ErrorCode.INVALID_REQUEST, "extends: builtin requires a same-name built-in agent.", 422
+            ErrorCode.INVALID_REQUEST,
+            "extends: builtin requires an available same-name main agent. Built-in task roles "
+            "have been retired; remove extends and declare a standalone user/workspace template, "
+            "or assign a bounded generic task without template_ref.",
+            422,
         )
     values: dict[str, Any] = builtin.model_dump(mode="json")
     values.update(definition.model_dump(mode="json", exclude_unset=True))

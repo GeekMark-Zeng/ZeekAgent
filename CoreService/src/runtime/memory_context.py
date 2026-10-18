@@ -7,7 +7,6 @@ from typing import Any
 
 from langchain.agents.middleware import AgentMiddleware, AgentState, ModelRequest, ModelResponse
 from langchain_core.messages import SystemMessage
-from langchain_core.messages.utils import count_tokens_approximately
 from pydantic import JsonValue
 
 from zeekagent.application.execution import require_running
@@ -137,14 +136,12 @@ class MemoryContextMiddleware(AgentMiddleware[AgentState[Any], Any]):
                 if request.system_message
                 else {},
             )
-            tokens = count_tokens_approximately([SystemMessage(content=block)])
-            oversized = tokens > self.settings.max_injected_tokens
             byte_limit = (
                 conversation_bytes
                 + len(canonical_json(candidate.model_dump(mode="json")).encode("utf-8"))
                 > self.max_projection_bytes
             )
-            if oversized or byte_limit:
+            if byte_limit:
                 injection.diagnostics.append(
                     Diagnostic(
                         code="memory_injection_limit",
@@ -152,8 +149,7 @@ class MemoryContextMiddleware(AgentMiddleware[AgentState[Any], Any]):
                         severity="info",
                         details={
                             "memory_id": memory.id,
-                            "estimated_tokens": tokens,
-                            "reason": "token_estimate" if oversized else "projection_bytes",
+                            "reason": "projection_bytes",
                         },
                     )
                 )

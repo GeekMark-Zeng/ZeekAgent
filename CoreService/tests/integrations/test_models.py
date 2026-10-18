@@ -8,7 +8,6 @@ import httpx2
 import pytest
 from langchain.agents import create_agent
 from langchain.agents.middleware import ModelRetryMiddleware
-from langchain_core.exceptions import ModelConnectionError
 from langchain_core.messages import HumanMessage
 
 from zeekagent.application.credentials import CredentialService
@@ -306,8 +305,9 @@ async def test_revocation_stops_the_next_request_of_an_open_model(credentials, m
     ) as model:
         await model.ainvoke("First")
         await credentials.revoke(reference, 1)
-        with pytest.raises(ModelConnectionError):
+        with pytest.raises(ServiceError) as failure:
             await model.ainvoke("Second")
+        assert failure.value.code == ErrorCode.CREDENTIAL_UNAVAILABLE
     assert len(sent) == 1
 
 
@@ -337,8 +337,9 @@ async def test_authorization_rejection_is_not_retried_by_native_agent_middleware
                 )
             ],
         )
-        with pytest.raises(ModelConnectionError):
+        with pytest.raises(ServiceError) as failure:
             await agent.ainvoke({"messages": [{"role": "user", "content": "Hello"}]})
+        assert failure.value.code == ErrorCode.PERMISSION_DENIED
     assert not sent
     assert authorizations == ["test/test-model"]
 

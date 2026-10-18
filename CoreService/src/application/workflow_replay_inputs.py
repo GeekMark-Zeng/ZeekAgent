@@ -96,7 +96,7 @@ async def freeze_workflow_input(
         "message_sources": [],
         "source_aliases": {},
         "input": original.model_dump(mode="json"),
-        "forced_agent_ids": [],
+        "required_delegations": [],
         "diagnostics": [],
         "workflow_guidance": [item.model_dump(mode="json") for item in records],
         "workflow_inherited_records": sorted(

@@ -34,6 +34,7 @@ from zeekagent.domain.working_copies import WorkingCopy, WorkingCopySettings
 from zeekagent.integrations.container_engine import probe_image, service_label
 from zeekagent.integrations.container_process import ContainerExecutor, joined_thread
 from zeekagent.integrations.file_reads import ReadOnlyFiles
+from zeekagent.integrations.native_process import guard_interpreter
 from zeekagent.integrations.shell_runtime import ShellRuntimeUnavailable
 from zeekagent.integrations.workspace_process import WorkspaceExecutor
 from zeekagent.persistence.approval_tables import approvals
@@ -48,11 +49,16 @@ from zeekagent.runtime.policy import SteeringBoundary
 from zeekagent.runtime.process_tools import process_summary
 from zeekagent.runtime.shell_access import shell_access_error
 from zeekagent.runtime.shell_scope import CommandScope, command_scope
+from zeekagent.runtime.validation_failures import environment_digest
 
 
 def shell_command(request: ShellInput) -> list[str]:
     if request.program is not None:
-        executable = shutil.which(request.program)
+        executable = (
+            guard_interpreter()
+            if os.name == "nt" and request.program.casefold() in {"python", "python3"}
+            else shutil.which(request.program)
+        )
         if executable is None:
             raise ServiceError(
                 ErrorCode.DEPENDENCY_UNAVAILABLE, "The requested program is not installed.", 503
@@ -125,8 +131,24 @@ class ShellTools:
         self.agent_policy = AgentPolicy(service.database, settings, configuration)
 
     async def authorize(
-        self, *, scope: CommandScope | None = None, escalated: bool = False
+        self,
+        *,
+        scope: CommandScope | None = None,
+        escalated: bool = False,
+        task_snapshot: bool = False,
     ) -> ToolPermissionSnapshot:
+        from zeekagent.persistence.task_constraints import read_scope, scope_id
+        from zeekagent.persistence.task_scope_admission import TaskScopeDenied
+
+        async with self.service.database.engine.connect() as connection:
+            constraint = await read_scope(connection, scope_id(self.run))
+        if constraint is not None and (
+            constraint.pending or (constraint.restrictions and not task_snapshot)
+        ):
+            raise TaskScopeDenied(
+                "Task scope prevents unconfined command execution; use an isolated snapshot.",
+                constraint,
+            )
         user, workspace = await self.resolver.documents(self.configuration.workspace_id)
         live = await current_permissions(
             self.resolver,
@@ -387,6 +409,9 @@ class ShellTools:
                     "arguments": request.model_dump(mode="json"),
                     "argv": [str(item) for item in argv],
                     "request_digest": request_digest,
+                    "environment_digest": await asyncio.to_thread(
+                        environment_digest, [str(item) for item in argv]
+                    ),
                     "before_snapshot_id": before_id,
                     "after_snapshot_id": after_id,
                     **(

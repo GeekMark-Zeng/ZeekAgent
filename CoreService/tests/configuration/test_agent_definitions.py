@@ -8,65 +8,21 @@ from zeekagent.domain.agents import AgentDefinition
 from zeekagent.domain.errors import ServiceError
 
 
-def test_builtin_roles_and_one_level_permissions_match_declared_scope():
+def test_builtin_catalog_has_only_main_modes_and_generic_delegation():
     values = definitions()
-    assert set(values) == {
-        "ultrabuild",
-        "deepbuild",
-        "code-reviewer",
-        "architect",
-        "tester",
-        "researcher",
-        "devops",
-        "developer",
-    }
-    assert all(not item.sub_agents for item in values.values() if item.type == "sub")
-
-
-def test_ultrabuild_can_coordinate_owned_development():
-    values = definitions()
-    ultra = values["ultrabuild"]
-    assert ultra.type == "main"
-    assert ultra.collaboration_mode == "ultrabuild"
-    assert "developer" in ultra.sub_agents
-    assert {
-        "start_agent_task",
-        "get_agent_tasks",
-        "wait_agent_tasks",
-        "reply_agent_task",
-        "cancel_agent_task",
-    } <= set(ultra.tools)
-    assert "start_agent_task" not in values["deepbuild"].tools
-    assert "run_workflow" in ultra.tools
-    assert "run_workflow" in values["deepbuild"].tools
-    assert "developer" not in values["deepbuild"].sub_agents
-
-
-def test_deepbuild_implements_locally_and_offers_only_auxiliary_delegates():
-    deep = definitions()["deepbuild"]
-    assert deep.type == "main"
-    assert deep.collaboration_mode == "deepbuild"
-    assert set(deep.sub_agents) == {"researcher", "tester", "code-reviewer"}
-    assert {"write_file", "edit_file", "run_shell", "delegate_task"} <= set(deep.tools)
-    assert "start_agent_task" not in deep.tools
-    assert "run_workflow" in deep.tools
-    assert {
-        "get_agent_tasks",
-        "reply_agent_task",
-        "wait_agent_tasks",
-        "cancel_agent_task",
-    } <= set(deep.tools)
-
-
-def test_developer_has_native_edits_and_no_unbounded_shell_or_recursive_delegation():
-    developer = definitions()["developer"]
-    assert developer.type == "sub"
-    assert {"write_file", "edit_file", "delete_file", "report_agent_blocked"} <= set(
-        developer.tools
-    )
-    assert not {"run_shell", "delete_directory", "delegate_task", "start_agent_task"} & set(
-        developer.tools
-    )
+    assert set(values) == {"deepbuild", "ultrabuild"}
+    for value in values.values():
+        assert value.type == "main" and value.delegation.enabled
+        assert value.delegation.template_refs == []
+        assert {
+            "start_agent_task",
+            "get_agent_tasks",
+            "wait_agent_tasks",
+            "reply_agent_task",
+            "cancel_agent_task",
+        } <= set(value.tools)
+        assert not {"delegate_task", "record_collaboration_route"} & set(value.tools)
+        assert len(value.tools) == len(set(value.tools))
 
 
 def test_inheriting_modes_preserves_strategy_and_rejects_retired_build():
@@ -79,8 +35,8 @@ def test_inheriting_modes_preserves_strategy_and_rejects_retired_build():
 
 def test_builtin_inheritance_replaces_whole_lists_and_preserves_explicit_null():
     definition = AgentDefinition(
-        name="tester",
-        type="sub",
+        name="deepbuild",
+        type="main",
         extends="builtin",
         tools=[],
         model_ref=None,
@@ -90,7 +46,7 @@ def test_builtin_inheritance_replaces_whole_lists_and_preserves_explicit_null():
     assert result.tools == []
     assert result.model_ref is None
     assert result.system_prompt == "Custom testing instructions"
-    assert result.description == definitions()["tester"].description
+    assert result.description == definitions()["deepbuild"].description
     assert result.extends is None
 
 

@@ -10,10 +10,12 @@ from sqlalchemy import select
 from zeekagent.application.async_run_waits import queue_task_wakeup, restore_internal_wait
 from zeekagent.domain.agent_tasks import AgentTask
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.domain.models import Limits
+from zeekagent.domain.models import Diagnostic
+from zeekagent.domain.runs import PhaseSummary
 from zeekagent.domain.serialization import new_id
 from zeekagent.persistence.agent_task_leases import TaskLeaseStore
 from zeekagent.persistence.run_tables import runs as run_table
+from zeekagent.runtime.failure_diagnostics import execution_failure_diagnostic
 from zeekagent.runtime.mode_handoff_guard import pending_handoff
 
 if TYPE_CHECKING:
@@ -21,6 +23,7 @@ if TYPE_CHECKING:
     from zeekagent.runtime.driver import RunDriver
 
 logger = logging.getLogger(__name__)
+MAX_COORDINATION_FAILURES = 3
 
 
 class AgentTaskScheduler:
@@ -35,18 +38,29 @@ class AgentTaskScheduler:
         self.locks: dict[str, asyncio.Lock] = {}
         self.controllers: dict[str, asyncio.Task[None]] = {}
         self.last_accounted: dict[str, float] = {}
-        self.active_origins: dict[str, int] = {}
+        self.coordination_failures: dict[str, int] = {}
 
     def attach(self, tools: "AgentTaskTools") -> None:
-        control = self.driver.controls.get(tools.parent.run.id)
-        if control is not None:
-            self.active_origins[tools.parent.run.id] = control.active_origin_ms
         existing = self.entries.get(tools.parent.run.id)
         if existing is not None:
+            current = tools.coordinator
             tools.coordinator = existing.coordinator
+            # Keep live workers and leases, but bind future dispatch to this execution boundary.
+            tools.coordinator.generation = tools.parent.run.generation
+            tools.coordinator.execute = current.execute
+            tools.coordinator.admit = current.admit
+            tools.coordinator.accept_main = current.accept_main
+            tools.coordinator.recover = current.recover
+            tools.coordinator.on_changed = current.on_changed
+            tools.coordinator.settle_result = current.settle_result
+            tools.coordinator.ready = current.ready
+            tools.coordinator.scheduling_enabled = current.scheduling_enabled
+            tools.coordinator.allow_verification = current.allow_verification
             tools.child_scope = existing.child_scope
             tools.parent.file_lock = existing.parent.file_lock
             tools.delegation.capacity = existing.delegation.capacity
+            tools.module_pipeline.lock = existing.module_pipeline.lock
+            self.entries[tools.parent.run.id] = tools
         else:
             tools.coordinator.leases = self.leases
             self.entries[tools.parent.run.id] = tools
@@ -85,10 +99,13 @@ class AgentTaskScheduler:
             entry = self.entries.get(run_id)
             if entry is None:
                 return
+            entry.coordinator.scheduling_enabled = False
+            entry.coordinator.allow_verification = False
             await entry.coordinator.close(cancelled=cancelled)
             await entry.child_scope.cancel()
             self.entries.pop(run_id, None)
             self.last_accounted.pop(run_id, None)
+            self.coordination_failures.pop(run_id, None)
             self.wake.set()
 
     async def recover(self) -> None:
@@ -115,7 +132,6 @@ class AgentTaskScheduler:
             if controller.done() and run_id not in self.entries:
                 self.controllers.pop(run_id)
                 self.locks.pop(run_id, None)
-                self.active_origins.pop(run_id, None)
         for run_id, entry in list(self.entries.items()):
             previous = self.controllers.get(run_id)
             if previous is not None and not previous.done():
@@ -131,18 +147,55 @@ class AgentTaskScheduler:
         try:
             await self._tick_run(run_id, entry)
         except ServiceError as error:
-            if error.code == ErrorCode.OPERATION_RESULT_UNKNOWN:
-                await self.release(run_id, cancelled=True)
-                await self.driver.processes.stop_run(run_id)
-                run = await self.driver.runs.get(run_id)
-                if run.status == "running":
-                    await self.driver.runs.finish(
-                        run_id, run.generation, "recovery_required", error.message
-                    )
-            else:
-                logger.exception("Background task coordination will retry its saved boundary.")
-        except Exception:
+            await self._failed_coordination(run_id, error)
+        except Exception as error:
+            await self._failed_coordination(run_id, error)
+        else:
+            self.coordination_failures.pop(run_id, None)
+
+    async def _failed_coordination(self, run_id: str, error: Exception) -> None:
+        failures = self.coordination_failures.get(run_id, 0) + 1
+        self.coordination_failures[run_id] = failures
+        unknown = (
+            isinstance(error, ServiceError) and error.code == ErrorCode.OPERATION_RESULT_UNKNOWN
+        )
+        if not unknown and failures < MAX_COORDINATION_FAILURES:
             logger.exception("Background task coordination will retry its saved boundary.")
+            return
+        await self.suspend(run_id, reason="coordination_recovery_required")
+        await self.driver.processes.stop_run(run_id)
+        run = await self.driver.runs.get(run_id)
+        if run.status != "running":
+            return
+        reason = (
+            error.message
+            if unknown and isinstance(error, ServiceError)
+            else "Background task coordination could not advance. Progress is retained; "
+            "inspect the failure details before continuing."
+        )
+        cause = execution_failure_diagnostic(error)
+        diagnostic = Diagnostic(
+            code="task_coordination_failed",
+            message=reason,
+            severity="error",
+            details={"attempts": failures, "cause": cause.model_dump(mode="json")},
+        )
+        phase = next(
+            (item for item in reversed(run.phases) if item.generation in {None, run.generation}),
+            None,
+        )
+        await self.driver.journal.phase(
+            run.id,
+            run.generation,
+            PhaseSummary(
+                phase=phase.phase if phase is not None else "execute",
+                iteration=phase.iteration if phase is not None else 0,
+                status="failed",
+                reason=reason,
+                details={"diagnostic": diagnostic.model_dump(mode="json")},
+            ),
+        )
+        await self.driver.runs.finish(run.id, run.generation, "recovery_required", reason)
 
     async def _tick_run(self, run_id: str, entry: "AgentTaskTools") -> None:
         run = await self.driver.runs.get(run_id)
@@ -154,6 +207,7 @@ class AgentTaskScheduler:
             return
         if await pending_handoff(self.driver.runs.database, run_id):
             entry.coordinator.scheduling_enabled = False
+            entry.coordinator.allow_verification = False
             if run_id not in self.driver.controls:
                 await self.release(run_id, cancelled=False)
                 current = await self.driver.runs.get(run_id)
@@ -175,28 +229,18 @@ class AgentTaskScheduler:
         for task in await entry.repository.list():
             if task.status == "cancelling":
                 await entry.coordinator.cancel(task.id, task.revision)
+        from zeekagent.runtime.task_scope_guard import resume_scope_tasks
+
+        await resume_scope_tasks(entry)
+        await entry.module_pipeline.reconcile()
         async with entry.coordinator.lock:
             await entry.coordinator._schedule()
         if not run.awaiting_children or run_id in self.driver.controls:
             return
         now = asyncio.get_running_loop().time()
         if now - self.last_accounted.get(run_id, 0) >= 5:
-            current = await self.driver.runs.account_active_time(run.id, run.generation)
+            await self.driver.runs.account_active_time(run.id, run.generation)
             self.last_accounted[run_id] = now
-        else:
-            current = run
-        configuration = entry.parent.configuration
-        limit = Limits.model_validate(configuration.limits).run_active_seconds * 1000
-        if (
-            current.elapsed_ms + configuration.prior_active_ms - self.active_origins.get(run_id, 0)
-            >= limit
-        ):
-            await self.suspend(run_id, reason="parent_waiting")
-            await self.driver.processes.stop_run(run_id)
-            await self.driver.runs.set_waiting(
-                run_id, run.generation, "paused", "The active runtime limit was reached."
-            )
-            return
         assert self.driver.connections.saver is not None
         await queue_task_wakeup(self.driver.runs, self.driver.connections.saver, run_id)
 
@@ -215,6 +259,9 @@ class AgentTaskScheduler:
     async def close(self) -> None:
         self.stopping = True
         self.wake.set()
+        for entry in self.entries.values():
+            entry.coordinator.scheduling_enabled = False
+            entry.coordinator.allow_verification = False
         for controller in self.controllers.values():
             if not controller.done():
                 controller.cancel()
@@ -240,6 +287,18 @@ class AgentTaskScheduler:
         entry = self.entries.get(run_id)
         if entry is None:
             return
+        entry.coordinator.scheduling_enabled = False
+        entry.coordinator.allow_verification = False
+        from zeekagent.runtime.task_scope_guard import current_scope
+
+        scope = await current_scope(entry.parent)
+        scoped_pause = scope is not None and (
+            scope.pending
+            or scope.restrictions
+            or any(
+                task.result.get("constraint_suspended") for task in await entry.repository.list()
+            )
+        )
         active = [
             task.id
             for task in await entry.repository.list()
@@ -253,5 +312,16 @@ class AgentTaskScheduler:
                     task.id,
                     task.revision,
                     status="blocked",
-                    result={**task.result, reason: True},
+                    result={
+                        **task.result,
+                        reason: True,
+                        **(
+                            {
+                                "constraint_suspended": True,
+                                "constraint_blocker": {"revision": scope.revision},
+                            }
+                            if scoped_pause and scope is not None
+                            else {}
+                        ),
+                    },
                 )

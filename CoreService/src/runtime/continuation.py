@@ -2,12 +2,14 @@
 
 from typing import Any
 
-from langchain_core.messages import AIMessage
+from langchain_core.messages import AIMessage, InvalidToolCall, ToolCall
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import StateSnapshot
+from pydantic import JsonValue
 from sqlalchemy import select, update
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.resources import Message
 from zeekagent.domain.runs import CheckpointRef, Run, RunConfiguration
 from zeekagent.persistence.continuation_tables import run_continuations
@@ -18,7 +20,7 @@ from zeekagent.runtime.context import ContextAssembler
 from zeekagent.runtime.model_observer import ModelObserver, ObservedModelCall
 
 
-async def read_continuation(database: Database, run: Run) -> tuple[dict[str, Any] | None, int]:
+async def read_continuation(database: Database, run: Run) -> dict[str, Any] | None:
     async with database.transaction() as transaction:
         row = (
             (
@@ -30,7 +32,7 @@ async def read_continuation(database: Database, run: Run) -> tuple[dict[str, Any
             .one_or_none()
         )
         if row is None:
-            return None, 0
+            return None
         payload = row["payload"] if row["status"] == "claimed" else None
         if payload is not None and payload["generation"] != run.generation:
             await transaction.connection.execute(
@@ -39,7 +41,7 @@ async def read_continuation(database: Database, run: Run) -> tuple[dict[str, Any
                 .values(status="consumed")
             )
             payload = None
-        return payload, row["active_origin_ms"]
+        return payload
 
 
 async def consume_continuation(database: Database, run_id: str) -> None:
@@ -147,24 +149,99 @@ async def restore_tool_owners(
                 )
             ).scalars()
         )
+    invalid_count = 0
+    invalid_sources: list[JsonValue] = []
     for record in records:
         message = Message.model_validate(record)
-        calls = [
-            {"id": block.tool_call_id, "name": block.tool_name, "args": block.data or {}}
-            for block in message.content_blocks
-            if block.type == "tool_call"
-        ]
-        if calls and message.attempt_id is not None:
+        if message.attempt_id is None:
+            continue
+        restored = restore_tool_message(message)
+        if restored is not None:
+            if restored.invalid_tool_calls:
+                invalid_count += len(restored.invalid_tool_calls)
+                if len(invalid_sources) < 10:
+                    invalid_sources.append(message.id)
             for native_id, native in list(native_messages.items()):
-                if [call["id"] for call in native.tool_calls] == [call["id"] for call in calls]:
+                if [call["id"] for call in native.tool_calls] == [
+                    call["id"] for call in restored.tool_calls
+                ] and [call["id"] for call in native.invalid_tool_calls] == [
+                    call["id"] for call in restored.invalid_tool_calls
+                ]:
                     observer.source_aliases[native_id] = message.id
                     native_messages.pop(native_id)
                     break
             call = ObservedModelCall(
                 message.attempt_id,
                 message_id=message.id,
-                output=AIMessage(content="", tool_calls=calls, id=message.id),
+                output=restored,
                 sealed=True,
             )
             call.completed.set()
             observer.calls["restored:" + message.attempt_id] = call
+    if invalid_count:
+        observer.context_diagnostics.append(
+            Diagnostic(
+                code="restored_invalid_tool_calls",
+                severity="warning",
+                message="Malformed historical tool arguments were restored as invalid calls. "
+                "Their original errors remain in history; these calls are not executable.",
+                details={
+                    "invalid_tool_call_count": invalid_count,
+                    "source_message_ids": invalid_sources,
+                },
+            )
+        )
+
+
+def restore_tool_message(message: Message) -> AIMessage | None:
+    """Restore call ownership without parsing or promoting invalid argument strings."""
+    calls: list[ToolCall] = []
+    invalid_calls: list[InvalidToolCall] = []
+    identifiers: set[str] = set()
+    for block in message.content_blocks:
+        if block.type != "tool_call":
+            continue
+        if (
+            not block.tool_call_id
+            or not block.tool_name
+            or block.tool_call_id in identifiers
+            or not isinstance(block.data, (dict, str))
+        ):
+            raise ServiceError(
+                ErrorCode.DEPENDENCY_CONFLICT,
+                "Saved tool-call metadata is invalid and cannot be restored safely. "
+                "Inspect the referenced history record before continuing; "
+                "the checkpoint and completed work are retained.",
+                409,
+                details={
+                    "reason": "invalid_tool_call_history",
+                    "message_id": message.id,
+                    "attempt_id": message.attempt_id,
+                    "recovery_required": True,
+                },
+            )
+        identifiers.add(block.tool_call_id)
+        if isinstance(block.data, str):
+            invalid_calls.append(
+                InvalidToolCall(
+                    id=block.tool_call_id,
+                    name=block.tool_name,
+                    args=block.data,
+                    error="Historical tool arguments were not a parsed object.",
+                    type="invalid_tool_call",
+                )
+            )
+        else:
+            calls.append(
+                ToolCall(
+                    id=block.tool_call_id,
+                    name=block.tool_name,
+                    args=block.data,
+                    type="tool_call",
+                )
+            )
+    return (
+        AIMessage(content="", tool_calls=calls, invalid_tool_calls=invalid_calls, id=message.id)
+        if calls or invalid_calls
+        else None
+    )

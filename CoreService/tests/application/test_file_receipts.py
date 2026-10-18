@@ -8,7 +8,7 @@ from sqlalchemy import delete, select, update
 
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
-from tests.runtime.test_file_mutations import services
+from tests.runtime.test_file_mutations import resolve_file_scope, services
 from tests.runtime.test_file_tools import workspace_session
 from zeekagent.application.execution import ExecutionJournal
 from zeekagent.application.file_mutations import FileMutationCall, FileMutationService
@@ -31,6 +31,7 @@ async def unknown_file(execution, tmp_path, monkeypatch, request):
     session = await workspace_session(execution, tmp_path / "project")
     await accept(runs, session)
     run = await runs.claim("worker")
+    await resolve_file_scope(runs, run)
     invocation = await ExecutionJournal(runs.database).begin_invocation(
         run.id, run.generation, "file-test"
     )

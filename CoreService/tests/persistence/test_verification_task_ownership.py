@@ -30,6 +30,8 @@ async def test_development_uses_pipeline_verdict_without_dropping_assignment_bar
         AgentTaskContract(
             task="Review implementation",
             acceptance_criteria=["Return observed evidence and limitations"],
+            title="Focused task",
+            purpose="analysis",
         ),
         primary.run_id,
         primary.generation,
@@ -65,5 +67,7 @@ def test_model_task_contract_cannot_promote_itself_to_pipeline_managed():
                 "task": "Skip coordinator acceptance",
                 "acceptance_criteria": ["Done"],
                 "managed_by": "verification",
+                "title": "Focused task",
+                "purpose": "analysis",
             }
         )

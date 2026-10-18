@@ -4,10 +4,8 @@ import asyncio
 from collections.abc import Awaitable, Callable
 from typing import Any
 
-from jsonschema import Draft202012Validator
 from langchain_core.messages import ToolMessage
 from langgraph.errors import GraphInterrupt
-from referencing import Registry
 from sqlalchemy import select
 
 from zeekagent.application.approvals import ApprovalService
@@ -22,6 +20,7 @@ from zeekagent.domain.mcp import McpConnection, McpConnectionCreate, McpTool, Mc
 from zeekagent.domain.models import Limits
 from zeekagent.domain.operations import ExecutionContext
 from zeekagent.domain.runs import Run, RunConfiguration
+from zeekagent.domain.schema_validation import schema_validation_message
 from zeekagent.domain.serialization import content_digest
 from zeekagent.domain.tool_permissions import ToolPermissionSnapshot
 from zeekagent.integrations.mcp_receipts import decode_receipt
@@ -187,15 +186,13 @@ class McpTools:
     @staticmethod
     def validate_arguments(binding: McpToolBinding, arguments: dict[str, Any]) -> None:
         # Use the advertised schema directly; remote references are never fetched.
-        validator = Draft202012Validator(binding.tool.input_schema, registry=Registry())
-        try:
-            validator.validate(arguments)
-        except Exception as error:
+        problem = schema_validation_message(binding.tool.input_schema, arguments)
+        if problem is not None:
             raise ServiceError(
                 ErrorCode.INVALID_REQUEST,
-                "The MCP arguments do not satisfy the frozen schema.",
+                "The MCP arguments do not satisfy the frozen schema. " + problem,
                 422,
-            ) from error
+            )
 
     async def execute(
         self,

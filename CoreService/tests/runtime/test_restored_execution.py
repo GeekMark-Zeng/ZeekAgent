@@ -145,7 +145,16 @@ async def test_restored_native_question_stays_held_until_explicit_resume(executi
     credentials = driver.factory_builder(driver.policy.authorize).credentials
 
     def respond(request):
-        requests.append(json.loads(request.content))
+        payload = json.loads(request.content)
+        if "task_constraint" in json.dumps(payload.get("response_format", {})):
+            from tests.runtime.test_intent_pipeline import decision, json_stream
+
+            return httpx2.Response(
+                200,
+                headers={"Content-Type": "text/event-stream"},
+                content=json_stream(decision("question")),
+            )
+        requests.append(payload)
         content = (
             tool_stream([("ask_user", {"prompt": "Continue?"})])
             if len(requests) == 1

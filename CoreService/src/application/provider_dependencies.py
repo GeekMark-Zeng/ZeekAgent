@@ -12,6 +12,7 @@ from zeekagent.configuration.agent_definitions import resolve_definition
 from zeekagent.configuration.provider_catalog import ProviderCatalog
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.providers import Provider, ProviderFileEntry
+from zeekagent.persistence.agent_task_tables import agent_tasks
 from zeekagent.persistence.conversation_tables import sessions, workspaces
 from zeekagent.persistence.job_tables import jobs
 from zeekagent.persistence.run_tables import config_snapshots, runs
@@ -117,8 +118,9 @@ async def check_provider_dependencies(
                 *configuration.get("summary_fallback_bindings", []),
                 *configuration.get("extraction_fallback_bindings", []),
             ]
-            for child in configuration.get("subagent_bindings", []):
-                bindings.extend([child.get("model"), *child.get("fallbacks", [])])
+            task_binding = configuration.get("task_binding")
+            if task_binding:
+                bindings.extend([task_binding.get("model"), *task_binding.get("fallbacks", [])])
             frozen_reference = any(
                 isinstance(binding, dict)
                 and (
@@ -141,6 +143,19 @@ async def check_provider_dependencies(
                 )
             ):
                 dependencies.append("run:" + run["id"])
+        task_values = await connection.scalars(
+            select(agent_tasks.c.snapshot_json).where(
+                agent_tasks.c.snapshot_json["status"].as_string().not_in(["accepted", "cancelled"])
+            )
+        )
+        for task in task_values:
+            binding = task.get("execution_binding") or {}
+            models = [binding.get("model"), *binding.get("fallbacks", [])]
+            if any(
+                isinstance(model, dict) and model.get("provider_resource_id") == resource.id
+                for model in binding_tree(models)
+            ):
+                dependencies.append("task:" + task["id"])
     for scope_id in [None, *scope_ids]:
         if resource.source.scope_id is not None and scope_id != resource.source.scope_id:
             continue

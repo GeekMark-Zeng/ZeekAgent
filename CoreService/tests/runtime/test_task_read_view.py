@@ -1,7 +1,6 @@
 """Task discovery and diffs use stable siblings while retaining owned edits."""
 
 import os
-from pathlib import Path
 
 import pytest
 
@@ -53,57 +52,28 @@ def test_reads_and_search_exclude_sibling_intermediate_changes_and_new_files(vie
 
 
 def test_own_create_modify_delete_are_visible_without_publishing_to_siblings(view):
-    (view.workspace.root / "owned.txt").write_text("own update\n", encoding="utf-8")
-    (view.workspace.root / "new.txt").write_text("created\n", encoding="utf-8")
+    (view.files.root / "owned.txt").write_text("own update\n", encoding="utf-8")
+    (view.files.root / "new.txt").write_text("created\n", encoding="utf-8")
     view.refresh(CaptureControl(30))
     assert view.files.bytes("owned.txt", CaptureControl(30)).splitlines() == [b"own update"]
     assert view.files.bytes("new.txt", CaptureControl(30)).splitlines() == [b"created"]
-    (view.workspace.root / "owned.txt").unlink()
+    (view.files.root / "owned.txt").unlink()
     view.refresh(CaptureControl(30))
     assert not view.files.target("owned.txt").exists()
 
 
-def test_repeated_refresh_avoids_rewriting_unchanged_content_and_detects_hidden_edits(
-    view, monkeypatch
-):
-    writes = []
-    original_write = Path.write_bytes
-
-    def record_write(path, data):
-        if path.is_relative_to(view.files.root):
-            writes.append((path.name, len(data)))
-        return original_write(path, data)
-
-    monkeypatch.setattr(Path, "write_bytes", record_write)
-    for _ in range(20):
-        view.refresh(CaptureControl(30))
-    assert writes == []
-
+def test_refresh_never_imports_external_changes_to_owned_paths(view):
     live = view.workspace.root / "owned.txt"
-    stat = live.stat()
-    updated = live.read_bytes().replace(b"baseline", b"modified")
-    assert len(updated) == stat.st_size
-    # Equal size and a restored mtime must not make external edits invisible.
-    live.write_bytes(updated)
-    os.utime(live, ns=(stat.st_atime_ns, stat.st_mtime_ns))
+    live.write_bytes(b"external project edit")
     view.refresh(CaptureControl(30))
-    assert view.files.bytes("owned.txt", CaptureControl(30)) == updated
-    assert writes == [("owned.txt", len(updated))]
-    for _ in range(20):
-        view.refresh(CaptureControl(30))
-    assert writes == [("owned.txt", len(updated))]
-
+    assert view.files.bytes("owned.txt", CaptureControl(30)).splitlines() == [b"own baseline"]
     live.unlink()
     view.refresh(CaptureControl(30))
-    assert not view.files.target("owned.txt").exists()
-    live.write_bytes(updated)
-    view.refresh(CaptureControl(30))
-    assert view.files.bytes("owned.txt", CaptureControl(30)) == updated
-    assert len(writes) == 2
+    assert view.files.bytes("owned.txt", CaptureControl(30)).splitlines() == [b"own baseline"]
 
 
 def test_task_diff_only_contains_owned_changes_against_explicit_baseline(view):
-    (view.workspace.root / "owned.txt").write_text("own update\n", encoding="utf-8")
+    (view.files.root / "owned.txt").write_text("own update\n", encoding="utf-8")
     (view.workspace.root / "sibling.txt").write_text("secret update\n", encoding="utf-8")
     view.refresh(CaptureControl(30))
     result = view.git_read("git_diff", {}, CaptureControl(30))
@@ -122,7 +92,7 @@ def test_repeated_status_and_diff_reuse_verified_baseline_bytes(view, monkeypatc
         return original_read(digest, length)
 
     monkeypatch.setattr(view.store.blobs, "read", record_read)
-    (view.workspace.root / "owned.txt").write_bytes(b"changed source\n")
+    (view.files.root / "owned.txt").write_bytes(b"changed source\n")
     view.refresh(CaptureControl(30))
     for _ in range(10):
         status = view.git_read("git_status", {}, CaptureControl(30))

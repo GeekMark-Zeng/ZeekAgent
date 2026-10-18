@@ -1,6 +1,6 @@
 ---
 status: historical
-reviewed: 2026-10-13
+reviewed: 2026-10-16
 ---
 
 > Historical / partially superseded. This page preserves the design, discussion or implementation evidence at its recorded stage. It is not the current behavior specification; use the current guides linked from the documentation home.
@@ -11,7 +11,47 @@ reviewed: 2026-10-13
 
 用户于 2026-09-13 要求：后续对 API 的破坏性变更必须单独记录。本文件从 rc.50 开始持续维护，不将“新增接口数量”作为兼容性证明。
 
+## rc.87：删除旧 Token 配置字段与 current-8（2026-10-18）
+
+直接删除 ContextSettings.trigger_fraction、summary_max_output_tokens、summary_chunk_tokens，PipelineSettings.intent_max_output_tokens，以及 MemorySettings.max_injected_tokens。服务设置、工作区配置、新冻结配置、工作区导入／导出 schema 和桌面生成契约不再提供这些字段；提交旧字段包括 null 都作为不支持的配置返回 422。客户端须同步同版契约，没有旧字段别名、忽略或兼容期。仍为 163 个操作、123 条路径和 342 个模型。
+
+配置快照发生不兼容变化，数据库标记为 current-8；current-7 保持原样并拒绝打开，不进行隐式转换、修改检查点摘要或自动清库。新空目录可正常初始化；默认开发数据的重置必须取得本轮明确授权。原生模型容量、历史用量、完成回执、权限、文件归属、隔离与当前格式恢复校验保持。详见[移除范围与存储边界](../../implementation/core-service/token-budget-removal.md#配置存储与恢复)。
+
+## rc.86：通用工作任务与 current-7（2026-10-17）
+
+移除六种内置子 Agent、delegate_task、sub_agents、任务输入 agent/result_format 及工作流预绑定子角色。新增 DelegationPolicy、任务 title/purpose/template_ref/requested_capabilities、服务冻结绑定、命令检查配置及 Invocation.task_id/title/command_check。VerificationCheck 使用 executor=command/worker，命令检查须有 command；Development 保存共同修复账本。HTTP 操作和路径数不变，机器模型共 342 个。
+
+不转换旧冻结格式，不隐式清库。首次验收采用独立 current-7 profile；用户随后授权不备份旧开发库，改为初始化默认 `core-dev` 数据库并恢复正常启动。该授权是本次开发维护操作，产品不会自动清库。工作区项目文件不迁移、不删除。见[通用工作 Agent](../../implementation/core-service/generic-work-agents.md)及[默认库切换记录](../../verification/core-service/current7-default-full-regression-2026-10-18.md)。
+
+## rc.85 字段移除：累计运行时限（2026-10-16）
+
+删除 `Limits.run_active_seconds`：服务设置、工作区设置、能力响应与配置快照不再提供该值，提交此字段会作为不支持的配置拒绝。严格客户端须同步生成契约；Studio 设置同步移除输入项。操作数、路径数及模型数不变。主 Agent、工作流及主 Agent 等待子任务时均不再因累计耗时暂停；工具超时、有界恢复、无进展检测和安全停止保留。
+
+删除续跑表 `active_origin_ms` 和内部配置 `prior_active_ms`，数据库格式改为 `current-6`；不提供旧格式转换或默默清库。启用当前代码须使用新的空 profile，不直接复用旧目录；拷贝配置前也须移除已删除的字段，凭据不能仅凭引用恢复。旧数据库保留供原版本使用，未经确认不替换、不清空。详见[执行边界](../../implementation/core-service/agent-execution.md#运行时长与防失控边界)。
+
+## rc.85 字段扩展：模块验证流水线（2026-10-16）
+
+保持 API 版本 rc.85 及 163 个操作、123 条路径，新增八个模块合同／状态模型后共 340 个模型。`Development.module_pipeline` 保存开发任务内的流水线状态；`AgentTaskContract.owner_key` 绑定计划负责人，`AgentTask`／`AgentTaskSummary.module_inputs` 记录实际采用的上游版本。五个新增流水线控制入口属于模型工具，不新增 HTTP 路径或 SSE 类型。
+
+严格字段解析及类型生成客户端须同步当前契约；桌面 TypeScript 模型和 schema 已按同版规范重新生成。数据库仍为 current-5，状态保存在现有开发目标快照，不新增表或旧格式迁移。现行文件归属、未知效果核对、模式交接和恢复边界保持；不为尚未发布的格式新增兼容分支。行为与验证范围见[模块验证实现](../../implementation/core-service/module-verification.md)。
+
+## rc.85：会话活动与统一停止（2026-10-16）
+
+新增 `GET /sessions/{session_id}/activity`、`POST /sessions/{session_id}/stop`，返回 `SessionActivity` 及其资源状态条目；停止请求 `SessionStop.expected_version` 须与 `If-Match` 一致，并要求独立幂等键。停止不隐含删除，DELETE 仍独立核对并拒绝活动或未知效果。Studio 串联两个步骤实现「停止并删除」，不再要求用户手动结束暂停任务。
+
+`JobStatus` 增加 `cancelling`，严格枚举客户端须同步生成契约；该状态不等于 cancelled，工作区占用和可见阻塞要保持到执行器退出。当前 163 个操作、123 条路径、332 个模型；数据库仍为 current-5，无迁移或旧格式兼容层。旧客户端可继续调用原 DELETE，但不会自动获得统一停止交互。当前同步更新桌面契约，不提供枚举降级分支。
+
+## rc.84：本地输出速率（2026-10-15）
+
+增加 `GET /runs/{run_id}/output-rate` 和 `ModelOutputPerformance`／`OutputRate` 两个模型，`Attempt.output_performance` 保存调用结束时的测量。当前共 161 个操作、121 条路径、329 个模型。实时为有界内存窗口估算，终态为任务范围内的加权平均，未知值不补造；无新 SSE 事件、数据库迁移或用户数据重置。具体口径见[输出速率实现](../../implementation/core-service/model-output-rates.md)。
+
 每项破坏性变更须记录：首次生效版本、受影响路径/字段、旧行为与新行为、受影响客户端、迁移步骤、兼容期或回滚限制，以及相应验证。删除/改名、字段类型或枚举缩减、新增必填参数、状态码/分页/SSE/幂等语义变化、改变原有效请求的权限要求，均须检查。新增枚举或响应字段对严格客户端的影响也须说明。
+
+## rc.83 运行权限语义与 current-5 持久化（2026-10-13）
+
+公开字段、操作数和 API 版本保持不变，内置 Build／UltraBuild 新增[自动任务约束](../../implementation/core-service/task-constraints.md)。明确禁写、文件／目录范围和排除项会在工具执行层强制检查，范围不清时运行进入现有 `waiting_input` 流程。关闭普通意图阶段不再意味着跳过任务范围判断；新用户输入在效果准入前需要处理，恢复时可能增加一次模型请求。
+
+新增任务约束表后仅支持数据库 `current-5`，无旧格式转换或兼容分支。已有 `current-4` 数据应保留备份并使用新的空环境，程序不自动重置用户数据。新客户端界面入口不是运行的前提：复用既有问题、上下文和工具错误展示；HTTP／SSE 的现有结构仍适用。
 
 ## rc.82 → rc.83：移除独立 Plan 模式（2026-10-13）
 

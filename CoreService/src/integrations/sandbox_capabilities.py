@@ -17,11 +17,27 @@ class CapabilityProbe:
     failure: str | None = None
 
 
-_loops: WeakKeyDictionary[asyncio.AbstractEventLoop, CapabilityProbe] = WeakKeyDictionary()
+_loops: WeakKeyDictionary[asyncio.AbstractEventLoop, dict[tuple[str, ...], CapabilityProbe]] = (
+    WeakKeyDictionary()
+)
 
 
-async def cached_capability(binary: Path, probe: Callable[[], Awaitable[None]]) -> None:
-    cache = _loops.setdefault(asyncio.get_running_loop(), CapabilityProbe())
+async def cached_capability(
+    binary: Path,
+    probe: Callable[[], Awaitable[None]],
+    *,
+    context: tuple[str, ...] = (),
+    success_ttl: float = 10,
+    failure_ttl: float = 2,
+) -> None:
+    probes = _loops.setdefault(asyncio.get_running_loop(), {})
+    key = (str(binary), *context)
+    if key not in probes and len(probes) >= 128:
+        for old, entry in list(probes.items()):
+            if not entry.users:
+                del probes[old]
+                break
+    cache = probes.setdefault(key, CapabilityProbe())
     if cache.lock is None:
         cache.lock = asyncio.Lock()
     cache.users += 1
@@ -37,11 +53,11 @@ async def cached_capability(binary: Path, probe: Callable[[], Awaitable[None]]) 
                 await probe()
             except OSError as error:
                 cache.failure = str(error)
-                cache.identity, cache.expires = identity, time.monotonic() + 2
+                cache.identity, cache.expires = identity, time.monotonic() + failure_ttl
                 raise
             else:
                 cache.failure = None
-                cache.identity, cache.expires = identity, time.monotonic() + 10
+                cache.identity, cache.expires = identity, time.monotonic() + success_ttl
     finally:
         cache.users -= 1
         if not cache.users:

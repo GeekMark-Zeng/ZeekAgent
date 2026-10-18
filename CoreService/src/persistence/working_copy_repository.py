@@ -29,7 +29,7 @@ async def sync_copy_job(transaction: Transaction, job: Job) -> str | None:
         copy.status = "ready"
         copy.root_path = job.result.root_path
     else:
-        copy.status = "preparing" if job.status in {"queued", "running"} else "failed"
+        copy.status = "preparing" if job.status in {"queued", "running", "cancelling"} else "failed"
     await transaction.update_versioned(
         working_copies,
         copy.id,

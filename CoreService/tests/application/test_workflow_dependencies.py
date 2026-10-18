@@ -57,65 +57,12 @@ async def test_builtin_agent_is_frozen_with_inherited_model_left_for_run(resolve
     assert (await resolve(resolver, agent_document)).digests == result.digests
 
 
-async def test_workflow_delegates_freeze_child_identity_and_retain_resource_references(
-    resolver, agent_document
-):
-    from zeekagent.domain.workflow_identity import dependency_digests
-    from zeekagent.persistence.workflow_versions import references
-
-    agent_document["nodes"]["draft"]["tools"] = ["delegate_task", "read_file"]
+async def test_workflow_delegation_does_not_prebind_unused_task_models(resolver, agent_document):
+    agent_document["nodes"]["draft"]["tools"] = ["start_agent_task", "read_file"]
     result = await resolve(resolver, agent_document)
-    delegates = result.delegates["draft"]
-    assert "researcher" in {item.agent.definition.name for item in delegates}
-    assert all(item.model is None for item in delegates)
-    assert all(("agent", item.agent.id) in references(result) for item in delegates)
-    original = result.digests["draft"]
-    delegates[0].agent.definition = delegates[0].agent.definition.model_copy(
-        update={"system_prompt": "Changed after freezing"}
-    )
-    assert dependency_digests(result)["draft"] != original
-
-
-async def test_workflow_delegate_explicit_model_and_fallback_are_frozen(
-    app, resolver, agent_document
-):
-    from tests.integrations.test_models import binding
-    from zeekagent.domain.providers import ProviderCreate
-    from zeekagent.persistence.workflow_versions import references
-
-    primary = binding("openai_chat").provider.model_dump(mode="json")
-    primary["fallback_model_refs"] = ["secondary/test-model"]
-    secondary = binding("openai_chat").provider.model_dump(mode="json")
-    secondary["name"] = "secondary"
-    for name, definition in (("primary", primary), ("secondary", secondary)):
-        await app.state.providers.create(
-            ProviderCreate(definition=definition, write_scope={"scope": "user"}, enabled=True), name
-        )
-    await app.state.agents.create(
-        AgentCreate.model_validate(
-            {
-                "definition": {
-                    "name": "researcher",
-                    "type": "sub",
-                    "extends": "builtin",
-                    "model_ref": "test/test-model",
-                },
-                "write_scope": {"scope": "user"},
-                "enabled": True,
-            }
-        ),
-        "configured-researcher",
-    )
-    agent_document["nodes"]["draft"]["tools"] = ["delegate_task"]
-    result = await resolve(resolver, agent_document)
-    researcher = next(
-        item for item in result.delegates["draft"] if item.agent.definition.name == "researcher"
-    )
-    assert researcher.model.model_ref == "test/test-model"
-    assert [item.model_ref for item in researcher.fallbacks] == ["secondary/test-model"]
-    retained = references(result)
-    assert ("provider", researcher.model.provider_resource_id) in retained
-    assert ("provider", researcher.fallbacks[0].provider_resource_id) in retained
+    assert set(result.agents) == {"draft"}
+    assert result.models == {}
+    assert "delegates" not in result.model_dump()
 
 
 async def test_unknown_agent_is_not_replaced_by_build(resolver, agent_document):
@@ -125,11 +72,11 @@ async def test_unknown_agent_is_not_replaced_by_build(resolver, agent_document):
     assert error.value.code == ErrorCode.RESOURCE_NOT_FOUND
 
 
-async def test_workflow_cannot_widen_a_reviewers_tool_permissions(resolver, agent_document):
+async def test_workflow_cannot_resolve_retired_builtin_roles(resolver, agent_document):
     agent_document["nodes"]["draft"].update(agent_ref="builtin:code-reviewer", tools=["write_file"])
     with pytest.raises(ServiceError) as error:
         await resolve(resolver, agent_document)
-    assert error.value.details["path"] == "/nodes/draft/tools"
+    assert error.value.code == ErrorCode.RESOURCE_NOT_FOUND
 
 
 async def test_disabled_custom_agent_is_rejected(app, resolver, agent_document):

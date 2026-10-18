@@ -39,15 +39,12 @@ def references(dependencies: WorkflowDependencies) -> dict[tuple[str, str], str]
     for group in dependencies.skills.values():
         for item in group:
             result[("skill", item.skill.id)] = content_digest(item.model_dump(mode="json"))
-    delegates = [item for group in dependencies.delegates.values() for item in group]
-    for agent in [*dependencies.agents.values(), *(item.agent for item in delegates)]:
+    for agent in dependencies.agents.values():
         for source in agent.sources:
             result[("agent", source.id)] = source.digest
     for model in [
         *dependencies.models.values(),
         *(item for values in dependencies.fallbacks.values() for item in values),
-        *(item.model for item in delegates if item.model is not None),
-        *(fallback for item in delegates for fallback in item.fallbacks),
     ]:
         if model.provider_resource_id is None:
             raise ServiceError(

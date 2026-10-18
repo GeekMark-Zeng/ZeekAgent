@@ -47,6 +47,27 @@ async def test_unrecognized_database_is_rejected_without_changing_its_bytes(tmp_
     assert not (tmp_path / "backups").exists()
 
 
+async def test_pre_removal_format_is_rejected_without_rewriting_frozen_progress(tmp_path: Path):
+    original_service = Connections(AppSettings(data_dir=tmp_path))
+    await original_service.open()
+    await original_service.close()
+    database = tmp_path / "zeek.db"
+    with closing(sqlite3.connect(database)) as connection:
+        connection.execute("UPDATE zeek_schema_version SET version_num = 'current-7'")
+        connection.execute("CREATE TABLE preserved (value TEXT)")
+        connection.execute("INSERT INTO preserved VALUES ('checkpoint-and-receipts')")
+        connection.commit()
+    original = database.read_bytes()
+    instance = Connections(AppSettings(data_dir=tmp_path))
+    try:
+        with pytest.raises(RuntimeError, match="fresh data directory"):
+            await instance.open()
+    finally:
+        await instance.close()
+    assert database.read_bytes() == original
+    assert not (tmp_path / "backups").exists()
+
+
 async def test_restart_preserves_records_and_epoch_without_reinitializing(tmp_path: Path):
     settings = AppSettings(data_dir=tmp_path)
     first = Connections(settings)

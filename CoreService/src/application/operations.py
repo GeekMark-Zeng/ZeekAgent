@@ -309,7 +309,7 @@ class OperationService:
             assert operation.job_id is not None
             row = await job_row(transaction, operation.job_id)
             job = Job.model_validate(row["snapshot_json"])
-            if job.status in {"running", "queued", "waiting_approval"}:
+            if job.status in {"running", "cancelling", "queued", "waiting_approval"}:
                 updated = job.model_copy(
                     update={
                         "version": job.version + 1,

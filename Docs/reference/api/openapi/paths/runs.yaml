@@ -140,8 +140,7 @@
               content_blocks:
               - type: text
                 text: Review this module.
-              mentioned_agents:
-              - code-reviewer
+              mentioned_agents: []
             mode: deepbuild
             busy_action: queue
 /api/v1/turns/{turn_id}:

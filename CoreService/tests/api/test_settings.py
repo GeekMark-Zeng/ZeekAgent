@@ -15,20 +15,28 @@ from zeekagent.config import AppSettings
 from zeekagent.domain.errors import ErrorCode, ServiceError
 
 
-async def test_intent_output_override_can_be_set_above_4096_and_cleared(client):
+@pytest.mark.parametrize(
+    "section,field,value",
+    [
+        ("context", "trigger_fraction", 0.85),
+        ("context", "summary_max_output_tokens", 2048),
+        ("context", "summary_chunk_tokens", 8192),
+        ("pipeline", "intent_max_output_tokens", None),
+        ("memory", "max_injected_tokens", 2048),
+    ],
+)
+async def test_removed_token_settings_are_absent_and_rejected_without_mutation(
+    client, section, field, value
+):
     current = await client.get("/api/v1/service/settings")
-    assert current.json()["pipeline"]["intent_max_output_tokens"] is None
-    for index, value in enumerate([16000, None]):
-        current = await client.patch(
-            "/api/v1/service/settings",
-            json={"pipeline": {"intent_max_output_tokens": value}},
-            headers={"If-Match": current.headers["ETag"], "Idempotency-Key": f"intent-{index}"},
-        )
-        assert current.status_code == 200, current.text
-        assert_design_schema("ServiceSettings", current.json())
-        assert current.json()["pipeline"]["intent_max_output_tokens"] == value
-        loaded = await client.get("/api/v1/service/settings")
-        assert loaded.json()["pipeline"]["intent_max_output_tokens"] == value
+    assert field not in current.json()[section]
+    response = await client.patch(
+        "/api/v1/service/settings",
+        json={section: {field: value}},
+        headers={"If-Match": current.headers["ETag"], "Idempotency-Key": f"removed-{field}"},
+    )
+    assert response.status_code == 422, response.text
+    assert (await client.get("/api/v1/service/settings")).json() == current.json()
 
 
 async def test_installation_limits_are_configurable_and_report_restart_boundary(client, app):
@@ -52,6 +60,7 @@ async def test_service_settings_merge_nested_patch_and_replay_original_response(
     initial = await client.get("/api/v1/service/settings")
     assert initial.status_code == 200, initial.text
     assert_design_schema("ServiceSettings", initial.json())
+    assert "run_active_seconds" not in initial.json()["limits"]
     assert (await client.get("/api/v1/service/settings")).json() == initial.json()
     response = await client.patch(
         "/api/v1/service/settings",
@@ -109,7 +118,7 @@ async def test_workspace_settings_inherit_user_values_and_preserve_unrelated_fie
     user = await client.patch(
         "/api/v1/service/settings",
         headers={"If-Match": initial.headers["ETag"], "Idempotency-Key": "user-model"},
-        json={"default_model_ref": "user/model", "memory": {"max_injected_tokens": 768}},
+        json={"default_model_ref": "user/model", "memory": {"top_k": 7}},
     )
     assert user.status_code == 200, user.text
     root = tmp_path / "project"
@@ -141,7 +150,7 @@ async def test_workspace_settings_inherit_user_values_and_preserve_unrelated_fie
         },
     )
     assert response.status_code == 200, response.text
-    assert response.json()["effective"]["memory"]["max_injected_tokens"] == 768
+    assert response.json()["effective"]["memory"]["top_k"] == 7
     assert response.json()["effective"]["memory"]["retrieval_enabled"] is False
     assert response.json()["effective"]["model_ref"] == "project/model"
     layers = response.json()["source_layers"]
@@ -184,6 +193,7 @@ async def test_workspace_settings_inherit_user_values_and_preserve_unrelated_fie
         {"memory": None},
         {"allowed_origins": ["https://remote.example"]},
         {"limits": {"hard_budget": 10}},
+        {"limits": {"run_active_seconds": 3600}},
     ],
 )
 async def test_settings_reject_invalid_or_unsupported_fields(client, body):

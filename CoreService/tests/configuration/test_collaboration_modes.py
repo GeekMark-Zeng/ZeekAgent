@@ -53,12 +53,14 @@ def test_new_configuration_roundtrips_explicit_strategy_and_execution_identity(s
 @pytest.mark.parametrize(
     "tool",
     [
-        "delegate_task",
         "start_agent_task",
         "reply_agent_task",
         "cancel_agent_task",
         "wait_agent_tasks",
         "get_agent_tasks",
+        "configure_module_pipeline",
+        "accept_module_delivery",
+        "repair_module_deliveries",
     ],
 )
 def test_subagent_cannot_register_coordinator_tools(tool):
@@ -74,6 +76,12 @@ def test_subagent_cannot_override_parent_collaboration_strategy():
 def test_blocked_reporting_does_not_grant_child_delegation_authority():
     value = definition(type="sub", tools=["read_file", "report_agent_blocked"])
     assert value.tools == ["read_file", "report_agent_blocked"]
+
+
+def test_child_can_declare_delivery_reporting_without_coordinator_authority():
+    value = definition(type="sub", tools=["read_file", "publish_module_delivery"])
+    assert value.tools == ["read_file", "publish_module_delivery"]
+    assert value.delegation.enabled is False
 
 
 def test_main_agent_inheritance_preserves_omitted_strategy():

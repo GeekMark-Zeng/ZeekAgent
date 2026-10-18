@@ -1,11 +1,11 @@
 ---
 status: current
-reviewed: 2026-10-13
+reviewed: 2026-10-16
 ---
 
 # CoreService API 使用参考
 
-状态：当前契约。核对日期：2026-10-13。设计 OpenAPI 3.1.0 / API `1.0.0-rc.83`，160 个操作、120 条路径、327 个 Schema。完整请求体、响应、字段、枚举、参数与示例由[模块化 YAML](openapi/openapi.yaml)、[分发 JSON](openapi/openapi.json)及[数据模型参考](api-models.md)提供；实际服务另在 `/openapi.json` 导出已实现接口。
+状态：当前契约。核对日期：2026-10-16。设计 OpenAPI 3.1.0 / API `1.0.0-rc.85`，163 个操作、123 条路径、340 个 Schema。完整请求体、响应、字段、枚举、参数与示例由[模块化 YAML](openapi/openapi.yaml)、[分发 JSON](openapi/openapi.json)及[数据模型参考](api-models.md)提供；实际服务另在 `/openapi.json` 导出已实现接口。
 
 本页集中描述公共使用和恢复规则，[唯一操作目录](operations.md)与[字段参考](api-models.md)由当前机器契约生成。历史版本新增项、旧字段和候选发布证据请从变更记录阅读，不视为当前可调用接口；已知事件载荷差异见[SSE 参考](api-events.md)。
 
@@ -60,6 +60,8 @@ GET 读取本地资源和缓存；模型发现、探测、执行、导出等需�
 2. `POST /api/v1/sessions` 以首条消息一次创建会话和首轮 Run，读取临时标题和后台标题任务；后续消息使用 `/sessions/{id}/turns`。
 3. 根据 Run ID 获取快照、订阅 SSE，观察工具、上下文、调用、审批和用量。重连使用已确认的事件 ID，410 后获取一致快照再续订。
 4. 新消息排队、`/inputs` 安全引导/回答和 `/cancel` 明确取消是不同动作。审批读取实际允许决定、摘要和版本，提交第一个有效 CAS 决定。
+
+`/cancel` 是同一 Run、同一 generation 内的单向停止请求：请求体 `expected_version` 仍须与 `If-Match` 一致，但允许页面版本落后于后台计时／进度更新；未来版本和不同 generation 仍拒绝。停止接受后先阻止后续派发、取消模型流并停止进程，再完成原子写入及必要的结果记录，因此「正在停止」不等于可以跳过清理直接宣布完成。用户答复被应用时发布正常用户消息事件，问题及答复仍可由持久集合和历史读取。
 5. 工作区文件直接修改，ChangeSet 只用于快照比较与差异；没有审核后应用旧副本到项目目录的步骤。Git 提交/推送须有对应授权。
 
 创建/更新 ModelProfile 必填 `context_window_tokens` 和 `max_output_tokens`；输入额度为二者差值。`ModelProfile` 不接受 `max_input_tokens`。`Context.max_input_tokens` 是实际请求的可用输入额度；发现候选中的同名字段是服务商资料，两者继续保留。
@@ -74,13 +76,21 @@ GET 读取本地资源和缓存；模型发现、探测、执行、导出等需�
 
 ## 恢复、分叉、重放与数据
 
-当前数据库只支持 `current-4`，不提供旧格式迁移或退役工具版本路由。保留当前历史、冻结输入、检查点、幂等身份、已结算 Operation 和文件归属，保证当前任务恢复能力。
+当前数据库只支持 `current-8`，不提供旧格式迁移或退役工具版本路由。保留当前历史、冻结输入、检查点、幂等身份、已结算 Operation 和文件归属，保证当前任务恢复能力。
 
 continue 沿同一 Run/Thread 恢复，不重复已完成工具；历史 replay 显式创建关联 Run，可能重执行选定检查点之后的效果，须先预览和核对。消息分叉创建新的会话与模型上下文、共享当前工作区文件；`ForkCreate` 不接受历史文件恢复字段，不克隆在途审批/问题/工具现场。
+
+`resumeRun(action=continue)` 也支持对 `failed` 显式申请受控续跑。必须使用该 Run 最新确认的检查点，通过会话／后续任务、开发许可、未知操作、活动进程和文件边界检查；派发前再次检查文件。恢复保留原执行身份，普通后台恢复不会自行重新打开终态。`retryTurn` 则创建新执行，可能重复效果；两者不可互相代用。详见[恢复规则](../../implementation/core-service/context-and-storage.md#失败任务的显式检查点续跑)。接口字段形状和数据库格式不变。
+
+`cancelled` 仅在最后一条已应用用户答复为明确结束任务时，允许通过同一接口显式恢复收尾，并执行同等安全检查。普通取消任务返回 409，详情为 `cancelled_completion_required`。恢复收尾不提供新工具或执行自动验证，保留原检查点身份、进度和未完成验证义务；后台调度不会自动恢复取消任务。
+
+`GET /runs/{run_id}/output-rate` 提供本地输出速率；可用 `invocation_id` 选择该 Run 的子 Agent，不传时选择根 Agent、排除子 Agent。运行中返回 3 秒窗口估算，终态返回总输出 Token／模型调用总耗时；缺失测量保持空值。每次模型调用的最终汇总保存在 `Attempt.output_performance`。详见[统计口径和存储边界](../../implementation/core-service/model-output-rates.md)。
 
 未知效果进入恢复核对状态，阻止后续冲突执行；“确认未执行”不会自动重新派发。取消不撤销已经发生的本机/远端效果。数据库恢复不回滚外部项目文件、模型请求、Git 推送或 Gist；停服备份、校验、受控替换与恢复审阅是独立流程。
 
 `clear` 仅清空有效上下文/激活状态，保留历史和已捕获输入；已接受 Run 的输入与 epoch 不被重新解析。消息固定功能和相关 API/模型/存储已删除，共用 retention pins 仍用于保护分叉、检查点和其他恢复引用。
+
+会话活动通过 `getSessionActivity` 读取，包括暂停但可恢复的运行，不能把开发执行许可的 active 状态等同于模型正在执行。`stopSession` 校验会话版本，持久请求停止相关运行、子任务和后台作业，再通知进程与连接收束；202 不是停止完成。查询活动的 `can_delete` 后仍须独立调用 `deleteSession`，最终事务检查不会允许中途新增任务或未知效果被删除。后台 Job 的 `cancelling` 保留执行占用，终态 `cancelled` 才表示执行器已经释放。项目文件不会随会话删除。
 
 ## 其他公共语义
 

@@ -17,6 +17,7 @@ from zeekagent.api.dependencies import (
     mutation_response,
 )
 from zeekagent.api.runs import Dispatch
+from zeekagent.application.session_activity import SessionActivityService
 from zeekagent.domain.jobs import Job, JobAccepted
 from zeekagent.domain.resources import (
     Message,
@@ -33,6 +34,7 @@ from zeekagent.domain.resources import (
     WorkspacePage,
     WorkspacePatch,
 )
+from zeekagent.domain.session_activity import SessionActivity, SessionStop
 from zeekagent.domain.session_starts import SessionFromMessage, SessionStarted
 
 router = APIRouter(prefix="/api/v1")
@@ -258,4 +260,34 @@ async def delete_session(
     dispatcher = getattr(request.app.state, "job_dispatcher", None)
     if dispatcher is not None:
         dispatcher.notify()
+    return mutation_response(result)
+
+
+@router.get(
+    "/sessions/{session_id}/activity",
+    operation_id="getSessionActivity",
+    tags=["Sessions"],
+    response_model=SessionActivity,
+)
+async def get_session_activity(session_id: str, request: Request) -> SessionActivity:
+    service: SessionActivityService = request.app.state.session_activity
+    return await service.get(session_id)
+
+
+@router.post(
+    "/sessions/{session_id}/stop",
+    operation_id="stopSession",
+    tags=["Sessions"],
+    response_model=SessionActivity,
+    status_code=202,
+    openapi_extra=VERSIONED_IDEMPOTENT,
+)
+async def stop_session(
+    session_id: str,
+    body: SessionStop,
+    request: Request,
+    version: ResourceVersion,
+    key: IdempotencyKey,
+) -> JSONResponse:
+    result = await request.app.state.session_activity.stop(session_id, body, version, key)
     return mutation_response(result)

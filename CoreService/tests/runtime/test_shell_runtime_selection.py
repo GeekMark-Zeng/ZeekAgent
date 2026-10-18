@@ -7,7 +7,7 @@ import pytest
 
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
-from tests.runtime.test_file_mutations import effect_rows, services
+from tests.runtime.test_file_mutations import effect_rows, resolve_file_scope, services
 from tests.runtime.test_file_tools import workspace_session
 from tests.runtime.test_session_permissions import set_permission
 from zeekagent.application.execution import ExecutionJournal
@@ -35,6 +35,7 @@ async def test_selected_runtime_is_pinned_for_retry_and_receipt_replay(
     await set_permission(ResourceService(runs.database), session, "workspace_full")
     await accept(runs, session)
     run = await runs.claim("runtime-selection")
+    await resolve_file_scope(runs, run)
     journal = ExecutionJournal(runs.database)
     invocation = await journal.begin_invocation(run.id, run.generation, "runtime-selection")
     attempt = await journal.begin_attempt(invocation.id, "runtime-selection-tool", kind="tool")

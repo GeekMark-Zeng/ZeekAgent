@@ -79,6 +79,7 @@ async def test_tool_output_contract_records_actual_strategy(app, observed):
         pass
 
     selected = binding("openai_chat")
+    selected.provider.integration_id = "chatopenai"
     selected.profile.structured_output = False
     factory = ModelFactory(
         app.state.credentials,
@@ -95,7 +96,7 @@ async def test_tool_output_contract_records_actual_strategy(app, observed):
         result = await create_agent(
             model,
             response_format=AutoStrategy(VerificationReport.model_json_schema()),
-            middleware=[StructuredOutputFormat(VerificationReport)],
+            middleware=[StructuredOutputFormat(VerificationReport, prefer_tool=True)],
         ).ainvoke({"messages": [HumanMessage(content="Verify the change.")]})
     assert result["structured_response"]["status"] == "passed"
     context = await observer.contexts.get(session_id=run.session_id)
@@ -216,3 +217,10 @@ async def test_nested_plain_summary_does_not_inherit_outer_report_contract(app, 
     )
     outer = await observer.contexts.get(session_id=run.session_id)
     assert any(item.code == "model_output_contract" for item in outer.diagnostics)
+    if not native:
+        contract = next(
+            item.details for item in outer.diagnostics if item.code == "model_output_contract"
+        )
+        assert contract["strategy"] == "local"
+        assert contract["schema_validation"] == "local"
+        assert contract["schema_name"] == "VerificationReport"

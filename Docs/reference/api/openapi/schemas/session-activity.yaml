@@ -1,0 +1,49 @@
+SessionActivityItem:
+  additionalProperties: false
+  properties:
+    kind:
+      title: Kind
+      type: string
+    id:
+      title: Id
+      type: string
+    status:
+      title: Status
+      type: string
+  required:
+  - kind
+  - id
+  - status
+  title: SessionActivityItem
+  type: object
+SessionActivity:
+  additionalProperties: false
+  properties:
+    session_id:
+      title: Session Id
+      type: string
+    can_delete:
+      title: Can Delete
+      type: boolean
+    resources:
+      items:
+        $ref: ../openapi.yaml#/components/schemas/SessionActivityItem
+      title: Resources
+      type: array
+  required:
+  - session_id
+  - can_delete
+  - resources
+  title: SessionActivity
+  type: object
+SessionStop:
+  additionalProperties: false
+  properties:
+    expected_version:
+      minimum: 1
+      title: Expected Version
+      type: integer
+  required:
+  - expected_version
+  title: SessionStop
+  type: object

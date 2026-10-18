@@ -1,0 +1,117 @@
+"""Illustrative native tool inputs; resource identities are never execution authority."""
+
+from copy import deepcopy
+from typing import Any
+
+from zeekagent.builtin.module_pipeline_example import MODULE_PIPELINE_EXAMPLE
+
+EXAMPLE_DIGEST = "sha256:" + "0" * 64
+EXAMPLE_HEAD = "0" * 40
+
+BUILTIN_TOOL_EXAMPLES: dict[str, list[dict[str, Any]]] = {
+    "read_file": [
+        {"path": "src/example.py", "start_line": 1, "max_lines": 80},
+        {"path": "assets/icon.png", "encoding": "base64", "offset": 0, "max_bytes": 1024},
+    ],
+    "list_directory": [{"path": ".", "limit": 100}],
+    "search_files": [{"path": ".", "pattern": "**/*.py", "limit": 50}],
+    "search_content": [{"path": ".", "pattern": "TODO", "limit": 50}],
+    "write_file": [{"path": "src/example.py", "content": "print('hello')\n"}],
+    "edit_file": [
+        {
+            "path": "src/example.py",
+            "expected_digest": EXAMPLE_DIGEST,
+            "edits": [{"old_text": "limit = 10", "new_text": "limit = 20"}],
+        }
+    ],
+    "delete_file": [{"path": "generated/obsolete.txt", "expected_digest": EXAMPLE_DIGEST}],
+    "delete_directory": [{"path": "generated/cache"}],
+    "git_status": [{"limit": 100}],
+    "git_diff": [{}],
+    "git_log": [{"limit": 5}],
+    "git_commit": [
+        {"branch": "main", "expected_head": EXAMPLE_HEAD, "message": "Fix input validation"}
+    ],
+    "git_push": [{"branch": "main", "expected_head": EXAMPLE_HEAD, "remote": "origin"}],
+    "git_pull": [{"branch": "main", "expected_head": EXAMPLE_HEAD, "remote": "origin"}],
+    "run_shell": [
+        {"program": "node", "argv": ["--version"], "write_paths": []},
+        {"command": "node --version", "write_paths": []},
+    ],
+    "run_validation": [
+        {"program": "node", "argv": ["--check", "src/app.js"], "input_paths": ["src/app.js"]}
+    ],
+    "get_process": [{"process_id": "process_example", "wait_seconds": 0}],
+    "stop_process": [{"process_id": "process_example"}],
+    "read_artifact": [{"artifact_id": "artifact_example", "offset": 0, "max_chars": 2000}],
+    "web_fetch": [{"url": "https://example.com/"}],
+    "web_search": [{"query": "Python pathlib documentation", "max_results": 3}],
+    "ask_user": [{"prompt": "Which output format is required?", "options": ["JSON", "CSV"]}],
+    "use_skill": [{"name": "builtin:zeek-debugging"}],
+    "start_agent_task": [
+        {
+            "title": "Implement parser",
+            "purpose": "implementation",
+            "task": "Implement the agreed parser interface.",
+            "acceptance_criteria": ["Valid input parses and malformed input is rejected."],
+            "writable_paths": ["src/parser.py", "tests/test_parser.py"],
+        }
+    ],
+    "get_agent_tasks": [{}],
+    "wait_agent_tasks": [{"after_cursor": 0, "timeout_seconds": 0}],
+    "reply_agent_task": [{"task_id": "task_example", "expected_revision": 1, "action": "accept"}],
+    "cancel_agent_task": [{"task_id": "task_example", "expected_revision": 1}],
+    "send_agent_task_message": [
+        {
+            "task_id": "task_example",
+            "expected_revision": 1,
+            "content": "The agreed input remains UTF-8 text.",
+            "kind": "clarification",
+        }
+    ],
+    "report_agent_blocked": [
+        {
+            "message": "The assigned interface omits the error format; "
+            "please clarify it before implementation."
+        }
+    ],
+    "remember_memory": [
+        {
+            "content": "Prefer Python examples.",
+            "category": "preference",
+            "source_quote": "Please remember that I prefer Python examples.",
+        }
+    ],
+    "configure_module_pipeline": [{"plan": MODULE_PIPELINE_EXAMPLE}],
+    "get_module_pipeline": [{}],
+    "publish_module_delivery": [
+        {
+            "module_id": "logic",
+            "summary": "Completed the assigned logic module; ready for its registered checks.",
+        }
+    ],
+    "accept_module_delivery": [{"module_id": "logic", "version": 1}],
+    "repair_module_deliveries": [
+        {
+            "module_ids": ["logic"],
+            "feedback": "Fix the reported input mutation while preserving the agreed interface.",
+        }
+    ],
+}
+
+
+def builtin_examples(name: str, fields: set[str]) -> list[dict[str, Any]]:
+    """Return fresh examples adapted to the actual permitted tool variant."""
+    if name not in BUILTIN_TOOL_EXAMPLES:
+        raise ValueError(f"Native tool {name!r} needs reviewed input examples before registration.")
+    examples = deepcopy(BUILTIN_TOOL_EXAMPLES[name])
+    if name == "reply_agent_task" and "writable_paths" in fields:
+        examples.append(
+            {
+                "task_id": "task_example",
+                "expected_revision": 2,
+                "action": "resume",
+                "message": "Fix the reported null-input case within your existing owned files.",
+            }
+        )
+    return examples

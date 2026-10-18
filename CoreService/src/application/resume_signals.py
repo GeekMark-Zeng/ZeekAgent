@@ -30,7 +30,7 @@ async def resolved_signals(
     failed_tasks = {
         task
         for task, channel, _ in pending_writes or []
-        if channel == "__error__" and run.status == "recovery_required"
+        if channel == "__error__" and run.status in {"recovery_required", "failed", "cancelled"}
     }
     for task, channel, payload in pending_writes or []:
         if channel != "__interrupt__":

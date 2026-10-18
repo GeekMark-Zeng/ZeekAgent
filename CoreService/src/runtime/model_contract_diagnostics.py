@@ -7,7 +7,7 @@ from contextvars import ContextVar
 from typing import Any
 
 from langchain.agents.structured_output import ProviderStrategy, ToolStrategy
-from langchain_core.messages import AIMessage
+from langchain_core.messages import AIMessage, BaseMessage
 
 from zeekagent.domain.models import Diagnostic
 
@@ -39,6 +39,20 @@ _finish_reasons = frozenset(
 )
 _statuses = frozenset({"completed", "incomplete", "failed", "cancelled", "in_progress", "queued"})
 _incomplete_reasons = frozenset({"max_output_tokens", "content_filter"})
+LOCAL_JSON_INSTRUCTION = (
+    "Use the available tools only when needed. When ready, return exactly one complete "
+    "JSON object matching this schema. Preserve the original task constraints and observed "
+    "facts. Do not claim work or authorization without evidence.\n"
+)
+
+
+@contextmanager
+def observe_local_output_contract(name: str) -> Iterator[None]:
+    token = _contract.set(("local", name))
+    try:
+        yield
+    finally:
+        _contract.reset(token)
 
 
 @contextmanager
@@ -56,7 +70,9 @@ def observe_output_contract(
         _contract.reset(token)
 
 
-def output_contract_diagnostic(parameters: dict[str, Any]) -> Diagnostic | None:
+def output_contract_diagnostic(
+    parameters: dict[str, Any], messages: list[list[BaseMessage]] | None = None
+) -> Diagnostic | None:
     selected = _contract.get()
     response_format = parameters.get("response_format")
     if not isinstance(response_format, dict):
@@ -64,7 +80,16 @@ def output_contract_diagnostic(parameters: dict[str, Any]) -> Diagnostic | None:
         response_format = text.get("format") if isinstance(text, dict) else None
     tools = parameters.get("tools")
     tools = tools if isinstance(tools, list) else []
-    if isinstance(response_format, dict):
+    if selected is not None and selected[0] == "local":
+        if not any(
+            message.type == "human"
+            and isinstance(message.content, str)
+            and message.content.startswith(LOCAL_JSON_INSTRUCTION)
+            for group in messages or []
+            for message in group
+        ):
+            return None
+    elif isinstance(response_format, dict):
         selected = (
             "provider",
             selected[1] if selected and selected[0] == "provider" else "unavailable",
@@ -82,13 +107,17 @@ def output_contract_diagnostic(parameters: dict[str, Any]) -> Diagnostic | None:
     strategy, name = selected or ("provider", "unavailable")
     details: dict[str, Any] = {
         "strategy": strategy,
-        "format": "tool_call" if strategy == "tool" else "unavailable",
+        "format": "tool_call"
+        if strategy == "tool"
+        else "text_json"
+        if strategy == "local"
+        else "unavailable",
         "schema_name": name,
         "strict": None,
         "tools_count": len(tools),
         "observation_scope": "bound_model_parameters",
     }
-    if strategy == "provider" and isinstance(response_format, dict):
+    if strategy in {"provider", "local"} and isinstance(response_format, dict):
         kind = response_format.get("type")
         details["format"] = (
             kind if isinstance(kind, str) and kind in {"json_schema", "json_object"} else "other"
@@ -108,6 +137,8 @@ def output_contract_diagnostic(parameters: dict[str, Any]) -> Diagnostic | None:
             details["tool_choice"] = choice
         elif isinstance(choice, dict):
             details["tool_choice"] = "named"
+    if strategy == "local":
+        details["schema_validation"] = "local"
     schema_name = details["schema_name"]
     if not isinstance(schema_name, str) or _name.fullmatch(schema_name) is None:
         details["schema_name"] = "unavailable"

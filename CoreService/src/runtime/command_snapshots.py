@@ -142,6 +142,7 @@ async def stable_main_snapshot(
     control = CaptureControl(tools.settings.working_copies.prepare_timeout_seconds)
     accepted_ids: set[str] = set()
     excluded_ids: set[str] = set()
+    excluded_paths: dict[str, str] = {}
     blocked_paths: set[str] = set()
 
     def compose() -> tuple[SnapshotBlob, FileManifest]:
@@ -161,6 +162,7 @@ async def stable_main_snapshot(
                 accepted = tasks.get(claim["task_id"], {}).get("status") == "accepted"
                 if claim["active"] or not (main or accepted):
                     excluded_ids.add(claim["task_id"])
+                    excluded_paths[path] = claim["task_id"]
                     continue
                 if main:
                     accepted = False
@@ -239,5 +241,6 @@ async def stable_main_snapshot(
         "baseline_snapshot_id": baseline_id,
         "accepted_task_ids": sorted(accepted_ids),
         "excluded_task_ids": sorted(excluded_ids),
+        "excluded_task_paths": excluded_paths,
         "excluded_foreign_paths": sorted(blocked_paths),
     }

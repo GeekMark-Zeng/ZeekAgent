@@ -9,7 +9,14 @@ import pytest
 
 from tests.api.contracts import assert_design_schema
 from tests.api.test_run_execution import create_turn, wait_status
-from tests.integrations.test_models import anthropic_stream, binding, chat_stream, responses_stream
+from tests.integrations.test_models import (
+    anthropic_stream,
+    binding,
+    chat_stream,
+    event,
+    responses_stream,
+)
+from tests.runtime.tool_call_protocols import tool_frames
 from tests.session_seeds import seed_session
 from zeekagent.api.app import create_app
 from zeekagent.config import AppSettings
@@ -26,7 +33,8 @@ class Probe:
         self.cleaned = False
 
     async def respond(self, request):
-        self.calls.append(json.loads(request.content))
+        body = json.loads(request.content)
+        self.calls.append(body)
         self.started.set()
         try:
             await self.release.wait()
@@ -40,9 +48,42 @@ class Probe:
                 "openai_responses": responses_stream,
                 "anthropic_messages": anthropic_stream,
             }[self.protocol]
-            return httpx2.Response(
-                200, headers={"Content-Type": "text/event-stream"}, content=stream()
+            tools = body.get("tools") or []
+            probe_tool = any(
+                item.get("name", item.get("function", {}).get("name"))
+                == "provider_capability_probe"
+                for item in tools
             )
+            if probe_tool:
+                text = "".join(tool_frames(self.protocol)).replace(
+                    "read_file", "provider_capability_probe"
+                )
+                text = text.replace('{\\"path\\":', "{").replace('\\"file.txt\\"}', "}")
+                if self.protocol == "openai_chat":
+                    usage = event(
+                        {
+                            "id": "chat_tools",
+                            "object": "chat.completion.chunk",
+                            "created": 1,
+                            "model": "test-model",
+                            "choices": [],
+                            "usage": {
+                                "prompt_tokens": 4,
+                                "completion_tokens": 5,
+                                "total_tokens": 9,
+                            },
+                        }
+                    )
+                    text = text.replace("data: [DONE]", usage + "data: [DONE]")
+            else:
+                text = stream()
+                if (
+                    body.get("response_format")
+                    or body.get("text", {}).get("format")
+                    or body.get("output_config", {}).get("format")
+                ):
+                    text = text.replace('"Hello"', json.dumps('{"status":"ok"}'))
+            return httpx2.Response(200, headers={"Content-Type": "text/event-stream"}, content=text)
         finally:
             self.cleaned = True
 
@@ -128,11 +169,11 @@ async def test_native_protocol_probe_returns_durable_usage_and_replays_once(serv
     assert_design_schema("Job", job)
     assert job["status"] == "succeeded"
     assert job["result"]["valid"] is True
-    assert job["result"]["usage"]["total_tokens"] == 5
+    assert job["result"]["usage"]["total_tokens"] == 24
     assert (await submit(client, provider)).json() == accepted.json()
-    assert len(probe.calls) == 1
+    assert len(probe.calls) == 4
     assert any(
-        probe.calls[0].get(key) == 32
+        probe.calls[0].get(key) == provider["definition"]["model_profiles"][0]["max_output_tokens"]
         for key in ["max_tokens", "max_output_tokens", "max_completion_tokens"]
     )
 
@@ -201,7 +242,7 @@ async def test_conversation_and_probe_share_one_model_request_limit(service):
         "status"
     ] == "succeeded"
     assert (await wait_job(client, accepted.json()["job_id"]))["result"]["valid"] is True
-    assert len(probe.calls) == 2
+    assert len(probe.calls) == 5
 
 
 async def test_pending_probe_prevents_provider_deletion(service):

@@ -171,6 +171,9 @@ async def test_completed_workspace_command_replays_after_executor_becomes_unavai
     await set_permission(ResourceService(runs.database), session, "workspace_full")
     await accept(runs, session)
     run = await runs.claim("workspace-replay")
+    from tests.runtime.test_task_constraint_lifecycle import resolve_initial
+
+    await resolve_initial(runs, run)
     journal = ExecutionJournal(runs.database)
     invocation = await journal.begin_invocation(run.id, run.generation, "shell-replay")
     attempt = await journal.begin_attempt(invocation.id, "shell-attempt", kind="tool")

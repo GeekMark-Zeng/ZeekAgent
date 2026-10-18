@@ -63,8 +63,23 @@ def test_nvidia_plan_rejects_an_unaudited_version_before_installation():
     value["integration_id"] = "chatnvidia"
     root = value["requirements"]["packages"][0]
     root.update(name="langchain-nvidia-ai-endpoints", version="1.4.4")
-    with pytest.raises(ValidationError, match="requires SDK version 1.4.3"):
+    with pytest.raises(ValidationError, match="requires SDK version"):
         SDKRuntimePlan.model_validate(value)
+
+
+def test_new_sdk_directory_limits_path_length_without_shortening_runtime_identity(tmp_path):
+    plan = runtime_plan()
+    location = SDKEnvironments(tmp_path).directory(plan.reference)
+    assert len(location.name) <= 24
+    assert len(plan.reference) == 68
+
+
+def test_existing_frozen_sdk_directory_is_kept_when_its_manifest_exists(tmp_path):
+    plan = runtime_plan()
+    old = tmp_path / "provider-runtimes" / plan.reference
+    old.mkdir(parents=True)
+    (old / "manifest.json").write_text(plan.model_dump_json(), encoding="utf-8")
+    assert SDKEnvironments(tmp_path).directory(plan.reference) == old
 
 
 def test_incomplete_runtime_is_not_executable_and_cannot_escape_storage(tmp_path):

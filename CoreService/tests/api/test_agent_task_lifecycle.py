@@ -62,6 +62,8 @@ async def test_session_purge_removes_tasks_ownership_and_child_checkpoint_thread
             task="Private task content",
             acceptance_criteria=["A completed result"],
             writable_paths=["private.txt"],
+            title="Focused task",
+            purpose="implementation",
         ),
         run.id,
         run.generation,
@@ -73,6 +75,9 @@ async def test_session_purge_removes_tasks_ownership_and_child_checkpoint_thread
     assert lease is not None
     await leases.release(task.id, lease.token)
     await repository.change(task.id, task.revision, status="accepted")
+    cache = app.state.settings.data_dir / "task-workspaces" / task.id
+    cache.mkdir(parents=True)
+    (cache / "candidate.txt").write_text("Private candidate")
     workspace = tmp_path / "source"
     workspace.mkdir()
     (workspace / "private.txt").write_text("Keep user files")
@@ -108,7 +113,13 @@ async def test_session_purge_removes_tasks_ownership_and_child_checkpoint_thread
         headers={"If-Match": current.headers["ETag"], "Idempotency-Key": "still-reserved"},
     )
     assert premature_delete.status_code == 409
-    assert "reserved_files" in premature_delete.text
+    assert premature_delete.json()["error"]["details"]["blocking_resources"] == [
+        {
+            "kind": "development",
+            "id": development_id,
+            "status": (await client.get(f"/api/v1/runs/{run.id}")).json()["status"],
+        }
+    ]
     async with database.transaction() as transaction:
         await finish_development(transaction.connection, development_id, run.id, succeeded=True)
         assert (await get_development(transaction.connection, development_id)).status == "completed"
@@ -126,4 +137,5 @@ async def test_session_purge_removes_tasks_ownership_and_child_checkpoint_thread
         assert await connection.scalar(select(developments.c.id)) == retained
         assert (await connection.execute(text("PRAGMA foreign_key_check"))).all() == []
     assert await app.state.connections.saver.aget_tuple(config) is None
+    assert not cache.exists()
     assert (workspace / "private.txt").read_text() == "Keep user files"

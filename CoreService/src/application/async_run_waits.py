@@ -221,7 +221,6 @@ async def queue_task_wakeup(
                 run_id=run.id,
                 status="queued",
                 payload=payload,
-                active_origin_ms=previous["active_origin_ms"] if previous is not None else 0,
             )
             .on_conflict_do_update(
                 index_elements=[run_continuations.c.run_id],

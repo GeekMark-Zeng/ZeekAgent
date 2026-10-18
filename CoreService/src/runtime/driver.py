@@ -8,6 +8,7 @@ from time import monotonic
 from typing import Any, Literal
 
 import httpx
+from langgraph.errors import GraphRecursionError
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.stream.run_stream import AsyncGraphRunStream
 from langgraph.types import Command, Overwrite, StateSnapshot
@@ -28,7 +29,7 @@ from zeekagent.application.workflow_versions import WorkflowVersionService
 from zeekagent.config import AppSettings
 from zeekagent.domain.context_compression import ContextSettings
 from zeekagent.domain.errors import ErrorCode, ServiceError
-from zeekagent.domain.models import Diagnostic, Limits
+from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.pipeline import PipelineSettings
 from zeekagent.domain.runs import CheckpointRef, PhaseSummary, Run, RunConfiguration
 from zeekagent.domain.serialization import new_id
@@ -42,14 +43,12 @@ from zeekagent.runtime.agent_policy import AgentDispatchGate, AgentPolicy
 from zeekagent.runtime.context import ContextAssembler
 from zeekagent.runtime.context_compression_middleware import ContextCompressionMiddleware
 from zeekagent.runtime.context_limits import is_context_overflow
-from zeekagent.runtime.context_partition import ULTRABUILD_WORKING_INPUT_LIMIT
 from zeekagent.runtime.context_tool_middleware import ContextToolMiddleware
 from zeekagent.runtime.continuation import consume_continuation, read_continuation, restore_observer
-from zeekagent.runtime.delegation import Delegation
 from zeekagent.runtime.event_projection import GraphEventProjection
-from zeekagent.runtime.failure_diagnostics import execution_failure_diagnostic
+from zeekagent.runtime.failure_diagnostics import execution_failure_diagnostic, finalization_failure
 from zeekagent.runtime.file_tools import FileContextMiddleware, FileToolMiddleware
-from zeekagent.runtime.forced_delegation import ForcedDelegation, forced_request
+from zeekagent.runtime.graph_budgets import GraphStepBudgetExceeded, agent_config
 from zeekagent.runtime.handoff_intent import HandoffIntentStage
 from zeekagent.runtime.history_preflight import HistoryPreflight
 from zeekagent.runtime.intent import IntentStage
@@ -67,17 +66,18 @@ from zeekagent.runtime.model_observer import ModelObserver
 from zeekagent.runtime.model_scope import ModelCallScope
 from zeekagent.runtime.policy import ModelDispatchGate, ModelTargetPolicy, SteeringBoundary
 from zeekagent.runtime.repair import RepairRunner
+from zeekagent.runtime.requested_tasks import RequestedTasks, requested_task_set
 from zeekagent.runtime.summary_runner import SummaryRunner
+from zeekagent.runtime.task_executor import TaskExecutor
 from zeekagent.runtime.verification_baseline import steered_baseline
 from zeekagent.runtime.verification_stage import VerificationStage
 
-StopReason = Literal["cancelled", "time_limit", "shutdown"]
+StopReason = Literal["cancelled", "shutdown", "user_finished"]
 
 
 @dataclass
 class ExecutionControl:
     scope: ModelCallScope
-    active_origin_ms: int = 0
     stream: AsyncGraphRunStream | None = None
     reason: StopReason | None = None
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
@@ -137,9 +137,8 @@ class RunDriver:
     async def _monitor(
         self, run: Run, configuration: RunConfiguration, control: ExecutionControl
     ) -> None:
-        accounted = await self.runs.account_active_time(run.id, run.generation)
+        await self.runs.account_active_time(run.id, run.generation)
         anchor = monotonic()
-        limit = Limits.model_validate(configuration.limits).run_active_seconds * 1000
         while True:
             await asyncio.sleep(0.1)
             if control.reason is not None:
@@ -150,17 +149,18 @@ class RunDriver:
                 await control.stop("cancelled")
                 return
             if current.status != "running":
-                return
-            elapsed = accounted.elapsed_ms + int((monotonic() - anchor) * 1000)
-            if elapsed - control.active_origin_ms + configuration.prior_active_ms >= limit:
-                await self.runs.set_waiting(
-                    run.id, run.generation, "paused", "The active runtime limit was reached."
-                )
                 self.processes.request_stop_run(run.id)
-                await control.stop("time_limit")
+                await control.stop("shutdown")
                 return
+            if current.pending_input_ids and configuration.workflow is None:
+                from zeekagent.runtime.user_decisions import latest_completion
+
+                if await latest_completion(self.runs.database, current, pending=True):
+                    self.processes.request_stop_run(run.id)
+                    await control.stop("user_finished")
+                    return
             if monotonic() - anchor >= 5:
-                accounted = await self.runs.account_active_time(run.id, run.generation)
+                await self.runs.account_active_time(run.id, run.generation)
                 anchor = monotonic()
 
     async def _confirm(
@@ -208,7 +208,15 @@ class RunDriver:
         | None
     ):
         assert configuration.model_binding is not None
-        resume, active_origin = await read_continuation(self.runs.database, run)
+        resume = await read_continuation(self.runs.database, run)
+        if resume is not None and resume.get("terminal_recovery_boundary"):
+            from zeekagent.application.terminal_continuation import check_recovery_files
+
+            try:
+                await check_recovery_files(self.runs, run, resume["terminal_recovery_boundary"])
+            except ServiceError as inspection_error:
+                inspection_error.details["recovery_required"] = True
+                raise
         invocation = (
             await self.journal.reopen_invocation(resume["invocation_id"], run.id, run.generation)
             if resume is not None
@@ -235,7 +243,7 @@ class RunDriver:
 
         await configure_replay_observer(self.runs.database, configuration, observer)
         projection = GraphEventProjection(observer)
-        control = ExecutionControl(ModelCallScope(), active_origin_ms=active_origin)
+        control = ExecutionControl(ModelCallScope())
         self.controls[run.id] = control
         monitor: asyncio.Task[None] | None = None
         graph: CompiledStateGraph[Any, Any, Any, Any] | None = None
@@ -245,8 +253,8 @@ class RunDriver:
         awaiting_children = False
         native_user_waiting = False
         waiting: Literal["waiting_input", "waiting_approval"] | None = None
-        delegation: Delegation | None = None
-        delegations: list[Delegation] = []
+        delegation: TaskExecutor | None = None
+        delegations: list[TaskExecutor] = []
         mode_transfers: list[dict[str, Any]] = []
 
         agent_policy = AgentPolicy(self.runs.database, self.settings, configuration)
@@ -266,7 +274,7 @@ class RunDriver:
             if self.stopping:
                 raise asyncio.CancelledError("The service stopped before graph preparation.")
             assert self.connections.saver is not None and self.connections.store is not None
-            assignment = await forced_request(self.runs.database, run, configuration)
+            assignment = await requested_task_set(self.runs.database, run, configuration)
             forced = None
             pipeline_enabled = PipelineSettings.model_validate(configuration.pipeline).enabled
             intent_stage = (
@@ -278,7 +286,11 @@ class RunDriver:
                     control.scope,
                     self.factory_builder(authorize),
                 )
-                if pipeline_enabled
+                if (
+                    pipeline_enabled
+                    or configuration.collaboration_mode != "none"
+                    or configuration.mode in {"deepbuild", "ultrabuild"}
+                )
                 else None
             )
             verification_stage = None
@@ -312,19 +324,19 @@ class RunDriver:
                         if self.memories is not None:
                             MemoryTools(self.memories, file_tools).register()
                         file_tools.initial_snapshot = await file_tools.capture_boundary(fresh=True)
-                        delegation = Delegation(self, file_tools, control.scope)
+                        delegation = TaskExecutor(self, file_tools, control.scope)
                         delegations.append(delegation)
-                        delegation.register()
+                        await delegation.register()
                         if delegation.tasks is not None:
                             await delegation.tasks.restore()
                         from zeekagent.runtime.workflow_tools import WorkflowTools
 
                         workflows = WorkflowTools(self, file_tools, control.scope)
                         workflows.capacity = delegation.capacity
-                        workflows.register()
+                        await workflows.register()
                         delegations.append(workflows)
                         if assignment is not None:
-                            forced = ForcedDelegation(delegation, assignment)
+                            forced = RequestedTasks(delegation, assignment)
                         if configuration.model_binding.profile.tool_calling:
                             file_middleware.append(file_tools)
                         else:
@@ -386,9 +398,6 @@ class RunDriver:
                             configuration,
                             observer,
                             SummaryRunner(self, run, configuration, observer, control.scope),
-                            working_input_limit=ULTRABUILD_WORKING_INPUT_LIMIT
-                            if configuration.collaboration_mode == "ultrabuild"
-                            else None,
                         )
                     )
                     if configuration.tracks_workflow_guidance:
@@ -471,6 +480,7 @@ class RunDriver:
                         graph_input, graph_config = await replay_start(
                             self, run, configuration, observer, assembler
                         )
+                    graph_config = agent_config(graph_config)
                     async with await graph.astream_events(
                         graph_input,
                         graph_config,
@@ -524,6 +534,12 @@ class RunDriver:
             error = exc
             control.reason = control.reason or "shutdown"
             await control.stop(control.reason)
+        except GraphRecursionError as exc:
+            error = (
+                exc
+                if isinstance(exc, GraphStepBudgetExceeded)
+                else GraphStepBudgetExceeded("agent", agent_config()["recursion_limit"])
+            )
         except BaseException as exc:
             error = exc
         finally:
@@ -540,8 +556,18 @@ class RunDriver:
                         if native_user_waiting:
                             await self.task_scheduler.suspend(run.id, reason="parent_waiting")
                             continue
+                        if error is not None and not handing_off:
+                            from zeekagent.runtime.task_scope_guard import current_scope
+
+                            constraint = await current_scope(active_delegation.parent)
+                            if constraint is not None and constraint.pending:
+                                await self.task_scheduler.suspend(
+                                    run.id, reason="scope_resolution_failed"
+                                )
+                                continue
                         if handing_off:
                             active_delegation.tasks.coordinator.scheduling_enabled = False
+                            active_delegation.tasks.coordinator.allow_verification = False
                         await active_delegation.tasks.close(
                             cancelled=not handing_off
                             and (error is not None or control.reason is not None or guided)
@@ -586,13 +612,7 @@ class RunDriver:
                                 else "waiting_input"
                             )
             except Exception as exc:
-                error = ServiceError(
-                    ErrorCode.DEPENDENCY_CONFLICT,
-                    "Execution records require reconciliation.",
-                    409,
-                    details={"recovery_required": True},
-                )
-                error.__cause__ = exc
+                error = finalization_failure(error, exc)
             cancelled = control.reason is not None or guided or handing_off
             status: Literal["succeeded", "failed", "cancelled"] = (
                 "cancelled" if cancelled else ("failed" if error else "succeeded")
@@ -610,7 +630,15 @@ class RunDriver:
             )
             await self.journal.finish_attempt(attempt.id, status, error=diagnostic)
             if not awaiting_children:
-                await self.journal.finish_invocation(invocation.id, waiting or status)
+                try:
+                    await self.journal.finish_invocation(
+                        invocation.id,
+                        "paused"
+                        if not cancelled and isinstance(error, GraphRecursionError)
+                        else waiting or status,
+                    )
+                except ServiceError as exc:
+                    error = finalization_failure(error, exc)
             if resume is not None:
                 await consume_continuation(self.runs.database, run.id)
             self.controls.pop(run.id, None)
@@ -700,9 +728,9 @@ class RunDriver:
                         run.id
                     )
                     return
-                if (await self.runs.get(run.id)).status == "recovery_required":
+                if (await self.runs.get(run.id)).status not in {"running", "cancelling"}:
                     return
-                if stopped in {"time_limit", "paused"}:
+                if stopped == "paused":
                     return
                 if stopped == "shutdown":
                     await self.runs.finish(
@@ -713,6 +741,8 @@ class RunDriver:
                     )
                     return
                 current = await self.runs.get(run.id)
+                if stopped == "user_finished" and current.status == "running":
+                    continue
                 if stopped == "cancelled" or current.status == "cancelling":
                     await self.runs.finish(run.id, current.generation, "cancelled")
                     return
@@ -739,9 +769,13 @@ class RunDriver:
             if current.status == "cancelling":
                 await self.runs.finish(run.id, current.generation, "cancelled")
             elif current.status == "running":
-                reason = execution_failure_diagnostic(error).message
+                diagnostic = execution_failure_diagnostic(error)
+                reason = diagnostic.message
                 for phase in reversed(current.phases):
-                    if phase.status == "started":
+                    if phase.status in {"started", "failed"} and phase.generation in {
+                        None,
+                        current.generation,
+                    }:
                         await self.journal.phase(
                             run.id,
                             current.generation,
@@ -750,6 +784,10 @@ class RunDriver:
                                 iteration=phase.iteration,
                                 status="failed",
                                 reason=reason,
+                                details={
+                                    **phase.details,
+                                    "diagnostic": diagnostic.model_dump(mode="json"),
+                                },
                             ),
                         )
                         break
@@ -757,7 +795,11 @@ class RunDriver:
                     isinstance(error, ServiceError)
                     and error.details.get("recovery_required") is True
                 )
-                if not recovery and (transient_model_error(error) or is_context_overflow(error)):
+                if not recovery and (
+                    transient_model_error(error)
+                    or is_context_overflow(error)
+                    or isinstance(error, GraphRecursionError)
+                ):
                     await self.runs.set_waiting(run.id, current.generation, "paused", reason)
                 else:
                     await self.runs.finish(

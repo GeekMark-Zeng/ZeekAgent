@@ -17,10 +17,12 @@ from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.model_budgets import OutputBudgetPolicy
 from zeekagent.domain.runs import RunConfiguration
 from zeekagent.integrations.image_content import image_media_type
 from zeekagent.integrations.models import ModelFactory, transient_model_error
 from zeekagent.runtime.context_limits import is_context_overflow
+from zeekagent.runtime.output_budget import OutputBudgetMiddleware
 
 
 class FallbackInputUnsupported(ServiceError):
@@ -46,8 +48,10 @@ def input_supported(request: ModelRequest[Any], image_types: list[str]) -> bool:
         and profile.get("tool_calling") is not True
     ):
         return False
-    if isinstance(request.response_format, AutoStrategy) and not (
-        profile.get("structured_output") is True or profile.get("tool_calling") is True
+    if (
+        isinstance(request.response_format, AutoStrategy)
+        and not (profile.get("structured_output") is True or profile.get("tool_calling") is True)
+        and not (request.model.metadata or {}).get("zeek_capabilities")
     ):
         return False
     for message in request.messages:
@@ -106,9 +110,14 @@ class SafeModelFallback(AgentMiddleware[AgentState[Any], Any]):
 
 @asynccontextmanager
 async def open_run_models(
-    factory: ModelFactory, configuration: RunConfiguration, callbacks: list[BaseCallbackHandler]
+    factory: ModelFactory,
+    configuration: RunConfiguration,
+    callbacks: list[BaseCallbackHandler],
+    *,
+    output_policy: OutputBudgetPolicy | None = None,
 ) -> AsyncIterator[tuple[BaseChatModel, list[AgentMiddleware[Any, Any, Any]]]]:
     assert configuration.model_binding is not None
+    output_policy = output_policy or OutputBudgetPolicy()
     async with AsyncExitStack() as stack:
         models = [
             await stack.enter_async_context(factory.open(binding, callbacks=callbacks))
@@ -118,6 +127,11 @@ async def open_run_models(
         if isinstance(owner, str):
             for model in models:
                 model.metadata = {**(model.metadata or {}), "zeek_invocation_id": owner}
+        for model in models:
+            model.metadata = {
+                **(model.metadata or {}),
+                "zeek_output_purpose": output_policy.purpose,
+            }
         middleware: list[AgentMiddleware[Any, Any, Any]] = []
         if len(models) > 1:
             middleware.append(
@@ -133,4 +147,9 @@ async def open_run_models(
                     },
                 )
             )
+        middleware.append(
+            OutputBudgetMiddleware(
+                [configuration.model_binding, *configuration.fallback_bindings], output_policy
+            )
+        )
         yield models[0], middleware

@@ -21,6 +21,7 @@ READ_TOOLS = frozenset(
         "read_memory",
         "run_validation",
         "report_agent_blocked",
+        "publish_module_delivery",
     }
 )
 WRITE_TOOLS = frozenset({"write_file", "edit_file", "delete_file"})

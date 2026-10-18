@@ -4,10 +4,13 @@ from sqlalchemy import insert, select, update
 
 from zeekagent.domain.contexts import Context, ContextHistoryPage, ContextSource
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.model_budgets import OutputBudgetPolicy
 from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.providers import ModelProfile
 from zeekagent.domain.runs import CheckpointRef, RunConfiguration, Usage
 from zeekagent.domain.serialization import new_id, utc_now
+from zeekagent.domain.task_execution import TaskExecutionBinding
+from zeekagent.persistence.agent_task_tables import agent_tasks
 from zeekagent.persistence.context_revisions import next_context_revision
 from zeekagent.persistence.context_tables import contexts
 from zeekagent.persistence.conversation_tables import sessions
@@ -56,6 +59,7 @@ class ContextService:
         estimated_tokens: int,
         diagnostics: list[Diagnostic],
         model_profile: ModelProfile | None = None,
+        output_budget_tokens: int | None = None,
         checkpoint_sources: list[CheckpointRef] | None = None,
         skill_names: list[str] | None = None,
         skill_sources: list[ContextSource] | None = None,
@@ -92,14 +96,19 @@ class ContextService:
             bindings = [configuration.model_binding, *configuration.fallback_bindings]
             bindings.extend([configuration.intent_binding, *configuration.intent_fallback_bindings])
             selected_agent = configuration.agent_binding if invocation.parent_id is None else None
-            for child in configuration.subagent_bindings:
-                if (
-                    child.agent.source.qualified_name == invocation.agent_ref
-                    and invocation.parent_id
-                ):
-                    selected_agent = child.agent
-                    bindings = [child.model, *child.fallbacks]
-                    break
+            if invocation.parent_id is not None:
+                task_value = await transaction.connection.scalar(
+                    select(agent_tasks.c.snapshot_json).where(
+                        agent_tasks.c.snapshot_json["invocation_id"].as_string() == invocation.id,
+                        agent_tasks.c.run_id == run.id,
+                    )
+                )
+                if task_value is not None and task_value.get("execution_binding") is not None:
+                    task_binding = TaskExecutionBinding.model_validate(
+                        task_value["execution_binding"]
+                    )
+                    bindings.extend([task_binding.model, *task_binding.fallbacks])
+                    selected_agent = task_binding.template
             bindings.extend(
                 [configuration.summary_binding, *configuration.summary_fallback_bindings]
             )
@@ -112,6 +121,11 @@ class ContextService:
                 None,
             )
             now = utc_now()
+            output_budget = (
+                output_budget_tokens or OutputBudgetPolicy().tokens(profile)
+                if profile is not None
+                else None
+            )
             context = Context(
                 id=new_id("context"),
                 version=await next_context_revision(transaction, run.session_id),
@@ -138,11 +152,13 @@ class ContextService:
                 else [],
                 input_digest=input_digest,
                 estimated_input_tokens=estimated_tokens,
-                max_input_tokens=profile.input_token_limit if profile is not None else None,
+                max_input_tokens=profile.context_window_tokens - output_budget
+                if profile is not None and output_budget is not None
+                else None,
                 context_window_tokens=profile.context_window_tokens
                 if profile is not None
                 else None,
-                max_output_tokens=profile.max_output_tokens if profile is not None else None,
+                max_output_tokens=output_budget,
                 reasoning_effort=profile.reasoning_effort if profile is not None else None,
                 diagnostics=diagnostics,
             )

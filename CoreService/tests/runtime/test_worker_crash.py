@@ -33,6 +33,7 @@ mode = sys.argv[2]
 ready = asyncio.Event()
 identity = {}
 client = None
+parent_calls = 0
 
 
 class CrashStream(httpx2.AsyncByteStream):
@@ -54,8 +55,20 @@ class CrashStream(httpx2.AsyncByteStream):
         ).encode()
         await ready.wait()
         for _ in range(100):
+            params = {}
+            if mode == "delegate":
+                invocations = (await client.get(
+                    f"/api/v1/runs/{identity['run_id']}/invocations"
+                )).json()["items"]
+                children = [item for item in invocations if item["kind"] == "subagent"]
+                if not children:
+                    await asyncio.sleep(0.05)
+                    continue
+                params["invocation_id"] = children[0]["id"]
             messages = (
-                await client.get(f"/api/v1/sessions/{identity['session_id']}/messages")
+                await client.get(
+                    f"/api/v1/sessions/{identity['session_id']}/messages", params=params
+                )
             ).json()["items"]
             if any(
                 message["role"] == "assistant"
@@ -68,11 +81,18 @@ class CrashStream(httpx2.AsyncByteStream):
 
 
 async def respond(request):
+    global parent_calls
     if mode == "delegate":
         payload = json.loads(request.content)
         prompt = json.dumps(payload["messages"][0]["content"])
         if "Do not assume access to the parent conversation" not in prompt:
-            calls = [("delegate_task", {"agent": "researcher", "task": "Analyze the task"})]
+            parent_calls += 1
+            if parent_calls > 1:
+                await asyncio.Event().wait()
+            calls = [("start_agent_task", {
+                "title": "Inspect crash recovery", "purpose": "analysis",
+                "task": "Analyze the task", "acceptance_criteria": ["Return supported findings."],
+            })]
             return httpx2.Response(
                 200, headers={"Content-Type": "text/event-stream"},
                 content=tool_stream(calls).encode(),
@@ -181,10 +201,42 @@ async def test_hard_worker_exit_preserves_history_and_can_continue_same_run(tmp_
             await connections.close()
     requests = []
 
-    def respond(request):
-        requests.append(json.loads(request.content))
+    async def respond(request):
+        payload = json.loads(request.content)
+        requests.append(payload)
+        content = chat_stream()
+        if mode == "delegate" and "Do not assume access to the parent conversation" not in str(
+            payload["messages"][0]
+        ):
+            from tests.runtime.test_file_tools import tool_stream
+            from zeekagent.persistence.agent_task_repository import AgentTaskRepository
+
+            current = await app.state.runs.get(identity["run_id"])
+            (task,) = await AgentTaskRepository(
+                app.state.connections.business, current.development_id
+            ).list()
+            observed = json.dumps([item for item in payload["messages"] if item["role"] == "tool"])
+            if task.status in {"queued", "running", "cancelling"}:
+                content = tool_stream([("wait_agent_tasks", {"timeout_seconds": 1})])
+            elif task.invocation_id not in observed:
+                content = tool_stream([("get_agent_tasks", {"task_ids": [task.id]})])
+            elif task.status != "accepted":
+                content = tool_stream(
+                    [
+                        (
+                            "reply_agent_task",
+                            {
+                                "task_id": task.id,
+                                "expected_revision": task.revision,
+                                "action": "accept"
+                                if task.status == "succeeded" or task.result.get("main_takeover")
+                                else "takeover",
+                            },
+                        )
+                    ]
+                )
         return httpx2.Response(
-            200, headers={"Content-Type": "text/event-stream"}, content=chat_stream().encode()
+            200, headers={"Content-Type": "text/event-stream"}, content=content.encode()
         )
 
     app = create_app(AppSettings(data_dir=tmp_path), model_transport=httpx2.MockTransport(respond))
@@ -247,9 +299,19 @@ async def test_hard_worker_exit_preserves_history_and_can_continue_same_run(tmp_
             )
             assert final["status"] == "succeeded", final
             assert final["generation"] == run["generation"]
-            assert len(requests) == (2 if mode == "delegate" else 1)
+            assert len(requests) >= 3 if mode == "delegate" else len(requests) == 1
+            children = [
+                item
+                for item in (await client.get(f"/api/v1/runs/{run['id']}/invocations")).json()[
+                    "items"
+                ]
+                if item["kind"] == "subagent"
+            ]
             history = (
-                await client.get(f"/api/v1/sessions/{identity['session_id']}/messages")
+                await client.get(
+                    f"/api/v1/sessions/{identity['session_id']}/messages",
+                    params={"invocation_id": children[0]["id"]} if mode == "delegate" else {},
+                )
             ).json()["items"]
             if mode in {"stream", "delegate"}:
                 partial = [
@@ -258,13 +320,6 @@ async def test_hard_worker_exit_preserves_history_and_can_continue_same_run(tmp_
                 assert len(partial) == 1 and partial[0]["status"] == "failed"
                 assert "Partial" not in json.dumps(requests[0]["messages"])
                 if mode == "delegate":
-                    children = [
-                        item
-                        for item in (
-                            await client.get(f"/api/v1/runs/{run['id']}/invocations")
-                        ).json()["items"]
-                        if item["kind"] == "subagent"
-                    ]
                     assert len(children) == 1 and children[0]["status"] == "succeeded"
             else:
                 assert (

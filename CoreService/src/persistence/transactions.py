@@ -6,6 +6,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from contextvars import ContextVar
 from typing import Any
+from weakref import WeakValueDictionary
 
 from pydantic import Field, JsonValue
 from sqlalchemy import Table, insert, select, update
@@ -142,6 +143,7 @@ class Database:
         self.changed = asyncio.Event()
         self.events_committed = asyncio.Event()
         self._write_lock = asyncio.Lock()
+        self.task_scope_locks: WeakValueDictionary[str, asyncio.Lock] = WeakValueDictionary()
         self._writer_token: object | None = None
 
     @asynccontextmanager

@@ -47,9 +47,12 @@ async def test_native_workflow_reads_frozen_skill_assets_and_honors_disable(exec
             {
                 "write_scope": {"scope": "user"},
                 "definition": {
-                    "name": "code-reviewer",
+                    "name": "workflow-asset-reader",
                     "type": "sub",
-                    "extends": "builtin",
+                    "description": "Read the workflow's frozen skill assets.",
+                    "system_prompt": "Use only the frozen skill evidence supplied to the node.",
+                    "permission": "workspace_readonly",
+                    "tools": ["use_skill", "read_file"],
                     "skills": ["example"],
                 },
             }
@@ -65,7 +68,9 @@ async def test_native_workflow_reads_frozen_skill_assets_and_honors_disable(exec
     if disabled:
         current = await skills.get(skill.id)
         await skills.change(skill.id, SkillPatch(enabled=False), current.version)
-    run, config, agent, node, runner, _ = await prepare(execution, tools=["use_skill", "read_file"])
+    run, config, agent, node, runner, _ = await prepare(
+        execution, tools=["use_skill", "read_file"], agent_name="workflow-asset-reader"
+    )
     observed = []
 
     async def respond(payload):

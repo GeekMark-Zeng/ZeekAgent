@@ -1,0 +1,312 @@
+"""Review loops synthesize retained evidence instead of indefinitely rereading sources."""
+
+import json
+
+import pytest
+from langchain.agents import create_agent
+from langchain.agents.middleware import AgentState, ModelRequest, ModelResponse
+from langchain_core.language_models.fake_chat_models import FakeListChatModel
+from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+from langchain_core.tools import StructuredTool
+from langgraph.graph import END, START, StateGraph
+
+from tests.integrations.test_models import chat_stream
+from tests.runtime.test_delegation import transport
+from tests.runtime.test_driver import accept
+from tests.runtime.test_driver import execution as execution
+from tests.runtime.test_file_tools import tool_stream
+from tests.runtime.test_intent_pipeline import decision, json_stream
+from tests.runtime.test_repair_coordination import ObservedModel
+from tests.runtime.test_skills import system_text
+from tests.runtime.test_verification_graph import report
+from tests.runtime.test_verification_pipeline import configure, schema_name, start
+from zeekagent.application.contexts import ContextService
+from zeekagent.domain.models import Diagnostic
+from zeekagent.domain.output_rates import ModelOutputPerformance
+from zeekagent.domain.runs import Usage
+from zeekagent.domain.serialization import content_digest
+from zeekagent.runtime.review_progress import (
+    REVIEW_EVIDENCE_CALLS,
+    REVIEW_EVIDENCE_TOKENS,
+    ReviewProgressMiddleware,
+    review_facts,
+)
+from zeekagent.runtime.task_failures import TaskModelFailure
+from zeekagent.runtime.verification_output import VerificationOutputFormat
+
+
+async def test_formal_reviewer_can_complete_supported_report_at_synthesis_boundary(
+    execution, tmp_path
+):
+    execution[1].settings.working_copies.include = ["file.txt", "guide.md"]
+    session = await configure(execution, tmp_path)
+    calls = 0
+    boundaries = []
+    implemented = False
+
+    async def respond(payload):
+        nonlocal calls, implemented
+        if schema_name(payload) == "IntentDecision":
+            return json_stream(decision())
+        if schema_name(payload) == "VerificationReport":
+            calls += 1
+            if "Review synthesis boundary" in system_text(payload):
+                boundaries.append(payload)
+                assert {tool["function"]["name"] for tool in payload.get("tools", [])} <= {
+                    "VerificationReport"
+                }
+                return tool_stream([("VerificationReport", report(dependencies=["guide.md"]))])
+            if calls > 16:
+                return tool_stream([("VerificationReport", report(dependencies=["guide.md"]))])
+            return tool_stream([("read_file", {"path": "guide.md", "max_lines": 20 + calls})])
+        if not implemented:
+            implemented = True
+            return tool_stream([("write_file", {"path": "guide.md", "content": "Reviewed guide."})])
+        return chat_stream()
+
+    transport(execution, respond)
+    run = await start(execution, session)
+    assert run.status == "succeeded"
+    assert len(boundaries) == 1
+    assert calls <= 13
+    evidence = next(phase for phase in run.phases if phase.phase == "verify").details["reports"][
+        "review"
+    ]
+    assert evidence["report"]["status"] == "passed"
+    assert evidence["report"]["dependency_paths"] == ["guide.md"]
+
+
+async def reviewer_journal(execution):
+    runs, driver, session, *_ = execution
+    await accept(runs, session)
+    run = await runs.claim("review-facts")
+    invocation = await driver.journal.begin_invocation(
+        run.id, run.generation, "fixed-review", kind="subagent", agent_ref="builtin:code-reviewer"
+    )
+    return runs, driver, invocation
+
+
+async def record_output(driver, invocation, key, output_tokens=1, *, failed=False):
+    attempt = await driver.journal.begin_attempt(invocation.id, key, kind="model")
+    await ContextService(driver.journal.database).capture(
+        attempt.id,
+        model_ref=None,
+        message_sources=[],
+        memory_sources=[],
+        input_digest=content_digest({"attempt": key}),
+        estimated_tokens=1,
+        diagnostics=[],
+    )
+    await driver.journal.finish_attempt(
+        attempt.id,
+        "failed" if failed else "succeeded",
+        usage=Usage(output_tokens=output_tokens, source="provider"),
+        output_performance=ModelOutputPerformance(
+            duration_ms=1, output_tokens=output_tokens, source="provider"
+        ),
+    )
+
+
+async def test_native_checkpoint_recovery_does_not_refresh_review_synthesis_budget(execution):
+    runs, driver, invocation = await reviewer_journal(execution)
+    for index in range(REVIEW_EVIDENCE_CALLS):
+        await record_output(driver, invocation, f"evidence-{index}")
+    attempts = 0
+
+    def build():
+        middleware = ReviewProgressMiddleware(runs.database, invocation.id)
+
+        async def conclude(state):
+            async def handler(request):
+                nonlocal attempts
+                attempts += 1
+                await record_output(driver, invocation, "interrupted-report", failed=True)
+                raise TaskModelFailure(
+                    Diagnostic(
+                        code="model_stream_failed",
+                        severity="error",
+                        message="Interrupted report stream.",
+                    )
+                )
+
+            await middleware.awrap_model_call(
+                ModelRequest(
+                    model=FakeListChatModel(responses=[]), messages=state["messages"], state=state
+                ),
+                handler,
+            )
+
+        graph = StateGraph(AgentState)
+        graph.add_node("conclude", conclude)
+        graph.add_edge(START, "conclude")
+        graph.add_edge("conclude", END)
+        return graph.compile(checkpointer=driver.connections.saver)
+
+    config = {"configurable": {"thread_id": "review-convergence-checkpoint"}}
+    first = build()
+    with pytest.raises(TaskModelFailure, match="Interrupted report stream"):
+        await first.ainvoke(
+            {"messages": [HumanMessage(content="Compacted retained evidence.")]}, config
+        )
+    checkpoint = await first.aget_state(config)
+    assert checkpoint.next == ("conclude",)
+    context = await ContextService(runs.database).get(invocation_id=invocation.id)
+    assert context.attempt_id
+    restored = build()
+    with pytest.raises(TaskModelFailure) as failure:
+        await restored.ainvoke(None, config)
+    assert failure.value.diagnostic.code == "review_progress_exhausted"
+    assert failure.value.diagnostic.details["review_complete"] is False
+    assert attempts == 1
+    assert (
+        await review_facts(runs.database, [invocation.id])
+    ).model_calls == REVIEW_EVIDENCE_CALLS + 1
+    assert (await restored.aget_state(config)).values["messages"] == checkpoint.values["messages"]
+
+
+async def test_large_output_synthesis_preserves_blocked_report_and_bounded_format_repair(execution):
+    runs, driver, invocation = await reviewer_journal(execution)
+    await record_output(driver, invocation, "large-evidence", REVIEW_EVIDENCE_TOKENS)
+    original_context = await ContextService(runs.database).get(invocation_id=invocation.id)
+    middleware = ReviewProgressMiddleware(
+        runs.database, invocation.id, report_name="VerificationReport"
+    )
+    retained = [
+        HumanMessage(content="Review source.py."),
+        AIMessage(content="Confirmed defect at source.py:7."),
+    ]
+    state = {"messages": retained}
+    value = {
+        **report("blocked", dependencies=["source.py"]),
+        "summary": "Reviewed source.py; caller.py remains unreviewed.",
+        "findings": ["Confirmed defect at source.py:7."],
+    }
+    calls = 0
+
+    async def handler(request):
+        nonlocal calls
+        calls += 1
+        assert request.tools == []
+        assert "evidence_output_budget" in str(request.system_message)
+        assert request.model_settings == {"max_tokens": 8192}
+        assert "Confirmed defect" in str(request.messages)
+        return ModelResponse(
+            result=[
+                AIMessage(
+                    content=json.dumps({**value, "process_ids": "invalid"} if calls == 1 else value)
+                )
+            ]
+        )
+
+    formatter = VerificationOutputFormat()
+
+    async def format_report(request):
+        return await formatter.awrap_model_call(request, handler)
+
+    response = await middleware.awrap_model_call(
+        ModelRequest(
+            model=FakeListChatModel(responses=[], profile={"tool_calling": True}),
+            messages=retained,
+            state=state,
+            tools=[{"name": "read_file"}],
+            model_settings={"max_tokens": 8192},
+        ),
+        format_report,
+    )
+    assert calls == 2
+    assert response.structured_response == value
+    marked_context = await ContextService(runs.database).get(invocation_id=invocation.id)
+    assert marked_context.version > original_context.version
+    mutable = {"version", "updated_at", "diagnostics"}
+    assert marked_context.model_dump(exclude=mutable) == original_context.model_dump(
+        exclude=mutable
+    )
+    assert marked_context.diagnostics[-1].code == "review_synthesis_boundary"
+
+
+async def test_identical_evidence_cycles_trigger_synthesis_before_general_call_budget(execution):
+    runs, driver, invocation = await reviewer_journal(execution)
+    await record_output(driver, invocation, "retained-read")
+    messages = [HumanMessage(content="Review the fixed input.")]
+    for index in range(6):
+        messages.extend(
+            [
+                AIMessage(
+                    content="",
+                    tool_calls=[
+                        {"id": str(index), "name": "read_file", "args": {"path": "source.py"}}
+                    ],
+                ),
+                ToolMessage(content="Unchanged source.", tool_call_id=str(index)),
+            ]
+        )
+    middleware = ReviewProgressMiddleware(runs.database, invocation.id)
+
+    async def handler(request):
+        assert "repeated_unchanged_observations" in str(request.system_message)
+        assert request.tools == []
+        return ModelResponse(
+            result=[AIMessage(content="Partial review; callers remain unchecked.")]
+        )
+
+    result = await middleware.awrap_model_call(
+        ModelRequest(model=FakeListChatModel(responses=[]), messages=messages), handler
+    )
+    assert "callers remain unchecked" in result.result[0].text
+
+
+@pytest.mark.parametrize("after_tool", [True, False])
+async def test_old_native_agent_checkpoint_accepts_guard_without_replaying_tools(
+    execution, after_tool
+):
+    runs, driver, invocation = await reviewer_journal(execution)
+    for index in range(REVIEW_EVIDENCE_CALLS):
+        await record_output(driver, invocation, f"old-evidence-{index}")
+    effects = []
+
+    async def read_evidence():
+        effects.append("observed")
+        return "Retained source at app.py:7."
+
+    tool = StructuredTool.from_function(
+        coroutine=read_evidence, name="read_evidence", description="Observe one fixed source."
+    )
+    model = ObservedModel(
+        responses=[
+            AIMessage(
+                content="",
+                tool_calls=[{"name": "read_evidence", "args": {}, "id": "original-tool"}],
+            ),
+            AIMessage(content="Reviewed assigned source; no unsupported completion claim."),
+        ]
+    )
+    old = create_agent(
+        model,
+        tools=[tool],
+        checkpointer=driver.connections.saver,
+        interrupt_after=["tools"] if after_tool else None,
+        interrupt_before=None if after_tool else ["model"],
+    )
+    config = {"configurable": {"thread_id": f"legacy-review-{after_tool}"}}
+    await old.ainvoke({"messages": [HumanMessage(content="Review app.py.")]}, config)
+    saved = await old.aget_state(config)
+    assert saved.next == ("model",)
+    assert effects == (["observed"] if after_tool else [])
+    prior_model_calls = len(model.calls)
+    model.responses = [AIMessage(content="Concluded the retained review. Missing areas: none.")]
+    model.i = 0
+    current = create_agent(
+        model,
+        tools=[tool],
+        middleware=[ReviewProgressMiddleware(runs.database, invocation.id)],
+        checkpointer=driver.connections.saver,
+    )
+    assert set(old.get_graph().nodes) == set(current.get_graph().nodes)
+    result = await current.ainvoke(None, config)
+    assert result["messages"][-1].text == "Concluded the retained review. Missing areas: none."
+    assert effects == (["observed"] if after_tool else [])
+    assert len(model.calls) == prior_model_calls + 1
+    assert "Review synthesis boundary" in str(model.calls[-1])
+    if after_tool:
+        retained = [message for message in result["messages"] if isinstance(message, ToolMessage)]
+        assert len(retained) == 1 and retained[0].tool_call_id == "original-tool"

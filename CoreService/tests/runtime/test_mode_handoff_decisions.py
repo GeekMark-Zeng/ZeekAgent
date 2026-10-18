@@ -42,6 +42,10 @@ async def test_waiting_native_intent_changes_mode_before_user_decision_and_resum
 
     async def respond(payload):
         nonlocal call_count
+        from tests.runtime.test_intent_pipeline import decision, json_stream
+
+        if "task_constraint" in str(payload.get("response_format", {})):
+            return json_stream(decision("question"))
         call_count += 1
         if call_count == 1:
             return tool_stream(

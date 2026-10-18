@@ -48,6 +48,23 @@ def test_multiple_structured_outputs_does_not_publish_model_tool_names():
     assert "private" not in diagnostic.model_dump_json()
 
 
+def test_responses_api_incomplete_output_reports_truncation():
+    error = StructuredOutputValidationError(
+        "ConversationSummary",
+        ValueError("private-parser-input"),
+        AIMessage(
+            content="",
+            response_metadata={
+                "status": "incomplete",
+                "incomplete_details": {"reason": "max_output_tokens"},
+            },
+        ),
+    )
+    diagnostic = execution_failure_diagnostic(error)
+    assert diagnostic.details == {"reason": "response_truncated"}
+    assert "output token limit" in diagnostic.message
+
+
 def test_known_service_error_keeps_its_public_diagnostic():
     error = ServiceError(
         ErrorCode.DEPENDENCY_UNAVAILABLE,
@@ -106,7 +123,7 @@ async def test_structured_failure_is_actionable_in_run_and_attempt_without_raw_r
     await driver.execute(await runs.claim("invalid-structured-output"))
     run = await runs.get(accepted.id)
     assert run.status == "failed"
-    assert len(requests) == 1
+    assert len(requests) == (2 if finish_reason == "length" else 1)
     assert not any(phase.phase == "execute" for phase in run.phases)
 
     attempts = await ExecutionReads(runs.database).page(
@@ -114,10 +131,17 @@ async def test_structured_failure_is_actionable_in_run_and_attempt_without_raw_r
     )
     attempt = next(item for item in attempts.items if item["kind"] == "graph")
     diagnostic = attempt["error"]
-    assert diagnostic["code"] == "model_structured_output_invalid"
+    assert diagnostic["code"] == (
+        "model_capability_unsupported"
+        if finish_reason == "length"
+        else "model_structured_output_invalid"
+    )
     assert diagnostic["details"]["reason"] == reason
-    assert "structured" in diagnostic["message"].lower()
-    assert "retry" in diagnostic["message"].lower()
+    if finish_reason == "length":
+        assert "declared output capacity" in diagnostic["message"].lower()
+    else:
+        assert "structured" in diagnostic["message"].lower()
+        assert "retry" in diagnostic["message"].lower()
     assert sensitive_output not in json.dumps(diagnostic)
 
     log = EventLog(runs.database)

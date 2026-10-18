@@ -178,6 +178,25 @@ Development:
       default: false
       title: Baseline Refresh Required
       type: boolean
+    module_pipeline:
+      anyOf:
+      - $ref: ../openapi.yaml#/components/schemas/ModulePipelineState
+      - type: 'null'
+      default: null
+    automatic_repair_limit:
+      anyOf:
+      - maximum: 3
+        minimum: 0
+        type: integer
+      - type: 'null'
+      default: null
+      title: Automatic Repair Limit
+    automatic_repair_receipts:
+      items:
+        type: string
+      maxItems: 3
+      title: Automatic Repair Receipts
+      type: array
   required:
   - id
   - session_id

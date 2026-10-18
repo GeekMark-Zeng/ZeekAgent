@@ -8,7 +8,7 @@ import pytest
 
 from tests.integrations.test_models import chat_stream
 from tests.runtime.background_runs import finish_background_run
-from tests.runtime.developer_streams import developer_stream
+from tests.runtime.delivery_streams import delivery_stream
 from tests.runtime.test_delegation import transport
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
@@ -37,6 +37,8 @@ async def test_modern_build_keeps_recovery_barrier_without_available_specialists
         AgentTaskContract(
             task="Review the existing result",
             acceptance_criteria=["Explicitly accept the result"],
+            title="Focused task",
+            purpose="analysis",
         ),
         previous.id,
         previous.generation,
@@ -55,7 +57,7 @@ async def test_modern_build_keeps_recovery_barrier_without_available_specialists
                     "name": mode,
                     "type": "main",
                     "extends": "builtin",
-                    "sub_agents": [],
+                    "delegation": {"enabled": False},
                 },
             }
         ),
@@ -71,17 +73,17 @@ async def test_modern_build_keeps_recovery_barrier_without_available_specialists
             return chat_stream()
         exposed = {tool["function"]["name"] for tool in payload["tools"]}
         assert {"get_agent_tasks", "reply_agent_task", "wait_agent_tasks"} <= exposed
-        if mode == "deepbuild":
-            assert "start_agent_task" not in exposed
+        assert "start_agent_task" not in exposed
         if parent_calls == 2:
             return tool_stream(
                 [
                     (
                         "start_agent_task",
                         {
-                            "agent": "developer",
                             "task": "Unavailable specialist must not start",
                             "acceptance_criteria": ["This attempt must be rejected"],
+                            "title": "developer",
+                            "purpose": "analysis",
                         },
                     )
                 ]
@@ -125,13 +127,72 @@ async def test_modern_build_keeps_recovery_barrier_without_available_specialists
 
     transport(execution, respond)
     current = await accept(runs, session, "recovery-run")
-    assert (await runs.configuration(current.id)).subagent_bindings == []
+    assert not (await runs.configuration(current.id)).agent_binding.definition.delegation.enabled
     await asyncio.wait_for(driver.execute(await runs.claim("recovery-worker")), 30)
     assert (await repository.get(task.id)).status == "accepted"
     assert (await runs.get(current.id)).status == "succeeded"
     assert len(await repository.list()) == 1
     assert (await repository.get(task.id)).execution_epoch == 0
     assert parent_calls >= 4
+
+
+@pytest.mark.parametrize("previous_status", ["succeeded", "queued"])
+async def test_disabled_delegation_cannot_bypass_unaccepted_work(
+    execution, tmp_path, previous_status
+):
+    runs, driver, _, requests, *_ = execution
+    session = await workspace_session(execution, tmp_path / "project", "ultrabuild")
+    previous = await accept(runs, session, "old-run")
+    claimed = await runs.claim("old-worker")
+    repository = AgentTaskRepository(runs.database, previous.development_id)
+    task = await repository.create(
+        "retained-work",
+        AgentTaskContract(
+            title="Retained analysis",
+            purpose="analysis",
+            task="Inspect the existing result",
+            acceptance_criteria=["Explicitly accept the result"],
+        ),
+        previous.id,
+        previous.generation,
+    )
+    task = await repository.change(task.id, task.revision, status=previous_status)
+    await runs.finish(previous.id, claimed.generation, "succeeded")
+    await AgentService(runs.database, driver.settings).create(
+        AgentCreate.model_validate(
+            {
+                "write_scope": {"scope": "user"},
+                "definition": {
+                    "name": "ultrabuild",
+                    "type": "main",
+                    "extends": "builtin",
+                    "description": "A coordinator without delegated execution authority",
+                    "system_prompt": "Use permitted tools and retained task evidence.",
+                    "permission": "workspace_readonly",
+                    "delegation": {"enabled": False},
+                    "tools": [],
+                },
+            }
+        ),
+        "restricted-coordinator",
+    )
+
+    async def premature_final(payload):
+        assert not payload.get("tools")
+        assert len(requests) <= 3
+        return chat_stream()
+
+    transport(execution, premature_final)
+    current = await accept(runs, session, "continue-retained-work")
+    assert current.development_id == previous.development_id
+    await asyncio.wait_for(driver.execute(await runs.claim("new-worker")), 30)
+
+    assert (await runs.get(current.id)).status == "waiting_input"
+    retained = await repository.get(task.id)
+    assert retained.status == ("blocked" if previous_status == "queued" else "succeeded")
+    assert retained.execution_epoch == 0
+    assert len(await repository.list()) == 1
+    assert not driver.task_scheduler.has_workers(current.id)
 
 
 async def test_main_accepts_fast_native_child_before_slow_sibling_finishes(execution, tmp_path):
@@ -157,7 +218,7 @@ async def test_main_accepts_fast_native_child_before_slow_sibling_finishes(execu
             if not any(message["role"] == "tool" for message in payload["messages"]):
                 name = "slow.txt" if slow else "fast.txt"
                 return tool_stream([("write_file", {"path": name, "content": name})])
-            return developer_stream(evidence="Created the assigned file.")
+            return delivery_stream(evidence="Created the assigned file.")
         parent_calls += 1
         assert parent_calls < 30, payload
         tasks = await repository.list()
@@ -170,6 +231,8 @@ async def test_main_accepts_fast_native_child_before_slow_sibling_finishes(execu
                             "task": name,
                             "writable_paths": [path],
                             "acceptance_criteria": ["Create the assigned file"],
+                            "title": "Focused task",
+                            "purpose": "implementation",
                         },
                     )
                     for name, path in [
@@ -218,11 +281,33 @@ async def test_main_accepts_fast_native_child_before_slow_sibling_finishes(execu
     assert (Path(copy.root_path) / "slow.txt").read_text() == "slow.txt"
 
 
+@pytest.mark.parametrize("contract_conflict", [False, True])
 async def test_blocked_native_child_resumes_its_checkpoint_and_original_invocation(
-    execution, tmp_path
+    execution, tmp_path, contract_conflict
 ):
     runs, driver, *_ = execution
     session = await workspace_session(execution, tmp_path / "project", "ultrabuild")
+    # Retain the standalone task contract used by older frozen runs. Modular-route
+    # admission has its own native tests; this regression exercises child replay.
+    from zeekagent.builtin.agents import definitions
+
+    definition = definitions()["ultrabuild"]
+    await AgentService(runs.database, driver.settings).create(
+        AgentCreate.model_validate(
+            {
+                "write_scope": {"scope": "user"},
+                "definition": {
+                    "name": "ultrabuild",
+                    "type": "main",
+                    "extends": "builtin",
+                    "tools": [
+                        name for name in definition.tools if name != "record_collaboration_route"
+                    ],
+                },
+            }
+        ),
+        "retained-standalone-task-role",
+    )
     run = await accept(runs, session)
     repository = AgentTaskRepository(runs.database, run.development_id)
     blocked_invocations = []
@@ -236,11 +321,31 @@ async def test_blocked_native_child_resumes_its_checkpoint_and_original_invocati
         if child:
             tools = [message for message in payload["messages"] if message["role"] == "tool"]
             if not tools:
-                return tool_stream([("report_agent_blocked", {"message": "Which exact value?"})])
+                return tool_stream(
+                    [
+                        (
+                            "report_agent_blocked",
+                            {
+                                "message": "Which exact value?",
+                                **(
+                                    {
+                                        "reason": "contract_conflict",
+                                        "conflicting_requirements": [
+                                            "Every cell must be solid.",
+                                            "Some cells must be empty.",
+                                        ],
+                                    }
+                                    if contract_conflict
+                                    else {}
+                                ),
+                            },
+                        )
+                    ]
+                )
             if len(tools) == 1:
                 assert "VALUE_FROM_COORDINATOR" in json.dumps(tools)
                 return tool_stream([("write_file", {"path": "value.txt", "content": "correct"})])
-            return developer_stream(evidence="Used the coordinator-provided value.")
+            return delivery_stream(evidence="Used the coordinator-provided value.")
         parent_calls += 1
         assert parent_calls < 20, payload
         tasks = await repository.list()
@@ -250,15 +355,29 @@ async def test_blocked_native_child_resumes_its_checkpoint_and_original_invocati
                     (
                         "start_agent_task",
                         {
-                            "task": "Wait for the exact value then write it",
+                            "task": "Wait for the exact value then write it"
+                            + (
+                                " Every cell must be solid. Some cells must be empty."
+                                if contract_conflict
+                                else ""
+                            ),
                             "writable_paths": ["value.txt"],
                             "acceptance_criteria": ["Use the coordinator's provided value"],
+                            "title": "Focused task",
+                            "purpose": "implementation",
                         },
                     )
                 ]
             )
         task = tasks[0]
         if task.status == "blocked":
+            if contract_conflict:
+                assert task.result["reason"] == "contract_conflict"
+                assert task.result["questions"][0]["conflicting_requirements"] == [
+                    "Every cell must be solid.",
+                    "Some cells must be empty.",
+                ]
+                assert not (tmp_path / "project" / "value.txt").exists()
             blocked_invocations.append(task.invocation_id)
             return tool_stream(
                 [
@@ -338,7 +457,7 @@ async def test_main_takeover_can_publish_an_accepted_input_to_waiting_child(exec
                 return tool_stream(
                     [("write_file", {"path": "downstream.txt", "content": "used input"})]
                 )
-            return developer_stream(evidence="Read and consumed the accepted upstream input.")
+            return delivery_stream(evidence="Read and consumed the accepted upstream input.")
         parent_calls += 1
         assert parent_calls < 30, payload
         tasks = await repository.list()
@@ -351,6 +470,8 @@ async def test_main_takeover_can_publish_an_accepted_input_to_waiting_child(exec
                             "task": "UPSTREAM_ASSIGNMENT",
                             "writable_paths": ["upstream.txt"],
                             "acceptance_criteria": ["Provide a stable input"],
+                            "title": "Focused task",
+                            "purpose": "implementation",
                         },
                     )
                 ]
@@ -366,6 +487,8 @@ async def test_main_takeover_can_publish_an_accepted_input_to_waiting_child(exec
                             "writable_paths": ["downstream.txt"],
                             "acceptance_criteria": ["Consume the accepted input"],
                             "depends_on": [upstream.id],
+                            "title": "Focused task",
+                            "purpose": "implementation",
                         },
                     )
                 ]

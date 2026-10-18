@@ -5,6 +5,7 @@ from typing import Literal
 from pydantic import Field, JsonValue
 
 from zeekagent.domain.models import Diagnostic, PositiveInt
+from zeekagent.domain.output_rates import ModelOutputPerformance
 from zeekagent.domain.resources import NonemptyString, Page, Resource
 from zeekagent.domain.runs import NonnegativeInt, RunStatus, Usage
 
@@ -12,8 +13,10 @@ from zeekagent.domain.runs import NonnegativeInt, RunStatus, Usage
 class Invocation(Resource):
     run_id: NonemptyString
     parent_id: NonemptyString | None = None
-    kind: Literal["main_agent", "subagent", "workflow"]
+    kind: Literal["main_agent", "subagent", "command_check", "workflow"]
     agent_ref: str | None = None
+    task_id: str | None = None
+    title: str | None = None
     depth: NonnegativeInt = 0
     generation: PositiveInt
     status: RunStatus = "running"
@@ -40,6 +43,7 @@ class Attempt(Resource):
     model_ref: str | None = None
     status: Literal["running", "succeeded", "failed", "cancelled"] = "running"
     error: Diagnostic | None = None
+    output_performance: ModelOutputPerformance | None = None
 
 
 class InvocationPage(Page[Invocation]):

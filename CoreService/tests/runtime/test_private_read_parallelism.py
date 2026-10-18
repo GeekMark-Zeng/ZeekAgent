@@ -6,6 +6,7 @@ import threading
 from contextlib import asynccontextmanager
 from uuid import uuid4
 
+import pytest
 from langchain.agents.middleware.types import ToolCallRequest
 from langchain_core.messages import AIMessage, ToolMessage
 
@@ -29,6 +30,25 @@ async def private_tools(execution, tmp_path, monkeypatch):
     session = await workspace_session(execution, tmp_path / "project", "ultrabuild")
     await accept(runs, session)
     run = await runs.claim("private-reads")
+    # This fixture starts below the intent graph; resolve its initial input just as
+    # normal run preparation does before exercising unrelated read/write locking.
+    from zeekagent.domain.task_constraints import TaskConstraintProposal
+    from zeekagent.persistence.task_constraints import apply_proposal, read_scope, scope_id
+
+    async with runs.database.transaction() as transaction:
+        scope = await read_scope(transaction.connection, scope_id(run))
+        if scope is not None and scope.pending:
+            await apply_proposal(
+                transaction.connection,
+                scope,
+                TaskConstraintProposal(
+                    action="keep",
+                    evidence="",
+                    write_scope=None,
+                    release_ids=[],
+                    question="",
+                ),
+            )
     views = []
     tools = []
     for label in ("first", "second"):
@@ -107,6 +127,36 @@ async def invoke(tools, name, arguments):
     return json.loads(result.content)
 
 
+async def test_workspace_absolute_read_still_uses_the_frozen_private_input(
+    execution, tmp_path, monkeypatch
+):
+    async with private_tools(execution, tmp_path, monkeypatch) as (tools, search, release):
+        reader = tools[1]
+        reader.read_view.owned_paths = ()
+        target = reader.files.root / "file.txt"
+        target.write_text("unaccepted sibling change", encoding="utf-8")
+        result = await invoke(reader, "read_file", {"path": str(target)})
+        assert result["path"] == "file.txt"
+        assert result["text"] == "copy content"
+
+
+@pytest.mark.parametrize("path_kind", ["outside", "traversal", "git_metadata"])
+async def test_absolute_read_cannot_escape_the_private_snapshot_root(
+    execution, tmp_path, monkeypatch, path_kind
+):
+    outside = tmp_path / "outside.txt"
+    outside.write_text("outside must stay private", encoding="utf-8")
+    async with private_tools(execution, tmp_path, monkeypatch) as (tools, search, release):
+        target = outside
+        if path_kind == "traversal":
+            target = tools[1].files.root / "unused" / ".." / "file.txt"
+        elif path_kind == "git_metadata":
+            target = tools[1].files.root / ".git" / "config"
+        with pytest.raises(AssertionError, match="relative|outside"):
+            await invoke(tools[1], "read_file", {"path": str(target)})
+        assert outside.read_text(encoding="utf-8") == "outside must stay private"
+
+
 async def test_paused_private_search_does_not_block_a_disjoint_workspace_write(
     execution, tmp_path, monkeypatch
 ):
@@ -132,12 +182,12 @@ async def test_independent_private_reads_overlap_but_same_view_refresh_waits(
         try:
             done, _ = await asyncio.wait({sibling}, timeout=2)
             assert sibling in done, "Independent private views shared one read lock."
-            assert "updated content" in (await sibling)["text"]
+            assert "copy content" in (await sibling)["text"]
             assert not same_view.done()
             assert tools[0].read_view.files.target("file.txt").read_bytes() == b"copy content"
             release.set()
             assert "copy content" in json.dumps(await search)
-            assert "updated content" in (await same_view)["text"]
+            assert "copy content" in (await same_view)["text"]
         finally:
             release.set()
             await asyncio.gather(sibling, same_view, return_exceptions=True)
@@ -161,7 +211,7 @@ async def test_validation_waits_for_private_read_without_holding_workspace_lock(
             entry = next(entry for entry in snapshot["manifest"].files if entry.path == "file.txt")
             assert (
                 snapshot["store"].blobs.read(entry.digest, entry.byte_length)
-                == b"validation candidate"
+                == b"copy content"
             )
         finally:
             release.set()

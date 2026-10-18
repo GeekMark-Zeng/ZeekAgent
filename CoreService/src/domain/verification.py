@@ -6,19 +6,32 @@ from pydantic import Field, StrictBool, field_validator, model_validator
 
 from zeekagent.domain.file_snapshots import validate_snapshot_path
 from zeekagent.domain.models import StrictModel
+from zeekagent.domain.processes import CommandInput
 
 Text = Annotated[str, Field(min_length=1, max_length=32768)]
 
 
 class VerificationCheck(StrictModel):
     name: Annotated[str, Field(pattern=r"^[a-zA-Z0-9_-]{1,64}$")]
-    agent: Annotated[str, Field(min_length=1, max_length=512)]
+    executor: Literal["command", "worker"] = "worker"
+    template_ref: Annotated[str, Field(min_length=1, max_length=512)] | None = None
+    command: CommandInput | None = None
     stage: Literal["test", "review", "lint"]
     instructions: Text
     paths: Annotated[list[str], Field(max_length=256)] = Field(default_factory=lambda: ["**"])
     requires_process: StrictBool = False
     required: StrictBool = True
     enabled: StrictBool = True
+
+    @model_validator(mode="after")
+    def execution_contract(self) -> Self:
+        if self.executor == "command" and (self.command is None or self.template_ref is not None):
+            raise ValueError("Command checks require a command and cannot select a task template.")
+        if self.executor == "worker" and self.command is not None:
+            raise ValueError("Worker checks cannot contain an unexecuted command declaration.")
+        if self.executor == "command" and not self.requires_process:
+            self.requires_process = True
+        return self
 
     @field_validator("paths")
     @classmethod

@@ -17,6 +17,7 @@ from zeekagent.application.execution import ExecutionJournal
 from zeekagent.application.run_inputs import RunInputService
 from zeekagent.domain.runs import PhaseName, PhaseSummary, Run, RunConfiguration
 from zeekagent.domain.serialization import canonical_json
+from zeekagent.persistence.run_repository import run_record, run_row
 from zeekagent.runtime.build_progress import BuildProgressMiddleware
 from zeekagent.runtime.context import ContextAssembler
 from zeekagent.runtime.coordination_progress import CoordinationProgress, CoordinationProgressState
@@ -25,8 +26,8 @@ from zeekagent.runtime.model_observer import ModelObserver
 
 if TYPE_CHECKING:
     from zeekagent.runtime.agent_task_tools import AgentTaskTools
-    from zeekagent.runtime.forced_delegation import ForcedDelegation
     from zeekagent.runtime.intent import IntentStage
+    from zeekagent.runtime.requested_tasks import RequestedTasks
     from zeekagent.runtime.verification_stage import VerificationStage
 
 
@@ -47,6 +48,8 @@ class MainState(CoordinationProgressState):
     task_event_cursor: NotRequired[int]
     zeek_loaded_skills: NotRequired[dict[str, int]]
     zeek_instruction_paths: NotRequired[list[str]]
+    zeek_finish_input_id: NotRequired[str]
+    zeek_decision_message_ids: NotRequired[list[str]]
 
 
 def system_prompt() -> str:
@@ -59,6 +62,9 @@ def system_prompt() -> str:
         "claiming filesystem changes, commands, tests, browsing, or delegation. "
         "Complete authorized work within your capabilities. If the user asks only for "
         "discussion, analysis, or design, respect that scope and do not implement changes."
+        " A later user answer or instruction can end the current task. Treat saved answers "
+        "as user instructions even when also returned by a question tool. When asked to finish "
+        "the current version, stop extending the task and give a brief, truthful closing response."
     )
 
 
@@ -72,7 +78,7 @@ def build_main_graph(
     saver: AsyncSqliteSaver,
     store: AsyncSqliteStore,
     middleware: list[AgentMiddleware[Any, Any, Any]],
-    forced: "ForcedDelegation | None" = None,
+    forced: "RequestedTasks | None" = None,
     intent_stage: "IntentStage | None" = None,
     verification_stage: "VerificationStage | None" = None,
     task_coordinator: "AgentTaskTools | None" = None,
@@ -80,7 +86,19 @@ def build_main_graph(
 ) -> CompiledStateGraph[Any, Any, Any, Any]:
     iteration = 0
 
+    async def require_current_input() -> None:
+        from zeekagent.runtime.policy import SteeringBoundary
+
+        async with journal.database.engine.connect() as connection:
+            current = run_record(await run_row(connection, run.id))
+        if current.pending_input_ids:
+            # Inputs can arrive during the last model call, with no subsequent tool
+            # or model dispatch to trip the usual guard. Let the owner apply them
+            # through its existing generation/checkpoint boundary before verification.
+            raise SteeringBoundary()
+
     async def phase(name: PhaseName, status: str, reason: str | None = None) -> None:
+        details: dict[str, Any] = {}
         await journal.phase(
             run.id,
             run.generation,
@@ -90,6 +108,7 @@ def build_main_graph(
                     "iteration": iteration,
                     "status": status,
                     "reason": reason,
+                    "details": details,
                 }
             ),
         )
@@ -150,11 +169,16 @@ def build_main_graph(
         return {}
 
     async def conclude(state: MainState) -> dict[str, Any]:
+        await require_current_input()
         if not state.get("execution_finished"):
             await phase("execute", "completed")
         if not state.get("verification_performed"):
             await phase(
-                "verify", "skipped", "No applicable project check was selected for this execution."
+                "verify",
+                "skipped",
+                "The user ended the task; unfinished checks remain unverified."
+                if state.get("zeek_finish_input_id")
+                else "No applicable project check was selected for this execution.",
             )
             await phase("fix", "skipped", "No verification failure was produced.")
         if not state.get("verification_performed"):
@@ -162,7 +186,30 @@ def build_main_graph(
         await phase("response", "completed")
         return {}
 
+    from zeekagent.runtime.user_decisions import UserDecisionMiddleware
+
+    async def settle_user_completion() -> None:
+        if task_coordinator is not None:
+            await task_coordinator.close(cancelled=True)
+        from zeekagent.application.run_continuations import reject_unknown_effects
+        from zeekagent.persistence.development_repository import require_settled
+
+        async with journal.database.transaction() as transaction:
+            from zeekagent.domain.errors import ServiceError
+
+            try:
+                await reject_unknown_effects(transaction, run.id)
+            except ServiceError as error:
+                error.details["recovery_required"] = True
+                raise
+            if run.development_id is not None:
+                await require_settled(transaction.connection, run.development_id)
+
     task_middleware: list[AgentMiddleware[Any, Any, Any]] = []
+    if intent_stage is not None:
+        from zeekagent.runtime.task_constraint_intent import ScopeResolutionMiddleware
+
+        task_middleware.append(ScopeResolutionMiddleware(intent_stage))
     if task_coordinator is not None:
         from zeekagent.runtime.task_mailbox import TaskEventsMiddleware
 
@@ -179,11 +226,12 @@ def build_main_graph(
                 *task_middleware,
                 BuildProgressMiddleware(RunInputService(journal.database), run),
                 *middleware,
+                UserDecisionMiddleware(journal.database, run, settle_user_completion),
             ],
             system_prompt=system_prompt()
             + (
-                "\n\n" + configuration.agent_binding.definition.system_prompt
-                if configuration.agent_binding
+                "\n\n" + configuration.execution_definition.system_prompt
+                if configuration.execution_definition is not None
                 else ""
             )
             + (
@@ -207,6 +255,9 @@ def build_main_graph(
 
         async def task_boundary(state: MainState) -> dict[str, Any]:
             assert task_coordinator is not None
+            await require_current_input()
+            if state.get("zeek_finish_input_id"):
+                return {"task_boundary_passed": True}
             # Read the cursor before status. A result arriving between these reads
             # remains either actionable here or visible to the durable wake service.
             cursor = state.get("task_event_cursor", 0)
@@ -232,9 +283,24 @@ def build_main_graph(
                 # on resume; never reuse the pre-interrupt view for acceptance.
                 status = await task_coordinator.completion_status()
             pending = [
-                {key: item.get(key) for key in ("task_id", "status", "revision")}
+                {
+                    **{key: item.get(key) for key in ("task_id", "status", "revision")},
+                    "allowed_actions": item.get("allowed_actions", [])[:4],
+                    **({"failure": item["failure"]} if item.get("failure") else {}),
+                    **(
+                        {
+                            "allowed_actions": item.get("allowed_actions", [])[:4],
+                            "reason": str(item.get("result", {}).get("reason", ""))[:1024],
+                        }
+                        if item.get("task_id") == "collaboration-route"
+                        else {}
+                    ),
+                }
                 for item in status["tasks"]
             ]
+            from zeekagent.runtime.task_scope_guard import wait_for_scope_tasks
+
+            await wait_for_scope_tasks(task_coordinator)
             return {
                 **progress.observe(state, state["messages"], status["tasks"]),
                 "task_boundary_passed": False,
@@ -287,7 +353,7 @@ def build_main_graph(
             assert forced is not None
             return await forced.merge(dict(state))
 
-        builder.add_node("forced_delegate", forced.assign)
+        builder.add_node("requested_task", forced.assign)
         builder.add_node("specialist_results", merge_reports)
 
         async def dispatch(state: MainState) -> dict[str, Any]:
@@ -298,7 +364,7 @@ def build_main_graph(
             "dispatch",
             lambda state: [
                 Send(
-                    "forced_delegate",
+                    "requested_task",
                     {
                         "agent_id": identifier,
                     },
@@ -306,7 +372,7 @@ def build_main_graph(
                 for identifier in forced.request.targets
             ],
         )
-        builder.add_edge("forced_delegate", "specialist_results")
+        builder.add_edge("requested_task", "specialist_results")
         builder.add_edge("specialist_results", "agent")
     else:
 
@@ -320,9 +386,12 @@ def build_main_graph(
 
         async def verify(state: MainState) -> dict[str, Any]:
             assert verification_stage is not None
+            if state.get("zeek_finish_input_id"):
+                return {"verification_performed": False}
             return await verification_stage.execute(dict(state))
 
         async def executed(state: MainState) -> dict[str, Any]:
+            await require_current_input()
             await phase("execute", "completed")
             return {"execution_finished": True}
 
@@ -339,7 +408,8 @@ def build_main_graph(
                 model,
                 tools=[],
                 middleware=[
-                    item for item in middleware if not isinstance(item, FileToolMiddleware)
+                    *[item for item in middleware if not isinstance(item, FileToolMiddleware)],
+                    UserDecisionMiddleware(journal.database, run, settle_user_completion),
                 ],
                 system_prompt=system_prompt()
                 + "\nProduce the final response using recorded changes and verification reports. "

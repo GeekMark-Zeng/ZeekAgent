@@ -2,13 +2,15 @@
 
 import asyncio
 import json
+from functools import partial
 
 import pytest
 
 from tests.api.contracts import assert_design_schema
 from tests.runtime.test_agent_binding import custom_session
 from tests.runtime.test_driver import execution as execution
-from tests.runtime.test_file_tools import install_transport, messages, workspace_session
+from tests.runtime.test_file_tools import install_transport as install_tool_transport
+from tests.runtime.test_file_tools import messages, workspace_session
 from zeekagent.application.contexts import ContextService
 from zeekagent.application.memories import MemoryService
 from zeekagent.application.memory_journal import namespace
@@ -21,6 +23,7 @@ from zeekagent.domain.run_resume import RunResume
 from zeekagent.domain.runs import TurnCreate
 
 QUOTE = "Remember permanently that I prefer Python examples."
+install_transport = partial(install_tool_transport, resolve_intent=True)
 ARGUMENTS = {
     "content": "Prefer Python examples.",
     "category": "preference",
@@ -121,6 +124,7 @@ async def test_invalid_evidence_or_arbitrary_scope_cannot_write(memory_execution
 @pytest.mark.parametrize("policy", ["excluded", "readonly"])
 async def test_frozen_boundaries_do_not_expose_memory_tool(memory_execution, policy):
     runs, driver, _, requests, path, document = memory_execution
+    install_transport(memory_execution, [])
     if policy in {"excluded", "readonly"}:
         agent_path = path.parent / "agents/deepbuild.yaml"
         agent_path.parent.mkdir(exist_ok=True)

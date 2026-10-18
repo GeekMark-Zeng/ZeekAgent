@@ -12,6 +12,7 @@ from tests.api.test_run_execution import create_turn, wait_status
 from tests.integrations.test_models import binding, chat_stream
 from tests.runtime.test_file_tools import tool_stream
 from tests.runtime.test_intent_pipeline import json_stream
+from tests.runtime.test_verification_pipeline import schema_name
 from tests.session_seeds import seed_session
 from zeekagent.api.app import create_app
 from zeekagent.config import AppSettings
@@ -33,12 +34,24 @@ def extraction_app(tmp_path, native="native"):
     )
     definition["model_profiles"][0]["structured_output"] = native == "native"
     definition["model_profiles"][0]["tool_calling"] = native != "text"
+    if native == "text":
+        definition["model_profiles"].append(
+            {
+                **definition["model_profiles"][0],
+                "name": "intent-model",
+                "structured_output": True,
+                "tool_calling": True,
+            }
+        )
     (tmp_path / "config.yaml").write_text(
         json.dumps(
             {
                 "settings": {
                     "default_model_ref": "test/test-model",
-                    "pipeline": {"intent": "off"},
+                    "pipeline": {
+                        "intent": "off",
+                        **({"intent_model_ref": "test/intent-model"} if native == "text" else {}),
+                    },
                     "memory": {"automatic_extraction": True},
                 },
                 "providers": {"test": {"enabled": True, "definition": definition}},
@@ -52,11 +65,27 @@ def extraction_app(tmp_path, native="native"):
 
     async def respond(request):
         payload = json.loads(request.content)
+        schema = schema_name(payload)
+        if schema == "IntentDecision" or any(
+            item["function"]["name"] == "IntentDecision" for item in payload.get("tools", [])
+        ):
+            from tests.runtime.test_intent_pipeline import decision
+
+            content = (
+                json_stream(decision("question"))
+                if not payload.get("tools")
+                else tool_stream([("IntentDecision", decision("question"))])
+            )
+            return httpx2.Response(
+                200, headers={"Content-Type": "text/event-stream"}, content=content
+            )
         calls.append(payload)
-        extraction = (
-            isinstance(payload["messages"][-1]["content"], str)
-            and "Conversation data:\n" in payload["messages"][-1]["content"]
-        ) or any(
+        prompts = [
+            item["content"]
+            for item in payload["messages"]
+            if isinstance(item.get("content"), str) and "Conversation data:\n" in item["content"]
+        ]
+        extraction = bool(prompts) or any(
             item["function"]["name"] == "ExtractedMemories" for item in payload.get("tools", [])
         )
         if extraction:
@@ -64,7 +93,7 @@ def extraction_app(tmp_path, native="native"):
             await controls["release"].wait()
             if controls["fail"]:
                 return httpx2.Response(503, json={"error": {"message": "Unavailable"}})
-            prompt = payload["messages"][-1]["content"]
+            prompt = prompts[-1]
             records = json.loads(prompt.partition("Conversation data:\n")[2])
             value = {
                 "summary": "The user prefers Python",
@@ -128,7 +157,20 @@ async def test_successful_task_extracts_source_bound_memory_without_chat_message
     job = await extraction_job(client, {"succeeded", "failed"})
     assert job["status"] == "succeeded", job
     assert_design_schema("Job", job)
-    assert len(calls) == 2
+    assert (
+        len(
+            [
+                call
+                for call in calls
+                if call.get("response_format", {}).get("json_schema", {}).get("name")
+                != "IntentDecision"
+                and not any(
+                    item["function"]["name"] == "IntentDecision" for item in call.get("tools", [])
+                )
+            ]
+        )
+        == 2
+    )
     memory = await app.state.memories.get(job["result"]["memory_ids"][0])
     assert (
         memory.content == "Prefer Python" and memory.source_digest == job["result"]["source_digest"]
@@ -144,7 +186,21 @@ async def test_three_extraction_failures_notify_without_changing_successful_run(
     controls["fail"] = True
     accepted = (await create_turn(client, session["id"], "first", text="I prefer Python")).json()
     job = await extraction_job(client, {"failed"})
-    assert job["attempts"] == 3 and len(calls) == 4
+    assert job["attempts"] == 3
+    assert (
+        len(
+            [
+                call
+                for call in calls
+                if call.get("response_format", {}).get("json_schema", {}).get("name")
+                != "IntentDecision"
+                and not any(
+                    item["function"]["name"] == "IntentDecision" for item in call.get("tools", [])
+                )
+            ]
+        )
+        == 4
+    )
     assert job["diagnostics"][0]["code"] == "background_retry_exhausted"
     assert (await client.get(f"/api/v1/runs/{accepted['run_id']}")).json()["status"] == "succeeded"
     filtered = await client.get(

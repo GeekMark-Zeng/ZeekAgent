@@ -57,7 +57,11 @@ async def mutated_paths(database: Database, copy_id: str) -> tuple[str, ...]:
         action = value["normalized_action"]
         if action.get("tool") in WRITE_TOOLS:
             paths.add(str(value["target"]["path"]))
-        elif action.get("tool") == "apply_command_changes":
+        elif action.get("tool") in {
+            "apply_command_changes",
+            "apply_task_changes",
+            "apply_publication_file",
+        }:
             changes = action.get("changes", [])
             for item in changes:
                 before, after = item.get("before_state"), item.get("after_state")
@@ -86,11 +90,13 @@ class FileMutationService:
         run: Run,
         invocation_id: str,
         execution_mode: ExecutionMode = "trusted_local",
+        task_context: dict[str, JsonValue] | None = None,
     ) -> None:
         self.operations, self.settings, self.writes = operations, settings, writes
         self.run, self.invocation_id = run, invocation_id
         self.database = operations.database
         self.execution_mode = execution_mode
+        self.task_context = task_context or {}
 
     async def execute(
         self,
@@ -148,7 +154,15 @@ class FileMutationService:
                     operations.c.status.in_(["running", "unknown"]),
                     operations.c.snapshot_json["normalized_action"]["tool"]
                     .as_string()
-                    .in_((*WRITE_TOOLS, "run_shell", "apply_command_changes")),
+                    .in_(
+                        (
+                            *WRITE_TOOLS,
+                            "run_shell",
+                            "apply_command_changes",
+                            "apply_task_changes",
+                            "apply_publication_file",
+                        )
+                    ),
                     operations.c.id.not_in(private_operations),
                 )
                 .limit(1)
@@ -227,6 +241,7 @@ class FileMutationService:
             call.operation = await self.operations.register(
                 call.logical_key,
                 {
+                    **self.task_context,
                     "tool": name,
                     "request_digest": request_digest,
                     "arguments": args,
@@ -274,10 +289,31 @@ class FileMutationService:
         await owned_thread(lambda: self.writes.check(prepared, control), control)
         effect: OperationLease | None = None
         try:
-            effect = await self.operations.record_start(call.operation.id, call.operation.version)
-            call.operation = effect.operation
-            await started()
-            await owned_thread(lambda: self.writes.apply(prepared, control), control)
+            from zeekagent.persistence.task_scope_admission import file_admission
+
+            async with file_admission(
+                self.database,
+                self.run,
+                root,
+                [
+                    (
+                        prepared.path,
+                        "delete"
+                        if prepared.after is None
+                        else "create"
+                        if prepared.before is None
+                        else "write",
+                        name == "delete_directory",
+                    )
+                ],
+            ):
+                await authorize()
+                effect = await self.operations.record_start(
+                    call.operation.id, call.operation.version
+                )
+                call.operation = effect.operation
+                await started()
+                await owned_thread(lambda: self.writes.apply(prepared, control), control)
 
             def capture_after() -> tuple[CapturedTree, FileManifest]:
                 tree = capture.capture(root, identity, expected_git=copy.kind == "worktree")
@@ -301,6 +337,10 @@ class FileMutationService:
             call.operation = await self.operations.record_result(effect, "succeeded", result)
             return result
         except BaseException as error:
+            from zeekagent.persistence.task_scope_admission import TaskScopeDenied
+
+            if isinstance(error, TaskScopeDenied) and effect is None:
+                raise
             current = await self.operations.get(call.operation.id)
             if current.status == "running":
                 if effect is not None:

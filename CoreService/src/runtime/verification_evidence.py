@@ -45,18 +45,27 @@ async def accepted_child_invocations(
         .where(
             agent_tasks.c.development_id == development_id,
             agent_tasks.c.run_id.in_(run_ids),
-            agent_tasks.c.snapshot_json["status"].as_string() == "accepted",
+            agent_tasks.c.snapshot_json["status"].as_string().in_(["accepted", "succeeded"]),
             invocations.c.run_id == agent_tasks.c.run_id,
             invocations.c.generation == agent_tasks.c.snapshot_json["generation"].as_integer(),
             invocations.c.status == "succeeded",
-            invocations.c.snapshot_json["kind"].as_string() == "subagent",
+            invocations.c.snapshot_json["kind"].as_string().in_(["subagent", "command_check"]),
         )
     )
     tasks = [AgentTask.model_validate(value) for value in values]
     return {
         task.invocation_id: task
         for task in tasks
-        if task.invocation_id and task.managed_by == "coordinator" and task.execution_epoch > 0
+        if task.invocation_id
+        and task.execution_epoch > 0
+        and (
+            task.managed_by == "coordinator"
+            and task.status == "accepted"
+            or task.managed_by == "verification"
+            and task.status == "succeeded"
+            and task.contract.purpose == "verification"
+            and not task.contract.writable_paths
+        )
     }
 
 
@@ -67,21 +76,53 @@ def accepted_child_receipt(task: AgentTask | None, process: Process, operation: 
     return (
         action.get("tool") == "run_validation"
         and task.baseline_snapshot_id is not None
-        and action.get("capture_config_digest")
-        == content_digest(
-            {
-                "task_id": task.id,
-                "baseline_snapshot_id": task.baseline_snapshot_id,
-                "view": "stable_baseline_and_owned_files",
-            }
+        and (
+            action.get("capture_config_digest")
+            == content_digest(
+                {
+                    "task_id": task.id,
+                    "baseline_snapshot_id": task.baseline_snapshot_id,
+                    "view": "stable_baseline_and_owned_files",
+                }
+            )
+            or task.managed_by == "verification"
+            and task.command_check is not None
+            and isinstance(action.get("verification_capture_config_digest"), str)
+            and action.get("capture_config_digest") == action["verification_capture_config_digest"]
         )
         and action.get("delegation_task_id") == task.id
-        and action.get("delegation_epoch") == task.execution_epoch
+        and (
+            action.get("delegation_epoch") == task.execution_epoch
+            or retained_delivery_epoch(task, process, operation)
+        )
         and (process.run_id, process.generation, process.invocation_id)
         == (task.run_id, task.generation, task.invocation_id)
         and (operation.run_id, operation.generation, operation.invocation_id)
         == (task.run_id, task.generation, task.invocation_id)
     )
+
+
+def retained_delivery_epoch(task: AgentTask, process: Process, operation: Operation) -> bool:
+    """Use the service's current-delivery proof without rewriting an earlier operation."""
+    delivery = task.result.get("delivery", {})
+    if not isinstance(delivery, dict):
+        return False
+    for item in delivery.get("process_evidence", []):
+        if not isinstance(item, dict) or item.get("process_id") != process.id:
+            continue
+        proof = item.get("reuse", {})
+        return (
+            isinstance(proof, dict)
+            and proof.get("source_epoch") == operation.normalized_action.get("delegation_epoch")
+            and proof.get("validated_epoch") == task.execution_epoch
+            and proof.get("candidate_digest") == delivery.get("digest")
+            and isinstance(delivery.get("digest"), str)
+            and proof.get("source_snapshot_digest")
+            == operation.normalized_action.get("snapshot_digest")
+            and proof.get("environment_digest")
+            == operation.normalized_action.get("environment_digest")
+        )
+    return False
 
 
 def select_checks(
@@ -92,26 +133,19 @@ def select_checks(
         documentation_only = bool(changed) and all(
             path.endswith((".md", ".txt", ".rst")) for path in changed
         )
-        if not documentation_only:
-            checks.append(
-                VerificationCheck(
-                    name="tests",
-                    agent="tester",
-                    stage="test",
-                    requires_process=True,
-                    instructions="Determine relevant tests from project rules and configuration. "
-                    "Add meaningful tests when needed, then run the minimal affected tests. "
-                    "Do not run an unrelated full suite. Report missing prerequisites as blocked, "
-                    "and cite the process IDs of commands actually run.",
-                )
-            )
         checks.append(
             VerificationCheck(
-                name="review",
-                agent="code-reviewer",
+                name="acceptance",
                 stage="review",
-                instructions="Review the changed files for actionable defects and inconsistencies. "
-                "Inspect relevant sources directly, do not edit, and cite dependency paths.",
+                executor="worker",
+                requires_process=not documentation_only,
+                instructions="Independently assess the changed acceptance unit and its actual "
+                "dependencies for actionable defects. Inspect existing focused test and validation "
+                "receipts; reuse unchanged, sufficient evidence. Execute only missing relevant "
+                "checks and cite real process IDs. Identify missing assertions as actionable "
+                "findings; do not edit source files or repeat broad review of unchanged code. "
+                "Missing coverage or environment is blocked, never passed. Report locations and "
+                "dependency paths. Keep this one check bounded to the requested acceptance unit.",
             )
         )
     return [
@@ -128,14 +162,16 @@ def select_checks(
 def invalidated(report: VerificationReport, changed: list[str]) -> bool:
     if not changed:
         return False
-    if report.process_ids:
-        return True
     dependencies = set(report.dependency_paths) | set(report.affected_paths)
     return not dependencies or bool(dependencies.intersection(changed))
 
 
 async def observed_dependencies(
-    database: Database, session_id: str, invocation_id: str
+    database: Database,
+    session_id: str,
+    invocation_id: str,
+    *,
+    evidence_artifact: tuple[str, str, int] | None = None,
 ) -> tuple[bool, list[str] | None]:
     async with database.engine.connect() as connection:
         values = list(
@@ -146,6 +182,7 @@ async def observed_dependencies(
             ).all()
         )
     observed, broad, paths = False, False, set()
+    artifact_ranges: list[tuple[int, int]] = []
     for value in values:
         for block in Message.model_validate(value).content_blocks:
             if (
@@ -154,7 +191,56 @@ async def observed_dependencies(
                 or block.data.get("status") != "success"
             ):
                 continue
-            if block.tool_name in {
+            if block.tool_name == "read_artifact" and evidence_artifact and block.text:
+                try:
+                    result = json.loads(block.text)
+                except ValueError:
+                    continue
+                identifier, digest, size = evidence_artifact
+                if (
+                    isinstance(result, dict)
+                    and result.get("artifact_id") == identifier
+                    and result.get("digest") == digest
+                    and result.get("total_chars") == size
+                    and isinstance(result.get("offset"), int)
+                    and 0 <= result["offset"] <= size
+                    and isinstance(result.get("text"), str)
+                ):
+                    end = result["offset"] + len(result["text"])
+                    if end <= size:
+                        artifact_ranges.append((result["offset"], end))
+            elif block.tool_name == "run_validation" and block.text:
+                observed = True
+                try:
+                    result = json.loads(block.text)
+                    process_identifier = (
+                        result.get("process_id") if isinstance(result, dict) else None
+                    )
+                    async with database.engine.connect() as connection:
+                        action = await connection.scalar(
+                            select(operations.c.snapshot_json["normalized_action"])
+                            .join(processes, processes.c.operation_id == operations.c.id)
+                            .where(
+                                processes.c.id == process_identifier,
+                                processes.c.snapshot_json["invocation_id"].as_string()
+                                == invocation_id,
+                                operations.c.status == "succeeded",
+                            )
+                        )
+                    declared = (
+                        action.get("closed_input_paths") if isinstance(action, dict) else None
+                    )
+                    if (
+                        isinstance(declared, list)
+                        and declared
+                        and all(isinstance(p, str) for p in declared)
+                    ):
+                        paths.update(declared)
+                    else:
+                        broad = True
+                except ValueError:
+                    broad = True
+            elif block.tool_name in {
                 "list_directory",
                 "search_files",
                 "search_content",
@@ -162,7 +248,6 @@ async def observed_dependencies(
                 "git_diff",
                 "git_log",
                 "run_shell",
-                "run_validation",
             }:
                 observed, broad = True, True
             elif block.tool_name == "read_file" and block.text:
@@ -173,6 +258,13 @@ async def observed_dependencies(
                 if isinstance(result, dict) and isinstance(result.get("path"), str):
                     observed = True
                     paths.add(result["path"])
+    covered = 0
+    for start, end in sorted(artifact_ranges):
+        if start > covered:
+            break
+        covered = max(covered, end)
+    if evidence_artifact and covered == evidence_artifact[2]:
+        observed, broad = True, True
     return observed, None if broad else sorted(paths)
 
 
@@ -187,6 +279,7 @@ async def validate_receipts(
     reusable_process_ids: frozenset[str] = frozenset(),
     expected_snapshot_digest: str | None = None,
     expected_capture_config_digest: str | None = None,
+    reusable_process_snapshots: dict[str, str] | None = None,
 ) -> tuple[VerificationReport, list[dict[str, Any]]]:
     report = enforce_check_requirement(check, report)
     if not report.process_ids:
@@ -311,7 +404,9 @@ async def validate_receipts(
                 )
             )
             if len(snapshots) == len(set(identifiers)) and all(
-                value["manifest"]["digest"] == expected_snapshot_digest for value in snapshots
+                value["manifest"]["digest"]
+                == (reusable_process_snapshots or {}).get(record.id, expected_snapshot_digest)
+                for value in snapshots
             ):
                 compatible.add(record.id)
     valid = len(records) == len(set(report.process_ids)) and all(
@@ -321,7 +416,9 @@ async def validate_receipts(
     )
     snapshots_valid = all(
         valid_snapshot_receipt(
-            record, by_operation.get(record.operation_id), expected_snapshot_digest
+            record,
+            by_operation.get(record.operation_id),
+            (reusable_process_snapshots or {}).get(record.id, expected_snapshot_digest),
         )
         for record in records
     )

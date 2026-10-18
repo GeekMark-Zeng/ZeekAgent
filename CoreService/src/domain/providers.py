@@ -52,9 +52,13 @@ def http_api_url(value: str) -> str:
 class ModelProfile(StrictModel):
     name: NonemptyString
     context_window_tokens: PositiveInt = Field(
-        description="Shared input/output window; reserves max_output_tokens before input checks.",
+        description="Shared input/output capacity; the declared output capacity is reserved "
+        "before dispatch.",
     )
-    max_output_tokens: PositiveInt
+    max_output_tokens: PositiveInt = Field(
+        description="Declared output capacity used directly while application token quotas "
+        "are disabled."
+    )
     vision: StrictBool = Field(
         description="User-declared image input capability; overrides static integration metadata."
     )
@@ -101,6 +105,7 @@ class ModelProfile(StrictModel):
 
     @property
     def input_token_limit(self) -> int:
+        """Minimum input allowance when requesting the full output capability."""
         return self.context_window_tokens - self.max_output_tokens
 
 

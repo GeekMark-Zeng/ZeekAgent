@@ -16,7 +16,6 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.serialization import canonical_json
 from zeekagent.domain.workflow_identity import dependency_digests
 from zeekagent.domain.workflow_resources import (
-    WorkflowDelegateBinding,
     WorkflowDependencies,
     WorkflowVersion,
 )
@@ -88,42 +87,6 @@ class WorkflowDependencyResolver:
                     if allowed_mcp:
                         result.agent_mcp.setdefault(name, []).append(selected[0])
                 result.agents[name] = binding
-                if "delegate_task" in node.tools:
-                    children: list[WorkflowDelegateBinding] = []
-                    for reference in binding.definition.sub_agents:
-                        child = resolve_reference(candidates, reference)
-                        if child is None or not child.enabled or child.definition.type != "sub":
-                            continue
-                        delegate_agent = bind_definition(child, candidates)
-                        if any(item.agent.id == delegate_agent.id for item in children):
-                            continue
-                        model = None
-                        fallbacks = []
-                        if delegate_agent.definition.model_ref:
-                            model = await self.models.resolve(
-                                workspace_id=workspace_id,
-                                turn_model=delegate_agent.definition.model_ref,
-                                turn_model_present=True,
-                                session_model=None,
-                            )
-                            seen = {model.model_ref}
-                            for reference in model.provider.fallback_model_refs:
-                                if reference in seen:
-                                    continue
-                                fallback = await self.models.resolve(
-                                    workspace_id=workspace_id,
-                                    turn_model=reference,
-                                    turn_model_present=True,
-                                    session_model=None,
-                                )
-                                seen.add(fallback.model_ref)
-                                fallbacks.append(fallback)
-                        children.append(
-                            WorkflowDelegateBinding(
-                                agent=delegate_agent, model=model, fallbacks=fallbacks
-                            )
-                        )
-                    result.delegates[name] = children
                 if node.model_ref is not None:
                     model = await self.models.resolve(
                         workspace_id=workspace_id,
@@ -224,12 +187,7 @@ class WorkflowDependencyResolver:
         captured_bytes = captured_files = 0
         for name, frozen_agent in result.agents.items():
             references = {
-                reference
-                for item in [
-                    frozen_agent,
-                    *(child.agent for child in result.delegates.get(name, [])),
-                ]
-                for reference in item.definition.skills
+                reference for item in [frozen_agent] for reference in item.definition.skills
             }
             result.skills[name] = []
             if not references:

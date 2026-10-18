@@ -131,7 +131,10 @@ async def nvidia_model(
     model_class: Any, parameters: dict[str, Any], http_client: Any, timeout_seconds: float
 ) -> Any:
     catalog = importlib.import_module("zeekagent.sdk_catalog" if __package__ else "sdk_catalog")
-    if version("langchain-nvidia-ai-endpoints") != catalog.SDK_PINNED_VERSIONS["chatnvidia"]:
+    if not any(
+        version("langchain-nvidia-ai-endpoints") == item["langchain-nvidia-ai-endpoints"]
+        for item in catalog.reviewed_version_sets("chatnvidia")
+    ):
         raise RuntimeError("The NVIDIA SDK version does not match its audited adapter.")
     module: Any = importlib.import_module("langchain_nvidia_ai_endpoints.chat_models")
     clients = importlib.import_module("langchain_nvidia_ai_endpoints._common")
@@ -150,8 +153,9 @@ async def nvidia_model(
         sync = clients._NVIDIASyncClient(**kwargs, model=None, is_hosted=False)
         async_client = clients._NVIDIAAsyncClient(**kwargs, model=None, is_hosted=False)
         for client in (sync, async_client):
-            if client.base_url != parameters["base_url"].rstrip("/"):
-                raise ValueError("The NVIDIA constructor changed the selected endpoint.")
+            # Recent SDKs append /v1 even to explicit proxy prefixes. Restore the
+            # authoritative base; the owner still validates the complete HTTP target.
+            client.base_url = parameters["base_url"].rstrip("/")
             client.get_session_fn = reject_sync
         async_client.get_async_session_fn = session_factory
         return sync, async_client
@@ -165,6 +169,8 @@ async def nvidia_model(
         os.environ["NVIDIA_APPEND_API_VERSION"] = "false"
         values = dict(parameters)
         values["max_completion_tokens"] = values.pop("max_tokens")
+        if "usage_telemetry_enabled" in model_class.model_fields:
+            values["usage_telemetry_enabled"] = False
         model = complete_usage_model(model_class)(
             **values,
             api_key="zeek-managed-credential",

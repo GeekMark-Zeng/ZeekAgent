@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import delete, insert, select, update
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
 from zeekagent.application.file_snapshot_records import publish_snapshot
 from zeekagent.application.working_copies import owned_thread
@@ -51,7 +52,10 @@ def advertised_task_tool(configuration: "RunConfiguration", name: str) -> bool:
 
 
 async def task_baseline(
-    tools: "FileToolMiddleware", accepted_task_ids: list[str] | None = None
+    tools: "FileToolMiddleware",
+    accepted_task_ids: list[str] | None = None,
+    *,
+    include_paths: list[str] | None = None,
 ) -> str:
     """Get the durable initial baseline while holding the shared file lock.
 
@@ -89,7 +93,9 @@ async def task_baseline(
                 409,
             )
     if base_id is None:
-        snapshot = await PipelineSnapshots(tools).capture(lock_held=True)
+        snapshot = await PipelineSnapshots(tools).capture(
+            lock_held=True, include_paths=tuple(include_paths or [])
+        )
         if snapshot is None:
             raise ServiceError(
                 ErrorCode.DEPENDENCY_CONFLICT, "A stable task baseline is unavailable.", 409
@@ -104,17 +110,21 @@ async def task_baseline(
                 )
             )
             await transaction.connection.execute(
-                insert(retention_pins).values(
+                sqlite_insert(retention_pins)
+                .values(
                     target_kind="snapshot",
                     target_id=base_id,
                     owner_kind="development",
                     owner_id=development_id,
                     reason="Stable development task read baseline",
                 )
+                .on_conflict_do_nothing()
             )
         if not accepted_task_ids:
             return base_id
-    return await dependency_baseline(tools, base_id, accepted_task_ids or [])
+    return await dependency_baseline(
+        tools, base_id, accepted_task_ids or [], include_paths=include_paths
+    )
 
 
 async def rebase_development_baseline(tools: "FileToolMiddleware") -> str:
@@ -215,7 +225,11 @@ async def helper_baseline(tools: "FileToolMiddleware") -> str:
 
 
 async def dependency_baseline(
-    tools: "FileToolMiddleware", base_id: str, accepted_task_ids: list[str]
+    tools: "FileToolMiddleware",
+    base_id: str,
+    accepted_task_ids: list[str],
+    *,
+    include_paths: list[str] | None = None,
 ) -> str:
     """Overlay only accepted, settled dependencies, never sibling work in progress."""
     assert tools.files is not None and tools.mutations is not None
@@ -238,7 +252,9 @@ async def dependency_baseline(
         )
     store = tools.mutations.writes.store
     control = CaptureControl(tools.settings.working_copies.prepare_timeout_seconds)
-    current = await PipelineSnapshots(tools).capture(lock_held=True)
+    current = await PipelineSnapshots(tools).capture(
+        lock_held=True, include_paths=tuple(include_paths or [])
+    )
     if current is None:
         raise ServiceError(
             ErrorCode.DEPENDENCY_CONFLICT, "The current source snapshot is unavailable.", 409
@@ -298,7 +314,11 @@ async def dependency_baseline(
 
 async def prepare_read_view(tools: "FileToolMiddleware") -> TaskReadView | None:
     configuration = tools.configuration
-    if configuration.parent_agent_binding is None or configuration.collaboration_mode == "none":
+    if configuration.parent_agent_binding is None or (
+        configuration.collaboration_mode == "none" and configuration.task_binding is None
+    ):
+        return None
+    if tools.files is None and configuration.task_binding is not None:
         return None
     if (
         configuration.development_id is None
@@ -325,6 +345,13 @@ async def prepare_read_view(tools: "FileToolMiddleware") -> TaskReadView | None:
     reference = SnapshotBlob.model_validate(saved["manifest"])
     control = CaptureControl(tools.settings.working_copies.prepare_timeout_seconds)
     manifest = await owned_thread(lambda: store.verify(reference), control)
+    if configuration.task_binding is not None:
+        from zeekagent.runtime.task_workspace import prepare_task_workspace
+
+        private_view = await prepare_task_workspace(tools, manifest)
+        if tools.instructions is not None:
+            tools.instructions.root = private_view.files.root
+        return private_view
     workspace = tools.files
     view = await owned_thread(
         lambda: TaskReadView(
@@ -333,7 +360,6 @@ async def prepare_read_view(tools: "FileToolMiddleware") -> TaskReadView | None:
             manifest,
             configuration.delegated_write_paths or [],
             control,
-            refresh_owned=False,
         ),
         control,
     )
@@ -441,6 +467,7 @@ async def authorize_task_tool(
     arguments: dict[str, Any],
     *,
     admitted_effect: bool = False,
+    publication_owner: Any = None,
 ) -> None:
     configuration = tools.configuration
     from zeekagent.runtime.mode_handoff_guard import guard_tool
@@ -453,7 +480,7 @@ async def authorize_task_tool(
     replay = await completed_shell_call(tools, arguments) if name == "run_shell" else False
     if not admitted_effect and not (scoped_command and replay):
         await guard_tool(tools, name, arguments)
-    if configuration.collaboration_mode == "none":
+    if configuration.collaboration_mode == "none" and configuration.task_binding is None:
         files = getattr(tools, "files", None)
         opaque = name in {"run_shell", "git_commit", "git_push", "git_pull"} or name in getattr(
             tools, "mcp_bindings", {}
@@ -494,6 +521,28 @@ async def authorize_task_tool(
         path = arguments.get("path")
         if not isinstance(path, str) or not path:
             raise ServiceError(ErrorCode.INVALID_REQUEST, "A nonempty file path is required.", 422)
+    if (
+        publication_owner is None
+        and not admitted_effect
+        and not replay
+        and name in {*WRITE_TOOLS, "run_shell"}
+    ):
+        active_call = tools.active_call.get()
+        previous = (
+            await tools.processes.operations.find_run_operation(
+                tools.run.id, active_call.logical_key
+            )
+            if active_call is not None
+            else None
+        )
+        completed = previous is not None and previous.status == "succeeded"
+        if not completed:
+            from zeekagent.runtime.module_pipeline_guard import authorize_module_write
+
+            paths = (
+                arguments.get("write_paths") if name == "run_shell" else [str(arguments["path"])]
+            )
+            await authorize_module_write(tools, paths if paths is not None else ["."])
     child = configuration.parent_agent_binding is not None
     if child:
         safe = set(HELPER_READ_TOOLS) - {"git_log"}
@@ -556,7 +605,37 @@ async def authorize_task_tool(
         if execution_epoch is not None:
             await require_execution(connection, development_id, tools.run.id, execution_epoch)
         if name in WRITE_TOOLS:
-            if tools.external_writes.handles(name, arguments):
+            if publication_owner is not None:
+                from zeekagent.domain.agent_tasks import AgentTask
+
+                owner = AgentTask.model_validate(publication_owner)
+                saved = await connection.scalar(
+                    select(agent_tasks.c.snapshot_json).where(
+                        agent_tasks.c.id == owner.id,
+                        agent_tasks.c.development_id == development_id,
+                    )
+                )
+                owned = [
+                    row
+                    for row in await records(connection, development_id, tools.files.root)
+                    if row["task_id"] == owner.id and row["path"] == arguments["path"]
+                ]
+                if (
+                    saved is None
+                    or saved["execution_epoch"] != owner.execution_epoch
+                    or saved["status"] in {"unknown", "cancelling"}
+                    or owner.contract.purpose != "implementation"
+                    or arguments["path"] not in owner.contract.writable_paths
+                    or len(owned) != 1
+                    or owned[0]["main_takeover"]
+                    or owned[0]["epoch"] != owner.execution_epoch
+                ):
+                    raise ServiceError(
+                        ErrorCode.PERMISSION_DENIED,
+                        "The original task no longer owns this publication.",
+                        403,
+                    )
+            elif tools.external_writes.handles(name, arguments):
                 if await has_active_files(connection, development_id, tools.files.root):
                     raise ServiceError(
                         ErrorCode.PERMISSION_DENIED,

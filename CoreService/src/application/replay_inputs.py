@@ -8,8 +8,7 @@ from langchain_core.messages import messages_to_dict
 from sqlalchemy import or_, select
 
 from zeekagent.application.artifacts import ArtifactService
-from zeekagent.builtin.agents import definitions
-from zeekagent.configuration.agent_mentions import requested_delegates
+from zeekagent.configuration.agent_mentions import requested_templates
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.resources import Message, UserInput
 from zeekagent.domain.runs import Run, RunConfiguration, RunInput
@@ -128,12 +127,8 @@ async def freeze_replay_input(
             )
             records = [message for message in records if message.invocation_id not in future_calls]
     blocks = list(original.content_blocks)
-    targets = list(configuration.forced_agent_ids)
-    known = set(definitions()) | {
-        name
-        for child in configuration.subagent_bindings
-        for name in (child.agent.id, child.agent.source.qualified_name, child.agent.definition.name)
-    }
+    targets = list(configuration.required_delegations)
+
     for message in records:
         if message.role != "user" or message.turn_id != run.turn_id:
             continue
@@ -147,8 +142,11 @@ async def freeze_replay_input(
         if value.kind == "steer":
             targets.extend(
                 identifier
-                for identifier in requested_delegates(
-                    value.input, configuration.subagent_bindings, known
+                for identifier in requested_templates(
+                    value.input,
+                    configuration.agent_binding.definition.delegation.template_refs
+                    if configuration.agent_binding
+                    else [],
                 )
                 if identifier not in targets
             )
@@ -171,7 +169,7 @@ async def freeze_replay_input(
         "message_sources": [source.model_dump(mode="json") for source in projected.message_sources],
         "source_aliases": projected.source_aliases,
         "input": original.model_dump(mode="json"),
-        "forced_agent_ids": targets,
+        "required_delegations": targets,
         "artifact_ids": sorted(
             {
                 block.artifact_id

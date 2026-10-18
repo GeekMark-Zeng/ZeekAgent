@@ -1,7 +1,5 @@
 """Context compression policy independent of provider and persistence implementations."""
 
-from typing import Annotated
-
 from pydantic import Field, model_validator
 
 from zeekagent.domain.models import PositiveInt, StrictModel
@@ -9,12 +7,9 @@ from zeekagent.domain.models import PositiveInt, StrictModel
 
 class ContextSettings(StrictModel):
     automatic_compression: bool = True
-    trigger_fraction: Annotated[float, Field(gt=0, lt=1)] = 0.85
     recent_turns: PositiveInt = 20
     fact_boundary_turns: PositiveInt = 50
     summary_model_ref: str | None = Field(default=None, min_length=1)
-    summary_max_output_tokens: PositiveInt = 2048
-    summary_chunk_tokens: PositiveInt = 8192
     tool_preview_chars: PositiveInt = 2000
     preview_ttl_seconds: PositiveInt = 1800
 

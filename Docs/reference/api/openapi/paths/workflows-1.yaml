@@ -209,7 +209,7 @@
                   prompt: Write a short note for the supplied topic.
                 score:
                   type: agent
-                  agent_ref: builtin:code-reviewer
+                  agent_ref: builtin:deepbuild
                   model_ref: provider:default
                   permission: workspace_readonly
                   tools: []
@@ -656,7 +656,7 @@
                     prompt: Write a short note for the supplied topic.
                   score:
                     type: agent
-                    agent_ref: builtin:code-reviewer
+                    agent_ref: builtin:deepbuild
                     model_ref: provider:default
                     permission: workspace_readonly
                     tools: []
@@ -867,7 +867,7 @@
                     prompt: Write a short note for the supplied topic.
                   score:
                     type: agent
-                    agent_ref: builtin:code-reviewer
+                    agent_ref: builtin:deepbuild
                     model_ref: provider:default
                     permission: workspace_readonly
                     tools: []

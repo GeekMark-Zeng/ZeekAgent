@@ -53,9 +53,32 @@ async def prepare_resolution_artifacts(
 ) -> ResolutionPreparation:
     prepared = ResolutionPreparation(request.result)
     if request.outcome != "confirmed_succeeded":
+        if request.outcome == "confirmed_not_executed" and operation.normalized_action.get(
+            "tool"
+        ) in {
+            "apply_publication_file",
+            "apply_task_changes",
+            "apply_command_changes",
+        }:
+            from zeekagent.application.publication_receipts import check_unexecuted_publication
+
+            try:
+                await check_unexecuted_publication(service, operation)
+            except ValueError as error:
+                raise ServiceError(ErrorCode.INVALID_REQUEST, str(error), 422) from None
         return prepared
     schema = "MCP result artifact"
     try:
+        if operation.normalized_action.get("tool") in {
+            "apply_task_changes",
+            "apply_publication_file",
+        }:
+            from zeekagent.application.publication_receipts import prepare_publication_receipt
+
+            schema = "Publication receipt"
+            prepared.files = await prepare_publication_receipt(service, operation, request.result)
+            prepared.result = prepared.files.result
+            return prepared
         if operation.normalized_action.get("tool") == "apply_command_changes":
             schema = "Command publication receipt"
             prepared.files, prepared.source_operation = await prepare_command_publication_receipt(

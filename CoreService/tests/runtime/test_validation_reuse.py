@@ -10,16 +10,20 @@ from zeekagent.runtime.pipeline_snapshots import PipelineSnapshots
 from zeekagent.runtime.verification_reuse import reusable_processes
 
 
-async def validation_run(execution, tmp_path, monkeypatch):
+async def validation_run(execution, tmp_path, monkeypatch, *, input_paths=None):
     import zeekagent.runtime.validation_tools as module
 
     runs, driver, *_ = execution
+    # Keep the explicit fixture input when the test base is inside an ignored checkout path.
+    driver.settings.working_copies.include = ["file.txt", "unrelated.txt"]
     session = await workspace_session(execution, tmp_path / "project", "deepbuild")
     captured = []
     original = module.ValidationTools.execute
 
     async def execute(self, *args, **kwargs):
         captured.append(self.tools)
+        if input_paths:
+            (self.tools.files.root / "unrelated.txt").write_text("Unrelated input.")
         return await original(self, *args, **kwargs)
 
     class Executor:
@@ -33,6 +37,8 @@ async def validation_run(execution, tmp_path, monkeypatch):
             return argv
 
         async def run(self, argv, cwd, sink, **kwargs):
+            if input_paths:
+                assert not (cwd / "unrelated.txt").exists()
             content = (cwd / "file.txt").read_bytes()
             await sink("stdout", content)
             return ProcessResult(0, "completed", content, b"")
@@ -41,7 +47,15 @@ async def validation_run(execution, tmp_path, monkeypatch):
     monkeypatch.setattr(module, "WorkspaceExecutor", Executor)
     monkeypatch.setattr(module, "sys", SimpleNamespace(platform="win32"))
     monkeypatch.setattr(module, "shell_command", lambda request: ["test-runner", request.command])
-    install_transport(execution, [("run_validation", {"command": "check"})])
+    install_transport(
+        execution,
+        [
+            (
+                "run_validation",
+                {"command": "check", **({"input_paths": input_paths} if input_paths else {})},
+            )
+        ],
+    )
     run = await accept(runs, session)
     await driver.execute(await runs.claim("validation-reuse"))
     assert (await runs.get(run.id)).status == "succeeded"
@@ -69,6 +83,10 @@ async def test_main_validation_is_offered_without_rerunning_the_fixed_input(
     assert candidate["stdout"] == "copy content"
     assert candidate["snapshot_digest"] == snapshot["digest"]
     assert candidate["exit_code"] == 0
+    monkeypatch.setattr(
+        "zeekagent.runtime.verification_reuse.environment_digest", lambda argv: "changed-runtime"
+    )
+    assert await reusable_processes(parent, snapshot) == {}
 
 
 async def test_validation_reuse_rejects_changed_input_capture_scope_and_another_agent(

@@ -15,6 +15,7 @@ from zeekagent.application.execution import ExecutionJournal
 from zeekagent.application.message_streams import MessageStreams
 from zeekagent.domain.contexts import ContextSource
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.model_budgets import requested_output_tokens
 from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.providers import ModelProfile
 from zeekagent.domain.resources import ContentBlock
@@ -28,13 +29,23 @@ from zeekagent.runtime.model_contract_diagnostics import (
     output_contract_diagnostic,
 )
 from zeekagent.runtime.native_tool_errors import record_native_tool_errors
+from zeekagent.runtime.output_measurement import OutputMeasurement, output_measurements
 from zeekagent.runtime.skill_context import observed_markers, observed_skills, observed_sources
 
 
 def public_blocks(message: AIMessage) -> list[ContentBlock]:
     blocks = []
     invalid = {call.get("id"): call for call in message.invalid_tool_calls}
-    for native_block in message.content_blocks:
+    native_blocks = list(message.content_blocks)
+    reasoning = message.additional_kwargs.get("reasoning_content")
+    if (
+        isinstance(reasoning, str)
+        and reasoning
+        and not any(block.get("type") == "reasoning" for block in native_blocks)
+    ):
+        # Some native v1 tool streams retain reasoning only in additional_kwargs.
+        native_blocks.insert(0, {"type": "reasoning", "reasoning": reasoning})
+    for native_block in native_blocks:
         block: dict[str, Any] = dict(native_block)
         kind = block.get("type")
         if kind == "text":
@@ -83,12 +94,14 @@ def reported_usage(message: AIMessage) -> Usage:
 @dataclass
 class ObservedModelCall:
     attempt_id: str
+    output_budget_tokens: int | None = None
     structured_output: bool = False
     message_id: str | None = None
     output: AIMessage | None = None
     completed: asyncio.Event = field(default_factory=asyncio.Event)
     completion_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     sealed: bool = False
+    measurement: OutputMeasurement | None = None
 
 
 class ModelObserver(AsyncCallbackHandler):
@@ -111,9 +124,6 @@ class ModelObserver(AsyncCallbackHandler):
         self.parent_attempt_id = parent_attempt_id
         self.source_ids = source_ids
         self.model_profiles = model_profiles or {}
-        self.input_limits = {
-            name: profile.input_token_limit for name, profile in self.model_profiles.items()
-        }
         self.message_sources: list[ContextSource] = []
         self.input_source_groups: dict[str, list[ContextSource]] = {}
         self.source_aliases: dict[str, str] = {}
@@ -134,14 +144,20 @@ class ModelObserver(AsyncCallbackHandler):
         parent_run_id: UUID | None = None,
         **kwargs: Any,
     ) -> None:
+        measurements = output_measurements(self.journal.database)
+        started = measurements.clock()
         if self.stream_outputs:
             await record_native_tool_errors(self, messages)
         model_ref = (kwargs.get("metadata") or {}).get("zeek_model_ref")
         parameters = kwargs.get("invocation_params") or {}
         estimate = estimate_input(messages, parameters)
-        contract = output_contract_diagnostic(parameters)
-        limit = self.input_limits.get(model_ref) if isinstance(model_ref, str) else None
-        if self.input_limits and limit is None:
+        contract = output_contract_diagnostic(parameters, messages)
+        profile = self.model_profiles.get(model_ref) if isinstance(model_ref, str) else None
+        output_budget = (
+            requested_output_tokens(profile, parameters) if profile is not None else None
+        )
+        limit = profile.context_window_tokens - output_budget if profile and output_budget else None
+        if self.model_profiles and limit is None:
             raise ServiceError(
                 ErrorCode.DEPENDENCY_CONFLICT, "The model has no frozen input limit.", 409
             )
@@ -156,7 +172,11 @@ class ModelObserver(AsyncCallbackHandler):
             model_ref=(kwargs.get("metadata") or {}).get("zeek_model_ref"),
         )
         call = ObservedModelCall(
-            attempt.id, structured_output=contract is not None, sealed=not self.stream_outputs
+            attempt.id,
+            output_budget_tokens=output_budget,
+            structured_output=contract is not None,
+            sealed=not self.stream_outputs,
+            measurement=measurements.start(attempt.id, self.invocation_id, started),
         )
         self.calls[str(run_id)] = call
         injection = current_memory.get()
@@ -185,6 +205,7 @@ class ModelObserver(AsyncCallbackHandler):
         message_sources = list(grouped.values())
         await self.contexts.capture(
             attempt.id,
+            output_budget_tokens=output_budget,
             model_profile=self.model_profiles.get(model_ref)
             if isinstance(model_ref, str)
             else None,
@@ -213,6 +234,26 @@ class ModelObserver(AsyncCallbackHandler):
                 *self.context_diagnostics,
                 *(injection.diagnostics if injection is not None else []),
                 estimate.diagnostic(),
+                *(
+                    [
+                        Diagnostic(
+                            code="model_output_budget",
+                            severity="info",
+                            message="The request output allowance differs from model capability; "
+                            "input capacity reserves the actual allowance, including reasoning.",
+                            details={
+                                "model_max_output_tokens": profile.max_output_tokens,
+                                "request_output_tokens": output_budget,
+                                "max_input_tokens": limit,
+                                "purpose": (kwargs.get("metadata") or {}).get(
+                                    "zeek_output_purpose", "agent"
+                                ),
+                            },
+                        )
+                    ]
+                    if profile is not None
+                    else []
+                ),
                 *([contract] if contract is not None else []),
                 *[
                     Diagnostic(
@@ -231,6 +272,29 @@ class ModelObserver(AsyncCallbackHandler):
         if self.stream_outputs:
             message = await self.streams.open(attempt.id, source_ids=source_ids)
             call.message_id = message.id
+
+    async def on_stream_event(self, event: Any, *, run_id: UUID, **kwargs: Any) -> None:
+        call = self.calls.get(str(run_id))
+        if call is not None and call.measurement is not None and isinstance(event, dict):
+            call.measurement.event(event)
+
+    async def on_llm_new_token(
+        self,
+        token: str | list[str | dict[str, Any]],
+        *,
+        run_id: UUID,
+        chunk: Any = None,
+        **kwargs: Any,
+    ) -> None:
+        call = self.calls.get(str(run_id))
+        if call is not None and call.measurement is not None:
+            message = getattr(chunk, "message", None)
+            if not isinstance(message, AIMessage) and isinstance(token, list):
+                message = AIMessage(content=token)
+            call.measurement.chunk(
+                message if isinstance(message, AIMessage) else None,
+                token if isinstance(token, str) else "",
+            )
 
     async def on_llm_end(
         self,
@@ -257,8 +321,14 @@ class ModelObserver(AsyncCallbackHandler):
                 return
             call.output = generation.message
             await self.journal.finish_attempt(
-                call.attempt_id, "succeeded", usage=reported_usage(call.output)
+                call.attempt_id,
+                "succeeded",
+                usage=reported_usage(call.output),
+                output_performance=call.measurement.finish(call.output)
+                if call.measurement
+                else None,
             )
+            output_measurements(self.journal.database).release(call.attempt_id)
             await self.contexts.usage(
                 call.attempt_id,
                 reported_usage(call.output),
@@ -288,6 +358,7 @@ class ModelObserver(AsyncCallbackHandler):
             await self.journal.finish_attempt(
                 call.attempt_id,
                 "cancelled" if cancelled else "failed",
+                output_performance=call.measurement.finish() if call.measurement else None,
                 error=Diagnostic(
                     code="model_cancelled" if cancelled else "model_error",
                     message="Model execution did not complete.",
@@ -303,23 +374,35 @@ class ModelObserver(AsyncCallbackHandler):
                     )
                 ),
             )
+            output_measurements(self.journal.database).release(call.attempt_id)
             call.completed.set()
 
     async def finalize(self, *, cancelled: bool = False) -> None:
+        errors: list[Exception] = []
+        # Settle every model attempt before sealing any output. One damaged message
+        # must not leave unrelated requests marked active after their graph exits.
         for call in self.calls.values():
-            async with call.completion_lock:
-                if not call.completed.is_set():
-                    await self.journal.finish_attempt(
-                        call.attempt_id,
-                        "cancelled" if cancelled else "failed",
-                        error=Diagnostic(
-                            code="model_interrupted",
-                            severity="error",
-                            message="The model stream closed before finalization.",
-                        ),
-                    )
-                    call.completed.set()
-            if not call.sealed:
+            try:
+                async with call.completion_lock:
+                    if not call.completed.is_set():
+                        await self.journal.finish_attempt(
+                            call.attempt_id,
+                            "cancelled" if cancelled else "failed",
+                            output_performance=call.measurement.finish()
+                            if call.measurement
+                            else None,
+                            error=Diagnostic(
+                                code="model_interrupted",
+                                severity="error",
+                                message="The model stream closed before finalization.",
+                            ),
+                        )
+                        output_measurements(self.journal.database).release(call.attempt_id)
+                        call.completed.set()
+            except Exception as error:
+                errors.append(error)
+        for call in self.calls.values():
+            if call.completed.is_set() and not call.sealed:
                 try:
                     await self.streams.seal(
                         call.attempt_id,
@@ -327,5 +410,11 @@ class ModelObserver(AsyncCallbackHandler):
                     )
                 except ServiceError as error:
                     if call.message_id is not None or error.code != ErrorCode.RESOURCE_NOT_FOUND:
-                        raise
+                        errors.append(error)
+                        continue
+                except Exception as error:
+                    errors.append(error)
+                    continue
                 call.sealed = True
+        if errors:
+            raise errors[0]

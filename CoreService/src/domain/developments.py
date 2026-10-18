@@ -5,6 +5,7 @@ from typing import Literal
 from pydantic import Field
 
 from zeekagent.domain.models import StrictModel
+from zeekagent.domain.module_pipeline_state import ModulePipelineState
 
 DevelopmentAction = Literal["auto", "new", "continue"]
 DevelopmentStatus = Literal[
@@ -33,6 +34,9 @@ class Development(StrictModel):
     updated_at: str
     completed_at: str | None = None
     baseline_refresh_required: bool = False
+    module_pipeline: ModulePipelineState | None = None
+    automatic_repair_limit: int | None = Field(default=None, ge=0, le=3)
+    automatic_repair_receipts: list[str] = Field(default_factory=list, max_length=3)
 
 
 class DevelopmentAdmission(StrictModel):

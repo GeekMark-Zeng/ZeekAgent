@@ -45,7 +45,7 @@ def cloudflare_model(
         def bind_tools(self, tools: Any, **kwargs: Any) -> Any:
             return self.bind(tools=[convert_tool(tool) for tool in tools], **kwargs)
 
-        def _create_openai_stream_chunk(self, chunk: Any) -> Any:
+        def _create_openai_stream_chunk(self, chunk: Any, **kwargs: Any) -> Any:
             return state.project(chunk)
 
         async def _astream(self, *args: Any, **kwargs: Any) -> Any:

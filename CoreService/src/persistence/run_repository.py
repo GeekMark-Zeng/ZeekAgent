@@ -61,6 +61,33 @@ def run_record(row: RowMapping) -> Run:
     return Run.model_validate(row["snapshot_json"])
 
 
+async def read_run(connection: AsyncConnection, run_id: str) -> Run:
+    """Reconstruct missing stopped-run diagnostics from the current root execution."""
+    from zeekagent.domain.execution import Attempt
+    from zeekagent.persistence.execution_tables import attempts, invocations
+
+    run = run_record(await run_row(connection, run_id))
+    if run.reason or run.status not in {"paused", "failed"}:
+        return run
+    snapshot = await connection.scalar(
+        select(attempts.c.snapshot_json)
+        .join(invocations, attempts.c.invocation_id == invocations.c.id)
+        .where(
+            attempts.c.run_id == run.id,
+            attempts.c.kind == "graph",
+            invocations.c.parent_id.is_(None),
+            invocations.c.generation == run.generation,
+        )
+        .order_by(attempts.c.ordinal.desc())
+        .limit(1)
+    )
+    if snapshot:
+        attempt = Attempt.model_validate(snapshot)
+        if attempt.status == "failed" and attempt.error:
+            return run.model_copy(update={"reason": attempt.error.message})
+    return run
+
+
 def check_identity(run: Run, *, version: int | None = None, generation: int | None = None) -> None:
     if version is not None and run.version != version:
         raise ServiceError(
@@ -136,9 +163,14 @@ async def transition(
     elapsed_ms: int | None = None,
     clock_epoch: str | None = None,
     clock_last_ns: int | None = None,
+    allow_terminal_recovery: bool = False,
 ) -> Run:
     run = run_record(row)
-    if status not in TRANSITIONS[run.status]:
+    if status not in TRANSITIONS[run.status] and not (
+        allow_terminal_recovery
+        and run.status in {"failed", "cancelled"}
+        and status == "recovery_required"
+    ):
         raise ServiceError(
             ErrorCode.DEPENDENCY_CONFLICT,
             f"Cannot transition a run from {run.status} to {status}.",
@@ -154,7 +186,7 @@ async def transition(
     owns_slot = row["slot_session_id"] is not None or status == "running"
     updated = await save_run(
         transaction,
-        run.model_copy(update={"status": status, "elapsed_ms": elapsed}),
+        run.model_copy(update={"status": status, "reason": reason, "elapsed_ms": elapsed}),
         active_since=now.isoformat() if status == "running" else None,
         worker_owner=worker_owner,
         clock_epoch=clock_epoch,

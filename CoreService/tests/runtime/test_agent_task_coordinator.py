@@ -45,8 +45,186 @@ async def repository(tmp_path):
 
 def contract(name):
     return AgentTaskContract(
-        task=name, acceptance_criteria=["A verified result"], writable_paths=[name + ".py"]
+        task=name,
+        acceptance_criteria=["A verified result"],
+        writable_paths=[name + ".py"],
+        title="Focused task",
+        purpose="implementation",
     )
+
+
+def verification_contract(name):
+    return AgentTaskContract(
+        task=name,
+        acceptance_criteria=["Verify the fixed module inputs"],
+        title="tester",
+        purpose="verification",
+    )
+
+
+async def test_contract_conflict_requires_clarification_without_restarting_the_task(repository):
+    task = await repository.create("conflict", contract("conflict"), "run-1", 1)
+    task = await repository.change(
+        task.id, task.revision, status="blocked", result={"reason": "contract_conflict"}
+    )
+    executed = AsyncMock()
+    coordinator = AgentTaskCoordinator(repository, executed, run_id="run-1", generation=1)
+    with pytest.raises(ServiceError, match="clarification"):
+        await coordinator.reply(task.id, task.revision, "resume", "")
+    assert await repository.get(task.id) == task
+    executed.assert_not_awaited()
+
+
+async def test_build_continuation_dispatches_readonly_tasks_and_keeps_writers_queued(repository):
+    writer = await repository.create("writer", contract("writer"), "run-1", 1)
+    unmanaged = await repository.create("helper", verification_contract("helper"), "run-1", 1)
+    unsafe = await repository.create(
+        "unsafe", contract("unsafe"), "run-1", 1, managed_by="verification"
+    )
+    check = await repository.create(
+        "module-check", verification_contract("check"), "run-1", 1, managed_by="verification"
+    )
+    executed = []
+
+    async def execute(task):
+        executed.append(task.id)
+        return {"status": "succeeded"}
+
+    coordinator = AgentTaskCoordinator(repository, execute, run_id="run-2", generation=2)
+    coordinator.scheduling_enabled = False
+    coordinator.allow_verification = True
+    try:
+        await coordinator.restore()
+        assert check.id in coordinator.workers
+        await coordinator.workers[check.id]
+        assert set(executed) == {check.id, unmanaged.id}
+        completed = await repository.get(check.id)
+        assert (completed.status, completed.run_id, completed.generation) == (
+            "succeeded",
+            "run-2",
+            2,
+        )
+        for pending in (writer, unsafe):
+            assert (await repository.get(pending.id)).status == "queued"
+    finally:
+        await coordinator.close(cancelled=True)
+    assert not coordinator.scheduling_enabled
+    assert not coordinator.allow_verification
+
+
+async def test_verification_permission_revoked_before_reserved_worker_enters(repository):
+    execute = AsyncMock(return_value={"status": "succeeded"})
+    coordinator = AgentTaskCoordinator(repository, execute, run_id="run-1", generation=1)
+    coordinator.scheduling_enabled = False
+    coordinator.allow_verification = True
+    try:
+        check = await coordinator.start(
+            "module-check", verification_contract("check"), managed_by="verification"
+        )
+        assert check.id in coordinator.workers
+        coordinator.allow_verification = False
+        await coordinator.workers[check.id]
+        assert (await repository.get(check.id)).status == "queued"
+        execute.assert_not_awaited()
+    finally:
+        await coordinator.close(cancelled=True)
+
+
+@pytest.mark.parametrize(
+    "has_pipeline,managed_by,writes,allowed",
+    [
+        (True, "verification", [], True),
+        (True, "coordinator", [], True),
+        (True, "verification", ["app.py"], False),
+        (False, "verification", [], True),
+    ],
+)
+async def test_build_tool_admission_allows_readonly_tasks_and_denies_source_writers(
+    repository, tmp_path, monkeypatch, has_pipeline, managed_by, writes, allowed
+):
+    configuration = SimpleNamespace(
+        development_id=repository.development_id,
+        limits={},
+        collaboration_mode="deepbuild",
+        execution_definition=SimpleNamespace(delegation=SimpleNamespace(enabled=True)),
+    )
+    parent = SimpleNamespace(
+        journal=SimpleNamespace(database=repository.database),
+        configuration=configuration,
+        run=SimpleNamespace(id="run-1", generation=1),
+        files=ReadOnlyFiles(tmp_path),
+        file_lock=asyncio.Lock(),
+        has_module_pipeline=has_pipeline,
+    )
+    delegation = SimpleNamespace(
+        driver=SimpleNamespace(task_scheduler=SimpleNamespace(attach=Mock(), notify=AsyncMock())),
+        parent=parent,
+        configuration=configuration,
+        capacity=asyncio.Semaphore(1),
+        select=lambda name: SimpleNamespace(
+            agent=SimpleNamespace(definition=SimpleNamespace(name=name))
+        ),
+    )
+    tools = AgentTaskTools(delegation)
+    request = verification_contract("check").model_copy(
+        update={"writable_paths": writes, "purpose": "implementation" if writes else "verification"}
+    )
+    saved = await repository.create("saved", request, "run-1", 1, managed_by=managed_by)
+    admission = AsyncMock(return_value=saved)
+    monkeypatch.setattr(tools.coordinator, "start", admission)
+    monkeypatch.setattr(
+        "zeekagent.runtime.task_bindings.prepare_binding",
+        AsyncMock(return_value=SimpleNamespace(model_dump=lambda **kwargs: {})),
+    )
+    if allowed:
+        result = await tools.start(
+            FileMutationCall(logical_key="new-check"),
+            request.model_dump(mode="json"),
+            baseline_snapshot_id="fixed-input",
+            managed_by=managed_by,
+        )
+        assert result["task_id"] == saved.id
+        assert result["writable_paths"] == []
+    else:
+        with pytest.raises(ServiceError) as error:
+            await tools.start(
+                FileMutationCall(logical_key="new-check"),
+                request.model_dump(mode="json"),
+                baseline_snapshot_id="fixed-input",
+                managed_by=managed_by,
+            )
+        assert error.value.code == ErrorCode.PERMISSION_DENIED
+        admission.assert_not_awaited()
+
+
+async def test_independent_checks_do_not_jump_ahead_of_older_work_by_role(repository):
+    entered, release = asyncio.Queue(), asyncio.Queue()
+
+    async def execute(task):
+        await entered.put(task.contract.task)
+        await release.get()
+        return {"status": "succeeded"}
+
+    coordinator = AgentTaskCoordinator(
+        repository, execute, run_id="run-1", generation=1, capacity=1
+    )
+    coordinator.scheduling_enabled = False
+    await coordinator.start("oldest", contract("oldest"))
+    for index in range(5):
+        await coordinator.start(
+            "module-check-" + str(index),
+            verification_contract(f"check-{index}"),
+            managed_by="verification",
+        )
+    coordinator.scheduling_enabled = True
+    try:
+        await coordinator.restore()
+        assert await asyncio.wait_for(entered.get(), 2) == "oldest"
+        for index in range(3):
+            await release.put(None)
+            assert await asyncio.wait_for(entered.get(), 2) == f"check-{index}"
+    finally:
+        await coordinator.close(cancelled=True)
 
 
 @pytest.mark.parametrize("request_kind", ["replay", "mismatch", "new"])
@@ -57,7 +235,10 @@ async def test_task_handle_replay_does_not_repeat_workspace_admission(
     saved = await repository.create("same-call", original, "run-1", 1)
     saved = await repository.change(saved.id, saved.revision, status="accepted")
     configuration = SimpleNamespace(
-        development_id=repository.development_id, limits={}, collaboration_mode="ultrabuild"
+        development_id=repository.development_id,
+        limits={},
+        collaboration_mode="ultrabuild",
+        execution_definition=SimpleNamespace(delegation=SimpleNamespace(enabled=True)),
     )
     parent = SimpleNamespace(
         journal=SimpleNamespace(database=repository.database),
@@ -74,6 +255,10 @@ async def test_task_handle_replay_does_not_repeat_workspace_admission(
         select=lambda name: SimpleNamespace(
             agent=SimpleNamespace(definition=SimpleNamespace(name=name))
         ),
+    )
+    monkeypatch.setattr(
+        "zeekagent.runtime.task_bindings.prepare_binding",
+        AsyncMock(return_value=SimpleNamespace(model_dump=lambda **kwargs: {})),
     )
     tools = AgentTaskTools(delegation)
     blocked_admission = AsyncMock(
@@ -271,6 +456,7 @@ async def test_replayed_start_does_not_launch_a_second_child(repository):
     coordinator = AgentTaskCoordinator(repository, execute, run_id="run-1", generation=1)
     first = await coordinator.start("same-call", contract("one"))
     replay = await coordinator.start("same-call", contract("one"))
+    await coordinator.workers[first.id]
     await coordinator.close(cancelled=False)
     assert first.id == replay.id
     assert calls == [first.id]
@@ -485,3 +671,27 @@ async def test_reaccepting_main_owned_output_invalidates_dependents_without_resu
         await coordinator.reply(first.id, first.revision, "resume", "Cannot revive previous child")
     assert first.execution_epoch == 1
     await coordinator.close(cancelled=False)
+
+
+async def test_failed_task_retains_the_public_error_code_without_private_details(repository):
+    async def fail(task):
+        raise ServiceError(
+            ErrorCode.PERMISSION_DENIED,
+            "The attachment is outside this turn.",
+            403,
+            details={"private_content": "must not be disclosed"},
+        )
+
+    coordinator = AgentTaskCoordinator(repository, fail, run_id="run-1", generation=1)
+    try:
+        task = await coordinator.start(
+            "failure-feedback", verification_contract("Inspect attachment")
+        )
+        await coordinator.workers[task.id]
+        failed = await repository.get(task.id)
+        assert failed.status == "failed"
+        assert failed.result["error"]["code"] == "permission_denied"
+        assert failed.result["error"]["message"] == "The attachment is outside this turn."
+        assert "must not be disclosed" not in str(failed.result)
+    finally:
+        await coordinator.close(cancelled=True)

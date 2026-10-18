@@ -5,7 +5,6 @@ import os
 from pathlib import Path
 from typing import Any
 
-from langchain_core.tools import StructuredTool
 from pydantic import JsonValue
 from sqlalchemy import select
 
@@ -42,6 +41,7 @@ from zeekagent.runtime.external_reads import (
     sensitive_path,
 )
 from zeekagent.runtime.human_tools import review_operation
+from zeekagent.runtime.tool_contracts import create_runtime_tool
 from zeekagent.security.permissions import ActionFacts
 
 EXTERNAL_WRITE_NAMES = frozenset({"write_file", "edit_file", "delete_file"})
@@ -63,10 +63,11 @@ class ExternalWrites(ExternalReads):
                 for limit in self.parent.frozen.limits("frozen")
             ):
                 self.parent.tools.append(
-                    StructuredTool.from_function(
+                    create_runtime_tool(
                         coroutine=self.parent.executor(name),
                         name=name,
                         args_schema=schema,
+                        external_paths=True,
                         description="Modify an absolute external file within full ceilings. "
                         "Existing files require expected_digest; "
                         "null requires an absent file. write_file supports UTF-8/base64. "

@@ -1,4 +1,4 @@
-"""Intent output budgets allow structured replies without overriding frozen limits."""
+"""Intent requests use declared model capacity and preserve frozen model selection."""
 
 import json
 
@@ -66,7 +66,9 @@ async def test_default_intent_budget_leaves_room_for_the_structured_decision(exe
     async def respond(payload):
         if len(requests) == 1:
             limit = payload.get("max_completion_tokens", payload.get("max_tokens", 0))
-            return reasoning_only_stream(limit) if limit <= 512 else json_stream(decision())
+            value = decision()
+            value.pop("task_constraint")
+            return reasoning_only_stream(limit) if limit <= 512 else json_stream(value)
         return chat_stream()
 
     transport(execution, respond)
@@ -84,10 +86,10 @@ async def test_default_intent_budget_leaves_room_for_the_structured_decision(exe
 
 
 @pytest.mark.parametrize(
-    "stage_limit,model_limit,expected", [(512, 8192, 512), (4096, 128, 128), (16000, 32000, 16000)]
+    "model_limit,expected", [(8192, 8192), (128, 128), (32000, 32000)]
 )
-async def test_explicit_and_model_output_caps_stay_frozen(
-    execution, tmp_path, stage_limit, model_limit, expected
+async def test_intent_model_capacity_stays_frozen_after_settings_change(
+    execution, tmp_path, model_limit, expected
 ):
     runs, driver, _, requests, path, document = execution
     session = await workspace_session(execution, tmp_path / "project")
@@ -99,7 +101,6 @@ async def test_explicit_and_model_output_caps_stay_frozen(
     )
     document["settings"]["pipeline"] = {
         "intent": "always",
-        "intent_max_output_tokens": stage_limit,
     }
     path.write_text(json.dumps(document), encoding="utf-8")
 
@@ -112,16 +113,14 @@ async def test_explicit_and_model_output_caps_stay_frozen(
         TurnCreate(input={"content_blocks": [{"type": "text", "text": "Continue."}]}),
         "intent-budget-explicit",
     )
-    document["settings"]["pipeline"]["intent_max_output_tokens"] = 4096
     document["providers"]["test"]["definition"]["model_profiles"][0]["max_output_tokens"] = 8192
     path.write_text(json.dumps(document), encoding="utf-8")
     await driver.execute(await runs.claim("intent-budget"))
     run = await runs.get(accepted.body["run_id"])
     assert run.status == "failed"
     phase = next(item for item in run.phases if item.phase == "intent")
-    assert "output token budget" in phase.reason
-    assert phase.details["error"]["details"]["stage"] == "intent"
-    assert phase.details["error"]["details"]["reason"] == "output_budget_exhausted"
-    assert len(requests) == 1
+    assert "declared output capacity" in phase.reason
+    assert phase.details["error"]["details"]["reason"] == "response_truncated"
+    assert len(requests) == 2
     assert requests[0].get("max_completion_tokens", requests[0].get("max_tokens")) == expected
-    assert (await runs.configuration(run.id)).pipeline["intent_max_output_tokens"] == stage_limit
+    assert (await runs.configuration(run.id)).model_binding.profile.max_output_tokens == model_limit

@@ -12,10 +12,10 @@ import httpx
 from langchain.agents.middleware import AgentMiddleware, AgentState, ModelRequest, ModelResponse
 from langchain.agents.middleware.types import ToolCallRequest
 from langchain_core.messages import ToolCall, ToolMessage
-from langchain_core.tools import BaseTool, StructuredTool
+from langchain_core.tools import BaseTool
 from langgraph.errors import GraphInterrupt
 from langgraph.types import Command
-from pydantic import Field, field_validator
+from pydantic import Field, ValidationError, field_validator
 from sqlalchemy import select
 
 from zeekagent.application.approval_editing import editable_review
@@ -71,6 +71,7 @@ from zeekagent.persistence.working_copy_tables import working_copies
 from zeekagent.persistence.workspace_git import CaptureControl
 from zeekagent.runtime.agent_policy import AgentPolicy
 from zeekagent.runtime.artifact_tools import read_artifact
+from zeekagent.runtime.cleanup import complete_cleanup
 from zeekagent.runtime.event_projection import GraphEventProjection
 from zeekagent.runtime.external_reads import READ_NAMES, ExternalReads
 from zeekagent.runtime.external_writes import EXTERNAL_WRITE_NAMES, ExternalWrites
@@ -92,6 +93,8 @@ from zeekagent.runtime.task_file_policy import (
     prepare_read_view,
 )
 from zeekagent.runtime.task_read_view import TaskReadView
+from zeekagent.runtime.tool_contracts import create_runtime_tool
+from zeekagent.runtime.tool_validation import tool_validation_message
 from zeekagent.runtime.web_tools import WebTools
 from zeekagent.runtime.workflow_guidance import guard_proposal, workflow_in_progress
 from zeekagent.security.permissions import ActionFacts, HardLimit, PermissionPolicy
@@ -188,6 +191,14 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
         )
 
     async def prepare(self) -> None:
+        self.has_module_pipeline = False
+        if self.configuration.development_id:
+            from zeekagent.persistence.module_pipeline import load_pipeline
+
+            async with self.journal.database.engine.connect() as connection:
+                self.has_module_pipeline = (
+                    await load_pipeline(connection, self.configuration.development_id)
+                ) is not None
         await current_permissions(
             self.resolver,
             self.run.session_id,
@@ -196,7 +207,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             for binding in self.mcp_bindings.values():
                 if self.mcp.eligible(binding):
                     self.tools.append(
-                        StructuredTool.from_function(
+                        create_runtime_tool(
                             coroutine=self.executor(binding.tool.id),
                             name=binding.tool.id,
                             description=(
@@ -223,12 +234,13 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                 for limit in self.frozen.limits("frozen")
             ):
                 self.tools.append(
-                    StructuredTool.from_function(
+                    create_runtime_tool(
                         coroutine=self.executor("use_skill"),
                         name="use_skill",
                         description="Load an available skill's complete instructions and resource "
                         "paths. This does not grant tool permissions.",
                         args_schema=UseSkillInput,
+                        examples=[{"name": str(self.configuration.skills[0]["id"])}],
                     )
                 )
         for name, description, web_schema in (
@@ -257,7 +269,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                 for limit in self.frozen.limits("frozen")
             ):
                 self.tools.append(
-                    StructuredTool.from_function(
+                    create_runtime_tool(
                         coroutine=self.executor(name),
                         name=name,
                         description=description,
@@ -269,7 +281,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             for limit in self.frozen.limits("frozen")
         ):
             self.tools.append(
-                StructuredTool.from_function(
+                create_runtime_tool(
                     coroutine=self.executor("ask_user"),
                     name="ask_user",
                     description="Ask the user a question and durably wait for a textual answer. "
@@ -291,7 +303,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                     for limit in self.frozen.limits("frozen")
                 ):
                     self.tools.append(
-                        StructuredTool.from_function(
+                        create_runtime_tool(
                             coroutine=self.executor(name),
                             name=name,
                             description="Read an absolute local path within granted scope."
@@ -299,6 +311,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                             "Search patterns use path as root. "
                             "read_file also accepts declared skill:// resources.",
                             args_schema=read_schema,
+                            external_paths=True,
                         )
                     )
             return
@@ -324,6 +337,21 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             execution_mode=self.configuration.execution_mode,
         )
         self.read_view = await prepare_read_view(self)
+        if self.configuration.task_binding is not None and self.read_view is not None:
+            self.mutations = FileMutationService(
+                self.mutations.operations,
+                self.settings,
+                FileWrites(self.read_view.files, self.mutations.writes.store),
+                self.run,
+                self.observer.invocation_id,
+                execution_mode=self.configuration.execution_mode,
+                task_context={
+                    "task_candidate": True,
+                    "delegation_task_id": self.configuration.delegation_task_id,
+                    "delegation_epoch": self.configuration.delegation_epoch,
+                    "task_baseline_snapshot_id": self.configuration.baseline_snapshot_id,
+                },
+            )
         if self.configuration.collaboration_mode != "none":
             from zeekagent.runtime.validation_tools import (
                 VALIDATION_DESCRIPTION,
@@ -349,7 +377,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                 for limit in self.frozen.limits("frozen")
             ):
                 self.tools.append(
-                    StructuredTool.from_function(
+                    create_runtime_tool(
                         coroutine=self.executor("run_validation"),
                         name="run_validation",
                         description=VALIDATION_DESCRIPTION,
@@ -461,7 +489,11 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             (
                 "run_shell",
                 "Run a noninteractive command in the session's selected execution backend. "
-                "Use program and argv to launch a program directly without shell parsing. "
+                "Choose exactly one command form: program plus argv for direct execution "
+                '(for example {"program":"node","argv":["--version"],"write_paths":[]}), '
+                "or command for "
+                "shell text. argv contains arguments only, never the program name; "
+                "do not supply argv alone or combine command with program. "
                 "On Windows builds, write_paths=[] runs in a disposable input snapshot and "
                 "discards file effects, safely alongside developers. A finite write_paths list "
                 "publishes only exact main-owned files after successful execution and conflict "
@@ -519,7 +551,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                 for limit in self.frozen.limits("frozen")
             ):
                 self.tools.append(
-                    StructuredTool.from_function(
+                    create_runtime_tool(
                         coroutine=self.executor(name),
                         name=name,
                         description=description,
@@ -661,7 +693,11 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                 result = await self.mutations.execute(
                     name,
                     arguments,
-                    copy,
+                    copy.model_copy(
+                        update={"root_path": str(self.read_view.files.root), "kind": "snapshot"}
+                    )
+                    if self.configuration.task_binding is not None and self.read_view is not None
+                    else copy,
                     call,
                     control,
                     lambda: self.authorize(name, arguments),
@@ -714,8 +750,15 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
 
         return execute
 
-    async def authorize(self, name: str, arguments: dict[str, Any]) -> None:
-        await authorize_task_tool(self, name, arguments)
+    async def authorize(
+        self, name: str, arguments: dict[str, Any], *, publication_owner: Any = None
+    ) -> None:
+        from zeekagent.runtime.task_constraint_intent import resolve_effect_scope
+        from zeekagent.runtime.task_scope_guard import guard_effect
+
+        await resolve_effect_scope()
+        await guard_effect(self, name, arguments)
+        await authorize_task_tool(self, name, arguments, publication_owner=publication_owner)
         if name in self.mcp_bindings and self.mcp is not None:
             if name not in {tool.name for tool in self.tools}:
                 raise ServiceError(
@@ -754,7 +797,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                 raise ServiceError(
                     ErrorCode.PERMISSION_DENIED, "The shell tool is not registered.", 403
                 )
-            await self.shell.authorize()
+            await self.shell.authorize(task_snapshot=isinstance(arguments.get("write_paths"), list))
             return
         skill_read = (
             name == "read_file"
@@ -860,6 +903,15 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             current = run_record(await run_row(connection, self.run.id))
         require_running(current, self.run.generation)
         if current.pending_input_ids:
+            if self.configuration.delegation_task_id is not None:
+                from zeekagent.persistence.task_scope_admission import TaskScopeDenied
+                from zeekagent.runtime.task_scope_guard import current_scope, suspend_child
+
+                constraint = await current_scope(self)
+                if constraint is not None:
+                    suspend_child(
+                        TaskScopeDenied("The parent is resolving new user scope.", constraint)
+                    )
             active = self.active_call.get()
             workflow_active = self.configuration.tracks_workflow_guidance and (
                 await workflow_in_progress(self.journal.database, self.run)
@@ -895,6 +947,8 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
         handler: Callable[[ModelRequest[Any]], Awaitable[ModelResponse[Any]]],
     ) -> ModelResponse[Any]:
         await self.projection.settle_completed()
+        if request.state.get("zeek_finish_input_id"):
+            return await handler(request.override(tools=[]))
         if self.instructions is not None:
             request = request.override(
                 system_message=await self.instructions.system(
@@ -921,6 +975,9 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
         from zeekagent.runtime.session_capability import apply_session_capability
 
         request = await apply_session_capability(self, request)
+        from zeekagent.runtime.task_scope_guard import apply_scope_capability
+
+        request = await apply_scope_capability(self, request)
         request = await apply_shell_capability(self, request, limit)
         if self.configuration.collaboration_mode != "none":
             request = request.override(
@@ -933,6 +990,24 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             )
         if self.read_view is None:
             request = await append_project_context(self, request)
+        else:
+            from langchain_core.messages import SystemMessage
+
+            from zeekagent.runtime.task_contract_guidance import PRIVATE_INPUT_GUIDANCE
+
+            blocks = (
+                [dict(block) for block in request.system_message.content_blocks]
+                if request.system_message
+                else []
+            )
+            request = request.override(
+                system_message=SystemMessage(
+                    content=[*blocks, {"type": "text", "text": PRIVATE_INPUT_GUIDANCE}],
+                    additional_kwargs=dict(request.system_message.additional_kwargs)
+                    if request.system_message is not None
+                    else {},
+                )
+            )
         return await handler(request)
 
     async def abefore_model(self, state: AgentState[Any], runtime: Any) -> dict[str, Any] | None:
@@ -1083,6 +1158,11 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
         suspended = False
         failure_data: dict[str, Any] = {}
         try:
+            from zeekagent.runtime.user_decisions import guard_completion_tool
+
+            await guard_completion_tool(
+                self.journal.database, self.run, call["name"], state.logical_key
+            )
             if (
                 self.configuration.inline_workflow_guidance
                 or self.configuration.tracks_workflow_guidance
@@ -1100,6 +1180,12 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                         apply_pending=self.configuration.inline_workflow_guidance,
                     )
             if self.private_read_tool(call["name"]):
+                from zeekagent.runtime.task_contract_guidance import private_read_arguments
+
+                assert self.files is not None
+                arguments = private_read_arguments(self.files.root, call["name"], call["args"])
+                call = {**call, "args": arguments}
+                request = request.override(tool_call=call)
                 async with self.file_lock:
                     await self.authorize(call["name"], call["args"])
                     if not (
@@ -1129,16 +1215,34 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             cancelled = True
             raise
         except (ServiceError, OSError, ValueError) as error:
+            from zeekagent.persistence.task_scope_admission import TaskScopeDenied
+            from zeekagent.runtime.task_scope_guard import suspend_child
+
+            if (
+                isinstance(error, TaskScopeDenied)
+                and self.configuration.delegation_task_id is not None
+            ):
+                cancelled = suspended = True
+                suspend_child(error)
             if isinstance(error, ServiceError) and error.details.get("recovery_required"):
                 raise
             text = (
                 error.message
                 if isinstance(error, ServiceError)
+                else tool_validation_message(error)
+                if isinstance(error, ValidationError)
                 else "The file operation could not complete."
             )
             if isinstance(error, ServiceError) and "validation_blocker" in error.details:
                 failure_data = {"validation_blocker": error.details["validation_blocker"]}
                 text = canonical_json({"error": error.code, "message": text, **failure_data})
+            elif isinstance(error, ServiceError) and (
+                "allowed_actions" in error.details
+                or error.details.get("reason") == "command_inputs_unavailable"
+            ):
+                text = canonical_json(
+                    {"error": error.code, "message": text, "details": error.details}
+                )
             result = ToolMessage(content=text, tool_call_id=call["id"], status="error")
         finally:
             if result is not None:
@@ -1152,18 +1256,20 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                     "succeeded" if result is not None and result.status == "success" else "failed"
                 )
             )
-            await self.journal.finish_attempt(
-                attempt.id,
-                status,
-                error=None
-                if status == "succeeded"
-                else Diagnostic(
-                    code="tool_suspended" if suspended else "tool_" + status,
-                    message="The tool is suspended at a native interrupt."
-                    if suspended
-                    else "The tool did not complete successfully.",
-                    severity="info" if suspended else "error",
-                ),
+            await complete_cleanup(
+                self.journal.finish_attempt(
+                    attempt.id,
+                    status,
+                    error=None
+                    if status == "succeeded"
+                    else Diagnostic(
+                        code="tool_suspended" if suspended else "tool_" + status,
+                        message="The tool is suspended at a native interrupt."
+                        if suspended
+                        else "The tool did not complete successfully.",
+                        severity="info" if suspended else "error",
+                    ),
+                )
             )
             if result is not None:
                 if result.status == "success":

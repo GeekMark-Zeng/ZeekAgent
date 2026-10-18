@@ -89,13 +89,18 @@ class WorkflowRunService:
                         )
             return configuration.model_copy(
                 update={
+                    "task_scope_required": any(
+                        node.type == "agent" and "start_agent_task" in node.tools
+                        for child, _ in registry.values()
+                        for node in child.document.nodes.values()
+                    ),
                     "workflow": WorkflowRunBinding(
                         workflow_id=workflow_id,
                         version_id=version.id,
                         compiled_graph_digest=version.compiled_graph_digest,
                         input=request.input,
                         debug=request.debug,
-                    )
+                    ),
                 },
                 deep=True,
             )

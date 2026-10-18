@@ -46,6 +46,14 @@ async def fallback_service(tmp_path, monkeypatch):
 
     async def respond(request):
         data = json.loads(request.content)
+        if "task_constraint" in json.dumps(data.get("response_format", {})):
+            from tests.runtime.test_intent_pipeline import decision, json_stream
+
+            return httpx2.Response(
+                200,
+                headers={"Content-Type": "text/event-stream"},
+                content=json_stream(decision("question")),
+            )
         calls.append(data["model"])
         if data["model"] == "test-model" and after_primary is not None:
             await after_primary()

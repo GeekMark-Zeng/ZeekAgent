@@ -23,7 +23,15 @@ async def sync_git_job(transaction: Transaction, job: Job) -> str | None:
     )
     payload = GitJobPayload.model_validate(value)
     target = payload.target
-    held = job.status in {"queued", "running", "waiting_approval", "recovery_required"}
+    if job.status == "cancelling":
+        return target.session_id
+    held = job.status in {
+        "queued",
+        "running",
+        "cancelling",
+        "waiting_approval",
+        "recovery_required",
+    }
     owner = await transaction.connection.scalar(
         select(workspace_job_owners.c.job_id).where(
             workspace_job_owners.c.workspace_id == target.workspace_id

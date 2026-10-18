@@ -15,6 +15,7 @@ from langchain_core.exceptions import (
 
 from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.models import Diagnostic
+from zeekagent.integrations.sdk_error_details import safe_error_details, visible_cause
 
 
 def provider_failure_diagnostic(error: BaseException) -> Diagnostic | None:
@@ -30,13 +31,14 @@ def provider_failure_diagnostic(error: BaseException) -> Diagnostic | None:
                 severity="error",
                 details=current.details,
             )
-        current = current.__cause__ or current.__context__
+        current = visible_cause(current)
+    details = safe_error_details(error)
     for item in chain:
         if not isinstance(item, (ModelError, openai.APIError, anthropic.APIError)):
             continue
         status = getattr(item, "status_code", None)
         if type(status) is not int:
-            status = None
+            status = details.get("http_status")
         if isinstance(item, ModelAuthenticationError) or status == 401:
             code, message = (
                 "model_authentication_failed",
@@ -58,6 +60,20 @@ def provider_failure_diagnostic(error: BaseException) -> Diagnostic | None:
                 "model_rate_limited",
                 "The provider reported a rate or quota limit. "
                 "Check account limits before retrying.",
+            )
+        elif isinstance(item, ModelTimeoutError) and details.get("reason") == "sdk_worker_inactive":
+            code, message = (
+                "sdk_worker_timeout",
+                "The SDK worker stopped responding. Progress is retained; check the "
+                "connection before continuing.",
+            )
+        elif (
+            isinstance(item, ModelConnectionError)
+            and details.get("reason") == "sdk_worker_disconnected"
+        ):
+            code, message = (
+                "sdk_worker_connection_failed",
+                "The SDK worker disconnected before completing the response. Progress is retained.",
             )
         elif isinstance(
             item, (ModelTimeoutError, openai.APITimeoutError, anthropic.APITimeoutError)
@@ -87,11 +103,28 @@ def provider_failure_diagnostic(error: BaseException) -> Diagnostic | None:
             )
         else:
             continue
+        reason = details.get("reason")
+        if code == "model_request_invalid":
+            if reason == "unsupported_tool_choice":
+                message = (
+                    "The provider does not support the requested forced tool choice in this "
+                    "configuration. Use a compatible structured-output strategy while preserving "
+                    "result validation and the selected reasoning settings."
+                )
+            elif reason == "invalid_json_schema":
+                message = (
+                    "The provider rejected the JSON schema. Check its supported schema dialect."
+                )
+            elif reason == "unsupported_parameter":
+                message = (
+                    "The provider does not support a requested parameter. "
+                    "See failure details for the parameter name."
+                )
         return Diagnostic(
             code=code,
             message=message,
             severity="error",
-            details={"http_status": status} if type(status) is int and 400 <= status <= 599 else {},
+            details=details,
         )
     if any(isinstance(item, (ModelError, openai.APIError, anthropic.APIError)) for item in chain):
         return Diagnostic(

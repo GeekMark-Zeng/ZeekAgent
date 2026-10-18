@@ -177,13 +177,17 @@ class NativeExecutor:
         cwd: Path,
         sink: OutputSink,
         *,
-        timeout_seconds: float,
+        timeout_seconds: float | None,
         max_output_bytes: int,
         stop: asyncio.Event | None = None,
         env: dict[str, str] | None = None,
         started: Callable[[int], Awaitable[None]] | None = None,
     ) -> ProcessResult:
-        if timeout_seconds <= 0 or max_output_bytes < 1:
+        if (
+            (timeout_seconds is None and stop is None)
+            or (timeout_seconds is not None and timeout_seconds <= 0)
+            or max_output_bytes < 1
+        ):
             raise ValueError("Timeout and output limits must be positive.")
         spawn = asyncio.create_task(
             asyncio.to_thread(NativeProcess, argv, cwd, env or process_environment())
@@ -218,7 +222,13 @@ class NativeExecutor:
         try:
             if started is not None:
                 await started(child.process.pid)
-            deadline = asyncio.get_running_loop().time() + timeout_seconds
+            # SDK workers use an independently bounded I/O watchdog and an owned stop
+            # event. Command callers continue to provide a positive absolute timeout.
+            deadline = (
+                asyncio.get_running_loop().time() + timeout_seconds
+                if timeout_seconds is not None
+                else None
+            )
             while not child.exited():
                 for reader in readers:
                     if reader.done():
@@ -231,7 +241,7 @@ class NativeExecutor:
                 if stop is not None and stop.is_set():
                     reason = "cancelled"
                     break
-                if asyncio.get_running_loop().time() >= deadline:
+                if deadline is not None and asyncio.get_running_loop().time() >= deadline:
                     reason = "timeout"
                     break
                 await asyncio.sleep(0.02)

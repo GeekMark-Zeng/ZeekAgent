@@ -100,37 +100,57 @@ async def owned_records(transaction: Transaction, session_ids: list[str]) -> Row
     return records
 
 
-def require_idle(records: Rows, *, excluded_job: str | None = None) -> None:
+def deletion_blockers(records: Rows, *, excluded_job: str | None = None) -> list[JsonValue]:
     busy: list[JsonValue] = []
+    seen: set[tuple[str, str, str]] = set()
+
+    def block(kind: str, identifier: str, status: str) -> None:
+        identity = (kind, identifier, status)
+        if identity not in seen:
+            seen.add(identity)
+            busy.append({"kind": kind, "id": identifier, "status": status})
+
     for row in records.get("zeek_development_file_reservations", []):
-        busy.append(
-            {"kind": "development", "id": row["development_id"], "status": "reserved_files"}
-        )
+        block("development", row["development_id"], "reserved_files")
+    for row in records.get("zeek_development_executions", []):
+        if row["status"] in {"queued", "active"}:
+            execution_status = row.get("run_status")
+            block(
+                "development",
+                row["development_id"],
+                execution_status if isinstance(execution_status, str) else row["status"],
+            )
+    for row in records.get("zeek_agent_tasks", []):
+        status = row.get("status", row.get("snapshot_json", {}).get("status"))
+        if isinstance(status, str) and status in {"queued", "running", "cancelling", "unknown"}:
+            block("agent_task", row["id"], status)
+    for row in records.get("zeek_agent_task_leases", []):
+        if row["owner"] is not None:
+            block("agent_task", row["task_id"], "active_worker")
     for row in records.get("zeek_development_file_ownership", []):
         if row["active"]:
-            busy.append({"kind": "agent_task", "id": row["task_id"], "status": "active_lease"})
+            block("agent_task", row["task_id"], "active_lease")
     for row in records.get("zeek_runs", []):
         if row["status"] not in {"succeeded", "failed", "cancelled"}:
-            busy.append({"kind": "run", "id": row["id"], "status": row["status"]})
+            block("run", row["id"], row["status"])
     for row in records.get("zeek_jobs", []):
         if row["id"] != excluded_job and row["status"] not in {"succeeded", "failed", "cancelled"}:
-            busy.append({"kind": "job", "id": row["id"], "status": row["status"]})
+            block("job", row["id"], row["status"])
     for row in records.get("zeek_operations", []):
         if row["status"] in {"running", "unknown"}:
-            busy.append({"kind": "operation", "id": row["id"], "status": row["status"]})
+            block("operation", row["id"], row["status"])
     for table_name, terminal in (
         ("zeek_processes", {"exited", "failed"}),
         ("zeek_mcp_connections", {"disconnected", "failed"}),
     ):
         for row in records.get(table_name, []):
             if row["status"] not in terminal:
-                busy.append(
-                    {
-                        "kind": table_name.removeprefix("zeek_"),
-                        "id": row["id"],
-                        "status": row["status"],
-                    }
-                )
+                block(table_name.removeprefix("zeek_"), row["id"], row["status"])
+    return busy
+
+
+def require_idle(records: Rows, *, excluded_job: str | None = None) -> None:
+    busy = deletion_blockers(records, excluded_job=excluded_job)
     if busy:
         raise ServiceError(
             ErrorCode.DEPENDENCY_CONFLICT,
@@ -158,24 +178,24 @@ async def delete_rows(transaction: Transaction, table: Table, rows: list[dict[st
 async def retire_replays(transaction: Transaction, identifiers: set[str]) -> None:
     from zeekagent.persistence.tables import idempotency
 
-    for row in (await transaction.connection.execute(select(idempotency))).mappings():
-        if row["method"] == "DELETE":
-            continue
-        if identifiers.intersection(strings(row["response_json"])) or any(
-            value in row["normalized_path"] for value in identifiers
-        ):
-            await transaction.connection.execute(
-                update(idempotency)
-                .where(
-                    idempotency.c.method == row["method"],
-                    idempotency.c.normalized_path == row["normalized_path"],
-                    idempotency.c.key == row["key"],
-                )
-                .values(
-                    response_json={
-                        "status_code": 200,
-                        "body": {"deleted_resource": True},
-                        "headers": {},
-                    }
-                )
+    values = sorted(identifiers)
+    tree = func.json_tree(idempotency.c.response_json).table_valued("value")
+    for offset in range(0, len(values), 200):
+        batch = values[offset : offset + 200]
+        await transaction.connection.execute(
+            update(idempotency)
+            .where(
+                idempotency.c.method != "DELETE",
+                or_(
+                    select(tree.c.value).where(tree.c.value.in_(batch)).exists(),
+                    *(func.instr(idempotency.c.normalized_path, value) > 0 for value in batch),
+                ),
             )
+            .values(
+                response_json={
+                    "status_code": 200,
+                    "body": {"deleted_resource": True},
+                    "headers": {},
+                }
+            )
+        )

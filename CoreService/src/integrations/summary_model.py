@@ -5,8 +5,10 @@ from typing import Any
 
 from langchain_core.callbacks import AsyncCallbackManagerForLLMRun, CallbackManagerForLLMRun
 from langchain_core.language_models import BaseChatModel
+from langchain_core.language_models.base import LanguageModelInput
 from langchain_core.messages import AIMessage, BaseMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
+from langchain_core.runnables import Runnable
 from pydantic import Field
 
 from zeekagent.domain.context_compression import ConversationSummary
@@ -17,6 +19,11 @@ SummaryHandler = Callable[[list[BaseMessage]], Awaitable[ConversationSummary]]
 
 class SummaryAgentModel(BaseChatModel):
     handler: SummaryHandler = Field(exclude=True, repr=False)
+
+    def with_retry(self, **kwargs: Any) -> Runnable[LanguageModelInput, AIMessage]:
+        # The managed handler owns transport and format recovery. Framework retries here
+        # would repeat its whole budget, including permission failures and completed work.
+        return self
 
     @property
     def _llm_type(self) -> str:

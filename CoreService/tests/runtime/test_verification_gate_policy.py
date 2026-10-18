@@ -23,14 +23,7 @@ async def test_requested_review_without_changes_still_requires_direct_evidence(
     session = await configure(
         execution,
         tmp_path,
-        checks=[
-            {
-                "name": "review",
-                "agent": "code-reviewer",
-                "stage": "review",
-                "instructions": "Review the existing file.",
-            }
-        ],
+        checks=[{"name": "review", "stage": "review", "instructions": "Review the existing file."}],
         max_repairs=0,
     )
     configuration = json.loads(execution[4].read_text())
@@ -67,7 +60,6 @@ async def test_only_explicitly_optional_checks_may_be_skipped(execution, tmp_pat
         checks=[
             {
                 "name": "tests",
-                "agent": "tester",
                 "stage": "test",
                 "requires_process": True,
                 "required": required,
@@ -80,6 +72,8 @@ async def test_only_explicitly_optional_checks_may_be_skipped(execution, tmp_pat
 
     async def respond(payload):
         nonlocal calls
+        if schema_name(payload) == "IntentDecision":
+            return json_stream(decision())
         calls += 1
         if calls == 1:
             return tool_stream([("write_file", {"path": "app.py", "content": "value = 1\n"})])
@@ -129,7 +123,6 @@ async def test_disabled_selector_is_nonapplicable_without_model_waiver(execution
         checks=[
             {
                 "name": "tests",
-                "agent": "tester",
                 "stage": "test",
                 "paths": ["src/**"],
                 "instructions": "Verify source changes.",
@@ -140,6 +133,8 @@ async def test_disabled_selector_is_nonapplicable_without_model_waiver(execution
 
     async def respond(payload):
         nonlocal calls
+        if schema_name(payload) == "IntentDecision":
+            return json_stream(decision())
         calls += 1
         assert schema_name(payload) != "VerificationReport"
         if calls == 1:

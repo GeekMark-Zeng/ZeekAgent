@@ -17,6 +17,7 @@ from zeekagent.domain.serialization import canonical_json
 from zeekagent.domain.tool_permissions import ToolPermissionSnapshot
 from zeekagent.persistence.development_repository import require_settled
 from zeekagent.runtime.file_tools import FileToolMiddleware
+from zeekagent.runtime.graph_budgets import invoke_agent
 from zeekagent.runtime.pipeline_snapshots import PipelineSnapshots
 from zeekagent.runtime.tool_middleware import replace_tool_middleware
 from zeekagent.runtime.validation_failures import pending_commands
@@ -45,8 +46,17 @@ class VerificationExecutionTools(FileToolMiddleware):
         request = ScopedShellInput.model_validate(arguments)
         if request.background or request.network_targets or request.write_paths is not None:
             return None
-        command = {name: getattr(request, name) for name in ValidationInput.model_fields}
-        return next((item for item in self.requests if item["arguments"] == command), None)
+        command = ValidationInput.model_validate(
+            {name: getattr(request, name) for name in ValidationInput.model_fields}
+        )
+        return next(
+            (
+                item
+                for item in self.requests
+                if ValidationInput.model_validate(item["arguments"]) == command
+            ),
+            None,
+        )
 
     def logical_call_key(self, call: ToolCall, default: str) -> str:
         if call["name"] == "run_shell":
@@ -137,7 +147,6 @@ class VerificationExecutionRunner:
             name for name in permissions.agent.allowed_tools if name in COORDINATION_TOOLS
         ]
         configuration.tool_permissions = permissions.model_dump(mode="json")
-        configuration.subagent_bindings = []
         tools = VerificationExecutionTools(
             parent.run,
             configuration,
@@ -184,7 +193,7 @@ class VerificationExecutionRunner:
             system_prompt=prompt,
             name="verification_execution",
         )
-        result = await graph.ainvoke({"messages": [HumanMessage(content=original_request)]})
+        result = await invoke_agent(graph, {"messages": [HumanMessage(content=original_request)]})
         if result.get("__interrupt__"):
             raise GraphInterrupt(tuple(result["__interrupt__"]))
         return state["messages"]

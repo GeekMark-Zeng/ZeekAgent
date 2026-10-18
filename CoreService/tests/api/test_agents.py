@@ -25,12 +25,12 @@ def create(client, name="custom", **kwargs):
     )
 
 
-def test_builtin_catalog_contains_build_modes_and_six_specialists(client):
+def test_builtin_catalog_contains_only_two_main_agents(client):
     response = client.get("/api/v1/agents")
     assert response.status_code == 200, response.text
     page = response.json()
     assert_design_schema("AgentPage", page)
-    assert len(page["items"]) == 8
+    assert len(page["items"]) == 2
     assert {
         item["definition"]["name"] for item in page["items"] if item["definition"]["type"] == "main"
     } == {"deepbuild", "ultrabuild"}
@@ -39,7 +39,7 @@ def test_builtin_catalog_contains_build_modes_and_six_specialists(client):
         for item in page["items"]
     )
     build = next(item for item in page["items"] if item["definition"]["name"] == "deepbuild")
-    assert "delegate_task" in build["effective_tools"]
+    assert "start_agent_task" in build["effective_tools"]
     assert "read_file" in build["effective_tools"]
     assert "use_skill" in build["effective_tools"]
     assert {"git_commit", "git_push", "git_pull", "run_workflow", "remember_memory"} <= set(
@@ -128,7 +128,7 @@ def test_referenced_custom_agent_cannot_be_deleted_until_reference_is_removed(cl
             "type": "main",
             "description": "Parent",
             "system_prompt": "Coordinate.",
-            "sub_agents": ["child"],
+            "delegation": {"enabled": True, "template_refs": ["user:child"]},
         },
     ).json()
     path = f"/api/v1/agents/{child['id']}"
@@ -138,7 +138,12 @@ def test_referenced_custom_agent_cannot_be_deleted_until_reference_is_removed(cl
     updated = client.patch(
         f"/api/v1/agents/{parent['id']}",
         headers={"If-Match": f'"{parent["version"]}"'},
-        json={"definition": {**parent["definition"], "sub_agents": []}},
+        json={
+            "definition": {
+                **parent["definition"],
+                "delegation": {"enabled": False, "template_refs": []},
+            }
+        },
     )
     assert updated.status_code == 200
     assert client.delete(path, headers={"If-Match": f'"{child["version"]}"'}).status_code == 204
@@ -146,7 +151,14 @@ def test_referenced_custom_agent_cannot_be_deleted_until_reference_is_removed(cl
 
 def test_explicit_source_reference_blocks_delete_even_when_builtin_fallback_exists(client):
     child = create(
-        client, "tester", definition={"name": "tester", "type": "sub", "extends": "builtin"}
+        client,
+        "tester",
+        definition={
+            "name": "tester",
+            "type": "sub",
+            "description": "Custom template",
+            "system_prompt": "Inspect evidence.",
+        },
     ).json()
     parent = create(
         client,
@@ -156,7 +168,7 @@ def test_explicit_source_reference_blocks_delete_even_when_builtin_fallback_exis
             "type": "main",
             "description": "Parent",
             "system_prompt": "Coordinate.",
-            "sub_agents": ["user:tester"],
+            "delegation": {"enabled": True, "template_refs": ["user:tester"]},
         },
     ).json()
     response = client.delete(
@@ -206,7 +218,13 @@ def test_project_override_replaces_user_tools_and_delete_reveals_lower_source(
     base = create(
         client,
         "tester",
-        definition={"name": "tester", "type": "sub", "extends": "builtin", "tools": ["read_file"]},
+        definition={
+            "name": "tester",
+            "type": "sub",
+            "description": "Custom template",
+            "system_prompt": "Inspect evidence.",
+            "tools": ["read_file"],
+        },
     )
     assert base.status_code == 201, base.text
     root = tmp_path / "project"
@@ -219,7 +237,10 @@ def test_project_override_replaces_user_tools_and_delete_reveals_lower_source(
     folder = root / ".zeek" / "agents"
     folder.mkdir(parents=True)
     path = folder / "tester.yaml"
-    path.write_text("name: tester\ntype: sub\nextends: builtin\ntools: []\n")
+    path.write_text(
+        "name: tester\ntype: sub\ndescription: Custom template\n"
+        "system_prompt: Inspect evidence.\ntools: []\n"
+    )
     response = client.get("/api/v1/agents", params={"workspace_id": workspace["id"]})
     assert response.status_code == 200, response.text
     selected = next(
@@ -229,8 +250,14 @@ def test_project_override_replaces_user_tools_and_delete_reveals_lower_source(
     assert selected["definition"] == {
         "name": "tester",
         "type": "sub",
-        "extends": "builtin",
+        "description": "Custom template",
+        "system_prompt": "Inspect evidence.",
         "tools": [],
+        "model_ref": None,
+        "skills": [],
+        "delegation": {"enabled": False, "template_refs": []},
+        "permission": "workspace_full",
+        "collaboration_mode": "none",
     }
     assert selected["effective_tools"] == []
     assert (
@@ -325,7 +352,10 @@ def test_duplicate_same_layer_names_report_conflict_without_selecting_an_enabled
     folder = settings.data_dir / "agents"
     folder.mkdir()
     for name in ("one.yaml", "two.yaml"):
-        (folder / name).write_text("name: tester\ntype: sub\nextends: builtin\n")
+        (folder / name).write_text(
+            "name: tester\ntype: sub\ndescription: Custom template\n"
+            "system_prompt: Inspect evidence.\n"
+        )
     page = client.get("/api/v1/agents").json()
     tester = next(item for item in page["items"] if item["definition"]["name"] == "tester")
     assert tester["enabled"] is False
@@ -336,7 +366,10 @@ def test_enable_toggle_preserves_source_bytes_and_frozen_catalog_pages(client, s
     folder = settings.data_dir / "agents"
     folder.mkdir()
     path = folder / "tester.yaml"
-    raw = b"# User comment\nname: tester\ntype: sub\nextends: builtin\nmodel_ref: custom/model\n"
+    raw = (
+        b"# User comment\nname: tester\ntype: sub\ndescription: Custom template\n"
+        b"system_prompt: Inspect evidence.\nmodel_ref: custom/model\n"
+    )
     path.write_bytes(raw)
     first = client.get("/api/v1/agents", params={"limit": 20}).json()
     tester = next(item for item in first["items"] if item["definition"]["name"] == "tester")

@@ -32,7 +32,14 @@ JobKind = Literal[
     "index_rebuild",
 ]
 JobStatus = Literal[
-    "queued", "running", "waiting_approval", "succeeded", "failed", "cancelled", "recovery_required"
+    "queued",
+    "running",
+    "cancelling",
+    "waiting_approval",
+    "succeeded",
+    "failed",
+    "cancelled",
+    "recovery_required",
 ]
 
 

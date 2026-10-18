@@ -6,6 +6,7 @@ from urllib.parse import unquote
 from jsonschema import Draft202012Validator, SchemaError
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.schema_validation import schema_validation_message
 
 ANNOTATIONS = {"title", "description", "default", "examples", "$schema"}
 KEYWORDS = ANNOTATIONS | {
@@ -133,6 +134,6 @@ class SchemaProfile:
 
 
 def validate_value(schema: dict[str, Any], value: Any, path: str) -> None:
-    error = next(Draft202012Validator(schema).iter_errors(value), None)
-    if error is not None:
-        raise invalid("The value does not match its workflow schema.", path)
+    problem = schema_validation_message(schema, value, path=path)
+    if problem is not None:
+        raise invalid("The value does not match its workflow schema. " + problem, path)

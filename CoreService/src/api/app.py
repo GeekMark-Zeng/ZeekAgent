@@ -57,6 +57,7 @@ from zeekagent.application.agents import AgentService
 from zeekagent.application.approvals import ApprovalService
 from zeekagent.application.artifacts import ArtifactService
 from zeekagent.application.authorizations import AuthorizationService
+from zeekagent.application.blob_retention import BlobRetention
 from zeekagent.application.changesets import ChangeSetService
 from zeekagent.application.checkpoint_retention import CheckpointRetention
 from zeekagent.application.commands import CommandService
@@ -97,6 +98,7 @@ from zeekagent.application.settings import SettingsService
 from zeekagent.application.share_previews import SharePreviewService
 from zeekagent.application.shares import SharePublisher
 from zeekagent.application.skills import SkillService
+from zeekagent.application.task_cache_retention import TaskCacheRetention
 from zeekagent.application.workflow_conversion import WorkflowConversionService
 from zeekagent.application.workflow_debug import WorkflowDebugService
 from zeekagent.application.workflow_drafting import WorkflowDraftingService
@@ -384,6 +386,8 @@ def create_app(
                         connections.saver,
                         settings.limits.checkpoints_per_thread,
                     ),
+                    TaskCacheRetention(connections.business, settings),
+                    BlobRetention(connections.business, settings, app.state.artifacts.blobs),
                 )
             )
             if start_executor:
@@ -435,7 +439,8 @@ def create_app(
                         ),
                         "index_rebuild": JobHandler(
                             app.state.index_rebuild.execute,
-                            settings.limits.run_active_seconds,
+                            # This maintenance job has its own deadline, not an Agent run budget.
+                            3600,
                             max_attempts=3,
                         ),
                         "workflow_conversion": JobHandler(
@@ -514,6 +519,30 @@ def create_app(
             app.state.dispatcher = dispatcher
             app.state.task_scheduler = driver.task_scheduler if driver is not None else None
             app.state.job_dispatcher = job_dispatcher
+            from zeekagent.application.session_activity import SessionActivityService
+            from zeekagent.persistence.lifecycle_records import Rows
+
+            app.state.session_activity = SessionActivityService(
+                connections.business, app.state.runs, app.state.jobs
+            )
+
+            async def signal_session_stop(records: Rows) -> None:
+                for row in records.get("zeek_runs", []):
+                    app.state.processes.request_stop_run(row["id"])
+                for row in records.get("zeek_processes", []):
+                    active = app.state.processes.active.get(row["id"])
+                    if active is not None:
+                        active.stop.set()
+                if dispatcher is not None:
+                    dispatcher.notify()
+                if job_dispatcher is not None:
+                    job_dispatcher.notify()
+                for row in records.get("zeek_mcp_connections", []):
+                    await app.state.mcp_connections.close(
+                        row["server_id"], row["session_id"], row["version"]
+                    )
+
+            app.state.session_activity.signal = signal_session_stop
             yield
         finally:
             try:

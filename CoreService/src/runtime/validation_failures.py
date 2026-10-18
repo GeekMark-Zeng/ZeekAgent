@@ -45,6 +45,7 @@ def environment_digest(argv: list[str]) -> str:
             "runtime": entries,
             "path": [value for value in os.get_exec_path()],
             "platform": sys.platform,
+            "snapshot_runtime_revision": "native-toolchains/2",
         }
     )
 

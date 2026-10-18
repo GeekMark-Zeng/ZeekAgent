@@ -406,6 +406,11 @@ class ProcessService:
         lease: OperationLease | None = None
         offsets = {"stdout": 0, "stderr": 0}
         decoders = {name: codecs.getincrementaldecoder("utf-8")("replace") for name in offsets}
+        from zeekagent.persistence.task_constraints import scope_id
+        from zeekagent.persistence.task_scope_admission import scope_lock
+
+        admission = scope_lock(self.database, scope_id(run))
+        admitting = False
 
         async def output(stream: StreamName, data: bytes, *, final: bool = False) -> None:
             text = decoders[stream].decode(data, final=final)
@@ -431,6 +436,10 @@ class ProcessService:
             offsets[stream] += len(data)
 
         async def started(pid: int) -> None:
+            nonlocal admitting
+            if admitting:
+                admitting = False
+                admission.release()
             async with self.database.transaction() as transaction:
                 current = await get_process(transaction, process.id)
                 current = await save_process(
@@ -451,6 +460,8 @@ class ProcessService:
 
         watcher: asyncio.Task[None] | None = None
         try:
+            await admission.acquire()
+            admitting = True
             await authorize()
             if stop.is_set():
                 return await self._finish(
@@ -520,6 +531,8 @@ class ProcessService:
             )
             raise
         finally:
+            if admitting:
+                admission.release()
             if watcher is not None:
                 watcher.cancel()
                 await asyncio.gather(watcher, return_exceptions=True)

@@ -14,6 +14,7 @@ from zeekagent.api.dependencies import (
     mutation_response,
 )
 from zeekagent.application.checkpoints import CheckpointService
+from zeekagent.application.output_rates import OutputRateService
 from zeekagent.application.replays import ReplayService
 from zeekagent.application.run_collections import RunCollectionService
 from zeekagent.application.run_continuations import RunContinuationService
@@ -23,6 +24,7 @@ from zeekagent.application.run_snapshots import RunSnapshotService
 from zeekagent.application.runs import RunService
 from zeekagent.domain.checkpoints import CheckpointPage
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.output_rates import OutputRate
 from zeekagent.domain.replays import PreparedReplayRequest, ResumePreview, ResumePreviewCreate
 from zeekagent.domain.run_resume import RunResume
 from zeekagent.domain.runs import (
@@ -61,6 +63,14 @@ def dispatcher(request: Request) -> RunDispatcher:
 
 
 Dispatch = Annotated[RunDispatcher, Depends(dispatcher)]
+
+
+@router.get("/runs/{run_id}/output-rate", operation_id="getRunOutputRate")
+async def get_output_rate(
+    run_id: str, service: Runs, response: Response, invocation_id: str | None = None
+) -> OutputRate:
+    response.headers["Cache-Control"] = "no-store"
+    return await OutputRateService(service.database).get(run_id, invocation_id)
 
 
 @router.post(

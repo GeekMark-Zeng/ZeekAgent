@@ -9,6 +9,10 @@ from zeekagent.runtime.intent import IntentStage
 
 class HandoffIntentStage(IntentStage):
     async def analyze(self, state: dict[str, Any]) -> dict[str, Any]:
+        from zeekagent.runtime.task_constraint_intent import pending_scope
+
+        if await pending_scope(self) is not None:
+            return await super().analyze(state)
         saved = self.configuration.handoff_context.get("intent")
         if not isinstance(saved, dict):
             return await super().analyze(state)

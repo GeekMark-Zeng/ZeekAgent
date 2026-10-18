@@ -1,11 +1,11 @@
 ---
 status: current
-reviewed: 2026-10-13
+reviewed: 2026-10-16
 ---
 
 # 开发任务与安全模式切换（当前契约）
 
-本页说明已确认的接口契约；整体产品规则见[最终设计](../../design/architecture/build-modes.md)。2026-10-12 更新：当前任务切换成功后，同一会话的后续任务继承目标模式；工作区权限保持独立。
+当前采用[通用工作 Agent](../../implementation/core-service/generic-work-agents.md)，删除固定子角色和同步委派，保留以下安全模式交接接口。本页说明已确认的接口契约；整体产品规则见[最终设计](../../design/architecture/build-modes.md)。2026-10-12 更新：当前任务切换成功后，同一会话的后续任务继承目标模式；工作区权限保持独立。
 
 ## 当前任务切换
 
@@ -21,6 +21,8 @@ reviewed: 2026-10-13
 
 `GET /api/v1/sessions/{session_id}/developments`，操作 `listSessionDevelopments`，返回 `DevelopmentPage.items`。每条记录包含任务目标、状态、修订号、当前模式、有效 Run 和执行版本。
 
+`Development.module_pipeline` 为该目标的模块协作状态；未注册时为 null。注册后包含模块及验证合同、固定负责人、交付版本、检查和共享修复预算，安全切换沿用同一状态。Build 只继续已有计划中的只读验证及受原归属约束的主 Agent 工作，不通过切换重新分配文件或重置预算。详情见[模块验证实现](../../implementation/core-service/module-verification.md)。
+
 `TurnCreate.development_action` 为 auto、new 或 continue，默认 auto；明确继续时同时传 development_id。任务引用必须属于当前会话。引导、恢复和模式切换继续原任务；明确独立目标可以建立新任务。客户端在输入框下方提供可纠正入口，不要求每条消息先回答任务分类问题。
 
 `POST /api/v1/developments/{development_id}/abandon`，操作 `abandonDevelopment`，请求体为JSON空对象 `{}`；If-Match 对应任务 revision，另需 Idempotency-Key。只有相关执行与副作用已收束才允许放弃，成功返回 Development 和 ETag。历史文件归属不会删除，也不会自动停止未知命令。
@@ -35,7 +37,7 @@ reviewed: 2026-10-13
 
 `Run.prior_elapsed_ms` 为交接前各执行段累计的活动耗时，新执行段的初值为0。界面展示 `prior_elapsed_ms + elapsed_ms`，切换后继续累计；`elapsed_ms` 仍只计当前执行段，不能把累计展示值重新计入运行预算。
 
-`Limits.subagents_per_run` 是唯一的子 Agent 并发设置，默认5。developer 与只读专家共享该额度，主 Agent 另计；不再额外取另一个 Build 上限的最小值。
+`Limits.subagents_per_run` 是唯一的子 Agent 并发设置，默认5。实现、分析及验证任务共享该额度，主 Agent 另计；不再额外取另一个 Build 上限的最小值。
 
 机器契约见[OpenAPI](openapi/openapi.yaml)及[内聚 JSON](openapi/openapi.json)。真实性能尚须使用相同任务、模型、推理设置、代码起点和验收标准对照；接口与机制测试不能证明提速幅度。
 

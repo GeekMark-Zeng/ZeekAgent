@@ -809,3 +809,58 @@ async def test_native_public_reasoning_is_preserved_in_model_messages(common_sdk
         assert [
             block["reasoning"] for block in answer.content_blocks if block["type"] == "reasoning"
         ] == ["Public reasoning"]
+
+
+async def test_managed_strategy_validates_final_output_for_each_native_sdk(common_sdk, credentials):
+    from langchain.agents.structured_output import AutoStrategy
+
+    from zeekagent.runtime.structured_output import StructuredOutputFormat
+
+    root, identifier, reference = common_sdk
+    sent = []
+
+    class ManagedAnswer(BaseModel):
+        result: int
+
+    async def authorize(binding):
+        pass
+
+    def respond(request):
+        payload = json.loads(request.content)
+        sent.append(payload)
+        if identifier == "chatgroq" and payload.get("stream") is False:
+            return httpx2.Response(
+                200,
+                json={
+                    "id": "completion",
+                    "object": "chat.completion",
+                    "created": 1,
+                    "model": "test-model",
+                    "choices": [
+                        {
+                            "index": 0,
+                            "finish_reason": "stop",
+                            "message": {"role": "assistant", "content": '{"result":7}'},
+                        }
+                    ],
+                    "usage": {"prompt_tokens": 4, "completion_tokens": 1, "total_tokens": 5},
+                },
+            )
+        return native_response(identifier, text='{"result":7}')
+
+    factory = ModelFactory(
+        credentials, authorize, data_dir=root, transport=httpx2.MockTransport(respond)
+    )
+    async with factory.open(selected_sdk(identifier, reference), timeout_seconds=30) as model:
+        graph = create_agent(
+            model,
+            response_format=AutoStrategy(ManagedAnswer.model_json_schema()),
+            middleware=[StructuredOutputFormat(ManagedAnswer)],
+        )
+        result = await graph.ainvoke(
+            {"messages": [HumanMessage(content="Return result seven.")]},
+            config={"recursion_limit": 4},
+        )
+    actual = result["structured_response"]
+    assert (actual.result if isinstance(actual, ManagedAnswer) else actual["result"]) == 7
+    assert len(sent) == 1

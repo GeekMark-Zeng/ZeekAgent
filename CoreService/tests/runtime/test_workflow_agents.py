@@ -13,7 +13,7 @@ from tests.runtime.test_intent_pipeline import json_stream
 from zeekagent.application.agents import AgentService
 from zeekagent.configuration.agent_selection import bind_definition
 from zeekagent.configuration.runtime import RunConfigurationResolver
-from zeekagent.domain.agents import AgentPatch
+from zeekagent.domain.agents import AgentCreate, AgentPatch
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.workflows import AgentNode
 from zeekagent.runtime.agent_policy import AgentPolicy
@@ -36,7 +36,9 @@ async def prepare(execution, *, tools=None, agent_name="code-reviewer", parent_m
     original = runs.prepare_configuration
 
     async def standalone_configuration(session, request):
-        return await resolver.prepare(session, request, conversation=False)
+        return (await resolver.prepare(session, request, conversation=False)).model_copy(
+            update={"task_scope_required": bool(tools and "start_agent_task" in tools)}
+        )
 
     runs.prepare_configuration = standalone_configuration
     try:
@@ -60,6 +62,34 @@ async def prepare(execution, *, tools=None, agent_name="code-reviewer", parent_m
         driver.credentials,
     )
     await parent.prepare()
+    if agent_name in {"code-reviewer", "tester", "researcher", "architect", "developer", "devops"}:
+        await AgentService(runs.database, driver.settings).create(
+            AgentCreate.model_validate(
+                {
+                    "write_scope": {"scope": "user"},
+                    "definition": {
+                        "name": agent_name,
+                        "type": "sub",
+                        "description": "Focused workflow fixture template.",
+                        "system_prompt": "Return the requested supported workflow result.",
+                        "permission": "workspace_readonly",
+                        "tools": [
+                            "read_file",
+                            "list_directory",
+                            "search_files",
+                            "search_content",
+                            "git_status",
+                            "git_diff",
+                            "read_artifact",
+                            "use_skill",
+                            "ask_user",
+                            "run_validation",
+                        ],
+                    },
+                }
+            ),
+            "workflow-fixture-agent",
+        )
     candidates = await AgentPolicy(runs.database, driver.settings, config).catalog.available(None)
     selected = bind_definition(
         next(item for item in candidates if item.definition.name == agent_name), candidates

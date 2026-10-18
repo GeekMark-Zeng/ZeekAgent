@@ -13,7 +13,7 @@ from tests.api.contracts import assert_design_schema
 from tests.api.test_artifacts import PNG
 from tests.api.test_run_execution import wait_status
 from tests.integrations.test_models import binding, chat_stream
-from tests.runtime.test_intent_pipeline import json_stream
+from tests.runtime.test_intent_pipeline import decision, json_stream
 from zeekagent.api.app import create_app
 from zeekagent.config import AppSettings
 from zeekagent.persistence.conversation_tables import messages, sessions, turns
@@ -53,6 +53,12 @@ async def start_service(tmp_path, request):
 
     async def respond(request):
         payload = json.loads(request.content)
+        if "task_constraint" in json.dumps(payload.get("response_format", {})):
+            return httpx2.Response(
+                200,
+                headers={"Content-Type": "text/event-stream"},
+                content=json_stream(decision("question")).encode(),
+            )
         controls["calls"].append(payload)
         if "Generate a concise conversation title" in json.dumps(payload["messages"]):
             controls["entered"].set()

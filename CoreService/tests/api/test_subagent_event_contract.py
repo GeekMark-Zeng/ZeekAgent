@@ -18,7 +18,7 @@ from zeekagent.domain.subagent_events import SubagentEventPayload
 from zeekagent.persistence.agent_task_mailbox import AgentTaskMailbox
 from zeekagent.persistence.event_log import EventScope
 from zeekagent.persistence.tables import events
-from zeekagent.runtime.delegation import Delegation
+from zeekagent.runtime.task_executor import TaskExecutor
 
 
 def validator():
@@ -49,7 +49,7 @@ async def test_invocation_event_has_its_own_discriminator_and_public_context_ref
     )
     scope = EventScope(run_id=run.id)
     cursor = await app.state.events.start(scope, cursor=None, initial="tail")
-    delegation = Delegation(
+    delegation = TaskExecutor(
         SimpleNamespace(),
         SimpleNamespace(configuration=SimpleNamespace(limits={}), journal=journal, run=run),
         SimpleNamespace(),

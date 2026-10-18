@@ -8,11 +8,11 @@ import pytest
 import yaml
 
 from tests.api.contracts import assert_design_schema
-from tests.api.test_provider_tests import wait_job
+from tests.api.test_provider_tests import Probe, wait_job
 from tests.api.test_providers import create, register_workspace, resolve
 from tests.api.test_providers import provider_service as provider_service
 from tests.api.test_run_execution import create_turn, wait_status
-from tests.integrations.test_azure_models import azure_definition, reply
+from tests.integrations.test_azure_models import azure_definition
 from tests.session_seeds import seed_session
 from zeekagent.api.app import create_app
 from zeekagent.config import AppSettings
@@ -118,10 +118,11 @@ async def test_azure_version_change_requires_reactivation_and_rejects_old_bindin
 
 async def test_azure_probe_and_run_use_the_same_deployment_and_context_binding(tmp_path):
     sent = []
+    native_probe = Probe("openai_chat")
 
-    def respond(request):
+    async def respond(request):
         sent.append(request)
-        return reply()
+        return await native_probe.respond(request)
 
     app = create_app(AppSettings(data_dir=tmp_path), model_transport=httpx2.MockTransport(respond))
     async with app.router.lifespan_context(app):
@@ -153,7 +154,7 @@ async def test_azure_probe_and_run_use_the_same_deployment_and_context_binding(t
             context = await client.get(f"/api/v1/sessions/{session.json()['id']}/context")
             assert context.status_code == 200, context.text
             assert "test/test-model" in context.text
-            assert len(sent) == 2
+            assert len(sent) == 5
             assert all(
                 request.url.path.endswith("/deployments/test-model/chat/completions")
                 for request in sent
@@ -167,4 +168,4 @@ async def test_azure_probe_and_run_use_the_same_deployment_and_context_binding(t
             assert discovery.status_code == 422, discovery.text
             assert discovery.json()["error"]["code"] == "model_capability_unsupported"
             assert "job_id" not in discovery.json()
-            assert len(sent) == 2
+            assert len(sent) == 5

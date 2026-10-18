@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.runtime.task_responses import settle_tasks
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import install_transport, messages
@@ -130,7 +131,6 @@ async def test_skill_resource_read_is_bounded_and_does_not_activate_the_entry(ex
 
 
 async def test_readonly_helper_can_read_a_skill_asset_without_a_workspace(execution):
-    from tests.integrations.test_models import chat_stream
     from tests.runtime.test_delegation import transport
     from tests.runtime.test_file_tools import tool_stream
 
@@ -149,12 +149,17 @@ async def test_readonly_helper_can_read_a_skill_asset_without_a_workspace(execut
             return tool_stream(
                 [
                     (
-                        "delegate_task",
-                        {"agent": "code-reviewer", "task": "Read the example skill guide."},
+                        "start_agent_task",
+                        {
+                            "task": "Read the example skill guide.",
+                            "title": "code-reviewer",
+                            "purpose": "analysis",
+                            "acceptance_criteria": ["Return the bounded assigned result."],
+                        },
                     )
                 ]
             )
-        return chat_stream()
+        return await settle_tasks(execution, payload)
 
     transport(execution, respond)
     run = await accept(runs, session)

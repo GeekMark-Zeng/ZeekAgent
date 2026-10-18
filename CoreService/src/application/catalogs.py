@@ -159,8 +159,7 @@ class CatalogService:
                     if profile.context_window_tokens is not None
                     else ""
                 )
-                + f"Input allowance: {profile.input_token_limit}; "
-                f"output: {profile.max_output_tokens} tokens",
+                + f"Maximum output capability: {profile.max_output_tokens} tokens",
                 available=item.enabled,
                 source=item.source,
                 diagnostics=item.diagnostics,

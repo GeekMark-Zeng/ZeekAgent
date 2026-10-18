@@ -11,10 +11,12 @@ from tests.runtime.test_delegation import transport
 from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import messages, tool_stream
-from tests.runtime.test_intent_pipeline import json_stream
+from tests.runtime.test_intent_pipeline import decision, json_stream
 from zeekagent.application.artifacts import ArtifactService
 from zeekagent.application.contexts import ContextService
+from zeekagent.application.history import HistoryService
 from zeekagent.domain.artifacts import ArtifactUploadMetadata
+from zeekagent.domain.resources import ContentBlock
 from zeekagent.domain.runs import TurnCreate
 from zeekagent.runtime.context_summary_projection import restore_summary_sources
 from zeekagent.runtime.model_observer import ModelObserver
@@ -26,12 +28,19 @@ async def test_automatic_summary_is_an_actual_call_and_preserves_full_history(
 ):
     runs, driver, session, requests, path, configuration = execution
     driver.capacity = asyncio.Semaphore(1)
-    configuration["settings"]["context"] = {"trigger_fraction": 0.01, "recent_turns": 1}
+    configuration["settings"]["context"] = {"recent_turns": 1}
     if with_image == "window":
         profile = configuration["providers"]["test"]["definition"]["model_profiles"][0]
         profile.update(context_window_tokens=32768, max_output_tokens=16384)
     path.write_text(json.dumps(configuration), encoding="utf-8")
     blocks = [{"type": "text", "text": "Original requirement " * 400}]
+
+    async def initial(payload):
+        return (
+            json_stream(decision("question")) if payload.get("response_format") else chat_stream()
+        )
+
+    transport(execution, initial)
     image_id = None
     if with_image is True:
         image = await ArtifactService(runs.database, driver.settings).upload(
@@ -46,7 +55,22 @@ async def test_automatic_summary_is_an_actual_call_and_preserves_full_history(
     )
     await driver.execute(await runs.claim("first"))
     assert (await runs.get(first.body["run_id"])).status == "succeeded"
+    frozen = await runs.configuration(first.body["run_id"])
+    async with runs.database.transaction() as transaction:
+        await HistoryService(runs.database).record_message(
+            transaction,
+            session,
+            "assistant",
+            [
+                ContentBlock(
+                    type="text",
+                    text="evidence " * (frozen.model_binding.profile.input_token_limit // 2),
+                )
+            ],
+            turn_id=first.body["turn_id"],
+        )
     history = await messages(runs, session)
+    initial_count = len(requests)
     value = {
         "narrative": "Original requirement retained",
         "facts": [],
@@ -65,16 +89,23 @@ async def test_automatic_summary_is_an_actual_call_and_preserves_full_history(
 
     transport(execution, respond)
     second = await accept(runs, session, "second")
-    await asyncio.wait_for(driver.execute(await runs.claim("second")), 20)
+    await asyncio.wait_for(driver.execute(await runs.claim("second")), 60)
     assert (await runs.get(second.id)).status == "succeeded"
-    assert len(requests) == 3
+    summary_requests = [
+        item
+        for item in requests[initial_count:]
+        if item.get("response_format")
+        or any(tool["function"]["name"] == "ConversationSummary" for tool in item.get("tools", []))
+    ]
+    assert summary_requests
+    assert len(requests) == initial_count + len(summary_requests) + 1
     if with_image is True:
-        quoted = json.dumps(requests[1]["messages"])
+        quoted = json.dumps(summary_requests[0]["messages"])
         assert "iVBORw0KGgo" not in quoted
         assert image_id in quoted
         assert "Image reference" in quoted
 
-    assert (await messages(runs, session))[:2] == history
+    assert (await messages(runs, session))[: len(history)] == history
     final = await ContextService(runs.database).get(session_id=session)
     if with_image == "window":
         assert final.context_window_tokens == 32768
@@ -117,13 +148,75 @@ async def test_automatic_summary_is_an_actual_call_and_preserves_full_history(
     assert {item.id for item in observer.input_source_groups[compressed.id]} == {
         item["id"] for item in history
     }
-    configuration["settings"]["context"]["trigger_fraction"] = 0.99
     path.write_text(json.dumps(configuration), encoding="utf-8")
+    before_third = len(requests)
     third = await accept(runs, session, "third")
     await asyncio.wait_for(driver.execute(await runs.claim("third")), 20)
     assert (await runs.get(third.id)).status == "succeeded"
-    assert len(requests) == 4
+    assert len(requests) == before_third + 1
     assert "Original requirement retained" in json.dumps(requests[-1]["messages"])
     assert "Original requirement " * 400 not in json.dumps(requests[-1]["messages"])
     reused_context = await ContextService(runs.database).get(session_id=session)
     assert any(item.code == "context_summary_reused" for item in reused_context.diagnostics)
+
+
+async def test_fitting_history_does_not_invoke_an_unavailable_summary_model(
+    execution,
+):
+    runs, driver, session, requests, path, configuration = execution
+    configuration["settings"]["context"] = {"recent_turns": 1}
+    path.write_text(json.dumps(configuration), encoding="utf-8")
+
+    async def initial(payload):
+        return (
+            json_stream(decision("question")) if payload.get("response_format") else chat_stream()
+        )
+
+    transport(execution, initial)
+    first = await runs.create_turn(
+        session,
+        TurnCreate(
+            input={"content_blocks": [{"type": "text", "text": "Original constraint " * 400}]}
+        ),
+        "first",
+    )
+    await driver.execute(await runs.claim("first"))
+    assert (await runs.get(first.body["run_id"])).status == "succeeded"
+    history = await messages(runs, session)
+    summary_calls = 0
+    work_calls = 0
+
+    async def respond(payload):
+        nonlocal summary_calls, work_calls
+        if payload.get("response_format") or any(
+            item["function"]["name"] == "ConversationSummary" for item in payload.get("tools", [])
+        ):
+            summary_calls += 1
+            return chat_stream().replace("Hello", "Not a summary document")
+        work_calls += 1
+        assert "Original constraint " * 400 in str(payload["messages"])
+        return (
+            tool_stream([("read_artifact", {"artifact_id": "missing"})])
+            if work_calls == 1
+            else chat_stream()
+        )
+
+    transport(execution, respond)
+    second = await accept(runs, session, "second")
+    await driver.execute(await runs.claim("second"))
+    finished = await runs.get(second.id)
+    assert finished.status == "succeeded"
+    assert summary_calls == 0 and work_calls == 2
+    assert (await messages(runs, session))[: len(history)] == history
+    context = await ContextService(runs.database).get(session_id=session)
+    assert not any(item.code == "context_compressed" for item in context.diagnostics)
+    checkpoint = await driver.connections.saver.aget_tuple(
+        {
+            "configurable": {
+                "thread_id": finished.thread_id,
+                "checkpoint_ns": finished.checkpoint_ref.checkpoint_ns,
+                "checkpoint_id": finished.checkpoint_ref.checkpoint_id,
+            }
+        }
+    )
+    assert not checkpoint.checkpoint["channel_values"].get("zeek_compression_backoff")

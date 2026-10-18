@@ -11,6 +11,7 @@ from tests.integrations.test_models import chat_stream
 from tests.runtime.test_delegation import transport
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import tool_stream, workspace_session
+from tests.runtime.test_intent_pipeline import decision, json_stream
 from zeekagent.application.run_collections import RunCollectionService
 from zeekagent.domain.runs import TurnCreate
 
@@ -22,9 +23,13 @@ async def test_unchanged_read_loop_warns_then_waits_for_guidance_instead_of_clai
     session = await workspace_session(execution, tmp_path / "project")
     document["settings"]["pipeline"] = {"intent": "off", "verification": {"enabled": False}}
     config_path.write_text(json.dumps(document))
+    read_requests = []
 
     async def respond(payload):
-        if len(requests) > 16:
+        if "task_constraint" in json.dumps(payload.get("response_format", {})):
+            return json_stream(decision())
+        read_requests.append(payload)
+        if len(read_requests) > 16:
             raise AssertionError("Identical reads should have paused before another model call.")
         return tool_stream([("read_file", {"path": "file.txt"})])
 
@@ -40,7 +45,7 @@ async def test_unchanged_read_loop_warns_then_waits_for_guidance_instead_of_clai
     assert any(
         "Implementation progress checkpoint" in str(payload["messages"]) for payload in requests
     )
-    assert len(requests) == 12
+    assert len(read_requests) == 12
     questions = await RunCollectionService(runs.database).page(
         run.id, "questions", limit=50, cursor=None, snapshot_cursor=None
     )
@@ -64,6 +69,8 @@ async def test_unchanged_read_loop_warns_then_waits_for_guidance_instead_of_clai
     assert await RunContinuationService(runs, driver.connections.saver).queue_answered(run.id)
 
     async def finish(payload):
+        if "task_constraint" in json.dumps(payload.get("response_format", {})):
+            return json_stream(decision("question"))
         assert "Explain the concrete blocker" in str(payload["messages"])
         return chat_stream()
 
