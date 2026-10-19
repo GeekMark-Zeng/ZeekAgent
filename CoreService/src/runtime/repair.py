@@ -12,7 +12,10 @@ from langgraph.types import interrupt
 
 from zeekagent.application.run_inputs import RunInputService
 from zeekagent.domain.serialization import canonical_json
-from zeekagent.runtime.conversation_guidance import LANGUAGE_GUIDANCE, STAGE_HANDOFF_GUIDANCE
+from zeekagent.runtime.conversation_guidance import (
+    LANGUAGE_GUIDANCE,
+    user_reply_middleware,
+)
 from zeekagent.runtime.coordination_progress import CoordinationProgress, CoordinationProgressState
 from zeekagent.runtime.file_tools import FileToolMiddleware
 from zeekagent.runtime.graph_budgets import invoke_agent
@@ -95,7 +98,7 @@ class RepairRunner:
             middleware=[
                 *task_middleware,
                 ImplementationProgressMiddleware(inputs, self.parent.run),
-                *self.middleware,
+                *user_reply_middleware(self.middleware, pending_verification=True),
             ],
             system_prompt="Continue the existing implementation as the main agent. "
             "Repair only demonstrated defects or missing acceptance evidence. "
@@ -106,8 +109,7 @@ class RepairRunner:
             "Before repair actions, briefly connect to the previous update: explain the "
             "demonstrated verification finding and the adjustment you will make. Keep this "
             "in the same conversational voice; do not start a separate project or report. "
-            + LANGUAGE_GUIDANCE
-            + STAGE_HANDOFF_GUIDANCE,
+            + LANGUAGE_GUIDANCE,
             name="main_repair",
         )
 

@@ -19,7 +19,10 @@ from zeekagent.domain.runs import PhaseName, PhaseSummary, Run, RunConfiguration
 from zeekagent.domain.serialization import canonical_json
 from zeekagent.persistence.run_repository import run_record, run_row
 from zeekagent.runtime.context import ContextAssembler
-from zeekagent.runtime.conversation_guidance import LANGUAGE_GUIDANCE, STAGE_HANDOFF_GUIDANCE
+from zeekagent.runtime.conversation_guidance import (
+    LANGUAGE_GUIDANCE,
+    user_reply_middleware,
+)
 from zeekagent.runtime.coordination_progress import CoordinationProgress, CoordinationProgressState
 from zeekagent.runtime.file_tools import FileToolMiddleware
 from zeekagent.runtime.final_response_context import FinalResponseContext
@@ -211,7 +214,12 @@ def build_main_graph(
             middleware=[
                 *task_middleware,
                 ImplementationProgressMiddleware(RunInputService(journal.database), run),
-                *middleware,
+                *user_reply_middleware(
+                    middleware,
+                    pending_verification=(
+                        verification_stage is not None and verification_stage.settings.enabled
+                    ),
+                ),
                 UserDecisionMiddleware(journal.database, run, settle_user_completion),
             ],
             system_prompt=system_prompt()
@@ -229,7 +237,6 @@ def build_main_graph(
                 "assignments remain allowed within the existing permissions. Report unavailable "
                 "checks honestly; do not repeat broad review rounds to compensate for a missing "
                 "execution tool. The later response stage incorporates verification evidence. "
-                + STAGE_HANDOFF_GUIDANCE
                 if verification_stage is not None and verification_stage.settings.enabled
                 else ""
             ),
@@ -396,7 +403,9 @@ def build_main_graph(
                 tools=[],
                 middleware=[
                     FinalResponseContext(),
-                    *[item for item in middleware if not isinstance(item, FileToolMiddleware)],
+                    *user_reply_middleware(
+                        [item for item in middleware if not isinstance(item, FileToolMiddleware)]
+                    ),
                     UserDecisionMiddleware(journal.database, run, settle_user_completion),
                 ],
                 system_prompt=system_prompt()

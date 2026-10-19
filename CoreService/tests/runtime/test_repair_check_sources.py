@@ -66,6 +66,9 @@ async def test_repair_keeps_user_reply_language_and_returns_a_pending_stage_hand
     assert "Do not offer to run the already scheduled verification" in text
     assert "short conversational progress update" in text
     assert "not an internal handoff report" in text
+    assert "Reply contract for this model call" in text
+    assert "Chinese request for English source code still needs Chinese replies" in text
+    assert "This response is an intermediate user update" in text
 
 
 async def test_repair_retains_the_actual_users_explicit_language_switch(tmp_path, monkeypatch):

@@ -89,13 +89,19 @@ async def test_main_agent_is_told_when_the_service_owns_followup_verification(
     transport(execution, respond)
     run = await start(execution, session)
     assert run.status == "succeeded"
-    prompt = system_text(
-        next(payload for payload in execution[3] if schema_name(payload) != "IntentDecision")
-    )
+    payload = next(payload for payload in execution[3] if schema_name(payload) != "IntentDecision")
+    prompt = system_text(payload)
     assert ("service schedules the configured verification checks" in prompt) is enabled
     assert ("The work is not a final delivery yet" in prompt) is enabled
     assert "Keep user-facing progress, handoffs, repairs and final replies" in prompt
     assert ("short conversational progress update" in prompt) is enabled
+    content = next(
+        message["content"] for message in payload["messages"] if message["role"] == "system"
+    )
+    tail = content[-1]["text"] if isinstance(content, list) else content
+    assert "Reply contract for this model call" in tail
+    assert "Chinese request for English source code still needs Chinese replies" in tail
+    assert ("This response is an intermediate user update" in tail) is enabled
 
 
 @pytest.mark.parametrize("native", [True, False])
@@ -142,6 +148,7 @@ async def test_document_change_runs_a_real_readonly_reviewer_and_publishes_snaps
     assert any("Complete the change." in str(content) for content in final_users)
     assert not any("Summarize the completed work" in str(content) for content in final_users)
     assert "Summarize the completed work" in system_text(final_payload)
+    assert "Reply contract for this model call" in system_text(final_payload)
     from zeekagent.application.history import HistoryService
 
     history = await HistoryService(execution[0].database).list_messages(
