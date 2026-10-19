@@ -41,9 +41,10 @@ REPLY_CONTRACT = (
 PROGRESS_REQUEST = (
     "Internal progress request for this step, not a new user task or a language switch: "
     "continue the authorized work and necessary local checks first. When ready to return "
-    "without tools, tell the user the observed result and next independent check in one or two "
-    "sentences, in their conversational language. Keep delivery details for the final reply. "
-    "Do not repeat a file inventory, run instructions or a test report here. "
+    "without tools, tell the user the strongest local evidence and next independent check in "
+    "one or two sentences, in their conversational language. Reserve completion announcements "
+    "for the final reply; describe local successes as progress too. Keep delivery details, "
+    "file or method inventories, run instructions and test reports for the final reply. "
     "State a real blocker clearly when work cannot advance."
 )
 

@@ -106,6 +106,10 @@ async def test_main_agent_is_told_when_the_service_owns_followup_verification(
         "The user's final-delivery instructions apply to the later final-response call" in tail
     ) is enabled
     assert ("Internal progress request" in str(payload["messages"][-1]["content"])) is enabled
+    assert (
+        "Reserve completion announcements for the final reply"
+        in str(payload["messages"][-1]["content"])
+    ) is enabled
     from zeekagent.application.history import HistoryService
 
     users = await HistoryService(execution[0].database).list_messages(
