@@ -14,7 +14,7 @@ from zeekagent.runtime.repair import RepairRunner
 CHECK = "assert.equal(actual.score, 10);"
 
 
-async def repair_input(tmp_path, monkeypatch, candidate, *, preview_chars=8192):
+async def repair_input(tmp_path, monkeypatch, candidate, *, preview_chars=8192, user_messages=None):
     available = AsyncMock(return_value={"check-process": candidate} if candidate else {})
     monkeypatch.setattr(verification_reuse, "reusable_processes", available)
     model = ObservedModel(responses=[AIMessage(content="Focused repair is ready.")])
@@ -26,7 +26,7 @@ async def repair_input(tmp_path, monkeypatch, candidate, *, preview_chars=8192):
         run=SimpleNamespace(id="run", generation=1),
     )
     state = {
-        "messages": [HumanMessage(content="Repair the missing assertion.")],
+        "messages": user_messages or [HumanMessage(content="Repair the missing assertion.")],
         "snapshot": {"snapshot_id": "fixed-input", "digest": "fixed-digest"},
         "reports": {
             "acceptance": {
@@ -54,6 +54,31 @@ def checked_candidate(**updates):
         "arguments": {"program": "node", "argv": ["-e", CHECK], "input_paths": ["game.js"]},
         **updates,
     }
+
+
+async def test_repair_keeps_user_reply_language_and_returns_a_pending_stage_handoff(
+    tmp_path, monkeypatch
+):
+    text, _, _, _ = await repair_input(tmp_path, monkeypatch, None)
+    assert "Keep user-facing progress, handoffs, repairs and final replies" in text
+    assert "Code, comments and product UI language requirements" in text
+    assert "not a final delivery" in text
+    assert "Do not offer to run the already scheduled verification" in text
+
+
+async def test_repair_retains_the_actual_users_explicit_language_switch(tmp_path, monkeypatch):
+    users = [
+        HumanMessage(
+            content="\u5b9e\u73b0\u6e38\u620f\uff0c\u4ee3\u7801\u4f7f\u7528\u82f1\u6587\u3002",
+            id="original",
+        ),
+        HumanMessage(content="From now on, reply in Spanish.", id="switch"),
+    ]
+    text, _, _, state = await repair_input(tmp_path, monkeypatch, None, user_messages=users)
+    assert users[0].text in text
+    assert users[1].text in text
+    assert state["messages"] == users
+    assert "unless the user explicitly asks to switch reply languages" in text
 
 
 @pytest.mark.parametrize("source", ["verifier", "earlier-verifier"])

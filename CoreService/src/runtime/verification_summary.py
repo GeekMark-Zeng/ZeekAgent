@@ -53,7 +53,7 @@ async def decision_message(parent: FileToolMiddleware, question_id: str, text: s
 
 
 async def publish_summary(
-    parent: FileToolMiddleware, content: str, reports: dict[str, Any]
+    parent: FileToolMiddleware, content: str, reports: dict[str, Any], *, status: str
 ) -> Message:
     observer, run = parent.observer, parent.run
     key = content_digest({"run": run.id, "generation": run.generation})
@@ -92,7 +92,15 @@ async def publish_summary(
                     ContentBlock(
                         type="text",
                         text=content,
-                        data={"kind": "verification_summary", "verification_key": key},
+                        data={
+                            "kind": "verification_summary",
+                            "verification_key": key,
+                            "status": status,
+                            "checks": [
+                                {"name": name, "status": item["report"]["status"]}
+                                for name, item in sorted(reports.items())
+                            ],
+                        },
                     )
                 ],
                 turn_id=run.turn_id,

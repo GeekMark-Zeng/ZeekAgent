@@ -12,6 +12,7 @@ from langgraph.types import interrupt
 
 from zeekagent.application.run_inputs import RunInputService
 from zeekagent.domain.serialization import canonical_json
+from zeekagent.runtime.conversation_guidance import LANGUAGE_GUIDANCE, STAGE_HANDOFF_GUIDANCE
 from zeekagent.runtime.coordination_progress import CoordinationProgress, CoordinationProgressState
 from zeekagent.runtime.file_tools import FileToolMiddleware
 from zeekagent.runtime.graph_budgets import invoke_agent
@@ -100,7 +101,9 @@ class RepairRunner:
             "Use the controlled tools and preserve fixed developer file ownership. "
             "Return after repairs and affected checks; the pipeline owns formal re-verification. "
             "Do not launch a second review/testing path or restart an unrelated audit. "
-            "Do not claim final success before the service verifies the result.",
+            "Do not claim final success before the service verifies the result. "
+            + LANGUAGE_GUIDANCE
+            + STAGE_HANDOFF_GUIDANCE,
             name="main_repair",
         )
 
@@ -131,7 +134,8 @@ class RepairRunner:
                         content="Runtime boundary: repair tasks remain outstanding. "
                         "Wait for running tasks and inspect, accept, or explicitly take over "
                         "results before returning. Use get_agent_tasks for current identities "
-                        "and revisions."
+                        "and revisions.",
+                        additional_kwargs={"zeek_runtime_context": "repair_coordination"},
                     ),
                 ],
             }

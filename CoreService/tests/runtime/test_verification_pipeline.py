@@ -93,6 +93,8 @@ async def test_main_agent_is_told_when_the_service_owns_followup_verification(
         next(payload for payload in execution[3] if schema_name(payload) != "IntentDecision")
     )
     assert ("service schedules the configured verification checks" in prompt) is enabled
+    assert ("This is a stage handoff, not a final delivery" in prompt) is enabled
+    assert "Keep user-facing progress, handoffs, repairs and final replies" in prompt
 
 
 @pytest.mark.parametrize("native", [True, False])
@@ -139,6 +141,20 @@ async def test_document_change_runs_a_real_readonly_reviewer_and_publishes_snaps
     assert any("Complete the change." in str(content) for content in final_users)
     assert not any("Summarize the completed work" in str(content) for content in final_users)
     assert "Summarize the completed work" in system_text(final_payload)
+    from zeekagent.application.history import HistoryService
+
+    history = await HistoryService(execution[0].database).list_messages(
+        session, limit=100, cursor=None, snapshot_cursor=None
+    )
+    summaries = [
+        block
+        for message in history.items
+        for block in message["content_blocks"]
+        if (block.get("data") or {}).get("kind") == "verification_summary"
+    ]
+    assert len(summaries) == 1
+    assert summaries[0]["data"]["status"] == "completed"
+    assert summaries[0]["data"]["checks"] == [{"name": "review", "status": "passed"}]
     if not native:
         from zeekagent.application.history import HistoryService
 

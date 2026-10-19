@@ -139,5 +139,16 @@
   "Message submission needs attention.": "\u6d88\u606f\u63d0\u4ea4\u9700\u8981\u5904\u7406\u3002",
   "Choose a model in the composer or configure a default model.": "\u8bf7\u5728\u8f93\u5165\u533a\u9009\u62e9\u6a21\u578b\uff0c\u6216\u914d\u7f6e\u9ed8\u8ba4\u6a21\u578b\u3002",
   "Select or add a credential in Providers & models, then retry your preserved message.": "\u8bf7\u5728\u201c\u670d\u52a1\u5546\u4e0e\u6a21\u578b\u201d\u4e2d\u9009\u62e9\u6216\u6dfb\u52a0\u51ed\u636e\uff0c\u7136\u540e\u91cd\u8bd5\u5df2\u4fdd\u7559\u7684\u6d88\u606f\u3002",
-  "Open settings": "\u6253\u5f00\u8bbe\u7f6e"
+  "Open settings": "\u6253\u5f00\u8bbe\u7f6e",
+  "Implementation submitted; verification follows.": "\u5b9e\u73b0\u5df2\u63d0\u4ea4\uff0c\u63a5\u4e0b\u6765\u8fdb\u884c\u9a8c\u6536\u3002",
+  "Repairs submitted; re-verification follows.": "\u4fee\u590d\u5df2\u63d0\u4ea4\uff0c\u63a5\u4e0b\u6765\u8fdb\u884c\u590d\u9a8c\u3002",
+  "Preparing the final response\u2026": "\u6b63\u5728\u6574\u7406\u6700\u7ec8\u7b54\u590d\u2026",
+  "Show stage record": "\u67e5\u770b\u9636\u6bb5\u8bb0\u5f55",
+  "Hide stage record": "\u6536\u8d77\u9636\u6bb5\u8bb0\u5f55",
+  "Verification passed; preparing the final response.": "\u9a8c\u6536\u5df2\u901a\u8fc7\uff0c\u6b63\u5728\u6574\u7406\u6700\u7ec8\u7b54\u590d\u3002",
+  "Verification remains unresolved; progress is saved.": "\u9a8c\u6536\u4ecd\u6709\u672a\u901a\u8fc7\u9879\uff0c\u8fdb\u5ea6\u5df2\u4fdd\u7559\u3002",
+  "Verification stage record.": "\u9a8c\u6536\u9636\u6bb5\u8bb0\u5f55\u3002",
+  "Implementation stage record.": "\u5b9e\u73b0\u9636\u6bb5\u8bb0\u5f55\u3002",
+  "Repair stage record.": "\u4fee\u590d\u9636\u6bb5\u8bb0\u5f55\u3002",
+  "Work is in progress; independent verification is still pending.": "\u4efb\u52a1\u4ecd\u5728\u8fdb\u884c\uff0c\u5c1a\u5f85\u72ec\u7acb\u9a8c\u6536\u3002"
 }

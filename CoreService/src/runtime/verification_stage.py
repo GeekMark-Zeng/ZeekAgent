@@ -529,7 +529,9 @@ class VerificationStage:
                 for name, item in sorted(state["reports"].items())
             )
         )
-        message = await publish_summary(self.parent, content, state["reports"])
+        message = await publish_summary(
+            self.parent, content, state["reports"], status=state["status"]
+        )
         return [
             *state["messages"],
             AIMessage(content=content, id=message.id),
