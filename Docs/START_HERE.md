@@ -13,6 +13,7 @@ ZeekAgent 采用唯一的自适应执行体系，由主 Agent 根据实际收益
 | 找到代码入口和运行机制 | [执行体系实现](implementation/core-service/single-execution.md) |
 | 对接会话、运行和设置 | [当前 API 变更](reference/api/single-execution.md)、[机器契约](reference/api/openapi/openapi.json)、[操作目录](reference/api/operations.md)、[字段目录](reference/api/api-models.md) |
 | 查看本次验证和数据处理范围 | [实施验收](verification/core-service/single-execution-2026-10-19.md) |
+| 查看正常客户端的真实模型小游戏测试 | [实测记录与问题修复](verification/core-service/single-execution-game-2026-10-19.md) |
 | 查找全部现有文档 | [完整索引](INDEX.md) |
 | 了解分类和状态 | [目录维护规则](STRUCTURE.md) |
 | 追溯最初设计、讨论和决策 | [演进时间线](history/TIMELINE.md)、[原决策台账](design/decisions/original-decisions.md)；遵守各页过期提示 |

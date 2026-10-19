@@ -247,6 +247,21 @@ class TaskExecutor:
         )
         result: dict[str, Any] = await self.tasks.wait_result(started["task_id"])
         if result.get("structured_result") is None:
+            blocker = result.get("constraint_blocker")
+            if result.get("constraint_suspended") and isinstance(blocker, dict):
+                message = str(blocker.get("message") or "The current task scope needs resolution.")
+                raise ServiceError(
+                    ErrorCode.PERMISSION_DENIED,
+                    "Verification is blocked by task constraints: " + message[:2048],
+                    403,
+                    details={
+                        "reason": "verification_task_constraint",
+                        "invocation_id": result.get("invocation_id"),
+                        "task_id": result.get("task_id"),
+                        "task_revision": result.get("task_revision"),
+                        "constraint_blocker": blocker,
+                    },
+                )
             if result.get("error"):
                 raise TaskModelFailure(Diagnostic.model_validate(result["error"]), result)
             raise ServiceError(

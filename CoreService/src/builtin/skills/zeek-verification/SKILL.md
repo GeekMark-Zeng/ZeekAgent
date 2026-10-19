@@ -3,13 +3,20 @@ name: zeek-verification
 description: Choose proportionate tests and completion checks for code changes or release preparation.
 when_to_use: Choose proportionate tests and completion checks for code changes or release preparation.
 metadata:
-  revision: "zeek.skills/1"
+  revision: "zeek.skills/2"
 ---
 # Verification and completion evidence
 
 Read the project's verification rules and discover actual test/build commands from its
 configuration or documentation. Inspect a script before executing it; a manifest declaration
 is not permission or proof that the command is safe.
+
+For an assigned check, start with its changed paths, fixed inputs, implementation handoff and
+offered receipts. Discover only missing project rules or commands; do not inventory the whole
+workspace or read neighboring test trees just because they exist. Expand to a caller, fixture,
+configuration or shared dependency when a concrete acceptance question requires it. Existing
+tests for another entry point are not evidence for this change. Reuse supported unchanged
+command evidence; a new process ID or a different reporter is not a new coverage requirement.
 
 Map each material change to an observable requirement. Prefer an existing relevant test and
 add coverage for new branches, public interfaces, serialization, or a reproduced bug. Avoid

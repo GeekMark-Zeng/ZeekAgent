@@ -32,6 +32,44 @@ def is_scope_request(payload):
     return "task_constraint" in json.dumps(payload.get("response_format", payload.get("tools")))
 
 
+async def test_readonly_scope_allows_skill_activation_without_granting_writes(execution, tmp_path):
+    from tests.runtime.test_file_tools import messages
+    from tests.runtime.test_skills import create_skill, system_text
+
+    runs, driver, _, requests, *_ = execution
+    root = tmp_path / "project"
+    session = await workspace_session(execution, root)
+    _, skill = await create_skill(driver)
+    text = "Explain the example skill. Do not create or modify files."
+    calls = 0
+
+    async def respond(payload):
+        nonlocal calls
+        if is_scope_request(payload):
+            return json_stream(scope_decision(evidence="Do not create or modify files."))
+        calls += 1
+        if calls == 1:
+            return tool_stream([("use_skill", {"name": skill["id"]})])
+        if calls == 2:
+            return tool_stream([("write_file", {"path": "forbidden.txt", "content": "bad"})])
+        return chat_stream()
+
+    transport(execution, respond)
+    accepted = await runs.create_turn(
+        session,
+        TurnCreate(input={"content_blocks": [{"type": "text", "text": text}]}),
+        "readonly-skill",
+    )
+    await driver.execute(await runs.claim("scope-test"))
+
+    assert (await runs.get(accepted.body["run_id"])).status == "succeeded"
+    tool_messages = [item for item in await messages(runs, session) if item["role"] == "tool"]
+    assert tool_messages[0]["content_blocks"][0]["data"]["status"] == "success"
+    assert "amber invariant" in system_text(requests[-1])
+    assert tool_messages[1]["content_blocks"][0]["data"]["status"] == "error"
+    assert not (root / "forbidden.txt").exists()
+
+
 async def test_discussion_cannot_write_even_when_model_ignores_scope(execution, tmp_path):
     runs, driver, _, requests, *_ = execution
     root = tmp_path / "project"

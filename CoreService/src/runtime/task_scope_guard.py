@@ -33,7 +33,7 @@ READ_CONTROLS = frozenset(
         "ask_user",
         "get_process",
         "stop_process",
-        "load_skill",
+        "use_skill",
         "get_agent_tasks",
         "wait_agent_tasks",
         "cancel_agent_task",
@@ -159,6 +159,10 @@ async def resume_scope_tasks(tools: "AgentTaskTools") -> None:
     if scope is None or scope.pending:
         return
     for task in await tools.repository.list():
+        # A later run's pipeline owns fresh checks and retained-evidence selection.
+        # Scope updates must not start a competing verifier on the old captured inputs.
+        if task.managed_by == "verification" and task.run_id != tools.parent.run.id:
+            continue
         blocker = task.result.get("constraint_blocker", {})
         if (
             task.status != "blocked"

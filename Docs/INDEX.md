@@ -14,7 +14,7 @@ Source documents: 219. SHA-256 values use LF-normalized content.
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
 | [ZeekAgent 文档中心](README.md) | expired | 2026-10-17 | 6fc3ee85810d |
-| [ZeekAgent 当前文档入口](START_HERE.md) | current | 2026-10-19 | 2bfc2917d2f9 |
+| [ZeekAgent 当前文档入口](START_HERE.md) | current | 2026-10-19 | 3969450c8805 |
 | [文档目录结构与维护规则](STRUCTURE.md) | current | 2026-10-19 | b9196fb1972f |
 
 ## design/architecture
@@ -69,7 +69,7 @@ Source documents: 219. SHA-256 values use LF-normalized content.
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [ZeekAgent CoreService](guides/core-service.md) | current | 2026-10-13 | 9847ca730c99 |
+| [ZeekAgent CoreService](guides/core-service.md) | current | 2026-10-19 | f82b00d14b4b |
 | [开发日志与临时产物](guides/development-artifacts.md) | current | 2026-10-13 | c46d38ddcab2 |
 | [Studio 开发、运行与故障处理](guides/development.md) | expired | 2026-10-18 | 9584a69c8ee5 |
 | [Provider、模型与 SDK](guides/providers-and-models.md) | current | 2026-10-18 | 9f9039a1b14b |
@@ -225,7 +225,7 @@ Source documents: 219. SHA-256 values use LF-normalized content.
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [Implementation](history/studio-client/implementation.md) | expired | 2026-10-19 | 792c53553def |
+| [Implementation](history/studio-client/implementation.md) | expired | 2026-10-19 | b76446708d22 |
 | [Visual Acceptance](history/studio-client/visual-acceptance.md) | expired | 2026-10-13 | 1019aa7cd819 |
 
 ## implementation/core-service
@@ -243,7 +243,7 @@ Source documents: 219. SHA-256 values use LF-normalized content.
 | [Provider、模型与 SDK：当前实现](implementation/core-service/provider-runtime.md) | current | 2026-10-18 | ec6d9c07bcaf |
 | [会话模型思考强度](implementation/core-service/session-model-settings.md) | current | 2026-10-13 | acf132410228 |
 | [首条消息创建会话](implementation/core-service/session-start.md) | current | 2026-10-13 | a91e153f4426 |
-| [ZeekAgent 唯一执行体系：代码实现](implementation/core-service/single-execution.md) | current | 2026-10-19 | 2b04b19124b6 |
+| [ZeekAgent 唯一执行体系：代码实现](implementation/core-service/single-execution.md) | current | 2026-10-19 | f2e2cff61414 |
 | [流式消息存储与搜索去重](implementation/core-service/stream-storage.md) | current | 2026-10-13 | a78f89a5fb4b |
 | [工作任务候选缓存与存储回收](implementation/core-service/task-cache-retention.md) | current | 2026-10-18 | 561aba949b47 |
 | [Build 与 UltraBuild 自动任务约束](implementation/core-service/task-constraints.md) | expired | 2026-10-17 | 5ea7dcd1a2f3 |
@@ -335,7 +335,7 @@ Source documents: 219. SHA-256 values use LF-normalized content.
 | [SDK 活性、任务收尾与完整执行链复核](verification/core-service/runtime-audit-2026-10-18.md) | current | 2026-10-18 | 00b01a50a4b3 |
 | [SDK 推理／工具流索引冲突与执行收尾修复](verification/core-service/sdk-stream-finalization-2026-10-18.md) | current | 2026-10-18 | 20f6b9709874 |
 | [唯一执行体系改造与验证记录](verification/core-service/single-execution-2026-10-19.md) | current | 2026-10-19 | 122ab9c94dc9 |
-| [唯一执行体系：真实小游戏验收记录](verification/core-service/single-execution-game-2026-10-19.md) | current | 2026-10-19 | 111f5514e1f6 |
+| [唯一执行体系：真实小游戏验收记录](verification/core-service/single-execution-game-2026-10-19.md) | current | 2026-10-19 | da9ec14fb771 |
 | [自动任务约束首期验证记录](verification/core-service/task-constraints-2026-10-13.md) | expired | 2026-10-13 | 93efa6a4bad1 |
 | [子任务运行期间通用命令受限：本次排查](verification/core-service/task-effect-investigation.md) | historical | 2026-10-13 | 1d7bb3686662 |
 | [全工具示例与校验反馈复查](verification/core-service/tool-contracts-2026-10-17.md) | expired | 2026-10-17 | 19926e45d081 |

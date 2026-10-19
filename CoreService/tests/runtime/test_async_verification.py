@@ -15,6 +15,61 @@ from zeekagent.persistence.agent_task_repository import AgentTaskRepository
 from zeekagent.persistence.blobs import content_digest
 
 
+async def test_scoped_verifier_loads_a_skill_and_finishes_the_same_readonly_check(
+    execution, tmp_path
+):
+    from tests.runtime.test_skills import create_skill, system_text
+    from tests.runtime.test_task_constraints import is_scope_request, scope_decision
+    from zeekagent.domain.runs import TurnCreate
+
+    session = await configure(execution, tmp_path)
+    runs, driver, *_ = execution
+    _, skill = await create_skill(driver)
+    text = "Only modify guide.md."
+    main_calls = 0
+    checks = 0
+
+    async def respond(payload):
+        nonlocal main_calls, checks
+        if is_scope_request(payload):
+            value = scope_decision(
+                evidence=text,
+                allow=[{"kind": "file", "path": "guide.md", "operations": ["create", "write"]}],
+            )
+            value.update(decision())
+            return json_stream(value)
+        if schema_name(payload) == "VerificationReport":
+            results = [item for item in payload["messages"] if item["role"] == "tool"]
+            if not results:
+                return tool_stream(
+                    [("use_skill", {"name": skill["id"]}), ("read_file", {"path": "guide.md"})]
+                )
+            assert "amber invariant" in system_text(payload)
+            assert "Current guide" in str(results)
+            checks += 1
+            return json_stream(report(dependencies=["guide.md"]))
+        main_calls += 1
+        if main_calls == 1:
+            return tool_stream([("write_file", {"path": "guide.md", "content": "Current guide"})])
+        return chat_stream()
+
+    transport(execution, respond)
+    accepted = await runs.create_turn(
+        session,
+        TurnCreate(input={"content_blocks": [{"type": "text", "text": text}]}),
+        "scoped-verification-skill",
+    )
+    await driver.execute(await runs.claim("verify"))
+
+    run = await runs.get(accepted.body["run_id"])
+    assert run.status == "succeeded", run.reason
+    (task,) = await AgentTaskRepository(runs.database, run.development_id).list()
+    assert task.status == "succeeded" and task.managed_by == "verification"
+    assert task.contract.writable_paths == []
+    assert checks == 1
+    assert not any(phase.status == "failed" for phase in run.phases)
+
+
 @pytest.mark.parametrize("malformed", [False, True])
 async def test_zeekagent_verifier_has_a_durable_identity_without_weakening_report_validation(
     execution, tmp_path, malformed
