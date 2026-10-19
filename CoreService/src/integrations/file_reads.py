@@ -87,7 +87,7 @@ class ReadOnlyFiles:
         return data
 
     def read_file(
-        self, path: str, start_line: int, max_lines: int, control: CaptureControl
+        self, path: str, start_line: int, max_lines: int | None, control: CaptureControl
     ) -> dict[str, Any]:
         data = self.bytes(path, control)
         return read_text_page(data, path, start_line, max_lines, self.max_output_bytes)

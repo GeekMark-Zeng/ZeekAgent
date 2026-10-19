@@ -154,3 +154,50 @@ async def test_invalid_encoding_or_live_permission_revocation_has_no_effect(
     assert not (Path(copy.root_path) / "file.bin").exists()
     tool = next(item for item in await messages(runs, session) if item["role"] == "tool")
     assert tool["content_blocks"][0]["data"]["status"] == "error"
+
+
+@pytest.mark.parametrize("condition", ["allowed", "stale_source", "write_only"])
+async def test_native_source_copy_requires_unchanged_readable_source(
+    execution, tmp_path, condition
+):
+    runs, driver, _, _, path, _ = execution
+    original = tmp_path / "project"
+    session = await workspace_session(execution, original)
+    copy, _, _ = await services(execution, session)
+    data = b"\xef\xbb\xbfconst game = 'existing';\r\n\x00\xff"
+    (Path(copy.root_path) / "source.js").write_bytes(data)
+    if condition == "write_only":
+        declaration = path.parent / "agents/zeekagent.yaml"
+        declaration.parent.mkdir(exist_ok=True)
+        declaration.write_text(
+            "name: zeekagent\ntype: main\nextends: builtin\ntools: [write_file]\n"
+        )
+    install_transport(
+        execution,
+        [
+            (
+                "write_file",
+                {
+                    "path": "new/game.js",
+                    "source_path": "source.js",
+                    "source_digest": content_digest(
+                        data if condition != "stale_source" else b"old"
+                    ),
+                },
+            )
+        ],
+    )
+    run = await accept(runs, session)
+    await driver.execute(await runs.claim("worker"))
+    tool = next(item for item in await messages(runs, session) if item["role"] == "tool")
+    result = tool["content_blocks"][0]
+    if condition == "allowed":
+        assert result["data"]["status"] == "success"
+        assert (original / "new/game.js").read_bytes() == data
+        assert json.loads(result["text"])["digest"] == content_digest(data)
+        assert len(await effect_rows(runs, run.id)) == 1
+    else:
+        assert result["data"]["status"] == "error"
+        assert not (Path(copy.root_path) / "new/game.js").exists()
+        assert not (original / "new/game.js").exists()
+        assert await effect_rows(runs, run.id) == []

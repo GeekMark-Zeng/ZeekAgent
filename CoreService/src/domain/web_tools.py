@@ -21,7 +21,7 @@ class WebFetchInput(StrictModel):
 class ReadArtifactInput(StrictModel):
     artifact_id: Annotated[str, Field(min_length=1, max_length=256)]
     offset: Annotated[int, Field(strict=True, ge=0)] = 0
-    max_chars: Annotated[int, Field(strict=True, ge=1, le=16384)] = 2000
+    max_chars: Annotated[int, Field(strict=True, ge=1, le=16384)] | None = None
 
 
 class WebSearchInput(StrictModel):

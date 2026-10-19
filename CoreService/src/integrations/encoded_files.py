@@ -50,9 +50,7 @@ def read_encoded_file(
     files: ReadOnlyFiles, request: EncodedReadFileInput, control: CaptureControl
 ) -> dict[str, Any]:
     if request.encoding == "utf-8":
-        return files.read_file(
-            request.path, request.start_line or 1, request.max_lines or 200, control
-        )
+        return files.read_file(request.path, request.start_line or 1, request.max_lines, control)
     data = files.bytes(request.path, control)
     return read_encoded_bytes(data, request, files.max_output_bytes)
 
@@ -62,7 +60,7 @@ def read_encoded_bytes(
 ) -> dict[str, Any]:
     if request.encoding == "utf-8":
         return read_text_page(
-            data, request.path, request.start_line or 1, request.max_lines or 200, max_output_bytes
+            data, request.path, request.start_line or 1, request.max_lines, max_output_bytes
         )
     digest = content_digest(data)
     if request.expected_digest is not None and request.expected_digest != digest:

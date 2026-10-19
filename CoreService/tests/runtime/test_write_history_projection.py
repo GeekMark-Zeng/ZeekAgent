@@ -96,6 +96,16 @@ async def test_repeated_full_writes_keep_latest_code_and_archive_old_payloads(ex
     print(f"Full write projection: {original_chars} -> {projected_chars} chars")
 
 
+async def test_source_copy_without_readable_snapshot_cannot_erase_the_prior_content(execution):
+    values = exchange(0) + exchange(
+        1,
+        args={"path": "game.js", "source_path": "source.js", "source_digest": "sha256:" + "1" * 64},
+    )
+    projected, _, observer = await capture(execution, values)
+    assert projected == values
+    assert not any(item.code == "write_history" for item in observer.context_diagnostics)
+
+
 def edits():
     return [
         message

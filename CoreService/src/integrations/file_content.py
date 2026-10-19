@@ -2,12 +2,13 @@
 
 from typing import Any
 
+from zeekagent.domain.encoded_files import MAX_READ_LINES
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.persistence.blobs import content_digest
 
 
 def read_text_page(
-    data: bytes, path: str, start_line: int, max_lines: int, max_output_bytes: int
+    data: bytes, path: str, start_line: int, max_lines: int | None, max_output_bytes: int
 ) -> dict[str, Any]:
     try:
         text = data.decode("utf-8-sig")
@@ -16,6 +17,14 @@ def read_text_page(
     if "\x00" in text:
         raise ServiceError(ErrorCode.INVALID_REQUEST, "The file contains binary content.", 422)
     lines = text.splitlines(keepends=True)
+    if max_lines is None:
+        remaining = len(lines) - start_line + 1
+        max_lines = (
+            MAX_READ_LINES
+            if remaining <= MAX_READ_LINES
+            and len("".join(lines[start_line - 1 :]).encode("utf-8")) <= max_output_bytes
+            else 200
+        )
     selected: list[str] = []
     size = 0
     for line in lines[start_line - 1 : start_line - 1 + max_lines]:

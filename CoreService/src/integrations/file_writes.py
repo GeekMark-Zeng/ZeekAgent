@@ -92,11 +92,22 @@ class FileWrites:
                         ErrorCode.INVALID_REQUEST, "Editing requires UTF-8 text.", 422
                     ) from None
                 content = apply_text_edits(content, args, self.files.max_file_bytes, control.check)
-            data = decode_file_content(
-                content,
-                args.get("encoding", "utf-8") if name == "write_file" else "utf-8",
-                self.files.max_file_bytes,
-            )
+            if name == "write_file" and args.get("source_path") is not None:
+                data = self.files.bytes(args["source_path"], control)
+                if content_digest(data) != args.get("source_digest"):
+                    raise ServiceError(
+                        ErrorCode.MERGE_CONFLICT,
+                        "The source differs from source_digest. Read the current source and "
+                        "digest before copying; the destination was not changed.",
+                        409,
+                        details={"reason": "source_digest_conflict", "file_changed": False},
+                    )
+            else:
+                data = decode_file_content(
+                    content,
+                    args.get("encoding", "utf-8") if name == "write_file" else "utf-8",
+                    self.files.max_file_bytes,
+                )
             entry = self.store.put_file(path, data, executable=bool(before and before.executable))
             after = FileState(
                 kind="file",

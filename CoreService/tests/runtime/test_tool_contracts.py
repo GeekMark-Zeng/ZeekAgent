@@ -12,7 +12,11 @@ from zeekagent.application.workflow_schemas import validate_value
 from zeekagent.builtin.tool_examples import BUILTIN_TOOL_EXAMPLES
 from zeekagent.domain.agent_tasks import AgentTaskContract
 from zeekagent.domain.content_search import ContentSearchInput
-from zeekagent.domain.encoded_files import EncodedReadFileInput, EncodedWriteFileInput
+from zeekagent.domain.encoded_files import (
+    ContentWriteFileInput,
+    EncodedReadFileInput,
+    EncodedWriteFileInput,
+)
 from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.file_tools import BatchedEditFileInput, DeleteDirectoryInput, DeleteFileInput
 from zeekagent.domain.git_tools import (
@@ -141,10 +145,11 @@ async def test_native_examples_survive_binding_and_invalid_inputs_never_execute(
     ],
 )
 def test_external_path_examples_are_absolute_without_granting_access(name):
+    schema = ContentWriteFileInput if name == "write_file" else NATIVE[name]
     tool = create_runtime_tool(
         name=name,
         description="Explicit external path.",
-        args_schema=NATIVE[name],
+        args_schema=schema,
         coroutine=AsyncMock(),
         external_paths=True,
     )
@@ -153,7 +158,7 @@ def test_external_path_examples_are_absolute_without_granting_access(name):
             PureWindowsPath(sample["path"]).is_absolute()
             or PurePosixPath(sample["path"]).is_absolute()
         )
-        NATIVE[name].model_validate(sample)
+        schema.model_validate(sample)
     assert "not permission" in tool.description
 
 
@@ -185,7 +190,7 @@ async def test_valid_arguments_reach_the_original_executor_once():
         }
     )
     assert response.status == "success" and response.content == "observed"
-    executor.assert_awaited_once_with(artifact_id="actual-artifact", offset=7, max_chars=2000)
+    executor.assert_awaited_once_with(artifact_id="actual-artifact", offset=7, max_chars=None)
 
 
 def dynamic_schema():

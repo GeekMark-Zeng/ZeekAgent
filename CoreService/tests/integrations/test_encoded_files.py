@@ -40,6 +40,46 @@ def read(files, **arguments):
     )
 
 
+@pytest.mark.parametrize("line_count", [241, 2001])
+def test_default_text_page_finishes_small_files_but_keeps_large_files_paged(files, line_count):
+    data = "line\n" * line_count
+    (files.root / "example.py").write_bytes(data.encode("utf-8"))
+    page = read_encoded_file(files, EncodedReadFileInput(path="example.py"), CaptureControl(10))
+    expected_lines = line_count if line_count <= 2000 else 200
+    assert page["text"] == "line\n" * expected_lines
+    assert page["next_line"] == (None if line_count <= 2000 else 201)
+    explicit = read_encoded_file(
+        files, EncodedReadFileInput(path="example.py", max_lines=80), CaptureControl(10)
+    )
+    assert explicit["text"] == "line\n" * 80
+    assert explicit["next_line"] == 81
+
+
+def test_automatic_text_page_respects_the_existing_output_byte_limit(files):
+    files.max_output_bytes = 600
+    (files.root / "example.py").write_text("long line\n" * 241, encoding="utf-8")
+    page = read_encoded_file(files, EncodedReadFileInput(path="example.py"), CaptureControl(10))
+    assert len(page["text"].encode("utf-8")) <= 600
+    assert page["next_line"] is not None
+
+
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        {},
+        {"source_path": "source.py"},
+        {"source_digest": "sha256:" + "0" * 64},
+        {"content": "new", "source_path": "source.py", "source_digest": "sha256:" + "0" * 64},
+        {"source_path": "source.py", "source_digest": "sha256:" + "0" * 64, "encoding": "base64"},
+        {"source_path": "../source.py", "source_digest": "sha256:" + "0" * 64},
+        {"source_path": "C:/source.py", "source_digest": "sha256:" + "0" * 64},
+    ],
+)
+def test_write_requires_exactly_one_content_or_verified_source(arguments):
+    with pytest.raises(ValidationError):
+        EncodedWriteFileInput(path="destination.py", **arguments)
+
+
 def test_byte_pages_preserve_all_byte_values_and_whole_file_digest(files):
     data = bytes(range(256)) * 260
     (files.root / "file.bin").write_bytes(data)

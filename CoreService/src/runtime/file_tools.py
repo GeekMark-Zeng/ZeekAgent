@@ -250,7 +250,8 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             (
                 "read_artifact",
                 "Read UTF-8 text from an immutable artifact owned by this session. "
-                "Use character offset and max_chars to read beyond a tool preview.",
+                "Without max_chars, return the remaining text when it fits 16384 characters, "
+                "otherwise 2000 characters. Use offset and explicit max_chars for selected pages.",
                 ReadArtifactInput,
             ),
             (
@@ -391,7 +392,9 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             (
                 "read_file",
                 (
-                    "Read UTF-8 text by one-based lines (defaults: start_line=1, max_lines=200), "
+                    "Read UTF-8 text by one-based lines (start_line=1). Without max_lines, "
+                    "finish a small file within 2000 lines and the output byte limit, otherwise "
+                    "return up to 200 lines. Explicit max_lines selects a page. "
                     "or use encoding=base64 for raw bytes (offset=0, max_bytes=32768). "
                     "Use only the selected pagination mode. Base64 pages return the whole-file "
                     "digest; pass it as expected_digest on later pages to detect changed files."
@@ -424,6 +427,9 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                 "Create UTF-8 text (default) or raw bytes using encoding=base64 and "
                 "canonical standard Base64 content. Overwrite with the whole-file "
                 "expected_digest from read_file; null requires an absent file. "
+                "To reuse exact existing bytes, omit content and provide source_path plus "
+                "its current source_digest instead; source read permission is required. "
+                "Source and destination are relative keys in this invocation's permitted view. "
                 "Parents are created. Decoded content is limited to 4 MiB or the "
                 "configured lower file limit.",
                 EncodedWriteFileInput,
@@ -697,6 +703,21 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                     raise ServiceError(
                         ErrorCode.PERMISSION_DENIED, "A managed file invocation is required.", 403
                     )
+                source_path = arguments.get("source_path") if name == "write_file" else None
+
+                async def authorize_write() -> None:
+                    if source_path is not None:
+                        await self.authorize("read_file", {"path": source_path})
+                    await self.authorize(name, arguments)
+
+                if source_path is not None:
+                    previous = await self.mutations.operations.find_run_operation(
+                        self.run.id, call.logical_key
+                    )
+                    # Settled effects reuse their receipt without requiring the source again.
+                    # Unknown effects go through the existing reconciliation path, never a copy.
+                    if previous is None or previous.status == "not_started":
+                        await self.authorize("read_file", {"path": source_path})
                 result = await self.mutations.execute(
                     name,
                     arguments,
@@ -707,7 +728,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                     else copy,
                     call,
                     control,
-                    lambda: self.authorize(name, arguments),
+                    authorize_write,
                     lambda: self.event(
                         {"id": call.tool_call_id, "name": name, "args": arguments},
                         call.attempt_id,

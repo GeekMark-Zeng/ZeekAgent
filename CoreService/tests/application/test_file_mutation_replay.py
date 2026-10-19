@@ -14,11 +14,12 @@ from zeekagent.application.operations import OperationService
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.integrations.file_reads import ReadOnlyFiles
 from zeekagent.integrations.file_writes import FileWrites
+from zeekagent.persistence.blobs import content_digest
 from zeekagent.persistence.workspace_git import CaptureControl
 
 
 @pytest.mark.parametrize("changed_request", [False, True])
-@pytest.mark.parametrize("tool", ["write_file", "delete_directory"])
+@pytest.mark.parametrize("tool", ["write_file", "copy_source", "delete_directory"])
 async def test_stable_file_call_never_overwrites_later_user_edits(
     execution, tmp_path, changed_request, tool
 ):
@@ -46,6 +47,14 @@ async def test_stable_file_call_never_overwrites_later_user_edits(
         pass
 
     args = {"path": "new.txt", "content": "first"}
+    if tool == "copy_source":
+        tool = "write_file"
+        (Path(copy.root_path) / "source.txt").write_bytes(b"first")
+        args = {
+            "path": "new.txt",
+            "source_path": "source.txt",
+            "source_digest": content_digest(b"first"),
+        }
     if tool == "delete_directory":
         (Path(copy.root_path) / "removed").mkdir()
         (Path(copy.root_path) / "removed/file.txt").write_text("delete once")
@@ -60,6 +69,8 @@ async def test_stable_file_call_never_overwrites_later_user_edits(
         started,
     )
     (Path(copy.root_path) / "new.txt").write_text("user edit")
+    if "source_path" in args:
+        (Path(copy.root_path) / "source.txt").unlink()
     if tool == "delete_directory":
         (Path(copy.root_path) / "removed").mkdir()
         (Path(copy.root_path) / "removed/file.txt").write_text("recreated by user")

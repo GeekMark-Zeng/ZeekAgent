@@ -200,7 +200,9 @@ async def project_write_history(
         # A full write already provides the content anchor. Otherwise a verified
         # bounded snapshot can replace an entire old edit chain without a reread.
         text = None
-        if latest.call["name"] != "write_file":
+        if latest.call["name"] != "write_file" or not isinstance(
+            latest.call["args"].get("content"), str
+        ):
             text = await snapshot_text(artifacts, session_id, path, latest, max_snapshot_bytes)
         if text is not None:
             candidates = group[:-1]
@@ -209,6 +211,7 @@ async def project_write_history(
                 index
                 for index, item in enumerate(group)
                 if item.call["name"] == "write_file"
+                and isinstance(item.call["args"].get("content"), str)
                 and item.call["args"].get("encoding", "utf-8") == "utf-8"
             ]
             candidates = group[: anchors[-1]] if anchors else []

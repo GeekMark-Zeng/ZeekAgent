@@ -10,13 +10,21 @@ EXAMPLE_HEAD = "0" * 40
 
 BUILTIN_TOOL_EXAMPLES: dict[str, list[dict[str, Any]]] = {
     "read_file": [
+        {"path": "src/example.py"},
         {"path": "src/example.py", "start_line": 1, "max_lines": 80},
         {"path": "assets/icon.png", "encoding": "base64", "offset": 0, "max_bytes": 1024},
     ],
     "list_directory": [{"path": ".", "limit": 100}],
     "search_files": [{"path": ".", "pattern": "**/*.py", "limit": 50}],
     "search_content": [{"path": ".", "pattern": "TODO", "limit": 50}],
-    "write_file": [{"path": "src/example.py", "content": "print('hello')\n"}],
+    "write_file": [
+        {"path": "src/example.py", "content": "print('hello')\n"},
+        {
+            "path": "new-module/widget.js",
+            "source_path": "templates/widget.js",
+            "source_digest": EXAMPLE_DIGEST,
+        },
+    ],
     "edit_file": [
         {
             "path": "src/example.py",
@@ -35,17 +43,6 @@ BUILTIN_TOOL_EXAMPLES: dict[str, list[dict[str, Any]]] = {
     "git_push": [{"branch": "main", "expected_head": EXAMPLE_HEAD, "remote": "origin"}],
     "git_pull": [{"branch": "main", "expected_head": EXAMPLE_HEAD, "remote": "origin"}],
     "run_shell": [
-        {
-            "program": "node",
-            "argv": [
-                "-e",
-                "const fs = require('node:fs'); "
-                "fs.mkdirSync('new-module', {recursive:true}); "
-                "fs.copyFileSync('templates/widget.js', 'new-module/widget.js', "
-                "fs.constants.COPYFILE_EXCL);",
-            ],
-            "write_paths": ["new-module/widget.js"],
-        },
         {"command": "node --check src/app.js", "write_paths": []},
     ],
     "run_validation": [
@@ -65,7 +62,10 @@ BUILTIN_TOOL_EXAMPLES: dict[str, list[dict[str, Any]]] = {
     ],
     "get_process": [{"process_id": "process_example", "wait_seconds": 0}],
     "stop_process": [{"process_id": "process_example"}],
-    "read_artifact": [{"artifact_id": "artifact_example", "offset": 0, "max_chars": 2000}],
+    "read_artifact": [
+        {"artifact_id": "artifact_example"},
+        {"artifact_id": "artifact_example", "offset": 16000, "max_chars": 2000},
+    ],
     "web_fetch": [{"url": "https://example.com/"}],
     "web_search": [{"query": "Python pathlib documentation", "max_results": 3}],
     "ask_user": [{"prompt": "Which output format is required?", "options": ["JSON", "CSV"]}],
@@ -127,6 +127,8 @@ def builtin_examples(name: str, fields: set[str]) -> list[dict[str, Any]]:
     if name not in BUILTIN_TOOL_EXAMPLES:
         raise ValueError(f"Native tool {name!r} needs reviewed input examples before registration.")
     examples = deepcopy(BUILTIN_TOOL_EXAMPLES[name])
+    if name == "write_file" and "source_path" not in fields:
+        examples = [example for example in examples if "source_path" not in example]
     if name == "reply_agent_task" and "writable_paths" in fields:
         examples.append(
             {

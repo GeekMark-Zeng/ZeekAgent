@@ -14,7 +14,7 @@ from zeekagent.application.operations import OperationService
 from zeekagent.application.tool_artifacts import publish_tool_artifact
 from zeekagent.application.working_copies import owned_thread
 from zeekagent.domain.approvals import GrantScope
-from zeekagent.domain.encoded_files import EncodedWriteFileInput
+from zeekagent.domain.encoded_files import ContentWriteFileInput
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.external_file_receipts import external_file_receipt
 from zeekagent.domain.file_tools import BatchedEditFileInput, DeleteFileInput
@@ -54,7 +54,7 @@ class ExternalWrites(ExternalReads):
         if any(limit.permission != "full" for limit in self.parent.frozen.limits("frozen")):
             return
         for name, schema in (
-            ("write_file", EncodedWriteFileInput),
+            ("write_file", ContentWriteFileInput),
             ("edit_file", BatchedEditFileInput),
             ("delete_file", DeleteFileInput),
         ):

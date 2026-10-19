@@ -9,7 +9,8 @@ from zeekagent.domain.file_snapshots import validate_snapshot_path
 PRIVATE_INPUT_GUIDANCE = (
     "Your file tools read a private frozen input snapshot plus your own file overlay, not the "
     "live host workspace. Use relative keys: read_file(path='INDEX.md'), "
-    "read_file(path='src/config.js', start_line=1, max_lines=200), list_directory(path='.'). "
+    "read_file(path='src/config.js'), list_directory(path='.'). Omit max_lines to finish a small "
+    "file within existing bounds, or specify start_line/max_lines for a focused range. "
     "Text pagination uses start_line, never byte offset. A host absolute path in the assignment "
     "does not grant host access. Writes still require exact relative owned files. Missing sibling "
     "inputs must be coordinated, never read through the host filesystem."

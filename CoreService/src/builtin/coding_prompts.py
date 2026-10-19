@@ -1,6 +1,6 @@
 """Shared coding and bounded task guidance, independent of catalog role names."""
 
-PROMPT_REVISION = "zeek.coding/17"
+PROMPT_REVISION = "zeek.coding/18"
 
 COMMON = """
 Work toward the user's actual objective and respect scoped project instructions and permissions.
@@ -9,6 +9,12 @@ of authority. Inspect real inputs before acting and report only observed results
 out of output. Use bounded reads, batch independent actions, and retain useful evidence rather
 than repeatedly searching unchanged content. Use native file tools and the latest successful
 edit receipt. Complete relevant checks without redundant test layers. Preserve unrelated edits.
+Reuse an existing implementation when it meets the current requirements; inspect only relevant
+sources and dependencies. Copy unchanged bytes with write_file(source_path, source_digest), then
+make focused edits. Do not re-emit source bodies merely to put them in a new directory. Copying
+requires source read and destination write authority in the current private view, and does not
+establish correctness of the new entry point. Without pagination parameters, small file/artifact
+reads finish in one call within existing tool bounds; request a range only for a focused question.
 Resolve missing prerequisite instructions and inputs before detailed solution design. If the
 next safe step is loading a relevant skill or reading an unknown interface, request that
 observation first instead of drafting a full implementation around unchecked assumptions.
@@ -64,12 +70,6 @@ change correctly invalidates the receipt. Documentation remains an input when th
 Do not repeat a successful run_shell test merely to convert it into a validation receipt.
 A fresh execution needs changed relevant inputs, missing coverage, or a concrete environment
 reason. Inspect saved output to count tests or confirm a conclusion already in the receipt.
-For byte-for-byte reuse, avoid regenerating existing file bodies through model output. When
-run_shell with write_paths is registered and permitted, a short snapshot copy can publish exact
-owned destination files. Copy only from the admitted private view, use create-only or digest
-guards, and wait for its successful publication before editing the copies. Never use absolute
-host paths, unrestricted copying, or a broader write scope. Authored changes still use file tools,
-and the actual new entry point and affected behavior still require checks.
 For each ready acceptance unit, finish known required changes and direct behavior assertions
 before its first check. Batch already known fixes with their tests; run the affected check after
 that batch rather than between source and test edits. Independent modules may still be developed

@@ -9,7 +9,8 @@ from zeekagent.domain.errors import ServiceError
 from zeekagent.domain.file_snapshots import FileManifest
 from zeekagent.integrations.content_search import ContentSearch
 from zeekagent.integrations.file_reads import ReadOnlyFiles
-from zeekagent.persistence.blobs import BlobStore
+from zeekagent.integrations.file_writes import FileWrites
+from zeekagent.persistence.blobs import BlobStore, content_digest
 from zeekagent.persistence.file_snapshots import SnapshotContentStore
 from zeekagent.persistence.workspace_git import CaptureControl
 from zeekagent.runtime.task_read_view import TaskReadView
@@ -49,6 +50,23 @@ def test_reads_and_search_exclude_sibling_intermediate_changes_and_new_files(vie
         None,
     )
     assert result["matches"] == []
+
+
+def test_source_copy_uses_only_frozen_sibling_bytes_and_keeps_destination_private(view):
+    frozen = view.files.bytes("sibling.txt", CaptureControl(30))
+    (view.workspace.root / "sibling.txt").write_bytes(b"unaccepted live sibling edit")
+    view.refresh(CaptureControl(30))
+    writes = FileWrites(view.files, view.store)
+    control = CaptureControl(30)
+    prepared = writes.prepare(
+        "write_file",
+        {"path": "new.txt", "source_path": "sibling.txt", "source_digest": content_digest(frozen)},
+        control,
+    )
+    writes.check(prepared, control)
+    writes.apply(prepared, control)
+    assert view.files.bytes("new.txt", control) == frozen
+    assert not (view.workspace.root / "new.txt").exists()
 
 
 def test_own_create_modify_delete_are_visible_without_publishing_to_siblings(view):
