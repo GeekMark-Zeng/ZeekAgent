@@ -488,114 +488,141 @@ it("does not create a conversation to execute a session-only slash command", asy
   expect(context.openAction).not.toHaveBeenCalled();
 });
 
-it("unlocks a rejected first message so the user can edit content and choose a model", async () => {
-  let attempts = 0;
-  const context = await setup((operation) => {
-    if (operation === "createSessionFromMessage" && attempts++ === 0)
-      return Promise.reject(
-        new ServiceError({
-          code: "dependency_unavailable",
-          status: 503,
-          retryable: false,
-          message: "No main model is configured.",
-          details: {
-            service: { configuration_required: "model_ref" },
-            headers: {},
-          },
-        }),
-      );
-    if (operation === "listProviders")
-      return Promise.resolve(
-        response({
-          items: [
-            {
-              id: "provider",
-              enabled: true,
-              definition: {
-                name: "Provider",
-                model_profiles: [
-                  {
-                    name: "chat-model",
-                    reasoning: true,
-                    reasoning_effort_levels: ["low", "high"],
-                  },
-                ],
-              },
+it.each(["model_ref", "credential_ref"])(
+  "updates rejected first-message feedback after a model change (%s)",
+  async (requiredConfiguration) => {
+    let attempts = 0;
+    const failure =
+      requiredConfiguration === "model_ref"
+        ? "No main model is configured."
+        : "The credential is unavailable.";
+    const context = await setup((operation) => {
+      if (operation === "createSessionFromMessage" && attempts++ === 0)
+        return Promise.reject(
+          new ServiceError({
+            code:
+              requiredConfiguration === "model_ref"
+                ? "dependency_unavailable"
+                : "credential_unavailable",
+            status: 503,
+            retryable: false,
+            message: failure,
+            details: {
+              service: { configuration_required: requiredConfiguration },
+              headers: {},
             },
-          ],
-        }),
-      );
-    return undefined;
-  });
-  bridge.uploadFile.mockResolvedValue(
-    response({ id: "notes", filename: "notes.txt", media_type: "text/plain" }),
-  );
-  fireEvent.click(
-    screen.getByRole("button", { name: "Attach text or images" }),
-  );
-  await waitFor(() => expect(screen.getByText("notes.txt")).toBeTruthy());
-  typeMessage();
-  fireEvent.click(screen.getByRole("button", { name: "Send message" }));
-  await waitFor(() =>
-    expect(context.notice).toHaveBeenCalledWith("No main model is configured."),
-  );
-  const input = screen.getByRole("textbox", {
-    name: "Message",
-  }) as HTMLTextAreaElement;
-  expect(input.readOnly).toBe(false);
-  expect(input.value).toBe("Fix the build");
-  expect(screen.getByText("notes.txt")).toBeTruthy();
-  for (const name of [
-    "Session model",
-    "Attach text or images",
-    "Remove attachment",
-  ])
-    expect(
-      (screen.getByRole("button", { name }) as HTMLButtonElement).disabled,
-    ).toBe(false);
-  fireEvent.change(input, { target: { value: "Fix the corrected task" } });
-  fireEvent.click(screen.getByRole("button", { name: "Session model" }));
-  fireEvent.click(screen.getByRole("option", { name: "chat-model" }));
-  expect(screen.getByRole("listbox", { name: "Session model" })).toBeTruthy();
-  fireEvent.change(screen.getByRole("slider", { name: "Reasoning effort" }), {
-    target: { value: "2" },
-  });
-  fireEvent.pointerUp(screen.getByRole("slider", { name: "Reasoning effort" }));
-  fireEvent.keyDown(screen.getByRole("slider", { name: "Reasoning effort" }), {
-    key: "Escape",
-  });
-  expect(
-    (
-      screen.getByRole("button", {
-        name: "Execution environment",
-      }) as HTMLButtonElement
-    ).disabled,
-  ).toBe(false);
-  await waitFor(() =>
+          }),
+        );
+      if (operation === "listProviders")
+        return Promise.resolve(
+          response({
+            items: [
+              {
+                id: "provider",
+                enabled: true,
+                definition: {
+                  name: "Provider",
+                  model_profiles: [
+                    {
+                      name: "chat-model",
+                      reasoning: true,
+                      reasoning_effort_levels: ["low", "high"],
+                    },
+                  ],
+                },
+              },
+            ],
+          }),
+        );
+      return undefined;
+    });
+    bridge.uploadFile.mockResolvedValue(
+      response({
+        id: "notes",
+        filename: "notes.txt",
+        media_type: "text/plain",
+      }),
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Attach text or images" }),
+    );
+    await waitFor(() => expect(screen.getByText("notes.txt")).toBeTruthy());
+    typeMessage();
+    fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+    await waitFor(() => expect(context.notice).toHaveBeenCalledWith(failure));
+    const input = screen.getByRole("textbox", {
+      name: "Message",
+    }) as HTMLTextAreaElement;
+    expect(input.readOnly).toBe(false);
+    expect(input.value).toBe("Fix the build");
+    expect(screen.getByText("notes.txt")).toBeTruthy();
+    for (const name of [
+      "Session model",
+      "Attach text or images",
+      "Remove attachment",
+    ])
+      expect(
+        (screen.getByRole("button", { name }) as HTMLButtonElement).disabled,
+      ).toBe(false);
+    fireEvent.change(input, { target: { value: "Fix the corrected task" } });
+    fireEvent.click(screen.getByRole("button", { name: "Session model" }));
+    fireEvent.click(screen.getByRole("option", { name: "chat-model" }));
+    await waitFor(() => {
+      if (requiredConfiguration === "model_ref") {
+        expect(screen.queryByText(failure)).toBeNull();
+      } else {
+        expect(screen.getByText(failure)).toBeTruthy();
+      }
+    });
+    expect(calls("createSessionFromMessage")).toHaveLength(1);
+    expect(input.value).toBe("Fix the corrected task");
+    expect(screen.getByText("notes.txt")).toBeTruthy();
+    expect(screen.getByRole("listbox", { name: "Session model" })).toBeTruthy();
+    fireEvent.change(screen.getByRole("slider", { name: "Reasoning effort" }), {
+      target: { value: "2" },
+    });
+    fireEvent.pointerUp(
+      screen.getByRole("slider", { name: "Reasoning effort" }),
+    );
+    fireEvent.keyDown(
+      screen.getByRole("slider", { name: "Reasoning effort" }),
+      {
+        key: "Escape",
+      },
+    );
     expect(
       (
         screen.getByRole("button", {
-          name: "Send message",
+          name: "Execution environment",
         }) as HTMLButtonElement
       ).disabled,
-    ).toBe(false),
-  );
-  fireEvent.click(screen.getByRole("button", { name: "Send message" }));
-  await waitFor(() =>
-    expect(calls("createSessionFromMessage")).toHaveLength(2),
-  );
-  const [first, corrected] = calls("createSessionFromMessage");
-  expect(corrected[1].requestId).not.toBe(first[1].requestId);
-  expect(corrected[1].body).toMatchObject({
-    model_ref: "provider/chat-model",
-    reasoning_effort: "high",
+    ).toBe(false);
+    await waitFor(() =>
+      expect(
+        (
+          screen.getByRole("button", {
+            name: "Send message",
+          }) as HTMLButtonElement
+        ).disabled,
+      ).toBe(false),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+    await waitFor(() =>
+      expect(calls("createSessionFromMessage")).toHaveLength(2),
+    );
+    const [first, corrected] = calls("createSessionFromMessage");
+    expect(corrected[1].requestId).not.toBe(first[1].requestId);
+    expect(corrected[1].body).toMatchObject({
+      model_ref: "provider/chat-model",
+      reasoning_effort: "high",
 
-    input: {
-      content_blocks: [{ type: "text", text: "Fix the corrected task" }],
-      attachments: ["notes"],
-    },
-  });
-});
+      input: {
+        content_blocks: [{ type: "text", text: "Fix the corrected task" }],
+        attachments: ["notes"],
+      },
+    });
+  },
+);
 
 it.each([
   { status: 503, code: "dependency_unavailable" },

@@ -138,7 +138,18 @@ export function Composer({
     message: string;
     requiresModel: boolean;
     requiresCredential: boolean;
+    modelRef: string;
   } | null>(null);
+  useEffect(() => {
+    setSendError((current) =>
+      current?.scope === storageKey &&
+      current.requiresModel &&
+      !!text(session.model_ref) &&
+      current.modelRef !== text(session.model_ref)
+        ? null
+        : current,
+    );
+  }, [storageKey, session.model_ref]);
   const [cancellingRunId, setCancellingRunId] = useState("");
   const [uploading, setUploading] = useState(false);
   const busy = [
@@ -306,6 +317,7 @@ export function Composer({
           setSendError({
             scope: storageKey,
             message,
+            modelRef: text(session.model_ref),
             requiresModel:
               error instanceof ServiceError &&
               record(record(error.detail.details).service)
