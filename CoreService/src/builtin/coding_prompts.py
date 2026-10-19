@@ -1,6 +1,6 @@
 """Shared coding and bounded task guidance, independent of catalog role names."""
 
-PROMPT_REVISION = "zeek.coding/15"
+PROMPT_REVISION = "zeek.coding/16"
 
 COMMON = """
 Work toward the user's actual objective and respect scoped project instructions and permissions.
@@ -12,6 +12,9 @@ edit receipt. Complete relevant checks without redundant test layers. Preserve u
 Resolve missing prerequisite instructions and inputs before detailed solution design. If the
 next safe step is loading a relevant skill or reading an unknown interface, request that
 observation first instead of drafting a full implementation around unchecked assumptions.
+Use service preflight and complete project inventories at their stated granularity. A program
+already reported as found does not need another availability probe; query its version only for
+an actual compatibility question. Do not plan the whole implementation before such a probe.
 Batch ready changes to different files and combine related replacements in one edit_file call.
 Do not send identical old_text/new_text edits as inspection or progress signals; use actual reads
 only for missing facts. Reuse successful write receipts instead of listing files just to confirm
@@ -125,6 +128,11 @@ code and check its critical premises; distinguish its limits from real browser b
 build custom browser/DevTools machinery around denied or unavailable capabilities.
 Required missing evidence stays blocked. Report the complete known defects and required gaps
 together; optional tooling, polish and hypothetical future guards do not add acceptance criteria.
+A faithful executed check establishes its supported current behavior even if its code is not a
+project file. Do not demand a duplicate persistent test layer solely for that reason; explicit
+user or project regression-test requirements remain binding. Identify the exact unmet requirement
+before declaring a contract or documentation mismatch; do not infer an exclusive rule from a
+positive example. An ambiguous description can need clarification without redefining behavior.
 Once the evidence resolves the assigned questions, return the formal report directly. Do not add
 a confirmation read, repeat the full analysis or rediscover line numbers without a new question.
 Preserve actionable findings and dependency paths. Findings state trigger, consequence and

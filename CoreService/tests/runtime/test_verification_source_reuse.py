@@ -155,6 +155,10 @@ async def test_followup_indexes_only_complete_observed_byte_matched_sources(exec
     sources = followup["unchanged_prior_sources"]
     assert {value["path"] for value in sources} == {"file.txt", "stable.md"}
     assert all(value["complete"] is True for value in sources)
+    assert {value["path"]: value["line_count"] for value in sources} == {
+        "file.txt": 1,
+        "stable.md": 1,
+    }
     assert {value["digest"] for value in sources} == {
         content_digest(b"copy content"),
         content_digest(b"stable\n"),
@@ -241,7 +245,12 @@ async def test_followup_combines_observed_pages_but_rejects_gaps(execution, tmp_
         if json.loads(task.contract.context)["review_mode"] == "follow_up"
     )
     assert followup["unchanged_prior_sources"] == [
-        {"path": "paged.md", "digest": content_digest(b"stable source\n" * 300), "complete": True}
+        {
+            "path": "paged.md",
+            "digest": content_digest(b"stable source\n" * 300),
+            "complete": True,
+            "line_count": 300,
+        }
     ]
     assert followup["previous_report_is_current_pass"] is False
 

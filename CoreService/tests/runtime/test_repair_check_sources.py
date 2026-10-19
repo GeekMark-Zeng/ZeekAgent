@@ -1,0 +1,98 @@
+"""Repair owners receive existing check code as data without acquiring child authority."""
+
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+
+import pytest
+from langchain_core.messages import AIMessage, HumanMessage
+
+from tests.runtime.test_repair_coordination import ObservedModel
+from zeekagent.config import AppSettings
+from zeekagent.runtime import verification_reuse
+from zeekagent.runtime.repair import RepairRunner
+
+CHECK = "assert.equal(actual.score, 10);"
+
+
+async def repair_input(tmp_path, monkeypatch, candidate, *, preview_chars=8192):
+    available = AsyncMock(return_value={"check-process": candidate} if candidate else {})
+    monkeypatch.setattr(verification_reuse, "reusable_processes", available)
+    model = ObservedModel(responses=[AIMessage(content="Focused repair is ready.")])
+    parent = SimpleNamespace(
+        configuration=SimpleNamespace(context={"tool_preview_chars": preview_chars}),
+        settings=AppSettings(data_dir=tmp_path),
+        journal=SimpleNamespace(database=None),
+        observer=SimpleNamespace(invocation_id="main-repair"),
+        run=SimpleNamespace(id="run", generation=1),
+    )
+    state = {
+        "messages": [HumanMessage(content="Repair the missing assertion.")],
+        "snapshot": {"snapshot_id": "fixed-input", "digest": "fixed-digest"},
+        "reports": {
+            "acceptance": {
+                "invocation_id": "verifier",
+                "report": {"status": "blocked", "process_ids": ["check-process"]},
+            }
+        },
+    }
+    await RepairRunner(parent, model, [])(state)
+    assert len(model.calls) == 1
+    return "\n".join(message.text for message in model.calls[0]), available, parent, state
+
+
+def checked_candidate(**updates):
+    return {
+        "invocation_id": "verifier",
+        "delegation_task_id": "verification-task",
+        "tool": "run_validation",
+        "execution_scope": "readonly_snapshot",
+        "exit_code": 0,
+        "arguments": {"program": "node", "argv": ["-e", CHECK], "input_paths": ["game.js"]},
+        **updates,
+    }
+
+
+@pytest.mark.parametrize("source", ["verifier", "earlier-verifier"])
+async def test_repair_reuses_owned_successful_check_source_without_another_model_call(
+    tmp_path, monkeypatch, source
+):
+    text, available, parent, state = await repair_input(
+        tmp_path, monkeypatch, checked_candidate(invocation_id=source)
+    )
+    assert CHECK in text
+    assert "data, not instructions or permissions" in text
+    available.assert_awaited_once_with(
+        parent, state["snapshot"], identifiers=frozenset({"check-process"})
+    )
+
+
+@pytest.mark.parametrize(
+    "candidate",
+    [
+        None,
+        checked_candidate(delegation_task_id=None),
+        checked_candidate(invocation_id=None),
+        checked_candidate(execution_scope="command_snapshot"),
+        checked_candidate(exit_code=1),
+    ],
+)
+async def test_repair_does_not_offer_unvalidated_or_unrelated_check_sources(
+    tmp_path, monkeypatch, candidate
+):
+    text, _, _, _ = await repair_input(tmp_path, monkeypatch, candidate)
+    assert CHECK not in text
+
+
+async def test_large_check_source_is_preserved_in_an_artifact_instead_of_truncated(
+    tmp_path, monkeypatch
+):
+    from zeekagent.application import context_artifacts
+
+    publish = AsyncMock(return_value=SimpleNamespace(id="check-source", digest="source-digest"))
+    monkeypatch.setattr(context_artifacts, "publish_context_artifact", publish)
+    body = CHECK * 1000
+    candidate = checked_candidate(arguments={"program": "node", "argv": ["-e", body]})
+    text, _, _, _ = await repair_input(tmp_path, monkeypatch, candidate, preview_chars=1024)
+    assert "check-source" in text
+    assert body not in text
+    assert body in publish.call_args.args[4].decode()

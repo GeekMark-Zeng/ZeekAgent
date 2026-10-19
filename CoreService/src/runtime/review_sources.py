@@ -106,5 +106,10 @@ async def unchanged_review_sources(
                 break
             next_line = max(next_line, end + 1)
         if next_line == total + 1:
-            observed[path] = {"path": path, "digest": unchanged[path].digest, "complete": True}
+            observed[path] = {
+                "path": path,
+                "digest": unchanged[path].digest,
+                "complete": True,
+                "line_count": total,
+            }
     return [observed[path] for path in sorted(observed)]

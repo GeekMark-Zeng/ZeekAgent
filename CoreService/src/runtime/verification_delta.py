@@ -251,6 +251,8 @@ async def review_context(
                 "does not establish a passing judgment. "
                 "In incremental mode check prior findings and newly affected interactions; "
                 "unchanged_prior_sources were read completely at matching file identities. "
+                "Their line_count supports complete bounded reads if a new dependency "
+                "question needs those bytes again. "
                 "Reuse only supported unaffected judgments. Fresh mode requires coverage of "
                 "the whole assigned scope, not just focus_paths. Read missing callers, fixtures "
                 "or configuration for a concrete question; batch independent missing reads."
