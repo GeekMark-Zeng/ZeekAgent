@@ -69,6 +69,78 @@ async def test_manifest_hints_are_bounded_data_and_never_expose_script_bodies(tm
     assert {path for name, path in reads if name == "read_file"} == {"package.json"}
 
 
+async def test_web_entry_titles_distinguish_candidates_without_source_or_script_bodies(tmp_path):
+    (tmp_path / "index.html").write_text(
+        "<html><head><title>Snake &amp; Arcade</title><script>PRIVATE_SCRIPT</script></head>"
+        "<body>PRIVATE_BODY</body></html>",
+        encoding="utf-8",
+    )
+    candidate = tmp_path / "candidate"
+    candidate.mkdir()
+    (candidate / "index.html").write_text("<title>Target\n Tap</title>", encoding="utf-8")
+    (candidate / "nested").mkdir()
+    (candidate / "nested/index.html").write_text("<title>PRIVATE_DEEP</title>", encoding="utf-8")
+    authorized = []
+
+    async def authorize(name, arguments):
+        authorized.append((name, arguments["path"]))
+
+    facts = await collect_brief(
+        copy_at(tmp_path), "trusted_local", {"list_directory", "read_file"}, authorize
+    )
+    entries = {entry["path"]: entry for entry in facts["root_entries"]}
+    assert entries["index.html"]["index_title"] == "Snake & Arcade"
+    assert entries["candidate"]["index_title"] == "Target Tap"
+    assert "PRIVATE_" not in json.dumps(facts)
+    assert authorized.count(("read_file", "candidate/index.html")) == 2
+    assert not any("nested" in path for _, path in authorized)
+
+
+@pytest.mark.parametrize("revoke_after_read", [False, True])
+async def test_entry_title_denial_never_exposes_content(tmp_path, monkeypatch, revoke_after_read):
+    from zeekagent.integrations.file_reads import ReadOnlyFiles
+
+    (tmp_path / "index.html").write_text("<title>PRIVATE_TITLE</title>", encoding="utf-8")
+    read = ReadOnlyFiles.bytes
+    opened = []
+    checks = 0
+
+    def observed(files, path, control):
+        opened.append(path)
+        return read(files, path, control)
+
+    monkeypatch.setattr(ReadOnlyFiles, "bytes", observed)
+
+    async def authorize(name, arguments):
+        nonlocal checks
+        if name == "read_file":
+            checks += 1
+            if not revoke_after_read or checks > 1:
+                raise ServiceError(ErrorCode.PERMISSION_DENIED, "Denied", 403)
+
+    facts = await collect_brief(
+        copy_at(tmp_path), "trusted_local", {"list_directory", "read_file"}, authorize
+    )
+    assert "PRIVATE_TITLE" not in json.dumps(facts)
+    assert opened == (["index.html"] if revoke_after_read else [])
+
+
+@pytest.mark.parametrize("content", [b"x" * 17000, b"\xff\xfePRIVATE_BINARY"])
+async def test_unreadable_entry_titles_are_omitted_without_hiding_project_inventory(
+    tmp_path, content
+):
+    (tmp_path / "index.html").write_bytes(content)
+
+    async def authorize(name, arguments):
+        pass
+
+    facts = await collect_brief(
+        copy_at(tmp_path), "trusted_local", {"list_directory", "read_file"}, authorize
+    )
+    assert facts["root_entries"] == [{"path": "index.html", "kind": "file"}]
+    assert "PRIVATE_BINARY" not in json.dumps(facts)
+
+
 async def test_denied_manifest_is_not_read_or_reported_as_a_detected_configuration(tmp_path):
     (tmp_path / "pyproject.toml").write_text('[project]\nname = "PRIVATE_PROJECT_NAME"')
 
