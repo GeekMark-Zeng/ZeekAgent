@@ -238,6 +238,24 @@ async def test_read_file_delivers_the_requested_page_without_an_extra_artifact_r
     assert "artifact_id" not in page
 
 
+@pytest.mark.parametrize("tool_name", ["list_directory", "read_file"])
+async def test_missing_relative_path_feedback_does_not_suggest_host_access(
+    execution, tmp_path, tool_name
+):
+    runs, driver, *_ = execution
+    root = tmp_path / "project"
+    session = await workspace_session(execution, root)
+    requests = install_transport(execution, [(tool_name, {"path": "new-game"})])
+    run = await accept(runs, session)
+    await driver.execute(await runs.claim("missing-path"))
+    assert (await runs.get(run.id)).status == "succeeded"
+    result = next(item for item in requests[-1]["messages"] if item["role"] == "tool")
+    assert "relative path does not exist" in result["content"]
+    assert "write_file" in result["content"]
+    assert "absolute paths are required" not in result["content"]
+    assert not (root / "new-game").exists()
+
+
 async def test_frozen_tool_deny_is_not_broadened_by_live_configuration(execution, tmp_path):
     runs, driver, _, requests, path, document = execution
     session = await workspace_session(execution, tmp_path / "project")

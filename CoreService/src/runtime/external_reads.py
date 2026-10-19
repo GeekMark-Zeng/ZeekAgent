@@ -152,6 +152,21 @@ class ExternalReads:
             target = resolve_target(requested, root, unlink=False)
             value = target.stat()
         except (OSError, ValueError, RuntimeError) as error:
+            if (
+                isinstance(error, FileNotFoundError)
+                and root is not None
+                and not requested.is_absolute()
+                and not any(part in {"..", ".git"} for part in requested.parts)
+                and lexically_within(root, requested)
+            ):
+                raise ServiceError(
+                    ErrorCode.RESOURCE_NOT_FOUND,
+                    "The relative path does not exist in the current workspace view. "
+                    "Use its parent inventory; write_file creates missing parents for new files. "
+                    "Do not switch to an absolute host path.",
+                    404,
+                    details={"reason": "path_not_found", "path_mode": "workspace_relative"},
+                ) from error
             raise ServiceError(
                 ErrorCode.INVALID_REQUEST,
                 "Select an existing readable path; "

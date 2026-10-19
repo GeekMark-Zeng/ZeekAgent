@@ -243,7 +243,7 @@ Source documents: 221. SHA-256 values use LF-normalized content.
 | [Provider、模型与 SDK：当前实现](implementation/core-service/provider-runtime.md) | current | 2026-10-18 | ec6d9c07bcaf |
 | [会话模型思考强度](implementation/core-service/session-model-settings.md) | current | 2026-10-13 | acf132410228 |
 | [首条消息创建会话](implementation/core-service/session-start.md) | current | 2026-10-13 | a91e153f4426 |
-| [ZeekAgent 唯一执行体系：代码实现](implementation/core-service/single-execution.md) | current | 2026-10-19 | d719ac61c285 |
+| [ZeekAgent 唯一执行体系：代码实现](implementation/core-service/single-execution.md) | current | 2026-10-19 | 137c90e69d1f |
 | [流式消息存储与搜索去重](implementation/core-service/stream-storage.md) | current | 2026-10-13 | a78f89a5fb4b |
 | [工作任务候选缓存与存储回收](implementation/core-service/task-cache-retention.md) | current | 2026-10-18 | 561aba949b47 |
 | [Build 与 UltraBuild 自动任务约束](implementation/core-service/task-constraints.md) | expired | 2026-10-17 | 5ea7dcd1a2f3 |
@@ -336,7 +336,7 @@ Source documents: 221. SHA-256 values use LF-normalized content.
 | [SDK 推理／工具流索引冲突与执行收尾修复](verification/core-service/sdk-stream-finalization-2026-10-18.md) | current | 2026-10-18 | 20f6b9709874 |
 | [唯一执行体系改造与验证记录](verification/core-service/single-execution-2026-10-19.md) | current | 2026-10-19 | 122ab9c94dc9 |
 | [唯一执行体系：真实小游戏验收记录](verification/core-service/single-execution-game-2026-10-19.md) | current | 2026-10-19 | 22e20d719e2e |
-| [源码复用、默认分页和工具可靠性验证](verification/core-service/source-reuse-pagination-2026-10-19.md) | current | 2026-10-19 | 3a483c78dfd2 |
+| [源码复用、默认分页和工具可靠性验证](verification/core-service/source-reuse-pagination-2026-10-19.md) | current | 2026-10-19 | 84de5e2bfd89 |
 | [自动任务约束首期验证记录](verification/core-service/task-constraints-2026-10-13.md) | expired | 2026-10-13 | 93efa6a4bad1 |
 | [子任务运行期间通用命令受限：本次排查](verification/core-service/task-effect-investigation.md) | historical | 2026-10-13 | 1d7bb3686662 |
 | [全工具示例与校验反馈复查](verification/core-service/tool-contracts-2026-10-17.md) | expired | 2026-10-17 | 19926e45d081 |
