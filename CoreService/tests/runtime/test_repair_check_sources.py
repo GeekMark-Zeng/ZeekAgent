@@ -37,6 +37,10 @@ async def repair_input(tmp_path, monkeypatch, candidate, *, preview_chars=8192):
     }
     await RepairRunner(parent, model, [])(state)
     assert len(model.calls) == 1
+    assert any(
+        message.additional_kwargs.get("zeek_runtime_context") == "verification_repair"
+        for message in model.calls[0]
+    )
     return "\n".join(message.text for message in model.calls[0]), available, parent, state
 
 

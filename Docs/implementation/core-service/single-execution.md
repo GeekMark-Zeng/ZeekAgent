@@ -30,6 +30,8 @@ reviewed: 2026-10-19
 
 主图使用 LangGraph 的状态、检查点、中断和继续机制；后台任务由 `agent_task_scheduler.py`、`agent_task_coordinator.py`、`agent_task_tools.py` 运行。用户提问、权限确认或子任务等待仍保存到各自原生恢复边界，不新建一个“切换目标运行”。
 
+修复指令标记为内部 `verification_repair` 上下文，不能冒充新的用户输入。最终答复的 `FinalResponseContext` 去除这类已经消费的修复指令、旧失败报告和所交接检查源码，保留真实用户要求、记忆及最新交付与质量结论。它只改变最终模型的输入视图，不删除执行日志或检查点；修复指令在首次消费前仍按现有上下文保护规则完整保留。
+
 `application/development_routing.py` 继续识别新目标与延续目标，`persistence/development_repository.py` 保留开发目标、执行 epoch、预留与结算。执行 epoch 不再绑定某种模式，而是继续防止过期运行或租约写入。
 
 ## 通用工作合同和文件安全

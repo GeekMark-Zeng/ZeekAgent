@@ -69,3 +69,23 @@ async def test_final_response_keeps_compressed_memory_and_does_not_invent_a_deli
         ),
         handler,
     )
+
+
+async def test_final_delivery_drops_consumed_repair_but_preserves_user_and_verdict():
+    user = HumanMessage(content="Finish the requested game and reply in Spanish.")
+    repair = HumanMessage(
+        content="Repair instructions, obsolete findings and a large check implementation.",
+        additional_kwargs={"zeek_runtime_context": "verification_repair"},
+    )
+    delivered = AIMessage(content="The changed behavior and focused checks are complete.")
+    verdict = AIMessage(content="Verification passed; real-device input remains unverified.")
+    original = [user, repair, delivered, verdict]
+
+    async def handler(request):
+        assert request.messages == [user, delivered, verdict]
+        assert original == [user, repair, delivered, verdict]
+        return ModelResponse(result=[AIMessage(content="Recorded delivery.")])
+
+    await FinalResponseContext().awrap_model_call(
+        ModelRequest(model=FakeListChatModel(responses=[]), messages=original), handler
+    )

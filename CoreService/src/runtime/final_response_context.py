@@ -31,8 +31,11 @@ class FinalResponseContext(AgentMiddleware[Any, Any]):
         messages = [
             message
             for message in request.messages
-            if isinstance(message, (HumanMessage, SystemMessage))
-            or runtime_context(message)
-            or id(message) in retained
+            if message.additional_kwargs.get("zeek_runtime_context") != "verification_repair"
+            and (
+                isinstance(message, (HumanMessage, SystemMessage))
+                or runtime_context(message)
+                or id(message) in retained
+            )
         ]
         return await handler(request.override(messages=messages, tools=[]))
