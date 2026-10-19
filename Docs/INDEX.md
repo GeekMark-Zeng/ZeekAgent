@@ -320,7 +320,7 @@ Source documents: 225. SHA-256 values use LF-normalized content.
 |---|---|---|---|
 | [V1 需求验收台账](verification/core-service/acceptance-ledger.md) | expired | 2026-10-13 | df089a33488a |
 | [API 契约阶段验收](verification/core-service/api-contract-audit.md) | historical | 2026-10-13 | 051ae560e87b |
-| [自主策略、动态验收与真实开发验证](verification/core-service/autonomous-strategy-2026-10-20.md) | current | 2026-10-20 | de68467d5739 |
+| [自主策略、动态验收与真实开发验证](verification/core-service/autonomous-strategy-2026-10-20.md) | current | 2026-10-20 | 58dd75369a2c |
 | [协作路线按并行收益选择：2026-10-17](verification/core-service/collaboration-benefit-2026-10-17.md) | expired | 2026-10-17 | 6f63d9bf22b1 |
 | [阶段交接与对话语言连贯性](verification/core-service/conversation-stages-2026-10-19.md) | historical | 2026-10-19 | a1553b3d764d |
 | [默认 current-7 启动与全量回归](verification/core-service/current7-default-full-regression-2026-10-18.md) | expired | 2026-10-18 | a90790beb5a5 |
