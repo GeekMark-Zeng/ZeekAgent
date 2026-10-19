@@ -11,7 +11,7 @@ import pytest
 from langchain.agents import create_agent
 from langchain.agents.structured_output import ProviderStrategy
 from langchain_core.exceptions import ContextOverflowError, ModelRateLimitError, ModelTimeoutError
-from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 from pydantic import BaseModel
 
 from tests.integrations.test_models import binding, chat_stream, event, key_reference
@@ -24,7 +24,7 @@ from zeekagent.integrations.sdk_environments import SDKEnvironments, SDKRuntimeP
 
 
 @pytest.fixture
-def sdk_runtime():
+def sdk_runtime(tmp_path, monkeypatch):
     directory = os.environ.get("ZEEK_TEST_SDK_DATA")
     if not directory:
         pytest.skip("Set ZEEK_TEST_SDK_DATA to an installed SDK test runtime directory.")
@@ -34,7 +34,8 @@ def sdk_runtime():
         .read_bytes()
     )
     SDKEnvironments(Path(directory)).resolve(plan.reference, "chatdeepseek")
-    return Path(directory), plan.reference
+    isolate_sdk_storage(monkeypatch, Path(directory))
+    return tmp_path, plan.reference
 
 
 def isolate_sdk_storage(monkeypatch, installed_directory):
@@ -56,6 +57,53 @@ def selected_runtime(reference, credential_ref=None):
     selected.provider = ProviderDefinition.model_validate(value)
     selected.profile = selected.provider.model_profiles[0]
     return selected
+
+
+@pytest.mark.parametrize("blocked", [False, True])
+async def test_native_deepseek_system_blocks_follow_the_text_only_wire_contract(
+    credentials, sdk_runtime, blocked
+):
+    root, reference = sdk_runtime
+    system = SystemMessage(
+        content=[
+            {"type": "text", "text": "Preserve all project permissions."},
+            {
+                "type": "text",
+                "text": "This is an intermediate progress update, not final delivery.",
+            },
+        ]
+        + ([{"type": "image", "url": "https://example.test/image.png"}] if blocked else [])
+    )
+    original = system.model_dump()
+    sent = []
+
+    async def authorize(binding):
+        pass
+
+    def respond(request):
+        sent.append(json.loads(request.content))
+        return httpx2.Response(
+            200, headers={"content-type": "text/event-stream"}, text=chat_stream()
+        )
+
+    factory = ModelFactory(
+        credentials, authorize, data_dir=root, transport=httpx2.MockTransport(respond)
+    )
+    async with factory.open(selected_runtime(reference), timeout_seconds=30) as model:
+        if blocked:
+            with pytest.raises(ServiceError) as rejected:
+                await model.ainvoke([system, HumanMessage(content="Implement the module.")])
+            assert rejected.value.details["native_error"] == "ValueError"
+            assert sent == []
+        else:
+            await model.ainvoke([system, HumanMessage(content="Implement the module.")])
+            assert len(sent) == 1
+            assert sent[0]["messages"][0] == {
+                "role": "system",
+                "content": "Preserve all project permissions.\n\n"
+                "This is an intermediate progress update, not final delivery.",
+            }
+    assert system.model_dump() == original
 
 
 async def test_native_worker_preserves_images_reasoning_usage_and_live_owner_auth(

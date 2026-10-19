@@ -1,4 +1,4 @@
-"""Preserve native DeepSeek assistant reasoning across tool-result continuation."""
+"""Preserve DeepSeek text-only system instructions and native continuation reasoning."""
 
 from typing import Any, cast
 
@@ -11,6 +11,16 @@ def managed_deepseek_class(model_class: Any) -> Any:
             if len(original) != len(payload["messages"]):
                 raise ValueError("Native message conversion changed the number of messages.")
             for source, target in zip(original, payload["messages"], strict=True):
+                if source.type == "system" and isinstance(target["content"], list):
+                    blocks = target["content"]
+                    if not all(
+                        isinstance(block, dict)
+                        and block.get("type") == "text"
+                        and isinstance(block.get("text"), str)
+                        for block in blocks
+                    ):
+                        raise ValueError("DeepSeek system instructions support text only.")
+                    target["content"] = "\n\n".join(block["text"] for block in blocks)
                 if source.type != "ai":
                     continue
                 reasoning = source.additional_kwargs.get("reasoning_content")
