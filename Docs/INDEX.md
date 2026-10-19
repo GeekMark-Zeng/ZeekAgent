@@ -336,7 +336,7 @@ Source documents: 221. SHA-256 values use LF-normalized content.
 | [SDK 推理／工具流索引冲突与执行收尾修复](verification/core-service/sdk-stream-finalization-2026-10-18.md) | current | 2026-10-18 | 20f6b9709874 |
 | [唯一执行体系改造与验证记录](verification/core-service/single-execution-2026-10-19.md) | current | 2026-10-19 | 122ab9c94dc9 |
 | [唯一执行体系：真实小游戏验收记录](verification/core-service/single-execution-game-2026-10-19.md) | current | 2026-10-19 | 22e20d719e2e |
-| [源码复用、默认分页和工具可靠性验证](verification/core-service/source-reuse-pagination-2026-10-19.md) | current | 2026-10-19 | 3c465e7a95ec |
+| [源码复用、默认分页和工具可靠性验证](verification/core-service/source-reuse-pagination-2026-10-19.md) | current | 2026-10-19 | 676bf99f5d1b |
 | [自动任务约束首期验证记录](verification/core-service/task-constraints-2026-10-13.md) | expired | 2026-10-13 | 93efa6a4bad1 |
 | [子任务运行期间通用命令受限：本次排查](verification/core-service/task-effect-investigation.md) | historical | 2026-10-13 | 1d7bb3686662 |
 | [全工具示例与校验反馈复查](verification/core-service/tool-contracts-2026-10-17.md) | expired | 2026-10-17 | 19926e45d081 |
