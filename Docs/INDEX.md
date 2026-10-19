@@ -243,7 +243,7 @@ Source documents: 220. SHA-256 values use LF-normalized content.
 | [Provider、模型与 SDK：当前实现](implementation/core-service/provider-runtime.md) | current | 2026-10-18 | ec6d9c07bcaf |
 | [会话模型思考强度](implementation/core-service/session-model-settings.md) | current | 2026-10-13 | acf132410228 |
 | [首条消息创建会话](implementation/core-service/session-start.md) | current | 2026-10-13 | a91e153f4426 |
-| [ZeekAgent 唯一执行体系：代码实现](implementation/core-service/single-execution.md) | current | 2026-10-19 | ff1b6b292f6e |
+| [ZeekAgent 唯一执行体系：代码实现](implementation/core-service/single-execution.md) | current | 2026-10-19 | a95538150ac5 |
 | [流式消息存储与搜索去重](implementation/core-service/stream-storage.md) | current | 2026-10-13 | a78f89a5fb4b |
 | [工作任务候选缓存与存储回收](implementation/core-service/task-cache-retention.md) | current | 2026-10-18 | 561aba949b47 |
 | [Build 与 UltraBuild 自动任务约束](implementation/core-service/task-constraints.md) | expired | 2026-10-17 | 5ea7dcd1a2f3 |
@@ -352,7 +352,7 @@ Source documents: 220. SHA-256 values use LF-normalized content.
 | [复验输入复用与模型耗时分析](verification/core-service/ultrabuild-review-latency-2026-10-18.md) | expired | 2026-10-18 | eac4d7bdb807 |
 | [用户执行的发布验收](verification/core-service/user-acceptance.md) | historical | 2026-10-13 | 9339785b31c5 |
 | [验证环境与主 Agent 协调执行修复](verification/core-service/validation-environment-2026-10-13.md) | current | 2026-10-13 | bfe8174817db |
-| [正式验收模型耗时分析与对照](verification/core-service/verification-model-latency-2026-10-19.md) | current | 2026-10-19 | e13df127c1d6 |
+| [正式验收模型耗时分析与对照](verification/core-service/verification-model-latency-2026-10-19.md) | current | 2026-10-19 | 9aa6cfd4452d |
 | [异步验证恢复边界修复](verification/core-service/verification-resume-boundary-2026-10-17.md) | historical | 2026-10-17 | bbaa59c1e7cb |
 
 ## verification/shared

@@ -6,9 +6,44 @@ from pydantic import JsonValue
 from sqlalchemy import select
 
 from zeekagent.application.artifacts import ArtifactService
+from zeekagent.domain.artifacts import Artifact
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.web_tools import ReadArtifactInput
 from zeekagent.persistence.operation_tables import retention_pins
+from zeekagent.persistence.process_tables import processes
+from zeekagent.persistence.run_tables import runs
+
+
+async def registered_process_output(
+    service: ArtifactService, session_id: str, artifact: Artifact
+) -> bool:
+    """Resolve output ownership through its durable process, never origin claims alone."""
+    origin = artifact.origin
+    stream = origin.get("stream")
+    if (
+        origin.get("kind") != "process"
+        or origin.get("complete") is not True
+        or origin.get("purpose") == "import"
+        or stream not in ("stdout", "stderr")
+        or not isinstance(origin.get("process_id"), str)
+        or not isinstance(origin.get("run_id"), str)
+    ):
+        return False
+    async with service.database.engine.connect() as connection:
+        return (
+            await connection.scalar(
+                select(processes.c.id)
+                .join(runs, processes.c.run_id == runs.c.id)
+                .where(
+                    processes.c.id == origin["process_id"],
+                    processes.c.run_id == origin["run_id"],
+                    runs.c.session_id == session_id,
+                    processes.c.snapshot_json[str(stream) + "_artifact_id"].as_string()
+                    == artifact.id,
+                )
+            )
+            is not None
+        )
 
 
 async def read_artifact(
@@ -16,7 +51,8 @@ async def read_artifact(
 ) -> dict[str, JsonValue]:
     request = ReadArtifactInput.model_validate(arguments)
     artifact = await service.get(request.artifact_id)
-    owned = artifact.origin.get("session_id") == session_id
+    process_output = await registered_process_output(service, session_id, artifact)
+    owned = artifact.origin.get("session_id") == session_id or process_output
     if not owned and artifact.origin.get("purpose") != "import":
         async with service.database.engine.connect() as connection:
             owned = (
@@ -34,7 +70,11 @@ async def read_artifact(
         raise ServiceError(
             ErrorCode.PERMISSION_DENIED, "The artifact belongs to another scope.", 403
         )
-    if not (artifact.media_type.startswith("text/") or artifact.media_type == "application/json"):
+    if not (
+        artifact.media_type.startswith("text/")
+        or artifact.media_type == "application/json"
+        or (process_output and artifact.media_type == "application/octet-stream")
+    ):
         raise ServiceError(
             ErrorCode.UNSUPPORTED_MEDIA_TYPE, "This artifact is not readable text.", 415
         )
