@@ -68,6 +68,7 @@ def build_delta(
             )
         )
         entry["trailing_newline"] = [value.endswith("\n") for value in texts]
+        entry["line_counts"] = [len(value.splitlines()) for value in texts]
         if len(patch) > remaining:
             entry["omitted_reason"] = "patch_budget"
             continue
@@ -134,7 +135,23 @@ def review_evidence(
     if value.get("after") != snapshot_identity(expected):
         return [], None
     delta = value.get("delta", {})
-    if value.get("preview_only") is True:
+    inline = value.get("inline_patch_paths")
+    if value.get("preview_only") is True or isinstance(inline, list):
+        paths = (
+            sorted(
+                {
+                    entry["path"]
+                    for entry in delta.get("files", [])
+                    if isinstance(entry, dict)
+                    and isinstance(entry.get("path"), str)
+                    and entry["path"] in inline
+                    and isinstance(entry.get("patch"), str)
+                    and "omitted_reason" not in entry
+                }
+            )
+            if isinstance(inline, list) and value.get("preview_only") is False
+            else []
+        )
         identifier, digest, size = (
             value.get("details_artifact_id"),
             value.get("details_digest"),
@@ -148,8 +165,8 @@ def review_evidence(
             and isinstance(size, int)
             and size > 0
         ):
-            return [], (identifier, digest, size)
-        return [], None
+            return paths, (identifier, digest, size)
+        return paths, None
     if delta.get("complete") is not True:
         return [], None
     entries = delta.get("files", [])
@@ -230,7 +247,8 @@ async def review_context(
             "instructions": (
                 "Use complete supplied patches before requesting the same source again. "
                 "full_source_paths identifies new files whose entire body is supplied inline; "
-                "it is input availability, not a read observation or passing judgment. "
+                "a separate read receipt is unnecessary for those bytes. Source availability "
+                "does not establish a passing judgment. "
                 "In incremental mode check prior findings and newly affected interactions; "
                 "unchanged_prior_sources were read completely at matching file identities. "
                 "Reuse only supported unaffected judgments. Fresh mode requires coverage of "
@@ -273,10 +291,13 @@ async def review_context(
         preview_only=True,
         delta={"file_count": len(delta["files"]), "complete": False, "files": []},
         previous_report_available=previous_report is not None,
-        required_action="Use the supplied inventory to read relevant complete artifact patches "
-        "or the exact source files; do not rediscover listed paths. All prior findings must be "
+        required_action="Inspect complete inline patches first. Use the supplied inventory "
+        "for missing artifact patches or exact source files; line_counts gives before/after "
+        "lengths for batching complete bounded reads. Do not rediscover listed paths. "
+        "All prior findings must be "
         "inspected; if the previous report is absent here, read it from the artifact. "
-        "This preview is navigation, not source coverage or a current pass.",
+        "Omitted bodies remain unverified. Inventory alone and an incomplete artifact read "
+        "are navigation, not source coverage or a current pass.",
     )
     # Keep metadata and findings when they fit. A huge inventory remains available
     # through the same immutable artifact, without an oversized admitted contract.
@@ -313,4 +334,38 @@ async def review_context(
             "focus_paths_in_artifact": True,
             "prior_observations_are_current_pass": False,
         }
-    return canonical_json(preview)
+    return canonical_json(retain_inline_patches(preview, delta, max_inline_chars))
+
+
+def retain_inline_patches(
+    preview: dict[str, Any], delta: dict[str, Any], max_chars: int
+) -> dict[str, Any]:
+    """Spill large bodies independently instead of discarding every available source."""
+    if not preview["delta"].get("inventory_complete"):
+        return preview
+    patches = sorted(
+        (entry for entry in delta["files"] if "patch" in entry and "omitted_reason" not in entry),
+        key=lambda entry: (len(canonical_json(entry)), entry["path"]),
+    )
+    for entry in patches:
+        paths = sorted([*preview.get("inline_patch_paths", []), entry["path"]])
+        entries = [
+            entry if item["path"] == entry["path"] else item for item in preview["delta"]["files"]
+        ]
+        candidate = {
+            **preview,
+            "preview_only": False,
+            "inline_patch_paths": paths,
+            "delta": {**preview["delta"], "files": entries},
+            "review_plan": {
+                **preview["review_plan"],
+                "full_source_paths": sorted(
+                    item["path"]
+                    for item in entries
+                    if item["path"] in paths and item["status"] == "added"
+                ),
+            },
+        }
+        if len(canonical_json(candidate)) <= max_chars:
+            preview = candidate
+    return preview
