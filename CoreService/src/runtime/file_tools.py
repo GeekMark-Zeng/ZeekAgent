@@ -499,7 +499,7 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                 "run_shell",
                 "Run a noninteractive command in the session's selected execution backend. "
                 "Choose exactly one command form: program plus argv for direct execution "
-                '(for example {"program":"node","argv":["--version"],"write_paths":[]}), '
+                '(for example {"program":"node","argv":["--check","src/app.js"],"write_paths":[]}), '
                 "or command for "
                 "shell text. argv contains arguments only, never the program name; "
                 "do not supply argv alone or combine command with program. "

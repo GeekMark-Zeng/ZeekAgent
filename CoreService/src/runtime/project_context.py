@@ -37,7 +37,7 @@ HEADER = (
     "script names are discovery hints, not verified commands. This is a bounded root overview, "
     "not a complete repository map. File tools use paths relative to the execution directory. "
     "Use the execution environment, not the host OS, when choosing shell syntax. "
-    "Prefer program + argv for version probes and test runners. Shell defaults are not proof of "
+    "Prefer program + argv for noninteractive commands. Shell defaults are not proof of "
     "sandbox compatibility; startup is checked before effects. Never retry a partially executed "
     "command under another shell.\n"
 )
