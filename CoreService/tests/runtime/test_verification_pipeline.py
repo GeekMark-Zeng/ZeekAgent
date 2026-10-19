@@ -102,6 +102,9 @@ async def test_main_agent_is_told_when_the_service_owns_followup_verification(
     assert "Reply contract for this model call" in tail
     assert "Chinese request for English source code still needs Chinese replies" in tail
     assert ("This response is an intermediate user update" in tail) is enabled
+    assert (
+        "The user's final-delivery instructions apply to the later final-response call" in tail
+    ) is enabled
 
 
 @pytest.mark.parametrize("native", [True, False])
