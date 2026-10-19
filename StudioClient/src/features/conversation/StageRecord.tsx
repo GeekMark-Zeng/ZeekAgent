@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "../../i18n";
 import { record, records, text, type RecordValue } from "../../state/records";
-import { Badge } from "../../ui";
+import { Badge, Button } from "../../ui";
 import { MarkdownMessage } from "../../MarkdownMessage";
 
 export function StageRecord({
@@ -16,14 +16,13 @@ export function StageRecord({
   return (
     <section className="message-stage-record">
       <p>{t(label)}</p>
-      <button
+      <Button
         type="button"
-        className="link-button"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
       >
         {t(open ? "Hide stage record" : "Show stage record")}
-      </button>
+      </Button>
       {open && children}
     </section>
   );

@@ -222,5 +222,6 @@ it("localizes service verification progress without copying the English report i
       "\u9a8c\u6536\u5df2\u901a\u8fc7\uff0c\u6b63\u5728\u6574\u7406\u6700\u7ec8\u7b54\u590d\u3002",
     ),
   ).toBeTruthy();
+  expect(screen.getByText("\u901a\u8fc7")).toBeTruthy();
   expect(screen.queryByText(/RAW_ENGLISH_REPORT/)).toBeNull();
 });

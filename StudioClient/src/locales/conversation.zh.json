@@ -150,5 +150,8 @@
   "Verification stage record.": "\u9a8c\u6536\u9636\u6bb5\u8bb0\u5f55\u3002",
   "Implementation stage record.": "\u5b9e\u73b0\u9636\u6bb5\u8bb0\u5f55\u3002",
   "Repair stage record.": "\u4fee\u590d\u9636\u6bb5\u8bb0\u5f55\u3002",
-  "Work is in progress; independent verification is still pending.": "\u4efb\u52a1\u4ecd\u5728\u8fdb\u884c\uff0c\u5c1a\u5f85\u72ec\u7acb\u9a8c\u6536\u3002"
+  "Work is in progress; independent verification is still pending.": "\u4efb\u52a1\u4ecd\u5728\u8fdb\u884c\uff0c\u5c1a\u5f85\u72ec\u7acb\u9a8c\u6536\u3002",
+  "passed": "\u901a\u8fc7",
+  "blocked": "\u53d7\u963b",
+  "skipped": "\u5df2\u8df3\u8fc7"
 }

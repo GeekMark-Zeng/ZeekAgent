@@ -225,7 +225,7 @@ Source documents: 222. SHA-256 values use LF-normalized content.
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [Implementation](history/studio-client/implementation.md) | expired | 2026-10-19 | fb3301836f29 |
+| [Implementation](history/studio-client/implementation.md) | expired | 2026-10-19 | f601a3550948 |
 | [Visual Acceptance](history/studio-client/visual-acceptance.md) | expired | 2026-10-13 | 1019aa7cd819 |
 
 ## implementation/core-service
@@ -321,7 +321,7 @@ Source documents: 222. SHA-256 values use LF-normalized content.
 | [V1 需求验收台账](verification/core-service/acceptance-ledger.md) | expired | 2026-10-13 | df089a33488a |
 | [API 契约阶段验收](verification/core-service/api-contract-audit.md) | historical | 2026-10-13 | 051ae560e87b |
 | [协作路线按并行收益选择：2026-10-17](verification/core-service/collaboration-benefit-2026-10-17.md) | expired | 2026-10-17 | 6f63d9bf22b1 |
-| [阶段交接与对话语言连贯性](verification/core-service/conversation-stages-2026-10-19.md) | current | 2026-10-19 | 81d5b38ed0f3 |
+| [阶段交接与对话语言连贯性](verification/core-service/conversation-stages-2026-10-19.md) | current | 2026-10-19 | fa29488a489e |
 | [默认 current-7 启动与全量回归](verification/core-service/current7-default-full-regression-2026-10-18.md) | expired | 2026-10-18 | a90790beb5a5 |
 | [依赖锁定与兼容性验证](verification/core-service/dependency-validation.md) | historical | 2026-10-13 | 9d6832818d9b |
 | [开发子任务恢复与明确结束指令：2026-10-17](verification/core-service/developer-recovery-stop-2026-10-17.md) | historical | 2026-10-17 | 28a7f38079cd |
