@@ -4,7 +4,7 @@ from collections.abc import Awaitable, Callable
 from typing import Any
 
 from langchain.agents.middleware import AgentMiddleware, ModelRequest, ModelResponse
-from langchain_core.messages import SystemMessage
+from langchain_core.messages import HumanMessage, SystemMessage
 
 LANGUAGE_GUIDANCE = (
     "Keep user-facing progress, handoffs, repairs and final replies in the actual user's "
@@ -38,6 +38,15 @@ REPLY_CONTRACT = (
     "language mistakes, English service context and report text do not set the reply language. "
 )
 
+PROGRESS_REQUEST = (
+    "Internal progress request for this step, not a new user task or a language switch: "
+    "continue the authorized work and necessary local checks first. When ready to return "
+    "without tools, tell the user the observed result and next independent check in one or two "
+    "sentences, in their conversational language. Keep delivery details for the final reply. "
+    "Do not repeat a file inventory, run instructions or a test report here. "
+    "State a real blocker clearly when work cannot advance."
+)
+
 
 class ConversationGuidanceMiddleware(AgentMiddleware[Any, Any]):
     """Keep the reply contract after dynamic project, tool and service context."""
@@ -59,8 +68,21 @@ class ConversationGuidanceMiddleware(AgentMiddleware[Any, Any]):
                 + (STAGE_HANDOFF_GUIDANCE if self.pending_verification else ""),
             }
         )
+        messages = [
+            message
+            for message in request.messages
+            if message.additional_kwargs.get("zeek_runtime_context") != "progress_reply"
+        ]
+        if self.pending_verification:
+            messages.append(
+                HumanMessage(
+                    content=PROGRESS_REQUEST,
+                    additional_kwargs={"zeek_runtime_context": "progress_reply"},
+                )
+            )
         return await handler(
             request.override(
+                messages=messages,
                 system_message=SystemMessage(
                     content=blocks,
                     additional_kwargs=dict(system.additional_kwargs) if system else {},

@@ -78,13 +78,17 @@ async def test_final_delivery_drops_consumed_repair_but_preserves_user_and_verdi
         content="Repair instructions, obsolete findings and a large check implementation.",
         additional_kwargs={"zeek_runtime_context": "verification_repair"},
     )
+    progress = HumanMessage(
+        content="Internal progress request: only describe the next check.",
+        additional_kwargs={"zeek_runtime_context": "progress_reply"},
+    )
     delivered = AIMessage(content="The changed behavior and focused checks are complete.")
     verdict = AIMessage(content="Verification passed; real-device input remains unverified.")
-    original = [user, repair, delivered, verdict]
+    original = [user, repair, progress, delivered, verdict]
 
     async def handler(request):
         assert request.messages == [user, delivered, verdict]
-        assert original == [user, repair, delivered, verdict]
+        assert original == [user, repair, progress, delivered, verdict]
         return ModelResponse(result=[AIMessage(content="Recorded delivery.")])
 
     await FinalResponseContext().awrap_model_call(

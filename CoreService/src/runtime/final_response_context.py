@@ -32,7 +32,8 @@ class FinalResponseContext(AgentMiddleware[Any, Any]):
         messages = [
             message
             for message in request.messages
-            if message.additional_kwargs.get("zeek_runtime_context") != "verification_repair"
+            if message.additional_kwargs.get("zeek_runtime_context")
+            not in {"verification_repair", "progress_reply"}
             and (
                 isinstance(message, (HumanMessage, SystemMessage))
                 or runtime_context(message)

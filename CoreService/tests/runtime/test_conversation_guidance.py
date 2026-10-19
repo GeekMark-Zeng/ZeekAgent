@@ -30,7 +30,12 @@ async def test_reply_contract_is_last_without_changing_messages_tools_or_origina
     original = system.model_dump() if system else None
 
     async def handler(projected):
-        assert projected.messages == messages
+        assert projected.messages[: len(messages)] == messages
+        assert len(projected.messages) == len(messages) + int(pending)
+        if pending:
+            notice = projected.messages[-1]
+            assert notice.additional_kwargs["zeek_runtime_context"] == "progress_reply"
+            assert "one or two sentences" in notice.text
         assert projected.tools == tools
         assert projected.system_message is not None
         blocks = projected.system_message.content_blocks
@@ -46,3 +51,26 @@ async def test_reply_contract_is_last_without_changing_messages_tools_or_origina
         await guidance.awrap_model_call(request, handler)
     assert request.messages == messages
     assert (system.model_dump() if system else None) == original
+
+
+@pytest.mark.parametrize("pending", [True, False])
+async def test_resumed_context_replaces_or_removes_only_the_old_progress_request(pending):
+    user = HumanMessage(content="Internal progress request is a phrase in my actual request.")
+    stale = HumanMessage(
+        content="Obsolete service progress guidance.",
+        additional_kwargs={"zeek_runtime_context": "progress_reply"},
+    )
+    original = [user, stale]
+
+    async def handler(projected):
+        assert projected.messages[0] == user
+        assert stale not in projected.messages
+        assert len(projected.messages) == 1 + int(pending)
+        if pending:
+            assert "continue the authorized work" in projected.messages[-1].text
+        return ModelResponse(result=[AIMessage(content="Recorded progress.")])
+
+    await ConversationGuidanceMiddleware(pending_verification=pending).awrap_model_call(
+        ModelRequest(model=FakeListChatModel(responses=[]), messages=original), handler
+    )
+    assert original == [user, stale]
