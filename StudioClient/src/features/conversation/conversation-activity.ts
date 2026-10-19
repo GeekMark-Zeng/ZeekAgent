@@ -1,4 +1,5 @@
 import { record, records, text, type RecordValue } from "../../state/records";
+import { toolResultStatus } from "./tool-result-status";
 
 export type ActivitySource = { message: RecordValue; block: RecordValue };
 export type ToolActivity = {
@@ -39,7 +40,7 @@ export function activityFailed(activity: ToolActivity) {
     (source) =>
       !!source &&
       (source.message.status === "failed" ||
-        ["error", "failed"].includes(text(record(source.block.data).status))),
+        ["error", "failed"].includes(toolResultStatus(source.block))),
   );
 }
 

@@ -142,6 +142,27 @@ it("keeps assistant text visible when the same response also calls tools", () =>
   expect(screen.getAllByText("Checking the current file.")).toHaveLength(1);
 });
 
+it("shows a returned command's nonzero exit in the collapsed activity failure count", () => {
+  const request = toolMessage("call", "tool_call", "command");
+  const result = toolMessage("result", "tool_result", "command", 1);
+  request.content_blocks[0].tool_name = "run_validation";
+  result.content_blocks[0].tool_name = "run_validation";
+  result.content_blocks[0].data = { status: "succeeded" };
+  result.content_blocks[0].text = JSON.stringify({
+    status: "exited",
+    exit_code: 1,
+  });
+  setup([request, result]);
+  const group = screen.getByRole("button", {
+    name: "Tool activity: Validate fixed snapshot",
+  });
+  expect(group.textContent).toContain("Failed 1");
+  fireEvent.click(group);
+  expect(
+    screen.getByRole("button", { name: "Validate fixed snapshot · Failed" }),
+  ).toBeTruthy();
+});
+
 it("merges nearby operations into a single row without exposing their arguments", () => {
   setup([
     toolMessage("a", "tool_call", "a", 0),

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { ServiceEvent } from "../../bridge/protocol";
 import { useTranslation } from "../../i18n";
-import { record, text } from "../../state/records";
+import { text } from "../../state/records";
 import { Glyph } from "../../ui";
 import { ActivityIndicator } from "./ActivityIndicator";
 import { MessageView } from "./MessageView";
@@ -11,6 +11,7 @@ import {
   type ToolActivity,
 } from "./conversation-activity";
 import { messageToolIsRunning, toolPresentation } from "./tool-presentation";
+import { toolResultStatus } from "./tool-result-status";
 import "./compact-activity.css";
 
 function operationRunning(
@@ -49,7 +50,9 @@ function CompactOperation({
   const [label, icon] = operationPresentation(operation);
   const failed = activityFailed(operation);
   const running = operationRunning(operation, activeTools);
-  const resultStatus = text(record(operation.result?.block.data).status);
+  const resultStatus = operation.result
+    ? toolResultStatus(operation.result.block)
+    : "";
   const status = failed
     ? "Failed"
     : running

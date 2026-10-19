@@ -61,6 +61,77 @@ const result = {
 };
 
 describe("recorded execution trace", () => {
+  it.each(["run_shell", "run_validation"])(
+    "shows a nonzero %s exit as failed even when tool delivery succeeded",
+    (toolName) => {
+      const output = {
+        ...result,
+        tool_name: toolName,
+        data: { status: "success" },
+        text: JSON.stringify({ status: "exited", exit_code: 1 }),
+      };
+      const rows = buildTrace({
+        messages: [
+          message("request", [{ ...call, tool_name: toolName }]),
+          message("result", [output], { role: "tool" }),
+        ],
+        invocations,
+        run: {},
+        events: [
+          event(1, "tool.execution", {
+            tool_call_id: "call",
+            status: "succeeded",
+          }),
+        ],
+      });
+      expect(rows[0].status).toBe("Failed");
+      expect(output.data.status).toBe("success");
+    },
+  );
+
+  it.each([0, null])(
+    "does not invent a command failure for exit %s",
+    (exitCode) => {
+      const rows = buildTrace({
+        messages: [
+          message("result", [
+            {
+              ...result,
+              tool_name: "run_validation",
+              data: { status: "success" },
+              text: JSON.stringify({ status: "exited", exit_code: exitCode }),
+            },
+          ]),
+        ],
+        invocations,
+        run: {},
+        events: [],
+      });
+      expect(rows[0].status).toBe(
+        exitCode === null ? "Result received" : "Succeeded",
+      );
+    },
+  );
+
+  it("does not treat exit-looking source text as a command result", () => {
+    const rows = buildTrace({
+      messages: [
+        message("result", [
+          {
+            ...result,
+            tool_name: "read_file",
+            data: { status: "success" },
+            text: JSON.stringify({ status: "exited", exit_code: 1 }),
+          },
+        ]),
+      ],
+      invocations,
+      run: {},
+      events: [],
+    });
+    expect(rows[0].status).toBe("Succeeded");
+  });
+
   it("explains tool-free summary inputs and identifies a truncated output", () => {
     const rows = buildTrace({
       messages: [],

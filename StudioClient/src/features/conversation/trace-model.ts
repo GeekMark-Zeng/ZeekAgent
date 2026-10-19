@@ -9,6 +9,7 @@ import {
 import { contextAgentName } from "./context-owners";
 import { contextPreview, contextStatus } from "./trace-context";
 import { commandPresentation, toolPresentation } from "./tool-presentation";
+import { toolResultStatus } from "./tool-result-status";
 
 export type TraceCategory = "input" | "context" | "tool" | "response";
 export type TraceFilter = TraceCategory | "all";
@@ -161,7 +162,7 @@ export function buildTrace(
         previous.result = block;
         previous.resultMessageId = text(message.id);
         previous.status =
-          traceStatus(record(block.data).status) || "Result received";
+          traceStatus(toolResultStatus(block)) || "Result received";
         return;
       }
       const category: TraceCategory = isTool
@@ -187,7 +188,7 @@ export function buildTrace(
         messageId: text(message.id),
         status:
           type === "tool_result"
-            ? traceStatus(record(block.data).status) || "Result received"
+            ? traceStatus(toolResultStatus(block)) || "Result received"
             : type === "tool_call"
               ? message.status === "failed"
                 ? "Failed"

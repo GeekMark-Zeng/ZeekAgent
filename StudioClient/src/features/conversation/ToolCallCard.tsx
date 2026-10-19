@@ -6,6 +6,7 @@ import { record, text, type RecordValue } from "../../state/records";
 
 import { ActivityIndicator } from "./ActivityIndicator";
 import { commandPresentation, toolPresentation } from "./tool-presentation";
+import { toolResultStatus } from "./tool-result-status";
 
 export const ToolCallCard = memo(function ToolCallCard({
   block,
@@ -22,9 +23,10 @@ export const ToolCallCard = memo(function ToolCallCard({
   const data = record(block.data);
   const name = text(block.tool_name) || text(block.type);
   const [label, icon] = toolPresentation(name);
-  const failed = ["error", "failed"].includes(text(data.status));
+  const resultStatus = toolResultStatus(block);
+  const failed = ["error", "failed"].includes(resultStatus);
   const succeeded = ["success", "succeeded", "completed"].includes(
-    text(data.status),
+    resultStatus,
   );
   const status = result
     ? failed
