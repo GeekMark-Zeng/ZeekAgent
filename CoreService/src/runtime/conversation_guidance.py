@@ -16,17 +16,26 @@ LANGUAGE_GUIDANCE = (
 )
 
 STAGE_HANDOFF_GUIDANCE = (
-    "This call is an intermediate execution stage. Independent verification is still pending. "
+    "This call is an intermediate execution stage. The workflow decides applicable verification "
+    "after work settles; it does not prescribe an implementation plan. "
     "The work is not a final delivery yet. The user's final-delivery instructions apply to the "
-    "later final-response call, not this one. Text accompanying actual tools is a short "
-    "conversational progress update in the user's language. Connect repairs to their finding "
-    "and adjustment in the same voice. Returning without tools hands the workflow a compact "
-    "factual result: changed behavior, strongest local evidence and real blockers. It is not "
-    "an accepted user delivery. Do not repeat a delivery inventory or run instructions. "
-    "Do not predict which independent checks will apply; the workflow selects them after "
-    "settlement. For conversation alone, answer the user normally; the workflow can accept "
-    "that original reply when no check applies. Never claim overall completion in tool progress, "
-    "invent a pass, obscure a real blocker or request permission for already scheduled checks. "
+    "later final-response call, not this one. Use a natural conversational progress update "
+    "when it helps explain an action or change of approach; no fixed update template is required. "
+    "Returning without tools hands your result and existing evidence to the workflow. Keep real "
+    "blockers visible and distinguish implementation progress from an accepted delivery. "
+    "For conversation alone, answer normally; the workflow can accept that original reply "
+    "when no check applies. Do not claim overall completion before the delivery gate settles. "
+)
+
+STRATEGY_GUIDANCE = (
+    "You own the implementation strategy within the user's authorized objective. Choose direct "
+    "work or useful collaboration based on actual parallel benefit; no fixed role sequence or "
+    "architecture step is required. Evidence of a design flaw can justify redesign, changing "
+    "module boundaries or replacing an approach instead of repeatedly patching symptoms. "
+    "Explain the reason and affected behavior, preserve user changes and reconcile existing "
+    "task ownership before editing. Expand relevant checks when dependencies or behavior change; "
+    "reuse still-valid evidence and completed effects. A different strategy does not grant "
+    "permissions, reset recovery limits or waive required verification. "
 )
 
 REPLY_CONTRACT = (

@@ -62,7 +62,7 @@ verification 明确结束 → prepare_response 签发本次交付授权
   无适用检查 → 提交保存的原答复 → conclude
 ```
 
-每次实际主模型调用得到服务生成的阶段数据：`stage`、`delivery_allowed`、`verification_status` 和下一边界。这些字段描述流程状态，不是模型可以申请的新权限。交付授权另外绑定当前 `run_id`、`generation` 和 `config_digest`；未完成执行、子任务未结算、验证无明确结果或授权身份不符时，最终模型和结束节点返回 `delivery_not_authorized`，保留进度，不退回实现节点重做文件操作。
+每次实际主模型调用得到服务生成的阶段数据：`stage`、`delivery_allowed`、`verification_status`、`strategy_owner=main_agent` 和下一服务边界。这些字段描述流程状态，不是强制开发步骤，也不是模型可以申请的新权限。交付授权另外绑定当前 `run_id`、`generation` 和 `config_digest`；未完成执行、子任务未结算、验证无明确结果或授权身份不符时，最终模型和结束节点返回 `delivery_not_authorized`，保留进度，不退回实现节点重做文件操作。
 
 `ModelObserver` 在原生调用开始时冻结本次输出的阶段身份。`GraphEventProjection` 对实现／修复调用先确定完整原生结果属于工具活动还是终止交接：工具参数继续实时流式发布，伴随工具的文字在该次调用完成后一次性发布；无工具结果进入检查点及 `workflow_handoff` 上下文审计，不先作为已交付文本发布。没有逐 Token 的第二份长文本缓存，也没有按“已完成”等字样分类、替换正文或在客户端隐藏已发布回答。最终答复取得授权后保持原生流式输出。
 
@@ -78,6 +78,18 @@ verification 明确结束 → prepare_response 签发本次交付授权
 - `steered_baseline()` 支持同一代际中的任务引导。始终核对 Run、线程、配置、图版本及已确认检查点，从其取回原始验证基线；不会把引导后的工作树误当成新基线，也不接收未来代际或其他任务的证据。
 
 普通执行、修复和正式答复的模型调用数量不增加；无适用检查的普通回复仍是一轮模型调用。显式重放如果需要新任务约束解析或证据核对，继续使用原门禁所需调用。权限、精确文件归属、隔离快照、单工具超时、有界重试及未知结果核对未放宽。此修改只增加内部图状态和已有审计数据，不改数据库表、冻结配置格式或 HTTP／SSE 内容类型，开发数据仍为 current-9。验证范围见[阶段交付门禁验证](../../verification/core-service/workflow-delivery-2026-10-20.md)。
+
+## 自主策略和重设计后的验收
+
+`WorkflowStageMiddleware` 在现有调用中明确策略归主 Agent 决定。共享 `STRATEGY_GUIDANCE` 允许基于证据调整实现、模块结构和协作方式；主执行与 `RepairRunner` 不再要求固定的局部补丁路径或进度模板。重设计仍使用相同受控工具，不能越过任务范围、原文件归属、接管条件或有界恢复次数。没有新增重规划 Agent、模型分类器、模式、工具或数据库表。
+
+`VerificationStage.checks_for()` 从本次冻结的 `VerificationSettings` 选择适用检查。`verification_selection.expanded_checks()` 在原生验证图的 `select_pending` 和 `assess` 节点使用原始变更与最新真实变更补齐检查集合；保留已有义务，只允许加强必需检查和执行证据要求。新检查或加强后的合同重新验证，未受影响的旧报告按原证据身份复用。汇总期间若发现新义务，沿用有界快照稳定循环，不能直接结束或无限追加轮次。
+
+报告继续绑定生成时的 `check_digest`。不能在汇总时把旧报告标成新检查定义，否则旧只读结论可能冒充已执行源码检查。新增检查及选择结果沿用原生状态和检查点保存；恢复只继续未完成节点，不重新执行之前的实现或已完成检查。
+
+`PhaseSummary.details` 保留 `original_paths`，另记录当前 `changed_paths` 及 `verification_selection`。选择记录绑定 `snapshot_digest`，其 `checks` 映射的原因包括 `no_report`、`previous_failed`、`required_skipped`、`definition_changed`、`environment_changed`、`inputs_changed`、`receipt_unavailable` 与 `unchanged_evidence`。它解释本轮调度，不额外请求模型。重设计导致必要验收增加时会产生实际检查调用；已有检查未受影响时不制造重复调用。
+
+共享语言契约继续以真实用户对话为准；英文工具输出、内部指令、报告或项目 UI 要求不改变答复语言。流式交接和交付发布规则沿用上节实现，本轮没有新增正文改写、关键词检测或客户端隐藏逻辑。[验证记录](../../verification/core-service/autonomous-strategy-2026-10-20.md)区分框架回归与真实模型任务，并按六个产品评价角度记录证据。
 
 `application/development_routing.py` 继续识别新目标与延续目标，`persistence/development_repository.py` 保留开发目标、执行 epoch、预留与结算。执行 epoch 不再绑定某种模式，而是继续防止过期运行或租约写入。
 

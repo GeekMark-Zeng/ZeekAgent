@@ -4,7 +4,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
-from langchain_core.messages import AIMessage, HumanMessage
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
 
 from tests.runtime.test_repair_coordination import ObservedModel
 from zeekagent.config import AppSettings
@@ -37,8 +37,12 @@ async def repair_input(tmp_path, monkeypatch, candidate, *, preview_chars=8192, 
     }
     await RepairRunner(parent, model, [])(state)
     assert len(model.calls) == 1
+    assert [message for message in model.calls[0] if isinstance(message, HumanMessage)] == (
+        state["messages"]
+    )
     assert any(
-        message.additional_kwargs.get("zeek_runtime_context") == "verification_repair"
+        isinstance(message, SystemMessage)
+        and "Runtime repair assignment and quoted evidence:" in message.text
         for message in model.calls[0]
     )
     return "\n".join(message.text for message in model.calls[0]), available, parent, state
@@ -63,12 +67,13 @@ async def test_repair_keeps_user_reply_language_and_returns_a_pending_stage_hand
     assert "Keep user-facing progress, handoffs, repairs and final replies" in text
     assert "Code, comments and product UI language requirements" in text
     assert "not a final delivery" in text
-    assert "Do not offer to run the already scheduled verification" in text
-    assert "short conversational progress update" in text
-    assert "not an internal handoff report" in text
+    assert "no fixed update template is required" in text
+    assert "You own the implementation strategy" in text
+    assert "Evidence of a design flaw can justify redesign" in text
+    assert "Source writes retain their existing task scope and file ownership" in text
     assert "Reply contract for this model call" in text
     assert "Chinese request for English source code still needs Chinese replies" in text
-    assert "This response is an intermediate user update" in text
+    assert "Returning without tools hands your result and existing evidence to the workflow" in text
 
 
 async def test_repair_retains_the_actual_users_explicit_language_switch(tmp_path, monkeypatch):

@@ -12,8 +12,10 @@ RECOVERY_INSTRUCTIONS = (
     "defect. Review its sanitized error, invocation and task identities, saved artifacts, "
     "and existing command receipts before choosing a different strategy. Narrow or split the "
     "remaining investigation, inspect the relevant sources yourself, or provide the missing "
-    "evidence through your normal controlled tools. Do not restart implementation or repeat "
-    "completed effects. Reconcile any unknown result before another execution. Preserve user "
+    "evidence through your normal controlled tools. A child failure alone does not justify "
+    "restarting implementation; independent evidence of a design flaw can justify redesign "
+    "within the existing objective. Do not repeat completed effects. Reconcile any unknown "
+    "result before another execution. Preserve user "
     "permissions, sandbox isolation and original developer file ownership. Do not edit source "
     "solely to fix report formatting. Do not claim that the failed child passed. Finish with "
     "a concise handoff explaining what changed in the approach, evidence to reuse, and the "
@@ -24,9 +26,9 @@ RECOVERY_INSTRUCTIONS = (
     "their reports and return your strategy or repaired evidence so the pipeline schedules "
     "the required checks on a fresh snapshot. Do not create a separate review or testing "
     "consultation for those same verification duties, or wait for fresh independent reviews "
-    "inside this recovery step. Once the demonstrated gap is addressed, return the concise "
-    "evidence handoff. Start a focused analysis task only for a concrete unresolved "
-    "design or dependency question; do not turn a local repair into another general audit. "
+    "inside this recovery step. Choose useful analysis or implementation collaboration for "
+    "unresolved design or dependency questions. Return the resulting evidence and blockers "
+    "to the pipeline without adding unrelated acceptance requirements. "
 )
 
 

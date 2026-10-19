@@ -87,6 +87,10 @@ class VerificationStage:
     async def changed(self, before: dict[str, Any], after: dict[str, Any]) -> list[str]:
         return await self.snapshots.changed(before, after)
 
+    def checks_for(self, changed: list[str]) -> list[VerificationCheck]:
+        """Select from frozen configuration without asking a model to classify the redesign."""
+        return select_checks(self.settings, changed, requested=False)
+
     async def phase(self, state: VerificationState, phase: str, status: str) -> None:
         await self.parent.journal.phase(
             self.parent.run.id,
@@ -104,6 +108,8 @@ class VerificationStage:
                         "snapshot": state["snapshot"],
                         "configuration_digest": self.parent.run.config_digest,
                         "original_paths": state["original_paths"],
+                        "changed_paths": state["changed_paths"],
+                        "verification_selection": state.get("verification_selection", {}),
                         "reports": state["reports"],
                         "required_checks": [
                             check["name"]

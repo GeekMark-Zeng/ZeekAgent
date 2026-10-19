@@ -17,6 +17,7 @@ from zeekagent.runtime.graph_budgets import MAX_COMMAND_ROUNDS, MAX_STABILIZATIO
 from zeekagent.runtime.validation_failures import pending_commands
 from zeekagent.runtime.verification_evidence import invalidated
 from zeekagent.runtime.verification_recovery import MAX_STRATEGY_RECOVERIES, failure_keys
+from zeekagent.runtime.verification_selection import expanded_checks
 
 
 class VerificationState(TypedDict):
@@ -37,6 +38,7 @@ class VerificationState(TypedDict):
     coordinated_requests: NotRequired[list[str]]
     recovery_round: NotRequired[int]
     recovered_failures: NotRequired[list[str]]
+    verification_selection: NotRequired[dict[str, Any]]
 
 
 class ReviewInput(VerificationState):
@@ -101,30 +103,51 @@ def build_verification_graph(
 
     async def select_pending(state: VerificationState) -> dict[str, Any]:
         snapshot = await backend.capture()
-        checks = [VerificationCheck.model_validate(value) for value in state["checks"]]
+        changed_paths = await changed(state["baseline"], snapshot)
+        definitions = expanded_checks(
+            backend, state["checks"], sorted(set(state["original_paths"]) | set(changed_paths))
+        )
+        checks = [VerificationCheck.model_validate(value) for value in definitions]
         pending = []
+        decisions = {}
         for check in checks:
             previous = state["reports"].get(check.name)
             if previous is None:
                 pending.append(check.name)
+                decisions[check.name] = "no_report"
                 continue
             report = VerificationReport.model_validate(previous["report"])
             difference = await changed(previous["snapshot"], snapshot)
-            if (
-                report.status in {"failed", "blocked"}
-                or (check.required and report.status == "skipped")
-                or previous.get("check_digest") != content_digest(check.model_dump(mode="json"))
-                or previous["snapshot"]["capture_config_digest"]
-                != snapshot["capture_config_digest"]
-                or invalidated(report, difference)
-                or not await evidence_current(previous, snapshot)
-            ):
+            if report.status in {"failed", "blocked"}:
+                reason = "previous_failed"
+            elif check.required and report.status == "skipped":
+                reason = "required_skipped"
+            elif previous.get("check_digest") != content_digest(check.model_dump(mode="json")):
+                reason = "definition_changed"
+            elif previous["snapshot"]["capture_config_digest"] != snapshot["capture_config_digest"]:
+                reason = "environment_changed"
+            elif invalidated(report, difference):
+                reason = "inputs_changed"
+            elif not await evidence_current(previous, snapshot):
+                reason = "receipt_unavailable"
+            else:
+                reason = "unchanged_evidence"
+            decisions[check.name] = reason
+            if reason != "unchanged_evidence":
                 pending.append(check.name)
-        await backend.publish({**state, "snapshot": snapshot, "status": "started"})
+        selection = {"snapshot_digest": snapshot["digest"], "checks": decisions}
+        await backend.publish(
+            {
+                **state, "checks": definitions, "snapshot": snapshot, "status": "started",
+                "verification_selection": selection,
+            }
+        )
         return {
             "snapshot": snapshot,
+            "checks": definitions,
             "pending": pending,
-            "changed_paths": await changed(state["baseline"], snapshot),
+            "changed_paths": changed_paths,
+            "verification_selection": selection,
             "collected": Overwrite([]),
         }
 
@@ -177,8 +200,14 @@ def build_verification_graph(
 
     async def assess(state: VerificationState) -> dict[str, Any]:
         snapshot = await backend.capture()
+        changed_paths = await changed(state["baseline"], snapshot)
+        checks = expanded_checks(
+            backend, state["checks"], sorted(set(state["original_paths"]) | set(changed_paths))
+        )
+        obligations_changed = checks != state["checks"]
+        previous_definitions = {check["name"]: check for check in state["checks"]}
         reports = {**state["reports"], **{item["name"]: item for item in state["collected"]}}
-        for value in state["checks"]:
+        for value in checks:
             check = VerificationCheck.model_validate(value)
             if check.name in reports:
                 item = reports[check.name]
@@ -188,41 +217,49 @@ def build_verification_graph(
                 reports[check.name] = {
                     **item,
                     "required": check.required,
-                    "check_digest": content_digest(check.model_dump(mode="json")),
+                    "check_digest": item.get(
+                        "check_digest", content_digest(previous_definitions[check.name])
+                    ),
                     "report": checked.model_dump(mode="json"),
                 }
         unstable = []
+        definitions = {check["name"]: check for check in checks}
         for name, item in reports.items():
             difference = await changed(item["snapshot"], snapshot)
             stale = (
                 item["snapshot"]["capture_config_digest"] != snapshot["capture_config_digest"]
                 or invalidated(VerificationReport.model_validate(item["report"]), difference)
                 or not await evidence_current(item, snapshot)
+                or item.get("check_digest") != content_digest(definitions[name])
             )
             reports[name] = {**item, "stale": stale}
             if stale:
                 unstable.append(name)
         status = (
             "unstable"
-            if unstable
+            if unstable or obligations_changed
             else "blocked"
             if any(item["report"]["status"] == "blocked" for item in reports.values())
-            or any(check["name"] not in reports for check in state["checks"])
+            or any(check["name"] not in reports for check in checks)
             else "failed"
             if any(item["report"]["status"] == "failed" for item in reports.values())
             else "completed"
         )
         updated: VerificationState = {
             **state,
+            "checks": checks,
             "reports": reports,
             "snapshot": snapshot,
+            "changed_paths": changed_paths,
             "status": status,
             "stabilization": state["stabilization"] + (status == "unstable"),
         }
         await backend.publish(updated)
         return {
+            "checks": checks,
             "reports": reports,
             "snapshot": snapshot,
+            "changed_paths": changed_paths,
             "status": status,
             "stabilization": updated["stabilization"],
         }

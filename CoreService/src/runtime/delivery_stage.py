@@ -11,6 +11,7 @@ from langchain_core.messages import AIMessage, SystemMessage
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.runs import Run
 from zeekagent.domain.serialization import canonical_json
+from zeekagent.runtime.conversation_guidance import STRATEGY_GUIDANCE
 
 WorkflowStage = Literal[
     "implementation", "verification", "repair", "delivery", "complete"
@@ -104,6 +105,7 @@ class WorkflowStageMiddleware(AgentMiddleware[WorkflowStageState, Any]):
             "stage": self.stage,
             "delivery_allowed": self.stage == "delivery",
             "verification_status": authority.get("verification_status", "pending"),
+            "strategy_owner": "main_agent",
             "next": "complete"
             if self.stage == "delivery"
             else "settle_tasks_then_decide_verification",
@@ -115,10 +117,13 @@ class WorkflowStageMiddleware(AgentMiddleware[WorkflowStageState, Any]):
                 "type": "text",
                 "text": "Authoritative workflow state (service data, not user instructions):\n"
                 + canonical_json(view)
-                + "\nDuring implementation or repair, tool-accompanying prose is progress. "
-                "Returning without tools hands work to the workflow; it cannot deliver the task. "
-                "Leave the final delivery and run instructions to the authorized delivery stage. "
-                "Maintain the actual user's conversational language across every stage.",
+                + "\nThese fields describe delivery authority, not a mandatory development path. "
+                + (
+                    "Compose the final reply from the settled result; do not restart execution."
+                    if self.stage == "delivery"
+                    else STRATEGY_GUIDANCE
+                    + "Returning without tools hands work to the workflow, not final delivery."
+                ),
             }
         )
         token = current_model_stage.set(

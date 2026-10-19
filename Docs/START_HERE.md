@@ -17,6 +17,7 @@ ZeekAgent 采用唯一的自适应执行体系，由主 Agent 根据实际收益
 | 查看正式验收模型耗时及优化对照 | [验收耗时分析](verification/core-service/verification-model-latency-2026-10-19.md) |
 | 查看源码复用、默认分页和工具可靠性 | [本轮验证](verification/core-service/source-reuse-pagination-2026-10-19.md) |
 | 理解阶段交接、最终交付和恢复去重 | [流程实现](implementation/core-service/single-execution.md#阶段状态与交付门禁)、[验证记录](verification/core-service/workflow-delivery-2026-10-20.md) |
+| 理解自主策略、重设计及六个优化评价角度 | [设计边界](design/architecture/agent-execution.md#评价与改进依据)、[实现机制](implementation/core-service/single-execution.md#自主策略和重设计后的验收)、[验证记录](verification/core-service/autonomous-strategy-2026-10-20.md) |
 | 查找全部现有文档 | [完整索引](INDEX.md) |
 | 了解分类和状态 | [目录维护规则](STRUCTURE.md) |
 | 追溯最初设计、讨论和决策 | [演进时间线](history/TIMELINE.md)、[原决策台账](design/decisions/original-decisions.md)；遵守各页过期提示 |

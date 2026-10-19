@@ -248,13 +248,11 @@ def build_main_graph(
             )
             + (
                 "\nAfter this implementation step returns, the service schedules the configured "
-                "verification checks against the resulting changes. Complete implementation and "
-                "focused local checks, then return the result so that stage can start. Do not "
-                "manually delegate duplicate general testing or code review before returning. "
-                "Explicit user-requested specialists and distinct independent implementation "
-                "assignments remain allowed within the existing permissions. Report unavailable "
-                "checks honestly; do not repeat broad review rounds to compensate for a missing "
-                "execution tool. The later response stage incorporates verification evidence. "
+                "verification checks against the resulting changes. Choose your implementation, "
+                "collaboration and focused local checks; return when the result is ready for "
+                "that boundary. Specific investigations and useful independent assignments "
+                "remain available. Reuse supported evidence instead of duplicating the pipeline's "
+                "formal checks. Report unavailable evidence honestly. "
                 if verification_stage is not None and verification_stage.settings.enabled
                 else ""
             ),
