@@ -252,13 +252,21 @@ class RunInputService:
                 .one_or_none()
             )
             if existing is not None:
+                # A diagnostic-only finish question is replayed from its saved identity.
+                # Keep the wording the user actually answered across service upgrades;
+                # choices, decision kind, execution identity and reason must still match.
+                saved_prompt = (
+                    existing["prompt"]
+                    if input_schema.get("x-zeek-decision") == "verification_incomplete"
+                    else prompt
+                )
                 if (
                     existing["run_id"],
                     existing["generation"],
                     existing["prompt"],
                     existing["input_schema"],
                     existing["reason"],
-                ) != (run_id, generation, prompt, input_schema, reason):
+                ) != (run_id, generation, saved_prompt, input_schema, reason):
                     raise ServiceError(
                         ErrorCode.DEPENDENCY_CONFLICT, "The stable question changed.", 409
                     )
