@@ -452,7 +452,7 @@ class RunDriver:
                         )
                     elif configuration.replay_preview_id is not None and run.generation == 1:
                         graph_input, graph_config = await replay_start(
-                            self, run, configuration, observer, assembler
+                            self, run, configuration, observer, assembler, graph
                         )
                     graph_config = agent_config(graph_config)
                     async with await graph.astream_events(

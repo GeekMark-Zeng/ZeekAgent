@@ -17,6 +17,7 @@ from zeekagent.runtime.conversation_guidance import (
     user_reply_middleware,
 )
 from zeekagent.runtime.coordination_progress import CoordinationProgress, CoordinationProgressState
+from zeekagent.runtime.delivery_stage import WorkflowStageMiddleware
 from zeekagent.runtime.file_tools import FileToolMiddleware
 from zeekagent.runtime.graph_budgets import invoke_agent
 from zeekagent.runtime.implementation_progress import ImplementationProgressMiddleware
@@ -98,7 +99,11 @@ class RepairRunner:
             middleware=[
                 *task_middleware,
                 ImplementationProgressMiddleware(inputs, self.parent.run),
-                *user_reply_middleware(self.middleware, pending_verification=True),
+                *user_reply_middleware(
+                    self.middleware,
+                    pending_verification=True,
+                    stage=WorkflowStageMiddleware(self.parent.run, "repair"),
+                ),
             ],
             system_prompt="Continue the existing implementation as the main agent. "
             "Repair only demonstrated defects or missing acceptance evidence. "

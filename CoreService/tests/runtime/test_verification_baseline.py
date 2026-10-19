@@ -16,7 +16,7 @@ from zeekagent.runtime.verification_baseline import steered_baseline
     [
         ("values", "run_id", "other-run"),
         ("values", "config_digest", "other-config"),
-        ("values", "generation", 2),
+        ("values", "generation", 3),
         ("config", "checkpoint_id", "other-checkpoint"),
         ("config", "thread_id", "other-thread"),
         ("run", "checkpoint_sync", "mismatch"),
@@ -69,3 +69,47 @@ async def test_steered_baseline_requires_owned_confirmed_checkpoint_evidence(sco
         await steered_baseline(graph, run)
     assert error.value.code == ErrorCode.DEPENDENCY_CONFLICT
     assert error.value.details == {"recovery_required": True}
+
+
+@pytest.mark.parametrize("generation", [1, 2])
+async def test_scoped_steering_retains_the_original_baseline_in_the_same_generation(generation):
+    baseline = {
+        "snapshot_id": "original-snapshot",
+        "digest": "original-tree",
+        "capture_config_digest": "capture-policy",
+    }
+    reference = SimpleNamespace(
+        thread_id="thread",
+        checkpoint_ns="",
+        checkpoint_id="checkpoint",
+        graph_version="graph",
+        config_digest="config",
+        model_dump=lambda **kwargs: {
+            "thread_id": "thread", "checkpoint_ns": "", "checkpoint_id": "checkpoint"
+        },
+    )
+    run = SimpleNamespace(
+        id="run",
+        generation=generation,
+        checkpoint_ref=reference,
+        checkpoint_sync="confirmed",
+        thread_id="thread",
+        graph_version="graph",
+        config_digest="config",
+    )
+    graph = SimpleNamespace(
+        aget_state=AsyncMock(
+            return_value=SimpleNamespace(
+                config={"configurable": {"thread_id": "thread", "checkpoint_id": "checkpoint"}},
+                values={
+                    "run_id": "run",
+                    "generation": generation,
+                    "config_digest": "config",
+                    "verification_baseline": baseline,
+                },
+            )
+        )
+    )
+    restored = await steered_baseline(graph, run)
+    assert restored == baseline
+    assert restored is not baseline

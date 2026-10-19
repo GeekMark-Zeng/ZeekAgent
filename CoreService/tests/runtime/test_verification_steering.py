@@ -90,10 +90,13 @@ async def test_verification_after_steering_compares_against_the_original_run_tre
     await driver.execute(await runs.claim("steered-verification"))
     final = await runs.get(accepted.id)
     assert final.status == "succeeded", final
-    assert final.generation == 2
+    # Scoped task steering preserves the execution generation and existing ownership leases.
+    assert final.generation == accepted.generation
     assert target.read_bytes() == (b"original\n" if revert else b"changed\n")
     phase = next(
-        phase for phase in final.phases if phase.phase == "verify" and phase.generation == 2
+        phase
+        for phase in final.phases
+        if phase.phase == "verify" and phase.generation == final.generation
     )
     if revert:
         assert phase.status == "skipped"

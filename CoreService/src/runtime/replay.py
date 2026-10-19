@@ -3,6 +3,7 @@
 from typing import TYPE_CHECKING, Any
 
 from langchain_core.messages import HumanMessage, messages_from_dict
+from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import Command
 from sqlalchemy import select
 
@@ -96,12 +97,13 @@ async def replay_start(
     configuration: RunConfiguration,
     observer: ModelObserver,
     assembler: ContextAssembler,
+    graph: CompiledStateGraph[Any, Any, Any, Any],
 ) -> tuple[Any, Any]:
     assert configuration.replay_preview_id is not None and configuration.model_binding is not None
     preview, payload = await read_preview(driver.runs.database, configuration.replay_preview_id)
     source = await driver.runs.get(preview.source_run_id)
     assert driver.connections.saver is not None
-    await CheckpointService(driver.runs.database, driver.connections.saver).owned(
+    saved = await CheckpointService(driver.runs.database, driver.connections.saver).owned(
         source, preview.checkpoint_ref
     )
     copies = WorkingCopyService(
@@ -124,13 +126,26 @@ async def replay_start(
     observer.message_sources = prepared.message_sources
     observer.source_aliases = prepared.source_aliases
     observer.context_diagnostics = prepared.diagnostics
-    return Command(
-        update={
-            "run_id": run.id,
-            "invocation_id": observer.invocation_id,
-            "generation": run.generation,
-            "config_digest": run.config_digest,
-            "messages": prepared.messages,
-            "source_ids": prepared.source_ids,
-        }
-    ), checkpoint_config(preview.checkpoint_ref)
+    updates = {
+        "run_id": run.id,
+        "invocation_id": observer.invocation_id,
+        "generation": run.generation,
+        "config_digest": run.config_digest,
+        "messages": prepared.messages,
+        "source_ids": prepared.source_ids,
+    }
+    if saved.checkpoint["channel_values"].get("zeek_workflow_stage") in {"delivery", "complete"}:
+        # A replay is a new run. Its saved implementation is retained, but another
+        # run's delivery authority cannot finalize it or waive current verification.
+        updates.update(
+            zeek_delivery=None,
+            zeek_workflow_stage="verification",
+            zeek_replay_delivery=True,
+            verification_performed=False,
+            verification_status="pending",
+        )
+        config = await graph.aupdate_state(
+            checkpoint_config(preview.checkpoint_ref), updates, as_node="executed"
+        )
+        return None, config
+    return Command(update=updates), checkpoint_config(preview.checkpoint_ref)

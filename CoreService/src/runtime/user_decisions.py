@@ -14,7 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.resources import Message
 from zeekagent.domain.runs import Run, RunInput
-from zeekagent.domain.serialization import content_digest
+from zeekagent.domain.serialization import content_digest, new_id
 from zeekagent.persistence.conversation_tables import messages
 from zeekagent.persistence.history_queries import message_view
 from zeekagent.persistence.operation_tables import operations
@@ -137,6 +137,7 @@ async def guard_completion_tool(database: Database, run: Run, name: str, logical
 class DecisionState(AgentState[Any]):
     zeek_finish_input_id: NotRequired[str]
     zeek_decision_message_ids: NotRequired[list[str]]
+    zeek_decision_projection_scope: NotRequired[str]
 
 
 class UserDecisionMiddleware(AgentMiddleware[DecisionState, Any]):
@@ -144,6 +145,7 @@ class UserDecisionMiddleware(AgentMiddleware[DecisionState, Any]):
 
     def __init__(self, database: Database, run: Run, settle: Callable[[], Awaitable[None]]) -> None:
         self.database, self.run, self.settle = database, run, settle
+        self.projection_scope = new_id("decision-projection")
 
     async def abefore_model(self, state: DecisionState, runtime: Any) -> dict[str, Any] | None:
         known = {message.id for message in state["messages"]} | set(
@@ -173,6 +175,7 @@ class UserDecisionMiddleware(AgentMiddleware[DecisionState, Any]):
             **({"messages": additions} if additions else {}),
             "zeek_finish_input_id": finish or "",
             "zeek_decision_message_ids": [message.id for message in saved if message.source_ids],
+            "zeek_decision_projection_scope": self.projection_scope,
         }
 
     async def awrap_model_call(
@@ -181,9 +184,10 @@ class UserDecisionMiddleware(AgentMiddleware[DecisionState, Any]):
         handler: Callable[[ModelRequest[Any]], Awaitable[ModelResponse[Any]]],
     ) -> ModelResponse[Any] | ExtendedModelResponse[Any]:
         recovered = None
-        if "zeek_decision_message_ids" not in request.state:
-            # A retained checkpoint can resume directly at the model node, before
-            # the decision middleware ever ran. Enforce saved decisions here too.
+        if request.state.get("zeek_decision_projection_scope") != self.projection_scope:
+            # A resumed model can bypass before_model even when its old decision
+            # IDs are present. Refresh accepted inputs once in this runtime scope.
+            # Healthy calls already ran the hook and do not need another database read.
             recovered = await self.abefore_model(
                 cast(DecisionState, request.state), request.runtime
             )

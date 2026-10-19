@@ -15,11 +15,13 @@ from tests.runtime.tool_call_protocols import ARGUMENTS, GatedToolStream
 from zeekagent.application.run_snapshots import RunSnapshotService
 from zeekagent.integrations.models import ModelFactory
 from zeekagent.persistence.event_log import EventScope
+from zeekagent.runtime.delivery_stage import WorkflowStageMiddleware
 
 
 @pytest.mark.parametrize("protocol", ["openai_chat", "openai_responses", "anthropic_messages"])
+@pytest.mark.parametrize("workflow_gated", [False, True], ids=["direct", "gated"])
 async def test_native_tool_argument_stream_and_snapshot_preserve_the_same_block(
-    app, observed, protocol
+    app, observed, protocol, workflow_gated
 ):
     run, observer, projection = observed
     scope = EventScope(run_id=run.id)
@@ -42,7 +44,11 @@ async def test_native_tool_argument_stream_and_snapshot_preserve_the_same_block(
         ),
     )
     async with factory.open(binding(protocol), callbacks=[observer]) as model:
-        compiled = graph(app, model)
+        compiled = graph(
+            app,
+            model,
+            middleware=[WorkflowStageMiddleware(run, "implementation")] if workflow_gated else [],
+        )
         try:
             async with await compiled.astream_events(
                 {"messages": [HumanMessage(content="Read the file.")]},

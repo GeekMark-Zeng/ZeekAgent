@@ -94,22 +94,19 @@ async def test_main_agent_is_told_when_the_service_owns_followup_verification(
     assert ("service schedules the configured verification checks" in prompt) is enabled
     assert ("The work is not a final delivery yet" in prompt) is enabled
     assert "Keep user-facing progress, handoffs, repairs and final replies" in prompt
-    assert ("short conversational progress update" in prompt) is enabled
+    assert ("conversational progress update" in prompt) is enabled
     content = next(
         message["content"] for message in payload["messages"] if message["role"] == "system"
     )
     tail = content[-1]["text"] if isinstance(content, list) else content
     assert "Reply contract for this model call" in tail
     assert "Chinese request for English source code still needs Chinese replies" in tail
-    assert ("This response is an intermediate user update" in tail) is enabled
+    assert ("This call is an intermediate execution stage" in tail) is enabled
     assert (
         "The user's final-delivery instructions apply to the later final-response call" in tail
     ) is enabled
-    assert ("Internal progress request" in str(payload["messages"][-1]["content"])) is enabled
-    assert (
-        "Reserve completion announcements for the final reply"
-        in str(payload["messages"][-1]["content"])
-    ) is enabled
+    assert "Internal progress request" not in str(payload["messages"])
+    assert "Authoritative workflow state" in prompt
     from zeekagent.application.history import HistoryService
 
     users = await HistoryService(execution[0].database).list_messages(

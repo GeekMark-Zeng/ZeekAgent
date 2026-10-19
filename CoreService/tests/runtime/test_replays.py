@@ -257,6 +257,14 @@ async def test_replay_uses_only_guidance_effective_at_selected_generation(
     from zeekagent.application.run_inputs import RunInputService
     from zeekagent.domain.runs import RunInputCreate
 
+    boundary = RunInputService.boundary
+
+    async def generation_boundary(self, *args, **kwargs):
+        # This fixture deliberately exercises historical multi-generation checkpoints.
+        # Normal scoped steering keeps its generation and file-ownership leases.
+        return await boundary(self, *args, **{**kwargs, "preserve_generation": False})
+
+    monkeypatch.setattr(RunInputService, "boundary", generation_boundary)
     runs, driver, session, requests, *_ = execution
     control = fail_then_resume(execution, monkeypatch)
     source = await accept(runs, session)

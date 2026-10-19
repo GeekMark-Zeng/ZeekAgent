@@ -196,5 +196,5 @@ async def test_paused_run_accepts_steering_when_explicitly_continued(execution, 
     await driver.execute(await runs.claim("resumed"))
     final = await runs.get(run.id)
     assert final.status == "succeeded"
-    assert final.generation == 2
+    assert final.generation == run.generation
     assert "revised requirement" in json.dumps(requests[-1]["messages"])

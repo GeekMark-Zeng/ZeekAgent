@@ -462,7 +462,7 @@ class VerificationStage:
                     self.parent.run.generation,
                     PhaseSummary(phase="verify", status="completed", details=summary),
                 )
-                return {"verification_performed": True}
+                return {"verification_performed": True, "verification_status": "completed"}
         baseline = state.get("verification_baseline")
         intent = IntentDecision.model_validate(state["intent"])
         if baseline is None or not self.settings.enabled:
@@ -517,7 +517,11 @@ class VerificationStage:
         if not result["repairs"]:
             await self.phase(result, "fix", "skipped")
         messages = await self.summary(result)
-        return {"messages": messages, "verification_performed": True}
+        return {
+            "messages": messages,
+            "verification_performed": True,
+            "verification_status": result["status"],
+        }
 
     async def summary(self, state: VerificationState) -> list[BaseMessage]:
         content = (

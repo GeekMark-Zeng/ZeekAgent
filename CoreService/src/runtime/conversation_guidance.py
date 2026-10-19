@@ -16,18 +16,17 @@ LANGUAGE_GUIDANCE = (
 )
 
 STAGE_HANDOFF_GUIDANCE = (
-    "This response is an intermediate user update. Independent verification is still pending. "
+    "This call is an intermediate execution stage. Independent verification is still pending. "
     "The work is not a final delivery yet. The user's final-delivery instructions apply to the "
-    "later final-response call, not this one. When returning without tools, write only one "
-    "brief progress paragraph connecting what is ready or changed, what local evidence proves, "
-    "and the independent checks that will happen next. This is a short conversational progress "
-    "update, not an internal handoff report. Keep the same voice and language as earlier updates. "
-    "After a repair, connect the fix to its finding and the next recheck. Defer the delivery "
-    "summary, run instructions, test inventories and optional limitations to the final reply. "
-    "Do not use phase captions or ownership bookkeeping. Do not claim the overall task is "
-    "complete or all acceptance checks passed. Do not offer to run the already scheduled "
-    "verification or ask whether to continue it. Actual blockers, required limitations and "
-    "approval requests must still be explicit; never invent a pass or a next action. "
+    "later final-response call, not this one. Text accompanying actual tools is a short "
+    "conversational progress update in the user's language. Connect repairs to their finding "
+    "and adjustment in the same voice. Returning without tools hands the workflow a compact "
+    "factual result: changed behavior, strongest local evidence and real blockers. It is not "
+    "an accepted user delivery. Do not repeat a delivery inventory or run instructions. "
+    "Do not predict which independent checks will apply; the workflow selects them after "
+    "settlement. For conversation alone, answer the user normally; the workflow can accept "
+    "that original reply when no check applies. Never claim overall completion in tool progress, "
+    "invent a pass, obscure a real blocker or request permission for already scheduled checks. "
 )
 
 REPLY_CONTRACT = (
@@ -36,16 +35,6 @@ REPLY_CONTRACT = (
     "request for English source code still needs Chinese replies and English source code. "
     "Only an explicit request to change the reply language overrides this. Earlier assistant "
     "language mistakes, English service context and report text do not set the reply language. "
-)
-
-PROGRESS_REQUEST = (
-    "Internal progress request for this step, not a new user task or a language switch: "
-    "continue the authorized work and necessary local checks first. When ready to return "
-    "without tools, tell the user the strongest local evidence and next independent check in "
-    "one or two sentences, in their conversational language. Reserve completion announcements "
-    "for the final reply; describe local successes as progress too. Keep delivery details, "
-    "file or method inventories, run instructions and test reports for the final reply. "
-    "State a real blocker clearly when work cannot advance."
 )
 
 
@@ -62,6 +51,19 @@ class ConversationGuidanceMiddleware(AgentMiddleware[Any, Any]):
     ) -> ModelResponse[Any]:
         system = request.system_message
         blocks: list[Any] = list(system.content_blocks) if system else []
+        repair_context = [
+            message
+            for message in request.messages
+            if isinstance(message, HumanMessage)
+            and message.additional_kwargs.get("zeek_runtime_context") == "verification_repair"
+        ]
+        blocks.extend(
+            {
+                "type": "text",
+                "text": "Runtime repair assignment and quoted evidence:\n" + message.text,
+            }
+            for message in repair_context
+        )
         blocks.append(
             {
                 "type": "text",
@@ -72,15 +74,9 @@ class ConversationGuidanceMiddleware(AgentMiddleware[Any, Any]):
         messages = [
             message
             for message in request.messages
-            if message.additional_kwargs.get("zeek_runtime_context") != "progress_reply"
+            if message.additional_kwargs.get("zeek_runtime_context")
+            not in {"progress_reply", "verification_repair"}
         ]
-        if self.pending_verification:
-            messages.append(
-                HumanMessage(
-                    content=PROGRESS_REQUEST,
-                    additional_kwargs={"zeek_runtime_context": "progress_reply"},
-                )
-            )
         return await handler(
             request.override(
                 messages=messages,
@@ -93,7 +89,10 @@ class ConversationGuidanceMiddleware(AgentMiddleware[Any, Any]):
 
 
 def user_reply_middleware(
-    middleware: list[AgentMiddleware[Any, Any, Any]], *, pending_verification: bool = False
+    middleware: list[AgentMiddleware[Any, Any, Any]],
+    *,
+    pending_verification: bool = False,
+    stage: AgentMiddleware[Any, Any, Any] | None = None,
 ) -> list[AgentMiddleware[Any, Any, Any]]:
     """Measure the appended contract in the existing context-capacity check."""
     from zeekagent.runtime.context_compression_middleware import ContextCompressionMiddleware
@@ -108,6 +107,7 @@ def user_reply_middleware(
     )
     return [
         *middleware[:position],
+        *([stage] if stage is not None else []),
         ConversationGuidanceMiddleware(pending_verification=pending_verification),
         *middleware[position:],
     ]

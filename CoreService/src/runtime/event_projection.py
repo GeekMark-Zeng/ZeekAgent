@@ -61,6 +61,7 @@ class GraphEventProjection:
             return
         event_type = payload.get("event")
         if part := tool_fragment(payload, event["seq"]):
+            call.execution_tools_seen = True
             part = part.model_copy(
                 update={"block_index": self._block_index(native_id, part.kind, part.block_index)}
             )
@@ -81,6 +82,12 @@ class GraphEventProjection:
             else:
                 return
             if not text:
+                return
+            if call.workflow_stage is not None and not call.workflow_stage.delivery_allowed:
+                # Classify the complete native result before accepting conversational text.
+                # Reserve its index, while tool arguments keep streaming. The native model
+                # already assembles the full message; do not retain a second token buffer.
+                self._block_index(native_id, kind, payload["index"])
                 return
             self.streamed.add(native_id)
             parts = self.pending.setdefault(native_id, [])
@@ -112,16 +119,16 @@ class GraphEventProjection:
     async def _seal_completed(self, native_id: str) -> None:
         await self._flush(native_id)
         call = self.observer.calls[native_id]
-        if call.completed.is_set() and not call.sealed:
+        if call.completed.is_set() and not call.sealed and not call.holds_terminal_output:
             await self.observer.streams.seal(
                 call.attempt_id,
-                public_blocks(call.output) if call.output is not None else None,
+                call.public_output() if call.output is not None else None,
             )
             call.sealed = True
 
     async def _flush_if_ready(self, native_id: str) -> None:
         if (
-            len(self.pending[native_id]) >= self.batch_size
+            len(self.pending.get(native_id, [])) >= self.batch_size
             or monotonic() - self.last_flush.get(native_id, 0) >= self.flush_seconds
         ):
             await self._flush(native_id)
@@ -138,7 +145,7 @@ class GraphEventProjection:
         if native_id is None:
             return
         call = self.observer.calls[native_id]
-        if call.sealed:
+        if call.sealed or call.holds_terminal_output:
             return
         await self._flush(native_id)
         blocks = public_blocks(message)
@@ -192,7 +199,7 @@ class GraphEventProjection:
                 if call.output is None or not call.completed.is_set():
                     continue
                 message = await self.observer.streams.seal(
-                    call.attempt_id, public_blocks(call.output)
+                    call.attempt_id, call.public_output()
                 )
                 call.sealed = True
                 if call.output.id is not None:

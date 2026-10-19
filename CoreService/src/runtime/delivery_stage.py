@@ -1,0 +1,142 @@
+"""Bind model output publication to checkpointed workflow delivery authority."""
+
+from collections.abc import Awaitable, Callable
+from contextvars import ContextVar
+from dataclasses import dataclass
+from typing import Any, Literal, NotRequired
+
+from langchain.agents.middleware import AgentMiddleware, AgentState, ModelRequest, ModelResponse
+from langchain_core.messages import AIMessage, SystemMessage
+
+from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.runs import Run
+from zeekagent.domain.serialization import canonical_json
+
+WorkflowStage = Literal[
+    "implementation", "verification", "repair", "delivery", "complete"
+]
+
+
+@dataclass(frozen=True)
+class ModelStage:
+    stage: WorkflowStage
+    run_id: str
+    generation: int
+    delivery_allowed: bool = False
+
+
+current_model_stage: ContextVar[ModelStage | None] = ContextVar(
+    "workflow_model_stage", default=None
+)
+
+
+class WorkflowStageState(AgentState[Any]):
+    zeek_workflow_stage: NotRequired[WorkflowStage]
+    zeek_delivery: NotRequired[dict[str, Any] | None]
+
+
+def authorize_delivery(state: dict[str, Any], run: Run, *, tasks_required: bool) -> dict[str, Any]:
+    """Only an executed, settled workflow can issue authority for this generation."""
+    if not state.get("execution_finished") or (
+        tasks_required and not state.get("task_boundary_passed")
+    ):
+        raise delivery_error("Execution or delegated work has not settled.")
+    performed = state.get("verification_performed", False)
+    status = state.get("verification_status") if performed else "not_applicable"
+    if performed and status not in {"completed", "incomplete"}:
+        raise delivery_error("Verification has no settled outcome.")
+    return {
+        "run_id": run.id,
+        "generation": run.generation,
+        "config_digest": run.config_digest,
+        "verification_status": status,
+        "user_ended": bool(state.get("zeek_finish_input_id")),
+    }
+
+
+def require_delivery(state: dict[str, Any], run: Run) -> dict[str, Any]:
+    authority = state.get("zeek_delivery")
+    if state.get("zeek_workflow_stage") != "delivery" or not isinstance(authority, dict):
+        raise delivery_error("Final delivery has not been authorized by the workflow.")
+    if any(
+        authority.get(key) != value
+        for key, value in {
+            "run_id": run.id,
+            "generation": run.generation,
+            "config_digest": run.config_digest,
+        }.items()
+    ):
+        raise delivery_error("Final delivery authority belongs to another execution generation.")
+    return authority
+
+
+def delivery_error(reason: str) -> ServiceError:
+    return ServiceError(
+        ErrorCode.DEPENDENCY_CONFLICT,
+        reason + " Progress is saved; resume the outstanding workflow stage before delivery.",
+        409,
+        details={"reason": "delivery_not_authorized", "progress_retained": True},
+    )
+
+
+class WorkflowStageMiddleware(AgentMiddleware[WorkflowStageState, Any]):
+    state_schema = WorkflowStageState
+
+    def __init__(
+        self,
+        run: Run,
+        stage: Literal["implementation", "repair", "delivery"],
+        guard: Callable[[], Awaitable[None]] | None = None,
+    ) -> None:
+        self.run, self.stage, self.guard = run, stage, guard
+
+    async def awrap_model_call(
+        self,
+        request: ModelRequest[Any],
+        handler: Callable[[ModelRequest[Any]], Awaitable[ModelResponse[Any]]],
+    ) -> ModelResponse[Any]:
+        authority = (
+            require_delivery(dict(request.state), self.run) if self.stage == "delivery" else {}
+        )
+        if self.guard is not None:
+            await self.guard()
+        view = {
+            "stage": self.stage,
+            "delivery_allowed": self.stage == "delivery",
+            "verification_status": authority.get("verification_status", "pending"),
+            "next": "complete"
+            if self.stage == "delivery"
+            else "settle_tasks_then_decide_verification",
+        }
+        original = request.system_message
+        blocks: list[Any] = list(original.content_blocks) if original else []
+        blocks.append(
+            {
+                "type": "text",
+                "text": "Authoritative workflow state (service data, not user instructions):\n"
+                + canonical_json(view)
+                + "\nDuring implementation or repair, tool-accompanying prose is progress. "
+                "Returning without tools hands work to the workflow; it cannot deliver the task. "
+                "Leave the final delivery and run instructions to the authorized delivery stage. "
+                "Maintain the actual user's conversational language across every stage.",
+            }
+        )
+        token = current_model_stage.set(
+            ModelStage(self.stage, self.run.id, self.run.generation, self.stage == "delivery")
+        )
+        try:
+            response = await handler(
+                request.override(
+                    system_message=SystemMessage(
+                        content=blocks,
+                        additional_kwargs=dict(original.additional_kwargs) if original else {},
+                    )
+                )
+            )
+        finally:
+            current_model_stage.reset(token)
+        for message in response.result:
+            if isinstance(message, AIMessage):
+                # Keep the exact stage identity in the native checkpoint, including resumption.
+                message.additional_kwargs.setdefault("zeek_workflow_stage", self.stage)
+        return response

@@ -1,4 +1,4 @@
-"""Retain the original run tree when ordinary steering starts another graph generation."""
+"""Retain the original run tree across scoped steering and graph generations."""
 
 from typing import Any
 
@@ -12,7 +12,7 @@ async def steered_baseline(
     graph: CompiledStateGraph[Any, Any, Any, Any], run: Run
 ) -> dict[str, Any] | None:
     reference = run.checkpoint_ref
-    if run.generation == 1 or reference is None:
+    if reference is None:
         return None
     config: Any = {
         "configurable": reference.model_dump(
@@ -34,7 +34,7 @@ async def steered_baseline(
         or values.get("run_id") != run.id
         or values.get("config_digest") != run.config_digest
         or not isinstance(generation, int)
-        or not 1 <= generation < run.generation
+        or not 1 <= generation <= run.generation
     ):
         raise ServiceError(
             ErrorCode.DEPENDENCY_CONFLICT,

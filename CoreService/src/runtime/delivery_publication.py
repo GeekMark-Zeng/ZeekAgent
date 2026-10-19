@@ -1,0 +1,96 @@
+"""Commit a saved terminal reply only after the workflow issues delivery authority."""
+
+from typing import Any
+
+from langchain_core.messages import AIMessage
+
+from zeekagent.application.execution import require_running
+from zeekagent.application.history import HistoryService
+from zeekagent.domain.resources import Message
+from zeekagent.domain.runs import Run
+from zeekagent.persistence import conversation_tables as tables
+from zeekagent.persistence.execution_repository import execution_event, get_invocation
+from zeekagent.persistence.history_queries import latest_message, message_view
+from zeekagent.persistence.run_repository import run_record, run_row
+from zeekagent.runtime.delivery_stage import delivery_error, require_delivery
+from zeekagent.runtime.model_observer import ModelObserver, public_blocks
+from zeekagent.runtime.policy import SteeringBoundary
+
+
+async def publish_saved_reply(state: dict[str, Any], run: Run, observer: ModelObserver) -> None:
+    """Reuse the original reply without another generation or completed tool replay."""
+    require_delivery(state, run)
+    candidate = next(
+        (
+            item
+            for item in reversed(state["messages"])
+            if isinstance(item, AIMessage)
+            and not item.tool_calls
+            and not item.invalid_tool_calls
+            and item.additional_kwargs.get("zeek_workflow_stage") in {"implementation", "repair"}
+        ),
+        None,
+    )
+    if candidate is None:
+        raise delivery_error("The saved execution handoff is unavailable.")
+    marker = candidate.additional_kwargs.get("zeek_workflow_output", {})
+    attempt_id = marker.get("attempt_id")
+    source = marker.get("message_id")
+    if not isinstance(attempt_id, str) or not isinstance(source, str):
+        raise delivery_error("The saved execution handoff has no observed model attempt.")
+    blocks = public_blocks(candidate)
+    payload = [block.model_dump(mode="json", exclude={"block_id"}) for block in blocks]
+    history = HistoryService(observer.journal.database)
+    async with observer.journal.database.transaction() as transaction:
+        current = run_record(await run_row(transaction.connection, run.id))
+        require_running(current, run.generation)
+        if current.pending_input_ids:
+            raise SteeringBoundary()
+        # The source attempt is stable across a crash between publication and checkpointing.
+        # Query and insert share the database's serialized write transaction.
+        original = await latest_message(transaction.connection, source)
+        if original.attempt_id != attempt_id or original.turn_id != run.turn_id:
+            raise delivery_error("The saved reply does not belong to this task.")
+        existing = [
+            block.model_dump(mode="json", exclude={"block_id"}) for block in original.content_blocks
+        ]
+        if original.status == "completed" and existing == payload:
+            return
+        invocation = await get_invocation(transaction.connection, observer.invocation_id)
+        if existing:
+            raise delivery_error("The saved stream already contains a different published result.")
+        if original.status == "streaming":
+            message = await history.update_message(transaction, original.id, blocks, "completed")
+        else:
+            # Cleanup can seal an empty draft before a crash is resumed. Preserve that
+            # immutable history and commit a single derived answer in the active invocation.
+            previous = await transaction.connection.scalar(
+                message_view(run.session_id, "assistant").where(
+                    tables.messages.c.turn_id == run.turn_id,
+                    tables.messages.c.source_ids == [source],
+                )
+            )
+            if previous is not None:
+                Message.model_validate(previous)
+                return
+            message = await history.record_message(
+                transaction,
+                run.session_id,
+                "assistant",
+                blocks,
+                turn_id=run.turn_id,
+                invocation_id=invocation.id,
+                agent_name=invocation.agent_ref,
+                source_ids=[source],
+            )
+        await execution_event(
+            transaction,
+            current,
+            invocation,
+            "message.completed",
+            {
+                "message_id": message.id,
+                "content_digest": message.content_digest,
+                "message_url": f"/api/v1/messages/{message.id}",
+            },
+        )

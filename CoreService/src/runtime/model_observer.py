@@ -23,6 +23,7 @@ from zeekagent.domain.runs import CheckpointRef, Usage
 from zeekagent.domain.serialization import content_digest
 from zeekagent.integrations.provider_failures import provider_failure_diagnostic
 from zeekagent.runtime.context_limits import ContextInputLimit, estimate_input
+from zeekagent.runtime.delivery_stage import ModelStage, current_model_stage
 from zeekagent.runtime.memory_context import current_memory
 from zeekagent.runtime.model_contract_diagnostics import (
     output_completion_diagnostic,
@@ -102,6 +103,25 @@ class ObservedModelCall:
     completion_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     sealed: bool = False
     measurement: OutputMeasurement | None = None
+    workflow_stage: ModelStage | None = None
+    execution_tools_seen: bool = False
+
+    @property
+    def holds_terminal_output(self) -> bool:
+        if self.workflow_stage is None or self.workflow_stage.delivery_allowed:
+            return False
+        if self.output is not None:
+            return not bool(self.output.tool_calls or self.output.invalid_tool_calls)
+        return not self.execution_tools_seen
+
+    def public_output(self) -> list[ContentBlock]:
+        if self.output is None:
+            return []
+        if self.holds_terminal_output:
+            # The native result remains in the checkpoint and context audit. It is
+            # an execution handoff, not an accepted conversational delivery.
+            return []
+        return public_blocks(self.output)
 
 
 class ModelObserver(AsyncCallbackHandler):
@@ -177,6 +197,7 @@ class ModelObserver(AsyncCallbackHandler):
             structured_output=contract is not None,
             sealed=not self.stream_outputs,
             measurement=measurements.start(attempt.id, self.invocation_id, started),
+            workflow_stage=current_model_stage.get() if self.stream_outputs else None,
         )
         self.calls[str(run_id)] = call
         injection = current_memory.get()
@@ -320,6 +341,13 @@ class ModelObserver(AsyncCallbackHandler):
             if call.completed.is_set():
                 return
             call.output = generation.message
+            if call.workflow_stage is not None:
+                call.output.additional_kwargs["zeek_workflow_output"] = {
+                    "attempt_id": call.attempt_id,
+                    "message_id": call.message_id,
+                    "stage": call.workflow_stage.stage,
+                    "delivery_allowed": call.workflow_stage.delivery_allowed,
+                }
             await self.journal.finish_attempt(
                 call.attempt_id,
                 "succeeded",
@@ -332,9 +360,32 @@ class ModelObserver(AsyncCallbackHandler):
             await self.contexts.usage(
                 call.attempt_id,
                 reported_usage(call.output),
-                diagnostics=[output_completion_diagnostic(call.output)]
-                if call.structured_output
-                else None,
+                diagnostics=[
+                    *(
+                        [output_completion_diagnostic(call.output)]
+                        if call.structured_output
+                        else []
+                    ),
+                    *(
+                        [
+                            Diagnostic(
+                                code="workflow_handoff",
+                                severity="info",
+                                message="Saved execution result awaiting workflow "
+                                "delivery authority.",
+                                details={
+                                    "stage": call.workflow_stage.stage
+                                    if call.workflow_stage
+                                    else None,
+                                    "delivery_allowed": False,
+                                    "native_message": call.output.model_dump(mode="json"),
+                                },
+                            )
+                        ]
+                        if call.holds_terminal_output
+                        else []
+                    ),
+                ],
             )
             call.completed.set()
         if self.completion_callback is not None:
@@ -406,7 +457,7 @@ class ModelObserver(AsyncCallbackHandler):
                 try:
                     await self.streams.seal(
                         call.attempt_id,
-                        public_blocks(call.output) if call.output is not None else None,
+                        call.public_output() if call.output is not None else None,
                     )
                 except ServiceError as error:
                     if call.message_id is not None or error.code != ErrorCode.RESOURCE_NOT_FOUND:
