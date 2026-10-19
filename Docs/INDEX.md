@@ -352,7 +352,7 @@ Source documents: 220. SHA-256 values use LF-normalized content.
 | [复验输入复用与模型耗时分析](verification/core-service/ultrabuild-review-latency-2026-10-18.md) | expired | 2026-10-18 | eac4d7bdb807 |
 | [用户执行的发布验收](verification/core-service/user-acceptance.md) | historical | 2026-10-13 | 9339785b31c5 |
 | [验证环境与主 Agent 协调执行修复](verification/core-service/validation-environment-2026-10-13.md) | current | 2026-10-13 | bfe8174817db |
-| [正式验收模型耗时分析与对照](verification/core-service/verification-model-latency-2026-10-19.md) | current | 2026-10-19 | 9aa6cfd4452d |
+| [正式验收模型耗时分析与对照](verification/core-service/verification-model-latency-2026-10-19.md) | current | 2026-10-19 | eeedc477089f |
 | [异步验证恢复边界修复](verification/core-service/verification-resume-boundary-2026-10-17.md) | historical | 2026-10-17 | bbaa59c1e7cb |
 
 ## verification/shared
