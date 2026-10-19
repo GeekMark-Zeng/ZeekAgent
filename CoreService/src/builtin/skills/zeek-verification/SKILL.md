@@ -3,7 +3,7 @@ name: zeek-verification
 description: Choose proportionate tests and completion checks for code changes or release preparation.
 when_to_use: Choose proportionate tests and completion checks for code changes or release preparation.
 metadata:
-  revision: "zeek.skills/3"
+  revision: "zeek.skills/4"
 ---
 # Verification and completion evidence
 
@@ -34,6 +34,13 @@ During development, run the minimal affected set once per logical change. Broade
 modules or a full suite when the scope, failure, or project rules justify it. Pure prose or
 formatting changes usually need document/static checks rather than new behavioral tests.
 After a failure, understand it and rerun the failed scope; do not repeatedly restart the full suite.
+For scoped commands, declare the actual source, tests, fixtures and configuration instead of
+an entire acceptance directory when unrelated documentation is not read. Captured documentation
+changes correctly invalidate a receipt, so choose this dependency closure before the first run.
+Include documentation when a check genuinely depends on it; never omit an actual dependency.
+Use a test runner's supported invocation, such as explicit Node test filenames; a directory
+argument is not interchangeable with file discovery. Inspect saved output rather than rerunning
+a passing command to confirm a documented command or recount assertions.
 
 Before reporting completion, inspect the final diff, ensure the original requested scope is
 covered, and update affected documentation/contracts. Distinguish passed, failed, skipped,

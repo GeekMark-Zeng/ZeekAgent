@@ -157,13 +157,16 @@ def test_external_path_examples_are_absolute_without_granting_access(name):
     assert "not permission" in tool.description
 
 
-def test_shell_probe_examples_are_explicitly_scoped_and_offline():
+def test_shell_examples_use_explicit_effect_scopes_and_stay_offline():
     tool = create_runtime_tool(
-        name="run_shell", description="Probe.", args_schema=ScopedShellInput, coroutine=AsyncMock()
+        name="run_shell",
+        description="Execute.",
+        args_schema=ScopedShellInput,
+        coroutine=AsyncMock(),
     )
     for sample in examples(tool):
         value = ScopedShellInput.model_validate(sample)
-        assert value.write_paths == []
+        assert value.write_paths is not None
         assert not value.background and not value.network_targets
         assert value.sandbox_permissions == "use_default"
 

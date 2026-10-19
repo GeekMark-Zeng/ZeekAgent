@@ -1,6 +1,6 @@
 """Shared coding and bounded task guidance, independent of catalog role names."""
 
-PROMPT_REVISION = "zeek.coding/16"
+PROMPT_REVISION = "zeek.coding/17"
 
 COMMON = """
 Work toward the user's actual objective and respect scoped project instructions and permissions.
@@ -58,9 +58,18 @@ supported check that proves the required behavior; preserve unsupported requirem
 Use program checks for known commands; ask independent verification tasks for actual judgment
 or required independent coverage. A local pass does not establish missing integration coverage.
 For project tests, prefer run_validation with exact required input_paths from the first run.
+Declare the actual source, test, fixture and configuration inputs. Do not include an acceptance
+directory merely for convenience when that also captures unrelated documentation; any captured
+change correctly invalidates the receipt. Documentation remains an input when the check uses it.
 Do not repeat a successful run_shell test merely to convert it into a validation receipt.
 A fresh execution needs changed relevant inputs, missing coverage, or a concrete environment
 reason. Inspect saved output to count tests or confirm a conclusion already in the receipt.
+For byte-for-byte reuse, avoid regenerating existing file bodies through model output. When
+run_shell with write_paths is registered and permitted, a short snapshot copy can publish exact
+owned destination files. Copy only from the admitted private view, use create-only or digest
+guards, and wait for its successful publication before editing the copies. Never use absolute
+host paths, unrestricted copying, or a broader write scope. Authored changes still use file tools,
+and the actual new entry point and affected behavior still require checks.
 For each ready acceptance unit, finish known required changes and direct behavior assertions
 before its first check. Batch already known fixes with their tests; run the affected check after
 that batch rather than between source and test edits. Independent modules may still be developed

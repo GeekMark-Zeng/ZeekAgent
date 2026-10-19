@@ -35,15 +35,32 @@ BUILTIN_TOOL_EXAMPLES: dict[str, list[dict[str, Any]]] = {
     "git_push": [{"branch": "main", "expected_head": EXAMPLE_HEAD, "remote": "origin"}],
     "git_pull": [{"branch": "main", "expected_head": EXAMPLE_HEAD, "remote": "origin"}],
     "run_shell": [
-        {"program": "node", "argv": ["--version"], "write_paths": []},
-        {"command": "node --version", "write_paths": []},
+        {
+            "program": "node",
+            "argv": [
+                "-e",
+                "const fs = require('node:fs'); "
+                "fs.mkdirSync('new-module', {recursive:true}); "
+                "fs.copyFileSync('templates/widget.js', 'new-module/widget.js', "
+                "fs.constants.COPYFILE_EXCL);",
+            ],
+            "write_paths": ["new-module/widget.js"],
+        },
+        {"command": "node --check src/app.js", "write_paths": []},
     ],
     "run_validation": [
         {"program": "node", "argv": ["--check", "src/app.js"], "input_paths": ["src/app.js"]},
         {
             "program": "node",
             "argv": ["--test", "tests/core.test.js", "tests/page.test.js"],
-            "input_paths": ["src", "tests", "index.html", "styles.css"],
+            "input_paths": [
+                "src/core.js",
+                "src/page.js",
+                "index.html",
+                "styles.css",
+                "tests/core.test.js",
+                "tests/page.test.js",
+            ],
         },
     ],
     "get_process": [{"process_id": "process_example", "wait_seconds": 0}],
