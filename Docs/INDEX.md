@@ -225,7 +225,7 @@ Source documents: 223. SHA-256 values use LF-normalized content.
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [Implementation](history/studio-client/implementation.md) | expired | 2026-10-19 | b8b52473a62e |
+| [Implementation](history/studio-client/implementation.md) | expired | 2026-10-19 | 9ec0b58a54c5 |
 | [Visual Acceptance](history/studio-client/visual-acceptance.md) | expired | 2026-10-13 | 1019aa7cd819 |
 
 ## implementation/core-service
@@ -330,7 +330,7 @@ Source documents: 223. SHA-256 values use LF-normalized content.
 | [按实际模型窗口计算压缩：实现与验证](verification/core-service/model-window-compression-2026-10-13.md) | expired | 2026-10-13 | 4f4881f5282a |
 | [协作模块配置参数与反馈修复验收](verification/core-service/module-configuration-2026-10-17.md) | expired | 2026-10-17 | 870324f223a9 |
 | [UltraBuild 模块验证流水线实施与验收](verification/core-service/module-verification-2026-10-16.md) | expired | 2026-10-16 | efd49615570c |
-| [自然进度沟通与内部验收报告](verification/core-service/natural-conversation-2026-10-19.md) | current | 2026-10-19 | ebba920419a9 |
+| [自然进度沟通与内部验收报告](verification/core-service/natural-conversation-2026-10-19.md) | current | 2026-10-19 | 3cb8843a053c |
 | [模型超时暂停与接管后输出截断](verification/core-service/pause-diagnostics-output-budget-2026-10-18.md) | current | 2026-10-18 | 160f769ffc8d |
 | [Plan 模式完整移除与验证](verification/core-service/plan-mode-removal-2026-10-13.md) | expired | 2026-10-13 | 497b0c46f4f3 |
 | [本地全服务回归与发布缺口](verification/core-service/release-regression.md) | historical | 2026-10-13 | 78c37055aae3 |
