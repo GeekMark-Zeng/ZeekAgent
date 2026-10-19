@@ -5,6 +5,7 @@ from collections.abc import Awaitable, Callable
 from pydantic import BaseModel, JsonValue, TypeAdapter, ValidationError
 from sqlalchemy import select
 
+from zeekagent.application.credentials import CredentialService
 from zeekagent.config import AppSettings
 from zeekagent.configuration.agent_catalog import AgentCatalog
 from zeekagent.configuration.agent_mentions import requested_templates
@@ -317,6 +318,25 @@ class RunConfigurationResolver:
             else []
         )
         validate_skill_selection(request.input.selected_skill_ids, skills, agent)
+        if require_model:
+            credentials = CredentialService(self.database)
+            pending = [binding, intent_binding]
+            checked: set[tuple[str, str | None]] = set()
+            while pending:
+                current = pending.pop()
+                if current is None:
+                    continue
+                pending.extend(current.dependencies.values())
+                credential_reference = current.provider.credential_ref
+                if credential_reference is None:
+                    continue
+                credential_identity = (credential_reference, current.workspace_id)
+                if credential_identity in checked:
+                    continue
+                checked.add(credential_identity)
+                await credentials.require_reference(
+                    credential_reference, kind="provider_api_key", workspace_id=current.workspace_id
+                )
         # Standalone workflows retain their declared node/agent permission intersection;
         # coordinated build ownership belongs only to conversation task orchestration.
         return RunConfiguration(

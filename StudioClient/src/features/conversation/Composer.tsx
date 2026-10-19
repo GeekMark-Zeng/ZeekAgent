@@ -14,7 +14,7 @@ import {
   uploadFile,
   type RequestOptions,
 } from "../../bridge/channel-client";
-import { IconButton, Badge } from "../../ui";
+import { IconButton, Badge, Button } from "../../ui";
 import { Localized } from "../../i18n";
 import { ComposerSettings } from "./ComposerSettings";
 import { DraftSessionCreation } from "./draft-session";
@@ -51,7 +51,8 @@ export function Composer({
   onPendingInput?: (input: RecordValue | null) => void;
   toolbarTarget?: HTMLElement | null;
 }) {
-  const { api, notice, openAction, endpoint, connected } = useClient();
+  const { api, notice, openAction, endpoint, connected, navigate } =
+    useClient();
   const sessionId = text(providedSession.id);
   const storageKey = `${endpoint}:${sessionId || draftKey}`;
   const session =
@@ -136,6 +137,7 @@ export function Composer({
     scope: string;
     message: string;
     requiresModel: boolean;
+    requiresCredential: boolean;
   } | null>(null);
   const [cancellingRunId, setCancellingRunId] = useState("");
   const [uploading, setUploading] = useState(false);
@@ -308,6 +310,10 @@ export function Composer({
               error instanceof ServiceError &&
               record(record(error.detail.details).service)
                 .configuration_required === "model_ref",
+            requiresCredential:
+              error instanceof ServiceError &&
+              record(record(error.detail.details).service)
+                .configuration_required === "credential_ref",
           });
           notice(message);
         }
@@ -377,6 +383,17 @@ export function Composer({
               <p>
                 Choose a model in the composer or configure a default model.
               </p>
+            )}
+            {sendError.requiresCredential && (
+              <>
+                <p>
+                  Select or add a credential in Providers & models, then retry
+                  your preserved message.
+                </p>
+                <Button onClick={() => navigate("settings")}>
+                  Open settings
+                </Button>
+              </>
             )}
           </div>
         )}

@@ -599,6 +599,7 @@ it("unlocks a rejected first message so the user can edit content and choose a m
 
 it.each([
   { status: 503, code: "dependency_unavailable" },
+  { status: 503, code: "credential_unavailable" },
   { status: 408, code: "request_timeout" },
   { status: 409, code: "idempotency_conflict" },
 ])(

@@ -75,3 +75,47 @@ it("retains a rejected first-message error beside the preserved editable draft",
   expect(screen.queryByRole("alert")).toBeNull();
   expect(create).toHaveBeenCalledTimes(2);
 });
+
+it("offers settings for a missing provider credential while preserving the draft", async () => {
+  localStorage.setItem(
+    "zeek-studio-appearance",
+    JSON.stringify({ language: "en" }),
+  );
+  const context = clientContext();
+  vi.spyOn(context.api, "mutate").mockRejectedValueOnce(
+    new ServiceError({
+      status: 503,
+      code: "credential_unavailable",
+      retryable: false,
+      message: "The saved credential is missing.",
+      details: { service: { configuration_required: "credential_ref" } },
+    }),
+  );
+  const onRun = vi.fn();
+  render(
+    <PreferencesProvider>
+      <ClientTestContext value={context}>
+        <Composer
+          session={{}}
+          draftKey={crypto.randomUUID()}
+          run={{}}
+          onRun={onRun}
+        />
+      </ClientTestContext>
+    </PreferencesProvider>,
+  );
+  const input = screen.getByRole("textbox", {
+    name: "Message",
+  }) as HTMLTextAreaElement;
+  fireEvent.change(input, {
+    target: { value: "Create a new game in its own directory." },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+  const settings = await screen.findByRole("button", { name: "Open settings" });
+  expect(screen.getByRole("alert").textContent).toContain("Providers & models");
+  expect(input.value).toBe("Create a new game in its own directory.");
+  expect(input.readOnly).toBe(false);
+  expect(onRun).not.toHaveBeenCalled();
+  fireEvent.click(settings);
+  expect(context.navigate).toHaveBeenCalledWith("settings");
+});

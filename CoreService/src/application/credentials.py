@@ -157,13 +157,14 @@ class CredentialService:
                 503,
             ) from None
 
-    async def resolve(
+    async def require_reference(
         self,
         credential_id: str,
         *,
         kind: CredentialKind,
         workspace_id: str | None,
-    ) -> str | dict[str, JsonValue]:
+    ) -> RowMapping:
+        """Check reference metadata without retrieving or decrypting its secret."""
         try:
             row = await credential_row(self.database, credential_id)
         except ServiceError as error:
@@ -173,7 +174,10 @@ class CredentialService:
                 ErrorCode.CREDENTIAL_UNAVAILABLE,
                 "The saved credential is missing. Select or add a credential in provider settings.",
                 503,
-                details={"reason": "credential_missing"},
+                details={
+                    "reason": "credential_missing",
+                    "configuration_required": "credential_ref",
+                },
             ) from error
         if row["kind"] != kind or (
             row["scope"] == "workspace" and row["workspace_id"] != workspace_id
@@ -182,7 +186,28 @@ class CredentialService:
                 ErrorCode.PERMISSION_DENIED,
                 "This credential is not available for the requested scope and purpose.",
                 403,
+                details={"configuration_required": "credential_ref"},
             )
+        if row["revoked_at"] is not None:
+            raise ServiceError(
+                ErrorCode.CREDENTIAL_UNAVAILABLE,
+                "This credential was revoked. Select or add a credential in provider settings.",
+                503,
+                details={
+                    "reason": "credential_revoked",
+                    "configuration_required": "credential_ref",
+                },
+            )
+        return row
+
+    async def resolve(
+        self,
+        credential_id: str,
+        *,
+        kind: CredentialKind,
+        workspace_id: str | None,
+    ) -> str | dict[str, JsonValue]:
+        row = await self.require_reference(credential_id, kind=kind, workspace_id=workspace_id)
         return await self._payload(row)
 
     async def get(self, credential_id: str) -> Credential:

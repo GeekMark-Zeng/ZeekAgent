@@ -15,10 +15,11 @@ function creationWasRejected(error: unknown): boolean {
     return true;
   // Rust preserves service diagnostics under details.service. This preflight
   // rejection means no session was accepted, despite its HTTP 503 status.
+  const required = record(record(details).service).configuration_required;
   return (
     status === 503 &&
-    code === "dependency_unavailable" &&
-    record(record(details).service).configuration_required === "model_ref"
+    ((code === "dependency_unavailable" && required === "model_ref") ||
+      (code === "credential_unavailable" && required === "credential_ref"))
   );
 }
 
