@@ -1,5 +1,6 @@
 """Final delivery uses recorded conclusions without reopening the investigation."""
 
+import pytest
 from langchain.agents.middleware import ModelRequest, ModelResponse
 from langchain_core.language_models.fake_chat_models import FakeListChatModel
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
@@ -88,4 +89,38 @@ async def test_final_delivery_drops_consumed_repair_but_preserves_user_and_verdi
 
     await FinalResponseContext().awrap_model_call(
         ModelRequest(model=FakeListChatModel(responses=[]), messages=original), handler
+    )
+
+
+@pytest.mark.parametrize("with_system", [True, False])
+async def test_finalization_keeps_real_user_as_user_and_conclusions_as_service_data(with_system):
+    user = HumanMessage(content="Deliver this game; code and UI use English.")
+    delivered = AIMessage(content="Created the requested game in its own directory.")
+    verdict = AIMessage(content="Verification passed; native touch input remains unverified.")
+    kickoff = HumanMessage(
+        content="Summarize the completed work honestly; do not make more changes.",
+        additional_kwargs={"zeek_runtime_context": "final_response"},
+    )
+    original = [user, delivered, verdict, kickoff]
+    system = (
+        SystemMessage(content="Retained permission and reply constraints.") if with_system else None
+    )
+
+    async def handler(request):
+        assert request.messages == [user]
+        assert request.system_message is not None
+        assert kickoff.text in request.system_message.text
+        assert delivered.text in request.system_message.text
+        assert verdict.text in request.system_message.text
+        if system:
+            assert system.text in request.system_message.text
+        assert original == [user, delivered, verdict, kickoff]
+        assert request.tools == []
+        return ModelResponse(result=[AIMessage(content="Recorded delivery.")])
+
+    await FinalResponseContext().awrap_model_call(
+        ModelRequest(
+            model=FakeListChatModel(responses=[]), system_message=system, messages=original
+        ),
+        handler,
     )

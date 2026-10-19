@@ -535,6 +535,7 @@ class VerificationStage:
             AIMessage(content=content, id=message.id),
             HumanMessage(
                 content="Summarize the completed work and the recorded verification honestly. "
-                "Do not perform more changes in the final response."
+                "Do not perform more changes in the final response.",
+                additional_kwargs={"zeek_runtime_context": "final_response"},
             ),
         ]

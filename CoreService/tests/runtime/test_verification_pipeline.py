@@ -134,6 +134,11 @@ async def test_document_change_runs_a_real_readonly_reviewer_and_publishes_snaps
     assert evidence["configuration_digest"] == run.config_digest
     assert calls == 5
     assert "tools" not in execution[3][-1]
+    final_payload = execution[3][-1]
+    final_users = [item["content"] for item in final_payload["messages"] if item["role"] == "user"]
+    assert any("Complete the change." in str(content) for content in final_users)
+    assert not any("Summarize the completed work" in str(content) for content in final_users)
+    assert "Summarize the completed work" in system_text(final_payload)
     if not native:
         from zeekagent.application.history import HistoryService
 
