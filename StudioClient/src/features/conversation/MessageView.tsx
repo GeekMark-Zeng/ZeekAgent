@@ -2,30 +2,27 @@ import { memo } from "react";
 import { MarkdownMessage } from "../../MarkdownMessage";
 import { ToolCallCard } from "./ToolCallCard";
 import { Badge } from "../../ui";
-import { record, records, text, type RecordValue } from "../../state/records";
+import { record, text, type RecordValue } from "../../state/records";
 import { ArtifactPreview } from "./ArtifactPreview";
 import { Localized } from "../../i18n";
 import type { ServiceEvent } from "../../bridge/protocol";
 import { messageToolIsRunning } from "./tool-presentation";
 import { CompactToolDetails } from "./CompactToolDetails";
 import { MessageFooter } from "./MessageFooter";
-import { StageRecord, VerificationProgress } from "./StageRecord";
-import type { MessageProgress } from "./message-progress";
+import { conversationBlocks } from "./conversation-activity";
 const noTools: ServiceEvent[] = [];
 export const MessageView = memo(function MessageView({
   message,
   activeTools = noTools,
   hideTools = false,
   toolDetails = false,
-  progress,
 }: {
   message: RecordValue;
   activeTools?: ServiceEvent[];
   hideTools?: boolean;
   toolDetails?: boolean;
-  progress?: MessageProgress;
 }) {
-  const blocks = records(message.content_blocks).filter(
+  const blocks = conversationBlocks(message).filter(
     (block) =>
       block.type !== "reasoning" &&
       !(hideTools && ["tool_call", "tool_result"].includes(text(block.type))),
@@ -41,10 +38,7 @@ export const MessageView = memo(function MessageView({
                 <MarkdownMessage text={text(record(block.data).prompt)} />
               </blockquote>
             )}
-          {message.role === "assistant" &&
-          record(block.data).kind === "verification_summary" ? (
-            <VerificationProgress block={block} />
-          ) : block.type === "text" ? (
+          {block.type === "text" ? (
             <MarkdownMessage
               text={text(block.text)}
               streaming={
@@ -83,14 +77,7 @@ export const MessageView = memo(function MessageView({
                 <Badge>{text(message.status)}</Badge>
               </header>
             )}
-          {progress?.collapsed ? (
-            <StageRecord label={progress.label}>{content}</StageRecord>
-          ) : (
-            <>
-              {progress && <p className="muted small">{progress.label}</p>}
-              {content}
-            </>
-          )}
+          {content}
         </div>
         <MessageFooter message={message} />
       </article>

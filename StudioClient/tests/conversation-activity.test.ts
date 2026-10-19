@@ -87,7 +87,7 @@ it("places a runtime marker between adjacent tool groups", () => {
   expect(entries[1]).toMatchObject({ messageId: "a" });
 });
 
-it.each(["verification_summary", "delegation_summary"])(
+it.each(["delegation_summary"])(
   "keeps explicit %s visible even when accompanied by a tool",
   (kind) => {
     const tool = call("a", 0);

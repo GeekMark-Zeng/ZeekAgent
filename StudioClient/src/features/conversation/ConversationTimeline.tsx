@@ -7,7 +7,6 @@ import { RunCompletion } from "./RunDuration";
 import { useConversationRuns } from "./use-conversation-runs";
 import { CompactActivityGroup } from "./CompactActivityGroup";
 import { conversationEntries } from "./conversation-activity";
-import { messageProgress } from "./message-progress";
 
 export function ConversationTimeline({
   messages,
@@ -56,14 +55,6 @@ export function ConversationTimeline({
           <MessageView
             key={entry.key}
             message={entry.message}
-            progress={messageProgress(
-              entry.message,
-              runs.find(
-                (item) =>
-                  item.id ===
-                  invocations[text(entry.message.invocation_id)]?.run_id,
-              ) || runs.find((item) => messageProgress(entry.message, item)),
-            )}
             hideTools
             activeTools={activeTools}
           />

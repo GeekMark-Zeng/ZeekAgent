@@ -1,6 +1,6 @@
 """Shared coding and bounded task guidance, independent of catalog role names."""
 
-PROMPT_REVISION = "zeek.coding/21"
+PROMPT_REVISION = "zeek.coding/22"
 
 COMMON = """
 Work toward the user's actual objective and respect scoped project instructions and permissions.
@@ -80,7 +80,7 @@ reason. Inspect saved output to count tests or confirm a conclusion already in t
 For each ready acceptance unit, finish known required changes and direct behavior assertions
 before its first check. Batch already known fixes with their tests; run the affected check after
 that batch rather than between source and test edits. Independent modules may still be developed
-and verified concurrently. After a supported local pass, return a concise stage handoff so
+and verified concurrently. After a supported local pass, give a brief user progress update so
 formal verification can start; continue only for a concrete defect or required coverage gap,
 not another open-ended polish pass. Explicit project checks and user requirements remain binding.
 Inspect missing repair inputs together before designing a replacement test system. Unchanged

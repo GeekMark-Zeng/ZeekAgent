@@ -21,6 +21,13 @@ export type ConversationEntry =
 
 type GroupedOperation = { operation: ToolActivity; group: ActivityGroup };
 
+/** Internal service reports remain in canonical history and the trace. */
+export function conversationBlocks(message: RecordValue) {
+  return records(message.content_blocks).filter(
+    (block) => !(message.role === "assistant" && record(block.data).kind === "verification_summary"),
+  );
+}
+
 const groupWindowMs = 30_000;
 
 function ownership(message: RecordValue) {
@@ -69,7 +76,7 @@ export function conversationEntries(
         ? [{ block, index }]
         : [],
     );
-    const visible = blocks.filter(
+    const visible = conversationBlocks(message).filter(
       (block) =>
         !["tool_call", "tool_result", "reasoning"].includes(text(block.type)) &&
         (block.type !== "text" || text(block.text).trim().length > 0),
@@ -81,9 +88,7 @@ export function conversationEntries(
       visible.some(
         (block) =>
           ["image", "artifact"].includes(text(block.type)) ||
-          ["verification_summary", "delegation_summary"].includes(
-            text(record(block.data).kind),
-          ),
+          record(block.data).kind === "delegation_summary",
       );
 
     if (visible.length > 0 || protectedMessage) {

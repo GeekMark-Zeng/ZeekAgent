@@ -93,8 +93,9 @@ async def test_main_agent_is_told_when_the_service_owns_followup_verification(
         next(payload for payload in execution[3] if schema_name(payload) != "IntentDecision")
     )
     assert ("service schedules the configured verification checks" in prompt) is enabled
-    assert ("This is a stage handoff, not a final delivery" in prompt) is enabled
+    assert ("The work is not a final delivery yet" in prompt) is enabled
     assert "Keep user-facing progress, handoffs, repairs and final replies" in prompt
+    assert ("short conversational progress update" in prompt) is enabled
 
 
 @pytest.mark.parametrize("native", [True, False])

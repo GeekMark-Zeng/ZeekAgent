@@ -203,7 +203,6 @@ export function ConversationTranscript({
           <CompactConversationMessages
             messages={visible}
             activeTools={activeTools}
-            run={!selected ? run : undefined}
           />
         )}
         {selected && !visible.length && (
