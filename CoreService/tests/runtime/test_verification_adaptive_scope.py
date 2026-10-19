@@ -206,3 +206,21 @@ async def test_stronger_execution_requirement_invalidates_the_previous_source_on
     assert verified_requirements == [False, True]
     assert result["checks"][0]["requires_process"] is True
     assert backend.repairs == 0
+
+
+async def test_pause_explains_the_remaining_gap_before_long_receipt_proofs():
+    blocker = "The required 320px rendered layout cannot be checked without a browser."
+
+    async def check(backend, selected, state):
+        return {
+            **report("blocked"),
+            "summary": "The process receipt and its input digests were validated. " * 30,
+            "findings": [blocker],
+        }
+
+    backend = Backend(check)
+    result = await execute(backend, [("review", "review")])
+    assert result["status"] == "incomplete"
+    assert len(backend.pauses) == 1
+    assert blocker in backend.pauses[0]
+    assert "input digests were validated" not in backend.pauses[0]

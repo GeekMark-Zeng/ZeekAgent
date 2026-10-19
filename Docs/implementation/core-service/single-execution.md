@@ -89,6 +89,8 @@ verification 明确结束 → prepare_response 签发本次交付授权
 
 `PhaseSummary.details` 保留 `original_paths`，另记录当前 `changed_paths` 及 `verification_selection`。选择记录绑定 `snapshot_digest`，其 `checks` 映射的原因包括 `no_report`、`previous_failed`、`required_skipped`、`definition_changed`、`environment_changed`、`inputs_changed`、`receipt_unavailable` 与 `unchanged_evidence`。它解释本轮调度，不额外请求模型。重设计导致必要验收增加时会产生实际检查调用；已有检查未受影响时不制造重复调用。
 
+达到等待边界时，停止原因优先引用剩余 `findings`，没有 findings 才引用报告 summary；避免长回执说明挡住实际缺少的证据。完整原始报告和回执不因此裁剪或修改，门禁判定及已持久化问题身份保持不变。
+
 共享语言契约继续以真实用户对话为准；英文工具输出、内部指令、报告或项目 UI 要求不改变答复语言。流式交接和交付发布规则沿用上节实现，本轮没有新增正文改写、关键词检测或客户端隐藏逻辑。[验证记录](../../verification/core-service/autonomous-strategy-2026-10-20.md)区分框架回归与真实模型任务，并按六个产品评价角度记录证据。
 
 `application/development_routing.py` 继续识别新目标与延续目标，`persistence/development_repository.py` 保留开发目标、执行 epoch、预留与结算。执行 epoch 不再绑定某种模式，而是继续防止过期运行或租约写入。

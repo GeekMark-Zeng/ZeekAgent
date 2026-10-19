@@ -243,7 +243,7 @@ Source documents: 225. SHA-256 values use LF-normalized content.
 | [Provider、模型与 SDK：当前实现](implementation/core-service/provider-runtime.md) | current | 2026-10-18 | ec6d9c07bcaf |
 | [会话模型思考强度](implementation/core-service/session-model-settings.md) | current | 2026-10-13 | acf132410228 |
 | [首条消息创建会话](implementation/core-service/session-start.md) | current | 2026-10-13 | a91e153f4426 |
-| [ZeekAgent 唯一执行体系：代码实现](implementation/core-service/single-execution.md) | current | 2026-10-20 | 909a914b5215 |
+| [ZeekAgent 唯一执行体系：代码实现](implementation/core-service/single-execution.md) | current | 2026-10-20 | 5b21dd1c8e5e |
 | [流式消息存储与搜索去重](implementation/core-service/stream-storage.md) | current | 2026-10-13 | a78f89a5fb4b |
 | [工作任务候选缓存与存储回收](implementation/core-service/task-cache-retention.md) | current | 2026-10-18 | 561aba949b47 |
 | [Build 与 UltraBuild 自动任务约束](implementation/core-service/task-constraints.md) | expired | 2026-10-17 | 5ea7dcd1a2f3 |
@@ -320,7 +320,7 @@ Source documents: 225. SHA-256 values use LF-normalized content.
 |---|---|---|---|
 | [V1 需求验收台账](verification/core-service/acceptance-ledger.md) | expired | 2026-10-13 | df089a33488a |
 | [API 契约阶段验收](verification/core-service/api-contract-audit.md) | historical | 2026-10-13 | 051ae560e87b |
-| [自主策略、动态验收与真实开发验证](verification/core-service/autonomous-strategy-2026-10-20.md) | current | 2026-10-20 | f8eb3eb0dda0 |
+| [自主策略、动态验收与真实开发验证](verification/core-service/autonomous-strategy-2026-10-20.md) | current | 2026-10-20 | de68467d5739 |
 | [协作路线按并行收益选择：2026-10-17](verification/core-service/collaboration-benefit-2026-10-17.md) | expired | 2026-10-17 | 6f63d9bf22b1 |
 | [阶段交接与对话语言连贯性](verification/core-service/conversation-stages-2026-10-19.md) | historical | 2026-10-19 | a1553b3d764d |
 | [默认 current-7 启动与全量回归](verification/core-service/current7-default-full-regression-2026-10-18.md) | expired | 2026-10-18 | a90790beb5a5 |

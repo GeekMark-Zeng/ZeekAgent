@@ -306,7 +306,9 @@ def build_verification_graph(
             else "Verification still fails after the configured automatic repair limit."
         )
         reasons = [
-            name + ": " + str(item["report"]["summary"])[:1024]
+            name + ": " + " | ".join(
+                item["report"].get("findings") or [str(item["report"]["summary"])]
+            )[:1024]
             for name, item in sorted(state["reports"].items())
             if item["report"]["status"] in {"failed", "blocked"}
         ]
