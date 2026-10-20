@@ -327,7 +327,7 @@ Source documents: 230. SHA-256 values use LF-normalized content.
 | [自主策略、动态验收与真实开发验证](verification/core-service/autonomous-strategy-2026-10-20.md) | current | 2026-10-20 | 276fd14057d7 |
 | [协作路线按并行收益选择：2026-10-17](verification/core-service/collaboration-benefit-2026-10-17.md) | expired | 2026-10-17 | 6f63d9bf22b1 |
 | [阶段交接与对话语言连贯性](verification/core-service/conversation-stages-2026-10-19.md) | historical | 2026-10-19 | a1553b3d764d |
-| [完整 Agent 内核验证记录](verification/core-service/create-zeek-agent-2026-10-20.md) | current | 2026-10-21 | d26d3a734278 |
+| [完整 Agent 内核验证记录](verification/core-service/create-zeek-agent-2026-10-20.md) | current | 2026-10-21 | 9b739d988e87 |
 | [默认 current-7 启动与全量回归](verification/core-service/current7-default-full-regression-2026-10-18.md) | expired | 2026-10-18 | a90790beb5a5 |
 | [依赖锁定与兼容性验证](verification/core-service/dependency-validation.md) | historical | 2026-10-13 | 9d6832818d9b |
 | [开发子任务恢复与明确结束指令：2026-10-17](verification/core-service/developer-recovery-stop-2026-10-17.md) | historical | 2026-10-17 | 28a7f38079cd |

@@ -46,4 +46,14 @@ Windows 测试中的原子创建使用硬链接。当前工具命令沙箱拒绝
 
 较大的上下文测试为主 Agent 配置了能容纳当前工具合同的窗口，提取/溢出边界继续独立测试；没有扩大产品配置中的真实模型窗口、放宽硬上限或提高测试超时来掩盖暂停。
 
-构建与默认开发库初始化在完成后追加独立记录。这里不把受控模型传输测试当作真实在线 Provider 任务或性能实测；没有承诺模型延迟的改善比例。
+## 构建与默认开发库启动核对
+
+2026-10-21 在实现提交 `d9193a1` 后完成：
+
+- `npm run desktop:build -- --debug --no-bundle` 成功，正常桌面可执行文件位于 `StudioClient/src-tauri/target/debug/zeekagent-studio.exe`。
+- 打包 `zeek_agent.py` 与仓库源码散列一致；打包环境可导入 `create_zeek_agent`，格式为 `current-10`、workflow 编译器为 `/2`，没有安装 Deep Agents SDK；被替代的三个旧执行模块不存在。
+- 关闭旧客户端及其所属进程后，按用户授权清空默认 `%LOCALAPPDATA%\dev.zeekagent.studio\core-dev`，不备份。清理前核对准确路径、重解析点和活动进程，清理后确认目录为空；没有操作 ZeekTest 等工作区项目目录。
+- 通过正常入口启动客户端，未设置独立 profile；窗口为 `ZeekAgent Studio` 且响应正常。首次辅助启动命令留下空 `STUDIO_PROFILE_DIR` 时被客户端明确拒绝，删除该环境变量后正常启动，未放宽路径校验或新增启动脚本。
+- 新服务直接本机健康检查为 HTTP 200、`status=ok`、`storage=ready`、`diagnostics=[]`。默认库版本为 `current-10`，会话、工作区登记、运行和凭据记录均为 0。
+
+用户需要重新登记已有工作区目录并配置 Provider、凭据和默认模型；项目目录中的文件仍然保留。本次没有配置在线 Provider，因此以上受控模型测试和启动核对不等同于真实在线任务或性能实测，没有承诺模型延迟的改善比例。
