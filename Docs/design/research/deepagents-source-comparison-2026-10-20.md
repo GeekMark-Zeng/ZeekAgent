@@ -1,19 +1,19 @@
 ---
-status: current
+status: historical
 reviewed: 2026-10-20
 ---
 
 # ZeekAgent 与 Deep Agents 的底层实现对比
 
-本文是截至 2026-10-20 的源码调查，不表示已经替换执行引擎。[具体改造方案](../architecture/deepagents-harness-migration.md)另行说明目标、修改清单、实施顺序和验收条件。当前产品行为仍以[执行体系设计](../architecture/agent-execution.md)及[代码实现](../../implementation/core-service/single-execution.md)为准。
+本文保留截至 2026-10-20 的固定版本源码调查和探针证据。后续已明确采用“参考机制、独立构建”的方向，不引入 Deep Agents SDK；当前待实施方案是[可复用 ZeekAgent 与动态多 Agent 架构](../architecture/create-zeek-agent.md)。下文关于 SDK 组件替换的分析仅说明当时的技术可行性，不构成依赖接入计划。当前产品行为仍以[执行体系设计](../architecture/agent-execution.md)及[代码实现](../../implementation/core-service/single-execution.md)为准。
 
 ## 结论及其适用范围
 
 ZeekAgent 已经使用 LangChain `create_agent` 和 LangGraph 的图、检查点、中断、消息、结构化输出及中间件。Deep Agents 0.7.28 的 `create_deep_agent` 最终也调用 `create_agent`；主要新增价值是把文件工具、上下文管理、子任务、Skills、Memory 和模型特定适配组合成可配置的执行骨架。把工厂函数换一个名字，并不会自动获得更可靠的工具调用、可复用的质量回执或更快的模型生成。
 
-建议先统一 ZeekAgent 分散的 Agent 装配，直接复用已有 LangChain 能力，再按明确契约接入 Deep Agents 的独立组件。权限、文件归属、隔离、集中集成、任务调度、质量证据及恢复应继续由 ZeekAgent 负责。第一阶段不建议直接启用 SDK 默认全套执行骨架：其工具命名、默认允许的文件权限、压缩策略及子任务生命周期与当前产品存在实质差异。
+调查支持统一 ZeekAgent 分散的 Agent 装配，并保留权限、文件归属、隔离、集中集成、任务调度、质量证据及恢复。SDK 的工具命名、文件权限、压缩策略及子任务生命周期与当前产品存在实质差异，值得作为设计比较，而不应直接当作 ZeekAgent 的行为规范。
 
-这不是拒绝 SDK 工厂。若后续公共扩展接口能够承接这些约束，并且比较后确实减少维护代码，仍可用 `create_deep_agent` 替换统一工厂内部；外层产品图和业务权威不应跟着替换。详细差异见下文，路线选择及转换条件见改造方案。
+方向澄清后，目标是自己的 `create_zeek_agent` 完整组件与运行时角色准入，基础原语继续使用 LangChain/LangGraph。上一版 SDK 工厂或组件接入路线已被替代；本文保留其探针结果供理解边界，不要求实施 SDK 适配。
 
 ## 调查基线与证据强度
 
@@ -239,4 +239,4 @@ DeltaChannel、更少的状态复制和缓存的静态工具描述主要降低�
 | 模型及能力 | [models](../../../CoreService/src/integrations/models.py)、[sdk_models](../../../CoreService/src/integrations/sdk_models.py)、[model_capabilities](../../../CoreService/src/integrations/model_capabilities.py) |
 | 恢复及原问题回答 | [continuation](../../../CoreService/src/runtime/continuation.py)、[resume_signals](../../../CoreService/src/application/resume_signals.py)、[run_inputs](../../../CoreService/src/application/run_inputs.py)、[checkpoint_saver](../../../CoreService/src/persistence/checkpoint_saver.py) |
 
-研究结果对应的修改、删除条件及实施门禁见[改造方案](../architecture/deepagents-harness-migration.md)。[早期 DeepBuild 评估](../discussions/deepagents-evaluation.md)继续保留为过期历史，不代表这次方案，也不重新引入模式区分或固定内置子 Agent。
+当前修改、删除条件及实施门禁见[可复用 ZeekAgent 设计](../architecture/create-zeek-agent.md)。[上一版 SDK 改造方案](../architecture/deepagents-harness-migration.md)及[早期 DeepBuild 评估](../discussions/deepagents-evaluation.md)保留为过期历史，不再作为实施路线，也不重新引入模式区分或固定内置子 Agent。

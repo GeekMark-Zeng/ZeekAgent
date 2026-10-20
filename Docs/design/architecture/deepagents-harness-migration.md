@@ -1,11 +1,13 @@
 ---
-status: planned
+status: expired
 reviewed: 2026-10-20
 ---
 
 # ZeekAgent 执行核心与 Deep Agents 能力复用改造方案
 
-本方案尚未实施，也不代表已经授权修改业务代码。它依据[固定版本源码对比和 11 项探针](../research/deepagents-source-comparison-2026-10-20.md)，给出推荐路线、代码清单、删除条件和验收方法。当前实现见[唯一执行体系](agent-execution.md)与[实现说明](../../implementation/core-service/single-execution.md)。
+> **已过期（2026-10-20）**：用户明确要求参考 Deep Agents 的思想和实现，不引入其 SDK，并将完整流程封装为 `create_zeek_agent`。当前待实施方案是[可复用 ZeekAgent 与动态多 Agent 架构](create-zeek-agent.md)。下文保留上一版“按组件接入 SDK”的评估历史，不能作为当前实施路线。
+
+本方案未实施。它依据[固定版本源码对比和 11 项探针](../research/deepagents-source-comparison-2026-10-20.md)形成于方向澄清之前。运行中的实现仍见[唯一执行体系](agent-execution.md)与[实现说明](../../implementation/core-service/single-execution.md)。
 
 ## 目标与路线选择
 
