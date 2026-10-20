@@ -63,6 +63,13 @@ def check_collaboration_tool(configuration: RunConfiguration, tool: str) -> None
         return
     if workflow_coordination_allowed(configuration, tool):
         return
+    if (
+        configuration.workflow_parent
+        and configuration.execution_scope_id
+        and configuration.workflow_write_scope is not None
+        and tool in WRITE_TOOLS
+    ):
+        return
     if tool in READ_TOOLS:
         return
     if (

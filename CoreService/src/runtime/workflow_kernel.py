@@ -18,7 +18,7 @@ from zeekagent.domain.workflows import WorkflowDocument
 from zeekagent.runtime.workflow_nodes import WorkflowNodes
 from zeekagent.runtime.workflow_reducers import merge_disjoint, unique_reducer
 
-COMPILER_VERSION = "zeek.workflow.compiler/1"
+COMPILER_VERSION = "zeek.workflow.compiler/2"
 
 
 @dataclass(frozen=True)

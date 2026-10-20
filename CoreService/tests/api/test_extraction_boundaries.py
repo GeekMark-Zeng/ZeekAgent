@@ -101,6 +101,8 @@ async def test_large_new_history_is_extracted_in_bounded_model_segments(extracto
     path = app.state.connections.settings.data_dir / "config.yaml"
     document = json.loads(path.read_text(encoding="utf-8"))
     profiles = document["providers"]["test"]["definition"]["model_profiles"]
+    # Exercise extraction segmentation independently of the main Agent's tool prompt size.
+    profiles[0]["context_window_tokens"] = 32768 + profiles[0]["max_output_tokens"]
     profiles.append(
         {
             **profiles[0],

@@ -19,7 +19,9 @@ async def repair_input(tmp_path, monkeypatch, candidate, *, preview_chars=8192, 
     monkeypatch.setattr(verification_reuse, "reusable_processes", available)
     model = ObservedModel(responses=[AIMessage(content="Focused repair is ready.")])
     parent = SimpleNamespace(
-        configuration=SimpleNamespace(context={"tool_preview_chars": preview_chars}),
+        configuration=SimpleNamespace(
+            context={"tool_preview_chars": preview_chars}, execution_scope_id=None
+        ),
         settings=AppSettings(data_dir=tmp_path),
         journal=SimpleNamespace(database=None),
         observer=SimpleNamespace(invocation_id="main-repair"),

@@ -69,7 +69,7 @@ approval: approved
 
 - [verification_evidence.py](../../../CoreService/src/runtime/verification_evidence.py) 的 `select_checks()` 负责自动加入验证角色。
 - `collaboration_route.py`（已删除的历史源码） 的 `authorize()` 在实施效果前要求路线，模块路线还要求先启动就绪负责人。
-- [main_graph.py](../../../CoreService/src/runtime/main_graph.py) 同时连接协调边界、实施、正式验证和最终回答。
+- [main_graph.py](../../../CoreService/src/runtime/zeek_agent.py) 同时连接协调边界、实施、正式验证和最终回答。
 - [module_pipeline.py](../../../CoreService/src/runtime/module_pipeline.py) 已负责固定交付、检查派发、接受、修复和最终总结；其职责已较集中，需要分解而非继续叠加。
 - [agent_task_priority.py](../../../CoreService/src/runtime/agent_task_priority.py) 已有依赖和防饥饿排序，不能把“新增智能调度”当作从零建设。
 
@@ -382,7 +382,7 @@ worker 交付固定快照、变更摘要和证据；实际差异由服务计算�
 
 | 现有位置 | 改造动作 | 完成判据 |
 |---|---|---|
-| [runtime/main_graph.py](../../../CoreService/src/runtime/main_graph.py) | 将最终验证衔接收敛为统一证据核对；保留事件等待、用户结束和最终答复；减少相同缺口反复回 agent | 已完成检查不在末尾重复派发；阻塞可解释；取消优先 |
+| [runtime/main_graph.py](../../../CoreService/src/runtime/zeek_agent.py) | 将最终验证衔接收敛为统一证据核对；保留事件等待、用户结束和最终答复；减少相同缺口反复回 agent | 已完成检查不在末尾重复派发；阻塞可解释；取消优先 |
 | [runtime/agent_task_scheduler.py](../../../CoreService/src/runtime/agent_task_scheduler.py)、[agent_task_coordinator.py](../../../CoreService/src/runtime/agent_task_coordinator.py)、[agent_task_priority.py](../../../CoreService/src/runtime/agent_task_priority.py) | 复用队列／租约，增加真实交付阻塞优先级，移除不加区分的验证优先；批量处理事件 | 无模型轮询；独立工作重叠；保持防饥饿和容量上限 |
 | [domain/module_pipeline.py](../../../CoreService/src/domain/module_pipeline.py)、[module_pipeline_state.py](../../../CoreService/src/domain/module_pipeline_state.py) | 将“必须完整计划”调整为可增量准入的交付与覆盖集合；保留关系、版本和已要求的验收 | 不因缺少未来模块细节阻止独立工作；未知集成义务不能自动变为空 |
 | [runtime/module_pipeline.py](../../../CoreService/src/runtime/module_pipeline.py)、[module_pipeline_tools.py](../../../CoreService/src/runtime/module_pipeline_tools.py) | 拆分准入、交付与检查调度职责；默认从任务合同生成单元，显式配置用于复杂关系 | 一份权威状态，不与原 plan 并存两套数据；既有交付、失败和预算保留 |
@@ -713,7 +713,7 @@ worker 交付固定快照、变更摘要和证据；实际差异由服务计算�
 | [configuration/agent_definitions.py](../../../CoreService/src/configuration/agent_definitions.py)、[agent_selection.py](../../../CoreService/src/configuration/agent_selection.py) | 更新新配置 schema；保留主模式与有效自定义来源解析，诊断退役的 builtin 继承 |
 | [configuration/agent_mentions.py](../../../CoreService/src/configuration/agent_mentions.py) | 保留排除引用／代码／邮件的可信提及规则；解析显式自定义模板，移除 select_specialist 与预绑定名单依赖 |
 | [runtime/intent.py](../../../CoreService/src/runtime/intent.py)、[domain/pipeline.py](../../../CoreService/src/domain/pipeline.py) | 去掉 suggested_sub_agents、可用旧角色提示和相关判断；保留任务意图与自动约束功能 |
-| [runtime/main_graph.py](../../../CoreService/src/runtime/main_graph.py) | 用户明确要求的委派统一进入任务服务，移除旧 forced_delegate 具名执行节点；通用任务可批量派发 |
+| [runtime/main_graph.py](../../../CoreService/src/runtime/zeek_agent.py) | 用户明确要求的委派统一进入任务服务，移除旧 forced_delegate 具名执行节点；通用任务可批量派发 |
 | [runtime/workflow_agents.py](../../../CoreService/src/runtime/workflow_agents.py)、[domain/workflows.py](../../../CoreService/src/domain/workflows.py) | 工作流已有具名 Agent 节点仍可使用有效主／自定义来源；旧 builtin 子角色引用明确报错；共用能力检查，不能旁路子任务限制 |
 | [application/run_inputs.py](../../../CoreService/src/application/run_inputs.py)、[replay_inputs.py](../../../CoreService/src/application/replay_inputs.py)、[replays.py](../../../CoreService/src/application/replays.py)、[workflow_replay_inputs.py](../../../CoreService/src/application/workflow_replay_inputs.py) | 用 required_delegations 替换 forced_agent_ids，保持可信输入、原问题和恢复语义；不能用新 task_id 重跑已完成任务 |
 | application/mode_handoff_configuration.py（旧引用 `../../../CoreService/src/application/mode_handoff_configuration.py`，本次已移除）、mode_handoff_commit.py（旧引用 `../../../CoreService/src/application/mode_handoff_commit.py`，本次已移除） | 不再用旧子角色 ID 集合比较可交接性；按任务 binding、purpose、能力和既有归属转换；Build 不恢复委派写入 |

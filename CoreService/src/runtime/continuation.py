@@ -130,8 +130,36 @@ async def restore_observer(
                 collect(task.state)
 
     collect(state)
+    native_messages.update(
+        await invocation_messages(graph.checkpointer, run.thread_id, observer.invocation_id)
+    )
     await restore_tool_owners(observer, run.session_id, native_messages)
     return dict(config)
+
+
+async def invocation_messages(
+    saver: Any, thread_id: str, invocation_id: str
+) -> dict[str, AIMessage]:
+    """Read only the latest native state in each namespace for this admitted invocation."""
+    if saver is None:
+        return {}
+    messages: dict[str, AIMessage] = {}
+    seen: set[str] = set()
+    async for checkpoint in saver.alist({"configurable": {"thread_id": thread_id}}):
+        namespace = checkpoint.config.get("configurable", {}).get("checkpoint_ns", "")
+        if namespace in seen:
+            continue
+        seen.add(namespace)
+        values = checkpoint.checkpoint["channel_values"]
+        if values.get("zeek_invocation_id") == invocation_id:
+            messages.update(
+                {
+                    value.id: value
+                    for value in values.get("messages", [])
+                    if isinstance(value, AIMessage) and value.id is not None
+                }
+            )
+    return messages
 
 
 async def restore_tool_owners(

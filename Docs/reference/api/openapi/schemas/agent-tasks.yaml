@@ -207,6 +207,22 @@ AgentTaskContract:
       maxItems: 16
       title: Images
       type: array
+    role_brief:
+      default: ''
+      description: Task guidance only. It cannot grant authority or change policy.
+      maxLength: 4096
+      title: Role Brief
+      type: string
+    read_paths:
+      anyOf:
+      - items:
+          $ref: ../openapi.yaml#/components/schemas/FileScopeTarget
+        maxItems: 256
+        type: array
+      - type: 'null'
+      default: null
+      description: Restrict the fixed input view. Omit to inherit it; [] grants no file reads.
+      title: Read Paths
   required:
   - title
   - purpose

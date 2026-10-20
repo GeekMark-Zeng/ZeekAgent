@@ -26,7 +26,7 @@ reviewed: 2026-10-20
 
 ## 主图与后台任务
 
-`runtime/driver.py` 负责模型资源、原生图、事件投影、取消和安全恢复。`runtime/main_graph.py` 组织上下文、意图、执行、验证/修复和答复。删除模式交接不改变这些阶段的质量职责。
+`runtime/driver.py` 负责模型资源、原生图、事件投影、取消和安全恢复。`runtime/zeek_agent.py` 提供会话与 workflow 共用的完整图，`runtime/agent_execution.py` 绑定每次调用的上下文、意图、执行、验证/修复和答复。删除模式交接不改变这些阶段的质量职责。
 
 主图使用 LangGraph 的状态、检查点、中断和继续机制；后台任务由 `agent_task_scheduler.py`、`agent_task_coordinator.py`、`agent_task_tools.py` 运行。用户提问、权限确认或子任务等待仍保存到各自原生恢复边界，不新建一个“切换目标运行”。
 
@@ -50,7 +50,7 @@ DeepSeek 的原生适配将系统文本块完整合并为该接口要求的字�
 
 ## 阶段状态与交付门禁
 
-`runtime/delivery_stage.py` 定义工作阶段和交付授权。`main_graph.py` 的执行、验证、`prepare_response`、答复／原答复提交、`conclude` 节点负责真实状态转移；修复调用明确使用 `repair` 阶段。主执行和最终答复仍由同一主 Agent 承担职责，不增加内置角色、模式或协调模型。
+`runtime/delivery_stage.py` 定义工作阶段和交付授权。共享完整图的执行、验证、`prepare_response`、答复／原答复提交、`conclude` 节点负责真实状态转移；修复调用明确使用 `repair` 阶段。主执行和最终答复仍由同一主 Agent 承担职责，不增加内置角色、模式或协调模型。
 
 当前流程为：
 

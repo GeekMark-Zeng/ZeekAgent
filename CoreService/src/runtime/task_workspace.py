@@ -16,6 +16,7 @@ from zeekagent.persistence.operation_tables import operations
 from zeekagent.persistence.task_cache_locks import acquire_candidate
 from zeekagent.persistence.working_copy_tables import file_snapshots
 from zeekagent.persistence.workspace_git import CaptureControl
+from zeekagent.runtime.task_read_scope import scoped_manifest
 from zeekagent.runtime.task_read_view import TaskReadView
 
 if TYPE_CHECKING:
@@ -134,7 +135,10 @@ async def _materialize(
 ) -> TaskWorkspace:
     assert tools.files is not None and tools.mutations is not None
     workspace = tools.files
-    candidate = await candidate_manifest(tools, task, baseline)
+    baseline = scoped_manifest(baseline, task.contract.read_paths)
+    candidate = scoped_manifest(
+        await candidate_manifest(tools, task, baseline), task.contract.read_paths
+    )
     store = tools.mutations.writes.store
     parent = tools.settings.data_dir.resolve() / "task-workspaces"
     root = parent / task.id
@@ -164,6 +168,17 @@ async def _materialize(
                         )
                     if path.is_file() and path.relative_to(root).as_posix() not in expected:
                         path.unlink()
+            allowed_directories = set(candidate.directories)
+            for entry in candidate.files:
+                allowed_directories.update(
+                    parent.as_posix()
+                    for parent in Path(entry.path).parents
+                    if parent.as_posix() != "."
+                )
+            for directory, _, _ in os.walk(root, topdown=False, followlinks=False):
+                path = Path(directory)
+                if path != root and path.relative_to(root).as_posix() not in allowed_directories:
+                    path.rmdir()
         return TaskWorkspace(
             workspace,
             store,
@@ -172,6 +187,7 @@ async def _materialize(
             control,
             private_root=root,
             materialized_manifest=candidate,
+            read_paths=task.contract.read_paths,
         )
 
     view = await owned_thread(materialize, control)

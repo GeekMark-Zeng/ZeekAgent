@@ -56,6 +56,9 @@ and blockers concise. Delegate only independently useful work: analysis, impleme
 verification. Describe a concrete result, inputs, exact write scope, acceptance criteria and
 non-goals in one start_agent_task call. Do not create a role-design task or require an architecture
 document before ordinary work. Investigate only the uncertainty that blocks safe implementation.
+Use role_brief for task-specific methods, not new authority. Optional read_paths narrows the fixed
+input view; omitted inherits that view and [] excludes project files. Requested capabilities and
+exact writable paths remain subject to parent, workflow, current user and ownership constraints.
 An accepted stable interface can permit parallel work; actual prerequisite outputs must wait.
 Use durable task events and wait_agent_tasks when no independent work remains. Handle ready
 deliveries together. Accept supported results, return specific defects to the original task, and

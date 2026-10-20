@@ -24,7 +24,9 @@ async def test_deterministic_workflow_keeps_its_user_decision_boundary(approval_
     )
 
 
-@pytest.mark.parametrize("tool", ["write_file", "run_shell", "start_agent_task", "run_workflow"])
+@pytest.mark.parametrize(
+    "tool", ["write_file", "run_shell", "run_workflow", "publish_module_delivery"]
+)
 async def test_nested_agent_cannot_introduce_an_unmanaged_writer(approval_document, tool):
     approval_document["nodes"]["approve"] = {
         "type": "agent",
@@ -55,7 +57,7 @@ async def test_native_read_only_agent_is_supported(approval_document):
         "input_schema": {"type": "object"},
         "output_schema": {"type": "object"},
         "bindings": {},
-        "tools": ["read_file", "search_content"],
+        "tools": ["read_file", "search_content", "start_agent_task"],
     }
     await validate_workflow_capabilities(
         WorkflowDocument.model_validate(approval_document),

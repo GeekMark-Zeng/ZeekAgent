@@ -8,10 +8,12 @@ from typing import Any
 
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.file_snapshots import FileManifest
+from zeekagent.domain.task_constraints import ScopeTarget
 from zeekagent.integrations.file_reads import ReadOnlyFiles
 from zeekagent.persistence.blobs import content_digest
 from zeekagent.persistence.file_snapshots import SnapshotContentStore
 from zeekagent.persistence.workspace_git import CaptureControl
+from zeekagent.runtime.task_read_scope import scoped_manifest
 
 
 class TaskReadView:
@@ -31,7 +33,15 @@ class TaskReadView:
         *,
         private_root: Path | None = None,
         materialized_manifest: FileManifest | None = None,
+        read_paths: list[ScopeTarget] | None = None,
     ) -> None:
+        if read_paths is not None and any(
+            not any(target.matches(path) for target in read_paths) for path in owned_paths
+        ):
+            raise ServiceError(
+                ErrorCode.PERMISSION_DENIED, "Owned files exceed the task read scope.", 403
+            )
+        baseline = scoped_manifest(baseline, read_paths)
         self.workspace, self.store, self.baseline = workspace, store, baseline
         self.owned_paths = tuple(owned_paths)
         self._baseline_files = {entry.path: entry for entry in baseline.files}
@@ -50,7 +60,7 @@ class TaskReadView:
             max_entries=workspace.max_entries,
         )
         try:
-            initial = materialized_manifest or baseline
+            initial = scoped_manifest(materialized_manifest or baseline, read_paths)
             paths = [entry.path for entry in initial.files] + list(initial.directories)
             if len({os.path.normcase(path) for path in paths}) != len(paths):
                 raise ServiceError(

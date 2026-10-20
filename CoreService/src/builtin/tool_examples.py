@@ -73,10 +73,15 @@ BUILTIN_TOOL_EXAMPLES: dict[str, list[dict[str, Any]]] = {
     "start_agent_task": [
         {
             "title": "Implement parser",
+            "role_brief": "Implement the agreed parsing behavior with focused error cases.",
             "purpose": "implementation",
             "task": "Implement the agreed parser interface.",
             "acceptance_criteria": ["Valid input parses and malformed input is rejected."],
             "writable_paths": ["src/parser.py", "tests/test_parser.py"],
+            "read_paths": [
+                {"kind": "subtree", "path": "src"},
+                {"kind": "subtree", "path": "tests"},
+            ],
         }
     ],
     "get_agent_tasks": [{}],

@@ -63,7 +63,7 @@ microVM是[后续必需且暂缓的能力](../../roadmap/microvm-sandbox.md)，�
 
 ## 代码及证据入口
 
-- [服务组装](../../../CoreService/src/api/app.py)、[主图](../../../CoreService/src/runtime/main_graph.py)、[模型工厂](../../../CoreService/src/integrations/models.py)。
+- [服务组装](../../../CoreService/src/api/app.py)、[主图](../../../CoreService/src/runtime/zeek_agent.py)、[模型工厂](../../../CoreService/src/integrations/models.py)。
 - [数据库格式](../../../CoreService/src/persistence/database_schema.py)、[原生受控进程](../../../CoreService/src/integrations/workspace_process.py)、[验证能力](../../../CoreService/src/runtime/validation_capability.py)。
 - [客户端架构](studio-client.md)、[Provider运行机制](../../implementation/core-service/provider-runtime.md)、[发布验收导航](../../verification/README.md)。
 

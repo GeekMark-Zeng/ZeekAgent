@@ -60,7 +60,7 @@ async def test_create_enabled_workflow_compiles_and_publishes_initial_version(
         f"/api/v1/workflows/{resource['id']}/versions/{resource['current_version_id']}"
     )
     assert version.status_code == 200
-    assert version.json()["compiler_version"] == "zeek.workflow.compiler/1"
+    assert version.json()["compiler_version"] == "zeek.workflow.compiler/2"
 
 
 async def test_validation_compiles_without_publishing_versions(app, client, approval_document):

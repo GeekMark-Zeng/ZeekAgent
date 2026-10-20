@@ -34,6 +34,8 @@ async def phase_timing(
     phase: PhaseSummary,
     previous: PhaseSummary | None,
     now: datetime,
+    *,
+    invocation_id: str | None = None,
 ) -> PhaseSummary:
     prior = previous.details.get("timing") if previous else None
     old: dict[str, Any] = prior if isinstance(prior, dict) else {}
@@ -56,6 +58,14 @@ async def phase_timing(
         model: list[tuple[float, float]] = []
         tool: list[tuple[float, float]] = []
         counts = {"model": 0, "tool": 0}
+        scoped = (
+            select(invocations.c.id)
+            .where(invocations.c.id == invocation_id)
+            .cte("phase_invocations", recursive=True)
+        )
+        scoped = scoped.union_all(
+            select(invocations.c.id).join(scoped, invocations.c.parent_id == scoped.c.id)
+        )
         rows = (
             (
                 await connection.execute(
@@ -69,6 +79,11 @@ async def phase_timing(
                     .where(
                         attempts.c.run_id == run_id,
                         invocations.c.generation == generation,
+                        *(
+                            [invocations.c.id.in_(select(scoped.c.id))]
+                            if invocation_id is not None
+                            else []
+                        ),
                         attempts.c.kind.in_(["model", "tool"]),
                         attempts.c.created_at <= now.isoformat(),
                         or_(

@@ -56,7 +56,8 @@ async def test_protocol_dispatch_and_observed_context_share_the_output_reservati
 
     definition = binding(protocol).provider.model_dump(mode="json")
     output = 128 if allowed else 8191
-    window(definition["model_profiles"][0], 8192, output)
+    capacity = 32768 if allowed else 8192
+    window(definition["model_profiles"][0], capacity, output)
     (tmp_path / "config.yaml").write_text(
         json.dumps(
             {
@@ -85,9 +86,9 @@ async def test_protocol_dispatch_and_observed_context_share_the_output_reservati
                 assert requests == [] and context.status_code == 404
                 return
             assert len(requests) == 1 and context.status_code == 200
-            assert context.json()["context_window_tokens"] == 8192
+            assert context.json()["context_window_tokens"] == capacity
             assert context.json()["max_output_tokens"] == 128
-            assert context.json()["max_input_tokens"] == 8064
+            assert context.json()["max_input_tokens"] == capacity - output
             body = json.loads(requests[0].content)
             assert "context_window_tokens" not in body
             assert (
@@ -109,7 +110,7 @@ async def test_each_fallback_uses_its_own_context_window_and_output_reserve(fall
     window(small["model_profiles"][0], 8192, 8191)
     large.update(name="large", base_url="https://large.example/v1")
     large["model_profiles"][0]["name"] = "large-model"
-    window(large["model_profiles"][0], 8192, 128)
+    window(large["model_profiles"][0], 32768, 128)
     config["providers"]["large"] = {"enabled": True, "definition": large}
     config["providers"]["test"]["definition"]["fallback_model_refs"].append("large/large-model")
     failures["large-model"] = 0
@@ -120,7 +121,7 @@ async def test_each_fallback_uses_its_own_context_window_and_output_reserve(fall
     assert calls == ["test-model"] * 4 + ["large-model"]
     context = (await client.get(f"/api/v1/sessions/{session}/context")).json()
     assert context["model_ref"] == "large/large-model"
-    assert context["context_window_tokens"] == 8192 and context["max_input_tokens"] == 8064
+    assert context["context_window_tokens"] == 32768 and context["max_input_tokens"] == 32640
 
 
 async def test_structured_jobs_admit_the_exact_window_boundary_and_reject_overflow(execution):

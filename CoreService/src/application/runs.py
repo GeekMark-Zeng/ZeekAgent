@@ -43,7 +43,7 @@ from zeekagent.persistence.run_repository import (
 )
 from zeekagent.persistence.transactions import Database, MutationResult, Transaction
 
-GRAPH_VERSION = "zeek-main-v1"
+GRAPH_VERSION = "zeek-agent-v2"
 RunPreparer = Callable[[Session, TurnCreate], Awaitable[RunConfiguration]]
 
 

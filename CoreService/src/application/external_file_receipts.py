@@ -1,6 +1,7 @@
 """Verify immutable external file evidence and attribute manually recovered bytes."""
 
 from pathlib import Path
+from typing import cast
 
 from pydantic import JsonValue
 from sqlalchemy import insert
@@ -52,7 +53,7 @@ async def prepare_external_file_receipt(
     expected = None
     if action["tool"] == "write_file":
         request = EncodedWriteFileInput.model_validate(arguments)
-        expected = decode_file_content(request.content, request.encoding, MAX_FILE_BYTES)
+        expected = decode_file_content(cast(str, request.content), request.encoding, MAX_FILE_BYTES)
     elif action["tool"] == "edit_file" and "before" in contents:
         text = contents["before"].decode("utf-8")
         try:

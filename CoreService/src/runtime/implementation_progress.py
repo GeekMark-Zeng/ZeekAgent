@@ -118,9 +118,11 @@ class ImplementationProgressMiddleware(AgentMiddleware[ImplementationProgressSta
         run: Run,
         *,
         report_blocker: Callable[[str], Awaitable[str | None]] | None = None,
+        scope_id: str | None = None,
     ) -> None:
         self.inputs, self.run = inputs, run
         self.report_blocker = report_blocker
+        self.scope_id = scope_id or run.id
 
     async def abefore_model(
         self, state: ImplementationProgressState, runtime: Runtime[Any]
@@ -162,7 +164,7 @@ class ImplementationProgressMiddleware(AgentMiddleware[ImplementationProgressSta
                 self.inputs,
                 self.run.id,
                 self.run.generation,
-                f"implementation-progress:{self.run.id}:{self.run.generation}:{completed}",
+                f"implementation-progress:{self.scope_id}:{self.run.generation}:{completed}",
                 {
                     "prompt": "Implementation has repeated the same tool calls and unchanged "
                     "results despite a progress checkpoint. No new evidence supports completion. "

@@ -51,6 +51,19 @@ class PipelineSnapshots:
         self, *, fenced: bool = False, lock_held: bool = False, include_paths: tuple[str, ...] = ()
     ) -> dict[str, Any] | None:
         tools = self.tools
+        if tools.configuration.workflow_parent and tools.read_view is not None:
+            from zeekagent.runtime.task_file_policy import candidate_snapshot
+
+            if lock_held:
+                raise ServiceError(
+                    ErrorCode.DEPENDENCY_CONFLICT,
+                    "Capture node evidence outside the workspace write lock.",
+                    409,
+                )
+            snapshot = await candidate_snapshot(tools, include_paths=list(include_paths))
+            return {
+                key: value for key, value in snapshot.items() if key not in {"store", "manifest"}
+            }
         copy = await tools.copy()
         if copy is None:
             return None

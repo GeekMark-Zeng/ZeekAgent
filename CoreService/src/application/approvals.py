@@ -6,7 +6,11 @@ from datetime import datetime
 from pydantic import JsonValue
 from sqlalchemy import insert, select
 
-from zeekagent.application.approval_editing import editable_review, validate_edited_arguments
+from zeekagent.application.approval_editing import (
+    editable_review,
+    reviewed_schema,
+    validate_edited_arguments,
+)
 from zeekagent.application.grants import create_grant, owner_scopes
 from zeekagent.application.jobs import job_event, job_row
 from zeekagent.application.operations import operation_row
@@ -146,7 +150,7 @@ class ApprovalService:
                 else ["approve", "reject"],
                 editable_tool_name=review.tool_name if review else None,
                 editable_args=review.arguments if review else None,
-                argument_schema=review.schema if review else None,
+                argument_schema=reviewed_schema(review, operation) if review else None,
                 edited_from_approval_id=review.edited_from if review else None,
             )
             existing = await transaction.connection.scalar(

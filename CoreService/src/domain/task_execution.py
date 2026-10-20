@@ -4,11 +4,12 @@ from typing import Any, Self
 
 from pydantic import Field, model_validator
 
-from zeekagent.domain.agent_tasks import TaskPurpose
+from zeekagent.domain.agent_tasks import TaskCapability, TaskPurpose
 from zeekagent.domain.agents import AgentBinding, AgentDefinition
 from zeekagent.domain.models import StrictModel
 from zeekagent.domain.providers import ModelBinding
 from zeekagent.domain.serialization import content_digest
+from zeekagent.domain.task_constraints import ScopeTarget
 from zeekagent.domain.tool_permissions import ToolPermissionSnapshot
 from zeekagent.security.permissions import PermissionLevel
 
@@ -22,6 +23,15 @@ class TaskExecutionBinding(StrictModel):
     parent_invocation_id: str
     purpose: TaskPurpose
     title: str
+    role_brief: str = Field(default="", exclude_if=lambda value: not value)
+    read_paths: list[ScopeTarget] | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
+    requested_capabilities: list[TaskCapability] | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
+    authority_digest: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    service_verification: bool = Field(default=False, exclude_if=lambda value: not value)
     system_prompt: str
     tools: list[str]
     permission: PermissionLevel

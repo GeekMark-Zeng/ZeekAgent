@@ -92,39 +92,40 @@ class VerificationStage:
         return select_checks(self.settings, changed, requested=False)
 
     async def phase(self, state: VerificationState, phase: str, status: str) -> None:
-        await self.parent.journal.phase(
-            self.parent.run.id,
-            self.parent.run.generation,
-            PhaseSummary.model_validate(
-                {
-                    "phase": phase,
-                    "generation": self.parent.run.generation,
-                    "iteration": state["repairs"] + (phase == "fix" and status != "skipped"),
-                    "status": status,
-                    "reason": "No automatic repair was necessary or permitted."
-                    if status == "skipped"
-                    else None,
-                    "details": {
-                        "snapshot": state["snapshot"],
-                        "configuration_digest": self.parent.run.config_digest,
-                        "original_paths": state["original_paths"],
-                        "changed_paths": state["changed_paths"],
-                        "verification_selection": state.get("verification_selection", {}),
-                        "reports": state["reports"],
-                        "required_checks": [
-                            check["name"]
-                            for check in state["checks"]
-                            if check.get("required", True)
-                        ],
-                        "stabilization": state["stabilization"],
-                        "execution_round": state.get("execution_round", 0),
-                        "coordinated_requests": state.get("coordinated_requests", []),
-                        "recovery_round": state.get("recovery_round", 0),
-                        "recovered_failures": state.get("recovered_failures", []),
-                    },
-                }
-            ),
+        summary = PhaseSummary.model_validate(
+            {
+                "phase": phase,
+                "generation": self.parent.run.generation,
+                "iteration": state["repairs"] + (phase == "fix" and status != "skipped"),
+                "status": status,
+                "reason": "No automatic repair was necessary or permitted."
+                if status == "skipped"
+                else None,
+                "details": {
+                    "snapshot": state["snapshot"],
+                    "configuration_digest": self.parent.run.config_digest,
+                    "original_paths": state["original_paths"],
+                    "changed_paths": state["changed_paths"],
+                    "verification_selection": state.get("verification_selection", {}),
+                    "reports": state["reports"],
+                    "required_checks": [
+                        check["name"] for check in state["checks"] if check.get("required", True)
+                    ],
+                    "stabilization": state["stabilization"],
+                    "execution_round": state.get("execution_round", 0),
+                    "coordinated_requests": state.get("coordinated_requests", []),
+                    "recovery_round": state.get("recovery_round", 0),
+                    "recovered_failures": state.get("recovered_failures", []),
+                },
+            }
         )
+        scope_id = self.parent.configuration.execution_scope_id
+        if scope_id is not None:
+            await self.parent.journal.invocation_phase(
+                scope_id, self.parent.run.id, self.parent.run.generation, summary
+            )
+        else:
+            await self.parent.journal.phase(self.parent.run.id, self.parent.run.generation, summary)
 
     async def check(self, check: VerificationCheck, state: VerificationState) -> dict[str, Any]:
         run = self.parent.run
@@ -139,6 +140,7 @@ class VerificationStage:
                 "check": check.name,
                 "run": run.id,
                 "generation": run.generation,
+                "scope_id": self.parent.configuration.execution_scope_id,
                 "check_definition": check.model_dump(mode="json"),
                 "recovery_round": state.get("recovery_round", 0),
                 "execution_round": state.get("execution_round", 0),
@@ -422,7 +424,8 @@ class VerificationStage:
                 await reserve_repair(
                     transaction.connection,
                     self.parent.configuration.development_id,
-                    f"final:{self.parent.run.id}:{self.parent.run.generation}:{state['repairs']}",
+                    f"final:{self.parent.configuration.execution_scope_id or self.parent.run.id}"
+                    f":{self.parent.run.generation}:{state['repairs']}",
                     self.settings.max_repairs,
                 )
         await self.phase(state, "fix", "started")
@@ -436,7 +439,8 @@ class VerificationStage:
             self.delegation.driver.inputs,
             self.parent.run.id,
             self.parent.run.generation,
-            f"verification:{self.parent.run.id}:{self.parent.run.generation}:{state['repairs']}",
+            f"verification:{self.parent.configuration.execution_scope_id or self.parent.run.id}"
+            f":{self.parent.run.generation}:{state['repairs']}",
             {
                 "prompt": reason + " Your files are saved, but these checks are unverified. "
                 "Finish to receive a summary that lists the missing checks. "
@@ -527,6 +531,10 @@ class VerificationStage:
             "messages": messages,
             "verification_performed": True,
             "verification_status": result["status"],
+            "verification_evidence": {
+                "snapshot": result["snapshot"],
+                "checks": result["reports"],
+            },
         }
 
     async def summary(self, state: VerificationState) -> list[BaseMessage]:

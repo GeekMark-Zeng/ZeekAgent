@@ -9,7 +9,9 @@ from referencing import Registry
 from sqlalchemy import select
 
 from zeekagent.domain.approvals import Approval, ApprovalDecision
+from zeekagent.domain.encoded_files import ContentWriteFileInput
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.domain.operations import Operation
 from zeekagent.domain.serialization import canonical_json
 from zeekagent.persistence.approval_tables import approvals
 from zeekagent.persistence.operation_tables import operations
@@ -33,6 +35,16 @@ class EditableToolReview:
 editable_review: ContextVar[EditableToolReview | None] = ContextVar(
     "editable_tool_review", default=None
 )
+
+
+def reviewed_schema(review: EditableToolReview, operation: Operation) -> dict[str, Any]:
+    """Use the actual effect's input contract when a public tool has multiple backends."""
+    if (
+        review.tool_name == "write_file"
+        and operation.normalized_action.get("kind") == "external_file"
+    ):
+        return ContentWriteFileInput.model_json_schema()
+    return review.schema
 
 
 def validate_edited_arguments(approval: Approval, arguments: dict[str, Any]) -> None:

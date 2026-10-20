@@ -230,7 +230,7 @@ DeltaChannel、更少的状态复制和缓存的静态工具描述主要降低�
 
 | 需要核对的职责 | 当前代码 |
 |---|---|
-| 生命周期及外层图 | [driver](../../../CoreService/src/runtime/driver.py)、[main_graph](../../../CoreService/src/runtime/main_graph.py) |
+| 生命周期及外层图 | [driver](../../../CoreService/src/runtime/driver.py)、[main_graph](../../../CoreService/src/runtime/zeek_agent.py) |
 | 工作任务与调度 | [task_executor](../../../CoreService/src/runtime/task_executor.py)、[scheduler](../../../CoreService/src/runtime/agent_task_scheduler.py)、[coordinator](../../../CoreService/src/runtime/agent_task_coordinator.py) |
 | 工具装配与写入权威 | [file_tools](../../../CoreService/src/runtime/file_tools.py)、[file_mutations](../../../CoreService/src/application/file_mutations.py)、[operations](../../../CoreService/src/application/operations.py) |
 | 归属、私有视图及发布 | [task_file_policy](../../../CoreService/src/runtime/task_file_policy.py)、[task_read_view](../../../CoreService/src/runtime/task_read_view.py)、[task_publication](../../../CoreService/src/runtime/task_publication.py) |

@@ -5,7 +5,7 @@ reviewed: 2026-10-19
 
 # CoreService API model reference
 
-Generated from OpenAPI 1.0.0-rc.88; 340 models. Do not edit this generated reference.
+Generated from OpenAPI 1.0.0-rc.89; 343 models. Do not edit this generated reference.
 
 Fields, required flags, types, defaults and constraints below come from the current [machine contract](openapi/openapi.json). `Schemas["Name"]` refers to the matching model heading. Full conditional/union rules remain authoritative in JSON/YAML; this table is a reading aid, not a second validation schema.
 
@@ -698,6 +698,10 @@ Additional properties: false. Conditional definitions: none.
 | artifact_ids | no | `Array<string>` |  |
 | usage | no | `Schemas["Usage"]` |  |
 | debug_capabilities | no | `Array<"events" \| "context" \| "state" \| "node_breakpoints">` |  |
+| input_snapshot_id | no | `(string \| null)` | default: null |
+| output_snapshot_id | no | `(string \| null)` | default: null |
+| output_integrated | no | `boolean` | default: false |
+| phases | no | `Array<Schemas["PhaseSummary"]>` |  |
 
 ## Attempt
 
@@ -2379,6 +2383,7 @@ Additional properties: false. Conditional definitions: none.
 | tools | yes | `Array<string>` |  |
 | prompt | no | `string` |  |
 | join | no | `"all" \| "any"` | Required for multiple forward predecessors. Declared loop back edges are handled separately. |
+| write_scope | no | `Schemas["AgentWriteScope"]` |  |
 
 ## BranchNode
 
@@ -4132,6 +4137,8 @@ Additional properties: false. Conditional definitions: none.
 | owner_key | no | `(string \| null)` | default: null |
 | depends_on | no | `Array<string>` | maxItems: 64 |
 | images | no | `Array<Schemas["InputImageBlock"]>` | maxItems: 16 |
+| role_brief | no | `string` | Task guidance only. It cannot grant authority or change policy.; default: ""; maxLength: 4096 |
+| read_paths | no | `(Array<Schemas["FileScopeTarget"]> \| null)` | Restrict the fixed input view. Omit to inherit it; [] grants no file reads.; default: null |
 
 ## AgentTaskMessage
 
@@ -4367,3 +4374,31 @@ Additional properties: false. Conditional definitions: none.
 | cwd | no | `string` | default: "."; minLength: 1; maxLength: 4096 |
 | shell | no | `"default" \| "powershell" \| "cmd" \| "bash" \| "sh"` | default: "default" |
 | timeout_seconds | no | `(number \| null)` | default: null |
+
+## FileScopeTarget
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| kind | yes | `"file" \| "subtree"` |  |
+| path | yes | `string` |  |
+
+## FileScopeAllow
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| kind | yes | `"file" \| "subtree"` |  |
+| path | yes | `string` |  |
+| operations | yes | `Array<"create" \| "write" \| "delete">` | minItems: 1; maxItems: 3 |
+
+## AgentWriteScope
+
+Additional properties: false. Conditional definitions: none.
+
+| Field | Required | Type | Description / constraints |
+|---|---|---|---|
+| allow | yes | `Array<Schemas["FileScopeAllow"]>` | maxItems: 256 |
+| deny | yes | `Array<Schemas["FileScopeTarget"]>` | maxItems: 256 |

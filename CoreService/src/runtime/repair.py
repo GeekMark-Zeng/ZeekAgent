@@ -85,7 +85,8 @@ class RepairRunner:
         progress = CoordinationProgress(
             inputs,
             self.parent.run,
-            scope=f"repair:{state.get('repairs', 0)}:{state.get('stabilization', 0)}:"
+            scope=f"repair:{self.parent.configuration.execution_scope_id or self.parent.run.id}:"
+            f"{state.get('repairs', 0)}:{state.get('stabilization', 0)}:"
             f"{state.get('recovery_round', 0)}",
         )
         task_middleware: list[AgentMiddleware[Any, Any, Any]] = []
@@ -98,19 +99,24 @@ class RepairRunner:
             tools=[],
             middleware=[
                 *task_middleware,
-                ImplementationProgressMiddleware(inputs, self.parent.run),
+                ImplementationProgressMiddleware(
+                    inputs, self.parent.run, scope_id=self.parent.configuration.execution_scope_id
+                ),
                 *user_reply_middleware(
                     self.middleware,
                     pending_verification=True,
-                    stage=WorkflowStageMiddleware(self.parent.run, "repair"),
+                    stage=WorkflowStageMiddleware(
+                        self.parent.run,
+                        "repair",
+                        scope_id=self.parent.configuration.execution_scope_id,
+                    ),
                 ),
             ],
             system_prompt="Continue the existing implementation as the main agent. "
             "Use evidence to choose a repair or redesign within the existing objective. "
             "Use controlled tools and preserve original task file ownership. The pipeline "
             "reassesses affected verification after your handoff. Connect important changes "
-            "of approach to their reason in the ongoing conversation. "
-            + LANGUAGE_GUIDANCE,
+            "of approach to their reason in the ongoing conversation. " + LANGUAGE_GUIDANCE,
             name="main_repair",
         )
 

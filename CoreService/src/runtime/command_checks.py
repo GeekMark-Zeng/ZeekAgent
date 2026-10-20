@@ -17,11 +17,11 @@ from zeekagent.runtime.model_observer import ModelObserver
 from zeekagent.runtime.validation_tools import ValidationTools
 
 if TYPE_CHECKING:
-    from zeekagent.runtime.task_executor import TaskExecutor
+    from zeekagent.runtime.agent_invocation import ObservedAgentInvocation
 
 
 async def execute_command_check(
-    executor: "TaskExecutor",
+    executor: "ObservedAgentInvocation",
     call: FileMutationCall,
     configuration: RunConfiguration,
     policy: AgentPolicy,

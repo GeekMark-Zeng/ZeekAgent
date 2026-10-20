@@ -78,6 +78,8 @@ AgentNode:
       - all
       - any
       description: Required for multiple forward predecessors. Declared loop back edges are handled separately.
+    write_scope:
+      $ref: ../openapi.yaml#/components/schemas/AgentWriteScope
   required:
   - type
   - input_schema

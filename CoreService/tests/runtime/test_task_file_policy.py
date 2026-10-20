@@ -52,6 +52,8 @@ def policy_tools(database, **values):
     configuration = SimpleNamespace(
         **{
             "parent_agent_binding": None,
+            "workflow_parent": False,
+            "execution_scope_id": None,
             "task_binding": None,
             "development_id": None,
             "development_epoch": None,
@@ -121,6 +123,9 @@ async def test_verification_execution_keeps_original_file_ownership(database, tm
         database,
         run=SimpleNamespace(id="test-run", generation=1),
         configuration=SimpleNamespace(
+            workflow_parent=False,
+            execution_scope_id=None,
+            task_binding=None,
             task_scope_required=True,
             parent_agent_binding=None,
             development_id="development",
@@ -155,6 +160,9 @@ async def test_helpers_cannot_bypass_exact_file_tools_with_opaque_effects(databa
         run=SimpleNamespace(id="test-run", generation=1),
         journal=SimpleNamespace(database=database),
         configuration=SimpleNamespace(
+            workflow_parent=False,
+            execution_scope_id=None,
+            task_binding=None,
             task_scope_required=True,
             parent_agent_binding=object(),
             delegation_task_id="task",
@@ -170,6 +178,9 @@ async def test_helper_task_identity_does_not_replace_a_stable_file_view(database
         run=SimpleNamespace(id="test-run", generation=1),
         journal=SimpleNamespace(database=database),
         configuration=SimpleNamespace(
+            workflow_parent=False,
+            execution_scope_id=None,
+            task_binding=None,
             task_scope_required=True,
             parent_agent_binding=object(),
             delegation_task_id="task",
@@ -215,7 +226,12 @@ async def test_main_cannot_run_unbounded_effects_while_child_writer_is_active(
         database,
         run=SimpleNamespace(id="test-run", generation=1),
         configuration=SimpleNamespace(
-            task_scope_required=True, parent_agent_binding=None, development_id="dev"
+            workflow_parent=False,
+            execution_scope_id=None,
+            task_binding=None,
+            task_scope_required=True,
+            parent_agent_binding=None,
+            development_id="dev",
         ),
         files=ReadOnlyFiles(root),
         journal=SimpleNamespace(database=database),
@@ -392,6 +408,9 @@ async def test_malformed_write_path_returns_a_tool_error_instead_of_crashing_the
     tools = SimpleNamespace(
         run=SimpleNamespace(id="test-run", generation=1),
         configuration=SimpleNamespace(
+            workflow_parent=False,
+            execution_scope_id=None,
+            task_binding=None,
             task_scope_required=True,
             parent_agent_binding=None,
             development_id="dev",
@@ -440,6 +459,9 @@ async def test_validation_stops_when_task_is_cancelled_or_replaced(
         )
     tools = SimpleNamespace(
         configuration=SimpleNamespace(
+            workflow_parent=False,
+            execution_scope_id=None,
+            task_binding=None,
             task_scope_required=True,
             parent_agent_binding=object(),
             delegation_task_id="task",

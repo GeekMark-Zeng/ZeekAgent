@@ -141,7 +141,10 @@ async def test_missing_provider_credential_is_explained_in_probe_and_discovery(s
     job = await wait_job(client, accepted.json()["job_id"])
     diagnostics = job["result"]["diagnostics"] if job_kind == "tests" else job["diagnostics"]
     assert diagnostics[0]["code"] == "credential_unavailable"
-    assert diagnostics[0]["details"] == {"reason": "credential_missing"}
+    assert diagnostics[0]["details"] == {
+        "reason": "credential_missing",
+        "configuration_required": "credential_ref",
+    }
     assert probe.calls == []
 
 

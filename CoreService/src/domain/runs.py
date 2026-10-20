@@ -227,6 +227,10 @@ class RunConfiguration(StrictModel):
         default_factory=list, exclude_if=lambda value: not value
     )
     workflow_parent: bool = Field(default=False, exclude_if=lambda value: not value)
+    execution_scope_id: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    workflow_write_scope: dict[str, Any] | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
     delegated_write_paths: list[str] | None = None
     memory: dict[str, JsonValue] = Field(default_factory=dict)
     skills: list[dict[str, JsonValue]] = Field(default_factory=list)

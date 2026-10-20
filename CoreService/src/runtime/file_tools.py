@@ -736,6 +736,10 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                         "running",
                     ),
                 )
+                if self.configuration.workflow_parent and self.read_view is not None:
+                    self.read_view.owned_paths = tuple(
+                        dict.fromkeys([*self.read_view.owned_paths, arguments["path"]])
+                    )
             elif name in GIT_READ_TOOLS:
                 if self.read_view is not None:
                     view = self.read_view
@@ -1054,6 +1058,9 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
         self, *, fresh: bool = False, lock_held: bool = False
     ) -> dict[str, Any] | None:
         if self.copy_id is None:
+            return None
+        if self.configuration.workflow_parent and not fresh:
+            # Node evidence is captured at its graph boundaries, outside the tool's lock.
             return None
         if not fresh:
             async with self.journal.database.engine.connect() as connection:

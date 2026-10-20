@@ -217,12 +217,32 @@ class WorkflowGraphFactory:
         dependencies: WorkflowDependencies,
         output_schema: dict[str, Any],
     ) -> Runnable[Any, Any]:
+        if isinstance(node, AgentNode):
+            from zeekagent.runtime.agent_runtime import ZeekRuntime
+            from zeekagent.runtime.zeek_agent import create_zeek_agent
+
+            runtime = ZeekRuntime()
+            component = create_zeek_agent(
+                definition=dependencies.agents[name], runtime=runtime, name="zeekagent_" + name
+            )
+
+            async def agent(payload: dict[str, Any]) -> Any:
+                return await execution_context().agent(
+                    version_id,
+                    name,
+                    node,
+                    dependencies,
+                    payload,
+                    output_schema,
+                    component=component,
+                    agent_runtime=runtime,
+                )
+
+            # RunnableLambda exposes its compiled dependency to native subgraph inspection.
+            return RunnableLambda(agent)
+
         async def invoke(payload: dict[str, Any]) -> Any:
             context = execution_context()
-            if node.type == "agent":
-                return await context.agent(
-                    version_id, name, node, dependencies, payload, output_schema
-                )
             return await context.mcp(version_id, name, node, dependencies, payload, output_schema)
 
         return RunnableLambda(invoke)

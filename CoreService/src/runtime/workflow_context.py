@@ -10,9 +10,9 @@ from langgraph.runtime import get_runtime
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.workflow_resources import WorkflowDependencies
 from zeekagent.domain.workflows import AgentNode, McpToolNode
+from zeekagent.runtime.agent_invocation import ObservedAgentInvocation
 from zeekagent.runtime.file_tools import FileToolMiddleware
 from zeekagent.runtime.model_scope import ModelCallScope
-from zeekagent.runtime.task_executor import TaskExecutor
 from zeekagent.runtime.workflow_agents import WorkflowAgentRunner
 from zeekagent.runtime.workflow_mcp import WorkflowMcpRunner
 
@@ -27,7 +27,7 @@ class WorkflowExecutionContext:
     scope: ModelCallScope
     authorize_version: Callable[[str], Awaitable[None]]
     capacity: asyncio.Semaphore
-    agents: list[TaskExecutor] = field(default_factory=list)
+    agents: dict[str, ObservedAgentInvocation] = field(default_factory=dict)
     delegate_capacity: asyncio.Semaphore = field(init=False)
 
     def __post_init__(self) -> None:
@@ -41,6 +41,9 @@ class WorkflowExecutionContext:
         dependencies: WorkflowDependencies,
         payload: dict[str, Any],
         output_schema: dict[str, Any],
+        *,
+        component: Any = None,
+        agent_runtime: Any = None,
     ) -> Any:
         async def authorize() -> None:
             await self.authorize_version(version_id)
@@ -57,17 +60,25 @@ class WorkflowExecutionContext:
             self.driver, self.parent, self.scope, authorize, self.capacity, output_schema
         )
         runner.child_capacity = self.delegate_capacity
-        self.agents.append(runner)
-        return await runner.execute_node(
-            node,
-            dependencies.agents[name],
-            model,
-            dependencies.agent_mcp.get(name, []),
-            payload["input"],
-            payload["invocation_id"],
-            dependencies.fallbacks.get(name, []) if name in dependencies.models else None,
-            dependencies.skills.get(name),
-        )
+        runner.component = component
+        runner.agent_runtime = agent_runtime
+        identifier = str(payload["invocation_id"])
+        self.agents[identifier] = runner
+        try:
+            return await runner.execute_node(
+                node,
+                dependencies.agents[name],
+                model,
+                dependencies.agent_mcp.get(name, []),
+                payload["input"],
+                identifier,
+                dependencies.fallbacks.get(name, []) if name in dependencies.models else None,
+                dependencies.skills.get(name),
+            )
+        finally:
+            # Invocation finalization already flushes its projections. Late native events
+            # cannot reopen sealed model attempts, so completed runners need not accumulate.
+            self.agents.pop(identifier, None)
 
     async def mcp(
         self,
@@ -93,7 +104,7 @@ class WorkflowExecutionContext:
         )
 
     async def consume(self, event: dict[str, Any]) -> None:
-        for runner in tuple(self.agents):
+        for runner in tuple(self.agents.values()):
             await runner.consume(event)
 
 

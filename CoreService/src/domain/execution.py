@@ -7,7 +7,7 @@ from pydantic import Field, JsonValue
 from zeekagent.domain.models import Diagnostic, PositiveInt
 from zeekagent.domain.output_rates import ModelOutputPerformance
 from zeekagent.domain.resources import NonemptyString, Page, Resource
-from zeekagent.domain.runs import NonnegativeInt, RunStatus, Usage
+from zeekagent.domain.runs import NonnegativeInt, PhaseSummary, RunStatus, Usage
 
 
 class Invocation(Resource):
@@ -23,6 +23,14 @@ class Invocation(Resource):
     model_ref: str | None = None
     summary: str | None = None
     structured_result: dict[str, JsonValue] | None = None
+    input_snapshot_id: NonemptyString | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
+    output_snapshot_id: NonemptyString | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
+    output_integrated: bool = Field(default=False, exclude_if=lambda value: not value)
+    phases: list[PhaseSummary] = Field(default_factory=list, exclude_if=lambda value: not value)
     artifact_ids: list[str] = Field(default_factory=list)
     usage: Usage = Field(default_factory=Usage)
     debug_capabilities: list[Literal["events", "context", "state", "node_breakpoints"]] = Field(

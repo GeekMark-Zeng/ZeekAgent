@@ -37,7 +37,8 @@ async def test_standalone_workflow_agent_writes_only_when_its_node_permits(
     resolver = RunConfigurationResolver(runs.database, driver.settings)
 
     async def prepare(session, request):
-        return await resolver.prepare(session, request, conversation=False)
+        value = await resolver.prepare(session, request, conversation=False)
+        return value.model_copy(update={"task_scope_required": True})
 
     runs.prepare_configuration = prepare
     await accept(runs, session)
@@ -75,6 +76,12 @@ async def test_standalone_workflow_agent_writes_only_when_its_node_permits(
             "bindings": {},
             "tools": ["write_file"],
             "permission": permission,
+            "write_scope": {
+                "allow": [
+                    {"kind": "file", "path": "workflow.txt", "operations": ["create", "write"]}
+                ],
+                "deny": [],
+            },
             "prompt": "Write the requested workflow output file.",
         }
     )
@@ -127,5 +134,5 @@ async def test_standalone_workflow_agent_writes_only_when_its_node_permits(
         assert not target.exists()
         assert observed[-1]["content"] == "Writing is prohibited by frozen agent."
     assert config.agent_binding.definition.name == "zeekagent"
-    assert not config.task_scope_required
-    assert config.development_id is None
+    assert config.task_scope_required
+    assert config.development_id is not None

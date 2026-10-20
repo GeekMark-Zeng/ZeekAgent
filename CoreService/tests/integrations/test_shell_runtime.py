@@ -201,7 +201,7 @@ def test_clone_toolchain_grants_never_include_original_source(tmp_path, monkeypa
     clone.mkdir()
     runtime = tmp_path / "runtime"
     runtime.mkdir()
-    executable = runtime / "python.exe"
+    executable = runtime / "custom-tool.exe"
     executable.touch()
     scratch = tmp_path / "scratch"
     scratch.mkdir()

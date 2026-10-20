@@ -9,6 +9,10 @@ reviewed: 2026-10-19
 
 > **已过期（2026-10-19）**：本文保留旧 Build／UltraBuild 阶段的设计、实现或验收证据。ZeekAgent 现已统一为唯一执行体系，本文不能作为当前功能或执行规则。请以[新的设计与实现入口](../../design/architecture/agent-execution.md)为准。
 
+## 2026-10-21：会话与 workflow 共用完整 Agent
+
+新增原生 `create_zeek_agent`，动态角色与明确读取范围进入冻结任务合同；workflow 节点获得独立输入、文件范围占用、任务视图、验证与交付作用域。删除旧主图工厂及两份 workflow 任务补偿/注册路径。持久格式为 `current-10`；本条的当前机制与验证范围见[完整内核实现](../../implementation/core-service/create-zeek-agent.md)和[验证记录](../../verification/core-service/create-zeek-agent-2026-10-20.md)。
+
 ## 2026-10-19：统一执行体系并删除模式交接
 
 内置主 Agent 统一为 `zeekagent`，保留原 UltraBuild 的实际并行收益选择、通用任务合同、受控交付及验证机制。删除 Build 分支、模式设置与字段、交接 API、交接服务及其表，并移除模式临时执行权。普通归属、永久接管、任务约束及恢复继续使用原机制。数据格式为 `current-9`，用户授权初始化默认空库且不备份，不动项目工作区。88 篇旧模式说明明确标为过期，新设计、实现、接口及最终验证见[当前入口](../../START_HERE.md)。

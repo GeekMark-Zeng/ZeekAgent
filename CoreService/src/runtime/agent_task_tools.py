@@ -209,6 +209,15 @@ class TaskDelegation(TaskExecutor):
         binding = TaskExecutionBinding.model_validate(self.task_record.execution_binding)
         live = await current_permissions(self.parent.resolver, self.parent.run.session_id)
         for limit in (*binding.parent_permissions.limits("frozen parent"), *live.limits("live")):
+            if (
+                binding.service_verification
+                and self.task_record.managed_by == "verification"
+                and self.task_record.contract.purpose == "verification"
+                and limit.source == "frozen parent agent"
+            ):
+                # Formal read-only checks are service work, not a grant of the model's
+                # delegation tool. All live, session and ancestor ceilings still apply.
+                continue
             if limit.allowed_tools is not None and "start_agent_task" not in limit.allowed_tools:
                 raise ServiceError(
                     ErrorCode.PERMISSION_DENIED,
@@ -312,10 +321,13 @@ class AgentTaskTools:
             raise fenced_worker_error()
         await AgentTaskMailbox(self.repository).requeue_if_pending(connection, task)
 
-    def register(self) -> None:
+    def register(self, target: FileToolMiddleware | None = None, handlers: Any = None) -> None:
         from zeekagent.runtime.module_pipeline_tools import register_module_tools
 
-        register_module_tools(self.parent, self.module_pipeline)
+        target = target or self.parent
+        handlers = handlers or self
+        if target is self.parent:
+            register_module_tools(target, self.module_pipeline)
         capacity = Limits.model_validate(self.parent.configuration.limits).subagents_per_run
         specifications: list[
             tuple[
@@ -328,8 +340,11 @@ class AgentTaskTools:
             (
                 "start_agent_task",
                 AgentTaskContract,
-                self.start,
+                handlers.start,
                 "Start an independent bounded task and immediately return its durable handle. "
+                "Optionally describe its role with role_brief; role text never grants authority. "
+                "Request only necessary capabilities. read_paths uses explicit file/subtree "
+                "selectors; omission inherits the admitted view, [] forbids project reads. "
                 "Declare acceptance criteria, non-goals, dependencies and exact writable files. "
                 f"At most {capacity} child tasks run concurrently in this run, shared with "
                 "read-only specialists; excess tasks queue. Dispatch useful independent tasks "
@@ -341,7 +356,7 @@ class AgentTaskTools:
             (
                 "get_agent_tasks",
                 TaskListInput,
-                self.get,
+                handlers.get,
                 "List compact durable task status without copying child histories. "
                 "Supply task_ids to read complete contracts and delivery evidence before "
                 "accepting results; omit task_ids for a bounded summary of each task.",
@@ -349,7 +364,7 @@ class AgentTaskTools:
             (
                 "wait_agent_tasks",
                 TaskWaitInput,
-                self.wait,
+                handlers.wait,
                 "Wait for actionable task events after a durable cursor. In service-managed "
                 "runs, timeout_seconds=0 reads current events; a positive value opts into "
                 "durable waiting until an event or new user input, without model polling. "
@@ -358,7 +373,7 @@ class AgentTaskTools:
             (
                 "reply_agent_task",
                 TaskReplyInput,
-                self.reply,
+                handlers.reply,
                 (
                     "Accept a successful coordinator-owned task or resume its original owner "
                     "with focused feedback. Tasks marked managed_by=verification belong to the "
@@ -372,7 +387,7 @@ class AgentTaskTools:
             (
                 "cancel_agent_task",
                 TaskCancelInput,
-                self.cancel,
+                handlers.cancel,
                 "Cancel a task and settle its tools. Historical file ownership remains.",
             ),
         ]
@@ -380,7 +395,7 @@ class AgentTaskTools:
             (
                 "send_agent_task_message",
                 TaskMessageInput,
-                self.send_message,
+                handlers.send_message,
                 "Deliver a durable focused message to a queued, running or blocked task. "
                 "The original worker reads it at a safe boundary; file scope does not change.",
             )
@@ -392,13 +407,13 @@ class AgentTaskTools:
                 continue
             if any(
                 limit.allowed_tools is not None and name not in limit.allowed_tools
-                for limit in self.parent.frozen.limits("frozen")
+                for limit in target.frozen.limits("frozen")
             ):
                 continue
-            self.parent.external[name] = handler
-            self.parent.tools.append(
+            target.external[name] = handler
+            target.tools.append(
                 create_runtime_tool(
-                    coroutine=self.parent.executor(name),
+                    coroutine=target.executor(name),
                     name=name,
                     description=description,
                     args_schema=schema,
@@ -437,6 +452,7 @@ class AgentTaskTools:
             task.id,
             self.parent.files.root,
             task.contract.writable_paths,
+            scope_id=task.execution_binding.get("parent_invocation_id"),
         )
 
     async def accept_main(self, connection: AsyncConnection, task: AgentTask) -> None:
@@ -535,7 +551,11 @@ class AgentTaskTools:
             managed_by=managed_by,
             logical_key=call.logical_key,
         )
-        binding = await prepare_binding(execution_parent or self.parent, request)
+        binding = await prepare_binding(
+            execution_parent or self.parent,
+            request,
+            service_verification=managed_by == "verification",
+        )
         if self.parent.files is None and request.writable_paths:
             raise ServiceError(
                 ErrorCode.DEPENDENCY_UNAVAILABLE,

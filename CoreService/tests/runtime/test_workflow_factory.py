@@ -83,7 +83,7 @@ async def test_compilation_never_calls_models_and_native_context_dispatches_the_
     )
     assert result["workflow_output"] == {"text": "Factory result"}
     assert authorized and set(authorized) == {"version"}
-    assert len(context.agents) == 1
+    assert not context.agents  # Completed native runners are not retained in memory.
 
 
 async def test_external_nodes_refuse_execution_without_service_owned_context(execution):

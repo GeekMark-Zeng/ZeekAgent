@@ -61,6 +61,15 @@ class IntentStage:
         self.observer, self.scope, self.factory = observer, scope, factory
         self.settings = PipelineSettings.model_validate(configuration.pipeline)
 
+    async def record_phase(self, phase: PhaseSummary) -> None:
+        scope = self.configuration.execution_scope_id
+        if scope is not None:
+            await self.driver.journal.invocation_phase(
+                scope, self.run.id, self.run.generation, phase
+            )
+        else:
+            await self.driver.journal.phase(self.run.id, self.run.generation, phase)
+
     def direct(self, text: str) -> IntentDecision | None:
         if self.settings.intent == "off":
             reason = "Intent analysis was disabled by configuration."
@@ -193,9 +202,7 @@ class IntentStage:
             else:
                 direct = None
         if direct is not None:
-            await self.driver.journal.phase(
-                self.run.id,
-                self.run.generation,
+            await self.record_phase(
                 PhaseSummary(
                     phase="intent",
                     iteration=self.run.generation - 1,
@@ -206,9 +213,7 @@ class IntentStage:
                 ),
             )
             return {"intent": direct.model_dump(mode="json")}
-        await self.driver.journal.phase(
-            self.run.id,
-            self.run.generation,
+        await self.record_phase(
             PhaseSummary(phase="intent", iteration=self.run.generation - 1, status="started"),
         )
         binding = self.configuration.intent_binding or self.configuration.model_binding
@@ -338,9 +343,7 @@ class IntentStage:
             await observer.finalize(cancelled=not succeeded)
             current = await self.driver.runs.get(self.run.id)
             if current.status == "running" and current.generation == self.run.generation:
-                await self.driver.journal.phase(
-                    self.run.id,
-                    self.run.generation,
+                await self.record_phase(
                     PhaseSummary(
                         phase="intent",
                         iteration=self.run.generation - 1,

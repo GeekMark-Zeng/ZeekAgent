@@ -170,18 +170,16 @@ async def test_unknown_graph_failure_does_not_publish_exception_details(executio
     assert finished.payload["reason"] == "Graph execution failed."
 
 
-async def test_missing_credential_reaches_both_run_failure_and_model_attempt(execution):
-    runs, driver, session, requests, path, document = execution
+async def test_missing_credential_is_rejected_before_creating_a_run(execution):
+    runs, _, session, requests, path, document = execution
     document["providers"]["test"]["definition"]["credential_ref"] = "credential_missing"
     path.write_text(json.dumps(document), encoding="utf-8")
-    accepted = await accept(runs, session)
-    await driver.execute(await runs.claim("missing-credential"))
-    assert (await runs.get(accepted.id)).status == "failed"
-    attempts = await ExecutionReads(runs.database).page(
-        accepted.id, "attempts", limit=50, cursor=None, snapshot_cursor=None
-    )
-    errors = [item["error"] for item in attempts.items if item["kind"] in {"graph", "model"}]
-    assert len(errors) == 2
-    assert all(error["code"] == "credential_unavailable" for error in errors)
-    assert all(error["details"] == {"reason": "credential_missing"} for error in errors)
+    with pytest.raises(ServiceError) as rejected:
+        await accept(runs, session)
+    assert rejected.value.code.value == "credential_unavailable"
+    assert rejected.value.details == {
+        "reason": "credential_missing",
+        "configuration_required": "credential_ref",
+    }
+    assert await runs.claim("missing-credential") is None
     assert requests == []

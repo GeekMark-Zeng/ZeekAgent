@@ -200,10 +200,10 @@ async def test_tool_accompanying_progress_is_published_once_with_its_actual_tool
 async def test_checkpoint_resume_does_not_regenerate_or_duplicate_the_saved_reply(
     execution, tmp_path, monkeypatch, after_commit
 ):
-    from zeekagent.runtime import main_graph
+    from zeekagent.runtime import agent_execution
 
     session = await configure(execution, tmp_path, checks=[])
-    original = main_graph.publish_saved_reply
+    original = agent_execution.publish_saved_reply
     committed = False
     calls = 0
 
@@ -222,7 +222,7 @@ async def test_checkpoint_resume_does_not_regenerate_or_duplicate_the_saved_repl
         calls += 1
         return reply("The requested explanation is ready.")
 
-    monkeypatch.setattr(main_graph, "publish_saved_reply", crash_after_commit)
+    monkeypatch.setattr(agent_execution, "publish_saved_reply", crash_after_commit)
     transport(execution, respond)
     stopped = await start(execution, session)
     assert stopped.status == "failed"

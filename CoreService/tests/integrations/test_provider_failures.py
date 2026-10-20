@@ -39,7 +39,10 @@ async def test_missing_saved_credential_is_actionable_without_sending_a_request(
     diagnostic = execution_failure_diagnostic(caught.value)
     assert diagnostic.code == "credential_unavailable"
     assert "provider settings" in diagnostic.message
-    assert diagnostic.details == {"reason": "credential_missing"}
+    assert diagnostic.details == {
+        "reason": "credential_missing",
+        "configuration_required": "credential_ref",
+    }
     assert sent == []
     assert not transient_model_error(caught.value)
 

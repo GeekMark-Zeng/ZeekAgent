@@ -33,6 +33,11 @@ CAPABILITY_TOOLS = {
     "artifact_read": {"read_artifact"},
     "skill_read": {"use_skill"},
 }
+CAPABILITY_ENTRY_TOOLS = {
+    **CAPABILITY_TOOLS,
+    "file_edit": {"write_file", "edit_file", "delete_file"},
+    "validation": {"run_validation"},
+}
 
 
 async def execution_parent_id(parent: "FileToolMiddleware", identifier: str) -> str:
@@ -62,9 +67,28 @@ async def execution_parent_id(parent: "FileToolMiddleware", identifier: str) -> 
 
 
 async def prepare_binding(
-    parent: "FileToolMiddleware", contract: AgentTaskContract
+    parent: "FileToolMiddleware", contract: AgentTaskContract, *, service_verification: bool = False
 ) -> TaskExecutionBinding:
     configuration = parent.configuration
+    from zeekagent.domain.pipeline import PipelineSettings
+
+    verification_admission = (
+        service_verification
+        and configuration.workflow_parent
+        and contract.purpose == "verification"
+        and PipelineSettings.model_validate(configuration.pipeline).enabled
+        and PipelineSettings.model_validate(configuration.pipeline).verification.enabled
+    )
+    from zeekagent.runtime.workflow_scope import require_node_path
+
+    for path in contract.writable_paths:
+        require_node_path(
+            parent,
+            path,
+            "write"
+            if parent.files is not None and parent.files.target(path).exists()
+            else "create",
+        )
     root = configuration.agent_binding
     if (
         configuration.task_binding is not None
@@ -154,6 +178,22 @@ async def prepare_binding(
             tools &= set(limit.allowed_tools)
     if template is not None:
         tools &= set(template.definition.tools)
+    if contract.requested_capabilities is not None:
+        denied = [
+            capability
+            for capability in contract.requested_capabilities
+            if not (CAPABILITY_ENTRY_TOOLS[capability] & tools)
+        ]
+        if denied:
+            raise ServiceError(
+                ErrorCode.PERMISSION_DENIED,
+                "The requested task capabilities are outside the admitted parent authority.",
+                403,
+                details={
+                    "reason": "task_capability_denied",
+                    "capabilities": [str(item) for item in denied],
+                },
+            )
     permission = "workspace_full" if contract.purpose == "implementation" else "workspace_readonly"
     levels = ["workspace_readonly", "workspace_full", "full"]
     permission = min(
@@ -186,6 +226,25 @@ async def prepare_binding(
             "parent_invocation_id": parent.observer.invocation_id,
             "purpose": contract.purpose,
             "title": contract.title,
+            **({"role_brief": contract.role_brief} if contract.role_brief else {}),
+            **(
+                {"read_paths": [item.model_dump(mode="json") for item in contract.read_paths]}
+                if contract.read_paths is not None
+                else {}
+            ),
+            **(
+                {"requested_capabilities": contract.requested_capabilities}
+                if contract.requested_capabilities is not None
+                else {}
+            ),
+            "authority_digest": content_digest(
+                {
+                    "parent": root.model_dump(mode="json"),
+                    "permissions": configuration.tool_permissions,
+                    "live_limit": current.model_dump(mode="json"),
+                }
+            ),
+            **({"service_verification": True} if verification_admission else {}),
             "system_prompt": task_prompt(verification=contract.purpose == "verification")
             + (
                 "\n\nProfessional task guidance:\n" + template.definition.system_prompt

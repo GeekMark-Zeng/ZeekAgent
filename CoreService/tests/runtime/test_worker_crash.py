@@ -72,7 +72,10 @@ class CrashStream(httpx2.AsyncByteStream):
             ).json()["items"]
             if any(
                 message["role"] == "assistant"
-                and "Partial" in json.dumps(message["content_blocks"])
+                and (
+                    "Partial" in json.dumps(message["content_blocks"])
+                    or (mode == "stream" and message["status"] == "streaming")
+                )
                 for message in messages
             ):
                 os._exit(42)
@@ -315,7 +318,14 @@ async def test_hard_worker_exit_preserves_history_and_can_continue_same_run(tmp_
             ).json()["items"]
             if mode in {"stream", "delegate"}:
                 partial = [
-                    item for item in history if "Partial" in json.dumps(item["content_blocks"])
+                    item
+                    for item in history
+                    if "Partial" in json.dumps(item["content_blocks"])
+                    or (
+                        mode == "stream"
+                        and item["role"] == "assistant"
+                        and item["status"] == "failed"
+                    )
                 ]
                 assert len(partial) == 1 and partial[0]["status"] == "failed"
                 assert "Partial" not in json.dumps(requests[0]["messages"])

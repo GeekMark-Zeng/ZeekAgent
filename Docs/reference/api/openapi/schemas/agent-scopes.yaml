@@ -1,0 +1,66 @@
+FileScopeTarget:
+  additionalProperties: false
+  properties:
+    kind:
+      enum:
+      - file
+      - subtree
+      title: Kind
+      type: string
+    path:
+      title: Path
+      type: string
+  required:
+  - kind
+  - path
+  title: ScopeTarget
+  type: object
+FileScopeAllow:
+  additionalProperties: false
+  properties:
+    kind:
+      enum:
+      - file
+      - subtree
+      title: Kind
+      type: string
+    path:
+      title: Path
+      type: string
+    operations:
+      items:
+        enum:
+        - create
+        - write
+        - delete
+        type: string
+      maxItems: 3
+      minItems: 1
+      title: Operations
+      type: array
+  required:
+  - kind
+  - path
+  - operations
+  title: ScopeAllow
+  type: object
+AgentWriteScope:
+  additionalProperties: false
+  properties:
+    allow:
+      items:
+        $ref: ../openapi.yaml#/components/schemas/FileScopeAllow
+      maxItems: 256
+      title: Allow
+      type: array
+    deny:
+      items:
+        $ref: ../openapi.yaml#/components/schemas/FileScopeTarget
+      maxItems: 256
+      title: Deny
+      type: array
+  required:
+  - allow
+  - deny
+  title: WriteScope
+  type: object

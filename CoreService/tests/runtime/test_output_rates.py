@@ -227,7 +227,8 @@ async def test_output_rate_rejects_an_agent_from_another_run(app, observed):
         TurnCreate(
             input={"content_blocks": [{"type": "text", "text": "Another task"}]},
             busy_action="queue",
-            development_action="new",
+            development_action="continue",
+            development_id=run.development_id,
         ),
         "another-task",
     )

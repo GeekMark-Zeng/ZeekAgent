@@ -39,7 +39,9 @@ from zeekagent.integrations.models import (
     transient_model_error,
 )
 from zeekagent.persistence.connections import Connections
+from zeekagent.runtime.agent_execution import prepare_agent_execution
 from zeekagent.runtime.agent_policy import AgentDispatchGate, AgentPolicy
+from zeekagent.runtime.agent_runtime import AdmittedAgentRun, ZeekRuntime
 from zeekagent.runtime.context import ContextAssembler
 from zeekagent.runtime.context_compression_middleware import ContextCompressionMiddleware
 from zeekagent.runtime.context_limits import is_context_overflow
@@ -51,7 +53,6 @@ from zeekagent.runtime.file_tools import FileContextMiddleware, FileToolMiddlewa
 from zeekagent.runtime.graph_budgets import GraphStepBudgetExceeded, agent_config
 from zeekagent.runtime.history_preflight import HistoryPreflight
 from zeekagent.runtime.intent import IntentStage
-from zeekagent.runtime.main_graph import build_main_graph
 from zeekagent.runtime.mcp_content import McpResultLoader
 from zeekagent.runtime.memory_context import MemoryContextMiddleware
 from zeekagent.runtime.memory_tools import MemoryTools
@@ -65,6 +66,7 @@ from zeekagent.runtime.summary_runner import SummaryRunner
 from zeekagent.runtime.task_executor import TaskExecutor
 from zeekagent.runtime.verification_baseline import steered_baseline
 from zeekagent.runtime.verification_stage import VerificationStage
+from zeekagent.runtime.zeek_agent import create_zeek_agent
 
 StopReason = Literal["cancelled", "shutdown", "user_finished"]
 
@@ -245,6 +247,8 @@ class RunDriver:
         guided = False
         awaiting_children = False
         native_user_waiting = False
+        runtime: ZeekRuntime | None = None
+        admitted: AdmittedAgentRun | None = None
         waiting: Literal["waiting_input", "waiting_approval"] | None = None
         delegation: TaskExecutor | None = None
         delegations: list[TaskExecutor] = []
@@ -410,20 +414,26 @@ class RunDriver:
                             RepairRunner(delegation.parent, model, middleware, delegation.tasks),
                             VerificationExecutionRunner(delegation.parent, model, middleware),
                         )
-                    graph = build_main_graph(
+                    execution = prepare_agent_execution(
                         model,
                         run,
                         configuration,
                         self.journal,
                         observer,
                         assembler,
-                        self.connections.saver,
-                        self.connections.store,
                         middleware,
                         forced=forced,
                         intent_stage=intent_stage,
                         verification_stage=verification_stage,
                         task_coordinator=delegation.tasks if delegation is not None else None,
+                    )
+                    runtime = ZeekRuntime()
+                    admitted = await runtime.admit(execution)
+                    graph = create_zeek_agent(
+                        definition=configuration.agent_binding,
+                        runtime=runtime,
+                        checkpointer=self.connections.saver,
+                        store=self.connections.store,
                     )
                     graph_input: Any = {
                         "run_id": run.id,
@@ -455,10 +465,14 @@ class RunDriver:
                             self, run, configuration, observer, assembler, graph
                         )
                     graph_config = agent_config(graph_config)
+                    execution.initial.update(graph_input if isinstance(graph_input, dict) else {})
+                    if isinstance(graph_input, dict):
+                        graph_input = admitted.input
                     async with await graph.astream_events(
                         graph_input,
                         graph_config,
                         version="v3",
+                        context=admitted.context,
                     ) as stream:
                         control.stream = stream
                         monitor = asyncio.create_task(self._monitor(run, configuration, control))
@@ -513,6 +527,8 @@ class RunDriver:
         except BaseException as exc:
             error = exc
         finally:
+            if runtime is not None and admitted is not None:
+                runtime.release(admitted)
             for active_delegation in delegations:
                 if active_delegation.tasks is not None:
                     try:

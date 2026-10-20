@@ -5,9 +5,9 @@ from typing import Any
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.workflow_resources import WorkflowDependencies
 from zeekagent.domain.workflows import AgentNode, McpToolNode, SubgraphNode, WorkflowDocument
-from zeekagent.runtime.collaboration_policy import READ_TOOLS
+from zeekagent.runtime.collaboration_policy import COORDINATION_TOOLS, READ_TOOLS, WRITE_TOOLS
 
-WORKFLOW_READ_TOOLS = READ_TOOLS - {"git_log", "report_agent_blocked"}
+WORKFLOW_READ_TOOLS = READ_TOOLS - {"git_log", "report_agent_blocked", "publish_module_delivery"}
 
 
 async def validate_workflow_capabilities(
@@ -47,7 +47,10 @@ async def validate_workflow_capabilities(
                 details["required_capability"] = "controlled_external_effects"
             elif isinstance(node, AgentNode):
                 has_agents = True
-                unsupported = sorted(set(node.tools) - WORKFLOW_READ_TOOLS)
+                allowed = WORKFLOW_READ_TOOLS | COORDINATION_TOOLS | {"ask_user"}
+                if node.write_scope is not None:
+                    allowed |= WRITE_TOOLS
+                unsupported = sorted(set(node.tools) - allowed)
                 if unsupported or bindings.agent_mcp.get(name):
                     details.update(
                         required_capability="scoped_workflow_agent", unsupported_tools=unsupported

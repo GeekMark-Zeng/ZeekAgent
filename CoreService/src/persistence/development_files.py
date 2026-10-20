@@ -25,7 +25,13 @@ def overlaps(left: str, right: str) -> bool:
 
 
 async def reserve_paths(
-    connection: AsyncConnection, development_id: str, root: Path, keys: list[str], executor: str
+    connection: AsyncConnection,
+    development_id: str,
+    root: Path,
+    keys: list[str],
+    executor: str,
+    *,
+    scope_id: str | None = None,
 ) -> None:
     from zeekagent.persistence.file_ownership import root_key
 
@@ -35,6 +41,15 @@ async def reserve_paths(
     await require_no_opaque_process(connection, root)
     key = root_key(root)
     rows = (await connection.execute(select(development_file_reservations))).mappings().all()
+    from zeekagent.persistence.workflow_reservations import check_workflow_reservations
+
+    await check_workflow_reservations(
+        connection,
+        [row for row in rows if row["root_key"] == key],
+        keys,
+        executor,
+        scope_id,
+    )
     for path in keys:
         requested = absolute_key(key.rsplit(":", 2)[0], path)
         if any(
@@ -60,7 +75,13 @@ async def reserve_paths(
                     development_file_reservations.c.root_key == key,
                     development_file_reservations.c.path_key == path,
                 )
-                .values(executor=executor, version=existing["version"] + 1)
+                .values(
+                    executor=existing["executor"]
+                    if existing["executor"].startswith("workflow:")
+                    and not executor.startswith("workflow:")
+                    else executor,
+                    version=existing["version"] + 1,
+                )
             )
         else:
             await connection.execute(

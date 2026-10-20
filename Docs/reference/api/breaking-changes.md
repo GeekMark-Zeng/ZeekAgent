@@ -13,6 +13,10 @@ reviewed: 2026-10-16
 
 用户于 2026-09-13 要求：后续对 API 的破坏性变更必须单独记录。本文件从 rc.50 开始持续维护，不将“新增接口数量”作为兼容性证明。
 
+## 1.0.0-rc.89：完整 Agent 与节点作用域
+
+新增 `AgentTaskContract.role_brief/read_paths`、`AgentNode.write_scope`、`Invocation.input_snapshot_id/phases`，同步文件/子树范围模型。数据库为 `current-10`，会话图 `zeek-agent-v2`，workflow 编译器 `zeek.workflow.compiler/2`；旧数据库及检查点不提供兼容执行。接口未新增产品模式，也没有增加 Deep Agents 依赖。详见[实现说明](../../implementation/core-service/create-zeek-agent.md)。
+
 ## rc.87：删除旧 Token 配置字段与 current-8（2026-10-18）
 
 直接删除 ContextSettings.trigger_fraction、summary_max_output_tokens、summary_chunk_tokens，PipelineSettings.intent_max_output_tokens，以及 MemorySettings.max_injected_tokens。服务设置、工作区配置、新冻结配置、工作区导入／导出 schema 和桌面生成契约不再提供这些字段；提交旧字段包括 null 都作为不支持的配置返回 422。客户端须同步同版契约，没有旧字段别名、忽略或兼容期。仍为 163 个操作、123 条路径和 342 个模型。

@@ -1,6 +1,6 @@
 ---
-status: planned
-reviewed: 2026-10-20
+status: current
+reviewed: 2026-10-21
 ---
 
 # 可复用 ZeekAgent 与动态多 Agent 架构设计及实施方案
@@ -9,7 +9,7 @@ ZeekAgent 继续基于 LangChain 和 LangGraph 构建自己的 Agent。Deep Agen
 
 对外提供 `create_zeek_agent`，创建包含自主执行、动态协作、候选变更集成、质量验证、异常恢复和最终交付的完整 Agent。同一组件既服务普通会话，也作为 workflow 的 Agent 节点使用。主 Agent 可以在运行时定义工作角色和提出能力需求，权限由服务端准入并持续核对。
 
-本文替代[上一版 SDK 能力复用改造方案](deepagents-harness-migration.md)，是后续实现的统一设计入口，尚未实施。[当前执行体系](agent-execution.md)仍描述运行中的代码；[底层源码调查](../research/deepagents-source-comparison-2026-10-20.md)保留框架事实和实验边界。
+本文替代[上一版 SDK 能力复用改造方案](deepagents-harness-migration.md)，是已实施内核的设计合同。[具体实现与 Python 接入](../../implementation/core-service/create-zeek-agent.md)记录实际接口、保留边界及清理结果；[当前执行体系](agent-execution.md)描述会话行为；[底层源码调查](../research/deepagents-source-comparison-2026-10-20.md)保留框架事实和实验边界。
 
 ## 一 设计决定
 
@@ -85,25 +85,33 @@ ZeekAgent 要进一步支持的是：运行时确定工作角色、产生任务�
 
 ### 4.1 公开 API
 
-推荐首期公开接口如下。类型和方法是目标合同示例，不是当前可运行 API：
+公开工厂已实现。服务宿主先按现有机制接收 Run/Invocation、打开模型和受控工具，再构造本次 `AgentExecution`；这些资源不进入可缓存图闭包。下面省略宿主已有的资源准备代码：
 
 ```python
 from zeekagent import create_zeek_agent
+from zeekagent.runtime.agent_execution import prepare_agent_execution
+from zeekagent.runtime.agent_runtime import ZeekRuntime
 
+execution = prepare_agent_execution(
+    model, run, configuration, journal, observer, assembler, middleware,
+    intent_stage=intent_stage,
+    verification_stage=verification_stage,
+    task_coordinator=tasks,
+)
+runtime = ZeekRuntime()
+admitted = await runtime.admit(execution)
 agent = create_zeek_agent(
-    definition=agent_binding,
+    definition=configuration.agent_binding,
     runtime=runtime,
-    checkpointer=runtime.checkpointer,
-    store=runtime.store,
-    name="zeekagent",
+    checkpointer=managed_saver,
+    store=managed_store,
 )
-
-admitted = await runtime.admit(request, caller=caller)
-result = await agent.ainvoke(
-    admitted.input,
-    config=admitted.config,
-    context=admitted.context,
-)
+try:
+    result = await agent.ainvoke(
+        admitted.input, admitted.config, context=admitted.context,
+    )
+finally:
+    runtime.release(admitted)
 ```
 
 `create_zeek_agent` 返回原生 `CompiledStateGraph`，保留 `ainvoke`、streaming、状态查看和 LangGraph 恢复能力。它创建完整图，不执行模型请求，不创建数据库，不启动进程，不开始任务，也不隐式扩大权限。编译后的图可以复用；每次执行的身份、权限、模型资源和可变状态必须在独立运行上下文中。
@@ -111,11 +119,11 @@ result = await agent.ainvoke(
 | 参数或对象 | 职责 |
 |---|---|
 | `definition: AgentBinding` | 复用已解析的模型/工具/指导/来源声明；配置与工具声明只规定可请求上限，不能替代实时授权 |
-| `runtime: ZeekRuntime` | 组合现有模型、工具、上下文、任务、操作、质量、存储和事件服务；不依赖桌面 UI 或 HTTP 请求对象 |
+| `runtime: ZeekRuntime` | 管理服务持有的执行准入；`prepare_agent_execution` 组合现有执行服务，不依赖桌面 UI 或 HTTP 请求对象 |
 | `checkpointer` / `store` | 单独运行使用受管理的现有持久化；作为子图时继承宿主的受管理持久化，不创建第二份库 |
 | `name` | 诊断和编译身份；不是可由模型冒充的安全身份 |
-| `runtime.admit()` | 宿主完成用户/调用者授权、作用域冻结、Invocation 分配及恢复检查，返回不可由模型输入伪造的上下文 |
-| `AgentRunInput` | 用户任务、允许的输入及来源引用；不接受 permission、lease、delivery grant 等服务字段 |
+| `runtime.admit()` | 接收宿主已完成授权和 Invocation 分配的 `AgentExecution`，核对当前执行身份后签发上下文；它不替代用户准入，也不是模型工具 |
+| `AgentRunInput` | 仅包含任务文本；会话历史及 workflow 冻结输入由各自宿主映射，权限、来源、租约和交付授权保留在服务上下文 |
 | `AgentRunContext` | 服务拥有的执行作用域、依赖和取消信号，沿原生 runtime context 传递 |
 
 `ZeekRuntime` 是现有业务服务的组合入口，不是重新实现一个平台。首期交付仓库内可导入的公共 API，无需运行桌面客户端或本地 HTTP 服务，但必须有真实的存储、工具后端和授权策略；不能为了“一行调用”退回内存假回执或默认全盘权限。
@@ -213,7 +221,7 @@ effective_child_authority =
 
 对明确请求但没有权限的必需能力，返回准确差异和原因，不静默裁掉之后创建一个无法完成任务的子 Agent。模型可以缩小任务、换策略，或通过原提问渠道请求用户改变范围；超出授权的部分在真实决定到达前不执行。
 
-例如，用户已授权检查 `game/`，父任务也具有对应读取和隔离验证能力时，主 Agent 可以提出以下新角色。示例中的新增字段属于本方案，不是当前工具已支持的字段：
+例如，用户已授权检查 `game/`，父任务也具有对应读取和隔离验证能力时，主 Agent 可以提出以下新角色。下列新增字段已经由现有任务工具支持：
 
 ```json
 {
@@ -381,18 +389,17 @@ Agent 节点内部完成本节点的质量闭环；workflow 最后只核对新�
 
 以下路径是实施目标；新增模块只在职责需要时创建，所有源代码保持英文，每个代码文件不超过 1,500 行。
 
-### 10.1 新增的最小公开层
+### 10.1 已落地的最小公开层
 
 | 文件 | 内容 |
 |---|---|
-| `CoreService/src/agent/__init__.py`（新增） | 导出 `create_zeek_agent` 和必要公开输入/结果类型 |
-| `CoreService/src/agent/factory.py`（新增） | 编译完整执行图、注入 runtime 和原生持久化，不打开模型或执行任务 |
-| `CoreService/src/agent/contracts.py`（新增） | 公共输入、服务生成结果和作用域引用；复用已有 AgentBinding、任务和质量类型 |
-| `CoreService/src/agent/runtime.py`（新增） | 现有服务组合、调用准入和资源上下文；不重新实现数据库、调度器、权限或沙箱 |
-| `CoreService/src/__init__.py` | 导出公共入口，避免 import 时打开数据库、模型、桌面资源或执行网络请求 |
-| `CoreService/src/runtime/agent_assembly.py`（新增） | 私有的原生模型循环装配，供主执行、工作任务、修复、轻量最终调用等使用 |
+| `CoreService/src/__init__.py` | 延迟导出 `create_zeek_agent`，导入不打开数据库、模型或桌面资源 |
+| `CoreService/src/runtime/zeek_agent.py` | 公共输入/结果类型和完整原生图工厂，构图不启动资源 |
+| `CoreService/src/runtime/agent_runtime.py` | `ZeekRuntime`、每次调用的资源组合与服务准入 |
+| `CoreService/src/runtime/agent_execution.py` | 将上下文、实现、结算、验收及交付服务绑定到当前调用 |
+| `CoreService/src/runtime/agent_invocation.py` | 提取共用的 Invocation、Attempt、观察、失败结算及恢复生命周期 |
 
-不再创建一套通用插件总线、远程 Agent Server 或独立 Agent SDK 项目。先在当前包内建立清楚的公共边界，后续有真实发布需求时再讨论拆包。
+实际实施复用 `runtime` 目录，没有另建方案早期提出的 `agent/` 目录或独立 SDK 项目。完整图结构只维护一份；工作任务、修复和轻量输出因合同不同仍使用各自小型原生循环，共享原有中间件、安全执行服务及生命周期，不额外制造只有转发作用的 `agent_assembly.py`。
 
 ### 10.2 动态角色和安全
 
@@ -410,10 +417,10 @@ Agent 节点内部完成本节点的质量闭环；workflow 最后只核对新�
 
 | 当前文件/范围 | 保留、重构或删除 |
 |---|---|
-| `runtime/main_graph.py` | 提取为完整、作用域化执行图；去除根会话对象闭包，保留自主实现、结算、验证、修复与交付 |
-| `runtime/driver.py` | 保留顶层运行接收、取消、恢复和流；改为调用公共 factory，移除重复图/中间件构造 |
-| `runtime/file_tools.py` | 拆出工具注册和受控转发；删除重复描述/Schema 装配，保留实际副作用服务 |
-| `runtime/task_executor.py`、`repair.py`、`verification_execution.py` | 删除重复 `create_agent` 装配；共享私有执行原语，不让所有辅助调用都启动完整主图 |
+| `runtime/main_graph.py` | 已删除；完整图在 `zeek_agent.py`，调用级服务绑定在 `agent_execution.py`；编译图不缓存根会话对象 |
+| `runtime/driver.py` | 保留顶层运行接收、资源/中间件装配、取消和恢复；完整执行改为调用公共 factory |
+| `runtime/file_tools.py` | 保留统一工具注册与副作用服务；补充节点范围及私有视图边界 |
+| `runtime/task_executor.py`、`repair.py`、`verification_execution.py` | 工作任务生命周期提取到 `agent_invocation.py`；修复/轻量调用保留不同合同的原生循环，不递归开启完整验收 |
 | `runtime/workflow_agents.py` | 删除 `WorkflowAgentRunner` 继承 TaskExecutor 的专用执行路径，改为完整图的输入/输出/身份适配 |
 | `runtime/workflow_context.py` | 不再以列表堆积独立 TaskExecutor 实例；使用节点作用域、共享 runtime 和原取消/事件管理 |
 | `runtime/workflow_task_gate.py` | 原任务结算和无进展保护移入通用图后，删除该文件和英文 HumanMessage 补偿回跳；不是删除结算门禁 |
@@ -450,7 +457,7 @@ Agent 节点内部完成本节点的质量闭环；workflow 最后只核对新�
 
 P2 的权限合同可在 P1 接口稳定后独立推进；P3 必须等待节点作用域和授权合同明确。持久格式、同一注册入口和共享状态的修改串行集成；不能为了并行开发破坏文件归属。
 
-本轮只输出方案。实施时仍按影响范围验证，每个完成的逻辑改动自动提交，不创建或切换分支，不推送远程。
+本方案已进入实现并落地到共享内核。实际验证按影响范围执行，每个完成的逻辑改动自动提交，不创建或切换分支，不推送远程。
 
 ## 十二 验证与验收
 

@@ -203,7 +203,7 @@ async def test_guidance_arriving_during_retrieval_is_applied_before_model_dispat
     assert response.status_code == 202
     release.set()
     final = await wait_status(client, run["id"], {"succeeded", "failed"})
-    assert final["status"] == "succeeded" and final["generation"] == 2
+    assert final["status"] == "succeeded" and final["generation"] == 1
     assert len(probe.requests) == 1
     assert "Rust memory for the revised objective." in json.dumps(probe.requests[0])
 

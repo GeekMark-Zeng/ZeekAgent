@@ -5,7 +5,7 @@ reviewed: 2026-10-19
 
 # 唯一执行体系的 API 与数据变更
 
-适用版本：OpenAPI `1.0.0-rc.88`、开发数据库 `current-9`。ZeekAgent 使用唯一主 Agent，不再接收或返回 Build/UltraBuild 模式配置。
+适用版本：OpenAPI `1.0.0-rc.89`、开发数据库 `current-10`。ZeekAgent 使用唯一主 Agent，不再接收或返回 Build/UltraBuild 模式配置。
 
 ## 删除的操作
 

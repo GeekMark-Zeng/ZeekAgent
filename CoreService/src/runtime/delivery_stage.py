@@ -13,9 +13,7 @@ from zeekagent.domain.runs import Run
 from zeekagent.domain.serialization import canonical_json
 from zeekagent.runtime.conversation_guidance import STRATEGY_GUIDANCE
 
-WorkflowStage = Literal[
-    "implementation", "verification", "repair", "delivery", "complete"
-]
+WorkflowStage = Literal["implementation", "verification", "repair", "delivery", "complete"]
 
 
 @dataclass(frozen=True)
@@ -36,7 +34,9 @@ class WorkflowStageState(AgentState[Any]):
     zeek_delivery: NotRequired[dict[str, Any] | None]
 
 
-def authorize_delivery(state: dict[str, Any], run: Run, *, tasks_required: bool) -> dict[str, Any]:
+def authorize_delivery(
+    state: dict[str, Any], run: Run, *, tasks_required: bool, scope_id: str | None = None
+) -> dict[str, Any]:
     """Only an executed, settled workflow can issue authority for this generation."""
     if not state.get("execution_finished") or (
         tasks_required and not state.get("task_boundary_passed")
@@ -50,12 +50,15 @@ def authorize_delivery(state: dict[str, Any], run: Run, *, tasks_required: bool)
         "run_id": run.id,
         "generation": run.generation,
         "config_digest": run.config_digest,
+        "scope_id": scope_id or run.id,
         "verification_status": status,
         "user_ended": bool(state.get("zeek_finish_input_id")),
     }
 
 
-def require_delivery(state: dict[str, Any], run: Run) -> dict[str, Any]:
+def require_delivery(
+    state: dict[str, Any], run: Run, *, scope_id: str | None = None
+) -> dict[str, Any]:
     authority = state.get("zeek_delivery")
     if state.get("zeek_workflow_stage") != "delivery" or not isinstance(authority, dict):
         raise delivery_error("Final delivery has not been authorized by the workflow.")
@@ -65,6 +68,7 @@ def require_delivery(state: dict[str, Any], run: Run) -> dict[str, Any]:
             "run_id": run.id,
             "generation": run.generation,
             "config_digest": run.config_digest,
+            "scope_id": scope_id or run.id,
         }.items()
     ):
         raise delivery_error("Final delivery authority belongs to another execution generation.")
@@ -88,8 +92,11 @@ class WorkflowStageMiddleware(AgentMiddleware[WorkflowStageState, Any]):
         run: Run,
         stage: Literal["implementation", "repair", "delivery"],
         guard: Callable[[], Awaitable[None]] | None = None,
+        *,
+        scope_id: str | None = None,
     ) -> None:
         self.run, self.stage, self.guard = run, stage, guard
+        self.scope_id = scope_id or run.id
 
     async def awrap_model_call(
         self,
@@ -97,12 +104,15 @@ class WorkflowStageMiddleware(AgentMiddleware[WorkflowStageState, Any]):
         handler: Callable[[ModelRequest[Any]], Awaitable[ModelResponse[Any]]],
     ) -> ModelResponse[Any]:
         authority = (
-            require_delivery(dict(request.state), self.run) if self.stage == "delivery" else {}
+            require_delivery(dict(request.state), self.run, scope_id=self.scope_id)
+            if self.stage == "delivery"
+            else {}
         )
         if self.guard is not None:
             await self.guard()
         view = {
             "stage": self.stage,
+            "scope_id": self.scope_id,
             "delivery_allowed": self.stage == "delivery",
             "verification_status": authority.get("verification_status", "pending"),
             "strategy_owner": "main_agent",

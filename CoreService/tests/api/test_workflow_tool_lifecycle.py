@@ -4,11 +4,9 @@ import json
 
 import pytest
 
+from tests.api import test_run_execution as runs
 from tests.api.test_run_execution import create_turn, wait_status
 from tests.api.test_run_execution import running_service as running_service
-from tests.api.test_run_execution import (
-    test_steering_is_applied_at_the_next_boundary_and_creates_a_new_generation as ordinary_steering,
-)
 from tests.api.test_run_workflow_tool import workflow_tool_api as workflow_tool_api
 from tests.api.test_run_workflow_tool import workflow_tool_service
 from tests.api.test_workflow_conversion import document as document
@@ -74,10 +72,11 @@ async def test_workflow_catalog_does_not_change_ordinary_steering_generations(
 ):
     _, client, *_ = running_service
     assert (await create(client, approval_document, enabled=True)).status_code == 201
-    await ordinary_steering(running_service)
+    selected = runs.test_steering_applies_at_the_next_boundary_without_changing_execution_identity
+    await selected(running_service)
 
 
-async def test_guidance_after_workflow_completion_starts_a_new_generation(workflow_tool_api):
+async def test_guidance_after_workflow_completion_preserves_execution_identity(workflow_tool_api):
     app, client, session, workflow, requests = workflow_tool_api
     accepted = (await create_turn(client, session["id"], "post-workflow-guide")).json()
     run = await wait_status(client, accepted["run_id"], {"waiting_input", "failed"})
@@ -101,7 +100,7 @@ async def test_guidance_after_workflow_completion_starts_a_new_generation(workfl
     await answer(client, run["id"], question["id"], "COMPLETED ONCE")
     finished = await wait_status(client, run["id"], {"succeeded", "failed", "recovery_required"})
     assert finished["status"] == "succeeded", finished
-    assert finished["generation"] == run["generation"] + 1
+    assert finished["generation"] == run["generation"]
     assert "AFTER COMPLETION" in str(requests[-1]["messages"])
     progress = await events(app, run["id"])
     assert (

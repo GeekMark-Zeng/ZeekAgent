@@ -72,6 +72,8 @@ async def claim_files(
     task_id: str,
     root: Path,
     paths: list[str],
+    *,
+    scope_id: str | None = None,
 ) -> None:
     keys = [(path, exact_path(root, path)) for path in paths]
     if len({key for _, key in keys}) != len(keys):
@@ -87,7 +89,9 @@ async def claim_files(
         row = indexed.get(key)
         if row is not None and (row["task_id"] != task_id or row["main_takeover"]):
             raise conflict("This file already belongs to another task or was taken over by main.")
-    await reserve_paths(connection, development_id, root, [key for _, key in keys], task_id)
+    await reserve_paths(
+        connection, development_id, root, [key for _, key in keys], task_id, scope_id=scope_id
+    )
     for path, key in keys:
         if key not in indexed:
             await connection.execute(
@@ -184,6 +188,7 @@ async def require_write(
     invocation_id: str | None = None,
     epoch: int | None = None,
     recursive: bool = False,
+    coordinator_scope_id: str | None = None,
 ) -> None:
     if recursive:
         if task_id is not None:
@@ -213,7 +218,13 @@ async def require_write(
             raise conflict("The task's file write lease is no longer valid.")
     elif any(row["active"] or not row["main_takeover"] for row in selected):
         raise conflict("Resume the original file owner or explicitly take over the settled task.")
-    await reserve_paths(connection, development_id, root, [key], task_id or "main")
+    await reserve_paths(
+        connection,
+        development_id,
+        root,
+        [key],
+        task_id or ("workflow:" + coordinator_scope_id if coordinator_scope_id else "main"),
+    )
 
 
 async def has_active_files(connection: AsyncConnection, development_id: str, root: Path) -> bool:

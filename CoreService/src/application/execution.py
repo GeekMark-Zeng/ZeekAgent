@@ -451,6 +451,53 @@ class ExecutionJournal:
                 ),
             )
 
+    async def invocation_phase(
+        self, invocation_id: str, run_id: str, generation: int, phase: PhaseSummary
+    ) -> None:
+        from zeekagent.application.phase_timings import phase_timing, without_timing
+
+        async with self.database.transaction() as transaction:
+            run = run_record(await run_row(transaction.connection, run_id))
+            require_running(run, generation)
+            invocation = await get_invocation(transaction.connection, invocation_id)
+            if (invocation.run_id, invocation.generation) != (run_id, generation):
+                raise ServiceError(
+                    ErrorCode.RUN_GENERATION_CONFLICT, "The phase belongs to another scope.", 409
+                )
+            phase = without_timing(phase).model_copy(update={"generation": generation})
+            previous = next(
+                (
+                    item
+                    for item in invocation.phases
+                    if (item.phase, item.iteration) == (phase.phase, phase.iteration)
+                ),
+                None,
+            )
+            if previous is not None and without_timing(previous) == phase:
+                return
+            measured = await phase_timing(
+                transaction.connection,
+                run_id,
+                generation,
+                phase,
+                previous,
+                self.phase_clock(),
+                invocation_id=invocation_id,
+            )
+            await self._save_invocation(
+                transaction,
+                invocation.model_copy(
+                    update={
+                        "phases": [
+                            item
+                            for item in invocation.phases
+                            if (item.phase, item.iteration) != (phase.phase, phase.iteration)
+                        ]
+                        + [measured],
+                    }
+                ),
+            )
+
     async def phase(self, run_id: str, generation: int, phase: PhaseSummary) -> Run:
         from zeekagent.application.phase_timings import phase_timing, without_timing
 

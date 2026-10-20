@@ -35,7 +35,9 @@ from zeekagent.persistence.workspace_capture import CapturedTree, StableCapture
 from zeekagent.persistence.workspace_git import CaptureControl, Repository
 
 
-async def mutated_paths(database: Database, copy_id: str) -> tuple[str, ...]:
+async def mutated_paths(
+    database: Database, copy_id: str, *, invocation_id: str | None = None
+) -> tuple[str, ...]:
     async with database.engine.connect() as connection:
         values = (
             (
@@ -46,6 +48,14 @@ async def mutated_paths(database: Database, copy_id: str) -> tuple[str, ...]:
                         ].as_string()
                         == copy_id,
                         operations.c.status.in_(["running", "unknown", "succeeded"]),
+                        *(
+                            [
+                                operations.c.snapshot_json["invocation_id"].as_string()
+                                == invocation_id
+                            ]
+                            if invocation_id is not None
+                            else []
+                        ),
                     )
                 )
             )

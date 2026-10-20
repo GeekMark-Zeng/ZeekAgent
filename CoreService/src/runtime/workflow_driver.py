@@ -81,6 +81,7 @@ class WorkflowIteration:
         guided = False
         paused = False
         terminated = False
+        awaiting_children = False
         node_events = None
 
         async def authorize(version_id: str) -> None:
@@ -200,8 +201,15 @@ class WorkflowIteration:
                         await context.consume(dict(event))
                     if control.reason is None:
                         await stream.output()
-                        await driver.processes.wait_run(run.id)
-                        await parent.capture_boundary()
+                        saved = await graph.aget_state(graph_config)
+                        awaiting_children = bool(saved.interrupts) and all(
+                            isinstance(item.value, dict)
+                            and item.value.get("kind") == "agent_tasks_wait"
+                            for item in saved.interrupts
+                        )
+                        if not saved.interrupts:
+                            await driver.processes.wait_run(run.id)
+                            await parent.capture_boundary()
         except WorkflowTerminated:
             terminated = True
         except SteeringBoundary:
@@ -213,7 +221,8 @@ class WorkflowIteration:
         except BaseException as failure:
             error = failure
         finally:
-            await driver.processes.stop_run(run.id)
+            if not (awaiting_children or guided):
+                await driver.processes.stop_run(run.id)
             if monitor is not None:
                 monitor.cancel()
                 with suppress(asyncio.CancelledError):
@@ -233,17 +242,18 @@ class WorkflowIteration:
                     and checkpoint is not None
                 ):
                     if checkpoint.interrupts:
-                        await publish_mcp_questions(driver.inputs, run, checkpoint.interrupts)
-                        await publish_questions(driver.inputs, run, checkpoint.interrupts)
-                        waiting = (
-                            "waiting_approval"
-                            if any(
-                                isinstance(item.value, dict)
-                                and item.value.get("kind") == "approval"
-                                for item in checkpoint.interrupts
+                        if not awaiting_children:
+                            await publish_mcp_questions(driver.inputs, run, checkpoint.interrupts)
+                            await publish_questions(driver.inputs, run, checkpoint.interrupts)
+                            waiting = (
+                                "waiting_approval"
+                                if any(
+                                    isinstance(item.value, dict)
+                                    and item.value.get("kind") == "approval"
+                                    for item in checkpoint.interrupts
+                                )
+                                else "waiting_input"
                             )
-                            else "waiting_input"
-                        )
                     elif checkpoint.next:
                         paused = True
                     elif "workflow_output" in checkpoint.values:
@@ -259,6 +269,13 @@ class WorkflowIteration:
                 )
                 error.__cause__ = failure
             cancelled = control.reason is not None or guided
+            if not (awaiting_children or guided):
+                if waiting or paused:
+                    await driver.task_scheduler.suspend(run.id, reason="parent_waiting")
+                else:
+                    await driver.task_scheduler.release(
+                        run.id, cancelled=bool(error or cancelled or terminated)
+                    )
             if node_events is not None:
                 await node_events.finalize(
                     "cancelled" if cancelled else "waiting" if paused or waiting else "failed"
@@ -277,9 +294,10 @@ class WorkflowIteration:
                 if error
                 else None,
             )
-            await driver.journal.finish_invocation(
-                invocation.id, "waiting_input" if paused else waiting or status
-            )
+            if not awaiting_children:
+                await driver.journal.finish_invocation(
+                    invocation.id, "waiting_input" if paused else waiting or status
+                )
             if resume is not None:
                 await consume_continuation(driver.runs.database, run.id)
             if paused:
@@ -295,7 +313,15 @@ class WorkflowIteration:
                 "The workflow was terminated by its declared policy or user decision.",
                 409,
             )
-        return "guided" if guided else "paused" if paused else waiting or control.reason
+        return (
+            "guided"
+            if guided
+            else "awaiting_children"
+            if awaiting_children
+            else "paused"
+            if paused
+            else waiting or control.reason
+        )
 
     async def publish_output(
         self, run: Run, invocation_id: str, attempt_id: str, output: Any

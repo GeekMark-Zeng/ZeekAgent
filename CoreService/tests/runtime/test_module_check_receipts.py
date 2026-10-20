@@ -6,7 +6,7 @@ import pytest
 from sqlalchemy import select, update
 
 from tests.runtime.test_driver import execution as execution
-from tests.runtime.test_module_check_recovery import add_effect, cancel_for_handoff
+from tests.runtime.test_module_check_recovery import add_effect, cancel_for_shutdown
 from tests.runtime.test_module_check_recovery import recovery as recovery
 from tests.runtime.test_module_pipeline_runtime import pipeline as pipeline
 from zeekagent.domain.agent_tasks import AgentTaskContract
@@ -23,7 +23,7 @@ from zeekagent.runtime.task_bindings import prepare_binding
 @pytest.fixture
 async def retained_check(recovery):
     process_id = await add_effect(recovery, process_status="exited")
-    await cancel_for_handoff(recovery)
+    await cancel_for_shutdown(recovery)
     decision = await retryable_check(recovery.parent, recovery.record, recovery.task)
     assert decision.allowed and decision.settled_process_ids == (process_id,)
     contract = AgentTaskContract(

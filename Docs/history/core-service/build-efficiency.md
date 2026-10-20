@@ -39,7 +39,7 @@ Source: `CoreService/docs/implementation/build-efficiency.md`.
 
 ### 当前 LangGraph 节点流程
 
-以下是启用默认 pipeline、没有显式指定专家时的实际主图。节点名对应 [main_graph.py](../../../CoreService/src/runtime/main_graph.py)。
+以下是启用默认 pipeline、没有显式指定专家时的实际主图。节点名对应 [main_graph.py](../../../CoreService/src/runtime/zeek_agent.py)。
 
 ```mermaid
 flowchart TD

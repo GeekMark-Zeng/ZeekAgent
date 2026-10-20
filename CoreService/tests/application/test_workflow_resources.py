@@ -25,7 +25,7 @@ def test_immutable_version_roundtrips_without_turning_omitted_fields_into_explic
         document=WorkflowDocument.model_validate(document),
         document_digest="sha256:" + "a" * 64,
         compiled_graph_digest="sha256:" + "b" * 64,
-        compiler_version="zeek.workflow.compiler/1",
+        compiler_version="zeek.workflow.compiler/2",
         resource_digests={},
     )
     payload = version.model_dump(mode="json", by_alias=True)

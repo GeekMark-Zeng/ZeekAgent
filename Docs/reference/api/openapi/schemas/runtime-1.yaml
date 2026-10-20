@@ -858,6 +858,29 @@ Invocation:
         type: string
       title: Debug Capabilities
       type: array
+    input_snapshot_id:
+      anyOf:
+      - minLength: 1
+        type: string
+      - type: 'null'
+      default: null
+      title: Input Snapshot Id
+    output_snapshot_id:
+      anyOf:
+      - minLength: 1
+        type: string
+      - type: 'null'
+      default: null
+      title: Output Snapshot Id
+    output_integrated:
+      type: boolean
+      default: false
+      title: Output Integrated
+    phases:
+      items:
+        $ref: ../openapi.yaml#/components/schemas/PhaseSummary
+      title: Phases
+      type: array
   required:
   - id
   - created_at

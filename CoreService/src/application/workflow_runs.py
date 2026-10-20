@@ -90,7 +90,7 @@ class WorkflowRunService:
             return configuration.model_copy(
                 update={
                     "task_scope_required": any(
-                        node.type == "agent" and "start_agent_task" in node.tools
+                        node.type == "agent"
                         for child, _ in registry.values()
                         for node in child.document.nodes.values()
                     ),

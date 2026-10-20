@@ -17,15 +17,20 @@ from zeekagent.runtime.model_observer import ModelObserver, public_blocks
 from zeekagent.runtime.policy import SteeringBoundary
 
 
-async def publish_saved_reply(state: dict[str, Any], run: Run, observer: ModelObserver) -> None:
+async def publish_saved_reply(
+    state: dict[str, Any], run: Run, observer: ModelObserver, *, scope_id: str | None = None
+) -> None:
     """Reuse the original reply without another generation or completed tool replay."""
-    require_delivery(state, run)
+    require_delivery(state, run, scope_id=scope_id)
     candidate = next(
         (
             item
             for item in reversed(state["messages"])
             if isinstance(item, AIMessage)
-            and not item.tool_calls
+            and (
+                not item.tool_calls
+                or (scope_id is not None and state.get("structured_response") is not None)
+            )
             and not item.invalid_tool_calls
             and item.additional_kwargs.get("zeek_workflow_stage") in {"implementation", "repair"}
         ),
@@ -49,7 +54,11 @@ async def publish_saved_reply(state: dict[str, Any], run: Run, observer: ModelOb
         # The source attempt is stable across a crash between publication and checkpointing.
         # Query and insert share the database's serialized write transaction.
         original = await latest_message(transaction.connection, source)
-        if original.attempt_id != attempt_id or original.turn_id != run.turn_id:
+        if (
+            original.attempt_id != attempt_id
+            or original.turn_id != run.turn_id
+            or original.invocation_id != observer.invocation_id
+        ):
             raise delivery_error("The saved reply does not belong to this task.")
         existing = [
             block.model_dump(mode="json", exclude={"block_id"}) for block in original.content_blocks

@@ -57,7 +57,7 @@ async def test_restarted_run_recovers_questions_and_approval_after_sse_expiry(tm
     target = tmp_path / "new.txt"
     definition = binding("openai_chat").provider.model_dump(mode="json")
     definition["model_profiles"][0]["context_window_tokens"] = (
-        16384 + definition["model_profiles"][0]["max_output_tokens"]
+        32768 + definition["model_profiles"][0]["max_output_tokens"]
     )
     (data / "config.yaml").write_text(
         json.dumps(

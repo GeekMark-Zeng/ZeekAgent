@@ -16,6 +16,7 @@ from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.models import Diagnostic, PositiveInt, StrictModel
 from zeekagent.domain.operations import Digest
 from zeekagent.domain.resources import NonemptyString, _nonnullable_schema
+from zeekagent.domain.task_constraints import WriteScope
 
 Permission = Literal["workspace_readonly", "workspace_full", "full"]
 JsonObject = dict[str, JsonValue]
@@ -68,7 +69,14 @@ class NodeFields(StrictModel):
     def optional_fields_are_not_null(cls, value: object) -> object:
         if isinstance(value, dict) and any(
             name in value and value[name] is None
-            for name in ("permission", "timeout_seconds", "on_error", "output_schema", "join")
+            for name in (
+                "permission",
+                "timeout_seconds",
+                "on_error",
+                "output_schema",
+                "join",
+                "write_scope",
+            )
         ):
             raise ValueError("Optional node configuration cannot be explicitly null.")
         return value
@@ -81,6 +89,9 @@ class AgentNode(NodeFields):
     model_ref: str | None
     tools: list[str]
     prompt: str = ""
+    write_scope: WriteScope | None = Field(
+        default=None, exclude_if=lambda value: value is None, json_schema_extra=_nonnullable_schema
+    )
 
 
 class BranchRule(StrictModel):

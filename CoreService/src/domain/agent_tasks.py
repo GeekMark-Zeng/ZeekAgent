@@ -7,6 +7,7 @@ from pydantic import Field, field_validator, model_validator
 from zeekagent.domain.models import StrictModel
 from zeekagent.domain.module_pipeline import PlanId
 from zeekagent.domain.resources import InputImageBlock
+from zeekagent.domain.task_constraints import ScopeTarget
 
 TaskStatus = Literal[
     "queued",
@@ -30,6 +31,18 @@ TaskCapability = Literal[
 class AgentTaskContract(StrictModel):
     title: Annotated[str, Field(min_length=1, max_length=160)]
     purpose: TaskPurpose
+    role_brief: str = Field(
+        default="",
+        max_length=4096,
+        exclude_if=lambda value: not value,
+        description="Task guidance only. It cannot grant authority or change policy.",
+    )
+    read_paths: list[ScopeTarget] | None = Field(
+        default=None,
+        max_length=256,
+        exclude_if=lambda value: value is None,
+        description="Restrict the fixed input view. Omit to inherit it; [] grants no file reads.",
+    )
     template_ref: Annotated[str, Field(min_length=1, max_length=512)] | None = None
     requested_capabilities: list[TaskCapability] | None = Field(default=None, max_length=6)
     task: Annotated[str, Field(min_length=1, max_length=32768)]
@@ -53,6 +66,14 @@ class AgentTaskContract(StrictModel):
             raise ValueError("Analysis and verification tasks are read-only.")
         if self.purpose == "implementation" and not self.writable_paths:
             raise ValueError("Implementation tasks require exact writable files.")
+        if self.read_paths is not None:
+            if len({(item.kind, item.path) for item in self.read_paths}) != len(self.read_paths):
+                raise ValueError("Read scope targets must be unique.")
+            if any(
+                not any(item.matches(path) for item in self.read_paths)
+                for path in self.writable_paths
+            ):
+                raise ValueError("Writable files must be included in the explicit read scope.")
         if self.requested_capabilities is not None:
             if len(set(self.requested_capabilities)) != len(self.requested_capabilities):
                 raise ValueError("Requested capabilities must be unique.")

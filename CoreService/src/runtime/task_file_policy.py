@@ -356,8 +356,11 @@ async def prepare_read_view(tools: "FileToolMiddleware") -> TaskReadView | None:
             tools.instructions.root = private_view.files.root
         return private_view
     workspace = tools.files
+    from zeekagent.runtime.workflow_scope import CoordinatorReadView
+
+    view_type = CoordinatorReadView if configuration.workflow_parent else TaskReadView
     view = await owned_thread(
-        lambda: TaskReadView(
+        lambda: view_type(
             workspace,
             store,
             manifest,
@@ -473,6 +476,13 @@ async def authorize_task_tool(
     publication_owner: Any = None,
 ) -> None:
     configuration = tools.configuration
+    from zeekagent.runtime.workflow_scope import guard_node_effect
+
+    guard_node_effect(tools, name, arguments)
+    if configuration.task_binding is not None:
+        from zeekagent.runtime.task_read_scope import require_task_read
+
+        require_task_read(configuration.task_binding, name, arguments)
 
     scoped_command = (
         name == "run_shell"
@@ -556,7 +566,11 @@ async def authorize_task_tool(
                 "This helper cannot run tools that bypass task file isolation.",
                 403,
             )
-        if name in WRITE_TOOLS and configuration.delegation_task_id is None:
+        if (
+            name in WRITE_TOOLS
+            and configuration.delegation_task_id is None
+            and not (configuration.workflow_parent and configuration.execution_scope_id)
+        ):
             raise ServiceError(
                 ErrorCode.PERMISSION_DENIED,
                 "Writable helpers require an admitted development task.",
@@ -655,6 +669,9 @@ async def authorize_task_tool(
                     invocation_id=tools.observer.invocation_id,
                     epoch=configuration.delegation_epoch,
                     recursive=name == "delete_directory",
+                    coordinator_scope_id=configuration.execution_scope_id
+                    if configuration.workflow_parent
+                    else None,
                 )
         elif scoped_command and not child:
             # Completed commands only replay receipts here. Pending publication checks

@@ -340,4 +340,7 @@ export interface Schemas {
   ModulePipelineState: import("./models/ModulePipelineState").ModulePipelineState;
   DelegationPolicy: import("./models/DelegationPolicy").DelegationPolicy;
   CommandInput: import("./models/CommandInput").CommandInput;
+  FileScopeTarget: import("./models/FileScopeTarget").FileScopeTarget;
+  FileScopeAllow: import("./models/FileScopeAllow").FileScopeAllow;
+  AgentWriteScope: import("./models/AgentWriteScope").AgentWriteScope;
 }

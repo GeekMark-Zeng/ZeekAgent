@@ -139,7 +139,7 @@ Build、UltraBuild 和工作流 Run 不再设置累计活动时长上限，任�
 
 | 入口 | 职责 |
 |---|---|
-| [main_graph.py](../../../CoreService/src/runtime/main_graph.py) | 主图、协调边界与最终答复 |
+| [main_graph.py](../../../CoreService/src/runtime/zeek_agent.py) | 主图、协调边界与最终答复 |
 | [agents.py](../../../CoreService/src/builtin/agents.py) | 主模式、工具及能力上界 |
 | [agent_task_tools.py](../../../CoreService/src/runtime/agent_task_tools.py) | 契约准入、消息、恢复与验收工具 |
 | [agent_task_scheduler.py](../../../CoreService/src/runtime/agent_task_scheduler.py) | 异步 worker 生命周期 |
