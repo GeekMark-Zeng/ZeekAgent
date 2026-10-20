@@ -9,6 +9,8 @@ reviewed: 2026-10-13
 
 > **已过期（2026-10-19）**：本文保留旧 Build／UltraBuild 阶段的设计、实现或验收证据。ZeekAgent 现已统一为唯一执行体系，本文不能作为当前功能或执行规则。请以[新的设计与实现入口](../architecture/agent-execution.md)为准。
 
+> **后续调查（2026-10-20）**：新一轮[Deep Agents 底层源码对比](../research/deepagents-source-comparison-2026-10-20.md)及[待实施改造方案](../architecture/deepagents-harness-migration.md)基于新的唯一执行体系，不能与本文旧模式建议混用。
+
 状态：用户已于2026-10-11确认[最终设计](../architecture/build-modes.md)：DeepBuild由主Agent修改代码，专家只读，首版不开放可写developer；继续复用现有LangChain／LangGraph基础。下文保留评估历史，待讨论措辞不再代表当前决策状态。[v39实施说明](../../history/core-service/build-mode-evolution.md)仅记录修订前实现。
 
 用户提出 DeepBuild 可以参考 LangChain 的 Deep Agents，不再坚持只能有一个 Agent。本文据此重新评估上一版的严格单 Agent 限制。UltraBuild 的动态协调、按任务判断是否委派，以及整个开发任务固定文件归属等已确认要求继续有效。
