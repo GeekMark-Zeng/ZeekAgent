@@ -228,7 +228,7 @@ Source documents: 235. SHA-256 values use LF-normalized content.
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [Implementation](history/studio-client/implementation.md) | expired | 2026-10-19 | 0994f9df84ad |
+| [Implementation](history/studio-client/implementation.md) | expired | 2026-10-19 | 7b4a8df3f77c |
 | [Visual Acceptance](history/studio-client/visual-acceptance.md) | expired | 2026-10-13 | 1019aa7cd819 |
 
 ## implementation/core-service
@@ -351,7 +351,7 @@ Source documents: 235. SHA-256 values use LF-normalized content.
 | [源码复用、默认分页和工具可靠性验证](verification/core-service/source-reuse-pagination-2026-10-19.md) | current | 2026-10-19 | 501afcfc53b1 |
 | [自动任务约束首期验证记录](verification/core-service/task-constraints-2026-10-13.md) | expired | 2026-10-13 | 93efa6a4bad1 |
 | [子任务运行期间通用命令受限：本次排查](verification/core-service/task-effect-investigation.md) | historical | 2026-10-13 | 1d7bb3686662 |
-| [任务历史恢复验收：2026-10-22](verification/core-service/task-history-recall-2026-10-22.md) | current | 2026-10-22 | f3e594e7c795 |
+| [任务历史恢复验收：2026-10-22](verification/core-service/task-history-recall-2026-10-22.md) | current | 2026-10-22 | 4bd882788838 |
 | [全工具示例与校验反馈复查](verification/core-service/tool-contracts-2026-10-17.md) | expired | 2026-10-17 | 19926e45d081 |
 | [MCP／工作流原工具恢复修复与验收](verification/core-service/tool-resume-2026-10-17.md) | expired | 2026-10-17 | fb403926d378 |
 | [会话轨迹、上下文误压缩与摘要恢复验证](verification/core-service/trace-summary-recovery-2026-10-13.md) | expired | 2026-10-13 | 7f78e2b146cb |
