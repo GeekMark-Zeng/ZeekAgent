@@ -12,10 +12,11 @@ from langchain.agents.structured_output import (
     StructuredOutputValidationError,
     ToolStrategy,
 )
-from langchain_core.messages import AIMessage, HumanMessage
+from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from pydantic import BaseModel, ValidationError
 
 from zeekagent.builtin.report_examples import REPORT_EXAMPLES
+from zeekagent.domain.agent_reports import AnalysisReport, analysis_report
 from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.serialization import canonical_json
 from zeekagent.domain.verification import VerificationReport
@@ -139,6 +140,8 @@ class ReportOutputFormat(StructuredOutputFormat):
                         # A complete schema-valid JSON report is already evidence of its
                         # claimed outcome. Normalize it locally without another generation.
                         candidate = report_data(output, self.report_name)
+                        if candidate is None and self.report_model is AnalysisReport:
+                            candidate = analysis_report(output.text)
                     validated = self.report_model.model_validate(candidate)
                 except ValidationError as error:
                     raise InvalidVerificationReport(
@@ -149,7 +152,12 @@ class ReportOutputFormat(StructuredOutputFormat):
                     raise InvalidVerificationReport(
                         "Report formatting must preserve recorded facts."
                     )
-                if attempt and "status" not in anchors and result.get("status") != "blocked":
+                if (
+                    attempt
+                    and "status" in self.schema["properties"]
+                    and "status" not in anchors
+                    and result.get("status") != "blocked"
+                ):
                     # Formatting can recover shape, not establish an outcome that the
                     # first report never supplied in a validated structured field.
                     result["status"] = "blocked"
@@ -173,6 +181,34 @@ class ReportOutputFormat(StructuredOutputFormat):
                     call.get("name") != self.report_name for call in output.invalid_tool_calls
                 ):
                     raise
+                if (
+                    attempt == 0
+                    and not output.invalid_tool_calls
+                    and len(output.tool_calls) <= 1
+                    and all(call["name"] == self.report_name for call in output.tool_calls)
+                ):
+                    candidate = report_data(output, self.report_name)
+                    if candidate is None and self.report_model is AnalysisReport:
+                        candidate = analysis_report(output.text)
+                    try:
+                        validated = self.report_model.model_validate(candidate)
+                    except ValidationError:
+                        pass
+                    else:
+                        # Native parsers can reject presentation while factual evidence
+                        # is already valid. Preserve that result without another call.
+                        acknowledgments = [
+                            ToolMessage(
+                                content="Task report validated locally.",
+                                name=self.report_name,
+                                tool_call_id=call["id"],
+                            )
+                            for call in output.tool_calls
+                        ]
+                        return ModelResponse(
+                            result=[output, *acknowledgments],
+                            structured_response=validated.model_dump(mode="json"),
+                        )
                 try:
                     self.report_model.model_validate(report_data(output, self.report_name))
                 except ValidationError as invalid:
@@ -206,16 +242,24 @@ class ReportOutputFormat(StructuredOutputFormat):
             }
             if attempt == 0:
                 original_report = evidence
+            outcome_guidance = (
+                "Preserve source paths and process IDs. Paths must be unique, relative workspace "
+                "paths, without '..'. A failed report requires actionable findings. If evidence "
+                "is insufficient, report blocked, never success. Without an "
+                "unchanged_fields.status, the original outcome is not validated: return blocked, "
+                "because formatting cannot "
+                "establish success. "
+                if "status" in self.schema["properties"]
+                else "Explain missing information as a limitation in the summary and user_answer; "
+                "this analysis report does not have a verification status. "
+            )
             prompt = HumanMessage(
                 content=f"Correct only the final {self.report_name} format using the assignment "
                 "and existing evidence above. No execution tools are available; do not rerun "
                 "commands, read or write files, or delegate work. Return exactly one report via "
                 "the required schema. Do not invent results, remove findings, or change outcomes. "
-                "Preserve source paths and process IDs. The unchanged_fields below must remain "
-                "identical. Paths must be unique, relative workspace paths, without '..'. A failed "
-                "report requires actionable findings. If evidence is insufficient, report blocked, "
-                "never success. Without an unchanged_fields.status, the original outcome is not "
-                "validated: return blocked, because formatting cannot establish success. "
+                "The unchanged_fields below must remain identical. "
+                + outcome_guidance
                 + "Validation feedback:\n"
                 + feedback
                 + "\n"

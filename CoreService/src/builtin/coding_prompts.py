@@ -1,6 +1,6 @@
 """Shared coding and bounded task guidance, independent of catalog role names."""
 
-PROMPT_REVISION = "zeek.coding/23"
+PROMPT_REVISION = "zeek.coding/24"
 
 COMMON = """
 Work toward the user's actual objective and respect scoped project instructions and permissions.

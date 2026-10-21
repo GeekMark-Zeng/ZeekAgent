@@ -32,6 +32,14 @@
   color: var(--blue);
   border-bottom-color: var(--blue);
 }
+.recorded-task-answer .link-button {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  color: var(--blue);
+  cursor: pointer;
+  text-align: start;
+}
 .agent-tabs [role="tab"],
 .delegation-chip {
   display: inline-flex;

@@ -6,6 +6,7 @@ from typing import Any, Literal
 
 from sqlalchemy import func, insert, select
 
+from zeekagent.application.task_answers import record_task_answer
 from zeekagent.application.usage import aggregate_usage
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.execution import Attempt, Invocation
@@ -437,7 +438,7 @@ class ExecutionJournal:
                 raise ServiceError(
                     ErrorCode.DEPENDENCY_CONFLICT, "The invocation still has active attempts.", 409
                 )
-            return await self._save_invocation(
+            completed = await self._save_invocation(
                 transaction,
                 invocation.model_copy(
                     update={
@@ -450,6 +451,10 @@ class ExecutionJournal:
                     }
                 ),
             )
+            if completed.kind == "subagent" and completed.task_id and status == "succeeded":
+                run = run_record(await run_row(transaction.connection, invocation.run_id))
+                await record_task_answer(self.database, transaction, run, completed)
+            return completed
 
     async def invocation_phase(
         self, invocation_id: str, run_id: str, generation: int, phase: PhaseSummary

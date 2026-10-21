@@ -228,7 +228,7 @@ Source documents: 232. SHA-256 values use LF-normalized content.
 
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
-| [Implementation](history/studio-client/implementation.md) | expired | 2026-10-19 | 7b3bf66a29ae |
+| [Implementation](history/studio-client/implementation.md) | expired | 2026-10-19 | 99b22bc59e9f |
 | [Visual Acceptance](history/studio-client/visual-acceptance.md) | expired | 2026-10-13 | 1019aa7cd819 |
 
 ## implementation/core-service
@@ -236,7 +236,7 @@ Source documents: 232. SHA-256 values use LF-normalized content.
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
 | [Agent 执行与协作：当前实现](implementation/core-service/agent-execution.md) | expired | 2026-10-19 | d72499ddf7bd |
-| [子 Agent 的用户回答与协作信息](implementation/core-service/agent-output-channels.md) | current | 2026-10-21 | d110e90306b1 |
+| [子 Agent 的用户回答与协作信息](implementation/core-service/agent-output-channels.md) | current | 2026-10-21 | e3899920a4a0 |
 | [UltraBuild 并行命令与 PowerShell 启动边界](implementation/core-service/concurrent-commands.md) | expired | 2026-10-16 | 5a8d5b44e626 |
 | [上下文、历史与存储：当前实现](implementation/core-service/context-and-storage.md) | expired | 2026-10-16 | c09f26f2b221 |
 | [清空有效上下文与消息操作](implementation/core-service/context-controls.md) | current | 2026-10-13 | d4ec901e6f9d |

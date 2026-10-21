@@ -4,7 +4,7 @@ import { ToolCallCard } from "./ToolCallCard";
 import { Badge } from "../../ui";
 import { record, text, type RecordValue } from "../../state/records";
 import { ArtifactPreview } from "./ArtifactPreview";
-import { Localized } from "../../i18n";
+import { Localized, useTranslation } from "../../i18n";
 import type { ServiceEvent } from "../../bridge/protocol";
 import { messageToolIsRunning } from "./tool-presentation";
 import { CompactToolDetails } from "./CompactToolDetails";
@@ -22,6 +22,7 @@ export const MessageView = memo(function MessageView({
   hideTools?: boolean;
   toolDetails?: boolean;
 }) {
+  const t = useTranslation();
   const blocks = conversationBlocks(message).filter(
     (block) =>
       block.type !== "reasoning" &&
@@ -38,7 +39,16 @@ export const MessageView = memo(function MessageView({
                 <MarkdownMessage text={text(record(block.data).prompt)} />
               </blockquote>
             )}
-          {block.type === "text" ? (
+          {block.type === "text" &&
+          record(block.data).kind === "agent_task_answer" &&
+          record(block.data).source === "recorded_result" ? (
+            <>
+              <p className="muted small">
+                {t("Result based on the recorded report")}
+              </p>
+              <p>{t(text(block.text))}</p>
+            </>
+          ) : block.type === "text" ? (
             <MarkdownMessage
               text={text(block.text)}
               streaming={

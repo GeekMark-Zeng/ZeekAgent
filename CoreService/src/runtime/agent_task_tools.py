@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 
 from zeekagent.application.file_mutations import FileMutationCall
 from zeekagent.application.process_records import require_idle_processes
+from zeekagent.domain.agent_reports import AnalysisReport
 from zeekagent.domain.agent_task_actions import task_actions
 from zeekagent.domain.agent_tasks import AgentTask, AgentTaskContract
 from zeekagent.domain.errors import ErrorCode, ServiceError
@@ -87,6 +88,18 @@ class TaskMessageInput(StrictModel):
     kind: Literal["context", "clarification", "guidance"] = "context"
 
 
+def text_only_analysis(contract: AgentTaskContract) -> bool:
+    """Only an explicit no-tools, no-files assignment can omit workspace inputs."""
+    return (
+        contract.purpose == "analysis"
+        and contract.requested_capabilities == []
+        and contract.read_paths == []
+        and not contract.writable_paths
+        and not contract.depends_on
+        and contract.owner_key is None
+    )
+
+
 def task_view(task: AgentTask, *, details: bool = False) -> dict[str, Any]:
     from zeekagent.runtime.task_contract_guidance import failure_view
 
@@ -102,6 +115,11 @@ def task_view(task: AgentTask, *, details: bool = False) -> dict[str, Any]:
         "depends_on": task.contract.depends_on,
         "invocation_id": task.invocation_id,
         "allowed_actions": task_actions(task),
+        **(
+            {"user_output": task.result["user_output"]}
+            if task.status in {"succeeded", "accepted"} and "user_output" in task.result
+            else {}
+        ),
         **failure_view(task.result),
         **(
             {"result": task.result, "acceptance_criteria": task.contract.acceptance_criteria}
@@ -201,8 +219,11 @@ class TaskDelegation(TaskExecutor):
 
             self.assignment_instruction += " " + CONTRACT_GUIDANCE
         if task.contract.purpose == "analysis":
+            self.response_schema = AnalysisReport
             self.assignment_instruction = (
-                'Return one JSON object with "user_answer" and "summary" string fields. '
+                "Finish with the AnalysisReport completion tool exactly once, without other "
+                'execution tools in the same response. Supply nonempty "user_answer" '
+                'and "summary". '
                 "user_answer is a brief natural explanation for the user in their reply "
                 "language supplied in the task context; summary is the technical handoff "
                 "with supporting facts, limitations and follow-up needs for the coordinator. "
@@ -211,7 +232,8 @@ class TaskDelegation(TaskExecutor):
             )
         elif self.response_schema is not None:
             self.assignment_instruction += (
-                " In that same completion report, write user_answer as a short natural answer "
+                " In that same completion report, you must supply a nonempty user_answer "
+                "as a short natural answer "
                 "for the user. Follow the user's reply language supplied in the task context; "
                 "technical service text and source-code language do not override it. Say what "
                 "this assignment established and what still needs attention, without claiming "
@@ -592,7 +614,7 @@ class AgentTaskTools:
                     and not self.parent.configuration.workflow_parent
                     else await task_baseline(self.parent, include_paths=request.writable_paths)
                 )
-                if self.parent.files
+                if self.parent.files and not text_only_analysis(request)
                 else None
             )
             task = await self.coordinator.start(
@@ -854,6 +876,7 @@ class AgentTaskTools:
         elif (
             request.action == "resume"
             and current.contract.purpose != "implementation"
+            and not text_only_analysis(current.contract)
             and not self.parent.configuration.workflow_parent
             and self.parent.files is not None
         ):

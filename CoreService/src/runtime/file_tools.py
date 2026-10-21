@@ -54,6 +54,7 @@ from zeekagent.domain.processes import (
 from zeekagent.domain.resources import ContentBlock
 from zeekagent.domain.runs import Run, RunConfiguration
 from zeekagent.domain.serialization import canonical_json, new_id
+from zeekagent.domain.task_execution import TaskExecutionBinding
 from zeekagent.domain.tool_permissions import ToolPermissionSnapshot
 from zeekagent.domain.web_tools import ReadArtifactInput, WebFetchInput, WebSearchInput
 from zeekagent.domain.working_copies import WorkingCopy
@@ -206,6 +207,12 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
             self.resolver,
             self.run.session_id,
         )
+        if (
+            self.configuration.task_binding is not None
+            and TaskExecutionBinding.model_validate(self.configuration.task_binding).text_only
+        ):
+            # A sealed text-only assignment has no workspace, skill or external tools to prepare.
+            return
         if self.mcp is not None:
             for binding in self.mcp_bindings.values():
                 if self.mcp.eligible(binding):

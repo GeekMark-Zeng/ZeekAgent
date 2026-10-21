@@ -16,7 +16,7 @@ from sqlalchemy import select
 from zeekagent.application.artifacts import ArtifactService
 from zeekagent.application.file_mutations import FileMutationCall
 from zeekagent.application.run_inputs import RunInputService
-from zeekagent.domain.agent_reports import analysis_report
+from zeekagent.domain.agent_reports import AnalysisReport
 from zeekagent.domain.agent_tasks import AgentTask
 from zeekagent.domain.context_compression import ContextSettings
 from zeekagent.domain.errors import ErrorCode, ServiceError
@@ -368,6 +368,8 @@ class ObservedAgentInvocation:
                             ),
                         )
                         if self.response_schema is DeliveryReport
+                        else ReportOutputFormat(AnalysisReport, immutable_fields=("summary",))
+                        if self.response_schema is AnalysisReport
                         else StructuredOutputFormat(self.response_schema)
                     )
                 middleware.append(
@@ -607,12 +609,6 @@ class ObservedAgentInvocation:
                     structured_result = output_schema.validate(response["structured_response"])
                     summary = str(structured_result.get("summary", summary or ""))
                     await record_structured_messages(observer, run, response, output_schema.name)
-                elif (
-                    self.task_record is not None and self.task_record.contract.purpose == "analysis"
-                ):
-                    structured_result = analysis_report(summary)
-                    if structured_result is not None:
-                        summary = str(structured_result["summary"])
                 status = "succeeded"
         except (VerificationReportFailure, TaskModelFailure) as error:
             error.invocation_id = invocation.id

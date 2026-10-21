@@ -5,18 +5,34 @@ import re
 
 import pytest
 from langchain.agents.middleware import ModelRequest, ModelResponse
-from langchain.agents.structured_output import OutputToolBinding, ToolStrategy
+from langchain.agents.structured_output import (
+    OutputToolBinding,
+    StructuredOutputValidationError,
+    ToolStrategy,
+)
 from langchain_core.language_models.fake_chat_models import FakeMessagesListChatModel
 from langchain_core.messages import AIMessage, HumanMessage
 from langchain_core.utils.function_calling import convert_to_openai_tool
 
 from tests.runtime.test_task_delivery import delivery
 from tests.runtime.test_verification_graph import report
+from zeekagent.domain.agent_reports import AnalysisReport
 from zeekagent.domain.execution import Invocation
 from zeekagent.domain.task_reports import DeliveryReport
 from zeekagent.domain.verification import VerificationReport
 from zeekagent.runtime.task_results import task_result
 from zeekagent.runtime.verification_output import ReportOutputFormat
+
+
+@pytest.mark.parametrize("schema", [DeliveryReport, VerificationReport, AnalysisReport])
+def test_live_completion_requires_a_nonblank_user_answer_and_technical_summary(schema):
+    from jsonschema import Draft202012Validator
+
+    definition = ReportOutputFormat(schema).schema
+    assert {"user_answer", "summary"} <= set(definition["required"])
+    answer = Draft202012Validator(definition["properties"]["user_answer"])
+    assert answer.is_valid("The assigned work is ready for review.")
+    assert not any(answer.is_valid(value) for value in [None, "", "   ", 3, {}])
 
 
 async def test_completion_tool_is_explicit_even_with_provider_json_support():
@@ -48,6 +64,61 @@ async def test_valid_json_completion_is_validated_locally_without_another_model_
     response = await ReportOutputFormat(DeliveryReport).awrap_model_call(request, handler)
     assert response.structured_response["status"] == "ready"
     assert calls == 1
+
+
+@pytest.mark.parametrize(
+    "schema,payload",
+    [(AnalysisReport, "The interface needs no split."), (DeliveryReport, json.dumps(delivery()))],
+)
+async def test_native_presentation_rejection_does_not_regenerate_valid_work(schema, payload):
+    model = FakeMessagesListChatModel(responses=[], profile={"tool_calling": True})
+    request = ModelRequest(model=model, messages=[HumanMessage(content="Finish your assignment.")])
+    calls = 0
+
+    async def handler(actual):
+        nonlocal calls
+        calls += 1
+        assert calls == 1
+        raise StructuredOutputValidationError(
+            schema.__name__, ValueError("native format mismatch"), AIMessage(content=payload)
+        )
+
+    response = await ReportOutputFormat(schema).awrap_model_call(request, handler)
+    expected = (
+        {"summary": payload, "user_answer": payload} if schema is AnalysisReport else delivery()
+    )
+    assert response.structured_response == expected
+
+
+async def test_analysis_format_repair_does_not_request_a_verification_verdict():
+    model = FakeMessagesListChatModel(responses=[], profile={"tool_calling": True})
+    request = ModelRequest(model=model, messages=[HumanMessage(content="Explain the expression.")])
+    calls = 0
+
+    async def handler(actual):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            return ModelResponse(result=[AIMessage(content='{"summary": 4}')])
+        assert calls == 2
+        assert actual.tools == []
+        prompt = actual.messages[-1].content
+        assert "return blocked" not in prompt
+        assert "process IDs" not in prompt
+        return ModelResponse(
+            result=[AIMessage(content="")],
+            structured_response={
+                "summary": "Addition was requested.",
+                "user_answer": "Use addition.",
+            },
+        )
+
+    result = await ReportOutputFormat(AnalysisReport).awrap_model_call(request, handler)
+    assert result.structured_response == {
+        "summary": "Addition was requested.",
+        "user_answer": "Use addition.",
+    }
+    assert calls == 2
 
 
 @pytest.mark.parametrize(
@@ -140,3 +211,25 @@ def test_human_answer_cannot_turn_missing_evidence_into_ready_delivery():
     payload["criteria"] = [{"criterion_id": "criterion-1", "status": "blocked", "evidence": []}]
     with pytest.raises(ValidationError, match="Ready delivery requires evidence"):
         DeliveryReport.model_validate(payload)
+
+
+@pytest.mark.parametrize("answer", ["A readable result.", None])
+def test_coordinator_knows_the_answer_is_separate_without_copying_it(answer):
+    invocation = Invocation.model_construct(
+        id="child",
+        task_id="task",
+        status="succeeded",
+        artifact_ids=[],
+        summary="Evidence",
+        structured_result={"summary": "Evidence", **({"user_answer": answer} if answer else {})},
+    )
+    result = task_result(invocation, "session")
+    assert result["structured_result"] == {"summary": "Evidence"}
+    assert result["user_output"]["available"] is True
+    assert result["user_output"]["source"] == ("model" if answer else "recorded_result")
+    assert result["user_output"]["channel"] == "subagent_answer"
+    assert "omitted" in result["user_output"]["note"]
+    assert "acceptance evidence" in result["user_output"]["note"]
+    assert "A readable result." not in json.dumps(result)
+    invocation.status = "running"
+    assert "user_output" not in task_result(invocation, "session")

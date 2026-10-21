@@ -59,6 +59,15 @@ class TaskExecutionBinding(StrictModel):
         return self.seal({**self.model_dump(mode="json"), "task_id": identifier})
 
     @property
+    def text_only(self) -> bool:
+        return (
+            self.purpose == "analysis"
+            and self.read_paths == []
+            and self.requested_capabilities == []
+            and set(self.tools) <= {"report_agent_blocked"}
+        )
+
+    @property
     def definition(self) -> AgentDefinition:
         return AgentDefinition(
             name=self.title,

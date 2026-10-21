@@ -4,6 +4,7 @@ import type { ServiceEvent } from "../../bridge/protocol";
 import { useTranslation } from "../../i18n";
 import { record, records, text, type RecordValue } from "../../state/records";
 import { CompactConversationMessages } from "./CompactConversationMessages";
+import { RecordedTaskAnswer } from "./RecordedTaskAnswer";
 
 function reportMessage(message: RecordValue) {
   if (message.role !== "assistant") return false;
@@ -97,11 +98,7 @@ export function AgentTaskOutput({
           answer ? (
             <MarkdownMessage text={answer} />
           ) : (
-            <p className="muted">
-              {t(
-                "This record has no separate user answer. Its report and execution history are available in Agent information.",
-              )}
-            </p>
+            <RecordedTaskAnswer report={report} />
           )
         ) : failed ? (
           <p role="alert">

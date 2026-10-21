@@ -12,8 +12,10 @@ from tests.runtime.test_driver import accept
 from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_tools import tool_stream, workspace_session
 from tests.runtime.test_intent_pipeline import json_stream
+from tests.runtime.test_task_answer_publication import answers
 from zeekagent.persistence.agent_task_repository import AgentTaskRepository
 from zeekagent.persistence.execution_repository import get_invocation
+from zeekagent.runtime.agent_task_tools import task_view
 from zeekagent.runtime.task_results import task_result
 
 
@@ -92,6 +94,8 @@ async def test_analysis_preserves_answer_and_handoff_without_extra_generation(
     assert (await runs.get(run.id)).status == "succeeded"
     (task,) = await repository.list()
     assert task.status == "accepted"
+    assert task.baseline_snapshot_id is None
+    assert task.execution_binding["tools"] == ["report_agent_blocked"]
     assert child_calls == 1
     async with runs.database.engine.connect() as connection:
         saved = await get_invocation(connection, task.invocation_id)
@@ -102,7 +106,21 @@ async def test_analysis_preserves_answer_and_handoff_without_extra_generation(
         assert task.result["summary"] == summary
     else:
         assert saved.summary == answer
-        assert saved.structured_result is None
+        assert saved.structured_result == {"summary": answer, "user_answer": answer}
+        assert task.result["structured_result"] == {"summary": answer}
+    (published,) = await answers(runs.database, session, task.invocation_id)
+    assert published["content_blocks"][0]["text"] == answer
+    assert published["content_blocks"][0]["data"]["source"] == "model"
     recovered = task_result(saved, session)
+    assert task.result["user_output"]["available"] is True
+    assert task.result["user_output"]["source"] == "model"
+    assert recovered["user_output"] == task.result["user_output"]
+    if separate_answer:
+        assert task_view(task)["user_output"] == task.result["user_output"]
+    else:
+        events = (await repository.events(0))["events"]
+        completed = [event for event in events if event["status"] in {"succeeded", "accepted"}]
+        assert completed
+        assert all(event["user_output"] == task.result["user_output"] for event in completed)
     assert recovered["summary"] == task.result["summary"]
     assert recovered.get("structured_result") == task.result.get("structured_result")

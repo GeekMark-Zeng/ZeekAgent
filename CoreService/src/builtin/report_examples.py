@@ -3,6 +3,10 @@
 from typing import Any
 
 REPORT_EXAMPLES: dict[str, dict[str, Any]] = {
+    "AnalysisReport": {
+        "user_answer": "The supplied information is insufficient to resolve this question.",
+        "summary": "The assignment needs its missing input before a supported conclusion.",
+    },
     "DeliveryReport": {
         "user_answer": "I need the agreed input contract before I can finish this part.",
         "status": "blocked",

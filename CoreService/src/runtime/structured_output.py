@@ -9,6 +9,7 @@ from langchain.agents.middleware import AgentMiddleware, AgentState, ModelReques
 from langchain.agents.structured_output import ProviderStrategy, ToolStrategy
 from pydantic import BaseModel
 
+from zeekagent.domain.agent_reports import AgentReport, require_completion_answer
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.integrations.sdk_error_details import safe_error_details
 from zeekagent.runtime.model_contract_diagnostics import observe_output_contract
@@ -19,6 +20,8 @@ class StructuredResultSchema:
     def __init__(self, schema: type[BaseModel] | dict[str, Any]) -> None:
         self.model = None if isinstance(schema, dict) else schema
         self.schema = deepcopy(schema) if isinstance(schema, dict) else schema.model_json_schema()
+        if self.model is not None and issubclass(self.model, AgentReport):
+            require_completion_answer(self.schema)
         self.name = str(self.schema.get("title", "response_format"))
 
     def validate(self, value: Any) -> dict[str, Any]:

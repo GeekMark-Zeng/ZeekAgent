@@ -217,6 +217,11 @@ class AgentTaskRepository:
                     "status": task.status,
                     "revision": task.revision,
                     "summary": str(task.result.get("summary", ""))[:16000],
+                    **(
+                        {"user_output": task.result["user_output"]}
+                        if task.status in {"succeeded", "accepted"} and "user_output" in task.result
+                        else {}
+                    ),
                     "message": task.message[:8192],
                     "run_id": task.run_id,
                     "generation": task.generation,

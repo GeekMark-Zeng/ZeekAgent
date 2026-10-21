@@ -90,18 +90,21 @@ it("shows a human answer and a separate check outcome, with machine evidence on 
   expect(screen.getAllByText(/process-123/).length).toBeGreaterThan(0);
 });
 
-it("does not fabricate a readable answer for historical machine reports", () => {
+it("explains historical task results from recorded facts without inventing a model answer", () => {
   const { user_answer: _, ...legacy } = report;
   setup(
     { structured_result: legacy },
     { result: { structured_result: legacy } },
   );
+  expect(screen.getByText("Result based on the recorded report")).toBeTruthy();
   expect(
     screen.getByText(
-      "This record has no separate user answer. Its report and execution history are available in Agent information.",
+      "This task remains blocked. Required evidence or prerequisites are still missing.",
     ),
   ).toBeTruthy();
   expect(screen.queryByText(/process-123/)).toBeNull();
+  fireEvent.click(screen.getByText("Reason and evidence"));
+  expect(screen.getByText("Missing browser receipt process-123.")).toBeTruthy();
 });
 
 it("does not show the previous final answer when an invocation has resumed", () => {

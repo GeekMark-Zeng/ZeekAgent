@@ -12,6 +12,7 @@ from tests.runtime.test_module_pipeline_runtime import pipeline as pipeline
 from zeekagent.application.file_mutations import FileMutationCall
 from zeekagent.domain.agent_tasks import AgentTaskContract
 from zeekagent.domain.errors import ErrorCode, ServiceError
+from zeekagent.persistence.development_files import reserve_paths
 from zeekagent.runtime.agent_task_tools import AgentTaskTools
 from zeekagent.runtime.pipeline_snapshots import PipelineSnapshots
 from zeekagent.runtime.task_file_policy import task_baseline
@@ -20,6 +21,59 @@ from zeekagent.runtime.task_publication import (
     publish_task_changes,
     snapshot_reference,
 )
+
+
+@pytest.mark.parametrize("capabilities", [[], ["file_read"]])
+async def test_text_only_task_can_start_and_resume_without_an_unrelated_file_baseline(
+    pipeline, capabilities
+):
+    parent = pipeline.parent
+    async with parent.journal.database.transaction() as transaction:
+        await reserve_paths(
+            transaction.connection, "foreign", parent.files.root, ["a.py"], "foreign-child"
+        )
+    tools = AgentTaskTools(
+        SimpleNamespace(
+            parent=parent,
+            configuration=parent.configuration,
+            driver=pipeline.driver,
+            capacity=asyncio.Semaphore(0),
+            event=AsyncMock(),
+        )
+    )
+    contract = {
+        "title": "Analyze supplied text",
+        "purpose": "analysis",
+        "task": "Explain the supplied addition expression without accessing workspace files.",
+        "read_paths": [],
+        "requested_capabilities": capabilities,
+        "acceptance_criteria": ["Return an explanation and technical summary."],
+    }
+    try:
+        if capabilities:
+            with pytest.raises(ServiceError, match="stable development baseline"):
+                await tools.start(FileMutationCall("text-analysis"), contract)
+            assert not await tools.repository.list()
+            return
+        started = await tools.start(FileMutationCall("text-analysis"), contract)
+        task = await tools.repository.get(started["task_id"])
+        assert task.baseline_snapshot_id is None
+        assert task.execution_binding["tools"] == ["report_agent_blocked"]
+        assert task.execution_binding["read_paths"] == []
+        cancelled = await tools.repository.change(task.id, task.revision, status="cancelled")
+        resumed = await tools.reply(
+            FileMutationCall("resume-text-analysis"),
+            {"task_id": task.id, "expected_revision": cancelled.revision, "action": "resume"},
+        )
+        saved = await tools.repository.get(resumed["task_id"])
+        assert saved.id == task.id
+        assert saved.contract == task.contract
+        assert saved.baseline_snapshot_id is None
+        assert saved.execution_binding == task.execution_binding
+        assert len(await tools.repository.list()) == 1
+        assert (parent.files.root / "a.py").read_bytes() == b"a = 0\n"
+    finally:
+        await tools.coordinator.close(cancelled=True)
 
 
 @pytest.mark.parametrize("state", ["settled", "active_sibling", "accepted_changed", "resume"])
