@@ -147,6 +147,7 @@ async def test_service_verification_admission_accepts_readonly_contracts_and_den
         development_id=repository.development_id,
         limits={},
         task_scope_required=True,
+        workflow_parent=False,
         execution_definition=SimpleNamespace(delegation=SimpleNamespace(enabled=True)),
     )
     parent = SimpleNamespace(
@@ -239,6 +240,7 @@ async def test_task_handle_replay_does_not_repeat_workspace_admission(
         development_id=repository.development_id,
         limits={},
         task_scope_required=True,
+        workflow_parent=False,
         execution_definition=SimpleNamespace(delegation=SimpleNamespace(enabled=True)),
     )
     parent = SimpleNamespace(
@@ -268,6 +270,7 @@ async def test_task_handle_replay_does_not_repeat_workspace_admission(
         )
     )
     monkeypatch.setattr("zeekagent.runtime.agent_task_tools.task_baseline", blocked_admission)
+    monkeypatch.setattr("zeekagent.runtime.agent_task_tools.helper_baseline", blocked_admission)
     requested = original if request_kind != "mismatch" else contract("changed")
     call = FileMutationCall(logical_key="new-call" if request_kind == "new" else "same-call")
     if request_kind == "replay":

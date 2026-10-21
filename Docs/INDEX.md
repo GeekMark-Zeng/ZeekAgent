@@ -239,7 +239,7 @@ Source documents: 231. SHA-256 values use LF-normalized content.
 | [UltraBuild 并行命令与 PowerShell 启动边界](implementation/core-service/concurrent-commands.md) | expired | 2026-10-16 | 5a8d5b44e626 |
 | [上下文、历史与存储：当前实现](implementation/core-service/context-and-storage.md) | expired | 2026-10-16 | c09f26f2b221 |
 | [清空有效上下文与消息操作](implementation/core-service/context-controls.md) | current | 2026-10-13 | d4ec901e6f9d |
-| [可复用完整 Agent：实际接口、作用域与恢复](implementation/core-service/create-zeek-agent.md) | current | 2026-10-21 | 65a023dbea12 |
+| [可复用完整 Agent：实际接口、作用域与恢复](implementation/core-service/create-zeek-agent.md) | current | 2026-10-21 | 857131a36fdb |
 | [通用工作 Agent、私有变更与统一验证](implementation/core-service/generic-work-agents.md) | expired | 2026-10-18 | 239b6967224c |
 | [本地模型输出速率](implementation/core-service/model-output-rates.md) | current | 2026-10-15 | d4faf7d80a0d |
 | [UltraBuild 架构协作与模块验证流水线](implementation/core-service/module-verification.md) | expired | 2026-10-18 | 012bd735676e |
@@ -337,7 +337,7 @@ Source documents: 231. SHA-256 values use LF-normalized content.
 | [协作模块配置参数与反馈修复验收](verification/core-service/module-configuration-2026-10-17.md) | expired | 2026-10-17 | 870324f223a9 |
 | [UltraBuild 模块验证流水线实施与验收](verification/core-service/module-verification-2026-10-16.md) | expired | 2026-10-16 | efd49615570c |
 | [自然进度沟通与内部验收报告](verification/core-service/natural-conversation-2026-10-19.md) | historical | 2026-10-20 | 1dad961bfcb7 |
-| [完整 Agent 的正常会话实测：Circuit Courier](verification/core-service/normal-session-circuit-2026-10-21.md) | current | 2026-10-21 | c1bc9d46f454 |
+| [完整 Agent 的正常会话实测：Circuit Courier](verification/core-service/normal-session-circuit-2026-10-21.md) | current | 2026-10-21 | 9045110c3663 |
 | [模型超时暂停与接管后输出截断](verification/core-service/pause-diagnostics-output-budget-2026-10-18.md) | current | 2026-10-18 | 160f769ffc8d |
 | [Plan 模式完整移除与验证](verification/core-service/plan-mode-removal-2026-10-13.md) | expired | 2026-10-13 | 497b0c46f4f3 |
 | [本地全服务回归与发布缺口](verification/core-service/release-regression.md) | historical | 2026-10-13 | 78c37055aae3 |

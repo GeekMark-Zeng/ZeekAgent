@@ -33,7 +33,7 @@ from zeekagent.runtime.cleanup import complete_cleanup
 from zeekagent.runtime.file_tools import FileToolMiddleware
 from zeekagent.runtime.model_scope import ModelCallScope
 from zeekagent.runtime.task_executor import AgentAssignment, TaskExecutor
-from zeekagent.runtime.task_file_policy import task_baseline
+from zeekagent.runtime.task_file_policy import helper_baseline, task_baseline
 from zeekagent.runtime.tool_contracts import create_runtime_tool
 
 
@@ -567,7 +567,12 @@ class AgentTaskTools:
             )
         async with self.parent.file_lock:
             baseline = baseline_snapshot_id or (
-                await task_baseline(self.parent, include_paths=request.writable_paths)
+                (
+                    await helper_baseline(self.parent)
+                    if request.purpose != "implementation"
+                    and not self.parent.configuration.workflow_parent
+                    else await task_baseline(self.parent, include_paths=request.writable_paths)
+                )
                 if self.parent.files
                 else None
             )
@@ -825,6 +830,21 @@ class AgentTaskTools:
                     request.action,
                     request.message,
                     writable_paths=request.writable_paths,
+                    baseline_snapshot_id=baseline,
+                )
+        elif (
+            request.action == "resume"
+            and current.contract.purpose != "implementation"
+            and not self.parent.configuration.workflow_parent
+            and self.parent.files is not None
+        ):
+            async with self.parent.file_lock:
+                baseline = await helper_baseline(self.parent)
+                task = await self.coordinator.reply(
+                    request.task_id,
+                    request.expected_revision,
+                    request.action,
+                    request.message,
                     baseline_snapshot_id=baseline,
                 )
         else:

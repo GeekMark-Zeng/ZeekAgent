@@ -215,6 +215,11 @@ async def helper_baseline(tools: "FileToolMiddleware") -> str:
     """Read-only reviewers see current settled code, never an old initial input."""
     if tools.files is None or tools.configuration.development_id is None:
         raise ServiceError(ErrorCode.DEPENDENCY_CONFLICT, "A helper workspace is required.", 409)
+    from zeekagent.runtime.command_snapshots import stable_main_snapshot
+
+    stable = await stable_main_snapshot(tools)
+    if stable is not None:
+        return str(stable["snapshot_id"])
     async with tools.journal.database.engine.connect() as connection:
         active = await has_active_files(
             connection, tools.configuration.development_id, tools.files.root
