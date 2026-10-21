@@ -119,6 +119,29 @@ class TaskExecutor(ObservedAgentInvocation):
                 )
             if result.get("error"):
                 raise TaskModelFailure(Diagnostic.model_validate(result["error"]), result)
+            questions = result.get("questions")
+            blockers = (
+                [
+                    str(item["message"])
+                    for item in questions
+                    if isinstance(item, dict)
+                    and item.get("kind") == "agent_task_blocked"
+                    and item.get("message")
+                ]
+                if isinstance(questions, list)
+                else []
+            )
+            if blockers:
+                raise TaskModelFailure(
+                    Diagnostic(
+                        code="verification_task_blocked",
+                        severity="error",
+                        message="Verification requested coordinator guidance: "
+                        + " | ".join(blockers)[:2048],
+                        details={"reason": "coordination_required"},
+                    ),
+                    result,
+                )
             raise ServiceError(
                 ErrorCode.MODEL_CAPABILITY_UNSUPPORTED,
                 "The verification task returned no validated report.",

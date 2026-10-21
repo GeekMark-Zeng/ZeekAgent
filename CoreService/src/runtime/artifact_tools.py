@@ -9,6 +9,7 @@ from zeekagent.application.artifacts import ArtifactService
 from zeekagent.domain.artifacts import Artifact
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.web_tools import ReadArtifactInput
+from zeekagent.persistence.execution_repository import get_invocation
 from zeekagent.persistence.operation_tables import retention_pins
 from zeekagent.persistence.process_tables import processes
 from zeekagent.persistence.run_tables import runs
@@ -47,10 +48,34 @@ async def registered_process_output(
 
 
 async def read_artifact(
-    service: ArtifactService, session_id: str, arguments: dict[str, Any]
+    service: ArtifactService,
+    session_id: str,
+    arguments: dict[str, Any],
+    *,
+    invocation_id: str | None = None,
 ) -> dict[str, JsonValue]:
     request = ReadArtifactInput.model_validate(arguments)
     artifact = await service.get(request.artifact_id)
+    if artifact.origin.get("purpose") == "task_history":
+        async with service.database.engine.connect() as connection:
+            caller = await get_invocation(connection, invocation_id) if invocation_id else None
+            owner_id = artifact.origin.get("invocation_id")
+            owner = (
+                await get_invocation(connection, owner_id) if isinstance(owner_id, str) else None
+            )
+        if (
+            caller is None
+            or owner is None
+            or caller.is_nested
+            or owner.is_nested
+            or caller.run_id != owner.run_id
+            or caller.generation != owner.generation
+        ):
+            raise ServiceError(
+                ErrorCode.PERMISSION_DENIED,
+                "Task history is available only to the owning main execution.",
+                403,
+            )
     process_output = await registered_process_output(service, session_id, artifact)
     owned = artifact.origin.get("session_id") == session_id or process_output
     if not owned and artifact.origin.get("purpose") != "import":

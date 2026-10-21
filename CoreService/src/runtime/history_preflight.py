@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 
 from langchain_core.messages import HumanMessage, message_to_dict
-from sqlalchemy import LargeBinary, cast, func, or_, select
+from sqlalchemy import LargeBinary, cast, func, select
 
 from zeekagent.application.artifacts import ArtifactService
 from zeekagent.application.context_artifacts import publish_context_artifact
@@ -14,8 +14,7 @@ from zeekagent.domain.resources import Message
 from zeekagent.domain.runs import Run, RunConfiguration
 from zeekagent.domain.serialization import canonical_json, content_digest
 from zeekagent.persistence import conversation_tables as history
-from zeekagent.persistence.execution_repository import nested_invocation_ids
-from zeekagent.persistence.history_queries import message_view
+from zeekagent.persistence.development_history import execution_history
 from zeekagent.runtime.native_summary import NativeSummary
 from zeekagent.runtime.summary_capacity import summary_input_capacity
 from zeekagent.runtime.summary_chunks import combine_sources
@@ -92,19 +91,9 @@ class HistoryPreflight:
             ordinal = await connection.scalar(
                 select(history.turns.c.ordinal).where(history.turns.c.id == run.turn_id)
             )
-            future = select(history.turns.c.id).where(
-                history.turns.c.session_id == run.session_id, history.turns.c.ordinal > ordinal
-            )
-            query = message_view(run.session_id).where(
-                history.session_messages.c.context_epoch == config.context_epoch,
-                or_(
-                    history.messages.c.turn_id.is_(None), history.messages.c.turn_id.not_in(future)
-                ),
-                or_(
-                    history.messages.c.invocation_id.is_(None),
-                    history.messages.c.invocation_id.not_in(nested_invocation_ids()),
-                ),
-            )
+            if ordinal is None:
+                return False
+            query = execution_history(run, config, ordinal)
             snapshot = history.message_versions.c.snapshot_json
             rows = list(
                 await connection.execute(

@@ -12,8 +12,56 @@ from tests.runtime.test_driver import execution as execution
 from tests.runtime.test_file_mutations import effect_rows, services
 from tests.runtime.test_file_tools import install_transport, workspace_session
 from zeekagent.integrations.native_process import ProcessResult
+from zeekagent.persistence.development_files import reserve_paths
 from zeekagent.persistence.file_ownership import claim_files
 from zeekagent.runtime.pipeline_snapshots import PipelineSnapshots
+
+
+async def test_new_main_task_prepares_a_safe_baseline_beside_another_goals_reservations(
+    execution, tmp_path, monkeypatch
+):
+    import zeekagent.runtime.scoped_commands as module
+
+    runs, driver, *_ = execution
+    session = await workspace_session(execution, tmp_path / "project")
+    copy, _, _ = await services(execution, session)
+    async with runs.database.transaction() as transaction:
+        await reserve_paths(
+            transaction.connection,
+            "foreign-goal",
+            Path(copy.root_path),
+            ["file.txt"],
+            "foreign-worker",
+        )
+    dispatched = []
+
+    class Executor:
+        def __init__(self, root, *args, **kwargs):
+            self.root = root
+
+        async def preflight(self, *args, **kwargs):
+            pass
+
+        async def run(self, argv, cwd, sink, **kwargs):
+            assert not (self.root / "file.txt").exists()
+            assert self.root != Path(copy.root_path)
+            dispatched.append(argv)
+            await sink("stdout", b"ready")
+            return ProcessResult(0, "completed", b"ready", b"")
+
+    monkeypatch.setattr(module, "WorkspaceExecutor", Executor)
+    monkeypatch.setattr(module, "shell_command", lambda request: ["test-runner"])
+    requests = install_transport(
+        execution, [("run_shell", {"program": "test-runner", "write_paths": []})]
+    )
+    await accept(runs, session)
+    await driver.execute(await runs.claim("independent-main"))
+    assert dispatched == [["test-runner"]]
+    result = json.loads(
+        next(item for item in requests[-1]["messages"] if item["role"] == "tool")["content"]
+    )
+    assert result["execution_scope"] == "command_snapshot"
+    assert (Path(copy.root_path) / "file.txt").read_text() == "copy content"
 
 
 async def test_partial_command_rejects_an_excluded_script_before_process_dispatch(

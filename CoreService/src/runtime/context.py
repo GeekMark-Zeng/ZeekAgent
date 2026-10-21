@@ -6,7 +6,7 @@ from typing import Any, Literal
 
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
 from pydantic import JsonValue
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, select
 
 from zeekagent.application.artifacts import ArtifactService
 from zeekagent.domain.contexts import ContextSource
@@ -19,8 +19,7 @@ from zeekagent.domain.serialization import canonical_json
 from zeekagent.integrations.image_content import image_media_type
 from zeekagent.persistence import conversation_tables as history
 from zeekagent.persistence import run_tables
-from zeekagent.persistence.execution_repository import nested_invocation_ids
-from zeekagent.persistence.history_queries import message_view
+from zeekagent.persistence.development_history import execution_history
 from zeekagent.persistence.run_repository import run_record, run_row
 from zeekagent.persistence.transactions import Database
 from zeekagent.runtime.context_limits import ContextProjectionLimit
@@ -90,21 +89,11 @@ class ContextAssembler:
             ordinal = await connection.scalar(
                 select(history.turns.c.ordinal).where(history.turns.c.id == run.turn_id)
             )
-            future_turns = select(history.turns.c.id).where(
-                history.turns.c.session_id == run.session_id, history.turns.c.ordinal > ordinal
-            )
-            nested_invocations = nested_invocation_ids()
-            query = message_view(run.session_id).where(
-                history.session_messages.c.context_epoch == config.context_epoch,
-                or_(
-                    history.messages.c.turn_id.is_(None),
-                    history.messages.c.turn_id.not_in(future_turns),
-                ),
-                or_(
-                    history.messages.c.invocation_id.is_(None),
-                    history.messages.c.invocation_id.not_in(nested_invocations),
-                ),
-            )
+            if ordinal is None:
+                raise ServiceError(
+                    ErrorCode.DEPENDENCY_CONFLICT, "The context turn is unavailable.", 409
+                )
+            query = execution_history(run, config, ordinal)
             if config.replay_preview_id is not None:
                 query = query.where(history.messages.c.turn_id == run.turn_id)
             reused = SummarySelection()
@@ -154,8 +143,15 @@ class ContextAssembler:
         self._check_size(prepared.projected_bytes + summary_bytes)
         prepared.projected_bytes += summary_bytes
         prepared.messages = [*reused.messages, *prepared.messages]
-        prepared.message_sources = [*reused.sources, *prepared.message_sources]
-        prepared.source_ids = [source.id for source in reused.sources] + prepared.source_ids
+        prepared.message_sources = list(
+            {
+                (source.id, source.version, source.digest): source
+                for source in [*reused.sources, *prepared.message_sources]
+            }.values()
+        )
+        prepared.source_ids = list(
+            dict.fromkeys([source.id for source in reused.sources] + prepared.source_ids)
+        )
         prepared.diagnostics.extend(reused.diagnostics)
         if config.replay_preview_id is not None:
             from zeekagent.runtime.replay import replay_context

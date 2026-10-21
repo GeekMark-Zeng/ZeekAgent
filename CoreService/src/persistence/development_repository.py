@@ -153,7 +153,12 @@ async def admit_development(
             raise conflict(
                 "Choose whether this request continues a prior task or starts new work.",
                 development_choice_required=True,
-                development_ids=[item.id for item in candidates[:12]],
+                development_ids=list(
+                    dict.fromkeys(
+                        ([selected.id] if selected is not None else [])
+                        + [item.id for item in candidates]
+                    )
+                )[:12],
                 routing_confidence=routing.confidence,
                 routing_reason=routing.reason,
             )

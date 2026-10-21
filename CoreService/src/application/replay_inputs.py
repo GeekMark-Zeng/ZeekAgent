@@ -4,7 +4,7 @@ import json
 from datetime import datetime
 from typing import Any
 
-from langchain_core.messages import messages_to_dict
+from langchain_core.messages import HumanMessage, messages_to_dict
 from sqlalchemy import or_, select
 
 from zeekagent.application.artifacts import ArtifactService
@@ -35,6 +35,21 @@ async def freeze_replay_input(
         return await freeze_workflow_input(database, run, configuration, saved, max_bytes)
     timestamp = datetime.fromisoformat(saved.checkpoint["ts"])
     async with database.engine.connect() as connection:
+        generation = saved.checkpoint["channel_values"]["generation"]
+        inputs = {
+            item.id: item
+            for value in await connection.scalars(
+                select(run_inputs.c.snapshot_json).where(run_inputs.c.run_id == run.id)
+            )
+            if (item := RunInput.model_validate(value)).status == "applied"
+        }
+        effective = {
+            identifier
+            for identifier, item in inputs.items()
+            if item.applied_generation is not None
+            and item.applied_generation <= generation
+            and (item.expected_generation < generation or item.updated_at <= timestamp)
+        }
         ordinal = await connection.scalar(
             select(history.turns.c.ordinal).where(history.turns.c.id == run.turn_id)
         )
@@ -82,6 +97,11 @@ async def freeze_replay_input(
                 if (
                     saved.checkpoint["channel_values"].get("messages")
                     and message.updated_at > timestamp
+                    and not (
+                        message.role == "user"
+                        and message.turn_id == run.turn_id
+                        and effective.intersection(message.source_ids)
+                    )
                 ):
                     continue
                 total += len(canonical_json(value).encode())
@@ -100,19 +120,7 @@ async def freeze_replay_input(
                 select(history.turns.c.input_json).where(history.turns.c.id == run.turn_id)
             )
         )
-        inputs = {
-            item.id: item
-            for value in await connection.scalars(
-                select(run_inputs.c.snapshot_json).where(run_inputs.c.run_id == run.id)
-            )
-            if (item := RunInput.model_validate(value)).status == "applied"
-        }
-        generation = saved.checkpoint["channel_values"]["generation"]
-        future_inputs = {
-            identifier
-            for identifier, item in inputs.items()
-            if item.expected_generation >= generation
-        }
+        future_inputs = set(inputs) - effective
         records = [
             message for message in records if not future_inputs.intersection(message.source_ids)
         ]
@@ -133,10 +141,7 @@ async def freeze_replay_input(
         if message.role != "user" or message.turn_id != run.turn_id:
             continue
         value = next((inputs[source] for source in message.source_ids if source in inputs), None)
-        if (
-            value is None
-            or value.expected_generation >= saved.checkpoint["channel_values"]["generation"]
-        ):
+        if value is None or value.id not in effective:
             continue
         blocks.extend(value.input.content_blocks)
         if value.kind == "steer":
@@ -158,7 +163,24 @@ async def freeze_replay_input(
         database, image_loader=artifacts.image_input, tool_loader=McpResultLoader(artifacts)
     )
     projected = await assembler.project(records, configuration.model_binding.profile)
-    native = saved.checkpoint["channel_values"].get("messages") or projected.messages
+    native = list(saved.checkpoint["channel_values"].get("messages") or projected.messages)
+    native_ids = {message.id for message in native}
+    guidance_ids = {
+        message.id
+        for message in records
+        if message.role == "user"
+        and message.turn_id == run.turn_id
+        and effective.intersection(message.source_ids)
+    }
+    # A generation-boundary checkpoint can precede projection of already applied input.
+    # Restore only its admitted user messages, preserving the saved tool/effect sequence.
+    native.extend(
+        message
+        for message in projected.messages
+        if isinstance(message, HumanMessage)
+        and message.id in guidance_ids
+        and message.id not in native_ids
+    )
     serialized = messages_to_dict(native)
     if len(json.dumps(serialized, ensure_ascii=False).encode()) > max_bytes:
         raise ServiceError(

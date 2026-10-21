@@ -5,7 +5,7 @@ from typing import Annotated, Any, Literal
 
 from langgraph.errors import GraphInterrupt
 from langgraph.types import interrupt
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncConnection
 
@@ -79,6 +79,17 @@ class TaskBlockedInput(StrictModel):
         max_length=8,
         description="For contract_conflict, quote two distinct requirements from this assignment.",
     )
+
+    @field_validator("message")
+    @classmethod
+    def concrete_blocker(cls, value: str) -> str:
+        if value.strip().casefold() in {"", "placeholder", "todo", "tbd", "..."}:
+            raise ValueError(
+                "Describe the concrete missing fact or conflicting requirement, not a stub. "
+                "A verification verdict is not a request for coordination; return the required "
+                "report with supported findings and any limitations."
+            )
+        return value
 
 
 class TaskMessageInput(StrictModel):

@@ -23,6 +23,11 @@ from zeekagent.persistence.run_tables import runs
 
 @pytest.fixture
 async def start_service(tmp_path, request):
+    definition = binding("openai_chat").provider.model_dump(mode="json")
+    # Startup tests exercise admission, not the separately tested physical context limit.
+    definition["model_profiles"][0]["context_window_tokens"] = (
+        32768 + definition["model_profiles"][0]["max_output_tokens"]
+    )
     document = {
         "settings": {
             "default_model_ref": "test/test-model",
@@ -31,7 +36,7 @@ async def start_service(tmp_path, request):
         "providers": {
             "test": {
                 "enabled": True,
-                "definition": binding("openai_chat").provider.model_dump(mode="json"),
+                "definition": definition,
             }
         },
     }

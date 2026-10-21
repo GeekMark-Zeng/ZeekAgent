@@ -1,11 +1,13 @@
 ---
 status: current
-reviewed: 2026-10-21
+reviewed: 2026-10-22
 ---
 
 # ZeekAgent 唯一执行体系：代码实现
 
 本说明对应[唯一执行设计](../../design/architecture/agent-execution.md)。当前实现统一使用原 UltraBuild 的行为，不再提供 Build 或 Agent 模式切换。
+
+同一会话中的不同任务按 Development 关联的执行段投影主对话。返回旧任务先本地检索目标及原始用户证据，复用已有关系判断；原始需求和可追溯的设计讨论能够在上下文压缩后恢复。当前实现、安全边界及性能取舍见[任务历史检索与原文恢复](task-history-recall.md)。
 
 ## 主 Agent 与配置冻结
 

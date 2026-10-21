@@ -23,7 +23,7 @@ async def publish_context_artifact(
     invocation_id: str,
     key: str,
     data: bytes,
-    purpose: Literal["tool_output", "tool_input", "summary", "instructions"],
+    purpose: Literal["tool_output", "tool_input", "summary", "instructions", "task_history"],
 ) -> Artifact:
     identifier = "artifact_" + sha256_hex({"run": run.id, "key": key, "purpose": purpose})
     digest = await asyncio.to_thread(service.blobs.put, data)
@@ -61,6 +61,8 @@ async def publish_context_artifact(
             if purpose == "tool_input"
             else "AGENTS.md"
             if purpose == "instructions"
+            else "task-history.txt"
+            if purpose == "task_history"
             else "tool-output.txt",
             status="ready",
             content_url=f"/api/v1/artifacts/{identifier}/content",

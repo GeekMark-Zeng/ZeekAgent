@@ -62,7 +62,12 @@ async def test_active_run_adopts_manual_summary_at_next_model_boundary(
     assert final["status"] == "succeeded", final
     actual = json.dumps(probe.requests[-1])
     assert "CURRENT_REQUIREMENT" in actual
-    assert ("ORIGINAL_REQUIREMENT" in actual) is (scenario != "apply")
+    raw_users = json.dumps(
+        [message for message in probe.requests[-1]["messages"] if message["role"] == "user"]
+    )
+    assert ("ORIGINAL_REQUIREMENT" in raw_users) is (scenario != "apply")
+    if scenario == "apply":
+        assert "Task-specific historical evidence" in actual
     assert ("Retained original decision" in actual) is (scenario == "apply")
     context = (await client.get(f"/api/v1/sessions/{session}/context")).json()
     codes = {item["code"] for item in context["diagnostics"]}

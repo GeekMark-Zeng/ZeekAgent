@@ -47,6 +47,7 @@ from zeekagent.runtime.context_compression_middleware import ContextCompressionM
 from zeekagent.runtime.context_limits import is_context_overflow
 from zeekagent.runtime.context_tool_middleware import ContextToolMiddleware
 from zeekagent.runtime.continuation import consume_continuation, read_continuation, restore_observer
+from zeekagent.runtime.development_baseline import prepare_main_baseline
 from zeekagent.runtime.event_projection import GraphEventProjection
 from zeekagent.runtime.failure_diagnostics import execution_failure_diagnostic, finalization_failure
 from zeekagent.runtime.file_tools import FileContextMiddleware, FileToolMiddleware
@@ -64,6 +65,7 @@ from zeekagent.runtime.repair import RepairRunner
 from zeekagent.runtime.requested_tasks import RequestedTasks, requested_task_set
 from zeekagent.runtime.summary_runner import SummaryRunner
 from zeekagent.runtime.task_executor import TaskExecutor
+from zeekagent.runtime.task_history_context import TaskHistoryContext
 from zeekagent.runtime.verification_baseline import steered_baseline
 from zeekagent.runtime.verification_stage import VerificationStage
 from zeekagent.runtime.zeek_agent import create_zeek_agent
@@ -306,6 +308,7 @@ class RunDriver:
                         if self.memories is not None:
                             MemoryTools(self.memories, file_tools).register()
                         file_tools.initial_snapshot = await file_tools.capture_boundary(fresh=True)
+                        await prepare_main_baseline(file_tools)
                         delegation = TaskExecutor(self, file_tools, control.scope)
                         delegations.append(delegation)
                         await delegation.register()
@@ -373,6 +376,14 @@ class RunDriver:
                             else []
                         ),
                     ]
+                    middleware.append(
+                        TaskHistoryContext(
+                            ArtifactService(self.runs.database, self.settings),
+                            run,
+                            configuration,
+                            observer,
+                        )
+                    )
                     middleware.append(
                         ContextCompressionMiddleware(
                             ArtifactService(self.runs.database, self.settings),

@@ -635,7 +635,12 @@ class FileToolMiddleware(AgentMiddleware[AgentState[Any], Any]):
                 return canonical_json(await self.external[name](active, arguments))
             if name == "read_artifact":
                 return canonical_json(
-                    await read_artifact(self.web.artifacts, self.run.session_id, arguments)
+                    await read_artifact(
+                        self.web.artifacts,
+                        self.run.session_id,
+                        arguments,
+                        invocation_id=self.observer.invocation_id,
+                    )
                 )
             if name in {"web_fetch", "web_search"}:
                 active = self.active_call.get()

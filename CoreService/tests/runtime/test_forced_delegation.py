@@ -140,7 +140,16 @@ async def test_forced_specialists_run_before_the_main_model_and_reports_are_dura
         )
     ]
     assert len(summaries) == 1
-    assert len(summaries[0]["source_ids"]) == 2
+    child_ids = {item["id"] for item in records if item["kind"] == "subagent"}
+    child_sources = {
+        item["id"]
+        for item in history.items
+        if item["invocation_id"] in child_ids
+        and item["role"] == "assistant"
+        and item["status"] == "completed"
+    }
+    assert len(child_sources) == 4
+    assert set(summaries[0]["source_ids"]) == child_sources
     context = await ContextService(runs.database).get(session_id=session)
     assert summaries[0]["id"] in context.message_ids
     assert "Delegated specialist reports" in json.dumps(requests[-1]["messages"])

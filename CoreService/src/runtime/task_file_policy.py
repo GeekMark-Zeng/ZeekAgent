@@ -35,6 +35,7 @@ from zeekagent.runtime.collaboration_policy import (
     check_collaboration_tool,
     workflow_coordination_allowed,
 )
+from zeekagent.runtime.development_baseline import exclude_foreign_snapshot
 from zeekagent.runtime.pipeline_snapshots import PipelineSnapshots
 from zeekagent.runtime.task_read_view import TaskReadView
 
@@ -96,13 +97,15 @@ async def task_baseline(
                 409,
             )
     if base_id is None:
-        snapshot = await PipelineSnapshots(tools).capture(
+        snapshot = tools.initial_snapshot if not include_paths else None
+        snapshot = snapshot or await PipelineSnapshots(tools).capture(
             lock_held=True, include_paths=tuple(include_paths or [])
         )
         if snapshot is None:
             raise ServiceError(
                 ErrorCode.DEPENDENCY_CONFLICT, "A stable task baseline is unavailable.", 409
             )
+        snapshot = await exclude_foreign_snapshot(tools, snapshot)
         base_id = str(snapshot["snapshot_id"])
         async with tools.journal.database.transaction() as transaction:
             await transaction.connection.execute(
@@ -155,6 +158,7 @@ async def rebase_development_baseline(tools: "FileToolMiddleware") -> str:
         raise ServiceError(
             ErrorCode.DEPENDENCY_CONFLICT, "A current task baseline is required.", 409
         )
+    current = await exclude_foreign_snapshot(tools, current)
     snapshot_id = str(current["snapshot_id"])
     manifest = await PipelineSnapshots(tools).manifest(current)
     digests = {entry.path: entry.digest for entry in manifest.files}

@@ -190,6 +190,7 @@ async def test_nested_plain_summary_does_not_inherit_outer_report_contract(app, 
 
     selected = binding("openai_chat")
     selected.profile.structured_output = native
+    completion = {**report(), "user_answer": "The assigned check passed."}
     factory = ModelFactory(
         app.state.credentials,
         authorize,
@@ -197,9 +198,9 @@ async def test_nested_plain_summary_does_not_inherit_outer_report_contract(app, 
             lambda request: httpx2.Response(
                 200,
                 headers={"Content-Type": "text/event-stream"},
-                text=json_stream(report())
+                text=json_stream(completion)
                 if native
-                else tool_stream([("VerificationReport", report())]),
+                else tool_stream([("VerificationReport", completion)]),
             )
         ),
     )

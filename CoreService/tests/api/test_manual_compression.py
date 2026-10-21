@@ -91,7 +91,12 @@ async def test_preview_apply_preserves_observation_and_history_and_reuses_exact_
     await wait_status(client, created.json()["run_id"], {"succeeded"})
     actual = json.dumps(probe.requests[-1])
     assert "Retained original decision" in actual
-    assert "ORIGINAL_REQUIREMENT" not in actual
+    raw_users = json.dumps(
+        [message for message in probe.requests[-1]["messages"] if message["role"] == "user"]
+    )
+    assert "ORIGINAL_REQUIREMENT" not in raw_users
+    assert "ORIGINAL_REQUIREMENT" in actual
+    assert "task_history" in actual
     assert "RECENT_REQUIREMENT" in actual
 
 

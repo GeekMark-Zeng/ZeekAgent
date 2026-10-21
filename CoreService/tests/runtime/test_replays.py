@@ -321,4 +321,9 @@ async def test_replay_uses_only_guidance_effective_at_selected_generation(
     replay = await create_replay(service, source, point)
     await driver.execute(await runs.claim("replay"))
     assert (await runs.get(replay.id)).status == "succeeded"
-    assert ("LATER_GUIDANCE" in json.dumps(requests[-1])) == (selected_generation == 2)
+    guidance = [
+        message
+        for message in requests[-1]["messages"]
+        if message["role"] == "user" and "LATER_GUIDANCE" in json.dumps(message["content"])
+    ]
+    assert len(guidance) == (1 if selected_generation == 2 else 0)
