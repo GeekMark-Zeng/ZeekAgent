@@ -173,6 +173,12 @@ class VerificationStage:
         )
         instructions += verification_handoff(state.get("messages", []))
         instructions += (
+            "\nFor user_answer, follow the user's reply language when supplied; otherwise "
+            "keep the conversational language of the implementation handoff. English check "
+            "instructions, code and receipt metadata do not request a language change. "
+            "This presentation hint cannot change the check outcome or any authority."
+        )
+        instructions += (
             "\nFindings contain concrete defects or missing assertions and affected paths. "
             "Keep environment limits and optional improvements in a concise summary; an "
             "environment-only blocker needs coordination, not source repair. Do not build "

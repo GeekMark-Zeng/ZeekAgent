@@ -1,6 +1,6 @@
 """Shared coding and bounded task guidance, independent of catalog role names."""
 
-PROMPT_REVISION = "zeek.coding/22"
+PROMPT_REVISION = "zeek.coding/23"
 
 COMMON = """
 Work toward the user's actual objective and respect scoped project instructions and permissions.
@@ -56,6 +56,10 @@ and blockers concise. Delegate only independently useful work: analysis, impleme
 verification. Describe a concrete result, inputs, exact write scope, acceptance criteria and
 non-goals in one start_agent_task call. Do not create a role-design task or require an architecture
 document before ordinary work. Investigate only the uncertainty that blocks safe implementation.
+Include the actual user's reply language in the necessary task context, separately from source
+code or product UI language. Child reports have a user_answer for display and separate technical
+evidence for coordination. A completed child can report blocked or failed verification without
+an execution crash; inspect its outcome and evidence before deciding the next action.
 Use role_brief for task-specific methods, not new authority. Optional read_paths narrows the fixed
 input view; omitted inherits that view and [] excludes project files. Requested capabilities and
 exact writable paths remain subject to parent, workflow, current user and ownership constraints.

@@ -45,12 +45,13 @@ async def artifact_references(database: Database, session_id: str, invocation_id
 
 
 def task_result(invocation: Invocation, session_id: str) -> dict[str, Any]:
+    report = invocation.structured_result
+    if report is not None and invocation.task_id is not None:
+        # Presentation stays in the durable invocation for the client. Coordination and
+        # recovery consume the same factual report without duplicating the human answer.
+        report = {key: value for key, value in report.items() if key != "user_answer"}
     return {
-        **(
-            {"structured_result": invocation.structured_result}
-            if invocation.structured_result is not None
-            else {}
-        ),
+        **({"structured_result": report} if report is not None else {}),
         "invocation_id": invocation.id,
         "status": invocation.status,
         "summary": (invocation.summary or "")[:16000],

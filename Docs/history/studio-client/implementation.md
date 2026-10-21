@@ -9,6 +9,12 @@ reviewed: 2026-10-19
 
 > **已过期（2026-10-19）**：本文保留旧 Build／UltraBuild 阶段的设计、实现或验收证据。ZeekAgent 现已统一为唯一执行体系，本文不能作为当前功能或执行规则。请以[新的设计与实现入口](../../design/architecture/agent-execution.md)为准。
 
+## 2026-10-21：子 Agent 回答与协作信息分开
+
+子会话新增“回答”和“Agent 信息”视图。默认读取 Invocation 已保存的用户回答，技术报告、回执和原始执行记录在信息视图按需查看。正常返回负面检查与实际执行失败分开提示；旧报告不伪造回答，恢复中不显示旧最终回答。复用现有 Rust IPC 和 Invocation 刷新，不增加服务请求通道或模型润色。客户端全量 707 项、类型和中文文案检查通过；当前规则和后端证据见[输出通道实现](../../implementation/core-service/agent-output-channels.md)。
+
+Computer Use 复查确认旧会话可查看两个视图及真实受阻结论。补修用户引用 JSON 被误识别为助手报告、打开长信息视图自动滚到底部两处问题；视图分别保存阅读位置但不改变 Invocation 上下文归属。补充回归后，相关 30 项与类型检查通过，没有重复全量套件。
+
 ## 2026-10-21：完整 Agent 契约同步
 
 同步动态任务角色、文件读取选择器、workflow 节点写范围、Invocation 输入快照和独立阶段的严格客户端契约，继续使用正常开发入口；没有新增模式选择或临时 profile。实现及构建验证见[完整内核记录](../../verification/core-service/create-zeek-agent-2026-10-20.md)。

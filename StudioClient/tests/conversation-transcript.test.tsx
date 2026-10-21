@@ -96,7 +96,7 @@ function setup(
 it.each([
   ["passed", "Check passed", "agent-finished"],
   ["blocked", "Check blocked", "agent-warning"],
-  ["failed", "Check failed", "agent-error"],
+  ["failed", "Check failed", "agent-warning"],
   ["skipped", "Check skipped", "agent-idle"],
   [undefined, "Check unverified", "agent-warning"],
 ])(
@@ -316,7 +316,9 @@ it("places open agent tabs in the supplied top header without a duplicate conver
     screen.getByRole("button", { name: "Open agent output: tester" }),
   );
   expect(header.querySelector('[role="tab"]')?.textContent).toContain("tester");
-  expect(container.querySelector('[role="tablist"]')).toBeNull();
+  expect(
+    container.querySelector('[aria-label="Conversation tabs"]'),
+  ).toBeNull();
   expect(screen.getByText("Private tester output")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Close panel: tester" }));
   expect(screen.getByText("I will check the project")).toBeTruthy();

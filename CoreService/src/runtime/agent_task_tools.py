@@ -200,6 +200,25 @@ class TaskDelegation(TaskExecutor):
             from zeekagent.runtime.task_contract_guidance import CONTRACT_GUIDANCE
 
             self.assignment_instruction += " " + CONTRACT_GUIDANCE
+        if task.contract.purpose == "analysis":
+            self.assignment_instruction = (
+                'Return one JSON object with "user_answer" and "summary" string fields. '
+                "user_answer is a brief natural explanation for the user in their reply "
+                "language supplied in the task context; summary is the technical handoff "
+                "with supporting facts, limitations and follow-up needs for the coordinator. "
+                "Do not repeat source code or claim overall delivery. This is presentation "
+                "only: do not run additional tools merely to format the answer."
+            )
+        elif self.response_schema is not None:
+            self.assignment_instruction += (
+                " In that same completion report, write user_answer as a short natural answer "
+                "for the user. Follow the user's reply language supplied in the task context; "
+                "technical service text and source-code language do not override it. Say what "
+                "this assignment established and what still needs attention, without claiming "
+                "the whole task is finished. Put technical evidence, findings, paths and receipt "
+                "identifiers in summary and the other report fields for the coordinator. "
+                "Do not emit a second report, a separate long explanation or repeat source code."
+            )
 
     async def authorize_parent(self) -> None:
         from zeekagent.configuration.session_permissions import current_permissions

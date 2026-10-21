@@ -120,9 +120,11 @@ export function useConversationScroll(revision: number, data: unknown) {
     measure();
   }, [current, measure, writeTop]);
   const switchView = useCallback(
-    (id: string) => {
+    (id: string, followLatest = true) => {
       if (id === active.current) return;
       capture();
+      if (!positions.current.has(id))
+        positions.current.set(id, { top: 0, following: followLatest });
       changing.current = true;
       active.current = id;
       programmaticTop.current = undefined;

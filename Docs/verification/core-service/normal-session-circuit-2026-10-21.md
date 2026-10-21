@@ -7,6 +7,8 @@ reviewed: 2026-10-21
 
 本记录验证正常会话的 `create_zeek_agent`，本轮不验证 workflow。使用 Computer Use 操作 ZeekAgent 桌面客户端，通过已配置的 DeepSeek `deepseek-flash` 发起真实在线开发。没有使用受控响应替代在线模型。
 
+后续针对“子 Agent 多次失败、回答不可读”的核对与修复见[子 Agent 输出通道](../../implementation/core-service/agent-output-channels.md)。核对时 8 个子任务的当前 Invocation 均已成功结束，部分历史和正式检查报告仍为受阻；本次展示修复不改写这些结论，也不重跑原任务。
+
 ## 任务和边界
 
 - 工作区为已有的 `C:\Repos\ZeekTest`，目标为新目录 `normal-session-circuit-20261021`。开始前记录工作区文件散列；当前目录原本为空。

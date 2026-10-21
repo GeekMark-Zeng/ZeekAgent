@@ -19,7 +19,7 @@ export function agentExecutionStatus(
     const outcome = verificationOutcome(task, run);
     const indicators: Record<string, string> = {
       passed: "agent-finished",
-      failed: "agent-error",
+      failed: "agent-warning",
       blocked: "agent-warning",
       skipped: "agent-idle",
       unverified: "agent-warning",
@@ -40,6 +40,8 @@ export function agentExecutionStatus(
     return display("Execution interrupted", "agent-warning");
   if (task && taskState === "blocked")
     return display(taskStatus(task), "agent-warning");
+  if (status === "succeeded" && taskState === "failed")
+    return display("Delivery not accepted", "agent-warning");
   if (status === "failed" || taskState === "failed")
     return display("Failed", "agent-error");
   if (status === "cancelled" || taskState === "cancelled")

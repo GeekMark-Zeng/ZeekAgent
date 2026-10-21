@@ -1,0 +1,153 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
+import { ConversationTranscript } from "../src/features/conversation/ConversationTranscript";
+import { PreferencesProvider } from "../src/preferences";
+import type { RecordValue } from "../src/state/records";
+import { ClientTestContext, clientContext } from "./client-test-context";
+
+const bridge = vi.hoisted(() => ({ request: vi.fn() }));
+vi.mock("../src/bridge/channel-client", () => bridge);
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+  vi.resetAllMocks();
+});
+
+const answer =
+  "The code review is finished. Browser behavior still needs a real browser check.";
+const report = {
+  status: "blocked",
+  summary: "Missing browser receipt process-123.",
+  findings: [],
+  process_ids: ["process-123"],
+  user_answer: answer,
+};
+
+function setup(
+  overrides: RecordValue = {},
+  taskOverrides: RecordValue = {},
+  extraMessages: RecordValue[] = [],
+) {
+  localStorage.setItem(
+    "zeek-studio-appearance",
+    JSON.stringify({ language: "en" }),
+  );
+  const invocation = {
+    id: "child",
+    run_id: "run",
+    kind: "subagent",
+    status: "succeeded",
+    title: "Review controls",
+    structured_result: report,
+    ...overrides,
+  };
+  const task = {
+    id: "task",
+    invocation_id: "child",
+    status: "succeeded",
+    managed_by: "verification",
+    contract: { purpose: "verification" },
+    result: { structured_result: report },
+    ...taskOverrides,
+  };
+  const view = render(
+    <PreferencesProvider>
+      <ClientTestContext value={clientContext()}>
+        <ConversationTranscript
+          run={{ id: "run", status: "running" }}
+          invocations={[invocation]}
+          tasks={[task]}
+          messages={[
+            ...extraMessages,
+            {
+              id: "report",
+              invocation_id: "child",
+              role: "assistant",
+              status: "completed",
+              content_blocks: [{ type: "text", text: JSON.stringify(report) }],
+            },
+          ]}
+        />
+      </ClientTestContext>
+    </PreferencesProvider>,
+  );
+  fireEvent.click(
+    screen.getByRole("button", { name: "Open agent output: Review controls" }),
+  );
+  return view;
+}
+
+it("shows a human answer and a separate check outcome, with machine evidence on demand", () => {
+  const { container } = setup();
+  expect(screen.getByText(answer)).toBeTruthy();
+  expect(screen.getByText("Execution finished")).toBeTruthy();
+  expect(screen.getByText("Check blocked")).toBeTruthy();
+  expect(screen.queryByText(/process-123/)).toBeNull();
+  expect(container.querySelector(".agent-error, .agent-spinner")).toBeNull();
+  fireEvent.click(screen.getByRole("tab", { name: "Agent information" }));
+  expect(screen.queryByText(answer)).toBeNull();
+  expect(screen.getAllByText(/process-123/).length).toBeGreaterThan(0);
+});
+
+it("does not fabricate a readable answer for historical machine reports", () => {
+  const { user_answer: _, ...legacy } = report;
+  setup(
+    { structured_result: legacy },
+    { result: { structured_result: legacy } },
+  );
+  expect(
+    screen.getByText(
+      "This record has no separate user answer. Its report and execution history are available in Agent information.",
+    ),
+  ).toBeTruthy();
+  expect(screen.queryByText(/process-123/)).toBeNull();
+});
+
+it("does not show the previous final answer when an invocation has resumed", () => {
+  setup({ status: "running" }, { status: "running" });
+  expect(screen.queryByText(answer)).toBeNull();
+  expect(screen.getByText("Running")).toBeTruthy();
+});
+
+it("preserves a user's quoted report as user input during execution", () => {
+  const quote = JSON.stringify({
+    summary: "Please explain this report.",
+    user_answer: "Quoted material",
+  });
+  setup({ status: "running" }, { status: "running" }, [
+    {
+      id: "question",
+      invocation_id: "child",
+      role: "user",
+      status: "completed",
+      content_blocks: [{ type: "text", text: quote }],
+    },
+  ]);
+  expect(screen.getByText(quote)).toBeTruthy();
+});
+
+it("does not label a completed negative review as an execution crash", () => {
+  const failed = {
+    ...report,
+    status: "failed",
+    findings: ["Button does not respond."],
+  };
+  const { container } = setup(
+    { structured_result: failed },
+    { result: { structured_result: failed } },
+  );
+  expect(screen.getByText("Execution finished")).toBeTruthy();
+  expect(screen.getByText("Check failed")).toBeTruthy();
+  expect(container.querySelector(".agent-error")).toBeNull();
+});
+
+it("keeps actual execution failures visible without presenting an old success answer", () => {
+  setup(
+    { status: "failed", summary: "Provider request timed out." },
+    { status: "failed" },
+  );
+  expect(screen.getByText("Failed")).toBeTruthy();
+  expect(screen.getByText("Provider request timed out.")).toBeTruthy();
+  expect(screen.queryByText(answer)).toBeNull();
+});

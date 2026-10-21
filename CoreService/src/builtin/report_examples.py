@@ -4,6 +4,7 @@ from typing import Any
 
 REPORT_EXAMPLES: dict[str, dict[str, Any]] = {
     "DeliveryReport": {
+        "user_answer": "I need the agreed input contract before I can finish this part.",
         "status": "blocked",
         "summary": "The required input contract is unavailable; implementation is incomplete.",
         "criteria": [{"criterion_id": "criterion-1", "status": "blocked", "evidence": []}],
@@ -12,6 +13,7 @@ REPORT_EXAMPLES: dict[str, dict[str, Any]] = {
         "risks": ["The input contract must be established before implementation."],
     },
     "VerificationReport": {
+        "user_answer": "I could not finish this check because a required input is missing.",
         "status": "blocked",
         "summary": "A required input is missing from the fixed snapshot; "
         "verification is incomplete.",

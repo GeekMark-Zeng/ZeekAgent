@@ -8,6 +8,7 @@ import type { ServiceEvent } from "../../bridge/protocol";
 import { ConversationTimeline } from "./ConversationTimeline";
 import { createPortal } from "react-dom";
 import { agentExecutionStatus } from "./agent-execution-status";
+import { AgentTaskOutput } from "./AgentTaskOutput";
 
 function nestedInvocation(invocation: RecordValue) {
   return !!invocation.parent_id || invocation.kind === "subagent";
@@ -46,7 +47,10 @@ export function ConversationTranscript({
   invocations: RecordValue[];
   activeTools?: ServiceEvent[];
   run: RecordValue;
-  onViewChange?: (invocationId: string) => void;
+  onViewChange?: (
+    invocationId: string,
+    channel?: "answer" | "information",
+  ) => void;
   session?: RecordValue;
   onRun?: (id: string) => void;
   tabsTarget?: HTMLElement | null;
@@ -191,7 +195,15 @@ export function ConversationTranscript({
             <AgentStatus {...state(selectedInvocation)} />
           </div>
         )}
-        {!selected && session && onRun ? (
+        {selectedInvocation ? (
+          <AgentTaskOutput
+            key={text(selectedInvocation.id)}
+            invocation={selectedInvocation}
+            messages={visible}
+            activeTools={activeTools}
+            onChannelChange={(channel) => onViewChange?.(selected, channel)}
+          />
+        ) : !selected && session && onRun ? (
           <ConversationTimeline
             messages={visible}
             invocations={known}
@@ -205,9 +217,12 @@ export function ConversationTranscript({
             activeTools={activeTools}
           />
         )}
-        {selected && !visible.length && (
-          <p className="muted small">{t("Waiting for agent output…")}</p>
-        )}
+        {selected &&
+          !visible.length &&
+          !selectedInvocation?.structured_result &&
+          selectedInvocation?.status !== "failed" && (
+            <p className="muted small">{t("Waiting for agent output…")}</p>
+          )}
         {!selected && children.length > 0 && (
           <div className="delegation-chips">
             {children.map((item) => (

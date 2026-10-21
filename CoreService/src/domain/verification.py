@@ -4,6 +4,7 @@ from typing import Annotated, Literal, Self
 
 from pydantic import Field, StrictBool, field_validator, model_validator
 
+from zeekagent.domain.agent_reports import AgentReport
 from zeekagent.domain.file_snapshots import validate_snapshot_path
 from zeekagent.domain.models import StrictModel
 from zeekagent.domain.processes import CommandInput
@@ -54,9 +55,12 @@ class VerificationSettings(StrictModel):
         return self
 
 
-class VerificationReport(StrictModel):
+class VerificationReport(AgentReport):
     status: Literal["passed", "failed", "blocked", "skipped"]
-    summary: Text
+    summary: Text = Field(
+        description="Technical evidence and coverage limits for the coordinator, "
+        "separate from user_answer."
+    )
     findings: Annotated[list[Text], Field(max_length=64)]
     affected_paths: Annotated[list[str], Field(max_length=256)]
     dependency_paths: Annotated[list[str], Field(max_length=1024)]

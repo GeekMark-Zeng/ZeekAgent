@@ -4,6 +4,7 @@ from typing import Annotated, Literal, Self
 
 from pydantic import Field, model_validator
 
+from zeekagent.domain.agent_reports import AgentReport
 from zeekagent.domain.models import StrictModel
 from zeekagent.domain.serialization import canonical_json
 
@@ -16,9 +17,11 @@ class CriterionOutcome(StrictModel):
     evidence: Annotated[list[ReportText], Field(max_length=8)]
 
 
-class DeliveryReport(StrictModel):
+class DeliveryReport(AgentReport):
     status: Literal["ready", "failed", "blocked"]
-    summary: ReportText
+    summary: ReportText = Field(
+        description="Technical handoff to the coordinator: evidence, scope and remaining work."
+    )
     criteria: Annotated[list[CriterionOutcome], Field(min_length=1, max_length=64)]
     process_ids: Annotated[
         list[ReportText],
@@ -45,7 +48,14 @@ class DeliveryReport(StrictModel):
             raise ValueError("Ready delivery requires evidence for every passed criterion.")
         if self.status == "failed" and not self.findings:
             raise ValueError("Failed delivery requires actionable findings.")
-        if len(canonical_json(self.model_dump(mode="json")).encode("utf-8")) > 65536:
+        if (
+            len(
+                canonical_json(self.model_dump(mode="json", exclude={"user_answer"})).encode(
+                    "utf-8"
+                )
+            )
+            > 65536
+        ):
             raise ValueError("Delivery must be bounded; reference detailed evidence by identifier.")
         return self
 

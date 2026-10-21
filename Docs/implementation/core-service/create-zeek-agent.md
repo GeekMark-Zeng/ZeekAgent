@@ -7,6 +7,8 @@ reviewed: 2026-10-21
 
 ZeekAgent 直接使用 LangChain/LangGraph，实现自己的 `create_zeek_agent`，没有引入 Deep Agents SDK。会话和 workflow Agent 节点共用完整执行图；内部工作 Agent 仍执行有边界的叶子任务，不递归开启另一套验收流程。设计理由见[设计合同](../../design/architecture/create-zeek-agent.md)。
 
+子任务的用户回答与技术交接现在分开保存和展示：同一次完成请求提供 `user_answer`，协调与恢复继续使用原有事实报告；成功返回受阻报告与执行崩溃明确区分。参见[子 Agent 输出通道](agent-output-channels.md)。
+
 ## 实际代码边界
 
 | 位置 | 职责 |
