@@ -201,6 +201,32 @@ async def test_owner_permission_denial_is_not_converted_to_a_retryable_sdk_error
     assert calls == []
 
 
+async def test_unclassified_http_rejection_keeps_safe_status_without_provider_text(
+    credentials, sdk_runtime
+):
+    root, reference = sdk_runtime
+
+    async def authorize(model):
+        pass
+
+    factory = ModelFactory(
+        credentials,
+        authorize,
+        data_dir=root,
+        transport=httpx2.MockTransport(
+            lambda request: httpx2.Response(
+                413, json={"error": {"message": "Private prompt sk-private-value"}}
+            )
+        ),
+    )
+    async with factory.open(selected_runtime(reference), timeout_seconds=30) as model:
+        with pytest.raises(ServiceError) as failure:
+            await model.ainvoke("Hello")
+    assert failure.value.details["http_status"] == 413
+    assert "sk-private" not in str(failure.value.details)
+    assert "Private prompt" not in str(failure.value.details)
+
+
 @pytest.mark.parametrize(
     "status,code,error_type",
     [

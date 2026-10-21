@@ -8,9 +8,67 @@ from sqlalchemy import update
 from tests.api.test_events import app as app
 from tests.api.test_execution import execution as execution
 from zeekagent.application.execution import ExecutionJournal
+from zeekagent.domain.events import EventDraft
 from zeekagent.domain.runs import PhaseSummary, RunCancel
 from zeekagent.domain.serialization import utc_now
 from zeekagent.persistence.execution_tables import attempts
+
+
+@pytest.mark.parametrize("stopped_status", ["paused", "cancelled", "waiting_input"])
+async def test_phase_duration_excludes_stopped_time_after_checkpoint_continuation(
+    app, execution, monkeypatch, stopped_status
+):
+    run, original, invocation, _ = execution
+    start = utc_now()
+    now = start
+    journal = ExecutionJournal(original.database, phase_clock=lambda: now)
+    await journal.phase(run.id, 1, PhaseSummary(phase="execute", status="started"))
+    for offset, status in [(3, stopped_status), (10, "running")]:
+        with monkeypatch.context() as clock:
+            clock.setattr(
+                "zeekagent.persistence.transactions.utc_now",
+                lambda offset=offset: start + timedelta(seconds=offset),
+            )
+            async with journal.database.transaction() as transaction:
+                await transaction.append_event(
+                    EventDraft(
+                        type="run.status",
+                        run_id=run.id,
+                        generation=1,
+                        payload={"status": status},
+                    )
+                )
+    await observed_attempt(
+        journal, invocation, "before-stop", "model", start, start + timedelta(seconds=2)
+    )
+    await observed_attempt(
+        journal,
+        invocation,
+        "after-resume",
+        "model",
+        start + timedelta(seconds=11),
+        start + timedelta(seconds=13),
+    )
+    await observed_attempt(
+        journal,
+        invocation,
+        "interrupted-tool",
+        "tool",
+        start + timedelta(seconds=1),
+        start + timedelta(seconds=13),
+    )
+    now += timedelta(seconds=15)
+    result = await journal.phase(run.id, 1, PhaseSummary(phase="execute", status="completed"))
+    timing = result.phases[-1].details["timing"]
+    assert timing["wall_ms"] == 8000
+    assert timing["span_ms"] == 15000
+    assert timing["suspended_ms"] == 7000
+    assert timing["model_ms"] == 4000
+    assert timing["tool_ms"] == 5000
+    assert timing["overlap_ms"] == 3000
+    assert timing["unattributed_ms"] == 2000
+    assert timing["model_calls"] == 2
+    assert timing["tool_calls"] == 1
 
 
 async def observed_attempt(journal, invocation, key, kind, start, end):

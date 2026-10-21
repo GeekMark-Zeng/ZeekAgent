@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncConnection
 from zeekagent.domain.runs import PhaseSummary, Run
 from zeekagent.persistence.execution_tables import attempts, invocations
 from zeekagent.persistence.run_repository import run_event, save_run
+from zeekagent.persistence.tables import events
 from zeekagent.persistence.transactions import Transaction
 
 
@@ -25,6 +26,41 @@ def covered(intervals: list[tuple[float, float]]) -> float:
         total += max(0.0, stop - max(start, end))
         end = max(end, stop)
     return total
+
+
+async def active_intervals(
+    connection: AsyncConnection, run_id: str, generation: int, start: datetime, now: datetime
+) -> list[tuple[float, float]]:
+    """Exclude persisted suspension intervals while preserving one phase identity."""
+    rows = (
+        await connection.execute(
+            select(events.c.committed_at, events.c.payload_json)
+            .where(
+                events.c.run_id == run_id,
+                events.c.generation == generation,
+                events.c.type.in_(["run.status", "run.finished"]),
+                events.c.committed_at >= start.isoformat(),
+                events.c.committed_at <= now.isoformat(),
+            )
+            .order_by(events.c.sequence)
+        )
+    ).all()
+    span = max(0.0, (now - start).total_seconds() * 1000)
+    active = True
+    cursor = 0.0
+    intervals = []
+    for timestamp, payload in rows:
+        if not isinstance(payload.get("status"), str):
+            continue
+        at = min(
+            span, max(cursor, (datetime.fromisoformat(timestamp) - start).total_seconds() * 1000)
+        )
+        if active:
+            intervals.append((cursor, at))
+        cursor, active = at, payload["status"] == "running"
+    if active:
+        intervals.append((cursor, span))
+    return intervals
 
 
 async def phase_timing(
@@ -54,7 +90,9 @@ async def phase_timing(
         "start_observed": observed,
     }
     if phase.status != "started":
-        wall = max(0.0, (now - start).total_seconds() * 1000)
+        span = max(0.0, (now - start).total_seconds() * 1000)
+        windows = await active_intervals(connection, run_id, generation, start, now)
+        wall = covered(windows)
         model: list[tuple[float, float]] = []
         tool: list[tuple[float, float]] = []
         counts = {"model": 0, "tool": 0}
@@ -100,15 +138,22 @@ async def phase_timing(
             left = datetime.fromisoformat(created_at)
             right = now if status == "running" else datetime.fromisoformat(updated_at)
             lower = max(0.0, (left - start).total_seconds() * 1000)
-            upper = min(wall, (right - start).total_seconds() * 1000)
-            if upper < lower:
+            upper = min(span, (right - start).total_seconds() * 1000)
+            clipped = [
+                (max(lower, begin), min(upper, end))
+                for begin, end in windows
+                if min(upper, end) >= max(lower, begin)
+            ]
+            if not clipped:
                 continue
             counts[kind] += 1
-            (model if kind == "model" else tool).append((lower, upper))
+            (model if kind == "model" else tool).extend(clipped)
         model_ms, tool_ms, busy = covered(model), covered(tool), covered([*model, *tool])
         timing.update(
             finished_at=now.isoformat(),
             wall_ms=round(wall),
+            span_ms=round(span),
+            suspended_ms=round(max(0.0, span - wall)),
             model_ms=round(model_ms),
             tool_ms=round(tool_ms),
             overlap_ms=round(max(0.0, model_ms + tool_ms - busy)),

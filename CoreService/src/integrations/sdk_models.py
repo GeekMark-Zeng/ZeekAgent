@@ -292,6 +292,8 @@ class SDKSession:
                             details={
                                 "integration_id": definition.integration_id,
                                 "native_error": category,
+                                **safe_frame_details(frame.get("details")),
+                                **safe_frame_details({"http_status": status}),
                             },
                         )
                     else:
