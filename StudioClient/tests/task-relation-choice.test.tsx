@@ -21,7 +21,7 @@ afterEach(() => {
 });
 
 const choicePrompt =
-  "Does this message continue a previous task or start a new one?";
+  "I couldn't tell which task you meant. Continue an earlier task or start a new one?";
 function ambiguous() {
   return new ServiceError({
     code: "dependency_conflict",
@@ -30,7 +30,11 @@ function ambiguous() {
       "Choose whether this request continues a prior task or starts new work.",
     retryable: false,
     details: {
-      service: { development_choice_required: true, development_ids: ["game"] },
+      service: {
+        development_choice_required: true,
+        development_ids: ["game"],
+        routing_confidence: 0.1,
+      },
     },
   });
 }
@@ -155,6 +159,14 @@ it.each([
     message: "Finish existing work first.",
     retryable: false,
   }),
+  new ServiceError({
+    code: "dependency_unavailable",
+    status: 503,
+    message:
+      "Task routing timed out. Your message has not been submitted; retry sending.",
+    retryable: true,
+    details: { service: { phase: "task_routing", reason: "model_timeout" } },
+  }),
 ])(
   "does not interpret an ordinary failure as task ambiguity: %s",
   async (error) => {
@@ -167,6 +179,10 @@ it.each([
     expect(
       screen.queryByRole("button", { name: "Task relationship" }),
     ).toBeNull();
+    expect(screen.getByRole("button", { name: "Send message" })).toHaveProperty(
+      "disabled",
+      false,
+    );
   },
 );
 

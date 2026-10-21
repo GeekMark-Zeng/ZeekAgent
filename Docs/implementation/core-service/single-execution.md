@@ -1,6 +1,6 @@
 ---
 status: current
-reviewed: 2026-10-20
+reviewed: 2026-10-21
 ---
 
 # ZeekAgent 唯一执行体系：代码实现
@@ -95,7 +95,7 @@ verification 明确结束 → prepare_response 签发本次交付授权
 
 共享语言契约继续以真实用户对话为准；英文工具输出、内部指令、报告或项目 UI 要求不改变答复语言。流式交接和交付发布规则沿用上节实现，本轮没有新增正文改写、关键词检测或客户端隐藏逻辑。[验证记录](../../verification/core-service/autonomous-strategy-2026-10-20.md)区分框架回归与真实模型任务，并按六个产品评价角度记录证据。
 
-`application/development_routing.py` 继续识别新目标与延续目标，`persistence/development_repository.py` 保留开发目标、执行 epoch、预留与结算。执行 epoch 不再绑定某种模式，而是继续防止过期运行或租约写入。
+`application/development_routing.py` 继续识别新目标与延续目标，`persistence/development_repository.py` 保留开发目标、执行 epoch、预留与结算。普通不确定性内部处理，仅语义置信度低于 0.20 时请用户确认；模型超时、无效响应和服务故障不再转换为任务方向问题。分类使用当前 epoch 最近主对话，排除子任务细节和隐藏推理，成功判断供重试复用，失败缓存可重新请求。完整规则见[自动任务归属](task-relationship-routing.md)。执行 epoch 不再绑定某种模式，而是继续防止过期运行或租约写入。
 
 ## 通用工作合同和文件安全
 

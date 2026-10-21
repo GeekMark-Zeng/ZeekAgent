@@ -8,15 +8,22 @@ from zeekagent.domain.models import StrictModel
 from zeekagent.domain.module_pipeline_state import ModulePipelineState
 
 DevelopmentAction = Literal["auto", "new", "continue"]
+TASK_RELATION_CHOICE_THRESHOLD = 0.20
 DevelopmentStatus = Literal[
     "open", "active", "waiting", "paused", "completed", "cancelled", "recovery_required"
 ]
 
 
 class DevelopmentRouting(StrictModel):
-    relation: Literal["new", "continue", "ambiguous"]
+    relation: Literal["new", "continue"]
     development_id: str | None = None
-    confidence: float = Field(default=0, ge=0, le=1)
+    confidence: float = Field(
+        ge=0,
+        le=1,
+        description="Confidence in the best supported relationship. Below "
+        f"{TASK_RELATION_CHOICE_THRESHOLD:.2f} means the "
+        "request has almost no usable evidence to distinguish the alternatives.",
+    )
     reason: str = Field(default="", max_length=4096)
 
 

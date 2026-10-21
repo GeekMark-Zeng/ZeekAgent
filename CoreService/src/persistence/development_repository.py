@@ -6,7 +6,12 @@ from sqlalchemy import delete, insert, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection
 
 from zeekagent.domain.agent_tasks import AgentTask, needs_task_acceptance
-from zeekagent.domain.developments import Development, DevelopmentAdmission, DevelopmentRouting
+from zeekagent.domain.developments import (
+    TASK_RELATION_CHOICE_THRESHOLD,
+    Development,
+    DevelopmentAdmission,
+    DevelopmentRouting,
+)
 from zeekagent.domain.errors import ErrorCode, ServiceError
 from zeekagent.domain.serialization import new_id, utc_now
 from zeekagent.persistence.agent_task_tables import agent_tasks
@@ -128,11 +133,13 @@ async def admit_development(
     elif selected:
         reason = "Explicitly continue the selected development"
     elif candidates and action == "auto":
-        if routing is None or routing.relation == "ambiguous" or routing.confidence < 0.85:
-            raise conflict(
-                "Choose whether this request continues a prior task or starts new work.",
-                development_choice_required=True,
-                development_ids=[item.id for item in candidates[:12]],
+        if routing is None:
+            raise ServiceError(
+                ErrorCode.DEPENDENCY_UNAVAILABLE,
+                "The task relationship has not been determined. Retry sending your message.",
+                503,
+                retryable=True,
+                details={"phase": "task_routing", "reason": "routing_missing"},
             )
         if routing.relation == "continue":
             selected = next(
@@ -142,6 +149,14 @@ async def admit_development(
                 raise conflict("The task relation refers to an unavailable development.")
         elif routing.development_id is not None:
             raise conflict("New work cannot reuse a previous development identity.")
+        if routing.confidence < TASK_RELATION_CHOICE_THRESHOLD:
+            raise conflict(
+                "Choose whether this request continues a prior task or starts new work.",
+                development_choice_required=True,
+                development_ids=[item.id for item in candidates[:12]],
+                routing_confidence=routing.confidence,
+                routing_reason=routing.reason,
+            )
         reason = routing.reason
     relation: Literal["new", "continue"] = "continue" if selected else "new"
     if selected is None:

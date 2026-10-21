@@ -32,7 +32,9 @@ export function TaskRelationControl({
   return (
     <div className="task-relation-control">
       <p className="task-relation-prompt" role="status">
-        {t("Does this message continue a previous task or start a new one?")}
+        {t(
+          "I couldn't tell which task you meant. Continue an earlier task or start a new one?",
+        )}
       </p>
       <MenuSelect
         label="Task relationship"

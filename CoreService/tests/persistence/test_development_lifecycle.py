@@ -241,5 +241,51 @@ async def test_ambiguous_completed_goal_requires_a_visible_choice(database):
                 session_id=identifier,
                 run_id="ambiguous",
                 text="Change the page",
+                routing=DevelopmentRouting(relation="new", confidence=0.1),
             )
         assert error.value.details["development_choice_required"] is True
+
+
+@pytest.mark.parametrize("relation", ["new", "continue"])
+async def test_moderate_confidence_admits_a_goal_without_a_manual_choice(database, relation):
+    identifier = await session(database)
+    async with database.transaction() as transaction:
+        connection = transaction.connection
+        first = await admit_development(
+            connection, session_id=identifier, run_id="first", text="Implement game"
+        )
+        await activate_development_execution(
+            connection, first.development_id, "first", first.execution_epoch
+        )
+        await finish_development(connection, first.development_id, "first", succeeded=True)
+        decision = DevelopmentRouting(
+            relation=relation,
+            development_id=first.development_id if relation == "continue" else None,
+            confidence=0.2,
+            reason="The best supported task relationship",
+        )
+        admitted = await admit_development(
+            connection, session_id=identifier, run_id="next", routing=decision
+        )
+        assert admitted.relation == relation
+        assert (admitted.development_id == first.development_id) is (relation == "continue")
+        assert await admit_development(
+            connection, session_id=identifier, run_id="next", routing=decision
+        ) == admitted.model_copy(
+            update={"relation": "continue", "reason": "Previously admitted execution"}
+        )
+
+
+async def test_absent_routing_is_a_retryable_service_error_not_a_choice(database):
+    identifier = await session(database)
+    async with database.transaction() as transaction:
+        connection = transaction.connection
+        first = await admit_development(connection, session_id=identifier, run_id="first")
+        await activate_development_execution(
+            connection, first.development_id, "first", first.execution_epoch
+        )
+        await finish_development(connection, first.development_id, "first", succeeded=True)
+        with pytest.raises(ServiceError) as caught:
+            await admit_development(connection, session_id=identifier, run_id="missing")
+        assert caught.value.status_code == 503 and caught.value.retryable
+        assert "development_choice_required" not in caught.value.details
