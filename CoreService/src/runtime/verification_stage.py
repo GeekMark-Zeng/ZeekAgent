@@ -5,9 +5,11 @@ from typing import Any, cast
 
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage
 from langgraph.errors import GraphInterrupt
+from pydantic import JsonValue
 
 from zeekagent.application.file_mutations import FileMutationCall
 from zeekagent.domain.errors import ServiceError
+from zeekagent.domain.models import Diagnostic
 from zeekagent.domain.pipeline import IntentDecision
 from zeekagent.domain.runs import PhaseSummary
 from zeekagent.domain.serialization import canonical_json, content_digest
@@ -263,6 +265,7 @@ class VerificationStage:
                 },
             )
             report = VerificationReport.model_validate(result["structured_result"])
+            claimed_status = report.status
             if reusable and set(report.process_ids).intersection(reusable):
                 current = await self.capture()
                 refreshed = await reusable_processes(
@@ -318,6 +321,20 @@ class VerificationStage:
                     else []
                 }
             )
+            if claimed_status in {"passed", "failed"} and report.status == "blocked":
+                failure = {
+                    **result,
+                    "error": Diagnostic(
+                        code="verification_evidence_invalid",
+                        severity="error",
+                        message=report.summary,
+                        details={
+                            "reason": "unsupported_verdict",
+                            "process_ids": list(report.process_ids),
+                            "receipts": cast(JsonValue, receipts),
+                        },
+                    ).model_dump(mode="json"),
+                }
         except (ServiceError, VerificationReportFailure, TaskModelFailure) as error:
             if isinstance(error, ServiceError) and error.status_code not in {403, 404, 422}:
                 raise

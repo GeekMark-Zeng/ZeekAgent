@@ -64,7 +64,11 @@ class VerificationReport(AgentReport):
     findings: Annotated[list[Text], Field(max_length=64)]
     affected_paths: Annotated[list[str], Field(max_length=256)]
     dependency_paths: Annotated[list[str], Field(max_length=1024)]
-    process_ids: Annotated[list[str], Field(max_length=256)]
+    process_ids: Annotated[list[str], Field(max_length=256)] = Field(
+        description="Managed process receipts supporting this verdict. For passed, cite only "
+        "successful completed checks. Explain superseded harness failures in summary, not as "
+        "passing evidence. Never omit an unresolved relevant failure to claim success."
+    )
 
     @field_validator("affected_paths", "dependency_paths")
     @classmethod

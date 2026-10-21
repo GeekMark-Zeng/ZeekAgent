@@ -252,7 +252,7 @@ Source documents: 235. SHA-256 values use LF-normalized content.
 | [流式消息存储与搜索去重](implementation/core-service/stream-storage.md) | current | 2026-10-13 | a78f89a5fb4b |
 | [工作任务候选缓存与存储回收](implementation/core-service/task-cache-retention.md) | current | 2026-10-18 | 561aba949b47 |
 | [Build 与 UltraBuild 自动任务约束](implementation/core-service/task-constraints.md) | expired | 2026-10-17 | 5ea7dcd1a2f3 |
-| [任务历史检索与压缩后的原文恢复](implementation/core-service/task-history-recall.md) | current | 2026-10-22 | 2f6eec884e2e |
+| [任务历史检索与压缩后的原文恢复](implementation/core-service/task-history-recall.md) | current | 2026-10-22 | 8a456dcc9fa9 |
 | [自动任务归属与极低置信度确认](implementation/core-service/task-relationship-routing.md) | current | 2026-10-22 | 0c97d722c95a |
 | [可用性验证阶段：移除应用层 Token 预算](implementation/core-service/token-budget-removal.md) | expired | 2026-10-18 | 4f46816c68ba |
 | [模型工具参数、示例与校验反馈](implementation/core-service/tool-contracts.md) | current | 2026-10-17 | 32f7173aebcc |
@@ -285,7 +285,7 @@ Source documents: 235. SHA-256 values use LF-normalized content.
 | Document | Status | Reviewed | SHA-256 |
 |---|---|---|---|
 | [CoreService SSE 事件参考](reference/api/api-events.md) | current | 2026-10-13 | 560ff904d7de |
-| [CoreService API model reference](reference/api/api-models.md) | current | 2026-10-19 | a351c9c9418f |
+| [CoreService API model reference](reference/api/api-models.md) | current | 2026-10-19 | 5ac6c7ca18b8 |
 | [CoreService API 使用参考](reference/api/api-reference.md) | expired | 2026-10-16 | 5f55fe786722 |
 | [异步 Agent 任务监督接口](reference/api/async-agent-tasks.md) | current | 2026-10-17 | 25f812d0bd9b |
 | [API 兼容性与破坏性变更记录](reference/api/breaking-changes.md) | expired | 2026-10-16 | 5b3c13c82646 |
@@ -351,7 +351,7 @@ Source documents: 235. SHA-256 values use LF-normalized content.
 | [源码复用、默认分页和工具可靠性验证](verification/core-service/source-reuse-pagination-2026-10-19.md) | current | 2026-10-19 | 501afcfc53b1 |
 | [自动任务约束首期验证记录](verification/core-service/task-constraints-2026-10-13.md) | expired | 2026-10-13 | 93efa6a4bad1 |
 | [子任务运行期间通用命令受限：本次排查](verification/core-service/task-effect-investigation.md) | historical | 2026-10-13 | 1d7bb3686662 |
-| [任务历史恢复验收：2026-10-22](verification/core-service/task-history-recall-2026-10-22.md) | current | 2026-10-22 | b30615f4b2ba |
+| [任务历史恢复验收：2026-10-22](verification/core-service/task-history-recall-2026-10-22.md) | current | 2026-10-22 | f3e594e7c795 |
 | [全工具示例与校验反馈复查](verification/core-service/tool-contracts-2026-10-17.md) | expired | 2026-10-17 | 19926e45d081 |
 | [MCP／工作流原工具恢复修复与验收](verification/core-service/tool-resume-2026-10-17.md) | expired | 2026-10-17 | fb403926d378 |
 | [会话轨迹、上下文误压缩与摘要恢复验证](verification/core-service/trace-summary-recovery-2026-10-13.md) | expired | 2026-10-13 | 7f78e2b146cb |

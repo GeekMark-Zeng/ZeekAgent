@@ -63,3 +63,70 @@ async def test_verification_coordination_blocker_returns_its_identity_and_reason
     assert failure.value.invocation_id == "review-invocation"
     executor.tasks.start.assert_awaited_once()
     executor.tasks.wait_result.assert_awaited_once_with("review-task")
+
+
+async def test_rejected_success_evidence_returns_receipts_for_bounded_parent_recovery(
+    execution, monkeypatch
+):
+    import zeekagent.runtime.verification_stage as module
+    from tests.runtime.test_verification_graph import report
+    from zeekagent.domain.verification import (
+        VerificationCheck,
+        VerificationReport,
+        VerificationSettings,
+    )
+
+    runs, driver, session_id, *_ = execution
+    run = await accept(runs, session_id)
+    parent = SimpleNamespace(
+        run=run,
+        configuration=(await runs.configuration(run.id)).model_copy(
+            update={"task_scope_required": False}
+        ),
+        observer=SimpleNamespace(parent_attempt_id="parent-attempt"),
+        journal=driver.journal,
+    )
+    claimed = VerificationReport.model_validate({**report(), "process_ids": ["failed-harness"]})
+    receipts = [{"process_id": "failed-harness", "exit_code": 1, "status": "exited"}]
+    rejected = claimed.model_copy(
+        update={"status": "blocked", "summary": "Success cites an unsuccessful process."}
+    )
+    for name, value in {
+        "review_context": "{}",
+        "retained_verification_reports": [],
+        "validate_receipts": (rejected, receipts),
+        "observed_dependencies": (True, ["app.py"]),
+        "blocked_commands": [],
+    }.items():
+        monkeypatch.setattr(module, name, AsyncMock(return_value=value))
+    delegation = SimpleNamespace(
+        parent=parent,
+        tasks=None,
+        execute_report=AsyncMock(
+            return_value={
+                "task_id": "check-task",
+                "invocation_id": "check-invocation",
+                "structured_result": claimed.model_dump(mode="json"),
+            }
+        ),
+    )
+    repair = AsyncMock()
+    stage = module.VerificationStage(delegation, VerificationSettings(), repair)
+    stage.receipt_inputs = AsyncMock(return_value={})
+    snapshot = {
+        "snapshot_id": "fixed",
+        "digest": "same-source",
+        "capture_config_digest": "same-env",
+    }
+    result = await stage.check(
+        VerificationCheck(name="acceptance", stage="review", instructions="Check the entry."),
+        {"snapshot": snapshot, "baseline": snapshot, "changed_paths": [], "reports": {}},
+    )
+    assert result["report"]["status"] == "blocked"
+    assert result["receipts"] == receipts
+    assert result["failure"]["error"]["code"] == "verification_evidence_invalid"
+    assert result["failure"]["task_id"] == "check-task"
+    assert result["failure"]["structured_result"] == claimed.model_dump(mode="json")
+    assert result["failure"]["error"]["details"]["receipts"] == receipts
+    delegation.execute_report.assert_awaited_once()
+    repair.assert_not_awaited()

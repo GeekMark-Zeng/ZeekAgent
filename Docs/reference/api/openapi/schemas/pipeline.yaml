@@ -188,6 +188,10 @@ VerificationReport:
       title: Dependency Paths
       type: array
     process_ids:
+      description: Managed process receipts supporting this verdict. For passed, cite
+        only successful completed checks. Explain superseded harness failures in summary,
+        not as passing evidence. Never omit an unresolved relevant failure to claim
+        success.
       items:
         type: string
       maxItems: 256
